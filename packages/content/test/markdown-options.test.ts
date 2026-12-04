@@ -69,7 +69,7 @@ describe('a markdown option the config does not offer fails the build', () => {
 	it('a Shiki option in `highlight` fails as removed', () => {
 		refused(
 			{ highlight: { themes: {} } },
-			'content_highlight_option_removed',
+			'content_markdown_option_removed',
 			'markdown.highlight.themes'
 		);
 	});

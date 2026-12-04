@@ -57,22 +57,6 @@ export const CONTENT_BUILD_ERRORS = {
 			pass the highlighting options to \`highlight()\` as its third argument.
 		`
 	},
-	content_highlight_option_removed: {
-		text: (a: { option: string; instead: string }): string =>
-			`${a.option} is gone: markdown compiles with mdsvex 1.x and highlights with twinkleplop now. ${a.instead}`,
-		details: (): string => prose`
-			\`@ogygia/content\` compiles markdown with mdsvex 1.x, which has its own markdown parser
-			and highlights code with twinkleplop. Options that only meant something to mdsvex 0.x,
-			remark, rehype or Shiki are gone: \`remark\` and \`rehype\` (mdsvex parse plugins take
-			their place, in \`parsePlugins\`), \`layout\` (mdsvex 1.x \`templates\` take its place,
-			picked with \`defaultTemplate\` or \`selectTemplate\`, or wrap the page in its route),
-			\`themes\` and \`defaultColor\` (colors come from a stylesheet, the ogygia theme or your
-			own), \`code.transformers\` (mdsvex's \`highlight.annotations\` take their place), and
-			\`langs\` (every language mdsvex's highlighter has is loaded; \`highlight.languages\` adds
-			one).
-			The message names the option and what to use.
-		`
-	},
 	content_twoslash_invalid: {
 		text: (a: { keys: string }): string =>
 			`markdown.highlight.twoslash is an object with ${a.keys}: it takes \`{ svelte: true }\`, or a map of language to highlighter function.`,
@@ -106,6 +90,22 @@ export const CONTENT_BUILD_ERRORS = {
 			\`sources\` and the rest) fail this way too: ogygia's own pass does what they would, or
 			they would change what it writes. A parse plugin in \`parsePlugins\` can do most of what
 			one of them does.
+		`
+	},
+	content_markdown_option_removed: {
+		text: (a: { option: string; instead: string }): string =>
+			`${a.option} is gone: markdown compiles with mdsvex 1.x and highlights with twinkleplop now. ${a.instead}`,
+		details: (): string => prose`
+			\`@ogygia/content\` compiles markdown with mdsvex 1.x, which has its own markdown parser
+			and highlights code with twinkleplop. Options that only meant something to mdsvex 0.x,
+			remark, rehype or Shiki are gone: \`remark\` and \`rehype\` (mdsvex parse plugins take
+			their place, in \`parsePlugins\`), \`layout\` (mdsvex 1.x \`templates\` take its place,
+			picked with \`defaultTemplate\` or \`selectTemplate\`, or wrap the page in its route),
+			\`themes\` and \`defaultColor\` (colors come from a stylesheet, the ogygia theme or your
+			own), \`code.transformers\` (mdsvex's \`highlight.annotations\` take their place), and
+			\`langs\` (every language mdsvex's highlighter has is loaded; \`highlight.languages\` adds
+			one).
+			The message names the option and what to use.
 		`
 	},
 	content_markdown_compile_failed: {

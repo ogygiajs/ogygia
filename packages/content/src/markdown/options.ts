@@ -82,7 +82,7 @@ export function refuse_options(
 		const option = `${where}${key}`;
 		const instead = REMOVED.get(key);
 		if (instead !== undefined)
-			throw new OgygiaError('content_highlight_option_removed', { option, instead });
+			throw new OgygiaError('content_markdown_option_removed', { option, instead });
 		const camel = key.replace(SNAKE_G, (_, c: string) => c.toUpperCase());
 		throw new OgygiaError('content_markdown_option_unknown', {
 			option,

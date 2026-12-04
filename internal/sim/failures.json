@@ -285,7 +285,7 @@
 		},
 		{
 			"site": "packages/content/src/markdown/options.ts > refuse_options > throw:0",
-			"reason": "an option mdsvex 1.x removed fails the build with content_highlight_option_removed, naming it and what to use instead, rather than being ignored",
+			"reason": "an option mdsvex 1.x removed fails the build with content_markdown_option_removed, naming it and what to use instead, rather than being ignored",
 			"test": "packages/content/test/markdown.test.ts",
 			"name": "an option mdsvex 1.x removed fails the build, naming it and what to use instead"
 		},

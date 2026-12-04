@@ -11981,14 +11981,6 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
-			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_highlight_option_removed > details",
-			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_highlight_option_removed > text",
-			"reason": "a message table entry: wording only"
-		},
-		{
 			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_markdown_compile_failed > details",
 			"reason": "a message table entry: wording only"
 		},
@@ -11997,7 +11989,15 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
-			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_markdown_metadata_unread > text",
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_markdown_compile_failed > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_markdown_option_removed > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_markdown_option_removed > text",
 			"reason": "a message table entry: wording only"
 		},
 		{

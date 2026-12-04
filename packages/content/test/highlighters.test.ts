@@ -79,7 +79,7 @@ it('highlight() names a key it does not take as passed to highlight(), not as a 
 it('markdown.langs, which an earlier ogygia took, fails the build and says what loads instead', () => {
 	expect(() => normalize_highlight({ langs: ['js'] } as object)).toThrow(
 		expect.objectContaining({
-			code: 'content_highlight_option_removed',
+			code: 'content_markdown_option_removed',
 			message: expect.stringContaining('markdown.langs')
 		})
 	);

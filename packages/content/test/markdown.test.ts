@@ -63,7 +63,7 @@ describe('code dialect', () => {
 		] as const) {
 			expect(() => ogygiaPreprocess(options as never), name).toThrow(
 				expect.objectContaining({
-					code: 'content_highlight_option_removed',
+					code: 'content_markdown_option_removed',
 					message: expect.stringContaining(name)
 				})
 			);
@@ -73,7 +73,7 @@ describe('code dialect', () => {
 	it('highlight() refuses an option mdsvex 1.x removed, as the markdown config does', async () => {
 		const { highlight } = await import('../src/markdown/highlight.ts');
 		await expect(highlight('x', 'js', { themes: {} } as never)).rejects.toMatchObject({
-			code: 'content_highlight_option_removed'
+			code: 'content_markdown_option_removed'
 		});
 	});
 
