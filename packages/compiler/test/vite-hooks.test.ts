@@ -2654,6 +2654,99 @@ describe('the dev server', () => {
 		}
 	});
 
+	it("an add the watcher dropped in a new route folder is listed by the second read of a sibling's create first read before the folder landed, and replayed as a change and an add", async () => {
+		app();
+		const { p } = await setup('serve');
+		const s = served();
+		const events: string[] = [];
+		const heard = { ...s, watcher: { emit: (event: string) => void events.push(event) } };
+		p.configureServer(heard);
+		const before = await load(p, 'ogygia:server/route-csr', 'ssr');
+		const options = path.join(root, 'src/routes/work/+page.ts');
+		vi.useFakeTimers();
+		try {
+			p.watchChange.call(heard_on(s), options, { event: 'create' });
+			write('src/routes/work/+page.svelte', '<h1>Work</h1>\n');
+			write('src/routes/work/+page.ts', 'export const csr = true;\n');
+			vi.advanceTimersByTime(1_000);
+		} finally {
+			vi.useRealTimers();
+		}
+		const after = await load(p, 'ogygia:server/route-csr', 'ssr');
+		expect({ before: before?.includes('"/work"'), after: after?.includes('"/work"') }).toEqual({
+			before: false,
+			after: true
+		});
+		expect(events).toEqual(['change', 'add']);
+	});
+
+	it('a route two new folders deep is listed by its create: every folder above it that was read is read again', async () => {
+		app();
+		const { p } = await setup('serve');
+		const s = served();
+		p.configureServer(s);
+		expect(await load(p, 'ogygia:server/route-csr', 'ssr')).not.toContain('"/a/b"');
+		write('src/routes/a/b/+page.svelte', '<h1>B</h1>\n');
+		const options = write('src/routes/a/b/+page.ts', 'export const csr = true;\n');
+		p.watchChange.call(heard_on(s), options, { event: 'create' });
+		expect(await load(p, 'ogygia:server/route-csr', 'ssr')).toContain('"/a/b"');
+	});
+
+	it('a file heard changed and then created before its second read is replayed as a change and, for the create, an add', async () => {
+		app();
+		const options = write('src/routes/+page.ts', 'export const csr = false;\n');
+		const { p } = await setup('serve');
+		const s = served();
+		const events: string[] = [];
+		const heard = { ...s, watcher: { emit: (event: string) => void events.push(event) } };
+		p.configureServer(heard);
+		await load(p, 'ogygia:server/route-csr', 'ssr');
+		vi.useFakeTimers();
+		try {
+			p.watchChange.call(heard_on(s), options, { event: 'update' });
+			vi.advanceTimersByTime(20);
+			p.watchChange.call(heard_on(s), options, { event: 'create' });
+			vi.advanceTimersByTime(40);
+			write('src/routes/+page.ts', 'export const csr = true;\n');
+			vi.advanceTimersByTime(1_000);
+			expect(events).toEqual(['change', 'add']);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("an existing route's +page.ts deleted and added again, read while empty, then filled csr false to true, is replayed as a change: the page reloads", async () => {
+		app();
+		const options = write('src/routes/+page.ts', 'export const csr = false;\n');
+		const { p } = await setup('serve');
+		const s = served();
+		const events: string[] = [];
+		const heard = {
+			...s,
+			watcher: {
+				emit: (event: string, file: string) => {
+					events.push(event);
+					// (Vite runs a plugin's handleHotUpdate on a change, never on an add)
+					if (event === 'change') p.handleHotUpdate({ file, server: heard });
+				}
+			}
+		};
+		p.configureServer(heard);
+		await load(p, 'ogygia:server/route-csr', 'ssr');
+		vi.useFakeTimers();
+		try {
+			write('src/routes/+page.ts', '');
+			p.watchChange.call(heard_on(s), options, { event: 'create' });
+			s.sent.length = 0;
+			write('src/routes/+page.ts', 'export const csr = true;\n');
+			vi.advanceTimersByTime(1_000);
+			expect(events).toContain('change');
+			expect(s.sent).toContainEqual({ type: 'full-reload', path: '*' });
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it("a half-written save heard while an earlier save's second read is pending is still replayed once written: the earlier read's empty answer never drops the later wait", async () => {
 		app();
 		const options = write('src/routes/+page.ts', 'export const csr = false;\n');

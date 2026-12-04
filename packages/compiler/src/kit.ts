@@ -46,8 +46,8 @@ export interface Routes {
 	readonly has_csr_true: Query<string, boolean>;
 	/**
 	 * A file event at `abs`: read again what anything read of it (its text, what is at it, and on an
-	 * add or a delete every listing above it). Whether a route answer changed: an edit that leaves
-	 * every route's options as they were changes none.
+	 * add or a delete every listing above it that was read; one never read costs nothing). Whether a
+	 * route answer changed: an edit that leaves every route's options as they were changes none.
 	 */
 	touch(abs: string, event: FileEvent): boolean;
 }

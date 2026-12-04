@@ -462,8 +462,9 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 	const route_watch = new RouteWatch<ViteDevServer>(
 		(file, event) => compiler_of(session, 'watchChange').routes_changed(file, event),
 		(id) => drop_on_every_open_server(id),
-		(server, file) => {
+		(server, file, event) => {
 			server.watcher.emit('change', file);
+			if (event === 'create') server.watcher.emit('add', file);
 		}
 	);
 
