@@ -4901,8 +4901,12 @@
 			"reason": "browser only, once per settle of a watched region that draws only text: one computed style per ancestor it climbs past, box-less or spilling"
 		},
 		{
-			"id": "packages/core/src/runtime/viewport.ts > draws",
+			"id": "packages/core/src/runtime/viewport.ts > holds_text",
 			"reason": "browser only, per IntersectionObserver report of a box-less watched region: reads at most 3 levels of 16 children, the bound decide already has"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > up",
+			"reason": "browser only: one parent step, through a shadow root to its host"
 		},
 		{
 			"id": "packages/core/src/runtime/router-nav.ts > place_of",

@@ -36,32 +36,31 @@ function decide(
 	return s.crosses && (s.w > 0 || s.h > 0);
 }
 
-function draws(el: Element, depth: number, read: (el: Element) => Seen | undefined): number {
-	let kind = 0;
+function holds_text(el: Element, depth: number, read: (el: Element) => Seen | undefined): boolean {
 	for (let n = el.firstChild; n; n = n.nextSibling) {
 		if (n.nodeType === 3) {
-			if (/\S/.test((n as Text).data)) kind ||= 1;
-		} else if (n.nodeType === 1) {
-			const s = depth > 0 ? read(n as Element) : undefined;
-			if (!s || s.w > 0 || s.h > 0) return 2;
-			const inner = draws(n as Element, depth - 1, read);
-			if (inner === 2) return 2;
-			kind ||= inner;
+			if (/\S/.test((n as Text).data)) return true;
+		} else if (n.nodeType === 1 && depth > 0) {
+			const s = read(n as Element);
+			if (s && !(s.w > 0 || s.h > 0) && holds_text(n as Element, depth - 1, read)) return true;
 		}
 	}
-	return kind;
+	return false;
 }
 
-// @why text has no element and a `display: contents` element no box, so a region that draws only text is placed by the nearest ancestor with a box that holds its text: early, never late (test: test/browser/region-box.test.ts › a region that draws only text, below the fold, is seen once it is scrolled to, and not before (#2470 review 1))
+// @why text has no element and a `display: contents` element no box, so a box-less region's text is placed by the nearest ancestor with a box that holds it, across shadow roots: early, never late (test: test/browser/region-box.test.ts › a region that draws only text, below the fold, is seen once it is scrolled to, and not before (#2470 review 1))
+function up(n: Element): Element | null {
+	return n.parentElement ?? (n.parentNode as ShadowRoot | null)?.host ?? null;
+}
+
 function laid_out(el: Element): Element | null {
-	for (let a = el.parentElement; a; a = a.parentElement) {
+	for (let a = up(el); a; a = up(a)) {
 		if (a === document.documentElement) return a;
 		const css = getComputedStyle(a);
 		if (css.display === 'contents') continue;
 		const spills =
-			css.overflowX === 'visible' &&
-			css.overflowY === 'visible' &&
-			(a.scrollHeight > a.clientHeight || a.scrollWidth > a.clientWidth);
+			(css.overflowY === 'visible' && a.scrollHeight > a.clientHeight) ||
+			(css.overflowX === 'visible' && a.scrollWidth > a.clientWidth);
 		if (!spills) return a;
 	}
 	return null;
@@ -210,9 +209,17 @@ class Tracker {
 		this.#follow(el, el, DEPTH, true);
 		let on = decide(el, DEPTH, this.read);
 		let host: Element | null = null;
-		if (on === false && draws(el, DEPTH, this.read) === 1) {
+		const own = this.read(el);
+		if (
+			on !== true &&
+			own &&
+			!(own.w > 0 && own.h > 0) &&
+			el.isConnected &&
+			holds_text(el, DEPTH, this.read)
+		) {
 			host = laid_out(el);
-			on = host ? this.seen.get(host)?.crosses : false;
+			const text = host ? this.seen.get(host)?.crosses : true;
+			if (text !== false) on = text;
 		}
 		this.#host(el, host);
 		if (on === undefined || on === this.decided.get(el)) return;
@@ -262,9 +269,10 @@ export function on_screen(el: Element): boolean {
 	const known = T?.by_margin.get('0px')?.decided.get(el);
 	if (known !== undefined) return known;
 	const on = decide(el, DEPTH, measure);
-	if (on !== false || draws(el, DEPTH, measure) !== 1) return on === true;
+	const own = measure(el);
+	if (on || (own.w > 0 && own.h > 0) || !holds_text(el, DEPTH, measure)) return on === true;
 	const host = laid_out(el);
-	return host !== null && measure(host).crosses;
+	return host === null || measure(host).crosses;
 }
 
 function measure(el: Element): Seen {
