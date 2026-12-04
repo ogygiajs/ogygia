@@ -314,6 +314,25 @@ describe('a page tag that closes a custom element around it', () => {
 		expect(s.stand_ins).toBe(0);
 		expect(s.html).toBe(`${html}<!--r-->`);
 	});
+
+	it('a page tag the browser drops inside a host stays the page’s: no stand-in, byte for byte (found by the round-trip fuzz)', () => {
+		for (const html of [
+			'<li><x-b title="t"><td></td>a</li>',
+			'<x-b><form><form></form></form></x-b>'
+		]) {
+			const m = mark(html, 'region', false)!;
+			const s = settle(`${m.html}<!--r-->`, m.record);
+			expect(s.stand_ins, html).toBe(0);
+			expect(s.html, html).toBe(`${html}<!--r-->`);
+		}
+	});
+
+	it('a tag the render adds that the browser drops is still a stand-in', () => {
+		const m = mark('<x-b>a</x-b>', 'region', true)!;
+		const s = settle(m.html.replace('>a<', '><td>a</td><'), m.record);
+		expect(s.stand_ins).toBe(1);
+		expect(s.html).toContain('<og-as tag="td">a</og-as>');
+	});
 });
 
 describe('closes_all', () => {
@@ -342,10 +361,12 @@ describe('closes_all', () => {
 			expect(closes_all(bad), bad).toBe(false);
 	});
 	it('names what keeps an end tag from closing, or what is left open', () => {
-		expect(close_failure('<x-a><p>a<p>b</x-a>')).toBe('an open <p> keeps </x-a> from closing it');
-		expect(close_failure('<x-a><div>')).toBe('it leaves <div> open');
-		expect(close_failure('<x-a></x-a></div>')).toBe('</div> closes an element around it');
-		expect(close_failure('<x-a><!-- open')).toBe('it ends inside a tag or comment');
+		expect(close_failure('<x-a><p>a<p>b</x-a>')?.why).toBe(
+			'an open <p> keeps </x-a> from closing it'
+		);
+		expect(close_failure('<x-a><div>')?.why).toBe('it leaves <div> open');
+		expect(close_failure('<x-a></x-a></div>')?.why).toBe('</div> closes an element around it');
+		expect(close_failure('<x-a><!-- open')?.why).toBe('it ends inside a tag or comment');
 		expect(close_failure('<x-a></x-a>')).toBe(null);
 	});
 });

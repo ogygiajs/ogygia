@@ -401,13 +401,13 @@ describe('element rewrites: failures cost only the element', () => {
 
 	it('a render whose markup the browser may read apart from ogygia, around svg, goes out as ogygia rendered it, said with the construct', async () => {
 		const { chunk, failed } = chunked([
-			picky(() => '<demo-link><div><td><svg></div><style>s</style></demo-link>')
+			picky(() => '<demo-link><p><b>x</p><svg></b></svg></demo-link>')
 		]);
 		const out = await chunk(page);
 		expect(out.html).toContain('<demo-link>bad</demo-link>');
 		expect(failed.map((f) => [f.code, f.name])).toEqual([['rewrite_element_failed', 'demo-link']]);
 		expect(failed[0].error).toBe(
-			'the browser may read its html apart from ogygia: a <td> outside a table row, before <svg>'
+			'the browser may read its html apart from ogygia: <b> closed by </p> where the browser opens it again, before <svg>'
 		);
 	});
 
@@ -530,10 +530,13 @@ describe('element rewrites: failures cost only the element', () => {
 	});
 
 	it('rule_rewrite_outside_unplaced: something to write outside templates with no element it is for is said with the rule’s code, not dropped quietly', () => {
-		new Outside({ outside: '' } as never, { spans: [], split: null, safe: true, frees: [] }).add(
-			'<meta name="x">',
-			-1
-		);
+		new Outside({ outside: '' } as never, {
+			spans: [],
+			split: null,
+			safe: true,
+			frees: [],
+			refused: []
+		}).add('<meta name="x">', -1);
 		expect(said.map((a) => String(a[0])).join('\n')).toContain('rule_rewrite_outside_unplaced');
 	});
 
@@ -555,7 +558,8 @@ describe('element rewrites: failures cost only the element', () => {
 			spans: [span],
 			split: null,
 			safe: true,
-			frees: [html.indexOf('</template>') + 11]
+			frees: [html.indexOf('</template>') + 11],
+			refused: []
 		});
 		const out: string[] = [];
 		outside.write(html, 0, start, out);

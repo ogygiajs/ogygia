@@ -5,7 +5,7 @@
 // form. Each scales with the page: steps should grow linearly with it.
 import type { RequestEvent } from '@sveltejs/kit';
 import { bench } from '@bench/heisenbench/bench';
-import { mark, mark_with, settle } from '../src/reversible.ts';
+import { close_failure, mark, mark_with, settle } from '../src/reversible.ts';
 import { matcher, scan, scan_state } from '../src/scan.ts';
 import { hold_out, holds } from '../src/hold.ts';
 import { rewrite_pass, step_of } from '../src/pass.ts';
@@ -61,6 +61,31 @@ bench(
 		return n;
 	},
 	{ setup: () => ({ chunks: streamed() }), scale: (_ctx, k) => ({ chunks: streamed(k) }) }
+);
+
+/** A card with a declarative shadow root around its match, and a render whose end tag an open `<p>`
+ *  blocks: what the scan and the render check read per element. */
+const SHADOW_CARD =
+	'<section><template shadowrootmode="open"><x-card><p>a</p></x-card></template><x-card>b</x-card></section>';
+const BLOCKED = '<x-card><p>a<p>b</x-card>';
+
+bench(
+	'rewrite scan and render check: cards with declarative shadow roots, and renders an open <p> keeps from closing',
+	({ html, renders }) => {
+		let n = scan(html, X, scan_state(true), false).spans.length;
+		for (const r of renders) n += close_failure(r)?.why.length ?? 0;
+		return n;
+	},
+	{
+		setup: () => ({
+			html: SHADOW_CARD.repeat(20),
+			renders: Array.from({ length: 20 }, () => BLOCKED)
+		}),
+		scale: (_ctx, k) => ({
+			html: SHADOW_CARD.repeat(20 * k),
+			renders: Array.from({ length: 20 * k }, () => BLOCKED)
+		})
+	}
 );
 
 bench(

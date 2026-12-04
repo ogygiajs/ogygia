@@ -8,7 +8,7 @@ import {
 	ascii_lower,
 	attr_cuts,
 	check_script,
-	closes_all,
+	close_failure,
 	HTML_SPACE,
 	LocalMarks,
 	mark,
@@ -480,12 +480,15 @@ function judge(el: RewriteElement, out: unknown): Rendered | Failure {
 		};
 	if (typeof sheets === 'string')
 		return { ok: false, code: 'rewrite_element_failed', name, error: sheets };
-	if (!closes_all(html))
+	const failure = close_failure(html);
+	if (failure !== null)
 		return {
 			ok: false,
 			code: 'rewrite_element_failed',
 			name,
-			error: 'its html does not close everything it opens'
+			error: failure.contested
+				? `the browser may read its html apart from ogygia: ${failure.why}`
+				: `its html does not close everything it opens: ${failure.why}`
 		};
 	if (el.restored) {
 		const lost = lost_mark(el.html, html);
@@ -740,6 +743,8 @@ async function rewrite_chunk(
 						error: scanned.split.failed
 					}
 		);
+	for (const r of scanned.refused)
+		res.failed({ ok: false, code: 'rewrite_element_failed', name: r.name, error: r.failed });
 	if (!scanned.spans.length) {
 		if (res.waiting === '' && res.outside === '') return null;
 		const outside = new Outside(res, scanned);

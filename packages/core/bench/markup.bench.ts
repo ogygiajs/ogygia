@@ -19,7 +19,7 @@ import { hole_head } from '../src/server/hole-graph.ts';
 import { island_graph_script } from '../src/server/document-tail.ts';
 import { region_css_tags } from '../src/server/html-scan.ts';
 import { markup_tokens, next_tag, read_head, read_tag, tags, text_of } from '../src/wire-markup.ts';
-import { MarkupCursor, OpenElements } from '../src/markup-walk.ts';
+import { MarkupCursor, markup_text, OpenElements } from '../src/markup-walk.ts';
 import { attr_changes } from '../src/contract/markup-text.ts';
 import { document, head, hole_answer } from './fixtures.ts';
 import { attr, decode_text, html, trusted_html } from '../src/html.ts';
@@ -205,6 +205,46 @@ bench(
 	}
 );
 
+/** One card of the element model's rules: implied closes (`li`, `dd`, `p` before a block), a table
+ *  with implied row and body, a form inside a form, an svg and a math with CDATA at an integration
+ *  point, and a `<b>` the browser opens again after `</p>` before an svg (unsure, then contested).
+ *  Its twins: table parts in a `<template>`, and CDATA with a `<` where svg holds HTML. */
+const MODEL_CARD = [
+	'<x-card><ul><li>a<li>b</ul><dl><dt>t<dd>d<dt>u</dl>',
+	'<p>lead<div>block</div><table><td>1<td>2<tr><th>h</table>',
+	'<form><input><form><input></form>',
+	'<svg><foreignObject><![CDATA[ a ]]><p>in</p></foreignObject><style>s{}</style><font color="red">f</font></svg>',
+	'<math><mi><![CDATA[ x ]]></mi><annotation-xml encoding="text/html"><div>h</div></annotation-xml></math>',
+	'<p><b>x</p><svg><![CDATA[<x-y>]]></svg></x-card>'
+].join('');
+const TEMPLATE_CARD =
+	'<x-card><template><td>t</td></template><svg><style>s{}</style></svg></x-card>';
+const CDATA_CARD = '<x-card><svg><foreignObject><![CDATA[ a < b ]]></foreignObject></svg></x-card>';
+const model_cards = (n: number): string[] =>
+	Array.from({ length: n }, (_, i) => [MODEL_CARD, TEMPLATE_CARD, CDATA_CARD][i % 3]);
+
+bench(
+	'OpenElements: cards of lists, tables, forms, svg and math with CDATA, then contested markup, each read with what a tag would close',
+	({ cards }) => {
+		let n = 0;
+		for (const html of cards) {
+			const open = new OpenElements();
+			for (const at = new MarkupCursor(html, open); at.next();) {
+				if (at.kind === 2) n += open.innermost_special.length;
+				if (at.kind !== 1) continue;
+				n += open.would_close('p') + open.would_close('td') + +open.foreign_open;
+				if (open.height !== 0) n += open.name_at(open.height - 1).length;
+				if (at.contested) n++;
+			}
+		}
+		return n;
+	},
+	{
+		setup: () => ({ cards: model_cards(30) }),
+		scale: (_ctx, k) => ({ cards: model_cards(30 * k) })
+	}
+);
+
 // (the profiler's per-island read of what hydration changed: attributes only, or more)
 bench(
 	'attr_changes: two renders of a document that differ in one attribute per region',
@@ -316,3 +356,12 @@ function links(n: number): string[] {
 	];
 	return Array.from({ length: n }, (_, i) => kinds[i % kinds.length]!(i));
 }
+
+bench(
+	'markup_text: the words of cards with svg and math, CDATA kept as words, foreign style and script dropped',
+	({ html }) => markup_text(html).length,
+	{
+		setup: () => ({ html: MODEL_CARD.repeat(20) }),
+		scale: (_ctx, k) => ({ html: MODEL_CARD.repeat(20 * k) })
+	}
+);

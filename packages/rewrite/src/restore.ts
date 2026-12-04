@@ -305,7 +305,7 @@ export function restore_with(
 	// equal by test/browser/restore.test.ts › "the restorer swaps back every tag …"), no on*
 	// attributes: test/browser/restore.test.ts › "a stand-in becomes only a tag the server pass …".
 	const STAND_IN_TAGS = new Set(
-		`a nobr button form li dd dt option optgroup td th tr address article aside blockquote center details dialog dir div dl fieldset figcaption figure footer header hgroup main menu nav ol p search section summary ul h1 h2 h3 h4 h5 h6 pre listing table hr xmp plaintext`.split(
+		`a nobr button form li dd dt option optgroup td th tr tbody thead tfoot caption colgroup col address article aside blockquote center details dialog dir div dl fieldset figcaption figure footer header hgroup main menu nav ol p search section summary ul h1 h2 h3 h4 h5 h6 pre listing table hr xmp plaintext`.split(
 			' '
 		)
 	);
