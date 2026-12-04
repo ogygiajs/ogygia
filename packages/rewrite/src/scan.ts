@@ -231,6 +231,7 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 		carry_from = -1;
 		if (at.kind === 0) carry_from = at.raw ? raw_from : opens_at(html, at.start, at.end);
 		else if (at.kind === 2) raw_from = -1;
+		else if (at.unclosed) carry_from = at.start;
 		if (at.kind !== 1 && at.kind !== 2) continue;
 		const templates = state.templates;
 		keep(state, elements.cut);

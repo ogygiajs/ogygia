@@ -421,6 +421,8 @@ export function markup_tokens_of(html: string): MarkupToken[] {
 	});
 	parser.seen = [];
 	parser.tokenizer.write(html, true);
+	// (a comment the input ends inside reaches one past the end: parse5 counts the end of file)
+	for (const t of parser.seen) if (t.end > html.length) t.end = html.length;
 	return parser.seen;
 }
 

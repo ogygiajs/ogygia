@@ -662,7 +662,7 @@ export function mark_with(
 export function closes_all(html: string): boolean {
 	let height = 0;
 	for (const at = new MarkupCursor(html); at.next();) {
-		if (at.kind === 2 && at.open.cut === height) return false;
+		if ((at.kind === 2 && at.open.cut === height) || at.unclosed) return false;
 		if (at.kind === 1 || at.kind === 2) height = at.open.height;
 		else if (at.kind === 0 && !at.raw && at.end === html.length && opens_at_end(html, at.start))
 			return false;

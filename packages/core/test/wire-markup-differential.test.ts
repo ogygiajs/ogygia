@@ -135,6 +135,9 @@ it('a comment the document never closes runs to its end, as the browser reads it
 		'<p>a<?x <i>',
 		'<p>a</ x<i>',
 		'<!DOCTYPE html',
+		'<p>a</',
+		'<p>a<!',
+		'<p>a<',
 		'<svg><g><!--<style>'
 	])
 		cuts_like_the_browser(html);
