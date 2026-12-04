@@ -236,6 +236,22 @@ test('an end tag a <dialog> keeps from closing in Chromium and WebKit closes thr
 	expect(walked('<x-a><dialog></dialog></x-a>').contested).toBe(false);
 });
 
+test('a formatting end tag with an open <dialog> inside it, which Firefox copies around the dialog, makes the walk contested (seed 5 of review 11)', () => {
+	const html = '<i og-h="2">A<dialog>B</i>C</dialog>';
+	const frame = document.createElement('iframe');
+	document.body.append(frame);
+	const d = frame.contentDocument!;
+	d.open();
+	// oxlint-disable-next-line typescript/no-deprecated -- a page is read by the document parser with scripting on, which only document.write gives
+	d.write(`<!doctype html><body>${html}`);
+	d.close();
+	const copies = d.querySelectorAll('[og-h="2"]').length;
+	frame.remove();
+	expect(copies > 1).toBe(server.browser === 'firefox');
+	expect(walked(html).contested).toBe(true);
+	expect(walked('<i og-h="2">A<dialog>B</dialog></i>C').contested).toBe(false);
+});
+
 test('a <form> in a table inside a template, and a start tag the parser ignores where the model is unsure, make the walk contested (review 10 M3)', () => {
 	for (const html of [
 		'<template><table><form og-h="2">A</form></table></template>',
