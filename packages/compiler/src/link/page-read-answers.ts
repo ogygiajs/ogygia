@@ -88,19 +88,26 @@ export interface PageReadCx {
 	rendered(id: string): boolean;
 	/** The seed-shaping plugin's answers (`datashake()`); null when none is listed, and then every
 	 *  region looks its page up. */
-	readonly page_reads: Pick<PageReadsSink, 'keys' | 'server' | 'why'> | null;
+	readonly page_reads: Pick<PageReadsSink, 'keys' | 'server' | 'server_keys' | 'why'> | null;
 	/** Kit's modules as the server build resolves them ({@link kit_modules}); null when they did
 	 *  not resolve, and then every region looks its page up. */
 	readonly kit: KitModules | null;
 }
 
 /** Why a server region reads its page: the import chain from its component to the first module
- *  that reads it (both ends included), and what that module reads. */
+ *  that reads it (both ends included), and what that module reads; when its keys are not known, the
+ *  chain to the module that made them not known, and why. */
 export interface PageReadCause {
 	readonly chain: readonly string[];
 	readonly why: string;
 	readonly line: number | null;
+	/** Every `page.data` key the region's tree reads, its server render's and its islands' seeds
+	 *  (empty when it reads only `page.params` / `page.route`); null when one read cannot be pinned,
+	 *  and then its page lookup runs every server load. */
+	readonly keys: ReadonlySet<string> | null;
 }
+
+type OwnRead = { why: string; line: number | null; keys: ReadonlySet<string> | null };
 
 /** Each server region's answer, by island id: why it reads its page, or null when it reads none. */
 export type PageReadAnswers = ReadonlyMap<string, PageReadCause | null>;
@@ -138,26 +145,32 @@ export function page_read_answers(cx: PageReadCx): PageReadAnswers | null {
 	if (!kit || !page_reads) return null;
 	const imports_kit_page = (ids: readonly string[]) => ids.some((id) => is_kit_page(kit, id));
 	const unread = 'it imports $app/state or $app/stores, and seed shaping did not pin what it reads';
-	const reads_itself = (
-		id: string,
-		info: GraphInfo
-	): { why: string; line: number | null } | null => {
+	const reads_itself = (id: string, info: GraphInfo): OwnRead | null => {
 		const c = clean(id);
 		const k = page_reads.keys(c);
 		const s = page_reads.server(c);
-		if (k === 'unknown' || s === 'unknown')
-			return page_reads.why(c) ?? { why: 'its reads of the page could not be pinned', line: null };
+		if (k === 'unknown' || s === 'unknown') {
+			const why = page_reads.why(c) ?? {
+				why: 'its reads of the page could not be pinned',
+				line: null
+			};
+			return { ...why, keys: null };
+		}
 		if (k !== null || s !== null) {
 			if (!cx.rendered(id)) return null;
+			const sk = s === true ? page_reads.server_keys(c) : null;
+			const keys = sk === 'unknown' ? null : new Set([...(k ?? []), ...(sk ?? [])]);
 			if (k !== null && k.size > 0)
 				return {
 					why: `it reads page.data.${[...k].sort().join(', page.data.')}`,
-					line: null
+					line: null,
+					keys
 				};
 			if (s === true)
 				return {
 					why: 'its server render reads page.data, page.params or page.route',
-					line: null
+					line: null,
+					keys
 				};
 			return null;
 		}
@@ -166,7 +179,7 @@ export function page_read_answers(cx: PageReadCx): PageReadAnswers | null {
 			info &&
 			(imports_kit_page(info.importedIds) || imports_kit_page(info.dynamicallyImportedIds))
 		)
-			return { why: unread, line: null };
+			return { why: unread, line: null, keys: null };
 		return null;
 	};
 	const ids_by_path = new Map<string, string[]>();
@@ -196,6 +209,8 @@ export function page_read_answers(cx: PageReadCx): PageReadAnswers | null {
 				chain.unshift(clean(at));
 			return chain;
 		};
+		let first: Omit<PageReadCause, 'keys'> | null = null;
+		const keys = new Set<string>();
 		const queue = [...roots];
 		for (let i = 0; i < queue.length; i++) {
 			const id = queue[i];
@@ -203,22 +218,26 @@ export function page_read_answers(cx: PageReadCx): PageReadAnswers | null {
 			const info = cx.graph(id);
 			const own = reads_itself(id, info);
 			if (own) {
-				return { chain: chain_to(id), why: own.why, line: own.line };
+				if (own.keys === null)
+					return { chain: chain_to(id), why: own.why, line: own.line, keys: null };
+				first ??= { chain: chain_to(id), why: own.why, line: own.line };
+				for (const k of own.keys) keys.add(k);
 			}
 			if (!info) continue;
 			for (const next of [...info.importedIds, ...info.dynamicallyImportedIds]) {
 				if (from.has(next) || dispatches(id, next)) continue;
 				from.set(next, id);
 				if (!left_out(next)) queue.push(next);
-				else if (external.reaches(next)) {
+				else if (external.reaches(next))
 					return {
 						chain: chain_to(next),
 						why: 'it is a dependency the build left out, and its package can reach $app/state or $app/stores',
-						line: null
+						line: null,
+						keys: null
 					};
-				}
 			}
 		}
+		if (first) return { ...first, keys };
 		for (const id of from.keys()) proven_clean.add(id);
 		return null;
 	};
@@ -232,7 +251,8 @@ export function page_read_answers(cx: PageReadCx): PageReadAnswers | null {
 				? {
 						chain: path === null ? [] : [path],
 						why: 'the server bundle has no module for its component',
-						line: null
+						line: null,
+						keys: null
 					}
 				: cause_of(roots)
 		);

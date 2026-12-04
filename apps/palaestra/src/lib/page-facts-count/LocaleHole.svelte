@@ -3,7 +3,6 @@
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
 	let { n }: { n: number; ogygiaFallback?: Snippet } = $props();
-	const data = page.data as { locale?: string };
 </script>
 
-<p data-pfc="locale" data-n={n}>{data.locale ?? 'no page data'}</p>
+<p data-pfc="locale" data-n={n}>{(page.data.locale as string | undefined) ?? 'no page data'}</p>

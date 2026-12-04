@@ -12,6 +12,8 @@
  * - `rule_capability_not_path`: every minted capability URL is a same-origin path.
  * - `rule_hole_page_read_unpredicted`: a render whose page look-up the build skipped (seed shaping
  *   said its tree reads no `page.data`) reads no key of it.
+ * - `rule_page_lookup_key_skipped`: a page lookup that ran only some loads brought every key its
+ *   holes read that the whole page has (the build's answer for each load's keys held).
  * - `rule_asset_not_prefixed`: Kit's `asset()` answers a plain path, within one request, as one
  *   prefix and the path (../kit-paths.ts asks it once per request on that rule).
  *
@@ -33,6 +35,7 @@ type ServerRule =
 	| 'rule_region_answer_shared'
 	| 'rule_capability_not_path'
 	| 'rule_hole_page_read_unpredicted'
+	| 'rule_page_lookup_key_skipped'
 	| 'rule_asset_not_prefixed';
 
 /** The few breaks found so far (10 each, at most). */
@@ -42,6 +45,7 @@ class Breaks {
 	/** The first capability URLs minted with more than a path (CAPABILITY-URL, HOLE-TRUST). */
 	readonly mints: string[] = [];
 	readonly hole_reads: string[] = [];
+	readonly skipped_keys: string[] = [];
 	readonly assets: string[] = [];
 }
 const B = new Breaks();
@@ -91,6 +95,15 @@ export function note_hole_page_read(path: string, read: string): void {
 	if (!installed) return;
 	const said = `${read} on ${path}`;
 	if (B.hole_reads.length < 10 && !B.hole_reads.includes(said)) B.hole_reads.push(said);
+	check_soon();
+}
+
+/** A page lookup that ran only some loads lacked a key its holes read that the whole page has:
+ *  the build's answer for a load's keys was wrong. */
+export function note_page_lookup_key_skipped(path: string, read: string): void {
+	if (!installed) return;
+	const said = `${read} on ${path}`;
+	if (B.skipped_keys.length < 10 && !B.skipped_keys.includes(said)) B.skipped_keys.push(said);
 	check_soon();
 }
 
@@ -192,6 +205,9 @@ export const install_server_rules: () => void = $rules(function install_server_r
 	server_rules.add('rule_capability_not_path', () => (B.mints.length ? B.mints.join('; ') : null));
 	server_rules.add('rule_hole_page_read_unpredicted', () =>
 		B.hole_reads.length ? B.hole_reads.join('; ') : null
+	);
+	server_rules.add('rule_page_lookup_key_skipped', () =>
+		B.skipped_keys.length ? B.skipped_keys.join('; ') : null
 	);
 	server_rules.add('rule_asset_not_prefixed', () => (B.assets.length ? B.assets.join('; ') : null));
 	// a flight's entry moving to `kept` with an error, or a render that read what its key does not
