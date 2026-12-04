@@ -17,7 +17,12 @@ import { create_highlighter as create_svelte_highlighter } from '@twinkleplop/tw
 
 type PlainContext = Parameters<HighlightConfig['block']>[3];
 
-const QUIET: PlainContext = { filename: undefined, unknown_language() {}, warn() {} };
+const PLAIN_CONTEXT: PlainContext = {
+	filename: undefined,
+	unknown_language: (name) =>
+		console.warn(`[svelte-dev] unknown_language: no plain highlighter for ${name}`),
+	warn: (code, message) => console.warn(`[svelte-dev] ${code}: ${message}`)
+};
 
 const TWOSLASH_RE = /(?:^|\s)twoslash(?:\s|$)/;
 const CUT_G = /\/\/ ---cut(?:-before|-after|-start|-end)?---/g;
@@ -92,7 +97,7 @@ export function twoslash_meta(): MetaParser {
 }
 
 function plain_html(plain: HighlightConfig, lang: string, code: string): string {
-	const b = plain.block(without_directives(code), lang, '', QUIET);
+	const b = plain.block(without_directives(code), lang, '', PLAIN_CONTEXT);
 	if (b === null) throw new Error(`no highlighter for ${lang}`);
 	const pre = b.attributes === null ? b.body : `<pre${b.attributes}>${b.body}</pre>`;
 	return `${b.before}${pre}${b.after}`;
