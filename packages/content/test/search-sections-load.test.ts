@@ -22,19 +22,20 @@ const loader: Source<{ headings: Heading[] }> = {
 	refs: async () => [entry]
 };
 
-it('a section reader that does not load rejects the index build with its own error as the cause', async () => {
+const refused = {
+	name: 'OgygiaError',
+	code: 'content_search_sections_load_failed',
+	message: expect.stringContaining('the section reader did not load')
+};
+
+it('a section reader that does not load fails the index build coded, with its reason', async () => {
 	const { outline } = site({
 		outline: content({ loader, schema: v.object({ title: v.string() }) })
 	});
-	await expect(build_docs(outline)).rejects.toMatchObject({
-		cause: expect.objectContaining({ message: 'the section reader did not load' })
-	});
+	await expect(build_docs(outline)).rejects.toMatchObject(refused);
 });
 
-it('a section reader that does not load fails splitSections and stripProse with its own error', async () => {
-	const refused = {
-		cause: expect.objectContaining({ message: 'the section reader did not load' })
-	};
+it('a section reader that does not load fails splitSections and stripProse coded, with its reason', async () => {
 	await expect(split_sections(entry)).rejects.toMatchObject(refused);
 	await expect(strip_prose(entry)).rejects.toMatchObject(refused);
 });
