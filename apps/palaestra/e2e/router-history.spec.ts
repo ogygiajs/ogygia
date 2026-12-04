@@ -232,6 +232,9 @@ test.describe('the router’s history behaves as a plain site’s', () => {
 		await page.goBack();
 		await page.evaluate(() => history.replaceState({ app: 'on a' }, ''));
 		await page.goForward();
+		await expect.poll(() => new URL(page.url()).pathname).toBe('/router-history/b');
+		await expect(page.locator('[data-history-b]')).toBeVisible();
+		await expect(page.locator('[data-history-a]')).toHaveCount(0);
 		await page.goBack();
 		await expect.poll(() => new URL(page.url()).pathname).toBe('/router-history');
 		await expect(page.locator('[data-history-a]')).toBeVisible();
