@@ -29,7 +29,6 @@ import type {
 } from '@ogygia/compiler/vite';
 import type { ImagePluginOptions } from './options.ts';
 
-/** A node of an mdsvex 1.x parse, as far as the image step reads one. */
 interface ImageNode {
 	type: string;
 	attrs: Record<string, unknown>;
@@ -38,7 +37,6 @@ interface ImageNode {
 	remove(): void;
 }
 
-/** The mdsvex 1.x parse plugin: a local (or listed remote) markdown image → `<Og__Img>`. */
 type ImageParse = {
 	name: string;
 	image: {

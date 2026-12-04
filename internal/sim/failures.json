@@ -392,12 +392,6 @@
 			"name": "a math renderer that does not load fails the page coded, and the next compile loads it again"
 		},
 		{
-			"site": "packages/content/src/markdown/index.ts > wrote_sections > catch:0",
-			"reason": "a sections file the build cache cannot write is caught, and the page module holds its sections inline rather than importing a file that is not there",
-			"test": "packages/content/test/search-sections.test.ts",
-			"name": "a sections file the build cache cannot write leaves the sections inline, never an import of a file that is not there"
-		},
-		{
 			"site": "packages/content/src/site/search-sections.ts > parsed_sections > catch:0",
 			"reason": "a source's page mdsvex refuses is caught where the search index parses it, never a partial read",
 			"test": "packages/content/test/search-sections.test.ts",
@@ -4985,7 +4979,7 @@
 			"site": "packages/compiler/src/build-cache.ts > BuildCache > set > catch:0",
 			"reason": "`catch { // ok: best effort; a failed write means a recompute next tim…`: proved: the catch made to rethrow turns the test red, twice",
 			"test": "packages/compiler/test/build-cache.test.ts",
-			"name": "a value it cannot write is not kept, and nothing throws"
+			"name": "a value it cannot write is not kept, the caller is told, and nothing throws"
 		},
 		{
 			"site": "packages/compiler/src/build-cache.ts > BuildCache > get > parse:0",
