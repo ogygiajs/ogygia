@@ -4,7 +4,8 @@
 	"description": "Test support for the differential HTML tests: generated pages and parse5's reading of them. Reached through @ogygia/config/html-fuzz. Outside packages/, so the measurement-source gate does not count it as package source.",
 	"type": "module",
 	"exports": {
-		".": "./src/index.ts"
+		".": "./src/index.ts",
+		"./browser": "./src/browser.ts"
 	},
 	"scripts": {
 		"check": "tsc -p ."

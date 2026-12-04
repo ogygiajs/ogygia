@@ -1,0 +1,201 @@
+/**
+ * BROWSER-JUDGED HTML FUZZING: parse5 is a spec parser, but the engines have moved past it in
+ * places (the relaxed `<select>` parser, `<selectedcontent>`), so there it cannot judge ogygia's
+ * tag walk. These helpers make seeded markup around those places and read each input in the engine
+ * the test runs in, through `document.write` (scripting on, as a real page parses; `DOMParser` has
+ * scripting off). A test runs in Chromium, Firefox and WebKit and compares the model with each
+ * engine's reading: when the model is sure, it must equal every engine, so where the engines split
+ * the model must say it is contested.
+ *
+ *   for (const html of [...ORACLE_CORPUS, ...oracle_cases()]) {
+ *     const engine = engine_read(html, ['x-card']);
+ *     // the model's marks and the end of its x-card against engine.marks, engine.ids, engine.texts
+ *   }
+ *
+ * Every input holds one `<x-card og-h="1">` (an element a rewrite matches), single upper-case
+ * letters as text (each once, so the letters an element holds say where it ends) and a closing
+ * `<style><x-z og-h="9" og-shadow="k"></style>`: a style the model takes for svg or math lets it
+ * read a mark in raw text.
+ *
+ * Runs are seeded (314 unless `OGYGIA_FUZZ_SEED` says); `OGYGIA_FUZZ_RUNS` sets how many inputs
+ * (default 300; a big local run: `OGYGIA_FUZZ_RUNS=20000`).
+ */
+
+declare const __OGYGIA_SIM_ENV__: Readonly<Record<string, string>> | undefined;
+
+/** What an engine built from one input. */
+export interface EngineRead {
+	/** Each element carrying `og-h`, as `svg:name`, `math:name` or `name`, sorted. */
+	marks: string[];
+	/** Each such element's `og-h` number, sorted (a copy an engine makes counts twice). */
+	ids: number[];
+	/** Per name asked for: the upper-case letters inside the first such HTML element, sorted, or
+	 *  `null` when the engine built none. */
+	texts: Record<string, string | null>;
+}
+
+/** The pieces an input is made of: the tags the select rules, the form pointer, adoption, foster
+ *  parenting and foreign content turn on. `#` is a fresh `og-h` number. */
+export const ORACLE_PIECES: readonly string[] = [
+	'<select>',
+	'</select>',
+	'<select og-h="#">',
+	'<option>',
+	'</option>',
+	'<optgroup>',
+	'</optgroup>',
+	'<hr>',
+	'<input>',
+	'<keygen>',
+	'<textarea></textarea>',
+	'<div>',
+	'</div>',
+	'<div og-h="#">',
+	'<p>',
+	'</p>',
+	'<span>',
+	'</span>',
+	'<h1>',
+	'</h1>',
+	'<li>',
+	'<ul>',
+	'</ul>',
+	'<button>',
+	'</button>',
+	'<b>',
+	'</b>',
+	'<a>',
+	'</a>',
+	'<form>',
+	'</form>',
+	'<form og-h="#">',
+	'<table>',
+	'<td>',
+	'</table>',
+	'<object>',
+	'</object>',
+	'<frame og-h="#">',
+	'<svg>',
+	'</svg>',
+	'<svg og-h="#">',
+	'<desc>',
+	'<foreignObject>',
+	'<math>',
+	'</math>',
+	'<mi>',
+	'<x-a>',
+	'</x-a>',
+	'</x-card>'
+];
+
+/** The style that closes every input: raw text in HTML, elements in svg or math. */
+export const ORACLE_TAIL = '<style><x-z og-h="9" og-shadow="k"></style>';
+
+/** Inputs found by hand (#2396 review 6), run before the seeded ones. */
+export const ORACLE_CORPUS: readonly string[] = [
+	'<p><select><div><svg></select><style><x-z og-h="0" og-shadow="k"></style>',
+	'<select><div><math></select><style><x-z og-h="0" og-shadow="k"></style>',
+	'<hr><select><h1><p><h1></select><span><math></h1><button><style><x-z og-h="0" og-shadow="k"></style>',
+	'<x-card og-h="1"><select><input></x-card>A</select>B</x-card>',
+	'<x-card og-h="1"><select><div></select>A</x-card>B</div></select>C</x-card>',
+	'<x-card og-h="1"><div><select></div>A</x-card>B</select>C</div>D</x-card>',
+	'<x-card og-h="1"><select><select></x-card>A</select></select>B</x-card>',
+	'<select><x-card og-h="1">A<option><p>B<option>C</x-card>D</p>E</option>F</x-card></select>',
+	'<select><x-card og-h="1">A<optgroup><p>B<hr>C</x-card>D</p>E</x-card></select>',
+	'<b><x-card og-h="1">A<div>B</b>C</div>D</x-card>',
+	'<a><x-card og-h="1">A<div><a>B</x-card>C</div>D</x-card>',
+	'<div><form></div><x-card og-h="1">A<form>B</x-card>C</form>D</x-card>',
+	'<table><x-card og-h="1">A<form>B</x-card>C</form>D</x-card></table>',
+	'<x-card og-h="1"><form><span>A</form>B</x-card>C</span>D</x-card>',
+	'<x-card og-h="0">A<frame og-h="1">B</x-card>',
+	'<div><form></div><form og-h="1">A</form>',
+	'<x-card og-h="0"><select><select og-h="1"></select></x-card>',
+	'<select><button><selectedcontent></selectedcontent></button><option selected><x-card og-h="0">A</x-card></option></select>'
+];
+
+const sim_env: Readonly<Record<string, string | undefined>> =
+	(globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ??
+	(typeof __OGYGIA_SIM_ENV__ !== 'undefined' ? __OGYGIA_SIM_ENV__ : {});
+
+function knob(name: string, fallback: number): number {
+	const v = sim_env[name];
+	if (v === undefined || v === '') return fallback;
+	const n = Number(v);
+	if (!Number.isInteger(n) || n < 0) throw new Error(`${name} must be a whole number, not ${v}`);
+	return n;
+}
+
+/** The seeded inputs: `runs` of them (`OGYGIA_FUZZ_RUNS`, default 300) from `seed`
+ *  (`OGYGIA_FUZZ_SEED`, default 314). The same seed makes the same inputs in every engine. */
+export function oracle_cases(
+	runs = knob('OGYGIA_FUZZ_RUNS', 300),
+	seed = knob('OGYGIA_FUZZ_SEED', 314),
+	pieces: readonly string[] = ORACLE_PIECES
+): string[] {
+	let s = seed >>> 0 || 1;
+	const rnd = (n: number): number => {
+		s ^= s << 13;
+		s ^= s >>> 17;
+		s ^= s << 5;
+		return (s >>> 0) % n;
+	};
+	const out: string[] = [];
+	for (let r = 0; r < runs; r++) {
+		const parts: string[] = [];
+		const len = 2 + rnd(10);
+		for (let k = 0; k < len; k++) parts.push(pieces[rnd(pieces.length)]);
+		parts.splice(rnd(parts.length + 1), 0, '<x-card og-h="1">');
+		let id = 2;
+		let letter = 0;
+		let html = '';
+		for (const p of parts) {
+			html += p.replace('og-h="#"', () => `og-h="${id++}"`);
+			if (letter < 26 && rnd(3) !== 0) html += String.fromCharCode(65 + letter++);
+		}
+		out.push(html + ORACLE_TAIL);
+	}
+	return out;
+}
+
+/** The upper-case letters of `html` outside its tags, sorted: what an element spanning `html`
+ *  holds as text, for {@link EngineRead.texts}. */
+export function letters_of(html: string): string {
+	return (html.replace(/<[^>]*>?/g, '').match(/[A-Z]/g) ?? []).sort().join('');
+}
+
+/** `html` as this engine's document parser builds it after `<!doctype html><body>`, read for
+ *  {@link EngineRead}: the marks, and the letters inside the first element of each of `names`. */
+export function engine_read(html: string, names: readonly string[] = []): EngineRead {
+	const frame = document.createElement('iframe');
+	document.body.append(frame);
+	try {
+		const doc = frame.contentDocument!;
+		doc.open();
+		// oxlint-disable-next-line typescript/no-deprecated -- the document's own parser, scripting on, as a page is read: DOMParser and innerHTML parse with scripting off
+		doc.write(`<!doctype html><body>${html}`);
+		doc.close();
+		const marks: string[] = [];
+		const ids: number[] = [];
+		const texts: Record<string, string | null> = {};
+		for (const n of names) texts[n] = null;
+		const walk = (parent: ParentNode): void => {
+			for (const el of Array.from(parent.children)) {
+				const ns = el.namespaceURI ?? '';
+				const space = ns.endsWith('/svg') ? 'svg:' : ns.endsWith('/MathML') ? 'math:' : '';
+				const mark = el.getAttribute('og-h');
+				if (mark !== null) {
+					marks.push(space + el.localName.toLowerCase());
+					ids.push(Number(mark));
+				}
+				if (space === '' && el.localName in texts && texts[el.localName] === null)
+					texts[el.localName] = letters_of(el.textContent ?? '');
+				walk(el);
+				if (el instanceof HTMLTemplateElement) walk(el.content);
+			}
+		};
+		walk(doc);
+		return { marks: marks.sort(), ids: ids.sort((a, b) => a - b), texts };
+	} finally {
+		frame.remove();
+	}
+}
