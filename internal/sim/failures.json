@@ -3005,25 +3005,25 @@
 			"site": "packages/rewrite/src/client.ts > load_restorer > import:0",
 			"reason": "the realm's restorer chunk that does not download: the page says it and the answers waiting go on; proved by hand: the rejection rethrown turns the test red",
 			"test": "packages/rewrite/test/browser-chunk-lost/client-restorer-lost.test.ts",
-			"name": "a restorer that does not load is said, and the answers waiting for it go on"
+			"name": "a restorer that does not load is said, and the answers waiting for it go on without waiting for the saying"
 		},
 		{
 			"site": "packages/rewrite/src/client.ts > load_restorer > reject:0",
 			"reason": "the restorer's failed load is handled: said, and the wait settles; proved by hand: the rejection rethrown turns the test red",
 			"test": "packages/rewrite/test/browser-chunk-lost/client-restorer-lost.test.ts",
-			"name": "a restorer that does not load is said, and the answers waiting for it go on"
+			"name": "a restorer that does not load is said, and the answers waiting for it go on without waiting for the saying"
 		},
 		{
 			"site": "packages/rewrite/src/client.ts > load_restorer > import:1",
 			"reason": "the wording chunk lost too: the error itself is printed; proved by hand: that fallback emptied turns the test red",
 			"test": "packages/rewrite/test/browser-chunk-lost/client-restorer-lost.test.ts",
-			"name": "a restorer that does not load is said, and the answers waiting for it go on"
+			"name": "a restorer that does not load is said, and the answers waiting for it go on without waiting for the saying"
 		},
 		{
 			"site": "packages/rewrite/src/client.ts > load_restorer > reject:1",
 			"reason": "the wording chunk's failed load prints the error alone; proved by hand: that fallback emptied turns the test red",
 			"test": "packages/rewrite/test/browser-chunk-lost/client-restorer-lost.test.ts",
-			"name": "a restorer that does not load is said, and the answers waiting for it go on"
+			"name": "a restorer that does not load is said, and the answers waiting for it go on without waiting for the saying"
 		},
 		{
 			"site": "packages/core/src/runtime/hook-told.ts > isolated > .catch:0",
