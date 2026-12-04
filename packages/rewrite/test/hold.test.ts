@@ -473,6 +473,21 @@ describe('hold_out on a foreign root', () => {
 	});
 });
 
+describe('hold_out inside an svg foreignObject', () => {
+	it('an HTML end tag there never closes an svg element of its name around the foreignObject: the svg one, left open, fails the element (found by the hold fuzz)', () => {
+		expect(
+			hold_out(
+				'<x-card><svg><x-panel><foreignObject><x-panel></x-panel><x-panel/></foreignObject></x-panel></svg></x-card>',
+				holds('x-panel'),
+				null
+			)
+		).toEqual({
+			code: 'rewrite_held_unclosed',
+			error: 'the <x-panel> it holds has no end tag of its own'
+		});
+	});
+});
+
 describe('a test that throws', () => {
 	const throws_on_bad = (name: string) => {
 		if (name === 'x-bad') throw new Error('boom');

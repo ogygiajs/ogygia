@@ -82,6 +82,38 @@ function start_tag(list: readonly Attr[], tight: boolean): string {
 	return `${s.join('')}${quoted || list.length === 0 ? '' : ' '}>`;
 }
 
+const DECOYS = [
+	'<!--<x-z og-h=0 og-shadow=k>-->',
+	'<script>"<x-z og-h=0 og-shadow=k>"</script>',
+	'<style>/*<x-z og-h=0 og-shadow=k>*/</style>',
+	'<textarea><x-z og-h=0 og-shadow=k></textarea>',
+	'<title><x-z og-h=0 og-shadow=k></title>',
+	'<svg><![CDATA[<x-z og-h=0 og-shadow=k>]]></svg>',
+	'<svg><g og-h=0 og-shadow=k></g></svg>',
+	'<svg><g><x-y/></g><foreignObject><x-b>f</x-b></foreignObject></svg>',
+	'<math><mi><x-b>m</x-b></mi><mo/></math>'
+];
+
+/** A region's markup: custom elements (each a host once marked) nested in page tags, with text,
+ *  and the decoys: marks the browser never reads as attributes, and svg and math around hosts. */
+const SOURCE: fc.Arbitrary<string> = fc.letrec<{ node: string }>((tie) => ({
+	node: fc.oneof(
+		{ maxDepth: 3 },
+		fc.constantFrom('t', ...DECOYS),
+		fc
+			.tuple(fc.constantFrom('x-a', 'x-b', 'div', 'span'), fc.array(tie('node'), { maxLength: 3 }))
+			.map(([name, kids]) => `<${name}>${kids.join('')}</${name}>`)
+	)
+})).node;
+
+/** What a render does to one of ogygia's marks: the id it writes (`$`: the one ogygia wrote), the
+ *  og-shadow it adds after it, and the child mark's id (`$k.$i`: ogygia's). */
+const EDIT = fc.record({
+	id: fc.constantFrom('$', '$', '0$', '$x', ' $', '$.0'),
+	shadow: fc.constantFrom('', ' og-shadow="k"', '\nOG-SHADOW=k', '/og-shadow', '\tog-shadow=""'),
+	child: fc.constantFrom('$k.$i', '$k.$i', '0$k.$i', '$k.0$i', '$k', '$k.$i.0')
+});
+
 const host_of = (html: string) => elements(parse_in(html)).find((e) => e.name === 'x-card')!;
 const ID = /^(0|[1-9]\d*)$/;
 
@@ -117,6 +149,40 @@ describe('the marks on a render’s start tag', () => {
 			},
 			{ runs: 500 }
 		);
+	});
+
+	it('several nested hosts, ids a render spoiled, and marks inside comments, raw text, svg and math: settle restores exactly the hosts the browser sees planned', () => {
+		const seen = { several: 0, spoiled: 0 };
+		fuzz(
+			fc.record({ source: SOURCE, edits: fc.array(EDIT, { minLength: 1, maxLength: 8 }) }),
+			({ source, edits }) => {
+				const m = mark(`<x-a>${source}</x-a>`, 'region', false);
+				if (!m) return;
+				let n = 0;
+				const rendered = m.html
+					.replace(/ og-([hu])="(\d+)"/g, (_, h: string, id: string) => {
+						const e = edits[n++ % edits.length];
+						return ` og-${h}="${e.id.replace('$', id)}"${e.shadow}`;
+					})
+					.replace(/ og-c="(\d+)\.(\d+)"/g, (_, k: string, i: string) => {
+						const e = edits[n++ % edits.length];
+						return ` og-c="${e.child.replace('$k', k).replace('$i', i)}"`;
+					});
+				const known = new Set(m.record.hosts.keys());
+				const expected = new Set([...planned_in(rendered)].filter((k) => known.has(k)));
+				const s = settle(rendered, m.record);
+				const why = JSON.stringify(rendered);
+				expect(restored_ids(s.html), why).toEqual(expected);
+				expect(marked_in(s.html), why).toEqual(expected);
+				expect(planned_in(s.html), why).toEqual(expected);
+				expect(s.planned, why).toBe(expected.size);
+				if (expected.size > 1) seen.several++;
+				if (marked_in(rendered).size < known.size) seen.spoiled++;
+			},
+			{ runs: 500 }
+		);
+		expect(seen.several).toBeGreaterThan(0);
+		expect(seen.spoiled).toBeGreaterThan(0);
 	});
 
 	it('a host the browser sees og-h and og-shadow on gets the keys of the sheets it uses in that og-shadow', () => {
