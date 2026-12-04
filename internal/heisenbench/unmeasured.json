@@ -169,6 +169,14 @@
 			"reason": "build time, once per external a server region's tree imports, at the end of the server leg: reads package.json files, kept per build; proven in packages/compiler/test/external-kit.test.ts (#2408)"
 		},
 		{
+			"id": "packages/compiler/src/link/external-kit.ts > declared",
+			"reason": "build time, once per external a server region's tree imports, at the end of the server leg: one lookup of a name in a package.json's dependency lists; proven in packages/compiler/test/external-kit.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/link/external-kit.ts > package_name",
+			"reason": "build time, once per external a server region's tree imports, at the end of the server leg: one regex test of a package name; proven in packages/compiler/test/external-kit.test.ts (#2408)"
+		},
+		{
 			"id": "packages/compiler/src/link/external-kit.ts > dev_kit",
 			"reason": "build time, once per external a server region's tree imports, at the end of the server leg: reads package.json files, kept per build; proven in packages/compiler/test/external-kit.test.ts (#2408)"
 		},
@@ -3761,11 +3769,11 @@
 			"reason": "off the restorer bench's path (no component writes into a replace root there, no morph, no record expires): a root leaves the page's one replace observer (a Map delete; a disconnect with the last), constant work; test/browser/handoff.test.ts runs it"
 		},
 		{
-			"id": "packages/rewrite/src/restore.ts > restore_roots > watch > __og_replace > MutationObserver:0~6c09c8",
+			"id": "packages/rewrite/src/restore.ts > restore_roots > watch > __og_replace > MutationObserver:0~ebf46e",
 			"reason": "off the restorer bench's path (its records are taken at adopt, before any microtask): the replace observer's callback, handing its records to judge (benched in packages/rewrite/bench/restore.bench.ts) and observing the watched roots again once half it observes left the watch; test/browser/handoff.test.ts runs it"
 		},
 		{
-			"id": "packages/rewrite/src/restore.ts > restore_roots > watch > __og_replace > MutationObserver:0~6c09c8 > filter:0~ddea22",
+			"id": "packages/rewrite/src/restore.ts > restore_roots > watch > __og_replace > MutationObserver:0~ebf46e > filter:0~ddea22",
 			"reason": "inside the replace observer's callback (a microtask, off the bench's path): one observe per root still watched, once half the observed roots left the watch; proven in test/browser/handoff.test.ts › a handed-off root is not observed while another replace root still waits"
 		},
 		{
@@ -10493,7 +10501,7 @@
 			"reason": "dev server only, once when its http server closes: closes that server's scope (a live object, not replayable); proven in packages/compiler/test/vite-hooks.test.ts › the dev bridge"
 		},
 		{
-			"id": "packages/compiler/src/vite/index.ts > ogygia > configResolved > resolve:1~b74977 > CompileCtx:0~29aaff > flatMap:0~f1f41f",
+			"id": "packages/compiler/src/vite/index.ts > ogygia > configResolved > resolve:1~66c6df > CompileCtx:0~7c9822 > flatMap:0~f1f41f",
 			"reason": "once per config: the markdown formats' extensions; every build runs it"
 		},
 		{
