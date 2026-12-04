@@ -1,4 +1,5 @@
 import { bench } from '@bench/heisenbench/bench';
+import { dedent } from '@ogygia/core/plugin/utils';
 import { refuse_options } from '../src/markdown/options.ts';
 import {
 	check_twoslash,
@@ -261,7 +262,9 @@ bench('twoslash load: a load error is walked to its cause and read as a missing 
 		new Error(`Cannot find package '${TWOSLASH_PACKAGE}' imported from /app/x.js`),
 		{ code: 'ERR_MODULE_NOT_FOUND' }
 	);
-	const thrown = new Error('load failed', { cause: new Error('import failed', { cause: missing }) });
+	const thrown = new Error('load failed', {
+		cause: new Error('import failed', { cause: missing })
+	});
 	const cause = highlight_private.first_cause(thrown);
 	return (
 		Number(highlight_private.not_installed(cause, TWOSLASH_PACKAGE)) +
@@ -269,8 +272,13 @@ bench('twoslash load: a load error is walked to its cause and read as a missing 
 	);
 });
 
+const MARKED_SOURCE = `${dedent`
+	a+++b+++c
+	+++ d
+`}\n`;
+
 bench('code.meta: the diff and inline marker parsers, built and run on one fence', () => {
-	const fence = { lang: 'ts', raw_meta: '', meta: {}, source: 'a+++b+++c\n+++ d\n' };
+	const fence = { lang: 'ts', raw_meta: '', meta: {}, source: MARKED_SOURCE };
 	const inline = inline_markers({ classes: { add: 'add', remove: 'remove' } });
 	return Object.keys(inline(diff_markers()(fence)).meta).length;
 });

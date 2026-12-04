@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { dedent } from '@ogygia/core/plugin/utils';
 import { highlight } from '../src/markdown/highlight.ts';
 import { ogygiaPreprocess } from '../src/markdown/index.ts';
 import { compiled } from './_compile.ts';
@@ -32,7 +33,11 @@ describe('a twoslash fence in a language no checker reads', () => {
 
 	it('in a markdown page: renders plain, with a coded warning that names markdown.highlight.twoslash', async () => {
 		const code = await compiled(ogygiaPreprocess({ highlight: { twoslash: true } }), {
-			content: `\`\`\`bash twoslash\n${CODE}\n\`\`\`\n`,
+			content: `${dedent`
+				\`\`\`bash twoslash
+				${CODE}
+				\`\`\`
+			`}\n`,
 			filename: `/x/unchecked-${Date.now()}.md`
 		});
 		expect(code).not.toContain('twoslash-hover');
