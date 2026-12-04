@@ -72,6 +72,167 @@ describe('element rewrites: what goes to render', () => {
 		expect(seen[0][0].html).toContain('og-h="1"');
 	});
 
+	it('an element after page markup the browser may read differently from ogygia, around svg, is not rendered: it fails, said with the construct and where it is', async () => {
+		const seen: RewriteElement[][] = [];
+		const { chunk, failed } = chunked([scoped(seen)]);
+		const before = '<demo-card>a</demo-card>';
+		const after = '<demo-card>b</demo-card>';
+		const out = await chunk(doc(island(`${before}<p><b>x</p><svg></b></svg>${after}`)));
+		expect(seen.flat().map((el) => el.html.includes('>a<'))).toEqual([true]);
+		expect(out.html).toContain(after);
+		expect(failed.map((f) => [f.code, f.name, f.error])).toEqual([
+			[
+				'rewrite_element_failed',
+				'demo-card',
+				'the browser may read the page around it differently from ogygia, at "…o-card>a</demo-card><p><b>x</p><svg></b>": the browser closes a <b> it opened again, before </b>'
+			]
+		]);
+	});
+
+	/** What each demo-card in `body` sends to render, its marks taken off, then each that failed. */
+	async function ends(body: string): Promise<string[]> {
+		const seen: RewriteElement[][] = [];
+		const { chunk, failed } = chunked([scoped(seen)]);
+		await chunk(doc(island(body)));
+		return [
+			...seen.flat().map((el) => el.html.replace(/ og-[a-z]+="[^"]*"|<!--og-[^>]*-->/g, '')),
+			...failed.map((f) => `${f.code} ${f.name}`)
+		];
+	}
+
+	it('a matched tag the contested walk reads as an svg element, which the browser reads as HTML, fails instead of going out unsaid (found by the browser oracle fuzz)', async () => {
+		expect(await ends('<p><b>x</p><svg></b><demo-card>1</demo-card>')).toEqual([
+			'rewrite_element_failed demo-card'
+		]);
+	});
+
+	it('an end tag like </desc>, </title> or </mi> with an HTML tag open inside it closes nothing, as in the browser, so the element ends at its own end tag, and its render, which holds that ignored end tag, fails (review 7 H1)', async () => {
+		expect(
+			await ends(
+				'<demo-card><svg><desc><span>1</desc></svg>2</demo-card>3</span></desc></svg></demo-card>4'
+			)
+		).toEqual([
+			'<demo-card><svg><desc><span>1</desc></svg>2</demo-card>3</span></desc></svg></demo-card>',
+			'rewrite_element_failed demo-card'
+		]);
+		expect(
+			await ends('<demo-card><math><mi><b>1</mi></math>2</demo-card>3</b></mi></math></demo-card>4')
+		).toEqual([
+			'<demo-card><math><mi><b>1</mi></math>2</demo-card>3</b></mi></math></demo-card>',
+			'rewrite_element_failed demo-card'
+		]);
+	});
+
+	it('an element around a reopened <b> that holds an inline svg with a desc does not end at the foreignObject’s end tag: the inner desc keeps both its end tags from closing it, so it fails (review 8 H1)', async () => {
+		const got = await ends(
+			'<demo-card><svg><foreignObject><p><b>1</p><svg><desc></foreignObject></svg>2</demo-card>3</demo-card>'
+		);
+		expect(got).toEqual(['rewrite_element_split demo-card']);
+	});
+
+	it('a <b> the browser opens again after </p> is the current element for the next heading, so an <h2> does not close the <h1> around it, and the element ends at its own end tag; its render, which holds an end tag the <h1> ignores, fails (review 7 H2)', async () => {
+		expect(
+			await ends('<demo-card><h1><p><b>1</p>2<h2>3</h2>4</demo-card>5</h1>6</demo-card>7')
+		).toEqual([
+			'<demo-card><h1><p><b>1</p>2<h2>3</h2>4</demo-card>5</h1>6</demo-card>',
+			'rewrite_element_failed demo-card'
+		]);
+	});
+
+	it('an element whose select an <input>, a <select>, an <option> or a </select> closes ends where the browser ends it (review 6 H1)', async () => {
+		const cases: [string, string[]][] = [
+			[
+				'<demo-card><select><input></demo-card>1</select>2</demo-card>',
+				['<demo-card><select><input></demo-card>']
+			],
+			[
+				'<demo-card><select><div></select>1</demo-card>2</div></select>3</demo-card>',
+				['<demo-card><select><div></select>1</demo-card>']
+			],
+			[
+				'<demo-card><div><select></div>1</demo-card>2</select>3</div>4</demo-card>',
+				[
+					'<demo-card><div><select></div>1</demo-card>2</select>3</div>4</demo-card>',
+					// (its own </div> closes nothing, so its render, the same markup, fails)
+					'rewrite_element_failed demo-card'
+				]
+			],
+			[
+				'<demo-card><select><select></demo-card>1</select></select>2</demo-card>',
+				['<demo-card><select><select></demo-card>']
+			],
+			[
+				'<select><demo-card>1<option><p>2<option>3</demo-card>4</p>5</option>6</demo-card></select>',
+				[
+					'<demo-card>1<option><p>2<option>3</demo-card>',
+					// (its render, read outside the select, leaves the <p> open, so it fails)
+					'rewrite_element_failed demo-card'
+				]
+			],
+			[
+				'<select><demo-card>1<optgroup><p>2<hr>3</demo-card>4</p>5</demo-card></select>',
+				['<demo-card>1<optgroup><p>2<hr>3</demo-card>']
+			]
+		];
+		for (const [body, end] of cases) expect(await ends(body), body).toEqual(end);
+	});
+
+	it('an element a formatting end tag carries out past a block is not rendered: it fails (adoption agency, review 6 H2)', async () => {
+		for (const body of [
+			'<b><demo-card>1<div>2</b>3</div>4</demo-card>',
+			'<a><demo-card>1<div><a>2</demo-card>3</div>4</demo-card>'
+		])
+			expect(await ends(body), body).toEqual(['rewrite_element_failed demo-card']);
+	});
+
+	it('a <form> the browser ignores because an earlier form was closed early does not keep a later element open (review 6 H2)', async () => {
+		const body = '<div><form></div><demo-card>1<form>2</demo-card>3</form>4</demo-card>';
+		expect(await ends(body)).toEqual(['<demo-card>1<form>2</demo-card>']);
+	});
+
+	it('a host the page owns that loses its plan where the walk is unsure says rewrite_host_unplanned (review 12 MEDIUM)', async () => {
+		const { chunk, failed } = chunked([{ page: (html: string) => html }]);
+		await chunk(doc(island('<table><span>A</span><demo-card>a</demo-card></table>')));
+		expect(failed.map((f) => `${f.code} ${f.name}`)).toEqual(['rewrite_host_unplanned demo-card']);
+		expect(await ends('<demo-card><x-y><b>A</x-y>B</demo-card>')).toEqual([
+			'<demo-card><x-y><b>A</x-y>B</demo-card>',
+			'rewrite_host_unplanned demo-card',
+			'rewrite_host_unplanned x-y'
+		]);
+		const quiet = chunked([{ page: (html: string) => html }]);
+		await quiet.chunk(doc(island('<table><input type="hidden"></table><demo-card>a</demo-card>')));
+		expect(quiet.failed).toEqual([]);
+	});
+
+	it('an element in a table, which the browser moves before the table, is not rendered (review 6 H2, review 11 H2)', async () => {
+		const body = '<table><demo-card>1<form>2</demo-card>3</form>4</demo-card></table>';
+		expect(await ends(body)).toEqual(['rewrite_element_failed demo-card']);
+	});
+
+	it('a </form> with elements open inside the form takes the form out, so the element around it ends at its own end tag (review 6 H2)', async () => {
+		const body = '<demo-card><form><span>1</form>2</demo-card>3</span>4</demo-card>';
+		expect(await ends(body)).toEqual(['<demo-card><form><span>1</form>2</demo-card>']);
+		expect(await ends('<demo-card><form><p>1</form>2</demo-card>')).toEqual([
+			'<demo-card><form><p>1</form>2</demo-card>'
+		]);
+	});
+
+	it('an element the browser closes at the end tag of a formatting element it opened again is not rendered, and nor is any element after it: the model no longer holds the elements the browser holds (review 5 H4, review 6 H2)', async () => {
+		const seen: RewriteElement[][] = [];
+		const { chunk, failed } = chunked([scoped(seen)]);
+		const broken = '<demo-card>2</b>3</demo-card>';
+		const after = '<demo-card>ok</demo-card>';
+		const out = await chunk(doc(island(`<p><b>1</p>${broken}${after}`)));
+		expect(seen.flat()).toEqual([]);
+		expect(out.html).toContain(broken);
+		expect(out.html).toContain(after);
+		expect(failed.map((f) => [f.code, f.name])).toEqual([
+			['rewrite_element_failed', 'demo-card'],
+			['rewrite_element_failed', 'demo-card']
+		]);
+		expect(failed[0].error).toContain('</b>');
+	});
+
 	it('the ids of a response keep counting past each element, so marks never collide', async () => {
 		const { chunk } = chunked([scoped()]);
 		const out = await chunk(doc(island('<demo-card>a</demo-card><demo-card>b</demo-card>')));
@@ -262,6 +423,34 @@ describe('element rewrites: the restore', () => {
 			expect(failed.map((f) => `${f.code} ${f.name}`)).toEqual(['rewrite_element_split demo-card']);
 		});
 
+	it('a match test that throws on an element a chunk boundary cuts says rewrite_element_failed with its reason, not only the dev-time split', async () => {
+		for (const at of ['<demo-card>a', '<demo-ca']) {
+			const { chunk, failed } = chunked([
+				{
+					...scoped(),
+					match: (name: string) => {
+						if (name === 'demo-card') throw new Error('boom');
+						return false;
+					}
+				}
+			]);
+			const shell = doc('').replace('</body></html>', '');
+			const page = `${shell}<div><demo-card>a</demo-card></div></body></html>`;
+			const cut = shell.length + '<div>'.length + at.length;
+			const first = await chunk(page.slice(0, cut), { done: false });
+			const second = await chunk(page.slice(cut));
+			expect(first.html + second.html).toBe(page);
+			expect(failed).toEqual([
+				{
+					ok: false,
+					code: 'rewrite_element_failed',
+					name: 'demo-card',
+					error: 'its match test threw on <demo-card>: boom'
+				}
+			]);
+		}
+	});
+
 	it('a chunk-1 meta or sheet never lands inside an island: the first-load mark goes before the element it is for (found by the rewrite sim)', async () => {
 		const { chunk } = chunked([scoped()]);
 		await chunk(doc('').replace('</body></html>', ''), { done: false });
@@ -366,6 +555,57 @@ describe('element rewrites: failures cost only the element', () => {
 			expect(failed.map((f) => [f.code, f.name])).toEqual([[code, 'demo-link']]);
 		});
 
+	it('a render whose markup the browser may read differently from ogygia, around svg, goes out as ogygia rendered it, said with the construct and where it is', async () => {
+		const { chunk, failed } = chunked([
+			picky(() => '<demo-link><p><b>x</p><svg></b></svg></demo-link>')
+		]);
+		const out = await chunk(page);
+		expect(out.html).toContain('<demo-link>bad</demo-link>');
+		expect(failed.map((f) => [f.code, f.name])).toEqual([['rewrite_element_failed', 'demo-link']]);
+		expect(failed[0].error).toBe(
+			'the browser may read its html differently from ogygia, at "<demo-link><p><b>x</p><svg></b>": the browser closes a <b> it opened again, before </b>'
+		);
+	});
+
+	it('a render whose end tag an open <p> keeps from closing is said with the element that blocks it', async () => {
+		const { chunk, failed } = chunked([picky(() => '<demo-link><p>a<p>b</demo-link>')]);
+		await chunk(page);
+		expect(failed.map((f) => [f.code, f.name, f.error])).toEqual([
+			[
+				'rewrite_element_failed',
+				'demo-link',
+				'its html does not close everything it opens: an open <p> keeps </demo-link> from closing it'
+			]
+		]);
+	});
+
+	it('a render that writes og-h as an id ogygia never writes (00, 0x0) has lost the mark: said as rewrite_marks_lost, never settled as a host without a plan', async () => {
+		for (const id of ['0$1', '$1x0', ' $1']) {
+			const { chunk, failed } = chunked([
+				picky((el) => el.html.replace(/og-h="(\d+)"/, `og-h="${id}"`))
+			]);
+			const out = await chunk(page);
+			expect(out.html).toContain('<demo-link>bad</demo-link>');
+			expect(failed.map((f) => [f.code, f.name])).toEqual([['rewrite_marks_lost', 'demo-link']]);
+		}
+	});
+
+	it('a render that spoils a child mark of a restored element (og-c="0.01", <!--og-c 0.x t-->) has lost the mark: said as rewrite_marks_lost', async () => {
+		const page = doc(island('<demo-link><b>x</b>t</demo-link>'));
+		for (const spoil of [
+			(h: string) => h.replace(/og-c="(\d+)\.(\d+)"/, 'og-c="$1.0$2"'),
+			(h: string) => h.replace(/<!--og-c (\d+)\.(\d+)/, '<!--og-c $1.x'),
+			(h: string) => h.replace(/og-c="(\d+)\.(\d+)"/, '')
+		]) {
+			const { chunk, failed } = chunked([
+				{ match: 'demo-', render: (els) => els.map((el) => spoil(el.html)) }
+			]);
+			const out = await chunk(page);
+			expect(out.html).toContain('<demo-link><b>x</b>t</demo-link>');
+			expect(failed.map((f) => [f.code, f.name])).toEqual([['rewrite_marks_lost', 'demo-link']]);
+		}
+	});
+
 	it('a batch with the wrong count is retried one at a time', async () => {
 		const render = vi.fn((els: readonly RewriteElement[]) =>
 			els.length > 1 ? [] : els.map((e) => fake_scoped(e.html))
@@ -446,10 +686,13 @@ describe('element rewrites: failures cost only the element', () => {
 	});
 
 	it('rule_rewrite_outside_unplaced: something to write outside templates with no element it is for is said with the rule’s code, not dropped quietly', () => {
-		new Outside({ outside: '' } as never, { spans: [], split: null, safe: true, frees: [] }).add(
-			'<meta name="x">',
-			-1
-		);
+		new Outside({ outside: '' } as never, {
+			spans: [],
+			split: null,
+			safe: true,
+			frees: [],
+			refused: []
+		}).add('<meta name="x">', -1);
 		expect(said.map((a) => String(a[0])).join('\n')).toContain('rule_rewrite_outside_unplaced');
 	});
 
@@ -463,14 +706,17 @@ describe('element rewrites: failures cost only the element', () => {
 			name: 'x-a',
 			owned: false,
 			context: [],
+			form: false,
 			shadow: false,
-			template: false
+			template: false,
+			failed: null
 		};
 		const outside = new Outside({ outside: '<meta name="w">' } as never, {
 			spans: [span],
 			split: null,
 			safe: true,
-			frees: [html.indexOf('</template>') + 11]
+			frees: [html.indexOf('</template>') + 11],
+			refused: []
 		});
 		const out: string[] = [];
 		outside.write(html, 0, start, out);
@@ -528,19 +774,26 @@ describe('buggify points: each way a render fails, drawn by the simulator', () =
 		const out = await chunk(page);
 		expect(out.html).toBe(page);
 		expect(failed.map((f) => [f.code, f.error])).toEqual([
-			['rewrite_element_failed', 'its html does not close everything it opens'],
-			['rewrite_element_failed', 'its html does not close everything it opens']
+			[
+				'rewrite_element_failed',
+				'its html does not close everything it opens: it leaves <div> open'
+			],
+			[
+				'rewrite_element_failed',
+				'its html does not close everything it opens: it leaves <div> open'
+			]
 		]);
 	});
 
-	it('rewrite.render-strips-marks: a result without the og-h of a host ogygia restores goes out as ogygia rendered it', async () => {
+	it('rewrite.render-strips-marks: a result without the og-h of a host ogygia restores goes out as ogygia rendered it, said as its og-h lost', async () => {
 		on('rewrite.render-strips-marks');
 		const { chunk, failed } = chunked([scoped()]);
 		const out = await chunk(page);
 		expect(out.html).toBe(page);
-		expect(failed.map((f) => [f.code, f.name])).toEqual([
-			['rewrite_marks_lost', 'demo-card'],
-			['rewrite_marks_lost', 'demo-link']
+		const og_h = expect.stringMatching(/^og-h="\d+" was dropped or spoiled$/);
+		expect(failed.map((f) => [f.code, f.name, f.error])).toEqual([
+			['rewrite_marks_lost', 'demo-card', og_h],
+			['rewrite_marks_lost', 'demo-link', og_h]
 		]);
 	});
 
@@ -715,6 +968,21 @@ describe('the page form', () => {
 		expect((await chunk(a)).html).toBe(a);
 		expect(String(err.mock.calls[0][0])).toContain('rewrite_page_failed');
 		vi.restoreAllMocks();
+	});
+
+	it('a page function that spoils a child mark of a restored element (og-c="0.01", <!--og-c 0.x t-->) has lost the mark: the document goes out as ogygia rendered it, said as rewrite_page_failed', async () => {
+		const a = doc(island('<demo-link><b>x</b>t</demo-link>'));
+		for (const spoil of [
+			(h: string) => h.replace(/og-c="(\d+)\.(\d+)"/, 'og-c="$1.0$2"'),
+			(h: string) => h.replace(/<!--og-c (\d+)\.(\d+)/, '<!--og-c $1.x'),
+			(h: string) => h.replace(/og-c="(\d+)\.(\d+)"/, '')
+		]) {
+			const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+			const { chunk } = chunked([{ page: spoil }]);
+			expect((await chunk(a)).html).toBe(a);
+			expect(String(err.mock.calls[0]?.[0])).toContain('rewrite_page_failed');
+			vi.restoreAllMocks();
+		}
 	});
 
 	it('a request cancelled while the page function ran: the document goes out as ogygia rendered it', async () => {

@@ -8,6 +8,25 @@
  * walk HTML, so the two never share a chunk the boot has to fetch (palaestra e2e/lazy-chunks.spec.ts).
  */
 
+import {
+	ATTRS_HIDDEN,
+	ATTRS_HTML,
+	ATTRS_MARK,
+	is_formatting,
+	OpenElements,
+	type Space
+} from './open-elements.ts';
+
+export {
+	ATTRS_HIDDEN,
+	ATTRS_HTML,
+	ATTRS_MARK,
+	IMPLIED_CLOSERS,
+	is_formatting,
+	OpenElements,
+	type Space
+} from './open-elements.ts';
+
 /** One tag `tags()` found: where it starts and ends in the HTML, and its attributes (names as the
  *  browser keeps them: ASCII letters in lower case, the rest as written; a bare attribute's value
  *  `''`). `attr(name)` reads one attribute without building
@@ -30,8 +49,7 @@ export interface FoundTag {
 // read, so a `>` inside one does not end it), and start tags, after which a raw-text element's text
 // (script with its `<!--` escapes, style, textarea, title, xmp, iframe, noembed, noframes, noscript;
 // plaintext to the end) holds no tag. Every reader below is a view over it. Pinned against parse5 by
-// test/wire-markup-differential.test.ts. (Foreign content is not modelled: an `<svg>`'s `<style>`
-// is read as raw text, as in HTML.)
+// test/wire-markup-differential.test.ts.
 
 /** HTML's whitespace inside a tag: tab, LF, FF, CR, space (NaN, past the end, is not). */
 function is_space(c: number): boolean {
@@ -81,11 +99,14 @@ function name_is(html: string, from: number, to: number, name: string): boolean 
 /** The raw-text element named `html[from, to)`, or null: the elements whose text the tokenizer
  *  reads raw, up to their own end tag (script, style, textarea, title, xmp, iframe, noembed,
  *  noframes, noscript, plaintext), told apart by their first letter, then their length. */
-function raw_name(html: string, from: number, to: number): string | null {
+function raw_name(html: string, from: number, to: number, foreign = false): string | null {
 	switch (html.charCodeAt(from) | 32) {
 		case 115 /* s */:
 			if (name_is(html, from, to, 'script')) return 'script';
-			return name_is(html, from, to, 'style') ? 'style' : null;
+			if (name_is(html, from, to, 'style')) return 'style';
+			return foreign && name_is(html, from, to, 'svg') ? 'svg' : null;
+		case 109:
+			return foreign && name_is(html, from, to, 'math') ? 'math' : null;
 		case 116 /* t */:
 			if (name_is(html, from, to, 'title')) return 'title';
 			return name_is(html, from, to, 'textarea') ? 'textarea' : null;
@@ -302,7 +323,13 @@ const TOKEN = {
  *  none comes. Comments and bogus comments are stepped over, or read as a token when `comments`.
  *  A start tag's attributes go to `sink` as they are read (before the tag is known to end: when the
  *  input ends inside it, step is false). */
-function step(html: string, i: number, sink: AttrSink | null, comments = false): boolean {
+function step(
+	html: string,
+	i: number,
+	sink: AttrSink | null,
+	comments = false,
+	cdata = false
+): boolean {
 	const n = html.length;
 	while (i < n) {
 		const lt = html.indexOf('<', i);
@@ -351,6 +378,12 @@ function step(html: string, i: number, sink: AttrSink | null, comments = false):
 			}
 			if (comments) return comment_token(lt, end);
 			i = end;
+			continue;
+		}
+		if (cdata && c === 33 && html.startsWith('[CDATA[', lt + 2)) {
+			const close = html.indexOf(']]>', lt + 9);
+			if (close === -1) return false;
+			i = close + 3;
 			continue;
 		}
 		if (c === 33 /* ! */ || c === 63 /* ? */) {
@@ -735,6 +768,82 @@ export function markup_tokens(
 	while (at.next()) visit(at.kind, at.start, at.end, at.ne);
 }
 
+const SPACES: readonly Space[] = [false, false, 'svg', 'math', false];
+
+function space_code(s: Space): number {
+	if (s === false) return 0;
+	return s === 'svg' ? 2 : 3;
+}
+
+const TABLE_PARTS: ReadonlySet<string> = new Set([
+	'caption',
+	'col',
+	'colgroup',
+	'tbody',
+	'thead',
+	'tfoot',
+	'tr',
+	'td',
+	'th'
+]);
+
+/** What the start tag `name` (lower case), whose name ends at `ne`, carries that changes how it is
+ *  read, as `OpenElements.start`'s `attrs` bits: {@link ATTRS_HTML} for a `font`'s `color`, `face`
+ *  or `size` or an `annotation-xml`'s `encoding` of `text/html` or `application/xhtml+xml`;
+ *  {@link ATTRS_MARK} for an `og-` attribute on a `body` or `html`, an `og-h` on a formatting element or a table part;
+ *  {@link ATTRS_HIDDEN} for an `<input type=hidden>`. */
+export function html_attrs(html: string, name: string, ne: number): number {
+	if (name === 'body' || name === 'html') {
+		let bits = 0;
+		read_attrs(html, ne, (ns, e) => {
+			if (e - ns > 3 && name_is(html, ns, ns + 3, 'og-')) bits = ATTRS_MARK;
+			return bits !== 0;
+		});
+		return bits;
+	}
+	if (name === 'annotation-xml') {
+		let bits = 0;
+		read_attrs(html, ne, (ns, e, vs, ve) => {
+			if (!name_is(html, ns, e, 'encoding')) return false;
+			if (name_is(html, vs, ve, 'text/html') || name_is(html, vs, ve, 'application/xhtml+xml'))
+				bits = ATTRS_HTML;
+			return true;
+		});
+		return bits;
+	}
+	if (name === 'input') {
+		let bits = 0;
+		read_attrs(html, ne, (ns, e, vs, ve) => {
+			if (!name_is(html, ns, e, 'type')) return false;
+			if (name_is(html, vs, ve, 'hidden')) bits = ATTRS_HIDDEN;
+			return true;
+		});
+		return bits;
+	}
+	if (TABLE_PARTS.has(name)) {
+		let bits = 0;
+		read_attrs(html, ne, (ns, e) => {
+			if (name_is(html, ns, e, 'og-h')) bits = ATTRS_MARK;
+			return bits !== 0;
+		});
+		return bits;
+	}
+	if (!is_formatting(name)) return 0;
+	let bits = 0;
+	read_attrs(html, ne, (ns, e) => {
+		if (name_is(html, ns, e, 'og-h')) bits |= ATTRS_MARK;
+		else if (
+			name === 'font' &&
+			(name_is(html, ns, e, 'color') ||
+				name_is(html, ns, e, 'face') ||
+				name_is(html, ns, e, 'size'))
+		)
+			bits |= ATTRS_HTML;
+		return false;
+	});
+	return bits;
+}
+
 /**
  * `markup_tokens` pulled one piece at a time, for a reader that keeps its own state between pieces
  * (reshape's lexer): ONE cursor whose fields each `next()` rewrites (a document is tens of thousands
@@ -747,13 +856,43 @@ export class MarkupCursor {
 	end = 0;
 	ne = 0;
 	raw = false;
+	/** A tag's name, in lower case (`''` for text and comments). */
+	name = '';
+	/** The open elements, as of the piece handed out last (a tag's `cut` and `pushed` too). */
+	readonly open: OpenElements;
 	readonly #html: string;
 	#i = 0;
-	/** the pieces one step read, not yet handed out: kind, start, end, ne, raw (up to three) */
+	/** the pieces one step read, not yet handed out: kind, start, end, ne, and for text what
+	 *  `text_code` says (1: raw text), for a tag its space as 2 (svg) or 3 (math) (up to three) */
 	readonly #queue: number[] = [];
 	#at = 0;
-	constructor(html: string) {
+	/** the handed-out piece's last queue slot */
+	#v = 0;
+	#tag = '';
+	#cdata: boolean;
+	/** `open`: the elements open where `html` starts (a chunk's, read on from the last one), updated
+	 *  as the walk goes. */
+	constructor(html: string, open: OpenElements | null = null) {
 		this.#html = html;
+		this.open = open ?? new OpenElements();
+		this.#cdata = this.open.cdata;
+	}
+
+	/** A tag's space: for a start tag, the one it opens in; for an end tag, the one it is read in;
+	 *  for text, the one it sits in (`false`: HTML). */
+	get space(): Space {
+		return SPACES[this.#v];
+	}
+
+	/** The text piece is an svg or math `style`'s or `script`'s: markup to the browser, never words. */
+	get foreign_raw(): boolean {
+		return this.kind === 0 && this.#v === 4;
+	}
+
+	/** From this piece on, a browser may read the markup apart from the walk (`open.contested`
+	 *  says why): what is read here is not to be trusted. */
+	get contested(): boolean {
+		return this.open.contested !== '';
 	}
 
 	next(): boolean {
@@ -765,28 +904,59 @@ export class MarkupCursor {
 			const n = html.length;
 			const i = this.#i;
 			if (i >= n) return false;
-			if (!step(html, i, null, true)) {
+			const open = this.open;
+			if (!step(html, i, null, true, this.#cdata)) {
 				// (past where the HTML ends inside a tag or comment: the rest is one text piece)
-				q.push(0, i, n, i, 0);
+				open.text(html, i, n);
+				q.push(0, i, n, i, open.text_code());
 				this.#i = n;
 			} else {
 				const kind = TOKEN.kind;
 				const lt = TOKEN.lt;
 				const end = TOKEN.end;
-				let next = kind === 1 ? after_start(html) : end;
+				const ns = TOKEN.ns;
+				const ne = TOKEN.ne;
+				if (lt > i) {
+					open.text(html, i, lt);
+					q.push(0, i, lt, i, open.text_code());
+				}
+				let code = 0;
+				let next = end;
+				if (kind === 1) {
+					const name = name_of(html, ns, ne);
+					const raw = raw_name(html, ns, ne);
+					code = space_code(
+						open.start(
+							name,
+							html.charCodeAt(end - 2) === 47,
+							raw !== null,
+							html_attrs(html, name, ne)
+						)
+					);
+					if (raw !== null && code === 0) next = raw_close(html, end, raw);
+					this.#tag = name;
+				} else if (kind === 2) {
+					const name = name_of(html, ns, ne);
+					code = space_code(open.end(name));
+					this.#tag = name;
+				} else if (open.at_point && html.startsWith('<![CDATA[', lt))
+					contested_cdata(html, lt, open);
+				else if (kind === 3) open.comment();
+				this.#cdata = open.cdata;
 				if (next === -1) next = n;
-				if (lt > i) q.push(0, i, lt, i, 0);
-				q.push(kind, lt, end, TOKEN.ne, 0);
+				q.push(kind, lt, end, ne, code);
 				if (next > end) q.push(0, end, next, end, 1);
 				this.#i = next;
 			}
 		}
 		const k = this.#at;
-		this.kind = q[k] as MarkupKind;
+		const kind = (this.kind = q[k] as MarkupKind);
 		this.start = q[k + 1];
 		this.end = q[k + 2];
 		this.ne = q[k + 3];
-		this.raw = q[k + 4] === 1;
+		this.#v = q[k + 4];
+		this.raw = kind === 0 && this.#v === 1;
+		this.name = kind === 1 || kind === 2 ? this.#tag : '';
 		this.#at = k + 5;
 		return true;
 	}
@@ -797,10 +967,26 @@ export class MarkupCursor {
  *  left as written. For a reader that wants words, not markup (a search index, an error page's
  *  first line). */
 export function markup_text(html: string): string {
-	let out = '';
+	const out: string[] = [];
 	const at = new MarkupCursor(html);
-	while (at.next()) out += at.kind === 0 && !at.raw ? html.slice(at.start, at.end) : ' ';
-	return out;
+	while (at.next()) {
+		if (at.kind !== 0 || at.raw || at.foreign_raw) out.push(' ');
+		else if (at.space === false) out.push(html.slice(at.start, at.end));
+		else out.push(cdata_words(html.slice(at.start, at.end)));
+	}
+	return out.join('');
+}
+
+// @why at an svg or math integration point Chromium reads `<![CDATA[` as a comment to the first `>`, Firefox and WebKit as a CDATA section to `]]>` (test: test/browser/markup-engines.test.ts › a CDATA at an integration point with a < before its end is read apart by the engines, and the walk says it is contested)
+function contested_cdata(html: string, lt: number, open: OpenElements): void {
+	const next = html.indexOf('<', lt + 9);
+	if (next !== -1 && !html.slice(lt + 9, next).includes(']]>'))
+		open.contest('a CDATA section with a < in it where svg or math holds HTML');
+}
+
+function cdata_words(text: string): string {
+	if (text.indexOf('<![') === -1) return text;
+	return text.replaceAll('<![CDATA[', ' ').replaceAll(']]>', ' ');
 }
 
 /** Hand each attribute of the tag whose name ends at `from` to `visit`, in source order, as the
