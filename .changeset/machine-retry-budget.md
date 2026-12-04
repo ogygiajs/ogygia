@@ -2,4 +2,4 @@
 '@ogygia/machine': patch
 ---
 
-`policy()` takes a `budget: { share, floor }`, and `retryBudget(policy)` keeps its count for the senders that share it, so many senders failing at once retry a little instead of each retrying as much as one alone would.
+`policy()` takes a `budget: { share, floor, window }`, and `retryBudget(policy)` keeps its count for the senders that share it, so many senders failing at once retry a little instead of each retrying as much as one alone would; tries older than `window` ms are forgotten, so a later failure gets its retries back.
