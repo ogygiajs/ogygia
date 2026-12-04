@@ -648,3 +648,71 @@ describe('content preset dispatch (v3 config surface)', () => {
 		}
 	});
 });
+
+describe('prose as mdsvex 0.x wrote it', () => {
+	const body = (code: string): string => code.slice(code.indexOf('</script>') + '</script>'.length);
+
+	it('curls straight quotes and apostrophes and makes three dots an ellipsis, as main did', async () => {
+		const c = await render(
+			`It's the component's "best" day, and 'quoted' too... or so they say.\n`
+		);
+		expect(body(c)).toContain(
+			'<p>It’s the component’s “best” day, and ‘quoted’ too… or so they say.</p>'
+		);
+	});
+
+	it('a heading keeps its plain-letter id while its outline text and permalink label curl, as main did', async () => {
+		const c = await render(`## Don't "stop"\n`);
+		expect(metadataOf(c).headings).toEqual([{ depth: 2, id: 'dont-stop', text: 'Don’t “stop”' }]);
+		expect(body(c)).toContain('<h2 id="dont-stop" class="og-heading">Don’t “stop”<a');
+	});
+
+	it('an http or https link gets rel="nofollow", with its title kept, as main did', async () => {
+		const c = await render(
+			dedent`
+				See [the site](https://svelte.dev), [titled](https://svelte.dev "Svelte"), [plain](http://example.com), [ref][svelte] and <https://example.com>.
+
+				[svelte]: https://svelte.dev
+			`
+		);
+		expect(body(c)).toContain(
+			'<p>See <a href="https://svelte.dev" rel="nofollow">the site</a>, <a href="https://svelte.dev" title="Svelte" rel="nofollow">titled</a>, <a href="http://example.com" rel="nofollow">plain</a>, <a href="https://svelte.dev" rel="nofollow">ref</a> and <a href="https://example.com" rel="nofollow">https://example.com</a>.</p>'
+		);
+	});
+
+	it('an overridden link slot gets rel="nofollow" for an external url too', async () => {
+		const c = await compiled(ogygiaPreprocess({ overrides: true }), {
+			content: 'See [the site](https://svelte.dev) and [a page](/docs/intro).\n',
+			filename: '/x/page.md'
+		});
+		expect(c).toMatch(
+			/<Og__Slot (?=[^>]*href="https:\/\/svelte\.dev")(?=[^>]*rel="nofollow")[^>]*>the site</
+		);
+		expect(c).toMatch(/<Og__Slot (?![^>]*rel=)[^>]*href="\/docs\/intro"[^>]*>a page</);
+	});
+
+	it('relative, hash, mailto and upper-case scheme links, code, fences and raw HTML stay as main wrote them', async () => {
+		const c = await render(
+			dedent`
+				[a page](/docs/intro), [next](./next), [hash](#top), [mail](mailto:a@example.com), [up](HTTPS://EXAMPLE.COM).
+
+				Code \`it's -- y...\` stays.
+
+				\`\`\`js
+				const s = 'it' + "s";
+				\`\`\`
+
+				<div>
+				<a href="https://svelte.dev">raw</a>
+				</div>
+			`
+		);
+		const html = body(c);
+		expect(html).toContain(
+			'<p><a href="/docs/intro">a page</a>, <a href="./next">next</a>, <a href="#top">hash</a>, <a href="mailto:a@example.com">mail</a>, <a href="HTTPS://EXAMPLE.COM">up</a>.</p>'
+		);
+		expect(html).toContain("<p>Code <code>it's -- y...</code> stays.</p>");
+		expect(html).toContain('<span class="tok string">&#39;it&#39;</span>');
+		expect(html).toContain('<a href="https://svelte.dev">raw</a>');
+	});
+});
