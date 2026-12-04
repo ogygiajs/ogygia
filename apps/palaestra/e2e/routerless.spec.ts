@@ -60,10 +60,46 @@ test.describe('the router off: a page refreshes its data in place', () => {
 	});
 	test.afterAll(() => server?.kill());
 
-	test('the page carries no router meta', async ({ request }) => {
+	test('a page carries no router meta, and says it is a csr=false page', async ({ request }) => {
 		expect(server, boot_error).toBeDefined();
 		const html = await (await request.get(`${BASE}/`)).text();
 		expect(html).not.toContain('name="ogygia-router"');
+		expect(html).toContain('<meta name="ogygia-csr" content="false">');
+	});
+
+	test('a document() page carries no router meta, and says it is a csr=false page', async ({
+		request
+	}) => {
+		expect(server, boot_error).toBeDefined();
+		const html = await (await request.get(`${BASE}/doc`)).text();
+		expect(html).not.toContain('name="ogygia-router"');
+		expect(html).toContain('<meta name="ogygia-csr" content="false">');
+	});
+
+	test('a refresh answered with a page that is not ogygia’s reloads the page whole', async ({
+		page
+	}) => {
+		expect(server, boot_error).toBeDefined();
+		const errors = watch(page);
+		const before = await open(page);
+		await stamp_document(page);
+		await page.route(`${BASE}/`, (route) =>
+			route.request().resourceType() === 'fetch'
+				? route.fulfill({
+						status: 200,
+						contentType: 'text/html',
+						body: '<!doctype html><title>a challenge</title><p>not the page</p>'
+					})
+				: route.continue()
+		);
+
+		const reloaded = page.waitForEvent('load');
+		await page.locator('[data-invalidate-all]').click();
+		await reloaded;
+
+		await expect(page.locator('[data-tally]')).toHaveText(String(before));
+		expect(await document_stamp(page), 'the page reloaded').toBeUndefined();
+		expect(errors).toEqual([]);
 	});
 
 	test('a remote form that succeeds refreshes page.data without a reload', async ({ page }) => {

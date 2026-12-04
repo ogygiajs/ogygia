@@ -73,6 +73,8 @@ const TALL = '<div style="height: 6000px"></div>';
 
 let r: SpaRouter;
 let handed: string[];
+/** the soft refreshes that handed the page to the browser */
+let reloads = 0;
 
 beforeEach(async () => {
 	await history_room();
@@ -90,8 +92,11 @@ beforeEach(async () => {
 		handed.push(url.pathname);
 		if (r.nav.now.kind !== 'idle') r.nav.go('idle');
 	});
+	reloads = 0;
+	vi.spyOn(r, 'reload').mockImplementation(() => void reloads++);
 });
 afterEach(() => {
+	sessionStorage.removeItem('ogygia:soft-refresh-reload');
 	window.fetch = real_fetch;
 	window.reportError = real_report;
 	spies.close();
@@ -338,7 +343,7 @@ test('only the next page’s load-timed holes join the navigation’s batch', as
 	expect(asked).toEqual([[ep('load')]]);
 });
 
-test('a soft refresh that landed at another address reads the head as that page wrote it', async () => {
+test('a soft refresh that landed at another address merges nothing of it and reloads the page', async () => {
 	pages['/rn-soft-r/a/b'] = { body: '<p>b</p>' };
 	await go('/rn-soft-r/a/b');
 	pages['/rn-soft-r/a/b'] = {
@@ -347,9 +352,22 @@ test('a soft refresh that landed at another address reads the head as that page 
 		landed: '/rn-soft-r/z'
 	};
 	await r.invalidateAll();
+	expect(document.head.querySelector('link[rel="preload"]')).toBeNull();
+	expect(reloads).toBe(1);
+});
+
+test('a soft refresh reads the head against the address on screen', async () => {
+	pages['/rn-soft-h/a/b'] = { body: '<p>b</p>' };
+	await go('/rn-soft-h/a/b');
+	pages['/rn-soft-h/a/b'] = {
+		head: '<link rel="preload" as="image" href="x.png">',
+		body: '<p>b</p>'
+	};
+	await r.invalidateAll();
 	expect(document.head.querySelector('link[rel="preload"]')?.getAttribute('href')).toBe(
-		'/rn-soft-r/x.png'
+		'/rn-soft-h/a/x.png'
 	);
+	expect(reloads).toBe(0);
 });
 
 test('a soft refresh lets go of the region head nodes the refreshed page no longer lists', async () => {

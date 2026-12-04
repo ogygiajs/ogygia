@@ -155,9 +155,6 @@ export async function document(
 	if (options.title && next_tag(head_so_far(), 'title', 0) === null) {
 		head.push(`<title>${escape_text(options.title)}</title>`);
 	}
-	// The same three injections the handle makes into a Kit page, presence-checked the same way
-	// (head-presence guards against prose false-matches). The runtime bootstrap is unconditional —
-	// a document with islands needs it with or without the SPA router.
 	head.push(CSR_FALSE_META);
 	if (router_enabled && !page_declares_router_meta(head_so_far())) {
 		head.push(`<meta name="ogygia-router" content="${view_transitions ? 'vt' : 'plain'}">`);

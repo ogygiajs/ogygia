@@ -576,14 +576,18 @@ export const WARNINGS = {
 		`
 	},
 	soft_refresh_failed: {
-		text: (a: { href: string }): string => prose`
-			invalidateAll() could not fetch ${a.href}: the page's data was not refreshed.
+		text: (a: { href: string; reason: string }): string => prose`
+			invalidateAll() could not refresh ${a.href} (${a.reason}): the page's data was not
+			refreshed.
 		`,
 		details: (): string => prose`
 			\`invalidateAll()\` (and the refresh a remote \`form()\` runs when it succeeds) fetches
-			the page on screen again and refreshes \`page.data\` from it. This fetch failed: the
-			network dropped it, or the answer was not an HTML page (a file to save, an error with
-			another content type). \`page.data\` keeps its values. Check the network tab for the
+			the page on screen again and refreshes \`page.data\` from it. An answer it cannot merge
+			in place (another kind of page, a redirect) reloads the page instead, once. This refresh
+			did neither, for the reason given: the network dropped the fetch or its answer was no
+			HTML page, the server answered with an error page that is not ogygia's, or the page
+			already reloaded for a refresh moments ago (a page that refreshes as it loads would
+			otherwise reload forever). \`page.data\` keeps its values. Check the network tab for the
 			request, and call \`invalidateAll()\` again once the page answers.
 		`
 	},

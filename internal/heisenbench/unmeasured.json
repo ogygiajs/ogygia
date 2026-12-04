@@ -2174,7 +2174,7 @@
 		},
 		{
 			"id": "packages/core/src/runtime/router-nav.ts > invalidate_all > reload",
-			"reason": "browser only: the default hand-off without the router, one location.reload() (a document load), constant work"
+			"reason": "browser only: the default hand-off without the router, one location.reload() (a document load), constant work; proven in apps/palaestra/e2e/routerless.spec.ts › a refresh answered with a page that is not ogygia’s reloads the page whole"
 		},
 		{
 			"id": "packages/core/src/messages/core.ts > WARNINGS > soft_refresh_failed > text",
