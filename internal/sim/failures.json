@@ -1172,8 +1172,8 @@
 			"name": "a Kit-hydrated page: a watched host that leaves the document leaves the watch, a moved one stays, and the observer goes with the last one"
 		},
 		{
-			"site": "packages/rewrite/src/restore.ts > restore_roots > arm > observer:0",
-			"reason": "an og-handoff=\"replace\" root's observer: the random app's renders write no og-handoff. It disconnects at the handoff, and a later write into the root changes nothing; proved by hand: the disconnect taken out turns the test red",
+			"site": "packages/rewrite/src/restore.ts > restore_roots > watch > observer:0",
+			"reason": "the page's one observer of og-handoff=\"replace\" roots: the random app's renders write no og-handoff. A root leaves the watch at its handoff (the observer stops with the last one), and a later write into the root changes nothing; proved by hand: the leave taken out turns the test red",
 			"test": "packages/rewrite/test/browser/handoff.test.ts",
 			"name": "replace: the observer goes at the handoff; a server node put back after it is never removed"
 		},
@@ -1250,7 +1250,7 @@
 			"name": "check() of a region restores its host under jsdom"
 		},
 		{
-			"site": "packages/rewrite/src/restore.ts > restore_roots > arm > take > catch:0",
+			"site": "packages/rewrite/src/restore.ts > restore_roots > judge > catch:0",
 			"reason": "an engine whose selector engine throws on `:defined` in a document with no window (jsdom 27 to 30), seen by a replace-handoff root's observer: browsers and happy-dom answer it; proved: the catch removed turns the test red with jsdom's TypeError",
 			"test": "packages/rewrite/test/check-jsdom.test.ts",
 			"name": "a replace-handoff root that changes under jsdom keeps the server tree, with no error from its observer"

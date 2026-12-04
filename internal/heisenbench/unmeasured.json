@@ -3494,19 +3494,19 @@
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > describe",
-			"reason": "off the restorer bench's path (its page restores clean): on a found difference, names one node for the restore log's diff text, constant work; the restorer's browser tests (packages/rewrite/test/browser) run it"
+			"reason": "off the restorer bench's path (its pass runs with dev: false, so no check is sent): on a found difference, names one node for the restore log's diff text, constant work; the restorer's browser tests (packages/rewrite/test/browser) run it"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > differ",
-			"reason": "off the restorer bench's path (its page restores clean): on a found difference, compares the wanted tree with the one in the page for the restore log, linear in the nodes; the restorer's browser tests run it"
+			"reason": "off the restorer bench's path (its pass runs with dev: false, so no check is sent): on a found difference, compares the wanted tree with the one in the page for the restore log, linear in the nodes; the restorer's browser tests run it"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > norm",
-			"reason": "off the restorer bench's path (its page restores clean): one attribute's value normalized for the compare (class tokens sorted, style declarations trimmed), linear in the value"
+			"reason": "off the restorer bench's path (its pass runs with dev: false, so no check is sent): one attribute's value normalized for the compare (class tokens sorted, style declarations trimmed), linear in the value"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > norm > map:0~8e09ad",
-			"reason": "off the restorer bench's path (its page restores clean): one style declaration trimmed for the compare, constant work"
+			"reason": "off the restorer bench's path (its pass runs with dev: false, so no check is sent): one style declaration trimmed for the compare, constant work"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > unmark",
@@ -3525,7 +3525,7 @@
 			"reason": "off the restorer bench's path (a Kit-hydrated page only): the class watch's callback over the DOM's mutation records (not recorded), linear in them"
 		},
 		{
-			"id": "packages/rewrite/src/restore.ts > restore_with > data:2~9ea8b1",
+			"id": "packages/rewrite/src/restore.ts > restore_with > data:2~9ea8b1#2",
 			"reason": "off the restorer bench's path (it restores the page itself, so no root waits): makes the list of waiting roots the first time a root restored out of the page is recorded, constant work; test/restore-happy-dom.test.ts runs it"
 		},
 		{
@@ -3534,11 +3534,27 @@
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > within",
-			"reason": "off the restorer bench's path (its page restores clean): whether every wanted class token is in the page's class list, linear in the tokens; the restorer's browser tests run it"
+			"reason": "off the restorer bench's path (its pass runs with dev: false, so no check is sent): whether every wanted class token is in the page's class list, linear in the tokens; the restorer's browser tests run it"
 		},
 		{
-			"id": "packages/rewrite/src/restore.ts > restore_roots > arm > take",
-			"reason": "off the restorer bench's path (no component writes into a root there): an observer's records judged against the restorer's nodes (Set lookups), linear in the added nodes; test/browser/handoff.test.ts runs it"
+			"id": "packages/rewrite/src/restore.ts > restore_roots > unwatch",
+			"reason": "off the restorer bench's path (no component writes into a replace root there, no morph, no record expires): a root leaves the page's one replace observer (a Map delete; a disconnect with the last), constant work; test/browser/handoff.test.ts runs it"
+		},
+		{
+			"id": "packages/rewrite/src/restore.ts > restore_roots > watch > __og_replace > MutationObserver:0~6c09c8",
+			"reason": "off the restorer bench's path (its records are taken at adopt, before any microtask): the replace observer's callback, handing its records to judge (benched in packages/rewrite/bench/restore.bench.ts) and observing the watched roots again once half it observes left the watch; test/browser/handoff.test.ts runs it"
+		},
+		{
+			"id": "packages/rewrite/src/restore.ts > restore_roots > watch > __og_replace > MutationObserver:0~6c09c8 > filter:0~ddea22",
+			"reason": "inside the replace observer's callback (a microtask, off the bench's path): one observe per root still watched, once half the observed roots left the watch; proven in test/browser/handoff.test.ts › a handed-off root is not observed while another replace root still waits"
+		},
+		{
+			"id": "packages/rewrite/src/restore.ts > restore_with > log > data:2~9ea8b1",
+			"reason": "off the restorer bench's path (its hosts all have their sheets and restore without a log entry): makes the restore log the first time one is kept, constant work; test/restore-happy-dom.test.ts and the restorer's browser tests run it"
+		},
+		{
+			"id": "packages/rewrite/src/client.ts > load_restorer > then:0~85dcaf",
+			"reason": "browser only: sets the realm's restorer hooks once its module loaded (the restorer bench calls restore() itself, never loads client.ts), constant work; proven in packages/rewrite/test/browser/client-restorer.test.ts"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_roots > carry",
@@ -3574,7 +3590,7 @@
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_adopt",
-			"reason": "moved from packages/core/src/runtime/restore.ts with reshape (#607): never ran here, browser or closure state; the gate on this base does not follow a file across packages, and the moved tests (packages/rewrite/test) prove it"
+			"reason": "off the restorer bench's path (its restores are of the page, which adopt their own records): applies the waiting roots after an answer's insertion or a router swap (restore_roots' adopt, which the bench runs), constant work besides; test/restore-happy-dom.test.ts runs it"
 		},
 		{
 			"id": "packages/rewrite/src/reversible.ts > map:0~1d7705",
