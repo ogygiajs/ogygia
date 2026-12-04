@@ -1,6 +1,6 @@
 ---
 title: Reads
-summary: The page.data reads dataShake() can pin to a key, the helpers it follows, the branches it knows run only on the server, and every read that ships all of page.data.
+summary: The page.data reads datashake() can pin to a key, the helpers it follows, the branches it knows run only on the server, and every read that ships all of page.data.
 related:
   - datashake/report
   - datashake/overview

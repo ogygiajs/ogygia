@@ -61,14 +61,14 @@ To make storing opt-in, pass `default: false`. Then nothing is stored unless a p
 import { sveltekit } from '@sveltejs/kit/vite';
 import { ogygia } from 'ogygia/vite';
 import { postrender } from '@ogygia/postrender/vite';
-import { dataShake } from '@ogygia/data-shake/vite';
+import { datashake } from '@ogygia/datashake/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
   plugins: [
     ogygia(),
     postrender({ +++default: false+++ }),
-    dataShake(),
+    datashake(),
     sveltekit()
   ]
 });

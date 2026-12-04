@@ -102,7 +102,7 @@ export default defineConfig({
 
 ## Needs
 
-`needs` names the plugins yours only works beside. An app that lists yours without one of them fails the build with [`plugin_needs_plugin`](/e/plugin_needs_plugin), which shows the line to add: the `call` to list, and `from` where to import it. `postrender()` needs `dataShake()` this way.
+`needs` names the plugins yours only works beside. An app that lists yours without one of them fails the build with [`plugin_needs_plugin`](/e/plugin_needs_plugin), which shows the line to add: the `call` to list, and `from` where to import it. `postrender()` needs `datashake()` this way.
 
 ```ts title=src/vite.ts
 import {
@@ -116,9 +116,9 @@ export function stored(): OgygiaPlugin {
     server: import.meta.resolve('./server.js'),
     needs: [
       {
-        name: '@ogygia/data-shake',
-        call: 'dataShake()',
-        from: '@ogygia/data-shake/vite'
+        name: '@ogygia/datashake',
+        call: 'datashake()',
+        from: '@ogygia/datashake/vite'
       }
     ]
   });

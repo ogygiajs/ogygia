@@ -166,5 +166,3 @@ export function groupRuns(
 - **home.spec.ts › home hydrates cleanly** (hydration)
   - hydration broke: Carousel#2: clean → changed
 ```
-
-`npx ogygia perf` covers the same ground without a test suite, from a budget file ([Perf budgets](/docs/cli/perf-budgets)).

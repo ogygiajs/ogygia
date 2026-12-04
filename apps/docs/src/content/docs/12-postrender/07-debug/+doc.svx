@@ -111,7 +111,7 @@ Postrender's own messages, each with a page that explains it:
 | [`postrender_invalidate_not_source`](/e/postrender_invalidate_not_source)           | Thrown: `invalidate(fn, args)` got a function that isn't a declared source.                                                            |
 | [`postrender_adapter_request_failed`](/e/postrender_adapter_request_failed)         | A built-in store or edge got an error status from its service.                                                                         |
 | [`postrender_store_client_missing`](/e/postrender_store_client_missing)             | The Valkey client has no set commands.                                                                                                 |
-| [`plugin_needs_plugin`](/e/plugin_needs_plugin)                                     | Build: `postrender()` is listed without `dataShake()`.                                                                                 |
+| [`plugin_needs_plugin`](/e/plugin_needs_plugin)                                     | Build: `postrender()` is listed without `datashake()`.                                                                                 |
 | [`kit_config_not_literal`](/e/kit_config_not_literal)                               | Build: a route's `config.postrender` isn't a literal.                                                                                  |
 | [`macro_source_misuse`](/e/macro_source_misuse)                                     | Build: `import.meta.og.source()` used somewhere other than a top-level `export const`.                                                 |
 

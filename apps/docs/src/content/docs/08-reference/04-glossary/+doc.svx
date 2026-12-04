@@ -53,7 +53,7 @@ The words the docs use, grouped by topic. Each one links to the page that explai
 - **Module state**: `$state` in a `.svelte.ts` module, shared by every island that imports it. See [Share module state](/docs/data-state/state-context#module-state).
 - **Context bridge**: ogygia's `createContext`, `setContext` and `<Provide>`, which carry context values to islands through the page. See [Reach a subtree with context](/docs/data-state/state-context#context).
 - **Page seed**: a small script that carries `page` to the browser for islands that read `$app/state` or `$app/stores`. It ships only when an island reads it. See [What the page ships](/docs/data-state/page-data#seed).
-- **Data shaking** (`dataShake()`): a build helper that ships only the `page.data` keys your islands read. See [Datashake](/docs/datashake/overview).
+- **Data shaking** (`datashake()`): a build helper that ships only the `page.data` keys your islands read. See [Datashake](/docs/datashake/overview).
 - **Query seeding**: in a production build, query results the server render awaited are written into the page, so an island reads them instead of fetching again. See [Why the island doesn't fetch twice](/docs/data-state/remote-functions#seeding).
 - **Remote function**: Kit's `query`, `command`, `form` and `prerender`, which work inside islands unchanged. See [Remote functions](/docs/data-state/remote-functions).
 - **Form continuity**: half-filled form fields in islands survive leaving a page and coming back. See [Half-filled forms](/docs/data-state/state-context#continuity-surviving-navigation-half-filled-forms).

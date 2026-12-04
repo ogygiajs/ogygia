@@ -215,7 +215,7 @@ export const router = routes({
 
 A router page renders as an ogygia document, the same kind of page as a Kit route with `csr = false`. Kit's client never loads on it. The page is server HTML, and only marked imports inside it run in the browser: [client islands](/docs/regions/client-islands) with `wake`, [server islands](/docs/regions/server-islands) with `render: 'deferred'`, and [held regions](/docs/regions/held-regions) with `<Region>`.
 
-`page` from `$app/state` works on router pages. On the server, every component reads the page's `data`, `params`, `url`, `route.id`, `status`, `form` and `error`. In an island, it reads the same values from the [page seed](/docs/data-state/page-data), which ships only when an island reads `page`; with [`dataShake()`](/docs/data-state/page-data#seed) it ships only the keys islands read. `route.id` is the route's pattern, like `/posts/[slug]`.
+`page` from `$app/state` works on router pages. On the server, every component reads the page's `data`, `params`, `url`, `route.id`, `status`, `form` and `error`. In an island, it reads the same values from the [page seed](/docs/data-state/page-data), which ships only when an island reads `page`; with [`datashake()`](/docs/data-state/page-data#seed) it ships only the keys islands read. `route.id` is the route's pattern, like `/posts/[slug]`.
 
 To stream a slow part of the page, see [Streaming](/docs/router/streaming). A promise of plain data in a load [doesn't stream into islands](/docs/router/streaming#plain-data) as it does on a Kit page.
 

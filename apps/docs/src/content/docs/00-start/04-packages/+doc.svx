@@ -33,7 +33,7 @@ Each of these adds something your pages can do. Each has its own section in thes
 | [`@ogygia/content`](/docs/content/overview)       | `content({ markdown, presets })` | Typed collections from markdown, JSON or a CMS; blocks; docs sites with nav and search.             |
 | [`@ogygia/image`](/docs/image/overview)           | `image({ presets, … })`          | Responsive images made on request: AVIF and WebP, a `srcset`, a blur placeholder, share cards.      |
 | [`@ogygia/router`](/docs/router/overview)         | `router()`                       | The server router: pages, layouts, loads, actions and endpoints as one typed table.                 |
-| [`@ogygia/postrender`](/docs/postrender/overview) | `postrender({ ttl, default })`   | Pages stored whole on their first request and served as bytes. Needs `dataShake()` listed too.      |
+| [`@ogygia/postrender`](/docs/postrender/overview) | `postrender({ ttl, default })`   | Pages stored whole on their first request and served as bytes. Needs `datashake()` listed too.      |
 | [`@ogygia/flags`](/docs/flags/overview)           | `flags()`                        | Kill switches, rollouts and A/B tests, decided on the server.                                       |
 | [`@ogygia/federation`](/docs/federation/overview) | `federation()`                   | Another team's app rendered into your pages, as signed regions.                                     |
 | [`@ogygia/devtools`](/docs/devtools/overview)     | `devtools({ dock, profiler })`   | The in-page dock and the SSR profiler.                                                              |
@@ -46,7 +46,7 @@ These change how your app is built rather than what a page can do. Most apps nee
 
 | Package                                          | Plugin                                       | What it is for                                                                                |
 | ------------------------------------------------ | -------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| [`@ogygia/data-shake`](/docs/datashake/overview) | `dataShake()` from `@ogygia/data-shake/vite` | A page ships only the `page.data` keys its islands read. Required by postrender.              |
+| [`@ogygia/datashake`](/docs/datashake/overview) | `datashake()` from `@ogygia/datashake/vite` | A page ships only the `page.data` keys its islands read. Required by postrender.              |
 | [`@ogygia/bake`](/docs/bake/overview)            | `bake()` from `@ogygia/bake`                 | `import.meta.og.bake(fn)`: run a function at build time and inline its result.                |
 | [`@ogygia/barrels`](/docs/barrels/overview)      | `barrels()` from `@ogygia/barrels`           | Barrel imports (`import { Button } from '$lib/components'`) rewritten to the files they name. |
 | [`@ogygia/jumpstart`](/docs/jumpstart/overview)  | `jumpstart()` from `@ogygia/jumpstart`       | The server build in a few files, for a fast cold start on serverless hosts.                   |
@@ -72,11 +72,11 @@ Install the package, then list its plugin once in the `plugins` array of your Vi
 ::: code-group
 
 ```bash [npm]
-npm i @ogygia/flags @ogygia/postrender @ogygia/data-shake
+npm i @ogygia/flags @ogygia/postrender @ogygia/datashake
 ```
 
 ```bash [pnpm]
-pnpm add @ogygia/flags @ogygia/postrender @ogygia/data-shake
+pnpm add @ogygia/flags @ogygia/postrender @ogygia/datashake
 ```
 
 :::
@@ -86,14 +86,14 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import { ogygia } from 'ogygia/vite';
 import { flags } from '@ogygia/flags/vite';
 import { postrender } from '@ogygia/postrender/vite';
-import { dataShake } from '@ogygia/data-shake/vite';
+import { datashake } from '@ogygia/datashake/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
   plugins: [
     ogygia(),
     flags(),
-    dataShake(),
+    datashake(),
     postrender({ ttl: 600 }),
     sveltekit()
   ]

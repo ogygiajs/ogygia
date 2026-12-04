@@ -157,7 +157,7 @@ These actions work on a serverless host too, where the instance that made the re
 
 **Import .ogp** (`/__profiler/view`) opens an `.ogp` on any instance of any app with the profiler on. Give it the file and its export key; leave the key blank and it tries this profiler's own secret. A file moved through a text channel (a prepended BOM, or the whole file base64-encoded by a chat) is recovered before it's read. A wrong key, or a file that isn't a report, is refused, and so is one over 32 MB or one that unpacks past 256 MB ([`devtools_profiler_upload_too_large`](/e/devtools_profiler_upload_too_large)).
 
-To read an `.ogp` with no server at all, use [`ogp_decode()`](/docs/devtools/profiler/scripts#report-in-code) or the `ogygia_profile_open` MCP tool.
+To read an `.ogp` with no server at all, use [`ogp_decode()`](/docs/devtools/profiler/scripts#report-in-code) from `@ogygia/devtools/report`.
 
 ## Share links
 

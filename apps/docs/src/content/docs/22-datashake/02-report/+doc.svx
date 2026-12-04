@@ -27,7 +27,7 @@ When an island reads the page only through code the build never saw, such as a d
 
 ## Without the plugin
 
-The report needs `dataShake()`. Without it, nothing is pinned, every island that reads `page` ships all of `page.data`, and the build prints no seed line.
+The report needs `datashake()`. Without it, nothing is pinned, every island that reads `page` ships all of `page.data`, and the build prints no seed line.
 
 ## Profiler
 

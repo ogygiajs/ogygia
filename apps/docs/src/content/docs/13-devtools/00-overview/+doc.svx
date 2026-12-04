@@ -112,7 +112,7 @@ test('home stays light', async ({ page, ogygia }) => {
 
 `hydration()` reads what the dock's [Hydration tab](/docs/devtools/dock/regions#hydration) shows, and `profile()` reads the profiler's report.
 
-**[@ogygia/cli](/docs/cli/overview)** runs the profiler in CI. `npx ogygia perf --url <origin> --pages /,/docs` renders each page under the profiler and fails when a page misses its budget, and `ogygia bisect` finds the commit that made a page slower ([Perf budgets](/docs/cli/perf-budgets)).
+`profilePage()` from `@ogygia/devtools/report` profiles a page from your own script ([Profile from a script](/docs/devtools/profiler/scripts#profile-page)).
 
 ## Next steps {#next}
 
@@ -132,7 +132,7 @@ The profiler:
 - [Configuration](/docs/devtools/profiler/configuration): every option, `Server-Timing`, environment variables and overhead.
 - [Production](/docs/devtools/profiler/production): the secret, the login, serverless hosts, source maps and error codes.
 - [Report storage](/docs/devtools/profiler/storage): stores, exports, share links and the site sink.
-- [Scripts and CI](/docs/devtools/profiler/scripts): the JSON report, every route, MCP, `ogygia perf` and `ogygia bisect`.
+- [Scripts and CI](/docs/devtools/profiler/scripts): the JSON report, every route, `@ogygia/devtools/report` and `profilePage()`.
 - [Custom spans](/docs/devtools/profiler/spans): `span()`, `instrument()`, `tag()` and the browser's `mark()`.
 - [Reports](/docs/devtools/profiler/reading-reports): the first fixes, the page score, and a map of every part.
 - [Slow patterns](/docs/devtools/profiler/slow-patterns), [Render timeline](/docs/devtools/profiler/timeline), [CPU](/docs/devtools/profiler/cpu), [Memory](/docs/devtools/profiler/memory), [Page data](/docs/devtools/profiler/page-data) and [Browser metrics](/docs/devtools/profiler/browser): each part of a report.

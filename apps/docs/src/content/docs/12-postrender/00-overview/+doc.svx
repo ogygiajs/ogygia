@@ -28,26 +28,26 @@ With the package set up, that endpoint is all you add: every page that can be st
 
 ## Installation {#install}
 
-Install `@ogygia/postrender` with `@ogygia/data-shake`, and list both plugins beside `ogygia()`, before `sveltekit()`. `postrender()` needs `dataShake()`: with it, a [server island](/docs/regions/server-islands) whose code reads no `page.data` skips looking up its page, a lookup that would run the page's loads again on every fetch. Without it, the build fails with [`plugin_needs_plugin`](/e/plugin_needs_plugin), naming the line to add.
+Install `@ogygia/postrender` with `@ogygia/datashake`, and list both plugins beside `ogygia()`, before `sveltekit()`. `postrender()` needs `datashake()`: with it, a [server island](/docs/regions/server-islands) whose code reads no `page.data` skips looking up its page, a lookup that would run the page's loads again on every fetch. Without it, the build fails with [`plugin_needs_plugin`](/e/plugin_needs_plugin), naming the line to add.
 
 `postrender()` takes two options. `ttl` is how many seconds a stored page lives at most (default 86400, one day; see [The TTL backstop](/docs/postrender/invalidate#ttl)). `default` says whether every page may be stored (`true`, the default) or only the routes that ask (`false`; see [Route config](/docs/postrender/choose)).
 
 ```bash
-pnpm add @ogygia/postrender @ogygia/data-shake
+pnpm add @ogygia/postrender @ogygia/datashake
 ```
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
 import { ogygia } from 'ogygia/vite';
 import { postrender } from '@ogygia/postrender/vite';
-import { dataShake } from '@ogygia/data-shake/vite';
+import { datashake } from '@ogygia/datashake/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
   plugins: [
     ogygia(),
     +++postrender()+++,
-    +++dataShake()+++,
+    +++datashake()+++,
     sveltekit()
   ]
 });

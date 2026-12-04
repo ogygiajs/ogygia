@@ -11,16 +11,20 @@ This is the shortest path to a working page: plain server HTML, one island that 
 
 ## 1. Add ogygia
 
-If you already followed [Install](/docs/start/install), skip to step 2. Otherwise, run `init` in your app's folder. It installs the package, adds the Vite plugin and the server handle, and writes the two hook files. Install explains each change, if you'd rather make them by hand.
+If you already followed [Install](/docs/start/install), skip to step 2. Otherwise, install the package and give your coding agent the ogygia skill, then ask it to wire ogygia into the app. It adds the Vite plugin and the server handle, and writes the two hook files. [Install](/docs/start/install#install-the-package) explains each change, if you'd rather make them by hand.
 
 ::: code-group
 
 ```bash [npm]
-npx ogygia init
+npm install ogygia
+mkdir -p .claude/skills/ogygia
+cp node_modules/ogygia/skill/SKILL.md .claude/skills/ogygia/
 ```
 
 ```bash [pnpm]
-pnpm dlx ogygia init
+pnpm add ogygia
+mkdir -p .claude/skills/ogygia
+cp node_modules/ogygia/skill/SKILL.md .claude/skills/ogygia/
 ```
 
 :::

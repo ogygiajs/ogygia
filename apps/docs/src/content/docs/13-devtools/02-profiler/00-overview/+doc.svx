@@ -144,7 +144,7 @@ Recording and setup:
 - [Configuration](/docs/devtools/profiler/configuration): every option, `Server-Timing`, environment variables and overhead.
 - [Production](/docs/devtools/profiler/production): the secret, the login, serverless hosts, source maps and error codes.
 - [Report storage](/docs/devtools/profiler/storage): where reports live, stores, exports and share links.
-- [Scripts and CI](/docs/devtools/profiler/scripts): the JSON report, every route, `@ogygia/devtools/report`, MCP, `ogygia perf` and `ogygia bisect`.
+- [Scripts and CI](/docs/devtools/profiler/scripts): the JSON report, every route, `@ogygia/devtools/report` and `profilePage()`.
 - [Custom spans](/docs/devtools/profiler/spans): name the waits the profiler can't see, on the server and in the browser.
 
 Reading a report:

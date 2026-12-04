@@ -82,4 +82,11 @@ if (overdue.length) {
 }
 ```
 
-The `ogygia_flags` tool of ogygia's [MCP server](/docs/cli/ai-agents#tools-flags) lists every `flag()` call site in the project and compares them with the last build's manifest, so an agent can find dead flags for you.
+`flagInventory(root)` from `@ogygia/flags/inventory` lists every `flag()` call site under `<root>/src`, with the build's own collector, and compares them with the last build's manifest, so a script can find dead flags for you. It runs on Node, reads files and runs none of the app's code.
+
+```ts title=scripts/flags.ts
+import { flagInventory } from '@ogygia/flags/inventory';
+
+const inv = await flagInventory('.');
+console.log(inv.names, inv.stale);
+```

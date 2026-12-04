@@ -26,7 +26,7 @@ When this server (or its [store](/docs/devtools/profiler/storage)) holds an earl
 - When both had a browser visit, it lists browser findings that went away or appeared, and vitals that moved by more than the noise: a fifth of the old value and at least 50 ms for the first byte, 100 ms for the paints, 40 ms for the slowest interaction, and 0.05 for CLS (the same rule as the dock's "since your last load"). For the first byte, the paints and the slowest interaction it names the part that moved most: "LCP 3,000 → 500 ms, mostly its download 2,790 → 290 ms".
 - It says what the deploy costs a returning visitor. Each island's file is named after its content, so an island either kept its file (still cached) or changed it (downloaded again): two islands changed and 38 kept their files, so a returning visitor downloads 14.2 KB again for Probe and Twin. When every island changed, it asks whether their code really did, because SvelteKit bakes the build time into its own client code by default; set `kit.version.name` to your commit to avoid that.
 
-The JSON from `POST /page?format=json` and the MCP digest carry the same thing as `since`.
+The JSON from `POST /page?format=json` carries the same thing as `since`.
 
 ## Report history {#compare-two-reports-and-history}
 
@@ -58,7 +58,7 @@ When the render gained much less than expected, the time most likely moved somew
 
 A slow line in a shared helper (a price formatter, an i18n lookup) shows up in the report of every page that calls it, and the dashboard adds these up. From the latest report of each page this server profiled, **Fix once, faster on every page** lists the lines two or more pages share (up to 8) and what fixing each gives back per render, per page and in total: "`catalog.ts:34`, a key found by walking every entry: /deals ~49 ms, /search ~18 ms, ~67 ms in all". A pattern's saving is split over its lines by what each cost. Keeping answers and caching a whole page are per-page decisions, so they're left out.
 
-A report's JSON and the MCP digest carry the same list for that page as `shared` (up to 5), so an agent fixing one page knows which fix pays off twice.
+A report's JSON carries the same list for that page as `shared` (up to 5), so an agent fixing one page knows which fix pays off twice.
 
 ## Site view {#the-whole-site-the-request-cloud-and-the-layer-cake}
 

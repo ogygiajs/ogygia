@@ -62,7 +62,6 @@ The numbers above are for a test app. Yours depend on your islands, your data an
 - **The dock** ([`@ogygia/devtools`](/docs/devtools/dock/overview)): open any `csr = false` page in dev and click **og devtools** (or press **Alt+O**). Lens outlines every region with its kind and wake. The Bytes tab weighs each island's code, the Timeline shows when it woke, and the Page tab shows the vitals, a waterfall of island wakes and hole answers, what held the first paint, and findings that name the islands at fault.
 - **The SSR profiler** ([`/__profiler`](/docs/devtools/profiler/overview)): profile a route by URL to see where its server render spent its time, by component, function, network call and allocation. Compare numbers on a build (one made in a non-production mode, such as `vite build --mode staging`): the dev server finds the same lines, but its timings include Vite's work.
 - **Tests** ([`@ogygia/testing`](/docs/testing/overview)): the same measurements as Playwright checks, so a slow page fails CI instead of being found by hand a few releases later.
-- **The command line** ([`ogygia perf` and `ogygia bisect`](/docs/cli/commands#perf)): render pages under the profiler against a budget in CI, and find the commit that made a page slower.
 
 For your own tools, [`@ogygia/insights`](/docs/api/insights) is the analysis behind all four, as a library.
 
@@ -92,7 +91,7 @@ Most of a page's JavaScript is its islands. These are the settings that cut it, 
 - **Wake later.** `visible`, `idle` and a media query load an island's code only when it's needed, and an island that never wakes downloads nothing. `interaction` ships nothing until the first hover, focus or touch inside it. See [Pick a schedule](/docs/regions/timing-nesting#schedules).
 - **Keep static parts static.** A heavy subtree inside an island (prose, a chart, highlighted code) compiles into the island's chunk unless you mark it `wake: 'none'`. Then it's a [lake](/docs/regions/lakes): server HTML with no code.
 - **Render on the server what isn't interactive.** A greeting or an unread count is a [server island](/docs/regions/server-islands), with no JavaScript, not a client island that fetches.
-- **Ship less page data.** An island that reads `page.data` gets it in the page seed. [`dataShake()`](/docs/datashake/overview) ships only the keys your islands read, and reading literal keys (`page.data.user`) lets it pin them. The build's seed report names each read it couldn't pin.
+- **Ship less page data.** An island that reads `page.data` gets it in the page seed. [`datashake()`](/docs/datashake/overview) ships only the keys your islands read, and reading literal keys (`page.data.user`) lets it pin them. The build's seed report names each read it couldn't pin.
 - **Cut barrel imports.** One name imported from an `index.ts` can pull its whole module graph into an island's chunk. [`barrels()`](/docs/barrels/overview) rewrites those imports to the files they name.
 - **Leave out what you don't use.** `router: false` drops the router, about 5 KB of boot. Each other feature costs only when a mark uses it.
 

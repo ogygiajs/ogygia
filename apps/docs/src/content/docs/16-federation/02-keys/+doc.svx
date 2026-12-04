@@ -29,13 +29,23 @@ An unsigned call, a bad signature or a key the receiver doesn't list gets a 401 
 
 ## Make a key pair
 
-`npx ogygia keys <name>` makes one pair and prints it as two environment lines. `<NAME>_SIGNING_KEY` is the private key: it stays with this app, as `federate({ key })`, in your secret store. `<NAME>_PUBLIC_KEY` goes to every app this one talks to, as `peers.<name>.key`. [Key pairs](/docs/cli/federation#key-pairs) covers the formats, the naming rule and where the output goes. Any Ed25519 pair in those formats works too.
+Make one pair with `mintKeys(name)` from `@ogygia/federation/tools`, in a short Node script:
+
+```ts title=scripts/keys.ts
+import { mintKeys } from '@ogygia/federation/tools';
+
+process.stdout.write(mintKeys(process.argv[2]).env);
+```
+
+It prints the pair as two environment lines. `<NAME>_SIGNING_KEY` is the private key: it stays with this app, as `federate({ key })`, in your secret store. `<NAME>_PUBLIC_KEY` goes to every app this one talks to, as `peers.<name>.key`. The private key is base64 PKCS#8 DER and the public key base64 SPKI DER. Any Ed25519 pair in those formats works too.
 
 ```bash
-npx ogygia keys shell
-# export SHELL_SIGNING_KEY=MC4CAQAwBQYDK2Vw…
-# export SHELL_PUBLIC_KEY=MCowBQYDK2VwAyEA…
+node scripts/keys.ts shell >> .env
+# SHELL_SIGNING_KEY=MC4CAQAwBQYDK2Vw…
+# SHELL_PUBLIC_KEY=MCowBQYDK2VwAyEA…
 ```
+
+The signing key is a secret: keep `.env` out of git (list it in `.gitignore`), and in production put the key in your host's secret store.
 
 ## Signed fields
 
@@ -90,16 +100,15 @@ federate({
 A signature is fresh for `skewMs` either side of the receiver's clock, 120 seconds by default. A call signed 121 seconds ago gets a 401, so keep the servers' clocks in sync. Within that window, your app remembers the signatures it accepted and refuses a second delivery of the same call with a 401. That memory has limits, so treat it as a guard against casual replays, not a guarantee:
 
 - **It's per server process.** A replay sent to another instance of the same app inside the window isn't caught. Audience binding is what holds across instances, and the window bounds the rest.
-- **It holds 100,000 signatures.** The token form's memory refuses new calls when it's full of live ones, so with the default window, past about 100,000 signed calls per 120 seconds per process, roughly 830 a second across all peers, new calls get a 401 ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 18).
-- **The older form forgets.** The memory behind the `x-og-ts` headers drops its oldest entries once it holds 100,000, live ones included, and the record that ties a call's two forms together lives there. So once up to 100,000 other signed calls arrive inside the window (fewer, down to about 50,000, when callers send only the older headers, since each of those takes two entries), someone who captured a call can drop its `x-og-cap` header, send the older headers again, and have it accepted a second time, claims included ([#2312](https://github.com/ogygiajs/ogygia/issues/2312)).
+- **It holds 100,000 live calls**, shared by every peer that calls the process. When it's full, a new signed call gets a 401 and the server warns [`federation_replay_full`](/e/federation_replay_full), rather than forget a call that could still be replayed. At the default window that's about 833 calls a second per process. Any trusted peer that sends that many fills the memory and blocks the other peers until its calls expire, so trust only peers you'd trust with that.
 
-Until that's fixed, keep `skewMs` short, rate-limit what each peer may send you, and treat a call that carries identity, or changes data, as one that could arrive twice: make mutations safe to repeat.
+Keep `skewMs` short, and treat a call that carries identity, or changes data, as one that could arrive twice at another instance: make mutations safe to repeat.
 
 ## Key rotation
 
 `peers.X.key` takes a list so that a new key can overlap the old one, and no valid call gets a 401 along the way:
 
-1. Make the new pair: `npx ogygia keys shell-2026q4`, which prints `SHELL_2026Q4_SIGNING_KEY` and `SHELL_2026Q4_PUBLIC_KEY`. Store them under those names, or rename them in your secret store.
+1. Make the new pair: `node scripts/keys.ts shell-2026q4 >> .env`, which writes `SHELL_2026Q4_SIGNING_KEY` and `SHELL_2026Q4_PUBLIC_KEY`. Store them under those names, or rename them in your secret store.
 2. **Add** the new public key to the `key` list of every app that hears from the shell, keeping the old one. Deploy those apps.
 3. Switch the shell's own `key` to the new private key, and deploy the shell.
 4. **Remove** the old public key from those apps, and deploy them.

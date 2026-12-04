@@ -1,13 +1,13 @@
 ---
 title: Scripts and CI
-summary: Reading the profiler without its pages. Authenticate with a header, get any report as JSON, call every route, open a downloaded report in Node, give an AI agent the profiler over MCP, and fail CI on a performance budget or find the commit that made a page slower.
+summary: Reading the profiler without its pages. Authenticate with a header, get any report as JSON, call every route, open a downloaded report in Node, and profile a page from your own script with profilePage().
 related:
   - devtools/profiler/recording
   - cli/commands
   - testing/profiles
 ---
 
-Everything the profiler's pages show is also data. A script can profile a page and read the analyzed result in one request, an agent can do the same through MCP, and a CI job can turn it into a budget that fails a pull request.
+Everything the profiler's pages show is also data. A script can profile a page and read the analyzed result in one request, or in one call to `profilePage()`, and a test can turn it into a budget that fails a pull request.
 
 ```bash
 curl -s -X POST 'http://localhost:4173/__profiler/page?p=/products&runs=5&format=json' \
@@ -92,7 +92,7 @@ A `POST` with a report in its body (`.json`, `.dump`, `.html`, `.ogp`) takes eit
 
 ## Reports in code {#report-in-code}
 
-`@ogygia/devtools/report` reads a saved report in Node, outside the profiler. It's what `ogygia mcp` loads from your app to open a downloaded report, and you can use it in your own tooling, such as a CI step that checks an exported report:
+`@ogygia/devtools/report` reads a saved report in Node, outside the profiler. You can use it in your own tooling, such as a CI step that checks an exported report:
 
 ```ts title=scripts/read-report.ts
 import { readFile } from 'node:fs/promises';
@@ -128,22 +128,18 @@ if (is_dump(dump)) {
 
 [`@ogygia/devtools/report`](/docs/devtools/api/report) has the signatures.
 
-## MCP
+## Profile from a script {#profile-page}
 
-The [MCP server](/docs/cli/ai-agents#mcp-server) of `npx ogygia mcp` gives an AI agent the profiler as two tools: `ogygia_profile` profiles a URL on your running app, and `ogygia_profile_open` opens a downloaded `.ogp` with its export key. Both return a digest that leads with the same three fixes and running totals as the report's [first section](/docs/devtools/profiler/reading-reports#start-here). [Tools](/docs/cli/ai-agents#tools) lists their arguments.
+`profilePage(url, options?)` from `@ogygia/devtools/report` profiles one page of a running app: the profiler records `runs` renders of it and answers its report. It's plain HTTP, with nothing kept open. The whole call has one deadline, `timeout` (90 seconds by default), and `signal` ends it sooner. It follows no redirect, so the profiler key never leaves the profiler's origin, and a locked or busy profiler fails with a coded error. `profileDigest(report)` turns a report into the plain-text plan of what to fix first, with the same three fixes and running totals as the report's [first section](/docs/devtools/profiler/reading-reports#start-here).
 
-## CI budgets {#in-ci-budgets-and-the-first-bad-commit}
+```ts title=scripts/profile.ts
+import { profileDigest, profilePage } from '@ogygia/devtools/report';
 
-`ogygia perf` from [`@ogygia/cli`](/docs/cli/overview) renders a list of pages under this profiler on a running build, writes a snapshot, judges it against a baseline under a budget file, writes a PR comment, and exits with 1 when a page misses its budget. The build lists the profiler and has a [secret](/docs/devtools/profiler/production#secret). [Perf budgets](/docs/cli/perf-budgets) is the full guide: the CI workflow, the snapshot, every budget key with its default, the verdict and the comment.
-
-```bash
-npx ogygia perf --url http://127.0.0.1:4173 --pages /,/products --key "$OGYGIA_PROFILER_SECRET" \
-  --baseline perf-baseline.json --budget perf-budget.json --md perf-comment.md
+const report = await profilePage('http://localhost:4173/cart', {
+  runs: 5
+});
+console.log(profileDigest(report));
 ```
-
-### First bad commit
-
-`ogygia bisect` finds the commit that made a page slower: it builds and profiles commits between a good one and a bad one in a binary search, each in its own git worktree. [First bad commit](/docs/cli/perf-budgets#first-bad-commit) shows a run and the servers it starts.
 
 ## Tests
 

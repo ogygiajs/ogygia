@@ -40,7 +40,7 @@ export const load: PageServerLoad = async () => ({
 </Region>
 ```
 
-A region crosses a Kit load through the `transport` hook in `src/hooks.ts` (`export const transport = { ...ogygia.transport }`), which [`ogygia init`](/docs/start/install#setup) adds. A [server router](/docs/router/loads) load passes it in process, with nothing to add.
+A region crosses a Kit load through the `transport` hook in `src/hooks.ts` (`export const transport = { ...ogygia.transport }`), which [setup](/docs/start/install#add-the-transport-hook) adds. A [server router](/docs/router/loads) load passes it in process, with nothing to add.
 
 ## Arguments
 

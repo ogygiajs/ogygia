@@ -137,7 +137,6 @@ Vitest's browser mode runs the test file inside the page, where there's no file 
 
 - **[@ogygia/devtools](/docs/devtools/overview)** measures the same things in the dock: `page()` is the [Page tab](/docs/devtools/dock/page-load), `hydration()` the [Hydration tab](/docs/devtools/dock/regions#hydration) and `record()` the [Record tab](/docs/devtools/dock/record), with the same finding codes. Its [profiler](/docs/devtools/profiler/overview) is what `profile()` and `record(…, { server: true })` read.
 - **Regions** are what `hydration()` and `record()` report on: each island by name and instance (`Carousel#2`), with `t0` and `done`, the times it began to wake and could respond. One report therefore tells you which step of a session woke an `interaction` island.
-- **[@ogygia/cli](/docs/cli/overview)** covers the same ground without a test suite: `npx ogygia perf` judges a list of pages against a budget file in CI.
 
 ## Moved sections {#moved}
 

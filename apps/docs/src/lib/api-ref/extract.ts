@@ -37,7 +37,7 @@ const DOCUMENTED_PACKAGES = [
 	'@ogygia/flags',
 	'@ogygia/federation',
 	'@ogygia/postrender',
-	'@ogygia/data-shake',
+	'@ogygia/datashake',
 	'@ogygia/rewrite',
 	'@ogygia/devtools',
 	'@ogygia/insights',

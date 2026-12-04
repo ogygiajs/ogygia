@@ -43,7 +43,7 @@ The hole's render is its own request, so what it reads never reaches the page's 
 Two settings matter on a stored page:
 
 - **Keep `OGYGIA_SECRET` stable.** A hole on a stored page is signed for 10 years, so a stored copy never carries an expired URL, but a new build with a new key refuses the holes in copies a CDN still holds. See [Keep holes valid across deploys](/docs/app/spa-router#ppr-secret).
-- **List `dataShake()`.** A hole whose code reads `page.data` looks its page up with a data request, which runs the page's loads, since that lookup never uses the store. With `dataShake()`, a hole that reads no `page.data` skips that lookup. It's why `postrender()` requires it.
+- **List `datashake()`.** A hole whose code reads `page.data` looks its page up with a data request, which runs the page's loads, since that lookup never uses the store. With `datashake()`, a hole that reads no `page.data` skips that lookup. It's why `postrender()` requires it.
 
 ```svelte title=src/lib/CartCount.svelte
 <script lang="ts">

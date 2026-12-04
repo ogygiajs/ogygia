@@ -6,6 +6,6 @@ summary: Postrender's handle, invalidation, stores and edge adapters.
 This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. A few descriptions are older than the guides; where one differs, the guides are right:
 
 - **`ValkeyStore` takes an ioredis client only.** The descriptions below say node-redis v4 works too. It doesn't: with node-redis v4, pages are stored with no expiry and a prefix clear can delete keys that aren't ogygia's. See the warning in [Share pages across instances](/docs/postrender/stores#shared) ([#2298](https://github.com/ogygiajs/ogygia/issues/2298)).
-- **The module example lists `postrender()` without `dataShake()`**, which the build requires ([Install the package](/docs/postrender/overview#install)).
+- **The module example lists `postrender()` without `datashake()`**, which the build requires ([Install the package](/docs/postrender/overview#install)).
 
 > MODULE: @ogygia/postrender

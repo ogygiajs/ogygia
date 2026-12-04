@@ -41,7 +41,7 @@ The first list under What to fix (after "since your last profile", when there is
 
 The fixes follow the [forecast's](/docs/devtools/profiler/slow-patterns#after-all-of-it-the-forecast) order, and each says what a render takes once it **and every fix above it** are done: "waits in a row … → ~374 ms", then "work for data nothing reads … → ~319 ms", then "formatter per call … → ~269 ms". You can decide where to stop by reading down the list. A fix another fix already covers isn't listed again, and the one that covers it says "also covers". Work for data nothing reads often shows up in several rows (the helper's time, the load line it was inlined onto, the garbage it made), but it's one deletion, so it points at the load line that fills the key.
 
-The MCP digest (`ogygia_profile`) gives the same plan with the same running totals.
+`profileDigest()` from `@ogygia/devtools/report` gives the same plan with the same running totals.
 
 ## Page score {#the-page-score}
 

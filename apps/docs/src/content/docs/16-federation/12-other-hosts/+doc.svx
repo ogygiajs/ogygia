@@ -109,7 +109,7 @@ Errors are `{ "error": "<message>", "status": <code> }`.
 
 ## Signing
 
-The producer checks every call against the public keys in its `peers`, so a host signs as a peer. Make a pair with [`npx ogygia keys legacy`](/docs/federation/keys#make-a-key-pair), list the public key on the producer (`peers: { legacy: { origin: 'https://legacy.example.com', key: env.LEGACY_PUBLIC_KEY } }`), and sign each request with the private key. The signature is Ed25519 over this string, the parts joined by `.`:
+The producer checks every call against the public keys in its `peers`, so a host signs as a peer. Make a pair with [`node scripts/keys.ts legacy >> .env`](/docs/federation/keys#make-a-key-pair), list the public key on the producer (`peers: { legacy: { origin: 'https://legacy.example.com', key: env.LEGACY_PUBLIC_KEY } }`), and sign each request with the private key. The signature is Ed25519 over this string, the parts joined by `.`:
 
 ```
 <ts>.<METHOD>.<path and query>.<body hash>.<claims>.<audience>.<nonce>
@@ -123,9 +123,9 @@ The producer checks every call against the public keys in its `peers`, so a host
 | `body hash`      | The base64 SHA-256 of the body's bytes, or of no bytes for a `GET`.                           |
 | `claims`         | Base64 of the visitor claims as JSON, or empty for an anonymous call.                         |
 | `audience`       | The producer's `audience`, or the host of its `ORIGIN` when it sets none, port included.      |
-| `nonce`          | A random string, new for every request.                                                       |
+| `nonce`          | A random string of up to 128 URL-safe characters (`A-Z a-z 0-9 _ -`), new for every request; any other is a 401. |
 
-The request carries `x-og-ts` (the `ts`), `x-og-n` (the nonce), `x-og-sig` (the base64 signature, standard alphabet with padding) and, when there are claims, `x-og-user` (the same base64 claims). The private key is base64 PKCS#8 DER and the public key base64 SPKI DER, as `npx ogygia keys` prints them. In Node, with no ogygia dependency:
+The request carries `x-og-ts` (the `ts`), `x-og-n` (the nonce), `x-og-sig` (the base64 signature, standard alphabet with padding) and, when there are claims, `x-og-user` (the same base64 claims). The private key is base64 PKCS#8 DER and the public key base64 SPKI DER, as `mintKeys()` returns them. In Node, with no ogygia dependency:
 
 ```ts title=sign.ts
 import {

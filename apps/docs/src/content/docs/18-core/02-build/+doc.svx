@@ -153,7 +153,7 @@ It also says the app's pages carry regions this build never compiled (another ap
 
 ## Seed shaping
 
-`b.pageReads(reads)` makes your plugin the one that answers which top-level `page.data` keys a module reads, so each island gets only those in its seed. Only one plugin may ([`page_reads_claimed`](/e/page_reads_claimed)); [`@ogygia/data-shake`](/docs/datashake/overview) is the one ogygia ships. Without one, every region that reads the page gets all of `page.data`, and every server island looks the page up.
+`b.pageReads(reads)` makes your plugin the one that answers which top-level `page.data` keys a module reads, so each island gets only those in its seed. Only one plugin may ([`page_reads_claimed`](/e/page_reads_claimed)); [`@ogygia/datashake`](/docs/datashake/overview) is the one ogygia ships. Without one, every region that reads the page gets all of `page.data`, and every server island looks the page up.
 
 ## Build errors
 

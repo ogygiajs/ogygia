@@ -1,6 +1,6 @@
 ---
 title: Page data
-summary: An island reads page from $app/state, or $page from $app/stores, as a Kit component does, on csr = false pages too. Your load's data, url, params, route, status, form and error arrive with the page, a promise in the data streams into the island, and with dataShake() only the keys islands read are shipped.
+summary: An island reads page from $app/state, or $page from $app/stores, as a Kit component does, on csr = false pages too. Your load's data, url, params, route, status, form and error arrive with the page, a promise in the data streams into the island, and with datashake() only the keys islands read are shipped.
 related:
   - data-state/remote-functions
   - data-state/state-context
@@ -67,9 +67,9 @@ After a client navigation with the [SPA router](/docs/app/spa-router), and after
 
 The page carries `page` to the browser in a small script, the page seed, only when an island on it reads `page`. A page whose islands don't read it ships none.
 
-By default the seed carries all of `page.data`. With [`dataShake()`](/docs/datashake/overview) from `@ogygia/data-shake` listed beside `ogygia()`, the build reads each island's code for the top-level `page.data` keys it reaches, and a page ships only the keys its islands read. A read it can't pin to a key ships all of `page.data`, and the build names the line. [Reads](/docs/datashake/reads) lists what it can pin.
+By default the seed carries all of `page.data`. With [`datashake()`](/docs/datashake/overview) from `@ogygia/datashake` listed beside `ogygia()`, the build reads each island's code for the top-level `page.data` keys it reaches, and a page ships only the keys its islands read. A read it can't pin to a key ships all of `page.data`, and the build names the line. [Reads](/docs/datashake/reads) lists what it can pin.
 
-So on a page whose load returns a big tree for the server render, list `dataShake()` and read keys by name in islands to keep the seed small.
+So on a page whose load returns a big tree for the server render, list `datashake()` and read keys by name in islands to keep the seed small.
 
 An island prop that is a piece of `page.data` (the same object, or a copy) isn't written twice: the props point into the seed.
 
@@ -144,13 +144,13 @@ A component used both in an island and on a `csr = true` page reads the right `p
 
 ## Regions outside the page {#outside}
 
-A [server island](/docs/regions/server-islands), or a region a remote function renders, renders in its own request, not the page's. It still reads the page it belongs to: ogygia looks the page up through Kit's data request, with the visitor's cookies, and fills `page.url`, `route`, `params` and `page.data` from it, once per request. Without `dataShake()`, every server island looks the page up. With it, only one whose code reads `page.data` does.
+A [server island](/docs/regions/server-islands), or a region a remote function renders, renders in its own request, not the page's. It still reads the page it belongs to: ogygia looks the page up through Kit's data request, with the visitor's cookies, and fills `page.url`, `route`, `params` and `page.data` from it, once per request. Without `datashake()`, every server island looks the page up. With it, only one whose code reads `page.data` does.
 
 Only server loads run in that lookup. A key a universal load (`+page.ts`, `+layout.ts`) returns isn't there, and dev names it ([`outside_page_data_key`](/e/outside_page_data_key)); return it from a server load, or pass it as a prop. If the lookup fails, the region renders with an empty `page.data` ([`outside_page_data_unavailable`](/e/outside_page_data_unavailable)). [Refresh a site header](/docs/regions/live-regions#refresh-a-header) shows this at work.
 
 ## Do and don't
 
-- **Do** read literal keys (`page.data.user`) in islands, so `dataShake()` can trim the seed.
+- **Do** read literal keys (`page.data.user`) in islands, so `datashake()` can trim the seed.
 - **Do** return a promise from `load` for slow data below the fold, and `{#await}` it in an island.
 - **Do** give a streamed promise's work its own timeout.
 - **Don't** put anything in `load` data that the browser mustn't see.
