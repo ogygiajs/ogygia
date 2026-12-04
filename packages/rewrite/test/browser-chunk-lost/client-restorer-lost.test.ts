@@ -5,12 +5,13 @@ import { expect, test, vi } from 'vitest';
 import { server } from 'vitest/browser';
 import type { PageGlobals } from '@ogygia/core/plugin/client';
 import client from '../../src/client.ts';
+import { saying } from '../../src/said.ts';
 
 // @why WebKit's failed dynamic import names no file ("Importing a module script failed."); Chromium's and Firefox's name it (test: this file › a restorer that does not load is said)
 const SAID =
 	server.browser === 'webkit' ? /^TypeError: Importing a module script failed\.$/ : /restore\.ts/;
 
-test('a restorer that does not load is said before the wait for it settles, and the answers waiting for it go on', async () => {
+test('a restorer that does not load is said, and the answers waiting for it go on without waiting for the saying', async () => {
 	const printed = vi.spyOn(console, 'error').mockImplementation(() => {});
 	const w = window as PageGlobals;
 	client.boot!({ kitPage: false });
@@ -20,6 +21,7 @@ test('a restorer that does not load is said before the wait for it settles, and 
 	expect(wait).toBeInstanceOf(Promise);
 	await wait;
 	await w.__og_restore_ready;
+	await saying.settled();
 	expect(printed).toHaveBeenCalledTimes(1);
 	expect(String(printed.mock.calls[0][0])).toMatch(SAID);
 	expect(w.__og_restore).toBeUndefined();
