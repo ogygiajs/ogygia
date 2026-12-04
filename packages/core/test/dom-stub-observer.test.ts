@@ -103,4 +103,15 @@ describe('dom stub MutationObserver', () => {
 		expect(mo.takeRecords().map((r) => (r as Rec & { oldValue?: string }).oldValue)).toEqual(['x']);
 		mo.disconnect();
 	});
+
+	it('text written through `nodeValue` is not seen (only `data` is), and nothing is recorded while nothing observes', () => {
+		const root = el('<p>x</p>');
+		const mo = new MO(() => {});
+		mo.observe(root, { characterData: true, subtree: true });
+		(root.firstChild as unknown as { nodeValue: string }).nodeValue = 'y';
+		expect(mo.takeRecords()).toEqual([]);
+		mo.disconnect();
+		(root.firstChild as unknown as { data: string }).data = 'z';
+		expect(mo.takeRecords()).toEqual([]);
+	});
 });

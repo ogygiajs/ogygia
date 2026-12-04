@@ -624,14 +624,6 @@ function parse(doc: DomDocument, html: string): DomNode[] {
 	return root.childNodes;
 }
 
-// ---------------------------------------------------------------------------
-// MutationObserver: `childList`, `characterData` (through `data`; a `nodeValue` write is not seen),
-// `attributes` (through `setAttribute` and `removeAttribute`) and `subtree`, each record with the
-// value it had (as `attributeOldValue` and `characterDataOldValue` ask), taken with `takeRecords()`
-// or delivered in a microtask, as the browser does. A mutation reads one counter when nothing
-// observes.
-// ---------------------------------------------------------------------------
-
 type MutationKind = 'childList' | 'characterData' | 'attributes';
 interface ObserveOptions {
 	childList?: boolean;
