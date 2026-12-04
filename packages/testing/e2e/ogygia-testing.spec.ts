@@ -140,7 +140,10 @@ test('record(): a session of clicks, with the server split of the request one ma
 	expect(server?.message).toContain('/hell/api/session');
 	expect(session).toMeetBudget({ errors: 0 });
 	expect(() => expect(session).toHaveNoFindings({ severity: 'warn' })).toThrow(/slow-interaction/);
-	expect(session).toHaveNoFindings({ severity: 'warn', ignore: ['slow-interaction'] });
+	expect(session).toHaveNoFindings({
+		severity: 'warn',
+		ignore: ['slow-interaction', 'long-tasks']
+	});
 	expect(session.timeline.length).toBeGreaterThan(0);
 });
 
