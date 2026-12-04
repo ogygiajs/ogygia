@@ -61,6 +61,8 @@ export type MarkdownHighlightOptions = {
 export type ResolvedHighlight = {
 	wrapperClass: string | false;
 	highlight: MdsvexHighlight;
+	/** The `twoslash` setting's key as the caller passed it, for its errors and warnings. */
+	twoslash_option: string;
 };
 
 type Context = Parameters<HighlightConfig['block']>[3];
@@ -147,15 +149,15 @@ function not_installed(cause: unknown, name: string): boolean {
 	);
 }
 
-async function optional<T>(load: () => Promise<T>, name: string): Promise<T> {
+async function optional<T>(load: () => Promise<T>, name: string, option: string): Promise<T> {
 	try {
 		return await load();
 	} catch (thrown) {
 		const cause = first_cause(thrown);
 		const reason = String(cause);
 		if (not_installed(cause, name))
-			throw new OgygiaError('content_twoslash_missing', { name, reason });
-		throw new OgygiaError('content_twoslash_load_failed', { name, reason });
+			throw new OgygiaError('content_twoslash_missing', { option, name, reason });
+		throw new OgygiaError('content_twoslash_load_failed', { option, name, reason });
 	}
 }
 
@@ -195,7 +197,11 @@ async function start_highlighter(cfg: ResolvedHighlight): Promise<MarkingHighlig
 	let twoslash_map: HighlightOptions['twoslash'] = false;
 	if (twoslash && is_map(twoslash)) twoslash_map = twoslash;
 	else if (twoslash) {
-		const ts = await optional(() => import('@twinkleplop/twoslash'), '@twinkleplop/twoslash');
+		const ts = await optional(
+			() => import('@twinkleplop/twoslash'),
+			'@twinkleplop/twoslash',
+			cfg.twoslash_option
+		);
 		twoslash_map = {
 			typescript: on_first_use(() => ts.create_highlighter({ lang: 'ts' })),
 			javascript: on_first_use(() => ts.create_highlighter({ lang: 'js' })),
@@ -204,7 +210,8 @@ async function start_highlighter(cfg: ResolvedHighlight): Promise<MarkingHighlig
 		if (typeof twoslash === 'object' && twoslash.svelte) {
 			const svelte = await optional(
 				() => import('@twinkleplop/twoslash-svelte'),
-				'@twinkleplop/twoslash-svelte'
+				'@twinkleplop/twoslash-svelte',
+				cfg.twoslash_option
 			);
 			twoslash_map.svelte = on_first_use(() => svelte.create_highlighter());
 		}
@@ -238,7 +245,9 @@ type HighlighterStarts = {
 const highlighters: HighlighterStarts = flights.keyed<HighlighterAsk>()({
 	name: 'code highlighters',
 	key: ['key'],
-	ignore: { cfg: 'every config with one key loads the same languages' },
+	ignore: {
+		cfg: 'every config with one key loads the same languages, and names its twoslash setting the same'
+	},
 	max: MAX_HIGHLIGHTERS,
 	run: ({ cfg }) => start_highlighter(cfg)
 });
@@ -253,7 +262,8 @@ export function normalize_highlight(
 	if (settings.twoslash) check_twoslash(settings.twoslash, where);
 	return {
 		wrapperClass: options.wrapperClass === undefined ? DEFAULT_WRAPPER : options.wrapperClass,
-		highlight: mdsvex_names(settings)
+		highlight: mdsvex_names(settings),
+		twoslash_option: `${where}highlight.twoslash`
 	};
 }
 
@@ -275,7 +285,8 @@ function highlight_key(cfg: ResolvedHighlight): string {
 
 /** The highlighter for a config, started once per config key. */
 export async function get_highlighter(cfg: ResolvedHighlight): Promise<MarkingHighlighter> {
-	const h = await highlighters.get({ key: highlight_key(cfg), cfg });
+	const named = cfg.highlight.twoslash ? `${cfg.twoslash_option}|` : '';
+	const h = await highlighters.get({ key: `${named}${highlight_key(cfg)}`, cfg });
 	return h === STALE ? start_highlighter(cfg) : h;
 }
 
@@ -417,8 +428,8 @@ function one_variant(
 		ctx.warn(
 			'meta_prop_ignored',
 			cfg.highlight.twoslash
-				? `markdown.highlight.twoslash has no checker for ${fence.lang || 'a fence with no language'}, so this twoslash fence renders plain`
-				: `markdown.highlight.twoslash is off, so this twoslash ${fence.lang} fence renders plain`
+				? `${cfg.twoslash_option} has no checker for ${fence.lang || 'a fence with no language'}, so this twoslash fence renders plain`
+				: `${cfg.twoslash_option} is off, so this twoslash ${fence.lang} fence renders plain`
 		);
 		return block(plain_meta);
 	}

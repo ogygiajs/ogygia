@@ -135,8 +135,8 @@ export const CONTENT_BUILD_ERRORS = {
 		`
 	},
 	content_twoslash_missing: {
-		text: (a: { name: string; reason: string }): string =>
-			`markdown.highlight.twoslash needs ${a.name}, and it does not load: ${a.reason}`,
+		text: (a: { option: string; name: string; reason: string }): string =>
+			`${a.option} needs ${a.name}, and it does not load: ${a.reason}`,
 		details: (): string => prose`
 			Twoslash hovers run through \`@twinkleplop/twoslash\` (and \`@twinkleplop/twoslash-svelte\`
 			for \`{ svelte: true }\`), optional peer dependencies of \`@ogygia/content\`. Install the
@@ -144,8 +144,8 @@ export const CONTENT_BUILD_ERRORS = {
 		`
 	},
 	content_twoslash_load_failed: {
-		text: (a: { name: string; reason: string }): string =>
-			`markdown.highlight.twoslash loads ${a.name}, which is installed but fails to load: ${a.reason}`,
+		text: (a: { option: string; name: string; reason: string }): string =>
+			`${a.option} loads ${a.name}, which is installed but fails to load: ${a.reason}`,
 		details: (): string => prose`
 			The twoslash package is installed, but importing it threw: a package it needs is missing,
 			its install is broken, or it does not match this version of \`@ogygia/content\`. The message
