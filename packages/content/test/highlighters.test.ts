@@ -38,6 +38,24 @@ it('highlight() with a line highlight past the end of its code fails coded, nami
 	});
 });
 
+it('highlight() with a highlighter mdsvex cannot start (an alias cycle) fails coded, with the reason mdsvex gives', async () => {
+	await expect(
+		highlight('let a = 1;', 'js', { highlight: { languages: { a: 'b', b: 'a' } } })
+	).rejects.toMatchObject({
+		code: 'content_markdown_compile_failed',
+		message: expect.stringMatching(/^\[ogygia\] highlight\(\):1:0: .*alias cycle/)
+	});
+});
+
+it('an og.code snippet whose twoslash map names a language mdsvex lacks fails coded, with the reason mdsvex gives', async () => {
+	await expect(
+		render_snippet({ highlight: { twoslash: { zig: () => '' } } }, 'let a = 1;', 'js')
+	).rejects.toMatchObject({
+		code: 'content_markdown_compile_failed',
+		message: expect.stringContaining('highlight.twoslash.zig is not a language')
+	});
+});
+
 it('markdown.langs, which an earlier ogygia took, fails the build and says what loads instead', () => {
 	expect(() => normalize_highlight({ langs: ['js'] } as object)).toThrow(
 		expect.objectContaining({
