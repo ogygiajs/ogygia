@@ -113,7 +113,6 @@ async function compiled(
 			module() {},
 			keys: (id) => (readers.has(id) ? new Set(['a']) : null),
 			route: () => false,
-			none: () => false,
 			why: () => null
 		}
 	});
