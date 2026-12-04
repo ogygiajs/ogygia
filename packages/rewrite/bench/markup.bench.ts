@@ -258,6 +258,37 @@ bench(
 	}
 );
 
+const SECTION =
+	'<section class="s"><h2 class="t">Heading</h2><p>Text with <a href="/a">a link</a> and <x-tag>a tag</x-tag>.</p></section>';
+
+const ordinary = (k: number, islands: boolean) => {
+	const body = islands
+		? Array.from(
+				{ length: 400 * k },
+				(_, i) =>
+					`<ogygia-region entry="./c.js" data-og-fp="f${i}">${SECTION.repeat(5)}</ogygia-region>`
+			).join('')
+		: `${'<div class="d">a plain line of text</div>'.repeat(2000 * k)}<x-tag>a</x-tag>`;
+	const m = mark(
+		`<!doctype html><html><head><title>t</title></head><body>${body}</body></html>`,
+		'document',
+		false
+	)!;
+	return { html: m.html, record: m.record };
+};
+
+bench(
+	'rewrite settle: an ordinary page whose islands hold sections, no host planned (every mark taken out)',
+	({ html, record }) => settle(html, record).html.length,
+	{ setup: () => ordinary(1, true), scale: (_ctx, k) => ordinary(k, true) }
+);
+
+bench(
+	'rewrite settle: an ordinary page of plain divs, nothing marked',
+	({ html, record }) => settle(html, record).html.length,
+	{ setup: () => ordinary(1, false), scale: (_ctx, k) => ordinary(k, false) }
+);
+
 const spelled = (k: number) => {
 	const m = mark(
 		`<x-card>a < b ${'og-shadow OG-SHADOW '.repeat(800 * k)}</x-card>`,
