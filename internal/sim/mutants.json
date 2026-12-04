@@ -702,7 +702,7 @@
 		"id": "rewrite-owned-dropped",
 		"file": "packages/rewrite/src/pass.ts",
 		"in": "rewrite_chunk",
-		"code": "const marked = mark_with(el, { doc: false, csr: false, all, owned: span.owned });",
+		"code": "owned: span.owned,",
 		"operator": "statement",
 		"from": "owned: span.owned",
 		"to": "owned: false"
@@ -1030,7 +1030,7 @@
 		"id": "markup-foster-element-sure",
 		"file": "packages/core/src/open-elements.ts",
 		"in": "OpenElements > start",
-		"code": "if (this.#fosters() && !IN_TABLE.has(name))",
+		"code": "if (this.#fosters() && !IN_TABLE.has(name) && !(name === 'input' && this.#hidden))",
 		"operator": "boolean",
 		"from": "this.#fosters() &&",
 		"to": "false &&"
@@ -1039,7 +1039,7 @@
 		"id": "markup-foster-text-sure",
 		"file": "packages/core/src/open-elements.ts",
 		"in": "OpenElements > text",
-		"code": "if (this.unsure === '' && this.#fosters() && !blank(html, from, to))",
+		"code": "if (this.#fosters())",
 		"operator": "boolean",
 		"from": "this.#fosters()",
 		"to": "false"
@@ -1048,25 +1048,25 @@
 		"id": "rewrite-host-after-unsure-planned",
 		"file": "packages/rewrite/src/reversible.ts",
 		"in": "plan_hosts",
-		"code": "if (doubted) unsure.push(host);",
+		"code": "if (doubting)",
 		"operator": "statement",
-		"from": "unsure.push(host)",
-		"to": "void 0"
+		"from": "doubting",
+		"to": "false"
 	},
 	{
 		"id": "rewrite-host-at-unsure-planned",
 		"file": "packages/rewrite/src/reversible.ts",
 		"in": "plan_hosts",
-		"code": "doubted = true;",
+		"code": "if (open.doubts !== doubts) {",
 		"operator": "boolean",
-		"from": "doubted = true",
-		"to": "doubted = false"
+		"from": "open.doubts !== doubts",
+		"to": "false"
 	},
 	{
 		"id": "rewrite-stray-end-planned",
 		"file": "packages/rewrite/src/reversible.ts",
 		"in": "plan_hosts",
-		"code": "if (k >= stack.length) for (const f of stack) if (f.host !== -1) unsure.push(f.host);",
+		"code": "if (k >= stack.length && open.taken_out === -1)",
 		"operator": "relational",
 		"from": "k >= stack.length",
 		"to": "k > stack.length"
@@ -1075,27 +1075,27 @@
 		"id": "rewrite-copied-child-planned",
 		"file": "packages/rewrite/src/reversible.ts",
 		"in": "plan_hosts > lose",
-		"code": "else if (f.under !== -1 && (end || is_formatting(f.name))) unsure.push(f.under);",
+		"code": "} else if (f.under !== -1 && end)",
 		"operator": "statement",
-		"from": "unsure.push(f.under)",
-		"to": "void 0"
+		"from": "f.under !== -1 && end",
+		"to": "false"
 	},
 	{
 		"id": "rewrite-host-closed-otherwise-planned",
 		"file": "packages/rewrite/src/reversible.ts",
 		"in": "plan_hosts > lose",
-		"code": "if (f.host !== -1) unsure.push(f.host);",
+		"code": "if (f.host !== -1) doubt(f.host, 'something other than its own end tag closes it');",
 		"operator": "statement",
-		"from": "unsure.push(f.host)",
+		"from": "doubt(f.host, 'something other than its own end tag closes it')",
 		"to": "void 0"
 	},
 	{
 		"id": "rewrite-unclosed-host-planned",
 		"file": "packages/rewrite/src/reversible.ts",
 		"in": "plan_hosts",
-		"code": "lose(stack, 0, true, false);",
+		"code": "lose(stack, context.length, true, false);",
 		"operator": "statement",
-		"from": "lose(stack, 0, true, false);",
+		"from": "lose(stack, context.length, true, false);",
 		"to": ""
 	},
 	{
@@ -1143,5 +1143,50 @@
 		"operator": "literal",
 		"from": "name === HELD ? parent_holds : -1",
 		"to": "-1"
+	},
+	{
+		"id": "markup-colgroup-keeps-text",
+		"file": "packages/core/src/open-elements.ts",
+		"in": "OpenElements > text",
+		"code": "if (this.#top_html() === 'colgroup') this.#cut(this.#names.length - 1, -1);",
+		"operator": "statement",
+		"from": "this.#cut(this.#names.length - 1, -1)",
+		"to": "void 0"
+	},
+	{
+		"id": "markup-hidden-input-fostered",
+		"file": "packages/core/src/open-elements.ts",
+		"in": "OpenElements > start",
+		"code": "if (this.#fosters() && !IN_TABLE.has(name) && !(name === 'input' && this.#hidden))",
+		"operator": "boolean",
+		"from": "!(name === 'input' && this.#hidden)",
+		"to": "true"
+	},
+	{
+		"id": "markup-foster-doubt-lasts",
+		"file": "packages/core/src/open-elements.ts",
+		"in": "OpenElements > cut",
+		"code": "if (this.doubt >= k) this.doubt = -1;",
+		"operator": "statement",
+		"from": "this.doubt = -1",
+		"to": "void 0"
+	},
+	{
+		"id": "markup-hidden-type-unread",
+		"file": "packages/core/src/markup-walk.ts",
+		"in": "html_attrs",
+		"code": "if (name_is(html, vs, ve, 'hidden')) bits = ATTRS_HIDDEN;",
+		"operator": "statement",
+		"from": "bits = ATTRS_HIDDEN",
+		"to": "void 0"
+	},
+	{
+		"id": "rewrite-lost-plan-unsaid",
+		"file": "packages/rewrite/src/pass.ts",
+		"in": "settle_unit",
+		"code": "unplanned(res, record);",
+		"operator": "statement",
+		"from": "unplanned(res, record);",
+		"to": ""
 	}
 ]

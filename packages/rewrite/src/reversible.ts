@@ -172,9 +172,9 @@ class Lexer {
 	self = false;
 	readonly #html: string;
 	readonly #at: MarkupCursor;
-	constructor(html: string) {
+	constructor(html: string, open: OpenElements | null = null) {
 		this.#html = html;
-		this.#at = new MarkupCursor(html);
+		this.#at = new MarkupCursor(html, open);
 	}
 	get space(): Space {
 		return this.#at.space;
@@ -406,6 +406,8 @@ export interface MarkRecord {
 	kind: TransformKind;
 	source: string;
 	hosts: Map<number, HostRecord>;
+	/** each host left without the plan it would have had */
+	lost: readonly LostPlan[];
 }
 
 const attr_map = (attrs: Attr[]): Record<string, string> => {
@@ -427,35 +429,55 @@ const attr_map = (attrs: Attr[]): Record<string, string> => {
  * fallback twice, and its tabs kept a second copy of a document listener). A first pass, so the
  * marking pass knows a host's plan before it reaches the host's children.
  */
-function plan_hosts(html: string, o: MarkOptions): boolean[] {
+function plan_hosts(html: string, o: MarkOptions): Plans {
 	const kind: TransformKind = o.doc ? 'document' : 'region';
 	const csr = o.csr;
 	const planned: boolean[] = [];
-	const unsure: number[] = [];
-	let doubted = false;
-	const stack: { host: number; owned: boolean; name: string; under: number }[] = [];
+	const names: string[] = [];
+	const unsure = new Map<number, string>();
+	const doubt = (k: number, why: string): void => {
+		if (!unsure.has(k)) unsure.set(k, why);
+	};
+	let doubts = 0;
+	let doubting = false;
+	const context = o.context ?? [];
+	const stack: { host: number; owned: boolean; name: string; under: number; done: boolean }[] =
+		context.map((name) => ({ host: -1, owned: o.owned, name, under: -1, done: false }));
 	const lose = (frames: typeof stack, from: number, end: boolean, own: boolean): void => {
 		for (let j = from; j < frames.length; j++) {
 			const f = frames[j];
-			if (own && j === from && (j === frames.length - 1 || !is_formatting(f.name))) continue;
-			if (f.host !== -1) unsure.push(f.host);
-			else if (f.under !== -1 && (end || is_formatting(f.name))) unsure.push(f.under);
+			if (f.done) continue;
+			const formatting = is_formatting(f.name);
+			if (own && j === from && (j === frames.length - 1 || !formatting)) continue;
+			if (f.host !== -1) doubt(f.host, 'something other than its own end tag closes it');
+			else if (formatting) {
+				for (let i = 0; i < j; i++)
+					if (frames[i].host !== -1)
+						doubt(
+							frames[i].host,
+							`a <${f.name}> in it closes early, and the browser may open it again with what follows`
+						);
+			} else if (f.under !== -1 && end)
+				doubt(f.under, `something other than its own end tag closes the <${f.name}> in it`);
 		}
 	};
 	let in_body = kind !== 'document';
-	for (const tok = new Lexer(html); tok.next();) {
+	for (const tok = new Lexer(html, new OpenElements(context, o.form)); tok.next();) {
 		if (tok.contested) break;
-		if (!doubted && tok.open.unsure !== '') {
-			doubted = true;
-			for (const f of stack) if (f.host !== -1) unsure.push(f.host);
+		const open = tok.open;
+		doubting = open.doubt !== -1;
+		if (open.doubts !== doubts) {
+			doubts = open.doubts;
+			for (const f of stack)
+				if (f.host !== -1)
+					doubt(f.host, `the browser may build it apart from its markup: ${open.doubt_why}`);
 		}
 		if (tok.t === 'start') {
 			const name = tok.name;
 			if (name === 'body') in_body = true;
-			const open = tok.open;
-			if (open.ignored) continue;
 			lose(stack, open.cut, false, false);
 			drop_to(stack, open.cut);
+			if (open.ignored) continue;
 			const parent = stack[stack.length - 1];
 			const foreign = tok.space;
 			let owned =
@@ -471,24 +493,49 @@ function plan_hosts(html: string, o: MarkOptions): boolean[] {
 			if (in_body && is_custom(name, foreign)) {
 				host = planned.length;
 				planned.push(o.all || owned);
-				if (doubted) unsure.push(host);
+				names.push(name);
+				if (doubting)
+					doubt(host, `the browser may build it apart from its markup: ${open.doubt_why}`);
 			}
 			// markup ogygia hydrates (Svelte-owned) or swaps (a hole) starts here: every host above it gets the plan
 			if ((owned || swapped) && !(parent ? parent.owned : o.owned))
 				for (const f of stack) if (f.host !== -1) planned[f.host] = true;
 			const under = parent && parent.host !== -1 && in_body ? parent.host : -1;
-			if (open.pushed) stack.push({ host, owned, name, under });
+			if (open.pushed) stack.push({ host, owned, name, under, done: false });
 		} else if (tok.t === 'end') {
-			const k = tok.open.cut;
+			const k = open.cut;
 			const own = k < stack.length && stack[k].name === tok.name;
-			if (k >= stack.length) for (const f of stack) if (f.host !== -1) unsure.push(f.host);
+			if (k >= stack.length && open.taken_out === -1)
+				for (const f of stack)
+					if (f.host !== -1)
+						doubt(
+							f.host,
+							`an </${tok.name}> in it closes nothing, and could close an element of its render`
+						);
 			lose(stack, k, true, own);
 			drop_to(stack, k);
+			if (open.taken_out !== -1 && open.taken_out < stack.length) stack[open.taken_out].done = true;
 		}
 	}
-	lose(stack, 0, true, false);
-	for (const k of unsure) planned[k] = false;
-	return planned;
+	lose(stack, context.length, true, false);
+	const lost: LostPlan[] = [];
+	for (const [k, why] of unsure) {
+		if (planned[k]) lost.push({ name: names[k], why });
+		planned[k] = false;
+	}
+	return { planned, lost };
+}
+
+interface Plans {
+	planned: boolean[];
+	/** each host that would have had a plan, and why it has none */
+	lost: LostPlan[];
+}
+
+/** A host left without the plan it would have had, and why. */
+export interface LostPlan {
+	name: string;
+	why: string;
 }
 
 /** Is there any custom element (in a document: after `<body`) — a hop from `<` to `<` reading only
@@ -536,6 +583,9 @@ export interface MarkOptions {
 	all: boolean;
 	/** the markup sits inside Svelte-owned markup (an element cut out of a page at that point) */
 	owned: boolean;
+	/** the open elements the markup sits in, outermost first, and whether a form is open there */
+	context?: readonly string[];
+	form?: boolean;
 }
 
 /** {@link mark} with the reading spelled out: for one element cut out of a page, where the page
@@ -546,20 +596,27 @@ export function mark_with(
 ): { html: string; record: MarkRecord } | null {
 	const kind: TransformKind = o.doc ? 'document' : 'region';
 	const csr = o.csr;
-	const planned = plan_hosts(html, o);
+	const { planned, lost } = plan_hosts(html, o);
 	if (!planned.length) return null;
 	const out: string[] = [];
 	let pos = 0;
 	const hosts = new Map<number, HostRecord>();
 	let next_k = 0;
-	const stack: Frame[] = [];
+	const context = o.context ?? [];
+	const stack: Frame[] = context.map(() => ({
+		host: -1,
+		next: 0,
+		owned: o.owned,
+		under: -1,
+		introduced: false
+	}));
 	let in_body = kind !== 'document';
 	let last_was_pre_start = false;
 
 	const top = () => stack[stack.length - 1];
 	const under_now = () => (top() ? top().under : -1);
 
-	for (const tok = new Lexer(html); tok.next();) {
+	for (const tok = new Lexer(html, new OpenElements(context, o.form)); tok.next();) {
 		if (tok.contested) break;
 		if (tok.t === 'start') {
 			const name = tok.name;
@@ -686,7 +743,7 @@ export function mark_with(
 	}
 	if (!hosts.size) return null;
 	out.push(html.slice(pos));
-	return { html: out.join(''), record: { kind, source: html, hosts } };
+	return { html: out.join(''), record: { kind, source: html, hosts, lost } };
 }
 
 /** Does `html` close everything it opens, and nothing it did not? A render's result is spliced into

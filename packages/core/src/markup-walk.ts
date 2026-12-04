@@ -9,6 +9,7 @@
  */
 
 import {
+	ATTRS_HIDDEN,
 	ATTRS_HTML,
 	ATTRS_MARK,
 	is_formatting,
@@ -17,6 +18,7 @@ import {
 } from './open-elements.ts';
 
 export {
+	ATTRS_HIDDEN,
 	ATTRS_HTML,
 	ATTRS_MARK,
 	IMPLIED_CLOSERS,
@@ -96,9 +98,7 @@ function name_is(html: string, from: number, to: number, name: string): boolean 
 
 /** The raw-text element named `html[from, to)`, or null: the elements whose text the tokenizer
  *  reads raw, up to their own end tag (script, style, textarea, title, xmp, iframe, noembed,
- *  noframes, noscript, plaintext), told apart by their first letter, then their length. `foreign`:
- *  `svg` and `math` are named too (the one read of a start tag's name a walk of foreign content
- *  makes). */
+ *  noframes, noscript, plaintext), told apart by their first letter, then their length. */
 function raw_name(html: string, from: number, to: number, foreign = false): string | null {
 	switch (html.charCodeAt(from) | 32) {
 		case 115 /* s */:
@@ -790,7 +790,8 @@ const TABLE_PARTS: ReadonlySet<string> = new Set([
 /** What the start tag `name` (lower case), whose name ends at `ne`, carries that changes how it is
  *  read, as `OpenElements.start`'s `attrs` bits: {@link ATTRS_HTML} for a `font`'s `color`, `face`
  *  or `size` or an `annotation-xml`'s `encoding` of `text/html` or `application/xhtml+xml`;
- *  {@link ATTRS_MARK} for an `og-` attribute on a `body` or `html`, an `og-h` on a formatting element or a table part. */
+ *  {@link ATTRS_MARK} for an `og-` attribute on a `body` or `html`, an `og-h` on a formatting element or a table part;
+ *  {@link ATTRS_HIDDEN} for an `<input type=hidden>`. */
 export function html_attrs(html: string, name: string, ne: number): number {
 	if (name === 'body' || name === 'html') {
 		let bits = 0;
@@ -806,6 +807,15 @@ export function html_attrs(html: string, name: string, ne: number): number {
 			if (!name_is(html, ns, e, 'encoding')) return false;
 			if (name_is(html, vs, ve, 'text/html') || name_is(html, vs, ve, 'application/xhtml+xml'))
 				bits = ATTRS_HTML;
+			return true;
+		});
+		return bits;
+	}
+	if (name === 'input') {
+		let bits = 0;
+		read_attrs(html, ne, (ns, e, vs, ve) => {
+			if (!name_is(html, ns, e, 'type')) return false;
+			if (name_is(html, vs, ve, 'hidden')) bits = ATTRS_HIDDEN;
 			return true;
 		});
 		return bits;

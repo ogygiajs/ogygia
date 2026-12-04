@@ -384,6 +384,25 @@ it('text or an element the browser moves before a table leaves the walk unsure; 
 		expect(unsure(html), html).toBe('');
 });
 
+it('text or an element in a <colgroup> closes it and is moved before the table, a hidden input stays in the table, and the doubt a moved table leaves ends when it closes (review 12)', () => {
+	const read = (html: string) => {
+		const open = new OpenElements();
+		for (const at = new MarkupCursor(html, open); at.next(););
+		return { unsure: open.unsure, doubt: open.doubt, height: open.height };
+	};
+	expect(read('<table><colgroup>Hello').unsure).not.toBe('');
+	expect(read('<table><colgroup>Hello').height).toBe(1);
+	expect(read('<table><colgroup><span>A').unsure).not.toBe('');
+	expect(read('<table><colgroup> <col> ').unsure).toBe('');
+	expect(read('<table><colgroup> <col> ').height).toBe(2);
+	expect(read('<table><input type="hidden">').unsure).toBe('');
+	expect(read('<table><input type=HIDDEN>').unsure).toBe('');
+	expect(read('<table><input type="text">').unsure).not.toBe('');
+	expect(read('<div><table>X').doubt).toBe(1);
+	expect(read('<div><table>X</table>').doubt).toBe(-1);
+	expect(read('<p><b>1</p><table><i>2</i></table>').doubt).toBe(-2);
+});
+
 it('the walk keeps a form it saw after the form element closed, and lets it go at </form>, as the parser keeps its form pointer', () => {
 	const kept = (html: string): boolean => {
 		const open = new OpenElements();

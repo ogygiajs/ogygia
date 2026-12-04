@@ -600,6 +600,8 @@ export const ATTRS_HTML = 1;
 /** `OpenElements.start`'s `attrs`: the tag carries a mark the browser may copy or drop: an `og-`
  *  attribute on a `body` or `html`, an `og-h` on a formatting element or a table part. */
 export const ATTRS_MARK = 2;
+/** `OpenElements.start`'s `attrs`: an `<input>` whose `type` is `hidden`, which a table keeps. */
+export const ATTRS_HIDDEN = 4;
 
 /**
  * The parser's stack of open elements where a walk of HTML text is, innermost last: one model for
@@ -633,6 +635,14 @@ export class OpenElements {
 	taken_out = -1;
 	/** Why the model may no longer hold the browser's elements (`''`: it does). */
 	unsure = '';
+	/** Where the browser's tree may stand apart from the model's: -1 nowhere; the index of the table
+	 *  the browser moved content out of, a doubt that ends when that table closes; -2 after any other
+	 *  unsure step, a doubt that never ends. */
+	doubt = -1;
+	/** How many times `doubt` has begun. */
+	doubts = 0;
+	/** Why the last doubt began. */
+	doubt_why = '';
 	/** Why the walk may read markup apart from the browser from here on (`''`: it reads alike). */
 	contested = '';
 	readonly #names: string[] = [];
@@ -644,6 +654,7 @@ export class OpenElements {
 	#marked = false;
 	#marked_open = 0;
 	readonly #template_modes: string[] = [];
+	#hidden = false;
 	readonly #phantoms: string[] = [];
 	readonly #phantom_levels: number[] = [];
 	readonly #phantom_at: number[] = [];
@@ -751,10 +762,14 @@ export class OpenElements {
 	 *  the formatting elements a closing tag cut (`<b>` after `<p><b>x</p>`). */
 	text(html: string, from: number, to: number): void {
 		if (this.#after_body) this.#outside_body();
-		if (this.unsure === '' && this.#fosters() && !blank(html, from, to))
-			this.#unsure(
-				`text in a <${this.#names[this.#names.length - 1]}>, which the browser moves before the table`
-			);
+		if (!blank(html, from, to)) {
+			if (this.#top_html() === 'colgroup') this.#cut(this.#names.length - 1, -1);
+			if (this.#fosters())
+				this.#unsure(
+					`text in a <${this.#names[this.#names.length - 1]}>, which the browser moves before the table`,
+					this.#html_last('table')
+				);
+		}
 		const at = this.#phantom_at;
 		const n = at.length;
 		if (n === 0 || at[n - 1] !== -1 || this.#phantom_levels[n - 1] !== this.#marker.length) return;
@@ -808,6 +823,7 @@ export class OpenElements {
 		if ((name === 'a' || name === 'nobr') && this.#phantom_names.has(name)) this.#reopen();
 		const was_foreign = this.#html.length !== this.#names.length;
 		this.#marked = (attrs & ATTRS_MARK) !== 0;
+		this.#hidden = (attrs & ATTRS_HIDDEN) !== 0;
 		const modes = this.#template_modes;
 		const t = modes.length - 1;
 		const first = t >= 0 && modes[t] === '' && (name === 'noscript' || !HEAD_CONTENT.has(name));
@@ -845,11 +861,13 @@ export class OpenElements {
 			} else code = this.#codes[h - 1];
 		}
 		if (code === 0) {
-			if (this.#fosters() && !IN_TABLE.has(name))
-				this.#unsure(
-					`a <${name}> in a <${this.#names[h - 1]}>, which the browser moves before the table`
-				);
 			this.#leave_head_or_colgroup(name);
+			h = flags.length;
+			if (this.#fosters() && !IN_TABLE.has(name) && !(name === 'input' && this.#hidden))
+				this.#unsure(
+					`a <${name}> in a <${this.#names[h - 1]}>, which the browser moves before the table`,
+					this.#html_last('table')
+				);
 			if (name === 'svg') code = 2;
 			else if (name === 'math') code = 3;
 			else {
@@ -957,8 +975,14 @@ export class OpenElements {
 		return k;
 	}
 
-	#unsure(why: string): void {
+	#unsure(why: string, table = -1): void {
 		if (this.unsure === '') this.unsure = why;
+		if (this.doubt === -1) {
+			this.doubts++;
+			this.doubt_why = why;
+		}
+		if (table < 0) this.doubt = -2;
+		else if (this.doubt === -1 || table < this.doubt) this.doubt = table;
 		if (this.#marked_open !== 0) this.#copies(why);
 	}
 
@@ -1465,6 +1489,7 @@ export class OpenElements {
 		const aliases = this.#aliases;
 		let added = 0;
 		let marker = false;
+		if (this.doubt >= k) this.doubt = -1;
 		for (let j = names.length - 1; j >= k; j--) {
 			const f = flags.pop()!;
 			const name = names.pop()!;

@@ -194,6 +194,11 @@ describe('element rewrites: what goes to render', () => {
 		const { chunk, failed } = chunked([{ page: (html: string) => html }]);
 		await chunk(doc(island('<table><span>A</span><demo-card>a</demo-card></table>')));
 		expect(failed.map((f) => `${f.code} ${f.name}`)).toEqual(['rewrite_host_unplanned demo-card']);
+		expect(await ends('<demo-card><x-y><b>A</x-y>B</demo-card>')).toEqual([
+			'<demo-card><x-y><b>A</x-y>B</demo-card>',
+			'rewrite_host_unplanned demo-card',
+			'rewrite_host_unplanned x-y'
+		]);
 		const quiet = chunked([{ page: (html: string) => html }]);
 		await quiet.chunk(doc(island('<table><input type="hidden"></table><demo-card>a</demo-card>')));
 		expect(quiet.failed).toEqual([]);
