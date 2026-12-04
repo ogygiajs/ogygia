@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { highlight } from '../src/markdown/highlight.ts';
+import { ogygiaPreprocess } from '../src/markdown/index.ts';
 
 it("a map of language to highlighter is mdsvex's own twoslash option, passed straight through", async () => {
 	const seen: string[] = [];
@@ -38,4 +39,10 @@ it('a twoslash object that is neither { svelte } nor a map of highlighters fails
 			code: 'content_twoslash_invalid',
 			message: expect.stringContaining('markdown.highlight.twoslash')
 		});
+});
+
+it('a bad twoslash value fails when the markdown config is read, before any fence renders', () => {
+	expect(() =>
+		ogygiaPreprocess({ highlight: { twoslash: { svelte: 'yes' } as never } })
+	).toThrow(expect.objectContaining({ code: 'content_twoslash_invalid' }));
 });
