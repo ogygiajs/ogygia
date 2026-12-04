@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Plugin } from 'vite';
@@ -44,6 +45,23 @@ test('the d.ts files a reference reads are watched, so a build:lib in dev recomp
 	await run(PAGE, ID, watched);
 	assert.ok(watched.length > 0);
 	assert.ok(watched.every((file) => file.endsWith('.d.ts')));
+});
+
+test('a build reads the d.ts stamps once for all its pages, and again after a d.ts changes', async (t) => {
+	const plugin = expandApi();
+	const transform = plugin.transform as Plugin['transform'] & Transform;
+	const ctx = { addWatchFile() {}, warn() {} };
+	const reads = t.mock.method(fs, 'readdirSync');
+	const page = () => transform.call(ctx, PAGE, ID);
+	await page();
+	const first = reads.mock.callCount();
+	assert.ok(first > 0);
+	await page();
+	await page();
+	assert.equal(reads.mock.callCount(), first);
+	(plugin.watchChange as (id: string) => void)('/app/node_modules/@ogygia/content/dist/index.d.ts');
+	await page();
+	assert.equal(reads.mock.callCount(), first * 2);
 });
 
 test('a page whose frontmatter only a lenient parser reads (title: @ogygia/content) still expands', async () => {

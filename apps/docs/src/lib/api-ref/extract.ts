@@ -123,7 +123,7 @@ export type ApiModule = { id: string; exports: ApiExport[]; files: string[] };
 const memo = new Map<string, { key: string; mod: ApiModule }>();
 
 /** mtime+size hash over the documented packages' dist d.ts sets — the generator's whole input space. */
-export function distStamp(): string {
+function distStamp(): string {
 	let h = 2166136261;
 	const mix = (s: string) => {
 		for (let i = 0; i < s.length; i++) {
@@ -151,6 +151,20 @@ export function distStamp(): string {
 	return (h >>> 0).toString(36);
 }
 
+/** The d.ts stamp, read once until {@link DistStamp.forget}: its owner forgets it when a build
+ *  starts and when a d.ts changes. */
+export class DistStamp {
+	#value: string | null = null;
+
+	read(): string {
+		return (this.#value ??= distStamp());
+	}
+
+	forget(): void {
+		this.#value = null;
+	}
+}
+
 function stripDeclare(text: string): string {
 	return text
 		.replace(/^export\s+declare\s+/, '')
@@ -166,13 +180,13 @@ function stripJsdoc(text: string): string {
 		.trim();
 }
 
-export async function extractModule(moduleId: string): Promise<ApiModule> {
+export async function extractModule(moduleId: string, stamp: DistStamp): Promise<ApiModule> {
 	const entry = dtsPathFor(moduleId);
 	if (!entry)
 		throw new Error(
 			`[api-ref] no types entry for '${moduleId}' in ${packageNameOf(moduleId)}'s export map.`
 		);
-	const key = distStamp();
+	const key = stamp.read();
 	const hit = memo.get(moduleId);
 	if (hit && hit.key === key) return hit.mod;
 

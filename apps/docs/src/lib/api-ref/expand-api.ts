@@ -1,7 +1,7 @@
 import { CompilerSession, compile_inputs, type ParsePlugin } from 'mdsvex/compile';
 import type { Plugin } from 'vite';
 import { is_script_request } from '@ogygia/compiler';
-import { extractModule } from './extract.ts';
+import { DistStamp, extractModule } from './extract.ts';
 import { renderModule } from './render.ts';
 
 const DIRECTIVE = /^MODULE:\s*((?:ogygia|@ogygia\/[\w-]+)(?:\/[\w/-]+)?)\s*$/;
@@ -47,9 +47,16 @@ function brace_safe(md: string): string {
 
 /** The Vite plugin: list it before `content()`. */
 export function expandApi(): Plugin {
+	const stamp = new DistStamp();
 	return {
 		name: 'docs-expand-api',
 		enforce: 'pre',
+		buildStart() {
+			stamp.forget();
+		},
+		watchChange(id) {
+			if (id.endsWith('.d.ts')) stamp.forget();
+		},
 		async transform(code, id) {
 			if (!MARKDOWN_RE.test(id.split('?')[0]!) || !is_script_request(id)) return null;
 			if (!code.includes('MODULE:')) return null;
@@ -62,7 +69,7 @@ export function expandApi(): Plugin {
 			let out = '';
 			let at = 0;
 			for (const { start, end, name } of quotes) {
-				const mod = await extractModule(name);
+				const mod = await extractModule(name, stamp);
 				for (const file of mod.files) this.addWatchFile(file);
 				out += md.slice(at, start) + brace_safe(renderModule(mod));
 				at = end;
