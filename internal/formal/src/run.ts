@@ -282,13 +282,14 @@ function app_may(calls: AppCalls, code: AppCode): string {
 			`AppWhen_${move}(r) == ${APP_MOVES[move]!.from} /\\ (${calls.limits?.[move] ?? 'TRUE'})`,
 			`${APP_MAY}${move} == \\A r \\in AppRegions : (AppInside /\\ AppWhen_${move}(r)) => ENABLED <<Next /\\ ${APP_MOVES[move]!.to} /\\ AppRunning' = AppRunning>>_vars`
 		]),
-		...code.moves.filter((move) => calls.limits?.[move] !== undefined).map(
-			(move) =>
-				`${SPENT}${move} == \\A r \\in AppRegions : (${APP_MOVES[move]!.from} /\\ ~(${calls.limits![move]!})) => ~ENABLED <<App /\\ ${APP_MOVES[move]!.to}>>_vars`
-		),
+		...code.moves
+			.filter((move) => calls.limits?.[move] !== undefined)
+			.map(
+				(move) =>
+					`${SPENT}${move} == \\A r \\in AppRegions : (${APP_MOVES[move]!.from} /\\ ~(${calls.limits![move]!})) => ~ENABLED <<App /\\ ${APP_MOVES[move]!.to}>>_vars`
+			),
 		...ANYWHERE.map(
-			(move) =>
-				`${APP_MAY}${move} == AppInside => ENABLED <<Next /\\ ${ANYWHERE_DOES[move]}>>_vars`
+			(move) => `${APP_MAY}${move} == AppInside => ENABLED <<Next /\\ ${ANYWHERE_DOES[move]}>>_vars`
 		),
 		...code.kinds.map((k) => `${NEVER_IN_APP}${k} == ~(AppInside /\\ ${kind_is(k)})`),
 		...code.kinds.flatMap((k) =>
