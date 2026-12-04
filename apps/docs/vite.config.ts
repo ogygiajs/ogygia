@@ -6,12 +6,11 @@ import { ogygia } from 'ogygia/vite';
 import { content } from '@ogygia/content/vite';
 import { devtools } from '@ogygia/devtools/vite';
 import { cloudflare, image } from '@ogygia/image/vite';
-import { diff_markers, infostring, inline_markers } from '@ogygia/content/markdown';
 import { defineConfig, type Plugin } from 'vite';
 import { release_dates } from './src/lib/releases/dates.ts';
 import { expandApi } from './src/lib/api-ref/expand-api.ts';
 import { pairs } from './src/lib/code/pairs.ts';
-import { tables } from './src/lib/code/tables.ts';
+import { docs_content } from './src/lib/code/docs-content.ts';
 
 // The Releases pages' dates, once at build into `virtual:release-dates`: when npm published each
 // version (the registry's `time`, fetched once per package and kept in Vite's cache dir, so dev does
@@ -79,24 +78,7 @@ export default defineConfig(({ command }) => ({
 		devtools({ dock: command === 'serve', profiler: command === 'serve' }),
 		expandApi(),
 		pairs(),
-		content({
-			markdown: {
-				wrapperClass: 'code-only',
-				// The two diff dialects (line `+++ `/`--- ` prefixes + inline `+++x+++`/`---x---`),
-				// dogfooded on the markdown-authoring page.
-				code: { meta: [infostring(), diff_markers(), inline_markers()] },
-				parsePlugins: [tables]
-			},
-			presets: {
-				playground: {
-					markdown: {
-						overrides: true,
-						wrapperClass: 'code-only',
-						code: {}
-					}
-				}
-			}
-		}),
+		content(docs_content),
 		// The site's theme switch writes `data-theme` on <html>, so a dark twin follows it.
 		image({
 			encoder: cloudflare(),
