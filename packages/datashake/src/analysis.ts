@@ -310,9 +310,7 @@ class Scan {
 	readonly keys = new Set<string>();
 	readonly pending: PendingCall[] = [];
 	route = false;
-	/** Every module the source imports or re-exports from, but Kit's page modules by name. */
 	readonly imports = new Set<string>();
-	/** An `import()` whose specifier is not a plain string. */
 	computed_import = false;
 	readonly #imports = new Map<string, { specifier: string; imported: string }>();
 	readonly #store = new Map<string, 'get' | 'derived'>();
