@@ -144,13 +144,7 @@ function cuts_like_the_browser(html: string): void {
 		if (kind !== 0) mine.push({ kind: KIND[kind], start, end });
 	});
 	expect(at, html).toBe(html.length);
-	const truth = markup_tokens_of(html);
-	// (where the HTML ends inside a comment or doctype the browser still makes one; the walk
-	// leaves that tail as text)
-	const last = truth.at(-1);
-	if (last && last.end === html.length && last.kind === 'comment' && mine.length < truth.length)
-		truth.pop();
-	expect(mine, html).toEqual(truth);
+	expect(mine, html).toEqual(markup_tokens_of(html));
 }
 
 /** The walk reads `html` as the browser does, or says it may not (`contested`): it never misreads
@@ -161,11 +155,7 @@ function same_or_contested(html: string): 'same' | 'contested' {
 	while (at.next())
 		if (at.kind !== 0) mine.push({ kind: KIND[at.kind], start: at.start, end: at.end });
 	if (at.contested) return 'contested';
-	const truth = markup_tokens_of(html);
-	const last = truth.at(-1);
-	if (last && last.end === html.length && last.kind === 'comment' && mine.length < truth.length)
-		truth.pop();
-	expect(mine, html).toEqual(truth);
+	expect(mine, html).toEqual(markup_tokens_of(html));
 	return 'same';
 }
 
@@ -182,6 +172,41 @@ function no_forgery(html: string): void {
 
 it('markup_tokens cuts the document at exactly the tags and comments the browser reads', () => {
 	fuzz(PAGE, cuts_like_the_browser, { runs: 500 });
+});
+
+it('a comment the document never closes runs to its end, as the browser reads it (#2407)', () => {
+	for (const html of [
+		'<script></script><!--<script></script>',
+		'<script></script><!--</script >',
+		'<p>a<!--b',
+		'<p>a<!--b--',
+		'<p>a<!--b--!',
+		'<p>a<!b<i>',
+		'<p>a<?x <i>',
+		'<p>a</ x<i>',
+		'<p>a</ x',
+		'<!DOCTYPE html',
+		'<p>a</',
+		'<p>a<!',
+		'<p>a<',
+		'<svg><g><!--<style>'
+	])
+		cuts_like_the_browser(html);
+});
+
+it('a bogus comment, a processing instruction and a doctype each read as one comment piece; one the input ends inside is open and runs to the end', () => {
+	const pieces = (html: string) => {
+		const out: string[] = [];
+		for (const at = new MarkupCursor(html); at.next();)
+			out.push(`${at.kind}${at.unclosed ? ' open' : ''}:${html.slice(at.start, at.end)}`);
+		return out;
+	};
+	expect(pieces('<!DOCTYPE html><p>')).toEqual(['3:<!DOCTYPE html>', '1:<p>']);
+	expect(pieces('<?x y><p>')).toEqual(['3:<?x y>', '1:<p>']);
+	expect(pieces('<!b><p>')).toEqual(['3:<!b>', '1:<p>']);
+	expect(pieces('<p>a<!--b')).toEqual(['1:<p>', '0:a', '3 open:<!--b']);
+	expect(pieces('<p>a<?x')).toEqual(['1:<p>', '0:a', '3 open:<?x']);
+	expect(pieces('<p>a<!--b-->')).toEqual(['1:<p>', '0:a', '3:<!--b-->']);
 });
 
 it('inside svg or math, CDATA is text and style, title and script hold markup; HTML rules are back in foreignObject and mi, and after a tag that breaks out', () => {
@@ -233,7 +258,8 @@ it('a formatting element the parser would reopen or adopt makes the walk contest
 		'<b class=a><b class=b><b class=c><b class=d><p>x</p><svg></b></b></b></b><style><i></style>',
 		'<nobr>1<nobr>2<svg></nobr><style><b></style>',
 		'<a>1<a>2<svg></a><style><b></style>',
-		'<table><td><b>x</td></table><svg></b><style><i></style>'
+		'<table><td><b>x</td></table><svg></b><style><i></style>',
+		'<b><svg></b><style><i></style><!--x'
 	])
 		same_or_contested(html);
 	// (a formatting element closed by its own end tag, svg and all, is read exactly)

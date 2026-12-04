@@ -9,7 +9,9 @@ import {
 	closes_all,
 	LocalMarks,
 	mark,
+	remap,
 	restored_ids,
+	restored_marks,
 	settle,
 	tag_name,
 	transformMarkup
@@ -368,6 +370,18 @@ describe('a page tag that closes a custom element around it', () => {
 	});
 });
 
+describe('a page’s own og- comment that never closes', () => {
+	it('is not read as a mark: no child, no host id moved, the render keeps the page’s bytes', async () => {
+		expect(restored_marks('<div og-h="1">a<!--og-c 1.2345').children).toEqual(new Set());
+		expect(remap('<x-a og-h="0"></x-a><!--og-c 0.12345', () => 7)).toBe(
+			'<x-a og-h="7"></x-a><!--og-c 0.12345'
+		);
+		const html = '<div><x-a>hi<!--og-t 0.0 "zz"</x-a></div>';
+		const out = await transformMarkup(html, (h) => h.replace('hi', 'HI'), { kind: 'region' });
+		expect(out.html).toBe(html.replace('hi', 'HI'));
+	});
+});
+
 describe('closes_all', () => {
 	it('takes HTML that closes what it opens, implied closes and voids included', () => {
 		for (const ok of [
@@ -382,6 +396,8 @@ describe('closes_all', () => {
 	});
 	it('refuses HTML that would take in the page after it, or close an element around it', () => {
 		for (const bad of [
+			'<x-a></x-a><!-- open',
+			'<x-a></x-a><!x',
 			'<x-a><div>',
 			'<x-a><p>a<p>b</x-a>',
 			'<x-a><div class="gap"/></x-a>',
@@ -392,6 +408,7 @@ describe('closes_all', () => {
 			'<x-a title="x></x-a>'
 		])
 			expect(closes_all(bad), bad).toBe(false);
+		expect(close_failure('<svg><![CDATA[x</svg>')).not.toBe(null);
 	});
 	it('names what keeps an end tag from closing, or what is left open', () => {
 		expect(close_failure('<x-a><p>a<p>b</x-a>')?.why).toBe(

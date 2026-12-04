@@ -34,6 +34,13 @@ const MARKUP = [
 	'<p data-nested="" data-og-kept="">a<!-- note -->b</p>',
 	'<a href=x tabindex="0">y</a>',
 	'<b>unclosed <!-- comment',
+	'<b>bogus <!b comment',
+	'<a title="<!--">y</a><i title="<!--',
+	'<p>x</',
+	'<p>x<!',
+	'<p>x<?',
+	'<p>x</ x',
+	'<p>x<!-- a --',
 	'<!-- a --!><p>x</p>',
 	'<!--><p>x</p><!---><i>y</i>',
 	'<script>s="<!--"</script><p>y</p><!--z-->',
@@ -51,7 +58,11 @@ test("attr_changes() is core's", () => {
 		['<a href=x>y</a>', '<a href=x tabindex="0" aria-hidden=\'true\'>y</a>'],
 		['<p>a</p>', '<p>b</p>'],
 		['<p>a</p>', '<div>a</div>'],
-		['<i id="1" hidden>z</i>', '<i id="1">z</i>']
+		['<i id="1" hidden>z</i>', '<i id="1">z</i>'],
+		['<p>x<!', '<p>x<?'],
+		['<p class="a">x<!', '<p class="b">x'],
+		['<p class="a">x<?', '<p class="b">x'],
+		['<p class="a">x<!', '<p class="b">x<!-']
 	];
 	for (const [a, b] of pairs) expect(page.attr_changes(a, b)).toEqual(attr_changes(a, b));
 });

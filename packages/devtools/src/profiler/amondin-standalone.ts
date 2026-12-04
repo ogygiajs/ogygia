@@ -464,9 +464,11 @@ export function standalone_beacon(): void {
 				continue;
 			}
 			const ne = kind === 3 ? lt : tag_name_end(s, lt + kind);
-			const end = kind === 3 ? comment_end(s, lt) : tag_end(s, lt);
-			// (the markup ends inside the tag: the rest is text, as core's walk leaves it)
-			if (end === -1) break;
+			let end = kind === 3 ? comment_end(s, lt) : tag_end(s, lt);
+			if (end === -1) {
+				if (kind !== 3 || (s.charCodeAt(lt + 1) === 47 && lt + 2 >= n)) break;
+				end = n;
+			}
 			if (lt > i) out.push(0, i, lt, i, 0);
 			out.push(kind, lt, end, ne, 0);
 			i = end;
@@ -531,14 +533,6 @@ export function standalone_beacon(): void {
 			for (let k = 0; k < p.length; k += 5) {
 				const start = p[k + 1];
 				if (p[k] === 3 && html.startsWith('<!--', start)) continue;
-				if (p[k] === 0 && p[k + 4] === 0) {
-					// oxlint-disable-next-line ogygia/one-markup-walk -- core's without_comments, copied: an unclosed comment runs to the end
-					const open = html.indexOf('<!--', start);
-					if (open !== -1 && open < p[k + 2]) {
-						out += html.slice(start, open);
-						break;
-					}
-				}
 				out += html.slice(start, p[k + 2]);
 			}
 			html = out;

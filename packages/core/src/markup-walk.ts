@@ -316,7 +316,8 @@ const TOKEN = {
 	lt: 0,
 	ns: 0,
 	ne: 0,
-	end: 0
+	end: 0,
+	open: false
 };
 
 /** From `i` (in the data state), read up to the next start or end tag into `TOKEN`; false when
@@ -363,7 +364,7 @@ function step(
 				// (each `--` in the comment, in order: the first one followed by `>` or `!>` ends it)
 				let k = html.indexOf('--', lt + 4);
 				for (;;) {
-					if (k === -1) return false;
+					if (k === -1) return comments && comment_token(lt, n, true);
 					const e = html.charCodeAt(k + 2);
 					if (e === 62) {
 						end = k + 3;
@@ -388,7 +389,7 @@ function step(
 		}
 		if (c === 33 /* ! */ || c === 63 /* ? */) {
 			const gt = html.indexOf('>', lt + 2);
-			if (gt === -1) return false;
+			if (gt === -1) return comments && comment_token(lt, n, true);
 			if (comments) return comment_token(lt, gt + 1);
 			i = gt + 1;
 			continue;
@@ -411,7 +412,7 @@ function step(
 				continue;
 			}
 			const gt = html.indexOf('>', lt + 2);
-			if (gt === -1) return false;
+			if (gt === -1) return comments && lt + 2 < n && comment_token(lt, n, true);
 			if (comments) return comment_token(lt, gt + 1);
 			i = gt + 1;
 			continue;
@@ -421,12 +422,12 @@ function step(
 	return false;
 }
 
-/** `TOKEN` as the comment `[lt, end)` (a bogus one, or a doctype, too). */
-function comment_token(lt: number, end: number): true {
+function comment_token(lt: number, end: number, open = false): true {
 	TOKEN.kind = 3;
 	TOKEN.lt = lt;
 	TOKEN.ns = TOKEN.ne = lt;
 	TOKEN.end = end;
+	TOKEN.open = open;
 	return true;
 }
 
@@ -757,8 +758,9 @@ export type MarkupKind = 0 | 1 | 2 | 3;
 
 /** `html` cut into the pieces the browser's tokenizer reads, in order and covering it whole: each
  *  `[start, end)` handed to `visit` with its kind. For a reader that splits markup at its tags (a
- *  diff), where a `<` inside a value, a comment or a script is not a tag. Past where the HTML ends
- *  inside a tag or comment, the rest is one text piece. `ne`: where a tag's name ends (its name is
+ *  diff), where a `<` inside a value, a comment or a script is not a tag. A comment the HTML ends
+ *  inside runs to the end, as the browser reads it; past where it ends inside a tag, the rest is
+ *  one text piece. `ne`: where a tag's name ends (its name is
  *  `html[start + 1, ne)` for a start tag, `html[start + 2, ne)` for an end tag; `start` otherwise). */
 export function markup_tokens(
 	html: string,
@@ -863,7 +865,8 @@ export class MarkupCursor {
 	readonly #html: string;
 	#i = 0;
 	/** the pieces one step read, not yet handed out: kind, start, end, ne, and for text what
-	 *  `text_code` says (1: raw text), for a tag its space as 2 (svg) or 3 (math) (up to three) */
+	 *  `text_code` says (1: raw text), for a tag its space as 2 (svg) or 3 (math), for a comment 1:
+	 *  the input ends inside it (up to three) */
 	readonly #queue: number[] = [];
 	#at = 0;
 	/** the handed-out piece's last queue slot */
@@ -882,6 +885,12 @@ export class MarkupCursor {
 	 *  for text, the one it sits in (`false`: HTML). */
 	get space(): Space {
 		return SPACES[this.#v];
+	}
+
+	/** The comment piece runs to the end of the input, never closed there: in a stream, the next
+	 *  chunk may still close it. */
+	get unclosed(): boolean {
+		return this.kind === 3 && this.#v === 1;
 	}
 
 	/** The text piece is an svg or math `style`'s or `script`'s: markup to the browser, never words. */
@@ -906,7 +915,6 @@ export class MarkupCursor {
 			if (i >= n) return false;
 			const open = this.open;
 			if (!step(html, i, null, true, this.#cdata)) {
-				// (past where the HTML ends inside a tag or comment: the rest is one text piece)
 				open.text(html, i, n);
 				q.push(0, i, n, i, open.text_code());
 				this.#i = n;
@@ -939,9 +947,11 @@ export class MarkupCursor {
 					const name = name_of(html, ns, ne);
 					code = space_code(open.end(name));
 					this.#tag = name;
-				} else if (open.at_point && html.startsWith('<![CDATA[', lt))
-					contested_cdata(html, lt, open);
-				else if (kind === 3) open.comment();
+				} else {
+					if (TOKEN.open) code = 1;
+					if (open.at_point && html.startsWith('<![CDATA[', lt)) contested_cdata(html, lt, open);
+					else if (kind === 3) open.comment();
+				}
 				this.#cdata = open.cdata;
 				if (next === -1) next = n;
 				q.push(kind, lt, end, ne, code);
