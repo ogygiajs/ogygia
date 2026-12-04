@@ -51,10 +51,14 @@ test('an end tag that only a <search> stands in front of is read apart by the en
 
 /** The marked elements this engine builds for `html` written into a page (scripting on), each as
  *  its namespace and name. */
+let page_frame: HTMLIFrameElement | null = null;
+
 function page_marks(html: string): string {
-	const frame = document.createElement('iframe');
-	document.body.append(frame);
-	const d = frame.contentDocument!;
+	if (page_frame === null || !page_frame.isConnected) {
+		page_frame = document.createElement('iframe');
+		document.body.append(page_frame);
+	}
+	const d = page_frame.contentDocument!;
 	d.open();
 	// oxlint-disable-next-line typescript/no-deprecated -- a page is read by the document parser with scripting on, which only document.write gives (DOMParser runs with scripting off)
 	d.write(`<!doctype html><body>${html}`);
@@ -65,7 +69,6 @@ function page_marks(html: string): string {
 		const space = ns.endsWith('svg') ? 'svg:' : ns.endsWith('MathML') ? 'math:' : '';
 		marks.push(space + el.localName.toLowerCase());
 	}
-	frame.remove();
 	return marks.join(' ');
 }
 
