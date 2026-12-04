@@ -6,6 +6,7 @@ import type { Plugin } from 'vite';
 import { dedent } from '@ogygia/core/plugin/utils';
 import { content, preprocess } from '@ogygia/content/vite';
 import { image } from '../src/vite/index.ts';
+import { remove_dir } from './remove-dir.ts';
 
 /** A Vite plugin's `configResolved` hook as a plain call. */
 function config_resolved(plugin: Plugin | undefined): (config: object) => unknown {
@@ -26,7 +27,7 @@ beforeAll(() => {
 });
 
 afterAll(() => {
-	fs.rmSync(dir, { recursive: true, force: true });
+	remove_dir(dir);
 });
 
 async function compile(md: string): Promise<string> {
