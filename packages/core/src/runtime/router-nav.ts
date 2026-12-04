@@ -910,6 +910,10 @@ function islands_above(y: number): Element[] {
 		const wake = r.getAttribute('wake') || 'load';
 		if (wake !== 'load' && wake !== 'idle' && wake !== 'visible') continue;
 		const box = drawn_box(r, reach());
+		if (box?.past) {
+			out.push(r);
+			continue;
+		}
 		if (!box) {
 			if (wake !== 'visible' && place_of(r) + scrollY < y) out.push(r);
 			continue;
@@ -930,12 +934,9 @@ function place_of(region: Element): number {
 		at = at.parentElement
 	)
 		for (let n = at.nextElementSibling; n; n = n.nextElementSibling) {
-			if (read++ === r.width) {
-				const host = r.laid_out(at);
-				return host ? host.getBoundingClientRect().top : -Infinity;
-			}
+			if (read++ === r.width) return -Infinity;
 			const box = drawn_box(n, r, 1, true);
-			if (box) return box.top;
+			if (box) return box.past ? -Infinity : box.top;
 		}
 	return Infinity;
 }

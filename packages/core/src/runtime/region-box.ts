@@ -1,7 +1,14 @@
 import type { Reach } from './region-reach.ts';
 
 /** Where an element lies on the page, in viewport pixels. */
-export type Box = { top: number; bottom: number; left: number; right: number };
+export type Box = {
+	top: number;
+	bottom: number;
+	left: number;
+	right: number;
+	/** Some of it lies past the walk's reach and may draw anywhere: count it as on screen. */
+	past?: boolean;
+};
 
 const union = (a: Box | null, b: Box): Box =>
 	a
@@ -9,16 +16,16 @@ const union = (a: Box | null, b: Box): Box =>
 				top: Math.min(a.top, b.top),
 				bottom: Math.max(a.bottom, b.bottom),
 				left: Math.min(a.left, b.left),
-				right: Math.max(a.right, b.right)
+				right: Math.max(a.right, b.right),
+				past: a.past || b.past
 			}
 		: b;
 
 /** Where `el` draws, in viewport pixels: its own box, or, when it has none of its own (a region,
  *  which the server writes `display: contents`), the box around what its children draw, text
- *  included, read as far as `reach` goes. What lies past that reach is placed by the ancestor that
- *  lays it out (`reach.laid_out`), so the box is never smaller than what draws. Null when nothing
- *  in it draws. The one reader of where a region lies: the scroll hold, devtools and the profiler
- *  place regions by it. With `flow`, what is out of the page flow (fixed, absolute or sticky) is
+ *  included, read as far as `reach` goes. When something lies past that reach the box says so
+ *  (`past`), and it counts as on screen. Null when nothing in it draws. The one reader of where a
+ *  region lies: the scroll hold, devtools and the profiler place regions by it. With `flow`, what is out of the page flow (fixed, absolute or sticky) is
  *  left out at every depth, so the box says where the flow is. */
 export function drawn_box(
 	el: Element,
@@ -46,9 +53,8 @@ export function drawn_box(
 			}
 			if (b) box = union(box, b);
 		}
-	if (ins.length > reach.width || (depth === 0 && ins.length > 0)) {
-		const host = reach.laid_out(el);
-		if (host) box = union(box, host.getBoundingClientRect());
-	}
-	return box ?? (own.width > 0 || own.height > 0 ? own : null);
+	const at = box ?? (own.width > 0 || own.height > 0 ? own : null);
+	if (ins.length <= reach.width && (depth > 0 || ins.length === 0)) return at;
+	const x = at ?? own;
+	return { top: x.top, bottom: x.bottom, left: x.left, right: x.right, past: true };
 }

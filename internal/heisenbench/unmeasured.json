@@ -4889,15 +4889,15 @@
 			"reason": "browser only: a late watcher of an element observed for another gets its decision in a microtask, constant work"
 		},
 		{
-			"id": "packages/core/src/runtime/region-reach.ts > laid_out",
-			"reason": "browser only, per settle that places a region by its holding box: one Range read, then one computed style and box per ancestor it climbs"
+			"id": "packages/core/src/runtime/viewport.ts > laid_out",
+			"reason": "browser only, per settle that places a box-less region's text by its holding box: one Range read, then one computed style and box per ancestor it climbs"
 		},
 		{
 			"id": "packages/core/src/runtime/region-reach.ts > pieces",
 			"reason": "browser only: reads element children until seventeen that can draw"
 		},
 		{
-			"id": "packages/core/src/runtime/region-reach.ts > up",
+			"id": "packages/core/src/runtime/viewport.ts > up",
 			"reason": "browser only: one parent step, through a shadow root to its host"
 		},
 		{

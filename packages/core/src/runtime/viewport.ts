@@ -6,7 +6,7 @@ import { REACH } from './region-reach.ts';
 type Heard = (on: boolean) => void;
 type Seen = { crosses: boolean; w: number; h: number };
 
-const { depth: DEPTH, width: WIDTH, pieces, laid_out } = REACH;
+const { depth: DEPTH, width: WIDTH, pieces } = REACH;
 const NONE: readonly Element[] = [];
 
 // @why an element that is `display: contents` reports a 0,0 box, and an out-of-flow child's box is not its parent's (test: test/browser/viewport-agree.test.ts › a visible hole that is display: contents fetches when what it renders is on screen)
@@ -14,24 +14,21 @@ function decide(
 	el: Element,
 	depth: number,
 	read: (el: Element) => Seen | undefined
-): boolean | null | undefined {
+): boolean | undefined {
 	const s = read(el);
 	if (!s) return undefined;
 	if (s.w > 0 && s.h > 0) return s.crosses;
 	const ins = pieces(el);
-	let unknown = ins.length > WIDTH || (depth === 0 && ins.length > 0);
-	if (depth > 0) {
-		let pending = false;
-		for (const c of ins.slice(0, WIDTH)) {
-			const on = decide(c, depth - 1, read);
-			if (on) return true;
-			if (on === undefined) pending = true;
-			else if (on === null) unknown = true;
-		}
-		if (pending) return undefined;
+	// @why the walk reads a bounded part of a region, and what lies past it may draw anywhere (fixed, or overflowing every box above it), so it counts as on screen: early, never late (test: test/browser/region-box.test.ts › a region holding a tall box five regions deep, overflowing a short box scrolled above the screen, is seen (#2470 review 8))
+	if (ins.length > WIDTH || (depth === 0 && ins.length > 0)) return true;
+	let pending = false;
+	for (const c of ins) {
+		const on = decide(c, depth - 1, read);
+		if (on) return true;
+		if (on === undefined) pending = true;
 	}
-	if (s.crosses && (s.w > 0 || s.h > 0)) return true;
-	return unknown ? null : false;
+	if (pending) return undefined;
+	return s.crosses && (s.w > 0 || s.h > 0);
 }
 
 function holds_text(el: Element, depth: number, read: (el: Element) => Seen | undefined): boolean {
@@ -46,6 +43,32 @@ function holds_text(el: Element, depth: number, read: (el: Element) => Seen | un
 	return false;
 }
 
+function up(n: Element): Element | null {
+	return n.parentElement ?? (n.parentNode as ShadowRoot | null)?.host ?? null;
+}
+
+// @why text has no element and a `display: contents` element no box, so a box-less region's text is placed by the nearest ancestor whose box holds all the text draws, or clips it on both axes (text can't leave a clip), across shadow roots: early, never late (test: test/browser/region-box.test.ts › a region that draws only text, below the fold, is seen once it is scrolled to, and not before (#2470 review 1))
+function laid_out(el: Element): Element | null {
+	const range = el.ownerDocument.createRange();
+	range.selectNodeContents(el);
+	const drawn = range.getBoundingClientRect();
+	for (let a = up(el); a; a = up(a)) {
+		if (a === el.ownerDocument.documentElement) return a;
+		const css = getComputedStyle(a);
+		if (css.display === 'contents') continue;
+		const box = a.getBoundingClientRect();
+		if (
+			(drawn.top >= box.top &&
+				drawn.bottom <= box.bottom &&
+				drawn.left >= box.left &&
+				drawn.right <= box.right) ||
+			(css.overflowX !== 'visible' && css.overflowY !== 'visible')
+		)
+			return a;
+	}
+	return null;
+}
+
 function place(
 	el: Element,
 	read: (el: Element) => Seen | undefined,
@@ -56,18 +79,17 @@ function place(
 	const own = read(el);
 	let box: Element | null = null;
 	if (
-		on !== true &&
+		on === false &&
 		own &&
 		!(own.w > 0 && own.h > 0) &&
 		el.isConnected &&
-		(on === null || holds_text(el, DEPTH, read))
+		holds_text(el, DEPTH, read)
 	) {
 		box = laid_out(el);
-		const by = box ? placed(box) : true;
-		if (by !== false) on = by;
+		on = box ? placed(box) : true;
 	}
 	host(box);
-	return on === null ? false : on;
+	return on;
 }
 
 class Tracker {
