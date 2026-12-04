@@ -97,8 +97,7 @@ export const RESTORER_SCRIPT: string = `<script ${OG_RESTORE}>${closeSafe(`(func
 export const RESTORE_CALL: string = `<script ${OG_RESTORE}>__og_restore(document,1)</script>`;
 export const RESTORE_CALL_FULL: string = `<script ${OG_RESTORE}>__og_restore(document)</script>`;
 
-/** The open elements an element directly inside of is foster-parented: the HTML parser moves it to
- *  before the table, so a later chunk's host there sits before the last restore's mark. */
+// @why the HTML parser foster-parents an element directly in a table, tbody, thead, tfoot or tr to before the table (test: test/rewrite.test.ts › a later chunk's host directly in a table an earlier chunk opened)
 const FOSTERING: ReadonlySet<string | undefined> = new Set([
 	'table',
 	'tbody',
