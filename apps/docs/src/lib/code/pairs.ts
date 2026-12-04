@@ -83,17 +83,9 @@ function blocks(md: string, all: readonly Node[]): { head: number; blocks: Block
 		if (n.start < head) continue;
 		let depth = container_change(n);
 		if (depth > 0) {
-			const inner: Node[] = [];
 			let j = i + 1;
-			for (; j < all.length && depth > 0; j++) {
-				const m = all[j]!;
-				depth += container_change(m);
-				if (depth > 0) inner.push(m);
-			}
-			const last = all[Math.min(j, all.length) - 1]!;
-			const bare = n.text.split('\n').length === 1 && last !== n && CLOSE_RE.test(last.text);
-			const example = bare && inner.length > 0 && inner.every(is_example_node);
-			take(example ? 'example' : 'words', last.end);
+			for (; j < all.length && depth > 0; j++) depth += container_change(all[j]!);
+			take('words', all[Math.min(j, all.length) - 1]!.end);
 			i = j - 1;
 			continue;
 		}
