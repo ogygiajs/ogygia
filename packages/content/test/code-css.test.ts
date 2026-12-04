@@ -17,7 +17,10 @@ it('@ogygia/content/code.css is the code-block palette, in the source and the pu
 });
 
 it('theme.css brings code.css, so a site on the ogygia theme has the code colors', () => {
-	const theme = readFileSync(fileURLToPath(new URL('../src/site/theme.css', import.meta.url)), 'utf8');
+	const theme = readFileSync(
+		fileURLToPath(new URL('../src/site/theme.css', import.meta.url)),
+		'utf8'
+	);
 	expect(theme).toContain("@import './code.css';");
 	expect(theme).not.toMatch(/--twp-\w+: light-dark/);
 });

@@ -530,7 +530,9 @@ describe('generated fence meta', () => {
 	});
 
 	it('a twoslash fence in a language with no checker reads, whatever else its meta holds', async () => {
-		const unchecked = fc.constantFrom(...LANGS.filter((l) => l !== 'typescript' && l !== 'javascript'));
+		const unchecked = fc.constantFrom(
+			...LANGS.filter((l) => l !== 'typescript' && l !== 'javascript')
+		);
 		const twoslash: MarkdownHighlightOptions = { ...BARE, highlight: { twoslash: true } };
 		await fc.assert(
 			fc.asyncProperty(
