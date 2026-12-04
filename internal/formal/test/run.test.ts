@@ -751,6 +751,31 @@ describe('pnpm formal', () => {
 			);
 		});
 
+	for (const property of ['WakeSettles', 'FailedKeepsMarkup'])
+		for (const [how, domain, said] of [
+			['by name', '{"r1"}', 'RegionWake: RegionWake.tla names "r1", one of Regions'],
+			[
+				'by a pick',
+				'{CHOOSE q \\in Regions : TRUE}',
+				`RegionWake: ${property} picks one of Regions`
+			]
+		] as const)
+			it(`fails ${property} checked of one region, ${how}, by the region`, () => {
+				const out = check_models(
+					[small_wake()],
+					edited('RegionWake', (text) =>
+						text.replace(
+							new RegExp(`^${property} == \\\\A r \\\\in Regions :`, 'm'),
+							`${property} == \\A r \\in ${domain} :`
+						)
+					)
+				);
+				assert.ok(
+					out.failures.some((f) => f.startsWith(said)),
+					out.failures.join('\n') || 'no failure at all'
+				);
+			});
+
 	it('fails a model that calls app code APP_CODE lists nothing for, and one APP_CODE lists that names none', () => {
 		const wake = small_wake();
 		assert.deepEqual(check_models([wake], MODULES, {}).failures, [
