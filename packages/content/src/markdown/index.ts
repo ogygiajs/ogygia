@@ -224,27 +224,11 @@ function script_json(value: unknown, all_lt: boolean): string {
 	return all_lt ? json.replace(LT_G, '\\u003c') : json.replace(LT_SCRIPT_G, '\\u003c');
 }
 
-const page_sections = new BuildCache<PageSection[]>('sections');
+const section_files = new BuildCache<PageSection[]>('sections');
 
-function sections_file(doc_key: string): string | null {
-	const dir = page_sections.dir();
-	return dir === null ? null : `${dir}/${doc_key}.json`;
-}
-
-function wrote_sections(file: string, sections: PageSection[]): boolean {
-	const tmp = `${file}.${process.pid}.tmp`;
-	try {
-		fs.writeFileSync(tmp, JSON.stringify(sections));
-		fs.renameSync(tmp, file);
-		return true;
-		// oxlint-disable-next-line ogygia/no-silent-failures -- a sections file the cache cannot write is not imported: the page module holds its sections inline
-	} catch {
-		return false;
-	}
-}
-
-function sections_line(page: string, file: string | null, sections: PageSection[]): string {
-	if (file === null || !wrote_sections(file, sections))
+function sections_line(page: string, doc_key: string, sections: PageSection[]): string {
+	const file = section_files.file(doc_key);
+	if (file === null || !section_files.set(doc_key, sections))
 		return `export const __ogygia_sections = () => Promise.resolve(${script_json(sections, true)});`;
 	let spec = file;
 	if (isAbsolute(page)) {
@@ -409,7 +393,7 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 				input.content
 			]);
 			const hit = doc_cache.get(doc_key);
-			const kept_sections = sections_file(doc_key);
+			const kept_sections = section_files.file(doc_key);
 			if (
 				hit &&
 				unchanged(hit.deps, hit.stamps) &&
@@ -526,7 +510,7 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 			const lines: string[] = [];
 			const src = source_line(filename);
 			if (src) lines.push(src);
-			lines.push(sections_line(path, kept_sections, sections));
+			lines.push(sections_line(path, doc_key, sections));
 			lines.push(`export const __ogygia_css = ${JSON.stringify(content_css_key(path))};`);
 			lines.push(...extra);
 			if (

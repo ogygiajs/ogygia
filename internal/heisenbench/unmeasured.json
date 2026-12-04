@@ -12077,16 +12077,8 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
-			"id": "packages/content/src/markdown/index.ts > sections_file",
-			"reason": "reads the build cache's folder, module state set from the app root (hidden state), once per page compile; the search-sections tests run it with a folder and with none"
-		},
-		{
 			"id": "packages/content/src/markdown/index.ts > sections_line",
-			"reason": "has wrote_sections write a page's sections to a file in the build cache (hidden state) and returns the line that imports them, or holds them inline, once per page compile; the search-sections tests read both forms back"
-		},
-		{
-			"id": "packages/content/src/markdown/index.ts > wrote_sections",
-			"reason": "writes a page's sections to a file in the build cache (a file write, hidden state), once per page compile; the search-sections tests run it with a writable folder and a locked one"
+			"reason": "writes a page's sections to the build cache (a file write into a folder set from the app root, hidden state) and returns the line that imports them, or holds them inline, once per page compile; the search-sections tests read both forms back, with a writable folder, a locked one and none"
 		},
 		{
 			"id": "packages/image/src/vite/markdown.ts > static_text > replace:1~289891",
