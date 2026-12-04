@@ -1,18 +1,16 @@
 import { seen, tasks } from '@ogygia/machine';
 import { rootLife } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
+import { REACH } from './region-reach.ts';
 
 type Heard = (on: boolean) => void;
 type Seen = { crosses: boolean; w: number; h: number };
 
-const DEPTH = 3;
-const WIDTH = 16;
+const { depth: DEPTH, width: WIDTH, pieces, laid_out } = REACH;
 const NONE: readonly Element[] = [];
 
 function stand_ins(el: Element): Element[] {
-	const out: Element[] = [];
-	for (let c = el.firstElementChild; c && out.length < WIDTH; c = c.nextElementSibling) out.push(c);
-	return out;
+	return pieces(el).slice(0, WIDTH);
 }
 
 // @why an element that is `display: contents` reports a 0,0 box, and an out-of-flow child's box is not its parent's (test: test/browser/viewport-agree.test.ts › a visible hole that is display: contents fetches when what it renders is on screen)
@@ -20,20 +18,24 @@ function decide(
 	el: Element,
 	depth: number,
 	read: (el: Element) => Seen | undefined
-): boolean | undefined {
+): boolean | null | undefined {
 	const s = read(el);
 	if (!s) return undefined;
 	if (s.w > 0 && s.h > 0) return s.crosses;
+	const ins = pieces(el);
+	let unknown = ins.length > WIDTH || (depth === 0 && ins.length > 0);
 	if (depth > 0) {
 		let pending = false;
-		for (const c of stand_ins(el)) {
+		for (const c of ins.slice(0, WIDTH)) {
 			const on = decide(c, depth - 1, read);
 			if (on) return true;
 			if (on === undefined) pending = true;
+			else if (on === null) unknown = true;
 		}
 		if (pending) return undefined;
 	}
-	return s.crosses && (s.w > 0 || s.h > 0);
+	if (s.crosses && (s.w > 0 || s.h > 0)) return true;
+	return unknown ? null : false;
 }
 
 function holds_text(el: Element, depth: number, read: (el: Element) => Seen | undefined): boolean {
@@ -46,24 +48,6 @@ function holds_text(el: Element, depth: number, read: (el: Element) => Seen | un
 		}
 	}
 	return false;
-}
-
-// @why text has no element and a `display: contents` element no box, so a box-less region's text is placed by the nearest ancestor with a box that holds it, across shadow roots: early, never late (test: test/browser/region-box.test.ts › a region that draws only text, below the fold, is seen once it is scrolled to, and not before (#2470 review 1))
-function up(n: Element): Element | null {
-	return n.parentElement ?? (n.parentNode as ShadowRoot | null)?.host ?? null;
-}
-
-function laid_out(el: Element): Element | null {
-	for (let a = up(el); a; a = up(a)) {
-		if (a === document.documentElement) return a;
-		const css = getComputedStyle(a);
-		if (css.display === 'contents') continue;
-		const spills =
-			(css.overflowY === 'visible' && a.scrollHeight > a.clientHeight) ||
-			(css.overflowX === 'visible' && a.scrollWidth > a.clientWidth);
-		if (!spills) return a;
-	}
-	return null;
 }
 
 class Tracker {
@@ -215,12 +199,13 @@ class Tracker {
 			own &&
 			!(own.w > 0 && own.h > 0) &&
 			el.isConnected &&
-			holds_text(el, DEPTH, this.read)
+			(on === null || holds_text(el, DEPTH, this.read))
 		) {
 			host = laid_out(el);
-			const text = host ? this.seen.get(host)?.crosses : true;
-			if (text !== false) on = text;
+			const placed = host ? this.seen.get(host)?.crosses : true;
+			if (placed !== false) on = placed;
 		}
+		if (on === null) on = false;
 		this.#host(el, host);
 		if (on === undefined || on === this.decided.get(el)) return;
 		this.decided.set(el, on);
@@ -269,8 +254,9 @@ export function on_screen(el: Element): boolean {
 	const known = T?.by_margin.get('0px')?.decided.get(el);
 	if (known !== undefined) return known;
 	const on = decide(el, DEPTH, measure);
+	if (on) return true;
 	const own = measure(el);
-	if (on || (own.w > 0 && own.h > 0) || !holds_text(el, DEPTH, measure)) return on === true;
+	if ((own.w > 0 && own.h > 0) || (on === false && !holds_text(el, DEPTH, measure))) return false;
 	const host = laid_out(el);
 	return host === null || measure(host).crosses;
 }

@@ -220,3 +220,15 @@ for (const [name, after] of [
 		expect(document.documentElement.style.overflowAnchor).toBe('');
 		visit.close();
 	});
+
+it('a region that draws nothing yet, followed by more siblings that draw nothing than a walk reads, is placed by the box that holds it, so it is held for, not missed (#2470 review 6)', async () => {
+	root = document.createElement('div');
+	root.innerHTML = `<div style="height: 4000px"></div><section><b style="display: block; height: 500px"></b><ogygia-region entry="/never-loaded.js" wake="load" style="display:contents"></ogygia-region>${'<i></i>'.repeat(17)}<div style="height: 6000px"></div></section>`;
+	document.body.prepend(root);
+	const visit = scope();
+	hold_scroll({ x: 0, y: 4200 }, lifeOf(visit));
+	await frame();
+	await frame();
+	expect(document.documentElement.style.overflowAnchor).toBe('none');
+	visit.close();
+});

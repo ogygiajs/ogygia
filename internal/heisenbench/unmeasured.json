@@ -4897,24 +4897,28 @@
 			"reason": "browser only, once per settle of a watched region that draws only text: swaps at most one observed ancestor"
 		},
 		{
-			"id": "packages/core/src/runtime/viewport.ts > laid_out",
-			"reason": "browser only, once per settle of a watched region that draws only text: one computed style per ancestor it climbs past, box-less or spilling"
+			"id": "packages/core/src/runtime/router-nav.ts > reach",
+			"reason": "browser only: one boot link read"
+		},
+		{
+			"id": "packages/core/src/internal-instruments.ts > drawn_box",
+			"reason": "devtools only, per region it draws: the one region box reader, or its own box at depth 0"
+		},
+		{
+			"id": "packages/core/src/runtime/region-box.ts > union",
+			"reason": "browser only: four comparisons"
 		},
 		{
 			"id": "packages/core/src/runtime/viewport.ts > holds_text",
-			"reason": "browser only, per IntersectionObserver report of a box-less watched region: reads at most 3 levels of 16 children, the bound decide already has"
-		},
-		{
-			"id": "packages/core/src/runtime/viewport.ts > up",
-			"reason": "browser only: one parent step, through a shadow root to its host"
+			"reason": "browser only, per settle of a box-less watched region: the child nodes of the region and of its box-less pieces, three levels of at most sixteen read elements each"
 		},
 		{
 			"id": "packages/core/src/runtime/router-nav.ts > place_of",
-			"reason": "browser only, a Back or Forward with a region that draws nothing: drawn_box reads over the elements after it until one draws (node has no layout); scroll-hold.test.ts runs it in three engines"
+			"reason": "browser only, once per hold check of a region that draws nothing: at most sixteen following siblings per ancestor level, then the box that holds it"
 		},
 		{
 			"id": "packages/core/src/runtime/region-box.ts > drawn_box",
-			"reason": "browser only: getBoundingClientRect reads over an element and at most 16 children three levels deep, a Range read per text node (node has no layout); region-box.test.ts and scroll-hold.test.ts run it in three engines"
+			"reason": "browser only, per region the scroll hold or devtools places: three levels of at most sixteen pieces, plus their text nodes"
 		},
 		{
 			"id": "packages/core/src/runtime/viewport.ts > measure",

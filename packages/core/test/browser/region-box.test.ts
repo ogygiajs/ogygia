@@ -1,7 +1,10 @@
 // A region takes no box of its own (the server writes it `display: contents`): where it lies is read
 // from what it renders, by the same walk the viewport watch uses to decide it is on screen.
 import { afterEach, expect, it } from 'vitest';
-import { drawn_box } from '../../src/runtime/region-box.ts';
+import { drawn_box as box_of } from '../../src/runtime/region-box.ts';
+import { REACH } from '../../src/runtime/region-reach.ts';
+
+const drawn_box = (el: Element) => box_of(el, REACH);
 import {
 	on_screen,
 	once_on_screen,
@@ -271,12 +274,11 @@ for (const [what, inner] of [
 	['five regions deep, text', nest(4, 'hello')],
 	[
 		'seventeen hidden elements, then a box',
-		'<div style="display: none">h</div>'.repeat(17) + '<div style="height: 50px">x</div>'
+		`${'<div style="display: none">h</div>'.repeat(17)}<div style="height: 50px">x</div>`
 	],
 	[
 		'seventeen empty box-less elements, then one with text',
-		'<span style="display: contents"></span>'.repeat(17) +
-			'<span style="display: contents">hello</span>'
+		`${'<span style="display: contents"></span>'.repeat(17)}<span style="display: contents">hello</span>`
 	]
 ] as const)
 	it(`a region that holds, ${what}, on screen, is seen by the watch, by a one-off read and by the scroll hold’s box: what the walk can’t reach is not off screen (#2470 review 6)`, async () => {
