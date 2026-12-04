@@ -801,6 +801,24 @@ describe('pnpm formal', () => {
 			);
 		});
 
+	for (const [constant, value, said] of [
+		['MaxLeaves', '1', 'RegionWake: MaxLeaves = 1 is below its least size, 2'],
+		['MaxVisits', '1', 'RegionWake: MaxVisits = 1 is below its least size, 2'],
+		['Regions', '{"r1"}', 'RegionWake: Regions has 1, below its least size, 2'],
+		['MaxSongs', '1', 'RegionWake: MaxSongs has no least size']
+	] as const)
+		it(`fails a model run with ${constant} = ${value}, below the least size the run keeps apart from it, by the size`, () => {
+			const wake = model('RegionWake');
+			const out = check_models(
+				[{ ...wake, constants: { ...wake.constants, [constant]: value } }],
+				MODULES
+			);
+			assert.ok(
+				out.failures.some((f) => f.startsWith(said)),
+				out.failures.join('\n') || 'no failure at all'
+			);
+		});
+
 	it('fails a model that calls app code APP_CODE lists nothing for, and one APP_CODE lists that names none', () => {
 		const wake = small_wake();
 		assert.deepEqual(check_models([wake], MODULES, {}).failures, [
