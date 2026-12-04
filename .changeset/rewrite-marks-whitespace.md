@@ -11,3 +11,6 @@ An `og-h` a render writes as an id ogygia never writes (`00`, `0x0`, ` 1`) count
 A `match` test that throws on an element a stream chunk cuts says `rewrite_element_failed` with its reason in every build, not only the dev-time `rewrite_element_split`.
 Inside an svg `<foreignObject>` (and math's `<mi>`, `<mtext>` and the like) HTML rules are back: a tag closed on itself there stays open, as the browser keeps it, for `hold`, `holdContent`, `match` and the restore marks.
 With `holdContent`, a content mark after a tag the render closed on itself in HTML (`<div/>`) puts the content at its holder's start, not inside that tag.
+A render or `page` function that drops or spoils the mark of a restored element's child (`og-c="0.01"`, `<!--og-c 0.x t-->`) is said as `rewrite_marks_lost` (`rewrite_page_failed` for `page`) instead of quietly losing that child's restore.
+Inside `<svg>` or `<math>`, CDATA is read as text and `style`, `title` and `script` hold markup, as the browser reads them: a mark-like tag inside CDATA is no longer planned or restored, and one inside an svg `<style>` is.
+The settle step reads a render's output in one pass, a little faster than before on every page.
