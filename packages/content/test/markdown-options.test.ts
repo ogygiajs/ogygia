@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ogygiaPreprocess } from '../src/markdown/index.ts';
 import { highlight } from '../src/markdown/highlight.ts';
 
@@ -50,6 +50,44 @@ describe('a markdown option the config does not offer fails the build', () => {
 			code: 'content_markdown_option_unknown',
 			message: expect.stringContaining('`wrapperClass`')
 		});
+	});
+
+	it('a snake_case key in `highlight` names the camelCase one', () => {
+		for (const [key, camel] of [
+			['line_numbers', 'lineNumbers'],
+			['default_language', 'defaultLanguage'],
+			['on_unknown_language', 'onUnknownLanguage'],
+			['parse_meta', 'parseMeta']
+		])
+			refused(
+				{ highlight: { [key]: undefined } },
+				'content_markdown_option_unknown',
+				`markdown.highlight.${key} is not a markdown option. Write \`${camel}\``
+			);
+	});
+
+	it('a Shiki option in `highlight` fails as removed', () => {
+		refused(
+			{ highlight: { themes: {} } },
+			'content_highlight_option_removed',
+			'markdown.highlight.themes'
+		);
+	});
+
+	it('any other key in `highlight` is unknown, and the message lists its keys', () => {
+		refused({ highlight: { lineNumber: true } }, 'content_markdown_option_unknown', '`lineNumbers`');
+	});
+
+	it('the camelCase `highlight` keys reach mdsvex', async () => {
+		const parseMeta = vi.fn();
+		const numbered = await highlight('const x = 1;', 'js', {
+			highlight: { lineNumbers: true, parseMeta }
+		} as never);
+		expect(numbered).toContain('class="ln"');
+		expect(parseMeta).toHaveBeenCalled();
+		await expect(
+			highlight('x', 'no-such-language', { highlight: { onUnknownLanguage: 'throw' } } as never)
+		).rejects.toMatchObject({ code: 'content_markdown_compile_failed' });
 	});
 
 	it('every offered option is taken', () => {
