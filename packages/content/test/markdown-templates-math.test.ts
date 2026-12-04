@@ -52,9 +52,8 @@ describe("mdsvex's templates, passed through", () => {
 	});
 
 	it('the layout option fails the build, naming templates', async () => {
-		expect(() => ogygiaPreprocess({ layout: './L.svelte' } as MarkdownOptions)).toThrow(
-			/templates/
-		);
+		// @ts-expect-error -- layout is a removed option, passed to see it refused
+		expect(() => ogygiaPreprocess({ layout: './L.svelte' })).toThrow(/templates/);
 	});
 });
 

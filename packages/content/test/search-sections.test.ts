@@ -583,7 +583,7 @@ describe('search sections follow the parsed headings (#2281)', () => {
 });
 
 describe('a page the search index cannot read', () => {
-	const A: Heading[] = [{ depth: 2, id: 'a', text: 'A' } as Heading];
+	const A: Heading[] = [{ depth: 2, id: 'a', text: 'A' }];
 
 	const page_of = (text: string) => ({ source: async () => text, meta: { headings: A } });
 

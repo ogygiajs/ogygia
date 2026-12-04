@@ -52,15 +52,16 @@ const metadataOf = (
 
 describe('code dialect', () => {
 	it('an option mdsvex 1.x removed fails the build, naming it and what to use instead', () => {
-		for (const [options, name] of [
+		const removed: ReadonlyArray<readonly [object, string]> = [
 			[{ code: { transformers: [] } }, 'transformers'],
 			[{ themes: {} }, 'themes'],
 			[{ defaultColor: 'light' }, 'defaultColor'],
 			[{ remark: [] }, 'remark'],
 			[{ rehype: [] }, 'rehype'],
 			[{ layout: './L.svelte' }, 'layout']
-		] as const) {
-			expect(() => ogygiaPreprocess(options as never), name).toThrow(
+		];
+		for (const [options, name] of removed) {
+			expect(() => ogygiaPreprocess(options), name).toThrow(
 				expect.objectContaining({
 					code: 'content_markdown_option_removed',
 					message: expect.stringContaining(name)
@@ -71,7 +72,8 @@ describe('code dialect', () => {
 
 	it('highlight() refuses an option mdsvex 1.x removed, as the markdown config does', async () => {
 		const { highlight } = await import('../src/markdown/highlight.ts');
-		await expect(highlight('x', 'js', { themes: {} } as never)).rejects.toMatchObject({
+		// @ts-expect-error -- themes is a removed option, passed to see it refused
+		await expect(highlight('x', 'js', { themes: {} })).rejects.toMatchObject({
 			code: 'content_markdown_option_removed'
 		});
 	});

@@ -36,7 +36,8 @@ it('a twoslash object that is neither { svelte } nor a map of highlighters fails
 		{ typescript: true }
 	])
 		await expect(
-			highlight('const a = 1;', 'ts', { highlight: { twoslash: twoslash as never } }, 'twoslash')
+			// @ts-expect-error -- each is a twoslash value of the wrong shape, passed to see it refused
+			highlight('const a = 1;', 'ts', { highlight: { twoslash } }, 'twoslash')
 		).rejects.toMatchObject({
 			code: 'content_twoslash_invalid',
 			message: expect.stringContaining("highlight()'s highlight.twoslash is an object")
@@ -44,7 +45,8 @@ it('a twoslash object that is neither { svelte } nor a map of highlighters fails
 });
 
 it('a bad twoslash value fails when the markdown config is read, before any fence renders, naming markdown.highlight.twoslash', () => {
-	expect(() => ogygiaPreprocess({ highlight: { twoslash: { svelte: 'yes' } as never } })).toThrow(
+	// @ts-expect-error -- svelte takes a boolean, passed a string to see it refused
+	expect(() => ogygiaPreprocess({ highlight: { twoslash: { svelte: 'yes' } } })).toThrow(
 		expect.objectContaining({
 			code: 'content_twoslash_invalid',
 			message: expect.stringContaining('markdown.highlight.twoslash is an object')

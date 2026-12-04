@@ -5,7 +5,7 @@ import { render_snippet } from '../src/markdown/snippet.ts';
 import { HIGHLIGHT_SETTING_KEYS, mdsvex_names } from '../src/markdown/options.ts';
 
 const refused = (options: object, code: string, says: string) =>
-	expect(() => ogygiaPreprocess(options as never)).toThrow(
+	expect(() => ogygiaPreprocess(options)).toThrow(
 		expect.objectContaining({ code, message: expect.stringContaining(says) })
 	);
 
@@ -48,7 +48,8 @@ describe('a markdown option the config does not offer fails the build', () => {
 	});
 
 	it('highlight() refuses an unknown option, as the markdown config does', async () => {
-		await expect(highlight('x', 'js', { wrapper_class: false } as never)).rejects.toMatchObject({
+		// @ts-expect-error -- wrapper_class is the snake_case spelling, passed to see it refused
+		await expect(highlight('x', 'js', { wrapper_class: false })).rejects.toMatchObject({
 			code: 'content_markdown_option_unknown',
 			message: expect.stringContaining('`wrapperClass`')
 		});
@@ -56,21 +57,21 @@ describe('a markdown option the config does not offer fails the build', () => {
 
 	it('an og.code snippet refuses an option, as a markdown page does', async () => {
 		const at = { file: '/app/src/x.ts', line: 1, column: 0 };
-		await expect(
-			render_snippet({ heading_ids: true } as never, 'x', 'js', '', at)
-		).rejects.toMatchObject({
+		// @ts-expect-error -- heading_ids is the snake_case spelling, passed to see it refused
+		const snake = render_snippet({ heading_ids: true }, 'x', 'js', '', at);
+		await expect(snake).rejects.toMatchObject({
 			code: 'content_markdown_option_unknown',
 			message: expect.stringContaining('`headingIds`')
 		});
-		await expect(
-			render_snippet({ code: { cache_salt: 'x' } } as never, 'x', 'js', '', at)
-		).rejects.toMatchObject({
+		// @ts-expect-error -- cache_salt is the snake_case spelling, passed to see it refused
+		const nested = render_snippet({ code: { cache_salt: 'x' } }, 'x', 'js', '', at);
+		await expect(nested).rejects.toMatchObject({
 			code: 'content_markdown_option_unknown',
 			message: expect.stringContaining('`cacheSalt`')
 		});
-		await expect(render_snippet({ layout: {} } as never, 'x', 'js', '', at)).rejects.toMatchObject({
-			code: 'content_markdown_option_removed'
-		});
+		// @ts-expect-error -- layout is a removed option, passed to see it refused
+		const removed = render_snippet({ layout: {} }, 'x', 'js', '', at);
+		await expect(removed).rejects.toMatchObject({ code: 'content_markdown_option_removed' });
 	});
 
 	it('a snake_case key in `highlight` names the camelCase one', () => {
