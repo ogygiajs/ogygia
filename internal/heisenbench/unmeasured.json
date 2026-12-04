@@ -11789,10 +11789,6 @@
 			"reason": "one block from mdsvex's live highlighter (not cloneable) with its <pre> put through the override slot: two replaces over the block; the overrides tests and the page fuzz run it"
 		},
 		{
-			"id": "packages/content/src/markdown/highlight.ts > snippet_context > unknown_language",
-			"reason": "the one warning highlight() gives for a language with no grammar; the unknown language test runs it"
-		},
-		{
 			"id": "packages/content/src/markdown/highlight.ts > start_highlighter",
 			"reason": "once per config key: dynamic-imports mdsvex/highlight and its grammars, which Heisenbench refuses inside its measuring window (fs.realpathSync); the highlighter tests run it"
 		},
@@ -11835,10 +11831,6 @@
 		{
 			"id": "packages/content/src/markdown/highlight.ts > trustedFlights:0~3a724d > run",
 			"reason": "starts one highlighter per config key through start_highlighter, which Heisenbench cannot count (see start_highlighter)"
-		},
-		{
-			"id": "packages/content/src/site/search.ts > data_text > replace:1~8ef697",
-			"reason": "a data-only entry's display fields: one pass of regex replaces over a few short strings; build_docs's tests run it"
 		},
 		{
 			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > plugin_markup_text_missing > details",
@@ -12050,11 +12042,11 @@
 		},
 		{
 			"id": "packages/content/src/markdown/index.ts > sections_line",
-			"reason": "writes a page's sections to a file in the build cache (hidden state) and returns the line that imports them, once per page compile; the search-sections tests read both forms back"
+			"reason": "has wrote_sections write a page's sections to a file in the build cache (hidden state) and returns the line that imports them, or holds them inline, once per page compile; the search-sections tests read both forms back"
 		},
 		{
-			"id": "packages/content/src/markdown/index.ts > with_metadata > map:0~ea3f70",
-			"reason": "one field per frontmatter key, inside the compile's metadata splice (ogygiaPreprocess's markup step, not replayable); the frontmatter metadata tests run it"
+			"id": "packages/content/src/markdown/index.ts > wrote_sections",
+			"reason": "writes a page's sections to a file in the build cache (a file write, hidden state), once per page compile; the search-sections tests run it with a writable folder and a locked one"
 		},
 		{
 			"id": "packages/image/src/vite/markdown.ts > static_text > replace:1~289891",

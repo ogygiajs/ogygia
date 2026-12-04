@@ -16,6 +16,8 @@ import {
 import { __set_fence_cache_dir, type HighlightedBlock } from '../src/markdown/fence-cache.ts';
 import { text_ranges } from '../src/markdown/text-ranges.ts';
 import { strip_prose } from '../src/site/search-sections.ts';
+import { __heisenbench as markdown_index } from '../src/markdown/index.ts';
+import { __heisenbench as search } from '../src/site/search.ts';
 import type { Heading } from '../src/index.ts';
 
 const SIZE = 200;
@@ -227,4 +229,27 @@ bench(
 		setup: () => ({ page: sectioned(SIZE / 4), fresh: new Fresh() }),
 		scale: (ctx, k) => ({ page: sectioned((SIZE / 4) * k), fresh: ctx.fresh })
 	}
+);
+
+const FRONTMATTER = Object.fromEntries(
+	Array.from({ length: 12 }, (_, i) => [`key${i}`, `value ${i}`])
+);
+const FRONTED_PAGE = `<script context="module">export const metadata = ${JSON.stringify(FRONTMATTER)};</script>\n<p>a</p>`;
+
+bench('page metadata: a page with frontmatter gets one metadata export', () =>
+	markdown_index.with_metadata(FRONTED_PAGE, FRONTMATTER, FRONTMATTER, { key0: '"written"' })
+		.length);
+
+bench(
+	'search: the display text of a data-only entry, its code, links and marks taken out',
+	() =>
+		search.data_text(
+			'Run `a < b` in a [guide](/docs/guide), with ![a chart](/c.png) and **bold** `x<y` text.'
+		).length
+);
+
+bench(
+	'highlight(): a fence in a language with no grammar renders plain and warns',
+	async ({ fresh }) => (await highlight(fresh.of('let a = 1;'), 'no-such-language', {})).length,
+	{ setup: () => warmed({}, { fresh: new Fresh() }) }
 );
