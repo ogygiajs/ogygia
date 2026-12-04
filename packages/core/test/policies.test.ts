@@ -33,6 +33,12 @@ describe('named policies keep the old numbers', () => {
 		expect(waits(policies.region_fetch, 1)).toEqual([500 * 1, 500 * 2]);
 	});
 
+	it("a hole's fetch spreads its waits, so holes that failed together do not ask again together", () => {
+		const fastest = waits(policies.region_fetch, 1);
+		const slowest = waits(policies.region_fetch, 0);
+		for (const [i, wait] of slowest.entries()) expect(fastest[i]).toBeLessThan(wait);
+	});
+
 	it("a rate-limited hole: region_fetch's tries, each wait at most a minute (#959)", () => {
 		expect(policies.region_rate_limited.attempts).toBe(policies.region_fetch.attempts);
 		expect(waits(policies.region_rate_limited, 1)).toEqual([60_000, 60_000]);
