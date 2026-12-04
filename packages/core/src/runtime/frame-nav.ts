@@ -5,7 +5,7 @@ import { lru } from '@ogygia/machine';
 import { group_batches } from '../batches.ts';
 import { frameAddress } from '../frame.ts';
 import { stream } from '../policies.ts';
-import { is_idle, reserve, release, stamp, write } from './frame-store.ts';
+import { fail, is_idle, reserve, release, stamp, write } from './frame-store.ts';
 import { is_allowed_region_endpoint, vouch_region_answer } from './html-sink.ts';
 import { runtime_session } from './session.ts';
 import { emit as dt_emit } from '../events/bus.ts';
@@ -108,7 +108,9 @@ function sigOf(endpoint: string): string | null {
  * `visit`: the scope of the page whose holes these are (the page on screen by default; a navigation
  * hands the next page's, runtime/session.ts `PageVisit`). The batch is its: the visit ending stops
  * the request and lets go of its body. Every other end lets go of the body too (the end mark, a
- * stall, a refusal), and the holes it did not carry fetch on their own.
+ * stall, a refusal), and the holes it did not carry fetch on their own, but for a server error
+ * (a 5xx answer to the whole batch): that is each hole's own try failing, and they retry by their
+ * policy and the page's retry budget, not all at once on their own (#2371).
  *
  * `page`: the page the holes are for, sent as the request's referrer, which is how the server knows
  * the page a hole renders for (server/render-page.ts `page_url_of`). A navigation's batch leaves
@@ -203,6 +205,10 @@ export async function streamFrames(
 		if (!res.ok || !res.body) {
 			// oxlint-disable-next-line ogygia/no-silent-failures -- an answer not read: its cancel failing has nothing to stop
 			void res.body?.cancel().catch(() => {});
+			if (res.status >= 500) {
+				const error = new Error(`status ${res.status}`);
+				for (const a of reserved) fail(a, error);
+			}
 			return;
 		}
 
