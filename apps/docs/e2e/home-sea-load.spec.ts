@@ -70,7 +70,9 @@ for (const c of cases) {
 		await hear_downloads(page);
 		await page.goto(`${base}/`, { waitUntil: 'load', timeout: 60_000 });
 		const sea = new RegExp(`ocean-${c.shown}-\\d+`);
-		const asked = (await downloads(page)).find((d) => sea.test(d.name))?.start ?? Infinity;
+		const asked = Math.min(
+			...(await downloads(page)).filter((d) => sea.test(d.name)).map((d) => d.start)
+		);
 		const painted = await page.evaluate(
 			// oxlint-disable-next-line ogygia/downloads-heard -- a paint entry, not a download: the resource timeline's cap does not reach it
 			() => performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? -1

@@ -40,7 +40,22 @@
 		void Promise.allSettled(waits).then(show);
 		setTimeout(show, 4000);
 	});
+
+	const ask_early = ogygia.script(
+		(light: string, dark: string) => {
+			const forced = document.documentElement.getAttribute('data-theme');
+			const dark_on =
+				forced === 'dark' ||
+				(forced !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+			const i = new Image();
+			i.srcset = dark_on ? dark : light;
+		},
+		pair('ocean-light'),
+		pair('ocean-dark')
+	);
 </script>
+
+<svelte:head>{@html ask_early}</svelte:head>
 
 <div
 	class="isle"
