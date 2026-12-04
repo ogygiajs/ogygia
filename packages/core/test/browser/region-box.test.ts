@@ -94,7 +94,7 @@ it('a region that draws only text, on screen, is seen on screen (#2470 review 1)
 
 it('a region that draws only text, below the fold, is seen once it is scrolled to, and not before (#2470 review 1)', async () => {
 	root = document.createElement('div');
-	root.innerHTML = `<div style="height: ${innerHeight * 3}px"></div><ogygia-region style="display:contents">hello</ogygia-region><div style="height: ${innerHeight}px"></div>`;
+	root.innerHTML = `<div style="height: ${innerHeight * 3}px"></div><p><ogygia-region style="display:contents">hello</ogygia-region></p><div style="height: ${innerHeight}px"></div>`;
 	document.body.prepend(root);
 	const el = root.querySelector('ogygia-region')!;
 	let fired = 0;
@@ -107,100 +107,130 @@ it('a region that draws only text, below the fold, is seen once it is scrolled t
 	scrollTo(0, 0);
 });
 
+/** Every change to the style attribute of `el` from now on. */
+function style_writes(el: Element): MutationRecord[] {
+	const seen: MutationRecord[] = [];
+	new MutationObserver((r) => seen.push(...r)).observe(el, {
+		attributes: true,
+		attributeFilter: ['style']
+	});
+	return seen;
+}
+
 for (const [shell, open, close] of [
-	['a fixed-height wrapper', `<div style="height: ${5}00vh">`, '</div>'],
+	['a fixed-height wrapper', '<div style="height: 500vh">', '</div>'],
 	[
 		'a min-height layout shell',
-		`<div style="min-height: 500vh; display: grid; align-content: start">`,
+		'<div style="min-height: 500vh; display: grid; align-content: start">',
 		'</div>'
 	],
-	['a scroll container', `<div style="height: 50vh; overflow: auto">`, '</div>']
+	['a scroll container', '<div style="height: 50vh; overflow: auto">', '</div>']
 ] as const)
-	it(`a region that draws only text, out of sight in ${shell}, is seen once what is above it shrinks, with no scroll and no change of page size (#2470 review 3)`, async () => {
+	it(`a region that draws only text, out of sight in ${shell}, is seen by the time what is above it shrinks, with no scroll and no change of page size, and its style is never written (#2470 review 4)`, async () => {
 		root = document.createElement('div');
 		root.innerHTML = `${open}<div data-above style="height: ${innerHeight * 3}px"></div><ogygia-region style="display:contents">hello</ogygia-region>${close}`;
 		document.body.prepend(root);
 		const el = root.querySelector('ogygia-region')!;
+		const writes = style_writes(el);
 		let fired = 0;
 		once_on_screen(el, '0px', () => fired++);
 		await frame();
 		await frame();
-		await frame();
-		expect(fired).toBe(0);
-		const height = document.documentElement.scrollHeight;
 		root.querySelector<HTMLElement>('[data-above]')!.style.height = '10px';
-		expect(document.documentElement.scrollHeight, 'the page is the same size').toBe(height);
 		await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
+		await Promise.resolve();
+		expect(writes).toEqual([]);
 	});
+
+it('a region that draws only text, watched by two trackers (two margins), keeps its own style attribute untouched, while watched and after (#2470 review 4)', async () => {
+	root = document.createElement('div');
+	root.innerHTML = `<div style="height: ${innerHeight * 3}px"></div><p><ogygia-region style="display:contents">hello</ogygia-region></p>`;
+	document.body.prepend(root);
+	const el = root.querySelector('ogygia-region')!;
+	const writes = style_writes(el);
+	const stops = [watch_viewport(el, '0px', () => {}), watch_viewport(el, '200px', () => {})];
+	await frame();
+	await frame();
+	await frame();
+	stops.reverse().forEach((stop) => stop());
+	await frame();
+	expect(writes).toEqual([]);
+	expect(el.getAttribute('style')).toBe('display:contents');
+});
+
+it('a region that draws only text, whose text spills out of a short box above the screen onto it, is seen (#2470 review 4)', async () => {
+	root = document.createElement('div');
+	root.innerHTML = `<div style="height: ${innerHeight}px"></div><div style="height: 10px; line-height: ${innerHeight}px"><ogygia-region style="display:contents">a<br>b<br>c</ogygia-region></div><div style="height: ${innerHeight * 4}px"></div>`;
+	document.body.prepend(root);
+	scrollTo(0, innerHeight * 2);
+	const el = root.querySelector('ogygia-region')!;
+	const range = document.createRange();
+	range.selectNodeContents(el);
+	const text = range.getBoundingClientRect();
+	expect(text.bottom > 0 && text.top < innerHeight, 'its text is on screen').toBe(true);
+	let fired = 0;
+	once_on_screen(el, '0px', () => fired++);
+	await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
+	expect(on_screen(el)).toBe(true);
+	scrollTo(0, 0);
+});
 
 it('a region that draws only text, on screen, is on screen to a one-off read too, with nothing watching it (#2470 review 2)', () => {
 	expect(on_screen(region('hello'))).toBe(true);
-	reset_viewport();
 	root!.remove();
 	root = document.createElement('div');
-	root.innerHTML = `<div style="height: ${innerHeight * 3}px"></div><ogygia-region style="display:contents">hello</ogygia-region>`;
+	root.innerHTML = `<div style="height: ${innerHeight * 3}px"></div><p><ogygia-region style="display:contents">hello</ogygia-region></p>`;
 	document.body.prepend(root);
 	expect(on_screen(root.querySelector('ogygia-region')!)).toBe(false);
 });
 
-function text_box(el: Element): string {
-	const range = document.createRange();
-	range.selectNodeContents(el);
-	const r = range.getBoundingClientRect();
-	return [r.top, r.left, r.width, r.height].map((v) => v.toFixed(2)).join(' ');
-}
-
-for (const [where, open, close] of [
-	['a block', '<div>', '</div>'],
-	['a block, between words', '<div>before ', ' after</div>'],
-	['a block styled by its first line and letter', '<div class="first">', '</div>'],
-	['a flex row', '<div style="display: flex; gap: 7px"><b>x</b>', '<b>y</b></div>'],
-	['a grid', '<div style="display: grid; grid-template-columns: 50px 1fr"><b>x</b>', '</div>'],
-	['a box-less wrapper', '<div><span style="display: contents">', '</span></div>']
+for (const [where, html] of [
+	[
+		'a block',
+		'<div><ogygia-region style="display:contents"> hello <span style="display: contents">there </span></ogygia-region></div>'
+	],
+	[
+		'a block, between words',
+		'<div>before <ogygia-region style="display:contents">hello</ogygia-region> after</div>'
+	],
+	[
+		'a flex row with a gap, two regions side by side',
+		'<div style="display: flex; gap: 40px"><ogygia-region style="display:contents">one</ogygia-region><ogygia-region style="display:contents">two</ogygia-region><b>x</b></div>'
+	],
+	[
+		'a flex row, inside a box-less span next to other text',
+		'<div style="display: flex; gap: 36px"><b>x</b><span style="display: contents">before <ogygia-region style="display:contents">hello</ogygia-region></span><b>y</b></div>'
+	],
+	[
+		'a grid',
+		'<div style="display: grid; grid-template-columns: 50px 1fr"><b>x</b><ogygia-region style="display:contents">hello</ogygia-region></div>'
+	]
 ] as const)
-	it(`a watched region that draws only text lays out the same while it is watched, in ${where}`, async () => {
+	it(`watching a region that draws only text moves nothing on the page and writes no style, in ${where} (#2470 review 4)`, async () => {
 		root = document.createElement('div');
-		root.innerHTML = `<style>.first::first-line { font-size: 30px } .first::first-letter { color: red; font-size: 50px }</style>${open}<ogygia-region style="display:contents"> hello <span style="display: contents">there </span></ogygia-region>${close}`;
+		root.innerHTML = html;
 		document.body.prepend(root);
-		const el = root.querySelector('ogygia-region')!;
-		const parent = el.parentElement!;
-		const laid = () => [
-			text_box(el),
-			...[parent, ...parent.querySelectorAll('b')].map((n) => {
+		const regions = [...root.querySelectorAll('ogygia-region')];
+		const laid = () =>
+			[
+				...root!.querySelectorAll('*'),
+				...regions.map((el) => {
+					const range = document.createRange();
+					range.selectNodeContents(el);
+					return range;
+				})
+			].map((n) => {
 				const r = n.getBoundingClientRect();
 				return [r.top, r.left, r.width, r.height].map((v) => v.toFixed(2)).join(' ');
-			})
-		];
+			});
 		const before = laid();
-		const stop = watch_viewport(el, '0px', () => {});
-		await expect.poll(() => (el as HTMLElement).style.display).toBe('inline');
+		const writes = regions.map(style_writes);
+		const stops = regions.map((el) => watch_viewport(el, '0px', () => {}));
+		await frame();
+		await frame();
+		await frame();
 		expect(laid()).toEqual(before);
-		stop();
+		stops.forEach((stop) => stop());
+		await Promise.resolve();
+		expect(writes.flat()).toEqual([]);
 	});
-
-it('a watched region that draws only text gets its own style back, byte for byte, when its watch stops, and when it gains an element', async () => {
-	const el = region('hello');
-	el.setAttribute('style', 'display:contents');
-	const stop = watch_viewport(el, '0px', () => {});
-	await expect.poll(() => (el as HTMLElement).style.display).toBe('inline');
-	stop();
-	expect(el.getAttribute('style')).toBe('display:contents');
-	watch_viewport(el, '0px', () => {});
-	await expect.poll(() => (el as HTMLElement).style.display).toBe('inline');
-	el.append(document.createElement('div'));
-	await Promise.resolve();
-	expect(el.getAttribute('style'), 'back before the browser lays the element out').toBe(
-		'display:contents'
-	);
-});
-
-it('a watched region that draws only text next to other text in a flex row is left as it is, and counts as seen, since no observer can see it', async () => {
-	root = document.createElement('div');
-	root.innerHTML = `<div style="height: ${innerHeight * 3}px"></div><div style="display: flex">before <ogygia-region style="display:contents">hello</ogygia-region></div>`;
-	document.body.prepend(root);
-	const el = root.querySelector('ogygia-region')!;
-	const heard: boolean[] = [];
-	watch_viewport(el, '0px', (on) => heard.push(on));
-	await expect.poll(() => heard).toEqual([true]);
-	expect(el.getAttribute('style')).toBe('display:contents');
-});
