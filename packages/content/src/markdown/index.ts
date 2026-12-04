@@ -233,11 +233,21 @@ function sections_file(doc_key: string): string | null {
 	return dir === null ? null : `${dir}/${doc_key}.json`;
 }
 
-function sections_line(page: string, doc_key: string, sections: PageSection[]): string {
-	const file = sections_file(doc_key);
-	if (file === null)
+function wrote_sections(file: string, sections: PageSection[]): boolean {
+	const tmp = `${file}.${process.pid}.tmp`;
+	try {
+		fs.writeFileSync(tmp, JSON.stringify(sections));
+		fs.renameSync(tmp, file);
+		return true;
+		// oxlint-disable-next-line ogygia/no-silent-failures -- a sections file the cache cannot write is not imported: the page module holds its sections inline
+	} catch {
+		return false;
+	}
+}
+
+function sections_line(page: string, file: string | null, sections: PageSection[]): string {
+	if (file === null || !wrote_sections(file, sections))
 		return `export const __ogygia_sections = () => Promise.resolve(${script_json(sections, true)});`;
-	page_sections.set(doc_key, sections);
 	let spec = file;
 	if (isAbsolute(page)) {
 		spec = relative(dirname(page), file).replace(BACKSLASH_G, '/');
@@ -532,7 +542,7 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 			const lines: string[] = [];
 			const src = source_line(filename);
 			if (src) lines.push(src);
-			lines.push(sections_line(path, doc_key, sections));
+			lines.push(sections_line(path, kept_sections, sections));
 			lines.push(`export const __ogygia_css = ${JSON.stringify(content_css_key(path))};`);
 			lines.push(...extra);
 			if (

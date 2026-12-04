@@ -386,6 +386,12 @@
 			"name": "a math renderer that does not load fails the page coded, and the next compile loads it again"
 		},
 		{
+			"site": "packages/content/src/markdown/index.ts > wrote_sections > catch:0",
+			"reason": "a sections file the build cache cannot write is caught, and the page module holds its sections inline rather than importing a file that is not there",
+			"test": "packages/content/test/search-sections.test.ts",
+			"name": "a sections file the build cache cannot write leaves the sections inline, never an import of a file that is not there"
+		},
+		{
 			"site": "packages/content/src/site/search-sections.ts > parsed_sections > catch:0",
 			"reason": "a source's page mdsvex refuses is caught where the search index parses it, never a partial read",
 			"test": "packages/content/test/search-sections.test.ts",
