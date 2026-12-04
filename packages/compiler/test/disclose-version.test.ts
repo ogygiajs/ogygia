@@ -70,7 +70,11 @@ test("a Kit page's app writes its version to a Set of the window's own, never to
 		.split('\n')
 		.filter((l) => l.includes('__ogygia'))
 		.join('\n');
-	const disclose = runInThisContext(`(function (globalThis) {\n${line}\n})`) as (page: Own) => void;
+	const disclose = runInThisContext(dedent`
+		(function (globalThis) {
+			${line}
+		})
+	`) as (page: Own) => void;
 	const inherited = new Set(['0.8.12']);
 	const page = Object.create({ __ogygia: { v: inherited } }) as Own;
 	disclose(page);
