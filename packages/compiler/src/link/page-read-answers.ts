@@ -18,7 +18,8 @@ export interface PageReadCx {
 	/** Does some code of the module reach the output (a rendered length above zero in some chunk)?
 	 *  A module the output dropped (a barrel's re-export nothing uses) runs none of its reads. */
 	rendered(id: string): boolean;
-	/** The seed-shaping plugin's answers (`datashake()`); null when none is listed. */
+	/** The seed-shaping plugin's answers (`datashake()`); null when none is listed, and then the
+	 *  import graph alone answers. */
 	readonly page_reads: Pick<PageReadsSink, 'keys' | 'route' | 'none' | 'why'> | null;
 }
 
@@ -37,51 +38,53 @@ const clean = (id: string) => id.split('?')[0].split('\\').join('/');
 
 /**
  * Each server region's answer, walking its component's static and dynamic imports breadth first, so
- * the chain a reader is named by is a shortest one. Null without a seed-shaping plugin: every
- * region then looks its page up.
+ * the chain a reader is named by is a shortest one. Without a seed-shaping plugin, a module that
+ * imports Kit's page modules reads its page, whatever it takes from them.
  *
  * A module the output dropped reads nothing when its reads were pinned (keys, `page.params`,
  * `page.route`): they sit in its own code, which never runs. An `'unknown'` module still reads
  * there, since the page may leave it by a re-export that has no code of its own.
  */
-export function page_read_answers(cx: PageReadCx): PageReadAnswers | null {
+export function page_read_answers(cx: PageReadCx): PageReadAnswers {
 	const page_reads = cx.page_reads;
-	if (!page_reads) return null;
 	const imports_kit_page = (ids: readonly string[]) =>
 		ids.some((d) => KIT_PAGE_MODULE_RE.test(clean(d)));
+	const unread = page_reads
+		? 'it imports $app/state or $app/stores, and seed shaping never read it'
+		: 'it imports $app/state or $app/stores, and no seed-shaping plugin (datashake()) is listed to read what it takes';
 	const reads_itself = (
 		id: string,
 		info: GraphInfo
 	): { why: string; line: number | null } | null => {
 		const c = clean(id);
-		const k = page_reads.keys(c);
-		if (k !== null) {
+		if (page_reads) {
+			const k = page_reads.keys(c);
 			if (k === 'unknown')
 				return (
 					page_reads.why(c) ?? { why: 'its reads of the page could not be pinned', line: null }
 				);
-			if (!cx.rendered(id)) return null;
-			if (k.size > 0)
-				return {
-					why: `it reads page.data.${[...k].sort().join(', page.data.')}`,
-					line: null
-				};
-			if (page_reads.route(c))
-				return {
-					why: 'it reads page.params or page.route (or hands the page to a helper that may)',
-					line: null
-				};
-			return null;
+			if (k !== null) {
+				if (!cx.rendered(id)) return null;
+				if (k.size > 0)
+					return {
+						why: `it reads page.data.${[...k].sort().join(', page.data.')}`,
+						line: null
+					};
+				if (page_reads.route(c))
+					return {
+						why: 'it reads page.params or page.route (or hands the page to a helper that may)',
+						line: null
+					};
+				return null;
+			}
+			if (page_reads.none(c)) return null;
 		}
-		if (page_reads.none(c) || KIT_PAGE_MODULE_RE.test(c)) return null;
+		if (KIT_PAGE_MODULE_RE.test(c)) return null;
 		if (
 			info &&
 			(imports_kit_page(info.importedIds) || imports_kit_page(info.dynamicallyImportedIds))
 		)
-			return {
-				why: 'it imports $app/state or $app/stores, and seed shaping never read it',
-				line: null
-			};
+			return { why: unread, line: null };
 		return null;
 	};
 	const ids_by_path = new Map<string, string[]>();

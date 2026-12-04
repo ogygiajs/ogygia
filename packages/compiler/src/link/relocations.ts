@@ -60,7 +60,7 @@ export interface RelocateCx extends PageReadCx {
 	/** The file of the chunk a module is the facade of (its own chunk), if it has one. */
 	facade_file(id: string): string | undefined;
 	/** Hands on the server regions' page-read answers once they are made, for the build report. */
-	note_page_reads(answers: PageReadAnswers | null): void;
+	note_page_reads(answers: PageReadAnswers): void;
 	/** The URL of the runtime the server leg's pages load, named from everything it compiled. */
 	runtime_url(): string;
 }
@@ -90,7 +90,6 @@ const PAGE_DATA_READS: Relocation = {
 	value(cx) {
 		const answers = page_read_answers(cx);
 		cx.note_page_reads(answers);
-		if (!answers) return () => 'null';
 		const out: Record<string, boolean> = {};
 		for (const [iid, cause] of answers) out[iid] = cause !== null;
 		const json = JSON.stringify(out);

@@ -1179,6 +1179,18 @@ export const BUILD_REPORTS = {
 			reads the page. Read only the keys you need there, or move the read out of the module
 			the region imports, and the region stops looking its page up.
 		`
+	},
+	page_reads_by_import: {
+		text: (a: { regions: number }): string =>
+			`page lookups: no seed-shaping plugin is listed, so each of ${a.regions} server region${a.regions === 1 ? '' : 's'} reads its page when its tree imports $app/state or $app/stores, whatever it takes from them`,
+		details: (): string => prose`
+			A region rendered in its own request looks its page up first when its code may read
+			\`page.data\`, \`page.params\` or \`page.route\`. Without a seed-shaping plugin, the build
+			cannot see what a module takes from Kit's page modules, so any module that imports
+			\`$app/state\` or \`$app/stores\` counts as a reader, even one that only reads
+			\`navigating\`. List \`datashake()\` beside \`ogygia()\` and the build reads each module
+			for what it takes. Said once per build.
+		`
 	}
 };
 

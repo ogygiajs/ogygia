@@ -28,7 +28,7 @@ export interface BuildLeg {
 	/** Each relocation's patches in this leg's chunks, by name (link/relocations.ts). */
 	readonly relocated: Map<string, number>;
 	/** A server leg's answers to "which regions read their page", once its chunks are finished
-	 *  (link/page-read-answers.ts); null until then, or without a seed-shaping plugin. */
+	 *  (link/page-read-answers.ts); null until then. */
 	page_reads: PageReadAnswers | null;
 }
 

@@ -1070,7 +1070,11 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 				for (const r of unpatched(leg.server, chunks))
 					warn('relocation_unpatched', { name: r.name, leg: leg.name });
 				if (leg.server) {
-					if (leg.page_reads?.size) console.log(page_read_report(leg.page_reads, root));
+					if (leg.page_reads?.size) {
+						if (!page_reads)
+							console.log(line('page_reads_by_import', { regions: leg.page_reads.size }));
+						console.log(page_read_report(leg.page_reads, root));
+					}
 					await shake_server_bundle(bundle as unknown as ShakeBundle, await bundler_reshake());
 					return;
 				}
