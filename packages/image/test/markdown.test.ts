@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { beforeAll, describe, expect, test } from 'vitest';
-import { compile, type ParsePlugin } from 'mdsvex/compile';
+import { compile } from 'mdsvex/compile';
 import { dedent } from '@ogygia/core/plugin/utils';
 import { EXTENSION_API, markdown_extension } from '../src/vite/markdown.ts';
 import { image } from '../src/vite/index.ts';
@@ -43,7 +43,7 @@ function render(
 	const out = compile(md, {
 		filename,
 		highlight: false,
-		parse_plugins: b.parse as unknown as ParsePlugin[]
+		parse_plugins: [...b.parse]
 	});
 	const done = b.finish(out.code, filename, out.metadata ?? {});
 	return { body: done.code, lines: done.lines, files: done.files, metadata: done.metadata };

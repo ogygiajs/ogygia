@@ -106,11 +106,11 @@ describe('a markdown option the config does not offer fails the build', () => {
 		const parseMeta = vi.fn();
 		const numbered = await highlight('const x = 1;', 'js', {
 			highlight: { lineNumbers: true, parseMeta }
-		} as never);
+		});
 		expect(numbered).toContain('class="ln"');
 		expect(parseMeta).toHaveBeenCalled();
 		await expect(
-			highlight('x', 'no-such-language', { highlight: { onUnknownLanguage: 'throw' } } as never)
+			highlight('x', 'no-such-language', { highlight: { onUnknownLanguage: 'throw' } })
 		).rejects.toMatchObject({ code: 'content_markdown_compile_failed' });
 	});
 

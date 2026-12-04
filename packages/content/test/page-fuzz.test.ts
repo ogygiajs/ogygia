@@ -14,7 +14,11 @@ import { fc } from '@ogygia/config/sim';
 import { dedent } from '@ogygia/core/plugin/utils';
 import { __set_build_cache_root } from '@ogygia/compiler';
 import { markup_text } from '@ogygia/core/internal/instruments';
-import { ogygiaPreprocess, type MarkdownOptions } from '../src/markdown/index.ts';
+import {
+	ogygiaPreprocess,
+	type MarkdownOptions,
+	type VariantGenerator
+} from '../src/markdown/index.ts';
 import { __set_fence_cache_dir } from '../src/markdown/fence-cache.ts';
 import { sections_of } from './_sections.ts';
 
@@ -145,9 +149,9 @@ const page = fc.array(block, { minLength: 1, maxLength: 8 }).map((bs) => ({
 	grouped: bs.some((b) => b.md.startsWith('::: code-group') || b.md.startsWith('::: tabs'))
 }));
 
-const casing = {
+const casing: VariantGenerator = {
 	pref: { name: 'case', values: ['lower', 'upper'], default: 'lower' },
-	generate: (f: { lang: string; source: string }) =>
+	generate: (f) =>
 		f.lang === 'bash'
 			? [
 					{ label: 'lower', value: 'lower', fence: f },
@@ -168,7 +172,7 @@ const options: fc.Arbitrary<MarkdownOptions> = fc.record(
 		wrapperClass: fc.constantFrom<MarkdownOptions['wrapperClass']>(false, 'og-wrap'),
 		region: fc.boolean(),
 		code: fc.constantFrom<MarkdownOptions['code']>(undefined, {
-			variants: [casing as never]
+			variants: [casing]
 		})
 	},
 	{ requiredKeys: [] }

@@ -136,7 +136,7 @@ bench('twoslash map: { svelte: true } is not a map, and a mixed object is refuse
 	check_twoslash({ svelte: true });
 	let n = is_map({ svelte: true }) ? 1 : 0;
 	try {
-		check_twoslash({ svelte: true, typescript: fake } as never);
+		check_twoslash({ svelte: true, typescript: fake });
 	} catch (e) {
 		n += message_length(e);
 	}
