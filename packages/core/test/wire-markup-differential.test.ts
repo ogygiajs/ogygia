@@ -6,6 +6,7 @@
 import { expect, it } from 'vitest';
 import {
 	elements,
+	fc,
 	fuzz,
 	html_arb,
 	markup_tokens_of,
@@ -130,31 +131,50 @@ it('inside svg or math, CDATA is text and style, title and script hold markup; H
 		'<svg><foreignObject></svg><style><b></style>',
 		'<svg><foreignObject><div></svg><style><b></style></div></foreignObject><style><i></style>',
 		'<svg><p><style><b></style>',
+		'<svg><foreignObject><b></foreignObject><script><g></g></script></svg>',
+		'<svg><title><b></title><script><g></g></script></svg>',
 		'<svg><g></p><style><b></style>',
 		'<![CDATA[ a > <b> ]]>'
 	])
 		cuts_like_the_browser(html);
 });
 
-const FOREIGN = html_arb({
-	tags: [
-		'svg',
-		'math',
-		'foreignObject',
-		'mi',
-		'g',
-		'style',
-		'title',
-		'script',
-		'textarea',
-		'div',
-		'p',
-		'b'
-	],
-	attrs: ['name', 'data-x'],
-	values: ['a'],
-	texts: ['<![CDATA[ a > <b> ]]>', '<meta name="x">', '</svg>', '</foreignObject>']
-});
+/** Pages with svg and math in them, each closed by its own end tag: HTML raw-text elements whose
+ *  text looks like tags, foreign style, title and script holding markup, CDATA, integration points
+ *  and the HTML tags that break out of foreign content. */
+const FOREIGN = fc.letrec<{ html: string; foreign: string }>((tie) => {
+	const kids = (of: 'html' | 'foreign') =>
+		fc.array(tie(of), { maxLength: 3 }).map((k) => k.join(''));
+	// (a CDATA's markup is closed: where HTML rules read it, it is a comment up to the first `>` and
+	// what follows is markup, and an element left open there is the left-out end tag family)
+	const cdata = '<![CDATA[ a > <b></b> ]]>';
+	const looks = fc.constantFrom('<b>x</b>', cdata, '</svg>', 'a &lt; b');
+	return {
+		html: fc.oneof(
+			{ maxDepth: 4 },
+			fc.constantFrom('t', '<br>', cdata),
+			fc
+				.tuple(fc.constantFrom('style', 'title', 'textarea', 'script'), looks)
+				.map(([n, text]) => `<${n}>${text}</${n}>`),
+			fc
+				.tuple(fc.constantFrom('div', 'b', 'span'), kids('html'))
+				.map(([n, k]) => `<${n}>${k}</${n}>`),
+			fc
+				.tuple(fc.constantFrom('svg', 'math', 'SVG'), kids('foreign'))
+				.map(([n, k]) => `<${n}>${k}</${n.toLowerCase()}>`)
+		),
+		foreign: fc.oneof(
+			{ maxDepth: 4 },
+			fc.constantFrom('t', '<path/>', '<g/>', cdata, '<p>x</p>', '<br>'),
+			fc
+				.tuple(fc.constantFrom('g', 'style', 'title', 'script', 'textarea', 'mo'), kids('foreign'))
+				.map(([n, k]) => `<${n}>${k}</${n}>`),
+			fc
+				.tuple(fc.constantFrom('foreignObject', 'desc', 'mi', 'mtext'), kids('html'))
+				.map(([n, k]) => `<${n}>${k}</${n}>`)
+		)
+	};
+}).html;
 
 it('markup_tokens cuts svg and math, their integration points and CDATA where the browser does', () => {
 	fuzz(FOREIGN, cuts_like_the_browser, { runs: 500 });

@@ -30,8 +30,7 @@ export interface FoundTag {
 // read, so a `>` inside one does not end it), and start tags, after which a raw-text element's text
 // (script with its `<!--` escapes, style, textarea, title, xmp, iframe, noembed, noframes, noscript;
 // plaintext to the end) holds no tag. Every reader below is a view over it. Pinned against parse5 by
-// test/wire-markup-differential.test.ts. (Foreign content is not modelled: an `<svg>`'s `<style>`
-// is read as raw text, as in HTML.)
+// test/wire-markup-differential.test.ts.
 
 /** HTML's whitespace inside a tag: tab, LF, FF, CR, space (NaN, past the end, is not). */
 function is_space(c: number): boolean {
@@ -302,7 +301,13 @@ const TOKEN = {
  *  none comes. Comments and bogus comments are stepped over, or read as a token when `comments`.
  *  A start tag's attributes go to `sink` as they are read (before the tag is known to end: when the
  *  input ends inside it, step is false). */
-function step(html: string, i: number, sink: AttrSink | null, comments = false): boolean {
+function step(
+	html: string,
+	i: number,
+	sink: AttrSink | null,
+	comments = false,
+	cdata = false
+): boolean {
 	const n = html.length;
 	while (i < n) {
 		const lt = html.indexOf('<', i);
@@ -351,6 +356,12 @@ function step(html: string, i: number, sink: AttrSink | null, comments = false):
 			}
 			if (comments) return comment_token(lt, end);
 			i = end;
+			continue;
+		}
+		if (cdata && c === 33 && html.startsWith('[CDATA[', lt + 2)) {
+			const close = html.indexOf(']]>', lt + 9);
+			if (close === -1) return false;
+			i = close + 3;
 			continue;
 		}
 		if (c === 33 /* ! */ || c === 63 /* ? */) {
@@ -735,6 +746,179 @@ export function markup_tokens(
 	while (at.next()) visit(at.kind, at.start, at.end, at.ne);
 }
 
+/** Which rules a tag is read by: `false` for HTML, else the foreign space it sits in (svg or math),
+ *  where `/>` closes a tag, CDATA is text, and a `style`, `title` or `script` holds markup. */
+export type Space = false | 'svg' | 'math';
+
+const SVG_HTML_POINTS: ReadonlySet<string> = new Set(['foreignobject', 'desc', 'title']);
+const MATH_TEXT_POINTS: ReadonlySet<string> = new Set(['mi', 'mo', 'mn', 'ms', 'mtext']);
+const HTML_VOID: ReadonlySet<string> = new Set([
+	'area',
+	'base',
+	'br',
+	'col',
+	'embed',
+	'hr',
+	'img',
+	'input',
+	'link',
+	'meta',
+	'source',
+	'track',
+	'wbr',
+	'param',
+	'keygen',
+	'frame'
+]);
+/** The HTML start tags that end svg or math where they appear inside it (`<svg><p>`). */
+const BREAKS_OUT: ReadonlySet<string> = new Set([
+	'b',
+	'big',
+	'blockquote',
+	'body',
+	'br',
+	'center',
+	'code',
+	'dd',
+	'div',
+	'dl',
+	'dt',
+	'em',
+	'embed',
+	'h1',
+	'h2',
+	'h3',
+	'h4',
+	'h5',
+	'h6',
+	'head',
+	'hr',
+	'i',
+	'img',
+	'li',
+	'listing',
+	'menu',
+	'meta',
+	'nobr',
+	'ol',
+	'p',
+	'pre',
+	'ruby',
+	's',
+	'small',
+	'span',
+	'strong',
+	'strike',
+	'sub',
+	'sup',
+	'table',
+	'tt',
+	'u',
+	'ul',
+	'var'
+]);
+
+/** The space of an element named `name` (lower case) whose parent is `parent`: an element inside
+ *  svg or math stays in its parent's space whatever its name (an `<svg>`'s `<math>` is an svg
+ *  element; a math `annotation-xml`'s `<svg>` opens svg), except inside an HTML integration point
+ *  (svg's `foreignObject`, `desc` and `title`; math's `mi`, `mo`, `mn`, `ms` and `mtext`, `mglyph`
+ *  and `malignmark` aside), where HTML rules are back and `<svg>` or `<math>` opens its own. */
+export function space_of(
+	name: string,
+	parent: { readonly name: string; readonly foreign: Space } | undefined
+): Space {
+	const p = parent?.foreign;
+	if (p === 'svg' && !SVG_HTML_POINTS.has(parent!.name)) return 'svg';
+	if (p === 'math') {
+		if (parent!.name === 'annotation-xml' && name === 'svg') return 'svg';
+		if (!MATH_TEXT_POINTS.has(parent!.name)) return 'math';
+		if (name === 'mglyph' || name === 'malignmark') return 'math';
+	}
+	return name === 'svg' || name === 'math' ? name : false;
+}
+
+interface ForeignFrame {
+	name: string;
+	foreign: Space;
+	/** the HTML elements open inside it, when it is an integration point (innermost last) */
+	html: string[];
+}
+
+/** The svg and math elements open where a walk is, innermost last, and the HTML elements open inside
+ *  each integration point: the parser's view of foreign content, for a reader that keeps no stack of
+ *  every element. */
+export class ForeignStack {
+	readonly #open: ForeignFrame[] = [];
+
+	/** A start tag (`name` in lower case): its space, kept open unless it closed itself. An HTML tag
+	 *  that breaks out of svg or math closes what it breaks out of first. */
+	open(name: string, self: boolean): Space {
+		const open = this.#open;
+		if (BREAKS_OUT.has(name) && this.inside) this.#break_out();
+		const top = open[open.length - 1];
+		const s = space_of(name, top);
+		if (s) {
+			if (!self) open.push({ name, foreign: s, html: [] });
+		} else if (top !== undefined && !HTML_VOID.has(name)) top.html.push(name);
+		return s;
+	}
+
+	/** An end tag (`name` in lower case): the space of the foreign element it closed (and what that
+	 *  held), or `false` when it closed none (an HTML element's end tag, or one the parser ignores). */
+	close(name: string): Space {
+		const open = this.#open;
+		if ((name === 'p' || name === 'br') && this.inside) this.#break_out();
+		for (let i = open.length - 1; i >= 0; i--) {
+			const f = open[i];
+			if (f.html.length) {
+				const j = f.html.lastIndexOf(name);
+				if (j !== -1) {
+					f.html.length = j;
+					return false;
+				}
+				// @why parse5 matches end tags to elements by tag id across namespaces, and an adjusted svg `foreignObject` has none (test: wire-markup-differential.test.ts › inside svg or math, CDATA is text and style, title and script hold markup; HTML rules are back in foreignObject and mi, and after a tag that breaks out)
+				if (f.name !== name || name === 'foreignobject') return false;
+			}
+			if (f.name === name) {
+				open.length = i;
+				return f.foreign;
+			}
+		}
+		return false;
+	}
+
+	/** Some svg or math element is open. */
+	get open_any(): boolean {
+		return this.#open.length > 0;
+	}
+
+	/** Tags here are read by svg or math rules (not inside an integration point). */
+	get inside(): boolean {
+		return this.here !== false;
+	}
+
+	/** The space tags here are read in: the innermost open element's, or `false` (HTML) inside an
+	 *  integration point or outside svg and math. */
+	get here(): Space {
+		const top = this.#open[this.#open.length - 1];
+		return top === undefined || space_of('', top) === false ? false : top.foreign;
+	}
+
+	#break_out(): void {
+		const open = this.#open;
+		while (open.length && space_of('', open[open.length - 1]) !== false) open.pop();
+	}
+}
+
+/** A cursor piece's space, by its number in the piece queue. */
+const SPACES: readonly Space[] = [false, 'svg', 'math'];
+
+/** Is `html[ns, ne)` `svg` or `math`, in any case? */
+function opens_foreign(html: string, ns: number, ne: number): boolean {
+	const n = ne - ns;
+	return (n === 3 && name_is(html, ns, ne, 'svg')) || (n === 4 && name_is(html, ns, ne, 'math'));
+}
+
 /**
  * `markup_tokens` pulled one piece at a time, for a reader that keeps its own state between pieces
  * (reshape's lexer): ONE cursor whose fields each `next()` rewrites (a document is tens of thousands
@@ -747,13 +931,20 @@ export class MarkupCursor {
 	end = 0;
 	ne = 0;
 	raw = false;
+	/** A tag's space: for a start tag, the one it opens in; for an end tag, the space of the svg or
+	 *  math element it closed, or the one it was read in (`false`: HTML). */
+	space: Space = false;
 	readonly #html: string;
 	#i = 0;
-	/** the pieces one step read, not yet handed out: kind, start, end, ne, raw (up to three) */
+	/** the pieces one step read, not yet handed out: kind, start, end, ne, raw, space (up to three) */
 	readonly #queue: number[] = [];
 	#at = 0;
-	constructor(html: string) {
+	#foreign: ForeignStack | null;
+	/** `foreign`: the svg and math elements open where `html` starts (a chunk's, read on from the last
+	 *  one), updated as the walk goes. */
+	constructor(html: string, foreign: ForeignStack | null = null) {
 		this.#html = html;
+		this.#foreign = foreign;
 	}
 
 	next(): boolean {
@@ -765,19 +956,28 @@ export class MarkupCursor {
 			const n = html.length;
 			const i = this.#i;
 			if (i >= n) return false;
-			if (!step(html, i, null, true)) {
+			let f = this.#foreign;
+			if (!step(html, i, null, true, f !== null && f.inside)) {
 				// (past where the HTML ends inside a tag or comment: the rest is one text piece)
-				q.push(0, i, n, i, 0);
+				q.push(0, i, n, i, 0, 0);
 				this.#i = n;
 			} else {
 				const kind = TOKEN.kind;
 				const lt = TOKEN.lt;
 				const end = TOKEN.end;
-				let next = kind === 1 ? after_start(html) : end;
+				let space: Space = false;
+				if (kind === 1 && ((f !== null && f.open_any) || opens_foreign(html, TOKEN.ns, TOKEN.ne))) {
+					f ??= this.#foreign = new ForeignStack();
+					space = f.open(name_of(html, TOKEN.ns, TOKEN.ne), html.charCodeAt(end - 2) === 47);
+				} else if (kind === 2 && f !== null && f.open_any) {
+					const here = f.here;
+					space = f.close(name_of(html, TOKEN.ns, TOKEN.ne)) || here;
+				}
+				let next = kind === 1 && space === false ? after_start(html) : end;
 				if (next === -1) next = n;
-				if (lt > i) q.push(0, i, lt, i, 0);
-				q.push(kind, lt, end, TOKEN.ne, 0);
-				if (next > end) q.push(0, end, next, end, 1);
+				if (lt > i) q.push(0, i, lt, i, 0, 0);
+				q.push(kind, lt, end, TOKEN.ne, 0, SPACES.indexOf(space));
+				if (next > end) q.push(0, end, next, end, 1, 0);
 				this.#i = next;
 			}
 		}
@@ -787,7 +987,8 @@ export class MarkupCursor {
 		this.end = q[k + 2];
 		this.ne = q[k + 3];
 		this.raw = q[k + 4] === 1;
-		this.#at = k + 5;
+		this.space = SPACES[q[k + 5]];
+		this.#at = k + 6;
 		return true;
 	}
 }
