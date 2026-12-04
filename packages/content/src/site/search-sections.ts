@@ -1,7 +1,7 @@
 import type { Heading } from '../index.ts';
 import { OgygiaError } from '../messages/runtime.ts';
 import { page_parse } from '../markdown/page-parse.ts';
-import { error_at } from '../markdown/text-ranges.ts';
+import { error_at_or_start } from '../markdown/error-at.ts';
 import {
 	compiled_sections,
 	fold_sections,
@@ -23,7 +23,7 @@ async function parsed_sections(source: () => Promise<string>, page: string | nul
 	} catch (e) {
 		throw new OgygiaError('content_search_page_refused', {
 			page,
-			line: error_at(e).line,
+			line: error_at_or_start(e).line,
 			message: e instanceof Error ? e.message : String(e)
 		});
 	}

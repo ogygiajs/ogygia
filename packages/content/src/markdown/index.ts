@@ -31,7 +31,7 @@ import { RegionStore } from '../region-store.ts';
 import { transform_containers } from './containers.ts';
 import { transform_tabs } from './tabs.ts';
 import { is_mapping, parse_yaml } from './frontmatter.ts';
-import { error_at } from './text-ranges.ts';
+import { error_at_or_start } from './error-at.ts';
 import { module_script, try_region_emit } from './region-emit.ts';
 import { app_identity, cache_identity } from './cache-identity.ts';
 import { markdown_extensions, type MarkdownExtension } from './extensions.ts';
@@ -463,7 +463,7 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 				if (e instanceof OgygiaError) throw e;
 				throw new OgygiaError('content_markdown_compile_failed', {
 					file: path,
-					...error_at(e),
+					...error_at_or_start(e),
 					message: e instanceof Error ? e.message : String(e)
 				});
 			}
