@@ -1,5 +1,6 @@
 import { machine, type Machine } from '@ogygia/machine';
 import { BuildWaits } from './build-waits.ts';
+import type { KitModules, PageReadAnswers } from './link/page-read-answers.ts';
 
 type LegStates = { open: {}; closed: {} };
 const LEG_STEPS = { open: ['closed'], closed: [] } as const;
@@ -27,6 +28,12 @@ export interface BuildLeg {
 	readonly late_server_regions: Map<string, string>;
 	/** Each relocation's patches in this leg's chunks, by name (link/relocations.ts). */
 	readonly relocated: Map<string, number>;
+	/** A server leg's answers to "which regions read their page", once its chunks are finished
+	 *  (link/page-read-answers.ts); null until then. */
+	page_reads: PageReadAnswers | null;
+	/** A server leg's Kit modules, as its `renderStart` resolves them (link/page-read-answers.ts);
+	 *  null until then, or when Kit's page modules do not resolve. */
+	kit: KitModules | null;
 	/** The server leg's waits for every module (vite/graph-compiled.ts): what they named, once. */
 	readonly waits: BuildWaits;
 }
@@ -49,6 +56,8 @@ export function new_leg(
 		content_css_refs: new Map(),
 		late_server_regions: new Map(),
 		relocated: new Map(),
+		page_reads: null,
+		kit: null,
 		waits: new BuildWaits(rel)
 	};
 }

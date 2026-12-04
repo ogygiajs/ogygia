@@ -16,6 +16,7 @@ import {
 } from '@ogygia/core/plugin/client';
 import { keep_host_classes, note_host_classes } from './host-classes.ts';
 import { report_restores } from './restore-report.ts';
+import { saying } from './said.ts';
 
 function load_restorer(w: PageGlobals): Promise<void> {
 	return import('./restore.ts').then(
@@ -24,11 +25,14 @@ function load_restorer(w: PageGlobals): Promise<void> {
 				w.__og_restore = restore as NonNullable<PageGlobals['__og_restore']>;
 			if (!pageHook('__og_restore_adopt')) w.__og_restore_adopt = () => restore_adopt();
 		},
-		(error: unknown) =>
-			void import('./messages.ts').then(
-				({ OgygiaError }) => console.error(new OgygiaError('restorer_unloaded'), error),
-				() => console.error(error)
-			)
+		(error: unknown) => {
+			saying.add(
+				import('./messages.ts').then(
+					({ OgygiaError }) => console.error(new OgygiaError('restorer_unloaded'), error),
+					() => console.error(error)
+				)
+			);
+		}
 	);
 }
 

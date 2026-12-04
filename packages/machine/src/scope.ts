@@ -180,6 +180,10 @@ export class Life {
 	_cleanups: Entries | null = null;
 	/** Async disposals started by its close. */
 	_settling: Promise<unknown>[] | null = null;
+	/** A parent closed by one of its cleanups: its close goes on once this one's is done. */
+	_owed: Life | null = null;
+	/** What its close threw before it waited for a child still closing. */
+	_held: unknown[] | null = null;
 
 	/** A new life, its own root (`child()` makes one under a parent). */
 	constructor(label: string | null = null) {
@@ -296,64 +300,84 @@ export class Life {
 		if (this._closed) return;
 		this._closed = true;
 		this._closing = true;
-		const parent = this._parent;
-		if (parent !== null) {
-			unlink(parent, this);
-			this._parent = null;
-		}
-		let errors: unknown[] | null = null;
-		for (let k = this._last; k !== null; k = this._last) {
-			try {
-				k.close();
-			} catch (error) {
-				(errors ??= []).push(error);
-			}
-			if (this._last === k) unlink(this, k);
-		}
-		this._abort?.abort();
-		// (a release that throws, an `off` of a target that is gone, is one more error: the others
-		// and the cleanups still run)
-		const firsts = this._firsts;
-		if (firsts !== null) {
-			this._firsts = null;
-			for (let i = 0; i < firsts.length; i += 4) {
-				const k = firsts[i];
-				if (k === DEAD) continue;
-				try {
-					free(k, firsts[i + 1], firsts[i + 2], firsts[i + 3]);
-				} catch (error) {
-					(errors ??= []).push(error);
-				}
-			}
-		}
-		const cleanups = this._cleanups;
-		if (cleanups !== null) {
-			this._cleanups = null;
-			for (let i = cleanups.length - 1; i >= 0; i--) {
-				const top = cleanups[i];
-				try {
-					if (top !== WITH) (top as () => void)();
-					else {
-						i -= 4;
-						(cleanups[i] as (a: unknown, b: unknown, c: unknown) => void)(
-							cleanups[i + 1],
-							cleanups[i + 2],
-							cleanups[i + 3]
-						);
-					}
-				} catch (error) {
-					(errors ??= []).push(error);
-				}
-			}
-		}
-		this._closing = false;
-		if (this._settling !== null && !this._awaited)
-			for (const done of this._settling) said(this, done);
+		const errors = finish(this, null);
 		if (errors !== null)
 			throw errors.length === 1
 				? errors[0]
 				: new AggregateError(errors, `[ogygia] ${named(this)}: ${errors.length} cleanups threw`);
 	}
+}
+
+function finish(l: Life, errors: unknown[] | null): unknown[] | null {
+	for (let k = l._last; k !== null; k = l._last) {
+		if (k._closing) {
+			k._owed = l;
+			l._held = errors;
+			return null;
+		}
+		try {
+			k.close();
+		} catch (error) {
+			(errors ??= []).push(error);
+		}
+		if (k._closing) {
+			k._owed = l;
+			l._held = errors;
+			return null;
+		}
+		if (l._last === k) unlink(l, k);
+	}
+	l._abort?.abort();
+	const firsts = l._firsts;
+	if (firsts !== null) {
+		l._firsts = null;
+		for (let i = 0; i < firsts.length; i += 4) {
+			const k = firsts[i];
+			if (k === DEAD) continue;
+			try {
+				free(k, firsts[i + 1], firsts[i + 2], firsts[i + 3]);
+			} catch (error) {
+				(errors ??= []).push(error);
+			}
+		}
+	}
+	const cleanups = l._cleanups;
+	if (cleanups !== null) {
+		l._cleanups = null;
+		for (let i = cleanups.length - 1; i >= 0; i--) {
+			const top = cleanups[i];
+			try {
+				if (top !== WITH) (top as () => void)();
+				else {
+					i -= 4;
+					(cleanups[i] as (a: unknown, b: unknown, c: unknown) => void)(
+						cleanups[i + 1],
+						cleanups[i + 2],
+						cleanups[i + 3]
+					);
+				}
+			} catch (error) {
+				(errors ??= []).push(error);
+			}
+		}
+	}
+	l._closing = false;
+	const parent = l._parent;
+	if (parent !== null) {
+		unlink(parent, l);
+		l._parent = null;
+	}
+	if (l._settling !== null && !l._awaited) for (const done of l._settling) said(l, done);
+	const owed = l._owed;
+	if (owed === null) return errors;
+	l._owed = null;
+	const held = owed._held;
+	owed._held = null;
+	const more = finish(owed, held);
+	if (more === null) return errors;
+	if (errors === null) return more;
+	errors.push(...more);
+	return errors;
 }
 
 function named(l: Life): string {
@@ -573,6 +597,7 @@ class Scoped extends Life implements Scope {
 			} catch (error) {
 				errors.push(error);
 			}
+			if (this._closing) await Promise.resolve();
 		}
 		for (const done of await Promise.allSettled(this._settling ?? []))
 			if (done.status === 'rejected' && this._awaited) errors.push(done.reason);

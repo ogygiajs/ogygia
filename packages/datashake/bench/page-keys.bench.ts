@@ -81,13 +81,18 @@ bench(
 	async ({ files }) => {
 		const r = page_reads((f) => files.get(f) ?? null);
 		for (const [id, code] of files) r.module(id, code);
-		await r.settle(async () => ({ id: '/app/src/lib/lang.ts' }));
+		await r.settle(async (specifier) => ({
+			id:
+				specifier === '$app/state'
+					? '/app/node_modules/@sveltejs/kit/src/runtime/app/state/index.js'
+					: '/app/src/lib/lang.ts'
+		}));
 		let n = 0;
 		for (const id of files.keys()) {
 			const k = r.keys(id);
 			if (k !== null && k !== 'unknown') n += k.size;
 			if (r.why(id)) n++;
-			if (r.route(id)) n++;
+			if (r.server(id)) n++;
 		}
 		const dev = await r.dev([...files.keys()], async () => ({ id: '/app/src/lib/lang.ts' }));
 		return n + (dev.keys?.length ?? 0);

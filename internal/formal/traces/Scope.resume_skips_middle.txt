@@ -1,0 +1,78 @@
+Scope, with the planted bug resume_skips_middle: a close whose child's close returned early, waiting on a grandchild's close further up, runs its own cleanups before its child's
+It breaks ChildFirst.
+
+1. It starts.
+     ran = <<0, 0, 0>>
+     snap = [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+     closed = [top |-> FALSE, mid |-> FALSE, leaf |-> FALSE]
+     held = [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+     owed = [top |-> "none", mid |-> "none", leaf |-> "none"]
+     stack = <<>>
+     order = <<>>
+     owner = <<"none", "none", "none">>
+2. App gives.
+     held: [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+       -> [top |-> <<1>>, mid |-> <<>>, leaf |-> <<>>]
+     owner: <<"none", "none", "none">>
+       -> <<"top", "none", "none">>
+3. App gives.
+     held: [top |-> <<1>>, mid |-> <<>>, leaf |-> <<>>]
+       -> [top |-> <<1>>, mid |-> <<2>>, leaf |-> <<>>]
+     owner: <<"top", "none", "none">>
+       -> <<"top", "mid", "none">>
+4. App gives.
+     held: [top |-> <<1>>, mid |-> <<2>>, leaf |-> <<>>]
+       -> [top |-> <<1>>, mid |-> <<2>>, leaf |-> <<3>>]
+     owner: <<"top", "mid", "none">>
+       -> <<"top", "mid", "leaf">>
+5. App closes.
+     closed: [top |-> FALSE, mid |-> FALSE, leaf |-> FALSE]
+       -> [top |-> FALSE, mid |-> FALSE, leaf |-> TRUE]
+     stack: <<>>
+       -> <<[scope |-> "leaf", phase |-> "children", list |-> <<>>]>>
+6. No child to close.
+     stack: <<[scope |-> "leaf", phase |-> "children", list |-> <<>>]>>
+       -> <<[scope |-> "leaf", phase |-> "take", list |-> <<>>]>>
+7. Cleanups taken.
+     snap: [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+       -> [top |-> <<>>, mid |-> <<>>, leaf |-> <<3>>]
+     held: [top |-> <<1>>, mid |-> <<2>>, leaf |-> <<3>>]
+       -> [top |-> <<1>>, mid |-> <<2>>, leaf |-> <<>>]
+     stack: <<[scope |-> "leaf", phase |-> "take", list |-> <<>>]>>
+       -> <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<3>>]>>
+8. Cleanup closes.
+     ran: <<0, 0, 0>>
+       -> <<0, 0, 1>>
+     closed: [top |-> FALSE, mid |-> FALSE, leaf |-> TRUE]
+       -> [top |-> TRUE, mid |-> FALSE, leaf |-> TRUE]
+     stack: <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<3>>]>>
+       -> <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>], [scope |-> "top", phase |-> "children", list |-> <<>>]>>
+     order: <<>>
+       -> <<3>>
+9. Child closes.
+     closed: [top |-> TRUE, mid |-> FALSE, leaf |-> TRUE]
+       -> [top |-> TRUE, mid |-> TRUE, leaf |-> TRUE]
+     stack: <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>], [scope |-> "top", phase |-> "children", list |-> <<>>]>>
+       -> <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>], [scope |-> "top", phase |-> "child_returned", list |-> <<>>], [scope |-> "mid", phase |-> "children", list |-> <<>>]>>
+10. Parent waits for child.
+     owed: [top |-> "none", mid |-> "none", leaf |-> "none"]
+       -> [top |-> "none", mid |-> "none", leaf |-> "mid"]
+     stack: <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>], [scope |-> "top", phase |-> "child_returned", list |-> <<>>], [scope |-> "mid", phase |-> "children", list |-> <<>>]>>
+       -> <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>], [scope |-> "top", phase |-> "child_returned", list |-> <<>>]>>
+11. Child returned done.
+     stack: <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>], [scope |-> "top", phase |-> "child_returned", list |-> <<>>]>>
+       -> <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>], [scope |-> "top", phase |-> "take", list |-> <<>>]>>
+12. Cleanups taken.
+     snap: [top |-> <<>>, mid |-> <<>>, leaf |-> <<3>>]
+       -> [top |-> <<1>>, mid |-> <<>>, leaf |-> <<3>>]
+     held: [top |-> <<1>>, mid |-> <<2>>, leaf |-> <<>>]
+       -> [top |-> <<>>, mid |-> <<2>>, leaf |-> <<>>]
+     stack: <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>], [scope |-> "top", phase |-> "take", list |-> <<>>]>>
+       -> <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>], [scope |-> "top", phase |-> "cleanups", list |-> <<1>>]>>
+13. Cleanup runs.
+     ran: <<0, 0, 1>>
+       -> <<1, 0, 1>>
+     stack: <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>], [scope |-> "top", phase |-> "cleanups", list |-> <<1>>]>>
+       -> <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>], [scope |-> "top", phase |-> "cleanups", list |-> <<>>]>>
+     order: <<3>>
+       -> <<3, 1>>
