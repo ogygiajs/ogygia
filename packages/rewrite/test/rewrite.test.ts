@@ -123,13 +123,11 @@ describe('element rewrites: what goes to render', () => {
 		]);
 	});
 
-	it('an element around a reopened <b> that holds an inline svg with a desc does not end at the foreignObject’s end tag (review 8 H1)', async () => {
+	it('an element around a reopened <b> that holds an inline svg with a desc does not end at the foreignObject’s end tag: the inner desc keeps both its end tags from closing it, so it fails (review 8 H1)', async () => {
 		const got = await ends(
 			'<demo-card><svg><foreignObject><p><b>1</p><svg><desc></foreignObject></svg>2</demo-card>3</demo-card>'
 		);
-		expect(got[0]).not.toBe(
-			'<demo-card><svg><foreignObject><p><b>1</p><svg><desc></foreignObject></svg>2</demo-card>'
-		);
+		expect(got).toEqual(['rewrite_element_split demo-card']);
 	});
 
 	it('a <b> the browser opens again after </p> is the current element for the next heading, so an <h2> does not close the <h1> around it, and the element ends at its own end tag; its render, which holds an end tag the <h1> ignores, fails (review 7 H2)', async () => {
