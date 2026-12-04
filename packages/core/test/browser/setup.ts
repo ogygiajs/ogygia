@@ -21,6 +21,7 @@ import Label from './fixtures/Label.svelte';
 import RigProbe from './fixtures/RigProbe.svelte';
 import DeadClick from './fixtures/DeadClick.svelte';
 import ChangesThenThrows from './fixtures/ChangesThenThrows.svelte';
+import FieldsThenThrows from './fixtures/FieldsThenThrows.svelte';
 import HeadStyle from './fixtures/HeadStyle.svelte';
 import NestedProbe from './fixtures/NestedProbe.svelte';
 import LakeKitHost from './fixtures/LakeKitHost.svelte';
@@ -142,6 +143,9 @@ declare module 'vitest' {
 		/** `render(ChangesThenThrows)`: a text and an attribute the client hydrate changes, then a
 		 *  child that throws as it hydrates — base64. */
 		changes_then_throws_render_b64: string;
+		/** `render(FieldsThenThrows)`: fields whose value, tick and chosen option the client hydrate
+		 *  sets as properties, then a child that throws as it hydrates — base64. */
+		fields_then_throws_render_b64: string;
 		/** `render(ThrowsOnMount, { text: 'one' })`: a live region whose first effect throws — base64. */
 		throws_on_mount_render_b64: string;
 		/** Two `HeadStyle` islands (`a`, then `b`): their `<svelte:head>` blocks as the page head
@@ -261,6 +265,7 @@ export default async function setup(project: TestProject) {
 	project.provide('rig_render_b64', b64(render(RigProbe).body));
 	project.provide('dead_click_render_b64', b64(render(DeadClick).body));
 	project.provide('changes_then_throws_render_b64', b64(render(ChangesThenThrows).body));
+	project.provide('fields_then_throws_render_b64', b64(render(FieldsThenThrows).body));
 	project.provide(
 		'throws_on_mount_render_b64',
 		b64(render(ThrowsOnMount, { props: { text: 'one' } }).body)

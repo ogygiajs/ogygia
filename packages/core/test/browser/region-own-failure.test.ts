@@ -421,6 +421,32 @@ test('a region whose hydrate changed a text and an attribute of its server nodes
 	expect(el.innerHTML, 'the server markup stays as it is').toBe(server);
 });
 
+test('a region whose hydrate set a field’s value, tick and chosen option as properties, then threw, puts back the server’s, and what the visitor typed', async () => {
+	const entry = '/test/browser/fixtures/fields-then-throws-entry.ts';
+	document.body.innerHTML = `<ogygia-region wake="interaction" entry="${entry}">${from_b64(inject('fields_then_throws_render_b64'))}</ogygia-region>`;
+	const el = document.querySelector<HTMLElement>('ogygia-region')!;
+	el.querySelector<HTMLInputElement>('#kept')!.value = 'typed while it slept';
+	bootDev(realms);
+	const wake: string[] = [];
+	const stop = observe((_name, _from, to, machine) => {
+		if (machine === region_now(el)?.runs[1] && to) wake.push(to.kind);
+	});
+	try {
+		el.querySelector('#said')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+		await expect.poll(() => wake.at(-1), { timeout: 5_000 }).toBe('failed');
+		await settled();
+	} finally {
+		stop();
+	}
+	expect(said('island_hydrate_failed', entry), 'said once').toBe(1);
+	expect({
+		said: el.querySelector<HTMLInputElement>('#said')!.value,
+		kept: el.querySelector<HTMLInputElement>('#kept')!.value,
+		ticked: el.querySelector<HTMLInputElement>('#ticked')!.checked,
+		chosen: el.querySelector<HTMLSelectElement>('#chosen')!.value
+	}).toEqual({ said: 'server', kept: 'typed while it slept', ticked: false, chosen: 'server' });
+});
+
 test('a region whose component changed the region’s own attributes, then threw, gets back the attributes it had as its first attempt’s component code ran', async () => {
 	let before: [string, string][] | null = null;
 	const { el, wake, stop } = woken('changes-region-then-throws', (code) => {
