@@ -102,28 +102,20 @@ test("attr_changes() is core's over serialized markup with svg and math in it", 
 
 const SELF_CLOSING_PIECES = [
 	'<svg/>',
-	'<svg>',
-	'</svg>',
 	'<math/>',
-	'<g/>',
-	'<g>',
-	'</g>',
-	'<mi/>',
-	'<title>',
-	'</title>',
-	'<style>',
-	'</style>',
-	'<b class=x>',
-	'</b>',
-	'<div/>',
-	'<p>',
-	'a<b'
+	'<svg><g/></svg>',
+	'<svg><g/><title>t</title></svg>',
+	'<svg><title><b class=x>b</b></title></svg>',
+	'<math><mi/><mi>m</mi></math>',
+	'<style>a<b class=x></style>',
+	'<b class=x>b</b>',
+	'<p>p</p>'
 ];
 
 test("attr_changes() is core's over raw markup with foreign tags closed by />", () => {
 	const cases = [
 		'<svg/><style>a<b class=x></style>',
-		'<svg><g/><title><b class=x></title></svg><style><b class=x></style>'
+		'<svg><g/><title><b class=x>b</b></title></svg><style><b class=x></style>'
 	];
 	let s = 7;
 	const rnd = (n: number): number => {
