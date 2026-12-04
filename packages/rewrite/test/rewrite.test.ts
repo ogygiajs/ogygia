@@ -761,6 +761,21 @@ describe('the page form', () => {
 		vi.restoreAllMocks();
 	});
 
+	it('a page function that spoils a child mark of a restored element (og-c="0.01", <!--og-c 0.x t-->) has lost the mark: the document goes out as ogygia rendered it, said as rewrite_page_failed', async () => {
+		const a = doc(island('<demo-link><b>x</b>t</demo-link>'));
+		for (const spoil of [
+			(h: string) => h.replace(/og-c="(\d+)\.(\d+)"/, 'og-c="$1.0$2"'),
+			(h: string) => h.replace(/<!--og-c (\d+)\.(\d+)/, '<!--og-c $1.x'),
+			(h: string) => h.replace(/og-c="(\d+)\.(\d+)"/, '')
+		]) {
+			const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+			const { chunk } = chunked([{ page: spoil }]);
+			expect((await chunk(a)).html).toBe(a);
+			expect(String(err.mock.calls[0]?.[0])).toContain('rewrite_page_failed');
+			vi.restoreAllMocks();
+		}
+	});
+
 	it('a request cancelled while the page function ran: the document goes out as ogygia rendered it', async () => {
 		const ac = new AbortController();
 		const { chunk } = chunked(
