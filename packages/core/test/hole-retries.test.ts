@@ -1,7 +1,9 @@
-// A page's failed holes wait for one try together (runtime/hole-retries.ts, #2371).
-import { describe, expect, it } from 'vitest';
+// A page's failed holes wait for one try together (runtime/hole-retries.ts, #2371), on a fake clock.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { policy, rootLife } from '@ogygia/machine';
+import type { Policy } from '@ogygia/machine';
 import { HoleRetries } from '../src/runtime/hole-retries.ts';
+import { stream } from '../src/policies.ts';
 
 const rule = policy({
 	attempts: 3,
@@ -10,66 +12,133 @@ const rule = policy({
 	deadline: Infinity,
 	budget: { share: 0.2, floor: 2, window: 60_000 }
 });
-const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+beforeEach(() => {
+	vi.useFakeTimers({
+		toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'performance', 'Date']
+	});
+});
+afterEach(() => {
+	vi.useRealTimers();
+});
+
+const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 
 function waiting(retries: HoleRetries, together: boolean, at_least = 0) {
+	const hole = {};
 	const stop = new AbortController();
 	const said: boolean[] = [];
-	void retries.wait(together, at_least, stop.signal).then((go) => said.push(go));
-	return { said, stop };
+	const at: number[] = [];
+	void retries.wait(hole, together, at_least, stop.signal).then((go) => {
+		said.push(go);
+		at.push(performance.now());
+	});
+	return { hole, said, at, stop };
+}
+
+function page(p: Policy = rule) {
+	const life = rootLife();
+	return { life, retries: new HoleRetries(p, life) };
 }
 
 describe('the retries of a page', () => {
-	it("gives the page's try to the hole that failed first, and the rest wait for its answer", async () => {
-		const retries = new HoleRetries(rule, rootLife());
+	it("gives the page's try to the hole that failed first, and the rest wait for its answer however slow", async () => {
+		const { retries } = page();
 		const [a, b] = [waiting(retries, false), waiting(retries, false)];
-		await pause(40);
+		await pass(20);
 		expect([a.said, b.said]).toEqual([[true], []]);
-		retries.answered();
-		await pause(0);
+		await pass(5_000);
+		expect(b.said).toEqual([]);
+		retries.answered(a.hole);
+		await pass(0);
 		expect(b.said).toEqual([true]);
 	});
 
 	it('lets every hole that rides a batch go on the one try, as one batch', async () => {
-		const retries = new HoleRetries(rule, rootLife());
+		const { retries } = page();
 		const holes = [waiting(retries, true), waiting(retries, true), waiting(retries, false)];
-		await pause(40);
+		await pass(20);
 		expect(holes.map((h) => h.said)).toEqual([[true], [true], []]);
 	});
 
 	it("never gives the page's try to a hole that stopped waiting", async () => {
-		const retries = new HoleRetries(rule, rootLife());
+		const { retries } = page();
 		const [gone, still] = [waiting(retries, false), waiting(retries, false)];
 		gone.stop.abort();
-		await pause(40);
+		await pass(20);
 		expect([gone.said, still.said]).toEqual([[false], [true]]);
 	});
 
-	it("gives every waiting hole up once the policy's tries are spent", async () => {
-		const retries = new HoleRetries(rule, rootLife());
+	it("waits the next backoff once the page's try failed, and gives every waiting hole up once the policy's tries are spent", async () => {
+		const { retries } = page();
 		const first = waiting(retries, false);
 		const other = waiting(retries, false);
-		await pause(40);
+		await pass(20);
+		expect(first.said).toEqual([true]);
 		const again = waiting(retries, false);
-		await pause(250);
-		expect([first.said, other.said, again.said]).toEqual([[true], [true], [false]]);
+		retries.failed(first.hole);
+		await pass(59);
+		expect(other.said).toEqual([]);
+		await pass(1);
+		expect(other.said).toEqual([true]);
+		retries.failed(other.hole);
+		await pass(0);
+		expect(again.said).toEqual([false]);
+	});
+
+	it('counts a try out longer than the server may take for one region as failed', async () => {
+		const { retries } = page();
+		const [a, b] = [waiting(retries, false), waiting(retries, false)];
+		await pass(20);
+		expect(a.said).toEqual([true]);
+		await pass(stream.deadline - 1);
+		expect(b.said).toEqual([]);
+		await pass(1 + 60);
+		expect(b.said).toEqual([true]);
+	});
+
+	it('lets no one go on an answer to a hole the page did not send', async () => {
+		const { retries } = page();
+		const [a, b] = [waiting(retries, false), waiting(retries, false)];
+		await pass(20);
+		retries.answered({});
+		retries.answered(b.hole);
+		await pass(0);
+		expect([a.said, b.said]).toEqual([[true], []]);
+	});
+
+	it('lets the waiting holes go at random moments within the spread once the page hears back', async () => {
+		const { retries } = page(policy({ ...rule, backoff: [500, 1000], jitter: 0.5 }));
+		const first = waiting(retries, false);
+		await pass(500);
+		expect(first.said).toEqual([true]);
+		const rest = Array.from({ length: 8 }, () => waiting(retries, false));
+		const heard = performance.now();
+		retries.answered(first.hole);
+		await pass(250);
+		const at = rest.flatMap((h) => h.at.map((t) => t - heard));
+		expect(at).toHaveLength(8);
+		expect(Math.max(...at)).toBeLessThanOrEqual(250);
+		expect(new Set(at).size).toBeGreaterThan(1);
 	});
 
 	it('waits at least what the server asked', async () => {
-		const retries = new HoleRetries(rule, rootLife());
+		const { retries } = page();
 		const hole = waiting(retries, true, 80);
-		await pause(40);
+		await pass(79);
 		expect(hole.said).toEqual([]);
-		await pause(100);
+		await pass(1);
 		expect(hole.said).toEqual([true]);
 	});
 
-	it('lets its waiting holes ask when the page ends: the next page has its own retries', async () => {
-		const page = rootLife();
-		const retries = new HoleRetries(rule, page);
+	it('lets its waiting holes ask when the page ends, and a wait on an ended page settles at once', async () => {
+		const { life, retries } = page();
 		const hole = waiting(retries, false);
-		page.close();
-		await pause(0);
+		life.close();
+		await pass(0);
 		expect(hole.said).toEqual([true]);
+		const late = waiting(retries, false);
+		await pass(0);
+		expect(late.said).toEqual([true]);
 	});
 });

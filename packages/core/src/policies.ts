@@ -33,11 +33,12 @@ export const devalue_download: Policy = /* @__PURE__ */ policy({
  *  Long enough for a server restart's blip or a network that just came back, short enough that a
  *  broken region settles fast (runtime/network.ts `next_try`). Each wait is cut by up to half, at
  *  random (#2371). A page's holes that failed wait for one try together (runtime/hole-retries.ts):
- *  the holes of a batch ask again as one batch, the others behind one hole's try, and the first
- *  answer lets them all ask. Those tries draw on the page's budget: a fifth of the first asks of the
- *  last minute, and at least two, so ten holes failing for good send twelve requests, not thirty,
- *  and a hole failing alone, now or minutes after an outage, keeps both of its retries. An island's
- *  code does not draw on it. */
+ *  the holes of a batch ask again as one batch, the others behind one hole's try, and that try's
+ *  answer, however slow (up to `stream`'s deadline), lets the rest ask a moment apart. Those tries
+ *  draw on the page's budget: a fifth of the first asks of the last minute, and at least two; a try
+ *  that got its answer is not spent. So ten holes failing for good send twelve requests, not
+ *  thirty, and a hole failing alone, now or minutes after an outage, keeps both of its retries. An
+ *  island's code does not draw on it. */
 export const region_fetch: Policy = /* @__PURE__ */ policy({
 	attempts: 3,
 	backoff: [500, 1000],

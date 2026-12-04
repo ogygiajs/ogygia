@@ -71,7 +71,8 @@ stateDiagram-v2
 - **fetching** `{attempts, revalidate}`: its fetch is a task of this visit (`hole.scope.task`).
 - **retrying** `{attempts, revalidate}`: a fetch failed; it waits to try again. With nothing on
   screen it waits with the page's other failed holes for the page's one try
-  (`runtime/hole-retries.ts`), and goes to `failed` if the page gives them up.
+  (`runtime/hole-retries.ts`, the `page-retry` machine: `calm`, `waiting` for the backoff,
+  `trying` until the try's answer), and goes to `failed` if the page gives them up.
 - **failed**: refused, or out of tries. The fallback (or the answer before) stands.
 
 ## 4. What is on screen

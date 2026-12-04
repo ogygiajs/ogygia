@@ -184,8 +184,9 @@ test('ten regions failing for good beside one that answers late send at most twe
 		return new Response('down', { status: 500 });
 	};
 	vi.spyOn(console, 'warn').mockImplementation(() => {});
-	document.body.innerHTML =
-		Array.from({ length: 10 }, (_, i) => hole(own(i, true))).join('') + hole(own(99, true));
+	document.body.innerHTML = [...Array.from({ length: 10 }, (_, i) => own(i, true)), own(99, true)]
+		.map(hole)
+		.join('');
 	bootDev();
 	await expect.poll(filled, { timeout: 3_000 }).toBe(1);
 	await tick(3_000);

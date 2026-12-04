@@ -1,40 +1,68 @@
-import { backoffAfter, clock, random, retryBudget } from '@ogygia/machine';
-import type { Life, Policy, RetryBudget } from '@ogygia/machine';
+import { backoffAfter, createRun, graph, random, retryBudget } from '@ogygia/machine';
+import type { Life, MachineGraph, Policy, RetryBudget } from '@ogygia/machine';
+import { stream } from '../policies.ts';
 
-type Waiter = { readonly together: boolean; readonly go: (go: boolean) => void };
+type Waiter = {
+	readonly hole: object;
+	readonly together: boolean;
+	readonly at_least: number;
+	readonly go: (go: boolean) => void;
+};
+
+const page_retry = $machine<{
+	calm: {};
+	waiting: { tries: number; asked: number };
+	trying: { tries: number; going: Set<object> };
+}>()({
+	name: 'page-retry',
+	initial: 'calm',
+	steps: {
+		calm: ['waiting'],
+		waiting: ['waiting', 'trying', 'calm'],
+		trying: ['waiting', 'calm']
+	}
+});
+
+/** The page's retry machine as data (test/machine-steps.test.ts holds each step to where it is
+ *  taken). */
+export function page_retry_graph(): MachineGraph {
+	return graph(page_retry);
+}
 
 /** What a page's holes ask of its retries ({@link HoleRetries}). */
 export interface PageRetries {
 	tried(): void;
-	wait(together: boolean, at_least: number, signal: AbortSignal): Promise<boolean>;
-	answered(): void;
+	wait(hole: object, together: boolean, at_least: number, signal: AbortSignal): Promise<boolean>;
+	answered(hole: object): void;
+	failed(hole: object): void;
 }
 
 /**
- * THE RETRIES OF A PAGE'S HOLES (#2371): one per page visit (./session.ts `PageVisit.retries`).
- * A hole whose try failed does not ask again on its own timer: it waits here, with every other
- * hole of the page that failed meanwhile. One wait (its policy's backoff, spread at random, and at
- * least what a 429 asked for) and one try go for them all: every hole that rides a batch (one
- * request per batch), else the hole that failed first. The first answer any hole gets lets every
- * waiting hole ask at once: the server is back. A wait whose try the page's budget (the policy's
- * `budget`) or the policy's tries refuse gives every waiting hole up. So ten holes in a blip all
- * fill, and ten failing for good send twelve requests, not thirty.
+ * THE RETRIES OF A PAGE'S HOLES (#2371): one per page visit, made by its first hole ask
+ * (./session.ts `PageVisit.retries`). A hole whose try failed does not ask again on its own timer:
+ * it waits here with the page's other failed holes, and the page tries for them all.
+ *
+ * `calm`: no try is due. `waiting`: the page's next try is due after its backoff (spread at random,
+ * and at least what a 429 asked for). `trying`: the try is out, with every waiting hole that rides a
+ * batch (one request), else the hole that failed first; the rest wait for its answer, however long
+ * it takes, up to the time the server may take for one region (`stream`), after which it counts as
+ * failed. Its answer lets every waiting hole ask, each after a short random delay; its failure sets
+ * the next wait. A try the policy's tries or the page's budget (the policy's `budget`) refuse gives
+ * every waiting hole up. So ten holes in a blip all fill, however slow the server is to come back,
+ * and ten failing for good send twelve requests, not thirty.
  */
 export class HoleRetries implements PageRetries {
 	readonly #rule: Policy;
 	readonly #life: Life;
 	readonly #budget: RetryBudget;
+	readonly #phase = createRun(page_retry);
 	#waiting: Waiter[] = [];
-	#timer: Life | null = null;
-	#due = 0;
-	#tries = 0;
-	#asked = 0;
 
 	constructor(rule: Policy, life: Life) {
 		this.#rule = rule;
 		this.#life = life;
 		this.#budget = retryBudget(rule);
-		life.defer(() => this.#release(true));
+		life.defer(() => this.#phase.stop());
 	}
 
 	/** A hole's first ask went out: it adds to the budget the page's retries draw on. */
@@ -43,67 +71,89 @@ export class HoleRetries implements PageRetries {
 	}
 
 	/**
-	 * A hole's try failed and its policy gives it another: true once it may ask (its try, or the
-	 * server answered another hole), false once the page gives it up. `together`: it rides a batch.
-	 * `at_least`: ms the server asked it to wait (a 429's `Retry-After`), 0 for none. `signal`
-	 * aborts once the hole stops waiting (an answer came another way, it left the page): it leaves
-	 * the wait, so the page's try never goes to a hole that will not ask. The page ending lets it
-	 * ask: the next page's retries are its own.
+	 * A hole whose try failed waits for the page's next try: true once it may ask (the page's try,
+	 * an answer to it, or the page ended: the next page's retries are its own), false once the page
+	 * gives it up. `together`: it rides a batch. `at_least`: ms the server asked it to wait (a 429's
+	 * `Retry-After`), 0 for none. `signal` aborts once the hole stops waiting (an answer came another
+	 * way, it left the page): it leaves the wait, so the page's try never goes to a hole that will
+	 * not ask.
 	 */
-	wait(together: boolean, at_least: number, signal: AbortSignal): Promise<boolean> {
-		return new Promise<boolean>((go) => {
-			if (signal.aborted) return go(false);
-			const waiter: Waiter = { together, go };
-			this.#waiting.push(waiter);
-			signal.addEventListener('abort', () => this.#leave(waiter), { once: true });
-			if (this.#timer === null || clock.mono() + at_least > this.#due) this.#arm(at_least);
-		});
+	async wait(
+		hole: object,
+		together: boolean,
+		at_least: number,
+		signal: AbortSignal
+	): Promise<boolean> {
+		const go = $await(
+			this.#life.task(
+				() =>
+					new Promise<boolean>((go) => {
+						if (signal.aborted) return go(false);
+						const waiter: Waiter = { hole, together, at_least, go };
+						this.#waiting.push(waiter);
+						signal.addEventListener(
+							'abort',
+							() => {
+								this.#waiting = this.#waiting.filter((w) => w !== waiter);
+								go(false);
+							},
+							{ once: true, signal: this.#life.signal }
+						);
+						const s = this.#phase.now;
+						if (s.kind === 'calm') this.#wait_for(0);
+						else if (s.kind === 'trying') this.failed(hole);
+						else if (at_least > s.asked) this.#wait_for(s.tries);
+					})
+			),
+			true
+		);
+		return go;
 	}
 
-	#leave(waiter: Waiter): void {
-		const at = this.#waiting.indexOf(waiter);
-		if (at === -1) return;
-		this.#waiting.splice(at, 1);
-		waiter.go(false);
-	}
-
-	/** A hole's try got its answer: every hole waiting asks now. */
-	answered(): void {
-		if (this.#timer !== null) this.#release(true);
-	}
-
-	#arm(at_least: number): void {
-		this.#timer?.close();
-		if (at_least > this.#asked) this.#asked = at_least;
-		const asked = this.#asked;
-		const spread = asked * (1 + this.#rule.jitter * random.float());
-		const wait = Math.max(backoffAfter(this.#rule, this.#tries + 1), Math.round(spread));
-		const timer = (this.#timer = this.#life.child());
-		this.#due = clock.mono() + wait;
-		timer.later(() => this.#fire(), wait);
-	}
-
-	#fire(): void {
+	/** A hole's try got its answer: when the page sent it, every waiting hole may ask. */
+	answered(hole: object): void {
+		const s = this.#phase.now;
+		if (s.kind !== 'trying' || !s.going.has(hole)) return;
+		this.#budget.answered();
+		this.#phase.go('calm');
 		const waiting = this.#waiting;
-		if (waiting.length === 0) return this.#release(true);
-		if (this.#tries + 1 >= this.#rule.attempts || !this.#budget.retry())
-			return this.#release(false);
-		this.#tries++;
-		this.#asked = 0;
+		this.#waiting = [];
+		const spread = backoffAfter(this.#rule, 1, 0) * this.#rule.jitter;
+		for (const w of waiting) this.#life.later(w.go, Math.round(spread * random.float()), true);
+	}
+
+	/** A hole's try failed and it does not wait (a hole that waits says so by waiting): when it was
+	 *  the last one out of the page's try, the next wait starts. */
+	failed(hole: object): void {
+		const s = this.#phase.now;
+		if (s.kind === 'trying' && s.going.delete(hole) && s.going.size === 0) this.#wait_for(s.tries);
+	}
+
+	#wait_for(tries: number): void {
+		if (tries + 1 >= this.#rule.attempts) return this.#give_up();
+		let asked = 0;
+		for (const w of this.#waiting) if (w.at_least > asked) asked = w.at_least;
+		const spread = Math.round(asked * (1 + this.#rule.jitter * random.float()));
+		const ms = Math.max(backoffAfter(this.#rule, tries + 1), spread);
+		this.#phase.go('waiting', { tries, asked });
+		this.#phase.visit().later(() => this.#try(tries), ms);
+	}
+
+	#try(tries: number): void {
+		const waiting = this.#waiting;
+		if (waiting.length === 0 || !this.#budget.retry()) return this.#give_up();
 		const batch = waiting.filter((w) => w.together);
 		const going = batch.length > 0 ? batch : waiting.slice(0, 1);
 		this.#waiting = waiting.filter((w) => !going.includes(w));
-		this.#arm(0);
+		this.#phase.go('trying', { tries: tries + 1, going: new Set(going.map((w) => w.hole)) });
+		this.#phase.visit().later(() => this.#wait_for(tries + 1), stream.deadline);
 		for (const w of going) w.go(true);
 	}
 
-	#release(go: boolean): void {
+	#give_up(): void {
+		this.#phase.go('calm');
 		const waiting = this.#waiting;
-		this.#timer?.close();
-		this.#timer = null;
 		this.#waiting = [];
-		this.#tries = 0;
-		this.#asked = 0;
-		for (const w of waiting) w.go(go);
+		for (const w of waiting) w.go(false);
 	}
 }
