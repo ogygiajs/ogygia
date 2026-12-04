@@ -220,11 +220,23 @@ const MODEL_CARD = [
 const TEMPLATE_CARD =
 	'<x-card><template><td>t</td></template><svg><style>s{}</style></svg></x-card>';
 const CDATA_CARD = '<x-card><svg><foreignObject><![CDATA[ a < b ]]></foreignObject></svg></x-card>';
+/** The select and form rules: a select walls off `<p>`, closes at `<input>` and `</select>` past a
+ *  `<div>`, `<option>` and `<hr>` close the implied ends, a form the pointer keeps, a form in a
+ *  table, and a `</form>` that takes its form out. */
+const SELECT_CARD = [
+	'<x-card><p><select><div></select><select><option><p>o<option>p<hr><select><input>',
+	'<div><form><span>1</form>2</span></div><form>ignored<table><form></table><frame></x-card>'
+].join('');
+/** A `</b>` for a `<b>` the browser opened again, and an end tag only a `<search>` blocks. */
+const REOPEN_CARD = '<x-card><p><b>x</p>y</b><x-a><search></x-a></search></x-a></x-card>';
 const model_cards = (n: number): string[] =>
-	Array.from({ length: n }, (_, i) => [MODEL_CARD, TEMPLATE_CARD, CDATA_CARD][i % 3]);
+	Array.from(
+		{ length: n },
+		(_, i) => [MODEL_CARD, TEMPLATE_CARD, CDATA_CARD, SELECT_CARD, REOPEN_CARD][i % 5]
+	);
 
 bench(
-	'OpenElements: cards of lists, tables, forms, svg and math with CDATA, then contested markup, each read with what a tag would close',
+	'OpenElements: cards of lists, tables, forms, selects, svg and math with CDATA, then unsure and contested markup, each read with what a tag would close',
 	({ cards }) => {
 		let n = 0;
 		for (const html of cards) {
