@@ -394,6 +394,17 @@ test.describe('devtools (dev server, OGYGIA_DEVTOOLS=1): events, panel tabs, pag
 				boxes === regionCount,
 				`${boxes} boxes / ${regionCount} regions`
 			);
+			const sizes = await page.evaluate(() =>
+				Array.from((window as DtWindow).__dt_qa('[data-og-box]'), (b) => {
+					const r = b.getBoundingClientRect();
+					return r.width > 0 && r.height > 0;
+				})
+			);
+			check(
+				'lens: each overlay box covers what its region draws, though the region takes no box of its own (#2208)',
+				sizes.length > 0 && sizes.every(Boolean),
+				JSON.stringify(sizes)
+			);
 			const island = await page.$('ogygia-region[wake="load"]');
 			if (island) await island.hover();
 			await page.waitForTimeout(150);
