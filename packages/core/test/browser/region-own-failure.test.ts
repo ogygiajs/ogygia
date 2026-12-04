@@ -372,3 +372,35 @@ test('a region whose hydrate failed keeps its lake’s own nodes once, the conte
 	);
 	expect(el.querySelector('x-own-shadow')!.shadowRoot, 'and keeps it').toBeNull();
 });
+
+test('a region whose hydrate failed keeps the focus in a field of an open shadow root in its markup, and the root’s options', async () => {
+	document.body.innerHTML = from_b64(inject('lake_throws_page_ssr_b64'));
+	const el = document.querySelector<HTMLElement>('ogygia-region[wake="interaction"]')!;
+	const shadow = el
+		.querySelector('x-shadow-host')!
+		.attachShadow({ mode: 'open', serializable: true, delegatesFocus: true });
+	shadow.innerHTML = '<input id="in-shadow" />';
+	const field = shadow.querySelector<HTMLInputElement>('#in-shadow')!;
+	field.value = 'typed in the shadow';
+	field.focus();
+	field.setSelectionRange(1, 4);
+	bootDev(realms);
+	const wake: string[] = [];
+	const stop = observe((_name, _from, to, machine) => {
+		if (machine === region_now(el)?.runs[1] && to) wake.push(to.kind);
+	});
+	try {
+		el.querySelector('[data-host]')!.dispatchEvent(
+			new PointerEvent('pointerdown', { bubbles: true })
+		);
+		await expect.poll(() => wake.at(-1), { timeout: 5_000 }).toBe('failed');
+		await settled();
+	} finally {
+		stop();
+	}
+	const root = el.querySelector('x-shadow-host')!.shadowRoot!;
+	expect(root.serializable, 'still serializable').toBe(true);
+	expect(root.delegatesFocus).toBe(true);
+	expect(root.activeElement, 'the focus stays in the field').toBe(field);
+	expect([field.selectionStart, field.selectionEnd]).toEqual([1, 4]);
+});
