@@ -284,6 +284,12 @@
 			"name": "svelte twoslash without @twinkleplop/twoslash-svelte installed fails the build, naming that package"
 		},
 		{
+			"site": "packages/content/src/markdown/highlight.ts > optional > throw:1",
+			"reason": "an installed optional peer that fails to load for any other reason becomes content_twoslash_load_failed, naming the cause, never reported as missing",
+			"test": "packages/content/test/twoslash-load.test.ts",
+			"name": "an installed twoslash package that fails to load is not reported as missing: its own code names the cause"
+		},
+		{
 			"site": "packages/content/src/markdown/options.ts > refuse_options > throw:0",
 			"reason": "an option mdsvex 1.x removed fails the build with content_markdown_option_removed, naming it and what to use instead, rather than being ignored",
 			"test": "packages/content/test/markdown.test.ts",
