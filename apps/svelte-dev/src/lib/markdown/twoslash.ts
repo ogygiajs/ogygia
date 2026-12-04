@@ -109,8 +109,13 @@ function on_first_use(build: () => HtmlHighlighter): HtmlHighlighter {
  * cut, as svelte.dev's `throws: false` did.
  */
 export function twoslash_highlighters(plain: HighlightConfig): Record<string, HtmlHighlighter> {
-	const fallback = (lang: string) => (_error: unknown, code: string) =>
-		plain_html(plain, lang, code);
+	const fallback = (lang: string) => (error: unknown, code: string) => {
+		const shown = without_directives(code);
+		console.warn(
+			`[svelte-dev] twoslash_unchecked: the ${lang} fence that starts "${shown.split('\n', 1)[0]}" does not type-check here, so it renders without twoslash: ${error instanceof Error ? error.message : String(error)}`
+		);
+		return plain_html(plain, lang, code);
+	};
 	return {
 		javascript: on_first_use(() => create_highlighter({ lang: 'js', on_error: fallback('js') })),
 		typescript: on_first_use(() => create_highlighter({ lang: 'ts', on_error: fallback('ts') })),

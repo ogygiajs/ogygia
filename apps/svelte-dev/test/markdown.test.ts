@@ -139,11 +139,12 @@ describe('twoslash', () => {
 	it('a fence that does not type-check warns once, with a code, naming the fence and the error', async () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		try {
-			await twoslashed('ts', `import { y } from "not-installed-either";\ny();`);
+			const missing = `not-installed-${Math.random().toString(36).slice(2)}`;
+			await twoslashed('ts', `import { y } from "${missing}";\ny();`);
 			const said = warn.mock.calls.map((c) => c.join(' '));
 			expect(said).toHaveLength(1);
 			expect(said[0]).toContain('twoslash_unchecked');
-			expect(said[0]).toContain('not-installed-either');
+			expect(said[0]).toContain(missing);
 		} finally {
 			warn.mockRestore();
 		}
@@ -161,8 +162,9 @@ describe('twoslash', () => {
 				}
 			])
 		);
-		await twoslashed('ts', 'const once = 1;', counted);
-		await twoslashed('ts', `import { x } from "not-installed";\nx();`, counted);
+		const run = Math.random().toString(36).slice(2);
+		await twoslashed('ts', `const once_${run} = 1;`, counted);
+		await twoslashed('ts', `import { x } from "not-installed-${run}";\nx();`, counted);
 		expect(runs).toEqual(['typescript', 'typescript']);
 	}, 120_000);
 
