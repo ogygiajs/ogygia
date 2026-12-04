@@ -215,7 +215,8 @@ describe('a renamed re-export is followed under its source name', () => {
 			page_key_reasons: new Map<string, AllReason>(),
 			page_pending: new Map<string, PendingCall[]>([
 				['/app/A.ts', [{ specifier: '/r/barrel', imported: 'h', arg: 0, line: 2 }]]
-			])
+			]),
+			page_route: new Set<string>()
 		};
 		await follow_pending_page_calls(
 			program,

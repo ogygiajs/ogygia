@@ -70,7 +70,7 @@ function app(n: number) {
 					import { page } from '$app/state';
 					import { lang } from '$lib/lang';
 				</script>
-				<p>{page.data.k${i}} {lang(page)}</p>
+				<p>{page.data.k${i}} {lang(page)} ${i % 2 ? '{page.params.slug}' : '{page.url.pathname}'}</p>
 			`
 		);
 	return files;
@@ -87,6 +87,7 @@ bench(
 			const k = r.keys(id);
 			if (k !== null && k !== 'unknown') n += k.size;
 			if (r.why(id)) n++;
+			if (r.route(id)) n++;
 		}
 		const dev = await r.dev([...files.keys()], async () => ({ id: '/app/src/lib/lang.ts' }));
 		return n + (dev.keys?.length ?? 0);

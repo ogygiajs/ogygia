@@ -6773,7 +6773,7 @@
 			"reason": "browser, dev and rules builds only: one set lookup per page.data read, constant work; proven in packages/core/test/browser/seed-unshipped.test.ts"
 		},
 		{
-			"id": "packages/core/src/server/render-page.ts > unpredicted_data > Proxy:1~925868 > get",
+			"id": "packages/core/src/server/render-page.ts > unpredicted_data > Proxy:1~fa404c > get",
 			"reason": "dev and rules builds only: one set lookup per page.data read of a hole whose look-up was skipped, constant work; proven in packages/core/test/seed-shaping-oracle.test.ts"
 		},
 		{

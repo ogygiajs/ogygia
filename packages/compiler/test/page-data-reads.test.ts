@@ -15,7 +15,8 @@ const value_of = (code: string): unknown => code_fn(`return ${code};`)();
 /** A compiler with these holes, and a seed-shaping plugin answering `reads` (null: no plugin). */
 function compiler_with(
 	holes: Record<string, string>,
-	reads: Record<string, Set<string> | 'unknown'> | null
+	reads: Record<string, Set<string> | 'unknown'> | null,
+	routed: ReadonlySet<string> = new Set()
 ) {
 	const program = new Program({ forms: true, router: true });
 	for (const [iid, component] of Object.entries(holes)) {
@@ -23,7 +24,11 @@ function compiler_with(
 		program.by_id.set(iid, vp);
 		program.registry.set(vp, { server: true, componentPath: component } as never);
 	}
-	const plugin = reads && { module() {}, keys: (id: string) => reads[id] ?? null };
+	const plugin = reads && {
+		module() {},
+		keys: (id: string) => reads[id] ?? null,
+		route: (id: string) => routed.has(id)
+	};
 	const profiler = {
 		prof: {
 			transformMs: 0,
@@ -88,6 +93,16 @@ describe('the page-data reads relocation', () => {
 		);
 		const out = c.relocate(PLACEHOLDER, server_leg(), bundle);
 		expect(value_of(out!.code)).toEqual({ aaaaaaaaaaaa: true, bbbbbbbbbbbb: false });
+	});
+
+	test('a tree that reads page.params or page.route looks up (a render for a page gets them only from its lookup), with no page.data key read', () => {
+		const c = compiler_with(
+			{ aaaaaaaaaaaa: '/app/Header.svelte', bbbbbbbbbbbb: '/app/Footer.svelte' },
+			{ '/app/util.ts': new Set(), '/app/Url.svelte': new Set() },
+			new Set(['/app/util.ts'])
+		);
+		const out = c.relocate(PLACEHOLDER, server_leg(), bundle);
+		expect(value_of(out!.code)).toEqual({ aaaaaaaaaaaa: true, bbbbbbbbbbbb: true });
 	});
 
 	test('an unpinnable read (`unknown`) counts; a component the graph does not know looks up', () => {

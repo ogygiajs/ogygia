@@ -84,11 +84,12 @@ export function note_minted_capability(url: string): void {
 	check_soon();
 }
 
-/** A render whose page look-up the build skipped (its tree reads no `page.data`, the seed-shaping
- *  plugin said) read a key of it: the build's answer was wrong, and the render saw `undefined`. */
-export function note_hole_page_read(path: string, key: string): void {
+/** A render whose page look-up the build skipped (its tree reads none of what the look-up gives,
+ *  the seed-shaping plugin said) read some of it (`page.data.<key>`, `page.params`, `page.route`):
+ *  the build's answer was wrong, and the render saw an empty value. */
+export function note_hole_page_read(path: string, read: string): void {
 	if (!installed) return;
-	const said = `page.data.${key} on ${path}`;
+	const said = `${read} on ${path}`;
 	if (B.hole_reads.length < 10 && !B.hole_reads.includes(said)) B.hole_reads.push(said);
 	check_soon();
 }
