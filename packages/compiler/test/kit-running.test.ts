@@ -1,4 +1,6 @@
-import { afterAll, expect, test } from 'vitest';
+import { afterAll, expect, test, vi } from 'vitest';
+import { resolveConfig } from 'vite';
+import { ogygia } from '../src/vite/index.ts';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -104,3 +106,36 @@ test("a `$app` alias shaped like Kit's into a folder that is not a Kit is said, 
 	running_kit(root, [app_alias(aliased)], (app) => said.push(app));
 	expect(said).toEqual([`${aliased}/src/runtime/app`]);
 });
+
+test('the not-a-Kit `$app` alias is said once per folder, not on every config resolve (a Kit 2 build resolves twice)', async () => {
+	const dir = tmp();
+	const root = path.join(dir, 'app');
+	kit_at(path.join(root, 'node_modules', '@sveltejs', 'kit'), '2.70.0');
+	writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'app', type: 'module' }));
+	const aliased = path.join(dir, 'node_modules', 'my-kit');
+	kit_at(aliased, '2.70.0');
+	writeFileSync(
+		path.join(aliased, 'package.json'),
+		JSON.stringify({ name: 'my-kit', version: '2.70.0' })
+	);
+	const said: string[] = [];
+	const spy = vi.spyOn(console, 'warn').mockImplementation((...a: unknown[]) => {
+		said.push(a.map(String).join(' '));
+	});
+	try {
+		for (let i = 0; i < 2; i++)
+			await resolveConfig(
+				{
+					root,
+					configFile: false,
+					logLevel: 'silent',
+					resolve: { alias: [app_alias(aliased)] },
+					plugins: [ogygia()]
+				},
+				'build'
+			);
+	} finally {
+		spy.mockRestore();
+	}
+	expect(said.filter((s) => s.includes('kit_app_alias_not_kit'))).toHaveLength(1);
+}, 30_000);
