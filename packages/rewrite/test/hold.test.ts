@@ -640,10 +640,14 @@ describe('a match test that throws beside another rewrite', () => {
 describe('a held element that never closes', () => {
 	it('is never handed to render: the element goes out as ogygia rendered it, said as rewrite_held_unclosed', async () => {
 		for (const [html, def, error] of [
-			['<x-card><p>a<p>b</x-card>', { hold: ['p'] }, 'the <p> it holds has no end tag of its own'],
+			[
+				'<x-card><p>a<p>b</p></x-card>',
+				{ hold: ['p'] },
+				'the <p> it holds has no end tag of its own'
+			],
 			['<x-card><x-panel/>a</x-card>', {}, 'the <x-panel> it holds has no end tag of its own'],
 			[
-				'<x-card><p>a<p>b</x-card>',
+				'<x-card><p>a<p>b</p></x-card>',
 				{ hold: undefined, holdContent: ['p'] },
 				'the <p> it holds the content of has no end tag of its own'
 			]
@@ -693,7 +697,7 @@ describe('a held element that never closes', () => {
 	it('production says rewrite_held_unclosed once per response and element name', async () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		const pass = rewrite_pass([step_of({ ...card(), hold: ['p'] })], event_of(), { dev: false });
-		await pass.region('<x-card><p>a<p>b</x-card><x-card><p>c<p>d</x-card>');
+		await pass.region('<x-card><p>a<p>b</p></x-card><x-card><p>c<p>d</p></x-card>');
 		const said = warn.mock.calls
 			.map((c) => String(c[0]))
 			.filter((l) => l.includes('rewrite_held_unclosed'));
@@ -710,10 +714,10 @@ describe('a content mark after a tag closed on itself', () => {
 	});
 
 	it('in HTML sits inside that tag to a browser: the content goes back at its holder’s start instead', async () => {
-		const out = await response([box('<div class="gap"/>')]).pass.region(
+		const out = await response([box('<span class="gap"/>')]).pass.region(
 			'<x-card><x-panel><b>held</b></x-panel></x-card>'
 		);
-		expect(out).toContain('<x-panel og-c="0.0"><b>held</b><div class="gap"/></x-panel>');
+		expect(out).toContain('<x-panel og-c="0.0"><b>held</b><span class="gap"/></x-panel>');
 	});
 
 	it('in svg is closed, so the mark is still its holder’s child: the content goes in its place', async () => {

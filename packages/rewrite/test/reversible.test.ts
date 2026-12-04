@@ -318,7 +318,7 @@ describe('a page tag that closes a custom element around it', () => {
 describe('closes_all', () => {
 	it('takes HTML that closes what it opens, implied closes and voids included', () => {
 		for (const ok of [
-			'<x-a><p>a<p>b</x-a>',
+			'<x-a><p>a<p>b</p></x-a>',
 			'<x-a><img><br></x-a> text',
 			'<svg><path/></svg><x-b></x-b>',
 			'<x-a><script>if (a < b) {}</script></x-a>',
@@ -330,6 +330,8 @@ describe('closes_all', () => {
 	it('refuses HTML that would take in the page after it, or close an element around it', () => {
 		for (const bad of [
 			'<x-a><div>',
+			'<x-a><p>a<p>b</x-a>',
+			'<x-a><div class="gap"/></x-a>',
 			'<x-a></x-a></div>',
 			'<x-a><!-- open',
 			'<x-a></x-a><script>',

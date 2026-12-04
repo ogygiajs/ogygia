@@ -14,8 +14,8 @@ import {
 	start_tags
 } from '@ogygia/config/html-fuzz';
 import {
-	ForeignStack,
 	MarkupCursor,
+	OpenElements,
 	markup_tokens,
 	next_tag,
 	read_tag,
@@ -181,14 +181,14 @@ it('a <font> with color, face or size breaks out of svg, and an annotation-xml o
 });
 
 it('a raw-text element read again at the start of the next chunk (its carry) leaves the svg it sits in as reading it once does', () => {
-	const foreign = new ForeignStack();
+	const foreign = new OpenElements();
 	for (const at = new MarkupCursor('<svg><foreignObject><script>x', foreign); at.next(););
 	const next = '<script>x</script></foreignObject><style><b></style></svg>';
 	const starts: string[] = [];
 	for (const at = new MarkupCursor(next, foreign); at.next();)
 		if (at.kind === 1) starts.push(next.slice(at.start, at.end));
 	expect(starts).toEqual(['<script>', '<style>', '<b>']);
-	expect(foreign.open_any).toBe(false);
+	expect(foreign.foreign_open).toBe(false);
 });
 
 /** Pages with svg and math in them, each closed by its own end tag: HTML raw-text elements whose
@@ -217,17 +217,89 @@ const FOREIGN = fc.letrec<{ html: string; foreign: string }>((tie) => {
 		),
 		foreign: fc.oneof(
 			{ maxDepth: 4 },
-			fc.constantFrom('t', '<path/>', '<g/>', cdata, '<p>x</p>', '<br>'),
+			fc.constantFrom('t', '<path/>', '<g/>', cdata, '<p>x</p>', '<br>', '<font size=1>x</font>'),
 			fc
-				.tuple(fc.constantFrom('g', 'style', 'title', 'script', 'textarea', 'mo'), kids('foreign'))
+				.tuple(
+					fc.constantFrom(
+						'g',
+						'style',
+						'title',
+						'script',
+						'textarea',
+						'mo',
+						'font',
+						'annotation-xml'
+					),
+					kids('foreign')
+				)
 				.map(([n, k]) => `<${n}>${k}</${n}>`),
 			fc
-				.tuple(fc.constantFrom('foreignObject', 'desc', 'mi', 'mtext'), kids('html'))
-				.map(([n, k]) => `<${n}>${k}</${n}>`)
+				.tuple(
+					fc.constantFrom(
+						'foreignObject',
+						'desc',
+						'mi',
+						'mtext',
+						'annotation-xml encoding="text/html"',
+						'annotation-xml encoding=application/xhtml+xml'
+					),
+					kids('html')
+				)
+				.map(([n, k]) => `<${n}>${k}</${n.split(' ')[0]}>`)
 		)
 	};
 }).html;
 
 it('markup_tokens cuts svg and math, their integration points and CDATA where the browser does', () => {
 	fuzz(FOREIGN, cuts_like_the_browser, { runs: 500 });
+});
+
+/** Tags around svg and math in any order, with end tags missing and end tags that close nothing:
+ *  the closes the browser makes and the ones it ignores, then markup a wrong close would misread
+ *  (a style, a script, CDATA). */
+const FOREIGN_STRAY = fc
+	.array(
+		fc.constantFrom(
+			'<div>',
+			'</div>',
+			'<p>',
+			'</p>',
+			'<li>',
+			'</li>',
+			'<b>',
+			'</b>',
+			'<x-a>',
+			'</x-a>',
+			'<svg>',
+			'</svg>',
+			'<math>',
+			'</math>',
+			'<g>',
+			'</g>',
+			'<foreignObject>',
+			'</foreignObject>',
+			'<mi>',
+			'</mi>',
+			'<font color=r>',
+			'<font>',
+			'</font>',
+			'<annotation-xml encoding="text/html">',
+			'<annotation-xml>',
+			'</annotation-xml>',
+			'<table>',
+			'</table>',
+			'<h1>',
+			'</h2>',
+			'</br>',
+			'<style><b></style>',
+			'<script>"<i>"</script>',
+			'<![CDATA[<u>]]>',
+			't'
+		),
+		{ maxLength: 14 }
+	)
+	.map((pieces) => pieces.join(''));
+
+it('markup_tokens follows the browser through stray and missing end tags around svg and math', () => {
+	fuzz(FOREIGN_STRAY, cuts_like_the_browser, { runs: 500 });
 });

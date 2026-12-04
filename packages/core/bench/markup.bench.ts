@@ -19,7 +19,7 @@ import { hole_head } from '../src/server/hole-graph.ts';
 import { island_graph_script } from '../src/server/document-tail.ts';
 import { region_css_tags } from '../src/server/html-scan.ts';
 import { markup_tokens, next_tag, read_head, read_tag, tags, text_of } from '../src/wire-markup.ts';
-import { ForeignStack, MarkupCursor } from '../src/markup-walk.ts';
+import { MarkupCursor, OpenElements } from '../src/markup-walk.ts';
 import { attr_changes } from '../src/contract/markup-text.ts';
 import { document, head, hole_answer } from './fixtures.ts';
 import { attr, decode_text, html, trusted_html } from '../src/html.ts';
@@ -177,7 +177,7 @@ bench(
 	'MarkupCursor: cards of inline svg and math, each tag read with its space and how many elements are open',
 	({ html }) => {
 		let n = 0;
-		const stack = new ForeignStack(true);
+		const stack = new OpenElements();
 		for (const at = new MarkupCursor(html, stack); at.next();)
 			if (at.kind !== 0) n += stack.height + (at.space === false ? 0 : 1);
 		return n;

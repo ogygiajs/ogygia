@@ -8,6 +8,10 @@
  * walk HTML, so the two never share a chunk the boot has to fetch (palaestra e2e/lazy-chunks.spec.ts).
  */
 
+import { OpenElements, type Space } from './open-elements.ts';
+
+export { IMPLIED_CLOSERS, OpenElements, type Space } from './open-elements.ts';
+
 /** One tag `tags()` found: where it starts and ends in the HTML, and its attributes (names as the
  *  browser keeps them: ASCII letters in lower case, the rest as written; a bare attribute's value
  *  `''`). `attr(name)` reads one attribute without building
@@ -751,208 +755,36 @@ export function markup_tokens(
 	while (at.next()) visit(at.kind, at.start, at.end, at.ne);
 }
 
-/** Which rules a tag is read by: `false` for HTML, else the foreign space it sits in (svg or math),
- *  where `/>` closes a tag, CDATA is text, and a `style`, `title` or `script` holds markup. */
-export type Space = false | 'svg' | 'math';
-
-const SVG_HTML_POINTS: ReadonlySet<string> = new Set(['foreignobject', 'desc', 'title']);
-const MATH_TEXT_POINTS: ReadonlySet<string> = new Set(['mi', 'mo', 'mn', 'ms', 'mtext']);
-const HTML_VOID: ReadonlySet<string> = new Set([
-	'area',
-	'base',
-	'br',
-	'col',
-	'embed',
-	'hr',
-	'img',
-	'input',
-	'link',
-	'meta',
-	'source',
-	'track',
-	'wbr',
-	'param',
-	'keygen',
-	'frame'
-]);
-const BREAKS_OUT: ReadonlySet<string> = new Set([
-	'b',
-	'big',
-	'blockquote',
-	'body',
-	'br',
-	'center',
-	'code',
-	'dd',
-	'div',
-	'dl',
-	'dt',
-	'em',
-	'embed',
-	'h1',
-	'h2',
-	'h3',
-	'h4',
-	'h5',
-	'h6',
-	'head',
-	'hr',
-	'i',
-	'img',
-	'li',
-	'listing',
-	'menu',
-	'meta',
-	'nobr',
-	'ol',
-	'p',
-	'pre',
-	'ruby',
-	's',
-	'small',
-	'span',
-	'strong',
-	'strike',
-	'sub',
-	'sup',
-	'table',
-	'tt',
-	'u',
-	'ul',
-	'var'
-]);
-
-/** The space of an element named `name` (lower case) whose parent is `parent`: an element inside
- *  svg or math stays in its parent's space whatever its name (an `<svg>`'s `<math>` is an svg
- *  element; a math `annotation-xml`'s `<svg>` opens svg), except inside an HTML integration point
- *  (svg's `foreignObject`, `desc` and `title`; math's `mi`, `mo`, `mn`, `ms` and `mtext`, `mglyph`
- *  and `malignmark` aside), where HTML rules are back and `<svg>` or `<math>` opens its own. */
-export function space_of(
-	name: string,
-	parent: { readonly name: string; readonly foreign: Space } | undefined
-): Space {
-	const p = parent?.foreign;
-	if (p === 'svg' && !SVG_HTML_POINTS.has(parent!.name)) return 'svg';
-	if (p === 'math') {
-		if (parent!.name === 'annotation-xml' && name === 'svg') return 'svg';
-		if (!MATH_TEXT_POINTS.has(parent!.name)) return 'math';
-		if (name === 'mglyph' || name === 'malignmark') return 'math';
-	}
-	return name === 'svg' || name === 'math' ? name : false;
-}
-
-interface ForeignFrame {
-	name: string;
-	foreign: Space;
-	html: string[];
-}
-
-/** The svg and math elements open where a walk is, innermost last, and the HTML elements open inside
- *  each integration point: the parser's view of foreign content, for a reader that keeps no stack of
- *  every element. */
-export class ForeignStack {
-	readonly #open: ForeignFrame[] = [];
-	/** Some svg or math element is open. Read it; only the stack's own moves write it. */
-	open_any = false;
-	/** The space tags here are read in: the innermost open element's, or `false` (HTML) inside an
-	 *  integration point or outside svg and math. Read it; only the stack's own moves write it. */
-	here: Space = false;
-	/** `track`: the stack also keeps the HTML elements open outside svg and math (a cursor walking
-	 *  with it hands it every tag, not only the ones in foreign content), so an end tag that reaches
-	 *  them closes the svg and math above them, and `height` counts every element. */
-	readonly track: boolean;
-
-	constructor(track = false) {
-		this.track = track;
-	}
-
-	readonly #below: string[] = [];
-
-	/** How many elements are open (with `track`; without, only those inside svg and math). An
-	 *  element is still open while the height stays above what it was when the element opened. */
-	get height(): number {
-		let h = this.#below.length;
-		for (const f of this.#open) h += 1 + f.html.length;
-		return h;
-	}
-
-	/** A start tag (`name` in lower case): its space, kept open unless it closed itself. An HTML tag
-	 *  that breaks out of svg or math closes what it breaks out of first. `raw`: the name is a raw-text
-	 *  element's, whose text holds no tag: one open already as the innermost element is this one read
-	 *  again (a chunk's carry), never a second. */
-	open(name: string, self: boolean, raw = false): Space {
-		const open = this.#open;
-		if (this.here !== false && BREAKS_OUT.has(name)) this.#break_out();
-		const top = open[open.length - 1];
-		const s = space_of(name, top);
-		if (s) {
-			if (!self) {
-				open.push({ name, foreign: s, html: [] });
-				this.#moved();
-			}
-		} else if (!HTML_VOID.has(name) && (top !== undefined || this.track)) {
-			const html = top === undefined ? this.#below : top.html;
-			if (!(raw && html[html.length - 1] === name)) html.push(name);
-		}
-		return s;
-	}
-
-	/** An end tag (`name` in lower case): the space of the foreign element it closed (and what that
-	 *  held), or `false` when it closed none (an HTML element's end tag, or one the parser ignores). */
-	close(name: string): Space {
-		const open = this.#open;
-		if (this.here !== false && (name === 'p' || name === 'br')) this.#break_out();
-		let special = false;
-		for (let i = open.length - 1; i >= 0; i--) {
-			const f = open[i];
-			if (f.html.length) {
-				if (special) return false;
-				const j = f.html.lastIndexOf(name);
-				if (j !== -1) {
-					f.html.length = j;
-					open.length = i + 1;
-					this.#moved();
-					return false;
-				}
-				// @why parse5 matches end tags to elements by tag id across namespaces, and an adjusted svg `foreignObject` has none (test: test/wire-markup-differential.test.ts › inside svg or math, CDATA is text and style, title and script hold markup; HTML rules are back in foreignObject and mi, and after a tag that breaks out)
-				if (f.name !== name || name === 'foreignobject') return false;
-			}
-			if (f.name === name) {
-				open.length = i;
-				this.#moved();
-				return f.foreign;
-			}
-			special ||= space_of('', f) === false || f.name === 'annotation-xml';
-		}
-		const below = this.#below;
-		const j = special ? -1 : below.lastIndexOf(name);
-		if (j !== -1) {
-			below.length = j;
-			open.length = 0;
-			this.#moved();
-		}
-		return false;
-	}
-
-	#break_out(): void {
-		const open = this.#open;
-		while (open.length && space_of('', open[open.length - 1]) !== false) open.pop();
-		this.#moved();
-	}
-
-	#moved(): void {
-		const open = this.#open;
-		const top = open[open.length - 1];
-		this.open_any = top !== undefined;
-		this.here = top === undefined || space_of('', top) === false ? false : top.foreign;
-	}
-}
-
-const SPACES: readonly Space[] = [false, false, 'svg', 'math'];
+const SPACES: readonly Space[] = [false, false, 'svg', 'math', false];
 
 function space_code(s: Space): number {
 	if (s === false) return 0;
 	return s === 'svg' ? 2 : 3;
+}
+
+/** Does the start tag `name` (lower case), whose name ends at `ne`, carry what makes it HTML to svg
+ *  and math: a `font`'s `color`, `face` or `size`, an `annotation-xml`'s `encoding` of `text/html`
+ *  or `application/xhtml+xml`? (`OpenElements.start`'s `html_attrs`.) */
+export function html_attrs(html: string, name: string, ne: number): boolean {
+	if (name === 'font') {
+		let yes = false;
+		read_attrs(html, ne, (ns, e) => {
+			yes =
+				name_is(html, ns, e, 'color') ||
+				name_is(html, ns, e, 'face') ||
+				name_is(html, ns, e, 'size');
+			return yes;
+		});
+		return yes;
+	}
+	if (name !== 'annotation-xml') return false;
+	let yes = false;
+	read_attrs(html, ne, (ns, e, vs, ve) => {
+		if (!name_is(html, ns, e, 'encoding')) return false;
+		yes = name_is(html, vs, ve, 'text/html') || name_is(html, vs, ve, 'application/xhtml+xml');
+		return true;
+	});
+	return yes;
 }
 
 /**
@@ -967,34 +799,37 @@ export class MarkupCursor {
 	end = 0;
 	ne = 0;
 	raw = false;
+	/** A tag's name, in lower case (`''` for text and comments). */
+	name = '';
+	/** The open elements, as of the piece handed out last (a tag's `cut` and `pushed` too). */
+	readonly open: OpenElements;
 	readonly #html: string;
 	#i = 0;
-	/** the pieces one step read, not yet handed out: kind, start, end, ne, and 1 for raw text or a
-	 *  tag's space as 2 (svg) or 3 (math) (up to three) */
+	/** the pieces one step read, not yet handed out: kind, start, end, ne, and for text what
+	 *  `text_code` says (1: raw text), for a tag its space as 2 (svg) or 3 (math) (up to three) */
 	readonly #queue: number[] = [];
 	#at = 0;
 	/** the handed-out piece's last queue slot */
 	#v = 0;
-	#foreign: ForeignStack | null;
-	/** the foreign stack's `open_any`, and whether tags here are read by svg or math rules, as of the
-	 *  last tag that moved it (only this cursor moves it while it walks) */
-	#open_any: boolean;
-	#inside: boolean;
-	readonly #track: boolean;
-	/** `foreign`: the svg and math elements open where `html` starts (a chunk's, read on from the last
-	 *  one), updated as the walk goes. */
-	constructor(html: string, foreign: ForeignStack | null = null) {
+	#tag = '';
+	#cdata: boolean;
+	/** `open`: the elements open where `html` starts (a chunk's, read on from the last one), updated
+	 *  as the walk goes. */
+	constructor(html: string, open: OpenElements | null = null) {
 		this.#html = html;
-		this.#foreign = foreign;
-		this.#open_any = foreign !== null && foreign.open_any;
-		this.#inside = foreign !== null && foreign.here !== false;
-		this.#track = foreign !== null && foreign.track;
+		this.open = open ?? new OpenElements();
+		this.#cdata = this.open.cdata;
 	}
 
-	/** A tag's space: for a start tag, the one it opens in; for an end tag, the space of the svg or
-	 *  math element it closed, or the one it was read in (`false`: HTML). */
+	/** A tag's space: for a start tag, the one it opens in; for an end tag, the one it is read in;
+	 *  for text, the one it sits in (`false`: HTML). */
 	get space(): Space {
 		return SPACES[this.#v];
+	}
+
+	/** The text piece is an svg or math `style`'s or `script`'s: markup to the browser, never words. */
+	get foreign_raw(): boolean {
+		return this.kind === 0 && this.#v === 4;
 	}
 
 	next(): boolean {
@@ -1006,63 +841,55 @@ export class MarkupCursor {
 			const n = html.length;
 			const i = this.#i;
 			if (i >= n) return false;
-			if (!step(html, i, null, true, this.#inside)) {
+			const open = this.open;
+			if (!step(html, i, null, true, this.#cdata)) {
 				// (past where the HTML ends inside a tag or comment: the rest is one text piece)
-				q.push(0, i, n, i, 0);
+				q.push(0, i, n, i, open.text_code());
 				this.#i = n;
 			} else {
 				const kind = TOKEN.kind;
 				const lt = TOKEN.lt;
 				const end = TOKEN.end;
+				const ns = TOKEN.ns;
+				const ne = TOKEN.ne;
+				if (lt > i) q.push(0, i, lt, i, open.text_code());
 				let code = 0;
 				let next = end;
 				if (kind === 1) {
-					let raw: string | null;
-					if (this.#open_any) {
-						code = this.#foreign_tag(html, true);
-						raw = code === 0 ? raw_name(html, TOKEN.ns, TOKEN.ne) : null;
-					} else {
-						raw = raw_name(html, TOKEN.ns, TOKEN.ne, true);
-						if (raw === 'svg' || raw === 'math') {
-							code = this.#foreign_tag(html, true);
-							raw = null;
-						} else if (this.#track) this.#foreign_tag(html, true);
-					}
-					if (raw !== null) next = raw_close(html, end, raw);
-				} else if (kind === 2 && (this.#open_any || this.#track))
-					code = this.#foreign_tag(html, false);
+					const name = name_of(html, ns, ne);
+					const raw = raw_name(html, ns, ne);
+					code = space_code(
+						open.start(
+							name,
+							html.charCodeAt(end - 2) === 47,
+							raw !== null,
+							(name === 'font' || name === 'annotation-xml') && html_attrs(html, name, ne)
+						)
+					);
+					if (raw !== null && code === 0) next = raw_close(html, end, raw);
+					this.#tag = name;
+				} else if (kind === 2) {
+					const name = name_of(html, ns, ne);
+					code = space_code(open.end(name));
+					this.#tag = name;
+				}
+				this.#cdata = open.cdata;
 				if (next === -1) next = n;
-				if (lt > i) q.push(0, i, lt, i, 0);
-				q.push(kind, lt, end, TOKEN.ne, code);
+				q.push(kind, lt, end, ne, code);
 				if (next > end) q.push(0, end, next, end, 1);
 				this.#i = next;
 			}
 		}
 		const k = this.#at;
-		this.kind = q[k] as MarkupKind;
+		const kind = (this.kind = q[k] as MarkupKind);
 		this.start = q[k + 1];
 		this.end = q[k + 2];
 		this.ne = q[k + 3];
-		this.raw = (this.#v = q[k + 4]) === 1;
+		this.#v = q[k + 4];
+		this.raw = kind === 0 && this.#v === 1;
+		this.name = kind === 1 || kind === 2 ? this.#tag : '';
 		this.#at = k + 5;
 		return true;
-	}
-
-	/** The tag `TOKEN` holds, read where svg or math is open or opens: its space's number. */
-	#foreign_tag(html: string, start: boolean): number {
-		const f = (this.#foreign ??= new ForeignStack());
-		const name = name_of(html, TOKEN.ns, TOKEN.ne);
-		const here = f.here;
-		const s = start
-			? f.open(
-					name,
-					html.charCodeAt(TOKEN.end - 2) === 47,
-					raw_name(html, TOKEN.ns, TOKEN.ne) !== null
-				)
-			: f.close(name) || here;
-		this.#open_any = f.open_any;
-		this.#inside = f.here !== false;
-		return space_code(s);
 	}
 }
 
@@ -1071,10 +898,20 @@ export class MarkupCursor {
  *  left as written. For a reader that wants words, not markup (a search index, an error page's
  *  first line). */
 export function markup_text(html: string): string {
-	let out = '';
+	const out: string[] = [];
 	const at = new MarkupCursor(html);
-	while (at.next()) out += at.kind === 0 && !at.raw ? html.slice(at.start, at.end) : ' ';
-	return out;
+	while (at.next()) {
+		if (at.kind !== 0 || at.raw || at.foreign_raw) out.push(' ');
+		else if (at.space === false) out.push(html.slice(at.start, at.end));
+		else out.push(cdata_words(html.slice(at.start, at.end)));
+	}
+	return out.join('');
+}
+
+/** Text inside svg or math with its CDATA sections' delimiters taken out (their text is words). */
+function cdata_words(text: string): string {
+	if (text.indexOf('<![') === -1) return text;
+	return text.replaceAll('<![CDATA[', ' ').replaceAll(']]>', ' ');
 }
 
 /** Hand each attribute of the tag whose name ends at `from` to `visit`, in source order, as the

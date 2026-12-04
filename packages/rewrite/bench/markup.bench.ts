@@ -11,7 +11,7 @@ import { hold_out, holds } from '../src/hold.ts';
 import { rewrite_pass, step_of } from '../src/pass.ts';
 import type { ElementRewrite, RewriteElement } from '../src/types.ts';
 import { fake_scoped } from '../test/fixtures/fake-scoped-render.ts';
-import { streamed, unmatched } from './page.ts';
+import { streamed, svg_heavy, unmatched } from './page.ts';
 
 const EVENT = { request: new Request('http://x/'), url: new URL('http://x/') } as RequestEvent;
 const X = matcher('x-');
@@ -61,6 +61,12 @@ bench(
 		return n;
 	},
 	{ setup: () => ({ chunks: streamed() }), scale: (_ctx, k) => ({ chunks: streamed(k) }) }
+);
+
+bench(
+	'rewrite: a whole streamed response that draws its icons as inline svg, through an identity render',
+	async ({ chunks }) => respond(chunks, identity),
+	{ setup: () => ({ chunks: svg_heavy() }), scale: (_ctx, k) => ({ chunks: svg_heavy(k) }) }
 );
 
 bench(
