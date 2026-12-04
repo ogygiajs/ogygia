@@ -2,6 +2,9 @@
 // server/render-page.ts): the server manifest's placeholder is patched, once the graph is complete,
 // with each server island's answer over its component's static AND dynamic imports.
 import { describe, test, expect } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { CompileCtx, Compiler, Program, normalize_import_keys } from '../src/index.ts';
 import { partial_ctx_init } from './_compile-ctx.ts';
 import { code_fn } from './_code-fn.ts';
@@ -113,6 +116,55 @@ describe('the page-data reads relocation', () => {
 		// (a bundler that re-quoted the literal with single quotes)
 		const out = c.relocate(PLACEHOLDER.split('"').join("'"), server_leg(), bundle);
 		expect(value_of(out!.code)).toEqual({ cccccccccccc: true, dddddddddddd: true });
+	});
+
+	test("a bare import of Kit's page state, and an external whose packages reach Kit, read; a plain external does not (#2408)", () => {
+		const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'og-page-data-reads-')));
+		try {
+			const kit = path.join(dir, 'node_modules', '@sveltejs', 'kit');
+			fs.mkdirSync(kit, { recursive: true });
+			fs.writeFileSync(path.join(kit, 'package.json'), JSON.stringify({ name: '@sveltejs/kit' }));
+			const at = (name: string) => path.join(dir, name).split(path.sep).join('/');
+			const c = compiler_with(
+				{
+					aaaaaaaaaaaa: at('Deep.svelte'),
+					bbbbbbbbbbbb: at('Ext.svelte'),
+					cccccccccccc: at('Plain.svelte')
+				},
+				{}
+			);
+			const left_out = { importedIds: [], dynamicallyImportedIds: [], code: null };
+			const graph: Record<
+				string,
+				{ importedIds: string[]; dynamicallyImportedIds: string[]; code?: string | null }
+			> = {
+				[at('Deep.svelte')]: {
+					importedIds: ['@sveltejs/kit/src/runtime/app/state/index.js'],
+					dynamicallyImportedIds: []
+				},
+				'@sveltejs/kit/src/runtime/app/state/index.js': left_out,
+				[at('Ext.svelte')]: { importedIds: ['not-installed'], dynamicallyImportedIds: [] },
+				'not-installed': left_out,
+				[at('Plain.svelte')]: {
+					importedIds: ['node:fs', '@sveltejs/kit'],
+					dynamicallyImportedIds: []
+				},
+				'node:fs': left_out,
+				'@sveltejs/kit': left_out
+			};
+			const out = c.relocate(PLACEHOLDER, server_leg(), {
+				...bundle,
+				graph: (id: string) => graph[id] ?? null,
+				module_ids: () => Object.keys(graph)
+			});
+			expect(value_of(out!.code)).toEqual({
+				aaaaaaaaaaaa: true,
+				bbbbbbbbbbbb: true,
+				cccccccccccc: false
+			});
+		} finally {
+			fs.rmSync(dir, { recursive: true, force: true });
+		}
 	});
 
 	test("a component is found under the graph's id for it, a query or backslashes included", () => {

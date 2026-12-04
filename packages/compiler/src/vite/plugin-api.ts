@@ -257,8 +257,11 @@ export interface PageReadWhy {
  * each server hole's graph; `'unknown'` anywhere ships (or looks up) all of `page.data`.
  */
 export interface PageReads {
-	/** A module the build compiles, in its source form (before ogygia's own rewrites). Build only. */
+	/** A module the build compiles, in its source form (before ogygia's own rewrites), a `.svelte`
+	 *  one after the app's markup and script preprocessors when `wants` its source. Build only. */
 	module(id: string, code: string): void;
+	/** Would `module` read this source? A `.svelte` module it would is preprocessed first. */
+	wants(code: string): boolean;
 	/** Once in the client leg, before core asks `keys`: settle what needs the bundler (a helper in
 	 *  another module that the page is handed to). */
 	settle(resolve: PageReadsResolve): Promise<void>;

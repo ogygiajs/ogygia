@@ -1963,6 +1963,7 @@ describe('the build legs', () => {
 		const settled: unknown[] = [];
 		const reads = {
 			module() {},
+			wants: () => false,
 			settle: async (resolve: unknown) => void settled.push(resolve),
 			keys,
 			route: () => false,
@@ -2577,6 +2578,7 @@ describe('the dev server', () => {
 			expect(slots.map((s) => typeof g[s])).toEqual(['function', 'function', 'undefined']);
 			const reads = {
 				module() {},
+				wants: () => false,
 				settle: async () => {},
 				keys: () => null,
 				route: () => false,

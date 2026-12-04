@@ -35,6 +35,7 @@ export function page_reads(read: (file: string) => string | null = read_file_syn
 			if (route) state.page_route.add(id);
 			else state.page_route.delete(id);
 		},
+		wants: (code) => mentions_page_store(code),
 		settle: (resolve) => follow_pending_page_calls(state, resolve, read),
 		keys(id) {
 			if (state.page_pending.has(id)) return 'unknown';

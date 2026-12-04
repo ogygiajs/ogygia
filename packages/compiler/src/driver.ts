@@ -1886,7 +1886,7 @@ export class Compiler implements CoreApp {
 		}
 
 		if (ctx.is_build && ctx.page_reads)
-			ctx.page_reads.module(id.split('?')[0].split('\\').join('/'), code);
+			await ctx.page_reads.module(id.split('?')[0].split('\\').join('/'), code);
 
 		let out = code;
 		let touched = false;
