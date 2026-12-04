@@ -50,6 +50,15 @@ const metadataOf = (
 	return JSON.parse(m[1]!);
 };
 
+const text_of = (html: string): string =>
+	html
+		.replace(/<[^>]*>/g, '')
+		.replace(/&#123;/g, '{')
+		.replace(/&#125;/g, '}')
+		.replace(/&quot;/g, '"')
+		.replace(/&lt;/g, '<')
+		.replace(/&amp;/g, '&');
+
 describe('code dialect', () => {
 	it('an option mdsvex 1.x removed fails the build, naming it and what to use instead', () => {
 		const removed: ReadonlyArray<readonly [object, string]> = [
@@ -183,6 +192,35 @@ describe('code dialect', () => {
 		} finally {
 			warn.mockRestore();
 		}
+	});
+
+	it('a code block reaches Svelte as one {@html} string, and renders its code as written', async () => {
+		const fence = '```ts\nconst s = `a ${b}` + "\\\\n" + {c};\n```\n';
+		const code = await compiled(ogygiaPreprocess(), { content: fence, filename: '/x/html.md' });
+		const pre = /<pre\b[^>]*>([\s\S]*?)<\/pre>/.exec(code)?.[1] ?? '';
+		expect(pre.startsWith('{@html `')).toBe(true);
+		const js = compile(code, { generate: 'server', filename: 'html.svelte' }).js.code;
+		const dir = mkdtempSync(join(import.meta.dirname, '..', 'node_modules', '.render-'));
+		try {
+			writeFileSync(join(dir, 'page.js'), js);
+			const page = (await import(join(dir, 'page.js'))).default;
+			const { render: ssr } = await import('svelte/server');
+			expect(text_of(ssr(page).body)).toContain('const s = `a ${b}` + "\\\\n" + {c};');
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	it('a region page carries its code block as markup, with no {@html} left in it', async () => {
+		const fence = '```ts\nconst s = `a ${b}` + "\\\\n" + {c};\n```\n';
+		const code = await compiled(ogygiaPreprocess({ region: true }), {
+			content: fence,
+			filename: '/x/region-html.md'
+		});
+		const html = JSON.parse(/__ogygia_region = \{ html: (".*") \};/.exec(code)?.[1] ?? '""');
+		expect(html).toContain('<code><span class="l">');
+		expect(html).not.toContain('@html');
+		expect(text_of(html)).toContain('const s = `a ${b}` + "\\\\n" + {c};');
 	});
 
 	it('a text, txt or plaintext fence renders plain, with no language and no warning', async () => {
