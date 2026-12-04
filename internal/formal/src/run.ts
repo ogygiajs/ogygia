@@ -269,7 +269,7 @@ function app_may(calls: AppCalls, code: AppCode): string {
 			`AppWhen_${move}(r) == ${APP_MOVES[move]!.from} /\\ (${calls.limits?.[move] ?? 'TRUE'})`,
 			`${APP_MAY}${move} == \\A r \\in AppRegions : (${calls.inside} /\\ AppWhen_${move}(r)) => ENABLED <<Next /\\ ${APP_MOVES[move]!.to} /\\ AppRunning' = AppRunning>>_vars`
 		]),
-		...Object.keys(calls.limits ?? {}).map(
+		...code.moves.filter((move) => calls.limits?.[move] !== undefined).map(
 			(move) =>
 				`${SPENT}${move} == \\A r \\in AppRegions : (${APP_MOVES[move]!.from} /\\ ~(${calls.limits![move]!})) => ~ENABLED <<App /\\ ${APP_MOVES[move]!.to}>>_vars`
 		),
