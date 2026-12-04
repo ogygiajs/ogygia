@@ -11447,6 +11447,438 @@
 		{
 			"id": "packages/router/src/router.ts > outcome > then:1~31d96a",
 			"reason": "an error path: one failed load's error as an outcome; proven in packages/router/test/router-dispatch.test.ts"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > configure_highlight",
+			"reason": "inside the fence highlighter mdsvex calls (not cloneable); fence tests run it 520 times; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > fence_config_key > map:0~963781",
+			"reason": "inside the fence highlighter mdsvex calls (not cloneable); fence tests run it 83 times; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > fence_highlighter > block > watched > unknown_language",
+			"reason": "inside the fence highlighter mdsvex calls (not cloneable); fence tests run it 68 times; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > fence_highlighter > block > watched > warn",
+			"reason": "inside the fence highlighter mdsvex calls (not cloneable); fence tests run it 122 times; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > fence_highlighter > inline",
+			"reason": "reached only through a live highlighter or twoslash checker (not cloneable); fence and twoslash tests prove it; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > get_highlight_config",
+			"reason": "reached only through a live highlighter or twoslash checker (not cloneable); fence and twoslash tests prove it; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > is_map",
+			"reason": "inside the fence highlighter mdsvex calls (not cloneable); fence tests run it 14 times; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > is_map > OgygiaError:1~03c3fa > map:0~0568db",
+			"reason": "reached only through a live highlighter or twoslash checker (not cloneable); fence and twoslash tests prove it; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > is_map > every:0~1a8e16",
+			"reason": "reached only through a live highlighter or twoslash checker (not cloneable); fence and twoslash tests prove it; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > language_of",
+			"reason": "inside the fence highlighter mdsvex calls (not cloneable); fence tests run it 156 times; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > meta_markers",
+			"reason": "inside the fence highlighter mdsvex calls (not cloneable); fence tests run it 18 times; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > meta_markers > filter:0~2a9dc7",
+			"reason": "inside the fence highlighter mdsvex calls (not cloneable); fence tests run it 21 times; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > meta_markers > map:0~e5b371",
+			"reason": "reached only through a live highlighter or twoslash checker (not cloneable); fence and twoslash tests prove it; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > on_first_use",
+			"reason": "inside the fence highlighter mdsvex calls (not cloneable); fence tests run it 22 times; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > on_first_use > <anonymous>~f45478",
+			"reason": "inside the fence highlighter mdsvex calls (not cloneable); fence tests run it 11 times; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > one_variant > filter:0~6097de",
+			"reason": "inside the fence highlighter mdsvex calls (not cloneable); fence tests run it 267 times; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > optional",
+			"reason": "inside the fence highlighter mdsvex calls (not cloneable); fence tests run it 10 times; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > refuse_options > OgygiaError:1~9bd294 > map:0~86ff3f",
+			"reason": "inside the fence highlighter mdsvex calls (not cloneable); fence tests run it 17 times; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > refuse_options > replace:1~0e3df7",
+			"reason": "inside the fence highlighter mdsvex calls (not cloneable); fence tests run it 11 times; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > refuse_options > replace:1~f16638",
+			"reason": "inside the fence highlighter mdsvex calls (not cloneable); fence tests run it 3 times; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > render_code > map:0~466904",
+			"reason": "reached only through a live highlighter or twoslash checker (not cloneable); fence and twoslash tests prove it; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > render_fence > map:0~24bf09",
+			"reason": "inside the fence highlighter mdsvex calls (not cloneable); fence tests run it 200 times; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > render_fence > map:0~cb3794",
+			"reason": "inside the fence highlighter mdsvex calls (not cloneable); fence tests run it 200 times; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > slotted_pre",
+			"reason": "inside the fence highlighter mdsvex calls (not cloneable); fence tests run it 28 times; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > slotted_pre > block",
+			"reason": "inside the fence highlighter mdsvex calls (not cloneable); fence tests run it 49 times; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > snippet_context > unknown_language",
+			"reason": "inside the fence highlighter mdsvex calls (not cloneable); fence tests run it once; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > snippet_context > warn",
+			"reason": "inside the fence highlighter mdsvex calls (not cloneable); fence tests run it 122 times; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > start_highlighter",
+			"reason": "inside the fence highlighter mdsvex calls (not cloneable); fence tests run it 48 times; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > start_highlighter > checks",
+			"reason": "inside the fence highlighter mdsvex calls (not cloneable); fence tests run it 135 times; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > start_highlighter > map:0~734b92",
+			"reason": "inside the fence highlighter mdsvex calls (not cloneable); fence tests run it 21 times; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > start_highlighter > on_first_use:0~ffa904",
+			"reason": "reached only through a live highlighter or twoslash checker (not cloneable); fence and twoslash tests prove it; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > start_highlighter > optional:0~654bf4",
+			"reason": "inside the fence highlighter mdsvex calls (not cloneable); fence tests run it 8 times; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > start_highlighter > optional:0~65ab7f",
+			"reason": "inside the fence highlighter mdsvex calls (not cloneable); fence tests run it 2 times; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > start_highlighter > twoslash_map > on_first_use:0~046dec",
+			"reason": "inside the fence highlighter mdsvex calls (not cloneable); fence tests run it 4 times; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > start_highlighter > twoslash_map > on_first_use:0~36388d",
+			"reason": "reached only through a live highlighter or twoslash checker (not cloneable); fence and twoslash tests prove it; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > start_highlighter > twoslash_map > on_first_use:0~cdfa46",
+			"reason": "reached only through a live highlighter or twoslash checker (not cloneable); fence and twoslash tests prove it; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > svelte_blocks",
+			"reason": "inside the fence highlighter mdsvex calls (not cloneable); fence tests run it 372 times; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > svelte_blocks > block",
+			"reason": "inside the fence highlighter mdsvex calls (not cloneable); fence tests run it 465 times; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > svelte_blocks > block > replace:1~009675",
+			"reason": "inside the fence highlighter mdsvex calls (not cloneable); fence tests run it 200 times; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > trustedFlights:0~3a724d > run",
+			"reason": "reached only through a live highlighter or twoslash checker (not cloneable); fence and twoslash tests prove it; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > untitled",
+			"reason": "inside the fence highlighter mdsvex calls (not cloneable); fence tests run it 71 times; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > untitled > filter:0~9f2380",
+			"reason": "inside the fence highlighter mdsvex calls (not cloneable); fence tests run it 116 times; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > with_tab_stops",
+			"reason": "reached only through a live highlighter or twoslash checker (not cloneable); fence and twoslash tests prove it; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > wrap_html",
+			"reason": "inside the fence highlighter mdsvex calls (not cloneable); fence tests run it 2 times; bench/highlight.bench.ts growth counts its path"
+		},
+		{
+			"id": "packages/content/src/site/search.ts > data_text > replace:1~8ef697",
+			"reason": "a data-only entry's display fields: one pass of regex replaces over a few short strings; build_docs's tests run it"
+		},
+		{
+			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > plugin_markup_text_missing > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > plugin_markup_text_missing > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > as_html",
+			"reason": "a parse plugin step over mdsvex node views (not cloneable), once per node; markdown tests run it; the headings growth case counts the plugin"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > document_plugin > cells",
+			"reason": "a parse plugin step over mdsvex node views (not cloneable), once per node; markdown tests run it; the headings growth case counts the plugin"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > document_plugin > element",
+			"reason": "a parse plugin step over mdsvex node views (not cloneable), once per node; markdown tests run it; the headings growth case counts the plugin"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > document_plugin > facts > code_id",
+			"reason": "a parse plugin step over mdsvex node views (not cloneable), once per node; markdown tests run it; the headings growth case counts the plugin"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > document_plugin > facts > finish",
+			"reason": "a parse plugin step over mdsvex node views (not cloneable), once per node; markdown tests run it; the headings growth case counts the plugin"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > document_plugin > facts > finish > replace:1~f11688",
+			"reason": "a parse plugin step over mdsvex node views (not cloneable), once per node; markdown tests run it; the headings growth case counts the plugin"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > document_plugin > fixed_id",
+			"reason": "a parse plugin step over mdsvex node views (not cloneable), once per node; markdown tests run it; the headings growth case counts the plugin"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > document_plugin > list_item > parse",
+			"reason": "a parse plugin step over mdsvex node views (not cloneable), once per node; markdown tests run it; the headings growth case counts the plugin"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > document_plugin > list_item > parse > <anonymous>~0428a8",
+			"reason": "a parse plugin step over mdsvex node views (not cloneable), once per node; markdown tests run it; the headings growth case counts the plugin"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > document_plugin > list_item > parse > <anonymous>~0428a8 > push:0~f854b3",
+			"reason": "a parse plugin step over mdsvex node views (not cloneable), once per node; markdown tests run it; the headings growth case counts the plugin"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > document_plugin > overridden > push:0~499a20",
+			"reason": "a parse plugin step over mdsvex node views (not cloneable), once per node; markdown tests run it; the headings growth case counts the plugin"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > document_plugin > parse",
+			"reason": "a parse plugin step over mdsvex node views (not cloneable), once per node; markdown tests run it; the headings growth case counts the plugin"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > document_plugin > parse > <anonymous>~2508a9",
+			"reason": "a parse plugin step over mdsvex node views (not cloneable), once per node; markdown tests run it; the headings growth case counts the plugin"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > document_plugin > plugin > image > parse",
+			"reason": "a parse plugin step over mdsvex node views (not cloneable), once per node; markdown tests run it; the headings growth case counts the plugin"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > document_plugin > plugin > image > parse > <anonymous>~9f458e",
+			"reason": "a parse plugin step over mdsvex node views (not cloneable), once per node; markdown tests run it; the headings growth case counts the plugin"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > document_plugin > table > parse",
+			"reason": "a parse plugin step over mdsvex node views (not cloneable), once per node; markdown tests run it; the headings growth case counts the plugin"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > document_plugin > table > parse > <anonymous>~457160",
+			"reason": "a parse plugin step over mdsvex node views (not cloneable), once per node; markdown tests run it; the headings growth case counts the plugin"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > document_plugin > table > parse > <anonymous>~457160 > push:0~8e9280",
+			"reason": "a parse plugin step over mdsvex node views (not cloneable), once per node; markdown tests run it; the headings growth case counts the plugin"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > document_plugin > table_row > parse",
+			"reason": "a parse plugin step over mdsvex node views (not cloneable), once per node; markdown tests run it; the headings growth case counts the plugin"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > document_plugin > table_row > parse > <anonymous>~8edab3",
+			"reason": "a parse plugin step over mdsvex node views (not cloneable), once per node; markdown tests run it; the headings growth case counts the plugin"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > escaped > replace:1~6fc549",
+			"reason": "a parse plugin step over mdsvex node views (not cloneable), once per node; markdown tests run it; the headings growth case counts the plugin"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > slot",
+			"reason": "a parse plugin step over mdsvex node views (not cloneable), once per node; markdown tests run it; the headings growth case counts the plugin"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > tag_of",
+			"reason": "a parse plugin step over mdsvex node views (not cloneable), once per node; markdown tests run it; the headings growth case counts the plugin"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > trim_end",
+			"reason": "a parse plugin step over mdsvex node views (not cloneable), once per node; markdown tests run it; the headings growth case counts the plugin"
+		},
+		{
+			"id": "packages/content/src/markdown/index.ts > load_math",
+			"reason": "compile time, inside ogygiaPreprocess, once per page or per kept compile, over the preprocess's own closures and the file system (not replayable); the markdown tests and the page fuzz run it"
+		},
+		{
+			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > group > markup > compile_inputs:0~ccd8bf > flatMap:0~638b69",
+			"reason": "compile time, inside ogygiaPreprocess, once per page or per kept compile, over the preprocess's own closures and the file system (not replayable); the markdown tests and the page fuzz run it"
+		},
+		{
+			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > group > markup > compile_inputs:0~ccd8bf > frontmatter > parse",
+			"reason": "compile time, inside ogygiaPreprocess, once per page or per kept compile, over the preprocess's own closures and the file system (not replayable); the markdown tests and the page fuzz run it"
+		},
+		{
+			"id": "packages/content/src/markdown/index.ts > stamps_of",
+			"reason": "compile time, inside ogygiaPreprocess, once per page or per kept compile, over the preprocess's own closures and the file system (not replayable); the markdown tests and the page fuzz run it"
+		},
+		{
+			"id": "packages/content/src/markdown/index.ts > stamps_of > map:0~0a2a7c",
+			"reason": "compile time, inside ogygiaPreprocess, once per page or per kept compile, over the preprocess's own closures and the file system (not replayable); the markdown tests and the page fuzz run it"
+		},
+		{
+			"id": "packages/content/src/markdown/index.ts > unchanged > every:0~2b7d0a",
+			"reason": "compile time, inside ogygiaPreprocess, once per page or per kept compile, over the preprocess's own closures and the file system (not replayable); the markdown tests and the page fuzz run it"
+		},
+		{
+			"id": "packages/content/src/markdown/markers.ts > diff_markers",
+			"reason": "a meta parser factory, once per config: it returns the parser the marker growth cases in bench/highlight.bench.ts count"
+		},
+		{
+			"id": "packages/content/src/markdown/markers.ts > inline_markers",
+			"reason": "a meta parser factory, once per config: it returns the parser the marker growth cases in bench/highlight.bench.ts count"
+		},
+		{
+			"id": "packages/content/src/markdown/text-ranges.ts > error_at",
+			"reason": "the macro check's read of a page's text ranges, once per page that names a macro, over page_parse's kept parse (not replayable); its tests run it, and the page parse growth case in bench/markdown.bench.ts counts the parse"
+		},
+		{
+			"id": "packages/content/src/markdown/text-ranges.ts > source_offset > <anonymous>~0e8b20",
+			"reason": "the macro check's read of a page's text ranges, once per page that names a macro, over page_parse's kept parse (not replayable); its tests run it, and the page parse growth case in bench/markdown.bench.ts counts the parse"
+		},
+		{
+			"id": "packages/content/src/markdown/text-ranges.ts > source_offset > <anonymous>~c1d57e",
+			"reason": "the macro check's read of a page's text ranges, once per page that names a macro, over page_parse's kept parse (not replayable); its tests run it, and the page parse growth case in bench/markdown.bench.ts counts the parse"
+		},
+		{
+			"id": "packages/content/src/markdown/text-ranges.ts > text_ranges",
+			"reason": "the macro check's read of a page's text ranges, once per page that names a macro, over page_parse's kept parse (not replayable); its tests run it, and the page parse growth case in bench/markdown.bench.ts counts the parse"
+		},
+		{
+			"id": "packages/content/src/markdown/text-ranges.ts > text_ranges > map:0~897f69",
+			"reason": "the macro check's read of a page's text ranges, once per page that names a macro, over page_parse's kept parse (not replayable); its tests run it, and the page parse growth case in bench/markdown.bench.ts counts the parse"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_heading_id_taken > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_heading_id_taken > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_highlight_option_removed > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_highlight_option_removed > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_markdown_compile_failed > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_markdown_compile_failed > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_markdown_metadata_unread > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_markdown_metadata_unread > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_markdown_option_not_offered > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_markdown_option_not_offered > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_markdown_option_unknown > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_markdown_option_unknown > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_overrides_tag_unknown > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_overrides_tag_unknown > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_twoslash_invalid > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_twoslash_invalid > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_twoslash_missing > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_twoslash_missing > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_WARNINGS > content_markdown_warning > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_WARNINGS > content_markdown_warning > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/runtime.ts > CONTENT_ERRORS > content_search_page_refused > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/runtime.ts > CONTENT_ERRORS > content_search_page_refused > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/site/search-sections.ts > strip_prose",
+			"reason": "the joined text of split_sections, whose growth case in bench/markdown.bench.ts counts the split; its tests run it"
+		},
+		{
+			"id": "packages/image/src/vite/markdown.ts > static_text > replace:1~289891",
+			"reason": "one image's alt or title text, a single escape replace; the markdown image growth case in bench/image.bench.ts counts the step that calls it"
 		}
 	]
 }
