@@ -326,6 +326,11 @@ describe('commonmark', () => {
 		expect(out).toContain('let a = 1;');
 	});
 
+	it('a page whose text looks like the kept-alert placeholder keeps that text as written', () => {
+		const md = 'See ogalertkeptnotex and ogalertkeptwarningx here.\n';
+		expect(to_pfm(md)).toBe(md);
+	});
+
 	it('a page imported as text (?raw) is left as written', () => {
 		const run = commonmark().transform as (code: string, id: string) => unknown;
 		expect(run('*x*', '/app/content/a.md?raw')).toBe(null);
