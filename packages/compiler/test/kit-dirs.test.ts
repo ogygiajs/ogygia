@@ -7,7 +7,8 @@ import {
 	default_kit_dirs,
 	keep_client_dir,
 	KEEP_CLIENT_DIR,
-	resolve_kit_paths
+	resolve_kit_paths,
+	running_kit
 } from '../src/kit.ts';
 import { CompileCtx, normalize_import_keys } from '../src/index.ts';
 import { partial_ctx_init } from './_compile-ctx.ts';
@@ -174,7 +175,7 @@ describe('kit.files.routes / kit.outDir', () => {
 	it("the app's universal and client hooks are found as .ts or .js", () => {
 		for (const ext of ['ts', 'js']) {
 			const root = app({ [`src/hooks.${ext}`]: '', [`src/hooks.client.${ext}`]: '' });
-			const paths = resolve_kit_paths(root);
+			const paths = resolve_kit_paths(root, running_kit(root, []));
 			expect(paths.universal_hooks).toBe(join(root, `src/hooks.${ext}`));
 			expect(paths.client_hooks).toBe(join(root, `src/hooks.client.${ext}`));
 		}

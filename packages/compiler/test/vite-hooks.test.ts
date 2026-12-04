@@ -166,6 +166,14 @@ async function setup(
 		optimizeDeps: {},
 		...resolved
 	};
+	// (Vite runs the late config hooks after Kit's own, which add its `$app` alias)
+	const late = list.find((x) => x.name === 'ogygia:kit') as Hooks | undefined;
+	const late_given = await late?.config?.handler.call(
+		t,
+		{ root, plugins, resolve: config.resolve },
+		{ command, mode }
+	);
+	if (late_given?.define) given.define = { ...given.define, ...late_given.define };
 	p.configResolved.call(t, config);
 	const stage = (name: 'source' | 'post') => list.find((x) => x.name === `ogygia:${name}`) as Hooks;
 	return { p, given, resolved: config, stage };
@@ -1279,6 +1287,39 @@ describe('transform', () => {
 			expect(server).toContain(JSON.stringify(realpathSync(shared)));
 			expect(await load(p, 'ogygia:boot/kit-env', 'client')).toContain(
 				`read(${JSON.stringify(id)})`
+			);
+		});
+
+		it("an app whose root resolves Kit 3 but runs a second copy on Kit 2 compiles for Kit 2 and its server reads that copy's public env, the one Kit's `$app` alias names", async () => {
+			app();
+			write(
+				'node_modules/@sveltejs/kit/package.json',
+				JSON.stringify({ name: '@sveltejs/kit', version: '3.1.0' })
+			);
+			write(
+				'vendor/kit/package.json',
+				JSON.stringify({ name: '@sveltejs/kit', version: '2.70.4' })
+			);
+			const shared = write('vendor/kit/src/runtime/shared-server.js', '');
+			write('package.json', JSON.stringify({ name: 'my-app', private: true }));
+			const kit = kit_setup('1700000000000');
+			const { p, given } = await setup('build', {
+				plugins: [Promise.resolve([kit])],
+				resolved: {
+					plugins: [kit],
+					base: './',
+					resolve: {
+						alias: [
+							{ find: '$lib', replacement: path.join(root, 'src/lib') },
+							{ find: '$app', replacement: path.join(root, 'vendor/kit/src/runtime/app') }
+						]
+					}
+				}
+			});
+			await begin(p, 'ssr', 'client');
+			expect(given.define.__OGYGIA_KIT_MAJOR__).toBe('2');
+			expect((await load(p, 'ogygia:server/kit-env', 'ssr')) ?? '').toContain(
+				JSON.stringify(shared)
 			);
 		});
 
