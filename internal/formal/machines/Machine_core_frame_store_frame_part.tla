@@ -5,12 +5,13 @@ VARIABLES state, stopped
 vars == <<state, stopped>>
 
 Name == "frame-part"
-States == {"promised", "landed", "missed"}
+States == {"promised", "landed", "missed", "failed"}
 Initial == "promised"
 Steps == [s \in States |->
-    CASE s = "promised" -> {"landed", "missed"}
+    CASE s = "promised" -> {"landed", "missed", "failed"}
       [] s = "landed" -> {}
-      [] s = "missed" -> {}]
+      [] s = "missed" -> {}
+      [] s = "failed" -> {}]
 After == [s \in {} |-> "none"]
 Final == {s \in States : Steps[s] = {}}
 
@@ -18,11 +19,13 @@ Init == state = Initial /\ stopped = FALSE
 
 Go_promised_landed == ~stopped /\ state = "promised" /\ state' = "landed" /\ UNCHANGED stopped
 Go_promised_missed == ~stopped /\ state = "promised" /\ state' = "missed" /\ UNCHANGED stopped
+Go_promised_failed == ~stopped /\ state = "promised" /\ state' = "failed" /\ UNCHANGED stopped
 Stop == ~stopped /\ stopped' = TRUE /\ UNCHANGED state
 
 Next ==
     \/ Go_promised_landed
     \/ Go_promised_missed
+    \/ Go_promised_failed
     \/ Stop
 
 Spec == Init /\ [][Next]_vars

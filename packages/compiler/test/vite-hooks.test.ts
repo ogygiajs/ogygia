@@ -2004,6 +2004,7 @@ describe('the build legs', () => {
 		const settled: unknown[] = [];
 		const reads = {
 			module() {},
+			wants: () => false,
 			settle: async (resolve: unknown) => void settled.push(resolve),
 			keys,
 			server: () => null,
@@ -2618,6 +2619,7 @@ describe('the dev server', () => {
 			expect(slots.map((s) => typeof g[s])).toEqual(['function', 'function', 'undefined']);
 			const reads = {
 				module() {},
+				wants: () => false,
 				settle: async () => {},
 				keys: () => null,
 				server: () => null,
@@ -3224,6 +3226,31 @@ describe('the dev server', () => {
 				s.invalidated.some((id) => id.includes('router-css'));
 			expect({ a: dropped(a), b: dropped(b) }).toEqual({ a: true, b: false });
 		});
+	});
+});
+
+describe('the seed-shaping plugin', () => {
+	it('that says nothing of what it wants is handed every .svelte module the build compiles', async () => {
+		app();
+		write('node_modules/x-reads/package.json', JSON.stringify({ name: 'x-reads' }));
+		const handed: string[] = [];
+		const tool = definePlugin({
+			name: 'x-reads',
+			build: (b) =>
+				b.pageReads({
+					module: (id: string) => void handed.push(id),
+					settle: async () => {},
+					keys: () => null,
+					route: () => false,
+					why: () => null,
+					dev: async () => ({ keys: null, why: [] })
+				})
+		});
+		const { p } = await setup('build', { plugins: [tool] });
+		const plain = write('src/lib/Plain.svelte', '<p>plain</p>\n');
+		await p.buildStart.call(hook_this('ssr'));
+		await p.transform.call(hook_this('ssr'), '<p>plain</p>\n', plain, { ssr: true });
+		expect(handed).toEqual([plain.split(path.sep).join('/')]);
 	});
 });
 

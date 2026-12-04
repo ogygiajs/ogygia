@@ -70,7 +70,7 @@ async function drop(page: Page, chunk: Chunk | { file: string }, times: number) 
 	await page.route(
 		(url) => url.pathname.endsWith('.js'),
 		while_open(async (route) => {
-			const response = await route.fetch();
+			const response = await test_fetch(route);
 			const body = await response.text();
 			if (is_it(new URL(route.request().url()).pathname, body)) {
 				if (seen.dropped < times) {
@@ -91,7 +91,18 @@ async function drop(page: Page, chunk: Chunk | { file: string }, times: number) 
  *  file's status with `HEAD` where the engine's timing does not say it (WebKit), and that request
  *  must be routed as the file's. */
 async function file_body(route: Route): Promise<string> {
-	return (await route.fetch({ method: 'GET' })).text();
+	return (await test_fetch(route, { method: 'GET' })).text();
+}
+
+/** The test's own read of a file from the preview server, asked again once when that connection
+ *  resets: the page never sees this read, so a reset here is not a drop the page should handle. */
+async function test_fetch(route: Route, init?: Parameters<Route['fetch']>[0]) {
+	try {
+		return await route.fetch(init);
+	} catch (e) {
+		if (!(e instanceof Error) || !/ECONNRESET|socket hang up/.test(e.message)) throw e;
+		return route.fetch(init);
+	}
 }
 
 /** Whether the route is a download of the file (`GET`), not a read of its status (`HEAD`). */
@@ -404,7 +415,7 @@ test.describe('a class in the page context or seed whose module drops is tried a
 		await page.route(
 			(url) => url.pathname.endsWith('.js'),
 			while_open(async (route) => {
-				const response = await route.fetch();
+				const response = await test_fetch(route);
 				if (CHUNKS['class module'].test(await response.text())) {
 					first ??= Date.now();
 					const ms = Date.now() - first;
@@ -473,9 +484,10 @@ test.describe('a class in the page context or seed whose module drops is tried a
 				(await said(logged)).length === 0,
 				logged.join('\n')
 			);
+			const served_at = seen.at.indexOf(seen.served[0] ?? -1);
 			check(
-				'the loads at once all dropped, and one after the backoff (500 ms) was served',
-				seen.dropped >= 2 && seen.served.length >= 1 && seen.served[0]! >= 450,
+				'the loads at once all dropped, and one a backoff (500 ms, cut by up to half) after the last drop was served',
+				seen.dropped >= 2 && served_at >= 2 && seen.served[0]! - seen.at[served_at - 1]! >= 240,
 				JSON.stringify(seen)
 			);
 			check('no uncaught error', thrown.length === 0, thrown.join('\n'));
@@ -508,8 +520,11 @@ test.describe('a class in the page context or seed whose module drops is tried a
 				logged.join('\n')
 			);
 			check(
-				'its tries ran on the backoff: the last download came 1.5 s (500 + 1000 ms) after the first',
-				seen.at.at(-1)! >= 1_400 && seen.served.length === 0,
+				'its tries ran on the backoff: each load came its wait (500 then 1000 ms, each cut by up to half) after the one before',
+				seen.at.length === 6 &&
+					seen.at[2]! - seen.at[1]! >= 240 &&
+					seen.at[4]! - seen.at[3]! >= 490 &&
+					seen.served.length === 0,
 				JSON.stringify(seen)
 			);
 			check(

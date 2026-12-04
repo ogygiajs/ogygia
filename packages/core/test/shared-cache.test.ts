@@ -15,7 +15,11 @@ import {
 } from '../src/server/shared-cache.ts';
 import { note_cache_control, shared_cache_lifetime } from '../src/server/cache-control.ts';
 import { PRERENDER_REGION_TTL_SEC, capability_expiry } from '../src/server/endpoint.ts';
-import { capability_expired, renewal_url } from '../src/runtime/region-endpoint-url.ts';
+import {
+	capability_expired,
+	capability_gone,
+	renewal_url
+} from '../src/runtime/region-endpoint-url.ts';
 
 describe('shared_cache_lifetime: how long shared caches may serve the document', () => {
 	it('s-maxage + stale-while-revalidate (the field header: 8 days)', () => {
@@ -157,6 +161,11 @@ describe('runtime: telling an expired capability from its URL', () => {
 	it('a URL without a usable exp is not retried', () => {
 		expect(capability_expired('/__ogygia__?id=abcdefabcdef&sig=00', now_ms, origin)).toBe(false);
 		expect(capability_expired('/__ogygia__?exp=soon', now_ms, origin)).toBe(false);
+	});
+	it('an address that does not parse is neither expired nor gone', () => {
+		const broken = 'http://x:99999/__ogygia__?exp=1';
+		expect(capability_expired(broken, now_ms, origin)).toBe(false);
+		expect(capability_gone(broken, now_ms, origin)).toBe(false);
 	});
 	it('the renewal request is the same URL plus renew=1', () => {
 		expect(renewal_url(url(5))).toBe(`${url(5)}&renew=1`);

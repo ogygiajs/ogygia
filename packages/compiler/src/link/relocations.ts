@@ -14,8 +14,9 @@ import { ISLAND_DEPS_INLINE_TOKEN } from './island-deps.ts';
 import { by_key } from './location-map.ts';
 import type { Program } from '../program.ts';
 import type { PageReadsSink } from '../ctx.ts';
+import { ExternalKitReach } from './external-kit.ts';
 
-const KIT_PAGE_MODULE_RE = /\/@sveltejs\/kit\/src\/runtime\/app\/(?:state|stores)(?:[/.]|$)/;
+const KIT_PAGE_MODULE_RE = /(?:^|\/)@sveltejs\/kit\/src\/runtime\/app\/(?:state|stores)(?:[/.]|$)/;
 
 const LINE_SEPARATOR = String.fromCharCode(0x2028);
 const PARAGRAPH_SEPARATOR = String.fromCharCode(0x2029);
@@ -54,6 +55,8 @@ function relative_file(from: string, to: string): string {
 export type GraphInfo = {
 	importedIds: readonly string[];
 	dynamicallyImportedIds: readonly string[];
+	/** `null` for a module the bundle left out (an external); a graph that does not say leaves it out */
+	code?: string | null;
 } | null;
 
 /** What a relocation's value is made from: the final records and the finished graph. */
@@ -70,6 +73,8 @@ export interface RelocateCx {
 	facade_file(id: string): string | undefined;
 	graph(id: string): GraphInfo;
 	module_ids(): Iterable<string>;
+	/** The app root, where Node finds a package the bundle leaves out at run time. */
+	readonly root: string;
 	/** The seed-shaping plugin's answers (`datashake()`); null when none is listed, and then every
 	 *  hole looks the page up. */
 	readonly page_reads: Pick<PageReadsSink, 'server' | 'keys'> | null;
@@ -118,6 +123,7 @@ const PAGE_DATA_READS: Relocation = {
 			);
 		};
 		const ids_by_path = new Map<string, string[]>();
+		const external = new ExternalKitReach(cx.root);
 		for (const id of cx.module_ids()) {
 			if (id.startsWith('\0')) continue;
 			const c = clean(id);
@@ -135,16 +141,13 @@ const PAGE_DATA_READS: Relocation = {
 				const info = cx.graph(id);
 				if (reads_itself(id, info)) return true;
 				if (!info) continue;
-				for (const next of info.importedIds)
-					if (!seen.has(next)) {
-						seen.add(next);
-						queue.push(next);
-					}
-				for (const next of info.dynamicallyImportedIds)
-					if (!seen.has(next)) {
-						seen.add(next);
-						queue.push(next);
-					}
+				for (const next of [...info.importedIds, ...info.dynamicallyImportedIds]) {
+					if (seen.has(next)) continue;
+					seen.add(next);
+					const at = cx.graph(next);
+					if (at === null || at.code !== null || next.startsWith('\0')) queue.push(next);
+					else if (external.reaches(next)) return true;
+				}
 			}
 			for (const id of seen) proven_clean.add(id);
 			return false;
