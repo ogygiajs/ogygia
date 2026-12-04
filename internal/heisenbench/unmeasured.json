@@ -97,6 +97,26 @@
 			"reason": "once per load of one Kit env module: a constant template; proven in packages/compiler/test/vite-hooks.test.ts (#2211)"
 		},
 		{
+			"id": "packages/compiler/src/kit.ts > kit_package",
+			"reason": "build time, a few times per build: one read and parse of a Kit folder's package.json, constant work; proven in packages/compiler/test/kit-running.test.ts › an app whose root resolves Kit 3 but runs a Kit 2 copy is on Kit 2, and its server reads that copy's public env"
+		},
+		{
+			"id": "packages/compiler/src/kit.ts > running_kit",
+			"reason": "config time, once per Vite config resolve (and once per compile context made without one): a scan of the few aliases and at most one resolve, constant work; proven in packages/compiler/test/kit-running.test.ts › a `$app` alias that names no Kit (a test's mocks) is passed over for the Kit's own, or the root's"
+		},
+		{
+			"id": "packages/compiler/src/kit.ts > resolve_kit_paths > at",
+			"reason": "config time, once per Vite config resolve: one stat of a Kit runtime file, constant work; proven in packages/compiler/test/kit-running.test.ts › a Kit 3 app running a second Kit copy fills that copy's transport, not the root's"
+		},
+		{
+			"id": "packages/compiler/src/kit.ts > resolve_kit_paths > first",
+			"reason": "config time, once per Vite config resolve: at most two stats for the app's hooks file, constant work; proven in packages/compiler/test/kit-dirs.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > alias_list",
+			"reason": "config time, twice per Vite config resolve: Vite's alias list in one shape, linear in a handful of aliases; proven in packages/compiler/test/vite-hooks.test.ts › an app whose root resolves Kit 3 but runs a second copy on Kit 2 compiles for Kit 2 and its server reads that copy's public env, the one Kit's `$app` alias names"
+		},
+		{
 			"id": "packages/compiler/src/kit.ts > kit_shared_server",
 			"reason": "build time, once per load of the server's kit-env module: one resolve and one stat; proven in packages/compiler/test/canary/kit-build.test.ts (#2211)"
 		},
@@ -157,8 +177,8 @@
 			"reason": "build time, once per build: the lookup is kept on the build state; proven in packages/compiler/test/vite-hooks.test.ts (#2211)"
 		},
 		{
-			"id": "packages/compiler/src/driver.ts > Compiler > kit_shared_server > <anonymous>~a1b68c",
-			"reason": "build time, once per build: one resolve and one stat, then kept; proven in packages/compiler/test/vite-hooks.test.ts (#2211)"
+			"id": "packages/compiler/src/driver.ts > Compiler > kit_shared_server > <anonymous>~b64b96",
+			"reason": "build time, once per build: at most one resolve and one stat, then kept; proven in packages/compiler/test/vite-hooks.test.ts (#2211)"
 		},
 		{
 			"id": "packages/compiler/src/messages.ts > WARNED > kit_env_version_unread > text",
@@ -5773,7 +5793,7 @@
 			"reason": "a message's one line for the build warning: a template over its detail, printed once per unlisted plugin"
 		},
 		{
-			"id": "packages/compiler/src/vite/index.ts > ogygia > config > handler > map:0~364fcf#3",
+			"id": "packages/compiler/src/vite/index.ts > ogygia > config~1b7dae > handler > map:0~364fcf#3",
 			"reason": "config only, once per Vite config resolve: a map over the listed plugins, a handful"
 		},
 		{
@@ -10229,7 +10249,7 @@
 			"reason": "dev server only, once when its http server closes: closes that server's scope (a live object, not replayable); proven in packages/compiler/test/vite-hooks.test.ts › the dev bridge"
 		},
 		{
-			"id": "packages/compiler/src/vite/index.ts > ogygia > configResolved > resolve:1~6de41f > CompileCtx:0~fb47ad > flatMap:0~f1f41f",
+			"id": "packages/compiler/src/vite/index.ts > ogygia > configResolved > resolve:1~c3686b > CompileCtx:0~373f3b > flatMap:0~f1f41f",
 			"reason": "once per config: the markdown formats' extensions; every build runs it"
 		},
 		{
