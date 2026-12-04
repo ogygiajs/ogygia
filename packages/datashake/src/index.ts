@@ -14,8 +14,6 @@ import {
 const SCRIPT_MODULE_RE = /\.(?:[cm]?[jt]sx?)$/;
 const SIDES: readonly Side[] = ['client', 'server'];
 
-/** What one side's run of each module reads (`Side`): the client's is what its seed carries, the
- *  server render's whether it needs the page lookup. */
 interface SideReads {
 	page_keys: Map<string, PageKeys>;
 	page_key_reasons: Map<string, AllReason>;

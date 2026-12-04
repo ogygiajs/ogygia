@@ -297,7 +297,6 @@ class Scan {
 	readonly #assigned = new Set<string>();
 
 	private readonly code: string;
-	/** The side whose run the walk reads: a branch only the other side runs is skipped. */
 	private readonly side: Side;
 
 	constructor(code: string, side: Side) {
