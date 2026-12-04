@@ -38,17 +38,6 @@ It breaks FailureTold.
        -> 1
      hole: "fetching"
        -> "retrying"
-5. Fires.
-     current: 0
-       -> 2
-     fetch: <<[state |-> "landed", visit |-> 1, addr |-> "a1"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
-       -> <<[state |-> "landed", visit |-> 1, addr |-> "a1"], [state |-> "out", visit |-> 1, addr |-> "a1"]>>
+5. Owed by.
      hole: "retrying"
-       -> "fetching"
-6. Owed by.
-     current: 2
-       -> 0
-     fetch: <<[state |-> "landed", visit |-> 1, addr |-> "a1"], [state |-> "out", visit |-> 1, addr |-> "a1"]>>
-       -> <<[state |-> "landed", visit |-> 1, addr |-> "a1"], [state |-> "landed", visit |-> 1, addr |-> "a1"]>>
-     hole: "fetching"
        -> "failed"

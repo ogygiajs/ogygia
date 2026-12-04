@@ -1,4 +1,4 @@
-RegionHole, with the planted bug retry_timer_lost: a failed fetch waits to retry, but its timer is never set, so the hole waits for ever
+RegionHole, with the planted bug retry_timer_lost: a failed fetch waits for the page's try, but the page's wait never ends (no try, no give-up), so the hole waits for ever
 It breaks Settles.
 
 1. It starts.

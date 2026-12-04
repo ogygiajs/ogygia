@@ -310,8 +310,8 @@ really has cannot sit outside `today`.
 Only a model with a `rig` has its `today` held to the code. Every other model says why it has none
 (`unrigged`), and its `today` is what was read from the code by hand, which nothing checks. The
 type says it (a model has a `rig` or an `unrigged`, never both, never neither), and `pnpm formal`
-prints which, per model. Today only RegionWake has a rig: the machine models, RegionHole and
-HydrateDrain are unrigged.
+prints which, per model. Today only RegionWake has a rig: the machine models, RegionHole,
+PageRetry and HydrateDrain are unrigged.
 
 ## Read a trace
 
@@ -439,7 +439,25 @@ fails on main, run and noted, in its own commit, then the fix. If the fix is lar
   leaves keeps the other's retry: the design has one hole, and a twin's answer is one step; holding
   5.5 needs the design over several holes sharing a flight per address), `offline` (a fetch that
   fails while the browser is offline waits for `online`), batches (one fetch for many holes),
-  streamed answers, or a hole's island waking (that is RegionWake's).
+  streamed answers, or a hole's island waking (that is RegionWake's). A hole that failed waits for
+  the page's try (#2394) or is given up with the page's other waiting holes (`retrying -> failed`);
+  `MaxTries` stands for the policy's tries as one hole sees them, and the page's shared budget, its
+  batch of waiting holes and the try a hole hands back are PageRetry's.
+- **PageRetry** (`designs/PageRetry.tla`, from `flows/holes.md`'s retrying and #2394): the page's
+  failed holes waiting for its one try (`runtime/hole-retries.ts`, the `page-retry` machine), over
+  three holes that ask alone or ride a batch, the policy's tries and the page's budget. The try
+  goes to every waiting hole that rides a batch, else the first that failed; a hole the try went to
+  sends its ask or hands the try back (it waits to be seen or clicked, or it left the page); a try
+  out past the server's deadline counts as failed. It says the budget the page holds spent is the
+  tries that failed and the one out, so a try handed back costs nothing (`BudgetOnlyForFailed`),
+  the tries the page counts are only those that failed (`CountsOnlyWhatWasSent`: no try is lost to
+  a hole that sent nothing), a calm page leaves no hole waiting, so a give-up and an answer let
+  every waiting hole go together (`LetGoTogether`), and every waiting hole asks, is given up or
+  leaves (`Settles`). It does not count time: the backoff, the spread a 429's `Retry-After` asks
+  for, the short random delay before the holes an answer lets go ask, and the 17 s deadline are one
+  step each; the budget's share of first asks and its window are one constant (`Budget`), and a
+  hole let go to ask, or one that handed the try back, is done here (what it asks next is
+  RegionHole's).
 - **HydrateDrain** (`designs/HydrateDrain.tla`, from `flows/region-wake.md`'s turn): regions that ask for their turn, scroll into or out of view, load
   code, and leave. It says one turn is given per task (`OnePerTask`), the view first
   (`ViewportFirst`), a region that left holds no turn (`LeftHoldsNoTurn`) and every turn asked for

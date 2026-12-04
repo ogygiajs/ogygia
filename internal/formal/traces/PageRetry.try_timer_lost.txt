@@ -1,0 +1,21 @@
+PageRetry, with the planted bug try_timer_lost: the page's wait sets no timer, so the try is never made and its holes wait for ever
+It leaves the design stuck.
+
+1. It starts.
+     phase = "calm"
+     fails = 0
+     fails_all = 0
+     going = {}
+     failed = {}
+     spent = 0
+     tries = 0
+     batch = <<FALSE, FALSE, FALSE>>
+     hole = <<"idle", "idle", "idle">>
+2. Asks.
+     hole: <<"idle", "idle", "idle">>
+       -> <<"asks", "idle", "idle">>
+3. Owed by.
+     phase: "calm"
+       -> "waiting"
+     hole: <<"asks", "idle", "idle">>
+       -> <<"waiting", "idle", "idle">>

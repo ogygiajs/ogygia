@@ -802,7 +802,7 @@ export const MODELS: readonly Model[] = [
 			{
 				name: 'retry_timer_lost',
 				breaks: 'Settles',
-				what: 'a failed fetch waits to retry, but its timer is never set, so the hole waits for ever'
+				what: "a failed fetch waits for the page's try, but the page's wait never ends (no try, no give-up), so the hole waits for ever"
 			},
 			{
 				name: 'refusal_forgotten',
@@ -828,6 +828,44 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		unrigged:
 			'no rig drives the hole machine along this design yet: its `today` is read from core.ts by hand'
+	},
+	{
+		name: 'PageRetry',
+		code: ['packages/core/src/runtime/hole-retries.ts'],
+		constants: { N: '3', Attempts: '3', Budget: '2' },
+		invariants: ['BudgetOnlyForFailed', 'CountsOnlyWhatWasSent', 'LetGoTogether'],
+		properties: [],
+		liveness: ['Settles'],
+		bugs: [
+			{
+				name: 'left_keeps_spend',
+				breaks: 'BudgetOnlyForFailed',
+				what: "a try whose holes all hand it back keeps its spend of the page's budget, so tries that sent nothing use it up"
+			},
+			{
+				name: 'left_counts_try',
+				breaks: 'CountsOnlyWhatWasSent',
+				what: "a try whose holes all hand it back still counts as one of the policy's tries, so the page gives its holes up after fewer real tries"
+			},
+			{
+				name: 'give_up_one',
+				breaks: 'LetGoTogether',
+				what: 'the page gives up only the first waiting hole, and the rest wait on a calm page'
+			},
+			{
+				name: 'answer_frees_lone_only',
+				breaks: 'Settles',
+				what: "the try's answer lets only the lone holes ask, and the holes that ride a batch wait for ever"
+			},
+			{
+				name: 'try_timer_lost',
+				breaks: DEADLOCK,
+				what: "the page's wait sets no timer, so the try is never made and its holes wait for ever"
+			}
+		],
+		today: [],
+		unrigged:
+			"no rig drives the page's retries along this design yet: its `today` is read from hole-retries.ts by hand"
 	},
 	{
 		name: 'HydrateDrain',

@@ -9,10 +9,13 @@
 \* at a new address (the fetch out at the old one is left). An answer at its address lands from
 \* elsewhere (a twin's fetch, a batch, a write). Each fetch it started lands (the network's step)
 \* with an answer, a kept fallback, a failure or a refusal; a fetch that lands for a lifetime or an
-\* address the hole is no longer at is STALE. A failure with nothing on screen waits for its retry
-\* timer (the code's step), then arms its schedule again. A refusal stays at its address: whoever
-\* asks there later is refused at once, with no fetch. A hole's failure, once final, is told (a
-\* coded message); a fetch that lands STALE tells nothing.
+\* address the hole is no longer at is STALE. A failure with nothing on screen waits for the page's
+\* try (the code's step, runtime/hole-retries.ts), then arms its schedule again; or the page gives
+\* it up (`retrying -> failed`: the page's tries or its budget are spent). `MaxTries` is the policy's
+\* tries as one hole sees them; the page's shared budget, its batch of waiting holes and the try a
+\* hole hands back are PageRetry.tla's. A refusal stays at its address: whoever asks there later
+\* is refused at once, with no fetch. A hole's failure, once final, is told (a coded message); a
+\* fetch that lands STALE tells nothing.
 EXTENDS Prelude, Planted
 
 CONSTANTS Addresses, MaxVisits, MaxFetches, MaxTries, MaxArrivals
@@ -196,7 +199,18 @@ RefusedAtOnce ==
     /\ landed' = FALSE
     /\ UNCHANGED <<dom, visit, addr, tries, answer, shown, fetch, arrived, refused>>
 
-\* Its retry timer fires: its schedule is armed again, its tries kept.
+\* The page gives it up while it waits for the page's try: failed, told.
+GivenUp ==
+    /\ hole = "retrying"
+    /\ dom = "in"
+    /\ ~Bug("retry_timer_lost")
+    /\ HoleMay("failed")
+    /\ hole' = "failed"
+    /\ told' = ~Bug("fail_untold")
+    /\ landed' = FALSE
+    /\ UNCHANGED <<dom, visit, addr, tries, answer, shown, fetch, current, arrived, refused>>
+
+\* The page's try comes: its schedule is armed again, its tries kept.
 Retries ==
     /\ hole = "retrying"
     /\ dom = "in"
@@ -206,13 +220,13 @@ Retries ==
     /\ landed' = FALSE
     /\ UNCHANGED <<dom, visit, addr, tries, answer, shown, fetch, current, arrived, refused, told>>
 
-\* What is owed: each fetch out lands, and a hole on the page that waits on its own fetch or its
-\* retry timer gets on.
+\* What is owed: each fetch out lands, and a hole on the page that waits on its own fetch or the
+\* page's try gets on.
 Owers == {<<"fetch", f>> : f \in Fetches} \cup {<<"hole", 0>>}
 Busy(o) == IF o[1] = "hole" THEN dom = "in" /\ hole \in {"fetching", "retrying"}
            ELSE fetch[o[2]].state = "out"
 OwedBy(o) ==
-    \/ o[1] = "hole" /\ (Retries \/ RefusedAtOnce)
+    \/ o[1] = "hole" /\ (Retries \/ GivenUp \/ RefusedAtOnce)
     \/ o[1] = "fetch" /\ \E outcome \in {"answered", "kept", "failed", "refused"} : Lands(o[2], outcome)
 
 ForIt == [][shown' # shown =>

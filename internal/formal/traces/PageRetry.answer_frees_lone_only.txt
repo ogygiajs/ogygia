@@ -1,0 +1,85 @@
+PageRetry, with the planted bug answer_frees_lone_only: the try's answer lets only the lone holes ask, and the holes that ride a batch wait for ever
+It breaks Settles.
+
+1. It starts.
+     phase = "calm"
+     fails = 0
+     fails_all = 0
+     going = {}
+     failed = {}
+     spent = 0
+     tries = 0
+     batch = <<FALSE, FALSE, FALSE>>
+     hole = <<"idle", "idle", "idle">>
+2. Asks.
+     batch: <<FALSE, FALSE, FALSE>>
+       -> <<TRUE, FALSE, FALSE>>
+     hole: <<"idle", "idle", "idle">>
+       -> <<"asks", "idle", "idle">>
+3. Asks.
+     hole: <<"asks", "idle", "idle">>
+       -> <<"asks", "idle", "asks">>
+4. Leaves.
+     hole: <<"asks", "idle", "asks">>
+       -> <<"asks", "gone", "asks">>
+5. Owed by.
+     phase: "calm"
+       -> "waiting"
+     hole: <<"asks", "gone", "asks">>
+       -> <<"asks", "gone", "waiting">>
+6. Owed by.
+     phase: "waiting"
+       -> "trying"
+     going: {}
+       -> {3}
+     spent: 0
+       -> 1
+     tries: 0
+       -> 1
+     hole: <<"asks", "gone", "waiting">>
+       -> <<"asks", "gone", "going">>
+7. Owed by.
+     hole: <<"asks", "gone", "going">>
+       -> <<"asks", "gone", "sent">>
+8. Owed by.
+     phase: "trying"
+       -> "waiting"
+     fails: 0
+       -> 1
+     fails_all: 0
+       -> 1
+     going: {3}
+       -> {}
+     hole: <<"asks", "gone", "sent">>
+       -> <<"asks", "gone", "waiting">>
+9. Owed by.
+     phase: "waiting"
+       -> "trying"
+     going: {}
+       -> {3}
+     spent: 1
+       -> 2
+     tries: 1
+       -> 2
+     hole: <<"asks", "gone", "waiting">>
+       -> <<"asks", "gone", "going">>
+10. Owed by.
+     hole: <<"asks", "gone", "going">>
+       -> <<"waiting", "gone", "going">>
+11. Owed by.
+     hole: <<"waiting", "gone", "going">>
+       -> <<"waiting", "gone", "sent">>
+12. Owed by.
+     phase: "trying"
+       -> "calm"
+     fails: 1
+       -> 0
+     going: {3}
+       -> {}
+     spent: 2
+       -> 1
+     tries: 2
+       -> 0
+     hole: <<"waiting", "gone", "sent">>
+       -> <<"waiting", "gone", "filled">>
+Then nothing more happens, for ever.
