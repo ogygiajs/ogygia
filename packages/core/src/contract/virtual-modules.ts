@@ -224,7 +224,8 @@ export interface KitWireModule {
 }
 
 /** `ogygia:server/kit-env`: the public env Kit puts in its boot payload on a csr=true page (Kit 3's
- *  `rendered_env`), or `null` where this Kit has none ogygia reads. */
+ *  `rendered_env`; Kit 2's `public_env` of the Kit that runs `sveltekit()`, or its `rendered_env`
+ *  under `explicitEnvironmentVariables`), or `null` where this Kit has none ogygia reads. */
 export interface KitEnvModule {
 	kit_public_env(): Record<string, unknown> | null;
 	/** This build's identity as the channel is written, beside the env, so only this build's reader

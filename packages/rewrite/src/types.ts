@@ -31,9 +31,9 @@ export interface RewriteElement {
 	/** Its outer HTML. ogygia's marks inside are numbered from 0, so the same element has the same
 	 *  bytes on every page: a cache can key on `html`. */
 	readonly html: string;
-	/** ogygia puts this element back for Svelte before anything hydrates (it carries `og-h`): render
-	 *  its plan (its children inside `<slot>` wrappers, `og-shadow`, optionally `og-keep` and
-	 *  `og-handoff="adopt" | "replace"`). When `false`, render it any way you like. */
+	/** ogygia puts this element back for Svelte before anything hydrates (it carries `og-h`):
+	 *  render its plan (its children inside `<slot>` wrappers, `og-shadow`, optionally `og-keep`
+	 *  and `og-handoff="adopt" | "replace"`). When `false`, render it any way you like. */
 	readonly restored: boolean;
 }
 

@@ -24,7 +24,10 @@ export const EARLY_HOLES_KEY = 'ogygia.early-holes';
 
 /** One request the head started: the `fetch` and the controller that cancels it (what takes it over
  *  owns it). A hole's own GET carries its endpoint, resolved (`url`); a batch POST carries the
- *  endpoints it asks for, as rendered (`batch`), and when it left (`at`, `performance.now()`). */
+ *  endpoints it asks for, as rendered (`batch`), and when it left (`at`, `performance.now()`). The
+ *  runtime reads `at` on `clock.mono()`'s clock, which is `performance.now()` only while the clock
+ *  port is the real one: under a stepped clock (a sim, a test that spies on `clock.mono`) a head
+ *  batch's timing is wrong. */
 export type EarlyHole = { response: Promise<Response>; controller: AbortController } & (
 	| { url: string }
 	| { batch: string[]; at: number }
@@ -37,19 +40,24 @@ export type EarlyHole = { response: Promise<Response>; controller: AbortControll
  * it. The one thing the server cannot know is the browser's clock: a batch holding a hole whose
  * capability expired (a cached document) sends every hole of that batch alone, each as its own GET,
  * so the expired one renews on its own (the runtime would send only that one alone and batch the
- * rest: ./runtime/region-endpoint-url.ts `joins_batch`). A request that fails
- * is the runtime's to say when it takes it over: the park only keeps its rejection from reading as
- * unhandled.
+ * rest: ./runtime/region-endpoint-url.ts `joins_batch`). A hole whose capability expired by more than
+ * `skew` is not asked for at all: the server could only refuse it, and the runtime asks for its
+ * renewal at once (./runtime/hole-fetch.ts `fetch_hole`). `skew` is the one clock slack the runtime
+ * reads too (./batches.ts `CLOCK_SKEW_SEC`), passed in since this script cannot import. A request
+ * that fails is the runtime's to say when it takes it over: the park only keeps its rejection from
+ * reading as unhandled.
  */
-export function start_early_holes(id: string, key: string): void {
+export function start_early_holes(id: string, key: string, skew: number): void {
 	const data = document.getElementById(id);
 	if (!data) return;
 	const parked: EarlyHole[] = [];
 	// oxlint-disable-next-line ogygia/ports -- this function's source is an inline head script (no imports, a fixed CSP hash)
-	const limit = Date.now() / 1000 + 300;
+	const now = Date.now() / 1000;
+	const exp_of = (endpoint: string) =>
+		Number(new URL(endpoint, document.baseURI).searchParams.get('exp'));
 	const expired = (endpoint: string) => {
-		const exp = Number(new URL(endpoint, document.baseURI).searchParams.get('exp'));
-		return exp > 0 && exp <= limit;
+		const exp = exp_of(endpoint);
+		return exp > 0 && exp <= now + skew;
 	};
 	const send = (url: string, init: RequestInit) => {
 		const controller = new AbortController();
@@ -73,6 +81,8 @@ export function start_early_holes(id: string, key: string): void {
 			});
 		else
 			for (const endpoint of ([] as string[]).concat(group)) {
+				const exp = exp_of(endpoint);
+				if (exp > 0 && exp < now - skew) continue;
 				const url = new URL(endpoint, document.baseURI).href;
 				parked.push({ ...send(url, {}), url });
 			}

@@ -200,6 +200,142 @@ describe('children', () => {
 		expect(() => parent.close()).toThrow('child');
 		expect(mine).toHaveBeenCalledOnce();
 	});
+	it('a parent closed by its child’s cleanup runs its own cleanups once the child’s close is done (#2368)', () => {
+		const order: string[] = [];
+		const parent = scope();
+		const sibling = parent.child();
+		const child = parent.child();
+		parent.defer(() => order.push('parent cleanup'));
+		sibling.defer(() => order.push('sibling cleanup'));
+		child.defer(() => order.push('child cleanup (older)'));
+		child.defer(() => {
+			order.push('child cleanup (newer) closes the parent');
+			parent.close();
+			expect(parent.closed).toBe(true);
+			parent.defer(() => order.push('given to the closed parent'));
+		});
+		child.close();
+		expect(order).toEqual([
+			'child cleanup (newer) closes the parent',
+			'given to the closed parent',
+			'child cleanup (older)',
+			'sibling cleanup',
+			'parent cleanup'
+		]);
+	});
+
+	it('a grandparent closed by a grandchild’s cleanup waits for every close between them (#2368)', () => {
+		const order: string[] = [];
+		const top = scope();
+		const mid = top.child();
+		const leaf = mid.child();
+		top.defer(() => order.push('top'));
+		mid.defer(() => order.push('mid'));
+		leaf.defer(() => order.push('leaf (older)'));
+		leaf.defer(() => top.close());
+		mid.close();
+		expect(order).toEqual(['leaf (older)', 'mid', 'top']);
+	});
+
+	it('a grandparent closed by a grandchild that was closed directly waits for every close between them (#2368)', () => {
+		const order: string[] = [];
+		const top = scope();
+		const mid = top.child();
+		const leaf = mid.child();
+		top.defer(() => order.push('top'));
+		mid.defer(() => order.push('mid'));
+		leaf.defer(() => order.push('leaf (older)'));
+		leaf.defer(() => top.close());
+		leaf.close();
+		expect(order).toEqual(['leaf (older)', 'mid', 'top']);
+		expect([top.closed, mid.closed, leaf.closed]).toEqual([true, true, true]);
+	});
+
+	it('four levels: a root closed by the deepest scope, closed directly, closes each level child first (#2368)', () => {
+		const order: string[] = [];
+		const a = scope();
+		const b = a.child();
+		const c = b.child();
+		const d = c.child();
+		a.defer(() => order.push('a'));
+		b.defer(() => order.push('b'));
+		c.defer(() => order.push('c'));
+		d.defer(() => order.push('d (older)'));
+		d.defer(() => a.close());
+		d.close();
+		expect(order).toEqual(['d (older)', 'c', 'b', 'a']);
+	});
+
+	it('what a middle and a top close throw both come out of the grandchild’s close (#2368)', () => {
+		const top = scope();
+		const mid = top.child();
+		const leaf = mid.child();
+		top.defer(() => {
+			throw new Error('top');
+		});
+		mid.defer(() => {
+			throw new Error('mid');
+		});
+		leaf.defer(() => top.close());
+		let thrown: unknown = null;
+		try {
+			leaf.close();
+		} catch (error) {
+			thrown = error;
+		}
+		expect(thrown).toBeInstanceOf(AggregateError);
+		expect((thrown as AggregateError).errors.map((e: Error) => e.message)).toEqual(['mid', 'top']);
+	});
+
+	it('a parent closed by its child’s cleanup reads closed at once, but its signal aborts and its listeners stop only once the child is done (#2368)', () => {
+		const target = new EventTarget();
+		const parent = scope();
+		const child = parent.child();
+		const heard = vi.fn();
+		parent.on(target, 'ping', heard);
+		const signal = parent.signal;
+		let inside: unknown[] = [];
+		child.defer(() => {
+			parent.close();
+			target.dispatchEvent(new Event('ping'));
+			inside = [parent.closed, signal.aborted, heldBy(lifeOf(parent)), heard.mock.calls.length];
+		});
+		child.close();
+		expect(inside).toEqual([true, false, 0, 1]);
+		expect(signal.aborted).toBe(true);
+		target.dispatchEvent(new Event('ping'));
+		expect(heard).toHaveBeenCalledOnce();
+	});
+
+	it('what the owed parent close throws is thrown by the child’s close, with the child’s own (#2368)', () => {
+		const parent = scope();
+		const child = parent.child();
+		parent.defer(() => {
+			throw new Error('parent');
+		});
+		child.defer(() => parent.close());
+		expect(() => child.close()).toThrow('parent');
+		expect(parent.closed).toBe(true);
+	});
+
+	it('await using a parent closed from its child’s cleanup waits for its async disposals and throws what they threw (#2368)', async () => {
+		const parent = scope();
+		const child = parent.child();
+		let disposed = false;
+		parent.adopt({
+			async [ASYNC_DISPOSE]() {
+				disposed = true;
+				throw new Error('boom');
+			}
+		});
+		let closing: Promise<void> | null = null;
+		child.defer(() => {
+			closing = parent[ASYNC_DISPOSE]();
+		});
+		child.close();
+		await expect(closing).rejects.toThrow('boom');
+		expect(disposed).toBe(true);
+	});
 });
 
 describe('signal', () => {

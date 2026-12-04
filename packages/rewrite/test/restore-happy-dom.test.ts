@@ -51,7 +51,9 @@ const DATA = [
 	'__og_rendered',
 	'__og_waiting',
 	'__og_inert',
-	'__og_restore_log'
+	'__og_restore_log',
+	'__og_mark',
+	'__og_replace'
 ];
 
 test('a page element named after each of the restorer’s data globals, which happy-dom makes an own property of the window, leaves the restore of the page and of an answer working', () => {

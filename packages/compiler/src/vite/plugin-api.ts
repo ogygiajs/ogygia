@@ -257,16 +257,25 @@ export interface PageReadWhy {
  * each server hole's graph; `'unknown'` anywhere ships (or looks up) all of `page.data`.
  */
 export interface PageReads {
-	/** A module the build compiles, in its source form (before ogygia's own rewrites). Build only. */
+	/** A module the build compiles, in its source form (before ogygia's own rewrites), a `.svelte`
+	 *  one after the app's markup and script preprocessors when `wants` its source. Build only. */
 	module(id: string, code: string): void;
-	/** Once in the client leg, before core asks `keys`: settle what needs the bundler (a helper in
-	 *  another module that the page is handed to). */
+	/** Would `module` read this source? A `.svelte` module it would is preprocessed first. Left out:
+	 *  every `.svelte` module is. */
+	wants?(code: string): boolean;
+	/** In each leg, before core asks `keys` (the server leg's page-read answer, the client leg's
+	 *  seed): settle what needs the bundler (a helper in another module that the page is handed
+	 *  to). A second call settles only what was read since the first. */
 	settle(resolve: PageReadsResolve): Promise<void>;
-	/** The keys a module reads, `'unknown'`, or null (it was never seen reading the page). */
+	/** The `page.data` keys a module's CLIENT run reads (what its seed carries), `'unknown'`, or null
+	 *  (it was never seen reading the page). */
 	keys(id: string): ReadonlySet<string> | 'unknown' | null;
-	/** Does a module read `page.params` or `page.route` (itself or through a helper it hands the page
-	 *  to; true while unsettled)? A server render for a page gets those only from its page lookup. */
-	route(id: string): boolean;
+	/** Does a module's SERVER render read the page: a `page.data` key or `page.params` /
+	 *  `page.route` (true), or a read it cannot pin (`'unknown'`)? A server render gets those only
+	 *  from its page lookup. Null: never seen reading the page. A branch only the client runs reads
+	 *  nothing here, one only the server runs does. A helper the page is handed to stays
+	 *  `'unknown'` even after `settle` (a helper's summary is about the client's run). */
+	server(id: string): boolean | 'unknown' | null;
 	/** Why a module answers `'unknown'` (the build's seed report, the profiler). */
 	why(id: string): PageReadWhy | null;
 	/** Dev, for the profiler: what these files read together (an island's component and the app

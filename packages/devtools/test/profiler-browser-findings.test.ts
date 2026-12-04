@@ -895,6 +895,20 @@ test('a hole answered late: waited from the first paint, split by its server tim
 	expect(slow(undefined)[0].fix).toContain('Holes section');
 });
 
+test('a late or mismatched host past twenty other restore records still rides the visit', () => {
+	const sheets = Array.from({ length: 25 }, (_, i) => ({
+		kind: 'sheet',
+		host: 'x-card',
+		t: i,
+		key: `k${i}`
+	}));
+	const v = parse_visit('/lab', {
+		...raw,
+		restores: [...sheets, { kind: 'late', host: 'demo-card', t: 40 }]
+	})!;
+	expect(v.restores?.map((r) => r.host)).toEqual(['demo-card']);
+});
+
 test('a server transform’s restore gone wrong rides the visit: a late host named in the report', () => {
 	const v = parse_visit('/lab', {
 		...raw,
