@@ -60,6 +60,8 @@ export type MarkingHighlighter = HighlightConfig & {
 		ctx: Context,
 		overlays: Overlays
 	): HighlightedFence;
+	/** Whether a `twoslash` fence in this language has a checker. */
+	checks(lang: string): boolean;
 };
 
 const DEFAULT_WRAPPER = 'code-only';
@@ -109,6 +111,11 @@ async function start_highlighter(cfg: ResolvedHighlight): Promise<MarkingHighlig
 			twoslash_map.svelte = on_first_use(() => svelte.create_highlighter());
 		}
 	}
+	const all: Readonly<Record<string, unknown>> = {
+		...hl.default_aliases,
+		...languages,
+		...rest.languages
+	};
 	let marks: Overlays = [];
 	const config = hl.create_highlight({
 		...rest,
@@ -120,6 +127,8 @@ async function start_highlighter(cfg: ResolvedHighlight): Promise<MarkingHighlig
 			return marks.length === 0 ? own : { ...own, overlays: [...(own.overlays ?? []), ...marks] };
 		}
 	});
+	const checked = new Set(Object.keys(twoslash_map || {}).map((name) => language_of(all, name)));
+	const fallback = rest.default_language ?? '';
 	return {
 		...config,
 		marked(code, lang, meta, ctx, overlays) {
@@ -129,8 +138,15 @@ async function start_highlighter(cfg: ResolvedHighlight): Promise<MarkingHighlig
 			} finally {
 				marks = [];
 			}
-		}
+		},
+		checks: (lang) => checked.has(language_of(all, lang || fallback))
 	};
+}
+
+function language_of(all: Readonly<Record<string, unknown>>, name: string): string {
+	let at = Object.hasOwn(all, name) ? name : name.toLowerCase();
+	for (let v = all[at]; typeof v === 'string'; v = all[at]) at = v;
+	return at;
 }
 
 type HighlighterAsk = { key: string; cfg: ResolvedHighlight };
@@ -347,9 +363,17 @@ function one_variant(
 	});
 	const meta = typeof fence.meta.file === 'string' ? untitled(fence.raw_meta) : fence.raw_meta;
 	const parts = fence_meta(`x ${meta}`).parts;
-	if (!cfg.highlight.twoslash || !parts.includes('twoslash'))
-		return block_of(inner, marked, fence.lang, meta, ctx);
+	if (!parts.includes('twoslash')) return block_of(inner, marked, fence.lang, meta, ctx);
 	const plain_meta = parts.filter((p) => p !== 'twoslash').join(' ');
+	if (!inner.checks(fence.lang)) {
+		ctx.warn(
+			'meta_prop_ignored',
+			cfg.highlight.twoslash
+				? `markdown.highlight.twoslash has no checker for ${fence.lang || 'a fence with no language'}, so this twoslash fence renders plain`
+				: `markdown.highlight.twoslash is off, so this twoslash ${fence.lang} fence renders plain`
+		);
+		return block_of(inner, marked, fence.lang, plain_meta, ctx);
+	}
 	const markers = meta_markers(cfg, meta);
 	if (marked.overlays.length) markers.push('+++ / --- marks');
 	let plain: HighlightedBlock | null = null;

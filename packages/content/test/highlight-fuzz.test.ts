@@ -479,6 +479,7 @@ describe('generated fence meta', () => {
 		'mark=x',
 		'collapse={1}',
 		'tabs',
+		'twoslash',
 		'"',
 		"'",
 		'=',
@@ -522,6 +523,23 @@ describe('generated fence meta', () => {
 				async (l, m) => {
 					const html = await highlight('a = 1\nb = 2', l, BARE, m);
 					expect(malformed(html), html).toBeNull();
+				}
+			),
+			props
+		);
+	});
+
+	it('a twoslash fence in a language with no checker reads, whatever else its meta holds', async () => {
+		const unchecked = fc.constantFrom(...LANGS.filter((l) => l !== 'typescript' && l !== 'javascript'));
+		const twoslash: MarkdownHighlightOptions = { ...BARE, highlight: { twoslash: true } };
+		await fc.assert(
+			fc.asyncProperty(
+				unchecked,
+				meta.filter((m) => !/\{[^}]*\}/.test(m)),
+				async (l, m) => {
+					const html = await highlight('a = 1\nb = 2', l, twoslash, `twoslash ${m}`);
+					expect(malformed(html), html).toBeNull();
+					expect(html).not.toContain('twoslash-hover');
 				}
 			),
 			props
