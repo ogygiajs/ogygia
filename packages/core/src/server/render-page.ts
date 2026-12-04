@@ -108,9 +108,6 @@ class PageRoutes {
 		return this.#by_path.get(path);
 	}
 
-	/** A lookup planned for `route` found its path matched to another: the path is forgotten. The
-	 *  second time for one route, Kit matches by more than the path (a `reroute` hook that reads
-	 *  the search), and true: the route is looked up whole from then on. */
 	moved(path: string, route: string): boolean {
 		this.#by_path.delete(path);
 		if (!this.#moved.has(route)) {
