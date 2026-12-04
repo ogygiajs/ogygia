@@ -89,6 +89,8 @@ export interface MarkdownFinish {
 	/** Files the output names (an image a post shows): watched like the document's own, and a kept
 	 *  compile of the document whose file is gone compiles again, so the extension's check runs. */
 	files?: readonly string[];
+	/** Frontmatter keys whose exported `metadata` value is this JS expression, not the key's JSON. */
+	metadata?: Readonly<Record<string, string>>;
 }
 
 /** A markdown extension one plugin offers another's markdown pipeline (its Vite plugin's
@@ -102,8 +104,13 @@ export interface MarkdownExtension<R = unknown> {
 	cache_key: () => string;
 	/** Parse plugins, after the app's own and before the pipeline's. */
 	parse?: readonly R[];
-	/** After mdsvex, before the island transform: rewrite the compiled module. */
-	finish?: (code: string, filename: string) => MarkdownFinish;
+	/** After mdsvex, before the island transform: rewrite the compiled module. `frontmatter` is the
+	 *  page's, as parsed (empty for none). */
+	finish?: (
+		code: string,
+		filename: string,
+		frontmatter: Readonly<Record<string, unknown>>
+	) => MarkdownFinish;
 }
 
 /** The Vite plugin `api` key a markdown extension is offered under. */

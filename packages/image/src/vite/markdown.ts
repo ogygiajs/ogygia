@@ -56,9 +56,14 @@ export interface ImageMarkdownExtension extends MarkdownExtension<ImageParse> {
 	parse: readonly [ImageParse];
 	/** After mdsvex: each image the parse marked → its import, frontmatter image paths →
 	 *  descriptors. Returns the module-script lines to add, whether the body now renders `<Og__Img>`
-	 *  (so it is a component, not static HTML), and every image file the document names (a kept
-	 *  compile whose file is gone is compiled again). */
-	finish: (code: string, filename: string) => MarkdownFinish & { files: string[] };
+	 *  (so it is a component, not static HTML), every image file the document names (a kept
+	 *  compile whose file is gone is compiled again), and the frontmatter keys that hold an image,
+	 *  as the expressions content writes into `metadata`. */
+	finish: (
+		code: string,
+		filename: string,
+		frontmatter: Readonly<Record<string, unknown>>
+	) => MarkdownFinish & { files: string[]; metadata: Record<string, string> };
 }
 
 /** The Vite plugin `api` key content reads a markdown extension from. */
@@ -66,7 +71,7 @@ export const EXTENSION_API: typeof MARKDOWN_EXTENSION_API = 'ogygiaMarkdown';
 
 const IMAGE_EXT_RE = /\.(?:png|jpe?g|webp|avif|gif|svg|tiff?)$/i;
 const NOT_LOCAL_RE = /^(?:[a-z][a-z0-9+.-]*:|\/|#)/i;
-const METADATA_RE = /export const metadata = (\{.*?\});(?=\s*(?:\n|<\/script>|$))/s;
+const LT_G = /</g;
 const COMPONENT = 'Og__Img';
 const STATIC_TEXT_G = /[&<{}]/g;
 const STATIC_TEXT: Readonly<Record<string, string>> = {
@@ -75,6 +80,10 @@ const STATIC_TEXT: Readonly<Record<string, string>> = {
 	'{': '&#123;',
 	'}': '&#125;'
 };
+
+function script_json(value: unknown): string {
+	return String(JSON.stringify(value)).replace(LT_G, '\\u003c');
+}
 
 function static_text(text: string): string {
 	return text.replace(STATIC_TEXT_G, (c) => STATIC_TEXT[c]!);
@@ -230,7 +239,7 @@ export function markdown_extension(opts: ImagePluginOptions): ImageMarkdownExten
 		name: '@ogygia/image',
 		cache_key: () => key,
 		parse: [parse],
-		finish: (code, filename) => {
+		finish: (code, filename, frontmatter) => {
 			const lines: string[] = [];
 			const files: string[] = [];
 			const file_of = (spec: string): string =>
@@ -245,45 +254,34 @@ export function markdown_extension(opts: ImagePluginOptions): ImageMarkdownExten
 				return ` of={${name}}${shown(name)}`;
 			});
 			if (marked) lines.unshift(`import ${COMPONENT} from '@ogygia/image/Img.svelte';`);
-			const meta = METADATA_RE.exec(code);
-			if (meta) {
-				let data: unknown;
-				try {
-					data = JSON.parse(meta[1]!);
-					// oxlint-disable-next-line ogygia/no-silent-failures -- not JSON: mdsvex wrote something else, and frontmatter images are only read from its JSON form
-				} catch {
-					return { code, lines, dynamic: marked > 0, files };
+			let n = 0;
+			const image_name = (spec: string): string => {
+				const name = `__og_fm_image_${n++}`;
+				lines.push(`import ${name} from ${JSON.stringify(spec)};`);
+				return name;
+			};
+			const emit = (value: unknown): string => {
+				if (typeof value === 'string' && is_frontmatter_image(value)) {
+					const spec = image_specifier(local_specifier(filename, value, value));
+					files.push(file_of(spec));
+					return image_name(spec);
 				}
-				let n = 0;
-				const names: string[] = [];
-				const emit = (value: unknown): string => {
-					if (typeof value === 'string' && is_frontmatter_image(value)) {
-						const spec = image_specifier(local_specifier(filename, value, value));
-						const name = `__og_fm_image_${n++}`;
-						names.push(name);
-						lines.push(`import ${name} from ${JSON.stringify(spec)};`);
-						files.push(file_of(spec));
-						return name;
-					}
-					if (typeof value === 'string' && is_listed(value, hosts)) {
-						const spec = image_specifier(remote_src(new URL(value).href));
-						const name = `__og_fm_image_${n++}`;
-						names.push(name);
-						lines.push(`import ${name} from ${JSON.stringify(spec)};`);
-						return name;
-					}
-					if (Array.isArray(value)) return `[${value.map(emit).join(',')}]`;
-					if (value !== null && typeof value === 'object')
-						return `{${Object.entries(value)
-							.map(([k, v]) => `${JSON.stringify(k)}:${emit(v)}`)
-							.join(',')}}`;
-					return JSON.stringify(value);
-				};
-				const js = emit(data);
-				if (names.length)
-					code = `${code.slice(0, meta.index)}export const metadata = ${js};${code.slice(meta.index + meta[0].length)}`;
+				if (typeof value === 'string' && is_listed(value, hosts))
+					return image_name(image_specifier(remote_src(new URL(value).href)));
+				if (Array.isArray(value)) return `[${value.map(emit).join(',')}]`;
+				if (value !== null && typeof value === 'object')
+					return `{${Object.entries(value)
+						.map(([k, v]) => `${script_json(k)}:${emit(v)}`)
+						.join(',')}}`;
+				return script_json(value);
+			};
+			const metadata: Record<string, string> = {};
+			for (const [key, value] of Object.entries(frontmatter)) {
+				const before = n;
+				const js = emit(value);
+				if (n > before) metadata[key] = js;
 			}
-			return { code, lines, dynamic: marked > 0, files };
+			return { code, lines, dynamic: marked > 0, files, metadata };
 		}
 	};
 }

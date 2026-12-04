@@ -228,9 +228,13 @@ function script_json(value: unknown, all_lt: boolean): string {
 function with_metadata(
 	code: string,
 	frontmatter: Record<string, unknown> | undefined,
-	metadata: Record<string, unknown>
+	metadata: Record<string, unknown>,
+	written: Readonly<Record<string, string>>
 ): string {
-	const line = `export const metadata = ${script_json(metadata, true)};`;
+	const fields = Object.entries(metadata).map(
+		([k, v]) => `${script_json(k, true)}:${Object.hasOwn(written, k) ? written[k] : script_json(v, true)}`
+	);
+	const line = `export const metadata = {${fields.join(',')}};`;
 	if (frontmatter === undefined) return inject_module(code, [line]);
 	const theirs = `export const metadata = ${script_json(frontmatter, false)};`;
 	const at = code.indexOf(theirs);
@@ -462,22 +466,30 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 				});
 			}
 
-			let compiled = with_metadata(doc.facts.finish(result.code), result.metadata, {
-				...result.metadata,
-				...(outline ? { headings: doc.facts.headings } : {}),
-				links: doc.facts.links
-			});
+			let compiled = doc.facts.finish(result.code);
 			const extra: string[] = [];
 			const reads: string[] = [...(result.dependencies ?? [])];
+			const written: Record<string, string> = {};
 			let dynamic = false;
 			for (const ext of extensions_now) {
 				if (!ext.finish) continue;
-				const done = ext.finish(compiled, filename);
+				const done = ext.finish(compiled, filename, result.metadata ?? {});
 				compiled = done.code;
 				extra.push(...done.lines);
 				if (done.files) reads.push(...done.files);
+				Object.assign(written, done.metadata);
 				dynamic ||= done.dynamic;
 			}
+			compiled = with_metadata(
+				compiled,
+				result.metadata,
+				{
+					...result.metadata,
+					...(outline ? { headings: doc.facts.headings } : {}),
+					links: doc.facts.links
+				},
+				written
+			);
 			const island_code = transform_islands(compiled, filename);
 			const base = island_code ?? compiled;
 			const kept = (code: string): Kept =>

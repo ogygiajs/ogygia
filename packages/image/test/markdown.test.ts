@@ -39,45 +39,42 @@ function render(
 	md: string,
 	b: Extension = bridge(),
 	filename = post
-): { body: string; lines: string[]; files: string[] } {
+): { body: string; lines: string[]; files: string[]; metadata: Record<string, string> } {
 	const out = compile(md, {
 		filename,
 		highlight: false,
 		parse_plugins: b.parse as unknown as ParsePlugin[]
 	});
-	const done = b.finish(out.code, filename);
-	return { body: done.code, lines: done.lines, files: done.files };
+	const done = b.finish(out.code, filename, out.metadata ?? {});
+	return { body: done.code, lines: done.lines, files: done.files, metadata: done.metadata };
 }
 
-/** mdsvex's module script for a document with this frontmatter, through `finish`. */
-function frontmatter(data: Record<string, unknown>): { code: string; lines: string[] } {
-	const code = dedent`
-		<script context="module">
-			export const metadata = ${JSON.stringify(data)};
-		</script>
-		<p>x</p>
-	`;
-	const done = bridge().finish(code, post);
-	return { code: done.code, lines: done.lines };
+/** `finish` on a document with this frontmatter. */
+function frontmatter(data: Record<string, unknown>): {
+	metadata: Record<string, string>;
+	lines: string[];
+} {
+	const done = bridge().finish('<p>x</p>', post, data);
+	return { metadata: done.metadata, lines: done.lines };
 }
 
 describe('frontmatter images', () => {
 	test('a ./ path to an image becomes a descriptor import, in place in the metadata', () => {
-		const { code, lines } = frontmatter({ title: 'T', cover: './cover.jpg' });
+		const { metadata, lines } = frontmatter({ title: 'T', cover: './cover.jpg' });
 		expect(lines).toEqual(['import __og_fm_image_0 from "./cover.jpg?og-image";']);
-		expect(code).toContain('export const metadata = {"title":"T","cover":__og_fm_image_0};');
+		expect(metadata).toEqual({ cover: '__og_fm_image_0' });
 	});
 
 	test('nested and listed paths become descriptors too', () => {
-		const { code } = frontmatter({ gallery: ['./harbor.jpg', { src: './cover.jpg' }] });
-		expect(code).toContain('{"gallery":[__og_fm_image_0,{"src":__og_fm_image_1}]}');
+		const { metadata } = frontmatter({ gallery: ['./harbor.jpg', { src: './cover.jpg' }] });
+		expect(metadata).toEqual({ gallery: '[__og_fm_image_0,{"src":__og_fm_image_1}]' });
 	});
 
 	test('a value with no ./ or ../ prefix stays a string, even when it ends in an image extension', () => {
 		const data = { share: 'images/share.png', diagram: 'diagram.png', site: '/og.png' };
-		const { code, lines } = frontmatter(data);
+		const { metadata, lines } = frontmatter(data);
 		expect(lines).toEqual([]);
-		expect(code).toContain(JSON.stringify(data));
+		expect(metadata).toEqual({});
 	});
 
 	test('a ./ or ../ path to a missing image fails the build, naming it', () => {
@@ -90,8 +87,8 @@ describe('frontmatter images', () => {
 		expect(lines).toEqual(['import __og_fm_image_0 from "./100%.jpg?og-image";']);
 	});
 
-	test('mdsvex 1.x writes its frontmatter where finish reads it', () => {
-		const { body, lines } = render(dedent`
+	test('the frontmatter mdsvex 1.x parses reaches finish', () => {
+		const { metadata, lines } = render(dedent`
 			---
 			cover: ./cover.jpg
 			---
@@ -99,7 +96,7 @@ describe('frontmatter images', () => {
 			Hi.
 		`);
 		expect(lines).toEqual(['import __og_fm_image_0 from "./cover.jpg?og-image";']);
-		expect(body).toContain('export const metadata = {"cover":__og_fm_image_0};');
+		expect(metadata).toEqual({ cover: '__og_fm_image_0' });
 	});
 });
 
@@ -233,11 +230,11 @@ describe('markdown body images', () => {
 		const other = render('![](https://cdn.other.com/a.jpg)\n', ext);
 		expect(other.body).toContain('<img src="https://cdn.other.com/a.jpg"');
 
-		const code = `export const metadata = {"cover":"https://images.example.com/c.jpg","link":"https://cdn.other.com/c.jpg"};\n`;
-		const out = ext.finish(code, post);
-		expect(out.code).toContain(
-			'export const metadata = {"cover":__og_fm_image_0,"link":"https://cdn.other.com/c.jpg"};'
-		);
+		const out = ext.finish('<p>x</p>', post, {
+			cover: 'https://images.example.com/c.jpg',
+			link: 'https://cdn.other.com/c.jpg'
+		});
+		expect(out.metadata).toEqual({ cover: '__og_fm_image_0' });
 		const spec = /import __og_fm_image_0 from "([^"?]+)\?og-image"/.exec(out.lines.join('\n'))![1]!;
 		expect(url_of_remote_src(spec)).toBe('https://images.example.com/c.jpg');
 		expect(out.files).toEqual([]);
