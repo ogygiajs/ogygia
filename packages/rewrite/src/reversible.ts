@@ -543,8 +543,16 @@ export class ForeignStack {
 		return s;
 	}
 
-	/** An end tag: closes the innermost open foreign element of that name, and what it holds. */
+	/** An end tag: in svg or math, closes the innermost open foreign element of that name, and what
+	 *  it holds; read by HTML rules (inside an integration point), it closes only that point, never
+	 *  a foreign element around it. */
 	close(name: string): boolean {
+		if (!this.inside) {
+			const top = this.#open[this.#open.length - 1];
+			if (top === undefined || top.name !== name) return false;
+			this.#open.length--;
+			return true;
+		}
 		for (let i = this.#open.length - 1; i >= 0; i--)
 			if (this.#open[i].name === name) {
 				this.#open.length = i;
