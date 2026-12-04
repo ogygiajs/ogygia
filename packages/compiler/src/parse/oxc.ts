@@ -74,9 +74,16 @@ export interface ModuleRecord {
 	readonly dynamicImports: ReadonlyArray<{ moduleRequest: Span }>;
 }
 
+/** A script's parse as {@link module_record} hands it: the import record, and the program, which
+ *  the parser builds only when it is read. */
+export interface ModuleParse {
+	readonly module: ModuleRecord;
+	readonly program: Node;
+}
+
 /** The import record of the script `code` (named by `id`, whose extension picks the dialect), or
  *  null when it does not parse. */
-export function module_record(code: string, id: string): ModuleRecord | null {
+export function module_record(code: string, id: string): ModuleParse | null {
 	let result: ReturnType<RawParse> & { module?: ModuleRecord };
 	try {
 		result = raw_parse(id, code);
@@ -85,5 +92,5 @@ export function module_record(code: string, id: string): ModuleRecord | null {
 		return null;
 	}
 	if (!result.module || (result.errors && result.errors.length > 0)) return null;
-	return result.module;
+	return result as ModuleParse;
 }

@@ -6,7 +6,8 @@ export interface FileFacts {
 	readonly crosses_wire: boolean;
 	/** It defines a transportable class (the eager-registration manifest lists it). */
 	readonly transportable: boolean;
-	/** Its import specifiers (the router CSS closure walks them). */
+	/** The specifiers it imports with itself, no `import()` (the router CSS closure walks them:
+	 *  a router CSS root is imported when the router starts). */
 	readonly specs: readonly string[];
 	/** It renders pages outside Kit's routes (`b.pageModules()`): a router CSS root. */
 	readonly router: boolean;
