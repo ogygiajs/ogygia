@@ -8,9 +8,7 @@ vi.mock('@ogygia/machine', async (importOriginal) => {
 		if (++asked.count > 3) throw new Error('the highlighter flights were asked again after STALE');
 		return m.STALE;
 	};
-	const stale_when_highlighters = <M extends typeof m.flights | typeof m.trustedFlights>(
-		maker: M
-	): M => {
+	const stale_when_highlighters = <M extends typeof m.flights>(maker: M): M => {
 		const make =
 			(made: (options: never) => unknown) =>
 			(options: { name?: string }): unknown =>

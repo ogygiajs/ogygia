@@ -304,8 +304,20 @@ describe('expandTypes', () => {
 	}, 120_000);
 
 	it('a brace in generated reference prose is a character, and one in code stays as written', () => {
-		const md = 'Takes `{ a }` or {b}.\n\n```ts\nlet c = { d };\n```\n';
-		expect(brace_safe(md)).toBe('Takes `{ a }` or &#123;b&#125;.\n\n```ts\nlet c = { d };\n```\n');
+		const md = dedent`
+			Takes \`{ a }\` or {b}.
+
+			\`\`\`ts
+			let c = { d };
+			\`\`\`
+		`;
+		expect(brace_safe(md)).toBe(dedent`
+			Takes \`{ a }\` or &#123;b&#125;.
+
+			\`\`\`ts
+			let c = { d };
+			\`\`\`
+		`);
 	});
 });
 
