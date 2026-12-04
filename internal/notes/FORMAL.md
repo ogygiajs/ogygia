@@ -9,8 +9,8 @@ Java, nothing to install past `pnpm install`.
 ## Run them
 
 ```bash
-pnpm formal          # every model at its small sizes, and every planted bug (about 20 s; a turbo
-                     # task, replayed when internal/formal is unchanged)
+pnpm formal          # every model at its small sizes, and every planted bug (about a minute; a
+                     # turbo task, replayed when internal/formal is unchanged)
 pnpm formal:write    # make the generated machine modules again, after a machine() changes
 pnpm lint            # includes the check that the generated modules match the code
 ```
@@ -102,16 +102,26 @@ committed (run `pnpm formal` and commit `internal/formal/traces/`). `pnpm lint` 
    thing. Keep the whole run well under a minute.
 8. Plant a bug for every property, and, for a design that owes anything, at least one that only a
    progress check finds (below). `pnpm formal` fails on a model without them.
-9. If the design calls app code (a callback, a module's top-level code, a component, its effects),
-   say what the app may do there: the model's `app_calls` names an operator of the design true in
-   every state inside app code (`inside`), and each move the docs let the app take there (`moves`:
-   when it applies, a state predicate, and the design's step for it: take a region off, put one
-   back, throw, return). The run checks, in every state inside, that each move that applies can be
-   taken (`AppMay_<move>`). A design that narrows what the app may do in its own code (an `AppActs`
-   that is false inside a mount, a component that can never throw) fails by the move's name, so a
-   design cannot pass by letting the app do less than the docs allow. And some state the design
-   reaches must be inside app code (`NeverInAppCode`, `~inside`, must fail), so a design that never
-   calls app code cannot pass every `AppMay_<move>` by holding of nothing.
+9. If the design calls app code (a callback, a module's top-level code, a component, its effects,
+   a later render), say what the app may do there. `APP_CODE`, in `src/run.ts` and apart from the
+   model, lists the kinds of app code the design calls and the moves the docs let the app take in
+   each (take a region off, put one back, touch one, navigate away). The model's `app_calls` names
+   an operator of the design true in every state inside app code (`inside`), an expression naming
+   which kind runs there (`kind`), each move `APP_CODE` lists (`moves`: when it applies, a state
+   predicate, and the design's step for it), and the design's steps for `throw` and `return`,
+   which apply in every piece of app code by rule: they have no `when`. The run checks:
+   - in every state inside, each move that applies can be taken as a step of the design
+     (`AppMay_<move>`, `ENABLED <<Next /\ step>>_vars`): a design that narrows what the app may do
+     in its own code (an `AppActs` that is false inside a mount, a component that can never throw),
+     or names a step that is no step of its `Next`, fails by the move's name;
+   - each kind of app code `APP_CODE` lists is reached (`NeverInAppCode_<kind>`,
+     `~(inside /\ kind = k)`, must fail), and each move applies somewhere inside each kind
+     (`AppMayReach_<move>_<kind>`, must fail): a design that never calls some app code, or a `when`
+     that never holds there (`FALSE`, or one narrowed away from a kind), cannot pass by holding of
+     nothing;
+   - every move `APP_CODE` lists is named in `app_calls`, and a model that calls app code
+     `APP_CODE` lists nothing for (or the other way round) is refused: a move cannot just be
+     deleted.
 
 A design that needs a machine's states and steps reads its generated module: set `over` to the
 module's name and the design gets `States`, `Initial` and `Steps(s)` from it. The waits design
@@ -154,7 +164,10 @@ liveness and, with that taken away, by `GoesOnOrRests` alone; a close that goes 
 fails by `WhatStartedEnds` with Scope's own liveness taken away; a queue whose deadline timer
 never fires fails although every holder releases; two owed passing work back and forth for ever
 fail `OnlyTheAppStartsWork`; a `Busy` copied from the guards of what is owed fails, by name where
-a planted bug shows the stuck state it hides; and fairness or a `Spec` written in a design,
+a planted bug shows the stuck state it hides; a move left out of `app_calls`, a move whose step is
+no step of the design, a `when` that never holds or is narrowed away from one kind of app code, and
+a design that never runs one kind of app code each fail by name; and fairness or a `Spec` written
+in a design,
 fairness written in `Prelude`, a `Rests` written in a design or in a module it extends (however
 it is spaced), a `Busy` that reads `ENABLED`, `fair_only_on` over all of `Owers`, and
 `Owers == {}` with no `owes_nothing` are each refused by name.
@@ -177,11 +190,14 @@ state graph, and after each step compares what the code shows with the design's 
   `packages/core/vitest.config.ts`, drawn in a worker thread, `src/rig-worker.ts`: a graph takes
   seconds, and the test runner's own thread serves every test's modules), and turns each step of
   the design into what the app or the
-  code does: put a region on the page, take it off, touch it, let its module land (each entry waits
-  on a gate the rig opens), give it its turn. Every piece of app code the design calls is the rig's
-  own code, run by the runtime: the entry's top-level code (`rig-entry.ts`), the component's code
-  and its effects (`RigProbe.svelte`, through `rig-hooks.ts`). Inside each, the rig takes the app's
-  steps the design takes there, and returns or throws as the design does. App code the runtime
+  code does: put a region on the page, take it off, touch it, change a value its live island reads,
+  let its module land (each entry waits on a gate the rig opens), give it its turn. Every piece of
+  app code the design calls is the rig's own code, run by the runtime: the entry's top-level code
+  (each lifetime's entry is a module of its own, `/@formal-rig/<gate>.js`, served as written by
+  `formal_rig_entries` in `packages/core/vitest.config.ts`, past Vite's transforms), the
+  component's code, its effects and its later renders (`RigProbe.svelte`, through `rig-hooks.ts`).
+  Inside each, the rig takes the app's steps the design takes there, and returns or throws as the
+  design does. App code the runtime
   runs where the design runs none (a mount off the page, effects of an island the design let go) is
   a difference, so a real mount the design does not have is seen.
 - The rig acts only where the design is quiet (no app code running, no microtask queued). It
@@ -203,8 +219,13 @@ state graph, and after each step compares what the code shows with the design's 
   component that returned off the page, let go at once), so a teardown that drops the island
   without unmounting it is seen. A failure is said when the console has an `OgygiaError` with the
   code `island_hydrate_failed` or `island_load_failed` whose link names that lifetime's entry
-  (another code, such as `interaction_hydrate_failed`, never stands in), counted per lifetime, so
-  one said twice is seen. Any other warning than those of a component the design throws in (Svelte's
+  (another code, such as `interaction_hydrate_failed`, never stands in), and a failed re-render
+  when it has `region_rerender_failed` naming it, each counted per lifetime and by code, so one said
+  twice, or said with the other code, is seen. The rig's realm hears the `regionFailed` hook, once
+  per lifetime each time its wake goes to `failed`. A throw of the island's effects or of a later
+  render lets its island go at once (its boundary takes the markup away: the probe's teardown
+  counts it then, and nothing more when the island is taken down), and from there until the
+  region's next lifetime the region shows no probe markup. Any other warning than those of a component the design throws in (Svelte's
   failed hydration, the runtime's `hydration_discarded` naming the strict attempt's throw) is a
   difference, so Svelte's warning for an island unmounted twice is seen. Once every walk ran, the
   drain is let go and must have no turn left to give.
@@ -215,9 +236,9 @@ state graph, and after each step compares what the code shows with the design's 
   states. Decide from the docs which one is wrong: the code (a real bug, proved first, below) or
   the design (fix it, and say why in the PR).
 
-| Design     | Rig test                                                | Sizes                               | States | Steps | Walks |
-| ---------- | ------------------------------------------------------- | ----------------------------------- | ------ | ----- | ----- |
-| RegionWake | `packages/core/test/browser/formal-region-wake.test.ts` | 2 regions, 2 visits, 1 leave in all | 6946   | 11874 | 2111  |
+| Design     | Rig test                                                | Sizes                                                  | States | Steps | Walks |
+| ---------- | ------------------------------------------------------- | ------------------------------------------------------ | ------ | ----- | ----- |
+| RegionWake | `packages/core/test/browser/formal-region-wake.test.ts` | 2 regions, 2 visits, 1 leave and 1 render again in all | 23307  | 37507 | 5749  |
 
 A planted bug that needs more than the rig's sizes give is walked at sizes of its own (`bug_sizes`
 in the model's `rig`): `no_detached_check` at 2 leaves, so a region taken off twice before one
@@ -232,12 +253,15 @@ and on a warning no step gives.
 Three test files hold a rig. The design's walks at the rig's sizes, `today` planted
 (`formal-region-wake.test.ts`), run on every pull request in every engine, with core's browser
 project: they find code bugs. The walks from where each bug forks, at its sizes
-(`formal-region-wake-forks.test.ts`, about 2900 walks), and the walks that tell the code apart from
-each planted bug (`formal-region-wake-apart.test.ts`, the rig's `apart`, which check the rig
-itself) are too many for every pull request's busy runner, so they run in Chromium only, in their
-own job (e2e.yml `formal-rig`, part of `ci ok` when it runs): nightly, and when the runtime, the
-formal area or a rig changes (`.github/scripts/ci-plan-inputs.ts` `formal_rig_job`). Every other
-run leaves both files out (`OGYGIA_FORMAL_RIG=1` lets them in).
+(`formal-region-wake-forks.test.ts`, about 11200 walks), and the walks that tell the code apart
+from each planted bug (`formal-region-wake-apart.test.ts`, the rig's `apart`, which check the rig
+itself, about 10400 walks) are too many for every pull request, so they run in Chromium only, in
+their own job (e2e.yml `formal-rig`, part of `ci ok` when it runs), in four parts side by side
+(`OGYGIA_FORMAL_RIG_SHARD`: each part walks its share of the forks' walks, by walk, and tells its
+share of the planted bugs apart, by bug), beside `check` rather than after it: nightly, and when
+the runtime, the formal area or a rig changes (`.github/scripts/ci-plan-inputs.ts`
+`formal_rig_job`). Every other run leaves both files out (`OGYGIA_FORMAL_RIG=1` lets them in). Each
+file says on the run's output how long its walks took, the first hundred and the last apart.
 
 ### `today`
 
@@ -301,6 +325,13 @@ fails on main, run and noted, in its own commit, then the fix. If the fix is lar
 - **A component that throws runs up to three times**: hydration's strict attempt, its recovering
   attempt, then Svelte's own client render when that throws too. The app's code (and whatever it
   does to the page) runs each time; the design takes each as its own call.
+- **A first effect or a later render that takes its own region off the page and then throws is
+  said.** The rig found the code dropped it: the region's teardown unmounted the island before
+  Svelte's boundary handed the throw to its `onerror` (a microtask after the throw), and Svelte
+  drops it once the boundary is gone. The island's unmount now hands a throw its boundary took on
+  first: a render's is said as `region_rerender_failed`, a first effect's as a failed hydrate;
+  neither tells `regionFailed` (the region is no longer the page's). AGENTS.md: every failure is
+  reported with a code.
 
 ## What the models do not say
 
@@ -333,13 +364,20 @@ fails on main, run and noted, in its own commit, then the fix. If the fix is lar
   in the microtask checkpoint, and what a lifetime had in flight goes STALE but still lands. It
   says a live island is its lifetime's own (`LiveInItsVisit`) and made live only on the page
   (`MountsOnPage`), a lifetime mounts once (`WakesOnce`) and ends once (`EndsOnce`), a region off
-  the page is at rest once torn down (`LeftAtRest`), every failure of the app's code is said, a
-  STALE one too, and a lifetime whose island failed rests in `failed`, never quietly `cold`
-  (`FailureSaid`), and a wake settles (`WakeSettles`). It does not say yet: `offline` and
-  `retrying` (a download that fails and is tried again), `wake="visible"` and the other schedules
-  (one "fires" stands for each; every schedule arms the same capture, so none walks without it),
-  held clicks and their replay, effects that throw (Svelte reports it as an uncaught error; the
-  docs promise nothing of it), a region nested in another's island, or a lake around the region.
+  the page is at rest once torn down (`LeftAtRest`), every failure of the app's code (its module,
+  its component, its first effects, a later render) is said, a STALE one too, and a lifetime whose
+  island failed rests in `failed`, never quietly `cold` or `awake` (`FailureSaid`), a region whose
+  wake failed holds no island (`FailedHoldsNothing`), and a wake settles (`WakeSettles`). Its first
+  effects that throw fail the wake (said as a failed hydrate, the island taken down); awake, the app
+  changes a value the island reads (at the top of a task) and its render runs again, as app code: a
+  throw there is taken by the region's boundary, said as `region_rerender_failed`, and the island is
+  taken down, its wake failed (#2376). It does not say yet: `offline` and `retrying` (a download
+  that fails and is tried again), `wake="visible"` and the other schedules (one "fires" stands for
+  each; every schedule arms the same capture, so none walks without it), held clicks and their
+  replay, a value changed inside other app code (Svelte runs that render inside the flush the other
+  code runs in, an order the design does not take), a live region (`live`: its first effects fail
+  its hydrate in `live-program.ts`; `region-rerender-said.test.ts` holds it, no design does), a
+  region nested in another's island, or a lake around the region.
 - **RegionHole** (`designs/RegionHole.tla`, from `flows/holes.md`): a hole's fetches, a twin's
   answer, a write at its address, a refresh, a retry and a fresh mint of its address. It says an
   answer painted is for the hole's address now (`ForIt`), only an answer changes what it shows
