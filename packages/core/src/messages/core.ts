@@ -575,6 +575,22 @@ export const WARNINGS = {
 			router: the call does nothing. Navigate with \`goto()\`, or keep the state in the URL.
 		`
 	},
+	soft_refresh_failed: {
+		text: (a: { href: string; reason: string }): string => prose`
+			invalidateAll() could not refresh ${a.href} (${a.reason}): the page's data was not
+			refreshed.
+		`,
+		details: (): string => prose`
+			\`invalidateAll()\` (and the refresh a remote \`form()\` runs when it succeeds) fetches
+			the page on screen again and refreshes \`page.data\` from it. An answer it cannot merge
+			in place (another kind of page, a redirect) reloads the page instead, once. This refresh
+			did neither, for the reason given: the network dropped the fetch or its answer was no
+			HTML page, the server answered with an error page that is not ogygia's, or the page
+			already reloaded for a refresh moments ago (a page that refreshes as it loads would
+			otherwise reload forever). \`page.data\` keeps its values. Check the network tab for the
+			request, and call \`invalidateAll()\` again once the page answers.
+		`
+	},
 	scroll_handling_noop: {
 		text: (): string => 'disableScrollHandling() is a no-op in the islands SPA router.',
 		details: (): string => prose`

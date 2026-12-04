@@ -582,7 +582,7 @@ export class Compiler implements CoreApp {
 	 */
 	kit_shared_server(): string | null {
 		const found = (this.#build.kit_shared_server ??= (() => {
-			const at = kit_shared_server(this.#ctx.root);
+			const at = kit_shared_server(this.#ctx.kit);
 			if (at !== null && at.file === null) warn('kit_env_server_missing', { kit: at.kit });
 			return { file: at?.file ?? null };
 		})());
@@ -1886,7 +1886,7 @@ export class Compiler implements CoreApp {
 		}
 
 		if (ctx.is_build && ctx.page_reads)
-			ctx.page_reads.module(id.split('?')[0].split('\\').join('/'), code);
+			await ctx.page_reads.module(id.split('?')[0].split('\\').join('/'), code);
 
 		let out = code;
 		let touched = false;
@@ -2029,6 +2029,7 @@ export class Compiler implements CoreApp {
 			graph: bundle.graph,
 			module_ids: bundle.module_ids,
 			page_reads: ctx.page_reads,
+			root: ctx.root,
 			runtime_url: () => ctx.runtime_chunk_url(this.server_runtime().feature_hash)
 		});
 		if (out === null) return null;

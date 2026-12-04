@@ -6,6 +6,7 @@
  */
 import { say } from '@ogygia/machine';
 import { pageHook, restoreLog, type PageGlobals } from '@ogygia/core/plugin/client';
+import { saying } from './said.ts';
 
 let reported = 0;
 /** The element names a late restore was said for on this page (once each, the latest 1024). */
@@ -53,8 +54,10 @@ function report(): void {
 		}
 	};
 	// (the wording loads only when there is something to say: the boot carries none of it)
-	// oxlint-disable-next-line ogygia/no-silent-failures -- its chunk did not load; the log stays on window.__og_restore_log for the devtools and the beacon
-	import('./messages.ts').then(say_them, () => {});
+	saying.add(
+		// oxlint-disable-next-line ogygia/no-silent-failures -- its chunk did not load; the log stays on window.__og_restore_log for the devtools and the beacon
+		import('./messages.ts').then(say_them, () => {})
+	);
 }
 
 export function report_restores(): void {
@@ -62,8 +65,8 @@ export function report_restores(): void {
 	const w = window as PageGlobals;
 	const run = pageHook('__og_restore');
 	if (run)
-		w.__og_restore = (root, lite) => {
-			const restored = run(root, lite);
+		w.__og_restore = (root, lite, count) => {
+			const restored = run(root, lite, count);
 			report();
 			return restored;
 		};

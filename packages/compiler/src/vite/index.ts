@@ -2,7 +2,15 @@ import path from 'node:path';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { isMainThread } from 'node:worker_threads';
-import { loadEnv, type Plugin, type Rolldown, type ViteDevServer } from 'vite';
+import {
+	loadEnv,
+	type Alias,
+	type AliasOptions,
+	type Plugin,
+	type Rolldown,
+	type ViteDevServer
+} from 'vite';
+import type { AppAlias } from '../app-spec.ts';
 import { configure_build_cache } from '../build-cache.ts';
 import {
 	content_css_key,
@@ -87,6 +95,7 @@ import {
 	find_plugins,
 	resolve_plugins,
 	type BuildSeams,
+	type PageReads,
 	type PluginDefinition,
 	type ResolvedPlugins,
 	type TransformContext,
@@ -104,6 +113,7 @@ import {
 	keep_client_dir,
 	inject_keep_client_route,
 	resolve_kit_paths,
+	running_kit,
 	kit_major,
 	default_kit_dirs,
 	type KitConfig
@@ -127,6 +137,7 @@ import type { BuildLeg } from '../leg.ts';
 import { strip_bom } from '../bom.ts';
 
 import { preprocess_component_for_css } from './style-preprocess.ts';
+import { app_preprocess } from './app-preprocess.ts';
 import { needs_csr_false_full_reload, needs_island_entry_full_reload } from '../dev/hmr.ts';
 import { derive_css_scope_owners, type DevGraphModule } from '../dev/css-scope.ts';
 import {
@@ -149,11 +160,11 @@ import { router_css_key } from '../link/router-css.ts';
 import { Program, strip_id } from '../program.ts';
 import { Compiler } from '../driver.ts';
 import { compiler_of, configured, new_session, resolve } from './session.ts';
-import { core_defines } from '../virtual/core.ts';
+import { core_defines, type ConstantInput } from '../virtual/core.ts';
 import { import_chain } from '../virtual/resolver.ts';
 import { importers_in } from './importers.ts';
 import { CoreHalves } from './core-halves.ts';
-import { CompileCtx, type PackageScan } from '../ctx.ts';
+import { CompileCtx, type PackageScan, type PageReadsSink } from '../ctx.ts';
 import { discover_package_files } from './package-files.ts';
 import { async_twin_redirect, svelte_async_enabled } from './late-island.ts';
 import { patch_kit_module } from '../kit-patches.ts';
@@ -172,10 +183,11 @@ import type { OgygiaOptions } from './options.ts';
 import { SVELTE_DEV_ISLAND_ENTRIES } from './svelte-entries.ts';
 import { OgygiaError, warn, line } from '../messages.ts';
 import { RouteWatch } from './route-watch.ts';
-import { registry, scope } from '@ogygia/machine';
+import { registry, say, scope } from '@ogygia/machine';
 
 const DEV_CSS_FILE_RE = /\.(css|scss|sass|less|styl)$/;
 const BACKSLASH_G = /\\/g;
+const not_kit_said = say();
 
 const CSS_EXT_RE = /\.css$/;
 const STYLE_BEARING_FILE_RE = /\.(svelte|css|scss|sass|less|styl)$/;
@@ -195,6 +207,30 @@ function bundler_resolve(ctx: {
 			return null;
 		}
 	};
+}
+
+function page_reads_after_preprocess(reads: PageReads, plugins: readonly Plugin[]): PageReadsSink {
+	const preprocess = app_preprocess(plugins);
+	return {
+		async module(id, code) {
+			reads.module(
+				id,
+				id.endsWith('.svelte') && (reads.wants?.(code) ?? true) ? await preprocess(code, id) : code
+			);
+		},
+		keys: (id) => reads.keys(id),
+		server: (id) => reads.server(id)
+	};
+}
+
+function alias_list(alias: AliasOptions | undefined): AppAlias[] {
+	if (!alias) return [];
+	return Array.isArray(alias)
+		? alias.map((a: Alias) => ({ find: a.find, replacement: a.replacement }))
+		: Object.entries(alias).map(([find, replacement]) => ({
+				find,
+				replacement: String(replacement)
+			}));
 }
 
 /**
@@ -299,7 +335,8 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 	let is_dev = false;
 	let svelte_async = false;
 	const core_halves = CoreHalves.read(CORE_ROOT);
-	let resolve_alias: { find: string | RegExp; replacement: string }[] = [];
+	let resolve_alias: AppAlias[] = [];
+	let constants: Omit<ConstantInput, 'kit_major'> | null = null;
 	let is_build = false;
 	let is_ssr = false;
 	const env_of = (ctx: unknown): { name: string; server: boolean } | null => {
@@ -462,8 +499,9 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 	const route_watch = new RouteWatch<ViteDevServer>(
 		(file, event) => compiler_of(session, 'watchChange').routes_changed(file, event),
 		(id) => drop_on_every_open_server(id),
-		(server, file) => {
+		(server, file, event) => {
 			server.watcher.emit('change', file);
+			if (event === 'create') server.watcher.emit('add', file);
 		}
 	);
 
@@ -480,6 +518,21 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 	return [
 		stage_host('source'),
 		definers_plugin(() => definers),
+		{
+			name: 'ogygia:kit',
+			config: {
+				order: 'post',
+				handler(config) {
+					const running = running_kit(
+						path.resolve(config.root ?? '.'),
+						alias_list(config.resolve?.alias),
+						(app) => not_kit_said.once(app, () => warn('kit_app_alias_not_kit', { app }))
+					);
+					if (constants === null) return;
+					return { define: core_defines({ ...constants, kit_major: kit_major(running) }) };
+				}
+			}
+		},
 		{
 			name: 'ogygia',
 			enforce: 'pre',
@@ -554,6 +607,19 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 						env.command === 'serve'
 							? [...SVELTE_DEV_ISLAND_ENTRIES, 'ogygia > @ogygia/core > devalue']
 							: [];
+					constants = {
+						continuity_forms,
+						server_delta,
+						devtools: devtools_effective,
+						devtools_lazy,
+						rules: process.env.OGYGIA_RULES === '1',
+						kit_pages:
+							env.command === 'serve' ||
+							foreign_hydrate ||
+							kit_may_hydrate(route_files, kit.dirs.routes_dir),
+						version: OGYGIA_VERSION,
+						dev_server: env.command === 'serve'
+					};
 					return {
 						resolve: { dedupe: ['@sveltejs/kit'] },
 						ssr: { noExternal: ['esm-env', ...OWN_PACKAGE_NAMES, ...declared_pkg_names] },
@@ -561,20 +627,6 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 							exclude: [...OWN_PACKAGE_NAMES, ...declared_pkg_names],
 							include: dev_island_deps
 						},
-						define: core_defines({
-							continuity_forms,
-							server_delta,
-							devtools: devtools_effective,
-							devtools_lazy,
-							rules: process.env.OGYGIA_RULES === '1',
-							kit_major: kit_major(path.resolve(userConfig.root ?? '.')),
-							kit_pages:
-								env.command === 'serve' ||
-								foreign_hydrate ||
-								kit_may_hydrate(route_files, kit.dirs.routes_dir),
-							version: OGYGIA_VERSION,
-							dev_server: env.command === 'serve'
-						}),
 						server: {
 							fs: {
 								allow: [CORE_ROOT]
@@ -615,13 +667,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 						// oxlint-disable-next-line ogygia/no-silent-failures -- a define that is not JSON keeps the `_app` default
 					} catch {}
 				}
-				const ra = config.resolve?.alias ?? [];
-				resolve_alias = Array.isArray(ra)
-					? ra.map((a) => ({ find: a.find, replacement: a.replacement }))
-					: Object.entries(ra).map(([find, replacement]) => ({
-							find,
-							replacement: replacement as string
-						}));
+				resolve_alias = alias_list(config.resolve?.alias);
 				configure_build_cache(root);
 				libDir = path.join(root, 'src', 'lib');
 				is_dev = config.command === 'serve';
@@ -650,8 +696,9 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 					id_salt = '';
 				}
 
+				const kit_dir = running_kit(root, resolve_alias);
 				({ kit_wire_path, kit_remote_index, universal_hooks, client_hooks, kit_transport_init } =
-					resolve_kit_paths(root));
+					resolve_kit_paths(root, kit_dir));
 
 				const compiler = resolve(session, (prev) => {
 					const ctx = new CompileCtx({
@@ -660,6 +707,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 						base: identity.base,
 						app_dir,
 						kit_version: identity.version,
+						kit: kit_dir,
 						libDir,
 						pkg_scan,
 						page_importers,
@@ -678,7 +726,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 						component_css,
 						macros,
 						markdown_exts: markup.flatMap((m) => m.extensions),
-						page_reads,
+						page_reads: page_reads && page_reads_after_preprocess(page_reads, config.plugins),
 						prescans,
 						plugins: listed_plugins,
 						pkg_root: CORE_ROOT_ID,

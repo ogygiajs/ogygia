@@ -349,6 +349,21 @@ describe('frame-store: reservation (single-flight navigation)', () => {
 		expect(later).not.toHaveBeenCalled();
 	});
 
+	it('fail() rejects the binders that joined a reservation with its error, and none fetches on its own (#2371)', async () => {
+		frames.reserve('/r?sig=1');
+		const spy = vi.fn(deferred('OWN').fetcher);
+		const joined = frames.ensure('/r?sig=1', spy);
+		const error = new Error('status 503');
+		frames.fail('/r?sig=1', error);
+		await expect(joined).rejects.toBe(error);
+		expect(spy).not.toHaveBeenCalled();
+		frames.release('/r?sig=1');
+		const own = deferred('AGAIN');
+		const again = frames.ensure('/r?sig=1', own.fetcher);
+		own.resolve();
+		expect(await again, 'the next ask is its own: a failure is never kept').toBe('AGAIN');
+	});
+
 	it('a binder that joined a reservation and left is not fetched for when the batch misses', async () => {
 		frames.reserve('a');
 		const leave = new AbortController();
@@ -416,6 +431,15 @@ describe('frame-store: reservation (single-flight navigation)', () => {
 		frames.reserve('/r?sig=1');
 		frames.write({ a: '/r?sig=1', v: frames.stamp(), html: 'HAVE-IT' });
 		frames.release('/r?sig=1'); // must not clobber delivered content
+		expect(frames.peek('/r?sig=1')?.html).toBe('HAVE-IT');
+	});
+
+	it('fail() is a no-op once the frame has landed: a joined binder gets the frame', async () => {
+		frames.reserve('/r?sig=1');
+		const joined = frames.ensure('/r?sig=1', vi.fn(deferred('OWN').fetcher));
+		frames.write({ a: '/r?sig=1', v: frames.stamp(), html: 'HAVE-IT' });
+		frames.fail('/r?sig=1', new Error('status 503'));
+		expect(await joined).toBe('HAVE-IT');
 		expect(frames.peek('/r?sig=1')?.html).toBe('HAVE-IT');
 	});
 

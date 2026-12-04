@@ -20,3 +20,22 @@ test('the runtime discloses its version on window.__ogygia.v though the page has
 	expect(own.v).toBeInstanceOf(Set);
 	expect([...(own.v as Set<string>)]).toEqual(['0.0.0-test']);
 });
+
+test('the runtime writes its version to a Set of the window’s own, never to one the window only inherits', async () => {
+	const inherited = new Set(['0.8.12']);
+	Object.defineProperty(Window.prototype, '__ogygia', {
+		value: { v: inherited },
+		configurable: true,
+		writable: true
+	});
+	try {
+		g.__OGYGIA_VERSION__ = '0.0.0-test';
+		const { disclose_version } = await import('../../src/runtime/disclose-version.ts');
+		disclose_version();
+		expect({}.hasOwnProperty.call(window, '__ogygia')).toBe(true);
+		expect([...(g.__ogygia as { v: Set<string> }).v]).toEqual(['0.0.0-test']);
+		expect([...inherited]).toEqual(['0.8.12']);
+	} finally {
+		delete (Window.prototype as unknown as Record<string, unknown>).__ogygia;
+	}
+});

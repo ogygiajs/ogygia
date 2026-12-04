@@ -190,7 +190,7 @@ describe('transform_module: seed shaping', () => {
 		const page_reads = {
 			module: (id: string, code: string) => void seen.push([id, code]),
 			keys: () => null,
-			route: () => false
+			server: () => null
 		};
 		const { run } = make({}, { page_reads });
 		const id = `${ROOT}/src/lib/R.svelte`;
