@@ -1,4 +1,6 @@
-import { backoffAfter, clock, policy, scope, STALE, type Scope, type Stale } from '@ogygia/machine';
+import { clock, scope, STALE, type Fresh, type Scope, type Stale } from '@ogygia/machine';
+import { BuildWaits } from '../build-waits.ts';
+import { OgygiaError } from '../messages.ts';
 
 /** The part of a bundler's plugin context the wait reads (Rolldown's, Vite's build). */
 export interface CompiledGraph {
@@ -14,33 +16,66 @@ interface ModuleInfo {
 	dynamicallyImportedIds: readonly string[];
 }
 
-const BEGUN = policy({ attempts: 1, backoff: [1, 2, 4, 8, 16, 32, 50], jitter: 0 });
+/** How long the wait goes with none of its waits settling: `quiet` for a module the bundler has
+ *  not begun (and to say it is still waiting for one it is loading), `patience` before it gives up
+ *  on one the bundler is loading. */
+export interface WaitLimits {
+	quiet: number;
+	patience: number;
+}
+
+export const WAIT_LIMITS: WaitLimits = { quiet: 30_000, patience: 600_000 };
+
+type BundlerStage = 'unbegun' | 'loading' | 'compiled';
+type WaitKind = 'unbegun' | 'loading';
+
+const POLL_MS = 20;
+
+function stage_of(graph: CompiledGraph, id: string): BundlerStage {
+	const info = graph.getModuleInfo(id);
+	if (info === null) return 'unbegun';
+	return info.code === null ? 'loading' : 'compiled';
+}
 
 /**
  * Resolves once the bundler has compiled every module of the bundle, dynamic imports and their
  * imports included, but the ones `skip` names (the modules that wait here themselves). It never
- * starts a module's load: it waits on a module only once the bundler has begun it, and stops
- * waiting for one after `quiet` ms in which no awaited module was begun.
+ * starts a module's load: it waits on a module only once the bundler has begun it. It never hangs:
+ * once none of its waits has settled for `limits.quiet` ms, it gives up on the modules the bundler
+ * has not begun and says which ones it is still loading; after `limits.patience` ms it gives up on
+ * those too. It names what it gave up on (`server_wait_gave_up`), once per build through `build`,
+ * and comes back to a module only if the bundler moves it on.
  */
 export async function graph_compiled(
 	graph: CompiledGraph,
 	skip: (id: string) => boolean,
-	quiet = 30_000
+	limits: WaitLimits = WAIT_LIMITS,
+	build: BuildWaits = new BuildWaits()
 ): Promise<void> {
 	const owner = scope();
-	const begun = new BegunModules(graph, owner, quiet);
+	const waits = new QuietGraph(graph, owner, limits, build);
 	const seen = new Set<string>();
+	const gave_up = new Map<string, BundlerStage>();
 	let named: ReadonlyMap<string, string> | null = null;
 	const walk = async (id: string, importer: string | undefined): Promise<void> => {
 		if (seen.has(id) || skip(id)) return;
 		seen.add(id);
-		const info = await begun.info_once_begun(id);
-		if (info === STALE) return;
+		const info = await waits.begun(id);
+		if (info === STALE) {
+			gave_up.set(id, 'unbegun');
+			return;
+		}
 		if (info.code === null) {
 			named ??= importer_of_each_import(graph);
-			// @why Rolldown's module info is the same for an external and a module still loading, its this.load never settles for an external, and a resolveId may call an id external only for an importer (test: test/graph-compiled.test.ts › a waiting module builds with an external that resolveId marks only for an importer, once the bundler has listed it (#2167 re-resolved it with no importer and waited forever))
-			if ((await graph.resolve(id, importer ?? named.get(id)))?.external) return;
-			await graph.load({ id, resolveDependencies: true });
+			const from = importer ?? named.get(id);
+			const loaded = await waits.settled(id, 'loading', () =>
+				load_unless_external(graph, build, id, from)
+			);
+			if (loaded === STALE) {
+				gave_up.set(id, 'loading');
+				return;
+			}
+			if (loaded === 'external') return;
 		}
 		const done = graph.getModuleInfo(id);
 		if (done === null) return;
@@ -52,12 +87,32 @@ export async function graph_compiled(
 		for (;;) {
 			named = null;
 			const next = [...graph.getModuleIds()].filter((id) => !seen.has(id) && !skip(id));
+			for (const [id, stage] of gave_up) {
+				if (stage_of(graph, id) === stage) continue;
+				gave_up.delete(id);
+				seen.delete(id);
+				next.push(id);
+			}
 			if (next.length === 0) return;
 			await Promise.all(next.map((id) => walk(id, undefined)));
 		}
 	} finally {
 		owner.close();
 	}
+}
+
+async function load_unless_external(
+	graph: CompiledGraph,
+	build: BuildWaits,
+	id: string,
+	importer: string | undefined
+): Promise<'external' | 'loaded'> {
+	// @why Rolldown's module info is the same for an external and a module still loading, its this.load never settles for an external, and a resolveId may call an id external only for an importer (test: test/graph-compiled.test.ts › a waiting module builds with an external that resolveId marks only for an importer, once the bundler has listed it (#2167 re-resolved it with no importer and waited forever))
+	if ((await graph.resolve(id, importer))?.external) return 'external';
+	// @why the wait's this.resolve skips ogygia's own resolveId, so an external only ogygia answers reads as a module to load, and its load never settles (test: test/graph-compiled.test.ts › an external the waiting plugin's resolveId answers through the build's record stops the build at once with server_wait_own_external)
+	if (build.is_own_external(id)) throw new OgygiaError('server_wait_own_external', { module: id });
+	await graph.load({ id, resolveDependencies: true });
+	return 'loaded';
 }
 
 function importer_of_each_import(graph: CompiledGraph): ReadonlyMap<string, string> {
@@ -71,40 +126,88 @@ function importer_of_each_import(graph: CompiledGraph): ReadonlyMap<string, stri
 	return named;
 }
 
-class BegunModules {
+class QuietGraph {
 	readonly #graph: CompiledGraph;
 	readonly #owner: Scope;
-	readonly #quiet: number;
-	#waiting = 0;
+	readonly #limits: WaitLimits;
+	readonly #build: BuildWaits;
+	readonly #stalls: Record<WaitKind, Scope>;
+	readonly #open = new Map<string, WaitKind>();
+	readonly #unbegun = new Map<string, (info: ModuleInfo) => void>();
 	#moved = 0;
+	#poll: (() => void) | null = null;
 
-	constructor(graph: CompiledGraph, owner: Scope, quiet: number) {
+	constructor(graph: CompiledGraph, owner: Scope, limits: WaitLimits, build: BuildWaits) {
 		this.#graph = graph;
 		this.#owner = owner;
-		this.#quiet = quiet;
+		this.#limits = limits;
+		this.#build = build;
+		this.#stalls = { unbegun: owner.child(), loading: owner.child() };
 	}
 
-	info_once_begun(id: string): Promise<ModuleInfo | Stale> {
+	begun(id: string): Promise<ModuleInfo | Stale> {
 		const now = this.#graph.getModuleInfo(id);
-		if (now !== null) return Promise.resolve(now);
+		if (now !== null) {
+			this.#moved = clock.mono();
+			return Promise.resolve(now);
+		}
 		// @why Rolldown lists an import only once its own load begins, after the importer's moduleParsed hooks, and has no hook at that moment (test: test/graph-compiled.test.ts › a waiting module waits for the imports of a module the bundler has parsed but whose imports it has not yet started (#2192: on CI the feature word read only main.js))
-		if (this.#waiting++ === 0) this.#moved = clock.mono();
-		return this.#owner.task(
-			() =>
-				new Promise<ModuleInfo | Stale>((settle) => {
-					const check = (tries: number): void => {
-						const info = this.#graph.getModuleInfo(id);
-						if (info !== null) this.#moved = clock.mono();
-						// @why a module whose moduleParsed hook throws names imports Rolldown never begins, and Rolldown ends the build only after this load hook settles (test: test/graph-compiled.test.ts › a waiting module settles when an importer fails in moduleParsed, so the build reports that failure)
-						else if (clock.mono() - this.#moved < this.#quiet) {
-							this.#owner.timeout(() => check(tries + 1), backoffAfter(BEGUN, tries));
-							return;
-						}
-						this.#waiting--;
-						settle(info ?? STALE);
-					};
-					check(1);
-				})
+		return this.settled(
+			id,
+			'unbegun',
+			() => new Promise<ModuleInfo>((settle) => this.#unbegun.set(id, settle))
 		);
+	}
+
+	async settled<T>(
+		id: string,
+		kind: WaitKind,
+		work: () => Promise<T>
+	): Promise<Fresh<Awaited<T>> | Stale> {
+		if (this.#open.size === 0) {
+			this.#moved = clock.mono();
+			this.#poll = this.#owner.every(() => this.#tick(), POLL_MS);
+		}
+		this.#open.set(id, kind);
+		const answer = await this.#stalls[kind].task(() =>
+			work().then((value) => {
+				this.#moved = clock.mono();
+				return value;
+			})
+		);
+		this.#open.delete(id);
+		if (this.#open.size === 0) this.#poll?.();
+		return answer;
+	}
+
+	#tick(): void {
+		for (const [id, found] of this.#unbegun) {
+			const info = this.#graph.getModuleInfo(id);
+			if (info === null) continue;
+			this.#unbegun.delete(id);
+			this.#open.delete(id);
+			this.#moved = clock.mono();
+			found(info);
+		}
+		const still = clock.mono() - this.#moved;
+		if (still < this.#limits.quiet) return;
+		// @why a module whose moduleParsed hook throws names imports Rolldown never begins, and Rolldown ends the build only after this load hook settles (test: test/graph-compiled.test.ts › a waiting module that gives up on a module the bundler never begins says so with a code that names it)
+		this.#give_up('unbegun', still);
+		this.#build.say('server_wait_slow', this.#of('loading'), still);
+		// @why a plugin that this.load()s a waiting module from its transform waits on the wait, and a single big transform on a cold runner can take longer than the short limit (test: test/graph-compiled.test.ts › a load that never settles (each side waiting on the other) still ends, at the long limit, with server_wait_gave_up naming it)
+		if (still >= this.#limits.patience) this.#give_up('loading', still);
+	}
+
+	#of(kind: WaitKind): string[] {
+		return [...this.#open].filter(([, k]) => k === kind).map(([id]) => id);
+	}
+
+	#give_up(kind: WaitKind, still: number): void {
+		const ids = this.#of(kind);
+		if (ids.length === 0) return;
+		if (kind === 'unbegun') this.#unbegun.clear();
+		this.#stalls[kind].close();
+		this.#stalls[kind] = this.#owner.child();
+		this.#build.say('server_wait_gave_up', ids, still);
 	}
 }

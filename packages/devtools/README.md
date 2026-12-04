@@ -31,4 +31,13 @@ The `mode` check is the recommended default: devtools in dev and in builds for o
 
 Code for the profiler: `@ogygia/devtools/profiler` (`span`, `instrument`, `tag`), `@ogygia/devtools/profiler/client` (`mark`), `@ogygia/devtools/profiler/storage` (`setProfilerStore`, `MemoryStore`, the `ProfilerStore` type), and stores at `@ogygia/devtools/profiler/storage/sqlite`, `/redis`, `/postgres`.
 
+Profile a page from a Node script with `@ogygia/devtools/report`: `profilePage(url)` records it on the app's profiler and returns the report, and `profileDigest(report)` turns a report into the plain-text plan of what to fix first.
+
+```ts
+import { profileDigest, profilePage } from '@ogygia/devtools/report';
+
+const report = await profilePage('http://localhost:4173/cart', { runs: 5 });
+console.log(profileDigest(report));
+```
+
 Docs: [@ogygia/devtools](https://ogygiajs.dev/docs/devtools/overview), with [the dock](https://ogygiajs.dev/docs/devtools/dock/overview) and [the profiler](https://ogygiajs.dev/docs/devtools/profiler/overview).

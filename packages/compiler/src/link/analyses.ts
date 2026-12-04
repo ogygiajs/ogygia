@@ -27,13 +27,13 @@ export const ANALYSES: readonly Analysis[] = [
 		name: 'seed_keys',
 		predicts: "the page.data keys an island's client code reads",
 		direction: 'over',
-		fallback: "'unknown' (the whole page.data ships; all of it without dataShake())",
-		where: { file: 'data-shake/src/analysis.ts', symbol: 'page_data_keys_answer' },
+		fallback: "'unknown' (the whole page.data ships; all of it without datashake())",
+		where: { file: 'datashake/src/analysis.ts', symbol: 'page_data_keys_answer' },
 		gap: null
 	},
 	{
 		name: 'hole_reads_page',
-		predicts: "whether a server hole's tree reads page.data",
+		predicts: "whether a server hole's tree reads page.data, page.params or page.route",
 		direction: 'over',
 		fallback: 'true (the hole looks page.data up)',
 		where: { file: 'compiler/src/link/relocations.ts', symbol: 'PAGE_DATA_READS' },
@@ -161,7 +161,7 @@ export const ANALYSES: readonly Analysis[] = [
 	},
 	{
 		name: 'emit_gate',
-		predicts: 'the islands whose host the server bundle loads',
+		predicts: 'the islands any of whose hosts the server bundle loads',
 		direction: 'over',
 		fallback: 'every island (no handoff emits all)',
 		where: { file: 'compiler/src/link/emit-gate.ts', symbol: 'island_host_loaded' },

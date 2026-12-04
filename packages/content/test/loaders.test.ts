@@ -6,7 +6,7 @@ import path from 'node:path';
 import {
 	parse_git_spec,
 	git_slug,
-	git_glob_pattern,
+	git_glob_patterns,
 	git_checkout_dir,
 	read_sha,
 	write_sha
@@ -67,21 +67,24 @@ describe('git_slug', () => {
 	});
 });
 
-describe('git_glob_pattern', () => {
-	it('is a root-absolute glob under node_modules/.ogygia/content/<slug>/<sub>', () => {
-		expect(git_glob_pattern(parse_git_spec('sveltejs/svelte:documentation/docs'))).toBe(
+describe('git_glob_patterns', () => {
+	it('are root-absolute globs under node_modules/.ogygia/content/<slug>/<sub>', () => {
+		expect(git_glob_patterns(parse_git_spec('sveltejs/svelte:documentation/docs'))[0]).toBe(
 			'/node_modules/.ogygia/content/sveltejs~svelte~HEAD~documentation_2f_docs/documentation/docs/**/*.md'
 		);
 	});
-	it('omits the sub segment when there is none', () => {
-		expect(git_glob_pattern(parse_git_spec('a/b'))).toBe(
+	it('omit the sub segment when there is none', () => {
+		expect(git_glob_patterns(parse_git_spec('a/b'))[0]).toBe(
 			'/node_modules/.ogygia/content/a~b~HEAD~/**/*.md'
 		);
 	});
-	it('honors a custom extension', () => {
-		expect(git_glob_pattern(parse_git_spec('a/b:docs'), 'svx')).toBe(
-			'/node_modules/.ogygia/content/a~b~HEAD~docs/docs/**/*.svx'
-		);
+	it('take every markdown file and every sidecar, for the page pattern to pick from', () => {
+		const at = '/node_modules/.ogygia/content/a~b~HEAD~docs/docs';
+		expect(git_glob_patterns(parse_git_spec('a/b:docs'))).toEqual([
+			`${at}/**/*.md`,
+			`${at}/**/*.svx`,
+			`${at}/**/+meta.json`
+		]);
 	});
 });
 
@@ -160,8 +163,10 @@ describe('rewrite_loaders', () => {
 			`export const src = import.meta.og.loader.git('sveltejs/svelte:documentation/docs', { page: /\\.md$/ });`
 		);
 		expect(code).toContain("import { folder as __og_folder } from '@ogygia/content';");
+		const at =
+			'/node_modules/.ogygia/content/sveltejs~svelte~HEAD~documentation_2f_docs/documentation/docs';
 		expect(code).toContain(
-			'__og_folder(import.meta.glob("/node_modules/.ogygia/content/sveltejs~svelte~HEAD~documentation_2f_docs/documentation/docs/**/*.md", { eager: false }), { page: /\\.md$/ })'
+			`__og_folder(import.meta.glob(["${at}/**/*.md","${at}/**/*.svx","${at}/**/+meta.json"], { eager: false }), Object.assign({ [Symbol.for("ogygia.content.folder-glob")]: {"own":true,"root":"${at}/"} }, { page: /\\.md$/ }))`
 		);
 		expect(specs).toHaveLength(1);
 		expect(specs[0]!.owner).toBe('sveltejs');
@@ -193,7 +198,7 @@ describe('rewrite_loaders', () => {
 		);
 		// Not the single brace string — the expanded array both dev and build agree on.
 		expect(code).toContain(
-			`__og_folder(import.meta.glob(["../content/docs/**/+doc.svx","../content/docs/**/+meta.json"], { eager: false }))`
+			`__og_folder(import.meta.glob(["../content/docs/**/+doc.svx","../content/docs/**/+meta.json"], { eager: false }), Object.assign({ [Symbol.for("ogygia.content.folder-glob")]: {"root":"../content/docs/"} }))`
 		);
 		expect(code).not.toContain('{+doc.svx,+meta.json}');
 	});

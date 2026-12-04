@@ -19,6 +19,7 @@ import { render_fence, default_pipeline, type CodePipeline } from './code-render
 import { fence_key, fence_cache_get, fence_cache_set } from './fence-cache.ts';
 import type { SerializedRegion } from '../region-store.ts';
 import { OgygiaError } from '../messages/build.ts';
+import { app_identity, cache_identity } from './cache-identity.ts';
 
 /** A Shiki bundled theme name, or a theme object (e.g. `ThemeRegistrationResolved`). */
 export type MarkdownThemeInput = string | { name?: string };
@@ -112,6 +113,16 @@ const DEFAULT_COLOR = 'light-dark()';
 const DEFAULT_THEMES: MarkdownThemePair = {
 	light: 'github-light',
 	dark: 'github-dark'
+};
+
+const STOCK_SURFACE_COLORS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+	'github-light': {
+		'#6a737d': '#636c75',
+		'#22863a': '#1f7b35',
+		'#d73a49': '#c43542',
+		'#e36209': '#b14c07'
+	},
+	'github-dark': { '#6a737d': '#7c848d' }
 };
 
 type Highlighter = Awaited<ReturnType<(typeof import('shiki'))['createHighlighter']>>;
@@ -289,6 +300,7 @@ export async function highlight(
 			dark: cfg.darkName
 		},
 		defaultColor: cfg.defaultColor === false ? undefined : cfg.defaultColor,
+		colorReplacements: STOCK_SURFACE_COLORS,
 		...(cfg.transformers.length ? { transformers: cfg.transformers } : {}),
 		...(rawMeta ? { meta: { __raw: rawMeta } } : {})
 	});
@@ -309,37 +321,44 @@ function pluck_code_id(meta: string | undefined | null): string | null {
  *  Output is memoized in the content-addressed fence cache (`node_modules/.ogygia/fences`) — Shiki +
  *  variant generation dominate a cold corpus compile and are pure functions of the inputs hashed below. */
 /** The config fingerprint that addresses a fence in the cache — everything that shapes output EXCEPT
- *  the per-fence (lang, meta, code). Meta parsers are counted (plain functions); variants contribute
- *  their preference name + `cache_key`; transformers their `name`s. A stage whose BEHAVIOR changes
- *  while its name stays put is invisible here — bump `cacheSalt` (or version the name) while iterating. */
+ *  the per-fence (lang, meta, code): the themes, the transformers', meta parsers' and variant
+ *  generators' code and options (`cache_identity`), each variant's `cache_key`, and the app's
+ *  installs and config (`installed`, which its caller reads once). `cacheSalt` covers what none of
+ *  those hold. */
 export function fence_config_key(
 	cfg: ResolvedShiki,
 	pipe: CodePipeline,
-	cache_salt = ''
+	cache_salt = '',
+	installed: string = app_identity()
 ): string[] {
 	return [
 		cache_salt,
 		theme_key(cfg),
 		String(cfg.defaultColor),
 		String(cfg.wrapperClass),
-		cfg.transformers.map((t) => t.name ?? '?').join(','),
-		`m${pipe.meta.length}`,
-		pipe.variants.map((g) => `${g.pref.name}:${g.cache_key ?? ''}`).join(',')
+		cache_identity(cfg.transformers),
+		installed,
+		cache_identity(pipe.meta),
+		pipe.variants
+			.map((g) => `${g.pref.name}:${g.cache_key ?? ''}:${cache_identity(g.generate)}`)
+			.join(',')
 	];
 }
 
 export function create_mdsvex_highlighter(
 	cfg: ResolvedShiki,
 	pipeline?: CodePipeline,
-	cache_salt = ''
+	cache_salt = '',
+	installed: () => string = app_identity
 ) {
 	const pipe = pipeline ?? default_pipeline();
-	const config_key = fence_config_key(cfg, pipe, cache_salt);
+	let config_key: string[] | null = null;
 	return async function content_mdsvex_highlighter(
 		code: string,
 		lang: string | undefined,
 		meta?: string | null
 	): Promise<string> {
+		config_key ??= fence_config_key(cfg, pipe, cache_salt, installed());
 		// Render (or hit cache) to a serialized region, then apply the `{@html}` embedding wrap on the
 		// way OUT (an mdsvex concern; the region emitter reverses it wholesale). `code()` shares the
 		// exact same fence→region step but inlines the `{ html }` directly, no embedding.

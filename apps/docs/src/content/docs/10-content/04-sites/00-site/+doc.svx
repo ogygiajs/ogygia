@@ -29,13 +29,20 @@ export const docs = site({
 
 ## Scaffold {#from-zero}
 
-`npx ogygia site init` writes a working docs site into your app as ordinary files: a collection and its `site()`, two starter pages, the page route, a layout with the shell, a `+layout.ts` (`csr = false`, `prerender = true`), a home page, an error page, the search, sitemap, `llms.txt` and raw markdown routes, and a search page that works without JavaScript. [Docs site](/docs/cli/setup#docs-site) lists every file, and [`site init`](/docs/cli/commands#site-init) every flag.
-
-The scaffold takes the short path. Its collection is a `markdown` loader placed in one `Docs` group, rather than the bare `folder` collection below. It keeps the site in `src/lib/docs.ts`, an ordinary module, and its page and layout import it directly, so every body renders in the page's own server pass with no remote functions. That works on `csr = false` routes, but the build warns with [`content_collection_not_server_only`](/e/content_collection_not_server_only), because nothing stops a client module from importing the corpus. The rest of this page builds the other shape, where the site lives in a server module and pages read it through [remotes](/docs/content/sites/remotes). Move the scaffold to it when the warning matters to you.
+A coding agent can scaffold the whole site for you. The `ogygia` package ships an agent skill with a "Scaffold a docs site" section that lists every file. Give your agent the skill once, then ask it to scaffold a docs site:
 
 ```bash
-npx ogygia site init --layout src/routes/docs/+layout.svelte
+mkdir -p .claude/skills/ogygia
+cp node_modules/ogygia/skill/SKILL.md .claude/skills/ogygia/
 ```
+
+The scaffold is ordinary app code that you own:
+
+- `src/lib/docs.server.ts`: a `folder()` collection over `src/content/docs` and a `site()` next to it. They stay on the server.
+- `src/lib/docs.remote.ts`: the [remotes](/docs/content/sites/remotes) the pages read the site through.
+- A catch-all route for the pages, a layout that mounts `DocsShell`, a search page, and the sitemap, `llms.txt`, search index and raw markdown routes.
+
+The rest of this page explains what those files do.
 
 ## Site definition {#define}
 
@@ -86,7 +93,7 @@ export const entries = docs.entries;
 export const load = docs.load;
 ```
 
-`load` needs no configured mount prefix (`/docs` here): it takes the matched slug off the end of the URL's path, which is what `mountBase(url, slug)` does if you need it yourself. The other parts of the site don't work it out, so repeat the prefix as `base` in three places: `remotes(docs, { base })`, the shell's `base` prop and every `docs.search(q, { base })` call. Setting `site({ base })` doesn't reach the remotes or search ([#2282](https://github.com/ogygiajs/ogygia/issues/2282)); it's the default only for `nav`, `page`, `meta`, `switcher`, `check` and the emissions.
+`load` needs no configured mount prefix (`/docs` here): it takes the matched slug off the end of the URL's path, which is what `mountBase(url, slug)` does if you need it yourself. The other parts of the site don't work it out, so give the prefix once as `site({ base })`: the remotes, `docs.search` and the rest read it from there. The shell's `base` prop needs it too.
 
 ## Rendering {#render}
 
@@ -216,41 +223,23 @@ export const guides = content({
 
 export const docs = site({
   outline: guides,
-  context: ({ url }) =>
-    url.searchParams.has('preview') ? { preview: true } : {}
+  context: ({ cookies }) =>
+    cookies.get('preview') ? { preview: true } : {}
 });
 ```
 
-Only `load` runs `context` for you. The other functions read the context you pass them (`docs.page(slug, { context })`), and the [remotes](/docs/content/sites/remotes) `remotes()` makes pass none, so they always read the public view ([#2282](https://github.com/ogygiajs/ogygia/issues/2282)). A preview site therefore needs a `page` remote of its own that works the context out and passes it. It does what the built-in one does with the body: drops the server-only `source` reader and awaits the body so it crosses as HTML. Awaiting changes the body's type, so the result is cast back to `PageView`, as `remotes()` does inside. The argument schema uses valibot here; any Standard Schema works. The route must not be prerendered for a preview to differ from the public page.
+`load` runs `context` for you, and so does a `'query'` [remote](/docs/content/sites/remotes#returns), so a preview request reads its drafts through `page`, `nav` and `meta` with no extra code. The other functions read the context you pass them (`docs.page(slug, { context })`). A `'prerender'` remote always reads the public view, since it's baked once for everyone, so the route must not be prerendered for a preview to differ from the public page.
+
+A query remote's request URL is the remote's own endpoint, not the page, so a `context` that remotes use must read cookies or headers (a preview cookie, a session), never `url`. In dev, reading `url` there warns [`content_remote_context_url`](/e/content_remote_context_url).
 
 ```ts title=src/lib/docs.remote.ts
-import { getRequestEvent, query } from '$app/server';
 import { remotes } from '@ogygia/content/server';
-import type { PageView } from '@ogygia/content';
-import * as v from 'valibot';
 import { docs } from './docs.server';
 
-export const { meta } = remotes(docs, { base: '/docs' });
-
-export const page = query(v.string(), async (slug) => {
-  const { url } = getRequestEvent();
-  const context = url.searchParams.has('preview')
-    ? { preview: true }
-    : {};
-  const view = await docs.page(slug, {
-    base: '/docs',
-    context
-  });
-  if (!view) return null;
-  const { source: _source, body, ...entry } = view.entry;
-  return {
-    ...view,
-    entry: { ...entry, ...(body ? { body: await body } : {}) }
-  } as PageView;
+export const { nav, meta, page } = remotes(docs, {
+  modes: { nav: 'query', page: 'query' }
 });
 ```
-
-`meta` and `nav` read the public tree even here, so a draft page renders under preview but doesn't appear in the sidebar.
 
 ## Configuration {#options}
 
@@ -260,7 +249,7 @@ export const page = query(v.string(), async (slug) => {
 | ------------ | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `outline`    | required                   | The arrangement: a collection, a list of [outline](/docs/content/sites/outline#spec) items, an `outline()` value or a [`dimensions()`](/docs/content/sites/dimensions) value.                                                           |
 | `data`       | none                       | `{ title, description, origin }`, all three required. [Emissions](/docs/content/sites/emit) take their defaults from it.                                                                                                                |
-| `base`       | `''`                       | The mount prefix `nav`, `page`, `meta`, `switcher`, `check` and the emissions use when a call passes no `base`. `search` and `remotes()` don't read it; give them `base` too ([#2282](https://github.com/ogygiajs/ogygia/issues/2282)). |
+| `base`       | `''`                       | The mount prefix `nav`, `page`, `meta`, `switcher`, `check` and the emissions use when a call passes no `base`. `search` and `remotes()` read it too.                                                                         |
 | `prevNext`   | `'order'`                  | What "keep reading" suggests: `'order'` (the next page), `'graph'` (the page's `related` pages, else the next one) or `false` (nothing). See [Prev and next](/docs/content/sites/outline#prev-next).                                    |
 | `trail`      | `'site'`                   | `'group'` stops prev and next at the edge of each top-level section.                                                                                                                                                                    |
 | `checks`     | `[]`                       | Checks run on each page in `load` and over every page in `check()`, such as `links()`. See [Checks](/docs/content/sites/checks).                                                                                                        |

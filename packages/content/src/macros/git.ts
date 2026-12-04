@@ -23,7 +23,7 @@ const content_cache = new BuildCache<never>('content');
 /** A parsed git source spec. */
 export type GitSpec = { owner: string; repo: string; ref: string; sub: string };
 
-const SPEC_RE = /^([^/\s]+)\/([^@:\s]+)(?:@([^:\s]+))?(?::(.+))?$/;
+const SPEC_RE = /^([^/\s-][^/\s]*)\/([^@:\s-][^@:\s]*)(?:@([^:\s-][^:\s]*))?(?::(.+))?$/;
 const EDGE_SLASHES_G = /^\/+|\/+$/g;
 const NON_SLUG_CHARS_G = /[^a-zA-Z0-9.-]/gu;
 
@@ -31,13 +31,24 @@ const NON_SLUG_CHARS_G = /[^a-zA-Z0-9.-]/gu;
 export function parse_git_spec(spec: string): GitSpec {
 	const m = SPEC_RE.exec(spec.trim());
 	if (!m) throw new OgygiaError('content_git_spec_invalid', { spec });
-	return {
-		owner: m[1]!,
-		repo: m[2]!,
-		ref: m[3] ?? 'HEAD',
-		sub: (m[4] ?? '').replace(EDGE_SLASHES_G, '')
-	};
+	const sub = (m[4] ?? '').replace(EDGE_SLASHES_G, '');
+	const ref = m[3] ?? 'HEAD';
+	if (
+		sub.startsWith('-') ||
+		GLOB_CHARS_RE.test(sub) ||
+		sub.split('/').some((seg) => seg === '..' || seg === '.') ||
+		(ref.startsWith('refs/') && !OWN_REFS_RE.test(ref)) ||
+		ref.startsWith('+') ||
+		ref.startsWith('^')
+	)
+		throw new OgygiaError('content_git_spec_invalid', { spec });
+	return { owner: m[1]!, repo: m[2]!, ref, sub };
 }
+
+const SHORT_SHA_RE = /^[0-9a-f]{7,39}$/i;
+const FULL_SHA_RE = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i;
+const OWN_REFS_RE = /^refs\/(?:heads|tags)\//;
+const GLOB_CHARS_RE = /[*?[\]{}!()\\]/;
 
 /** A slug part: plain letters, digits, `.` and `-` stay, every other character is `_<hex>_`, so a
  *  part never holds the `~` that joins them and two different parts never spell one slug. */
@@ -63,15 +74,16 @@ export function git_checkout_dir(s: GitSpec): string {
 }
 
 /**
- * The `import.meta.glob` pattern the call rewrites to — ROOT-absolute (`/…`, relative to the Vite
- * project root) so it works regardless of which file holds the call. `ext` narrows the glob (default
- * `md`), NOT `**\/*` (that would drag colocated assets in).
+ * The `import.meta.glob` patterns the call rewrites to — ROOT-absolute (`/…`, relative to the Vite
+ * project root) so they work regardless of which file holds the call. They take every markdown file
+ * (`.md`, `.svx`) and every `+meta.json` sidecar, NOT `**\/*` (that would drag colocated assets in);
+ * the collection's own `page` and `meta` patterns then pick its files from them (the glob is
+ * ogygia's, so a file they do not name is left out, not an error).
  */
-export function git_glob_pattern(s: GitSpec, ext = 'md'): string {
+export function git_glob_patterns(s: GitSpec): string[] {
 	const base = ['/node_modules/.ogygia/content', git_slug(s), s.sub].filter(Boolean).join('/');
-	return `${base}/**/*.${ext}`;
+	return [`${base}/**/*.md`, `${base}/**/*.svx`, `${base}/**/+meta.json`];
 }
-
 // ── resolved shas: one `git` cache entry per spec slug. Lives WITH the checkouts in the shared
 // build cache, so build platforms that cache node_modules keep the pin AND the corpus together — a
 // warm CI build fetches nothing. It's cache, not committed intent: absent entry → re-resolve the
@@ -122,20 +134,72 @@ export function materialize(
 	const url = `${opts.base_url ?? 'https://github.com'}/${spec.owner}/${spec.repo}.git`;
 	if (!have) {
 		fs.rmSync(dir, { recursive: true, force: true });
-		const args = ['clone', '--depth', '1', '--filter=blob:none', '--no-checkout'];
-		if (spec.ref !== 'HEAD') args.push('--branch', spec.ref);
-		git([...args, url, dir]);
-		git(['sparse-checkout', 'init', '--cone'], dir);
-		git(['sparse-checkout', 'set', spec.sub || '/'], dir);
-		git(['checkout'], dir);
-	} else {
-		git(['fetch', '--depth', '1', 'origin', spec.ref], dir);
-		git(['sparse-checkout', 'set', spec.sub || '/'], dir);
-		git(['checkout', 'FETCH_HEAD'], dir);
+		fs.mkdirSync(dir, { recursive: true });
+		git(['init', '-q'], dir);
+		git(['remote', 'add', '--', 'origin', url], dir);
+		if (spec.sub) git(['sparse-checkout', 'init', '--cone'], dir);
 	}
+	if (FULL_SHA_RE.test(spec.ref) && !on_a_branch_or_tag(dir, spec.ref)) {
+		fs.rmSync(dir, { recursive: true, force: true });
+		throw new OgygiaError('content_git_sha_unreachable', {
+			repo: `${spec.owner}/${spec.repo}`,
+			sha: spec.ref
+		});
+	}
+	git(
+		[
+			'fetch',
+			'--depth',
+			'1',
+			'--filter=blob:none',
+			'--end-of-options',
+			'origin',
+			fetch_ref(dir, spec)
+		],
+		dir
+	);
+	if (spec.sub) git(['sparse-checkout', 'set', '--end-of-options', spec.sub], dir);
+	git(['checkout', '-q', '--detach', 'FETCH_HEAD'], dir);
 	const sha = git(['rev-parse', 'HEAD'], dir);
 	write_sha(slug, sha);
 	return { dir, sha };
+}
+
+function fetch_ref(dir: string, spec: GitSpec): string {
+	const ref = spec.ref;
+	if (ref === 'HEAD' || FULL_SHA_RE.test(ref) || OWN_REFS_RE.test(ref)) return ref;
+	const heads = `refs/heads/${ref}`;
+	const tags = `refs/tags/${ref}`;
+	const listed = git(['ls-remote', '--end-of-options', 'origin', heads, tags], dir)
+		.split('\n')
+		.map((line) => line.split('\t')[1]);
+	if (listed.includes(heads)) return heads;
+	if (listed.includes(tags)) return tags;
+	const repo = `${spec.owner}/${spec.repo}`;
+	if (SHORT_SHA_RE.test(ref)) throw new OgygiaError('content_git_short_sha', { repo, ref });
+	throw new OgygiaError('content_git_ref_not_found', { repo, ref });
+}
+
+// @why a forge serves any commit of a repository's fork network by sha (a pull request's, a fork's), so a pinned sha must be one the repository's own branches or tags reach (test: test/git-checkout.test.ts › a sha on no branch or tag of the repo (a pull request’s) is refused, and its checkout removed)
+function on_a_branch_or_tag(dir: string, sha: string): boolean {
+	git(
+		[
+			'fetch',
+			'-q',
+			'--filter=tree:0',
+			'--no-tags',
+			'--prune',
+			'--end-of-options',
+			'origin',
+			'+refs/heads/*:refs/og-check/heads/*',
+			'+refs/tags/*:refs/og-check/tags/*'
+		],
+		dir
+	);
+	const holders = safe(() =>
+		git(['for-each-ref', '--format=%(refname)', '--contains', sha, '--', 'refs/og-check'], dir)
+	);
+	return !!holders;
 }
 
 function safe<T>(fn: () => T): T | null {

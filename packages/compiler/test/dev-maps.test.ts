@@ -55,6 +55,7 @@ describe('install_dev_page_keys', () => {
 			module() {},
 			settle: async () => {},
 			keys: () => null,
+			server: () => null,
 			why: () => null,
 			dev: async (files: readonly string[], resolve: PageReadsResolve) => {
 				followed.push(await resolve('./broken.ts', files[0]!));

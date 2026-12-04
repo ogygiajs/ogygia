@@ -48,7 +48,12 @@ import {
 	set_kit_event_reader,
 	set_render_page_port
 } from './server/kit-context.ts';
-import { PAGE_FACTS_HEADER, PAGE_FACTS_ROUTE_HEADER } from './server/page-facts.ts';
+import {
+	answering_lookup,
+	PAGE_FACTS_HEADER,
+	PAGE_FACTS_ROUTE_HEADER,
+	PAGE_LOOKUP_ID_HEADER
+} from './server/page-facts.ts';
 import {
 	configure_render_page,
 	note_render_page_ask,
@@ -76,6 +81,7 @@ import {
 } from './plugin/server.ts';
 import type { HtmlPass } from './plugin/index.ts';
 import { end_request_scope, own_response, request_scope } from './plugin/request-scope.ts';
+import { CookieCarry } from './server/cookie-carry.ts';
 import { SnippetRender } from './snippet-render.ts';
 import {
 	configure_islands_endpoint,
@@ -114,7 +120,12 @@ import { PageAsk } from './server/seed-shape.ts';
 import { html_has_kit_bootstrap, marks_critical } from './server/html-scan.ts';
 import { RateLimiter, is_shared_address } from './server/rate-limit.ts';
 import { analyze, MeasureMemo, set_measure_memo_reader } from './seed-refs.ts';
-import { OGYGIA_DEV_HMR, OGYGIA_DEVTOOLS_BOOT, OGYGIA_SPECULATE } from './wire-markup.ts';
+import {
+	CSR_FALSE_META,
+	OGYGIA_DEV_HMR,
+	OGYGIA_DEVTOOLS_BOOT,
+	OGYGIA_SPECULATE
+} from './wire-markup.ts';
 import { body_end, head_end, read_head } from './markup-walk.ts';
 import { stream_page_deferred, type Deferred } from './server/page-stream.ts';
 import { escape_amp_quot, escape_script_text } from './escape.ts';
@@ -272,12 +283,17 @@ configure_render_page({ warn: dev ? (m) => console.warn(m) : null });
 
 set_kit_event_reader(live_event);
 set_asset_request_reader(() => KitRequestStore.state(), RULES ? note_kit_asset : null);
-/** Does this hole's server tree read `page.data` (the build's answer; unknown in dev → yes). */
 const hole_reads_page_data = (id: string): boolean =>
 	region_reads_page_data === null || region_reads_page_data[id] !== false;
 set_render_page_port({
-	ready(reads_data) {
-		return prepare_render_page(live_event() ?? undefined, app_transport, reads_data);
+	ready(reads_data, region_id, given_code) {
+		const proven = region_id !== null && !hole_reads_page_data(region_id);
+		return prepare_render_page(
+			live_event() ?? undefined,
+			app_transport,
+			reads_data,
+			proven ? () => !given_code?.() : null
+		);
 	},
 	tail() {
 		return render_page_facts_script(live_event() ?? undefined, app_transport);
@@ -377,7 +393,6 @@ function decode_pathname(pathname: string): string | null {
 }
 
 const CSR_META = '<meta name="ogygia-csr" content="true">';
-const CSR_FALSE_META = '<meta name="ogygia-csr" content="false">';
 const fnm_script_cache = new WeakMap<object, string>();
 
 function router_fetched(event: RequestEvent): boolean {
@@ -409,6 +424,7 @@ function csr_page_of(
 function owned(inner: Handle): Handle {
 	return async (input) => {
 		const owner = request_scope(input.event.request);
+		CookieCarry.start(input.event);
 		let response: Response;
 		try {
 			response = await inner(input);
@@ -416,7 +432,7 @@ function owned(inner: Handle): Handle {
 			end_request_scope(owner);
 			throw error;
 		}
-		return own_response(owner, response, input.event.request);
+		return CookieCarry.served(input.event, own_response(owner, response, input.event.request));
 	};
 }
 
@@ -585,7 +601,11 @@ class OgygiaHandle {
 			// Kit's own data request. Nothing renders here: no bag, no store. The answer names the
 			// route and params Kit matched, which the data alone does not carry.
 			if (HAS & F_FRAMES && event.isDataRequest && event.request.headers.has(PAGE_FACTS_HEADER)) {
-				const res = await resolve(event);
+				if (event.request.signal.aborted) return new Response(null, { status: 204 });
+				const res = await answering_lookup(
+					event.request.headers.get(PAGE_LOOKUP_ID_HEADER),
+					resolve(event)
+				);
 				try {
 					res.headers.set(
 						PAGE_FACTS_ROUTE_HEADER,
@@ -605,7 +625,7 @@ class OgygiaHandle {
 			// (the app's own pass renders a router-fetched page as an ANSWER — every host planned,
 			// `#pass_document` — a form a store keyed by path does not hold)
 			const pass = html_pass(plugins, event);
-			facts.answerForm = !!pass && router_fetched(event);
+			facts.answerForm = (!!pass || server_delta_on()) && router_fetched(event);
 			// Flicker fix: on csr=false pages Kit resolves top-level `await query()` calls during
 			// SSR (populating the internal request store's `remote.implicit`) but only serializes
 			// them into the page when csr===true. We capture the resolved query responses and emit

@@ -59,6 +59,7 @@
 		"ogygia/tests-read-source": "error",
 		"ogygia/fake-timers-whole": "error",
 		"ogygia/downloads-heard": "error",
+		"ogygia/one-signed-hop": "error",
 		"ogygia/prefer-class-for-state": "warn"
 	},
 	"overrides": [
@@ -77,7 +78,6 @@
 		{
 			"files": [
 				"packages/compiler/src/**",
-				"packages/cli/src/**",
 				"packages/tooling/src/**",
 				"packages/config/src/**",
 				"packages/testing/src/**",
@@ -92,7 +92,6 @@
 		{
 			"files": [
 				"packages/compiler/src/**",
-				"packages/cli/src/**",
 				"packages/tooling/src/**",
 				"packages/config/src/**",
 				"packages/testing/src/index.ts",

@@ -290,6 +290,29 @@ test('a dev check that does not parse checks nothing: the restore goes on, and t
 	expect(document.querySelector('demo-card')!.innerHTML).toBe(' hi ');
 });
 
+test('an incoming router page’s head assets stay in its own head until the swap: they never style the page on screen, and a navigation called off leaves none', async () => {
+	const s = await transformMarkup(doc(island('<demo-card> hi </demo-card>')), fake_scoped, {
+		kind: 'document'
+	});
+	const incoming = new DOMParser().parseFromString(s.html, 'text/html');
+	incoming.head.insertAdjacentHTML('beforeend', SHEET);
+	incoming.body.insertAdjacentHTML(
+		'afterbegin',
+		'<style data-og-head="page.next">p{color:rgb(0, 0, 255)}</style>'
+	);
+	restore(incoming);
+	expect(document.head.querySelectorAll('[data-og-head]')).toHaveLength(0);
+	expect(
+		Array.from(incoming.head.querySelectorAll('[data-og-head]'), (el) =>
+			el.getAttribute('data-og-head')
+		)
+	).toEqual(['demo-card.shadow', 'page.next']);
+	const host = incoming.querySelector('demo-card')!;
+	document.body.appendChild(host);
+	restore_adopt();
+	expect(host.shadowRoot!.adoptedStyleSheets.length).toBe(1);
+});
+
 test('a router swap: a root the swap left in the parsed page is skipped (it waits, and goes after 30 s), and every root in this one gets its sheets', async () => {
 	// REGRESSION (field report on 4e800c75): after a router navigation every restored header host
 	// lost its sheets — the incoming page's parsed document holds roots the swap did not take (a morph
@@ -435,7 +458,38 @@ test('the dev check reads class as tokens and style as declarations, an empty on
 	expect(diff).toBe('');
 });
 
-test('a custom element keeps the class tokens its render added beside Svelte’s (recorded for the hydrate); a plain element gets Svelte’s alone', async () => {
+test('the dev check trims only HTML whitespace: a served style that differs from Svelte’s by a no-break space no record puts back is a change', async () => {
+	const nbsp = String.fromCharCode(0xa0);
+	const inner = '<p style="--cols: 4">y</p>';
+	const s = await transformMarkup(
+		doc(island(`<demo-card class="own">${inner}</demo-card>`)),
+		fake_scoped,
+		{ kind: 'document', dev: true }
+	);
+	const body = s.html
+		.slice(s.html.indexOf('<body>') + 6, s.html.lastIndexOf('</body>'))
+		.split('--cols: 4"')
+		.join(`--cols: 4${nbsp}"`);
+	expect(body).toContain(nbsp);
+	document.head.insertAdjacentHTML('beforeend', SHEET);
+	document.body.innerHTML = check_script(s.check!) + body;
+	let diff = '';
+	document.addEventListener(
+		'ogygia:restore-mismatch',
+		(e) => (diff = (e as CustomEvent).detail.diff),
+		{ once: true }
+	);
+	const quiet = console.error;
+	console.error = () => {};
+	try {
+		restore(document);
+	} finally {
+		console.error = quiet;
+	}
+	expect(diff).toContain('style');
+});
+
+test('a custom element keeps the class tokens its render added beside Svelte’s (recorded for the hydrate), reading a tab-split class as the same tokens; a plain element gets Svelte’s alone', async () => {
 	const check = async (inner: string, edit: (h: string) => string) => {
 		const s = await transformMarkup(
 			doc(island(`<demo-card class="own">${inner}</demo-card>`)),
@@ -477,6 +531,12 @@ test('a custom element keeps the class tokens its render added beside Svelte’s
 		)
 	).toBe('');
 	expect(slider().getAttribute('class')).toBe('gap-6 wide bottom');
+	expect(
+		await check('<x-slider class="gap-6\twide">a</x-slider>', (h) =>
+			h.split('class="gap-6\twide"').join('class="wide gap-6 bottom"')
+		)
+	).toBe('');
+	expect(slider().getAttribute('class')).toBe('gap-6\twide bottom');
 	// a plain element is Svelte's alone: exactly Svelte's class again
 	expect(
 		await check('<p class="gap-6">a</p>', (h) =>
@@ -484,6 +544,49 @@ test('a custom element keeps the class tokens its render added beside Svelte’s
 		)
 	).toBe('');
 	expect(document.querySelector('demo-card p')!.getAttribute('class')).toBe('gap-6');
+});
+
+test('a Kit-hydrated page: the class the first write dropped is read as tokens split by any HTML whitespace', async () => {
+	const meta = document.createElement('meta');
+	meta.name = 'ogygia-csr';
+	meta.content = 'true';
+	document.head.append(meta);
+	const W = window as { __og_class_watch?: { hosts: Set<Element> } };
+	try {
+		await served('<demo-card class="own"> x </demo-card>');
+		restore(document);
+		const a = document.querySelector('demo-card')!;
+		a.setAttribute('class', 'own\tbottom\ncenter'); // the component's first render
+		a.className = 'own'; // Kit's hydrate: Svelte's tokens, whole
+		await Promise.resolve();
+		expect(a.className).toBe('own bottom center');
+	} finally {
+		meta.remove();
+		W.__og_class_watch = undefined;
+	}
+});
+
+test('the dev check reads a plain element’s class as tokens split by any HTML whitespace: a served page with Svelte’s tab-split tokens reordered and split by a space is no change', async () => {
+	const s = await transformMarkup(
+		doc(island('<demo-card class="own"><p class="a\tb">y</p></demo-card>')),
+		fake_scoped,
+		{ kind: 'document', dev: true }
+	);
+	const body = s.html
+		.slice(s.html.indexOf('<body>') + 6, s.html.lastIndexOf('</body>'))
+		.split('class="a\tb"')
+		.join('class="b a"');
+	expect(body).toContain('class="b a"');
+	document.head.insertAdjacentHTML('beforeend', SHEET);
+	document.body.innerHTML = check_script(s.check!) + body;
+	let diff = '';
+	document.addEventListener(
+		'ogygia:restore-mismatch',
+		(e) => (diff = (e as CustomEvent).detail.diff),
+		{ once: true }
+	);
+	restore(document);
+	expect(diff).toBe('');
 });
 
 test('a Kit-hydrated page: the first whole write to Svelte’s tokens gets back what it dropped; the component’s own later removals stand', async () => {
@@ -853,4 +956,38 @@ test('self-contained: the function source runs on its own (the handle inlines it
 	expect(standalone[0](standalone[1], standalone[2](), document)).toBe(1);
 	expect(document.querySelector('demo-card')!.shadowRoot!.adoptedStyleSheets.length).toBe(1);
 	expect(document.querySelector('demo-card')!.innerHTML).toBe(' inline ');
+});
+
+test('og-shadow lists keys split on any HTML whitespace: a line feed between two keys restores both sheets', () => {
+	document.head.insertAdjacentHTML(
+		'beforeend',
+		'<template data-og-head="a">i{color:rgb(1, 2, 3)}</template><template data-og-head="b">b{color:rgb(4, 5, 6)}</template>'
+	);
+	document.body.innerHTML =
+		'<demo-card og-h="0" og-shadow="a\nb"><b>t</b><slot><i og-c="0.0">a</i></slot></demo-card>';
+	expect(restore(document)).toBe(1);
+	expect(document.querySelector('demo-card')!.shadowRoot!.adoptedStyleSheets.length).toBe(2);
+});
+
+test('og-keep lists attributes split on any HTML whitespace: class after a tab is the render’s own, set whole', () => {
+	document.body.innerHTML =
+		'<demo-card og-h="0" og-keep="x\tclass" class="mine" og-r=\'{"class":"own"}\'><slot><i og-c="0.0">a</i></slot></demo-card>';
+	expect(restore(document)).toBe(1);
+	const host = document.querySelector('demo-card') as Element & { __og_svelte_class?: string };
+	expect(host.getAttribute('class')).toBe('own');
+	expect(host.__og_svelte_class).toBeUndefined();
+});
+
+test('a custom host’s reset class keeps a trailing no-break space: only HTML whitespace is trimmed', () => {
+	const nbsp = String.fromCharCode(0xa0);
+	document.body.innerHTML = `<demo-card og-h="0" og-r='{"class":"own${nbsp}"}'><slot><i og-c="0.0">a</i></slot></demo-card>`;
+	expect(restore(document)).toBe(1);
+	expect(document.querySelector('demo-card')!.getAttribute('class')).toBe(`own${nbsp}`);
+});
+
+test('a custom host’s reset class splits Svelte’s on a tab: a token of Svelte’s is not added twice', () => {
+	document.body.innerHTML =
+		'<demo-card og-h="0" class="b mine" og-r=\'{"class":"a\\tb"}\'><slot><i og-c="0.0">a</i></slot></demo-card>';
+	expect(restore(document)).toBe(1);
+	expect(document.querySelector('demo-card')!.getAttribute('class')).toBe('a\tb mine');
 });

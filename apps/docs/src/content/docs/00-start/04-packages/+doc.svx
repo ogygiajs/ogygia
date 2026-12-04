@@ -57,7 +57,6 @@ These have no plugin.
 
 | Package                                                               | What it is for                                                                                                 |
 | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| [`@ogygia/cli`](/docs/cli/overview)                                   | The `ogygia` command: `init`, `site init`, the AI skill and MCP server, perf budgets, federation keys.         |
 | [`@ogygia/insights`](/docs/api/insights)                              | The analysis engine behind the dock, the profiler's report and `@ogygia/testing`, for your own tooling.        |
 | [`@ogygia/core`](/docs/core/overview)                                 | The shared core that `ogygia` re-exports and every plugin builds on. You install it only to write a plugin.    |
 | [`@ogygia/tsdown-plugin-svelte`](/docs/tsdown-plugin-svelte/overview) | Ships a library's Svelte components from a tsdown build, as `svelte-package` does. Has its own version number. |

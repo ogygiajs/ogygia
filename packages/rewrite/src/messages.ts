@@ -100,6 +100,27 @@ export const REWRITE_WARNINGS = {
 			Carry every \`og-*\` attribute and comment along wherever the render moves a node.
 		`
 	},
+	rewrite_held_lost: {
+		text: (a: { name: string; error: string }): string =>
+			`the rewrite's render of <${a.name}> lost an element it holds: ${a.error}. It went out as ogygia rendered it.`,
+		details: (): string => prose`
+			A rewrite with \`hold\` swaps each held element inside a matched one for a mark,
+			\`<og-held og-i="N"></og-held>\`, before \`render\`, and puts the element back where the
+			render left the mark. With \`holdContent\`, the holding element keeps an \`og-hc="N"\`
+			attribute and one such mark as its only child, and its children go back into it. This
+			render dropped a mark, wrote one twice, or wrote one ogygia did not make; or it dropped or
+			repeated the holding element (the one with \`og-hc\`), or closed it on itself
+			(\`<x-panel og-hc="0"/>\`), so held markup would be lost or doubled. Or the element holds
+			an \`og-hc\` ogygia did not make: one the render wrote, or one already in the page's own
+			markup. The element went out as ogygia rendered it, and renders in the browser. Said once
+			per response and element name, in every build.
+
+			Keep each mark exactly once in the render's output (move it where the element belongs, a
+			slot for one), and leave its \`og-i\` as it is. Keep each holding element exactly once,
+			with its \`og-hc\` and an end tag. \`og-hc\` is ogygia's: neither the page nor the render
+			may write one.
+		`
+	},
 	rewrite_element_split: {
 		text: (a: { name: string }): string =>
 			`<${a.name}> did not close before its chunk of the page ended; it went out unrendered.`,
@@ -119,6 +140,17 @@ export const REWRITE_WARNINGS = {
 			visitor left, the connection closed), its rewrites stop: no render is called, no result is
 			written into the page, and no failure is said, since nobody receives the page. One went on:
 			that is a bug in ogygia, please report it.
+		`
+	},
+	rule_rewrite_outside_unplaced: {
+		text: (a: { text: string }): string =>
+			`rule broken, what goes outside templates has an element it is for and is written: ${a.text}`,
+		details: (): string => prose`
+			Dev and e2e only (a rule ogygia checks on itself). A sheet, the stand-in style or the
+			first-load mark is written before the element that needs it, or right after the template
+			around that element closes. One came with no such element, or was put at a point the chunk
+			never writes (inside a rewritten element), so it was not written: that is a bug in ogygia,
+			please report it.
 		`
 	},
 	restore_late: {

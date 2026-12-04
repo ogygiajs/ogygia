@@ -35,6 +35,16 @@ export const { cms } = federate({
 });
 ```
 
-Then `cms.page(path)` and `cms.widget(name, props)` are regions, and `mount(cms)` mounts the whole app in a route table. Make a key pair with `npx ogygia keys shell`.
+Then `cms.page(path)` and `cms.widget(name, props)` are regions, and `mount(cms)` mounts the whole app in a route table. Make a key pair with `mintKeys('shell')` from `@ogygia/federation/tools`.
+
+`@ogygia/federation/tools` sets up and checks federation from a Node script: `mintKeys(name)` mints a caller's signing pair, `probePeer(origin)` says whether a peer's page endpoint checks signatures and which widgets its catalog declares, and `widgetStubs(catalog, origin)` writes the typed stubs for those widgets.
+
+```ts
+import { probePeer, widgetStubs } from '@ogygia/federation/tools';
+
+const peer = await probePeer('https://cms.example.com');
+if (peer.pages === 'open') console.warn('its page endpoint serves unsigned requests');
+if (peer.catalog) writeFileSync('src/lib/widgets.ts', widgetStubs(peer.catalog, peer.origin));
+```
 
 Docs: [@ogygia/federation](https://ogygiajs.dev/docs/federation/overview), with the full [Fragment federation](https://ogygiajs.dev/docs/federation/guide) guide.

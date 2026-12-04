@@ -1,5 +1,6 @@
 import { definePlugin, type OgygiaPlugin } from '@ogygia/compiler/vite';
 import type { PostrenderServerOptions } from './server.ts';
+import { OgygiaError } from './messages.ts';
 
 export interface PostrenderOptions {
 	/** TTL backstop in seconds (default 86400, clamped to [1, 86400]): nothing is stale forever. */
@@ -21,18 +22,21 @@ export interface PostrenderOptions {
  * `config = { postrender: true }`. `config` merges from the layouts into the page, the page's own
  * key winning, as Kit merges it.
  *
- * Needs `dataShake()` from `@ogygia/data-shake/vite` listed beside it: a deferred region whose code reads
+ * Needs `datashake()` from `@ogygia/datashake/vite` listed beside it: a deferred region whose code reads
  * no `page.data` then skips the page look-up, which would render the stored page again.
  */
 export function postrender(options: PostrenderOptions = {}): OgygiaPlugin<PostrenderServerOptions> {
+	const ttl = options.ttl ?? 86400;
+	if (typeof ttl !== 'number' || Number.isNaN(ttl))
+		throw new OgygiaError('postrender_ttl_invalid', { ttl: String(ttl) });
 	return definePlugin<PostrenderServerOptions>({
 		name: '@ogygia/postrender',
 		server: import.meta.resolve('./server.ts'),
 		options: {
-			ttl: Math.min(86400, Math.max(1, Math.floor(options.ttl ?? 86400))),
+			ttl: Math.min(86400, Math.max(1, Math.floor(ttl))),
 			default: options.default ?? true
 		},
-		needs: [{ name: '@ogygia/data-shake', call: 'dataShake()', from: '@ogygia/data-shake/vite' }],
+		needs: [{ name: '@ogygia/datashake', call: 'datashake()', from: '@ogygia/datashake/vite' }],
 		build(b) {
 			b.routeConfig('postrender');
 		}

@@ -1,0 +1,48 @@
+Scope, with the planted bug closed_waits_for_child: a cleanup given to a closed parent while its child is still closing is held until the child is done, instead of running at once
+It breaks AtOnceWhenClosed.
+
+1. It starts.
+     ran = <<0, 0, 0>>
+     snap = [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+     closed = [top |-> FALSE, mid |-> FALSE, leaf |-> FALSE]
+     held = [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+     owed = [top |-> "none", mid |-> "none", leaf |-> "none"]
+     stack = <<>>
+     order = <<>>
+     owner = <<"none", "none", "none">>
+2. App gives.
+     held: [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+       -> [top |-> <<>>, mid |-> <<>>, leaf |-> <<1>>]
+     owner: <<"none", "none", "none">>
+       -> <<"leaf", "none", "none">>
+3. App closes.
+     closed: [top |-> FALSE, mid |-> FALSE, leaf |-> FALSE]
+       -> [top |-> FALSE, mid |-> TRUE, leaf |-> FALSE]
+     stack: <<>>
+       -> <<[scope |-> "mid", phase |-> "children", list |-> <<>>]>>
+4. Child closes.
+     closed: [top |-> FALSE, mid |-> TRUE, leaf |-> FALSE]
+       -> [top |-> FALSE, mid |-> TRUE, leaf |-> TRUE]
+     stack: <<[scope |-> "mid", phase |-> "children", list |-> <<>>]>>
+       -> <<[scope |-> "mid", phase |-> "child_returned", list |-> <<>>], [scope |-> "leaf", phase |-> "children", list |-> <<>>]>>
+5. No child to close.
+     stack: <<[scope |-> "mid", phase |-> "child_returned", list |-> <<>>], [scope |-> "leaf", phase |-> "children", list |-> <<>>]>>
+       -> <<[scope |-> "mid", phase |-> "child_returned", list |-> <<>>], [scope |-> "leaf", phase |-> "take", list |-> <<>>]>>
+6. Cleanups taken.
+     snap: [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+       -> [top |-> <<>>, mid |-> <<>>, leaf |-> <<1>>]
+     held: [top |-> <<>>, mid |-> <<>>, leaf |-> <<1>>]
+       -> [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+     stack: <<[scope |-> "mid", phase |-> "child_returned", list |-> <<>>], [scope |-> "leaf", phase |-> "take", list |-> <<>>]>>
+       -> <<[scope |-> "mid", phase |-> "child_returned", list |-> <<>>], [scope |-> "leaf", phase |-> "cleanups", list |-> <<1>>]>>
+7. Cleanup gives.
+     ran: <<0, 0, 0>>
+       -> <<1, 0, 0>>
+     held: [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+       -> [top |-> <<>>, mid |-> <<2>>, leaf |-> <<>>]
+     stack: <<[scope |-> "mid", phase |-> "child_returned", list |-> <<>>], [scope |-> "leaf", phase |-> "cleanups", list |-> <<1>>]>>
+       -> <<[scope |-> "mid", phase |-> "child_returned", list |-> <<>>], [scope |-> "leaf", phase |-> "cleanups", list |-> <<>>]>>
+     order: <<>>
+       -> <<1>>
+     owner: <<"leaf", "none", "none">>
+       -> <<"leaf", "mid", "none">>

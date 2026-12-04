@@ -67,7 +67,7 @@ to list it holds one disabled option (the hint, no results, or the error).
 	}
 
 	function run_query(term: string): Promise<SearchHit[]> {
-		if (query) return query(term);
+		if (query) return query(term).then((hits) => hits.slice(0, limit));
 		return client?.query(term) ?? Promise.resolve([]);
 	}
 

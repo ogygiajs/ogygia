@@ -46,7 +46,7 @@
 		--og-dur-slow: 180ms;
 
 		/* LIGHT — ink on bone, signal fire */
-		--og-accent: #e8491d;
+		--og-accent: #d3421a;
 		--og-accent-hover: #c93a12;
 		--og-accent-contrast: #ffffff;
 		--og-accent-soft: color-mix(in oklab, var(--og-accent) 10%, transparent);
@@ -120,7 +120,7 @@
 	}
 	:root[data-theme='light'] {
 		color-scheme: light;
-		--og-accent: #e8491d;
+		--og-accent: #d3421a;
 		--og-accent-hover: #c93a12;
 		--og-accent-contrast: #ffffff;
 		--og-accent-text: #c23a10;
@@ -364,7 +364,6 @@
 		display: block;
 		margin: 1.35rem 0 0.5rem;
 		color: var(--og-text-faint);
-		opacity: 0.85;
 	}
 	.og-nav-group:first-child .og-nav-label {
 		margin-top: 0;

@@ -11,7 +11,7 @@
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"
 	},
 	"dependencies": {
-		"@ogygia/data-shake": "workspace:*",
+		"@ogygia/datashake": "workspace:*",
 		"@ogygia/flags": "workspace:*",
 		"@ogygia/postrender": "workspace:*",
 		"@ogygia/router": "workspace:*",

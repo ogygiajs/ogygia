@@ -2,9 +2,9 @@ import { after_document_painted, yield_task } from './schedule.ts';
 import { kit_hydrates_page } from './kit-boot.ts';
 import { clock, type InFlight, type Place, type Queue, type Stale } from '@ogygia/machine';
 import { plainFlights } from '@ogygia/machine';
-import * as life from '@ogygia/machine';
+import { rootLife } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
-import * as fsm from '@ogygia/machine';
+import { createRun } from '@ogygia/machine';
 import { passQueue } from '@ogygia/machine';
 import { emit as dt_emit } from '../events/bus.ts';
 import { class_at, PRIORITY, type LoadClass } from './load-class.ts';
@@ -13,6 +13,7 @@ import type { CriticalOutcome } from '../contract/runtime-hooks.ts';
 import { criticalSettled, loadStarted } from 'ogygia:boot/hooks';
 import { downloaded, hear_responses } from './import-again.ts';
 import { srcset_candidates } from '../srcset.ts';
+import { attribute_is } from '../attribute-is.ts';
 
 export { fetch_priority_of, type LoadClass } from './load-class.ts';
 
@@ -67,12 +68,12 @@ function waits_for_critical(kind: LoadKind, cls: LoadClass): boolean {
 }
 
 class LoadScheduler {
-	gate = fsm.createRun(gate_definition);
+	gate = createRun(gate_definition);
 	readonly critical = plainFlights({
 		name: 'critical resources',
 		run: () => this.#until_critical()
 	});
-	#owner: Life = life.rootLife();
+	#owner: Life = rootLife();
 	line: Queue<LoadSlot> = this.#open_line();
 
 	#open_line(): Queue<LoadSlot> {
@@ -149,11 +150,11 @@ class LoadScheduler {
 
 	reset(): void {
 		this.#owner.close();
-		this.#owner = life.rootLife();
+		this.#owner = rootLife();
 		this.line = this.#open_line();
 		this.critical.drop(() => true);
 		this.gate.stop();
-		this.gate = fsm.createRun(gate_definition);
+		this.gate = createRun(gate_definition);
 	}
 }
 
@@ -176,15 +177,17 @@ export function critical_outcome(): CriticalReport | null {
 	return s.kind === 'settled' ? s.report : null;
 }
 
-function pending_critical(): Element[] {
+export function pending_critical(): Element[] {
 	const out: Element[] = [];
-	for (const img of document.querySelectorAll<HTMLImageElement>('img[fetchpriority="high" i]')) {
-		if (img.loading === 'lazy' || img.complete) continue;
+	for (const img of document.querySelectorAll<HTMLImageElement>('img[fetchpriority]')) {
+		if (!attribute_is(img, 'fetchpriority', 'high') || img.loading === 'lazy' || img.complete)
+			continue;
 		out.push(img);
 	}
 	for (const link of document.querySelectorAll<HTMLLinkElement>(
-		'link[rel~="preload"][fetchpriority="high" i]'
+		'link[rel~="preload"][fetchpriority]'
 	)) {
+		if (!attribute_is(link, 'fetchpriority', 'high')) continue;
 		if (link.media && !matchMedia(link.media).matches) continue;
 		const urls = preload_urls(link);
 		if (!urls.length) continue;

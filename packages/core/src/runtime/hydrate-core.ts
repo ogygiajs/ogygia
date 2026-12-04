@@ -1,4 +1,4 @@
-import { hydrate, unmount, type Component } from 'svelte';
+import { flushSync, hydrate, unmount, type Component, type ComponentProps } from 'svelte';
 import { set_current_region, set_foreign_hydrate } from '../current-region.ts';
 import { capture_region_ids } from './region-ids.ts';
 import { nested_context } from '../nested.ts';
@@ -34,6 +34,8 @@ import { OG_FP, OG_HEALED, OG_RECOVERED, OGYGIA_KEEP } from '../wire-markup.ts';
 import { clock, say, type Fresh, type Stale } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
 import { ANCHOR, BLOCK_CLOSE, BLOCK_OPEN, FIRST_BRANCH_OPEN } from './svelte-markers.ts';
+import RegionRoot from './RegionRoot.svelte';
+import { RenderCatcher } from './render-catcher.ts';
 import { unmark_html_ranges } from './html-ranges.ts';
 import {
 	L_ABSOLUTE_URL_SCHEME,
@@ -98,6 +100,11 @@ const REPAIR_MORPH = { target: 'walk' } as const;
 export type IslandHandle = {
 	dispose(): void;
 	set_props?: (props: Record<string, unknown>) => void;
+	/** What its first effects threw as it mounted (the wake fails with it), or `null`
+	 *  (./render-catcher.ts). */
+	mount_failure?: () => { error: unknown } | null;
+	/** The island woke: a render that throws from here on fails it alone. */
+	woke?: () => void;
 };
 
 /** An island's loaded module: the component, plus a foreign build's own hydrate contract.
@@ -137,6 +144,28 @@ function ensure_envelope(region: Element): void {
 	region.insertBefore(document.createComment(BLOCK_OPEN), region.firstChild);
 	region.appendChild(document.createComment(BLOCK_CLOSE));
 }
+// @why Svelte's hydrate() starts at the target's first `[` comment, skipping what comes before it, so the root's markers go in after that one (test: test/browser/hydrate-direct.test.ts › a deferred answer (render()'s shape, its stylesheet links first) adopts its server nodes)
+function root_markers(region: Element): void {
+	let start = region.firstChild;
+	while (start && !is_comment(start, BLOCK_OPEN)) start = start.nextSibling;
+	let close = region.lastChild;
+	while (close && close !== start && !is_comment(close, BLOCK_CLOSE)) close = close.previousSibling;
+	if (!start || !close || close === start) return;
+	const open = start.nextSibling;
+	for (let i = 0; i < 2; i++) {
+		region.insertBefore(document.createComment(BLOCK_OPEN), open);
+		region.insertBefore(document.createComment(BLOCK_CLOSE), close);
+	}
+}
+
+function rooted(
+	body: Component<Record<string, unknown>>,
+	props: Record<string, unknown>,
+	catcher: RenderCatcher
+): ComponentProps<typeof RegionRoot> {
+	return { body, props, catcher };
+}
+
 function is_comment(node: Node | null, data: string): boolean {
 	return !!node && node.nodeType === 8 && (node as Comment).data === data;
 }
@@ -607,11 +636,14 @@ export function hydrate_island(
 	entry: string,
 	mod: IslandModule,
 	ssr_html: string | null = null,
-	touched = true
+	touched = true,
+	failed: ((error: unknown) => void) | null = null
 ): IslandHandle | null {
 	seed_remote_once();
 	seed_page_once();
 	const Component = mod.default;
+	const catcher = new RenderCatcher(entry, failed);
+	let in_root = false;
 
 	const foreign = is_foreign_entry(entry);
 
@@ -673,9 +705,11 @@ export function hydrate_island(
 				}
 				const recovery = recover ? {} : { recover: false as const };
 				const pushed = keep ? new (live as unknown as SourceLive).PushableProps(wrapped) : null;
-				const app = hydrate(Component, {
+				if (!in_root) root_markers(region);
+				in_root = true;
+				const app = hydrate(RegionRoot, {
 					target: region,
-					props: pushed ? pushed.props : wrapped,
+					props: rooted(Component, pushed ? pushed.props : wrapped, catcher),
 					context: nested_context(provided_ctx, region),
 					...recovery
 				});
@@ -697,6 +731,9 @@ export function hydrate_island(
 			strict_error = err;
 			out = attempt(true);
 		}
+		catcher.mounted();
+		out.mount_failure = () => catcher.mount_failure();
+		out.woke = () => catcher.woke();
 		after_hydrate?.();
 		if (healed) {
 			region.setAttribute(OG_HEALED, drift.reason || '');
@@ -777,7 +814,8 @@ export function hydrate_live(
 	region: HTMLElement,
 	entry: string,
 	mod: IslandModule,
-	props: Record<string, unknown>
+	props: Record<string, unknown>,
+	failed: ((error: unknown) => void) | null = null
 ): IslandHandle | null {
 	seed_remote_once();
 	seed_page_once();
@@ -801,12 +839,18 @@ export function hydrate_live(
 			const pushed = new (live as unknown as SourceLive).PushableProps(
 				prop_guard.wrap(props, entry)
 			);
-			const app = hydrate(mod.default, {
+			const catcher = new RenderCatcher(entry, failed);
+			root_markers(region);
+			const app = hydrate(RegionRoot, {
 				target: region,
-				props: pushed.props,
+				props: rooted(mod.default, pushed.props, catcher),
 				context: nested_context(provided_ctx, region)
 			});
+			catcher.mounted();
+			flushSync();
 			out = handle(app, unmount_app, guarded_push(pushed, entry));
+			out.mount_failure = () => catcher.mount_failure();
+			out.woke = () => catcher.woke();
 		}
 	} finally {
 		set_current_region(null);
@@ -870,6 +914,11 @@ export type WakeLink = {
 	hydrating: (el: Element) => void;
 	/** Rules: the island mounted. */
 	mounted: (el: Element) => void;
+	/** Its first effects threw as it mounted: the element lets the island go (the wake then fails). */
+	taken_down: (el: Element) => void;
+	/** A render after it woke threw (its line said already): the element takes the island down and
+	 *  tells the hooks and devtools, as a failed wake does. */
+	render_failed: (el: Element, error: unknown) => void;
 };
 
 /**
@@ -913,7 +962,9 @@ export async function wake_island(
 	const touched = ssr_html === null || link.region_changed(el);
 	// (dev: a Svelte hydration warning raised in this step is this island's)
 	link.hydrating(el);
-	const app = hydrate_island(el, entry, mod, ssr_html, touched);
+	const app = hydrate_island(el, entry, mod, ssr_html, touched, (error) =>
+		link.render_failed(el, error)
+	);
 	link.hydrated(el, app);
 	if (!app) return;
 	link.mounted(el);
@@ -923,6 +974,11 @@ export async function wake_island(
 	await Promise.resolve();
 	const t_mounted = clock.mono();
 	$await(turn.wait(snippets_settled(el, visit)));
+	const failed = app.mount_failure?.();
+	if (failed) {
+		link.taken_down(el);
+		throw failed.error;
+	}
 	if (!link.app(el)) return;
 	el.setAttribute('data-hydrated', '');
 	if (HOOK_REGION_HYDRATED)

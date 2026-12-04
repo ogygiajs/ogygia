@@ -76,7 +76,7 @@ content/docs/
     00-routing/+doc.svx   → id guides/routing
 ```
 
-- The id is the path with the `+doc.svx` file name and every `NN-` prefix taken off.
+- The id is the path below the folder you name, with the `+doc.svx` file name and every `NN-` prefix taken off. A collection with one page names it after its folder: `x/01-a/+doc.svx` is `a`. A hand-written `folder(import.meta.glob('./x/**/+doc.svx'))` gets the same ids, since the plugin reads the folder before the first `*`.
 - Each entry's `order` holds its prefix numbers, so a [site's outline](/docs/content/sites/outline) can sort it. A folder without a prefix sorts last.
 - A `+meta.json` names its folder's section: `{ "label": "…" }`. The collection's `groups()` holds the labels of folders that have a `+meta.json`. A folder without one isn't in `groups()`; a [site's outline](/docs/content/sites/outline) labels it with the folder name in title case (`data-state` becomes `Data State`).
 
@@ -120,13 +120,15 @@ export const blog = content({
 
 ## Git sources {#git}
 
-`git(spec, opts?)` builds a collection straight from another git repository, so you can publish its docs with no copy in your repo and no sync script. `spec` is `owner/repo`, optionally followed by `@ref` (a branch or a tag; the default branch otherwise) and `:path` (a folder in the repository). The repository is read from GitHub.
+`git(spec, opts?)` builds a collection straight from another git repository, so you can publish its docs with no copy in your repo and no sync script. `spec` is `owner/repo`, optionally followed by `@ref` and `:path` (a folder in the repository; with none, the whole repository is checked out). The repository is read from GitHub.
 
-At build time the plugin makes a shallow checkout of just that folder under `node_modules/.ogygia/content/`, and the call becomes a `folder` source over its `.md` files. `opts` are [folder options](#folder-folder-options). A repository's docs rarely use `+doc.svx` folders, so you'll usually pass `page` and `meta`, as below; without them, any `.md` that isn't `+doc.md` or `index.md` fails with [`content_folder_unexpected_file`](/e/content_folder_unexpected_file).
+`ref` is a branch, a tag or a full 40-character commit sha. A bare name is read as a branch, else a tag, of the repository itself; a name it holds as neither, such as a pull request's `pull/1/head`, fails with [`content_git_ref_not_found`](/e/content_git_ref_not_found). A sha pins the build to that commit, and must be reachable from one of the repository's own branches or tags, so a commit only a pull request or a fork holds is refused. A short sha fails with [`content_git_short_sha`](/e/content_git_short_sha), which asks for the full one.
 
-The first build records the commit it checked out, in `node_modules/.ogygia/git/`, and later builds reuse that checkout without touching the network, so a host that caches `node_modules` clones nothing. It also means a branch stays at that commit: delete `node_modules/.ogygia/git/` to fetch the branch's newest commit on the next build. To pin a version on purpose, put a tag in the spec (`owner/repo@v2.1.0:docs`). A commit sha doesn't work as a ref today: the first checkout clones with `--branch`, which takes only a branch or a tag, so the build fails.
+At build time the plugin makes a shallow checkout of just that folder under `node_modules/.ogygia/content/`, and the call becomes a `folder` source over its markdown files (`.md`, `.svx`) and `+meta.json` sidecars. `opts` are [folder options](#folder-folder-options), and the collection's `page` and `meta` patterns pick from those files, so an older tag of an ogygia docs site works as a version. A repository of plain markdown rarely uses `+doc.svx` folders, so you'll usually pass `page` and `meta`, as below. A file the patterns don't name, such as a README, is left out.
 
-A spec that isn't `owner/repo[@ref][:path]` throws [`content_git_spec_invalid`](/e/content_git_spec_invalid). A build that can't write `node_modules/.ogygia` throws [`content_git_cache_unavailable`](/e/content_git_cache_unavailable). The machine running the build needs `git`.
+The first build records the commit it checked out, in `node_modules/.ogygia/git/`, and later builds reuse that checkout without touching the network, so a host that caches `node_modules` clones nothing. It also means a branch stays at that commit: delete `node_modules/.ogygia/git/` to fetch the branch's newest commit on the next build. To pin a version on purpose, put a tag or a full sha in the spec (`owner/repo@v2.1.0:docs`).
+
+A spec that isn't `owner/repo[@ref][:path]`, or whose ref or path is unsafe (it starts with `-`, or climbs out with `..`), throws [`content_git_spec_invalid`](/e/content_git_spec_invalid). A build that can't write `node_modules/.ogygia` throws [`content_git_cache_unavailable`](/e/content_git_cache_unavailable). The machine running the build needs `git`.
 
 ```ts title=src/lib/docs.server.ts
 import { content, numbered } from '@ogygia/content';
@@ -163,5 +165,5 @@ export const blog = content({
 
 - **The path is a string in the source.** A variable fails with [`call_arg_not_literal`](/e/call_arg_not_literal), a template literal with `${…}` with [`call_arg_interpolated`](/e/call_arg_interpolated), and an expression around the string (`'./a' + b`) with [`call_arg_in_expression`](/e/call_arg_in_expression). A source that changes at runtime, a CMS or a database, is a [source you write](/docs/content/collections#sources).
 - **Only the four names exist.** `import.meta.og.loader.yaml()` fails with [`content_loader_unknown`](/e/content_loader_unknown).
-- **Loaders go in script modules.** In a `.svelte` component the call isn't rewritten and fails when it runs; the build warns with [`content_loader_in_component`](/e/content_loader_in_component). Put the collection in a server-only `.ts` module, as [Collections](/docs/content/collections#define) explains.
+- **Loaders go in script modules.** In a `.svelte` component's script the call isn't rewritten and fails when it runs; the build warns with [`content_loader_in_component`](/e/content_loader_in_component), and [`regions()`](/docs/content/macros/regions) warns the same way with [`content_regions_in_component`](/e/content_regions_in_component). In a markdown page's `<script>`, either one fails the build with [`macro_in_markup`](/e/macro_in_markup). Put the collection in a server-only `.ts` module, as [Collections](/docs/content/collections#define) explains.
 - **The source builders are there for the rest.** `markdown()`, `folder()` and `json()` from `@ogygia/content` are what the macros become. Call them yourself when you need a glob map the macro can't write.

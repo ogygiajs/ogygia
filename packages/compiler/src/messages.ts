@@ -133,14 +133,29 @@ export const BUILD_ERRORS = {
 			bundler meets first. It reads the imports a module spells out: static imports and
 			\`import()\` of a literal string, in \`.svelte\`, \`.js\`, \`.ts\`, \`.jsx\`, \`.tsx\`
 			and their \`.mjs\`/\`.cjs\`/\`.mts\`/\`.cts\` forms. An \`import()\` of a computed
-			string, an \`import.meta.glob\`, an \`export {} from\` with no names, an import a plugin
-			writes, and any import made by a file
+			string, an \`import.meta.glob\`, an import a plugin writes, and any import made by a file
 			of another kind (a markdown page or other source a plugin compiles) is only seen when the
-			bundler loads it, and here that came after the module was already built as page code.
+			bundler loads it, and here that came after the module was already built as page code. A
+			module such a late one imports was then resolved as page code too: when island code reaches
+			one that bound Kit's own \`$app/*\`, at any depth, it is named here as well.
 
 			Import the module with a static import (or a literal \`import()\`) from an island-side
 			file of a kind listed above, so the build sees it up front. This check runs in builds made
 			with \`OGYGIA_RULES=1\`.
+		`
+	},
+	island_graph_unmatched: {
+		text: (a: { count: number }): string => prose`
+			The bundler's module graph holds none of the ${a.count} modules ogygia marked as island
+			code, so the island_graph_late check had nothing to start from.
+		`,
+		details: (): string => prose`
+			At the end of a client build made with \`OGYGIA_RULES=1\`, ogygia walks the bundler's
+			finished module graph from every module it marked as island code, to find a module that
+			bound Kit's own \`$app/*\` where an island reads its shim. Here the graph knew none of those
+			modules by the ids ogygia has for them, so the walk would check nothing and pass.
+
+			${BUG}
 		`
 	},
 	island_import_unresolved: {
@@ -335,6 +350,35 @@ export const BUILD_ERRORS = {
 
 			A deferred region may keep one snippet at the call site: \`ogygiaFallback\`, what shows
 			until its HTML arrives.
+		`
+	},
+	region_function_prop: {
+		text: (a: { at: string; tag: string; prop: string }): string => prose`
+			${a.at}: island <${a.tag}> gets a function for its prop \`${a.prop}\`. This page has
+			\`csr = false\`, so the island's props are sent to the browser as data, and a function
+			cannot be sent that way. Keep the behavior inside the island component and pass plain
+			data, or wrap the function in import.meta.og.$((…) => …) so a handle to it crosses.
+			og.$ captures the locals it reads by value, so a callback that changes the page's state
+			does not change it there.
+		`,
+		details: (): string => prose`
+			An island's props travel from the server to the browser as data. A callback such as
+			\`onSave={() => save()}\` cannot travel that way, and a snippet is the only function that
+			can. On a route with \`csr = false\` the build refuses a function it can see in an
+			island's props: an inline function, or a name the component's script or a \`{@const}\`
+			binds to one. An island inside a \`{#snippet}\` handed to another island is not checked:
+			that snippet crosses as browser code, so a callback there works.
+
+			The build cannot see every function. A spread (\`{...props}\`), and a callback that comes
+			from the component's own \`$props()\`, are checked only when the page renders: a function
+			that takes no arguments stops the render with \`function_prop_cannot_cross\`, and one that
+			takes arguments is still taken for a snippet.
+
+			Move the behavior into the island, so it runs where the island runs. When the island
+			really must call back into code outside it, mark that function with
+			\`import.meta.og.$((args) => …)\`, which crosses as a handle. The handle carries the
+			locals the function reads as values, so a callback that assigns to the page's state
+			changes only its own copy.
 		`
 	},
 	region_dotted_tag: {
@@ -583,6 +627,18 @@ export const BUILD_ERRORS = {
 		`
 	},
 
+	server_wait_own_external: {
+		text: (a: { module: string }): string => prose`
+			ogygia's own resolveId marked ${a.module} external, so the server build's wait for every
+			module could never load it. ${BUG}
+		`,
+		details: (): string => prose`
+			The server build waits until the bundler has compiled every module. It asks the bundler to
+			resolve each one without ogygia's own resolveId, so an id only ogygia calls external
+			looks like a module to load, and its load would never settle. The build stops here
+			instead of waiting. ogygia's resolveId should leave externals to the bundler.
+		`
+	},
 	server_features_late: {
 		text: (a: { features: string; modules: string }): string => prose`
 			${a.modules} needs the runtime's ${a.features}, but the server build compiled it after
@@ -626,7 +682,7 @@ export const BUILD_ERRORS = {
 		details: (): string => prose`
 			This plugin works only beside another one, which the app does not list. Import the
 			plugin it names from its package and list it beside \`ogygia()\`, before
-			\`sveltekit()\`. \`postrender()\` needs \`dataShake()\`: without it every deferred region
+			\`sveltekit()\`. \`postrender()\` needs \`datashake()\`: without it every deferred region
 			looks the page up, and that renders the stored page again on each fetch.
 		`
 	},
@@ -749,7 +805,7 @@ export const BUILD_ERRORS = {
 			`seed shaping (\`pageReads\`) is claimed by both \`${a.owner}\` and \`${a.plugin}\`.`,
 		details: (): string => prose`
 			Two plugins answer which \`page.data\` keys a module reads. Only one can: list one of them
-			(\`dataShake()\` from \`@ogygia/data-shake/vite\` is the one ogygia ships).
+			(\`datashake()\` from \`@ogygia/datashake/vite\` is the one ogygia ships).
 		`
 	},
 	page_modules_not_absolute: {
@@ -818,6 +874,21 @@ export const BUILD_ERRORS = {
 };
 
 const WARNED = {
+	imports_read_from_text: {
+		text: (a: { file: string }): string => prose`
+			${a.file} could not be parsed, so ogygia read its imports from its text: an import named
+			in a string or a comment may be followed, and one may be missed.
+		`,
+		details: (): string => prose`
+			ogygia reads each module's imports to know which modules island code reaches and which
+			components a router page imports. It reads them from the module's parse; a module that
+			does not parse is read from its text instead, which can take a word that only looks like
+			an import, or miss one. Said once per file in a session, in dev and in builds made with
+			\`OGYGIA_RULES=1\`.
+
+			Fix the syntax error in the file. The bundler would fail on it too if it loads it.
+		`
+	},
 	macro_store_returns_non_store: {
 		text: (a: { file: string; line: number }): string => prose`
 			${a.file}:${a.line} — this import.meta.og.store factory has a return that is provably not
@@ -836,16 +907,44 @@ const WARNED = {
 	},
 	kit_env_unpatched: {
 		text: (a: { file: string }): string => prose`
-			${a.file}: SvelteKit's browser \`$app/env/public\` module is not in the shape ogygia knows,
+			${a.file}: SvelteKit's browser \`$app/env/public\` (Kit 2: \`$env/dynamic/public\`) module is not in the shape ogygia knows,
 			so it still reads only Kit's boot payload. A region that imports it on a \`csr = false\`
 			page will fail to hydrate. ${BUG}
 		`,
 		details: (): string => prose`
-			SvelteKit's browser module for \`$app/env/public\` reads its dynamic public variables
+			SvelteKit's browser module for \`$app/env/public\` (on Kit 2, also \`$env/dynamic/public\`) reads its dynamic public variables
 			from the payload Kit's client boot writes. A \`csr = false\` page never boots Kit's
 			client, so ogygia makes that module fall back to the env the server writes into the
 			page. This time it could not: the module did not read the payload the way ogygia
 			expects. A newer SvelteKit may have changed the module.
+		`
+	},
+	kit_env_server_missing: {
+		text: (a: { kit: string }): string => prose`
+			SvelteKit 2 at ${a.kit} has no \`src/runtime/shared-server.js\`, where ogygia reads the
+			public env Kit sends to the browser, so a region on a \`csr = false\` page that imports
+			\`$env/dynamic/public\` reads an empty env. ${BUG}
+		`,
+		details: (): string => prose`
+			On a \`csr = false\` page Kit's client never starts, so ogygia writes Kit's public env
+			into the page for the regions that import \`$env/dynamic/public\`. On SvelteKit 2 it reads
+			that env from Kit's own \`public_env\`, in \`src/runtime/shared-server.js\` of the Kit the
+			app root resolves. That file was not there: a newer SvelteKit 2 may have moved it, or the
+			app root resolves another copy of Kit than the one its build runs.
+		`
+	},
+	kit_app_alias_not_kit: {
+		text: (a: { app: string }): string => prose`
+			Vite's \`$app\` alias points at ${a.app}, which looks like SvelteKit's runtime but is not
+			in a package named \`@sveltejs/kit\`, so ogygia reads the SvelteKit the app root resolves
+			instead of the one this build runs.
+		`,
+		details: (): string => prose`
+			ogygia finds the SvelteKit that runs the build by the \`$app\` alias Kit's own Vite plugin
+			adds, which points into Kit's package. This alias pointed into a folder whose package.json
+			is not named \`@sveltejs/kit\` (Kit installed under another name, or an alias of the app's
+			own), so ogygia fell back to the Kit the app root resolves. If that is another copy, ogygia
+			reads its major version and its files, not those of the Kit that runs.
 		`
 	},
 	kit_env_version_unread: {
@@ -933,6 +1032,38 @@ const WARNED = {
 			placeholder for each and fills it in as each chunk is finished. A placeholder was left in
 			the output, or the module that carries it is in the output and none was filled. This is
 			an ogygia bug, or another plugin rewrote the chunk after ogygia filled it.
+		`
+	},
+	server_wait_slow: {
+		text: (a: { modules: string; waited: string }): string => prose`
+			the server build has waited ${a.waited} for ${a.modules} to compile, and is still waiting.
+		`,
+		details: (): string => prose`
+			The server build fixes which runtime features its code carries once it has compiled every
+			module. A module the bundler is loading may just be slow (one big transform on a cold
+			machine), so the build keeps waiting for it, for up to ten minutes with none of its waits
+			settling. If it never finishes, the build goes on without it and says
+			\`server_wait_gave_up\`. See that code for the usual cause.
+		`
+	},
+	server_wait_gave_up: {
+		text: (a: { modules: string; waited: string }): string => prose`
+			the server build waited ${a.waited} for ${a.modules} to compile, and none of its waits
+			settled, so it fixed the server's runtime features without them.
+		`,
+		details: (): string => prose`
+			The server build fixes which runtime features its code carries once it has compiled every
+			module. A module that never finishes would make it wait forever, so it waits only while
+			its own waits keep settling, then goes on without the modules it still waits for: after
+			30 s for a module the bundler never began, after ten minutes for one it is loading. If
+			one of them needs a feature nothing else does, the build stops with
+			\`server_features_late\`, so the output is never wrong.
+
+			Most often another plugin's transform loads ogygia's server runtime module
+			(\`ogygia:server/runtime-flags\`) with \`this.load\`: that module waits for every module,
+			the one being transformed too, so each waits on the other. Load it from that plugin only
+			after the build, or import it instead. A module whose importer failed in its
+			\`moduleParsed\` hook is never begun: the build reports that failure after this.
 		`
 	},
 	island_context_unprovided: {
@@ -1097,15 +1228,24 @@ const WARNED = {
 	}
 };
 
+/** How many skipped islands the `island_chunks_not_emitted` report names before it counts the rest. */
+export const SKIPPED_LISTED = 10;
+
 /** The build's reports: printed at info level with `line(code, args)`, never warned. */
 export const BUILD_REPORTS = {
 	island_chunks_not_emitted: {
 		text: (a: { count: number }): string =>
-			`${a.count} island chunk(s) not emitted: their host modules are not in the server bundle (unreachable from this build's routes).`,
+			`${a.count} island chunk(s) not emitted: none of their host modules is in the server bundle (unreachable from this build's routes).`,
 		details: (): string => prose`
-			The client build found islands whose host components no route of this build renders, so
-			it left their chunks out. Nothing is wrong unless an island is missing from a page that
-			should have it: then check the route that renders its host is part of the build.
+			The client build found islands that no route of this build renders through any of their
+			hosts, so it left their chunks out. An island whose host a route renders always ships,
+			whatever its other hosts. A skipped island is a problem only when a page should have it:
+			then the route that renders one of its hosts is missing from the build.
+
+			The lines below the report name each island's component file, its region id (one
+			component is two islands when it wakes two ways) and the hosts a route must render for it
+			to ship, root-relative. A long list names the first ${SKIPPED_LISTED} and counts the
+			rest.
 		`
 	},
 	page_seed_report: {
@@ -1119,6 +1259,54 @@ export const BUILD_REPORTS = {
 
 			The lines below the report name the modules that made an island ship everything, with
 			the reason. Read the keys you need by name there, and the copy shrinks.
+		`
+	},
+	page_read_report: {
+		text: (a: { readers: number; regions: number }): string =>
+			a.readers === 0
+				? `page lookups: none of ${a.regions} server region${a.regions === 1 ? '' : 's'} read their page, so none looks it up`
+				: `page lookups: ${a.readers} of ${a.regions} server region${a.regions === 1 ? '' : 's'} read their page, so each request for one looks its page up`,
+		details: (): string => prose`
+			A region rendered in its own request (a deferred region, a held region a remote call
+			renders) does not have its page's data. When its code reads \`page.data\`,
+			\`page.params\` or \`page.route\`, the server asks the page for them first: one more run
+			of the page's server \`load\` functions per request.
+
+			The lines below the report group those regions by the module that made them read, with
+			what it reads, then name each region with the first import chain from its component to
+			that module: the modules that make the most regions read, a few chains each. Build with
+			\`OGYGIA_PROFILE=1\` to list every chain. A region you expected to read nothing usually
+			imports a shared module that reads the page. Read only the keys you need there, or move
+			the read out of the module the region imports, and the region stops looking its page up.
+
+			A region counted as reading nothing that reads its page anyway renders without its page's
+			data. A rules build catches that: build with \`OGYGIA_RULES=1\`, render the region, and
+			the server says \`rule_hole_page_read_unpredicted\` with the region it was.
+		`
+	},
+	page_reads_unshaken: {
+		text: (a: { regions: number }): string =>
+			`page lookups: no seed-shaping plugin is listed, so each request for one of ${a.regions} server region${a.regions === 1 ? '' : 's'} looks its page up`,
+		details: (): string => prose`
+			A region rendered in its own request looks its page up first when its code may read
+			\`page.data\`, \`page.params\` or \`page.route\`: one more run of the page's server
+			\`load\` functions per request. Without a seed-shaping plugin the build does not read what
+			each module takes from the page, so it cannot tell which regions read nothing, and every
+			one looks its page up. List \`datashake()\` beside \`ogygia()\` and the build reads each
+			module for what it takes, then reports which regions still read their page and why.
+			Said once per build.
+		`
+	},
+	page_reads_kit_unresolved: {
+		text: (): string =>
+			'page lookups: $app/state and $app/stores did not resolve in the server build, so each request for a server region looks its page up',
+		details: (): string => prose`
+			The build finds Kit's page modules by resolving \`$app/state\` and \`$app/stores\` as the
+			server build does, then marks a region as reading its page when its code imports them.
+			Neither resolved here, so no region can be told apart, and each one looks its page up
+			first: one more run of the page's server \`load\` functions per request. A SvelteKit
+			build sets the \`$app\` alias; a build without it (a test harness, a custom Vite config)
+			gets this answer.
 		`
 	}
 };

@@ -1,14 +1,21 @@
 import {
 	outline,
 	href_of,
+	with_base,
+	reader_of,
 	OUTLINE_TOKEN,
+	READER,
+	SLUG_ANYWHERE,
+	SLUG_FOR,
+	type Collection,
 	type Outline,
 	type OutlineSpec,
 	type ReadContext,
+	type Reader,
 	type TrailScope
 } from './outline.ts';
-import type { NavRef, NavTree } from './types.ts';
-import { OgygiaError } from '../messages/runtime.ts';
+import type { NavGroup, NavItem, NavLeaf, NavRef, NavTree, Resolved } from './types.ts';
+import { OgygiaError, warn } from '../messages/runtime.ts';
 import { flights, STALE } from '@ogygia/machine';
 
 const EDGE_SLASHES_G = /^\/+|\/+$/g;
@@ -47,12 +54,14 @@ export type Switcher = SwitcherAxis[];
 /** What fell back for a page (which axis, from → to), or null when the page is native. */
 export type Fallback = { axis: string; from: string; to: string } | null;
 
-/** An `Outline` with the coordinate extras `site()` surfaces (switcher, fallback, coordinate). */
+/**
+ * An `Outline` with the coordinate extras `site()` surfaces (switcher, fallback, coordinate). As an
+ * `Outline` it answers for the default coordinate: `tree(base, ctx)` is that coordinate's tree; a
+ * page's own coordinate is read through `site.nav({ slug })`.
+ */
 export interface Dimensioned extends Outline {
 	readonly __dimensioned: true;
 	axes: Record<string, Axis>;
-	/** The nav tree for `coord` (default coordinate when omitted), hrefs baked for `base`, read context `ctx`. */
-	tree(base?: string, coord?: Coordinate, ctx?: ReadContext): Promise<NavTree>;
 	/** The coordinate encoded in a full slug (defaults filled for absent axes). */
 	coordinateOf(slug: string): Coordinate;
 	/** The DEFAULT coordinate's bare addresses — the canonical set to index for search (so fallback
@@ -64,11 +73,67 @@ export interface Dimensioned extends Outline {
 	fallbackOf(slug: string, ctx?: ReadContext): Promise<Fallback>;
 }
 
+type Woven = {
+	tree: NavTree;
+	order: string[];
+	leaves: Map<string, { leaf: NavLeaf; section: string }>;
+};
+
 const title = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const clean = (s: string) => s.replace(EDGE_SLASHES_G, '');
 const join = (...parts: string[]) => parts.map(clean).filter(Boolean).join('/');
 const base_join = (base: string, prefix: string) =>
 	prefix ? `${base.replace(TRAILING_SLASHES_RE, '')}/${prefix}` : base;
+
+function leaf_slugs(items: NavTree, into = new Set<string>()): Set<string> {
+	for (const n of items) {
+		if (n.kind === 'leaf') into.add(n.slug);
+		else if (n.kind === 'group') leaf_slugs(n.items, into);
+	}
+	return into;
+}
+
+function graft(own: NavTree, fb: NavTree): NavTree {
+	const have = leaf_slugs(own);
+	const prune = (g: NavGroup): NavGroup | null => {
+		const items = g.items.flatMap((n): NavItem[] => {
+			if (n.kind === 'link') return [];
+			if (n.kind === 'leaf') return have.has(n.slug) ? [] : [n];
+			const sub = prune(n);
+			return sub ? [sub] : [];
+		});
+		return items.length ? { ...g, items } : null;
+	};
+	const into = (target: NavTree, from: NavTree): NavTree => {
+		const out = target.slice();
+		let at = -1;
+		for (const item of from) {
+			if (item.kind === 'link') continue;
+			const slugs = item.kind === 'leaf' ? new Set([item.slug]) : leaf_slugs(item.items);
+			let home = out.findIndex((n) =>
+				n.kind === 'leaf'
+					? slugs.has(n.slug)
+					: n.kind === 'group' && [...leaf_slugs(n.items)].some((s) => slugs.has(s))
+			);
+			if (home < 0 && item.kind === 'group')
+				home = out.findIndex((n) => n.kind === 'group' && n.label === item.label);
+			if (home >= 0) {
+				at = home;
+				const n = out[home]!;
+				if (item.kind === 'leaf') continue;
+				if (n.kind === 'group') {
+					out[home] = { ...n, items: into(n.items, item.items) };
+					continue;
+				}
+			}
+			const missing = item.kind === 'leaf' ? item : prune(item);
+			if (missing && !(missing.kind === 'leaf' && have.has(missing.slug)))
+				out.splice(++at, 0, missing);
+		}
+		return out;
+	};
+	return into(own, fb);
+}
 
 class Dimensions implements Dimensioned {
 	readonly __dimensioned = true as const;
@@ -76,6 +141,7 @@ class Dimensions implements Dimensioned {
 
 	readonly #spec: DimensionsSpec;
 	readonly #names: string[];
+	readonly #told_axes = new Set<string>();
 	readonly #cache = flights.keyed<{ key: string; full: Coordinate }>()({
 		name: 'content dimension outline',
 		key: ['key'],
@@ -112,19 +178,28 @@ class Dimensions implements Dimensioned {
 			.join('/');
 	}
 
-	#peel(slug: string): { coord: Coordinate; rest: string } {
+	#peel(slug: string): { coord: Coordinate; rest: string; named: string[] } {
 		const parts = clean(slug).split('/').filter(Boolean);
 		const coord: Coordinate = {};
+		const named: string[] = [];
 		for (const n of this.#names) coord[n] = this.#def(n);
 		let i = 0;
 		for (const n of this.#names) {
 			const seg = parts[i];
 			if (seg !== undefined && seg !== this.#def(n) && this.#spec.axes[n].values.includes(seg)) {
 				coord[n] = seg;
+				named.push(n);
 				i++;
 			}
 		}
-		return { coord, rest: parts.slice(i).join('/') };
+		return { coord, rest: parts.slice(i).join('/'), named };
+	}
+
+	#locate(coord: Coordinate, address: string): { coord: Coordinate; rest: string } {
+		const p = this.#peel(address);
+		const at: Coordinate = { ...coord };
+		for (const n of p.named) at[n] = p.coord[n]!;
+		return { coord: at, rest: p.rest };
 	}
 
 	#key(coord: Coordinate) {
@@ -170,6 +245,25 @@ class Dimensions implements Dimensioned {
 		return [...new Set([...own, ...alt])];
 	}
 
+	async #woven(coord: Coordinate, ctx: ReadContext): Promise<Woven> {
+		const own = await (await this.#outline_for(coord)).tree('', ctx);
+		const fb = this.#fallback_coord(coord);
+		const tree = fb ? graft(own, await (await this.#outline_for(fb)).tree('', ctx)) : own;
+		const order: string[] = [];
+		const leaves: Woven['leaves'] = new Map();
+		const walk = (items: NavTree, section: string | undefined) => {
+			for (const n of items) {
+				if (n.kind === 'group') walk(n.items, section ?? n.label);
+				else if (n.kind === 'leaf' && !leaves.has(n.slug)) {
+					order.push(n.slug);
+					leaves.set(n.slug, { leaf: n, section: section ?? '' });
+				}
+			}
+		};
+		walk(tree, undefined);
+		return { tree, order, leaves };
+	}
+
 	#matrix(): Coordinate[] {
 		let acc: Coordinate[] = [{}];
 		for (const n of this.#names) {
@@ -180,6 +274,103 @@ class Dimensions implements Dimensioned {
 
 	#prefix_slug(coord: Coordinate, bare: string) {
 		return join(this.#encode(coord), bare);
+	}
+
+	#full(
+		coord: Coordinate,
+		hit: { record: Resolved; collection: Collection }
+	): { record: Resolved; collection: Collection } {
+		return {
+			collection: hit.collection,
+			record: { ...hit.record, slug: this.#prefix_slug(coord, hit.record.slug) }
+		};
+	}
+
+	async #tree_at(coord: Coordinate, base: string, ctx: ReadContext): Promise<NavTree> {
+		const at = base_join(base, this.#encode(coord));
+		if (!this.#fallback_coord(coord)) return (await this.#outline_for(coord)).tree(at, ctx);
+		return with_base((await this.#woven(coord, ctx)).tree, at);
+	}
+
+	async #neighbors_at(
+		coord: Coordinate,
+		rest: string,
+		base: string,
+		ctx: ReadContext,
+		scope: TrailScope
+	): Promise<{ prev?: NavRef; next?: NavRef }> {
+		const at = base_join(base, this.#encode(coord));
+		const reslug = (ref?: NavRef) =>
+			ref ? { ...ref, slug: this.#prefix_slug(coord, ref.slug) } : undefined;
+		if (!this.#fallback_coord(coord)) {
+			const inner = await this.#outline_for(coord);
+			const { prev, next } = await inner.neighbors(rest, at, ctx, scope);
+			return {
+				...(prev ? { prev: reslug(prev)! } : {}),
+				...(next ? { next: reslug(next)! } : {})
+			};
+		}
+		const w = await this.#woven(coord, ctx);
+		const i = w.order.indexOf(clean(rest));
+		if (i < 0) return {};
+		const here = w.leaves.get(w.order[i]!)!.section;
+		const ref = (s: string | undefined): NavRef | undefined => {
+			const l = s === undefined ? undefined : w.leaves.get(s);
+			if (!l || (scope === 'group' && l.section !== here)) return undefined;
+			const { slug, title: t, summary } = l.leaf;
+			return {
+				slug: this.#prefix_slug(coord, slug),
+				href: href_of(at, slug),
+				title: t,
+				...(summary ? { summary } : {})
+			};
+		};
+		const prev = ref(w.order[i - 1]);
+		const next = ref(w.order[i + 1]);
+		return { ...(prev ? { prev } : {}), ...(next ? { next } : {}) };
+	}
+
+	async #alias_at(coord: Coordinate, rest: string, ctx: ReadContext) {
+		let canonical = await (await this.#outline_for(coord)).alias(rest, ctx);
+		const fb = this.#fallback_coord(coord);
+		if (canonical === undefined && fb)
+			canonical = await (await this.#outline_for(fb)).alias(rest, ctx);
+		return canonical === undefined ? undefined : this.#prefix_slug(coord, canonical);
+	}
+
+	async #aliases_at(coord: Coordinate, ctx: ReadContext): Promise<Map<string, string>> {
+		const out = new Map(await (await this.#outline_for(coord)).aliases(ctx));
+		const fb = this.#fallback_coord(coord);
+		if (!fb) return out;
+		const live = new Set(await this.#reachable(coord, ctx));
+		for (const [old, canonical] of await (await this.#outline_for(fb)).aliases(ctx))
+			if (!out.has(old) && !live.has(old)) out.set(old, canonical);
+		return out;
+	}
+
+	async #slug_for_at(coord: Coordinate, c: Collection, id: string, ctx: ReadContext) {
+		let bare = await reader_of(await this.#outline_for(coord), '').slug_for(c, id, ctx);
+		const fb = this.#fallback_coord(coord);
+		if (bare === undefined && fb)
+			bare = await reader_of(await this.#outline_for(fb), '').slug_for(c, id, ctx);
+		return bare === undefined ? undefined : this.#prefix_slug(coord, bare);
+	}
+
+	[READER](from: string): Reader {
+		const coord = this.#peel(from).coord;
+		return {
+			tree: (base, ctx) => this.#tree_at(coord, base, ctx),
+			resolve: async (address, ctx) => {
+				const to = this.#locate(coord, address);
+				const r = await this.#resolve_in(to.coord, to.rest, ctx);
+				return r ? this.#full(to.coord, r.hit) : null;
+			},
+			alias: (address, ctx) => {
+				const to = this.#locate(coord, address);
+				return this.#alias_at(to.coord, to.rest, ctx);
+			},
+			slug_for: (c, id, ctx) => this.#slug_for_at(coord, c, id, ctx)
+		};
 	}
 
 	coordinateOf(slug: string): Coordinate {
@@ -241,17 +432,25 @@ class Dimensions implements Dimensioned {
 		return out;
 	}
 
-	async tree(base = '', coord?: Coordinate, ctx: ReadContext = {}): Promise<NavTree> {
-		const c = coord ?? {};
-		return (await this.#outline_for(c)).tree(base_join(base, this.#encode(c)), ctx);
+	tree(base = '', ctx: ReadContext = {}, ...extra: unknown[]): Promise<NavTree> {
+		if (import.meta.env?.DEV) {
+			if (extra.length && !this.#told_axes.has('\0third')) {
+				this.#told_axes.add('\0third');
+				warn('content_tree_third_argument');
+			}
+			const axes = Object.keys(ctx ?? {}).filter(
+				(k) => this.#names.includes(k) && !this.#told_axes.has(k)
+			);
+			for (const a of axes) this.#told_axes.add(a);
+			if (axes.length) warn('content_tree_coordinate_in_context', { axes: axes.join(', ') });
+		}
+		return this.#tree_at({}, base, ctx ?? {});
 	}
 
 	async resolve(slug: string, ctx: ReadContext = {}) {
 		const { coord, rest } = this.#peel(slug);
 		const r = await this.#resolve_in(coord, rest, ctx);
-		if (!r) return null;
-		const full = this.#prefix_slug(coord, r.hit.record.slug);
-		return { collection: r.hit.collection, record: { ...r.hit.record, slug: full } };
+		return r ? this.#full(coord, r.hit) : null;
 	}
 
 	async addresses(ctx: ReadContext = {}): Promise<string[]> {
@@ -263,44 +462,36 @@ class Dimensions implements Dimensioned {
 		return [...new Set(all)];
 	}
 
-	async neighbors(slug: string, base = '', ctx: ReadContext = {}, scope: TrailScope = 'site') {
+	neighbors(slug: string, base = '', ctx: ReadContext = {}, scope: TrailScope = 'site') {
 		const { coord, rest } = this.#peel(slug);
-		const inner = await this.#outline_for(coord);
-		const { prev, next } = await inner.neighbors(
-			rest,
-			base_join(base, this.#encode(coord)),
-			ctx,
-			scope
-		);
-		const reslug = (ref?: NavRef) =>
-			ref ? { ...ref, slug: this.#prefix_slug(coord, ref.slug) } : undefined;
-		return { ...(prev ? { prev: reslug(prev)! } : {}), ...(next ? { next: reslug(next)! } : {}) };
+		return this.#neighbors_at(coord, rest, base, ctx, scope);
 	}
 
-	async slug_for(
-		collection: Parameters<Outline['slug_for']>[0],
-		entryId: string,
-		ctx: ReadContext = {}
-	) {
+	async [SLUG_ANYWHERE](collection: Collection, entryId: string, ctx: ReadContext = {}) {
 		for (const coord of this.#matrix()) {
-			const inner = await this.#outline_for(coord);
-			const bare = await inner.slug_for(collection, entryId, ctx);
+			const bare = await reader_of(await this.#outline_for(coord), '').slug_for(
+				collection,
+				entryId,
+				ctx
+			);
 			if (bare !== undefined) return this.#prefix_slug(coord, bare);
 		}
 		return undefined;
 	}
 
-	async alias(slug: string, ctx: ReadContext = {}) {
+	[SLUG_FOR](collection: Collection, entryId: string, ctx: ReadContext = {}) {
+		return this.#slug_for_at({}, collection, entryId, ctx);
+	}
+
+	alias(slug: string, ctx: ReadContext = {}) {
 		const { coord, rest } = this.#peel(slug);
-		const canonical = await (await this.#outline_for(coord)).alias(rest, ctx);
-		return canonical === undefined ? undefined : this.#prefix_slug(coord, canonical);
+		return this.#alias_at(coord, rest, ctx);
 	}
 
 	async aliases(ctx: ReadContext = {}) {
 		const out = new Map<string, string>();
 		for (const coord of this.#matrix()) {
-			const inner = await this.#outline_for(coord);
-			for (const [old_slug, canonical] of await inner.aliases(ctx)) {
+			for (const [old_slug, canonical] of await this.#aliases_at(coord, ctx)) {
 				out.set(this.#prefix_slug(coord, old_slug), this.#prefix_slug(coord, canonical));
 			}
 		}
@@ -319,7 +510,10 @@ class Dimensions implements Dimensioned {
  *    not a coordinate.
  *  - FALLBACK renders at every URL, never 404s: on an axis with `fallback`, a missing page serves
  *    the default value's content at the URL asked for, with a `fallback` flag. The switcher links
- *    the same page in each value, or that value's first page when it has neither.
+ *    the same page in each value, or that value's first page when it has neither. A fallback page
+ *    belongs to the coordinate that serves it: it is in that coordinate's sidebar (beside the page
+ *    it follows in the default value), its prev/next and its old addresses stay there.
+ *  - Every link a page shows (related pages, a bare prose link) stays in the page's coordinate.
  *  - `addresses()` is the UNION across the matrix, so a page that exists in one coordinate only
  *    still prerenders.
  *  - A `resolve` that throws or rejects is not kept: the coordinate's next page tries again.

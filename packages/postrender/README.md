@@ -7,7 +7,7 @@ Kit's prerender, at request time, for [ogygia](https://ogygiajs.dev). A page who
 `postrender()` needs `dataShake()` listed beside it; without it the build fails with `plugin_needs_plugin`.
 
 ```bash
-pnpm add @ogygia/postrender @ogygia/data-shake
+pnpm add @ogygia/postrender @ogygia/datashake
 ```
 
 ```ts
@@ -15,13 +15,15 @@ pnpm add @ogygia/postrender @ogygia/data-shake
 import { sveltekit } from '@sveltejs/kit/vite';
 import { ogygia } from 'ogygia/vite';
 import { postrender } from '@ogygia/postrender/vite';
-import { dataShake } from '@ogygia/data-shake/vite';
+import { datashake } from '@ogygia/datashake/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-	plugins: [ogygia(), postrender({ ttl: 86400 }), dataShake(), sveltekit()]
+	plugins: [ogygia(), postrender({ ttl: 86400 }), datashake(), sveltekit()]
 });
 ```
+
+`postrender()` needs `datashake()` beside it; without it the build fails, naming the line to add.
 
 ```ts
 // src/hooks.server.ts: postrender's handle goes BEFORE ogygia's

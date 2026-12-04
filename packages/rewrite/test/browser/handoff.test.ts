@@ -4,9 +4,12 @@
 // server's tree goes at its first write once upgraded) — the `ogygia:restored` event each restored
 // host hears once the restore is done, and the sheets an `og-shadow` key may name.
 import { afterEach, expect, test, vi } from 'vitest';
+import { cdp, server } from 'vitest/browser';
+import type {} from '@vitest/browser-playwright';
 import { transformMarkup } from '../../src/reversible.ts';
 import { restore, restore_adopt } from '../../src/restore.ts';
 import { report_restores } from '../../src/restore-report.ts';
+import { saying } from '../../src/said.ts';
 import { morph_children } from '../../../core/src/runtime/morph.ts';
 
 const SHEET = '<template data-og-head="demo-card.shadow">b{color:rgb(255, 0, 0)}</template>';
@@ -17,10 +20,13 @@ type W = {
 	__og_restore_log?: { kind: string; host: string; key?: string }[];
 	__og_waiting?: unknown[];
 	__og_sheets?: unknown;
+	__og_replace?: { mo: MutationObserver };
 };
 const w = window as W;
 
 afterEach(() => {
+	w.__og_replace?.mo.disconnect();
+	w.__og_replace = undefined;
 	document.body.innerHTML = '';
 	for (const t of Array.from(document.head.querySelectorAll('[data-og-head]'))) t.remove();
 	w.__og_sheets = undefined;
@@ -261,8 +267,8 @@ test('an og-handoff value neither adopt nor replace is adopt, logged and said wi
 		{ kind: 'handoff', host: 'demo-odd', key: 'swap' }
 	);
 	report_restores();
-	await vi.waitFor(() => expect(said).toHaveBeenCalledTimes(3));
-	await new Promise((r) => setTimeout(r, 50));
+	await saying.settled();
+	expect(said).toHaveBeenCalledTimes(3);
 	const lines = said.mock.calls.map((c) => String(c[0]));
 	expect(lines.filter((l) => l.includes('restore_handoff_unknown'))).toHaveLength(3);
 	expect(lines.filter((l) => l.includes('<demo-odd> has og-handoff="swap"'))).toHaveLength(1);
@@ -547,7 +553,8 @@ test('a bare or empty og-handoff is adopt, logged with its empty value once per 
 	expect(log.map(({ host, key }) => ({ host, key }))).toEqual([{ host: 'demo-bare', key: '' }]);
 	const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
 	report_restores();
-	await vi.waitFor(() => expect(said).toHaveBeenCalledTimes(1));
+	await saying.settled();
+	expect(said).toHaveBeenCalledTimes(1);
 	expect(String(said.mock.calls[0][0])).toContain('restore_handoff_unknown');
 	expect(String(said.mock.calls[0][0])).toContain('og-handoff=""');
 	w.__og_restore_log = [];
@@ -1143,3 +1150,264 @@ test('a page with an element named after each of the restorer’s data globals: 
 		for (const [n, v] of had) g[n] = v;
 	}
 });
+
+type Handoff = {
+	type: string;
+	host: string;
+	root: ShadowRoot;
+	composed: boolean;
+	bubbles: boolean;
+	server: boolean;
+	painted: boolean;
+};
+
+/** Each `ogygia:handoff` the document hears while `run` runs, with what the root held then. */
+async function handoffs_during(run: () => unknown): Promise<Handoff[]> {
+	const heard: Handoff[] = [];
+	let painted = false;
+	const frame = requestAnimationFrame(() => (painted = true));
+	const on = (e: Event) => {
+		const { host, root } = (e as CustomEvent<{ host: string; root: ShadowRoot }>).detail;
+		heard.push({
+			type: e.type,
+			host,
+			root,
+			composed: e.composed,
+			bubbles: e.bubbles,
+			server: root.querySelector('b') !== null,
+			painted
+		});
+	};
+	document.addEventListener('ogygia:handoff', on);
+	try {
+		await run();
+	} finally {
+		document.removeEventListener('ogygia:handoff', on);
+		cancelAnimationFrame(frame);
+	}
+	return heard;
+}
+
+test('ogygia:handoff: a replace host hears it once, right after its server tree goes and before paint, with { host, root }', async () => {
+	await page('<demo-told> hi </demo-told>', plan('demo-told', ' og-handoff="replace"'));
+	restore(document);
+	const host = document.querySelector('demo-told')!;
+	const heard = await handoffs_during(async () => {
+		define_reusing('demo-told');
+		await microtask();
+		host.shadowRoot!.append(document.createElement('u'));
+		await microtask();
+	});
+	expect(heard).toEqual([
+		{
+			type: 'ogygia:handoff',
+			host: '0',
+			root: host.shadowRoot,
+			composed: true,
+			bubbles: true,
+			server: false,
+			painted: false
+		}
+	]);
+	expect(host.shadowRoot!.innerHTML).toBe('<i class="own">own</i><slot></slot><u></u>');
+});
+
+test('ogygia:handoff is never heard for an adopt host, nor before a replace host’s component writes', async () => {
+	await page('<demo-kept> a </demo-kept><demo-waits> b </demo-waits>', (h) =>
+		plan('demo-waits', ' og-handoff="replace"')(plan('demo-kept')(h))
+	);
+	const heard = await handoffs_during(async () => {
+		restore(document);
+		define_reusing('demo-kept');
+		await microtask();
+		await new Promise((r) => setTimeout(r));
+	});
+	expect(heard).toEqual([]);
+});
+
+test('ogygia:handoff for a hole answer the morph places: the copy hears it once, at its component’s first write', async () => {
+	const fragment = await answer(
+		'<demo-hole-told> hi </demo-hole-told>',
+		plan('demo-hole-told', ' og-handoff="replace"')
+	);
+	const region = region_with_fallback();
+	morph_children(region, Array.from(fragment.childNodes));
+	restore_adopt();
+	const host = region.querySelector('demo-hole-told')!;
+	const heard = await handoffs_during(async () => {
+		define_reusing('demo-hole-told');
+		await microtask();
+		restore_adopt();
+		await microtask();
+	});
+	expect(heard.map((h) => [h.root, h.server])).toEqual([[host.shadowRoot, false]]);
+});
+
+test('ogygia:handoff for a replace host nested inside another shadow root: composed, so the document hears it once', async () => {
+	const s = await transformMarkup(
+		doc(
+			'<div class="wrap"><template shadowrootmode="open"><demo-deep-told> deep </demo-deep-told></template></div>'
+		),
+		plan('demo-deep-told', ' og-handoff="replace"'),
+		{ kind: 'document' }
+	);
+	document.head.insertAdjacentHTML('beforeend', SHEET);
+	document.body.setHTMLUnsafe(
+		s.html.slice(s.html.indexOf('<body>') + 6, s.html.lastIndexOf('</body>'))
+	);
+	expect(restore(document)).toBe(1);
+	const deep = document.querySelector('.wrap')!.shadowRoot!.querySelector('demo-deep-told')!;
+	const heard = await handoffs_during(async () => {
+		define_reusing('demo-deep-told');
+		await microtask();
+		deep.shadowRoot!.append(document.createElement('u'));
+		await microtask();
+	});
+	expect(heard.map((h) => [h.root, h.server, h.composed])).toEqual([
+		[deep.shadowRoot, false, true]
+	]);
+	expect(deep.shadowRoot!.querySelector('b')).toBeNull();
+});
+
+type ReplaceWatch = { __og_replace?: { mo: MutationObserver } };
+
+test('a handed-off root is not observed while another replace root still waits: its writes queue no records', async () => {
+	await page('<demo-p1> a </demo-p1><demo-p2> b </demo-p2>', (h) =>
+		plan('demo-p2', ' og-handoff="replace"')(plan('demo-p1', ' og-handoff="replace"')(h))
+	);
+	restore(document);
+	define_painting('demo-p1');
+	const one = document.querySelector('demo-p1') as Painting;
+	one.paint();
+	await microtask();
+	expect(one.shadowRoot!.querySelector('b')).toBeNull();
+	const two = document.querySelector('demo-p2')!;
+	expect(two.shadowRoot!.querySelector('b')).not.toBeNull();
+	for (let i = 0; i < 50; i++) one.shadowRoot!.append(document.createElement('span'));
+	expect((window as ReplaceWatch).__og_replace!.mo.takeRecords()).toEqual([]);
+	define_painting('demo-p2');
+	(two as Painting).paint();
+	await microtask();
+	expect(two.shadowRoot!.querySelector('b')).toBeNull();
+});
+
+test('a replace host that never upgraded, out of the page for a while and put back, still hands off when it upgrades', async () => {
+	await page('<demo-away> a </demo-away>', plan('demo-away', ' og-handoff="replace"'));
+	restore(document);
+	const host = document.querySelector('demo-away')!;
+	const region = host.parentElement!;
+	host.remove();
+	restore_adopt();
+	region.append(host);
+	restore_adopt();
+	define_reusing('demo-away');
+	await microtask();
+	expect(host.shadowRoot!.innerHTML).toBe('<i class="own">own</i><slot></slot>');
+});
+
+test('ogygia:handoff: a host that handed off before the morph copies it never hands off again, and its copy’s next writes stay', async () => {
+	const fragment = await answer(
+		'<demo-early-told> hi </demo-early-told>',
+		plan('demo-early-told', ' og-handoff="replace"')
+	);
+	document.adoptNode(fragment);
+	define_painting('demo-early-told');
+	customElements.upgrade(fragment);
+	const original = fragment.querySelector('demo-early-told') as Painting;
+	original.paint();
+	await microtask();
+	expect(original.shadowRoot!.innerHTML).toBe('<i>own</i>');
+	const region = region_with_fallback();
+	const heard = await handoffs_during(async () => {
+		morph_children(region, Array.from(fragment.childNodes));
+		restore_adopt();
+		const copy = region.querySelector('demo-early-told') as Painting;
+		expect(copy).not.toBe(original);
+		copy.paint();
+		await microtask();
+		expect(copy.shadowRoot!.innerHTML).toBe('<i>own</i><i>own</i>');
+	});
+	expect(heard).toEqual([]);
+});
+
+test('a handoff listener that writes into another replace root during the re-observe step still hands it off', async () => {
+	const tags = ['demo-reob-1', 'demo-reob-2', 'demo-reob-3', 'demo-reob-4'];
+	let render = (h: string) => h;
+	for (const t of tags) {
+		const prev = render;
+		render = (h: string) => plan(t, ' og-handoff="replace"')(prev(h));
+	}
+	const s = await transformMarkup(doc(tags.map((t) => `<${t}> x </${t}>`).join('')), render, {
+		kind: 'document'
+	});
+	document.head.insertAdjacentHTML('beforeend', SHEET);
+	document.body.innerHTML = s.html.slice(
+		s.html.indexOf('<body>') + 6,
+		s.html.lastIndexOf('</body>')
+	);
+	restore(document);
+	for (const t of tags) define_painting(t);
+	const els = tags.map((t) => document.querySelector(t) as Painting);
+	const paint_next = (e: Event) => {
+		const i = els.indexOf(e.target as Painting);
+		if (i >= 0 && i + 1 < els.length) els[i + 1].paint();
+	};
+	document.addEventListener('ogygia:handoff', paint_next);
+	try {
+		els[0].paint();
+		for (let i = 0; i < 10; i++) await microtask();
+		await new Promise((r) => setTimeout(r, 0));
+		expect(els.map((e) => e.shadowRoot!.querySelector('b') === null)).toEqual([
+			true,
+			true,
+			true,
+			true
+		]);
+	} finally {
+		document.removeEventListener('ogygia:handoff', paint_next);
+	}
+});
+
+test('the dev reporter’s wrapped restorer hands a later chunk’s host count on to the restorer', () => {
+	const g = window as {
+		__og_restore?: (root: ParentNode, lite?: number, count?: number) => number;
+	};
+	const before = g.__og_restore;
+	const run = vi.fn(() => 0);
+	g.__og_restore = run;
+	try {
+		report_restores();
+		g.__og_restore!(document, 1, 3);
+		expect(run).toHaveBeenCalledWith(document, 1, 3);
+	} finally {
+		g.__og_restore = before;
+	}
+});
+
+test.runIf(server.browser === 'chromium')(
+	'the page’s watch holds replace roots weakly: ones that left the page before their handoff are collected and do not pile up in it',
+	async () => {
+		const tags = Array.from({ length: 20 }, (_, i) => `demo-gc-${i}`);
+		let render = (h: string) => h;
+		for (const t of tags) {
+			const prev = render;
+			render = (h: string) => plan(t, ' og-handoff="replace"')(prev(h));
+		}
+		const s = await transformMarkup(doc(tags.map((t) => `<${t}> x </${t}>`).join('')), render, {
+			kind: 'document'
+		});
+		const body = s.html.slice(s.html.indexOf('<body>') + 6, s.html.lastIndexOf('</body>'));
+		document.head.insertAdjacentHTML('beforeend', SHEET);
+		const watch = () => (window as { __og_replace?: { live: WeakRef<Node>[] } }).__og_replace!;
+		for (let round = 0; round < 5; round++) {
+			document.body.innerHTML = body;
+			restore(document);
+			document.body.innerHTML = '';
+			await new Promise((r) => setTimeout(r, 0));
+			await cdp().send('HeapProfiler.collectGarbage');
+			await new Promise((r) => setTimeout(r, 0));
+		}
+		expect(watch().live.filter((ref) => ref.deref())).toEqual([]);
+		expect(watch().live.length).toBeLessThanOrEqual(2 * tags.length + 8);
+	}
+);

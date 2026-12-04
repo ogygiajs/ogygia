@@ -135,6 +135,19 @@ describe('the search palette', () => {
 		expect(clients[0]?.destroyed).toBe(true);
 	});
 
+	it('lists at most `limit` hits from a custom query backend (#2287)', async () => {
+		const query = async (): Promise<SearchHit[]> => ['a', 'b', 'c', 'd'].map(hit);
+		const p = await open_inline({ query, limit: 2 });
+		try {
+			p.type('anything');
+			await sleep(300);
+			flushSync();
+			expect(p.target.querySelectorAll('.og-search-hit')).toHaveLength(2);
+		} finally {
+			await p.close();
+		}
+	});
+
 	it('shows the search as unavailable when its index does not load', async () => {
 		index.load_error = new Error('index fetch failed');
 		const p = await open_inline({});

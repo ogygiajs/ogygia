@@ -8,7 +8,7 @@ import { bench } from '@bench/heisenbench/bench';
 import { mark, mark_with, settle } from '../src/reversible.ts';
 import { matcher, scan, scan_state } from '../src/scan.ts';
 import { rewrite_pass, step_of } from '../src/pass.ts';
-import type { RewriteElement } from '../src/types.ts';
+import type { ElementRewrite, RewriteElement } from '../src/types.ts';
 import { fake_scoped } from '../test/fixtures/fake-scoped-render.ts';
 import { streamed, unmatched } from './page.ts';
 
@@ -20,8 +20,15 @@ const scoped = (els: readonly RewriteElement[]) =>
 		fake_scoped(el.html.replaceAll('x-card', 'demo-card')).replaceAll('demo-card', 'x-card')
 	);
 
-async function respond(chunks: readonly string[], render: typeof identity): Promise<number> {
-	const pass = rewrite_pass([step_of({ match: 'x-', render })], EVENT, { dev: false });
+async function respond(
+	chunks: readonly string[],
+	render: ElementRewrite['render'],
+	hold?: ElementRewrite['hold'],
+	holdContent?: ElementRewrite['holdContent']
+): Promise<number> {
+	const pass = rewrite_pass([step_of({ match: 'x-', hold, holdContent, render })], EVENT, {
+		dev: false
+	});
 	let bytes = 0;
 	for (let i = 0; i < chunks.length; i++) {
 		const out = await pass.document(chunks[i], {
@@ -105,6 +112,39 @@ bench(
 bench(
 	'rewrite: a whole streamed response through a scoped render',
 	async ({ chunks }) => respond(chunks, scoped),
+	{ setup: () => ({ chunks: streamed() }), scale: (_ctx, k) => ({ chunks: streamed(k) }) }
+);
+
+bench(
+	'rewrite usedBy: a scoped render whose badge sheet names its class; each restored card’s og-shadow gets its key',
+	async ({ chunks }) =>
+		respond(chunks, (els) =>
+			scoped_sheets(els).map((r) => ({
+				html: r.html.replace('Card title</b>', 'Card title</b><span class="sc-x-badge">1</span>'),
+				sheets: [
+					...r.sheets,
+					{
+						key: 'x-badge',
+						css: 'span{color:blue}',
+						scope: 'shadow' as const,
+						usedBy: '.sc-x-badge'
+					}
+				]
+			}))
+		),
+	{ setup: () => ({ chunks: streamed() }), scale: (_ctx, k) => ({ chunks: streamed(k) }) }
+);
+
+bench(
+	'rewrite hold: a scoped render of cards that hold their icons, each put back where its mark went',
+	async ({ chunks }) => respond(chunks, scoped, ['x-icon']),
+	{ setup: () => ({ chunks: streamed() }), scale: (_ctx, k) => ({ chunks: streamed(k) }) }
+);
+
+bench(
+	'rewrite holdContent: a scoped render of cards whose titles hold their text, put back into each title',
+	async ({ chunks }) =>
+		respond(chunks, scoped, undefined, (name, el) => name === 'h3' && !el.restored),
 	{ setup: () => ({ chunks: streamed() }), scale: (_ctx, k) => ({ chunks: streamed(k) }) }
 );
 

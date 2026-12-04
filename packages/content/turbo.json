@@ -4,12 +4,13 @@
 	"tasks": {
 		"check": {
 			"dependsOn": ["^build", "ogygia#build"],
-			"inputs": ["$TURBO_DEFAULT$"]
+			"inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.claude/skills/ogygia/SKILL.md"]
 		},
 		"test": {
 			"dependsOn": ["^build", "ogygia#build"],
 			"inputs": [
 				"$TURBO_DEFAULT$",
+				"$TURBO_ROOT$/.claude/skills/ogygia/SKILL.md",
 				"!e2e/*",
 				"!playwright.config.ts",
 				"e2e/app/package.json",

@@ -5,14 +5,22 @@
 import { describe, expect, it } from 'vitest';
 import { prepare_region_props } from '../src/region-snippet.ts';
 import { SnippetRender } from '../src/snippet-render.ts';
+import { createRawSnippet, type Snippet } from 'svelte';
+import * as fixture from './fixtures/BareSnippet.svelte';
+
+const { bare_snippet } = fixture as unknown as { bare_snippet: () => Snippet };
+const SVELTE_SERVER: string = 'svelte/internal/server';
+const { invalid_default_snippet } = (await import(SVELTE_SERVER)) as {
+	invalid_default_snippet: () => void;
+};
 
 SnippetRender.install();
 
 describe('a plain function passed as an island prop', () => {
 	it('errors as a FUNCTION (not a snippet), naming the prop and the callback case', () => {
 		// A callback, not a snippet — rendering it as a snippet throws, which is the crossing failure.
-		const onSelect = () => {
-			throw new Error('I am a callback, not a snippet');
+		const onSelect = (item: unknown) => {
+			throw new Error(`I am a callback for ${String(item)}, not a snippet`);
 		};
 		let err: Error | null = null;
 		try {
@@ -27,6 +35,39 @@ describe('a plain function passed as an island prop', () => {
 		// leads with the plain-function cause, not a bare "snippet" framing
 		expect(msg, msg).toMatch(/PLAIN function/);
 		expect(msg, msg).not.toMatch(/^\[ogygia\] a snippet can't cross/);
+	});
+
+	it('a callback that does not throw is refused before it runs, never crossing as an empty snippet', () => {
+		let calls = 0;
+		const onSave = () => (calls += 1);
+		expect(() => prepare_region_props({ onSave })).toThrow(
+			/prop `onSave` is a function that can't cross the island boundary/
+		);
+		expect(calls, 'the callback ran on the server').toBe(0);
+	});
+
+	it('names the island entry and points at import.meta.og.$', () => {
+		expect(() => prepare_region_props({ onSave: () => 1 }, '/src/lib/Editor.svelte')).toThrow(
+			/island \/src\/lib\/Editor\.svelte: prop `onSave`[\s\S]*import\.meta\.og\.\$/
+		);
+	});
+
+	it('a compiled parameterless snippet and a createRawSnippet take an argument, so they freeze and are never refused', () => {
+		const compiled = bare_snippet();
+		const raw = createRawSnippet(() => ({ render: () => '<p>raw</p>' }));
+		const out = prepare_region_props({ compiled, raw });
+		const html = (v: unknown) => (v as { __ogRegion?: { h: string } }).__ogRegion?.h;
+		expect(html(out.compiled)).toBe('<h2>hi</h2>');
+		expect(html(out.raw)).toBe('<p>raw</p>');
+	});
+
+	it("Svelte's invalid_default_snippet children keep Svelte's own reason, not the plain-function one", () => {
+		expect(() => prepare_region_props({ children: invalid_default_snippet })).toThrow(
+			/invalid_default_snippet/
+		);
+		expect(() => prepare_region_props({ children: invalid_default_snippet })).not.toThrow(
+			/takes no arguments/
+		);
 	});
 
 	it('a real region snippet (branded) passes through untouched', () => {

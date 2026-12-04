@@ -100,6 +100,8 @@ export interface CoreApp {
 	plugins(): CorePlugins;
 	/** the app's identity on Kit's env channel, one per build (`Compiler.kit_env_build`) */
 	kit_env_build(): string;
+	/** Kit 2's `runtime/shared-server.js`, one lookup per build (`Compiler.kit_shared_server`) */
+	kit_shared_server(): string | null;
 }
 
 /** The plugins listed beside `ogygia()`: their server halves, browser halves, and the route
@@ -120,7 +122,8 @@ export const CORE_PARTS: Parts<CoreApp> = {
 	router_css_roots: 'styles',
 	routes_dir: 'routes',
 	plugins: 'plugins',
-	kit_env_build: 'options'
+	kit_env_build: 'options',
+	kit_shared_server: 'options'
 };
 
 type Value<T extends object> = ValueEntry<CoreApp, T>;
@@ -416,10 +419,10 @@ export const region_deps: Family<RegionDepsModule> = virtual.family({
 		location_map: 'location_map',
 		handoff_problem: 'handoff_problem'
 	},
-	load: ({ ctx }: CoreApp, { ssr }) =>
+	load: ({ ctx }: CoreApp, { ssr, dev_bridge }) =>
 		island_deps_module(
 			ssr,
-			ctx.is_dev ? ctx.root : null,
+			ctx.is_dev ? { bridge: dev_bridge?.() ?? null } : null,
 			path.relative(ctx.root, ctx.kit_dirs.out_dir)
 		)
 });
@@ -493,8 +496,13 @@ export const kit_env: Family<KitEnvModule> = virtual.family({
 	exports: { kit_public_env: 'kit_public_env', kit_env_build: 'kit_env_build' },
 	load(app: CoreApp, { ssr }) {
 		const { ctx } = app;
-		const major = ssr ? kit_major_of(ctx.root) : null;
-		return kit_public_env_module(major, major === null || major < 3 ? '' : app.kit_env_build());
+		const major = ssr ? kit_major_of(ctx.kit) : null;
+		if (major === null) return kit_public_env_module(null, '');
+		return kit_public_env_module(
+			major,
+			app.kit_env_build(),
+			major < 3 ? app.kit_shared_server() : null
+		);
 	}
 });
 
@@ -506,8 +514,8 @@ export const kit_env_reader: Family<KitEnvReaderModule> = virtual.family({
 		const { ctx } = app;
 		const rt = ctx.is_build ? null : dev_runtime_of(ctx.runtime_dir);
 		const file = posix(`${rt?.dir ?? ctx.runtime_dir}/kit-env${rt?.ts ? '.ts' : '.js'}`);
-		const major = kit_major_of(ctx.root);
-		return kit_env_reader_module(file, major === null || major < 3 ? '' : app.kit_env_build());
+		const major = kit_major_of(ctx.kit);
+		return kit_env_reader_module(file, major === null ? '' : app.kit_env_build());
 	}
 });
 

@@ -24,7 +24,7 @@ export const { nav, meta, page, search } = remotes(docs, {
 
 Call `remotes(site, options?)` from `@ogygia/content/server` in a `.remote.ts` file. It imports `$app/server`, which only works there, and Kit requires every export of the file to be a remote function, so export only what it returns. They need Kit's `kit.experimental.remoteFunctions`, Svelte's `compilerOptions.experimental.async` and ogygia's [`transport` hook](/docs/start/install#add-the-transport-hook).
 
-`base` is the mount prefix built into every `href` the remotes return. It defaults to `''` and doesn't read the site's own `base` ([#2282](https://github.com/ogygiajs/ogygia/issues/2282)), so pass it here. The shell's `base` prop and `docs.search` need it too; [Mount it on a route](/docs/content/sites/site#mount) lists the three places.
+`base` is the mount prefix built into every `href` the remotes return. Leave it out when you gave `site({ base })`: the remotes and `docs.search` use the site's base. The shell's `base` prop needs it too; [Mount it on a route](/docs/content/sites/site#mount) has the details.
 
 ## Remote list {#returns}
 
@@ -50,7 +50,7 @@ A page's body is a [held region](/docs/regions/held-regions): a component waitin
 `modes` picks how each remote runs:
 
 - **`'prerender'`** (the default) makes a Kit `prerender` remote. Its answers are computed at build time, once per distinct argument, and served as static files. It's made with `dynamic: true`, so on a server it still answers an argument the build didn't see. It's required when the pages that await it are prerendered.
-- **`'query'`** makes a Kit `query` remote that reads the site on every request, for content that changes between deploys, such as a [live source](/docs/content/collections#live).
+- **`'query'`** makes a Kit `query` remote that reads the site on every request, for content that changes between deploys, such as a [live source](/docs/content/collections#live). It reads in the read context `site({ context })` derives from that request.
 
 `modes.nav` sets both `nav` and `meta`, and `modes.page` sets `page`. `search` is always a `query`, since every search is different; for a fully static site, ship the [index](/docs/content/sites/search#static) to the browser instead and don't export `search`.
 
@@ -64,7 +64,7 @@ export const { meta, page } = remotes(docs, {
 });
 ```
 
-The remotes always read the public view: they pass no [read context](/docs/content/sites/site#context), even in `'query'` mode, so a draft that only a preview may see stays hidden ([#2282](https://github.com/ogygiajs/ogygia/issues/2282)). A preview site writes its own `page` remote that passes the context; [Show drafts to some visitors](/docs/content/sites/site#context) has one.
+A `'query'` remote reads in the site's [read context](/docs/content/sites/site#context), so a preview request sees its drafts through `page`, `nav` and `meta`. A `'prerender'` remote always reads the public view, since it's baked once for everyone. A query remote's request URL is the remote's own endpoint, not the page, so the `context` must read cookies or headers, never `url`; in dev, reading `url` there warns [`content_remote_context_url`](/e/content_remote_context_url).
 
 ## Do and don't
 

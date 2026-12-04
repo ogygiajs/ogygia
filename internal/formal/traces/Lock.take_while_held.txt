@@ -1,0 +1,30 @@
+Lock, with the planted bug take_while_held: take() while the lock is held gets a token instead of null
+It breaks TakeNullWhileHeld.
+
+1. It starts.
+     aborted = {}
+     cur = 0
+     minted = 0
+     tok = [o1 |-> 0, o2 |-> 0, o3 |-> 0]
+     asks = 0
+     took = [held |-> FALSE, got |-> FALSE]
+     queue = <<>>
+     granted = <<>>
+2. Takes.
+     cur: 0
+       -> 1
+     minted: 0
+       -> 1
+     tok: [o1 |-> 0, o2 |-> 0, o3 |-> 0]
+       -> [o1 |-> 1, o2 |-> 0, o3 |-> 0]
+     took: [held |-> FALSE, got |-> FALSE]
+       -> [held |-> FALSE, got |-> TRUE]
+3. Takes.
+     cur: 1
+       -> 2
+     minted: 1
+       -> 2
+     tok: [o1 |-> 1, o2 |-> 0, o3 |-> 0]
+       -> [o1 |-> 1, o2 |-> 2, o3 |-> 0]
+     took: [held |-> FALSE, got |-> TRUE]
+       -> [held |-> TRUE, got |-> TRUE]

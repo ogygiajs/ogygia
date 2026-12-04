@@ -57,6 +57,34 @@ export const SERVER_ERRORS = {
 			report it with the page that shows it.
 		`
 	},
+	region_not_baked: {
+		text: (): string => 'a region a streamed page yielded did not bake to html',
+		details: (): string => prose`
+			A streamed page (\`page(async function* …)\`) yielded a region that resolved without its
+			html: its component's import is not marked, so it has no identity and no client leg. Mark
+			the import (\`with { region: 'raw' }\`, or a wake). The slot shows this code in place of
+			the part.
+		`
+	},
+	stream_yield_invalid: {
+		text: (): string =>
+			'a streamed page yielded something that is neither a region nor an html string',
+		details: (): string => prose`
+			A streamed page (\`page(async function* …)\`) yields regions (\`region(C, props)\`,
+			\`htmlRegion(html)\`) or html strings, and anything that resolves to one. The slot shows
+			this code in place of the part.
+		`
+	},
+	cookie_after_answer: {
+		text: (a: { name: string }): string =>
+			`cookie ${a.name} was set after the response went out, so it cannot reach the browser`,
+		details: (): string => prose`
+			A cookie was set or deleted after the response that would carry it had left: in a late
+			region's promise, in a streamed page after its first part, or in a hook after
+			\`resolve()\` came back. Kit refuses the same with its own error. Set the cookie in a load
+			or an action, before the page goes out.
+		`
+	},
 	browser_only_on_server: {
 		text: (a: { what: string }): string =>
 			`the server was asked to ${a.what}, which only a browser does.`,
@@ -205,6 +233,39 @@ export const SERVER_WARNINGS = {
 			visitor's answer says nothing of it.
 		`
 	},
+	cookie_set_before_handle: {
+		text: (a: { names: string }): string =>
+			`cookies set before ogygia's handle ran never reach this response: ${a.names}`,
+		details: (): string => prose`
+			Dev only. A hook earlier in \`sequence()\` than \`ogygia.handle()\` set or deleted a cookie,
+			and a table from \`@ogygia/router\` answered from the hook. Kit adds a request's cookies
+			only to the responses \`resolve()\` builds, so the router sends them itself, but it sees
+			only the cookies set once \`ogygia.handle()\` ran. Put \`ogygia.handle()\` first in
+			\`sequence()\`.
+		`
+	},
+	visitor_not_saved: {
+		text: (a: { cookie: string }): string =>
+			`a new visitor id could not be saved in the ${a.cookie} cookie, because the answer had already gone out:`,
+		details: (): string => prose`
+			Dev only. \`anonymousVisitor()\` met a visitor with no id cookie for the first time in a
+			part of the page streamed after the answer left (a late region, or a streamed page after
+			its first part), so the cookie could not go with it. The id still serves this render, but
+			the next request gets a new one, and an experiment may put the visitor in another group.
+			Read \`c.visitor\` before the answer leaves (in a load, or the page's first part) so the
+			cookie goes with it.
+		`
+	},
+	late_region_failed: {
+		text: (): string => 'a part of a streamed page failed after the page went out:',
+		details: (): string => prose`
+			A late region's promise rejected, or a streamed page threw after its first part was sent.
+			The status and headers had gone out already, so the slot shows an error card in place of
+			that part. The card shows the visitor no detail: only an \`error(status, message)\` the
+			code threw on purpose shows its message. The error follows this message, in the server's
+			log only.
+		`
+	},
 	rate_limit_shared_address: {
 		text: (a: { address: string }): string =>
 			`the region render budget is spent for ${a.address}, a proxy's address: every visitor behind it shares one budget`,
@@ -235,7 +296,7 @@ export const SERVER_WARNINGS = {
 		`,
 		details: (): string => prose`
 			On a \`csr = false\` page Kit's client never starts, so ogygia writes Kit's public env into
-			the page for the islands that import \`$app/env/public\`. A variable's value could not be
+			the page for the islands that import \`$app/env/public\` (Kit 2: \`$env/dynamic/public\`). A variable's value could not be
 			serialized: a schema returned a value devalue cannot carry (a function, a class
 			instance). Return plain data from the variable's \`schema\`: Kit itself cannot send that
 			value to a \`csr = true\` page either.
@@ -345,7 +406,46 @@ export const SERVER_WARNINGS = {
 		details: (): string => prose`
 			A region rendered outside its page (an islands endpoint request) reads that page's
 			\`page.data\`, which ogygia looks up from the page. The lookup failed for the reason given,
-			so the region rendered with an empty \`page.data\`.
+			so the region rendered with an empty \`page.data\`. A lookup waits at most 5 s, and a
+			server process runs at most 8 page loads for lookups at once, up to their first answer
+			(a streamed promise in the page's data goes on after its place is given back). A load that
+			outlives its lookup keeps its place until ogygia's handle has finished answering it, and
+			while every place is held that way, lookups miss at once without starting a load. Each
+			page is said once until a lookup of it works again, and at most 10 lines a minute; every
+			miss is counted (\`outside_page_data_missed\`).
+		`
+	},
+	outside_page_data_missed: {
+		text: (a: { misses: number; unsaid: number; window_s: number; ago_s: number }): string =>
+			`${a.misses} page lookups missed in the ${a.window_s} s that began ${a.ago_s} s ago, ${a.unsaid} of them not said one by one. Their renders saw an empty page.data.`,
+		details: (): string => prose`
+			A region rendered outside its page could not get that page's \`page.data\`
+			(\`outside_page_data_unavailable\` says why, once per page and at most 10 lines a minute).
+			Every miss is counted, and a minute with misses that were not said one by one is summed up
+			in this line on the next lookup after it.
+		`
+	},
+	outside_page_lookups_stuck: {
+		text: (a: { at_once: number; write_off_s: number }): string =>
+			`all ${a.at_once} page loads for lookups are running past their lookup's deadline: lookups miss at once until one ends, or is written off ${a.write_off_s} s after it started.`,
+		details: (): string => prose`
+			A page lookup runs the page's server loads through Kit's data request, and a process runs
+			at most 8 at once. A lookup gives up after 5 s and aborts its data request
+			(\`event.request.signal\` fires in the page's loads), but a load that does not stop keeps its
+			place. When every place is held that way, lookups miss at once instead of starting more
+			loads. Said once each time a process gets there. Pass \`event.request.signal\` to the
+			page's own upstream calls, or give them a timeout, so a given-up load ends.
+		`
+	},
+	outside_page_lookup_written_off: {
+		text: (a: { path: string; s: number }): string =>
+			`${a.path}: a page load for a lookup was still running ${a.s} s after it started; its place was freed, and it runs on uncounted.`,
+		details: (): string => prose`
+			A page lookup keeps its place until ogygia's handle has finished answering its data
+			request, so at most 8 page loads run for lookups at once. One that never ends would keep
+			its place for good: past this ceiling it is written off and its place goes to the next
+			lookup. The load itself is not stopped (its \`event.request.signal\` was aborted already):
+			pass that signal to the page's own upstream calls, or give them a timeout.
 		`
 	},
 	outside_page_data_key: {
@@ -421,13 +521,14 @@ export const SERVER_WARNINGS = {
 	},
 	rule_hole_page_read_unpredicted: {
 		text: (a: { detail: string }): string =>
-			`rule broken, a server island the build said reads no page.data read it: ${a.detail}`,
+			`rule broken, a server island the build said needs no page look-up read the page: ${a.detail}`,
 		details: (): string => prose`
-			Dev and e2e builds only (a rule ogygia checks on itself). With \`dataShake()\` listed, the
-			build reads each server island's code for the \`page.data\` keys it reaches, and an island
-			that reads none skips the page look-up. This one read a key anyway, so it rendered with
-			\`undefined\` there. A read the analysis missed: please report it with the island's code.
-			Removing \`dataShake()\` makes every server island look the page up.
+			Dev and e2e builds only (a rule ogygia checks on itself). With \`datashake()\` listed, the
+			build reads each server island's code for the \`page.data\` keys it reaches and for reads of
+			\`page.params\` or \`page.route\`, and an island that reads none of them skips the page
+			look-up. This one read one anyway, so it rendered with an empty value there. A read the
+			analysis missed: please report it with the island's code.
+			Removing \`datashake()\` makes every server island look the page up.
 		`
 	},
 	rule_asset_not_prefixed: {

@@ -21,7 +21,7 @@ interface ImportMetaOg {
 		): import('@ogygia/content').Source<import('@ogygia/content').MarkdownMeta>;
 		/** A filesystem-CONVENTION collection from a LITERAL glob (e.g.
 		 *  `'../content/**\/{+doc.svx,+meta.json}'`) — `NN-` ordering, `+meta.json` labels. */
-		folder<Meta = Record<string, never>>(
+		folder<Meta = import('@ogygia/content').MarkdownMeta>(
 			glob: string,
 			opts?: import('@ogygia/content').FolderOptions<Meta> & { preset?: string }
 		): import('@ogygia/content').Source<Meta>;
@@ -35,7 +35,7 @@ interface ImportMetaOg {
 		 * script. `spec` is a LITERAL `owner/repo[@ref][:path]`; `opts` forwards to `folder`.
 		 * The plugin materializes a shallow checkout at build (cached in `node_modules/.ogygia`).
 		 */
-		git<Meta = Record<string, never>>(
+		git<Meta = import('@ogygia/content').MarkdownMeta>(
 			spec: string,
 			opts?: import('@ogygia/content').FolderOptions<Meta> & { preset?: string }
 		): import('@ogygia/content').Source<Meta>;

@@ -39,6 +39,24 @@ test('an entry names its file, the function it sits in, and what it does, with a
 	);
 });
 
+test('a function whose parameters span lines (one with a default) still owns what its body does', () => {
+	const src = dedent`
+		export function seed(
+			text: string,
+			with_decoders: Record<string, unknown> = {}
+		): void {
+			JSON.parse(text);
+		}
+		const after = JSON.parse('1');
+	`;
+	assert.deepEqual(
+		scan_file('c.ts', src)
+			.map((e) => `${e.kind} ${e.where} ${e.what}`)
+			.sort(),
+		['decode after JSON.parse', 'decode seed JSON.parse']
+	);
+});
+
 test('comments, secrets and routes', () => {
 	const src = dedent`
 		// el.innerHTML = x (a comment is not a sink)
@@ -52,6 +70,21 @@ test('comments, secrets and routes', () => {
 			.map((e) => `${e.kind} ${e.where} ${e.what}`)
 			.sort(),
 		['route PATH /og/thaw', 'secret key createHmac', 'secret key env OGYGIA_SECRET']
+	);
+});
+
+test('every place a request is signed with the app key is listed, but not the signer itself', () => {
+	const src = dedent`
+		export function sign_headers(key: string, url: URL) {
+			return { sig: key + url };
+		}
+		export async function peer_fetch(u: URL, key: string) {
+			return net.fetch(u, { redirect: 'manual', headers: sign_headers(key, u) });
+		}
+	`;
+	assert.deepEqual(
+		scan_file('f.ts', src).map((e) => `${e.kind} ${e.where} ${e.what} ${e.count}`),
+		['secret peer_fetch sign_headers (a signed request) 1']
 	);
 });
 

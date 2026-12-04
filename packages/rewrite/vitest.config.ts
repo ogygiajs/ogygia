@@ -6,6 +6,35 @@ import { browser_runs, pluginTests } from '@ogygia/config/vitest';
 const base = pluginTests();
 const browsers = await browser_runs();
 
+/** A browser project whose files run with some of the realm's chunks lost: `load` answers for a
+ *  chunk by its file name (`restore.ts`, `messages.ts`). */
+function chunks(name: string, load: (file: string) => Promise<never> | undefined) {
+	return {
+		extends: true as const,
+		plugins: [
+			{
+				name,
+				load(id: string) {
+					const file = id.split('/rewrite/src/')[1]?.split('?')[0];
+					return file === undefined ? undefined : load(file);
+				}
+			}
+		],
+		test: {
+			name,
+			include: [`test/${name}/**/*.test.ts`],
+			browser: {
+				enabled: true,
+				headless: true,
+				...browsers,
+				instances: browsers.instances.map((i) => ({ ...i }))
+			}
+		}
+	};
+}
+
+const lost = (what: string) => Promise.reject(new Error(`the ${what} chunk did not load`));
+
 export default defineConfig({
 	...base,
 	// (bundled before the first test file loads: found during the run, Vite bundles again and
@@ -18,7 +47,7 @@ export default defineConfig({
 				test: {
 					name: 'node',
 					include: ['test/**/*.test.ts'],
-					exclude: ['test/browser/**', 'test/browser-chunk-lost/**', '**/node_modules/**'],
+					exclude: ['test/browser*/**', '**/node_modules/**'],
 					environment: 'node'
 				}
 			},
@@ -30,30 +59,17 @@ export default defineConfig({
 					browser: { enabled: true, headless: true, ...browsers }
 				}
 			},
-			{
-				extends: true,
-				plugins: [
-					{
-						name: 'chunks-lost',
-						load(id) {
-							if (id.endsWith('/rewrite/src/messages.ts'))
-								throw new Error('the messages chunk did not load');
-							if (id.endsWith('/rewrite/src/restore.ts'))
-								throw new Error('the restorer chunk did not load');
-						}
-					}
-				],
-				test: {
-					name: 'browser-chunk-lost',
-					include: ['test/browser-chunk-lost/**/*.test.ts'],
-					browser: {
-						enabled: true,
-						headless: true,
-						...browsers,
-						instances: browsers.instances.map((i) => ({ ...i }))
-					}
-				}
-			}
+			chunks('browser-chunk-lost', (file) => {
+				if (file === 'messages.ts') return lost('messages');
+				if (file === 'restore.ts') return lost('restorer');
+			}),
+			chunks('browser-chunk-stall', (file) => {
+				if (file === 'messages.ts') return new Promise<never>(() => {});
+				if (file === 'restore.ts') return lost('restorer');
+			}),
+			chunks('browser-restorer-lost', (file) => {
+				if (file === 'restore.ts') return lost('restorer');
+			})
 		]
 	}
 });

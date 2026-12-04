@@ -29,7 +29,8 @@ import {
 } from '@ogygia/core/internal/server';
 import { cache } from '@ogygia/machine';
 import { attr, decodeText, html, srcsetCandidates, type Html } from '@ogygia/core/plugin/utils';
-import { capability, clock, random, type Capability } from '@ogygia/machine';
+import { capability, clock, nonces, random, say, type Capability } from '@ogygia/machine';
+import { warn } from './messages.ts';
 
 // ── paths the handle serves ──────────────────────────────────────────────────────────────────
 /** The exposed route table: `GET|POST|… /og/fragment/page?path=…&search=…`. */
@@ -54,30 +55,21 @@ export const DEFAULT_SKEW_MS = 120_000;
 export const DEFAULT_MAX_BODY: number = 1024 * 1024;
 
 // ── replay defense ───────────────────────────────────────────────────────────────────────────
-// A signature is unique per (key, payload) and the payload carries `ts`, so a byte-identical
-// REPLAY reuses the same signature — reject one already seen inside its freshness window. Only
-// VERIFIED signatures are recorded (an attacker can't grow this without the private key); each is
-// kept until its freshness window closes, and at most MAX_SEEN_SIGS (the oldest go first), so it
-// stays bounded to (legit rate × window). Process-local by design: audience binding is the
-// cross-instance guarantee, this is the same-instance backstop.
-const MAX_SEEN_SIGS = 100_000;
-const seen_sigs = cache<string, number>({
-	name: 'federation replay guard',
-	max: MAX_SEEN_SIGS,
-	// wall: a signature's expiry is a wall timestamp the signer set
-	keep: (expires_at) => expires_at - clock.wall()
-});
-function replay_seen(sig: string, expires_at: number, now: number): boolean {
-	if (seen_sigs.has(sig)) return true;
-	// (a signature whose window already closed is not kept: no replay of it can pass the ts check)
-	if (expires_at > now) seen_sigs.set(sig, expires_at);
-	return false;
-}
+const MAX_LIVE_CALLS = 100_000;
+const CALM_LIVE_CALLS = 90_000;
+const OLDER_NONCE_RE = /^[A-Za-z0-9_-]{0,128}$/;
+const calls = nonces({ max: MAX_LIVE_CALLS });
+const full = say({ max: 1 });
 
-/** Has a call with this nonce been accepted, by its capability or its legacy signature? Records
- *  it when not: a call signed both ways carries one nonce (`sign_headers`). */
-const nonce_seen = (nonce: string, expires_at: number, now: number): boolean =>
-	nonce !== '' && replay_seen(`n:${nonce}`, expires_at, now);
+function first_time(key: string, until: number, now: number): boolean {
+	const took = calls.take(key, until, now);
+	if (took === 'full') {
+		full.once('full', () => warn('federation_replay_full', { max: MAX_LIVE_CALLS }));
+		return false;
+	}
+	if (took === 'taken' && calls.size < CALM_LIVE_CALLS) full.ok('full');
+	return took === 'taken';
+}
 
 /** Visitor claims — who is BROWSING (the caller signature says who is CALLING). Bound into the
  *  signed payload: forging claims means forging the Ed25519 signature. They never transit the
@@ -150,9 +142,7 @@ function public_key(b64: string) {
 // as the legacy headers' was. Proved in test/federation.test.ts › "the call capability".
 const CALL = { name: 'federation.call', version: 1, ttl: { max: 1 } } as const;
 
-/** A token's nonce and expiry (`v<version>.<expiry ms>.<nonce>.<signature>`, @ogygia/machine). */
 const cap_nonce = (token: string): string => token.split('.')[2] ?? '';
-const cap_expiry = (token: string): number => Number(token.split('.')[1]);
 
 /** The mint side, one per private key (as cached as its KeyObject). */
 const minters = cache<string, Capability>({
@@ -175,9 +165,6 @@ function minter(b64: string): Capability {
 	return cap;
 }
 
-/** The check side, one per window (its replay memory is the process's, whatever keys a check
- *  trusts): each token checks once, and a memory full of live ones refuses new calls rather than
- *  forget one. */
 const checkers = cache<number, Capability>({
 	name: 'federation checkers',
 	max: 8
@@ -188,7 +175,6 @@ function checker(skew: number): Capability {
 		cap = capability({
 			...CALL,
 			skew,
-			replay: { max: MAX_SEEN_SIGS },
 			signer: { sign: () => '', verify: () => false } // (every check brings its keys)
 		});
 		checkers.set(skew, cap);
@@ -237,7 +223,9 @@ const sig_payload = (
 ) => Buffer.from(`${ts}.${method.toUpperCase()}.${pathq}.${bhash}.${claims}.${aud}.${nonce}`);
 
 /** Caller side: headers proving "the holder of this private key sent EXACTLY this request, to
- *  THIS audience, now". `audience` defaults to the target URL's host. */
+ *  THIS audience, now". `audience` defaults to the target URL's host. Send the request with
+ *  `redirect: 'manual'` and treat a redirect as a failure: a followed redirect hands these headers
+ *  to the redirect's target, which can replay them to the peer. */
 export function sign_headers(
 	privateKey: string,
 	method: string,
@@ -331,29 +319,27 @@ export function verify_signed_request(
 	const bhash = body_hash(body);
 	const pathq = url.pathname + url.search;
 	const token = request.headers.get(CAP_HEADER);
+	const now = clock.wall(); // wall: against the sender's signed timestamp
 	// A call with the capability is checked by it alone (a bad one is not saved by legacy headers)
 	if (token !== null) {
 		const fields = call_fields(request.method, pathq, bhash, user_b64);
 		const verify = any_key(cfg.publicKeys);
-		let checked = false;
-		for (const aud of audiences)
-			if (checker(skew).check(token, aud, fields, verify).ok) {
-				checked = true;
-				break;
-			}
-		if (!checked) return null;
-		// the same call, already accepted by its legacy signature (#822)
-		if (nonce_seen(cap_nonce(token), cap_expiry(token) + skew, clock.wall())) return null;
-		return claims_of(user_b64);
+		for (const aud of audiences) {
+			const r = checker(skew).check(token, aud, fields, verify);
+			if (!r.ok) continue;
+			if (!first_time(r.nonce, r.exp + skew, now)) return null;
+			return claims_of(user_b64);
+		}
+		return null;
 	}
 	const ts = request.headers.get(TS_HEADER);
 	const sig = request.headers.get(SIG_HEADER);
 	if (!ts || !sig) return null;
 	const ts_n = Number(ts);
-	const now = clock.wall(); // wall: against the sender's signed timestamp
 	// a non-numeric ts → NaN; guard it, else `NaN > window` is false and the freshness gate opens
 	if (!Number.isFinite(ts_n) || Math.abs(now - ts_n) > skew) return null;
 	const nonce = request.headers.get(NONCE_HEADER) ?? '';
+	if (!OLDER_NONCE_RE.test(nonce)) return null;
 	const sig_buf = signature_bytes(sig);
 	if (!sig_buf) return null;
 	for (const aud of audiences) {
@@ -362,9 +348,7 @@ export function verify_signed_request(
 			try {
 				const key = public_key(pk);
 				if (!ed_verify(null, payload, key, sig_buf)) continue;
-				if (replay_seen(sig, ts_n + skew, now)) return null;
-				// the same call, already accepted by its capability (#822)
-				if (nonce_seen(nonce, ts_n + skew, now)) return null;
+				if (!first_time(nonce === '' ? `s:${sig}` : nonce, ts_n + skew + 1, now)) return null;
 				return claims_of(user_b64);
 				// oxlint-disable-next-line ogygia/no-silent-failures -- a malformed key entry verifies nothing; the next is tried, and none verifying refuses the call
 			} catch {}

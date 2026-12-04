@@ -18,7 +18,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { PreprocessorGroup } from 'svelte/compiler';
 import type { Plugin as VitePlugin } from 'vite';
-import { definePlugin, type OgygiaPlugin } from '@ogygia/compiler/vite';
+import { definePlugin, type MacroContext, type OgygiaPlugin } from '@ogygia/compiler/vite';
+import { find_og_calls } from '@ogygia/compiler';
 import { bridge } from '../bridge.ts';
 import { ogygiaPresetPreprocess, type MarkdownOptions } from '../markdown/index.ts';
 import { hold_markdown_extensions } from '../markdown/extensions.ts';
@@ -28,6 +29,7 @@ import { rewrite_regions } from '../macros/regions.ts';
 import { materialize } from '../macros/git.ts';
 import { content_hmr, type ContentHmrOptions } from './hmr.ts';
 import { content_leaks } from './leaks.ts';
+import { content_folder_roots } from './folder-roots.ts';
 import { OgygiaError, warn } from '../messages/build.ts';
 import { say, type Say } from '@ogygia/machine';
 
@@ -42,6 +44,16 @@ const SERVER_DIR_RE = /\/(src\/lib\/server|server)\//;
 const OG_PRESET_QUERY_RE = /[?&]og_preset=([\w-]+)/;
 const IDENT_NAME_RE = /^[\w-]+$/;
 const JS_MODULE_RE = /\.(ts|js|mjs)$/;
+
+function calls_in_component(code: string, m: MacroContext, name: string): boolean {
+	if (m.id.includes('/node_modules/') || !m.markupExts.some((ext) => m.id.endsWith(ext)))
+		return false;
+	return (m.regions(code) ?? []).some((r) =>
+		find_og_calls(r.code, 'import.meta.og.').some(
+			(c) => c.method === name || c.method.startsWith(`${name}.`)
+		)
+	);
+}
 
 const DEFAULT_EXTENSIONS = ['.svx', '.md'];
 
@@ -84,6 +96,7 @@ export function content(options: ContentOptions = {}): [OgygiaPlugin, ...VitePlu
 		name: '@ogygia/content',
 		build(b) {
 			root = b.root;
+			bridge.root = b.root;
 			routes_dir = b.routesDir;
 			b.files({ root: path.dirname(LIB_DIR), dirs: [path.join(LIB_DIR, 'site', 'components')] });
 			// each content() call is owned by the run of the module that makes it (dev: core marks it)
@@ -94,7 +107,7 @@ export function content(options: ContentOptions = {}): [OgygiaPlugin, ...VitePlu
 				b.macro(name, handler);
 			b.macro('loader', (code, m) => {
 				if (!JS_MODULE_RE.test(m.id)) {
-					if (m.id.endsWith('.svelte') && !m.id.includes('/node_modules/'))
+					if (calls_in_component(code, m, 'loader'))
 						warn('content_loader_in_component', { file: m.rel });
 					return code;
 				}
@@ -104,9 +117,12 @@ export function content(options: ContentOptions = {}): [OgygiaPlugin, ...VitePlu
 				for (const spec of specs) materialize(spec, { root: m.root });
 				return rewritten;
 			});
-			b.macro('regions', (code, m) =>
-				JS_MODULE_RE.test(m.id) ? rewrite_regions(code, m.id) : code
-			);
+			b.macro('regions', (code, m) => {
+				if (JS_MODULE_RE.test(m.id)) return rewrite_regions(code, m.id);
+				if (calls_in_component(code, m, 'regions'))
+					warn('content_regions_in_component', { file: m.rel });
+				return code;
+			});
 			if (markdown) {
 				const islands = b.markup({
 					extensions: exts,
@@ -119,6 +135,7 @@ export function content(options: ContentOptions = {}): [OgygiaPlugin, ...VitePlu
 	});
 	return [
 		plugin,
+		content_folder_roots(),
 		content_hmr(hmr),
 		content_checks(() => root, exts),
 		content_leaks(() => routes_dir)

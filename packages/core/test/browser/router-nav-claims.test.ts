@@ -10,6 +10,7 @@ import { in_head } from './_in-head.ts';
 import { link_boot } from '../../src/runtime/boot-link.ts';
 import { init } from '../../src/runtime/lazy-link.ts';
 import { SpaRouter } from '../../src/runtime/router.ts';
+import { arm_form_restore, snapshot_forms } from '../../src/runtime/form-continuity.ts';
 import { prepare_spa_document } from '../../src/runtime/seeds.ts';
 import { runtime_session } from '../../src/runtime/session.ts';
 import { set_remote_seeds } from '../_stubs/boot.remote-seeds.ts';
@@ -152,6 +153,23 @@ test('a first-document head node kept across pages at two depths stays one node 
 	expect(document.head.querySelectorAll('link[rel="preload"]')).toHaveLength(1);
 	expect(document.head.querySelector('link[rel="preload"]')).toBe(node);
 	expect(node.getAttribute('href')).toBe('../i.png');
+});
+
+test('a later page of the same build whose runtime script has another address adds none: the head keeps its own, with the newest answer’s mark', async () => {
+	// (a changed byte on the way gives the next answer's runtime script another folder, and the
+	// same file: the same build to the router; palaestra sim, #2236)
+	const runtime = (src: string, mark: string) =>
+		`<script type="module" data-ogygia-runtime src="${src}" data-og-mark="${mark}"></script>`;
+	const own = first_document('/rn-rt-a', runtime('/rn-rt/og-runtime.js', 'aaaa'));
+	pages['/rn-rt-b'] = { head: runtime('/rn-rs/og-runtime.js', 'bbbb'), body: '<p>b</p>' };
+	pages['/rn-rt-c'] = { head: runtime('/rn-r%07/og-runtime.js', 'cccc'), body: '<p>c</p>' };
+	await go('/rn-rt-b');
+	await go('/rn-rt-c');
+	const scripts = document.head.querySelectorAll('script[data-ogygia-runtime]');
+	expect(scripts).toHaveLength(1);
+	expect(scripts[0]).toBe(own);
+	expect(own.getAttribute('src')).toBe('/rn-rt/og-runtime.js');
+	expect(own.getAttribute('data-og-mark')).toBe('cccc');
 });
 
 test('a parked sheet the page does not own keeps its URL as written', async () => {
@@ -837,6 +855,68 @@ test('form continuity: the page left is read before the swap, the next page is g
 	expect(calls).toEqual(['snapshot /rn-forms-left first', 'restore /rn-forms next']);
 });
 
+/** A hydrated region holding one text input: the same markup on every page that uses it. */
+const FORM_REGION =
+	'<ogygia-region entry="/rn-kept.js" endpoint="/islands" data-hydrated=""><input id="kept"></ogygia-region>';
+
+/** Navigations with the real form continuity: what the visitor typed is saved and given back. */
+async function with_real_forms(run: () => Promise<void>): Promise<void> {
+	const link = link_boot();
+	const forms = [link[L_FORMS_SNAPSHOT], link[L_FORMS_RESTORE]] as const;
+	link[L_FORMS_SNAPSHOT] = snapshot_forms;
+	link[L_FORMS_RESTORE] = arm_form_restore;
+	try {
+		await run();
+	} finally {
+		[link[L_FORMS_SNAPSHOT], link[L_FORMS_RESTORE]] = forms;
+	}
+}
+
+function type_into_kept(value: string): void {
+	(document.getElementById('kept') as HTMLInputElement).value = value;
+}
+
+const kept_value = () => (document.getElementById('kept') as HTMLInputElement).value;
+
+test('two pages that differ only by their query are two pages: what was typed on one never comes back on the other', async () => {
+	pages['/rn-search'] = { body: FORM_REGION };
+	await with_real_forms(async () => {
+		await go('/rn-search?q=a');
+		type_into_kept('typed on q=a');
+		await go('/rn-search?q=b');
+		expect(kept_value()).toBe('');
+		await go('/rn-search?q=a');
+		expect(kept_value()).toBe('typed on q=a');
+	});
+});
+
+test('a back step onto a page with a query gives back what was typed there', async () => {
+	pages['/rn-back-search'] = { body: FORM_REGION };
+	await with_real_forms(async () => {
+		await go('/rn-back-search?q=a');
+		const typed_on = r.history.current;
+		type_into_kept('typed on q=a');
+		await go('/rn-back-search?q=b');
+		expect(kept_value()).toBe('');
+		await go('/rn-back-search?q=a', { push: false, type: 'popstate', pop: typed_on });
+		expect(kept_value()).toBe('typed on q=a');
+	});
+});
+
+test('a page reached again through a redirect gets back what was typed on it', async () => {
+	pages['/rn-landing'] = { body: FORM_REGION };
+	pages['/rn-away'] = { body: '<p>away</p>' };
+	pages['/rn-moved'] = { body: FORM_REGION, landed: '/rn-landing' };
+	await with_real_forms(async () => {
+		await go('/rn-landing');
+		type_into_kept('typed on the landing');
+		await go('/rn-away');
+		await go('/rn-moved');
+		expect(location.pathname).toBe('/rn-landing');
+		expect(kept_value()).toBe('typed on the landing');
+	});
+});
+
 test('a streamed page’s late chunks go into their slots after a client navigation', async () => {
 	pages['/rn-late'] = {
 		body: '<og-late-slot data-og-slot="s1"><p>loading</p></og-late-slot><template data-og-late="s1"><p id="late">late</p></template>'
@@ -888,6 +968,7 @@ test('a navigation called off while it waits for the page’s restorer swaps not
 		await expect.poll(() => fetched.includes('/rn-restorer-older')).toBe(true);
 		const newer = r.navigate(new URL('/rn-restorer-newer', location.href));
 		await expect.poll(() => fetched.includes('/rn-restorer-newer')).toBe(true);
+		page.__og_restore = () => 0;
 		release();
 		await newer;
 		await expect.poll(() => r.nav.now.kind).toBe('idle');
@@ -897,6 +978,77 @@ test('a navigation called off while it waits for the page’s restorer swaps not
 	} finally {
 		watch.disconnect();
 		delete page.__og_restore_ready;
+		delete page.__og_restore;
+	}
+});
+
+test('a navigation whose restorer chunk failed (its wait resolves, no restorer set) gives the visit to the browser and swaps nothing in', async () => {
+	const page = globalThis as PageGlobals;
+	let release!: () => void;
+	page.__og_restore_ready = new Promise<void>((r) => (release = r));
+	pages['/rn-restorer-failed'] = { body: '<p id="rn-failed">failed</p>' };
+	try {
+		const nav = r.navigate(new URL('/rn-restorer-failed', location.href));
+		await expect.poll(() => fetched.includes('/rn-restorer-failed')).toBe(true);
+		release();
+		await nav;
+		await expect.poll(() => handed).toEqual(['/rn-restorer-failed']);
+		expect(document.getElementById('rn-failed')).toBe(null);
+	} finally {
+		delete page.__og_restore_ready;
+	}
+});
+
+test("a sheet a hole put in the live head is not doubled by a page that lists it: the one left is the hole's own", async () => {
+	const sheet = '<style data-og-head="page.rn-k">.rn-k{color:red}</style>';
+	document.head.insertAdjacentHTML('beforeend', sheet);
+	const own = document.head.lastElementChild;
+	pages['/rn-sheet-twice'] = { head: sheet, body: '<p>sheet</p>' };
+	await go('/rn-sheet-twice');
+	expect([...document.head.querySelectorAll('[data-og-head="page.rn-k"]')]).toEqual([own]);
+});
+
+test("a hole's sheet a page listed is still there after the next page, which does not list it", async () => {
+	const sheet = '<style data-og-head="page.rn-abc">.rn-abc{color:red}</style>';
+	document.head.insertAdjacentHTML('beforeend', sheet);
+	const own = document.head.lastElementChild;
+	pages['/rn-sheet-b'] = { head: sheet, body: '<p>b</p>' };
+	pages['/rn-sheet-c'] = { body: '<p>c</p>' };
+	await go('/rn-sheet-b');
+	await go('/rn-sheet-c');
+	expect([...document.head.querySelectorAll('[data-og-head="page.rn-abc"]')]).toEqual([own]);
+});
+
+test("a hole's template with a key does not stand for a page's style with the same key", async () => {
+	document.head.insertAdjacentHTML(
+		'beforeend',
+		'<template data-og-head="page.rn-kind"><style>.rn-kind{color:red}</style></template>'
+	);
+	pages['/rn-sheet-kind'] = {
+		head: '<style data-og-head="page.rn-kind">.rn-kind{color:blue}</style>',
+		body: '<p>kind</p>'
+	};
+	await go('/rn-sheet-kind');
+	expect(document.head.querySelectorAll('style[data-og-head="page.rn-kind"]').length).toBe(1);
+});
+
+test('a navigation whose restorer was set before its chunk went on to fail swaps the page in, with no hand-off', async () => {
+	const page = globalThis as PageGlobals;
+	let fail!: (e: unknown) => void;
+	page.__og_restore_ready = new Promise<void>((_, reject) => (fail = reject));
+	page.__og_restore_ready.catch(() => {});
+	pages['/rn-restorer-late-fail'] = { body: '<p id="rn-late-fail">late</p>' };
+	try {
+		const nav = r.navigate(new URL('/rn-restorer-late-fail', location.href));
+		await expect.poll(() => fetched.includes('/rn-restorer-late-fail')).toBe(true);
+		page.__og_restore = () => 0;
+		fail(new Error('the report after the restorer was set threw'));
+		await nav;
+		expect(document.getElementById('rn-late-fail')).not.toBe(null);
+		expect(handed).toEqual([]);
+	} finally {
+		delete page.__og_restore_ready;
+		delete page.__og_restore;
 	}
 });
 

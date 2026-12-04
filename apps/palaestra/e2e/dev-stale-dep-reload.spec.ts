@@ -35,6 +35,7 @@ test.describe('dev: a stale-dep entry-fetch failure recovers the tab', () => {
 				'127.0.0.1'
 			],
 			cwd: repo,
+			app: palaestra,
 			url: `${base}/interaction`,
 			timeout_ms: 120_000
 		});

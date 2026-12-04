@@ -12,7 +12,7 @@ import {
 	type CpuProfile,
 	type HeapNode
 } from '../src/profiler/analyze.ts';
-import { sequential_ms, type NetCall } from '../src/profiler/net.ts';
+import { sequential_ms, upstream_name, type NetCall } from '../src/profiler/net.ts';
 import {
 	build_timeline,
 	chain_steps,
@@ -3307,8 +3307,14 @@ describe('the ogygia / svelte / kit round: islands, seed, holes, lanes, markup v
 			const flag_on = await next(`og_profiler=${token}`);
 			expect(flag_on).toEqual([expect.stringMatching(/^og_profiler_beacon=f1\.[^;]+; Path=\/;/)]);
 			const mine = flag_on[0].slice('og_profiler_beacon='.length, flag_on[0].indexOf(';'));
-			// flag and session both there: nothing to set; a flag for another session is replaced
-			expect(await next(`og_profiler=${token}; og_profiler_beacon=${mine}`)).toEqual([]);
+			// flag and session both there: the trusted device follows, alone; with it too, nothing to
+			// set; a flag for another session is replaced
+			const device_on = await next(`og_profiler=${token}; og_profiler_beacon=${mine}`);
+			expect(device_on).toEqual([
+				expect.stringMatching(/^og_profiler_device=d1\.[^;]+; Path=\/__profiler;/)
+			]);
+			const device = device_on[0].slice(0, device_on[0].indexOf(';'));
+			expect(await next(`og_profiler=${token}; og_profiler_beacon=${mine}; ${device}`)).toEqual([]);
 			expect(await next(`og_profiler=${token}; og_profiler_beacon=${FLAG}`)).toHaveLength(1);
 			const logout = await handle({
 				event: make_event(
@@ -6582,6 +6588,33 @@ describe('the deep pictures on the host: visits, keep, the byte strip, nested tr
 			set_stack_capture(recording, false);
 		}
 		expect(seen).toEqual([null, '1']);
+	});
+
+	it('nested traces: the answer names an upstream by host and path, never its query or fragment', async () => {
+		const handle = profiler({ secret: 'prof-key-of-16-bytes-or-more' });
+		const res = await handle({
+			event: make_event('/api/thing', { 'x-og-trace': '1' }),
+			resolve: async (e) => {
+				await e.fetch('https://up.example.com/api/reviews?token=s3cret&ms=60#frag');
+				await e.fetch('/hell/api/session?token=s3cret');
+				await e.fetch('http://[::1/not-a-url?token=s3cret#frag');
+				await e.fetch('https://user:pass@up.example.com/p');
+				return new Response('ok');
+			}
+		});
+		const raw = res.headers.get('x-og-trace')!;
+		const t = decode_trace(raw)!;
+		expect(t.top!.map((x) => x.url).sort()).toEqual([
+			'(not a url)',
+			'/hell/api/session',
+			'up.example.com/api/reviews',
+			'up.example.com/p'
+		]);
+		expect(Buffer.from(raw, 'base64').toString('utf8')).not.toMatch(/token=|pass|user/);
+		expect(upstream_name('http://user:pass@bad host/x?t=1')).toBe('(not a url)');
+		expect(upstream_name('user:secret@api.example.com/x')).toBe('(not http)');
+		expect(upstream_name('data:text/plain,SECRET')).toBe('(not http)');
+		expect(Buffer.from(raw, 'base64').toString('utf8')).not.toContain('token=');
 	});
 
 	it('the sink: request rows post as NDJSON with the bearer key; a failed post keeps the rows', async () => {

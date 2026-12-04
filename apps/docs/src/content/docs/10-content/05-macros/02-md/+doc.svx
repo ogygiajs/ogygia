@@ -39,12 +39,12 @@ A frontmatter block at the top is read and dropped, since there's no entry to gi
 
 A region made by `md()` is plain HTML, so the passage can't hold anything that has to run. If it compiles to a `<script>`, a component tag, an island import or a Svelte expression (a `{` in the prose), the build fails with [`content_md_dynamic`](/e/content_md_dynamic). Tab groups count: `::: code-group` and `::: tabs` become an island, so they fail too. A component name in backticks or in a code block is text and is fine. For a live part, write it as a component next to the region, or move the passage to a `.svx` file in a collection, where islands are allowed.
 
-With `markdown.overrides` on, links, images and inline code become components, so any passage that has one fails with `content_md_dynamic`.
+The HTML is static, so `markdown.overrides` doesn't apply: links, images and inline code render as plain elements.
 
 ## Rules
 
 - **`text` is written in the source.** A string, or a template literal with no `${…}`. An interpolation fails with [`content_code_interpolated`](/e/content_code_interpolated), a variable or expression with [`content_code_not_static`](/e/content_code_not_static), and a call without exactly one argument with [`content_md_arity`](/e/content_md_arity).
-- **It's rewritten in scripts.** A `.ts` or `.js` module or a `.svelte` component's `<script>`, not the template ([`macro_in_markup`](/e/macro_in_markup)). The `<script>` of a `.svx` or `.md` file isn't compiled for it yet, and a call there fails the build with the same code. Call it in a `.ts` module and import the region into the page.
+- **It's rewritten in scripts.** A `.ts` or `.js` module, a `.svelte` component's `<script>`, or a markdown page's (`.svx`, `.md`) `<script>`, not the template ([`macro_in_markup`](/e/macro_in_markup)).
 - **No local images.** A passage has no file of its own, so a relative image path has nothing to resolve from. Put the image in the component, with [`<Img>`](/docs/image/show); with `@ogygia/image` listed, a local image in a passage fails the build with [`image_markdown_no_file`](/e/image_markdown_no_file).
 
 ## md vs code

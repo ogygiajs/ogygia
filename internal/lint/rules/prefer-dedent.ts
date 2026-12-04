@@ -83,7 +83,6 @@ function dedent_source(file: string): string | null {
 	// (the compiler reaches core only through its contract: ogygia/compiler-boundary)
 	if (f.includes('/packages/compiler/')) return '@ogygia/core/contract';
 	if (/\/packages\/(machine|tooling|config|tsdown-plugin-svelte)\//.test(f)) return null;
-	if (f.endsWith('/packages/cli/src/cli.ts')) return null;
 	// (a package that reaches core: its package.json names @ogygia/core or ogygia)
 	let dir = path.posix.dirname(f);
 	for (;;) {

@@ -3,10 +3,12 @@ import type { HtmlPass } from '@ogygia/core/plugin';
 import { closeSafe, escapeAttr, isScriptUrl } from '@ogygia/core/plugin/utils';
 import { MarkupCursor, OG_HEAD, OG_RESTORE, OG_STAND_INS } from '@ogygia/core/internal/instruments';
 import { DEV } from 'esm-env';
-import { buggify } from '@ogygia/machine';
+import { buggify, random } from '@ogygia/machine';
 import {
+	ascii_lower,
 	check_script,
 	closes_all,
+	HTML_SPACE,
 	LocalMarks,
 	mark,
 	mark_with,
@@ -15,15 +17,19 @@ import {
 	root_attr,
 	settle,
 	STAND_IN_CSS,
-	type MarkRecord
+	with_used_sheets,
+	type MarkRecord,
+	type UsedSheet
 } from './reversible.ts';
 import { restore_roots, restore_with } from './restore.ts';
+import { hold_in, hold_out, holds, refused_attr, type HeldPart, type Holds } from './hold.ts';
 import {
 	matcher,
 	scan,
 	scan_state,
 	union,
 	type Matcher,
+	type Scanned,
 	type ScanState,
 	type Span
 } from './scan.ts';
@@ -39,20 +45,36 @@ import type {
 
 /** A rewrite as the pass runs it. */
 export type Step =
-	| { page: null; match: Matcher; render: ElementRewrite['render'] }
-	| { page: PageRewrite['page']; match: null; render: null };
+	| {
+			page: null;
+			match: Matcher;
+			hold: Holds | null;
+			content: Holds | null;
+			render: ElementRewrite['render'];
+	  }
+	| { page: PageRewrite['page']; match: null; hold: null; content: null; render: null };
 
 export function step_of(def: ElementRewrite | PageRewrite): Step {
 	if ('page' in def && typeof def.page === 'function')
-		return { page: def.page.bind(def), match: null, render: null };
+		return { page: def.page.bind(def), match: null, hold: null, content: null, render: null };
 	const el = def as ElementRewrite;
-	return { page: null, match: matcher(el.match), render: el.render.bind(el) };
+	return {
+		page: null,
+		match: matcher(el.match),
+		hold: el.hold === undefined ? null : holds(el.hold),
+		content: el.holdContent === undefined ? null : holds(el.holdContent),
+		render: el.render.bind(el)
+	};
 }
 
 /** A failure the pass recovered from: the code it is said with, the element, the reason. */
 export interface Failure {
 	ok: false;
-	code: 'rewrite_element_failed' | 'rewrite_marks_lost' | 'rewrite_element_split';
+	code:
+		| 'rewrite_element_failed'
+		| 'rewrite_marks_lost'
+		| 'rewrite_element_split'
+		| 'rewrite_held_lost';
 	name: string;
 	error: string;
 }
@@ -68,10 +90,14 @@ export interface PassOptions {
  *  the document now, and stays as `__og_restore` / `__og_restore_adopt` for later chunks, hole
  *  answers and router swaps. Its text closed-safe like every inline code ogygia writes
  *  (test/restorer-inline-safe.test.ts). */
-export const RESTORER_SCRIPT: string = `<script ${OG_RESTORE}>${closeSafe(`(function(){var u=${isScriptUrl.toString()},w=${restore_with.toString()},k=(${restore_roots.toString()})(),r=function(d,l){return w(u,k,d,l)};window.__og_restore=r;window.__og_restore_adopt=function(){k.adopt()};r(document)})()`)}</script>`;
-/** @internal A later chunk's restore: the hosts not restored yet (`lite`: none inside a declarative
- *  shadow root), or every host in the document when the chunk put one inside such a root. */
-export const RESTORE_CALL: string = `<script ${OG_RESTORE}>__og_restore(document,1)</script>`;
+export const RESTORER_SCRIPT: string = `<script ${OG_RESTORE}>${closeSafe(`(function(){var u=${isScriptUrl.toString()},w=${restore_with.toString()},k=(${restore_roots.toString()})(),r=function(d,l,n){return w(u,k,d,l,n)};window.__og_restore=r;window.__og_restore_adopt=function(){k.adopt()};r(document)})()`)}</script>`;
+/** @internal A later chunk's restore: the hosts that came after the last restore (`lite`: none
+ *  inside a declarative shadow root), told how many the chunk holds; the restorer reads the whole
+ *  page itself when its mark is in a table or it finds fewer than that after the mark (a script
+ *  moved one). `RESTORE_CALL_FULL`: every host in the document, when the chunk put one where the
+ *  short read does not reach. */
+export const restore_call = (hosts: number): string =>
+	`<script ${OG_RESTORE}>__og_restore(document,1,${hosts})</script>`;
 export const RESTORE_CALL_FULL: string = `<script ${OG_RESTORE}>__og_restore(document)</script>`;
 
 const FIRST_LOAD = '<meta name="ogygia-first-load">';
@@ -84,7 +110,6 @@ interface Unit {
 	el: string;
 	cur: string;
 	record: MarkRecord | null;
-	sheets: RewriteSheet[] | null;
 	changed: boolean;
 }
 
@@ -93,7 +118,9 @@ interface Target {
 	start: number;
 	end: number;
 	element: RewriteElement;
-	back: (html: string) => string;
+	local: LocalMarks;
+	held: readonly HeldPart[] | null;
+	outer: string | null;
 }
 
 interface Rendered {
@@ -122,19 +149,62 @@ function sheet_tag(s: RewriteSheet): string {
 		: `<style ${attrs}>${css_text(s.css)}</style>`;
 }
 
-const SHEET_ATTR_NAME = /^[a-zA-Z_][\w.:-]*$/;
-const SHEET_ATTR_DENY = /^(on|og-|ogygia-|data-og-|data-ogygia-|shadowroot|xmlns)|^is$/;
 const SHEET_INVALID = 'a sheet needs a key, its css, and a scope of page or shadow';
+const USED_BY_INVALID = "a sheet's usedBy is a tag name, a .class or '*', or a list of them";
+const SHEET_KEY_SPACE =
+	"a sheet's key has no HTML whitespace (space, tab, line feed, form feed, carriage return): og-shadow lists keys split by it";
+const USED_BY_CLASS = /^\.[^\t\n\f\r .]+$/;
+const NAME_CHARS: readonly (readonly [number, number])[] = [
+	[0x2d, 0x2e],
+	[0x30, 0x39],
+	[0x41, 0x5a],
+	[0x5f, 0x5f],
+	[0x61, 0x7a],
+	[0xb7, 0xb7],
+	[0xc0, 0xd6],
+	[0xd8, 0xf6],
+	[0xf8, 0x37d],
+	[0x37f, 0x1fff],
+	[0x200c, 0x200d],
+	[0x203f, 0x2040],
+	[0x2070, 0x218f],
+	[0x2c00, 0x2fef],
+	[0x3001, 0xd7ff],
+	[0xf900, 0xfdcf],
+	[0xfdf0, 0xfffd],
+	[0x10000, 0xeffff]
+];
+
+function name_char(c: number): boolean {
+	for (const [from, to] of NAME_CHARS) if (c >= from && c <= to) return true;
+	return false;
+}
+
+function used_by_entry(e: string): boolean {
+	if (e === '*') return true;
+	if (e.startsWith('.')) return USED_BY_CLASS.test(e);
+	const first = e.charCodeAt(0) | 32;
+	if (first < 97 || first > 122) return false;
+	for (const ch of e.slice(1)) if (!name_char(ch.codePointAt(0) ?? 0)) return false;
+	return true;
+}
+
+function used_by_error(used: unknown): string | null {
+	if (used === undefined) return null;
+	const list = typeof used === 'string' ? [used] : used;
+	if (!Array.isArray(list)) return USED_BY_INVALID;
+	for (const e of list as unknown[])
+		if (typeof e !== 'string' || !used_by_entry(e)) return USED_BY_INVALID;
+	return null;
+}
 
 function sheet_attrs_error(attrs: unknown): string | null {
 	if (attrs === undefined) return null;
 	if (typeof attrs !== 'object' || attrs === null || Array.isArray(attrs))
 		return "a sheet's attrs is an object of attribute names to string values";
 	for (const name of Object.keys(attrs)) {
-		if (!SHEET_ATTR_NAME.test(name))
-			return `a sheet's attribute name ${JSON.stringify(name)} is not a plain attribute name`;
-		if (SHEET_ATTR_DENY.test(name.toLowerCase()))
-			return `a sheet cannot carry the attribute ${JSON.stringify(name)}: ogygia's marks, handlers and what changes the tag are refused`;
+		const refused = refused_attr(name, 'a sheet');
+		if (refused) return refused;
 		if (typeof (attrs as Record<string, unknown>)[name] !== 'string')
 			return `a sheet's attribute ${JSON.stringify(name)} needs a string value`;
 	}
@@ -155,7 +225,8 @@ function valid_sheets(v: unknown): readonly RewriteSheet[] | null | string {
 			(o.scope !== 'page' && o.scope !== 'shadow')
 		)
 			return SHEET_INVALID;
-		const bad = sheet_attrs_error(o.attrs);
+		if (HTML_SPACE.test(o.key)) return SHEET_KEY_SPACE;
+		const bad = sheet_attrs_error(o.attrs) ?? used_by_error(o.usedBy);
 		if (bad) return bad;
 	}
 	return v as RewriteSheet[];
@@ -187,6 +258,8 @@ class Response {
 	readonly scan: ScanState = scan_state(false);
 	readonly cancel: AbortController | null;
 	readonly signal: AbortSignal;
+	readonly names = new Ids();
+	readonly used: UsedSheet[] = [];
 	ids = 0;
 	restorer = false;
 	head_open = true;
@@ -194,6 +267,7 @@ class Response {
 	first_load = false;
 	buffer: string[] | null = null;
 	waiting = '';
+	outside = '';
 
 	constructor(steps: readonly Step[], event: RequestEvent, opts: PassOptions) {
 		this.steps = steps;
@@ -223,13 +297,43 @@ class Response {
 		if (f.code === 'rewrite_element_failed')
 			warn('rewrite_element_failed', { name: f.name, error: f.error });
 		else if (f.code === 'rewrite_marks_lost') warn('rewrite_marks_lost', { name: f.name });
+		else if (f.code === 'rewrite_held_lost')
+			warn('rewrite_held_lost', { name: f.name, error: f.error });
 		else if (this.dev) warn('rewrite_element_split', { name: f.name });
 	}
 
-	ctx(kind: RewriteKind, csr: boolean): RewriteContext {
+	ctx(kind: RewriteKind, csr: boolean, answer: boolean): RewriteContext {
 		const event = this.event;
-		return { kind, csr, url: event.url, event, signal: this.signal };
+		const names = this.names;
+		const prefixed = answer || kind === 'region';
+		return {
+			kind,
+			csr,
+			url: event.url,
+			event,
+			signal: this.signal,
+			id: () => names.next(prefixed)
+		};
 	}
+}
+
+/** `RewriteContext.id()` for one response: `"1"`, `"2"`, … in a document, and in a region answer
+ *  or a page the router fetches (`prefixed`) the same behind a random prefix of the answer's own,
+ *  so ids from several answers (from several servers) never meet in one page. */
+export class Ids {
+	#n = 0;
+	#prefix: string | null = null;
+
+	next(prefixed: boolean): string {
+		const n = ++this.#n;
+		return prefixed ? `${(this.#prefix ??= answer_prefix())}-${n}` : String(n);
+	}
+}
+
+const PREFIX_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
+
+function answer_prefix(): string {
+	return Array.from(random.bytes(7), (b, i) => PREFIX_CHARS[b % (i === 0 ? 26 : 36)]).join('');
 }
 
 function after_cancel(signal: AbortSignal, what: string): void {
@@ -279,26 +383,37 @@ function cancelled(res: Response): boolean {
 	return res.signal.aborted;
 }
 
+class IdUse {
+	took = false;
+	readonly ctx: RewriteContext;
+
+	constructor(ctx: RewriteContext) {
+		this.ctx = { ...ctx, id: () => ((this.took = true), ctx.id()) };
+	}
+}
+
 async function render_targets(
 	render: ElementRewrite['render'],
 	targets: readonly Target[],
 	ctx: RewriteContext,
-	res: Response
+	res: Response,
+	apart = false
 ): Promise<(Rendered | null)[]> {
 	const unique: RewriteElement[] = [];
 	const index = new Map<string, number>();
 	const slot: number[] = [];
 	for (const t of targets) {
-		let i = index.get(t.element.html);
+		let i = apart ? undefined : index.get(t.element.html);
 		if (i === undefined) {
 			index.set(t.element.html, (i = unique.length));
 			unique.push(t.element);
 		}
 		slot.push(i);
 	}
+	const batch = new IdUse(ctx);
 	let results: readonly unknown[] | null = null;
 	try {
-		const c = counted(await call_render(render, unique, ctx), unique.length);
+		const c = counted(await call_render(render, unique, batch.ctx), unique.length);
 		if (c.ok) results = c.results;
 		// oxlint-disable-next-line ogygia/no-silent-failures -- a failed batch is retried one element at a time below, and each element that still fails is said with its code
 	} catch {
@@ -306,21 +421,46 @@ async function render_targets(
 	}
 	if (cancelled(res)) return targets.map(() => null);
 	const outcome: (Rendered | Failure)[] = [];
+	const took: boolean[] = unique.map(() => batch.took);
 	if (results === null) {
-		const each = await Promise.all(unique.map((el) => render_one(render, el, ctx, res)));
+		const uses = unique.map(() => new IdUse(ctx));
+		const each = await Promise.all(unique.map((el, i) => render_one(render, el, uses[i].ctx, res)));
 		if (cancelled(res)) return targets.map(() => null);
 		for (let i = 0; i < unique.length; i++) {
 			const e = each[i];
+			took[i] = uses[i].took;
 			outcome[i] = e.ok
 				? judge(unique[i], e.results[0])
 				: { ok: false, code: 'rewrite_element_failed', name: unique[i].name, error: e.error };
 		}
 	} else for (let i = 0; i < unique.length; i++) outcome[i] = judge(unique[i], results[i]);
 	for (const o of outcome) if (!o.ok) res.failed(o);
-	return slot.map((i) => {
+	const out = slot.map((i) => {
 		const o = outcome[i];
 		return o.ok ? o : null;
 	});
+	const again = repeats_with_ids(slot, took);
+	if (!again.length) return out;
+	const own = await render_targets(
+		render,
+		again.map((t) => targets[t]),
+		ctx,
+		res,
+		true
+	);
+	for (let k = 0; k < again.length; k++) out[again[k]] = own[k];
+	return out;
+}
+
+function repeats_with_ids(slot: readonly number[], took: readonly boolean[]): number[] {
+	const seen = new Set<number>();
+	const again: number[] = [];
+	for (let t = 0; t < slot.length; t++) {
+		const i = slot[t];
+		if (!seen.has(i)) seen.add(i);
+		else if (took[i]) again.push(t);
+	}
+	return again;
 }
 
 function judge(el: RewriteElement, out: unknown): Rendered | Failure {
@@ -360,7 +500,7 @@ function outer_mark(html: string): { html: string; attr: string } | null {
 	const a = root_attr(html, 'og-c');
 	if (a === null) return null;
 	let from = a.start;
-	while (from > 0 && /\s/.test(html[from - 1])) from--;
+	while (from > 0 && HTML_SPACE.test(html[from - 1])) from--;
 	return {
 		html: `${html.slice(0, from)}${html.slice(a.end)}`,
 		attr: ` ${html.slice(a.start, a.end)}`
@@ -382,9 +522,10 @@ async function run_steps(
 	res: Response,
 	ctx: RewriteContext,
 	whole: { kind: RewriteKind; csr: boolean } | null
-): Promise<void> {
+): Promise<RewriteSheet[]> {
+	const order: RewriteSheet[] = [];
 	for (const step of res.steps) {
-		if (cancelled(res)) return;
+		if (cancelled(res)) return order;
 		if (step.page) {
 			for (const u of units) await run_page(step.page, u, ctx, res);
 			continue;
@@ -395,28 +536,57 @@ async function run_steps(
 			for (const span of scan(unit.cur, step.match, state, whole?.csr ?? false).spans) {
 				const raw = unit.cur.slice(span.start, span.end);
 				const outer = outer_mark(raw);
-				const local = new LocalMarks(outer ? outer.html : raw);
+				const bare = outer ? outer.html : raw;
+				const held = step.hold || step.content ? hold_out(bare, step.hold, step.content) : null;
+				const local = new LocalMarks(held ? held.html : bare);
 				targets.push({
 					unit,
 					start: span.start,
 					end: span.end,
-					back: outer ? (h) => with_outer_mark(local.back(h), outer.attr) : (h) => local.back(h),
+					local,
+					held: held ? held.parts : null,
+					outer: outer ? outer.attr : null,
 					element: { name: span.name, html: local.html, restored: starts_restored(local.html) }
 				});
 			}
 		}
 		if (!targets.length) continue;
 		const out = await render_targets(step.render, targets, ctx, res);
+		const declared = new Map<Unit, RewriteSheet[]>();
 		for (let t = targets.length - 1; t >= 0; t--) {
 			const r = out[t];
 			if (!r || (r.html === targets[t].element.html && !r.sheets?.length)) continue;
-			const { unit, start, end, back } = targets[t];
-			if (RULES) after_cancel(ctx.signal, `<${targets[t].element.name}>'s render was written`);
-			unit.cur = unit.cur.slice(0, start) + back(r.html) + unit.cur.slice(end);
+			const { unit, start, end, local, held, outer, element } = targets[t];
+			let html = local.back(r.html);
+			if (held) {
+				const put = hold_in(html, held);
+				if (!put.ok) {
+					res.failed({
+						ok: false,
+						code: put.lost ? 'rewrite_held_lost' : 'rewrite_element_failed',
+						name: element.name,
+						error: put.error
+					});
+					continue;
+				}
+				html = put.html;
+			}
+			if (outer !== null) html = with_outer_mark(html, outer);
+			if (RULES) after_cancel(ctx.signal, `<${element.name}>'s render was written`);
+			unit.cur = unit.cur.slice(0, start) + html + unit.cur.slice(end);
 			unit.changed = true;
-			if (r.sheets?.length) (unit.sheets ??= []).unshift(...r.sheets);
+			if (r.sheets?.length) {
+				const step_sheets = declared.get(unit);
+				if (step_sheets) step_sheets.unshift(...r.sheets);
+				else declared.set(unit, [...r.sheets]);
+			}
+		}
+		for (const unit of units) {
+			const sheets = declared.get(unit);
+			if (sheets) order.push(...sheets);
 		}
 	}
+	return order;
 }
 
 async function run_page(
@@ -448,15 +618,37 @@ function page_failed(res: Response, ctx: RewriteContext, error: string, thrown: 
 	console.error(e, thrown ?? '');
 }
 
-function sheets_for(unit: Unit, res: Response, head: string[] | null): string {
-	if (!unit.sheets) return '';
-	let inline = '';
-	for (const s of unit.sheets) {
-		if (res.sent.has(s.key)) continue;
-		res.sent.add(s.key);
-		if (head && res.head_open) head.push(sheet_tag(s));
-		else inline += sheet_tag(s);
+function choose_sheets(order: readonly RewriteSheet[], res: Response): RewriteSheet[] {
+	const chosen: RewriteSheet[] = [];
+	for (const sheet of order) {
+		if (res.sent.has(sheet.key)) continue;
+		res.sent.add(sheet.key);
+		chosen.push(sheet);
+		if (sheet.usedBy !== undefined) res.used.push(used_sheet(sheet));
 	}
+	return chosen;
+}
+
+function used_sheet(s: RewriteSheet): UsedSheet {
+	const tags = new Set<string>();
+	const classes = new Set<string>();
+	let all = false;
+	for (const e of typeof s.usedBy === 'string' ? [s.usedBy] : s.usedBy!)
+		if (e === '*') all = true;
+		else if (e.startsWith('.')) classes.add(e.slice(1));
+		else tags.add(ascii_lower(e));
+	return { key: s.key, all, tags, classes };
+}
+
+function named_sheets(html: string, res: Response): string {
+	return res.used.length ? with_used_sheets(html, res.used) : html;
+}
+
+function sheet_tags(chosen: readonly RewriteSheet[], head: string[] | null): string {
+	let inline = '';
+	for (const s of chosen)
+		if (head) head.push(sheet_tag(s));
+		else inline += sheet_tag(s);
 	return inline;
 }
 
@@ -480,7 +672,7 @@ function settle_unit(unit: Unit, res: Response, all: boolean, span: Span): UnitO
 			check: null,
 			first_load: false
 		};
-	const s = settle(unit.cur, record, { dev: res.dev, context: span.context });
+	const s = settle(named_sheets(unit.cur, res), record, { dev: res.dev, context: span.context });
 	const offset = res.ids;
 	res.ids += record.hosts.size;
 	const html = offset === 0 ? s.html : remap(s.html, (id) => id + offset);
@@ -507,7 +699,13 @@ async function rewrite_chunk(
 	page: { csr: boolean; answer: boolean; body: boolean }
 ): Promise<Out | null> {
 	if (cancelled(res)) return null;
-	const scanned = scan(html, res.any!, res.scan, page.csr, res.waiting !== '');
+	const scanned = scan(
+		html,
+		res.any!,
+		res.scan,
+		page.csr,
+		res.waiting !== '' || res.outside !== ''
+	);
 	if (scanned.split)
 		res.failed({
 			ok: false,
@@ -516,8 +714,10 @@ async function rewrite_chunk(
 			error: 'it did not close before its chunk ended'
 		});
 	if (!scanned.spans.length) {
-		if (res.waiting === '') return null;
-		const tail: string[] = [html];
+		if (res.waiting === '' && res.outside === '') return null;
+		const outside = new Outside(res, scanned);
+		const tail: string[] = [];
+		outside.write(html, 0, html.length, tail);
 		const body = place(res, '', scanned.safe, page.body, tail);
 		return { html: tail.join(''), head: '', body };
 	}
@@ -529,71 +729,155 @@ async function rewrite_chunk(
 			el,
 			cur: marked ? marked.html : el,
 			record: marked ? marked.record : null,
-			sheets: null,
 			changed: false
 		};
 	});
-	await run_steps(units, res, res.ctx('document', page.csr), null);
-	const head: string[] = [];
-	const out: string[] = [];
-	let pos = 0;
+	const chosen = choose_sheets(
+		await run_steps(units, res, res.ctx('document', page.csr, page.answer), null),
+		res
+	);
+	const settled = units.map((unit, i) => settle_unit(unit, res, all, scanned.spans[i]));
 	let restored = 0;
 	let stand_ins = 0;
 	let full = false;
 	let check: Record<string, string> | null = null;
 	let first_load = false;
-	let meta_at = -1;
-	let style_at = -1;
-	for (let i = 0; i < units.length; i++) {
-		const span = scanned.spans[i];
-		const s = settle_unit(units[i], res, all, span);
-		out.push(html.slice(pos, span.start));
-		const slot = out.push('', '') - 2;
-		if (style_at === -1 && s.stand_ins) style_at = slot;
-		if (meta_at === -1 && s.first_load) meta_at = slot + 1;
-		if (units[i].changed) out.push(sheets_for(units[i], res, head));
-		out.push(s.html);
-		pos = span.end;
+	for (const s of settled) {
 		restored += s.restored;
 		stand_ins += s.stand_ins;
 		full ||= s.full;
 		first_load ||= s.first_load;
 		if (s.check) Object.assign((check ??= {}), s.check);
 	}
-	out.push(html.slice(pos));
-	if (stand_ins && !res.stand_ins) {
-		res.stand_ins = true;
-		const style = `<style ${OG_STAND_INS}>${STAND_IN_CSS}</style>`;
-		if (res.head_open) head.push(style);
-		else out[style_at] = style;
+	const head: string[] = [];
+	const sheets = sheet_tags(chosen, res.head_open ? head : null);
+	const outside = new Outside(res, scanned);
+	const style = stand_ins && !res.stand_ins ? `<style ${OG_STAND_INS}>${STAND_IN_CSS}</style>` : '';
+	const meta = first_load && !res.first_load ? FIRST_LOAD : '';
+	res.stand_ins ||= style !== '';
+	res.first_load ||= meta !== '';
+	if (res.head_open) head.push(style, meta);
+	else {
+		outside.add(
+			style,
+			settled.findIndex((s) => s.stand_ins > 0)
+		);
+		outside.add(
+			meta,
+			settled.findIndex((s) => s.first_load)
+		);
+		outside.add(
+			sheets,
+			units.findIndex((u) => u.changed)
+		);
 	}
-	if (first_load && !res.first_load) {
-		res.first_load = true;
-		if (res.head_open) head.push(FIRST_LOAD);
-		else out[meta_at] = FIRST_LOAD;
+	const out: string[] = [];
+	let pos = 0;
+	for (let i = 0; i < units.length; i++) {
+		const span = scanned.spans[i];
+		outside.write(html, pos, span.start, out);
+		out.push(settled[i].html);
+		pos = span.end;
 	}
+	outside.write(html, pos, html.length, out);
 	const script =
-		restored || stand_ins ? (check ? check_script(check) : '') + restore_script(res, full) : '';
+		restored || stand_ins
+			? (check ? check_script(check) : '') + restore_script(res, full, restored)
+			: '';
 	const body = place(res, script, scanned.safe, page.body, out);
 	return { html: out.join(''), head: head.join(''), body };
+}
+
+/** @internal What a chunk writes outside every template: sheets, the stand-in style, the meta. */
+export class Outside {
+	readonly #res: { outside: string };
+	readonly #spans: readonly Span[];
+	readonly #frees: readonly number[];
+	readonly #puts: { at: number; text: string }[] = [];
+	#written = 0;
+
+	constructor(res: { outside: string }, scanned: Scanned) {
+		this.#res = res;
+		this.#spans = scanned.spans;
+		this.#frees = scanned.frees;
+		if (res.outside === '') return;
+		const waiting = res.outside;
+		res.outside = '';
+		this.#put(this.#frees.length ? this.#frees[0] : -1, waiting);
+	}
+
+	add(text: string, index: number): void {
+		if (text === '') return;
+		if (index === -1) {
+			if (RULES) warn('rule_rewrite_outside_unplaced', { text: text.slice(0, 60) });
+			return;
+		}
+		const span = this.#spans[index];
+		if (!span.template) return this.#put(span.start, text);
+		let at = -1;
+		for (const f of this.#frees)
+			if (f >= span.end) {
+				at = f;
+				break;
+			}
+		this.#put(at, text);
+	}
+
+	#put(at: number, text: string): void {
+		if (at === -1) {
+			this.#res.outside += text;
+			return;
+		}
+		let i = this.#puts.length;
+		while (i > 0 && this.#puts[i - 1].at > at) i--;
+		this.#puts.splice(i, 0, { at, text });
+	}
+
+	write(html: string, from: number, to: number, out: string[]): void {
+		let pos = from;
+		for (const p of this.#puts)
+			if (p.at >= from && p.at <= to) {
+				out.push(html.slice(pos, p.at), p.text);
+				pos = p.at;
+				this.#written++;
+			}
+		out.push(html.slice(pos, to));
+		if (RULES && to === html.length && this.#written !== this.#puts.length) {
+			let text = '';
+			for (const p of this.#puts) text += p.text;
+			warn('rule_rewrite_outside_unplaced', { text: text.slice(0, 60) });
+		}
+	}
+}
+
+function left_at_end(res: Response): string {
+	const left = `${res.outside}${res.waiting}`;
+	res.outside = '';
+	res.waiting = '';
+	return left;
 }
 
 function place(res: Response, script: string, safe: boolean, body: boolean, out: string[]): string {
 	const all = `${res.waiting}${script}`;
 	res.waiting = '';
 	if (!all) return '';
-	if (body) return all;
-	if (safe) out.push(all);
-	else res.waiting = all;
+	if (!body && !safe) {
+		res.waiting = all;
+		return '';
+	}
+	const now = `${res.outside}${all}`;
+	res.outside = '';
+	if (body) return now;
+	out.push(now);
 	return '';
 }
 
-function restore_script(res: Response, full: boolean): string {
+function restore_script(res: Response, full: boolean, hosts: number): string {
 	if (!res.restorer) {
 		res.restorer = true;
 		return RESTORER_SCRIPT;
 	}
-	return full ? RESTORE_CALL_FULL : RESTORE_CALL;
+	return full ? RESTORE_CALL_FULL : restore_call(hosts);
 }
 
 async function rewrite_whole(
@@ -608,16 +892,16 @@ async function rewrite_whole(
 		el: html,
 		cur: marked ? marked.html : html,
 		record: marked ? marked.record : null,
-		sheets: null,
 		changed: false
 	};
-	await run_steps([unit], res, res.ctx(kind, csr), { kind, csr });
+	const order = await run_steps([unit], res, res.ctx(kind, csr, answer), { kind, csr });
 	if (!unit.changed) return { html, head: '', body: '' };
+	const chosen = choose_sheets(order, res);
 	const region = kind === 'region';
 	const head: string[] = [];
-	const lead = sheets_for(unit, res, region ? null : head);
+	const lead = sheet_tags(chosen, region || !res.head_open ? null : head);
 	if (!marked) return { html: lead + unit.cur, head: head.join(''), body: '' };
-	const s = settle(unit.cur, marked.record, { dev: res.dev });
+	const s = settle(named_sheets(unit.cur, res), marked.record, { dev: res.dev });
 	if (region)
 		return { html: lead + s.html + (s.check ? check_script(s.check) : ''), head: '', body: '' };
 	head.push(...s.head);
@@ -674,8 +958,7 @@ export function rewrite_pass(
 				const b = html.slice(mid);
 				const second = (await rewrite_chunk(b, res, page)) ?? { html: b, head: '', body: '' };
 				if (page.head) res.head_open = false;
-				const waiting = page.done ? res.waiting : '';
-				if (waiting) res.waiting = '';
+				const waiting = page.done ? left_at_end(res) : '';
 				return {
 					html: `${first.html}${second.html}${waiting}`,
 					head: `${first.head}${second.head}`,
@@ -688,9 +971,8 @@ export function rewrite_pass(
 				body: ''
 			};
 			if (page.head) res.head_open = false;
-			const waiting = page.done ? res.waiting : '';
+			const waiting = page.done ? left_at_end(res) : '';
 			if (!waiting) return out;
-			res.waiting = '';
 			return { ...out, html: `${out.html}${waiting}` };
 		},
 		async region(html) {

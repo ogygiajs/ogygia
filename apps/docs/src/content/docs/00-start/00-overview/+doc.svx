@@ -144,7 +144,6 @@ The docs have one section per package. The switcher at the top of the sidebar mo
 - [Federation](/docs/federation/overview): another team's app rendered into your pages, as [remote regions](/docs/federation/remote-regions) or a [mounted app](/docs/federation/mounts), over [signed calls](/docs/federation/keys), with [cross-app thaw](/docs/federation/thaw) for stored pages.
 - [Devtools](/docs/devtools/overview): the in-page [dock](/docs/devtools/dock/overview) and the [SSR profiler](/docs/devtools/profiler/overview). [Testing](/docs/testing/overview) turns the same measurements into test checks and [CI reports](/docs/testing/ci).
 - Build helpers: [Datashake](/docs/datashake/overview) ships only the `page.data` keys islands read, and Postrender needs it; [Bake](/docs/bake/overview) runs a function at build time and ships its result, [Barrels](/docs/barrels/overview) rewrites barrel imports to the files they name, and [Jumpstart](/docs/jumpstart/overview) builds the server into a few files for a fast cold start.
-- [CLI](/docs/cli/overview): `npx ogygia init`, the AI skill and MCP server, perf budgets and federation keys.
 - [Core](/docs/core/overview): the shared base for plugin authors. [tsdown plugin](/docs/tsdown-plugin-svelte/overview) ships Svelte libraries from a tsdown build.
 
 **Reference**:

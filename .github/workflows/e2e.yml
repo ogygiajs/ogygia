@@ -30,9 +30,12 @@ env:
   TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY }}
   TURBO_REMOTE_CACHE_READ_ONLY: ${{ github.event_name != 'push' }}
 
-# A new push to a PR cancels that PR's older runs (main, schedules and manual runs never are)
+# A new push to a PR cancels that PR's older runs (main, schedules and manual runs never are).
+# Each push to main is its own group: one group holds a single waiting run, so a newer push would
+# cancel the older one still waiting, and a release commit would be left with no e2e results for
+# its tests report.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.sha) || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # read-only by default; a job that needs more says so
@@ -158,6 +161,10 @@ jobs:
       - name: No NUL byte in source
         run: node internal/checks/nul-bytes.ts
 
+      # one changeset per change: one plain sentence of at most 40 words (internal/checks/changeset-length.ts)
+      - name: Changesets are short
+        run: node internal/checks/changeset-length.ts
+
       - name: CI scripts' own tests
         run: pnpm run ci:test
 
@@ -165,6 +172,15 @@ jobs:
       # by a named real test, or dead and filed (internal/sim/steps.json): a new step in no bucket fails
       - name: Every machine step accounted for
         run: node internal/sim/src/steps.ts
+
+      # the TLA+ models at their small sizes: every design holds (no stuck state, every liveness
+      # property under its stated fairness) and every planted bug is caught (internal/notes/FORMAL.md);
+      # a few seconds, no Java. The counterexamples it writes must be the ones committed.
+      - name: Formal models
+        run: |
+          pnpm run formal
+          git add --intent-to-add internal/formal/traces
+          git diff --exit-code -- internal/formal/traces
 
       # every place in the packages' runtime and server source that can fail is fired by a buggify
       # point or a sim fault, covered by a named test, or impossible by a named rule or type
@@ -177,7 +193,7 @@ jobs:
       - name: Plan
         id: plan
         run: |
-          pnpm exec turbo run check --filter=./packages/* --filter=./packages/*/e2e/* --filter=./apps/* --filter=./internal/compiler-dst --dry=json > turbo-plan.json
+          pnpm exec turbo run check --filter=./packages/* --filter=./packages/*/e2e/* --filter=./apps/* --filter=./internal/compiler-dst --filter=./internal/perf --dry=json > turbo-plan.json
           node -e '
             const plan = JSON.parse(require("fs").readFileSync("turbo-plan.json", "utf8"));
             const checks = (plan.tasks ?? []).filter((t) => t.task === "check" && t.command !== "<NONEXISTENT>");

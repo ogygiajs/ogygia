@@ -2,6 +2,7 @@ import { clock } from '@ogygia/machine';
 import type { HoleRefusal } from '../contract/runtime-hooks.ts';
 import { entry_location } from './entry-locations.ts';
 import { lru } from '@ogygia/machine';
+import { batchable, CLOCK_SKEW_SEC } from '../batches.ts';
 
 /** Hoisted (hot paths — connectedCallback/hydrate run per region); shared with core's
  *  foreign-origin checks. */
@@ -9,7 +10,15 @@ export const ABSOLUTE_URL_SCHEME: RegExp = /^[a-z][a-z0-9+.-]*:/i;
 
 export { is_allowed_region_endpoint, is_same_origin_response } from './html-sink.ts';
 
-const CLOCK_SKEW_SEC = 300;
+function exp_of(endpoint: string, page_origin: string): number {
+	try {
+		const exp = Number(new URL(endpoint, page_origin).searchParams.get('exp'));
+		return Number.isFinite(exp) && exp > 0 ? exp : 0;
+		// oxlint-disable-next-line ogygia/no-silent-failures -- an address that does not parse has no `exp` to be past
+	} catch {
+		return 0;
+	}
+}
 
 /**
  * Has this hole's capability (probably) EXPIRED — worth one retry with `&renew=1` after a 403? Its
@@ -22,13 +31,32 @@ export function capability_expired(
 	now_ms: number = clock.wall(),
 	page_origin: string = location.origin
 ): boolean {
-	try {
-		const exp = Number(new URL(endpoint, page_origin).searchParams.get('exp'));
-		return Number.isFinite(exp) && exp > 0 && exp <= now_ms / 1000 + CLOCK_SKEW_SEC;
-		// oxlint-disable-next-line ogygia/no-silent-failures -- an address that does not parse has no `exp` to be past
-	} catch {
-		return false;
-	}
+	const exp = exp_of(endpoint, page_origin);
+	return exp > 0 && exp <= now_ms / 1000 + CLOCK_SKEW_SEC;
+}
+
+/**
+ * Has this hole's capability expired by more than any clock could be off ({@link CLOCK_SKEW_SEC})?
+ * Then the server refuses it for sure, and the hole asks for its renewal at once
+ * (./hole-fetch.ts `fetch_hole`, #2371). One that only may have expired asks as it is first: the
+ * server refuses to renew a capability that has not expired.
+ */
+export function capability_gone(
+	endpoint: string,
+	now_ms: number = clock.wall(),
+	page_origin: string = location.origin
+): boolean {
+	const exp = exp_of(endpoint, page_origin);
+	return exp > 0 && exp < now_ms / 1000 - CLOCK_SKEW_SEC;
+}
+
+/**
+ * Can a page's hole ride a batch (./frame-nav.ts `join_batch`)? Only one that may ride any batch
+ * (../batches.ts `batchable`), and not one whose capability expired by this browser's clock (it
+ * renews on its own; the head's early start makes the same check, ../early-holes.ts).
+ */
+export function joins_batch(endpoint: string): boolean {
+	return batchable(endpoint) && !capability_expired(endpoint);
 }
 
 /** The renewal request for an expired capability `endpoint` (the handle re-signs it, anonymous

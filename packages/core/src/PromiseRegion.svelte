@@ -26,7 +26,7 @@
 				},
 				(error) => {
 					settled = { failed: { error } };
-					// @why Svelte rethrows an effect's error out of flushSync when no boundary holds it, so it rejects this promise as async mode's await does (test: test/browser/_held-promise-fails.ts › a held region whose promise rejects with no boundary: the page gets its own error as an unhandled rejection, once)
+					// @why Svelte rethrows an effect's error out of flushSync when no boundary holds it, so the page hears it as this promise's unhandled rejection (test: test/browser/_held-promise-fails.ts › a held region whose promise rejects with no boundary: the page gets its own error, once)
 					flushSync();
 				}
 			);

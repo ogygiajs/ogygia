@@ -97,8 +97,7 @@ function declared_types(): Set<string> {
 const WALKERS = [
 	'packages/compiler/src',
 	'packages/barrels/src',
-	'packages/tsdown-plugin-svelte/src',
-	'packages/cli/src'
+	'packages/tsdown-plugin-svelte/src'
 ];
 const ROOT = path.resolve(import.meta.dirname, '../../../..');
 

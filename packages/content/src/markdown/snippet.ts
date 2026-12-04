@@ -1,9 +1,17 @@
-import { configure_shiki, fence_config_key, render_code_region } from './shiki.ts';
+import {
+	configure_shiki,
+	fence_config_key,
+	render_code_region,
+	type ResolvedShiki
+} from './shiki.ts';
 import { default_pipeline, type CodePipeline } from './code-render.ts';
 import type { MarkdownOptions } from './index.ts';
 import type { SerializedRegion } from '../region-store.ts';
 
-function code_env(options: MarkdownOptions | null | undefined) {
+/** What rendering a snippet needs from a markdown config: built once per config by its owner. */
+export type CodeEnv = { cfg: ResolvedShiki; pipe: CodePipeline; config_key: string[] };
+
+export function code_env(options: MarkdownOptions | null | undefined): CodeEnv {
 	const { code, ...shiki_opts } = options ?? {};
 	const cfg = configure_shiki({
 		...shiki_opts,
@@ -26,8 +34,9 @@ export async function render_snippet(
 	options: MarkdownOptions | null | undefined,
 	source: string,
 	lang: string,
-	meta?: string
+	meta?: string,
+	env: CodeEnv = code_env(options)
 ): Promise<SerializedRegion> {
-	const { cfg, pipe, config_key } = code_env(options);
+	const { cfg, pipe, config_key } = env;
 	return render_code_region(cfg, pipe, config_key, source, lang, meta ?? '');
 }

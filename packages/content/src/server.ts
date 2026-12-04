@@ -1,4 +1,5 @@
 import { prerender, query } from '$app/server';
+import type { RemoteLiveQueryFunction } from '@sveltejs/kit';
 import type { ContentRef, Entry } from './index.ts';
 import { Collection, COLLECTION } from './collection-base.ts';
 import { OgygiaError } from './messages/runtime.ts';
@@ -34,9 +35,14 @@ export interface WithRemotes<T extends Record<string, unknown>> {
 	 *  Kit-`dynamic` unless `dynamic: false`. */
 	list<Out = { id: string; data: T }>(options?: RefsOptions<T, Out>): ListRemote<Out>;
 	live: {
-		list<Out = { id: string; data: T }>(options?: LiveRefsOptions<T, Out>): ListRemote<Out>;
+		/** A live remote over the corpus refs: Kit's live query, whose `current` is the latest list. */
+		list<Out = { id: string; data: T }>(
+			options?: LiveRefsOptions<T, Out>
+		): RemoteLiveQueryFunction<void, Out[]>;
 		/** A live remote for one id; a missing or filtered-out id answers `notFound` (default `null`). */
-		get<Out = { id: string; data: T } | null>(options?: LiveGetOptions<T, Out>): GetRemote<Out>;
+		get<Out = { id: string; data: T } | null>(
+			options?: LiveGetOptions<T, Out>
+		): RemoteLiveQueryFunction<string, Out>;
 	};
 }
 
@@ -101,7 +107,9 @@ export function withRemotes<T extends Record<string, unknown> = Record<string, u
 		},
 
 		live: {
-			list<Out = { id: string; data: T }>(options: LiveRefsOptions<T, Out> = {}): ListRemote<Out> {
+			list<Out = { id: string; data: T }>(
+				options: LiveRefsOptions<T, Out> = {}
+			): RemoteLiveQueryFunction<void, Out[]> {
 				const filter = c.compose(options.filter);
 				const map = options.map ?? ((e: ContentRef<T>) => ({ id: e.id, data: e.data }) as Out);
 				const project = async (rows: ContentRef<T>[]) =>
@@ -113,12 +121,12 @@ export function withRemotes<T extends Record<string, unknown> = Record<string, u
 					const sent = c.version();
 					yield await project(c.snapshot());
 					for await (const _ of c.watchChanges(sent)) yield await project(c.snapshot());
-				}) as unknown as ListRemote<Out>;
+				}) as unknown as RemoteLiveQueryFunction<void, Out[]>;
 			},
 
 			get<Out = { id: string; data: T } | null>(
 				options: LiveGetOptions<T, Out> = {}
-			): GetRemote<Out> {
+			): RemoteLiveQueryFunction<string, Out> {
 				const filter = c.compose(options.filter);
 				const notFound = ('notFound' in options ? options.notFound : null) as Out;
 				const map = options.map ?? ((e: ContentRef<T>) => ({ id: e.id, data: e.data }) as Out);
@@ -133,7 +141,7 @@ export function withRemotes<T extends Record<string, unknown> = Record<string, u
 					const sent = c.version();
 					yield await project(id as string);
 					for await (const _ of c.watchChanges(sent)) yield await project(id as string);
-				}) as unknown as GetRemote<Out>;
+				}) as unknown as RemoteLiveQueryFunction<string, Out>;
 			}
 		}
 	};

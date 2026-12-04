@@ -1,5 +1,6 @@
-import * as life from '@ogygia/machine';
+import { rootLife } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
+import type { PageRetries } from './hole-retries.ts';
 import { note_visit } from './rules.ts';
 
 /**
@@ -25,11 +26,14 @@ export type PageVisit = {
 	readonly seeded: { page: boolean; remote: boolean };
 	/** Kit hydrates this page (kit-boot.ts): asked once, on first need. */
 	kit_page: boolean | undefined;
+	/** The retries this page's holes share, made by its first hole ask (./core.ts
+	 *  `retries_of`): a page with no holes carries none. */
+	retries?: PageRetries;
 };
 
 function page_visit(): PageVisit {
 	const visit: PageVisit = {
-		scope: life.rootLife(),
+		scope: rootLife(),
 		facts: [],
 		seeded: { page: false, remote: false },
 		kit_page: undefined
@@ -56,6 +60,9 @@ export class RuntimeSession {
 	}
 
 	#visit: PageVisit = page_visit();
+	/** The visit of the page the document loaded with: the page its streamed values are (a router
+	 *  navigation's page never streams, ../page-defer.ts). Closed once a navigation swaps it out. */
+	readonly document_visit: PageVisit = this.#visit;
 	/** The visit of the page on screen (see {@link PageVisit}). */
 	get visit(): PageVisit {
 		return this.#visit;

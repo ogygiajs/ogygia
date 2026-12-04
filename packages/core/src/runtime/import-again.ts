@@ -23,12 +23,12 @@
  * imports nothing of the boot (only `@ogygia/machine`, which the boot runs on); the boot hands it
  * its message (`on_reload_needed`).
  */
-import { buggify, noop, registry, say, STALE } from '@ogygia/machine';
+import { buggify, net, noop, registry, say, STALE } from '@ogygia/machine';
 import { plainFlights } from '@ogygia/machine';
-import * as life from '@ogygia/machine';
+import { rootLife } from '@ogygia/machine';
 import { lru } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
-import * as fsm from '@ogygia/machine';
+import { createRun } from '@ogygia/machine';
 import { code_url_or_refuse, import_code, type CodeUrl } from './code-origins.ts';
 
 // dev and rules builds (a buggify point); folded out of any other
@@ -59,7 +59,7 @@ let timeline: Life | null = null;
  *  every download after it, the timeline full or not. */
 export function hear_responses(): void {
 	if (timeline !== null || typeof PerformanceObserver === 'undefined') return;
-	timeline = life.rootLife();
+	timeline = rootLife();
 	try {
 		// (buffered: what the timeline already holds is heard at once, then every entry after it)
 		timeline
@@ -94,7 +94,7 @@ function heard(url: string, status: number | null): void {
 function response_landed(url: string): Promise<number | null> {
 	const now = response_of(url);
 	if (now !== null || responses.has(url) || timeline === null) return Promise.resolve(now);
-	const wait = life.rootLife();
+	const wait = rootLife();
 	return new Promise<number | null>((resolve) => {
 		const done = (status: number | null) => {
 			wait.close();
@@ -205,6 +205,15 @@ function status_of(entries: readonly PerformanceEntry[]): number | null {
 	return status;
 }
 
+function status_told(url: string, landed: number | null): Promise<number | null> {
+	if (landed !== 0) return Promise.resolve(landed);
+	// oxlint-disable-next-line ogygia/no-silent-failures -- a status read whose own code did not load tells nothing: the retry reads as one whose file did not come, so it is asked for again
+	return import('./status-told.ts').then(
+		(m) => m.status_told(url, net.fetch, rootLife()),
+		() => null
+	);
+}
+
 /** What the page says when a chunk cannot load until it reloads: the boot's message (./core.ts). */
 let say_reload_needed: (url: string, error: unknown) => void = noop;
 /** Said once per page (for the first such chunk: one reload loads them all). */
@@ -243,7 +252,7 @@ export function import_again<T>(
 	base?: string
 ): () => Promise<T> {
 	hear_responses();
-	const state = fsm.createRun(file_definition);
+	const state = createRun(file_definition);
 	const next = (): Promise<T> => {
 		const s = state.now;
 		if (s.kind === 'loaded') return s.run as Promise<T>;
@@ -271,13 +280,15 @@ export function import_again<T>(
 						error,
 						landed.then((status) => status === null)
 					);
-				const verdict: Promise<void> = landed.then((status) => {
-					// its own file came, and it still failed: a dependency's failure, which no URL fixes
-					if (status !== null && status < 400 && state.move('failed', 'stuck', { error }))
-						reload.once('reload', () => say_reload_needed(url, error));
-					// (only a failed state holds a verdict)
-					else if ((state.now as { verdict?: unknown }).verdict === verdict) wait();
-				});
+				const verdict: Promise<void> = landed
+					.then((status) => status_told(url, status))
+					.then((status) => {
+						// its own file came, and it still failed: a dependency's failure, which no URL fixes
+						if (status !== null && status < 400 && state.move('failed', 'stuck', { error }))
+							reload.once('reload', () => say_reload_needed(url, error));
+						// (only a failed state holds a verdict)
+						else if ((state.now as { verdict?: unknown }).verdict === verdict) wait();
+					});
 				wait(verdict);
 				throw error;
 			});

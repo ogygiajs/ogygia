@@ -1,24 +1,28 @@
-import * as fsm from '@ogygia/machine';
+import { createRun } from '@ogygia/machine';
 import { lru } from '@ogygia/machine';
 import { element_address, resolve_address } from './interaction.ts';
 import { OGYGIA_NO_KEEP } from '../wire-markup.ts';
+import { attribute_is } from '../attribute-is.ts';
 
 const VALUE_SELECTOR = 'input, textarea, select';
 const MAX_PAGES = 20;
 
+type Field = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+
+type Kept = string | boolean | string[];
+
 type FieldRec = {
 	region: string;
 	addr: number[];
-	tag: string;
-	value: string;
-	checked: boolean | undefined;
+	kind: string;
+	kept: Kept;
 };
 
 const store = lru<string, FieldRec[]>({ name: 'form continuity', max: MAX_PAGES });
 
 const RESTORE_WINDOW_MS = 5000;
 
-const restore_window = fsm.createRun(
+const restore_window = createRun(
 	$machine<{ idle: {}; open: {} }>()({
 		name: 'form-restore',
 		initial: 'idle',
@@ -31,7 +35,71 @@ function close_restore(): void {
 	if (restore_window.kind === 'open') restore_window.go('idle');
 }
 
-const is_checkable = (f: HTMLInputElement) => f.type === 'checkbox' || f.type === 'radio';
+const KEPT_KINDS =
+	/^(TEXTAREA|SELECT|INPUT (text|search|email|url|tel|number|range|color|date|datetime-local|month|week|time|checkbox|radio)$)/;
+
+const kind_of = (f: Field): string => `${f.tagName} ${f.type}`;
+
+function selected_by_default(s: HTMLSelectElement): number {
+	const options = s.options;
+	let picked = -1;
+	for (let i = 0; i < options.length; i++) if (options[i]!.defaultSelected) picked = i;
+	if (picked >= 0 || s.size > 1) return picked;
+	for (let i = 0; i < options.length; i++) if (!options[i]!.matches(':disabled')) return i;
+	return -1;
+}
+
+function selection_changed(s: HTMLSelectElement): boolean {
+	const options = s.options;
+	if (!s.multiple) return s.selectedIndex !== selected_by_default(s);
+	for (let i = 0; i < options.length; i++)
+		if (options[i]!.selected !== options[i]!.defaultSelected) return true;
+	return false;
+}
+
+function changed_kept(f: Field): Kept | null {
+	if (f.tagName === 'SELECT') {
+		const s = f as HTMLSelectElement;
+		if (!selection_changed(s)) return null;
+		const values: string[] = [];
+		for (const o of s.selectedOptions) values.push(o.value);
+		return values;
+	}
+	const box = f as HTMLInputElement;
+	if (box.type === 'checkbox' || box.type === 'radio')
+		return box.checked === box.defaultChecked ? null : box.checked;
+	return box.value === box.defaultValue ? null : box.value;
+}
+
+function give_back(f: Field, kept: Kept): boolean {
+	let changed = false;
+	if (typeof kept === 'object') {
+		for (const o of (f as HTMLSelectElement).options) {
+			const want = kept.includes(o.value);
+			if (o.selected === want) continue;
+			o.selected = want;
+			changed = true;
+		}
+	} else if (typeof kept === 'boolean') {
+		const box = f as HTMLInputElement;
+		changed = box.checked !== kept;
+		box.checked = kept;
+	} else if (f.value !== kept) {
+		f.value = kept;
+		changed = true;
+	}
+	return changed;
+}
+
+const SECRET_AUTOFILL = /(^|\s)((off|current-password|new-password|one-time-code)(\s|$)|cc-)/;
+
+function keepable(f: Field, kind: string): boolean {
+	if (!KEPT_KINDS.test(kind) || f.closest(`[${OGYGIA_NO_KEEP}]`)) return false;
+	const own = (f.getAttribute('autocomplete') ?? '').trim().toLowerCase();
+	if (SECRET_AUTOFILL.test(own)) return false;
+	const form = f.form;
+	return own === 'on' || !form || !attribute_is(form, 'autocomplete', 'off');
+}
 
 function url_of(value: string | null): URL | null {
 	if (!value) return null;
@@ -61,30 +129,28 @@ function region_names(regions: Iterable<Element>): Map<Element, string> {
 	return names;
 }
 
-/** Snapshot changed island fields in `root` under `pathKey`. Call BEFORE the body is swapped out. */
-export function snapshot_forms(root: ParentNode, pathKey: string): void {
+/**
+ * Snapshot changed island fields in `root` under `page`, the page's document key (path and query,
+ * `document-address.ts` `document_key`). Call BEFORE the body is swapped out.
+ */
+export function snapshot_forms(root: ParentNode, page: string): void {
 	close_restore();
 	const recs: FieldRec[] = [];
 	for (const [region, name] of region_names(root.querySelectorAll('ogygia-region'))) {
 		for (const el of region.querySelectorAll(VALUE_SELECTOR)) {
-			const f = el as HTMLInputElement;
-			if (f.closest(`[${OGYGIA_NO_KEEP}]`)) continue;
-			const changed = is_checkable(f) ? f.checked !== f.defaultChecked : f.value !== f.defaultValue;
-			if (!changed) continue;
+			const f = el as Field;
+			const kind = kind_of(f);
+			if (!keepable(f, kind)) continue;
+			const kept = changed_kept(f);
+			if (kept === null) continue;
 			const addr = element_address(region, el);
 			if (!addr) continue;
-			recs.push({
-				region: name,
-				addr,
-				tag: el.tagName,
-				value: f.value,
-				checked: is_checkable(f) ? f.checked : undefined
-			});
+			recs.push({ region: name, addr, kind, kept });
 		}
 	}
-	if (recs.length) store.set(pathKey, recs);
+	if (recs.length) store.set(page, recs);
 	else {
-		store.delete(pathKey);
+		store.delete(page);
 	}
 }
 
@@ -92,19 +158,9 @@ function apply_region(region: Element, name: string, recs: FieldRec[]): void {
 	for (const r of recs) {
 		if (r.region !== name) continue;
 		const el = resolve_address(region, r.addr);
-		if (!el || el.tagName !== r.tag) continue;
-		const f = el as HTMLInputElement;
-		let changed = false;
-		if (r.checked !== undefined) {
-			if (f.checked !== r.checked) {
-				f.checked = r.checked;
-				changed = true;
-			}
-		} else if (f.value !== r.value) {
-			f.value = r.value;
-			changed = true;
-		}
-		if (changed) {
+		const f = el as Field | null;
+		if (!f || kind_of(f) !== r.kind || !keepable(f, r.kind)) continue;
+		if (give_back(f, r.kept)) {
 			f.dispatchEvent(new Event('input', { bubbles: true }));
 			f.dispatchEvent(new Event('change', { bubbles: true }));
 		}
@@ -112,12 +168,13 @@ function apply_region(region: Element, name: string, recs: FieldRec[]): void {
 }
 
 /**
- * Arm restoration for `pathKey` on the freshly-connected page. Restores already-hydrated islands
- * immediately and hooks `ogygia:hydrated` for those still waking, until the page is left or its restore window closes.
+ * Arm restoration for `page` (the document key of the page now on screen, where the navigation
+ * landed) on the freshly-connected page. Restores already-hydrated islands immediately and hooks
+ * `ogygia:hydrated` for those still waking, until the page is left or its restore window closes.
  */
-export function arm_form_restore(pathKey: string): void {
+export function arm_form_restore(page: string): void {
 	close_restore();
-	const recs = store.get(pathKey);
+	const recs = store.get(page);
 	if (!recs) return;
 	const read_names = () => region_names(document.querySelectorAll('ogygia-region'));
 	let names = read_names();

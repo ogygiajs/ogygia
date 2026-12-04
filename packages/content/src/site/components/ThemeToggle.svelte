@@ -112,39 +112,41 @@ Pair it with a head script that applies the stored theme before first paint, wit
 </button>
 
 <style>
-	/* Self-contained: works with OR without theme.css (colors inherit; sizing is intrinsic). */
-	.og-theme-toggle {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 2rem;
-		height: 2rem;
-		padding: 0;
-		border: 1px solid transparent;
-		border-radius: 8px;
-		background: none;
-		color: inherit;
-		cursor: pointer;
-	}
-	.og-tt {
-		display: none;
+	@layer ogygia {
+		/* Self-contained: works with OR without theme.css (colors inherit; sizing is intrinsic). */
+		.og-theme-toggle {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 2rem;
+			height: 2rem;
+			padding: 0;
+			border: 1px solid transparent;
+			border-radius: 8px;
+			background: none;
+			color: inherit;
+			cursor: pointer;
+		}
+		.og-tt {
+			display: none;
+		}
+		:global(:root[data-theme='light']) .og-tt-light,
+		:global(:root[data-theme='dark']) .og-tt-dark {
+			display: inline;
+		}
+		@media (prefers-color-scheme: light) {
+			:global(:root:not([data-theme='light'], [data-theme='dark'])) .og-tt-light {
+				display: inline;
+			}
+		}
+		@media (prefers-color-scheme: dark) {
+			:global(:root:not([data-theme='light'], [data-theme='dark'])) .og-tt-dark {
+				display: inline;
+			}
+		}
 	}
 	/* @why a named part is snapshotted on its own layer, so a sticky header and the rows scrolled under it ghost over each other (test: apps/docs/e2e/theme-toggle.spec.ts › the theme switch cross-fades the page as one picture, with no named parts) */
 	:global(:root[data-ph-switching] *) {
 		view-transition-name: none !important;
-	}
-	:global(:root[data-theme='light']) .og-tt-light,
-	:global(:root[data-theme='dark']) .og-tt-dark {
-		display: inline;
-	}
-	@media (prefers-color-scheme: light) {
-		:global(:root:not([data-theme='light'], [data-theme='dark'])) .og-tt-light {
-			display: inline;
-		}
-	}
-	@media (prefers-color-scheme: dark) {
-		:global(:root:not([data-theme='light'], [data-theme='dark'])) .og-tt-dark {
-			display: inline;
-		}
 	}
 </style>

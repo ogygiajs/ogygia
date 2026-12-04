@@ -314,7 +314,7 @@ export default defineConfig({
 
 ## Components in markdown {#islands}
 
-A `<script>` block in a markdown file works as it does in a component, except that the content macros (`code`, `md`, `loader` and `regions`) aren't compiled there, and a call fails the build with [`macro_in_markup`](/e/macro_in_markup). Call them in a `.ts` module and import the value. A component imported with a mark becomes an [island](/docs/regions/client-islands) or a [server island](/docs/regions/server-islands), exactly as in a `.svelte` page; one imported without a mark renders as server HTML. The live demos in these docs are islands inside `.svx` pages.
+A `<script>` block in a markdown file works as it does in a component, including the [`code`](/docs/content/macros/code) and [`md`](/docs/content/macros/md) macros. A `loader` or `regions()` call there fails the build with [`macro_in_markup`](/e/macro_in_markup): put a collection in a server-only `.ts` module and import what you need. A component imported with a mark becomes an [island](/docs/regions/client-islands) or a [server island](/docs/regions/server-islands), exactly as in a `.svelte` page; one imported without a mark renders as server HTML. The live demos in these docs are islands inside `.svx` pages.
 
 A markdown file's own `<style>` block, and the styles of the components it imports, reach the page too, even though the file is only ever rendered on the server: the build emits them as a stylesheet, and the body links it when it renders.
 

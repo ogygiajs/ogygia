@@ -6,16 +6,16 @@ the build, and holds the Vite plugin.
 Published, but apps do not install it directly. They install `ogygia`, whose `ogygia/vite` is this
 package's `./vite`, and whose `ogygia/internal/compiler` is this package's main entry. Plugin
 packages (`@ogygia/router`, `@ogygia/content`, `@ogygia/flags`, `@ogygia/federation`,
-`@ogygia/devtools`, `@ogygia/postrender`, `@ogygia/rewrite`, …) and `@ogygia/cli` import it to hook
-into the build.
+`@ogygia/devtools`, `@ogygia/postrender`, `@ogygia/rewrite`, …) import it to hook into the build.
 
 ## Entries
 
-| import                  | what it is                                                                                       |
-| ----------------------- | ------------------------------------------------------------------------------------------------ |
-| `@ogygia/compiler`      | the source-to-source engine: the region transform, `Compiler`, `Program`, `CompileCtx`. Internal |
-| `@ogygia/compiler/vite` | the `ogygia()` Vite plugin, and `definePlugin()` for plugin packages                             |
-| `@ogygia/compiler/ids`  | the virtual module ids and naming helpers. Safe to load in the browser                           |
+| import                     | what it is                                                                                                  |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `@ogygia/compiler`         | the source-to-source engine: the region transform, `Compiler`, `Program`, `CompileCtx`. Internal            |
+| `@ogygia/compiler/vite`    | the `ogygia()` Vite plugin, and `definePlugin()` for plugin packages                                        |
+| `@ogygia/compiler/ids`     | the virtual module ids and naming helpers. Safe to load in the browser                                      |
+| `@ogygia/compiler/inspect` | `inspectRegions` and `scanRegions`: the region transform run from a Node script. Public as `ogygia/inspect` |
 
 Nothing here is a stable public API on its own. The public face is `ogygia/vite`.
 

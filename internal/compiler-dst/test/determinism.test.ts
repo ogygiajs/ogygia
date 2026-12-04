@@ -109,7 +109,12 @@ async function compiled(
 ): Promise<Session> {
 	const disk = memory_fs(files);
 	const s = session(disk, {
-		page_reads: { module() {}, keys: (id) => (readers.has(id) ? new Set(['a']) : null) }
+		page_reads: {
+			module() {},
+			keys: (id) => (readers.has(id) ? new Set(['a']) : null),
+			server: (id) => (readers.has(id) ? true : null),
+			why: () => null
+		}
 	});
 	s.compiler.prescan();
 	for (const f of modules(disk)) for (const leg of LEGS) await transform(s, f, leg);
@@ -150,9 +155,12 @@ function page_data_reads(s: Session, graph: Graph, order_seed: number | null): u
 			importedIds: order(graph[id].importedIds),
 			dynamicallyImportedIds: order(graph[id].dynamicallyImportedIds)
 		};
-	const out = s.compiler.relocate(PLACEHOLDER, s.compiler.find_leg('ssr')!, {
+	const leg = s.compiler.find_leg('ssr')!;
+	leg.kit = { pages: new Set(), runtime: null };
+	const out = s.compiler.relocate(PLACEHOLDER, leg, {
 		graph: (id) => listed[id] ?? null,
 		module_ids: () => Object.keys(listed),
+		rendered: () => true,
 		chunk_file: 'manifest.js',
 		file_name: String,
 		facade_file: () => undefined

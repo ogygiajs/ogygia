@@ -37,6 +37,10 @@
 			"svelte": "./src/ids.ts",
 			"types": "./dist/ids.d.ts",
 			"default": "./src/ids.ts"
+		},
+		"./inspect": {
+			"types": "./dist/inspect/index.d.ts",
+			"default": "./dist/inspect/index.js"
 		}
 	},
 	"publishConfig": {
@@ -53,6 +57,10 @@
 				"types": "./dist/ids.d.ts",
 				"svelte": "./dist/ids.js",
 				"default": "./dist/ids.js"
+			},
+			"./inspect": {
+				"types": "./dist/inspect/index.d.ts",
+				"default": "./dist/inspect/index.js"
 			}
 		},
 		"access": "public"

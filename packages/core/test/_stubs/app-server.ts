@@ -20,3 +20,14 @@ query.live = (a: unknown, b?: unknown) => {
 	return remote('query_live', gen);
 };
 query.batch = (fn: unknown) => fn;
+
+let request_event: unknown = null;
+/** Test hook: the event `getRequestEvent()` answers with (null: outside a request, so it throws). */
+export function __set_request_event(event: unknown): void {
+	request_event = event;
+}
+export function getRequestEvent(): unknown {
+	if (request_event === null)
+		throw new Error('Can only read the current request event inside a request');
+	return request_event;
+}

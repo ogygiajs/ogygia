@@ -24,14 +24,14 @@
  *   happen (#1132). Read from a task after its teardown.
  * - `rule_lake_restored`: an island's hydrate keeps every lake it held (./lakes.ts `release` finds
  *   them by lake key, its identity and place: a lake not found again loses its content).
- * - `rule_head_adopted`: the head never gains a `<base>` or a refresh / CSP / cookie meta after the
- *   first document (SPA-HEAD, ./head-deny.ts).
+ * - `rule_head_adopted`: the head never gains a `<base>`, a refresh / CSP / cookie meta or a runtime
+ *   script after the first document (SPA-HEAD, ./head-deny.ts, ./router-nav.ts `never_adopted`).
  * - `rule_turns_counted`: the hydration scheduler's count of pending turns is the turns it holds,
  *   each in the heap its snapshot names (./schedule.ts `turns_counted`: the drain's pick rests on it).
  * - `rule_transition_name_unique`: no two rendered elements on the page carry one inline
  *   view-transition name (the browser skips the whole transition when a name repeats).
  * - `rule_seed_key_unshipped`: island code reads no `page.data` key the server had and the shaped
- *   page seed left out (seed shaping, `dataShake()`; the seed names what it left out in rules builds).
+ *   page seed left out (seed shaping, `datashake()`; the seed names what it left out in rules builds).
  * - `rule_region_program_shipped`: every region on the page has its program in the build's feature
  *   word (`HAS`, handed in by the boot: `watch_programs`): a live region the live program, a
  *   deferred one the hole program.
@@ -44,7 +44,7 @@ import type { Life, Run } from '@ogygia/machine';
 import { Rules, type BrokenRule } from '../rules.ts';
 import { warn } from '../messages/core.ts';
 import type { PageGlobals } from '../page-globals.ts';
-import { OG_PREFIX, OGYGIA_PREFIX, unknown_markers } from '../wire-markup.ts';
+import { OG_PREFIX, OGYGIA_PREFIX, OGYGIA_RUNTIME, unknown_markers } from '../wire-markup.ts';
 import { F_FRAMES, F_LIVE } from '../contract/features.ts';
 
 type RuntimeRule =
@@ -462,14 +462,17 @@ let first_head: ReadonlySet<string> | null = null;
 let head_deny: HeadDeny | null = null;
 
 const head_candidates = (): Element[] =>
-	Array.from(document.head.querySelectorAll('base, meta[http-equiv]'));
+	Array.from(document.head.querySelectorAll(`base, meta[http-equiv], script[${OGYGIA_RUNTIME}]`));
+
+function candidate_key(node: Element): string {
+	return node.tagName === 'SCRIPT' ? `script ${node.getAttribute('src')}` : node.outerHTML;
+}
 
 function head_not_adopted(): string | null {
 	if (head_deny === null || first_head === null) return null;
 	for (const node of head_candidates()) {
-		const html = node.outerHTML;
-		if (head_deny(node) && !first_head.has(html))
-			return `${html.slice(0, 160)} came into the head after the first document`;
+		if (head_deny(node) && !first_head.has(candidate_key(node)))
+			return `${node.outerHTML.slice(0, 160)} came into the head after the first document`;
 	}
 	return null;
 }
@@ -478,7 +481,7 @@ function head_not_adopted(): string | null {
  *  denies (`__og_head_deny`, called by ./router-nav.ts with ./head-deny.ts's). */
 export function watch_head(): void {
 	if (first_head === null) runtime_rules.add('rule_head_adopted', head_not_adopted);
-	first_head = new Set(head_candidates().map((n) => n.outerHTML));
+	first_head = new Set(head_candidates().map(candidate_key));
 	(globalThis as PageGlobals).__og_head_deny = (deny) => (head_deny = deny);
 }
 

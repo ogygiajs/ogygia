@@ -26,6 +26,9 @@ export type ContentBridge = {
 	/** The `content({ markdown })` config. The preprocessor reads it when called with no args, so all
 	 *  config lives in the vite config and the svelte config references a value-free `preprocess()`. */
 	markdownConfig: Record<string, unknown> | null;
+	/** The Vite root of the app the `content()` plugin builds: where the markdown cache reads the
+	 *  app's config files and lockfile from. Null before the plugin's build starts. */
+	root: string | null;
 	/** Who came first: nothing yet (`unset`), the svelte config read the markdown settings before any
 	 *  `content()` call (`read_unset`), or `content()` set them (`set`). `content({ markdown })` after a
 	 *  `read_unset` refuses: that svelte config compiles no markdown (content_config_read_first). */
@@ -68,6 +71,7 @@ export const bridge: ContentBridge = slot<ContentBridge>({
 		transform: null,
 		scan: null,
 		markdownConfig: null,
+		root: null,
 		markdownOrder: 'unset',
 		contentPresets: null,
 		contentModules: registry(),

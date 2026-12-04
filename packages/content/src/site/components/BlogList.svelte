@@ -19,7 +19,7 @@ snippet draws it.
 		title?: string;
 		/** Lede under the page title. */
 		intro?: string;
-		/** Group by year with a year heading (default). `false` → one flat list in the given order. */
+		/** Group by year with a year heading (default). `false` → one flat list, still newest first. */
 		group?: boolean;
 		/** Override a single card's rendering. */
 		item?: Snippet<[BlogPostRef]>;
@@ -90,94 +90,96 @@ snippet draws it.
 </section>
 
 <style>
-	.og-blog {
-		max-width: 46rem;
-		margin: 0 auto;
-		padding: 0 1.25rem;
-	}
-	.og-blog-title {
-		font-size: clamp(2rem, 5vw, 3rem);
-		letter-spacing: -0.02em;
-		margin: 0;
-	}
-	.og-blog-intro {
-		margin: 0.6rem 0 0;
-		font-size: 1.15rem;
-		color: var(--og-text-dim);
-	}
-	.og-blog-year {
-		margin-top: 2.5rem;
-	}
-	.og-blog-year-label {
-		font-size: 0.85rem;
-		font-weight: 600;
-		letter-spacing: 0.06em;
-		color: var(--og-text-dim);
-		margin: 0 0 0.5rem;
-		padding-bottom: 0.4rem;
-		border-bottom: 1px solid var(--og-border);
-	}
-	.og-blog-list {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-	}
-	.og-blog-card {
-		display: grid;
-		grid-template-columns: 5.5rem 1fr;
-		gap: 1rem;
-		padding: 1.1rem 0.75rem;
-		border-radius: 12px;
-		text-decoration: none;
-		color: inherit;
-		transition: background 0.15s ease;
-	}
-	.og-blog-card:hover {
-		background: color-mix(in oklab, var(--og-accent) 5%, transparent);
-	}
-	.og-blog-card:hover .og-blog-card-title {
-		color: var(--og-accent);
-	}
-	.og-blog-card-date {
-		font-size: 0.82rem;
-		color: var(--og-text-dim);
-		padding-top: 0.2rem;
-		font-variant-numeric: tabular-nums;
-	}
-	.og-blog-card-title {
-		margin: 0;
-		font-size: 1.2rem;
-		line-height: 1.3;
-		transition: color 0.15s ease;
-	}
-	.og-blog-card-summary {
-		margin: 0.35rem 0 0;
-		font-size: 0.95rem;
-		line-height: 1.55;
-		color: var(--og-text-dim);
-	}
-	.og-blog-card-meta {
-		display: flex;
-		align-items: center;
-		gap: 0.6rem;
-		margin-top: 0.5rem;
-		font-size: 0.78rem;
-		color: var(--og-text-dim);
-	}
-	.og-blog-card-tags {
-		display: inline-flex;
-		gap: 0.3rem;
-		flex-wrap: wrap;
-	}
-	.og-blog-card-tag {
-		background: var(--og-surface-2, color-mix(in oklab, currentColor 7%, transparent));
-		padding: 0.1rem 0.45rem;
-		border-radius: 999px;
-	}
-	@media (max-width: 560px) {
+	@layer ogygia {
+		.og-blog {
+			max-width: 46rem;
+			margin: 0 auto;
+			padding: 0 1.25rem;
+		}
+		.og-blog-title {
+			font-size: clamp(2rem, 5vw, 3rem);
+			letter-spacing: -0.02em;
+			margin: 0;
+		}
+		.og-blog-intro {
+			margin: 0.6rem 0 0;
+			font-size: 1.15rem;
+			color: var(--og-text-dim);
+		}
+		.og-blog-year {
+			margin-top: 2.5rem;
+		}
+		.og-blog-year-label {
+			font-size: 0.85rem;
+			font-weight: 600;
+			letter-spacing: 0.06em;
+			color: var(--og-text-dim);
+			margin: 0 0 0.5rem;
+			padding-bottom: 0.4rem;
+			border-bottom: 1px solid var(--og-border);
+		}
+		.og-blog-list {
+			list-style: none;
+			margin: 0;
+			padding: 0;
+		}
 		.og-blog-card {
-			grid-template-columns: 1fr;
-			gap: 0.35rem;
+			display: grid;
+			grid-template-columns: 5.5rem 1fr;
+			gap: 1rem;
+			padding: 1.1rem 0.75rem;
+			border-radius: 12px;
+			text-decoration: none;
+			color: inherit;
+			transition: background 0.15s ease;
+		}
+		.og-blog-card:hover {
+			background: color-mix(in oklab, var(--og-accent) 5%, transparent);
+		}
+		.og-blog-card:hover .og-blog-card-title {
+			color: var(--og-accent);
+		}
+		.og-blog-card-date {
+			font-size: 0.82rem;
+			color: var(--og-text-dim);
+			padding-top: 0.2rem;
+			font-variant-numeric: tabular-nums;
+		}
+		.og-blog-card-title {
+			margin: 0;
+			font-size: 1.2rem;
+			line-height: 1.3;
+			transition: color 0.15s ease;
+		}
+		.og-blog-card-summary {
+			margin: 0.35rem 0 0;
+			font-size: 0.95rem;
+			line-height: 1.55;
+			color: var(--og-text-dim);
+		}
+		.og-blog-card-meta {
+			display: flex;
+			align-items: center;
+			gap: 0.6rem;
+			margin-top: 0.5rem;
+			font-size: 0.78rem;
+			color: var(--og-text-dim);
+		}
+		.og-blog-card-tags {
+			display: inline-flex;
+			gap: 0.3rem;
+			flex-wrap: wrap;
+		}
+		.og-blog-card-tag {
+			background: var(--og-surface-2, color-mix(in oklab, currentColor 7%, transparent));
+			padding: 0.1rem 0.45rem;
+			border-radius: 999px;
+		}
+		@media (max-width: 560px) {
+			.og-blog-card {
+				grid-template-columns: 1fr;
+				gap: 0.35rem;
+			}
 		}
 	}
 </style>

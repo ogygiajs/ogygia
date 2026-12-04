@@ -61,6 +61,7 @@ const PATTERNS: Record<Kind, Array<[RegExp, (m: RegExpExecArray) => string]>> = 
 			/\b(createHmac|hkdfSync|hkdf|timingSafeEqual|createPrivateKey|createPublicKey|generateKeyPairSync)\(/g,
 			(m) => m[1]!
 		],
+		[/(?<!function\s+)\bsign_headers\(/g, () => 'sign_headers (a signed request)'],
 		[/\bcrypto\.subtle\.(sign|verify|importKey|deriveKey|deriveBits)\(/g, (m) => `subtle.${m[1]}`]
 	],
 	route: [[/['"`](\/(?:og\/|__ogygia)[A-Za-z0-9_/.-]*)['"`]/g, (m) => m[1]!]]
@@ -105,6 +106,7 @@ export function scan_file(file: string, text: string): Entry[] {
 	// goes back to 0: a local inside it is not an owner)
 	let owner = '(module)';
 	let depth = 0;
+	let parens = 0;
 	// (a Svelte component's markup comment, `<!-- @component … -->`, holds usage samples, not code)
 	const svelte = file.endsWith('.svelte');
 	let in_markup_comment = false;
@@ -148,8 +150,11 @@ export function scan_file(file: string, text: string): Entry[] {
 				}
 			}
 		}
-		for (const ch of code) depth += ch === '{' ? 1 : ch === '}' ? -1 : 0;
-		if (depth <= 0) owner = '(module)';
+		for (const ch of code) {
+			depth += ch === '{' ? 1 : ch === '}' ? -1 : 0;
+			parens += ch === '(' ? 1 : ch === ')' ? -1 : 0;
+		}
+		if (depth <= 0 && parens <= 0) owner = '(module)';
 	}
 	return [...found.values()];
 }

@@ -305,19 +305,18 @@ It needs the SPA router; without it, dev warns ([`keep_without_router`](/e/keep_
 
 ### Half-filled forms
 
-Fields a visitor typed into survive leaving the page and coming back, with no setup. Before each navigation, the router records every input, textarea and select inside an island whose value differs from what the server rendered. When the visitor comes back to the same path in the same tab, by a link or Back, each field is filled in again as its island wakes, and `input` and `change` fire so `bind:` picks the value up. The query string isn't part of the match, so `/search?q=a` and `/search?q=b` share one record. Only islands that wake within 5 seconds of the swap are filled in. The last 20 pages are remembered, in memory only.
+Fields a visitor typed into survive leaving the page and coming back, with no setup. Before each navigation, the router records every field inside an island that the visitor changed. When the visitor comes back to the same page in the same tab, by a link or Back, each field is filled in again as its island wakes, and `input` and `change` fire so `bind:` picks the value up. Only islands that wake within 5 seconds of the swap are filled in. The last 20 pages are remembered, in memory only.
 
-Password fields are kept like any other field. Put `data-ogygia-no-keep` on every password or other secret field. It turns keeping off for one field or a subtree, and also suits a one-time code or a message box that should start empty. Turn it off everywhere with `ogygia({ router: { forms: false } })`.
+A page is its path and its query, so `/search?q=a` and `/search?q=b` each keep their own fields, and a link that redirects lands on the fields of the page it reaches. Text-like inputs, text areas, selects, checkboxes and radios are kept. A file input never is, since a browser does not let a page choose files for the visitor. A saved value goes back only into the same kind of field, so text never lands in a button or a checkbox that now stands in its place.
 
-```svelte title=src/lib/VerifyForm.svelte
+Secrets are never kept: a password or hidden input, a field whose `autocomplete` is `off` (on the field, or on its form unless the field's own `autocomplete` is exactly `on`), `current-password`, `new-password`, `one-time-code` or any `cc-` card field. A show-password toggle that switches the field to `type="text"` should leave `autocomplete="current-password"` on it, or mark it `data-ogygia-no-keep`, so it stays a secret while shown.
+
+`data-ogygia-no-keep` turns keeping off for one field or a subtree, which suits a message box that should start empty. Turn it off everywhere with `ogygia({ router: { forms: false } })`.
+
+```svelte title=src/lib/ReplyForm.svelte
 <form>
-  <input name="email" type="email" />
-  <input
-    name="password"
-    type="password"
-    /*MK<*/ data-ogygia-no-keep
-  />
-  <input name="code" /*MK<*/ data-ogygia-no-keep />
+  <input name="subject" />
+  <textarea name="message" /*MK<*/ data-ogygia-no-keep></textarea>
 </form>
 ```
 

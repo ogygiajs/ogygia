@@ -169,6 +169,19 @@ export const ERRORS = {
 			usually the component itself throwing while it initializes.
 		`
 	},
+	region_rerender_failed: {
+		text: (a: { entry: string }): string => prose`
+			region ${a.entry} threw while it rendered after it woke, so it is taken down; every other
+			region goes on updating
+		`,
+		details: (): string => prose`
+			A region that woke renders again when what it reads changes: its page's data after a
+			navigation, a live tick, a kept region's next props. This render threw (the error follows
+			the message), so the region is taken down, and nothing else is: the other regions on the
+			page keep updating. A value of a transportable class whose module did not load throws
+			where it is read, and is the usual cause; its own error names the class.
+		`
+	},
 	region_program_missing: {
 		text: (a: { entry: string; program: 'hole' | 'live' }): string => prose`
 			region ${a.entry} needs the ${a.program} program, which this build left out: it keeps the
@@ -263,7 +276,9 @@ export const ERRORS = {
 			this one didn't. Usually one of:
 
 			• it's a PLAIN function (an event handler / callback) — those can't cross into an island;
-			pass serializable data as props and keep the behavior inside the island component;
+			pass serializable data as props and keep the behavior inside the island component, or wrap
+			it in import.meta.og.$((…) => …) so a handle crosses (og.$ captures the locals it reads by
+			value, so a callback that changes the page's state does not change it there);
 
 			• it's a snippet WITH PARAMETERS — declare it as a {#snippet} so it crosses LIVE, or pass
 			its data as props;
@@ -275,7 +290,9 @@ export const ERRORS = {
 			to HTML, and this one could not.
 
 			A plain function (an event handler, a callback) never crosses: keep the behavior inside the
-			island and pass data. A snippet with parameters crosses live when it is declared as a
+			island and pass data, or mark the function with \`import.meta.og.$\` so a handle to it
+			crosses. The handle carries the locals it reads as values, so assigning to the page's state
+			from it changes only its own copy. A snippet with parameters crosses live when it is declared as a
 			snippet. Children that contain another island cannot be frozen yet.
 		`
 	},
@@ -398,25 +415,44 @@ export const ERRORS = {
 		`
 	},
 	transportable_class_missing: {
-		text: (a: { tag: string; failure?: 'load' | 'dropped' | 'failed' | 'unknown' }): string => {
+		text: (a: {
+			tag: string;
+			failure?: 'load' | 'dropped' | 'failed' | 'refused' | 'threw' | 'unknown';
+		}): string => {
 			if (a.failure === 'unknown')
 				return prose`
 					cannot revive the transportable classes of module "${a.tag}": it did not load on any
-					try. This page's seed and provided contexts read their values as missing; the next
-					page that holds them tries it again, as a reload does.
+					try. A value of them in this page's seed, facts or provided contexts fails where it
+					is read, so a region that reads one does not wake; the next page that holds them
+					tries it again, as a reload does.
 				`;
 			if (a.failure === 'dropped')
 				return prose`
 					cannot revive the transportable classes of module "${a.tag}": it got no response on
-					any try (a network failure). This page's seed and provided contexts read their
-					values as missing; the next page that holds them tries it again, as a reload does.
+					any try (a network failure). A value of them in this page's seed, facts or provided
+					contexts fails where it is read, so a region that reads one does not wake; the next
+					page that holds them tries it again, as a reload does.
 				`;
 			if (a.failure === 'failed')
 				return prose`
 					cannot revive the transportable classes of module "${a.tag}": it did not load, though
 					its download got an answer (an error status, such as a file a newer deploy removed,
-					or a module it imports that failed). The page's seed and provided contexts read their
-					values as missing; a reload loads the current build.
+					or a module it imports that failed). A value of them in the page's seed, facts or
+					provided contexts fails where it is read, so a region that reads one does not wake; a
+					reload loads the current build.
+				`;
+			if (a.failure === 'refused')
+				return prose`
+					cannot revive the transportable classes of module "${a.tag}": its URL is on no origin
+					this page loads code from, so it was never asked for (\`island_code_refused\` names
+					the URL). A value of them in the page's seed, facts or provided contexts fails where
+					it is read, so a region that reads one does not wake.
+				`;
+			if (a.failure === 'threw')
+				return prose`
+					cannot revive the transportable classes of module "${a.tag}": its file came, and its
+					code threw as it ran (its cause says what). A value of them in the page's seed, facts
+					or provided contexts fails where it is read, so a region that reads one does not wake.
 				`;
 			if (a.failure === 'load')
 				return prose`
@@ -432,9 +468,10 @@ export const ERRORS = {
 		details: (): string => prose`
 			An island received an instance of a wired class, and the class's codec is not there to
 			rebuild it. When the class's module did not load, the page tried again while the network
-			could heal; once it gave up, its values in the page's seed or provided contexts read as
-			missing (every region still wakes), and a region whose own props hold one does not wake. A
-			reload loads the module again. Otherwise the island never imports the class's module:
+			could heal; once it gave up, each of its values in the page's seed, facts, streamed values,
+			remote seed or provided contexts fails where it is read (a region that reads one does not
+			wake, the others do), and a region whose own props hold one does not wake. A reload loads
+			the module again. Otherwise the island never imports the class's module:
 			import the class as a value in the island.
 		`
 	},
@@ -536,6 +573,22 @@ export const WARNINGS = {
 		details: (): string => prose`
 			Kit's \`pushState\` / \`replaceState\` (shallow routing) have no equivalent in the ogygia
 			router: the call does nothing. Navigate with \`goto()\`, or keep the state in the URL.
+		`
+	},
+	soft_refresh_failed: {
+		text: (a: { href: string; reason: string }): string => prose`
+			invalidateAll() could not refresh ${a.href} (${a.reason}): the page's data was not
+			refreshed.
+		`,
+		details: (): string => prose`
+			\`invalidateAll()\` (and the refresh a remote \`form()\` runs when it succeeds) fetches
+			the page on screen again and refreshes \`page.data\` from it. An answer it cannot merge
+			in place (another kind of page, a redirect) reloads the page instead, once. This refresh
+			did neither, for the reason given: the network dropped the fetch or its answer was no
+			HTML page, the server answered with an error page that is not ogygia's, or the page
+			already reloaded for a refresh moments ago (a page that refreshes as it loads would
+			otherwise reload forever). \`page.data\` keeps its values. Check the network tab for the
+			request, and call \`invalidateAll()\` again once the page answers.
 		`
 	},
 	scroll_handling_noop: {
@@ -1013,7 +1066,7 @@ export const WARNINGS = {
 	},
 	kit_env_missing: {
 		text: (a: { why: keyof typeof KIT_ENV_MISSING_WHY }): string => prose`
-			an island imports SvelteKit's \`$app/env/public\` on a page Kit does not start, and the
+			an island imports SvelteKit's \`$app/env/public\` (Kit 2: \`$env/dynamic/public\`) on a page Kit does not start, and the
 			page ${KIT_ENV_MISSING_WHY[a.why]}:
 			its dynamic public variables read \`undefined\`.
 		`,
@@ -1224,25 +1277,26 @@ export const WARNINGS = {
 	},
 	rule_head_adopted: {
 		text: (a: { detail: string }): string =>
-			`rule broken, the head gains no <base> or refresh, CSP or cookie meta: ${a.detail}`,
+			`rule broken, the head gains no <base>, refresh, CSP or cookie meta, or runtime script: ${a.detail}`,
 		details: (): string => prose`
 			Dev and e2e only (a rule ogygia checks on itself). A \`<base>\` re-points every relative
 			fetch on the page, and a \`meta[http-equiv]\` that refreshes, sets a content security policy
 			or sets a cookie acts the moment it lands, so a navigation never adopts one from a fetched
-			page: only the first document's own count. One came into the head later. If the app adds it
-			itself, set it in the first document's head or as an HTTP header (a CSP header cannot be
-			loosened by a meta); else ${BUG}
+			page: only the first document's own count. The runtime script is the document's own too:
+			every read of it must find that one, which takes each new page's facts. One came into the
+			head later. If the app adds a \`<base>\` or such a meta itself, set it in the first
+			document's head or as an HTTP header (a CSP header cannot be loosened by a meta); else ${BUG}
 		`
 	},
 	rule_seed_key_unshipped: {
 		text: (a: { detail: string }): string =>
 			`rule broken, island code reads only the page.data keys the page shipped: ${a.detail}`,
 		details: (): string => prose`
-			Dev and e2e builds only (a rule ogygia checks on itself). With \`dataShake()\` listed, the
+			Dev and e2e builds only (a rule ogygia checks on itself). With \`datashake()\` listed, the
 			build reads each island's code for the \`page.data\` keys it reaches, and the page seed
 			ships only those. Island code read a key the server had and the seed left out, so it saw
 			\`undefined\`. A read the analysis missed: please report it with the island's code.
-			Removing \`dataShake()\` ships all of \`page.data\` again.
+			Removing \`datashake()\` ships all of \`page.data\` again.
 		`
 	},
 	rule_transition_name_unique: {

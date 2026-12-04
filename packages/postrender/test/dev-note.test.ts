@@ -17,10 +17,13 @@ afterEach(() => {
 });
 
 /** The dev answer for one GET of /page/ that the app answered with `response`. */
-async function dev_answer(response: Response): Promise<string | null> {
+async function dev_answer(
+	response: Response,
+	headers: Record<string, string> = {}
+): Promise<string | null> {
 	const runtime = install({ store: new MemoryStore() });
 	const cookies = { get: () => undefined, getAll: () => [], set: () => {}, delete: () => {} };
-	const c = ctx(new Request('http://x.test/page/'), {
+	const c = ctx(new Request('http://x.test/page/', { headers }), {
 		cookies: cookies as never,
 		route: { id: '/page' } as never
 	});
@@ -45,6 +48,21 @@ describe('the dev note says what production does', () => {
 		vi.spyOn(console, 'warn').mockImplementation(() => {});
 		expect(await dev_answer(html({ 'cache-control': 'no-store' }))).toBeNull();
 		expect(await dev_answer(html({ 'cache-control': 'private, max-age=60' }))).toBeNull();
+	});
+
+	it('a request with the visitor’s cookie: not would-store (production never stores its render)', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		expect(await dev_answer(html(), { cookie: 'session=alice' })).toBeNull();
+	});
+
+	it('marks the render storable, as a build does, so the router leaves its header to the verdict', async () => {
+		const runtime = install({ store: new MemoryStore() });
+		const cookies = { get: () => undefined, getAll: () => [], set: () => {}, delete: () => {} };
+		const c = ctx(new Request('http://x.test/r/stored'), { cookies: cookies as never });
+		mark_handled(c.event, runtime);
+		await server.page?.(c);
+		expect(c.facts.storable).toBe(true);
+		await server.done?.(c);
 	});
 
 	it('a permanent redirect: would store (production stores it)', async () => {

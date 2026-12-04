@@ -153,7 +153,7 @@ On a site with no server at all, prerender the page without a load (`<SearchPage
 
 The index covers what the public sees: pages hidden by the collection's `filter` are left out even in a preview. On a [site with dimensions](/docs/content/sites/dimensions#matrix), only the default version and language are indexed.
 
-`docs.search(q, options)` takes `limit` (default `10`), `base` (default `''`; it doesn't read the site's `base`, [#2282](https://github.com/ogygiajs/ogygia/issues/2282)) and `in`, a list of collections to search. `in` narrows a site that holds, say, docs and a blog to one of them; each distinct list gets its own index on the server. The static index always holds every collection.
+`docs.search(q, options)` takes `limit` (default `10`), `base` (default: the site's `base`) and `in`, a list of collections to search. `in` narrows a site that holds, say, docs and a blog to one of them; each distinct list gets its own index on the server. The static index always holds every collection.
 
 The server builds its index on the first query and keeps it. When the content changes (a [live source](/docs/content/collections#live), an edit in dev), the next query builds it again; a build that fails isn't kept.
 

@@ -9,7 +9,6 @@ import {
 	L_WARM_ISLAND_MODULE
 } from '../../src/runtime/boot-link-index.ts';
 import { KNOWN_HEADER_CAP } from '../../src/contract/known-copies.ts';
-import { is_dangerous_head_node } from '../../src/runtime/head-deny.ts';
 import type { PageGlobals } from '../../src/page-globals.ts';
 
 const real_fetch = window.fetch;
@@ -49,8 +48,18 @@ afterAll(() => {
 const href = (path: string) => new URL(path, location.href).href;
 const fetches_of = (path: string) => asked.filter((a) => a.url === href(path)).length;
 
-test('the navigation chunk hands the rules its own head deny when it loads', () => {
-	expect(denies).toEqual([is_dangerous_head_node]);
+test('the navigation chunk hands the rules every head node it never adopts when it loads: the dangerous ones and a runtime script', () => {
+	expect(denies).toHaveLength(1);
+	const deny = denies[0] as (node: Element) => boolean;
+	const node = (html: string) =>
+		new DOMParser().parseFromString(`<head>${html}</head>`, 'text/html').head.firstElementChild!;
+	for (const html of [
+		'<base href="https://example.com/">',
+		'<meta http-equiv="refresh" content="0">',
+		'<script type="module" data-ogygia-runtime src="/og-runtime.js"></script>'
+	])
+		expect(deny(node(html)), html).toBe(true);
+	expect(deny(node('<meta name="description" content="x">'))).toBe(false);
 });
 
 test('a page fetch names each hydrated region copy up to the first copy of its fingerprint still server markup', async () => {

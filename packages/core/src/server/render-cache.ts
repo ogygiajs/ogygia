@@ -1,5 +1,5 @@
 import { flights, STALE } from '@ogygia/machine';
-import type { Reads } from '../plugin/reads.ts';
+import { UNNAMED_FACTS, type Reads } from '../plugin/reads.ts';
 import { trace_reads } from './read-trace.ts';
 
 const MAX_BYTES = 64 * 1024 * 1024;
@@ -7,13 +7,15 @@ const MAX_ENTRIES = 500;
 const ENTRY_SHARE = Math.floor(MAX_BYTES / MAX_ENTRIES);
 
 /** What a region render is made from: the region, its props, the visitor's session seal, (when
- *  its tree reads `page.data`) the page it renders for, and whether it renders inside an island (a
- *  hole that wakes, #906: its regions take another branch). */
+ *  its tree reads `page.data`) the page it renders for and the tag of the page facts it renders
+ *  from, and whether it renders inside an island (a hole that wakes, #906: its regions take another
+ *  branch). */
 export type RenderKey = {
 	id: string;
 	payload: string;
 	session: string;
 	page: string | null;
+	facts: string | null;
 	nested: boolean;
 };
 
@@ -27,17 +29,24 @@ type Ask = RenderKey & {
 export type TracedRender = { html: string | null; unkeyed_read: string | null };
 
 /** What `reads` holds that `key` does not cover: a per-visitor read in an anonymous render (a session
- *  in the key names the visitor, so the render is that visitor's alone), or `page.data` in a render
- *  keyed without its page. */
+ *  in the key names the visitor, so the render is that visitor's alone), `page.data` in a render
+ *  keyed without its page, or looked-up page facts the key does not name (they were made with the
+ *  visitor's inputs: only a visitor whose facts are the same may share the render). */
 export function unkeyed_read(reads: Reads, key: RenderKey): string | null {
 	if (reads.perVisitor !== null && key.session === '') return reads.perVisitor;
 	if (reads.pageData && key.page === null) return 'page.data';
+	const facts = reads.pageFacts;
+	if (
+		facts !== null &&
+		(key.facts === null || key.facts === UNNAMED_FACTS || facts.tag !== key.facts)
+	)
+		return 'page.data (looked-up facts its key does not name)';
 	return null;
 }
 
 const renders = flights.keyed<Ask>()({
 	name: 'render cache',
-	key: ['id', 'payload', 'session', 'page', 'nested'],
+	key: ['id', 'payload', 'session', 'page', 'facts', 'nested'],
 	ignore: {
 		render_body: 'the render of the key: the same region, props, visitor, page and nesting',
 		ttl: 'how long the HTML stays, not what is rendered'
@@ -54,19 +63,20 @@ const renders = flights.keyed<Ask>()({
 	weigh: (r) => Math.max(r.html?.length ?? 0, ENTRY_SHARE)
 });
 
-/** Cache key for a region render — id + props payload + session seal (+ the page, for a tree that
- *  reads `page.data`). `exp`/`sig` (which rotate per mint) and `ttl` (a cache-window declaration,
- *  not a render input) are DELIBERATELY excluded so two renders of the same region+props+user hit;
- *  session is INCLUDED so users never cross. Each part is its own key field, so two calls whose
- *  parts differ never share an entry, whatever the parts hold. */
+/** Cache key for a region render — id + props payload + session seal (+ the page and the tag of its
+ *  looked-up facts, for a tree that reads `page.data`). `exp`/`sig` (which rotate per mint) and `ttl`
+ *  (a cache-window declaration, not a render input) are DELIBERATELY excluded so two renders of the
+ *  same region+props+user hit; session is INCLUDED so users never cross. Each part is its own key
+ *  field, so two calls whose parts differ never share an entry, whatever the parts hold. */
 export function render_cache_key(
 	id: string,
 	payload: string,
 	session: string,
 	page: string | null = null,
-	nested = false
+	nested = false,
+	facts: string | null = null
 ): RenderKey {
-	return { id, payload, session, page, nested };
+	return { id, payload, session, page, facts, nested };
 }
 
 /** Test/ops hook: the HTML kept for `key` now, or null. */
@@ -79,6 +89,13 @@ export function render_cache_get(key: RenderKey): string | null {
  *  the calls waiting on them render afresh). */
 export function render_cache_clear(): void {
 	renders.drop(() => true);
+}
+
+function render_alone(
+	render_body: (signal?: AbortSignal) => string | null | Promise<string | null>,
+	signal: AbortSignal | undefined
+): string | null | Promise<string | null> {
+	return trace_reads(() => render_body(signal)).value;
 }
 
 /**
@@ -100,6 +117,9 @@ export function render_cache_clear(): void {
  * A {@link render_cache_clear} while a call waits makes it render again (or join the call that got
  * there first).
  *
+ * Every render runs in a read set of its own, a kept one or not: what it reads and what its islands
+ * ask of its page are its own, not those of another render in the same request (a batch).
+ *
  * @param report told what happened: `hit` (served without rendering: the memo, or the render in
  *   flight it joined), `miss` (rendered and stored), `none` (not cached, or the render failed).
  * @param signal aborts when this call's request has gone: it leaves the render, and gives up with
@@ -112,7 +132,7 @@ export async function cached_render(
 	signal?: AbortSignal
 ): Promise<string | null> {
 	if (cache === undefined || cache.ttl <= 0) {
-		const body = await render_body(signal);
+		const body = await render_alone(render_body, signal);
 		report?.('none');
 		return body;
 	}
@@ -139,7 +159,7 @@ export async function cached_render(
 			// Another visitor's render (it read what the key does not cover, a flag say): this call
 			// renders its own, kept by nobody
 			if (r.unkeyed_read !== null && outcome === 'hit') {
-				const body = await render_body(signal);
+				const body = await render_alone(render_body, signal);
 				report?.('none');
 				return body;
 			}

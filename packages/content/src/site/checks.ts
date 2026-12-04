@@ -1,5 +1,5 @@
 import type { LinkRef } from '../index.ts';
-import { href_of, type Outline } from './outline.ts';
+import { bare_address, href_of, resolve_address, type Outline } from './outline.ts';
 import type { ReadContext } from './site.ts';
 import { warn } from '../messages/runtime.ts';
 
@@ -56,6 +56,7 @@ function has_link_data(meta: unknown): boolean {
 }
 
 const URL_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
+const FILE_EXT_RE = /\.[a-z0-9]*[a-z][a-z0-9]*$/i;
 const TRAILING_SLASHES_RE = /\/+$/;
 const EDGE_SLASHES_G = /^\/+|\/+$/g;
 
@@ -73,7 +74,9 @@ export type LinkOptions = {
 /**
  * The link audit as a check value. Validates each page's in-prose markdown links (`meta.links`,
  * collected by the markdown format) against the site's own address space — missing pages, missing
- * anchors, and stale redirect links. A blocks/CMS corpus that collects no `meta.links` is warned
+ * anchors, and stale redirect links. A root-relative href (`/docs/x`) and a bare page id (`x`, read
+ * as `Link` reads it, in the page's own coordinate) are judged; a link to a file (`diagram.png`,
+ * `./x`) is not. A blocks/CMS corpus that collects no `meta.links` is warned
  * about once (dev), then passes (any format can fill `meta.links` to opt in).
  *
  *   site({ outline: docs, checks: [links()] })
@@ -106,6 +109,8 @@ export function links(opts: LinkOptions = {}): Check {
 
 			let path: string;
 			let frag: string | undefined;
+			let from = '';
+			const bare = bare_address(href);
 			if (href.startsWith('#')) {
 				path = slug;
 				frag = href.slice(1);
@@ -119,6 +124,10 @@ export function links(opts: LinkOptions = {}): Check {
 				const [p, f] = rest.split('#');
 				path = p.replace(EDGE_SLASHES_G, '');
 				frag = f;
+			} else if (bare) {
+				path = bare.path.replace(EDGE_SLASHES_G, '');
+				frag = bare.frag;
+				from = slug;
 			} else {
 				// @why a relative link (a colocated asset) is not judged (test: test/site-checks.test.ts › a relative link (a colocated asset) is not judged)
 				continue;
@@ -130,10 +139,10 @@ export function links(opts: LinkOptions = {}): Check {
 				...(file ? { file } : {}),
 				...(link.line !== undefined ? { line: link.line } : {})
 			};
-			const hit2 = await cx.outline.resolve(path, cx.ctx);
-			if (hit2) {
+			const to = await resolve_address(cx.outline, path, from, cx.ctx);
+			if (to?.hit) {
 				if (frag && anchors) {
-					const target = await hit2.collection.get(hit2.record.entryId, cx.ctx);
+					const target = await to.hit.collection.get(to.hit.record.entryId, cx.ctx);
 					if (!headings_of(target?.meta).some((h) => h.id === frag)) {
 						findings.push({
 							...at,
@@ -144,17 +153,18 @@ export function links(opts: LinkOptions = {}): Check {
 				}
 				continue;
 			}
-			const canonical = await cx.outline.alias(path, cx.ctx);
-			if (canonical) {
+			if (to?.redirected) {
 				if (redirected_policy !== 'ok') {
 					findings.push({
 						...at,
 						severity: redirected_policy === 'error' ? 'error' : 'warn',
-						message: `'${href}' works via redirect_from → update to ${href_of(b, canonical)}`
+						message: `'${href}' works via redirect_from → update to ${href_of(b, to.slug)}`
 					});
 				}
 				continue;
 			}
+			// @why a bare href that names no page but a file (`diagram.png`) is a colocated asset, not judged (test: test/site-checks.test.ts › a relative link (a colocated asset) is not judged)
+			if (bare && FILE_EXT_RE.test(path)) continue;
 			findings.push({
 				...at,
 				severity: 'error',

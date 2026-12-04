@@ -11,34 +11,37 @@ ogygia installs into an existing SvelteKit app. You add a few pieces once: the p
 
 You need SvelteKit 2.70.2 or later, or Kit 3; Svelte 5.56.8 or a later 5.x; and Vite 8.2.4 or a later 8.x.
 
-## Automatic setup {#setup}
+## Setup with a coding agent {#setup}
 
-`ogygia init` does the whole setup in the app in the current folder:
+A coding agent can do the whole setup for you. The `ogygia` package ships an agent skill whose "Wire ogygia into an app" section lists every step. Install the package and give your agent the skill once:
 
 ::: code-group
 
 ```bash [npm]
-npx ogygia init
+npm install ogygia
+mkdir -p .claude/skills/ogygia
+cp node_modules/ogygia/skill/SKILL.md .claude/skills/ogygia/
 ```
 
 ```bash [pnpm]
-pnpm dlx ogygia init
+pnpm add ogygia
+mkdir -p .claude/skills/ogygia
+cp node_modules/ogygia/skill/SKILL.md .claude/skills/ogygia/
 ```
 
 :::
 
-It makes these changes, and merges into what you already have instead of overwriting it:
+Then ask the agent to wire ogygia into the app. It merges into what you already have instead of overwriting it:
 
-- **`package.json`**: adds `ogygia` to `dependencies` and `@ogygia/cli` to `devDependencies`, so later `npx ogygia` commands run your local copy.
 - **`vite.config.ts`**: adds `ogygia()` before `sveltekit()`.
 - **`src/hooks.server.ts`**: adds `ogygia.handle()`. If you already export a `handle`, it puts both in a `sequence()`.
 - **`src/hooks.ts`**: adds the `transport` hook. If you already export a `transport`, it spreads ogygia's into it.
 - **`src/ogygia.d.ts`**: adds the type reference, in TypeScript projects only.
 - **`.gitignore`**: adds `**/.ogygia-keep-client/`, a folder the build makes for a moment and removes (see [An app with no Kit client at all](#all-islands)).
 
-It asks whether to add markdown content collections. With markdown on, it also adds `@ogygia/content` and edits `svelte.config.js`, as [Add markdown content](#markdown) shows. `--markdown` or `--no-markdown` answers up front, `-y` accepts the defaults, and `--no-install` skips the package install. It does not set `csr = false` on any route; you do that when you're ready. The [CLI's commands page](/docs/cli/commands) lists every command.
+It adds none of the other feature packages, and it does not set `csr = false` on any route; you do those when you're ready.
 
-The sections below show each piece, for when you'd rather add them by hand or want to know what `init` wrote.
+The sections below show each piece, for when you'd rather add them by hand.
 
 ## Manual install {#install-the-package}
 
@@ -159,7 +162,7 @@ export const csr = false;
 
 ## Markdown (optional) {#markdown}
 
-For `.md` and `.svx` [content collections](/docs/content/collections), add `@ogygia/content` and list its `content()` plugin beside `ogygia()`. `npx ogygia init --markdown` does this for you. The [`@ogygia/content` section](/docs/content/overview) covers the package.
+For `.md` and `.svx` [content collections](/docs/content/collections), add `@ogygia/content` and list its `content()` plugin beside `ogygia()`. The [`@ogygia/content` section](/docs/content/overview) covers the package.
 
 Put `extensions` and `preprocess` in `svelte.config.js`, not inline on `sveltekit()`, and keep the rest of your config (your adapter, say) as it is. Kit, `svelte-check` and the Svelte language server all read `svelte.config.js`, and options passed inline hide it from them. `extensions()` adds `.svx` and `.md` only while markdown is on, and `preprocess()` loads mdsvex on first use.
 

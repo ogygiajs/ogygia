@@ -13,11 +13,54 @@
  * background, without holding the render); no regex.
  */
 import * as devalue from 'devalue';
-import type { Scope } from '@ogygia/machine';
+import { random, slot, type Scope } from '@ogygia/machine';
 import { OgygiaError } from '../messages/core.ts';
 
-/** Marks ogygia's own lookup: the handle answers it without setting up a page render. */
+/** Marks ogygia's own lookup: the handle answers it without setting up a page render. Its value is
+ *  always `1`. */
 export const PAGE_FACTS_HEADER = 'x-ogygia-page-facts';
+
+/** The lookup's id (`lookup_opened`), beside `PAGE_FACTS_HEADER`. Only ogygia's handle reads it,
+ *  and only on a page-facts data request; an id it did not open finds nothing. */
+export const PAGE_LOOKUP_ID_HEADER = 'x-ogygia-page-lookup';
+
+type OpenLookup = { hold: Scope; answering: boolean };
+
+const open_lookups = slot({
+	name: 'ogygia.page-lookups',
+	version: 1,
+	make: () => new Map<string, OpenLookup>()
+});
+
+/** A new lookup's id, sent as its `PAGE_LOOKUP_ID_HEADER`. `hold` holds its place: it is closed once
+ *  the data request is over for both sides (`lookup_fetched`, `answering_lookup`). */
+export function lookup_opened(hold: Scope): string {
+	const id = random.uuid();
+	const lookups = open_lookups;
+	lookups.set(id, { hold, answering: false });
+	hold.defer(() => lookups.delete(id));
+	return id;
+}
+
+/** ogygia's handle answering the data request of the lookup `id`: `work` is its answer, and the
+ *  lookup's place is held until it settles. Returns `work`. */
+export function answering_lookup<T>(id: string | null, work: T | Promise<T>): Promise<T> {
+	const answer = Promise.resolve(work);
+	const open = id === null ? undefined : open_lookups.get(id);
+	if (open) {
+		open.answering = true;
+		const done = () => open.hold.close();
+		void answer.then(done, done);
+	}
+	return answer;
+}
+
+/** The lookup `id`'s fetch has settled: its place goes back now, unless ogygia's handle is still
+ *  answering its data request (Kit's fetch settles at an abort while the page load runs on). */
+export function lookup_fetched(id: string): void {
+	const open = open_lookups.get(id);
+	if (open && !open.answering) open.hold.close();
+}
 /** The route id and params Kit matched for the looked-up page (the data alone carries neither). */
 export const PAGE_FACTS_ROUTE_HEADER = 'x-ogygia-page-route';
 
@@ -26,6 +69,9 @@ export type PageFacts = {
 	params: Record<string, string | undefined>;
 	route: { id: string | null };
 	data: Record<string, unknown>;
+	/** The whole answer the facts were decoded from (its route header and its data line), so equal
+	 *  text means equal facts; null when its data streams (what arrives later is not in it). */
+	source: string | null;
 };
 
 type Decoders = Record<string, (value: unknown) => unknown>;
@@ -50,17 +96,25 @@ export function data_url_of(page: URL): string {
  * not a Kit data answer). `decoders`: the app's `transport` decoders, as Kit's client uses them.
  * `owner`: the request the look-up is for. When it ends, the answer's reader stops. A streamed
  * promise the answer did not bring by its end (it ended, broke, or stopped with the request) is
- * rejected (`page_promise_unresolved`, `why=answer`).
+ * rejected (`page_promise_unresolved`, `why=answer`). `lookup`: the lookup's id, and the signal its
+ * data request carries (it aborts when the lookup gives up or its request ends, and Kit aborts the
+ * data request's own `event.request.signal` with it).
  */
 export async function look_up_page(
 	page: URL,
 	kit_fetch: Fetch,
 	decoders: Decoders,
-	owner?: Scope
+	owner?: Scope,
+	lookup?: { id: string; signal: AbortSignal }
 ): Promise<PageFacts | { miss: string }> {
 	let res: Response;
 	try {
-		res = await kit_fetch(data_url_of(page), { headers: { [PAGE_FACTS_HEADER]: '1' } });
+		res = await kit_fetch(data_url_of(page), {
+			headers: lookup
+				? { [PAGE_FACTS_HEADER]: '1', [PAGE_LOOKUP_ID_HEADER]: lookup.id }
+				: { [PAGE_FACTS_HEADER]: '1' },
+			signal: lookup?.signal
+		});
 	} catch (e) {
 		return { miss: `the data request failed (${String((e as Error)?.message ?? e)})` };
 	}
@@ -132,7 +186,8 @@ export async function look_up_page(
 			// oxlint-disable-next-line ogygia/no-silent-failures -- a mangled header: the page keeps no route
 		} catch {}
 	}
-	return { url: page, params, route, data };
+	const source = deferreds.size ? null : `${named ?? ''}\n${first}`;
+	return { url: page, params, route, data, source };
 }
 
 async function read_first_line(

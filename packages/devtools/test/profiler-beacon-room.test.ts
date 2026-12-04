@@ -80,3 +80,25 @@ test('before any navigation a full list keeps the first ones (the profiler’s p
 	expect(fps).not.toContain('late');
 	b._reset_beacon();
 });
+
+test('the restore records the visit keeps (late and mismatched hosts) are sent past twenty others the log holds first', async () => {
+	const b = await fresh();
+	b._reset_beacon();
+	g.__og_restore_log = [
+		...Array.from({ length: 25 }, (_, i) => ({
+			kind: 'sheet',
+			host: 'x-card',
+			t: i,
+			key: `k${i}`
+		})),
+		{ kind: 'late', host: 'demo-card', t: 40 },
+		{ kind: 'mismatch', host: 'x-nav', t: 41, diff: 'Svelte has <i>' }
+	];
+	try {
+		const { restores } = b.restores_part() as { restores?: { host: string }[] };
+		expect(restores?.map((r) => r.host)).toEqual(['demo-card', 'x-nav']);
+	} finally {
+		delete g.__og_restore_log;
+		b._reset_beacon();
+	}
+});

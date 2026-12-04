@@ -68,6 +68,7 @@ test.describe('the plainest app: islands only, a boot without frames', () => {
 				cmd: path.join(app, 'node_modules/.bin/vite'),
 				args: ['preview', '--port', String(PORT), '--strictPort'],
 				cwd: app,
+				app: null,
 				env: { ORIGIN: BASE },
 				url: `${BASE}/`,
 				timeout_ms: 30_000

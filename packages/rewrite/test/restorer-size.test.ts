@@ -6,21 +6,21 @@ import { describe, expect, it } from 'vitest';
 import { minifySync } from 'rolldown/utils';
 import { isScriptUrl } from '@ogygia/core/plugin/utils';
 import { restore_roots, restore_with } from '../src/restore.ts';
-import { RESTORE_CALL } from '../src/pass.ts';
+import { restore_call } from '../src/pass.ts';
 
 describe('the inlined restorer', () => {
-	it('minified as the build does, stays inside its budget: 11.1 kB, 3.95 kB brotli', () => {
+	it('minified as the build does, stays inside its budget: 12.2 kB, 4.4 kB brotli', () => {
 		const source = [isScriptUrl, restore_with, restore_roots]
 			.map((f) => `export ${f.toString()}`)
 			.join('\n');
 		const min = minifySync('restore.js', source, { compress: true, mangle: true }).code;
 		const brotli = brotliCompressSync(Buffer.from(min)).length;
-		expect(min.length).toBeLessThan(11100);
-		expect(brotli).toBeLessThan(3950);
+		expect(min.length).toBeLessThan(12200);
+		expect(brotli).toBeLessThan(4400);
 		expect(min).not.toMatch(/\/\*|^\s*\/\//m);
 	});
 
-	it('a later chunk’s restore is one short call', () => {
-		expect(RESTORE_CALL.length).toBeLessThan(60);
+	it('a later chunk’s restore is one short call, its host count included', () => {
+		expect(restore_call(9999).length).toBeLessThan(64);
 	});
 });

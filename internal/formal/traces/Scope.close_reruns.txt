@@ -1,0 +1,48 @@
+Scope, with the planted bug close_reruns: a scope is marked closed only once its cleanups ran, so a cleanup that closes it again runs them all again
+It breaks RunsOnce.
+
+1. It starts.
+     ran = <<0, 0, 0>>
+     snap = [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+     closed = [top |-> FALSE, mid |-> FALSE, leaf |-> FALSE]
+     held = [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+     owed = [top |-> "none", mid |-> "none", leaf |-> "none"]
+     stack = <<>>
+     order = <<>>
+     owner = <<"none", "none", "none">>
+2. App gives.
+     held: [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+       -> [top |-> <<>>, mid |-> <<>>, leaf |-> <<1>>]
+     owner: <<"none", "none", "none">>
+       -> <<"leaf", "none", "none">>
+3. App closes.
+     stack: <<>>
+       -> <<[scope |-> "leaf", phase |-> "children", list |-> <<>>]>>
+4. No child to close.
+     stack: <<[scope |-> "leaf", phase |-> "children", list |-> <<>>]>>
+       -> <<[scope |-> "leaf", phase |-> "take", list |-> <<>>]>>
+5. Cleanups taken.
+     snap: [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+       -> [top |-> <<>>, mid |-> <<>>, leaf |-> <<1>>]
+     stack: <<[scope |-> "leaf", phase |-> "take", list |-> <<>>]>>
+       -> <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<1>>]>>
+6. Cleanup closes.
+     ran: <<0, 0, 0>>
+       -> <<1, 0, 0>>
+     stack: <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<1>>]>>
+       -> <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>], [scope |-> "leaf", phase |-> "children", list |-> <<>>]>>
+     order: <<>>
+       -> <<1>>
+7. No child to close.
+     stack: <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>], [scope |-> "leaf", phase |-> "children", list |-> <<>>]>>
+       -> <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>], [scope |-> "leaf", phase |-> "take", list |-> <<>>]>>
+8. Cleanups taken.
+     stack: <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>], [scope |-> "leaf", phase |-> "take", list |-> <<>>]>>
+       -> <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>], [scope |-> "leaf", phase |-> "cleanups", list |-> <<1>>]>>
+9. Cleanup runs.
+     ran: <<1, 0, 0>>
+       -> <<2, 0, 0>>
+     stack: <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>], [scope |-> "leaf", phase |-> "cleanups", list |-> <<1>>]>>
+       -> <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>], [scope |-> "leaf", phase |-> "cleanups", list |-> <<>>]>>
+     order: <<1>>
+       -> <<1, 1>>

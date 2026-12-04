@@ -21,6 +21,7 @@ test.beforeAll(async () => {
 		cmd: 'pnpm',
 		args: ['--dir', lab, 'dev', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'],
 		cwd: repo,
+		app: lab,
 		env: { ORIGIN: base },
 		url: `${base}/dt-profiler-css`,
 		timeout_ms: 120_000

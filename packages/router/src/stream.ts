@@ -1,6 +1,14 @@
 import { lateChunk as late_chunk, LATE_BOOT_SCRIPT } from '@ogygia/core/plugin';
 import { escapeText as escape_text } from '@ogygia/core/plugin/utils';
-import { body_end, cleanup_failed, head_end, OG_LATE_ERROR } from '@ogygia/core/internal/server';
+import {
+	body_end,
+	cleanup_failed,
+	head_end,
+	late_failed,
+	OG_LATE_ERROR,
+	OgygiaError
+} from '@ogygia/core/internal/server';
+import { is_http_error } from './respond.ts';
 import { scope, STALE, type Scope } from '@ogygia/machine';
 
 /** The slot id for the page position (one streamed slot per page in v1). */
@@ -21,14 +29,9 @@ export async function bake_yield(v: unknown): Promise<string> {
 		if (typeof o.then === 'function') return bake_yield(await (v as PromiseLike<unknown>));
 		const html = o.html ?? o.props?.html;
 		if (html != null) return String(html);
-		if (o.kind != null)
-			throw new Error(
-				"[@ogygia/router] a yielded region did not bake — mark its import (`with { region: 'raw' }` or a wake) so the component has an identity + client leg."
-			);
+		if (o.kind != null) throw new OgygiaError('region_not_baked');
 	}
-	throw new Error(
-		'[@ogygia/router] a streamed page must yield regions (region(C, props) / og_html_region(html)) or html strings.'
-	);
+	throw new OgygiaError('stream_yield_invalid');
 }
 
 /** Is this page slot an async-generator function? (Svelte components are plain functions —
@@ -111,11 +114,21 @@ export function stream_document(
 	return new Response(body, { status: res.status, headers });
 }
 
-/** The in-slot failure card (message escaped) — a stream must never end broken or empty. */
+/** The in-slot failure card — a stream must never end broken or empty. It shows the message of an
+ *  `error(status, message)` thrown on purpose, as Kit shows an expected error, and the code of
+ *  ogygia's own failure (never its arguments); anything else shows the visitor no detail. All but
+ *  `error()` are said on the server. */
 export function error_card_html(e: unknown): string {
-	const msg = e instanceof Error ? e.message : String(e);
-	return `<div ${OG_LATE_ERROR} style="border:1px dashed #dc2626;border-radius:8px;padding:1rem;color:#dc2626">This section failed to load. ${escape_text(msg)}</div>`;
+	if (is_http_error(e)) return error_card(` ${escape_text(e.message)}`);
+	late_failed(e);
+	return error_card(is_coded(e) ? ` ${escape_text(e.code)}` : '');
 }
+const is_coded = (e: unknown): e is Error & { code: string } =>
+	e instanceof Error &&
+	e.name === 'OgygiaError' &&
+	typeof (e as { code?: unknown }).code === 'string';
+const error_card = (said: string): string =>
+	`<div ${OG_LATE_ERROR} style="border:1px dashed #dc2626;border-radius:8px;padding:1rem;color:#dc2626">This section failed to load.${said}</div>`;
 
 /** Drain registered LATE REGIONS (`<Region of={promise}>` holes) in COMPLETION order — the slot
  *  that resolves first streams first. A rejection becomes that slot's error card; the others are

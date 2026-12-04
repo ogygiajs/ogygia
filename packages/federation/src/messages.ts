@@ -41,6 +41,25 @@ export const FEDERATION_ERRORS = {
 
 /** The warnings: `warn(code, args, ...rest)`. */
 export const FEDERATION_WARNINGS = {
+	federation_replay_full: {
+		text: (a: { max: number }): string => prose`
+			federation: this server is holding ${a.max} signed calls that are still inside their
+			window, so it refused new signed calls with a 401 until older ones expire.
+		`,
+		details: (): string => prose`
+			Every signed call an app accepts is remembered until its window (\`skewMs\`, 2 minutes by
+			default) closes, so a copy of it sent again is refused. The memory has a fixed size. When
+			it is full of calls that are still live, a new call is refused rather than an old one
+			forgotten: forgetting one would let a captured call be accepted a second time.
+
+			This server took more signed calls than its memory holds inside one window: at the
+			default window, about 833 calls a second in one process. Every new signed call gets a 401
+			until older ones expire. The memory is shared by every peer, so one trusted peer sending
+			that many calls blocks the others too: find which peer sends them. Spread the calls over
+			more server instances, or lower \`skewMs\` so each call is remembered for a shorter time
+			(the clocks of the two apps must still agree within it).
+		`
+	},
 	federation_unregistered: {
 		text: (a: { path: string }): string => prose`
 			federation: ${a.path} came in before this server ran federate(), so it was answered as a
@@ -70,7 +89,7 @@ export const FEDERATION_WARNINGS = {
 			\`federate()\` exposes pages or widgets to other apps, but none of its peers has a public
 			\`key\`, so no inbound call can be checked: anyone could call the endpoint.
 
-			Add each calling app as a peer with its public \`key\` (\`ogygia keys\` mints a pair). If
+			Add each calling app as a peer with its public \`key\` (\`mintKeys()\` from \`@ogygia/federation/tools\` mints a pair). If
 			the endpoint is meant to be open, because something in front of it (mTLS, a service
 			mesh) already checks the caller, pass \`open: true\`.
 		`
@@ -104,8 +123,16 @@ export const FEDERATION_WARNINGS = {
 			used. An error status means the peer failed, refused the call (a 401 or 403: check the
 			two apps' keys), or does not have that widget (a 404). A body that does not parse means
 			something between the apps changed it (a proxy or CDN error page, a cut-off response), or
-			the URL reached something that is not the peer's ogygia handle. Ask the URL yourself,
-			signed as this app, and see what comes back.
+			the URL reached something that is not the peer's ogygia handle.
+
+			A redirect (a 3xx status) is never followed. A peer sends a page's redirect inside its
+			document, so a redirect on the wire came from something else: a proxy, an edge rule, or a
+			peer origin that moved. Following it would send this app's signature and the visitor's
+			claims to another server, which could use them to call the peer as this app. Set the
+			peer's \`origin\` to the address that answers without a redirect (often the https one, or
+			the one with or without \`www\`).
+
+			Ask the URL yourself, signed as this app, and see what comes back.
 		`
 	},
 	federation_peer_unreachable: {

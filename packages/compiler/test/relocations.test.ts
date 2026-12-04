@@ -35,7 +35,11 @@ function cx(): RelocateCx {
 		facade_file: (id) => (id === '/app/src/lazy.ts' ? 'chunks/lazy-x1.js' : undefined),
 		graph: () => null,
 		module_ids: () => [],
-		page_reads: null
+		rendered: () => true,
+		page_reads: null,
+		kit: { pages: new Set(), runtime: null },
+		note_page_reads: () => {},
+		root: '/app'
 	};
 }
 
@@ -57,7 +61,10 @@ describe('relocate', () => {
 		const counts = new Map<string, number>();
 		expect(relocate(`"${PAGE_DATA_READS_TOKEN}"`, false, counts, cx())).toBeNull();
 		expect(counts.size).toBe(0);
-		const shaped = { ...cx(), page_reads: { keys: () => null } };
+		const shaped = {
+			...cx(),
+			page_reads: { keys: () => null, server: () => null, why: () => null }
+		};
 		expect(relocate(`"${PAGE_DATA_READS_TOKEN}"`, true, counts, shaped)).toBe('"{}"');
 		expect(counts.get('page data reads')).toBe(1);
 	});

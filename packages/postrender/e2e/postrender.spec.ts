@@ -40,6 +40,7 @@ test.describe('POSTRENDER (prerender at request time): store/serve/invalidate + 
 			cmd: 'node',
 			args: ['build/index.js'],
 			cwd: dir,
+			app: null,
 			env: {
 				PORT: String(ORIGIN_PORT),
 				ORIGIN: origin,

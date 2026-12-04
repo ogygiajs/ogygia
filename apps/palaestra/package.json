@@ -12,7 +12,7 @@
 	},
 	"dependencies": {
 		"@ogygia/barrels": "workspace:*",
-		"@ogygia/data-shake": "workspace:*",
+		"@ogygia/datashake": "workspace:*",
 		"devalue": "catalog:",
 		"ogygia": "workspace:*",
 		"repro-hole-css-kit": "workspace:*",

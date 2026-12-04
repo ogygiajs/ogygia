@@ -67,8 +67,15 @@ Every report is also curated JSON (not the raw V8 profile — the analyzed resul
 
 ```
 GET <path>/report/<id>.json
-POST <path>/page?p=/slow/page&runs=6&format=json&key=<secret>  # profile + JSON in one shot
+POST <path>/page?p=/slow/page&runs=6&format=json  # profile + JSON in one shot
 ```
+
+Scripts send the secret in an `x-profiler-key` header. A key in the address is never read.
+Ten wrong keys from one address lock it out for 15 minutes. A browser that logged in before
+carries a trusted-device cookie and counts only its own wrong keys. Scripts carry no such
+cookie, and neither does a browser that has none yet (its first login, cleared cookies, a
+private window, or any browser after the secret changed), so a stranger on the same address can
+still lock those out.
 
 `/page`, `/reset`, `/replay/<id>` and `/logout` change state, so they take a POST only (a GET
 answers 405). `Accept: application/json` on `/page` does the same as `format=json`. The payload is

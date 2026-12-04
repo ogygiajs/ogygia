@@ -21,7 +21,7 @@ Markdown compiles through the svelte config, which takes the plugin's `preproces
 
 The macros (`import.meta.og.loader`, `code`, `md`, `regions`) bring their own types: add the second line to `src/ogygia.d.ts`.
 
-Nothing goes in `hooks.server.ts`. `npx ogygia init --markdown` writes all of this for a new app, and `npx ogygia site init` scaffolds a whole docs site ([CLI commands](/docs/cli/commands)).
+Nothing goes in `hooks.server.ts`. A coding agent with the ogygia skill (shipped at `node_modules/ogygia/skill/SKILL.md`) writes all of this for you, and its "Scaffold a docs site" section builds a whole docs site.
 
 ```bash
 pnpm add @ogygia/content

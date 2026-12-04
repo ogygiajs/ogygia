@@ -14,7 +14,7 @@ import { install, mark_handled, reset_for_tests } from '../src/registry.ts';
 import { MemoryStore } from '../src/memory-store.ts';
 import type { PostrenderEntry } from '../src/types.ts';
 import { find_plugins, resolve_plugins } from '../../compiler/src/vite/plugin-api.ts';
-import { dataShake } from '@ogygia/data-shake/vite';
+import { datashake } from '@ogygia/datashake/vite';
 import { fileURLToPath } from 'node:url';
 
 const POSTRENDER_APP = fileURLToPath(new URL('../e2e/app', import.meta.url));
@@ -39,6 +39,12 @@ describe('postrender() — the vite value', () => {
 		expect(options({ ttl: 0 })?.ttl).toBe(1);
 		expect(options({ ttl: 12.7 })?.ttl).toBe(12);
 		expect(options({ default: false })?.default).toBe(false);
+	});
+
+	it('a ttl that is not a number fails the config, never a page that misses forever', () => {
+		expect(() => postrenderPlugin({ ttl: Number.NaN })).toThrow(
+			expect.objectContaining({ code: 'postrender_ttl_invalid' })
+		);
 	});
 
 	it('its build hook claims the `postrender` key inside Kit’s `config`', () => {
@@ -67,14 +73,14 @@ describe('postrender() — the vite value', () => {
 		expect(keys).toEqual(['postrender']);
 	});
 
-	it('listed without dataShake() it fails the build, naming the line to add; beside it, seeds are shaped', async () => {
+	it('listed without datashake() it fails the build, naming the line to add; beside it, seeds are shaped', async () => {
 		await expect(find_plugins([postrenderPlugin()])).rejects.toMatchObject({
 			code: 'plugin_needs_plugin'
 		});
 		await expect(find_plugins([postrenderPlugin()])).rejects.toThrow(
-			/`@ogygia\/postrender` needs `dataShake\(\)`.*`@ogygia\/data-shake\/vite`/
+			/`@ogygia\/postrender` needs `datashake\(\)`.*`@ogygia\/datashake\/vite`/
 		);
-		const found = await find_plugins([postrenderPlugin(), dataShake()]);
+		const found = await find_plugins([postrenderPlugin(), datashake()]);
 		expect(resolve_plugins(found, POSTRENDER_APP, true).page_reads).not.toBeNull();
 	});
 });
@@ -136,6 +142,20 @@ describe('the server realm, started', () => {
 			await postrender.invalidateWhere({ prefix: '/a/' });
 			await Promise.resolve();
 			expect(heard).toEqual([['p:/x'], 'all']);
+		} finally {
+			leave();
+		}
+	});
+
+	it('a decoded path announces the same page tag as the key it evicted', async () => {
+		const heard: (string[] | 'all')[] = [];
+		const leave = register_hooks({
+			invalidated: (tags: string[] | 'all') => void heard.push(tags)
+		});
+		try {
+			await postrender.invalidate('/a b/');
+			await Promise.resolve();
+			expect(heard).toEqual([['p:/a%20b/']]);
 		} finally {
 			leave();
 		}
@@ -277,8 +297,7 @@ describe('the server realm, started', () => {
 			now.mockReturnValue(t0 + 60 * 86_400_000);
 			boot();
 			expect(await ask.lastBuild('v2')).toBe('v1');
-			// written on every boot's check, never under the pages' one-day cap
-			expect(puts).toHaveLength(3);
+			expect(puts).toHaveLength(2);
 			for (const p of puts) expect(p.ttl).toBeGreaterThan(365 * 86_400);
 		} finally {
 			now.mockRestore();

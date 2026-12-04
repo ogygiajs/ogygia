@@ -58,7 +58,7 @@
 		--og-dur-slow: 260ms;
 
 		/* ── color: LIGHT — sun on lagoon paper ── */
-		--og-accent: #0d9488;
+		--og-accent: #0c8378;
 		--og-accent-hover: #0b7d72;
 		--og-accent-contrast: #ffffff;
 		--og-accent-soft: color-mix(in oklab, var(--og-accent) 10%, transparent);
@@ -154,7 +154,7 @@
 	}
 	:root[data-theme='light'] {
 		color-scheme: light;
-		--og-accent: #0d9488;
+		--og-accent: #0c8378;
 		--og-accent-hover: #0b7d72;
 		--og-accent-contrast: #ffffff;
 		--og-accent-text: #0c7268;
@@ -419,7 +419,6 @@
 		display: block;
 		margin: 1.35rem 0 0.5rem;
 		color: var(--og-text-faint);
-		opacity: 0.85;
 	}
 	.og-nav-group:first-child .og-nav-label {
 		margin-top: 0;

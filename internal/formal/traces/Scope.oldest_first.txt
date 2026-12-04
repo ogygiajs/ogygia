@@ -1,0 +1,51 @@
+Scope, with the planted bug oldest_first: a close runs its cleanups oldest first
+It breaks NewestFirst.
+
+1. It starts.
+     ran = <<0, 0, 0>>
+     snap = [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+     closed = [top |-> FALSE, mid |-> FALSE, leaf |-> FALSE]
+     held = [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+     owed = [top |-> "none", mid |-> "none", leaf |-> "none"]
+     stack = <<>>
+     order = <<>>
+     owner = <<"none", "none", "none">>
+2. App gives.
+     held: [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+       -> [top |-> <<>>, mid |-> <<>>, leaf |-> <<1>>]
+     owner: <<"none", "none", "none">>
+       -> <<"leaf", "none", "none">>
+3. App gives.
+     held: [top |-> <<>>, mid |-> <<>>, leaf |-> <<1>>]
+       -> [top |-> <<>>, mid |-> <<>>, leaf |-> <<1, 2>>]
+     owner: <<"leaf", "none", "none">>
+       -> <<"leaf", "leaf", "none">>
+4. App closes.
+     closed: [top |-> FALSE, mid |-> FALSE, leaf |-> FALSE]
+       -> [top |-> FALSE, mid |-> FALSE, leaf |-> TRUE]
+     stack: <<>>
+       -> <<[scope |-> "leaf", phase |-> "children", list |-> <<>>]>>
+5. No child to close.
+     stack: <<[scope |-> "leaf", phase |-> "children", list |-> <<>>]>>
+       -> <<[scope |-> "leaf", phase |-> "take", list |-> <<>>]>>
+6. Cleanups taken.
+     snap: [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+       -> [top |-> <<>>, mid |-> <<>>, leaf |-> <<1, 2>>]
+     held: [top |-> <<>>, mid |-> <<>>, leaf |-> <<1, 2>>]
+       -> [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+     stack: <<[scope |-> "leaf", phase |-> "take", list |-> <<>>]>>
+       -> <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<1, 2>>]>>
+7. Cleanup runs.
+     ran: <<0, 0, 0>>
+       -> <<1, 0, 0>>
+     stack: <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<1, 2>>]>>
+       -> <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<2>>]>>
+     order: <<>>
+       -> <<1>>
+8. Cleanup runs.
+     ran: <<1, 0, 0>>
+       -> <<1, 1, 0>>
+     stack: <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<2>>]>>
+       -> <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>]>>
+     order: <<1>>
+       -> <<1, 2>>

@@ -386,8 +386,8 @@
 						<code>dimensions</code>.
 					</p>
 					<p>
-						To try it, run <code>npx ogygia site init</code>. It gives you everything, and you
-						delete what you don't need.
+						To try it, ask your coding agent to scaffold a docs site from the ogygia skill. It gives
+						you everything, and you delete what you don't need.
 					</p>
 				</div>
 				<div class="snippets">

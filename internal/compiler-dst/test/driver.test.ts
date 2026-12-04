@@ -8,7 +8,7 @@ import { dedent } from '../../../packages/core/src/contract/dedent.ts';
 import { memory_fs } from '../../../packages/compiler/src/fs.ts';
 import { LIB, ROOT, ROUTES } from '../src/app.ts';
 import { session, transform_module, type Leg, type Session } from '../src/session.ts';
-import { page_reads } from '../../../packages/data-shake/src/index.ts';
+import { page_reads } from '../../../packages/datashake/src/index.ts';
 
 const PAGE = `${ROUTES}/+page.svelte`;
 
@@ -176,6 +176,9 @@ describe('a transform', () => {
 		};
 		const b = with_plugin(false);
 		await transform_module(b.s, reader, 'client');
+		await b.reads.settle(async (specifier) =>
+			specifier === '$app/state' ? { id: '/kit/src/runtime/app/state/index.js' } : null
+		);
 		expect(b.reads.keys(reader)).toEqual(new Set(['title']));
 		const d = with_plugin(true);
 		await transform_module(d.s, reader, 'client');

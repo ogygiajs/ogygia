@@ -379,6 +379,8 @@ There's no loader for YAML or plain-text files. Build one in a few lines with th
 - **`mapRaw(raw, fn)`** changes every raw value before the format sees it, for example to reshape a CMS's JSON.
 - **`glob(map, { id }?)`** is the glob half of `toRawSource` on its own.
 
+A source that reads its content at request time (a CMS or a database read on each call) sets `dynamic: true`. Then `withRemotes(collection).list()` defaults to `mode: 'query'`, so its remote reads per request instead of being baked at build, as it does for a `live` source.
+
 ```ts title=src/lib/team.server.ts
 import {
   content,

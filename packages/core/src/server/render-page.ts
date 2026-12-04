@@ -20,16 +20,35 @@
  */
 import type { RequestEvent } from '@sveltejs/kit';
 import { devalue_text } from './devalue-text.ts';
-import { flights, STALE, type Scope } from '@ogygia/machine';
+import {
+	clock,
+	flights,
+	plainQueue,
+	say,
+	scope,
+	STALE,
+	type Place,
+	type Queue,
+	type Scope
+} from '@ogygia/machine';
+import { page_facts as page_facts_policy } from '../policies.ts';
 import { request_local } from '../plugin/request-scope.ts';
-import { open_reads } from '../plugin/reads.ts';
+import { createHash } from 'node:crypto';
+import {
+	open_reads,
+	UNNAMED_FACTS,
+	UNNAMED_READ,
+	type FactsRead,
+	type Reads
+} from '../plugin/reads.ts';
+import { facts_of as request_facts } from '../plugin/facts.ts';
 import { renders_for_a_page } from './endpoint.ts';
 import type { KitPage } from './kit-context.ts';
 import type { PageSnapshot } from '../page-seed-registry.ts';
-import { look_up_page, type PageFacts } from './page-facts.ts';
-import { merge_seed_ask, shape_page_data, type SeedAsk, type SeedKeys } from './seed-shape.ts';
+import { look_up_page, lookup_fetched, lookup_opened, type PageFacts } from './page-facts.ts';
+import { shape_page_data, type SeedAsk } from './seed-shape.ts';
 import { PAGE_FACTS_SCRIPT_TYPE } from '../page-facts-script.ts';
-import { line } from '../messages/server.ts';
+import { line, warn } from '../messages/server.ts';
 import { note_hole_page_read } from './rules.ts';
 import { bucket32 } from '../contract/hash.ts';
 import { server_ports } from '../server-ports.ts';
@@ -77,6 +96,171 @@ type LookUp = {
 /** Why a page-facts look-up's inputs are not its key: a request has one look-up. */
 const ONE_PER_REQUEST = 'a request has one look-up';
 
+/** The most page loads a process runs for lookups at once: each runs the page's whole server load.
+ *  A load its lookup gave up on keeps its place until ogygia's handle has finished answering it. */
+export const PAGE_LOOKUPS_AT_ONCE = 8;
+/** The most `outside_page_data_unavailable` lines a process says per window; every miss is counted,
+ *  and a window with misses not said one by one is summed up in one line once it is over. */
+export const PAGE_LOOKUP_LINES_PER_WINDOW = 10;
+/** The window `PAGE_LOOKUP_LINES_PER_WINDOW` counts over. */
+export const PAGE_LOOKUP_LINES_WINDOW_MS = 60_000;
+/** How long after it started a page load for a lookup that has not ended is written off: its place
+ *  is freed and it is said, so a process always gets its lookups back. */
+export const PAGE_LOOKUP_WRITE_OFF_MS = 60_000;
+
+type Missed = { miss: string };
+type Waiter = { enter: (place: Place) => void; gone: () => void };
+
+class Lookups {
+	static #held: Lookups | undefined;
+	static get(): Lookups {
+		return (Lookups.#held ??= new Lookups());
+	}
+	static reset(): void {
+		const held = Lookups.#held;
+		Lookups.#held = undefined;
+		if (held) held.#life.close();
+	}
+	readonly #life: Scope = scope();
+	readonly #places: Queue<Waiter> = plainQueue<Waiter>({
+		name: 'page lookups',
+		max: PAGE_LOOKUPS_AT_ONCE,
+		start: (waiter, place) => waiter.enter(place),
+		stale: (waiter) => waiter.gone(),
+		now: clock.mono
+	});
+	readonly #given_up = new Set<Scope>();
+	readonly #said = say();
+	readonly #stuck = say();
+	#window = { at: -Infinity, lines: 0, misses: 0 };
+
+	#all_given_up(): boolean {
+		const holding = this.#places.holding;
+		return holding >= PAGE_LOOKUPS_AT_ONCE && this.#given_up.size >= holding;
+	}
+
+	look_up(ask: LookUp, owner: Scope): Promise<PageFacts | Missed> {
+		const places = this.#places;
+		if (this.#all_given_up()) {
+			this.#stuck.once('stuck', () =>
+				warn('outside_page_lookups_stuck', {
+					at_once: PAGE_LOOKUPS_AT_ONCE,
+					write_off_s: PAGE_LOOKUP_WRITE_OFF_MS / 1000
+				})
+			);
+			return Promise.resolve({
+				miss: `all ${PAGE_LOOKUPS_AT_ONCE} page loads for lookups are still running past their deadline, so no new one was started`
+			});
+		}
+		const ms = page_facts_policy.deadline;
+		const deadline = clock.mono() + ms;
+		const call = owner.child();
+		const stop = owner.child();
+		return new Promise((resolve) => {
+			let hold: Scope | null = null;
+			let ended = false;
+			let done = false;
+			const settle = (answer: PageFacts | Missed) => {
+				if (done) return;
+				done = true;
+				if (hold) {
+					this.#given_up.add(hold);
+					stop.close();
+				}
+				call.close();
+				resolve(answer);
+			};
+			const waiter: Waiter = {
+				enter: (place) => {
+					const held = (hold = this.#life.child());
+					held.defer(() => {
+						this.#given_up.delete(held);
+						place.release();
+						if (!this.#all_given_up()) this.#stuck.ok('stuck');
+					});
+					held.timeout(() => {
+						warn('outside_page_lookup_written_off', {
+							path: ask.page.pathname,
+							s: PAGE_LOOKUP_WRITE_OFF_MS / 1000
+						});
+						held.close();
+					}, PAGE_LOOKUP_WRITE_OFF_MS);
+					const id = lookup_opened(held);
+					call.timeout(
+						() => settle({ miss: `the data request took longer than ${ms} ms` }),
+						Math.max(0, deadline - clock.mono())
+					);
+					// oxlint-disable-next-line ogygia/no-silent-failures -- load() never rejects: a rejection is its miss
+					void load(ask, owner, { id, signal: stop.signal }).then((answer) => {
+						hold = null;
+						settle(answer);
+						lookup_fetched(id);
+					});
+				},
+				gone: () =>
+					settle({
+						miss: ended
+							? 'its request ended first'
+							: `${PAGE_LOOKUPS_AT_ONCE} lookups were running and none came free within ${ms} ms`
+					})
+			};
+			call.defer(() => {
+				ended = true;
+				if (hold) settle({ miss: 'its request ended first' });
+				else places.cancel(waiter);
+			});
+			const free = places.waiting === 0 && places.holding < PAGE_LOOKUPS_AT_ONCE;
+			places.push(waiter, free ? undefined : deadline);
+		});
+	}
+
+	#window_now(): number {
+		const now = clock.mono();
+		const w = this.#window;
+		if (now - w.at < PAGE_LOOKUP_LINES_WINDOW_MS) return now;
+		if (w.misses > w.lines)
+			warn('outside_page_data_missed', {
+				misses: w.misses,
+				unsaid: w.misses - w.lines,
+				window_s: PAGE_LOOKUP_LINES_WINDOW_MS / 1000,
+				ago_s: Math.round((now - w.at) / 1000)
+			});
+		this.#window = { at: -Infinity, lines: 0, misses: 0 };
+		return now;
+	}
+
+	missed(path: string, miss: string): void {
+		const now = this.#window_now();
+		const w = this.#window;
+		if (w.misses++ === 0) w.at = now;
+		if (w.lines >= PAGE_LOOKUP_LINES_PER_WINDOW) return;
+		this.#said.once(path, () => {
+			w.lines++;
+			warn('outside_page_data_unavailable', { path, miss });
+		});
+	}
+
+	worked(path: string): void {
+		this.#window_now();
+		this.#said.ok(path);
+	}
+}
+
+/** Ends every page lookup this process holds, and its line counts: the next lookup starts afresh. */
+export function reset_page_lookups(): void {
+	Lookups.reset();
+}
+
+function load(
+	{ page, fetch, decoders }: LookUp,
+	owner: Scope,
+	lookup: { id: string; signal: AbortSignal }
+): Promise<PageFacts | Missed> {
+	return look_up_page(page, fetch, decoders, owner, lookup).catch((e: unknown): Missed => ({
+		miss: `the lookup failed (${String((e as Error)?.message ?? e)})`
+	}));
+}
+
 /**
  * Each request's look-up of its page's facts, a flight of one key the request owns: looked up once
  * per request (a failed one is not kept), its answer the page's facts (null: unavailable), its
@@ -88,14 +272,20 @@ const looked_up = request_local((owner: Scope) =>
 		// one look-up: the request owns this flights, and its page, fetch and decoders are its own
 		key: [],
 		ignore: { page: ONE_PER_REQUEST, fetch: ONE_PER_REQUEST, decoders: ONE_PER_REQUEST },
-		run: ({ page, fetch, decoders }): Promise<PageFacts | null> =>
-			look_up_page(page, fetch, decoders, owner).then((facts) => {
-				if (!('miss' in facts)) return facts;
-				server_ports()?.render_page_warn?.(
-					line('outside_page_data_unavailable', { path: page.pathname, miss: facts.miss })
-				);
-				return null;
-			})
+		run: (ask): Promise<PageFacts | null> =>
+			owner.closed
+				? Promise.resolve(null)
+				: Lookups.get()
+						.look_up(ask, owner)
+						.then((facts) => {
+							const path = ask.page.pathname;
+							if (!('miss' in facts)) {
+								Lookups.get().worked(path);
+								return facts;
+							}
+							Lookups.get().missed(path, facts.miss);
+							return null;
+						})
 	})
 );
 
@@ -109,32 +299,81 @@ function facts_of(request: Request): PageFacts | undefined {
 	return answered.get(request) ?? undefined;
 }
 
+class LookedUpFacts implements FactsRead {
+	readonly #facts: PageFacts;
+	#tag: string | null = null;
+
+	constructor(facts: PageFacts) {
+		this.#facts = facts;
+	}
+
+	get tag(): string {
+		const source = this.#facts.source;
+		this.#tag ??=
+			source === null ? UNNAMED_FACTS : createHash('sha256').update(source, 'utf8').digest('hex');
+		return this.#tag;
+	}
+}
+
+const facts_reads = new WeakMap<PageFacts, FactsRead>();
+
+function facts_read(facts: PageFacts | null | undefined): FactsRead {
+	if (!facts) return UNNAMED_READ;
+	let read = facts_reads.get(facts);
+	if (read === undefined) {
+		read = new LookedUpFacts(facts);
+		facts_reads.set(facts, read);
+	}
+	return read;
+}
+
+/**
+ * The page facts a render in this request reads, named for its cache key: their tag, or
+ * {@link UNNAMED_FACTS} when the lookup failed or the facts cannot be named (a render made from them
+ * is never kept); null when this request looked nothing up (its renders see no looked-up data).
+ */
+export function render_page_facts_tag(event: RequestEvent): string | null {
+	const request = event.request;
+	if (!answered.has(request)) return null;
+	return facts_read(answered.get(request)).tag;
+}
+
+function note_facts_read(request: Request): void {
+	if (!answered.has(request)) return;
+	open_reads()?.page(facts_read(answered.get(request)));
+}
+
 /**
  * Before an async render root starts: in a request rendering FOR a page, that page's facts, looked
  * up once. `reads_data`: does this render read `page.data` (`null`: unknown here — a remote call
- * looks up, a hole relies on its tree's build answer). The venue is the request's kind, as Kit and
- * the islands endpoint name it — never whether some per-request state happens to exist.
+ * looks up, a hole relies on its tree's build answer). `reads_none`: the costlier proof that it reads
+ * nothing the lookup gives, asked only in a request rendering for a page that has not looked it up
+ * yet (or a rules build has yet to mark). The venue is the request's kind, as Kit and the islands
+ * endpoint name it — never whether some per-request state happens to exist.
  */
 export function prepare_render_page(
 	event: RequestEvent | undefined,
 	transport: Transport | undefined,
-	reads_data: boolean | null
+	reads_data: boolean | null,
+	reads_none: (() => boolean) | null = null
 ): Promise<void> | void {
 	if (!event || !renders_for_a_page(event)) return;
-	if (RULES && look_up_said.get(event.request) !== 'asked')
-		look_up_said.set(event.request, reads_data === false ? 'skipped' : 'asked');
-	if (!(reads_data ?? (event as { isRemoteRequest?: boolean }).isRemoteRequest === true)) return;
+	const request = event.request;
+	const marks = RULES && look_up_said.get(request) !== 'asked';
+	if (!marks && answered.has(request)) return;
+	const reads = reads_none?.() ? false : reads_data;
+	if (marks) look_up_said.set(request, reads === false ? 'skipped' : 'asked');
+	if (!(reads ?? (event as { isRemoteRequest?: boolean }).isRemoteRequest === true)) return;
+	if (answered.has(request)) return;
 	const page = page_url_of(event);
 	if (page === event.url) return;
-	const request = event.request;
-	if (answered.has(request)) return;
 	const decoders: Record<string, (v: unknown) => unknown> = {};
 	for (const name in transport ?? {}) decoders[name] = transport![name].decode;
 	// (STALE only once the request has ended: the render goes on without the facts)
 	return looked_up(request)
 		.get({ page, fetch: event.fetch, decoders })
 		.then((facts) => {
-			if (facts !== STALE) answered.set(request, facts);
+			answered.set(request, facts === STALE ? null : facts);
 		});
 }
 
@@ -149,28 +388,37 @@ export function render_page(
 	if (!snapshot && !event) return null;
 	if (event && renders_for_a_page(event)) {
 		// FOR A PAGE: the Referer's page — its looked-up facts, else its url alone
-		const facts = facts_of(event.request);
+		const request = event.request;
+		const facts = facts_of(request);
 		const warn = server_ports()?.render_page_warn;
 		const url = facts?.url ?? page_url_of(event);
+		const unpredicted = RULES && !facts && look_up_said.get(event.request) === 'skipped';
 		const data =
 			facts && warn
 				? watched_data(facts, warn)
-				: (facts?.data ??
-					(RULES && look_up_said.get(event.request) === 'skipped'
-						? unpredicted_data(url.pathname)
-						: {}));
+				: (facts?.data ?? (unpredicted ? unpredicted_data(url.pathname) : {}));
+		const params = facts?.params ?? {};
+		const route = facts?.route ?? { id: null };
 		return {
 			// (its page's url: a read of it is in the render's read set too)
 			get url() {
 				open_reads()?.page();
 				return url;
 			},
-			params: facts?.params ?? {},
-			route: facts?.route ?? { id: null },
+			get params() {
+				if (unpredicted) note_hole_page_read(url.pathname, 'page.params');
+				note_facts_read(request);
+				return params;
+			},
+			get route() {
+				if (unpredicted) note_hole_page_read(url.pathname, 'page.route');
+				note_facts_read(request);
+				return route;
+			},
 			status: 200,
 			// (one page's data: a read of it is in the render's read set, plugin/reads.ts)
 			get data() {
-				if (facts) open_reads()?.page();
+				note_facts_read(request);
 				return data;
 			},
 			form: null,
@@ -207,7 +455,8 @@ const warned_keys = new WeakMap<PageFacts, Set<string>>();
 function unpredicted_data(path: string): Record<string, unknown> {
 	return new Proxy({} as Record<string, unknown>, {
 		get(target, key, receiver) {
-			if (typeof key === 'string' && !NOT_A_KEY.has(key)) note_hole_page_read(path, key);
+			if (typeof key === 'string' && !NOT_A_KEY.has(key))
+				note_hole_page_read(path, `page.data.${key}`);
 			return Reflect.get(target, key, receiver);
 		}
 	});
@@ -249,9 +498,11 @@ export function render_page_version(
 	snapshot: PageSnapshot | undefined
 ): string {
 	if (!event) return '';
+	const for_a_page = renders_for_a_page(event);
+	if (for_a_page) note_facts_read(event.request);
 	const known = versions.get(event.request);
 	if (known !== undefined) return known;
-	const data = renders_for_a_page(event) ? facts_of(event.request)?.data : snapshot?.data;
+	const data = for_a_page ? facts_of(event.request)?.data : snapshot?.data;
 	let v = '';
 	if (data && typeof data === 'object') {
 		try {
@@ -269,27 +520,26 @@ export function render_page_version(
 // wrong content), and a wider tag would re-tag every hole on deploy for no correctness gain
 const fnv1a = (text: string): string => bucket32(text).toString(36);
 
-const asks_of = new WeakMap<Request, SeedKeys>();
+const reads_now = (request: Request): Reads => open_reads() ?? request_facts(request).reads;
 
 /**
  * An island rendering FOR a page asks for the `page.data` keys its client reads (Region.svelte's
- * record, the build's answer): kept for the answer's facts. `true` when the request renders for a
- * page — the ask is this model's, never a page render's snapshot.
+ * record, the build's answer): kept in the read set of the render it is in, for that answer's
+ * facts. `true` when the request renders for a page — the ask is this model's, never a page
+ * render's snapshot.
  */
 export function note_render_page_ask(event: RequestEvent, seed: SeedAsk): boolean {
 	if (!renders_for_a_page(event)) return false;
-	if (seed !== false) {
-		const merged = merge_seed_ask(asks_of.get(event.request) ?? null, seed);
-		if (merged) asks_of.set(event.request, merged);
-	}
+	if (seed !== false) reads_now(event.request).ask(seed);
 	return true;
 }
 
 /**
  * ONE PAGE, NOT TWO: what an answer rendered FOR a page carries — the looked-up `page.data` keys its
- * islands read, so they hydrate against the values their HTML was rendered from (the runtime merges
- * them into the page store: seeds.ts). `''` when no island in it reads the page, the page was not
- * looked up, or a value does not serialize (a still-streaming promise).
+ * own islands read (another hole's in the same batch are not its), so they hydrate against the
+ * values their HTML was rendered from (the runtime merges them into the page store: seeds.ts). `''`
+ * when no island in it reads the page, the page was not looked up, or a value does not serialize (a
+ * still-streaming promise).
  */
 export function render_page_facts_script(
 	event: RequestEvent | undefined,
@@ -297,8 +547,9 @@ export function render_page_facts_script(
 ): string {
 	if (!event || !renders_for_a_page(event)) return '';
 	const facts = facts_of(event.request);
-	const keys = asks_of.get(event.request);
+	const keys = reads_now(event.request).pageKeys;
 	if (!facts || !keys) return '';
+	note_facts_read(event.request);
 	const encoders: Record<string, (v: unknown) => unknown> = {};
 	for (const name in transport ?? {}) encoders[name] = transport![name].encode;
 	try {

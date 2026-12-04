@@ -1,4 +1,12 @@
-import { machine, STALE } from '@ogygia/machine';
+import {
+	backoffAfter,
+	machine,
+	policy,
+	scope,
+	STALE,
+	type Policy,
+	type Scope
+} from '@ogygia/machine';
 import type { SearchHit } from './search.ts';
 
 const TRAILING_SLASHES_RE = /\/+$/;
@@ -13,19 +21,32 @@ export type SearchClientOptions = {
 	limit?: number;
 };
 
+const SEARCH_RECONNECT: Policy = policy({ backoff: [0, 1000, 5000, 30_000], jitter: 0.2 });
+
+type Link = { worker: Worker; life: Scope };
+
 const lifecycle = machine<{
-	loading: {};
-	ready: {};
-	failed: { error: Error };
+	idle: { attempt: number };
+	loading: { attempt: number; link: Link };
+	ready: { link: Link; attempt: number };
+	failed: { error: Error; attempt: number };
 	destroyed: {};
 }>()({
 	name: 'search client',
-	initial: 'loading',
+	initial: 'idle',
 	steps: {
+		idle: ['loading', 'failed', 'destroyed'],
 		loading: ['ready', 'failed', 'destroyed'],
-		ready: ['failed', 'destroyed'],
-		failed: ['destroyed'],
+		ready: ['ready', 'failed', 'destroyed'],
+		failed: ['idle', 'destroyed'],
 		destroyed: []
+	},
+	after: {
+		failed: {
+			ms: (s) => backoffAfter(SEARCH_RECONNECT, s.attempt),
+			to: 'idle',
+			data: (s) => ({ attempt: s.attempt })
+		}
 	}
 });
 
@@ -39,46 +60,33 @@ type Waiting = { resolve: (hits: SearchHit[]) => void; reject: (error: Error) =>
  * `remotes(site).search` instead.
  *
  * Every query is answered or rejected: a failed query, a failed load, a worker crash and
- * `destroy()` each reject what waits (#207).
+ * `destroy()` each reject what waits (#207). A crash or a failed load is not the end: the next term
+ * starts a new worker and loads the index again, waiting longer between tries while they keep
+ * failing.
  */
 export class SearchClient {
-	/** Resolves once the index is fetched + built (rejects on load failure, a crash, or `destroy()`). */
+	/** Resolves once the index is first fetched + built (rejects when that load fails, the worker
+	 *  crashes first, or on `destroy()`). */
 	readonly ready: Promise<void>;
 	#base: string;
 	#limit: number;
-	#worker: Worker;
+	#url: string;
 	#seq = 0;
 	#pending = new Map<number, Waiting>();
-	#state = lifecycle.create();
+	#state = lifecycle.create({ attempt: 0 });
 
 	constructor(opts: SearchClientOptions = {}) {
 		const base = (this.#base = (opts.base ?? '').replace(TRAILING_SLASHES_RE, ''));
 		this.#limit = opts.limit ?? 10;
-		const url = opts.endpoint ?? `${base}/search.json`;
-		const worker = (this.#worker = new Worker(new URL('./search-worker.js', import.meta.url), {
-			type: 'module'
-		}));
+		this.#url = opts.endpoint ?? `${base}/search.json`;
 
-		this.ready = this.#state.wait('ready').then((s) => {
-			if (s === STALE) throw this.#error();
+		// oxlint-disable-next-line ogygia/stale-whole -- a race: the one wait that settles first is the answer, checked for STALE below
+		this.ready = Promise.race([this.#state.wait('ready'), this.#state.wait('failed')]).then((s) => {
+			if (s === STALE || s.kind !== 'ready') throw this.#error();
 		});
 		// oxlint-disable-next-line ogygia/no-silent-failures -- the same failure rejects every query, which the palette shows
 		this.ready.catch(() => {});
-
-		worker.onmessage = (e: MessageEvent) => {
-			const m = e.data as { type: string; id?: number; hits?: SearchHit[]; message?: string };
-			if (m.type === 'result' && m.id !== undefined) this.#settle(m.id)?.resolve(m.hits ?? []);
-			else if (m.type === 'ready') this.#state.move('loading', 'ready');
-			else if (m.type === 'error' && m.id !== undefined)
-				this.#settle(m.id)?.reject(new Error(m.message ?? 'search query failed'));
-			else if (m.type === 'error')
-				this.#fail(new Error(m.message ?? 'search index failed to load'));
-		};
-		// @why a worker that fails to start sends no message: only onerror can reject what waits (test: test/search-client.test.ts › the worker crashes: waiting queries and later ones are rejected)
-		worker.onerror = (e: ErrorEvent) => {
-			this.#fail(new Error(e.message || `search worker failed to start (${url})`));
-		};
-		worker.postMessage({ type: 'load', url });
+		this.#connect(1);
 	}
 
 	/** Ranked hits for a query (empty string → []). */
@@ -86,19 +94,72 @@ export class SearchClient {
 		if (!q.trim()) return Promise.resolve([]);
 		const s = this.#state.now;
 		if (s.kind === 'failed' || s.kind === 'destroyed') return Promise.reject(this.#error());
+		const link = s.kind === 'idle' ? this.#connect(s.attempt + 1) : s.link;
+		if (!link) return Promise.reject(this.#error());
+		const { worker } = link;
 		const id = ++this.#seq;
 		return new Promise<SearchHit[]>((resolve, reject) => {
 			this.#pending.set(id, { resolve, reject });
-			this.#worker.postMessage({ type: 'query', id, q, base: this.#base, limit: this.#limit });
+			worker.postMessage({ type: 'query', id, q, base: this.#base, limit: this.#limit });
 		});
 	}
 
 	/** Terminate the worker: waiting queries, and later ones, are rejected. */
 	destroy(): void {
 		if (this.#state.now.kind === 'destroyed') return;
+		this.#drop_link();
 		this.#state.go('destroyed');
-		this.#worker.terminate();
 		this.#reject_all();
+	}
+
+	/** A new worker, loading the index: try `attempt` since a query was last answered. A worker that
+	 *  cannot start fails as a crash does. */
+	#connect(attempt: number): Link | null {
+		let worker: Worker;
+		try {
+			worker = new Worker(new URL('./search-worker.js', import.meta.url), { type: 'module' });
+		} catch (cause) {
+			const error = cause instanceof Error ? cause : new Error(String(cause));
+			this.#state.go('failed', { error, attempt });
+			return null;
+		}
+		const life = scope();
+		life.defer(() => {
+			worker.onmessage = null;
+			worker.onerror = null;
+			worker.terminate();
+		});
+		worker.onmessage = (e: MessageEvent) => {
+			const m = e.data as { type: string; id?: number; hits?: SearchHit[]; message?: string };
+			if (m.type === 'result' && m.id !== undefined) {
+				this.#settle(m.id)?.resolve(m.hits ?? []);
+				this.#answered();
+			} else if (m.type === 'ready') this.#loaded();
+			else if (m.type === 'error' && m.id !== undefined)
+				this.#settle(m.id)?.reject(new Error(m.message ?? 'search query failed'));
+			else if (m.type === 'error')
+				this.#fail(new Error(m.message ?? 'search index failed to load'));
+		};
+		// @why a worker that fails to start sends no message: only onerror can reject what waits (test: test/search-client.test.ts › the worker crashes: waiting queries, and a term before the retry, are rejected)
+		worker.onerror = (e: ErrorEvent) => {
+			this.#fail(new Error(e.message || `search worker failed to start (${this.#url})`));
+		};
+		const link = { worker, life };
+		this.#state.go('loading', { attempt, link });
+		worker.postMessage({ type: 'load', url: this.#url });
+		return link;
+	}
+
+	#loaded(): void {
+		const s = this.#state.now;
+		if (s.kind === 'loading') this.#state.go('ready', { link: s.link, attempt: s.attempt });
+	}
+
+	/** A query was answered: the worker works, so a later crash starts the tries over. */
+	#answered(): void {
+		const s = this.#state.now;
+		if (s.kind === 'ready' && s.attempt !== 0)
+			this.#state.go('ready', { link: s.link, attempt: 0 });
 	}
 
 	/** Why queries are refused now. */
@@ -107,12 +168,20 @@ export class SearchClient {
 		return s.kind === 'failed' ? s.error : new Error('search client destroyed');
 	}
 
-	/** The index failed to load, or the worker crashed: everything waiting is rejected with why. */
+	/** The index failed to load, or the worker crashed: everything waiting is rejected with why, and
+	 *  the next term after the wait tries again. */
 	#fail(error: Error): void {
 		const s = this.#state.now;
 		if (s.kind !== 'loading' && s.kind !== 'ready') return;
-		this.#state.go('failed', { error });
+		this.#drop_link();
+		this.#state.go('failed', { error, attempt: s.attempt });
 		this.#reject_all();
+	}
+
+	/** Ends the worker of a state that has one. */
+	#drop_link(): void {
+		const s = this.#state.now;
+		if (s.kind === 'loading' || s.kind === 'ready') s.link.life.close();
 	}
 
 	#reject_all(): void {

@@ -2,9 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RequestEvent } from '@sveltejs/kit';
 import {
 	call_render,
-	RESTORE_CALL,
+	Outside,
 	RESTORE_CALL_FULL,
 	RESTORER_SCRIPT,
+	restore_call,
 	rewrite_pass,
 	step_of,
 	type Failure
@@ -125,7 +126,7 @@ describe('element rewrites: what goes to render', () => {
 		expect(out.head).toContain('ogygia-first-load');
 	});
 
-	it('the context carries kind, csr, url, event and a signal that fires when the request is cancelled', async () => {
+	it('the context carries kind, csr, url, event, id and a signal that fires when the request is cancelled', async () => {
 		let got: RewriteContext | null = null;
 		const ac = new AbortController();
 		const event = event_of(ac.signal);
@@ -147,7 +148,8 @@ describe('element rewrites: what goes to render', () => {
 			csr: true,
 			url: event.url,
 			event,
-			signal: expect.any(AbortSignal)
+			signal: expect.any(AbortSignal),
+			id: expect.any(Function)
 		});
 		expect(got!.signal.aborted).toBe(false);
 		ac.abort();
@@ -173,7 +175,7 @@ describe('element rewrites: the restore', () => {
 		expect(later.head).toBe('');
 		expect(later.body).toBe('');
 		expect(later.html.split('data-og-head="demo-card.shadow"')).toHaveLength(1);
-		expect(later.html.endsWith(RESTORE_CALL)).toBe(true);
+		expect(later.html.endsWith(restore_call(2))).toBe(true);
 		const fresh = chunked([scoped()]);
 		await fresh.chunk(doc('<p>x</p>'), { done: false });
 		const first = await fresh.chunk(island('<demo-card>b</demo-card>'));
@@ -201,7 +203,19 @@ describe('element rewrites: the restore', () => {
 		const none = await flat.chunk(
 			island('<div><template><demo-card>b</demo-card></template></div>')
 		);
-		expect(none.html.endsWith(RESTORE_CALL)).toBe(true);
+		expect(none.html.endsWith(restore_call(1))).toBe(true);
+	});
+
+	it("a later chunk's host in a table gets the short call, fostered or not: the restorer reads the whole page itself when its mark stands in a table", async () => {
+		const call = async (inside: string) => {
+			const s = chunked([scoped()]);
+			await s.chunk(doc(island('<demo-card>a</demo-card>')), { done: false });
+			await s.chunk('<table><tbody><tr><td>x</td></tr>', { done: false });
+			const out = await s.chunk(`${inside}</tbody></table>`);
+			return out.html.endsWith(RESTORE_CALL_FULL) ? 'full' : 'short';
+		};
+		expect(await call(`<div>${island('<demo-card>b</demo-card>')}</div>`)).toBe('short');
+		expect(await call(`<tr><td>${island('<demo-card>b</demo-card>')}</td></tr>`)).toBe('short');
 	});
 
 	it('a chunk that ends inside a region or a tag carries no script: the restore waits for a chunk that ends where one may go', async () => {
@@ -256,6 +270,28 @@ describe('element rewrites: the restore', () => {
 		);
 		const meta = out.html.indexOf('ogygia-first-load');
 		expect(meta).toBeGreaterThan(out.html.indexOf('</ogygia-region>'));
+	});
+
+	it('with the head closed, the first-load meta for an element in a template goes right after the template closes, where the document has it', async () => {
+		const { chunk } = chunked([scoped()]);
+		await chunk(doc('').replace('</body></html>', ''), { done: false });
+		const out = await chunk('<template><demo-card>a</demo-card></template><p>p</p>', {
+			done: false
+		});
+		const closed = out.html.indexOf('</template>') + '</template>'.length;
+		expect(out.html.slice(closed).startsWith('<meta name="ogygia-first-load">')).toBe(true);
+	});
+
+	it('with the head closed, the stand-in style for an element in a template goes right after the template closes, where the document has it', async () => {
+		const { chunk } = chunked([scoped()]);
+		await chunk(doc('').replace('</body></html>', ''), { done: false });
+		const out = await chunk(
+			`${island('<template><p>Buy <demo-card>now</demo-card></p></template><p>p</p>')}`,
+			{ done: false }
+		);
+		expect(out.html).toContain('<og-as ');
+		const closed = out.html.indexOf('</template>') + '</template>'.length;
+		expect(out.html.slice(closed).startsWith('<style data-og-stand-ins')).toBe(true);
 	});
 
 	it('the last chunk carries a restore still waiting, wherever it ends', async () => {
@@ -407,6 +443,40 @@ describe('element rewrites: failures cost only the element', () => {
 		const ctx = { signal: ac.signal } as RewriteContext;
 		await call_render((els) => els.map((e) => e.html), [], ctx);
 		expect(said.map((a) => String(a[0])).join('\n')).toContain('rule_rewrite_after_cancel');
+	});
+
+	it('rule_rewrite_outside_unplaced: something to write outside templates with no element it is for is said with the rule’s code, not dropped quietly', () => {
+		new Outside({ outside: '' } as never, { spans: [], split: null, safe: true, frees: [] }).add(
+			'<meta name="x">',
+			-1
+		);
+		expect(said.map((a) => String(a[0])).join('\n')).toContain('rule_rewrite_outside_unplaced');
+	});
+
+	it('rule_rewrite_outside_unplaced: text put at a point inside a rewritten element, which is never written, is said with the rule’s code', () => {
+		const html = '<p></p><x-a><template></template></x-a><p></p>';
+		const start = html.indexOf('<x-a>');
+		const end = html.indexOf('</x-a>') + 6;
+		const span = {
+			start,
+			end,
+			name: 'x-a',
+			owned: false,
+			context: [],
+			shadow: false,
+			template: false
+		};
+		const outside = new Outside({ outside: '<meta name="w">' } as never, {
+			spans: [span],
+			split: null,
+			safe: true,
+			frees: [html.indexOf('</template>') + 11]
+		});
+		const out: string[] = [];
+		outside.write(html, 0, start, out);
+		outside.write(html, end, html.length, out);
+		expect(out.join('')).not.toContain('<meta name="w">');
+		expect(said.map((a) => String(a[0])).join('\n')).toContain('rule_rewrite_outside_unplaced');
 	});
 
 	it('production says each failure with its code, once per response and element name', async () => {

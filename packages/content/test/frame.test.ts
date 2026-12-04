@@ -10,15 +10,22 @@ import RegionProbe from './fixtures/RegionProbe.svelte';
 
 const tree: NavTree = [{ kind: 'leaf', slug: 'intro', href: '/docs/intro', title: 'Intro' }];
 
-async function frame(props: Record<string, unknown> = {}) {
-	const asked: { base: string; slug: string }[] = [];
-	const site = {
+const asked: { base: string; slug: string }[] = [];
+
+function siteWith(data?: { title?: string }) {
+	return {
 		components: {},
+		...(data ? { data } : {}),
 		async nav(o: { base: string; slug: string }) {
 			asked.push(o);
 			return tree;
 		}
 	};
+}
+
+async function frame(props: Record<string, unknown> = {}) {
+	asked.length = 0;
+	const site = siteWith();
 	const children = createRawSnippet(() => ({ render: () => '<p>body</p>' }));
 	const { body } = await render(Frame, { props: { site, children, ...props } });
 	return { body, asked };
@@ -63,7 +70,14 @@ describe('Frame', () => {
 		page.params = { slug: 'guide/intro' };
 		const { body, asked } = await frame({ header: RegionProbe });
 		expect(probe(body, 'header class="og-header"')).toEqual(['/docs', 'true']);
-		expect(asked).toEqual([{ base: '/docs', slug: 'guide/intro' }]);
+		expect(asked).toEqual([{ base: '/docs', slug: 'guide/intro', context: {} }]);
+	});
+
+	it("gives the shell context the site's title, so a page inside suffixes the document title with it (#2287)", async () => {
+		const { body } = await frame({ header: RegionProbe, site: siteWith({ title: 'Acme Docs' }) });
+		expect(body).toMatch(/<span class="probe"[^>]* data-title="Acme Docs">/);
+		const untitled = await frame({ header: RegionProbe });
+		expect(untitled.body).toMatch(/<span class="probe"[^>]* data-title="">/);
 	});
 
 	it('uses the base prop over the one taken from the page', async () => {

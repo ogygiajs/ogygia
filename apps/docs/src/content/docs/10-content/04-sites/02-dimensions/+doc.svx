@@ -120,7 +120,7 @@ The page view says when it happened: `view.fallback` is `{ axis, from, to }` (`{
 
 Turn fallback on for languages, and usually not for versions. A page missing from `v1` most often didn't exist in v1, and a 404 says so.
 
-A fallback page is shown, but it isn't part of its coordinate's tree: it doesn't appear in that coordinate's sidebar, and it has no previous or next page ([#2284](https://github.com/ogygiajs/ogygia/issues/2284)).
+A fallback page belongs to the coordinate that serves it. It shows in that coordinate's sidebar, beside the page it follows in the default coordinate. Its previous and next pages stay in that coordinate, and so do its old addresses: a `redirect_from` on the English page also redirects `/de/<old>` to `/de/<new>`.
 
 ```svelte title=src/routes/docs/[...slug]/+page.svelte
 <script lang="ts">
@@ -136,6 +136,12 @@ A fallback page is shown, but it isn't part of its coordinate's tree: it doesn't
 
 <Doc {view} {eyebrow} />
 ```
+
+## Links stay in the reader's coordinate {#links}
+
+Every link a page shows stays in the version and language of the page. A `related` page, the "keep reading" cards and a bare prose link (`[Routing](routing)`) all go to `/docs/v1/routing` when the reader is on a `v1` page, even when `v1` and `v2` share one collection. A bare link that names a coordinate (`[v1 routing](v1/routing)`) goes to that coordinate. A bare link can't name the default coordinate, which has no prefix, so from a non-default page link to the default with a root-relative href (`/docs/routing`).
+
+`docs.outline` is still an ordinary `Outline`: `tree(base, ctx)` gives the default coordinate's tree in read context `ctx`. For another coordinate's tree, call `docs.nav({ slug })`. A read context with a key named like an axis (`tree(base, { locale: 'fr' })`) warns [`content_tree_coordinate_in_context`](/e/content_tree_coordinate_in_context) in dev, since it's most often a coordinate passed the old way.
 
 ## Switcher
 

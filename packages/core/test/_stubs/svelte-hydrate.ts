@@ -34,3 +34,6 @@ export function mount(component: Component, options: Options): Record<string, un
 }
 
 export function unmount(_app: Record<string, unknown>): void {}
+
+/** The component ran its work in `hydrate`: nothing is left pending. */
+export function flushSync(): void {}

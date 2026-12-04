@@ -1,0 +1,53 @@
+Mailbox, with the planted bug resume_cuts_line: a handler whose wait settled goes to the front of the queue, ahead of the jobs queued before it
+It breaks JoinsAtTheBack.
+
+1. It starts.
+     posted = <<>>
+     pc = <<"new", "new", "new">>
+     waited = <<0, 0, 0>>
+     holder = 0
+     queue = <<>>
+     started = <<>>
+     closed = FALSE
+2. Post.
+     posted: <<>>
+       -> <<1>>
+     pc: <<"new", "new", "new">>
+       -> <<"running", "new", "new">>
+     holder: 0
+       -> 1
+     started: <<>>
+       -> <<1>>
+3. Post.
+     posted: <<1>>
+       -> <<1, 2>>
+     pc: <<"running", "new", "new">>
+       -> <<"running", "queued", "new">>
+     queue: <<>>
+       -> <<[h |-> 2, kind |-> "start"]>>
+4. Post.
+     posted: <<1, 2>>
+       -> <<1, 2, 3>>
+     pc: <<"running", "queued", "new">>
+       -> <<"running", "queued", "queued">>
+     queue: <<[h |-> 2, kind |-> "start"]>>
+       -> <<[h |-> 2, kind |-> "start"], [h |-> 3, kind |-> "start"]>>
+5. Handler waits.
+     pc: <<"running", "queued", "queued">>
+       -> <<"waiting", "running", "queued">>
+     waited: <<0, 0, 0>>
+       -> <<1, 0, 0>>
+     holder: 1
+       -> 2
+     queue: <<[h |-> 2, kind |-> "start"], [h |-> 3, kind |-> "start"]>>
+       -> <<[h |-> 3, kind |-> "start"]>>
+     started: <<1>>
+       -> <<1, 2>>
+6. Work settled.
+     pc: <<"waiting", "running", "queued">>
+       -> <<"settled", "running", "queued">>
+7. Taken back.
+     pc: <<"settled", "running", "queued">>
+       -> <<"ready", "running", "queued">>
+     queue: <<[h |-> 3, kind |-> "start"]>>
+       -> <<[h |-> 1, kind |-> "resume"], [h |-> 3, kind |-> "start"]>>

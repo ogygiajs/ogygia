@@ -1,0 +1,502 @@
+/**
+ * THE MODELS: each design in `designs/`, the code it stands for, its small sizes, the properties it
+ * is checked against (from `promises/`), the bugs planted in it, and `today`: the planted bugs the
+ * code on main still has.
+ */
+
+/** What a planted bug breaks when it leaves the design stuck: a state where no step it owes that
+ *  changes something can be taken and the design does not rest (`GoesOnOrRests`, in `run.ts`). */
+export const DEADLOCK = 'deadlock';
+
+/** A bug planted in a design: `IF Bug("name") THEN <the bug> ELSE <the design>`. */
+export interface Bug {
+	readonly name: string;
+	/** The one property it must break, or `DEADLOCK`. */
+	readonly breaks: string;
+	/** What the code would get wrong, in plain words. */
+	readonly what: string;
+}
+
+export interface Model {
+	/** The design's module, in `designs/`. */
+	readonly name: string;
+	/** The code it stands for, from the repository root. */
+	readonly code: readonly string[];
+	/** Its small sizes, each a constant and its value as TLC's configuration writes it. */
+	readonly constants: Readonly<Record<string, string>>;
+	/** A generated machine whose states and steps it runs over (`States`, `Initial`, `Steps`). */
+	readonly over?: string;
+	/** State properties, each an operator of the design. */
+	readonly invariants: readonly string[];
+	/** Action properties (`[][…]_vars`), each an operator of the design. */
+	readonly properties: readonly string[];
+	/** Liveness properties (`P ~> Q`), each an operator of the design, checked under weak fairness
+	 *  on each `OwedBy(o)` it declares, and on nothing else. */
+	readonly liveness: readonly string[];
+	/** Liveness properties also checked, each in a run of its own, under weak fairness on only some
+	 *  of what the design owes: by property, an operator of the design naming that part of `Owers`.
+	 *  So a property that must hold by one owed step alone (a job waiting at its deadline goes stale
+	 *  by the timer, even when no holder ever releases) is checked without the rest. */
+	readonly fair_only_on?: Readonly<Record<string, string>>;
+	readonly bugs: readonly Bug[];
+	/** Why its design owes nothing (`Owers == {}`): every step is the app's. Required exactly when
+	 *  the design owes nothing, so a design never drops what it owes without saying why. */
+	readonly owes_nothing?: string;
+	/** The planted bugs the code on main still has, each with the issue that fixes it. */
+	readonly today: readonly Today[];
+}
+
+/** A planted bug the code on main still has. */
+export interface Today {
+	readonly bug: string;
+	readonly issue: number;
+}
+
+export const MODELS: readonly Model[] = [
+	{
+		name: 'Moves',
+		code: ['packages/machine/src/run.ts', 'packages/machine/src/scope.ts'],
+		constants: { Observers: '{1, 2}', MaxMoves: '3' },
+		invariants: ['HeardInOrder', 'HeardAll', 'CleanupOnce', 'CleanupRan'],
+		properties: [],
+		liveness: ['MovesReturn'],
+		bugs: [
+			{
+				name: 'nested_notify',
+				breaks: 'HeardInOrder',
+				what: 'a move made inside an observer is told to every observer at once, before the move that observer was told reached the rest'
+			},
+			{
+				name: 'drop_nested',
+				breaks: 'HeardAll',
+				what: 'a move made while observers are being told is never told'
+			},
+			{
+				name: 'detach_late',
+				breaks: 'CleanupOnce',
+				what: 'a move leaves its visit only once its cleanups ran, so a move made inside one of them closes that visit again'
+			},
+			{
+				name: 'no_clean_nested',
+				breaks: 'CleanupRan',
+				what: 'a move made inside a cleanup does not close the visit it leaves'
+			},
+			{
+				name: 'return_top_only',
+				breaks: DEADLOCK,
+				what: 'a move made inside another move never returns, so the move it was made in never ends'
+			},
+			{
+				name: 'returns_spin',
+				breaks: 'MovesReturn',
+				what: 'a move made inside another move goes round without returning, so neither move ever ends'
+			}
+		],
+		today: []
+	},
+	{
+		name: 'Waits',
+		code: ['packages/machine/src/run.ts'],
+		constants: { Waiters: '{"w1", "w2"}' },
+		over: 'Machine_machine_stage_stage',
+		invariants: ['NeverHangs', 'ValueIsItsState'],
+		properties: ['StaleOnlyWhenOut', 'NoMoveAfterStop', 'MovesOnlyFromItsFrom'],
+		liveness: [],
+		bugs: [
+			{
+				name: 'keep_unreachable',
+				breaks: 'NeverHangs',
+				what: 'a move leaves a wait out although its state can no longer be reached'
+			},
+			{
+				name: 'stop_keeps_waits',
+				breaks: 'NeverHangs',
+				what: 'stop() leaves the waits out'
+			},
+			{
+				name: 'no_check_at_wait',
+				breaks: 'NeverHangs',
+				what: 'a wait for a state already out of reach is left out instead of settling STALE at once'
+			},
+			{
+				name: 'settle_any',
+				breaks: 'ValueIsItsState',
+				what: 'a move settles every wait with the state it entered, whatever state each waited for'
+			},
+			{
+				name: 'reach_one_step',
+				breaks: 'StaleOnlyWhenOut',
+				what: 'the states ahead are read one step deep, so a wait for a state two steps away is STALE at once'
+			},
+			{
+				name: 'move_after_stop',
+				breaks: 'NoMoveAfterStop',
+				what: 'move(from, to) after stop() still moves the machine'
+			},
+			{
+				name: 'move_from_anywhere',
+				breaks: 'MovesOnlyFromItsFrom',
+				what: 'move(from, to) moves even when something else moved the machine out of from first'
+			}
+		],
+		owes_nothing:
+			"every step is the app's: a wait, a move, a stop. A wait settles in the step that answers it or puts its state out of reach, so nothing is left in flight between steps",
+		today: []
+	},
+	{
+		name: 'Whole',
+		code: ['packages/machine/src/scope.ts', 'packages/machine/src/stale.ts'],
+		constants: { Parts: '{"p1", "p2"}' },
+		invariants: ['Fresh', 'NeverHangs'],
+		properties: ['NoLateAnswer'],
+		liveness: ['SettlesWithItsParts'],
+		bugs: [
+			{
+				name: 'first_only',
+				breaks: 'Fresh',
+				what: 'only the first part of the array is checked for STALE'
+			},
+			{
+				name: 'close_waits_for_work',
+				breaks: 'NeverHangs',
+				what: 'a task waits for its work when its scope closes, instead of giving STALE at once'
+			},
+			{
+				name: 'late_answer',
+				breaks: 'NoLateAnswer',
+				what: "work that lands after its scope closed gives its answer: the scope's close is not checked"
+			},
+			{
+				name: 'stale_never_lands',
+				breaks: 'SettlesWithItsParts',
+				what: 'a wait whose parts all settled, one of them STALE, never settles while its scope stays open'
+			}
+		],
+		today: []
+	},
+	{
+		name: 'Scope',
+		code: ['packages/machine/src/scope.ts'],
+		constants: { Cleanups: '{1, 2, 3}' },
+		invariants: ['RunsOnce', 'NothingLeft', 'NewestFirst'],
+		properties: ['ChildFirst', 'AtOnceWhenClosed'],
+		liveness: ['ClosesReturn'],
+		bugs: [
+			{
+				name: 'close_reruns',
+				breaks: 'RunsOnce',
+				what: 'a scope is marked closed only once its cleanups ran, so a cleanup that closes it again runs them all again'
+			},
+			{
+				name: 'keep_after_close',
+				breaks: 'NothingLeft',
+				what: 'a cleanup given to a closed scope is held, and never runs'
+			},
+			{
+				name: 'oldest_first',
+				breaks: 'NewestFirst',
+				what: 'a close runs its cleanups oldest first'
+			},
+			{
+				name: 'parent_first',
+				breaks: 'ChildFirst',
+				what: 'a close runs its own cleanups before it closes its child'
+			},
+			{
+				name: 'parent_runs_inside_child',
+				breaks: 'ChildFirst',
+				what: "a parent closed by its child's cleanup runs its own cleanups at once, while the child still has cleanups to run"
+			},
+			{
+				name: 'resume_skips_middle',
+				breaks: 'ChildFirst',
+				what: "a close whose child's close returned early, waiting on a grandchild's close further up, runs its own cleanups before its child's"
+			},
+			{
+				name: 'closed_waits_for_child',
+				breaks: 'AtOnceWhenClosed',
+				what: 'a cleanup given to a closed parent while its child is still closing is held until the child is done, instead of running at once'
+			},
+			{
+				name: 'return_bottom_only',
+				breaks: DEADLOCK,
+				what: "a close made inside another scope's close never returns, so the close it was made in never ends"
+			},
+			{
+				name: 'close_spins',
+				breaks: 'ClosesReturn',
+				what: 'a close made inside another close, its cleanups all run, takes its cleanups again instead of returning, for ever, so neither close ends'
+			}
+		],
+		today: []
+	},
+	{
+		name: 'Flights',
+		code: ['packages/machine/src/flights.ts'],
+		constants: { Callers: '{"c1", "c2"}', MaxFlights: '3' },
+		invariants: ['OneFlight', 'KeptIsAnAnswer', 'NoCallerHangs', 'LastOutStops'],
+		properties: [],
+		liveness: ['CallerHears'],
+		bugs: [
+			{
+				name: 'no_join',
+				breaks: 'OneFlight',
+				what: 'a get while a flight is out starts another flight instead of joining it'
+			},
+			{
+				name: 'keep_failure',
+				breaks: 'KeptIsAnAnswer',
+				what: 'a failure is kept, so later gets are given it'
+			},
+			{
+				name: 'late_kept',
+				breaks: 'KeptIsAnAnswer',
+				what: 'the work of a dropped flight lands later and its answer is kept'
+			},
+			{
+				name: 'drop_forgets_callers',
+				breaks: 'NoCallerHangs',
+				what: 'drop() ends the flight but its callers never hear STALE'
+			},
+			{
+				name: 'leave_keeps_flight',
+				breaks: 'LastOutStops',
+				what: 'the last caller leaving does not stop the work'
+			},
+			{
+				name: 'shared_never_lands',
+				breaks: 'CallerHears',
+				what: 'the work of a flight two callers share never lands, so neither caller hears it'
+			}
+		],
+		today: []
+	},
+	{
+		name: 'Queue',
+		code: ['packages/machine/src/queue.ts'],
+		constants: { Jobs: '{1, 2, 3}', Max: '1' },
+		invariants: [
+			'AtMostMax',
+			'FirstComeFirstServed',
+			'NoFreePlaceWhileWaiting',
+			'NothingWaitsOnceClosed'
+		],
+		properties: ['StaleNeverStarts', 'PassedOverOnceDue'],
+		liveness: ['WaiterServed', 'TimedWaiterServed'],
+		fair_only_on: { TimedWaiterServed: 'Timers' },
+		bugs: [
+			{
+				name: 'timer_never_fires',
+				breaks: 'TimedWaiterServed',
+				what: 'the timer armed for a waiting job with a deadline never fires, so while no holder releases the job waits past its deadline for ever'
+			},
+			{
+				name: 'release_starts_due',
+				breaks: 'PassedOverOnceDue',
+				what: 'a release starts the next job in line although its deadline came, because the timer has not run yet'
+			},
+			{
+				name: 'release_twice',
+				breaks: 'AtMostMax',
+				what: 'a second release() of one place frees another place'
+			},
+			{
+				name: 'lifo',
+				breaks: 'FirstComeFirstServed',
+				what: 'a freed place goes to the job pushed last'
+			},
+			{
+				name: 'release_no_handoff',
+				breaks: 'NoFreePlaceWhileWaiting',
+				what: 'a release frees its place without starting the next job'
+			},
+			{
+				name: 'cancel_keeps_place_in_line',
+				breaks: 'StaleNeverStarts',
+				what: 'a cancelled job is told it is stale but stays in line, and later starts'
+			},
+			{
+				name: 'close_keeps_line',
+				breaks: 'NothingWaitsOnceClosed',
+				what: "the owner's close makes the waiting jobs stale but keeps them in line"
+			},
+			{
+				name: 'release_keeps_place',
+				breaks: DEADLOCK,
+				what: 'a release with no job waiting keeps its place held, so the queue fills with places nobody holds'
+			},
+			{
+				name: 'push_off_line',
+				breaks: 'WaiterServed',
+				what: 'a job that has to wait is told it waits but is never put in line, so no release reaches it'
+			},
+			{
+				name: 'release_refused_while_waited',
+				breaks: 'WaiterServed',
+				what: 'a release() while jobs wait is refused, so the place is never handed on'
+			}
+		],
+		today: []
+	},
+	{
+		name: 'Outbox',
+		code: ['packages/machine/src/outbox.ts', 'packages/machine/src/policy.ts'],
+		constants: { Items: '{"a", "b", "c"}', Attempts: '2' },
+		invariants: [
+			'NothingDropped',
+			'DoneMeansApplied',
+			'AppliedOnce',
+			'InPutOrder',
+			'OneAtATime',
+			'GivenUpOnce'
+		],
+		properties: [],
+		liveness: ['EveryPutAnswered'],
+		bugs: [
+			{
+				name: 'drop_on_fail',
+				breaks: 'NothingDropped',
+				what: 'a failed try with tries left is neither tried again nor given up'
+			},
+			{
+				name: 'true_on_fail',
+				breaks: 'DoneMeansApplied',
+				what: 'a try the receiver did not apply resolves the put true'
+			},
+			{
+				name: 'no_dedupe',
+				breaks: 'AppliedOnce',
+				what: 'the receiver applies a second copy of an id (a try whose reply was lost, sent again)'
+			},
+			{
+				name: 'out_of_order',
+				breaks: 'InPutOrder',
+				what: 'the next send is the one put last'
+			},
+			{
+				name: 'two_at_once',
+				breaks: 'OneAtATime',
+				what: 'a put with nothing in line starts at once even while another send is out'
+			},
+			{
+				name: 'give_up_twice',
+				breaks: 'GivenUpOnce',
+				what: 'giveUp hears one send twice'
+			},
+			{
+				name: 'finish_keeps_line',
+				breaks: DEADLOCK,
+				what: 'a send that ends does not start the next one in line, so the line never moves'
+			},
+			{
+				name: 'tries_start_over',
+				breaks: 'EveryPutAnswered',
+				what: 'a send that ran out of tries starts its tries over instead of giving up, so a put the receiver keeps refusing is never answered'
+			}
+		],
+		today: []
+	},
+	{
+		name: 'Lock',
+		code: ['packages/machine/src/lock.ts'],
+		constants: { Owners: '{"o1", "o2", "o3"}', MaxTokens: '4', MaxAsks: '3' },
+		invariants: [
+			'Exclusive',
+			'NoWaitWhileFree',
+			'InOrderAsked',
+			'TakeNullWhileHeld',
+			'AbortedNeverGets'
+		],
+		properties: ['StaleFreeRefused'],
+		liveness: ['WaiterServed'],
+		bugs: [
+			{
+				name: 'take_while_held',
+				breaks: 'TakeNullWhileHeld',
+				what: 'take() while the lock is held gets a token instead of null'
+			},
+			{
+				name: 'abort_keeps_ask',
+				breaks: 'AbortedNeverGets',
+				what: 'an acquire whose signal aborted is rejected but keeps its place in line, and later gets the lock'
+			},
+			{
+				name: 'token_reused',
+				breaks: 'Exclusive',
+				what: 'seize() hands out the token already holding the lock, so two owners hold it'
+			},
+			{
+				name: 'free_any',
+				breaks: 'StaleFreeRefused',
+				what: 'a free() with a token that lost the lock frees it from its new holder'
+			},
+			{
+				name: 'free_no_handoff',
+				breaks: 'NoWaitWhileFree',
+				what: 'a free() with waiters leaves the lock free instead of handing it on'
+			},
+			{
+				name: 'lifo',
+				breaks: 'InOrderAsked',
+				what: 'a free() hands the lock to the newest waiter'
+			},
+			{
+				name: 'free_refused_while_waited',
+				breaks: 'WaiterServed',
+				what: "the holder's free() is refused while others wait, so the lock is never handed on"
+			}
+		],
+		today: []
+	},
+	{
+		name: 'Mailbox',
+		code: ['packages/machine/src/mailbox.ts'],
+		constants: { Handlers: '{1, 2, 3}', MaxWaits: '2' },
+		invariants: ['OneTurn', 'InOrderPosted', 'NothingStuck', 'SettledOnceClosed'],
+		properties: ['DroppedNeverRuns', 'JoinsAtTheBack'],
+		liveness: ['GetsItsTurn'],
+		bugs: [
+			{
+				name: 'post_runs_nested',
+				breaks: 'OneTurn',
+				what: 'a post during a turn runs at once, inside it'
+			},
+			{
+				name: 'lifo',
+				breaks: 'InOrderPosted',
+				what: 'the turn goes to the newest job in the queue'
+			},
+			{
+				name: 'end_no_drain',
+				breaks: 'NothingStuck',
+				what: 'a turn that ends does not hand the turn to the next job'
+			},
+			{
+				name: 'close_keeps_waits',
+				breaks: 'SettledOnceClosed',
+				what: "the owner's close leaves handlers' waits out instead of giving them STALE"
+			},
+			{
+				name: 'close_keeps_queue',
+				breaks: 'DroppedNeverRuns',
+				what: "the owner's close marks the queued handlers dropped but keeps them queued, so they run later"
+			},
+			{
+				name: 'end_keeps_turn',
+				breaks: DEADLOCK,
+				what: 'a handler that ends with jobs queued keeps the turn, so the queue never moves'
+			},
+			{
+				name: 'resume_cuts_line',
+				breaks: 'JoinsAtTheBack',
+				what: 'a handler whose wait settled goes to the front of the queue, ahead of the jobs queued before it'
+			},
+			{
+				name: 'busy_take_back_lost',
+				breaks: 'GetsItsTurn',
+				what: 'a handler whose wait settled while another handler holds the turn is never queued, so it never gets its turn back'
+			}
+		],
+		today: []
+	}
+];

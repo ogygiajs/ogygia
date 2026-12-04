@@ -9,8 +9,8 @@ import {
 	type World
 } from '@ogygia/machine';
 import { plainFlights } from '@ogygia/machine';
-import * as life from '@ogygia/machine';
-import * as fsm from '@ogygia/machine';
+import { DISPOSE, rootLife } from '@ogygia/machine';
+import { createRun, type RunOf } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
 import { older_by, stands_at, type DropWhy, type Frame } from '../frame.ts';
 import type { VerifiedHtml } from './html-sink.ts';
@@ -54,22 +54,23 @@ const answer_definition = () =>
 		steps: { empty: ['shown'], shown: ['shown', 'kept'], kept: ['shown', 'kept'] }
 	});
 
-type StoredAnswer = fsm.RunOf<ReturnType<typeof answer_definition>>;
+type StoredAnswer = RunOf<ReturnType<typeof answer_definition>>;
 
 type PartStates = {
 	promised: {};
 	landed: { html: VerifiedHtml };
 	missed: {};
+	failed: { error: Error };
 };
 
 const part_definition = () =>
 	$machine<PartStates>()({
 		name: 'frame-part',
 		initial: 'promised',
-		steps: { promised: ['landed', 'missed'], landed: [], missed: [] }
+		steps: { promised: ['landed', 'missed', 'failed'], landed: [], missed: [], failed: [] }
 	});
 
-type Part = fsm.RunOf<ReturnType<typeof part_definition>>;
+type Part = RunOf<ReturnType<typeof part_definition>>;
 
 type Entry = {
 	answer: StoredAnswer;
@@ -106,7 +107,7 @@ function store(): Store {
 }
 
 function make_store(): Store {
-	const own = life.rootLife();
+	const own = rootLife();
 	const entries = cache<string, Entry>({
 		name: 'frames',
 		max: MAX_ADDRESSES,
@@ -127,7 +128,7 @@ function make_store(): Store {
 		run: ({ a, work }, signal, flight): Promise<VerifiedHtml | Stale> =>
 			typeof work === 'function' ? fetch_frame(a, work, signal, flight) : work
 	});
-	own.defer(() => frames[life.DISPOSE]());
+	own.defer(() => frames[DISPOSE]());
 	return {
 		life: own,
 		world: world(),
@@ -187,7 +188,7 @@ function entry(a: string, s: Store = store()): Entry {
 	if (!e)
 		s.entries.set(
 			a,
-			(e = { answer: fsm.createRun(s.answers), part: null, renewed: null, refused: null })
+			(e = { answer: createRun(s.answers), part: null, renewed: null, refused: null })
 		);
 	return e;
 }
@@ -264,8 +265,13 @@ export function reserve(a: string): void {
 	const e = entry(a);
 	if (shown_of(e) !== null || flying(a)) return;
 	const s = store();
-	const part = (e.part = fsm.createRun(s.parts));
-	const landed = part.wait('landed').then((p) => (p === STALE ? STALE : p.html));
+	const part = (e.part = createRun(s.parts));
+	const landed = part.wait('landed').then((p) => {
+		if (p !== STALE) return p.html;
+		const now = part.now;
+		if (now.kind === 'failed') throw now.error;
+		return STALE;
+	});
 	const settled = () => schedule_evict(a, e);
 	s.flights.get({ a, work: landed }).then(settled, settled);
 }
@@ -291,6 +297,16 @@ export function start(a: string, fetcher: FrameFetcher, signal: AbortSignal): vo
 export function release(a: string): void {
 	const part = store().entries.peek(a)?.part;
 	if (part != null) part.move('promised', 'missed');
+}
+
+/**
+ * Fail an unfulfilled batch part with `error` (the server answered the whole batch with an error of
+ * its own, #2371): the binders joined there hear it as their own fetch failing, and retry by their
+ * policy; nobody asks again on their own at once. No-op once a frame has landed.
+ */
+export function fail(a: string, error: Error): void {
+	const part = store().entries.peek(a)?.part;
+	if (part != null) part.move('promised', 'failed', { error });
 }
 
 /**

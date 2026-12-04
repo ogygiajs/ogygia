@@ -10,7 +10,7 @@ removable by prop; the first page is `<Doc view={await docs.page(slug)} />`. The
 	import Pager from './Pager.svelte';
 	import OnThisPage from './OnThisPage.svelte' with { wake: 'load' };
 	import CodeChrome from './CodeChrome.svelte' with { wake: 'load' };
-	import { get_shell_context } from '../context.ts';
+	import { document_title, get_shell_context } from '../context.ts';
 	import type { PageView, NavRef } from '../types.ts';
 
 	let {
@@ -41,11 +41,11 @@ removable by prop; the first page is `<Doc view={await docs.page(slug)} />`. The
 	} = $props();
 
 	const data = $derived(view.entry.data as { title?: string; summary?: string });
-	const title = $derived(data.title ?? view.slug);
+	const title = $derived(data.title ?? view.entry.id);
 	const reading = $derived(keepReading ?? view.trail.suggested);
 
 	const shell = get_shell_context();
-	const doc_title = $derived(shell?.title ? `${title} — ${shell.title}` : title);
+	const doc_title = $derived(document_title(title, shell));
 </script>
 
 <svelte:head>
@@ -123,14 +123,16 @@ removable by prop; the first page is `<Doc view={await docs.page(slug)} />`. The
 </div>
 
 <style>
-	/* The inline outline is the MOBILE face of "on this page" (the rail takes over ≥901px — the
+	@layer ogygia {
+		/* The inline outline is the MOBILE face of "on this page" (the rail takes over ≥901px — the
 	   shell's breakpoint). Structure only; paint belongs to the theme/skin. */
-	.og-mtoc {
-		display: none;
-	}
-	@media (max-width: 900px) {
 		.og-mtoc {
-			display: block;
+			display: none;
+		}
+		@media (max-width: 900px) {
+			.og-mtoc {
+				display: block;
+			}
 		}
 	}
 </style>

@@ -91,6 +91,10 @@ A write is a node added to the root while the element is defined, as seen when t
 
 Any other value, an empty one too, is treated as `adopt`, and the browser warns [`restore_handoff_unknown`](/e/restore_handoff_unknown).
 
+### Handoff event {#handoff-event}
+
+With `replace`, the element hears `ogygia:handoff` once, right after that first write removed the server's tree (bubbles, composed, `detail: { host, root }`, like `ogygia:restored`). It runs in the same microtask as the removal, so before paint. It can come before `ogygia:restored`: an element already defined that writes as it goes in hands off before the restore is done. A copy the morph makes of an element that already handed off never hears it again.
+
 ## Restored event
 
 Each restored element hears `ogygia:restored` once the whole restore is done, in restore order. It bubbles and is composed, so the document hears it from an element inside a shadow root too. Its `detail` is `{ host, root }`: `host` is the element's restore key and `root` its shadow root.
