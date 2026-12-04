@@ -14,6 +14,7 @@ export interface PageReadsSink {
 	module(id: string, code: string): void;
 	keys(id: string): ReadonlySet<string> | 'unknown' | null;
 	route(id: string): boolean;
+	none(id: string): boolean;
 	why(id: string): { readonly why: string; readonly line: number | null } | null;
 }
 

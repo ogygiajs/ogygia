@@ -18,7 +18,8 @@ const value_of = (code: string): unknown => code_fn(`return ${code};`)();
 function compiler_with(
 	holes: Record<string, string>,
 	reads: Record<string, Set<string> | 'unknown'> | null,
-	routed: ReadonlySet<string> = new Set()
+	routed: ReadonlySet<string> = new Set(),
+	takes_none: ReadonlySet<string> = new Set()
 ) {
 	const program = new Program({ forms: true, router: true });
 	for (const [iid, component] of Object.entries(holes)) {
@@ -30,6 +31,7 @@ function compiler_with(
 		module() {},
 		keys: (id: string) => reads[id] ?? null,
 		route: (id: string) => routed.has(id),
+		none: (id: string) => takes_none.has(id),
 		why: (id: string) =>
 			reads[id] === 'unknown' ? { why: '`page.data` is spread', line: 7 } : null
 	};
@@ -234,6 +236,18 @@ describe('the page-data relocation: a page reader seed shaping could not read', 
 			module_ids: () => Object.keys(kit_graph)
 		});
 		expect(value_of(out!.code)).toEqual({ eeeeeeeeeeee: false });
+	});
+
+	test('a module seed shaping read that takes no page from Kit (only `navigating`) does not', () => {
+		const c = compiler_with(
+			{ ffffffffffff: '/app/Hole.svelte' },
+			{},
+			new Set(),
+			new Set(['/app/lib/stores.ts'])
+		);
+		expect(value_of(c.relocate(PLACEHOLDER, server_leg(), bundle)!.code)).toEqual({
+			ffffffffffff: false
+		});
 	});
 
 	test('a page reader whose keys were read (none of page.data) does not', () => {

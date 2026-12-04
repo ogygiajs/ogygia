@@ -16,7 +16,7 @@ export interface PageReadCx {
 	graph(id: string): GraphInfo;
 	module_ids(): Iterable<string>;
 	/** The seed-shaping plugin's answers (`datashake()`); null when none is listed. */
-	readonly page_reads: Pick<PageReadsSink, 'keys' | 'route' | 'why'> | null;
+	readonly page_reads: Pick<PageReadsSink, 'keys' | 'route' | 'none' | 'why'> | null;
 }
 
 /** Why a server region reads its page: the import chain from its component to the first module
@@ -65,7 +65,7 @@ export function page_read_answers(cx: PageReadCx): PageReadAnswers | null {
 				};
 			return null;
 		}
-		if (KIT_PAGE_MODULE_RE.test(c)) return null;
+		if (page_reads.none(c) || KIT_PAGE_MODULE_RE.test(c)) return null;
 		if (
 			info &&
 			(imports_kit_page(info.importedIds) || imports_kit_page(info.dynamicallyImportedIds))

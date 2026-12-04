@@ -66,6 +66,9 @@ export type PageKeysAnswer = {
 	pending: PendingCall[];
 	/** It reads `page.params` or `page.route`, which a server render for a page looks up. */
 	route: boolean;
+	/** It names `$app/state` or `$app/stores` but takes no page from them (only `navigating`,
+	 *  `updated`): proven to read nothing of the page. */
+	none: boolean;
 };
 
 /**
@@ -88,30 +91,32 @@ export function page_data_keys_answer(
 	kind: 'svelte' | 'script'
 ): PageKeysAnswer {
 	if (!PAGE_SPECIFIER_HINT_RE.test(code))
-		return { keys: null, reason: null, pending: [], route: false };
+		return { keys: null, reason: null, pending: [], route: false, none: false };
 	const roots = parse_roots(code, id, kind);
 	if (!roots)
 		return {
 			keys: 'all',
 			reason: { why: 'the module did not parse here (the bundler will say why)', line: null },
 			pending: [],
-			route: true
+			route: true,
+			none: false
 		};
 	const scan = new Scan(code);
 	try {
 		for (const root of roots) scan.collect_bindings(root);
-		if (!scan.refs.size) return { keys: null, reason: null, pending: [], route: false };
+		if (!scan.refs.size) return { keys: null, reason: null, pending: [], route: false, none: true };
 		let grew = true;
 		while (grew) grew = roots.map((root) => scan.grow(root)).some(Boolean);
 		for (const root of roots) scan.walk(root, null, null);
-		return { keys: scan.keys, reason: null, pending: scan.pending, route: scan.route };
+		return { keys: scan.keys, reason: null, pending: scan.pending, route: scan.route, none: false };
 	} catch (e) {
 		if (e instanceof All)
 			return {
 				keys: 'all',
 				reason: { why: e.why, line: e.at === null ? null : line_of(code, e.at) },
 				pending: [],
-				route: true
+				route: true,
+				none: false
 			};
 		throw e;
 	}

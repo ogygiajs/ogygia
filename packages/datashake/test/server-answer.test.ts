@@ -65,9 +65,7 @@ async function answer(
 		},
 		{
 			graph: (id) =>
-				id in graph
-					? { importedIds: graph[id].imports ?? [], dynamicallyImportedIds: [] }
-					: null,
+				id in graph ? { importedIds: graph[id].imports ?? [], dynamicallyImportedIds: [] } : null,
 			module_ids: () => Object.keys(graph),
 			chunk_file: 'manifest.js',
 			file_name: String,
