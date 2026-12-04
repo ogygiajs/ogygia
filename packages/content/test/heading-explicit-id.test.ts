@@ -1,12 +1,12 @@
 import { expect, it } from 'vitest';
 import { ogygiaPreprocess } from '../src/markdown/index.ts';
+import { compiled } from './_compile.ts';
 
 const compile = async (content: string, anchors = true): Promise<string> => {
-	const out = await ogygiaPreprocess({ headingAnchors: anchors }).markup!({
+	return compiled(ogygiaPreprocess({ headingAnchors: anchors }), {
 		content,
 		filename: `/x/explicit-${Date.now()}.md`
 	});
-	return (out as { code: string }).code;
 };
 
 it('a heading with an explicit {#id} keeps no space where the id was', async () => {

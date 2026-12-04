@@ -8,6 +8,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { bridge } from '../src/bridge.ts';
+import { compiled } from './_compile.ts';
 
 describe('markdown preset', () => {
 	it('exposes .svx / .md extensions', () => {
@@ -37,9 +38,7 @@ describe('wrapperClass', () => {
 });
 
 const render = async (src: string): Promise<string> => {
-	const pp = ogygiaPreprocess();
-	const out = await pp.markup?.({ content: src, filename: '/x/page.md' });
-	return (out as { code: string }).code;
+	return compiled(ogygiaPreprocess(), { content: src, filename: '/x/page.md' });
 };
 
 /** Pull the `metadata` object literal the module script exports, parsed back to a value. */
@@ -89,15 +88,14 @@ describe('code dialect', () => {
 					: null
 		};
 		const pp = ogygiaPreprocess({ code: { variants: [casing as never] } });
-		const out = await pp.markup?.({
+		const c = await compiled(pp, {
 			content: dedent`
 			\`\`\`bash
 			echo hi
 			\`\`\`
 		`,
 			filename: '/x/page.md'
-		});
-		const c = (out as { code: string }).code; // inside {@html `...`}; only backtick/backslash/${ are escaped, not "
+		}); // inside {@html `...`}; only backtick/backslash/${ are escaped, not "
 		expect(c).toContain('class="og-code"');
 		expect(c).toContain('data-pref="case"');
 		expect(c).toContain('data-pref-set="upper"');
@@ -118,7 +116,7 @@ describe('code dialect', () => {
 					: null
 		};
 		const pp = ogygiaPreprocess({ code: { variants: [casing as never] } });
-		const out = await pp.markup?.({
+		const out = await compiled(pp, {
 			content: dedent`
 			\`\`\`ts
 			const a = 1;
@@ -126,13 +124,13 @@ describe('code dialect', () => {
 		`,
 			filename: '/x/page.md'
 		});
-		expect((out as { code: string }).code).not.toContain('og-code');
-		expect((out as { code: string }).code).toContain('data-lang="ts"');
+		expect(out).not.toContain('og-code');
+		expect(out).toContain('data-lang="ts"');
 	});
 
 	it('the raw fence infostring highlights its lines ({1,3}) and words (/word/) with no setup', async () => {
 		const pp = ogygiaPreprocess();
-		const out = await pp.markup?.({
+		const code = await compiled(pp, {
 			content: dedent`
 				\`\`\`js {1,3} /b/
 				const a = 1;
@@ -142,7 +140,6 @@ describe('code dialect', () => {
 			`,
 			filename: '/x/page.md'
 		});
-		const code = (out as { code: string }).code;
 		expect(code.match(/class="l highlight"/g)).toHaveLength(2);
 		expect(code).toContain('highlighted-word');
 	});
@@ -199,8 +196,9 @@ describe('parse plugins', () => {
 			}
 		};
 		const pp = ogygiaPreprocess({ parsePlugins: [stamp] });
-		const out = await pp.markup?.({ content: '# hi', filename: '/x/page.md' });
-		expect((out as { code: string }).code).toContain('data-stamped="yes"');
+		expect(await compiled(pp, { content: '# hi', filename: '/x/page.md' })).toContain(
+			'data-stamped="yes"'
+		);
 	});
 });
 
@@ -285,12 +283,12 @@ describe('scoped heading ids', () => {
 
 	it('an overridden link or image keeps its text static: alt braces never open an expression', async () => {
 		const pp = ogygiaPreprocess({ region: false, overrides: { tags: ['a', 'img'] } });
-		const out = (await pp.markup!({
+		const out = await compiled(pp, {
 			content: '[a](/x?a&b) ![He said "hi" \\{x\\} & \\<b>](/i.png)\n',
 			filename: '/x/slot.md'
-		})) as { code: string };
-		expect(out.code).toContain('href="/x?a&amp;b"');
-		expect(out.code).toContain('alt="He said &quot;hi&quot; &#123;x&#125; &amp; &lt;b>"');
+		});
+		expect(out).toContain('href="/x?a&amp;b"');
+		expect(out).toContain('alt="He said &quot;hi&quot; &#123;x&#125; &amp; &lt;b>"');
 	});
 
 	it('a heading of an expression slugs it as written: `# {title}` is `title`, not `section`', async () => {
@@ -402,7 +400,7 @@ describe('the compiled module', () => {
 	});
 
 	it('a page emitted as a region ships its code block’s tab stop and no Svelte-only comment', async () => {
-		const out = await ogygiaPreprocess({ region: true }).markup!({
+		const code = await compiled(ogygiaPreprocess({ region: true }), {
 			content: dedent`
 				\`\`\`ts
 				let a = 1;
@@ -410,7 +408,6 @@ describe('the compiled module', () => {
 			`,
 			filename: `/x/region-${Date.now()}.md`
 		});
-		const code = (out as { code: string }).code;
 		expect(code).toContain('__ogygia_region');
 		expect(code).toMatch(/\\u003Cpre[^>]*tabindex=\\"0\\"/);
 		expect(code).not.toContain('svelte-ignore');
@@ -606,18 +603,18 @@ describe('content preset dispatch (v3 config surface)', () => {
 				\`\`\`
 			`}\n`;
 
-			const plain = (await pp.markup?.({ content: doc, filename: '/x/a.md' })) as { code: string };
-			expect(plain.code).toContain('default-wrap');
-			expect(plain.code).not.toContain('preset-wrap');
+			const plain = await compiled(pp, { content: doc, filename: '/x/a.md' });
+			expect(plain).toContain('default-wrap');
+			expect(plain).not.toContain('preset-wrap');
 
-			const variant = (await pp.markup?.({
+			const variant = await compiled(pp, {
 				content: `${doc}\n<!--og_preset:pg-->`,
 				filename: '/x/a.md'
-			})) as { code: string };
-			expect(variant.code).toContain('preset-wrap');
-			expect(variant.code).not.toContain('default-wrap');
+			});
+			expect(variant).toContain('preset-wrap');
+			expect(variant).not.toContain('default-wrap');
 			// The marker never leaks into the compiled output.
-			expect(variant.code).not.toContain('og_preset');
+			expect(variant).not.toContain('og_preset');
 		} finally {
 			islandBridge.markdownConfig = saved.markdownConfig;
 			islandBridge.contentPresets = saved.contentPresets;

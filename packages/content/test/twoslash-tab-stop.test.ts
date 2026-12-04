@@ -4,6 +4,7 @@ import { create_highlight, load_default_languages } from 'mdsvex/highlight';
 import { dedent } from '@ogygia/core/plugin/utils';
 import { highlight } from '../src/markdown/highlight.ts';
 import { ogygiaPreprocess } from '../src/markdown/index.ts';
+import { compiled } from './_compile.ts';
 
 const TAB_STOP = /<pre[^>]*tabindex="0"/g;
 
@@ -15,7 +16,7 @@ describe('a twoslash block keeps its tab stop', () => {
 	}, 60_000);
 
 	it('in a page, which compiles with no warning about it', async () => {
-		const out = await ogygiaPreprocess({ highlight: { twoslash: true } }).markup!({
+		const code = await compiled(ogygiaPreprocess({ highlight: { twoslash: true } }), {
 			content: dedent`
 				\`\`\`ts twoslash
 				let a = 1;
@@ -23,7 +24,6 @@ describe('a twoslash block keeps its tab stop', () => {
 			`,
 			filename: `/x/twoslash-${Date.now()}.md`
 		});
-		const code = (out as { code: string }).code;
 		expect(code).toContain('twoslash-hover');
 		expect(code.match(TAB_STOP)).toHaveLength(1);
 		const { warnings } = compile(code, { generate: 'server' });

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { dedent } from '@ogygia/core/plugin/utils';
 import { ogygiaPreprocess } from '../src/markdown/index.ts';
+import { compiled } from './_compile.ts';
 
 const compile = async (content: string) =>
-	ogygiaPreprocess().markup!({ content, filename: `/x/taken-${Date.now()}.md` });
+	compiled(ogygiaPreprocess(), { content, filename: `/x/taken-${Date.now()}.md` });
 
 describe('a heading that asks for an id another heading has', () => {
 	it('fails the build with a code naming the page, both headings and the fix', async () => {
@@ -40,6 +41,6 @@ describe('a heading that asks for an id another heading has', () => {
 
 			## A
 		`);
-		expect((out as { code: string }).code).toContain('id="a-1"');
+		expect(out).toContain('id="a-1"');
 	});
 });

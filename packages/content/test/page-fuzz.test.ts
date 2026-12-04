@@ -11,6 +11,7 @@ import {
 } from '../src/markdown/index.ts';
 import { __set_fence_cache_dir } from '../src/markdown/fence-cache.ts';
 import { sections_of } from './_sections.ts';
+import { compiled } from './_compile.ts';
 
 const RUNS = Number(process.env.OGYGIA_FUZZ_RUNS ?? 60);
 const SEED = Number(process.env.OGYGIA_FUZZ_SEED ?? 2334);
@@ -174,8 +175,7 @@ async function compile(
 	file: string
 ): Promise<{ code: string } | { error: string }> {
 	try {
-		const out = await ogygiaPreprocess(o).markup?.({ content: source, filename: file });
-		return { code: (out as { code: string }).code };
+		return { code: await compiled(ogygiaPreprocess(o), { content: source, filename: file }) };
 	} catch (e) {
 		const coded = (e as { code?: unknown }).code;
 		if (typeof coded !== 'string') throw e;

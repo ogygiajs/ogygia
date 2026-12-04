@@ -3,6 +3,7 @@ import { highlight } from '../src/markdown/highlight.ts';
 import { ogygiaPreprocess } from '../src/markdown/index.ts';
 import { text_ranges } from '../src/markdown/text-ranges.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
+import { compiled } from './_compile.ts';
 
 const fail = vi.hoisted(() => ({
 	highlighter: 0,
@@ -104,8 +105,7 @@ describe('the markdown preprocessor never keeps a failed compile (#248)', () => 
 			code: 'content_markdown_compile_failed',
 			message: expect.stringContaining('a plugin failed')
 		});
-		const out = (await pp.markup!(page)) as { code: string };
-		expect(out.code).toContain(`<p>The first page, ${nonce}.</p>`);
+		expect(await compiled(pp, page)).toContain(`<p>The first page, ${nonce}.</p>`);
 	});
 
 	it('mdsvex writes the frontmatter in a form not read back: the build fails coded, never with two metadata exports', async () => {

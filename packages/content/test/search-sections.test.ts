@@ -9,12 +9,18 @@ import { markdown } from '../src/formats.ts';
 import { split_sections, strip_prose } from '../src/site/search-sections.ts';
 import type { PageSection } from '../src/markdown/sections.ts';
 import { sections_of } from './_sections.ts';
+import { compiled } from './_compile.ts';
 import type { Heading } from '../src/index.ts';
 
 const METADATA_RE = /export const metadata = (\{.*?\});/s;
+const SECTIONS_INLINE_RE = /export const __ogygia_sections = \(\) => Promise\.resolve\(\[/;
+const SECTIONS_IMPORT_RE = /__ogygia_sections = \(\) => import\(/;
+const SECTIONS_FILE_RE = /__ogygia_sections = \(\) => import\(("[^"]+")\)/;
+const SECTIONS_LAZY_RE =
+	/export const __ogygia_sections = \(\) => import\("[^"]+\.json"\)\.then\(\(m\) => m\.default\);/;
+
 async function compile(source: string, options?: MarkdownOptions, filename = '/x/page.svx') {
-	const out = await ogygiaPreprocess(options).markup?.({ content: source, filename });
-	return (out as { code: string }).code;
+	return compiled(ogygiaPreprocess(options), { content: source, filename });
 }
 
 function module_of(code: string, source: () => Promise<string>) {
@@ -65,9 +71,7 @@ describe('a page is parsed once', () => {
 
 	it('a page module carries no sections: it imports them only when search asks', async () => {
 		const code = await compile(PAGE_ONCE, undefined, '/x/lazy.svx');
-		expect(code).toMatch(
-			/export const __ogygia_sections = \(\) => import\("[^"]+\.json"\)\.then\(\(m\) => m\.default\);/
-		);
+		expect(code).toMatch(SECTIONS_LAZY_RE);
 		expect(code).not.toContain('"text":"Run it."');
 	});
 
@@ -113,8 +117,8 @@ describe('a page is parsed once', () => {
 		__set_build_cache_root(null);
 		try {
 			const code = await compile(`${PAGE_ONCE}\n${Math.random()}\n`, undefined, '/x/inline.svx');
-			expect(code).toMatch(/export const __ogygia_sections = \(\) => Promise\.resolve\(\[/);
-			expect(code).not.toMatch(/__ogygia_sections = \(\) => import\(/);
+			expect(code).toMatch(SECTIONS_INLINE_RE);
+			expect(code).not.toMatch(SECTIONS_IMPORT_RE);
 			const entry = await markdown({ './page.svx': module_of(code, async () => '') }).get('page');
 			expect(rows(await split_sections(entry!))).toEqual([
 				[null, 'Lead.'],
@@ -132,8 +136,8 @@ describe('a page is parsed once', () => {
 		__set_build_cache_root(locked);
 		try {
 			const code = await compile(`${PAGE_ONCE}\n${Math.random()}\n`, undefined, '/x/locked.svx');
-			expect(code).toMatch(/export const __ogygia_sections = \(\) => Promise\.resolve\(\[/);
-			expect(code).not.toMatch(/__ogygia_sections = \(\) => import\(/);
+			expect(code).toMatch(SECTIONS_INLINE_RE);
+			expect(code).not.toMatch(SECTIONS_IMPORT_RE);
 		} finally {
 			__set_build_cache_root(root);
 			fs.chmodSync(path.join(locked, 'sections'), 0o755);
@@ -143,15 +147,12 @@ describe('a page is parsed once', () => {
 
 	it('a kept compile whose sections file is gone compiles again and writes it back', async () => {
 		const file = (code: string) =>
-			path.resolve(
-				'/x',
-				JSON.parse(/__ogygia_sections = \(\) => import\(("[^"]+")\)/.exec(code)![1]!) as string
-			);
+			path.resolve('/x', JSON.parse(SECTIONS_FILE_RE.exec(code)![1]!) as string);
 		const pp = ogygiaPreprocess();
 		const page = { content: `${PAGE_ONCE}\n${Math.random()}\n`, filename: '/x/gone.svx' };
-		const first = ((await pp.markup!(page)) as { code: string }).code;
+		const first = await compiled(pp, page);
 		fs.rmSync(file(first));
-		const again = ((await pp.markup!(page)) as { code: string }).code;
+		const again = await compiled(pp, page);
 		expect(again).toBe(first);
 		expect(fs.existsSync(file(again))).toBe(true);
 	});

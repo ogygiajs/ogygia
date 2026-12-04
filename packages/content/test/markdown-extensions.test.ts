@@ -5,6 +5,7 @@ import path from 'node:path';
 import { __set_build_cache_root } from '@ogygia/compiler';
 import type { NodeView } from 'mdsvex/compile';
 import { ogygiaPreprocess } from '../src/markdown/index.ts';
+import { compiled } from './_compile.ts';
 import {
 	EXTENSION_API,
 	hold_markdown_extensions,
@@ -44,8 +45,7 @@ function shout(salt = 'a'): MarkdownExtension {
 const plugin = (ext: unknown, name = 'x') => ({ name, api: { [EXTENSION_API]: ext } });
 
 async function compile(filename: string, content: string): Promise<string> {
-	const out = await ogygiaPreprocess({ region: true }).markup!({ content, filename });
-	return (out as { code: string }).code;
+	return compiled(ogygiaPreprocess({ region: true }), { content, filename });
 }
 
 describe('markdown extensions', () => {
@@ -123,9 +123,8 @@ describe('markdown extensions', () => {
 				}
 			]
 		});
-		const markup = ogygiaPreprocess({ region: true }).markup!;
-		const run = async (filename: string) =>
-			((await markup({ content: 'Hello.\n', filename })) as { code: string }).code;
+		const pp = ogygiaPreprocess({ region: true });
+		const run = async (filename: string) => compiled(pp, { content: 'Hello.\n', filename });
 		hold_markdown_extensions([plugin(tag('First'))]);
 		expect(await run('/app/src/content/ext/g.md')).toContain('First');
 		hold_markdown_extensions([plugin(tag('Second'))]);

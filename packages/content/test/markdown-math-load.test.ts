@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { dedent } from '@ogygia/core/plugin/utils';
 import { ogygiaPreprocess } from '../src/markdown/index.ts';
+import { compiled } from './_compile.ts';
 
 const loads = vi.hoisted(() => ({ fail: true }));
 
@@ -26,6 +27,5 @@ it('a math renderer that does not load fails the page coded, and the next compil
 		message: expect.stringContaining('katex is not installed')
 	});
 	loads.fail = false;
-	const out = (await pp.markup!(page)) as { code: string };
-	expect(out.code).toContain('<math');
+	expect(await compiled(pp, page)).toContain('<math');
 });

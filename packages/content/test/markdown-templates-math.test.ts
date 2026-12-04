@@ -2,14 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { compile } from 'svelte/compiler';
 import { dedent } from '@ogygia/core/plugin/utils';
 import { ogygiaPreprocess, type MarkdownOptions } from '../src/markdown/index.ts';
+import { compiled } from './_compile.ts';
 
 let n = 0;
 const render = async (options: MarkdownOptions, src: string, file = 'page'): Promise<string> => {
-	const out = await ogygiaPreprocess(options).markup!({
-		content: src,
-		filename: `/x/${file}-${n++}.md`
-	});
-	return (out as { code: string }).code;
+	return compiled(ogygiaPreprocess(options), { content: src, filename: `/x/${file}-${n++}.md` });
 };
 
 describe("mdsvex's templates, passed through", () => {

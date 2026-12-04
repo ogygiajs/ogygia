@@ -4,6 +4,9 @@ import { render_markdown } from '../src/markdown/render-md.ts';
 import { render_snippet } from '../src/markdown/snippet.ts';
 import { ogygiaPreprocess } from '../src/markdown/index.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
+import { compiled } from './_compile.ts';
+
+const METADATA_RE = /export const metadata = (\{.*?\});/s;
 
 describe('md(): a markdown string rendered at build time', () => {
 	it('renders static prose to html', async () => {
@@ -49,15 +52,15 @@ describe('code(): a snippet rendered at build time', () => {
 
 describe('metadata.links', () => {
 	it('collects every markdown link, whatever it points at; raw <a> html is not a link', async () => {
-		const out = (await ogygiaPreprocess().markup?.({
+		const out = await compiled(ogygiaPreprocess(), {
 			filename: '/x/links.md',
 			content: dedent`
 				[a](https://example.com) [b](/docs/a) [c](#here) [d](mailto:a@example.com)
 
 				<a href="/docs/raw">raw</a>
 			`
-		})) as { code: string };
-		const m = /export const metadata = (\{.*?\});/s.exec(out.code);
+		});
+		const m = METADATA_RE.exec(out);
 		const links = (JSON.parse(m![1]!) as { links: { href: string }[] }).links;
 		expect(links.map((l) => l.href)).toEqual([
 			'https://example.com',

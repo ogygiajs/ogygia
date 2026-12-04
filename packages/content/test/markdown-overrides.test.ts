@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { compile } from 'svelte/compiler';
 import { dedent } from '@ogygia/core/plugin/utils';
 import { ogygiaPreprocess } from '../src/markdown/index.ts';
+import { compiled } from './_compile.ts';
 
 let n = 0;
 const render = async (src: string, tags?: string[]): Promise<string> => {
 	const pp = ogygiaPreprocess({ overrides: tags ? { tags } : true });
-	const out = await pp.markup!({ content: src, filename: `/x/overrides-${n++}.md` });
-	return (out as { code: string }).code;
+	return compiled(pp, { content: src, filename: `/x/overrides-${n++}.md` });
 };
 
 const metadata_of = (code: string): Record<string, unknown> => {

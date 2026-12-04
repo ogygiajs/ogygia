@@ -18,6 +18,7 @@ import { ogygiaPreprocess, type MarkdownOptions } from '../src/markdown/index.ts
 import { build_docs, orama_engine, rerank } from '../src/site/search.ts';
 import { split_sections, strip_prose } from '../src/site/search-sections.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
+import { compiled } from './_compile.ts';
 
 type Meta = { headings: Heading[] };
 
@@ -1056,16 +1057,14 @@ describe('mountBase', () => {
 	});
 });
 
-const compiled = async (content: string, options: MarkdownOptions = {}) =>
-	(
-		(await ogygiaPreprocess(options).markup!({ content, filename: '/x/site.md' })) as {
-			code: string;
-		}
-	).code;
+const METADATA_RE = /export const metadata = (\{.*?\});/s;
+
+const site_page = async (content: string, options: MarkdownOptions = {}) =>
+	compiled(ogygiaPreprocess(options), { content, filename: '/x/site.md' });
 
 describe('element overrides (element → slot rewrite)', () => {
 	it('renders the configured tags through the slot with a `tag` prop; leaves others alone', async () => {
-		const code = await compiled('[link](/x) ![pic](/i.png)\n', {
+		const code = await site_page('[link](/x) ![pic](/i.png)\n', {
 			region: false,
 			overrides: { tags: ['a', 'img'] }
 		});
@@ -1077,13 +1076,13 @@ describe('element overrides (element → slot rewrite)', () => {
 
 describe('metadata.links', () => {
 	it('collects every markdown link with its text and line', async () => {
-		const code = await compiled(dedent`
+		const code = await site_page(dedent`
 			# T
 
 
 			[A page](/docs/a) [\`code\`](https://x.dev)
 		`);
-		const meta = JSON.parse(/export const metadata = (\{.*?\});/s.exec(code)![1]!) as {
+		const meta = JSON.parse(METADATA_RE.exec(code)![1]!) as {
 			links: unknown;
 		};
 		expect(meta.links).toEqual([

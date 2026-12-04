@@ -8,6 +8,7 @@ import { dedent } from '@ogygia/core/plugin/utils';
 import { ogygiaPreprocess, type MarkdownOptions } from '../src/markdown/index.ts';
 import { cache_identity, install_identity } from '../src/markdown/cache-identity.ts';
 import { bridge } from '../src/bridge.ts';
+import { compiled } from './_compile.ts';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'og-md-cache-identity-'));
 __set_build_cache_root(tmp);
@@ -44,8 +45,7 @@ const content = `${dedent`
 `}\n`;
 
 const compile = async (opts: MarkdownOptions, file = '/app/src/content/intro.md') => {
-	const out = await ogygiaPreprocess(opts).markup!({ content, filename: file });
-	return (out as { code: string }).code;
+	return compiled(ogygiaPreprocess(opts), { content, filename: file });
 };
 
 describe("the markdown cache follows the app's installs and config", () => {
@@ -130,14 +130,10 @@ describe('the markdown cache follows the fence pipeline', () => {
 		`}\n`;
 		type Parser = (f: { source: string }) => { source: string };
 		const page = async (parser: Parser) =>
-			(
-				(await ogygiaPreprocess({ code: { meta: [parser] } } as unknown as MarkdownOptions).markup!(
-					{
-						content: fence,
-						filename: '/app/src/content/m.md'
-					}
-				)) as { code: string }
-			).code;
+			compiled(ogygiaPreprocess({ code: { meta: [parser] } } as unknown as MarkdownOptions), {
+				content: fence,
+				filename: '/app/src/content/m.md'
+			});
 		expect(await page((f) => ({ ...f, source: f.source.replace('a', 'first_name') }))).toContain(
 			'first_name'
 		);
