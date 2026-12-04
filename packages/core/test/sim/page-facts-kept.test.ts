@@ -39,7 +39,7 @@ vi.mock('ogygia:server/server-manifest', () => ({
 	region_render: {},
 	render_region: {},
 	region_reads_page_data: { [FIRST]: true, [SECOND]: true },
-	route_page_nodes: null
+	route_page_nodes: { '/landing': { nodes: [true], universal: false } }
 }));
 
 const { handle } = await import('../../src/hooks.ts');

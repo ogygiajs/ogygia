@@ -86,12 +86,17 @@ describe('an identity header a proxy adds is a personal read (a render that read
 			expect(reads.perVisitor).toBe('headers');
 		});
 	}
-	it('a delivery header (accept, x-request-id) is not personal', () => {
-		const event = event_with({ accept: 'text/html', 'x-request-id': 'r1' });
+	it('a header the browser sets about the request (accept, sec-fetch-user, sec-ch-ua) or a delivery header (x-request-id) is not personal', () => {
+		const event = event_with({
+			accept: 'text/html',
+			'sec-fetch-user': '?1',
+			'sec-ch-ua': '"Chromium";v="140"',
+			'x-request-id': 'r1'
+		});
 		const reads = new ReadSet();
 		observe_reads(event as never, reads);
-		event.request.headers.get('accept');
-		event.request.headers.get('x-request-id');
+		for (const name of ['accept', 'sec-fetch-user', 'sec-ch-ua', 'x-request-id'])
+			event.request.headers.get(name);
 		void [...event.request.headers];
 		expect(reads.perVisitor).toBeNull();
 	});

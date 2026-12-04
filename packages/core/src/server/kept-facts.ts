@@ -1,13 +1,42 @@
-import { cache, clock, scope, world, type Cache, type Scope, type World } from '@ogygia/machine';
+import {
+	cache,
+	clock,
+	decisions,
+	scope,
+	type Decisions,
+	world,
+	type Cache,
+	type Scope,
+	type World
+} from '@ogygia/machine';
 import { createHash } from 'node:crypto';
 import { sign } from './hmac.ts';
 import { signing_key } from './signing-key.ts';
 import { unwatched_personal_headers } from '../plugin/reads.ts';
 
-/** How long a page view's facts are kept for its holes, ms. */
+/** How long a page view's facts are kept for its holes, ms: the longest a hole can render its page
+ *  view's facts after a write this process does not hear of (one sent to another instance, from
+ *  another address, or past ogygia's handle). */
 export const FACTS_KEPT_MS = 30_000;
+
+/** A request that may read kept facts, as {@link KEPT_FACTS_READ} reads it. `venue`: a GET hole,
+ *  the page's holes in one batch POST, or a remote call (query or command) rendering for its page.
+ *  `version`: `one` when every page-reading hole of the request carries one page version (`pv`),
+ *  `none` when one carries none or two differ. */
+export type KeptFactsAsk = { venue: 'hole' | 'batch' | 'remote'; version: 'one' | 'none' };
+
+/** Which requests may render from kept facts: the one place that says it. */
+export const KEPT_FACTS_READ: Decisions<KeptFactsAsk, boolean> = decisions({
+	name: 'kept facts read',
+	inputs: {
+		venue: ['hole', 'batch', 'remote'],
+		version: ['one', 'none']
+	} as const,
+	decide: (i) => i.venue !== 'remote' && i.version === 'one'
+});
+
 /** The most heap a process gives to page views' kept facts, in bytes. Each kept page view weighs
- *  {@link kept_weight}: what it holds is strings (its devalue text, its address), so the weight
+ *  {@link kept_weight}: what it holds is strings (its text, its address), so the weight
  *  counts their characters at two bytes each, plus a fixed share for the entry around them. */
 export const FACTS_KEPT_BYTES = 16_000_000;
 /** The heap one kept entry takes besides its strings: the cache's entry, the record, its fields. */
@@ -16,19 +45,62 @@ export const FACTS_KEPT_ENTRY_BYTES = 512;
 /** The heap a kept page view takes, in bytes: its strings at two bytes a character (the most a
  *  string takes), and {@link FACTS_KEPT_ENTRY_BYTES}. */
 export function kept_weight(address: string, kept: KeptPage): number {
-	let chars = address.length + kept.text.length + kept.url.length + (kept.route.id?.length ?? 0);
+	let chars = address.length + kept.text.length + (kept.route.id?.length ?? 0);
 	for (const name in kept.params) chars += name.length + (kept.params[name]?.length ?? 0);
 	return 2 * chars + FACTS_KEPT_ENTRY_BYTES;
 }
 
+/**
+ * How a page's data is written for its version and its holes. `plain`: JSON of data that JSON writes
+ * whole ({@link plain_text}). `devalue`: devalue's text with the app's transport, for the rest of
+ * the data devalue writes whole. `json`: its JSON, which can write two different values alike (a
+ * Map, a Set), so it names a version and nothing is kept by it.
+ */
+export type FactsKind = 'plain' | 'devalue' | 'json';
+
+const VERSION_LABEL: Readonly<Record<FactsKind, string>> = {
+	plain: 'ogygia:page-version:plain',
+	devalue: 'ogygia:page-version',
+	json: 'ogygia:page-version:json'
+};
+
 /** The keyed version of a page's data: 64 bits of an HMAC under the region key, as 16 hex
- *  characters, of its text. `lossless`: the text is devalue's (with the app's transport), which
- *  writes the data whole; otherwise its JSON, which can write two different values alike (a Map, a
- *  Set), so it names a version and nothing is kept by it. The two never give one version. The same
- *  data gives the same version, so a refresh that changed nothing keeps every hole's address. */
-export function facts_version(text: string, lossless: boolean): string {
-	const kind = lossless ? 'page-version' : 'page-version:json';
-	return sign(signing_key().secret, `ogygia:${kind}\n${text}`).slice(0, 16);
+ *  characters, of its text as `kind` wrote it. Two kinds never give one version. The same data
+ *  gives the same version, so a refresh that changed nothing keeps every hole's address. */
+export function facts_version(text: string, kind: FactsKind): string {
+	return sign(signing_key().secret, `${VERSION_LABEL[kind]}\n${text}`).slice(0, 16);
+}
+
+const NOT_PLAIN: unique symbol = Symbol('not plain');
+
+/**
+ * `data` as JSON, when `JSON.parse` of it gives back the same value: only strings, booleans, null,
+ * finite numbers but -0, arrays with no holes, and objects whose prototype is `Object.prototype`
+ * and that have no own `__proto__` key, each reached once, none written by its `toJSON`. Null for
+ * anything else (a Date, a Map, a class, undefined, a shared object): devalue writes it, or
+ * refuses it as a lookup would.
+ */
+export function plain_text(data: unknown): string | null {
+	const seen = new Set<object>();
+	try {
+		return JSON.stringify(data, function (this: Record<string, unknown>, key: string, v: unknown) {
+			if (key === '__proto__' || this[key] !== v) throw NOT_PLAIN;
+			if (typeof v === 'string' || typeof v === 'boolean' || v === null) return v;
+			if (typeof v === 'number') {
+				if (Number.isFinite(v) && !Object.is(v, -0)) return v;
+				throw NOT_PLAIN;
+			}
+			if (typeof v !== 'object' || seen.has(v)) throw NOT_PLAIN;
+			seen.add(v);
+			const proto = Object.getPrototypeOf(v);
+			if (proto === Array.prototype) return v;
+			if (proto !== Object.prototype || 'toJSON' in v) throw NOT_PLAIN;
+			return v;
+		});
+		// oxlint-disable-next-line ogygia/no-silent-failures -- data JSON cannot write whole (or that throws as it is read): devalue writes it, or names it
+	} catch {
+		return null;
+	}
 }
 
 type Jar = [name: string, value: string][];
@@ -100,12 +172,12 @@ export function facts_address(visitor: string, page: URL, version: string): stri
 	return `${signing_key().fp}\n${visitor}\n${page.origin}${page.pathname}${page.search}\n${version}`;
 }
 
-/** A page view's facts as kept: its data as devalue wrote it (with the app's transport), the page it
- *  is of, the route and params Kit matched (strings only: a hit copies them), the browser that
- *  viewed it and the write world's stamp when its render began. */
+/** A page view's facts as kept: its data as `kind` wrote it ({@link FactsKind}), the route
+ *  and params Kit matched (strings only: a hit copies them), the browser that viewed it and the
+ *  write world's stamp when its render began. */
 export type KeptPage = {
 	text: string;
-	url: string;
+	kind: 'plain' | 'devalue';
 	route: { readonly id: string | null };
 	params: Readonly<Record<string, string | undefined>>;
 	browser: string;

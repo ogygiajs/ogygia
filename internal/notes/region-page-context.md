@@ -77,25 +77,29 @@ that the page's data is older and the app should `invalidateAll()` before refres
   goes in once the hydrate core is loaded (a KEPT island updates too). Kit-hydrated page: Kit owns
   `page.data`; dev warns to `invalidateAll()` first.
 - **A hole's address names its page**: `frameAddress` = `id|props|pv`, `pv` = a keyed tag of the
-  page data (64 bits of an HMAC under the region key, over its devalue text with the app's
-  transport, or its JSON when devalue cannot write it; facts or snapshot), minted only
-  for holes whose tree reads `page.data`. The morph carries a kept
+  page data (64 bits of an HMAC under the region key; facts or snapshot), minted only for holes
+  whose tree reads `page.data`. On a route whose page views keep their facts it is over the text
+  they are kept as (JSON when JSON gives the data back whole, else devalue's with the app's
+  transport); elsewhere over its JSON. The morph carries a kept
   hole's new `endpoint` (its address is the minting render's; its content its answer's: ownership),
   and a refreshed live region renews holes whose address changed (`#renew`, revalidate; the current
   answer stays until the new one lands). A refresh that changed nothing keeps every address.
 
-- **A page view keeps its facts for its holes** (#2371, `server/kept-facts.ts`): a page render that
-  mints a page-reading hole keeps the devalue text of the facts it recorded for 30 s, in this
-  process, at an address made of the visitor (the cookies the next request carries, with the
-  response's `Set-Cookie` applied; every personal header `plugin/reads.ts` names but `cookie` and
-  `referer`; the client address), the page href, the hole's `pv` and the key's fingerprint. Data
-  devalue cannot write keeps nothing. An islands-endpoint request (a GET hole or a batch) whose
-  page-reading holes all carry one `pv` renders from them when every part matches, from its own
-  parse of the text; anything else looks up as before. A write from the browser (any request but
-  GET, HEAD, OPTIONS and the holes' own batch) puts its kept page views out of date when it begins
-  and when it ends (a keyed `world()`, by address and `user-agent`). Remote calls never read them.
-  Per process: with N instances and no sticky routing, about 1 in N holes lands where its page
-  rendered (INVARIANTS KEPT-FACTS).
+- **A page view keeps its facts for its holes** (#2371, `server/kept-facts.ts`): only on a route the
+  build knows whose `page.data` no universal load can change (so it is what the server loads
+  returned), a page render that mints a page-reading hole keeps its facts as text for 30 s
+  (`FACTS_KEPT_MS`), in this process, at an address made of the visitor (the cookies the next
+  request carries, with the response's `Set-Cookie` applied; every personal header
+  `plugin/reads.ts` names but `cookie` and `referer`; the client address, or none), the page href,
+  the hole's `pv` and the key's fingerprint. The requests that may read them are one table
+  (`KEPT_FACTS_READ`): a GET hole or a batch whose page-reading holes all carry one `pv`. Such a
+  request gets exactly what its lookup would answer, from its own parse of the text (the page
+  load's keys taken out when the lookup would skip that load). A write from the same browser key
+  (address and `user-agent`) that passes ogygia's handle in this process puts its kept page views
+  out of date when it begins and when it ends. A write this process does not hear of (another
+  instance, another address, another origin, a GET that writes) does not: for up to 30 s a hole
+  can show the data its page showed. Per process: with N instances and no sticky routing, about 1
+  in N holes lands where its page rendered (INVARIANTS KEPT-FACTS).
 
 Labs: `/page-context/[slug]` (e2e/page-context.spec.ts: hole, query refresh, command, one page) and
 `/header-refresh` (e2e/header-refresh.spec.ts: the header region refreshed by a command morphs in place,

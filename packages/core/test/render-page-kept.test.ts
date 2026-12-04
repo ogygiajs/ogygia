@@ -7,6 +7,7 @@
  * before: another visitor, another page, a version the server never minted for them, a remote call.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { rows } from '@ogygia/machine/testing';
 import * as devalue from 'devalue';
 import { with_request_store } from '@sveltejs/kit/internal/server';
 
@@ -144,8 +145,12 @@ vi.mock('ogygia:server/server-manifest', () => ({
 		[TAGS]: true,
 		[DUMP]: ['who']
 	},
-	// `/landing`: a layout whose server load returns `who`, a page whose server load returns `heavy`
-	route_page_nodes: { '/landing': [['who'], ['heavy']], '/universal': [['who']] }
+	// `/landing`: a layout whose server load returns `who`, a page whose server load returns `heavy`;
+	// `/universal`: one whose universal load can change its page.data
+	route_page_nodes: {
+		'/landing': { nodes: [['who'], ['heavy']], universal: false },
+		'/universal': { nodes: [['who']], universal: true }
+	}
 }));
 
 const { handle } = await import('../src/hooks.ts');
@@ -155,8 +160,18 @@ const { kit_page_ready, kit_page_version } = await import('../src/server/kit-con
 const { render_cache_clear } = await import('../src/server/render-cache.ts');
 const { need_page_keys, prepare_render_page, reset_page_lookups } =
 	await import('../src/server/render-page.ts');
-const { browser_of, cookie_jar, facts_address, KeptFacts, visitor_of } =
-	await import('../src/server/kept-facts.ts');
+const {
+	browser_of,
+	cookie_jar,
+	facts_address,
+	facts_version,
+	FACTS_KEPT_MS,
+	KEPT_FACTS_READ,
+	KeptFacts,
+	plain_text,
+	visitor_of
+} = await import('../src/server/kept-facts.ts');
+const { devalue_text } = await import('../src/server/devalue-text.ts');
 const { observe_reads, ReadSet, unwatched_address } = await import('../src/plugin/reads.ts');
 
 const ORIGIN = 'https://app.test';
@@ -569,7 +584,7 @@ describe('kept facts that cannot be used look the page up', () => {
 				{ thing: new Thing() },
 				{ Thing: (v: unknown) => v instanceof Thing && [1] }
 			),
-			url: PAGE,
+			kind: 'devalue',
 			route: { id: '/landing' },
 			params: {},
 			browser: browser_of(request.headers, '198.51.100.4'),
@@ -755,6 +770,18 @@ describe('B1 (r2): a hole renders the same page.data on a hit as on a miss', () 
 		expect(given(later)).toBe(devalue.stringify({ who: 'alice' }));
 	});
 
+	it("a key the page's render saw that no load's build answer names: the hole looks its page up, as a miss does", async () => {
+		kit.nodes = [{ who: 'alice' }, { heavy: 'h', unlisted: 'u' }];
+		const [dump] = await page_view(ALICE, [[DUMP, 0]], [], PAGE, {
+			who: 'alice',
+			heavy: 'h',
+			unlisted: 'u'
+		});
+		const out = await hole(dump, ALICE);
+		expect(lookups).toHaveLength(1);
+		expect(given(out)).toBe(devalue.stringify({ who: 'alice' }));
+	});
+
 	it('a route whose page.data is its server loads: a hit, and the same page.data as a miss', async () => {
 		fake_time();
 		kit.nodes = [{ who: 'alice' }, { heavy: 'h' }];
@@ -768,6 +795,12 @@ describe('B1 (r2): a hole renders the same page.data on a hit as on a miss', () 
 });
 
 describe('C1 (r2): an identity header a proxy adds tells visitors apart', () => {
+	it('sec-fetch-user, which a browser sends on a navigation and not on a fetch, does not tell the page from its holes', async () => {
+		const [first] = await page_view({ headers: { cookie: 'who=alice', 'sec-fetch-user': '?1' } });
+		expect(await hole(first, ALICE)).toContain('<p>alice@page</p>');
+		expect(lookups).toHaveLength(0);
+	});
+
 	for (const header of [
 		'x-forwarded-user',
 		'x-forwarded-email',
@@ -787,4 +820,144 @@ describe('C1 (r2): an identity header a proxy adds tells visitors apart', () => 
 			expect(out).not.toContain('@page');
 			expect(lookups).toHaveLength(1);
 		});
+});
+
+describe('P1 (r2): a page view pays for the devalue text only where it keeps its facts', () => {
+	const data = { who: 'alice', when: new Map([['a', 1]]) };
+
+	it('on a route that keeps facts, the pv is of the devalue text, and a hole hits', async () => {
+		const [first] = await page_view(ALICE, [[FIRST, 0]], [], PAGE, data);
+		expect(pv_of(first)).toBe(facts_version(devalue_text(data, {}), 'devalue'));
+		await hole(first, ALICE);
+		expect(lookups).toHaveLength(0);
+	});
+
+	it('on a route that keeps facts, data JSON writes whole is written as JSON, and a hole hits with the same data', async () => {
+		const plain = { who: 'alice', heavy: { n: [1, 2.5, 'x', null, true], deep: { a: 'b' } } };
+		const [first] = await page_view(ALICE, [[DUMP, 0]], [], PAGE, plain);
+		expect(pv_of(first)).toBe(facts_version(JSON.stringify(plain), 'plain'));
+		const out = await hole(first, ALICE);
+		expect(lookups).toHaveLength(0);
+		// the hole reads `who`: its lookup would leave out the page's load (`heavy`)
+		expect(given(out)).toBe(devalue.stringify({ who: 'alice' }));
+	});
+
+	it('on a route a universal load can change, the pv is of the JSON, and nothing is kept', async () => {
+		const [first] = await page_view(ALICE, [[FIRST, 0]], [], `${ORIGIN}/universal`, data);
+		expect(pv_of(first)).toBe(facts_version(JSON.stringify(data), 'json'));
+		await hole(first, ALICE, `${ORIGIN}/universal`);
+		expect(lookups).toHaveLength(1);
+	});
+
+	it('on a route the build does not know (dev), the pv is of the JSON, and nothing is kept', async () => {
+		const [first] = await page_view(ALICE, [[FIRST, 0]], [], `${ORIGIN}/unknown`, data);
+		expect(pv_of(first)).toBe(facts_version(JSON.stringify(data), 'json'));
+		await hole(first, ALICE, `${ORIGIN}/unknown`);
+		expect(lookups).toHaveLength(1);
+	});
+});
+
+describe('S1 (r2): what kept facts promise today, and where it is decided', () => {
+	it('which requests may render from kept facts is one table: a hole or batch whose page-reading holes carry one pv', () => {
+		expect(
+			[...rows(KEPT_FACTS_READ)].map((r) =>
+				'plan' in r ? `${r.input.venue}/${r.input.version}: ${r.plan}` : r
+			)
+		).toEqual([
+			'hole/one: true',
+			'hole/none: false',
+			'batch/one: true',
+			'batch/none: false',
+			'remote/one: false',
+			'remote/none: false'
+		]);
+	});
+
+	it('the facts are kept 30 s: the longest a hole can show them after a write this process does not hear of', () => {
+		expect(FACTS_KEPT_MS).toBe(30_000);
+	});
+
+	it('a write this process does not hear of (another instance, another origin): a hole in the keep window still renders the page view’s facts', async () => {
+		const [first] = await page_view(ALICE);
+		expect(await hole(first, ALICE)).toContain('<p>alice@page</p>');
+		expect(lookups).toHaveLength(0);
+	});
+
+	it('a write from another address (a browser that moved network): a hole in the keep window still renders the page view’s facts', async () => {
+		const page_at = {
+			headers: { cookie: 'who=alice', 'user-agent': 'UA' },
+			address: '198.51.100.4'
+		};
+		const write_at = {
+			headers: { cookie: 'who=alice', 'user-agent': 'UA' },
+			address: '2001:db8::4'
+		};
+		const [first] = await page_view(page_at);
+		await write(write_at, 'command');
+		expect(await hole(first, page_at)).toContain('<p>alice@page</p>');
+		expect(lookups).toHaveLength(0);
+	});
+
+	it('a GET that changes what the server holds is not a write: a hole in the keep window still renders the page view’s facts', async () => {
+		const [first] = await page_view(ALICE);
+		await serve(new Request(`${ORIGIN}/logout`, { headers: { ...ALICE.headers } }), ALICE);
+		expect(await hole(first, ALICE)).toContain('<p>alice@page</p>');
+		expect(lookups).toHaveLength(0);
+	});
+});
+
+describe('P1 (r2): the plain text is JSON only of data JSON gives back whole', () => {
+	const shared = { n: 1 };
+	const cycle: Record<string, unknown> = {};
+	cycle.self = cycle;
+	const none = (...values: unknown[]) => values.map((v) => plain_text({ v }));
+
+	it('a value JSON writes by its toJSON (a Date, a URL), or an own __proto__ key devalue refuses, is not plain', () => {
+		expect(
+			none(
+				new Date(0),
+				new URL('https://x.test/'),
+				{ toJSON: () => 'x' },
+				JSON.parse('{"__proto__":{"p":1}}')
+			)
+		).toEqual([null, null, null, null]);
+	});
+
+	it('-0, NaN and Infinity, which JSON writes as 0 or null, are not plain', () => {
+		expect(none(-0, NaN, Infinity, -Infinity)).toEqual([null, null, null, null]);
+	});
+
+	it('undefined, a hole in an array, a function, a symbol, a bigint, a cycle and a shared object are not plain', () => {
+		expect(
+			// oxlint-disable-next-line no-sparse-arrays -- the case is a hole in an array
+			none(undefined, [undefined], [1, , 3], () => 1, Symbol('x'), 1n, cycle, {
+				a: shared,
+				b: shared
+			})
+		).toEqual([null, null, null, null, null, null, null, null]);
+	});
+
+	it('an object whose prototype is not Object.prototype (a Map, a Set, a class, a null prototype, a typed array) is not plain', () => {
+		expect(
+			none(
+				new Map(),
+				new Set([1]),
+				new (class Point {
+					x = 1;
+				})(),
+				Object.assign(Object.create(null), { k: 1 }),
+				new Uint8Array([1]),
+				new (class List extends Array {})()
+			)
+		).toEqual([null, null, null, null, null, null]);
+	});
+
+	it('plain data parses back equal, key order and all', () => {
+		const value = JSON.parse(
+			'{"b":1,"a":[1,2.5,"</script>\\u2028",null,true,{"x":{"y":1}}],"1":"one","e":1e21}'
+		);
+		const text = plain_text(value)!;
+		expect(text).not.toBeNull();
+		expect(devalue.stringify(JSON.parse(text))).toBe(devalue.stringify(value));
+	});
 });

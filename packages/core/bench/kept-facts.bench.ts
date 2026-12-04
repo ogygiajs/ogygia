@@ -1,8 +1,9 @@
 // A hole request's side of a page view's kept facts: who asks (`visitor_of` over its cookies and
 // headers), where its page view kept them (`facts_address`), the store's answer, hit and miss, and
-// a hit's own copy of the data (its kept devalue text parsed again).
-// The page side: a page render's devalue text of its data, its version (`facts_version`) and the
-// keep.
+// a hit's own copy of the data (its kept text parsed again).
+// The page side: a page render's text of its data (plain JSON: `plain_text`), its version
+// (`facts_version`) and the keep. Data JSON cannot give back whole is written by devalue: a
+// bench of its own.
 import { bench } from '@bench/heisenbench/bench';
 import { parse } from 'devalue';
 import { devalue_text } from '../src/server/devalue-text.ts';
@@ -13,6 +14,7 @@ import {
 	facts_version,
 	jar_after,
 	KeptFacts,
+	plain_text,
 	visitor_of,
 	type KeptPage
 } from '../src/server/kept-facts.ts';
@@ -29,12 +31,12 @@ const DATA = {
 	user: { id: 42, name: 'A visitor', plan: 'pro' },
 	nav: Array.from({ length: 40 }, (_, i) => ({ href: `/section-${i}`, label: `Section ${i}` }))
 };
-const TEXT = devalue_text(DATA, {});
+const TEXT = plain_text(DATA)!;
 
 function kept_page(stamp: number): KeptPage {
 	return {
 		text: TEXT,
-		url: PAGE.href,
+		kind: 'plain',
 		route: { id: '/shop/[slug]' },
 		params: {},
 		browser: browser_of(HEADERS, '198.51.100.4'),
@@ -45,7 +47,7 @@ function kept_page(stamp: number): KeptPage {
 /** A store that kept 200 page views' facts, one of them this visitor's. */
 function warm(): { version: string } {
 	KeptFacts.reset();
-	const version = facts_version(TEXT, true);
+	const version = facts_version(TEXT, 'plain');
 	const stamp = KeptFacts.get().now();
 	for (let i = 0; i < 199; i++)
 		KeptFacts.get().keep(facts_address(`visitor-${i}`, PAGE, version), kept_page(stamp));
@@ -60,9 +62,7 @@ bench(
 		for (let i = 0; i < 50; i++) {
 			const visitor = visitor_of(cookie_jar(COOKIE), HEADERS, '198.51.100.4');
 			const kept = KeptFacts.get().at(facts_address(visitor, PAGE, version));
-			if (kept) {
-				parse(kept.text, {});
-			}
+			if (kept) JSON.parse(kept.text);
 		}
 	},
 	{ setup: warm }
@@ -83,8 +83,8 @@ bench(
 	'kept facts: 20 page views write their data, version it and keep it, one setting a cookie',
 	() => {
 		for (let i = 0; i < 20; i++) {
-			const text = devalue_text(DATA, {});
-			const version = facts_version(text, true);
+			const text = plain_text(DATA)!;
+			const version = facts_version(text, 'plain');
 			const jar = jar_after(cookie_jar(COOKIE), i === 0 ? ['session=new; Path=/; HttpOnly'] : []);
 			KeptFacts.get().keep(
 				facts_address(visitor_of(jar, HEADERS, '198.51.100.4'), PAGE, version),
@@ -101,4 +101,21 @@ bench(
 		for (let i = 0; i < 20; i++) KeptFacts.get().wrote(browser_of(HEADERS, '198.51.100.4'));
 	},
 	{ setup: warm }
+);
+
+const DATED = { ...DATA, updated: new Date(0) };
+
+bench('kept facts: 20 page views whose data holds a Date write it with devalue and version it', () => {
+	for (let i = 0; i < 20; i++) {
+		if (plain_text(DATED) !== null) throw new Error('a Date is not plain');
+		facts_version(devalue_text(DATED, {}), 'devalue');
+	}
+});
+
+bench(
+	'kept facts: 50 hits on data with a Date parse their own copy with devalue',
+	({ text }) => {
+		for (let i = 0; i < 50; i++) parse(text, {});
+	},
+	{ setup: () => ({ text: devalue_text(DATED, {}) }) }
 );

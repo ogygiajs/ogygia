@@ -64,7 +64,10 @@ import {
 	facts_address,
 	facts_version,
 	jar_after,
+	KEPT_FACTS_READ,
 	KeptFacts,
+	plain_text,
+	type FactsKind,
 	visitor_of,
 	type KeptPage
 } from './kept-facts.ts';
@@ -159,7 +162,7 @@ export function plan_lookup(page: URL, need: ReadonlySet<string> | null): NodeMa
 	const routes = PageRoutes.get();
 	const route = routes.route(page.pathname);
 	if (route === undefined || !routes.trusted(route)) return null;
-	const nodes = table[route];
+	const nodes = table[route]?.nodes;
 	if (!nodes || nodes.length === 0) return null;
 	const leaf = nodes[nodes.length - 1];
 	if (leaf === null || leaf === true || leaf.some((k) => need.has(k))) return null;
@@ -686,10 +689,11 @@ const began = new WeakMap<Request, number>();
  * A region refreshed after the page's data changed (a locale saved) re-mints its holes with a new
  * version, so each fetches its new answer; a refresh that changed nothing keeps the address and the
  * answer it has. The version of this request's page: its looked-up facts (a render for a page) or
- * its recorded snapshot (in the page), as a keyed tag (`facts_version`) of their devalue text (with
- * the app's `transport`) made once per request; `''` when there is no data. A page view that mints
- * one keeps that text for its holes. Data devalue cannot write (a function, a streamed promise) is
- * named by its JSON, and nothing is kept for it.
+ * its recorded snapshot (in the page), as a keyed tag (`facts_version`) made once per request; `''`
+ * when there is no data. On a route whose page views keep their facts ({@link keeps_facts}) the tag
+ * is of their devalue text (with the app's `transport`), and a page view that mints one keeps that
+ * text for its holes. Elsewhere, and for data devalue cannot write (a function, a streamed
+ * promise), it is of their JSON, and nothing is kept.
  */
 export function render_page_version(
 	event: RequestEvent | undefined,
@@ -702,44 +706,61 @@ export function render_page_version(
 	if (for_a_page) note_facts_read(request);
 	const known = minted.get(request);
 	if (known !== undefined) return known.version;
-	const data = for_a_page ? facts_of(request)?.data : snapshot?.data;
+	const facts = for_a_page ? facts_of(request) : undefined;
+	const data = for_a_page ? facts?.data : snapshot?.data;
 	if (!data || typeof data !== 'object') return '';
-	const encoders: Record<string, (v: unknown) => unknown> = {};
-	for (const name in transport ?? {}) encoders[name] = transport![name].encode;
-	let text: string | undefined;
-	let lossless = true;
-	try {
-		text = devalue_text(data, encoders);
-		// oxlint-disable-next-line ogygia/no-silent-failures -- data devalue cannot write (a function, a promise): named by its JSON below, nothing kept
-	} catch {
-		lossless = false;
+	const route_id = for_a_page
+		? (facts?.route.id ?? null)
+		: (snapshot?.route?.id ?? event.route?.id ?? null);
+	let text: string | null | undefined;
+	let kind: FactsKind = 'json';
+	if (keeps_facts(route_id)) {
+		text = plain_text(data);
+		kind = 'plain';
+		if (text === null) {
+			const encoders: Record<string, (v: unknown) => unknown> = {};
+			for (const name in transport ?? {}) encoders[name] = transport![name].encode;
+			try {
+				text = devalue_text(data, encoders);
+				kind = 'devalue';
+				// oxlint-disable-next-line ogygia/no-silent-failures -- data devalue cannot write (a function, a promise): named by its JSON below, nothing kept
+			} catch {}
+		}
+	}
+	if (text === null || text === undefined)
 		try {
 			text = JSON.stringify(data);
+			kind = 'json';
 			// oxlint-disable-next-line ogygia/no-silent-failures -- a value JSON cannot write (a cycle, a bigint): no version, the address is the call alone
 		} catch {}
-	}
 	// (no data yet — a hole minted before the page recorded its snapshot — is not remembered)
-	if (text === undefined) return '';
+	if (text === null || text === undefined) return '';
 	const m: Minted = {
-		version: facts_version(text, lossless),
-		kept: for_a_page || !lossless ? null : page_kept(event, snapshot!, text)
+		version: facts_version(text, kind),
+		kept: for_a_page || kind === 'json' ? null : page_kept(event, snapshot!, route_id, text, kind)
 	};
 	minted.set(request, m);
 	if (responded.has(request)) keep_minted(request);
 	return m.version;
 }
 
+/**
+ * Do the page views of route `id` keep their facts for their holes? Only where what a page's render
+ * saw is what a lookup answers: a route the build knows (not in dev) whose `page.data` no universal
+ * load can change.
+ */
+function keeps_facts(id: string | null): boolean {
+	return id !== null && server_ports()?.render_page_nodes?.[id]?.universal === false;
+}
+
 function page_kept(
 	event: RequestEvent,
 	snap: PageSnapshot,
-	text: string
+	id: string | null,
+	text: string,
+	kind: KeptPage['kind']
 ): Omit<KeptPage, 'browser' | 'stamp'> {
-	return {
-		text,
-		url: snap.url?.href ? new URL(snap.url.href).href : event.url.href,
-		route: { id: snap.route?.id ?? event.route?.id ?? null },
-		params: { ...(snap.params ?? event.params) }
-	};
+	return { text, kind, route: { id }, params: { ...(snap.params ?? event.params) } };
 }
 
 /**
@@ -795,24 +816,76 @@ function keep_minted(request: Request): void {
 	});
 }
 
+/** The page version this request may render kept facts of ({@link KEPT_FACTS_READ}), or null. */
+function kept_version(event: RequestEvent): string | null {
+	const request = event.request;
+	const version = asked_versions.get(request) ?? null;
+	let venue: 'hole' | 'batch' | 'remote' = request.method === 'POST' ? 'batch' : 'hole';
+	if ((event as { isRemoteRequest?: boolean }).isRemoteRequest === true) venue = 'remote';
+	return KEPT_FACTS_READ.decide({ venue, version: version ? 'one' : 'none' }) ? version : null;
+}
+
+/**
+ * The leaf keys a lookup by `plan` leaves out of what the page's render saw, or null when that
+ * cannot be told from the build's answer: a layout whose keys are not known, or one that can
+ * return a key the page's own load returns (the page's value would hide the layout's).
+ */
+function left_out(plan: NodeMask): readonly string[] | null {
+	const leaf = plan.nodes[plan.nodes.length - 1];
+	if (leaf === null || leaf === true) return null;
+	for (let i = 0; i < plan.nodes.length - 1; i++) {
+		const node = plan.nodes[i];
+		if (node === true) return null;
+		if (node !== null && node.some((k) => leaf.includes(k))) return null;
+	}
+	return leaf;
+}
+
+/** Every key of `data` (a page's server data) is one the build says one of `plan`'s loads can
+ *  return. When one is not, the build's answer is wrong, and what the lookup would leave out cannot
+ *  be told. */
+function every_key_listed(plan: NodeMask, data: Record<string, unknown>): boolean {
+	const listed = new Set<string>();
+	for (const node of plan.nodes)
+		if (node !== null && node !== true) for (const k of node) listed.add(k);
+	for (const key in data) if (!listed.has(key)) return false;
+	return true;
+}
+
+/**
+ * The facts this request's page view kept for it, as a lookup by this request would answer them:
+ * the page's server data (a kept route has no universal load), without the keys of a load the
+ * lookup would leave out. Undefined, and the request looks its page up, when nothing is kept for
+ * it, or what the lookup would answer cannot be told from what was kept (a layout whose keys the
+ * build does not know or shares with the page's load, or a key no load's answer names).
+ */
 function kept_for(
 	event: RequestEvent,
 	page: URL,
 	decoders: Record<string, (v: unknown) => unknown>
 ): PageFacts | undefined {
-	const version = asked_versions.get(event.request);
-	if (!version || (event as { isRemoteRequest?: boolean }).isRemoteRequest === true) return;
+	const version = kept_version(event);
+	if (version === null) return;
 	const request = event.request;
 	const jar = cookie_jar(Headers.prototype.get.call(request.headers, 'cookie'));
 	const visitor = visitor_of(jar, request.headers, unwatched_address(event));
 	const kept = KeptFacts.get().at(facts_address(visitor, page, version));
 	if (!kept) return;
+	const plan = plan_lookup(page, needs.get(request) ?? null);
+	let drop: readonly string[] | null = [];
+	if (plan !== null) drop = plan.route === kept.route.id ? left_out(plan) : null;
+	if (drop === null) return;
 	try {
-		const data = devalue_parse(kept.text, decoders) as Record<string, unknown>;
+		const data = (
+			kept.kind === 'plain' ? JSON.parse(kept.text) : devalue_parse(kept.text, decoders)
+		) as Record<string, unknown>;
+		if (plan !== null && !every_key_listed(plan, data)) return;
+		for (const key of drop) delete data[key];
 		const route = { id: kept.route.id };
 		const params = { ...kept.params };
-		const source = ['ogygia:kept', JSON.stringify([route, params]), kept.text].join('\n');
-		return { url: new URL(kept.url), params, route, data, source };
+		const named = JSON.stringify([kept.kind, route, params, plan?.mask ?? '']);
+		const source = ['ogygia:kept', named, kept.text];
+		return { url: new URL(page.href), params, route, data, source: source.join('\n') };
 		// oxlint-disable-next-line ogygia/no-silent-failures -- a transport decoder that throws on the kept text: the hole looks its page up
 	} catch {
 		return;

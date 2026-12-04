@@ -150,7 +150,7 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 
 ## Decoders: text turned into values (JSON, devalue, base64, URI escapes)
 
-130 entries.
+131 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
@@ -193,6 +193,7 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/core/src/server/page-facts.ts` | `settle_streamed` | `JSON.parse` | 1 |
 | `packages/core/src/server/payload.ts` | `decode` | `atob` | 1 |
 | `packages/core/src/server/render-page.ts` | `kept_for` | `devalue parse` | 1 |
+| `packages/core/src/server/render-page.ts` | `kept_for` | `JSON.parse` | 1 |
 | `packages/core/src/shims/kit-remote/client-stub.ts` | `seed_query_responses` | `devalue parse` | 1 |
 | `packages/devtools/src/build/profiler-maps.ts` | `maps_app_code` | `JSON.parse` | 1 |
 | `packages/devtools/src/build/profiler-maps.ts` | `slim_map` | `JSON.parse` | 1 |

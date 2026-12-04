@@ -149,12 +149,16 @@ const PERSONAL_HEADERS: ReadonlySet<string> = new Set([
 	'x-session',
 	'x-session-id'
 ]);
+/** A header named for the visitor: where they are, their session or token, and who a proxy in front
+ *  says they are (a user, an email, a principal, an identity, a signed assertion, a client
+ *  certificate and its subject's distinguished name). Not a `sec-` header: the browser sets those
+ *  about the request (`sec-fetch-user` is on a navigation and not on a fetch), and no page can. */
 const PERSONAL_HEADER_RE =
-	/client-ip|connecting-ip|(?:^|-)ip(?:-|$)|country|city|geo|latitude|longitude|postal|timezone|session|auth|token|user-id/;
+	/client-ip|connecting-ip|(?:^|-)ip(?:-|$)|country|city|geo|latitude|longitude|postal|timezone|session|auth|token|user|email|principal|identity|oidc|jwt|assertion|cert|ssl-client|(?:^|-)(?:s-)?dn(?:-|$)/;
 
 function is_personal_header(name: string): boolean {
 	const n = name.toLowerCase();
-	return PERSONAL_HEADERS.has(n) || PERSONAL_HEADER_RE.test(n);
+	return PERSONAL_HEADERS.has(n) || (!n.startsWith('sec-') && PERSONAL_HEADER_RE.test(n));
 }
 
 const SHARED_PLATFORM: ReadonlySet<string> = new Set(['env', 'caches']);
