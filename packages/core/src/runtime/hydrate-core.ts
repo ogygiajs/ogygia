@@ -37,6 +37,7 @@ import { ANCHOR, BLOCK_CLOSE, BLOCK_OPEN, FIRST_BRANCH_OPEN } from './svelte-mar
 import RegionRoot from './RegionRoot.svelte';
 import { RenderCatcher } from './render-catcher.ts';
 import { unmark_html_ranges } from './html-ranges.ts';
+import { failed_download } from './import-again.ts';
 import {
 	L_ABSOLUTE_URL_SCHEME,
 	L_INIT_SHADOW_REGISTRIES,
@@ -145,17 +146,29 @@ function ensure_envelope(region: Element): void {
 	region.appendChild(document.createComment(BLOCK_CLOSE));
 }
 // @why Svelte's hydrate() starts at the target's first `[` comment, skipping what comes before it, so the root's markers go in after that one (test: test/browser/hydrate-direct.test.ts › a deferred answer (render()'s shape, its stylesheet links first) adopts its server nodes)
-function root_markers(region: Element): void {
+function root_markers(region: Element): Comment[] {
 	let start = region.firstChild;
 	while (start && !is_comment(start, BLOCK_OPEN)) start = start.nextSibling;
 	let close = region.lastChild;
 	while (close && close !== start && !is_comment(close, BLOCK_CLOSE)) close = close.previousSibling;
-	if (!start || !close || close === start) return;
+	if (!start || !close || close === start) return [];
 	const open = start.nextSibling;
+	const added: Comment[] = [];
 	for (let i = 0; i < 2; i++) {
-		region.insertBefore(document.createComment(BLOCK_OPEN), open);
-		region.insertBefore(document.createComment(BLOCK_CLOSE), close);
+		added.push(region.insertBefore(document.createComment(BLOCK_OPEN), open));
+		added.push(region.insertBefore(document.createComment(BLOCK_CLOSE), close));
 	}
+	return added;
+}
+
+/** Whether a render threw `error` because a download it needs failed (a module it imports, a
+ *  transportable class's module): a fresh render reads the same failure, so the hydrate fails with
+ *  the server HTML as it was, and the wake tries again on the download's rule. */
+function needs_download(error: unknown): boolean {
+	return (
+		failed_download(error) !== null ||
+		(error as { code?: unknown } | null)?.code === 'transportable_class_missing'
+	);
 }
 
 function rooted(
@@ -415,10 +428,13 @@ function element_children(node: Node): Element[] {
 }
 
 const SVELTE_FAILED_TO_HYDRATE = 'Failed to hydrate';
-function quietly<T>(fn: () => T): T {
+function quietly<T>(fn: () => T, threw: (error: unknown) => void): T {
 	const warn = console.warn;
 	console.warn = (...args: unknown[]) => {
-		if (typeof args[0] === 'string' && args[0].startsWith(SVELTE_FAILED_TO_HYDRATE)) return;
+		if (typeof args[0] === 'string' && args[0].startsWith(SVELTE_FAILED_TO_HYDRATE)) {
+			threw(args[1]);
+			return;
+		}
 		warn.apply(console, args);
 	};
 	try {
@@ -644,6 +660,7 @@ export function hydrate_island(
 	const Component = mod.default;
 	const catcher = new RenderCatcher(entry, failed);
 	let in_root = false;
+	let markers: Comment[] = [];
 
 	const foreign = is_foreign_entry(entry);
 
@@ -705,7 +722,7 @@ export function hydrate_island(
 				}
 				const recovery = recover ? {} : { recover: false as const };
 				const pushed = keep ? new (live as unknown as SourceLive).PushableProps(wrapped) : null;
-				if (!in_root) root_markers(region);
+				if (!in_root) markers = root_markers(region);
 				in_root = true;
 				const app = hydrate(RegionRoot, {
 					target: region,
@@ -724,10 +741,19 @@ export function hydrate_island(
 		let healed = false;
 		let strict_error: unknown = null;
 		const after_hydrate = after_region_hydrate(region);
+		const render_threw: unknown[] = [];
 		try {
-			out = quietly(() => attempt(false));
+			out = quietly(
+				() => attempt(false),
+				// oxlint-disable-next-line ogygia/no-silent-failures -- kept: re-thrown below when a download failed, else Svelte's recovery renders the region again
+				(error) => void render_threw.push(error)
+			);
 			healed = repaired;
 		} catch (err) {
+			if (render_threw.length > 0 && needs_download(render_threw[0])) {
+				for (const m of markers) m.remove();
+				throw render_threw[0];
+			}
 			strict_error = err;
 			out = attempt(true);
 		}
