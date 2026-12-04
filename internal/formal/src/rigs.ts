@@ -33,7 +33,7 @@ export function rig_of(name: string): {
  *  the walks that take every step of it. */
 export function rig_plan(name: string): Plan {
 	const { rig, today } = rig_of(name);
-	const g = state_graph(name, rig.sizes, today);
+	const g = DRAWN.graph(name, rig.sizes, today);
 	return { ...g, walks: walks(g, rig.rests), bugs: today };
 }
 
@@ -46,16 +46,41 @@ interface Clean {
 	readonly steps: ReadonlySet<string>;
 }
 
-function clean_at(name: string, sizes: Readonly<Record<string, string>>, today: string[]): Clean {
-	const g = state_graph(name, sizes, today);
-	const keys = g.states.map((s) => JSON.stringify(s));
-	return {
-		g,
-		keys,
-		known: new Set(keys),
-		steps: new Set(g.edges.map(([a, b]) => `${keys[a]}>${keys[b]}`))
-	};
+/** What a run's plans have drawn so far, kept for the plans after them: the plans of one run's
+ *  parts share most of their graphs (a planted bug's graph, the design's at some sizes). */
+class Drawn {
+	readonly #graphs = new Map<string, Graph>();
+	readonly #cleans = new Map<string, Clean>();
+
+	graph(name: string, sizes: Readonly<Record<string, string>>, planted: readonly string[]): Graph {
+		const key = JSON.stringify([name, sizes, [...planted].sort()]);
+		let g = this.#graphs.get(key);
+		if (g === undefined) {
+			g = state_graph(name, sizes, [...planted]);
+			this.#graphs.set(key, g);
+		}
+		return g;
+	}
+
+	clean(name: string, sizes: Readonly<Record<string, string>>, today: string[]): Clean {
+		const key = JSON.stringify([name, sizes, [...today].sort()]);
+		let clean = this.#cleans.get(key);
+		if (clean === undefined) {
+			const g = this.graph(name, sizes, today);
+			const keys = g.states.map((s) => JSON.stringify(s));
+			clean = {
+				g,
+				keys,
+				known: new Set(keys),
+				steps: new Set(g.edges.map(([a, b]) => `${keys[a]}>${keys[b]}`))
+			};
+			this.#cleans.set(key, clean);
+		}
+		return clean;
+	}
 }
+
+const DRAWN = new Drawn();
 
 /** With `bug` planted beside `today`: its graph, a walk to each step it adds (from a state the
  *  design without it shares) on to a rest, and the states it forks at, by key. */
@@ -66,7 +91,7 @@ function forked(
 	planted: string[],
 	clean: Clean
 ): { g: Graph; walks: number[][]; forks: Set<string> } {
-	const g = state_graph(name, sizes, planted);
+	const g = DRAWN.graph(name, sizes, planted);
 	const keys = g.states.map((s) => JSON.stringify(s));
 	const olds = g.edges.map(([a, b]) => clean.steps.has(`${keys[a]}>${keys[b]}`));
 	const old = (e: number) => olds[e]!;
@@ -108,20 +133,25 @@ export function rig_bug_plan(name: string, bug: string): Plan {
 	const { rig, today } = rig_of(name);
 	const sizes = { ...rig.sizes, ...rig.bug_sizes?.[bug] };
 	const planted = [...today, bug];
-	const f = forked(name, rig, sizes, planted, clean_at(name, sizes, today));
+	const f = forked(name, rig, sizes, planted, DRAWN.clean(name, sizes, today));
 	return { ...trim(f.g, f.walks), bugs: planted };
 }
 
 /**
  * The design without the bugs, at each planted bug's sizes, walked through every step it takes
- * from each state where a bug (one the rig must tell) adds one: one plan per sizes, each step out
- * of a fork walked once however many bugs fork there. The code must take these as the design does,
- * so a bug the code has is seen at the bugs' sizes too, not only told apart.
+ * from each state where a bug (one the rig must tell; `bugs`, a part of them) adds one: one plan
+ * per sizes, each step out of a fork walked once however many bugs fork there. The code must take
+ * these as the design does, so a bug the code has is seen at the bugs' sizes too, not only told
+ * apart.
  */
-export function rig_clean_plans(name: string): Plan[] {
+export function rig_clean_plans(name: string, bugs: readonly string[] = told(name)): Plan[] {
 	const { rig, today } = rig_of(name);
+	const tells = told(name);
+	const not_told = bugs.filter((b) => !tells.includes(b));
+	if (not_told.length > 0)
+		throw new Error(`formal: ${name}'s rig tells no planted bug ${not_told.join(', ')}`);
 	const by_sizes = new Map<string, { sizes: Record<string, string>; bugs: string[] }>();
-	for (const bug of told(name)) {
+	for (const bug of bugs) {
 		const sizes = { ...rig.sizes, ...rig.bug_sizes?.[bug] };
 		const key = JSON.stringify(sizes);
 		const group = by_sizes.get(key) ?? { sizes, bugs: [] };
@@ -129,7 +159,7 @@ export function rig_clean_plans(name: string): Plan[] {
 		by_sizes.set(key, group);
 	}
 	return [...by_sizes.values()].map(({ sizes, bugs }) => {
-		const clean = clean_at(name, sizes, today);
+		const clean = DRAWN.clean(name, sizes, today);
 		const forks = new Set<string>();
 		for (const bug of bugs)
 			for (const k of forked(name, rig, sizes, [...today, bug], clean).forks) forks.add(k);

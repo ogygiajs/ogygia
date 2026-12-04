@@ -6,16 +6,13 @@
 // (vitest.config.ts leaves it out of every other run).
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { commands } from 'vitest/browser';
-import { in_shard, NAME, rig_setup, rig_teardown, walks } from './formal-rig.ts';
+import { rig_setup, rig_teardown, told_here, walks, NAME } from './formal-rig.ts';
 
 beforeAll(rig_setup);
 afterAll(rig_teardown);
 
 test('each planted bug not in today, walked along, the code is told apart from', async () => {
-	const { planted, today, unseen } = await commands.formal_rig_bugs(NAME);
-	const told = planted
-		.filter((bug) => !today.includes(bug) && !unseen.includes(bug))
-		.filter((_, i) => in_shard(i));
+	const told = await told_here();
 	const missed: string[] = [];
 	let next = told.length > 0 ? commands.formal_rig(NAME, told[0]!) : null;
 	for (const [i, bug] of told.entries()) {

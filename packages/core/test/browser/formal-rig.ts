@@ -32,7 +32,7 @@ export interface Plan {
 declare module 'vitest/browser' {
 	interface BrowserCommands {
 		formal_rig: (name: string, bug?: string) => Promise<Plan>;
-		formal_rig_clean: (name: string) => Promise<Plan[]>;
+		formal_rig_clean: (name: string, bugs: string[]) => Promise<Plan[]>;
 		formal_rig_bugs: (
 			name: string
 		) => Promise<{ planted: string[]; today: string[]; unseen: string[] }>;
@@ -49,8 +49,14 @@ const entry_of = (gate: string): string => `/@formal-rig/${gate}.js`;
 const SETTLE_MS = 5000;
 /** This run's part of the long walks, `<i>/<n>` (e2e.yml `formal-rig` runs them in parts). */
 const [SHARD, SHARDS] = inject('formal_rig_shard').split('/').map(Number) as [number, number];
-/** Whether the `i`th of a long run's walks (or planted bugs) is this run's to take. */
-export const in_shard = (i: number): boolean => i % SHARDS === SHARD - 1;
+/** The planted bugs this run's part tells (neither in `today` nor ones the rig cannot tell): every
+ *  `SHARDS`th, so a part's two long files draw the same bugs' graphs, once. */
+export async function told_here(): Promise<string[]> {
+	const { planted, today, unseen } = await commands.formal_rig_bugs(NAME);
+	return planted
+		.filter((bug) => !today.includes(bug) && !unseen.includes(bug))
+		.filter((_, i) => i % SHARDS === SHARD - 1);
+}
 /** This page's own prefix to its walks' entries, so two rig files in one run never share one. */
 const PAGE = crypto.randomUUID().slice(0, 8);
 const QUIET_TICKS = 8;
@@ -598,21 +604,16 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 
 let walked = 0;
 
-/** Walks every one of `plan`'s walks (each with its own gates), or, `sharded`, this run's part of
- *  them (`in_shard`); what differed, each with its walk. Says once how long its walks took (the
- *  first and the last hundred apart, so a run that slows as it goes shows). */
-export async function walks(
-	plan: Plan,
-	stop_at_first: boolean,
-	sharded = false
-): Promise<string[]> {
+/** Walks every one of `plan`'s walks (each with its own gates); what differed, each with its walk.
+ *  Says once how long its walks took (the first and the last hundred apart, so a run that slows as
+ *  it goes shows). */
+export async function walks(plan: Plan, stop_at_first: boolean): Promise<string[]> {
 	const out: string[] = [];
 	const from = walked;
 	walked += plan.walks.length;
 	const took: number[] = [];
 	try {
 		for (const [n, path] of plan.walks.entries()) {
-			if (sharded && !in_shard(n)) continue;
 			const t0 = performance.now();
 			const d = await walk(plan, path, from + n);
 			took.push(performance.now() - t0);

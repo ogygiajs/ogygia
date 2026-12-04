@@ -187,8 +187,9 @@ state graph, and after each step compares what the code shows with the design's 
   sizes are smaller than its model's: the model checks thousands of states in a second, the
   browser takes each step for real.
 - The browser test reads the plan through a browser command (`formal_rig` in
-  `packages/core/vitest.config.ts`, drawn in a worker thread, `src/rig-worker.ts`: a graph takes
-  seconds, and the test runner's own thread serves every test's modules), and turns each step of
+  `packages/core/vitest.config.ts`, drawn in one worker thread for the run, `src/rig-worker.ts`: a
+  graph takes seconds, the test runner's own thread serves every test's modules, and a graph drawn
+  once is kept for every plan after it), and turns each step of
   the design into what the app or the
   code does: put a region on the page, take it off, touch it, change a value its live island reads,
   let its module land (each entry waits on a gate the rig opens), give it its turn. Every piece of
@@ -257,8 +258,8 @@ project: they find code bugs. The walks from where each bug forks, at its sizes
 from each planted bug (`formal-region-wake-apart.test.ts`, the rig's `apart`, which check the rig
 itself, about 10400 walks) are too many for every pull request, so they run in Chromium only, in
 their own job (e2e.yml `formal-rig`, part of `ci ok` when it runs), in four parts side by side
-(`OGYGIA_FORMAL_RIG_SHARD`: each part walks its share of the forks' walks, by walk, and tells its
-share of the planted bugs apart, by bug), beside `check` rather than after it: nightly, and when
+(`OGYGIA_FORMAL_RIG_SHARD`: each part takes every fourth planted bug, walks from where those fork
+and tells those apart, so it draws each of their graphs once), beside `check` rather than after it: nightly, and when
 the runtime, the formal area or a rig changes (`.github/scripts/ci-plan-inputs.ts`
 `formal_rig_job`). Every other run leaves both files out (`OGYGIA_FORMAL_RIG=1` lets them in). Each
 file says on the run's output how long its walks took, the first hundred and the last apart.

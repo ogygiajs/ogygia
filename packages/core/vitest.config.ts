@@ -15,6 +15,7 @@ import { dedent } from './src/contract/dedent.ts';
 import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import type { Plugin } from 'vite';
+import type { RigAsk } from '../../internal/formal/src/rig-worker.ts';
 import type { BrowserCommand, BrowserCommandContext } from 'vitest/node';
 import type {} from '@vitest/browser-playwright';
 // (the compiler's build plugin, from its source, as core's tests read devtools' own)
@@ -161,26 +162,55 @@ const keep_downloads: BrowserCommand<[path: string]> = (ctx, path) => network.li
 /** A formal rig's plan (internal/formal/src/rigs.ts): with no `bug`, its design's graph at the rig's
  *  sizes with `today` planted and walks over every step; with one, the walks to the steps it adds. */
 const formal_rig: BrowserCommand<[name: string, bug?: string]> = (_ctx, name, bug) =>
-	rig_worker({ name, bug });
-/** A formal rig's design walked from each state where a planted bug it must tell forks, at each
- *  bug's sizes: one plan per sizes. */
-const formal_rig_clean: BrowserCommand<[name: string]> = (_ctx, name) =>
-	rig_worker({ name, clean: true });
+	RIG_PLANS.ask({ name, bug });
+/** A formal rig's design walked from each state where one of `bugs` (planted bugs it must tell)
+ *  forks, at each bug's sizes: one plan per sizes. */
+const formal_rig_clean: BrowserCommand<[name: string, bugs: string[]]> = (_ctx, name, bugs) =>
+	RIG_PLANS.ask({ name, clean: bugs });
 
-/** Plans are drawn in a worker (internal/formal/src/rig-worker.ts): a graph takes seconds, and this
- *  thread serves every test's modules. */
-const rig_worker = (data: { name: string; bug?: string; clean?: boolean }): Promise<unknown> =>
-	new Promise((resolve, reject) => {
+/** The worker that draws the formal rigs' plans (internal/formal/src/rig-worker.ts), one for the
+ *  run: a graph takes seconds, this thread serves every test's modules, and a graph the worker drew
+ *  once is kept for every plan after it. */
+class RigPlans {
+	#worker: Worker | null = null;
+	readonly #asked = new Map<number, PromiseWithResolvers<unknown>>();
+	#next = 0;
+
+	ask(ask: RigAsk): Promise<unknown> {
+		const id = this.#next++;
+		const answer = Promise.withResolvers<unknown>();
+		this.#asked.set(id, answer);
+		this.#started().postMessage({ id, ...ask });
+		return answer.promise;
+	}
+
+	#started(): Worker {
+		if (this.#worker !== null) return this.#worker;
 		const worker = new Worker(
-			fileURLToPath(new URL('../../internal/formal/src/rig-worker.ts', import.meta.url)),
-			{ workerData: data }
+			fileURLToPath(new URL('../../internal/formal/src/rig-worker.ts', import.meta.url))
 		);
-		worker.once('message', resolve);
-		worker.once('error', reject);
-		worker.once('exit', (code) => {
-			if (code !== 0) reject(new Error(`formal rig: its plan's worker stopped with ${code}`));
+		worker.unref();
+		worker.on('message', ({ id, plan, error }: { id: number; plan?: unknown; error?: string }) => {
+			const answer = this.#asked.get(id);
+			this.#asked.delete(id);
+			if (error === undefined) answer?.resolve(plan);
+			else answer?.reject(new Error(`formal rig: drawing its plan threw: ${error}`));
 		});
-	});
+		worker.on('error', (error) => this.#gone(error));
+		worker.on('exit', (code) =>
+			this.#gone(new Error(`formal rig: its plans' worker stopped with ${code}`))
+		);
+		return (this.#worker = worker);
+	}
+
+	#gone(error: Error): void {
+		this.#worker = null;
+		for (const answer of this.#asked.values()) answer.reject(error);
+		this.#asked.clear();
+	}
+}
+
+const RIG_PLANS = new RigPlans();
 /** A formal rig's planted bugs: every one of its model's, the ones `today` names, and the ones it
  *  cannot tell, by name. */
 const formal_rig_bugs: BrowserCommand<[name: string]> = async (_ctx, name) => {
