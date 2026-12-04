@@ -70,13 +70,17 @@ const own = (i: number, ttl = false) =>
 	`/__ogygia__?id=fill${String(i).padStart(8, '0')}&props=W3t9XQ${ttl ? '&ttl=60' : ''}&exp=9999999999&sig=s${i}`;
 
 /** A server that answers `down(request)` (a status to fail with, or null to serve), else serves
- *  every hole: a batch POST as parcels, a hole's own GET as its HTML. */
-function stub_server(down: (request: number) => { status: number; headers?: HeadersInit } | null) {
+ *  every hole, `slow` ms later: a batch POST as parcels, a hole's own GET as its HTML. */
+function stub_server(
+	down: (request: number) => { status: number; headers?: HeadersInit } | null,
+	slow = 0
+) {
 	const sent = { requests: 0, posts: 0 };
 	window.fetch = async (input, init) => {
 		const failing = down(++sent.requests);
 		if (init?.method === 'POST') sent.posts++;
 		if (failing) return new Response('down', failing);
+		if (slow > 0) await tick(slow);
 		if (init?.method !== 'POST')
 			return new Response(`<p data-answer>${String(input)}</p>`, {
 				status: 200,
@@ -130,6 +134,57 @@ test('ten regions that each ask alone all fill after their server restarted for 
 	expect(sent.requests, 'ten first asks, a try or two for all, then the rest').toBeLessThanOrEqual(
 		22
 	);
+});
+
+test('ten regions that each ask alone all fill when their restarted server takes 1.5 s to answer', async () => {
+	const until = clock.mono() + 300;
+	stub_server(() => (clock.mono() < until ? { status: 502 } : null), 1_500);
+	vi.spyOn(console, 'warn').mockImplementation(() => {});
+	document.body.innerHTML = Array.from({ length: 10 }, (_, i) => hole(own(i, true))).join('');
+	bootDev();
+	await expect.poll(filled, { timeout: 8_000 }).toBe(10);
+});
+
+test('five batched and five lone regions all fill when their restarted server takes 1.5 s to answer', async () => {
+	const until = clock.mono() + 300;
+	stub_server(() => (clock.mono() < until ? { status: 502 } : null), 1_500);
+	vi.spyOn(console, 'warn').mockImplementation(() => {});
+	document.body.innerHTML = Array.from({ length: 10 }, (_, i) => hole(own(i, i % 2 === 0))).join(
+		''
+	);
+	bootDev();
+	await expect.poll(filled, { timeout: 8_000 }).toBe(10);
+});
+
+test('ten regions failing for good beside one that answers late send at most twelve requests', async () => {
+	let broken = 0;
+	window.fetch = async (input) => {
+		if (String(input).includes('fill00000099')) {
+			await tick(700);
+			return new Response('<p data-answer>works</p>', {
+				status: 200,
+				headers: { 'content-type': 'text/html' }
+			});
+		}
+		broken++;
+		return new Response('down', { status: 500 });
+	};
+	vi.spyOn(console, 'warn').mockImplementation(() => {});
+	document.body.innerHTML =
+		Array.from({ length: 10 }, (_, i) => hole(own(i, true))).join('') + hole(own(99, true));
+	bootDev();
+	await expect.poll(filled, { timeout: 3_000 }).toBe(1);
+	await tick(3_000);
+	expect(broken).toBeLessThanOrEqual(12);
+});
+
+test('ten regions on a server that fails every other request send at most twenty requests', async () => {
+	const sent = stub_server((n) => (n % 2 === 1 ? { status: 503 } : null));
+	vi.spyOn(console, 'warn').mockImplementation(() => {});
+	document.body.innerHTML = Array.from({ length: 10 }, (_, i) => hole(own(i, true))).join('');
+	bootDev();
+	await tick(4_000);
+	expect(sent.requests).toBeLessThanOrEqual(20);
 });
 
 test('a region that fails alone minutes after an outage still gets every try its policy gives', async () => {
