@@ -2,7 +2,10 @@ import type { HeldLake } from './lakes.ts';
 
 /** A field as it was before a hydrate's first attempt: a text area's value, a select's options
  *  chosen, or an input's value, tick and half tick. */
-type FieldState = string | readonly boolean[] | readonly [string, boolean, boolean];
+type FieldState =
+	| string
+	| readonly boolean[]
+	| { readonly value: string; readonly checked: boolean; readonly indeterminate: boolean };
 
 /** Each field of a region, as it was before a hydrate's first attempt ({@link fields_of}). */
 export type Fields = ReadonlyMap<Element, FieldState> | null;
@@ -34,7 +37,11 @@ export function fields_of(region: Element): Fields {
 		else if (f.tagName === 'TEXTAREA') fields.set(f, (f as HTMLTextAreaElement).value);
 		else {
 			const input = f as HTMLInputElement;
-			fields.set(f, [input.value, input.checked, input.indeterminate]);
+			fields.set(f, {
+				value: input.value,
+				checked: input.checked,
+				indeterminate: input.indeterminate
+			});
 		}
 	return fields;
 }
@@ -45,16 +52,15 @@ function carry_field(from: Element, to: Element, fields: Fields): void {
 		const input = to as HTMLInputElement;
 		if (from.type === 'file') {
 			if (from.files?.length) input.files = from.files;
-		} else if (Array.isArray(was)) {
-			const [value, checked, indeterminate] = was as readonly [string, boolean, boolean];
-			if (input.value !== value) input.value = value;
-			if (input.checked !== checked) input.checked = checked;
-			if (input.indeterminate !== indeterminate) input.indeterminate = indeterminate;
+		} else if (typeof was === 'object' && 'value' in was) {
+			if (input.value !== was.value) input.value = was.value;
+			if (input.checked !== was.checked) input.checked = was.checked;
+			if (input.indeterminate !== was.indeterminate) input.indeterminate = was.indeterminate;
 		}
-	} else if (from instanceof HTMLSelectElement && Array.isArray(was)) {
+	} else if (from instanceof HTMLSelectElement && typeof was === 'object' && !('value' in was)) {
 		const options = (to as HTMLSelectElement).options;
 		for (let i = 0; i < options.length; i++) {
-			const chosen = (was as readonly boolean[])[i] ?? false;
+			const chosen = was[i] ?? false;
 			if (options[i]!.selected !== chosen) options[i]!.selected = chosen;
 		}
 	} else if (from instanceof HTMLTextAreaElement && typeof was === 'string') {
