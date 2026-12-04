@@ -3,7 +3,7 @@ import type { Plugin } from 'vite';
 import { is_script_request } from '@ogygia/compiler';
 import { render_module, render_types } from './type-docs.ts';
 
-const DIRECTIVE = /^(MODULE|TYPES):\s*(.+)\s*$/;
+const DIRECTIVE = /^(?<kind>MODULE|TYPES):\s*(?<arg>.+)\s*$/;
 const MARKDOWN_RE = /\.(svx|md)$/;
 const CRLF_G = /\r\n/g;
 const BRACE_G = /[{}]/g;
@@ -54,8 +54,9 @@ export function expandTypes(): Plugin {
 			if (!code.includes('MODULE:') && !code.includes('TYPES:')) return null;
 			const md = code.replace(CRLF_G, '\n');
 			const quotes = spans(md, ['block_quote']).flatMap(([start, end, text]) => {
-				const m = DIRECTIVE.exec(text.trim());
-				return m ? [{ start, end, kind: m[1] as 'MODULE' | 'TYPES', arg: m[2]!.trim() }] : [];
+				const groups = DIRECTIVE.exec(text.trim())?.groups;
+				if (!groups?.kind || !groups.arg) return [];
+				return [{ start, end, kind: groups.kind, arg: groups.arg.trim() }];
 			});
 			if (!quotes.length) return null;
 			let out = '';
