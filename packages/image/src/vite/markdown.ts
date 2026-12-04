@@ -72,6 +72,14 @@ export const EXTENSION_API: typeof MARKDOWN_EXTENSION_API = 'ogygiaMarkdown';
 const IMAGE_EXT_RE = /\.(?:png|jpe?g|webp|avif|gif|svg|tiff?)$/i;
 const NOT_LOCAL_RE = /^(?:[a-z][a-z0-9+.-]*:|\/|#)/i;
 const LT_G = /</g;
+const QUERY_OR_HASH_RE = /[?#]/;
+const IMG_TAG_RE = /<img/i;
+const RAW_NEXT_G = /\{|<(script|style)\b|<!--/gi;
+const COMMENT_CLOSE_G = /-->/g;
+const CLOSE_TAG_G: Readonly<Record<string, RegExp>> = {
+	script: /<\/script/gi,
+	style: /<\/style/gi
+};
 const COMPONENT = 'Og__Img';
 const STATIC_TEXT_G = /[&<{}]/g;
 const STATIC_TEXT: Readonly<Record<string, string>> = {
@@ -90,7 +98,7 @@ function static_text(text: string): string {
 }
 
 function is_local_image(src: string): boolean {
-	return IMAGE_EXT_RE.test(src.split(/[?#]/)[0]!) && !NOT_LOCAL_RE.test(src);
+	return IMAGE_EXT_RE.test(src.split(QUERY_OR_HASH_RE)[0]!) && !NOT_LOCAL_RE.test(src);
 }
 
 function is_frontmatter_image(value: string): boolean {
@@ -98,7 +106,7 @@ function is_frontmatter_image(value: string): boolean {
 }
 
 function path_of_url(filename: string, src: string): string {
-	const bare = src.split(/[?#]/)[0]!;
+	const bare = src.split(QUERY_OR_HASH_RE)[0]!;
 	try {
 		return decodeURI(bare);
 	} catch {
@@ -126,7 +134,8 @@ function expression_end(text: string, open: number): number {
 }
 
 function raw_html(code: string): string {
-	const next = /\{|<(script|style)\b|<!--/gi;
+	const next = RAW_NEXT_G;
+	next.lastIndex = 0;
 	let out = '';
 	let at = 0;
 	for (let m = next.exec(code); m !== null; m = next.exec(code)) {
@@ -139,7 +148,7 @@ function raw_html(code: string): string {
 			next.lastIndex = at;
 			continue;
 		}
-		const close = m[1] ? new RegExp(`</${m[1]}`, 'gi') : /-->/g;
+		const close = m[1] === undefined ? COMMENT_CLOSE_G : CLOSE_TAG_G[m[1].toLowerCase()]!;
 		close.lastIndex = next.lastIndex;
 		if (close.exec(code) === null) break;
 		next.lastIndex = close.lastIndex;
@@ -148,7 +157,7 @@ function raw_html(code: string): string {
 }
 
 function refuse_html_images(filename: string, code: string): void {
-	if (!/<img/i.test(code)) return;
+	if (!IMG_TAG_RE.test(code)) return;
 	const html = raw_html(code);
 	for (let tag = next_any_tag(html, 0); tag !== null; tag = next_any_tag(html, tag.next)) {
 		if (tag_name(html, tag) !== 'img') continue;
