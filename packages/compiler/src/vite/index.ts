@@ -142,7 +142,8 @@ import { emit_island_deps_handoff, refuse_client_secrets } from '../link/build-o
 import {
 	server_handoff_path,
 	server_handoff_json,
-	read_server_handoff
+	read_server_handoff,
+	skipped_islands_report
 } from '../link/emit-gate.ts';
 import { router_css_key } from '../link/router-css.ts';
 import { Program, strip_id } from '../program.ts';
@@ -757,8 +758,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 						emitRuntime: emit_runtime,
 						loaded
 					});
-					if (skipped && isMainThread)
-						console.log(line('island_chunks_not_emitted', { count: skipped }));
+					if (skipped.length && isMainThread) console.log(skipped_islands_report(skipped));
 					const tree_css = tree_css_walk(this);
 					for (const abs of compiler.router_css_roots()) {
 						const source = await tree_css(abs);

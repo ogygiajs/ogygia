@@ -30,6 +30,7 @@ import Region from '../../core/src/Region.svelte';
 import Tiny from '../../core/test/_fixtures/Tiny.svelte';
 import { Compiler, Program, CompileCtx, normalize_import_keys } from '../src/index.ts';
 import { partial_ctx_init } from './_compile-ctx.ts';
+import { host_key } from '../src/program.ts';
 import { dedent } from '@ogygia/core/contract';
 
 const region = Region as unknown as Component<Record<string, unknown>>;
@@ -410,7 +411,7 @@ describe('the driver: entries emitted by name, mapped, and shimmed', () => {
 	});
 	afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
 
-	const make = () => {
+	const make = (at = root) => {
 		const program = new Program({ forms: true, router: true });
 		const compiler = new Compiler(
 			program,
@@ -430,11 +431,11 @@ describe('the driver: entries emitted by name, mapped, and shimmed', () => {
 			},
 			new CompileCtx(
 				partial_ctx_init({
-					root,
+					root: at,
 					base: '/',
 					app_dir: '_app',
 					runtime_hash: '0123456789ab',
-					libDir: path.join(root, 'src/lib'),
+					libDir: path.join(at, 'src/lib'),
 					is_dev: false,
 					id_salt: '',
 					visibleMargin: '0px',
@@ -478,6 +479,78 @@ describe('the driver: entries emitted by name, mapped, and shimmed', () => {
 		expect(emitted.some((c) => c.name === 'og-runtime' || c.name!.startsWith('og-runtime-'))).toBe(
 			true
 		);
+	});
+	it('an island whose host the server bundle lacks is not emitted, and is named with that host (#2207)', () => {
+		const compiler = make();
+		const { emitted, emit } = fake_emit();
+		const skipped = compiler.emit_build_chunks(client(compiler), emit, {
+			emitRuntime: false,
+			loaded: new Set()
+		});
+		expect(emitted).toEqual([]);
+		expect(skipped).toEqual([
+			{
+				island: 'src/lib/Chart.svelte',
+				region: expect.any(String),
+				hosts: ['src/routes/+page.svelte']
+			},
+			{
+				island: 'src/lib/Widget.svelte',
+				region: expect.any(String),
+				hosts: ['src/routes/+page.svelte']
+			}
+		]);
+	});
+	it('a shared island ships when any of its hosts is in the server bundle, not only the first-sorted one', () => {
+		const at = fs.mkdtempSync(path.join(os.tmpdir(), 'og-entry-shared-'));
+		try {
+			const page = `${dedent`
+				<script>
+					import Chart from '$lib/Chart.svelte' with { wake: 'idle' };
+				</script>
+				<Chart />
+			`}\n`;
+			const files: Record<string, string> = {
+				'src/routes/+layout.ts': 'export const csr = false;\n',
+				'src/routes/a/+page.svelte': page,
+				'src/routes/b/+page.svelte': `${dedent`
+					<script>
+						import Chart from '$lib/Chart.svelte' with { wake: 'idle' };
+						import Seen from '$lib/Chart.svelte' with { wake: 'visible' };
+					</script>
+					<Chart /><Seen />
+				`}\n`,
+				'src/lib/Chart.svelte': `<p>c</p>\n`
+			};
+			for (const [rel, src] of Object.entries(files)) {
+				fs.mkdirSync(path.dirname(path.join(at, rel)), { recursive: true });
+				fs.writeFileSync(path.join(at, rel), src);
+			}
+			const compiler = make(at);
+			const { emitted, emit } = fake_emit();
+			const skipped = compiler.emit_build_chunks(client(compiler), emit, {
+				emitRuntime: false,
+				loaded: new Set([host_key(path.join(at, 'src/routes/b/+page.svelte'))])
+			});
+			expect(skipped).toEqual([]);
+			expect(emitted.length).toBe(2);
+
+			const none = make(at);
+			const left_out = none.emit_build_chunks(client(none), fake_emit().emit, {
+				emitRuntime: false,
+				loaded: new Set()
+			});
+			expect(left_out.length).toBe(2);
+			expect(left_out[0].region).not.toBe(left_out[1].region);
+			expect(left_out.map((s) => [s.island, s.hosts])).toEqual(
+				expect.arrayContaining([
+					['src/lib/Chart.svelte', ['src/routes/a/+page.svelte', 'src/routes/b/+page.svelte']],
+					['src/lib/Chart.svelte', ['src/routes/b/+page.svelte']]
+				])
+			);
+		} finally {
+			fs.rmSync(at, { recursive: true, force: true });
+		}
 	});
 	it('our entries get a readable, content-hashed file name; every other chunk keeps the app’s naming', () => {
 		const compiler = make();
