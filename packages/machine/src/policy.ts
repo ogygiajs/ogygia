@@ -41,6 +41,10 @@ export interface Budget {
 	/** A whole number of 0 or more: the retries spendable however few the first tries, so a sender
 	 *  that fails alone early keeps its tries. */
 	readonly floor: number;
+	/** How long, in ms, a first try and a retry count: older ones are forgotten, so an outage that
+	 *  spent the budget does not leave a sender that fails alone later with no retries. Left out:
+	 *  they count for the budget's whole life. */
+	readonly window?: number;
 }
 
 function bad(option: string, value: unknown, rule: string): Error {
@@ -70,11 +74,13 @@ function make_policy(p: Partial<Policy> = {}): Policy {
 		throw bad('deadline', deadline, 'a time of more than 0 ms, or Infinity');
 	const budget = p.budget;
 	if (budget !== undefined) {
-		const { share, floor } = budget;
+		const { share, floor, window } = budget;
 		if (!(typeof share === 'number' && share >= 0 && share <= 1))
 			throw bad('budget.share', share, 'a share of 0 to 1');
 		if (!Number.isInteger(floor) || floor < 0)
 			throw bad('budget.floor', floor, 'a whole number of 0 or more');
+		if (window !== undefined && !(typeof window === 'number' && window > 0))
+			throw bad('budget.window', window, 'a time of more than 0 ms, or Infinity');
 	}
 	return Object.freeze({
 		attempts,
@@ -83,7 +89,13 @@ function make_policy(p: Partial<Policy> = {}): Policy {
 		deadline,
 		...(budget === undefined
 			? {}
-			: { budget: Object.freeze({ share: budget.share, floor: budget.floor }) })
+			: {
+					budget: Object.freeze({
+						share: budget.share,
+						floor: budget.floor,
+						...(budget.window === undefined ? {} : { window: budget.window })
+					})
+				})
 	});
 }
 
@@ -96,21 +108,32 @@ export interface RetryBudget {
 	retry(): boolean;
 }
 
+function forget_before(times: number[], since: number): void {
+	let old = 0;
+	while (old < times.length && times[old] < since) old++;
+	if (old > 0) times.splice(0, old);
+}
+
 class Retries implements RetryBudget {
-	#first = 0;
-	#spent = 0;
+	readonly #first: number[] = [];
+	readonly #spent: number[] = [];
 	readonly #budget: Budget | undefined;
 	constructor(budget: Budget | undefined) {
 		this.#budget = budget;
 	}
 	tried(): void {
-		this.#first++;
+		if (this.#budget !== undefined) this.#first.push(clock.mono());
 	}
 	retry(): boolean {
 		const b = this.#budget;
 		if (b === undefined) return true;
-		if (this.#spent >= Math.max(b.floor, Math.floor(b.share * this.#first))) return false;
-		this.#spent++;
+		const now = clock.mono();
+		const since = now - (b.window ?? Infinity);
+		forget_before(this.#first, since);
+		forget_before(this.#spent, since);
+		if (this.#spent.length >= Math.max(b.floor, Math.floor(b.share * this.#first.length)))
+			return false;
+		this.#spent.push(now);
 		return true;
 	}
 }

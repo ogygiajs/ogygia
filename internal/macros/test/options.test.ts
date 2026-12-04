@@ -71,7 +71,7 @@ describe('a literal the checks pass: made unchecked', () => {
 
 	test('a policy with a retry budget keeps its budget in its frozen data', () => {
 		const code = out(
-			'export const p = policy({ attempts: 3, backoff: [500, 1000], jitter: 0.5, deadline: Infinity, budget: { share: 0.2, floor: 2 } });'
+			'export const p = policy({ attempts: 3, backoff: [500, 1000], jitter: 0.5, deadline: Infinity, budget: { share: 0.2, floor: 2, window: 60000 } });'
 		)!;
 		const p = runInNewContext(`(${/p = (.*);/.exec(code)![1]})`) as { budget: unknown };
 		expect(p).toEqual(
@@ -80,7 +80,7 @@ describe('a literal the checks pass: made unchecked', () => {
 				backoff: [500, 1000],
 				jitter: 0.5,
 				deadline: Infinity,
-				budget: { share: 0.2, floor: 2 }
+				budget: { share: 0.2, floor: 2, window: 60_000 }
 			})
 		);
 		expect(Object.isFrozen(p.budget)).toBe(true);
@@ -154,7 +154,8 @@ describe('a literal the checks refuse: the build fails with the runtime code', (
 		['say({ max: 0 })', /max/],
 		['policy({ attempts: 0 })', /attempts/],
 		['policy({ jitter: 2 })', /jitter/],
-		['policy({ budget: { share: 2, floor: 1 } })', /budget\.share/]
+		['policy({ budget: { share: 2, floor: 1 } })', /budget\.share/],
+		['policy({ budget: { share: 0.2, floor: 1, window: 0 } })', /budget\.window/]
 	])('%s', (call, option) => {
 		const message = fails(`export const x = ${call};`);
 		expect(message).toContain('machine_bad_option');

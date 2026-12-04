@@ -176,7 +176,7 @@ function policy_data(p: Policy): string {
 	const budget =
 		p.budget === undefined
 			? ''
-			: `, budget: /* @__PURE__ */ Object.freeze({ share: ${num(p.budget.share)}, floor: ${num(p.budget.floor)} })`;
+			: `, budget: /* @__PURE__ */ Object.freeze({ share: ${num(p.budget.share)}, floor: ${num(p.budget.floor)}${p.budget.window === undefined ? '' : `, window: ${num(p.budget.window)}`} })`;
 	return `/* @__PURE__ */ Object.freeze({ attempts: ${num(p.attempts)}, backoff: ${backoff}, jitter: ${num(p.jitter)}, deadline: ${num(p.deadline)}${budget} })`;
 }
 
