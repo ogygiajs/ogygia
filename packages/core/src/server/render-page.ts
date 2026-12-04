@@ -738,7 +738,7 @@ function page_kept(
 		text,
 		url: snap.url?.href ? new URL(snap.url.href).href : event.url.href,
 		route: { id: snap.route?.id ?? event.route?.id ?? null },
-		params: { ...(snap.params ?? event.params ?? {}) }
+		params: { ...(snap.params ?? event.params) }
 	};
 }
 
@@ -811,7 +811,7 @@ function kept_for(
 		const data = devalue_parse(kept.text, decoders) as Record<string, unknown>;
 		const route = { id: kept.route.id };
 		const params = { ...kept.params };
-		const source = `ogygia:kept\n${JSON.stringify([route, params])}\n${kept.text}`;
+		const source = ['ogygia:kept', JSON.stringify([route, params]), kept.text].join('\n');
 		return { url: new URL(kept.url), params, route, data, source };
 		// oxlint-disable-next-line ogygia/no-silent-failures -- a transport decoder that throws on the kept text: the hole looks its page up
 	} catch {

@@ -569,7 +569,7 @@ class OgygiaHandle {
 
 	#core: Handle = (input) => {
 		const wrote = HAS & F_FRAMES && !building ? page_facts_began(input.event) : null;
-		return wrote === null ? this.#serve(input) : this.#serve(input).finally(wrote);
+		return wrote === null ? this.#serve(input) : Promise.resolve(this.#serve(input)).finally(wrote);
 	};
 
 	#serve: Handle = async ({ event, resolve }) => {
