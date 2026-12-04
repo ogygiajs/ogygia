@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { islandDepsHandoffPath } from './island-deps.ts';
 import { WRITTEN_RELOCATIONS, relocate } from './relocations.ts';
+import type { PageReadAnswers, PageReadCause } from './page-read-answers.ts';
 import { OgygiaError, line } from '../messages.ts';
 
 const SECRET_MODULE_RE = /[\\/](?:src|dist)[\\/]server[\\/](?:hmac|signing-key)\.[jt]s$/;
@@ -199,6 +200,37 @@ export function report_seed_shaping(
 	}
 	console.log(lines.join('\n'));
 	return why_of;
+}
+
+/**
+ * The server leg's page-read report: how many server regions read their page (each request for
+ * one looks the page up), then, by the module that made them read, every such region with the
+ * first import chain from its component to that module. Paths are root-relative inside the app.
+ */
+export function page_read_report(answers: PageReadAnswers, root: string): string {
+	const rel = (p: string) => (p.startsWith(`${root}/`) ? p.slice(root.length + 1) : p);
+	const by_reader = new Map<string, { cause: PageReadCause; chains: string[] }>();
+	let readers = 0;
+	for (const cause of answers.values()) {
+		if (!cause) continue;
+		readers++;
+		const reader = cause.chain.at(-1) ?? '';
+		let row = by_reader.get(reader);
+		if (!row) by_reader.set(reader, (row = { cause, chains: [] }));
+		row.chains.push(cause.chain.map(rel).join(' → '));
+	}
+	const lines = [line('page_read_report', { readers, regions: answers.size })];
+	const rows = [...by_reader].sort(
+		([a, x], [b, y]) => y.chains.length - x.chains.length || (a < b ? -1 : a > b ? 1 : 0)
+	);
+	for (const [reader, { cause, chains }] of rows) {
+		const at = cause.line === null ? '' : `:${cause.line}`;
+		lines.push(
+			`  ${rel(reader) || '(no module)'}${at} — ${cause.why} (${chains.length} region${chains.length === 1 ? '' : 's'})`
+		);
+		for (const chain of chains.sort()) lines.push(`    ${chain}`);
+	}
+	return lines.join('\n');
 }
 
 /** a module that made an island ship all of `page.data`: where (root-relative when inside the app)

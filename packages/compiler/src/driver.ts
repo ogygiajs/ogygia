@@ -2002,7 +2002,7 @@ export class Compiler implements CoreApp {
 	 */
 	relocate(
 		code: string,
-		leg: Pick<BuildLeg, 'server' | 'relocated' | 'late_server_regions'>,
+		leg: Pick<BuildLeg, 'server' | 'relocated' | 'late_server_regions' | 'page_reads'>,
 		bundle: Pick<RelocateCx, 'graph' | 'module_ids' | 'chunk_file' | 'file_name' | 'facade_file'>
 	): { code: string; map: SourceMap | null } | null {
 		const ctx = this.#ctx;
@@ -2016,6 +2016,9 @@ export class Compiler implements CoreApp {
 			graph: bundle.graph,
 			module_ids: bundle.module_ids,
 			page_reads: ctx.page_reads,
+			note_page_reads: (answers) => {
+				leg.page_reads = answers;
+			},
 			runtime_url: () => ctx.runtime_chunk_url(this.server_runtime().feature_hash)
 		});
 		if (out === null) return null;

@@ -135,7 +135,7 @@ import {
 	remote_hash_of,
 	summarize_chunk_contents
 } from '../link/island-deps.ts';
-import { report_seed_shaping } from '../link/build-output.ts';
+import { page_read_report, report_seed_shaping } from '../link/build-output.ts';
 import { unpatched } from '../link/relocations.ts';
 import { bundler_reshake, shake_server_bundle, type ShakeBundle } from '../link/dead-exports.ts';
 import { emit_island_deps_handoff, refuse_client_secrets } from '../link/build-output.ts';
@@ -1055,6 +1055,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 				for (const r of unpatched(leg.server, chunks))
 					warn('relocation_unpatched', { name: r.name, leg: leg.name });
 				if (leg.server) {
+					if (leg.page_reads?.size) console.log(page_read_report(leg.page_reads, root));
 					await shake_server_bundle(bundle as unknown as ShakeBundle, await bundler_reshake());
 					return;
 				}

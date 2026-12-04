@@ -5,17 +5,14 @@ import {
 	RUNTIME_URL_TOKEN,
 	SERVER_MAP_TOKENS,
 	server_manifest_maps,
-	server_regions,
 	type ServerManifestMaps
 } from './server-manifest.ts';
 import MagicString from 'magic-string';
 import { FILE_TOKEN_MARK, FILE_TOKEN_RE, file_token_id } from './file-token.ts';
 import { ISLAND_DEPS_INLINE_TOKEN } from './island-deps.ts';
 import { by_key } from './location-map.ts';
+import { page_read_answers, type PageReadAnswers, type PageReadCx } from './page-read-answers.ts';
 import type { Program } from '../program.ts';
-import type { PageReadsSink } from '../ctx.ts';
-
-const KIT_PAGE_MODULE_RE = /\/@sveltejs\/kit\/src\/runtime\/app\/(?:state|stores)(?:[/.]|$)/;
 
 const LINE_SEPARATOR = String.fromCharCode(0x2028);
 const PARAGRAPH_SEPARATOR = String.fromCharCode(0x2029);
@@ -50,14 +47,8 @@ function relative_file(from: string, to: string): string {
 	return up.length ? `${'../'.repeat(up.length)}${down.join('/')}` : `./${down.join('/')}`;
 }
 
-/** A module as the bundler's graph knows it. */
-export type GraphInfo = {
-	importedIds: readonly string[];
-	dynamicallyImportedIds: readonly string[];
-} | null;
-
 /** What a relocation's value is made from: the final records and the finished graph. */
-export interface RelocateCx {
+export interface RelocateCx extends PageReadCx {
 	readonly program: Program;
 	/** A region's public URL, the key its CSS is handed off under. */
 	public_url(iid: string): string;
@@ -68,11 +59,8 @@ export interface RelocateCx {
 	file_name(ref: string): string;
 	/** The file of the chunk a module is the facade of (its own chunk), if it has one. */
 	facade_file(id: string): string | undefined;
-	graph(id: string): GraphInfo;
-	module_ids(): Iterable<string>;
-	/** The seed-shaping plugin's answers (`datashake()`); null when none is listed, and then every
-	 *  hole looks the page up. */
-	readonly page_reads: Pick<PageReadsSink, 'keys' | 'route'> | null;
+	/** Hands on the server regions' page-read answers once they are made, for the build report. */
+	note_page_reads(answers: PageReadAnswers | null): void;
 	/** The URL of the runtime the server leg's pages load, named from everything it compiled. */
 	runtime_url(): string;
 }
@@ -100,58 +88,11 @@ const PAGE_DATA_READS: Relocation = {
 	token: PAGE_DATA_READS_TOKEN,
 	server_only: true,
 	value(cx) {
-		const page_reads = cx.page_reads;
-		if (!page_reads) return () => 'null';
-		const clean = (id: string) => id.split('?')[0].split('\\').join('/');
-		const imports_kit_page = (ids: readonly string[]) =>
-			ids.some((d) => KIT_PAGE_MODULE_RE.test(clean(d)));
-		const reads_itself = (id: string, info: GraphInfo) => {
-			const c = clean(id);
-			const k = page_reads.keys(c);
-			if (k !== null) return k === 'unknown' || k.size > 0 || page_reads.route(c);
-			if (KIT_PAGE_MODULE_RE.test(c)) return false;
-			return (
-				!!info &&
-				(imports_kit_page(info.importedIds) || imports_kit_page(info.dynamicallyImportedIds))
-			);
-		};
-		const ids_by_path = new Map<string, string[]>();
-		for (const id of cx.module_ids()) {
-			if (id.startsWith('\0')) continue;
-			const c = clean(id);
-			const ids = ids_by_path.get(c);
-			if (ids) ids.push(id);
-			else ids_by_path.set(c, [id]);
-		}
-		const proven_clean = new Set<string>();
-		const reads = (roots: readonly string[]): boolean => {
-			const seen = new Set<string>(roots);
-			const queue = [...roots];
-			for (let i = 0; i < queue.length; i++) {
-				const id = queue[i];
-				if (proven_clean.has(id)) continue;
-				const info = cx.graph(id);
-				if (reads_itself(id, info)) return true;
-				if (!info) continue;
-				for (const next of info.importedIds)
-					if (!seen.has(next)) {
-						seen.add(next);
-						queue.push(next);
-					}
-				for (const next of info.dynamicallyImportedIds)
-					if (!seen.has(next)) {
-						seen.add(next);
-						queue.push(next);
-					}
-			}
-			for (const id of seen) proven_clean.add(id);
-			return false;
-		};
+		const answers = page_read_answers(cx);
+		cx.note_page_reads(answers);
+		if (!answers) return () => 'null';
 		const out: Record<string, boolean> = {};
-		for (const [iid, , reg] of server_regions(cx.program)) {
-			const roots = reg.componentPath ? ids_by_path.get(clean(reg.componentPath)) : undefined;
-			out[iid] = roots === undefined ? true : reads(roots);
-		}
+		for (const [iid, cause] of answers) out[iid] = cause !== null;
 		const json = JSON.stringify(out);
 		return (quote) => in_literal(json, quote);
 	}

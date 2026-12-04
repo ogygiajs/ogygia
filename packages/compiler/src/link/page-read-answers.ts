@@ -1,0 +1,129 @@
+import { server_regions } from './server-manifest.ts';
+import type { Program } from '../program.ts';
+import type { PageReadsSink } from '../ctx.ts';
+
+const KIT_PAGE_MODULE_RE = /\/@sveltejs\/kit\/src\/runtime\/app\/(?:state|stores)(?:[/.]|$)/;
+
+/** A module as the bundler's graph knows it. */
+export type GraphInfo = {
+	importedIds: readonly string[];
+	dynamicallyImportedIds: readonly string[];
+} | null;
+
+/** What the build's answer to "which server regions read their page" is made from. */
+export interface PageReadCx {
+	readonly program: Program;
+	graph(id: string): GraphInfo;
+	module_ids(): Iterable<string>;
+	/** The seed-shaping plugin's answers (`datashake()`); null when none is listed. */
+	readonly page_reads: Pick<PageReadsSink, 'keys' | 'route' | 'why'> | null;
+}
+
+/** Why a server region reads its page: the import chain from its component to the first module
+ *  that reads it (both ends included), and what that module reads. */
+export interface PageReadCause {
+	readonly chain: readonly string[];
+	readonly why: string;
+	readonly line: number | null;
+}
+
+/** Each server region's answer, by island id: why it reads its page, or null when it reads none. */
+export type PageReadAnswers = ReadonlyMap<string, PageReadCause | null>;
+
+const clean = (id: string) => id.split('?')[0].split('\\').join('/');
+
+/**
+ * Each server region's answer, walking its component's static and dynamic imports breadth first, so
+ * the chain a reader is named by is a shortest one. Null without a seed-shaping plugin: every
+ * region then looks its page up.
+ */
+export function page_read_answers(cx: PageReadCx): PageReadAnswers | null {
+	const page_reads = cx.page_reads;
+	if (!page_reads) return null;
+	const imports_kit_page = (ids: readonly string[]) =>
+		ids.some((d) => KIT_PAGE_MODULE_RE.test(clean(d)));
+	const reads_itself = (
+		id: string,
+		info: GraphInfo
+	): { why: string; line: number | null } | null => {
+		const c = clean(id);
+		const k = page_reads.keys(c);
+		if (k !== null) {
+			if (k === 'unknown')
+				return (
+					page_reads.why(c) ?? { why: 'its reads of the page could not be pinned', line: null }
+				);
+			if (k.size > 0)
+				return {
+					why: `it reads page.data.${[...k].sort().join(', page.data.')}`,
+					line: null
+				};
+			if (page_reads.route(c))
+				return {
+					why: 'it reads page.params or page.route (or hands the page to a helper that may)',
+					line: null
+				};
+			return null;
+		}
+		if (KIT_PAGE_MODULE_RE.test(c)) return null;
+		if (
+			info &&
+			(imports_kit_page(info.importedIds) || imports_kit_page(info.dynamicallyImportedIds))
+		)
+			return {
+				why: 'it imports $app/state or $app/stores, and seed shaping never read it',
+				line: null
+			};
+		return null;
+	};
+	const ids_by_path = new Map<string, string[]>();
+	for (const id of cx.module_ids()) {
+		if (id.startsWith('\0')) continue;
+		const c = clean(id);
+		const ids = ids_by_path.get(c);
+		if (ids) ids.push(id);
+		else ids_by_path.set(c, [id]);
+	}
+	const proven_clean = new Set<string>();
+	const cause_of = (roots: readonly string[]): PageReadCause | null => {
+		const from = new Map<string, string | null>();
+		for (const r of roots) from.set(r, null);
+		const queue = [...roots];
+		for (let i = 0; i < queue.length; i++) {
+			const id = queue[i];
+			if (proven_clean.has(id)) continue;
+			const info = cx.graph(id);
+			const own = reads_itself(id, info);
+			if (own) {
+				const chain: string[] = [];
+				for (let at: string | null = id; at !== null; at = from.get(at) ?? null)
+					chain.unshift(clean(at));
+				return { chain, why: own.why, line: own.line };
+			}
+			if (!info) continue;
+			for (const next of [...info.importedIds, ...info.dynamicallyImportedIds])
+				if (!from.has(next)) {
+					from.set(next, id);
+					queue.push(next);
+				}
+		}
+		for (const id of from.keys()) proven_clean.add(id);
+		return null;
+	};
+	const out = new Map<string, PageReadCause | null>();
+	for (const [iid, , reg] of server_regions(cx.program)) {
+		const path = reg.componentPath ? clean(reg.componentPath) : null;
+		const roots = path === null ? undefined : ids_by_path.get(path);
+		out.set(
+			iid,
+			roots === undefined
+				? {
+						chain: path === null ? [] : [path],
+						why: 'the server bundle has no module for its component',
+						line: null
+					}
+				: cause_of(roots)
+		);
+	}
+	return out;
+}

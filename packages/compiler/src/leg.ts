@@ -1,4 +1,5 @@
 import { machine, type Machine } from '@ogygia/machine';
+import type { PageReadAnswers } from './link/page-read-answers.ts';
 
 type LegStates = { open: {}; closed: {} };
 const LEG_STEPS = { open: ['closed'], closed: [] } as const;
@@ -26,6 +27,9 @@ export interface BuildLeg {
 	readonly late_server_regions: Map<string, string>;
 	/** Each relocation's patches in this leg's chunks, by name (link/relocations.ts). */
 	readonly relocated: Map<string, number>;
+	/** A server leg's answers to "which regions read their page", once its chunks are finished
+	 *  (link/page-read-answers.ts); null until then, or without a seed-shaping plugin. */
+	page_reads: PageReadAnswers | null;
 }
 
 export function new_leg(name: string, server: boolean): BuildLeg {
@@ -41,6 +45,7 @@ export function new_leg(name: string, server: boolean): BuildLeg {
 		hole_css_refs: new Map(),
 		content_css_refs: new Map(),
 		late_server_regions: new Map(),
-		relocated: new Map()
+		relocated: new Map(),
+		page_reads: null
 	};
 }
