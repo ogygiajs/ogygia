@@ -218,7 +218,7 @@ function inject_module(code: string, lines: string[]): string {
 	const open = module_script(code);
 	if (open) return `${code.slice(0, open.text)}\n${block}${code.slice(open.text)}`;
 	return dedent`
-		<script context="module">
+		<script module>
 		${block}
 		</script>
 		${code}
