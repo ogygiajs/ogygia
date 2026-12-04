@@ -553,7 +553,7 @@ export function parse_yaml(source: string): unknown {
 }
 
 /** Whether parsed YAML is a mapping (frontmatter's data), not a list or a scalar. */
-export function is_map(value: unknown): value is Record<string, unknown> {
+export function is_mapping(value: unknown): value is Record<string, unknown> {
 	return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
@@ -592,7 +592,7 @@ export function parseFrontmatter(source: string): FrontmatterResult {
 	let data: Record<string, unknown> = {};
 	try {
 		const parsed = parse_yaml(yamlBlock);
-		if (is_map(parsed)) data = parsed;
+		if (is_mapping(parsed)) data = parsed;
 	} catch (e) {
 		// (the parser's own invalid-frontmatter error is already the answer: wrapped, it would say so twice)
 		if (e instanceof OgygiaError && e.code === 'content_frontmatter_invalid') throw e;

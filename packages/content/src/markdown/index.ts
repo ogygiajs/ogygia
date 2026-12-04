@@ -30,7 +30,7 @@ import { bridge } from '../bridge.ts';
 import { RegionStore } from '../region-store.ts';
 import { transform_containers } from './containers.ts';
 import { transform_tabs } from './tabs.ts';
-import { is_map, parse_yaml } from './frontmatter.ts';
+import { is_mapping, parse_yaml } from './frontmatter.ts';
 import { error_at } from './text-ranges.ts';
 import { module_script, try_region_emit } from './region-emit.ts';
 import { app_identity, cache_identity } from './cache-identity.ts';
@@ -464,7 +464,7 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 					frontmatter: {
 						parse: (fm: string) => {
 							const data = parse_yaml(fm);
-							return is_map(data) ? data : {};
+							return is_mapping(data) ? data : {};
 						}
 					}
 				});

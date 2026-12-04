@@ -11773,7 +11773,7 @@
 			"reason": "waits on each variant generator's ready(); the default pipeline has none, and a generator is a closure (not cloneable); the snippet variant tests run it"
 		},
 		{
-			"id": "packages/content/src/markdown/highlight.ts > render_fence > map:0~24bf09",
+			"id": "packages/content/src/markdown/highlight.ts > render_fence > map:0~4b59bb",
 			"reason": "one panel per variant of a fence a variant generator split (a closure, not cloneable); the default pipeline has none; the variant tests run it"
 		},
 		{
@@ -11877,10 +11877,6 @@
 			"reason": "writes each heading anchor's label into the compiled code, one replace over it when anchors are on; a closure over this document's labels (hidden state); the heading anchor tests run it"
 		},
 		{
-			"id": "packages/content/src/markdown/document.ts > document_plugin > facts > finish > replace:1~f11688",
-			"reason": "one anchor's escaped label, per match of finish's replace (a closure over this document's labels, hidden state)"
-		},
-		{
 			"id": "packages/content/src/markdown/document.ts > document_plugin > fixed_id",
 			"reason": "claims an explicit {#id} through mdsvex's plugin context (ctx.id, not cloneable) and turns a taken id into content_heading_id_taken; the heading id tests run it"
 		},
@@ -11937,10 +11933,6 @@
 			"reason": "wraps the rows after a table's header in one tbody node (node views, not cloneable)"
 		},
 		{
-			"id": "packages/content/src/markdown/document.ts > escaped > replace:1~6fc549",
-			"reason": "the entity for one character the override slot escapes in an attribute or alt text: a table lookup"
-		},
-		{
 			"id": "packages/content/src/markdown/document.ts > slot",
 			"reason": "copies one node view's string attrs (not cloneable) onto the override slot, escaped, and for an image its alt in place of its children; linear in the attrs and the alt"
 		},
@@ -11957,11 +11949,11 @@
 			"reason": "a dynamic import of mdsvex/math, once per preprocessor with math on; Heisenbench refuses an import inside its measuring window; the math tests run it"
 		},
 		{
-			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > group > markup > compile_inputs:0~ccd8bf > flatMap:0~638b69",
+			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > group > markup > compile_inputs:0~6cd345 > flatMap:0~638b69",
 			"reason": "the parse plugins of each markdown extension, once per page compile; an extension is a plugin object of closures (not cloneable); the markdown extension tests run it"
 		},
 		{
-			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > group > markup > compile_inputs:0~ccd8bf > frontmatter > parse",
+			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > group > markup > compile_inputs:0~6cd345 > frontmatter > parse",
 			"reason": "the frontmatter reader mdsvex calls once per page that has frontmatter, inside its session (not replayable); its work is parse_yaml, which the frontmatter tests run"
 		},
 		{
