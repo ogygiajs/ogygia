@@ -30,9 +30,7 @@ function cache_root(): string | null {
 	return root;
 }
 
-/** A namespaced store of JSON entries of type `T`. With no `T`, a cache holds no entries: only its
- *  {@link BuildCache.dir} is used. */
-export class BuildCache<T = never> {
+export class BuildCache<T> {
 	readonly namespace: string;
 
 	constructor(namespace: string) {
