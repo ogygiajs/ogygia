@@ -136,6 +136,28 @@ test('two refreshes in a row whose answers cannot merge reload once, and the sec
 	expect((page_state.data as { who?: string }).who).toBe('a');
 });
 
+test('a refresh whose answer cannot merge, where session storage refuses the reload mark, keeps the page and says so', async () => {
+	const kit_page = page('kit').replace('content="false"', 'content="true"');
+	window.fetch = async () =>
+		new Response(kit_page, { status: 200, headers: { 'content-type': 'text/html' } });
+	const refuse = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+		throw new DOMException('the quota is full', 'QuotaExceededError');
+	});
+	const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
+	const r = new SpaRouter();
+	const reload = vi.spyOn(r, 'reload').mockImplementation(() => {});
+	try {
+		r.start();
+		await r.invalidateAll();
+		expect(said.mock.calls.flat().join(' ')).toContain('soft_refresh_failed');
+	} finally {
+		said.mockRestore();
+		refuse.mockRestore();
+	}
+	expect(reload).not.toHaveBeenCalled();
+	expect((page_state.data as { who?: string }).who).toBe('a');
+});
+
 test('invalidateAll answered with an error page that is not ogygia’s says soft_refresh_failed with its status and keeps the page', async () => {
 	window.fetch = async () =>
 		new Response('<!doctype html><title>Bad gateway</title><h1>502</h1>', {

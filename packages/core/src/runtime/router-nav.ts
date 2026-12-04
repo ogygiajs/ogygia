@@ -913,29 +913,20 @@ function islands_above(y: number): Element[] {
 	return out;
 }
 
-/** The session storage key that marks the page a soft refresh last reloaded, and when. */
 const RELOAD_MARK = 'ogygia:soft-refresh-reload';
-/** How long a reload's mark refuses another reload of the same page. */
 const RELOAD_WINDOW_MS = 10_000;
 
-/**
- * May a soft refresh reload `href`? `null` when it may (and the reload is marked), else the reason
- * it may not: this page reloaded for a refresh moments ago (a page that refreshes as it loads, and
- * an answer that never merges, would reload forever), or there is no session storage to remember
- * the reload in.
- */
 function may_reload(href: string): string | null {
 	const store = storage.session();
 	if (store === null) return 'no session storage to guard a reload';
 	try {
 		const now = clock.wall();
-		const mark = JSON.parse(store.getItem(RELOAD_MARK) ?? 'null') as {
-			href?: unknown;
-			at?: unknown;
-		} | null;
-		if (mark?.href === href && typeof mark.at === 'number' && now - mark.at < RELOAD_WINDOW_MS)
+		const mark = store.getItem(RELOAD_MARK) ?? '';
+		const cut = mark.indexOf(' ');
+		const at = Number(mark.slice(0, cut));
+		if (cut > 0 && mark.slice(cut + 1) === href && now - at < RELOAD_WINDOW_MS)
 			return 'the page already reloaded for a refresh moments ago';
-		store.setItem(RELOAD_MARK, JSON.stringify({ href, at: now }));
+		store.setItem(RELOAD_MARK, `${now} ${href}`);
 		return null;
 		// oxlint-disable-next-line ogygia/no-silent-failures -- the reason is said by the caller's soft_refresh_failed
 	} catch {
@@ -967,8 +958,8 @@ function may_reload(href: string): string | null {
  * It merges a page that says it is ogygia's csr=false page (`<meta name="ogygia-csr"
  * content="false">`, on every such page with the router on or off), fetched at the address on
  * screen. An answer it cannot merge (a Kit csr=true page, a page that is not ogygia's, a redirect to
- * another page or origin) is handed to the browser with `reload`, at most once per page in
- * {@link RELOAD_WINDOW_MS} ({@link may_reload}). A page it could not fetch, an error answer that is
+ * another page or origin) is handed to the browser with `reload`, at most once per page in ten
+ * seconds (a session storage mark). A page it could not fetch, an error answer that is
  * not ogygia's page, and a reload the guard refused keep the page on screen and say
  * `soft_refresh_failed` with the reason: the page's data is never left stale without a word.
  */
