@@ -45,6 +45,7 @@ beforeEach(async () => {
 afterEach(() => {
 	window.fetch = real_fetch;
 	history.replaceState(null, '', home);
+	sessionStorage.removeItem('ogygia:soft-refresh-reload');
 	// (a fetched page's head brought its runtime stand-in)
 	for (const el of document.head.querySelectorAll('script[data-ogygia-runtime]')) el.remove();
 });
@@ -104,10 +105,56 @@ test('invalidateAll whose fetch failed says soft_refresh_failed and keeps the pa
 	expect(reload).not.toHaveBeenCalled();
 });
 
-test('invalidateAll whose fetch was redirected within this origin still refreshes', async () => {
-	window.fetch = async () => landed(page('moved'), new URL('/moved', home).href);
+test('invalidateAll whose fetch was redirected to another page of this origin merges nothing and hands the page to the browser', async () => {
+	window.fetch = async () => landed(page('login'), new URL('/login', home).href);
 	const r = new SpaRouter();
+	const reload = vi.spyOn(r, 'reload').mockImplementation(() => {});
 	r.start();
 	await r.invalidateAll();
-	expect((page_state.data as { who?: string }).who).toBe('moved');
+	expect(document.title).toBe('page a');
+	expect(document.head.querySelector('meta[name="soft-page"][content="login"]')).toBeNull();
+	expect((page_state.data as { who?: string }).who).toBe('a');
+	expect(reload).toHaveBeenCalledOnce();
+});
+
+test('two refreshes in a row whose answers cannot merge reload once, and the second says why it kept the page', async () => {
+	const kit_page = page('kit').replace('content="false"', 'content="true"');
+	window.fetch = async () =>
+		new Response(kit_page, { status: 200, headers: { 'content-type': 'text/html' } });
+	const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
+	const r = new SpaRouter();
+	const reload = vi.spyOn(r, 'reload').mockImplementation(() => {});
+	try {
+		r.start();
+		await r.invalidateAll();
+		await r.invalidateAll();
+		expect(said.mock.calls.flat().join(' ')).toContain('soft_refresh_failed');
+	} finally {
+		said.mockRestore();
+	}
+	expect(reload).toHaveBeenCalledOnce();
+	expect((page_state.data as { who?: string }).who).toBe('a');
+});
+
+test('invalidateAll answered with an error page that is not ogygia’s says soft_refresh_failed with its status and keeps the page', async () => {
+	window.fetch = async () =>
+		new Response('<!doctype html><title>Bad gateway</title><h1>502</h1>', {
+			status: 502,
+			headers: { 'content-type': 'text/html' }
+		});
+	const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
+	const r = new SpaRouter();
+	const reload = vi.spyOn(r, 'reload').mockImplementation(() => {});
+	try {
+		r.start();
+		await r.invalidateAll();
+		const words = said.mock.calls.flat().join(' ');
+		expect(words).toContain('soft_refresh_failed');
+		expect(words).toContain('502');
+	} finally {
+		said.mockRestore();
+	}
+	expect(reload).not.toHaveBeenCalled();
+	expect(document.title).toBe('page a');
+	expect((page_state.data as { who?: string }).who).toBe('a');
 });
