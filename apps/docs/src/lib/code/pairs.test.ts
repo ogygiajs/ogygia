@@ -6,7 +6,8 @@ import { page_of } from './pairs.ts';
 
 const PAIR_RE =
 	/<section class="og-pair"><div class="og-words">([\s\S]*?)<\/div><div class="og-codes">([\s\S]*?)<\/div><\/section>/g;
-const TAG_G = /<(h2|p|pre|ul|div|Tab|DockMock|DockSketch)\b/g;
+const ONE_PAIR = /class="og-pair"/;
+const TAG_G =/<(h2|p|pre|ul|div|Tab|DockMock|DockSketch)\b/g;
 
 function shape(md: string): unknown[] {
 	const out = page_of(md);
@@ -162,20 +163,22 @@ test('the frontmatter stays first, as written', () => {
 
 test('a page whose frontmatter only a lenient parser reads (title: @ogygia/content) still pairs', () => {
 	for (const title of ['@ogygia/content', 'a: b']) {
-		const md = dedent`
+		const head = dedent`
 			---
 			title: ${title}
 			---
+		`;
+		const out = page_of(dedent`
+			${head}
 
 			a
 
 			\`\`\`ts
 			b
 			\`\`\`
-		`;
-		const out = page_of(md);
+		`);
 		assert.ok(out !== null);
-		assert.ok(out.startsWith(`---\ntitle: ${title}\n---\n`));
-		assert.match(out, /class="og-pair"/);
+		assert.ok(out.startsWith(`${head}\n`));
+		assert.match(out, ONE_PAIR);
 	}
 });
