@@ -1,16 +1,66 @@
 import type { HeldLake } from './lakes.ts';
 
+/** A field as it was before a hydrate's first attempt: a text area's value, a select's options
+ *  chosen, or an input's value, tick and half tick. */
+type FieldState = string | readonly boolean[] | readonly [string, boolean, boolean];
+
+/** Each field of a region, as it was before a hydrate's first attempt ({@link fields_of}). */
+export type Fields = ReadonlyMap<Element, FieldState> | null;
+
 type Carry = {
 	kept: ReadonlySet<Node>;
+	fields: Fields;
 	active: Element | null;
 	focus: Element | null;
 	swaps: [Node, Node][];
 };
 
-function carry_field(from: Element, to: Element): void {
+/**
+ * What the visitor, or the page, left in each field of `region` (its value, tick, half tick and
+ * chosen options) before a hydrate's first attempt, read then: the attempts set them as properties
+ * (a component's `value={...}`), which no observer sees, so a failed hydrate gives them back from
+ * here ({@link put_back}). Null for a region with no field.
+ */
+export function fields_of(region: Element): Fields {
+	const found = region.querySelectorAll('input, textarea, select');
+	if (found.length === 0) return null;
+	const fields = new Map<Element, FieldState>();
+	for (const f of found)
+		if (f.tagName === 'SELECT')
+			fields.set(
+				f,
+				Array.from((f as HTMLSelectElement).options, (o) => o.selected)
+			);
+		else if (f.tagName === 'TEXTAREA') fields.set(f, (f as HTMLTextAreaElement).value);
+		else {
+			const input = f as HTMLInputElement;
+			fields.set(f, [input.value, input.checked, input.indeterminate]);
+		}
+	return fields;
+}
+
+function carry_field(from: Element, to: Element, fields: Fields): void {
+	const was = fields?.get(from);
 	if (from instanceof HTMLInputElement) {
-		if (from.type === 'file' && from.files?.length) (to as HTMLInputElement).files = from.files;
-	} else if (from instanceof HTMLOptionElement) {
+		const input = to as HTMLInputElement;
+		if (from.type === 'file') {
+			if (from.files?.length) input.files = from.files;
+		} else if (Array.isArray(was)) {
+			const [value, checked, indeterminate] = was as readonly [string, boolean, boolean];
+			if (input.value !== value) input.value = value;
+			if (input.checked !== checked) input.checked = checked;
+			if (input.indeterminate !== indeterminate) input.indeterminate = indeterminate;
+		}
+	} else if (from instanceof HTMLSelectElement && Array.isArray(was)) {
+		const options = (to as HTMLSelectElement).options;
+		for (let i = 0; i < options.length; i++) {
+			const chosen = (was as readonly boolean[])[i] ?? false;
+			if (options[i]!.selected !== chosen) options[i]!.selected = chosen;
+		}
+	} else if (from instanceof HTMLTextAreaElement && typeof was === 'string') {
+		const area = to as HTMLTextAreaElement;
+		if (area.value !== was) area.value = was;
+	} else if (from instanceof HTMLOptionElement && !fields?.has(from.parentElement!)) {
 		const option = to as HTMLOptionElement;
 		if (option.selected !== from.selected) option.selected = from.selected;
 	}
@@ -40,7 +90,7 @@ function carry(from: Node, to: Node, c: Carry): void {
 	const was = from as Element;
 	const now = to as Element;
 	if (was === c.active) c.focus = now;
-	carry_field(was, now);
+	carry_field(was, now, c.fields);
 	if (was.shadowRoot && !now.shadowRoot) attach_shadow(was.shadowRoot, now);
 	for (let a = was.firstChild, b = now.firstChild; a && b; a = a.nextSibling, b = b.nextSibling)
 		carry(a, b, c);
@@ -104,24 +154,30 @@ function within(region: Element, node: Node): boolean {
  * nodes themselves were
  * walked by the hydrate, and keep the handlers it attached to them, so a click on them (or a held
  * click replayed onto them) would run the failed component's code. What the visitor did to them
- * comes over to each copy at the same place: typed values and ticks (half ticks too) with the copy
- * itself, chosen options and files, each open shadow root's content and options, and the focus
- * (`active`, inside an open shadow root too, read with {@link focused} before the hydrate's first
- * attempt, which can take the nodes out as it fails) with its selection. The lakes it `held`
- * (which the hydrate never adopts) go back as they are. A closed shadow root's content cannot be
- * read, so its host comes back without it, and an iframe in the markup loads again.
+ * comes over to each copy at the same place: typed values, ticks (half ticks too) and chosen
+ * options as each field was before the first attempt (`fields`, read with {@link fields_of}: the
+ * attempts set them as properties, which `changed` does not hold), files, each open shadow root's
+ * content and options, and the focus (`active`, inside an open shadow root too, read with
+ * {@link focused} before the hydrate's first attempt, which can take the nodes out as it fails)
+ * with its selection. The lakes it `held` (which the hydrate never adopts) go back as they are.
+ *
+ * What a copy cannot hold is lost: a closed shadow root's content (it cannot be read: its host
+ * comes back without it), an iframe's page (it loads again), a canvas's drawing (blank), a video's
+ * or audio's place and play (from the start), scroll positions inside the markup, and a custom
+ * element's own inner state (the copy is a new instance, built again by its class).
  */
 export function put_back(
 	region: Element,
 	server: readonly Node[],
 	held: readonly HeldLake[] | null,
 	active: Element | null,
-	changed: readonly MutationRecord[]
+	changed: readonly MutationRecord[],
+	fields: Fields
 ): void {
 	undo(changed);
 	const kept = new Set<Node>();
 	for (const h of held ?? []) kept.add(h.lake);
-	const c: Carry = { kept, active, focus: null, swaps: [] };
+	const c: Carry = { kept, fields, active, focus: null, swaps: [] };
 	const copy = server.map((node) => {
 		const to = node.cloneNode(true);
 		carry(node, to, c);

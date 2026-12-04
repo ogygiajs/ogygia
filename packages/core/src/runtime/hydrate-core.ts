@@ -8,7 +8,7 @@ import { SEED_REF_KEY, seed_ref_reviver } from '../seed-ref-reviver.ts';
 import { parse_sidecar_text } from './wire-format.ts';
 import { boot_link } from './lazy-link.ts';
 import type { HeldLake } from './lakes.ts';
-import { focused, put_back, watch_attempts } from './put-back.ts';
+import { fields_of, focused, put_back, watch_attempts } from './put-back.ts';
 import { report_thrown } from '../report-thrown.ts';
 import { mark_head, record_island_head, type HeadMark } from './head-copies.ts';
 import {
@@ -727,6 +727,7 @@ export function hydrate_island(
 		let strict_error: unknown = null;
 		const after_hydrate = after_region_hydrate(region);
 		const active = focused();
+		const fields = fields_of(region);
 		const changes = watch_attempts(region);
 		try {
 			try {
@@ -738,7 +739,7 @@ export function hydrate_island(
 					out = attempt(true);
 				} catch (failed) {
 					try {
-						put_back(region, server, held, active, changes.takeRecords());
+						put_back(region, server, held, active, changes.takeRecords(), fields);
 					} catch (error) {
 						console.error(new OgygiaError('region_put_back_failed', { entry }), error);
 					}
