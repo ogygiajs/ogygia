@@ -75,9 +75,6 @@ export interface AttrCut {
 	text: string;
 }
 
-/** What takes the place of the cut `[from, to)` of the start tag whose name ends at `name_end`: a
- *  space where what follows would otherwise run into what stays before it (a name or a value into
- *  the name after it, an unquoted value into a `/`), so every attribute that stays reads as it did. */
 function keep_apart(html: string, name_end: number, from: number, to: number): string {
 	const before = from > name_end ? html.charCodeAt(from - 1) : -1;
 	const next = html.charCodeAt(to);
@@ -175,8 +172,6 @@ class Lexer {
 		this.#html = html;
 		this.#at = new MarkupCursor(html);
 	}
-	/** A start tag's space (`false`: HTML), from core's walk, which follows svg and math as the
-	 *  browser does. */
 	get space(): Space {
 		return this.#at.space;
 	}
@@ -206,8 +201,6 @@ class Lexer {
 		return true;
 	}
 }
-
-// ─── attributes ────────────────────────────────────────────────────────────────────────────────────
 
 interface Attr {
 	name: string;
@@ -963,13 +956,8 @@ function within(html: string, needle: string): (from: number, to: number) => boo
 	};
 }
 
-/** `og-` in any case where an attribute name can start: after whitespace, a `/`, or a quoted value's
- *  closing quote. */
 const OG_MARK = /[\t\n\f\r "'/]og-/gi;
 
-/** Might the tag at `[from, to)` hold an attribute named `og-…` in any case (one of ogygia's
- *  marks)? A forward-only cursor, like {@link within}: one native search per mark, never one per
- *  tag. */
 function og_within(html: string): (from: number, to: number) => boolean {
 	OG_MARK.lastIndex = 0;
 	let at = OG_MARK.exec(html)?.index ?? -1;
@@ -982,14 +970,11 @@ function og_within(html: string): (from: number, to: number) => boolean {
 	};
 }
 
-/** Is an attribute named `name` in `attrs`? */
 function has_attr(attrs: readonly Attr[], name: string): boolean {
 	for (let j = 0; j < attrs.length; j++) if (attrs[j].name === name) return true;
 	return false;
 }
 
-/** The id `s[from, to)` spells by the one id rule (`0`, or up to nine digits without a leading
- *  zero, as mark writes them), or -1: every reader of a mark reads its ids through this. */
 function id_at(s: string, from: number, to: number): number {
 	const n = to - from;
 	if (n < 1 || n > 9 || (n > 1 && s.charCodeAt(from) === 48)) return -1;
@@ -1006,7 +991,6 @@ function host_id(value: string): number {
 	return id_at(value, 0, value.length);
 }
 
-/** The `K.i` of a child mark at `s[from, to)`, or null when either id breaks the one id rule. */
 function ref_at(s: string, from: number, to: number): { k: number; i: number } | null {
 	const dot = s.indexOf('.', from);
 	if (dot === -1 || dot >= to) return null;
@@ -1019,8 +1003,6 @@ function child_ref(value: string): { k: number; i: number } | null {
 	return ref_at(value, 0, value.length);
 }
 
-/** Where the `K.i` of the mark comment starting at `at` (`<!--og-c ` or `<!--og-t `) ends: at the
- *  space before what follows it, or at the comment's `-->` (`end` is past it). */
 function comment_ref_end(html: string, at: number, end: number): number {
 	const sp = html.indexOf(' ', at + 9);
 	return sp === -1 || sp > end - 3 ? end - 3 : sp;

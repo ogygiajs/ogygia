@@ -88,7 +88,7 @@ function raw_name(html: string, from: number, to: number, foreign = false): stri
 			if (name_is(html, from, to, 'script')) return 'script';
 			if (name_is(html, from, to, 'style')) return 'style';
 			return foreign && name_is(html, from, to, 'svg') ? 'svg' : null;
-		case 109 /* m */:
+		case 109:
 			return foreign && name_is(html, from, to, 'math') ? 'math' : null;
 		case 116 /* t */:
 			if (name_is(html, from, to, 'title')) return 'title';
@@ -775,7 +775,6 @@ const HTML_VOID: ReadonlySet<string> = new Set([
 	'keygen',
 	'frame'
 ]);
-/** The HTML start tags that end svg or math where they appear inside it (`<svg><p>`). */
 const BREAKS_OUT: ReadonlySet<string> = new Set([
 	'b',
 	'big',
@@ -845,7 +844,6 @@ export function space_of(
 interface ForeignFrame {
 	name: string;
 	foreign: Space;
-	/** the HTML elements open inside it, when it is an integration point (innermost last) */
 	html: string[];
 }
 
@@ -894,7 +892,7 @@ export class ForeignStack {
 					f.html.length = j;
 					return false;
 				}
-				// @why parse5 matches end tags to elements by tag id across namespaces, and an adjusted svg `foreignObject` has none (test: wire-markup-differential.test.ts › inside svg or math, CDATA is text and style, title and script hold markup; HTML rules are back in foreignObject and mi, and after a tag that breaks out)
+				// @why parse5 matches end tags to elements by tag id across namespaces, and an adjusted svg `foreignObject` has none (test: test/wire-markup-differential.test.ts › inside svg or math, CDATA is text and style, title and script hold markup; HTML rules are back in foreignObject and mi, and after a tag that breaks out)
 				if (f.name !== name || name === 'foreignobject') return false;
 			}
 			if (f.name === name) {
@@ -920,10 +918,8 @@ export class ForeignStack {
 	}
 }
 
-/** A cursor piece's space, by the number in its queue slot that also says raw text (1). */
 const SPACES: readonly Space[] = [false, false, 'svg', 'math'];
 
-/** A space as its number in a cursor piece's queue slot. */
 function space_code(s: Space): number {
 	return s === false ? 0 : s === 'svg' ? 2 : 3;
 }

@@ -494,8 +494,6 @@ function judge(el: RewriteElement, out: unknown): Rendered | Failure {
 	return { ok: true, html, sheets };
 }
 
-/** The first mark of a host ogygia restores in `before` that `after` lost (its `og-h`, or a child's
- *  mark), said for the person who wrote the render, or null when every one is there as written. */
 function lost_mark(before: string, after: string): string | null {
 	const was = restored_marks(before);
 	const now = restored_marks(after);
