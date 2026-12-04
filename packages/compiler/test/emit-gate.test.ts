@@ -7,7 +7,9 @@ import {
 	parse_server_handoff,
 	read_server_handoff,
 	server_handoff_json,
-	server_handoff_path
+	server_handoff_path,
+	skipped_islands_report,
+	SKIPPED_LISTED
 } from '../src/link/emit-gate.ts';
 import { host_key } from '../src/program.ts';
 
@@ -47,6 +49,39 @@ describe('island_host_loaded', () => {
 	it('an island with no recorded host (bridge-registered library island) is always emitted', () => {
 		expect(island_host_loaded(null, loaded)).toBe(true);
 		expect(island_host_loaded(undefined, loaded)).toBe(true);
+	});
+});
+
+describe('the report of the islands the gate left out (#2207)', () => {
+	const skipped = (n: number) =>
+		Array.from({ length: n }, (_, i) => ({
+			island: `src/lib/Island${i}.svelte`,
+			host: `src/routes/v2/${i}/+page.svelte`
+		}));
+
+	it('names each skipped island and the host the server bundle lacks, under the count', () => {
+		const lines = skipped_islands_report(skipped(2)).split('\n');
+		expect(lines[0]).toBe(
+			"[ogygia] 2 island chunk(s) not emitted: their host modules are not in the server bundle (unreachable from this build's routes)."
+		);
+		expect(lines[1]).toBe('https://ogygiajs.dev/e/island_chunks_not_emitted?count=2');
+		expect(lines.slice(2)).toEqual([
+			'  src/lib/Island0.svelte  (host not in the server bundle: src/routes/v2/0/+page.svelte)',
+			'  src/lib/Island1.svelte  (host not in the server bundle: src/routes/v2/1/+page.svelte)'
+		]);
+	});
+
+	it('a long list stops at the cap with a count of the rest', () => {
+		const lines = skipped_islands_report(skipped(SKIPPED_LISTED + 3)).split('\n');
+		expect(lines.length).toBe(2 + SKIPPED_LISTED + 1);
+		expect(lines.at(-2)).toContain(`src/lib/Island${SKIPPED_LISTED - 1}.svelte`);
+		expect(lines.at(-1)).toBe('  +3 more');
+	});
+
+	it('a list of exactly the cap has no tail', () => {
+		const lines = skipped_islands_report(skipped(SKIPPED_LISTED)).split('\n');
+		expect(lines.length).toBe(2 + SKIPPED_LISTED);
+		expect(lines.at(-1)).not.toContain('more');
 	});
 });
 

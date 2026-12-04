@@ -479,6 +479,19 @@ describe('the driver: entries emitted by name, mapped, and shimmed', () => {
 			true
 		);
 	});
+	it('an island whose host the server bundle lacks is not emitted, and is named with that host (#2207)', () => {
+		const compiler = make();
+		const { emitted, emit } = fake_emit();
+		const skipped = compiler.emit_build_chunks(client(compiler), emit, {
+			emitRuntime: false,
+			loaded: new Set()
+		});
+		expect(emitted).toEqual([]);
+		expect(skipped).toEqual([
+			{ island: 'src/lib/Chart.svelte', host: 'src/routes/+page.svelte' },
+			{ island: 'src/lib/Widget.svelte', host: 'src/routes/+page.svelte' }
+		]);
+	});
 	it('our entries get a readable, content-hashed file name; every other chunk keeps the app’s naming', () => {
 		const compiler = make();
 		expect(compiler.entry_file_pattern('og-region.0123456789ab')).toBe(
