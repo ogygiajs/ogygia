@@ -35,7 +35,8 @@ function cx(): RelocateCx {
 		facade_file: (id) => (id === '/app/src/lazy.ts' ? 'chunks/lazy-x1.js' : undefined),
 		graph: () => null,
 		module_ids: () => [],
-		page_reads: null
+		page_reads: null,
+		root: '/app'
 	};
 }
 

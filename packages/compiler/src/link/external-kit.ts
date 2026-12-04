@@ -3,6 +3,8 @@ import { isBuiltin } from 'node:module';
 import path from 'node:path';
 
 const KIT = '@sveltejs/kit';
+const KIT_PAGE_PATH_RE = /^src\/runtime\/app\/(?:state|stores)(?:[/.]|$)/;
+const NODE_MODULES = '/node_modules/';
 
 type Manifest = {
 	name?: unknown;
@@ -12,21 +14,39 @@ type Manifest = {
 };
 
 /**
- * Whether a module the bundle left out (an external) can reach Kit: its package, or a package in its
- * dependency closure, declares `@sveltejs/kit`. The bundle holds no code of an external, so this is
- * the only way the build sees a page read inside one. An external whose package cannot be found or
- * read counts as reaching Kit: the build cannot see into it. One per build: package reads are kept.
+ * Whether a module the bundle left out (an external) can reach Kit's page state: its package, or a
+ * package in its dependency closure, declares `@sveltejs/kit`. The bundle holds no code of an
+ * external, so this is the only way the build sees a page read inside one. A package is the one Node
+ * loads at run time: a bare name from the app root, an absolute path by its `node_modules/<name>`
+ * part. Kit's own modules reach it only by its page-state path; Kit's other `$app/*` modules and a
+ * built-in never do. An external it cannot place (a file outside any package, a package it cannot
+ * find or read) counts as reaching Kit: the build cannot see into it. One per build: package reads
+ * are kept.
  */
 export class ExternalKitReach {
+	readonly #root: string;
 	readonly #manifests = new Map<string, Manifest | null>();
 	readonly #answers = new Map<string, boolean>();
 
-	/** `spec`, imported by the bundled module `importer`, can reach Kit. */
-	reaches(spec: string, importer: string): boolean {
-		if (spec.startsWith('\0') || isBuiltin(spec)) return false;
-		const dir = path.isAbsolute(spec)
-			? package_root(path.dirname(spec))
-			: installed(package_name(spec), path.dirname(importer));
+	constructor(root: string) {
+		this.#root = root;
+	}
+
+	/** The external `spec` can reach Kit's page state. */
+	reaches(spec: string): boolean {
+		const id = spec.split('?')[0]!.split('\\').join('/');
+		if (id.startsWith('\0') || id.startsWith('$app/') || isBuiltin(id)) return false;
+		let name: string | null;
+		let dir: string | null;
+		if (path.isAbsolute(id)) {
+			const at = id.lastIndexOf(NODE_MODULES);
+			name = at === -1 ? null : package_name(id.slice(at + NODE_MODULES.length));
+			dir = name === null ? null : id.slice(0, at + NODE_MODULES.length + name.length);
+		} else {
+			name = package_name(id);
+			dir = name === null ? null : installed(name, this.#root);
+		}
+		if (name === KIT) return KIT_PAGE_PATH_RE.test(id.slice(id.lastIndexOf(KIT) + KIT.length + 1));
 		if (dir === null) return true;
 		const known = this.#answers.get(dir);
 		if (known !== undefined) return known;
@@ -76,22 +96,16 @@ function declared(pkg: Manifest): string[] {
 	return names;
 }
 
-function package_name(spec: string): string {
+function package_name(spec: string): string | null {
 	const parts = spec.split('/');
-	return spec.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0]!;
+	if (spec.startsWith('@')) return parts[1] ? `${parts[0]}/${parts[1]}` : null;
+	return /^[a-z0-9][\w.-]*$/i.test(parts[0]!) ? parts[0]! : null;
 }
 
 function installed(name: string, from: string): string | null {
 	for (let dir = from; ; dir = path.dirname(dir)) {
 		const at = path.join(dir, 'node_modules', name);
 		if (fs.existsSync(path.join(at, 'package.json'))) return fs.realpathSync(at);
-		if (path.dirname(dir) === dir) return null;
-	}
-}
-
-function package_root(from: string): string | null {
-	for (let dir = from; ; dir = path.dirname(dir)) {
-		if (fs.existsSync(path.join(dir, 'package.json'))) return dir;
 		if (path.dirname(dir) === dir) return null;
 	}
 }

@@ -73,6 +73,8 @@ export interface RelocateCx {
 	facade_file(id: string): string | undefined;
 	graph(id: string): GraphInfo;
 	module_ids(): Iterable<string>;
+	/** The app root, where Node finds a package the bundle leaves out at run time. */
+	readonly root: string;
 	/** The seed-shaping plugin's answers (`datashake()`); null when none is listed, and then every
 	 *  hole looks the page up. */
 	readonly page_reads: Pick<PageReadsSink, 'keys' | 'route'> | null;
@@ -119,7 +121,7 @@ const PAGE_DATA_READS: Relocation = {
 			);
 		};
 		const ids_by_path = new Map<string, string[]>();
-		const external = new ExternalKitReach();
+		const external = new ExternalKitReach(cx.root);
 		for (const id of cx.module_ids()) {
 			if (id.startsWith('\0')) continue;
 			const c = clean(id);
@@ -142,7 +144,7 @@ const PAGE_DATA_READS: Relocation = {
 					seen.add(next);
 					const at = cx.graph(next);
 					if (at === null || at.code !== null || next.startsWith('\0')) queue.push(next);
-					else if (external.reaches(next, id)) return true;
+					else if (external.reaches(next)) return true;
 				}
 			}
 			for (const id of seen) proven_clean.add(id);

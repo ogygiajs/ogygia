@@ -29,62 +29,62 @@ function app(packages: Record<string, Record<string, unknown> | string>): string
 
 describe('an external reaches Kit', () => {
 	it('when its package declares Kit, as a dependency, a peer or an optional one', () => {
-		const importer = app({
+		app({
 			'a-dep': { dependencies: { '@sveltejs/kit': '^2' } },
 			'a-peer': { peerDependencies: { '@sveltejs/kit': '^2' } },
 			'an-optional': { optionalDependencies: { '@sveltejs/kit': '^2' } }
 		});
 		const reach = new ExternalKitReach(root);
-		expect(
-			['a-dep', 'a-peer/deep.js', 'an-optional'].map((s) => reach.reaches(s, importer))
-		).toEqual([true, true, true]);
+		expect(['a-dep', 'a-peer/deep.js', 'an-optional'].map((s) => reach.reaches(s))).toEqual([
+			true,
+			true,
+			true
+		]);
 	});
 
 	it('when a package in its dependency closure declares Kit, through a cycle too', () => {
-		const importer = app({
+		app({
 			'@scope/outer': { dependencies: { middle: '1' } },
 			middle: { dependencies: { '@scope/outer': '1', inner: '1' } },
 			inner: { peerDependencies: { '@sveltejs/kit': '^2' } }
 		});
 		const reach = new ExternalKitReach(root);
-		expect(reach.reaches('@scope/outer/x.js', importer)).toBe(true);
-		expect(reach.reaches('middle', importer)).toBe(true);
+		expect(reach.reaches('@scope/outer/x.js')).toBe(true);
+		expect(reach.reaches('middle')).toBe(true);
 	});
 
 	it('when its package cannot be found or read: the build cannot see into it', () => {
-		const importer = app({ broken: '{"name": "broken", ' });
+		app({ broken: '{"name": "broken", ' });
 		const reach = new ExternalKitReach(root);
-		expect(reach.reaches('missing', importer)).toBe(true);
-		expect(reach.reaches('broken', importer)).toBe(true);
+		expect(reach.reaches('missing')).toBe(true);
+		expect(reach.reaches('broken')).toBe(true);
 	});
 
 	it('not for a built-in module, Kit itself, or a package with no Kit in its closure (a missing dependency is never loaded)', () => {
-		const importer = app({
+		app({
 			'@sveltejs/kit': { dependencies: { devalue: '5' } },
 			devalue: {},
 			plain: { dependencies: { devalue: '5', 'not-installed': '1' } }
 		});
 		const reach = new ExternalKitReach(root);
 		expect(
-			['node:fs', 'fs', '@sveltejs/kit', 'plain', '\0virtual'].map((s) =>
-				reach.reaches(s, importer)
-			)
+			['node:fs', 'fs', '@sveltejs/kit', 'plain', '\0virtual'].map((s) => reach.reaches(s))
 		).toEqual([false, false, false, false, false]);
 	});
 
 	it('an absolute external inside a nested package.json stub is read by the package that holds it', () => {
-		const importer = app({ dual: { peerDependencies: { '@sveltejs/kit': '^2' } } });
+		app({ dual: { peerDependencies: { '@sveltejs/kit': '^2' } } });
 		const esm = path.join(root, 'node_modules', 'dual', 'dist', 'esm');
 		fs.mkdirSync(esm, { recursive: true });
 		fs.writeFileSync(path.join(esm, 'package.json'), JSON.stringify({ type: 'module' }));
-		expect(new ExternalKitReach(root).reaches(path.join(esm, 'index.js'), importer)).toBe(true);
+		expect(new ExternalKitReach(root).reaches(path.join(esm, 'index.js'))).toBe(true);
 	});
 
 	it('an external $app module other than state reads nothing', () => {
-		const importer = app({});
+		app({});
 		const reach = new ExternalKitReach(root);
 		expect(
-			['$app/navigation', '$app/environment', '$app/paths'].map((s) => reach.reaches(s, importer))
+			['$app/navigation', '$app/environment', '$app/paths'].map((s) => reach.reaches(s))
 		).toEqual([false, false, false]);
 	});
 
@@ -94,19 +94,16 @@ describe('an external reaches Kit', () => {
 			'lib/node_modules/x': { name: 'x' },
 			x: { dependencies: { '@sveltejs/kit': '^2' } }
 		});
-		const importer = path.join(root, 'node_modules', 'lib', 'index.js');
-		expect(new ExternalKitReach(root).reaches('x', importer)).toBe(true);
+		expect(new ExternalKitReach(root).reaches('x')).toBe(true);
 	});
 
 	it('an absolute external is read by the package that holds it', () => {
-		const importer = app({
+		app({
 			peer: { peerDependencies: { '@sveltejs/kit': '^2' } },
 			plain: {}
 		});
 		const reach = new ExternalKitReach(root);
 		const file = (name: string) => path.join(root, 'node_modules', name, 'index.js');
-		expect([reach.reaches(file('peer'), importer), reach.reaches(file('plain'), importer)]).toEqual(
-			[true, false]
-		);
+		expect([reach.reaches(file('peer')), reach.reaches(file('plain'))]).toEqual([true, false]);
 	});
 });

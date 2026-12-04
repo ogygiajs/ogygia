@@ -205,7 +205,7 @@ function page_reads_after_preprocess(reads: PageReads, plugins: readonly Plugin[
 		async module(id, code) {
 			reads.module(
 				id,
-				id.endsWith('.svelte') && reads.wants(code) ? await preprocess(code, id) : code
+				id.endsWith('.svelte') && (reads.wants?.(code) ?? true) ? await preprocess(code, id) : code
 			);
 		},
 		keys: (id) => reads.keys(id),

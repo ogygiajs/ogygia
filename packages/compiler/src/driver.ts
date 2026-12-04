@@ -2029,6 +2029,7 @@ export class Compiler implements CoreApp {
 			graph: bundle.graph,
 			module_ids: bundle.module_ids,
 			page_reads: ctx.page_reads,
+			root: ctx.root,
 			runtime_url: () => ctx.runtime_chunk_url(this.server_runtime().feature_hash)
 		});
 		if (out === null) return null;
