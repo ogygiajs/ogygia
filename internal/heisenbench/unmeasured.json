@@ -3337,6 +3337,18 @@
 			"reason": "browser only: prints the error alone, once (the wording chunk lost too)"
 		},
 		{
+			"id": "packages/rewrite/src/said.ts > Saying > add",
+			"reason": "constant work: chains one print promise (not cloneable) onto the realm's record of what it is still saying; proven in packages/rewrite/test/said.test.ts"
+		},
+		{
+			"id": "packages/rewrite/src/said.ts > Saying > add > then:0~a1b2d0",
+			"reason": "constant work: the empty step that ends the chain once every print settled (a promise callback, not replayable); proven in packages/rewrite/test/said.test.ts"
+		},
+		{
+			"id": "packages/rewrite/src/said.ts > Saying > settled",
+			"reason": "constant work: hands back the one tracked promise (not cloneable); proven in packages/rewrite/test/said.test.ts"
+		},
+		{
 			"id": "packages/rewrite/src/client.ts > defineClient:0~6a9e24 > boot > report",
 			"reason": "browser only: one call of the restore report at boot, or once the realm's restorer is in"
 		},
