@@ -317,6 +317,25 @@ describe('children', () => {
 		expect(() => child.close()).toThrow('parent');
 		expect(parent.closed).toBe(true);
 	});
+
+	it('await using a parent closed from its child’s cleanup waits for its async disposals and throws what they threw (#2368)', async () => {
+		const parent = scope();
+		const child = parent.child();
+		let disposed = false;
+		parent.adopt({
+			async [ASYNC_DISPOSE]() {
+				disposed = true;
+				throw new Error('boom');
+			}
+		});
+		let closing: Promise<void> | null = null;
+		child.defer(() => {
+			closing = parent[ASYNC_DISPOSE]();
+		});
+		child.close();
+		await expect(closing).rejects.toThrow('boom');
+		expect(disposed).toBe(true);
+	});
 });
 
 describe('signal', () => {
