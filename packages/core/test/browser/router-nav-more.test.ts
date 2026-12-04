@@ -164,6 +164,21 @@ test('a navigation whose page restorer never loads gives the visit to the browse
 	expect(document.body.textContent).not.toContain('next');
 });
 
+test('a navigation whose page restorer fails to load gives the visit to the browser at once, without waiting out the restorer wait', async () => {
+	const g = globalThis as { __og_restore_ready?: PromiseLike<void> };
+	const failed = Promise.reject(new Error('the restorer chunk failed'));
+	failed.catch(() => {});
+	g.__og_restore_ready = failed;
+	pages['/rn-restorer-failed'] = { body: '<p>next</p>' };
+	try {
+		void r.navigate(new URL('/rn-restorer-failed', location.href));
+		await expect.poll(() => handed, { timeout: 1_500 }).toEqual(['/rn-restorer-failed']);
+	} finally {
+		delete g.__og_restore_ready;
+	}
+	expect(document.body.textContent).not.toContain('next');
+});
+
 test('a navigation waiting for the page restorer stops waiting when a later one starts: the later one swaps in, the earlier is never handed off', async () => {
 	const g = globalThis as {
 		__og_restore_ready?: PromiseLike<void>;
