@@ -540,7 +540,10 @@ describe('pnpm formal', () => {
 					[
 						{
 							...wake,
-							app_calls: { ...wake.app_calls!, limits: { ...wake.app_calls!.limits, leave: limit } }
+							app_calls: {
+								...wake.app_calls!,
+								limits: { ...wake.app_calls!.limits, leave: limit }
+							}
 						}
 					],
 					MODULES
@@ -570,7 +573,10 @@ describe('pnpm formal', () => {
 							...wake,
 							app_calls: {
 								...wake.app_calls!,
-								limits: { ...wake.app_calls!.limits, leave: `left < MaxLeaves /\\ ${name}` }
+								limits: {
+									...wake.app_calls!.limits,
+									leave: `left < MaxLeaves /\\ ${name}`
+								}
 							}
 						}
 					],
@@ -579,6 +585,31 @@ describe('pnpm formal', () => {
 				new RegExp(`^RegionWake: app_calls limits leave by ${name}, which is the app code running`),
 				name
 			);
+	});
+
+	it('fails a limit that reads a variable no size of the model counts, though it tracks the app code running, by the variable', () => {
+		const wake = small_wake();
+		const no_leave_while_waking = edited('RegionWake', (text) =>
+			text.replace(/^Leaves\(r\) ==$/m, 'Leaves(r) ==\n    /\\ ~(InAppCall /\\ wake[r] = "waking")')
+		);
+		assert.ok(
+			check_models([wake], no_leave_while_waking).failures.some((f) =>
+				f.startsWith(
+					'RegionWake: inside app code the design calls, the app cannot leave where the docs let it (AppMay_leave)'
+				)
+			)
+		);
+		const limits = {
+			...wake.app_calls!.limits,
+			leave: 'left < MaxLeaves /\\ wake[r] # "waking"'
+		};
+		assert.match(
+			check_models(
+				[{ ...wake, app_calls: { ...wake.app_calls!, limits } }],
+				no_leave_while_waking
+			).failures.join('\n'),
+			/^RegionWake: app_calls limits leave by wake, which is no size of the model/
+		);
 	});
 
 	for (const [action, move] of [
