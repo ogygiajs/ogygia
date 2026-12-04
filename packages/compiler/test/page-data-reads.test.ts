@@ -81,6 +81,7 @@ describe('the page-data reads relocation', () => {
 	const bundle = {
 		graph: info,
 		module_ids: ids,
+		rendered: () => true,
 		chunk_file: 'manifest.js',
 		file_name: String,
 		facade_file: () => undefined
@@ -158,6 +159,24 @@ describe('the page-data reads relocation', () => {
 		}
 	});
 
+	test('a pinned reader the output dropped reads nothing; an unknown one still reads (the page may leave it by a re-export)', () => {
+		const dropped = { ...bundle, rendered: (id: string) => id !== '/app/blocks/Promo.svelte' };
+		const pinned = compiler_with(
+			{ aaaaaaaaaaaa: '/app/Header.svelte' },
+			{ '/app/blocks/Promo.svelte': new Set(['_locale']) }
+		);
+		expect(value_of(pinned.relocate(PLACEHOLDER, server_leg(), dropped)!.code)).toEqual({
+			aaaaaaaaaaaa: false
+		});
+		const unknown = compiler_with(
+			{ aaaaaaaaaaaa: '/app/Header.svelte' },
+			{ '/app/blocks/Promo.svelte': 'unknown' }
+		);
+		expect(value_of(unknown.relocate(PLACEHOLDER, server_leg(), dropped)!.code)).toEqual({
+			aaaaaaaaaaaa: true
+		});
+	});
+
 	test('unpatched (a build that never reached renderChunk), it is unknown: null', () => {
 		expect(value_of(PLACEHOLDER)).toBeNull();
 	});
@@ -190,6 +209,7 @@ describe('the page-data relocation: a page reader seed shaping could not read', 
 	const bundle = {
 		graph: (id: string) => graph[id] ?? null,
 		module_ids: () => Object.keys(graph),
+		rendered: () => true,
 		chunk_file: 'manifest.js',
 		file_name: String,
 		facade_file: () => undefined
@@ -282,6 +302,7 @@ describe('the page-read report', () => {
 	const bundle = {
 		graph: (id: string) => graph[id] ?? null,
 		module_ids: () => Object.keys(graph),
+		rendered: () => true,
 		chunk_file: 'manifest.js',
 		file_name: String,
 		facade_file: () => undefined

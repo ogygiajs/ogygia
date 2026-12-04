@@ -15,6 +15,9 @@ export interface PageReadCx {
 	readonly program: Program;
 	graph(id: string): GraphInfo;
 	module_ids(): Iterable<string>;
+	/** Does some code of the module reach the output (a rendered length above zero in some chunk)?
+	 *  A module the output dropped (a barrel's re-export nothing uses) runs none of its reads. */
+	rendered(id: string): boolean;
 	/** The seed-shaping plugin's answers (`datashake()`); null when none is listed. */
 	readonly page_reads: Pick<PageReadsSink, 'keys' | 'route' | 'none' | 'why'> | null;
 }
@@ -36,6 +39,10 @@ const clean = (id: string) => id.split('?')[0].split('\\').join('/');
  * Each server region's answer, walking its component's static and dynamic imports breadth first, so
  * the chain a reader is named by is a shortest one. Null without a seed-shaping plugin: every
  * region then looks its page up.
+ *
+ * A module the output dropped reads nothing when its reads were pinned (keys, `page.params`,
+ * `page.route`): they sit in its own code, which never runs. An `'unknown'` module still reads
+ * there, since the page may leave it by a re-export that has no code of its own.
  */
 export function page_read_answers(cx: PageReadCx): PageReadAnswers | null {
 	const page_reads = cx.page_reads;
@@ -53,6 +60,7 @@ export function page_read_answers(cx: PageReadCx): PageReadAnswers | null {
 				return (
 					page_reads.why(c) ?? { why: 'its reads of the page could not be pinned', line: null }
 				);
+			if (!cx.rendered(id)) return null;
 			if (k.size > 0)
 				return {
 					why: `it reads page.data.${[...k].sort().join(', page.data.')}`,

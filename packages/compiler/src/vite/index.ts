@@ -1021,6 +1021,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 
 			renderChunk(code, chunk, _options, meta) {
 				let facades: Map<string, string> | null = null;
+				let rendered: Set<string> | null = null;
 				return compiler_of(session, 'renderChunk').relocate(code, leg_of(this), {
 					chunk_file: chunk.fileName,
 					file_name: (ref) => this.getFileName(ref),
@@ -1033,7 +1034,16 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 						return facades.get(id);
 					},
 					graph: (id) => this.getModuleInfo(id),
-					module_ids: () => this.getModuleIds()
+					module_ids: () => this.getModuleIds(),
+					rendered: (id) => {
+						if (rendered === null) {
+							rendered = new Set();
+							for (const c of Object.values(meta.chunks))
+								for (const [mid, m] of Object.entries(c.modules))
+									if (m.renderedLength > 0) rendered.add(mid);
+						}
+						return rendered.has(id);
+					}
 				});
 			},
 

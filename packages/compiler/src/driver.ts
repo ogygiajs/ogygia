@@ -2003,7 +2003,10 @@ export class Compiler implements CoreApp {
 	relocate(
 		code: string,
 		leg: Pick<BuildLeg, 'server' | 'relocated' | 'late_server_regions' | 'page_reads'>,
-		bundle: Pick<RelocateCx, 'graph' | 'module_ids' | 'chunk_file' | 'file_name' | 'facade_file'>
+		bundle: Pick<
+			RelocateCx,
+			'graph' | 'module_ids' | 'rendered' | 'chunk_file' | 'file_name' | 'facade_file'
+		>
 	): { code: string; map: SourceMap | null } | null {
 		const ctx = this.#ctx;
 		const out = relocate(code, relocations_of(leg.server), leg.relocated, {
@@ -2015,6 +2018,7 @@ export class Compiler implements CoreApp {
 			facade_file: bundle.facade_file,
 			graph: bundle.graph,
 			module_ids: bundle.module_ids,
+			rendered: bundle.rendered,
 			page_reads: ctx.page_reads,
 			note_page_reads: (answers) => {
 				leg.page_reads = answers;
