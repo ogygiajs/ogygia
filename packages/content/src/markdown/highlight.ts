@@ -161,8 +161,7 @@ async function optional<T>(load: () => Promise<T>, name: string, option: string)
 	}
 }
 
-/** A highlighter built at its first fence. */
-export function on_first_use(build: () => HtmlHighlighter): HtmlHighlighter {
+function on_first_use(build: () => HtmlHighlighter): HtmlHighlighter {
 	let built: HtmlHighlighter | null = null;
 	return (code, render) => (built ??= build())(code, render);
 }

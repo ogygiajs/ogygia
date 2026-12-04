@@ -4,7 +4,6 @@ import { refuse_options } from '../src/markdown/options.ts';
 import {
 	configure_highlight,
 	highlight,
-	on_first_use,
 	__heisenbench as highlight_private
 } from '../src/markdown/highlight.ts';
 import { diff_markers, inline_markers } from '../src/markdown/markers.ts';
@@ -16,7 +15,7 @@ import { __heisenbench as markdown_index } from '../src/markdown/index.ts';
 import { __heisenbench as search } from '../src/site/search.ts';
 import type { Heading } from '../src/index.ts';
 
-const { check_twoslash, is_map, language_of, tab_stops } = highlight_private;
+const { check_twoslash, is_map, language_of, on_first_use, tab_stops } = highlight_private;
 
 const SIZE = 200;
 const F = '```';
