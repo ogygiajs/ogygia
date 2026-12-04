@@ -904,8 +904,8 @@ describe('pnpm formal', () => {
 		[
 			'one region',
 			'call',
-			'Narrowed == IF call.r = "r1" THEN call ELSE NoCall',
-			'~(InAppCall /\\ call.r = "r2")'
+			'Narrowed == IF call.r = (CHOOSE x \\in Regions : TRUE) THEN call ELSE NoCall',
+			'~(InAppCall /\\ call.r # (CHOOSE x \\in Regions : TRUE))'
 		],
 		[
 			'first attempts',
@@ -916,8 +916,8 @@ describe('pnpm formal', () => {
 		[
 			'one armed region',
 			'wake',
-			'Narrowed == [q \\in Regions |-> IF q = "r1" THEN wake[q] ELSE "cold"]',
-			'~(InAppCall /\\ r = "r2")'
+			'Narrowed == [q \\in Regions |-> IF q = (CHOOSE x \\in Regions : TRUE) THEN wake[q] ELSE "cold"]',
+			'~(InAppCall /\\ r # (CHOOSE x \\in Regions : TRUE))'
 		]
 	] as const)
 		it(`fails a design that never touches inside app code outside ${what}, by the move, and a model that names an expression narrowed to ${what} as where the design keeps it, by the name`, () => {
