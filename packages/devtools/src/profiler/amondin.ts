@@ -519,7 +519,7 @@ function visit_regions(): Record<string, unknown>[] {
 }
 
 /** The restorer's log (runtime/restore.ts `__og_restore_log`): its late and mismatched hosts. */
-function restores_part(): { restores?: unknown[] } {
+export function restores_part(): { restores?: unknown[] } {
 	const log = restore_log();
 	return log.length ? { restores: log.slice(0, 20) } : {};
 }
