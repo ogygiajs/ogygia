@@ -106,6 +106,25 @@ describe('element rewrites: what goes to render', () => {
 		]);
 	});
 
+	it('an end tag like </desc>, </title> or </mi> with an HTML tag open inside it closes nothing, as in the browser, so the element ends at its own end tag (review 7 H1)', async () => {
+		expect(
+			await ends(
+				'<demo-card><svg><desc><span>1</desc></svg>2</demo-card>3</span></desc></svg></demo-card>4'
+			)
+		).toEqual([
+			'<demo-card><svg><desc><span>1</desc></svg>2</demo-card>3</span></desc></svg></demo-card>'
+		]);
+		expect(
+			await ends('<demo-card><math><mi><b>1</mi></math>2</demo-card>3</b></mi></math></demo-card>4')
+		).toEqual(['<demo-card><math><mi><b>1</mi></math>2</demo-card>3</b></mi></math></demo-card>']);
+	});
+
+	it('a <b> the browser opens again after </p> is the current element for the next heading, so an <h2> does not close the <h1> around it (review 7 H2)', async () => {
+		expect(
+			await ends('<demo-card><h1><p><b>1</p>2<h2>3</h2>4</demo-card>5</h1>6</demo-card>7')
+		).toEqual(['<demo-card><h1><p><b>1</p>2<h2>3</h2>4</demo-card>5</h1>6</demo-card>']);
+	});
+
 	it('an element whose select an <input>, a <select>, an <option> or a </select> closes ends where the browser ends it (review 6 H1)', async () => {
 		const cases: [string, string[]][] = [
 			[

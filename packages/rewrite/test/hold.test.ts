@@ -590,6 +590,36 @@ describe('hold_out of an element the browser closes at the end tag of a formatti
 	});
 });
 
+describe('hold_out where an HTML tag is open inside an svg or math integration point', () => {
+	it('the point’s end tag closes nothing, as in the browser, so the element it holds ends at its own end tag (review 7 H1)', () => {
+		expect(
+			hold_out(
+				'<x-card><math><mi><span><x-panel>1</mi>2</x-panel>3</span></mi></math></x-card>',
+				holds('x-panel'),
+				null
+			)
+		).toEqual({
+			html: '<x-card><math><mi><span><og-held og-i="0"></og-held>3</span></mi></math></x-card>',
+			parts: [{ content: false, html: '<x-panel>1</mi>2</x-panel>' }]
+		});
+	});
+});
+
+describe('hold_out after a heading where the browser opened a <b> again', () => {
+	it('an <h2> inside the reopened <b> keeps the <h1> open, so the </h1> that closes the held element fails it (review 7 H2)', () => {
+		expect(
+			hold_out(
+				'<x-card><h1><p><b>1</p>2<h2>3</h2><x-panel>4</h1>5</x-panel></x-card>',
+				holds('x-panel'),
+				null
+			)
+		).toEqual({
+			code: 'rewrite_held_unclosed',
+			error: 'the <x-panel> it holds has no end tag of its own'
+		});
+	});
+});
+
 describe('hold_out where the browser closes svg for an HTML tag', () => {
 	it('a tag that breaks out of svg nested in a foreignObject closes the svg elements of the held name it left, so the next end tag of that name closes the held one (found by the hold fuzz)', () => {
 		const panel =

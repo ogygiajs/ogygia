@@ -35,7 +35,8 @@ export interface EngineRead {
 }
 
 /** The pieces an input is made of: the tags the select rules, the form pointer, adoption, foster
- *  parenting and foreign content turn on. `#` is a fresh `og-h` number. */
+ *  parenting, foreign content and its integration points (start and end tags), and formatting
+ *  elements the browser opens again after `</p>` turn on. `#` is a fresh `og-h` number. */
 export const ORACLE_PIECES: readonly string[] = [
 	'<select>',
 	'</select>',
@@ -79,19 +80,88 @@ export const ORACLE_PIECES: readonly string[] = [
 	'</svg>',
 	'<svg og-h="#">',
 	'<desc>',
+	'</desc>',
+	'<title>',
+	'</title>',
 	'<foreignObject>',
+	'</foreignObject>',
+	'<g>',
+	'</g>',
 	'<math>',
 	'</math>',
 	'<mi>',
+	'</mi>',
+	'<mo>',
+	'</mo>',
+	'<mn>',
+	'<ms>',
+	'<mtext>',
+	'</mtext>',
+	'<annotation-xml encoding="text/html">',
+	'</annotation-xml>',
+	'<p><b>',
+	'<p><i>',
+	'</i>',
+	'<em>',
+	'</em>',
+	'<h2>',
+	'</h2>',
 	'<x-a>',
 	'</x-a>',
+	'</x-card>'
+];
+
+/** A narrower alphabet for svg and math integration points (desc, title, foreignObject, mi, mo, mn,
+ *  ms, mtext, annotation-xml, as start and end tags), HTML inside them, and formatting elements
+ *  `</p>` cuts and the browser opens again: inputs that need four of these in a row are rare in
+ *  {@link ORACLE_PIECES}. */
+export const ORACLE_POINT_PIECES: readonly string[] = [
+	'<svg>',
+	'</svg>',
+	'<svg og-h="#">',
+	'<math>',
+	'</math>',
+	'<desc>',
+	'</desc>',
+	'<title>',
+	'</title>',
+	'<foreignObject>',
+	'</foreignObject>',
+	'<g>',
+	'<mi>',
+	'</mi>',
+	'<mo>',
+	'</mo>',
+	'<mn>',
+	'</mn>',
+	'<ms>',
+	'</ms>',
+	'<mtext>',
+	'</mtext>',
+	'<annotation-xml encoding="text/html">',
+	'</annotation-xml>',
+	'<span>',
+	'</span>',
+	'<div og-h="#">',
+	'</div>',
+	'<p>',
+	'</p>',
+	'<b>',
+	'</b>',
+	'<i>',
+	'<a>',
+	'<h1>',
+	'<h2>',
+	'</h2>',
+	'<li>',
+	'<x-a>',
 	'</x-card>'
 ];
 
 /** The style that closes every input: raw text in HTML, elements in svg or math. */
 export const ORACLE_TAIL = '<style><x-z og-h="9" og-shadow="k"></style>';
 
-/** Inputs found by hand (#2396 review 6), run before the seeded ones. */
+/** Inputs found by hand (#2396 reviews 6 and 7), run before the seeded ones. */
 export const ORACLE_CORPUS: readonly string[] = [
 	'<p><select><div><svg></select><style><x-z og-h="0" og-shadow="k"></style>',
 	'<select><div><math></select><style><x-z og-h="0" og-shadow="k"></style>',
@@ -110,7 +180,16 @@ export const ORACLE_CORPUS: readonly string[] = [
 	'<x-card og-h="0">A<frame og-h="1">B</x-card>',
 	'<div><form></div><form og-h="1">A</form>',
 	'<x-card og-h="0"><select><select og-h="1"></select></x-card>',
-	'<select><button><selectedcontent></selectedcontent></button><option selected><x-card og-h="0">A</x-card></option></select>'
+	'<select><button><selectedcontent></selectedcontent></button><option selected><x-card og-h="0">A</x-card></option></select>',
+	'<svg><desc><span>1</desc><style><x-z og-h="0" og-shadow="k"></style>',
+	'<svg><title><span>1</title><style><x-z og-h="0" og-shadow="k"></style>',
+	'<math><mi><span>1</mi><style><x-z og-h="0" og-shadow="k"></style>',
+	'<math><annotation-xml encoding="text/html"><span>1</annotation-xml><style><x-z og-h="0" og-shadow="k"></style>',
+	'<x-card og-h="1"><svg><desc><span>A</desc></svg>B</x-card>C</x-card>',
+	'<x-card og-h="1"><svg><title><b>A</title></svg>B</x-card>C<x-b og-h="2"></x-b>',
+	'<svg><foreignObject><p><b>1</p>2</foreignObject><style><x-z og-h="0" og-shadow="k"></style>',
+	'<svg><foreignObject><div><b>1</div>2</foreignObject><style><x-z og-h="0" og-shadow="k"></style>',
+	'<x-card og-h="1"><h1><p><b>A</p>B<h2>C</h2>D</x-card>E</x-card>'
 ];
 
 const sim_env: Readonly<Record<string, string | undefined>> =
