@@ -17,11 +17,30 @@ import { create_highlighter as create_svelte_highlighter } from '@twinkleplop/tw
 
 type PlainContext = Parameters<HighlightConfig['block']>[3];
 
+type TwoslashCode =
+	| 'twoslash_unchecked'
+	| 'twoslash_plain_warning'
+	| 'twoslash_plain_unknown_language'
+	| 'twoslash_plain_missing';
+
+function said(code: TwoslashCode, message: string): string {
+	return `[svelte-dev] ${code}: ${message}`;
+}
+
+class TwoslashError extends Error {
+	readonly code: TwoslashCode;
+
+	constructor(code: TwoslashCode, message: string) {
+		super(said(code, message));
+		this.code = code;
+	}
+}
+
 const PLAIN_CONTEXT: PlainContext = {
 	filename: undefined,
 	unknown_language: (name) =>
-		console.warn(`[svelte-dev] unknown_language: no plain highlighter for ${name}`),
-	warn: (code, message) => console.warn(`[svelte-dev] ${code}: ${message}`)
+		console.warn(said('twoslash_plain_unknown_language', `no plain highlighter for ${name}`)),
+	warn: (code, message) => console.warn(said('twoslash_plain_warning', `${code}: ${message}`))
 };
 
 const TWOSLASH_RE = /(?:^|\s)twoslash(?:\s|$)/;
@@ -98,7 +117,8 @@ export function twoslash_meta(): MetaParser {
 
 function plain_html(plain: HighlightConfig, lang: string, code: string): string {
 	const b = plain.block(without_directives(code), lang, '', PLAIN_CONTEXT);
-	if (b === null) throw new Error(`no highlighter for ${lang}`);
+	if (b === null)
+		throw new TwoslashError('twoslash_plain_missing', `no plain highlighter for ${lang}`);
 	const pre = b.attributes === null ? b.body : `<pre${b.attributes}>${b.body}</pre>`;
 	return `${b.before}${pre}${b.after}`;
 }
@@ -117,7 +137,10 @@ export function twoslash_highlighters(plain: HighlightConfig): Record<string, Ht
 	const fallback = (lang: string) => (error: unknown, code: string) => {
 		const shown = without_directives(code);
 		console.warn(
-			`[svelte-dev] twoslash_unchecked: the ${lang} fence that starts "${shown.split('\n', 1)[0]}" does not type-check here, so it renders without twoslash: ${error instanceof Error ? error.message : String(error)}`
+			said(
+				'twoslash_unchecked',
+				`the ${lang} fence that starts "${shown.split('\n', 1)[0]}" does not type-check here, so it renders without twoslash: ${error instanceof Error ? error.message : String(error)}`
+			)
 		);
 		return plain_html(plain, lang, code);
 	};

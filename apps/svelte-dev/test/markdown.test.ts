@@ -171,7 +171,27 @@ describe('twoslash', () => {
 				own_highlighter()
 			);
 			const said = warn.mock.calls.map((c) => c.join(' '));
-			expect(said.filter((s) => s.includes('the plain highlighter warned here'))).toHaveLength(1);
+			expect(said.filter((s) => s.includes('the plain highlighter warned here'))).toEqual([
+				'[svelte-dev] twoslash_plain_warning: annotation: the plain highlighter warned here'
+			]);
+		} finally {
+			warn.mockRestore();
+		}
+	}, 120_000);
+
+	it('a fence that does not type-check and has no plain highlighter fails with a code', async () => {
+		const plain: HighlightConfig = { block: () => null, inline: () => null };
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		try {
+			const missing = `not-installed-${Math.random().toString(36).slice(2)}`;
+			await expect(
+				twoslashed(
+					'ts',
+					`import { w } from "${missing}";\nw();`,
+					twoslash_highlighters(plain),
+					own_highlighter()
+				)
+			).rejects.toThrow('[svelte-dev] twoslash_plain_missing: no plain highlighter for ts');
 		} finally {
 			warn.mockRestore();
 		}
