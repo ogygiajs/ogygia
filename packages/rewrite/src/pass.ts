@@ -109,7 +109,6 @@ interface Unit {
 	cur: string;
 	record: MarkRecord | null;
 	changed: boolean;
-	/** the page's open elements around it, and whether the page keeps a form (see `Span`) */
 	context: readonly string[];
 	form: boolean;
 }
@@ -122,7 +121,6 @@ interface Target {
 	local: LocalMarks;
 	held: readonly HeldPart[] | null;
 	outer: string | null;
-	/** the page's open elements around it, and whether the page keeps a form (see `Span`) */
 	context: readonly string[];
 	form: boolean;
 }

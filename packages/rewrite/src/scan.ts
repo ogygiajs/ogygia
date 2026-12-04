@@ -274,7 +274,7 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 			if (start !== -1 && elements.contested !== '')
 				refused.push({
 					name: open.name,
-					failed: `the browser may read the page around it differently from ogygia, at ${state.contested_at}: ${elements.contested}`
+					failed: contested_why(state)
 				});
 			else if (start !== -1 && elements.unsure !== '')
 				refused.push({
@@ -301,6 +301,18 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 		if (at.kind === 2) continue;
 		const name = at.name;
 		let kind = 0;
+		if (
+			at.space !== false &&
+			open === null &&
+			elements.contested !== '' &&
+			state.in_body &&
+			custom_name(name) &&
+			test_name(m, name) !== false
+		)
+			refused.push({
+				name,
+				failed: contested_why(state)
+			});
 		if (at.space === false) {
 			if (RAW_TEXT.has(name)) carry_from = raw_from = at.start;
 			if (open === null) {
@@ -343,6 +355,10 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 		if (s.start >= offset) own.push({ ...s, start: s.start - offset, end: s.end - offset });
 		else split ??= { name: s.name, failed: s.failed };
 	return { spans: own, split, safe, frees, refused };
+}
+
+function contested_why(state: ScanState): string {
+	return `the browser may read the page around it differently from ogygia, at ${state.contested_at}: ${state.elements.contested}`;
 }
 
 function opens_at(html: string, from: number, to: number): number {

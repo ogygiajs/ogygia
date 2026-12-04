@@ -678,6 +678,8 @@ export class OpenElements {
 		if (read_in !== 0) {
 			if (name === 'p' || name === 'br') {
 				while (h !== 0 && (flags[h - 1] & (E_HTML | E_HTML_POINT | E_TEXT_POINT)) === 0) h--;
+				if (h !== 0 && (flags[h - 1] & E_HTML) === 0)
+					this.contest(`a </${name}> at an svg or math integration point`);
 				this.#cut(h, -1);
 			} else {
 				const k = Math.max(last(this.#foreign.get(name)), last(this.#camel.get(name)));
