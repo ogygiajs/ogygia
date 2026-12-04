@@ -128,6 +128,16 @@ function slot(node: View, tag: string, alt: string | null): void {
 	if (code !== null) node.append('text', code);
 }
 
+function trim_end(node: View, ctx: PluginContext): void {
+	const tail = node.last_child;
+	if (tail?.type !== 'text') return;
+	const text = ctx.text(tail);
+	const kept = text.trimEnd();
+	if (kept === text) return;
+	tail.remove();
+	if (kept) node.append('text', kept);
+}
+
 /** The plugin for one document, and what it collects. `source` is the text mdsvex parses. */
 export function document_plugin(
 	source: string,
@@ -198,6 +208,7 @@ export function document_plugin(
 						if (m) {
 							explicit = m[1]!;
 							last.remove();
+							trim_end(node, ctx);
 						}
 					}
 					const text = ctx.text(node).trim();
