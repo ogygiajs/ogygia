@@ -97,7 +97,7 @@ function keepable(f: Field, kind: string): boolean {
 	const own = (f.getAttribute('autocomplete') ?? '').trim().toLowerCase();
 	if (SECRET_AUTOFILL.test(own)) return false;
 	const form = f.form;
-	return own === 'on' || !form || !Element.prototype.matches.call(form, '[autocomplete=off i]');
+	return own === 'on' || !form || !Element.prototype.matches.call(form, '[autocomplete="off" i]');
 }
 
 function url_of(value: string | null): URL | null {
