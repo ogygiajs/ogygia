@@ -24,8 +24,8 @@ const scoped = (handoff: string) => (els: readonly RewriteElement[]) =>
 		sheets: [{ key: 'x-card.shadow', css: 'b{color:red}', scope: 'shadow' as const }]
 	}));
 
-async function rendered(k = 1, handoff = ''): Promise<{ head: string; parts: string[] }> {
-	const chunks = streamed(k);
+async function rendered(handoff = ''): Promise<{ head: string; parts: string[] }> {
+	const chunks = streamed();
 	const pass = rewrite_pass([step_of({ match: 'x-', render: scoped(handoff) })], EVENT, {
 		dev: false
 	});
@@ -53,16 +53,16 @@ function browser() {
 	return win;
 }
 
-async function whole(k = 1, handoff = '') {
-	const { head, parts } = await rendered(k, handoff);
+async function whole(handoff = '') {
+	const { head, parts } = await rendered(handoff);
 	const win = browser();
 	win.document.head.innerHTML = head;
 	win.document.body.innerHTML = parts.join('');
 	return { doc: win.document as unknown as Document };
 }
 
-async function chunked(k = 1) {
-	const { head, parts } = await rendered(k);
+async function chunked() {
+	const { head, parts } = await rendered();
 	const win = browser();
 	const doc = win.document as unknown as Document;
 	doc.head.innerHTML = head;
@@ -77,7 +77,7 @@ async function chunked(k = 1) {
 bench(
 	'restore: the whole streamed page at once (the first chunk’s restorer)',
 	({ doc }) => restore(doc),
-	{ setup: () => whole(), scale: (_ctx, k) => whole(k) }
+	{ setup: () => whole() }
 );
 
 bench(
@@ -90,14 +90,11 @@ bench(
 		}
 		return n;
 	},
-	{ setup: () => chunked(), scale: (_ctx, k) => chunked(k) }
+	{ setup: () => chunked() }
 );
 
 bench(
 	'restore: the whole page, every planned host og-handoff="replace" (linear in the hosts)',
 	({ doc }) => restore(doc),
-	{
-		setup: () => whole(1, 'og-handoff="replace" '),
-		scale: (_ctx, k) => whole(k, 'og-handoff="replace" ')
-	}
+	{ setup: () => whole('og-handoff="replace" ') }
 );
