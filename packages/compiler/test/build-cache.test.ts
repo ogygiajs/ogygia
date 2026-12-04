@@ -37,7 +37,7 @@ describe('BuildCache', () => {
 		__set_build_cache_root(tmp());
 		const rename = vi.spyOn(fs, 'renameSync');
 		const cache = new BuildCache<number>('ns');
-		expect(cache.set('k', 7)).toBe(true);
+		expect(cache.set('k', 7)).toBe(path.join(cache.dir()!, 'k.json'));
 		expect(cache.file('k')).toBe(path.join(cache.dir()!, 'k.json'));
 		expect(rename).toHaveBeenCalledTimes(1);
 		const [from, to] = rename.mock.calls[0] as [string, string];
@@ -66,7 +66,7 @@ describe('BuildCache', () => {
 	it('a value it cannot write is not kept, the caller is told, and nothing throws', () => {
 		__set_build_cache_root(tmp());
 		const cache = new BuildCache<bigint>('ns');
-		expect(cache.set('k', 1n)).toBe(false);
+		expect(cache.set('k', 1n)).toBe(null);
 		expect(cache.get('k')).toBe(null);
 	});
 
@@ -77,7 +77,7 @@ describe('BuildCache', () => {
 		const cache = new BuildCache<number>('ns');
 		expect(cache.dir()).toBe(null);
 		expect(cache.file('k')).toBe(null);
-		expect(cache.set('k', 1)).toBe(false);
+		expect(cache.set('k', 1)).toBe(null);
 		expect(cache.get('k')).toBe(null);
 	});
 });

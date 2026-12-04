@@ -71,18 +71,19 @@ export class BuildCache<T = never> {
 		}
 	}
 
-	/** Write `key`'s entry whole (a temp file, then a rename). Returns whether it was written. */
-	set(key: string, value: T): boolean {
+	/** Write `key`'s entry whole (a temp file, then a rename). Returns the path it wrote, or `null`
+	 *  when nothing was written. */
+	set(key: string, value: T): string | null {
 		const f = this.file(key);
-		if (!f) return false;
+		if (!f) return null;
 		try {
 			const tmp = `${f}.${process.pid}.tmp`;
 			fs.writeFileSync(tmp, JSON.stringify(value));
 			fs.renameSync(tmp, f);
-			return true;
+			return f;
 			// oxlint-disable-next-line ogygia/no-silent-failures -- best effort; a failed write is a miss next time, and the caller is told
 		} catch {
-			return false;
+			return null;
 		}
 	}
 }

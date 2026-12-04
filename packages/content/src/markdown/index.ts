@@ -227,8 +227,8 @@ function script_json(value: unknown, all_lt: boolean): string {
 const section_files = new BuildCache<PageSection[]>('sections');
 
 function sections_line(page: string, doc_key: string, sections: PageSection[]): string {
-	const file = section_files.file(doc_key);
-	if (file === null || !section_files.set(doc_key, sections))
+	const file = section_files.set(doc_key, sections);
+	if (file === null)
 		return `export const __ogygia_sections = () => Promise.resolve(${script_json(sections, true)});`;
 	let spec = file;
 	if (isAbsolute(page)) {
