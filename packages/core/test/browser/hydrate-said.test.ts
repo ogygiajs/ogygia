@@ -7,6 +7,7 @@ import { from_b64 } from './b64.ts';
 import type { Component } from 'svelte';
 import { claims } from './_walk.ts';
 import type { RegionMismatchedEvent } from '../../src/contract/runtime-hooks.ts';
+import { OgygiaError } from '../../src/messages/core.ts';
 
 (globalThis as unknown as { __OGYGIA_DEVTOOLS__: boolean }).__OGYGIA_DEVTOOLS__ = true;
 const { link_boot } = await import('../../src/runtime/boot-link.ts');
@@ -150,4 +151,40 @@ test('an island with no server elements is no recovery', () => {
 	document.body.append(region);
 	hydrate_island(region, '/text', claims(1), null, true);
 	expect(region.hasAttribute('data-og-recovered')).toBe(false);
+});
+
+/** A component that reads a page value whose class never downloaded (#2403): every run throws the
+ *  decode's `transportable_class_missing`, whose cause is the failed import of its module. */
+function missing_class(): { mod: Mod; runs: string[]; error: Error } {
+	const runs: string[] = [];
+	const error = new OgygiaError('transportable_class_missing', {
+		tag: 'src/lib/counter-object.svelte.ts#SharedCounter',
+		failure: 'load'
+	});
+	error.cause = new TypeError(
+		'Failed to fetch dynamically imported module: https://app.test/_app/immutable/chunks/a.js'
+	);
+	const mod: Mod = {
+		default: (() => {
+			runs.push('run');
+			throw error;
+		}) as unknown as Component<Record<string, unknown>>
+	};
+	return { mod, runs, error };
+}
+
+test('an island whose render reads a class that never downloaded fails its hydrate and keeps the server HTML as sent (#2403)', () => {
+	const region = document.createElement('ogygia-region');
+	const ssr = '<!--[--><p>server</p><!--]-->';
+	region.innerHTML = ssr;
+	document.body.append(region);
+	const server = region.querySelector('p')!;
+	const { mod, runs, error } = missing_class();
+	expect(() => hydrate_island(region, '/reads-a-missing-class', mod, ssr, true)).toThrow(error);
+	expect(runs, 'no re-render: one would read the same missing class').toHaveLength(1);
+	expect(region.innerHTML).toBe(ssr);
+	expect(server.isConnected).toBe(true);
+	expect(region.hasAttribute('data-og-recovered')).toBe(false);
+	expect(said.filter((s) => s.startsWith('Failed to hydrate'))).toEqual([]);
+	expect(said.filter((s) => s.includes('hydration_discarded'))).toEqual([]);
 });
