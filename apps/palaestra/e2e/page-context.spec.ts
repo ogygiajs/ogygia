@@ -58,7 +58,7 @@ test('build output: each hole’s page.data answer is patched in (a hole that re
 		});
 	expect(maps).toHaveLength(1);
 	const [map] = maps;
-	expect(Object.values(map).some((v) => v !== false)).toBe(true);
+	expect(Object.values(map).some((v) => v === true || Array.isArray(v))).toBe(true);
 	expect(Object.values(map)).toContain(false);
 });
 
