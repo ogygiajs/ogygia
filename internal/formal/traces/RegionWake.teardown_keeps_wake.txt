@@ -19,6 +19,7 @@ It breaks LeftAtRest.
      markup = [r1 |-> "server", r2 |-> "server"]
      run = [r1 |-> "none", r2 |-> "none"]
      rr = [r1 |-> "none", r2 |-> "none"]
+     hooked = [r1 |-> 0, r2 |-> 0]
      mounts = [r1 |-> <<0, 0>>, r2 |-> <<0, 0>>]
      dom = [r1 |-> "out", r2 |-> "out"]
      visit = [r1 |-> 0, r2 |-> 0]

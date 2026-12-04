@@ -19,6 +19,7 @@ It breaks FailureSaid.
      markup = [r1 |-> "server", r2 |-> "server"]
      run = [r1 |-> "none", r2 |-> "none"]
      rr = [r1 |-> "none", r2 |-> "none"]
+     hooked = [r1 |-> 0, r2 |-> 0]
      mounts = [r1 |-> <<0, 0>>, r2 |-> <<0, 0>>]
      dom = [r1 |-> "out", r2 |-> "out"]
      visit = [r1 |-> 0, r2 |-> 0]
@@ -39,6 +40,8 @@ It breaks FailureSaid.
        -> [r1 |-> 1, r2 |-> 0]
      run: [r1 |-> "none", r2 |-> "none"]
        -> [r1 |-> "asking", r2 |-> "none"]
+     hooked: [r1 |-> 0, r2 |-> 0]
+       -> [r1 |-> 1, r2 |-> 0]
 4. Asks.
      run: [r1 |-> "asking", r2 |-> "none"]
        -> [r1 |-> "loading", r2 |-> "none"]
@@ -114,3 +117,5 @@ It breaks FailureSaid.
        -> [r1 |-> FALSE, r2 |-> FALSE]
      rr: [r1 |-> "caught", r2 |-> "none"]
        -> [r1 |-> "none", r2 |-> "none"]
+     hooked: [r1 |-> 1, r2 |-> 0]
+       -> [r1 |-> 0, r2 |-> 0]

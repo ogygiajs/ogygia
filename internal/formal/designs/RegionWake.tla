@@ -39,10 +39,10 @@ Life == INSTANCE Machine_core_region_machines_region_life WITH state <- "detache
 Wake == INSTANCE Machine_core_region_machines_wake WITH state <- "cold", stopped <- FALSE
 
 VARIABLES dom, left, checks, life, visit, wake, run, run_of, late, call, app, app_of, fx, ends,
-          mounts, broke, owed_say, said, rr, renders, markup
+          mounts, broke, owed_say, said, rr, renders, markup, hooked
 
 vars == <<dom, left, checks, life, visit, wake, run, run_of, late, call, app, app_of, fx, ends,
-          mounts, broke, owed_say, said, rr, renders, markup>>
+          mounts, broke, owed_say, said, rr, renders, markup, hooked>>
 
 P == INSTANCE RegionPromise
 
@@ -105,6 +105,18 @@ Init ==
     \* What each region shows: the server's markup, its live island's, or nothing (a boundary took
     \* it, or the island was let go).
     /\ markup = [r \in Regions |-> "server"]
+    \* What each region's plugins were told: its regionMount hooks less its regionUnmount hooks.
+    /\ hooked = [r \in Regions |-> 0]
+
+\* The hooks a step tells (the plugin docs' pairing): regionMount as a wake starts, and its one
+\* regionUnmount as that wake is over (it fails, ends with no island, or its region is torn down).
+Under(w) == w \in {"waking", "awake"}
+Told == hooked' = [r \in Regions |->
+           hooked[r]
+             + (IF wake'[r] = "waking" /\ wake[r] # "waking" THEN 1 ELSE 0)
+             - (IF Under(wake[r]) /\ ~Under(wake'[r])
+                   /\ ~(Bug("failed_keeps_mount") /\ wake'[r] = "failed")
+                THEN 1 ELSE 0)]
 
 \* The app puts r on the page. Detached, a new lifetime starts with the server's markup: connected,
 \* then scheduled, its wake armed. Still in its lifetime (moved out and back before its teardown
@@ -126,6 +138,7 @@ Connects(r) ==
             /\ UNCHANGED <<visit, life, markup>>
     /\ UNCHANGED <<left, checks, run, run_of, late, call, app, app_of, fx, ends, mounts, broke,
                    owed_say, said, rr, renders>>
+    /\ Told
 
 \* The app takes r off the page: its teardown check is queued. (The app takes regions off at most
 \* MaxLeaves times in all, so the work it starts is bounded.)
@@ -141,6 +154,7 @@ Leaves(r) ==
        ELSE UNCHANGED <<run, run_of>>
     /\ UNCHANGED <<life, visit, wake, late, call, app, app_of, fx, ends, mounts, broke, owed_say,
                    said, rr, renders, markup>>
+    /\ Told
 
 \* The app navigates away: every region on the page leaves at once.
 NavigatesAway ==
@@ -152,6 +166,7 @@ NavigatesAway ==
     /\ checks' = [r \in Regions |-> IF dom[r] = "in" THEN checks[r] + 1 ELSE checks[r]]
     /\ UNCHANGED <<life, visit, wake, run, run_of, late, call, app, app_of, fx, ends, mounts, broke,
                    owed_say, said, rr, renders, markup>>
+    /\ Told
 
 \* r's schedule fires, or a visitor touches it: the wake starts, and asks for its code.
 Fires(r) ==
@@ -164,6 +179,7 @@ Fires(r) ==
     /\ run_of' = [run_of EXCEPT ![r] = visit[r]]
     /\ UNCHANGED <<dom, left, checks, life, visit, late, call, app, app_of, fx, ends, mounts, broke,
                    owed_say, said, rr, renders, markup>>
+    /\ Told
 
 \* The app changes a value r's live island reads (at the top of a task; MaxRenders in all): its
 \* render runs again, in a microtask.
@@ -176,6 +192,7 @@ Updates(r) ==
     /\ rr' = [rr EXCEPT ![r] = "queued"]
     /\ UNCHANGED <<dom, left, checks, life, visit, wake, run, run_of, late, call, app, app_of, fx,
                    ends, mounts, broke, owed_say, said, markup>>
+    /\ Told
 
 App ==
     \/ \E r \in Regions : Connects(r)
@@ -229,6 +246,7 @@ Checkpoint ==
            THEN [ends[r] EXCEPT ![visit[r]] = @ + (IF Bug("no_detached_check") THEN checks[r] ELSE 1)]
            ELSE ends[r]]
     /\ UNCHANGED <<dom, left, visit, call, app_of, mounts, broke, renders>>
+    /\ Told
 
 \* r's code is asked for (a microtask after the checkpoint): its load is out. A wake whose region
 \* left before this asks for nothing.
@@ -238,6 +256,7 @@ Asks(r) ==
     /\ run' = [run EXCEPT ![r] = "loading"]
     /\ UNCHANGED <<dom, left, checks, life, visit, wake, run_of, late, call, app, app_of, fx, ends,
                    mounts, broke, owed_say, said, rr, renders, markup>>
+    /\ Told
 
 \* r's code lands (a task), for its lifetime: the module's own code starts to run.
 Lands(r) ==
@@ -246,6 +265,7 @@ Lands(r) ==
     /\ call' = Called("module", r, run_of[r], 1)
     /\ UNCHANGED <<dom, left, checks, life, visit, wake, run, run_of, late, app, app_of, fx, ends,
                    mounts, broke, owed_say, said, rr, renders, markup>>
+    /\ Told
 
 \* A load an ended lifetime left lands (a task): its module's code runs all the same.
 LandsLate(r, v) ==
@@ -255,6 +275,7 @@ LandsLate(r, v) ==
     /\ call' = Called("module", r, v, 0)
     /\ UNCHANGED <<dom, left, checks, life, visit, wake, run, run_of, app, app_of, fx, ends, mounts,
                    broke, owed_say, said, rr, renders, markup>>
+    /\ Told
 
 \* The module's code returns, or throws (a broken module). Its lifetime's own load is answered in a
 \* microtask (`Takes`); a STALE one's answer mounts nothing, and what it threw is said.
@@ -277,6 +298,7 @@ Evaluated(r, ok) ==
             /\ UNCHANGED <<run_of, owed_say>>
     /\ UNCHANGED <<dom, left, checks, life, visit, wake, late, app, app_of, fx, ends, mounts, said,
                    rr, renders, markup>>
+    /\ Told
 
 \* The module's answer is taken (a microtask): one that loaded waits for its turn; a broken one
 \* fails the wake, said.
@@ -296,6 +318,7 @@ Takes(r) ==
                     /\ said' = [said EXCEPT ![r][run_of[r]] = "wake"]
     /\ UNCHANGED <<dom, left, checks, life, visit, late, call, app, app_of, fx, ends, mounts, broke,
                    owed_say, rr, renders, markup>>
+    /\ Told
 
 \* The drain gives r its turn (a task): its component's code starts to run.
 GetsTurn(r) ==
@@ -305,6 +328,7 @@ GetsTurn(r) ==
     /\ call' = Called("mount", r, run_of[r], 1)
     /\ UNCHANGED <<dom, left, checks, life, visit, wake, run_of, late, app, app_of, fx, ends, mounts,
                    broke, owed_say, said, rr, renders, markup>>
+    /\ Told
 
 \* r's component's code returns or throws. An attempt that throws is run again, up to the third,
 \* which starts from an empty region (Svelte's client render). Returned with r on the page, the
@@ -332,6 +356,7 @@ Mounts(r, ok) ==
             /\ broke' = IF ok THEN broke ELSE [broke EXCEPT ![r][run_of[r]] = TRUE]
     /\ UNCHANGED <<dom, left, checks, life, visit, wake, run_of, late, ends, mounts, owed_say, said,
                    rr, renders>>
+    /\ Told
 
 \* Its effects run (a microtask, before the checkpoint): app code again.
 EffectsRun(r) ==
@@ -342,6 +367,7 @@ EffectsRun(r) ==
     /\ call' = Called("effects", r, app_of[r], 1)
     /\ UNCHANGED <<dom, left, checks, life, visit, wake, run, run_of, late, app, app_of, ends, broke,
                    owed_say, said, rr, renders, markup>>
+    /\ Told
 
 \* Its effects return, or throw: the region's boundary takes the throw (the island's markup goes),
 \* and the wake, once it settles, fails.
@@ -356,6 +382,7 @@ EffectsReturn(r, ok) ==
     /\ markup' = IF ok THEN markup ELSE [markup EXCEPT ![r] = "gone"]
     /\ UNCHANGED <<dom, left, checks, life, visit, wake, run_of, late, app, app_of, fx, ends,
                    mounts, owed_say, said, rr, renders>>
+    /\ Told
 
 \* The wake settles (a microtask, once its effects ran): awake with the island live; cold with
 \* nothing mounted, or failed, said. Failed by its effects, its island is taken down.
@@ -384,6 +411,7 @@ Settles(r) ==
                         ELSE [app EXCEPT ![r] = FALSE]
     /\ UNCHANGED <<dom, left, checks, life, visit, late, call, app_of, fx, ends, mounts, broke,
                    owed_say, rr, renders, markup>>
+    /\ Told
 
 \* A failure of a STALE run's code is said (a microtask).
 Says(r, v) ==
@@ -393,6 +421,7 @@ Says(r, v) ==
     /\ said' = [said EXCEPT ![r][v] = "wake"]
     /\ UNCHANGED <<dom, left, checks, life, visit, wake, run, run_of, late, call, app, app_of, fx,
                    ends, mounts, broke, rr, renders, markup>>
+    /\ Told
 
 \* r's live island renders again (a microtask): app code.
 Renders(r) ==
@@ -402,6 +431,7 @@ Renders(r) ==
     /\ call' = Called("render", r, app_of[r], 1)
     /\ UNCHANGED <<dom, left, checks, life, visit, wake, run, run_of, late, app, app_of, fx, ends,
                    mounts, broke, owed_say, said, renders, markup>>
+    /\ Told
 
 \* The render returns, or throws: the region's boundary takes the throw (the island's markup goes)
 \* and hands it on in a microtask.
@@ -416,6 +446,7 @@ Rendered(r, ok) ==
             /\ markup' = [markup EXCEPT ![r] = "gone"]
     /\ UNCHANGED <<dom, left, checks, life, visit, wake, run, run_of, late, app, app_of, fx, ends,
                    mounts, owed_say, said, renders>>
+    /\ Told
 
 \* The boundary hands the render's throw on (a microtask, after the checkpoint): said once, the
 \* island taken down, its wake failed.
@@ -430,6 +461,7 @@ Caught(r) ==
        ELSE UNCHANGED <<wake, app>>
     /\ UNCHANGED <<dom, left, checks, life, visit, run, run_of, late, call, app_of, fx, ends,
                    mounts, broke, owed_say, renders, markup>>
+    /\ Told
 
 \* What each region is owed: its teardown checks run, a load it started lands, app code the
 \* runtime called in it returns, and every microtask queued for it runs.
@@ -477,5 +509,6 @@ FailedKeepsMarkup == \A r \in Regions :
     visit[r] > 0 =>
        P!FailedKeepsMarkup(wake[r] = "failed" /\ mounts[r][visit[r]] = 0, Quiet,
                            markup[r] = "server")
+MountsPaired == \A r \in Regions : P!MountsPaired(Under(wake[r]), hooked[r])
 WakeSettles == \A r \in Regions : ~P!WakeSettles(wake[r] = "waking") ~> P!WakeSettles(wake[r] = "waking")
 ====

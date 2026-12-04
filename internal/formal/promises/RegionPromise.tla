@@ -53,6 +53,11 @@ FailedKeepsMarkup(failed_before_live, settled, shows_server) ==
 \* left the page wakes nothing." An island is made live only while its region is on the page.
 MountsOnPage(made_live, on_page) == made_live => on_page
 
+\* The plugin docs (18-core/05-client): "`regionMount` is told as a region's wake starts ..., and
+\* every `regionMount` gets exactly one `regionUnmount`": a wake failed, ended with no island, or torn
+\* down. While a wake is under way (waking or awake) one mount is owed its unmount; else none.
+MountsPaired(under_way, owed) == owed = IF under_way THEN 1 ELSE 0
+
 \* AGENTS.md: "A wait never hangs." region-wake.md: waking ends in awake, failed or cold: a wake
 \* settles.
 WakeSettles(waking) == ~waking

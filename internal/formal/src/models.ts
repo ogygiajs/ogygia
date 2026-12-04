@@ -661,7 +661,8 @@ export const MODELS: readonly Model[] = [
 			'LeftAtRest',
 			'FailureSaid',
 			'FailedHoldsNothing',
-			'FailedKeepsMarkup'
+			'FailedKeepsMarkup',
+			'MountsPaired'
 		],
 		properties: ['MountsOnPage'],
 		liveness: ['WakeSettles'],
@@ -757,6 +758,11 @@ export const MODELS: readonly Model[] = [
 				name: 'failed_hydrate_wipes',
 				breaks: 'FailedKeepsMarkup',
 				what: "a component that throws on all three attempts leaves the region empty, as Svelte's client render cleared it, instead of the server markup a held click is replayed onto"
+			},
+			{
+				name: 'failed_keeps_mount',
+				breaks: 'MountsPaired',
+				what: 'a wake that fails, or a later render that throws, tells regionFailed and never the regionUnmount its regionMount is owed, so a plugin pairing them keeps the region for ever'
 			},
 			{
 				name: 'lost_turn',

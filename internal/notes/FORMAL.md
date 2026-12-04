@@ -490,11 +490,15 @@ fails on main, run and noted, in its own commit, then the fix. If the fix is lar
   changes a value the island reads (at the top of a task) and its render runs again, as app code: a
   throw there is taken by the region's boundary, said as `region_rerender_failed`, and the island is
   taken down, its wake failed (#2376). A lifetime that failed before its island went live shows
-  the server's markup (`FailedKeepsMarkup`). The hooks and events a woken or departed region tells
-  (`regionMount`, `regionHydrated`, `ogygia:hydrated`, `data-hydrated`, `regionUnmount`) are
-  steps of the design the rig counts per lifetime (above), not variables of it: counters per lifetime nearly doubled
-  its states (201159 to 363538) and its run (29 s to 68 s), so they have no property or planted
-  bug of their own; the rig is held to them by code plants (the PR lists them). It does not say
+  the server's markup (`FailedKeepsMarkup`). Every `regionMount` gets exactly one
+  `regionUnmount` (`MountsPaired`, from the plugin docs' hook table): the design keeps one number
+  per region (`hooked`, mounts told less unmounts told), which each step moves as its wake starts
+  or is over, so in the design it is a function of `wake` and adds no state; the planted bug
+  `failed_keeps_mount` drops the unmount of a wake that fails. The other hooks and events a woken
+  region tells (`regionHydrated`, `ogygia:hydrated`, `data-hydrated`) are steps of the design the
+  rig counts per lifetime (above), not variables of it: counters per lifetime nearly doubled its
+  states (201159 to 363538) and its run (29 s to 68 s), so they have no property or planted bug of
+  their own; the rig is held to them by code plants (the PR lists them). It does not say
   yet: `offline` and `retrying` (a download
   that fails and is tried again), `wake="visible"` and the other schedules (one "fires" stands for
   each; every schedule arms the same capture, so none walks without it), held clicks and their

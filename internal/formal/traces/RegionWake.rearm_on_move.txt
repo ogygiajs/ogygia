@@ -19,6 +19,7 @@ It breaks WakesOnce.
      markup = [r1 |-> "server", r2 |-> "server"]
      run = [r1 |-> "none", r2 |-> "none"]
      rr = [r1 |-> "none", r2 |-> "none"]
+     hooked = [r1 |-> 0, r2 |-> 0]
      mounts = [r1 |-> <<0, 0>>, r2 |-> <<0, 0>>]
      dom = [r1 |-> "out", r2 |-> "out"]
      visit = [r1 |-> 0, r2 |-> 0]
@@ -39,6 +40,8 @@ It breaks WakesOnce.
        -> [r1 |-> 1, r2 |-> 0]
      run: [r1 |-> "none", r2 |-> "none"]
        -> [r1 |-> "asking", r2 |-> "none"]
+     hooked: [r1 |-> 0, r2 |-> 0]
+       -> [r1 |-> 1, r2 |-> 0]
 4. Asks.
      run: [r1 |-> "asking", r2 |-> "none"]
        -> [r1 |-> "loading", r2 |-> "none"]
@@ -108,6 +111,8 @@ It breaks WakesOnce.
 16. Connects.
      wake: [r1 |-> "awake", r2 |-> "cold"]
        -> [r1 |-> "armed", r2 |-> "cold"]
+     hooked: [r1 |-> 1, r2 |-> 0]
+       -> [r1 |-> 0, r2 |-> 0]
      dom: [r1 |-> "out", r2 |-> "out"]
        -> [r1 |-> "in", r2 |-> "out"]
 17. Fires.
@@ -117,6 +122,8 @@ It breaks WakesOnce.
        -> [r1 |-> 1, r2 |-> 0]
      run: [r1 |-> "none", r2 |-> "none"]
        -> [r1 |-> "asking", r2 |-> "none"]
+     hooked: [r1 |-> 0, r2 |-> 0]
+       -> [r1 |-> 1, r2 |-> 0]
 18. Rendered.
      call: [r |-> "r1", kind |-> "render", v |-> 1, n |-> 1]
        -> [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
