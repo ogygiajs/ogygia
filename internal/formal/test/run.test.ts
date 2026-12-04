@@ -501,7 +501,7 @@ describe('pnpm formal', () => {
 		);
 		assert.match(
 			out.failures[0] ?? '',
-			/^RegionWake: inside app code the design calls, the app cannot (leave|put back|touch|navigate away) where the docs let it \(AppMay_\w+\)/
+			/^RegionWake: the app cannot (leave|put back|touch|navigate away) exactly where the docs let it \(AppMay_\w+\)/
 		);
 	});
 
@@ -514,7 +514,7 @@ describe('pnpm formal', () => {
 		);
 		assert.match(
 			out.failures[0] ?? '',
-			/^RegionWake: inside app code the design calls, the app cannot throw where the docs let it \(AppMay_throw\)/
+			/^RegionWake: the app cannot throw exactly where the docs let it \(AppMay_throw\)/
 		);
 	});
 
@@ -620,7 +620,7 @@ describe('pnpm formal', () => {
 		assert.ok(
 			check_models([wake], no_leave_while_waking).failures.some((f) =>
 				f.startsWith(
-					'RegionWake: inside app code the design calls, the app cannot leave where the docs let it (AppMay_leave)'
+					'RegionWake: the app cannot leave exactly where the docs let it (AppMay_leave)'
 				)
 			)
 		);
@@ -689,7 +689,7 @@ describe('pnpm formal', () => {
 			assert.ok(
 				out.failures.some((f) =>
 					f.startsWith(
-						`RegionWake: app_calls limits ${move.replace('_', ' ')} where the design's own app step can still ${move.replace('_', ' ')} (LimitOnlyWhereSpent_${move})`
+						`RegionWake: the app cannot ${move.replace('_', ' ')} exactly where the docs let it (AppMay_${move})`
 					)
 				),
 				out.failures.join('\n')
@@ -715,7 +715,7 @@ describe('pnpm formal', () => {
 			assert.ok(
 				out.failures.some((f) =>
 					f.startsWith(
-						`RegionWake: inside app code the design calls, the app cannot ${move} where the docs let it (AppMay_${move.replace(' ', '_')})`
+						`RegionWake: the app cannot ${move} exactly where the docs let it (AppMay_${move.replace(' ', '_')})`
 					)
 				),
 				out.failures.join('\n')
@@ -776,7 +776,7 @@ describe('pnpm formal', () => {
 		assert.ok(
 			out.failures.some((f) =>
 				f.startsWith(
-					'RegionWake: inside app code the design calls, the app cannot leave where the docs let it (AppMay_leave)'
+					'RegionWake: the app cannot leave exactly where the docs let it (AppMay_leave)'
 				)
 			),
 			out.failures.join('\n')

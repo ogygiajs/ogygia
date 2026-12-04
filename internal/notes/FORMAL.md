@@ -122,13 +122,19 @@ the traces it wrote differ from the ones committed (run `pnpm formal` and commit
    only for first attempts, once let a design take a touch away from the rest). `limits`, by move, is the bound the model's sizes put on it (one
    leave in all), and `sizes` names the variables those sizes bound (`left`, `visit`, `life`,
    `renders` in `RegionWake`). The run checks:
-   - in every state inside, wherever a move can start, a step of the design has its effect while
-     the same app code still runs (`AppMay_<move>`,
-     `ENABLED <<Next /\ effect /\ AppRunning' = AppRunning>>_vars`), and a throw and a return each
-     have theirs: a design that narrows what the app may do in its own code (an `AppActs` false
-     inside a mount, a `Fires` never taken inside app code, a component that can never throw)
-     fails by the move's name, and a throw or a return, always possible, never stands in for a
-     move;
+   - in every state where the app acts (inside app code, where any step of the app can be taken,
+     or where nothing is busy), wherever a move can start, the app's own step takes it, with its
+     effect and while the same app code still runs, exactly where the model's limit holds
+     (`AppMay_<move>`, `AppWhen(r) <=> ENABLED <<App /\ effect /\ AppRunning' = AppRunning>>_vars`),
+     and inside app code a throw and a return each have theirs. One rule for both sides: a design
+     that narrows what the app may do, in its own code or at the top of a task (an `AppActs` false
+     inside a mount, a `Fires` never taken inside app code, a leave refused while its region wakes,
+     a navigation only inside app code, a component that can never throw), fails by the move's
+     name; a limit of sizes alone that refuses more than a spent size (a leave in a region's last
+     lifetime, a put-back into a lifetime that has not ended) fails by the move too; and a throw or
+     a return, always possible, never stands in for a move. `life` is among `RegionWake`'s sizes
+     because a put-back spends a visit only when it starts a new lifetime; this rule keeps a limit
+     that reads it to exactly that;
    - each kind of app code `APP_CODE` lists is reached (`NeverInAppCode_<kind>`,
      `~(AppInside /\ AppKind = k)`, must fail), and each move can start somewhere inside each kind
      (`AppMayReach_<move>_<kind>`, must fail): a design that never calls some app code, or a limit
@@ -140,14 +146,7 @@ the traces it wrote differ from the ones committed (run `pnpm formal` and commit
      size that is no variable or is the app code running, and a model that calls app code
      `APP_CODE` lists nothing for (or the other way round) are refused by name. A definition's
      body runs to the next definition or module-level unit, so one written from the start of a
-     line is read all the same;
-   - in every state, a limit refuses a move only where the design's own app step cannot take it
-     either (`LimitOnlyWhereSpent_<move>`,
-     `\A r : from(r) /\ ~limit(r) => ~ENABLED <<App /\ effect>>_vars`): a limit of sizes alone
-     that refuses more than a spent size (a leave in a region's last lifetime, a put-back into a
-     lifetime that has not ended) fails by the move. `life` is among `RegionWake`'s sizes because
-     a put-back spends a visit only when it starts a new lifetime; this check keeps a limit that
-     reads it to exactly that.
+     line is read all the same.
 
 A design that needs a machine's states and steps reads its generated module: set `over` to the
 module's name and the design gets `States`, `Initial` and `Steps(s)` from it. The waits design
@@ -191,7 +190,8 @@ fails by `WhatStartedEnds` with Scope's own liveness taken away; a queue whose d
 never fires fails although every holder releases; two owed passing work back and forth for ever
 fail `OnlyTheAppStartsWork`; a `Busy` copied from the guards of what is owed fails, by name where
 a planted bug shows the stuck state it hides; a design whose `Fires`, `Leaves`, `Connects` or
-`NavigatesAway` is never taken inside app code (a throw or a return still is), a leave inside app
+`NavigatesAway` is never taken inside app code (a throw or a return still is), a leave refused
+outside app code while its region wakes, a navigation taken only inside app code, a leave inside app
 code that takes every region off, a move the run gives no effect, a limit that never holds or is
 narrowed away from one kind of app code, a limit of sizes alone that refuses where the design's
 own app step can still move, a limit through a definition written from the start of a line, and a design that never runs one kind of app code each
