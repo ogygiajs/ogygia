@@ -98,10 +98,12 @@ export function restore_with(
 		() => new Map()
 	);
 	// (a DOM without `CSS.escape` — jsdom — gets a quote-safe escape for the attribute selectors)
-	const esc = (s: string) =>
-		typeof CSS !== 'undefined' && CSS.escape
-			? CSS.escape(s)
-			: s.split('\\').join('\\\\').split('"').join('\\"');
+	const named = (s: string) =>
+		`[data-og-head="${
+			typeof CSS !== 'undefined' && CSS.escape
+				? CSS.escape(s)
+				: s.split('\\').join('\\\\').split('"').join('\\"')
+		}"]`;
 	// A constructed sheet can only be adopted by a root in the document that made it: a root made in
 	// an answer's inert fragment (or an incoming page's parsed document) adopts once its host is in
 	// the page — `restore_adopt()`, called right after the insertion, in the same task.
@@ -167,12 +169,12 @@ export function restore_with(
 
 	// 0. head assets an answer carries (`data-og-head`): into the page's head once per key
 	const from: ParentNode | null = root === page ? page.body : (root as ParentNode);
-	const into = root !== page && root === doc ? doc.head : head;
-	if (from && into && 'querySelectorAll' in from) {
+	const into = root === doc ? doc.head : head;
+	if (from && 'querySelectorAll' in from) {
 		for (const el of Array.from(from.querySelectorAll('[data-og-head],style[data-og-stand-ins]'))) {
 			if (el.parentNode === into) continue;
 			const key = el.getAttribute('data-og-head');
-			const sel = key === null ? 'style[data-og-stand-ins]' : `[data-og-head="${esc(key)}"]`;
+			const sel = key === null ? 'style[data-og-stand-ins]' : named(key);
 			if (into.querySelector(sel)) el.remove();
 			else into.appendChild(el);
 		}
@@ -183,8 +185,7 @@ export function restore_with(
 	): { sheet: CSSStyleSheet | null; css: string; media: string | null } | null => {
 		const have = sheets.get(key);
 		if (have) return have;
-		const named = `[data-og-head="${esc(key)}"]`;
-		const sel = `template${named},style${named}`;
+		const sel = `template${named(key)},style${named(key)}`;
 		// (an incoming page carries its sheets in its own head until the swap)
 		const tpl = ((doc !== page && doc.head?.querySelector(sel)) ||
 			head.querySelector(sel) ||
