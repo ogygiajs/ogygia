@@ -379,23 +379,21 @@ function wrap(b: HighlightedBlock, wrapper: string | false): HighlightedBlock {
 	return { ...b, before: `<div class="${wrapper}">${b.before}`, after: `${b.after}</div>` };
 }
 
-function untitled(raw: string): string {
-	return fence_meta(`x ${raw}`)
-		.parts.filter((p) => !(p.startsWith('[') || p.startsWith('title=')))
-		.join(' ');
-}
+type FenceMeta = ReturnType<typeof fence_meta>;
 
 const UNMARKED_PARTS: ReadonlySet<string> = new Set(['twoslash', 'eval', ':no-line-numbers']);
 const TITLE_PART_RE = /^(?:\[|title=|caption=|src=)/;
 
-function meta_markers(cfg: ResolvedHighlight, meta: string): string[] {
-	const read = fence_meta(`x ${meta}`);
-	const props = new Set(read.props.map(([k]) => k));
-	const found = read.parts.filter(
-		(p) => !UNMARKED_PARTS.has(p) && !TITLE_PART_RE.test(p) && !props.has(p.split('=')[0]!)
+function meta_markers(
+	cfg: ResolvedHighlight,
+	parts: readonly string[],
+	props: FenceMeta['props']
+): string[] {
+	const keys = new Set(props.map(([k]) => k));
+	const found = parts.filter(
+		(p) => !UNMARKED_PARTS.has(p) && !TITLE_PART_RE.test(p) && !keys.has(p.split('=')[0]!)
 	);
-	if (cfg.highlight.line_numbers && !read.parts.includes(':no-line-numbers'))
-		found.push('line numbers');
+	if (cfg.highlight.line_numbers && !parts.includes(':no-line-numbers')) found.push('line numbers');
 	return found;
 }
 
@@ -403,6 +401,7 @@ function one_variant(
 	inner: MarkingHighlighter,
 	cfg: ResolvedHighlight,
 	fence: Fence,
+	titled: boolean,
 	ctx: Context
 ): HighlightedBlock | null {
 	const marked = take_marks({
@@ -411,8 +410,11 @@ function one_variant(
 	});
 	const block = (meta: string): HighlightedBlock | null =>
 		inner.marked(marked.source, fence.lang, meta, ctx, marked.overlays);
-	const meta = typeof fence.meta.file === 'string' ? untitled(fence.raw_meta) : fence.raw_meta;
-	const parts = fence_meta(`x ${meta}`).parts;
+	const read = fence_meta(`x ${fence.raw_meta}`);
+	const parts = titled
+		? read.parts.filter((p) => !(p.startsWith('[') || p.startsWith('title=')))
+		: read.parts;
+	const meta = titled ? parts.join(' ') : fence.raw_meta;
 	if (!parts.includes('twoslash')) return block(meta);
 	const plain_meta = parts.filter((p) => p !== 'twoslash').join(' ');
 	if (!inner.checks(fence.lang)) {
@@ -424,7 +426,7 @@ function one_variant(
 		);
 		return block(plain_meta);
 	}
-	const markers = meta_markers(cfg, meta);
+	const markers = meta_markers(cfg, parts, read.props);
 	if (marked.overlays.length) markers.push('+++ / --- marks');
 	let plain: HighlightedBlock | null = null;
 	if (!markers.length && cfg.highlight.annotations !== false && marked.source.includes('[!')) {
@@ -453,7 +455,7 @@ function render_fence(
 	const file = typeof fence.meta.file === 'string' ? fence.meta.file : null;
 	const claimed = pipe.variants.length ? run_variants(pipe.variants, fence) : null;
 	if (!claimed || claimed.variants.length < 2) {
-		const b = one_variant(inner, cfg, fence, ctx);
+		const b = one_variant(inner, cfg, fence, file !== null, ctx);
 		if (b === null || b.attributes === null) return b === null ? null : wrap(b, cfg.wrapperClass);
 		const own = escape_braces(
 			`${String(attr('data-lang', lang || null))}${String(attr('id', id))}${String(attr('data-file', file))}`
@@ -463,7 +465,7 @@ function render_fence(
 	const pref = claimed.by.pref;
 	const panels = claimed.variants
 		.map((v) => {
-			const b = one_variant(inner, cfg, v.fence, ctx);
+			const b = one_variant(inner, cfg, v.fence, typeof v.fence.meta.file === 'string', ctx);
 			const body =
 				b === null
 					? html`<pre><code>${v.fence.source}</code></pre>`
