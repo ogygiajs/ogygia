@@ -11769,6 +11769,26 @@
 			"reason": "a dynamic import of an optional twoslash package, once per highlighter config; Heisenbench refuses the import's fs.realpathSync inside its measuring window"
 		},
 		{
+			"id": "packages/content/src/markdown/highlight.ts > first_cause",
+			"reason": "walks a load error's cause chain (live Error objects, not replayable), at most 16 steps, only when an optional twoslash package fails to load; the twoslash load tests run it"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > not_installed",
+			"reason": "reads one live Error's code and message (not replayable), only when an optional twoslash package fails to load; the twoslash missing and load tests run it"
+		},
+		{
+			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > fence_key",
+			"reason": "the preprocessor's fence key, built once and kept in its closure (hidden state); its work is fence_config_key"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_twoslash_load_failed > text",
+			"reason": "an error's wording, built once when an installed twoslash package fails to load; proven in packages/content/test/twoslash-load.test.ts"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_twoslash_load_failed > details",
+			"reason": "an error's long wording, read only by the message page and the CLI's explain; constant text"
+		},
+		{
 			"id": "packages/content/src/markdown/highlight.ts > render_code > map:0~466904",
 			"reason": "waits on each variant generator's ready(); the default pipeline has none, and a generator is a closure (not cloneable); the snippet variant tests run it"
 		},
@@ -11949,11 +11969,11 @@
 			"reason": "a dynamic import of mdsvex/math, once per preprocessor with math on; Heisenbench refuses an import inside its measuring window; the math tests run it"
 		},
 		{
-			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > group > markup > compile_inputs:0~6cd345 > flatMap:0~638b69",
+			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > group > markup > compile_inputs:0~b05fc2 > flatMap:0~638b69",
 			"reason": "the parse plugins of each markdown extension, once per page compile; an extension is a plugin object of closures (not cloneable); the markdown extension tests run it"
 		},
 		{
-			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > group > markup > compile_inputs:0~6cd345 > frontmatter > parse",
+			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > group > markup > compile_inputs:0~b05fc2 > frontmatter > parse",
 			"reason": "the frontmatter reader mdsvex calls once per page that has frontmatter, inside its session (not replayable); its work is parse_yaml, which the frontmatter tests run"
 		},
 		{
