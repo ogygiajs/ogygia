@@ -90,6 +90,7 @@ function data_text(src: string): string {
  */
 export async function build_docs(ol: Outline, only?: Collection[]): Promise<SearchDoc[]> {
 	const docs: SearchDoc[] = [];
+	const { split_sections } = await import('./search-sections.ts');
 	const addrs = is_dimensioned(ol) ? await ol.canonicalAddresses() : await ol.addresses();
 	for (const slug of addrs) {
 		const hit = await ol.resolve(slug);
@@ -101,7 +102,6 @@ export async function build_docs(ol: Outline, only?: Collection[]): Promise<Sear
 		const title = typeof data.title === 'string' ? data.title : slug;
 
 		if (entry.source) {
-			const { split_sections } = await import('./search-sections.ts');
 			const chunks = await split_sections(entry);
 			const by_key = new Map<string, SearchDoc>();
 			for (const c of chunks) {
