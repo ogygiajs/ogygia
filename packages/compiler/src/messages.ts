@@ -1225,18 +1225,23 @@ export const BUILD_REPORTS = {
 			\`OGYGIA_PROFILE=1\` to list every chain. A region you expected to read nothing usually
 			imports a shared module that reads the page. Read only the keys you need there, or move
 			the read out of the module the region imports, and the region stops looking its page up.
+
+			A region counted as reading nothing that reads its page anyway renders without its page's
+			data. A rules build catches that: build with \`OGYGIA_RULES=1\`, render the region, and
+			the server says \`rule_hole_page_read_unpredicted\` with the region it was.
 		`
 	},
-	page_reads_by_import: {
+	page_reads_unshaken: {
 		text: (a: { regions: number }): string =>
-			`page lookups: no seed-shaping plugin is listed, so each of ${a.regions} server region${a.regions === 1 ? '' : 's'} reads its page when its tree imports $app/state or $app/stores, whatever it takes from them`,
+			`page lookups: no seed-shaping plugin is listed, so each request for one of ${a.regions} server region${a.regions === 1 ? '' : 's'} looks its page up`,
 		details: (): string => prose`
 			A region rendered in its own request looks its page up first when its code may read
-			\`page.data\`, \`page.params\` or \`page.route\`. Without a seed-shaping plugin, the build
-			cannot see what a module takes from Kit's page modules, so any module that imports
-			\`$app/state\` or \`$app/stores\` counts as a reader, even one that only reads
-			\`navigating\`. List \`datashake()\` beside \`ogygia()\` and the build reads each module
-			for what it takes. Said once per build.
+			\`page.data\`, \`page.params\` or \`page.route\`: one more run of the page's server
+			\`load\` functions per request. Without a seed-shaping plugin the build does not read what
+			each module takes from the page, so it cannot tell which regions read nothing, and every
+			one looks its page up. List \`datashake()\` beside \`ogygia()\` and the build reads each
+			module for what it takes, then reports which regions still read their page and why.
+			Said once per build.
 		`
 	},
 	page_reads_kit_unresolved: {

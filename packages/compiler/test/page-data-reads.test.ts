@@ -28,8 +28,7 @@ const value_of = (code: string): unknown => code_fn(`return ${code};`)();
 function compiler_with(
 	holes: Record<string, string>,
 	reads: Record<string, Set<string> | 'unknown'> | null,
-	routed: ReadonlySet<string> = new Set(),
-	takes_none: ReadonlySet<string> = new Set()
+	routed: ReadonlySet<string> = new Set()
 ) {
 	const program = new Program({ forms: true, router: true });
 	for (const [iid, component] of Object.entries(holes)) {
@@ -41,7 +40,6 @@ function compiler_with(
 		module() {},
 		keys: (id: string) => reads[id] ?? null,
 		route: (id: string) => routed.has(id),
-		none: (id: string) => takes_none.has(id),
 		why: (id: string) =>
 			reads[id] === 'unknown' ? { why: '`page.data` is spread', line: 7 } : null
 	};
@@ -192,11 +190,11 @@ describe('the page-data reads relocation', () => {
 		expect(value_of(PLACEHOLDER)).toBeNull();
 	});
 
-	test("without a seed-shaping plugin, a region whose tree never imports Kit's page modules reads nothing", () => {
+	test('without a seed-shaping plugin it is unknown: null, so every hole looks up', () => {
 		const c = compiler_with({ bbbbbbbbbbbb: '/app/Footer.svelte' }, null);
-		expect(value_of(c.relocate(PLACEHOLDER, server_leg(), bundle)!.code)).toEqual({
-			bbbbbbbbbbbb: false
-		});
+		const leg = server_leg();
+		expect(value_of(c.relocate(PLACEHOLDER, leg, bundle)!.code)).toBeNull();
+		expect(leg.page_reads).toBeNull();
 	});
 
 	test('a chunk without the placeholder is left alone', () => {
@@ -236,7 +234,7 @@ describe('the page-data relocation: a page reader seed shaping could not read', 
 	});
 
 	test("with Kit's page modules unresolved, every region looks its page up", () => {
-		const c = compiler_with({ aaaaaaaaaaaa: '/app/Hole.svelte' }, null);
+		const c = compiler_with({ aaaaaaaaaaaa: '/app/Hole.svelte' }, {});
 		const leg = { ...server_leg(), kit: null };
 		expect(value_of(c.relocate(PLACEHOLDER, leg, bundle)!.code)).toBeNull();
 		expect(leg.page_reads).toBeNull();
@@ -246,24 +244,6 @@ describe('the page-data relocation: a page reader seed shaping could not read', 
 		const c = compiler_with({ aaaaaaaaaaaa: '/app/Hole.svelte' }, {});
 		expect(value_of(c.relocate(PLACEHOLDER, server_leg(), bundle)!.code)).toEqual({
 			aaaaaaaaaaaa: true
-		});
-	});
-
-	test("without a seed-shaping plugin, a region whose tree imports Kit's page modules reads its page, whatever it takes from them", () => {
-		const c = compiler_with(
-			{
-				aaaaaaaaaaaa: '/app/Hole.svelte',
-				bbbbbbbbbbbb: '/app/Stores.svelte',
-				cccccccccccc: '/app/Lazy.svelte',
-				dddddddddddd: '/app/UrlOnly.svelte'
-			},
-			null
-		);
-		expect(value_of(c.relocate(PLACEHOLDER, server_leg(), bundle)!.code)).toEqual({
-			aaaaaaaaaaaa: true,
-			bbbbbbbbbbbb: true,
-			cccccccccccc: true,
-			dddddddddddd: true
 		});
 	});
 
@@ -295,18 +275,6 @@ describe('the page-data relocation: a page reader seed shaping could not read', 
 			module_ids: () => Object.keys(kit_graph)
 		});
 		expect(value_of(out!.code)).toEqual({ eeeeeeeeeeee: false });
-	});
-
-	test('a module seed shaping read that takes no page from Kit (only `navigating`) does not', () => {
-		const c = compiler_with(
-			{ ffffffffffff: '/app/Hole.svelte' },
-			{},
-			new Set(),
-			new Set(['/app/lib/stores.ts'])
-		);
-		expect(value_of(c.relocate(PLACEHOLDER, server_leg(), bundle)!.code)).toEqual({
-			ffffffffffff: false
-		});
 	});
 
 	test('a page reader whose keys were read (none of page.data) does not', () => {
@@ -381,11 +349,11 @@ describe('the page-read report', () => {
 		`);
 	});
 
-	test('without a seed-shaping plugin, it names the import of Kit that made each region read', () => {
+	test('names the import of Kit that made a region read, in a module seed shaping did not pin', () => {
 		const kit = '/app/node_modules/@sveltejs/kit/src/runtime/app/state/index.js';
 		const c = compiler_with(
 			{ aaaaaaaaaaaa: '/app/src/Header.svelte', cccccccccccc: '/app/src/Plain.svelte' },
-			null
+			{}
 		);
 		const leg = {
 			server: true,
@@ -405,7 +373,7 @@ describe('the page-read report', () => {
 			module_ids: () => Object.keys(kit_graph)
 		});
 		expect(page_read_report(leg.page_reads!, '/app').split('\n').slice(2)).toEqual([
-			'  src/lib/store.ts — it imports $app/state or $app/stores, and no seed-shaping plugin (datashake()) is listed to read what it takes (1 region)',
+			'  src/lib/store.ts — it imports $app/state or $app/stores, and seed shaping did not pin what it reads (1 region)',
 			'    src/Header.svelte → src/lib/nav.ts → src/lib/store.ts'
 		]);
 	});

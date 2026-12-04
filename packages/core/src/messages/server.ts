@@ -527,9 +527,8 @@ export const SERVER_WARNINGS = {
 			build reads each server island's code for the \`page.data\` keys it reaches and for reads of
 			\`page.params\` or \`page.route\`, and an island that reads none of them skips the page
 			look-up. This one read one anyway, so it rendered with an empty value there. A read the
-			analysis missed: please report it with the island's code. Without \`datashake()\`, the
-			build counts every island whose code imports \`$app/state\` or \`$app/stores\` as a reader,
-			and this one imported neither: it reached the page some other way.
+			analysis missed: please report it with the island's code.
+			Removing \`datashake()\` makes every server island look the page up.
 		`
 	},
 	rule_asset_not_prefixed: {

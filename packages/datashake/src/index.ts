@@ -21,7 +21,6 @@ export function page_reads(read: (file: string) => string | null = read_file_syn
 		page_key_reasons: new Map<string, AllReason>(),
 		page_pending: new Map<string, PendingCall[]>(),
 		page_route: new Set<string>(),
-		page_none: new Set<string>(),
 		page_imports: new Map<string, string[] | null>()
 	};
 	const kind_of = (id: string): 'svelte' | 'script' =>
@@ -30,14 +29,12 @@ export function page_reads(read: (file: string) => string | null = read_file_syn
 		module(id, code) {
 			if (!mentions_page_store(code)) return;
 			if (!id.endsWith('.svelte') && !SCRIPT_MODULE_RE.test(id)) return;
-			const { keys, reason, pending, route, none, imports } = page_data_keys_answer(
+			const { keys, reason, pending, route, imports } = page_data_keys_answer(
 				code,
 				id,
 				kind_of(id)
 			);
-			if (none) state.page_none.add(id);
-			else state.page_none.delete(id);
-			if (none || (keys !== null && keys !== 'all')) state.page_imports.set(id, imports);
+			if (keys !== null && keys !== 'all') state.page_imports.set(id, imports);
 			else state.page_imports.delete(id);
 			if (keys !== null) state.page_keys.set(id, keys);
 			if (reason) state.page_key_reasons.set(id, reason);
@@ -58,7 +55,6 @@ export function page_reads(read: (file: string) => string | null = read_file_syn
 		},
 		route: (id) =>
 			state.page_pending.has(id) || state.page_imports.has(id) || state.page_route.has(id),
-		none: (id) => state.page_none.has(id) && !state.page_imports.has(id),
 		why: (id) => state.page_key_reasons.get(id) ?? null,
 		async dev(files, resolve) {
 			const read_keys = new Set<string>();

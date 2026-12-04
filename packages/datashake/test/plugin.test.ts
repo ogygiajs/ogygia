@@ -140,21 +140,20 @@ describe('page_reads', () => {
 		);
 		expect(r.keys('/app/src/lib/Two.svelte')).toBe('unknown');
 		expect(r.why('/app/src/lib/Two.svelte')?.why).toContain('$kit-state');
-		expect(r.none('/app/src/lib/Busy.svelte')).toBe(true);
-		expect(r.none('/app/src/lib/Picked.svelte')).toBe(false);
-		expect(r.keys('/app/src/lib/Picked.svelte')).toBe('unknown');
+		expect(r.keys('/app/src/lib/Busy.svelte')).toBeNull();
+		expect(r.keys('/app/src/lib/Picked.svelte')).toBeNull();
 	});
 
 	it('an import of an id a plugin already resolved (a virtual module) is accounted for without resolving it again', async () => {
 		const code = dedent`
-			import { navigating } from '$app/state';
+			import { page } from '$app/state';
 			import { seed } from '\0ogygia:server';
-			export const busy = () => (navigating ? seed : null);
+			export const here = () => (page.url.pathname ? seed : null);
 		`;
 		const r = page_reads(() => code);
-		r.module('/app/src/lib/busy.ts', code);
+		r.module('/app/src/lib/here.ts', code);
 		await r.settle(async (specifier) => (specifier.startsWith('\0') ? null : resolve(specifier)));
-		expect(r.none('/app/src/lib/busy.ts')).toBe(true);
+		expect(r.keys('/app/src/lib/here.ts')).toEqual(new Set());
 	});
 
 	it("dev: the files' keys together, a helper followed; an unresolved helper is unknown with why", async () => {

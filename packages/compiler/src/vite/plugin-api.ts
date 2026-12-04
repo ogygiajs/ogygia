@@ -268,10 +268,6 @@ export interface PageReads {
 	/** Does a module read `page.params` or `page.route` (itself or through a helper it hands the page
 	 *  to; true while unsettled)? A server render for a page gets those only from its page lookup. */
 	route(id: string): boolean;
-	/** Does a module name Kit's page modules (`$app/state`, `$app/stores`) yet take no page from
-	 *  them (only `navigating` or `updated`)? Then it reads nothing of the page, where a module the
-	 *  plugin never read that imports them counts as a reader. */
-	none(id: string): boolean;
 	/** Why a module answers `'unknown'` (the build's seed report, the profiler). */
 	why(id: string): PageReadWhy | null;
 	/** Dev, for the profiler: what these files read together (an island's component and the app

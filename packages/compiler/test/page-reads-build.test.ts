@@ -80,7 +80,6 @@ function reads_plugin(
 			return keys[rel] ?? null;
 		},
 		route: () => false,
-		none: () => false,
 		why: () => null,
 		dev: async () => ({ keys: null, why: [] })
 	};

@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { parse_roots, type AstNode } from '@ogygia/compiler';
+import { is_kit_page, parse_roots, type AstNode } from '@ogygia/compiler';
 
 type Node = AstNode;
 
@@ -73,9 +73,6 @@ export type PageKeysAnswer = {
 	pending: PendingCall[];
 	/** It reads `page.params` or `page.route`, which a server render for a page looks up. */
 	route: boolean;
-	/** It names `$app/state` or `$app/stores` but takes no page from them (only `navigating`,
-	 *  `updated`): proven to read nothing of the page. */
-	none: boolean;
 	/** Every other module it imports, by specifier, for the build to resolve: one that is Kit's page
 	 *  module under a spelling the analysis does not read makes the answer `'all'`
 	 *  ({@link account_page_imports}). Null when one cannot be named (a computed `import()`). */
@@ -102,7 +99,7 @@ export function page_data_keys_answer(
 	kind: 'svelte' | 'script'
 ): PageKeysAnswer {
 	if (!PAGE_SPECIFIER_HINT_RE.test(code))
-		return { keys: null, reason: null, pending: [], route: false, none: false, imports: [] };
+		return { keys: null, reason: null, pending: [], route: false, imports: [] };
 	const roots = parse_roots(code, id, kind);
 	if (!roots)
 		return {
@@ -110,15 +107,14 @@ export function page_data_keys_answer(
 			reason: { why: 'the module did not parse here (the bundler will say why)', line: null },
 			pending: [],
 			route: true,
-			none: false,
 			imports: []
 		};
 	const scan = new Scan(code);
 	try {
 		for (const root of roots) scan.collect_bindings(root);
-		const imports = scan.computed_import ? null : [...scan.imports];
 		if (!scan.refs.size)
-			return { keys: null, reason: null, pending: [], route: false, none: true, imports };
+			return { keys: null, reason: null, pending: [], route: false, imports: [] };
+		const imports = scan.computed_import ? null : [...scan.imports];
 		let grew = true;
 		while (grew) grew = roots.map((root) => scan.grow(root)).some(Boolean);
 		for (const root of roots) scan.walk(root, null, null);
@@ -127,7 +123,6 @@ export function page_data_keys_answer(
 			reason: null,
 			pending: scan.pending,
 			route: scan.route,
-			none: false,
 			imports
 		};
 	} catch (e) {
@@ -137,7 +132,6 @@ export function page_data_keys_answer(
 				reason: { why: e.why, line: e.at === null ? null : line_of(code, e.at) },
 				pending: [],
 				route: true,
-				none: false,
 				imports: []
 			};
 		throw e;
@@ -988,19 +982,19 @@ export async function follow_pending_page_calls(
 }
 
 /**
- * For every module answered from its source (keys, or none): resolve each other module it imports
- * the way the build does. The analysis reads Kit's page modules only under the spellings it knows
- * (`$app/state`, `$app/stores`, with `.js` or `/index.js`), so one that resolves to them under
- * another (an alias, a deep path into Kit) makes the answer `'all'`, with the specifier as its
- * reason; so does one that does not resolve, a computed `import()`, or a build where Kit's page
- * modules do not resolve at all. An id a plugin already resolved (`\0…`) is compared as it is. Runs after {@link follow_pending_page_calls}, once per module.
+ * For every module whose keys were read from its source: resolve each other module it imports the
+ * way the build does. The analysis reads Kit's page modules only under the spellings it knows
+ * (`$app/state`, `$app/stores`, with `.js` or `/index.js`), so one that resolves to any module of
+ * Kit's page state under another (an alias, `$app/state/server.js`) makes the answer `'all'`, with
+ * the specifier as its reason; so does one that does not resolve, a computed `import()`, or a build
+ * where Kit's page modules do not resolve at all. An id a plugin already resolved (`\0…`) is
+ * compared as it is. Runs after {@link follow_pending_page_calls}, once per module.
  */
 export async function account_page_imports(
 	program: {
 		page_keys: Map<string, PageKeys>;
 		page_key_reasons: Map<string, AllReason>;
 		page_route: Set<string>;
-		page_none: Set<string>;
 		page_imports: Map<string, string[] | null>;
 	},
 	resolve: PendingResolver
@@ -1017,19 +1011,18 @@ export async function account_page_imports(
 	const unaccounted = (module: string, why: string) => {
 		program.page_keys.set(module, 'all');
 		program.page_key_reasons.set(module, { why, line: null });
-		program.page_none.delete(module);
 		program.page_route.add(module);
 	};
-	let kit: Set<string> | null = null;
+	let kit: { pages: Set<string>; runtime: null } | null = null;
 	for (const [module, specifiers] of program.page_imports) {
 		if (kit === null) {
-			kit = new Set();
+			kit = { pages: new Set(), runtime: null };
 			for (const s of KIT_PAGE_SPECIFIERS) {
 				const id = await settle(s, module);
-				if (id) kit.add(id);
+				if (id) kit.pages.add(id);
 			}
 		}
-		if (!kit.size) {
+		if (!kit.pages.size) {
 			unaccounted(module, "Kit's page modules (`$app/state`, `$app/stores`) did not resolve");
 			continue;
 		}
@@ -1043,7 +1036,7 @@ export async function account_page_imports(
 				unaccounted(module, `\`${specifier}\` did not resolve, so it may be Kit's page module`);
 				break;
 			}
-			if (kit.has(id)) {
+			if (is_kit_page(kit, id)) {
 				unaccounted(
 					module,
 					`\`${specifier}\` is Kit's page module, under a spelling the analysis does not read`

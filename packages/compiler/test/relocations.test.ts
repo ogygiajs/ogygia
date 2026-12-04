@@ -52,7 +52,7 @@ describe('relocate', () => {
 		const counts = new Map<string, number>();
 		const token = `"${PAGE_DATA_READS_TOKEN}"`;
 		const out = relocate(`${token}|${token}`, true, counts, cx());
-		expect(out).toBe('"{}"|"{}"');
+		expect(out).toBe('"null"|"null"');
 		expect(counts.get('page data reads')).toBe(2);
 	});
 
@@ -62,7 +62,7 @@ describe('relocate', () => {
 		expect(counts.size).toBe(0);
 		const shaped = {
 			...cx(),
-			page_reads: { keys: () => null, route: () => false, none: () => false, why: () => null }
+			page_reads: { keys: () => null, route: () => false, why: () => null }
 		};
 		expect(relocate(`"${PAGE_DATA_READS_TOKEN}"`, true, counts, shaped)).toBe('"{}"');
 		expect(counts.get('page data reads')).toBe(1);

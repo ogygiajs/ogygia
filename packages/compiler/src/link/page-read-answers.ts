@@ -9,7 +9,8 @@ const KIT_RUNTIME_APP = '/runtime/app/';
 /** Kit's modules as this build resolves them: its page modules, and the runtime directory that
  *  holds them. */
 export interface KitModules {
-	/** The ids `$app/state` and `$app/stores` resolve to (query-less, forward slashes). */
+	/** The ids `$app/state` and `$app/stores` resolve to (query-less, forward slashes). Every module
+	 *  of Kit's page state counts as a page module ({@link is_kit_page}), not only these. */
 	readonly pages: ReadonlySet<string>;
 	/** Kit's runtime directory (ending in `/`), the parent of the page modules' `app/`; null when
 	 *  they sit in no `runtime/app/` directory, and then the walk goes on through Kit's runtime. */
@@ -45,6 +46,26 @@ export async function kit_modules(
 	return { pages, runtime };
 }
 
+/**
+ * Is a module one of Kit's page modules? Kit keeps its page state in a directory: `$app/state`
+ * resolves to its `index.js`, which re-exports the page `server.js` reads from the request, and
+ * `$app/state/server.js` resolves too. So a page module is each resolved id, every module in the
+ * directory of a resolved `index.*`, and every module in a directory named as a resolved file
+ * (`stores.js` → `stores/`).
+ */
+export function is_kit_page(kit: KitModules, id: string): boolean {
+	const c = clean(id);
+	for (const page of kit.pages) {
+		if (c === page) return true;
+		const slash = page.lastIndexOf('/');
+		const base = page.slice(slash + 1);
+		if (base.startsWith('index.') && c.startsWith(page.slice(0, slash + 1))) return true;
+		const dot = base.lastIndexOf('.');
+		if (dot > 0 && c.startsWith(`${page.slice(0, slash + 1 + dot)}/`)) return true;
+	}
+	return false;
+}
+
 /** A module as the bundler's graph knows it. */
 export type GraphInfo = {
 	importedIds: readonly string[];
@@ -59,9 +80,9 @@ export interface PageReadCx {
 	/** Does some code of the module reach the output (a rendered length above zero in some chunk)?
 	 *  A module the output dropped (a barrel's re-export nothing uses) runs none of its reads. */
 	rendered(id: string): boolean;
-	/** The seed-shaping plugin's answers (`datashake()`); null when none is listed, and then the
-	 *  import graph alone answers. */
-	readonly page_reads: Pick<PageReadsSink, 'keys' | 'route' | 'none' | 'why'> | null;
+	/** The seed-shaping plugin's answers (`datashake()`); null when none is listed, and then every
+	 *  region looks its page up. */
+	readonly page_reads: Pick<PageReadsSink, 'keys' | 'route' | 'why'> | null;
 	/** Kit's modules as the server build resolves them ({@link kit_modules}); null when they did
 	 *  not resolve, and then every region looks its page up. */
 	readonly kit: KitModules | null;
@@ -82,8 +103,9 @@ const clean = (id: string) => id.split('?')[0].split('\\').join('/');
 
 /**
  * Each server region's answer, walking its component's static and dynamic imports breadth first, so
- * the chain a reader is named by is a shortest one. Without a seed-shaping plugin, a module that
- * imports Kit's page modules reads its page, whatever it takes from them.
+ * the chain a reader is named by is a shortest one. A module whose reads seed shaping did not pin
+ * reads its page when it imports any of Kit's page modules ({@link is_kit_page}), whatever it takes
+ * from them.
  *
  * A module the output dropped reads nothing when its reads were pinned (keys, `page.params`,
  * `page.route`): they sit in its own code, which never runs. An `'unknown'` module still reads
@@ -92,48 +114,42 @@ const clean = (id: string) => id.split('?')[0].split('\\').join('/');
  * The walk follows what a region's render can run, so it stops at the two dispatchers that only
  * reach code other requests run: Kit's runtime (whose server root imports the app's hooks, and
  * through them every region) and the server regions' loader (each region it loads renders in its
- * own request, under its own answer). Kit's page modules are still judged through their importers.
+ * own request, under its own answer). Kit's page modules are judged through their importers, which
+ * the walk reaches before it stops.
  *
- * Null when Kit's page modules did not resolve: then no module can be told apart as their importer,
- * and every region looks its page up.
+ * Null, and every region looks its page up, when no seed-shaping plugin is listed (a read that
+ * names no page module, such as Kit's request context, is then seen by nothing) or when Kit's page
+ * modules did not resolve (no module can be told apart as their importer).
  */
 export function page_read_answers(cx: PageReadCx): PageReadAnswers | null {
 	const page_reads = cx.page_reads;
 	const kit = cx.kit;
-	if (!kit) return null;
-	const is_kit_page = (id: string) => kit.pages.has(clean(id));
-	const imports_kit_page = (ids: readonly string[]) => ids.some(is_kit_page);
-	const unread = page_reads
-		? 'it imports $app/state or $app/stores, and seed shaping never read it'
-		: 'it imports $app/state or $app/stores, and no seed-shaping plugin (datashake()) is listed to read what it takes';
+	if (!kit || !page_reads) return null;
+	const imports_kit_page = (ids: readonly string[]) => ids.some((id) => is_kit_page(kit, id));
+	const unread = 'it imports $app/state or $app/stores, and seed shaping did not pin what it reads';
 	const reads_itself = (
 		id: string,
 		info: GraphInfo
 	): { why: string; line: number | null } | null => {
 		const c = clean(id);
-		if (page_reads) {
-			const k = page_reads.keys(c);
-			if (k === 'unknown')
-				return (
-					page_reads.why(c) ?? { why: 'its reads of the page could not be pinned', line: null }
-				);
-			if (k !== null) {
-				if (!cx.rendered(id)) return null;
-				if (k.size > 0)
-					return {
-						why: `it reads page.data.${[...k].sort().join(', page.data.')}`,
-						line: null
-					};
-				if (page_reads.route(c))
-					return {
-						why: 'it reads page.params or page.route (or hands the page to a helper that may)',
-						line: null
-					};
-				return null;
-			}
-			if (page_reads.none(c)) return null;
+		const k = page_reads.keys(c);
+		if (k === 'unknown')
+			return page_reads.why(c) ?? { why: 'its reads of the page could not be pinned', line: null };
+		if (k !== null) {
+			if (!cx.rendered(id)) return null;
+			if (k.size > 0)
+				return {
+					why: `it reads page.data.${[...k].sort().join(', page.data.')}`,
+					line: null
+				};
+			if (page_reads.route(c))
+				return {
+					why: 'it reads page.params or page.route (or hands the page to a helper that may)',
+					line: null
+				};
+			return null;
 		}
-		if (kit.pages.has(c)) return null;
+		if (is_kit_page(kit, c)) return null;
 		if (
 			info &&
 			(imports_kit_page(info.importedIds) || imports_kit_page(info.dynamicallyImportedIds))
