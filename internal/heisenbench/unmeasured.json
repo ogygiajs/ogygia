@@ -12065,6 +12065,14 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
+			"id": "packages/content/src/messages/runtime.ts > CONTENT_ERRORS > content_search_sections_invalid > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/runtime.ts > CONTENT_ERRORS > content_search_sections_invalid > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
 			"id": "packages/content/src/markdown/index.ts > sections_file",
 			"reason": "reads the build cache's folder, module state set from the app root (hidden state), once per page compile; the search-sections tests run it with a folder and with none"
 		},

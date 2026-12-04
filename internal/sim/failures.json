@@ -4136,6 +4136,12 @@
 			"name": "a module of the wrong shape is refused with the code that names it"
 		},
 		{
+			"site": "packages/content/src/formats.ts > markdown_format > throw:2",
+			"reason": "a page module's sections loader that gives no list of sections fails the search read with content_search_sections_invalid, never a wrong-shaped index",
+			"test": "packages/content/test/search-sections.test.ts",
+			"name": "a page module whose sections loader gives no list of sections fails with content_search_sections_invalid, naming the page"
+		},
+		{
 			"site": "packages/content/src/schema.ts > parseSchema > catch:0",
 			"reason": "`catch (e) { … content_schema_failed … }`: proved: the catch made to rethrow loses the code, red twice",
 			"test": "packages/content/test/content.test.ts",

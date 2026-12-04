@@ -212,6 +212,16 @@ export const CONTENT_ERRORS = {
 			definition, say) has no sections to index. Fix the page where the message says.
 		`
 	},
+	content_search_sections_invalid: {
+		text: (a: { id: string }): string =>
+			`the search index cannot read the sections of ${a.id}: its module's \`__ogygia_sections\` did not give a list of sections`,
+		details: (): string => prose`
+			A page module markdown() compiles exports \`__ogygia_sections\`, which loads the page's
+			search sections. This one loaded something else, so the page has no sections to index.
+			The module was not compiled by this version of markdown(), or something rewrote it:
+			build again, and check what else transforms the page.
+		`
+	},
 	content_search_index_fetch_failed: {
 		text: (a: { url: string; status: number }): string =>
 			`could not load the search index at ${a.url} (HTTP ${a.status}). Did you mount site.emit.search()?`,

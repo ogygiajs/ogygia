@@ -35,6 +35,16 @@ function as_object(value: unknown, label: string): Record<string, unknown> {
 	return value as Record<string, unknown>;
 }
 
+function is_page_section(value: unknown): value is PageSection {
+	return (
+		typeof value === 'object' &&
+		value !== null &&
+		'heading' in value &&
+		'text' in value &&
+		typeof value.text === 'string'
+	);
+}
+
 /** Meta the markdown source derives: h2–h4 headings (for a TOC) and every markdown link (for the
  *  ogygia link audit), both collected during compile. */
 export type MarkdownMeta = { headings: Heading[]; links: LinkRef[] };
@@ -56,8 +66,13 @@ const markdown_format: Format<unknown, MarkdownMeta> = (resolved, id) => {
 		typeof mod.__ogygia_source === 'function'
 			? (mod.__ogygia_source as () => Promise<string>)
 			: undefined;
-	if (source && typeof mod.__ogygia_sections === 'function')
-		compiled_sections.set(source, mod.__ogygia_sections as () => Promise<PageSection[]>);
+	const load: unknown = mod.__ogygia_sections;
+	if (source && typeof load === 'function')
+		compiled_sections.set(source, async () => {
+			const sections: unknown = await load();
+			if (Array.isArray(sections) && sections.every(is_page_section)) return sections;
+			throw new OgygiaError('content_search_sections_invalid', { id });
+		});
 	const baked = (mod.__ogygia_region as { html?: string } | undefined)?.html;
 	const css_id = typeof mod.__ogygia_css === 'string' ? mod.__ogygia_css : undefined;
 	return {

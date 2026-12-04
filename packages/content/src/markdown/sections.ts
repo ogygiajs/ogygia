@@ -12,7 +12,7 @@ export type PageSection = { heading: Heading | null; text: string };
 export const compiled_sections: WeakMap<
 	() => Promise<string>,
 	() => Promise<readonly PageSection[]>
-> = new WeakMap<() => Promise<string>, () => Promise<readonly PageSection[]>>();
+> = new WeakMap();
 
 class Positions {
 	#at = new Map<string, number[]>();

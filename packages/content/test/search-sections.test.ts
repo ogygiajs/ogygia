@@ -84,6 +84,23 @@ describe('a page is parsed once', () => {
 		expect(load).toHaveBeenCalledTimes(1);
 	});
 
+	it('a page module whose sections loader gives no list of sections fails with content_search_sections_invalid, naming the page', async () => {
+		const code = await compile(PAGE_ONCE, undefined, '/x/invalid.svx');
+		for (const given of [{ text: 'x' }, [{ heading: null }], null]) {
+			const mod = {
+				...module_of(code, async () => PAGE_ONCE),
+				__ogygia_sections: async () => given
+			};
+			const entry = await markdown({ './page.svx': mod }).get('page');
+			await expect(split_sections(entry!)).rejects.toThrow(
+				expect.objectContaining({
+					code: 'content_search_sections_invalid',
+					message: expect.stringContaining('page')
+				})
+			);
+		}
+	});
+
 	it('with no build cache, a page module holds its sections inline and search reads them', async () => {
 		const root = path.dirname(new BuildCache('probe').dir()!);
 		__set_build_cache_root(null);
