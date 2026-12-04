@@ -48,11 +48,17 @@ test('build output: each hole’s page.data answer is patched in (a hole that re
 		.map((m) => JSON.parse(JSON.parse(m[1]) as string) as Record<string, unknown>)
 		.filter((m) => {
 			const values = Object.values(m);
-			return values.length > 0 && values.every((v) => typeof v === 'boolean');
+			return (
+				values.length > 0 &&
+				values.every(
+					(v) =>
+						typeof v === 'boolean' || (Array.isArray(v) && v.every((k) => typeof k === 'string'))
+				)
+			);
 		});
 	expect(maps).toHaveLength(1);
 	const [map] = maps;
-	expect(Object.values(map)).toContain(true);
+	expect(Object.values(map).some((v) => v !== false)).toBe(true);
 	expect(Object.values(map)).toContain(false);
 });
 
