@@ -473,8 +473,10 @@ export function standalone_beacon(): void {
 			const name = kind === 3 ? '' : tag_name(s, lt + kind, ne);
 			const parent = spaces.length === 0 ? 0 : spaces[spaces.length - 1];
 			if (kind === 2) spaces.pop();
-			else if (kind === 1 && (parent !== 0 || !VOID.includes(name)))
-				spaces.push(space_in(parent, name));
+			else if (kind === 1 && (parent !== 0 || !VOID.includes(name))) {
+				const space = space_in(parent, name);
+				if ((parent === 0 && space === 0) || s.charCodeAt(end - 2) !== 47) spaces.push(space);
+			}
 			const raw = kind === 1 && parent === 0 ? name : '';
 			if (raw === 'plaintext') i = n;
 			else if (RAW_TEXT.includes(raw)) {
