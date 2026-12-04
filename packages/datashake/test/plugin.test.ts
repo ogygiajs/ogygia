@@ -101,6 +101,40 @@ describe('page_reads', () => {
 		expect(r.route('/app/src/lib/never-seen.ts')).toBe(false);
 	});
 
+	it("a page taken under a spelling of Kit's page module the analysis does not read makes the module's keys unknown, with why", async () => {
+		const KIT_STATE = '/app/node_modules/@sveltejs/kit/src/runtime/app/state/index.js';
+		const spelled: Record<string, string> = {
+			'/app/src/lib/Two.svelte': dedent`
+				<script>
+					import { page } from '$app/state';
+					import { page as same } from '$kit-state';
+				</script>
+				<p>{page.data.user} {same.data.locale}</p>
+			`,
+			'/app/src/lib/Busy.svelte': dedent`
+				<script>
+					import { navigating } from '$app/state';
+					import { format } from '$lib/format';
+				</script>
+				<p>{format(navigating)}</p>
+			`
+		};
+		const r = page_reads((f) => spelled[f] ?? null);
+		for (const [f, code] of Object.entries(spelled)) r.module(f, code);
+		await r.settle(async (spec) =>
+			spec === '$app/state' || spec === '$kit-state'
+				? { id: KIT_STATE }
+				: spec === '$app/stores'
+					? { id: '/app/node_modules/@sveltejs/kit/src/runtime/app/stores.js' }
+					: spec === '$lib/format'
+						? { id: '/app/src/lib/format.ts' }
+						: null
+		);
+		expect(r.keys('/app/src/lib/Two.svelte')).toBe('unknown');
+		expect(r.why('/app/src/lib/Two.svelte')?.why).toContain('$kit-state');
+		expect(r.none('/app/src/lib/Busy.svelte')).toBe(true);
+	});
+
 	it("dev: the files' keys together, a helper followed; an unresolved helper is unknown with why", async () => {
 		const r = page_reads(read);
 		expect(await r.dev(['/app/src/lib/A.svelte', '/app/src/lib/C.ts'], resolve)).toEqual({
