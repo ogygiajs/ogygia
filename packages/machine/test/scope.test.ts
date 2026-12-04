@@ -475,12 +475,17 @@ describe('on', () => {
 describe('timers', () => {
 	it('timeout runs once after its time, real timers', async () => {
 		const s = scope();
-		const fn = vi.fn();
+		const started = performance.now();
+		let after = -1;
+		const fn = vi.fn(() => {
+			after = performance.now() - started;
+		});
 		s.timeout(fn, 10);
-		await wait(2);
 		expect(fn).not.toHaveBeenCalled();
+		await vi.waitFor(() => expect(fn).toHaveBeenCalled(), { timeout: 5000, interval: 5 });
 		await wait(30);
 		expect(fn).toHaveBeenCalledOnce();
+		expect(after).toBeGreaterThanOrEqual(9);
 		s.close();
 	});
 
