@@ -124,6 +124,7 @@ function sectioned(sections: number): { source: string; headings: Heading[] } {
 }
 
 const DOCUMENT = {
+	file: 'page.md',
 	heading_ids: true,
 	headings: { min: 2, max: 4 },
 	anchors: true,

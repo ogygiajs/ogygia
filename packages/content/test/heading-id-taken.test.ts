@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { dedent } from '@ogygia/core/plugin/utils';
 import { ogygiaPreprocess } from '../src/markdown/index.ts';
 
-const compile = (content: string) =>
+const compile = async (content: string) =>
 	ogygiaPreprocess().markup!({ content, filename: `/x/taken-${Date.now()}.md` });
 
 describe('a heading that asks for an id another heading has', () => {

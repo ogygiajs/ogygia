@@ -73,6 +73,16 @@ export const CONTENT_BUILD_ERRORS = {
 			The message names the option and what to use.
 		`
 	},
+	content_heading_id_taken: {
+		text: (a: { file: string; id: string; first: string; second: string }): string =>
+			`${a.file}: the heading ${a.second} asks for the id \`${a.id}\`, which the heading ${a.first} has. Give one of them another id with \`{#…}\`.`,
+		details: (): string => prose`
+			Every heading of a page gets its own id, so a link to \`#id\` reaches one heading. A
+			heading's \`{#id}\` asks for an id, and that id is fixed: it is never changed to make room.
+			Here one heading asked for an id that an earlier heading already has, either its own
+			\`{#id}\` or the one made from its text. Give one of them another id with \`{#…}\`.
+		`
+	},
 	content_markdown_option_unknown: {
 		text: (a: { option: string; instead: string }): string =>
 			`${a.option} is not a markdown option. ${a.instead}`,

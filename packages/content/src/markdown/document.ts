@@ -1,4 +1,4 @@
-import type { NodeView, ParsePlugin, PluginContext } from 'mdsvex/compile';
+import { HeadingIdError, type NodeView, type ParsePlugin, type PluginContext } from 'mdsvex/compile';
 import { random } from '@ogygia/machine';
 import { fnv1a32 } from '@ogygia/core/plugin/utils';
 import type { Heading, LinkRef } from '../index.ts';
@@ -64,6 +64,8 @@ const OVERRIDABLE: ReadonlySet<string> = new Set([
 ]);
 
 export type DocumentOptions = {
+	/** The page, for the errors its headings fail with. */
+	file: string;
 	/** Read an explicit `## Title {#id}`. */
 	heading_ids: boolean;
 	/** Give every heading an id and collect `min`–`max` into the outline; null for neither. */
@@ -146,6 +148,7 @@ export function document_plugin(
 	const label = `og-permalink-${random.uuid()}-`;
 	const code_ids = new Map<string, string[]>();
 	const stack: Array<{ depth: number; id: string }> = [];
+	const owners = new Map<string, string>();
 	const seen_code = new Set<string>();
 	let section: string | null = null;
 
@@ -162,6 +165,20 @@ export function document_plugin(
 			out += at?.end ? source.slice(at.start.offset, at.end.offset) : ctx.text(c);
 		}
 		return out;
+	};
+
+	const fixed_id = (ctx: PluginContext, id: string, heading: string): string => {
+		try {
+			return ctx.id(id, { fixed: true });
+		} catch (e) {
+			if (!(e instanceof HeadingIdError)) throw e;
+			throw new OgygiaError('content_heading_id_taken', {
+				file: o.file,
+				id,
+				first: owners.get(id) ?? 'a heading before it',
+				second: heading
+			});
+		}
 	};
 
 	const plugin: ParsePlugin = {
@@ -184,15 +201,17 @@ export function document_plugin(
 						}
 					}
 					const text = ctx.text(node).trim();
+					const heading = `“${text}” (line ${node.position?.start.line ?? '?'})`;
 					while (stack.length && stack[stack.length - 1]!.depth >= depth) stack.pop();
 					let id: string | null = null;
-					if (explicit !== null) id = ctx.id(explicit, { fixed: true });
+					if (explicit !== null) id = fixed_id(ctx, explicit, heading);
 					else if (o.headings) {
 						const own = slugify(slug_source(node, ctx)) || 'section';
 						const parent = stack.length ? stack[stack.length - 1]!.id : null;
 						id = ctx.id(parent ? `${parent}-${own}` : own);
 					}
 					if (id === null) return;
+					owners.set(id, heading);
 					node.attrs.id = id;
 					section = id;
 					stack.push({ depth, id });

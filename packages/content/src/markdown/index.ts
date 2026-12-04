@@ -397,6 +397,7 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 			if (containers) raw = transform_containers(raw);
 
 			const doc = document_plugin(raw.replace(CR_G, '\n'), {
+				file: path,
 				heading_ids: headingIds,
 				headings: outline,
 				anchors: headingAnchors,
