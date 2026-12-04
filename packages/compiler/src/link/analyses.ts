@@ -33,7 +33,7 @@ export const ANALYSES: readonly Analysis[] = [
 	},
 	{
 		name: 'hole_reads_page',
-		predicts: "whether a server hole's tree reads page.data",
+		predicts: "whether a server hole's tree reads page.data, page.params or page.route",
 		direction: 'over',
 		fallback: 'true (the hole looks page.data up)',
 		where: { file: 'compiler/src/link/relocations.ts', symbol: 'PAGE_DATA_READS' },

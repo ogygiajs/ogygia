@@ -278,12 +278,17 @@ configure_render_page({ warn: dev ? (m) => console.warn(m) : null });
 
 set_kit_event_reader(live_event);
 set_asset_request_reader(() => KitRequestStore.state(), RULES ? note_kit_asset : null);
-/** Does this hole's server tree read `page.data` (the build's answer; unknown in dev → yes). */
 const hole_reads_page_data = (id: string): boolean =>
 	region_reads_page_data === null || region_reads_page_data[id] !== false;
 set_render_page_port({
-	ready(reads_data) {
-		return prepare_render_page(live_event() ?? undefined, app_transport, reads_data);
+	ready(reads_data, region_id, given_code) {
+		const proven = region_id !== null && !hole_reads_page_data(region_id);
+		return prepare_render_page(
+			live_event() ?? undefined,
+			app_transport,
+			reads_data,
+			proven ? () => !given_code?.() : null
+		);
 	},
 	tail() {
 		return render_page_facts_script(live_event() ?? undefined, app_transport);

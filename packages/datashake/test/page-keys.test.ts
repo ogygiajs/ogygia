@@ -607,7 +607,8 @@ describe('follow_pending_page_calls', () => {
 	const program = () => ({
 		page_keys: new Map<string, PageKeys>(),
 		page_key_reasons: new Map<string, AllReason>(),
-		page_pending: new Map<string, PendingCall[]>()
+		page_pending: new Map<string, PendingCall[]>(),
+		page_route: new Set<string>()
 	});
 
 	it('follows getParams(page) through a barrel to its url-only reader; url(page) adds its key', async () => {
@@ -620,6 +621,7 @@ describe('follow_pending_page_calls', () => {
 		]);
 		await follow_pending_page_calls(p, resolve, read);
 		expect(p.page_keys.get('/app/A.svelte')).toEqual(new Set(['_locale', 'origin']));
+		expect(p.page_route.has('/app/A.svelte')).toBe(false);
 		expect(p.page_key_reasons.has('/app/A.svelte')).toBe(false);
 		expect(p.page_pending.size).toBe(0);
 	});

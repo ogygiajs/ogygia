@@ -6,7 +6,7 @@ import { fragment_is_top, fragment_target } from './fragment.ts';
 export { fragment_target };
 import { import_again } from './import-again.ts';
 import { kit_hydrates_page } from './kit-boot.ts';
-import { document_address } from './document-address.ts';
+import { document_address, document_key } from './document-address.ts';
 import { create_navigation, type Navigation } from './navigation.ts';
 import { linked } from './boot-link.ts';
 import { publish_nav } from './nav-handle.ts';
@@ -141,10 +141,6 @@ export function same_document_link(
 	if (url.hash && url.href !== current.href) return 'hash';
 	if (in_flight === url.href) return 'swallow';
 	return 'refresh';
-}
-
-export function document_key(url: URL): string {
-	return url.pathname + url.search;
 }
 
 /** Instant scroll to a hash target (or top). Ignores CSS `scroll-behavior: smooth`. */
