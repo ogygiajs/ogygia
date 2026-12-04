@@ -512,6 +512,47 @@ describe('hold_out after an svg closes inside its foreignObject', () => {
 	});
 });
 
+describe('hold_out where the browser closes svg for an HTML tag', () => {
+	it('a tag that breaks out of svg nested in a foreignObject closes the svg elements of the held name it left, so the next end tag of that name closes the held one (found by the hold fuzz)', () => {
+		const panel =
+			'<x-panel><svg><g><g><foreignObject><svg><foreignObject></svg></foreignObject><x-panel><br></x-panel>';
+		expect(
+			hold_out(
+				`<x-card>${panel}</foreignObject></g></g></svg></x-panel></x-card>`,
+				holds('x-panel'),
+				null
+			)
+		).toEqual({
+			html: '<x-card><og-held og-i="0"></og-held></foreignObject></g></g></svg></x-panel></x-card>',
+			parts: [{ content: false, html: panel }]
+		});
+	});
+
+	it('an end tag of the held name inside a foreignObject the held element holds is ignored, as the browser ignores it', () => {
+		const panel = '<x-panel><svg><foreignObject></x-panel></foreignObject></svg></x-panel>';
+		expect(hold_out(`<x-card>${panel}<i></i></x-card>`, holds('x-panel'), null)).toEqual({
+			html: '<x-card><og-held og-i="0"></og-held><i></i></x-card>',
+			parts: [{ content: false, html: panel }]
+		});
+	});
+
+	it('the held end tag closes an svg left open inside it, so a tag closed on itself after it is HTML and stays open', () => {
+		expect(
+			hold_out(
+				'<x-card><x-panel><svg></x-panel><x-panel/>b</x-panel></x-card>',
+				holds('x-panel'),
+				null
+			)
+		).toEqual({
+			html: '<x-card><og-held og-i="0"></og-held><og-held og-i="1"></og-held></x-card>',
+			parts: [
+				{ content: false, html: '<x-panel><svg></x-panel>' },
+				{ content: false, html: '<x-panel/>b</x-panel>' }
+			]
+		});
+	});
+});
+
 describe('a test that throws', () => {
 	const throws_on_bad = (name: string) => {
 		if (name === 'x-bad') throw new Error('boom');
