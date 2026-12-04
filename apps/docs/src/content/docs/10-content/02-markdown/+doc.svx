@@ -164,7 +164,7 @@ content({ markdown: { highlight: { twoslash: true } } })
 
 `{ svelte: true }` checks `svelte` fences too, with a second optional peer, `@twinkleplop/twoslash-svelte`. A missing peer fails the build with `content_twoslash_missing`, naming the package. A `twoslash` fence in a language with no checker (a `bash` fence, or any fence while `highlight.twoslash` is off) renders plainly, and the build warns (`meta_prop_ignored`), naming `markdown.highlight.twoslash`.
 
-For full control, pass mdsvex's own form instead: a map from language to a highlighter, which goes to mdsvex unchanged. This is how you give the checker options of your own, or render a fence plainly when its check throws. Any other object (an empty one, or one that mixes `svelte` with highlighters) fails the build with `content_twoslash_invalid`:
+For full control, pass mdsvex's own form instead: a map from language to a highlighter, which goes to mdsvex unchanged. This is how you give the checker options of your own, or render a fence plainly when its check throws. An empty map checks no fence, as in mdsvex. Any other object (one that mixes `svelte` with highlighters, say) fails the build with `content_twoslash_invalid`:
 
 ```ts
 import { create_highlighter } from '@twinkleplop/twoslash';

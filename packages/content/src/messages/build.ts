@@ -79,9 +79,9 @@ export const CONTENT_BUILD_ERRORS = {
 		details: (): string => prose`
 			\`markdown.highlight.twoslash\` takes \`true\`, \`{ svelte: true }\` (Svelte fences too), or
 			mdsvex's own map of language to highlighter, where every value is a function. An object
-			that is neither (an empty one, one that mixes \`svelte\` with highlighters, or one whose
-			values are not functions) would be read one way or the other with no word, so it fails
-			the build. The message lists its keys.
+			that is neither (one that mixes \`svelte\` with highlighters, or one whose values are not
+			functions) would be read one way or the other with no word, so it fails the build. The
+			message lists its keys. An empty object is a map of no checkers, as mdsvex reads it.
 		`
 	},
 	content_heading_id_taken: {
