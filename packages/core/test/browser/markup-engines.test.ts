@@ -296,6 +296,33 @@ test('an <input type="hidden"> in a table stays in the table in every engine, an
 	expect(unsure('<table><input type="text"></table>')).not.toBe('');
 });
 
+test('a <template> whose first tag is a <col> drops every later tag but <col> and <template> in every engine, and the walk drops them too (sweep seed 19)', () => {
+	const marks = (html: string): string[] => {
+		const at = new MarkupCursor(html);
+		const names: string[] = [];
+		while (at.next())
+			if (at.kind === 1 && at.open.pushed && at.name.startsWith('x-')) names.push(at.name);
+		return at.open.unsure === '' ? names : ['unsure'];
+	};
+	for (const html of [
+		'<template><col><x-card og-h="1">F</x-card></template>',
+		'<template>A</title>B</x-card>C<col>D</br>E<x-card og-h="1">F</x-card></template>',
+		'<template><col><svg><x-card og-h="1"></x-card></svg></template>'
+	]) {
+		const t = document.createElement('div');
+		t.innerHTML = html;
+		const content = (t.firstChild as HTMLTemplateElement).content;
+		expect(content.querySelector('x-card'), html).toBe(null);
+		expect(marks(html), html).toEqual([]);
+	}
+	const t = document.createElement('div');
+	t.innerHTML = '<template><col><style><x-card og-h="1"></x-card></style></template>';
+	expect((t.firstChild as HTMLTemplateElement).content.querySelector('x-card')).not.toBe(null);
+	expect(marks('<template><col><style><x-card og-h="1"></x-card></style></template>')).toEqual([
+		'unsure'
+	]);
+});
+
 test('a <form> in a table inside a template, and a start tag the parser ignores where the model is unsure, make the walk contested (review 10 M3)', () => {
 	for (const html of [
 		'<template><table><form og-h="2">A</form></table></template>',
