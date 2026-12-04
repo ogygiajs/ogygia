@@ -58,7 +58,6 @@
 
 	<main>
 		<header class="head">
-			<p class="eyebrow">Changelog</p>
 			<h1>{title}</h1>
 			<p class="lede">
 				{current === null
@@ -186,7 +185,8 @@
 <style>
 	.releases {
 		display: grid;
-		grid-template-columns: 272px minmax(0, 1fr) 232px;
+		/* the same three columns as the header above, so its rules run straight down */
+		grid-template-columns: var(--side-w) minmax(0, 1fr) var(--rail-w);
 		min-height: calc(100vh - 57px);
 	}
 	main {
@@ -207,7 +207,7 @@
 		height: calc(100vh - 57px);
 		overflow-y: auto;
 		padding: 2rem 1.125rem;
-		border-right: 1px solid var(--line);
+		border-right: 1px solid var(--rule);
 	}
 	.nav-label {
 		margin: 0 0 0.5rem;
@@ -297,13 +297,6 @@
 		margin: 0;
 		font: 500 1rem/1 var(--font-mono);
 		color: var(--kind, var(--text));
-	}
-	.eyebrow {
-		margin: 0 0 0.75rem;
-		font: 500 0.75rem/1 var(--font-mono);
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		color: var(--accent);
 	}
 	h1 {
 		margin: 0;
@@ -506,6 +499,9 @@
 	}
 	.text :global(a) {
 		color: var(--accent);
+		text-decoration: underline;
+		text-decoration-thickness: from-font;
+		text-underline-offset: 0.14em;
 	}
 	.credits {
 		display: flex;
@@ -537,8 +533,12 @@
 		font: 400 0.75rem/1.6 var(--font-mono);
 		color: var(--text-faint);
 	}
-	.bumped span {
-		margin-right: 0.5rem;
+	.bumped {
+		overflow-wrap: anywhere;
+	}
+	/* the label on its own line; the package names follow as a plain comma list */
+	.bumped > span:first-child {
+		display: block;
 		font-family: var(--font-body);
 		font-size: 0.8125rem;
 	}
@@ -557,7 +557,8 @@
 		align-self: start;
 		max-height: calc(100vh - 57px);
 		overflow-y: auto;
-		padding: 2rem 1.25rem 2rem 0;
+		padding: 2rem 1.25rem;
+		border-left: 1px solid var(--rule);
 	}
 	.rail .nav-label {
 		padding-inline: 0;
@@ -602,7 +603,7 @@
 
 	@media (max-width: 75rem) {
 		.releases {
-			grid-template-columns: 248px minmax(0, 1fr);
+			grid-template-columns: var(--side-w) minmax(0, 1fr);
 		}
 		.rail {
 			display: none;

@@ -364,6 +364,12 @@
 	.og-body td {
 		white-space: nowrap;
 	}
+	/* the last column is the prose one: it wraps in a readable width, so a row isn't one long line */
+	.og-body th:last-child,
+	.og-body td:last-child {
+		min-width: 15rem;
+		white-space: normal;
+	}
 
 	.og-title {
 		font-size: 1.85rem;

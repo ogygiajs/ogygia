@@ -1,139 +1,262 @@
 ---
-title: Outline
-summary: Turn collections and an arrangement into one normalized nav tree plus an address map. A bare collection arranges itself by convention, and pick, groups and links let you arrange by hand.
+title: Sidebar
+summary: The outline decides a site's structure, its sidebar groups, page order and addresses, from your file names or from a list you write. Every page is placed exactly once, and a page left out, picked twice or given a clashing address fails the build by name.
 related:
   - content/sites/site
   - content/sites/dimensions
-  - content/collections
+  - content/macros/loaders
 ---
 
-The outline is the one place where a site's structure is decided. It takes your collections and an *arrangement spec* and derives a single normalized tree (the `NavTree`) along with the address map that every other read function uses. The nav, prev/next, section labels, the sitemap and prerender entries are all views of this one tree.
+A site needs one answer to "what goes where": which pages sit in which sidebar group, in what order, at which address, and what comes next. The *outline* is that answer. It's the `outline` option of [`site()`](/docs/content/sites/site), and everything else the site does reads from it: the sidebar, prev and next, section labels, search, the sitemap and the prerender list are all views of one tree.
 
-For a single collection ordered by convention, you pass the collection to `site()` as it is and need nothing else on this page. An explicit outline becomes useful once a site is more than one flat list, for example when it combines several collections, has hand-ordered sections, or puts a landing link in the sidebar.
+Most sites need nothing on this page beyond the first section. A [folder](/docs/content/macros/loaders#folder) collection already carries its order and section names in its file names, so passing it as it is builds the whole tree. You write an outline by hand when a site combines several collections, puts a few pages in a hand-picked order, or adds plain links to the sidebar.
 
-## A bare collection arranges itself
+```ts title=src/lib/docs.server.ts
+import { content, site } from '@ogygia/content';
 
-The simplest outline is a collection on its own. When that collection is a [`folder()`](/docs/content/collections), its filenames already carry the structure, and the outline reads it as data:
-
-```ts
-import { site } from '@ogygia/content';
-import { guides } from './collections.server';
+const guides = content({
+  loader: import.meta.og.loader.folder('../content/docs')
+});
 
 export const docs = site({ outline: guides });
 ```
 
-`NN-` prefixes order siblings and are stripped from the URL (`03-routing` becomes `/routing`, sorted third), and a `+meta.json` sidecar names a section. The resulting tree is the folder tree.
+## Folder convention {#convention}
 
-## The spec grammar
+A collection passed on its own is arranged from its entries' ids and order:
 
-When you want to arrange things by hand, `outline()` takes a list in which every form can be combined with every other:
+- *Groups* come from the id's folders. `start/install` and `start/overview` share a `Start` group; a top-level id is a page outside any group.
+- *Order* comes from each entry's `order`, which a [folder](/docs/content/macros/loaders#folder) collection reads from `NN-` prefixes. Siblings without an order go last, by id.
+- *Group labels* come from the folder's `+meta.json` (`{ "label": "Getting started" }`), or from the folder name in title case (`data-state` becomes `Data State`).
+- *Page names* come from the entry's `title`, or its id when there's none. A `badge` field shows after the name.
+- *A folder with its own page* (`guide` beside `guide/one`) becomes a group led by that page.
 
-```ts
-import { outline, pick, site } from '@ogygia/content';
+How `NN-` prefixes are checked, and how `dated()` orders by a date instead, belongs to the collection: see [Order a docs folder](/docs/content/macros/loaders#folder) and [Folder options](/docs/content/macros/loaders#folder-folder-options). An address is the entry's id, so `03-routing/+doc.svx` is served at `/routing`.
+
+```
+content/docs/
+  00-start/
+    +meta.json            { "label": "Getting started" }
+    00-overview/+doc.svx  → /start/overview, first in "Getting started"
+    01-install/+doc.svx   → /start/install
+  01-guides/
+    00-routing/+doc.svx   → /guides/routing, first in "Guides"
+```
+
+## Manual outline {#spec}
+
+`outline()` takes a list, and each item in it is one of five things. They nest and mix freely:
+
+- *A collection*: every entry of it not placed yet, arranged as in [Let a folder arrange itself](#convention).
+- *`pick(collection, ...patterns)`*: chosen entries of one collection, flat, in the order you list them.
+- *`{ label, items }`*: a sidebar group. `items` is a collection, a `pick()`, a function, or a list of more items.
+- *`{ label, href }`*: a plain link. Its `href` is used as written; the mount prefix isn't added.
+- *`() => items`*: a function that returns items (or a promise of them), called each time the outline is built.
+
+You can pass the list straight to `site({ outline: [...] })`, or wrap it in `outline(list, options?)` when you want to pass [redirect options](#redirects).
+
+```ts title=src/lib/docs.server.ts
+import { content, outline, pick, site } from '@ogygia/content';
+
+const guides = content({
+  loader: import.meta.og.loader.folder('../content/docs')
+});
+const api = content({
+  loader: import.meta.og.loader.json('../content/api')
+});
 
 export const docs = site({
-	outline: outline([
-		{ label: 'Start', items: pick(docs, 'overview', 'install', 'quickstart') },
-		docs,                                      // a bare collection: the not-yet-placed remainder
-		{ label: 'API', items: reference },        // a whole collection under an explicit group
-		{ label: 'Changelog', href: '/changelog' } // a plain link — points anywhere
-	])
+  outline: outline([
+    {
+      label: 'Start here',
+      items: pick(guides, 'overview', 'install', 'quickstart')
+    },
+    guides,
+    { label: 'API', items: api, base: 'api', collapsed: true },
+    { label: 'Changelog', href: '/changelog' }
+  ])
 });
 ```
 
-- *a bare collection* → whatever remains of it, expanded by convention.
-- *`pick(coll, ...patterns)`* → a flat, ordered selection of exact ids and `*` / `**` globs, in the order written.
-- *`{ label, items }`* → an explicit group that holds a collection, a selection or nested items.
-- *`{ label, href }`* → a plain link node that is not backed by any entry.
-- *`() => items`* → a computed subtree, the escape hatch for dynamic cases.
+### Pick pages in order {#pick}
 
-With `pick()`, *the order you write is the order readers get*, and a glob sweeps a subtree in convention order:
+`pick()` takes exact ids and globs. A `*` matches one part of an id and `**` matches any depth, so `guides/*` is every page directly in `guides` and `guides/**` is every page anywhere below it. A glob's matches come in the collection's own order; the patterns come in the order you write them, so the order you write is the order readers get.
 
-```ts
-pick(docs,
-	'quickstart',       // this exact id, first
-	'guides/**',        // then every guide, convention-ordered
-	'*'                 // then whatever else is left at the top level
-)
+```ts title=src/lib/docs.server.ts
+import { content, pick, site } from '@ogygia/content';
+
+const guides = content({
+  loader: import.meta.og.loader.folder('../content/docs')
+});
+
+export const docs = site({
+  outline: [
+    {
+      label: 'Start here',
+      items: pick(guides, 'quickstart', 'guides/**')
+    },
+    guides
+  ]
+});
 ```
 
-## Placement is single-assignment
+### Put a collection under a path {#group-base}
 
-Each entry is placed *exactly once*, and a bare collection takes whatever has not been placed yet. You can therefore `pick()` a few pages into a "Start" group and list the collection afterwards to sweep up the rest. Unlike a sidebar config made of strings, mistakes here are *named build errors* rather than silent gaps:
+A group takes four more options:
 
-- an unknown `pick` id, or a glob that matches nothing
-- an entry placed twice, or a slug collision
-- an *orphan*, meaning an entry that no spec placed
+| Option | What it does |
+| --- | --- |
+| `base` | A path in front of every address in the group: `base: 'api'` serves the entry `button` at `/api/button`. Use it when two collections have entries with the same id. |
+| `slug` | `(id) => string`, the address for an entry before `base` is added. `slug: (id) => id.split('/').pop()!` serves `runes/state` at `/state` while the sidebar keeps the `Runes` group. A nested group without its own `slug` uses this one. |
+| `badge` | A label after the group's name in the sidebar. |
+| `collapsed` | Folds the group in the built-in `Sidebar`: `true` starts it closed (open when it holds the current page), `false` starts it open. Carried into the [tree](/docs/content/sites/site#nav-tree) for a sidebar you draw yourself. |
 
-Each one fails the build with the id and the reason.
+## Placement
 
-::: tip Reorganizing safely
+Every entry lands in the tree exactly once. The outline reads your list from top to bottom: an item takes the entries it names, a later item that names an entry already placed skips it, and a bare collection takes whatever of it is left. So you can `pick()` a few pages into a "Start here" group and then list the collection to sweep up the rest, without either one showing twice.
 
-Because placement is verified, reorganizing is safe: when you move a file, either the tree updates (for convention placement) or the build names the `pick` id that no longer matches. Together with the [link audit](/docs/content/sites/checks), that covers inbound links too.
+## Build errors {#errors}
 
-:::
+When the outline can't be built, every read of it (the sidebar, a page, the prerender list) throws one error that lists each problem, [`content_outline_invalid`](/e/content_outline_invalid). Its text starts `outline could not be built`:
 
-## Conventions: order and dates
+- *`pick id '…' not found`*: a `pick()` names an id the collection doesn't have, or hides with its `filter`.
+- *`pick pattern '…' matched nothing`*: a glob matches no entry.
+- *`slug collision '…'`*: two entries end up at one address. Give one of their groups a `base`.
+- *`unplaced entries`*: a collection appears only through `pick()`, and some of its entries are in no pick. List the collection itself somewhere, or pick them. The line reads `collection #0 has 2 unplaced entries: …`; collections are numbered in the order the outline first meets them, as in the other lines that name one.
+- *`redirect_from '…' shadows a live page`* or *`claimed by both`*: see [Move a page without breaking links](#redirects).
+- *`unrecognized outline node`*: an item that is none of the five kinds.
 
-Structure comes from filenames through a *convention* passed to `folder()`, and two conventions ship:
+During a prerender this fails the build, and in dev it fails the page you open. Moving a file is safe because of it: the tree follows the file, or the build names the `pick()` that no longer matches. The [link check](/docs/content/sites/checks) covers the links that pointed at the old address.
 
-::: code-group
+When a [live source](/docs/content/collections#live) or an edit in dev changes the content and the new content can't be arranged, the site keeps the last tree that worked and logs [`content_outline_weave_failed`](/e/content_outline_weave_failed) with the same list. It tries again at the next change.
 
-```ts [docs — numbered()]
-import { folder, numbered } from '@ogygia/content';
+## Dated posts {#dated}
 
-// NN- prefixes order siblings, +meta.json labels the section
-export const docs = folder(
-	import.meta.glob('../content/docs/**/{+doc.svx,+meta.json}', { eager: true }),
-	{ convention: numbered() }
-);
-// 03-routing/+doc.svx  →  /routing, sorted third
+A blog orders by date, not by number. Pass `dated()` as the folder loader's convention: a file named `2026-08-13-release.md` sorts by its date, oldest first, and is served at `/release`. A blog folder holds `.md` files rather than `+doc.svx` folders, so the loader also needs `page` (which files are posts) and `meta` (which files label sections). Without `page`, every post fails with [`content_folder_unexpected_file`](/e/content_folder_unexpected_file). [Folder options](/docs/content/macros/loaders#folder-folder-options) covers `dated()`, `dateOf()` and the rest.
+
+```ts title=src/lib/blog.server.ts
+import { content, dated, fields, site } from '@ogygia/content';
+
+export const posts = content({
+  loader: import.meta.og.loader.folder(
+    '../content/blog/**/*.md',
+    {
+      page: /\.md$/,
+      meta: /(^|\/)index\.md$/,
+      convention: dated()
+    }
+  ),
+  schema: fields.post
+});
+
+export const blog = site({ outline: posts });
 ```
 
-```ts [blog — dated()]
-import { folder, dated } from '@ogygia/content';
+## Redirects
 
-// YYYY-MM-DD-slug orders chronologically, date stripped from the URL
-export const posts = folder(
-	import.meta.glob('../content/blog/**/*.md', { eager: true }),
-	{ convention: dated() }
-);
-// 2026-08-13-release.md  →  /release   (date recoverable via dateOf())
+When a page moves, list its old addresses in its frontmatter under `redirect_from`, as one string or a list. Each old address joins the group's `base` the same way the page's own address does.
+
+The site then serves a `308` from each old address to the new one: [`docs.load`](/docs/content/sites/site#mount) answers it, and `docs.entries()` lists the old addresses so a prerendered site bakes a redirect page for each. The [link check](/docs/content/sites/checks) warns about links that still use an old address.
+
+Keep the field in your schema (`fields.page` does). A schema that doesn't list it drops it, and the redirect silently never exists. Two mistakes fail the build: an old address that is also a live page's address, and one old address claimed by two pages.
+
+```md title=src/content/docs/01-guides/00-routing/+doc.svx
+---
+title: Routing
+redirect_from:
+  - router
+  - guides/navigation
+---
 ```
 
-:::
+To read old addresses from somewhere else, pass `redirects: (entry) => …` returning a string, a list or nothing. Where it goes depends on how you pass the outline. With a collection or a plain list, it's `site({ redirects })`. With an `outline()` value it's `outline(list, { redirects })`, because `site()` doesn't change an outline that's already built. It ignores its own `redirects` then, and warns [`content_site_redirects_ignored`](/e/content_site_redirects_ignored). Inside [`dimensions()`](/docs/content/sites/dimensions), return `outline(list, { redirects })` from `resolve`.
 
-`numbered()` checks siblings as it reads them. A mix of prefixed and unprefixed files, or inconsistent padding, is an error unless a `+meta.json` opts the directory out with `"ordered": false`. `dated()` keeps the date out of the URL and lets you recover it from the filename for display through `dateOf(filePath)`.
+```ts title=src/lib/docs.server.ts
+import { content, outline, site } from '@ogygia/content';
 
-## The address map
+const guides = content({
+  loader: import.meta.og.loader.folder('../content/docs')
+});
 
-Beyond the tree, the outline knows how to *resolve* a slug to its entry and how to list every address. Downstream read functions use this directly: `docs.entries()` for prerender inputs, `docs.page(slug)` to resolve one page, and `switcher()` on a [dimensioned](/docs/content/sites/dimensions) site. When you build custom chrome, use `hrefOf(base, slug)` to turn an address into a link, because it is what keeps a site correct under any mount prefix:
+export const docs = site({
+  outline: outline([guides], {
+    redirects: (entry) =>
+      entry.data.aliases as string[] | undefined
+  })
+});
+```
 
-```ts
+## Previous and next {#prev-next}
+
+Every page view carries `trail.prev` and `trail.next`: the pages before and after it in the sidebar, read from top to bottom. The [`<Pager>`](/docs/content/sites/shell#the-components) at the bottom of `<Doc>` shows them. Two `site()` options change them:
+
+- *`trail: 'site'`* (default) runs the reading order through the whole site. *`trail: 'group'`* stops it at the edge of each top-level group, so a site with several topics never links from the last page of one into the first page of the next.
+- *`prevNext`* picks the "keep reading" cards (`trail.suggested`). `'order'` (default) suggests the next page. `'graph'` suggests the pages the page names in its `related` field, or the next page when it names none. `false` suggests nothing.
+
+`'graph'` needs the collection to turn `related` ids into entries: add `relations: (self) => ({ related: self })` to it ([Link entries to each other](/docs/content/collections#relations)). Without that, `trail.related` is always empty and `'graph'` acts like `'order'`.
+
+```ts title=src/lib/docs.server.ts
+import { content, fields, site } from '@ogygia/content';
+
+const guides = content({
+  loader: import.meta.og.loader.folder('../content/docs'),
+  schema: fields.page,
+  relations: (self) => ({ related: self })
+});
+
+export const docs = site({
+  outline: guides,
+  prevNext: 'graph',
+  trail: 'group'
+});
+```
+
+## Outline API
+
+`docs.outline` is the built outline. Custom chrome and [custom checks](/docs/content/sites/checks#custom) use it to look up addresses. Each method takes an optional read context, `{}` (the public view) by default: last, except `neighbors`, which takes it third, before `scope` (`'site'` or `'group'`, as [`trail`](#prev-next)):
+
+| Method | Returns |
+| --- | --- |
+| `tree(base?)` | The sidebar tree, with each `href` built for `base`. |
+| `resolve(slug)` | `{ record, collection }` for an address, or `null`. `record` holds `entryId`, `section`, `crumbs` and `filePath`. |
+| `addresses()` | Every page's address, in reading order. |
+| `neighbors(slug, base?)` | `{ prev?, next? }` for an address. |
+| `alias(slug)` | The current address for an old one, or `undefined`. |
+| `aliases()` | Every old address mapped to its current one. |
+
+A page's related links come from `docs.page(slug)`, in `trail.related`.
+
+On a [site with dimensions](/docs/content/sites/dimensions), `docs.outline` is a `Dimensioned` outline. Its methods answer for the default coordinate: `tree(base, ctx)` is the default coordinate's tree in read context `ctx`. For another coordinate's tree, call `docs.nav({ slug })` with an address in that coordinate. It also has five more members:
+
+| Member | What it is |
+| --- | --- |
+| `axes` | The axes you declared. |
+| `coordinateOf(slug)` | The coordinate an address names, with every axis filled in (`{ version: 'v2', locale: 'de' }`). |
+| `switcher(slug, base?, ctx?)` | The [switcher](/docs/content/sites/dimensions#switcher) data for that address. |
+| `fallbackOf(slug, ctx?)` | `{ axis, from, to }` when the address is shown through fallback, else `null`. |
+| `canonicalAddresses(ctx?)` | The default coordinate's addresses, the set search indexes. |
+
+`isDimensioned(outline)` tells the two apart, for code that needs the extra members. Code that only calls the `Outline` methods works on either kind as it is.
+
+The outline is built on its first read, once per read context, and kept. Readers at the same moment share one build. It's built again only when a collection it read has changed, which happens with a [live source](/docs/content/collections#live) or an edit in dev.
+
+`hrefOf(base, slug)` joins a mount prefix and an address into a link, with one slash between them: `hrefOf('/docs', 'routing')` is `'/docs/routing'` and `hrefOf('', 'routing')` is `'/routing'`. Use it in custom chrome so links stay right under any prefix. Here an endpoint sends visitors to the site's first page:
+
+```ts title=src/routes/docs/first/+server.ts
+import { redirect } from '@sveltejs/kit';
 import { hrefOf } from '@ogygia/content';
+import { docs } from '$lib/docs.server';
 
-hrefOf('/docs', 'routing');   // '/docs/routing'
-hrefOf('', 'routing');        // '/routing'
+export const GET = async () => {
+  const [first] = await docs.outline.addresses();
+  redirect(307, hrefOf('/docs', first ?? ''));
+};
 ```
 
-## Prev/next
+## Do and don't
 
-"Keep reading" links are controlled by two settings on `site()`:
-
-```ts
-site({ outline: guides, prevNext: 'graph', trail: 'group' });
-```
-
-- *`prevNext: 'order'`* (default) uses plain document order, the sidebar read from top to bottom.
-- *`prevNext: 'graph'`* follows the content graph (an entry's declared relations) and falls back to order, so a page's next link is the page it points onward to.
-- *`trail: 'site'`* (default) runs the trail through the whole site.
-- *`trail: 'group'`* stops prev/next at the boundary of each top-level section, so a site with several topics never links across them.
-
-The `<Pager>` component and the `trail` field of `docs.page()` both follow these settings.
-
-## Do / don't
-
-- *Do* let a bare collection sweep up the remainder, placing only the few pages that need a specific home and leaving the rest to convention.
-- *Do* trust the build errors. An orphan or a collision is a real structural mistake, reported with its id.
-- *Don't* maintain a separate list of pages by hand. The outline is the list, and a new file appears in the nav as soon as the glob sees it.
-- *Don't* encode order in a `+meta.json`. Order comes only from the `NN-` prefix, and the sidecar is for labels.
+- *Do* let a bare collection sweep up what you didn't place. Pick only the pages that need a particular home.
+- *Do* treat an outline error as a real mistake: a page nobody can reach, or two pages at one address.
+- *Do* add `redirect_from` when you move a page, and keep the field in your schema.
+- *Don't* keep a separate list of pages by hand. A new file joins the sidebar as soon as the collection sees it.
+- *Don't* put order in `+meta.json`. Order comes from the `NN-` prefix (or the date); the sidebar file names the section, and `"ordered": false` in it turns the prefix check off ([Folder options](/docs/content/macros/loaders#folder-folder-options)).

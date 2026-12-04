@@ -1,141 +1,510 @@
 ---
-title: Shells & components
-summary: The chrome around a page. Frame is the headless composition, and DocsShell and BlogShell are ready-made layouts built from the same pieces (Doc, Sidebar, Pager, Search), with an optional theme.
+title: Theming
+summary: DocsShell and BlogShell put a whole docs or blog layout around your pages in one import, and every piece of them is a component you can replace, remove or use on its own. The look is opt-in, from the stock theme, eight other themes or your own CSS on the .og-* classes.
 related:
   - content/sites/site
   - content/sites/search
   - regions/client-islands
 ---
 
-The site layer delivers the structure of your site as data, and these components render it. One headless frame, two ready-made shells and a handful of smaller components turn a `Site` into a page that looks like documentation, and you can override or replace each piece.
+The [site](/docs/content/sites/site) hands your pages plain data: a sidebar tree, a page view, search hits. The components on this page turn that data into a layout. *`DocsShell`* is a complete docs layout, with a header, the sidebar, search, a theme toggle and a bottom bar on phones. *`BlogShell`* is the same for a blog. Both are built from the public components (`Sidebar`, `Doc`, `Search` and the rest), with nothing private, so anything they do you can rebuild your own way.
 
-Which one to start from depends on how much of the layout you want to own. `DocsShell` gives you a working docs layout in one import, and `BlogShell` does the same for a blog. `Frame` keeps the composition but lets you bring your own header and sidebar, and the individual components (`Doc`, `Sidebar`, `Pager`) are there when you compose the page entirely yourself.
+The shells ship markup and `.og-*` class names, and no CSS. You choose the look with one or two stylesheet imports: the stock theme, one of eight other themes, or your own CSS. This site uses `DocsShell` with its own header and its own skin; the *[Playground ↗](/playground)* uses it with the stock parts and a theme picker in the corner.
 
-## One frame, two shells
+The plain layout is on [the site page](/docs/content/sites/site#render). Here it is with links in the header, the site name pointing at a separate home page, and a GitHub link added to the tools:
 
-*`Frame`* is the headless composition of a sidebar and a main area, with every region overridable: pass a component to _replace_ a region, `false`/`null` to _remove_ it, or nothing to keep the default. It imports no CSS and makes no design decisions:
+```svelte title=src/routes/docs/+layout.svelte
+<script lang="ts">
+  import DocsShell from '@ogygia/content/docs-shell';
+  import '@ogygia/content/theme.css';
+  import '@ogygia/content/shell.css';
+  import { meta } from '$lib/docs.remote';
 
-```svelte
-<script>
-	import { Frame } from '@ogygia/content';
-	import { docs } from '$lib/site.server';   // in a csr=false layout, server-only is fine
-	import MyHeader from '$lib/MyHeader.svelte';
+  let { children } = $props();
+  const shell = await meta();
 </script>
 
-<Frame site={docs} header={MyHeader} footer={null}>
-	{@render children()}
-</Frame>
-```
-
-The shells are *compositions of Frame and the public components*, with no privileged code. `DocsShell` follows the VitePress layout: a top header (brand, links, search, theme toggle), a left sidebar, a content column, and a mobile bottom bar with a slide-up sheet. `BlogShell` is the blog layout, with the same header and mobile chrome but no sidebar and an article-width column. Anything they do, your own composition can do too; they exist so that you don't have to build it.
-
-::: code-group
-
-```svelte [DocsShell]
-<script>
-	import DocsShell from '@ogygia/content/docs-shell';
-	import '@ogygia/content/theme.css';   // the design language (tokens + element styles)
-	import '@ogygia/content/shell.css';   // shell layout (header + sidebar + grid + mobile chrome)
-	import { meta } from '$lib/site.remote';
-	let { children } = $props();
-
-	const shellMeta = await meta();
-</script>
-
-<DocsShell meta={shellMeta} base="/docs" title="Docs">
-	{@render children()}
+<DocsShell
+  meta={shell}
+  base="/docs"
+  home="/"
+  title="Example"
+  links={[{ text: 'Blog', href: '/blog' }]}
+>
+  {#snippet actions()}
+    <a href="https://github.com/example/example">GitHub</a>
+  {/snippet}
+  {@render children()}
 </DocsShell>
 ```
 
-```svelte [BlogShell]
-<script>
-	import { BlogShell } from '@ogygia/content';
-	import '@ogygia/content/theme.css';
-	import '@ogygia/content/shell.css';
-	let { children } = $props();
+## Docs shell
+
+`DocsShell` is the default export of `@ogygia/content/docs-shell`. On a wide screen it draws a header (the site name, your links, search, the theme toggle), the sidebar on the left and the page beside it. At 900 pixels wide or less the header and sidebar hide, and a bottom bar takes over: search, the theme toggle and a menu button that opens the sidebar in a sheet.
+
+It needs the site's data one of two ways. *`meta`* is the result of the [`meta` remote](/docs/content/sites/remotes), which keeps the corpus on the server; that's the usual way. *`site`* is the site itself, for a layout that renders in the same pass as the site (see [Start from the scaffold](/docs/content/sites/site#from-zero)). Give it exactly one.
+
+| Prop | Default | What it does |
+| --- | --- | --- |
+| `meta` | none | `{ nav, switcher, data }` from `meta()`. On a [site with dimensions](/docs/content/sites/dimensions), call it with the slug. |
+| `site` | none | The site, in place of `meta`. |
+| `title` | the site's `data.title`, else `'Docs'` | The site name in the header and the bottom bar, and the end of every page's `<title>`. |
+| `links` | `[]` | `{ text, href }` links in the header's nav row. On phones they show in the sheet, above the nav tree. |
+| `base` | taken from the page | The mount prefix. By default it's the URL's path minus the current slug. |
+| `home` | `base` | Where the site name links. Set `home="/"` when the docs sit under a separate home page. |
+
+`DocsShell` brings its interactive parts as [islands](/docs/regions/client-islands): the sidebar and the bottom bar wake on load and are [kept](/docs/regions/client-islands#keep) across navigations, so the sidebar's highlight glides from page to page; the theme toggle and the version switcher wake on load; search wakes when the browser is idle. It also adds a small script to the `<head>` that applies the saved light or dark choice before the first paint.
+
+The search box needs the index at `{base}/search.json` and the no-JavaScript page at `{base}/search`; see [Search](/docs/content/sites/search).
+
+### Replace or remove a region {#regions}
+
+Every region of `DocsShell` is a snippet prop. Leave it out and the built-in one renders. Pass a snippet and yours renders in its place. Pass `null` (or a value that turns out `undefined`) and the region is gone.
+
+| Snippet | Arguments | The built-in |
+| --- | --- | --- |
+| `skip` | none | A "Skip to content" link to `#og-main`, the first thing a keyboard reaches. |
+| `header` | none | The whole top header. Replacing or removing it switches the shell to the panel form below. |
+| `brand` | none | The site name, linking to `home`. It defaults to the site's `data.title` (from `meta` or `site`), and to `'Docs'` when the site has none. |
+| `nav` | none | The row of `links`. |
+| `tools` | none | Search, the language switcher, the theme toggle and `actions`. |
+| `side` | none | Nothing. Content placed at the top of the sidebar, and at the top of the phone menu sheet. |
+| `sidebar` | `(tree, base)` | The `Sidebar` island with the nav tree. Your snippet gets the same [tree](/docs/content/sites/site#nav-tree) and base. |
+| `bar` | `(tree, base)` | The phone bottom bar and its sheet. |
+| `actions` | none | Nothing. Extra buttons (a GitHub link, say) at the end of the built-in `tools`, and in the phone menu sheet. Pass your own `tools` and render them there yourself. |
+
+The regions nest: replace the whole `header`, or keep it and replace only its `brand`, `nav` or `tools`. A `version` axis sits beside the brand, and every other axis, whatever its name, sits in `tools`. On phones the sheet's nav view shows every axis and the `links`; [Let readers switch](/docs/content/sites/dimensions#switcher) explains which axes they show.
+
+When you pass `header`, as a snippet or `null`, the shell takes its *panel form*: the sidebar becomes the whole chrome on a wide screen. Its top row holds `side` and, unless you passed `tools`, the theme toggle; below it come the tools (the version switcher, search, the language switcher, `actions`); then the nav. Phones keep the bottom bar either way. This site passes its own header, removes the panel's tools with `tools={null}`, and puts its section switcher in `side`:
+
+```svelte title=src/routes/docs/+layout.svelte
+<script lang="ts">
+  import DocsShell from '@ogygia/content/docs-shell';
+  import '@ogygia/content/shell.css';
+  import { meta } from '$lib/docs.remote';
+  import SiteHeader from '$lib/SiteHeader.svelte';
+  import SectionPicker from '$lib/SectionPicker.svelte' with {
+    wake: 'load'
+  };
+
+  let { children } = $props();
+  const shell = await meta();
 </script>
 
-<BlogShell base="/blog" title="Example blog" links={[{ text: 'Docs', href: '/docs' }]}>
-	{@render children()}
-</BlogShell>
+<DocsShell
+  meta={shell}
+  base="/docs"
+  home="/"
+  title="Example"
+  tools={null}
+>
+  {#snippet header()}
+    <SiteHeader />
+  {/snippet}
+  {#snippet side()}
+    <SectionPicker />
+  {/snippet}
+  {@render children()}
+</DocsShell>
 ```
 
-:::
+Snippets render on the server. `actions` and `side` also render in the phone sheet, which is an island, so they cross into it the way [snippets cross into islands](/docs/regions/snippets#captures): as a snapshot of the values they read when the page rendered.
 
-Both shells accept either `{site}` directly (the simple path, for csr=false layouts) or `{meta}` from the [meta remote](/docs/content/sites/remotes) (the path that keeps the corpus on the server). Each region a shell renders is a *conditional snippet prop*: pass a snippet to replace it, `null` to remove it, or nothing to keep the built-in one. This site removes the stock header (`header={null}`) and brings its own.
+## Blog shell
 
-## Styling is opt-in
+`BlogShell` is a header (the blog's name, your links, the theme toggle, optional search, `actions`) over one centered column, with no sidebar. It needs no site data at all. Its props are `title` (default `'Blog'`, also the end of each `<title>`), `base`, `links`, `search` (default `false`; `true` adds the search box, which needs `{base}/search.json`), and the `brand` and `actions` snippets. Unlike `DocsShell`, the blog components carry their own layout in component styles, painted from the same `--og-*` tokens, so `theme.css` alone gives the stock look and `shell.css` isn't needed. `BlogShell` paints the theme's background and text color, as `DocsShell` does. Those styles sit in `@layer ogygia`, so any plain rule of yours beats them.
 
-The shells ship *structure and `.og-*` class hooks, and import no CSS*. For the stock look, import the two stylesheets once in your root layout; for your own look, leave them out and style the `.og-*` classes yourself. Either way, you only load the CSS you ask for.
+Inside it go two components:
 
-- *`theme.css`* is the _design language_: the token palette (`--og-*`) and the element styles shared by every shell.
-- *`shell.css`* is the shells' _layout_: header, sidebar, grid and mobile chrome.
+- *`<BlogList posts={…} />`* is the index: posts newest first, under a heading per year (`group={false}` for one flat list). Each post is a card with its date, title, summary, author and tags, or whatever your `item` snippet draws. `title` and `intro` head the page. `posts` is a list of `BlogPostRef` (`{ href, title, date, summary?, author?, tags? }`).
+- *`<BlogPost view={…} />`* is one post from a page view: a dateline (date and author), the title, summary and tags, the body, a `footer` snippet, and links to the previous and next post. `back` adds a link to the index above the title (`backLabel` changes its text). It writes the title, summary, author and date into the `<head>`.
 
-Because they are separate imports, you can keep the tokens and swap the layout, or keep the layout and repaint it with your own tokens. Every rule lives in `@layer ogygia`, so *any unlayered rule you write takes precedence* without specificity battles or `!important`:
+A blog is a [dated collection](/docs/content/sites/outline#dated) with its own small site. Its remotes give `BlogPost` a page and `BlogList` the list, mapped down to what a card shows:
 
-```css
-/* your skin: unlayered → beats every @layer ogygia rule with plain selectors */
-.og-sidebar { border-right: 1px dashed var(--og-line); }
-```
+```ts title=src/lib/blog.remote.ts
+import { remotes, withRemotes } from '@ogygia/content/server';
+import type {
+  BlogPostRef,
+  PageFields,
+  PostFields
+} from '@ogygia/content';
+import { blog, posts } from './blog.server';
 
-Alternative token themes live under `@ogygia/content/themes/*`; swap the import and keep everything else:
+export const { page: post } = remotes(blog, { base: '/blog' });
 
-```svelte
-<script>
-	import '@ogygia/content/themes/thalassa.css';   // or alexandria, daidalos, nephele, …
-	import '@ogygia/content/shell.css';
-</script>
-```
-
-## The components
-
-Each of these is a plain component that you can use without a shell:
-
-- *`<Doc {view} />`* lays out one page from a [`docs.page()`](/docs/content/sites/remotes) view: eyebrow, title, the rendered body, the *On this page* rail from `view.headings`, and prev/next. Props turn the breadcrumbs, the pager and the keep-reading list on or off.
-- *`<Sidebar />`* renders the nav tree and tracks the active row. It is a [client island](/docs/regions/client-islands), so its marker moves smoothly across SPA navigations. A group with `collapsed` in the outline folds: `collapsed: true` starts closed unless it holds the current page, and `collapsed: false` starts open.
-- *`<Pager />`* renders the prev/next footer from the outline's `prevNext`.
-- *`<OnThisPage headings={…} />`* is the scroll-spy rail. `<Doc>` mounts it, and you can use it on its own when you compose your own article.
-- *`<Switcher />`* is the version/locale picker on a [dimensioned](/docs/content/sites/dimensions) site. It is a Bits UI dropdown, and therefore an island. `DocsShell` puts a `version` axis by the brand and every other axis, whatever its name, with the tools. On phones the sheet's nav view shows every axis and the `links`.
-
-`DocsShell`'s brand text defaults to the site's `data.title` (from `meta` or `site`), and to `'Docs'` when the site has none.
-
-- *`<Search />` / `<SearchPage />`* are the ⌘K palette and the no-JS results page; see [Search](/docs/content/sites/search).
-- *`<BlogList {posts} />` / `<BlogPost {view} />`* are the blog components, a dated index and the article layout. Both read the same `PageView` shape as `<Doc>`.
-- *`<TabGroup>` / `<Tab>`* are tabbed panels, which `::: code-group` markdown also produces without any imports (the tabs above are made that way).
-
-## Doc, on its own
-
-The article layout needs nothing but a view, and no shell is required:
-
-```svelte
-<script>
-	import { Doc } from '@ogygia/content';
-	import * as docs from '$lib/site.remote';
-
-	const view = await docs.page(slug);
-</script>
-
-<Doc {view} keepReading={view.trail?.related} />
-```
-
-The body inside `view` is a baked [region](/docs/regions/held-regions) ticket, so every island the source `.svx` imported wakes on the page exactly as it would in an in-pass render. These docs use `<Doc>`: the article you are reading, its on-this-page rail and the pager below it are all this component.
-
-## Overriding markdown elements
-
-The `components` map on `site()` replaces how markdown elements render, using *real component values in app code* rather than import paths in config. The compiled markup routes overridable tags through one slot, which looks the tag up in the map at render time:
-
-```ts
-export const docs = site({
-	outline: guides,
-	components: { img: OptimizedImage, code: FancyCode }
+export const postList = withRemotes<PageFields & PostFields>(
+  posts
+).list({
+  map: (e): BlogPostRef => ({
+    href: `/blog/${e.id}`,
+    title: e.data.title,
+    date: e.data.date,
+    summary: e.data.summary,
+    author: e.data.author,
+    tags: e.data.tags
+  })
 });
 ```
 
-The built-in default maps `a` to `Link`, so id-form links (`[Guide](routing)`) resolve against the site's address space and stay correct under any mount prefix. A shell provides the map through context, and tier-2 renders can provide it themselves. The slot itself is `SiteSlot`, which compiled markdown imports from `@ogygia/content/slot`. You never import it yourself, and with no map in context it renders each element as the plain tag (or `a` as `Link`).
+The layout wraps the blog in the shell, the index renders the list, and the post route mounts like a docs page (`export const { load, entries } = blog` in `src/routes/blog/[slug]/+page.server.ts`, with `prerender = true`):
 
-## Do / don't
+```svelte title=src/routes/blog/+layout.svelte
+<script lang="ts">
+  import { BlogShell } from '@ogygia/content';
+  import '@ogygia/content/theme.css';
 
-- *Do* start with `DocsShell`, which gives you a working docs site in one import, and move to `Frame` or the individual components only when you need to.
-- *Do* import the CSS once in your root layout. The shells import none themselves, which is what lets you bring your own.
-- *Don't* pass `site` through every component. A shell sets it on context, and the components inside read it without props.
-- *Don't* reimplement the on-this-page rail or the pager. `view.headings` and `view.trail` already carry the data, and `<Doc>` renders both.
+  let { children } = $props();
+</script>
+
+<BlogShell
+  base="/blog"
+  title="Example blog"
+  links={[{ text: 'Docs', href: '/docs' }]}
+>
+  {@render children()}
+</BlogShell>
+```
+
+```svelte title=src/routes/blog/+page.svelte
+<script lang="ts">
+  import { BlogList } from '@ogygia/content';
+  import { postList } from '$lib/blog.remote';
+
+  const posts = await postList();
+</script>
+
+<BlogList
+  {posts}
+  title="Example blog"
+  intro="Notes from the team."
+/>
+```
+
+```svelte title=src/routes/blog/[slug]/+page.svelte
+<script lang="ts">
+  import { page } from '$app/state';
+  import { BlogPost } from '@ogygia/content';
+  import { post } from '$lib/blog.remote';
+
+  const view = (await post(page.params.slug ?? ''))!;
+</script>
+
+<BlogPost {view} back="/blog" />
+```
+
+## Doc component {#doc}
+
+`<Doc {view} />` lays out one page from a [page view](/docs/content/sites/site#page-view): the section label above the title, the title and summary, the body, the "keep reading" cards, the previous and next links, and the on-this-page rail on the right. On a phone the rail becomes a list under the title. It also writes the `<title>` (the page's title, then the shell's `title`) and the description into the `<head>`, and adds copy and permalink buttons to each code block. It needs no shell.
+
+| Prop | Default | What it does |
+| --- | --- | --- |
+| `view` | required | The page view. |
+| `crumbs` | `false` | Shows the group path above the title, for deep trees. |
+| `toc` | `true` | The on-this-page rail and the phone list. The rail lists the title even on a page with no headings. |
+| `pager` | `true` | The previous and next links. |
+| `suggested` | `true` | The "keep reading" cards. |
+| `keepReading` | `view.trail.suggested` | The pages the cards show. Pass `view.trail.related` to show only the pages the page names. |
+| `eyebrow` | `view.section` | The text above the title. |
+| `footer` | none | A snippet between the body and the cards: an edit link, a feedback form. |
+
+```svelte title=src/routes/docs/[...slug]/+page.svelte
+<script lang="ts">
+  import { page } from '$app/state';
+  import { Doc } from '@ogygia/content';
+  import * as docs from '$lib/docs.remote';
+
+  const view = (await docs.page(page.params.slug ?? ''))!;
+</script>
+
+<Doc {view} keepReading={view.trail.related}>
+  {#snippet footer()}
+    <a href="https://example.com/edit/{view.slug}"
+      >Edit this page</a
+    >
+  {/snippet}
+</Doc>
+```
+
+The body is rendered on the server, so every island the `.svx` file imports wakes exactly as it would anywhere else. This page is a `<Doc>`.
+
+## Components {#the-components}
+
+Every component is exported from `@ogygia/content` (`DocsShell` from `@ogygia/content/docs-shell`) and works without a shell. The ones marked as islands run code in the browser: the shells import them as islands already, and when you place one yourself, import it with a `wake` mark, such as `import { Sidebar } from '@ogygia/content' with { wake: 'load' }` ([named imports](/docs/regions/client-islands#named-and-barrel-imports)).
+
+| Component | Island | What it does |
+| --- | --- | --- |
+| `DocsShell`, `BlogShell` |  | The two layouts above. |
+| `Frame` |  | A bare sidebar-and-main layout for [your own shell](#frame). |
+| `Doc` |  | [One docs page](#doc). |
+| `BlogList`, `BlogPost` |  | [The blog index and one post](#blog-shell). |
+| `Sidebar` | yes | The nav tree: `nav` (a tree) and `base`, or a `site` to read it from. Marks the current page, centers it when it's out of view, keeps its scroll position per tab, and is one tab stop with arrow keys inside. `item` draws a page row yourself (`(leaf, active)`). A group with `collapsed` folds: `collapsed: true` starts closed unless it holds the current page, and `collapsed: false` starts open. |
+| `OnThisPage` | yes | The on-this-page rail from `headings`, with the `title` first. Highlights the section being read (`scrollspy`, default `true`); `label` and an `item` snippet change it. |
+| `Pager` |  | Previous and next links from `trail`, with `previousLabel` and `nextLabel`. |
+| `Search` | yes | The search box and ⌘K palette. See [Search](/docs/content/sites/search#palette). |
+| `SearchPage` |  | Search with no JavaScript. See [Search](/docs/content/sites/search#no-js). |
+| `Switcher` | yes | The version and language menus from a `switcher`; `for` limits it to some axes. See [Let readers switch](/docs/content/sites/dimensions#switcher). |
+| `ThemeToggle` | yes | Flips the page between light and dark. See [Light and dark](#dark-mode). |
+| `CodeChrome` | yes | Copy and permalink buttons on every code block matching `selector` (default `.og-body pre`). `Doc` and `BlogPost` include it. |
+| `TabGroup`, `Tab` |  | Tabbed panels: a `TabGroup` (`group`, default `'tabs'`) holds `Tab`s, each named by its `label`. The chosen tab is shared by every group with the same `group` name and remembered across pages. Markdown's `::: code-group` makes them for you ([tabs](/docs/content/markdown#tabs)). |
+| `Sheet`, `BottomBar` | `Sheet` | The phone sheet (a dialog with `open` bindable, a `label` and a `footer` snippet) and the bar it opens from (`lead` and `actions` snippets and a `label`), for building your own phone chrome. |
+| `Link` |  | A link whose bare `href` resolves against the site's addresses. See [Swap how markdown elements render](#overrides). |
+| `SiteSlot` |  | What markdown elements render through when `overrides` is on. You don't use it directly. |
+
+Two helpers go with them. `getShellContext()` returns what a shell or `Frame` shares with the components inside it: `base` always; `title` under `DocsShell` and `BlogShell`, and under `Frame` when the site has a `data.title`; `site` and `components` under `Frame` and `DocsShell site={…}`. `roving({ selector, orientation?, loop? })` is the arrow-key behavior of the sidebar as an attachment (`{@attach roving({ selector: 'a' })}`), for a nav of your own.
+
+## Styling
+
+The components import no CSS, and `DocsShell`, `Frame` and the rest of the docs components carry no look of their own. The exceptions carry a few scoped rules, all in `@layer ogygia`: `Doc` has one that shows its phone heading list at 900 pixels wide or less, `ThemeToggle` styles its own button (size, border, radius, background, the icon swap), and the blog components are described above. Each element carries an `.og-*` class, and two stylesheets paint them:
+
+- *`@ogygia/content/theme.css`* is the look: the `--og-*` tokens (colors, fonts, sizes, motion) and the styles of every component, `Doc`'s prose and code blocks included.
+- *`@ogygia/content/shell.css`* is `DocsShell`'s layout: the header, the sidebar column, the grid and the phone chrome. It holds no colors; it reads them from the tokens.
+
+Import them once, in the layout that mounts the shell. Every rule in both, and in the themes, sits in `@layer ogygia`, so any rule of yours outside a layer beats it, whatever its specificity, with no `!important`. The components' own scoped rules are in the layer too. Three levels follow, from a ready theme to your own CSS, and then light and dark.
+
+### Pick a theme {#themes}
+
+Besides the stock `theme.css`, eight themes ship under `@ogygia/content/themes/`, each a full replacement for `theme.css` over the same markup: `alexandria` (warm paper with serif headings), `daidalos` (a compact reference manual with numbered sections), `kalliope` (a two-ink print zine), `nephele` (a floating glass header and sidebar), `pyros` (stark monochrome with one signal color), `selas` (a monospace terminal), `thalassa` (deep ocean blues) and `zephyros` (soft shadows and round shapes). The [Playground ↗](/playground) has a picker that switches between all nine. In the [layout above](#docs-shell), import `shell.css` first and the theme after it, in place of `theme.css`:
+
+```svelte title=src/routes/docs/+layout.svelte
+<script lang="ts">
+  import '@ogygia/content/shell.css';
+  import '@ogygia/content/themes/thalassa.css';
+</script>
+```
+
+### Change the tokens {#tokens}
+
+To keep a theme and change its colors, fonts or widths, set the `--og-*` tokens in a stylesheet of your own. The main ones are `--og-accent`, the surfaces `--og-bg`, `--og-bg-subtle`, `--og-bg-raised` and `--og-bg-inset`, the text colors `--og-text`, `--og-text-dim` and `--og-text-faint`, `--og-line`, the fonts `--og-font` and `--og-mono`, and the widths `--og-side-w`, `--og-toc-w` and `--og-content-w`. A token set on `:root` applies in light and dark alike. For a dark value, set it for a system in dark mode and for an explicit `data-theme='dark'`:
+
+```css title=src/app.css
+:root {
+  --og-accent: #7c3aed;
+  --og-font: 'Inter Variable', system-ui, sans-serif;
+  --og-side-w: 18rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --og-accent: #a78bfa;
+  }
+}
+
+:root[data-theme='dark'] {
+  --og-accent: #a78bfa;
+}
+```
+
+### Skin it with your own CSS {#skin}
+
+To make the docs look like the rest of your site, leave `theme.css` out, keep `shell.css` for the layout, and paint the `.og-*` classes yourself: `.og-sidebar`, `.og-nav-link`, `.og-active`, `.og-doc`, `.og-title`, `.og-body`, `.og-pager`, `.og-search-trigger` and the rest. Map your design's colors onto the handful of tokens `shell.css` reads (`--og-bg`, `--og-bg-raised`, `--og-bg-subtle`, `--og-text`, `--og-text-dim`, `--og-text-faint`, `--og-line`, `--og-font`, `--og-mono`, `--og-accent`, `--og-side-w`, `--og-bar-h`). This site works this way: it imports only `shell.css`, bridges its own tokens, and styles the classes in two files of its own. With neither stylesheet, you get the bare markup and write the layout too.
+
+```css title=src/lib/styles/docs-skin.css
+:root {
+  --og-bg: var(--surface);
+  --og-text: var(--ink);
+  --og-line: var(--rule);
+  --og-accent: var(--brand);
+  --og-font: var(--font-body);
+}
+
+.og-nav-link.og-active {
+  color: var(--brand);
+  font-weight: 600;
+}
+```
+
+### Light and dark {#dark-mode}
+
+The stock theme and the eight others follow the visitor's system setting, and `data-theme="light"` or `data-theme="dark"` on `<html>` overrides it. `ThemeToggle` flips between light and dark. A choice that differs from the visitor's system setting is set on `<html>` and stored in `localStorage` under `key` (default `og-theme`). Flipping back to the system's theme clears both, so the page follows the system again, even when it changes later. The change runs inside a view transition when motion isn't reduced, as one cross-fade of the whole page, with `data-ph-switching` on `<html>` meanwhile so a theme can mute its own transitions. `label` sets its accessible name (default `Dark theme`), and the button is pressed while the page is dark.
+
+Both shells add a script to the `<head>` that applies the stored choice before the first paint, so a dark page doesn't flash light. In a layout of your own, add the same script with `script()` from `ogygia`, using the toggle's key:
+
+```svelte title=src/routes/docs/+layout.svelte
+<script lang="ts">
+  import { script } from 'ogygia';
+  import { ThemeToggle } from '@ogygia/content' with {
+    wake: 'load'
+  };
+  import '@ogygia/content/theme.css';
+
+  let { children } = $props();
+
+  const applyTheme = script((key: string) => {
+    try {
+      const t = localStorage.getItem(key);
+      if (t === 'light' || t === 'dark')
+        document.documentElement.setAttribute('data-theme', t);
+    } catch {
+      // no storage, as in some private windows: keep the system theme
+    }
+  }, 'og-theme');
+</script>
+
+<svelte:head>{@html applyTheme}</svelte:head>
+
+<ThemeToggle />
+{@render children()}
+```
+
+## Custom shells {#frame}
+
+`Frame` is the layout with nothing decided for you: a skip link, an optional header, the sidebar, the main area and an optional footer. Each region takes a component (which gets `site` as a prop), `false` or `null` to remove it, or nothing for the default. The default sidebar is the `Sidebar` island over the site's tree; there's no default header or footer. `base` overrides the mount prefix, which is otherwise taken from the page. Its layout rules are in `theme.css` (`.og-frame`, `.og-side`, `.og-main`, `.og-header`, `.og-footer`), so it doesn't need `shell.css`.
+
+`Frame` takes the `site` itself, not `meta`, so the site has to be importable by the layout: an ordinary module, not a `.server.ts` one. That's the same-pass shape [the scaffold](/docs/content/sites/site#from-zero) uses, with the same [`content_collection_not_server_only`](/e/content_collection_not_server_only) warning. In return the components inside get the whole site through context, which [element overrides](#overrides) need.
+
+```svelte title=src/routes/docs/+layout.svelte
+<script lang="ts">
+  import { Frame } from '@ogygia/content';
+  import '@ogygia/content/theme.css';
+  import { docs } from '$lib/docs';
+  import Header from '$lib/Header.svelte';
+
+  let { children } = $props();
+</script>
+
+<Frame site={docs} header={Header}>
+  {@render children()}
+</Frame>
+```
+
+```svelte title=src/lib/Header.svelte
+<script lang="ts">
+  import type { Site } from '@ogygia/content';
+  import { Search, ThemeToggle } from '@ogygia/content' with {
+    wake: 'load'
+  };
+
+  let { site }: { site: Site } = $props();
+</script>
+
+<a href="/docs">{site.data?.title ?? 'Docs'}</a>
+<Search base="/docs" />
+<ThemeToggle />
+```
+
+To keep the corpus on the server and still lay the page out yourself, skip `Frame` and place the islands over the `meta` remote's data. `Sidebar` takes the tree as `nav`. The markup mirrors `Frame`'s: `.og-shell` paints the page (its background, text color and font, and border-box sizing inside it), and `.og-header`, `.og-frame`, `.og-side` and `.og-main` lay it out, all from `theme.css`. The `.og-skip` link is `Frame`'s skip link, and `tabindex="-1"` keeps `<main>` focusable so the link can move focus there:
+
+```svelte title=src/routes/docs/+layout.svelte
+<script lang="ts">
+  import { Sidebar } from '@ogygia/content' with {
+    wake: 'load',
+    keep: 'og-sidebar'
+  };
+  import { Search, ThemeToggle } from '@ogygia/content' with {
+    wake: 'load'
+  };
+  import '@ogygia/content/theme.css';
+  import { meta } from '$lib/docs.remote';
+
+  let { children } = $props();
+  const shell = await meta();
+</script>
+
+<div class="og-shell">
+  <a class="og-skip" href="#og-main">Skip to content</a>
+  <header class="og-header">
+    <a href="/docs">Docs</a><Search base="/docs" /><ThemeToggle
+    />
+  </header>
+  <div class="og-frame">
+    <aside class="og-side">
+      <Sidebar nav={shell.nav} base="/docs" />
+    </aside>
+    <main class="og-main" id="og-main" tabindex="-1">
+      {@render children()}
+    </main>
+  </div>
+</div>
+```
+
+## Element overrides {#overrides}
+
+A site can render chosen markdown elements with your own components: every image as a figure with a caption, every code span with a tooltip. It takes three things:
+
+1. *Turn on `overrides`* in the content plugin's markdown settings. `true` covers `a`, `img` and `code`; `{ tags: ['a', 'img', 'table'] }` picks the elements. Each chosen element then compiles to a slot that looks up its component when the page renders. (With `overrides` on, [`markdown.region`](/docs/content/api/config#markdown) is skipped for every file.)
+2. *Map tags to components* with `site({ components })`, using the components themselves, not import paths. A component gets the element's attributes as props and its content as `children`.
+3. *Render the body inside a shell given the site.* The map reaches the slot through the shell's context, so it applies where `DocsShell site={…}` or `Frame` wraps the page in the same pass.
+
+```ts title=vite.config.ts
+import { sveltekit } from '@sveltejs/kit/vite';
+import { ogygia } from 'ogygia/vite';
+import { content } from '@ogygia/content/vite';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  plugins: [
+    ogygia(),
+    content({ markdown: { +++overrides: true+++ } }),
+    sveltekit()
+  ]
+});
+```
+
+```ts title=src/lib/docs.ts
+import { content, site } from '@ogygia/content';
+import Figure from './Figure.svelte';
+
+const guides = content({
+  loader: import.meta.og.loader.folder('../content/docs')
+});
+
+export const docs = site({
+  outline: guides,
+  components: { img: Figure }
+});
+```
+
+```svelte title=src/lib/Figure.svelte
+<script lang="ts">
+  let { src, alt }: { src?: string; alt?: string } = $props();
+</script>
+
+<figure>
+  <img {src} {alt} />
+  <figcaption>{alt}</figcaption>
+</figure>
+```
+
+The route's `+page.server.ts` mounts `docs.load` and `docs.entries` from `$lib/docs` as [usual](/docs/content/sites/site#mount). The layout gives the shell the site itself, and the page reads its view with `docs.page()` in the same pass, not through the `page` remote, so the body renders inside the shell:
+
+```svelte title=src/routes/docs/+layout.svelte
+<script lang="ts">
+  import DocsShell from '@ogygia/content/docs-shell';
+  import '@ogygia/content/theme.css';
+  import '@ogygia/content/shell.css';
+  import { docs } from '$lib/docs';
+
+  let { children } = $props();
+</script>
+
+<DocsShell +++site={docs}+++ base="/docs" title="Example">
+  {@render children()}
+</DocsShell>
+```
+
+```svelte title=src/routes/docs/[...slug]/+page.svelte
+<script lang="ts">
+  import { page } from '$app/state';
+  import { Doc } from '@ogygia/content';
+  import { docs } from '$lib/docs';
+
+  const view = (await +++ docs.page(
+    page.params.slug ?? '',
+    { base: '/docs' }
+  )) +++!;
+</script>
+
+<Doc {view} />
+```
+
+Without a map entry, `a` renders through `Link`. A bare `href` in prose, with no scheme and not starting with `/`, `#` or `.` (`[routing](guides/routing)`), resolves against the site's addresses and old addresses and gets the shell's `base` in front, so prose never hardcodes the mount. An address the site doesn't know is left as written. On a [site with dimensions](/docs/content/sites/dimensions#links), a bare address resolves in the page's own version and language. Under a preview, a bare link to a page only the preview sees resolves too.
+
+On the remotes path, a page's body is rendered by the `page` remote, and it renders inside its site as it does under the shell: the map applies and a bare `href` resolves under the mount.
+
+## Do and don't
+
+- *Do* start from `DocsShell` and replace regions with snippets before you reach for `Frame`.
+- *Do* import the stylesheets once, in the layout that mounts the shell. The components import none themselves.
+- *Do* import a component with a `wake` mark when you place an interactive one yourself.
+- *Don't* fight specificity over the stylesheets. A plain unlayered rule already beats every rule in `theme.css`, `shell.css` and the themes.
+- *Don't* rebuild the on-this-page list or the pager by hand. `view.headings` and `view.trail` carry the data, and `<Doc>` draws both.

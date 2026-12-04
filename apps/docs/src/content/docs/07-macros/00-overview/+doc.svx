@@ -1,54 +1,80 @@
 ---
-title: The import.meta.og surface
-summary: One compile-time namespace for the things ogygia can settle at build time. Each call looks like runtime code, but it runs during the build, can see the module graph, and inlines its result. This page covers the rules they share, and each macro has its own page.
+title: Macros
+summary: import.meta.og.* is one namespace for work the build does once instead of on every request. The Vite plugin rewrites each call before your app runs, so no import.meta.og object exists at runtime.
 related:
-  - content/macros/loaders
   - macros/wire
-  - macros/bake
+  - bake/overview
+  - content/macros/loaders
 ---
 
-Some of what an app does never changes between requests: which markdown files exist, how a class crosses an island boundary, what a code sample looks like once highlighted, or the nav tree computed from a corpus. That work belongs in the *build* rather than in every request, and `import.meta.og.*` is where ogygia puts it.
+Some of what an app does never changes between requests: which markdown files exist, how a class crosses an island boundary, what a code sample looks like once highlighted, the nav tree built from a corpus. That work belongs in the build, and `import.meta.og.*` is where ogygia puts it.
 
-Everything under `import.meta.og` is a *compile-time construct*. It reads like a normal call, but the ogygia Vite plugin rewrites it at build time, before your code runs, and there is no `import.meta.og` object at runtime. If a construct ever reached the browser without being rewritten, it would throw on its first line rather than half-work.
+Everything under `import.meta.og` is a *compile-time construct*. It reads like a normal call, but the Vite plugin rewrites it while it builds the module, and there's no `import.meta.og` object at runtime. If a call ever reached the browser unrewritten, it would throw on its first line rather than half work.
 
-## The family
+In the example, `bake` runs `buildNav()` at build time and the module ships only its result. `bake` comes with its own package; [Bake](/docs/bake/overview) covers it.
 
-`ogygia` compiles this one in every app:
+```ts title=src/lib/nav.ts
+import { buildNav } from '$lib/server/nav-builder';
 
-| Construct | Turns into |
+export const nav = import.meta.og.bake(() => buildNav());
+```
+
+## Macro list {#family}
+
+`ogygia` compiles these in every app:
+
+| Macro | What it does |
 | --- | --- |
-| [`wire({ encode, decode })`](/docs/macros/wire) | the transportable-codec key on a class |
+| [`wire({ encode, decode })`](/docs/macros/wire) | Lets a class's instances cross into islands as one live object. |
+| [`$(fn)`](/docs/data-state/boundary#functions) | Lets a function cross into an island, with what it captured. Given a value, checks that it can cross. |
+| [`store(factory)`](/docs/data-state/boundary#stores-factory-stores) | Registers a store factory, so a store's own methods survive the crossing. |
+| [`source(fn)`](/docs/postrender/invalidate#sources) | Declares a data source, so stored pages can be invalidated by the function and its arguments. |
 
-`@ogygia/bake` adds [`bake(fn)`](/docs/macros/bake) when its `bake()` plugin is listed: the *result* of running `fn` at build, inlined.
+The others come with a package, and work when its plugin is listed beside `ogygia()`:
 
-A region is marked on its import, named or default (`import { Header } from '@company/ui' with { wake: 'load' }`), not with a macro: see [Client islands](/docs/regions/client-islands#named-and-barrel-imports).
+| Macro | Package | What it does |
+| --- | --- | --- |
+| [`bake(fn)`](/docs/bake/overview) | `@ogygia/bake` | Runs `fn` at build time and inlines its result. |
+| [`loader.markdown/folder/json/git`](/docs/content/macros/loaders) | `@ogygia/content` | A content source for `content({ loader })`. |
+| [`code(source, lang, meta?)`](/docs/content/macros/code) | `@ogygia/content` | A highlighted snippet, baked to a static region. |
+| [`md(text)`](/docs/content/macros/md) | `@ogygia/content` | A markdown string, rendered to a static region. |
+| [`regions(glob)`](/docs/content/macros/regions) | `@ogygia/content` | A block registry built from a folder. |
+| [`image(path, options?)`](/docs/image/show#macro) | `@ogygia/image` | An image descriptor for `<Img>`, made at build. |
+| [`image.glob(pattern, options?)`](/docs/image/show#glob) | `@ogygia/image` | Descriptors for every image a glob matches. |
+| [`image.card(component, options)`](/docs/image/cards) | `@ogygia/image` | A social card rendered from a component. |
 
-[`@ogygia/content`](/docs/content/overview) adds four more when its `content()` plugin is listed. They follow the same rules, and their pages live in the content section:
+A region isn't a macro: you mark it on its import (`import { Header } from '$lib/ui' with { wake: 'load' }`). See [Client islands](/docs/regions/client-islands#named-and-barrel-imports).
 
-| Construct | Turns into |
-| --- | --- |
-| [`loader.markdown/folder/json/git`](/docs/content/macros/loaders) | a content *source* for `content({ loader })` |
-| [`code(source, lang, meta?)`](/docs/content/macros/code) | a highlighted snippet, baked to a static *region* |
-| [`md(text)`](/docs/content/macros/md) | a Markdown string, rendered to a static *region* |
-| [`regions(glob)`](/docs/content/macros/regions) | a block *registry* from a folder |
+A plugin can claim a name of its own under `import.meta.og` with `b.macro()`; [Macros](/docs/core/build#macros) in Build context describes it.
 
-A plugin can claim a name of its own under `import.meta.og` with `b.macro()`; [Writing a plugin](/docs/core/plugins#the-build-context-b) describes it.
+## Types
 
-## Why it looks like `import.meta.glob`
+TypeScript needs to know the macros exist. `ogygia/types` declares `wire`, `$`, `store` and `source`, and each package declares its own. Add the lines for what you use to a `.d.ts` file in `src`.
 
-These constructs live on `import.meta` because they behave like Vite's own `import.meta.glob`, which is a call that never runs and that the bundler resolves at build time. Putting them there carries over the intuitions people already have for `import.meta.glob`: the arguments are *literals*, you don't alias the call or pass it around, and the build is what answers. It also gives you a single namespace and a single autocomplete entry, and because ogygia owns the namespace, nothing else can collide with it.
+```ts title=src/ogygia.d.ts
+/// <reference types="ogygia/types" />
+/// <reference types="@ogygia/bake/types" />
+/// <reference types="@ogygia/content/types" />
+/// <reference types="@ogygia/image/types" />
+```
 
-The test for whether something belongs here is *literal inputs and a result the build can determine*. A runtime wrapper around `import.meta.glob` is the pattern these constructs replace.
+## Design {#why-import-meta}
 
-## What they share
+These macros live on `import.meta` because they behave like Vite's own `import.meta.glob`: a call that never runs, which the bundler answers at build time. The habits you have for `import.meta.glob` carry over. You don't alias the call or pass it around, and what the build has to read is written out literally. One namespace also means one autocomplete entry, and nothing else can collide with it.
 
-- *Literal arguments.* A glob, a language or a repo spec is a plain string that the build can read. A template literal with `${…}` interpolation is a runtime value, so it is a build error that names the offending expression.
-- *Detection by parsing.* A construct is found by parsing the code rather than by searching its text, so the same words inside a comment or a string are never mistaken for a call.
-- *Errors at build time.* Misuse fails the build with an `[ogygia]` message that names the file, the line and the fix, rather than silently doing nothing or surprising you at runtime.
-- *No runtime cost.* The rewrite happens once, at build time, and what ships is only the result: a source, a region, a registry, a codec key or a constant.
+A runtime wrapper around `import.meta.glob` is the pattern these macros replace.
 
-Each construct has its own page with its full contract. If you have content, start with [loaders](/docs/content/macros/loaders); if you share state across islands, start with [`wire`](/docs/macros/wire); and for running something at build and shipping only the answer, see [`bake`](/docs/macros/bake).
+## Rules
 
----
+- *What the build reads is literal.* A glob, a language or a repo spec is a plain string. A template literal with `${…}` is a runtime value, so it fails the build and names the expression. `$` and `bake` take their function written inline, since the build reads its source.
+- *Found by parsing.* A call is found by parsing the code, not by searching its text, so the same words in a comment, a string or a code block are never taken for a call.
+- *Errors at build time.* Misuse fails the build with an `[ogygia]` message that names the file, the line and the fix.
+- *No runtime cost.* The rewrite happens once, and what ships is only the result: a source, a region, a registry, a codec key or a constant.
 
-_Each macro above respects one boundary, and [the constraints](/docs/reference/constraints) describe the rules._
+Three errors apply to every package's macros:
+
+- A macro whose plugin isn't listed fails with [`macro_needs_plugin`](/e/macro_needs_plugin), which names the package and the plugin.
+- A macro works in your app's own source, and in the files an installed package lists in `"ogygia.files"`. Anywhere else it fails with [`macro_outside_app`](/e/macro_outside_app).
+- A package's macro is compiled in a module and in a component's `<script>`, not in a template expression. A call in markup fails with [`macro_in_markup`](/e/macro_in_markup): call it in the `<script>` and use the value in the markup. (`$` from `ogygia` is the exception: it works in markup.)
+
+[Constraints](/docs/reference/constraints) lists every rule about what can cross into an island.

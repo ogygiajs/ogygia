@@ -1,79 +1,154 @@
 ---
-title: Overview
-summary: Testing for ogygia. The devtools and the SSR profiler as test primitives, so your Playwright tests can measure hydration, interactions, server time and page weight, and fail when a budget is missed.
+title: Testing
+summary: '@ogygia/testing turns what the devtools and the SSR profiler measure into test checks. Your Playwright tests click through the app as they already do, and fail when hydration breaks, an interaction gets slow or a page misses its budget.'
 related:
-  - testing/guide
+  - testing/setup
+  - testing/matchers
   - devtools/overview
-  - devtools/profiler/overview
 ---
 
-A performance problem that you find by hand in the devtools tends to come back a few releases later, because nothing checks for it. `@ogygia/testing` lets your tests use what the [devtools](/docs/devtools/overview) and the profiler measure. Your tests click through the app as they already do, ogygia measures what happened, and the test asserts on the result.
+A performance problem you find by hand in the devtools tends to come back a few releases later, because nothing checks for it. `@ogygia/testing` lets your tests use what the [devtools](/docs/devtools/overview) and the [SSR profiler](/docs/devtools/profiler/overview) measure. Your tests drive the app as they already do, ogygia measures what happened, and the test asserts on the result.
 
-It is a test helper, not a plugin: nothing goes in `vite.config.ts` for it. It gives you four primitives on an `ogygia` fixture:
-
-| Primitive | What it measures |
-| --- | --- |
-| `page()` | The page load as the browser measured it: vitals, each island's wake, and the dock's Page tab findings. |
-| `hydration()` | Each island's hydration status, with the difference for one whose markup changed. |
-| `record(actions)` | What your actions did: slow interactions, dead clicks, requests, long tasks, shifts and errors. |
-| `profile(path)` | The SSR profiler's report for a path: score, forecast, findings and weight. |
-
-## Install
-
-```bash
-pnpm add -D @ogygia/testing @playwright/test
-```
-
-The app under test lists `testing()` from `@ogygia/testing/vite`, and `devtools({ profiler: true })` from [`@ogygia/devtools`](/docs/devtools/overview) when you use `profile()`. That is the dev server, or a preview build with them listed.
-
-## A first test
-
-ogygia does not import Playwright itself, so you hand it your own `test` and `expect`:
-
-```ts title=tests/fixtures.ts
-import { test as base, expect as baseExpect } from '@playwright/test';
-import { withOgygia } from '@ogygia/testing';
-
-export const { test, expect } = withOgygia(base, baseExpect);
-```
+It works in two halves. The app under test lists the `testing()` plugin. The test side injects a small testing engine into every page it opens, and the plugin hands the engine the runtime's hooks: which island woke, which one hydrated, what failed. A visitor's browser has no engine, so for them each hook is one global read that finds nothing.
 
 ```ts title=tests/checkout.spec.ts
 import { test, expect } from './fixtures';
 
 test('checkout stays fast', async ({ page, ogygia }) => {
   await page.goto('/cart');
-  expect(await ogygia.page()).toMeetBudget({ lcp: 2500, cls: 0.1 });
+  expect(await ogygia.page()).toMeetBudget({
+    lcp: 2500,
+    cls: 0.1
+  });
   expect(await ogygia.hydration()).toHydrateCleanly();
-
-  const session = await ogygia.record(() => page.getByRole('button', { name: 'Buy' }).click());
-  expect(session).toMeetBudget({ maxInteractionMs: 200, errors: 0 });
 });
 ```
 
-## With other packages
+## Installation {#install}
 
-*[@ogygia/devtools](/docs/devtools/overview)* measures the same things in the dock, and its profiler is what `profile()` reads. List `testing()` for the app under test in the same mode switch you already use, add the profiler when you use `profile()`, and give the fixture the profiler's key on a build:
+Install the package next to Playwright, and list `testing()` from `@ogygia/testing/vite` beside `ogygia()`, before `sveltekit()`. Most apps list it only for the server their tests run against, behind an environment switch. List `devtools({ profiler: true })` from [`@ogygia/devtools`](/docs/devtools/overview) beside it for `profile()` and the server side of a recording; its dock also lets the page sample its main thread. Hydration and session checks need only `testing()` ([what each setup measures](/docs/testing/setup#vite-plugin)).
+
+```bash
+pnpm add -D @ogygia/testing @playwright/test
+```
 
 ```ts title=vite.config.ts
-plugins: [
-  ogygia(),
-  ...(process.env.E2E ? [testing(), devtools({ dock: false, profiler: true })] : []),
-  sveltekit()
-]
-```
+import { sveltekit } from '@sveltejs/kit/vite';
+import { ogygia } from 'ogygia/vite';
+import { testing } from '@ogygia/testing/vite';
+import { devtools } from '@ogygia/devtools/vite';
+import { defineConfig } from 'vite';
 
-```ts title=playwright.config.ts
+const e2e = !!process.env.E2E;
+
 export default defineConfig({
-  use: {
-    baseURL: 'http://127.0.0.1:4173',
-    ogygiaOptions: { profilerKey: process.env.OGYGIA_PROFILER_SECRET }
-  }
+  plugins: [
+    ogygia(),
+    ...(e2e
+      ? [
+          +++testing()+++,
+          devtools({ profiler: true })
+        ]
+      : []),
+    sveltekit()
+  ]
 });
 ```
 
-*`ogygia`'s regions* are what `hydration()` and `record()` report on: each island by name and instance (`Carousel#2`), with `t0` and `done`, the times it began to wake and could respond. A single report therefore tells you which step of a session woke an `interaction` island.
+[Setup](/docs/testing/setup) covers the dev server and builds, every fixture option, lean testing and what to do when the testing API doesn't answer.
 
-## Where to go next
+## First test {#a-first-test}
 
-- [Testing](/docs/testing/guide): Playwright in depth, the server side of a recording, profiles in CI, every matcher and budget line, other runners and drivers.
-- API: [`@ogygia/testing`](/docs/testing/api/testing).
+ogygia doesn't import Playwright itself, so you hand it your own `test` and `expect`. `withOgygia` returns them with an `ogygia` fixture added and ogygia's matchers on `expect`. Import both from this file in every spec.
+
+```ts title=tests/fixtures.ts
+import {
+  test as base,
+  expect as baseExpect
+} from '@playwright/test';
+import { withOgygia } from '@ogygia/testing';
+
+export const { test, expect } = withOgygia(base, baseExpect);
+```
+
+```ts title=tests/cart.spec.ts
+import { test, expect } from './fixtures';
+
+test('buying stays quick', async ({ page, ogygia }) => {
+  await page.goto('/cart');
+
+  const session = await ogygia.record(async () => {
+    await page.getByRole('button', { name: 'Buy' }).click();
+  });
+  expect(session).toHaveNoFindings({ severity: 'warn' });
+  expect(session).toMeetBudget({
+    maxInteractionMs: 200,
+    errors: 0
+  });
+
+  expect(await ogygia.profile('/cart')).toMeetBudget({
+    score: 80,
+    renderMs: 200
+  });
+});
+```
+
+## Primitives
+
+The fixture gives you four measurements and a wait. Each measurement returns a plain JSON report, and each report is kept for the test's [attachment](/docs/testing/ci).
+
+| Call | What it returns | Page |
+| --- | --- | --- |
+| `ogygia.page()` | The page load as the browser measured it: vitals, each island's wake, the main thread and the findings of the Page tab. | [Page load](/docs/testing/page-load) |
+| `ogygia.hydration()` | Each island's hydration status, with the difference for one whose markup changed. | [Hydration checks](/docs/testing/hydration) |
+| `ogygia.record(actions)` | What your actions did: slow interactions, dead clicks, requests, long tasks, shifts and errors, and the server's side. | [Session recording](/docs/testing/sessions) |
+| `ogygia.profile(path)` | The SSR profiler's report for a path: score, forecast, findings, render times and page weight. | [Server profiles](/docs/testing/profiles) |
+| `ogygia.settled()` | `true` once no island is waking or hydrating, `false` if its timeout passed first. | [Page load](/docs/testing/page-load#settling) |
+
+## Runners
+
+The package runs in Node: the test side reads the engine from its own files and hands it to the browser. Which parts you get depends on the runner and the page driver.
+
+| Runner | How | What you get |
+| --- | --- | --- |
+| Playwright Test | `withOgygia(test, expect)` | Everything: the fixture, the matchers, `blockNavigation`, request tagging and `ogygia.json` reports. |
+| Playwright without the fixture | `new Ogygia(playwrightDriver(page))` | The same measurements for pages you manage yourself, such as two browser contexts in one test. |
+| Puppeteer, WebdriverIO, others | `new Ogygia(driver)` with an [`OgygiaDriver`](/docs/testing/runners#driver) | The measurements. `blockNavigation` and request tagging only if your driver implements them. |
+| Vitest or Jest (Node) | `expect.extend(ogygiaMatchers)` | The matchers, over reports from any driver or from saved `ogygia.json` files. |
+| A plain Node script | `compare()`, `toMarkdown()`, `checkBudget()` | Diffs between two CI runs and budget lines as data. |
+
+Vitest's browser mode runs the test file inside the page, where there's no file system for the engine and no driver to load other pages, so use a Node-side runner. [Other runners](/docs/testing/runners) shows each setup.
+
+## Package contents {#where-to-go-next}
+
+| Page | What it covers |
+| --- | --- |
+| [Setup](/docs/testing/setup) | `testing()`, the Playwright fixture, every fixture option, builds, lean testing, measuring cost and engine versions. |
+| [Page load](/docs/testing/page-load) | `page()`, every field of its report, waiting for the page to settle, and the page budget lines. |
+| [Hydration checks](/docs/testing/hydration) | `hydration()`, the six statuses, instance keys, the kinds of change, `ignoreAttributes` and `toHydrateCleanly()`. |
+| [Session recording](/docs/testing/sessions) | `record()`, recordings across pages, `blockNavigation`, the server side of a session, and the session budget lines. |
+| [Server profiles](/docs/testing/profiles) | `profile()`, its options, what a profile holds, and keeping profiles comparable in CI. |
+| [Matchers and budgets](/docs/testing/matchers) | `toHaveNoFindings()`, `toMeetBudget()`, `toHydrateCleanly()`, `checkBudget()` and every budget line. |
+| [CI reports](/docs/testing/ci) | The `ogygia.json` attachment, `forAttachment()`, `compare()`, `toMarkdown()`, noise and several runs a side. |
+| [Other runners](/docs/testing/runners) | `new Ogygia(driver)`, the driver contract, Puppeteer, Vitest and Jest, `playwrightDriver()` and `turnOnDevtools()`. |
+| [`@ogygia/testing`](/docs/testing/api/testing) | The generated API reference. |
+
+## Integrations {#with-other-packages}
+
+- *[@ogygia/devtools](/docs/devtools/overview)* measures the same things in the dock: `page()` is the [Page tab](/docs/devtools/dock/page-load), `hydration()` the [Hydration tab](/docs/devtools/dock/regions#hydration) and `record()` the [Record tab](/docs/devtools/dock/record), with the same finding codes. Its [profiler](/docs/devtools/profiler/overview) is what `profile()` and `record(…, { server: true })` read.
+- *Regions* are what `hydration()` and `record()` report on: each island by name and instance (`Carousel#2`), with `t0` and `done`, the times it began to wake and could respond. One report therefore tells you which step of a session woke an `interaction` island.
+
+## Moved sections {#moved}
+
+These sections used to be on the single Testing page. Each now lives on its own page:
+
+- <a id="with-playwright" href="/docs/testing/setup#playwright-fixture">Playwright</a>, in Setup
+- <a id="with-playwright-changed-but-how" href="/docs/testing/hydration#changed-markup">Changed, but how?</a>, in Hydration checks
+- <a id="with-playwright-what-measuring-costs-and-lean-testing" href="/docs/testing/setup#lean-testing">What measuring costs, and lean testing</a>, in Setup
+- <a id="with-playwright-when-the-site-runs-an-older-ogygia" href="/docs/testing/setup#engine-versions">When the site runs an older ogygia</a>, in Setup
+- <a id="the-server-over-the-same-actions" href="/docs/testing/sessions#server-recording">Server measurements</a>, in Session recording
+- <a id="profiles-for-a-ci-check" href="/docs/testing/profiles#ci-profiles">CI profiles</a>, in Server profiles
+- <a id="the-matchers" href="/docs/testing/matchers">Matchers</a>, in Matchers and budgets
+- <a id="reports-in-ci" href="/docs/testing/ci">Reports in CI</a>, in CI reports
+- <a id="reports-in-ci-several-runs-a-side" href="/docs/testing/ci#several-runs">Several runs a side</a>, in CI reports
+- <a id="other-runners-and-drivers" href="/docs/testing/runners">Other runners</a>, in Other runners

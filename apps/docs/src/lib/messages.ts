@@ -93,6 +93,12 @@ function runs(paragraph: string): Run[] {
 	return paragraph.split('`').map((text, i) => ({ code: i % 2 === 1, text }));
 }
 
+/** A message page's description: its head and its share card say it, so the `/e` index draws the
+ *  same cards the pages name. */
+export function message_description(kind: Kind): string {
+	return `An ogygia ${kind}: what it means and what to do about it.`;
+}
+
 export function message_list(): Array<{ code: string; kind: Kind; summary: Run[] }> {
 	return [...MESSAGES]
 		.map(([code, { kind, entry }]) => ({

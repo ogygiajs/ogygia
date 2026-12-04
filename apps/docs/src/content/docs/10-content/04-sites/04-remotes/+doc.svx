@@ -1,99 +1,74 @@
 ---
-title: Remotes
-summary: remotes(site) creates nav, meta, page and search as Kit remotes, prerendered by default and live when you ask. The doc body is baked into a region ticket, so the corpus stays on the server.
+title: Remote functions
+summary: remotes(site) turns a site's sidebar, shell data, pages and search into Kit remote functions, so pages and layouts read the site without importing the corpus. They're prerendered by default, and each page's body crosses as HTML the server already rendered.
 related:
   - content/sites/site
   - content/sites/search
-  - content/collections
+  - regions/held-regions
 ---
 
-The site value (`docs` on this page) holds the corpus, so it is server-only, yet the page still needs its data. `remotes()` creates the crossing: the sidebar tree, the shell bundle, the view of one page, and search, as Kit remotes in a `.remote.ts`. The browser imports only these remotes, and the collection never comes along with them.
+The [site](/docs/content/sites/site) lives in a server module, because it holds the whole compiled corpus. Pages and layouts can't import a server module, yet they need the site's data. `remotes()` is the bridge: it wraps the site's read functions as Kit [remote functions](/docs/data-state/remote-functions), which a page can import and await. The browser only ever sees what those functions return.
 
-Every `site()` site needs them, because they are the one supported path from the server-side `site` to a page. Rendering the nav or a body without them would mean importing the collection into a client module, which is exactly the leak the [server-module rule](/docs/content/collections) exists to prevent.
+Every site that keeps its corpus on the server needs them. The other shape, a site in an ordinary module that pages import directly, skips remotes and pays for it with a [warning](/docs/content/sites/site#from-zero) that the corpus could leak.
 
-## Create them
-
-```ts title=src/lib/site.remote.ts
+```ts title=src/lib/docs.remote.ts
 import { remotes } from '@ogygia/content/server';
-import { docs } from './site.server';
+import { docs } from './docs.server';
 
-export const { nav, meta, page, search } = remotes(docs, { base: '/docs' });
-```
-
-`base` is the mount the hrefs are made for. Leave it out when you gave `site({ base })`: the remotes and `docs.search` use the site's base.
-
-This gives you four remotes, each a plain async function that the page awaits:
-
-- *`nav(slug?)`* returns the sidebar tree with hrefs resolved for `base`. On a [dimensioned](/docs/content/sites/dimensions) site, pass the current slug (or a bare coordinate prefix such as `'v1/'`) so that the tree reflects that coordinate.
-- *`meta(slug?)`* returns the full shell bundle `{ nav, switcher, data }` in *one* prerendered call. Pass it straight to `<DocsShell {meta}>`, and the layout never imports the corpus.
-- *`page(slug)`* returns the view of one page: `data`, `meta`, `headings`, prev/next, and the *baked body*.
-- *`search(q)`* returns ranked hits from [search](/docs/content/sites/search).
-
-::: tip Prefer `meta` over `nav` for shells
-
-`nav` exists for custom chrome that needs only the tree. A shell needs the tree, the switcher and the site facts, and `meta` delivers all three in one prerendered payload, which means one await and one cache entry.
-
-:::
-
-## The body crosses as a ticket
-
-A body is a live [region](/docs/regions/held-regions) rendered in the same SSR pass, so it cannot be serialized as it is. `page` awaits it, which bakes its SSR HTML into the region ticket (HTML only, with no source and no corpus), and the page renders the ticket with `<Region>` through `<Doc>`. [Content collections](/docs/content/collections) explains the baking in more detail.
-
-```svelte
-<script>
-	import { Doc } from '@ogygia/content';
-	import * as docs from '$lib/site.remote';
-
-	const view = (await docs.page(slug))!;   // view.entry.body is a baked ticket
-</script>
-
-<Doc {view} />
-```
-
-This is why the docs corpus can be megabytes while each page ships only its own baked HTML.
-
-## Prerender or live
-
-By default `nav`, `meta` and `page` *prerender*, meaning they are static payloads computed at build time. Some sites need them to be dynamic, for an authenticated preview or content that varies per request, and the `modes` option sets this per remote:
-
-::: code-group
-
-```ts [static docs (default)]
-export const { nav, meta, page, search } = remotes(docs, { base: '/docs' });
-// nav/meta/page are baked at build and served static; search runs per request
-```
-
-```ts [live preview site]
 export const { nav, meta, page, search } = remotes(docs, {
-	base: '/docs',
-	modes: { page: 'query', nav: 'query' }   // per-request; the site's `context` gates what renders
+  base: '/docs'
 });
 ```
 
-:::
+## Setup {#create}
 
-- *`'prerender'`* (the default for `nav` / `meta` / `page`) bakes the payload at build time and serves it statically. It is required when the pages that await it are prerendered.
-- *`'query'`* runs on the server for each request, in the read context that `site({ context })` derives from that request. A preview request reads its drafts through `page`, `nav` and `meta` with no extra code. A `'prerender'` remote always reads the public projection, since it is baked once for everyone. A query remote's request URL is the remote's own endpoint, not the page, so the `context` must read cookies or headers (a preview cookie, a session), never `url`. In dev, reading `url` there warns `content_remote_context_url`.
+Call `remotes(site, options?)` from `@ogygia/content/server` in a `.remote.ts` file. It imports `$app/server`, which only works there, and Kit requires every export of the file to be a remote function, so export only what it returns. They need Kit's `kit.experimental.remoteFunctions`, Svelte's `compilerOptions.experimental.async` and ogygia's [`transport` hook](/docs/start/install#add-the-transport-hook).
 
-`search` is always a `query`, since a search is dynamic by nature. For a fully static search box, ship the [index](/docs/content/sites/search) instead and query it in a client worker, in which case you don't create `search` at all.
+`base` is the mount prefix built into every `href` the remotes return. Leave it out when you gave `site({ base })`: the remotes and `docs.search` use the site's base. The shell's `base` prop needs it too; [Mount it on a route](/docs/content/sites/site#mount) has the details.
 
-## Prerender entries
+## Remote list {#returns}
 
-The route still needs to know which slugs to bake. `docs.entries()` returns every leaf in the outline, including declared old addresses, so redirect stubs are baked too:
+| Remote | Calls | Returns |
+| --- | --- | --- |
+| `meta(slug?)` | `docs.meta({ base, slug })` | `{ nav, switcher, data }`, everything `DocsShell` needs, in one call. |
+| `nav(slug?)` | `docs.nav({ base, slug })` | The sidebar tree only, for chrome of your own. |
+| `page(slug)` | `docs.page(slug, { base })` | One [page view](/docs/content/sites/site#page-view) with its body rendered, or `null` for an unknown address. |
+| `search(q)` | `docs.search(q, { base })` | Ranked hits. See [Search](/docs/content/sites/search#server). |
 
-```ts title=src/routes/docs/[...slug]/+page.server.ts
-import { docs } from '$lib/site.server';
+The slug passed to `meta` and `nav` picks the version or language on a [site with dimensions](/docs/content/sites/dimensions#matrix); with none, or `''`, they serve the default one. On a site without dimensions the slug changes nothing, so call `meta()` with no argument and every page shares one stored answer. Every argument must be a string (or nothing, for `meta` and `nav`); anything else is refused before the site is read.
 
-export const prerender = true;
-export const entries = docs.entries;
-export const load = docs.load;   // the 404 guard + alias redirects + per-page checks
+Use `meta` for a shell: it's one await and one stored answer that carries the tree, the switcher and `data`.
+
+## Body HTML {#body}
+
+A page's body is a [held region](/docs/regions/held-regions): a component waiting to render, which can't be sent as it is. The `page` remote awaits it on the server, which renders it to HTML and turns it into a small ticket that carries the HTML. It also drops the entry's `source`, the server-only reader of the raw file. What crosses is the page view's data and the ticket, never the corpus.
+
+`<Doc>` renders the ticket with `<Region>`. Islands the `.svx` file imported wake from it as they would anywhere, so each page ships only its own HTML and the code of its own islands, however big the corpus. [Render a page and its shell](/docs/content/sites/site#render) shows the page component. Its `!` after the await is safe when the route exports [`docs.load`](/docs/content/sites/site#mount), which answers a 404 for an unknown address before the page renders. Import the remotes as a namespace (`* as docs`) when the file also uses `page` from `$app/state`.
+
+## Prerendering {#modes}
+
+`modes` picks how each remote runs:
+
+- *`'prerender'`* (the default) makes a Kit `prerender` remote. Its answers are computed at build time, once per distinct argument, and served as static files. It's made with `dynamic: true`, so on a server it still answers an argument the build didn't see. It's required when the pages that await it are prerendered.
+- *`'query'`* makes a Kit `query` remote that reads the site on every request, for content that changes between deploys, such as a [live source](/docs/content/collections#live). It reads in the read context `site({ context })` derives from that request.
+
+`modes.nav` sets both `nav` and `meta`, and `modes.page` sets `page`. `search` is always a `query`, since every search is different; for a fully static site, ship the [index](/docs/content/sites/search#static) to the browser instead and don't export `search`.
+
+```ts title=src/lib/docs.remote.ts
+import { remotes } from '@ogygia/content/server';
+import { docs } from './docs.server';
+
+export const { meta, page } = remotes(docs, {
+  base: '/docs',
+  modes: { nav: 'query', page: 'query' }
+});
 ```
 
-`docs.load` is the piece people tend to forget. It turns an unknown slug into a real 404 rather than an empty page, serves a *baked 308* for every address an entry declares in `redirect_from`, and runs the per-page [checks](/docs/content/sites/checks) in dev.
+A `'query'` remote reads in the site's [read context](/docs/content/sites/site#context), so a preview request sees its drafts through `page`, `nav` and `meta`. A `'prerender'` remote always reads the public view, since it's baked once for everyone. A query remote's request URL is the remote's own endpoint, not the page, so the `context` must read cookies or headers, never `url`; in dev, reading `url` there warns [`content_remote_context_url`](/e/content_remote_context_url).
 
-## Do / don't
+## Do and don't
 
-- *Do* create remotes in a `.remote.ts` and import only those from pages, which is all it takes to keep the corpus safe.
-- *Do* let `page` bake the body, because the `await` is what turns a live region into something that can cross the wire.
-- *Don't* return a raw `entry.body` from a remote or a server load. It is a same-pass render, and ogygia stops you with an error that says so.
-- *Don't* use `query` mode by default. Prerendered pages are faster and cheaper, so switch a remote to `query` only when its content really varies per request.
+- *Do* create the remotes in a `.remote.ts` file and import only those from pages and layouts. That's what keeps the corpus out of the browser.
+- *Do* give the mount prefix once, in `site({ base })`, so the remotes and `docs.search` use it without being told again.
+- *Do* keep the default `'prerender'` mode unless the content really changes per request. Static answers are faster and cost nothing to serve.
+- *Don't* return a raw `entry.body` from a remote or load of your own. It fails with [`held_region_plain_import`](/e/held_region_plain_import); await it first, as `page` does.

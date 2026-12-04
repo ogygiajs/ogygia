@@ -10,6 +10,8 @@ import { diff_markers, infostring, inline_markers } from '@ogygia/content/markdo
 import { defineConfig, type Plugin } from 'vite';
 import { release_dates } from './src/lib/releases/dates.ts';
 import { expandApi } from './src/lib/api-ref/expand-api.ts';
+import { pairs } from './src/lib/code/pairs.ts';
+import { tableWaivers, tables } from './src/lib/code/tables.ts';
 
 // The Releases pages' dates, once at build into `virtual:release-dates`: when npm published each
 // version (the registry's `time`, fetched once per package and kept in Vite's cache dir, so dev does
@@ -45,6 +47,9 @@ const releaseDates = (): Plugin => {
 // the value-free `extensions()` / `preprocess()` from `@ogygia/content/vite` in svelte.config.js
 // resolve to the full markdown pipeline for the build.
 export default defineConfig(({ command }) => ({
+	server: {
+		fs: { allow: [fileURLToPath(new URL('../../packages/', import.meta.url))] }
+	},
 	optimizeDeps: {
 		include: [
 			// Reached only from code-split islands (the search palette, the section switcher), so the
@@ -73,12 +78,15 @@ export default defineConfig(({ command }) => ({
 		// node:inspector and no process.cpuUsage for the profiler to record with.
 		devtools({ dock: command === 'serve', profiler: command === 'serve' }),
 		expandApi(),
+		pairs(),
+		tableWaivers(),
 		content({
 			markdown: {
 				wrapperClass: 'code-only',
 				// The two diff dialects (line `+++ `/`--- ` prefixes + inline `+++x+++`/`---x---`),
 				// dogfooded on the markdown-authoring page.
-				code: { meta: [infostring(), diff_markers(), inline_markers()] }
+				code: { meta: [infostring(), diff_markers(), inline_markers()] },
+				parsePlugins: [tables]
 			},
 			// The /playground sub-app's markdown variant: its collections name this preset on their
 			// loader macros. Depth-2 merge means unstated keys INHERIT the docs base above — and the
@@ -97,7 +105,11 @@ export default defineConfig(({ command }) => ({
 				}
 			}
 		}),
-		image({ encoder: cloudflare() }),
+		// The site's theme switch writes `data-theme` on <html>, so a dark twin follows it.
+		image({
+			encoder: cloudflare(),
+			theme: { dark: ':root[data-theme="dark"]', light: ':root[data-theme="light"]' }
+		}),
 		sveltekit()
 	]
 }));

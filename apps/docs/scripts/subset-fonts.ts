@@ -8,8 +8,12 @@
  *   pnpm --filter docs fonts
  *
  * Geist Serif has ONE weight (400) and no italic: its only axis in the VF file is a decorative
- * element-shape one, so the static Regular is the source. It is also written as `.woff` for the OG
- * card renderer (satori reads woff / ttf / otf, never woff2).
+ * element-shape one, so the static Regular is the source.
+ *
+ * The share card (src/lib/og/) is drawn by satori, which reads woff / ttf / otf, never woff2, and no
+ * variable axes. So its two Instrument Sans faces are static instances, every axis pinned, written as
+ * `.woff`: the condensed display cut the site's titles use (`font-stretch: 78%`, weight 650) and the
+ * regular body text (100%, 400). Both keep the family name, so the card picks one by its weight.
  */
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import subsetFont from 'subset-font';
@@ -32,7 +36,8 @@ const FEATURES = [
 	'tnum'
 ];
 
-type Axis = { min: number; max: number; default: number };
+/** A range the face keeps, or one value it is pinned to (a static instance). */
+type Axis = { min: number; max: number; default: number } | number;
 type Face = {
 	source: string;
 	license: string;
@@ -49,14 +54,34 @@ const faces: Face[] = [
 		source: 'geist/dist/fonts/geist-serif/GeistSerif-Regular.woff2',
 		license: 'geist/LICENSE.txt',
 		out: 'geist-serif-latin',
-		formats: ['woff2', 'woff']
+		formats: ['woff2']
 	},
 	{
-		source: '@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2',
+		source:
+			'@fontsource-variable/instrument-sans/files/instrument-sans-latin-standard-normal.woff2',
 		license: '@fontsource-variable/instrument-sans/LICENSE',
-		out: 'instrument-sans-latin-wght',
+		out: 'instrument-sans-latin',
 		formats: ['woff2'],
-		axes: { wght: { min: 400, max: 700, default: 400 } }
+		axes: {
+			wght: { min: 400, max: 700, default: 400 },
+			wdth: { min: 75, max: 100, default: 100 }
+		}
+	},
+	{
+		source:
+			'@fontsource-variable/instrument-sans/files/instrument-sans-latin-standard-normal.woff2',
+		license: '@fontsource-variable/instrument-sans/LICENSE',
+		out: 'instrument-sans-card-condensed-650',
+		formats: ['woff'],
+		axes: { wght: 650, wdth: 78 }
+	},
+	{
+		source:
+			'@fontsource-variable/instrument-sans/files/instrument-sans-latin-standard-normal.woff2',
+		license: '@fontsource-variable/instrument-sans/LICENSE',
+		out: 'instrument-sans-card-400',
+		formats: ['woff'],
+		axes: { wght: 400, wdth: 100 }
 	},
 	{
 		source: '@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2',

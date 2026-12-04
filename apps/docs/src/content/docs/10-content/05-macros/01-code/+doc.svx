@@ -1,43 +1,47 @@
 ---
-title: code
-summary: A highlighted code snippet, rendered at build time through your app's own fence pipeline and inlined as a static region. It gets the same languages, markers and meta infostring as a markdown fence, for a snippet that lives in a component.
+title: Code highlighting
+summary: import.meta.og.code(source, lang, meta?) highlights a snippet when you build, through the same highlight settings your markdown uses, and puts the result in the module as a static region. The page gets HTML and no highlighter.
 related:
   - content/macros/md
-  - content/collections
+  - content/markdown
   - macros/overview
 ---
 
-`import.meta.og.code(source, lang, meta?)` highlights a code snippet *at build time* and inlines it as a static region. It runs the snippet through your app's own markdown configuration, with the same languages and meta parsers a markdown fence uses, so a snippet in a component renders exactly like the same snippet in a `.svx` document.
+A component that shows code (a feature on a landing page, an example beside a demo) needs it highlighted, and shipping a highlighter to the browser for that is a waste. `import.meta.og.code(source, lang, meta?)` highlights the snippet at build time, through your app's own [markdown code settings](/docs/content/markdown#code): the same languages, annotations and meta as a code block in a `.svx` file. The build replaces the call with the finished HTML as a [region](/docs/regions/overview), and you render it with `<Region of={…} />`. It ships no JavaScript.
 
-```svelte
-<script>
+```svelte title=src/lib/CartExample.svelte
+<script lang="ts">
   import { Region } from 'ogygia';
 
   const example = import.meta.og.code(`
     const cart = new Cart();
     cart.add(item);
-  `, 'ts', '{2}');
+  `, 'ts', 'title=src/lib/cart.ts');
 </script>
 
 <Region of={example} />
 ```
 
-The result is a region, which you render with `<Region of={…} />`. It ships as HTML and carries no client JS of its own.
+`code` comes with `@ogygia/content`: list its `content()` plugin beside `ogygia()` and add `/// <reference types="@ogygia/content/types" />` to `src/ogygia.d.ts` ([Install](/docs/content/overview#install)). It works without the `markdown` option, at the default [code settings](/docs/content/markdown#code). Without the plugin, a call fails the build with [`macro_needs_plugin`](/e/macro_needs_plugin).
 
-## The three arguments
+## Arguments
 
-- *`source`* is the code, as a static string or template literal. A template literal is usually the convenient choice, because code is full of quotes and `<`, none of which need escaping inside one. A `${…}` interpolation is a build error, since it is a runtime value.
-- *`lang`* is the language, written exactly as the first word of a fence infostring: `'ts'`, `'svelte'`, `'bash'`, or any other language the highlighter has (add one with `highlight.languages`).
-- *`meta`* is optional and holds the *raw fence infostring*, so `'{2-4} file=app.ts'` behaves exactly as it would after the language in a markdown fence. Line highlighting, filename bars and diff markers all work, because `code()` runs your fence pipeline.
+- *`source`* is the code. A template literal is usually easiest, since code is full of quotes and `<`, none of which need escaping in one.
+- *`lang`* is the language, as you'd write it after the backticks of a code block: `'ts'`, `'svelte'`, `'bash'`. A language the highlighter doesn't have renders as plain text.
+- *`meta`* (optional) is the rest of that opening line, exactly as in a code block: `'title=app.ts'`, `'{2-4}'`, and `'twoslash'` once [type hovers](/docs/content/markdown#twoslash) are on ([Line highlights and annotations](/docs/content/markdown#annotations)).
 
-## Dedent is automatic
+All three are read at build time, so each must be written in the source: a string or a template literal with no `${…}`. An interpolation fails with [`content_code_interpolated`](/e/content_code_interpolated), a variable or expression with [`content_code_not_static`](/e/content_code_not_static), and fewer than two or more than three arguments with [`content_code_arity`](/e/content_code_arity).
 
-Code embedded in a call is indented to match where the call sits, and that indentation comes from the surrounding code rather than the snippet. `code()` therefore strips the common leading whitespace and trims blank lines around the snippet, so the rendered `<pre>` shows the snippet's own indentation, flush left. You can write the snippet nested naturally in your code.
+## Dedent
 
-## Cached, once per build
+A snippet inside a call is indented to match the code around the call. `code()` takes off the indentation every line shares and trims blank lines at the start and end, so the snippet renders flush left with its own indentation kept. Write it nested where it sits.
 
-Rendering goes through the same content-addressed fence cache that markdown fences use, so an identical snippet (same source, lang, meta and config) renders only once per build, and a warm cache skips the work entirely.
+## Caching {#cache}
 
-## Where it fits
+The result is cached in `node_modules/.ogygia/fences/`, the same cache markdown code blocks use, by the snippet, its language and meta, and your highlighting settings. The same snippet in two places renders once, and a build with a warm cache renders none. The HTML matches the same code block in a markdown file, except that a snippet has no `id` (a block in a document gets one from its heading).
 
-`code()` is for a snippet that lives in a *component*, such as a feature on a landing page, a UI that shows an example, or a documentation kit. For code inside prose, write a fenced block in your markdown, and for a whole Markdown string, use [`md`](/docs/content/macros/md). All three produce a region, so they all render through `<Region>`.
+## Supported places {#where}
+
+`code()` is rewritten in `.ts` and `.js` modules, in a `.svelte` component's `<script>`, and in a markdown page's (`.svx`, `.md`) `<script>`. It isn't rewritten in markup: call it in the script and use the value in the template ([`macro_in_markup`](/e/macro_in_markup)). The same call in a comment or a string is left alone.
+
+For code inside prose, write a code block in markdown. For a whole passage with headings and lists, use [`md`](/docs/content/macros/md). All three end up as static HTML.

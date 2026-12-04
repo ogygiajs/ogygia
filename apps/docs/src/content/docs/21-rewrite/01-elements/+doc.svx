@@ -1,0 +1,228 @@
+---
+title: Custom elements
+summary: rewrite({ match, render }) sends the custom elements match picks to your render function, one batch per chunk of the page and one per region answer, and puts each result in the element's place with the stylesheets it needs.
+related:
+  - rewrite/restored
+  - rewrite/testing
+  - app/web-components
+---
+
+`rewrite({ match, render })` from `@ogygia/rewrite` makes a Kit handle that sends the custom elements `match` picks to your `render` function, and puts what it returns in their place. List it before `ogygia.handle()` in `sequence()`.
+
+In the example, a handle renders every `my-*` element in one batch through a design system's server renderer.
+
+```ts title=src/lib/server/components.ts
+import { rewrite } from '@ogygia/rewrite';
+import { renderBatch } from '$lib/server/renderer';
+
+export const components = rewrite({
+  match: 'my-',
+  async render(elements, ctx) {
+    const rendered = await renderBatch(
+      elements.map((el) => el.html),
+      { signal: ctx.signal }
+    );
+    return rendered.map((r) => ({
+      html: r.html,
+      sheets: r.sheets
+    }));
+  }
+});
+```
+
+```ts title=src/hooks.server.ts
+import { sequence } from '@sveltejs/kit/hooks';
+import * as ogygia from 'ogygia/server';
+import { components } from '$lib/server/components';
+
+export const handle = sequence(
+  +++components+++,
+  ogygia.handle()
+);
+```
+
+## Matching
+
+`match` picks the elements:
+
+- a tag prefix, such as `'my-'`;
+- a list of tag names, such as `['my-card', 'my-nav']`;
+- a function that takes the lower-case tag name and returns `true` or `false`.
+
+Only custom elements in the `<body>` are candidates (a name with a hyphen), so `match` never sees a `div`. Names are compared in lower case. Only the outermost match is sent; a match inside it goes along inside its `html`. A chunk of the page with no match goes out byte for byte, and `render` isn't called.
+
+```ts title=src/lib/server/components.ts
+import { rewrite } from '@ogygia/rewrite';
+import { renderElement } from '$lib/server/renderer';
+
+const KNOWN = new Set(['my-card', 'my-nav', 'my-button']);
+
+export const components = rewrite({
+  +++match: (name) => KNOWN.has(name)+++,
+  render: (elements) =>
+    elements.map((el) => renderElement(el.html))
+});
+```
+
+## Render function
+
+`render(elements, ctx)` is called once per chunk of a streamed page with every match in that chunk, and once per region answer. It may be async.
+
+- Each element has `name` (the tag, lower case), `html` (its outer HTML) and `restored` (whether ogygia puts it back for Svelte; see [Restored elements](/docs/rewrite/restored)).
+- Return one result per element, in order: `{ html, sheets }`, or the HTML string alone.
+- *`ctx`* has `kind` (`'document'` for a page, `'region'` for a region answer), `csr` (Kit hydrates the whole page; always `false` for a region answer), `url`, `event` (Kit's `RequestEvent`), `signal`, which aborts when the request is cancelled, and `id()` (see [Ids](#ids)).
+
+Each element's `html` has ogygia's marks numbered from 0, so the same element has the same bytes on every page, and a cache can key on it. Elements with equal `html` in one call are sent once, unless the render took an [id](#ids). ogygia has no cache of its own, so the example keeps one.
+
+```ts title=src/lib/server/components.ts
+import { rewrite, type RewriteResult } from '@ogygia/rewrite';
+import { renderElement } from '$lib/server/renderer';
+
+const cache = new Map<string, RewriteResult>();
+
+export const components = rewrite({
+  match: 'my-',
+  render: (elements) =>
+    elements.map((el) => {
+      let hit = cache.get(el.html);
+      if (hit === undefined)
+        cache.set(el.html, (hit = renderElement(el.html)));
+      return hit;
+    })
+});
+```
+
+### Ids {#ids}
+
+`ctx.id()` gives a new id on each call, for an `id` your render writes and the `for` or `aria-*` that names it. It's unique within the page, parts it loads later included. A document response counts `"1"`, `"2"`, and so on. A region answer, and a page the router fetches, put a short random prefix of their own in front (`"k3x9ab2-1"`), so their ids never clash with the page's (whose held regions stay) or another answer's, even when another server rendered them.
+
+Equal elements in one call are rendered once, unless that render took an id: then each repeat is rendered again, in a second call, so every element has ids of its own. A render cached across responses replays the ids of the response that first rendered it. An id never holds a `.`, `--` or whitespace and is never `"0"`, so it fits in an HTML comment or a marker split on `.`. You may call `ctx.id()` after `render` resolved, while the request lasts: it goes on counting.
+
+### Hold elements back {#hold}
+
+`hold` names elements inside a matched one that `render` never sees: markup your renderer must not touch, like a Svelte island in a card's slot. It takes the same forms as `match`, on any tag name, or a test that also gets `el.restored`, to hold only the elements ogygia restores: `hold: (name, el) => el.restored && name === 'my-panel'`.
+
+```ts
+export const components = rewrite({
+  match: 'my-',
+  hold: ['my-panel'],
+  render
+});
+```
+
+Before `render`, each outermost held element inside a matched one (never the matched element itself) is swapped for a mark, `<og-held og-i="N"></og-held>`, with N counting from 0 in each element. So `el.html` is the same whatever the held elements hold, and a cache can key on it.
+
+After `render`, each held element goes back where its mark is, wherever the render moved it, into a slot for example. Attributes the render wrote on the mark go on the element: the render's value wins, and `class` tokens are joined.
+
+- A mark may not carry an `on…` handler or one of ogygia's marks, and stays empty (whitespace aside; `<og-held og-i="0"/>` with or without its end tag counts as empty). Either one fails the element with [`rewrite_element_failed`](/e/rewrite_element_failed).
+- A mark the render dropped, wrote twice or made up fails the element with [`rewrite_held_lost`](/e/rewrite_held_lost): it goes out as ogygia rendered it. So does an `og-hc` where no content is held.
+- A later rewrite sees the held element back in place.
+
+`holdContent` takes the same forms and holds an element's children instead, leaving the element itself to `render`. The element keeps an `og-hc="N"` mark of ogygia's (carry it along) and gets one `<og-held og-i="N"></og-held>` as its only child, numbered with `hold`'s marks. After `render` the children go back inside that element: in place of the mark, or at its start when the render moved the mark away.
+
+- A group of children takes no attributes, so a mark that carries one fails the element ([`rewrite_element_failed`](/e/rewrite_element_failed)), and so does an element mark that carries `og-hc`.
+- A dropped or repeated holding element or mark fails it with [`rewrite_held_lost`](/e/rewrite_held_lost), and so does a holding element the render closed on itself (`<my-panel og-hc="0"/>`), since its children would have no place.
+- Nothing inside held content is held again. The content of a raw-text element (`textarea`, `script`, `style`, `title` and the like) is never held: a mark there would be text, not a tag.
+
+## Stylesheets
+
+A result's `sheets` is a list of `{ key, css, scope, attrs? }`:
+
+- `scope: 'page'` becomes a `<style>` the document applies.
+- `scope: 'shadow'` becomes a `<template>` the document doesn't apply.
+
+A restored element names the sheets for its root by key in `og-shadow`, whatever their scope. Each one is built once and adopted by every shadow root that names its key, so one sheet can serve the page and the shadow roots alike. A restored element that names a key the page carries no sheet for paints without it, and the browser warns [`restore_sheet_missing`](/e/restore_sheet_missing).
+
+Each key goes out once per response, the first sheet with that key in the [order below](#nested), and the tags go out in that order. While the `<head>` is still open, a chunk's sheets go there. After that, they all go inline right before the chunk's first rewritten element, so no element comes before a sheet it names. A sheet inside a `<template>` or a declarative shadow root would never reach the document, so when that element is inside one, the sheets go right after the template closes, even when it closes in a later chunk. The stand-in style and the first-load mark follow the same rule. In a region answer they go inline, and the runtime moves them into the head.
+
+A key has no HTML whitespace, since `og-shadow` lists keys split by it. A sheet with a key like `'a b'` fails the element ([`rewrite_element_failed`](/e/rewrite_element_failed)), a page sheet too.
+
+```ts title=src/lib/server/components.ts
+import { rewrite } from '@ogygia/rewrite';
+import {
+  renderElement,
+  shadowCss,
+  pageCss
+} from '$lib/server/renderer';
+
+export const components = rewrite({
+  match: 'my-',
+  render: (elements) =>
+    elements.map((el) => ({
+      html: renderElement(el.html),
+      sheets: [
+        { key: 'my.page', css: pageCss, scope: 'page' },
+        +++ {
+          key: `${el.name}.shadow`,
+          css: shadowCss(el.name),
+          scope: 'shadow'
+        } +++
+      ]
+    }))
+});
+```
+
+### Sheet attributes
+
+`attrs` (optional) are written on the sheet's tag after its key, with values escaped: a `media`, or a library's own marker. A shadow root that names the sheet adopts its CSS and its `media` with it, so a print sheet doesn't paint on screen there either. The other attributes are on the tag only.
+
+```ts title=src/lib/server/components.ts
+import { rewrite } from '@ogygia/rewrite';
+import { renderElement, printCss } from '$lib/server/renderer';
+
+export const components = rewrite({
+  match: 'my-',
+  render: (elements) =>
+    elements.map((el) => ({
+      html: renderElement(el.html),
+      sheets: [
+        {
+          key: 'print',
+          css: printCss,
+          scope: 'page',
+          +++attrs: { media: 'print' }+++
+        }
+      ]
+    }))
+});
+```
+
+A name must be a plain attribute name. It can't be an `on…` handler, one of ogygia's marks (`og-…`, `data-og-…`, `data-ogygia-…`, `ogygia-…`), `is`, a name that starts with `xmlns`, or `shadowroot…`. A render that asks for one fails like any invalid result ([`rewrite_element_failed`](/e/rewrite_element_failed)).
+
+A `nonce` in `attrs` is the nonce of the request that rendered the sheet, so it only matches the page's policy for a document response's own sheets. A region answer or an incoming page is another request: its sheets go into the page's head, where the page's policy checks them against the page's nonce, so a nonce-based `style-src` blocks them. Don't rely on a sheet nonce outside the document response.
+
+### Sheets for nested components {#nested}
+
+A component library renders nested components inside a component's own tree, so a restored root needs their sheets too. `usedBy` (optional) says which elements need a sheet: a tag name (`'my-button'`), a class (`'.sc-my-button'`), `'*'` (every restored element whose render wrote an `og-shadow`), or a list of them.
+
+```ts
+{
+  key: 'my-button',
+  css,
+  scope: 'shadow',
+  usedBy: ['my-button', '.sc-my-button']
+}
+```
+
+When the response sends a restored element, ogygia looks through its own tree (what its shadow root will hold, not the children Svelte gave it) and adds to its `og-shadow` the key of each sheet that names an element there. The keys go after the ones your render named, without repeats, in the order the sheets were declared.
+
+That order is one rule for a region answer, a page the router fetches and each chunk of a document: rewrite order first (every sheet of the first rewrite before any of the second), then page order within a rewrite. The first sheet of a key in that order is the one sent and the one whose `usedBy` counts, except that a key an earlier chunk already sent keeps that sheet. So the same page styles the same on a first load and on a router fetch.
+
+- A sheet counts once any render of the response declared it, in any rewrite, in this chunk or an earlier one. A later chunk's sheet doesn't reach an element already sent.
+- Only tag names and single classes match, never other selectors, and a `usedBy` of another shape fails the element ([`rewrite_element_failed`](/e/rewrite_element_failed)).
+
+## Streaming
+
+A streamed page goes out chunk by chunk, and each chunk's matches are rendered in one call and sent with that chunk. An element that starts in one chunk and ends in a later one (an `{#await}` inside it) goes out as ogygia rendered it and renders in the browser. Dev says [`rewrite_element_split`](/e/rewrite_element_split), once per response and element name. Keep streamed blocks out of matched elements, or put the element inside the streamed block.
+
+## Failures
+
+A failed render never breaks the page:
+
+- If the batch throws or returns the wrong number of results, each element is tried again on its own.
+- An element that still fails goes out as ogygia rendered it and renders in the browser. Only that element is affected. ogygia warns [`rewrite_element_failed`](/e/rewrite_element_failed) once per response and element name, in every build.
+- A result whose HTML doesn't close what it opens fails too, since it would swallow the rest of the page.
+- A result that drops `og-h` from an element ogygia restores goes out the same way, with [`rewrite_marks_lost`](/e/rewrite_marks_lost). A serializer that keeps only the attributes it knows, or a sanitizer, does this. One that loses a [held](#hold) element's mark goes out with [`rewrite_held_lost`](/e/rewrite_held_lost).
+- When the request was cancelled, nothing is retried and nothing is said.
+
+[Testing](/docs/rewrite/testing) shows how to catch each of these in a unit test with `.check()`.

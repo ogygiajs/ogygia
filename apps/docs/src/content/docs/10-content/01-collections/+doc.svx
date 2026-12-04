@@ -1,308 +1,484 @@
 ---
-title: Content collections
-summary: Define a collection once, then load markdown, read a CMS or stream a live feed through the same API. Data crosses the wire, and bodies render as components.
+title: Collections
+summary: Define a set of typed entries once, from markdown files, JSON, a CMS or a live feed, and read it the same way whatever the source. Entries are checked by your schema, linked to each other, and filtered once for every read; a body renders as a region with its islands awake.
 related:
-  - content/blocks
+  - content/markdown
+  - content/macros/loaders
+  - content/sites/site
   - regions/held-regions
-  - content/api/config
 ---
 
 ::: tip See it all live
 
-*[Playground ↗](/playground)* is a second site, built inside this one, that uses every feature on this page: four markdown corpora, an OpenAPI reference rendered from JSON data, a dated blog, a version × locale switcher, and search. Each of them is a `content()` collection.
+*[Playground ↗](/playground)* is a second site, built inside this one, that uses this page's features: four markdown corpora, an OpenAPI reference rendered from JSON data, a dated blog, a version × locale switcher, and search. Each of them is a `content()` collection.
 
 :::
 
-[Remote functions](/docs/data-state/remote-functions) move data, but on most sites the largest body of data is the writing itself: docs, blog posts, changelogs, product pages, or entries in a CMS. You usually want two things from that writing. You want a navigation or an index that the client can fetch, and you want full rendered bodies on the page, ideally with interactive islands inside them. `@ogygia/content` gives SvelteKit content collections that do both and fit the islands model. This docs site is built on it, and every page you read here is a `.svx` entry rendered through it.
+Most of what a site publishes is writing: docs, blog posts, changelogs, product pages, entries in a CMS. You usually want two things from it. You want an index the page can list, and you want each entry's body rendered on its own page, ideally with interactive islands inside it.
 
-You define a collection once with `content({ loader, schema })`. The `loader` can point at a glob of markdown files, at a REST API or CMS, or at a source that pushes changes over time, and the way you read the collection (`refs`, `get`) stays the same whichever you choose.
+A *collection* gives you both. You call `content({ loader, schema })` once. The `loader` says where entries come from (a folder of markdown, JSON files, a CMS, a feed that pushes changes), the `schema` checks each entry's frontmatter, and you read the result with the same two calls whatever the source: `refs()` lists the entries, `get(id)` reads one with its body.
 
-What you get back depends on where you read it, because *the boundary picks the representation*. On the server you get the full entry, including its body, and across the wire you get plain data:
+```ts title=src/lib/posts.server.ts
+import { content } from '@ogygia/content';
+import * as v from 'valibot';
 
-| read | returns | where |
+export const posts = content({
+  loader: import.meta.og.loader.markdown('../content/posts'),
+  schema: v.object({ title: v.string(), date: v.string() })
+});
+```
+
+What you get back depends on where you read it. On the server you get the whole entry, body included. What crosses to the browser is plain data, or a body that has been rendered to HTML first:
+
+| Read | Returns | Where |
 | --- | --- | --- |
-| `get(id)` | `{ id, data, meta, body }`; the body is a held region | server only |
-| `list({ map })` | a mapped data array | over the wire |
-| `live.get` / `live.list` | mapped data, emitted again on each change | over the wire (live) |
+| `refs()` | every visible entry's `id`, `data` and `meta` (with `rel` and `backlinks` when linked), no bodies | server |
+| `get(id)` | one entry: `id`, `data`, `meta`, `body`, `rel`, `backlinks` | server |
+| `withRemotes(c).list({ map })` | your mapped data for every entry, as a Kit remote | over the wire |
+| `withRemotes(c).live.list` / `.get` | the same, sent again whenever the source changes | over the wire (live) |
 
-If your page is assembled from typed blocks rather than a single markdown body, use [Blocks](/docs/content/blocks), which is a separate, block-level API.
+A page assembled from typed blocks rather than one markdown body is the same kind of collection with a different source: see [Blocks](/docs/content/blocks). To arrange collections into a site with a sidebar, search and prev/next, see [Site](/docs/content/sites/site).
 
-## Installing
+## Collection definition {#define}
 
-Collections ship as their own package. Install it and list its plugin beside `ogygia()`:
+A collection's loader holds the whole compiled corpus, which can be megabytes of markdown. So define the collection in a module the browser can never import: a `.server.ts` file or a file under `src/lib/server/`. Kit refuses any client import of those, so the corpus can't end up in a browser bundle. A `.remote.ts` works too, as a `const` you don't export: Kit gives the browser fetch stubs in place of that file, and it requires every export of it to be a remote function.
 
-```bash
-pnpm add @ogygia/content
-```
+`content()` takes four options:
 
-```ts title=vite.config.ts
-import { ogygia } from 'ogygia/vite';
-import { content } from '@ogygia/content/vite';
+- *`loader`* (required) is the source. For files in your repo, use a [loader macro](/docs/content/macros/loaders): `import.meta.og.loader.markdown`, `.folder`, `.json` or `.git`. For anything else, write a [source of your own](#sources).
+- *`schema`* checks and types each entry's frontmatter. See [Check frontmatter with a schema](#schema).
+- *`filter`* hides entries from every read. See [Hide entries with a filter](#filter).
+- *`relations`* links entries to entries in other collections, or the same one. See [Link entries to each other](#relations).
 
-plugins: [ogygia(), content({ markdown: {} }), sveltekit()]
-```
+The types come from the options: `data` is your schema's output and `meta` is whatever the source adds (headings and links, for markdown), so you write no annotations. The exception today is that `loader.folder` and `loader.git` type `meta` as empty, even though their markdown entries carry `headings` and `links`. Pass the type to read them: `import.meta.og.loader.folder<MarkdownMeta>('../content/docs')`, with `MarkdownMeta` imported from `@ogygia/content`.
 
-The `markdown` option turns the markdown pipeline on; a collection over JSON, a CMS or an API needs only `content()`. On the dev server, the plugin reloads the page when a file under `src/content` changes; content kept elsewhere can be watched too, with the `watchDirs` option described in the [API reference](/docs/content/api/config#the-content-plugin). For markdown, `svelte.config.js` also takes `preprocess()` and `extensions()` from `@ogygia/content/vite` (see [Install](/docs/start/install)). To get the macro types (`import.meta.og.loader`, `og.code`, `og.md`), add one line to `src/ogygia.d.ts`:
+Two checks guard the server-only rule. Defining a collection, or calling a loader macro, in any other module of your app prints [`content_collection_not_server_only`](/e/content_collection_not_server_only) when the module is compiled (dev or build), once per file. And after a client build, if a compiled `.svx` or `.md` file turns up in a browser chunk, the build prints [`content_leaked_to_client`](/e/content_leaked_to_client) with the first five files and the chunk that holds them. Both are warnings; neither fails the build.
 
-```ts
-/// <reference types="@ogygia/content/types" />
-```
+A `content()` call without a `loader` throws [`content_loader_missing`](/e/content_loader_missing), and a `loader` that isn't an object with `refs()` and `get()` throws [`content_loader_not_source`](/e/content_loader_not_source).
 
-## Define the collection once, in a server module
-
-A collection's `loader` holds the compiled corpus, so define the collection in a *`.server.ts`* file (or a `.remote.ts`, or under `src/lib/server/`). Kit then guarantees that no client module can import it, which means the corpus can never end up in a browser bundle:
-
-```ts title=src/lib/collections.server.ts
+```ts title=src/lib/docs.server.ts
 import { content } from '@ogygia/content';
 import * as v from 'valibot';
 
 export const docs = content({
-  // The loader is a compile macro — it owns the glob, you pass a literal path. Data + Meta are
-  // inferred, no annotations. See the loader macro for markdown/folder/json/git.
-  loader: import.meta.og.loader.markdown('../content/docs'),
-  schema: v.object({ title: v.string(), section: v.string() }),
-  filter: (e) => !e.data.draft   // visibility, declared ONCE
+  loader: import.meta.og.loader.folder('../content/docs'),
+  schema: v.object({
+    title: v.string(),
+    draft: v.optional(v.boolean(), false)
+  }),
+  filter: (e) => !e.data.draft
 });
 ```
 
-> `import.meta.og.loader.*` is the standard way to point a collection at static files. It takes care of the `import.meta.glob` plumbing, so you only write a literal path. It comes in four kinds (`markdown`, `folder`, `json` and `git`), all described on the *[loader macro](/docs/content/macros/loaders)* page along with its rules. The runtime builders it rewrites to (`markdown()`, `folder()`, `json()`) remain exported for the rare source you build by hand.
+## Schemas {#schema}
 
-::: warning ogygia warns you
+`schema` validates each entry's `data` (a markdown file's frontmatter, a JSON file's object, a CMS row). It takes any [Standard Schema](https://standardschema.dev), so valibot, zod and arktype all work, or any object with a `parse(value)` method that returns the value or throws. The validated output is what `data` holds, so defaults and transforms in the schema apply.
 
-If you define a collection outside a server module, the build prints a warning that names the file. A client component that imported it would silently pull the whole corpus into its bundle, which is frequently megabytes. Keep the definition on the server and create the wire crossing in a `.remote.ts`; that split is the whole defence.
+An entry that fails throws [`content_schema_failed`](/e/content_schema_failed), naming the entry (`content/<id>`) and the schema's messages. The first read of a collection is strict: one bad entry fails that read, which fails a prerender or a build. A schema that is neither a Standard Schema nor has `parse` throws [`content_schema_unsupported`](/e/content_schema_unsupported).
 
-:::
+### Layer several schemas {#schema-layers}
 
-The collection _handle_ is safe for the browser at the *type* level, because `docs.refs` and `docs.get` have no `$app/server` in their signatures. The _module that defines it_ is server-only, though, because of the glob. You can import the handle's types anywhere, but import the module only from the server.
+`schema` can also be an array. Each schema in it checks the *original* data, and their outputs merge from left to right, a later key winning. So a shared base schema can sit beside the fields one collection adds, and neither drops the other's keys. The type of `data` is every layer's output combined.
 
-The collection applies `filter` on every read path: `refs`, `get`, `live`, the wire remotes and prerender inputs. A draft is therefore invisible everywhere, including at its direct URL. A per-remote filter can narrow this further but never widen it.
+`fields` from `@ogygia/content` holds three ready-made layers for site pages, with no validation library behind them:
 
-### An entry is `{ id, data, meta, body }`
+| Layer | Keeps |
+| --- | --- |
+| `fields.page` | `title` (required, not empty), `summary` (default `''`), `draft` (default `false`), `badge`, `redirect_from`, `related` (default `[]`) |
+| `fields.post` | `fields.page`, plus `date` (required), `author` and `tags` (default `[]`) |
+| `fields.change` | `fields.page`, plus `version` and `date` (both required) |
 
-`get(id)` is server-only and returns the full entry:
+`fields.page` drops every key it doesn't list, so add a layer of your own for anything else.
 
-- *`data`*: the validated frontmatter, typed from your `schema`.
-- *`meta`*: output from the collectors, for example `meta.headings` for a table of contents.
-- *`body`*: a [held region](/docs/regions/held-regions) that you render with `<Region>`.
+`fields.page` is one schema, but `fields.post` and `fields.change` are already arrays of two. So list the page layer as `[fields.page, extra]` and spread the others: `[...fields.post, extra]`. `version` must be text, so quote it in YAML (`version: '1.2'`); a bare `1.2` is a number and fails the check.
 
-`get` returns *`null`* when the id is unknown or filtered out, and it never throws, so the caller decides when to answer 404. Validate the slug in `load`:
+```ts title=src/lib/blog.server.ts
+import { content, fields } from '@ogygia/content';
+import * as v from 'valibot';
+
+export const blog = content({
+  loader: import.meta.og.loader.markdown('../content/blog'),
+  schema: [
+    ...fields.post,
+    v.object({ cover: v.optional(v.string()) })
+  ]
+});
+```
+
+## Filters {#filter}
+
+`filter(entry, ctx)` decides which entries exist. It runs on every read: `refs()`, `get()`, the wire remotes, the relations, and the prerender entries a [site](/docs/content/sites/site) lists. A draft it hides is gone everywhere, including at its own URL, where `get()` answers `null`.
+
+The second argument is a read context, a plain object you pass to a read: `refs(ctx)` or `get(id, ctx)`. With none, it's `{}`, the public view. Use it for previews and roles. A site derives it from each request with its [`context` option](/docs/content/sites/site#context).
+
+A remote can add a `filter` of its own (see [Send a list to the browser](#list)). It only narrows what the collection's filter allows; it can never show an entry the collection hides. The `withRemotes` remotes always read the public view, with `{}` as the context, so a draft that only `{ preview: true }` shows never appears in `list`, `live.list` or `live.get`. For previews, read with `get(id, ctx)` in a load or a remote of your own.
+
+```ts title=src/lib/docs.server.ts
+import { content } from '@ogygia/content';
+import * as v from 'valibot';
+
+export const docs = content({
+  loader: import.meta.og.loader.folder('../content/docs'),
+  schema: v.object({
+    title: v.string(),
+    draft: v.optional(v.boolean(), false)
+  }),
+  filter: (e, ctx) => !e.data.draft || ctx.preview === true
+});
+
+// await docs.get('roadmap')                      → null while it's a draft
+// await docs.get('roadmap', { preview: true })   → the entry
+```
+
+## Reading entries {#read}
+
+`get(id, ctx?)` returns one entry, or `null` when the id is unknown or filtered out. It never throws for a missing entry, so you decide where a 404 happens, usually in a `load`:
+
+- *`id`*: the entry's id. For files, it's the path below the folder without the extension (see [How entry ids are made](#ids)).
+- *`data`*: the validated frontmatter.
+- *`meta`*: what the source works out. Markdown fills `meta.headings` (the `h2` to `h4` headings, as `{ depth, id, text }`) and `meta.links` (every markdown link, which the [link check](/docs/content/sites/checks) reads). Other sources give `{}` unless you [add your own](#enrich).
+- *`body`*: the rendered page as a [held region](/docs/regions/held-regions). Render it with `<Region of={entry.body} />`. JSON entries have none.
+- *`source`*: for markdown, a function that returns the file's raw text. It loads only when you call it.
+- *`rel`* and *`backlinks`*: the linked entries (see [Link entries to each other](#relations)); `{}` and `[]` when there are none.
+
+`refs(ctx?)` returns every visible entry without bodies: `id`, `data`, `meta`, plus `order` and `filePath` when the source has them, and `rel` and `backlinks` when the collection is [linked](#relations) to another. Use it for indexes and prerender lists. `groups()` returns the section labels a [folder](/docs/content/macros/loaders#folder) source reads from `+meta.json` files, as a `Map` from the section's path to `{ label }`.
+
+A collection without relations reads only the one entry `get()` asks for. A collection that has relations, or that another collection points to, reads all its entries on the first `get()`, because a backlink can come from any of them.
 
 ```ts title=src/routes/docs/[...slug]/+page.server.ts
-// clean 404 for a missing entry
 import { error } from '@sveltejs/kit';
-import { docs } from '$lib/collections.server';
+import { docs } from '$lib/docs.server';
 
 export const load = async ({ params }) => {
   if (!(await docs.get(params.slug))) error(404, 'Not found');
 };
 ```
 
-Because the collection is server-only, the page component cannot import it. Instead it gets the entry from a `.remote.ts`, with a *baked body* that is allowed to cross the wire:
+## Entries in pages {#send}
+
+A page component can't import a server module, so it reads the entry through a [remote function](/docs/data-state/remote-functions). The body has to cross the wire, and a raw body can't: it's a component waiting to render. *Await it* first. `await entry.body` renders the body to HTML on the server and turns it into a small ticket that carries that HTML. The page swaps it in with no extra fetch, and any islands inside the body wake as usual.
+
+A body returned without `await` fails with [`held_region_plain_import`](/e/held_region_plain_import) when Kit sends it.
+
+Remote functions need Kit's `kit.experimental.remoteFunctions`, `await` in a component needs Svelte's `compilerOptions.experimental.async`, and a region crossing from a remote needs ogygia's [`transport` hook](/docs/start/install#add-the-transport-hook) in `src/hooks.ts`.
 
 ```ts title=src/lib/docs.remote.ts
-// mint a getter that bakes the body into a region ticket
 import { query } from '$app/server';
 import * as v from 'valibot';
-import { docs } from './collections.server';
+import { docs } from './docs.server';
 
 export const entry = query(v.string(), async (slug) => {
   const e = await docs.get(slug);
   if (!e) return null;
-  return { data: e.data, meta: e.meta, body: e.body ? await e.body : undefined };
+  return {
+    data: e.data,
+    body: e.body ? +++await e.body+++ : undefined
+  };
 });
 ```
 
 ```svelte title=src/routes/docs/[...slug]/+page.svelte
-<!-- the body arrives as a ticket, islands inside wake -->
-<script>
+<script lang="ts">
   import { page } from '$app/state';
   import { Region } from 'ogygia';
   import { entry } from '$lib/docs.remote';
 
-  const view = (await entry(page.params.slug))!;
+  const view = (await entry(page.params.slug ?? ''))!;
 </script>
 
 <h1>{view.data.title}</h1>
-<Region of={view.body} />   <!-- a demo island in the .svx hydrates here -->
+{#if view.body}<Region of={view.body} />{/if}
 ```
 
-Awaiting `e.body` bakes its SSR HTML into the region ticket, and that is the only form of a body that can cross the wire; a raw body is a live render within the same pass and cannot be serialized. To prerender each entry, add this to `+page.server.ts`:
+### Prerender every entry {#prerender}
+
+To prerender each entry, list the ids from `refs()` as the route's `entries`. A [site](/docs/content/sites/site) does this for you with its `entries` (`export const { entries } = site`).
 
 ```ts title=src/routes/docs/[...slug]/+page.server.ts
+import { docs } from '$lib/docs.server';
+
 export const prerender = true;
-export const entries = async () => (await docs.refs()).map((e) => ({ slug: e.id }));
+export const entries = async () =>
+  (await docs.refs()).map((e) => ({ slug: e.id }));
 ```
 
-### Data for the wire: `list`
+### Render it in the same server pass {#same-pass}
 
-`list` and `live.list` create real Kit remotes, so create them in a `.remote.ts`, where Kit requires every export to be a remote. The consumer passes the arguments:
+On a `csr = false` page, a universal `+page.ts` load and the page component run only on the server. They can call `get()` and hand `entry.body` straight to `<Region>`: the body renders as part of the page, with no remote and no `await`. It's limited by the import. Kit doesn't let universal code import a server-only module, so the collection has to live in an ordinary module, and ogygia prints [`content_collection_not_server_only`](/e/content_collection_not_server_only) for it. That's a fair trade for a small collection with no compiled corpus, such as a [blocks](/docs/content/blocks#render) page. For markdown, keep the remote.
+
+## Lists in the browser {#list}
+
+`withRemotes(collection)` from `@ogygia/content/server` makes Kit remote functions over a collection. It imports `$app/server`, so call it in a `.remote.ts`, where Kit requires every export to be a remote. Given anything other than a `content()` handle, it throws [`content_with_remotes_not_collection`](/e/content_with_remotes_not_collection).
+
+`list(options?)` makes a remote that returns every visible entry, mapped:
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `map` | `(e) => ({ id: e.id, data: e.data })` | Turns each entry (`id`, `data`, `meta`, `rel`, `backlinks`) into what crosses. Send only what you need. |
+| `filter` | none | Narrows the collection's own `filter`, which runs with the public context `{}`. |
+| `mode` | `'prerender'`, or `'query'` for a live source | `'prerender'` makes a Kit `prerender` remote, `'query'` a `query` that reads on each request. |
+| `dynamic` | `true` | Passed to Kit's `prerender`: `true` lets it also answer at runtime for anything not prerendered. |
+
+A source you write yourself reads at request time, but `list()` still defaults to `'prerender'` for it; pass `mode: 'query'` when the list must be fresh per request. A live source can't be prerendered: `mode: 'prerender'` on one throws [`content_streaming_prerender_list`](/e/content_streaming_prerender_list).
+
+`withRemotes` takes the data type as a type argument (`withRemotes<Post>(posts)`). It accepts any value and checks it at runtime, so it can't infer the type from the collection, and without the argument `data` is `Record<string, unknown>`.
 
 ```ts title=src/lib/docs.remote.ts
 import { withRemotes } from '@ogygia/content/server';
-import { docs } from './collections.server';
+import { docs } from './docs.server';
 
-export const docNav = withRemotes(docs).list({ map: (e) => ({ slug: e.id, title: e.data.title }) });
+export const docNav = withRemotes<{ title: string }>(docs).list(
+  {
+    map: (e) => ({ slug: e.id, title: e.data.title })
+  }
+);
 ```
 
-```svelte
-<script>
+```svelte title=src/lib/DocNav.svelte
+<script lang="ts">
   import { docNav } from '$lib/docs.remote';
+
   const nav = await docNav();
 </script>
+
+<ul>
+  {#each nav as item}<li>
+      <a href="/docs/{item.slug}">{item.title}</a>
+    </li>{/each}
+</ul>
 ```
 
-### Rendering an entry the client fetched
+### Render a body the browser fetched {#render-fetched}
 
-A body from `get()` is a live component, so it stays in the SSR pass and renders with `<Region of={entry.body} />` as shown above. When the client has to render an entry it fetched *over the wire* (an index, a live feed, a search result), map the entry to a held region of one of your own `with { region }` components and return that instead; `<Region>` fetches and hydrates it. [Held regions](/docs/regions/held-regions) explains how this works.
+`list` sends data, not bodies. When the browser has to render something it fetched (a search result, an item in a feed), map the entry to a held region of one of your own components, imported `with { region: 'raw' }` or with a `wake` mark, and return that. `<Region>` fetches and renders it. [Held regions](/docs/regions/held-regions) explains the marks.
 
-## Load markdown (`.svx` / `.md`)
+## Relations
 
-`markdown()` is the built-in source for a glob of `.svx` / `.md` files. It runs an opinionated pipeline: mdsvex for the body, [twinkleplop](https://github.com/pngwn/twinkleplop) for code fences, pandoc-style heading ids, and a headings collector that fills each entry's `meta.headings`.
+`relations` declares which frontmatter fields point at other entries. It's a function that gets the collection's own handle, so a collection can point at itself without naming the `const` it's being assigned to. It returns an object: each key is a frontmatter field, each value the collection that field's ids belong to.
 
-You turn the pipeline on with the `content()` plugin from `@ogygia/content/vite`, listed beside `ogygia()`. An empty `markdown: {}` uses the defaults: every built-in language highlighted (its colors come from CSS, `--twp-*` properties that `theme.css` sets), pandoc `## Title {#id}` heading ids, collected `h2`–`h4`, and the wrapper class `code-only`.
+The field holds one id (a string) or several (an array of strings). On every read, `rel` holds the matching entries as `{ id, data }`:
 
-```ts title=vite.config.ts
-import { content } from '@ogygia/content/vite';
+- one id: the entry, or `null` when it doesn't exist or is filtered out;
+- an array: the entries that exist, in order.
 
-export default defineConfig({
-  plugins: [
-    ogygia(),
-    content({
-      markdown: {} // defaults: highlighting, heading ids, headings collector
-    }),
-    sveltekit()
-  ]
+`backlinks` goes the other way: every entry, in any collection, whose relation field names this one. Both are shallow (`id` and `data`, no body), so build a link from `ref.id`, or `get(ref.id)` for more.
+
+`rel` is typed as a record of `RefEntry | RefEntry[] | null`, so give it the target's data type where you read it.
+
+```ts title=src/lib/collections.server.ts
+import { content } from '@ogygia/content';
+import * as v from 'valibot';
+
+export const people = content({
+  loader: import.meta.og.loader.json('../content/people'),
+  schema: v.object({ name: v.string() })
+});
+
+export const posts = content({
+  loader: import.meta.og.loader.markdown('../content/posts'),
+  schema: v.object({
+    title: v.string(),
+    author: v.string(),
+    related: v.optional(v.array(v.string()), [])
+  }),
+  relations: (self) => ({ +++author: people, related: self+++ })
 });
 ```
 
-The full option list (`wrapperClass`, `headingIds`, `headings`, `highlight`, `parsePlugins`) is in the [API reference](/docs/reference/api). Every fenced code block on this site is highlighted by this pipeline.
+```ts title=src/routes/blog/[slug]/+page.server.ts
+import { error } from '@sveltejs/kit';
+import type { RefEntry } from '@ogygia/content';
+import { posts } from '$lib/collections.server';
 
-### Headings without extra work
-
-The preprocessor collects `h2`–`h4` into `meta.headings` and generates a slug for each heading that has no explicit `{#id}`. `get()` returns that array on the entry:
-
-```svelte
-<script>
-  import { Region } from 'ogygia';
-  const entry = await docs.get(slug);
-</script>
-
-<Toc headings={entry.meta.headings} />   <!-- [{ depth, id, text }] -->
-<Region of={entry.body} />
+export const load = async ({ params }) => {
+  const post = await posts.get(params.slug);
+  if (!post) error(404, 'Not found');
+  const author = post.rel.author as RefEntry<{
+    name: string;
+  }> | null;
+  return {
+    title: post.data.title,
+    author: author?.data.name ?? 'Unknown'
+  };
+};
 ```
 
-The *On this page* rail beside these docs is built from that array. Build your own table of contents from `entry.meta.headings` rather than parsing the body again.
+## Entry ids {#ids}
 
-### Islands inside markdown
+An entry's id is its address within the collection, and usually part of its URL. The file loaders make it from the file's path:
 
-ogygia's transform runs after mdsvex, so marked island imports work inside a `.svx` file exactly as they do in a `.svelte` page:
+- the folder every matched file shares is taken off the front, and so is one extension: `../content/posts/2026/hello.svx` becomes `2026/hello` when other posts sit outside `2026/`, and `hello` when every post is under it;
+- a [folder](/docs/content/macros/loaders#folder) source also drops each segment's `NN-` ordering prefix and the `+doc.svx` file name: `03-routing/01-basics/+doc.svx` becomes `routing/basics`.
 
-```svelte
-<script>
-  import Counter from '$lib/Counter.svelte' with { wake: 'load' };
-</script>
+To choose ids yourself, pass `id: (key) => string` in the loader's options. `key` is the file's path as Vite's glob gives it, relative to the module.
 
-<Counter start={3} />
-```
+An id that is empty, contains `..` or starts with `/` throws [`content_glob_illegal_id`](/e/content_glob_illegal_id). Two files with one id (`intro.md` beside `intro.svx`) throw [`content_glob_duplicate_id`](/e/content_glob_duplicate_id). A source you write must give every entry a string id ([`content_ref_missing_id`](/e/content_ref_missing_id)), each once ([`content_duplicate_id`](/e/content_duplicate_id)).
 
-That is how the live demos in these docs run inside the prose.
-
-## Custom sources (API / CMS)
-
-A `loader` does not have to be a glob. Any object with `refs` / `get` is a source, so the same collection API covers a REST API or a CMS, and everything else (the schema, `filter`, the wire remotes) works exactly as it does for a file-backed collection.
-
-| Source | Write |
-| --- | --- |
-| Static files in repo | the [`loader` macro](/docs/content/macros/loaders): `import.meta.og.loader.markdown` · `.folder` · `.json` · `.git` |
-| Blocks (CMS tree) | [`blocks(source, registry)`](/docs/content/blocks) with a [`regions()`](/docs/content/macros/regions) registry |
-| A REST API | a `{ refs, get }` source that fetches |
-| Something that *pushes* | add `live()` (a change signal) plus `live.list` / `live.get` |
-
-A source is two async methods: `refs()` lists the corpus as light metadata, and `get(id)` fetches one full entry.
-
-```ts
+```ts title=src/lib/posts.server.ts
 import { content } from '@ogygia/content';
 
-const press = content({
-  schema,
+// '../content/posts/2026/hello.svx' → 'hello'
+export const posts = content({
+  loader: import.meta.og.loader.markdown('../content/posts', {
+    id: (key) =>
+      key
+        .split('/')
+        .pop()!
+        .replace(/\.(svx|md)$/, '')
+  })
+});
+```
+
+## Custom sources {#sources}
+
+A loader doesn't have to be files. Anything with `refs()` and `get(id)` is a source, so a REST API, a CMS or a database works with the same collection and everything on this page applies to it: the schema, the filter, relations and the remotes.
+
+| Method | Required | What it does |
+| --- | --- | --- |
+| `refs()` | yes | Lists every entry as `{ id, data, meta?, order?, filePath? }`. Never a body: lists, navs and indexes read this. |
+| `get(id)` | yes | Reads one entry: the same fields plus an optional `body` (a region) and `source`. `null` when it doesn't exist. |
+| `init()` | no | Runs once before the first read. Load heavy dependencies here. |
+| `live()` | no | Returns an async iterable that yields when the source changes. See [Follow a live source](#live). |
+| `groups()` | no | Returns section labels as a `Map` of path to `{ label }`. |
+
+`get(id)` should fetch one entry, not the whole list: a page pays only for what it shows.
+
+A CMS row gives you data, not a compiled body. Render it through a component of your own, as a held region (see [Render a body the browser fetched](#render-fetched)), or with a [blocks](/docs/content/blocks) source if the CMS sends a tree of components.
+
+```ts title=src/lib/press.server.ts
+import { content } from '@ogygia/content';
+import * as v from 'valibot';
+
+const API = 'https://cms.example.com/api/posts';
+
+export const press = content({
+  schema: v.object({ title: v.string(), date: v.string() }),
   loader: {
     async refs() {
-      const rows = await fetch('https://cms/posts').then((r) => r.json());
+      const rows: {
+        slug: string;
+        title: string;
+        date: string;
+      }[] = await fetch(API).then((r) => r.json());
       return rows.map((r) => ({ id: r.slug, data: r }));
     },
     async get(id) {
-      const row = await fetch(`https://cms/posts/${id}`).then((r) => r.json());
-      return row ? { id, data: row } : null;
+      const res = await fetch(
+        `${API}/${encodeURIComponent(id)}`
+      );
+      return res.ok ? { id, data: await res.json() } : null;
     }
   }
 });
 ```
 
-`get(id)` fetches a single post on demand rather than the whole list. Create the wire remotes in a `.remote.ts`, the same way as for a file-backed collection:
+### Parse files no loader reads {#formats}
 
-```ts
-import { withRemotes } from '@ogygia/content/server';
-export const list = withRemotes(press).list({ map: (e) => ({ id: e.id, title: e.data.title }) });
-```
+There's no loader for YAML or plain-text files. Build one in a few lines with the same pieces the built-in loaders use:
 
-A source that fetches defaults to `query` mode, which means it is resolved at request time rather than at build time.
-
-### `.yaml` / raw text (roll your own)
-
-ogygia ships `markdown()`, `json()` and `blocks()`, but *not* a `.yaml` or raw-text loader, and its built-in YAML support covers frontmatter only. Either one takes a few lines over a glob with `defineSource`, which is also how the built-in sources are made, so you can bring whichever parser you prefer:
-
-```ts
-import { content, defineSource, toRawSource } from '@ogygia/content';
-import { parse as parseYaml } from 'yaml'; // npm i yaml
-
-// .yaml files → data-only entries
-export const team = content({
-  schema,
-  loader: defineSource(
-    toRawSource(import.meta.glob('./team/*.yaml', { query: '?raw', import: 'default', eager: true })),
-    (raw) => ({ data: parseYaml(raw as string) })
-  )
-});
-
-// raw text files → `{ body }`
-export const snippets = content({
-  loader: defineSource(
-    toRawSource(import.meta.glob('./snippets/*.txt', { query: '?raw', import: 'default', eager: true })),
-    (raw) => ({ data: { body: raw as string } })
-  )
-});
-```
-
-The second argument is a *format*, `(rawValue, id) => { data, meta?, body? }`, and that is the whole contract a source builder wraps.
+- *`toRawSource(input, { id }?)`* turns an `import.meta.glob` map into a raw source of unparsed values, with ids made [as above](#ids). An object that already has `refs` and `get` is passed through unchanged and treated as raw (`{ id, value }` records).
+- *`defineSource(raw, format, extra?)`* applies a *format*, `(value, id) => ({ data, meta?, body?, source? })`, to each raw value. `extra` can add an `init` and `groups`.
+- *`mapRaw(raw, fn)`* changes every raw value before the format sees it, for example to reshape a CMS's JSON.
+- *`glob(map, { id }?)`* is the glob half of `toRawSource` on its own.
 
 A source that reads its content at request time (a CMS or a database read on each call) sets `dynamic: true`. Then `withRemotes(collection).list()` defaults to `mode: 'query'`, so its remote reads per request instead of being baked at build, as it does for a `live` source.
 
-## Live (push / SSE)
+```ts title=src/lib/team.server.ts
+import {
+  content,
+  defineSource,
+  toRawSource
+} from '@ogygia/content';
+import { parse } from 'yaml';
+import * as v from 'valibot';
 
-Add `live()`, a change *signal*: yield whenever your feed changes, and the collection reads the source again. Pair it with `live.list` / `live.get`, which emit fresh mapped snapshots on each change:
+export const team = content({
+  schema: v.object({ name: v.string(), role: v.string() }),
+  loader: defineSource(
+    toRawSource<string>(
+      import.meta.glob('../content/team/*.yaml', {
+        query: '?raw',
+        import: 'default',
+        eager: true
+      })
+    ),
+    (raw) => ({ data: parse(raw) as Record<string, unknown> })
+  )
+});
+```
 
-```ts
-let posts = [];
+### Add derived facts to meta {#enrich}
 
-const press = content({
-  schema,
+`enrich(source, fn)` adds facts to every entry's `meta`, on `refs()` and `get()` alike. `fn` gets the entry (`id`, `data`, `meta`, `filePath`) and returns an object that is merged over its `meta`; it may be async. It works over any source, so a fact like an edit link or a word count is written once for files and a CMS. The type of `meta` grows with what `fn` returns.
+
+```ts title=src/lib/posts.server.ts
+import { content, enrich } from '@ogygia/content';
+
+export const posts = content({
+  loader: enrich(
+    import.meta.og.loader.markdown('../content/posts'),
+    (ref) => ({
+      editUrl: `https://example.com/edit/${ref.id}`,
+      sections:
+        ref.meta?.headings.filter((h) => h.depth === 2)
+          .length ?? 0
+    })
+  )
+});
+```
+
+## Live sources {#live}
+
+A source with `live()` pushes changes. `live()` returns an async iterable (an `async *live()` method is the easy way), and each value it yields tells the collection what changed:
+
+- *anything* (`yield 1`): read the whole source again;
+- *an array of ids* (`yield ['a', 'b']`): read only those, with `get(id)`. An id `get` no longer finds is removed. This is the better choice for a large source.
+
+Pair it with `withRemotes(c).live.list({ map, filter })` or `live.get({ map, filter, notFound })`. Both make Kit `query.live` remotes that send a fresh mapped value every time the collection changes. `live.get` takes the id as its argument and answers `notFound` (default `null`) for a missing or hidden entry. A page reads them like any [`query.live`](/docs/data-state/remote-functions#live) remote.
+
+The collection subscribes on its first full read (`refs()`, a remote, or a read that resolves relations), before it reads the source, so a change made during that read isn't missed. When something goes wrong, it keeps going:
+
+- An entry that fails its schema during a live update keeps its last good version (a new one stays out), the rest update, and [`content_live_change_failed`](/e/content_live_change_failed) is logged.
+- When `live()` throws, the connection has dropped: [`content_live_source_failed`](/e/content_live_source_failed) is logged, and the collection subscribes again after 1 second, then 2, 4 and so on up to a minute, with up to a fifth taken off each wait at random. It reads the whole source again each time, so nothing changed meanwhile is lost. It never gives up while the app runs.
+- When the iterable ends, the collection stops following and keeps what it has.
+
+```ts title=src/lib/press.server.ts
+import { content } from '@ogygia/content';
+import * as v from 'valibot';
+import { cms } from '$lib/server/cms'; // your CMS client
+
+export const press = content({
+  schema: v.object({ title: v.string() }),
   loader: {
-    async refs() { return posts.map((p) => ({ id: p.id, data: p })); },
-    async get(id) { const p = posts.find((p) => p.id === id); return p ? { id: p.id, data: p } : null; },
+    async refs() {
+      return (await cms.list()).map((row) => ({
+        id: row.slug,
+        data: row
+      }));
+    },
+    async get(id) {
+      const row = await cms.get(id);
+      return row ? { id, data: row } : null;
+    },
     async *live() {
-      for await (const next of subscribeToCms()) { posts = next; yield 1; }
+      for await (const event of cms.changes()) yield event.ids; // only these ids are read again
     }
   }
 });
-
-export const headlines = withRemotes(press).live.list({ map: (e) => ({ id: e.id, title: e.data.title }) });
 ```
 
-Yielding any value makes the collection read the whole source again. If you yield a *`string[]` of changed ids* instead, it reloads incrementally by calling `get(id)` for each, which is the better choice for a large collection where listing everything again would be wasteful.
+```ts title=src/lib/press.remote.ts
+import { withRemotes } from '@ogygia/content/server';
+import { press } from './press.server';
 
-### Watch it push
+export const headlines = withRemotes(press).live.list({
+  map: (e) => ({ id: e.id, title: e.data.title })
+});
+```
 
-In the demo below, a `query.live` yields a rendered [held region](/docs/regions/held-regions) every second. The server renders each tick and pushes the HTML down the channel, and the client *morphs* it in place, with no client data code and no fetch per tick.
+### Watch a server push {#live-demo}
+
+In the demo below, a `query.live` remote, the same kind `live.list` makes, yields a rendered [held region](/docs/regions/held-regions) every second. The server renders each one and pushes the HTML, and the page morphs it in place, with no data code in the browser and no fetch per tick.
 
 <script>
   import LivePartialDemo from '$lib/demos/LivePartialDemo.svelte' with { wake: 'load' };
@@ -312,19 +488,18 @@ In the demo below, a `query.live` yields a rendered [held region](/docs/regions/
   <LivePartialDemo/>
 </div>
 
-> Live sources need a long-lived server. On short-lived serverless functions an in-memory stream exists only within one isolate, so if you deploy there, say so in your own docs, degrade gracefully, and don't promise continuity.
+A live source needs a server that stays up. On short-lived serverless functions each instance has its own subscription and its own copy of the entries, and an instance that stops takes them with it.
 
-## Do / don't
+## Dev reloading {#dev}
 
-- *Do* define the collection once in a `.server.ts` module, reach it from server code (`get`), and create the wire crossings (`list` or a body-baking getter) in a `.remote.ts`.
-- *Do* answer 404 in `load` with `error()`, not in the component's top-level `await`.
-- *Do* start with `markdown: {}` at the defaults; the built-in code colors and heading collector cover most sites.
-- *Do* build your table of contents from `entry.meta.headings` instead of parsing the body again.
-- *Do* map wire entries to a held region of your own `with { region }` component when the client must render them, because `<Region>` is the one renderable that crosses the wire.
-- *Don't* register a separate mdsvex plugin; all configuration lives under `content({ markdown })`.
-- *Don't* expect a compiled body from a CMS row. Those sources deliver *data*, which you render through a held region.
-- *Don't* promise live continuity on serverless, where an in-memory stream exists only within one isolate.
+On the dev server, editing a file under `src/content` (or any `.remote.ts`) invalidates the modules that read it and every loaded `.remote.ts`, then reloads the page, so lists and bodies are read again. A collection whose module runs again is replaced: the old one closes its live subscription. For content kept outside `src/content`, add the folder with the plugin's `watchDirs` option; see [the content() plugin](/docs/content/api/config#plugin).
 
----
+## Do and don't
 
-_A collection knows what exists, and [`site()`](/docs/content/sites/site) decides how it reads: navigation, search, the shell and more._
+- *Do* define each collection once, in a server-only module, and read it from loads and `.remote.ts` files.
+- *Do* answer a missing entry with `error(404)` in a `load`; `get()` returns `null` and leaves the choice to you.
+- *Do* `await entry.body` before a body leaves the server.
+- *Do* map entries down to what the browser needs in `list({ map })`, rather than sending all of `data`.
+- *Don't* import a collection into an island or a page component. It pulls the corpus into the bundle, and the build warns.
+- *Don't* expect a compiled body from a CMS row; render its data through a component.
+- *Don't* rely on a live source on short-lived serverless functions.

@@ -1,91 +1,133 @@
 ---
-title: Overview
-summary: Kit's prerender, at request time. A page whose render read nothing personal is stored whole on its first request, and later visitors get the stored bytes until an invalidation clears them. Holes inside a stored page stay per visitor.
+title: Postrender
+summary: '@ogygia/postrender stores a page''s rendered HTML on its first request, when its render read nothing personal, and serves the stored bytes to every later visitor until you clear it. Kit, your loads and Svelte don''t run on a hit, and server islands inside the page still render per visitor.'
 related:
-  - postrender/guide
-  - regions/server-islands
-  - router/overview
+  - postrender/what-gets-stored
+  - postrender/invalidate
+  - postrender/personal-parts
 ---
 
-`@ogygia/postrender` moves the cost of a page from one render per request to one render per change. The first request renders the page as usual. If that render read nothing personal (no cookie, no flag, no streamed promise, no query string), the whole response is stored, and every later request for that URL gets the stored bytes: Kit, your loads and Svelte never run on a hit. An invalidation clears the page, and the next request renders it again, once.
+Many pages would be prerendered if their content didn't change after the build. A CMS page, a docs page or a product listing gets a new version when an editor publishes, so it renders on every request instead, and almost every one of those renders produces the same HTML.
 
-It suits pages that would be prerendered except that their content changes after the build, such as CMS pages, docs and product listings.
+Prerendering renders a page at build time. *Postrender* renders it at request time instead. The first request for a URL renders the page as usual. If that render read nothing personal (no cookie, no flag, no visitor's header), postrender stores the rendered HTML and serves the stored bytes to every later request for that URL. Kit, your loads and Svelte don't run on a hit. When the content changes, you clear the page, and the next request renders it again, once.
 
-## Install
+So the cost of a page moves from one render per request to one render per change. Prerendering is the special case where the only change is a deploy.
+
+```ts title=src/routes/api/publish/+server.ts
+import { postrender } from '@ogygia/postrender';
+import type { RequestHandler } from './$types';
+
+export const POST: RequestHandler = async ({ request }) => {
+  const { path } = (await request.json()) as { path: string };
+  +++await postrender.invalidate(path)+++;
+  return new Response(null, { status: 204 });
+};
+```
+
+With the package set up, that endpoint is all you add: every page that can be stored is stored, and a CMS webhook that posts the changed page's path clears it. A real webhook also checks a shared secret; [Invalidation](/docs/postrender/invalidate) shows one.
+
+## Installation {#install}
+
+Install `@ogygia/postrender` with `@ogygia/datashake`, and list both plugins beside `ogygia()`, before `sveltekit()`. `postrender()` needs `datashake()`: with it, a [server island](/docs/regions/server-islands) whose code reads no `page.data` skips looking up its page, a lookup that would run the page's loads again on every fetch. Without it, the build fails with [`plugin_needs_plugin`](/e/plugin_needs_plugin), naming the line to add.
+
+`postrender()` takes two options. `ttl` is how many seconds a stored page lives at most (default 86400, one day; see [The TTL backstop](/docs/postrender/invalidate#ttl)). `default` says whether every page may be stored (`true`, the default) or only the routes that ask (`false`; see [Route config](/docs/postrender/choose)).
 
 ```bash
-pnpm add @ogygia/postrender
+pnpm add @ogygia/postrender @ogygia/datashake
 ```
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
 import { ogygia } from 'ogygia/vite';
 import { postrender } from '@ogygia/postrender/vite';
+import { datashake } from '@ogygia/datashake/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  plugins: [ogygia(), postrender({ ttl: 86400 }), sveltekit()]
+  plugins: [
+    ogygia(),
+    +++postrender()+++,
+    +++datashake()+++,
+    sveltekit()
+  ]
 });
 ```
 
-Its handle holds the live store, and it goes *before* ogygia's, because a stored page is served before anything renders:
+## Server handle {#handle}
+
+`postrender.handle()` holds the live parts that can't go in the Vite config: the store the pages live in and the CDNs to purge. Put it *before* `ogygia.handle()` in `sequence()`, because a stored page is served from inside ogygia's handle, before anything renders, and the store has to be known by then.
+
+With no arguments, pages go to a memory store inside the server process. For an app that runs on more than one instance, pass a shared store; [Stores and CDNs](/docs/postrender/stores) covers each one.
+
+Each setup mistake is named:
+
+- *The handle after ogygia's*, or outside the `sequence()`: in dev, every page request fails with an error that names the fix. In production the server warns once and still serves from the handle's store.
+- *No handle at all*: pages go to the memory store, and the server warns once with the line to paste.
+- *The handle without `postrender()` in the Vite config*: nothing is ever stored, and the server warns once ([`postrender_handle_unlisted`](/e/postrender_handle_unlisted)).
 
 ```ts title=src/hooks.server.ts
 import { sequence } from '@sveltejs/kit/hooks';
 import * as ogygia from 'ogygia/server';
-import { postrender, ValkeyStore } from '@ogygia/postrender';
+import { postrender } from '@ogygia/postrender';
 
 export const handle = sequence(
-  postrender.handle({ store: new ValkeyStore(client) }),
+  +++postrender.handle()+++,
   ogygia.handle()
 );
 ```
 
-With no `store`, pages are kept in an in-process memory store.
+## First stored page {#see-it}
 
-## A first page
+Nothing is stored in dev, so your edits always show (see [Debugging](/docs/postrender/debug#dev)). Build the app and run it, then request a page twice. The `x-ogygia-postrender` header says what happened: `stored` on the request that rendered and stored the page, `hit` on every request served from the store.
 
-By default every eligible page is stored, and a route opts out in Kit's own `config` page option:
+The first response also carries `cache-control: public, s-maxage=86400`, an `etag` and a `last-modified`, so a CDN in front can keep the page too. A page that read something personal gets no `x-ogygia-postrender` header and `cache-control: private, no-store` instead, unless your app set one. [What gets stored](/docs/postrender/what-gets-stored) lists every check.
 
-```ts title=src/routes/account/+page.ts
-export const config = { postrender: false };
+```bash
+pnpm build && pnpm preview
+curl -s -o /dev/null -D - http://localhost:4173/docs/intro | grep -i -e x-ogygia-postrender -e cache-control
+# cache-control: public, s-maxage=86400
+# x-ogygia-postrender: stored
+curl -s -o /dev/null -D - http://localhost:4173/docs/intro | grep -i x-ogygia-postrender
+# x-ogygia-postrender: hit
 ```
 
-When the content behind a page changes, clear it, for example from a CMS webhook:
+Use a `GET`, as above, not `curl -I`: a `HEAD` is answered from a stored copy but never stores one ([why](/docs/postrender/what-gets-stored#requests)).
 
-```ts title=src/routes/api/publish/+server.ts
-import { postrender } from '@ogygia/postrender';
+## Comparison {#compare}
 
-export async function POST({ request }) {
-  const { path } = await request.json();
-  await postrender.invalidate(path);                        // one URL
-  await postrender.invalidateWhere({ prefix: '/blog/' });   // a subtree
-  return new Response(null, { status: 204 });
-}
-```
+All three keep a rendered page so it isn't rendered again. They differ in when the page is rendered, which pages qualify, and how a copy is cleared.
 
-## With ogygia's regions
+*Prerendering* renders at build time. You list every page up front, and a change to any of them needs a new build. Postrender renders a page the first time someone asks for it, so it covers paths nobody knew at build time (every product, every CMS slug), and one page can be cleared and rendered again without a build.
 
-A stored page can still carry per-visitor parts. A [server island](/docs/regions/server-islands) (`render: 'deferred'`) is a hole in the stored HTML, and its content is fetched per visitor after the page arrives, so a cached product page keeps a live cart count:
+*A CDN cache* keeps whatever the origin sends, by URL and by the rules you set for the property. It can't see whether a render read a cookie, so a blanket rule that caches HTML can hand one visitor's page to everyone, and a cautious rule caches nothing. Postrender watches each render and decides per page: a page that read nothing personal is stored and sent with `public, s-maxage`, and one that did is sent with `private, no-store`. It also keeps its own copy at the origin, so a CDN miss is served from the store instead of a render, and it purges the CDN when you clear a page.
 
-```svelte title=src/routes/products/[id]/+page.svelte
-<script>
-  import CartCount from '$lib/CartCount.svelte' with { render: 'deferred' };
-  let { data } = $props();
-</script>
+Postrender doesn't replace a CDN. Put one in front and give postrender its purge credentials, and each page is cached at both: the CDN serves it close to the visitor, and postrender answers the CDN's misses and revalidations without rendering.
 
-<h1>{data.product.name}</h1>   <!-- stored once, served to everyone -->
-<CartCount />                   <!-- fetched per visitor -->
-```
+|  | Prerendering | CDN cache | Postrender |
+| --- | --- | --- | --- |
+| Rendered | at build | on a miss, at the origin | on the first request, then never until cleared |
+| Which pages | the ones you list | the ones your rules match | each page whose render read nothing personal |
+| A request with a cookie | rendered with no visitor | cached if your rules say so | never stored; served the shared copy if one exists |
+| Cleared by | a new build | the CDN's purge API, or TTL | `invalidate()`, `invalidateWhere()`, a source, a deploy |
+| Personal parts | server islands | none | server islands, live lakes, and stitching at origin or edge |
 
-## With other packages
+## Package contents {#map}
 
-- *[@ogygia/router](/docs/router/overview).* A route table sets the same `config` key at table, layout and page level: `page(Account, { config: { postrender: false } })`. [Programmatic routes](/docs/postrender/guide#whole-app-or-opt-in-programmatic-routes) has the full example.
-- *[@ogygia/flags](/docs/flags/overview).* Each flag read marks the render as per-visitor, so a page that runs an A/B test is never stored with one visitor's variant. List the `flags()` plugin for this to work.
-- *[@ogygia/federation](/docs/federation/overview).* A remote fragment is a region, so a publish or a deploy on another team clears every stored page that baked its fragments ([cross-app thaw](/docs/federation/guide#cross-app-thaw)).
-- *[@ogygia/devtools](/docs/devtools/overview).* The SSR profiler notices a page that renders the same bytes on every request, with no personal reads, and names it as one a cache or postrender could answer ([Reading a report](/docs/devtools/profiler/reading-reports)).
+| Page | What it covers |
+| --- | --- |
+| [Route config](/docs/postrender/choose) | The `postrender` key in Kit's `config`, opting routes out or in, and route tables. |
+| [What gets stored](/docs/postrender/what-gets-stored) | Which requests use the store, the reads that keep a page per-request, the key, cookies, and what a stored page keeps. |
+| [Personalization](/docs/postrender/personal-parts) | Server islands, live lakes, and stitching a region in at your server or at an ESI CDN. |
+| [Invalidation](/docs/postrender/invalidate) | `invalidate()`, `invalidateWhere()`, data sources, posts, deploys and the TTL. |
+| [Stores and CDNs](/docs/postrender/stores) | The memory, Valkey, Upstash and Workers KV stores, the Akamai, CloudFront and Cloudflare edges, and failures. |
+| [Custom adapters](/docs/postrender/adapters) | The `PostrenderStore` and `EdgeAdapter` contracts, for a store or CDN that isn't built in. |
+| [Debugging](/docs/postrender/debug) | The `x-ogygia-postrender` header, why a page isn't stored, why a page is stale, and every message. |
+| [`@ogygia/postrender`](/docs/postrender/api/postrender) | The generated API reference. |
 
-## Where to go next
+## Integrations {#with-others}
 
-- [Postrender](/docs/postrender/guide): what gets stored, the three invalidation grammars, stores and CDN edges, serve-time stitching.
-- API: [`@ogygia/postrender`](/docs/postrender/api/postrender).
+- *[@ogygia/router](/docs/router/overview)* reads the same `postrender` key from a route table's `config`, at table, layout and page level. See [Set page options with config](/docs/router/pages#config).
+- *[@ogygia/flags](/docs/flags/overview)* marks every flag read as personal, so a page under an A/B test is never stored with one visitor's variant. The `flags()` plugin has to be listed for this.
+- *[@ogygia/federation](/docs/federation/overview)* carries clears across apps: a publish or a deploy on another team clears every stored page that baked its fragments ([cross-app thaw](/docs/federation/thaw)).
+- *[@ogygia/content](/docs/content/overview)* pages are usually the same for every visitor, so they store well. A CMS webhook clears the changed entry's path.
+- *[@ogygia/devtools](/docs/devtools/overview)*: the SSR profiler names a page that renders the same bytes on every request, with no personal reads, as one a cache or postrender could answer ([Slow patterns](/docs/devtools/profiler/slow-patterns#slow-patterns)). A browser with devtools switched on never gets a stored page; see [Bypass the store](/docs/postrender/debug#bypass).

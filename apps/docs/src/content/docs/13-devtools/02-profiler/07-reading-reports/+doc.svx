@@ -1,0 +1,162 @@
+---
+title: Reports
+summary: How a profile report is laid out and where to start. The first three fixes with what each is worth, the page score, the findings, and where each part of the report is explained.
+related:
+  - devtools/profiler/slow-patterns
+  - devtools/profiler/findings
+  - devtools/profiler/compare
+---
+
+A report reads from top to bottom. It starts with what to fix and what each fix is worth, then explains why the render took as long as it did, and ends with the raw numbers everything above was built from. Nothing is left out, and the order on the page is the order you'd read it in.
+
+Every report starts the same way: a header (the page, the median render, how it was recorded, and whether the frames were *sourcemapped*), the row of actions, the [page score](#the-page-score) and the summary figures. Then come eight numbered parts:
+
+| Part | What it holds | Explained in |
+| --- | --- | --- |
+| 1 · What to fix | What changed since your last profile, the three biggest fixes, the findings, the line-level breakdown, the slow patterns and forecast, the hot lines, the time breakdown, the page's history, the paths. | [Comparisons](/docs/devtools/profiler/compare#since-your-last-profile), [First fixes](#start-here), [Slow patterns](/docs/devtools/profiler/slow-patterns), [Render timeline](/docs/devtools/profiler/timeline#where-the-time-went) |
+| 2 · Why it took this long | One render step by step: its phases, its waits, who waited for whom, and the other requests. | [Render timeline](/docs/devtools/profiler/timeline) |
+| 3 · Memory | Who caused the GC, when the heap grew, and what a render keeps. | [Memory](/docs/devtools/profiler/memory) |
+| 4 · Hidden costs | Deoptimizations, sync I/O, promises per render, memo candidates and leftover timers. | [CPU](/docs/devtools/profiler/cpu#hidden-costs) |
+| 5 · The data | Who reads which `page.data` key, the seed, the document's bytes and holes. | [Page data](/docs/devtools/profiler/page-data) |
+| 6 · Islands and the browser | Your browser's visit on one clock with the server, the islands, hydration, third parties. | [Browser metrics](/docs/devtools/profiler/browser) |
+| 7 · Network and waits | Every outbound call, and the waits HTTP doesn't see. | [Render timeline](/docs/devtools/profiler/timeline#network) |
+| 8 · The raw numbers | The CPU treemap, the component and function tables, the flame graph. | [CPU](/docs/devtools/profiler/cpu) |
+
+Each finding and each pattern links to the row it's about, so you rarely need to read a report in order.
+
+## Report kinds {#kinds}
+
+The header says how the report was recorded, and some parts exist only for some kinds:
+
+- *page*: a [page profile](/docs/devtools/profiler/recording#profile-a-page). Several renders, so every CPU, GC and allocation figure is shown *per render*, with the median render as the headline. The only kind with the forecast's measured caching figure, the cold render and the per-run columns.
+- *request*: one request profiled with the `x-profile` header. One render; it carries a *replay* button.
+- *window*: a [window](/docs/devtools/profiler/recording#windows) over many requests. It opens with `window-requests`, and its CPU covers everything in the window.
+- *trap*: a window the [trap](/docs/devtools/profiler/recording#catch-the-slow-one) kept, labelled *caught*. Its timeline is the slow request's, and it can be replayed.
+
+A report on the dev server says so (`dev-mode`): its numbers include Vite's own work.
+
+## First fixes {#start-here}
+
+The first list under What to fix (after "since your last profile", when there is one) is the three biggest fixes, each with the line to open and what it's worth per render ("waits in a row, `+page.server.ts:65`, \~138 ms less waiting"). The line given is the one to change: for a thin wrapper that's the caller that loops over it, and for a wait inside a helper it's the line that called the helper. A leak big enough to take the server down (8 MB or more kept per render) is listed first, whatever the timings say.
+
+The fixes follow the [forecast's](/docs/devtools/profiler/slow-patterns#after-all-of-it-the-forecast) order, and each says what a render takes once it *and every fix above it* are done: "waits in a row … → \~374 ms", then "work for data nothing reads … → \~319 ms", then "formatter per call … → \~269 ms". You can decide where to stop by reading down the list. A fix another fix already covers isn't listed again, and the one that covers it says "also covers". Work for data nothing reads often shows up in several rows (the helper's time, the load line it was inlined onto, the garbage it made), but it's one deletion, so it points at the load line that fills the key.
+
+`profileDigest()` from `@ogygia/devtools/report` gives the same plan with the same running totals.
+
+## Page score {#the-page-score}
+
+The score is one number from 0 to 100 with a grade: A from 90, B from 75, C from 60, D from 40, otherwise F. It measures what a visitor pays for, whatever built the page, so a page with no islands that ships 6 MB of JS scores low rather than 100.
+
+| Category | What it measures | Scores 90 at | Scores 50 at | Weight |
+| --- | --- | --- | --- | --- |
+| JS at start | Every script the page runs at start: its `<script>`s, each `modulepreload`, what an inline script imports, each module's static imports, a Kit-hydrated page's route code, and the islands that wake at load. Islands that wake later count apart, as "on demand". | 150 KB | 700 KB | 30 |
+| Server render | The median render time. | 50 ms | 300 ms | 15 |
+| Hydration integrity | Islands that threw away their server HTML, never woke, or changed their markup as they woke. Only on a page with islands, once the browser reported. It's 100 × e\^−(0.45 per recovered island + 0.35 per island that never woke + 0.12 per changed one). | none | none | 15 |
+| Loading | LCP (60%), FCP (25%) and TTFB (15%) from the visits. | 1.2 s, 0.9 s, 200 ms | 2.5 s, 1.8 s, 800 ms | 10 |
+| Data shipped | The page seed, island props, remote seed, and inline script text. | 15 KB | 150 KB | 10 |
+| Page weight | Every byte on the wire at start, the HTML included. | 400 KB | 1.6 MB | 10 |
+| Responsiveness | INP and total blocking time from the visits. | 100 ms, 100 ms | 300 ms, 400 ms | 10 |
+| Render-blocking | Stylesheets and sync scripts in `<head>`: their bytes, and a round trip for each. | 25 KB | 150 KB | 5 |
+| HTML document | The size of the HTML. | 80 KB | 500 KB | 5 |
+| Visual stability | CLS from the visits. | 0.05 | 0.2 | 5 |
+
+Each category maps its value onto the log-normal curve Lighthouse uses, set by the point where it scores 90 and the point where it scores 50. Every byte and millisecond moves the number, and nothing falls off a cliff. Each bar shows the points the category cost and its biggest contributors (for JS, the largest files, and what the build put in each).
+
+A category with no measurement is left out rather than given a free 100, and the weights of the rest are scaled up. The card says which categories are missing and why. Two cases matter in practice:
+
+- *On the dev server* the page isn't weighed, because Vite serves modules one by one and says nothing about a build. Profile a build to get JS, page weight and render-blocking.
+- *Before any browser visit*, loading, stability, responsiveness and hydration are left out. Open the page while logged in to the profiler and the visit fills them in. That works on every page, including one that never boots the ogygia runtime (a Kit-hydrated `csr = true` page, or a page with no island), because the script that reports the visit is inline in the document ([Visit reporting](/docs/devtools/profiler/browser#visit-reporting)).
+
+JS at start carries the most weight either way. A visit runs on your own machine, where parsing and running JS costs a fraction of what a visitor's phone pays, so the weighting keeps a clean visit on a fast laptop from hiding a heavy bundle.
+
+With a browser visit, JS at start also counts scripts the HTML never names but the browser ran before the load event: scripts loaded by other scripts (a tag manager's tags, a library from a CDN fetching its parts), and islands that wake when visible and were on your first screen. An island you scrolled to later doesn't count.
+
+The dashboard's *Pages over time* draws each page's score beside its render. The JSON carries the score as `score` and the weighed files as `assets` (the totals, the 40 largest files, and what couldn't be weighed). [`@ogygia/testing`](/docs/testing/profiles#budget-lines)'s `toMeetBudget({ score })` fails a test below a score.
+
+## Findings {#findings-that-name-the-fix}
+
+Under the score, the findings list what's wrong, warnings first. Each says what to do and where. A warning about a repeated component ("`HeavyRow` rendered 800 times") carries the fix (render fewer, or move it into a deferred hole), the file, and a *show the row* link that opens that component's row with its call stacks. A finding that a slow pattern already explains links to that pattern's card, so the two read as one problem.
+
+Every finding has a stable `code`, so a script, a budget's `fail_on` or a test can match it. [Findings](/docs/devtools/profiler/findings) lists every code with what triggers it and its threshold. The findings that start with "In the browser:" come from your browser's visit and are the same as the dock's [page findings](/docs/devtools/dock/page-findings).
+
+## Keyboard {#with-the-keyboard}
+
+Everything on a report that takes a click also works from the keyboard. Tab reaches each table row, sort header, timeline block and seed row, and Enter or Space activates it. A focused timeline block shows the same detail a hover would, and a sort header tells a screen reader its order. The CPU treemap and the flame graph are pictures of data the tables also list, and the flame graph's search box zooms to the heaviest match when you press Enter.
+
+## Common slow shapes {#what-the-common-slow-patterns-look-like}
+
+Most slow pages look like one of these:
+
+- *Waiting, not computing.* The [time breakdown](/docs/devtools/profiler/timeline#where-the-time-went) is mostly idle, CPU is low and wall time is high. The answer is in the [network](/docs/devtools/profiler/timeline#network) waterfall, or in [waiting by function](/docs/devtools/profiler/timeline#waiting-by-function) for files and timers. A driver the profiler can't see into reads as "nothing recorded"; [name it with a span](/docs/devtools/profiler/spans).
+- *One heavy component.* A single large box in the [treemap](/docs/devtools/profiler/cpu#cpu-by-self-time), and that component tops the table sorted by self.
+- *A thousand small cuts.* The treemap is a field of small boxes of one colour. Sort the components by total to find the parent that renders them all.
+- *Allocation pressure.* GC is a visible slice of busy time, and [who caused the GC](/docs/devtools/profiler/memory#who-caused-the-gc) names the line.
+
+## Moved sections {#moved}
+
+This page used to explain every part of a report. Each part now lives on the page for its topic:
+
+- <a id="since-your-last-profile" href="/docs/devtools/profiler/compare#since-your-last-profile">Since your last profile</a>, in Comparisons
+- <a id="compare-two-reports-and-history" href="/docs/devtools/profiler/compare#compare-two-reports-and-history">Comparison and history</a>, in Comparisons
+- <a id="compare-two-reports-line-by-line" href="/docs/devtools/profiler/compare#compare-two-reports-line-by-line">Line-by-line comparison</a>, in Comparisons
+- <a id="fix-once-faster-on-every-page" href="/docs/devtools/profiler/compare#fix-once-faster-on-every-page">Site-wide fixes</a>, in Comparisons
+- <a id="the-whole-site-the-request-cloud-and-the-layer-cake" href="/docs/devtools/profiler/compare#the-whole-site-the-request-cloud-and-the-layer-cake">Site view</a>, in Comparisons
+- <a id="holes-on-this-server" href="/docs/devtools/profiler/compare#holes-on-this-server">Hole statistics</a>, in Comparisons
+- <a id="slow-patterns" href="/docs/devtools/profiler/slow-patterns#slow-patterns">Slow patterns</a>, in Slow patterns
+- <a id="slow-patterns-after-all-of-it-the-forecast" href="/docs/devtools/profiler/slow-patterns#after-all-of-it-the-forecast">The forecast</a>, in Slow patterns
+- <a id="after-all-of-it-the-forecast" href="/docs/devtools/profiler/slow-patterns#after-all-of-it-the-forecast">The forecast</a> (short address), in Slow patterns
+- <a id="the-exact-lines" href="/docs/devtools/profiler/slow-patterns#the-exact-lines">Hot lines</a>, in Slow patterns
+- <a id="work-for-data-nothing-reads" href="/docs/devtools/profiler/slow-patterns#work-for-data-nothing-reads">Unused data</a>, in Slow patterns
+- <a id="paths-to-fix-hot-functions-that-share-a-caller" href="/docs/devtools/profiler/slow-patterns#paths-to-fix-hot-functions-that-share-a-caller">Shared callers</a>, in Slow patterns
+- <a id="where-the-time-went" href="/docs/devtools/profiler/timeline#where-the-time-went">Time breakdown</a>, in Render timeline
+- <a id="why-this-render-took-n-ms-the-critical-path" href="/docs/devtools/profiler/timeline#why-this-render-took-n-ms-the-critical-path">Critical path</a>, in Render timeline
+- <a id="where-one-render-went-down-to-the-line" href="/docs/devtools/profiler/timeline#where-one-render-went-down-to-the-line">Line-level breakdown</a>, in Render timeline
+- <a id="load-functions-and-the-parent-chain" href="/docs/devtools/profiler/timeline#load-functions-and-the-parent-chain">Load waterfalls</a>, in Render timeline
+- <a id="who-waited-for-whom-the-causality-graph" href="/docs/devtools/profiler/timeline#who-waited-for-whom-the-causality-graph">Causality graph</a>, in Render timeline
+- <a id="what-if" href="/docs/devtools/profiler/timeline#what-if">What if</a>, in Render timeline
+- <a id="slice-it-the-samples-themselves" href="/docs/devtools/profiler/timeline#slice-it-the-samples-themselves">Raw samples</a>, in Render timeline
+- <a id="step-through-it-the-render-as-a-sequence" href="/docs/devtools/profiler/timeline#step-through-it-the-render-as-a-sequence">Render sequence</a>, in Render timeline
+- <a id="network" href="/docs/devtools/profiler/timeline#network">Network</a>, in Render timeline
+- <a id="whose-wait-is-it-the-upstreams-own-server-timing" href="/docs/devtools/profiler/timeline#whose-wait-is-it-the-upstreams-own-server-timing">Upstream Server-Timing</a>, in Render timeline
+- <a id="nested-traces-inside-the-upstream" href="/docs/devtools/profiler/timeline#nested-traces-inside-the-upstream">Nested traces</a>, in Render timeline
+- <a id="waiting-by-function" href="/docs/devtools/profiler/timeline#waiting-by-function">Waiting by function</a>, in Render timeline
+- <a id="the-instance-was-not-alone" href="/docs/devtools/profiler/timeline#the-instance-was-not-alone">Concurrent requests</a>, in Render timeline
+- <a id="cold-start-the-first-render-on-its-own" href="/docs/devtools/profiler/timeline#cold-start-the-first-render-on-its-own">Cold starts</a>, in Render timeline
+- <a id="per-run-a-cache-not-a-slow-component" href="/docs/devtools/profiler/timeline#per-run-a-cache-not-a-slow-component">Per-run variance</a>, in Render timeline
+- <a id="slower-each-run-the-instance-is-aging" href="/docs/devtools/profiler/timeline#slower-each-run-the-instance-is-aging">Instance aging</a>, in Render timeline
+- <a id="what-the-profiler-takes-out-of-every-number" href="/docs/devtools/profiler/timeline#what-the-profiler-takes-out-of-every-number">Profiler overhead</a>, in Render timeline
+- <a id="cpu-by-self-time" href="/docs/devtools/profiler/cpu#cpu-by-self-time">CPU by self time</a>, in CPU
+- <a id="components-self-vs-total" href="/docs/devtools/profiler/cpu#components-self-vs-total">Components</a>, in CPU
+- <a id="renders-and-per-call" href="/docs/devtools/profiler/cpu#renders-and-per-call">Render counts</a>, in CPU
+- <a id="hot-functions" href="/docs/devtools/profiler/cpu#hot-functions">Hot functions</a>, in CPU
+- <a id="flame-graph-and-raw-profile" href="/docs/devtools/profiler/cpu#flame-graph-and-raw-profile">Flame graph and raw profile</a>, in CPU
+- <a id="deoptimizations" href="/docs/devtools/profiler/cpu#deoptimizations">Deoptimizations</a>, in CPU
+- <a id="hidden-costs" href="/docs/devtools/profiler/cpu#hidden-costs">Hidden costs</a>, in CPU
+- <a id="memory" href="/docs/devtools/profiler/memory#memory">Memory</a>, in Memory
+- <a id="who-caused-the-gc" href="/docs/devtools/profiler/memory#who-caused-the-gc">GC attribution</a>, in Memory
+- <a id="when-the-heap-grew" href="/docs/devtools/profiler/memory#when-the-heap-grew">Heap growth</a>, in Memory
+- <a id="memory-kept-after-every-render" href="/docs/devtools/profiler/memory#memory-kept-after-every-render">Retained memory</a>, in Memory
+- <a id="what-a-render-leaves-behind" href="/docs/devtools/profiler/memory#what-a-render-leaves-behind">Leftover allocations</a>, in Memory
+- <a id="a-heap-earlier-requests-filled" href="/docs/devtools/profiler/memory#a-heap-earlier-requests-filled">Heap pressure</a>, in Memory
+- <a id="who-reads-what-data-lineage-from-the-code" href="/docs/devtools/profiler/page-data#who-reads-what-data-lineage-from-the-code">Data lineage</a>, in Page data
+- <a id="the-data-river" href="/docs/devtools/profiler/page-data#the-data-river">Data river</a>, in Page data
+- <a id="the-seed-explained" href="/docs/devtools/profiler/page-data#the-seed-explained">Page seed</a>, in Page data
+- <a id="an-island-that-ships-all-the-page-data" href="/docs/devtools/profiler/page-data#an-island-that-ships-all-the-page-data">Oversized island data</a>, in Page data
+- <a id="the-document-byte-by-byte" href="/docs/devtools/profiler/page-data#the-document-byte-by-byte">Document bytes</a>, in Page data
+- <a id="holes" href="/docs/devtools/profiler/page-data#holes">Holes</a>, in Page data
+- <a id="ogygias-own-cost" href="/docs/devtools/profiler/page-data#ogygias-own-cost">Framework overhead</a>, in Page data
+- <a id="one-clock-from-the-click-to-the-largest-paint" href="/docs/devtools/profiler/browser#one-clock-from-the-click-to-the-largest-paint">End-to-end timeline</a>, in Browser metrics
+- <a id="the-browser-against-the-server" href="/docs/devtools/profiler/browser#the-browser-against-the-server">Browser vs server</a>, in Browser metrics
+- <a id="the-browser-against-the-server-what-went-wrong-in-the-browser" href="/docs/devtools/profiler/browser#what-went-wrong-in-the-browser">What went wrong in the browser</a>, in Browser metrics
+- <a id="the-browser-against-the-server-third-parties" href="/docs/devtools/profiler/browser#third-parties">Third parties</a>, in Browser metrics
+- <a id="the-browser-against-the-server-the-browsers-cpu-which-island-cost-the-main-thread" href="/docs/devtools/profiler/browser#browser-cpu">The browser's CPU</a>, in Browser metrics
+- <a id="islands-the-server-the-build-and-the-browser-on-one-row" href="/docs/devtools/profiler/browser#islands-the-server-the-build-and-the-browser-on-one-row">Islands</a>, in Browser metrics
+- <a id="island-cost-heatmap" href="/docs/devtools/profiler/browser#island-cost-heatmap">Island cost heatmap</a>, in Browser metrics
+- <a id="dom-time-travel" href="/docs/devtools/profiler/browser#dom-time-travel">DOM time travel</a>, in Browser metrics
+- <a id="name-what-the-profiler-cannot-see-span-and-tag" href="/docs/devtools/profiler/spans">Custom spans</a>, in Custom spans
+- <a id="name-what-the-profiler-cannot-see-span-and-tag-values-not-only-functions" href="/docs/devtools/profiler/spans#values-not-only-functions">Values</a>, in Custom spans
+- <a id="name-what-the-profiler-cannot-see-span-and-tag-a-renderer-or-a-client-you-call-from-everywhere-instrument" href="/docs/devtools/profiler/spans#instrument">instrument</a>, in Custom spans
+- <a id="name-what-the-profiler-cannot-see-span-and-tag-the-browsers-side-mark" href="/docs/devtools/profiler/spans#mark">mark</a>, in Custom spans
+- <a id="replay-a-caught-request" href="/docs/devtools/profiler/recording#replay-a-caught-request">Request replay</a>, in Recording
+- <a id="take-the-report-with-you-the-standalone-html" href="/docs/devtools/profiler/storage#take-the-report-with-you-the-standalone-html">Standalone HTML</a>, in Report storage
+- <a id="a-build-without-sourcemaps" href="/docs/devtools/profiler/production#a-build-without-sourcemaps">Builds without source maps</a>, in Production

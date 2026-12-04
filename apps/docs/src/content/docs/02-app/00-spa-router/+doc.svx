@@ -1,34 +1,64 @@
 ---
 title: SPA router
-summary: Global client navigation for islands apps. It intercepts links, keeps chrome in place, prefetches and prerenders the next page, and serves prerendered shells that fill their holes per visitor.
+summary: Client-side navigation for csr = false pages, on by default. It takes same-origin link clicks, swaps the page in place with a view transition, prefetches the next page, keeps layout chrome alive and works with prerendered pages whose holes fill per visitor.
 related:
-  - app/dashboards
-  - regions/held-regions
   - regions/server-islands
+  - data-state/state-context
+  - regions/dom-ownership
 ---
 
-Without Kit's client, every link on a `csr = false` page would be a full page load, with a white flash in between and every piece of chrome rebuilt from scratch. ogygia's SPA router fills that gap. It is *on by default* for the whole app, and there is no component to render. Same-origin link clicks become client-side navigations: ogygia fetches the target page, merges its `<head>`, swaps the `<body>` and updates history, without a full reload or a Kit client bootstrap. View transitions are on as well, so pages cross-fade instead of flashing white.
+Without Kit's client, every link on a `csr = false` page would be a full page load: a white flash, and every piece of layout rebuilt from scratch. ogygia's SPA router fills that gap. It's *on by default* for the whole app, and there's no component to render. When you click a same-origin link, ogygia fetches the next page, merges its `<head>`, updates the `<body>` in place and writes the history entry, all without a reload or Kit's client. Pages cross-fade with a view transition instead of flashing.
 
-You configure the router in *one place*, the Vite plugin:
+On a `csr = true` route, Kit's own client owns navigation, and the router leaves its clicks alone.
+
+The router needs nothing beyond the setup you already did in [Install](/docs/start/install). `ogygia()` turns it on.
 
 ```ts title=vite.config.ts
+import { sveltekit } from '@sveltejs/kit/vite';
 import { ogygia } from 'ogygia/vite';
+import { defineConfig } from 'vite';
 
-export default {
-  plugins: [
-    ogygia(),                                       // router on, view transitions on (default)
-    // ogygia({ router: { viewTransitions: false } })  // SPA nav, but no view transitions
-    // ogygia({ router: false })                        // opt out of the SPA router entirely
-    sveltekit(),
-  ],
-};
+export default defineConfig({
+  plugins: [+++ogygia()+++, sveltekit()]
+});
 ```
 
-Keep the router when you want app-like navigation, with no flash between pages, chrome that stays put and prefetch on hover. Turn it off with `router: false` when a plain multi-page site is enough, and same-origin links become ordinary full page loads. Either way, Kit still owns navigation on routes that are `csr = true`, and ogygia does not intercept there.
+## Configuration {#config}
 
-### Opt one page out of view transitions
+All router settings live in one place, the `router` option of `ogygia()`:
 
-View transitions are global, but a single page can turn them off with a meta tag in its head. This is useful for a page whose swap animation you don't want, such as a checkout step or a full-bleed media page:
+| Setting | What it does |
+| --- | --- |
+| `router: true` (default) | Router on, view transitions on, [form continuity](/docs/data-state/state-context#continuity-surviving-navigation-half-filled-forms) on. |
+| `router: false` | No router. Same-origin links are full page loads, the router's code is left out of the build, and the browser [speculates](#speculate). |
+| `router: { viewTransitions: false }` | Router on, no view transitions. |
+| `router: { forms: false }` | Router on, but half-filled form fields in islands aren't carried across navigations. |
+| `router: { serverDelta: true }` | Off by default. The server skips islands the browser already holds. See [Skip re-rendering what didn't change](#server-delta). |
+
+Keep the router when you want navigation that feels like an app: no flash, chrome that stays put, prefetch on hover. Turn it off when a plain multi-page site is enough.
+
+View transitions are also skipped for a visitor whose system asks for reduced motion (`prefers-reduced-motion: reduce`), and in a browser without the View Transitions API.
+
+In the example, the app keeps SPA navigation but turns view transitions off everywhere.
+
+```ts title=vite.config.ts
+import { sveltekit } from '@sveltejs/kit/vite';
+import { ogygia } from 'ogygia/vite';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  plugins: [
+    ogygia({
+      router: { +++viewTransitions: false+++ }
+    }),
+    sveltekit()
+  ]
+});
+```
+
+### Turn off view transitions for one page {#plain}
+
+A page can skip the transition with a meta tag in its head. The router reads it from the page it's going to, so a navigation *to* that page swaps without a transition. Navigation stays client-side. This suits a checkout step or a full-bleed media page.
 
 ```svelte title=src/routes/checkout/+page.svelte
 <svelte:head>
@@ -36,196 +66,336 @@ View transitions are global, but a single page can turn them off with a meta tag
 </svelte:head>
 ```
 
-The page's tag takes precedence over the global default. Navigation stays client-side and only the transition is skipped.
+## Links
 
-## Link prefetch
+The router takes a click on an `<a href>` when all of these are true:
 
-The router follows Kit's whole preload grammar, so your existing `data-sveltekit-preload-*` attributes work unchanged:
+- It's a plain left click: no Ctrl, Cmd, Shift or Alt.
+- The link goes to the same origin.
+- The link has no `target` (or `target="_self"`), no `download` attribute and no `rel="external"`.
+- No element at or above the link has `data-sveltekit-reload`. Kit's grammar applies: `"off"` or `"false"` on a nearer element opts a subtree back in.
+- No script called `preventDefault()` on the click first.
 
-```svelte
-<div data-sveltekit-preload-data="hover">
+A link inside a web component's shadow root counts too. A link to the page you're on, without a hash, refreshes that page in place. A link that only changes the hash jumps to it.
+
+Form submissions aren't intercepted. A plain `<form method="POST">` is a normal browser navigation, and a remote `form()` sends its own request (see [Remote functions](/docs/data-state/remote-functions#forms)).
+
+Kit's other link options, `data-sveltekit-noscroll`, `data-sveltekit-replacestate` and `data-sveltekit-keepfocus`, aren't read.
+
+### When it falls back to a full page load {#full-load}
+
+The router fetches the next page first, and gives the navigation back to the browser when it can't swap it in:
+
+- the answer isn't HTML, or it's a file to download (`Content-Disposition: attachment`);
+- a redirect took it to another origin;
+- the next page is a `csr = true` page, or a page without ogygia's router;
+- the next page comes from another build (a deploy happened while the tab was open), so its islands run on their own build's code;
+- the fetch failed, or the swap threw.
+
+## Prefetching {#link-prefetch}
+
+The router follows Kit's preload grammar, so your `data-sveltekit-preload-data` and `data-sveltekit-preload-code` attributes work unchanged. For each attribute, the nearest element that carries it decides, and when both apply, the more eager value wins. Unlike Kit, `preload-code` also fetches the whole page, since a page's code arrives with the page:
+
+| Value | When the page is fetched |
+| --- | --- |
+| `eager` | As soon as the page is idle after it loads. |
+| `viewport` | When the link comes on screen. |
+| `hover` (or `""`) | When the pointer moves over the link. |
+| `tap` | On `mousedown` or `touchstart`. |
+| `off`, `false` | Never. |
+
+A link with no preload attribute above it isn't prefetched. A new Kit app's `src/app.html` already puts `data-sveltekit-preload-data="hover"` on `<body>`, so every link there prefetches on hover.
+
+A prefetch also loads the code of the islands on that page, so the click has nothing left to download. A prefetched page is kept for 8 seconds, at most 32 pages or 4 MB. It isn't kept at all when its response says `Cache-Control: private`, `no-store` or `no-cache`, or sets a cookie (`spa_html_cacheable(cacheControl, setCookie)` from `ogygia/app` is that rule as a function). Every kept page is dropped when a remote `command` or `form` succeeds, so a click after a change never shows the old page.
+
+In the example, the sidebar's links prefetch as they scroll into view, and the logout link never prefetches.
+
+```svelte title=src/routes/+layout.svelte
+<script>
+  let { children } = $props();
+</script>
+
+<nav data-sveltekit-preload-data="viewport">
   <a href="/docs/start/install">Install</a>
-</div>
+  <a href="/docs/regions/overview">Regions</a>
+  <a href="/logout" data-sveltekit-preload-data="off">Log out</a
+  >
+</nav>
+
+{@render children()}
 ```
 
-The values `eager`, `viewport`, `hover` and `tap` warm the page-HTML cache at the matching moment, using Kit's nearest-ancestor rule.
+## Programmatic navigation {#navigate-from-code}
 
-## Single-flight navigation {#single-flight}
+An island can navigate, refresh or listen to navigations with the functions from `ogygia/app`. They have the same names and shapes as Kit's `$app/navigation`, and `$app/navigation` imported inside an island reaches the same functions. On a `csr = true` page each call goes to Kit's real client instead, so a component shared between both kinds of page works on both.
 
-When you navigate to a page that has several [server islands](/docs/regions/server-islands), the router prescans the incoming page and pulls down *all* of its `render: 'deferred'` load holes in *one* batch request, instead of one fetch per hole in a waterfall. This happens automatically, with no attribute to set.
+| Function | What it does |
+| --- | --- |
+| `goto(url, opts?)` | Navigates. `replaceState: true` replaces the current history entry. Another origin needs `external: true`, which loads it in full. |
+| `invalidateAll()` | Refreshes the current page's data in place. See [Refresh the page's data](#invalidate). |
+| `invalidate()` | The same as `invalidateAll()`. Without Kit's client there are no single dependencies to refresh. |
+| `preloadData(url)` | Prefetches a page and its islands' code, as a hover would. |
+| `preloadCode(url)` | Does nothing with the router on: a page's code arrives with the page. |
+| `beforeNavigate(fn)` | Calls `fn` before each navigation. Call `nav.cancel()` to stop it. |
+| `afterNavigate(fn)` | Calls `fn` after each navigation, and once right away with `type: 'enter'`. |
+| `disableScrollHandling()` | Does nothing: the router always sets the scroll itself. The console says so ([`scroll_handling_noop`](/e/scroll_handling_noop)). |
+| `bust_page_cache()` | Drops every prefetched page, say after a sign-in. |
 
-The response is flushed out of order: each hole's HTML comes back as soon as that region settles, so a fast region lands before a slow one regardless of source order, and content appears as it becomes ready. A [command that returns a region](/docs/regions/held-regions) uses the same single-response path, so one flight both changes the data and repaints.
+`$app/navigation` in an island also reaches functions `ogygia/app` doesn't export: `refreshAll()`, `onNavigate`, `snapshot`, and `pushState`/`replaceState` (below). `refreshAll()` refreshes every query the page's islands hold and the page's data, at the same time. `onNavigate` and `snapshot` do nothing on a `csr = false` page, with no message: the router runs its own view transitions and keeps no Kit history to restore.
 
-## Skip re-rendering what didn't change {#server-delta}
+`beforeNavigate` and `afterNavigate` unsubscribe when the island is destroyed. Their `from` and `to` carry the `url`. `params` is always `{}` and `route.id` is always `null`, because without Kit's client there's no route table in the browser.
 
-By default, every SPA navigation renders the whole incoming page on the server again. If you opt into *server-delta*, the client tells the server which islands it already holds, and the server renders only the islands whose inputs changed:
+`goto()` returns a promise that rejects for a URL it won't take: one that isn't `http:` or `https:` ([`goto_not_http`](/e/goto_not_http)), or one on another origin without `external: true` ([`goto_cross_origin`](/e/goto_cross_origin)).
+
+Kit's shallow routing, `pushState` and `replaceState`, has no equivalent. A call does nothing, and the console says so ([`shallow_routing_unsupported`](/e/shallow_routing_unsupported)). Navigate with `goto()`, or keep the state in the URL.
+
+With `router: false`, `goto()` is a full page load, `preloadData()` and `preloadCode()` add [speculation](#speculate) hints, and `beforeNavigate` and `afterNavigate` never fire.
+
+In the example, a search island sends the visitor to the results page, replacing the current history entry while they type.
+
+```svelte title=src/lib/SearchBox.svelte
+<script>
+  import { goto } from 'ogygia/app';
+  let q = $state('');
+</script>
+
+<input
+  bind:value={q}
+  oninput={() =>
+    goto(`/search?q=${encodeURIComponent(q)}`, {
+      +++replaceState: true+++
+    })}
+/>
+```
+
+## Invalidation {#invalidate}
+
+`invalidateAll()` is a *soft refresh*, not a navigation. It fetches the current page again, merges its `<head>`, and updates `page.data` and the remote-function data seeded into the page. There's no body swap, no view transition, no island remount, and `beforeNavigate` and `afterNavigate` don't fire. Islands keep their state and read the new `page.data`.
+
+It works the same with `router: false`. An answer it can't merge in place, such as a redirect or a Kit `csr = true` page, reloads the page instead, at most once in ten seconds. When the page can't be fetched, `page.data` keeps its values and the console says [`soft_refresh_failed`](/e/soft_refresh_failed).
+
+A remote `form()` calls it on its own after a successful submit, unless the submit calls `.updates(…)` or the form's handler refreshes queries on the server (see [Submit forms](/docs/data-state/remote-functions#forms)). A query an island holds isn't refreshed by it: call `.refresh()` on the query, as [Remote functions](/docs/data-state/remote-functions#refresh) shows.
+
+## Page swaps {#swap}
+
+On each navigation the router:
+
+1. waits up to 2 seconds for the next page's new stylesheets, so the page doesn't paint unstyled, then fires `og:before-swap` and merges its `<head>`;
+2. updates the `<body>` in place, matching elements by key. An island that is on both pages with the same props *stays mounted*, with its state. An island that's new mounts, and one that's gone unmounts;
+3. sets the title, fires `og:after-swap`, and moves the scroll: to the top, or to the `#hash` target;
+4. announces the new page and moves focus (see [Accessibility](#a11y)), then fires `og:page-load`.
+
+Back and Forward fetch the page again, since the router keeps no copy of an old page, and put the scroll back where the visitor left it. The router holds that position while islands above it wake and grow, until the visitor scrolls, clicks or types.
+
+When a region on the page sits inside a web component's shadow root, the router can't match elements there, so it replaces the whole body instead of updating it in place. Islands then mount again.
+
+## Single-flight holes {#single-flight}
+
+When the next page has [server islands](/docs/regions/server-islands), the router reads them from the page it fetched and asks for all the holes that fetch at `load` in one batch request, up to 32 per request, instead of one request each. This needs no attribute.
+
+The answer streams back out of order: each hole's HTML arrives as soon as that hole has rendered, so a fast one lands before a slow one whatever their order on the page. A [command that returns a region](/docs/regions/live-regions#repaint-after-command) uses the same single-response path, so one round trip both changes the data and repaints.
+
+## Server delta
+
+By default the server renders the whole next page on every navigation. With `serverDelta` on, the browser tells the server which islands it already holds, and the server renders only the ones whose inputs changed:
 
 ```ts title=vite.config.ts
-ogygia({ router: { serverDelta: true } });
+import { sveltekit } from '@sveltejs/kit/vite';
+import { ogygia } from 'ogygia/vite';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  plugins: [
+    ogygia({ router: { +++serverDelta: true+++ } }),
+    sveltekit()
+  ]
+});
 ```
 
-On a navigation, the client sends the fingerprints of the regions it holds in an `x-ogygia-known` header. The server renders only the regions whose entry, endpoint or props changed, and marks the rest as *skipped*. An unchanged island keeps its live DOM and its interaction state, with nothing to resend or rehydrate.
+On a navigation, the browser sends the fingerprint of each hydrated island in an `x-ogygia-known` header. A fingerprint covers the island's component and its props, and both sides read the same value the server wrote into the page, so they can't disagree. The server skips each island whose fingerprint is in the list, and the browser keeps that island live with its state. When the list would make the header longer than 6144 characters, the browser leaves the header off and the server renders everything.
 
-This is safe by construction, because both sides compute the fingerprint the same way from attributes the compiler emits, never from HTML that has been changed at runtime, so the server skips exactly the regions the client says it has. The feature is off by default. When it is off, the client never sends the header and the server always does a full render, which is the safe fallback.
+It's off by default. When it's off, the header is never sent and the server always renders the whole page.
 
-## Why a page was fetched {#nav-purpose}
+It works beside [postrender](/docs/postrender/what-gets-stored#requests): a partial render is never stored or served from the store.
 
-Not every page fetch is a real visit. A hover *prefetch* happens before the visitor has decided to go anywhere, and a *back/forward* restore fetches a page the visitor has already seen (the router keeps no DOM snapshot, so it asks the server again). A server that fires side effects when it renders a page, such as an analytics beacon, a "last seen" write or a one-time banner, should not fire them in either case.
+## Navigation purpose {#nav-purpose}
 
-To let the server tell these apart, the client names the reason in an `x-ogygia-purpose` header:
+Not every page fetch is a visit. A *prefetch* happens before the visitor decided to go anywhere, and *Back* or *Forward* fetches a page they've already seen. A server that does something when it renders a page, like counting a view, writing "last seen" or showing a one-time banner, shouldn't do it for those.
+
+The router names the reason in an `x-ogygia-purpose` request header:
 
 | Value | When |
 | --- | --- |
-| _(absent)_ | A real, user-driven navigation. |
-| `prefetch` | Warmed on hover, press, or viewport, before a click. |
-| `history` | A back/forward restore. |
+| _(absent)_ | A click, `goto()`, or a soft refresh of the same page. |
+| `prefetch` | Fetched early, on hover, tap, viewport, `eager` or `preloadData()`. |
+| `history` | Back or Forward. |
 
-Read it in a server load or hook, and skip the speculative work when it is set. The header is advisory, so a server that ignores it still renders correctly.
+The header is advisory: a server that ignores it still renders correctly.
 
-## Server redirects {#redirects}
+A click on a page that was prefetched in the last 8 seconds sends no request of its own: the router shows the prefetched page. So a missing header doesn't mean every visit reaches the server, and a soft refresh (`invalidateAll()`, or a remote form's submit) isn't a new visit either. Use the header to skip work for fetches that may not be visits, and count views in the browser with [`og:page-load`](#lifecycle), which fires once for every page view.
 
-A `redirect()` in a server load works across an SPA navigation. The router shows the destination address optimistically, then follows the redirect and *corrects the address bar* to where it actually landed. The redirect replaces its own history entry, so the back button skips it, exactly as on a full page load. A cross-origin redirect hands off to a full browser navigation.
+In the example, a server load skips a "last seen" write when the fetch may not be a visit.
 
-## Speculative prerender {#speculate}
+```ts title=src/routes/posts/[slug]/+page.server.ts
+import { markSeen } from '$lib/server/stats';
 
-Prefetch only warms the _HTML cache_. With speculation, *the browser fully prerenders the next page* in a hidden tab before you click: it runs the page's JavaScript, fills its islands and resolves its server-island holes. When you click, the prerendered page activates immediately and is already interactive.
-
-Speculation is *automatic, and it belongs to MPA mode*. With `router: false` the browser owns navigation, so the server handle injects one native [Speculation Rules](https://developer.mozilla.org/en-US/docs/Web/API/Speculation_Rules_API) script into each page, with no configuration and no client JavaScript. The rules cover both cases: a browser that can prerender prerenders likely next pages (with moderate eagerness, roughly on hover dwell), a browser that can only prefetch prefetches them, and a browser without support ignores the JSON, so there is nothing to feature-detect and no fallback to write.
-
-With the router *on*, ogygia deliberately emits no rules. Speculation caches only serve _real_ navigations, which a body-swap router never performs, so a speculated page would be downloaded twice and a prerendered one would render and then be thrown away. The router's own [prefetch](#link-prefetch), together with island-module warming, applies the same idea to a cache the swap can actually use.
-
-`preloadData` and `preloadCode` follow the mode. With the router on, `preloadData(url)` warms the swap cache and the page's island modules, and `preloadCode` does nothing because code arrives with the swap. With the router off, `preloadData(url)` hints a native *prerender* for that URL and `preloadCode(url)` a native *prefetch*, so programmatic warming uses the platform's mechanism too.
-
-Two things are never speculated: the signed region endpoint, and `rel="nofollow"` links. Beyond that, `data-ogygia-speculate` gives you a cascade: set `off` on a subtree, and set `on` on a link or subtree inside it to bring it back. `on` takes precedence over `off`.
-
-```svelte
-<!-- turn a whole section off, re-enable one link inside it -->
-<nav data-ogygia-speculate="off">
-  <a href="/logout">Log out</a>          <!-- not prerendered (has a side effect) -->
-  <a href="/inbox" data-ogygia-speculate="on">Inbox</a>  <!-- prerendered anyway -->
-</nav>
+export async function load({ params, request }) {
+  if (+++!request.headers.has('x-ogygia-purpose')+++)
+    await markSeen(params.slug);
+  return { slug: params.slug };
+}
 ```
 
-Use `off` on links whose side effects must not fire early, such as a logout or a one-time action, and while debugging navigation when you want a cold click. Use `on` to allow the safe links inside such a section again.
+## Redirects
 
-*Speculation pays off most on a partially prerendered page.* That page's shell is already a static file on the CDN, so to prerender it the browser fetches the shell and fills its holes, with almost nothing left to render. Navigating to a PPR shell therefore costs almost nothing, as the next section explains.
+A `redirect()` in a server load works across a client navigation. The router follows it, shows the page it landed on, and writes that address to the address bar. The redirect doesn't get a history entry of its own, so Back skips it, as on a full page load. A redirect to another origin becomes a full browser navigation.
 
-## Partial prerendering (PPR) {#ppr}
+## Persistent layout {#keep}
 
-A [held region](/docs/regions/held-regions) is exactly the dynamic hole in a static page. Partial prerendering bakes the shell at build time and fills each hole per visitor, and the whole recipe is to prerender the page and keep its holes:
+Put `data-ogygia-keep="name"` on an element, and the router carries it across navigations as it is: its DOM moves into the next page instead of being rebuilt, so island state, scroll position and playing media all continue. The next page has to have an element with the same name, and it should, since both pages render the same layout. This is how the sidebar on this site keeps its scroll position.
 
-```ts title=+page.ts
-export const prerender = true;
-```
+The attribute also tells ogygia that the live DOM owns the subtree. [DOM ownership](/docs/regions/dom-ownership#keep) explains what that means. To keep a single island instead of a whole subtree, mark its import `with { keep: 'name' }` (see [Client islands](/docs/regions/client-islands#keep)).
 
-```svelte
+```svelte title=src/routes/+layout.svelte
 <script>
-  import Hero from './Hero.svelte';                              // static — baked at build
-  import Recommendations from './Recs.svelte' with { render: 'deferred' };  // dynamic hole
-  import Greeting from './Greeting.svelte' with { render: 'deferred' };     // personalized hole
-</script>
-```
-
-At build time, Kit emits the page as a *static file* containing the shell, each hole's fallback and a signed endpoint reference. Your CDN serves it like any other asset, so there is no server render and no cold start, wherever the visitor is. When the page loads, each hole fetches its server-rendered HTML, fresh per visitor and personal to their cookies if the island reads them. This gives the lowest possible TTFB, with no shell render at all. [Held regions](/docs/regions/held-regions) and [server islands](/docs/regions/server-islands) explain the holes and how they are signed.
-
-[Speculation](#speculate) prerenders the shell from the CDN and fills its holes before the click, so navigating between PPR pages feels instant. In MPA mode (`router: false`), the automatic Speculation Rules give the whole app that speed.
-
-### See it
-
-The frame below is a real prerendered page (`/demo/ppr`). Its *shell* clock is baked into the static file and never moves, while its *hole* clock is a `render: 'deferred'` server island that renders on every request and changes on each reload. Reload, and the one page shows two different times.
-
-<script>
-  import PprFrame from '$lib/PprFrame.svelte' with { wake: 'load' };
+  import SideNav from '$lib/SideNav.svelte' with {
+    wake: 'load'
+  };
+  let { children } = $props();
 </script>
 
-<PprFrame/>
-
-### The holes never age out
-
-A capability made at prerender time is signed for a very long time. Its props are already public in the static HTML, so a longer signature reveals nothing new. Capabilities on a dynamic page keep the short `ttl` window, unless a load marks the page as cacheable in a shared cache, in which case its anonymous holes are signed for the page's cache lifetime (see [`ttl`](/docs/reference/api#ogygiavite-ttl)).
-
-### Set OGYGIA\_SECRET
-
-By default, each build signs with a fresh random key, so a redeploy would orphan the holes on static pages from earlier builds and on pages a CDN still holds. A stable `OGYGIA_SECRET` environment variable keeps the holes from every earlier build valid, and the build warns if you prerender holes without one. If your server cannot read its runtime environment, pass the secret to `handle({ secret })` instead. See [`OGYGIA_SECRET` in the API reference](/docs/reference/api#ogygiavite-ogygia-secret).
-
-### Island files after a deploy
-
-Files under `_app/immutable/` are cached for a year and never checked again, so every file ogygia writes there is named after its content: the runtime, each island's code, and the build's map of where each island's code is. A deploy that changes an island gives it a new file name, and a browser that visited earlier fetches the new file, while an island whose code did not change keeps its name and its cached copy stays valid.
-
-Each island also has a stable name in its `entry` attribute, which every lookup uses. That name stays the same from build to build, and no file is served at it. The file the browser loads is in the region's `src` attribute, and an island that has no `src` (one the browser rendered itself, or one that arrived from a remote function) finds its file in the build's map.
-
-One file has a fixed name: `_app/ogygia.json`, next to SvelteKit's own `_app/version.json`. It holds the current build's map. Serve it the way you serve `version.json`, so that it is revalidated, never cached for long.
-
-When a cache serves an older page after a deploy:
-
-- If that build's files are still on your server or CDN, the page runs its own build's code throughout.
-- If they are gone, each island reads `_app/ogygia.json` and wakes on the current build's code, and the devtools Page tab and the profiler report name each island this happened to. The runtime file itself cannot recover this way, so keep the previous build's `_app/immutable/` files for as long as your HTML stays cached. The same applies to SvelteKit's own files.
-
-A visitor who keeps a tab open across a deploy and then clicks a link gets the next page as a full page load, not a swap, because it comes from another build. Their islands then run on that build's runtime and code, never mixed with the old ones.
-
-Two settings make redeploys cheap:
-
-- A stable `OGYGIA_SECRET` (above) keeps cached pages' holes valid.
-- A fixed `kit.version.name`, such as your commit hash. By default SvelteKit puts the build time into its own client code, so every build renames every island that imports SvelteKit code even when nothing changed. With a fixed version, the same source builds the same file names.
-
-### Constraints
-
-- `sessionCookie` sealing and prerendered holes do not mix. The capability is baked once for every visitor, so it cannot be bound to one visitor's session. Personalize inside the island instead, by reading cookies in the component. See [`sessionCookie` in the API reference](/docs/reference/api).
-- Only `render: 'deferred'` holes survive prerendering. A region rendered inline in the page's server pass would need a shell render on every request, which defeats the purpose.
-
-## Keep layout chrome {#keep}
-
-Mark a subtree with `data-ogygia-keep`, and it stays unchanged across navigations. Its DOM moves across the body swap instead of remounting, so island state, scroll position and any media playing inside it all continue. This is how a sidebar keeps its scroll position as you move between pages.
-
-```svelte
-<div data-ogygia-keep="sidebar">
+<aside data-ogygia-keep="sidebar">
   <SideNav />
-</div>
+</aside>
+<main>{@render children()}</main>
 ```
-
-The sidebar on this site uses it, which is why it does not flash or reset as you navigate. To share island state across a kept subtree, see [state context](/docs/data-state/state-context).
 
 ## Lifecycle events {#lifecycle}
 
-A body swap never executes inserted `<script>` tags, which is standard browser behavior, so code that should run on every navigation needs a hook. The router dispatches three plain DOM events on `document`, named after Astro's with an `og:` prefix:
+A swap doesn't run `<script>` tags from the next page, in its `<head>` or its body, which is how the browser treats inserted scripts. Code that should run on every page view needs a hook. The router fires three plain events on `document`:
 
-| event | when |
+| Event | When |
 | --- | --- |
-| `og:before-swap` | last chance to read the DOM of the OUTGOING page |
-| `og:after-swap` | the incoming DOM is in place (islands can still wake on their own schedules) |
-| `og:page-load` | navigation complete: head merged, scroll settled. Also fired once on the first load, so ONE listener covers every page view |
+| `og:before-swap` | Just before the swap: the DOM is still the old page, but `location` is already the new address. |
+| `og:after-swap` | The next page's DOM is in place. Its islands still wake on their own schedules. |
+| `og:page-load` | The navigation is done: head merged, scroll and focus set. Also fires once on the first load, so one listener covers every page view. |
 
-```js
-document.addEventListener('og:page-load', () => analytics.pageview(location.pathname));
+The events carry no detail: read `location` for the new page's address. With `router: false` they don't fire, since every page is a full load.
+
+For code with state, an island with `wake: 'load'` is still the first tool: it mounts again on each navigation with real component lifecycles. The events are for page-wide glue code such as analytics, focus management or restarting a third-party widget.
+
+In the example, a script in `src/app.html` sends a page view on the first load and after every navigation. It runs once, on the first load, and its listener stays.
+
+```html title=src/app.html
+<script>
+  document.addEventListener('og:page-load', () => {
+    navigator.sendBeacon('/api/pageview', location.pathname);
+  });
+</script>
 ```
-
-For stateful code, an island with `wake: 'load'` is still the first tool to reach for, because it mounts again on each navigation with real component semantics. The events are for global glue code such as analytics, focus management and restarting third-party widgets.
 
 ## Accessibility {#a11y}
 
-A full page load tells a screen reader that the page changed and moves keyboard focus to the top. A body swap does neither on its own, so the router does both for you on every navigation:
+A full page load tells a screen reader that the page changed and puts keyboard focus at the top. A swap does neither on its own, so the router does both on every navigation:
 
-- *It announces the new page.* A visually hidden `aria-live` region receives the new `<title>`, so assistive technology reads out the page on arrival.
-- *It resets focus.* Focus moves to the first `[autofocus]` element, or else to a `#hash` target, or else to the top of the page, so a keyboard or screen-reader user starts at the top of the new content instead of being stranded on the old link.
+- *It announces the new page.* A visually hidden `aria-live` region gets the new `<title>` (or the path, when there's no title).
+- *It moves focus.* Focus goes to the first match: on Back or Forward, the element that had focus when the visitor left (if it has an `id`); then the `#hash` target; then the first `[autofocus]` element; then the top of the page.
 
-The one exception is a control inside kept chrome (`data-ogygia-keep` or `data-persist`) that still holds focus. It is left alone, so a persistent search box or player keeps focus across the navigation.
+The exception is a control inside kept chrome (`data-ogygia-keep`) that has focus. It keeps it, so a search box in a kept header doesn't lose focus mid-typing.
 
-## What it is not
+## Speculation rules {#speculate}
 
-The router does no script processing: `<script>` tags inserted by a body swap do not execute, which is standard browser behavior. If code must run on every navigation, put it in an island. Shallow routing (`pushState` and `replaceState`) is not supported without the Kit client; use `goto()` instead.
+With `router: false`, the browser owns navigation, and the server handle adds one [Speculation Rules](https://developer.mozilla.org/en-US/docs/Web/API/Speculation_Rules_API) script to every page. A browser that can prerender prerenders likely next pages, with moderate eagerness (roughly, when the pointer rests on a link): it runs the page's JavaScript, wakes its islands and fills its server islands in a hidden tab, and the click shows the page at once. A browser that can only prefetch prefetches. A browser without support ignores the script. There's nothing to configure and no client JavaScript. A page that has its own `<script type="speculationrules">` gets none from ogygia.
 
-> `invalidateAll` is a soft seed refresh, not a navigation. It fetches the current page again and refreshes data seeds in place, with no view transition, no body swap and no island remount. See [Data & remote functions](/docs/data-state/remote-functions).
+With the router on, ogygia adds no rules. A speculated page serves only a real browser navigation, which a swap never is, so the page would download twice. The router's own [prefetch](#link-prefetch) does the same job for a cache the swap can read.
 
-## Do / don't
+Two kinds of link are never speculated: links to the region endpoint, and `rel="nofollow"` links. Beyond that, `data-ogygia-speculate` gives you a switch: `"off"` on a link or a subtree turns it off, and `"on"` on a link or subtree inside it turns it back on.
 
-- *Do* wrap chrome that must stay (a sidebar, a player, a header) in `data-ogygia-keep`, so it keeps its state across navigations.
-- *Do* use the `data-sveltekit-preload-*` attributes you already know; they work unchanged.
-- *Do* rely on automatic [speculation](#speculate) in MPA mode (`router: false`) for very cheap navigation, which becomes almost free with PPR shells. Turn risky links off with `data-ogygia-speculate="off"`, and turn a safe link back on with `="on"`.
-- *Do* set a stable `OGYGIA_SECRET` before you ship prerendered holes, so redeploys do not orphan them.
-- *Don't* expect inserted `<script>` tags to run after a body swap. Put per-navigation code in an island.
-- *Don't* bind `sessionCookie` to a prerendered hole. Personalize inside the island.
-- *Don't* keep the router on if a plain MPA is enough. `router: false` removes it along with its runtime.
+Use `off` for links with side effects that must not run early, like a logout or a one-time action, and while you debug navigation and want a cold click.
 
----
+In the example, the account menu turns speculation off for all its links but turns the inbox back on.
 
-_Next chapter: much of what a site does never changes between requests, and [the `import.meta.og.*` macros](/docs/macros/overview) settle it at build time._
+```svelte title=src/lib/AccountMenu.svelte
+<nav data-ogygia-speculate="off">
+  <a href="/logout">Log out</a>
+  <a href="/inbox" data-ogygia-speculate="on">Inbox</a>
+</nav>
+```
+
+## Partial prerendering (PPR) {#ppr}
+
+A page with `export const prerender = true` is built once into a static file, and a [server island](/docs/regions/server-islands#prerender) on it still renders per visitor. That's partial prerendering: the CDN serves the shell with no server render, and each hole fetches its HTML when the page loads. Holes stay the only dynamic part; anything rendered inline is baked at build time.
+
+Speculation pays off most here. To prerender a PPR page, the browser fetches a static file and fills its holes, with almost nothing left to render, so in MPA mode moving between PPR pages costs almost nothing.
+
+In the example, `Hero` is baked into the static file, and `Recommendations` and `Greeting` render on every visit.
+
+```ts title=src/routes/+page.ts
+export const prerender = true;
+```
+
+```svelte title=src/routes/+page.svelte
+<script>
+  import Hero from '$lib/Hero.svelte';
+  import Recommendations from '$lib/Recommendations.svelte' with {
+    render: 'deferred'
+  };
+  import Greeting from '$lib/Greeting.svelte' with {
+    render: 'deferred'
+  };
+</script>
+
+<Hero />
+<Greeting />
+<Recommendations />
+```
+
+### See it {#ppr-demo}
+
+The frame below is a real prerendered page, `/demo/ppr`. Its *shell* clock is baked into the static file and never moves. Its *hole* clock is a server island that renders on every request. Reload, and the one page shows two different times.
+
+<script>
+  import ReplayFrame from '$lib/ReplayFrame.svelte' with { wake: 'load' };
+</script>
+
+<div class="doc-demo">
+  <ReplayFrame src="/demo/ppr" title="Partial prerendering demo" label="/demo/ppr · a prerendered page" note="press ↻: the shell time stays, the hole time moves" wide />
+</div>
+
+### Keep holes valid across deploys {#ppr-secret}
+
+A hole on a prerendered page is signed for 10 years. Its props are already public in the static HTML, so a long signature gives nothing away. Holes on other pages keep the short [`ttl`](/docs/reference/api#ogygiavite-ttl).
+
+The signing key matters more than the lifetime. By default each build signs with a fresh random key, so a deploy would break the holes on every static page from an earlier build and every page a CDN still holds. Set a stable `OGYGIA_SECRET` and holes from earlier builds stay valid. The build warns when you prerender holes without one. If your server can't read its environment at runtime, pass the secret to `handle({ secret })`. See [`OGYGIA_SECRET`](/docs/reference/api#ogygiavite-ogygia-secret).
+
+The holes need a running server with `ogygia.handle()`, so a fully static `adapter-static` build can't fill them. `sessionCookie` doesn't work with them either: a prerendered hole's URL is the same for every visitor, so it can't be bound to one visitor's session. Read cookies in the island's component instead.
+
+### Island files after a deploy {#ppr-island-files-after-a-deploy}
+
+Files under `_app/immutable/` are cached for a year and never checked again, so every file ogygia writes there is named after its content: the runtime, each island's code, and the build's map of where each island's code lives. A deploy that changes an island gives it a new file name. An island whose code didn't change keeps its name, and its cached copy stays valid.
+
+Each island also has a stable name in its `entry` attribute, the same from build to build, which every lookup uses; no file is served at it. The file the browser loads is in the region's `src` attribute. An island with no `src` (one the browser rendered itself, or one a remote function sent) finds its file in the build's map.
+
+One file has a fixed name: `_app/ogygia.json`, next to SvelteKit's `_app/version.json`. It holds the current build's map. Serve it the way you serve `version.json`, so it's always checked again, never cached for long.
+
+When a cache serves a page from an older build:
+
+- If that build's files are still on your server or CDN, the page runs its own build's code throughout.
+- If they're gone, each island reads `_app/ogygia.json` and wakes on the current build's code, and the devtools Page tab and the profiler report name each island this happened to. The runtime file itself can't recover this way, so keep the previous build's `_app/immutable/` files for as long as your HTML stays cached. The same goes for SvelteKit's own files.
+
+A visitor who keeps a tab open across a deploy and then clicks a link gets the next page as a full page load, since it comes from another build. Their islands then run on that build's runtime and code, never mixed with the old ones.
+
+Two settings make deploys cheap:
+
+- A stable `OGYGIA_SECRET` (above) keeps cached pages' holes valid.
+- A fixed `kit.version.name`, such as your commit hash. By default SvelteKit puts the build time into its client code, so every build renames every island that imports SvelteKit code, even when nothing changed. With a fixed version, the same source builds the same file names.
+
+## Do and don't
+
+- *Do* wrap chrome that must stay (a sidebar, a player, a header) in `data-ogygia-keep`.
+- *Do* use the `data-sveltekit-preload-*` attributes you already know.
+- *Do* read `x-ogygia-purpose` before a server load does something a prefetch shouldn't trigger, and count page views in the browser with `og:page-load`.
+- *Do* set a stable `OGYGIA_SECRET` before you ship prerendered holes.
+- *Don't* expect `<script>` tags in the next page's `<head>` or body to run after a swap. Use an island or `og:page-load`.
+- *Don't* import `$app/navigation` functions and expect shallow routing. Use `goto()` and keep state in the URL.
+- *Don't* keep the router if a plain multi-page site is enough. `router: false` removes it and turns on speculation.

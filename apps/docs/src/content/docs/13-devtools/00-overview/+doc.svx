@@ -1,24 +1,20 @@
 ---
-title: Overview
-summary: Devtools for ogygia. The dock shows each region on the page, its real JS cost, what crossed the wire and when it woke. The SSR profiler at /__profiler shows why a server render is slow. One Vite plugin turns on either.
+title: Devtools
+summary: '@ogygia/devtools adds two tools to your app with one Vite plugin. The dock sits on the page and shows each region, its real JS cost, what crossed the wire and when it woke, and the SSR profiler at /__profiler shows why a server render is slow.'
 related:
-  - devtools/dock
+  - devtools/dock/overview
   - devtools/profiler/overview
   - testing/overview
 ---
 
-`@ogygia/devtools` has two tools in one package:
+Your browser's devtools show elements, scripts and network requests. They don't know which parts of an ogygia page are islands, which are plain server HTML, what each island cost to download, or why one of them woke late. And they can't see the server at all, so a slow render looks like a long wait for the first byte.
 
-- *The [dock](/docs/devtools/dock)* mounts on each `csr = false` page and shows the island graph: every region outlined in place, the JS it costs over the wire, the values that crossed the boundary, and a timeline of when each island woke. It reads the same events the runtime emits, so what it shows is what happened.
-- *The [SSR profiler](/docs/devtools/profiler/overview)* at `/__profiler` answers "why is this server render slow?" by naming the components, functions, network calls and allocations responsible, without timing code of your own.
+`@ogygia/devtools` fills both gaps. It's one package with two tools:
 
-Wherever the plugin is not listed, all of it tree-shakes away.
+- *The [dock](/docs/devtools/dock/overview)* is a panel on the page itself. It outlines every region in place, lists what each one costs in JavaScript, shows the data that crossed from the server, and times when each island woke. It reads the same events the runtime sends as it works, so what it shows is what happened, not an estimate.
+- *The [SSR profiler](/docs/devtools/profiler/overview)* lives at `/__profiler`. It renders a page through your real server and names the components, functions, outbound calls and allocations that made it slow, without any timing code of your own.
 
-## Install
-
-```bash
-pnpm add @ogygia/devtools
-```
+You turn both on with one plugin in `vite.config.ts`. Where you don't list the plugin, none of it is in your app.
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -29,57 +25,118 @@ import { defineConfig } from 'vite';
 export default defineConfig(({ mode }) => ({
   plugins: [
     ogygia(),
-    ...(mode !== 'production' ? [devtools({ profiler: true })] : []),
+    +++ ...(mode !== 'production'
+      ? [devtools({ profiler: true })]
+      : []) +++,
     sveltekit()
   ]
 }));
 ```
 
-`ogygia.handle()` mounts both tools, so nothing goes in `hooks.server.ts`.
+## Installation {#install}
 
-## The plugin options
+Install `@ogygia/devtools`, then list `devtools()` after `ogygia()` and before `sveltekit()`, as in the example above. There's nothing to add to `hooks.server.ts`: `ogygia.handle()` runs the plugin's server half, which serves the profiler, and writes the server's events into each page for the dock.
+
+```bash
+pnpm add @ogygia/devtools
+```
+
+Because the plugin list is ordinary code, you decide where the devtools are on. The recommended default is everywhere except production builds: the dev server, plus any preview or QA build that runs in another mode (`vite build --mode staging`). A build that does list the plugin shows nothing to visitors until a browser turns the devtools on. [Builds](/docs/devtools/dock/overview#build) covers that. Keeping the profiler in a production build is an advanced option with known caveats; [Production](/docs/devtools/profiler/production) explains it.
+
+## Options
+
+`devtools()` takes two options:
 
 | Option | Default | What it does |
 | --- | --- | --- |
-| `dock` | `true` | The dock. On the dev server a launcher shows on every `csr = false` page. In a build it stays hidden until a browser turns it on with `?og-devtools=on`. |
-| `profiler` | off | `true`, or the profiler's options (`{ secret, path, sampleInterval, … }`, listed under [Options](/docs/devtools/profiler/recording#options)). In production, set `OGYGIA_PROFILER_SECRET`. |
+| `dock` | `true` | The dock, and the runtime events it reads. On the dev server its launcher shows on every page. In a build it stays hidden until a browser turns it on with `?og-devtools=on`. |
+| `profiler` | off | The SSR profiler. Pass `true`, or an object of its options (`{ secret, path, sampleInterval, … }`, listed under [Configuration](/docs/devtools/profiler/configuration#options)). In a build, its pages stay closed until you set a secret (`OGYGIA_PROFILER_SECRET`). |
 
-The list is code, so the example above keeps devtools out of production builds; a preview or QA build can keep them and stay invisible to visitors ([In a build](/docs/devtools/dock#enabling-in-a-build-a-preview-deploy)).
+So `devtools()` is the dock alone, `devtools({ profiler: true })` is both, and `devtools({ dock: false, profiler: true })` is the profiler without the dock. With the dock off, pages still carry the small script that sends the profiler what the browser measured, so the profiler's reports keep their browser side.
 
-## A first look
+```ts title=vite.config.ts
+import { sveltekit } from '@sveltejs/kit/vite';
+import { ogygia } from 'ogygia/vite';
+import { devtools } from '@ogygia/devtools/vite';
+import { defineConfig } from 'vite';
 
-Start the dev server and open any `csr = false` page. Press *Alt+O* (or click the launcher at the bottom edge) to open the dock, and turn on *Lens* to see every region outlined on the page, with a roster of each one's kind, wake schedule, JS cost and hydration state. Then open *`/__profiler`* and profile the same page by URL to see where its server render spent its time.
-
-To keep profiler reports somewhere other than process memory, give it a store once in `hooks.server.ts`:
-
-```ts title=src/hooks.server.ts
-import { env } from '$env/dynamic/private';
-import { setProfilerStore } from '@ogygia/devtools/profiler/storage';
-import { PostgresStore } from '@ogygia/devtools/profiler/storage/postgres';
-
-setProfilerStore(new PostgresStore(env.DATABASE_URL!));
+export default defineConfig(({ mode }) => ({
+  plugins: [
+    ogygia(),
+    ...(mode !== 'production'
+      ? [
+          devtools({
+            +++dock: false+++,
+            profiler: true
+          })
+        ]
+      : []),
+    sveltekit()
+  ]
+}));
 ```
 
-`SqliteStore` and `RedisStore` come from `@ogygia/devtools/profiler/storage/sqlite` and `…/redis` ([Shared report storage](/docs/devtools/profiler/recording#shared-report-storage)). Your own code can name what the profiler cannot see with `span` and `instrument` from `@ogygia/devtools/profiler`, and `mark` from `@ogygia/devtools/profiler/client` in the browser.
+## Dev and builds {#where}
 
-## With other packages
+The devtools are compiled in only where the plugin is listed. Where it isn't, the runtime's event calls, the dock, its styles and the profiler all fold out of the build, and the app pays nothing.
 
-*[@ogygia/testing](/docs/testing/overview)* turns what the dock and the profiler measure into test checks. The server under test lists this plugin, and the tests use the fixture:
+Where it is listed, what a page carries depends on where it runs:
+
+| Where | The dock | The profiler |
+| --- | --- | --- |
+| `vite dev` | Always on. The launcher shows on every page, and the dock's code loads once the page is idle. | Open at `/__profiler`, with no login, to anyone who can reach the dev server. Don't expose `vite dev --host` on a network you don't trust. |
+| A build, for a visitor | Nothing to see. No launcher, no measuring, no server events in the HTML. The runtime still keeps its events in memory. | No secret: `/__profiler` answers a plain 404. A secret under 16 bytes: the path is passed on to your app. 16 bytes or more: the login. |
+| A build, in a browser that turned it on | The launcher shows. The dock's code loads when you open it. Pages are measured from the start. | The same login. The dock's Profiler and Record tabs reach it once you've logged in. |
+
+A build with the dock listed prints [`devtools_on_in_build`](/e/devtools_on_in_build) once, so a dock left on by mistake gets noticed before it ships. Its advice, listing the plugin only when `mode !== 'production'`, is the recommended default; if you keep the profiler in on purpose, keep only the dock out with `dock: mode !== 'production'` ([#2304](https://github.com/ogygiajs/ogygia/issues/2304), item 22). [Profiler: login](/docs/devtools/profiler/production#in-production) explains the profiler's login.
+
+## First look
+
+Start the dev server and open any page with `csr = false`. Click *og devtools* at the bottom right to open the dock, or press *Alt+O* (not yet on a Mac, [#2304](https://github.com/ogygiajs/ogygia/issues/2304)). In the *Lens* tab, press *show overlay* to see every region outlined on the page, with a list of each one's kind, wake, JS cost and state beside it.
+
+Then open `/__profiler` in another tab, and profile the same page by its path to see where its server render spent its time. With `profiler: true`, the dock's *Profiler* tab runs the same profile without leaving the page.
+
+## Integrations {#with-others}
+
+*[@ogygia/testing](/docs/testing/overview)* turns what the dock and the profiler measure into checks in your Playwright tests. The app under test lists this plugin, and the tests use [the fixture it defines in `tests/fixtures.ts`](/docs/testing/setup#playwright-fixture):
 
 ```ts title=tests/home.spec.ts
-import { test, expect } from './fixtures';   // withOgygia(base, baseExpect)
+import { test, expect } from './fixtures';
 
 test('home stays light', async ({ page, ogygia }) => {
   await page.goto('/');
-  expect(await ogygia.hydration()).toHydrateCleanly();        // the dock's Hydration tab
-  expect(await ogygia.profile('/')).toMeetBudget({ score: 80 }); // the profiler's report
+  expect(await ogygia.hydration()).toHydrateCleanly();
+  expect(await ogygia.profile('/')).toMeetBudget({ score: 80 });
 });
 ```
 
-*`ogygia`'s regions* are what the dock is about: each [kind of region](/docs/regions/regions) shows with its schedule, and an island that changed its markup while hydrating is flagged in the Hydration tab.
+`hydration()` reads what the dock's [Hydration tab](/docs/devtools/dock/regions#hydration) shows, and `profile()` reads the profiler's report.
 
-## Where to go next
+`profilePage()` from `@ogygia/devtools/report` profiles a page from your own script ([Profile from a script](/docs/devtools/profiler/scripts#profile-page)).
 
-- [The dock](/docs/devtools/dock): enabling it in a build, the tabs, recording a session, sinks.
-- [The SSR profiler](/docs/devtools/profiler/overview), then [Recording](/docs/devtools/profiler/recording) and [Reading a report](/docs/devtools/profiler/reading-reports).
-- API: [`@ogygia/devtools`](/docs/devtools/api/devtools), [`/report`](/docs/devtools/api/report), [`/profiler`](/docs/devtools/api/profiler), [`/profiler/client`](/docs/devtools/api/profiler-client), [`/profiler/storage`](/docs/devtools/api/profiler-storage).
+## Next steps {#next}
+
+The dock:
+
+- [Dock](/docs/devtools/dock/overview): turn it on in dev and in a build, open it, and what each tab is for.
+- [Region inspector](/docs/devtools/dock/regions): the Lens overlay, one island's card, and the Hydration, Bytes, Wire, Hub, Nav and Timeline tabs.
+- [Page load](/docs/devtools/dock/page-load): the Page tab, and the Profiler tab beside it.
+- [Page findings](/docs/devtools/dock/page-findings): every problem the Page tab can name, and its fix.
+- [Session recording](/docs/devtools/dock/record): measure what using the page does, browser and server together.
+- [Event stream](/docs/devtools/dock/events): the events behind the dock, for your own tools.
+
+The profiler:
+
+- [SSR profiler](/docs/devtools/profiler/overview): turn it on, dev against builds, the dashboard.
+- [Recording](/docs/devtools/profiler/recording): profile a page, one request, a window, or the slow request with the trap.
+- [Configuration](/docs/devtools/profiler/configuration): every option, `Server-Timing`, environment variables and overhead.
+- [Production](/docs/devtools/profiler/production): the secret, the login, serverless hosts, source maps and error codes.
+- [Report storage](/docs/devtools/profiler/storage): stores, exports, share links and the site sink.
+- [Scripts and CI](/docs/devtools/profiler/scripts): the JSON report, every route, `@ogygia/devtools/report` and `profilePage()`.
+- [Custom spans](/docs/devtools/profiler/spans): `span()`, `instrument()`, `tag()` and the browser's `mark()`.
+- [Reports](/docs/devtools/profiler/reading-reports): the first fixes, the page score, and a map of every part.
+- [Slow patterns](/docs/devtools/profiler/slow-patterns), [Render timeline](/docs/devtools/profiler/timeline), [CPU](/docs/devtools/profiler/cpu), [Memory](/docs/devtools/profiler/memory), [Page data](/docs/devtools/profiler/page-data) and [Browser metrics](/docs/devtools/profiler/browser): each part of a report.
+- [Comparisons](/docs/devtools/profiler/compare): did the fix work, and the whole site.
+- [Findings](/docs/devtools/profiler/findings): every finding code and its threshold.
+
+API: [`@ogygia/devtools`](/docs/devtools/api/devtools), [`/report`](/docs/devtools/api/report), [`/profiler`](/docs/devtools/api/profiler), [`/profiler/client`](/docs/devtools/api/profiler-client), [`/profiler/storage`](/docs/devtools/api/profiler-storage) with its [`/sqlite`](/docs/devtools/api/profiler-storage-sqlite), [`/redis`](/docs/devtools/api/profiler-storage-redis) and [`/postgres`](/docs/devtools/api/profiler-storage-postgres) adapters, and [`/vite`](/docs/devtools/api/vite).

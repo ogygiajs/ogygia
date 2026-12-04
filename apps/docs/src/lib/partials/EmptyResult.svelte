@@ -11,9 +11,13 @@
 <style>
 	.pkg-empty {
 		margin: 0;
-		padding: 1rem 1.1rem;
-		border: 1px dashed var(--doc-border, #3a3a3a);
-		border-radius: 12px;
-		opacity: 0.8;
+		padding: 0.85rem 1rem;
+		border: 1px dashed var(--rule);
+		background: var(--paper-2);
+		color: var(--ink-2);
+		font-size: 0.9rem;
+	}
+	.pkg-empty strong {
+		color: var(--ink);
 	}
 </style>

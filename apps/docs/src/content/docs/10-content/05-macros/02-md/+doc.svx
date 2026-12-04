@@ -1,22 +1,22 @@
 ---
-title: md
-summary: A Markdown string, rendered at build time through your app's own markdown pipeline (the same parse plugins and highlighted fences) and inlined as a static region, for prose that lives in a component.
+title: Inline markdown
+summary: import.meta.og.md(text) renders a markdown passage when you build, through your app's own markdown settings, and puts the HTML in the module as a static region. For prose that lives in a component rather than in a collection.
 related:
   - content/macros/code
-  - content/collections
+  - content/markdown
   - macros/overview
 ---
 
-`import.meta.og.md(text)` renders a Markdown string *at build time* and inlines it as a static region. It runs the text through your app's own markdown pipeline, with the same parse plugins and the same highlighted fences, so `md('# Hello')` in a component renders exactly like the same Markdown in a `.md` document.
+Some prose belongs to a component rather than to a collection: the intro on a landing page, the help text beside a form. `import.meta.og.md(text)` renders a markdown passage at build time, through your app's own [markdown settings](/docs/content/markdown) (the same parse plugins, the same highlighted code), so it comes out as it would in a `.md` file. The build replaces the call with the HTML as a [region](/docs/regions/overview), and you render it with `<Region of={…} />`. It ships no JavaScript.
 
-```svelte
-<script>
+```svelte title=src/lib/Intro.svelte
+<script lang="ts">
   import { Region } from 'ogygia';
 
   const intro = import.meta.og.md(`
     ## Getting started
 
-    Install, then add the plugin. A fenced block highlights too:
+    Install the package, then add the plugin. Code blocks are highlighted too:
 
     \`\`\`ts
     export const csr = false;
@@ -27,15 +27,26 @@ related:
 <Region of={intro} />
 ```
 
-Because `md()` runs your document pipeline, it handles everything that pipeline does, including headings with generated ids, lists, emphasis, links and highlighted code fences. The result is a region, rendered with `<Region of={…} />`, and it ships as HTML with no client JS.
+`md` comes with `@ogygia/content`: list its `content()` plugin beside `ogygia()` and add `/// <reference types="@ogygia/content/types" />` to `src/ogygia.d.ts` ([Install](/docs/content/overview#install)). It works without the `markdown` option, at the default [markdown settings](/docs/content/markdown#setup). Without the plugin, a call fails the build with [`macro_needs_plugin`](/e/macro_needs_plugin).
 
-## The rules
+## Output {#renders}
 
-- *`text` is a static string or template literal.* A `${…}` interpolation is a build error, because it is a runtime value the build cannot resolve. Dedent is automatic, as it is in [`code`](/docs/content/macros/code).
-- *Static prose only.* `md()` is for prose and fenced code. If the Markdown compiles to something dynamic (an island import, a `<script>`, a component tag, a Svelte expression), the build fails, because a region made this way is static. For live, interactive content, use a real component, or a `.svx` collection, where islands are allowed.
-- *Plain elements.* The HTML is static, so `markdown.overrides` does not apply: links, images and inline code render as plain elements.
-- *Where to call it.* In a `.ts` module, a component's `<script>`, or a markdown page's (`.svx`, `.md`) `<script>`. The same goes for [`code`](/docs/content/macros/code).
+Everything static the markdown pipeline does: headings with ids and link anchors, lists, emphasis, links, tables, callouts (`::: tip`) and highlighted code blocks. Indentation the lines share is taken off first, as [`code`](/docs/content/macros/code#dedent) does, so you can write the passage nested in the call.
 
-## code vs md
+A frontmatter block at the top is read and dropped, since there's no entry to give it to.
 
-The two are closely related. [`code`](/docs/content/macros/code) renders one highlighted snippet with a language and fence meta, while `md` renders a whole Markdown document with headings, lists, prose and fences inside it. Use `code` when you have exactly one block to show and `md` when you have a passage. Both return a region, so they render the same way.
+## Static content {#static}
+
+A region made by `md()` is plain HTML, so the passage can't hold anything that has to run. If it compiles to a `<script>`, a component tag, an island import or a Svelte expression (a `{` in the prose), the build fails with [`content_md_dynamic`](/e/content_md_dynamic). Tab groups count: `::: code-group` and `::: tabs` become an island, so they fail too. A component name in backticks or in a code block is text and is fine. For a live part, write it as a component next to the region, or move the passage to a `.svx` file in a collection, where islands are allowed.
+
+The HTML is static, so `markdown.overrides` doesn't apply: links, images and inline code render as plain elements.
+
+## Rules
+
+- *`text` is written in the source.* A string, or a template literal with no `${…}`. An interpolation fails with [`content_code_interpolated`](/e/content_code_interpolated), a variable or expression with [`content_code_not_static`](/e/content_code_not_static), and a call without exactly one argument with [`content_md_arity`](/e/content_md_arity).
+- *It's rewritten in scripts.* A `.ts` or `.js` module, a `.svelte` component's `<script>`, or a markdown page's (`.svx`, `.md`) `<script>`, not the template ([`macro_in_markup`](/e/macro_in_markup)).
+- *No local images.* A passage has no file of its own, so a relative image path has nothing to resolve from. Put the image in the component, with [`<Img>`](/docs/image/show); with `@ogygia/image` listed, a local image in a passage fails the build with [`image_markdown_no_file`](/e/image_markdown_no_file).
+
+## md vs code
+
+[`code`](/docs/content/macros/code) renders one highlighted snippet, with a language and the code block's meta. `md` renders a passage, with headings, lists and prose, and code blocks inside it. Use `code` for exactly one block, `md` for a passage. Both give a region you render the same way.

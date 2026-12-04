@@ -1,0 +1,8 @@
+---
+title: '@ogygia/flags'
+summary: The reference for flag(), decide(), prime_flags(), flush_exposures() and the flag, source and exposure types.
+---
+
+This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. [Feature flags](/docs/flags/overview) explains how the pieces fit.
+
+> MODULE: @ogygia/flags
