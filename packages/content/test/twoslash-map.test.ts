@@ -14,3 +14,13 @@ it("a map of language to highlighter is mdsvex's own twoslash option, passed str
 	expect(await highlight('const b = 2;', 'ts', options)).not.toContain('from-the-map');
 	expect(seen).toEqual(['const a = 1;']);
 });
+
+it('a twoslash object that is neither { svelte } nor a map of highlighters fails with a code', async () => {
+	for (const twoslash of [{}, { svelte: true, typescript: (c: string) => c }, { svelte: 'yes' }, { typescript: true }])
+		await expect(
+			highlight('const a = 1;', 'ts', { highlight: { twoslash: twoslash as never } }, 'twoslash')
+		).rejects.toMatchObject({
+			code: 'content_twoslash_invalid',
+			message: expect.stringContaining('markdown.highlight.twoslash')
+		});
+});
