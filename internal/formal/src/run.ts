@@ -18,6 +18,8 @@
  *   such bug must also break `WhatStartedEnds`, so a `Busy` narrower than the work hides none.
  * - A design and its properties read each set of names a model sizes (`Regions`) whole: a module
  *   the run reads that names one, or a property that picks one, is refused (`one_of`).
+ * - The temporal shape is the run's: `~>` once in a liveness property, `[][A]_vars` once in an
+ *   action property, nothing else in any module it reads (`temporal`).
  * - A design that calls app code names the variables that hold what the app does there
  *   (`app_calls`), and `APP_CODE`, kept apart from the models, lists the kinds of app code it calls,
  *   the moves the docs allow in each, and the values those variables take. The run writes every
@@ -214,6 +216,45 @@ function one_of(m: Model, modules: Record<string, string>): string | null {
 	return null;
 }
 
+/** The generated machine modules, by name, as written: their `Spec` is the generator's, and the
+ *  match check holds them to the code. */
+const GENERATED: ReadonlyMap<string, string> = new Map(
+	Object.entries(read_modules([MACHINES_DIR]))
+);
+
+/** Why `m` is refused for a temporal formula outside the shapes the run checks, or null: in a
+ *  module its run reads (past the generated machines, as written), `<>` (eventually) anywhere, `[]` (always) but as an action property's
+ *  `[][A]_vars` or a `CASE` arm, `[][A]_vars` outside an action property or twice in one, and `~>`
+ *  outside a liveness property or twice in one. So no property holds only where an antecedent of
+ *  its own does (`[]<>Taken => ...`, its own fairness), and no behavior the run checks is left out
+ *  of one. */
+function temporal(m: Model, modules: Record<string, string>): string | null {
+	for (const name of read_by(m, modules)) {
+		if (GENERATED.has(name) && modules[name] === GENERATED.get(name)) continue;
+		const text = modules[name]!.replace(/\(\*[\s\S]*?\*\)/g, '')
+			.replace(/\\\*.*$/gm, '')
+			.replace(/"[^"]*"/g, '""');
+		for (const [def, body] of definitions(text)) {
+			const wrong = (what: string) =>
+				`${m.name}: ${name}.tla, in ${def}, states ${what}: a property's temporal shape is the run's, P ~> Q once in a liveness property and [][A]_vars once in an action property, so no property brings fairness of its own or holds only of some behaviors`;
+			if (/(?<!<)<>(?!>)/.test(body)) return wrong('<> (eventually)');
+			let actions = 0;
+			for (const box of body.matchAll(/\[\](\s*\[)?/g)) {
+				if (box[1] !== undefined) actions++;
+				else if (!/\bCASE\b/.test(body.slice(0, box.index)))
+					return wrong('[] (always) outside an action property');
+			}
+			if (actions > 0 && !m.properties.includes(def))
+				return wrong('[][...]_vars outside an action property');
+			if (actions > 1) return wrong('[][...]_vars more than once');
+			const leads = body.match(/~>/g)?.length ?? 0;
+			if (leads > 0 && !m.liveness.includes(def)) return wrong('~> outside a liveness property');
+			if (leads > 1) return wrong('~> more than once');
+		}
+	}
+	return null;
+}
+
 /** Why a model's run is refused, or null: a module it reads states fairness or reads `ENABLED`,
  *  reads `Bugs`, or reads `Bug` other than as `Bug("name")` (so each run plants only the bugs it
  *  names); or its design, or a module it extends, defines what the run builds (the checker would
@@ -233,7 +274,7 @@ function refused(m: Model, modules: Record<string, string>): string | null {
 			if (!BY_NAME.test(read))
 				return `${m.name}: ${name}.tla reads Bug other than as Bug("name") (${read.trim()}): a design asks Bug("name") of one of its planted bugs, by name`;
 	}
-	const one = one_of(m, modules);
+	const one = one_of(m, modules) ?? temporal(m, modules);
 	if (one !== null) return one;
 	const built = [...root_of(m, true).text.matchAll(/^(\w+)(?:\([^)]*\))? ==/gm)].map((d) => d[1]!);
 	for (const name of read_by(m, modules, true)) {
