@@ -2,12 +2,24 @@
 // server/render-page.ts): the server manifest's placeholder is patched, once the graph is complete,
 // with each server island's answer over its component's static AND dynamic imports.
 import { describe, test, expect } from 'vitest';
+import { dedent } from '@ogygia/core/contract';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { CompileCtx, Compiler, Program, normalize_import_keys } from '../src/index.ts';
 import { partial_ctx_init } from './_compile-ctx.ts';
 import { code_fn } from './_code-fn.ts';
+import { page_read_report } from '../src/link/build-output.ts';
+import type { KitModules, PageReadAnswers } from '../src/link/page-read-answers.ts';
+
+/** Kit's modules as an app's server build resolves `$app/state` and `$app/stores`. */
+const KIT: KitModules = {
+	pages: new Set([
+		'/app/node_modules/@sveltejs/kit/src/runtime/app/state/index.js',
+		'/app/node_modules/@sveltejs/kit/src/runtime/app/stores.js'
+	]),
+	runtime: '/app/node_modules/@sveltejs/kit/src/runtime/'
+};
 
 // the manifest's placeholder as the server manifest emits it (a string literal no bundler folds)
 const PLACEHOLDER =
@@ -32,8 +44,11 @@ function compiler_with(
 		keys: (id: string) => reads[id] ?? null,
 		server: (id: string) => {
 			const k = reads[id];
-			return k === undefined ? null : k === 'unknown' || k.size > 0 || routed.has(id);
-		}
+			if (k === undefined) return null;
+			return k === 'unknown' ? 'unknown' : k.size > 0 || routed.has(id);
+		},
+		why: (id: string) =>
+			reads[id] === 'unknown' ? { why: '`page.data` is spread', line: 7 } : null
 	};
 	const profiler = {
 		prof: {
@@ -81,6 +96,7 @@ describe('the page-data reads relocation', () => {
 	const bundle = {
 		graph: info,
 		module_ids: ids,
+		rendered: () => true,
 		chunk_file: 'manifest.js',
 		file_name: String,
 		facade_file: () => undefined
@@ -88,7 +104,9 @@ describe('the page-data reads relocation', () => {
 	const server_leg = () => ({
 		server: true,
 		relocated: new Map<string, number>(),
-		late_server_regions: new Map<string, string>()
+		late_server_regions: new Map<string, string>(),
+		page_reads: null as PageReadAnswers | null,
+		kit: KIT
 	});
 
 	test('a reader anywhere in the tree (a dynamic import too) → true; none (a cycle too) → false', () => {
@@ -206,13 +224,33 @@ describe('the page-data reads relocation', () => {
 		}
 	});
 
+	test('a pinned reader the output dropped reads nothing; an unknown one still reads (the page may leave it by a re-export)', () => {
+		const dropped = { ...bundle, rendered: (id: string) => id !== '/app/blocks/Promo.svelte' };
+		const pinned = compiler_with(
+			{ aaaaaaaaaaaa: '/app/Header.svelte' },
+			{ '/app/blocks/Promo.svelte': new Set(['_locale']) }
+		);
+		expect(value_of(pinned.relocate(PLACEHOLDER, server_leg(), dropped)!.code)).toEqual({
+			aaaaaaaaaaaa: false
+		});
+		const unknown = compiler_with(
+			{ aaaaaaaaaaaa: '/app/Header.svelte' },
+			{ '/app/blocks/Promo.svelte': 'unknown' }
+		);
+		expect(value_of(unknown.relocate(PLACEHOLDER, server_leg(), dropped)!.code)).toEqual({
+			aaaaaaaaaaaa: true
+		});
+	});
+
 	test('unpatched (a build that never reached renderChunk), it is unknown: null', () => {
 		expect(value_of(PLACEHOLDER)).toBeNull();
 	});
 
 	test('without a seed-shaping plugin it is unknown: null, so every hole looks up', () => {
 		const c = compiler_with({ bbbbbbbbbbbb: '/app/Footer.svelte' }, null);
-		expect(value_of(c.relocate(PLACEHOLDER, server_leg(), bundle)!.code)).toBeNull();
+		const leg = server_leg();
+		expect(value_of(c.relocate(PLACEHOLDER, leg, bundle)!.code)).toBeNull();
+		expect(leg.page_reads).toBeNull();
 	});
 
 	test('a chunk without the placeholder is left alone', () => {
@@ -238,6 +276,7 @@ describe('the page-data relocation: a page reader seed shaping could not read', 
 	const bundle = {
 		graph: (id: string) => graph[id] ?? null,
 		module_ids: () => Object.keys(graph),
+		rendered: () => true,
 		chunk_file: 'manifest.js',
 		file_name: String,
 		facade_file: () => undefined
@@ -245,7 +284,16 @@ describe('the page-data relocation: a page reader seed shaping could not read', 
 	const server_leg = () => ({
 		server: true,
 		relocated: new Map<string, number>(),
-		late_server_regions: new Map<string, string>()
+		late_server_regions: new Map<string, string>(),
+		page_reads: null as PageReadAnswers | null,
+		kit: KIT
+	});
+
+	test("with Kit's page modules unresolved, every region looks its page up", () => {
+		const c = compiler_with({ aaaaaaaaaaaa: '/app/Hole.svelte' }, {});
+		const leg = { ...server_leg(), kit: null };
+		expect(value_of(c.relocate(PLACEHOLDER, leg, bundle)!.code)).toBeNull();
+		expect(leg.page_reads).toBeNull();
 	});
 
 	test('a hole reading the page through a $lib re-export looks up page.data', () => {
@@ -295,5 +343,94 @@ describe('the page-data relocation: a page reader seed shaping could not read', 
 		expect(value_of(c.relocate(PLACEHOLDER, server_leg(), bundle)!.code)).toEqual({
 			dddddddddddd: false
 		});
+	});
+});
+
+describe('the page-read report', () => {
+	const graph: Record<string, { importedIds: string[]; dynamicallyImportedIds: string[] }> = {
+		'/app/src/Header.svelte': {
+			importedIds: ['/app/src/lib/nav.ts', '/app/src/lib/fmt.ts'],
+			dynamicallyImportedIds: []
+		},
+		'/app/src/Footer.svelte': {
+			importedIds: ['/app/src/lib/store.ts'],
+			dynamicallyImportedIds: []
+		},
+		'/app/src/lib/nav.ts': { importedIds: ['/app/src/lib/store.ts'], dynamicallyImportedIds: [] },
+		'/app/src/lib/store.ts': { importedIds: [], dynamicallyImportedIds: [] },
+		'/app/src/lib/fmt.ts': { importedIds: [], dynamicallyImportedIds: [] },
+		'/app/src/Plain.svelte': { importedIds: ['/app/src/lib/fmt.ts'], dynamicallyImportedIds: [] },
+		'/app/src/Locale.svelte': { importedIds: [], dynamicallyImportedIds: [] }
+	};
+	const bundle = {
+		graph: (id: string) => graph[id] ?? null,
+		module_ids: () => Object.keys(graph),
+		rendered: () => true,
+		chunk_file: 'manifest.js',
+		file_name: String,
+		facade_file: () => undefined
+	};
+
+	test('names every region that reads its page, with the first import chain to the module that made it', () => {
+		const c = compiler_with(
+			{
+				aaaaaaaaaaaa: '/app/src/Header.svelte',
+				bbbbbbbbbbbb: '/app/src/Footer.svelte',
+				cccccccccccc: '/app/src/Plain.svelte',
+				dddddddddddd: '/app/src/Locale.svelte'
+			},
+			{
+				'/app/src/lib/store.ts': 'unknown',
+				'/app/src/lib/fmt.ts': new Set(),
+				'/app/src/Locale.svelte': new Set(['locale', 'user'])
+			}
+		);
+		const leg = {
+			server: true,
+			relocated: new Map<string, number>(),
+			late_server_regions: new Map<string, string>(),
+			page_reads: null as PageReadAnswers | null,
+			kit: KIT
+		};
+		c.relocate(PLACEHOLDER, leg, bundle);
+		expect(leg.page_reads).not.toBeNull();
+		expect(page_read_report(leg.page_reads!, '/app')).toBe(dedent`
+			[ogygia] page lookups: 3 of 4 server regions read their page, so each request for one looks its page up
+			https://ogygiajs.dev/e/page_read_report?readers=3&regions=4
+			  src/lib/store.ts:7 — \`page.data\` is spread (2 regions)
+			    src/Footer.svelte → src/lib/store.ts
+			    src/Header.svelte → src/lib/nav.ts → src/lib/store.ts
+			  src/Locale.svelte — it reads page.data.locale, page.data.user (1 region)
+			    src/Locale.svelte
+		`);
+	});
+
+	test('names the import of Kit that made a region read, in a module seed shaping did not pin', () => {
+		const kit = '/app/node_modules/@sveltejs/kit/src/runtime/app/state/index.js';
+		const c = compiler_with(
+			{ aaaaaaaaaaaa: '/app/src/Header.svelte', cccccccccccc: '/app/src/Plain.svelte' },
+			{}
+		);
+		const leg = {
+			server: true,
+			relocated: new Map<string, number>(),
+			late_server_regions: new Map<string, string>(),
+			page_reads: null as PageReadAnswers | null,
+			kit: KIT
+		};
+		const kit_graph: Record<string, { importedIds: string[]; dynamicallyImportedIds: string[] }> = {
+			...graph,
+			'/app/src/lib/store.ts': { importedIds: [kit], dynamicallyImportedIds: [] },
+			[kit]: { importedIds: [], dynamicallyImportedIds: [] }
+		};
+		c.relocate(PLACEHOLDER, leg, {
+			...bundle,
+			graph: (id) => kit_graph[id] ?? null,
+			module_ids: () => Object.keys(kit_graph)
+		});
+		expect(page_read_report(leg.page_reads!, '/app').split('\n').slice(2)).toEqual([
+			'  src/lib/store.ts — it imports $app/state or $app/stores, and seed shaping did not pin what it reads (1 region)',
+			'    src/Header.svelte → src/lib/nav.ts → src/lib/store.ts'
+		]);
 	});
 });

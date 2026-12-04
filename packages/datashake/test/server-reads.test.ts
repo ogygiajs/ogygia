@@ -12,6 +12,15 @@ import { page_reads } from '../src/index.ts';
 
 const PLACEHOLDER =
 	'(() => { try { return JSON.parse("__OGYGIA_PAGE_DATA_READS__"); } catch { return null; } })()';
+const KIT_RUNTIME = '/app/node_modules/@sveltejs/kit/src/runtime/';
+const KIT_STATE = `${KIT_RUNTIME}app/state/index.js`;
+
+/** The build's resolver as far as these files need it: Kit's page module, and `./secret.ts`. */
+async function resolve(specifier: string): Promise<{ id: string } | null> {
+	if (specifier === '$app/state') return { id: KIT_STATE };
+	if (specifier === './secret.ts') return { id: '/app/secret.ts' };
+	return null;
+}
 
 const files: Record<string, string> = {
 	'/app/ServerSide.svelte': dedent`
@@ -134,10 +143,18 @@ function server_answer(reads: PageReads): Record<string, boolean> {
 			: null;
 	const out = compiler.relocate(
 		PLACEHOLDER,
-		{ server: true, relocated: new Map(), late_server_regions: new Map() } as never,
+		{
+			server: true,
+			relocated: new Map(),
+			late_server_regions: new Map(),
+			page_reads: null,
+			kit: { pages: new Set([KIT_STATE]), runtime: KIT_RUNTIME }
+		} as never,
 		{
 			graph,
 			module_ids: () => Object.keys(files),
+			rendered: () => true,
+			note_page_reads: () => {},
 			chunk_file: 'manifest.js',
 			file_name: String,
 			facade_file: () => undefined
@@ -157,6 +174,7 @@ describe('a hole’s page lookup follows what its server render reads', () => {
 			dddddddddddd: true,
 			eeeeeeeeeeee: true
 		});
+		await r.settle(resolve);
 		expect(r.keys('/app/ServerSide.svelte')).toEqual(new Set());
 		expect(r.keys('/app/ServerSsr.svelte')).toEqual(new Set());
 		expect(r.keys('/app/ClientSide.svelte')).toEqual(new Set(['theme']));
@@ -167,7 +185,7 @@ describe('a hole’s page lookup follows what its server render reads', () => {
 	test('a server with a global window of its own runs a `typeof window` branch, so the server answer trusts only import.meta.env.SSR', async () => {
 		const r = page_reads((f) => files[f] ?? null);
 		for (const [f, code] of Object.entries(files)) r.module(f, code);
-		await r.settle(async () => null);
+		await r.settle(resolve);
 		expect(server_answer(r).cccccccccccc).toBe(true);
 		expect(r.server('/app/ClientSide.svelte')).toBe(true);
 	});
@@ -176,14 +194,14 @@ describe('a hole’s page lookup follows what its server render reads', () => {
 		const r = page_reads((f) => files[f] ?? null);
 		for (const [f, code] of Object.entries(files)) r.module(f, code);
 		expect(server_answer(r).ffffffffffff).toBe(true);
-		await r.settle(async (spec) => (spec === './secret.ts' ? { id: '/app/secret.ts' } : null));
+		await r.settle(resolve);
 		expect(r.keys('/app/ServerHelper.svelte')).toEqual(new Set());
 	});
 
 	test('page.params read only in a server-only branch needs the lookup', async () => {
 		const r = page_reads((f) => files[f] ?? null);
 		for (const [f, code] of Object.entries(files)) r.module(f, code);
-		await r.settle(async () => null);
+		await r.settle(resolve);
 		expect(server_answer(r).gggggggggggg).toBe(true);
 		expect(r.keys('/app/ServerParams.svelte')).toEqual(new Set());
 	});
@@ -191,6 +209,8 @@ describe('a hole’s page lookup follows what its server render reads', () => {
 	test('a hole whose island reads page.data only in a client branch still looks its page up, so its facts tail carries the key', async () => {
 		const r = page_reads((f) => files[f] ?? null);
 		for (const [f, code] of Object.entries(files)) r.module(f, code);
+		expect(server_answer(r).hhhhhhhhhhhh).toBe(true);
+		await r.settle(resolve);
 		expect(r.keys('/app/ClientIsland.svelte')).toEqual(new Set(['theme']));
 		expect(server_answer(r).hhhhhhhhhhhh).toBe(true);
 	});

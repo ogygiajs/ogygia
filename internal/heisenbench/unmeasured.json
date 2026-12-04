@@ -1,6 +1,82 @@
 {
 	"exempt": [
 		{
+			"id": "packages/compiler/src/link/build-output.ts > page_read_report > rel",
+			"reason": "build time, once per server build: names each module of the page-read report relative to the app; proven in packages/compiler/test/page-data-reads.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/build-output.ts > page_read_report > sort:0~910c24",
+			"reason": "build time, once per server build: orders the page-read report's groups, most regions first; proven in packages/compiler/test/page-read-report.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/build-output.ts > page_read_report > filter:0~4d71e4",
+			"reason": "build time, once per module of a reported chain: leaves ogygia's virtual ids out; proven in packages/compiler/test/page-read-report.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/page-read-answers.ts > kit_modules",
+			"reason": "build time, once per server build: resolves $app/state and $app/stores through the bundler (async, plugin context, not replayable); proven in packages/compiler/test/page-reads-build.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > ogygia > renderStart > kit_modules:0~0c7d85",
+			"reason": "build time, twice per server build: one bundler resolve (plugin context, not cloneable); proven in packages/compiler/test/page-reads-build.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/messages.ts > BUILD_REPORTS > page_reads_kit_unresolved > details",
+			"reason": "build time: the message's prose, read once when it prints"
+		},
+		{
+			"id": "packages/compiler/src/messages.ts > BUILD_REPORTS > page_reads_kit_unresolved > text",
+			"reason": "build time, at most once per server build whose Kit page modules do not resolve"
+		},
+		{
+			"id": "packages/compiler/src/link/page-read-answers.ts > page_read_answers",
+			"reason": "build time, once per server build: walks the bundler's import graph for each server region's page-read answer (its context holds the bundler's graph, not cloneable); proven in packages/compiler/test/page-reads-build.test.ts and page-data-reads.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/page-read-answers.ts > page_read_answers > cause_of",
+			"reason": "build time, once per server region: one breadth-first walk of its tree; proven in packages/compiler/test/page-reads-build.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/page-read-answers.ts > page_read_answers > dispatches",
+			"reason": "build time, once per import edge walked: stops the walk at Kit's runtime and the server regions' loader; proven in packages/compiler/test/page-reads-build.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/page-read-answers.ts > page_read_answers > imports_kit_page",
+			"reason": "build time, once per module walked: does it import Kit's page modules; proven in packages/compiler/test/page-reads-build.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/page-read-answers.ts > page_read_answers > reads_itself",
+			"reason": "build time, once per module walked: the seed-shaping plugin's answer for it; proven in packages/compiler/test/page-reads-build.test.ts and page-data-reads.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/messages.ts > BUILD_REPORTS > page_read_report > details",
+			"reason": "build time: the message's prose, read once when the report prints; proven in packages/compiler/test/page-data-reads.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/messages.ts > BUILD_REPORTS > page_read_report > text",
+			"reason": "build time, once per server build: the report's first line; proven in packages/compiler/test/page-data-reads.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/messages.ts > BUILD_REPORTS > page_reads_unshaken > details",
+			"reason": "build time: the message's prose, read once when it prints; proven in packages/compiler/test/page-reads-build.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/messages.ts > BUILD_REPORTS > page_reads_unshaken > text",
+			"reason": "build time, at most once per server build with no seed-shaping plugin; proven in packages/compiler/test/page-reads-build.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > ogygia > renderChunk > relocate:2~bbf300 > rendered",
+			"reason": "build time, once per module asked about while answering page reads: reads the bundler's rendered lengths (plugin context, not replayable); proven in packages/compiler/test/page-reads-build.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > ogygia > renderStart",
+			"reason": "build time, once per leg: the bundler's hook (plugin context, not cloneable); proven in packages/compiler/test/page-reads-build.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > ogygia > renderStart > settle:0~e8e319",
+			"reason": "build time, once per specifier the seed-shaping plugin's settle resolves on the server leg; runs with datashake in the palaestra build (e2e/page-facts-count.spec.ts)"
+		},
+		{
 			"id": "packages/compiler/src/link/island-deps.ts > collectIslandDepModulepreloads > some:0~0d9b89",
 			"reason": "build time, once per client build: finds the chunk that bundles the hydrate core among the bundle's chunks; proven in packages/compiler/test/island-deps.test.ts"
 		},
@@ -6357,26 +6433,6 @@
 			"reason": "the page-data reads table, once per build; the per-module key analysis it reads is measured in the page data keys benches"
 		},
 		{
-			"id": "packages/compiler/src/link/relocations.ts > PAGE_DATA_READS > value > clean",
-			"reason": "one module id's query and hash stripped, constant work"
-		},
-		{
-			"id": "packages/compiler/src/link/relocations.ts > PAGE_DATA_READS > value > imports_kit_page",
-			"reason": "one module's import list against Kit's page module ids, constant work per module"
-		},
-		{
-			"id": "packages/compiler/src/link/relocations.ts > PAGE_DATA_READS > value > imports_kit_page > some:0~c46626",
-			"reason": "one specifier test, constant work"
-		},
-		{
-			"id": "packages/compiler/src/link/relocations.ts > PAGE_DATA_READS > value > reads",
-			"reason": "one module's recorded keys from the program, a Map read, constant work"
-		},
-		{
-			"id": "packages/compiler/src/link/relocations.ts > PAGE_DATA_READS > value > reads_itself",
-			"reason": "one module's plugin answer (reads.keys), constant work per module"
-		},
-		{
 			"id": "packages/compiler/src/link/relocations.ts > relocate",
 			"reason": "once per finished chunk (renderChunk): an includes() per relocation token (a fixed table), then the patches; a real build runs it (test/relocations.test.ts)"
 		},
@@ -6577,19 +6633,19 @@
 			"reason": "once per build hook: env_of plus Compiler.leg, constant work"
 		},
 		{
-			"id": "packages/compiler/src/vite/index.ts > ogygia > renderChunk > relocate:2~332ac3 > facade_file",
+			"id": "packages/compiler/src/vite/index.ts > ogygia > renderChunk > relocate:2~bbf300 > facade_file",
 			"reason": "one chunk's facade module's file, read lazily by one relocation, constant work"
 		},
 		{
-			"id": "packages/compiler/src/vite/index.ts > ogygia > renderChunk > relocate:2~332ac3 > file_name",
+			"id": "packages/compiler/src/vite/index.ts > ogygia > renderChunk > relocate:2~bbf300 > file_name",
 			"reason": "one emitted file's name, constant work"
 		},
 		{
-			"id": "packages/compiler/src/vite/index.ts > ogygia > renderChunk > relocate:2~332ac3 > graph",
+			"id": "packages/compiler/src/vite/index.ts > ogygia > renderChunk > relocate:2~bbf300 > graph",
 			"reason": "the bundler's module graph, read lazily by one relocation, constant work"
 		},
 		{
-			"id": "packages/compiler/src/vite/index.ts > ogygia > renderChunk > relocate:2~332ac3 > module_ids",
+			"id": "packages/compiler/src/vite/index.ts > ogygia > renderChunk > relocate:2~bbf300 > module_ids",
 			"reason": "one chunk's module ids, constant work"
 		},
 		{
