@@ -222,36 +222,69 @@ const GENERATED: ReadonlyMap<string, string> = new Map(
 	Object.entries(read_modules([MACHINES_DIR]))
 );
 
-/** Why `m` is refused for a temporal formula outside the shapes the run checks, or null: in a
- *  module its run reads (past the generated machines, as written), `<>` (eventually) anywhere, `[]` (always) but as an action property's
- *  `[][A]_vars` or a `CASE` arm, `[][A]_vars` outside an action property or twice in one, and `~>`
- *  outside a liveness property or twice in one. So no property holds only where an antecedent of
- *  its own does (`[]<>Taken => ...`, its own fairness), and no behavior the run checks is left out
- *  of one. */
+/** A module's text without its comments, and with every string empty. */
+const plain_text = (text: string): string =>
+	text
+		.replace(/\(\*[\s\S]*?\*\)/g, '')
+		.replace(/\\\*.*$/gm, '')
+		.replace(/"[^"]*"/g, '""');
+
+/** The temporal operator a definition's body states that its kind may not (a liveness property's
+ *  `~>` once, an action property's `[][A]_vars` once, and nothing else), or null. A `[]` after a
+ *  `CASE` is one of its arms. */
+function shape(body: string, kind: 'liveness' | 'property' | 'none'): string | null {
+	if (/(?<!<)<>(?!>)/.test(body)) return '<> (eventually)';
+	let actions = 0;
+	for (const box of body.matchAll(/\[\](\s*\[)?/g)) {
+		if (box[1] !== undefined) actions++;
+		else if (!/\bCASE\b/.test(body.slice(0, box.index)))
+			return '[] (always) outside an action property';
+	}
+	if (actions > 0 && kind !== 'property') return '[][...]_vars outside an action property';
+	if (actions > 1) return '[][...]_vars more than once';
+	const leads = body.match(/~>/g)?.length ?? 0;
+	if (leads > 0 && kind !== 'liveness') return '~> outside a liveness property';
+	if (leads > 1) return '~> more than once';
+	return null;
+}
+
+/** Why `m` is refused for a temporal formula outside the shapes the run checks, or null. The run
+ *  says what is checked over time: a liveness property states `~>` once, an action property
+ *  `[][A]_vars` once, and every definition either reads states nothing temporal; every other
+ *  module the run reads (past the generated machines, as written) states nothing temporal at all.
+ *  So no property holds only where an antecedent of its own does (`[]<>Taken => ...`, fairness of
+ *  its own), and no behavior the run checks is left out of one. */
 function temporal(m: Model, modules: Record<string, string>): string | null {
+	const wrong = (name: string, def: string, what: string) =>
+		`${m.name}: ${name}.tla, in ${def}, states ${what}: a property's temporal shape is the run's, P ~> Q once in a liveness property and [][A]_vars once in an action property, so no property brings fairness of its own or holds only of some behaviors`;
+	const defs = new Map<string, { readonly module: string; readonly body: string }>();
 	for (const name of read_by(m, modules)) {
-		if (GENERATED.has(name) && modules[name] === GENERATED.get(name)) continue;
-		const text = modules[name]!.replace(/\(\*[\s\S]*?\*\)/g, '')
-			.replace(/\\\*.*$/gm, '')
-			.replace(/"[^"]*"/g, '""');
-		for (const [def, body] of definitions(text)) {
-			const wrong = (what: string) =>
-				`${m.name}: ${name}.tla, in ${def}, states ${what}: a property's temporal shape is the run's, P ~> Q once in a liveness property and [][A]_vars once in an action property, so no property brings fairness of its own or holds only of some behaviors`;
-			if (/(?<!<)<>(?!>)/.test(body)) return wrong('<> (eventually)');
-			let actions = 0;
-			for (const box of body.matchAll(/\[\](\s*\[)?/g)) {
-				if (box[1] !== undefined) actions++;
-				else if (!/\bCASE\b/.test(body.slice(0, box.index)))
-					return wrong('[] (always) outside an action property');
+		if (GENERATED.get(name) === modules[name]) continue;
+		for (const [def, body] of definitions(plain_text(modules[name]!))) {
+			if (name !== m.name) {
+				const what = shape(body, 'none');
+				if (what !== null) return wrong(name, def, what);
 			}
-			if (actions > 0 && !m.properties.includes(def))
-				return wrong('[][...]_vars outside an action property');
-			if (actions > 1) return wrong('[][...]_vars more than once');
-			const leads = body.match(/~>/g)?.length ?? 0;
-			if (leads > 0 && !m.liveness.includes(def)) return wrong('~> outside a liveness property');
-			if (leads > 1) return wrong('~> more than once');
+			if (!defs.has(def)) defs.set(def, { module: name, body });
 		}
 	}
+	for (const [kind, listed] of [
+		['liveness', m.liveness],
+		['property', m.properties],
+		['none', m.invariants]
+	] as const)
+		for (const p of listed) {
+			const seen = new Set<string>();
+			const next = [p];
+			for (let d = next.shift(); d !== undefined; d = next.shift()) {
+				const at = defs.get(d);
+				if (at === undefined || seen.has(d)) continue;
+				seen.add(d);
+				const what = shape(at.body, d === p ? kind : 'none');
+				if (what !== null) return wrong(at.module, d, what);
+				for (const id of at.body.matchAll(/(?<![.!\w])[A-Za-z_]\w*/g)) next.push(id[0]);
+			}
+		}
 	return null;
 }
 

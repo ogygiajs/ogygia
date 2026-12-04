@@ -100,8 +100,9 @@ the traces it wrote differ from the ones committed (run `pnpm formal` and commit
    fairness on that part alone, with `WhatStartedEnds` for that part, so the rest of what is owed
    cannot stand in for it. The part must be smaller than `Owers`: the run refuses all of it by name.
    The temporal shape is the run's alone: `~>` once in each liveness property, `[][A]_vars` once
-   in each action property, and no `<>` (eventually) or other `[]` (always) in any module a run
-   reads (past the generated machines), each refused by name with the definition it is in. So a
+   in each action property, nothing temporal in any definition a property reads, and nothing
+   temporal in any other module a run reads (past the generated machines), each refused by name
+   with the definition it is in. So a
    property cannot hold only where an antecedent of its own does (`[]<>Taken => ...` is fairness
    of its own, `[](renders = 0) => ...` leaves behaviors out), and the run's fairness is the only
    fairness.
