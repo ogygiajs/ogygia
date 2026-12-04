@@ -13,10 +13,13 @@ export const FOR_TAB: ReadonlySet<ClassFailure> = new Set<ClassFailure>(['failed
 
 type GivenUp = { readonly failure: ClassFailure; readonly until: Life | null };
 
+type Reads = { count: number; last: unknown };
+
 type Downloads = {
 	failures: Map<string, unknown>;
 	given_up: Map<string, GivenUp[]>;
-	reads: { count: number; last: unknown };
+	/** Absent from a record an older ogygia copy on the page made (0.17 has no `reads`). */
+	reads?: Reads;
 };
 
 const KEY = Symbol.for('ogygia.class-download-record');
@@ -25,10 +28,11 @@ function downloads(): Downloads {
 	const g = globalThis as Record<symbol, unknown>;
 	return ((g[KEY] as Downloads | undefined) ??= {
 		failures: new Map(),
-		given_up: new Map(),
-		reads: { count: 0, last: undefined }
+		given_up: new Map()
 	});
 }
+
+const reads_of = (): Reads => (downloads().reads ??= { count: 0, last: undefined });
 
 const path_of = (tag: string): string => {
 	const hash = tag.lastIndexOf('#');
@@ -91,7 +95,7 @@ function open_give_ups(path: string): GivenUp[] {
 }
 
 const fail_read = (error: unknown) => (): never => {
-	const reads = downloads().reads;
+	const reads = reads_of();
 	reads.count++;
 	reads.last = error;
 	throw error;
@@ -100,7 +104,7 @@ const fail_read = (error: unknown) => (): never => {
 /** How many reads of a failed value ({@link page_value_reviver}) threw in this tab, and what the
  *  last one threw: a render that threw after the count moved read a value no render can read. */
 export function failed_value_reads(): { readonly count: number; readonly last: unknown } {
-	return downloads().reads;
+	return reads_of();
 }
 
 const FAILED = Symbol.for('ogygia.failed-value');

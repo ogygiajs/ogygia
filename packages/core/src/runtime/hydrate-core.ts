@@ -29,8 +29,9 @@ import {
 } from 'ogygia:boot/hook-bits';
 import type { LazyHooks } from '../contract/runtime-hooks.ts';
 import { emit as dt_emit } from '../events/bus.ts';
-import { warn } from '../messages/lazy.ts';
-import { OG_FP, OG_HEALED, OG_RECOVERED, OGYGIA_KEEP } from '../wire-markup.ts';
+import { OgygiaError, warn } from '../messages/lazy.ts';
+import { OG_FP, OG_HEALED, OG_LAKE, OG_RECOVERED, OGYGIA_KEEP } from '../wire-markup.ts';
+import { FROZEN_SELECTOR } from './region-attrs.ts';
 import { clock, say, type Fresh, type Stale } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
 import { ANCHOR, BLOCK_CLOSE, BLOCK_OPEN, FIRST_BRANCH_OPEN } from './svelte-markers.ts';
@@ -379,6 +380,29 @@ export function repair_if_drifted(
 	return { repaired: true, reason, conflict: met };
 }
 
+const lake_identity = (lake: Element): string =>
+	lake.getAttribute(OG_LAKE) || lake.getAttribute('entry') || '';
+
+/** A failed hydrate puts the region back as the server sent it: its nodes are replaced with fresh
+ *  ones parsed from `ssr_html`, so nothing the failed render wrote onto them stays. Each lake it
+ *  held takes the place of its copy, its own nodes kept, paired by identity and order. */
+function put_back(region: HTMLElement, ssr_html: string, held: HeldLake[] | null): void {
+	const fresh = region.ownerDocument.adoptNode(parse_own_html(ssr_html));
+	if (held && held.length > 0) {
+		const copies = new Map<string, Element[]>();
+		for (const lake of fresh.querySelectorAll(FROZEN_SELECTOR))
+			if (!lake.parentElement?.closest('ogygia-region')) {
+				const id = lake_identity(lake);
+				const same = copies.get(id);
+				if (same) same.push(lake);
+				else copies.set(id, [lake]);
+			}
+		for (const { lake } of held) copies.get(lake_identity(lake))?.shift()?.replaceWith(lake);
+	}
+	region.replaceChildren(fresh);
+	boot_link()[L_INIT_SHADOW_REGISTRIES](region);
+}
+
 function align_to(live: Element, want: Element | DocumentFragment): boolean {
 	const live_elements = element_children(live);
 	const want_elements = element_children(want);
@@ -416,10 +440,13 @@ function element_children(node: Node): Element[] {
 }
 
 const SVELTE_FAILED_TO_HYDRATE = 'Failed to hydrate';
-function quietly<T>(fn: () => T): T {
+function quietly<T>(fn: () => T, kept: unknown[]): T {
 	const warn = console.warn;
 	console.warn = (...args: unknown[]) => {
-		if (typeof args[0] === 'string' && args[0].startsWith(SVELTE_FAILED_TO_HYDRATE)) return;
+		if (typeof args[0] === 'string' && args[0].startsWith(SVELTE_FAILED_TO_HYDRATE)) {
+			kept.push(args[1]);
+			return;
+		}
 		warn.apply(console, args);
 	};
 	try {
@@ -727,13 +754,29 @@ export function hydrate_island(
 		const after_hydrate = after_region_hydrate(region);
 		const reads = failed_value_reads();
 		const read_before = reads.count;
+		const kept: unknown[] = [];
 		try {
-			out = quietly(() => attempt(false));
-			healed = repaired;
-		} catch (err) {
-			if (reads.count !== read_before) throw reads.last;
-			strict_error = err;
-			out = attempt(true);
+			try {
+				out = quietly(() => attempt(false), kept);
+				healed = repaired;
+			} catch (err) {
+				if (reads.count !== read_before) {
+					for (const own of kept)
+						if (own !== reads.last)
+							console.error(new OgygiaError('island_hydrate_failed', { entry }), own);
+					throw reads.last;
+				}
+				strict_error = err;
+				out = attempt(true);
+			}
+		} catch (error) {
+			if (ssr_html !== null && region.isConnected) {
+				const lakes = held;
+				held = null;
+				put_back(region, ssr_html, lakes);
+				if (lakes) boot_link()[L_LAKE_RELEASE]?.(region, lakes);
+			}
+			throw error;
 		}
 		catcher.mounted();
 		out.mount_failure = () => catcher.mount_failure();
@@ -771,8 +814,9 @@ export function hydrate_island(
 			if (import.meta.env.DEV) warn('ownership_conflict', { element: drift.conflict }, entry);
 		}
 
-		if (held) boot_link()[L_LAKE_RELEASE]?.(region, held);
+		const lakes = held;
 		held = null;
+		if (lakes) boot_link()[L_LAKE_RELEASE]?.(region, lakes);
 
 		if (!region.isConnected) {
 			out.dispose();
@@ -803,11 +847,6 @@ export function hydrate_island(
 
 		if (head_mark) record_island_head(boot_link()[L_RUNTIME_SESSION], head_mark);
 		return out;
-	} catch (error) {
-		if (held) boot_link()[L_LAKE_RELEASE]?.(region, held);
-		held = null;
-		if (ssr_html !== null && region.isConnected) repair_if_drifted(region, ssr_html);
-		throw error;
 	} finally {
 		head_mark?.stop();
 		if (held) boot_link()[L_LAKE_RELEASE]?.(region, held);

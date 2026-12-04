@@ -187,7 +187,7 @@ test('an island whose render reads a class that never downloaded fails its hydra
 	expect(() => hydrate_island(region, '/reads-a-missing-class', mod, ssr, true)).toThrow(error);
 	expect(runs, 'no re-render: one would read the same missing class').toHaveLength(1);
 	expect(region.innerHTML).toBe(ssr);
-	expect(server.isConnected).toBe(true);
+	expect(server.isConnected, 'a fresh copy, not the node the render walked').toBe(false);
 	expect(region.hasAttribute('data-og-recovered')).toBe(false);
 	expect(said.filter((s) => s.startsWith('Failed to hydrate'))).toEqual([]);
 	expect(said.filter((s) => s.includes('hydration_discarded'))).toEqual([]);
@@ -349,7 +349,8 @@ test('an island whose render met a failed read and then threw its own error says
 	};
 	expect(() => hydrate_island(region, '/own-bug-after-read', mod, ssr, true)).toThrow(error);
 	expect(caught).toEqual([error]);
-	expect(said.some((s) => s.includes('island_hydrate_failed') && s.includes(own.message))).toBe(
+	const errors = vi.mocked(console.error).mock.calls.map((a) => a.map(String).join(' '));
+	expect(errors.some((s) => s.includes('island_hydrate_failed') && s.includes(own.message))).toBe(
 		true
 	);
 	expect(region.innerHTML).toBe(ssr);
