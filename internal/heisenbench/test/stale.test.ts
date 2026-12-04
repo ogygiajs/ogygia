@@ -3,7 +3,15 @@
 // place it piles up. The gate lists them and fails until they are taken out.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { gone_exemptions, unexempted_new_functions } from '../src/stale.ts';
+import { heisenbench_dir } from '../src/heisenbench.ts';
+
+type Gate = (
+	head: readonly Record<string, unknown>[],
+	base_ids: ReadonlySet<string> | null
+) => { new_unmeasured: { id: string }[] };
 
 const fn = (id: string) => ({ id });
 const ex = (id: string) => ({ id, reason: 'why' });
@@ -56,6 +64,29 @@ test('a function whose shape hash changed is not new: its place is in the base',
 	const base = { functions: [fn('a.ts > flights:0~111111 > run')] };
 	const now = { functions: [fn('a.ts > flights:0~222222 > run')] };
 	assert.deepEqual(unexempted_new_functions(now, base, [], context_path), []);
+});
+
+test('ids-only lists what the full gate fails on: a second function in a place the base had one function in is new', async () => {
+	const { gate } = (await import(
+		pathToFileURL(join(heisenbench_dir(), 'src', 'coverage', 'gate.ts')).href
+	)) as { gate: Gate };
+	const at = (id: string, line: number) => {
+		const cut = id.indexOf(' > ');
+		return { id, module: id.slice(0, cut), path: id.slice(cut + 3), line, end_line: line };
+	};
+	const base = { functions: [at('a.ts > f > some:0~111111', 2)] };
+	const now = {
+		functions: [at('a.ts > f > some:0~111111', 2), at('a.ts > f > some:0~222222#1', 3)]
+	};
+	const failed = gate(
+		now.functions.map((f) => ({ ...f, sources: [], reason: 'never ran', test_calls: 0 })),
+		new Set(base.functions.map((f) => f.id))
+	).new_unmeasured.map((f) => f.id);
+	assert.deepEqual(failed, ['a.ts > f > some:0~222222#1']);
+	assert.deepEqual(
+		unexempted_new_functions(now, base, [], context_path).map((f) => f.id),
+		failed
+	);
 });
 
 test('an exemption of the call a new function sits in covers it', () => {
