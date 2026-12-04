@@ -69,9 +69,9 @@ export function diff_markers(): MetaParser {
  * `+++added+++` / `---removed---` INLINE diff markers, svelte.dev's fence dialect for a changed
  * span inside a line. The delimiters are taken out where the fence is highlighted, and what each
  * pair held is wrapped in a `<span>` of its class. A `---` alone on a line, and twoslash's
- * `---cut---` directives, are never markers;
- * a marker pairs only with the very next marker, and only when that one is of its kind, so in
- * `+++a---b+++` no pair forms and all three stay as written, as does any unpaired marker.
+ * `---cut---` directives, are never markers; a marker pairs only with the very next marker, and
+ * only when that one is of its kind, so in `+++a---b+++` no pair forms and all three stay as
+ * written, as does any unpaired marker.
  * Markdown-family fences, and `diff`, show the markers as written.
  */
 export function inline_markers(options: InlineMarkerOptions = {}): MetaParser {
