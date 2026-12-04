@@ -80,8 +80,6 @@ export type PlainFacts = { text: string; dates: string };
 
 const DATE_TO_JSON: unknown = Reflect.get(Date.prototype, 'toJSON');
 
-/** Checks data against the values {@link plain_facts} writes, each object once, and counts its
- *  Dates. */
 class PlainCheck {
 	readonly #seen = new Set<object>();
 	dates = 0;
