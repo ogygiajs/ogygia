@@ -5,13 +5,32 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { gone_exemptions, unexempted_new_functions } from '../src/stale.ts';
+import { gone_exemptions, unexempted_new_functions, type GateRule } from '../src/stale.ts';
 import { heisenbench_dir } from '../src/heisenbench.ts';
 
-type Gate = (
-	head: readonly Record<string, unknown>[],
-	base_ids: ReadonlySet<string> | null
-) => { new_unmeasured: { id: string }[] };
+/** Heisenbench's own gate, from the bench checkout the full gate runs. */
+const the_gate = async () =>
+	(
+		(await import(pathToFileURL(join(heisenbench_dir(), 'src', 'coverage', 'gate.ts')).href)) as {
+			gate: GateRule;
+		}
+	).gate;
+/** A function as `inventory` lists it, at `line` of its module. */
+const at = (id: string, line = 1) => {
+	const cut = id.indexOf(' > ');
+	return { id, module: id.slice(0, cut), path: id.slice(cut + 3), line, end_line: line };
+};
+const new_ids = async (
+	now: string[],
+	base: string[],
+	exempt: { id: string; reason: string }[] = []
+) =>
+	unexempted_new_functions(
+		{ functions: now.map((id, i) => at(id, i + 1)) },
+		{ functions: base.map((id) => ({ id })) },
+		exempt,
+		await the_gate()
+	).map((f) => f.id);
 
 const fn = (id: string) => ({ id });
 const ex = (id: string) => ({ id, reason: 'why' });
@@ -51,46 +70,30 @@ test('none gone: an empty list', () => {
 	);
 });
 
-test('ids-only: a function the base does not have and no exemption names is listed', () => {
-	const base = { functions: [fn('a.ts > one')] };
-	const now = { functions: [fn('a.ts > one'), fn('a.ts > two'), fn('b.ts > three')] };
+test('ids-only: a function the base does not have and no exemption names is listed', async () => {
 	assert.deepEqual(
-		unexempted_new_functions(now, base, [ex('b.ts > three')], context_path).map((f) => f.id),
+		await new_ids(
+			['a.ts > one', 'a.ts > two', 'b.ts > three'],
+			['a.ts > one'],
+			[ex('b.ts > three')]
+		),
 		['a.ts > two']
 	);
 });
 
-test('a function whose shape hash changed is not new: its place is in the base', () => {
-	const base = { functions: [fn('a.ts > flights:0~111111 > run')] };
-	const now = { functions: [fn('a.ts > flights:0~222222 > run')] };
-	assert.deepEqual(unexempted_new_functions(now, base, [], context_path), []);
-});
-
-test('ids-only lists what the full gate fails on: a second function in a place the base had one function in is new', async () => {
-	const { gate } = (await import(
-		pathToFileURL(join(heisenbench_dir(), 'src', 'coverage', 'gate.ts')).href
-	)) as { gate: Gate };
-	const at = (id: string, line: number) => {
-		const cut = id.indexOf(' > ');
-		return { id, module: id.slice(0, cut), path: id.slice(cut + 3), line, end_line: line };
-	};
-	const base = { functions: [at('a.ts > f > some:0~111111', 2)] };
-	const now = {
-		functions: [at('a.ts > f > some:0~111111', 2), at('a.ts > f > some:0~222222#1', 3)]
-	};
-	const failed = gate(
-		now.functions.map((f) => ({ ...f, sources: [], reason: 'never ran', test_calls: 0 })),
-		new Set(base.functions.map((f) => f.id))
-	).new_unmeasured.map((f) => f.id);
-	assert.deepEqual(failed, ['a.ts > f > some:0~222222#1']);
+test('a function whose shape hash changed is not new: its place is in the base', async () => {
 	assert.deepEqual(
-		unexempted_new_functions(now, base, [], context_path).map((f) => f.id),
-		failed
+		await new_ids(['a.ts > flights:0~222222 > run'], ['a.ts > flights:0~111111 > run']),
+		[]
 	);
 });
 
-test('an exemption of the call a new function sits in covers it', () => {
-	const base = { functions: [] };
-	const now = { functions: [fn('a.ts > table:0~3fa9c2 > run')] };
-	assert.deepEqual(unexempted_new_functions(now, base, [ex('a.ts > table:0')], context_path), []);
+test('ids-only lists what the full gate fails on: a second function in a place the base had one function in is new', async () => {
+	const base = ['a.ts > f > some:0~111111'];
+	const now = ['a.ts > f > some:0~111111', 'a.ts > f > some:0~222222#1'];
+	assert.deepEqual(await new_ids(now, base), ['a.ts > f > some:0~222222#1']);
+});
+
+test('an exemption of the call a new function sits in covers it', async () => {
+	assert.deepEqual(await new_ids(['a.ts > table:0~3fa9c2 > run'], [], [ex('a.ts > table:0')]), []);
 });
