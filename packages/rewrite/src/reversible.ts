@@ -676,8 +676,6 @@ export function closes_all(html: string): boolean {
 	return close_failure(html) === null;
 }
 
-/** Why `html` does not close what it opens (see {@link closes_all}), or why the browser may read it
- *  differently from ogygia (`contested`); `null` when it closes all and reads alike. */
 export function near(html: string, end: number): string {
 	const from = Math.max(0, end - NEAR);
 	return JSON.stringify(`${from === 0 ? '' : '…'}${html.slice(from, end)}`);
@@ -685,13 +683,19 @@ export function near(html: string, end: number): string {
 
 const NEAR = 40;
 
-export function close_failure(html: string): { why: string; contested: boolean } | null {
+/** Why `html` does not close what it opens (see {@link closes_all}), or why the browser may read it
+ *  differently from ogygia (`contested`); `null` when it closes all and reads alike. */
+export function close_failure(
+	html: string,
+	form = false
+): { why: string; contested: boolean } | null {
 	let height = 0;
-	const at = new MarkupCursor(html);
+	const at = new MarkupCursor(html, new OpenElements([], form));
 	while (at.next()) {
 		if (at.contested)
 			return { why: `at ${near(html, at.end)}: ${at.open.contested}`, contested: true };
-		if (at.kind === 2 && at.open.cut === height) return { why: blocked(at), contested: false };
+		if (at.kind === 2 && at.open.cut === height && at.open.taken_out === -1)
+			return { why: blocked(at), contested: false };
 		if (at.kind === 1 || at.kind === 2) height = at.open.height;
 		else if (at.kind === 0 && !at.raw && at.end === html.length && opens_at_end(html, at.start))
 			return { why: 'it ends inside a tag or comment', contested: false };
@@ -862,7 +866,7 @@ function comment_ref_end(html: string, at: number, end: number): number {
 export function settle(
 	html: string,
 	record: MarkRecord,
-	opts: { dev?: boolean; context?: readonly string[] } = {}
+	opts: { dev?: boolean; context?: readonly string[]; form?: boolean } = {}
 ): Settled {
 	const plan = new Set<number>();
 	const og_in = og_within(html);
@@ -870,7 +874,7 @@ export function settle(
 	const out: string[] = [];
 	let pos = 0;
 	const context = opts.context ?? [];
-	const elements = new OpenElements(context);
+	const elements = new OpenElements(context, opts.form);
 	const stack: Frame[] = context.map(() => ({
 		host: -1,
 		next: 0,

@@ -1,6 +1,6 @@
 import { escapeAttr } from '@ogygia/core/plugin/utils';
-import { MarkupCursor, visit_attrs } from '@ogygia/core/internal/instruments';
-import { attr_cuts, decode, drop_to, HTML_SPACE, VOID, type AttrCut } from './reversible.ts';
+import { MarkupCursor, OpenElements, visit_attrs } from '@ogygia/core/internal/instruments';
+import { attr_cuts, decode, drop_to, HTML_SPACE, near, VOID, type AttrCut } from './reversible.ts';
 import { matcher, RAW_TEXT } from './scan.ts';
 import type { ElementRewrite } from './types.ts';
 
@@ -108,11 +108,14 @@ function unclosed(held: Holding): HoldFailed {
 
 /** Swap each outermost element `hold` takes inside the element `html` opens with (never that
  *  element itself) for a mark, and the children of each outermost one `content` takes for a mark
- *  inside it (the element named by `og-hc`), numbered from 0 together. `null` when there is none. */
+ *  inside it (the element named by `og-hc`), numbered from 0 together. `null` when there is none.
+ *  `context` and `form`: the page around it, as a scan's span has them. */
 export function hold_out(
 	html: string,
 	hold: Holds | null,
-	content: Holds | null
+	content: Holds | null,
+	context: readonly string[] = [],
+	form = false
 ): Held | HoldFailed | null {
 	const out: string[] = [];
 	const parts: HeldPart[] = [];
@@ -120,11 +123,11 @@ export function hold_out(
 	let root = true;
 	let held: Holding | null = null;
 	const mark = (n: number) => `<${HELD} ${HELD_INDEX}="${n}"></${HELD}>`;
-	for (const at = new MarkupCursor(html); at.next();) {
-		if (held !== null && at.open.reopened !== '')
+	for (const at = new MarkupCursor(html, new OpenElements(context, form)); at.next();) {
+		if (held !== null && at.open.unsure !== '' && at.kind !== 0)
 			return {
 				code: 'rewrite_element_failed',
-				error: `the browser closes the <${held.name}> it holds ${at.open.reopened}`
+				error: `the browser may build the <${held.name}> it holds differently from ogygia, at ${near(html, at.end)}: ${at.open.unsure}`
 			};
 		if (at.kind === 1) {
 			const name = at.name;

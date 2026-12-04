@@ -109,6 +109,9 @@ interface Unit {
 	cur: string;
 	record: MarkRecord | null;
 	changed: boolean;
+	/** the page's open elements around it, and whether the page keeps a form (see `Span`) */
+	context: readonly string[];
+	form: boolean;
 }
 
 interface Target {
@@ -119,6 +122,9 @@ interface Target {
 	local: LocalMarks;
 	held: readonly HeldPart[] | null;
 	outer: string | null;
+	/** the page's open elements around it, and whether the page keeps a form (see `Span`) */
+	context: readonly string[];
+	form: boolean;
 }
 
 interface Rendered {
@@ -400,13 +406,16 @@ async function render_targets(
 	apart = false
 ): Promise<(Rendered | null)[]> {
 	const unique: RewriteElement[] = [];
+	const around: Target[] = [];
 	const index = new Map<string, number>();
 	const slot: number[] = [];
 	for (const t of targets) {
-		let i = apart ? undefined : index.get(t.element.html);
+		const key = `${t.form ? 1 : 0}${t.element.html}`;
+		let i = apart ? undefined : index.get(key);
 		if (i === undefined) {
-			index.set(t.element.html, (i = unique.length));
+			index.set(key, (i = unique.length));
 			unique.push(t.element);
+			around.push(t);
 		}
 		slot.push(i);
 	}
@@ -430,10 +439,11 @@ async function render_targets(
 			const e = each[i];
 			took[i] = uses[i].took;
 			outcome[i] = e.ok
-				? judge(unique[i], e.results[0])
+				? judge(unique[i], e.results[0], around[i])
 				: { ok: false, code: 'rewrite_element_failed', name: unique[i].name, error: e.error };
 		}
-	} else for (let i = 0; i < unique.length; i++) outcome[i] = judge(unique[i], results[i]);
+	} else
+		for (let i = 0; i < unique.length; i++) outcome[i] = judge(unique[i], results[i], around[i]);
 	for (const o of outcome) if (!o.ok) res.failed(o);
 	const out = slot.map((i) => {
 		const o = outcome[i];
@@ -463,7 +473,7 @@ function repeats_with_ids(slot: readonly number[], took: readonly boolean[]): nu
 	return again;
 }
 
-function judge(el: RewriteElement, out: unknown): Rendered | Failure {
+function judge(el: RewriteElement, out: unknown, at: Target): Rendered | Failure {
 	let html: unknown = out;
 	let sheets: readonly RewriteSheet[] | null | string = null;
 	if (typeof out === 'object' && out !== null) {
@@ -480,7 +490,7 @@ function judge(el: RewriteElement, out: unknown): Rendered | Failure {
 		};
 	if (typeof sheets === 'string')
 		return { ok: false, code: 'rewrite_element_failed', name, error: sheets };
-	const failure = close_failure(html);
+	const failure = close_failure(html, at.form);
 	if (failure !== null)
 		return {
 			ok: false,
@@ -541,7 +551,7 @@ async function run_steps(
 		}
 		const targets: Target[] = [];
 		for (const unit of units) {
-			const state = scan_state(whole === null || whole.kind === 'region');
+			const state = scan_state(whole === null || whole.kind === 'region', unit.context, unit.form);
 			for (const span of scan(unit.cur, step.match, state, whole?.csr ?? false).spans) {
 				if (span.failed !== null) {
 					res.failed({
@@ -555,7 +565,10 @@ async function run_steps(
 				const raw = unit.cur.slice(span.start, span.end);
 				const outer = outer_mark(raw);
 				const bare = outer ? outer.html : raw;
-				const held = step.hold || step.content ? hold_out(bare, step.hold, step.content) : null;
+				const held =
+					step.hold || step.content
+						? hold_out(bare, step.hold, step.content, span.context, span.form)
+						: null;
 				if (held !== null && 'code' in held) {
 					res.failed({ ok: false, code: held.code, name: span.name, error: held.error });
 					continue;
@@ -568,6 +581,8 @@ async function run_steps(
 					local,
 					held: held ? held.parts : null,
 					outer: outer ? outer.attr : null,
+					context: span.context,
+					form: span.form,
 					element: { name: span.name, html: local.html, restored: starts_restored(local.html) }
 				});
 			}
@@ -693,7 +708,11 @@ function settle_unit(unit: Unit, res: Response, all: boolean, span: Span): UnitO
 			check: null,
 			first_load: false
 		};
-	const s = settle(named_sheets(unit.cur, res), record, { dev: res.dev, context: span.context });
+	const s = settle(named_sheets(unit.cur, res), record, {
+		dev: res.dev,
+		context: span.context,
+		form: span.form
+	});
 	const offset = res.ids;
 	res.ids += record.hosts.size;
 	const html = offset === 0 ? s.html : remap(s.html, (id) => id + offset);
@@ -761,7 +780,9 @@ async function rewrite_chunk(
 			el,
 			cur: marked ? marked.html : el,
 			record: marked ? marked.record : null,
-			changed: false
+			changed: false,
+			context: span.context,
+			form: span.form
 		};
 	});
 	const chosen = choose_sheets(
@@ -922,7 +943,9 @@ async function rewrite_whole(
 		el: html,
 		cur: marked ? marked.html : html,
 		record: marked ? marked.record : null,
-		changed: false
+		changed: false,
+		context: [],
+		form: false
 	};
 	const order = await run_steps([unit], res, res.ctx(kind, csr, answer), { kind, csr });
 	if (!unit.changed) return { html, head: '', body: '' };

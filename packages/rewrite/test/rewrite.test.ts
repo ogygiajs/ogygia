@@ -95,39 +95,47 @@ describe('element rewrites: what goes to render', () => {
 		const { chunk, failed } = chunked([scoped(seen)]);
 		await chunk(doc(island(body)));
 		return [
-			...seen.flat().map((el) => el.html.replace(/ og-[a-z]+="[^"]*"/g, '')),
+			...seen.flat().map((el) => el.html.replace(/ og-[a-z]+="[^"]*"|<!--og-[^>]*-->/g, '')),
 			...failed.map((f) => `${f.code} ${f.name}`)
 		];
 	}
 
 	it('an element whose select an <input>, a <select>, an <option> or a </select> closes ends where the browser ends it (review 6 H1)', async () => {
-		for (const [body, end] of [
+		const cases: [string, string[]][] = [
 			[
 				'<demo-card><select><input></demo-card>1</select>2</demo-card>',
-				'<demo-card><select><input></demo-card>'
+				['<demo-card><select><input></demo-card>']
 			],
 			[
 				'<demo-card><select><div></select>1</demo-card>2</div></select>3</demo-card>',
-				'<demo-card><select><div></select>1</demo-card>'
+				['<demo-card><select><div></select>1</demo-card>']
 			],
 			[
 				'<demo-card><div><select></div>1</demo-card>2</select>3</div>4</demo-card>',
-				'<demo-card><div><select></div>1</demo-card>2</select>3</div>4</demo-card>'
+				[
+					'<demo-card><div><select></div>1</demo-card>2</select>3</div>4</demo-card>',
+					// (its own </div> closes nothing, so its render, the same markup, fails)
+					'rewrite_element_failed demo-card'
+				]
 			],
 			[
 				'<demo-card><select><select></demo-card>1</select></select>2</demo-card>',
-				'<demo-card><select><select></demo-card>'
+				['<demo-card><select><select></demo-card>']
 			],
 			[
 				'<select><demo-card>1<option><p>2<option>3</demo-card>4</p>5</option>6</demo-card></select>',
-				'<demo-card>1<option><p>2<option>3</demo-card>'
+				[
+					'<demo-card>1<option><p>2<option>3</demo-card>',
+					// (its render, read outside the select, leaves the <p> open, so it fails)
+					'rewrite_element_failed demo-card'
+				]
 			],
 			[
 				'<select><demo-card>1<optgroup><p>2<hr>3</demo-card>4</p>5</demo-card></select>',
-				'<demo-card>1<optgroup><p>2<hr>3</demo-card>'
+				['<demo-card>1<optgroup><p>2<hr>3</demo-card>']
 			]
-		])
-			expect(await ends(body), body).toEqual([end]);
+		];
+		for (const [body, end] of cases) expect(await ends(body), body).toEqual(end);
 	});
 
 	it('an element a formatting end tag carries out past a block is not rendered: it fails (adoption agency, review 6 H2)', async () => {
@@ -145,7 +153,11 @@ describe('element rewrites: what goes to render', () => {
 
 	it('a <form> in a table closes at once, so it does not keep the element around it open (review 6 H2)', async () => {
 		const body = '<table><demo-card>1<form>2</demo-card>3</form>4</demo-card></table>';
-		expect(await ends(body)).toEqual(['<demo-card>1<form>2</demo-card>']);
+		// (its render, read outside the table, leaves the form open, so it fails)
+		expect(await ends(body)).toEqual([
+			'<demo-card>1<form>2</demo-card>',
+			'rewrite_element_failed demo-card'
+		]);
 	});
 
 	it('a </form> with elements open inside the form takes the form out, so the element around it ends at its own end tag (review 6 H2)', async () => {
@@ -633,6 +645,7 @@ describe('element rewrites: failures cost only the element', () => {
 			name: 'x-a',
 			owned: false,
 			context: [],
+			form: false,
 			shadow: false,
 			template: false,
 			failed: null

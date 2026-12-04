@@ -327,9 +327,9 @@
 		},
 		{
 			"site": "packages/rewrite/src/pass.ts > rewrite_chunk > result:2",
-			"reason": "an element the browser may read apart from ogygia (a contested walk, or a formatting element it opened again closing it) is said as rewrite_element_failed with where and why, and goes out unrendered",
+			"reason": "an element open at or after a point where the browser may build the page apart from ogygia (a contested or unsure walk) is said as rewrite_element_failed with where and why, and goes out unrendered",
 			"test": "packages/rewrite/test/rewrite.test.ts",
-			"name": "an element the browser closes at the end tag of a formatting element it opened again is not rendered: it fails, and the elements after it still render (review 5 H4)"
+			"name": "an element the browser closes at the end tag of a formatting element it opened again is not rendered, and nor is any element after it: the model no longer holds the elements the browser holds (review 5 H4, review 6 H2)"
 		},
 		{
 			"site": "packages/rewrite/src/pass.ts > run_steps > result:0",

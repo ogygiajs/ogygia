@@ -43,7 +43,8 @@ test('a style in a select is raw text in every engine', () => {
 test('an end tag that only a <search> stands in front of is read apart by the engines, and the walk says it is contested (review 5 H3)', () => {
 	const html = '<x-a><search><svg></x-a><style><x-z og-h="0" og-shadow="k"></style>';
 	const engine = built(html);
-	if (server.browser === 'firefox') expect(engine).toEqual(['x-a', 'search', 'svg']);
+	if (server.browser === 'firefox')
+		expect(engine).toEqual(['x-a', 'search', 'svg', 'style', 'x-z']);
 	else expect(engine).toEqual(['x-a', 'search', 'svg', 'style']);
 	expect(walked(html).contested).toBe(true);
 	expect(walked('<x-card><search></x-card>').contested).toBe(true);
@@ -57,6 +58,7 @@ function page_marks(html: string): string {
 	document.body.append(frame);
 	const d = frame.contentDocument!;
 	d.open();
+	// oxlint-disable-next-line typescript/no-deprecated -- a page is read by the document parser with scripting on, which only document.write gives (DOMParser runs with scripting off)
 	d.write(`<!doctype html><body>${html}`);
 	d.close();
 	const marks: string[] = [];
