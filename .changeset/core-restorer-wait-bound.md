@@ -2,4 +2,4 @@
 '@ogygia/core': patch
 ---
 
-A router navigation waits at most 3 seconds for a page's restorer, then lets the browser load the page itself instead of hanging.
+A router navigation whose page restorer takes over 3 seconds, or fails to load, now becomes a full page load instead of a client navigation, rather than hanging.
