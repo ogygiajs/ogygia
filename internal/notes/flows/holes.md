@@ -55,6 +55,7 @@ stateDiagram-v2
     retrying --> idle
     retrying --> armed
     retrying --> fetching
+    retrying --> failed
     offline --> idle
     offline --> armed
     offline --> fetching
@@ -68,7 +69,9 @@ stateDiagram-v2
 - **idle**: not asked yet, or its fetch ended.
 - **armed** `{attempts}`: its schedule is set.
 - **fetching** `{attempts, revalidate}`: its fetch is a task of this visit (`hole.scope.task`).
-- **retrying** `{attempts, revalidate}`: a fetch failed; it waits (`backoffAfter`) to try again.
+- **retrying** `{attempts, revalidate}`: a fetch failed; it waits to try again. With nothing on
+  screen it waits with the page's other failed holes for the page's one try
+  (`runtime/hole-retries.ts`), and goes to `failed` if the page gives them up.
 - **failed**: refused, or out of tries. The fallback (or the answer before) stands.
 
 ## 4. What is on screen
@@ -117,9 +120,11 @@ Where each move is made (`core.ts`):
 Test: `packages/core/test/browser/hole-lifecycle.test.ts` › `a hole its twin answers while it waits
 to retry still wakes its island`.
 
-1. The hole's fetch fails: `fetching → retrying`, a backoff timer is set in the visit.
+1. The hole's fetch fails: `fetching → retrying`, and it waits in the page's retries, a task of the
+   visit.
 2. Its twin's fetch answers the address: `hole-answer none → answered`, and `#answered()` moves
-   `retrying → idle`. Leaving `retrying` clears the timer: no second fetch.
+   `retrying → idle`. Leaving `retrying` ends the wait and takes the hole out of the page's
+   retries: no second fetch.
 3. The answer's island is armed and wakes (the region-wake note).
 
 ### 5.2 A kept fallback, then a real answer

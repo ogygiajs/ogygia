@@ -29,6 +29,7 @@ const MACHINES: { graph: () => MachineGraph; taken: Record<string, string> }[] =
 			'retrying -> idle': '#answered: an answer came while it waited',
 			'retrying -> armed': '#hole_armed: the retry connects again and arms its schedule',
 			'retrying -> fetching': '#fetch_html: the retry fetches',
+			'retrying -> failed': "#fetch_failed: the page's retries gave it up while it waited",
 			'offline -> idle': '#answered: an answer came while it waited for the network',
 			'offline -> armed': '#hole_armed: back online, it connects again and arms its schedule',
 			'offline -> fetching': '#fetch_html: back online, it fetches',

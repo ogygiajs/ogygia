@@ -1,6 +1,7 @@
-import { retryBudget, rootLife } from '@ogygia/machine';
-import type { Life, RetryBudget } from '@ogygia/machine';
+import { rootLife } from '@ogygia/machine';
+import type { Life } from '@ogygia/machine';
 import { region_fetch } from '../policies.ts';
+import { HoleRetries, type PageRetries } from './hole-retries.ts';
 import { note_visit } from './rules.ts';
 
 /**
@@ -26,18 +27,19 @@ export type PageVisit = {
 	readonly seeded: { page: boolean; remote: boolean };
 	/** Kit hydrates this page (kit-boot.ts): asked once, on first need. */
 	kit_page: boolean | undefined;
-	/** The retries this page's holes share (../policies.ts `region_fetch`'s budget): each hole's
-	 *  first ask adds to it, each retry after a failed one asks it (./core.ts). */
-	readonly retries: RetryBudget;
+	/** The retries this page's holes share (../policies.ts `region_fetch`): a hole whose try failed
+	 *  waits there for the page's next try (./core.ts). */
+	readonly retries: PageRetries;
 };
 
 function page_visit(): PageVisit {
+	const scope = rootLife();
 	const visit: PageVisit = {
-		scope: rootLife(),
+		scope,
 		facts: [],
 		seeded: { page: false, remote: false },
 		kit_page: undefined,
-		retries: retryBudget(region_fetch)
+		retries: new HoleRetries(region_fetch, scope)
 	};
 	note_visit(visit, false);
 	return visit;

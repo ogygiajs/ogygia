@@ -1118,7 +1118,7 @@ class OgygiaRegion extends HTMLElement {
 		const s = this.#hole.now;
 		const before = s.kind === 'armed' || s.kind === 'retrying' ? s : { attempts: 0, denied: 0 };
 		const { attempts, denied } = before;
-		if (attempts === 0) runtime_session.visit.retries.tried();
+		if (attempts === 0 && !revalidate) runtime_session.visit.retries.tried();
 		this.#hole.go('fetching', { attempts, denied, revalidate });
 		const mine = this.#hole.epoch;
 		try {
@@ -1134,6 +1134,7 @@ class OgygiaRegion extends HTMLElement {
 			if (this.#hole.epoch !== mine) return;
 			return this.#fetch_failed(turn, err, endpoint, revalidate, attempts + 1, denied);
 		}
+		runtime_session.visit.retries.answered();
 		if (this.#hole.epoch === mine) this.#hole.go('idle');
 	}
 
@@ -1167,18 +1168,79 @@ class OgygiaRegion extends HTMLElement {
 		const denied = other_build ? denied_before + 1 : denied_before;
 		const ends = (refused && !other_build) || !this.isConnected;
 		const rule = other_build ? region_other_build : region_fetch;
-		let next = ends
+		const next = ends
 			? GIVE_UP
 			: next_try(!refused && no_response(err), other_build ? denied : attempts, rule);
-		if (
-			next >= 0 &&
-			!other_build &&
-			this.#answer.kind === 'none' &&
-			!runtime_session.visit.retries.retry()
-		)
-			next = GIVE_UP;
 		const offline = next === WAIT_ONLINE;
 		const final = next === GIVE_UP;
+		this.#said_failed(err, endpoint, attempts, final, deny, other_build);
+		this.#region.move('scheduled', 'connected', this.#region.data);
+		if (next >= 0 && !other_build && this.#answer.kind === 'none') {
+			this.#hole.go('retrying', { attempts, denied, revalidate });
+			const later = err instanceof RegionAnswerLater ? err.wait_ms : null;
+			const asked =
+				later === null ? 0 : Math.min(later, backoffAfter(region_rate_limited, attempts));
+			const together = !revalidate && joins_batch(endpoint);
+			const retrying = this.#hole.visit();
+			const go = $await(
+				turn.wait(
+					retrying.task((signal) => runtime_session.visit.retries.wait(together, asked, signal))
+				)
+			);
+			if (go) {
+				if (revalidate) return this.#fetch_html(turn, true);
+				return this.#connect(turn);
+			}
+			this.#said_failed(err, endpoint, attempts, true, deny, other_build);
+			return this.#gave_up(revalidate);
+		}
+		if (!final) {
+			if (this.#answer.kind !== 'none') {
+				this.#hole.go('idle');
+				return;
+			}
+			if (offline) {
+				this.#hole.go('offline', { revalidate });
+				const waiting = this.#hole.visit();
+				$await(
+					turn.wait(
+						waiting.task(
+							() =>
+								new Promise<void>((resolve) => waiting.listen(window, 'online', () => resolve()))
+						)
+					)
+				);
+				if (revalidate) return this.#fetch_html(turn, true);
+				return this.#connect(turn);
+			}
+			this.#hole.go('retrying', { attempts, denied, revalidate });
+			const retrying = this.#hole.visit();
+			$await(
+				turn.wait(
+					retrying.task(() => new Promise<void>((resolve) => retrying.later(resolve, next)))
+				)
+			);
+			if (revalidate) return this.#fetch_html(turn, true);
+			return this.#connect(turn);
+		}
+		this.#gave_up(revalidate);
+	}
+
+	#gave_up(revalidate: boolean): void {
+		this.#hole.go('failed');
+		if (HAS & F_LAKES)
+			lakes.after_fetch_exhausted(this, { revalidate }, () => this.#wake_waiting_regions());
+	}
+
+	#said_failed(
+		err: unknown,
+		endpoint: string,
+		attempts: number,
+		final: boolean,
+		deny: string | undefined,
+		other_build: boolean
+	): void {
+		const refused = err instanceof RegionAnswerRefused;
 		if (final || (import.meta.env.DEV && !other_build)) {
 			if (deny !== undefined) {
 				warn('region_answer_denied', { endpoint, deny });
@@ -1236,42 +1298,6 @@ class OgygiaRegion extends HTMLElement {
 				attempt: attempts,
 				final
 			});
-		this.#region.move('scheduled', 'connected', this.#region.data);
-		if (!final) {
-			if (this.#answer.kind !== 'none') {
-				this.#hole.go('idle');
-				return;
-			}
-			if (offline) {
-				this.#hole.go('offline', { revalidate });
-				const waiting = this.#hole.visit();
-				$await(
-					turn.wait(
-						waiting.task(
-							() =>
-								new Promise<void>((resolve) => waiting.listen(window, 'online', () => resolve()))
-						)
-					)
-				);
-				if (revalidate) return this.#fetch_html(turn, true);
-				return this.#connect(turn);
-			}
-			this.#hole.go('retrying', { attempts, denied, revalidate });
-			const retrying = this.#hole.visit();
-			const later = err instanceof RegionAnswerLater ? err.wait_ms : null;
-			const wait =
-				later !== null ? Math.min(later, backoffAfter(region_rate_limited, attempts)) : next;
-			$await(
-				turn.wait(
-					retrying.task(() => new Promise<void>((resolve) => retrying.later(resolve, wait)))
-				)
-			);
-			if (revalidate) return this.#fetch_html(turn, true);
-			return this.#connect(turn);
-		}
-		this.#hole.go('failed');
-		if (HAS & F_LAKES)
-			lakes.after_fetch_exhausted(this, { revalidate }, () => this.#wake_waiting_regions());
 	}
 
 	#wake_waiting_regions() {
