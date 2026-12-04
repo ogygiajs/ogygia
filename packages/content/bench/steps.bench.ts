@@ -15,7 +15,7 @@ import { diff_markers, inline_markers } from '../src/markdown/markers.ts';
 import { TAB_STOP_OK } from '../src/markdown/document.ts';
 import { __set_fence_cache_dir, type HighlightedBlock } from '../src/markdown/fence-cache.ts';
 import { text_ranges } from '../src/markdown/text-ranges.ts';
-import { strip_prose } from '../src/site/search-sections.ts';
+import { page_sections } from '../src/site/search-sections.ts';
 import { __heisenbench as markdown_index } from '../src/markdown/index.ts';
 import { __heisenbench as search } from '../src/site/search.ts';
 import type { Heading } from '../src/index.ts';
@@ -226,8 +226,11 @@ bench(
 	'search: the text of a page markdown() did not compile (linear)',
 	async ({ page, fresh }) => {
 		const text = fresh.of(page.text);
-		return (await strip_prose({ source: async () => text, meta: { headings: page.headings } }))
-			.length;
+		const sections = await page_sections(
+			{ source: async () => text, meta: { headings: page.headings } },
+			null
+		);
+		return search.prose_of(sections).length;
 	},
 	{
 		setup: () => ({ page: sectioned(SIZE / 4), fresh: new Fresh() }),

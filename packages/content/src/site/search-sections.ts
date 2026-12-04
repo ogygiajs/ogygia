@@ -29,6 +29,7 @@ async function parsed_sections(source: () => Promise<string>, page: string | nul
 	}
 }
 
+/** @heisenbench linear in page */
 export async function page_sections(
 	page: IndexedPage,
 	name: string | null
@@ -38,17 +39,4 @@ export async function page_sections(
 	const compiled = compiled_sections.get(source);
 	if (compiled) return [...(await compiled())];
 	return fold_sections(await parsed_sections(source, name), headings_of(page.meta));
-}
-
-/** @heisenbench linear in page */
-export function split_sections(page: IndexedPage): Promise<PageSection[]> {
-	return page_sections(page, null);
-}
-
-export async function strip_prose(page: IndexedPage): Promise<string> {
-	let out = '';
-	for (const c of await split_sections(page)) {
-		for (const part of [c.heading?.text ?? '', c.text]) if (part) out += out ? ` ${part}` : part;
-	}
-	return out;
 }

@@ -6,7 +6,7 @@ import { dedent } from '@ogygia/core/plugin/utils';
 import { BuildCache, __set_build_cache_root } from '@ogygia/compiler';
 import { ogygiaPreprocess, type MarkdownOptions } from '../src/markdown/index.ts';
 import { markdown } from '../src/formats.ts';
-import { split_sections, strip_prose } from '../src/site/search-sections.ts';
+import { split_sections, strip_prose } from '../src/site/search.ts';
 import type { PageSection } from '../src/markdown/sections.ts';
 import { sections_of } from './_sections.ts';
 import { compiled } from './_compile.ts';

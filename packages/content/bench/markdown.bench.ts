@@ -7,7 +7,7 @@ import { page_parse } from '../src/markdown/page-parse.ts';
 import { fold_sections } from '../src/markdown/sections.ts';
 import { transform_tabs } from '../src/markdown/tabs.ts';
 import { excerpt_of } from '../src/site/search.ts';
-import { split_sections } from '../src/site/search-sections.ts';
+import { page_sections } from '../src/site/search-sections.ts';
 import type { Heading } from '../src/index.ts';
 
 const F = '```';
@@ -205,7 +205,7 @@ bench(
 	'search: split a page markdown() did not compile, parsed once, into sections',
 	async ({ source, headings, fresh }) => {
 		const text = fresh.of(source);
-		return (await split_sections({ source: async () => text, meta: { headings } })).length;
+		return (await page_sections({ source: async () => text, meta: { headings } }, null)).length;
 	},
 	{
 		setup: () => ({ ...sectioned(20), fresh: new Fresh() }),

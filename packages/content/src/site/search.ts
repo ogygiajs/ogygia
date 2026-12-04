@@ -92,12 +92,20 @@ function data_text(src: string): string {
  * with no text.
  */
 export async function split_sections(page: IndexedPage): Promise<PageSection[]> {
-	return (await import('./search-sections.ts')).split_sections(page);
+	return (await import('./search-sections.ts')).page_sections(page, null);
 }
 
 /** A page's plain text, its headings with it, as the search index reads it. */
 export async function strip_prose(page: IndexedPage): Promise<string> {
-	return (await import('./search-sections.ts')).strip_prose(page);
+	return prose_of(await split_sections(page));
+}
+
+function prose_of(sections: readonly PageSection[]): string {
+	let out = '';
+	for (const c of sections) {
+		for (const part of [c.heading?.text ?? '', c.text]) if (part) out += out ? ` ${part}` : part;
+	}
+	return out;
 }
 
 /**
