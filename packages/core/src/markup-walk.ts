@@ -8,9 +8,21 @@
  * walk HTML, so the two never share a chunk the boot has to fetch (palaestra e2e/lazy-chunks.spec.ts).
  */
 
-import { OpenElements, type Space } from './open-elements.ts';
+import {
+	ATTRS_HTML,
+	ATTRS_MARK,
+	is_formatting,
+	OpenElements,
+	type Space
+} from './open-elements.ts';
 
-export { IMPLIED_CLOSERS, OpenElements, type Space } from './open-elements.ts';
+export {
+	ATTRS_HTML,
+	ATTRS_MARK,
+	IMPLIED_CLOSERS,
+	OpenElements,
+	type Space
+} from './open-elements.ts';
 
 /** One tag `tags()` found: where it starts and ends in the HTML, and its attributes (names as the
  *  browser keeps them: ASCII letters in lower case, the rest as written; a bare attribute's value
@@ -762,29 +774,43 @@ function space_code(s: Space): number {
 	return s === 'svg' ? 2 : 3;
 }
 
-/** Does the start tag `name` (lower case), whose name ends at `ne`, carry what makes it HTML to svg
- *  and math: a `font`'s `color`, `face` or `size`, an `annotation-xml`'s `encoding` of `text/html`
- *  or `application/xhtml+xml`? (`OpenElements.start`'s `html_attrs`.) */
-export function html_attrs(html: string, name: string, ne: number): boolean {
-	if (name === 'font') {
-		let yes = false;
+/** What the start tag `name` (lower case), whose name ends at `ne`, carries that changes how it is
+ *  read, as `OpenElements.start`'s `attrs` bits: {@link ATTRS_HTML} for a `font`'s `color`, `face`
+ *  or `size` or an `annotation-xml`'s `encoding` of `text/html` or `application/xhtml+xml`;
+ *  {@link ATTRS_MARK} for an `og-` attribute on a `body` or `html`, an `og-h` on a formatting element. */
+export function html_attrs(html: string, name: string, ne: number): number {
+	if (name === 'body' || name === 'html') {
+		let bits = 0;
 		read_attrs(html, ne, (ns, e) => {
-			yes =
-				name_is(html, ns, e, 'color') ||
-				name_is(html, ns, e, 'face') ||
-				name_is(html, ns, e, 'size');
-			return yes;
+			if (e - ns > 3 && name_is(html, ns, ns + 3, 'og-')) bits = ATTRS_MARK;
+			return bits !== 0;
 		});
-		return yes;
+		return bits;
 	}
-	if (name !== 'annotation-xml') return false;
-	let yes = false;
-	read_attrs(html, ne, (ns, e, vs, ve) => {
-		if (!name_is(html, ns, e, 'encoding')) return false;
-		yes = name_is(html, vs, ve, 'text/html') || name_is(html, vs, ve, 'application/xhtml+xml');
-		return true;
+	if (name === 'annotation-xml') {
+		let bits = 0;
+		read_attrs(html, ne, (ns, e, vs, ve) => {
+			if (!name_is(html, ns, e, 'encoding')) return false;
+			if (name_is(html, vs, ve, 'text/html') || name_is(html, vs, ve, 'application/xhtml+xml'))
+				bits = ATTRS_HTML;
+			return true;
+		});
+		return bits;
+	}
+	if (!is_formatting(name)) return 0;
+	let bits = 0;
+	read_attrs(html, ne, (ns, e) => {
+		if (name_is(html, ns, e, 'og-h')) bits |= ATTRS_MARK;
+		else if (
+			name === 'font' &&
+			(name_is(html, ns, e, 'color') ||
+				name_is(html, ns, e, 'face') ||
+				name_is(html, ns, e, 'size'))
+		)
+			bits |= ATTRS_HTML;
+		return false;
 	});
-	return yes;
+	return bits;
 }
 
 /**
@@ -873,7 +899,7 @@ export class MarkupCursor {
 							name,
 							html.charCodeAt(end - 2) === 47,
 							raw !== null,
-							(name === 'font' || name === 'annotation-xml') && html_attrs(html, name, ne)
+							html_attrs(html, name, ne)
 						)
 					);
 					if (raw !== null && code === 0) next = raw_close(html, end, raw);

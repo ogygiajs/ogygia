@@ -346,7 +346,8 @@ export function engine_read(html: string, names: readonly string[] = []): Engine
 				if (space === '' && el.localName in texts && texts[el.localName] === null)
 					texts[el.localName] = letters_of(el.innerHTML);
 				walk(el);
-				if (el instanceof HTMLTemplateElement) walk(el.content);
+				if (el.localName === 'template' && el.namespaceURI?.endsWith('/xhtml'))
+					walk((el as HTMLTemplateElement).content);
 			}
 		};
 		walk(doc);
