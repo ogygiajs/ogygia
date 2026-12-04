@@ -1,7 +1,9 @@
 import { afterEach, expect, test } from 'vitest';
 import type { RequestEvent } from '@sveltejs/kit';
 import { rewrite } from '../../src/index.ts';
-import { RESTORE_CALL, RESTORE_CALL_FULL, rewrite_pass, step_of } from '../../src/pass.ts';
+import { RESTORE_CALL_FULL, rewrite_pass, step_of } from '../../src/pass.ts';
+
+const SHORT_CALL_RE = /__og_restore\(document,1,\d+\)<\/script>$/;
 import { fake_scoped } from '../fixtures/fake-scoped-render.ts';
 import type { ElementRewrite } from '../../src/types.ts';
 
@@ -143,7 +145,7 @@ async function streamed(chunks: readonly (string | { raw: string })[]): Promise<
 		}
 		const out = await pass.document(c, { ...flags, head: first });
 		first = false;
-		if (out.html.endsWith(RESTORE_CALL)) calls.push('short');
+		if (SHORT_CALL_RE.test(out.html)) calls.push('short');
 		else if (out.html.endsWith(RESTORE_CALL_FULL)) calls.push('full');
 		// oxlint-disable-next-line typescript/no-deprecated -- the one way to hand a parser a streamed page chunk by chunk, scripts run where it stands
 		doc.write(out.html);

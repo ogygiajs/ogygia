@@ -4,6 +4,7 @@
 // server's tree goes at its first write once upgraded) — the `ogygia:restored` event each restored
 // host hears once the restore is done, and the sheets an `og-shadow` key may name.
 import { afterEach, expect, test, vi } from 'vitest';
+import { cdp, server } from 'vitest/browser';
 import { transformMarkup } from '../../src/reversible.ts';
 import { restore, restore_adopt } from '../../src/restore.ts';
 import { report_restores } from '../../src/restore-report.ts';
@@ -1363,3 +1364,47 @@ test('a handoff listener that writes into another replace root during the re-obs
 		document.removeEventListener('ogygia:handoff', paint_next);
 	}
 });
+
+test('the dev reporter’s wrapped restorer hands a later chunk’s host count on to the restorer', () => {
+	const g = window as {
+		__og_restore?: (root: ParentNode, lite?: number, count?: number) => number;
+	};
+	const before = g.__og_restore;
+	const run = vi.fn(() => 0);
+	g.__og_restore = run;
+	try {
+		report_restores();
+		g.__og_restore!(document, 1, 3);
+		expect(run).toHaveBeenCalledWith(document, 1, 3);
+	} finally {
+		g.__og_restore = before;
+	}
+});
+
+test.runIf(server.browser === 'chromium')(
+	'the page’s watch holds replace roots weakly: ones that left the page before their handoff are collected and do not pile up in it',
+	async () => {
+		const tags = Array.from({ length: 20 }, (_, i) => `demo-gc-${i}`);
+		let render = (h: string) => h;
+		for (const t of tags) {
+			const prev = render;
+			render = (h: string) => plan(t, ' og-handoff="replace"')(prev(h));
+		}
+		const s = await transformMarkup(doc(tags.map((t) => `<${t}> x </${t}>`).join('')), render, {
+			kind: 'document'
+		});
+		const body = s.html.slice(s.html.indexOf('<body>') + 6, s.html.lastIndexOf('</body>'));
+		document.head.insertAdjacentHTML('beforeend', SHEET);
+		const watch = () => (window as { __og_replace?: { live: WeakRef<Node>[] } }).__og_replace!;
+		for (let round = 0; round < 5; round++) {
+			document.body.innerHTML = body;
+			restore(document);
+			document.body.innerHTML = '';
+			await new Promise((r) => setTimeout(r, 0));
+			await cdp().send('HeapProfiler.collectGarbage');
+			await new Promise((r) => setTimeout(r, 0));
+		}
+		expect(watch().live.filter((ref) => ref.deref())).toEqual([]);
+		expect(watch().live.length).toBeLessThanOrEqual(2 * tags.length + 8);
+	}
+);
