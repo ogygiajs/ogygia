@@ -193,13 +193,14 @@ test('ten regions failing for good beside one that answers late send at most twe
 	expect(broken).toBeLessThanOrEqual(12);
 });
 
-test('ten regions on a server that fails every other request send at most twenty requests', async () => {
+test('ten regions on a server that fails every other request send at most twenty requests, and eight fill', async () => {
 	const sent = stub_server((n) => (n % 2 === 1 ? { status: 503 } : null));
 	vi.spyOn(console, 'warn').mockImplementation(() => {});
 	document.body.innerHTML = Array.from({ length: 10 }, (_, i) => hole(own(i, true))).join('');
 	bootDev();
 	await tick(4_000);
 	expect(sent.requests).toBeLessThanOrEqual(20);
+	expect(filled(), "two are given up once the page's own two tries failed").toBe(8);
 });
 
 test('a region that fails alone minutes after an outage still gets every try its policy gives', async () => {
