@@ -85,6 +85,24 @@ describe('a twoslash fence that carries markers', () => {
 		expect(warned()).toEqual([]);
 	}, 60_000);
 
+	it('a title or caption is no marker: the fence keeps its hovers, and only the title leaves the meta', async () => {
+		for (const meta of ['[app.ts] twoslash', 'title="app.ts" twoslash']) {
+			const { html } = await render_snippet(TWOSLASH, CODE, 'ts', meta, AT);
+			expect(html).toContain('twoslash-hover');
+			expect(html).toContain('data-file="app.ts"');
+		}
+		const { html } = await render_snippet(
+			TWOSLASH,
+			CODE,
+			'ts',
+			'[app.ts] caption="One line" twoslash',
+			AT
+		);
+		expect(html).toContain('twoslash-hover');
+		expect(html).toContain('One line');
+		expect(warned()).toEqual([]);
+	}, 60_000);
+
 	it.fails('https://github.com/pngwn/twinkleplop/issues/193: a twoslash fence keeps its hovers with its line highlight and its [!hl] annotation (when this passes, delete highlight.ts meta_markers and the plain render one_variant makes to find a `[!` annotation)', async () => {
 		const lined = await highlight(CODE, 'ts', TWOSLASH, '{2} twoslash');
 		expect(lined).toContain('twoslash-hover');

@@ -1,5 +1,5 @@
 import type { PreferenceSpec } from '@ogygia/core';
-import { fence_meta } from 'mdsvex/compile';
+import { fence_meta, type FenceMeta } from 'mdsvex/compile';
 
 /**
  * One code fence, as the pipeline sees it. `raw_meta` is the untouched infostring after the lang.
@@ -63,6 +63,10 @@ export function run_variants(
 	return null;
 }
 
+export function fence_meta_of(raw_meta: string): FenceMeta {
+	return fence_meta(`x ${raw_meta}`);
+}
+
 const BOOL_WORD: ReadonlyMap<string, boolean> = new Map([
 	['true', true],
 	['false', false]
@@ -78,7 +82,7 @@ const BOOL_WORD: ReadonlyMap<string, boolean> = new Map([
 export function infostring(): MetaParser {
 	return (fence) => {
 		if (!fence.raw_meta) return fence;
-		const read = fence_meta(`x ${fence.raw_meta}`);
+		const read = fence_meta_of(fence.raw_meta);
 		const meta = { ...fence.meta };
 		for (const [key, value] of read.props) {
 			meta[key] = value === true ? true : (BOOL_WORD.get(value) ?? value);

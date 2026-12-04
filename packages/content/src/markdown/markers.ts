@@ -3,11 +3,9 @@ import type { Fence, MetaParser } from './code.ts';
 
 type Overlays = NonNullable<NonNullable<HighlightOptions['render']>['overlays']>;
 
-/** The marker dialects a fence carries, under `meta.marks`, read where it is highlighted. */
-export type Marks = { diff?: true; inline?: { add: string; remove: string } };
+type Marks = { diff?: true; inline?: { add: string; remove: string } };
 
-/** A fence's code with its markers taken out, and the overlays that put their classes back. */
-export type Marked = { source: string; overlays: Overlays };
+type Marked = { source: string; overlays: Overlays };
 
 export type InlineMarkerOptions = {
 	/** Class(es) for the wrapping `<span>`s. Defaults style via `theme.css` (`og-mark-*`); pass your

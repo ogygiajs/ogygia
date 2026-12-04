@@ -1,6 +1,6 @@
 import type { PluginHighlightOptions } from 'mdsvex';
 import type { HighlightConfig, HighlightOptions, HtmlHighlighter } from 'mdsvex/highlight';
-import { fence_meta } from 'mdsvex/compile';
+import type { FenceMeta } from 'mdsvex/compile';
 import { flights, STALE } from '@ogygia/machine';
 import { attr, html, trustedHtml } from '@ogygia/core/plugin/utils';
 import { next_tag } from '@ogygia/core/internal/instruments';
@@ -14,7 +14,14 @@ import { OgygiaError, warn } from '../messages/build.ts';
 import { app_identity, cache_identity } from './cache-identity.ts';
 import { take_marks } from './markers.ts';
 import { escape_braces, SLOT_TAG } from './document.ts';
-import { default_pipeline, run_meta, run_variants, type CodePipeline, type Fence } from './code.ts';
+import {
+	default_pipeline,
+	fence_meta_of,
+	run_meta,
+	run_variants,
+	type CodePipeline,
+	type Fence
+} from './code.ts';
 import { HIGHLIGHT_KEYS, HIGHLIGHT_SETTING_KEYS, mdsvex_names, refuse_options } from './options.ts';
 
 const LEADING_LF = /^\n/;
@@ -256,8 +263,7 @@ export function configure_highlight(options: MarkdownHighlightOptions = {}): Res
 
 const identity = new WeakMap<ResolvedHighlight, string>();
 
-/** What tells one highlighter config's output from another's. */
-export function highlight_key(cfg: ResolvedHighlight): string {
+function highlight_key(cfg: ResolvedHighlight): string {
 	let key = identity.get(cfg);
 	if (key === undefined) {
 		key = `mdsvex|${cache_identity(cfg.highlight)}`;
@@ -269,7 +275,7 @@ export function highlight_key(cfg: ResolvedHighlight): string {
 /** The highlighter for a config, started once per config key. */
 export async function get_highlighter(cfg: ResolvedHighlight): Promise<MarkingHighlighter> {
 	const h = await highlighters.get({ key: highlight_key(cfg), cfg });
-	return h === STALE ? get_highlighter(cfg) : h;
+	return h === STALE ? start_highlighter(cfg) : h;
 }
 
 /** The config fingerprint that addresses a fence in the cache: everything that shapes output
@@ -370,10 +376,12 @@ function wrap(b: HighlightedBlock, wrapper: string | false): HighlightedBlock {
 	return { ...b, before: `<div class="${wrapper}">${b.before}`, after: `${b.after}</div>` };
 }
 
-type FenceMeta = ReturnType<typeof fence_meta>;
-
 const UNMARKED_PARTS: ReadonlySet<string> = new Set(['twoslash', 'eval', ':no-line-numbers']);
-const TITLE_PART_RE = /^(?:\[|title=|caption=|src=)/;
+const TITLE_STARTS: readonly string[] = ['[', 'title='];
+const UNMARKED_STARTS: readonly string[] = [...TITLE_STARTS, 'caption=', 'src='];
+
+const starts_with_one = (part: string, starts: readonly string[]): boolean =>
+	starts.some((s) => part.startsWith(s));
 
 function meta_markers(
 	cfg: ResolvedHighlight,
@@ -382,7 +390,8 @@ function meta_markers(
 ): string[] {
 	const keys = new Set(props.map(([k]) => k));
 	const found = parts.filter(
-		(p) => !UNMARKED_PARTS.has(p) && !TITLE_PART_RE.test(p) && !keys.has(p.split('=')[0]!)
+		(p) =>
+			!UNMARKED_PARTS.has(p) && !starts_with_one(p, UNMARKED_STARTS) && !keys.has(p.split('=')[0]!)
 	);
 	if (cfg.highlight.line_numbers && !parts.includes(':no-line-numbers')) found.push('line numbers');
 	return found;
@@ -401,10 +410,8 @@ function one_variant(
 	});
 	const block = (meta: string): HighlightedBlock | null =>
 		inner.marked(marked.source, fence.lang, meta, ctx, marked.overlays);
-	const read = fence_meta(`x ${fence.raw_meta}`);
-	const parts = titled
-		? read.parts.filter((p) => !(p.startsWith('[') || p.startsWith('title=')))
-		: read.parts;
+	const read = fence_meta_of(fence.raw_meta);
+	const parts = titled ? read.parts.filter((p) => !starts_with_one(p, TITLE_STARTS)) : read.parts;
 	const meta = titled ? parts.join(' ') : fence.raw_meta;
 	if (!parts.includes('twoslash')) return block(meta);
 	const plain_meta = parts.filter((p) => p !== 'twoslash').join(' ');
@@ -447,7 +454,8 @@ function render_fence(
 	const claimed = pipe.variants.length ? run_variants(pipe.variants, fence) : null;
 	if (!claimed || claimed.variants.length < 2) {
 		const b = one_variant(inner, cfg, fence, file !== null, ctx);
-		if (b === null || b.attributes === null) return b === null ? null : wrap(b, cfg.wrapperClass);
+		if (b === null) return null;
+		if (b.attributes === null) return wrap(b, cfg.wrapperClass);
 		const own = escape_braces(
 			`${String(attr('data-lang', lang || null))}${String(attr('id', id))}${String(attr('data-file', file))}`
 		);
