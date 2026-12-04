@@ -343,8 +343,13 @@ export function formal_modules(): Record<string, string> {
 	return read_modules([join(FORMAL, 'promises'), join(FORMAL, 'designs'), MACHINES_DIR]);
 }
 
+/** A line at the start of which a module-level unit starts that is no definition. */
+const MODULE_LEVEL =
+	/^(?:====|-{4}|(?:VARIABLES?|CONSTANTS?|EXTENDS|ASSUME|ASSUMPTION|AXIOM|INSTANCE|THEOREM|LEMMA|RECURSIVE)\b)/;
+
 /** The top-level definitions of a module's text, by name: each one's body (its parameters too, as
- *  written), up to the next definition, a comment line, or the module's end. */
+ *  written), up to the next definition at the start of a line, the next module-level unit, or the
+ *  module's end. A body's lines may start anywhere, at the start of a line too. */
 function definitions(text: string): Map<string, string> {
 	const defs = new Map<string, string>();
 	let name: string | null = null;
@@ -353,12 +358,12 @@ function definitions(text: string): Map<string, string> {
 		if (name !== null) defs.set(name, body.join('\n'));
 	};
 	for (const line of text.split('\n')) {
-		const head = /^([A-Za-z_]\w*)\s*(?:\([^)]*\)|\[[^\]]*\])?\s*==(.*)$/.exec(line);
+		const head = /^(?:LOCAL\s+)?([A-Za-z_]\w*)\s*(?:\([^)]*\)|\[[^\]]*\])?\s*==(.*)$/.exec(line);
 		if (head !== null) {
 			done();
 			name = head[1]!;
 			body = [head[2]!];
-		} else if (/^(?:\\\*|====|-{4})/.test(line) || /^[A-Z]+\b/.test(line)) {
+		} else if (MODULE_LEVEL.test(line)) {
 			done();
 			name = null;
 		} else if (name !== null) body.push(line);
