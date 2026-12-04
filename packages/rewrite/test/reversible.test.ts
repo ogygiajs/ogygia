@@ -433,6 +433,27 @@ describe('settle on a long text that spells og-shadow', () => {
 	});
 });
 
+describe('a render whose end tag closes the HTML element an svg sits in', () => {
+	it('restored_ids reads no mark inside the style or script after it, as the browser reads none', () => {
+		expect(
+			restored_ids('<x-a og-h="1"><svg></x-a><style><x-z og-h="0" og-shadow="k"></style>')
+		).toEqual(new Set([1]));
+		expect(restored_ids(`<div><svg></div><script>var s="<x-z og-h='7'>"</script>`)).toEqual(
+			new Set()
+		);
+	});
+
+	it('settle leaves the style after it byte for byte', () => {
+		const marked = mark('<x-card><i>a</i></x-card>', 'region', false)!;
+		const style = '<style><x-z og-u="5" og-c="0.0"></style>';
+		const out = settle(
+			`<x-card og-h="0" og-shadow="k"><div><svg></div>${style}</x-card>`,
+			marked.record
+		);
+		expect(out.html).toContain(style);
+	});
+});
+
 describe('localize_marks', () => {
 	it('gives back the same string when the marks already count from 0', () => {
 		const block = '<demo-card og-h="0"><!--og-c 0.0 t--> a </demo-card>';

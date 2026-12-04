@@ -150,6 +150,36 @@ it('inside svg or math, CDATA is text and style, title and script hold markup; H
 		cuts_like_the_browser(html);
 });
 
+it('an end tag that closes an HTML element below svg or math closes them too, and one the browser ignores leaves them open', () => {
+	for (const html of [
+		'<div><svg></div><style><x-z og-h="0" og-shadow="k"></style>',
+		'<x-a><svg></x-a><style><b></style>',
+		'<div><svg></div><script>var s="<b>"</script>',
+		'<x-a><math><mi></x-a><style><b></style>',
+		'<svg></x-a><style><b></style></svg>',
+		'<x-a><div><svg></x-a><style><b></style>',
+		'<p><svg></p><style><b></style>',
+		'<ul><li><svg></li><style><b></style>',
+		'<b><svg></b><style><i></style>',
+		'<h1><svg></h2><style><b></style>'
+	])
+		cuts_like_the_browser(html);
+});
+
+it('a <font> with color, face or size breaks out of svg, and an annotation-xml of HTML holds HTML', () => {
+	for (const html of [
+		'<svg><font color=r><style><x-z og-h="0" og-shadow="k"></style></svg>',
+		'<svg><font FACE="a"><style><b></style></svg>',
+		'<svg><font><style><b></style></svg>',
+		'<svg><font size><style><b></style></svg>',
+		'<math><annotation-xml encoding="text/html"><title><x-z og-h="0" og-shadow="k"></title>',
+		'<math><annotation-xml encoding="Application/XHTML+XML"><style><b></style>',
+		'<math><annotation-xml encoding="text/xml"><title><b></title>',
+		'<math><annotation-xml><title><b></title>'
+	])
+		cuts_like_the_browser(html);
+});
+
 it('a raw-text element read again at the start of the next chunk (its carry) leaves the svg it sits in as reading it once does', () => {
 	const foreign = new ForeignStack();
 	for (const at = new MarkupCursor('<svg><foreignObject><script>x', foreign); at.next(););

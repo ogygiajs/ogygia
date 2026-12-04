@@ -7,6 +7,7 @@ import type { RequestEvent } from '@sveltejs/kit';
 import { bench } from '@bench/heisenbench/bench';
 import { mark, mark_with, settle } from '../src/reversible.ts';
 import { matcher, scan, scan_state } from '../src/scan.ts';
+import { hold_out, holds } from '../src/hold.ts';
 import { rewrite_pass, step_of } from '../src/pass.ts';
 import type { ElementRewrite, RewriteElement } from '../src/types.ts';
 import { fake_scoped } from '../test/fixtures/fake-scoped-render.ts';
@@ -302,6 +303,29 @@ bench(
 	'rewrite settle: an element whose text spells og-shadow over and over (steps grow with the text, never with its square)',
 	({ html, record }) => settle(html, record).html.length,
 	{ setup: () => spelled(1), scale: (_ctx, k) => spelled(k) }
+);
+
+const UNMATCHED = 40;
+const svg_left_open = (n: number) =>
+	`<x-card><svg>${'<g>'.repeat(n)}${'</x>'.repeat(n)}</svg></x-card>`;
+const spans_left_open = (n: number) => `<x-card>${'<span>'.repeat(n)}${'</q>'.repeat(n)}</x-card>`;
+
+bench(
+	'rewrite scan, adversarial: an svg of nested groups, then as many end tags that close nothing (linear)',
+	({ html }) => scan(html, X, scan_state(true), false, true).spans.length,
+	{
+		setup: () => ({ html: svg_left_open(UNMATCHED) }),
+		scale: (_ctx, k) => ({ html: svg_left_open(UNMATCHED * k) })
+	}
+);
+
+bench(
+	'rewrite hold, adversarial: nested spans, then as many end tags that close nothing (linear)',
+	({ html }) => (hold_out(html, holds('x-panel'), null) === null ? 0 : 1),
+	{
+		setup: () => ({ html: spans_left_open(UNMATCHED) }),
+		scale: (_ctx, k) => ({ html: spans_left_open(UNMATCHED * k) })
+	}
 );
 
 function scoped_sheets(els: readonly RewriteElement[]) {

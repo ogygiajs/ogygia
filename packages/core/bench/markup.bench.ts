@@ -188,6 +188,23 @@ bench(
 	}
 );
 
+const UNMATCHED = 40;
+const svg_left_open = (n: number) =>
+	`<x-card><svg>${'<g>'.repeat(n)}${'</x>'.repeat(n)}</svg></x-card>`;
+
+bench(
+	'MarkupCursor, adversarial: an svg of nested groups, then as many end tags that close nothing (linear)',
+	({ html }) => {
+		let n = 0;
+		for (const at = new MarkupCursor(html); at.next();) if (at.space !== false) n++;
+		return n;
+	},
+	{
+		setup: () => ({ html: svg_left_open(UNMATCHED) }),
+		scale: (_ctx, k) => ({ html: svg_left_open(UNMATCHED * k) })
+	}
+);
+
 // (the profiler's per-island read of what hydration changed: attributes only, or more)
 bench(
 	'attr_changes: two renders of a document that differ in one attribute per region',
