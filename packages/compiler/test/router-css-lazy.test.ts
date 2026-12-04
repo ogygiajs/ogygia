@@ -66,11 +66,17 @@ function app() {
 	write('src/routes/+page.svelte', '<h1>page</h1>\n');
 	write(
 		'src/lib/Home.svelte',
-		'<p class="home">home</p>\n<style>.home { color: olive; }</style>\n'
+		dedent`
+			<p class="home">home</p>
+			<style>.home { color: olive; }</style>
+		`
 	);
 	write(
 		'src/lib/Admin.svelte',
-		'<p class="admin">admin</p>\n<style>.admin { color: teal; }</style>\n'
+		dedent`
+			<p class="admin">admin</p>
+			<style>.admin { color: teal; }</style>
+		`
 	);
 	write(
 		'src/lib/pages.ts',
@@ -98,4 +104,37 @@ test("dev: a router page a page module imports lazily has its CSS in the router 
 		admin: true
 	});
 	expect(code).not.toMatch(/\bimport\s*\(?\s*["'][^"']*Admin\.svelte/);
+});
+
+test('build: the registry never imports the page a router module imports with import(); that import registers its CSS key as it loads', async () => {
+	app();
+	const compiler = compiler_for('build');
+	compiler.prescan();
+	compiler.start_leg('ssr', true);
+	compiler.start_leg('client', false);
+	const registry = await emit(compiler);
+	expect(registry).toContain('Home.svelte');
+	expect(registry).not.toContain('Admin.svelte');
+	expect(registry).toContain('register_router_css_keys(');
+	const pages = path.join(root, 'src/lib/pages.ts');
+	const out = await compiler.transform_module(
+		dedent`
+			import Home from './Home.svelte';
+			const { default: Admin } = await import('./Admin.svelte');
+		`,
+		pages,
+		{ leg: compiler.leg({ name: 'ssr', server: true }), emitFile: () => 'ref' }
+	);
+	expect(out?.code).toContain(
+		`await __og_lazy_rcss(import('./Admin.svelte'), "rcss:src/lib/Admin.svelte")`
+	);
+	expect(out?.code).toContain(
+		`import { lazy_router_css as __og_lazy_rcss } from 'ogygia/internal/register';`
+	);
+	const client = await compiler.transform_module(
+		`const { default: Admin } = await import('./Admin.svelte');\n`,
+		pages,
+		{ leg: compiler.leg({ name: 'client', server: false }), emitFile: () => 'ref' }
+	);
+	expect(client?.code ?? '').not.toContain('__og_lazy_rcss');
 });

@@ -6453,7 +6453,7 @@
 			"reason": "the virtual modules a dev change moved, read off the build's virtual table (not replayable), linear in them; dev-scan-facts.test.ts runs it"
 		},
 		{
-			"id": "packages/compiler/src/driver.ts > Compiler > router_css_roots > router_css_roots:3~858a4d",
+			"id": "packages/compiler/src/driver.ts > Compiler > router_css_roots > router_css_roots:4~858a4d",
 			"reason": "the query that reads the router CSS roots from the session's queries db (not replayable), linear in the roots"
 		},
 		{

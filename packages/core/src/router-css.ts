@@ -64,6 +64,26 @@ export function register_router_css(component: unknown, entries: () => RouterCss
 	}
 }
 
+/** The build's stylesheet entries by router CSS key, for the pages a router module imports lazily
+ *  (`lazy_router_css`). Set by the generated `ogygia:server/router-css` in a build. */
+let key_entries: ((key: string) => RouterCssEntry[]) | null = null;
+
+/** Called by the generated `ogygia:server/router-css` when the app has lazily imported router pages. */
+export function register_router_css_keys(entries: (key: string) => RouterCssEntry[]): void {
+	any_registered = true;
+	key_entries = entries;
+}
+
+/** A router page module's `import()` of a page, as the build rewrites it: the page registers its CSS
+ *  under `key` when it loads, so the router start never loads it. */
+export function lazy_router_css<T>(loading: Promise<T>, key: string): Promise<T> {
+	return loading.then((mod) => {
+		const component = (mod as { default?: unknown } | null)?.default;
+		register_router_css(component, () => key_entries?.(key) ?? []);
+		return mod;
+	});
+}
+
 /** Dev-mode registration: `abs posix source path → entries`, no component identity needed. */
 export function register_router_css_paths(map: Record<string, RouterCssEntry[]>): void {
 	any_registered = true;

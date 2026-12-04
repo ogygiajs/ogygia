@@ -71,7 +71,7 @@ export interface ModuleRecord {
 			entries: ReadonlyArray<{ moduleRequest: (Span & { value: string }) | null; isType: boolean }>;
 		}
 	>;
-	readonly dynamicImports: ReadonlyArray<{ moduleRequest: Span }>;
+	readonly dynamicImports: ReadonlyArray<Span & { moduleRequest: Span }>;
 }
 
 /** A script's parse as {@link module_record} hands it: the import record, and the program, which

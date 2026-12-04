@@ -145,7 +145,7 @@ import {
 	read_server_handoff,
 	skipped_islands_report
 } from '../link/emit-gate.ts';
-import { router_css_key } from '../link/router-css.ts';
+import { router_css_files, router_css_key } from '../link/router-css.ts';
 import { Program, strip_id } from '../program.ts';
 import { Compiler } from '../driver.ts';
 import { compiler_of, configured, new_session, resolve } from './session.ts';
@@ -759,7 +759,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 					});
 					if (skipped.length && isMainThread) console.log(skipped_islands_report(skipped));
 					const tree_css = tree_css_walk(this);
-					for (const abs of compiler.router_css_roots()) {
+					for (const abs of router_css_files(compiler.router_css_roots())) {
 						const source = await tree_css(abs);
 						if (source)
 							leg.router_css_refs.set(
