@@ -771,6 +771,18 @@ describe('search — projection', () => {
 		expect(strip_prose('<!-- a <b>note</b> --> kept')).toBe('kept');
 	});
 
+	it('strip_prose keeps an inline svg’s title and CDATA words, and drops its style and script text and a CDATA in an <mo> (a comment there)', () => {
+		expect(
+			strip_prose(
+				'<svg><title>Sales chart</title><style>.a{fill:red}</style><script>go()</script><text><![CDATA[Q1 up]]></text></svg> after'
+			)
+		).toBe('Sales chart Q1 up after');
+		expect(strip_prose('<math><mi>x</mi><mrow><![CDATA[=]]></mrow><mn>2</mn></math>')).toBe(
+			'x = 2'
+		);
+		expect(strip_prose('<math><mo><![CDATA[=]]></mo></math>')).toBe('');
+	});
+
 	it('split_sections chunks by heading, aligned to collected headings', () => {
 		const source = dedent`
 				# Install

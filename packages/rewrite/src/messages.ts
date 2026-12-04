@@ -83,8 +83,24 @@ export const REWRITE_WARNINGS = {
 			one still failed, so it went out as ogygia rendered it and renders in the browser. The rest
 			of the page is not affected. Said once per response and element name, in every build.
 
+			Or a \`match\`, \`hold\` or \`holdContent\` test threw on an element: the matched element it
+			was asked about (with what is inside it) goes out as ogygia rendered it, and the error says
+			which test threw on which element.
+
+			Or the html does not close the way the browser closes it: an open element keeps the end tag
+			from closing (the error names it, as in \`an open <p> keeps </x-card> from closing it\`; close
+			that element first), or markup at or before it is one the browser may build differently
+			from ogygia's reading (a \`</b>\` for a \`<b>\` the browser opened again after \`</p>\`, a
+			\`</b>\` that carries an element out past a \`<div>\`, an \`<a>\` inside an \`<a>\`, a
+			\`<table>\` inside a table, CDATA with a \`<\` inside a \`foreignObject\`, an end tag only a
+			\`<search>\` keeps from closing, a \`<selectedcontent>\`). From that point on ogygia does not
+			guess where an element, an svg, a math element or a \`<style>\` ends: it leaves each matched
+			element after it as ogygia rendered it, and the error names the construct and quotes the
+			markup just before it. Write that markup as plain nesting (close the \`<b>\` before the
+			\`</p>\`).
+
 			Make \`render\` return one result per element it was given, in order, each one HTML that
-			closes what it opens.
+			closes what it opens, and make each test return a boolean for any name.
 		`
 	},
 	rewrite_marks_lost: {
@@ -119,6 +135,37 @@ export const REWRITE_WARNINGS = {
 			slot for one), and leave its \`og-i\` as it is. Keep each holding element exactly once,
 			with its \`og-hc\` and an end tag. \`og-hc\` is ogygia's: neither the page nor the render
 			may write one.
+		`
+	},
+	rewrite_held_unclosed: {
+		text: (a: { name: string; error: string }): string =>
+			`<${a.name}> holds an element that never closes: ${a.error}. It went out as ogygia rendered it.`,
+		details: (): string => prose`
+			A rewrite with \`hold\` or \`holdContent\` takes each held element out of a matched one, up
+			to that element's own end tag, so \`render\` never sees it. This held element has none
+			before the matched element ends: an end tag the page left out (\`<p>a<p>b\`, where the
+			browser closes the first \`<p>\` at the second), or a tag closed on itself in HTML
+			(\`<x-panel/>\`, which the browser keeps open). What it holds has no end to cut at, so the
+			matched element is not rendered: it went out as ogygia rendered it, and renders in the
+			browser. Said once per response and element name, in every build.
+
+			Write the end tag of every element a rewrite holds (\`<x-panel></x-panel>\`).
+		`
+	},
+	rewrite_host_unplanned: {
+		text: (a: { name: string; error: string }): string =>
+			`<${a.name}> gets no plan, so ogygia will not restore it: ${a.error}.`,
+		details: (): string => prose`
+			A transform reshapes each custom element it renders, and ogygia puts back the children and
+			attributes Svelte rendered, in the browser, by a plan it writes beside the element. Where the
+			browser may build an element's children apart from how the markup reads (content it moves
+			out of a table, a formatting element it opens again, an end tag that closes nothing), the
+			plan could put back what the browser never kept, so the element gets none. It stays as the
+			transform rendered it, and Svelte's hydration of it may not match. Said once per response and
+			element name, in every build.
+
+			Write markup the browser builds as it reads: close each element with its own end tag, and
+			keep content out of a table except in its cells and caption.
 		`
 	},
 	rewrite_element_split: {

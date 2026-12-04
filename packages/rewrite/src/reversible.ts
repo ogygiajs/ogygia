@@ -22,18 +22,22 @@
  * The browser half (./restore.ts) attaches each planned host's shadow root, moves the rendered
  * tree into it, and puts Svelte's children back — before anything snapshots or hydrates.
  *
- * Pure string work over one tokenizer pass each (indexOf-driven, no regex, no DOM): it runs on every
- * response of an app that configures a transform.
+ * Pure string work over one tokenizer pass each (indexOf-driven, no DOM, no regex on a tag without
+ * a mark): it runs on every response of an app that configures a transform.
  */
 import { escapeAttr as escape_amp_quot } from '@ogygia/core/plugin/utils';
 // (both realms load this module, the browser in tests: the browser realm's entry, which the build
 // writes out as the two literals)
 import {
+	html_attrs,
+	IMPLIED_CLOSERS,
+	is_formatting,
 	MarkupCursor,
-	next_any_tag,
 	OG_BAKED,
 	OG_HEAD,
-	visit_attrs
+	OpenElements,
+	visit_attrs,
+	type Space
 } from '@ogygia/core/internal/instruments';
 
 // ─── tokenizer ─────────────────────────────────────────────────────────────────────────────────────
@@ -68,6 +72,50 @@ export const VOID: ReadonlySet<string> = new Set([
 function is_space(c: number): boolean {
 	return c === 32 || c === 9 || c === 10 || c === 12 || c === 13;
 }
+/** One cut of a start tag: `[from, to)` goes, `text` takes its place. */
+export interface AttrCut {
+	from: number;
+	to: number;
+	text: string;
+}
+
+function keep_apart(html: string, name_end: number, from: number, to: number): string {
+	const before = from > name_end ? html.charCodeAt(from - 1) : -1;
+	const next = html.charCodeAt(to);
+	const apart =
+		to >= html.length ||
+		is_space(next) ||
+		next === 62 ||
+		before === 34 ||
+		before === 39 ||
+		before === 47 ||
+		(next === 47 && before === -1);
+	return apart ? '' : ' ';
+}
+
+/** The cuts that take the attributes at `spans` (`[start, end)` each, in source order) out of the
+ *  start tag whose name ends at `name_end`: each with the whitespace before it (spans next to each
+ *  other cut as one), and {@link keep_apart}'s space in its place. */
+export function attr_cuts(
+	html: string,
+	name_end: number,
+	spans: readonly { start: number; end: number }[]
+): AttrCut[] {
+	const cuts: AttrCut[] = [];
+	let at = name_end;
+	for (const s of spans) {
+		if (s.start < at) continue;
+		let from = s.start;
+		while (from > at && is_space(html.charCodeAt(from - 1))) from--;
+		const last = cuts[cuts.length - 1];
+		if (last !== undefined && from === at) last.to = s.end;
+		else cuts.push({ from, to: s.end, text: '' });
+		at = s.end;
+	}
+	for (const c of cuts) c.text = keep_apart(html, name_end, c.from, c.to);
+	return cuts;
+}
+
 function is_alpha(c: number): boolean {
 	return (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
 }
@@ -124,9 +172,21 @@ class Lexer {
 	self = false;
 	readonly #html: string;
 	readonly #at: MarkupCursor;
-	constructor(html: string) {
+	constructor(html: string, open: OpenElements | null = null) {
 		this.#html = html;
-		this.#at = new MarkupCursor(html);
+		this.#at = new MarkupCursor(html, open);
+	}
+	get space(): Space {
+		return this.#at.space;
+	}
+	get open(): OpenElements {
+		return this.#at.open;
+	}
+	get contested(): boolean {
+		return this.#at.contested;
+	}
+	get unclosed(): boolean {
+		return this.#at.unclosed;
 	}
 	next(): boolean {
 		const at = this.#at;
@@ -140,13 +200,13 @@ class Lexer {
 				break;
 			case 1:
 				this.t = 'start';
-				this.name = tag_name(html, at.start + 1, at.ne);
+				this.name = at.name;
 				this.name_end = at.ne;
 				this.self = html.charCodeAt(at.end - 2) === 47;
 				break;
 			case 2:
 				this.t = 'end';
-				this.name = tag_name(html, at.start + 2, at.ne);
+				this.name = at.name;
 				break;
 			default:
 				this.t = html.startsWith('<!--', at.start) ? 'comment' : 'other';
@@ -154,8 +214,6 @@ class Lexer {
 		return true;
 	}
 }
-
-// ─── attributes (no regex: this runs on every start tag of every response) ─────────────────────────
 
 interface Attr {
 	name: string;
@@ -170,6 +228,7 @@ const NO_ATTRS: readonly Attr[] = Object.freeze([]) as readonly Attr[];
 /** (nothing to remove from a tag without ogygia's marks; only a tag with marks ever adds to its set) */
 // static: the empty set, shared and never written
 const NO_REMOVE = new Set<string>();
+const OG_C: ReadonlySet<string> = new Set(['og-c']);
 
 /** The attributes of the start tag whose name ends at `from`, read by core's tag walk as the browser
  *  reads them, in source order (repeats included: a remover drops every copy). */
@@ -246,68 +305,7 @@ function replace_all(s: string, from: string, to: string): string {
 	return s.indexOf(from) === -1 ? s : s.replaceAll(from, to);
 }
 
-// ─── the open-element stack, with the parser's implied closes ──────────────────────────────────────
-
-const P_CLOSERS: ReadonlySet<string> = new Set([
-	'address',
-	'article',
-	'aside',
-	'blockquote',
-	'center',
-	'details',
-	'dialog',
-	'dir',
-	'div',
-	'dl',
-	'fieldset',
-	'figcaption',
-	'figure',
-	'footer',
-	'form',
-	'header',
-	'hgroup',
-	'main',
-	'menu',
-	'nav',
-	'ol',
-	'p',
-	'search',
-	'section',
-	'summary',
-	'ul',
-	'h1',
-	'h2',
-	'h3',
-	'h4',
-	'h5',
-	'h6',
-	'pre',
-	'listing',
-	'table',
-	'hr',
-	'xmp',
-	'li',
-	'dd',
-	'dt',
-	'plaintext'
-]);
-const HEADINGS: ReadonlySet<string> = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
-const SCOPE: ReadonlySet<string> = new Set([
-	'applet',
-	'caption',
-	'html',
-	'table',
-	'td',
-	'th',
-	'marquee',
-	'object',
-	'template',
-	'foreignobject',
-	'desc'
-]);
-
 interface Frame {
-	name: string;
 	/** a custom element's id (K), or -1 */
 	host: number;
 	/** index of the next child of this element (for a host: the tag counter) */
@@ -320,149 +318,24 @@ interface Frame {
 	introduced: boolean;
 	/** settle: a stand-in's real tag */
 	as?: string;
-	/** inside svg / math */
-	foreign: boolean;
 	/** the region kind this element opened (an `<ogygia-region>`) */
 	region?: 'island' | 'lake' | 'hole';
 }
 
-/** The open-element stack, with a count of the open elements the parser's implied closes ask about:
- *  a start tag checks "is a `<p>` (an `<a>`, a `<li>` …) open?" — almost always no, answered by a
- *  count instead of a walk of the stack on every tag. Mutate it only through `push` / `cut`. */
-type Stack<F extends { name: string } = Frame> = F[] & {
-	/** per frame, the tracked name's slot (-1: untracked) — kept beside the frames, small integers */
-	slots?: number[];
-	/** per tracked name, how many are open */
-	open?: number[];
-};
-const TRACKED: ReadonlyMap<string, number> = new Map(
-	['a', 'nobr', 'button', 'form', 'li', 'dd', 'dt', 'p', 'td', 'th', 'tr'].map((n, i) => [n, i])
-);
-/** Every tag `implied_close` acts on: the only tags settle ever writes as a stand-in, and the only
- *  ones the restorer swaps one back to (./restore.ts keeps its own copy; a test holds them equal). */
-export const STAND_IN_TAGS: ReadonlySet<string> = new Set([
-	...TRACKED.keys(),
-	...P_CLOSERS,
-	'option',
-	'optgroup'
-]);
+/** Every tag the parser may close an open element for, or ignore: the only tags settle ever writes
+ *  as a stand-in, and the only ones the restorer swaps one back to (./restore.ts keeps its own copy;
+ *  a test holds them equal). */
+export const STAND_IN_TAGS: ReadonlySet<string> = IMPLIED_CLOSERS;
 
-function push<F extends { name: string }>(stack: Stack<F>, f: F): void {
-	const slot = TRACKED.get(f.name) ?? -1;
-	(stack.slots ??= []).push(slot);
-	if (slot !== -1) (stack.open ??= Array.from({ length: TRACKED.size }, () => 0))[slot]++;
-	stack.push(f);
+/** `list` cut to its first `k` entries: a reader's per-element frames following `OpenElements.cut`
+ *  (one pop per element closed; a tag that closes nothing costs nothing). */
+export function drop_to(list: unknown[], k: number): void {
+	while (list.length > k) list.pop();
 }
 
-/** Close the elements from `k` up. */
-function cut<F extends { name: string }>(stack: Stack<F>, k: number): void {
-	const slots = stack.slots;
-	if (slots) {
-		const open = stack.open;
-		if (open) for (let j = slots.length - 1; j >= k; j--) if (slots[j] !== -1) open[slots[j]]--;
-		slots.length = k;
-	}
-	stack.length = k;
-}
-
-/** The index of the open `name` in scope, or -1. (A stand-in `<og-as tag="a">` is not an `<a>` to
- *  the parser: the element's own name is what counts.) */
-function in_scope(
-	stack: Stack<{ name: string }>,
-	name: string,
-	extra?: ReadonlySet<string>
-): number {
-	const slot = TRACKED.get(name);
-	if (slot === undefined || !stack.open?.[slot]) return -1;
-	for (let k = stack.length - 1; k >= 0; k--) {
-		const f = stack[k];
-		if (f.name === name) return k;
-		if (SCOPE.has(f.name) || extra?.has(f.name)) return -1;
-	}
-	return -1;
-}
-const BUTTON_SCOPE: ReadonlySet<string> = new Set(['button']);
-const LIST_SCOPE: ReadonlySet<string> = new Set(['ol', 'ul']);
-/** `implied_close`: the parser ignores this start tag (a form in a form) */
 const DROP = -2;
 
-/** What the parser does to the stack BEFORE inserting start tag `name`: the index of the element it
- *  would close (and everything above it), -1 for nothing, or `DROP` (it ignores the tag). A number,
- *  never an object: this runs on every start tag. */
-function implied_close(stack: Stack<{ name: string }>, name: string): number {
-	if (name === 'a' || name === 'nobr' || name === 'button') return in_scope(stack, name);
-	if (name === 'form') return in_scope(stack, 'form') === -1 ? -1 : DROP;
-	if (name === 'li') {
-		const li = in_scope(stack, 'li', LIST_SCOPE);
-		if (li !== -1) return li;
-	}
-	if (name === 'dd' || name === 'dt') {
-		const k = Math.max(in_scope(stack, 'dd'), in_scope(stack, 'dt'));
-		if (k !== -1) return k;
-	}
-	if (P_CLOSERS.has(name)) {
-		const p = in_scope(stack, 'p', BUTTON_SCOPE);
-		if (p !== -1) return p;
-		if (HEADINGS.has(name)) {
-			const top = stack[stack.length - 1];
-			if (top && HEADINGS.has(top.name)) return stack.length - 1;
-		}
-	}
-	if (name === 'option' || name === 'optgroup') {
-		const top = stack[stack.length - 1];
-		if (top && top.name === 'option') return stack.length - 1;
-	}
-	if (name === 'td' || name === 'th') {
-		const k = Math.max(in_scope(stack, 'td'), in_scope(stack, 'th'));
-		if (k !== -1) return k;
-	}
-	if (name === 'tr') {
-		const k = in_scope(stack, 'tr');
-		if (k !== -1) return k;
-	}
-	return -1;
-}
-
-/** The page's open elements around a matched element, as the parser keeps them: what
- *  {@link settle} needs (its `context`) to know a render's tag the page would restructure. */
-export type PageTags = Stack<{ name: string; shadow?: true }>;
-
-/** A start tag of the page, its name ending at `name_end`: the parser's implied closes, then the
- *  element opened (a `<template shadowrootmode>` marked `shadow`: a declarative shadow root). */
-export function page_open(
-	tags: PageTags,
-	html: string,
-	name: string,
-	name_end: number,
-	self: boolean
-): void {
-	const close = implied_close(tags, name);
-	if (close === DROP) return;
-	if (close !== -1) cut(tags, close);
-	if (VOID.has(name) || self) return;
-	if (name === 'template')
-		for (const a of parse_attrs(html, name_end))
-			if (a.name === 'shadowrootmode') return push(tags, { name, shadow: true });
-	push(tags, { name });
-}
-
-/** An end tag of the page. */
-export function page_close(tags: PageTags, name: string): void {
-	pop_to(tags, name);
-}
-
-/** An end tag: close up to the innermost element of that name (a stand-in answers to its real tag,
- *  whose end tag the settle pass rewrites). */
-function pop_to(stack: Stack<{ name: string; as?: string }>, name: string): void {
-	for (let k = stack.length - 1; k >= 0; k--) {
-		if ((stack[k].as ?? stack[k].name) === name) {
-			cut(stack, k);
-			return;
-		}
-	}
-}
-
-function is_custom(name: string, foreign: boolean): boolean {
+function is_custom(name: string, foreign: Space): boolean {
 	if (foreign || name.indexOf('-') === -1 || !is_alpha(name.charCodeAt(0))) return false;
 	return !name.startsWith('ogygia-') && !name.startsWith('og-');
 }
@@ -536,6 +409,8 @@ export interface MarkRecord {
 	kind: TransformKind;
 	source: string;
 	hosts: Map<number, HostRecord>;
+	/** each host left without the plan it would have had */
+	lost: readonly LostPlan[];
 }
 
 const attr_map = (attrs: Attr[]): Record<string, string> => {
@@ -557,21 +432,57 @@ const attr_map = (attrs: Attr[]): Record<string, string> => {
  * fallback twice, and its tabs kept a second copy of a document listener). A first pass, so the
  * marking pass knows a host's plan before it reaches the host's children.
  */
-function plan_hosts(html: string, o: MarkOptions): boolean[] {
+function plan_hosts(html: string, o: MarkOptions): Plans {
 	const kind: TransformKind = o.doc ? 'document' : 'region';
 	const csr = o.csr;
 	const planned: boolean[] = [];
-	const stack: Stack<{ name: string; host: number; owned: boolean; foreign: boolean }> = [];
+	const names: string[] = [];
+	const unsure = new Map<number, string>();
+	const doubt = (k: number, why: string): void => {
+		if (!unsure.has(k)) unsure.set(k, why);
+	};
+	let doubts = 0;
+	let doubting = false;
+	const context = o.context ?? [];
+	const stack: { host: number; owned: boolean; name: string; under: number; done: boolean }[] =
+		context.map((name) => ({ host: -1, owned: o.owned, name, under: -1, done: false }));
+	const lose = (frames: typeof stack, from: number, end: boolean, own: boolean): void => {
+		for (let j = from; j < frames.length; j++) {
+			const f = frames[j];
+			if (f.done) continue;
+			const formatting = is_formatting(f.name);
+			if (own && j === from && (j === frames.length - 1 || !formatting)) continue;
+			if (f.host !== -1) doubt(f.host, 'something other than its own end tag closes it');
+			else if (formatting) {
+				for (let i = 0; i < j; i++)
+					if (frames[i].host !== -1)
+						doubt(
+							frames[i].host,
+							`a <${f.name}> in it closes early, and the browser may open it again with what follows`
+						);
+			} else if (f.under !== -1 && end)
+				doubt(f.under, `something other than its own end tag closes the <${f.name}> in it`);
+		}
+	};
 	let in_body = kind !== 'document';
-	for (const tok = new Lexer(html); tok.next();) {
+	for (const tok = new Lexer(html, new OpenElements(context, o.form)); tok.next();) {
+		if (tok.contested) break;
+		const open = tok.open;
+		doubting = open.doubt !== -1;
+		if (open.doubts !== doubts) {
+			doubts = open.doubts;
+			for (const f of stack)
+				if (f.host !== -1)
+					doubt(f.host, `the browser may build it apart from its markup: ${open.doubt_why}`);
+		}
 		if (tok.t === 'start') {
 			const name = tok.name;
 			if (name === 'body') in_body = true;
-			const close = implied_close(stack, name);
-			if (close === DROP) continue;
-			if (close !== -1) cut(stack, close);
+			lose(stack, open.cut, false, false);
+			drop_to(stack, open.cut);
+			if (open.ignored) continue;
 			const parent = stack[stack.length - 1];
-			const foreign = name === 'svg' || name === 'math' || !!parent?.foreign;
+			const foreign = tok.space;
 			let owned =
 				(name === 'body' && kind === 'document' && csr) || (parent ? parent.owned : o.owned);
 			// a hole: ogygia swaps its inside rather than hydrating it — not Svelte-owned, but reached into
@@ -585,16 +496,48 @@ function plan_hosts(html: string, o: MarkOptions): boolean[] {
 			if (in_body && is_custom(name, foreign)) {
 				host = planned.length;
 				planned.push(o.all || owned);
+				names.push(name);
+				if (doubting)
+					doubt(host, `the browser may build it apart from its markup: ${open.doubt_why}`);
 			}
 			// markup ogygia hydrates (Svelte-owned) or swaps (a hole) starts here: every host above it gets the plan
 			if ((owned || swapped) && !(parent ? parent.owned : o.owned))
 				for (const f of stack) if (f.host !== -1) planned[f.host] = true;
-			if (!(VOID.has(name) || (tok.self && foreign))) push(stack, { name, host, owned, foreign });
+			const under = parent && parent.host !== -1 && in_body ? parent.host : -1;
+			if (open.pushed) stack.push({ host, owned, name, under, done: false });
 		} else if (tok.t === 'end') {
-			pop_to(stack, tok.name);
+			const k = open.cut;
+			const own = k < stack.length && stack[k].name === tok.name;
+			if (k >= stack.length && open.taken_out === -1)
+				for (const f of stack)
+					if (f.host !== -1)
+						doubt(
+							f.host,
+							`an </${tok.name}> in it closes nothing, and could close an element of its render`
+						);
+			lose(stack, k, true, own);
+			drop_to(stack, k);
+			if (open.taken_out !== -1 && open.taken_out < stack.length) stack[open.taken_out].done = true;
 		}
 	}
-	return planned;
+	lose(stack, context.length, true, false);
+	const lost: LostPlan[] = [];
+	for (const [k, why] of unsure) {
+		if (planned[k]) lost.push({ name: names[k], why });
+		planned[k] = false;
+	}
+	return { planned, lost };
+}
+
+interface Plans {
+	planned: boolean[];
+	lost: LostPlan[];
+}
+
+/** A host left without the plan it would have had, and why. */
+export interface LostPlan {
+	name: string;
+	why: string;
 }
 
 /** Is there any custom element (in a document: after `<body`) — a hop from `<` to `<` reading only
@@ -642,6 +585,9 @@ export interface MarkOptions {
 	all: boolean;
 	/** the markup sits inside Svelte-owned markup (an element cut out of a page at that point) */
 	owned: boolean;
+	/** the open elements the markup sits in, outermost first, and whether a form is open there */
+	context?: readonly string[];
+	form?: boolean;
 }
 
 /** {@link mark} with the reading spelled out: for one element cut out of a page, where the page
@@ -652,32 +598,45 @@ export function mark_with(
 ): { html: string; record: MarkRecord } | null {
 	const kind: TransformKind = o.doc ? 'document' : 'region';
 	const csr = o.csr;
-	const planned = plan_hosts(html, o);
+	const { planned, lost } = plan_hosts(html, o);
 	if (!planned.length) return null;
 	const out: string[] = [];
 	let pos = 0;
 	const hosts = new Map<number, HostRecord>();
 	let next_k = 0;
-	const stack: Stack = [];
+	const context = o.context ?? [];
+	const stack: Frame[] = context.map(() => ({
+		host: -1,
+		next: 0,
+		owned: o.owned,
+		under: -1,
+		introduced: false
+	}));
 	let in_body = kind !== 'document';
 	let last_was_pre_start = false;
 
 	const top = () => stack[stack.length - 1];
 	const under_now = () => (top() ? top().under : -1);
 
-	for (const tok = new Lexer(html); tok.next();) {
+	for (const tok = new Lexer(html, new OpenElements(context, o.form)); tok.next();) {
+		if (tok.contested) break;
 		if (tok.t === 'start') {
 			const name = tok.name;
 			if (name === 'body') in_body = true;
-			const close = implied_close(stack, name);
-			if (close === DROP) continue;
-			let escapes = false;
-			if (close !== -1) {
-				for (let j = close; j < stack.length; j++) if (stack[j].host !== -1) escapes = true;
-				cut(stack, close);
+			const open = tok.open;
+			if (open.ignored) {
+				const parent = top();
+				if (parent && parent.host !== -1 && in_body && name !== 'body' && name !== 'html') {
+					out.push(html.slice(pos, tok.name_end), ` og-c="${parent.host}.-"`);
+					pos = tok.name_end;
+				}
+				continue;
 			}
+			let escapes = false;
+			for (let j = open.cut; j < stack.length; j++) if (stack[j].host !== -1) escapes = true;
+			drop_to(stack, open.cut);
 			const parent = top();
-			const foreign = name === 'svg' || name === 'math' || !!parent?.foreign;
+			const foreign = tok.space;
 			const custom = in_body && is_custom(name, foreign);
 			const child_of_host = !!parent && parent.host !== -1 && in_body;
 			// attributes are read only where something records them: a region's kind, a template's
@@ -726,33 +685,26 @@ export function mark_with(
 				out.push(html.slice(pos, tok.name_end), `${s_mark}${c_mark}${h_mark}`);
 				pos = tok.name_end;
 			}
-			if (!(VOID.has(name) || (tok.self && foreign))) {
-				push(stack, {
-					name,
+			if (open.pushed) {
+				stack.push({
 					host,
 					next: 0,
 					owned,
 					// the text marks: inside a planned host's children, the nearest planned host
 					under: host !== -1 && planned[host] ? host : under_now(),
-					introduced: false,
-					foreign
+					introduced: false
 				});
 			}
 			last_was_pre_start = name === 'pre' || name === 'listing';
 			continue;
 		}
 		if (tok.t === 'end') {
-			const name = tok.name;
-			for (let k = stack.length - 1; k >= 0; k--) {
-				if (stack[k].name === name) {
-					for (let j = stack.length - 1; j >= k; j--) {
-						const f = stack[j];
-						if (f.host !== -1) hosts.get(f.host)!.inner_end = tok.start;
-					}
-					cut(stack, k);
-					break;
-				}
+			const k = tok.open.cut;
+			for (let j = stack.length - 1; j >= k; j--) {
+				const f = stack[j];
+				if (f.host !== -1) hosts.get(f.host)!.inner_end = tok.start;
 			}
+			drop_to(stack, k);
 			last_was_pre_start = false;
 			continue;
 		}
@@ -793,40 +745,59 @@ export function mark_with(
 	}
 	if (!hosts.size) return null;
 	out.push(html.slice(pos));
-	return { html: out.join(''), record: { kind, source: html, hosts } };
+	return { html: out.join(''), record: { kind, source: html, hosts, lost } };
 }
 
 /** Does `html` close everything it opens, and nothing it did not? A render's result is spliced into
  *  the page in place of its element: an unclosed tag, comment or raw-text element there would take
  *  in the rest of the page, and a stray end tag would close an element of the page around it. */
 export function closes_all(html: string): boolean {
-	const stack: Stack<{ name: string; foreign: boolean }> = [];
-	for (const at = new MarkupCursor(html); at.next();) {
-		if (at.kind === 1) {
-			const name = tag_name(html, at.start + 1, at.ne);
-			const close = implied_close(stack, name);
-			if (close === DROP) continue;
-			if (close !== -1) cut(stack, close);
-			const parent = stack[stack.length - 1];
-			const foreign = name === 'svg' || name === 'math' || !!parent?.foreign;
-			const self = html.charCodeAt(at.end - 2) === 47;
-			if (!(VOID.has(name) || (self && foreign))) push(stack, { name, foreign });
-		} else if (at.kind === 2) {
-			const name = tag_name(html, at.start + 2, at.ne);
-			let k = stack.length - 1;
-			while (k >= 0 && stack[k].name !== name) k--;
-			if (k === -1) return false;
-			cut(stack, k);
-		} else if (at.kind === 0 && !at.raw && at.end === html.length && opens_at_end(html, at.start))
-			return false;
+	return close_failure(html) === null;
+}
+
+export function near(html: string, end: number): string {
+	const from = Math.max(0, end - NEAR);
+	return JSON.stringify(`${from === 0 ? '' : '…'}${html.slice(from, end)}`);
+}
+
+const NEAR = 40;
+
+/** Why `html` does not close what it opens (see {@link closes_all}), or why the browser may read it
+ *  differently from ogygia (`contested`); `null` when it closes all and reads alike. */
+export function close_failure(
+	html: string,
+	form = false
+): { why: string; contested: boolean } | null {
+	let height = 0;
+	const at = new MarkupCursor(html, new OpenElements([], form));
+	while (at.next()) {
+		if (at.contested)
+			return { why: `at ${near(html, at.end)}: ${at.open.contested}`, contested: true };
+		if (at.kind === 2 && at.open.cut === height && at.open.taken_out === -1)
+			return { why: blocked(at), contested: false };
+		if (at.unclosed) return { why: 'it ends inside a tag or comment', contested: false };
+		if (at.kind === 1 || at.kind === 2) height = at.open.height;
+		else if (at.kind === 0 && !at.raw && at.end === html.length && opens_at_end(html, at.start))
+			return { why: 'it ends inside a tag or comment', contested: false };
 	}
-	return stack.length === 0;
+	if (height === 0) return null;
+	return { why: `it leaves <${at.open.name_at(height - 1)}> open`, contested: false };
+}
+
+function blocked(at: MarkupCursor): string {
+	const open = at.open;
+	const end = `</${at.name}>`;
+	for (let i = open.height - 1; i >= 0; i--)
+		if (open.name_at(i) === at.name)
+			return `an open <${open.innermost_special}> keeps ${end} from closing it`;
+	return `${end} closes an element around it`;
 }
 
 function opens_at_end(html: string, from: number): boolean {
 	for (let lt = html.indexOf('<', from); lt !== -1; lt = html.indexOf('<', lt + 1)) {
+		if (lt + 1 === html.length) return true;
 		const c = html.charCodeAt(lt + 1);
-		if (is_alpha(c) || c === 33 || c === 47 || c === 63) return true;
+		if (is_alpha(c) || c === 33 || c === 47) return true;
 	}
 	return false;
 }
@@ -874,67 +845,124 @@ function rewrite_start(
 	html: string,
 	tok: { start: number; end: number; name_end: number },
 	attrs: Attr[],
-	drop: Set<string>,
+	drop: ReadonlySet<string>,
 	add: string,
 	rename?: string
 ): string {
 	let s = `<${rename ?? html.slice(tok.start + 1, tok.name_end)}`;
-	let at = tok.name_end;
+	const name_end = tok.name_end;
+	let at = name_end;
+	let from = -1;
+	let to = name_end;
 	for (const a of attrs) {
-		if (!drop.has(a.name)) continue;
-		// (with the whitespace before it: ogygia inserted its marks as ` og-…`)
-		let from = a.start;
-		while (from > at && is_space(html.charCodeAt(from - 1))) from--;
-		s += html.slice(at, from);
-		at = a.end;
+		if (a.start < to || !drop.has(a.name)) continue;
+		let f = a.start;
+		while (f > to && is_space(html.charCodeAt(f - 1))) f--;
+		if (from !== -1 && f === to) {
+			to = a.end;
+			continue;
+		}
+		if (from !== -1) {
+			s += html.slice(at, from) + keep_apart(html, name_end, from, to);
+			at = to;
+		}
+		from = f;
+		to = a.end;
+	}
+	if (from !== -1) {
+		s += html.slice(at, from) + keep_apart(html, name_end, from, to);
+		at = to;
 	}
 	const close = html.charCodeAt(tok.end - 2) === 47 ? tok.end - 2 : tok.end - 1;
 	return s + html.slice(at, close) + add + html.slice(close, tok.end);
 }
 
+/** Does the tag at `[from, to)` hold `needle`? A forward-only cursor: tags come in document order,
+ *  so each occurrence is searched for once (a search from every tag is quadratic in the gaps). */
+function within(html: string, needle: string): (from: number, to: number) => boolean {
+	let at = html.indexOf(needle, 0);
+	return (from, to) => {
+		if (at !== -1 && at < from) at = html.indexOf(needle, from);
+		return at !== -1 && at < to;
+	};
+}
+
+const OG_MARK = /[\t\n\f\r "'/]og-/gi;
+
+function og_within(html: string): (from: number, to: number) => boolean {
+	OG_MARK.lastIndex = 0;
+	let at = OG_MARK.exec(html)?.index ?? -1;
+	return (from, to) => {
+		if (at !== -1 && at < from) {
+			OG_MARK.lastIndex = from;
+			at = OG_MARK.exec(html)?.index ?? -1;
+		}
+		return at !== -1 && at < to;
+	};
+}
+
+function has_attr(attrs: readonly Attr[], name: string): boolean {
+	for (let j = 0; j < attrs.length; j++) if (attrs[j].name === name) return true;
+	return false;
+}
+
+function id_at(s: string, from: number, to: number): number {
+	const n = to - from;
+	if (n < 1 || n > 9 || (n > 1 && s.charCodeAt(from) === 48)) return -1;
+	let id = 0;
+	for (let j = from; j < to; j++) {
+		const c = s.charCodeAt(j);
+		if (c < 48 || c > 57) return -1;
+		id = id * 10 + (c - 48);
+	}
+	return id;
+}
+
+function host_id(value: string): number {
+	return id_at(value, 0, value.length);
+}
+
+function ref_at(s: string, from: number, to: number): { k: number; i: number } | null {
+	const dot = s.indexOf('.', from);
+	if (dot === -1 || dot >= to) return null;
+	const k = id_at(s, from, dot);
+	const i = k === -1 ? -1 : id_at(s, dot + 1, to);
+	return i === -1 ? null : { k, i };
+}
+
+function child_ref(value: string): { k: number; i: number } | null {
+	return ref_at(value, 0, value.length);
+}
+
+function comment_ref_end(html: string, at: number, end: number): number {
+	const sp = html.indexOf(' ', at + 9);
+	return sp === -1 || sp > end - 3 ? end - 3 : sp;
+}
+
+/**
+ * Settle a render's output: ONE walk, in document order. A host's plan is decided at its own start
+ * tag (where the render writes `og-shadow`), so its children's marks, which come after it, are read
+ * knowing it.
+ */
 export function settle(
 	html: string,
 	record: MarkRecord,
-	opts: { dev?: boolean; context?: readonly string[] } = {}
+	opts: { dev?: boolean; context?: readonly string[]; form?: boolean } = {}
 ): Settled {
-	// pass 1: the planned hosts the transform gave a plan — only the tags carrying `og-shadow`, found
-	// by one forward indexOf walk (no second tokenization; never a per-tag search, which is quadratic
-	// in the gap to the next mark)
 	const plan = new Set<number>();
-	for (let at = html.indexOf(' og-shadow='); at !== -1; at = html.indexOf(' og-shadow=', at + 11)) {
-		const lt = html.lastIndexOf('<', at);
-		if (lt === -1) continue;
-		// (the tag that starts there, read by core's walk, must hold the mark: a `<` inside an
-		// attribute value, or text, is not this tag's start)
-		const t = next_any_tag(html, lt);
-		if (t === null || t.start !== lt || t.end <= at) continue;
-		const h = t.attr('og-h');
-		if (h !== undefined) plan.add(Number(decode(h)));
-	}
-	/** Does the tag at `[from, to)` hold `needle`? A forward-only cursor: tags come in document order,
-	 *  so each occurrence is searched for once (a search from every tag is quadratic in the gaps). */
-	const within = (needle: string) => {
-		let at = html.indexOf(needle);
-		return (from: number, to: number) => {
-			if (at !== -1 && at < from) at = html.indexOf(needle, from);
-			return at !== -1 && at < to;
-		};
-	};
-	const og_in = within(' og-');
-	const head_in = within(OG_HEAD);
+	const og_in = og_within(html);
+	const head_in = within(html, OG_HEAD);
 	const out: string[] = [];
 	let pos = 0;
-	const stack: Stack = [];
-	for (const name of opts.context ?? [])
-		push(stack, {
-			name,
-			host: -1,
-			next: 0,
-			owned: false,
-			under: -1,
-			introduced: false,
-			foreign: false
-		});
+	const context = opts.context ?? [];
+	const elements = new OpenElements(context, opts.form);
+	const stack: Frame[] = context.map(() => ({
+		host: -1,
+		next: 0,
+		owned: false,
+		under: -1,
+		introduced: false
+	}));
 	const head: string[] = [];
 	const head_keys = new Set<string>();
 	let head_cut: { start: number; name: string; depth: number; key: string } | null = null;
@@ -983,6 +1011,7 @@ export function settle(
 	};
 
 	for (const tok = new Lexer(html); tok.next();) {
+		if (tok.contested) break;
 		// inside a head asset being lifted out of a document's body: nothing to rewrite until its end
 		if (head_cut) {
 			if (tok.t === 'end' && tok.name === head_cut.name && --head_cut.depth === 0) {
@@ -998,6 +1027,7 @@ export function settle(
 		}
 		if (pending_text && tok.t !== 'text') finish_text(null);
 		if (tok.t === 'text') {
+			elements.text(html, tok.start, tok.end);
 			if (pending_text) {
 				out.push(html.slice(pos, tok.start));
 				pos = tok.start;
@@ -1005,19 +1035,17 @@ export function settle(
 			}
 			continue;
 		}
-		if (tok.t === 'comment') {
-			const body = html.slice(tok.start + 4, tok.end - 3);
-			const is_c = body.startsWith('og-c ');
-			const is_t = body.startsWith('og-t ');
-			if (!is_c && !is_t) continue;
-			const sp = body.indexOf(' ', 5);
-			const id = body.slice(5, sp === -1 ? body.length : sp);
-			const dot = id.indexOf('.');
-			const k = Number(id.slice(0, dot));
-			const i = Number(id.slice(dot + 1));
+		if (tok.t === 'comment' && !tok.unclosed) {
+			const is_c = html.startsWith('<!--og-c ', tok.start);
+			if (!is_c && !html.startsWith('<!--og-t ', tok.start)) continue;
+			const ref = plan.size
+				? ref_at(html, tok.start + 9, comment_ref_end(html, tok.start, tok.end))
+				: null;
+			const k = ref?.k ?? -1;
+			const i = ref?.i ?? -1;
 			out.push(html.slice(pos, tok.start));
 			pos = tok.end;
-			if (is_c && body.endsWith(' c')) {
+			if (is_c && html.startsWith(' c-->', tok.end - 5)) {
 				out.push(plan.has(k) ? html.slice(tok.start, tok.end) : '');
 				continue;
 			}
@@ -1027,16 +1055,29 @@ export function settle(
 		}
 		if (tok.t === 'start') {
 			const name = tok.name;
-			const implied = implied_close(stack, name);
+			const implied = tok.space === false && !elements.cdata ? elements.would_close(name) : -1;
 			const drop = implied === DROP;
 			const close = drop ? -1 : implied;
 			const parent = stack[stack.length - 1];
-			const has_og = og_in(tok.start, tok.end);
+			const may_og = og_in(tok.start, tok.end);
 			const head_attr = head_in(tok.start, tok.end);
 			const attrs =
-				has_og || head_attr || close !== -1
+				may_og || head_attr || close !== -1
 					? parse_attrs(html, tok.name_end)
 					: (NO_ATTRS as Attr[]);
+			let has_og = false;
+			let og_c: Attr | undefined;
+			let og_h: Attr | undefined;
+			let og_s = false;
+			if (may_og)
+				for (let j = 0; j < attrs.length; j++) {
+					const a = attrs[j];
+					if (!a.name.startsWith('og-')) continue;
+					has_og = true;
+					if (a.name === 'og-c') og_c ??= a;
+					else if (a.name === 'og-h' || a.name === 'og-u') og_h ??= a;
+					else if (a.name === 'og-s') og_s = true;
+				}
 			// a head asset in a document's body: lifted into the head (deduped by key)
 			if (doc && head_attr && !has_og) {
 				const key = attrs.find((a) => a.name === OG_HEAD)?.value;
@@ -1053,24 +1094,26 @@ export function settle(
 					continue;
 				}
 			}
-			const og_c = has_og ? attrs.find((a) => a.name === 'og-c') : undefined;
-			const og_h = has_og ? attrs.find((a) => a.name === 'og-h' || a.name === 'og-u') : undefined;
-			const og_s = has_og && attrs.some((a) => a.name === 'og-s');
-			const foreign = name === 'svg' || name === 'math' || !!parent?.foreign;
-			const is_host = !!og_h;
 			// the render introduced this element: inside a host, not a tagged child, or inherited
 			let introduced = false;
 			if (parent && !og_c && !og_s) introduced = parent.host !== -1 || parent.introduced;
 			// a start tag the parser would restructure, where the render made either side of it
 			let stand_in = false;
-			if ((close !== -1 || drop) && !foreign) {
+			if (close !== -1 || drop) {
 				const trigger = close !== -1 ? stack[close] : undefined;
-				if (introduced || trigger?.introduced || (drop && introduced)) stand_in = true;
+				if (introduced || trigger?.introduced) stand_in = true;
 			}
-			if (!stand_in) {
-				if (close !== -1) cut(stack, close);
-				if (drop) continue;
+			const self = tok.self;
+			if (stand_in) elements.start('og-as', self, false, 0, name);
+			else elements.start(name, self, false, html_attrs(html, name, tok.name_end));
+			if (elements.ignored) {
+				if (og_c) {
+					out.push(html.slice(pos, tok.start), rewrite_start(html, tok, attrs, OG_C, ''));
+					pos = tok.end;
+				}
+				continue;
 			}
+			drop_to(stack, elements.cut);
 			// the rewrite (a tag without ogygia's marks has nothing to remove: no Set made for it)
 			const remove = has_og ? new Set<string>() : NO_REMOVE;
 			if (og_s) remove.add('og-s');
@@ -1078,8 +1121,11 @@ export function settle(
 			// reset as a tagged child of the host above (the same attributes, without og-keep)
 			let reset: Record<string, string | null> | null = null;
 			let planned_host = false;
+			const host = og_h ? host_id(og_h.value) : -1;
 			if (og_h) {
-				const k = Number(og_h.value);
+				const k = host;
+				if (og_h.name === 'og-h' && record.hosts.has(k) && has_attr(attrs, 'og-shadow'))
+					plan.add(k);
 				if (og_h.name === 'og-u' || !plan.has(k)) {
 					remove.add(og_h.name);
 					remove.add('og-shadow');
@@ -1094,18 +1140,20 @@ export function settle(
 				}
 			}
 			if (og_c) {
-				const dot = og_c.value.indexOf('.');
-				const k = Number(og_c.value.slice(0, dot));
+				const ref = plan.size ? child_ref(og_c.value) : null;
+				const k = ref?.k ?? -1;
 				if (!plan.has(k)) remove.add('og-c');
 				// (a tagged child that is itself a host ogygia won't restore is server markup: its own runtime
 				// adopts it by the attributes the render gave it — they are not Svelte's to reset)
 				else if (!planned_host && og_h?.name !== 'og-u') {
-					const was =
-						record.hosts.get(k)?.children.get(Number(og_c.value.slice(dot + 1)))?.attrs ?? {};
+					const was = record.hosts.get(k)?.children.get(ref!.i)?.attrs ?? {};
 					reset = attr_diff(attrs, was, new Set());
 				}
 			}
-			const add = `${reset ? ` og-r="${escape_amp_quot(JSON.stringify(reset))}"` : ''}${stand_in ? ` tag="${name}"` : ''}`;
+			const add =
+				reset || stand_in
+					? `${reset ? ` og-r="${escape_amp_quot(JSON.stringify(reset))}"` : ''}${stand_in ? ` tag="${name}"` : ''}`
+					: '';
 			if (stand_in) stand_ins++;
 			if (remove.size || add || stand_in) {
 				out.push(
@@ -1114,34 +1162,27 @@ export function settle(
 				);
 				pos = tok.end;
 			}
-			const is_void = VOID.has(name) || (tok.self && foreign);
-			if (!is_void)
-				push(stack, {
-					name: stand_in ? 'og-as' : name,
+			if (elements.pushed)
+				stack.push({
 					as: stand_in ? name : undefined,
-					host: is_host ? Number(og_h!.value) : -1,
+					host,
 					next: 0,
 					owned: false,
 					under: -1,
-					introduced,
-					foreign
+					introduced
 				});
 			continue;
 		}
 		if (tok.t === 'end') {
 			const name = tok.name;
+			elements.end(name);
+			const k = elements.cut;
 			// the end tag of a stand-in becomes `</og-as>`
-			for (let k = stack.length - 1; k >= 0; k--) {
-				const f = stack[k];
-				if ((f.as ?? f.name) === name) {
-					if (f.as) {
-						out.push(html.slice(pos, tok.start), '</og-as>');
-						pos = tok.end;
-					}
-					cut(stack, k);
-					break;
-				}
+			if (k < stack.length && stack[k].as === name) {
+				out.push(html.slice(pos, tok.start), '</og-as>');
+				pos = tok.end;
 			}
+			drop_to(stack, k);
 			continue;
 		}
 	}
@@ -1156,7 +1197,13 @@ export function settle(
 				(check ??= {})[k] = record.source.slice(rec.inner_start, rec.inner_end);
 		}
 	}
-	return { html: out.join(''), planned: plan.size, stand_ins, head, ...(check ? { check } : {}) };
+	return {
+		html: out.join(''),
+		planned: plan.size,
+		stand_ins,
+		head,
+		...(check ? { check } : {})
+	};
 }
 
 /** A sheet a response declared with `usedBy`: the elements that need it in a shadow root. */
@@ -1169,14 +1216,12 @@ export interface UsedSheet {
 }
 
 interface TreeFrame {
-	name: string;
 	owner: number;
 	tree: boolean;
-	foreign: boolean;
 }
 
 interface TreeHost {
-	k: string;
+	k: number;
 	shadow: Attr;
 	hits: Uint8Array;
 }
@@ -1193,46 +1238,40 @@ export const HTML_SPACE: RegExp = /[ \t\n\f\r]/;
  */
 export function with_used_sheets(html: string, used: readonly UsedSheet[]): string {
 	const hosts: TreeHost[] = [];
-	const stack: Stack<TreeFrame> = [];
-	let at_og = html.indexOf(' og-');
+	const stack: TreeFrame[] = [];
+	const og_in = og_within(html);
 	for (const tok = new Lexer(html); tok.next();) {
+		if (tok.contested) break;
 		if (tok.t === 'end') {
-			pop_to(stack, tok.name);
+			drop_to(stack, tok.open.cut);
 			continue;
 		}
 		if (tok.t !== 'start') continue;
 		const name = tok.name;
-		const close = implied_close(stack, name);
-		if (close === DROP) continue;
-		if (close !== -1) cut(stack, close);
+		const open = tok.open;
+		if (open.ignored) continue;
+		drop_to(stack, open.cut);
 		const parent = stack[stack.length - 1];
 		const owner = parent ? parent.owner : -1;
-		if (at_og !== -1 && at_og < tok.start) at_og = html.indexOf(' og-', tok.start);
-		const has_og = at_og !== -1 && at_og < tok.end;
+		const has_og = og_in(tok.start, tok.end);
 		let tree = owner !== -1 && parent.tree;
 		const attrs = has_og || tree ? parse_attrs(html, tok.name_end) : NO_ATTRS;
 		let og_h: Attr | undefined;
 		let shadow: Attr | undefined;
 		if (has_og)
 			for (const a of attrs) {
-				if (a.name === 'og-c' && tree && a.value.slice(0, a.value.indexOf('.')) === hosts[owner].k)
-					tree = false;
+				if (a.name === 'og-c' && tree && child_ref(a.value)?.k === hosts[owner].k) tree = false;
 				else if (a.name === 'og-h') og_h ??= a;
-				else if (
-					a.name === 'og-shadow' &&
-					html.charCodeAt(a.start - 1) === 32 &&
-					html.startsWith('og-shadow=', a.start)
-				)
-					shadow ??= a;
+				else if (a.name === 'og-shadow') shadow ??= a;
 			}
 		if (tree) need_sheets(name, attrs, used, hosts[owner].hits);
-		const foreign = name === 'svg' || name === 'math' || !!parent?.foreign;
-		let frame: TreeFrame = { name, owner, tree, foreign };
-		if (og_h && shadow) {
-			hosts.push({ k: og_h.value, shadow, hits: new Uint8Array(used.length) });
-			frame = { name, owner: hosts.length - 1, tree: true, foreign };
+		let frame: TreeFrame = { owner, tree };
+		const k = og_h && shadow ? host_id(og_h.value) : -1;
+		if (k !== -1) {
+			hosts.push({ k, shadow: shadow!, hits: new Uint8Array(used.length) });
+			frame = { owner: hosts.length - 1, tree: true };
 		}
-		if (!VOID.has(name) && !(tok.self && foreign)) push(stack, frame);
+		if (open.pushed) stack.push(frame);
 	}
 	const out: string[] = [];
 	let pos = 0;
@@ -1279,34 +1318,31 @@ export function check_script(check: Record<string, string>): string {
 	return `<script type="application/ogygia-restore-check">${script_json(check)}</script>`;
 }
 
-/** The host id right after `at` (digits), and where they end. */
-function read_id(s: string, at: number): { id: number; end: number } | null {
-	let n = 0;
-	let j = at;
-	while (j < s.length && s.charCodeAt(j) >= 48 && s.charCodeAt(j) <= 57)
-		n = n * 10 + (s.charCodeAt(j++) - 48);
-	return j === at ? null : { id: n, end: j };
-}
-
 /** Rewrite every host id in ogygia's marks through `map` (ids it lacks stay). */
 export function remap(html: string, map: (id: number) => number | undefined): string {
 	if (html.indexOf('og-') === -1) return html;
 	const parts: string[] = [];
 	let pos = 0;
-	const move = (at: number) => {
-		const r = read_id(html, at);
-		if (!r) return;
-		const to = map(r.id);
-		if (to === undefined || to === r.id) return;
-		parts.push(html.slice(pos, at), String(to));
-		pos = r.end;
+	const move = (at: number, end: number, id: number, tail: string) => {
+		const to = map(id);
+		if (to === undefined || to === id) return;
+		parts.push(html.slice(pos, at), String(to), tail);
+		pos = end;
 	};
 	for (const at = new MarkupCursor(html); at.next();) {
 		if (at.kind === 1)
-			visit_attrs(html, at.ne, (ns, ne, vs, _ve, vq) => {
-				if (vq !== -1 && ne - ns === 4 && is_id_mark(html, ns)) move(vs);
+			visit_attrs(html, at.ne, (ns, ne, vs, ve, vq) => {
+				if (vq === -1 || ne - ns !== 4 || !is_id_mark(html, ns)) return;
+				const v = decode(html.slice(vs, ve));
+				const dot = (html.charCodeAt(ns + 3) | 32) === 99 ? v.indexOf('.') : v.length;
+				if (dot === -1 || (dot < v.length && id_at(v, dot + 1, v.length) === -1)) return;
+				const id = id_at(v, 0, dot);
+				if (id !== -1) move(vs, ve, id, v.slice(dot));
 			});
-		else if (at.kind !== 0 && at.kind !== 2 && is_id_comment(html, at.start)) move(at.start + 9);
+		else if (at.kind !== 0 && at.kind !== 2 && !at.unclosed && is_id_comment(html, at.start)) {
+			const ref = ref_at(html, at.start + 9, comment_ref_end(html, at.start, at.end));
+			if (ref) move(at.start + 9, html.indexOf('.', at.start + 9), ref.k, '');
+		}
 	}
 	if (pos === 0) return html;
 	parts.push(html.slice(pos));
@@ -1324,14 +1360,15 @@ function is_id_comment(html: string, at: number): boolean {
 	return html.startsWith('<!--og-c ', at) || html.startsWith('<!--og-t ', at);
 }
 
-/** The value of the attribute `name` on the start tag `html` opens with, and its span. */
+/** The value of the attribute `name` on the start tag `html` opens with, its span, and where the
+ *  tag's name ends. */
 export function root_attr(
 	html: string,
 	name: string
-): { start: number; end: number; value: string } | null {
+): { start: number; end: number; value: string; name_end: number } | null {
 	const at = new MarkupCursor(html);
 	if (!at.next() || at.kind !== 1) return null;
-	let found: { start: number; end: number; value: string } | null = null;
+	let found: { start: number; end: number; value: string; name_end: number } | null = null;
 	visit_attrs(html, at.ne, (ns, ne, vs, ve, vq) => {
 		if (found !== null || html.slice(ns, ne).toLowerCase() !== name) return;
 		let end = ne;
@@ -1339,7 +1376,8 @@ export function root_attr(
 		found = {
 			start: ns,
 			end,
-			value: vq === -1 ? '' : html.slice(vs, ve)
+			value: vq === -1 ? '' : html.slice(vs, ve),
+			name_end: at.ne
 		};
 	});
 	return found;
@@ -1376,19 +1414,51 @@ export class LocalMarks {
 	}
 }
 
-/** The ids of the hosts ogygia restores (`og-h`) in `html`, quoted any way a serializer writes them. */
-export function restored_ids(html: string): Set<number> {
-	const out = new Set<number>();
-	if (html.indexOf('og-') === -1) return out;
-	for (const at = new MarkupCursor(html); at.next();)
-		if (at.kind === 1)
-			visit_attrs(html, at.ne, (ns, ne, vs, _ve, vq) => {
-				if (vq === -1 || ne - ns !== 4 || !is_id_mark(html, ns)) return;
-				if ((html.charCodeAt(ns + 3) | 32) !== 104) return;
-				const r = read_id(html, vs);
-				if (r) out.add(r.id);
+/** The ids of the hosts ogygia restores (`og-h`) in `html`, quoted any way a serializer writes them;
+ *  `context`: the open elements `html` is read inside, outermost first. */
+export function restored_ids(html: string, context: readonly string[] = []): Set<number> {
+	return restored_marks(html, context).hosts;
+}
+
+/** The marks of the hosts ogygia restores in `html`, as the browser reads them, in one walk: their
+ *  ids (an element's first `og-h`), and their children's marks (an element's first `og-c`; an
+ *  `og-c` or `og-t` comment) each as `og-c K.i` or `og-t K.n`. A mark whose ids break the one id
+ *  rule names nothing, and is in neither set. `context` and `form`: the open elements `html` is read
+ *  inside, outermost first, and whether a form is open there. */
+export function restored_marks(
+	html: string,
+	context: readonly string[] = [],
+	form = false
+): { hosts: Set<number>; children: Set<string> } {
+	const hosts = new Set<number>();
+	const all: { kind: string; k: number; i: number }[] = [];
+	if (html.indexOf('og-') === -1) return { hosts, children: new Set() };
+	for (const at = new MarkupCursor(html, new OpenElements(context, form)); at.next();)
+		if (at.contested) break;
+		else if (at.kind === 1 && !at.open.ignored) {
+			let h = true;
+			let c = true;
+			visit_attrs(html, at.ne, (ns, ne, vs, ve, vq) => {
+				if (ne - ns !== 4 || !is_id_mark(html, ns)) return;
+				const which = html.charCodeAt(ns + 3) | 32;
+				if (which === 104 && h) {
+					h = false;
+					const id = vq === -1 ? -1 : host_id(decode(html.slice(vs, ve)));
+					if (id !== -1) hosts.add(id);
+				} else if (which === 99 && c) {
+					c = false;
+					const ref = vq === -1 ? null : child_ref(decode(html.slice(vs, ve)));
+					if (ref !== null) all.push({ kind: 'og-c', k: ref.k, i: ref.i });
+				}
 			});
-	return out;
+		} else if (at.kind !== 0 && at.kind !== 2 && !at.unclosed && is_id_comment(html, at.start)) {
+			const ref = ref_at(html, at.start + 9, comment_ref_end(html, at.start, at.end));
+			if (ref !== null)
+				all.push({ kind: html.slice(at.start + 4, at.start + 8), k: ref.k, i: ref.i });
+		}
+	const children = new Set<string>();
+	for (const m of all) if (hosts.has(m.k)) children.add(`${m.kind} ${m.k}.${m.i}`);
+	return { hosts, children };
 }
 
 /**

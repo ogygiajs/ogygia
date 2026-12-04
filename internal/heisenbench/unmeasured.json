@@ -3657,8 +3657,16 @@
 			"reason": "one lowercase per attribute the render wrote on a held mark (a few at most); the bench's hold case runs with_attrs, and test/hold.test.ts proves every attribute shape (the callback is a closure: not replayable)"
 		},
 		{
-			"id": "packages/rewrite/src/hold.ts > with_attrs > visit_attrs:2~364ca9",
-			"reason": "one step per attribute of the held element's start tag, linear in its attributes; test/hold.test.ts proves the render's value wins and class tokens join (the callback is a closure: not replayable)"
+			"id": "packages/rewrite/src/hold.ts > threw",
+			"reason": "the failure path of a hold or holdContent test that throws: one object per failed element, never on a page that renders; test/hold.test.ts › a test that throws proves it"
+		},
+		{
+			"id": "packages/core/src/markup-walk.ts > MarkupCursor > get unclosed",
+			"reason": "a field read: whether the comment just handed out runs to the end of the input; the walk's benches run the cursor, and test/wire-markup-differential.test.ts reads it"
+		},
+		{
+			"id": "packages/rewrite/src/hold.ts > unclosed",
+			"reason": "the failure path of a held element with no end tag of its own: one object per failed element, never on a page that renders; test/hold.test.ts and the hold fuzz prove it"
 		},
 		{
 			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > rewrite_held_lost > details",
@@ -3666,6 +3674,14 @@
 		},
 		{
 			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > rewrite_held_lost > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > rewrite_held_unclosed > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > rewrite_held_unclosed > text",
 			"reason": "a message table entry: wording only"
 		},
 		{
@@ -3786,6 +3802,14 @@
 		},
 		{
 			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > rewrite_element_split > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > rewrite_host_unplanned > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > rewrite_host_unplanned > text",
 			"reason": "a message table entry: wording only"
 		},
 		{
@@ -3927,14 +3951,6 @@
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_adopt",
 			"reason": "off the restorer bench's path (its restores are of the page, which adopt their own records): applies the waiting roots after an answer's insertion or a router swap (restore_roots' adopt, which the bench runs), constant work besides; test/restore-happy-dom.test.ts runs it"
-		},
-		{
-			"id": "packages/rewrite/src/reversible.ts > map:0~1d7705",
-			"reason": "moved from packages/core/src/server/reversible.ts with reshape (#607): not replayable here, browser or closure state; the gate on this base does not follow a file across packages, and the moved tests (packages/rewrite/test) prove it"
-		},
-		{
-			"id": "packages/rewrite/src/reversible.ts > settle > find:0~49cf38",
-			"reason": "moved from packages/core/src/server/reversible.ts with reshape (#607): not replayable here, browser or closure state; the gate on this base does not follow a file across packages, and the moved tests (packages/rewrite/test) prove it"
 		},
 		{
 			"id": "packages/rewrite/src/reversible.ts > transformMarkup",
@@ -12043,6 +12059,18 @@
 		{
 			"id": "packages/router/src/router.ts > outcome > then:1~31d96a",
 			"reason": "an error path: one failed load's error as an outcome; proven in packages/router/test/router-dispatch.test.ts"
+		},
+		{
+			"id": "packages/core/src/open-elements.ts > filter:0~7a6a0f",
+			"reason": "module constant: IMPLIED_CLOSERS picks the names that close a <p>, once when the module loads"
+		},
+		{
+			"id": "packages/core/src/open-elements.ts > map:0~1c6dfa",
+			"reason": "module constant: IMPLIED_CLOSERS takes those names, once when the module loads"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > space_in",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/test/profiler-page-beacon-parity.test.ts"
 		},
 		{
 			"id": "packages/core/src/hooks.ts > hole_page_keys",

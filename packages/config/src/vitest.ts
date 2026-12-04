@@ -154,7 +154,8 @@ export const SIM_KNOBS: readonly string[] = [
 	'OGYGIA_SIM_RUNS',
 	'OGYGIA_SIM_SEED',
 	'OGYGIA_SIM_ONLY',
-	'OGYGIA_FUZZ_SEED'
+	'OGYGIA_FUZZ_SEED',
+	'OGYGIA_FUZZ_RUNS'
 ];
 
 /** The sim knobs set in `env`, as the `define` that hands them to a browser test (which has no
