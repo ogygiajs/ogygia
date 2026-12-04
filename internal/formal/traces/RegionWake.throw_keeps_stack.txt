@@ -16,6 +16,7 @@ It leaves the design stuck.
      said = [r1 |-> <<"no", "no">>, r2 |-> <<"no", "no">>]
      life = [r1 |-> "detached", r2 |-> "detached"]
      left = 0
+     markup = [r1 |-> "server", r2 |-> "server"]
      run = [r1 |-> "none", r2 |-> "none"]
      rr = [r1 |-> "none", r2 |-> "none"]
      mounts = [r1 |-> <<0, 0>>, r2 |-> <<0, 0>>]
@@ -63,8 +64,12 @@ It leaves the design stuck.
 10. Mounts.
      call: [r |-> "r1", kind |-> "mount", v |-> 1, n |-> 2]
        -> [r |-> "r1", kind |-> "mount", v |-> 1, n |-> 3]
+     markup: [r1 |-> "server", r2 |-> "server"]
+       -> [r1 |-> "gone", r2 |-> "server"]
 11. Mounts.
      broke: [r1 |-> <<FALSE, FALSE>>, r2 |-> <<FALSE, FALSE>>]
        -> [r1 |-> <<TRUE, FALSE>>, r2 |-> <<FALSE, FALSE>>]
+     markup: [r1 |-> "gone", r2 |-> "server"]
+       -> [r1 |-> "server", r2 |-> "server"]
      run: [r1 |-> "mounting", r2 |-> "none"]
        -> [r1 |-> "threw", r2 |-> "none"]

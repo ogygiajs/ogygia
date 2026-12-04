@@ -621,7 +621,8 @@ export const MODELS: readonly Model[] = [
 			'EndsOnce',
 			'LeftAtRest',
 			'FailureSaid',
-			'FailedHoldsNothing'
+			'FailedHoldsNothing',
+			'FailedKeepsMarkup'
 		],
 		properties: ['MountsOnPage'],
 		liveness: ['WakeSettles'],
@@ -716,6 +717,11 @@ export const MODELS: readonly Model[] = [
 				name: 'left_throw_unsaid',
 				breaks: 'FailureSaid',
 				what: "a first effect or a later render that throws after its own code took its region off the page is never said: the teardown lets the island go before the region's boundary hands the throw on"
+			},
+			{
+				name: 'failed_hydrate_wipes',
+				breaks: 'FailedKeepsMarkup',
+				what: "a component that throws on all three attempts leaves the region empty, as Svelte's client render cleared it, instead of the server markup a held click is replayed onto"
 			},
 			{
 				name: 'lost_turn',

@@ -41,6 +41,14 @@ FailureShows(failed, settled, in_failed) == (failed /\ settled) => in_failed
 \* taken down". A region whose wake failed holds no island.
 FailedHoldsNothing(failed, live) == failed => ~live
 
+\* region-wake.md, failed: "hydrating threw, its code could not load, or its code's tries ran out.
+\* The server markup stays as it is." And 4.4: "the held click is replayed onto the server markup,
+\* which still works as plain HTML". A lifetime that failed before its island went live shows the
+\* server's markup. (A first effect or a later render that throws takes the island down: its
+\* markup goes, #2376.)
+FailedKeepsMarkup(failed_before_live, settled, shows_server) ==
+    (failed_before_live /\ settled) => shows_server
+
 \* region-wake.md 4.5: a visit that is over "mounts nothing", and the guiding rule: "A region that
 \* left the page wakes nothing." An island is made live only while its region is on the page.
 MountsOnPage(made_live, on_page) == made_live => on_page

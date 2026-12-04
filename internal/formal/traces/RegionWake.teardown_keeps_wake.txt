@@ -16,6 +16,7 @@ It breaks LeftAtRest.
      said = [r1 |-> <<"no", "no">>, r2 |-> <<"no", "no">>]
      life = [r1 |-> "detached", r2 |-> "detached"]
      left = 0
+     markup = [r1 |-> "server", r2 |-> "server"]
      run = [r1 |-> "none", r2 |-> "none"]
      rr = [r1 |-> "none", r2 |-> "none"]
      mounts = [r1 |-> <<0, 0>>, r2 |-> <<0, 0>>]

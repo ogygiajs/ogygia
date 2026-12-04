@@ -16,6 +16,7 @@ It breaks LiveInItsVisit.
      said = [r1 |-> <<"no", "no">>, r2 |-> <<"no", "no">>]
      life = [r1 |-> "detached", r2 |-> "detached"]
      left = 0
+     markup = [r1 |-> "server", r2 |-> "server"]
      run = [r1 |-> "none", r2 |-> "none"]
      rr = [r1 |-> "none", r2 |-> "none"]
      mounts = [r1 |-> <<0, 0>>, r2 |-> <<0, 0>>]
@@ -91,5 +92,7 @@ It breaks LiveInItsVisit.
        -> [r1 |-> TRUE, r2 |-> FALSE]
      call: [r |-> "r1", kind |-> "mount", v |-> 1, n |-> 1]
        -> [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
+     markup: [r1 |-> "server", r2 |-> "server"]
+       -> [r1 |-> "island", r2 |-> "server"]
      run: [r1 |-> "mounting", r2 |-> "none"]
        -> [r1 |-> "returned", r2 |-> "none"]
