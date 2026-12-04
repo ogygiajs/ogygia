@@ -153,19 +153,9 @@
 	.og-cside-brand {
 		view-transition-name: og-side-top;
 	}
-	::view-transition-group(og-sidebar) {
-		z-index: 10;
-		animation: none;
-	}
 	::view-transition-group(og-shell-header),
 	::view-transition-group(og-side-top) {
 		z-index: 20;
-	}
-	::view-transition-old(og-sidebar) {
-		display: none;
-	}
-	::view-transition-new(og-sidebar) {
-		animation: none;
 	}
 	.og-cmain {
 		padding: 2.75rem 3.5rem;

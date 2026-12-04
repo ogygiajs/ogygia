@@ -315,7 +315,7 @@
 
 	/* VT paint order: the chip is a named element, so mid-slide it paints ABOVE the page snapshot and
 	 * would cover any label it passes. The whole sidebar is ONE VT layer above it (the Sidebar names
-	 * its nav `og-sidebar` inline; its layers live in shell.css; the chip sits at 0; the sidebar has
+	 * its nav `og-sidebar` inline; its layer rules live in Sidebar.svelte; the chip sits at 0; the sidebar has
 	 * no background, so the chip shows through beneath the labels). The eased, slower chip duration
 	 * matches the page's motion voice. */
 	::view-transition-group(og-nav-active) {
