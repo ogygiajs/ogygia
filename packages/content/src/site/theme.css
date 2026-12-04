@@ -11,14 +11,12 @@
  * The token system: a zinc neutral scale + one accent, layered SURFACES (bg → subtle → raised →
  * inset) for depth, a type + space + radius + shadow + motion scale. The voice is calm, modern,
  * lively — micro-transitions on everything interactive, real (soft) elevation, honest dark mode.
- * The code-block colors are code.css, imported here.
  */
 
 @import './code.css';
 
 @layer ogygia {
 	:root {
-		/* Drives `light-dark()` (code token colors, native controls, scrollbars) to match the theme. */
 		color-scheme: light;
 
 		/* ── type ──────────────────────────────────────────────────────────── */
@@ -654,8 +652,6 @@
 		padding: 1rem var(--og-code-pad);
 		border-radius: var(--og-radius-lg);
 		border: 1px solid var(--og-line);
-		/* The block paints on the ogygia surface, so the recess reads in both themes; syntax colors
-		 * come from the `--twp-*` tokens of code.css. */
 		background: var(--og-bg-subtle);
 		color: var(--twp-fg);
 		/* recessed panel + a hairline top sheen — gives the block a defined edge against the page */

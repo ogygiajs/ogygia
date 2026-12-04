@@ -24,7 +24,6 @@
 
 	--sk-border: hsl(0, 0%, 92%);
 
-	/* code tokens (content.css maps each token type to one of these) */
 	--twp-fg: var(--sk-fg-2);
 	--twp-string: hsl(30, 100%, 30%);
 	--twp-comment: var(--sk-fg-4);

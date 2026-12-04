@@ -1,5 +1,3 @@
-/* The site's code colors: @ogygia/content's code-block stylesheet, in the site's palette (forest
-   neutrals and green), light and dark by the page's color-scheme. */
 @import '@ogygia/content/code.css';
 
 :root {

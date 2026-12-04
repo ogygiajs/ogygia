@@ -1,26 +1,8 @@
-/**
- * The code-block colors: twinkleplop's token palette, light and dark, and the line marks (diff
- * lines, `{1,3}` highlights, `/word/` highlights, focus, line numbers, inline `+++` / `---` marks).
- * An EXPLICIT import, for a page whose code blocks come from `@ogygia/content`'s markdown:
- *
- *   import '@ogygia/content/code.css';
- *
- * `theme.css` imports it, so a site on the ogygia theme has it already. Every rule lives in
- * `@layer ogygia`, so any app stylesheet wins. Light and dark follow the page's `color-scheme`
- * (through `light-dark()`). Repaint the code through nine `--twp-*` colors on the root: `--twp-fg`,
- * `--twp-comment`, `--twp-keyword`, `--twp-string`, `--twp-constant`, `--twp-function`,
- * `--twp-type`, `--twp-tag` and `--twp-deleted`; a token type no rule names keeps `--twp-fg`.
- */
-
 @layer ogygia {
 	pre.twinkleplop {
 		color: var(--twp-fg);
 	}
 
-	/* ── diff-marked lines (the `+++` / `---` fence dialect, and the `[!add]` / `[!del]` markers) ──
-	   A marked line is a full-bleed tinted stripe with a +/- gutter sign; the code itself keeps its
-	   token colors. Lines are inline elements inside <code>, so the stripe pads out to the pre's
-	   edges with negative margins (`--og-code-pad`, the block's inline padding). */
 	pre:is(.has-diff-add, .has-diff-del) .l:is(.diff-add, .diff-del),
 	pre.twinkleplop .l.highlight {
 		display: inline-block;
@@ -49,9 +31,6 @@
 		color: light-dark(rgb(185 28 28), rgb(248 113 113));
 	}
 
-	/* ── highlight conventions: `{1,3}` lines, `/word/` words, `[!focus]`, line numbers ──
-	   Tinted with the ogygia theme's accent (`--og-accent-soft`, `--og-accent-line`), or teal
-	   without it. */
 	pre.twinkleplop .l.highlight {
 		background: var(--og-accent-soft, light-dark(rgb(12 131 120 / 0.11), rgb(45 212 191 / 0.11)));
 		box-shadow: inset 2px 0 0
@@ -92,9 +71,6 @@
 		text-decoration-color: var(--og-accent, light-dark(#0c8378, #2dd4bf));
 	}
 
-	/* ── code tokens (twinkleplop: a `span.tok <type>` per token) ──
-	   GitHub light and dark, picked by `color-scheme` (the light comment and function colors a
-	   shade darker, to reach 4.5:1 on every built-in code surface: theme-contrast.test.ts). */
 	:root {
 		--twp-fg: light-dark(#1f2328, #e6edf3);
 		--twp-comment: light-dark(#59636e, #8b949e);
@@ -232,8 +208,6 @@
 		white-space: pre;
 	}
 
-	/* ── inline diff marks (the `+++added+++` / `---removed---` dialect, `inline_markers()`) ──
-	   A marked span inside a line: a tinted pill; the code keeps its token colors. */
 	.og-mark {
 		border-radius: 0.25em;
 		padding: 0.08em 0.25em;

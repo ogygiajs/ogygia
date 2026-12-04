@@ -95,7 +95,6 @@
 	text-decoration-color: var(--sk-fg-accent);
 }
 
-/* code blocks — ogygia emits a bare <pre class="twinkleplop">; dress it like svelte.dev's .code-block */
 .og-body pre {
 	position: relative;
 	margin: var(--sk-line-height-body) 0;
@@ -151,7 +150,6 @@
 	margin: 0 0 0.5em 0;
 }
 
-/* blockquotes / admonitions (lib/markdown/admonitions.ts produces .note / .deprecated / details.legacy) */
 .og-body blockquote {
 	position: relative;
 	padding: 0 0 0 4.5rem;
@@ -537,8 +535,6 @@ a.og-search-hit[data-selected] {
 
 /* ── code chrome ─────────────────────────────────────────────────────────── */
 
-/* Token types → svelte.dev's few token colors (tokens.css owns the palette); the rest keep the
-   block's text color, as svelte.dev's own theme does. */
 .twinkleplop :is(.comment, .doctype) {
 	color: var(--twp-comment);
 }
@@ -552,7 +548,6 @@ a.og-search-hit[data-selected] {
 	color: var(--twp-function);
 }
 
-/* inline diff markers — add/remove decorations from the inline_markers transformer */
 .og-body .highlight {
 	--color: rgba(220, 220, 0, 0.2);
 	background: var(--color);
