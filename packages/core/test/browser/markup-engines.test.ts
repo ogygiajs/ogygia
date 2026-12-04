@@ -192,3 +192,30 @@ test('a </p> or </br> at an svg or math integration point is read apart by the e
 	}
 	expect(walked('<x-a><math><mi><b></p><x-b og-h="2"></x-a>').contested).toBe(false);
 });
+
+test('a mark comment right after </body> or </html> with an element still open is put outside it by every engine, and the walk says it is contested (review 9 M3)', () => {
+	for (const end of ['</body>', '</html>', '</body> </html>']) {
+		const frame = document.createElement('iframe');
+		document.body.append(frame);
+		const d = frame.contentDocument!;
+		d.open();
+		// oxlint-disable-next-line typescript/no-deprecated -- a page is read by the document parser with scripting on, which only document.write gives (DOMParser runs with scripting off)
+		d.write(`<!doctype html><body><div>A${end}<!--og-t 1.0-->B</div>`);
+		d.close();
+		const div = d.querySelector('div')!;
+		expect(
+			[...div.childNodes].some((n) => n.nodeType === 8),
+			end
+		).toBe(false);
+		frame.remove();
+		const html = `<div>A${end}<!--og-t 1.0-->B</div>`;
+		let contested = false;
+		for (const at = new MarkupCursor(html); at.next();)
+			if (at.kind === 3 && at.contested) contested = true;
+		expect(contested, end).toBe(true);
+	}
+	let after = false;
+	const page = '<div>A</div></body>\n<!-- a page comment -->\n</html>\n';
+	for (const at = new MarkupCursor(page); at.next();) if (at.contested) after = true;
+	expect(after, 'a page that closed its elements before </body> stays uncontested').toBe(false);
+});
