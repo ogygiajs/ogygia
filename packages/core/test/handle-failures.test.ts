@@ -136,6 +136,16 @@ describe('a page-facts data request', () => {
 		});
 	});
 
+	it('an answer no copy can hold (an error response) goes out as it is', async () => {
+		const answer = Response.error();
+		const res = await handle()({
+			event: event('/a/__data.json', { data: true, headers: { [PAGE_FACTS_HEADER]: '1' } }),
+			resolve: async () => answer
+		} as never);
+		expect(res).toBe(answer);
+		expect(res.headers.get(PAGE_FACTS_ROUTE_HEADER)).toBeNull();
+	});
+
 	it('a Kit data answer whose headers cannot change keeps its body in the copy', async () => {
 		const body = '{"type":"data","nodes":[null]}\n';
 		const answer = await fetch(`data:application/json,${encodeURIComponent(body)}`);

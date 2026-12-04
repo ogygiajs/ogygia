@@ -1109,19 +1109,19 @@
 			"site": "packages/core/src/runtime/entry-locations.ts > is_gone > reject:0",
 			"reason": "the HEAD for a failed file dropped at the network: as above; proved: the rejection let through turns the test red",
 			"test": "packages/core/test/browser/entry-location-head-dropped.test.ts",
-			"name": "the HEAD for the failed file gets no answer: the import’s own failure stands at once"
+			"name": "the HEAD for the failed file gets no answer: the import’s own failure stands at once, with the clock stopped and no timer left waiting"
 		},
 		{
 			"site": "packages/core/src/runtime/entry-locations.ts > load_entry > throw:0",
 			"reason": "a file that failed while the browser is offline: no map is asked, the failure stands at once so the wake waits for online; proved: the test was red before this throw (#1923's failing-test commit)",
 			"test": "packages/core/test/browser/entry-location-offline.test.ts",
-			"name": "fails at once while offline, asking no map, so the wake hears it offline"
+			"name": "fails at once while offline, with the clock stopped and no timer left waiting, asking no map, so the wake hears it offline"
 		},
 		{
 			"site": "packages/core/src/runtime/entry-locations.ts > load_entry > throw:1",
 			"reason": "a recovery that finds no other file: proved: no recovery at all turns entry-location-fallback.test.ts red, and a retry of the very file that failed turns this test red",
 			"test": "packages/core/test/browser/entry-location-head-dropped.test.ts",
-			"name": "the HEAD for the failed file gets no answer: the import’s own failure stands at once"
+			"name": "the HEAD for the failed file gets no answer: the import’s own failure stands at once, with the clock stopped and no timer left waiting"
 		},
 		{
 			"site": "packages/core/src/runtime/import-again.ts > run > throw:0",
@@ -1757,7 +1757,7 @@
 			"site": "packages/core/src/hooks.ts > OgygiaHandle > route > catch:0",
 			"reason": "a page-facts data answer whose headers cannot change (a redirect): proved: the failure thrown turns the test red, twice",
 			"test": "packages/core/test/handle-failures.test.ts",
-			"name": "an answer whose headers cannot change goes out as it is, without the route header"
+			"name": "an answer whose headers cannot change goes out as a copy that names its route (a lookup that ran only some loads can trust it)"
 		},
 		{
 			"site": "packages/core/src/policies.ts > (module) > policy:7",
@@ -1767,18 +1767,24 @@
 		},
 		{
 			"site": "packages/core/src/hooks.ts > OgygiaHandle > route > catch:1",
+			"reason": "a page-facts answer no copy can hold (an error response): proved: the failure thrown turns the test red",
+			"test": "packages/core/test/handle-failures.test.ts",
+			"name": "an answer no copy can hold (an error response) goes out as it is"
+		},
+		{
+			"site": "packages/core/src/hooks.ts > OgygiaHandle > route > catch:2",
 			"reason": "a page with an early hole under a CSP, whose headers cannot change: proved: the failure thrown turns the test red, twice",
 			"test": "packages/core/test/handle-failures.test.ts",
 			"name": "goes out under the platform’s own policy: the script’s hash is not added, and nothing throws"
 		},
 		{
-			"site": "packages/core/src/hooks.ts > OgygiaHandle > route > catch:2",
+			"site": "packages/core/src/hooks.ts > OgygiaHandle > route > catch:3",
 			"reason": "server delta on and a page whose headers cannot change: proved: the failure thrown turns the test red, twice",
 			"test": "packages/core/test/handle-failures.test.ts",
 			"name": "with server delta on, the page goes out as the platform made it, without the vary"
 		},
 		{
-			"site": "packages/core/src/hooks.ts > OgygiaHandle > route > catch:3",
+			"site": "packages/core/src/hooks.ts > OgygiaHandle > route > catch:4",
 			"reason": "a devtools build, a page whose headers cannot change: proved: the failure thrown turns the test red, twice",
 			"test": "packages/core/test/devtools-page-headers-immutable.test.ts",
 			"name": "a devtools browser’s page whose headers cannot change goes out without the profiling headers"
