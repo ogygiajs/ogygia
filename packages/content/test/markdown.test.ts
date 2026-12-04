@@ -343,6 +343,13 @@ describe('the compiled module', () => {
 		expect(() => compile(code, { generate: 'server' })).not.toThrow();
 	});
 
+	it('gives a page with no module script a Svelte 5 `<script module>`, as mdsvex 1.x writes one', async () => {
+		const code = await render('Hi.\n');
+		expect(code.startsWith('<script module>\n')).toBe(true);
+		expect(code).not.toContain('context="module"');
+		expect(() => compile(code, { generate: 'server' })).not.toThrow();
+	});
+
 	it('a fence with a title has one header: its data-file, with no figure caption', async () => {
 		const code = await render(dedent`
 			\`\`\`ts title="a.ts"
