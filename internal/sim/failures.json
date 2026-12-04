@@ -260,16 +260,22 @@
 			"name": "is none when Kit cannot give it"
 		},
 		{
-			"site": "packages/core/src/server/render-page.ts > RecordedFacts > name > catch:0",
-			"reason": "a page view's data devalue cannot write leaves its facts unnamed, so a cached hole rendered from them is never kept; proved by hand: the catch made to answer a fixed tag turns the test red (the second hole is served the kept render)",
+			"site": "packages/core/src/server/render-page.ts > render_page_version > catch:0",
+			"reason": "a page view's data devalue cannot write (a function) is versioned by its JSON, or by nothing, and nothing is kept for its holes; proved by hand: the catch made to rethrow turns the test red",
 			"test": "packages/core/test/render-page-kept.test.ts",
-			"name": "a cached hole from a page view whose data devalue cannot write renders from it, and is never kept"
+			"name": "a page view whose data neither devalue nor JSON can write carries no version"
 		},
 		{
-			"site": "packages/core/src/server/render-page.ts > watched_data > refuse > throw:0",
-			"reason": "dev: a write into page.data a page shares with its holes throws outside_page_data_write; proved by hand: the set and delete traps made to write through turn the test red",
-			"test": "packages/core/test/render-page.test.ts",
-			"name": "dev: a write into page.data, which a page shares with its holes, is a coded error"
+			"site": "packages/core/src/server/render-page.ts > render_page_version > catch:1",
+			"reason": "data neither devalue nor JSON can write (a function and a bigint) mints no version: the hole's address is its call alone, and it looks its page up; proved by hand: the catch made to rethrow turns the test red",
+			"test": "packages/core/test/render-page-kept.test.ts",
+			"name": "a page view whose data neither devalue nor JSON can write carries no version"
+		},
+		{
+			"site": "packages/core/src/server/render-page.ts > kept_for > catch:0",
+			"reason": "a kept text the app's transport refuses to decode is no hit: the hole looks its page up, as a lookup whose decode fails misses; proved by hand: the catch made to rethrow turns the test red",
+			"test": "packages/core/test/render-page-kept.test.ts",
+			"name": "a kept text the app transport cannot decode looks its page up"
 		},
 		{
 			"site": "packages/core/src/runtime/router-nav.ts > restorer_in > timer:0",
@@ -7143,7 +7149,6 @@
 		"packages/core/src/server/render-cache.ts > cached_render > throw:1",
 		"packages/core/src/server/render-page.ts > page_url_of > catch:0",
 		"packages/core/src/server/render-page.ts > prepare_render_page > stale:0",
-		"packages/core/src/server/render-page.ts > render_page_version > catch:0",
 		"packages/core/src/server/render-page.ts > render_page_facts_script > catch:0",
 		"packages/core/src/server/stream-regions.ts > batch_stream > refused:0",
 		"packages/core/src/server/stream-regions.ts > batch_stream > start > stream:0",

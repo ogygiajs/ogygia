@@ -131,7 +131,10 @@ const { mint_server_region } = await import('../src/server/region-endpoint.ts');
 const { record_page } = await import('../src/page-seed-registry.ts');
 const { kit_page_ready, kit_page_version } = await import('../src/server/kit-context.ts');
 const { render_cache_clear } = await import('../src/server/render-cache.ts');
-const { reset_page_lookups } = await import('../src/server/render-page.ts');
+const { need_page_keys, prepare_render_page, reset_page_lookups } =
+	await import('../src/server/render-page.ts');
+const { browser_of, cookie_jar, facts_address, KeptFacts, visitor_of } =
+	await import('../src/server/kept-facts.ts');
 const { observe_reads, ReadSet, unwatched_address } = await import('../src/plugin/reads.ts');
 
 const ORIGIN = 'https://app.test';
@@ -432,18 +435,19 @@ function write(
 }
 
 describe('B1: the address names every personal header and the data as devalue writes it', () => {
-	for (const header of [
-		'x-auth-request-user',
-		'proxy-authorization',
-		'x-user-id',
-		'x-forwarded-for'
-	])
-		it(`another visitor told apart only by ${header} looks its own page up`, async () => {
-			const [first] = await page_view({ headers: { [header]: 'alice' } });
-			const out = await hole(first, { headers: { [header]: 'bob' } });
-			expect(out).not.toContain('@page');
-			expect(lookups).toHaveLength(1);
-		});
+	const told_apart_by = async (header: string) => {
+		const [first] = await page_view({ headers: { [header]: 'alice' } });
+		const out = await hole(first, { headers: { [header]: 'bob' } });
+		expect(out).not.toContain('@page');
+		expect(lookups).toHaveLength(1);
+	};
+
+	it('a visitor told apart from another only by a proxy header looks its own page up', () =>
+		told_apart_by('x-auth-request-user'));
+
+	for (const header of ['proxy-authorization', 'x-user-id', 'x-forwarded-for'])
+		it(`another visitor told apart only by ${header} looks its own page up`, () =>
+			told_apart_by(header));
 
 	for (const header of ['x-auth-request-user', 'proxy-authorization', 'x-user-id'])
 		it(`${header}: bob's hole never renders alice's profile (data whose JSON is equal)`, async () => {
@@ -503,15 +507,65 @@ describe('B1: the address names every personal header and the data as devalue wr
 		});
 });
 
-describe('S1: a write from the visitor ends the facts kept for them', () => {
-	for (const how of ['command', 'form action', 'endpoint'] as const)
-		it(`a hole woken after a ${how} (a POST) looks its page up`, async () => {
-			const [first] = await page_view(ALICE);
-			await write(ALICE, how);
-			lookups = [];
-			expect(await hole(first, ALICE)).toContain('<p>alice</p>');
-			expect(lookups).toHaveLength(1);
+describe('kept facts that cannot be used look the page up', () => {
+	it('a page view whose data neither devalue nor JSON can write carries no version', async () => {
+		const [first] = await page_view(ALICE, undefined, [], PAGE, {
+			late: () => 'fn',
+			big: 10n
 		});
+		expect(pv_of(first)).toBeNull();
+		expect(await hole(first, ALICE)).toContain('<p>alice</p>');
+		expect(lookups).toHaveLength(1);
+	});
+
+	it('a kept text the app transport cannot decode looks its page up', async () => {
+		class Thing {}
+		const version = '0123456789abcdef';
+		const request = new Request(`${ORIGIN}/__ogygia__?pv=${version}`, {
+			headers: { referer: PAGE, 'sec-fetch-site': 'same-origin', ...ALICE.headers }
+		});
+		const event = event_for(request, ALICE);
+		const visitor = visitor_of(cookie_jar('who=alice'), request.headers, '198.51.100.4');
+		KeptFacts.get().keep(facts_address(visitor, new URL(PAGE), version), {
+			text: devalue.stringify(
+				{ thing: new Thing() },
+				{ Thing: (v: unknown) => v instanceof Thing && [1] }
+			),
+			url: PAGE,
+			route: { id: '/landing' },
+			params: {},
+			browser: browser_of(request.headers, '198.51.100.4'),
+			stamp: KeptFacts.get().now()
+		});
+		need_page_keys(request, null, version);
+		const refuses = {
+			Thing: {
+				encode: () => false,
+				decode: () => {
+					throw new Error('not a thing');
+				}
+			}
+		};
+		await with_request_store({ event, state: {} } as never, () =>
+			prepare_render_page(event as never, refuses, true)
+		);
+		expect(lookups).toHaveLength(1);
+	});
+});
+
+describe('S1: a write from the visitor ends the facts kept for them', () => {
+	const woken_after = async (how: 'command' | 'form action' | 'endpoint') => {
+		const [first] = await page_view(ALICE);
+		await write(ALICE, how);
+		lookups = [];
+		expect(await hole(first, ALICE)).toContain('<p>alice</p>');
+		expect(lookups).toHaveLength(1);
+	};
+
+	it('a hole woken after a remote command looks its page up', () => woken_after('command'));
+
+	for (const how of ['form action', 'endpoint'] as const)
+		it(`a hole woken after a ${how} (a POST) looks its page up`, () => woken_after(how));
 
 	it('a write that carries more cookies (one scoped to its path) ends them too', async () => {
 		const [first] = await page_view(ALICE);

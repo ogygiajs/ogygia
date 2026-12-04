@@ -266,25 +266,6 @@ describe('render_page: one model, three venues', () => {
 		expect(said[0]).toContain('page.data.headerLocale');
 	});
 
-	it('dev: a write into page.data, which a page shares with its holes, is a coded error', async () => {
-		configure_render_page({ warn: () => {}, nodes: null });
-		const event = event_of({
-			url: 'https://a.test/_app/remote/abc/header',
-			referer: 'https://a.test/p',
-			remote: true,
-			fetch: (async () => answer(kit_data([{ signedIn: true }]))) as RequestEvent['fetch']
-		});
-		await prepare_render_page(event, undefined, null);
-		const data = render_page(undefined, event)!.data as Record<string, unknown>;
-		expect(() => (data.signedIn = false)).toThrow(
-			expect.objectContaining({ code: 'outside_page_data_write' })
-		);
-		expect(() => delete data.signedIn).toThrow(
-			expect.objectContaining({ code: 'outside_page_data_write' })
-		);
-		expect(data.signedIn).toBe(true);
-	});
-
 	it('a hole looks up only when its tree reads page.data; a cross-origin Referer never', async () => {
 		let calls = 0;
 		const fetch = (async () => {

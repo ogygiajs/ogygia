@@ -179,6 +179,16 @@ const observed = new WeakSet<Request>();
 
 const addresses = new WeakMap<RequestEvent, () => string>();
 
+/** The personal headers `headers` carries, by the same test {@link observe_reads} uses, read past
+ *  its watch (ogygia's own read: a key that names the visitor, never the render's). As the headers
+ *  iterate: lower-case names, in order. */
+export function unwatched_personal_headers(headers: Headers): [name: string, value: string][] {
+	const out: [string, string][] = [];
+	for (const [name, value] of Headers.prototype.entries.call(headers))
+		if (is_personal_header(name)) out.push([name, value]);
+	return out;
+}
+
 /** The client's address as Kit gives it, read past {@link observe_reads}' watch: ogygia's own read
  *  (a key that names the visitor), never the render's. Null when Kit cannot say. */
 export function unwatched_address(event: RequestEvent): string | null {

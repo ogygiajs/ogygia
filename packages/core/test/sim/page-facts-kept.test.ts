@@ -286,7 +286,8 @@ describe("a page view's kept facts, raced by its holes and writes", () => {
 	for (const seed of SEEDS)
 		it(`seed ${seed}: a hole after the page view looks nothing up; none renders another visitor’s facts or facts from before a write; all settle`, () =>
 			race({ runs: 300, seed }));
-	for (const { seed, path } of PINNED)
-		it(`pinned ${seed} ${path}: a hole after a write never renders the page's facts from before it`, () =>
-			race({ runs: 300, seed, path }));
+	it("pinned: a hole after a write never renders the page's facts from before it (seed 314)", () =>
+		race({ runs: 300, ...PINNED[0] }));
+	it("pinned: a hole after a write never renders the page's facts from before it (seed 2371)", () =>
+		race({ runs: 300, ...PINNED[1] }));
 });

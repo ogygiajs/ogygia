@@ -56,16 +56,20 @@ import {
 import type { ServerManifestModule } from '../contract/virtual-modules.ts';
 import { shape_page_data, type SeedAsk } from './seed-shape.ts';
 import { PAGE_FACTS_SCRIPT_TYPE } from '../page-facts-script.ts';
-import { line, OgygiaError, warn } from '../messages/server.ts';
+import { line, warn } from '../messages/server.ts';
 import { note_hole_page_read, note_page_lookup_key_skipped } from './rules.ts';
 import {
+	browser_of,
 	cookie_jar,
 	facts_address,
 	facts_version,
 	jar_after,
 	KeptFacts,
-	visitor_of
+	visitor_of,
+	type KeptPage
 } from './kept-facts.ts';
+import { parse as devalue_parse } from 'devalue';
+import { is_islands_endpoint } from './endpoint.ts';
 import { unwatched_address } from '../plugin/reads.ts';
 import { server_ports } from '../server-ports.ts';
 
@@ -481,43 +485,13 @@ class LookedUpFacts implements FactsRead {
 	}
 }
 
-class RecordedFacts implements FactsRead {
-	readonly #facts: PageFacts;
-	readonly #encoders: Record<string, (v: unknown) => unknown>;
-	#tag: string | null = null;
-
-	constructor(facts: PageFacts, encoders: Record<string, (v: unknown) => unknown>) {
-		this.#facts = facts;
-		this.#encoders = encoders;
-	}
-
-	get tag(): string {
-		this.#tag ??= this.#name();
-		return this.#tag;
-	}
-
-	#name(): string {
-		const facts = this.#facts;
-		try {
-			const text = devalue_text(facts.data, this.#encoders);
-			return createHash('sha256')
-				.update(`${JSON.stringify([facts.route, facts.params])}\n${text}`, 'utf8')
-				.digest('hex');
-			// oxlint-disable-next-line ogygia/no-silent-failures -- data devalue cannot write is not named: a render made from it is never kept
-		} catch {
-			return UNNAMED_FACTS;
-		}
-	}
-}
-
 const facts_reads = new WeakMap<PageFacts, FactsRead>();
 
 function facts_read(facts: PageFacts | null | undefined): FactsRead {
 	if (!facts) return UNNAMED_READ;
 	let read = facts_reads.get(facts);
 	if (read === undefined) {
-		const encoders = recorded.get(facts);
-		read = encoders ? new RecordedFacts(facts, encoders) : new LookedUpFacts(facts);
+		read = new LookedUpFacts(facts);
 		facts_reads.set(facts, read);
 	}
 	return read;
@@ -563,13 +537,13 @@ export function prepare_render_page(
 	if (answered.has(request)) return;
 	const page = page_url_of(event);
 	if (page === event.url) return;
-	const kept = kept_for(event, page);
+	const decoders: Record<string, (v: unknown) => unknown> = {};
+	for (const name in transport ?? {}) decoders[name] = transport![name].decode;
+	const kept = kept_for(event, page, decoders);
 	if (kept) {
 		answered.set(request, kept);
 		return;
 	}
-	const decoders: Record<string, (v: unknown) => unknown> = {};
-	for (const name in transport ?? {}) decoders[name] = transport![name].decode;
 	// (STALE only once the request has ended: the render goes on without the facts)
 	const need = needs.get(request) ?? null;
 	return looked_up(request)
@@ -687,16 +661,7 @@ function asked_data(
  * comes out "signed out" with no error anywhere).
  */
 function watched_data(facts: PageFacts, say: (message: string) => void): Record<string, unknown> {
-	const refuse = (key: string | symbol): never => {
-		throw new OgygiaError('outside_page_data_write', {
-			path: facts.url.pathname,
-			key: String(key)
-		});
-	};
 	return new Proxy(facts.data, {
-		set: (_target, key) => refuse(key),
-		deleteProperty: (_target, key) => refuse(key),
-		defineProperty: (_target, key) => refuse(key),
 		get(target, key, receiver) {
 			if (typeof key === 'string' && !NOT_A_KEY.has(key) && !(key in target)) {
 				let seen = warned_keys.get(facts);
@@ -711,25 +676,27 @@ function watched_data(facts: PageFacts, say: (message: string) => void): Record<
 	});
 }
 
-type Minted = { version: string; weight: number; facts: PageFacts | null };
+/** A version minted in a request, and (a page render whose data devalue writes) what it keeps. */
+type Minted = { version: string; kept: Omit<KeptPage, 'browser' | 'stamp'> | null };
 const minted = new WeakMap<Request, Minted>();
-const responded = new WeakMap<
-	Request,
-	{ event: RequestEvent; headers: Headers; encoders: Record<string, (v: unknown) => unknown> }
->();
-const recorded = new WeakMap<PageFacts, Record<string, (v: unknown) => unknown>>();
+const responded = new WeakMap<Request, { event: RequestEvent; headers: Headers }>();
+/** When each page render began, in the write world: what it keeps is of that moment. */
+const began = new WeakMap<Request, number>();
 
 /**
  * A HOLE'S ADDRESS NAMES ITS PAGE: the call (id + props) and the page facts its tree renders from.
  * A region refreshed after the page's data changed (a locale saved) re-mints its holes with a new
  * version, so each fetches its new answer; a refresh that changed nothing keeps the address and the
  * answer it has. The version of this request's page: its looked-up facts (a render for a page) or
- * its recorded snapshot (in the page), as a keyed tag (`facts_version`) made once per request;
- * `''` when there is no data. A page view that mints one keeps its facts for its holes.
+ * its recorded snapshot (in the page), as a keyed tag (`facts_version`) of their devalue text (with
+ * the app's `transport`) made once per request; `''` when there is no data. A page view that mints
+ * one keeps that text for its holes. Data devalue cannot write (a function, a streamed promise) is
+ * named by its JSON, and nothing is kept for it.
  */
 export function render_page_version(
 	event: RequestEvent | undefined,
-	snapshot: PageSnapshot | undefined
+	snapshot: PageSnapshot | undefined,
+	transport?: Transport
 ): string {
 	if (!event) return '';
 	const request = event.request;
@@ -739,35 +706,66 @@ export function render_page_version(
 	if (known !== undefined) return known.version;
 	const data = for_a_page ? facts_of(request)?.data : snapshot?.data;
 	if (!data || typeof data !== 'object') return '';
-	let json: string | undefined;
+	const encoders: Record<string, (v: unknown) => unknown> = {};
+	for (const name in transport ?? {}) encoders[name] = transport![name].encode;
+	let text: string | undefined;
+	let lossless = true;
 	try {
-		json = JSON.stringify(data);
-		// oxlint-disable-next-line ogygia/no-silent-failures -- a value JSON cannot write (a cycle, a bigint): no version, the address is the call alone
-	} catch {}
+		text = devalue_text(data, encoders);
+		// oxlint-disable-next-line ogygia/no-silent-failures -- data devalue cannot write (a function, a promise): named by its JSON below, nothing kept
+	} catch {
+		lossless = false;
+		try {
+			text = JSON.stringify(data);
+			// oxlint-disable-next-line ogygia/no-silent-failures -- a value JSON cannot write (a cycle, a bigint): no version, the address is the call alone
+		} catch {}
+	}
 	// (no data yet — a hole minted before the page recorded its snapshot — is not remembered)
-	if (json === undefined) return '';
+	if (text === undefined) return '';
 	const m: Minted = {
-		version: facts_version(json),
-		weight: json.length,
-		facts: for_a_page ? null : recorded_facts(event, snapshot!, data as Record<string, unknown>)
+		version: facts_version(text, lossless),
+		kept: for_a_page || !lossless ? null : page_kept(event, snapshot!, text)
 	};
 	minted.set(request, m);
 	if (responded.has(request)) keep_minted(request);
 	return m.version;
 }
 
-function recorded_facts(
+function page_kept(
 	event: RequestEvent,
 	snap: PageSnapshot,
-	data: Record<string, unknown>
-): PageFacts {
+	text: string
+): Omit<KeptPage, 'browser' | 'stamp'> {
 	return {
-		url: snap.url?.href ? new URL(snap.url.href) : event.url,
-		params: snap.params ?? event.params ?? {},
-		route: snap.route ?? { id: event.route?.id ?? null },
-		data,
-		source: null
+		text,
+		url: snap.url?.href ? new URL(snap.url.href).href : event.url.href,
+		route: { id: snap.route?.id ?? event.route?.id ?? null },
+		params: { ...(snap.params ?? event.params ?? {}) }
 	};
+}
+
+/**
+ * A request begins. A write (a method that may change what the server holds, but the holes' own
+ * batch, which only reads) puts every page view its browser kept out of date, now and again when it
+ * ends: the returned function, called once the response is made. Any other request notes the write
+ * world now: a page render keeps its facts as of then.
+ */
+export function page_facts_began(event: RequestEvent): (() => void) | null {
+	const request = event.request;
+	const method = request.method;
+	if (
+		method === 'GET' ||
+		method === 'HEAD' ||
+		method === 'OPTIONS' ||
+		is_islands_endpoint(event.url.pathname)
+	) {
+		began.set(request, KeptFacts.get().now());
+		return null;
+	}
+	const kept = KeptFacts.get();
+	const browser = browser_of(request.headers, unwatched_address(event));
+	kept.wrote(browser);
+	return () => kept.wrote(browser);
 }
 
 /**
@@ -775,38 +773,54 @@ function recorded_facts(
  * version its render minted, if any, keeps its facts for the holes the same browser asks for next.
  * A version minted later in the response (a late region) keeps them when it is minted.
  */
-export function page_responded(
-	event: RequestEvent,
-	headers: Headers,
-	transport: Transport | undefined
-): void {
-	const encoders: Record<string, (v: unknown) => unknown> = {};
-	for (const name in transport ?? {}) encoders[name] = transport![name].encode;
-	responded.set(event.request, { event, headers, encoders });
+export function page_responded(event: RequestEvent, headers: Headers): void {
+	responded.set(event.request, { event, headers });
 	keep_minted(event.request);
 }
 
 function keep_minted(request: Request): void {
 	const m = minted.get(request);
 	const out = responded.get(request);
-	if (!m?.facts || !out) return;
-	const { event, headers, encoders } = out;
+	const stamp = began.get(request);
+	if (!m?.kept || !out || stamp === undefined) return;
+	const { event, headers } = out;
 	const jar = jar_after(
 		cookie_jar(Headers.prototype.get.call(request.headers, 'cookie')),
 		headers.getSetCookie()
 	);
-	const visitor = visitor_of(jar, request.headers, unwatched_address(event));
-	recorded.set(m.facts, encoders);
-	KeptFacts.get().keep(facts_address(visitor, event.url, m.version), m.facts, m.weight);
+	const address = unwatched_address(event);
+	const visitor = visitor_of(jar, request.headers, address);
+	KeptFacts.get().keep(facts_address(visitor, event.url, m.version), {
+		...m.kept,
+		browser: browser_of(request.headers, address),
+		stamp
+	});
 }
 
-function kept_for(event: RequestEvent, page: URL): PageFacts | undefined {
+/** The facts a page view kept for this hole request, as an object of its own (its text parsed
+ *  again: no other request sees what a render does to it), or undefined: a lookup. */
+function kept_for(
+	event: RequestEvent,
+	page: URL,
+	decoders: Record<string, (v: unknown) => unknown>
+): PageFacts | undefined {
 	const version = asked_versions.get(event.request);
 	if (!version || (event as { isRemoteRequest?: boolean }).isRemoteRequest === true) return;
 	const request = event.request;
 	const jar = cookie_jar(Headers.prototype.get.call(request.headers, 'cookie'));
 	const visitor = visitor_of(jar, request.headers, unwatched_address(event));
-	return KeptFacts.get().at(facts_address(visitor, page, version));
+	const kept = KeptFacts.get().at(facts_address(visitor, page, version));
+	if (!kept) return;
+	try {
+		const data = devalue_parse(kept.text, decoders) as Record<string, unknown>;
+		const route = { id: kept.route.id };
+		const params = { ...kept.params };
+		const source = `ogygia:kept\n${JSON.stringify([route, params])}\n${kept.text}`;
+		return { url: new URL(kept.url), params, route, data, source };
+		// oxlint-disable-next-line ogygia/no-silent-failures -- a transport decoder that throws on the kept text: the hole looks its page up
+	} catch {
+		return;
+	}
 }
 
 const reads_now = (request: Request): Reads => open_reads() ?? request_facts(request).reads;

@@ -1,19 +1,34 @@
-import { cache, clock, scope, type Cache, type Scope } from '@ogygia/machine';
+import { cache, clock, scope, world, type Cache, type Scope, type World } from '@ogygia/machine';
 import { createHash } from 'node:crypto';
 import { sign } from './hmac.ts';
 import { signing_key } from './signing-key.ts';
-import type { PageFacts } from './page-facts.ts';
+import { unwatched_personal_headers } from '../plugin/reads.ts';
 
 /** How long a page view's facts are kept for its holes, ms. */
 export const FACTS_KEPT_MS = 30_000;
-/** The most a process keeps of page views' facts, by the length of their JSON. */
+/** The most heap a process gives to page views' kept facts, in bytes. Each kept page view weighs
+ *  {@link kept_weight}: what it holds is strings (its devalue text, its address), so the weight
+ *  counts their characters at two bytes each, plus a fixed share for the entry around them. */
 export const FACTS_KEPT_BYTES = 16_000_000;
+/** The heap one kept entry takes besides its strings: the cache's entry, the record, its fields. */
+export const FACTS_KEPT_ENTRY_BYTES = 512;
 
-/** The keyed version of a page's data (its JSON text): 64 bits of an HMAC under the region key,
- *  as 16 hex characters. The same data gives the same version, so a refresh that changed nothing
- *  keeps every hole's address. */
-export function facts_version(json: string): string {
-	return sign(signing_key().secret, `ogygia:page-version\n${json}`).slice(0, 16);
+/** The heap a kept page view takes, in bytes: its strings at two bytes a character (the most a
+ *  string takes), and {@link FACTS_KEPT_ENTRY_BYTES}. */
+export function kept_weight(address: string, kept: KeptPage): number {
+	let chars = address.length + kept.text.length + kept.url.length + (kept.route.id?.length ?? 0);
+	for (const name in kept.params) chars += name.length + (kept.params[name]?.length ?? 0);
+	return 2 * chars + FACTS_KEPT_ENTRY_BYTES;
+}
+
+/** The keyed version of a page's data: 64 bits of an HMAC under the region key, as 16 hex
+ *  characters, of its text. `lossless`: the text is devalue's (with the app's transport), which
+ *  writes the data whole; otherwise its JSON, which can write two different values alike (a Map, a
+ *  Set), so it names a version and nothing is kept by it. The two never give one version. The same
+ *  data gives the same version, so a refresh that changed nothing keeps every hole's address. */
+export function facts_version(text: string, lossless: boolean): string {
+	const kind = lossless ? 'page-version' : 'page-version:json';
+	return sign(signing_key().secret, `ogygia:${kind}\n${text}`).slice(0, 16);
 }
 
 type Jar = [name: string, value: string][];
@@ -58,21 +73,25 @@ export function jar_after(jar: Jar, set_cookies: readonly string[]): Jar {
 	return next;
 }
 
-/** Who asks: a hash of what Kit's handle and loads see of the browser. */
+/** Who asks: a hash of what Kit's handle and loads see of the visitor: the cookies (`jar`), every
+ *  personal header but `cookie` (in `jar`) and `referer` (it names the page, and a page and its
+ *  holes send different ones), and the client address. */
 export function visitor_of(jar: Jar, headers: Headers, address: string | null): string {
-	const get = (name: string) => Headers.prototype.get.call(headers, name);
 	const cookies = jar.map(([name, value]) => `${name}=${value}`).sort();
+	const personal = unwatched_personal_headers(headers).filter(
+		([name]) => name !== 'cookie' && name !== 'referer'
+	);
 	return createHash('sha256')
-		.update(
-			JSON.stringify([
-				cookies,
-				get('authorization'),
-				get('accept-language'),
-				get('user-agent'),
-				address
-			]),
-			'utf8'
-		)
+		.update(JSON.stringify([cookies, personal, address]), 'utf8')
+		.digest('hex');
+}
+
+/** The browser that asks, as a write names it: its address and `user-agent`, the same on every
+ *  request it sends (a request's cookies and headers can differ by its path and by who sends it).
+ *  Coarser than {@link visitor_of}: every visitor it names is one browser. */
+export function browser_of(headers: Headers, address: string | null): string {
+	return createHash('sha256')
+		.update(JSON.stringify([Headers.prototype.get.call(headers, 'user-agent'), address]), 'utf8')
 		.digest('hex');
 }
 
@@ -81,9 +100,20 @@ export function facts_address(visitor: string, page: URL, version: string): stri
 	return `${signing_key().fp}\n${visitor}\n${page.origin}${page.pathname}${page.search}\n${version}`;
 }
 
-type Kept = { facts: PageFacts; weight: number };
+/** A page view's facts as kept: its data as devalue wrote it (with the app's transport), the page it
+ *  is of, the route and params Kit matched (strings only: a hit copies them), the browser that
+ *  viewed it and the write world's stamp when its render began. */
+export type KeptPage = {
+	text: string;
+	url: string;
+	route: { readonly id: string | null };
+	params: Readonly<Record<string, string | undefined>>;
+	browser: string;
+	stamp: number;
+};
 
-/** The process's kept facts: bounded by size, each kept {@link FACTS_KEPT_MS}. */
+/** The process's kept facts: bounded by heap, each kept {@link FACTS_KEPT_MS}, and out of date once
+ *  their browser writes. */
 export class KeptFacts {
 	static #held: KeptFacts | undefined;
 	static get(): KeptFacts {
@@ -95,21 +125,37 @@ export class KeptFacts {
 		if (held) held.#life.close();
 	}
 	readonly #life: Scope = scope();
-	readonly #kept: Cache<string, Kept> = cache<string, Kept>({
+	/** Moves for a browser each time it writes: a page view kept from before is out of date. */
+	readonly #writes: World<string> = world.keyed<string>();
+	readonly #kept: Cache<string, KeptPage> = cache<string, KeptPage>({
 		name: 'kept page facts',
 		max: FACTS_KEPT_BYTES,
-		weigh: (kept) => kept.weight,
+		weigh: (kept, address) => kept_weight(address, kept),
 		keep: FACTS_KEPT_MS,
 		owner: this.#life
 	});
 
-	/** Keeps `facts` (`weight`: the length of their JSON) at `address`. */
-	keep(address: string, facts: PageFacts, weight: number): void {
-		this.#kept.set(address, { facts, weight });
+	/** The write world now: a page render takes it when it begins. */
+	now(): number {
+		return this.#writes.stamp();
 	}
 
-	/** The facts kept at `address`, if any. */
-	at(address: string): PageFacts | undefined {
-		return this.#kept.get(address)?.facts;
+	/** `browser` writes (a request that may change what the server holds begins, or ends): every
+	 *  page view it kept before is out of date. */
+	wrote(browser: string): void {
+		this.#writes.bump([browser]);
+	}
+
+	/** Keeps `kept` at `address`. */
+	keep(address: string, kept: KeptPage): void {
+		this.#kept.set(address, kept);
+	}
+
+	/** The page view kept at `address`, if any and its browser wrote nothing since it began. */
+	at(address: string): KeptPage | undefined {
+		const kept = this.#kept.get(address);
+		if (kept === undefined || this.#writes.fresh(kept.stamp, [kept.browser])) return kept;
+		this.#kept.delete(address);
+		return undefined;
 	}
 }
