@@ -4893,16 +4893,48 @@
 			"reason": "browser only: the children of a box-less region, at most 16 (WIDTH); viewport-shared.test.ts runs it in three engines"
 		},
 		{
-			"id": "packages/core/src/runtime/region-box.ts > box_of",
-			"reason": "browser only: getBoundingClientRect reads over a region and at most 16 children three levels deep (node has no layout); region-box.test.ts and scroll-hold.test.ts run it in three engines"
+			"id": "packages/core/src/runtime/router-nav.ts > drawn_box",
+			"reason": "browser only: hands one region to the boot's drawn_box (constant work); scroll-hold.test.ts runs it in three engines"
 		},
 		{
-			"id": "packages/core/src/runtime/region-box.ts > region_box",
-			"reason": "browser only: one box_of walk from a region (node has no layout); region-box.test.ts runs it in three engines"
+			"id": "packages/core/src/runtime/router-nav.ts > place_of",
+			"reason": "browser only, a Back or Forward with a region that draws nothing: drawn_box reads over the elements after it until one draws (node has no layout); scroll-hold.test.ts runs it in three engines"
 		},
 		{
-			"id": "packages/devtools/src/devtools/highlight.ts > has_box",
-			"reason": "browser only, devtools: one getBoundingClientRect read (node has no layout); run by the devtools e2e"
+			"id": "packages/core/src/runtime/region-box.ts > drawn_box",
+			"reason": "browser only: getBoundingClientRect reads over an element and at most 16 children three levels deep, a Range read per text node (node has no layout); region-box.test.ts and scroll-hold.test.ts run it in three engines"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > Tracker > #measure",
+			"reason": "browser only, a watched region that draws only text: one scroll and resize listener pair for the tracker, constant work; region-box.test.ts runs it in three engines"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > Tracker > #measure > again",
+			"reason": "browser only: a scroll or resize queues one frame, constant work; region-box.test.ts runs it in three engines"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > Tracker > #measure > again > later:0~97a9ed",
+			"reason": "browser only: one frame settles each region that draws only text (a handful), linear in them; region-box.test.ts runs it in three engines"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > Tracker > #unmeasure",
+			"reason": "browser only: a set delete and, for the last one, its listeners closed, constant work; region-box.test.ts runs it in three engines"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > crosses",
+			"reason": "browser only: four comparisons against the viewport grown by the margin (node has no viewport); region-box.test.ts runs it in three engines"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > draws_text",
+			"reason": "browser only: a box-less region's child nodes and at most 16 box-less children three levels deep; region-box.test.ts runs it in three engines"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > grown",
+			"reason": "browser only: a root margin of at most four values read against the viewport (node has no viewport); region-box.test.ts runs it in three engines"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > grown > map:0~7c405d",
+			"reason": "browser only: one margin value read, constant work; region-box.test.ts runs it in three engines"
 		},
 		{
 			"id": "packages/core/src/runtime/viewport.ts > measure",

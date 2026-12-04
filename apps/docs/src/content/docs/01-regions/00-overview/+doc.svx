@@ -26,7 +26,7 @@ ogygia handles all of these with one idea, the **region**: a part of the page wi
 
 Every kind is wrapped in the same `<ogygia-region>` element, and every kind whose HTML comes later is fetched from the same signed endpoint, so there is one way to hydrate, one way to sign a request and one way to pass props. Once you know how one kind behaves, the others work the same way with different settings.
 
-The wrapper takes no box of its own: the server writes it `display: contents`, so the region's own elements are what a flex or grid parent lays out, and CSS on the wrapper itself (margin, padding, size) does nothing.
+The wrapper takes no box of its own: the server writes it `display: contents`, so the region's own elements are what a flex or grid parent lays out, and CSS on the wrapper itself (margin, padding, size) does nothing. The style goes in the wrapper's `style` attribute, so a CSP that limits inline styles needs `style-src-attr 'unsafe-inline'` (or `style-src 'unsafe-inline'`). Chromium leaves the box-less wrapper out of the accessibility tree, which a visitor can't notice, since the wrapper has no role, and a printed page may move by a pixel where the wrapper used to break a line.
 
 ## Render and wake {#set-where-the-html-comes-from-and-when-it-wakes}
 

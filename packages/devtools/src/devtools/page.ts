@@ -5,7 +5,7 @@
  * read the same report the tab shows without opening the panel.
  */
 import { beacon_page, hole_request_times, is_headless } from '../profiler/amondin.ts';
-import { OG_FP, region_box, tool_fetch } from '@ogygia/core/internal/instruments';
+import { OG_FP, drawn_box, tool_fetch } from '@ogygia/core/internal/instruments';
 import { built_dev, hook_entries } from './hook-entries.ts';
 import { cache, flights, type Flights } from '@ogygia/machine';
 import { page_ledger } from './ledger-dom.ts';
@@ -136,7 +136,7 @@ export function region_facts(): RegionFact[] {
 	};
 	for (const r of all_regions()) {
 		if (!r.fp) continue;
-		const box = region_box(r.el);
+		const box = drawn_box(r.el);
 		const own_bytes = own.size && r.kind === 'island' ? own.get(abs(r.entry)) : undefined;
 		// DRAWS NOTHING ON THIS SCREEN: no box of its own nor a child's (its CSS hides it here, or it is
 		// empty) — then its top is no place on the page, and the screen sizes that show it are the news
@@ -366,7 +366,7 @@ export function hole_waits(since: number = last_nav()?.t ?? -Infinity, fcp = 0):
 		} catch {
 			id = '';
 		}
-		const rect = el ? region_box(el) : null;
+		const rect = el ? drawn_box(el) : null;
 		// how long the visitor SAW the fallback: from the first paint (or the hole's own start, when
 		// later: one woken by a scroll) to the swap. The fetch step alone undercounts: a prefetch may
 		// have started the request earlier, and the fallback was on screen since the paint anyway

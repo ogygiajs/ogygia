@@ -20,7 +20,6 @@ import { spa_html_cacheable } from './spa-cacheable.ts';
 import { is_dangerous_head_node } from './head-deny.ts';
 import { pin_region_urls } from './entry-locations.ts';
 import { document_key } from './document-address.ts';
-import { region_box } from './region-box.ts';
 import { retire_page_head_copies } from './head-copies.ts';
 import { emit as dt_emit } from '../events/bus.ts';
 import {
@@ -70,6 +69,7 @@ import {
 	L_REGISTER_ISLAND_GRAPH,
 	L_RUNS_ENTRY,
 	L_RUNTIME_SESSION,
+	L_DRAWN_BOX,
 	L_SHEETS_IN_USE,
 	L_SOFT,
 	L_SRCSET_CANDIDATES,
@@ -86,6 +86,7 @@ const KitBoot = { document_has: (doc: ParentNode) => boot_link()[L_KIT_BOOT].doc
 const regions_in_shadow = () => boot_link()[L_REGIONS_IN_SHADOW]();
 const sheets_in_use = () => boot_link()[L_SHEETS_IN_USE]();
 const session = () => boot_link()[L_RUNTIME_SESSION];
+const drawn_box = (el: Element) => boot_link()[L_DRAWN_BOX](el);
 const adopt_response = (next: Document) => boot_link()[L_ADOPT_RESPONSE](next);
 type Life = import('@ogygia/machine').Life;
 type Stale = import('@ogygia/machine').Stale;
@@ -907,9 +908,9 @@ function islands_above(y: number): Element[] {
 		if (r.parentElement?.closest('ogygia-region[entry]')) continue;
 		const wake = r.getAttribute('wake') || 'load';
 		if (wake !== 'load' && wake !== 'idle' && wake !== 'visible') continue;
-		const box = region_box(r);
+		const box = drawn_box(r);
 		if (!box) {
-			if (wake !== 'visible') out.push(r);
+			if (wake !== 'visible' && place_of(r) + scrollY < y) out.push(r);
 			continue;
 		}
 		if (box.top + scrollY >= y) continue;
@@ -917,6 +918,19 @@ function islands_above(y: number): Element[] {
 		out.push(r);
 	}
 	return out;
+}
+
+function place_of(region: Element): number {
+	for (
+		let at: Element | null = region;
+		at && at !== document.documentElement;
+		at = at.parentElement
+	)
+		for (let n = at.nextElementSibling; n; n = n.nextElementSibling) {
+			const box = drawn_box(n);
+			if (box) return box.top;
+		}
+	return Infinity;
 }
 
 const RELOAD_MARK = 'ogygia:soft-refresh-reload';

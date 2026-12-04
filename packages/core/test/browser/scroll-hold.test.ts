@@ -8,6 +8,10 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { lifeOf } from '@ogygia/machine';
 import { scope } from '@ogygia/machine';
 import { hold_scroll, SCROLL_HOLD_MS } from '../../src/runtime/router-nav.ts';
+import { init } from '../../src/runtime/lazy-link.ts';
+import { link_boot } from '../../src/runtime/boot-link.ts';
+
+init(link_boot());
 
 const frame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));

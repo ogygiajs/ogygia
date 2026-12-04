@@ -4,22 +4,29 @@ export type Box = { top: number; bottom: number; left: number; right: number };
 const DEPTH = 3;
 const WIDTH = 16;
 
-/** Where `el` lies on the page, in viewport pixels: its own box, or, when it has none of its own (a
- *  region, which the server writes `display: contents`), the box around its children's, read three
- *  levels and sixteen children deep, as the viewport watch reads it (./viewport.ts `decide`). Null
- *  when nothing in it draws. */
-export function region_box(el: Element): Box | null {
-	return box_of(el, DEPTH);
-}
-
-function box_of(el: Element, depth: number): Box | null {
-	const r = el.getBoundingClientRect();
-	const sized = r.width > 0 || r.height > 0;
-	if ((r.width > 0 && r.height > 0) || depth === 0) return sized ? r : null;
+/** Where `el` draws, in viewport pixels: its own box, or, when it has none of its own (a region,
+ *  which the server writes `display: contents`), the box around what its children draw, text
+ *  included, read three levels and sixteen elements deep. Null when nothing in it draws. The one
+ *  reader of where a region lies: the viewport watch measures by it what its observer cannot see
+ *  (./viewport.ts), and the scroll hold, devtools and the profiler place regions by it. */
+export function drawn_box(el: Element, depth: number = DEPTH): Box | null {
+	const own = el.getBoundingClientRect();
+	const sized = own.width > 0 || own.height > 0;
+	if ((own.width > 0 && own.height > 0) || depth === 0) return sized ? own : null;
 	let box: Box | null = null;
+	let range: Range | null = null;
 	let n = 0;
-	for (let c = el.firstElementChild; c && n < WIDTH; c = c.nextElementSibling, n++) {
-		const b = box_of(c, depth - 1);
+	for (let c = el.firstChild; c && n < WIDTH; c = c.nextSibling) {
+		let b: Box | null = null;
+		if (c.nodeType === 1) {
+			n++;
+			b = drawn_box(c as Element, depth - 1);
+		} else if (c.nodeType === 3 && /\S/.test((c as Text).data)) {
+			range ??= el.ownerDocument.createRange();
+			range.selectNodeContents(c);
+			const r = range.getBoundingClientRect();
+			if (r.width > 0 || r.height > 0) b = r;
+		}
 		if (!b) continue;
 		box = box
 			? {
@@ -30,5 +37,5 @@ function box_of(el: Element, depth: number): Box | null {
 				}
 			: b;
 	}
-	return box ?? (sized ? r : null);
+	return box ?? (sized ? own : null);
 }

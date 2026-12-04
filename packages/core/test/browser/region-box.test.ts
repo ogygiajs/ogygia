@@ -1,7 +1,7 @@
 // A region takes no box of its own (the server writes it `display: contents`): where it lies is read
 // from what it renders, by the same walk the viewport watch uses to decide it is on screen.
 import { afterEach, expect, it } from 'vitest';
-import { region_box } from '../../src/runtime/region-box.ts';
+import { drawn_box } from '../../src/runtime/region-box.ts';
 import { on_screen, once_on_screen, reset_viewport } from '../../src/runtime/viewport.ts';
 
 let root: HTMLElement | null = null;
@@ -19,7 +19,7 @@ function region(inner: string): HTMLElement {
 }
 
 it('a box-less region lies where its children draw, around all of them', () => {
-	const box = region_box(
+	const box = drawn_box(
 		region('<div style="height: 40px"></div><p style="height: 60px; margin: 0"></p>')
 	);
 	expect(box?.top).toBeCloseTo(100, 0);
@@ -27,7 +27,7 @@ it('a box-less region lies where its children draw, around all of them', () => {
 });
 
 it('a box-less region inside a box-less child is read through it', () => {
-	const box = region_box(
+	const box = drawn_box(
 		region('<span style="display:contents"><div style="height: 30px"></div></span>')
 	);
 	expect(box?.top).toBeCloseTo(100, 0);
@@ -35,15 +35,15 @@ it('a box-less region inside a box-less child is read through it', () => {
 });
 
 it('a region with nothing that draws has no box', () => {
-	expect(region_box(region(''))).toBe(null);
-	expect(region_box(region('<div style="display: none"></div>'))).toBe(null);
+	expect(drawn_box(region(''))).toBe(null);
+	expect(drawn_box(region('<div style="display: none"></div>'))).toBe(null);
 });
 
 it('a region with a box of its own is read by it', () => {
 	root = document.createElement('div');
 	root.innerHTML = '<ogygia-region style="display:block; height: 70px"></ogygia-region>';
 	document.body.prepend(root);
-	const box = region_box(root.firstElementChild!);
+	const box = drawn_box(root.firstElementChild!);
 	expect((box?.bottom ?? 0) - (box?.top ?? 0)).toBeCloseTo(70, 0);
 });
 
@@ -55,7 +55,7 @@ it('the box agrees with the viewport watch: on screen, it crosses the screen; wi
 		'<div style="height: 0; width: 0"></div>'
 	]) {
 		const el = region(`<div style="height: 9000px"></div>${inner}`);
-		const box = region_box(el);
+		const box = drawn_box(el);
 		expect(on_screen(el), inner).toBe(
 			box !== null &&
 				box.bottom > 0 &&
@@ -65,7 +65,7 @@ it('the box agrees with the viewport watch: on screen, it crosses the screen; wi
 		);
 		root?.remove();
 		const near = region(inner);
-		const near_box = region_box(near);
+		const near_box = drawn_box(near);
 		expect(on_screen(near), inner).toBe(near_box !== null);
 		root?.remove();
 	}
@@ -74,9 +74,9 @@ it('the box agrees with the viewport watch: on screen, it crosses the screen; wi
 const frame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 
 it('a region that draws only text lies where its text draws (#2470 review 1)', () => {
-	const box = region_box(region('hello'));
+	const box = drawn_box(region('hello'));
 	expect(box).not.toBe(null);
-	expect(box!.top).toBeCloseTo(100, 0);
+	expect(Math.abs(box!.top - 100), 'its text’s line, give or take the font').toBeLessThan(4);
 	expect(box!.bottom - box!.top).toBeGreaterThan(0);
 });
 

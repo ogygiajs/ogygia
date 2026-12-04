@@ -17,9 +17,3 @@
 	<CtxReader label="nav" />
 </Provide>
 
-<style>
-	:global(ogygia-region) {
-		display: block;
-		margin: 6px 0;
-	}
-</style>

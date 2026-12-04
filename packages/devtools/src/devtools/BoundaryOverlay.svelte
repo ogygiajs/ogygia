@@ -17,7 +17,7 @@
 	import { onMount } from 'svelte';
 	import { scope } from '@ogygia/machine';
 	import { snapshot } from '@ogygia/core/events';
-	import { region_box } from '@ogygia/core/internal/instruments';
+	import { drawn_box } from '@ogygia/core/internal/instruments';
 	import { all_regions, region_info, region_name, region_transitive } from './regions.ts';
 	import type { EventNamed } from './bus-events.ts';
 
@@ -73,7 +73,7 @@
 		void frame; // reactive dependency: recompute each animation frame
 		if (!overlay) return [];
 		return all_regions().flatMap((r) => {
-			const box = region_box(r.el);
+			const box = drawn_box(r.el);
 			if (!box) return [];
 			const t = r.kind === 'island' ? region_transitive(r.entry) : null;
 			return [

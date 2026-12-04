@@ -5,7 +5,7 @@
  * huge match stays cheap. No Svelte: plain DOM, one layer, replaced on each call.
  */
 import { scope, type Scope } from '@ogygia/machine';
-import { OG_HIGHLIGHT, region_box } from '@ogygia/core/internal/instruments';
+import { OG_HIGHLIGHT, drawn_box } from '@ogygia/core/internal/instruments';
 
 const MAX_BOXES = 400;
 
@@ -27,16 +27,11 @@ function schedule(shown: Shown, draw: () => void): void {
 
 function highlight(first: Element): void {
 	let at: Element | null = first;
-	while (at && !has_box(at)) at = at.firstElementChild;
+	while (at && !drawn_box(at, 0)) at = at.firstElementChild;
 	try {
 		(at ?? first).scrollIntoView({ behavior: 'smooth', block: 'center' });
 		// oxlint-disable-next-line ogygia/no-silent-failures -- a detached element cannot scroll into view
 	} catch {}
-}
-
-function has_box(el: Element): boolean {
-	const r = el.getBoundingClientRect();
-	return r.width > 0 || r.height > 0;
 }
 
 /** The boxes over page elements, in the dock's shadow root. */
@@ -95,7 +90,7 @@ export class Highlighter {
 		let n = 0;
 		for (const el of els) {
 			if (n >= MAX_BOXES) break;
-			const r = region_box(el);
+			const r = drawn_box(el);
 			if (!r) continue;
 			if (r.bottom < 0 || r.top > vh || r.right < 0 || r.left > vw) continue;
 			const b = document.createElement('div');

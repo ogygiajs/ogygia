@@ -1,6 +1,7 @@
 import { seen, tasks } from '@ogygia/machine';
 import { rootLife } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
+import { drawn_box, type Box } from './region-box.ts';
 
 type Heard = (on: boolean) => void;
 type Seen = { crosses: boolean; w: number; h: number };
@@ -36,6 +37,42 @@ function decide(
 	return s.crosses && (s.w > 0 || s.h > 0);
 }
 
+function draws_text(el: Element, depth: number, read: (el: Element) => Seen | undefined): boolean {
+	for (let n = el.firstChild; n; n = n.nextSibling)
+		if (n.nodeType === 3 && /\S/.test((n as Text).data)) return true;
+	if (depth === 0) return false;
+	for (const c of stand_ins(el)) {
+		const s = read(c);
+		if (s && !(s.w > 0 || s.h > 0) && draws_text(c, depth - 1, read)) return true;
+	}
+	return false;
+}
+
+function grown(margin: string): [top: number, right: number, bottom: number, left: number] {
+	const at = margin
+		.trim()
+		.split(/\s+/)
+		.map(
+			(v, i) =>
+				(parseFloat(v) || 0) * (v.endsWith('%') ? (i % 2 ? innerWidth : innerHeight) / 100 : 1)
+		);
+	const top = at[0] ?? 0;
+	const right = at[1] ?? top;
+	const bottom = at[2] ?? top;
+	return [top, right, bottom, at[3] ?? right];
+}
+
+function crosses(box: Box | null, margin: string): boolean {
+	if (!box) return false;
+	const [top, right, bottom, left] = grown(margin);
+	return (
+		box.bottom > -top &&
+		box.top < innerHeight + bottom &&
+		box.right > -left &&
+		box.left < innerWidth + right
+	);
+}
+
 class Tracker {
 	readonly io: IntersectionObserver;
 	readonly seen = new WeakMap<Element, Seen>();
@@ -45,11 +82,16 @@ class Tracker {
 	readonly decided = new WeakMap<Element, boolean>();
 	readonly read = (el: Element): Seen | undefined => this.seen.get(el);
 	readonly owner: Life;
+	readonly margin: string;
+	readonly #drawn = new Set<Element>();
+	#drawn_watch: Life | null = null;
+	#drawn_queued = false;
 	#swaps: MutationObserver | null = null;
 	readonly #swap_targets = new Map<Element, Set<Element>>();
 
 	constructor(root_margin: string, owner: Life) {
 		this.owner = owner;
+		this.margin = root_margin;
 		const io = seen.observer((entries) => this.#report(entries), { rootMargin: root_margin });
 		if (!io) throw new ReferenceError('IntersectionObserver is not defined');
 		this.io = owner.watch(io);
@@ -84,8 +126,32 @@ class Tracker {
 			if (!now?.delete(heard) || now.size) return;
 			this.heard.delete(el);
 			this.decided.delete(el);
+			this.#unmeasure(el);
 			this.#follow(el, el, DEPTH, false);
 		};
+	}
+
+	#measure(el: Element): void {
+		this.#drawn.add(el);
+		if (this.#drawn_watch) return;
+		const watch = (this.#drawn_watch = this.owner.child());
+		const again = () => {
+			if (this.#drawn_queued) return;
+			this.#drawn_queued = true;
+			watch.later(() => {
+				this.#drawn_queued = false;
+				for (const drawn of Array.from(this.#drawn)) this.#settle(drawn);
+			}, 'frame');
+		};
+		watch.listen(globalThis, 'scroll', again, { capture: true, passive: true });
+		watch.listen(globalThis, 'resize', again, { passive: true });
+	}
+
+	#unmeasure(el: Element): void {
+		if (!this.#drawn.delete(el) || this.#drawn.size) return;
+		this.#drawn_watch?.close();
+		this.#drawn_watch = null;
+		this.#drawn_queued = false;
 	}
 
 	#observe(target: Element, watched: Element): void {
@@ -165,7 +231,11 @@ class Tracker {
 		const set = this.heard.get(el);
 		if (!set) return;
 		this.#follow(el, el, DEPTH, true);
-		const on = decide(el, DEPTH, this.read);
+		let on = decide(el, DEPTH, this.read);
+		if (on === false && draws_text(el, DEPTH, this.read)) {
+			this.#measure(el);
+			on = crosses(drawn_box(el), this.margin);
+		} else this.#unmeasure(el);
 		if (on === undefined || on === this.decided.get(el)) return;
 		this.decided.set(el, on);
 		for (const heard of Array.from(set)) heard(on);
@@ -210,7 +280,11 @@ export function once_on_screen(
  *  by the same rule. */
 export function on_screen(el: Element): boolean {
 	if (typeof innerHeight === 'undefined' || !el.isConnected) return false;
-	return T?.by_margin.get('0px')?.decided.get(el) ?? decide(el, DEPTH, measure) === true;
+	const known = T?.by_margin.get('0px')?.decided.get(el);
+	if (known !== undefined) return known;
+	const on = decide(el, DEPTH, measure);
+	if (on !== false) return on === true;
+	return draws_text(el, DEPTH, measure) && crosses(drawn_box(el), '0px');
 }
 
 function measure(el: Element): Seen {
