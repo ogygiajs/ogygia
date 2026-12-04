@@ -3469,6 +3469,10 @@
 			"reason": "off the restorer bench's path (its page restores clean): on a found difference, compares the wanted tree with the one in the page for the restore log, linear in the nodes; the restorer's browser tests run it"
 		},
 		{
+			"id": "packages/rewrite/src/restore.ts > restore_with > named",
+			"reason": "off the restorer bench's path (its page carries no head assets): the attribute selector for one `data-og-head` key, linear in the key; proven in packages/rewrite/test/browser/restore.test.ts › an incoming router page’s head assets stay in its own head until the swap: they never style the page on screen, and a navigation called off leaves none"
+		},
+		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > norm",
 			"reason": "off the restorer bench's path (its page restores clean): one attribute's value normalized for the compare (class tokens sorted, style declarations trimmed), linear in the value"
 		},
