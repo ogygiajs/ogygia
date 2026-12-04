@@ -10,6 +10,7 @@ type Twoslash = ReturnType<typeof twoslash_highlighters>;
 import { brace_safe, expandTypes } from '../src/lib/markdown/expand-types.ts';
 import { commonmark, to_pfm } from '../src/lib/markdown/commonmark.ts';
 import { sanitize_doc } from '../src/lib/markdown/type-docs.ts';
+import { transform_of } from './vite-hooks.ts';
 
 const html = (md: string) => compile(md, { highlight: false, parse_plugins: [admonitions] }).code;
 
@@ -278,9 +279,7 @@ describe('twoslash', () => {
 });
 
 describe('expandTypes', () => {
-	type Transform = (this: unknown, code: string, id: string) => Promise<unknown>;
-	const run = (code: string, id: string) =>
-		(expandTypes().transform as Transform).call({ addWatchFile() {}, warn() {} }, code, id);
+	const run = transform_of(expandTypes());
 
 	it('a page imported as text (?raw, ?url, ?inline) is left as written: its directive is not expanded', async () => {
 		const page = dedent`
@@ -365,9 +364,9 @@ describe('commonmark', () => {
 		expect(to_pfm(md)).toBe(md);
 	});
 
-	it('a page imported as text (?raw) is left as written', () => {
-		const run = commonmark().transform as (code: string, id: string) => unknown;
-		expect(run('*x*', '/app/content/a.md?raw')).toBe(null);
-		expect(run('*x*', '/app/content/a.md')).toMatchObject({ code: '_x_\n' });
+	it('a page imported as text (?raw) is left as written', async () => {
+		const run = transform_of(commonmark());
+		expect(await run('*x*', '/app/content/a.md?raw')).toBe(null);
+		expect(await run('*x*', '/app/content/a.md')).toMatchObject({ code: '_x_\n' });
 	});
 });

@@ -1,18 +1,12 @@
 import fs from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Plugin } from 'vite';
 import { dedent } from '@ogygia/core/plugin/utils';
+import { code_of, hook } from '../vite-hooks.ts';
 import { expandApi } from './expand-api.ts';
 
-type Transform = (this: unknown, code: string, id: string) => Promise<unknown>;
-
 const run = (code: string, id: string, watched: string[] = []) =>
-	(expandApi().transform as Plugin['transform'] & Transform).call(
-		{ addWatchFile: (file: string) => watched.push(file), warn() {} },
-		code,
-		id
-	);
+	hook(expandApi(), 'transform', watched)(code, id);
 
 const PAGE = dedent`
 	# Api
@@ -49,40 +43,41 @@ test('the d.ts files a reference reads are watched, so a build:lib in dev recomp
 
 test('a build reads the d.ts stamps once for all its pages, and again after a d.ts changes', async (t) => {
 	const plugin = expandApi();
-	const transform = plugin.transform as Plugin['transform'] & Transform;
-	const ctx = { addWatchFile() {}, warn() {} };
+	const transform = hook(plugin, 'transform');
 	const reads = t.mock.method(fs, 'readdirSync');
-	const page = () => transform.call(ctx, PAGE, ID);
+	const page = () => transform(PAGE, ID);
 	await page();
 	const first = reads.mock.callCount();
 	assert.ok(first > 0);
 	await page();
 	await page();
 	assert.equal(reads.mock.callCount(), first);
-	(plugin.watchChange as (id: string) => void)('/app/node_modules/@ogygia/content/dist/index.d.ts');
+	await hook(plugin, 'watchChange')('/app/node_modules/@ogygia/content/dist/index.d.ts');
 	await page();
 	assert.equal(reads.mock.callCount(), first * 2);
 });
 
 test('a page whose frontmatter only a lenient parser reads (title: @ogygia/content) still expands', async () => {
-	const out = await run(
-		dedent`
-			---
-			title: @ogygia/content
-			---
+	const out = code_of(
+		await run(
+			dedent`
+				---
+				title: @ogygia/content
+				---
 
-			> MODULE: @ogygia/content
-		`,
-		ID
+				> MODULE: @ogygia/content
+			`,
+			ID
+		)
 	);
-	assert.ok(out && typeof out === 'object' && 'code' in out && typeof out.code === 'string');
-	assert.match(out.code, /title: @ogygia\/content/);
-	assert.doesNotMatch(out.code, /> MODULE:/);
+	assert.ok(out !== null);
+	assert.match(out, /title: @ogygia\/content/);
+	assert.doesNotMatch(out, /> MODULE:/);
 });
 
 test('a brace the reference writes outside its code is a character, and inside its code stays a brace', async () => {
-	const out = await run(PAGE, ID);
-	assert.ok(out && typeof out === 'object' && 'code' in out && typeof out.code === 'string');
-	assert.match(out.code, /&#123;[^\n]*&#125;/);
-	assert.match(out.code, /```[^`]*\{[^`]*```/);
+	const out = code_of(await run(PAGE, ID));
+	assert.ok(out !== null);
+	assert.match(out, /&#123;[^\n]*&#125;/);
+	assert.match(out, /```[^`]*\{[^`]*```/);
 });
