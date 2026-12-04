@@ -119,13 +119,15 @@ function expression_end(text: string, open: number): number {
 /** `code` with each `{…}` expression of its markup blanked, so only the raw HTML an author typed
  *  is left to read: a script's or a style's text and a comment are left as written (a tag read
  *  skips them), and a string in an expression is not a tag. */
+const OPEN_BRACE = 0x7b;
+
 function raw_html(code: string): string {
-	const next = /\{|<(script|style)\b|<!--/gi;
+	const next = /\x7b|<(script|style)\b|<!--/gi;
 	let out = '';
 	let at = 0;
 	for (let m = next.exec(code); m !== null; m = next.exec(code)) {
 		const i = m.index;
-		if (m[0] === '{') {
+		if (code.charCodeAt(i) === OPEN_BRACE) {
 			const end = expression_end(code, i);
 			if (end === -1) break;
 			out += code.slice(at, i) + ' '.repeat(end + 1 - i);
