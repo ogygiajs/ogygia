@@ -56,9 +56,17 @@ import {
 import type { ServerManifestModule } from '../contract/virtual-modules.ts';
 import { shape_page_data, type SeedAsk } from './seed-shape.ts';
 import { PAGE_FACTS_SCRIPT_TYPE } from '../page-facts-script.ts';
-import { line, warn } from '../messages/server.ts';
+import { line, OgygiaError, warn } from '../messages/server.ts';
 import { note_hole_page_read, note_page_lookup_key_skipped } from './rules.ts';
-import { bucket32 } from '../contract/hash.ts';
+import {
+	cookie_jar,
+	facts_address,
+	facts_version,
+	jar_after,
+	KeptFacts,
+	visitor_of
+} from './kept-facts.ts';
+import { unwatched_address } from '../plugin/reads.ts';
 import { server_ports } from '../server-ports.ts';
 
 type Transport = Record<
@@ -155,17 +163,27 @@ export function plan_lookup(page: URL, need: ReadonlySet<string> | null): NodeMa
 }
 
 const needs = new WeakMap<Request, Set<string> | null>();
+const asked_versions = new WeakMap<Request, string | null>();
 
 /**
  * The islands endpoint, before it renders a request's holes: the `page.data` keys one of them
- * reads (null: not known). A request's lookup brings the union of what was declared; a request
- * that declared nothing looks its page up whole.
+ * reads (null: not known), and the page version it carries (its `pv`). A request's lookup brings
+ * the union of what was declared; a request that declared nothing looks its page up whole. A
+ * request whose holes that read the page all carry one version may render from the facts its
+ * page view kept for it.
  */
-export function need_page_keys(request: Request, keys: readonly string[] | null): void {
+export function need_page_keys(
+	request: Request,
+	keys: readonly string[] | null,
+	version: string | null = null
+): void {
 	const had = needs.get(request);
 	if (keys === null || had === null) needs.set(request, null);
 	else if (had === undefined) needs.set(request, new Set(keys));
 	else for (const k of keys) had.add(k);
+	if (keys !== null && keys.length === 0) return;
+	const asked = asked_versions.get(request);
+	asked_versions.set(request, asked === undefined || asked === version ? version || null : null);
 }
 
 export { renders_for_a_page };
@@ -354,6 +372,7 @@ class Lookups {
 export function reset_page_lookups(): void {
 	Lookups.reset();
 	PageRoutes.reset();
+	KeptFacts.reset();
 }
 
 function load(
@@ -462,13 +481,46 @@ class LookedUpFacts implements FactsRead {
 	}
 }
 
+/** A page view's facts, named by what their data writes with the app's transport (devalue, as a
+ *  render's answer carries it): a value it cannot write (a promise, a function, a class with no
+ *  transport) leaves them unnamed. */
+class RecordedFacts implements FactsRead {
+	readonly #facts: PageFacts;
+	readonly #encoders: Record<string, (v: unknown) => unknown>;
+	#tag: string | null = null;
+
+	constructor(facts: PageFacts, encoders: Record<string, (v: unknown) => unknown>) {
+		this.#facts = facts;
+		this.#encoders = encoders;
+	}
+
+	get tag(): string {
+		this.#tag ??= this.#name();
+		return this.#tag;
+	}
+
+	#name(): string {
+		const facts = this.#facts;
+		try {
+			const text = devalue_text(facts.data, this.#encoders);
+			return createHash('sha256')
+				.update(`${JSON.stringify([facts.route, facts.params])}\n${text}`, 'utf8')
+				.digest('hex');
+			// oxlint-disable-next-line ogygia/no-silent-failures -- data devalue cannot write is not named: a render made from it is never kept
+		} catch {
+			return UNNAMED_FACTS;
+		}
+	}
+}
+
 const facts_reads = new WeakMap<PageFacts, FactsRead>();
 
 function facts_read(facts: PageFacts | null | undefined): FactsRead {
 	if (!facts) return UNNAMED_READ;
 	let read = facts_reads.get(facts);
 	if (read === undefined) {
-		read = new LookedUpFacts(facts);
+		const encoders = recorded.get(facts);
+		read = encoders ? new RecordedFacts(facts, encoders) : new LookedUpFacts(facts);
 		facts_reads.set(facts, read);
 	}
 	return read;
@@ -514,6 +566,11 @@ export function prepare_render_page(
 	if (answered.has(request)) return;
 	const page = page_url_of(event);
 	if (page === event.url) return;
+	const kept = kept_for(event, page);
+	if (kept) {
+		answered.set(request, kept);
+		return;
+	}
 	const decoders: Record<string, (v: unknown) => unknown> = {};
 	for (const name in transport ?? {}) decoders[name] = transport![name].decode;
 	// (STALE only once the request has ended: the render goes on without the facts)
@@ -633,7 +690,16 @@ function asked_data(
  * comes out "signed out" with no error anywhere).
  */
 function watched_data(facts: PageFacts, say: (message: string) => void): Record<string, unknown> {
+	const refuse = (key: string | symbol): never => {
+		throw new OgygiaError('outside_page_data_write', {
+			path: facts.url.pathname,
+			key: String(key)
+		});
+	};
 	return new Proxy(facts.data, {
+		set: (_target, key) => refuse(key),
+		deleteProperty: (_target, key) => refuse(key),
+		defineProperty: (_target, key) => refuse(key),
 		get(target, key, receiver) {
 			if (typeof key === 'string' && !NOT_A_KEY.has(key) && !(key in target)) {
 				let seen = warned_keys.get(facts);
@@ -648,41 +714,109 @@ function watched_data(facts: PageFacts, say: (message: string) => void): Record<
 	});
 }
 
-const versions = new WeakMap<Request, string>();
+/** A page version this request minted: its keyed tag, the length of the data's JSON, and (in the
+ *  page) the facts its holes may render from. */
+type Minted = { version: string; weight: number; facts: PageFacts | null };
+const minted = new WeakMap<Request, Minted>();
+/** A page request whose response is made: what its visitor's next request carries is known. */
+const responded = new WeakMap<
+	Request,
+	{ event: RequestEvent; headers: Headers; encoders: Record<string, (v: unknown) => unknown> }
+>();
+/** Facts a page view recorded, with the app's transport encoders that name them. */
+const recorded = new WeakMap<PageFacts, Record<string, (v: unknown) => unknown>>();
 
 /**
  * A HOLE'S ADDRESS NAMES ITS PAGE: the call (id + props) and the page facts its tree renders from.
  * A region refreshed after the page's data changed (a locale saved) re-mints its holes with a new
  * version, so each fetches its new answer; a refresh that changed nothing keeps the address and the
  * answer it has. The version of this request's page: its looked-up facts (a render for a page) or
- * its recorded snapshot (in the page) — hashed once per request; `''` when there is no data.
+ * its recorded snapshot (in the page), as a keyed tag (`facts_version`) made once per request;
+ * `''` when there is no data. A page view that mints one keeps its facts for its holes.
  */
 export function render_page_version(
 	event: RequestEvent | undefined,
 	snapshot: PageSnapshot | undefined
 ): string {
 	if (!event) return '';
+	const request = event.request;
 	const for_a_page = renders_for_a_page(event);
-	if (for_a_page) note_facts_read(event.request);
-	const known = versions.get(event.request);
-	if (known !== undefined) return known;
-	const data = for_a_page ? facts_of(event.request)?.data : snapshot?.data;
-	let v = '';
-	if (data && typeof data === 'object') {
-		try {
-			v = fnv1a(JSON.stringify(data));
-			// oxlint-disable-next-line ogygia/no-silent-failures -- a value JSON cannot write (a cycle, a bigint): no version, the address is the call alone
-		} catch {}
-	}
+	if (for_a_page) note_facts_read(request);
+	const known = minted.get(request);
+	if (known !== undefined) return known.version;
+	const data = for_a_page ? facts_of(request)?.data : snapshot?.data;
+	if (!data || typeof data !== 'object') return '';
+	let json: string | undefined;
+	try {
+		json = JSON.stringify(data);
+		// oxlint-disable-next-line ogygia/no-silent-failures -- a value JSON cannot write (a cycle, a bigint): no version, the address is the call alone
+	} catch {}
 	// (no data yet — a hole minted before the page recorded its snapshot — is not remembered)
-	if (v) versions.set(event.request, v);
-	return v;
+	if (json === undefined) return '';
+	const m: Minted = {
+		version: facts_version(json),
+		weight: json.length,
+		facts: for_a_page ? null : recorded_facts(event, snapshot!, data as Record<string, unknown>)
+	};
+	minted.set(request, m);
+	if (responded.has(request)) keep_minted(request);
+	return m.version;
 }
 
-/** 32-bit FNV-1a, base36: a version tag, not a security boundary (the same tags as before #484). */
-// hash: 32 bits on purpose: it only tags a version (a collision costs one missed re-render, never
-// wrong content), and a wider tag would re-tag every hole on deploy for no correctness gain
-const fnv1a = (text: string): string => bucket32(text).toString(36);
+function recorded_facts(
+	event: RequestEvent,
+	snap: PageSnapshot,
+	data: Record<string, unknown>
+): PageFacts {
+	return {
+		url: snap.url?.href ? new URL(snap.url.href) : event.url,
+		params: snap.params ?? event.params ?? {},
+		route: snap.route ?? { id: event.route?.id ?? null },
+		data,
+		source: null
+	};
+}
+
+/**
+ * A page request's response is made (`headers`: its headers, with the cookies it sets): the page
+ * version its render minted, if any, keeps its facts for the holes the same browser asks for next.
+ * A version minted later in the response (a late region) keeps them when it is minted.
+ */
+export function page_responded(
+	event: RequestEvent,
+	headers: Headers,
+	transport: Transport | undefined
+): void {
+	const encoders: Record<string, (v: unknown) => unknown> = {};
+	for (const name in transport ?? {}) encoders[name] = transport![name].encode;
+	responded.set(event.request, { event, headers, encoders });
+	keep_minted(event.request);
+}
+
+function keep_minted(request: Request): void {
+	const m = minted.get(request);
+	const out = responded.get(request);
+	if (!m?.facts || !out) return;
+	const { event, headers, encoders } = out;
+	const jar = jar_after(
+		cookie_jar(Headers.prototype.get.call(request.headers, 'cookie')),
+		headers.getSetCookie()
+	);
+	const visitor = visitor_of(jar, request.headers, unwatched_address(event));
+	recorded.set(m.facts, encoders);
+	KeptFacts.get().keep(facts_address(visitor, event.url, m.version), m.facts, m.weight);
+}
+
+/** The facts this hole request's page view kept for it: only for the islands endpoint's holes
+ *  that all carry one version, from the browser that page was rendered for. */
+function kept_for(event: RequestEvent, page: URL): PageFacts | undefined {
+	const version = asked_versions.get(event.request);
+	if (!version || (event as { isRemoteRequest?: boolean }).isRemoteRequest === true) return;
+	const request = event.request;
+	const jar = cookie_jar(Headers.prototype.get.call(request.headers, 'cookie'));
+	const visitor = visitor_of(jar, request.headers, unwatched_address(event));
+	return KeptFacts.get().at(facts_address(visitor, page, version));
+}
 
 const reads_now = (request: Request): Reads => open_reads() ?? request_facts(request).reads;
 

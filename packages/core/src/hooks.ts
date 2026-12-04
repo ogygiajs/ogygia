@@ -59,6 +59,7 @@ import {
 	configure_render_page,
 	note_page_route,
 	note_render_page_ask,
+	page_responded,
 	prepare_render_page,
 	render_page,
 	render_page_facts_script,
@@ -718,6 +719,7 @@ class OgygiaHandle {
 						bag
 					)
 			});
+			if (HAS & F_FRAMES && !building) page_responded(event, response.headers, app_transport);
 			if (devtools_personal) mark_personal(response);
 			if (bag.csp_sources?.length)
 				try {

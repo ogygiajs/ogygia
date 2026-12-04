@@ -76,11 +76,21 @@ that the page's data is older and the app should `invalidateAll()` before refres
   `seed_page_once` merges into the island page store before islands wake, and right after an answer
   goes in once the hydrate core is loaded (a KEPT island updates too). Kit-hydrated page: Kit owns
   `page.data`; dev warns to `invalidateAll()` first.
-- **A hole's address names its page**: `frameAddress` = `id|props|pv`, `pv` = FNV-1a of the page data
-  (facts or snapshot), minted only for holes whose tree reads `page.data`. The morph carries a kept
+- **A hole's address names its page**: `frameAddress` = `id|props|pv`, `pv` = a keyed tag of the
+  page data (64 bits of an HMAC under the region key, over its JSON; facts or snapshot), minted only
+  for holes whose tree reads `page.data`. The morph carries a kept
   hole's new `endpoint` (its address is the minting render's; its content its answer's: ownership),
   and a refreshed live region renews holes whose address changed (`#renew`, revalidate; the current
   answer stays until the new one lands). A refresh that changed nothing keeps every address.
+
+- **A page view keeps its facts for its holes** (#2371, `server/kept-facts.ts`): a page render that
+  mints a page-reading hole keeps the facts it recorded for 30 s, in this process, at an address
+  made of the visitor (the cookies the next request carries, with the response's `Set-Cookie`
+  applied; `authorization`, `accept-language`, `user-agent`; the client address), the page href,
+  the hole's `pv` and the key's fingerprint. An islands-endpoint request (a GET hole or a batch)
+  whose page-reading holes all carry one `pv` renders from them when every part matches; anything
+  else looks up as before. Remote calls never read them. Per process: with N instances and no
+  sticky routing, about 1 in N holes lands where its page rendered (INVARIANTS KEPT-FACTS).
 
 Labs: `/page-context/[slug]` (e2e/page-context.spec.ts: hole, query refresh, command, one page) and
 `/header-refresh` (e2e/header-refresh.spec.ts: the header region refreshed by a command morphs in place,
@@ -88,7 +98,6 @@ island state kept and reading the new locale, the hole re-fetched without a fall
 
 ## Not built (yet)
 
-- The private-document shortcut for holes (carry the snapshot keys in the signed address).
 - A dev warning naming a `page.data` key a render-for-a-page reads that the lookup did not produce
   (universal-load keys).
 - On a Kit-hydrated page the merge cannot touch Kit's `page.data`: the app refreshes it

@@ -14,7 +14,8 @@ vi.mock('ogygia:server/sign', () => import('../src/server/hmac.ts'));
 vi.mock('ogygia:server/route-config', () => ({ route_config: {} }));
 vi.mock('ogygia:server/devtools-boot-url', () => ({ devtools_boot_url: '' }));
 
-const { FIRST, SECOND, CACHED, STATIC } = vi.hoisted(() => ({
+const { FIRST, SECOND, CACHED, STATIC, counts } = vi.hoisted(() => ({
+	counts: { renders: 0 },
 	FIRST: 'abcdef0124c1',
 	SECOND: 'abcdef0124c2',
 	CACHED: 'abcdef0124c3',
@@ -26,6 +27,7 @@ const reads_who = async () => {
 	const { kit_render_context } = await import('../src/server/kit-context.ts');
 	return {
 		default: ($$renderer: { push(s: string): void }) => {
+			counts.renders++;
 			const request = kit_render_context().get('__request__') as {
 				page: { data: { who?: string } };
 			};
@@ -67,6 +69,7 @@ const { record_page } = await import('../src/page-seed-registry.ts');
 const { kit_page_ready, kit_page_version } = await import('../src/server/kit-context.ts');
 const { render_cache_clear } = await import('../src/server/render-cache.ts');
 const { reset_page_lookups } = await import('../src/server/render-page.ts');
+const { observe_reads, ReadSet, unwatched_address } = await import('../src/plugin/reads.ts');
 
 const ORIGIN = 'https://app.test';
 const PAGE = `${ORIGIN}/landing`;
@@ -122,7 +125,7 @@ function serve(
 	remote = false
 ): Promise<Response> {
 	const event = event_for(request, visitor, remote);
-	return with_request_store({ event, state: {} } as never, () =>
+	return with_request_store({ event, state: {} } as never, async () =>
 		handle()({ event, resolve } as never)
 	);
 }
@@ -139,7 +142,8 @@ async function page_view(
 		[SECOND, 0]
 	],
 	set_cookie: string[] = [],
-	href = PAGE
+	href = PAGE,
+	more: Record<string, unknown> = {}
 ): Promise<string[]> {
 	const request = new Request(href, { headers: { ...visitor.headers } });
 	const cookie = request.headers.get('cookie');
@@ -147,7 +151,7 @@ async function page_view(
 	await serve(request, visitor, async () => {
 		record_page(
 			{
-				data: { who: `${cookie?.replace('who=', '') ?? 'guest'}@page` },
+				data: { who: `${cookie?.replace('who=', '') ?? 'guest'}@page`, ...more },
 				url: { href },
 				params: {},
 				route: { id: '/landing' }
@@ -222,6 +226,22 @@ describe("a page's holes reuse the facts its render recorded", () => {
 		expect(lookups).toHaveLength(0);
 	});
 
+	it('a cached hole from a page view whose data devalue cannot write renders from it, and is never kept', async () => {
+		const [named] = await page_view(ALICE, [[CACHED, 60]]);
+		counts.renders = 0;
+		await hole(named, ALICE);
+		await hole(named, ALICE);
+		expect(counts.renders).toBe(1);
+		render_cache_clear();
+		reset_page_lookups();
+		const [unnamed] = await page_view(ALICE, [[CACHED, 60]], [], PAGE, { format: () => 'fn' });
+		counts.renders = 0;
+		expect(await hole(unnamed, ALICE)).toContain('<p>alice@page</p>');
+		expect(await hole(unnamed, ALICE)).toContain('<p>alice@page</p>');
+		expect(counts.renders).toBe(2);
+		expect(lookups).toHaveLength(0);
+	});
+
 	it('the cookie the page response sets is the one its holes are matched by', async () => {
 		const [first] = await page_view(ALICE, undefined, ['who=alice2; Path=/; HttpOnly']);
 		const after = { headers: { cookie: 'who=alice2' } };
@@ -247,7 +267,9 @@ describe("a page's holes reuse the facts its render recorded", () => {
 	});
 
 	it('the facts are kept a short while: a hole 31 s later looks its page up', async () => {
-		vi.useFakeTimers({ toFake: ['performance', 'Date', 'setTimeout', 'clearTimeout'] });
+		vi.useFakeTimers({
+			toFake: ['performance', 'Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval']
+		});
 		const [first] = await page_view(ALICE);
 		vi.advanceTimersByTime(31_000);
 		expect(await hole(first, ALICE)).toContain('<p>alice</p>');
@@ -327,5 +349,31 @@ describe('requests that are not a hole never read the kept facts', () => {
 			true
 		);
 		expect(lookups).toHaveLength(1);
+	});
+});
+
+describe('the visitor’s address in the address of kept facts', () => {
+	it('is read past the render’s watch: naming the visitor is not a read of the render', () => {
+		const event = {
+			request: new Request(PAGE),
+			cookies: { get: () => undefined, getAll: () => [] },
+			locals: {},
+			getClientAddress: () => '198.51.100.4'
+		};
+		const reads = new ReadSet();
+		observe_reads(event as never, reads);
+		expect(unwatched_address(event as never)).toBe('198.51.100.4');
+		expect(reads.perVisitor).toBeNull();
+		event.getClientAddress();
+		expect(reads.perVisitor).toBe('client-address');
+	});
+
+	it('is none when Kit cannot give it', () => {
+		const event = {
+			getClientAddress: () => {
+				throw new Error('no address on this platform');
+			}
+		};
+		expect(unwatched_address(event as never)).toBeNull();
 	});
 });

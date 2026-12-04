@@ -177,6 +177,20 @@ function is_default_value(value: unknown): boolean {
 
 const observed = new WeakSet<Request>();
 
+const addresses = new WeakMap<RequestEvent, () => string>();
+
+/** The client's address as Kit gives it, read past {@link observe_reads}' watch: ogygia's own read
+ *  (a key that names the visitor), never the render's. Null when Kit cannot say. */
+export function unwatched_address(event: RequestEvent): string | null {
+	try {
+		const original = addresses.get(event);
+		return original ? original() : event.getClientAddress();
+		// oxlint-disable-next-line ogygia/no-silent-failures -- no address: the caller names no visitor
+	} catch {
+		return null;
+	}
+}
+
 /**
  * Note the event's personal reads from now on: a cookie, a personal header (by name, by `has`, or
  * the headers read whole while one is there, a clone's too), a `locals` value that is not its
@@ -253,11 +267,13 @@ export function observe_reads(event: RequestEvent, request_reads: Reads): void {
 		}) as typeof fetch;
 
 	const address = event.getClientAddress;
-	if (typeof address === 'function')
+	if (typeof address === 'function') {
+		addresses.set(event, address);
 		(event as { getClientAddress: () => string }).getClientAddress = () => {
 			note('client-address');
 			return address();
 		};
+	}
 
 	const platform = event.platform as Record<string, unknown> | undefined;
 	if (platform && typeof platform === 'object')

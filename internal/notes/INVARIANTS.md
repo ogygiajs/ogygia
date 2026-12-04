@@ -143,6 +143,18 @@ A client build fails (`secret_in_client_chunk`) when a chunk or asset holds a si
 
 ---
 
+## KEPT-FACTS — a page view's facts reach only its own browser's holes
+
+**What:** A page render that mints a hole reading `page.data` keeps its facts for 30 s in the process, at an address of the visitor (the cookies the browser carries next, `authorization`, `accept-language`, `user-agent`, the client address), the page href, the keyed version its holes carry (`pv`) and the signing key's fingerprint. Only an islands-endpoint request whose page-reading holes all carry that one version, and whose visitor, page and key match, renders from them. Remote calls and every other request look the page up. `pv` is 64 bits of an HMAC under the region key, so no one makes one without the page's HTML.
+
+**Why:** A hole's lookup runs the page's server loads again. Its page render already had the facts. A key without the visitor would hand one visitor's facts to another who holds the same HTML (a shared cache) or forges a `pv`; a key without the version would serve facts the hole was not minted from.
+
+**Do not:** Address kept facts by `pv` alone, or by anything a request can set without being that browser. Let a remote call or a command read them (they must see data after a write). Keep a lookup's answer there.
+
+**Enforced by:** `packages/core/test/render-page-kept.test.ts > a hole from another visitor never reuses them`, `packages/core/test/render-page-kept.test.ts > a forged pv looks its page up`, `packages/core/test/render-page-kept.test.ts > a remote call rendering for the page looks it up`, `packages/core/test/sim/page-facts-kept.test.ts > a hole after the page view looks nothing up`
+
+---
+
 ## SPA-HEAD — merge allowlist / deny dangerous tags
 
 **What:** SPA head merge skips `<base>` and dangerous `meta[http-equiv]` (refresh / CSP / set-cookie; `packages/core/src/runtime/head-deny.ts`), and the head never gains one after the first document (the rule `rule_head_adopted`, in dev and at the end of every e2e test). Only `script[type=module][data-ogygia-runtime]` is retained across navigations, and only the first document's own: a fetched page's runtime script is never adopted, even at another address (`never_adopted`, #2236), and the rule reports one that came later. The router starts only when `meta[name=ogygia-router]` is present **and** the document is not Kit-booted (`csr=true`). Navigating toward a Kit-bootstrap HTML response does a full load.

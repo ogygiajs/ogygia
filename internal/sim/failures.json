@@ -254,6 +254,24 @@
 	],
 	"covered": [
 		{
+			"site": "packages/core/src/plugin/reads.ts > unwatched_address > catch:0",
+			"reason": "a client address Kit cannot give names no address in a visitor's kept-facts address (a miss, never a throw); proved by hand: the catch made to rethrow turns the test red",
+			"test": "packages/core/test/render-page-kept.test.ts",
+			"name": "is none when Kit cannot give it"
+		},
+		{
+			"site": "packages/core/src/server/render-page.ts > RecordedFacts > name > catch:0",
+			"reason": "a page view's data devalue cannot write leaves its facts unnamed, so a cached hole rendered from them is never kept; proved by hand: the catch made to answer a fixed tag turns the test red (the second hole is served the kept render)",
+			"test": "packages/core/test/render-page-kept.test.ts",
+			"name": "a cached hole from a page view whose data devalue cannot write renders from it, and is never kept"
+		},
+		{
+			"site": "packages/core/src/server/render-page.ts > watched_data > refuse > throw:0",
+			"reason": "dev: a write into page.data a page shares with its holes throws outside_page_data_write; proved by hand: the set and delete traps made to write through turn the test red",
+			"test": "packages/core/test/render-page.test.ts",
+			"name": "dev: a write into page.data, which a page shares with its holes, is a coded error"
+		},
+		{
 			"site": "packages/core/src/runtime/router-nav.ts > restorer_in > timer:0",
 			"reason": "the restorer wait's bound: a restorer that never loads ends the wait after RESTORER_WAIT_MS and the visit goes to the browser; proved by hand: the timer made to close nothing turns the test red (the navigation waits on)",
 			"test": "packages/core/test/browser/router-nav-more.test.ts",

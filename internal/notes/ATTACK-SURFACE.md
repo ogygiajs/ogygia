@@ -6,7 +6,7 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 
 ## Request inputs: headers, query, cookies and bodies read from a request
 
-136 entries.
+137 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
@@ -39,6 +39,7 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/core/src/server/early-holes-csp.ts` | `add_early_holes_csp` | `headers.get(name)` | 1 |
 | `packages/core/src/server/islands-endpoint.ts` | `#region_answer` | `cookies.get(DEVTOOLS_COOKIE)` | 1 |
 | `packages/core/src/server/islands-endpoint.ts` | `#region_answer` | `headers.get('sec-fetch-site')` | 1 |
+| `packages/core/src/server/islands-endpoint.ts` | `#region_answer` | `searchParams('pv')` | 1 |
 | `packages/core/src/server/islands-endpoint.ts` | `#region_answer` | `searchParams('renew')` | 1 |
 | `packages/core/src/server/islands-endpoint.ts` | `#region_session` | `cookies.get(session_cookie)` | 1 |
 | `packages/core/src/server/islands-endpoint.ts` | `render_batch` | `headers.get('sec-fetch-site')` | 1 |

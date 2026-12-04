@@ -132,6 +132,19 @@ export const SERVER_ERRORS = {
 			chunk as the page streams.
 		`
 	},
+	outside_page_data_write: {
+		text: (a: { path: string; key: string }): string => prose`
+			${a.path}: a region rendered outside its page wrote page.data.${a.key}. Its page and the
+			page's other regions share that data: copy what you change, or pass it as a prop.
+		`,
+		details: (): string => prose`
+			Dev only. A region rendered outside its page (a hole, a region a remote call renders)
+			reads the page's data as the page's own render recorded it or as its lookup brought it.
+			The holes of one page view share that object, so a write in one would show in the others.
+			Copy the value before changing it (\`{ ...page.data.user }\`), or pass the region what it
+			needs as a prop.
+		`
+	},
 	secret_conflict: {
 		text: (a: { key: string; decided: string; from: string }): string => prose`
 			handle({ secret }) names key ${a.key}, but this server already signs with key ${a.decided}

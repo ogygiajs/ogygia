@@ -45,6 +45,7 @@ const { record_page } = await import('../../src/page-seed-registry.ts');
 const { kit_page_version } = await import('../../src/server/kit-context.ts');
 const { render_cache_clear } = await import('../../src/server/render-cache.ts');
 const { reset_page_lookups } = await import('../../src/server/render-page.ts');
+const { FACTS_KEPT_MS } = await import('../../src/server/kept-facts.ts');
 
 const ORIGIN = 'https://app.test';
 const PAGE = `${ORIGIN}/landing`;
@@ -76,7 +77,7 @@ function serve(
 		locals: {},
 		fetch: () => lookup(Headers.prototype.get.call(request.headers, 'cookie'))
 	};
-	return with_request_store({ event, state: {} } as never, () =>
+	return with_request_store({ event, state: {} } as never, async () =>
 		handle()({ event, resolve } as never)
 	);
 }
@@ -104,6 +105,7 @@ async function page_view(ends: () => Promise<void> = async () => {}): Promise<st
 	return endpoints;
 }
 
+/** `after_page`: it started after its page view's response, while its facts were kept. */
 type Hole = { who: Who; endpoint: number; after_page: boolean; lookups: number; got: string };
 
 const step = fc.record({
@@ -121,14 +123,14 @@ describe("a page view's kept facts, raced by its holes", () => {
 				server_rules_hold(sim);
 				reset_page_lookups();
 				render_cache_clear();
-				let page_done = false;
+				let page_done_at = -1;
 				const holes: Hole[] = [];
 				const run: Array<readonly [string, () => unknown]> = [
 					[
 						'alice views the page',
 						() =>
 							page_view(() => sim.later('the page render ends')).then((minted) => {
-								page_done = true;
+								page_done_at = sim.elapsed();
 								if (minted.join() !== endpoints.join())
 									sim.broke('a page view mints the same holes', minted.join());
 							})
@@ -140,7 +142,7 @@ describe("a page view's kept facts, raced by its holes", () => {
 					run.push([
 						`hole ${i}: ${s.who} asks for hole ${s.endpoint}`,
 						() => {
-							h.after_page = page_done;
+							h.after_page = page_done_at >= 0 && sim.elapsed() - page_done_at < FACTS_KEPT_MS;
 							const request = new Request(new URL(endpoints[s.endpoint], ORIGIN), {
 								headers: {
 									referer: PAGE,
@@ -160,12 +162,19 @@ describe("a page view's kept facts, raced by its holes", () => {
 						}
 					]);
 				}
-				sim.always('a hole renders its own visitor’s facts', () => {
+				sim.always('a hole renders its own visitor’s facts, or none (its lookup missed)', () => {
 					for (const [i, h] of holes.entries()) {
 						if (!h.got) continue;
-						const ok = h.who === 'alice' ? /<p>alice(@page)?<\/p>/ : /<p>bob<\/p>/;
+						const ok =
+							h.who === 'alice' ? /<p>(alice(@page)?|nobody)<\/p>/ : /<p>(bob|nobody)<\/p>/;
 						if (!ok.test(h.got)) return `hole ${i} of ${h.who} got ${h.got}`;
 					}
+					return null;
+				});
+				sim.finally('a hole of the same visitor after the page view renders its facts', () => {
+					for (const [i, h] of holes.entries())
+						if (h.who === 'alice' && h.after_page && !h.got.includes('<p>alice@page</p>'))
+							return `hole ${i} started after the page view and got ${h.got}`;
 					return null;
 				});
 				sim.finally('a hole of the same visitor after the page view looks nothing up', () => {
