@@ -287,6 +287,26 @@ describe('children', () => {
 		expect((thrown as AggregateError).errors.map((e: Error) => e.message)).toEqual(['mid', 'top']);
 	});
 
+	it('a parent closed by its child’s cleanup reads closed at once, but its signal aborts and its listeners stop only once the child is done (#2368)', () => {
+		const target = new EventTarget();
+		const parent = scope();
+		const child = parent.child();
+		const heard = vi.fn();
+		parent.on(target, 'ping', heard);
+		const signal = parent.signal;
+		let inside: unknown[] = [];
+		child.defer(() => {
+			parent.close();
+			target.dispatchEvent(new Event('ping'));
+			inside = [parent.closed, signal.aborted, heldBy(lifeOf(parent)), heard.mock.calls.length];
+		});
+		child.close();
+		expect(inside).toEqual([true, false, 0, 1]);
+		expect(signal.aborted).toBe(true);
+		target.dispatchEvent(new Event('ping'));
+		expect(heard).toHaveBeenCalledOnce();
+	});
+
 	it('what the owed parent close throws is thrown by the child’s close, with the child’s own (#2368)', () => {
 		const parent = scope();
 		const child = parent.child();

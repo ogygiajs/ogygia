@@ -308,8 +308,6 @@ export class Life {
 	}
 }
 
-/** Runs `l`'s close from its children on: what it throws, or null. A child still closing further
- *  up the stack (its cleanup closed `l`) owes `l` the rest, which runs once that child's is done. */
 function finish(l: Life, errors: unknown[] | null): unknown[] | null {
 	for (let k = l._last; k !== null; k = l._last) {
 		if (k._closing) {
@@ -321,6 +319,11 @@ function finish(l: Life, errors: unknown[] | null): unknown[] | null {
 			k.close();
 		} catch (error) {
 			(errors ??= []).push(error);
+		}
+		if (k._closing) {
+			k._owed = l;
+			l._held = errors;
+			return null;
 		}
 		if (l._last === k) unlink(l, k);
 	}
