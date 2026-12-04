@@ -84,9 +84,16 @@ describe('a page is parsed once', () => {
 		expect(load).toHaveBeenCalledTimes(1);
 	});
 
-	it('a page module whose sections loader gives no list of sections fails with content_search_sections_invalid, naming the page', async () => {
+	it('a page module whose sections loader gives no list of sections, or a section whose heading is not a heading, fails with content_search_sections_invalid, naming the page', async () => {
 		const code = await compile(PAGE_ONCE, undefined, '/x/invalid.svx');
-		for (const given of [{ text: 'x' }, [{ heading: null }], null]) {
+		for (const given of [
+			{ text: 'x' },
+			[{ heading: null }],
+			null,
+			[{ heading: 'x', text: 'y' }],
+			[{ heading: { depth: 5, id: 'x', text: 'x' }, text: 'y' }],
+			[{ heading: { depth: 2, id: 1, text: 'x' }, text: 'y' }]
+		]) {
 			const mod = {
 				...module_of(code, async () => PAGE_ONCE),
 				__ogygia_sections: async () => given

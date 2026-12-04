@@ -4139,7 +4139,7 @@
 			"site": "packages/content/src/formats.ts > markdown_format > throw:2",
 			"reason": "a page module's sections loader that gives no list of sections fails the search read with content_search_sections_invalid, never a wrong-shaped index",
 			"test": "packages/content/test/search-sections.test.ts",
-			"name": "a page module whose sections loader gives no list of sections fails with content_search_sections_invalid, naming the page"
+			"name": "a page module whose sections loader gives no list of sections, or a section whose heading is not a heading, fails with content_search_sections_invalid, naming the page"
 		},
 		{
 			"site": "packages/content/src/schema.ts > parseSchema > catch:0",
