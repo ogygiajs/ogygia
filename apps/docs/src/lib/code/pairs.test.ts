@@ -7,7 +7,7 @@ import { page_of } from './pairs.ts';
 const PAIR_RE =
 	/<section class="og-pair"><div class="og-words">([\s\S]*?)<\/div><div class="og-codes">([\s\S]*?)<\/div><\/section>/g;
 const ONE_PAIR = /class="og-pair"/;
-const TAG_G =/<(h2|p|pre|ul|div|Tab|DockMock|DockSketch)\b/g;
+const TAG_G = /<(h2|p|pre|ul|div|Tab|DockMock|DockSketch)\b/g;
 
 function shape(md: string): unknown[] {
 	const out = page_of(md);
