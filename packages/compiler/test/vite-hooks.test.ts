@@ -2655,6 +2655,32 @@ describe('the dev server', () => {
 		}
 	});
 
+	it('a new route folder whose create is read before its files land is listed once they do, and replayed as a create', async () => {
+		app();
+		const { p } = await setup('serve');
+		const s = served();
+		const events: string[] = [];
+		const heard = { ...s, watcher: { emit: (event: string) => void events.push(event) } };
+		p.configureServer(heard);
+		const before = await load(p, 'ogygia:server/route-csr', 'ssr');
+		const options = path.join(root, 'src/routes/work/+page.ts');
+		vi.useFakeTimers();
+		try {
+			p.watchChange.call(heard_on(s), options, { event: 'create' });
+			write('src/routes/work/+page.svelte', '<h1>Work</h1>\n');
+			write('src/routes/work/+page.ts', 'export const csr = true;\n');
+			vi.advanceTimersByTime(1_000);
+		} finally {
+			vi.useRealTimers();
+		}
+		const after = await load(p, 'ogygia:server/route-csr', 'ssr');
+		expect({ before: before?.includes('"/work"'), after: after?.includes('"/work"') }).toEqual({
+			before: false,
+			after: true
+		});
+		expect(events).toEqual(['add']);
+	});
+
 	it("a half-written save heard while an earlier save's second read is pending is still replayed once written: the earlier read's empty answer never drops the later wait", async () => {
 		app();
 		const options = write('src/routes/+page.ts', 'export const csr = false;\n');
