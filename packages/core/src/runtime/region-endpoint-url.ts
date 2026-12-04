@@ -10,7 +10,6 @@ export const ABSOLUTE_URL_SCHEME: RegExp = /^[a-z][a-z0-9+.-]*:/i;
 
 export { is_allowed_region_endpoint, is_same_origin_response } from './html-sink.ts';
 
-/** The signed `exp` of a capability URL (unix seconds), or 0 when it has none. */
 function exp_of(endpoint: string, page_origin: string): number {
 	try {
 		const exp = Number(new URL(endpoint, page_origin).searchParams.get('exp'));

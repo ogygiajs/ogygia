@@ -11,7 +11,7 @@ const waits = (p: (typeof policies)[keyof typeof policies], random: number) =>
 	Array.from({ length: p.attempts - 1 }, (_, i) => backoffAfter(p, i + 1, random));
 
 describe('named policies keep the old numbers', () => {
-	it('every one but a hole\'s fetch is jitter-free, so its waits are exact', () => {
+	it("every one but a hole's fetch is jitter-free, so its waits are exact", () => {
 		for (const p of Object.values(policies)) {
 			if (p === policies.region_fetch) continue;
 			expect(waits(p, 0)).toEqual(waits(p, 1));

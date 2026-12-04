@@ -41,8 +41,6 @@ export async function fetch_hole(endpoint: string, opts: HoleFetch = {}): Promis
 	return read_hole(endpoint, start_hole(endpoint, opts), opts);
 }
 
-/** The renewal request for a hole whose capability expired; the fresh capability it answers goes to
- *  `renewed`. */
 async function renew_hole(
 	endpoint: string,
 	opts: Pick<HoleFetch, 'signal' | 'renewed'>
@@ -79,7 +77,6 @@ export async function read_hole(
 	return answer_of(endpoint, res);
 }
 
-/** The hole's HTML in `res`, the answer to `endpoint` or its renewal, checked as every answer is. */
 async function answer_of(endpoint: string, res: Response): Promise<VerifiedHtml> {
 	if (is_redirected_answer(res) || !is_same_origin_response(res))
 		throw new RegionAnswerRefused('redirected', res.url);

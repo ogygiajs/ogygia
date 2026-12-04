@@ -283,12 +283,14 @@ describe('the holes a page starts early, together', () => {
 		const head2 = record_network();
 		start_early([holes[2], holes[3]]);
 		const outside = await head2.all();
-		expect(inside.map((r) => r.method), 'inside the slack: alone, as the runtime sends it').toEqual(
-			['GET', 'GET']
-		);
-		expect(outside.map((r) => r.method), 'past the slack: batched, as the runtime sends it').toEqual(
-			['POST']
-		);
+		expect(
+			inside.map((r) => r.method),
+			'inside the slack: alone, as the runtime sends it'
+		).toEqual(['GET', 'GET']);
+		expect(
+			outside.map((r) => r.method),
+			'past the slack: batched, as the runtime sends it'
+		).toEqual(['POST']);
 		expect(holes.map(joins_batch)).toEqual([true, false, true, true]);
 	});
 

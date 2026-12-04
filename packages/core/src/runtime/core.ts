@@ -1176,7 +1176,8 @@ class OgygiaRegion extends HTMLElement {
 			this.#answer.kind === 'none' &&
 			!runtime_session.visit.retries.retry()
 		)
-			next = GIVE_UP;		const offline = next === WAIT_ONLINE;
+			next = GIVE_UP;
+		const offline = next === WAIT_ONLINE;
 		const final = next === GIVE_UP;
 		if (final || (import.meta.env.DEV && !other_build)) {
 			if (deny !== undefined) {
