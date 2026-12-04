@@ -7289,6 +7289,22 @@
 			"reason": "STALE path only: wake_island's $await give_up, so only a wake whose wait went STALE pays one optional call; a wake that lands pays nothing; packages/core/test/browser/region-own-failure.test.ts › a first effect that takes its own region off the page and then throws is said once, as a failed hydrate runs it"
 		},
 		{
+			"id": "packages/core/src/runtime/put-back.ts > put_back",
+			"reason": "failure path only, browser only: runs once when a region's hydrate threw on every attempt, a copy of its server nodes (cloneNode, focus, form controls the unit tests' DOM shim does not keep); a hydrate that lands or recovers pays nothing; packages/core/test/browser/region-own-failure.test.ts runs it"
+		},
+		{
+			"id": "packages/core/src/runtime/put-back.ts > carry",
+			"reason": "failure path only, browser only: put_back's walk of the server nodes beside their copies, once per failed hydrate, linear in its markup; packages/core/test/browser/region-own-failure.test.ts runs it"
+		},
+		{
+			"id": "packages/core/src/runtime/put-back.ts > carry_field",
+			"reason": "failure path only, browser only: one form control's value, ticks, choice or files onto its copy, once per failed hydrate; packages/core/test/browser/region-own-failure.test.ts runs it"
+		},
+		{
+			"id": "packages/core/src/runtime/put-back.ts > attach_shadow",
+			"reason": "failure path only, browser only: one open shadow root's content onto its copy (the unit tests' DOM shim has no shadow roots), once per failed hydrate; packages/core/test/browser/region-own-failure.test.ts runs it"
+		},
+		{
 			"id": "packages/core/src/runtime/render-catcher.ts > RenderCatcher > unmounts > <anonymous>~e1b36a",
 			"reason": "teardown only: runs once when a woken island is let go, a field read and the unmount it wraps (a Svelte flush only after a throw reached the boundary); browser-only, Svelte's unmount does not replay; packages/core/test/browser/region-own-failure.test.ts runs it"
 		},

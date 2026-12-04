@@ -86,7 +86,7 @@ test('an island whose first onMount throws fails its own wake: said once as a fa
 	expect(el.querySelector('[data-rig]'), 'its markup gone').toBeNull();
 });
 
-test('an island whose own code throws as it hydrates fails its wake and leaves the server markup as it was', async () => {
+test('an island whose own code throws as it hydrates fails its wake, says the component’s own error, and leaves the server markup as it was', async () => {
 	const server = from_b64(inject('rig_render_b64'));
 	const { el, entry, wake, stop } = woken('component-throws', (code) => {
 		if (code === 'mount') throw new Error('the component throws');
@@ -99,6 +99,13 @@ test('an island whose own code throws as it hydrates fails its wake and leaves t
 		stop();
 	}
 	expect(said('island_hydrate_failed', entry), 'said once').toBe(1);
+	const told = errors.find((args) =>
+		args.some((a) => a instanceof Error && a.message.includes('/e/island_hydrate_failed'))
+	);
+	expect(
+		told?.map((a) => (a instanceof Error ? a.message.split('\n')[0] : a)).at(-1),
+		'the error said is the component’s own'
+	).toBe('the component throws');
 	expect(region_now(el)?.live).toBe(false);
 	expect(el.innerHTML, 'the server markup stays as it is').toBe(server);
 });
@@ -273,7 +280,7 @@ test('a click held while a region woke is replayed once onto the server markup i
 	}
 });
 
-test('what the visitor typed and ticked in a region whose hydrate failed is kept, and so is their focus', async () => {
+test('what the visitor typed, ticked and chose in a region whose hydrate failed is kept, and so is their focus', async () => {
 	const { el, failed, done } = dead_click('typed');
 	try {
 		const typed = el.querySelector<HTMLInputElement>('#typed')!;
@@ -281,14 +288,69 @@ test('what the visitor typed and ticked in a region whose hydrate failed is kept
 		typed.focus();
 		typed.setSelectionRange(2, 5);
 		el.querySelector<HTMLInputElement>('#ticked')!.checked = true;
+		el.querySelector<HTMLSelectElement>('#chosen')!.value = 'b';
+		const chosen = new DataTransfer();
+		chosen.items.add(new File(['x'], 'chosen.txt'));
+		el.querySelector<HTMLInputElement>('#file')!.files = chosen.files;
 		el.querySelector('#dead')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
 		await failed();
 		const now = el.querySelector<HTMLInputElement>('#typed')!;
 		expect(now.value).toBe('typed while it slept');
 		expect(el.querySelector<HTMLInputElement>('#ticked')!.checked).toBe(true);
+		expect(el.querySelector<HTMLSelectElement>('#chosen')!.value).toBe('b');
+		expect(el.querySelector<HTMLInputElement>('#file')!.files?.[0]?.name).toBe('chosen.txt');
 		expect(document.activeElement, 'focus stays in the field').toBe(now);
 		expect([now.selectionStart, now.selectionEnd]).toEqual([2, 5]);
 	} finally {
 		done();
 	}
+});
+
+test('a region whose hydrate failed keeps its lake’s own nodes once, the content of a shadow root in its markup, and leaves a custom element’s own shadow root to it', async () => {
+	document.body.innerHTML = from_b64(inject('lake_throws_page_ssr_b64'));
+	const el = document.querySelector<HTMLElement>('ogygia-region[wake="interaction"]')!;
+	const lake = el.querySelector('ogygia-region[wake="none"]')!;
+	const frozen = lake.querySelector('[data-frozen]')!;
+	const shadow = el.querySelector('x-shadow-host')!.attachShadow({ mode: 'open' });
+	shadow.innerHTML = '<b>in the shadow</b>';
+	const sheet = new CSSStyleSheet();
+	shadow.adoptedStyleSheets = [sheet];
+	el.querySelector('x-own-shadow')!.attachShadow({ mode: 'open' }).innerHTML = '<b>open</b>';
+	const made: Element[] = [];
+	if (!customElements.get('x-own-shadow'))
+		customElements.define(
+			'x-own-shadow',
+			class extends HTMLElement {
+				constructor() {
+					super();
+					if (this.shadowRoot) return;
+					this.attachShadow({ mode: 'closed' });
+					made.push(this);
+				}
+			}
+		);
+	const server = el.innerHTML;
+	bootDev(realms);
+	const wake: string[] = [];
+	const stop = observe((_name, _from, to, machine) => {
+		if (machine === region_now(el)?.runs[1] && to) wake.push(to.kind);
+	});
+	try {
+		el.querySelector('[data-host]')!.dispatchEvent(
+			new PointerEvent('pointerdown', { bubbles: true })
+		);
+		await expect.poll(() => wake.at(-1), { timeout: 5_000 }).toBe('failed');
+		await settled();
+	} finally {
+		stop();
+	}
+	expect(el.innerHTML, 'the server markup stays as it is').toBe(server);
+	expect(el.querySelector('ogygia-region[wake="none"]'), 'the lake itself').toBe(lake);
+	expect([...el.querySelectorAll('[data-frozen]')], 'its content, once').toEqual([frozen]);
+	expect(el.querySelector('x-shadow-host')!.shadowRoot?.innerHTML).toBe('<b>in the shadow</b>');
+	expect(el.querySelector('x-shadow-host')!.shadowRoot?.adoptedStyleSheets[0]).toBe(sheet);
+	expect(made, 'the copy made its own closed shadow root').toContain(
+		el.querySelector('x-own-shadow')
+	);
+	expect(el.querySelector('x-own-shadow')!.shadowRoot, 'and keeps it').toBeNull();
 });
