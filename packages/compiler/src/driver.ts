@@ -1179,20 +1179,24 @@ export class Compiler implements CoreApp {
 
 	/** The modules island code imports, at any depth through the bundler's graph, that import Kit's
 	 *  own `$app/*` module where an island reads a shim. Kit's runtime and the shims are not walked
-	 *  into: what they import is theirs. */
+	 *  into: what they import is theirs. A module ogygia generates (an island's entry, wrapper or
+	 *  lazy module) leads only to island code: the ogygia helpers it imports are not the island's. */
 	#kit_app_readers(graph: ModuleGraph): string[] {
 		const shims = this.#ctx.app_shims;
 		const shim_files = new Set(Object.values(shims));
 		const seen = new Set<string>(this.program.island_graph);
 		const stack = [...seen];
 		const out: string[] = [];
+		const { registry, island_graph } = this.program;
 		for (let id = stack.pop(); id !== undefined; id = stack.pop()) {
 			const info = graph.getModuleInfo(id);
 			if (!info) continue;
+			const glue = registry.has(id);
 			let reads_kit = false;
 			for (const list of [info.importedIds, info.dynamicallyImportedIds])
 				for (const dep of list) {
 					if (app_shim_for(dep, shims) !== null) reads_kit = true;
+					else if (glue && !island_graph.has(strip_id(dep))) continue;
 					else if (!seen.has(dep) && !shim_files.has(dep) && !dep.includes(KIT_RUNTIME)) {
 						seen.add(dep);
 						stack.push(dep);
