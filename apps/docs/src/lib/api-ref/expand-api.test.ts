@@ -46,6 +46,22 @@ test('the d.ts files a reference reads are watched, so a build:lib in dev recomp
 	assert.ok(watched.every((file) => file.endsWith('.d.ts')));
 });
 
+test('a page whose frontmatter only a lenient parser reads (title: @ogygia/content) still expands', async () => {
+	const out = await run(
+		dedent`
+			---
+			title: @ogygia/content
+			---
+
+			> MODULE: @ogygia/content
+		`,
+		ID
+	);
+	assert.ok(out && typeof out === 'object' && 'code' in out && typeof out.code === 'string');
+	assert.match(out.code, /title: @ogygia\/content/);
+	assert.doesNotMatch(out.code, /> MODULE:/);
+});
+
 test('a brace the reference writes outside its code is a character, and inside its code stays a brace', async () => {
 	const out = await run(PAGE, ID);
 	assert.ok(out && typeof out === 'object' && 'code' in out && typeof out.code === 'string');
