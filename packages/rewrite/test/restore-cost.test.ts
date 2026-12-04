@@ -30,7 +30,7 @@ function count_takes(n: number): number {
 	doc.body.innerHTML = html;
 	const proto = (win as unknown as { MutationObserver: typeof MutationObserver }).MutationObserver
 		.prototype;
-	const take = proto.takeRecords;
+	const take = Reflect.get(proto, 'takeRecords') as (this: MutationObserver) => MutationRecord[];
 	let takes = 0;
 	proto.takeRecords = function (this: MutationObserver) {
 		takes++;
