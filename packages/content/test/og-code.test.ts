@@ -164,7 +164,11 @@ describe('og.code names the call it rendered', () => {
 
 	it('an og.code snippet that fails names its file and line, not highlight()', async () => {
 		await expect(
-			run('const a = 1;\n\nconst ex =   import.meta.og.code("let a;", "ts", "{9}");\n')
+			run(dedent`
+				const a = 1;
+
+				const ex =   import.meta.og.code("let a;", "ts", "{9}");
+			`)
 		).rejects.toMatchObject({
 			code: 'content_markdown_compile_failed',
 			message: expect.stringContaining('/app/src/foo.ts:3:13:')

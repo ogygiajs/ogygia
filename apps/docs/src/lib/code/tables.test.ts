@@ -18,7 +18,17 @@ const TWO_WAY = dedent`
 `;
 
 test('a table at the top level and one nested in a list both take keyboard focus', () => {
-	const html = render('| a |\n| --- |\n| 1 |\n\n- item\n\n  | b |\n  | --- |\n  | 2 |\n');
+	const html = render(dedent`
+		| a |
+		| --- |
+		| 1 |
+
+		- item
+
+		  | b |
+		  | --- |
+		  | 2 |
+	`);
 	assert.equal(html.match(/<table tabindex="0">/g)?.length, 2);
 });
 
@@ -34,16 +44,38 @@ test('a table with a blank top-left heading names each row by its first cell', (
 });
 
 test('a table with a named top-left heading keeps plain cells', () => {
-	const html = render('| Page | What |\n| --- | --- |\n| one | x |\n');
+	const html = render(dedent`
+		| Page | What |
+		| --- | --- |
+		| one | x |
+	`);
 	assert.doesNotMatch(html, /scope="row"/);
 	assert.match(html, /<td>one<\/td>/);
 });
 
 test('each table follows the waiver for Svelte’s focusable-table check, once', () => {
-	const md = '| a |\n| --- |\n| 1 |\n\npara\n\n> | b |\n> | --- |\n> | 2 |\n';
+	const md = dedent`
+		| a |
+		| --- |
+		| 1 |
+
+		para
+
+		> | b |
+		> | --- |
+		> | 2 |
+	`;
+	const nested = dedent`
+		- item
+
+		  ${TWO_WAY.replaceAll('\n', '\n  ')}
+	`;
 	assert.equal(with_waivers(md)!.split(WAIVER).length - 1, 2);
-	assert.match(with_waivers(md)!, /> <!-- svelte-ignore a11y_no_noninteractive_tabindex -->\n> \| b \|/);
-	for (const page of [md, TWO_WAY, `- item\n\n  ${TWO_WAY.replaceAll('\n', '\n  ')}\n`])
+	assert.match(
+		with_waivers(md)!,
+		/> <!-- svelte-ignore a11y_no_noninteractive_tabindex -->\n> \| b \|/
+	);
+	for (const page of [md, TWO_WAY, nested])
 		assert.deepEqual(
 			compile_svelte(render(page), { generate: 'server' }).warnings.map((w) => w.code),
 			[]
@@ -51,7 +83,14 @@ test('each table follows the waiver for Svelte’s focusable-table check, once',
 });
 
 test('nothing but tables is touched', () => {
-	const md = 'para\n\n```md\n| a |\n| --- |\n```\n';
+	const md = dedent`
+		para
+
+		\`\`\`md
+		| a |
+		| --- |
+		\`\`\`
+	`;
 	assert.equal(with_waivers(md), null);
 	assert.equal(render(md), compile(md, { highlight: false }).code);
 });

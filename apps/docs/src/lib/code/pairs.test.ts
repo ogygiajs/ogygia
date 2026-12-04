@@ -60,11 +60,27 @@ test('each section becomes a pair: its words on one side, its examples on the ot
 });
 
 test('a page with no top-level example is left as one column', () => {
-	assert.equal(pairs_of('a\n\n## b\n\nc\n'), null);
+	const md = dedent`
+		a
+
+		## b
+
+		c
+	`;
+	assert.equal(pairs_of(md), null);
 });
 
 test('a fence inside a list stays with its words', () => {
-	assert.equal(pairs_of('## one\n\n- item\n\n  ```ts\n  x\n  ```\n'), null);
+	const md = dedent`
+		## one
+
+		- item
+
+		  \`\`\`ts
+		  x
+		  \`\`\`
+	`;
+	assert.equal(pairs_of(md), null);
 });
 
 test('a code group sits beside the words, and a callout with words and a fence stays with them', () => {
@@ -127,6 +143,21 @@ test('a component marked pair sits beside the words, and an unmarked one stays w
 });
 
 test('the frontmatter stays first, as written', () => {
-	const md = '---\ntitle: T\n---\n\na\n\n```ts\nb\n```\n';
-	assert.ok(pairs_of(md)!.startsWith('---\ntitle: T\n---\n'));
+	const md = dedent`
+		---
+		title: T
+		---
+
+		a
+
+		\`\`\`ts
+		b
+		\`\`\`
+	`;
+	const head = dedent`
+		---
+		title: T
+		---
+	`;
+	assert.ok(pairs_of(md)!.startsWith(`${head}\n`));
 });

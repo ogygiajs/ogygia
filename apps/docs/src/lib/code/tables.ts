@@ -102,14 +102,15 @@ export function with_waivers(source: string): string | null {
 	const md = source.replace(CRLF_G, '\n');
 	const starts = table_starts(md);
 	if (!starts.length) return null;
-	let out = '';
+	const out: string[] = [];
 	let at = 0;
 	for (const start of starts) {
 		const line = md.lastIndexOf('\n', start - 1) + 1;
-		out += `${md.slice(at, start)}${WAIVER}\n${md.slice(line, start)}`;
+		out.push(md.slice(at, start), WAIVER, '\n', md.slice(line, start));
 		at = start;
 	}
-	return out + md.slice(at);
+	out.push(md.slice(at));
+	return out.join('');
 }
 
 /** The Vite plugin: list it after `pairs()`, before `content()`. */

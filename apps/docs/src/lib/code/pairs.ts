@@ -12,6 +12,7 @@
 import { compile, type NodeView, type ParsePlugin } from 'mdsvex/compile';
 import type { Plugin } from 'vite';
 import { is_script_request } from '@ogygia/compiler';
+import { dedent } from '@ogygia/core/plugin/utils';
 
 const MARKDOWN_RE = /\.(svx|md)$/;
 const CRLF_G = /\r\n/g;
@@ -107,7 +108,20 @@ function blocks(md: string, all: readonly Node[]): { head: string; blocks: Block
 }
 
 const pair = (words: string[], codes: string[]): string =>
-	`\n\n<section class="og-pair">\n<div class="og-words">\n\n${words.join('').trim()}\n\n</div>\n<div class="og-codes">\n\n${codes.join('').trim()}\n\n</div>\n</section>\n\n`;
+	`\n\n${dedent`
+		<section class="og-pair">
+		<div class="og-words">
+
+		${words.join('').trim()}
+
+		</div>
+		<div class="og-codes">
+
+		${codes.join('').trim()}
+
+		</div>
+		</section>
+	`}\n\n`;
 
 /** The page as pairs, or null for a page with no top-level example. */
 export function pairs_of(source: string): string | null {
