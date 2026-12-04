@@ -550,6 +550,35 @@ describe('pnpm formal', () => {
 			);
 	});
 
+	it('fails a limit that reads the app code running through a definition of its own, by the definition', () => {
+		const wake = small_wake();
+		const aliased = edited('RegionWake', (text) =>
+			text.replace(
+				/^AppCode == call\.kind$/m,
+				'AppCode == call.kind\nNotSecond == ~(call.kind = "mount" /\\ call.n = 1)\nSecondHand == NotSecond'
+			)
+		);
+		for (const name of ['NotSecond', 'SecondHand'])
+			assert.match(
+				check_models(
+					[
+						{
+							...wake,
+							app_calls: {
+								...wake.app_calls!,
+								limits: { ...wake.app_calls!.limits, leave: `left < MaxLeaves /\\ ${name}` }
+							}
+						}
+					],
+					aliased
+				).failures.join('\n'),
+				new RegExp(
+					`^RegionWake: app_calls limits leave by ${name}, which is the app code running`
+				),
+				name
+			);
+	});
+
 	for (const [action, move] of [
 		['Fires(r)', 'touch'],
 		['Leaves(r)', 'leave'],
