@@ -4,47 +4,67 @@ import { highlight } from '../src/markdown/highlight.ts';
 import { render_snippet } from '../src/markdown/snippet.ts';
 import { HIGHLIGHT_SETTING_KEYS, mdsvex_names } from '../src/markdown/options.ts';
 
-const refused = (options: object, code: string, says: string) =>
-	expect(() => ogygiaPreprocess(options)).toThrow(
-		expect.objectContaining({ code, message: expect.stringContaining(says) })
-	);
+const failed = (code: string, says: string) =>
+	expect.objectContaining({ code, message: expect.stringContaining(says) });
 
 describe('a markdown option the config does not offer fails the build', () => {
 	it('a snake_case spelling of an offered option names the camelCase one', () => {
-		for (const [key, camel] of [
-			['parse_plugins', 'parsePlugins'],
-			['default_template', 'defaultTemplate'],
-			['select_template', 'selectTemplate'],
-			['heading_ids', 'headingIds'],
-			['heading_anchors', 'headingAnchors'],
-			['code_ids', 'codeIds'],
-			['wrapper_class', 'wrapperClass']
-		])
-			refused({ [key]: undefined }, 'content_markdown_option_unknown', `\`${camel}\``);
+		const unknown = (camel: string) => failed('content_markdown_option_unknown', `\`${camel}\``);
+		// @ts-expect-error -- parse_plugins is the snake_case spelling, passed to see it refused
+		expect(() => ogygiaPreprocess({ parse_plugins: [] })).toThrow(unknown('parsePlugins'));
+		// @ts-expect-error -- default_template is the snake_case spelling, passed to see it refused
+		expect(() => ogygiaPreprocess({ default_template: '' })).toThrow(unknown('defaultTemplate'));
+		// @ts-expect-error -- select_template is the snake_case spelling, passed to see it refused
+		expect(() => ogygiaPreprocess({ select_template: '' })).toThrow(unknown('selectTemplate'));
+		// @ts-expect-error -- heading_ids is the snake_case spelling, passed to see it refused
+		expect(() => ogygiaPreprocess({ heading_ids: true })).toThrow(unknown('headingIds'));
+		// @ts-expect-error -- heading_anchors is the snake_case spelling, passed to see it refused
+		expect(() => ogygiaPreprocess({ heading_anchors: true })).toThrow(unknown('headingAnchors'));
+		// @ts-expect-error -- code_ids is the snake_case spelling, passed to see it refused
+		expect(() => ogygiaPreprocess({ code_ids: true })).toThrow(unknown('codeIds'));
+		// @ts-expect-error -- wrapper_class is the snake_case spelling, passed to see it refused
+		expect(() => ogygiaPreprocess({ wrapper_class: false })).toThrow(unknown('wrapperClass'));
 	});
 
 	it('an mdsvex 1.x option it does not offer is unknown', () => {
-		for (const key of [
-			'components',
-			'directives',
-			'footnotes',
-			'import_images',
-			'importImages',
-			'links',
-			'smart_punctuation',
-			'snippets',
-			'sources',
-			'plugins'
-		])
-			refused({ [key]: undefined }, 'content_markdown_option_unknown', `markdown.${key} is not`);
+		const unknown = (key: string) =>
+			failed('content_markdown_option_unknown', `markdown.${key} is not`);
+		// @ts-expect-error -- components is mdsvex's own option, passed to see it refused
+		expect(() => ogygiaPreprocess({ components: {} })).toThrow(unknown('components'));
+		// @ts-expect-error -- directives is mdsvex's own option, passed to see it refused
+		expect(() => ogygiaPreprocess({ directives: {} })).toThrow(unknown('directives'));
+		// @ts-expect-error -- footnotes is mdsvex's own option, passed to see it refused
+		expect(() => ogygiaPreprocess({ footnotes: true })).toThrow(unknown('footnotes'));
+		// @ts-expect-error -- import_images is mdsvex's own option, passed to see it refused
+		expect(() => ogygiaPreprocess({ import_images: true })).toThrow(unknown('import_images'));
+		// @ts-expect-error -- importImages is mdsvex's own option, camelCased, passed to see it refused
+		expect(() => ogygiaPreprocess({ importImages: true })).toThrow(unknown('importImages'));
+		// @ts-expect-error -- links is mdsvex's own option, passed to see it refused
+		expect(() => ogygiaPreprocess({ links: {} })).toThrow(unknown('links'));
+		// @ts-expect-error -- smart_punctuation is mdsvex's own option, passed to see it refused
+		expect(() => ogygiaPreprocess({ smart_punctuation: true })).toThrow(
+			unknown('smart_punctuation')
+		);
+		// @ts-expect-error -- snippets is mdsvex's own option, passed to see it refused
+		expect(() => ogygiaPreprocess({ snippets: {} })).toThrow(unknown('snippets'));
+		// @ts-expect-error -- sources is mdsvex's own option, passed to see it refused
+		expect(() => ogygiaPreprocess({ sources: {} })).toThrow(unknown('sources'));
+		// @ts-expect-error -- plugins is mdsvex's own option, passed to see it refused
+		expect(() => ogygiaPreprocess({ plugins: [] })).toThrow(unknown('plugins'));
 	});
 
 	it('any other key is unknown, and the message lists the options', () => {
-		refused({ headingID: true }, 'content_markdown_option_unknown', 'parsePlugins');
+		// @ts-expect-error -- headingID is no option, passed to see it refused
+		expect(() => ogygiaPreprocess({ headingID: true })).toThrow(
+			failed('content_markdown_option_unknown', 'parsePlugins')
+		);
 	});
 
 	it('an unknown key in `code` names the camelCase one', () => {
-		refused({ code: { cache_salt: 'x' } }, 'content_markdown_option_unknown', '`cacheSalt`');
+		// @ts-expect-error -- cache_salt is the snake_case spelling, passed to see it refused
+		expect(() => ogygiaPreprocess({ code: { cache_salt: 'x' } })).toThrow(
+			failed('content_markdown_option_unknown', '`cacheSalt`')
+		);
 	});
 
 	it('highlight() refuses an unknown option, as the markdown config does', async () => {
@@ -75,32 +95,40 @@ describe('a markdown option the config does not offer fails the build', () => {
 	});
 
 	it('a snake_case key in `highlight` names the camelCase one', () => {
-		for (const [key, camel] of [
-			['line_numbers', 'lineNumbers'],
-			['default_language', 'defaultLanguage'],
-			['on_unknown_language', 'onUnknownLanguage'],
-			['parse_meta', 'parseMeta']
-		])
-			refused(
-				{ highlight: { [key]: undefined } },
+		const unknown = (key: string, camel: string) =>
+			failed(
 				'content_markdown_option_unknown',
 				`markdown.highlight.${key} is not a markdown option. Write \`${camel}\``
 			);
+		// @ts-expect-error -- line_numbers is the snake_case spelling, passed to see it refused
+		expect(() => ogygiaPreprocess({ highlight: { line_numbers: true } })).toThrow(
+			unknown('line_numbers', 'lineNumbers')
+		);
+		// @ts-expect-error -- default_language is the snake_case spelling, passed to see it refused
+		expect(() => ogygiaPreprocess({ highlight: { default_language: 'ts' } })).toThrow(
+			unknown('default_language', 'defaultLanguage')
+		);
+		// @ts-expect-error -- on_unknown_language is the snake_case spelling, passed to see it refused
+		expect(() => ogygiaPreprocess({ highlight: { on_unknown_language: 'plain' } })).toThrow(
+			unknown('on_unknown_language', 'onUnknownLanguage')
+		);
+		// @ts-expect-error -- parse_meta is the snake_case spelling, passed to see it refused
+		expect(() => ogygiaPreprocess({ highlight: { parse_meta: undefined } })).toThrow(
+			unknown('parse_meta', 'parseMeta')
+		);
 	});
 
 	it('a Shiki option in `highlight` fails as removed', () => {
-		refused(
-			{ highlight: { themes: {} } },
-			'content_markdown_option_removed',
-			'markdown.highlight.themes'
+		// @ts-expect-error -- themes is a removed Shiki option, passed to see it refused
+		expect(() => ogygiaPreprocess({ highlight: { themes: {} } })).toThrow(
+			failed('content_markdown_option_removed', 'markdown.highlight.themes')
 		);
 	});
 
 	it('any other key in `highlight` is unknown, and the message lists its keys', () => {
-		refused(
-			{ highlight: { lineNumber: true } },
-			'content_markdown_option_unknown',
-			'`lineNumbers`'
+		// @ts-expect-error -- lineNumber is no highlight option, passed to see it refused
+		expect(() => ogygiaPreprocess({ highlight: { lineNumber: true } })).toThrow(
+			failed('content_markdown_option_unknown', '`lineNumbers`')
 		);
 	});
 
