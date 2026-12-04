@@ -1,0 +1,64 @@
+// The keys a server load can return, read from its module: a page lookup skips a load only when
+// none of them is a key its holes read, so every shape it cannot pin answers "unknown" (null).
+import { describe, expect, it } from 'vitest';
+import { load_keys } from '../src/link/load-keys.ts';
+
+const keys = (code: string) => {
+	const k = load_keys(code, '/app/src/routes/+layout.server.ts');
+	return k === null ? null : [...k].sort();
+};
+
+describe('the keys a server load returns', () => {
+	it.each([
+		[
+			'an arrow returning an object',
+			'export const load = () => ({ locale: "en", user: null });',
+			['locale', 'user']
+		],
+		[
+			'an async function, every return',
+			'export async function load({ cookies }) { if (cookies.get("a")) return { a: 1 }; return { b: 2, "c-d": 3 }; }',
+			['a', 'b', 'c-d']
+		],
+		['a load exported by name', 'const load = () => ({ x: 1 }); export { load };', ['x']],
+		[
+			'a function exported as load',
+			'function get() { return { y: 1 }; } export { get as load };',
+			['y']
+		],
+		[
+			'a guard that returns nothing',
+			'import { redirect } from "@sveltejs/kit"; export const load = ({ locals }) => { if (!locals.user) redirect(303, "/login"); };',
+			[]
+		],
+		['a module with no load', 'export const prerender = false;', []],
+		[
+			'a return inside a callback, not the load’s',
+			'export const load = () => { const f = () => { return 1; }; return { z: f() }; };',
+			['z']
+		]
+	])('%s', (_, code, want) => {
+		expect(keys(code)).toEqual(want);
+	});
+
+	it.each([
+		['a spread', 'export const load = async ({ parent }) => ({ ...(await parent()), a: 1 });'],
+		['a computed key', 'const k = "a"; export const load = () => ({ [k]: 1 });'],
+		['a returned variable', 'export const load = () => { const data = { a: 1 }; return data; };'],
+		['a returned call', 'export const load = () => fetch_all();'],
+		['a load made by a call', 'export const load = wrap(() => ({ a: 1 }));'],
+		['a load re-exported from another module', 'export { load } from "./shared.ts";'],
+		['an export *', 'export * from "./shared.ts";'],
+		[
+			'a load that may be reassigned',
+			'export let load = () => ({ a: 1 }); load = () => ({ b: 1 });'
+		],
+		[
+			'a conditional return',
+			'export const load = ({ url }) => (url.search ? { a: 1 } : { b: 2 });'
+		],
+		['code that does not parse', 'export const load = () => ({ a: 1 }']
+	])('%s is not known', (_, code) => {
+		expect(keys(code)).toBeNull();
+	});
+});

@@ -15,6 +15,7 @@ import {
 	is_route_component,
 	page_route_config,
 	route_reader,
+	route_server_nodes,
 	routeCsrIsFalse,
 	routeCsrIsTrue
 } from '../src/kit.ts';
@@ -352,4 +353,40 @@ describe.skipIf(!kit_manifest)('the route tree against Kit’s, over generated r
 			);
 		}
 	);
+
+	it('every page’s server nodes, in the order Kit’s data request runs them, agree with Kit', () => {
+		fc.assert(
+			fc.property(levels_arb, (levels) => {
+				const files = files_of(levels);
+				fc.pre(Object.keys(files).length > 0);
+				const routes = tree(files);
+				let kit: ReturnType<typeof kit_tree>;
+				try {
+					kit = kit_tree(routes);
+				} catch (e) {
+					if (!/missing segment|conflict with each other/.test(String(e))) throw e;
+					return;
+				}
+				compared++;
+				const root = path.dirname(path.dirname(routes));
+				const server = (n: KitNode | undefined) => (n?.server ? path.join(root, n.server) : null);
+				const want: Record<string, (string | null)[]> = {};
+				for (const route of kit.routes) {
+					if (!route.page || !route.leaf?.component) continue;
+					want[route.id] = [
+						...route.page.layouts.map((i) => (i === undefined ? null : server(kit.nodes[i]))),
+						server(route.leaf)
+					];
+				}
+				const ours = Object.fromEntries(
+					route_server_nodes(R, routes).map((r) => [r.id, [...r.nodes]])
+				);
+				expect(ours, JSON.stringify(files)).toEqual(want);
+			}),
+			{
+				seed: Number(process.env.OGYGIA_FUZZ_SEED ?? 2),
+				numRuns: Number(process.env.OGYGIA_FUZZ_RUNS ?? 200)
+			}
+		);
+	});
 });

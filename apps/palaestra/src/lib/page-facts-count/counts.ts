@@ -5,7 +5,8 @@ export type Counts = { lookups: number; page_loads: number };
 const BY_SLUG: Map<string, Counts> = new Map();
 const LAB_ROUTES: ReadonlySet<string> = new Set([
 	'/page-facts-count/[slug]',
-	'/page-facts-count/[slug]/answer'
+	'/page-facts-count/[slug]/answer',
+	'/page-facts-count/[slug]/both'
 ]);
 
 /** The counts of `slug`, made on first use. */
