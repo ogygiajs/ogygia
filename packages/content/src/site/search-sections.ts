@@ -5,12 +5,22 @@ import { compiled_sections, fold_sections, type PageSection } from '../markdown/
 
 type IndexedPage = { source?: () => Promise<string>; meta?: unknown };
 
+function is_heading(value: unknown): value is Heading {
+	return (
+		typeof value === 'object' &&
+		value !== null &&
+		'depth' in value &&
+		(value.depth === 2 || value.depth === 3 || value.depth === 4) &&
+		'id' in value &&
+		typeof value.id === 'string' &&
+		'text' in value &&
+		typeof value.text === 'string'
+	);
+}
+
 function headings_of(meta: unknown): Heading[] {
-	if (meta && typeof meta === 'object' && 'headings' in meta) {
-		const h = (meta as { headings: unknown }).headings;
-		if (Array.isArray(h)) return h as Heading[];
-	}
-	return [];
+	if (typeof meta !== 'object' || meta === null || !('headings' in meta)) return [];
+	return Array.isArray(meta.headings) ? meta.headings.filter(is_heading) : [];
 }
 
 async function parsed_sections(source: () => Promise<string>) {
