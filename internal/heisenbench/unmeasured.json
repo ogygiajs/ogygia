@@ -4894,7 +4894,11 @@
 		},
 		{
 			"id": "packages/core/src/runtime/region-reach.ts > pieces",
-			"reason": "browser only: reads element children until seventeen that can draw"
+			"reason": "browser only: reads element children until one past the walk's budget left that can draw"
+		},
+		{
+			"id": "packages/core/src/runtime/region-reach.ts > hidden",
+			"reason": "browser only: one computed style read of a box-less piece"
 		},
 		{
 			"id": "packages/core/src/runtime/viewport.ts > up",
@@ -4938,15 +4942,15 @@
 		},
 		{
 			"id": "packages/core/src/runtime/viewport.ts > holds_text",
-			"reason": "browser only, per settle of a box-less watched region: every top-level child node of the region, uncapped, then three levels of at most sixteen read box-less elements; stops at the first text"
+			"reason": "browser only, per settle of a box-less watched region: every top-level child node of the region, uncapped, then three levels of box-less, unhidden elements (one computed style each); stops at the first text"
 		},
 		{
 			"id": "packages/core/src/runtime/router-nav.ts > place_of",
-			"reason": "browser only, once per hold check of a region that draws nothing: at most sixteen following siblings in all, each read one level deep, then the box that holds it"
+			"reason": "browser only, once per hold check of a region that draws nothing: following siblings and their pieces, one level deep, within one walk's budget of 128 in all; past it, counted above"
 		},
 		{
 			"id": "packages/core/src/runtime/region-box.ts > drawn_box",
-			"reason": "browser only, per region the scroll hold or devtools places: three levels of at most sixteen pieces, but every text node of each, uncapped, with a Range read each and a linear find in the sixteen pieces"
+			"reason": "browser only, per region the scroll hold or devtools places: three levels of pieces within one walk's budget of 128 in all, a computed style per box-less piece, but every text node of each, uncapped, with a Range read each"
 		},
 		{
 			"id": "packages/core/src/runtime/viewport.ts > measure",

@@ -31,20 +31,27 @@ export function drawn_box(
 	el: Element,
 	reach: Reach,
 	depth: number = reach.depth,
-	flow: boolean = false
+	flow: boolean = false,
+	left: { n: number } = { n: reach.budget }
 ): Box | null {
 	if (flow && /^(fixed|absolute|sticky)$/.test(getComputedStyle(el).position)) return null;
 	const own = el.getBoundingClientRect();
 	if (own.width > 0 && own.height > 0) return own;
-	const ins = reach.pieces(el);
+	if (reach.hidden(el)) return null;
+	const ins = reach.pieces(el, left.n);
+	const past = ins.length > left.n || (depth === 0 && ins.length > 0);
+	left.n -= Math.min(ins.length, left.n);
 	let box: Box | null = null;
 	let range: Range | null = null;
-	if (depth > 0)
+	let i = 0;
+	if (depth > 0 && !past)
 		for (let c = el.firstChild; c; c = c.nextSibling) {
 			let b: Box | null = null;
 			if (c.nodeType === 1) {
-				const at = ins.indexOf(c as Element);
-				if (at !== -1 && at < reach.width) b = drawn_box(c as Element, reach, depth - 1, flow);
+				if (c === ins[i]) {
+					i++;
+					b = drawn_box(c as Element, reach, depth - 1, flow, left);
+				}
 			} else if (c.nodeType === 3 && /\S/.test((c as Text).data)) {
 				range ??= el.ownerDocument.createRange();
 				range.selectNodeContents(c);
@@ -54,7 +61,7 @@ export function drawn_box(
 			if (b) box = union(box, b);
 		}
 	const at = box ?? (own.width > 0 || own.height > 0 ? own : null);
-	if (ins.length <= reach.width && (depth > 0 || ins.length === 0)) return at;
+	if (!past) return at;
 	const x = at ?? own;
 	return { top: x.top, bottom: x.bottom, left: x.left, right: x.right, past: true };
 }

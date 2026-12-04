@@ -6,29 +6,33 @@ import { REACH } from './region-reach.ts';
 type Heard = (on: boolean) => void;
 type Seen = { crosses: boolean; w: number; h: number };
 
-const { depth: DEPTH, width: WIDTH, pieces } = REACH;
+const { depth: DEPTH, budget: BUDGET, pieces, hidden } = REACH;
 const NONE: readonly Element[] = [];
 
 // @why an element that is `display: contents` reports a 0,0 box, and an out-of-flow child's box is not its parent's (test: test/browser/viewport-agree.test.ts › a visible hole that is display: contents fetches when what it renders is on screen)
 function decide(
 	el: Element,
 	depth: number,
-	read: (el: Element) => Seen | undefined
+	read: (el: Element) => Seen | undefined,
+	left: { n: number }
 ): boolean | undefined {
 	const s = read(el);
 	if (!s) return undefined;
 	if (s.w > 0 && s.h > 0) return s.crosses;
-	const ins = pieces(el);
+	if (hidden(el)) return false;
+	const ins = pieces(el, left.n);
 	// @why the walk reads a bounded part of a region, and what lies past it may draw anywhere (fixed, or overflowing every box above it), so it counts as on screen: early, never late (test: test/browser/region-box.test.ts › a region holding a tall box five regions deep, overflowing a short box scrolled above the screen, is seen (#2470 review 8))
-	if (ins.length > WIDTH || (depth === 0 && ins.length > 0)) return true;
+	if (ins.length > left.n || (depth === 0 && ins.length > 0)) return true;
+	left.n -= ins.length;
 	let pending = false;
 	for (const c of ins) {
-		const on = decide(c, depth - 1, read);
+		const on = decide(c, depth - 1, read, left);
 		if (on) return true;
 		if (on === undefined) pending = true;
 	}
 	if (pending) return undefined;
-	return s.crosses && (s.w > 0 || s.h > 0);
+	// @why IntersectionObserver sends no new entry when a crossing element with no size grows (an image before it loads), so a crossing piece counts even at zero size: early, never late (test: test/browser/region-box.test.ts › a region on screen whose only piece is an empty element CSS sizes later wakes, by the time it grows (#2470 review 9))
+	return s.crosses;
 }
 
 function holds_text(el: Element, depth: number, read: (el: Element) => Seen | undefined): boolean {
@@ -37,7 +41,13 @@ function holds_text(el: Element, depth: number, read: (el: Element) => Seen | un
 			if (/\S/.test((n as Text).data)) return true;
 		} else if (n.nodeType === 1 && depth > 0) {
 			const s = read(n as Element);
-			if (s && !(s.w > 0 || s.h > 0) && holds_text(n as Element, depth - 1, read)) return true;
+			if (
+				s &&
+				!(s.w > 0 || s.h > 0) &&
+				!hidden(n as Element) &&
+				holds_text(n as Element, depth - 1, read)
+			)
+				return true;
 		}
 	}
 	return false;
@@ -75,7 +85,7 @@ function place(
 	placed: (host: Element) => boolean | undefined,
 	host: (box: Element | null) => void
 ): boolean | undefined {
-	let on = decide(el, DEPTH, read);
+	let on = decide(el, DEPTH, read, { n: BUDGET });
 	const own = read(el);
 	let box: Element | null = null;
 	if (
@@ -171,17 +181,24 @@ class Tracker {
 		this.io.unobserve(target);
 	}
 
-	#follow(target: Element, watched: Element, depth: number, keep: boolean): void {
+	#follow(
+		target: Element,
+		watched: Element,
+		depth: number,
+		keep: boolean,
+		left: { n: number } = { n: 0 }
+	): void {
 		const s = this.seen.get(target);
-		const deeper = keep && depth > 0 && s !== undefined && !(s.w > 0 && s.h > 0);
+		const deeper = keep && depth > 0 && s !== undefined && !(s.w > 0 && s.h > 0) && !hidden(target);
 		if (deeper) this.#hear_swaps(target, watched);
 		else this.#stop_swaps(target, watched);
 		let by = this.followed.get(target);
 		const had = by?.get(watched) ?? NONE;
-		const now = deeper ? pieces(target).slice(0, WIDTH) : NONE;
+		const now = deeper ? pieces(target, left.n).slice(0, left.n) : NONE;
+		left.n -= now.length;
 		for (const c of now) this.#observe(c, watched);
 		for (const c of had) if (!now.includes(c)) this.#follow(c, watched, 0, false);
-		for (const c of now) this.#follow(c, watched, depth - 1, true);
+		for (const c of now) this.#follow(c, watched, depth - 1, true, left);
 		if (now.length) {
 			if (!by) this.followed.set(target, (by = new Map()));
 			by.set(watched, now);
@@ -232,7 +249,7 @@ class Tracker {
 	#settle(el: Element): void {
 		const set = this.heard.get(el);
 		if (!set) return;
-		this.#follow(el, el, DEPTH, true);
+		this.#follow(el, el, DEPTH, true, { n: BUDGET });
 		const on = place(
 			el,
 			this.read,
@@ -295,10 +312,16 @@ export function on_screen(el: Element): boolean {
 	);
 }
 
+// @why IntersectionObserver counts a box that only touches the screen's edge as crossing, and an element with no box (display: contents or none) never (test: test/browser/region-box.test.ts › the box agrees with the viewport watch: on screen, it crosses the screen; with no box, it is not on screen, unless it is an element with no size yet, which may grow (#2470 review 9))
 function measure(el: Element): Seen {
 	const r = el.getBoundingClientRect();
 	return {
-		crosses: r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth,
+		crosses:
+			el.getClientRects().length > 0 &&
+			r.bottom >= 0 &&
+			r.right >= 0 &&
+			r.top <= innerHeight &&
+			r.left <= innerWidth,
 		w: r.width,
 		h: r.height
 	};

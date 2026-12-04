@@ -927,15 +927,15 @@ function islands_above(y: number): Element[] {
 
 function place_of(region: Element): number {
 	const r = reach();
-	let read = 0;
+	const left = { n: r.budget };
 	for (
 		let at: Element | null = region;
 		at && at !== document.documentElement;
 		at = at.parentElement
 	)
 		for (let n = at.nextElementSibling; n; n = n.nextElementSibling) {
-			if (read++ === r.width) return -Infinity;
-			const box = drawn_box(n, r, 1, true);
+			if (left.n-- <= 0) return -Infinity;
+			const box = drawn_box(n, r, 1, true, left);
 			if (box) return box.past ? -Infinity : box.top;
 		}
 	return Infinity;

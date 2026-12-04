@@ -8,6 +8,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { lifeOf } from '@ogygia/machine';
 import { scope } from '@ogygia/machine';
 import { hold_scroll, SCROLL_HOLD_MS } from '../../src/runtime/router-nav.ts';
+import { REACH } from '../../src/runtime/region-reach.ts';
 import { init } from '../../src/runtime/lazy-link.ts';
 import { link_boot } from '../../src/runtime/boot-link.ts';
 
@@ -223,7 +224,7 @@ for (const [name, after] of [
 
 it('a region that draws nothing yet, followed by more siblings that draw nothing than a walk reads, is placed by the box that holds it, so it is held for, not missed (#2470 review 6)', async () => {
 	root = document.createElement('div');
-	root.innerHTML = `<div style="height: 4000px"></div><section><b style="display: block; height: 500px"></b><ogygia-region entry="/never-loaded.js" wake="load" style="display:contents"></ogygia-region>${'<i></i>'.repeat(17)}<div style="height: 6000px"></div></section>`;
+	root.innerHTML = `<div style="height: 4000px"></div><section><b style="display: block; height: 500px"></b><ogygia-region entry="/never-loaded.js" wake="load" style="display:contents"></ogygia-region>${'<i></i>'.repeat(REACH.budget + 1)}<div style="height: 6000px"></div></section>`;
 	document.body.prepend(root);
 	const visit = scope();
 	hold_scroll({ x: 0, y: 4200 }, lifeOf(visit));

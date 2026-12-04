@@ -348,6 +348,14 @@ it('a region holding seventeen empty box-less elements then a fixed box, in a cl
 		0
 	));
 
+it('a region holding more elements than one walk reads, then a fixed box, in a clipping box below the screen, is seen (#2470 review 9)', () =>
+	seen_past_walk(
+		below(
+			`<div style="height: 10px; overflow: hidden">${R(`${'<span style="display: contents"></span>'.repeat(REACH.budget)}${FIXED}`)}</div>`
+		),
+		0
+	));
+
 it('a region holding a fixed box five regions deep, in a clipping box below the screen, is seen (#2470 review 8)', () =>
 	seen_past_walk(below(`<div style="height: 10px; overflow: hidden">${nest(5, FIXED)}</div>`), 0));
 
