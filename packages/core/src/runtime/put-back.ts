@@ -1,6 +1,5 @@
 import type { HeldLake } from './lakes.ts';
 
-/** What a put-back carries over from the server nodes to their copies. */
 type Carry = {
 	kept: ReadonlySet<Node>;
 	active: Element | null;
