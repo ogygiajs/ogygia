@@ -21,6 +21,7 @@ import {
 	type CompileResult,
 	type MathRenderer,
 	type ParsePlugin,
+	type SmartPunctuationOptions,
 	type TemplateOptions
 } from 'mdsvex/compile';
 import type { MathOptions } from 'mdsvex/math';
@@ -60,6 +61,11 @@ const TAB_IMPORT_RE = /^\s*import\b[^\n]*\bTab(?:Group)?\b[^\n]*\bfrom\b/m;
 const LT_SCRIPT_G = /<(?=\/?(?:script|style))/gi;
 const LT_G = /</g;
 const CR_G = /\r\n?/g;
+const SMART_PUNCTUATION: Readonly<SmartPunctuationOptions> = {
+	quotes: true,
+	ellipses: true,
+	dashes: false
+};
 
 /**
  * The CODE fence pipeline config — one bag for the whole fence dialect. Core knows CONTRACTS, not
@@ -442,6 +448,7 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 					],
 					highlight: highlighter,
 					math: math_renderer,
+					smart_punctuation: SMART_PUNCTUATION,
 					templates,
 					default_template: defaultTemplate,
 					select_template: selectTemplate,

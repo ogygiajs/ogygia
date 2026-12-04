@@ -276,7 +276,7 @@ describe('scoped heading ids', () => {
 	it("a heading's permalink label is static text, whatever its code holds", async () => {
 		const code = await render('## The `{count}` prop & <x> "q"');
 		expect(code).toContain(
-			'aria-label="Permalink to “The &#123;count&#125; prop &amp; &lt;x> &quot;q&quot;”"'
+			'aria-label="Permalink to “The &#123;count&#125; prop &amp; &lt;x> “q””"'
 		);
 		expect(() => compile(code, { generate: 'server', filename: 'a.svelte' })).not.toThrow();
 	});
@@ -659,6 +659,11 @@ describe('prose as mdsvex 0.x wrote it', () => {
 		expect(body(c)).toContain(
 			'<p>It’s the component’s “best” day, and ‘quoted’ too… or so they say.</p>'
 		);
+	});
+
+	it('hyphens stay as written: three as main left them, two not an em dash as main made them', async () => {
+		const c = await render('A pause -- and --- another.\n');
+		expect(body(c)).toContain('<p>A pause -- and --- another.</p>');
 	});
 
 	it('a heading keeps its plain-letter id while its outline text and permalink label curl, as main did', async () => {

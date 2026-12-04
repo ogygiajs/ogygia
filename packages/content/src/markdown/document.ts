@@ -19,6 +19,7 @@ const LT_G = /</g;
 const PERMALINK_LABEL = `og-permalink-${random.uuid()}-`;
 const PERMALINK_LABEL_G = new RegExp(` aria-label="${PERMALINK_LABEL}(\\d+)"`, 'g');
 const OUTLINE_DEPTHS: readonly Heading['depth'][] = [2, 3, 4];
+const EXTERNAL_URL = /^https?:/;
 
 // @why a scrollable <pre> needs a tab stop to scroll by keyboard, and Svelte warns on one (test: test/markdown.test.ts › a code block keeps its tab stop and the page compiles with no warning about it)
 export const TAB_STOP_OK = '<!-- svelte-ignore a11y_no_noninteractive_tabindex -->';
@@ -263,6 +264,10 @@ export function document_plugin(
 			parse(node, ctx) {
 				return () => {
 					if (node.pending) return;
+					later.push(() => {
+						const url = node.attrs.href;
+						if (typeof url === 'string' && EXTERNAL_URL.test(url)) node.attrs.rel = 'nofollow';
+					});
 					const href = node.attrs.href;
 					if (typeof href === 'string') {
 						const line = node.position?.start.line;

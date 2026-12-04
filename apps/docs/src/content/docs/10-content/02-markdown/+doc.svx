@@ -425,6 +425,7 @@ Pages compile with mdsvex 1.x and its markdown dialect, PFM, so a page written f
 - `~~~` opens no fence, and an indented block is not code.
 - Markdown inside an HTML block is read as markdown, and a `<` that opens no tag is text.
 - Every `>` line of a blockquote needs its `>`.
+- Quotes still curl and three dots still make an ellipsis, but `--` stays two hyphens: type `—` for an em dash.
 
 `npx @mdsvex/migrate src` rewrites pages to PFM. It escapes `:::`, so put back the `:::` lines of containers and tab groups after it runs.
 
