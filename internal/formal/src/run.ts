@@ -18,6 +18,7 @@
  *   such bug must also break `WhatStartedEnds`, so a `Busy` narrower than the work hides none.
  * - A design and its properties read each set of names a model sizes (`Regions`) whole: a module
  *   the run reads that names one, or a property that picks one, is refused (`one_of`).
+ * - Each model's sizes are at least their `LEAST`, kept apart from the model (`too_small`).
  * - The temporal shape is the run's: `~>` once in a liveness property, `[][A]_vars` once in an
  *   action property, nothing else in any module it reads (`temporal`).
  * - A design that calls app code names the variables that hold what the app does there
@@ -149,6 +150,53 @@ export const APP_CODE: Readonly<Record<string, AppCode>> = {
 	}
 };
 const INIT_ONLY = 'InitOnly';
+
+/** The least size of each model's constants, kept apart from the models: a set by how many it
+ *  holds, a number by its value. Each is the size the model is checked at today, where every move
+ *  the app may take is taken more than once and every planted bug shows (RegionWake at one leave or
+ *  one visit hides `no_detached_check`, `no_stale_end` and `late_asks_turn`; at one region, a
+ *  touch inside a mount). A model run below its least size, or with a constant that has none, is
+ *  refused by name, so no model passes by being too small to show what it checks. */
+export const LEAST: Readonly<Record<string, Readonly<Record<string, number>>>> = {
+	Moves: { Observers: 2, MaxMoves: 3 },
+	Waits: { Waiters: 2 },
+	Whole: { Parts: 2 },
+	Scope: { Cleanups: 3 },
+	Flights: { Callers: 2, MaxFlights: 3 },
+	Queue: { Jobs: 3, Max: 1 },
+	Outbox: { Items: 3, Attempts: 2 },
+	Lock: { Owners: 3, MaxTokens: 4, MaxAsks: 3 },
+	Mailbox: { Handlers: 3, MaxWaits: 2 },
+	RegionWake: { Regions: 2, MaxVisits: 2, MaxLeaves: 2, MaxRenders: 1 },
+	RegionHole: { Addresses: 2, MaxVisits: 2, MaxFetches: 2, MaxTries: 2, MaxArrivals: 1 },
+	PageRetry: { N: 3, Attempts: 3, Budget: 2 },
+	HydrateDrain: { N: 2 }
+};
+
+/** Why `m`'s sizes are refused, or null: a constant with no least size in `least`, one that is no
+ *  size (a set or a number), or one below its least size. */
+function too_small(
+	m: Model,
+	least: Readonly<Record<string, Readonly<Record<string, number>>>>
+): string | null {
+	for (const [k, v] of Object.entries(m.constants)) {
+		const floor = least[m.name]?.[k];
+		if (floor === undefined)
+			return `${m.name}: ${k} has no least size (LEAST, run.ts): every size a model is run at has one, kept apart from the model, so no model passes by being too small to show what it checks`;
+		const text = v.trim();
+		if (text.startsWith('{') && text.endsWith('}')) {
+			const held = text
+				.slice(1, -1)
+				.split(',')
+				.filter((e) => e.trim() !== '').length;
+			if (held < floor) return `${m.name}: ${k} has ${held}, below its least size, ${floor}`;
+		} else if (!/^\d+$/.test(text))
+			return `${m.name}: ${k} = ${v} is no size (a set or a number), so the run cannot hold it to its least size`;
+		else if (Number(text) < floor)
+			return `${m.name}: ${k} = ${text} is below its least size, ${floor}`;
+	}
+	return null;
+}
 
 /** The modules a run of `m` reads, of `modules`: its design and machine, and every module they
  *  extend (and, unless `extended_only`, instance), on down. */
@@ -610,11 +658,12 @@ function app_code_refused(
 }
 
 /** Checks `models` over `modules`: each design with no bug, and each planted bug alone, its app
- *  code held to `app_code`. */
+ *  code held to `app_code` and its sizes to `least`. */
 export function check_models(
 	models: readonly Model[],
 	modules: Record<string, string>,
-	app_code: Readonly<Record<string, AppCode>> = APP_CODE
+	app_code: Readonly<Record<string, AppCode>> = APP_CODE,
+	least: Readonly<Record<string, Readonly<Record<string, number>>>> = LEAST
 ): Outcome {
 	const failures: string[] = [];
 	const traces = new Map<string, string>();
@@ -633,7 +682,7 @@ export function check_models(
 		for (const t of m.today)
 			if (!m.bugs.some((b) => b.name === t.bug))
 				failures.push(`${m.name}: today names ${t.bug}, which is not one of its planted bugs`);
-		const why = refused(m, modules);
+		const why = too_small(m, least) ?? refused(m, modules);
 		if (why !== null) {
 			failures.push(why);
 			continue;

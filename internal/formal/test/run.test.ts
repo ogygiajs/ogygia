@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { dedent } from '../../../packages/core/src/contract/dedent.ts';
 import { DEADLOCK, MODELS, type Model } from '../src/models.ts';
-import { APP_CODE, check_models, formal_modules } from '../src/run.ts';
+import { APP_CODE, LEAST, check_models as check_at, formal_modules } from '../src/run.ts';
 
 const MODULES = formal_modules();
 
@@ -15,6 +15,12 @@ function edited(design: string, edit: (text: string) => string): Record<string, 
 }
 
 const model = (name: string): Model => MODELS.find((m) => m.name === name)!;
+
+/** The least sizes, with RegionWake's leaves down to one (`small_wake`), for the tests that run it
+ *  small: the tests of the least sizes themselves call `check_at`, with the run's own. */
+const SMALL_LEAST = { ...LEAST, RegionWake: { ...LEAST.RegionWake!, MaxLeaves: 1 } };
+const check_models: typeof check_at = (models, modules, app_code = APP_CODE) =>
+	check_at(models, modules, app_code, SMALL_LEAST);
 
 /** RegionWake with one leave in all (its rig's size): the app-code checks need no more, and its
  *  run takes a fraction of the model's. */
@@ -76,7 +82,7 @@ const made = (name: string, bugs: Model['bugs'] = [], liveness: string[] = []): 
 });
 
 describe('pnpm formal', () => {
-	const clean = check_models(MODELS, MODULES);
+	const clean = check_at(MODELS, MODULES);
 
 	it('finds every design holds and every planted bug caught', () => {
 		assert.deepEqual(clean.failures, []);
@@ -809,7 +815,7 @@ describe('pnpm formal', () => {
 	] as const)
 		it(`fails a model run with ${constant} = ${value}, below the least size the run keeps apart from it, by the size`, () => {
 			const wake = model('RegionWake');
-			const out = check_models(
+			const out = check_at(
 				[{ ...wake, constants: { ...wake.constants, [constant]: value } }],
 				MODULES
 			);

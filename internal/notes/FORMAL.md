@@ -113,7 +113,12 @@ the traces it wrote differ from the ones committed (run `pnpm formal` and commit
    \in {"r1"}`) cannot pass for all of them. Sets of numbers (`Handlers`, `Jobs`) are ordered in
    their designs (post order, cleanup order), so they are not names: no symmetry holds there.
 7. Add it to `MODELS` in `src/models.ts` with small sizes. Small is the point: two or three of each
-   thing. Keep the whole run well under a minute.
+   thing. Keep the whole run well under a minute. Give each size its least value in `LEAST`
+   (`src/run.ts`, apart from the model): the size at which every move the app may take is taken
+   more than once and every planted bug shows. A model run below its least size, or with a size
+   that has none, is refused by name, so no model passes by being too small to show what it
+   checks (RegionWake at one leave hides `no_detached_check`; at one region, a touch inside a
+   mount).
 8. Plant a bug for every property, and, for a design that owes anything, at least one that only a
    progress check finds (below). `pnpm formal` fails on a model without them.
 9. If the design calls app code (a callback, a module's top-level code, a component, its effects,
