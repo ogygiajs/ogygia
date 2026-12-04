@@ -149,7 +149,7 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 
 ## Decoders: text turned into values (JSON, devalue, base64, URI escapes)
 
-128 entries.
+129 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
@@ -162,6 +162,7 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/compiler/src/link/island-deps.ts` | `handoff_problem` | `JSON.parse` | 1 |
 | `packages/compiler/src/link/island-deps.ts` | `load` | `JSON.parse` | 1 |
 | `packages/compiler/src/link/server-manifest.ts` | `PAGE_DATA_READS_PLACEHOLDER` | `JSON.parse` | 2 |
+| `packages/compiler/src/link/server-manifest.ts` | `PAGE_NODES_PLACEHOLDER` | `JSON.parse` | 2 |
 | `packages/compiler/src/link/server-manifest.ts` | `server_manifest_module` | `JSON.parse` | 1 |
 | `packages/compiler/src/virtual/core.ts` | `dev_runtime_of` | `JSON.parse` | 1 |
 | `packages/compiler/src/vite/core-halves.ts` | `read` | `JSON.parse` | 1 |

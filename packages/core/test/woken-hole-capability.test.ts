@@ -19,7 +19,8 @@ vi.mock('ogygia:server/server-manifest', async () => {
 		region_name: {},
 		region_render: {},
 		render_region: {},
-		region_reads_page_data: null
+		region_reads_page_data: null,
+		route_page_nodes: null
 	};
 });
 

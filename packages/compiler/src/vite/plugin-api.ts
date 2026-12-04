@@ -287,6 +287,10 @@ export interface PageReads {
 	 *  nothing here, one only the server runs does. A helper the page is handed to stays
 	 *  `'unknown'` even after `settle` (a helper's summary is about the client's run). */
 	server(id: string): boolean | 'unknown' | null;
+	/** The `page.data` keys a module's SERVER render reads (empty when it reads only `page.params` /
+	 *  `page.route`), `'unknown'`, or null (never seen reading the page). Left out: every server
+	 *  read is `'unknown'`, and a page lookup for a region that reads runs every server load. */
+	server_keys?(id: string): ReadonlySet<string> | 'unknown' | null;
 	/** Why a module answers `'unknown'` (the build's seed report, the profiler). */
 	why(id: string): PageReadWhy | null;
 	/** Dev, for the profiler: what these files read together (an island's component and the app

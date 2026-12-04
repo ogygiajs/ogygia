@@ -222,6 +222,7 @@ function page_reads_after_preprocess(reads: PageReads, plugins: readonly Plugin[
 		},
 		keys: (id) => reads.keys(id),
 		server: (id) => reads.server(id),
+		server_keys: (id) => (reads.server_keys ? reads.server_keys(id) : 'unknown'),
 		why: (id) => reads.why(id)
 	};
 }

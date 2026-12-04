@@ -105,7 +105,7 @@ const IMPORTS: Readonly<Record<string, readonly string[]>> = {
 	'/app/HoleWithIsland.svelte': ['/app/ClientIsland.svelte']
 };
 
-function server_answer(reads: PageReads): Record<string, boolean> {
+function server_answer(reads: PageReads): Record<string, boolean | string[]> {
 	const program = new Program({ forms: true, router: true });
 	for (const [iid, component] of Object.entries(HOLES)) {
 		const vp = `\0ogygia:region/entry/${iid}`;
@@ -117,7 +117,13 @@ function server_answer(reads: PageReads): Record<string, boolean> {
 		presets: {},
 		import_keys: normalize_import_keys(undefined),
 		resolve_alias: [],
-		page_reads: reads
+		page_reads: {
+			module: (id, code) => reads.module(id, code),
+			keys: (id) => reads.keys(id),
+			server: (id) => reads.server(id),
+			server_keys: (id) => reads.server_keys?.(id) ?? 'unknown',
+			why: (id) => reads.why(id)
+		}
 	};
 	const compiler = new Compiler(
 		program,
@@ -161,7 +167,7 @@ function server_answer(reads: PageReads): Record<string, boolean> {
 		} as never
 	);
 	const literal = /JSON\.parse\(("(?:[^"\\]|\\.)*")\)/.exec(out!.code)![1];
-	return JSON.parse(JSON.parse(literal)) as Record<string, boolean>;
+	return JSON.parse(JSON.parse(literal)) as Record<string, boolean | string[]>;
 }
 
 describe('a hole’s page lookup follows what its server render reads', () => {
@@ -186,7 +192,7 @@ describe('a hole’s page lookup follows what its server render reads', () => {
 		const r = page_reads((f) => files[f] ?? null);
 		for (const [f, code] of Object.entries(files)) r.module(f, code);
 		await r.settle(resolve);
-		expect(server_answer(r).cccccccccccc).toBe(true);
+		expect(server_answer(r).cccccccccccc).toEqual(['theme']);
 		expect(r.server('/app/ClientSide.svelte')).toBe(true);
 	});
 
@@ -202,7 +208,7 @@ describe('a hole’s page lookup follows what its server render reads', () => {
 		const r = page_reads((f) => files[f] ?? null);
 		for (const [f, code] of Object.entries(files)) r.module(f, code);
 		await r.settle(resolve);
-		expect(server_answer(r).gggggggggggg).toBe(true);
+		expect(server_answer(r).gggggggggggg).toEqual([]);
 		expect(r.keys('/app/ServerParams.svelte')).toEqual(new Set());
 	});
 
@@ -212,6 +218,6 @@ describe('a hole’s page lookup follows what its server render reads', () => {
 		expect(server_answer(r).hhhhhhhhhhhh).toBe(true);
 		await r.settle(resolve);
 		expect(r.keys('/app/ClientIsland.svelte')).toEqual(new Set(['theme']));
-		expect(server_answer(r).hhhhhhhhhhhh).toBe(true);
+		expect(server_answer(r).hhhhhhhhhhhh).toEqual(['theme']);
 	});
 });

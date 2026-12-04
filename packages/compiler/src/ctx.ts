@@ -15,6 +15,7 @@ export interface PageReadsSink {
 	module(id: string, code: string): void | Promise<void>;
 	keys(id: string): ReadonlySet<string> | 'unknown' | null;
 	server(id: string): boolean | 'unknown' | null;
+	server_keys(id: string): ReadonlySet<string> | 'unknown' | null;
 	why(id: string): { readonly why: string; readonly line: number | null } | null;
 }
 

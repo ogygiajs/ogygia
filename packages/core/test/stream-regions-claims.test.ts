@@ -36,15 +36,21 @@ it('each answer goes out the moment it settles, whatever the order of the calls'
 	);
 });
 
-it('a render that ignores the signal and lands after a cancel is dropped, never written', async () => {
+it('a render that ignores the signal and lands after a cancel is dropped, never written, whatever the timing', async () => {
 	const enqueue = vi.spyOn(ReadableStreamDefaultController.prototype, 'enqueue');
+	let land!: () => void;
+	let asked!: () => void;
+	const rendering = new Promise<void>((r) => (asked = r));
 	const stream = batch_stream(['late'], async () => {
-		await new Promise((r) => setTimeout(r, 20));
+		asked();
+		await new Promise<void>((r) => (land = r));
 		return { slot: 'late', html: '<p>late</p>' };
 	});
-	await new Promise((r) => setTimeout(r, 5));
+	await rendering;
 	await stream.cancel();
-	await new Promise((r) => setTimeout(r, 40));
+	land();
+	await new Promise((r) => setTimeout(r, 0));
+	await new Promise((r) => setTimeout(r, 0));
 	expect(enqueue.mock.calls).toEqual([]);
 	enqueue.mockRestore();
 });

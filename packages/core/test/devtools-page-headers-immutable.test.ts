@@ -15,7 +15,8 @@ vi.mock('ogygia:server/server-manifest', () => ({
 	region_name: {},
 	region_render: {},
 	render_region: {},
-	region_reads_page_data: null
+	region_reads_page_data: null,
+	route_page_nodes: null
 }));
 
 const flags = globalThis as { __OGYGIA_DEVTOOLS__?: boolean; __OGYGIA_DEVTOOLS_LAZY__?: boolean };
