@@ -23,7 +23,14 @@ function spans(md: string, types: readonly string[]): Span[] {
 				if (at?.end) found.push([at.start.offset, at.end.offset, ctx.text(node)]);
 			}
 		};
-	new CompilerSession().parse(md, compile_inputs({ highlight: false, parse_plugins: [plugin] }));
+	new CompilerSession().parse(
+		md,
+		compile_inputs({
+			highlight: false,
+			parse_plugins: [plugin],
+			frontmatter: { parse: () => ({}) }
+		})
+	);
 	return found.sort((a, b) => a[0] - b[0]);
 }
 
