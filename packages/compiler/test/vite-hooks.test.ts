@@ -48,7 +48,6 @@ import { scan_entry_pattern } from '../src/vite/paths.ts';
 import { load_kit_config } from '../src/vite/kit-dirs.ts';
 import { Compiler } from '../src/driver.ts';
 import { DEV_CLIENT_MAPS, DEV_MAPS, DEV_PAGE_KEYS } from '../src/vite/dev-maps.ts';
-import { dev_servers, type DevServers } from '../src/dev-bridge.ts';
 import type { OgygiaOptions } from '../src/vite/options.ts';
 
 const APP_STATE = APP_SHIMS['$app/state'];
@@ -2966,7 +2965,7 @@ describe('the dev server', () => {
 		expect({ a: a.sent, b: b.sent }).toEqual({ a: [], b: [{ type: 'full-reload', path: '*' }] });
 	});
 
-	it('closing the newest dev server leaves the older one serving a hook with no environment, as the dev bridge then reads the older one', async () => {
+	it('closing the newest dev server leaves the older one serving a hook with no environment', async () => {
 		app();
 		const { p } = await setup('serve');
 		const a = served();
@@ -2976,7 +2975,6 @@ describe('the dev server', () => {
 		for (const e of Object.values(b.environments)) p.closeBundle.call({ environment: e });
 		p.watchChange.call({}, path.join(root, 'src/lib/Counter.svelte'), { event: 'delete' });
 		expect({ a: a.sent, b: b.sent }).toEqual({ a: [{ type: 'full-reload', path: '*' }], b: [] });
-		expect(dev_servers(root)?.newest()?.server).toBe(a);
 	});
 
 	it('a dev closeBundle with no environment closes no dev server: both keep serving, and a server opened after still joins', async () => {
@@ -2992,11 +2990,6 @@ describe('the dev server', () => {
 		p.watchChange.call({}, path.join(root, 'src/lib/Counter.svelte'), { event: 'delete' });
 		const reload = [{ type: 'full-reload', path: '*' }];
 		expect({ a: a.sent, b: b.sent, c: c.sent }).toEqual({ a: reload, b: reload, c: reload });
-		expect(
-			dev_servers(root)
-				?.open.snapshot()
-				.map((at) => at.server)
-		).toEqual([a, b, c]);
 	});
 
 	it("a module an island pulls into its world, transformed on one of two dev servers, is dropped from every open server's graph", async () => {
@@ -3132,7 +3125,7 @@ describe("the dev bridge: what a dev server's generated server modules read off 
 			return { base: this.ctx.base };
 		});
 
-	it('is one global per app root, and the generated server module reads through it', async () => {
+	it('is one global per dev server, and the generated server module it loads reads through it', async () => {
 		kit3();
 		const { p } = await setup('serve');
 		p.configureServer(dev_server());
@@ -3166,23 +3159,31 @@ describe("the dev bridge: what a dev server's generated server modules read off 
 		}
 	});
 
-	it("closes with its dev server, a second dev server of the same root keeps its own, and the root's global goes with the last", async () => {
+	it('closes with its dev server, while a second dev server of the same root keeps its own, in either order', async () => {
 		kit3();
 		const spied = fn_manifest_by_base();
 		try {
-			const a = await setup('serve');
-			const b = await setup('serve', { resolved: kit_base('/b') });
-			const sa = dev_server();
-			const sb = dev_server();
-			a.p.configureServer(sa);
-			b.p.configureServer(sb);
-			const [slot] = slots();
-			const read = () => (g[slot!] as { fn_manifest(): unknown } | undefined)?.fn_manifest();
-			sa.httpServer.emit('close');
-			expect(read()).toEqual({ base: '/b' });
-			sb.httpServer.emit('close');
-			expect(read()).toBeUndefined();
-			expect(slots()).toEqual([]);
+			for (const first of ['a', 'b'] as const) {
+				const a = await setup('serve');
+				const b = await setup('serve', { resolved: kit_base('/b') });
+				const servers = { a: dev_server(), b: dev_server() };
+				a.p.configureServer(servers.a);
+				const [slot_a] = slots();
+				b.p.configureServer(servers.b);
+				const slot_b = slots().find((s) => s !== slot_a);
+				const read = (slot: symbol | undefined) =>
+					(g[slot!] as { fn_manifest(): unknown } | undefined)?.fn_manifest();
+				expect({ a: read(slot_a), b: read(slot_b) }).toEqual({
+					a: { base: '' },
+					b: { base: '/b' }
+				});
+				servers[first].httpServer.emit('close');
+				expect({ a: read(slot_a), b: read(slot_b) }).toEqual(
+					first === 'a' ? { a: undefined, b: { base: '/b' } } : { a: { base: '' }, b: undefined }
+				);
+				servers[first === 'a' ? 'b' : 'a'].httpServer.emit('close');
+				expect(slots()).toEqual([]);
+			}
 		} finally {
 			spied.mockRestore();
 		}
@@ -3215,28 +3216,6 @@ describe("the dev bridge: what a dev server's generated server modules read off 
 		expect(slots()).toEqual([]);
 		// oxlint-disable-next-line typescript/no-implied-eval -- the generated module's function text under test
 		expect(new Function(`${fn![0].replace('export ', '')}return fn_manifest();`)()).toBeNull();
-	});
-
-	it('a newer dev server of the root closing first leaves the older one reading its own bridge', async () => {
-		kit3();
-		const spied = fn_manifest_by_base();
-		try {
-			const a = await setup('serve');
-			const b = await setup('serve', { resolved: kit_base('/b') });
-			const sa = dev_server();
-			const sb = dev_server();
-			a.p.configureServer(sa);
-			const [slot] = slots();
-			const read = () => (g[slot!] as { fn_manifest(): unknown } | undefined)?.fn_manifest();
-			b.p.configureServer(sb);
-			expect(read()).toEqual({ base: '/b' });
-			sb.httpServer.emit('close');
-			expect(read()).toEqual({ base: '' });
-			sa.httpServer.emit('close');
-			expect(read()).toBeUndefined();
-		} finally {
-			spied.mockRestore();
-		}
 	});
 
 	it("two dev servers of one root open at once each read their own compiler's og.$ factories and env identity, not the newest one's", async () => {
@@ -3305,13 +3284,12 @@ describe("the dev bridge: what a dev server's generated server modules read off 
 		const old_server = restarted();
 		const new_server = restarted();
 		p.configureServer(old_server);
+		const [old_slot] = slots();
 		p.configureServer(new_server);
-		const [slot] = slots();
-		const servers = g[slot!] as DevServers;
-		const open = () => servers.open.snapshot().map((at) => at.server);
+		const new_slot = slots().find((s) => s !== old_slot);
 		for (const e of Object.values(old_server.environments)) p.closeBundle.call({ environment: e });
-		expect(open()).toEqual([new_server]);
+		expect(slots()).toEqual([new_slot]);
 		for (const e of Object.values(new_server.environments)) p.closeBundle.call({ environment: e });
-		expect(open()).toEqual([]);
+		expect(slots()).toEqual([]);
 	});
 });
