@@ -206,22 +206,7 @@ describe('element rewrites: the restore', () => {
 		expect(none.html.endsWith(RESTORE_CALL)).toBe(true);
 	});
 
-	it("a later chunk's host directly in a table an earlier chunk opened, which the parser moves to before the table and so before the last restore's mark, gets the restore call that reads the whole document; one in a cell gets the short call", async () => {
-		const open = chunked([scoped()]);
-		await open.chunk(doc(island('<demo-card>a</demo-card>')), { done: false });
-		await open.chunk('<ogygia-region entry="./a.js"><table><tbody>', { done: false });
-		const fostered = await open.chunk('<demo-card>b</demo-card></tbody></table></ogygia-region>');
-		expect(fostered.html.endsWith(RESTORE_CALL_FULL)).toBe(true);
-		const cell = chunked([scoped()]);
-		await cell.chunk(doc(island('<demo-card>a</demo-card>')), { done: false });
-		await cell.chunk('<ogygia-region entry="./a.js"><table><tbody><tr><td>', { done: false });
-		const inside = await cell.chunk(
-			'<demo-card>b</demo-card></td></tr></tbody></table></ogygia-region>'
-		);
-		expect(inside.html.endsWith(RESTORE_CALL)).toBe(true);
-	});
-
-	it("a later chunk's host under an element the parser fosters out of an open table gets the full call; one under a cell gets the short call", async () => {
+	it("a later chunk's host in a table gets the short call, fostered or not: the restorer reads the whole page itself when its mark stands in a table", async () => {
 		const call = async (inside: string) => {
 			const s = chunked([scoped()]);
 			await s.chunk(doc(island('<demo-card>a</demo-card>')), { done: false });
@@ -229,12 +214,8 @@ describe('element rewrites: the restore', () => {
 			const out = await s.chunk(`${inside}</tbody></table>`);
 			return out.html.endsWith(RESTORE_CALL_FULL) ? 'full' : 'short';
 		};
-		expect(await call(`<div>${island('<demo-card>b</demo-card>')}</div>`)).toBe('full');
-		expect(await call(`<b>${island('<demo-card>b</demo-card>')}</b>`)).toBe('full');
+		expect(await call(`<div>${island('<demo-card>b</demo-card>')}</div>`)).toBe('short');
 		expect(await call(`<tr><td>${island('<demo-card>b</demo-card>')}</td></tr>`)).toBe('short');
-		expect(await call(`<tr><th><div>${island('<demo-card>b</demo-card>')}</div></th></tr>`)).toBe(
-			'short'
-		);
 	});
 
 	it('a chunk that ends inside a region or a tag carries no script: the restore waits for a chunk that ends where one may go', async () => {

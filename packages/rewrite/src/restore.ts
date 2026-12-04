@@ -48,10 +48,18 @@ export type RestorerGlobals = PageGlobals & {
 	 *  what it parsed since comes after it, wherever other scripts appended nodes meanwhile. A later
 	 *  chunk's restore (`lite`) reads only that: the mark and the following siblings of it and of
 	 *  each ancestor, in document order. With no mark in the page (a restore no script ran, or one
-	 *  inside a shadow root) it reads the whole page. */
+	 *  inside a shadow root), or a mark inside a table (the parser may move what follows to before
+	 *  the table), it reads the whole page. */
 	__og_mark?: (Node | null)[];
-	/** The one observer of every watched `replace` root, and the record of each. */
-	__og_replace?: { mo: MutationObserver; roots: Map<Node, RootWait> };
+	/** The one observer of every watched `replace` root: the record of each (held weakly, so a host
+	 *  that leaves the page for good takes its root with it), the roots it observes (`live`), and how
+	 *  many of those it still observes though they left the watch (`dead`). */
+	__og_replace?: {
+		mo: MutationObserver;
+		roots: WeakMap<Node, RootWait>;
+		live: WeakRef<Node>[];
+		dead: number;
+	};
 };
 
 /** The restorer's roots for one page (`restore_roots`). */
@@ -177,13 +185,20 @@ export function restore_with(
 	const marks = roots.data('__og_mark', Array.isArray, () => []);
 	const mark = marks[0];
 	let parts: Node[] | null = null;
-	if (lite && root === page && mark && page.contains(mark)) {
+	if (
+		lite &&
+		root === page &&
+		mark &&
+		page.contains(mark) &&
+		!mark.parentElement?.closest('table')
+	) {
 		parts = [mark];
 		for (let a: Node | null = mark; a && a !== page; a = a.parentNode)
 			for (let s = a.nextSibling; s; s = s.nextSibling) parts.push(s);
 	}
 	const find = (scope: ParentNode, sel: string): Element[] => {
-		if (!parts) return Array.from(scope.querySelectorAll(sel));
+		if (!parts || !(scope as Node).contains(parts[0]))
+			return Array.from(scope.querySelectorAll(sel));
 		const out: Element[] = [];
 		for (const p of parts)
 			if (p.nodeType === 1) {
@@ -644,10 +659,11 @@ export function restore_with(
  *  added to it while the host is `:defined` removes the server's nodes still directly in it (in
  *  the observer's microtask, or at `adopt`, so before paint), the root leaves the watch (the
  *  observer stops with the last one, and observes again for the next), and the host hears
- *  `ogygia:handoff` (bubbles, composed; `detail: { host, root }`), once. A root whose host left
- *  the page before it handed off leaves the watch at the next `adopt` of waiting records (a
- *  router swap, a hole answer), unless its record waits. No observer is made before the first
- *  `replace` root. The `__og_carry` it sets gives the morph's copy of a waiting
+ *  `ogygia:handoff` (bubbles, composed; `detail: { host, root }`), once. Roots are held weakly:
+ *  a root whose host left the page stays watched while it lives (put back, it still hands off)
+ *  and goes with its host. An observer cannot stop observing one root, so once the roots that
+ *  left the watch are as many as those in it, it observes the watched ones again, alone. No
+ *  observer is made before the first `replace` root. The `__og_carry` it sets gives the morph's copy of a waiting
  *  host its root (declarative when the copy is not defined), copies of the children, the record
  *  (its `replace` nodes named by their copies) and the watch; the record keeps its place in
  *  `__og_waiting`. */
@@ -704,19 +720,34 @@ export function restore_roots(
 		);
 	const watching = () => {
 		const v = {}.hasOwnProperty.call(g, '__og_replace') && g.__og_replace;
-		return v && v.roots instanceof Map ? v : null;
+		return v && v.roots instanceof WeakMap ? v : null;
 	};
 	const watch = () =>
 		watching() ??
 		(g.__og_replace = {
 			// oxlint-disable-next-line ogygia/owned-effects -- the page's one observer of replace roots (self-contained: the handle inlines this function, no scope reaches it); it disconnects itself whenever no root is left to watch
-			mo: new MutationObserver((records) => judge(records)),
-			roots: new Map<Node, RootWait>()
+			mo: new MutationObserver((records) => {
+				const w = watch();
+				judge(records);
+				if (2 * w.dead < w.live.length) return;
+				judge(w.mo.takeRecords());
+				w.mo.disconnect();
+				w.dead = 0;
+				w.live = w.live.filter((ref) => {
+					const root = ref.deref();
+					if (!root || !w.roots.has(root)) return false;
+					w.mo.observe(root, { childList: true });
+					return true;
+				});
+			}),
+			roots: new WeakMap<Node, RootWait>(),
+			live: [],
+			dead: 0
 		});
 	const unwatch = (rec: RootWait, from: Node) => {
 		const w = watching();
 		rec.sent = null;
-		if (w && w.roots.get(from) === rec && w.roots.delete(from) && !w.roots.size) w.mo.disconnect();
+		if (w && w.roots.get(from) === rec && w.roots.delete(from)) w.dead++;
 	};
 	const judge = (records: MutationRecord[], own?: RootWait) => {
 		const w = watch();
@@ -751,6 +782,7 @@ export function restore_roots(
 		const w = watch();
 		rec.sent = new Set<Node>(Array.from(rec.root.childNodes));
 		w.roots.set(rec.root, rec);
+		w.live.push(new WeakRef(rec.root));
 		w.mo.observe(rec.root, { childList: true });
 	};
 	const adopt = (recs?: RootWait[]) => {
@@ -770,12 +802,6 @@ export function restore_roots(
 				}
 			}
 			g.__og_waiting = left;
-			const w = watching();
-			if (w) {
-				const waits = new Set(left);
-				for (const [root, rec] of w.roots)
-					if (!rec.root.host.isConnected && !waits.has(rec)) unwatch(rec, root);
-			}
 		}
 		for (const rec of ready) {
 			const root = rec.root;

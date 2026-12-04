@@ -17,10 +17,13 @@ type W = {
 	__og_restore_log?: { kind: string; host: string; key?: string }[];
 	__og_waiting?: unknown[];
 	__og_sheets?: unknown;
+	__og_replace?: { mo: MutationObserver };
 };
 const w = window as W;
 
 afterEach(() => {
+	w.__og_replace?.mo.disconnect();
+	w.__og_replace = undefined;
 	document.body.innerHTML = '';
 	for (const t of Array.from(document.head.querySelectorAll('[data-og-head]'))) t.remove();
 	w.__og_sheets = undefined;

@@ -171,7 +171,7 @@ test('a later chunk’s host is restored when a script appended a node to the en
 
 test('a later chunk’s host the parser fosters out of a table, through an element between them, is restored', async () => {
 	for (const between of ['div', 'b']) {
-		const { cards, calls, frame } = await streamed([
+		const { cards, frame } = await streamed([
 			'<html><head></head><body><table><tbody><tr><td>',
 			island('<demo-card> one </demo-card>'),
 			'</td></tr>',
