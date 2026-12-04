@@ -2,6 +2,7 @@
 // server/render-page.ts): the server manifest's placeholder is patched, once the graph is complete,
 // with each server island's answer over its component's static AND dynamic imports.
 import { describe, test, expect } from 'vitest';
+import { dedent } from '@ogygia/core/contract';
 import { CompileCtx, Compiler, Program, normalize_import_keys } from '../src/index.ts';
 import { partial_ctx_init } from './_compile-ctx.ts';
 import { code_fn } from './_code-fn.ts';
@@ -350,17 +351,15 @@ describe('the page-read report', () => {
 		};
 		c.relocate(PLACEHOLDER, leg, bundle);
 		expect(leg.page_reads).not.toBeNull();
-		expect(page_read_report(leg.page_reads!, '/app')).toBe(
-			[
-				'[ogygia] page lookups: 3 of 4 server regions read their page, so each request for one looks its page up',
-				'https://ogygiajs.dev/e/page_read_report?readers=3&regions=4',
-				'  src/lib/store.ts:7 — `page.data` is spread (2 regions)',
-				'    src/Footer.svelte → src/lib/store.ts',
-				'    src/Header.svelte → src/lib/nav.ts → src/lib/store.ts',
-				'  src/Locale.svelte — it reads page.data.locale, page.data.user (1 region)',
-				'    src/Locale.svelte'
-			].join('\n')
-		);
+		expect(page_read_report(leg.page_reads!, '/app')).toBe(dedent`
+			[ogygia] page lookups: 3 of 4 server regions read their page, so each request for one looks its page up
+			https://ogygiajs.dev/e/page_read_report?readers=3&regions=4
+			  src/lib/store.ts:7 — \`page.data\` is spread (2 regions)
+			    src/Footer.svelte → src/lib/store.ts
+			    src/Header.svelte → src/lib/nav.ts → src/lib/store.ts
+			  src/Locale.svelte — it reads page.data.locale, page.data.user (1 region)
+			    src/Locale.svelte
+		`);
 	});
 
 	test('without a seed-shaping plugin, it names the import of Kit that made each region read', () => {

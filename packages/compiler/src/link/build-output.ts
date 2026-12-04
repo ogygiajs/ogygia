@@ -221,7 +221,7 @@ export function page_read_report(answers: PageReadAnswers, root: string): string
 	}
 	const lines = [line('page_read_report', { readers, regions: answers.size })];
 	const rows = [...by_reader].sort(
-		([a, x], [b, y]) => y.chains.length - x.chains.length || (a < b ? -1 : a > b ? 1 : 0)
+		([a, x], [b, y]) => y.chains.length - x.chains.length || Number(a > b) - Number(a < b)
 	);
 	for (const [reader, { cause, chains }] of rows) {
 		const at = cause.line === null ? '' : `:${cause.line}`;

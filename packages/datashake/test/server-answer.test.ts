@@ -54,7 +54,7 @@ async function answer(
 		P: false,
 		outHash: new Map<string, number>()
 	};
-	const graph = { ...modules, [KIT_STATE]: { code: '' } };
+	const graph: Record<string, Module> = { ...modules, [KIT_STATE]: { code: '' } };
 	const out = new Compiler(program, profiler, ctx).relocate(
 		PLACEHOLDER,
 		{
@@ -73,7 +73,8 @@ async function answer(
 			facade_file: () => undefined
 		}
 	);
-	return new Function(`return ${out!.code};`)() as Record<string, boolean> | null;
+	const literal = /JSON\.parse\(("(?:[^"\\]|\\.)*")\)/.exec(out!.code);
+	return literal ? (JSON.parse(JSON.parse(literal[1]) as string) as Record<string, boolean>) : null;
 }
 
 describe("the build's answer, from datashake's reads", () => {

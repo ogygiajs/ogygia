@@ -1,6 +1,70 @@
 {
 	"exempt": [
 		{
+			"id": "packages/compiler/src/link/build-output.ts > page_read_report > rel",
+			"reason": "build time, once per server build: names each module of the page-read report relative to the app; proven in packages/compiler/test/page-data-reads.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/build-output.ts > page_read_report > sort:0~3a2045",
+			"reason": "build time, once per server build: orders the page-read report's groups, most regions first; proven in packages/compiler/test/page-data-reads.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/page-read-answers.ts > page_read_answers",
+			"reason": "build time, once per server build: walks the bundler's import graph for each server region's page-read answer (its context holds the bundler's graph, not cloneable); proven in packages/compiler/test/page-reads-build.test.ts and page-data-reads.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/page-read-answers.ts > page_read_answers > cause_of",
+			"reason": "build time, once per server region: one breadth-first walk of its tree; proven in packages/compiler/test/page-reads-build.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/page-read-answers.ts > page_read_answers > dispatches",
+			"reason": "build time, once per import edge walked: stops the walk at Kit's runtime and the server regions' loader; proven in packages/compiler/test/page-reads-build.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/page-read-answers.ts > page_read_answers > imports_kit_page",
+			"reason": "build time, once per module walked: does it import Kit's page modules; proven in packages/compiler/test/page-reads-build.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/page-read-answers.ts > page_read_answers > imports_kit_page > some:0~c46626",
+			"reason": "build time, once per import of a module walked; proven in packages/compiler/test/page-reads-build.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/page-read-answers.ts > page_read_answers > reads_itself",
+			"reason": "build time, once per module walked: the seed-shaping plugin's answer for it; proven in packages/compiler/test/page-reads-build.test.ts and page-data-reads.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/messages.ts > BUILD_REPORTS > page_read_report > details",
+			"reason": "build time: the message's prose, read once when the report prints; proven in packages/compiler/test/page-data-reads.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/messages.ts > BUILD_REPORTS > page_read_report > text",
+			"reason": "build time, once per server build: the report's first line; proven in packages/compiler/test/page-data-reads.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/messages.ts > BUILD_REPORTS > page_reads_by_import > details",
+			"reason": "build time: the message's prose, read once when it prints; proven in packages/compiler/test/page-reads-build.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/messages.ts > BUILD_REPORTS > page_reads_by_import > text",
+			"reason": "build time, at most once per server build with no seed-shaping plugin; proven in packages/compiler/test/page-reads-build.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > ogygia > renderChunk > relocate:2~bbf300 > rendered",
+			"reason": "build time, once per module asked about while answering page reads: reads the bundler's rendered lengths (plugin context, not replayable); proven in packages/compiler/test/page-reads-build.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > ogygia > renderStart",
+			"reason": "build time, once per leg: the bundler's hook (plugin context, not cloneable); proven in packages/compiler/test/page-reads-build.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > ogygia > renderStart > settle:0~e8e319",
+			"reason": "build time, once per specifier the seed-shaping plugin's settle resolves on the server leg; runs with datashake in the palaestra build (e2e/page-facts-count.spec.ts)"
+		},
+		{
+			"id": "packages/datashake/src/index.ts > page_reads > none",
+			"reason": "build time, once per module the page-read walk asks about; proven in packages/datashake/test/server-answer.test.ts"
+		},
+		{
 			"id": "packages/compiler/src/link/island-deps.ts > collectIslandDepModulepreloads > some:0~0d9b89",
 			"reason": "build time, once per client build: finds the chunk that bundles the hydrate core among the bundle's chunks; proven in packages/compiler/test/island-deps.test.ts"
 		},
