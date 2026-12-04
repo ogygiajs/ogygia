@@ -13,7 +13,16 @@ import {
 	parse_document,
 	start_tags
 } from '@ogygia/config/html-fuzz';
-import { markup_tokens, next_tag, read_tag, tags, text_of, value_at } from '../src/wire-markup.ts';
+import {
+	ForeignStack,
+	MarkupCursor,
+	markup_tokens,
+	next_tag,
+	read_tag,
+	tags,
+	text_of,
+	value_at
+} from '../src/wire-markup.ts';
 
 const NAMES = ['meta', 'link', 'script', 'ogygia-region', 'style', 'title', 'textarea'];
 
@@ -137,6 +146,17 @@ it('inside svg or math, CDATA is text and style, title and script hold markup; H
 		'<![CDATA[ a > <b> ]]>'
 	])
 		cuts_like_the_browser(html);
+});
+
+it('a raw-text element read again at the start of the next chunk (its carry) leaves the svg it sits in as reading it once does', () => {
+	const foreign = new ForeignStack();
+	for (const at = new MarkupCursor('<svg><foreignObject><script>x', foreign); at.next(); );
+	const next = '<script>x</script></foreignObject><style><b></style></svg>';
+	const starts: string[] = [];
+	for (const at = new MarkupCursor(next, foreign); at.next(); )
+		if (at.kind === 1) starts.push(next.slice(at.start, at.end));
+	expect(starts).toEqual(['<script>', '<style>', '<b>']);
+	expect(foreign.open_any).toBe(false);
 });
 
 /** Pages with svg and math in them, each closed by its own end tag: HTML raw-text elements whose
