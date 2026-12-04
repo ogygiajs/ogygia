@@ -583,6 +583,7 @@ export class OpenElements {
 	readonly #by_name = new Map<string, number[]>();
 	readonly #foreign = new Map<string, number[]>();
 	#marked = false;
+	#copied = '';
 	readonly #phantoms: string[] = [];
 	readonly #phantom_levels: number[] = [];
 	readonly #phantom_at: number[] = [];
@@ -915,6 +916,7 @@ export class OpenElements {
 
 	#take_plan(): void {
 		if (this.#why !== '') this.#unsure(this.#why);
+		if (this.#copied !== '') this.contest(this.#copied);
 		if (this.#modeless_plan) this.#modeless = true;
 		if (this.#mark_at !== -1) {
 			const f = this.#flags;
@@ -925,6 +927,7 @@ export class OpenElements {
 
 	#drop_plan(): void {
 		this.#why = '';
+		this.#copied = '';
 		this.#modeless_plan = false;
 		this.#own = -1;
 		this.#then = 0;
@@ -1209,6 +1212,8 @@ export class OpenElements {
 		const block = last(this.#special);
 		if (block > k) {
 			this.#why = `<${end ? '/' : ''}${name}> closing <${name}> past <${this.#names[block]}>`;
+			if ((this.#flags[k] & E_MARKED) !== 0)
+				this.#copied = `a <${name}> with a mark the browser copies past <${this.#names[block]}>, mark and all`;
 			return -1;
 		}
 		this.#own = k;
