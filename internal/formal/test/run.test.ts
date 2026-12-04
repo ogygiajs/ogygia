@@ -807,6 +807,26 @@ describe('pnpm formal', () => {
 			);
 		});
 
+	it('fails a model that drops a property of its promise together with the bug planted for it, by the property', () => {
+		const wake = small_wake();
+		const out = check_models(
+			[
+				{
+					...wake,
+					invariants: wake.invariants.filter((p) => p !== 'FailedKeepsMarkup'),
+					bugs: wake.bugs.filter((b) => b.name !== 'failed_hydrate_wipes')
+				}
+			],
+			MODULES
+		);
+		assert.ok(
+			out.failures.some((f) =>
+				f.startsWith('RegionWake: no property it lists reads RegionPromise!FailedKeepsMarkup')
+			),
+			out.failures.join('\n') || 'no failure at all'
+		);
+	});
+
 	for (const [antecedent, said] of [
 		['[]<>(\\A q \\in Regions : wake[q] # "waking")', '<> (eventually)'],
 		['<>[](\\A q \\in Regions : wake[q] # "waking")', '<> (eventually)'],
