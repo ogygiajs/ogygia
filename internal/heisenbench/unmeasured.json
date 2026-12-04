@@ -7669,8 +7669,8 @@
 			"reason": "failure path only, browser only: one open shadow root's content onto its copy (the unit tests' DOM shim has no shadow roots), once per failed hydrate; packages/core/test/browser/region-own-failure.test.ts runs it"
 		},
 		{
-			"id": "packages/core/src/runtime/render-catcher.ts > RenderCatcher > unmounts > <anonymous>~e1b36a",
-			"reason": "teardown only: runs once when a woken island is let go, a field read and the unmount it wraps (a Svelte flush only after a throw reached the boundary); browser-only, Svelte's unmount does not replay; packages/core/test/browser/region-own-failure.test.ts runs it"
+			"id": "packages/core/src/runtime/render-catcher.ts > RenderCatcher > unmounts > <anonymous>~df3233",
+			"reason": "teardown only: runs once when a woken island is let go, a field read and the unmount it wraps (a Svelte flush, once, only after a throw reached the boundary); browser-only, Svelte's unmount does not replay; packages/core/test/browser/region-own-failure.test.ts and packages/core/test/render-catcher.test.ts run it"
 		},
 		{
 			"id": "packages/core/src/runtime/core.ts > say_stale_load > then:1~4b3b40",
