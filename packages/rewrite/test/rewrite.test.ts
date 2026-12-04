@@ -100,6 +100,12 @@ describe('element rewrites: what goes to render', () => {
 		];
 	}
 
+	it('a matched tag the contested walk reads as an svg element, which the browser reads as HTML, fails instead of going out unsaid (found by the browser oracle fuzz)', async () => {
+		expect(await ends('<p><b>x</p><svg></b><demo-card>1</demo-card>')).toEqual([
+			'rewrite_element_failed demo-card'
+		]);
+	});
+
 	it('an element whose select an <input>, a <select>, an <option> or a </select> closes ends where the browser ends it (review 6 H1)', async () => {
 		const cases: [string, string[]][] = [
 			[

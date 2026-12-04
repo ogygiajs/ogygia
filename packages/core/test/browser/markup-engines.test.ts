@@ -185,7 +185,7 @@ test('a </p> or </br> at an svg or math integration point is read apart by the e
 	for (const html of [
 		'<x-a><math><mi></p><x-b og-h="2"></x-a>',
 		'<x-a><svg><desc></br><x-b og-h="2"></x-a>',
-		'<x-a><svg><desc><g></p><x-b og-h="2"></x-a>'
+		'<x-a><math><mo></p><x-b og-h="2"></x-a>'
 	]) {
 		const t = document.createElement('template');
 		t.innerHTML = html;
