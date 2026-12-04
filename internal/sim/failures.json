@@ -405,9 +405,9 @@
 		},
 		{
 			"site": "packages/content/src/site/search.ts > build_docs > import:0",
-			"reason": "the section reader, loaded only when a page with a source is indexed; a load that fails rejects the index build with its error, so no partial index is written",
+			"reason": "the section reader, loaded only when a page with a source is indexed; a load that fails rejects the index build with its error as the cause",
 			"test": "packages/content/test/search-sections-load.test.ts",
-			"name": "a section reader that does not load fails the index with its own error, and builds no partial index"
+			"name": "a section reader that does not load rejects the index build with its own error as the cause"
 		},
 		{
 			"site": "packages/content/src/site/search.ts > split_sections > import:0",
