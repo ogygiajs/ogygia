@@ -254,34 +254,10 @@
 	],
 	"covered": [
 		{
-			"site": "packages/core/src/runtime/drawn-watch.ts > DrawnWatch > on > observer:0",
-			"reason": "the page changes size with no scroll (something above shrinks): the text-only regions are measured again a frame later; the test is red without the observer",
+			"site": "packages/core/src/runtime/viewport.ts > Tracker > inline > observer:0",
+			"reason": "a region made inline gains an element: its own style is back before the browser lays it out; the test is red without the observer",
 			"test": "packages/core/test/browser/region-box.test.ts",
-			"name": "a region that draws only text, below the fold, is seen once what is above it shrinks, with no scroll (#2470 review 2)"
-		},
-		{
-			"site": "packages/core/src/runtime/drawn-watch.ts > DrawnWatch > on > again > timer:0",
-			"reason": "a scroll re-measures the text-only regions a frame later; proved by hand: the frame never coming leaves the region unseen and the test red",
-			"test": "packages/core/test/browser/region-box.test.ts",
-			"name": "a region that draws only text, below the fold, is seen once it is scrolled to, and not before (#2470 review 1)"
-		},
-		{
-			"site": "packages/core/src/runtime/viewport.ts > (module) > import:0",
-			"reason": "the measure's file fails to download: the region stays undecided and the next scroll or resize asks again",
-			"test": "packages/core/test/browser/viewport-text-measure-dropped.test.ts",
-			"name": "a text-only region whose measure fails to download stays undecided, and the next scroll asks again, with nothing else watching (#2470 review 2)"
-		},
-		{
-			"site": "packages/core/src/runtime/viewport.ts > Tracker > load_drawn > reject:0",
-			"reason": "the measure's file fails to download: the load is forgotten and the next scroll or resize asks again; proved by hand: an empty handler turns the test red",
-			"test": "packages/core/test/browser/viewport-text-measure-dropped.test.ts",
-			"name": "a text-only region whose measure fails to download stays undecided, and the next scroll asks again, with nothing else watching (#2470 review 2)"
-		},
-		{
-			"site": "packages/core/src/runtime/viewport.ts > Tracker > load_drawn > stale:0",
-			"reason": "the page ends while the measure loads: nothing is built on the closed tracker; proved by hand: without the check an unhandled rejection turns the test red",
-			"test": "packages/core/test/browser/viewport-text-measure-closed.test.ts",
-			"name": "a page that ends while a text-only region’s measure loads tells no watcher anything (#2470 review 1)"
+			"name": "a watched region that draws only text gets its own style back, byte for byte, when its watch stops, and when it gains an element"
 		},
 		{
 			"site": "packages/core/src/server/kept-facts.ts > plain_facts > catch:0",

@@ -1,10 +1,6 @@
-import { seen, STALE, tasks } from '@ogygia/machine';
+import { seen, tasks } from '@ogygia/machine';
 import { rootLife } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
-import { import_again } from './import-again.ts';
-import type { DrawnWatch } from './drawn-watch.ts';
-
-const import_drawn_watch = import_again(() => import('./drawn-watch.ts'));
 
 type Heard = (on: boolean) => void;
 type Seen = { crosses: boolean; w: number; h: number };
@@ -24,25 +20,49 @@ function decide(
 	el: Element,
 	depth: number,
 	read: (el: Element) => Seen | undefined
-): boolean | null | undefined {
+): boolean | undefined {
 	const s = read(el);
 	if (!s) return undefined;
 	if (s.w > 0 && s.h > 0) return s.crosses;
-	let text: false | null = false;
-	for (let n = el.firstChild; n; n = n.nextSibling)
-		if (n.nodeType === 3 && /\S/.test((n as Text).data)) text = null;
 	if (depth > 0) {
 		let pending = false;
 		for (const c of stand_ins(el)) {
 			const on = decide(c, depth - 1, read);
 			if (on) return true;
 			if (on === undefined) pending = true;
-			else if (on === null) text = null;
 		}
 		if (pending) return undefined;
 	}
-	return (s.crosses && (s.w > 0 || s.h > 0)) || text;
+	return s.crosses && (s.w > 0 || s.h > 0);
 }
+
+function draws(el: Element, depth: number, read: (el: Element) => Seen | undefined): number {
+	let kind = 0;
+	for (let n = el.firstChild; n; n = n.nextSibling) {
+		if (n.nodeType === 3) {
+			if (/\S/.test((n as Text).data)) kind ||= 1;
+		} else if (n.nodeType === 1) {
+			const s = depth > 0 ? read(n as Element) : undefined;
+			if (!s || s.w > 0 || s.h > 0) return 2;
+			const inner = draws(n as Element, depth - 1, read);
+			if (inner === 2) return 2;
+			kind ||= inner;
+		}
+	}
+	return kind;
+}
+
+// @why a run of text in a flex or grid container is one anonymous item, which an inline wrapper around part of it would split (test: test/browser/region-box.test.ts › a watched region that draws only text next to other text in a flex row is left as it is, and counts as seen, since no observer can see it)
+function joins_text(el: Element): boolean {
+	let p = el.parentElement;
+	while (p && getComputedStyle(p).display === 'contents') p = p.parentElement;
+	if (!p || !/flex|grid/.test(getComputedStyle(p).display)) return false;
+	for (const n of [el.previousSibling, el.nextSibling])
+		if (n?.nodeType === 3 && /\S/.test((n as Text).data)) return true;
+	return false;
+}
+
+const TEXTS: MutationObserverInit = { childList: true, subtree: true, characterData: true };
 
 class Tracker {
 	readonly io: IntersectionObserver;
@@ -53,14 +73,12 @@ class Tracker {
 	readonly decided = new WeakMap<Element, boolean>();
 	readonly read = (el: Element): Seen | undefined => this.seen.get(el);
 	readonly owner: Life;
-	readonly margin: string;
-	#drawn: DrawnWatch | null | undefined;
 	#swaps: MutationObserver | null = null;
+	readonly #inlined = new Map<Element, [style: string | null, life: Life]>();
 	readonly #swap_targets = new Map<Element, Set<Element>>();
 
 	constructor(root_margin: string, owner: Life) {
 		this.owner = owner;
-		this.margin = root_margin;
 		const io = seen.observer((entries) => this.#report(entries), { rootMargin: root_margin });
 		if (!io) throw new ReferenceError('IntersectionObserver is not defined');
 		this.io = owner.watch(io);
@@ -95,31 +113,40 @@ class Tracker {
 			if (!now?.delete(heard) || now.size) return;
 			this.heard.delete(el);
 			this.decided.delete(el);
-			this.#drawn?.delete(el);
+			this.#contents(el);
 			this.#follow(el, el, DEPTH, false);
 		};
 	}
 
-	#load_drawn(): void {
-		if (this.#drawn === null) return;
-		this.#drawn = null;
-		void this.owner.task(import_drawn_watch).then(
-			(m) => {
-				if (m === STALE) return;
-				this.#drawn = new m.DrawnWatch(this.owner, this.margin, (el) => this.#settle(el));
-				for (const el of Array.from(this.heard.keys())) this.#settle(el);
-			},
-			() => {
-				this.#drawn = undefined;
-				const retry = this.owner.child();
-				const again = () => {
-					retry.close();
-					for (const el of this.heard.keys()) this.#settle(el);
-				};
-				retry.listen(globalThis, 'scroll', again, { capture: true, passive: true });
-				retry.listen(globalThis, 'resize', again, { passive: true });
-			}
-		);
+	// @why an element that is `display: contents` has no box for an IntersectionObserver, and text has no element; a box-less region that draws only text lays out the same as an inline element (test: test/browser/region-box.test.ts › a region that draws only text, below the fold, is seen once it is scrolled to, and not before (#2470 review 1))
+	#inline(el: Element): void {
+		const life = this.owner.child();
+		this.#inlined.set(el, [el.getAttribute('style'), life]);
+		(el as HTMLElement).style.display = 'inline';
+		life
+			.watch(
+				new MutationObserver(() => {
+					this.#contents(el);
+					this.#look_again(el);
+				})
+			)
+			.observe(el, TEXTS);
+		this.#look_again(el);
+	}
+
+	#contents(el: Element): void {
+		const was = this.#inlined.get(el);
+		if (!was) return;
+		this.#inlined.delete(el);
+		was[1].close();
+		if (was[0] === null) el.removeAttribute('style');
+		else el.setAttribute('style', was[0]);
+	}
+
+	#look_again(el: Element): void {
+		this.seen.delete(el);
+		this.io.unobserve(el);
+		this.io.observe(el);
 	}
 
 	#observe(target: Element, watched: Element): void {
@@ -200,10 +227,10 @@ class Tracker {
 		if (!set) return;
 		this.#follow(el, el, DEPTH, true);
 		let on = decide(el, DEPTH, this.read);
-		if (on === null) {
-			if (!this.#drawn) return this.#load_drawn();
-			on = this.#drawn.on(el);
-		} else this.#drawn?.delete(el);
+		if (on === false && !this.#inlined.has(el) && draws(el, DEPTH, this.read) === 1) {
+			if (!joins_text(el)) return this.#inline(el);
+			on = true;
+		}
 		if (on === undefined || on === this.decided.get(el)) return;
 		this.decided.set(el, on);
 		for (const heard of Array.from(set)) heard(on);
@@ -251,7 +278,7 @@ export function on_screen(el: Element): boolean {
 	const known = T?.by_margin.get('0px')?.decided.get(el);
 	if (known !== undefined) return known;
 	const on = decide(el, DEPTH, measure);
-	if (on !== null) return on === true;
+	if (on !== false || draws(el, DEPTH, measure) !== 1) return on === true;
 	const range = document.createRange();
 	range.selectNodeContents(el);
 	const s = measure(range);

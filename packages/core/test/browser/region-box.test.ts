@@ -2,7 +2,12 @@
 // from what it renders, by the same walk the viewport watch uses to decide it is on screen.
 import { afterEach, expect, it } from 'vitest';
 import { drawn_box } from '../../src/runtime/region-box.ts';
-import { on_screen, once_on_screen, reset_viewport } from '../../src/runtime/viewport.ts';
+import {
+	on_screen,
+	once_on_screen,
+	reset_viewport,
+	watch_viewport
+} from '../../src/runtime/viewport.ts';
 
 let root: HTMLElement | null = null;
 afterEach(() => {
@@ -136,4 +141,66 @@ it('a region that draws only text, on screen, is on screen to a one-off read too
 	root.innerHTML = `<div style="height: ${innerHeight * 3}px"></div><ogygia-region style="display:contents">hello</ogygia-region>`;
 	document.body.prepend(root);
 	expect(on_screen(root.querySelector('ogygia-region')!)).toBe(false);
+});
+
+function text_box(el: Element): string {
+	const range = document.createRange();
+	range.selectNodeContents(el);
+	const r = range.getBoundingClientRect();
+	return [r.top, r.left, r.width, r.height].map((v) => v.toFixed(2)).join(' ');
+}
+
+for (const [where, open, close] of [
+	['a block', '<div>', '</div>'],
+	['a block, between words', '<div>before ', ' after</div>'],
+	['a block styled by its first line and letter', '<div class="first">', '</div>'],
+	['a flex row', '<div style="display: flex; gap: 7px"><b>x</b>', '<b>y</b></div>'],
+	['a grid', '<div style="display: grid; grid-template-columns: 50px 1fr"><b>x</b>', '</div>'],
+	['a box-less wrapper', '<div><span style="display: contents">', '</span></div>']
+] as const)
+	it(`a watched region that draws only text lays out the same while it is watched, in ${where}`, async () => {
+		root = document.createElement('div');
+		root.innerHTML = `<style>.first::first-line { font-size: 30px } .first::first-letter { color: red; font-size: 50px }</style>${open}<ogygia-region style="display:contents"> hello <span style="display: contents">there </span></ogygia-region>${close}`;
+		document.body.prepend(root);
+		const el = root.querySelector('ogygia-region')!;
+		const parent = el.parentElement!;
+		const laid = () => [
+			text_box(el),
+			...[parent, ...parent.querySelectorAll('b')].map((n) => {
+				const r = n.getBoundingClientRect();
+				return [r.top, r.left, r.width, r.height].map((v) => v.toFixed(2)).join(' ');
+			})
+		];
+		const before = laid();
+		const stop = watch_viewport(el, '0px', () => {});
+		await expect.poll(() => (el as HTMLElement).style.display).toBe('inline');
+		expect(laid()).toEqual(before);
+		stop();
+	});
+
+it('a watched region that draws only text gets its own style back, byte for byte, when its watch stops, and when it gains an element', async () => {
+	const el = region('hello');
+	el.setAttribute('style', 'display:contents');
+	const stop = watch_viewport(el, '0px', () => {});
+	await expect.poll(() => (el as HTMLElement).style.display).toBe('inline');
+	stop();
+	expect(el.getAttribute('style')).toBe('display:contents');
+	watch_viewport(el, '0px', () => {});
+	await expect.poll(() => (el as HTMLElement).style.display).toBe('inline');
+	el.append(document.createElement('div'));
+	await Promise.resolve();
+	expect(el.getAttribute('style'), 'back before the browser lays the element out').toBe(
+		'display:contents'
+	);
+});
+
+it('a watched region that draws only text next to other text in a flex row is left as it is, and counts as seen, since no observer can see it', async () => {
+	root = document.createElement('div');
+	root.innerHTML = `<div style="height: ${innerHeight * 3}px"></div><div style="display: flex">before <ogygia-region style="display:contents">hello</ogygia-region></div>`;
+	document.body.prepend(root);
+	const el = root.querySelector('ogygia-region')!;
+	const heard: boolean[] = [];
+	watch_viewport(el, '0px', (on) => heard.push(on));
+	await expect.poll(() => heard).toEqual([true]);
+	expect(el.getAttribute('style')).toBe('display:contents');
 });

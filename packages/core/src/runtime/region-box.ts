@@ -7,9 +7,11 @@ const WIDTH = 16;
 /** Where `el` draws, in viewport pixels: its own box, or, when it has none of its own (a region,
  *  which the server writes `display: contents`), the box around what its children draw, text
  *  included, read three levels and sixteen elements deep. Null when nothing in it draws. The one
- *  reader of where a region lies: the viewport watch measures by it what its observer cannot see
- *  (./viewport.ts), and the scroll hold, devtools and the profiler place regions by it. */
-export function drawn_box(el: Element, depth: number = DEPTH): Box | null {
+ *  reader of where a region lies: the scroll hold, devtools and the profiler place regions by it.
+ *  With `flow`, what is out of the page flow (fixed, absolute or sticky) is left out at every depth,
+ *  so the box says where the flow is. */
+export function drawn_box(el: Element, depth: number = DEPTH, flow: boolean = false): Box | null {
+	if (flow && /^(fixed|absolute|sticky)$/.test(getComputedStyle(el).position)) return null;
 	const own = el.getBoundingClientRect();
 	const sized = own.width > 0 || own.height > 0;
 	if ((own.width > 0 && own.height > 0) || depth === 0) return sized ? own : null;
@@ -20,7 +22,7 @@ export function drawn_box(el: Element, depth: number = DEPTH): Box | null {
 		let b: Box | null = null;
 		if (c.nodeType === 1) {
 			n++;
-			b = drawn_box(c as Element, depth - 1);
+			b = drawn_box(c as Element, depth - 1, flow);
 		} else if (c.nodeType === 3 && /\S/.test((c as Text).data)) {
 			range ??= el.ownerDocument.createRange();
 			range.selectNodeContents(c);
