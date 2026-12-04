@@ -62,6 +62,20 @@ it('highlight() with a twoslash object that is not a map fails with its own code
 	).rejects.toMatchObject({ code: 'content_twoslash_invalid' });
 });
 
+it('highlight() names a key it does not take as passed to highlight(), not as a markdown key', async () => {
+	await expect(
+		highlight('let a = 1;', 'js', { wrapper_class: 'x' } as object)
+	).rejects.toMatchObject({
+		code: 'content_markdown_option_unknown',
+		message: expect.stringMatching(/^\[ogygia\] highlight\(\)'s wrapper_class is not/)
+	});
+	await expect(
+		highlight('let a = 1;', 'js', { highlight: { line_numbers: true } as object })
+	).rejects.toMatchObject({
+		message: expect.stringMatching(/^\[ogygia\] highlight\(\)'s highlight\.line_numbers is not/)
+	});
+});
+
 it('markdown.langs, which an earlier ogygia took, fails the build and says what loads instead', () => {
 	expect(() => normalize_highlight({ langs: ['js'] } as object)).toThrow(
 		expect.objectContaining({
