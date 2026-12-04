@@ -487,7 +487,7 @@ function judge(el: RewriteElement, out: unknown): Rendered | Failure {
 			code: 'rewrite_element_failed',
 			name,
 			error: failure.contested
-				? `the browser may read its html apart from ogygia: ${failure.why}`
+				? `the browser may read its html differently from ogygia, ${failure.why}`
 				: `its html does not close everything it opens: ${failure.why}`
 		};
 	if (el.restored) {

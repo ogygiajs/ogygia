@@ -76,6 +76,18 @@ const IMPLIED_ENDS: ReadonlySet<string> = new Set([
 	'rtc'
 ]);
 const BODIES: ReadonlySet<string> = new Set(['tbody', 'thead', 'tfoot']);
+const TABLE_MODES: readonly string[] = [
+	'td',
+	'th',
+	'caption',
+	'table',
+	'tbody',
+	'thead',
+	'tfoot',
+	'tr',
+	'template',
+	'html'
+];
 
 function table(groups: readonly (readonly [number, readonly string[]])[]): Map<string, number> {
 	const t = new Map<string, number>();
@@ -362,6 +374,21 @@ export const IMPLIED_CLOSERS: ReadonlySet<string> = new Set([
 	...[...NAMES].filter(([, n]) => (n & N_CLOSES_P) !== 0).map(([name]) => name)
 ]);
 
+const PLANNED: ReadonlySet<string> = new Set([
+	...IMPLIED_CLOSERS,
+	...TABLE_ENDS,
+	'col',
+	'html',
+	'head',
+	'body',
+	'frameset',
+	'form',
+	'rb',
+	'rtc',
+	'rp',
+	'rt'
+]);
+
 const SVG_HTML_POINTS: ReadonlySet<string> = new Set(['foreignobject', 'desc', 'title']);
 const MATH_TEXT_POINTS: ReadonlySet<string> = new Set(['mi', 'mo', 'mn', 'ms', 'mtext']);
 const SVG_CAMEL: ReadonlySet<string> = new Set([
@@ -438,11 +465,17 @@ export class OpenElements {
 	unsure = '';
 	/** Why the walk may read markup apart from the browser from here on (`''`: it reads alike). */
 	contested = '';
+	/** The last tag closes or adopts a formatting element the browser opened again, which the
+	 *  model does not hold: what the browser closes there is not known (`''`: it does not). */
+	reopened = '';
 	readonly #names: string[] = [];
 	readonly #flags: number[] = [];
 	readonly #codes: number[] = [];
 	readonly #aliases: string[] = [];
 	readonly #by_name = new Map<string, number[]>();
+	readonly #foreign = new Map<string, number[]>();
+	readonly #phantoms: string[] = [];
+	readonly #phantom_levels: number[] = [];
 	readonly #camel = new Map<string, number[]>();
 	readonly #alias = new Map<string, number[]>();
 	readonly #special: number[] = [];
@@ -469,7 +502,7 @@ export class OpenElements {
 
 	/** `context`: HTML elements already open around the walk, outermost first. */
 	constructor(context: readonly string[] = []) {
-		for (const name of context) this.#push(name, 0, html_flags(name), '');
+		for (const name of context) this.#push(name, 0, html_flags(name, NAMES.get(name) ?? 0), '');
 		this.cut = this.#names.length;
 		this.#started = context.length !== 0;
 		this.#body_seen = context.includes('body');
@@ -535,8 +568,10 @@ export class OpenElements {
 	start(name: string, self: boolean, raw: boolean, html_attrs: boolean, alias = ''): Space {
 		this.pushed = false;
 		this.ignored = false;
+		this.reopened = '';
 		this.#tag = name;
 		this.#end_tag = false;
+		if ((name === 'a' || name === 'nobr') && this.#phantoms.includes(name)) this.#reopen();
 		const was_foreign = this.#html.length !== this.#names.length;
 		const space = this.#start(name, self, raw, html_attrs, alias);
 		this.#started = true;
@@ -586,7 +621,7 @@ export class OpenElements {
 			if ((n & N_VOID) !== 0) return false;
 			if (raw && h !== 0 && this.#names[h - 1] === name && (flags[h - 1] & E_HTML) !== 0)
 				return false;
-			this.#push(name, 0, html_flags(name), alias);
+			this.#push(name, 0, html_flags(name, n), alias);
 		} else {
 			if (self) return SPACE_NAMES[code];
 			this.#push(name, code, foreign_flags(name, code, html_attrs), alias);
@@ -599,6 +634,8 @@ export class OpenElements {
 	end(name: string): Space {
 		this.#tag = name;
 		this.#end_tag = true;
+		this.reopened = '';
+		if (this.#phantoms.length !== 0 && this.#phantoms.includes(name)) this.#reopen();
 		const was_foreign = this.#html.length !== this.#names.length;
 		const space = this.#end(name);
 		if (this.unsure !== '' && this.contested === '' && was_foreign) this.#doubt();
@@ -614,7 +651,7 @@ export class OpenElements {
 				while (h !== 0 && (flags[h - 1] & (E_HTML | E_HTML_POINT | E_TEXT_POINT)) === 0) h--;
 				this.#cut(h, -1);
 			} else {
-				const k = Math.max(last(this.#by_name.get(name)), last(this.#camel.get(name)));
+				const k = Math.max(last(this.#foreign.get(name)), last(this.#camel.get(name)));
 				if (k !== -1 && k > last(this.#html)) {
 					this.#cut(k, k);
 					this.cut = k;
@@ -642,6 +679,18 @@ export class OpenElements {
 
 	#unsure(why: string): void {
 		if (this.unsure === '') this.unsure = why;
+	}
+
+	#reopen(): void {
+		const tag = `<${this.#end_tag ? '/' : ''}${this.#tag}>`;
+		this.reopened = `at ${tag}, which closes a <${this.#tag}> the browser opened again`;
+		this.#unsure(`the browser closes a <${this.#tag}> it opened again`);
+	}
+
+	#table_mode(): string {
+		let at = -1;
+		for (const name of TABLE_MODES) at = Math.max(at, last(this.#by_name.get(name)));
+		return at === -1 ? '' : this.#names[at];
 	}
 
 	#doubt(): void {
@@ -695,6 +744,7 @@ export class OpenElements {
 
 	#plan(name: string, n: number): number {
 		this.#drop_plan();
+		if (!PLANNED.has(name)) return -1;
 		const h = this.#names.length;
 		if (name === 'html') return this.#started || h !== 0 ? IGNORED : -1;
 		if (name === 'head') {
@@ -712,9 +762,9 @@ export class OpenElements {
 		}
 		if (TABLE_ENDS.has(name) || name === 'col') return this.#table_start(name);
 		if (name === 'form') {
-			const top = this.#top_html();
-			if (top === 'table' || top === 'tr' || BODIES.has(top))
-				this.#why = `a <form> directly in a <${top}>`;
+			const mode = this.#table_mode();
+			if (mode === 'table' || mode === 'tr' || BODIES.has(mode))
+				this.#why = `a <form> where the parser reads a <${mode}>`;
 			if (last(this.#by_name.get('template')) === -1 && this.#open('form') !== -1) return IGNORED;
 		}
 		if (name === 'rb' || name === 'rtc' || name === 'rp' || name === 'rt') {
@@ -750,9 +800,9 @@ export class OpenElements {
 		}
 		const above = (k: number) => (k < h ? k : -1);
 		if (name === 'table') {
-			const top = this.#top_html();
-			if (top === 'table' || top === 'tr' || BODIES.has(top))
-				this.#why = `a <table> directly in a <${top}>`;
+			const mode = this.#table_mode();
+			if (mode === 'table' || mode === 'tr' || BODIES.has(mode))
+				this.#why = `a <table> where the parser reads a <${mode}>`;
 			return this.#implied(name, NAMES.get(name) ?? 0);
 		}
 		if (name === 'col' && this.#top_html() === 'colgroup') return -1;
@@ -821,9 +871,7 @@ export class OpenElements {
 	}
 
 	#html_last(name: string): number {
-		const k = last(this.#by_name.get(name));
-		if (k !== -1 && (this.#flags[k] & E_HTML) === 0) this.#why = `a <${name}> of svg or math`;
-		return k;
+		return last(this.#by_name.get(name));
 	}
 
 	#foreign_rules(name: string, top: number): boolean {
@@ -908,10 +956,20 @@ export class OpenElements {
 			return this.#in_scope(Math.max(last(this.#heading), k), null);
 		}
 		if ((n & N_END_IN_SCOPE) !== 0) return this.#in_scope(this.#closes(name), null);
-		const k = this.#closes(name);
+		const k = Math.max(this.#closes(name), last(this.#foreign.get(name)));
 		if (k === -1) return -1;
 		if ((n & N_FORMATTING) !== 0) return this.#adopt(name, k, true);
-		return k >= last(this.#special) ? k : -1;
+		if (k >= last(this.#special)) return k;
+		if (this.#only_search_above(k))
+			this.contest(`</${name}> that only an open <search> keeps from closing`);
+		return -1;
+	}
+
+	#only_search_above(k: number): boolean {
+		const special = this.#special;
+		for (let i = special.length - 1; i >= 0 && special[i] > k; i--)
+			if (this.#names[special[i]] !== 'search') return false;
+		return true;
 	}
 
 	#form_end(): number {
@@ -932,7 +990,7 @@ export class OpenElements {
 		this.#flags.push(f);
 		this.#codes.push(code);
 		this.#aliases.push(alias);
-		const map = (f & E_CAMEL) !== 0 ? this.#camel : this.#by_name;
+		const map = this.#names_of(f, code);
 		const list = map.get(name);
 		if (list === undefined) map.set(name, [i]);
 		else list.push(i);
@@ -953,28 +1011,41 @@ export class OpenElements {
 		if ((f & E_MARKER) !== 0) this.#marker.push(i);
 	}
 
+	#names_of(f: number, code: number): Map<string, number[]> {
+		if ((f & E_CAMEL) !== 0) return this.#camel;
+		return code === 0 ? this.#by_name : this.#foreign;
+	}
+
 	#cut(k: number, own: number): void {
 		const names = this.#names;
 		const flags = this.#flags;
 		const aliases = this.#aliases;
-		let reopened = '';
+		let reopened = 0;
 		let form = false;
+		let marker = false;
 		for (let j = names.length - 1; j >= k; j--) {
 			const f = flags.pop()!;
 			const name = names.pop()!;
-			if ((f & E_MARKER) !== 0) reopened = '';
-			else if ((f & E_FORMATTING) !== 0 && j !== own) reopened = name;
-			else if (name === 'form' && (f & E_HTML) !== 0 && j !== own) form = true;
+			const code = this.#codes.pop()!;
+			if ((f & E_MARKER) !== 0) {
+				marker = true;
+				this.#phantoms.length -= reopened;
+				this.#phantom_levels.length -= reopened;
+				reopened = 0;
+			} else if ((f & E_FORMATTING) !== 0 && j !== own) {
+				this.#phantoms.push(name);
+				this.#phantom_levels.push(0);
+				reopened++;
+			} else if (name === 'form' && (f & E_HTML) !== 0 && j !== own) form = true;
 			if ((f & E_WALL) !== 0) this.#wall.pop();
 			if ((f & E_TABLE_SCOPE) !== 0) this.#table_scope.pop();
 			if ((f & E_MARKER) !== 0) this.#marker.pop();
-			((f & E_CAMEL) !== 0 ? this.#camel : this.#by_name).get(name)!.pop();
+			this.#names_of(f, code).get(name)!.pop();
 			const alias = aliases.pop()!;
 			if (alias !== '') {
 				this.#aliased--;
 				this.#alias.get(alias)!.pop();
 			}
-			this.#codes.pop();
 			if ((f & E_SPECIAL) !== 0) this.#special.pop();
 			if ((f & E_SCOPE) !== 0) this.#scope.pop();
 			if ((f & E_BUTTON) !== 0) this.#button.pop();
@@ -982,16 +1053,22 @@ export class OpenElements {
 			if ((f & E_HEADING) !== 0) this.#heading.pop();
 			if ((f & E_HTML) !== 0) this.#html.pop();
 		}
-		if (this.unsure !== '') return;
+		const level = this.#marker.length;
+		const levels = this.#phantom_levels;
+		for (let i = levels.length - reopened; i < levels.length; i++) levels[i] = level;
+		if (marker) {
+			let keep = levels.length;
+			while (keep !== 0 && levels[keep - 1] > level) keep--;
+			this.#phantoms.length = keep;
+			levels.length = keep;
+		}
+		if (this.unsure !== '' || !form) return;
 		const by = `<${this.#end_tag ? '/' : ''}${this.#tag}>`;
-		if (reopened !== '')
-			this.unsure = `<${reopened}> closed by ${by} where the browser opens it again`;
-		else if (form) this.unsure = `<form> closed by ${by} while the browser still counts it open`;
+		this.unsure = `<form> closed by ${by} while the browser still counts it open`;
 	}
 }
 
-function html_flags(name: string): number {
-	const n = NAMES.get(name) ?? 0;
+function html_flags(name: string, n: number): number {
 	let f = E_HTML;
 	if ((n & N_SPECIAL) !== 0) f |= E_SPECIAL;
 	if ((n & N_SCOPE) !== 0) f |= E_SCOPE;

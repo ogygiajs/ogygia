@@ -121,6 +121,11 @@ export function hold_out(
 	let held: Holding | null = null;
 	const mark = (n: number) => `<${HELD} ${HELD_INDEX}="${n}"></${HELD}>`;
 	for (const at = new MarkupCursor(html); at.next();) {
+		if (held !== null && at.open.reopened !== '')
+			return {
+				code: 'rewrite_element_failed',
+				error: `the browser closes the <${held.name}> it holds ${at.open.reopened}`
+			};
 		if (at.kind === 1) {
 			const name = at.name;
 			const closed = !at.open.pushed;

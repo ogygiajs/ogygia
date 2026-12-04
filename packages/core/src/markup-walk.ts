@@ -915,7 +915,7 @@ export function markup_text(html: string): string {
 	return out.join('');
 }
 
-// @why at an svg or math integration point Chromium reads `<![CDATA[` as a comment to the first `>`, Firefox and WebKit as a CDATA section to `]]>` (test: browser/markup-engines.test.ts › a CDATA at an integration point with a < before its end is read apart by the engines, and the walk says it is contested)
+// @why at an svg or math integration point Chromium reads `<![CDATA[` as a comment to the first `>`, Firefox and WebKit as a CDATA section to `]]>` (test: test/browser/markup-engines.test.ts › a CDATA at an integration point with a < before its end is read apart by the engines, and the walk says it is contested)
 function contested_cdata(html: string, lt: number, open: OpenElements): void {
 	const next = html.indexOf('<', lt + 9);
 	if (next !== -1 && !html.slice(lt + 9, next).includes(']]>'))

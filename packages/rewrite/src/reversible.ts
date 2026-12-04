@@ -181,7 +181,6 @@ class Lexer {
 	get open(): OpenElements {
 		return this.#at.open;
 	}
-	/** From this token on the browser may read the markup apart: nothing here is read or written. */
 	get contested(): boolean {
 		return this.#at.contested;
 	}
@@ -678,12 +677,20 @@ export function closes_all(html: string): boolean {
 }
 
 /** Why `html` does not close what it opens (see {@link closes_all}), or why the browser may read it
- *  apart from ogygia (`contested`); `null` when it closes all and reads alike. */
+ *  differently from ogygia (`contested`); `null` when it closes all and reads alike. */
+export function near(html: string, end: number): string {
+	const from = Math.max(0, end - NEAR);
+	return JSON.stringify(`${from === 0 ? '' : '…'}${html.slice(from, end)}`);
+}
+
+const NEAR = 40;
+
 export function close_failure(html: string): { why: string; contested: boolean } | null {
 	let height = 0;
 	const at = new MarkupCursor(html);
 	while (at.next()) {
-		if (at.contested) return { why: at.open.contested, contested: true };
+		if (at.contested)
+			return { why: `at ${near(html, at.end)}: ${at.open.contested}`, contested: true };
 		if (at.kind === 2 && at.open.cut === height) return { why: blocked(at), contested: false };
 		if (at.kind === 1 || at.kind === 2) height = at.open.height;
 		else if (at.kind === 0 && !at.raw && at.end === html.length && opens_at_end(html, at.start))
@@ -1336,7 +1343,7 @@ export function restored_marks(html: string): { hosts: Set<number>; children: Se
 	if (html.indexOf('og-') === -1) return { hosts, children: new Set() };
 	for (const at = new MarkupCursor(html); at.next();)
 		if (at.contested) break;
-		else if (at.kind === 1) {
+		else if (at.kind === 1 && !at.open.ignored) {
 			let h = true;
 			let c = true;
 			visit_attrs(html, at.ne, (ns, ne, vs, ve, vq) => {

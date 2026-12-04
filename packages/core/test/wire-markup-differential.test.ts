@@ -342,7 +342,11 @@ const FOREIGN = fc.letrec<{ html: string; foreign: string }>((tie) => {
 						'textarea',
 						'mo',
 						'font',
-						'annotation-xml'
+						'annotation-xml',
+						'td',
+						'tr',
+						'caption',
+						'form'
 					),
 					kids('foreign')
 				)
