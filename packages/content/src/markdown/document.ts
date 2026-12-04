@@ -101,7 +101,6 @@ type DocumentOptions = {
 	anchors: boolean;
 	code_ids: boolean;
 	overrides: readonly string[];
-	/** Where a line of `source` was written (see the compiler's `WrittenLines.at`). */
 	written: (line: number) => readonly [line: number, within: number];
 };
 

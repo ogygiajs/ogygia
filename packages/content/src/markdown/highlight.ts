@@ -132,8 +132,6 @@ class MarkingHighlighter {
 		return this.#checked.has(language_of(this.#all, lang || this.#fallback));
 	}
 
-	/** True for a fence whose language is plain text (`text`, `txt`, `plaintext`, unless the app
-	 *  names one of them as a language of its own). */
 	plain(lang: string): boolean {
 		return lang !== '' && this.#all[language_of(this.#all, lang)] === PLAIN_TEXT;
 	}

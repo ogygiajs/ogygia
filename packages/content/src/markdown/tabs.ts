@@ -136,7 +136,6 @@ export function transform_tabs(src: string): TabsResult {
 	return { code: out.lines.join('\n'), used, from: out.from };
 }
 
-/** Lines written out, each with the source line (from 0) it came from. */
 class Lines {
 	readonly lines: string[] = [];
 	readonly from: number[] = [];
