@@ -10,9 +10,9 @@ vi.mock('@ogygia/machine', async (importOriginal) => {
 	};
 	const stale_when_highlighters = <M extends typeof m.flights>(maker: M): M => {
 		const make =
-			(made: (options: never) => unknown) =>
-			(options: { name?: string }): unknown =>
-				options.name === 'code highlighters' ? { get: stale_get } : made(options as never);
+			<P extends { name?: string }>(made: (options: P) => unknown) =>
+			(options: P): unknown =>
+				options.name === 'code highlighters' ? { get: stale_get } : made(options);
 		return Object.assign(make(maker), maker, { keyed: () => make(maker.keyed<object>()) });
 	};
 	return {
