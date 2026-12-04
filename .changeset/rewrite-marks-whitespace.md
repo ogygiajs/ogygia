@@ -6,4 +6,8 @@ A restored element whose render writes `og-shadow`, `og-h` or another mark after
 Taking ogygia's marks out of a render's start tag keeps every other attribute as the browser reads it (a tag name or an unquoted value no longer runs into the attribute after it), and a second `og-h` on one tag, which the browser drops, no longer counts as a restored element.
 A `match`, `hold` or `holdContent` test that throws fails only the element it was asked about, said as `rewrite_element_failed`, instead of failing the whole response.
 A held element with no end tag of its own (`<p>a<p>b`, or `<x-panel/>` in HTML) fails its element with the new code `rewrite_held_unclosed` instead of reaching `render` unheld, and an element of the held name closed on itself inside `<svg>` no longer keeps the held element open.
+An element whose text spells `og-shadow` over and over no longer makes the settle step quadratic: it reads the text once.
+An `og-h` a render writes as an id ogygia never writes (`00`, `0x0`, ` 1`) counts as a lost mark (`rewrite_marks_lost`) instead of quietly leaving the element unrestored; every reader of ogygia's ids takes the same rule.
+A `match` test that throws on an element a stream chunk cuts says `rewrite_element_failed` with its reason in every build, not only the dev-time `rewrite_element_split`.
+Inside an svg `<foreignObject>` (and math's `<mi>`, `<mtext>` and the like) HTML rules are back: a tag closed on itself there stays open, as the browser keeps it, for `hold`, `holdContent`, `match` and the restore marks.
 With `holdContent`, a content mark after a tag the render closed on itself in HTML (`<div/>`) puts the content at its holder's start, not inside that tag.
