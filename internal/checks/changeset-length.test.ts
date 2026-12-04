@@ -5,9 +5,16 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { dedent } from '../../packages/core/src/contract/dedent.ts';
 import { changeset_problems, measure } from './changeset-length.ts';
 
-const file = (body: string): string => `---\n'@ogygia/core': patch\n---\n\n${body}\n`;
+const file = (body: string): string => dedent`
+	---
+	'@ogygia/core': patch
+	---
+
+	${body}
+`;
 
 test('a short changeset of one sentence passes', () => {
 	assert.deepEqual(measure(file('A region that fails to hydrate now says why with a code.')), {
@@ -34,16 +41,24 @@ test('dots inside code, versions and abbreviations do not end a sentence', () =>
 });
 
 test('a list of points is several sentences, one per item', () => {
-	assert.equal(measure(file('Two fixes:\n\n- one thing\n- another thing')).sentences, 3);
+	const list = dedent`
+		Two fixes:
+
+		- one thing
+		- another thing
+	`;
+	assert.equal(measure(file(list)).sentences, 3);
 });
 
 test('each failing file is named with its counts; the README, the config and short files are not', () => {
 	const dir = mkdtempSync(join(tmpdir(), 'changeset-length-'));
 	try {
-		writeFileSync(
-			join(dir, 'README.md'),
-			'# Changesets\n\nMany sentences here. And more. And more.\n'
-		);
+		const readme = dedent`
+			# Changesets
+
+			Many sentences here. And more. And more.
+		`;
+		writeFileSync(join(dir, 'README.md'), readme);
 		writeFileSync(join(dir, 'config.json'), '{}\n');
 		writeFileSync(join(dir, 'short.md'), file('A short and plain change.'));
 		writeFileSync(join(dir, 'long.md'), file('One change. Then another change.'));
