@@ -582,3 +582,12 @@ describe('tag_name', () => {
 		}
 	});
 });
+
+it('a second <body> or <html> inside a host gets no dropped-tag mark, since the browser copies its attributes onto the first (review 10 L4)', () => {
+	for (const extra of ['<body class="x">', '<html lang="en">']) {
+		const m = mark(`<demo-card><b>a</b>${extra}A</demo-card>`, 'region', false, true)!;
+		expect(m.html, extra).not.toMatch(/<(body|html)[^>]*og-/);
+	}
+	const frame = mark('<demo-card><b>a</b><frame>A</demo-card>', 'region', false, true)!;
+	expect(frame.html).toContain('<frame og-c="0.-">');
+});
