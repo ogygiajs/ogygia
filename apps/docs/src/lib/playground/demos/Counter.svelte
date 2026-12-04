@@ -39,8 +39,8 @@
 			background 120ms ease;
 	}
 	button:hover {
-		background: var(--og-accent, #0d9488);
-		color: #fff;
+		background: var(--og-accent-text, #0f766e);
+		color: var(--og-accent-contrast, #fff);
 		border-color: transparent;
 	}
 	button:active {

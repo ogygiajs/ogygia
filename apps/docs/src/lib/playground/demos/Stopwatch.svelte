@@ -51,14 +51,14 @@
 		color: var(--og-text, #1c1c21);
 	}
 	time.running {
-		color: var(--og-accent, #0d9488);
+		color: var(--og-accent-text, #0f766e);
 	}
 	button {
 		padding: 0.4rem 0.85rem;
 		border: 1px solid transparent;
 		border-radius: 9px;
-		background: var(--og-accent, #0d9488);
-		color: #fff;
+		background: var(--og-accent-text, #0f766e);
+		color: var(--og-accent-contrast, #fff);
 		font-weight: 600;
 		cursor: pointer;
 	}

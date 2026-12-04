@@ -1,0 +1,146 @@
+---
+title: Scripts and CI
+summary: Reading the profiler without its pages. Authenticate with a header, get any report as JSON, call every route, open a downloaded report in Node, and profile a page from your own script with profilePage().
+related:
+  - devtools/profiler/recording
+  - cli/commands
+  - testing/profiles
+---
+
+Everything the profiler's pages show is also data. A script can profile a page and read the analyzed result in one request, or in one call to `profilePage()`, and a test can turn it into a budget that fails a pull request.
+
+```bash
+curl -s -X POST 'http://localhost:4173/__profiler/page?p=/products&runs=5&format=json' \
+  -H "x-profiler-key: $OGYGIA_PROFILER_SECRET" | jq '.findings[] | select(.severity == "warn")'
+```
+
+## Authentication {#auth}
+
+On the dev server every route is open. In a build, send the secret in the `x-profiler-key` header on every request. There's no query parameter for it, because a secret in a URL ends up in logs and caches.
+
+A request without a valid key is redirected to the login page with a `303` (in a build with a secret), so a script that follows redirects gets the login page's HTML with a `200`: check the status before you parse. In a build without a secret it's answered `404`. Wrong keys count against the login form's [limit](/docs/devtools/profiler/production#in-production): after ten from one address in 15 minutes, every key from that address is refused, the right one included, until the window passes. The login form then answers `429`; a header request is still just redirected to the login.
+
+## JSON reports {#for-agents-and-scripts}
+
+Every report is also curated JSON: the analyzed result, not the raw V8 profile. Get an existing one with `GET /__profiler/report/<id>.json`, or profile a page and get it back in the same response with `POST /__profiler/page?p=…&format=json` (or an `Accept: application/json` header). The second also adds `since` (what changed since this page's previous profile) and `shared` (its fixes that speed up other pages too).
+
+The payload describes itself with `schema`, `version` and `units`, so an agent can read it without other context:
+
+```jsonc title=report.json
+{
+  "schema": "ogygia-profiler-report",
+  "version": 1,
+  "kind": "page",
+  "units": { "time": "ms", "size": "bytes", "memory_suffix_mb": true },
+  "summary": { "window_ms": 699, "busy_pct": 100, "verdict": "compute-bound" },
+  "findings": [{ "severity": "warn", "code": "sequential-awaits", "message": "…", "fix": "…" }],
+  "components": [{ "name": "PrimeSieve", "file": "src/lib/PrimeSieve.svelte", "self_ms": 296, "total_ms": 296 }],
+  "network": { "count": 3, "total_ms": 412, "sequential_ms": 0, "hosts": [], "calls": [] },
+  "memory": { "growth_mb": 195, "gc": { "max_ms": 2.2 }, "allocators": [] }
+}
+```
+
+| Key                                                                                         | What it holds                                                                                                                                                         |
+| ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`, `created`, `kind`, `links`                                                            | The report's id, when it was made, how (`page`, `request`, `window` or `trap`), and the URLs of its HTML, JSON and `.cpuprofile`.                                     |
+| `node`, `dev`, `sourcemapped`                                                               | The Node version, whether it ran on the dev server, and whether frames were mapped to source.                                                                         |
+| `target`                                                                                    | The page, each run's time (`runs`, and `runs_measured` before the profiler's own share came out), the warm-up, status, bytes and cache headers.                       |
+| `summary`                                                                                   | The window, CPU busy, idle and GC time, `verdict` (`waiting`, `compute-bound` or `mixed`), the event loop's delay, and `overhead`.                                    |
+| `score`                                                                                     | The [page score](/docs/devtools/profiler/reading-reports#the-page-score): `score`, `grade`, `categories`, and what's `missing`.                                       |
+| `findings`                                                                                  | Every [finding](/docs/devtools/profiler/findings): `severity` (`warn` or `info`), a stable `code`, `message`, `fix`, and `file`/`line` when it's about one place.     |
+| `forecast`, `patterns`, `ledger`                                                            | The [forecast](/docs/devtools/profiler/slow-patterns#after-all-of-it-the-forecast), the slow patterns with their sites, and the hot lines.                            |
+| `timeline`, `steps`, `stacks`, `drill`                                                      | One render's [phases and waits](/docs/devtools/profiler/timeline), its steps, the folded sample index, and the line-level breakdown.                                  |
+| `components`, `hot_functions`, `paths`, `files`                                             | The [CPU tables](/docs/devtools/profiler/cpu), with `path`, `column` and `stacks` on each row.                                                                        |
+| `network`, `waiting`, `spans`, `span_values`, `user_timings`                                | Outbound calls, non-HTTP waits, your [spans](/docs/devtools/profiler/spans), and `performance.measure()` entries.                                                     |
+| `memory`, `retained`, `growth`, `alloc`, `deopts`, `sync_io`, `promises`, `memo_candidates` | The [memory](/docs/devtools/profiler/memory) sections.                                                                                                                |
+| `ogygia`, `kit`, `lineage`, `river`, `strip`, `assets`                                      | Islands, seed and props, Kit's own costs, [page data](/docs/devtools/profiler/page-data), the document's bytes and the weighed files.                                 |
+| `browser`, `cold`, `contention`, `replay`, `requests`, `budget`                             | The [browser metrics](/docs/devtools/profiler/browser), the cold render, other requests in the window, the replay inputs, the requests seen, and the time budget bar. |
+
+Sections the recording had nothing for are `null` or empty. A window's stop adds `window`. To keep a CI run light, ask for a few sections with `fields`: `format=json&fields=summary,findings,score` answers those keys plus the ones that name the report (`schema`, `version`, `engine`, `kind`, `id`, `created`, `target`, `links`).
+
+`/__profiler/report/<id>.dump` answers the plain dump instead: `{ kind: 'ogygia-profiler-dump', version, meta, analysis, extras }`, the portable form a store and the `.ogp` export carry, and what `report_json()` below turns into this JSON.
+
+## Routes
+
+Every route sits under the profiler's `path` (`/__profiler` by default) and, except where noted, needs the login or `x-profiler-key` in a build. A route that changes state takes `POST` only, and a `GET` to it answers `405`.
+
+| Route                            | Method    | What it does                                                                                                                                                       |
+| -------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/`                              | GET       | The [dashboard](/docs/devtools/profiler/overview#dashboard). `?by=<tag>` splits the slowest routes by a tag (only requests made while a recording ran carry tags). |
+| `/run?p=&runs=&format=&against=` | GET       | The progress page that runs a page profile and opens its report.                                                                                                   |
+| `/page?p=…`                      | POST      | A [page profile](/docs/devtools/profiler/recording#page-parameters).                                                                                               |
+| `/window/start`, `/window/stop`  | POST      | A [recording window](/docs/devtools/profiler/recording#windows).                                                                                                   |
+| `/replay/<id>`                   | POST      | [Profile a caught request again](/docs/devtools/profiler/recording#replay-a-caught-request).                                                                       |
+| `/reset`                         | POST      | Free a wedged recording.                                                                                                                                           |
+| `/status.json`                   | GET       | `{ recording, inflight, rss_mb, reports }`.                                                                                                                        |
+| `/reports.json`                  | GET       | The reports the [store](/docs/devtools/profiler/storage) holds, newest 20: `[{ id, label, page, created }]`. Empty with no store.                                  |
+| `/report/<id>`                   | GET       | The report page. Open without a login, for [share links](/docs/devtools/profiler/storage#share-links); its data needs one.                                         |
+| `/report/<id>.json`              | GET, POST | The JSON report. A `POST` carries the report in its body, so any instance can answer.                                                                              |
+| `/report/<id>.dump`              | GET, POST | The plain dump.                                                                                                                                                    |
+| `/report/<id>.html`              | GET, POST | The [standalone HTML](/docs/devtools/profiler/storage#take-the-report-with-you-the-standalone-html) (a build only).                                                |
+| `/report/<id>.ogp`               | POST      | The encrypted `.ogp`, built from the report the request carries.                                                                                                   |
+| `/report/<id>/raw`               | GET       | The raw `.cpuprofile`, from the instance that recorded it.                                                                                                         |
+| `/compare/<a>/<b>`               | GET       | [Two reports side by side](/docs/devtools/profiler/compare#compare-two-reports-and-history).                                                                       |
+| `/site?from=<url>`               | GET       | The [site view](/docs/devtools/profiler/compare#the-whole-site-the-request-cloud-and-the-layer-cake).                                                              |
+| `/view`                          | GET, POST | [Import an `.ogp`](/docs/devtools/profiler/storage#import). The `POST` takes the file's bytes and an `x-ogp-key` header.                                           |
+| `/login`                         | GET, POST | The login page and form. Always reachable.                                                                                                                         |
+| `/logout`                        | POST      | End the session. Always reachable.                                                                                                                                 |
+| `/amondin`                       | POST      | Where your browser posts its visits ([Browser metrics](/docs/devtools/profiler/browser)).                                                                          |
+| `/source?p=&l=&to=`              | GET       | A few lines of a source file, for an opened row. Dev only, and only files inside the project.                                                                      |
+
+A `POST` with a report in its body (`.json`, `.dump`, `.html`, `.ogp`) takes either the report's `.ogp` bytes (`content-type: application/octet-stream`, which only this server's secret opens) or its dump as gzipped JSON (`x-og-encoding: gzip`), up to 32 MB.
+
+## Reports in code {#report-in-code}
+
+`@ogygia/devtools/report` reads a saved report in Node, outside the profiler. You can use it in your own tooling, such as a CI step that checks an exported report:
+
+```ts title=scripts/read-report.ts
+import { readFile } from 'node:fs/promises';
+import {
+  is_ogp,
+  ogp_decode,
+  is_dump,
+  report_json
+} from '@ogygia/devtools/report';
+
+const bytes = await readFile('slow-page.ogp');
+const dump: unknown = is_ogp(bytes)
+  ? await ogp_decode(bytes, process.env.OGYGIA_PROFILER_SECRET)
+  : JSON.parse(bytes.toString('utf8'));
+
+if (is_dump(dump)) {
+  const report = +++ report_json(
+    dump.analysis,
+    dump.meta,
+    '/__profiler',
+    dump.extras
+  ); +++
+  for (const f of report.findings)
+    if (f.severity === 'warn') console.log(f.code, f.message);
+}
+```
+
+- **`is_ogp(bytes)`** says whether a file is an exported `.ogp` rather than a plain JSON dump.
+- **`ogp_decode(bytes, secret)`** decrypts and unpacks an `.ogp` with the secret it was exported under (no secret: the dev key, so dev exports open in dev). It throws on a wrong key or a changed file, and stops unpacking past 256 MB.
+- **`is_dump(value)`** checks that a value is a report dump, with its `meta`, `analysis` and `extras`.
+- **`report_json(analysis, meta, base, extras)`** builds the same JSON that `/report/<id>.json` answers. `base` is the profiler's path, used in the report's links.
+- **`fix_impact(patterns, render_ms, renders?, wait_ms?)`** adds up what fixing a report's patterns would take off the render, capped at 90 percent. It's the sum behind "about 326 ms off the 741 ms render".
+
+[`@ogygia/devtools/report`](/docs/devtools/api/report) has the signatures.
+
+## Profile from a script {#profile-page}
+
+`profilePage(url, options?)` from `@ogygia/devtools/report` profiles one page of a running app: the profiler records `runs` renders of it and answers its report. It's plain HTTP, with nothing kept open. The whole call has one deadline, `timeout` (90 seconds by default), and `signal` ends it sooner. It follows no redirect, so the profiler key never leaves the profiler's origin, and a locked or busy profiler fails with a coded error. `profileDigest(report)` turns a report into the plain-text plan of what to fix first, with the same three fixes and running totals as the report's [first section](/docs/devtools/profiler/reading-reports#start-here).
+
+```ts title=scripts/profile.ts
+import { profileDigest, profilePage } from '@ogygia/devtools/report';
+
+const report = await profilePage('http://localhost:4173/cart', {
+  runs: 5
+});
+console.log(profileDigest(report));
+```
+
+## Tests
+
+[`@ogygia/testing`](/docs/testing/profiles) reads the same reports inside Playwright: `ogygia.profile(path)` returns a page's report for matchers like `toMeetBudget()`, and `ogygia.record(actions, { server: true })` puts a [window](/docs/devtools/profiler/recording#windows) around a test's actions.

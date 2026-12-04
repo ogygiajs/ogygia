@@ -26,12 +26,16 @@
 	const count = leaves.length;
 </script>
 
-<div class="content-peek">
-	<ul class="cp-list">
+<div class="widget widget--wide content-peek">
+	<div class="widget-head">
+		<span class="widget-label">Content collection</span>
+		<span class="widget-state">{count} pages</span>
+	</div>
+	<ul class="widget-list">
 		{#each shown as e (e.href)}
-			<li class="cp-item">
-				<span class="cp-sec">{e.section}</span>
-				<a class="cp-title" href={e.href}>{e.title}</a>
+			<li>
+				<span class="widget-key">{e.section}</span>
+				<a href={e.href}>{e.title}</a>
 			</li>
 		{/each}
 	</ul>
@@ -39,45 +43,3 @@
 		{count} pages · one <code>content()</code> collection · fetched over the wire
 	</p>
 </div>
-
-<style>
-	.content-peek {
-		display: grid;
-		gap: 0.6rem;
-	}
-	.cp-list {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: grid;
-		gap: 0.3rem;
-	}
-	.cp-item {
-		display: grid;
-		grid-template-columns: 5.5rem 1fr;
-		align-items: baseline;
-		gap: 0.6rem;
-		padding: 0.35rem 0.5rem;
-		border-radius: 7px;
-		border: 1px solid color-mix(in srgb, var(--accent-line, currentColor) 22%, transparent);
-	}
-	.cp-sec {
-		font: 600 0.62rem/1.2 var(--font-mono, monospace);
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		color: var(--accent, #4ade80);
-		opacity: 0.85;
-	}
-	.cp-title {
-		font: 500 0.9rem/1.3 var(--font-body, sans-serif);
-		color: var(--text, #e6eee9);
-		text-decoration: none;
-	}
-	.cp-title:hover {
-		text-decoration: underline;
-	}
-	.content-peek code {
-		font: 500 0.9em/1 var(--font-mono, monospace);
-		color: var(--accent, #4ade80);
-	}
-</style>

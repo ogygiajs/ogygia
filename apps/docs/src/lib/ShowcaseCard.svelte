@@ -6,7 +6,6 @@
 	import { Region, type RegionValue } from 'ogygia';
 	import '$lib/styles/demo-block.css';
 	import '$lib/styles/widget.css';
-	import '$lib/styles/feel.css';
 
 	let {
 		title,
@@ -24,13 +23,10 @@
 		offMarker?: string;
 		code: RegionValue;
 		demo: Snippet;
-		/** Optional server-rendered (no-JS) view. When present, a JS toggle appears. */
+		/** Optional server-rendered (no-JS) view. When present, a JS switch appears. */
 		frozen?: Snippet;
 		stack?: boolean;
 	} = $props();
-
-	let jsOn = $state(true);
-	const on = $derived(!frozen || jsOn);
 </script>
 
 <figure class="demo-block">
@@ -38,18 +34,11 @@
 		<span class="demo-title">{title}</span>
 		{#if tag}<code class="showcase-tag">{tag}</code>{/if}
 		{#if frozen}
-			<label class="js-toggle">
-				<span class="js-toggle-label">JS</span>
-				<button
-					type="button"
-					class="js-toggle-track"
-					role="switch"
-					aria-checked={jsOn}
-					aria-label="Toggle JavaScript for this demo"
-					onclick={() => (jsOn = !jsOn)}
-				>
-					<span class="js-toggle-thumb"></span>
-				</button>
+			<label class="js-switch">
+				<input type="checkbox" role="switch" checked aria-label="JavaScript for this demo" />
+				<span class="js-switch-name" aria-hidden="true">js</span>
+				<span class="js-switch-on" aria-hidden="true">on</span>
+				<span class="js-switch-off" aria-hidden="true">off</span>
 			</label>
 		{/if}
 	</figcaption>
@@ -57,14 +46,18 @@
 		<div class="demo-code">
 			<Region of={code} />
 		</div>
-		<div class="demo-preview" data-state={on ? 'hydrated' : 'static'}>
-			<span class="preview-marker"><i></i>{on ? marker : offMarker}</span>
+		<div class="demo-preview">
+			<span class="preview-marker"
+				><i></i><span class="marker-on">{marker}</span>{#if frozen}<span class="marker-off"
+						>{offMarker}</span
+					>{/if}</span
+			>
 			<div class="preview-stage">
 				{#if frozen}
-					<div class="preview-live" class:is-hidden={!on}>
+					<div class="preview-live">
 						{@render demo()}
 					</div>
-					<div class="preview-static" class:is-hidden={on}>
+					<div class="preview-static">
 						{@render frozen()}
 					</div>
 				{:else}
@@ -81,6 +74,5 @@
 		color: var(--accent);
 		background: color-mix(in srgb, var(--accent-deep) 22%, transparent);
 		padding: 0.3rem 0.5rem;
-		border-radius: 6px;
 	}
 </style>

@@ -85,7 +85,7 @@
 
 <style>
 	.oa-object {
-		border: 1px solid var(--og-border, #e2e2e6);
+		border: 1px solid var(--og-line, #e2e2e6);
 		border-radius: 8px;
 		overflow: hidden;
 	}
@@ -95,7 +95,7 @@
 		gap: 0.5rem;
 		width: 100%;
 		padding: 0.4rem 0.6rem;
-		background: var(--og-surface-2, #f6f6f8);
+		background: var(--og-bg-subtle, #f6f6f8);
 		border: 0;
 		font: inherit;
 		cursor: pointer;
@@ -113,7 +113,7 @@
 	.oa-type {
 		font-family: var(--og-mono, monospace);
 		font-size: 0.82rem;
-		color: var(--og-accent, #3b6ea5);
+		color: var(--og-accent-text, #3b6ea5);
 	}
 	.oa-count {
 		margin-left: auto;
@@ -127,7 +127,7 @@
 	}
 	.oa-prop {
 		padding: 0.4rem 0;
-		border-top: 1px solid var(--og-border, #eee);
+		border-top: 1px solid var(--og-line-soft, #eee);
 	}
 	.oa-prop:first-child {
 		border-top: 0;
@@ -146,14 +146,14 @@
 	.oa-prop-type {
 		font-family: var(--og-mono, monospace);
 		font-size: 0.8rem;
-		color: var(--og-accent, #3b6ea5);
+		color: var(--og-accent-text, #3b6ea5);
 	}
 	.oa-required {
 		font-size: 0.68rem;
 		text-transform: uppercase;
 		letter-spacing: 0.04em;
-		color: #b4531f;
-		background: color-mix(in oklab, #b4531f 12%, transparent);
+		color: light-dark(#a44c1c, #da6528);
+		background: color-mix(in oklab, currentColor 12%, transparent);
 		padding: 0.05rem 0.35rem;
 		border-radius: 999px;
 	}
@@ -182,7 +182,7 @@
 	.oa-example code {
 		font-family: var(--og-mono, monospace);
 		font-size: 0.78rem;
-		background: var(--og-surface-2, #f2f2f5);
+		background: var(--og-bg-subtle, #f2f2f5);
 		padding: 0.05rem 0.35rem;
 		border-radius: 4px;
 	}

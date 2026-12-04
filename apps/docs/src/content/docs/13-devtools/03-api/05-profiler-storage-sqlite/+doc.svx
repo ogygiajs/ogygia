@@ -1,0 +1,8 @@
+---
+title: '@ogygia/devtools/profiler/storage/sqlite'
+summary: SqliteStore, a profiler report store in one SQLite file.
+---
+
+This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source.
+
+> MODULE: @ogygia/devtools/profiler/storage/sqlite

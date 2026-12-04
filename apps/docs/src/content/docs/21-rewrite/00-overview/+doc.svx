@@ -1,0 +1,119 @@
+---
+title: Rewrite
+summary: '@ogygia/rewrite runs your own pass over the HTML ogygia sends, such as a server render of web components or a rewrite of the whole page, even inside islands. rewrite() is a Kit handle, and before anything hydrates ogygia puts back whatever your pass moved in Svelte''s markup.'
+related:
+  - rewrite/elements
+  - rewrite/restored
+  - app/web-components
+---
+
+Some apps run one more pass over the HTML after Svelte renders it: a server render for web components, a translation proxy, a tool that edits markup. Islands make that hard. An island hydrates against the exact markup Svelte rendered, so a pass that moves a node, trims a space or wraps a child breaks the hydration walk, and the island throws its server DOM away.
+
+`@ogygia/rewrite` lets that pass run anyway. ogygia marks the HTML before your pass, reads what it did after, and in the browser puts back exactly what hydration needs before anything hydrates. Apps without such a pass don't install the package and ship none of this.
+
+In the example, a handle sends every `my-*` element on the page to a web-component renderer and puts what it returns in their place.
+
+```ts title=src/hooks.server.ts
+import { sequence } from '@sveltejs/kit/hooks';
+import * as ogygia from 'ogygia/server';
+import { rewrite } from '@ogygia/rewrite';
+import { renderElement } from '$lib/server/renderer';
+
+const components = +++rewrite+++({
+  match: 'my-',
+  render: (elements) =>
+    elements.map((el) => renderElement(el.html))
+});
+
+export const handle = sequence(components, ogygia.handle());
+```
+
+## Installation {#install}
+
+Install the package, then list its Vite plugin beside `ogygia()`, before `sveltekit()`. The plugin takes no options. If you leave it out, every request that runs a rewrite fails with [`rewrite_plugin_missing`](/e/rewrite_plugin_missing), because nothing would put back what your pass moved.
+
+The plugin and the handle share a name, `rewrite`, from two import paths: `@ogygia/rewrite/vite` for the plugin and `@ogygia/rewrite` for the handle.
+
+```bash
+pnpm add @ogygia/rewrite
+```
+
+```ts title=vite.config.ts
+import { sveltekit } from '@sveltejs/kit/vite';
+import { ogygia } from 'ogygia/vite';
+import { rewrite } from '@ogygia/rewrite/vite';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  plugins: [ogygia(), +++rewrite()+++, sveltekit()]
+});
+```
+
+## Server handle
+
+`rewrite()` from `@ogygia/rewrite` makes a Kit handle. List it before `ogygia.handle()` in `sequence()`. ogygia reads the request's rewrites when its own handle starts, so a rewrite listed after it fails with [`rewrite_after_ogygia`](/e/rewrite_after_ogygia).
+
+It takes one of two shapes:
+
+- **`{ match, render }`** sends the custom elements `match` picks to `render`, a batch at a time, and puts each result in the element's place. The rest of the page goes out byte for byte. See [Custom elements](/docs/rewrite/elements).
+- **`{ page }`** gets the whole document, or a whole region answer, as one string. See [Page rewrites](/docs/rewrite/page).
+
+Both run on pages and on region answers (the HTML a server island or a lake fetches), so a web component inside a hole renders too. Several rewrites run in the order you list them, on one marking of the HTML ([Multiple rewrites](/docs/rewrite/page#multiple-rewrites)).
+
+With [postrender](/docs/postrender/overview), list `postrender.handle()` first, then your rewrites, then `ogygia.handle()` ([Combining packages](/docs/start/packages#several-packages-in-one-app)).
+
+```ts title=src/hooks.server.ts
+import { sequence } from '@sveltejs/kit/hooks';
+import * as ogygia from 'ogygia/server';
+import { postrender } from '@ogygia/postrender';
+import { components } from '$lib/server/components';
+
+export const handle = sequence(
+  postrender.handle(),
+  +++components+++,
+  ogygia.handle()
+);
+```
+
+## How it works {#how}
+
+Your pass runs on HTML ogygia has marked: each region boundary, and each custom element ogygia will have to put back for Svelte (`og-h`). After your pass, ogygia reads what moved. In the browser, a small restorer runs before any island wakes and puts each marked element's light DOM back exactly as Svelte rendered it, with your render moved into a shadow root. So the page paints your render, and Svelte hydrates its own markup.
+
+An element is marked when it sits in markup Svelte hydrates (an island, or the whole body of a page Kit hydrates), when an island or a hole sits inside it, and always in a region answer. Any other element is yours to render any way you like, and nothing is restored. A page where nothing was restored ships no restorer. [Restored elements](/docs/rewrite/restored) covers what a render of a marked element must keep.
+
+## Why not transformPageChunk {#transform-page-chunk}
+
+Kit's `resolve(event, { transformPageChunk })` sees only the page, never a hole's answer, and whatever it reshapes inside an island breaks hydration with nothing to put it back. Use `rewrite()` for any pass over ogygia's HTML.
+
+The old `ogygia.handle({ transform })` option is gone: passing it fails with [`handle_transform_moved`](/e/handle_transform_moved).
+
+## Integrations {#with-others}
+
+- **[Postrender](/docs/postrender/overview).** List `postrender.handle()` first, then your rewrites, then `ogygia.handle()`, as in [Server handle](#server-handle).
+- **[Web components](/docs/app/web-components).** A web component that paints before its JavaScript loads, and where one can sit inside an island ([DOM ownership](/docs/regions/dom-ownership)).
+
+## Package contents {#map}
+
+| Page                                             | What it covers                                                                                  |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| [Custom elements](/docs/rewrite/elements)        | `rewrite({ match, render })`, batches, streaming, stylesheets and failures.                     |
+| [Restored elements](/docs/rewrite/restored)      | What a render of a restored element returns, how the restore runs, and what can go wrong there. |
+| [Page rewrites](/docs/rewrite/page)              | `rewrite({ page })`, `.html()`, and several rewrites in one app.                                |
+| [Testing](/docs/rewrite/testing)                 | `.check()` in a test, and the dev check that compares every restored element.                   |
+| [`@ogygia/rewrite`](/docs/rewrite/api/rewrite)   | The generated API reference for the handle and its types.                                       |
+| [`@ogygia/rewrite/vite`](/docs/rewrite/api/vite) | The generated API reference for the plugin.                                                     |
+
+## Moved sections {#moved}
+
+These sections used to be on this page, when it was the single Server transforms page. Each now lives on its own page:
+
+- <a id="render" href="/docs/rewrite/elements#render-function">Render function</a>, in Custom elements
+- <a id="streaming" href="/docs/rewrite/elements#streaming">Streaming</a>, in Custom elements
+- <a id="failures" href="/docs/rewrite/elements#failures">Failures</a>, in Custom elements
+- <a id="sheets" href="/docs/rewrite/elements#stylesheets">Stylesheets</a>, in Custom elements
+- <a id="restored" href="/docs/rewrite/restored#render-shape">Render shape</a>, in Restored elements
+- <a id="restore" href="/docs/rewrite/restored#restoration">Restoration</a>, in Restored elements
+- <a id="several" href="/docs/rewrite/page#multiple-rewrites">Multiple rewrites</a>, in Page rewrites
+- <a id="page" href="/docs/rewrite/page">Page rewrites</a>
+- <a id="check" href="/docs/rewrite/testing#check">check()</a>, in Testing
+- <a id="dev-check" href="/docs/rewrite/testing#dev-check">Dev check</a>, in Testing

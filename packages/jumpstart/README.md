@@ -34,4 +34,4 @@ At the end of each build, one line names every package that stayed outside the s
 
 `external` lists the packages that cannot be bundled, by package name: one with a native addon, one that reads files next to its own module (`new URL('./data.wasm', import.meta.url)`, `__dirname`), or one that must be a single instance across the process. A package listed there is imported from `node_modules` at run time, so the deploy needs it installed.
 
-`adapter-node` and `adapter-vercel` keep the chunks as built. An adapter that bundles the server again with its own tool may merge them. See the [API reference](https://ogygiajs.dev/docs/reference/api#jumpstart).
+`adapter-node` and `adapter-vercel` keep the chunks as built. An adapter that bundles the server again with its own tool may merge them. See the [docs](https://ogygiajs.dev/docs/jumpstart/overview).

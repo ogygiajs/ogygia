@@ -389,8 +389,6 @@ class TokenRecorder extends Parser<DefaultTreeAdapterMap> {
 	seen: MarkupToken[] = [];
 	#see(kind: MarkupToken['kind'], token: { location: Token.Location | null }): void {
 		const at = token.location;
-		// (a token the tree builder hands back to itself in a new insertion mode is seen once: the
-		// source holds it once)
 		if (at && this.seen.at(-1)?.start !== at.startOffset)
 			this.seen.push({ kind, start: at.startOffset, end: at.endOffset });
 	}

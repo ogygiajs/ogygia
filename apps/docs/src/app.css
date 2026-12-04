@@ -1,92 +1,96 @@
+/*
+ * The site's paper and ink, light and dark. Dark is the default; light comes from a forced
+ * `data-theme="light"`, or from the OS when no theme is forced. Green is the brand mark, never the
+ * paper. The older token names (--bg, --text, --accent…) read from these, so every page and the
+ * shared pieces (the shell, the demo cards, the widgets) take the same look.
+ */
 :root {
 	color-scheme: dark;
 
-	--bg: #0a0f0d;
-	--bg-raised: #101713;
-	--bg-sunken: #060907;
-
-	--text: #e6eee9;
-	--text-dim: #8fa398;
-	--text-faint: #74867c; /* AA on --bg / --bg-raised / --bg-sunken */
-	--text-on-invert: #0a0f0d;
-
-	--accent: #6fe3b0;
-	--accent-strong: #8ff0c6;
-	--accent-deep: #173b2d;
-	--accent-line: #234a3a;
-
-	--line: #1c2620;
-	--line-strong: #2a3830;
-
+	--paper: #0d110f;
+	--grain: url('./lib/sea/grain-dark.webp');
+	--paper-2: #151a17;
+	--ink: #e8ede9;
+	--ink-2: #b9c3bd;
+	--ink-3: #8f9a93;
+	--g: #6fe3b0;
+	--g-ink: #8ff0c6;
+	--g-soft: #173b2d;
+	--on-g: #0d110f;
+	--rule: #333b36;
+	--hair: rgb(232 237 233 / 0.1);
 	--warn: #e0b56f;
 
-	--shadow-panel: 0 1px 0 rgba(111, 227, 176, 0.04), 0 12px 32px -16px rgba(0, 0, 0, 0.6);
+	--bg: var(--paper);
+	--bg-raised: var(--paper-2);
+	--bg-sunken: var(--paper);
+	--text: var(--ink);
+	--text-dim: var(--ink-2);
+	--text-faint: var(--ink-3);
+	--text-on-invert: var(--on-g);
+	--accent: var(--g);
+	--accent-strong: var(--g-ink);
+	--accent-deep: var(--g-soft);
+	--accent-line: color-mix(in srgb, var(--g) 45%, transparent);
+	--line: var(--hair);
+	--line-strong: var(--rule);
+	--shadow-panel: none;
 
-	--r-sm: 6px;
-	--r-md: 10px;
+	--r-sm: 0;
+	--r-md: 0;
 
 	/* ONE weight (400), no italic: every rule that sets it pairs it with `font-synthesis: none` */
 	--font-display: 'Geist Serif', Georgia, serif;
-	--font-body: 'Instrument Sans Variable', system-ui, -apple-system, sans-serif;
+	--font-body:
+		'Instrument Sans Variable', 'Instrument Sans Fallback', system-ui, -apple-system, sans-serif;
 	--font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, monospace;
+
+	/* the page's columns: the sidebar, and the right column (the outline, or a page's code) */
+	--side-w: 280px;
+	--rail-w: 330px;
+	--code-w: 560px;
 
 	--maxw: 1000px;
 	--gutter: clamp(1.25rem, 3vw, 2.5rem);
 	--section-gap: clamp(5rem, 10vw, 8.5rem);
 }
 
-/* Light palette — applied for `data-theme="light"` (forced) OR, in system mode (no forced theme),
-   when the OS prefers light. `data-theme="dark"` forces dark by opting out of the media query. */
 :root[data-theme='light'],
 :root.__theme-light {
 	color-scheme: light;
 
-	--bg: #f2f6f4;
-	--bg-raised: #ffffff;
-	--bg-sunken: #e6ece9;
-
-	--text: #121a16;
-	--text-dim: #4a5c52;
-	--text-faint: #7a8c82;
-	--text-on-invert: #f2f6f4;
-
-	--accent: #0f7a4f;
-	--accent-strong: #0a5c3b;
-	--accent-deep: #d5efe3;
-	--accent-line: #b0d4c2;
-
-	--line: #d5e0da;
-	--line-strong: #b8c9bf;
-
-	--warn: #9a6b1c;
-
-	--shadow-panel: 0 1px 0 rgba(15, 122, 79, 0.06), 0 12px 32px -16px rgba(18, 26, 22, 0.18);
+	--paper: #f3f4ef;
+	--grain: url('./lib/sea/grain-light.webp');
+	--paper-2: #e9ebe4;
+	--ink: #0c110e;
+	--ink-2: #44504a;
+	--ink-3: #56615a;
+	--g: #0e734a;
+	--g-ink: #0a5c3b;
+	--g-soft: #d6ebdf;
+	--on-g: #f3f4ef;
+	--rule: #0c110e;
+	--hair: rgb(12 17 14 / 0.12);
+	--warn: #895f19;
 }
 
 @media (prefers-color-scheme: light) {
 	:root:not([data-theme='dark']):not([data-theme='light']) {
 		color-scheme: light;
 
-		--bg: #f2f6f4;
-		--bg-raised: #ffffff;
-		--bg-sunken: #e6ece9;
-
-		--text: #121a16;
-		--text-dim: #4a5c52;
-		--text-faint: #7a8c82;
-		--text-on-invert: #f2f6f4;
-
-		--accent: #0f7a4f;
-		--accent-strong: #0a5c3b;
-		--accent-deep: #d5efe3;
-		--accent-line: #b0d4c2;
-
-		--line: #d5e0da;
-		--line-strong: #b8c9bf;
-
-		--warn: #9a6b1c;
-
-		--shadow-panel: 0 1px 0 rgba(15, 122, 79, 0.06), 0 12px 32px -16px rgba(18, 26, 22, 0.18);
+		--paper: #f3f4ef;
+		--grain: url('./lib/sea/grain-light.webp');
+		--paper-2: #e9ebe4;
+		--ink: #0c110e;
+		--ink-2: #44504a;
+		--ink-3: #56615a;
+		--g: #0e734a;
+		--g-ink: #0a5c3b;
+		--g-soft: #d6ebdf;
+		--on-g: #f3f4ef;
+		--rule: #0c110e;
+		--hair: rgb(12 17 14 / 0.12);
+		--warn: #895f19;
 	}
 }
 
@@ -100,6 +104,9 @@ html {
 	/* In-page #hash clicks only — SPA post-nav scroll forces behavior:instant in the router. */
 	scroll-behavior: smooth;
 	scroll-padding-top: 1.5rem;
+	/* iOS Safari enlarges text in wide boxes (a table that scrolls) on its own; keep every size as set */
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
 }
 
 body {
@@ -108,6 +115,25 @@ body {
 	color: var(--text);
 	background: var(--bg);
 	-webkit-font-smoothing: antialiased;
+	position: relative;
+}
+
+/* the paper itself: a fine grain, a few smudges and hairline scratches over every page, the way
+   printed paper is never flat. It covers the whole document and moves with it as you scroll, sits
+   under the fixed header and takes no clicks. */
+body::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: 50;
+	pointer-events: none;
+	opacity: 0.6;
+	background: var(--grain) 0 0 / 320px 320px repeat;
+}
+@media print {
+	body::after {
+		display: none;
+	}
 }
 
 h1 {
@@ -191,6 +217,23 @@ li :not(pre) > code {
 	outline: 2px solid var(--accent);
 	outline-offset: 2px;
 	border-radius: var(--r-sm, 4px);
+}
+
+/* One press feedback for every button on the site: a small scale-down while held, back on release.
+   It uses `scale`, not `transform`, so it stacks on a button's own transform, and `:where()` keeps
+   it at 0 specificity. A button that sets its own `transition` adds `scale` to it to keep the ease. */
+:where(button, [role='button'], summary, .btn) {
+	transition: scale 90ms ease-out;
+}
+:where(button, [role='button'], summary, .btn):where(
+		:not(:disabled, [aria-disabled='true'])
+	):active {
+	scale: 0.97;
+}
+@media (prefers-reduced-motion: reduce) {
+	:where(button, [role='button'], summary, .btn):active {
+		scale: none;
+	}
 }
 
 a {

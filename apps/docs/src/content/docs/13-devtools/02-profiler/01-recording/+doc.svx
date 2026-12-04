@@ -1,238 +1,225 @@
 ---
 title: Recording
-summary: How to capture a profile, either by profiling a page by URL or by profiling a single request with a header. Also covers the JSON output for agents, viewing reports from serverless hosts, shared report storage, the production secret, source maps, CI budgets and every option.
+summary: Every way to capture a profile. Profile a page by its path, one live request with a header, a window of requests you start and stop, or the slow request you can't reproduce with the trap.
 related:
   - devtools/profiler/overview
   - devtools/profiler/reading-reports
-  - start/install
+  - devtools/profiler/scripts
 ---
 
-You can capture a profile in two ways. The usual one is on the dashboard at `/__profiler`, where you type a path and profile it; the other is a request header that you can send from anywhere.
+A recording samples the process's CPU through the V8 inspector and logs every outbound call, wait and allocation while it runs. There are four ways to start one, each for a different question:
 
-## Profile a page
+| You know                              | Use                                                                | What it records                                                                                                                                  |
+| ------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| which page is slow                    | a [page profile](#profile-a-page)                                  | the page rendered several times in a row                                                                                                         |
+| which request is slow, right now      | the [`x-profile` header](#profile-a-single-request)                | that one request                                                                                                                                 |
+| which actions are slow                | a [window](#windows)                                               | every request between a start and a stop                                                                                                         |
+| only that something is sometimes slow | the [trap](#catch-the-slow-one) or [sampling](#always-on-sampling) | short coarse windows in the background, kept as a report when a request was slow (trap), or folded into a rolling hot-functions table (sampling) |
 
-Type a path, and the profiler renders that page several times in a row and profiles only those renders. This is the way in when you know **which page** is slow, which is almost always the case.
-
-Before the measured renders it does one warm-up render without a profile, so the one-time cost of loading modules and filling caches falls outside the measured window and the median stays steady.
-
-```
-/__profiler → Profile a page → /some/slow/page
-```
-
-The page renders through your real server, which means everything it depends on (a session, cookies, a `load`) runs exactly as it does in production.
-
-## Profile a single request
-
-Send a request with the header `x-profile: <secret>` and you get a profile of exactly that request. The report URL comes back in the `x-profile-report` response header.
+The usual one is the page profile. On the dashboard, type a path and press **Profile**, or ask for it from a script:
 
 ```bash
-curl -sD - 'https://example.com/slow/page' -H 'x-profile: your-secret' | grep x-profile-report
+curl -X POST 'http://localhost:5173/__profiler/page?p=/products&runs=5&format=json'
 ```
 
-Because this starts a fresh CPU profile for the one request, the profiler's start-up cost is added to that request's latency. That makes it the right tool for catching one specific slow request, and the wrong one for steady measurement.
+## Page profiles {#profile-a-page}
 
-## For agents and scripts
+A page profile renders one path through your real server several times in a row and profiles only those renders. Everything the page depends on (a session, cookies your request carried, a `load`) runs exactly as it does for a visitor, because the profiler asks Kit to render it the way a browser navigation does.
 
-Every report is also available as curated JSON. This is the analyzed result rather than the raw V8 profile: self and total time per component, network attribution, memory, GC, and the same findings the human report shows.
+In order, one page profile:
+
+1. **Follows redirects.** It renders the path once, follows up to five redirects (a trailing slash, an i18n redirect, a prerendered meta refresh), and profiles the final address. The report says where it came from.
+2. **Profiles the cold render.** That first render is recorded on its own as a light window, so the report can show what loading modules and filling caches cost, per file ([Cold starts](/docs/devtools/profiler/timeline#cold-start-the-first-render-on-its-own)). Pass `cold=0` to skip it.
+3. **Times the runs.** It renders the page `runs` times under the full recorder. A render another visitor's request for the same path overlapped is set aside, and when fewer than two ran clean it renders up to twice as many to find some.
+4. **Adds the extra renders.** One with V8's inlining off counts calls (the `×N` on each row). One under a live-objects sampler, followed by a full collection, finds [what a render keeps](/docs/devtools/profiler/memory#memory-kept-after-every-render), and up to six more confirm whether it's a leak. Up to three more serve the answers that came back the same each time from memory, to [measure caching](/docs/devtools/profiler/slow-patterns#after-all-of-it-the-forecast).
+5. **Weighs the page.** In a build, it fetches every file the HTML names to weigh the JS, CSS and fonts for the [page score](/docs/devtools/profiler/reading-reports#the-page-score).
+
+Then it answers with a redirect (`303`) to the report.
+
+The dashboard form goes through `GET /__profiler/run?p=/products&runs=5`, a page that shows progress and opens the report when it's done. Add `against=<report id>` and it opens the new report compared with that one, which is how you check a fix in one click. A link to `/run` from another site opens it waiting for a click rather than starting on its own.
+
+### Page profile parameters {#page-parameters}
+
+`POST /__profiler/page` takes its settings in the query string. A `GET` answers `405`, because a recording changes the profiler's state.
+
+| Parameter  | Default  | What it does                                                                                                                                                                                                                            |
+| ---------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `p`        | required | The path to profile, starting with `/`, with its query if any. Anything else answers `400`.                                                                                                                                             |
+| `runs`     | `5`      | Timed renders, 1 to 50. Use 5 or more when you compare numbers.                                                                                                                                                                         |
+| `interval` | `200`    | Microseconds between CPU samples, 50 to 10,000.                                                                                                                                                                                         |
+| `cold`     | on       | `cold=0` skips profiling the first render on its own.                                                                                                                                                                                   |
+| `gc`       | on       | `gc=0` records without [GC attribution](/docs/devtools/profiler/memory#who-caused-the-gc), the cheaper recording.                                                                                                                       |
+| `weigh`    | budgeted | `weigh=full` weighs every file the page loads (up to 2,000), however long it takes, so the totals don't vary from run to run. By default weighing stops after a few seconds.                                                            |
+| `format`   | redirect | `json` answers the [JSON report](/docs/devtools/profiler/scripts#for-agents-and-scripts). `ogp` answers the encrypted [`.ogp` file](/docs/devtools/profiler/storage#exports). `keep` answers `{ id, url, dump }` for a browser to keep. |
+| `fields`   | all      | With `format=json`, only these top-level keys (comma-separated), plus the ones that name the report.                                                                                                                                    |
+
+An `Accept: application/json` header does the same as `format=json`. In a build, send the secret in the `x-profiler-key` header, as [Scripts and CI](/docs/devtools/profiler/scripts#auth) shows.
+
+## Single requests {#profile-a-single-request}
+
+Send any request with the header `x-profile: <secret>` and you get a profile of exactly that request. The report's address comes back in the `x-profile-report` response header:
 
 ```bash
-# an existing report
-GET /__profiler/report/<id>.json
-
-# profile a page and get the JSON back in one request (no redirect, no HTML)
-POST /__profiler/page?p=/slow/page&runs=6&format=json&key=<secret>
+curl -sD - 'https://example.com/slow/page' -H "x-profile: $OGYGIA_PROFILER_SECRET" | grep x-profile-report
 ```
 
-Profiling a page is a `POST`, because it changes the profiler's state (it holds the recorder while it runs). The same goes for `/reset`, `/replay/<id>` and `/logout`. A `GET` to any of them answers `405`. Sending `Accept: application/json` to `/page` does the same as `format=json`. The payload describes itself with `schema`, `version` and units, so an agent can read it without any other context:
+On the dev server any value works. In a build it must be the secret, and a wrong one counts against the [login limit](/docs/devtools/profiler/production#in-production). While your address is locked out, even the right secret gets the request answered without a profile.
 
-```jsonc
-{
-  "schema": "ogygia-profiler-report",
-  "summary": { "window_ms": 699, "busy_pct": 100, "verdict": "compute-bound" },
-  "findings": [{ "severity": "warn", "code": "sequential-network", "message": "…" }],
-  "components": [{ "name": "PrimeSieve", "file": "src/…/PrimeSieve.svelte", "self_ms": 296, "total_ms": 296 }],
-  "network": { "sequential_ms": 0, "hosts": [], "calls": [] },
-  "memory": { "growth_mb": 195, "gc": { "max_ms": 2.2 }, "allocators": [] }
-  // budget, hot_functions, files, requests, links…
-}
+The profile starts with the request, samples every 100 µs, and adds the profiler's start-up cost to that request's latency. That makes it the right tool for catching one specific request (a logged-in user's, a tenant's) and the wrong one for steady numbers.
+
+Only one recording runs at a time. When another one holds the recorder, the request is answered unprofiled and no `x-profile-report` comes back. With the [trap](#catch-the-slow-one) or [sampling](#always-on-sampling) on, a background window holds the recorder most of the time, so a header profile usually misses ([#2304](https://github.com/ogygiajs/ogygia/issues/2304), item 15). Turn them off while you use the header, or use a page profile, which waits for them.
+
+## Recording windows {#windows}
+
+A window records every request between a start and a stop: the CPU across all of them, their outbound calls, and the requests themselves. It's what the dock's [Record tab](/docs/devtools/dock/record) and [`@ogygia/testing`](/docs/testing/sessions#server-recording) use to put a server side on a session of clicks.
+
+`POST /__profiler/window/start` answers `{ ok, id, header, shared, max_ms }`. Drive the app, then `POST /__profiler/window/stop` answers the window's [JSON report](/docs/devtools/profiler/scripts#for-agents-and-scripts) with a `window` field: how long it ran, every request it saw, and how many instances served them. The first finding, `window-requests`, names the slowest requests and splits each into CPU and waiting.
+
+```ts title=scripts/window.ts
+const origin = 'http://localhost:4173';
+const key = {
+  'x-profiler-key': process.env.OGYGIA_PROFILER_SECRET ?? ''
+};
+
+const start = await fetch(`${origin}/__profiler/window/start`, {
+  method: 'POST',
+  headers: key
+});
+const { id, header } = (await start.json()) as {
+  id: string;
+  header: string;
+};
+
+// the requests to measure; the header lets any instance file them under this window
+await fetch(`${origin}/products`, {
+  headers: { [header]: id }
+});
+await fetch(`${origin}/cart`, { headers: { [header]: id } });
+
+const stop = await fetch(`${origin}/__profiler/window/stop`, {
+  method: 'POST',
+  headers: { ...key, [header]: id }
+});
+const report = (await stop.json()) as {
+  window: { requests: { path: string; ms: number }[] };
+};
+console.log(report.window.requests);
 ```
 
-## Serverless and edge
+A window is capped at 60 seconds (`max_ms`), so a forgotten stop can't hold the recorder. Only one runs at a time: a second start answers `409`. In a build a window needs the secret, because its id is signed with it.
 
-The live dashboard expects a long-lived Node server, because it needs the V8 inspector and memory that persists between requests. Serverless Node platforms such as Lambda and Amplify can still _record_, since the inspector runs in-process, but the report lives in memory on an instance that may be gone before you open it. True edge runtimes such as Workers have no inspector at all, so nothing beyond the always-on request log is recorded there.
+`header` is `x-og-window`. Send it with the window's id on each request when your requests can land on different instances. With a [store](/docs/devtools/profiler/storage) that keeps visit rows (`shared: true`), every instance writes each such request to the store before it answers, and the stop, on whichever instance, gathers them. The CPU profile stays the starting instance's, because sampling is per process.
 
-On a serverless host you take the report with you. Each report downloads as a **self-contained JSON dump** that holds everything needed to render it, with no inspector required to read it back:
+## Slow-request trap {#catch-the-slow-one}
 
-```bash
-# a one-shot page profile, straight to a dump
-POST /__profiler/page?p=/slow/page&runs=6&format=dump&key=<secret>
+A page profile only helps with a page you already suspect. The p99 request you can't reproduce needs the profiler to be watching when it happens. Turn on the trap:
 
-# or an existing report
-GET /__profiler/report/<id>/dump
-```
-
-Then open **`/__profiler/view`** anywhere, whether on your production route or on the same app running on `localhost`, and upload the file. The full HTML report renders from the dump alone, because the renderer is a pure function of it.
-
-If you would rather not carry files around, give the profiler a [shared store](#shared-report-storage). Every instance then writes its reports to the same database, and any instance can show them. On such a host, also set [`onDemand: true`](#options), so that a cold start does not pay for the profiler until someone opens it.
-
-## In production
-
-In production the UI stays off and answers 404 until you set a secret of at least 16 bytes (a shorter one keeps the UI off, and the server says why when it starts):
-
-```bash
-OGYGIA_PROFILER_SECRET=$(openssl rand -hex 32)
-```
-
-Then open the dashboard and **log in** with the secret. The profiler sets a session cookie, so links inside a report keep working without asking for the secret again. The session is a random id the server signs: it lasts 12 hours, and **Logout** ends it. Changing the secret ends every session. The secret is compared in constant time, and it never travels in a URL, where a log, a cache or a shared link could keep it. After ten wrong keys from one address in 15 minutes (through the login form or the `x-profiler-key` and `x-profile` headers), that address gets a 429 until the 15 minutes pass. A browser that has logged in before is not held to its address: the profiler gives it a trusted-device cookie that lasts 90 days, and its wrong keys count only against itself, so a stranger on the same address cannot lock it out. Changing the secret ends every trusted device. Scripts that send `x-profiler-key` or `x-profile` carry no such cookie, and neither does a browser that has none yet (its first login, cleared cookies, a private window, or any browser after the secret changed), so a stranger on the same address can still lock those out for 15 minutes.
-
-**Serverless hosts (Amplify, Lambda).** These hosts hand console variables to the _build_ only, and the running function does not see them. Pass the secret through the vite config, as shown under [Options](#options), and keep the option unconditional. A guard like `devtools({ profiler: env.SECRET && { secret } })` turns the whole profiler off when the variable is missing at build time, and `/__profiler` then falls through to your own routing (typically an i18n redirect to the home page), which looks like a broken profiler. A configured profiler with an empty secret instead answers `/__profiler` with a plain "installed but disabled" 404 and the build prints a warning, so the two cases are easy to tell apart.
-
-## Sharper names with source maps
-
-Production bundles rename and inline code, so without source maps a stack frame points at a chunk file. With the profiler on, the **server** build writes hidden source maps on its own: `.map` files beside the server chunks, with no `//# sourceMappingURL` comment, and nothing for you to set up. The profiler reads them to map each frame back to its source file, line and original name, on whatever host runs the build.
-
-- **The maps stay on the server.** A browser never loads a server chunk. The client build also makes hidden maps, but they never reach a deploy: as soon as the client build has written its output, ogygia moves them into `.svelte-kit/ogygia-client-maps/`, a folder no adapter copies. The server module described below keeps the maps for chunks that contain your own code, and then the folder is removed. Nothing in the client output points at a map, and no map is served.
-- **Browser traces get your lines too.** A browser CPU trace from a build names minified functions in hashed chunks. The profiler maps them through the kept maps in the same way it maps a server frame, whether the host has the client files or knows only their URLs, so a slow click reads `save (SlowSave.svelte:5)`.
-- **The cost is disk space.** The playground's server output grows from about 6 MB to 12 MB.
-- **Your own setting wins.** If you set `build.sourcemap` yourself (`false` to turn maps off, `true` for maps everywhere), ogygia leaves it alone.
-- **The maps survive any adapter.** An adapter copies what the server code imports, not files that are read by path. Vercel's adapter leaves the `.map` files behind, and adapter-node re-bundles the chunks with maps of its own that point back at files it does not ship. To cover both, the build also writes the maps (along with which source module sits at which chunk line) into one server module that only the profiler imports, the first time it reads a profile. That module ships with every adapter, no request ever loads it, and the profiler follows an adapter's own map through it back to your source. It also carries your source text, so the checks that read a load or a component line by line work on a host that has no `src/` folder.
-- **That module stays small.** It keeps the source text of your own `src/` code only (not your packages' text, and not imported `.json` data), and it is gzipped: a 34 MB set of maps on a large app ships as 4 MB, and reading a profile unpacks it once into about 11 MB of memory.
-
-When this worked, the report header shows **sourcemapped**.
-
-## On the dev server
-
-`vite dev` works too and gives the same findings. Vite runs each server module as transformed code built from a string, which hides where the code came from in four ways, and the profiler handles each of them:
-
-- **Lines.** A profile's line numbers refer to the transformed code. The maps back to your source live in Vite's module graph rather than in `.map` files, and the ogygia plugin hands them to the profiler.
-- **Callers.** A stack frame in such code has no file name, only its `sourceURL`, which the profiler reads instead.
-- **Call counts.** Coverage names such a script `/app/x.ts` while the CPU profile says `file:///app/x.ts`, so the counts are matched by script id.
-- **Memory.** The memory sampler leaves such a script unnamed, and the profiler names it from the CPU profile.
-
-Vite's pre-bundled dependencies (`node_modules/.vite/`) are filed under the package they belong to, including Svelte's own runtime, even when it sits in a shared chunk named something like `dev-Cl0b.js`.
-
-Which `page.data` keys each island reads is normally answered by the build, since the dev server ships the seed whole. On the dev server the plugin runs the same analysis the build does whenever the profiler asks, covering the island's component, the app modules it imports, and a helper it hands the page to, one level deep. That is why "ships all page data" and "waits for a late island" work in dev too. The seed the dev server sends is unchanged, and its timings are the dev server's, so compare forecasts on a build.
-
-## Cost and safety
-
-- **Idle cost is almost nothing.** The CPU is sampled only during a recording, at about 1–3% while it runs. Between recordings nothing is sampled unless you turn on the trap or always-on sampling described below. Per request the profiler reads two CPU counters and a clock and pushes one entry into a ring buffer, which takes microseconds. A cold start pays for one import of the profiler's chunk (about 30 ms).
-- **Always-on work** per request consists of wall timing, a capped in-memory request log and, unless you turn network capture off, one `AsyncLocalStorage` wrap plus a `fetch`/`http` patch to attribute outbound calls. Pass `{ network: false }` for the leanest path.
-- **`Server-Timing` headers** expose internal timings to every client, so by default they are **on in dev and off in production**. Pass `{ serverTiming: true }` to force them on.
-- Recorded profiles stay in memory (the last few, gzipped). They are written somewhere else only when you give the profiler a [store](#shared-report-storage).
-
-## Options
-
-Pass an object in place of `true` to the `profiler` option of the `devtools()` plugin:
-
-```ts
-// vite.config.ts
+```ts title=vite.config.ts
+import { sveltekit } from '@sveltejs/kit/vite';
+import { ogygia } from 'ogygia/vite';
 import { devtools } from '@ogygia/devtools/vite';
+import { defineConfig } from 'vite';
 
-// listed beside ogygia(): plugins: [ogygia(), devtools({ … }), sveltekit()]
-devtools({
-  profiler: {
-    secret: process.env.OGYGIA_PROFILER_SECRET, // default: the OGYGIA_PROFILER_SECRET env var
-    path: '/__profiler',                        // UI base path
-    sampleInterval: 500,                        // µs between CPU samples
-    maxReports: 6,                              // profiles kept in memory (gzipped)
-    recentRequests: 500,                        // requests the always-on request log keeps
-    network: true,                              // patch fetch/http to attribute calls
-    serverTiming: undefined,                    // default: on in dev, off in production
-    heap: true,                                 // sample heap allocations while recording
-    enabled: true,                              // master switch
-    onDemand: false,                            // load the profiler only once /__profiler is opened (see below)
-    trap: { over: 800 },                        // catch the slow one (off by default; see below)
-    sample: { every: 60, window: 2000 },        // always-on sampling (off by default; see below)
-    clientCpu: true,                            // the beacon records the browser's main-thread CPU (Chromium)
-  },
+export default defineConfig({
+  plugins: [
+    ogygia(),
+    devtools({
+      profiler: {
+        +++ trap: {
+          over: 800,
+          replay: ['accept-language', 'x-tenant']
+        } +++
+      }
+    }),
+    sveltekit()
+  ]
 });
 ```
 
-`trap.replay` names the request headers the trap keeps with a caught request, so that a replay carries the same inputs (for example `['accept-language', 'x-tenant']`). It keeps none by default, and never keeps cookies unless you name them.
+A coarse sampler then runs in rolling windows, and a window is kept only when a request inside it took longer than `over` ms. The report is labelled **caught** on the dashboard, its timeline is the slowest such request's, and the findings that name the slow step still work.
 
-`onDemand: true` keeps the profiler out of the process until a request for its path arrives. Until then the profiler's module is not even imported, so the app pays what an app without a profiler pays: no import on a cold start, no request log and no per-request timing. After the first request to `/__profiler`, that instance runs the profiler as usual. The cost is history: the request log, the trap and the sampler start from that first visit rather than from boot, and a request sent with the `x-profile` header is profiled only by an instance that has already loaded the profiler. Use it on serverless hosts such as Lambda and Amplify, where every cold start would otherwise pay for the profiler's import on its response time. It is off by default.
+| Option     | Default  | What it does                                                                                                                             |
+| ---------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `over`     | required | The threshold, ms. The trap is off when it's 0 or less.                                                                                  |
+| `interval` | `10`     | Milliseconds between CPU samples.                                                                                                        |
+| `window`   | `5000`   | The length of one window, ms.                                                                                                            |
+| `keep`     | `3`      | How many reports to keep before the trap stops.                                                                                          |
+| `replay`   | none     | Request headers to keep with a caught request, so a [replay](#replay-a-caught-request) carries them. Never cookies unless you name them. |
 
-## Catch the slow one
-
-Profiling a page only helps with a page you already suspect. The p99 request you cannot reproduce needs the profiler to be watching at the moment it happens. With `trap: { over: 800 }`, a coarse sampler runs in rolling windows (5 s each, sampling every 10 ms) and keeps a window only when a request inside it took longer than `over` ms. The report is labelled **caught** on the dashboard, its timeline is that request's, and the finding that names the slow step still works.
-
-The trap is designed to stay cheap. It uses the coarse interval, keeps no per-request context (the request is matched to the window by time, so no `AsyncLocalStorage` runs), captures no stacks on calls, and does no heap sampling, which comes to about 1 to 3 percent CPU while it watches. It stops after `keep` reports (3 by default) and never runs on a serverless host, where an instance lives for one request anyway. Its options are `over` (ms, required), `interval` (ms, default 10), `window` (ms, default 5000) and `keep` (default 3).
+The trap stays cheap: a 10 ms interval, no per-request context (the request is matched to the window by time), no stacks on calls and no heap sampling, about 1 to 3 percent CPU while it watches. It's off on a serverless host, where an instance lives for one request. If one of its windows fails (another debugger holds the inspector, usually), the trap stops, the dashboard says why, and the server prints [`devtools_profiler_background_stopped`](/e/devtools_profiler_background_stopped).
 
 ## Always-on sampling
 
-`sample: { every: 60, window: 2000 }` takes one 2 s coarse sample every minute and folds it into a rolling **hot functions** table on the dashboard, covering the last hour of windows. Its accuracy comes from volume: a function that is hot across sixty windows is hot in real traffic, whatever a single recording of a single page shows. It costs the same as the trap, since the two share the recorder and take turns, and it is off on serverless hosts.
+`sample: { every: 60, window: 2000 }` takes one 2-second coarse sample every 60 seconds and folds it into a rolling **hot functions** table on the dashboard, over the last 60 windows (an hour at the defaults). Its accuracy comes from volume: a function that's hot across sixty windows is hot in real traffic, whatever a single recording of a single page shows.
 
-## Ephemeral hosts: the browser keeps the report
+| Option     | Default | What it does                      |
+| ---------- | ------- | --------------------------------- |
+| `every`    | `60`    | Seconds between windows.          |
+| `window`   | `2000`  | The length of one window, ms.     |
+| `interval` | `10`    | Milliseconds between CPU samples. |
 
-A serverless instance lives for seconds and forgets everything it measured. The profiler is designed around that: the server captures inside one request and hands the result over, and **the browser acts as the database**.
+It costs what the trap costs, since the two share the recorder and take turns, and it's off on serverless hosts too. The same failure rule applies.
 
-- **Profile a page** answers the run page with the report's dump, and the browser stores it (in IndexedDB, on the app's origin) before opening the report. A report page that the server no longer holds renders from the browser's store. The dashboard lists the reports this browser kept, and two kept reports of the same page can be compared in the browser.
-- **The beacon** writes each visit (navigation timing, resources, paints, islands, shifts, and the islands' markup before and after hydration) into the same store, so the one-clock timeline, the heatmap and DOM time travel all work whether or not the instance that rendered the report still exists.
-- **Every report page** stores itself when the browser is idle if you opened it some other way (from a header profile's link or a trap catch), so restarting a long-lived server loses nothing you have looked at.
+```ts title=vite.config.ts
+import { sveltekit } from '@sveltejs/kit/vite';
+import { ogygia } from 'ogygia/vite';
+import { devtools } from '@ogygia/devtools/vite';
+import { defineConfig } from 'vite';
 
-Nothing is shared between browsers, because a report is kept by the browser that recorded or opened it. To move one, export the `.ogp` or a share link, or give the profiler a shared store, described next.
-
-## Shared report storage
-
-A finished report lives in the memory of the instance that recorded it. On one long-lived server that is all you need, but it falls short in two common setups. On a serverless host, the instance that recorded a report is often gone before you open it. Behind a load balancer, the request for the report page can land on an instance that never saw the recording. In both cases each instance's dashboard lists only its own reports, so teammates never see each other's work.
-
-A store solves this. You give the profiler one in `src/hooks.server.ts`, and from then on every finished report is written to it and read back from it. A report then outlives the instance that recorded it, survives a restart, and shows up in the dashboard of every instance:
-
-```ts title=src/hooks.server.ts
-import { setProfilerStore } from '@ogygia/devtools/profiler/storage';
-import { PostgresStore } from '@ogygia/devtools/profiler/storage/postgres';
-
-setProfilerStore(new PostgresStore(process.env.DATABASE_URL!));
-
-// your handle stays as it was
+export default defineConfig({
+  plugins: [
+    ogygia(),
+    devtools({
+      profiler: {
+        +++sample: { every: 60, window: 2000 }+++
+      }
+    }),
+    sveltekit()
+  ]
+});
 ```
 
-The store goes in the hooks file rather than in the `profiler` options because it is a live object holding a database connection, while the options in `vite.config.ts` are build-time values. Call `setProfilerStore()` at the top level of the module. The profiler reads the store once, when it loads on the first request it handles (with `onDemand`, the first request to `/__profiler`), and it ignores a call made after that.
+## Request replay {#replay-a-caught-request}
 
-Memory stays the fast path. A report is still kept in memory and is also written to the store, and a report that is not in memory is read from the store and cached. A store that fails never breaks a recording: a failed write leaves the report in memory only, and if the store cannot be set up when the profiler loads, the profiler logs the error and runs without it. The store also keeps the requests of a test's server window, which is how [a session recorded across several instances](/docs/testing/guide#the-server-over-the-same-actions) comes back whole.
+A report from the trap (marked **caught**) and a report you took with the header both carry a **replay** button. It sends `POST /__profiler/replay/<id>`, which runs a full page profile of the same path with the same query and the headers `trap.replay` named, then opens the new report. That turns the p99 request the trap caught with its coarse sampler into a proper profile with stacks, calls and heap, as long as the request is reproducible. A report with no request to replay answers `404`.
 
-### The bundled stores
+## Concurrency {#one-at-a-time}
 
-Each store is a class in its own entry point, so the database client you do not use is never loaded:
+The V8 inspector is one per process, so only one recording runs at a time:
 
-| Entry point                                  | Class                                                     | What it is                                                                                                                                                                                                                                            |
-| -------------------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@ogygia/devtools/profiler/storage`          | `new MemoryStore(cap = 50)`                               | An in-process map that keeps the newest `cap` reports. Nothing survives a restart, so it adds nothing to the default; it is there for tests and as a model for your own store.                                                                        |
-| `@ogygia/devtools/profiler/storage/sqlite`   | `new SqliteStore(filename = '.ogygia/profiles.db')`       | One SQLite file (relative to the working directory, its folder created for you), or `':memory:'`. Needs Node 22.5 or later, which has `node:sqlite` built in, or the `better-sqlite3` package. It survives a restart, but it is local to one machine. |
-| `@ogygia/devtools/profiler/storage/redis`    | `new RedisStore(client, { ttlSeconds, prefix = 'og:' })`  | A Redis URL (it imports `redis`, or else `ioredis`) or a client you already connected (either library). `ttlSeconds` expires reports on their own, and keys start with `prefix`. It keeps at most 1,000 reports.                                      |
-| `@ogygia/devtools/profiler/storage/postgres` | `new PostgresStore(client, { schema, table = 'ogygia' })` | A connection string (it imports `pg`) or a `pg` pool you already have. It creates the `<table>_reports` and `<table>_visits` tables on first use, inside `schema` when you name one. The report is stored as `jsonb`, so you can query inside it.     |
+- A **page profile** waits up to 8 seconds for a background window (the trap, sampling, or a window you started) to give the recorder back. When another page profile holds it, it answers `409` with `retry-after: 2` and says who holds it. The run page retries for you.
+- A **header profile** never waits: it's answered unprofiled.
+- A **window start** waits for the trap or sampling, and answers `409` when a page profile or another window holds the recorder.
 
-The database client packages (`better-sqlite3`, `redis` or `ioredis`, `pg`) are not dependencies of `@ogygia/devtools`, so install the one your store needs. For a serverless host, pick Redis or Postgres, since every instance has to reach the same store; SQLite suits a single long-lived server.
+`GET /__profiler/status.json` answers `{ recording, inflight, rss_mb, reports }`, cheaply, for a script that wants to know. When a recording is stuck (its request died before it cleaned up), **Reset** on the dashboard (`POST /__profiler/reset`) frees the recorder and ends any window.
 
-After each write, the profiler trims the store to its newest `maxReports × 8` reports, and never to fewer than 200. A window's requests are trimmed by the store itself: SQLite, Redis and Postgres each keep the newest 2,000 per window, which is as many as the window reads back when it stops.
+## Limits
 
-### Writing your own store
+A recording renders your page many times and can't be allowed to take the server down. These limits apply to every page profile:
 
-A store is any object that satisfies the `ProfilerStore` interface from `@ogygia/devtools/profiler/storage`. Every method may return a value or a promise, so a network backend fits as well as a local one:
+- **The heap.** When the heap is 75% full or more, a page profile refuses to start (`503`) and says what to fix. During the runs it stops rendering at 85%, and it skips the extra renders past 70%. The report says what it left out (`heap-near-limit`).
+- **One render.** A render that doesn't answer within 15 seconds ends the runs; the report keeps the runs it has. When none answered, the profile fails with `504`.
+- **One recording.** A recording never runs longer than 30 seconds, on any host, because it holds the network attribution open for the whole site. The report says how many runs fit (`budget`).
+- **Serverless budgets.** On a host that cuts requests, the runs fit inside the host's limit less 5 seconds for the analysis: 300 seconds on Vercel, 10 on Netlify, 30 on AWS Lambda and Amplify. Set `OGYGIA_PROFILER_BUDGET_MS` when you raised or lowered your function's timeout.
+- **Recorded calls.** Up to 100 outbound calls per request and 2,000 per window, and up to 2,000 spans per request.
 
-| Member                                         | Required | What it does                                                                                                  |
-| ---------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------- |
-| `kind`                                         | yes      | A name for the store, such as `'kv'`.                                                                         |
-| `putReport(record)`                            | yes      | Writes a report, or overwrites the one with the same `id`.                                                    |
-| `getReport(id)`                                | yes      | Returns the report's `dump` string, or `null` when there is none.                                             |
-| `listReports(limit?)`                          | yes      | Returns the newest reports first, as records without their `dump`.                                            |
-| `deleteReport(id)`                             | yes      | Removes a report.                                                                                             |
-| `init()`                                       | no       | Runs once when the profiler loads: connect, create tables.                                                    |
-| `prune(keep)`                                  | no       | Keeps the newest `keep` reports and drops the rest. Called after each write.                                  |
-| `putVisit(visit)` · `listVisits(page, limit?)` | no       | Write and read the requests of a server window. Without them, a window sees only its own instance's requests. |
-| `close()`                                      | no       | Releases connections.                                                                                         |
+A runtime that can't record answers `501` ([Requirements](/docs/devtools/profiler/overview#what-it-needs)). Any other failure answers `500` with its message.
 
-A record (`ProfilerRecord`) has a few summary fields for the list, `id`, `created` (epoch ms), `page`, `trigger`, `label` and `median`, plus `dump`: the report's portable JSON as a string, the same data the `.ogp` export and the dump download carry. A visit row (`ProfilerVisitRecord`) is `{ key, page, at, visit }`, where `page` groups the rows that `listVisits` returns together and `visit` is also a JSON string. A window writes all its requests under one `page` and asks for up to 2,000 of them, so keep at least that many rows per `page`. Nothing in a record is encrypted, because a store is infrastructure you run yourself, so treat its contents like the profiler's own pages.
+## Moved sections {#moved}
 
-## The sink: the whole site from ephemeral instances
+These sections used to be on this page. Each now lives on its own page:
 
-The request cloud and the layer cake need rows from many instances over a long period, so each instance needs somewhere to post them:
-
-```ts
-devtools({ profiler: {
-  sink: { url: 'https://…/profiler-rows', key: process.env.PROFILER_SINK_KEY, every: 10_000 },
-  serverTiming: true // also lets an upstream running this profiler answer nested traces
-} })
-```
-
-Each instance posts NDJSON rows: one small row per request (path, route, ms, CPU, waiting and status), one summary per always-on sampler window (the hot functions), and a caught request's dump. `key` is sent as a bearer token and defaults to the profiler secret. A long-lived host posts every `every` ms, and a serverless one posts after each request on a best-effort basis. Serve the collected rows from any URL the browser can read (a bucket or an endpoint) and paste that URL into `/__profiler/site`.
+- <a id="for-agents-and-scripts" href="/docs/devtools/profiler/scripts#for-agents-and-scripts">JSON reports</a>, in Scripts and CI
+- <a id="report-in-code" href="/docs/devtools/profiler/scripts#report-in-code">Reports in code</a>, in Scripts and CI
+- <a id="in-ci-budgets-and-the-first-bad-commit" href="/docs/devtools/profiler/scripts#profile-page">Profile from a script</a>, in Scripts and CI
+- <a id="serverless-and-edge" href="/docs/devtools/profiler/production#serverless-and-edge">Serverless hosts</a>, in Production
+- <a id="in-production" href="/docs/devtools/profiler/production#in-production">Login</a>, in Production
+- <a id="sharper-names-with-source-maps" href="/docs/devtools/profiler/production#sharper-names-with-source-maps">Source maps</a>, in Production
+- <a id="on-the-dev-server" href="/docs/devtools/profiler/overview#on-the-dev-server">Dev server</a>, in SSR profiler
+- <a id="cost-and-safety" href="/docs/devtools/profiler/configuration#cost-and-safety">Overhead</a>, in Configuration
+- <a id="options" href="/docs/devtools/profiler/configuration#options">Options</a>, in Configuration
+- <a id="ephemeral-hosts-the-browser-keeps-the-report" href="/docs/devtools/profiler/storage#ephemeral-hosts-the-browser-keeps-the-report">Browser copies</a>, in Report storage
+- <a id="shared-report-storage" href="/docs/devtools/profiler/storage#shared-report-storage">Stores</a>, in Report storage
+- <a id="shared-report-storage-the-bundled-stores" href="/docs/devtools/profiler/storage#the-bundled-stores">Bundled stores</a>, in Report storage
+- <a id="shared-report-storage-writing-your-own-store" href="/docs/devtools/profiler/storage#writing-your-own-store">Custom stores</a>, in Report storage
+- <a id="the-sink-the-whole-site-from-ephemeral-instances" href="/docs/devtools/profiler/storage#the-sink-the-whole-site-from-ephemeral-instances">Site sink</a>, in Report storage

@@ -1,6 +1,7 @@
-// The theme toggle cycles system → light → dark → system on the root's `data-theme` and keeps the
-// choice in localStorage. With View Transitions it flips inside one, marking the root
-// `data-ph-switching` until it ends; with reduced motion (or none) it flips at once.
+// The theme toggle flips light and dark on the root's `data-theme`. A choice that differs from the
+// device's color scheme is set and kept in localStorage; one that matches it clears both. With View
+// Transitions it flips inside one, marking the root `data-ph-switching` until it ends; with reduced
+// motion (or none) it flips at once.
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ThemeToggle from '../../src/site/components/ThemeToggle.svelte';
@@ -40,12 +41,34 @@ function no_transitions() {
 	Object.defineProperty(document, 'startViewTransition', { configurable: true, value: undefined });
 }
 
-function reduced_motion(on: boolean) {
+/** The device's media, for one test: reduced motion and the color scheme, which `change` flips. */
+function device({ reduce = true, dark = false } = {}) {
+	const listeners = new Set<() => void>();
+	const scheme = {
+		get matches() {
+			return dark;
+		},
+		addEventListener: (_: string, fn: () => void) => listeners.add(fn),
+		removeEventListener: (_: string, fn: () => void) => listeners.delete(fn)
+	} as unknown as MediaQueryList;
 	const real = window.matchMedia.bind(window);
 	vi.spyOn(window, 'matchMedia').mockImplementation((q: string) =>
-		q === '(prefers-reduced-motion: reduce)' ? ({ matches: on } as MediaQueryList) : real(q)
+		q === '(prefers-reduced-motion: reduce)'
+			? ({ matches: reduce } as MediaQueryList)
+			: q === '(prefers-color-scheme: dark)'
+				? scheme
+				: real(q)
 	);
+	return {
+		change(to_dark: boolean) {
+			dark = to_dark;
+			for (const fn of listeners) fn();
+		},
+		listening: () => listeners.size
+	};
 }
+
+const pressed = (button: HTMLButtonElement) => button.getAttribute('aria-pressed');
 
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
@@ -59,14 +82,57 @@ afterEach(() => {
 });
 
 describe('ThemeToggle', () => {
-	it('cycles system, light, dark, system and keeps the choice in localStorage', async () => {
+	it('flips to the theme the device does not use and keeps it, then back to the device and forgets it', async () => {
 		no_transitions();
+		device({ dark: false });
 		const t = toggle();
-		expect(theme()).toBe(null);
+		expect([theme(), pressed(t.button)]).toEqual([null, 'false']);
+		t.button.click();
+		flushSync();
+		expect([theme(), localStorage.getItem('og-theme'), pressed(t.button)]).toEqual([
+			'dark',
+			'dark',
+			'true'
+		]);
+		t.button.click();
+		flushSync();
+		expect([theme(), localStorage.getItem('og-theme'), pressed(t.button)]).toEqual([
+			null,
+			null,
+			'false'
+		]);
+		await t.done();
+	});
+
+	it('on a dark device, the first flip keeps light', async () => {
+		no_transitions();
+		device({ dark: true });
+		const t = toggle();
+		expect(pressed(t.button)).toBe('true');
 		t.button.click();
 		expect([theme(), localStorage.getItem('og-theme')]).toEqual(['light', 'light']);
+		await t.done();
+	});
+
+	it('follows the device once the choice is forgotten, and lets go of it when unmounted', async () => {
+		no_transitions();
+		const d = device({ dark: false });
+		const t = toggle();
+		d.change(true);
+		flushSync();
+		expect([theme(), pressed(t.button)]).toEqual([null, 'true']);
 		t.button.click();
-		expect([theme(), localStorage.getItem('og-theme')]).toEqual(['dark', 'dark']);
+		expect([theme(), localStorage.getItem('og-theme')]).toEqual(['light', 'light']);
+		await t.done();
+		expect(d.listening()).toBe(0);
+	});
+
+	it('starts from a theme set before it, as the head script does', async () => {
+		no_transitions();
+		device({ dark: false });
+		root.setAttribute('data-theme', 'dark');
+		const t = toggle();
+		expect(pressed(t.button)).toBe('true');
 		t.button.click();
 		expect([theme(), localStorage.getItem('og-theme')]).toEqual([null, null]);
 		await t.done();
@@ -74,10 +140,11 @@ describe('ThemeToggle', () => {
 
 	it('keeps the choice under its own key', async () => {
 		no_transitions();
+		device({ dark: false });
 		const t = toggle({ key: 'my-theme' });
 		t.button.click();
 		expect([localStorage.getItem('my-theme'), localStorage.getItem('og-theme')]).toEqual([
-			'light',
+			'dark',
 			null
 		]);
 		await t.done();
@@ -85,22 +152,23 @@ describe('ThemeToggle', () => {
 
 	it('still flips the theme when storage refuses', async () => {
 		no_transitions();
+		device({ dark: false });
 		vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
 			throw new DOMException('denied', 'SecurityError');
 		});
 		const t = toggle();
 		t.button.click();
-		expect(theme()).toBe('light');
+		expect(theme()).toBe('dark');
 		await t.done();
 	});
 
 	it('flips inside a View Transition and marks the root until it ends', async () => {
-		reduced_motion(false);
+		device({ reduce: false, dark: false });
 		const vt = transitions();
 		const t = toggle();
 		t.button.click();
 		expect(vt.calls.length).toBe(1);
-		expect(theme()).toBe('light');
+		expect(theme()).toBe('dark');
 		expect(root.hasAttribute('data-ph-switching')).toBe(true);
 		vt.end();
 		await settle();
@@ -113,13 +181,33 @@ describe('ThemeToggle', () => {
 	});
 
 	it('flips at once, with no View Transition, under reduced motion', async () => {
-		reduced_motion(true);
+		device({ reduce: true, dark: false });
 		const vt = transitions();
 		const t = toggle();
 		t.button.click();
 		expect(vt.calls.length).toBe(0);
-		expect(theme()).toBe('light');
+		expect(theme()).toBe('dark');
 		expect(root.hasAttribute('data-ph-switching')).toBe(false);
 		await t.done();
+	});
+});
+
+describe('ThemeToggle during a theme switch', () => {
+	it('drops the view-transition name an app gave an element while the root is switching', async () => {
+		const { done } = toggle();
+		const named = document.createElement('div');
+		named.style.viewTransitionName = 'app-hero';
+		document.body.append(named);
+		try {
+			expect(getComputedStyle(named).viewTransitionName).toBe('app-hero');
+			root.setAttribute('data-ph-switching', '');
+			expect(getComputedStyle(named).viewTransitionName).toBe('none');
+			root.removeAttribute('data-ph-switching');
+			expect(getComputedStyle(named).viewTransitionName).toBe('app-hero');
+		} finally {
+			named.remove();
+			root.removeAttribute('data-ph-switching');
+			await done();
+		}
 	});
 });

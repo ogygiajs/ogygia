@@ -356,6 +356,19 @@ it('a raw-text element read again at the start of the next chunk (its carry) lea
 	expect(foreign.foreign_open).toBe(false);
 });
 
+it('the walk keeps a form it saw after the form element closed, and lets it go at </form>, as the parser keeps its form pointer', () => {
+	const kept = (html: string): boolean => {
+		const open = new OpenElements();
+		for (const at = new MarkupCursor(html, open); at.next(););
+		return open.form;
+	};
+	expect(kept('<div>a</div>')).toBe(false);
+	expect(kept('<form><div>a')).toBe(true);
+	expect(kept('<div><form></div>b')).toBe(true);
+	expect(kept('<form>a</form>b')).toBe(false);
+	expect(kept('<template><form>a')).toBe(false);
+});
+
 /** Pages with svg and math in them, each closed by its own end tag: HTML raw-text elements whose
  *  text looks like tags, foreign style, title and script holding markup, CDATA, integration points
  *  and the HTML tags that break out of foreign content. */

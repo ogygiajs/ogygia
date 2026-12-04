@@ -7,6 +7,8 @@
 		.find((n) => n.kind === 'leaf');
 </script>
 
+<svelte:head><title>ogygia playground</title></svelte:head>
+
 <h1>ogygia playground</h1>
 <p>
 	Three corpora arranged into one nav: markdown <code>guides</code>, JSON <code>api</code>, and a
