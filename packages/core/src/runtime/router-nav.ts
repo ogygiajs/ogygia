@@ -1079,10 +1079,13 @@ function restorer_in(attempt: Life): boolean | Promise<boolean> {
 	if (page_hook('__og_restore') || !ready) return true;
 	return new Promise<boolean>((resolve) => {
 		const wait = attempt.child();
-		wait.defer(() => resolve(page_hook('__og_restore') !== undefined));
+		wait.defer(() => resolve(false));
 		wait.later(() => wait.close(), RESTORER_WAIT_MS);
 		ready.then(
-			() => wait.close(),
+			() => {
+				resolve(true);
+				wait.close();
+			},
 			() => wait.close()
 		);
 	});
