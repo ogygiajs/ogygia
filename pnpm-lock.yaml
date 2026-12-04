@@ -1695,6 +1695,9 @@ importers:
       '@ogygia/core':
         specifier: workspace:*
         version: link:../core
+      '@sveltejs/vite-plugin-svelte':
+        specifier: 'catalog:'
+        version: 7.2.0(svelte@5.57.3)(vite@8.3.5(@types/node@26.1.2)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0))
       '@typescript/native':
         specifier: catalog:tsgo
         version: typescript@7.0.2
