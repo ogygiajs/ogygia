@@ -30,7 +30,10 @@ function compiler_with(
 	const plugin = reads && {
 		module() {},
 		keys: (id: string) => reads[id] ?? null,
-		route: (id: string) => routed.has(id)
+		server: (id: string) => {
+			const k = reads[id];
+			return k === undefined ? null : k === 'unknown' || k.size > 0 || routed.has(id);
+		}
 	};
 	const profiler = {
 		prof: {

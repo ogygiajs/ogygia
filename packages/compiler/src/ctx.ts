@@ -1,6 +1,6 @@
 import { strip_bom } from './bom.ts';
 import { node_fs, type Fs } from './fs.ts';
-import { default_kit_dirs, route_reader, type KitDirs, type Routes } from './kit.ts';
+import { default_kit_dirs, route_reader, running_kit, type KitDirs, type Routes } from './kit.ts';
 import { islandVirtualId } from './ids.ts';
 import { parse_module, type AstNode } from './parse/oxc.ts';
 import type { ClientRealmFile, ServerRealm } from './link/caps.ts';
@@ -13,7 +13,7 @@ import type { ComponentCss } from './fouc-css.ts';
 export interface PageReadsSink {
 	module(id: string, code: string): void | Promise<void>;
 	keys(id: string): ReadonlySet<string> | 'unknown' | null;
-	route(id: string): boolean;
+	server(id: string): boolean | null;
 }
 
 /** A plugin's reader of the prescan (`b.prescan`): the modules it asked for, as the prescan reads
@@ -73,6 +73,9 @@ export interface CompileCtxInit {
 	/** Kit's resolved `version.name`, as the plugin read it off Kit's own plugin (vite/kit-dirs.ts
 	 *  `kit_identity`); `null` (the default) when it read none. */
 	kit_version?: string | null;
+	/** The folder of the Kit that runs `sveltekit()` (kit.ts `running_kit`), `null` when none runs;
+	 *  absent: worked out from `root` and `resolve_alias`. */
+	kit?: string | null;
 	libDir: string;
 	/** A plugin asked for the build's measurement data (`b.measure()`: the profiler) — embedded maps,
 	 *  per-island detail. */
@@ -172,6 +175,9 @@ export class CompileCtx {
 	readonly app_dir: string;
 	/** Kit's resolved `version.name`, `null` when it was not read. */
 	readonly kit_version: string | null;
+	/** The folder of the Kit that runs `sveltekit()`, `null` when none runs: Kit's paths, its major
+	 *  and its public env are read from it. */
+	readonly kit: string | null;
 	readonly libDir: string;
 	readonly pkg_scan: PackageScan[];
 	readonly page_importers: readonly string[];
@@ -238,6 +244,7 @@ export class CompileCtx {
 		this.base = init.base;
 		this.app_dir = init.app_dir;
 		this.kit_version = init.kit_version ?? null;
+		this.kit = init.kit !== undefined ? init.kit : running_kit(init.root, init.resolve_alias);
 		this.libDir = init.libDir;
 		this.pkg_scan = init.pkg_scan ?? [];
 		this.page_importers = init.page_importers ?? [];

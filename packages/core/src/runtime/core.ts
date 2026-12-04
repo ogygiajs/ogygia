@@ -62,7 +62,8 @@ import {
 	type VerifiedHtml
 } from './html-sink.ts';
 import { mark_region_changed, region_changed, watch_region } from './drift-watch.ts';
-import { runtime_session } from './session.ts';
+import { runtime_session, type PageVisit } from './session.ts';
+import { HoleRetries, type PageRetries } from './hole-retries.ts';
 import {
 	capability_expired,
 	is_allowed_region_endpoint,
@@ -226,6 +227,10 @@ const hydrate_core = plainFlights({
 			.then((m) => (loaded_core = linked(m))),
 	retry: download
 });
+
+function retries_of(visit: PageVisit): PageRetries {
+	return (visit.retries ??= new HoleRetries(region_fetch, visit.scope));
+}
 
 function absorb_page_facts_now(): void {
 	const visit = runtime_session.visit;
@@ -542,6 +547,7 @@ class OgygiaRegion extends HTMLElement {
 	}
 	#fire_server = () => this.#box.post((turn) => this.#server(turn));
 	#fire_prefetch = () => this.#box.post(() => this.#prefetch_html());
+	#sends_nothing = () => runtime_session.visit.retries?.left(this);
 
 	absorbKeptProps(next: Element): void {
 		if (!this.#app?.set_props || !loaded_core) return;
@@ -806,13 +812,15 @@ class OgygiaRegion extends HTMLElement {
 			visible:
 				HAS & F_VISIBLE
 					? (fire: () => void, margin?: string) => {
-							if (this.#hole_armed()) on_visible(this, fire, margin, this.#hole);
+							if (this.#hole_armed())
+								on_visible(this, fire, margin, this.#hole, this.#sends_nothing);
 						}
 					: null,
 			media:
 				HAS & F_MEDIA
 					? (when: string, fire: () => void) =>
-							is_media_query(when) && (!this.#hole_armed() || on_media(when, fire, this.#hole))
+							is_media_query(when) &&
+							(!this.#hole_armed() || on_media(when, fire, this.#hole, this.#sends_nothing))
 					: null,
 			fetch_revalidate: () => this.#box.post((turn) => this.#fetch_html(turn, true)),
 			wake_children: () => this.#wake_waiting_regions()
@@ -822,6 +830,7 @@ class OgygiaRegion extends HTMLElement {
 	#arm(when: string, fire: () => unknown, visible_margin?: string) {
 		const owner: Leaves = fire === this.#fire_hydrate ? this.#wake : this.#hole;
 		if (fire === this.#fire_hydrate && when !== 'interaction') this.#catch_early_input(fire);
+		const unseen = fire === this.#fire_server ? this.#sends_nothing : undefined;
 		if (DEVTOOLS || regionWoke) {
 			const raw = fire;
 			fire = () => {
@@ -851,9 +860,10 @@ class OgygiaRegion extends HTMLElement {
 			WAKE,
 			{
 				idle: HAS & F_IDLE ? (f) => on_idle(f, owner) : null,
-				visible: HAS & F_VISIBLE ? () => on_visible(this, start, visible_margin, owner) : null,
+				visible:
+					HAS & F_VISIBLE ? () => on_visible(this, start, visible_margin, owner, unseen) : null,
 				load: start,
-				media: HAS & F_MEDIA ? (value) => on_media(value, start, owner) : null,
+				media: HAS & F_MEDIA ? (value) => on_media(value, start, owner, unseen) : null,
 				interaction: (f) => {
 					if (HAS & F_FRAMES && owner === this.#hole) {
 						arm_on_demand(
@@ -864,6 +874,7 @@ class OgygiaRegion extends HTMLElement {
 							},
 							owner.visit()
 						);
+						unseen?.();
 					} else this.#on_interaction(f);
 				}
 			},
@@ -1118,6 +1129,7 @@ class OgygiaRegion extends HTMLElement {
 		const s = this.#hole.now;
 		const before = s.kind === 'armed' || s.kind === 'retrying' ? s : { attempts: 0, denied: 0 };
 		const { attempts, denied } = before;
+		if (attempts === 0 && !revalidate) retries_of(runtime_session.visit).tried();
 		this.#hole.go('fetching', { attempts, denied, revalidate });
 		const mine = this.#hole.epoch;
 		try {
@@ -1133,6 +1145,7 @@ class OgygiaRegion extends HTMLElement {
 			if (this.#hole.epoch !== mine) return;
 			return this.#fetch_failed(turn, err, endpoint, revalidate, attempts + 1, denied);
 		}
+		runtime_session.visit.retries?.answered(this);
 		if (this.#hole.epoch === mine) this.#hole.go('idle');
 	}
 
@@ -1171,6 +1184,65 @@ class OgygiaRegion extends HTMLElement {
 			: next_try(!refused && no_response(err), other_build ? denied : attempts, rule);
 		const offline = next === WAIT_ONLINE;
 		const final = next === GIVE_UP;
+		const retries = retries_of(runtime_session.visit);
+		const shared = next >= 0 && !other_build && this.#answer.kind === 'none';
+		this.#region.move('scheduled', 'connected', this.#region.data);
+		if (!shared) {
+			retries.failed(this);
+			this.#said_failed(err, endpoint, attempts, final, deny, other_build);
+			if (final) return this.#gave_up(revalidate);
+			if (this.#answer.kind !== 'none') {
+				this.#hole.go('idle');
+				return;
+			}
+		}
+		let go = true;
+		if (offline) {
+			this.#hole.go('offline', { revalidate });
+			const waiting = this.#hole.visit();
+			$await(
+				turn.wait(
+					waiting.task(
+						() => new Promise<void>((resolve) => waiting.listen(window, 'online', () => resolve()))
+					)
+				)
+			);
+		} else {
+			this.#hole.go('retrying', { attempts, denied, revalidate });
+			const retrying = this.#hole.visit();
+			go = $await(
+				turn.wait(
+					retrying.task((signal) => {
+						if (!shared) return new Promise<boolean>((go) => retrying.later(go, next, true));
+						const later = err instanceof RegionAnswerLater ? err.wait_ms : null;
+						const asked =
+							later === null ? 0 : Math.min(later, backoffAfter(region_rate_limited, attempts));
+						return retries.wait(this, !revalidate && joins_batch(endpoint), asked, signal);
+					})
+				)
+			);
+			if (shared) this.#said_failed(err, endpoint, attempts, !go, deny, other_build);
+		}
+		if (!go) return this.#gave_up(revalidate);
+		if (revalidate) return this.#fetch_html(turn, true);
+		return this.#connect(turn);
+	}
+
+	#gave_up(revalidate: boolean): void {
+		this.#hole.go('failed');
+		if (HAS & F_LAKES)
+			lakes.after_fetch_exhausted(this, { revalidate }, () => this.#wake_waiting_regions());
+	}
+
+	#said_failed(
+		err: unknown,
+		endpoint: string,
+		attempts: number,
+		final: boolean,
+		deny: string | undefined,
+		other_build: boolean
+	): void {
+		const refused = err instanceof RegionAnswerRefused;
 		if (final || (import.meta.env.DEV && !other_build)) {
 			if (deny !== undefined) {
 				warn('region_answer_denied', { endpoint, deny });
@@ -1228,42 +1300,6 @@ class OgygiaRegion extends HTMLElement {
 				attempt: attempts,
 				final
 			});
-		this.#region.move('scheduled', 'connected', this.#region.data);
-		if (!final) {
-			if (this.#answer.kind !== 'none') {
-				this.#hole.go('idle');
-				return;
-			}
-			if (offline) {
-				this.#hole.go('offline', { revalidate });
-				const waiting = this.#hole.visit();
-				$await(
-					turn.wait(
-						waiting.task(
-							() =>
-								new Promise<void>((resolve) => waiting.listen(window, 'online', () => resolve()))
-						)
-					)
-				);
-				if (revalidate) return this.#fetch_html(turn, true);
-				return this.#connect(turn);
-			}
-			this.#hole.go('retrying', { attempts, denied, revalidate });
-			const retrying = this.#hole.visit();
-			const later = err instanceof RegionAnswerLater ? err.wait_ms : null;
-			const wait =
-				later !== null ? Math.min(later, backoffAfter(region_rate_limited, attempts)) : next;
-			$await(
-				turn.wait(
-					retrying.task(() => new Promise<void>((resolve) => retrying.later(resolve, wait)))
-				)
-			);
-			if (revalidate) return this.#fetch_html(turn, true);
-			return this.#connect(turn);
-		}
-		this.#hole.go('failed');
-		if (HAS & F_LAKES)
-			lakes.after_fetch_exhausted(this, { revalidate }, () => this.#wake_waiting_regions());
 	}
 
 	#wake_waiting_regions() {
@@ -1521,6 +1557,7 @@ class OgygiaRegion extends HTMLElement {
 		if (live !== null && live.kind !== 'idle') live.go('idle');
 		const hole = this.#hole_run;
 		if (hole !== null && hole.kind !== 'idle') hole.go('idle');
+		this.#sends_nothing();
 		if (this.#wake.kind !== 'cold') this.#wake.go('cold');
 		const paint = this.#paint_run;
 		if (paint !== null && paint.kind !== 'idle') paint.go('idle');

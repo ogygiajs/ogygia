@@ -141,7 +141,7 @@ const DIRECT_FS: Record<string, { calls: number; why: string }> = {
 	'fs.ts': { calls: 3, why: 'the seam itself: the node file system' },
 	'build-cache.ts': { calls: 5, why: "the build cache's own directory, written and read back" },
 	'kit.ts': {
-		calls: 11,
+		calls: 8,
 		why: "Kit's package files, the app's hooks, the keepalive route and stale dirs it writes"
 	},
 	'virtual/core.ts': { calls: 2, why: "ogygia's own package.json (the dev runtime's location)" },

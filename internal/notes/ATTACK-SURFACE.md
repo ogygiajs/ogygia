@@ -21,13 +21,13 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/core/src/hooks.ts` | `router_fetched` | `headers.get('x-ogygia-spa')` | 1 |
 | `packages/core/src/plugin/request-scope.ts` | `body_unread` | `headers.get('etag')` | 1 |
 | `packages/core/src/plugin/request-scope.ts` | `body_unread` | `headers.get('if-none-match')` | 1 |
-| `packages/core/src/runtime/core.ts` | `#fetch_html` | `searchParams('id')` | 1 |
+| `packages/core/src/runtime/core.ts` | `#gave_up` | `searchParams('id')` | 1 |
 | `packages/core/src/runtime/form-continuity.ts` | `region_kind` | `searchParams('id')` | 1 |
-| `packages/core/src/runtime/hole-fetch.ts` | `read_hole` | `headers.get('x-ogygia-capability')` | 1 |
-| `packages/core/src/runtime/region-endpoint-url.ts` | `capability_expired` | `searchParams('exp')` | 1 |
+| `packages/core/src/runtime/hole-fetch.ts` | `renew_hole` | `headers.get('x-ogygia-capability')` | 1 |
 | `packages/core/src/runtime/region-endpoint-url.ts` | `deny_of` | `headers.get('x-ogygia-deny')` | 1 |
 | `packages/core/src/runtime/region-endpoint-url.ts` | `deny_of` | `headers.get('x-ogygia-key')` | 1 |
 | `packages/core/src/runtime/region-endpoint-url.ts` | `deny_of` | `searchParams('k')` | 1 |
+| `packages/core/src/runtime/region-endpoint-url.ts` | `exp_of` | `searchParams('exp')` | 1 |
 | `packages/core/src/runtime/region-endpoint-url.ts` | `retry_after_ms` | `headers.get('retry-after')` | 1 |
 | `packages/core/src/runtime/router-nav.ts` | `run_page_fetch` | `headers.get('cache-control')` | 1 |
 | `packages/core/src/runtime/router-nav.ts` | `run_page_fetch` | `headers.get('content-disposition')` | 1 |
@@ -156,7 +156,7 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/compiler/src/build-cache.ts` | `get` | `JSON.parse` | 1 |
 | `packages/compiler/src/fouc-css.ts` | `foucRelFromId` | `decodeURIComponent` | 1 |
 | `packages/compiler/src/kit-patches.ts` | `package_name` | `JSON.parse` | 1 |
-| `packages/compiler/src/kit.ts` | `kit_major` | `JSON.parse` | 1 |
+| `packages/compiler/src/kit.ts` | `kit_package` | `JSON.parse` | 1 |
 | `packages/compiler/src/link/emit-gate.ts` | `parse_server_handoff` | `JSON.parse` | 1 |
 | `packages/compiler/src/link/external-kit.ts` | `#manifest` | `JSON.parse` | 1 |
 | `packages/compiler/src/link/island-deps.ts` | `HANDLER_RE` | `JSON.parse` | 2 |

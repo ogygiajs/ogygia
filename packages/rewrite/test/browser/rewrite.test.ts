@@ -1,7 +1,9 @@
 import { afterEach, expect, test } from 'vitest';
 import type { RequestEvent } from '@sveltejs/kit';
 import { rewrite } from '../../src/index.ts';
-import { rewrite_pass, step_of } from '../../src/pass.ts';
+import { RESTORE_CALL_FULL, rewrite_pass, step_of } from '../../src/pass.ts';
+
+const SHORT_CALL_RE = /__og_restore\(document,1,\d+\)<\/script>$/;
 import { fake_scoped } from '../fixtures/fake-scoped-render.ts';
 import type { ElementRewrite } from '../../src/types.ts';
 
@@ -113,6 +115,108 @@ test('check(): a render that changes Svelte’s children is named in mismatches'
 	);
 	expect(r.mismatches).toHaveLength(1);
 	expect(r.mismatches[0]).toContain('ok');
+});
+
+/** Each chunk through one document pass, then written into a frame's parser one at a time (scripts
+ *  run where the parser is, as in a streamed page); `raw` chunks skip the pass. The frame's hosts. */
+async function streamed(chunks: readonly (string | { raw: string })[]): Promise<{
+	cards: HTMLElement[];
+	calls: string[];
+	frame: HTMLIFrameElement;
+}> {
+	const request = new Request('http://x/');
+	const pass = rewrite_pass(
+		[step_of(scoped)],
+		{ request, url: new URL(request.url) } as RequestEvent,
+		{ dev: false }
+	);
+	const flags = { csr: false, answer: false, head: false, body: false, done: false };
+	const frame = document.createElement('iframe');
+	document.body.append(frame);
+	const doc = frame.contentDocument!;
+	doc.open();
+	const calls: string[] = [];
+	let first = true;
+	for (const c of chunks) {
+		if (typeof c !== 'string') {
+			// oxlint-disable-next-line typescript/no-deprecated -- the one way to hand a parser a streamed page chunk by chunk, scripts run where it stands
+			doc.write(c.raw);
+			continue;
+		}
+		const out = await pass.document(c, { ...flags, head: first });
+		first = false;
+		if (SHORT_CALL_RE.test(out.html)) calls.push('short');
+		else if (out.html.endsWith(RESTORE_CALL_FULL)) calls.push('full');
+		// oxlint-disable-next-line typescript/no-deprecated -- the one way to hand a parser a streamed page chunk by chunk, scripts run where it stands
+		doc.write(out.html);
+	}
+	doc.close();
+	return { cards: Array.from(doc.querySelectorAll<HTMLElement>('demo-card')), calls, frame };
+}
+
+test('a later chunk’s host is restored when a script appended a node to the end of <body> while the parser was still inside a wrapper', async () => {
+	const { cards, frame } = await streamed([
+		'<html><head></head><body><div id="app">',
+		{ raw: `<script>document.body.appendChild(document.createElement('aside'))</script>` },
+		island('<demo-card> one </demo-card>'),
+		island('<demo-card> two </demo-card>'),
+		'</div></body></html>'
+	]);
+	try {
+		expect(cards.map((c) => c.innerHTML)).toEqual([' one ', ' two ']);
+		for (const c of cards) expect(c.shadowRoot?.querySelector('b')?.textContent).toBe('Card title');
+		expect(frame.contentDocument!.querySelector('[og-h]')).toBeNull();
+	} finally {
+		frame.remove();
+	}
+});
+
+test('a later chunk’s host a script moved before the last restore is still restored', async () => {
+	const { cards, frame } = await streamed([
+		'<html><head></head><body><div id="top"></div><div id="app">',
+		island('<demo-card> one </demo-card>'),
+		`${island('<demo-card> two </demo-card>')}<script>document.getElementById("top").append(document.currentScript.previousElementSibling)</script>`,
+		'</div></body></html>'
+	]);
+	try {
+		expect(cards.map((c) => c.innerHTML).sort()).toEqual([' one ', ' two ']);
+		expect(frame.contentDocument!.querySelector('[og-h]')).toBeNull();
+	} finally {
+		frame.remove();
+	}
+});
+
+test('a later chunk’s host the parser fosters out of a table, through an element between them, is restored', async () => {
+	for (const between of ['div', 'b']) {
+		const { cards, frame } = await streamed([
+			'<html><head></head><body><table><tbody><tr><td>',
+			island('<demo-card> one </demo-card>'),
+			'</td></tr>',
+			`<${between}>${island('<demo-card> two </demo-card>')}</${between}>`,
+			'</tbody></table></body></html>'
+		]);
+		try {
+			expect(cards.map((c) => c.innerHTML).sort(), between).toEqual([' one ', ' two ']);
+			expect(frame.contentDocument!.querySelector('[og-h]'), between).toBeNull();
+		} finally {
+			frame.remove();
+		}
+	}
+});
+
+test('a later chunk’s host after an implied tbody closed by </tbody> is restored', async () => {
+	const { cards, frame } = await streamed([
+		'<html><head></head><body><table><tr><td>',
+		island('<demo-card> one </demo-card>'),
+		`</tbody><div>${island('<demo-card> two </demo-card>')}</div>`,
+		'</table></body></html>'
+	]);
+	try {
+		expect(cards.map((c) => c.innerHTML).sort()).toEqual([' one ', ' two ']);
+		expect(frame.contentDocument!.querySelector('[og-h]')).toBeNull();
+	} finally {
+		frame.remove();
+	}
 });
 
 test('chunk by chunk: the first chunk’s restorer and each later chunk’s call restore exactly their hosts, sheets found inline', async () => {

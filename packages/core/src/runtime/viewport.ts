@@ -190,10 +190,16 @@ export function watch_viewport(el: Element, root_margin: string, heard: Heard): 
 	return t.watch(el, heard);
 }
 
-/** Watch until the FIRST time `el` is on screen, then fire once and stop. */
-export function once_on_screen(el: Element, root_margin: string, fire: () => void): () => void {
+/** Watch until the FIRST time `el` is on screen, then fire once and stop. `unseen` hears each time
+ *  it is known to be off screen before that. */
+export function once_on_screen(
+	el: Element,
+	root_margin: string,
+	fire: () => void,
+	unseen?: () => void
+): () => void {
 	const stop = watch_viewport(el, root_margin, (on) => {
-		if (!on) return;
+		if (!on) return unseen?.();
 		stop();
 		fire();
 	});

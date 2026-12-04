@@ -369,6 +369,54 @@
 			"name": "a re-minted hole with no answer refetches after a refusal, after a server error, and after the network came back"
 		},
 		{
+			"step": "hole: retrying -> failed",
+			"reason": "the page's retries give up holes that wait only while the region endpoint keeps failing; no sweep seed keeps a page's region endpoint down past its tries",
+			"test": "packages/core/test/browser/hole-retry-budget.test.ts",
+			"name": "ten regions that each ask alone, failing at once, send at most twelve requests"
+		},
+		{
+			"step": "frame-part: promised -> failed",
+			"reason": "a batch the server answers with a 5xx or a 429: no sweep seed fails a whole batch POST",
+			"test": "packages/core/test/browser/hole-retry-budget.test.ts",
+			"name": "ten regions whose batch got one 503 all fill on the retry, as one batch"
+		},
+		{
+			"step": "page-retry: calm -> waiting",
+			"reason": "a page's shared retries move only when its holes' requests fail; the simulation of the retries drives every step in every order",
+			"test": "packages/core/test/sim/page-retries.test.ts",
+			"name": "every hole ends filled, given up or gone, within its tries, and a blip fills every hole"
+		},
+		{
+			"step": "page-retry: waiting -> waiting",
+			"reason": "a hole the server rate-limited joining a page's wait: the simulation of the retries drives it",
+			"test": "packages/core/test/sim/page-retries.test.ts",
+			"name": "every hole ends filled, given up or gone, within its tries, and a blip fills every hole"
+		},
+		{
+			"step": "page-retry: waiting -> trying",
+			"reason": "a page's shared retries move only when its holes' requests fail; the simulation of the retries drives every step in every order",
+			"test": "packages/core/test/sim/page-retries.test.ts",
+			"name": "every hole ends filled, given up or gone, within its tries, and a blip fills every hole"
+		},
+		{
+			"step": "page-retry: waiting -> calm",
+			"reason": "a page's wait with no hole left in it, or a try its budget refuses: the simulation of the retries drives it",
+			"test": "packages/core/test/sim/page-retries.test.ts",
+			"name": "every hole ends filled, given up or gone, within its tries, and a blip fills every hole"
+		},
+		{
+			"step": "page-retry: trying -> waiting",
+			"reason": "a page's try that failed or took longer than the server may: the simulation of the retries drives it",
+			"test": "packages/core/test/sim/page-retries.test.ts",
+			"name": "every hole ends filled, given up or gone, within its tries, and a blip fills every hole"
+		},
+		{
+			"step": "page-retry: trying -> calm",
+			"reason": "a page's try answered, or failed with its tries spent: the simulation of the retries drives it",
+			"test": "packages/core/test/sim/page-retries.test.ts",
+			"name": "every hole ends filled, given up or gone, within its tries, and a blip fills every hole"
+		},
+		{
 			"step": "hole: offline -> idle",
 			"reason": "an answer written at a hole's address while it waits for the network: offline, no other writer reaches the tab",
 			"test": "packages/core/test/browser/hole-offline.test.ts",

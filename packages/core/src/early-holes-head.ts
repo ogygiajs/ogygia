@@ -4,7 +4,7 @@
  * the global, never loads `script()`.
  */
 import { get_request_event } from '#region-server';
-import { group_batches } from './batches.ts';
+import { CLOCK_SKEW_SEC, group_batches } from './batches.ts';
 import { early_holes } from './context.ts';
 import { EARLY_HOLES_ID, EARLY_HOLES_KEY, start_early_holes } from './early-holes.ts';
 import { script } from './script.ts';
@@ -26,7 +26,12 @@ export function take_early_holes(request?: Request): string[] {
 }
 
 /** The early start's script tag, the same bytes on every page (its CSP hash is computed from it). */
-export const EARLY_HOLES_TAG: string = script(start_early_holes, EARLY_HOLES_ID, EARLY_HOLES_KEY);
+export const EARLY_HOLES_TAG: string = script(
+	start_early_holes,
+	EARLY_HOLES_ID,
+	EARLY_HOLES_KEY,
+	CLOCK_SKEW_SEC
+);
 
 /** The head's early start for `endpoints` (the request's `load` holes): the data block, grouped by
  *  the one batch rule (./batches.ts: its batches, then the holes that go alone), then the script

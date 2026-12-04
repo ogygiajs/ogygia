@@ -127,6 +127,8 @@ It looks one level deep: an object holding a `STALE` is not seen, so build objec
 
 A closed scope lets go of anything given to it at once: a cleanup runs, an observer disconnects, a listener or timer is never set, a task is `STALE` without running. So code that runs after its owner ended cannot leave anything behind. A scope is `Disposable`: `using s = scope()` closes it at the end of the block, and `await using` also waits for async disposals (a plain `close()` reports one that fails: [machine_dispose_failed](https://ogygiajs.dev/e/machine_dispose_failed)). Timers never keep a server process alive: their owner does.
 
+A parent closed from inside one of its children's cleanups waits for that child's close to finish: it reads `closed` at once, but its signal aborts and its own cleanups run only once the child is done. Code that checks `signal.aborted` sees it open in that window.
+
 ## Flights
 
 Keyed async work that callers share: one flight per key at a time, its answer kept as long as you say, and never a failure.
@@ -381,6 +383,21 @@ const done = await thaws.put(evict); // true once applied, false once given up (
 - **Done means applied.** The receiver applies the work first and records its id after. A failed apply answers an error and is tried again; a second copy of an applied one is dropped.
 - **A policy is data.** `policy({ attempts, backoff, jitter, deadline })` is checked where it is written and frozen. `backoff` is a list of waits (the last repeats) or one number that doubles. Name each one for what it protects, so its numbers live in one place.
 - **`backoffAfter(policy, n, random?)`** is the wait before try `n + 1` once try `n` failed, for code that runs its own tries by a policy: `0` up to the timer limit, spread by `jitter` (`random` is 0 to 1, default `Math.random()`).
+- **A retry budget caps the retries of many senders together.** `policy({ ..., budget: { share, floor } })` names the numbers; `retryBudget(policy)` is the count, made once by the owner the senders share (a page, a client). Each first try calls `tried()`; each retry asks `retry()`, which spends one while the senders have retried fewer than the larger of `floor` and `share` of their first tries. When many fail at once (an outage), they retry a little, not each as much as one alone would; one failing alone keeps `floor` retries. `retry()` returns the retry it spent (or `false`); one that got its answer, or was never sent, is handed to `answered(spent)`: it is not spent (once: telling it again changes nothing), since the budget caps the retries sent to a peer that keeps failing. With a `window` (ms), first tries and retries older than it are forgotten, so an outage that spent the budget leaves a sender failing alone later with its `floor` again. The policy stays plain and frozen: the count is never written onto it.
+
+```ts
+const region = policy({
+	attempts: 3,
+	backoff: [500, 1000],
+	jitter: 0.5,
+	budget: { share: 0.2, floor: 2, window: 60_000 }
+});
+const retries = retryBudget(region); // one per page
+retries.tried(); // each first request
+const spent = retries.retry(); // each failure: one more only while the page's budget lasts
+if (!spent) giveUp();
+else retries.answered(spent); // that retry got its answer: it is not spent
+```
 
 ## Messages
 
