@@ -1,8 +1,9 @@
 // SIMULATION of a page's shared hole retries (src/runtime/hole-retries.ts, #2371). Holes of one page
 // ask at once; each request fails or answers as its input says, whenever the scheduler picks (a slow
 // answer, one landing while the page's next try is due, one after a hole left), or not within the
-// time the server may take for one region (`stream`), when it fails; holes leave, the page ends,
-// time passes, in every order. In every run:
+// time the server may take for one region (`stream`), when it fails, just after the page stopped
+// waiting for it; holes leave, are scrolled away (the page's try sends nothing until they are seen
+// again), the page ends, time passes, in every order. In every run:
 // - no hole asks more often than the policy's tries;
 // - every hole ends filled, given up or gone: none is left waiting, no timer is left behind;
 // - a blip (at most two failed requests, or the server down for the first asks only, however slow
@@ -22,13 +23,21 @@ const rule = policy({
 	budget: { share: 0.2, floor: 2, window: 60_000 }
 });
 
-type Step = { kind: 'leave'; hole: number } | { kind: 'end' } | { kind: 'wait' };
+type Step = { kind: 'leave' | 'away' | 'back'; hole: number } | { kind: 'end' } | { kind: 'wait' };
 
 const step: fc.Arbitrary<Step> = fc.oneof(
 	{ weight: 3, arbitrary: fc.record({ kind: fc.constant('wait' as const) }) },
 	{
 		weight: 2,
 		arbitrary: fc.record({ kind: fc.constant('leave' as const), hole: fc.nat({ max: 4 }) })
+	},
+	{
+		weight: 2,
+		arbitrary: fc.record({ kind: fc.constant('away' as const), hole: fc.nat({ max: 4 }) })
+	},
+	{
+		weight: 1,
+		arbitrary: fc.record({ kind: fc.constant('back' as const), hole: fc.nat({ max: 4 }) })
 	},
 	{ weight: 1, arbitrary: fc.record({ kind: fc.constant('end' as const) }) }
 );
@@ -38,6 +47,8 @@ type Hole = {
 	readonly together: boolean;
 	readonly at_least: number;
 	readonly stop: AbortController;
+	away: boolean;
+	seen: () => void;
 	asks: number;
 	state: 'asking' | 'waiting' | 'filled' | 'failed' | 'gone';
 };
@@ -70,6 +81,8 @@ describe("a page's hole retries, simulated", () => {
 					together: s.together,
 					at_least: s.at_least,
 					stop: new AbortController(),
+					away: false,
+					seen: () => {},
 					asks: 0,
 					state: 'asking'
 				}));
@@ -96,7 +109,7 @@ describe("a page's hole retries, simulated", () => {
 								timer = setTimeout(() => {
 									late++;
 									resolve(false);
-								}, stream.deadline - 1);
+								}, stream.deadline + 1);
 							})
 						]);
 						if (!ok) failed++;
@@ -113,6 +126,14 @@ describe("a page's hole retries, simulated", () => {
 						const go = await retries.wait(h.key, h.together, h.at_least, h.stop.signal);
 						if (h.stop.signal.aborted) return void (h.state = 'gone');
 						if (!go) return void (h.state = 'failed');
+						if (h.away) {
+							retries.left(h.key);
+							await new Promise<void>((seen) => {
+								h.seen = seen;
+								h.stop.signal.addEventListener('abort', () => seen(), { once: true });
+							});
+							if (h.stop.signal.aborted) return void (h.state = 'gone');
+						}
 					}
 				}
 
@@ -140,8 +161,12 @@ describe("a page's hole retries, simulated", () => {
 				);
 
 				for (const [i, h] of holes.entries()) void sim.track(`hole ${i}`, ask(h, i));
-				await sim.play(
-					steps.map((s) => {
+				const seen = (h: Hole) => {
+					h.away = false;
+					h.seen();
+				};
+				await sim.play([
+					...steps.map((s) => {
 						if (s.kind === 'wait')
 							return ['60 ms pass', () => new Promise<void>((r) => setTimeout(r, 60))] as const;
 						if (s.kind === 'end')
@@ -152,12 +177,20 @@ describe("a page's hole retries, simulated", () => {
 									page.close();
 								}
 							] as const;
+						const h = holes[s.hole % holes.length];
+						if (s.kind === 'away')
+							return [`hole ${s.hole} is scrolled away`, () => void (h.away = true)] as const;
+						if (s.kind === 'back') return [`hole ${s.hole} is seen again`, () => seen(h)] as const;
 						return [
 							`hole ${s.hole} leaves`,
-							() => holes[s.hole % holes.length].stop.abort()
+							() => {
+								h.stop.abort();
+								retries.left(h.key);
+							}
 						] as const;
-					})
-				);
+					}),
+					['every hole is seen', () => holes.forEach(seen)] as const
+				]);
 			},
 			{ runs: PRIMITIVE_RUNS }
 		);

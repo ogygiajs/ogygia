@@ -122,6 +122,50 @@ describe('the retries of a page', () => {
 		expect(new Set(at).size).toBeGreaterThan(1);
 	});
 
+	it('lets the waiting holes that ride a batch go at one moment once the page hears back, as one batch', async () => {
+		const { retries } = page(policy({ ...rule, backoff: [500, 1000], jitter: 0.5 }));
+		const first = waiting(retries, false);
+		await pass(500);
+		expect(first.said).toEqual([true]);
+		const batch = Array.from({ length: 4 }, () => waiting(retries, true));
+		retries.answered(first.hole);
+		await pass(250);
+		const at = batch.flatMap((h) => h.at);
+		expect(at).toHaveLength(4);
+		expect(new Set(at).size).toBe(1);
+	});
+
+	it("hands the page's try back when the hole it went to sends nothing, and tries the next hole at once, unspent", async () => {
+		const { retries } = page();
+		const [a, b, c] = [waiting(retries, false), waiting(retries, false), waiting(retries, false)];
+		await pass(20);
+		expect(a.said).toEqual([true]);
+		retries.left(a.hole);
+		await pass(0);
+		expect(b.said).toEqual([true]);
+		retries.left(b.hole);
+		await pass(0);
+		expect(c.said, 'a budget of two tries, none of them spent').toEqual([true]);
+		retries.left(c.hole);
+		await pass(stream.deadline);
+		const d = waiting(retries, false);
+		await pass(20);
+		expect(d.said, 'the page is calm again, its tries all there').toEqual([true]);
+	});
+
+	it("counts the page's try as failed when one of its holes sent and failed, though the others sent nothing", async () => {
+		const { retries } = page();
+		const [a, b, after] = [waiting(retries, true), waiting(retries, true), waiting(retries, false)];
+		await pass(20);
+		expect([a.said, b.said]).toEqual([[true], [true]]);
+		retries.failed(a.hole);
+		retries.left(b.hole);
+		await pass(59);
+		expect(after.said).toEqual([]);
+		await pass(1);
+		expect(after.said).toEqual([true]);
+	});
+
 	it('waits at least what the server asked', async () => {
 		const { retries } = page();
 		const hole = waiting(retries, true, 80);
