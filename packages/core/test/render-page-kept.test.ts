@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { rows } from '@ogygia/machine/testing';
 import * as devalue from 'devalue';
 import { with_request_store } from '@sveltejs/kit/internal/server';
+import type { Handle } from '@sveltejs/kit';
 
 vi.mock('ogygia:server/sign', () => import('../src/server/hmac.ts'));
 vi.mock('ogygia:server/route-config', () => ({ route_config: {} }));
@@ -381,12 +382,12 @@ describe("a page's holes reuse the facts its render recorded", () => {
 		expect(lookups).toHaveLength(0);
 	});
 
-	it('the facts are kept a short while: a hole 31 s later looks its page up', async () => {
+	it('the facts are kept a short while: a hole 6 s later looks its page up', async () => {
 		vi.useFakeTimers({
 			toFake: ['performance', 'Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval']
 		});
 		const [first] = await page_view(ALICE);
-		vi.advanceTimersByTime(31_000);
+		vi.advanceTimersByTime(6_000);
 		expect(await hole(first, ALICE)).toContain('<p>alice</p>');
 		expect(lookups).toHaveLength(1);
 	});
@@ -519,7 +520,7 @@ describe('B1: the address names every personal header and the data as devalue wr
 			const [bob_hole] = await page_view(bob, [[PROFILE, 0]], [], PAGE, {
 				profile: new Map([['name', 'bob']])
 			});
-			vi.advanceTimersByTime(31_000);
+			vi.advanceTimersByTime(6_000);
 			await page_view(alice, [[PROFILE, 0]], [], PAGE, {
 				profile: new Map([['name', 'alice']])
 			});
@@ -751,7 +752,7 @@ describe('B1 (r2): a hole renders the same page.data on a hit as on a miss', () 
 			tags: ['from-universal-load']
 		});
 		const first = await hole(dump, ALICE, `${ORIGIN}/universal`);
-		vi.advanceTimersByTime(31_000);
+		vi.advanceTimersByTime(6_000);
 		const later = await hole(dump, ALICE, `${ORIGIN}/universal`);
 		expect(given(first)).toBe(given(later));
 		expect(given(later)).toBe(devalue.stringify({ who: 'alice' }));
@@ -763,7 +764,7 @@ describe('B1 (r2): a hole renders the same page.data on a hit as on a miss', () 
 		const [dump] = await page_view(ALICE, [[DUMP, 0]], [], PAGE, { who: 'alice', heavy: 'h' });
 		const first = await hole(dump, ALICE);
 		expect(lookups).toHaveLength(0);
-		vi.advanceTimersByTime(31_000);
+		vi.advanceTimersByTime(6_000);
 		const later = await hole(dump, ALICE);
 		expect(lookups).toHaveLength(1);
 		expect(given(first)).toBe(given(later));
@@ -780,6 +781,19 @@ describe('B1 (r2): a hole renders the same page.data on a hit as on a miss', () 
 		const out = await hole(dump, ALICE);
 		expect(lookups).toHaveLength(1);
 		expect(given(out)).toBe(devalue.stringify({ who: 'alice' }));
+	});
+
+	it("a key the page's render saw that no load's build answer names, on a hole that reads every key: the hole looks its page up, as a miss does", async () => {
+		kit.nodes = [{ who: 'alice' }, { heavy: 'h' }];
+		// a universal load the build did not see added `tags`
+		const [tags] = await page_view(ALICE, [[TAGS, 0]], [], PAGE, {
+			who: 'alice',
+			heavy: 'h',
+			tags: ['from-universal-load']
+		});
+		const out = await hole(tags, ALICE);
+		expect(lookups).toHaveLength(1);
+		expect(given(out)).toBe('alice:');
 	});
 
 	it('a route whose page.data is its server loads: a hit, and the same page.data as a miss', async () => {
@@ -873,12 +887,29 @@ describe('S1 (r2): what kept facts promise today, and where it is decided', () =
 		]);
 	});
 
-	it('the facts are kept 30 s: the longest a hole can show them after a write this process does not hear of', () => {
-		expect(FACTS_KEPT_MS).toBe(30_000);
+	it('the facts are kept 5 s: the longest a hole can show them after a write this process does not hear of', () => {
+		expect(FACTS_KEPT_MS).toBe(5_000);
 	});
 
-	it('a write this process does not hear of (another instance, another origin): a hole in the keep window still renders the page view’s facts', async () => {
+	it('a write an earlier handle answers before ogygia’s sees it: a hole in the keep window still renders the page view’s facts', async () => {
 		const [first] = await page_view(ALICE);
+		const answers_writes: Handle = async ({ event, resolve }) =>
+			event.request.method === 'POST' ? new Response('saved') : resolve(event);
+		const request = new Request(`${ORIGIN}/settings`, {
+			method: 'POST',
+			headers: { ...ALICE.headers }
+		});
+		const event = event_for(request, ALICE);
+		const ogygia = handle();
+		const page = async () => new Response('page');
+		// as `sequence(answers_writes, ogygia)` runs them
+		const saved = await with_request_store({ event, state: {} } as never, async () =>
+			answers_writes({
+				event,
+				resolve: (e) => ogygia({ event: e, resolve: page } as never)
+			} as never)
+		);
+		expect(await saved.text()).toBe('saved');
 		expect(await hole(first, ALICE)).toContain('<p>alice@page</p>');
 		expect(lookups).toHaveLength(0);
 	});
@@ -906,6 +937,32 @@ describe('S1 (r2): what kept facts promise today, and where it is decided', () =
 	});
 });
 
+describe('a page view that is not a 2xx keeps nothing', () => {
+	it('a page that answered with an error status keeps nothing: its holes look the page up', async () => {
+		const request = new Request(PAGE, { headers: { ...ALICE.headers } });
+		const endpoints: string[] = [];
+		await serve(request, ALICE, async () => {
+			record_page(
+				{
+					data: { who: 'layout-only@error' },
+					url: { href: PAGE },
+					params: {},
+					route: { id: '/landing' }
+				},
+				false
+			);
+			endpoints.push(mint_server_region(FIRST, {}, 0) + kit_page_version(FIRST));
+			return new Response('<!doctype html><html><head></head><body>error</body></html>', {
+				status: 500,
+				headers: { 'content-type': 'text/html' }
+			});
+		});
+		const out = await hole(endpoints[0], ALICE);
+		expect(lookups).toHaveLength(1);
+		expect(given(out)).toBe('alice');
+	});
+});
+
 describe('P1 (r2): the plain text is JSON only of data JSON gives back whole', () => {
 	const shared = { n: 1 };
 	const cycle: Record<string, unknown> = {};
@@ -921,6 +978,10 @@ describe('P1 (r2): the plain text is JSON only of data JSON gives back whole', (
 				JSON.parse('{"__proto__":{"p":1}}')
 			)
 		).toEqual([null, null, null, null]);
+	});
+
+	it('an object with a symbol key, which devalue refuses, is not plain', () => {
+		expect(none({ a: 1, [Symbol('s')]: 2 })).toEqual([null]);
 	});
 
 	it('-0, NaN and Infinity, which JSON writes as 0 or null, are not plain', () => {
