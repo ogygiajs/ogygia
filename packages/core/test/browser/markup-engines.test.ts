@@ -267,3 +267,11 @@ test('a second <body> or <html> with an og- attribute, which the browser copies 
 	}
 	expect(walked('<body><body class="a">A').contested).toBe(false);
 });
+
+test('a formatting element with an og-h mark that the browser opens again is copied, mark and all, and the walk says it is contested (review 10 sweep)', () => {
+	const html = '<p><i og-h="2">A</p>B';
+	expect(page_marks(html)).toBe('i i');
+	expect(walked(html).contested).toBe(true);
+	expect(walked('<p><i>A</p>B').contested).toBe(false);
+	expect(walked('<p><i og-h="2">A</i></p>B').contested).toBe(false);
+});
