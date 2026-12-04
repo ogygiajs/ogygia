@@ -808,7 +808,8 @@ export class MarkupCursor {
 	readonly #html: string;
 	#i = 0;
 	/** the pieces one step read, not yet handed out: kind, start, end, ne, and for text what
-	 *  `text_code` says (1: raw text), for a tag its space as 2 (svg) or 3 (math) (up to three) */
+	 *  `text_code` says (1: raw text), for a tag its space as 2 (svg) or 3 (math), for a comment 1:
+	 *  the input ends inside it (up to three) */
 	readonly #queue: number[] = [];
 	#at = 0;
 	/** the handed-out piece's last queue slot */

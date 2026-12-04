@@ -128,11 +128,7 @@ function same_or_contested(html: string): 'same' | 'contested' {
 	while (at.next())
 		if (at.kind !== 0) mine.push({ kind: KIND[at.kind], start: at.start, end: at.end });
 	if (at.contested) return 'contested';
-	const truth = markup_tokens_of(html);
-	const last = truth.at(-1);
-	if (last && last.end === html.length && last.kind === 'comment' && mine.length < truth.length)
-		truth.pop();
-	expect(mine, html).toEqual(truth);
+	expect(mine, html).toEqual(markup_tokens_of(html));
 	return 'same';
 }
 
@@ -235,7 +231,8 @@ it('a formatting element the parser would reopen or adopt makes the walk contest
 		'<b class=a><b class=b><b class=c><b class=d><p>x</p><svg></b></b></b></b><style><i></style>',
 		'<nobr>1<nobr>2<svg></nobr><style><b></style>',
 		'<a>1<a>2<svg></a><style><b></style>',
-		'<table><td><b>x</td></table><svg></b><style><i></style>'
+		'<table><td><b>x</td></table><svg></b><style><i></style>',
+		'<b><svg></b><style><i></style><!--x'
 	])
 		same_or_contested(html);
 	// (a formatting element closed by its own end tag, svg and all, is read exactly)

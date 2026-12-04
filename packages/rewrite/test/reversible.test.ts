@@ -375,6 +375,7 @@ describe('closes_all', () => {
 			'<x-a title="x></x-a>'
 		])
 			expect(closes_all(bad), bad).toBe(false);
+		expect(close_failure('<svg><![CDATA[x</svg>')).not.toBe(null);
 	});
 	it('names what keeps an end tag from closing, or what is left open', () => {
 		expect(close_failure('<x-a><p>a<p>b</x-a>')?.why).toBe(
