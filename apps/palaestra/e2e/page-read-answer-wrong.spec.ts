@@ -28,14 +28,15 @@ function scripts(dir: string): string[] {
 	return out;
 }
 
-/** Rewrite the build's answer in the copy: every region reads nothing. How many it flipped. */
+/** Rewrite the build's answer in the copy: every region reads nothing (`true`, or the keys it
+ *  reads, become `false`). How many it flipped. */
 function answer_everything_reads_nothing(server_dir: string): number {
 	let flipped = 0;
 	for (const file of scripts(server_dir)) {
 		const code = readFileSync(file, 'utf8');
 		const m = ANSWER_RE.exec(code);
 		if (!m) continue;
-		const wrong = m[2].replaceAll(/:true\b/g, () => {
+		const wrong = m[2].replaceAll(/:(?:true\b|\[[^\]]*\])/g, () => {
 			flipped++;
 			return ':false';
 		});
