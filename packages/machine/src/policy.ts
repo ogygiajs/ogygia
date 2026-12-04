@@ -27,6 +27,20 @@ export interface Policy {
 	/** The most time all the tries may take, in ms from the first: a try still out then is aborted,
 	 *  and none starts after it. `Infinity` for no limit. */
 	readonly deadline: number;
+	/** How many tries after the first a whole set of senders may spend together (a page's regions,
+	 *  a client's calls), read by the {@link retryBudget} they share. Left out: no cap. */
+	readonly budget?: Budget;
+}
+
+/** The numbers of a {@link retryBudget}: the tries after the first that its senders may spend, in
+ *  all, at most the larger of `floor` and `share` of their first tries. */
+export interface Budget {
+	/** 0 to 1: the retries per first try, so many senders failing together (an outage) retry a
+	 *  little, not each as much as it alone would. */
+	readonly share: number;
+	/** A whole number of 0 or more: the retries spendable however few the first tries, so a sender
+	 *  that fails alone early keeps its tries. */
+	readonly floor: number;
 }
 
 function bad(option: string, value: unknown, rule: string): Error {
@@ -54,12 +68,64 @@ function make_policy(p: Partial<Policy> = {}): Policy {
 		!(typeof deadline === 'number' && deadline > 0 && (deadline === Infinity || is_wait(deadline)))
 	)
 		throw bad('deadline', deadline, 'a time of more than 0 ms, or Infinity');
+	const budget = p.budget;
+	if (budget !== undefined) {
+		const { share, floor } = budget;
+		if (!(typeof share === 'number' && share >= 0 && share <= 1))
+			throw bad('budget.share', share, 'a share of 0 to 1');
+		if (!Number.isInteger(floor) || floor < 0)
+			throw bad('budget.floor', floor, 'a whole number of 0 or more');
+	}
 	return Object.freeze({
 		attempts,
 		backoff: Array.isArray(backoff) ? Object.freeze([...backoff]) : backoff,
 		jitter,
-		deadline
+		deadline,
+		...(budget === undefined
+			? {}
+			: { budget: Object.freeze({ share: budget.share, floor: budget.floor }) })
 	});
+}
+
+/** The state of a policy's {@link Budget}, shared by every sender that spends it. */
+export interface RetryBudget {
+	/** A first try went out: it adds its share to what may be retried. */
+	tried(): void;
+	/** May one more try after a failed one go out? Spends it when it may. Always yes for a policy
+	 *  with no budget. */
+	retry(): boolean;
+}
+
+class Retries implements RetryBudget {
+	#first = 0;
+	#spent = 0;
+	readonly #budget: Budget | undefined;
+	constructor(budget: Budget | undefined) {
+		this.#budget = budget;
+	}
+	tried(): void {
+		this.#first++;
+	}
+	retry(): boolean {
+		const b = this.#budget;
+		if (b === undefined) return true;
+		if (this.#spent >= Math.max(b.floor, Math.floor(b.share * this.#first))) return false;
+		this.#spent++;
+		return true;
+	}
+}
+
+/**
+ * One budget for the retries of many senders under `p` (its `budget` numbers), held by their common
+ * owner (a page, a client): each first try adds to it, each retry asks it. The numbers stay in the
+ * policy, plain and frozen; the count lives here, so two owners never share one by accident.
+ *
+ *   const retries = retryBudget(peer); // peer = policy({ ..., budget: { share: 0.2, floor: 2 } })
+ *   retries.tried();                   // a request went out
+ *   if (!retries.retry()) give_up();   // it failed: one more only while the budget lasts
+ */
+export function retryBudget(p: Policy): RetryBudget {
+	return new Retries(p.budget);
 }
 
 /** The standard policy: 4 tries, after 0.2 s, 1 s and 5 s, each wait spread by up to a fifth, all

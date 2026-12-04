@@ -32,12 +32,16 @@ export const devalue_download: Policy = /* @__PURE__ */ policy({
  *  tries, 0.5 s then 1 s apart, before a hole keeps its fallback and an island its server markup.
  *  Long enough for a server restart's blip or a network that just came back, short enough that a
  *  broken region settles fast (runtime/network.ts `next_try`). Each wait is cut by up to half, at
- *  random (#2371): the holes of a page that failed together (an outage) do not ask again together. */
+ *  random (#2371): the holes of a page that failed together (an outage) do not ask again together.
+ *  A page's holes share one budget of retries (runtime/session.ts `PageVisit.retries`): a fifth of
+ *  their first asks, and at least two, so ten holes failing at once send twelve requests, not thirty,
+ *  and a hole failing alone keeps both of its retries. An island's code does not draw on it. */
 export const region_fetch: Policy = /* @__PURE__ */ policy({
 	attempts: 3,
 	backoff: [500, 1000],
 	jitter: 0.5,
-	deadline: Infinity
+	deadline: Infinity,
+	budget: { share: 0.2, floor: 2 }
 });
 
 /** A hole the endpoint rate-limited (a 429, #959): its tries are `region_fetch`'s, and the wait

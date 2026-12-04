@@ -1118,6 +1118,7 @@ class OgygiaRegion extends HTMLElement {
 		const s = this.#hole.now;
 		const before = s.kind === 'armed' || s.kind === 'retrying' ? s : { attempts: 0, denied: 0 };
 		const { attempts, denied } = before;
+		if (attempts === 0) runtime_session.visit.retries.tried();
 		this.#hole.go('fetching', { attempts, denied, revalidate });
 		const mine = this.#hole.epoch;
 		try {
@@ -1166,10 +1167,16 @@ class OgygiaRegion extends HTMLElement {
 		const denied = other_build ? denied_before + 1 : denied_before;
 		const ends = (refused && !other_build) || !this.isConnected;
 		const rule = other_build ? region_other_build : region_fetch;
-		const next = ends
+		let next = ends
 			? GIVE_UP
 			: next_try(!refused && no_response(err), other_build ? denied : attempts, rule);
-		const offline = next === WAIT_ONLINE;
+		if (
+			next >= 0 &&
+			!other_build &&
+			this.#answer.kind === 'none' &&
+			!runtime_session.visit.retries.retry()
+		)
+			next = GIVE_UP;		const offline = next === WAIT_ONLINE;
 		const final = next === GIVE_UP;
 		if (final || (import.meta.env.DEV && !other_build)) {
 			if (deny !== undefined) {

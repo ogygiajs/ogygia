@@ -5,6 +5,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { bootDev } from '../../src/runtime/full.ts';
 import { _reset } from '../../src/runtime/frame-store.ts';
+import { runtime_session } from '../../src/runtime/session.ts';
 
 const ep = (id: string) => `/__ogygia__?id=${id}&props=W3t9XQ&exp=9999999999&sig=stub`;
 const hole = (endpoint: string) =>
@@ -17,6 +18,7 @@ afterEach(() => {
 	vi.restoreAllMocks();
 	document.body.innerHTML = '';
 	_reset();
+	runtime_session.reset();
 });
 
 test('ten regions failing at once send at most twelve requests', async () => {

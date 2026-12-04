@@ -68,6 +68,23 @@ describe('a literal the checks pass: made unchecked', () => {
 		expect(Object.isFrozen((p as { backoff: unknown }).backoff)).toBe(true);
 		expect(made(/q = (.*);/.exec(code)![1])).toEqual(policy({ attempts: 1 }));
 	});
+
+	test('a policy with a retry budget keeps its budget in its frozen data', () => {
+		const code = out(
+			'export const p = policy({ attempts: 3, backoff: [500, 1000], jitter: 0.5, deadline: Infinity, budget: { share: 0.2, floor: 2 } });'
+		)!;
+		const p = runInNewContext(`(${/p = (.*);/.exec(code)![1]})`) as { budget: unknown };
+		expect(p).toEqual(
+			policy({
+				attempts: 3,
+				backoff: [500, 1000],
+				jitter: 0.5,
+				deadline: Infinity,
+				budget: { share: 0.2, floor: 2 }
+			})
+		);
+		expect(Object.isFrozen(p.budget)).toBe(true);
+	});
 });
 
 describe("the runtime's lean makers (`plainFlights`, `passQueue`, `plainQueue`, `lru`)", () => {
@@ -136,7 +153,8 @@ describe('a literal the checks refuse: the build fails with the runtime code', (
 		['queue({ windows: [{ max: 0, holds: () => true }] })', /windows\[0\]\.max/],
 		['say({ max: 0 })', /max/],
 		['policy({ attempts: 0 })', /attempts/],
-		['policy({ jitter: 2 })', /jitter/]
+		['policy({ jitter: 2 })', /jitter/],
+		['policy({ budget: { share: 2, floor: 1 } })', /budget\.share/]
 	])('%s', (call, option) => {
 		const message = fails(`export const x = ${call};`);
 		expect(message).toContain('machine_bad_option');

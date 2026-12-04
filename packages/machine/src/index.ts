@@ -60,7 +60,14 @@ export { queue, type Place, type Queue, type QueueOptions } from './queue.ts';
 export { mailbox, type Mailbox, type Turn } from './mailbox.ts';
 export type { Fresh } from './stale.ts';
 export { outbox, type Outbox, type OutboxOptions } from './outbox.ts';
-export { policy, backoffAfter, type Policy } from './policy.ts';
+export {
+	policy,
+	backoffAfter,
+	retryBudget,
+	type Budget,
+	type Policy,
+	type RetryBudget
+} from './policy.ts';
 export { stage, type Stage, type StageOptions, type Staging } from './stage.ts';
 export { world, type World } from './world.ts';
 export { say, type Say, type SayOptions } from './say.ts';

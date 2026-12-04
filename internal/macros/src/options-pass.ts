@@ -173,7 +173,11 @@ function policy_data(p: Policy): string {
 		typeof p.backoff === 'number'
 			? num(p.backoff)
 			: `/* @__PURE__ */ Object.freeze([${p.backoff.map(num).join(', ')}])`;
-	return `/* @__PURE__ */ Object.freeze({ attempts: ${num(p.attempts)}, backoff: ${backoff}, jitter: ${num(p.jitter)}, deadline: ${num(p.deadline)} })`;
+	const budget =
+		p.budget === undefined
+			? ''
+			: `, budget: /* @__PURE__ */ Object.freeze({ share: ${num(p.budget.share)}, floor: ${num(p.budget.floor)} })`;
+	return `/* @__PURE__ */ Object.freeze({ attempts: ${num(p.attempts)}, backoff: ${backoff}, jitter: ${num(p.jitter)}, deadline: ${num(p.deadline)}${budget} })`;
 }
 
 /** A module the build reads values in: its tree, and where it is (null: no file, so no imports). */
