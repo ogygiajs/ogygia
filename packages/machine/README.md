@@ -127,6 +127,8 @@ It looks one level deep: an object holding a `STALE` is not seen, so build objec
 
 A closed scope lets go of anything given to it at once: a cleanup runs, an observer disconnects, a listener or timer is never set, a task is `STALE` without running. So code that runs after its owner ended cannot leave anything behind. A scope is `Disposable`: `using s = scope()` closes it at the end of the block, and `await using` also waits for async disposals (a plain `close()` reports one that fails: [machine_dispose_failed](https://ogygiajs.dev/e/machine_dispose_failed)). Timers never keep a server process alive: their owner does.
 
+A parent closed from inside one of its children's cleanups waits for that child's close to finish: it reads `closed` at once, but its signal aborts and its own cleanups run only once the child is done. Code that checks `signal.aborted` sees it open in that window.
+
 ## Flights
 
 Keyed async work that callers share: one flight per key at a time, its answer kept as long as you say, and never a failure.

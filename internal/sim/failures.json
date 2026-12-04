@@ -2384,19 +2384,19 @@
 			"name": "`await using` gets the errors of an async disposal; a plain close reports them"
 		},
 		{
-			"site": "packages/machine/src/scope.ts > Life > close > catch:0",
+			"site": "packages/machine/src/scope.ts > finish > catch:0",
 			"reason": "`catch (error) { (errors ??= []).push(error); }`: proved: the catch made to rethrow turns the test red, twice",
 			"test": "packages/machine/test/scope.test.ts",
 			"name": "what a child throws is thrown by the parent’s close, after its own cleanups ran"
 		},
 		{
-			"site": "packages/machine/src/scope.ts > Life > close > catch:1",
+			"site": "packages/machine/src/scope.ts > finish > catch:1",
 			"reason": "`catch (error) { (errors ??= []).push(error); }`: proved: the catch made to rethrow turns the test red, twice",
 			"test": "packages/machine/test/scope.test.ts",
 			"name": "a release that throws does not stop the other releases or the cleanups (#346)"
 		},
 		{
-			"site": "packages/machine/src/scope.ts > Life > close > catch:2",
+			"site": "packages/machine/src/scope.ts > finish > catch:2",
 			"reason": "`catch (error) { (errors ??= []).push(error); }`: proved: the catch made to rethrow turns the test red, twice",
 			"test": "packages/machine/test/scope.test.ts",
 			"name": "a cleanup that throws does not stop the others; close throws it after all have run"

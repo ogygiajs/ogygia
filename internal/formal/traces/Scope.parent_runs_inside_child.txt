@@ -1,68 +1,68 @@
 Scope, with the planted bug parent_runs_inside_child: a parent closed by its child's cleanup runs its own cleanups at once, while the child still has cleanups to run
-It breaks ChildFirst. Main still has this bug: #2368.
+It breaks ChildFirst.
 
 1. It starts.
      ran = <<0, 0, 0>>
-     snap = [parent |-> <<>>, child |-> <<>>]
-     closed = [parent |-> FALSE, child |-> FALSE]
-     held = [parent |-> <<>>, child |-> <<>>]
-     owed = FALSE
+     snap = [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+     closed = [top |-> FALSE, mid |-> FALSE, leaf |-> FALSE]
+     held = [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+     owed = [top |-> "none", mid |-> "none", leaf |-> "none"]
      stack = <<>>
      order = <<>>
      owner = <<"none", "none", "none">>
 2. App gives.
-     held: [parent |-> <<>>, child |-> <<>>]
-       -> [parent |-> <<1>>, child |-> <<>>]
+     held: [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+       -> [top |-> <<>>, mid |-> <<1>>, leaf |-> <<>>]
      owner: <<"none", "none", "none">>
-       -> <<"parent", "none", "none">>
+       -> <<"mid", "none", "none">>
 3. App gives.
-     held: [parent |-> <<1>>, child |-> <<>>]
-       -> [parent |-> <<1>>, child |-> <<2>>]
-     owner: <<"parent", "none", "none">>
-       -> <<"parent", "child", "none">>
+     held: [top |-> <<>>, mid |-> <<1>>, leaf |-> <<>>]
+       -> [top |-> <<>>, mid |-> <<1>>, leaf |-> <<2>>]
+     owner: <<"mid", "none", "none">>
+       -> <<"mid", "leaf", "none">>
 4. App gives.
-     held: [parent |-> <<1>>, child |-> <<2>>]
-       -> [parent |-> <<1>>, child |-> <<2, 3>>]
-     owner: <<"parent", "child", "none">>
-       -> <<"parent", "child", "child">>
+     held: [top |-> <<>>, mid |-> <<1>>, leaf |-> <<2>>]
+       -> [top |-> <<>>, mid |-> <<1>>, leaf |-> <<2, 3>>]
+     owner: <<"mid", "leaf", "none">>
+       -> <<"mid", "leaf", "leaf">>
 5. App closes.
-     closed: [parent |-> FALSE, child |-> FALSE]
-       -> [parent |-> FALSE, child |-> TRUE]
+     closed: [top |-> FALSE, mid |-> FALSE, leaf |-> FALSE]
+       -> [top |-> FALSE, mid |-> FALSE, leaf |-> TRUE]
      stack: <<>>
-       -> <<[scope |-> "child", phase |-> "children", list |-> <<>>]>>
+       -> <<[scope |-> "leaf", phase |-> "children", list |-> <<>>]>>
 6. No child to close.
-     stack: <<[scope |-> "child", phase |-> "children", list |-> <<>>]>>
-       -> <<[scope |-> "child", phase |-> "take", list |-> <<>>]>>
+     stack: <<[scope |-> "leaf", phase |-> "children", list |-> <<>>]>>
+       -> <<[scope |-> "leaf", phase |-> "take", list |-> <<>>]>>
 7. Cleanups taken.
-     snap: [parent |-> <<>>, child |-> <<>>]
-       -> [parent |-> <<>>, child |-> <<2, 3>>]
-     held: [parent |-> <<1>>, child |-> <<2, 3>>]
-       -> [parent |-> <<1>>, child |-> <<>>]
-     stack: <<[scope |-> "child", phase |-> "take", list |-> <<>>]>>
-       -> <<[scope |-> "child", phase |-> "cleanups", list |-> <<2, 3>>]>>
+     snap: [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+       -> [top |-> <<>>, mid |-> <<>>, leaf |-> <<2, 3>>]
+     held: [top |-> <<>>, mid |-> <<1>>, leaf |-> <<2, 3>>]
+       -> [top |-> <<>>, mid |-> <<1>>, leaf |-> <<>>]
+     stack: <<[scope |-> "leaf", phase |-> "take", list |-> <<>>]>>
+       -> <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<2, 3>>]>>
 8. Cleanup closes.
      ran: <<0, 0, 0>>
        -> <<0, 0, 1>>
-     closed: [parent |-> FALSE, child |-> TRUE]
-       -> [parent |-> TRUE, child |-> TRUE]
-     stack: <<[scope |-> "child", phase |-> "cleanups", list |-> <<2, 3>>]>>
-       -> <<[scope |-> "child", phase |-> "cleanups", list |-> <<2>>], [scope |-> "parent", phase |-> "children", list |-> <<>>]>>
+     closed: [top |-> FALSE, mid |-> FALSE, leaf |-> TRUE]
+       -> [top |-> FALSE, mid |-> TRUE, leaf |-> TRUE]
+     stack: <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<2, 3>>]>>
+       -> <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<2>>], [scope |-> "mid", phase |-> "children", list |-> <<>>]>>
      order: <<>>
        -> <<3>>
 9. No child to close.
-     stack: <<[scope |-> "child", phase |-> "cleanups", list |-> <<2>>], [scope |-> "parent", phase |-> "children", list |-> <<>>]>>
-       -> <<[scope |-> "child", phase |-> "cleanups", list |-> <<2>>], [scope |-> "parent", phase |-> "take", list |-> <<>>]>>
+     stack: <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<2>>], [scope |-> "mid", phase |-> "children", list |-> <<>>]>>
+       -> <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<2>>], [scope |-> "mid", phase |-> "take", list |-> <<>>]>>
 10. Cleanups taken.
-     snap: [parent |-> <<>>, child |-> <<2, 3>>]
-       -> [parent |-> <<1>>, child |-> <<2, 3>>]
-     held: [parent |-> <<1>>, child |-> <<>>]
-       -> [parent |-> <<>>, child |-> <<>>]
-     stack: <<[scope |-> "child", phase |-> "cleanups", list |-> <<2>>], [scope |-> "parent", phase |-> "take", list |-> <<>>]>>
-       -> <<[scope |-> "child", phase |-> "cleanups", list |-> <<2>>], [scope |-> "parent", phase |-> "cleanups", list |-> <<1>>]>>
+     snap: [top |-> <<>>, mid |-> <<>>, leaf |-> <<2, 3>>]
+       -> [top |-> <<>>, mid |-> <<1>>, leaf |-> <<2, 3>>]
+     held: [top |-> <<>>, mid |-> <<1>>, leaf |-> <<>>]
+       -> [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+     stack: <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<2>>], [scope |-> "mid", phase |-> "take", list |-> <<>>]>>
+       -> <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<2>>], [scope |-> "mid", phase |-> "cleanups", list |-> <<1>>]>>
 11. Cleanup runs.
      ran: <<0, 0, 1>>
        -> <<1, 0, 1>>
-     stack: <<[scope |-> "child", phase |-> "cleanups", list |-> <<2>>], [scope |-> "parent", phase |-> "cleanups", list |-> <<1>>]>>
-       -> <<[scope |-> "child", phase |-> "cleanups", list |-> <<2>>], [scope |-> "parent", phase |-> "cleanups", list |-> <<>>]>>
+     stack: <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<2>>], [scope |-> "mid", phase |-> "cleanups", list |-> <<1>>]>>
+       -> <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<2>>], [scope |-> "mid", phase |-> "cleanups", list |-> <<>>]>>
      order: <<3>>
        -> <<3, 1>>

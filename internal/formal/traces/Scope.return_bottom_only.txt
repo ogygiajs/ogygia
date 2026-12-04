@@ -3,26 +3,26 @@ It leaves the design stuck.
 
 1. It starts.
      ran = <<0, 0, 0>>
-     snap = [parent |-> <<>>, child |-> <<>>]
-     closed = [parent |-> FALSE, child |-> FALSE]
-     held = [parent |-> <<>>, child |-> <<>>]
-     owed = FALSE
+     snap = [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+     closed = [top |-> FALSE, mid |-> FALSE, leaf |-> FALSE]
+     held = [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+     owed = [top |-> "none", mid |-> "none", leaf |-> "none"]
      stack = <<>>
      order = <<>>
      owner = <<"none", "none", "none">>
 2. App closes.
-     closed: [parent |-> FALSE, child |-> FALSE]
-       -> [parent |-> TRUE, child |-> FALSE]
+     closed: [top |-> FALSE, mid |-> FALSE, leaf |-> FALSE]
+       -> [top |-> FALSE, mid |-> TRUE, leaf |-> FALSE]
      stack: <<>>
-       -> <<[scope |-> "parent", phase |-> "children", list |-> <<>>]>>
+       -> <<[scope |-> "mid", phase |-> "children", list |-> <<>>]>>
 3. Child closes.
-     closed: [parent |-> TRUE, child |-> FALSE]
-       -> [parent |-> TRUE, child |-> TRUE]
-     stack: <<[scope |-> "parent", phase |-> "children", list |-> <<>>]>>
-       -> <<[scope |-> "parent", phase |-> "take", list |-> <<>>], [scope |-> "child", phase |-> "children", list |-> <<>>]>>
+     closed: [top |-> FALSE, mid |-> TRUE, leaf |-> FALSE]
+       -> [top |-> FALSE, mid |-> TRUE, leaf |-> TRUE]
+     stack: <<[scope |-> "mid", phase |-> "children", list |-> <<>>]>>
+       -> <<[scope |-> "mid", phase |-> "child_returned", list |-> <<>>], [scope |-> "leaf", phase |-> "children", list |-> <<>>]>>
 4. No child to close.
-     stack: <<[scope |-> "parent", phase |-> "take", list |-> <<>>], [scope |-> "child", phase |-> "children", list |-> <<>>]>>
-       -> <<[scope |-> "parent", phase |-> "take", list |-> <<>>], [scope |-> "child", phase |-> "take", list |-> <<>>]>>
+     stack: <<[scope |-> "mid", phase |-> "child_returned", list |-> <<>>], [scope |-> "leaf", phase |-> "children", list |-> <<>>]>>
+       -> <<[scope |-> "mid", phase |-> "child_returned", list |-> <<>>], [scope |-> "leaf", phase |-> "take", list |-> <<>>]>>
 5. Cleanups taken.
-     stack: <<[scope |-> "parent", phase |-> "take", list |-> <<>>], [scope |-> "child", phase |-> "take", list |-> <<>>]>>
-       -> <<[scope |-> "parent", phase |-> "take", list |-> <<>>], [scope |-> "child", phase |-> "cleanups", list |-> <<>>]>>
+     stack: <<[scope |-> "mid", phase |-> "child_returned", list |-> <<>>], [scope |-> "leaf", phase |-> "take", list |-> <<>>]>>
+       -> <<[scope |-> "mid", phase |-> "child_returned", list |-> <<>>], [scope |-> "leaf", phase |-> "cleanups", list |-> <<>>]>>
