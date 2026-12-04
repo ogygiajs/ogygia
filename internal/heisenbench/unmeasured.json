@@ -10485,8 +10485,28 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
-			"id": "packages/compiler/src/link/island-imports.ts > parsed_component_imports > walk:1~797ce4 > enter",
-			"reason": "the AST walk's callback (closure, not replayable): one runtime_spec per node of a component Svelte parses, only one whose markup holds an import(); proven in packages/compiler/test/island-imports.test.ts"
+			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > island_graph_unmatched > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > island_graph_unmatched > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/compiler/src/messages.ts > WARNED > imports_read_from_text > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/compiler/src/messages.ts > WARNED > imports_read_from_text > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/compiler/src/driver.ts > Compiler > check_island_order > map:0~56f34d",
+			"reason": "the failing rules build's message only: one path per late module, then the build stops; proven in packages/compiler/test/island-closure-packages.test.ts › one that joins after its client transform ran fails the rule"
+		},
+		{
+			"id": "packages/compiler/src/link/island-imports.ts > Found > clear",
+			"reason": "a module that fails one parse only: empties two sets before the next read; proven in packages/compiler/test/island-imports.test.ts › a module that does not parse gives the specifiers it spells"
 		},
 		{
 			"id": "packages/compiler/src/driver.ts > Compiler > #closure",
@@ -10513,8 +10533,8 @@
 			"reason": "OGYGIA_RULES builds only, client leg: one #imports_of read per module transformed outside the island graph; proven in packages/compiler/test/island-closure-packages.test.ts"
 		},
 		{
-			"id": "packages/compiler/src/driver.ts > Compiler > check_island_order",
-			"reason": "OGYGIA_RULES builds only, once per client leg at buildEnd: one set lookup per module that read $app/* outside the island graph; proven in packages/compiler/test/island-closure-packages.test.ts"
+			"id": "packages/compiler/src/driver.ts > Compiler > closure_cache",
+			"reason": "a test seam: two map sizes, constant work; proven in packages/compiler/test/island-closure-packages.test.ts › a package that moves on every rebuild leaves no entries behind"
 		},
 		{
 			"id": "packages/compiler/src/dev-bridge.ts > open_dev_bridge",
