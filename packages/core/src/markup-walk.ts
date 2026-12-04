@@ -850,6 +850,7 @@ export class MarkupCursor {
 			const open = this.open;
 			if (!step(html, i, null, true, this.#cdata)) {
 				// (past where the HTML ends inside a tag or comment: the rest is one text piece)
+				open.text(html, i, n);
 				q.push(0, i, n, i, open.text_code());
 				this.#i = n;
 			} else {
@@ -858,7 +859,10 @@ export class MarkupCursor {
 				const end = TOKEN.end;
 				const ns = TOKEN.ns;
 				const ne = TOKEN.ne;
-				if (lt > i) q.push(0, i, lt, i, open.text_code());
+				if (lt > i) {
+					open.text(html, i, lt);
+					q.push(0, i, lt, i, open.text_code());
+				}
 				let code = 0;
 				let next = end;
 				if (kind === 1) {

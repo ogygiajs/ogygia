@@ -1,7 +1,3 @@
-// A RENDER'S START TAG IS READ AS THE BROWSER READS IT. Whatever whitespace, slashes, quotes and
-// letter case a render writes around ogygia's marks, the server reads the same attributes parse5
-// (the HTML spec's parser) does: a host is planned exactly when the browser will see its og-h and
-// its og-shadow, and a planned host gets the keys of the sheets it uses in that og-shadow.
 import { describe, expect, it } from 'vitest';
 import { elements, fc, fuzz, parse_in } from '@ogygia/config/html-fuzz';
 import { mark, restored_ids, settle, with_used_sheets } from '../src/reversible.ts';

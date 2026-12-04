@@ -1,6 +1,3 @@
-// Where the engines themselves read markup apart, the tag walk (src/markup-walk.ts) reads no tag at
-// all: what one engine builds and another does not is never taken for an element. Each engine's own
-// parse is recorded here, so a change in an engine shows.
 import { expect, test } from 'vitest';
 import { server } from 'vitest/browser';
 import { MarkupCursor } from '../../src/markup-walk.ts';
