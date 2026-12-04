@@ -496,7 +496,7 @@ export const kit_env: Family<KitEnvModule> = virtual.family({
 	exports: { kit_public_env: 'kit_public_env', kit_env_build: 'kit_env_build' },
 	load(app: CoreApp, { ssr }) {
 		const { ctx } = app;
-		const major = ssr ? kit_major_of(ctx.root) : null;
+		const major = ssr ? kit_major_of(ctx.kit) : null;
 		if (major === null) return kit_public_env_module(null, '');
 		return kit_public_env_module(
 			major,
@@ -514,7 +514,7 @@ export const kit_env_reader: Family<KitEnvReaderModule> = virtual.family({
 		const { ctx } = app;
 		const rt = ctx.is_build ? null : dev_runtime_of(ctx.runtime_dir);
 		const file = posix(`${rt?.dir ?? ctx.runtime_dir}/kit-env${rt?.ts ? '.ts' : '.js'}`);
-		const major = kit_major_of(ctx.root);
+		const major = kit_major_of(ctx.kit);
 		return kit_env_reader_module(file, major === null ? '' : app.kit_env_build());
 	}
 });

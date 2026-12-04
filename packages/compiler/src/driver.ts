@@ -582,7 +582,7 @@ export class Compiler implements CoreApp {
 	 */
 	kit_shared_server(): string | null {
 		const found = (this.#build.kit_shared_server ??= (() => {
-			const at = kit_shared_server(this.#ctx.root, this.#ctx.resolve_alias);
+			const at = kit_shared_server(this.#ctx.kit);
 			if (at !== null && at.file === null) warn('kit_env_server_missing', { kit: at.kit });
 			return { file: at?.file ?? null };
 		})());

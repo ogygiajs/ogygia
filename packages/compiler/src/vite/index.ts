@@ -2,7 +2,15 @@ import path from 'node:path';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { isMainThread } from 'node:worker_threads';
-import { loadEnv, type Plugin, type Rolldown, type ViteDevServer } from 'vite';
+import {
+	loadEnv,
+	type Alias,
+	type AliasOptions,
+	type Plugin,
+	type Rolldown,
+	type ViteDevServer
+} from 'vite';
+import type { AppAlias } from '../app-spec.ts';
 import { configure_build_cache } from '../build-cache.ts';
 import {
 	content_css_key,
@@ -104,6 +112,7 @@ import {
 	keep_client_dir,
 	inject_keep_client_route,
 	resolve_kit_paths,
+	running_kit,
 	kit_major,
 	default_kit_dirs,
 	type KitConfig
@@ -149,7 +158,7 @@ import { router_css_key } from '../link/router-css.ts';
 import { Program, strip_id } from '../program.ts';
 import { Compiler } from '../driver.ts';
 import { compiler_of, configured, new_session, resolve } from './session.ts';
-import { core_defines } from '../virtual/core.ts';
+import { core_defines, type ConstantInput } from '../virtual/core.ts';
 import { import_chain } from '../virtual/resolver.ts';
 import { importers_in } from './importers.ts';
 import { CoreHalves } from './core-halves.ts';
@@ -206,6 +215,17 @@ function bundler_resolve(ctx: {
  * @param options - Plugin configuration. See {@link OgygiaOptions}.
  * @returns Vite plugins (`ogygia` pre + island sourcemap fix post). Vite flattens the array.
  */
+/** Vite's `resolve.alias`, in either of its shapes, as a list. */
+function alias_list(alias: AliasOptions | undefined): AppAlias[] {
+	if (!alias) return [];
+	return Array.isArray(alias)
+		? alias.map((a: Alias) => ({ find: a.find, replacement: a.replacement }))
+		: Object.entries(alias).map(([find, replacement]) => ({
+				find,
+				replacement: String(replacement)
+			}));
+}
+
 export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 	const standalone = options.standalone === true;
 
@@ -299,7 +319,9 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 	let is_dev = false;
 	let svelte_async = false;
 	const core_halves = CoreHalves.read(CORE_ROOT);
-	let resolve_alias: { find: string | RegExp; replacement: string }[] = [];
+	let resolve_alias: AppAlias[] = [];
+	let constants: Omit<ConstantInput, 'kit_major'> | null = null;
+	let running: string | null = null;
 	let is_build = false;
 	let is_ssr = false;
 	const env_of = (ctx: unknown): { name: string; server: boolean } | null => {
@@ -482,6 +504,20 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 		stage_host('source'),
 		definers_plugin(() => definers),
 		{
+			name: 'ogygia:kit',
+			config: {
+				order: 'post',
+				handler(config) {
+					running = running_kit(
+						path.resolve(config.root ?? '.'),
+						alias_list(config.resolve?.alias)
+					);
+					if (constants === null) return;
+					return { define: core_defines({ ...constants, kit_major: kit_major(running) }) };
+				}
+			}
+		},
+		{
 			name: 'ogygia',
 			enforce: 'pre',
 
@@ -555,6 +591,19 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 						env.command === 'serve'
 							? [...SVELTE_DEV_ISLAND_ENTRIES, 'ogygia > @ogygia/core > devalue']
 							: [];
+					constants = {
+						continuity_forms,
+						server_delta,
+						devtools: devtools_effective,
+						devtools_lazy,
+						rules: process.env.OGYGIA_RULES === '1',
+						kit_pages:
+							env.command === 'serve' ||
+							foreign_hydrate ||
+							kit_may_hydrate(route_files, kit.dirs.routes_dir),
+						version: OGYGIA_VERSION,
+						dev_server: env.command === 'serve'
+					};
 					return {
 						resolve: { dedupe: ['@sveltejs/kit'] },
 						ssr: { noExternal: ['esm-env', ...OWN_PACKAGE_NAMES, ...declared_pkg_names] },
@@ -562,20 +611,6 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 							exclude: [...OWN_PACKAGE_NAMES, ...declared_pkg_names],
 							include: dev_island_deps
 						},
-						define: core_defines({
-							continuity_forms,
-							server_delta,
-							devtools: devtools_effective,
-							devtools_lazy,
-							rules: process.env.OGYGIA_RULES === '1',
-							kit_major: kit_major(path.resolve(userConfig.root ?? '.')),
-							kit_pages:
-								env.command === 'serve' ||
-								foreign_hydrate ||
-								kit_may_hydrate(route_files, kit.dirs.routes_dir),
-							version: OGYGIA_VERSION,
-							dev_server: env.command === 'serve'
-						}),
 						server: {
 							fs: {
 								allow: [CORE_ROOT]
@@ -616,13 +651,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 						// oxlint-disable-next-line ogygia/no-silent-failures -- a define that is not JSON keeps the `_app` default
 					} catch {}
 				}
-				const ra = config.resolve?.alias ?? [];
-				resolve_alias = Array.isArray(ra)
-					? ra.map((a) => ({ find: a.find, replacement: a.replacement }))
-					: Object.entries(ra).map(([find, replacement]) => ({
-							find,
-							replacement: replacement as string
-						}));
+				resolve_alias = alias_list(config.resolve?.alias);
 				configure_build_cache(root);
 				libDir = path.join(root, 'src', 'lib');
 				is_dev = config.command === 'serve';
@@ -652,7 +681,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 				}
 
 				({ kit_wire_path, kit_remote_index, universal_hooks, client_hooks, kit_transport_init } =
-					resolve_kit_paths(root));
+					resolve_kit_paths(root, running));
 
 				const compiler = resolve(session, (prev) => {
 					const ctx = new CompileCtx({
@@ -661,6 +690,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 						base: identity.base,
 						app_dir,
 						kit_version: identity.version,
+						kit: running,
 						libDir,
 						pkg_scan,
 						page_importers,
