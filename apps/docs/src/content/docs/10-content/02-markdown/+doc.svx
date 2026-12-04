@@ -162,9 +162,9 @@ pnpm add -D @twinkleplop/twoslash
 content({ markdown: { highlight: { twoslash: true } } })
 ```
 
-`{ svelte: true }` checks `svelte` fences too, with a second optional peer, `@twinkleplop/twoslash-svelte`. A missing peer fails the build with `content_twoslash_missing`, naming the package.
+`{ svelte: true }` checks `svelte` fences too, with a second optional peer, `@twinkleplop/twoslash-svelte`. A missing peer fails the build with `content_twoslash_missing`, naming the package. A `twoslash` fence in a language with no checker (a `bash` fence, or any fence while `highlight.twoslash` is off) renders plainly, and the build warns (`meta_prop_ignored`), naming `markdown.highlight.twoslash`.
 
-For full control, pass mdsvex's own form instead: a map from language to a highlighter, which goes to mdsvex unchanged. This is how you give the checker options of your own, or render a fence plainly when its check throws:
+For full control, pass mdsvex's own form instead: a map from language to a highlighter, which goes to mdsvex unchanged. This is how you give the checker options of your own, or render a fence plainly when its check throws. Any other object (an empty one, or one that mixes `svelte` with highlighters) fails the build with `content_twoslash_invalid`:
 
 ```ts
 import { create_highlighter } from '@twinkleplop/twoslash';
@@ -194,7 +194,11 @@ mdsvex 1.x wraps a page in a *template* rather than a layout. Pass `templates` (
 
 `math` turns on `$…$` and `$$…$$` math. Pass temml's options (temml renders it), or your own renderer function. It is off by default.
 
-The other mdsvex 1.x options (`components`, `directives`, `footnotes`, `links`, `import_images`, `smart_punctuation`, `snippets`, `sources` and the rest) are not offered by `markdown()` yet. ogygia sets the ones it needs itself.
+The other mdsvex 1.x options (`components`, `directives`, `footnotes`, `links`, `import_images`, `smart_punctuation`, `snippets`, `sources` and the rest) are not offered by `markdown()` yet. ogygia sets the ones it needs itself, and passing one fails the build with `content_markdown_option_not_offered`. Option keys are camelCase: a snake_case key (`heading_ids`) fails with `content_markdown_option_unknown`, naming the key to write instead (`headingIds`), and so does any key `markdown()` does not know.
+
+## Heading ids
+
+Each heading gets an id from its text, for links and the page outline. Give one your own with `{#id}` at the end of the line: `## Getting started {#start}`. Two headings cannot share an id: when an explicit id is one another heading already has, the build fails with `content_heading_id_taken`, naming the page and both headings. Give one of them another `{#…}`.
 
 ## Extending the pipeline
 
