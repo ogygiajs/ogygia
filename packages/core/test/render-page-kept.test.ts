@@ -14,12 +14,15 @@ vi.mock('ogygia:server/sign', () => import('../src/server/hmac.ts'));
 vi.mock('ogygia:server/route-config', () => ({ route_config: {} }));
 vi.mock('ogygia:server/devtools-boot-url', () => ({ devtools_boot_url: '' }));
 
-const { FIRST, SECOND, CACHED, STATIC, counts } = vi.hoisted(() => ({
+const { FIRST, SECOND, CACHED, STATIC, PROFILE, WRITES, TAGS, counts } = vi.hoisted(() => ({
 	counts: { renders: 0 },
 	FIRST: 'abcdef0124c1',
 	SECOND: 'abcdef0124c2',
 	CACHED: 'abcdef0124c3',
-	STATIC: 'abcdef0124c4'
+	STATIC: 'abcdef0124c4',
+	PROFILE: 'abcdef0124c5',
+	WRITES: 'abcdef0124c6',
+	TAGS: 'abcdef0124c7'
 }));
 
 /** A hole that renders whom its page's data says the visitor is. */
@@ -36,6 +39,52 @@ const reads_who = async () => {
 	};
 };
 
+type PageOf<T> = { page: { data: T } };
+
+/** A hole that renders the name in its page's profile (a Map), or `lookup` when there is none. */
+const reads_profile = async () => {
+	const { kit_render_context } = await import('../src/server/kit-context.ts');
+	return {
+		default: ($$renderer: { push(s: string): void }) => {
+			const { page } = kit_render_context().get('__request__') as PageOf<{
+				profile?: Map<string, string>;
+			}>;
+			const p = page.data.profile;
+			$$renderer.push(`<p>name=${p instanceof Map ? p.get('name') : 'lookup'}</p>`);
+		}
+	};
+};
+
+/** A hole that changes what it was given: it adds a tag, renames the visitor, swaps the list. */
+const writes_data = async () => {
+	const { kit_render_context } = await import('../src/server/kit-context.ts');
+	return {
+		default: ($$renderer: { push(s: string): void }) => {
+			const { page } = kit_render_context().get('__request__') as PageOf<{
+				who?: string;
+				tags?: string[];
+			}>;
+			page.data.tags?.push('mallory');
+			page.data.who = 'mallory';
+			$$renderer.push('<p>wrote</p>');
+		}
+	};
+};
+
+/** A hole that renders the page's tags and who. */
+const reads_tags = async () => {
+	const { kit_render_context } = await import('../src/server/kit-context.ts');
+	return {
+		default: ($$renderer: { push(s: string): void }) => {
+			const { page } = kit_render_context().get('__request__') as PageOf<{
+				who?: string;
+				tags?: string[];
+			}>;
+			$$renderer.push(`<p>${page.data.who}:${(page.data.tags ?? []).join(',')}</p>`);
+		}
+	};
+};
+
 const reads_nothing = async () => ({
 	default: ($$renderer: { push(s: string): void }) => $$renderer.push('<p>static</p>')
 });
@@ -47,19 +96,33 @@ vi.mock('ogygia:server/server-manifest', () => ({
 			[FIRST]: reads_who,
 			[SECOND]: reads_who,
 			[CACHED]: reads_who,
-			[STATIC]: reads_nothing
+			[STATIC]: reads_nothing,
+			[PROFILE]: reads_profile,
+			[WRITES]: writes_data,
+			[TAGS]: reads_tags
 		}
 	}),
 	region_url: {
 		[FIRST]: '/first.js',
 		[SECOND]: '/second.js',
 		[CACHED]: '/cached.js',
-		[STATIC]: '/static.js'
+		[STATIC]: '/static.js',
+		[PROFILE]: '/profile.js',
+		[WRITES]: '/writes.js',
+		[TAGS]: '/tags.js'
 	},
 	region_name: {},
 	region_render: {},
 	render_region: {},
-	region_reads_page_data: { [FIRST]: true, [SECOND]: true, [CACHED]: true, [STATIC]: false },
+	region_reads_page_data: {
+		[FIRST]: true,
+		[SECOND]: true,
+		[CACHED]: true,
+		[STATIC]: false,
+		[PROFILE]: true,
+		[WRITES]: true,
+		[TAGS]: true
+	},
 	route_page_nodes: null
 }));
 
@@ -134,6 +197,7 @@ function serve(
  * The visitor's page view: its render records the page (`who` from the visitor's cookie, as the
  * page's own render saw it: `<who>@page`) and mints `holes` (the hole ids, each with its `ttl`).
  * Answers the minted endpoints, `&pv=` included. `set_cookie`: what the page's response sets.
+ * `during`: runs after the holes are minted, before the page's response is made.
  */
 async function page_view(
 	visitor: Visitor,
@@ -143,7 +207,8 @@ async function page_view(
 	],
 	set_cookie: string[] = [],
 	href = PAGE,
-	more: Record<string, unknown> = {}
+	more: Record<string, unknown> = {},
+	during: () => Promise<unknown> = async () => {}
 ): Promise<string[]> {
 	const request = new Request(href, { headers: { ...visitor.headers } });
 	const cookie = request.headers.get('cookie');
@@ -160,6 +225,7 @@ async function page_view(
 		);
 		for (const [id, ttl] of holes)
 			endpoints.push(mint_server_region(id, {}, ttl) + kit_page_version(id));
+		await during();
 		const headers = new Headers({ 'content-type': 'text/html' });
 		for (const c of set_cookie) headers.append('set-cookie', c);
 		return new Response('<!doctype html><html><head></head><body>page</body></html>', {
@@ -226,19 +292,12 @@ describe("a page's holes reuse the facts its render recorded", () => {
 		expect(lookups).toHaveLength(0);
 	});
 
-	it('a cached hole from a page view whose data devalue cannot write renders from it, and is never kept', async () => {
+	it('a cached hole rendered from kept facts is kept, and the next one is served from it', async () => {
 		const [named] = await page_view(ALICE, [[CACHED, 60]]);
 		counts.renders = 0;
 		await hole(named, ALICE);
 		await hole(named, ALICE);
 		expect(counts.renders).toBe(1);
-		render_cache_clear();
-		reset_page_lookups();
-		const [unnamed] = await page_view(ALICE, [[CACHED, 60]], [], PAGE, { format: () => 'fn' });
-		counts.renders = 0;
-		expect(await hole(unnamed, ALICE)).toContain('<p>alice@page</p>');
-		expect(await hole(unnamed, ALICE)).toContain('<p>alice@page</p>');
-		expect(counts.renders).toBe(2);
 		expect(lookups).toHaveLength(0);
 	});
 
@@ -348,6 +407,195 @@ describe('requests that are not a hole never read the kept facts', () => {
 			},
 			true
 		);
+		expect(lookups).toHaveLength(1);
+	});
+});
+
+/** A request from the visitor that may change what the server holds. */
+function write(
+	visitor: Visitor,
+	how: 'command' | 'form action' | 'endpoint',
+	headers: Record<string, string> = {}
+): Promise<Response> {
+	const url =
+		how === 'command'
+			? `${ORIGIN}/_app/remote/abc/command`
+			: how === 'form action'
+				? `${PAGE}?/save`
+				: `${ORIGIN}/api/cart`;
+	const request = new Request(url, {
+		method: 'POST',
+		body: '{}',
+		headers: { referer: PAGE, ...visitor.headers, ...headers }
+	});
+	return serve(request, visitor, async () => new Response('{}'), how === 'command');
+}
+
+describe('B1: the address names every personal header and the data as devalue writes it', () => {
+	for (const header of [
+		'x-auth-request-user',
+		'proxy-authorization',
+		'x-user-id',
+		'x-forwarded-for'
+	])
+		it(`another visitor told apart only by ${header} looks its own page up`, async () => {
+			const [first] = await page_view({ headers: { [header]: 'alice' } });
+			const out = await hole(first, { headers: { [header]: 'bob' } });
+			expect(out).not.toContain('@page');
+			expect(lookups).toHaveLength(1);
+		});
+
+	for (const header of ['x-auth-request-user', 'proxy-authorization', 'x-user-id'])
+		it(`${header}: bob's hole never renders alice's profile (data whose JSON is equal)`, async () => {
+			vi.useFakeTimers({
+				toFake: [
+					'performance',
+					'Date',
+					'setTimeout',
+					'clearTimeout',
+					'setInterval',
+					'clearInterval'
+				]
+			});
+			const alice: Visitor = { headers: { [header]: 'alice' } };
+			const bob: Visitor = { headers: { [header]: 'bob' } };
+			const [bob_hole] = await page_view(bob, [[PROFILE, 0]], [], PAGE, {
+				profile: new Map([['name', 'bob']])
+			});
+			vi.advanceTimersByTime(31_000);
+			await page_view(alice, [[PROFILE, 0]], [], PAGE, {
+				profile: new Map([['name', 'alice']])
+			});
+			expect(await hole(bob_hole, bob)).not.toContain('name=alice');
+		});
+
+	it('data whose JSON is equal but whose devalue text differs carries another pv', async () => {
+		const [bob] = await page_view(ALICE, [[PROFILE, 0]], [], PAGE, {
+			profile: new Map([['name', 'bob']])
+		});
+		const [alice] = await page_view(ALICE, [[PROFILE, 0]], [], PAGE, {
+			profile: new Map([['name', 'alice']])
+		});
+		expect(JSON.stringify(new Map([['name', 'bob']]))).toBe(
+			JSON.stringify(new Map([['name', 'alice']]))
+		);
+		expect(pv_of(alice)).not.toBe(pv_of(bob));
+	});
+
+	it('a hit renders what devalue carries (a Map) as the page had it', async () => {
+		const [first] = await page_view(ALICE, [[PROFILE, 0]], [], PAGE, {
+			profile: new Map([['name', 'alice']])
+		});
+		expect(await hole(first, ALICE)).toContain('<p>name=alice</p>');
+		expect(lookups).toHaveLength(0);
+	});
+
+	for (const [what, value] of [
+		['a function', () => 'fn'],
+		['a streamed promise', Promise.resolve('later')]
+	] as const)
+		it(`a page view whose data holds ${what} (devalue cannot write it) keeps nothing`, async () => {
+			const [first, second] = await page_view(ALICE, undefined, [], PAGE, { late: value });
+			expect(pv_of(first)).toMatch(/^[0-9a-f]{16}$/);
+			expect(await hole(first, ALICE)).toContain('<p>alice</p>');
+			expect(await hole(second, ALICE)).toContain('<p>alice</p>');
+			expect(lookups).toHaveLength(2);
+		});
+});
+
+describe('S1: a write from the visitor ends the facts kept for them', () => {
+	for (const how of ['command', 'form action', 'endpoint'] as const)
+		it(`a hole woken after a ${how} (a POST) looks its page up`, async () => {
+			const [first] = await page_view(ALICE);
+			await write(ALICE, how);
+			lookups = [];
+			expect(await hole(first, ALICE)).toContain('<p>alice</p>');
+			expect(lookups).toHaveLength(1);
+		});
+
+	it('a write that carries more cookies (one scoped to its path) ends them too', async () => {
+		const [first] = await page_view(ALICE);
+		await write(ALICE, 'endpoint', { cookie: 'who=alice; cart=1' });
+		lookups = [];
+		expect(await hole(first, ALICE)).toContain('<p>alice</p>');
+		expect(lookups).toHaveLength(1);
+	});
+
+	it('a write while the page renders: the facts it kept are from before it, and are not used', async () => {
+		const [first] = await page_view(ALICE, undefined, [], PAGE, {}, () => write(ALICE, 'command'));
+		lookups = [];
+		expect(await hole(first, ALICE)).toContain('<p>alice</p>');
+		expect(lookups).toHaveLength(1);
+	});
+
+	it('a write from another browser leaves them', async () => {
+		const [first] = await page_view(ALICE);
+		await write(
+			{ headers: { cookie: 'who=bob', 'user-agent': 'other' }, address: '203.0.113.9' },
+			'command'
+		);
+		lookups = [];
+		expect(await hole(first, ALICE)).toContain('<p>alice@page</p>');
+		expect(lookups).toHaveLength(0);
+	});
+
+	it("the holes' own batch (a POST that only reads) is not a write", async () => {
+		const endpoints = await page_view(ALICE);
+		await batch(endpoints, ALICE);
+		expect(await hole(endpoints[0], ALICE)).toContain('<p>alice@page</p>');
+		expect(lookups).toHaveLength(0);
+	});
+});
+
+describe('S2: each hit renders from its own copy of the facts', () => {
+	it('a hole that changes page.data never changes what another hole of the page gets', async () => {
+		const [writes, reads] = await page_view(
+			ALICE,
+			[
+				[WRITES, 0],
+				[TAGS, 0]
+			],
+			[],
+			PAGE,
+			{ tags: ['a'] }
+		);
+		expect(await hole(writes, ALICE)).toContain('<p>wrote</p>');
+		expect(await hole(reads, ALICE)).toContain('<p>alice@page:a</p>');
+		expect(lookups).toHaveLength(0);
+	});
+
+	it('a page that changes its data after it minted its holes never changes what they get', async () => {
+		const tags = ['a'];
+		const [reads] = await page_view(ALICE, [[TAGS, 0]], [], PAGE, { tags }, async () => {
+			tags.push('late');
+		});
+		expect(await hole(reads, ALICE)).toContain('<p>alice@page:a</p>');
+		expect(lookups).toHaveLength(0);
+	});
+});
+
+describe('N2: a cached hole from kept facts is shared only by byte-equal facts', () => {
+	it('two visitors whose kept facts are equal share the render; another visitor gets their own', async () => {
+		const [alice] = await page_view({ headers: { 'x-user-id': 'alice' } }, [[CACHED, 60]]);
+		const [bob] = await page_view({ headers: { 'x-user-id': 'bob' } }, [[CACHED, 60]]);
+		const [carol] = await page_view({ headers: { cookie: 'who=carol' } }, [[CACHED, 60]]);
+		counts.renders = 0;
+		expect(await hole(alice, { headers: { 'x-user-id': 'alice' } })).toContain('guest@page');
+		expect(await hole(bob, { headers: { 'x-user-id': 'bob' } })).toContain('guest@page');
+		expect(counts.renders).toBe(1);
+		expect(await hole(carol, { headers: { cookie: 'who=carol' } })).toContain('carol@page');
+		expect(counts.renders).toBe(2);
+		expect(lookups).toHaveLength(0);
+	});
+});
+
+describe('N3: a request whose page-reading holes do not all carry one pv looks its page up', () => {
+	it('a batch mixing a hole with a pv and one without looks the page up', async () => {
+		const [first, second] = await page_view(ALICE);
+		const bare = second.replace(/&pv=[^&]+/, '');
+		expect(pv_of(bare)).toBeNull();
+		const out = await batch([first, bare], ALICE);
+		expect(out.match(/<p>alice<\/p>/g)).toHaveLength(2);
 		expect(lookups).toHaveLength(1);
 	});
 });

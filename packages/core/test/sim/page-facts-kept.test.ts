@@ -1,8 +1,11 @@
 // SIMULATION of a page view's kept facts (src/server/render-page.ts, #2371): a page render that
 // mints page-reading holes keeps its facts once its response is made; the holes of that page, from
 // the same visitor and from another, race it in any order, and their lookups answer late:
-// - a hole of the same visitor that starts after the page's response looks nothing up;
+// - a hole of the same visitor that starts after the page's response, with no write before it,
+//   looks nothing up;
 // - a hole never renders another visitor's facts, whatever the order;
+// - a hole that starts after a write from its browser never renders facts the page read before
+//   that write ended (a write: a POST that may change what the server holds);
 // - every hole settles, seeded or looked up.
 import { describe, it, vi } from 'vitest';
 import * as devalue from 'devalue';
@@ -105,94 +108,185 @@ async function page_view(ends: () => Promise<void> = async () => {}): Promise<st
 	return endpoints;
 }
 
-/** `after_page`: it started after its page view's response, while its facts were kept. */
-type Hole = { who: Who; endpoint: number; after_page: boolean; lookups: number; got: string };
+/** `after_page`: it started after its page view's response, while its facts were kept. `at`: the
+ *  order it started in. */
+type Hole = {
+	who: Who;
+	endpoint: number;
+	at: number;
+	after_page: boolean;
+	lookups: number;
+	got: string;
+};
+/** A write's start and end, in the order of the run's events (end: -1 while it runs). */
+type Write = { who: Who; at: number; ended: number };
 
-const step = fc.record({
-	who: fc.constantFrom<Who>('alice', 'alice', 'bob'),
-	endpoint: fc.constantFrom(0, 1)
-});
+const step = fc.oneof(
+	fc.record({
+		kind: fc.constant('hole' as const),
+		who: fc.constantFrom<Who>('alice', 'alice', 'bob'),
+		endpoint: fc.constantFrom(0, 1)
+	}),
+	fc.record({ kind: fc.constant('write' as const), who: fc.constantFrom<Who>('alice', 'bob') })
+);
 
-describe("a page view's kept facts, raced by its holes", () => {
-	it('a hole after the page view looks nothing up; none renders another visitor’s facts; all settle', async () => {
-		const endpoints = await page_view();
-		reset_page_lookups();
-		await simulate.check(
-			[fc.array(step, { minLength: 1, maxLength: 4 })],
-			async (sim: Sim, steps) => {
-				server_rules_hold(sim);
-				reset_page_lookups();
-				render_cache_clear();
-				let page_done_at = -1;
-				const holes: Hole[] = [];
-				const run: Array<readonly [string, () => unknown]> = [
-					[
-						'alice views the page',
-						() =>
-							page_view(() => sim.later('the page render ends')).then((minted) => {
-								page_done_at = sim.elapsed();
-								if (minted.join() !== endpoints.join())
-									sim.broke('a page view mints the same holes', minted.join());
-							})
-					]
-				];
-				for (const [i, s] of steps.entries()) {
-					const h: Hole = { ...s, after_page: false, lookups: 0, got: '' };
-					holes.push(h);
+/** A POST from `who` that changes what the server holds; it ends when `ends` settles. */
+function write(who: Who, ends: () => Promise<void>): Promise<Response> {
+	return serve(
+		new Request(`${ORIGIN}/api/cart`, {
+			method: 'POST',
+			body: '{}',
+			headers: { referer: PAGE, cookie: `who=${who}` }
+		}),
+		async () => new Response('never asked', { status: 500 }),
+		async () => {
+			await ends();
+			return new Response('{}');
+		}
+	);
+}
+
+const SEEDS: readonly number[] = [314, 2371];
+
+/** Orders the search found where a hole after a write got the page's facts from before it
+ *  (before the write ended its browser's kept facts): each replays as its own test. */
+const PINNED: readonly { seed: number; path: string }[] = [
+	{ seed: 314, path: '4:5:0:1:1:2' },
+	{ seed: 2371, path: '38:1:1:1' }
+];
+
+async function race(options: { runs: number; seed: number; path?: string }): Promise<void> {
+	const endpoints = await page_view();
+	reset_page_lookups();
+	await simulate.check(
+		[fc.array(step, { minLength: 1, maxLength: 5 })],
+		async (sim: Sim, steps) => {
+			server_rules_hold(sim);
+			reset_page_lookups();
+			render_cache_clear();
+			let seq = 0;
+			let page_at = -1;
+			let page_done_at = -1;
+			const holes: Hole[] = [];
+			const writes: Write[] = [];
+			const run: Array<readonly [string, () => unknown]> = [
+				[
+					'alice views the page',
+					() => {
+						page_at = seq++;
+						return page_view(() => sim.later('the page render ends')).then((minted) => {
+							page_done_at = sim.elapsed();
+							if (minted.join() !== endpoints.join())
+								sim.broke('a page view mints the same holes', minted.join());
+						});
+					}
+				]
+			];
+			for (const [i, s] of steps.entries()) {
+				if (s.kind === 'write') {
+					const w: Write = { who: s.who, at: -1, ended: -1 };
+					writes.push(w);
 					run.push([
-						`hole ${i}: ${s.who} asks for hole ${s.endpoint}`,
+						`write ${i}: ${s.who} posts`,
 						() => {
-							h.after_page = page_done_at >= 0 && sim.elapsed() - page_done_at < FACTS_KEPT_MS;
-							const request = new Request(new URL(endpoints[s.endpoint], ORIGIN), {
-								headers: {
-									referer: PAGE,
-									'sec-fetch-site': 'same-origin',
-									cookie: `who=${s.who}`
-								}
+							w.at = seq++;
+							return write(s.who, async () => {
+								await sim.later(`write ${i} ends`);
+								w.ended = seq++;
 							});
-							return serve(request, (cookie) => {
-								h.lookups++;
-								return sim.later(
-									`hole ${i}'s lookup answers`,
-									() => new Response(kit_data({ who: cookie?.replace('who=', '') ?? 'guest' }))
-								);
-							})
-								.then((res) => res.text())
-								.then((text) => (h.got = text));
 						}
 					]);
+					continue;
 				}
-				sim.always('a hole renders its own visitor’s facts, or none (its lookup missed)', () => {
-					for (const [i, h] of holes.entries()) {
-						if (!h.got) continue;
-						const ok =
-							h.who === 'alice' ? /<p>(alice(@page)?|nobody)<\/p>/ : /<p>(bob|nobody)<\/p>/;
-						if (!ok.test(h.got)) return `hole ${i} of ${h.who} got ${h.got}`;
+				const h: Hole = { ...s, at: -1, after_page: false, lookups: 0, got: '' };
+				holes.push(h);
+				run.push([
+					`hole ${i}: ${s.who} asks for hole ${s.endpoint}`,
+					() => {
+						h.at = seq++;
+						h.after_page = page_done_at >= 0 && sim.elapsed() - page_done_at < FACTS_KEPT_MS;
+						const request = new Request(new URL(endpoints[s.endpoint], ORIGIN), {
+							headers: {
+								referer: PAGE,
+								'sec-fetch-site': 'same-origin',
+								cookie: `who=${s.who}`
+							}
+						});
+						return serve(request, (cookie) => {
+							h.lookups++;
+							return sim.later(
+								`hole ${i}'s lookup answers`,
+								() => new Response(kit_data({ who: cookie?.replace('who=', '') ?? 'guest' }))
+							);
+						})
+							.then((res) => res.text())
+							.then((text) => (h.got = text));
 					}
-					return null;
-				});
-				sim.finally('a hole of the same visitor after the page view renders its facts', () => {
+				]);
+			}
+			/** A write from alice that started before the hole and had not ended when the page began:
+			 *  the page's facts may be from before it. */
+			const stale_for = (h: Hole) =>
+				writes.find(
+					(w) =>
+						w.who === 'alice' && w.at >= 0 && w.at < h.at && (w.ended === -1 || w.ended > page_at)
+				);
+			const wrote_before = (h: Hole) => writes.some((w) => w.at >= 0 && w.at < h.at);
+			sim.always('a hole renders its own visitor’s facts, or none (its lookup missed)', () => {
+				for (const [i, h] of holes.entries()) {
+					if (!h.got) continue;
+					const ok = h.who === 'alice' ? /<p>(alice(@page)?|nobody)<\/p>/ : /<p>(bob|nobody)<\/p>/;
+					if (!ok.test(h.got)) return `hole ${i} of ${h.who} got ${h.got}`;
+				}
+				return null;
+			});
+			sim.always('a hole after a write from its browser never renders facts from before it', () => {
+				for (const [i, h] of holes.entries())
+					if (h.got.includes('<p>alice@page</p>') && stale_for(h))
+						return `hole ${i} started after a write that ended after the page began, and got the page's facts`;
+				return null;
+			});
+			sim.finally(
+				'a hole of the same visitor after the page view, no write before it, renders its facts',
+				() => {
 					for (const [i, h] of holes.entries())
-						if (h.who === 'alice' && h.after_page && !h.got.includes('<p>alice@page</p>'))
+						if (
+							h.who === 'alice' &&
+							h.after_page &&
+							!wrote_before(h) &&
+							!h.got.includes('<p>alice@page</p>')
+						)
 							return `hole ${i} started after the page view and got ${h.got}`;
 					return null;
-				});
-				sim.finally('a hole of the same visitor after the page view looks nothing up', () => {
+				}
+			);
+			sim.finally(
+				'a hole of the same visitor after the page view, no write before it, looks nothing up',
+				() => {
 					for (const [i, h] of holes.entries())
-						if (h.who === 'alice' && h.after_page && h.lookups !== 0)
+						if (h.who === 'alice' && h.after_page && !wrote_before(h) && h.lookups !== 0)
 							return `hole ${i} started after the page view and looked its page up ${h.lookups} times`;
 					return null;
-				});
-				sim.finally('another visitor’s hole looks its own page up', () => {
-					for (const [i, h] of holes.entries())
-						if (h.who === 'bob' && h.lookups !== 1)
-							return `hole ${i} of bob looked up ${h.lookups} times`;
-					return null;
-				});
-				await sim.play(run);
-				reset_page_lookups();
-			},
-			{ runs: 300 }
-		);
-	});
+				}
+			);
+			sim.finally('another visitor’s hole looks its own page up', () => {
+				for (const [i, h] of holes.entries())
+					if (h.who === 'bob' && h.lookups !== 1)
+						return `hole ${i} of bob looked up ${h.lookups} times`;
+				return null;
+			});
+			await sim.play(run);
+			reset_page_lookups();
+		},
+		options
+	);
+}
+
+describe("a page view's kept facts, raced by its holes and writes", () => {
+	for (const seed of SEEDS)
+		it(`seed ${seed}: a hole after the page view looks nothing up; none renders another visitor’s facts or facts from before a write; all settle`, () =>
+			race({ runs: 300, seed }));
+	for (const { seed, path } of PINNED)
+		it(`pinned ${seed} ${path}: a hole after a write never renders the page's facts from before it`, () =>
+			race({ runs: 300, seed, path }));
 });
