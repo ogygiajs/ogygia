@@ -199,7 +199,7 @@ The meta also marks lines and words, with no setup:
 - `/count/` highlights every `count` in the block; `/count/2` only the second.
 - `showLineNumbers` numbers the lines.
 
-A comment marker at the end of a line, such as `// [!hl]`, `// [!focus]`, `// [!add]` or `// [!del]`, marks that line and is taken out of the code. These are mdsvex's annotation plugins. With `highlight.annotations` unset you get its defaults (`[!hl]`, `[!em]`, `[!focus]`, `[!dim]`, `[!add]`, `[!del]`, `[!mod]`, `[!err]`, `[!warn]`, `[!info]`); set it to choose your own. To also read Shiki's `[!code ++]` notation, add `shiki_notation()` beside the defaults. Both come from `mdsvex/highlight`, so add `mdsvex` to your app's dependencies first:
+A comment marker at the end of a line, such as `// [!hl]`, `// [!focus]`, `// [!add]` or `// [!del]`, marks that line and is taken out of the code. These are mdsvex's annotation plugins. With `highlight.annotations` unset you get its defaults (`[!hl]`, `[!em]`, `[!focus]`, `[!dim]`, `[!add]`, `[!del]`, `[!mod]`, `[!err]`, `[!warn]`, `[!info]`); set it to choose your own. To also read Shiki's `[!code ++]` notation, add `shiki_notation()` beside the defaults. Both come from `mdsvex/highlight`, so add `mdsvex` to your app's dependencies first, at the range `@ogygia/content` uses (`~1.2.0`), so the app has one copy of mdsvex, not two:
 
 ```ts title=vite.config.ts
 import { default_annotations, shiki_notation } from 'mdsvex/highlight';
