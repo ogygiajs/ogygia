@@ -359,9 +359,18 @@ function app_code_refused(m: Model, app_code: Readonly<Record<string, AppCode>>)
 	for (const move of wanted.moves)
 		if (APP_MOVES[move] === undefined)
 			return `${m.name}: APP_CODE lists the move ${move}, and the run gives it no effect (APP_MOVES): a move is checked by what it does, which the run says, never the model`;
-	for (const move of Object.keys(m.app_calls.limits ?? {}))
+	const app_state = new Set(
+		[m.app_calls.running, m.app_calls.kind, m.app_calls.inside].flatMap(
+			(e) => e.match(/[A-Za-z_]\w*/g) ?? []
+		)
+	);
+	for (const [move, limit] of Object.entries(m.app_calls.limits ?? {})) {
 		if (!wanted.moves.includes(move))
 			return `${m.name}: app_calls limits ${move}, which is no move APP_CODE lists for it`;
+		const reads = (limit.match(/[A-Za-z_]\w*/g) ?? []).find((name) => app_state.has(name));
+		if (reads !== undefined)
+			return `${m.name}: app_calls limits ${move} by ${reads}, which is the app code running: a limit is a bound of the model's sizes, and one that reads the app code could keep the move from some app code the docs let take it`;
+	}
 	for (const name of [...wanted.moves, ...wanted.kinds])
 		if (!/^\w+$/.test(name))
 			return `${m.name}: ${name} is no name a TLA+ operator can carry (letters, digits and _ only)`;

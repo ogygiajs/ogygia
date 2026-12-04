@@ -518,7 +518,7 @@ describe('pnpm formal', () => {
 		);
 	});
 
-	it('fails a move APP_CODE lists that the run gives no effect, and a model limiting a move APP_CODE does not list, by the move', () => {
+	it('fails a move APP_CODE lists that the run gives no effect, a model limiting a move APP_CODE does not list, and a limit that reads the app code running, by the move', () => {
 		const wake = small_wake();
 		const listed = APP_CODE.RegionWake!;
 		assert.deepEqual(
@@ -534,6 +534,20 @@ describe('pnpm formal', () => {
 			check_models([{ ...wake, app_calls: { ...wake.app_calls!, limits } }], MODULES).failures,
 			['RegionWake: app_calls limits sing, which is no move APP_CODE lists for it']
 		);
+		for (const limit of ['call.n # 2', 'AppCode # "mount"', '~InAppCall \\/ TRUE'])
+			assert.match(
+				check_models(
+					[
+						{
+							...wake,
+							app_calls: { ...wake.app_calls!, limits: { ...wake.app_calls!.limits, leave: limit } }
+						}
+					],
+					MODULES
+				).failures.join('\n'),
+				/^RegionWake: app_calls limits leave by (call|AppCode|InAppCall), which is the app code running/,
+				limit
+			);
 	});
 
 	for (const [action, move] of [
