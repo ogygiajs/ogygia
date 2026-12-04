@@ -363,6 +363,15 @@ describe('the compiled module', () => {
 		expect(code).not.toMatch(/<figure|<figcaption/);
 	});
 
+	it('a fence with an unquoted title shows it as its file, as a quoted one does', async () => {
+		const code = await render(dedent`
+			\`\`\`ts title=vite.config.ts
+			let a = 1;
+			\`\`\`
+		`);
+		expect(code).toContain('data-file="vite.config.ts"');
+	});
+
 	it('a page with no plugin of the app’s own keeps no plugin data', async () => {
 		const code = await render(dedent`
 			# Hi

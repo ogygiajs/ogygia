@@ -24,6 +24,18 @@ describe('fence meta parsers', () => {
 		expect(f.meta.highlight).toBeUndefined();
 	});
 
+	it('infostring() names the file from a title written with or without quotes, or in brackets', () => {
+		for (const raw_meta of ['title="vite.config.ts"', 'title=vite.config.ts', '[vite.config.ts]']) {
+			const f = run_meta([infostring()], fence({ raw_meta }));
+			expect(f.meta.file, raw_meta).toBe('vite.config.ts');
+		}
+	});
+
+	it('infostring() keeps a file the fence names over its title', () => {
+		const f = run_meta([infostring()], fence({ raw_meta: 'file=a.ts title=b.ts' }));
+		expect(f.meta.file).toBe('a.ts');
+	});
+
 	it('slash_meta() reads /// file:/copy:/link: and STRIPS them from source', () => {
 		const src = dedent`
 			/// file: App.svelte
