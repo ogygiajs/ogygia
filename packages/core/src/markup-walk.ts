@@ -884,6 +884,7 @@ export class MarkupCursor {
 					this.#tag = name;
 				} else if (open.at_point && html.startsWith('<![CDATA[', lt))
 					contested_cdata(html, lt, open);
+				else if (kind === 3) open.comment();
 				this.#cdata = open.cdata;
 				if (next === -1) next = n;
 				q.push(kind, lt, end, ne, code);

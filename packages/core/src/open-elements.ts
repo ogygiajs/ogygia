@@ -575,6 +575,7 @@ export class OpenElements {
 	readonly #phantom_names = new Map<string, number>();
 	readonly #seen = new Set<string>();
 	#reopened_at = -1;
+	#after_body = false;
 	readonly #camel = new Map<string, number[]>();
 	readonly #alias = new Map<string, number[]>();
 	readonly #special: number[] = [];
@@ -674,6 +675,7 @@ export class OpenElements {
 	/** Text (`html` from `from` to `to`) where the walk is: in HTML, the browser first opens again
 	 *  the formatting elements a closing tag cut (`<b>` after `<p><b>x</p>`). */
 	text(html: string, from: number, to: number): void {
+		if (this.#after_body) this.#outside_body();
 		const at = this.#phantom_at;
 		const n = at.length;
 		if (n === 0 || at[n - 1] !== -1 || this.#phantom_levels[n - 1] !== this.#marker.length) return;
@@ -699,6 +701,18 @@ export class OpenElements {
 		this.#reopen_cut();
 	}
 
+	/** A comment where the walk is: right after `</body>` or `</html>` with elements still open in
+	 *  the body, the browser puts it (and a mark written before the next text) outside them. */
+	comment(): void {
+		if (this.#after_body) this.#outside_body();
+	}
+
+	#outside_body(): void {
+		this.contest(
+			'a comment or text after </body> with elements open, which the browser reads apart'
+		);
+	}
+
 	/**
 	 * A start tag: the space it opens in (`false`: HTML). `self`: it ends `/>`. `raw`: a raw-text
 	 * element's name, whose text holds no tag, so one open already as the innermost element is this
@@ -707,6 +721,7 @@ export class OpenElements {
 	 * HTML). `alias`: the end tag that closes it, when that is not its name (a stand-in).
 	 */
 	start(name: string, self: boolean, raw: boolean, html_attrs: boolean, alias = ''): Space {
+		this.#after_body = false;
 		this.pushed = false;
 		this.ignored = false;
 		this.#tag = name;
@@ -793,6 +808,7 @@ export class OpenElements {
 		this.#tag = name;
 		this.#end_tag = true;
 		this.taken_out = -1;
+		this.#after_body = false;
 		if (this.#phantom_names.has(name)) this.#reopen();
 		const was_foreign = this.#html.length !== this.#names.length;
 		const space = this.#end(name);
@@ -1178,7 +1194,23 @@ export class OpenElements {
 	#html_end(name: string): number {
 		this.#drop_plan();
 		if (name === 'p') return this.#in_scope(this.#closes('p'), this.#button);
-		if (name === 'br' || name === 'body' || name === 'html') return -1;
+		if (name === 'br') {
+			this.#reopen_cut();
+			return -1;
+		}
+		if (name === 'body' || name === 'html') {
+			const scope = last(this.#scope);
+			const top = this.#names[this.#names.length - 1];
+			if (
+				(scope === -1 || this.#names[scope] === 'html') &&
+				top !== undefined &&
+				top !== 'html' &&
+				top !== 'body' &&
+				top !== 'head'
+			)
+				this.#after_body = true;
+			return -1;
+		}
 		if (name === 'li') return this.#in_scope(this.#closes('li'), this.#list);
 		if (name === 'dd' || name === 'dt') return this.#in_scope(this.#closes(name), null);
 		if (name === 'template') return this.#closes('template');
