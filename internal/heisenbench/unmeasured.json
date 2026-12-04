@@ -1025,6 +1025,22 @@
 			"reason": "builds the TimeoutError tries past their deadline fail with, constant work; proven in packages/machine/test/flights.test.ts and packages/machine/test/outbox.test.ts"
 		},
 		{
+			"id": "packages/machine/src/policy.ts > retryBudget",
+			"reason": "makes one budget per owner (a page visit), constant work; proven in packages/machine/test/retry-budget.test.ts"
+		},
+		{
+			"id": "packages/machine/src/policy.ts > Retries > constructor",
+			"reason": "one field write, once per owner, constant work; proven in packages/machine/test/retry-budget.test.ts"
+		},
+		{
+			"id": "packages/machine/src/policy.ts > Retries > tried",
+			"reason": "one counter increment per first try, constant work; proven in packages/machine/test/retry-budget.test.ts"
+		},
+		{
+			"id": "packages/machine/src/policy.ts > Retries > retry",
+			"reason": "failure path only: one compare and one increment per retry asked, constant work; proven in packages/machine/test/retry-budget.test.ts and packages/core/test/browser/hole-retry-budget.test.ts"
+		},
+		{
 			"id": "packages/machine/src/policy.ts > under_policy > alive:1~10b94e",
 			"reason": "the retry loop wiring (a timer that keeps the process alive, for the deadline): timing work; proven in packages/machine/test/outbox.test.ts and packages/machine/test/process.node.test.ts"
 		},
@@ -1535,6 +1551,26 @@
 		{
 			"id": "packages/core/src/runtime/hole-fetch.ts > read_hole",
 			"reason": "browser only: the reading of a hole's answer (a Response: 204, redirect, document, renewal), linear in the answer's text; proven in packages/core/test/browser/hole-renewal.test.ts, deferred-endpoint.test.ts and early-holes.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/hole-fetch.ts > answer_of",
+			"reason": "browser only: the checks on a hole's answer (a Response: 204, redirect, document) that read_hole ran inline before, linear in the answer's text; proven in packages/core/test/browser/hole-renewal.test.ts and deferred-endpoint.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/hole-fetch.ts > renew_hole",
+			"reason": "browser only: one renewal request for an expired capability (one fetch call, one header read), only on a cached document; proven in packages/core/test/browser/hole-renewal.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/region-endpoint-url.ts > capability_gone",
+			"reason": "browser only (reads the page's location and clock): one URL read and a compare, once per hole fetch, constant work; proven in packages/core/test/browser/hole-renewal.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/region-endpoint-url.ts > exp_of",
+			"reason": "one URL parse and a number read, constant work, shared by capability_expired and capability_gone; proven in packages/core/test/shared-cache.test.ts and packages/core/test/browser/hole-renewal.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/frame-store.ts > fail",
+			"reason": "browser only, failure path: a batch the server answered with a 5xx fails each reserved part (one machine move per address), linear in the batch; proven in packages/core/test/frame-store.test.ts and packages/core/test/browser/hole-retry-budget.test.ts"
 		},
 		{
 			"id": "packages/core/src/early-holes.ts > start_early_holes",
