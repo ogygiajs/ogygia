@@ -103,7 +103,7 @@ describe('preload is gone', () => {
 	it('the minted virtual module no longer exports a policy', () => {
 		for (const [ssr, dev] of [
 			[false, null],
-			[true, '/app'],
+			[true, { bridge: null }],
 			[true, null]
 		] as const)
 			expect(island_deps_module(ssr, dev)).not.toContain('preloadPolicy');

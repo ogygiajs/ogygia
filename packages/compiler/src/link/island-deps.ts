@@ -679,10 +679,11 @@ export function collect_inline_css(
 
 /**
  * `ogygia:server/region-deps` emitter — the SSR-render-time reader of the deps handoff.
- * Client: every reader answers none (the SSR HTML carries every hint). Dev (`dev_root`: the app's
- * root): a region's CSS is its module URL (the client imports it), the page always seeds, remotes
- * are `null` (may call anything), an identity is its own location, and the og.$ factories are the
- * ones the compiler holds now, read through the dev bridge (dev-bridge.ts), so a page carries the
+ * Client: every reader answers none (the SSR HTML carries every hint). Dev (`dev`, with the bridge
+ * key of the dev server it is loaded for): a region's CSS is its module URL (the client imports it),
+ * the page always seeds, remotes are `null` (may call anything), an identity is its own location,
+ * and the og.$ factories are the ones the compiler holds now, read through that server's own dev
+ * bridge (dev-bridge.ts), so a page carries the
  * factories of a module that never runs in the browser, as a build's handoff does
  * (apps/palaestra/e2e/dev-dollar-fn.spec.ts). SSR: read the handoff JSON at *render* time —
  * Kit builds the server bundle before the client, so baking at `load()` would always be empty;
@@ -693,7 +694,7 @@ export function collect_inline_css(
  */
 export function island_deps_module(
 	ssr: boolean,
-	dev_root: string | null,
+	dev: { readonly bridge: string | null } | null,
 	out_dir_rel = '.svelte-kit'
 ): string {
 	if (!ssr)
@@ -719,7 +720,7 @@ export function island_deps_module(
 			export function location_map() { return null; }
 			export function handoff_problem() { return null; }
 		`;
-	if (dev_root !== null)
+	if (dev !== null)
 		return dedent`
 			export function region_deps(_entry) { return []; }
 			export function wake_code() { return []; }
@@ -738,7 +739,7 @@ export function island_deps_module(
 			export function chunk_barrels(_href) { return null; }
 			export function chunk_duplicates() { return null; }
 			export function fn_manifest() {
-				const m = ${dev_bridge_call(dev_root, 'fn_manifest')};
+				const m = ${dev_bridge_call(dev.bridge, 'fn_manifest')};
 				return m && Object.keys(m).length > 0 ? m : null;
 			}
 			export function entry_location(identity) { return identity || null; }
