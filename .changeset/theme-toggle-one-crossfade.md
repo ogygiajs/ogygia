@@ -2,4 +2,4 @@
 '@ogygia/content': patch
 ---
 
-`ThemeToggle`'s theme switch is one cross-fade of the whole page: the sidebar and its active-row marker no longer keep their own view-transition layers during it, so a scrolled sidebar's rows no longer ghost over its sticky top row.
+`ThemeToggle`'s theme switch is one cross-fade of the whole page, so no view-transition name, the app's own included, holds its own layer during it.
