@@ -145,6 +145,18 @@ describe('page_reads', () => {
 		expect(r.keys('/app/src/lib/Picked.svelte')).toBe('unknown');
 	});
 
+	it('an import of an id a plugin already resolved (a virtual module) is accounted for without resolving it again', async () => {
+		const code = dedent`
+			import { navigating } from '$app/state';
+			import { seed } from '\0ogygia:server';
+			export const busy = () => (navigating ? seed : null);
+		`;
+		const r = page_reads(() => code);
+		r.module('/app/src/lib/busy.ts', code);
+		await r.settle(async (specifier) => (specifier.startsWith('\0') ? null : resolve(specifier)));
+		expect(r.none('/app/src/lib/busy.ts')).toBe(true);
+	});
+
 	it("dev: the files' keys together, a helper followed; an unresolved helper is unknown with why", async () => {
 		const r = page_reads(read);
 		expect(await r.dev(['/app/src/lib/A.svelte', '/app/src/lib/C.ts'], resolve)).toEqual({
