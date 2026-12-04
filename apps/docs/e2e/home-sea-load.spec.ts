@@ -7,7 +7,7 @@
  * Self-booting: the docs app's `vite dev` comes up in `beforeAll` and is torn down after.
  */
 import { test, expect, REPO as root } from '@ogygia/tooling/e2e';
-import { downloads, hear_downloads } from '@ogygia/tooling/e2e/downloads.ts';
+import type { Request } from '@playwright/test';
 import { port, spawn_server, type SpawnedServer } from '@ogygia/tooling/e2e/servers.ts';
 
 const PORT = port(5174);
@@ -63,20 +63,21 @@ for (const c of cases) {
 			await page.addInitScript((p) => localStorage.setItem('og-theme', p), pick);
 		}
 		const seas: string[] = [];
+		const shown: Request[] = [];
 		page.on('request', (r) => {
 			const m = /ocean-(dark|light)-\d+/.exec(r.url());
-			if (m) seas.push(m[1]);
+			if (!m) return;
+			seas.push(m[1]);
+			if (m[1] === c.shown) shown.push(r);
 		});
-		await hear_downloads(page);
 		await page.goto(`${base}/`, { waitUntil: 'load', timeout: 60_000 });
-		const sea = new RegExp(`ocean-${c.shown}-\\d+`);
-		const asked = Math.min(
-			...(await downloads(page)).filter((d) => sea.test(d.name)).map((d) => d.start)
-		);
-		const painted = await page.evaluate(
+		const [painted, origin] = await page.evaluate(() => [
 			// oxlint-disable-next-line ogygia/downloads-heard -- a paint entry, not a download: the resource timeline's cap does not reach it
-			() => performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? -1
-		);
+			performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? -1,
+			performance.timeOrigin
+		]);
+		// @why WebKit on Linux dates a resource entry from when its download leaves the queue, not when the page asked; CI run 47399709844 saw a sea asked at 97 ms entered at 1672 ms (test: home-sea-load.spec.ts › on a dark device, the sea is asked for before the page first paints)
+		const asked = Math.min(...shown.map((r) => r.timing().startTime - origin));
 		expect(painted, 'the page has painted').toBeGreaterThan(0);
 		expect(asked, `the ${c.shown} sea is asked for before the page first paints`).toBeLessThan(
 			painted
