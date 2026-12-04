@@ -106,19 +106,25 @@ the traces it wrote differ from the ones committed (run `pnpm formal` and commit
    property cannot hold only where an antecedent of its own does (`[]<>Taken => ...` is fairness
    of its own, `[](renders = 0) => ...` leaves behaviors out), and the run's fairness is the only
    fairness.
-   A design and its properties read each set of names its model sizes (a constant written as a
-   set of strings, such as `Regions`) whole: a module the run reads that names one (`"r1"`), and a
-   property that picks one (a `CHOOSE` over the set, through any definition it reads), are refused
-   by name. So the design is the same for every name, and a property narrowed to one name (`\A r
-   \in {"r1"}`) cannot pass for all of them. Sets of numbers (`Handlers`, `Jobs`) are ordered in
-   their designs (post order, cleanup order), so they are not names: no symmetry holds there.
+   A design and its properties read each set of names that `LEAST` says is read whole
+   (`{ whole: n }`, such as `Regions`) whole: a module the run reads that names one (`"r1"`), and
+   a property that picks one (a `CHOOSE` over the set, through any definition it reads), are
+   refused by name. So the design is the same for every name, and a property narrowed to one name
+   (`\A r \in {"r1"}`) cannot pass for all of them. A set of names the design tells apart, each
+   its own case (`Kinds = {"css", "js"}`, phases), is `{ by_name: n, why }`, and the design may
+   name each one. A set of strings must be one or the other: given a plain size, it is refused by
+   name. Neither is the default, because each default fails one way: read whole would refuse every
+   honest set of kinds, and by name would let a model whose entry forgot `whole` check one region
+   for all. Sets of numbers (`Handlers`, `Jobs`) are ordered in their designs (post order, cleanup
+   order), so they are not names: no symmetry holds there.
 7. Add it to `MODELS` in `src/models.ts` with small sizes. Small is the point: two or three of each
    thing. Keep the whole run well under a minute. Give each size its least value in `LEAST`
    (`src/run.ts`, apart from the model): the size at which every move the app may take is taken
-   more than once and every planted bug shows. A model run below its least size, or with a size
-   that has none, is refused by name, so no model passes by being too small to show what it
-   checks (RegionWake at one leave hides `no_detached_check`; at one region, a touch inside a
-   mount).
+   more than once and every planted bug shows. A constant that is no size (a policy, a mode) is
+   held to its value there instead (`{ is: '"fast"', why }`): run at another, it is refused. A
+   model run below its least size, or with a size that has none, is refused by name, so no model
+   passes by being too small to show what it checks (RegionWake at one leave hides
+   `no_detached_check`; at one region, a touch inside a mount).
 8. Read every property the promise states. Each operator a promise the design instances defines
    must be read by a property the model lists (through any definition, on down), or be named in
    the model's `unread` with why it is left out (a promise shared by two designs, each checking

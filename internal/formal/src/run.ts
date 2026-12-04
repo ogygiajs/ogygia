@@ -16,9 +16,11 @@
  *   planted bugs. A model that owes anything needs a planted bug that only a progress check finds:
  *   one that leaves it stuck or breaks a liveness property, and passes every safety check. Each
  *   such bug must also break `WhatStartedEnds`, so a `Busy` narrower than the work hides none.
- * - A design and its properties read each set of names a model sizes (`Regions`) whole: a module
- *   the run reads that names one, or a property that picks one, is refused (`one_of`).
- * - Each model's sizes are at least their `LEAST`, kept apart from the model (`too_small`).
+ * - A design and its properties read each set of names `LEAST` says is read whole (`Regions`)
+ *   whole: a module the run reads that names one, or a property that picks one, is refused
+ *   (`one_of`). A set of names the design tells apart is said so in `LEAST` (`by_name`, with why).
+ * - Each model's sizes are at least their `LEAST`, kept apart from the model, and a constant that is
+ *   no size is held to the value `LEAST` gives it (`too_small`).
  * - A bug is planted in a step, never in a property: a property that reads `Bug`, through any
  *   definition it reads on down, is refused (`planted_in_property`).
  * - Every operator a promise the design instances defines is read by a property the model lists,
@@ -163,25 +165,44 @@ export const APP_CODE: Readonly<Record<string, AppCode>> = {
 };
 const INIT_ONLY = 'InitOnly';
 
-/** The least size of each model's constants, kept apart from the models: a set by how many it
- *  holds, a number by its value. Each is the size the model is checked at today, where every move
- *  the app may take is taken more than once and every planted bug shows (RegionWake at one leave or
- *  one visit hides `no_detached_check`, `no_stale_end` and `late_asks_turn`; at one region, a
- *  touch inside a mount). A model run below its least size, or with a constant that has none, is
- *  refused by name, so no model passes by being too small to show what it checks. */
-export const LEAST: Readonly<Record<string, Readonly<Record<string, number>>>> = {
+/** What the run holds one constant of a model to, kept apart from the model (`LEAST`):
+ *
+ *  - a number: its least size, a set by how many it holds, a number by its value. A set of strings
+ *    takes one of the next two instead, so none is read either way by default;
+ *  - `whole`: a set of names the design and its properties read whole (`Regions`): it holds at
+ *    least that many, and no module the run reads names one, and no property picks one
+ *    (`one_of`);
+ *  - `by_name`: a set of names the design tells apart, each its own case (`Kinds = {"css",
+ *    "js"}`): it holds at least that many, and the design may name each one; `why` says why they
+ *    differ;
+ *  - `is`: a constant that is no size (a policy, a mode), held to exactly that value, as written
+ *    in the configuration; `why` says why that value. */
+export type Least =
+	| number
+	| { readonly whole: number }
+	| { readonly by_name: number; readonly why: string }
+	| { readonly is: string; readonly why: string };
+
+/** The least size of each model's constants, kept apart from the models (`Least`). Each is the
+ *  size the model is checked at today, where every move the app may take is taken more than once
+ *  and every planted bug shows (RegionWake at one leave or one visit hides `no_detached_check`,
+ *  `no_stale_end` and `late_asks_turn`; at one region, a touch inside a mount). A model run below
+ *  its least size, with a constant that has none, or with a set of strings not said to be read
+ *  whole or by name, is refused by name, so no model passes by being too small to show what it
+ *  checks, or by reading one name of a set where it holds of all. */
+export const LEAST: Readonly<Record<string, Readonly<Record<string, Least>>>> = {
 	Moves: { Observers: 2, MaxMoves: 3 },
-	Waits: { Waiters: 2 },
-	Whole: { Parts: 2 },
+	Waits: { Waiters: { whole: 2 } },
+	Whole: { Parts: { whole: 2 } },
 	Scope: { Cleanups: 3 },
-	Flights: { Callers: 2, MaxFlights: 3 },
+	Flights: { Callers: { whole: 2 }, MaxFlights: 3 },
 	Queue: { Jobs: 3, Max: 1 },
-	Outbox: { Items: 3, Attempts: 2 },
-	Lock: { Owners: 3, MaxTokens: 4, MaxAsks: 3 },
+	Outbox: { Items: { whole: 3 }, Attempts: 2 },
+	Lock: { Owners: { whole: 3 }, MaxTokens: 4, MaxAsks: 3 },
 	Mailbox: { Handlers: 3, MaxWaits: 2 },
-	RegionWake: { Regions: 2, MaxVisits: 2, MaxLeaves: 2, MaxRenders: 1 },
+	RegionWake: { Regions: { whole: 2 }, MaxVisits: 2, MaxLeaves: 2, MaxRenders: 1 },
 	RegionHole: {
-		Addresses: 2,
+		Addresses: { whole: 2 },
 		MaxVisits: 2,
 		MaxFetches: 2,
 		MaxTries: 2,
@@ -191,27 +212,50 @@ export const LEAST: Readonly<Record<string, Readonly<Record<string, number>>>> =
 	HydrateDrain: { N: 2 }
 };
 
-/** Why `m`'s sizes are refused, or null: a constant with no least size in `least`, one that is no
- *  size (a set or a number), or one below its least size. */
+/** The names of a constant written as a set of strings (`{"r1", "r2"}`), or null. */
+const names_in = (value: string): string[] | null =>
+	/^\{\s*"[^"]*"(?:\s*,\s*"[^"]*")*\s*\}$/.test(value.trim())
+		? [...value.matchAll(/"([^"]*)"/g)].map((n) => n[1]!)
+		: null;
+
+/** Why `m`'s sizes are refused, or null: a constant with no entry in `least`, one below its least
+ *  size, a set of strings not said to be read whole or by name, one said to be a set of names that
+ *  is none, or one held to a value it does not have. */
 function too_small(
 	m: Model,
-	least: Readonly<Record<string, Readonly<Record<string, number>>>>
+	least: Readonly<Record<string, Readonly<Record<string, Least>>>>
 ): string | null {
 	for (const [k, v] of Object.entries(m.constants)) {
-		const floor = least[m.name]?.[k];
-		if (floor === undefined)
+		const held = least[m.name]?.[k];
+		if (held === undefined)
 			return `${m.name}: ${k} has no least size (LEAST, run.ts): every size a model is run at has one, kept apart from the model, so no model passes by being too small to show what it checks`;
 		const text = v.trim();
+		const names = names_in(text);
+		if (typeof held === 'object' && 'is' in held) {
+			if (text !== held.is.trim())
+				return `${m.name}: ${k} = ${text}, and LEAST holds it to ${held.is}: a constant that is no size is run at the value said apart from the model`;
+			continue;
+		}
+		if (typeof held === 'object') {
+			const floor = 'whole' in held ? held.whole : held.by_name;
+			if (names === null)
+				return `${m.name}: ${k} = ${text} is no set of names, and LEAST says it is one (${'whole' in held ? 'whole' : 'by_name'})`;
+			if (names.length < floor)
+				return `${m.name}: ${k} has ${names.length}, below its least size, ${floor}`;
+			continue;
+		}
+		if (names !== null)
+			return `${m.name}: ${k} is a set of names, and LEAST gives it a plain size: say whether the design reads it whole ({ whole: n }, as Regions) or tells its names apart ({ by_name: n, why }), so no set is read either way unsaid`;
 		if (text.startsWith('{') && text.endsWith('}')) {
-			const held = text
+			const count = text
 				.slice(1, -1)
 				.split(',')
 				.filter((e) => e.trim() !== '').length;
-			if (held < floor) return `${m.name}: ${k} has ${held}, below its least size, ${floor}`;
+			if (count < held) return `${m.name}: ${k} has ${count}, below its least size, ${held}`;
 		} else if (!/^\d+$/.test(text))
-			return `${m.name}: ${k} = ${v} is no size (a set or a number), so the run cannot hold it to its least size`;
-		else if (Number(text) < floor)
-			return `${m.name}: ${k} = ${text} is below its least size, ${floor}`;
+			return `${m.name}: ${k} = ${v} is no size (a set or a number): hold it to its value in LEAST ({ is, why }), so the run can hold it to something`;
+		else if (Number(text) < held)
+			return `${m.name}: ${k} = ${text} is below its least size, ${held}`;
 	}
 	return null;
 }
@@ -241,20 +285,29 @@ function defines(text: string, names: readonly string[]): string | null {
 	return at === null ? null : at[1]!;
 }
 
-/** The model's sets of names (a constant written as a set of strings, such as `Regions`), each
- *  with its names. */
-function name_sets(m: Model): [string, string[]][] {
-	return Object.entries(m.constants)
-		.filter(([, v]) => /^\{\s*"[^"]*"(?:\s*,\s*"[^"]*")*\s*\}$/.test(v.trim()))
-		.map(([k, v]) => [k, [...v.matchAll(/"([^"]*)"/g)].map((n) => n[1]!)]);
+/** The model's sets of names its design reads whole (`whole` in `least`, such as `Regions`),
+ *  each with its names. */
+function name_sets(
+	m: Model,
+	least: Readonly<Record<string, Readonly<Record<string, Least>>>>
+): [string, string[]][] {
+	return Object.entries(m.constants).flatMap(([k, v]): [string, string[]][] => {
+		const held = least[m.name]?.[k];
+		const names = names_in(v);
+		return typeof held === 'object' && 'whole' in held && names !== null ? [[k, names]] : [];
+	});
 }
 
 /** Why `m` is refused for reading one of a set of names apart from the rest, or null: a module
  *  its run reads names one (`"r1"`), or a property picks one (a `CHOOSE` over the set, through
  *  any definition it reads). A design and its properties read each set of names whole, so the
  *  design is the same for every name, and every property holds of every one. */
-function one_of(m: Model, modules: Record<string, string>): string | null {
-	const sets = name_sets(m);
+function one_of(
+	m: Model,
+	modules: Record<string, string>,
+	least: Readonly<Record<string, Readonly<Record<string, Least>>>>
+): string | null {
+	const sets = name_sets(m, least);
 	if (sets.length === 0) return null;
 	for (const name of read_by(m, modules)) {
 		const text = modules[name]!.replace(/\(\*[\s\S]*?\*\)/g, '').replace(/\\\*.*$/gm, '');
@@ -461,7 +514,11 @@ function promise_unread(m: Model, modules: Record<string, string>): string | nul
  *  reads `Bugs`, or reads `Bug` other than as `Bug("name")` (so each run plants only the bugs it
  *  names); or its design, or a module it extends, defines what the run builds (the checker would
  *  take either definition without a word). */
-function refused(m: Model, modules: Record<string, string>): string | null {
+function refused(
+	m: Model,
+	modules: Record<string, string>,
+	least: Readonly<Record<string, Readonly<Record<string, Least>>>>
+): string | null {
 	for (const name of read_by(m, modules)) {
 		const text = modules[name]!;
 		const fair = FAIRNESS.exec(text);
@@ -477,7 +534,7 @@ function refused(m: Model, modules: Record<string, string>): string | null {
 				return `${m.name}: ${name}.tla reads Bug other than as Bug("name") (${read.trim()}): a design asks Bug("name") of one of its planted bugs, by name`;
 	}
 	const one =
-		one_of(m, modules) ??
+		one_of(m, modules, least) ??
 		temporal(m, modules) ??
 		planted_in_property(m, modules) ??
 		promise_unread(m, modules);
@@ -788,7 +845,7 @@ export function check_models(
 	models: readonly Model[],
 	modules: Record<string, string>,
 	app_code: Readonly<Record<string, AppCode>> = APP_CODE,
-	least: Readonly<Record<string, Readonly<Record<string, number>>>> = LEAST
+	least: Readonly<Record<string, Readonly<Record<string, Least>>>> = LEAST
 ): Outcome {
 	const failures: string[] = [];
 	const traces = new Map<string, string>();
@@ -807,7 +864,7 @@ export function check_models(
 		for (const t of m.today)
 			if (!m.bugs.some((b) => b.name === t.bug))
 				failures.push(`${m.name}: today names ${t.bug}, which is not one of its planted bugs`);
-		const why = too_small(m, least) ?? refused(m, modules);
+		const why = too_small(m, least) ?? refused(m, modules, least);
 		if (why !== null) {
 			failures.push(why);
 			continue;

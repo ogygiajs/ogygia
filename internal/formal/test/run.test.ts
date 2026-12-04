@@ -904,6 +904,46 @@ describe('pnpm formal', () => {
 			assert.deepEqual(out.failures, []);
 		});
 
+	for (const [what, name, value, least, reads, said] of [
+		[
+			'a set of names given a plain size',
+			'Kinds',
+			'{"css", "js"}',
+			2,
+			'StylesFirst == "css" \\in Kinds',
+			'Lock: Kinds is a set of names, and LEAST gives it a plain size'
+		],
+		[
+			'a constant that is no size, at a value other than its own',
+			'Policy',
+			'"slow"',
+			{ is: '"fast"', why: 'a test: the policy the code ships' },
+			'Fast == Policy = "fast"',
+			'Lock: Policy = "slow", and LEAST holds it to "fast"'
+		],
+		[
+			'a constant that is no size, with no value of its own',
+			'Policy',
+			'"fast"',
+			1,
+			'Fast == Policy = "fast"',
+			'Lock: Policy = "fast" is no size (a set or a number)'
+		]
+	] as const)
+		it(`fails a design with ${what}, by the constant`, () => {
+			const lock = model('Lock');
+			const out = check_at(
+				[{ ...lock, constants: { ...lock.constants, [name]: value } }],
+				lock_with(name, reads),
+				undefined,
+				{ ...LEAST, Lock: { ...LEAST.Lock!, [name]: least } }
+			);
+			assert.ok(
+				out.failures.some((f) => f.startsWith(said)),
+				out.failures.join('\n') || 'no failure at all'
+			);
+		});
+
 	for (const [constant, value, said] of [
 		['MaxLeaves', '1', 'RegionWake: MaxLeaves = 1 is below its least size, 2'],
 		['MaxVisits', '1', 'RegionWake: MaxVisits = 1 is below its least size, 2'],
