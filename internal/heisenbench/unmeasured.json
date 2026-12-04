@@ -3505,7 +3505,7 @@
 			"reason": "off the restorer bench's path (no component writes into a replace root there, no morph, no record expires): a root leaves the page's one replace observer (a Map delete; a disconnect with the last), constant work; test/browser/handoff.test.ts runs it"
 		},
 		{
-			"id": "packages/rewrite/src/restore.ts > restore_roots > watch > data:2~193aa5 > MutationObserver:0~61e892",
+			"id": "packages/rewrite/src/restore.ts > restore_roots > watch > __og_replace > MutationObserver:0~61e892",
 			"reason": "off the restorer bench's path (its records are taken at adopt, before any microtask): the replace observer's callback, handing its records to judge (benched in packages/rewrite/bench/restore.bench.ts); test/browser/handoff.test.ts runs it"
 		},
 		{
