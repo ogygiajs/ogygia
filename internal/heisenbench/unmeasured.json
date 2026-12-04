@@ -11935,6 +11935,182 @@
 		{
 			"id": "packages/router/src/router.ts > outcome > then:1~31d96a",
 			"reason": "an error path: one failed load's error as an outcome; proven in packages/router/test/router-dispatch.test.ts"
+		},
+		{
+			"id": "packages/core/src/hooks.ts > hole_page_keys",
+			"reason": "per region request, one table read; proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > outside_page_nodes_differ > details",
+			"reason": "the message's prose, read once per route when Kit runs a route's loads differently from the build"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > outside_page_nodes_differ > text",
+			"reason": "the message's prose, read once per route when Kit runs a route's loads differently from the build"
+		},
+		{
+			"id": "packages/core/src/server/islands-endpoint.ts > IslandsEndpoint > #need_page_keys",
+			"reason": "per batch call, one table read and one set union (bounded by the batch's call cap); proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > PageRoutes > newly_differs",
+			"reason": "per page request or lookup, one bounded map read or write (512 paths kept); proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > PageRoutes > route",
+			"reason": "per page request or lookup, one bounded map read or write (512 paths kept); proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > PageRoutes > seen",
+			"reason": "per page request or lookup, one bounded map read or write (512 paths kept); proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > PageRoutes > static get",
+			"reason": "per process: the route table's owner, made once; proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > PageRoutes > static reset",
+			"reason": "per process: the route table's owner, made once; proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > PageRoutes > trusted",
+			"reason": "per page request or lookup, one bounded map read or write (512 paths kept); proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > asked_data",
+			"reason": "rules builds only (folds out of production): notes a key read outside the request's need; proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > asked_data > Proxy:1~70095f > get",
+			"reason": "rules builds only (folds out of production): notes a key read outside the request's need; proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > need_page_keys",
+			"reason": "per region request, one weak-map write; proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/kit.ts > route_server_nodes",
+			"reason": "build time, once per server build: each page route's server nodes; proven against Kit's own manifest in packages/compiler/test/route-tree-kit.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/kit.ts > route_server_nodes > file",
+			"reason": "build time, once per server build: each page route's server nodes; proven against Kit's own manifest in packages/compiler/test/route-tree-kit.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/load-keys.ts > function_keys",
+			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/load-keys.ts > literal_keys",
+			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/load-keys.ts > load_keys",
+			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/load-keys.ts > returns_of",
+			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/load-keys.ts > unwrap",
+			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/relocations.ts > PAGE_NODES > value",
+			"reason": "build time, once per server build: writes each route's load keys into the server manifest; proven in packages/compiler/test/page-reads-build.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/relocations.ts > PAGE_NODES > value > <anonymous>~1a9d6d",
+			"reason": "build time, once per server build: writes each route's load keys into the server manifest; proven in packages/compiler/test/page-reads-build.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/relocations.ts > PAGE_NODES > value > <anonymous>~76fd15",
+			"reason": "build time, once per server build: writes each route's load keys into the server manifest; proven in packages/compiler/test/page-reads-build.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/relocations.ts > PAGE_NODES > value > keys_of",
+			"reason": "build time, once per server build: writes each route's load keys into the server manifest; proven in packages/compiler/test/page-reads-build.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/relocations.ts > PAGE_NODES > value > map:0~44fc39",
+			"reason": "build time, once per server build: writes each route's load keys into the server manifest; proven in packages/compiler/test/page-reads-build.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/page-facts.ts > look_up_page > catch:0~a1b2d0#3",
+			"reason": "once per masked lookup Kit answered differently: lets the answer go; proven in packages/core/test/page-facts-failures.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/page-facts.ts > look_up_page > some:0~11ae0b",
+			"reason": "once per page lookup: one pass over Kit's answer nodes, a handful; proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/page-facts.ts > why_mask_differs",
+			"reason": "once per page lookup: one pass over Kit's answer nodes, a handful; proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/datashake/src/index.ts > page_reads > server_keys",
+			"reason": "build time, once per server region of a server build: the page.data keys its server render reads; proven in packages/datashake/test/server-reads.test.ts"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > rule_page_lookup_key_skipped > details",
+			"reason": "the message's prose, read once per broken rule in a rules build"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > rule_page_lookup_key_skipped > text",
+			"reason": "the message's prose, read once per broken rule in a rules build"
+		},
+		{
+			"id": "packages/core/src/server/islands-endpoint.ts > IslandsEndpoint > #page_keys",
+			"reason": "per region request or batch call, one payload search and one table read; proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/islands-endpoint.ts > payload_holds_code",
+			"reason": "per region request or batch call, one base64 decode and substring search of a payload capped at the props length limit; proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > PageRoutes > moved",
+			"reason": "per lookup whose route moved, one bounded map delete and one set read or write (bounded by the build's routes); proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > check_masked",
+			"reason": "rules builds only (folded out of production): a lookup that skipped a load checked once against a whole one; proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > check_masked > filter:0~3e0f46",
+			"reason": "rules builds only (folded out of production): a lookup that skipped a load checked once against a whole one; proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > request_local:0~150ef4 > trustedFlights:0~6eb7f0 > run > then:0~1e11de",
+			"reason": "per page lookup, once: notes the answer and hands it on; proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/rules.ts > install_server_rules > add:1~d59ec5",
+			"reason": "rules builds only (folded out of production): one array read per rule check"
+		},
+		{
+			"id": "packages/core/src/server/rules.ts > note_page_lookup_key_skipped",
+			"reason": "rules builds only (folded out of production): a lookup that skipped a load checked once against a whole one; proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/load-keys.ts > bound_names",
+			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/load-keys.ts > bound_names > every:0~357c1e",
+			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/load-keys.ts > declared_names",
+			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/load-keys.ts > names_elsewhere",
+			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/load-keys.ts > load_keys > name_at",
+			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
 		}
 	]
 }

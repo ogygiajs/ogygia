@@ -103,6 +103,20 @@ it('a whole answer with no promise is let go, and a failed cancel leaves nothing
 	expect(unhandled).toEqual([]);
 });
 
+it('a masked answer Kit ran on another route is let go, and a failed cancel leaves nothing unhandled', async () => {
+	const facts = await look_up_page(
+		AT,
+		fetching(body([data_line()], { end: 'hold', bad_cancel: true })),
+		{},
+		undefined,
+		undefined,
+		{ route: '/x', mask: '0', nodes: [['a']] }
+	);
+	expect(facts).toMatchObject({ differs: 'Kit matched no route, not /x' });
+	await later(10);
+	expect(unhandled).toEqual([]);
+});
+
 it('a mangled route header leaves the page with no route, and its data', async () => {
 	const facts = await look_up_page(
 		AT,

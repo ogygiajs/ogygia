@@ -8,6 +8,7 @@ import type { PageReadAnswers, PageReadCause } from '../src/link/page-read-answe
 const cause = (chain: string[], why = 'it reads page.data.locale'): PageReadCause => ({
 	chain,
 	why,
+	keys: null,
 	line: null
 });
 
