@@ -143,6 +143,46 @@ describe('settle', () => {
 		expect(s.html).not.toContain('data-title&quot;:null');
 	});
 
+	for (const [what, sep] of [
+		['a newline', '\n'],
+		['a tab', '\t'],
+		['a carriage return', '\r'],
+		['a form feed', '\f'],
+		['a slash', '/']
+	] as const)
+		it(`a host whose render writes og-shadow after ${what}, not a space, is still restored`, async () => {
+			const html = page(`<demo-card class="own">x</demo-card>`);
+			const wrapped = (h: string) =>
+				fake_scoped(h).replace(
+					' og-shadow="demo-card.shadow"',
+					`${sep}og-shadow="demo-card.shadow"`
+				);
+			const s = await transformMarkup(html, wrapped, { kind: 'document' });
+			expect(s.planned).toBe(1);
+			expect(s.html).toContain('og-r="');
+			expect(restored_ids(s.html)).toEqual(new Set([0]));
+		});
+
+	it('a render that writes every attribute on a line of its own settles as one that writes them after spaces', async () => {
+		const html = page(`<demo-card class="own"><p class="in"> x </p></demo-card>`);
+		const spaced = await transformMarkup(html, fake_scoped, { kind: 'document' });
+		const lined = await transformMarkup(
+			html,
+			(h) => fake_scoped(h).replace(/ (?=[a-z-]+=)/g, '\n'),
+			{ kind: 'document' }
+		);
+		expect(lined.planned).toBe(spaced.planned);
+		expect(lined.html.replace(/\n(?=[a-z-]+=)/g, ' ')).toBe(spaced.html);
+	});
+
+	it('marks named in another case are read as the browser reads them: OG-SHADOW plans the host', async () => {
+		const html = page(`<demo-card class="own">x</demo-card>`);
+		const upper = (h: string) =>
+			fake_scoped(h).replace(' og-shadow="demo-card.shadow"', ' OG-SHADOW="demo-card.shadow"');
+		const s = await transformMarkup(html, upper, { kind: 'document' });
+		expect(s.planned).toBe(1);
+	});
+
 	it('a host without a plan loses every mark: left exactly as the transform wrote it', async () => {
 		const html = doc(
 			'<demo-card class="shell"><p>server</p></demo-card><demo-skip><p> keep </p></demo-skip>'

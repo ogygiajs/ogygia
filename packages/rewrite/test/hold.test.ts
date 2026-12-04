@@ -467,3 +467,109 @@ describe('hold_out on a foreign root', () => {
 		expect(out?.parts.map((p) => p.html)).toEqual(['x']);
 	});
 });
+
+describe('a test that throws', () => {
+	const throws_on_bad = (name: string) => {
+		if (name === 'x-bad') throw new Error('boom');
+		return false;
+	};
+
+	for (const which of ['hold', 'holdContent'] as const)
+		it(`a ${which} test that throws fails only the element it was asked inside, said as rewrite_element_failed, and the rest of the response renders`, async () => {
+			for (const kind of ['region', 'document'] as const) {
+				const seen: RewriteElement[] = [];
+				const { pass, chunk, failed } = response([
+					{ ...card(seen), hold: undefined, [which]: throws_on_bad }
+				]);
+				const bad = '<x-card><x-bad>b</x-bad></x-card>';
+				const html = `${bad}<x-card><i>ok</i></x-card>`;
+				const out =
+					kind === 'region' ? await pass.region(html) : (await chunk(doc(island(html)))).html;
+				expect(failed.map((f) => [f.code, f.name])).toEqual([['rewrite_element_failed', 'x-card']]);
+				expect(failed[0].error).toContain('boom');
+				expect(out).toContain(bad);
+				expect(out).toContain('og-shadow="card"');
+				expect(seen.map((el) => el.html.includes('ok'))).toEqual([true]);
+			}
+		});
+
+	it('a match test that throws fails only the element it was asked about, with what is inside it, said as rewrite_element_failed', async () => {
+		for (const kind of ['region', 'document'] as const) {
+			const seen: RewriteElement[] = [];
+			const { pass, chunk, failed } = response([
+				{
+					...card(seen),
+					match: (name: string) => {
+						if (name === 'x-bad') throw new Error('boom');
+						return name === 'x-card';
+					}
+				}
+			]);
+			const bad = '<x-bad><x-card>in</x-card></x-bad>';
+			const html = `${bad}<x-card>out</x-card>`;
+			const out =
+				kind === 'region' ? await pass.region(html) : (await chunk(doc(island(html)))).html;
+			expect(failed.map((f) => [f.code, f.name])).toEqual([['rewrite_element_failed', 'x-bad']]);
+			expect(failed[0].error).toContain('boom');
+			expect(out).toContain(bad);
+			expect(seen.map((el) => el.html.includes('out'))).toEqual([true]);
+		}
+	});
+});
+
+describe('a held element that never closes', () => {
+	for (const [what, html, def] of [
+		['a <p> the next <p> closes', '<x-card><p>a<p>b</x-card>', { hold: ['p'] }],
+		[
+			'an <x-panel/> closed on itself in HTML, which a browser keeps open',
+			'<x-card><x-panel/>a</x-card>',
+			{}
+		],
+		[
+			'held content of a <p> the next <p> closes',
+			'<x-card><p>a<p>b</x-card>',
+			{ hold: undefined, holdContent: ['p'] }
+		]
+	] as const)
+		it(`is never handed to render (${what}): the element goes out as ogygia rendered it, said as rewrite_held_unclosed`, async () => {
+			const seen: RewriteElement[] = [];
+			const { pass, failed } = response([{ ...card(seen), ...def }]);
+			expect(await pass.region(html)).toBe(html);
+			expect(seen).toEqual([]);
+			expect(failed.map((f) => [f.code, f.name])).toEqual([['rewrite_held_unclosed', 'x-card']]);
+		});
+
+	it('an element of the held name closed on itself inside svg does not keep the held one open: it is held whole', async () => {
+		const seen: RewriteElement[] = [];
+		const { pass, failed } = response([card(seen)]);
+		const out = await pass.region(
+			'<x-card><x-panel><svg><x-panel/></svg>a</x-panel><b>after</b></x-card>'
+		);
+		expect(failed).toEqual([]);
+		expect(seen[0].html).toContain('<og-held og-i="0"></og-held><b og-c="0.1">after</b>');
+		expect(seen[0].html).not.toContain('<svg');
+		expect(out).toContain('<svg><x-panel/></svg>a</x-panel><b og-c="0.1">after</b>');
+	});
+});
+
+describe('a content mark after a tag closed on itself', () => {
+	const box = (before: string) => ({
+		...card(undefined, (h) => h.replace('<og-held og-i="0">', `${before}<og-held og-i="0">`)),
+		hold: undefined,
+		holdContent: ['x-panel']
+	});
+
+	it('in HTML sits inside that tag to a browser: the content goes back at its holder’s start instead', async () => {
+		const out = await response([box('<div class="gap"/>')]).pass.region(
+			'<x-card><x-panel><b>held</b></x-panel></x-card>'
+		);
+		expect(out).toContain('<x-panel og-c="0.0"><b>held</b><div class="gap"/></x-panel>');
+	});
+
+	it('in svg is closed, so the mark is still its holder’s child: the content goes in its place', async () => {
+		const out = await response([box('<svg><path/></svg>')]).pass.region(
+			'<x-card><x-panel><b>held</b></x-panel></x-card>'
+		);
+		expect(out).toContain('<x-panel og-c="0.0"><svg><path/></svg><b>held</b></x-panel>');
+	});
+});

@@ -36,6 +36,23 @@ it('check() of a region restores its host under jsdom', async () => {
 	expect(card.shadowRoot!.querySelector('b')!.textContent).toBe('Card title');
 });
 
+it('check() counts a host restored when its render writes og-h and og-shadow on lines of their own', async () => {
+	const lined: ElementRewrite = {
+		match: 'demo-',
+		render: (els) =>
+			els.map((el) => ({ html: fake_scoped(el.html).replaceAll(' og-', '\nog-'), sheets: [SHEET] }))
+	};
+	const r = await rewrite(lined).check('<demo-card class="own"> a <i>ok</i> </demo-card>', {
+		kind: 'region'
+	});
+	expect(r.failed).toEqual([]);
+	expect(r.restored).toBe(1);
+	expect(r.mismatches).toEqual([]);
+	expect(r.dom!.querySelector('demo-card')!.shadowRoot!.querySelector('b')!.textContent).toBe(
+		'Card title'
+	);
+});
+
 it('check() of a csr document restores its host under jsdom', async () => {
 	const r = await rewrite(scoped).check(
 		`<!doctype html><html><head></head><body>${island('<demo-card> a <b>b</b> </demo-card>')}</body></html>`,

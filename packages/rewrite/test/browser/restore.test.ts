@@ -62,6 +62,27 @@ test('the document: a shadow root with the tree, Svelte’s children back exactl
 	expect(document.body.innerHTML.includes('og-c')).toBe(false);
 });
 
+test('a host whose render writes its marks on lines of their own is restored as one written with spaces', async () => {
+	const inner = '<!--[--> a <i>ok</i> <!--]-->';
+	const s = await transformMarkup(
+		doc(island(`<demo-card class="own">${inner}</demo-card>`)),
+		(h) => fake_scoped(h).replaceAll(' og-', '\n\tog-'),
+		{ kind: 'document', dev: true }
+	);
+	expect(s.planned).toBe(1);
+	document.head.insertAdjacentHTML('beforeend', SHEET);
+	document.body.innerHTML = s.html.slice(
+		s.html.indexOf('<body>') + 6,
+		s.html.lastIndexOf('</body>')
+	);
+	expect(restore(document)).toBe(1);
+	const host = document.querySelector('demo-card')!;
+	expect(host.innerHTML).toBe(serialized(inner));
+	expect(host.shadowRoot!.querySelector('b')!.textContent).toBe('Card title');
+	expect(host.getAttribute('class')).toBe('own sc-demo-card-h');
+	expect([...host.attributes].map((a) => a.name).filter((n) => n.startsWith('og-'))).toEqual([]);
+});
+
 test('a host that names a shadow sheet the page does not carry is recorded, and its other sheets still adopted', async () => {
 	(window as { __og_restore_log?: unknown[] }).__og_restore_log = [];
 	await served('<demo-card class="own"> hi </demo-card>');
