@@ -263,6 +263,20 @@ describe('the prescan', () => {
 		expect(seen).toEqual(['src/lib/broken.ts', 'src/lib/broken.ts']);
 	});
 
+	test('a module that does not parse is said once per file in a session, not on every save that leaves it broken', () => {
+		const out = said_here();
+		const broken = `${ROOT}/src/lib/broken-twice.ts`;
+		const fs = memory_fs({ [broken]: "import 'probe';\nconst = ;\n" });
+		const prescans = [{ imports: ['probe'], module: () => {} }];
+		const { compiler } = make_compiler(fs, { rules: true, is_build: true, prescans });
+		compiler.start_leg('client', false);
+		compiler.prescan();
+		fs.set(broken, "import 'probe';\nconst = ; // still broken\n");
+		compiler.start_leg('client', false);
+		compiler.prescan();
+		expect(out.filter((s) => s.includes('broken-twice'))).toHaveLength(1);
+	});
+
 	test('a page module the walk did reach keeps what the walk read of it', () => {
 		const page = `${ROOT}/src/lib/pages.ts`;
 		const { compiler, program } = make_compiler(
