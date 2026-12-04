@@ -33,6 +33,17 @@ test('a batch whose holes read the layout’s key and the page’s looks its pag
 	expect(counts).toEqual({ lookups: 1, page_loads: 2 });
 });
 
+test('a hole handed a snippet that reads the page’s key looks its page up with every load: the snippet is code its own tree does not hold', async ({
+	page
+}, info) => {
+	const slug = `snippet-${info.project.name}-${info.retry}-${Date.now()}`;
+	await page.goto(`/page-facts-count/${slug}/snippet`);
+	await expect(page.locator('[data-pfc="locale"]')).toHaveText('en');
+	await expect(page.locator('[data-pfc="heavy"]')).toHaveText(`heavy ${slug}`);
+	const counts = await (await page.request.get(`/page-facts-count/counts/${slug}`)).json();
+	expect(counts).toEqual({ lookups: 1, page_loads: 2 });
+});
+
 test('a hole whose tree reads nothing of the page never looks it up; one reading a layout key through a barrel does, gets it, and runs no page load', async ({
 	page
 }, info) => {

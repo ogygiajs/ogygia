@@ -53,7 +53,41 @@ describe('the keys a server load returns', () => {
 			'a load that may be reassigned',
 			'export let load = () => ({ a: 1 }); load = () => ({ b: 1 });'
 		],
-		['a conditional return', 'export const load = ({ url }) => (url.search ? { a: 1 } : { b: 2 });']
+		[
+			'a conditional return',
+			'export const load = ({ url }) => (url.search ? { a: 1 } : { b: 2 });'
+		],
+		['a load destructured from a call', 'export const { load, actions } = make_routes();'],
+		['a load taken from an array', 'export const [load] = make_loaders();'],
+		[
+			'a function declaration reassigned before its export',
+			'function load() { return { a: 1 }; } load = wrap(load); export { load };'
+		],
+		[
+			'an exported function declaration reassigned later',
+			'export function load() { return { a: 1 }; } load = () => ({ b: 1 });'
+		],
+		[
+			'a local exported as load and reassigned',
+			'function get() { return { a: 1 }; } get = () => ({ b: 1 }); export { get as load };'
+		],
+		[
+			'a load reassigned by a destructuring assignment',
+			'export function load() { return { a: 1 }; } ({ load } = other);'
+		],
+		['an exported class named load', 'export class load {}'],
+		[
+			'a load bound by an import and exported',
+			'import { get } from "./shared.ts"; export { get as load };'
+		],
+		[
+			'a load bound by a TypeScript import-equals',
+			'import ns = require("./shared"); export import load = ns.load;'
+		],
+		[
+			'a load exported as a namespace import',
+			'import * as m from "./shared.ts"; export { m as load };'
+		]
 	])('%s is not known', (_, code) => {
 		expect(keys(code)).toBeNull();
 	});

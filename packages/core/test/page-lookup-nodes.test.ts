@@ -55,6 +55,7 @@ const { handle } = await import('../src/hooks.ts');
 const { mint_server_region } = await import('../src/server/region-endpoint.ts');
 const { render_cache_clear } = await import('../src/server/render-cache.ts');
 const { reset_page_lookups } = await import('../src/server/render-page.ts');
+const { install_server_rules, server_rules } = await import('../src/server/rules.ts');
 
 const ORIGIN = 'https://app.test';
 const PAGE = `${ORIGIN}/shop/socks`;
@@ -67,6 +68,8 @@ type KitNode = ((headers: Headers) => Record<string, unknown> | { redirect: stri
 class Kit {
 	readonly ran: number[];
 	readonly masks: (string | null)[] = [];
+	/** The route Kit says it matched. */
+	route = ROUTE;
 	readonly #nodes: readonly KitNode[];
 
 	constructor(nodes: readonly KitNode[]) {
@@ -103,7 +106,7 @@ class Kit {
 			return new Response(`${JSON.stringify(body)}\n`, {
 				headers: {
 					'x-ogygia-page-route': encodeURIComponent(
-						JSON.stringify({ id: ROUTE, params: { slug: 'socks' } })
+						JSON.stringify({ id: this.route, params: { slug: 'socks' } })
 					)
 				}
 			});
@@ -161,6 +164,7 @@ function batch(endpoints: string[], kit: Kit): Promise<string> {
 	return serve(request, kit);
 }
 
+const guard: KitNode = (h) => (h.get('cookie') ? {} : { redirect: '/login' });
 const layout_locale: KitNode = (h) => ({ locale: h.get('accept-language') ?? 'en' });
 const page_heavy: KitNode = () => ({ heavy: 'heavy socks' });
 
@@ -217,7 +221,6 @@ describe('a page lookup', () => {
 
 	it('runs every layout above the loads it needs: a guard that redirects still guards', async () => {
 		nodes[ROUTE] = [[], ['locale'], ['heavy']];
-		const guard: KitNode = (h) => (h.get('cookie') ? {} : { redirect: '/login' });
 		const kit = new Kit([guard, layout_locale, page_heavy]);
 		vi.spyOn(console, 'warn').mockImplementation(() => {});
 		await view_page(kit);
@@ -230,6 +233,84 @@ describe('a page lookup', () => {
 		expect(signed_in).toContain('<p data-key="locale">fr</p>');
 		expect(kit.masks).toEqual(['110', '110']);
 		expect(kit.ran).toEqual([2, 2, 0]);
+	});
+
+	it('runs every layout, also one below the layouts its holes read: a guard there still guards', async () => {
+		nodes[ROUTE] = [['locale'], [], ['heavy']];
+		const kit = new Kit([layout_locale, guard, page_heavy]);
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		await view_page(kit);
+		const out = await hole(mint_server_region(LOCALE, {}), kit, { 'accept-language': 'fr' });
+		expect(out).toContain('<p data-key="locale">nothing</p>');
+		expect(kit.masks).toEqual(['110']);
+	});
+
+	it('runs every layout even when the build says it returns none of the keys its holes read', async () => {
+		nodes[ROUTE] = [[], ['heavy']];
+		const kit = new Kit([layout_locale, page_heavy]);
+		await view_page(kit);
+		const out = await hole(mint_server_region(LOCALE, {}), kit, { 'accept-language': 'fr' });
+		expect(out).toContain('<p data-key="locale">fr</p>');
+		expect(kit.masks).toEqual(['10']);
+	});
+
+	it('skips a page load that returns none of the keys its holes read, even one that redirects (Kit answers the layouts alone to anyone who asks)', async () => {
+		nodes[ROUTE] = [['locale'], []];
+		const kit = new Kit([layout_locale, guard]);
+		await view_page(kit);
+		const out = await hole(mint_server_region(LOCALE, {}), kit, { 'accept-language': 'fr' });
+		expect(out).toContain('<p data-key="locale">fr</p>');
+		expect(kit.masks).toEqual(['10']);
+	});
+
+	it('runs the page load when it returns a key its holes read that a layout returns too (the page’s value wins)', async () => {
+		nodes[ROUTE] = [['locale'], ['locale', 'heavy']];
+		const kit = new Kit([layout_locale, () => ({ locale: 'page', heavy: 'heavy socks' })]);
+		await view_page(kit);
+		const out = await hole(mint_server_region(LOCALE, {}), kit);
+		expect(out).toContain('<p data-key="locale">page</p>');
+		expect(kit.masks).toEqual([null]);
+	});
+
+	it('of a page whose Referer carries Kit’s own query keys still asks Kit for only the loads it needs, and leaves the route trusted', async () => {
+		nodes[ROUTE] = [null, ['locale'], ['heavy']];
+		const kit = new Kit([null, layout_locale, page_heavy]);
+		const warned: string[] = [];
+		vi.spyOn(console, 'warn').mockImplementation((...a: unknown[]) => {
+			warned.push(a.map(String).join(' '));
+		});
+		await view_page(kit);
+		const forged = new Request(new URL(mint_server_region(LOCALE, {}), ORIGIN), {
+			headers: {
+				referer: `${PAGE}?x-sveltekit-invalidated=000&x-sveltekit-trailing-slash=1`,
+				'sec-fetch-site': 'same-origin'
+			}
+		});
+		const out = await serve(forged, kit);
+		expect(out).toContain('<p data-key="locale">en</p>');
+		await hole(mint_server_region(LOCALE, {}), kit, { 'accept-language': 'fr' });
+		expect(kit.masks).toEqual(['110', '110']);
+		expect(warned.filter((w) => w.includes('outside_page_nodes_differ'))).toEqual([]);
+	});
+
+	it('of a path Kit now matches to another route looks it up whole, forgets the path’s route, and leaves the route trusted', async () => {
+		nodes[ROUTE] = [null, ['locale'], ['heavy']];
+		const kit = new Kit([null, layout_locale, page_heavy]);
+		const warned: string[] = [];
+		vi.spyOn(console, 'warn').mockImplementation((...a: unknown[]) => {
+			warned.push(a.map(String).join(' '));
+		});
+		await view_page(kit);
+		kit.route = '/shop/[other]';
+		const first = await hole(mint_server_region(LOCALE, {}), kit, { 'accept-language': 'fr' });
+		expect(first).toContain('<p data-key="locale">fr</p>');
+		await hole(mint_server_region(LOCALE, {}), kit);
+		expect(kit.masks).toEqual(['110', null, null]);
+		kit.route = ROUTE;
+		await view_page(kit);
+		await hole(mint_server_region(LOCALE, {}), kit);
+		expect(kit.masks).toEqual(['110', null, null, '110']);
+		expect(warned.filter((w) => w.includes('outside_page_nodes_differ'))).toEqual([]);
 	});
 
 	it('of a route Kit runs more nodes for than the build saw is made again whole, and stays whole', async () => {
@@ -278,5 +359,38 @@ describe('a cached hole whose page lookup ran only some loads', () => {
 		expect(alone).toContain('<p data-key="locale">en</p>');
 		expect(counts.renders).toBe(3);
 		expect(kit.masks).toEqual([null, '110']);
+	});
+});
+
+describe('a page lookup that ran only some loads, in a rules build', () => {
+	it('that lacks a key its holes read which the whole page has breaks a rule naming the key and the page', async () => {
+		install_server_rules();
+		nodes[ROUTE] = [['locale'], []];
+		const kit = new Kit([layout_locale, page_heavy]);
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		await view_page(kit);
+		await hole(mint_server_region(HEAVY, {}), kit);
+		expect(kit.masks).toEqual(['10', null]);
+		await new Promise((r) => setTimeout(r, 0));
+		expect(server_rules.broken()).toContainEqual({
+			code: 'rule_page_lookup_key_skipped',
+			detail: 'page.data.heavy on /shop/socks'
+		});
+	});
+
+	it('that lacks a key no load of the page returns breaks no rule', async () => {
+		install_server_rules();
+		nodes[ROUTE] = [['locale'], []];
+		const kit = new Kit([layout_locale, () => ({})]);
+		await view_page(kit);
+		await hole(mint_server_region(HEAVY, {}), kit);
+		await new Promise((r) => setTimeout(r, 0));
+		expect(
+			server_rules
+				.broken()
+				.filter(
+					(b) => b.code === 'rule_page_lookup_key_skipped' && b.detail.includes('/shop/socks')
+				)
+		).toEqual([]);
 	});
 });
