@@ -11981,11 +11981,11 @@
 			"reason": "a dynamic import of mdsvex/math, once per preprocessor with math on; Heisenbench refuses an import inside its measuring window; the math tests run it"
 		},
 		{
-			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > group > markup > compile_inputs:0~b05fc2 > flatMap:0~638b69",
+			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > group > markup > compile_inputs:0~1615b1 > flatMap:0~638b69",
 			"reason": "the parse plugins of each markdown extension, once per page compile; an extension is a plugin object of closures (not cloneable); the markdown extension tests run it"
 		},
 		{
-			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > group > markup > compile_inputs:0~b05fc2 > frontmatter > parse",
+			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > group > markup > compile_inputs:0~1615b1 > frontmatter > parse",
 			"reason": "the frontmatter reader mdsvex calls once per page that has frontmatter, inside its session (not replayable); its work is parse_yaml, which the frontmatter tests run"
 		},
 		{
