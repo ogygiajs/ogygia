@@ -34,7 +34,7 @@ describe('a markdown option the config does not offer fails the build', () => {
 			'sources',
 			'plugins'
 		])
-			refused({ [key]: undefined }, 'content_markdown_option_not_offered', `\`${key}\``);
+			refused({ [key]: undefined }, 'content_markdown_option_not_offered', `markdown.${key} is`);
 	});
 
 	it('any other key is unknown, and the message lists the options', () => {

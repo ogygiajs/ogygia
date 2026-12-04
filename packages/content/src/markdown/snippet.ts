@@ -1,7 +1,9 @@
 import {
 	configure_highlight,
 	fence_config_key,
-	refuse_removed_options,
+	CODE_KEYS,
+	MARKDOWN_KEYS,
+	refuse_options,
 	render_code,
 	type ResolvedHighlight
 } from './highlight.ts';
@@ -13,9 +15,10 @@ import type { SerializedRegion } from '../region-store.ts';
 export type CodeEnv = { cfg: ResolvedHighlight; pipe: CodePipeline; config_key: string[] };
 
 export function code_env(options: MarkdownOptions | null | undefined): CodeEnv {
-	const { code, ...highlight_opts } = options ?? {};
-	refuse_removed_options(code, 'markdown.code.');
-	const cfg = configure_highlight(highlight_opts);
+	const { code, wrapperClass, highlight } = options ?? {};
+	refuse_options(options, 'markdown.', MARKDOWN_KEYS);
+	refuse_options(code, 'markdown.code.', CODE_KEYS);
+	const cfg = configure_highlight({ wrapperClass, highlight });
 	const pipe: CodePipeline = {
 		meta: code?.meta ?? default_pipeline().meta,
 		variants: code?.variants ?? []

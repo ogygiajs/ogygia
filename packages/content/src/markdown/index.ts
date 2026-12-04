@@ -38,7 +38,9 @@ import {
 	fence_highlighter,
 	get_highlighter,
 	highlight_key,
-	refuse_removed_options,
+	CODE_KEYS,
+	MARKDOWN_KEYS,
+	refuse_options,
 	slotted_pre,
 	svelte_blocks,
 	type MarkdownHighlightOptions
@@ -295,6 +297,9 @@ type Kept = { code: string; deps?: string[]; stamps?: number[] };
  * Pass options directly to override (`ogygiaPreprocess({ headingAnchors: false })`).
  */
 export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
+	const given = options ?? (bridge.markdownConfig as MarkdownOptions | null) ?? {};
+	refuse_options(given, 'markdown.', MARKDOWN_KEYS);
+	refuse_options(given.code, 'markdown.code.', CODE_KEYS);
 	const {
 		headingIds = true,
 		headings = true,
@@ -311,15 +316,15 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 		code,
 		extensions: exts = [...extensions],
 		region: region_mode = false,
-		...highlight_opts
-	} = options ?? (bridge.markdownConfig as MarkdownOptions | null) ?? {};
+		wrapperClass,
+		highlight
+	} = given;
 
 	let override_tags: readonly string[] = [];
 	if (overrides === true) override_tags = DEFAULT_OVERRIDE_TAGS;
 	else if (overrides) override_tags = overrides.tags ?? DEFAULT_OVERRIDE_TAGS;
 
-	refuse_removed_options(code, 'markdown.code.');
-	const cfg = configure_highlight(highlight_opts);
+	const cfg = configure_highlight({ wrapperClass, highlight });
 	const pipeline = {
 		meta: code?.meta ?? default_pipeline().meta,
 		variants: code?.variants ?? []

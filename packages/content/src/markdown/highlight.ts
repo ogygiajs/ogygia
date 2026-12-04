@@ -14,6 +14,7 @@ import { app_identity, cache_identity } from './cache-identity.ts';
 import { take_marks, type Marked } from './markers.ts';
 import { SLOT_TAG } from './document.ts';
 import { default_pipeline, run_meta, run_variants, type CodePipeline, type Fence } from './code.ts';
+import type { CodeOptions, MarkdownOptions } from './index.ts';
 
 const LEADING_LF = /^\n/;
 const TRAILING_LF = /\n$/;
@@ -169,7 +170,7 @@ const kept = cache<string, MarkingHighlighter>({
 });
 
 export function normalize_highlight(options: MarkdownHighlightOptions = {}): ResolvedHighlight {
-	refuse_removed_options(options, 'markdown.');
+	refuse_options(options, 'markdown.', HIGHLIGHT_KEYS);
 	return {
 		wrapperClass: options.wrapperClass === undefined ? DEFAULT_WRAPPER : options.wrapperClass,
 		highlight: options.highlight ?? {}
@@ -195,17 +196,93 @@ const REMOVED: ReadonlyMap<string, string> = new Map([
 	]
 ]);
 
-/** Refuse an option mdsvex 0.x, remark, rehype, Shiki or an earlier ogygia took, so a config written for them fails
- *  loudly, not silently. */
-export function refuse_removed_options(options: object | null | undefined, where: string): void {
+const NOT_OFFERED: ReadonlySet<string> = new Set([
+	'plugins',
+	'sourcemap',
+	'components',
+	'directives',
+	'component_mode',
+	'frontmatter',
+	'strict_directives',
+	'footnotes',
+	'import_images',
+	'enhanced_images',
+	'unwrap_images',
+	'wrap_static',
+	'rewrite',
+	'links',
+	'sources',
+	'snippets',
+	'filename',
+	'read',
+	'resolve',
+	'smart_punctuation',
+	'template'
+]);
+
+const MARKDOWN_OPTIONS: Readonly<Record<keyof MarkdownOptions, true>> = {
+	headingIds: true,
+	headings: true,
+	overrides: true,
+	containers: true,
+	tabs: true,
+	headingAnchors: true,
+	codeIds: true,
+	parsePlugins: true,
+	templates: true,
+	defaultTemplate: true,
+	selectTemplate: true,
+	math: true,
+	code: true,
+	extensions: true,
+	region: true,
+	wrapperClass: true,
+	highlight: true
+};
+const CODE_OPTIONS: Readonly<Record<keyof CodeOptions, true>> = {
+	meta: true,
+	variants: true,
+	cacheSalt: true
+};
+const HIGHLIGHT_OPTIONS: Readonly<Record<keyof MarkdownHighlightOptions, true>> = {
+	wrapperClass: true,
+	highlight: true
+};
+
+export const MARKDOWN_KEYS: ReadonlySet<string> = new Set(Object.keys(MARKDOWN_OPTIONS));
+export const CODE_KEYS: ReadonlySet<string> = new Set(Object.keys(CODE_OPTIONS));
+const HIGHLIGHT_KEYS: ReadonlySet<string> = new Set(Object.keys(HIGHLIGHT_OPTIONS));
+
+const SNAKE_G = /_([a-z])/g;
+const CAMEL_G = /[A-Z]/g;
+
+/** Refuse a key `offered` does not hold: one mdsvex 0.x, remark, rehype, Shiki or an earlier ogygia
+ *  took, a snake_case spelling, an mdsvex 1.x option not offered, or any other, so a config that sets
+ *  one fails loudly, not silently. */
+export function refuse_options(
+	options: object | null | undefined,
+	where: string,
+	offered: ReadonlySet<string>
+): void {
 	if (!options) return;
-	for (const [key, instead] of REMOVED) {
-		if (Object.hasOwn(options, key)) {
-			throw new OgygiaError('content_highlight_option_removed', {
-				option: `${where}${key}`,
-				instead
+	for (const key of Object.keys(options)) {
+		if (offered.has(key)) continue;
+		const option = `${where}${key}`;
+		const instead = REMOVED.get(key);
+		if (instead !== undefined)
+			throw new OgygiaError('content_highlight_option_removed', { option, instead });
+		const camel = key.replace(SNAKE_G, (_, c: string) => c.toUpperCase());
+		if (offered.has(camel))
+			throw new OgygiaError('content_markdown_option_unknown', {
+				option,
+				instead: `Write \`${camel}\`: the options are camelCase.`
 			});
-		}
+		if (NOT_OFFERED.has(key.replace(CAMEL_G, (c) => `_${c.toLowerCase()}`)))
+			throw new OgygiaError('content_markdown_option_not_offered', { option });
+		throw new OgygiaError('content_markdown_option_unknown', {
+			option,
+			instead: `The options are ${[...offered].map((k) => `\`${k}\``).join(', ')}.`
+		});
 	}
 }
 
