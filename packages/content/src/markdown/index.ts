@@ -29,7 +29,7 @@ import { BuildCache, content_css_key } from '@ogygia/compiler';
 import { scope } from '@ogygia/machine';
 import { bridge } from '../bridge.ts';
 import { RegionStore } from '../region-store.ts';
-import { transform_containers } from './containers.ts';
+import { container_lines } from './containers.ts';
 import { transform_tabs } from './tabs.ts';
 import { is_mapping, parse_yaml } from './frontmatter.ts';
 import { error_at_or_start } from './error-at.ts';
@@ -61,8 +61,6 @@ const TAB_IMPORT_RE = /^\s*import\b[^\n]*\bTab(?:Group)?\b[^\n]*\bfrom\b/m;
 const LT_SCRIPT_G = /<(?=\/?(?:script|style))/gi;
 const LT_G = /</g;
 const CR_G = /\r\n?/g;
-const as_written = (line: number): readonly [number, number] => [line, 0];
-
 const SMART_PUNCTUATION: Readonly<SmartPunctuationOptions> = {
 	quotes: true,
 	ellipses: true,
@@ -413,12 +411,25 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 
 			let raw = input.content;
 			let inject_tabs = false;
+			let tab_lines: readonly number[] | null = null;
+			let box_lines: readonly number[] | null = null;
 			if (tabs) {
 				const t = transform_tabs(raw);
 				raw = t.code;
+				tab_lines = t.from;
 				inject_tabs = t.used && !TAB_IMPORT_RE.test(raw);
 			}
-			if (containers) raw = transform_containers(raw);
+			if (containers) {
+				const c = container_lines(raw);
+				raw = c.code;
+				box_lines = c.from;
+			}
+			const written_at = (line: number): readonly [number, number] => {
+				let at = line - 1;
+				if (box_lines) at = box_lines[at] ?? at;
+				if (tab_lines) at = tab_lines[at] ?? at;
+				return lines_at ? lines_at.at(at + 1) : [at + 1, 0];
+			};
 
 			const doc = document_plugin(raw.replace(CR_G, '\n'), {
 				file: path,
@@ -427,7 +438,7 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 				anchors: headingAnchors,
 				code_ids: codeIds,
 				overrides: override_tags,
-				written: lines_at ? (line) => lines_at.at(line) : as_written
+				written: written_at
 			});
 			let result: CompileResult;
 			let sections: PageSection[];

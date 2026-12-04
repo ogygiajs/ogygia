@@ -377,7 +377,7 @@ describe('malformed / edge cases (never throws, always valid)', () => {
 		expect(labels(src)).toEqual(['Real']);
 	});
 	it('is a no-op on empty input', () => {
-		expect(transform_tabs('')).toEqual({ code: '', used: false });
+		expect(transform_tabs('')).toEqual({ code: '', used: false, from: null });
 	});
 	it('never throws on adversarial fence/marker soup', () => {
 		const src = [
