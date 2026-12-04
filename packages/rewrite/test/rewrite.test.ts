@@ -250,6 +250,34 @@ describe('element rewrites: the restore', () => {
 			expect(failed.map((f) => `${f.code} ${f.name}`)).toEqual(['rewrite_element_split demo-card']);
 		});
 
+	it('a match test that throws on an element a chunk boundary cuts says rewrite_element_failed with its reason, not only the dev-time split', async () => {
+		for (const at of ['<demo-card>a', '<demo-ca']) {
+			const { chunk, failed } = chunked([
+				{
+					...scoped(),
+					match: (name: string) => {
+						if (name === 'demo-card') throw new Error('boom');
+						return false;
+					}
+				}
+			]);
+			const shell = doc('').replace('</body></html>', '');
+			const page = `${shell}<div><demo-card>a</demo-card></div></body></html>`;
+			const cut = shell.length + '<div>'.length + at.length;
+			const first = await chunk(page.slice(0, cut), { done: false });
+			const second = await chunk(page.slice(cut));
+			expect(first.html + second.html).toBe(page);
+			expect(failed).toEqual([
+				{
+					ok: false,
+					code: 'rewrite_element_failed',
+					name: 'demo-card',
+					error: 'its match test threw on <demo-card>: boom'
+				}
+			]);
+		}
+	});
+
 	it('a chunk-1 meta or sheet never lands inside an island: the first-load mark goes before the element it is for (found by the rewrite sim)', async () => {
 		const { chunk } = chunked([scoped()]);
 		await chunk(doc('').replace('</body></html>', ''), { done: false });
@@ -353,6 +381,17 @@ describe('element rewrites: failures cost only the element', () => {
 			expect(out.html).toContain('Card title');
 			expect(failed.map((f) => [f.code, f.name])).toEqual([[code, 'demo-link']]);
 		});
+
+	it('a render that writes og-h as an id ogygia never writes (00, 0x0) has lost the mark: said as rewrite_marks_lost, never settled as a host without a plan', async () => {
+		for (const id of ['0$1', '$1x0', ' $1']) {
+			const { chunk, failed } = chunked([
+				picky((el) => el.html.replace(/og-h="(\d+)"/, `og-h="${id}"`))
+			]);
+			const out = await chunk(page);
+			expect(out.html).toContain('<demo-link>bad</demo-link>');
+			expect(failed.map((f) => [f.code, f.name])).toEqual([['rewrite_marks_lost', 'demo-link']]);
+		}
+	});
 
 	it('a batch with the wrong count is retried one at a time', async () => {
 		const render = vi.fn((els: readonly RewriteElement[]) =>

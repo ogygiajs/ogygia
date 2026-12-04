@@ -3,11 +3,12 @@
  * app's transform, the transform renders its plan on the hosts ogygia will restore, and settle keeps
  * exactly what the browser's restorer needs — or strips everything, for a host without a plan.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
 	closes_all,
 	LocalMarks,
 	mark,
+	planned_hosts,
 	restored_ids,
 	settle,
 	tag_name,
@@ -343,6 +344,55 @@ describe('closes_all', () => {
 describe('restored_ids', () => {
 	it('reads og-h however a serializer quotes it', () => {
 		expect([...restored_ids(`<a og-h="1"><b og-h='2'><i og-h=3></i></b></a>`)]).toEqual([1, 2, 3]);
+	});
+
+	it('reads an id only as settle plans one: an og-h of 00, 0x0, 1e1 or " 0" names no restored host', () => {
+		for (const id of ['00', '0x0', '1e1', ' 0', '01', ''])
+			expect(restored_ids(`<x-card og-h="${id}" og-shadow="k">`)).toEqual(new Set());
+	});
+});
+
+describe('planned_hosts on a long text that spells og-shadow', () => {
+	const walked = (html: string): number => {
+		let n = 0;
+		const last = String.prototype.lastIndexOf;
+		const first = String.prototype.indexOf;
+		const back = vi.spyOn(String.prototype, 'lastIndexOf').mockImplementation(function (
+			this: string,
+			s: string,
+			from?: number
+		) {
+			const r = last.call(this, s, from);
+			if (this === html) n += (from ?? this.length) - (r === -1 ? 0 : r);
+			return r;
+		});
+		const ahead = vi.spyOn(String.prototype, 'indexOf').mockImplementation(function (
+			this: string,
+			s: string,
+			from?: number
+		) {
+			const r = first.call(this, s, from);
+			if (this === html) n += (r === -1 ? this.length : r) - (from ?? 0);
+			return r;
+		});
+		try {
+			planned_hosts(html);
+		} finally {
+			back.mockRestore();
+			ahead.mockRestore();
+		}
+		return n;
+	};
+
+	it('reads each character a bounded number of times, in any case and after a stray <: never once per word', () => {
+		const words = 'og-shadow '.repeat(4000);
+		for (const html of [
+			`<x-card>${words}</x-card>`,
+			`<x-card>${words.toUpperCase()}</x-card>`,
+			`<x-card>a < b ${words}</x-card>`,
+			`<x-card>${'< og-shadow '.repeat(4000)}</x-card>`
+		])
+			expect(walked(html)).toBeLessThanOrEqual(4 * html.length);
 	});
 });
 

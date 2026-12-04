@@ -576,6 +576,39 @@ describe('a held element that never closes', () => {
 		expect(seen[0].html).not.toContain('<svg');
 		expect(out).toContain('<svg><x-panel/></svg>a</x-panel><b og-c="0.1">after</b>');
 	});
+
+	it('inside an svg foreignObject, HTML rules are back: an element of the held name closed on itself there stays open, as the browser keeps it', async () => {
+		for (const [html, part] of [
+			[
+				'<x-card><x-panel><svg><foreignObject><x-panel/>z</x-panel></foreignObject></svg>a</x-panel><b>after</b></x-card>',
+				'<x-panel><svg><foreignObject><x-panel/>z</x-panel></foreignObject></svg>a</x-panel>'
+			],
+			[
+				'<x-card><svg><foreignObject><x-panel/>z</x-panel></foreignObject></svg><b>after</b></x-card>',
+				'<x-panel/>z</x-panel>'
+			]
+		] as const) {
+			const seen: RewriteElement[] = [];
+			const { pass, failed } = response([card(seen)]);
+			const out = await pass.region(html);
+			expect(failed).toEqual([]);
+			expect(seen[0].html).toContain('<og-held og-i="0"></og-held>');
+			expect(seen[0].html).not.toContain('z');
+			expect(seen[0].html).toContain('after</b>');
+			expect(out).toContain(part);
+		}
+	});
+
+	it('production says rewrite_held_unclosed once per response and element name', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const pass = rewrite_pass([step_of({ ...card(), hold: ['p'] })], event_of(), { dev: false });
+		await pass.region('<x-card><p>a<p>b</x-card><x-card><p>c<p>d</x-card>');
+		const said = warn.mock.calls
+			.map((c) => String(c[0]))
+			.filter((l) => l.includes('rewrite_held_unclosed'));
+		expect(said).toHaveLength(1);
+		warn.mockRestore();
+	});
 });
 
 describe('a content mark after a tag closed on itself', () => {
