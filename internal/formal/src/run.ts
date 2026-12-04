@@ -223,6 +223,31 @@ const names_in = (value: string): string[] | null =>
 		? [...value.matchAll(/"([^"]*)"/g)].map((n) => n[1]!)
 		: null;
 
+/** The elements of a set's text written out (`<<"a", 1>>, {1, 2}`): split at its commas outside
+ *  any tuple, set, record, call or string. */
+function elements(text: string): string[] {
+	const out: string[] = [];
+	let depth = 0;
+	let from = 0;
+	let quoted = false;
+	for (let i = 0; i < text.length; i++) {
+		const c = text[i]!;
+		if (c === '"') quoted = !quoted;
+		else if (quoted) continue;
+		else if (text.startsWith('<<', i) || text.startsWith('>>', i)) {
+			depth += c === '<' ? 1 : -1;
+			i++;
+		} else if ('([{'.includes(c)) depth++;
+		else if (')]}'.includes(c)) depth--;
+		else if (c === ',' && depth === 0) {
+			out.push(text.slice(from, i));
+			from = i + 1;
+		}
+	}
+	out.push(text.slice(from));
+	return out.filter((e) => e.trim() !== '');
+}
+
 /** Why `m`'s sizes are refused, or null: a constant with no entry in `least`, one below its least
  *  size, a set of strings not said to be read whole or by name, one said to be a set of names that
  *  is none, or one held to a value it does not have. */
@@ -252,10 +277,7 @@ function too_small(
 		if (names !== null)
 			return `${m.name}: ${k} is a set of names, and LEAST gives it a plain size: say whether the design reads it whole ({ whole: n }, as Regions) or tells its names apart ({ by_name: n, why }), so no set is read either way unsaid`;
 		if (text.startsWith('{') && text.endsWith('}')) {
-			const count = text
-				.slice(1, -1)
-				.split(',')
-				.filter((e) => e.trim() !== '').length;
+			const count = elements(text.slice(1, -1)).length;
 			if (count < held) return `${m.name}: ${k} has ${count}, below its least size, ${held}`;
 		} else if (!/^\d+$/.test(text))
 			return `${m.name}: ${k} = ${v} is no size (a set or a number): hold it to its value in LEAST ({ is, why }), so the run can hold it to something`;
