@@ -75,8 +75,8 @@ const BOOL_WORD: ReadonlyMap<string, boolean> = new Map([
 /**
  * The default fence-meta parser: reads CHROME meta from the infostring after the language, split
  * the way mdsvex reads it (`fence_meta`): `key="value"` and `key=value` pairs (`file="app.js"`,
- * `copy=false`, `link=false`), booleans coerced, and the title (`title="app.js"` or `[app.js]`)
- * mirrored to `file`, the code chrome's label. The highlight conventions (`{1-3,5}`, `/word/`) are
+ * `copy=false`, `link=false`), booleans coerced, and the title (`title="app.js"`, `title=app.js`
+ * or `[app.js]`) mirrored to `file`, the code chrome's label. The highlight conventions (`{1-3,5}`, `/word/`) are
  * mdsvex's to read.
  */
 export function infostring(): MetaParser {
@@ -87,10 +87,8 @@ export function infostring(): MetaParser {
 		for (const [key, value] of read.props) {
 			meta[key] = value === true ? true : (BOOL_WORD.get(value) ?? value);
 		}
-		if (read.title !== undefined) {
-			meta.title = read.title;
-			meta.file ??= read.title;
-		}
+		if (read.title !== undefined) meta.title = read.title;
+		if (typeof meta.title === 'string' && meta.title) meta.file ??= meta.title;
 		return { ...fence, meta };
 	};
 }
