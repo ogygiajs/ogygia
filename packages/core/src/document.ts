@@ -29,7 +29,7 @@ import { PageSeed } from './server/page-seed.ts';
 import { page_seed_reducers } from './server/page-stream.ts';
 import { analyze } from './seed-refs.ts';
 import { WIRE_FORMAT_JSON } from './server/props-wire.ts';
-import { OG_FORMAT, OGYGIA_DEV_HMR, OGYGIA_PAGE } from './wire-markup.ts';
+import { CSR_FALSE_META, OG_FORMAT, OGYGIA_DEV_HMR, OGYGIA_PAGE } from './wire-markup.ts';
 import { HAS, runtime_url, router_enabled, view_transitions } from 'ogygia:server';
 import { F_PAGE } from './contract/features.ts';
 import { dev_hmr_url } from './dev-hmr-url.ts';
@@ -155,9 +155,7 @@ export async function document(
 	if (options.title && next_tag(head_so_far(), 'title', 0) === null) {
 		head.push(`<title>${escape_text(options.title)}</title>`);
 	}
-	// The same three injections the handle makes into a Kit page, presence-checked the same way
-	// (head-presence guards against prose false-matches). The runtime bootstrap is unconditional —
-	// a document with islands needs it with or without the SPA router.
+	head.push(CSR_FALSE_META);
 	if (router_enabled && !page_declares_router_meta(head_so_far())) {
 		head.push(`<meta name="ogygia-router" content="${view_transitions ? 'vt' : 'plain'}">`);
 	}

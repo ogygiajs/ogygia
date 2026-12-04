@@ -459,6 +459,10 @@ export function is_kit_boot_script(
 	return KIT_ASSIGN.test(text);
 }
 
+/** The route fact on a csr=false document: every page ogygia renders without Kit's client (a Kit
+ *  page's handle, `document()`) carries it, with the router on or off. */
+export const CSR_FALSE_META = '<meta name="ogygia-csr" content="false">';
+
 /**
  * The route fact, when the server stamped it: `<meta name="ogygia-csr" content="true">` on a
  * csr=true document. `null` when the document carries no such meta (an older document, a

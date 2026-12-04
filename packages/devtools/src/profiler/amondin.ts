@@ -518,10 +518,11 @@ function visit_regions(): Record<string, unknown>[] {
 	return out;
 }
 
-/** The restorer's log (runtime/restore.ts `__og_restore_log`): its late and mismatched hosts. */
-function restores_part(): { restores?: unknown[] } {
-	const log = restore_log();
-	return log.length ? { restores: log.slice(0, 20) } : {};
+/** The restorer's log (runtime/restore.ts `__og_restore_log`): its late and mismatched hosts, the
+ *  first 20, the only records the visit keeps (visit.ts `parse_visit`). */
+export function restores_part(): { restores?: unknown[] } {
+	const kept = restore_log().filter((e) => e.kind === 'late' || e.kind === 'mismatch');
+	return kept.length ? { restores: kept.slice(0, 20) } : {};
 }
 
 const part: RegionPart = {
