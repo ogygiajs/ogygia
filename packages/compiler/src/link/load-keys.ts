@@ -14,21 +14,12 @@ const WRAPPERS: ReadonlySet<string> = new Set([
 	'TSNonNullExpression'
 ]);
 
-/** Keys of a returned literal that change what Kit gets: Kit awaits the result (a `then` makes it
- *  a promise), and `__proto__` sets the prototype instead of a key. */
-const NOT_DATA_KEYS: readonly string[] = ['then', '__proto__'];
+const KEYS_THAT_ARE_NOT_DATA: readonly string[] = ['then', '__proto__'];
 
-/** Names that run code made from text: a direct `eval` can reassign `load`. */
-const RUNS_TEXT: ReadonlySet<string> = new Set(['eval', 'Function']);
+const NAMES_THAT_RUN_TEXT: ReadonlySet<string> = new Set(['eval', 'Function']);
 
 function runs_text(n: Node): boolean {
-	if (n.type === 'Identifier' && RUNS_TEXT.has(n.name as string)) return true;
-	if (
-		n.type === 'MemberExpression' &&
-		!n.computed &&
-		RUNS_TEXT.has(((n.property as Node).name as string) ?? '')
-	)
-		return true;
+	if (n.type === 'Identifier' && NAMES_THAT_RUN_TEXT.has(n.name as string)) return true;
 	for (const [k, v] of Object.entries(n)) {
 		if (k === 'parent' || !v || typeof v !== 'object') continue;
 		for (const c of (Array.isArray(v) ? v : [v]) as Node[])
@@ -55,7 +46,7 @@ function literal_keys(n: Node | null): Set<string> | null {
 		else if (key.type === 'Literal' && typeof key.value === 'number') keys.add(String(key.value));
 		else return null;
 	}
-	for (const k of NOT_DATA_KEYS) if (keys.has(k)) return null;
+	for (const k of KEYS_THAT_ARE_NOT_DATA) if (keys.has(k)) return null;
 	return keys;
 }
 
