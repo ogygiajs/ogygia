@@ -233,8 +233,6 @@ function sections_file(doc_key: string): string | null {
 	return dir === null ? null : `${dir}/${doc_key}.json`;
 }
 
-/** The page's search sections as an import of the file the build cache keeps them in, so a page
- *  module holds none and search loads them when it reads the page; with no build cache, inline. */
 function sections_line(page: string, doc_key: string, sections: PageSection[]): string {
 	const file = sections_file(doc_key);
 	if (file === null)

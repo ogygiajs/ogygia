@@ -7,6 +7,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CompilerSession } from 'mdsvex/compile';
 import { dedent } from '@ogygia/core/plugin/utils';
+import { BuildCache, __set_build_cache_root } from '@ogygia/compiler';
 import { ogygiaPreprocess, type MarkdownOptions } from '../src/markdown/index.ts';
 import { markdown } from '../src/formats.ts';
 import { split_sections, strip_prose } from '../src/site/search-sections.ts';
@@ -73,6 +74,36 @@ describe('a page is parsed once', () => {
 			/export const __ogygia_sections = \(\) => import\("[^"]+\.json"\)\.then\(\(m\) => m\.default\);/
 		);
 		expect(code).not.toContain('"text":"Run it."');
+	});
+
+	it('search loads the sections of a page only when it reads the page', async () => {
+		const code = await compile(PAGE_ONCE, undefined, '/x/on-read.svx');
+		const load = vi.fn(async () => sections_of(code, '/x/page.svx'));
+		const mod = { ...module_of(code, async () => PAGE_ONCE), __ogygia_sections: load };
+		const entry = await markdown({ './page.svx': mod }).get('page');
+		expect(load).not.toHaveBeenCalled();
+		expect(rows(await split_sections(entry!))).toEqual([
+			[null, 'Lead.'],
+			['setup', 'Run it.']
+		]);
+		expect(load).toHaveBeenCalledTimes(1);
+	});
+
+	it('with no build cache, a page module holds its sections inline and search reads them', async () => {
+		const root = path.dirname(new BuildCache('probe').dir()!);
+		__set_build_cache_root(null);
+		try {
+			const code = await compile(`${PAGE_ONCE}\n${Math.random()}\n`, undefined, '/x/inline.svx');
+			expect(code).toMatch(/export const __ogygia_sections = \(\) => Promise\.resolve\(\[/);
+			expect(code).not.toMatch(/__ogygia_sections = \(\) => import\(/);
+			const entry = await markdown({ './page.svx': module_of(code, async () => '') }).get('page');
+			expect(rows(await split_sections(entry!))).toEqual([
+				[null, 'Lead.'],
+				['setup', expect.stringContaining('Run it.')]
+			]);
+		} finally {
+			__set_build_cache_root(root);
+		}
 	});
 
 	it('a kept compile whose sections file is gone compiles again and writes it back', async () => {
