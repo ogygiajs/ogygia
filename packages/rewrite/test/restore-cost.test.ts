@@ -3,7 +3,7 @@
 // and a later chunk's restore reads only what came since the last restore.
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { Window } from 'happy-dom';
-import { restore } from '../src/restore.ts';
+import { restore, restore_adopt } from '../src/restore.ts';
 
 const KEYS = ['window', 'document', 'CustomEvent', 'MutationObserver', 'CSSStyleSheet', 'CSS'];
 const g = globalThis as Record<string, unknown>;
@@ -50,6 +50,27 @@ test('a page of og-handoff="replace" hosts takes its roots’ records a number o
 	expect(big).toBeLessThanOrEqual(2 * small + 2);
 });
 
+test('a page with no og-handoff="replace" host makes no observer of replace roots', () => {
+	const doc = win.document as unknown as Document;
+	doc.head.innerHTML = '<template data-og-head="k"><style>b{color:red}</style></template>';
+	doc.body.innerHTML = host(0) + host(1);
+	expect(restore(doc)).toBe(2);
+	restore_adopt();
+	expect((win as unknown as { __og_replace?: unknown }).__og_replace).toBeUndefined();
+});
+
+test('a replace host that never upgrades, then leaves the page, is not held by the page’s watch of replace roots', () => {
+	const doc = win.document as unknown as Document;
+	doc.head.innerHTML = '<template data-og-head="k"><style>b{color:red}</style></template>';
+	doc.body.innerHTML = host(0, ' og-handoff="replace"') + host(1, ' og-handoff="replace"');
+	expect(restore(doc)).toBe(2);
+	const w = win as unknown as { __og_replace?: { roots: Map<Node, unknown> } };
+	expect(w.__og_replace?.roots.size).toBe(2);
+	doc.querySelector('demo-card')!.remove();
+	restore_adopt();
+	expect(w.__og_replace?.roots.size ?? 0).toBe(1);
+});
+
 test('a later chunk’s restore reads only what came since the last restore, never the whole document (#2266)', () => {
 	const doc = win.document as unknown as Document;
 	doc.head.innerHTML = '<template data-og-head="k"><style>b{color:red}</style></template>';
@@ -72,13 +93,19 @@ test('a later chunk’s restore reads only what came since the last restore, nev
 	]);
 	let restored = 0;
 	const per: number[] = [];
+	let running: Element | null = null;
+	Object.defineProperty(doc, 'currentScript', { configurable: true, get: () => running });
+	undo.push(() => Reflect.deleteProperty(doc, 'currentScript'));
+	const SCRIPT = '<script og-restore></script>';
 	try {
-		doc.body.innerHTML = host(0);
+		doc.body.innerHTML = host(0) + SCRIPT;
+		running = doc.body.lastElementChild;
 		restored += restore(doc);
 		for (let c = 1; c <= 6; c++) {
 			const t = doc.createElement('template');
-			t.innerHTML = host(2 * c - 1) + host(2 * c);
+			t.innerHTML = host(2 * c - 1) + host(2 * c) + SCRIPT;
 			doc.body.append(t.content);
+			running = doc.body.lastElementChild;
 			reads.length = 0;
 			restored += restore(doc, 1);
 			per.push(reads.length);
