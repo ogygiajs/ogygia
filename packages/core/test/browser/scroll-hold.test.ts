@@ -105,3 +105,47 @@ it('a page still too short to reach the saved position is put there once it grow
 	wake(region);
 	visit.close();
 });
+
+/** A region that takes no box of its own (`display: contents`, as the server writes every region),
+ *  placed by what it renders: `top` px of page above it, a child `child` px tall. */
+function box_less(wake: string, top: number, child: number): HTMLElement {
+	root = document.createElement('div');
+	root.innerHTML = `<div style="height: ${top}px"></div><ogygia-region entry="/never-loaded.js" wake="${wake}" style="display:contents"><div style="height: ${child}px; overflow: hidden">r</div></ogygia-region><div style="height: 6000px"></div>`;
+	document.body.prepend(root);
+	return root.querySelector('ogygia-region')!;
+}
+
+it('a region with no box of its own above the saved position is held for, placed by what it renders (#2208)', async () => {
+	const region = box_less('load', 0, 0);
+	const visit = scope();
+	hold_scroll({ x: 0, y: 1200 }, lifeOf(visit));
+	await frame();
+	await frame();
+	expect(document.documentElement.style.overflowAnchor).toBe('none');
+	wake(region);
+	await frame();
+	await frame();
+	expect(scrollY).toBeCloseTo(1200, 0);
+	expect(document.documentElement.style.overflowAnchor).toBe('');
+	visit.close();
+});
+
+it('a visible region with no box of its own that reaches over the saved position is held for (#2208)', async () => {
+	box_less('visible', 0, 2000);
+	const visit = scope();
+	hold_scroll({ x: 0, y: 1200 }, lifeOf(visit));
+	await frame();
+	await frame();
+	expect(document.documentElement.style.overflowAnchor).toBe('none');
+	visit.close();
+});
+
+it('a region with no box of its own far below the saved position is not held for (#2208)', async () => {
+	box_less('load', 4000, 0);
+	const visit = scope();
+	hold_scroll({ x: 0, y: 1200 }, lifeOf(visit));
+	await frame();
+	await frame();
+	expect(document.documentElement.style.overflowAnchor).toBe('');
+	visit.close();
+});
