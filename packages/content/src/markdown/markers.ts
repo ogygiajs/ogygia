@@ -134,6 +134,8 @@ function line_of(src: string, i: number): Line {
 	return { end, first, last };
 }
 
+const PLUS = 43;
+const MINUS = 45;
 /** `+++added+++` and `---removed---` pairs: the delimiters taken out, what each pair held classed.
  *  @heisenbench linear in source */
 export function take_inline_marks(
@@ -143,8 +145,10 @@ export function take_inline_marks(
 	const found: Array<{ at: number; m: Marker }> = [];
 	let line = BEFORE_ANY_LINE;
 	for (let i = 0; i < source.length - 2; i++) {
-		const m = source.slice(i, i + 3);
-		if (m !== '+++' && m !== '---') continue;
+		const c = source.charCodeAt(i);
+		if (c !== PLUS && c !== MINUS) continue;
+		if (source.charCodeAt(i + 1) !== c || source.charCodeAt(i + 2) !== c) continue;
+		const m: Marker = c === PLUS ? '+++' : '---';
 		if (m === '---') {
 			if (i > line.end) line = line_of(source, i);
 			if (line.first === i && line.last === i + 2) continue;
