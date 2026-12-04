@@ -34,6 +34,15 @@ describe('retryBudget', () => {
 		expect(b.retry()).toBe(false);
 	});
 
+	it('does not count a retry that got its answer, so a peer that came back keeps the budget', () => {
+		const b = retryBudget(policy({ budget: { share: 0, floor: 2 } }));
+		expect(b.retry()).toBe(true);
+		b.answered();
+		expect(b.retry()).toBe(true);
+		expect(b.retry()).toBe(true);
+		expect(b.retry()).toBe(false);
+	});
+
 	it('forgets the tries older than its window, so a later failure gets its retries again', () => {
 		let now = 1_000;
 		vi.spyOn(clock, 'mono').mockImplementation(() => now);

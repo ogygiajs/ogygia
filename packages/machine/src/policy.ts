@@ -106,6 +106,9 @@ export interface RetryBudget {
 	/** May one more try after a failed one go out? Spends it when it may. Always yes for a policy
 	 *  with no budget. */
 	retry(): boolean;
+	/** The retry it spent last got its answer: it is not spent, since the budget caps the retries a
+	 *  failing peer is sent. */
+	answered(): void;
 }
 
 function forget_before(times: number[], since: number): void {
@@ -135,6 +138,9 @@ class Retries implements RetryBudget {
 			return false;
 		this.#spent.push(now);
 		return true;
+	}
+	answered(): void {
+		this.#spent.pop();
 	}
 }
 

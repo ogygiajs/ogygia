@@ -381,7 +381,7 @@ const done = await thaws.put(evict); // true once applied, false once given up (
 - **Done means applied.** The receiver applies the work first and records its id after. A failed apply answers an error and is tried again; a second copy of an applied one is dropped.
 - **A policy is data.** `policy({ attempts, backoff, jitter, deadline })` is checked where it is written and frozen. `backoff` is a list of waits (the last repeats) or one number that doubles. Name each one for what it protects, so its numbers live in one place.
 - **`backoffAfter(policy, n, random?)`** is the wait before try `n + 1` once try `n` failed, for code that runs its own tries by a policy: `0` up to the timer limit, spread by `jitter` (`random` is 0 to 1, default `Math.random()`).
-- **A retry budget caps the retries of many senders together.** `policy({ ..., budget: { share, floor } })` names the numbers; `retryBudget(policy)` is the count, made once by the owner the senders share (a page, a client). Each first try calls `tried()`; each retry asks `retry()`, which spends one while the senders have retried fewer than the larger of `floor` and `share` of their first tries. When many fail at once (an outage), they retry a little, not each as much as one alone would; one failing alone keeps `floor` retries. With a `window` (ms), first tries and retries older than it are forgotten, so an outage that spent the budget leaves a sender failing alone later with its `floor` again. The policy stays plain and frozen: the count is never written onto it.
+- **A retry budget caps the retries of many senders together.** `policy({ ..., budget: { share, floor } })` names the numbers; `retryBudget(policy)` is the count, made once by the owner the senders share (a page, a client). Each first try calls `tried()`; each retry asks `retry()`, which spends one while the senders have retried fewer than the larger of `floor` and `share` of their first tries. When many fail at once (an outage), they retry a little, not each as much as one alone would; one failing alone keeps `floor` retries. A retry that got its answer calls `answered()`: it is not spent, since the budget caps the retries sent to a peer that keeps failing. With a `window` (ms), first tries and retries older than it are forgotten, so an outage that spent the budget leaves a sender failing alone later with its `floor` again. The policy stays plain and frozen: the count is never written onto it.
 
 ```ts
 const region = policy({
@@ -393,6 +393,7 @@ const region = policy({
 const retries = retryBudget(region); // one per page
 retries.tried(); // each first request
 if (!retries.retry()) giveUp(); // each failure: one more only while the page's budget lasts
+retries.answered(); // that retry got its answer: it is not spent
 ```
 
 ## Messages
