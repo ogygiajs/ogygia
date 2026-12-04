@@ -1,5 +1,5 @@
 ---
-'@ogygia/content': patch
+'@ogygia/content': minor
 ---
 
-The search index reads a page with a `:::name` directive, and a page mdsvex refuses fails the index with `content_search_page_refused` (and the macro check with `content_markdown_compile_failed`, naming the page), not with mdsvex's bare error or a partial read.
+The search index reads a page with a `:::name` directive, and a page mdsvex refuses fails coded (`content_search_page_refused` in search, `content_markdown_compile_failed` in the macro check), naming the page.
