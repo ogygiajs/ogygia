@@ -1,0 +1,82 @@
+import { afterAll, expect, test } from 'vitest';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { kit_major, kit_shared_server, resolve_kit_paths, running_kit } from '../src/kit.ts';
+
+const made: string[] = [];
+afterAll(() => {
+	for (const d of made) rmSync(d, { recursive: true, force: true });
+});
+const tmp = () => {
+	const d = realpathSync(mkdtempSync(path.join(tmpdir(), 'og-running-kit-')));
+	made.push(d);
+	return d;
+};
+
+/** A Kit copy at `dir` on `version`, with the runtime files ogygia reads. */
+const kit_at = (dir: string, version: string) => {
+	const runtime = path.join(dir, 'src', 'runtime');
+	mkdirSync(path.join(runtime, 'app', 'internal'), { recursive: true });
+	writeFileSync(path.join(runtime, 'shared-server.js'), '');
+	writeFileSync(path.join(runtime, 'app', 'internal', 'transport.js'), '');
+	writeFileSync(
+		path.join(dir, 'package.json'),
+		JSON.stringify({
+			name: '@sveltejs/kit',
+			version,
+			exports: { './package.json': './package.json' }
+		})
+	);
+	return dir;
+};
+const app_alias = (kit: string) => ({ find: '$app', replacement: `${kit}/src/runtime/app` });
+
+test("an app whose root resolves Kit 3 but runs a Kit 2 copy is on Kit 2, and its server reads that copy's public env", () => {
+	const dir = tmp();
+	const root = path.join(dir, 'app');
+	kit_at(path.join(root, 'node_modules', '@sveltejs', 'kit'), '3.1.0');
+	const running = kit_at(path.join(dir, 'outside', 'node_modules', '@sveltejs', 'kit'), '2.70.0');
+	const kit = running_kit(root, [app_alias(running)]);
+	expect(kit).toBe(running);
+	expect(kit_major(kit)).toBe(2);
+	expect(kit_shared_server(kit)?.file).toBe(
+		path.join(running, 'src', 'runtime', 'shared-server.js')
+	);
+});
+
+test('an app whose root resolves no Kit still reads the Kit that runs', () => {
+	const dir = tmp();
+	const root = path.join(dir, 'app');
+	mkdirSync(root, { recursive: true });
+	const running = kit_at(path.join(dir, 'outside', 'kit'), '2.70.0');
+	expect(running_kit(root, [app_alias(running)])).toBe(running);
+});
+
+test("a Kit 3 app running a second Kit copy fills that copy's transport, not the root's", () => {
+	const dir = tmp();
+	const root = path.join(dir, 'app');
+	kit_at(path.join(root, 'node_modules', '@sveltejs', 'kit'), '3.1.0');
+	const running = kit_at(path.join(dir, 'outside', 'kit'), '3.1.0');
+	expect(resolve_kit_paths(root, running_kit(root, [app_alias(running)])).kit_transport_init).toBe(
+		path.join(running, 'src', 'runtime', 'app', 'internal', 'transport.js')
+	);
+});
+
+test("a `$app` alias that names no Kit (a test's mocks) is passed over for the Kit's own, or the root's", () => {
+	const dir = tmp();
+	const root = path.join(dir, 'app');
+	const own = kit_at(path.join(root, 'node_modules', '@sveltejs', 'kit'), '2.70.0');
+	const mocks = { find: '$app', replacement: path.join(root, 'src', 'mocks', 'app') };
+	expect(running_kit(root, [mocks])).toBe(own);
+	const running = kit_at(path.join(dir, 'outside', 'kit'), '2.70.0');
+	expect(running_kit(root, [mocks, app_alias(running)])).toBe(running);
+});
+
+test('with no Kit plugin to name its runtime, the Kit the app root resolves is read', () => {
+	const dir = tmp();
+	const root = path.join(dir, 'app');
+	const own = kit_at(path.join(root, 'node_modules', '@sveltejs', 'kit'), '2.70.0');
+	expect(running_kit(root, [])).toBe(own);
+	expect(kit_shared_server(own)?.file).toBe(path.join(own, 'src', 'runtime', 'shared-server.js'));
+});
