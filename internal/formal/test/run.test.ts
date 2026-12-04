@@ -629,6 +629,34 @@ describe('pnpm formal', () => {
 		);
 	});
 
+	it('fails a limit that reads other state through a definition whose body starts at the start of a line, by the definition', () => {
+		const wake = small_wake();
+		const unindented = edited('RegionWake', (text) =>
+			before_app(
+				text,
+				dedent`
+					StillOut(r) ==
+					IF wake[r] = "waking" THEN FALSE ELSE TRUE
+				`
+			)
+		);
+		assert.match(
+			check_models(
+				[
+					{
+						...wake,
+						app_calls: {
+							...wake.app_calls!,
+							limits: { ...wake.app_calls!.limits, leave: 'left < MaxLeaves /\\ StillOut(r)' }
+						}
+					}
+				],
+				unindented
+			).failures.join('\n'),
+			/^RegionWake: app_calls limits leave by StillOut, which is no size of the model \(it reads wake;/
+		);
+	});
+
 	for (const [action, move] of [
 		['Fires(r)', 'touch'],
 		['Leaves(r)', 'leave'],
