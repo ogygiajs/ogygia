@@ -867,6 +867,31 @@ describe('search — projection', () => {
 			['start/cms#usage', 'Usage text.']
 		]);
 	});
+
+	it('a page mdsvex refuses fails the index with content_search_page_refused, naming the page and the line', async () => {
+		const site = mint_site(
+			content({
+				loader: fromArray([
+					{
+						id: 'start/broken',
+						filePath: 'content/docs/00-start/00-broken/+doc.svx',
+						data: { title: 'Broken' },
+						meta: { headings: [] },
+						source: async () => 'a[^1]\n'
+					}
+				]),
+				schema: docSchema
+			})
+		);
+		await expect(build_docs(site.outline)).rejects.toThrow(
+			expect.objectContaining({
+				code: 'content_search_page_refused',
+				message: expect.stringMatching(
+					/the page start\/broken, line 1\b.*\[\^1\] has no definition/
+				)
+			})
+		);
+	});
 });
 
 describe('search — engine + brain (Orama)', () => {
