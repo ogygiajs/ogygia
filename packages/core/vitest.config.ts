@@ -203,6 +203,12 @@ class RigPlans {
 		return (this.#worker = worker);
 	}
 
+	/** Lets the worker go, once the run's server closes: an idle worker, unref'd or not, holds the
+	 *  run's close until it times out. */
+	async close(): Promise<void> {
+		await this.#worker?.terminate();
+	}
+
 	#gone(error: Error): void {
 		this.#worker = null;
 		for (const answer of this.#asked.values()) answer.reject(error);
@@ -243,6 +249,7 @@ const RIG_ENTRY = /^\/@formal-rig\/([\w-]+)\.js$/;
 function formal_rig_entries(): Plugin {
 	return {
 		name: 'formal-rig-entries',
+		buildEnd: () => RIG_PLANS.close(),
 		configureServer(server) {
 			server.middlewares.use((req, res, next) => {
 				const name = RIG_ENTRY.exec(new URL(req.url ?? '/', 'http://rig').pathname)?.[1];
