@@ -7,9 +7,11 @@ const WS_G = /\s+/g;
 /** One search chunk of a page: the lead (`heading: null`), or a collected heading and its text. */
 export type PageSection = { heading: Heading | null; text: string };
 
-/** The sections a compiled page carries, by the page module's `source` function. */
-export const compiled_sections: WeakMap<() => Promise<string>, readonly PageSection[]> =
-	new WeakMap<() => Promise<string>, readonly PageSection[]>();
+/** How to load the sections a compiled page's parse read, by the page module's `source` function. */
+export const compiled_sections: WeakMap<
+	() => Promise<string>,
+	() => Promise<readonly PageSection[]>
+> = new WeakMap<() => Promise<string>, () => Promise<readonly PageSection[]>>();
 
 class Positions {
 	#at = new Map<string, number[]>();

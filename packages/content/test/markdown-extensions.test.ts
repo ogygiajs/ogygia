@@ -84,7 +84,7 @@ describe('markdown extensions', () => {
 		const counted = (salt: string): MarkdownExtension => {
 			const ext = shout(salt);
 			const finish = ext.finish!;
-			return { ...ext, finish: (c, f) => (calls++, finish(c, f)) };
+			return { ...ext, finish: (c, f, m) => (calls++, finish(c, f, m)) };
 		};
 		hold_markdown_extensions([plugin(counted('one'))]);
 		await compile('/app/src/content/ext/d.md', 'Hello *there*.\n');

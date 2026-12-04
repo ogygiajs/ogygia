@@ -12,6 +12,7 @@
  */
 
 import fs from 'node:fs';
+import { dirname, isAbsolute, relative } from 'node:path';
 import type { PreprocessorGroup } from 'svelte/compiler';
 import {
 	CompilerSession,
@@ -225,6 +226,25 @@ function script_json(value: unknown, all_lt: boolean): string {
 	return all_lt ? json.replace(LT_G, '\\u003c') : json.replace(LT_SCRIPT_G, '\\u003c');
 }
 
+const page_sections = new BuildCache<PageSection[]>('sections');
+
+function sections_file(doc_key: string): string | null {
+	const dir = page_sections.dir();
+	return dir === null ? null : `${dir}/${doc_key}.json`;
+}
+
+/** The page's search sections as an import of the file the build cache keeps them in, so a page
+ *  module holds none and search loads them when it reads the page; with no build cache, inline. */
+function sections_line(page: string, doc_key: string, sections: PageSection[]): string {
+	const file = sections_file(doc_key);
+	if (file === null)
+		return `export const __ogygia_sections = () => Promise.resolve(${script_json(sections, true)});`;
+	page_sections.set(doc_key, sections);
+	const rel = relative(dirname(page), file).replace(BACKSLASH_G, '/');
+	const spec = isAbsolute(page) ? (rel.startsWith('.') ? rel : `./${rel}`) : file;
+	return `export const __ogygia_sections = () => import(${JSON.stringify(spec)}).then((m) => m.default);`;
+}
+
 function with_metadata(
 	code: string,
 	frontmatter: Record<string, unknown> | undefined,
@@ -390,7 +410,12 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 				input.content
 			]);
 			const hit = doc_cache.get(doc_key);
-			if (hit && unchanged(hit.deps, hit.stamps))
+			const kept_sections = sections_file(doc_key);
+			if (
+				hit &&
+				unchanged(hit.deps, hit.stamps) &&
+				(kept_sections === null || fs.existsSync(kept_sections))
+			)
 				return { code: hit.code, map: undefined, dependencies: hit.deps };
 
 			let raw = input.content;
@@ -499,7 +524,7 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 			const lines: string[] = [];
 			const src = source_line(filename);
 			if (src) lines.push(src);
-			lines.push(`export const __ogygia_sections = ${script_json(sections, true)};`);
+			lines.push(sections_line(path, doc_key, sections));
 			lines.push(`export const __ogygia_css = ${JSON.stringify(content_css_key(path))};`);
 			lines.push(...extra);
 			if (

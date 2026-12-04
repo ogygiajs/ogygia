@@ -56,8 +56,8 @@ const markdown_format: Format<unknown, MarkdownMeta> = (resolved, id) => {
 		typeof mod.__ogygia_source === 'function'
 			? (mod.__ogygia_source as () => Promise<string>)
 			: undefined;
-	if (source && Array.isArray(mod.__ogygia_sections))
-		compiled_sections.set(source, mod.__ogygia_sections as PageSection[]);
+	if (source && typeof mod.__ogygia_sections === 'function')
+		compiled_sections.set(source, mod.__ogygia_sections as () => Promise<PageSection[]>);
 	const baked = (mod.__ogygia_region as { html?: string } | undefined)?.html;
 	const css_id = typeof mod.__ogygia_css === 'string' ? mod.__ogygia_css : undefined;
 	return {

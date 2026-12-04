@@ -16,7 +16,7 @@ import { __set_build_cache_root } from '@ogygia/compiler';
 import { markup_text } from '@ogygia/core/internal/instruments';
 import { ogygiaPreprocess, type MarkdownOptions } from '../src/markdown/index.ts';
 import { __set_fence_cache_dir } from '../src/markdown/fence-cache.ts';
-import type { PageSection } from '../src/markdown/sections.ts';
+import { sections_of } from './_sections.ts';
 
 const RUNS = Number(process.env.OGYGIA_FUZZ_RUNS ?? 60);
 const SEED = Number(process.env.OGYGIA_FUZZ_SEED ?? 2334);
@@ -24,7 +24,6 @@ const props = { seed: SEED, numRuns: RUNS };
 
 const F = '```';
 const REGION_RE = /export const __ogygia_region = \{ html: (".*") \};\n/;
-const SECTIONS_RE = /export const __ogygia_sections = (\[.*?\]);\n/s;
 const ENTITY_G = /&(?:#(\d+)|#x([\da-f]+)|(lt|gt|amp|quot|apos));/gi;
 const WS_G = /\s+/g;
 const NAMED: Readonly<Record<string, string>> = {
@@ -256,14 +255,15 @@ describe('generated pages through the whole markdown compile', () => {
 			fc.asyncProperty(
 				page.filter((p) => !p.grouped && p.code.length > 0),
 				async (p) => {
-					const out = await compile(p.source, plain, `/x/fuzz-region-${n++}.md`);
+					const file = `/x/fuzz-region-${n++}.md`;
+					const out = await compile(p.source, plain, file);
 					if ('error' in out) return;
 					const m = REGION_RE.exec(out.code);
 					expect(m).not.toBeNull();
 					const html = JSON.parse(m![1]!) as string;
 					const text = squeezed(decoded(markup_text(html)));
 					for (const line of p.code) expect(text).toContain(squeezed(line));
-					const sections = JSON.parse(SECTIONS_RE.exec(out.code)![1]!) as PageSection[];
+					const sections = sections_of(out.code, file);
 					const read = sections.map((s) => s.text).join('\n');
 					for (const line of p.code) if (line.length > 8) expect(read).not.toContain(line);
 				}

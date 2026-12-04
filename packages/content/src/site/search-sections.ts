@@ -37,7 +37,7 @@ export async function split_sections(page: IndexedPage): Promise<PageSection[]> 
 	const { source } = page;
 	if (!source) return [];
 	const compiled = compiled_sections.get(source);
-	if (compiled) return [...compiled];
+	if (compiled) return [...(await compiled())];
 	return fold_sections(await parsed_sections(source), headings_of(page.meta));
 }
 

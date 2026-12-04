@@ -2,6 +2,8 @@
 // where a line merely looks like one (#2281). A page compiled through the real markdown pipeline
 // carries the sections its one parse read; another source's text is parsed once by the index.
 // Every section keeps its own anchor and text.
+import fs from 'node:fs';
+import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CompilerSession } from 'mdsvex/compile';
 import { dedent } from '@ogygia/core/plugin/utils';
@@ -9,23 +11,22 @@ import { ogygiaPreprocess, type MarkdownOptions } from '../src/markdown/index.ts
 import { markdown } from '../src/formats.ts';
 import { split_sections, strip_prose } from '../src/site/search-sections.ts';
 import type { PageSection } from '../src/markdown/sections.ts';
+import { sections_of } from './_sections.ts';
 import type { Heading } from '../src/index.ts';
 
 const METADATA_RE = /export const metadata = (\{.*?\});/s;
-const SECTIONS_RE = /export const __ogygia_sections = (\[.*?\]);\n/s;
-
 async function compile(source: string, options?: MarkdownOptions, filename = '/x/page.svx') {
 	const out = await ogygiaPreprocess(options).markup?.({ content: source, filename });
 	return (out as { code: string }).code;
 }
 
-/** The page module a compile gives, as the markdown format reads it. */
+/** The page module a compile of a page in `/x/` gives, as the markdown format reads it. */
 function module_of(code: string, source: () => Promise<string>) {
 	return {
 		default: () => null,
 		metadata: JSON.parse(METADATA_RE.exec(code)![1]!) as Record<string, unknown>,
 		__ogygia_source: source,
-		__ogygia_sections: JSON.parse(SECTIONS_RE.exec(code)![1]!) as PageSection[]
+		__ogygia_sections: async () => sections_of(code, '/x/page.svx')
 	};
 }
 
@@ -72,6 +73,18 @@ describe('a page is parsed once', () => {
 			/export const __ogygia_sections = \(\) => import\("[^"]+\.json"\)\.then\(\(m\) => m\.default\);/
 		);
 		expect(code).not.toContain('"text":"Run it."');
+	});
+
+	it('a kept compile whose sections file is gone compiles again and writes it back', async () => {
+		const file = (code: string) =>
+			path.resolve('/x', JSON.parse(/__ogygia_sections = \(\) => import\(("[^"]+")\)/.exec(code)![1]!) as string);
+		const pp = ogygiaPreprocess();
+		const page = { content: `${PAGE_ONCE}\n${Math.random()}\n`, filename: '/x/gone.svx' };
+		const first = ((await pp.markup!(page)) as { code: string }).code;
+		fs.rmSync(file(first));
+		const again = ((await pp.markup!(page)) as { code: string }).code;
+		expect(again).toBe(first);
+		expect(fs.existsSync(file(again))).toBe(true);
 	});
 
 	it('a source the compile did not read is parsed once, and once only for the same text', async () => {
