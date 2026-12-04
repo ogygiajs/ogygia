@@ -101,8 +101,10 @@ export interface Entry {
 
 const SCRIPT_OPEN_RE = /<script\b/;
 const SCRIPT_CLOSE_RE = /<\/script>/;
-const REGEX_AFTER =/[(,=:[!&|?{};+\-*%~^]$|\b(?:return|typeof|case|of|in)$|^$/;
+const REGEX_AFTER = /[(,=:[!&|?{};+\-*%~^]$|\b(?:return|typeof|case|of|in)$|^$/;
 const TEMPLATE_TEXT = -1;
+const WS_RE = /\s/;
+const TAIL = 8;
 
 /** Reads a file's code line by line, leaving out the text of its strings, template literals (a
  *  template may span lines) and regex literals, and a trailing comment, so a brace written in one is
@@ -112,8 +114,8 @@ export class CodeReader {
 
 	/** The line's code outside every literal. */
 	outside(line: string): string {
-		let out = '';
-		let before = '';
+		const out: string[] = [];
+		const before: string[] = [];
 		for (let i = 0; i < line.length; i++) {
 			const c = line[i]!;
 			const top = this.#stack.at(-1);
@@ -137,7 +139,7 @@ export class CodeReader {
 				this.#stack.push(TEMPLATE_TEXT);
 				continue;
 			}
-			if (c === '"' || c === "'" || (c === '/' && REGEX_AFTER.test(before.trimEnd()))) {
+			if (c === '"' || c === "'" || (c === '/' && REGEX_AFTER.test(tail_of(before)))) {
 				let in_class = false;
 				for (i++; i < line.length; i++) {
 					const d = line[i]!;
@@ -146,19 +148,27 @@ export class CodeReader {
 					else if (c === '/' && d === ']') in_class = false;
 					else if (d === c && !in_class) break;
 				}
-				before += ' x';
+				before.push(' ', 'x');
 				continue;
 			}
-			before += c;
-			if (top === undefined) out += c;
+			before.push(c);
+			if (top === undefined) out.push(c);
 			else if (c === '{') this.#stack[this.#stack.length - 1] = top + 1;
 			else if (c === '}') {
 				if (top === 0) this.#stack.pop();
 				else this.#stack[this.#stack.length - 1] = top - 1;
 			}
 		}
-		return out;
+		return out.join('');
 	}
+}
+
+/** The last few characters of `chars` before its trailing whitespace: enough to end in the longest
+ *  word `REGEX_AFTER` reads, with the character before it. */
+function tail_of(chars: readonly string[]): string {
+	let end = chars.length;
+	while (end > 0 && WS_RE.test(chars[end - 1]!)) end--;
+	return chars.slice(Math.max(0, end - TAIL), end).join('');
 }
 
 /** Every entry in one file's text. */
