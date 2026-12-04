@@ -139,3 +139,58 @@ describe('markdown extensions', () => {
 		);
 	});
 });
+
+const MOVED_PAGE = [
+	'## Top',
+	'',
+	'### A',
+	'',
+	'### B',
+	'',
+	'[x](/y)',
+	'',
+	'```ts',
+	'let a = 1;',
+	'```',
+	''
+].join('\n');
+
+const MOVED_WRITTEN: readonly number[] = [0, 1, 2, 3, 4, 9, 10, 11, 12, 5, 6, 7, 8];
+
+function moved(key: string): MarkdownExtension {
+	return {
+		name: 'moved',
+		cache_key: () => 'moved',
+		written: (source) =>
+			source === MOVED_PAGE ? { key, at: (line) => [MOVED_WRITTEN[line] ?? line, 0] } : null
+	};
+}
+
+const compile_plain = (filename: string, content: string) =>
+	compiled(ogygiaPreprocess({}), { content, filename });
+
+const LINK_LINE_RE = /"href":"\/y","text":"x","line":(\d+)/;
+const CODE_ID_RE = /<pre[^>]*\bid="([^"]+)"/;
+
+describe('a page an earlier transform rewrote', () => {
+	it('a code block is scoped by the heading it was written under, and a link names the line it was written on', async () => {
+		const plain = await compile_plain('/app/src/content/ext/moved-plain.md', MOVED_PAGE);
+		expect(CODE_ID_RE.exec(plain)?.[1]).toMatch(/^top-b-code-/);
+		expect(LINK_LINE_RE.exec(plain)?.[1]).toBe('7');
+		hold_markdown_extensions([plugin(moved('1'))]);
+		const code = await compile_plain('/app/src/content/ext/moved.md', MOVED_PAGE);
+		expect(CODE_ID_RE.exec(code)?.[1]).toMatch(/^top-a-code-/);
+		expect(LINK_LINE_RE.exec(code)?.[1]).toBe('11');
+	});
+
+	it('where the text was written is part of the document’s cache key', async () => {
+		hold_markdown_extensions([plugin(moved('1'))]);
+		const first = await compile_plain('/app/src/content/ext/moved-key.md', MOVED_PAGE);
+		expect(CODE_ID_RE.exec(first)?.[1]).toMatch(/^top-a-code-/);
+		hold_markdown_extensions([
+			plugin({ ...moved('2'), written: () => ({ key: '2', at: (line: number) => [line, 0] }) })
+		]);
+		const again = await compile_plain('/app/src/content/ext/moved-key.md', MOVED_PAGE);
+		expect(CODE_ID_RE.exec(again)?.[1]).toMatch(/^top-b-code-/);
+	});
+});

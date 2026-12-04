@@ -1,6 +1,6 @@
 import type { Plugin } from 'vite';
 
-type Hook = 'transform' | 'watchChange';
+type Hook = 'transform' | 'watchChange' | 'configResolved';
 
 /** A Vite plugin's hook as a plain call, run with a context that records the files it watches. */
 export function hook(
