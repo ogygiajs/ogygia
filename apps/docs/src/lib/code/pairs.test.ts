@@ -85,7 +85,7 @@ test('a fence inside a list stays with its words', () => {
 	assert.equal(page_of(md), null);
 });
 
-test('a code group sits beside the words, and a callout with words and a fence stays with them', () => {
+test('a code group and a callout stay with their words, as content turns them into markup before the page is laid out', () => {
 	const md = dedent`
 		## one
 
@@ -106,11 +106,17 @@ test('a code group sits beside the words, and a callout with words and a fence s
 		\`\`\`
 
 		:::
+
+		\`\`\`ts
+		beside
+		\`\`\`
 	`;
 	const out = page_of(md)!;
 	const [words, codes] = out.split('<div class="og-codes">');
 	assert.match(words!, /::: tip[\s\S]*in a callout[\s\S]*:::/);
-	assert.match(codes!, /::: code-group[\s\S]*npm i ogygia[\s\S]*:::/);
+	assert.match(words!, /::: code-group[\s\S]*npm i ogygia[\s\S]*:::/);
+	assert.doesNotMatch(codes!, /npm i ogygia/);
+	assert.match(codes!, /beside/);
 });
 
 test('component scripts stay at the top level, outside every pair', () => {
