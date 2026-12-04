@@ -871,6 +871,39 @@ describe('pnpm formal', () => {
 			);
 		});
 
+	/** Lock, with one more constant `name` and a definition of the design that reads it. */
+	const lock_with = (name: string, reads: string) =>
+		edited('Lock', (text) =>
+			before_app(text.replace(/^CONSTANTS Owners, MaxTokens, MaxAsks$/m, `$&, ${name}`), reads)
+		);
+
+	for (const [what, name, value, least, reads] of [
+		[
+			'a set of kinds it names one by one',
+			'Kinds',
+			'{"css", "js"}',
+			{ by_name: 2, why: 'a test: css and js are told apart' },
+			'StylesFirst == "css" \\in Kinds'
+		],
+		[
+			'a constant that is no size',
+			'Policy',
+			'"fast"',
+			{ is: '"fast"', why: 'a test: the policy the code ships' },
+			'Fast == Policy = "fast"'
+		]
+	] as const)
+		it(`runs a design with ${what}, declared in the least sizes`, () => {
+			const lock = model('Lock');
+			const out = check_at(
+				[{ ...lock, constants: { ...lock.constants, [name]: value } }],
+				lock_with(name, reads),
+				undefined,
+				{ ...LEAST, Lock: { ...LEAST.Lock!, [name]: least } }
+			);
+			assert.deepEqual(out.failures, []);
+		});
+
 	for (const [constant, value, said] of [
 		['MaxLeaves', '1', 'RegionWake: MaxLeaves = 1 is below its least size, 2'],
 		['MaxVisits', '1', 'RegionWake: MaxVisits = 1 is below its least size, 2'],
