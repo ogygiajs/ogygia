@@ -27,7 +27,7 @@ type Step = { kind: 'link' | 'goto replace'; to: Path } | { kind: 'refresh' };
 type Answer = 'page' | '500' | 'dropped';
 
 const page_html = (path: string, n: number) =>
-	`<!doctype html><html><head><meta name="ogygia-router" content="plain"><title>${path}</title></head><body><main data-page="${path}" data-n="${n}">${path}</main></body></html>`;
+	`<!doctype html><html><head><meta name="ogygia-router" content="plain"><meta name="ogygia-csr" content="false"><title>${path}</title></head><body><main data-page="${path}" data-n="${n}">${path}</main></body></html>`;
 
 beforeAll(() => {
 	init(link_boot());
@@ -97,6 +97,7 @@ describe('the router, simulated', () => {
 						handed.push(new URL(url).pathname);
 						if (r.nav.epoch === visit) r.nav.go('idle');
 					});
+					vi.spyOn(r, 'reload').mockImplementation(() => {});
 					/** the navigations, in the order they started */
 					const navs: Path[] = [];
 

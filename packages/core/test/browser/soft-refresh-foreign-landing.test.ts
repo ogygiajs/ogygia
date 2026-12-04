@@ -2,7 +2,7 @@
 // merges its head and page data in place. A fetch of it that ended on another origin (a redirect
 // the browser followed) is not this page: nothing of it is merged, as a navigation landing there
 // is never swapped in (runtime/router-nav.ts `navigate`).
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { link_boot } from '../../src/runtime/boot-link.ts';
 import { init } from '../../src/runtime/lazy-link.ts';
 import { SpaRouter } from '../../src/runtime/router.ts';
@@ -17,7 +17,7 @@ const home = location.href;
 const MARK = ' data-og-mark="50f7f0e15ea50f7f0e15ea"';
 
 const page = (who: string) =>
-	`<!doctype html><html><head><meta name="ogygia-router" content="plain"><meta name="soft-page" content="${who}"><title>page ${who}</title><script type="application/x-runtime-stand-in" data-ogygia-runtime${MARK}>\x3C/script></head><body><p>${who}</p><script type="application/ogygia-page" data-og-format="json"${MARK}>${JSON.stringify({ url: home, data: { who } })}\x3C/script></body></html>`;
+	`<!doctype html><html><head><meta name="ogygia-router" content="plain"><meta name="ogygia-csr" content="false"><meta name="soft-page" content="${who}"><title>page ${who}</title><script type="application/x-runtime-stand-in" data-ogygia-runtime${MARK}>\x3C/script></head><body><p>${who}</p><script type="application/ogygia-page" data-og-format="json"${MARK}>${JSON.stringify({ url: home, data: { who } })}\x3C/script></body></html>`;
 
 /** An answer the browser got by following a redirect to `url`. */
 function landed(html: string, url: string): Response {
@@ -49,14 +49,59 @@ afterEach(() => {
 	for (const el of document.head.querySelectorAll('script[data-ogygia-runtime]')) el.remove();
 });
 
-test('invalidateAll whose fetch landed on another origin merges nothing of that page', async () => {
+test('invalidateAll whose fetch landed on another origin merges nothing and hands the page to the browser', async () => {
 	window.fetch = async () => landed(page('other'), 'https://other.example/landing');
 	const r = new SpaRouter();
+	const reload = vi.spyOn(r, 'reload').mockImplementation(() => {});
 	r.start();
 	await r.invalidateAll();
 	expect(document.title).toBe('page a');
 	expect(document.head.querySelector('meta[name="soft-page"][content="other"]')).toBeNull();
 	expect((page_state.data as { who?: string }).who).toBe('a');
+	expect(reload).toHaveBeenCalledOnce();
+});
+
+test('invalidateAll whose answer is no ogygia csr=false page merges nothing and hands the page to the browser', async () => {
+	const kit_page = page('kit').replace('content="false"', 'content="true"');
+	window.fetch = async () =>
+		new Response(kit_page, { status: 200, headers: { 'content-type': 'text/html' } });
+	const r = new SpaRouter();
+	const reload = vi.spyOn(r, 'reload').mockImplementation(() => {});
+	r.start();
+	await r.invalidateAll();
+	expect(document.title).toBe('page a');
+	expect((page_state.data as { who?: string }).who).toBe('a');
+	expect(reload).toHaveBeenCalledOnce();
+});
+
+test('invalidateAll whose answer carries no router meta still refreshes (#2277)', async () => {
+	const routerless = page('routerless').replace('<meta name="ogygia-router" content="plain">', '');
+	window.fetch = async () =>
+		new Response(routerless, { status: 200, headers: { 'content-type': 'text/html' } });
+	const r = new SpaRouter();
+	const reload = vi.spyOn(r, 'reload').mockImplementation(() => {});
+	r.start();
+	await r.invalidateAll();
+	expect((page_state.data as { who?: string }).who).toBe('routerless');
+	expect(reload).not.toHaveBeenCalled();
+});
+
+test('invalidateAll whose fetch failed says soft_refresh_failed and keeps the page', async () => {
+	window.fetch = async () => {
+		throw new TypeError('Failed to fetch');
+	};
+	const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
+	const r = new SpaRouter();
+	const reload = vi.spyOn(r, 'reload').mockImplementation(() => {});
+	try {
+		r.start();
+		await r.invalidateAll();
+		expect(said.mock.calls.flat().join(' ')).toContain('soft_refresh_failed');
+	} finally {
+		said.mockRestore();
+	}
+	expect((page_state.data as { who?: string }).who).toBe('a');
+	expect(reload).not.toHaveBeenCalled();
 });
 
 test('invalidateAll whose fetch was redirected within this origin still refreshes', async () => {

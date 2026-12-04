@@ -35,9 +35,11 @@ import {
 	OGYGIA_KEEP,
 	OGYGIA_REGION_CSS,
 	OGYGIA_RUNTIME,
+	kit_meta_of,
 	tags,
 	text_of
 } from '../wire-markup.ts';
+import { warn } from '../messages/core.ts';
 import { KNOWN_HEADER_CAP } from '../contract/known-copies.ts';
 import { add_head_owners, adopt_owner_record, head_owners } from '../head-owners.ts';
 import { release_head_nodes } from './head-release.ts';
@@ -931,8 +933,17 @@ function islands_above(y: number): Element[] {
  * staged like a navigation's (`stage`): fetched and parsed off to the side, merged in one commit,
  * which a navigation that went in first refuses (its commit ended this refresh). A refresh whose
  * devalue fails to load ends, and says so to its caller.
+ *
+ * It merges a page that says it is ogygia's csr=false page (`<meta name="ogygia-csr"
+ * content="false">`, on every such page with the router on or off). An answer it cannot merge (a
+ * Kit csr=true page, a page that is not ogygia's, one that landed on another origin) is handed to
+ * the browser with `reload`, and a page it could not fetch says `soft_refresh_failed`: the page's
+ * data is never left stale without a word.
  */
-export async function invalidate_all(on_screen?: URL | null): Promise<void> {
+export async function invalidate_all(
+	on_screen?: URL | null,
+	reload: () => void = () => location.reload()
+): Promise<void> {
 	bust_page_cache();
 	const url = on_screen ?? new URL(location.href);
 
@@ -940,23 +951,25 @@ export async function invalidate_all(on_screen?: URL | null): Promise<void> {
 	soft.go('refreshing', { href: url.href });
 	const mine = soft.epoch;
 
-	const staged = stage<Document | null>(soft.visit(), {
+	const staged = stage<Document | 'unfetched' | 'whole' | null>(soft.visit(), {
 		name: 'soft refresh',
 		build: async ({ signal }) => {
 			const fetched = await fetch_page(url.href, signal);
-			if (fetched === null || signal.aborted) return null;
+			if (signal.aborted) return null;
+			if (fetched === null) return 'unfetched';
 			const landed = new URL(fetched.url, url);
 			const own = boot_link()[L_VOUCH_PAGE_ANSWER](landed, fetched.html);
-			if (own === null) return null;
+			if (own === null) return 'whole';
 			const doc = boot_link()[L_PARSE_PAGE_DOCUMENT](own);
+			if (kit_meta_of(doc) !== false) return 'whole';
 			resolve_head_urls(doc.head, landed);
-			if (KitBoot.document_has(doc) || !doc.querySelector('meta[name="ogygia-router"]'))
-				return null;
 			await seeds_ready(doc, session().visit, 'refresh');
 			return doc;
 		},
 		commit: (doc) => {
 			if (doc === null) return;
+			if (doc === 'unfetched') return warn('soft_refresh_failed', { href: url.href });
+			if (doc === 'whole') return reload();
 			release_head_nodes(merge_head(doc.head), sheets_in_use);
 			apply_soft_invalidate_doc(doc);
 			boot_link()[L_PAGE_APPLIED]?.(session().visit, doc);

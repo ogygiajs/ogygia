@@ -50,7 +50,7 @@ function serve() {
 		if (!page) return new Response('', { status: 404 });
 		await page.gate;
 		const res = new Response(
-			`<!doctype html><html><head><meta name="ogygia-router" content="${page.marker ?? 'plain'}">${page.head ?? ''}</head><body>${page.body}</body></html>`,
+			`<!doctype html><html><head><meta name="ogygia-router" content="${page.marker ?? 'plain'}"><meta name="ogygia-csr" content="false">${page.head ?? ''}</head><body>${page.body}</body></html>`,
 			{ status: 200, headers: { 'content-type': 'text/html' } }
 		);
 		if (page.landed) {

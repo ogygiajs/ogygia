@@ -575,6 +575,18 @@ export const WARNINGS = {
 			router: the call does nothing. Navigate with \`goto()\`, or keep the state in the URL.
 		`
 	},
+	soft_refresh_failed: {
+		text: (a: { href: string }): string => prose`
+			invalidateAll() could not fetch ${a.href}: the page's data was not refreshed.
+		`,
+		details: (): string => prose`
+			\`invalidateAll()\` (and the refresh a remote \`form()\` runs when it succeeds) fetches
+			the page on screen again and refreshes \`page.data\` from it. This fetch failed: the
+			network dropped it, or the answer was not an HTML page (a file to save, an error with
+			another content type). \`page.data\` keeps its values. Check the network tab for the
+			request, and call \`invalidateAll()\` again once the page answers.
+		`
+	},
 	scroll_handling_noop: {
 		text: (): string => 'disableScrollHandling() is a no-op in the islands SPA router.',
 		details: (): string => prose`
