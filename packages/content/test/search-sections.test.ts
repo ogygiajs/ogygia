@@ -70,7 +70,7 @@ describe('a page is parsed once', () => {
 	it('a page module carries no sections: it imports them only when search asks', async () => {
 		const code = await compile(PAGE_ONCE, undefined, '/x/lazy.svx');
 		expect(code).toMatch(
-			/export const __ogygia_sections = \(\) => import\("[^"]+\.json"\)\.then\(\(m\) => m\.default\);/
+			/export const __ogygia_sections = \(\) => import\("[^"]+\.json"\)\.then\(\(m\) => JSON\.parse\(m\.default\)\);/
 		);
 		expect(code).not.toContain('"text":"Run it."');
 	});

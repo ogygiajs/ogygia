@@ -12,7 +12,7 @@ import {
 } from './fence-cache.ts';
 import { OgygiaError, warn } from '../messages/build.ts';
 import { app_identity, cache_identity } from './cache-identity.ts';
-import { take_marks, type Marked } from './markers.ts';
+import { take_marks } from './markers.ts';
 import { SLOT_TAG } from './document.ts';
 import { default_pipeline, run_meta, run_variants, type CodePipeline, type Fence } from './code.ts';
 import { HIGHLIGHT_KEYS, HIGHLIGHT_SETTING_KEYS, mdsvex_names, refuse_options } from './options.ts';
@@ -341,16 +341,6 @@ function meta_markers(cfg: ResolvedHighlight, meta: string): string[] {
 	return found;
 }
 
-function block_of(
-	inner: MarkingHighlighter,
-	marked: Marked,
-	lang: string,
-	meta: string,
-	ctx: Context
-): HighlightedBlock | null {
-	return inner.marked(marked.source, lang, meta, ctx, marked.overlays);
-}
-
 function one_variant(
 	inner: MarkingHighlighter,
 	cfg: ResolvedHighlight,
@@ -361,9 +351,11 @@ function one_variant(
 		...fence,
 		source: fence.source.replace(LEADING_LF, '').replace(TRAILING_LF, '')
 	});
+	const block = (meta: string): HighlightedBlock | null =>
+		inner.marked(marked.source, fence.lang, meta, ctx, marked.overlays);
 	const meta = typeof fence.meta.file === 'string' ? untitled(fence.raw_meta) : fence.raw_meta;
 	const parts = fence_meta(`x ${meta}`).parts;
-	if (!parts.includes('twoslash')) return block_of(inner, marked, fence.lang, meta, ctx);
+	if (!parts.includes('twoslash')) return block(meta);
 	const plain_meta = parts.filter((p) => p !== 'twoslash').join(' ');
 	if (!inner.checks(fence.lang)) {
 		ctx.warn(
@@ -372,21 +364,21 @@ function one_variant(
 				? `markdown.highlight.twoslash has no checker for ${fence.lang || 'a fence with no language'}, so this twoslash fence renders plain`
 				: `markdown.highlight.twoslash is off, so this twoslash ${fence.lang} fence renders plain`
 		);
-		return block_of(inner, marked, fence.lang, plain_meta, ctx);
+		return block(plain_meta);
 	}
 	const markers = meta_markers(cfg, meta);
 	if (marked.overlays.length) markers.push('+++ / --- marks');
 	let plain: HighlightedBlock | null = null;
 	if (!markers.length && cfg.highlight.annotations !== false && marked.source.includes('[!')) {
-		plain = block_of(inner, marked, fence.lang, plain_meta, ctx);
+		plain = block(plain_meta);
 		if (plain !== null && plain.code !== marked.source) markers.push('[!…] annotations');
 	}
-	if (!markers.length) return block_of(inner, marked, fence.lang, meta, ctx);
+	if (!markers.length) return block(meta);
 	ctx.warn(
 		'meta_prop_ignored',
 		`a twoslash ${fence.lang} fence cannot show ${markers.join(', ')}, so its twoslash is ignored`
 	);
-	return plain ?? block_of(inner, marked, fence.lang, plain_meta, ctx);
+	return plain ?? block(plain_meta);
 }
 
 function render_fence(
