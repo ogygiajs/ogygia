@@ -9,3 +9,9 @@
 	<option value="server">server</option>
 	<option value="client">client</option>
 </select>
+<select id="grouped" value={side}>
+	<optgroup label="sides">
+		<option value="server">server</option>
+		<option value="client">client</option>
+	</optgroup>
+</select>

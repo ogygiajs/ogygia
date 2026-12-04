@@ -421,7 +421,7 @@ test('a region whose hydrate changed a text and an attribute of its server nodes
 	expect(el.innerHTML, 'the server markup stays as it is').toBe(server);
 });
 
-test('a region whose hydrate set a field’s value, tick and chosen option as properties, then threw, puts back the server’s, and what the visitor typed', async () => {
+test('a region whose hydrate set a field’s value, tick and chosen option (in an option group too) as properties, then threw, puts back the server’s, and what the visitor typed', async () => {
 	const entry = '/test/browser/fixtures/fields-then-throws-entry.ts';
 	document.body.innerHTML = `<ogygia-region wake="interaction" entry="${entry}">${from_b64(inject('fields_then_throws_render_b64'))}</ogygia-region>`;
 	const el = document.querySelector<HTMLElement>('ogygia-region')!;
@@ -443,8 +443,15 @@ test('a region whose hydrate set a field’s value, tick and chosen option as pr
 		said: el.querySelector<HTMLInputElement>('#said')!.value,
 		kept: el.querySelector<HTMLInputElement>('#kept')!.value,
 		ticked: el.querySelector<HTMLInputElement>('#ticked')!.checked,
-		chosen: el.querySelector<HTMLSelectElement>('#chosen')!.value
-	}).toEqual({ said: 'server', kept: 'typed while it slept', ticked: false, chosen: 'server' });
+		chosen: el.querySelector<HTMLSelectElement>('#chosen')!.value,
+		grouped: el.querySelector<HTMLSelectElement>('#grouped')!.value
+	}).toEqual({
+		said: 'server',
+		kept: 'typed while it slept',
+		ticked: false,
+		chosen: 'server',
+		grouped: 'server'
+	});
 });
 
 test('a region whose component changed the region’s own attributes, then threw, gets back the attributes it had as its first attempt’s component code ran', async () => {
