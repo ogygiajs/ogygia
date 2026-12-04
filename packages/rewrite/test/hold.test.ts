@@ -620,6 +620,20 @@ describe('hold_out after a heading where the browser opened a <b> again', () => 
 	});
 });
 
+describe('hold_out where svg or math opens inside a <b> the browser opened again', () => {
+	it('an end tag for the outer foreignObject stops at the <b> and closes nothing, so the inner mi keeps the held element’s end tags from closing it, and it fails (review 8 H1)', () => {
+		const got = hold_out(
+			'<x-card><x-held><svg><foreignObject><p><b>1</p><math><mi></foreignObject></svg>2</x-held>3</x-held>4</x-card>',
+			holds('x-held'),
+			null
+		);
+		expect(got).toEqual({
+			code: 'rewrite_held_unclosed',
+			error: 'the <x-held> it holds has no end tag of its own'
+		});
+	});
+});
+
 describe('hold_out where the browser closes svg for an HTML tag', () => {
 	it('a tag that breaks out of svg nested in a foreignObject closes the svg elements of the held name it left, so the next end tag of that name closes the held one (found by the hold fuzz)', () => {
 		const panel =

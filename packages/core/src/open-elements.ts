@@ -812,8 +812,11 @@ export class OpenElements {
 					this.contest(`a </${name}> at an svg or math integration point`);
 				this.#cut(h, -1);
 			} else {
-				const k = Math.max(last(this.#foreign.get(name)), last(this.#camel.get(name)));
-				if (k !== -1 && k > last(this.#html)) {
+				const camel = last(this.#camel.get(name));
+				const k = Math.max(last(this.#foreign.get(name)), camel);
+				if (k !== -1 && k > last(this.#html) && k >= this.#reopened_at) {
+					if (k === camel && read_in !== 2)
+						this.contest(`a </${name}> read in math that closes the svg <${name}>`);
 					this.#cut(k, k);
 					this.cut = k;
 					return SPACE_NAMES[read_in];

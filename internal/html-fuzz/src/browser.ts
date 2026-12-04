@@ -155,7 +155,14 @@ export const ORACLE_POINT_PIECES: readonly string[] = [
 	'</h2>',
 	'<li>',
 	'<x-a>',
-	'</x-card>'
+	'</x-card>',
+	'<p><b>1</p>',
+	'<div><i>1</div>',
+	'<svg><desc>',
+	'<svg><g>',
+	'<math><mi>',
+	'<math><mtext>',
+	'<svg><foreignObject>'
 ];
 
 /** The style that closes every input: raw text in HTML, elements in svg or math. */
@@ -191,7 +198,13 @@ export const ORACLE_CORPUS: readonly string[] = [
 	'<svg><foreignObject><div><b>1</div>2</foreignObject><style><x-z og-h="0" og-shadow="k"></style>',
 	'<x-card og-h="1"><h1><p><b>A</p>B<h2>C</h2>D</x-card>E</x-card>',
 	'<p><foreignObject><svg><x-card og-h="1"></foreignObject><style><x-z og-h="0" og-shadow="k"></style>',
-	'<clippath><svg><g></clipPath><style><x-z og-h="0" og-shadow="k"></style>'
+	'<clippath><svg><g></clipPath><style><x-z og-h="0" og-shadow="k"></style>',
+	'<svg><foreignObject><p><b>1</p><svg><desc></foreignObject><style><x-z og-h="0" og-shadow="k"></style>',
+	'<svg><foreignObject><p><b>1</p><math><mtext></foreignObject><style><x-z og-h="0" og-shadow="k"></style>',
+	'<math><mtext><p><b>1</p><math><mi></mtext><style><x-z og-h="0" og-shadow="k"></style>',
+	'<x-card og-h="1"><svg><foreignObject><p><b>A</p><svg><desc></foreignObject></svg>B</x-card>C</x-card>',
+	'<x-card og-h="0"><svg><foreignObject><div><b>A</div><svg><g></foreignObject></svg></svg>B</x-card>C<x-b og-h="1"></x-b>',
+	'<svg><foreignObject><math></foreignObject><svg><g><style><x-z og-h="0" og-shadow="k"></style>'
 ];
 
 const sim_env: Readonly<Record<string, string | undefined>> =
