@@ -1,200 +1,155 @@
 <script lang="ts">
-	let {
-		title = 'SSR islands for SvelteKit',
-		category = '',
-		home = false
-	}: { title?: string; category?: string; home?: boolean } = $props();
+	import { title_size, short_summary } from './fit';
 
-	const palm = `<path d="M4 26 Q16 20 28 26"/><path d="M16 21.5 Q14.5 14 17 8"/><path d="M17 8 Q12 5 7.5 7"/><path d="M17 8 Q17 4 21 3.5"/><path d="M17 8 Q22 6.5 25.5 9.5"/>`;
+	let {
+		title = 'ogygia',
+		category = '',
+		summary = '',
+		home = false
+	}: { title?: string; category?: string; summary?: string; home?: boolean } = $props();
+
+	const grain = import.meta.og.image('../sea/grain-dark.webp');
+	const kelp = import.meta.og.image('../sea/kelp-380.webp');
+	const waves = import.meta.og.image('../sea/waves-dark-2880.webp');
+
+	const crumb = $derived(
+		home ? 'ogygiajs.dev' : [category, title].filter(Boolean).join(' / ').toLowerCase()
+	);
+	const size = $derived(title_size(title));
+	const text = $derived(short_summary(summary));
 </script>
 
 <div class="card">
-	<div class="rule"></div>
-	<div class="palm-bg">
-		<svg
-			width="600"
-			height="600"
-			viewBox="0 0 32 32"
-			fill="none"
-			stroke="#6fe3b0"
-			stroke-width="1.4"
-			stroke-linecap="round">{@html palm}</svg
-		>
+	<div class="grain" style="background-image: url({grain.src})"></div>
+	<img class="kelp" src={kelp.src} width="95" height="300" alt="" />
+	<img class="waves" src={waves.src} width="2979" height="120" alt="" />
+	<div class="rule rule-top"></div>
+	<div class="rule rule-side"></div>
+	<div class="rule rule-sea"></div>
+
+	<div class="word">ogygia</div>
+	<div class="crumb">{crumb}</div>
+
+	<div class="main">
+		<div class="title" style="font-size: {size}px">{title.toLowerCase()}</div>
+		{#if text}
+			<div class="summary">{text}</div>
+		{/if}
 	</div>
-
-	{#if home}
-		<!-- home: the brand IS the hero -->
-		<div class="hero">
-			<div class="hero-lockup">
-				<svg
-					width="104"
-					height="104"
-					viewBox="0 0 32 32"
-					fill="none"
-					stroke="#6fe3b0"
-					stroke-width="2.1"
-					stroke-linecap="round">{@html palm}</svg
-				>
-				<span class="hero-word">ogygia</span>
-			</div>
-			<span class="hero-tag">SSR islands for SvelteKit</span>
-		</div>
-		<div class="foot">
-			<span class="foot-mono">ogygiajs.dev</span>
-			<span class="foot-mono">oh-jee-jee-ya</span>
-		</div>
-	{:else}
-		<div class="brand">
-			<svg
-				width="46"
-				height="46"
-				viewBox="0 0 32 32"
-				fill="none"
-				stroke="#6fe3b0"
-				stroke-width="2.25"
-				stroke-linecap="round">{@html palm}</svg
-			>
-			<span class="brand-word">ogygia</span>
-		</div>
-
-		<div class="mid">
-			{#if category}
-				<div class="chip-row"><span class="chip">{category}</span></div>
-			{/if}
-			<div class="title" class:title-long={title.length > 40}>{title}</div>
-		</div>
-
-		<div class="foot">
-			<span class="foot-mono">ogygiajs.dev</span>
-			<span class="foot-mono">SSR islands for SvelteKit</span>
-		</div>
-	{/if}
 </div>
 
 <style>
 	.card {
 		position: relative;
+		display: flex;
 		width: 1200px;
 		height: 630px;
-		display: flex;
-		flex-direction: column;
-		justify-content: space-between;
-		padding: 70px 76px;
-		background: #060907;
-		background-image: radial-gradient(
-			1000px 500px at 100% 0%,
-			rgba(111, 227, 176, 0.13),
-			rgba(6, 9, 7, 0) 60%
-		);
+		background: #0d110f;
 		overflow: hidden;
-		font-family: 'Geist Serif';
+		font-family: 'Instrument Sans';
+		color: #e8ede9;
+	}
+	.grain {
+		position: absolute;
+		display: flex;
+		left: 0;
+		top: 0;
+		width: 1200px;
+		height: 630px;
+		background-size: 320px 320px;
+		background-repeat: repeat;
+		opacity: 0.8;
+	}
+	.kelp {
+		position: absolute;
+		left: 100px;
+		top: 210px;
+		width: 95px;
+		height: 300px;
+		opacity: 0.9;
+	}
+	.waves {
+		position: absolute;
+		left: 0;
+		top: 510px;
+		width: 2979px;
+		height: 120px;
 	}
 	.rule {
 		position: absolute;
-		top: 0;
+		display: flex;
+		background: #333b36;
+	}
+	.rule-top {
 		left: 0;
-		display: flex;
+		top: 96px;
 		width: 1200px;
-		height: 6px;
-		background: #6fe3b0;
+		height: 1px;
 	}
-	.palm-bg {
+	.rule-side {
+		left: 300px;
+		top: 0;
+		width: 1px;
+		height: 630px;
+	}
+	.rule-sea {
+		left: 0;
+		top: 510px;
+		width: 1200px;
+		height: 1px;
+	}
+	.word {
 		position: absolute;
-		right: -70px;
-		bottom: -110px;
+		left: 40px;
+		top: 26px;
 		display: flex;
-		opacity: 0.05;
-	}
-
-	/* home hero */
-	.hero {
-		display: flex;
-		flex-direction: column;
-		flex-grow: 1;
-		justify-content: center;
-		gap: 22px;
-	}
-	.hero-lockup {
-		display: flex;
-		align-items: center;
-		gap: 28px;
-	}
-	.hero-word {
-		font-family: 'Geist Serif';
-		font-weight: 400;
-		font-size: 150px;
+		font-weight: 650;
+		font-size: 44px;
 		line-height: 1;
-		letter-spacing: -0.02em;
-		color: #e9f1ec;
+		letter-spacing: -0.04em;
+		color: #e8ede9;
 	}
-	.hero-tag {
-		display: flex;
-		font-family: 'JetBrains Mono';
-		font-weight: 500;
-		font-size: 34px;
-		letter-spacing: -0.01em;
-		color: #9bb8ab;
-		padding-left: 6px;
-	}
-
-	/* titled (docs) pages */
-	.brand {
-		display: flex;
-		align-items: center;
-		gap: 15px;
-	}
-	.brand-word {
-		font-family: 'Geist Serif';
-		font-weight: 400;
-		font-size: 40px;
-		color: #e9f1ec;
-		letter-spacing: -0.01em;
-	}
-	.mid {
-		display: flex;
-		flex-direction: column;
-		gap: 26px;
-		max-width: 1010px;
-	}
-	.chip-row {
-		display: flex;
-	}
-	.chip {
+	.crumb {
+		position: absolute;
+		left: 340px;
+		top: 36px;
+		width: 820px;
 		display: flex;
 		font-family: 'JetBrains Mono';
 		font-weight: 500;
 		font-size: 22px;
-		letter-spacing: 0.16em;
-		text-transform: uppercase;
-		color: #6fe3b0;
-		padding: 9px 16px;
-		border: 1px solid rgba(111, 227, 176, 0.35);
-		border-radius: 999px;
-		background: rgba(111, 227, 176, 0.06);
+		line-height: 1.1;
+		letter-spacing: 0.02em;
+		color: #8f9a93;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.main {
+		position: absolute;
+		left: 336px;
+		top: 136px;
+		width: 824px;
+		height: 350px;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		gap: 30px;
 	}
 	.title {
 		display: flex;
-		font-family: 'Geist Serif';
+		font-weight: 650;
+		line-height: 0.92;
+		letter-spacing: -0.05em;
+		color: #e8ede9;
+		word-break: break-word;
+	}
+	.summary {
+		display: flex;
+		padding-left: 4px;
 		font-weight: 400;
-		font-size: 76px;
-		line-height: 1.04;
-		letter-spacing: -0.025em;
-		color: #e9f1ec;
-	}
-	.title-long {
-		font-size: 62px;
-	}
-
-	.foot {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-	}
-	.foot-mono {
-		display: flex;
-		font-family: 'JetBrains Mono';
-		font-weight: 500;
-		font-size: 24px;
-		color: #7f9b8e;
+		font-size: 28px;
+		line-height: 1.38;
+		color: #a8b3ac;
 	}
 </style>

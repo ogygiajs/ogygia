@@ -108,7 +108,8 @@ export const ORACLE_PIECES: readonly string[] = [
 	'</h2>',
 	'<x-a>',
 	'</x-a>',
-	'</x-card>'
+	'</x-card>',
+	'</br>'
 ];
 
 /** A narrower alphabet for svg and math integration points (desc, title, foreignObject, mi, mo, mn,
@@ -162,7 +163,48 @@ export const ORACLE_POINT_PIECES: readonly string[] = [
 	'<svg><g>',
 	'<math><mi>',
 	'<math><mtext>',
-	'<svg><foreignObject>'
+	'<svg><foreignObject>',
+	'</br>',
+	'<p><b>1</p></br>',
+	'</br><h2>',
+	'</h1>',
+	'<select><option>1</option></br><option>'
+];
+
+/** A small alphabet for formatting elements a closing tag cuts and the browser opens again: the tags
+ *  that open them again (`</br>`, `<br>`, `<img>`, `<option>`, svg, text) and the rules that ask
+ *  for the innermost element (headings, options, implied ends). */
+export const ORACLE_REOPEN_PIECES: readonly string[] = [
+	'<p><b>1</p>',
+	'<h1><p><b>1</p>',
+	'</br><h2>',
+	'</br><option>',
+	'<div><i>1</div>',
+	'</br>',
+	'<br>',
+	'<img>',
+	'<h1>',
+	'</h1>',
+	'<h2>',
+	'</h2>',
+	'<select>',
+	'</select>',
+	'<option>',
+	'</option>',
+	'<svg>',
+	'</svg>',
+	'<math>',
+	'<p>',
+	'</p>',
+	'<b>',
+	'</b>',
+	'<li>',
+	'<ul>',
+	'<button>',
+	'</button>',
+	'<span>',
+	'<x-a>',
+	'</x-card>'
 ];
 
 /** The style that closes every input: raw text in HTML, elements in svg or math. */
@@ -204,7 +246,9 @@ export const ORACLE_CORPUS: readonly string[] = [
 	'<math><mtext><p><b>1</p><math><mi></mtext><style><x-z og-h="0" og-shadow="k"></style>',
 	'<x-card og-h="1"><svg><foreignObject><p><b>A</p><svg><desc></foreignObject></svg>B</x-card>C</x-card>',
 	'<x-card og-h="0"><svg><foreignObject><div><b>A</div><svg><g></foreignObject></svg></svg>B</x-card>C<x-b og-h="1"></x-b>',
-	'<svg><foreignObject><math></foreignObject><svg><g><style><x-z og-h="0" og-shadow="k"></style>'
+	'<svg><foreignObject><math></foreignObject><svg><g><style><x-z og-h="0" og-shadow="k"></style>',
+	'<p><b>A</p><h1></br><h2>B</h2><svg></h1><style><x-z og-h="0" og-shadow="k"></style>',
+	'<x-card og-h="1"><p><b>A</p><h1></br><h2>B</x-card>C</h1>D</x-card>E'
 ];
 
 const sim_env: Readonly<Record<string, string | undefined>> =
@@ -282,7 +326,7 @@ export function engine_read(html: string, names: readonly string[] = []): Engine
 					ids.push(Number(mark));
 				}
 				if (space === '' && el.localName in texts && texts[el.localName] === null)
-					texts[el.localName] = letters_of(el.textContent ?? '');
+					texts[el.localName] = letters_of(el.innerHTML);
 				walk(el);
 				if (el instanceof HTMLTemplateElement) walk(el.content);
 			}

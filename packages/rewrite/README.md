@@ -129,4 +129,4 @@ expect(r.mismatches).toEqual([]);
 
 `.check(html, { kind, csr })` runs the round trip: mark, your render, settle, then (with a DOM) restore and compare each restored element with Svelte's original. It restores into a document of its own and leaves nothing in the page running the test.
 
-Docs: [Server transforms](https://ogygiajs.dev/docs/app/server-transforms).
+Docs: [Rewrite](https://ogygiajs.dev/docs/rewrite/overview).

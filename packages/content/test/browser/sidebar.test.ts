@@ -10,6 +10,7 @@ import Sidebar from '../../src/site/components/Sidebar.svelte';
 import SidebarBaseHost from './fixtures/SidebarBaseHost.svelte';
 import type { NavTree } from '../../src/site/types.ts';
 import theme_css from '../../src/site/theme.css?inline';
+import shell_css from '../../src/site/shell.css?inline';
 
 const BASE = '/docs-sidebar-test';
 const KEY = `og:sidenav:${BASE}`;
@@ -339,3 +340,50 @@ describe.runIf(
 		}
 	);
 });
+
+describe.runIf('startViewTransition' in document)(
+	'the sidebar in a view transition, inside the docs shell',
+	() => {
+		it('lifts the shell header and the sidebar top row above the sidebar layer', async () => {
+			const shell = document.createElement('div');
+			shell.className = 'og-shell';
+			shell.innerHTML =
+				'<header>Docs</header><aside><div class="og-cside-brand">Top</div><div class="side"></div></aside>';
+			document.body.append(shell);
+			const target = shell.querySelector<HTMLElement>('.side')!;
+			const { finish } = await hold_mid_navigation(`${theme_css}\n${shell_css}`, { target });
+			try {
+				expect(getComputedStyle(shell.querySelector('header')!).viewTransitionName).toBe(
+					'og-shell-header'
+				);
+				expect(getComputedStyle(shell.querySelector('.og-cside-brand')!).viewTransitionName).toBe(
+					'og-side-top'
+				);
+				const sidebar_z = Number(vt_style('group', 'og-sidebar').zIndex);
+				expect(Number(vt_style('group', 'og-shell-header').zIndex)).toBeGreaterThan(sidebar_z);
+				expect(Number(vt_style('group', 'og-side-top').zIndex)).toBeGreaterThan(sidebar_z);
+			} finally {
+				await finish();
+				shell.remove();
+			}
+		});
+	}
+);
+
+describe.runIf('startViewTransition' in document)(
+	'the sidebar in a view transition, with no theme',
+	() => {
+		it('paints its own layer above the page, hides its old snapshot and does not animate', async () => {
+			const { finish } = await hold_mid_navigation('');
+			try {
+				expect(Number(vt_style('group', 'og-sidebar').zIndex)).toBeGreaterThan(0);
+				expect(vt_style('group', 'root').zIndex).toBe('auto');
+				expect(vt_style('old', 'og-sidebar').display).toBe('none');
+				expect(vt_style('group', 'og-sidebar').animationName).toBe('none');
+				expect(vt_style('new', 'og-sidebar').animationName).toBe('none');
+			} finally {
+				await finish();
+			}
+		});
+	}
+);

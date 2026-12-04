@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { server } from 'vitest/browser';
+import { dedent } from '../../src/contract/dedent.ts';
 import { MarkupCursor } from '../../src/markup-walk.ts';
 
 /** The elements this engine builds for `html` parsed as a region answer is (template content). */
@@ -50,10 +51,14 @@ test('an end tag that only a <search> stands in front of is read apart by the en
 
 /** The marked elements this engine builds for `html` written into a page (scripting on), each as
  *  its namespace and name. */
+let page_frame: HTMLIFrameElement | null = null;
+
 function page_marks(html: string): string {
-	const frame = document.createElement('iframe');
-	document.body.append(frame);
-	const d = frame.contentDocument!;
+	if (page_frame === null || !page_frame.isConnected) {
+		page_frame = document.createElement('iframe');
+		document.body.append(page_frame);
+	}
+	const d = page_frame.contentDocument!;
 	d.open();
 	// oxlint-disable-next-line typescript/no-deprecated -- a page is read by the document parser with scripting on, which only document.write gives (DOMParser runs with scripting off)
 	d.write(`<!doctype html><body>${html}`);
@@ -64,7 +69,6 @@ function page_marks(html: string): string {
 		const space = ns.endsWith('svg') ? 'svg:' : ns.endsWith('MathML') ? 'math:' : '';
 		marks.push(space + el.localName.toLowerCase());
 	}
-	frame.remove();
 	return marks.join(' ');
 }
 
@@ -191,4 +195,35 @@ test('a </p> or </br> at an svg or math integration point is read apart by the e
 		expect(walked(html).contested, html).toBe(true);
 	}
 	expect(walked('<x-a><math><mi><b></p><x-b og-h="2"></x-a>').contested).toBe(false);
+});
+
+test('a mark comment right after </body> or </html> with an element still open is put outside it by every engine, and the walk says it is contested (review 9 M3)', () => {
+	for (const end of ['</body>', '</html>', '</body> </html>']) {
+		const frame = document.createElement('iframe');
+		document.body.append(frame);
+		const d = frame.contentDocument!;
+		d.open();
+		// oxlint-disable-next-line typescript/no-deprecated -- a page is read by the document parser with scripting on, which only document.write gives (DOMParser runs with scripting off)
+		d.write(`<!doctype html><body><div>A${end}<!--og-t 1.0-->B</div>`);
+		d.close();
+		const div = d.querySelector('div')!;
+		expect(
+			[...div.childNodes].some((n) => n.nodeType === 8),
+			end
+		).toBe(false);
+		frame.remove();
+		const html = `<div>A${end}<!--og-t 1.0-->B</div>`;
+		let contested = false;
+		for (const at = new MarkupCursor(html); at.next();)
+			if (at.kind === 3 && at.contested) contested = true;
+		expect(contested, end).toBe(true);
+	}
+	let after = false;
+	const page = dedent`
+		<div>A</div></body>
+		<!-- a page comment -->
+		</html>
+	`;
+	for (const at = new MarkupCursor(page); at.next();) if (at.contested) after = true;
+	expect(after, 'a page that closed its elements before </body> stays uncontested').toBe(false);
 });

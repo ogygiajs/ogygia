@@ -4,6 +4,7 @@ import { MarkupCursor } from '@ogygia/core/internal/instruments';
 import {
 	ORACLE_CORPUS,
 	ORACLE_POINT_PIECES,
+	ORACLE_REOPEN_PIECES,
 	engine_read,
 	letters_of,
 	oracle_cases
@@ -11,7 +12,7 @@ import {
 import { matcher, scan, scan_state } from '../../src/scan.ts';
 import { restored_ids } from '../../src/reversible.ts';
 
-const MARK_RE = /\sog-h="(\d+)"/;
+const MARK_RE = /[\s/]og-h(?=[\s/>=])/i;
 const X_CARD = matcher(['x-card']);
 
 type ModelMarks = { contested: string } | { marks: string[]; ids: number[] };
@@ -22,7 +23,9 @@ function model_marks(html: string): ModelMarks {
 		if (at.contested) return { contested: at.open.contested };
 		if (at.kind !== 1 || at.open.ignored) continue;
 		if (MARK_RE.test(html.slice(at.start, at.end)))
-			marks.push(at.space === false ? at.name : `${at.space}:${at.name}`);
+			marks.push(
+				at.space === false ? (at.name === 'image' ? 'img' : at.name) : `${at.space}:${at.name}`
+			);
 	}
 	return { marks: marks.sort(), ids: [...restored_ids(html)].sort((a, b) => a - b) };
 }
@@ -94,4 +97,8 @@ test('seeded inputs around select, forms, adoption and foreign content: where th
 
 test('seeded inputs around svg and math integration points and formatting reopened after </p>: where the model is sure, it reads what this engine reads', () => {
 	seeded(oracle_cases(undefined, undefined, ORACLE_POINT_PIECES));
+}, 120_000);
+
+test('seeded inputs around formatting elements the browser opens again: where the model is sure, it reads what this engine reads', () => {
+	seeded(oracle_cases(undefined, undefined, ORACLE_REOPEN_PIECES));
 }, 120_000);

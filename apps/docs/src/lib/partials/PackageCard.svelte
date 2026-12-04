@@ -19,6 +19,7 @@
 		type="button"
 		class="pkg-card-star"
 		class:on={starred}
+		aria-pressed={starred}
 		onclick={() => (starred = !starred)}
 	>
 		{starred ? '★' : '☆'}
@@ -28,11 +29,12 @@
 
 <style>
 	.pkg-card {
-		border: 1px solid var(--doc-border, #3a3a3a);
-		border-radius: 12px;
-		padding: 1rem 1.1rem;
 		display: grid;
 		gap: 0.5rem;
+		padding: 0.85rem 1rem;
+		border: 1px solid var(--hair);
+		background: var(--paper-2);
+		color: var(--ink);
 	}
 	.pkg-card-head {
 		display: flex;
@@ -42,29 +44,36 @@
 	}
 	.pkg-card-name {
 		margin: 0;
-		font-size: 1.1rem;
+		font: 650 1.25rem/1.1 var(--font-body);
+		font-stretch: 82%;
+		letter-spacing: -0.03em;
+		color: var(--ink);
 	}
 	.pkg-card-lang {
-		font-size: 0.75rem;
-		opacity: 0.7;
-		text-transform: uppercase;
-		letter-spacing: 0.05em;
+		font: 500 0.6875rem/1 var(--font-mono);
+		letter-spacing: 0.06em;
+		color: var(--ink-3);
 	}
 	.pkg-card-tagline {
 		margin: 0;
-		opacity: 0.85;
+		font-size: 0.9rem;
+		color: var(--ink-2);
 	}
 	.pkg-card-star {
 		justify-self: start;
-		padding: 0.35rem 0.7rem;
-		border-radius: 999px;
-		border: 1px solid currentColor;
-		background: none;
-		color: inherit;
+		height: 30px;
+		padding-inline: 0.75rem;
+		border: 1px solid var(--g);
+		border-radius: 0;
+		background: var(--paper);
+		color: var(--g-ink);
+		font: 500 0.8125rem/1 var(--font-body);
 		cursor: pointer;
-		font: inherit;
+		transition:
+			background-color 120ms ease,
+			scale 90ms ease-out;
 	}
 	.pkg-card-star.on {
-		color: #f5b301;
+		background: var(--g-soft);
 	}
 </style>

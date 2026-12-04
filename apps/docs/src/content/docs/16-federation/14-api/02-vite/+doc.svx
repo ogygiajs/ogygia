@@ -1,0 +1,8 @@
+---
+title: '@ogygia/federation/vite'
+summary: The federation() Vite plugin, which serves the federation endpoints from ogygia's handle and keeps the exports another app's page needs to wake this app's islands.
+---
+
+This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. [Federation](/docs/federation/overview#install) explains what it does.
+
+> MODULE: @ogygia/federation/vite

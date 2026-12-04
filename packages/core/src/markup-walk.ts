@@ -893,6 +893,7 @@ export class MarkupCursor {
 				} else {
 					if (TOKEN.open) code = 1;
 					if (open.at_point && html.startsWith('<![CDATA[', lt)) contested_cdata(html, lt, open);
+					else if (kind === 3) open.comment();
 				}
 				this.#cdata = open.cdata;
 				if (next === -1) next = n;

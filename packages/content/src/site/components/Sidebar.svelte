@@ -189,5 +189,15 @@ with the `item` snippet; style the rest through the `.og-*` classes.
 		:global(.og-nav-fold > .og-nav-list) {
 			margin-bottom: 1.35rem;
 		}
+		:global(::view-transition-group(og-sidebar)) {
+			z-index: 10;
+			animation: none;
+		}
+		:global(::view-transition-old(og-sidebar)) {
+			display: none;
+		}
+		:global(::view-transition-new(og-sidebar)) {
+			animation: none;
+		}
 	}
 </style>
