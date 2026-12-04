@@ -3344,6 +3344,18 @@
 			"name": "an island whose own code throws as it hydrates fails its wake, says the component’s own error, and leaves the server markup as it was"
 		},
 		{
+			"site": "packages/core/src/runtime/hydrate-core.ts > hydrate_island > catch:2",
+			"reason": "a put-back that throws is said with region_put_back_failed and the component's own error still goes on; with the catch deleted the error said is the put-back's (run by hand)",
+			"test": "packages/core/test/browser/region-put-back-fails.test.ts",
+			"name": "a region whose component throws as it hydrates, and whose server markup then cannot be put back, says the component’s own error and the put-back’s, each once"
+		},
+		{
+			"site": "packages/core/src/runtime/put-back.ts > watch_attempts > observer:0",
+			"reason": "what the attempts changed in the server nodes is undone from its records; with the observer's records dropped the put-back shows the client's text and attribute (run by hand)",
+			"test": "packages/core/test/browser/region-own-failure.test.ts",
+			"name": "a region whose hydrate changed a text and an attribute of its server nodes, then threw, puts back the server’s text and attribute"
+		},
+		{
 			"site": "packages/core/src/runtime/put-back.ts > attach_shadow > catch:0",
 			"reason": "a custom element whose copy attached its own closed shadow root refuses the server's open one: the copy keeps its own and the put-back goes on; made to rethrow, the put-back stops and the test's markup is '' (run by hand)",
 			"test": "packages/core/test/browser/region-own-failure.test.ts",
@@ -3407,7 +3419,7 @@
 			"site": "packages/core/src/runtime/import-again.ts > import_again > next > reject:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the rejection handler made to rethrow turns the test red",
 			"test": "packages/core/test/browser/hydrate-visit.test.ts",
-			"name": "an old run’s failure leaves the new visit alone"
+			"name": "an old run’s failure leaves the new visit alone, and is said once, under the old run’s own entry"
 		},
 		{
 			"site": "packages/core/src/runtime/interaction.ts > wake > reject:0",

@@ -21,7 +21,6 @@ beforeEach(() => {
 	errors = [];
 	subscribe_realms(realms);
 	vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => void errors.push(args));
-	vi.spyOn(console, 'warn').mockImplementation((...args: unknown[]) => void errors.push(args));
 });
 afterEach(() => {
 	rig_on_call(null);
@@ -33,9 +32,7 @@ afterEach(() => {
 /** The errors said with `code`'s link, each as the first line of every error it was said with. */
 const said = (code: string): string[][] =>
 	errors
-		.filter((args) =>
-			args.some((a) => a instanceof Error && a.message.includes(`/e/${code}?`))
-		)
+		.filter((args) => args.some((a) => a instanceof Error && a.message.includes(`/e/${code}?`)))
 		.map((args) => args.map((a) => (a instanceof Error ? a.message.split('\n')[0]! : String(a))));
 
 test('a region whose component throws as it hydrates, and whose server markup then cannot be put back, says the component’s own error and the put-back’s, each once', async () => {

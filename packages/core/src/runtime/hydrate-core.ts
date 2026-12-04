@@ -30,7 +30,7 @@ import {
 } from 'ogygia:boot/hook-bits';
 import type { LazyHooks } from '../contract/runtime-hooks.ts';
 import { emit as dt_emit } from '../events/bus.ts';
-import { warn } from '../messages/lazy.ts';
+import { OgygiaError, warn } from '../messages/lazy.ts';
 import { OG_FP, OG_HEALED, OG_RECOVERED, OGYGIA_KEEP } from '../wire-markup.ts';
 import { clock, say, type Fresh, type Stale } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
@@ -737,7 +737,11 @@ export function hydrate_island(
 				try {
 					out = attempt(true);
 				} catch (failed) {
-					put_back(region, server, held, active, changes.takeRecords());
+					try {
+						put_back(region, server, held, active, changes.takeRecords());
+					} catch (error) {
+						console.error(new OgygiaError('region_put_back_failed', { entry }), error);
+					}
 					throw failed;
 				}
 			}
