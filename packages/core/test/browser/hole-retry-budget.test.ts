@@ -220,6 +220,44 @@ test('a region that fails alone minutes after an outage still gets every try its
 	expect(requests - outage).toBe(3);
 });
 
+const seen_hole = (endpoint: string) =>
+	`<ogygia-region render="defer" when="visible" endpoint="${endpoint}"><p data-fallback>loading</p></ogygia-region>`;
+
+const frames = (n = 3) =>
+	new Promise<void>((done) => {
+		const next = () => (--n > 0 ? requestAnimationFrame(next) : done());
+		requestAnimationFrame(next);
+	});
+
+/** Fake time passes `ms` in steps, with real frames between, so the page's scroll is seen. */
+async function pass_seen(ms: number, step = 250): Promise<void> {
+	for (let t = 0; t < ms; t += step) {
+		await vi.advanceTimersByTimeAsync(step);
+		await frames();
+	}
+}
+
+test('three regions that wait to be seen, failing once and scrolled away, all fill once seen again', async () => {
+	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+	try {
+		const sent = stub_server((n) => (n <= 3 ? { status: 500 } : null));
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		document.body.innerHTML =
+			'<div id="away"></div>' + [0, 1, 2].map((i) => seen_hole(own(i, true))).join('');
+		bootDev();
+		for (let i = 0; i < 40 && sent.requests < 3; i++) await pass_seen(10, 10);
+		expect(sent.requests, 'each region asked once, in view').toBe(3);
+		document.getElementById('away')!.style.height = '300vh';
+		await pass_seen(40_000, 1_000);
+		document.getElementById('away')!.style.height = '0';
+		await pass_seen(3_000);
+		expect(filled(), 'every region seen again filled').toBe(3);
+		expect(sent.requests).toBeLessThanOrEqual(6);
+	} finally {
+		vi.useRealTimers();
+	}
+});
+
 test('ten regions the server rate-limited wait out its window together, and all fill', async () => {
 	const until = clock.mono() + 1_000;
 	const sent = stub_server(() =>
