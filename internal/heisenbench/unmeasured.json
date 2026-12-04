@@ -3297,6 +3297,14 @@
 			"reason": "one lowercase per attribute the render wrote on a held mark (a few at most); the bench's hold case runs with_attrs, and test/hold.test.ts proves every attribute shape (the callback is a closure: not replayable)"
 		},
 		{
+			"id": "packages/rewrite/src/hold.ts > threw",
+			"reason": "the failure path of a hold or holdContent test that throws: one object per failed element, never on a page that renders; test/hold.test.ts › a test that throws proves it"
+		},
+		{
+			"id": "packages/rewrite/src/hold.ts > unclosed",
+			"reason": "the failure path of a held element with no end tag of its own: one object per failed element, never on a page that renders; test/hold.test.ts and the hold fuzz prove it"
+		},
+		{
 			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > rewrite_held_lost > details",
 			"reason": "a message table entry: wording only"
 		},
@@ -3546,10 +3554,6 @@
 		},
 		{
 			"id": "packages/rewrite/src/reversible.ts > map:0~1d7705",
-			"reason": "moved from packages/core/src/server/reversible.ts with reshape (#607): not replayable here, browser or closure state; the gate on this base does not follow a file across packages, and the moved tests (packages/rewrite/test) prove it"
-		},
-		{
-			"id": "packages/rewrite/src/reversible.ts > settle_with > find:0~49cf38",
 			"reason": "moved from packages/core/src/server/reversible.ts with reshape (#607): not replayable here, browser or closure state; the gate on this base does not follow a file across packages, and the moved tests (packages/rewrite/test) prove it"
 		},
 		{

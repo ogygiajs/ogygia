@@ -19,6 +19,7 @@ import { hole_head } from '../src/server/hole-graph.ts';
 import { island_graph_script } from '../src/server/document-tail.ts';
 import { region_css_tags } from '../src/server/html-scan.ts';
 import { markup_tokens, next_tag, read_head, read_tag, tags, text_of } from '../src/wire-markup.ts';
+import { ForeignStack, MarkupCursor } from '../src/markup-walk.ts';
 import { attr_changes } from '../src/contract/markup-text.ts';
 import { document, head, hole_answer } from './fixtures.ts';
 import { attr, decode_text, html, trusted_html } from '../src/html.ts';
@@ -163,6 +164,26 @@ bench(
 	{
 		setup: () => ({ html: document(100) }),
 		scale: (_ctx, k) => ({ html: document(100 * k) })
+	}
+);
+
+const FOREIGN_CARD =
+	'<div class="card"><svg viewBox="0 0 24 24"><title>Icon</title><g><path d="M0 0h24"/><foreignObject><p>label <b>x</b></p></foreignObject></g><style>.a{fill:red}</style></svg>' +
+	'<math><mi>x</mi><mo>=</mo><annotation-xml><svg><circle r="1"/></svg></annotation-xml></math>' +
+	'<svg><g><p>out</p></div>';
+
+bench(
+	'MarkupCursor: cards of inline svg and math, each tag read with its space and how many elements are open',
+	({ html }) => {
+		let n = 0;
+		const stack = new ForeignStack(true);
+		for (const at = new MarkupCursor(html, stack); at.next();)
+			if (at.kind !== 0) n += stack.height + (at.space === false ? 0 : 1);
+		return n;
+	},
+	{
+		setup: () => ({ html: FOREIGN_CARD.repeat(50) }),
+		scale: (_ctx, k) => ({ html: FOREIGN_CARD.repeat(50 * k) })
 	}
 );
 
