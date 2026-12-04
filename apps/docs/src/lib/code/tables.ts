@@ -95,9 +95,14 @@ export function waive(md: string, found: readonly number[]): Waived {
 	}
 	out.push(md.slice(at));
 	const moved = (offset: number): number => {
-		let i = 0;
-		while (i < starts.length && starts[i]! < offset) i++;
-		return offset + (i === 0 ? 0 : added[i - 1]!);
+		let lo = 0;
+		let hi = starts.length;
+		while (lo < hi) {
+			const mid = (lo + hi) >>> 1;
+			if (starts[mid]! < offset) lo = mid + 1;
+			else hi = mid;
+		}
+		return offset + (lo === 0 ? 0 : added[lo - 1]!);
 	};
 	return { md: out.join(''), moved };
 }

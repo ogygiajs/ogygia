@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { compile } from 'mdsvex/compile';
 import { compile as compile_svelte } from 'svelte/compiler';
 import { dedent } from '@ogygia/core/plugin/utils';
-import { tables } from './tables.ts';
+import { tables, waive } from './tables.ts';
 import { page_of } from './pairs.ts';
 
 const WAIVER = '<!-- svelte-ignore a11y_no_noninteractive_tabindex -->';
@@ -117,4 +117,20 @@ test('nothing but tables is touched', () => {
 	const paired = page_of(md)!;
 	assert.ok(!paired.includes(WAIVER));
 	assert.equal(render(md), compile(paired, { highlight: false }).code);
+});
+
+test('an offset moves by the waivers written before it, read in any order of table starts', () => {
+	const md = 'a\n| x |\nb\n| y |\nc';
+	const { md: out, moved } = waive(md, [10, 2]);
+	const one = WAIVER.length + 1;
+	assert.equal(out, `a\n${WAIVER}\n| x |\nb\n${WAIVER}\n| y |\nc`);
+	assert.deepEqual([0, 2, 3, 10, 11, md.length].map(moved), [
+		0,
+		2,
+		3 + one,
+		10 + one,
+		11 + 2 * one,
+		md.length + 2 * one
+	]);
+	for (const offset of [3, 11]) assert.equal(out[moved(offset)], md[offset]);
 });
