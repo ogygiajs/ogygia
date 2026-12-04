@@ -1007,5 +1007,132 @@
 		"operator": "statement",
 		"from": "f |= E_HTML_POINT | E_SPECIAL | E_SCOPE | E_WALL;",
 		"to": "f |= E_SPECIAL | E_SCOPE | E_WALL;"
+	},
+	{
+		"id": "markup-template-body-table-part-kept",
+		"file": "packages/core/src/open-elements.ts",
+		"in": "OpenElements > table_start",
+		"code": "if (takes === 0) return IGNORED;",
+		"operator": "statement",
+		"from": "return IGNORED;",
+		"to": "{}"
+	},
+	{
+		"id": "markup-template-mode-unset",
+		"file": "packages/core/src/open-elements.ts",
+		"in": "OpenElements > start",
+		"code": "if (first && t < modes.length) modes[t] = template_mode(name);",
+		"operator": "statement",
+		"from": "modes[t] = template_mode(name)",
+		"to": "void 0"
+	},
+	{
+		"id": "markup-foster-element-sure",
+		"file": "packages/core/src/open-elements.ts",
+		"in": "OpenElements > start",
+		"code": "if (this.#fosters() && !IN_TABLE.has(name))",
+		"operator": "boolean",
+		"from": "this.#fosters() &&",
+		"to": "false &&"
+	},
+	{
+		"id": "markup-foster-text-sure",
+		"file": "packages/core/src/open-elements.ts",
+		"in": "OpenElements > text",
+		"code": "if (this.unsure === '' && this.#fosters() && !blank(html, from, to))",
+		"operator": "boolean",
+		"from": "this.#fosters()",
+		"to": "false"
+	},
+	{
+		"id": "rewrite-host-after-unsure-planned",
+		"file": "packages/rewrite/src/reversible.ts",
+		"in": "plan_hosts",
+		"code": "if (doubted) unsure.push(host);",
+		"operator": "statement",
+		"from": "unsure.push(host)",
+		"to": "void 0"
+	},
+	{
+		"id": "rewrite-host-at-unsure-planned",
+		"file": "packages/rewrite/src/reversible.ts",
+		"in": "plan_hosts",
+		"code": "doubted = true;",
+		"operator": "boolean",
+		"from": "doubted = true",
+		"to": "doubted = false"
+	},
+	{
+		"id": "rewrite-stray-end-planned",
+		"file": "packages/rewrite/src/reversible.ts",
+		"in": "plan_hosts",
+		"code": "if (k >= stack.length) for (const f of stack) if (f.host !== -1) unsure.push(f.host);",
+		"operator": "relational",
+		"from": "k >= stack.length",
+		"to": "k > stack.length"
+	},
+	{
+		"id": "rewrite-copied-child-planned",
+		"file": "packages/rewrite/src/reversible.ts",
+		"in": "plan_hosts > lose",
+		"code": "else if (f.under !== -1 && (end || is_formatting(f.name))) unsure.push(f.under);",
+		"operator": "statement",
+		"from": "unsure.push(f.under)",
+		"to": "void 0"
+	},
+	{
+		"id": "rewrite-host-closed-otherwise-planned",
+		"file": "packages/rewrite/src/reversible.ts",
+		"in": "plan_hosts > lose",
+		"code": "if (f.host !== -1) unsure.push(f.host);",
+		"operator": "statement",
+		"from": "unsure.push(f.host)",
+		"to": "void 0"
+	},
+	{
+		"id": "rewrite-unclosed-host-planned",
+		"file": "packages/rewrite/src/reversible.ts",
+		"in": "plan_hosts",
+		"code": "lose(stack, 0, true, false);",
+		"operator": "statement",
+		"from": "lose(stack, 0, true, false);",
+		"to": ""
+	},
+	{
+		"id": "markup-template-row-takes-all",
+		"file": "packages/core/src/open-elements.ts",
+		"in": "template_takes",
+		"code": "if (mode === 'row') return name === 'td' || name === 'th' ? 1 : 0;",
+		"operator": "literal",
+		"from": "? 1 : 0",
+		"to": "? 1 : 1"
+	},
+	{
+		"id": "markup-template-marked-part-sure",
+		"file": "packages/core/src/open-elements.ts",
+		"in": "OpenElements > table_start",
+		"code": "if (this.#marked)",
+		"operator": "boolean",
+		"from": "this.#marked",
+		"to": "false"
+	},
+	{
+		"id": "markup-table-part-mark-unread",
+		"file": "packages/core/src/markup-walk.ts",
+		"in": "html_attrs",
+		"code": "if (name_is(html, ns, e, 'og-h')) bits = ATTRS_MARK;",
+		"operator": "statement",
+		"from": "bits = ATTRS_MARK",
+		"to": "void 0"
+	},
+	{
+		"id": "markup-dialog-formatting-end-sure",
+		"file": "packages/core/src/open-elements.ts",
+		"in": "OpenElements > html_end",
+		"code": "if (last(this.#by_name.get('dialog')) > k)",
+		"nth": 0,
+		"operator": "boolean",
+		"from": "last(this.#by_name.get('dialog')) > k",
+		"to": "false"
 	}
 ]

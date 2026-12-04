@@ -31,6 +31,7 @@ import { escapeAttr as escape_amp_quot } from '@ogygia/core/plugin/utils';
 import {
 	html_attrs,
 	IMPLIED_CLOSERS,
+	is_formatting,
 	MarkupCursor,
 	OG_BAKED,
 	OG_HEAD,
@@ -433,15 +434,30 @@ function plan_hosts(html: string, o: MarkOptions): boolean[] {
 	const kind: TransformKind = o.doc ? 'document' : 'region';
 	const csr = o.csr;
 	const planned: boolean[] = [];
-	const stack: { host: number; owned: boolean }[] = [];
+	const unsure: number[] = [];
+	let doubted = false;
+	const stack: { host: number; owned: boolean; name: string; under: number }[] = [];
+	const lose = (frames: typeof stack, from: number, end: boolean, own: boolean): void => {
+		for (let j = from; j < frames.length; j++) {
+			const f = frames[j];
+			if (own && j === from && (j === frames.length - 1 || !is_formatting(f.name))) continue;
+			if (f.host !== -1) unsure.push(f.host);
+			else if (f.under !== -1 && (end || is_formatting(f.name))) unsure.push(f.under);
+		}
+	};
 	let in_body = kind !== 'document';
 	for (const tok = new Lexer(html); tok.next();) {
 		if (tok.contested) break;
+		if (!doubted && tok.open.unsure !== '') {
+			doubted = true;
+			for (const f of stack) if (f.host !== -1) unsure.push(f.host);
+		}
 		if (tok.t === 'start') {
 			const name = tok.name;
 			if (name === 'body') in_body = true;
 			const open = tok.open;
 			if (open.ignored) continue;
+			lose(stack, open.cut, false, false);
 			drop_to(stack, open.cut);
 			const parent = stack[stack.length - 1];
 			const foreign = tok.space;
@@ -458,15 +474,23 @@ function plan_hosts(html: string, o: MarkOptions): boolean[] {
 			if (in_body && is_custom(name, foreign)) {
 				host = planned.length;
 				planned.push(o.all || owned);
+				if (doubted) unsure.push(host);
 			}
 			// markup ogygia hydrates (Svelte-owned) or swaps (a hole) starts here: every host above it gets the plan
 			if ((owned || swapped) && !(parent ? parent.owned : o.owned))
 				for (const f of stack) if (f.host !== -1) planned[f.host] = true;
-			if (open.pushed) stack.push({ host, owned });
+			const under = parent && parent.host !== -1 && in_body ? parent.host : -1;
+			if (open.pushed) stack.push({ host, owned, name, under });
 		} else if (tok.t === 'end') {
-			drop_to(stack, tok.open.cut);
+			const k = tok.open.cut;
+			const own = k < stack.length && stack[k].name === tok.name;
+			if (k >= stack.length) for (const f of stack) if (f.host !== -1) unsure.push(f.host);
+			lose(stack, k, true, own);
+			drop_to(stack, k);
 		}
 	}
+	lose(stack, 0, true, false);
+	for (const k of unsure) planned[k] = false;
 	return planned;
 }
 
@@ -1334,20 +1358,26 @@ export class LocalMarks {
 	}
 }
 
-/** The ids of the hosts ogygia restores (`og-h`) in `html`, quoted any way a serializer writes them. */
-export function restored_ids(html: string): Set<number> {
-	return restored_marks(html).hosts;
+/** The ids of the hosts ogygia restores (`og-h`) in `html`, quoted any way a serializer writes them;
+ *  `context`: the open elements `html` is read inside, outermost first. */
+export function restored_ids(html: string, context: readonly string[] = []): Set<number> {
+	return restored_marks(html, context).hosts;
 }
 
 /** The marks of the hosts ogygia restores in `html`, as the browser reads them, in one walk: their
  *  ids (an element's first `og-h`), and their children's marks (an element's first `og-c`; an
  *  `og-c` or `og-t` comment) each as `og-c K.i` or `og-t K.n`. A mark whose ids break the one id
- *  rule names nothing, and is in neither set. */
-export function restored_marks(html: string): { hosts: Set<number>; children: Set<string> } {
+ *  rule names nothing, and is in neither set. `context` and `form`: the open elements `html` is read
+ *  inside, outermost first, and whether a form is open there. */
+export function restored_marks(
+	html: string,
+	context: readonly string[] = [],
+	form = false
+): { hosts: Set<number>; children: Set<string> } {
 	const hosts = new Set<number>();
 	const all: { kind: string; k: number; i: number }[] = [];
 	if (html.indexOf('og-') === -1) return { hosts, children: new Set() };
-	for (const at = new MarkupCursor(html); at.next();)
+	for (const at = new MarkupCursor(html, new OpenElements(context, form)); at.next();)
 		if (at.contested) break;
 		else if (at.kind === 1 && !at.open.ignored) {
 			let h = true;

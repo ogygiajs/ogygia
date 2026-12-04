@@ -115,6 +115,10 @@ export const ORACLE_PIECES: readonly string[] = [
 	'<i og-h="#">',
 	'<body og-h="#">',
 	'<html og-h="#">',
+	'<td og-h="#">',
+	'<tr og-h="#">',
+	'<tbody og-h="#">',
+	'<caption og-h="#">',
 	'</x-card>',
 	'</br>'
 ];
@@ -269,7 +273,20 @@ export const ORACLE_CORPUS: readonly string[] = [
 	'<p><i og-h="2">A</p>B',
 	'<x-card og-h="1">A<i og-h="2">B<div>C</i>D</div></x-card>',
 	'<x-card og-h="1"><object>A<a>B</mi><div>C<i og-h="2"><x-a><a><template><mn>D<style><x-z og-h="9" og-shadow="k"></style>',
-	'<b>A<div>D<x-card og-h="1">E<i og-h="4"><td></b>F<style><x-z og-h="9" og-shadow="k"></style>'
+	'<b>A<div>D<x-card og-h="1">E<i og-h="4"><td></b>F<style><x-z og-h="9" og-shadow="k"></style>',
+	'<template><x-y></x-y><tr og-h="2">A</tr></template>',
+	'<template>A<div></div><td og-h="2">B</td></template>',
+	'<template><span></span><caption og-h="2">C</caption></template>',
+	'<template><tr og-h="2"><td og-h="3">A</td></tr></template>',
+	'<template>A<tr og-h="2">B</option>C<x-card og-h="1">D<select og-h="3">E<caption og-h="4">F</template>',
+	'<template>C</br><li>D<table>F<td og-h="2">H<x-card og-h="1">I</x-card></template>',
+	'<template><tr><td>A</td></tr><tr og-h="2"><td og-h="3">B</td></tr></template>',
+	'<template><tbody><tr og-h="2"><td>A</td></tr></tbody><caption og-h="3">C</caption></template>',
+	'<template><colgroup><col og-h="2"></colgroup><tbody og-h="3"></tbody></template>',
+	'<template><col og-h="2"><tr og-h="3">A</tr></template>',
+	'<template><td>A</td><tr og-h="2"><td og-h="3">B</td></tr></template>',
+	'<i og-h="2">A<dialog>B</i>C</dialog>',
+	'<math>A<li>B<a>C</object>D<tr og-h="2">E<i og-h="3"></desc>F<input><dialog>G</i>H<x-card og-h="1">I<mn>J'
 ];
 
 const sim_env: Readonly<Record<string, string | undefined>> =
