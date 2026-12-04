@@ -1,8 +1,3 @@
-// A region's own failure once its component's code returned (#2296): a first `$effect` or `onMount`
-// that throws fails the wake it mounted in, and a later render that throws fails the woken region.
-// Each is said once with its own code, tells the `regionFailed` hook while the region is still the
-// page's, and takes the island down, its markup gone. A region that the throwing code itself took off
-// the page has its failure said all the same (AGENTS.md: every failure is reported with a code).
 import { afterEach, beforeEach, expect, inject, test, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { observe } from '@ogygia/machine';

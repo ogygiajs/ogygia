@@ -1,6 +1,4 @@
-// How many times the click handler of a component whose hydrate failed ran (it never should: the
-// markup put back is not the nodes its hydrate walked). Shared through the page, as each
-// `?name` of `dead-click-entry.ts` is its own module instance.
+/** Kept on the page: each `?name` of `dead-click-entry.ts` is its own module instance. */
 type Hits = { __og_dead_hits?: number };
 
 /** The failed component's click handler. */

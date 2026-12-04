@@ -1,8 +1,3 @@
-// THE REGION WAKE RIG (internal/notes/FORMAL.md): the real runtime driven one step of the design
-// RegionWake at a time, the code's state compared with the design's after each one. The walks
-// themselves; formal-region-wake.test.ts walks the design (every PR, every engine), and
-// formal-region-wake-apart.test.ts tells the code apart from each planted bug (when the formal
-// area or the rig changes, and nightly).
 import { inject, vi } from 'vitest';
 import { commands } from 'vitest/browser';
 import { observe } from '@ogygia/machine';

@@ -2,8 +2,7 @@
 // its island's module loads, and put back, starts a new visit of its wake: a web component that
 // re-slots its children, a header that re-renders, a layout that moves a node. The old run is out
 // of its visit and must touch nothing of the new one: the island mounts ONCE, and the old run's
-// failure is not the new visit's (no failed state, no report): a module that throws is the app's
-// bug however late it lands, so it is said once, under the old run's own entry.
+// failure is not the new visit's (no failed state, no report).
 import { afterEach, beforeEach, expect, inject, test, vi } from 'vitest';
 import { Downloads, timeline_full } from '@ogygia/tooling/vitest/downloads';
 import { from_b64 } from './b64.ts';
@@ -52,7 +51,7 @@ test('a region put back while its island loads mounts it once', async () => {
 	expect(el.querySelector('[data-testid="count"]')!.textContent, 'one handler').toBe('4');
 });
 
-test('an old run’s failure leaves the new visit alone', async () => {
+test('an old run’s failure leaves the new visit alone, and is said once, under the old run’s own entry', async () => {
 	// The old visit loads a module that fails as it loads (400 ms); the element comes back carrying
 	// a module that loads (400 ms too), so the old failure lands while the new visit is waking.
 	document.body.innerHTML = island(SLOW_FAIL);

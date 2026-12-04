@@ -1,8 +1,3 @@
-// Every `regionMount` a region's lifetime tells gets exactly one `regionUnmount` (the plugin docs'
-// table of hooks): a plugin that pairs them keeps no region its wake let go. A failed wake, a
-// first effect that throws and a later render that throws each tell it once, after `regionFailed`,
-// and the region's teardown tells nothing more; a lifetime torn down while it wakes, or once its
-// island is live, tells it once at its teardown.
 import { afterEach, beforeEach, expect, inject, test, vi } from 'vitest';
 import { commands } from 'vitest/browser';
 import { observe } from '@ogygia/machine';
