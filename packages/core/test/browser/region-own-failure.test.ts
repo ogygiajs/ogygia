@@ -420,3 +420,23 @@ test('a region whose hydrate changed a text and an attribute of its server nodes
 	expect([changed.getAttribute('data-side'), changed.textContent]).toEqual(['server', 'server']);
 	expect(el.innerHTML, 'the server markup stays as it is').toBe(server);
 });
+
+test('a region whose component changed the region’s own attributes, then threw, gets back the attributes it had as its first attempt’s component code ran', async () => {
+	let before: [string, string][] | null = null;
+	const { el, wake, stop } = woken('changes-region-then-throws', (code) => {
+		if (code !== 'mount') return undefined;
+		const region = document.querySelector('ogygia-region')!;
+		before ??= [...region.attributes].map((a) => [a.name, a.value]);
+		region.setAttribute('data-app', 'the component set it');
+		region.setAttribute('wake', 'load');
+		throw new Error('the component throws');
+	});
+	try {
+		await expect.poll(() => wake.at(-1), { timeout: 5_000 }).toBe('failed');
+		await settled();
+	} finally {
+		stop();
+	}
+	expect(before, 'the component’s code ran').not.toBeNull();
+	expect([...el.attributes].map((a) => [a.name, a.value])).toEqual(before);
+});
