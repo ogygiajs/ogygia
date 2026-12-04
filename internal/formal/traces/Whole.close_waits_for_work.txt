@@ -1,0 +1,10 @@
+Whole, with the planted bug close_waits_for_work: a task waits for its work when its scope closes, instead of giving STALE at once
+It breaks NeverHangs.
+
+1. It starts.
+     open = TRUE
+     part = [p1 |-> "pending", p2 |-> "pending"]
+     result = "pending"
+2. Scope closes.
+     open: TRUE
+       -> FALSE
