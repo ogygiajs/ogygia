@@ -53,7 +53,6 @@ export function focused(): Element | null {
 	return at;
 }
 
-/** `node` is in `region`, or in an open shadow root of an element in it. */
 function within(region: Element, node: Node): boolean {
 	for (let at: Node | null = node; at !== null;) {
 		if (region.contains(at)) return true;
