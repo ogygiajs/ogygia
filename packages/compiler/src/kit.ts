@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { ISLAND_DIR } from './region/transform.ts';
 import { parse_module, type AstNode } from './parse/oxc.ts';
 import { OgygiaError } from './messages.ts';
+import type { AppAlias } from './app-spec.ts';
 import type { Fs, FsEntry } from './fs.ts';
 import { derived, input, Queries, type Query } from './queries.ts';
 
@@ -194,12 +195,22 @@ export function resolve_kit_paths(root: string): KitPaths {
 }
 
 /**
- * Kit 2's `runtime/shared-server.js`, resolved off the app root like {@link resolve_kit_paths}: the
- * module whose `public_env` Kit 2's page render sends as `env` (KIT-PUBLIC-ENV), with the folder of
- * the Kit it was looked for in (`file` null when that Kit has no such file). Null when no Kit
- * resolves.
+ * Kit 2's `runtime/shared-server.js`: the module whose `public_env` Kit 2's page render sends as
+ * `env` (KIT-PUBLIC-ENV), with the folder of the Kit it was looked for in (`file` null when that Kit
+ * has no such file). It is the Kit that runs `sveltekit()`, which names its runtime folder in its
+ * `$app` alias; with no such alias, the Kit the app root resolves (like {@link resolve_kit_paths}).
+ * Null when no Kit resolves.
  */
-export function kit_shared_server(root: string): { kit: string; file: string | null } | null {
+export function kit_shared_server(
+	root: string,
+	alias: readonly AppAlias[] = []
+): { kit: string; file: string | null } | null {
+	const app = alias.find((a) => a.find === '$app')?.replacement;
+	if (app !== undefined) {
+		const runtime = path.dirname(app);
+		const file = path.join(runtime, 'shared-server.js');
+		return { kit: path.dirname(path.dirname(runtime)), file: fs.existsSync(file) ? file : null };
+	}
 	try {
 		const require = createRequire(path.join(root, 'noop.js'));
 		const kit = path.dirname(require.resolve('@sveltejs/kit/package.json'));
