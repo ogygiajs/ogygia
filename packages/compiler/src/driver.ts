@@ -26,7 +26,7 @@ import { is_script_request } from './script-request.ts';
 import { resolveFeatures, type FeatureId, type RuntimeMarks } from './link/runtime-entry.ts';
 import { FOUC_CSS_PREFIX, FOUC_SCOPED_PREFIX } from './fouc-css.ts';
 import { resolve_app_spec } from './app-spec.ts';
-import { island_imports } from './link/island-imports.ts';
+import { module_imports, type ModuleImports } from './link/island-imports.ts';
 import {
 	moduleHasTransportable,
 	svelteModuleHasTransportable,
@@ -218,6 +218,7 @@ const ISLAND_DEP_EXTS: readonly string[] = [
 ];
 
 const KIT_RUNTIME = '/@sveltejs/kit/src/runtime/';
+const NO_IMPORTS: ModuleImports = { all: [], eager: [], from_text: false };
 /** The part of the bundler's plugin context `check_island_order` reads: its finished module graph. */
 export interface ModuleGraph {
 	getModuleInfo(id: string): {
@@ -392,23 +393,24 @@ export class Compiler implements CoreApp {
 		const { runtime_marks, scan } = this.program;
 		const dev = ctx.is_dev;
 		const marks_before = dev ? JSON.stringify(runtime_marks) : '';
-		let specs: readonly string[] = [];
+		let imports = NO_IMPORTS;
 
 		if (src === null) scan.set(full, null);
 		else {
 			const remote = kind === 'script' && REMOTE_FILE_RE.test(full);
-			specs = this.#reads_specs(src) ? this.#imports_of(full, src) : [];
+			if (this.#reads_specs(src)) imports = this.#imports_of(full, src);
 			const page_importers = ctx.page_importers;
 			const reach = own_reach(src, full, kind);
+			const eager = imports.eager;
 			const facts: FileFacts = {
 				crosses_wire: remote || reaches_wire(reach),
 				transportable:
 					kind === 'svelte'
 						? svelteModuleHasTransportable(src, full)
 						: moduleHasTransportable(src, full),
-				specs,
+				specs: eager,
 				router:
-					(page_importers.length > 0 && specs.some((s) => page_importers.includes(s))) ||
+					(page_importers.length > 0 && eager.some((s) => page_importers.includes(s))) ||
 					ctx.page_files.includes(full)
 			};
 			scan.set(full, facts);
@@ -418,7 +420,7 @@ export class Compiler implements CoreApp {
 		}
 
 		if (dev && JSON.stringify(runtime_marks) !== marks_before) this.#virtuals.move('regions');
-		return specs;
+		return imports.all;
 	}
 
 	/** Whether a scanned file's imports can matter to a reader of its facts, so it is worth a parse:
@@ -883,7 +885,7 @@ export class Compiler implements CoreApp {
 				program.scan.set(f, {
 					crosses_wire: false,
 					transportable: false,
-					specs: src == null ? [] : this.#imports_of(f, src),
+					specs: src == null ? [] : this.#imports_of(f, src).eager,
 					router: true
 				});
 			}
@@ -1071,7 +1073,7 @@ export class Compiler implements CoreApp {
 	#closure_added: string[] = [];
 	/** Each read file's imports, with a hash of the source they were read from. Kept across the
 	 *  rebuilds of this compiler for the files the last build read (`#keep_reached`). */
-	readonly #closure_imports = new Map<string, { hash: string; specs: readonly string[] }>();
+	readonly #closure_imports = new Map<string, { hash: string; imports: ModuleImports }>();
 	/** What the bundler resolved each package file's import to (`importer\0spec`), across the
 	 *  rebuilds of this compiler: a Kit 3 builder's watch. Kit 2 runs each client build as a new
 	 *  `vite.build`, a new plugin, so there it starts empty. An import that did not resolve is not
@@ -1151,6 +1153,8 @@ export class Compiler implements CoreApp {
 	check_island_order(graph: ModuleGraph): void {
 		if (!this.#ctx.rules) return;
 		const { island_graph } = this.program;
+		if (island_graph.size > 0 && !this.#graph_knows_an_island(graph))
+			throw new OgygiaError('island_graph_unmatched', { count: island_graph.size });
 		const late = new Set<string>();
 		for (const id of this.#build.transformed_outside_islands)
 			if (island_graph.has(id)) late.add(id);
@@ -1159,6 +1163,11 @@ export class Compiler implements CoreApp {
 			const modules = [...late].map((id) => prescan_rel(this.#ctx, id)).sort();
 			throw new OgygiaError('island_graph_late', { modules: modules.join(', ') });
 		}
+	}
+
+	#graph_knows_an_island(graph: ModuleGraph): boolean {
+		for (const id of this.program.island_graph) if (graph.getModuleInfo(id)) return true;
+		return false;
 	}
 
 	/** The modules island code imports, at any depth through the bundler's graph, that import Kit's
@@ -1219,7 +1228,7 @@ export class Compiler implements CoreApp {
 				}
 				const src = this.#ctx.read_file(file);
 				if (src == null) continue;
-				for (const spec of this.#imports_of(file, src)) {
+				for (const spec of this.#imports_of(file, src).all) {
 					if (!spec || spec[0] === '\0') continue;
 					if (spec.startsWith('$app/')) {
 						if (app && !PAGE_FREE_APP_MODULES.has(spec)) program.island_reads_page = true;
@@ -1301,19 +1310,22 @@ export class Compiler implements CoreApp {
 	/** Whether `file` imports an `$app/*` module an island reads through a shim (a mention in a
 	 *  comment is no import). */
 	#imports_app_shim(file: string, src: string): boolean {
-		for (const spec of this.#imports_of(file, src))
+		for (const spec of this.#imports_of(file, src).all)
 			if (Object.hasOwn(this.#ctx.app_shims, spec)) return true;
 		return false;
 	}
 
-	/** The imports of `file`, read once per version of its source (link/island-imports.ts). */
-	#imports_of(file: string, src: string): readonly string[] {
+	/** The imports of `file`, read once per version of its source (link/island-imports.ts). A dev
+	 *  or rules build says a file it could only read as text (`imports_read_from_text`). */
+	#imports_of(file: string, src: string): ModuleImports {
 		const hash = crypto_hash('sha1', src, 'base64');
 		const had = this.#closure_imports.get(file);
-		if (had?.hash === hash) return had.specs;
-		const specs = island_imports(src, file);
-		this.#closure_imports.set(file, { hash, specs });
-		return specs;
+		if (had?.hash === hash) return had.imports;
+		const imports = module_imports(src, file);
+		this.#closure_imports.set(file, { hash, imports });
+		if (imports.from_text && (this.#ctx.is_dev || this.#ctx.rules))
+			warn('imports_read_from_text', { file: prescan_rel(this.#ctx, file) });
+		return imports;
 	}
 
 	/**

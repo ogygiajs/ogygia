@@ -144,6 +144,20 @@ export const BUILD_ERRORS = {
 			with \`OGYGIA_RULES=1\`.
 		`
 	},
+	island_graph_unmatched: {
+		text: (a: { count: number }): string => prose`
+			The bundler's module graph holds none of the ${a.count} modules ogygia marked as island
+			code, so the island_graph_late check had nothing to start from.
+		`,
+		details: (): string => prose`
+			At the end of a client build made with \`OGYGIA_RULES=1\`, ogygia walks the bundler's
+			finished module graph from every module it marked as island code, to find a module that
+			bound Kit's own \`$app/*\` where an island reads its shim. Here the graph knew none of those
+			modules by the ids ogygia has for them, so the walk would check nothing and pass.
+
+			${BUG}
+		`
+	},
 	island_import_unresolved: {
 		text: (a: { specifier: string; host: string }): string => prose`
 			cannot resolve '${a.specifier}' imported by the generated island module for ${a.host}.
@@ -860,6 +874,20 @@ export const BUILD_ERRORS = {
 };
 
 const WARNED = {
+	imports_read_from_text: {
+		text: (a: { file: string }): string => prose`
+			${a.file} could not be parsed, so ogygia read its imports from its text: an import named
+			in a string or a comment may be followed, and one may be missed.
+		`,
+		details: (): string => prose`
+			ogygia reads each module's imports to know which modules island code reaches and which
+			components a router page imports. It reads them from the module's parse; a module that
+			does not parse is read from its text instead, which can take a word that only looks like
+			an import, or miss one. Said in dev and in builds made with \`OGYGIA_RULES=1\`.
+
+			Fix the syntax error in the file. The bundler would fail on it too if it loads it.
+		`
+	},
 	macro_store_returns_non_store: {
 		text: (a: { file: string; line: number }): string => prose`
 			${a.file}:${a.line} — this import.meta.og.store factory has a return that is provably not

@@ -247,7 +247,10 @@ describe('the prescan', () => {
 	test('a module that does not parse has its imports read from its text, said in a rules build and not in a plain one', () => {
 		const out = said_here();
 		const files = {
-			[`${ROOT}/src/lib/broken.ts`]: `import 'probe';\nconst = ;\n`
+			[`${ROOT}/src/lib/broken.ts`]: dedent`
+				import 'probe';
+				const = ;
+			`
 		};
 		const seen: string[] = [];
 		const prescans = [{ imports: ['probe'], module: (m: { rel: string }) => seen.push(m.rel) }];

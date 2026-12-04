@@ -3,7 +3,8 @@
 // bundler's resolver; and a watch rebuild of the same app by the same compiler.
 import path from 'node:path';
 import { bench } from '@bench/heisenbench/bench';
-import { Compiler } from '../src/driver.ts';
+import { Compiler, type ModuleGraph } from '../src/driver.ts';
+import { module_imports } from '../src/link/island-imports.ts';
 import { Program } from '../src/program.ts';
 import { CompileCtx, type CompileCtxInit } from '../src/ctx.ts';
 import { normalize_import_keys } from '../src/region/transform.ts';
@@ -15,6 +16,7 @@ const PKG = `${ROOT}/node_modules/pkg`;
 const ISLANDS = 20;
 const PAGE_MODULES = 200;
 const PKG_MODULES = 30;
+const PAGES = `${ROOT}/src/lib/pages.ts`;
 
 function app(): Record<string, string> {
 	const files: Record<string, string> = {
@@ -70,7 +72,7 @@ function app(): Record<string, string> {
 	return files;
 }
 
-function compiler_for(files: Record<string, string>): Compiler {
+function compiler_for(files: Record<string, string>, more: Partial<CompileCtxInit> = {}): Compiler {
 	const init: Partial<CompileCtxInit> = {
 		root: ROOT,
 		base: '/',
@@ -78,6 +80,7 @@ function compiler_for(files: Record<string, string>): Compiler {
 		is_dev: false,
 		is_build: true,
 		rules: false,
+		...more,
 		id_salt: '',
 		visibleMargin: '0px',
 		presets: {},
@@ -107,13 +110,32 @@ function compiler_for(files: Record<string, string>): Compiler {
 	);
 }
 
+function resolve_sync(files: Record<string, string>, spec: string, importer: string) {
+	if (spec === 'pkg') return `${PKG}/index.js`;
+	if (spec.startsWith('$lib/')) return `${ROOT}/src/lib/${spec.slice(5)}`;
+	if (!spec.startsWith('.')) return null;
+	const abs = path.resolve(path.dirname(importer), spec);
+	return Object.hasOwn(files, abs) ? abs : null;
+}
+
 function resolver(files: Record<string, string>) {
-	return async (spec: string, importer: string): Promise<string | null> => {
-		if (spec === 'pkg') return `${PKG}/index.js`;
-		if (!spec.startsWith('.')) return null;
-		const abs = path.resolve(path.dirname(importer), spec);
-		return Object.hasOwn(files, abs) ? abs : null;
-	};
+	return async (spec: string, importer: string): Promise<string | null> =>
+		resolve_sync(files, spec, importer);
+}
+
+/** The bundler's finished graph of the app, as the late-join check reads it. */
+function bundler_graph(files: Record<string, string>): ModuleGraph {
+	const infos = new Map<string, { importedIds: string[]; dynamicallyImportedIds: string[] }>();
+	for (const [file, src] of Object.entries(files)) {
+		const { all, eager } = module_imports(src, file);
+		const ids = (specs: readonly string[]) =>
+			specs.flatMap((s) => resolve_sync(files, s, file) ?? []);
+		infos.set(file, {
+			importedIds: ids(eager),
+			dynamicallyImportedIds: ids(all.filter((s) => !eager.includes(s)))
+		});
+	}
+	return { getModuleInfo: (id) => infos.get(id) ?? null };
 }
 
 async function client_build(compiler: Compiler, files: Record<string, string>): Promise<number> {
@@ -130,6 +152,37 @@ bench(
 		setup: () => {
 			const files = app();
 			return { files, compiler: compiler_for(files) };
+		}
+	}
+);
+
+bench(
+	'island closure: a client build of an app with server-router pages, where every module’s imports are read',
+	({ files, compiler }) => client_build(compiler, files),
+	{
+		setup: () => {
+			const files = app();
+			files[PAGES] = `${dedent`
+				import X0 from './page/x0.ts';
+				export const pages = { home: X0, lazy: () => import('./page/x1.ts') };
+			`}\n`;
+			return { files, compiler: compiler_for(files, { page_files: [PAGES] }) };
+		}
+	}
+);
+
+bench(
+	'island closure: a rules build’s late-join check, walking the bundler’s graph from the island code',
+	({ compiler, graph }) => {
+		compiler.check_island_order(graph);
+		return compiler.program.island_graph.size;
+	},
+	{
+		setup: async () => {
+			const files = app();
+			const compiler = compiler_for(files, { rules: true });
+			await client_build(compiler, files);
+			return { compiler, graph: bundler_graph(files) };
 		}
 	}
 );
