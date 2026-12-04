@@ -3,6 +3,7 @@ import type { HighlightConfig, HighlightOptions, HtmlHighlighter } from 'mdsvex/
 import { fence_meta } from 'mdsvex/compile';
 import { cache, flights, STALE } from '@ogygia/machine';
 import { attr, html, trustedHtml } from '@ogygia/core/plugin/utils';
+import { next_tag } from '@ogygia/core/internal/instruments';
 import {
 	fence_key,
 	fence_cache_get,
@@ -433,16 +434,27 @@ function block_of(
 ): HighlightedBlock | null {
 	const b = inner.marked(marked.source, lang, meta, ctx, marked.overlays);
 	if (b === null) return null;
-	if (b.attributes === null) return { ...b, body: b.body.replace(PRE_TAG_G, tab_stop) };
-	return TABINDEX_RE.test(b.attributes) ? b : { ...b, attributes: `${b.attributes} tabindex="0"` };
+	if (b.attributes === null) return { ...b, body: with_tab_stops(b.body) };
+	return next_tag(`<pre ${b.attributes}>`, 'pre', 0)?.attr('tabindex') === undefined
+		? { ...b, attributes: `${b.attributes} tabindex="0"` }
+		: b;
 }
 
-const PRE_TAG_G = /<pre(?=[\s>])[^>]*/g;
-const TABINDEX_RE = /\stabindex=/;
-
-function tab_stop(open: string): string {
-	return TABINDEX_RE.test(open) ? open : `${open} tabindex="0"`;
+function with_tab_stops(body: string): string {
+	const parts: string[] = [];
+	let at = 0;
+	for (let t = next_tag(body, 'pre', 0); t !== null; t = next_tag(body, 'pre', t.next)) {
+		if (t.attr('tabindex') !== undefined) continue;
+		const close = body.charCodeAt(t.end - 2) === SLASH ? t.end - 2 : t.end - 1;
+		parts.push(body.slice(at, close), ' tabindex="0"');
+		at = close;
+	}
+	if (!parts.length) return body;
+	parts.push(body.slice(at));
+	return parts.join('');
 }
+
+const SLASH = 47;
 
 function one_variant(
 	inner: MarkingHighlighter,
