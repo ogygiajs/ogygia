@@ -11797,10 +11797,6 @@
 			"reason": "builds mdsvex's highlighter once per config key, only from start_highlighter, after its dynamic import (see start_highlighter); the highlighter tests run it"
 		},
 		{
-			"id": "packages/content/src/markdown/highlight.ts > MarkingHighlighter > block",
-			"reason": "hands one fence to mdsvex's live highlighter, a closure the class holds (hidden state); render_code's bench and the highlighter tests count the fence path it is on"
-		},
-		{
 			"id": "packages/content/src/markdown/highlight.ts > MarkingHighlighter > inline",
 			"reason": "hands one code span to mdsvex's live highlighter, a closure the class holds (hidden state); mdsvex calls it for a highlighted code span"
 		},

@@ -64,7 +64,7 @@ type HighlightedFence = ReturnType<HighlightConfig['block']>;
 
 type ParseMeta = NonNullable<HighlightOptions['parse_meta']>;
 
-class MarkingHighlighter implements HighlightConfig {
+class MarkingHighlighter {
 	#marks: Overlays = [];
 	readonly #config: HighlightConfig;
 	readonly #all: Readonly<Record<string, unknown>>;
@@ -95,10 +95,6 @@ class MarkingHighlighter implements HighlightConfig {
 		return this.#marks.length === 0
 			? read
 			: { ...read, overlays: [...(read.overlays ?? []), ...this.#marks] };
-	}
-
-	block(code: string, lang: string, meta: string, ctx: Context): HighlightedFence {
-		return this.#config.block(code, lang, meta, ctx);
 	}
 
 	inline(...args: Parameters<HighlightConfig['inline']>): ReturnType<HighlightConfig['inline']> {

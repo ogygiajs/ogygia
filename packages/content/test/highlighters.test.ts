@@ -122,5 +122,5 @@ it("a fence's +++ / --- marks reach only its own block, and block() answers sync
 	]);
 	expect(marked).not.toBeInstanceOf(Promise);
 	expect(marked!.body).toContain('only-here');
-	expect(h.block('let a = 1;\nlet b = 2;', 'ts', '', ctx)!.body).not.toContain('only-here');
+	expect(h.marked('let a = 1;\nlet b = 2;', 'ts', '', ctx, [])!.body).not.toContain('only-here');
 });
