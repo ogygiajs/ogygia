@@ -1,24 +1,31 @@
 import { expect, it, vi } from 'vitest';
+import * as v from 'valibot';
+import { content } from '../src/index.ts';
+import type { Heading, Source } from '../src/index.ts';
+import { site } from '../src/site/site.ts';
 import { build_docs } from '../src/site/search.ts';
-import type { Outline } from '../src/site/outline.ts';
 
+vi.mock('../src/site/components/index.ts', () => ({}));
 vi.mock('../src/site/search-sections.ts', () => {
 	throw new Error('the section reader did not load');
 });
 
-const collection = {
-	get: async () => ({
-		data: { title: 'Install' },
-		meta: { headings: [] },
-		source: async () => 'Lead.\n'
-	})
+const entry = {
+	id: 'start/install',
+	filePath: 'content/docs/00-start/00-install/+doc.svx',
+	data: { title: 'Install' },
+	meta: { headings: [] },
+	source: async () => 'Lead.\n'
 };
-const outline = {
-	addresses: async () => ['start/install'],
-	resolve: async () => ({ collection, record: { entryId: 'install', section: 'start' } })
-} as unknown as Outline;
+const loader: Source<{ headings: Heading[] }> = {
+	get: async (id) => (id === entry.id ? entry : null),
+	refs: async () => [entry]
+};
 
 it('a section reader that does not load fails the index with its own error, and builds no partial index', async () => {
+	const { outline } = site({
+		outline: content({ loader, schema: v.object({ title: v.string() }) })
+	});
 	await expect(build_docs(outline)).rejects.toMatchObject({
 		cause: expect.objectContaining({ message: 'the section reader did not load' })
 	});
