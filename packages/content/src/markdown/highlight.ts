@@ -13,7 +13,7 @@ import {
 import { OgygiaError, warn } from '../messages/build.ts';
 import { app_identity, cache_identity } from './cache-identity.ts';
 import { take_marks, type Overlays } from './markers.ts';
-import { escape_braces, SLOT_TAG } from './document.ts';
+import { escape_braces, SLOT_TAG, TAB_STOP_OK } from './document.ts';
 import {
 	default_pipeline,
 	fence_meta_of,
@@ -304,9 +304,6 @@ export function block_html(b: HighlightedBlock): string {
 	const pre = b.attributes === null ? b.body : `<pre${b.attributes}>${b.body}</pre>`;
 	return `${b.before}${pre}${b.after}`;
 }
-
-// @why a scrollable <pre> needs a tab stop to scroll by keyboard, and Svelte warns on one (test: test/markdown.test.ts › a code block keeps its tab stop and the page compiles with no warning about it)
-export const TAB_STOP_OK = '<!-- svelte-ignore a11y_no_noninteractive_tabindex -->';
 
 const TABINDEX = ' tabindex="0"';
 const SLASH = 47;

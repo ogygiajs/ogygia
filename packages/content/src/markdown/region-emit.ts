@@ -1,8 +1,7 @@
 // (not ./internal/server: that entry reaches Kit's `$app/*`, and this runs in a plain Node config)
 import { next_tag } from '@ogygia/core/internal/instruments';
 import { dedent } from '@ogygia/core/plugin/utils';
-import { escape_braces } from './document.ts';
-import { TAB_STOP_OK } from './highlight.ts';
+import { escape_braces, TAB_STOP_OK } from './document.ts';
 
 const SVELTE_TAG_G = /<(\/?)(svelte:[a-z]+)/g;
 const LT_G = /</g;

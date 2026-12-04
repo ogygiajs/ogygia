@@ -163,7 +163,7 @@ function take_inline_marks(source: string, classes: { add: string; remove: strin
 		if (m === '---') {
 			if (i > line.end) line = line_of(source, i);
 			if (line.first === i && line.last === i + 2) continue;
-			const cut = TWOSLASH_CUTS.find((c) => source.startsWith(c, i));
+			const cut = TWOSLASH_CUTS.find((mark) => source.startsWith(mark, i));
 			if (cut !== undefined) {
 				i += cut.length - 1;
 				continue;

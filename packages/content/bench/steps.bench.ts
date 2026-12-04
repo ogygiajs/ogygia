@@ -7,9 +7,9 @@ import {
 	is_map,
 	language_of,
 	on_first_use,
-	tab_stops,
-	TAB_STOP_OK
+	tab_stops
 } from '../src/markdown/highlight.ts';
+import { TAB_STOP_OK } from '../src/markdown/document.ts';
 import { __set_fence_cache_dir, type HighlightedBlock } from '../src/markdown/fence-cache.ts';
 import { text_ranges } from '../src/markdown/text-ranges.ts';
 import { strip_prose } from '../src/site/search-sections.ts';

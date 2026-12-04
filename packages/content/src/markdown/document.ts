@@ -20,6 +20,9 @@ const PERMALINK_LABEL = `og-permalink-${random.uuid()}-`;
 const PERMALINK_LABEL_G = new RegExp(` aria-label="${PERMALINK_LABEL}(\\d+)"`, 'g');
 const OUTLINE_DEPTHS: readonly Heading['depth'][] = [2, 3, 4];
 
+// @why a scrollable <pre> needs a tab stop to scroll by keyboard, and Svelte warns on one (test: test/markdown.test.ts › a code block keeps its tab stop and the page compiles with no warning about it)
+export const TAB_STOP_OK = '<!-- svelte-ignore a11y_no_noninteractive_tabindex -->';
+
 /** Markup with each `{` and `}` as its character reference, so Svelte reads them as text. */
 export function escape_braces(markup: string): string {
 	return markup.replace(BRACE_OPEN_G, '&#123;').replace(BRACE_CLOSE_G, '&#125;');
