@@ -386,24 +386,31 @@ export function repair_if_drifted(
 	return { repaired: true, reason, conflict: met };
 }
 
-const lake_identity = (lake: Element): string =>
-	lake.getAttribute(OG_LAKE) || lake.getAttribute('entry') || '';
-
-function put_back(region: HTMLElement, ssr_html: string, held: HeldLake[] | null): void {
+function put_back(region: HTMLElement, ssr_html: string, before: readonly Element[]): void {
 	const fresh = region.ownerDocument.adoptNode(parse_own_html(ssr_html));
-	if (held && held.length > 0) {
-		const copies = new Map<string, Element[]>();
-		for (const lake of fresh.querySelectorAll(FROZEN_SELECTOR))
-			if (!lake.parentElement?.closest('ogygia-region')) {
-				const id = lake_identity(lake);
-				const same = copies.get(id);
-				if (same) same.push(lake);
-				else copies.set(id, [lake]);
-			}
-		for (const { lake } of held) copies.get(lake_identity(lake))?.shift()?.replaceWith(lake);
+	const want = fresh.querySelectorAll('*');
+	for (let i = 0, j = 0; i < before.length && j < want.length; i++, j++) {
+		const live = before[i];
+		const copy = want[j];
+		if (live.localName !== copy.localName) break;
+		if (walk_enters(live)) {
+			carry_value(live, copy);
+			continue;
+		}
+		while (i + 1 < before.length && live.contains(before[i + 1])) i++;
+		while (j + 1 < want.length && copy.contains(want[j + 1])) j++;
+		copy.replaceWith(live);
 	}
 	region.replaceChildren(fresh);
 	boot_link()[L_INIT_SHADOW_REGISTRIES](region);
+}
+
+function carry_value(live: Element, copy: Element): void {
+	if (live instanceof HTMLInputElement) {
+		(copy as HTMLInputElement).value = live.value;
+		(copy as HTMLInputElement).checked = live.checked;
+	} else if (live instanceof HTMLTextAreaElement) (copy as HTMLTextAreaElement).value = live.value;
+	else if (live instanceof HTMLOptionElement) (copy as HTMLOptionElement).selected = live.selected;
 }
 
 function align_to(live: Element, want: Element | DocumentFragment): boolean {
@@ -711,6 +718,8 @@ export function hydrate_island(
 	try {
 		head_mark = KIT_PAGES && kit_hydrates_page() ? null : mark_head();
 		if (!region.isConnected) return null;
+		const before = ssr_html !== null ? Array.from(region.querySelectorAll('*')) : [];
+		const had_html = region.firstChild !== null;
 		unmark_html_ranges(region);
 		const ssr_children = Array.from(region.children);
 
@@ -776,9 +785,9 @@ export function hydrate_island(
 			if (ssr_html !== null && region.isConnected) {
 				const lakes = held;
 				held = null;
-				put_back(region, ssr_html, lakes);
+				put_back(region, ssr_html, before);
 				if (lakes) boot_link()[L_LAKE_RELEASE]?.(region, lakes);
-			}
+			} else if (ssr_html === null && had_html) warn('island_not_put_back', { entry });
 			throw error;
 		}
 		catcher.mounted();

@@ -118,11 +118,11 @@
 		},
 		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > put_back",
-			"reason": "only after a hydrate failed: one parse of the region's server copy and one swap per held lake, bounded by the region's size; proven in packages/core/test/browser/hydrate-said.test.ts (#2437)"
+			"reason": "only after a hydrate failed: one parse of the region's server copy and one paired pass over its elements, linear in the region's size; proven in packages/core/test/browser/hydrate-said.test.ts (#2437)"
 		},
 		{
-			"id": "packages/core/src/runtime/hydrate-core.ts > lake_identity",
-			"reason": "only after a hydrate failed: two attribute reads per held or copied lake, constant work; proven in packages/core/test/browser/hydrate-said.test.ts (#2437)"
+			"id": "packages/core/src/runtime/hydrate-core.ts > carry_value",
+			"reason": "only after a hydrate failed: a field's value, checked or selected state copied to its server copy, constant work; proven in packages/core/test/browser/hydrate-said.test.ts (#2437)"
 		},
 		{
 			"id": "packages/core/src/runtime/resolved-url.ts > ResolvedUrls > forget",
@@ -371,6 +371,14 @@
 		{
 			"id": "packages/compiler/src/driver.ts > Compiler > kit_env_build",
 			"reason": "once per build: reads the app's package.json and digests four short strings (kit-patches.ts kit_env_build), kept on the build after; reads the compiler's context (a live object, not replayable); proven in packages/compiler/test/kit-env-build.test.ts (#2192)"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > island_not_put_back > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > island_not_put_back > details",
+			"reason": "a message table entry: wording only"
 		},
 		{
 			"id": "packages/core/src/messages/core.ts > WARNINGS > kit_env_missing > text",

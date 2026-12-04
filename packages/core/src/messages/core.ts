@@ -725,6 +725,18 @@ export const WARNINGS = {
 			a few times; the fallback stands until one succeeds. The error follows the message.
 		`
 	},
+	island_not_put_back: {
+		text: (a: { entry: string }): string => prose`
+			${a.entry} failed to hydrate, and its server HTML is over 512 KB, so ogygia kept no copy to
+			put back: the region is left as the failed hydrate left it
+		`,
+		details: (): string => prose`
+			When an island's hydrate fails, ogygia puts back the HTML the server sent, from a copy it
+			keeps when the region connects. It keeps no copy of a region over 512 KB, to bound memory.
+			The error that failed the hydrate is reported beside this message: fix it, or split the
+			region so each part stays under the cap.
+		`
+	},
 	island_healed: {
 		text: (a: { entry: string; drift?: string | null }): string => prose`
 			island "${a.entry}" was edited while it slept (its light DOM no longer matched the server

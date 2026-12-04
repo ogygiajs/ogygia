@@ -261,7 +261,7 @@
 		},
 		{
 			"site": "packages/core/src/runtime/hydrate-core.ts > hydrate_island > catch:1",
-			"reason": "any failed hydrate puts the region back to the server HTML it keeps (lakes released first), then re-throws to the wake, which reports it; proved by hand: the repair taken out turns the test red (the finished block's <ul> is gone)",
+			"reason": "any failed hydrate puts the region back to the server HTML it keeps, with every part its walk never owned moved over, then releases its lakes and re-throws to the wake, which reports it; proved by hand: the repair taken out turns the test red (the finished block's <ul> is gone)",
 			"test": "packages/core/test/browser/hydrate-said.test.ts",
 			"name": "an island whose render reads a class that never downloaded after a finished {#if} block keeps every server node, ${shape} (#2437)"
 		},
