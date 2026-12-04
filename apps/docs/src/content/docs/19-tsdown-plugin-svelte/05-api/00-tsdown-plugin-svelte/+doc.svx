@@ -1,8 +1,8 @@
 ---
 title: '@ogygia/tsdown-plugin-svelte'
-summary: The plugin factory, its options, and the markup TypeScript strip.
+summary: The plugin factory svelte() and its options, and the two steps it exports, strip_markup_ts and js_specifiers.
 ---
 
-This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source.
+This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. `svelte` is also the package's default export. [Options](/docs/tsdown-plugin-svelte/options) explains each option, and [Markup stripping](/docs/tsdown-plugin-svelte/strip-markup-ts) the two exported steps.
 
 > MODULE: @ogygia/tsdown-plugin-svelte

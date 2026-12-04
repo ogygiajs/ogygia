@@ -9,8 +9,7 @@
 	description="Every message ogygia prints in the browser: its code, what it means, and what to do about it."
 />
 
-<main class="shell messages">
-	<p class="eyebrow">Reference</p>
+<div class="shell messages">
 	<h1>Errors and warnings</h1>
 	<p>
 		In development each message prints in full, followed by a link to its page. A production build
@@ -29,7 +28,7 @@
 			</section>
 		{/each}
 	</div>
-</main>
+</div>
 
 <style>
 	.messages {

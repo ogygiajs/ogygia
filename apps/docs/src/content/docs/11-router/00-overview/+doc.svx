@@ -1,17 +1,43 @@
 ---
-title: Overview
-summary: The server router for ogygia. SvelteKit's routing model (pages, layouts, loads, actions, endpoints and streamed pages) written as one typed table of values, with App['/path'] types and no codegen, plus a typed fetch client.
+title: Server router
+summary: '@ogygia/router writes SvelteKit''s routing model as values: pages, layouts, loads, actions and endpoints in one typed table, served from your hooks or a catch-all route. Each component reads App[''/path''] for its props, with no codegen, and a typed fetch client calls the endpoints.'
 related:
-  - router/guide
-  - app/spa-router
-  - postrender/overview
+  - router/routes
+  - router/pages
+  - router/serve
 ---
 
-`@ogygia/router` is SvelteKit's routing model expressed as values. One ordinary module declares the route table, with pages, layouts, loads, actions and endpoints, and the types flow through it, so each component reads its `data`, `params` and `form` fully typed without a `$types` import. It is for routes that are not files: paths from a CMS or a database, generated pages, or a route table a package ships for an app to spread in.
+Kit's file routes work well until your routes stop being files. Paths that come from a CMS or a database, a tool that generates its pages, a package that ships routes for an app to spread in: each needs a route table you can compute. Even in an ordinary app, you may want a route, its load and its component in one place instead of across `+page.svelte`, `+page.server.ts` and `+server.ts`.
 
-It runs on the server. It matches the request, runs the load cascade and renders the page through its layouts. Moving between those pages in the browser is the job of `ogygia`'s [SPA router](/docs/app/spa-router), which needs nothing from this package.
+`@ogygia/router` is Kit's routing model written as values. You import functions (`routes`, `page`, `layout`, `load`), build one table in an ordinary module, and export it. The types flow through the table, so each component reads its `data`, `params` and `form` from `App['/path']`, with no `$types` import and no generated files.
 
-## Install
+```ts title=src/lib/router.ts
+import { routes, page, error } from '@ogygia/router';
+import Home from '$lib/views/Home.svelte';
+import Post from '$lib/views/Post.svelte';
+import { posts } from '$lib/server/posts';
+
+export const router = routes({
+  '/': page(Home),
+  '/posts/[slug]': page(Post, {
+    load: async (c) => {
+      const post = await posts.get(c.params.slug);
+      if (!post) error(404, 'No such post');
+      return { post };
+    }
+  })
+});
+
+export type App = typeof router.$infer;
+```
+
+The table runs on the server. It matches the request, runs the loads, and renders the page through its layouts into a complete ogygia document: server HTML, with JavaScript only for the [islands](/docs/regions/client-islands) inside it. Moving between those pages in the browser is the job of ogygia's [SPA router](/docs/app/spa-router), which needs nothing from this package.
+
+For a handful of ordinary pages, Kit's file routes stay simpler, and you can mix both in one app. Nothing requires the router.
+
+## Installation {#install}
+
+Install it, then list its `router()` plugin beside `ogygia()`, before `sveltekit()`. The plugin tells the build that every module importing `@ogygia/router` renders pages, so the CSS of each component those pages reach is linked when they render. Without it, dev says [`router_css_inactive`](/e/router_css_inactive) and the pages render with no component styles.
 
 ```bash
 pnpm add @ogygia/router
@@ -24,83 +50,96 @@ import { router } from '@ogygia/router/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  plugins: [ogygia(), router(), sveltekit()]
+  plugins: [ogygia(), +++router()+++, sveltekit()]
 });
 ```
 
-The plugin tells the build that the modules importing `@ogygia/router` render pages, so the CSS of every component those pages reach is linked when they render.
+## Serving {#serve}
 
-## A first table
+The table answers requests through its own Kit handle, placed after ogygia's in `sequence()`. A request the table matches gets the table's answer. Any other request goes on to the rest of your app, Kit's file routes included.
 
-```ts title=src/lib/router.ts
-import { routes, page } from '@ogygia/router';
-import Home from '$lib/views/Home.svelte';
-import Doc from '$lib/views/Doc.svelte';
-import { docs } from '$lib/docs.server';
-
-export const router = routes({
-  '/': page(Home),
-  '/docs/[slug]': page(Doc, { load: async (c) => ({ doc: await docs.get(c.params.slug) }) })
-});
-
-export type App = typeof router.$infer;
-```
-
-The table serves requests through its own handle, after ogygia's:
+You can serve it from a Kit catch-all route instead, under a prefix. [Serving](/docs/router/serve) covers both ways and every table option.
 
 ```ts title=src/hooks.server.ts
 import { sequence } from '@sveltejs/kit/hooks';
 import * as ogygia from 'ogygia/server';
 import { router } from '$lib/router';
 
-export const handle = sequence(ogygia.handle(), router.handle);
+export const handle = sequence(
+  ogygia.handle(),
+  +++router.handle+++
+);
 ```
 
-A component reads its typed data from `App`:
+## Page data {#read}
 
-```svelte title=src/lib/views/Doc.svelte
+A page component gets `data`, `form` and `params` as props, like a Kit `+page.svelte`. Type them by indexing `App` with the route's key. If the load's return changes, the component shows a type error, as with Kit's `$types`.
+
+The component is rendered on the server only. Mark an import inside it with `wake` and that part becomes an [island](/docs/regions/client-islands) that runs in the browser.
+
+```svelte title=src/lib/views/Post.svelte
 <script lang="ts">
   import type { App } from '$lib/router';
-  let { data }: App['/docs/[slug]'] = $props();
+  import Likes from '$lib/islands/Likes.svelte' with {
+    wake: 'visible'
+  };
+
+  let { data }: +++App['/posts/[slug]']+++ = $props();
 </script>
 
-<h1>{data.doc?.data.title}</h1>
+<svelte:head><title>{data.post.title}</title></svelte:head>
+
+<h1>{data.post.title}</h1>
+{@html data.post.html}
+<Likes slug={data.post.slug} />
 ```
 
-The table can also be mounted from a Kit catch-all route instead of the handle; [Mounting](/docs/router/guide#mounting) shows both.
+## Package contents {#map}
 
-## With other packages
+| Page                                                                           | What it covers                                                                                                       |
+| ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| [Serving](/docs/router/serve)                                                  | The hook and the catch-all route, Kit's own routes, `base`, `slash`, every table option, and prerendering.           |
+| [Routes and params](/docs/router/routes)                                       | Table keys, `[param]`, `[[optional]]`, `[...rest]`, which route wins, `href()`, and gating a route with `when()`.    |
+| [Pages and layouts](/docs/router/pages)                                        | `page()`, `layout()`, nesting and breaking out, what a page component gets, islands on router pages, `config`.       |
+| [Loading data](/docs/router/loads)                                             | Loads, the data cascade, sharing a load without a waterfall, the table-wide load, and refreshing data.               |
+| [Request context](/docs/router/context)                                        | Every member of `c`, headers and cookies, `c.visitor`, `anonymousVisitor()`, and the `flags` option.                 |
+| [Form actions](/docs/router/forms)                                             | `actions`, `fail()`, named actions, the `form` prop, and what works instead of `use:enhance`.                        |
+| [Endpoints](/docs/router/endpoints)                                            | `{ GET, POST }` entries, verb wrappers, body schemas, what a handler can return, and `api<App>()`.                   |
+| [Error handling](/docs/router/errors)                                          | `redirect()`, `error()`, error pages and which one renders, `miss`, and what every failure answers.                  |
+| [Types](/docs/router/types)                                                    | `params` and `search` schemas, the `App` map, `Load`, `Action`, `Handler` and `Params`, and the limits of inference. |
+| [Streaming](/docs/router/streaming)                                            | A page that flushes at once and fills in, from a generator or from a load that returns a promise of a region.        |
+| [`@ogygia/router`](/docs/router/api/router), [`/api`](/docs/router/api/client) | The generated API reference.                                                                                         |
 
-The marks of `ogygia` work in the components a table renders, exactly as on a Kit page: an import with `wake` is an island, one with `render: 'deferred'` is a server island.
+## Kit file equivalents {#kit-files}
 
-**[@ogygia/postrender](/docs/postrender/overview)** reads its `config` key from the table, at the same three levels as Kit (table, layout, page), so a route table decides which pages are stored:
+If you know Kit's routing, each file and export you'd write there has one place in the table:
 
-```ts
-import { routes, layout, page } from '@ogygia/router';
+| SvelteKit                                   | `@ogygia/router`                                                                                        |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| the `src/routes/` tree                      | one `routes({ … })` table                                                                               |
+| `+page.svelte`                              | the first argument of `page()`                                                                          |
+| `+page.server.ts` (`load`, `actions`)       | the second argument of `page()`                                                                         |
+| a universal `+page.ts` or `+layout.ts` load | none: every load runs on the server only                                                                |
+| `+layout.svelte` and its load               | [`layout(name, Component, { load })`](/docs/router/pages#layouts)                                       |
+| `+error.svelte`                             | [`error`](/docs/router/errors#error-pages) on `layout()` or `routes()`                                  |
+| `+page@.svelte`, `+page@name.svelte`        | [where you place the route](/docs/router/pages#break-out)                                               |
+| a `(group)` folder                          | a layout, keyed `App['(name)']`                                                                         |
+| `+server.ts`                                | an [`{ GET, POST, … }` object](/docs/router/endpoints)                                                  |
+| `[id=matcher]`                              | a [`params` schema](/docs/router/types#params), which answers 404 rather than letting another route try |
+| `await parent()`                            | [a shared `load()`](/docs/router/loads#share)                                                           |
+| `export const config`                       | [`config`](/docs/router/pages#config) on the table, a layout or a page                                  |
+| `export const entries`                      | [`entries`](/docs/router/serve#prerender) on a page                                                     |
+| `export const prerender`                    | a [catch-all route](/docs/router/serve#prerender) that exports `prerender` and `entries`                |
+| `export const trailingSlash`                | the table's [`slash`](/docs/router/serve#slash) option                                                  |
+| `export const csr`, `export const ssr`      | none: a router page is always [server-rendered with `csr = false`](/docs/router/pages#islands)          |
+| `./$types` (`PageData`, `PageProps`, …)     | [`App['/path']`](/docs/router/types#app)                                                                |
+| `redirect()`, `error()`, `fail()`           | the [same names](/docs/router/errors), from `@ogygia/router`                                            |
+| `depends()` and `invalidate(url)`           | [`invalidateAll()`](/docs/router/loads#refresh), which runs every load                                  |
 
-const marketing = layout('marketing', Shell, { config: { postrender: true } });
+## Integrations {#with-others}
 
-export const router = routes({
-  ...marketing({ '/': page(Home), '/pricing': page(Pricing) }),
-  '/account': page(Account, { config: { postrender: false } })
-});
-```
-
-**[@ogygia/flags](/docs/flags/overview)** gates a whole route with `when()`, and picks a page component per visitor:
-
-```ts
-import { when } from '@ogygia/router';
-import { checkoutV2, hero } from '$lib/flags';
-
-routes({
-  '/checkout-v2': when(checkoutV2, page(NewCheckout, { load })),
-  '/': page(hero.pick({ control: Hero, bold: HeroBold }))
-});
-```
-
-**[@ogygia/federation](/docs/federation/overview)** is built on this router: `mount(peer)` is a table entry that serves another team's app under your chrome.
-
-## Where to go next
-
-- [Server router](/docs/router/guide): layouts, the data cascade, actions, endpoints, typed input, streamed pages, the API client and mounting.
-- API: [`@ogygia/router`](/docs/router/api/router) and the browser-safe client [`@ogygia/router/api`](/docs/router/api/client).
+- **[@ogygia/postrender](/docs/postrender/overview)** reads its `config` key from the table, at table, layout and page level, as from Kit's `export const config`. See [Set page options with config](/docs/router/pages#config).
+- **[@ogygia/flags](/docs/flags/overview)** gates a whole route with [`when()`](/docs/router/routes#when) and picks a page component per visitor with `hero.pick({ control: Hero, bold: HeroBold })` in place of the component. Flags stick to [`c.visitor`](/docs/router/context#visitor).
+- **[@ogygia/federation](/docs/federation/overview)** is built on this router: `mount(peer)` is a table entry that serves another team's app under your layouts.
+- **[@ogygia/content](/docs/content/overview)** collections give a dynamic route its pages to prerender through a page's [`entries`](/docs/router/serve#prerender).
+- **A package** can ship a table for your app to spread into its own. See [Ship a route table](/docs/reference/packaging#route-table).

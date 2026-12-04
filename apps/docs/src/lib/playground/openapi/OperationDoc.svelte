@@ -29,6 +29,11 @@
 	}
 </script>
 
+<svelte:head>
+	<title>{op.summary} — ogygia playground</title>
+	{#if op.description}<meta name="description" content={op.description} />{/if}
+</svelte:head>
+
 <article class="oa-op">
 	<header class="oa-op-head">
 		<div class="oa-op-line">
@@ -59,7 +64,7 @@
 			{#each byLocation as [location, params] (location)}
 				<h3 class="oa-h3">{location}</h3>
 				<table class="oa-params">
-					<thead><tr><th>Name</th><th>Type</th><th></th><th>Description</th></tr></thead>
+					<thead><tr><th>Name</th><th>Type</th><th>Required</th><th>Description</th></tr></thead>
 					<tbody>
 						{#each params as p (p.name)}
 							<tr>
@@ -142,10 +147,10 @@
 		background: #3b6ea5;
 	}
 	.oa-m-post {
-		background: #2f8a52;
+		background: #2e8650;
 	}
 	.oa-m-put {
-		background: #b07b1e;
+		background: #9c6d1b;
 	}
 	.oa-m-patch {
 		background: #8a6d2f;
@@ -193,11 +198,11 @@
 		letter-spacing: 0.04em;
 		color: var(--og-text-dim, #999);
 		padding: 0.3rem 0.6rem;
-		border-bottom: 1px solid var(--og-border, #e2e2e6);
+		border-bottom: 1px solid var(--og-line, #e2e2e6);
 	}
 	.oa-params td {
 		padding: 0.5rem 0.6rem;
-		border-bottom: 1px solid var(--og-border, #f0f0f2);
+		border-bottom: 1px solid var(--og-line-soft, #f0f0f2);
 		vertical-align: top;
 	}
 	.oa-pname {
@@ -207,7 +212,7 @@
 	.oa-ptype {
 		font-family: var(--og-mono, monospace);
 		font-size: 0.82rem;
-		color: var(--og-accent, #3b6ea5);
+		color: var(--og-accent-text, #3b6ea5);
 	}
 	.oa-inline-enum {
 		display: block;
@@ -220,8 +225,8 @@
 		font-size: 0.66rem;
 		text-transform: uppercase;
 		letter-spacing: 0.04em;
-		color: #b4531f;
-		background: color-mix(in oklab, #b4531f 12%, transparent);
+		color: light-dark(#a44c1c, #da6528);
+		background: color-mix(in oklab, currentColor 12%, transparent);
 		padding: 0.05rem 0.35rem;
 		border-radius: 999px;
 	}
@@ -252,20 +257,20 @@
 		border-radius: 6px;
 	}
 	.oa-status-ok {
-		color: #2f8a52;
-		background: color-mix(in oklab, #2f8a52 14%, transparent);
+		color: light-dark(#277344, #359b5c);
+		background: color-mix(in oklab, currentColor 14%, transparent);
 	}
 	.oa-status-info {
-		color: #3b6ea5;
-		background: color-mix(in oklab, #3b6ea5 14%, transparent);
+		color: light-dark(#38679b, #568ac2);
+		background: color-mix(in oklab, currentColor 14%, transparent);
 	}
 	.oa-status-warn {
-		color: #b07b1e;
-		background: color-mix(in oklab, #b07b1e 16%, transparent);
+		color: light-dark(#865e17, #ba8220);
+		background: color-mix(in oklab, currentColor 16%, transparent);
 	}
 	.oa-status-err {
-		color: #b4402f;
-		background: color-mix(in oklab, #b4402f 14%, transparent);
+		color: light-dark(#ad3d2d, #d36555);
+		background: color-mix(in oklab, currentColor 14%, transparent);
 	}
 	.oa-response-desc {
 		color: var(--og-text, #333);
@@ -290,7 +295,7 @@
 	.oa-scheme {
 		font-family: var(--og-mono, monospace);
 		font-size: 0.82rem;
-		background: var(--og-surface-2, #f2f2f5);
+		background: var(--og-bg-subtle, #f2f2f5);
 		padding: 0.1rem 0.4rem;
 		border-radius: 5px;
 	}

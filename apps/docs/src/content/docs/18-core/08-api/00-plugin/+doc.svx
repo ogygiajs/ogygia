@@ -1,0 +1,8 @@
+---
+title: '@ogygia/core/plugin'
+summary: A plugin's server half. defineServer and its hooks, the app and request contexts, request facts, shared hooks, region values, late regions and route config for routers.
+---
+
+This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. `ogygia/plugin` re-exports the same module. The plugin API is internal and can change in any release ([Core](/docs/core/overview)). [Server hooks](/docs/core/server), [Contexts and facts](/docs/core/context) and [Helpers](/docs/core/helpers) explain it.
+
+> MODULE: @ogygia/core/plugin

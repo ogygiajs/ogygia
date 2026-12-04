@@ -293,7 +293,7 @@ owner, one table, both incidents fixed without a flag.
 - Navigation: `<body>` attributes — only the previous page's SERVER attributes are removed; a script's
   are kept.
 - Lazy-chunk rule kept: the hydrate core reaches ownership through `slots.boot` (`BootLink`).
-- Docs: `01-regions/07-dom-ownership` ("Who owns the DOM").
+- Docs: `01-regions/08-dom-ownership` ("Who owns the DOM").
 - Tests: `test/browser/dom-ownership.test.ts` (owner_of; the field case for both markers; slot; the
   conflict; morph root + keyed replace + walk-vs-live; drift-watch), `test/ownership-stamps.test.ts`,
   `e2e/dom-ownership.spec.ts` (three widget shapes on one island; fails on the old code exactly like

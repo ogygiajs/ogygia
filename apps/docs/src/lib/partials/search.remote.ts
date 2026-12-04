@@ -33,7 +33,11 @@ const DB: Record<string, { name: string; tagline: string; lang: string; stars: n
 	}
 };
 
+// The demo server waits this long before it answers, so the loading state is there to see.
+const SEARCH_DELAY_MS = 400;
+
 export const search = query(v.string(), async (raw) => {
+	await new Promise((r) => setTimeout(r, SEARCH_DELAY_MS));
 	const key = raw.trim().toLowerCase();
 	const hit = DB[key];
 	// interactive card for a hit (PackageCard bakes wake:'load'); static "no match" otherwise.

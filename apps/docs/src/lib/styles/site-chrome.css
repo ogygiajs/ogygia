@@ -44,7 +44,8 @@
 	transition:
 		background-color 120ms ease,
 		border-color 120ms ease,
-		color 120ms ease;
+		color 120ms ease,
+		scale 90ms ease-out;
 	white-space: nowrap;
 }
 
