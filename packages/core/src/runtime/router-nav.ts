@@ -19,6 +19,7 @@ import type { HistoryEntry, HistoryMove, SpaRouter } from './router.ts';
 import { spa_html_cacheable } from './spa-cacheable.ts';
 import { is_dangerous_head_node } from './head-deny.ts';
 import { pin_region_urls } from './entry-locations.ts';
+import { document_key } from './document-address.ts';
 import { retire_page_head_copies } from './head-copies.ts';
 import { emit as dt_emit } from '../events/bus.ts';
 import {
@@ -725,7 +726,7 @@ export async function navigate(
 		for (const sheet of built.sheets) session().claim_page_head(sheet.link);
 		const unlisted = merge_head(doc.head);
 		for (const sheet of built.sheets) apply_sheet(sheet);
-		link[L_FORMS_SNAPSHOT]?.(document.body, left.pathname);
+		link[L_FORMS_SNAPSHOT]?.(document.body, document_key(left));
 		prepare_spa_document(next);
 		apply_soft_invalidate_doc(doc);
 		if (swap === null) {
@@ -745,7 +746,7 @@ export async function navigate(
 		release_head_nodes(unlisted, sheets_in_use);
 		apply_late_templates(document.body);
 		finish_spa_document();
-		link[L_FORMS_RESTORE]?.(url.pathname);
+		link[L_FORMS_RESTORE]?.(document_key(dest));
 		document.dispatchEvent(new Event('og:after-swap'));
 	};
 

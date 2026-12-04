@@ -346,22 +346,27 @@ function note_facts_read(request: Request): void {
 /**
  * Before an async render root starts: in a request rendering FOR a page, that page's facts, looked
  * up once. `reads_data`: does this render read `page.data` (`null`: unknown here — a remote call
- * looks up, a hole relies on its tree's build answer). The venue is the request's kind, as Kit and
- * the islands endpoint name it — never whether some per-request state happens to exist.
+ * looks up, a hole relies on its tree's build answer). `reads_none`: the costlier proof that it reads
+ * nothing the lookup gives, asked only in a request rendering for a page that has not looked it up
+ * yet (or a rules build has yet to mark). The venue is the request's kind, as Kit and the islands
+ * endpoint name it — never whether some per-request state happens to exist.
  */
 export function prepare_render_page(
 	event: RequestEvent | undefined,
 	transport: Transport | undefined,
-	reads_data: boolean | null
+	reads_data: boolean | null,
+	reads_none: (() => boolean) | null = null
 ): Promise<void> | void {
 	if (!event || !renders_for_a_page(event)) return;
-	if (RULES && look_up_said.get(event.request) !== 'asked')
-		look_up_said.set(event.request, reads_data === false ? 'skipped' : 'asked');
-	if (!(reads_data ?? (event as { isRemoteRequest?: boolean }).isRemoteRequest === true)) return;
+	const request = event.request;
+	const marks = RULES && look_up_said.get(request) !== 'asked';
+	if (!marks && answered.has(request)) return;
+	const reads = reads_none?.() ? false : reads_data;
+	if (marks) look_up_said.set(request, reads === false ? 'skipped' : 'asked');
+	if (!(reads ?? (event as { isRemoteRequest?: boolean }).isRemoteRequest === true)) return;
+	if (answered.has(request)) return;
 	const page = page_url_of(event);
 	if (page === event.url) return;
-	const request = event.request;
-	if (answered.has(request)) return;
 	const decoders: Record<string, (v: unknown) => unknown> = {};
 	for (const name in transport ?? {}) decoders[name] = transport![name].decode;
 	// (STALE only once the request has ended: the render goes on without the facts)
@@ -387,21 +392,29 @@ export function render_page(
 		const facts = facts_of(request);
 		const warn = server_ports()?.render_page_warn;
 		const url = facts?.url ?? page_url_of(event);
+		const unpredicted = RULES && !facts && look_up_said.get(event.request) === 'skipped';
 		const data =
 			facts && warn
 				? watched_data(facts, warn)
-				: (facts?.data ??
-					(RULES && look_up_said.get(event.request) === 'skipped'
-						? unpredicted_data(url.pathname)
-						: {}));
+				: (facts?.data ?? (unpredicted ? unpredicted_data(url.pathname) : {}));
+		const params = facts?.params ?? {};
+		const route = facts?.route ?? { id: null };
 		return {
 			// (its page's url: a read of it is in the render's read set too)
 			get url() {
 				open_reads()?.page();
 				return url;
 			},
-			params: facts?.params ?? {},
-			route: facts?.route ?? { id: null },
+			get params() {
+				if (unpredicted) note_hole_page_read(url.pathname, 'page.params');
+				note_facts_read(request);
+				return params;
+			},
+			get route() {
+				if (unpredicted) note_hole_page_read(url.pathname, 'page.route');
+				note_facts_read(request);
+				return route;
+			},
 			status: 200,
 			// (one page's data: a read of it is in the render's read set, plugin/reads.ts)
 			get data() {
@@ -442,7 +455,8 @@ const warned_keys = new WeakMap<PageFacts, Set<string>>();
 function unpredicted_data(path: string): Record<string, unknown> {
 	return new Proxy({} as Record<string, unknown>, {
 		get(target, key, receiver) {
-			if (typeof key === 'string' && !NOT_A_KEY.has(key)) note_hole_page_read(path, key);
+			if (typeof key === 'string' && !NOT_A_KEY.has(key))
+				note_hole_page_read(path, `page.data.${key}`);
 			return Reflect.get(target, key, receiver);
 		}
 	});

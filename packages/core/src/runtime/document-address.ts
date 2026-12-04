@@ -7,3 +7,8 @@ export function document_address(): string {
 			: undefined;
 	return loaded || location.href;
 }
+
+/** The name of the page at `url`: its path and query. Its hash only scrolls within the page. */
+export function document_key(url: URL): string {
+	return url.pathname + url.search;
+}

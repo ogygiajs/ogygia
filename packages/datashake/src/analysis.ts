@@ -15,6 +15,7 @@ const SAFE_FIELDS: ReadonlySet<string> = new Set([
 	'form',
 	'state'
 ]);
+const LOOKED_UP_FIELDS: ReadonlySet<string> = new Set(['params', 'route']);
 const SKIP_KEYS: ReadonlySet<string> = new Set([
 	'start',
 	'end',
@@ -63,6 +64,8 @@ export type PageKeysAnswer = {
 	keys: PageKeys | null;
 	reason: AllReason | null;
 	pending: PendingCall[];
+	/** It reads `page.params` or `page.route`, which a server render for a page looks up. */
+	route: boolean;
 };
 
 /**
@@ -84,28 +87,31 @@ export function page_data_keys_answer(
 	id: string,
 	kind: 'svelte' | 'script'
 ): PageKeysAnswer {
-	if (!PAGE_SPECIFIER_HINT_RE.test(code)) return { keys: null, reason: null, pending: [] };
+	if (!PAGE_SPECIFIER_HINT_RE.test(code))
+		return { keys: null, reason: null, pending: [], route: false };
 	const roots = parse_roots(code, id, kind);
 	if (!roots)
 		return {
 			keys: 'all',
 			reason: { why: 'the module did not parse here (the bundler will say why)', line: null },
-			pending: []
+			pending: [],
+			route: true
 		};
 	const scan = new Scan(code);
 	try {
 		for (const root of roots) scan.collect_bindings(root);
-		if (!scan.refs.size) return { keys: null, reason: null, pending: [] };
+		if (!scan.refs.size) return { keys: null, reason: null, pending: [], route: false };
 		let grew = true;
 		while (grew) grew = roots.map((root) => scan.grow(root)).some(Boolean);
 		for (const root of roots) scan.walk(root, null, null);
-		return { keys: scan.keys, reason: null, pending: scan.pending };
+		return { keys: scan.keys, reason: null, pending: scan.pending, route: scan.route };
 	} catch (e) {
 		if (e instanceof All)
 			return {
 				keys: 'all',
 				reason: { why: e.why, line: e.at === null ? null : line_of(code, e.at) },
-				pending: []
+				pending: [],
+				route: true
 			};
 		throw e;
 	}
@@ -124,7 +130,8 @@ export function summarize_export(
 	id: string,
 	kind: 'svelte' | 'script',
 	name: string,
-	arg: number
+	arg: number,
+	found: { route: boolean } = { route: false }
 ): ExportSummary {
 	const roots = parse_roots(code, id, kind);
 	if (!roots) return 'all';
@@ -211,6 +218,7 @@ export function summarize_export(
 		scan.walk((fn as Node).params, fn, 'params');
 		scan.walk((fn as Node).body, fn, 'body');
 		if (scan.pending.length) return 'all';
+		found.route = scan.route;
 		return scan.keys;
 	} catch (e) {
 		if (e instanceof All) return 'all';
@@ -274,6 +282,7 @@ class Scan {
 	readonly #scopes = new Map<string, Set<Node | null>>();
 	readonly keys = new Set<string>();
 	readonly pending: PendingCall[] = [];
+	route = false;
 	readonly #imports = new Map<string, { specifier: string; imported: string }>();
 	readonly #store = new Map<string, 'get' | 'derived'>();
 	readonly #local_fns = new Map<string, Node>();
@@ -534,7 +543,10 @@ class Scan {
 				this.judge_data(parent);
 				return;
 			}
-			if (field !== null && SAFE_FIELDS.has(field)) return;
+			if (field !== null && SAFE_FIELDS.has(field)) {
+				if (LOOKED_UP_FIELDS.has(field)) this.route = true;
+				return;
+			}
 			if (field === 'subscribe') {
 				const call = parent.__parent as Node | null;
 				const fn =
@@ -902,24 +914,27 @@ export type PendingResolver = (
 /**
  * For every module with pending `helper(page)` calls: resolve each helper, summarize its export,
  * fold the answer into the module's keys (`'all'` with a reason when the helper cannot be
- * summarized). Runs once per build, before the closure union. `read` and `resolve` are the
- * build's (fs + the bundler's resolver), threaded in so this stays testable.
+ * summarized), and into `page_route` when the helper reads `page.params` or `page.route`. Runs
+ * once per build, before the closure union. `read` and `resolve` are the build's (fs + the
+ * bundler's resolver), threaded in so this stays testable.
  */
 export async function follow_pending_page_calls(
 	program: {
 		page_keys: Map<string, PageKeys>;
 		page_key_reasons: Map<string, AllReason>;
 		page_pending: Map<string, PendingCall[]>;
+		page_route: Set<string>;
 	},
 	resolve: PendingResolver,
 	read: (file: string) => string | null = read_file_sync
 ): Promise<void> {
-	const summaries = new Map<string, PageKeys>();
+	const summaries = new Map<string, HelperReads>();
 	for (const [module, calls] of program.page_pending) {
 		let keys: PageKeys | null = program.page_keys.get(module) ?? new Set();
 		for (const call of calls) {
 			if (keys === 'all') break;
 			const answer = await summarize_call(call, module, resolve, read, summaries);
+			if (answer.route) program.page_route.add(module);
 			if (answer.keys === 'all') {
 				keys = 'all';
 				program.page_key_reasons.set(module, {
@@ -940,8 +955,8 @@ async function summarize_call(
 	importer: string,
 	resolve: PendingResolver,
 	read: (file: string) => string | null,
-	memo: Map<string, PageKeys>
-): Promise<{ keys: PageKeys; why: string }> {
+	memo: Map<string, HelperReads>
+): Promise<HelperReads & { why: string }> {
 	let specifier = call.specifier;
 	let from = importer;
 	let name = call.imported;
@@ -954,26 +969,33 @@ async function summarize_call(
 			resolved = null;
 		}
 		if (!resolved?.id)
-			return { keys: 'all', why: `\`${specifier}\` could not be resolved from the caller` };
+			return {
+				keys: 'all',
+				route: true,
+				why: `\`${specifier}\` could not be resolved from the caller`
+			};
 		const file = resolved.id.split('?')[0];
 		const memo_key = `${file}#${name}#${call.arg}`;
 		const hit = memo.get(memo_key);
-		if (hit) return { keys: hit, why: '' };
+		if (hit) return { ...hit, why: '' };
 		let kind: 'svelte' | 'script' | null = null;
 		if (SVELTE_EXT_RE.test(file)) kind = 'svelte';
 		else if (SCRIPT_EXT_RE.test(file)) kind = 'script';
 		const code = kind ? read(file) : null;
 		if (!kind || code === null)
-			return { keys: 'all', why: `the helper's module (${file}) could not be read` };
-		const summary = summarize_export(code, file, kind, name, call.arg);
+			return { keys: 'all', route: true, why: `the helper's module (${file}) could not be read` };
+		const found = { route: false };
+		const summary = summarize_export(code, file, kind, name, call.arg, found);
 		if (summary === 'all')
 			return {
 				keys: 'all',
+				route: true,
 				why: `\`${name}\` in ${file} hands the page on, or is not a plain function`
 			};
 		if (!is_reexport(summary)) {
-			memo.set(memo_key, summary);
-			return { keys: summary, why: '' };
+			const reads: HelperReads = { keys: summary, route: found.route };
+			memo.set(memo_key, reads);
+			return { ...reads, why: '' };
 		}
 		if (summary.follow.length === 1) {
 			specifier = summary.follow[0];
@@ -991,10 +1013,20 @@ async function summarize_call(
 			);
 			if (sub.keys !== 'all') return sub;
 		}
-		return { keys: 'all', why: `\`${name}\` was not found behind the \`export *\` of ${file}` };
+		return {
+			keys: 'all',
+			route: true,
+			why: `\`${name}\` was not found behind the \`export *\` of ${file}`
+		};
 	}
-	return { keys: 'all', why: `\`${name}\` sits behind more than ${FOLLOW_MAX_HOPS} re-exports` };
+	return {
+		keys: 'all',
+		route: true,
+		why: `\`${name}\` sits behind more than ${FOLLOW_MAX_HOPS} re-exports`
+	};
 }
+
+type HelperReads = { keys: PageKeys; route: boolean };
 
 function is_reexport(s: ExportSummary): s is { follow: string[]; imported: string } {
 	return typeof s === 'object' && s !== null && 'follow' in s;
