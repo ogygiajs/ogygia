@@ -254,6 +254,30 @@
 	],
 	"covered": [
 		{
+			"site": "packages/core/src/runtime/drawn-watch.ts > DrawnWatch > on > again > timer:0",
+			"reason": "a scroll re-measures the text-only regions a frame later; proved by hand: the frame never coming leaves the region unseen and the test red",
+			"test": "packages/core/test/browser/region-box.test.ts",
+			"name": "a region that draws only text, below the fold, is seen once it is scrolled to, and not before (#2470 review 1)"
+		},
+		{
+			"site": "packages/core/src/runtime/viewport.ts > (module) > import:0",
+			"reason": "the measure's file fails to download: the region stays undecided and the next settle asks again",
+			"test": "packages/core/test/browser/viewport-text-measure-dropped.test.ts",
+			"name": "a text-only region whose measure fails to download stays undecided, and the next settle asks again (#2470 review 1)"
+		},
+		{
+			"site": "packages/core/src/runtime/viewport.ts > Tracker > load_drawn > reject:0",
+			"reason": "the measure's file fails to download: the load is forgotten so the next settle asks again; proved by hand: an empty handler turns the test red",
+			"test": "packages/core/test/browser/viewport-text-measure-dropped.test.ts",
+			"name": "a text-only region whose measure fails to download stays undecided, and the next settle asks again (#2470 review 1)"
+		},
+		{
+			"site": "packages/core/src/runtime/viewport.ts > Tracker > load_drawn > stale:0",
+			"reason": "the page ends while the measure loads: nothing is built on the closed tracker; proved by hand: without the check an unhandled rejection turns the test red",
+			"test": "packages/core/test/browser/viewport-text-measure-closed.test.ts",
+			"name": "a page that ends while a text-only region’s measure loads tells no watcher anything (#2470 review 1)"
+		},
+		{
 			"site": "packages/core/src/server/kept-facts.ts > plain_facts > catch:0",
 			"reason": "data that throws as it is read (a getter), or is too deep to walk, is answered null, and devalue writes it or names it; proved by hand: the catch made to rethrow turns the test red",
 			"test": "packages/core/test/render-page-kept.test.ts",

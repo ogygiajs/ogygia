@@ -56,7 +56,6 @@ import {
 } from '../../src/runtime/devalue-lane.ts';
 import { OgygiaError, warn } from '../../src/messages/core.ts';
 import { srcset_candidates } from '../../src/srcset.ts';
-import { drawn_box } from '../../src/runtime/region-box.ts';
 import {
 	page_classes_for,
 	page_value_reviver,
@@ -133,8 +132,7 @@ test('each place in the boot link holds the helper its number names', () => {
 		L_PAGE_VALUES_READY: page_values_ready,
 		L_PAGE_VALUE_REVIVER: page_value_reviver,
 		L_PAGE_APPLIED: page_applied,
-		L_PAGE_TEXT_READY: page_text_ready,
-		L_DRAWN_BOX: drawn_box
+		L_PAGE_TEXT_READY: page_text_ready
 	};
 	const places = index as unknown as Record<string, number>;
 	for (const [name, helper] of Object.entries(want)) expect(link[places[name]], name).toBe(helper);

@@ -1,7 +1,10 @@
-import { seen, tasks } from '@ogygia/machine';
+import { seen, STALE, tasks } from '@ogygia/machine';
 import { rootLife } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
-import { drawn_box, type Box } from './region-box.ts';
+import { import_again } from './import-again.ts';
+import type { DrawnWatch } from './drawn-watch.ts';
+
+const import_drawn_watch = import_again(() => import('./drawn-watch.ts'));
 
 type Heard = (on: boolean) => void;
 type Seen = { crosses: boolean; w: number; h: number };
@@ -21,56 +24,24 @@ function decide(
 	el: Element,
 	depth: number,
 	read: (el: Element) => Seen | undefined
-): boolean | undefined {
+): boolean | null | undefined {
 	const s = read(el);
 	if (!s) return undefined;
 	if (s.w > 0 && s.h > 0) return s.crosses;
+	let text: false | null = false;
+	for (let n = el.firstChild; n; n = n.nextSibling)
+		if (n.nodeType === 3 && /\S/.test((n as Text).data)) text = null;
 	if (depth > 0) {
 		let pending = false;
 		for (const c of stand_ins(el)) {
 			const on = decide(c, depth - 1, read);
 			if (on) return true;
 			if (on === undefined) pending = true;
+			else if (on === null) text = null;
 		}
 		if (pending) return undefined;
 	}
-	return s.crosses && (s.w > 0 || s.h > 0);
-}
-
-function draws_text(el: Element, depth: number, read: (el: Element) => Seen | undefined): boolean {
-	for (let n = el.firstChild; n; n = n.nextSibling)
-		if (n.nodeType === 3 && /\S/.test((n as Text).data)) return true;
-	if (depth === 0) return false;
-	for (const c of stand_ins(el)) {
-		const s = read(c);
-		if (s && !(s.w > 0 || s.h > 0) && draws_text(c, depth - 1, read)) return true;
-	}
-	return false;
-}
-
-function grown(margin: string): [top: number, right: number, bottom: number, left: number] {
-	const at = margin
-		.trim()
-		.split(/\s+/)
-		.map(
-			(v, i) =>
-				(parseFloat(v) || 0) * (v.endsWith('%') ? (i % 2 ? innerWidth : innerHeight) / 100 : 1)
-		);
-	const top = at[0] ?? 0;
-	const right = at[1] ?? top;
-	const bottom = at[2] ?? top;
-	return [top, right, bottom, at[3] ?? right];
-}
-
-function crosses(box: Box | null, margin: string): boolean {
-	if (!box) return false;
-	const [top, right, bottom, left] = grown(margin);
-	return (
-		box.bottom > -top &&
-		box.top < innerHeight + bottom &&
-		box.right > -left &&
-		box.left < innerWidth + right
-	);
+	return (s.crosses && (s.w > 0 || s.h > 0)) || text;
 }
 
 class Tracker {
@@ -83,9 +54,7 @@ class Tracker {
 	readonly read = (el: Element): Seen | undefined => this.seen.get(el);
 	readonly owner: Life;
 	readonly margin: string;
-	readonly #drawn = new Set<Element>();
-	#drawn_watch: Life | null = null;
-	#drawn_queued = false;
+	#drawn: DrawnWatch | null | undefined;
 	#swaps: MutationObserver | null = null;
 	readonly #swap_targets = new Map<Element, Set<Element>>();
 
@@ -126,32 +95,23 @@ class Tracker {
 			if (!now?.delete(heard) || now.size) return;
 			this.heard.delete(el);
 			this.decided.delete(el);
-			this.#unmeasure(el);
+			this.#drawn?.delete(el);
 			this.#follow(el, el, DEPTH, false);
 		};
 	}
 
-	#measure(el: Element): void {
-		this.#drawn.add(el);
-		if (this.#drawn_watch) return;
-		const watch = (this.#drawn_watch = this.owner.child());
-		const again = () => {
-			if (this.#drawn_queued) return;
-			this.#drawn_queued = true;
-			watch.later(() => {
-				this.#drawn_queued = false;
-				for (const drawn of Array.from(this.#drawn)) this.#settle(drawn);
-			}, 'frame');
-		};
-		watch.listen(globalThis, 'scroll', again, { capture: true, passive: true });
-		watch.listen(globalThis, 'resize', again, { passive: true });
-	}
-
-	#unmeasure(el: Element): void {
-		if (!this.#drawn.delete(el) || this.#drawn.size) return;
-		this.#drawn_watch?.close();
-		this.#drawn_watch = null;
-		this.#drawn_queued = false;
+	#load_drawn(): void {
+		if (this.#drawn === null) return;
+		this.#drawn = null;
+		void this.owner.task(import_drawn_watch).then(
+			(m) => {
+				if (m === STALE) return;
+				this.#drawn = new m.DrawnWatch(this.owner, this.margin, (el) => this.#settle(el));
+				for (const el of Array.from(this.heard.keys())) this.#settle(el);
+			},
+			// oxlint-disable-next-line ogygia/no-silent-failures -- a text-only region whose measure failed to download stays undecided; the next settle asks again
+			() => (this.#drawn = undefined)
+		);
 	}
 
 	#observe(target: Element, watched: Element): void {
@@ -232,10 +192,10 @@ class Tracker {
 		if (!set) return;
 		this.#follow(el, el, DEPTH, true);
 		let on = decide(el, DEPTH, this.read);
-		if (on === false && draws_text(el, DEPTH, this.read)) {
-			this.#measure(el);
-			on = crosses(drawn_box(el), this.margin);
-		} else this.#unmeasure(el);
+		if (on === null) {
+			if (!this.#drawn) return this.#load_drawn();
+			on = this.#drawn.on(el);
+		} else this.#drawn?.delete(el);
 		if (on === undefined || on === this.decided.get(el)) return;
 		this.decided.set(el, on);
 		for (const heard of Array.from(set)) heard(on);
@@ -282,9 +242,7 @@ export function on_screen(el: Element): boolean {
 	if (typeof innerHeight === 'undefined' || !el.isConnected) return false;
 	const known = T?.by_margin.get('0px')?.decided.get(el);
 	if (known !== undefined) return known;
-	const on = decide(el, DEPTH, measure);
-	if (on !== false) return on === true;
-	return draws_text(el, DEPTH, measure) && crosses(drawn_box(el), '0px');
+	return decide(el, DEPTH, measure) === true;
 }
 
 function measure(el: Element): Seen {

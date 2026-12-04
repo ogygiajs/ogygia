@@ -69,7 +69,6 @@ import {
 	L_REGISTER_ISLAND_GRAPH,
 	L_RUNS_ENTRY,
 	L_RUNTIME_SESSION,
-	L_DRAWN_BOX,
 	L_SHEETS_IN_USE,
 	L_SOFT,
 	L_SRCSET_CANDIDATES,
@@ -81,12 +80,12 @@ import {
 } from './boot-link-index.ts';
 import type { LazyHooks } from '../contract/runtime-hooks.ts';
 import { navigated as HOOK_NAVIGATED, navStarted as HOOK_NAV_STARTED } from 'ogygia:boot/hook-bits';
+import { drawn_box } from './region-box.ts';
 
 const KitBoot = { document_has: (doc: ParentNode) => boot_link()[L_KIT_BOOT].document_has(doc) };
 const regions_in_shadow = () => boot_link()[L_REGIONS_IN_SHADOW]();
 const sheets_in_use = () => boot_link()[L_SHEETS_IN_USE]();
 const session = () => boot_link()[L_RUNTIME_SESSION];
-const drawn_box = (el: Element) => boot_link()[L_DRAWN_BOX](el);
 const adopt_response = (next: Document) => boot_link()[L_ADOPT_RESPONSE](next);
 type Life = import('@ogygia/machine').Life;
 type Stale = import('@ogygia/machine').Stale;
