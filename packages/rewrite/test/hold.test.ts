@@ -473,6 +473,15 @@ describe('hold_out on a foreign root', () => {
 	});
 });
 
+describe('hold_out of a <p> the browser closes for you', () => {
+	it("with hold: ['p'], a <p> a block tag closes inside the matched element fails it with rewrite_held_unclosed", () => {
+		expect(hold_out('<x-card><p>a<div>b</div></x-card>', holds(['p']), null)).toEqual({
+			code: 'rewrite_held_unclosed',
+			error: 'the <p> it holds has no end tag of its own'
+		});
+	});
+});
+
 describe('hold_out inside an svg foreignObject', () => {
 	it('an HTML end tag there never closes an svg element of its name around the foreignObject: the svg one, left open, fails the element (found by the hold fuzz)', () => {
 		expect(
