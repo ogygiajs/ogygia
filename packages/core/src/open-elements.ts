@@ -863,6 +863,16 @@ export class OpenElements {
 		if (code === 0) {
 			this.#leave_head_or_colgroup(name);
 			h = flags.length;
+			if (name !== 'col' && name !== 'template' && this.#columns_only()) {
+				if (!raw) {
+					this.cut = h;
+					this.ignored = true;
+					return false;
+				}
+				this.#unsure(
+					`a <${name}> in a <template> of columns, which the browser drops, so what follows is not raw text`
+				);
+			}
 			if (this.#fosters() && !IN_TABLE.has(name) && !(name === 'input' && this.#hidden))
 				this.#unsure(
 					`a <${name}> in a <${this.#names[h - 1]}>, which the browser moves before the table`,
@@ -1073,6 +1083,16 @@ export class OpenElements {
 			this.#cut(this.#names.length - 1, -1);
 		else if (top === 'colgroup' && name !== 'col' && name !== 'template')
 			this.#cut(this.#names.length - 1, -1);
+	}
+
+	#columns_only(): boolean {
+		const h = this.#names.length;
+		return (
+			h !== 0 &&
+			this.#names[h - 1] === 'template' &&
+			(this.#flags[h - 1] & E_HTML) !== 0 &&
+			last_of(this.#template_modes) === 'colgroup'
+		);
 	}
 
 	#bare(): boolean {

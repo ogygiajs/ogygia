@@ -1154,6 +1154,33 @@
 		"to": "void 0"
 	},
 	{
+		"id": "markup-columns-keep-tags",
+		"file": "packages/core/src/open-elements.ts",
+		"in": "OpenElements > start",
+		"code": "if (name !== 'col' && name !== 'template' && this.#columns_only()) {",
+		"operator": "boolean",
+		"from": "this.#columns_only()",
+		"to": "false"
+	},
+	{
+		"id": "markup-columns-raw-sure",
+		"file": "packages/core/src/open-elements.ts",
+		"in": "OpenElements > start",
+		"code": "if (!raw) {",
+		"operator": "boolean",
+		"from": "!raw",
+		"to": "true"
+	},
+	{
+		"id": "markup-columns-any-mode",
+		"file": "packages/core/src/open-elements.ts",
+		"in": "OpenElements > columns_only",
+		"code": "last_of(this.#template_modes) === 'colgroup'",
+		"operator": "boolean",
+		"from": "last_of(this.#template_modes) === 'colgroup'",
+		"to": "true"
+	},
+	{
 		"id": "markup-hidden-input-fostered",
 		"file": "packages/core/src/open-elements.ts",
 		"in": "OpenElements > start",

@@ -3781,6 +3781,14 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
+			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > rewrite_host_unplanned > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > rewrite_host_unplanned > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
 			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > rewrite_marks_lost > details",
 			"reason": "a message table entry: wording only"
 		},

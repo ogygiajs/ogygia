@@ -366,6 +366,22 @@ function scoped_sheets(els: readonly RewriteElement[]) {
 	}));
 }
 
+const MOVED_CARD = '<x-card><table>t<tr><td>c</td></tr></table><x-y>y</x-y></x-card>';
+
+bench(
+	'rewrite mark: a card with text in its table, which the browser moves before the table',
+	({ els }) => {
+		let n = 0;
+		for (let i = 0; i < els.length; i++)
+			n += mark_with(els[i], { doc: false, csr: false, all: false, owned: true })?.html.length ?? 0;
+		return n;
+	},
+	{
+		setup: () => ({ els: Array.from({ length: 30 }, () => MOVED_CARD) }),
+		scale: (_ctx, k) => ({ els: Array.from({ length: 30 * k }, () => MOVED_CARD) })
+	}
+);
+
 function last_only(): string[] {
 	const chunks = streamed();
 	return chunks.map((c, i) =>

@@ -528,7 +528,6 @@ function plan_hosts(html: string, o: MarkOptions): Plans {
 
 interface Plans {
 	planned: boolean[];
-	/** each host that would have had a plan, and why it has none */
 	lost: LostPlan[];
 }
 

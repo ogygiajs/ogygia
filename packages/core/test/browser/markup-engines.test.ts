@@ -316,11 +316,9 @@ test('a <template> whose first tag is a <col> drops every later tag but <col> an
 		expect(marks(html), html).toEqual([]);
 	}
 	const t = document.createElement('div');
-	t.innerHTML = '<template><col><style><x-card og-h="1"></x-card></style></template>';
-	expect((t.firstChild as HTMLTemplateElement).content.querySelector('x-card')).not.toBe(null);
-	expect(marks('<template><col><style><x-card og-h="1"></x-card></style></template>')).toEqual([
-		'unsure'
-	]);
+	t.innerHTML = '<template><col><style></template><x-card og-h="1"></x-card>';
+	expect(t.lastChild?.nodeName).toBe('X-CARD');
+	expect(marks('<template><col><style></template><x-card og-h="1"></x-card>')).toEqual(['unsure']);
 });
 
 test('a <form> in a table inside a template, and a start tag the parser ignores where the model is unsure, make the walk contested (review 10 M3)', () => {
