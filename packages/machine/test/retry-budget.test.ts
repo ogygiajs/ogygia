@@ -3,7 +3,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { clock, policy, retryBudget } from '../src/index.ts';
 
-const spend = (b: { retry(): boolean }) => {
+const spend = (b: { retry(): unknown }) => {
 	let n = 0;
 	while (b.retry()) n++;
 	return n;
@@ -30,17 +30,29 @@ describe('retryBudget', () => {
 		b.tried();
 		expect(b.retry()).toBe(false);
 		b.tried();
-		expect(b.retry()).toBe(true);
+		expect(b.retry()).toBeTruthy();
 		expect(b.retry()).toBe(false);
 	});
 
 	it('does not count a retry that got its answer, so a peer that came back keeps the budget', () => {
 		const b = retryBudget(policy({ budget: { share: 0, floor: 2 } }));
-		expect(b.retry()).toBe(true);
-		b.answered();
-		expect(b.retry()).toBe(true);
-		expect(b.retry()).toBe(true);
+		const first = b.retry();
+		expect(first).toBeTruthy();
+		if (first) b.answered(first);
+		expect(b.retry()).toBeTruthy();
+		expect(b.retry()).toBeTruthy();
 		expect(b.retry()).toBe(false);
+	});
+
+	it('gives back a retry once, however often its answer is told', () => {
+		const b = retryBudget(policy({ budget: { share: 0, floor: 2 } }));
+		const first = b.retry();
+		const second = b.retry();
+		if (!first || !second) throw new Error('the floor lets two go');
+		b.answered(first);
+		b.answered(first);
+		expect(b.retry()).toBeTruthy();
+		expect(b.retry(), 'the second retry is still spent').toBe(false);
 	});
 
 	it('forgets the tries older than its window, so a later failure gets its retries again', () => {
@@ -53,22 +65,22 @@ describe('retryBudget', () => {
 		b.tried();
 		expect(b.retry(), 'the outage still counts half a minute on').toBe(false);
 		now += 30_001;
-		expect(b.retry(), 'a minute on, the outage aged out').toBe(true);
+		expect(b.retry(), 'a minute on, the outage aged out').toBeTruthy();
 		expect(b.retry()).toBe(false);
 		vi.restoreAllMocks();
 	});
 
 	it('never refuses under a policy with no budget', () => {
 		const b = retryBudget(policy());
-		for (let i = 0; i < 100; i++) expect(b.retry()).toBe(true);
+		for (let i = 0; i < 100; i++) expect(b.retry()).toBeTruthy();
 	});
 
 	it('is one count per budget: two owners of one policy never share theirs', () => {
 		const p = policy({ budget: { share: 0, floor: 1 } });
 		const a = retryBudget(p);
 		const b = retryBudget(p);
-		expect(a.retry()).toBe(true);
-		expect(b.retry()).toBe(true);
+		expect(a.retry()).toBeTruthy();
+		expect(b.retry()).toBeTruthy();
 		expect(a.retry()).toBe(false);
 	});
 
