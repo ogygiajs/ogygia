@@ -19,6 +19,8 @@ import ThrowsOnMount from './fixtures/ThrowsOnMount.svelte';
 import Heavy from './fixtures/Heavy.svelte';
 import Label from './fixtures/Label.svelte';
 import BlockThenRead from './fixtures/BlockThenRead.svelte';
+import LakeThenReadPage from './fixtures/LakeThenReadPage.svelte';
+import HoverThenRead from './fixtures/HoverThenRead.svelte';
 import HeadStyle from './fixtures/HeadStyle.svelte';
 import NestedProbe from './fixtures/NestedProbe.svelte';
 import LakeKitHost from './fixtures/LakeKitHost.svelte';
@@ -133,6 +135,11 @@ declare module 'vitest' {
 		label_render_b64: string;
 		/** `render(BlockThenRead)`: a finished `{#if}` block, then a read of a value — base64. */
 		block_then_read_render_b64: string;
+		/** LakeThenReadPage: an island whose render has a lake in a finished `{#if}` block, then a read
+		 *  of a value — base64. */
+		lake_then_read_render_b64: string;
+		/** `render(HoverThenRead)`: a child component's element with a `mouseenter` handler, then a read — base64. */
+		hover_then_read_render_b64: string;
 		/** `render(ThrowsOnMount, { text: 'one' })`: a live region whose first effect throws — base64. */
 		throws_on_mount_render_b64: string;
 		/** Two `HeadStyle` islands (`a`, then `b`): their `<svelte:head>` blocks as the page head
@@ -249,6 +256,14 @@ export default async function setup(project: TestProject) {
 	project.provide(
 		'block_then_read_render_b64',
 		b64(render(BlockThenRead, { props: { read: () => '3' } }).body)
+	);
+	project.provide(
+		'lake_then_read_render_b64',
+		b64(render(LakeThenReadPage as unknown as Component).body)
+	);
+	project.provide(
+		'hover_then_read_render_b64',
+		b64(render(HoverThenRead, { props: { read: () => '3' } }).body)
 	);
 	project.provide(
 		'throws_on_mount_render_b64',

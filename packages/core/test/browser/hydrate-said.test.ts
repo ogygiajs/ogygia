@@ -19,6 +19,9 @@ const { snapshot, clear, configure } = await import('../../src/events/bus.ts');
 const { hydrate_island } = await import('../../src/runtime/hydrate-core.ts');
 const Counter = (await import('./fixtures/Counter.svelte')).default;
 const BlockThenRead = (await import('./fixtures/BlockThenRead.svelte')).default;
+const LakeThenRead = (await import('./fixtures/LakeThenRead.svelte')).default;
+const HoverThenRead = (await import('./fixtures/HoverThenRead.svelte')).default;
+const { lake_state } = await import('../../src/runtime/lakes.ts');
 
 type Mod = { default: Component<Record<string, unknown>> };
 const counter: Mod = { default: Counter as unknown as Component<Record<string, unknown>> };
@@ -223,7 +226,10 @@ for (const [shape, sent] of [
 		};
 		expect(() => hydrate_island(region, '/block-then-read', mod, sent, true)).toThrow(error);
 		expect(region.innerHTML).toBe(sent);
-		expect(list.isConnected || region.querySelector('ul') !== null).toBe(true);
+		expect(
+			list.isConnected,
+			'the walk’s node is gone, a fresh one from the server copy is in'
+		).toBe(false);
 		expect(said.filter((s) => s.startsWith('Failed to hydrate'))).toEqual([]);
 	});
 
@@ -234,13 +240,134 @@ test('an island that met a mismatch before it read a class that never downloaded
 	region.innerHTML = drifted;
 	document.body.append(region);
 	const { value, error } = given_up_value();
+	const runs: string[] = [];
 	const mod: Mod = {
-		default: ((anchor: unknown, props: Record<string, unknown>) =>
-			(BlockThenRead as unknown as (a: unknown, p: unknown) => unknown)(anchor, {
+		default: ((anchor: unknown, props: Record<string, unknown>) => {
+			runs.push('run');
+			return (BlockThenRead as unknown as (a: unknown, p: unknown) => unknown)(anchor, {
 				...props,
 				read: () => String(value.count)
-			})) as unknown as Component<Record<string, unknown>>
+			});
+		}) as unknown as Component<Record<string, unknown>>
 	};
 	expect(() => hydrate_island(region, '/drift-then-read', mod, drifted, false)).toThrow(error);
+	expect(runs.length, 'the strict run met the mismatch first, so the recovery ran').toBeGreaterThan(
+		1
+	);
 	expect(region.innerHTML).toBe(drifted);
+});
+
+/** `component` called with `extra` props on top of the hydrate's. */
+const with_props = (component: unknown, extra: Record<string, unknown>): Mod => ({
+	default: ((anchor: unknown, props: Record<string, unknown>) =>
+		(component as (a: unknown, p: unknown) => unknown)(anchor, {
+			...props,
+			...extra
+		})) as unknown as Component<Record<string, unknown>>
+});
+
+const RECORD = Symbol.for('ogygia.class-download-record');
+
+test('a class-download record an older ogygia copy on the page made first leaves every island to hydrate (#2437)', () => {
+	const g = globalThis as Record<symbol, unknown>;
+	const ours = g[RECORD];
+	g[RECORD] = { failures: new Map(), given_up: new Map() };
+	try {
+		document.body.innerHTML = from_b64(inject('counter_ssr_b64'));
+		const region = document.querySelector('ogygia-region') as HTMLElement;
+		const app = hydrate_island(region, region.getAttribute('entry')!, counter, null, true);
+		expect(app).not.toBeNull();
+		app!.dispose();
+		const { value, error } = given_up_value();
+		expect(() => value.count, 'a failed read throws the decode’s error').toThrow(error);
+	} finally {
+		g[RECORD] = ours;
+	}
+});
+
+/** The island's own server HTML, out of the page `LakeThenReadPage` rendered. */
+const LAKE_THEN_READ = (() => {
+	const box = document.createElement('div');
+	box.innerHTML = from_b64(inject('lake_then_read_render_b64'));
+	return box.querySelector('ogygia-region')!.innerHTML;
+})();
+
+test('an island whose render reads a class that never downloaded after a lake in a finished {#if} block keeps that lake, settled (#2437)', () => {
+	expect(LAKE_THEN_READ).toContain('wake="none"');
+	const region = document.createElement('ogygia-region');
+	region.innerHTML = LAKE_THEN_READ;
+	document.body.append(region);
+	const lake = region.querySelector('ogygia-region[wake="none"]')!;
+	const frozen = lake.querySelector('b')!;
+	const { value, error } = given_up_value();
+	const mod = with_props(LakeThenRead, { read: () => String(value.count) });
+	expect(() => hydrate_island(region, '/lake-then-read', mod, LAKE_THEN_READ, true)).toThrow(error);
+	expect(region.innerHTML).toBe(LAKE_THEN_READ);
+	expect(region.querySelector('ogygia-region[wake="none"]'), 'the held lake, moved over').toBe(
+		lake
+	);
+	expect(frozen.isConnected).toBe(true);
+	expect(lake_state.lake_settled(lake), 'the regions in it run').toBe(true);
+});
+
+test('an island that hydrated keeps its live nodes when a throw comes after its hydrate (#2437)', () => {
+	const region = document.createElement('ogygia-region');
+	region.innerHTML = LAKE_THEN_READ.replace(/^<!--\[-->/, '').replace(/<!--\]-->$/, '');
+	document.body.append(region);
+	const lake = region.querySelector('ogygia-region[wake="none"]')!;
+	const inner = document.createElement('ogygia-region');
+	const thrown = new Error('a region in the lake threw as it connected');
+	(inner as unknown as { connectedCallback(): void }).connectedCallback = () => {
+		throw thrown;
+	};
+	lake.append(inner);
+	const text = region.querySelector('p')!.firstChild!;
+	const mod = with_props(LakeThenRead, { read: () => '3' });
+	expect(() => hydrate_island(region, '/lake-then-throw', mod, region.innerHTML, true)).toThrow(
+		thrown
+	);
+	expect(text.isConnected, 'the app’s own text node is still the page’s').toBe(true);
+});
+
+test('an island whose render met a failed read and then threw its own error says both (#2437)', () => {
+	const region = document.createElement('ogygia-region');
+	const ssr = '<!--[--><p>server</p><!--]-->';
+	region.innerHTML = ssr;
+	document.body.append(region);
+	const { value, error } = given_up_value();
+	const own = new Error('the island’s own bug');
+	const caught: unknown[] = [];
+	const mod: Mod = {
+		default: (() => {
+			try {
+				void value.count;
+			} catch (e) {
+				caught.push(e);
+			}
+			throw own;
+		}) as unknown as Component<Record<string, unknown>>
+	};
+	expect(() => hydrate_island(region, '/own-bug-after-read', mod, ssr, true)).toThrow(error);
+	expect(caught).toEqual([error]);
+	expect(said.some((s) => s.includes('island_hydrate_failed') && s.includes(own.message))).toBe(
+		true
+	);
+	expect(region.innerHTML).toBe(ssr);
+});
+
+const HOVER_THEN_READ = from_b64(inject('hover_then_read_render_b64'));
+
+test('an island whose hydrate failed keeps no listener its walk added on the server nodes (#2437)', () => {
+	const region = document.createElement('ogygia-region');
+	region.innerHTML = HOVER_THEN_READ;
+	document.body.append(region);
+	const { value, error } = given_up_value();
+	const hovered = vi.fn();
+	const mod = with_props(HoverThenRead, { read: () => String(value.count), hovered });
+	expect(() => hydrate_island(region, '/hover-then-read', mod, HOVER_THEN_READ, true)).toThrow(
+		error
+	);
+	expect(region.innerHTML).toBe(HOVER_THEN_READ);
+	region.querySelector('[data-hover]')!.dispatchEvent(new MouseEvent('mouseenter'));
+	expect(hovered).not.toHaveBeenCalled();
 });
