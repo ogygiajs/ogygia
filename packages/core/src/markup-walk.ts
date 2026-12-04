@@ -79,12 +79,17 @@ function name_is(html: string, from: number, to: number, name: string): boolean 
 
 /** The raw-text element named `html[from, to)`, or null: the elements whose text the tokenizer
  *  reads raw, up to their own end tag (script, style, textarea, title, xmp, iframe, noembed,
- *  noframes, noscript, plaintext), told apart by their first letter, then their length. */
-function raw_name(html: string, from: number, to: number): string | null {
+ *  noframes, noscript, plaintext), told apart by their first letter, then their length. `foreign`:
+ *  `svg` and `math` are named too (the one read of a start tag's name a walk of foreign content
+ *  makes). */
+function raw_name(html: string, from: number, to: number, foreign = false): string | null {
 	switch (html.charCodeAt(from) | 32) {
 		case 115 /* s */:
 			if (name_is(html, from, to, 'script')) return 'script';
-			return name_is(html, from, to, 'style') ? 'style' : null;
+			if (name_is(html, from, to, 'style')) return 'style';
+			return foreign && name_is(html, from, to, 'svg') ? 'svg' : null;
+		case 109 /* m */:
+			return foreign && name_is(html, from, to, 'math') ? 'math' : null;
 		case 116 /* t */:
 			if (name_is(html, from, to, 'title')) return 'title';
 			return name_is(html, from, to, 'textarea') ? 'textarea' : null;
@@ -849,6 +854,11 @@ interface ForeignFrame {
  *  every element. */
 export class ForeignStack {
 	readonly #open: ForeignFrame[] = [];
+	/** Some svg or math element is open. Read it; only the stack's own moves write it. */
+	open_any = false;
+	/** The space tags here are read in: the innermost open element's, or `false` (HTML) inside an
+	 *  integration point or outside svg and math. Read it; only the stack's own moves write it. */
+	here: Space = false;
 
 	/** A start tag (`name` in lower case): its space, kept open unless it closed itself. An HTML tag
 	 *  that breaks out of svg or math closes what it breaks out of first. `raw`: the name is a raw-text
@@ -856,11 +866,14 @@ export class ForeignStack {
 	 *  again (a chunk's carry), never a second. */
 	open(name: string, self: boolean, raw = false): Space {
 		const open = this.#open;
-		if (BREAKS_OUT.has(name) && this.inside) this.#break_out();
+		if (this.here !== false && BREAKS_OUT.has(name)) this.#break_out();
 		const top = open[open.length - 1];
 		const s = space_of(name, top);
 		if (s) {
-			if (!self) open.push({ name, foreign: s, html: [] });
+			if (!self) {
+				open.push({ name, foreign: s, html: [] });
+				this.#moved();
+			}
 		} else if (top !== undefined && !HTML_VOID.has(name)) {
 			const html = top.html;
 			if (!(raw && html[html.length - 1] === name)) html.push(name);
@@ -872,7 +885,7 @@ export class ForeignStack {
 	 *  held), or `false` when it closed none (an HTML element's end tag, or one the parser ignores). */
 	close(name: string): Space {
 		const open = this.#open;
-		if ((name === 'p' || name === 'br') && this.inside) this.#break_out();
+		if (this.here !== false && (name === 'p' || name === 'br')) this.#break_out();
 		for (let i = open.length - 1; i >= 0; i--) {
 			const f = open[i];
 			if (f.html.length) {
@@ -886,42 +899,33 @@ export class ForeignStack {
 			}
 			if (f.name === name) {
 				open.length = i;
+				this.#moved();
 				return f.foreign;
 			}
 		}
 		return false;
 	}
 
-	/** Some svg or math element is open. */
-	get open_any(): boolean {
-		return this.#open.length > 0;
-	}
-
-	/** Tags here are read by svg or math rules (not inside an integration point). */
-	get inside(): boolean {
-		return this.here !== false;
-	}
-
-	/** The space tags here are read in: the innermost open element's, or `false` (HTML) inside an
-	 *  integration point or outside svg and math. */
-	get here(): Space {
-		const top = this.#open[this.#open.length - 1];
-		return top === undefined || space_of('', top) === false ? false : top.foreign;
-	}
-
 	#break_out(): void {
 		const open = this.#open;
 		while (open.length && space_of('', open[open.length - 1]) !== false) open.pop();
+		this.#moved();
+	}
+
+	#moved(): void {
+		const open = this.#open;
+		const top = open[open.length - 1];
+		this.open_any = top !== undefined;
+		this.here = top === undefined || space_of('', top) === false ? false : top.foreign;
 	}
 }
 
 /** A cursor piece's space, by the number in its queue slot that also says raw text (1). */
 const SPACES: readonly Space[] = [false, false, 'svg', 'math'];
 
-/** Is `html[ns, ne)` `svg` or `math`, in any case? */
-function opens_foreign(html: string, ns: number, ne: number): boolean {
-	const n = ne - ns;
-	return (n === 3 && name_is(html, ns, ne, 'svg')) || (n === 4 && name_is(html, ns, ne, 'math'));
+/** A space as its number in a cursor piece's queue slot. */
+function space_code(s: Space): number {
+	return s === false ? 0 : s === 'svg' ? 2 : 3;
 }
 
 /**
@@ -936,21 +940,32 @@ export class MarkupCursor {
 	end = 0;
 	ne = 0;
 	raw = false;
-	/** A tag's space: for a start tag, the one it opens in; for an end tag, the space of the svg or
-	 *  math element it closed, or the one it was read in (`false`: HTML). */
-	space: Space = false;
 	readonly #html: string;
 	#i = 0;
 	/** the pieces one step read, not yet handed out: kind, start, end, ne, and 1 for raw text or a
 	 *  tag's space as 2 (svg) or 3 (math) (up to three) */
 	readonly #queue: number[] = [];
 	#at = 0;
+	/** the handed-out piece's last queue slot */
+	#v = 0;
 	#foreign: ForeignStack | null;
+	/** the foreign stack's `open_any`, and whether tags here are read by svg or math rules, as of the
+	 *  last tag that moved it (only this cursor moves it while it walks) */
+	#open_any: boolean;
+	#inside: boolean;
 	/** `foreign`: the svg and math elements open where `html` starts (a chunk's, read on from the last
 	 *  one), updated as the walk goes. */
 	constructor(html: string, foreign: ForeignStack | null = null) {
 		this.#html = html;
 		this.#foreign = foreign;
+		this.#open_any = foreign !== null && foreign.open_any;
+		this.#inside = foreign !== null && foreign.here !== false;
+	}
+
+	/** A tag's space: for a start tag, the one it opens in; for an end tag, the space of the svg or
+	 *  math element it closed, or the one it was read in (`false`: HTML). */
+	get space(): Space {
+		return SPACES[this.#v];
 	}
 
 	next(): boolean {
@@ -962,8 +977,7 @@ export class MarkupCursor {
 			const n = html.length;
 			const i = this.#i;
 			if (i >= n) return false;
-			let f = this.#foreign;
-			if (!step(html, i, null, true, f !== null && f.inside)) {
+			if (!step(html, i, null, true, this.#inside)) {
 				// (past where the HTML ends inside a tag or comment: the rest is one text piece)
 				q.push(0, i, n, i, 0);
 				this.#i = n;
@@ -971,26 +985,25 @@ export class MarkupCursor {
 				const kind = TOKEN.kind;
 				const lt = TOKEN.lt;
 				const end = TOKEN.end;
-				let space: Space = false;
-				if (
-					kind === 1 &&
-					((f !== null && f.open_any) ||
-						(TOKEN.ne - TOKEN.ns > 2 && opens_foreign(html, TOKEN.ns, TOKEN.ne)))
-				) {
-					f ??= this.#foreign = new ForeignStack();
-					space = f.open(
-						name_of(html, TOKEN.ns, TOKEN.ne),
-						html.charCodeAt(end - 2) === 47,
-						raw_name(html, TOKEN.ns, TOKEN.ne) !== null
-					);
-				} else if (kind === 2 && f !== null && f.open_any) {
-					const here = f.here;
-					space = f.close(name_of(html, TOKEN.ns, TOKEN.ne)) || here;
-				}
-				let next = kind === 1 && space === false ? after_start(html) : end;
+				let code = 0;
+				let next = end;
+				if (kind === 1) {
+					let raw: string | null;
+					if (this.#open_any) {
+						code = this.#foreign_tag(html, true);
+						raw = code === 0 ? raw_name(html, TOKEN.ns, TOKEN.ne) : null;
+					} else {
+						raw = raw_name(html, TOKEN.ns, TOKEN.ne, true);
+						if (raw === 'svg' || raw === 'math') {
+							code = this.#foreign_tag(html, true);
+							raw = null;
+						}
+					}
+					if (raw !== null) next = raw_close(html, end, raw);
+				} else if (kind === 2 && this.#open_any) code = this.#foreign_tag(html, false);
 				if (next === -1) next = n;
 				if (lt > i) q.push(0, i, lt, i, 0);
-				q.push(kind, lt, end, TOKEN.ne, space === false ? 0 : space === 'svg' ? 2 : 3);
+				q.push(kind, lt, end, TOKEN.ne, code);
 				if (next > end) q.push(0, end, next, end, 1);
 				this.#i = next;
 			}
@@ -1000,11 +1013,26 @@ export class MarkupCursor {
 		this.start = q[k + 1];
 		this.end = q[k + 2];
 		this.ne = q[k + 3];
-		const v = q[k + 4];
-		this.raw = v === 1;
-		this.space = SPACES[v];
+		this.raw = (this.#v = q[k + 4]) === 1;
 		this.#at = k + 5;
 		return true;
+	}
+
+	/** The tag `TOKEN` holds, read where svg or math is open or opens: its space's number. */
+	#foreign_tag(html: string, start: boolean): number {
+		const f = (this.#foreign ??= new ForeignStack());
+		const name = name_of(html, TOKEN.ns, TOKEN.ne);
+		const here = f.here;
+		const s = start
+			? f.open(
+					name,
+					html.charCodeAt(TOKEN.end - 2) === 47,
+					raw_name(html, TOKEN.ns, TOKEN.ne) !== null
+				)
+			: f.close(name) || here;
+		this.#open_any = f.open_any;
+		this.#inside = f.here !== false;
+		return space_code(s);
 	}
 }
 
