@@ -2,7 +2,7 @@ import { clock } from '@ogygia/machine';
 import type { HoleRefusal } from '../contract/runtime-hooks.ts';
 import { entry_location } from './entry-locations.ts';
 import { lru } from '@ogygia/machine';
-import { batchable } from '../batches.ts';
+import { batchable, CLOCK_SKEW_SEC } from '../batches.ts';
 
 /** Hoisted (hot paths — connectedCallback/hydrate run per region); shared with core's
  *  foreign-origin checks. */
@@ -10,7 +10,16 @@ export const ABSOLUTE_URL_SCHEME: RegExp = /^[a-z][a-z0-9+.-]*:/i;
 
 export { is_allowed_region_endpoint, is_same_origin_response } from './html-sink.ts';
 
-const CLOCK_SKEW_SEC = 300;
+/** The signed `exp` of a capability URL (unix seconds), or 0 when it has none. */
+function exp_of(endpoint: string, page_origin: string): number {
+	try {
+		const exp = Number(new URL(endpoint, page_origin).searchParams.get('exp'));
+		return Number.isFinite(exp) && exp > 0 ? exp : 0;
+		// oxlint-disable-next-line ogygia/no-silent-failures -- an address that does not parse has no `exp` to be past
+	} catch {
+		return 0;
+	}
+}
 
 /**
  * Has this hole's capability (probably) EXPIRED — worth one retry with `&renew=1` after a 403? Its
@@ -23,13 +32,23 @@ export function capability_expired(
 	now_ms: number = clock.wall(),
 	page_origin: string = location.origin
 ): boolean {
-	try {
-		const exp = Number(new URL(endpoint, page_origin).searchParams.get('exp'));
-		return Number.isFinite(exp) && exp > 0 && exp <= now_ms / 1000 + CLOCK_SKEW_SEC;
-		// oxlint-disable-next-line ogygia/no-silent-failures -- an address that does not parse has no `exp` to be past
-	} catch {
-		return false;
-	}
+	const exp = exp_of(endpoint, page_origin);
+	return exp > 0 && exp <= now_ms / 1000 + CLOCK_SKEW_SEC;
+}
+
+/**
+ * Has this hole's capability expired by more than any clock could be off ({@link CLOCK_SKEW_SEC})?
+ * Then the server refuses it for sure, and the hole asks for its renewal at once
+ * (./hole-fetch.ts `fetch_hole`, #2371). One that only may have expired asks as it is first: the
+ * server refuses to renew a capability that has not expired.
+ */
+export function capability_gone(
+	endpoint: string,
+	now_ms: number = clock.wall(),
+	page_origin: string = location.origin
+): boolean {
+	const exp = exp_of(endpoint, page_origin);
+	return exp > 0 && exp < now_ms / 1000 - CLOCK_SKEW_SEC;
 }
 
 /**

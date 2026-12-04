@@ -1,5 +1,5 @@
 // A RENEWED CAPABILITY BELONGS TO THE ADDRESS. A hole whose document outlived its capability (a
-// cached page) gets a 403, renews once (`&renew=1`), and the handle answers the hole with a fresh
+// cached page) renews once (`&renew=1`), and the handle answers the hole with a fresh
 // capability. Two copies of the hole share that one fetch: both answer from it, and both must move
 // onto the fresh capability, or the copy that only joined asks with the expired one next time.
 import { afterEach, expect, test } from 'vitest';
@@ -37,7 +37,7 @@ test('two copies of a hole on one fetch both take the capability its renewal ans
 		.poll(() => drawer.querySelector('[data-testid="served"]') !== null, { timeout: 5_000 })
 		.toBe(true);
 	expect(desktop.querySelector('[data-testid="served"]')).not.toBeNull();
-	expect(calls, 'one fetch and its renewal, shared by both copies').toHaveLength(2);
+	expect(calls, 'one renewal, shared by both copies').toEqual([`${EXPIRED}&renew=1`]);
 	expect(desktop.getAttribute('endpoint')).toBe(FRESH);
 	expect(drawer.getAttribute('endpoint'), 'the copy that joined took it too').toBe(FRESH);
 });

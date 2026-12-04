@@ -118,7 +118,8 @@ function sigOf(endpoint: string): string | null {
  *
  * `started`: the batch's request when the page's head already sent it (../early-holes.ts, the same
  * request this sends: test/browser/early-holes.test.ts), and `at`, when it left (`clock.mono()`'s
- * clock). It is read as if sent here, timed from when it left, and its controller is the batch's:
+ * clock: the head stamps the browser's `performance.now()`, which the real clock port's `mono()`
+ * is, so a stepped clock, a sim's or a test's, times a head batch wrong). It is read as if sent here, timed from when it left, and its controller is the batch's:
  * whatever ends the batch cancels it.
  */
 export async function streamFrames(
