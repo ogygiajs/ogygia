@@ -200,6 +200,53 @@ describe('children', () => {
 		expect(() => parent.close()).toThrow('child');
 		expect(mine).toHaveBeenCalledOnce();
 	});
+	it('a parent closed by its child’s cleanup runs its own cleanups once the child’s close is done (#2368)', () => {
+		const order: string[] = [];
+		const parent = scope();
+		const child = parent.child();
+		const sibling = parent.child();
+		parent.defer(() => order.push('parent cleanup'));
+		sibling.defer(() => order.push('sibling cleanup'));
+		child.defer(() => order.push('child cleanup (older)'));
+		child.defer(() => {
+			order.push('child cleanup (newer) closes the parent');
+			parent.close();
+			expect(parent.closed).toBe(true);
+			parent.defer(() => order.push('given to the closed parent'));
+		});
+		child.close();
+		expect(order).toEqual([
+			'child cleanup (newer) closes the parent',
+			'given to the closed parent',
+			'child cleanup (older)',
+			'sibling cleanup',
+			'parent cleanup'
+		]);
+	});
+
+	it('a grandparent closed by a grandchild’s cleanup waits for every close between them (#2368)', () => {
+		const order: string[] = [];
+		const top = scope();
+		const mid = top.child();
+		const leaf = mid.child();
+		top.defer(() => order.push('top'));
+		mid.defer(() => order.push('mid'));
+		leaf.defer(() => order.push('leaf (older)'));
+		leaf.defer(() => top.close());
+		mid.close();
+		expect(order).toEqual(['leaf (older)', 'mid', 'top']);
+	});
+
+	it('what the owed parent close throws is thrown by the child’s close, with the child’s own (#2368)', () => {
+		const parent = scope();
+		const child = parent.child();
+		parent.defer(() => {
+			throw new Error('parent');
+		});
+		child.defer(() => parent.close());
+		expect(() => child.close()).toThrow('parent');
+		expect(parent.closed).toBe(true);
+	});
 });
 
 describe('signal', () => {
