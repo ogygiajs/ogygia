@@ -11793,6 +11793,50 @@
 			"reason": "once per config key: dynamic-imports mdsvex/highlight and its grammars, which Heisenbench refuses inside its measuring window (fs.realpathSync); the highlighter tests run it"
 		},
 		{
+			"id": "packages/content/src/markdown/highlight.ts > MarkingHighlighter > constructor",
+			"reason": "builds mdsvex's highlighter once per config key, only from start_highlighter, after its dynamic import (see start_highlighter); the highlighter tests run it"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > MarkingHighlighter > block",
+			"reason": "hands one fence to mdsvex's live highlighter, a closure the class holds (hidden state); render_code's bench and the highlighter tests count the fence path it is on"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > MarkingHighlighter > inline",
+			"reason": "hands one code span to mdsvex's live highlighter, a closure the class holds (hidden state); mdsvex calls it for a highlighted code span"
+		},
+		{
+			"id": "packages/content/src/site/search.ts > OramaEngine > init",
+			"reason": "dynamic-imports @orama/orama once per engine, which Heisenbench refuses inside its measuring window; the site search tests run it"
+		},
+		{
+			"id": "packages/content/src/site/search.ts > OramaEngine > build",
+			"reason": "loads @orama/orama on first use (a dynamic import Heisenbench refuses) and builds one index; the site search tests run it"
+		},
+		{
+			"id": "packages/content/src/site/search.ts > orama_db",
+			"reason": "one empty Orama database from the loaded module (not cloneable), once per index build"
+		},
+		{
+			"id": "packages/content/src/site/search.ts > OramaIndex > constructor",
+			"reason": "inserts each search document into the live Orama database (not cloneable), linear in the documents; the site search tests run it"
+		},
+		{
+			"id": "packages/content/src/site/search.ts > OramaIndex > constructor > forEach:0~f44deb",
+			"reason": "inserts one search document into the live Orama database (not cloneable)"
+		},
+		{
+			"id": "packages/content/src/site/search.ts > OramaIndex > query",
+			"reason": "searches the live Orama database the index holds (not cloneable), then reranks; rerank and excerpt_of are measured on their own; the site search tests run it"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > list_item_handler",
+			"reason": "the list_item step over the document's queue of end-of-document work (a closure array of node-view tasks, not cloneable), only with an li or input override; the task list override tests run it"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > table_handlers",
+			"reason": "the table and table_row steps over the document's queue of end-of-document work (a closure array of node-view tasks, not cloneable), only with a table part override; the table override tests run it"
+		},
+		{
 			"id": "packages/content/src/markdown/highlight.ts > MarkingHighlighter > constructor > map:0~4390f1",
 			"reason": "the languages of the twoslash map, once per highlighter start (see start_highlighter); its work is language_of, which the alias growth case in bench/steps.bench.ts counts"
 		},
