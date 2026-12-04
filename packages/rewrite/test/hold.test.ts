@@ -523,6 +523,28 @@ describe('hold_out of an element its parent’s end tag closes', () => {
 	});
 });
 
+describe('hold_out of an element the browser closes at the end tag of a formatting element it opened again', () => {
+	it('an <x-panel> a </b> closes, where the page left a <b> the browser opens again, fails the element (review 5 H4)', () => {
+		const got = hold_out(
+			'<p><b>1</p><x-card><x-panel>2</b>3</x-panel></x-card>',
+			holds('x-panel'),
+			null
+		);
+		expect(got).toMatchObject({ code: 'rewrite_element_failed' });
+		expect((got as { error: string }).error).toContain('</b>');
+	});
+
+	it('a <b> the page closed itself is not one the browser opens again: the held element is cut at its own end', () => {
+		expect(
+			hold_out(
+				'<p><b>1</b></p><x-card><x-panel>2<b>3</b></x-panel></x-card>',
+				holds('x-panel'),
+				null
+			)
+		).toMatchObject({ parts: [{ content: false, html: '<x-panel>2<b>3</b></x-panel>' }] });
+	});
+});
+
 describe('hold_out where the browser closes svg for an HTML tag', () => {
 	it('a tag that breaks out of svg nested in a foreignObject closes the svg elements of the held name it left, so the next end tag of that name closes the held one (found by the hold fuzz)', () => {
 		const panel =

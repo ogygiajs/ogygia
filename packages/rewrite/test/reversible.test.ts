@@ -405,6 +405,16 @@ describe('restored_ids', () => {
 			expect(restored_ids(forged), forged).toEqual(new Set());
 	});
 
+	it('a start tag the parser ignores carries no host, so no mark is restored for it (review 5 M1)', () => {
+		for (const ignored of [
+			'<form><form og-h="0" og-shadow="k">',
+			'<div><td og-h="0" og-shadow="k">',
+			'<x-a><head og-h="0">'
+		])
+			expect(restored_ids(ignored), ignored).toEqual(new Set());
+		expect(restored_ids('<form></form><form og-h="0" og-shadow="k">')).toEqual(new Set([0]));
+	});
+
 	it('a CDATA at an integration point with a < before its end, which engines read apart, gives no host', () => {
 		for (const contested of [
 			'<svg><foreignObject><![CDATA[ a > <x-z og-h="0" og-shadow="k"> ]]>',

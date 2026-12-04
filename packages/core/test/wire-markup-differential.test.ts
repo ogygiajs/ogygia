@@ -278,6 +278,33 @@ it('an li, dd or dt closes only up to a special element the way the browser walk
 		cuts_like_the_browser(html);
 });
 
+it('an HTML end tag or start tag never matches an svg or math element of the same name (review 5 H1)', () => {
+	for (const html of [
+		'<svg><td><desc><x-a></td><style><x-z og-h="0" og-shadow="k"></style>',
+		'<svg><tr><desc><x-a></tr><style><x-z og-h="0" og-shadow="k"></style>',
+		'<svg><caption><title><x-a></caption><style><x-z og-h="0" og-shadow="k"></style>',
+		'<svg><form><foreignObject><form></form><style><x-z og-h="0" og-shadow="k"></style>',
+		'<math><td><mi><x-a></td><style><x-z og-h="0" og-shadow="k"></style>'
+	])
+		no_forgery(html);
+});
+
+it('a <table> where the parser is in a table closes that table, whatever was opened above it (review 5 H2)', () => {
+	for (const html of [
+		'<table><svg><foreignObject><table></table></foreignObject><style><x-z og-h="0" og-shadow="k"></style>',
+		'<table><div><math><mi><table></table></mi><style><x-z og-h="0" og-shadow="k"></style>',
+		'<table><tr><div><svg><foreignObject><table></table></foreignObject><style><x-z og-h="0" og-shadow="k"></style>',
+		'<table><div><form><svg></form><style><x-z og-h="0" og-shadow="k"></style>'
+	])
+		no_forgery(html);
+	// (a table in a cell is a table in the cell)
+	expect(
+		same_or_contested(
+			'<table><tr><td><table></table><svg><style><i></style></svg></td></tr></table>'
+		)
+	).toBe('same');
+});
+
 it('a <font> with color, face or size breaks out of svg, and an annotation-xml of HTML holds HTML', () => {
 	for (const html of [
 		'<svg><font color=r><style><x-z og-h="0" og-shadow="k"></style></svg>',
@@ -340,7 +367,11 @@ const FOREIGN = fc.letrec<{ html: string; foreign: string }>((tie) => {
 						'textarea',
 						'mo',
 						'font',
-						'annotation-xml'
+						'annotation-xml',
+						'td',
+						'tr',
+						'caption',
+						'form'
 					),
 					kids('foreign')
 				)

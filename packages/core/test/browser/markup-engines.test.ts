@@ -39,3 +39,13 @@ test('a style in a select is raw text in every engine', () => {
 	expect(built(html)).toEqual(['select', 'style']);
 	expect(walked(html).starts).toEqual(['select', 'style']);
 });
+
+test('an end tag that only a <search> stands in front of is read apart by the engines, and the walk says it is contested (review 5 H3)', () => {
+	const html = '<x-a><search><svg></x-a><style><x-z og-h="0" og-shadow="k"></style>';
+	const engine = built(html);
+	if (server.browser === 'firefox') expect(engine).toEqual(['x-a', 'search', 'svg']);
+	else expect(engine).toEqual(['x-a', 'search', 'svg', 'style']);
+	expect(walked(html).contested).toBe(true);
+	expect(walked('<x-card><search></x-card>').contested).toBe(true);
+	expect(walked('<x-card><search></search></x-card>').contested).toBe(false);
+});

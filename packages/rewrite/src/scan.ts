@@ -1,5 +1,5 @@
 import { MarkupCursor, OpenElements, visit_attrs } from '@ogygia/core/internal/instruments';
-import { ascii_lower, custom_name, region_at } from './reversible.ts';
+import { ascii_lower, custom_name, near, region_at } from './reversible.ts';
 
 /** Which element names a rewrite takes: a tag prefix, a list of tags, or a test on the name. */
 export type MatchSpec = string | readonly string[] | ((name: string) => boolean);
@@ -48,6 +48,8 @@ export interface ScanState {
 	in_body: boolean;
 	/** the page's open elements, as the browser keeps them */
 	elements: OpenElements;
+	/** where in the page the walk became contested (`''`: it has not) */
+	contested_at: string;
 	/** per open element, what it is to the scan (`K_*`: a region, an island, a template, a
 	 *  declarative shadow root) */
 	kinds: number[];
@@ -57,7 +59,12 @@ export interface ScanState {
 	shadows: number;
 	/** a matched element still open at the end of the last chunk, the height of the open elements
 	 *  with it, and why its match test threw, if it did */
-	open: { name: string; height: number; failed: string | null } | null;
+	open: {
+		name: string;
+		height: number;
+		failed: string | null;
+		closed_apart: string | null;
+	} | null;
 	/** chunks with no match not read yet: read only when a later chunk has one */
 	pending: string[];
 	/** the end of the last chunk read that its own markup left open (a tag, a comment, a raw-text
@@ -74,6 +81,7 @@ export function scan_state(region: boolean): ScanState {
 	return {
 		in_body: region,
 		elements: new OpenElements(),
+		contested_at: '',
 		kinds: [],
 		regions: 0,
 		templates: 0,
@@ -240,6 +248,8 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 	const elements = state.elements;
 	let shared: readonly string[] = NO_CONTEXT;
 	for (const at = new MarkupCursor(html, elements); at.next();) {
+		if (elements.contested !== '' && state.contested_at === '')
+			state.contested_at = near(html, at.end);
 		carry_from = -1;
 		if (at.kind === 0) carry_from = at.raw ? raw_from : opens_at(html, at.start, at.end);
 		else if (at.kind === 2) raw_from = -1;
@@ -249,13 +259,17 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 		keep(state, elements.cut);
 		if (templates > 0 && state.templates === 0) frees.push(at.end - offset);
 		if (elements.cut < shared.length) shared = NO_CONTEXT;
+		if (open !== null && elements.reopened !== '')
+			open.closed_apart ??= `the browser closes it ${elements.reopened}`;
 		if (open !== null && elements.cut < open.height) {
 			const own = at.kind === 2 && at.name === open.name && elements.cut === open.height - 1;
 			if (start !== -1 && elements.contested !== '')
 				refused.push({
 					name: open.name,
-					failed: `the browser may read the page around it apart from ogygia: ${elements.contested}`
+					failed: `the browser may read the page around it differently from ogygia, at ${state.contested_at}: ${elements.contested}`
 				});
+			else if (start !== -1 && open.closed_apart !== null)
+				refused.push({ name: open.name, failed: open.closed_apart });
 			else if (start !== -1)
 				spans.push({
 					start,
@@ -284,7 +298,12 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 					kind = K_REGION | (region_at(html, at.ne) === 'island' ? K_ISLAND : 0);
 				const taken = state.in_body && custom_name(name) ? test_name(m, name) : false;
 				if (taken !== false && elements.pushed) {
-					open = { name, height: elements.height, failed: taken === true ? null : taken };
+					open = {
+						name,
+						height: elements.height,
+						failed: taken === true ? null : taken,
+						closed_apart: null
+					};
 					start = at.start;
 					owned = island_around(state, csr);
 					if (shared.length !== elements.cut)
