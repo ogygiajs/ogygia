@@ -2,7 +2,8 @@ import { afterAll, expect, test } from 'vitest';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { createServer, resolveConfig, type Plugin } from 'vite';
+import { build, createServer, resolveConfig, type Plugin, type RunnableDevEnvironment } from 'vite';
+import { pathToFileURL } from 'node:url';
 import { ogygia } from '../src/vite/index.ts';
 
 const made: string[] = [];
@@ -14,7 +15,14 @@ const kit_at = (dir: string, version: string) => {
 	mkdirSync(path.join(dir, 'src', 'runtime', 'app'), { recursive: true });
 	mkdirSync(path.join(dir, 'src', 'exports', 'node'), { recursive: true });
 	writeFileSync(path.join(dir, 'src', 'runtime', 'shared-server.js'), '');
-	writeFileSync(path.join(dir, 'src', 'exports', 'index.js'), 'export {};\n');
+	writeFileSync(
+		path.join(dir, 'src', 'runtime', 'control.js'),
+		'export class HttpError {\n\tconstructor(status) {\n\t\tthis.status = status;\n\t}\n}\n'
+	);
+	writeFileSync(
+		path.join(dir, 'src', 'exports', 'index.js'),
+		"import { HttpError } from '../runtime/control.js';\nexport function error(status) {\n\tthrow new HttpError(status);\n}\n"
+	);
 	writeFileSync(path.join(dir, 'src', 'exports', 'node', 'index.js'), 'export {};\n');
 	writeFileSync(
 		path.join(dir, 'package.json'),
@@ -163,3 +171,61 @@ test('a running Kit copy outside any node_modules gets the bare Kit imports, and
 		await server.close();
 	}
 });
+
+/** An app whose root resolves Kit 3 while Kit 2 runs from outside it, and a server entry that does
+ *  what Kit's server does: throws the app's `error()` and checks it with the running Kit's class. */
+function two_kit_app(name: string) {
+	const dir = realpathSync(mkdtempSync(path.join(tmpdir(), name)));
+	made.push(dir);
+	const root = path.join(dir, 'app');
+	mkdirSync(path.join(root, 'src', 'routes'), { recursive: true });
+	writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'app', type: 'module' }));
+	kit_at(path.join(root, 'node_modules', '@sveltejs', 'kit'), '3.1.0');
+	const running = kit_at(path.join(dir, 'outside', 'node_modules', '@sveltejs', 'kit'), '2.70.0');
+	writeFileSync(
+		path.join(root, 'src', 'routes', '+page.server.js'),
+		"import { error } from '@sveltejs/kit';\nexport function load() {\n\terror(404);\n}\n"
+	);
+	const entry = path.join(root, 'src', 'server-entry.js');
+	writeFileSync(
+		entry,
+		`import { HttpError } from ${JSON.stringify(path.join(running, 'src', 'runtime', 'control.js'))};\n` +
+			"import { load } from './routes/+page.server.js';\n" +
+			'export function recognised() {\n\ttry {\n\t\tload();\n\t} catch (e) {\n\t\treturn e instanceof HttpError;\n\t}\n\treturn null;\n}\n'
+	);
+	return { dir, root, running, entry };
+}
+
+test("dev SSR: an error() the app throws in a two-Kit setup is the running Kit's class", async () => {
+	const { root, running, entry } = two_kit_app('og-kit-ssr-dev-');
+	const server = await createServer({
+		root,
+		configFile: false,
+		logLevel: 'silent',
+		plugins: [ogygia(), fake_kit(running)],
+		server: { middlewareMode: true, ws: false, watch: null }
+	});
+	try {
+		const runner = (server.environments.ssr as RunnableDevEnvironment).runner;
+		const mod = (await runner.import(entry)) as { recognised(): boolean | null };
+		expect(mod.recognised()).toBe(true);
+	} finally {
+		await server.close();
+	}
+});
+
+test("build SSR, run by Node: an error() the app throws in a two-Kit setup is the running Kit's class", async () => {
+	const { dir, root, running, entry } = two_kit_app('og-kit-ssr-build-');
+	const out = path.join(dir, 'out');
+	await build({
+		root,
+		configFile: false,
+		logLevel: 'silent',
+		plugins: [ogygia(), fake_kit(running)],
+		build: { ssr: entry, outDir: out, write: true, emptyOutDir: true }
+	});
+	const mod = (await import(pathToFileURL(path.join(out, 'server-entry.js')).href)) as {
+		recognised(): boolean | null;
+	};
+	expect(mod.recognised()).toBe(true);
+}, 60_000);
