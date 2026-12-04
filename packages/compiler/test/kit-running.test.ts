@@ -80,3 +80,27 @@ test('with no Kit plugin to name its runtime, the Kit the app root resolves is r
 	expect(running_kit(root, [])).toBe(own);
 	expect(kit_shared_server(own)?.file).toBe(path.join(own, 'src', 'runtime', 'shared-server.js'));
 });
+
+test("a `$app` alias shaped like Kit's into a folder that is not a Kit (the app's own src/runtime/app) is passed over for the root's Kit", () => {
+	const dir = tmp();
+	const root = path.join(dir, 'app');
+	const own = kit_at(path.join(root, 'node_modules', '@sveltejs', 'kit'), '2.70.0');
+	writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'app', private: true }));
+	mkdirSync(path.join(root, 'src', 'runtime', 'app'), { recursive: true });
+	expect(running_kit(root, [app_alias(root)])).toBe(own);
+});
+
+test("a `$app` alias shaped like Kit's into a folder that is not a Kit is said, naming the folder, not passed over silently", () => {
+	const dir = tmp();
+	const root = path.join(dir, 'app');
+	kit_at(path.join(root, 'node_modules', '@sveltejs', 'kit'), '2.70.0');
+	const aliased = path.join(dir, 'node_modules', 'my-kit');
+	kit_at(aliased, '2.70.0');
+	writeFileSync(
+		path.join(aliased, 'package.json'),
+		JSON.stringify({ name: 'my-kit', version: '2.70.0' })
+	);
+	const said: string[] = [];
+	running_kit(root, [app_alias(aliased)], (app) => said.push(app));
+	expect(said).toEqual([`${aliased}/src/runtime/app`]);
+});
