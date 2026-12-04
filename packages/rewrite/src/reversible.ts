@@ -185,6 +185,10 @@ class Lexer {
 	get contested(): boolean {
 		return this.#at.contested;
 	}
+	/** A comment the input ends inside: it is the page's text to the end, never a mark. */
+	get unclosed(): boolean {
+		return this.#at.unclosed;
+	}
 	next(): boolean {
 		const at = this.#at;
 		if (!at.next()) return false;
@@ -943,7 +947,7 @@ export function settle(
 			}
 			continue;
 		}
-		if (tok.t === 'comment') {
+		if (tok.t === 'comment' && !tok.unclosed) {
 			const is_c = html.startsWith('<!--og-c ', tok.start);
 			if (!is_c && !html.startsWith('<!--og-t ', tok.start)) continue;
 			const ref = plan.size
@@ -1247,7 +1251,7 @@ export function remap(html: string, map: (id: number) => number | undefined): st
 				const id = id_at(v, 0, dot);
 				if (id !== -1) move(vs, ve, id, v.slice(dot));
 			});
-		else if (at.kind !== 0 && at.kind !== 2 && is_id_comment(html, at.start)) {
+		else if (at.kind !== 0 && at.kind !== 2 && !at.unclosed && is_id_comment(html, at.start)) {
 			const ref = ref_at(html, at.start + 9, comment_ref_end(html, at.start, at.end));
 			if (ref) move(at.start + 9, html.indexOf('.', at.start + 9), ref.k, '');
 		}
@@ -1353,7 +1357,7 @@ export function restored_marks(html: string): { hosts: Set<number>; children: Se
 					if (ref !== null) all.push({ kind: 'og-c', k: ref.k, i: ref.i });
 				}
 			});
-		} else if (at.kind !== 0 && at.kind !== 2 && is_id_comment(html, at.start)) {
+		} else if (at.kind !== 0 && at.kind !== 2 && !at.unclosed && is_id_comment(html, at.start)) {
 			const ref = ref_at(html, at.start + 9, comment_ref_end(html, at.start, at.end));
 			if (ref !== null)
 				all.push({ kind: html.slice(at.start + 4, at.start + 8), k: ref.k, i: ref.i });

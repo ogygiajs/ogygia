@@ -345,7 +345,7 @@ describe('a page’s own og- comment that never closes', () => {
 		);
 		const html = '<div><x-a>hi<!--og-t 0.0 "zz"</x-a></div>';
 		const out = await transformMarkup(html, (h) => h.replace('hi', 'HI'), { kind: 'region' });
-		expect(out.html).toBe(html);
+		expect(out.html).toBe(html.replace('hi', 'HI'));
 	});
 });
 

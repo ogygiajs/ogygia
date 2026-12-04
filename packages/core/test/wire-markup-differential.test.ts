@@ -170,6 +170,21 @@ it('a comment the document never closes runs to its end, as the browser reads it
 		cuts_like_the_browser(html);
 });
 
+it('a bogus comment, a processing instruction and a doctype each read as one comment piece; one the input ends inside is open and runs to the end', () => {
+	const pieces = (html: string) => {
+		const out: string[] = [];
+		for (const at = new MarkupCursor(html); at.next();)
+			out.push(`${at.kind}${at.unclosed ? ' open' : ''}:${html.slice(at.start, at.end)}`);
+		return out;
+	};
+	expect(pieces('<!DOCTYPE html><p>')).toEqual(['3:<!DOCTYPE html>', '1:<p>']);
+	expect(pieces('<?x y><p>')).toEqual(['3:<?x y>', '1:<p>']);
+	expect(pieces('<!b><p>')).toEqual(['3:<!b>', '1:<p>']);
+	expect(pieces('<p>a<!--b')).toEqual(['1:<p>', '0:a', '3 open:<!--b']);
+	expect(pieces('<p>a<?x')).toEqual(['1:<p>', '0:a', '3 open:<?x']);
+	expect(pieces('<p>a<!--b-->')).toEqual(['1:<p>', '0:a', '3:<!--b-->']);
+});
+
 it('inside svg or math, CDATA is text and style, title and script hold markup; HTML rules are back in foreignObject and mi, and after a tag that breaks out', () => {
 	for (const html of [
 		'<svg><![CDATA[ a > <x-z og-h="1" og-shadow="k"> ]]></svg>',

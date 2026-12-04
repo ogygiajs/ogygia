@@ -466,7 +466,7 @@ export function standalone_beacon(): void {
 			const ne = kind === 3 ? lt : tag_name_end(s, lt + kind);
 			let end = kind === 3 ? comment_end(s, lt) : tag_end(s, lt);
 			if (end === -1) {
-				if (kind !== 3 || lt + 2 >= n) break;
+				if (kind !== 3 || (s.charCodeAt(lt + 1) === 47 && lt + 2 >= n)) break;
 				end = n;
 			}
 			if (lt > i) out.push(0, i, lt, i, 0);

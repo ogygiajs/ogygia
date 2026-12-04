@@ -3,4 +3,4 @@
 '@ogygia/devtools': patch
 ---
 
-A `<!--` (or a bogus comment such as `<!x` or `<?x`) that the markup never closes is read as a comment that runs to the end, as the browser reads it, instead of as text: search text and comment-free copies no longer keep what sits inside it.
+A comment the markup never closes, such as `<!--` or `<?x` near the end, is now read as running to the end, as the browser reads it, instead of as text.

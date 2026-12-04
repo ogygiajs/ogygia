@@ -421,7 +421,7 @@ export function markup_tokens_of(html: string): MarkupToken[] {
 	});
 	parser.seen = [];
 	parser.tokenizer.write(html, true);
-	// (a comment the input ends inside reaches one past the end: parse5 counts the end of file)
+	// @why parse5 counts the end of file one past the end (test: wire-markup-differential.test.ts › a comment the document never closes runs to its end, as the browser reads it (#2407))
 	for (const t of parser.seen) if (t.end > html.length) t.end = html.length;
 	return parser.seen;
 }

@@ -304,7 +304,6 @@ const TOKEN = {
 	ns: 0,
 	ne: 0,
 	end: 0,
-	/** The comment runs to the end of the input, never closed there. */
 	open: false
 };
 
@@ -410,8 +409,6 @@ function step(
 	return false;
 }
 
-/** `TOKEN` as the comment `[lt, end)` (a bogus one, or a doctype, too); `open`: the input ends
- *  inside it. */
 function comment_token(lt: number, end: number, open = false): true {
 	TOKEN.kind = 3;
 	TOKEN.lt = lt;
@@ -748,8 +745,9 @@ export type MarkupKind = 0 | 1 | 2 | 3;
 
 /** `html` cut into the pieces the browser's tokenizer reads, in order and covering it whole: each
  *  `[start, end)` handed to `visit` with its kind. For a reader that splits markup at its tags (a
- *  diff), where a `<` inside a value, a comment or a script is not a tag. Past where the HTML ends
- *  inside a tag or comment, the rest is one text piece. `ne`: where a tag's name ends (its name is
+ *  diff), where a `<` inside a value, a comment or a script is not a tag. A comment the HTML ends
+ *  inside runs to the end, as the browser reads it; past where it ends inside a tag, the rest is
+ *  one text piece. `ne`: where a tag's name ends (its name is
  *  `html[start + 1, ne)` for a start tag, `html[start + 2, ne)` for an end tag; `start` otherwise). */
 export function markup_tokens(
 	html: string,
@@ -859,7 +857,6 @@ export class MarkupCursor {
 			if (i >= n) return false;
 			const open = this.open;
 			if (!step(html, i, null, true, this.#cdata)) {
-				// (past where the HTML ends inside a tag or comment: the rest is one text piece)
 				q.push(0, i, n, i, open.text_code());
 				this.#i = n;
 			} else {
