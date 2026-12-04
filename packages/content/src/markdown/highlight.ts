@@ -131,11 +131,32 @@ const MAX_HIGHLIGHTERS = 4;
 
 let active: ResolvedHighlight | null = null;
 
+/** The error at the end of `error`'s `cause` chain: what a loader that wraps errors first threw. */
+function first_cause(error: unknown): unknown {
+	let at = error;
+	for (let n = 0; at instanceof Error && at.cause !== undefined && n < 16; n++) at = at.cause;
+	return at;
+}
+
+/** Whether `cause` says the package `name` itself is not installed (not a package it imports). */
+function not_installed(cause: unknown, name: string): boolean {
+	return (
+		cause instanceof Error &&
+		'code' in cause &&
+		cause.code === 'ERR_MODULE_NOT_FOUND' &&
+		cause.message.includes(`'${name}'`)
+	);
+}
+
 async function optional<T>(load: () => Promise<T>, name: string): Promise<T> {
 	try {
 		return await load();
-	} catch (cause) {
-		throw new OgygiaError('content_twoslash_missing', { name, reason: String(cause) });
+	} catch (thrown) {
+		const cause = first_cause(thrown);
+		const reason = String(cause);
+		if (not_installed(cause, name))
+			throw new OgygiaError('content_twoslash_missing', { name, reason });
+		throw new OgygiaError('content_twoslash_load_failed', { name, reason });
 	}
 }
 

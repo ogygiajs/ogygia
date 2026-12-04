@@ -143,6 +143,16 @@ export const CONTENT_BUILD_ERRORS = {
 			package the message names, or turn \`highlight.twoslash\` off.
 		`
 	},
+	content_twoslash_load_failed: {
+		text: (a: { name: string; reason: string }): string =>
+			`markdown.highlight.twoslash loads ${a.name}, which is installed but fails to load: ${a.reason}`,
+		details: (): string => prose`
+			The twoslash package is installed, but importing it threw: a package it needs is missing,
+			its install is broken, or it does not match this version of \`@ogygia/content\`. The message
+			ends with the error the import threw. Reinstall the package, or install what the error
+			names.
+		`
+	},
 	content_preset_unknown_variant: {
 		text: (a: { preset: string; configured: string }): string =>
 			`unknown content preset '${a.preset}' on a module variant. Configured: ${a.configured || '(none)'}.`,
