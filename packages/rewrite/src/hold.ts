@@ -269,8 +269,8 @@ export function hold_in(html: string, parts: readonly HeldPart[]): PutBack {
 		if (at.kind !== 1) continue;
 		drop_to(holds_at, at.open.cut);
 		const parent_holds = holds_at.length === 0 ? -1 : holds_at[holds_at.length - 1];
-		if (at.open.pushed) holds_at.push(-1);
 		const name = at.name;
+		if (at.open.pushed) holds_at.push(name === HELD ? parent_holds : -1);
 		if (name !== HELD) {
 			let holds = -1;
 			const self = html.charCodeAt(at.end - 2) === 47;

@@ -1,7 +1,7 @@
 // `ElementRewrite.hold`: elements inside a matched one that `render` never sees, put back where the
 // render left their marks.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { hold_out, holds } from '../src/hold.ts';
+import { hold_in, hold_out, holds } from '../src/hold.ts';
 import { rewrite } from '../src/index.ts';
 import { rewrite_pass, step_of } from '../src/pass.ts';
 import type { ElementRewrite, RewriteElement } from '../src/types.ts';
@@ -836,5 +836,17 @@ describe('a content mark after a tag closed on itself', () => {
 			'<x-card><x-panel><b>held</b></x-panel></x-card>'
 		);
 		expect(out).toContain('<x-panel og-c="0.0"><svg><path/></svg><b>held</b></x-panel>');
+	});
+});
+
+describe('hold_in with a self-closed mark', () => {
+	it('a held content mark after a self-closed held mark in its holder goes back in place, not to the holder start (review thread on hold_in)', () => {
+		const parts = [
+			{ content: true, html: 'C' },
+			{ content: false, html: '<x-panel>p</x-panel>' }
+		];
+		expect(
+			hold_in('<x-card og-hc="0">A<og-held og-i="1"/>B<og-held og-i="0"/>D</x-card>', parts)
+		).toEqual({ ok: true, html: '<x-card>A<x-panel>p</x-panel>BCD</x-card>' });
 	});
 });
