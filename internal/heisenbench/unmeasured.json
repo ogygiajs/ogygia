@@ -4045,6 +4045,14 @@
 			"reason": "test setup only: stops the trace at the test's end, once"
 		},
 		{
+			"id": "packages/core/src/messages/core.ts > ERRORS > region_put_back_failed > text",
+			"reason": "a message's one-line text: one template string, on the error path only (a failed hydrate's put-back threw; test/browser/region-put-back-fails.test.ts)"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > ERRORS > region_put_back_failed > details",
+			"reason": "a message's details: one constant string, on the error path only"
+		},
+		{
 			"id": "packages/core/src/messages/core.ts > ERRORS > region_version_invalid > text",
 			"reason": "a message's one-line text: one template string, on the error path only (an app passed a version that is not a time)"
 		},

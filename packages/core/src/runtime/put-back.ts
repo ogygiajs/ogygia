@@ -29,12 +29,12 @@ export function fields_of(region: Element): Fields {
 	if (found.length === 0) return null;
 	const fields = new Map<Element, FieldState>();
 	for (const f of found)
-		if (f.tagName === 'SELECT')
-			fields.set(
-				f,
-				Array.from((f as HTMLSelectElement).options, (o) => o.selected)
-			);
-		else if (f.tagName === 'TEXTAREA') fields.set(f, (f as HTMLTextAreaElement).value);
+		if (f.tagName === 'SELECT') {
+			const options = (f as HTMLSelectElement).options;
+			const chosen: boolean[] = [];
+			for (let i = 0; i < options.length; i++) chosen.push(options[i]!.selected);
+			fields.set(f, chosen);
+		} else if (f.tagName === 'TEXTAREA') fields.set(f, (f as HTMLTextAreaElement).value);
 		else {
 			const input = f as HTMLInputElement;
 			fields.set(f, {
