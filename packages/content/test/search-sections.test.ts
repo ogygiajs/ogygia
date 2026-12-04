@@ -106,6 +106,22 @@ describe('a page is parsed once', () => {
 		}
 	});
 
+	it('a sections file the build cache cannot write leaves the sections inline, never an import of a file that is not there', async () => {
+		const root = path.dirname(new BuildCache('probe').dir()!);
+		const locked = fs.mkdtempSync(path.join(root, 'locked-'));
+		fs.mkdirSync(path.join(locked, 'sections'), { mode: 0o555 });
+		__set_build_cache_root(locked);
+		try {
+			const code = await compile(`${PAGE_ONCE}\n${Math.random()}\n`, undefined, '/x/locked.svx');
+			expect(code).toMatch(/export const __ogygia_sections = \(\) => Promise\.resolve\(\[/);
+			expect(code).not.toMatch(/__ogygia_sections = \(\) => import\(/);
+		} finally {
+			__set_build_cache_root(root);
+			fs.chmodSync(path.join(locked, 'sections'), 0o755);
+			fs.rmSync(locked, { recursive: true, force: true });
+		}
+	});
+
 	it('a kept compile whose sections file is gone compiles again and writes it back', async () => {
 		const file = (code: string) =>
 			path.resolve(
