@@ -440,16 +440,11 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 					}
 				});
 				const parsed = session.parse(raw, inputs);
-				try {
-					await session.settle(parsed);
-					sections = fold_sections(
-						parsed_text(parsed, { code_blocks: false }).sections,
-						outline ? doc.facts.headings : []
-					);
-				} catch (e) {
-					session.drop(parsed);
-					throw e;
-				}
+				await session.settle(parsed);
+				sections = fold_sections(
+					parsed_text(parsed, { code_blocks: false }).sections,
+					outline ? doc.facts.headings : []
+				);
 				result = session.render(parsed, inputs);
 			} catch (e) {
 				if (e instanceof OgygiaError) throw e;

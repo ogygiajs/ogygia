@@ -284,10 +284,46 @@
 			"name": "svelte twoslash without @twinkleplop/twoslash-svelte installed fails the build, naming that package"
 		},
 		{
-			"site": "packages/content/src/markdown/highlight.ts > refuse_removed_options > throw:0",
+			"site": "packages/content/src/markdown/highlight.ts > refuse_options > throw:0",
 			"reason": "an option mdsvex 1.x removed fails the build with content_highlight_option_removed, naming it and what to use instead, rather than being ignored",
 			"test": "packages/content/test/markdown.test.ts",
 			"name": "an option mdsvex 1.x removed fails the build, naming it and what to use instead"
+		},
+		{
+			"site": "packages/content/src/markdown/highlight.ts > refuse_options > throw:1",
+			"reason": "a snake_case spelling of an offered option fails the build with content_markdown_option_unknown, naming the camelCase key, rather than being ignored",
+			"test": "packages/content/test/markdown-options.test.ts",
+			"name": "a snake_case spelling of an offered option names the camelCase one"
+		},
+		{
+			"site": "packages/content/src/markdown/highlight.ts > refuse_options > throw:2",
+			"reason": "an mdsvex 1.x option markdown() does not offer fails the build with content_markdown_option_not_offered, rather than being ignored",
+			"test": "packages/content/test/markdown-options.test.ts",
+			"name": "an mdsvex 1.x option it does not offer is named as one"
+		},
+		{
+			"site": "packages/content/src/markdown/highlight.ts > refuse_options > throw:3",
+			"reason": "any other unknown key fails the build with content_markdown_option_unknown, listing the options, rather than being ignored",
+			"test": "packages/content/test/markdown-options.test.ts",
+			"name": "any other key is unknown, and the message lists the options"
+		},
+		{
+			"site": "packages/content/src/markdown/highlight.ts > is_map > throw:0",
+			"reason": "a twoslash object that is neither { svelte } nor a map of highlighters fails the build with content_twoslash_invalid, naming its keys, rather than being read as one or the other",
+			"test": "packages/content/test/twoslash-map.test.ts",
+			"name": "a twoslash object that is neither { svelte } nor a map of highlighters fails with a code"
+		},
+		{
+			"site": "packages/content/src/markdown/document.ts > document_plugin > fixed_id > catch:0",
+			"reason": "mdsvex's refusal of an explicit heading id another heading has is caught where the id is asked for",
+			"test": "packages/content/test/heading-id-taken.test.ts",
+			"name": "fails the build with a code naming the page, both headings and the fix"
+		},
+		{
+			"site": "packages/content/src/markdown/document.ts > document_plugin > fixed_id > throw:1",
+			"reason": "the caught refusal becomes content_heading_id_taken, naming the page, both headings and the fix",
+			"test": "packages/content/test/heading-id-taken.test.ts",
+			"name": "two headings that ask for one id fail the same way"
 		},
 		{
 			"site": "packages/content/src/markdown/highlight.ts > render_code > catch:0",
@@ -356,13 +392,13 @@
 			"name": "a math renderer that does not load fails the page coded, and the next compile loads it again"
 		},
 		{
-			"site": "packages/content/src/site/search-sections.ts > parsed_headings > catch:0",
-			"reason": "a page mdsvex refuses is caught where the search index reads its headings, never a partial read",
+			"site": "packages/content/src/site/search-sections.ts > parsed_sections > catch:0",
+			"reason": "a source's page mdsvex refuses is caught where the search index parses it, never a partial read",
 			"test": "packages/content/test/search-sections.test.ts",
 			"name": "a page mdsvex refuses fails with content_search_page_refused, saying why"
 		},
 		{
-			"site": "packages/content/src/site/search-sections.ts > parsed_headings > throw:0",
+			"site": "packages/content/src/site/search-sections.ts > parsed_sections > throw:0",
 			"reason": "the caught refusal becomes content_search_page_refused, with mdsvex's reason",
 			"test": "packages/content/test/search-sections.test.ts",
 			"name": "a page mdsvex refuses fails with content_search_page_refused, saying why"
@@ -6688,16 +6724,16 @@
 	],
 	"impossible": [
 		{
+			"site": "packages/content/src/markdown/document.ts > document_plugin > fixed_id > throw:0",
+			"why": "mdsvex's ctx.id(id, { fixed: true }) throws only a HeadingIdError, for an id another heading already has, so the catch never holds another error to pass on; the test asks for every taken id there is: a slug's, and another explicit one's.",
+			"by": "packages/content/test/heading-id-taken.test.ts",
+			"name": "two headings that ask for one id fail the same way"
+		},
+		{
 			"site": "packages/content/src/markdown/highlight.ts > get_highlighter > stale:0",
 			"why": "a flights' get is STALE only when its world moves, a drop or dispose ends its flight, a fresh flight supersedes it, or the caller's signal aborts. The highlighters' flights has no world, and its type, HighlighterStarts, is a get by ask alone: no drop, no dispose, no fresh, no signal compiles. So no highlighter's start is ever STALE.",
 			"by": "packages/content/src/markdown/highlight.ts",
 			"name": "HighlighterStarts"
-		},
-		{
-			"site": "packages/content/src/site/search-sections.ts > split_sections > throw:0",
-			"why": "the section-starts rule's report. pair_headings walks the parsed headings with one cursor that only moves forward, so each collected heading pairs with a later parsed heading than the one before, and the starts always rise; the test holds that two collected headings with one text never pair with one parsed heading.",
-			"by": "packages/content/test/search-sections.test.ts",
-			"name": "two collected headings with one text pair with two headings in the source, never one twice"
 		},
 		{
 			"site": "packages/core/src/runtime/import-again.ts > import_file > stale:0",
