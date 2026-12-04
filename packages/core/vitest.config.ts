@@ -11,8 +11,10 @@ import {
 } from '@ogygia/config/vitest';
 import { heisenbench_record } from '../../internal/heisenbench/src/record.ts';
 import { core_macros } from './macros.config.ts';
+import { dedent } from './src/contract/dedent.ts';
 import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
+import type { Plugin } from 'vite';
 import type { BrowserCommand, BrowserCommandContext } from 'vitest/node';
 import type {} from '@vitest/browser-playwright';
 // (the compiler's build plugin, from its source, as core's tests read devtools' own)
@@ -187,6 +189,11 @@ const formal_rig_bugs: BrowserCommand<[name: string]> = async (_ctx, name) => {
 	return { planted, today, unseen };
 };
 
+/** A line a formal rig says on this run's own output, passing or not: how long its walks took. */
+const formal_rig_say: BrowserCommand<[line: string]> = (_ctx, line) => {
+	process.stdout.write(`${line}\n`);
+};
+
 /** The formal rigs' walks that tell the code apart from each planted bug (they check the rig
  *  itself), and their designs walked from where each planted bug forks (too many walks for every
  *  PR's runner): left out of every project unless this run is theirs (e2e.yml `formal-rig`). */
@@ -195,12 +202,41 @@ const FORMAL_RIG_FILES = [
 	'test/browser/formal-*-forks.test.ts'
 ];
 
+/**
+ * A formal rig's island entries (test/browser/formal-rig.ts): `/@formal-rig/<name>.js` is an entry
+ * whose own code runs once its rig opens the gate `<name>` (fixtures/rig-hooks.ts), then hands the
+ * rig's probe on. Each name is a module of its own, so each lifetime's load runs its code; it is
+ * served as written, past Vite's transforms and its module graph, which a rig's thousands of
+ * lifetimes would each grow by one module.
+ */
+const RIG_ENTRY = /^\/@formal-rig\/([\w-]+)\.js$/;
+function formal_rig_entries(): Plugin {
+	return {
+		name: 'formal-rig-entries',
+		configureServer(server) {
+			server.middlewares.use((req, res, next) => {
+				const name = RIG_ENTRY.exec(new URL(req.url ?? '/', 'http://rig').pathname)?.[1];
+				if (name === undefined) return next();
+				res.setHeader('content-type', 'text/javascript');
+				res.end(dedent`
+					import { rig_called, rig_gate } from '/test/browser/fixtures/rig-hooks.ts';
+					await rig_gate(${JSON.stringify(name)}).promise;
+					rig_called('module');
+					export { default } from '/test/browser/fixtures/RigProbe.svelte';
+				`);
+			});
+		}
+	};
+}
+
 /** Which part of Region's grid runs, `<i>/<n>`; and the fuzz's runs and seed. */
 const GRID = {
 	region_grid_shard: process.env.OGYGIA_REGION_GRID_SHARD ?? '1/1',
 	// (the browser's fuzz reads these here: it has no process.env)
 	fuzz_runs: process.env.OGYGIA_FUZZ_RUNS ?? '',
-	fuzz_seed: process.env.OGYGIA_FUZZ_SEED ?? ''
+	fuzz_seed: process.env.OGYGIA_FUZZ_SEED ?? '',
+	// (the formal rig's part of its long walks, `<i>/<n>`: e2e.yml `formal-rig` runs them in parts)
+	formal_rig_shard: process.env.OGYGIA_FORMAL_RIG_SHARD ?? '1/1'
 };
 
 /** Region's grid files, left out of every project unless this run is the grid's (core's `e2e`). */
@@ -302,7 +338,7 @@ export default defineConfig({
 				extends: true,
 				// each lazy loader's own file, as an app's build hands it over (the ogygia plugin
 				// always carries it): a dropped download is asked for again there
-				plugins: [svelte(), lazy_files()],
+				plugins: [svelte(), lazy_files(), formal_rig_entries()],
 				test: {
 					name: 'browser',
 					include: ['test/browser/**/*.test.ts'],
@@ -323,6 +359,7 @@ export default defineConfig({
 							formal_rig,
 							formal_rig_bugs,
 							formal_rig_clean,
+							formal_rig_say,
 							...(playwright_run() ? { drop_downloads, hold_downloads, keep_downloads } : {})
 						}
 					}

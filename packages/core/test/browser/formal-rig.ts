@@ -4,12 +4,21 @@
 // formal-region-wake-apart.test.ts tells the code apart from each planted bug (when the formal
 // area or the rig changes, and nightly).
 import { inject, vi } from 'vitest';
+import { commands } from 'vitest/browser';
 import { observe } from '@ogygia/machine';
 import { from_b64 } from './b64.ts';
+import { subscribe_realms } from '../_hooks.ts';
+import type { RegionFailedEvent } from '../../src/contract/runtime-hooks.ts';
 import { bootDev } from '../../src/runtime/full.ts';
 import { region_now } from '../../src/runtime/rules.ts';
 import { give_turn, hold_turns, turn_loading, turn_waiting } from '../../src/runtime/schedule.ts';
 import { rig_gate, rig_on_call, type AppCode } from './fixtures/rig-hooks.ts';
+
+declare module 'vitest' {
+	interface ProvidedContext {
+		formal_rig_shard: string;
+	}
+}
 
 type State = Record<string, unknown>;
 export interface Plan {
@@ -27,19 +36,27 @@ declare module 'vitest/browser' {
 		formal_rig_bugs: (
 			name: string
 		) => Promise<{ planted: string[]; today: string[]; unseen: string[] }>;
+		formal_rig_say: (line: string) => Promise<void>;
 	}
 }
 
 export const NAME = 'RegionWake';
-const ENTRY = '/test/browser/fixtures/rig-entry.ts';
-/** How long a step may take to settle as the design does: each walk's entry is a module the dev
- *  server serves for the first time, so a busy machine is given room (a step that settles waits
- *  only until it does). */
+/** Each lifetime's island entry, by its gate's name: a module of its own, served as written
+ *  (vitest.config.ts `formal_rig_entries`). */
+const entry_of = (gate: string): string => `/@formal-rig/${gate}.js`;
+/** How long a step may take to settle as the design does (a step that settles waits only until it
+ *  does). */
 const SETTLE_MS = 5000;
+/** This run's part of the long walks, `<i>/<n>` (e2e.yml `formal-rig` runs them in parts). */
+const [SHARD, SHARDS] = inject('formal_rig_shard').split('/').map(Number) as [number, number];
+/** Whether the `i`th of a long run's walks (or planted bugs) is this run's to take. */
+export const in_shard = (i: number): boolean => i % SHARDS === SHARD - 1;
 /** This page's own prefix to its walks' entries, so two rig files in one run never share one. */
 const PAGE = crypto.randomUUID().slice(0, 8);
 const QUIET_TICKS = 8;
+/** A failed wake's codes, and a failed re-render's: each said once, with its entry. */
 const SAID = ['island_hydrate_failed', 'island_load_failed'];
+const RERENDER = ['region_rerender_failed'];
 const channel = new MessageChannel();
 const ticks: Array<() => void> = [];
 channel.port1.onmessage = () => ticks.shift()?.();
@@ -60,7 +77,7 @@ const warnings: unknown[][] = [];
 /** Every error nothing caught (the window's `error` and `unhandledrejection`). */
 const uncaught: unknown[] = [];
 /** The codes the console may carry: a wake's failure said, and the capture's replay of it. */
-const SAYS = [...SAID, 'interaction_hydrate_failed'];
+const SAYS = [...SAID, ...RERENDER, 'interaction_hydrate_failed'];
 /** The warnings a step of the design gives, both of a component the design throws in: Svelte's, as
  *  it fails to hydrate, and the runtime's `hydration_discarded`, whose verdict names the strict
  *  attempt's throw, once a later attempt renders it afresh. */
@@ -100,7 +117,8 @@ function stray(at: Marks): string | null {
 	return null;
 }
 
-/** How many times each link was said with one of the `SAID` codes (each names its entry). */
+/** How many times each link was said with one of the `SAID` or `RERENDER` codes (each names its
+ *  entry). */
 const said_links = new Map<string, number>();
 
 function hears(args: unknown[]): void {
@@ -109,26 +127,48 @@ function hears(args: unknown[]): void {
 		if (
 			a instanceof Error &&
 			a.name === 'OgygiaError' &&
-			SAID.includes((a as Error & { code: string }).code)
+			[...SAID, ...RERENDER].includes((a as Error & { code: string }).code)
 		)
 			for (const line of a.message.split('\n'))
 				said_links.set(line, (said_links.get(line) ?? 0) + 1);
 }
 
-/** How many times the failure of `entry`'s code was said, with its message code and its entry. */
-function said_for(entry: string): number {
+/** How many times the failure of `entry`'s code was said with one of `codes` and its entry. */
+function said_for(entry: string, codes: readonly string[]): number {
 	const query = new URLSearchParams({ entry }).toString();
-	return SAID.reduce(
+	return codes.reduce(
 		(n, code) => n + (said_links.get(`https://ogygiajs.dev/e/${code}?${query}`) ?? 0),
 		0
 	);
 }
 
+/** The regions of the walk going on, by element: the `regionFailed` hook counts each lifetime's. */
+const walking = new Map<Element, Region>();
+
+/** The rig's realm: it hears `regionFailed`, as an app's realm does. */
+const REALMS = [
+	{
+		name: 'formal-rig',
+		client: {
+			hooks: {
+				regionFailed: (e: RegionFailedEvent) => {
+					const region = walking.get(e.el);
+					if (region !== undefined) region.told[region.visit - 1]!++;
+				}
+			}
+		}
+	}
+];
+
 /** What the rig compares for one region: the design's variables the code shows. `loading` (the
  *  island's code holds the islands below the fold) only once the code has settled: the code marks
  *  it after its load slot, a few awaits into its wake. `unmounts`: the islands let go per lifetime
- *  (the design's `app` true to false), counted by the probe's own teardown. `said`: how many times
- *  each lifetime's failure was said (the design's once or never). */
+ *  (the design's `app` true to false, or a throw its boundary took), counted by the probe's own
+ *  teardown. `said`: how many times each lifetime's failure was said as a failed wake's, and
+ *  `rerendered` as a failed re-render's (the design's once or never, by which). `told`: how many
+ *  times the `regionFailed` hook was told of each lifetime (once each time its wake fails). `blank`:
+ *  the island's markup is gone, since a throw its boundary took (only that way: what a hydrate that
+ *  failed leaves is not compared). */
 type Seen = {
 	dom: string;
 	life: string;
@@ -141,6 +181,9 @@ type Seen = {
 	mounts: number[];
 	unmounts: number[];
 	said: number[];
+	rerendered: number[];
+	told: number[];
+	blank: boolean;
 };
 
 type Call = { kind: string; r: string; v: number; n: number };
@@ -151,8 +194,11 @@ class Region {
 	readonly ends: number[];
 	readonly mounts: number[];
 	readonly unmounts: number[];
+	readonly told: number[];
 	readonly walk: number;
 	readonly name: string;
+	/** Changes a value the live island reads, so it renders again (its component's code gives it). */
+	rerender: (() => void) | null = null;
 
 	constructor(walk: number, name: string, visits: number) {
 		this.walk = walk;
@@ -160,6 +206,7 @@ class Region {
 		this.ends = Array.from({ length: visits }, () => 0);
 		this.mounts = Array.from({ length: visits }, () => 0);
 		this.unmounts = Array.from({ length: visits }, () => 0);
+		this.told = Array.from({ length: visits }, () => 0);
 		this.el.setAttribute('wake', 'interaction');
 	}
 
@@ -174,8 +221,9 @@ class Region {
 		if (machine === now.runs[0] && to === 'detached') this.ends[this.visit - 1]!++;
 	}
 
-	seen(settled: boolean): Seen {
+	seen(settled: boolean, blank: boolean): Seen {
 		const now = region_now(this.el);
+		const entries = this.ends.map((_, v) => entry_of(this.gate(v + 1)));
 		return {
 			dom: this.el.isConnected ? 'in' : 'out',
 			life: now?.life ?? 'detached',
@@ -187,13 +235,16 @@ class Region {
 			ends: [...this.ends],
 			mounts: [...this.mounts],
 			unmounts: [...this.unmounts],
-			said: this.ends.map((_, v) => said_for(`${ENTRY}?${this.gate(v + 1)}`))
+			said: entries.map((entry) => said_for(entry, SAID)),
+			rerendered: entries.map((entry) => said_for(entry, RERENDER)),
+			told: [...this.told],
+			blank: blank && this.el.querySelector('[data-rig]') === null
 		};
 	}
 
 	connects(): void {
 		if ((region_now(this.el)?.life ?? 'detached') === 'detached') {
-			this.el.setAttribute('entry', `${ENTRY}?${this.gate(this.visit + 1)}`);
+			this.el.setAttribute('entry', entry_of(this.gate(this.visit + 1)));
 			this.el.innerHTML = from_b64(inject('rig_render_b64'));
 		}
 		document.body.append(this.el);
@@ -208,19 +259,47 @@ class Region {
 const field = (st: State, v: string, r: string) => (st[v] as Record<string, unknown>)[r];
 const call_of = (st: State) => st.call as Call;
 
-/** The islands each lifetime of each region let go, after each state of `path`: each step where
- *  the design's `app` goes from true to false lets go the one its lifetime (`app_of`) mounted, and
- *  a component that returned off the page is let go at once (its run's lifetime, `run_of`). */
-function unmounts_along(plan: Plan, path: number[], names: string[], visits: number) {
-	const now = Object.fromEntries(names.map((r) => [r, Array.from({ length: visits }, () => 0)]));
+/** What the design's steps along `path` mean for each region, after each state, as the rig
+ *  compares it:
+ *
+ *  - `unmounts`: the islands each lifetime let go. A step where the design's `app` goes from true
+ *    to false lets go the one its lifetime (`app_of`) mounted; a component that returned off the
+ *    page is let go at once (its run's lifetime, `run_of`); a throw of its effects or of a later
+ *    render lets it go at once too (its boundary takes the island's markup away), and the step
+ *    that takes the island down after it lets nothing more go.
+ *  - `told`: the `regionFailed` hook, told once each time a lifetime's wake goes to `failed`.
+ *  - `blank`: the island's markup is gone, from such a throw until the region's next lifetime. */
+type Along = { unmounts: number[]; told: number[]; blank: boolean };
+function along(plan: Plan, path: number[], names: string[], visits: number) {
+	const zeros = () => Array.from({ length: visits }, () => 0);
+	const now = Object.fromEntries(
+		names.map((r) => [r, { unmounts: zeros(), told: zeros(), blank: false }])
+	) as Record<string, Along>;
+	const gone = new Set<string>();
 	return path.map((s, i) => {
 		if (i > 0) {
 			const a = plan.states[path[i - 1]!]!;
 			const b = plan.states[s]!;
+			const call = call_of(a);
 			for (const r of names) {
-				if (field(a, 'app', r) === true && field(b, 'app', r) === false)
-					now[r]![(field(a, 'app_of', r) as number) - 1]!++;
-				const call = call_of(a);
+				const at = now[r]!;
+				const app_of = (field(a, 'app_of', r) as number) - 1;
+				if ((field(b, 'visit', r) as number) > (field(a, 'visit', r) as number)) at.blank = false;
+				const threw =
+					call.r === r &&
+					call_of(b).kind === 'none' &&
+					((call.kind === 'effects' && (field(b, 'broke', r) as boolean[])[call.v - 1] === true) ||
+						(call.kind === 'render' && field(b, 'rr', r) === 'caught'));
+				if (threw && field(a, 'app', r) === true) {
+					at.unmounts[app_of]!++;
+					at.blank = true;
+					gone.add(r);
+				}
+				if (field(a, 'app', r) === false && field(b, 'app', r) === true) gone.delete(r);
+				if (field(a, 'app', r) === true && field(b, 'app', r) === false) {
+					if (gone.has(r)) gone.delete(r);
+					else at.unmounts[app_of]!++;
+				}
 				if (
 					call.kind === 'mount' &&
 					call.r === r &&
@@ -228,16 +307,24 @@ function unmounts_along(plan: Plan, path: number[], names: string[], visits: num
 					field(b, 'run', r) === 'returned' &&
 					field(b, 'app', r) === false
 				)
-					now[r]![(field(a, 'run_of', r) as number) - 1]!++;
+					at.unmounts[(field(a, 'run_of', r) as number) - 1]!++;
+				if (field(a, 'wake', r) !== 'failed' && field(b, 'wake', r) === 'failed')
+					at.told[(field(b, 'visit', r) as number) - 1]!++;
 			}
 		}
-		return Object.fromEntries(names.map((r) => [r, [...now[r]!]]));
+		return Object.fromEntries(
+			names.map((r) => {
+				const at = now[r]!;
+				return [r, { unmounts: [...at.unmounts], told: [...at.told], blank: at.blank }];
+			})
+		);
 	});
 }
 
 /** The design's state of `r`, as the rig compares it. */
-function wanted(s: State, unmounts: number[], r: string, settled: boolean): Seen {
+function wanted(s: State, at: Along, r: string, settled: boolean): Seen {
 	const run = field(s, 'run', r) as string;
+	const said = field(s, 'said', r) as string[];
 	return {
 		dom: field(s, 'dom', r) as string,
 		life: field(s, 'life', r) as string,
@@ -248,8 +335,11 @@ function wanted(s: State, unmounts: number[], r: string, settled: boolean): Seen
 		visit: field(s, 'visit', r) as number,
 		ends: field(s, 'ends', r) as number[],
 		mounts: field(s, 'mounts', r) as number[],
-		unmounts,
-		said: (field(s, 'said', r) as boolean[]).map((said) => (said ? 1 : 0))
+		unmounts: at.unmounts,
+		said: said.map((by) => (by === 'wake' ? 1 : 0)),
+		rerendered: said.map((by) => (by === 'render' ? 1 : 0)),
+		told: at.told,
+		blank: at.blank
 	};
 }
 
@@ -259,9 +349,12 @@ function pending(s: State): boolean {
 		Object.values(s[v] as Record<string, unknown>).some(is);
 	return (
 		any('checks', (c) => (c as number) > 0) ||
-		any('run', (r) => ['asking', 'landed', 'broke', 'returned', 'threw'].includes(r as string)) ||
+		any('run', (r) =>
+			['asking', 'landed', 'broke', 'returned', 'threw', 'fxthrew'].includes(r as string)
+		) ||
 		any('fx', (f) => f === true) ||
-		any('owed_say', (o) => (o as unknown[]).length > 0)
+		any('owed_say', (o) => (o as unknown[]).length > 0) ||
+		any('rr', (r) => r !== 'none')
 	);
 }
 
@@ -298,17 +391,18 @@ function step_of(s: State, t: State, regions: Map<string, Region>): Step {
 	const b = call_of(t);
 	if (a.kind === 'none' && b.kind === 'module') return { kind: 'lands', r: b.r, v: b.v };
 	if (a.kind === 'none' && b.kind === 'mount') return { kind: 'turn', r: b.r, v: b.v };
-	if (a.kind === 'none' && b.kind === 'effects')
-		return { kind: 'starts', code: 'effects', r: b.r, v: b.v, n: b.n };
+	if (a.kind === 'none' && (b.kind === 'effects' || b.kind === 'render'))
+		return { kind: 'starts', code: b.kind, r: b.r, v: b.v, n: b.n };
 	if (a.kind === 'mount' && b.kind === 'mount' && b.n === a.n + 1) return { kind: 'again' };
 	if (a.kind !== 'none' && b.kind === 'none') {
 		const r = a.r;
+		const broke = (st: State) => (field(st, 'broke', r) as boolean[])[a.v - 1] === true;
 		const ok =
-			a.kind === 'effects' ||
-			(a.kind === 'module'
-				? !(field(t, 'broke', r) as boolean[])[a.v - 1] ||
-					(field(s, 'broke', r) as boolean[])[a.v - 1] === true
-				: field(t, 'run', r) === 'returned');
+			a.kind === 'module' || a.kind === 'effects'
+				? !broke(t) || broke(s)
+				: a.kind === 'render'
+					? field(t, 'rr', r) !== 'caught'
+					: field(t, 'run', r) === 'returned';
 		return { kind: 'returns', ok };
 	}
 	const names = [...regions.keys()];
@@ -328,6 +422,17 @@ function step_of(s: State, t: State, regions: Map<string, Region>): Step {
 		(r) => field(s, 'wake', r) === 'armed' && field(t, 'wake', r) === 'waking'
 	);
 	if (fired !== undefined) return { kind: 'app', run: () => regions.get(fired)!.fires() };
+	const updated = names.find((r) => field(s, 'rr', r) === 'none' && field(t, 'rr', r) === 'queued');
+	if (updated !== undefined)
+		return {
+			kind: 'app',
+			run: () => {
+				const rerender = regions.get(updated)!.rerender;
+				if (rerender === null)
+					throw new Error('formal rig: an island to render again gave no way to');
+				rerender();
+			}
+		};
 	return { kind: 'micro' };
 }
 
@@ -350,14 +455,17 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 	const names = Object.keys(first.dom as Record<string, unknown>);
 	const visits = ((first.ends as Record<string, unknown[]>)[names[0]!] ?? []).length;
 	const regions = new Map(names.map((n) => [n, new Region(w, n, visits)]));
-	const unmounts = unmounts_along(plan, path, names, visits);
+	walking.clear();
+	for (const region of regions.values()) walking.set(region.el, region);
+	const derived = along(plan, path, names, visits);
 	const stop = observe((_name, from, to, machine) => {
 		for (const region of regions.values()) region.moved(machine, from.kind, to?.kind ?? null);
 	});
 	const differs = (i: number, label: string, settled: boolean): string | null => {
 		for (const [r, region] of regions) {
-			const got = region.seen(settled);
-			const want = wanted(S(i), unmounts[i]![r]!, r, settled);
+			const at = derived[i]![r]!;
+			const got = region.seen(settled, at.blank);
+			const want = wanted(S(i), at, r, settled);
 			if (JSON.stringify(got) !== JSON.stringify(want))
 				return `${label}: ${r} is ${JSON.stringify(got)}, the design ${JSON.stringify(want)}`;
 		}
@@ -371,7 +479,7 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 	};
 	const found = () => first_found.d;
 	const runs: Run[] = [];
-	rig_on_call((code) => {
+	rig_on_call((code, rerender) => {
 		const run = runs.shift();
 		if (run === undefined) {
 			note(`walk ${w}: the code ran app code (${code}) where the design runs none`);
@@ -383,6 +491,7 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 		}
 		const region = regions.get(run.of.r)!;
 		if (code === 'effects') region.mounts[run.of.v - 1]!++;
+		if (code === 'mount') region.rerender = rerender ?? null;
 		const due = run.due;
 		if (due !== null)
 			queueMicrotask(() => note(differs(due.at, `${due.label}, as it returns`, false)));
@@ -483,27 +592,52 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 	} finally {
 		stop();
 		rig_on_call(null);
+		walking.clear();
 	}
 }
 
 let walked = 0;
 
-/** Walks every one of `plan`'s walks (each with its own gates); what differed, each with its walk. */
-export async function walks(plan: Plan, stop_at_first: boolean): Promise<string[]> {
+/** Walks every one of `plan`'s walks (each with its own gates), or, `sharded`, this run's part of
+ *  them (`in_shard`); what differed, each with its walk. Says once how long its walks took (the
+ *  first and the last hundred apart, so a run that slows as it goes shows). */
+export async function walks(
+	plan: Plan,
+	stop_at_first: boolean,
+	sharded = false
+): Promise<string[]> {
 	const out: string[] = [];
 	const from = walked;
 	walked += plan.walks.length;
-	for (const [n, path] of plan.walks.entries()) {
-		const d = await walk(plan, path, from + n);
-		if (d !== null) {
-			const steps = path
-				.slice(1)
-				.map((s, i) => `  ${i + 1}. ${describe(plan.states[path[i]!]!, plan.states[s]!)}`);
-			out.push([d, 'the walk:', ...steps].join('\n'));
-			if (stop_at_first) break;
+	const took: number[] = [];
+	try {
+		for (const [n, path] of plan.walks.entries()) {
+			if (sharded && !in_shard(n)) continue;
+			const t0 = performance.now();
+			const d = await walk(plan, path, from + n);
+			took.push(performance.now() - t0);
+			if (d !== null) {
+				const steps = path
+					.slice(1)
+					.map((s, i) => `  ${i + 1}. ${describe(plan.states[path[i]!]!, plan.states[s]!)}`);
+				out.push([d, 'the walk:', ...steps].join('\n'));
+				if (stop_at_first) break;
+			}
 		}
+	} finally {
+		await say_took(took);
 	}
 	return out;
+}
+
+/** One line on the run's output: how long `took`'s walks took. */
+async function say_took(took: number[]): Promise<void> {
+	if (took.length === 0) return;
+	const mean = (xs: number[]) => (xs.reduce((a, b) => a + b, 0) / xs.length).toFixed(1);
+	const total = took.reduce((a, b) => a + b, 0);
+	await commands.formal_rig_say(
+		`formal rig: ${took.length} walks in ${(total / 1000).toFixed(1)} s: ${mean(took)} ms a walk, the slowest ${Math.max(...took).toFixed(0)} ms; the first hundred ${mean(took.slice(0, 100))} ms, the last ${mean(took.slice(-100))} ms`
+	);
 }
 
 /** Hears the console and the window, holds the drain's turns, and boots the runtime. */
@@ -519,7 +653,8 @@ export function rig_setup(): void {
 	vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => hears(args));
 	vi.spyOn(console, 'warn').mockImplementation((...args: unknown[]) => void warnings.push(args));
 	hold_turns(true);
-	bootDev();
+	subscribe_realms(REALMS);
+	bootDev(REALMS);
 }
 
 export function rig_teardown(): void {
