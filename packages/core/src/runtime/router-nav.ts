@@ -1,5 +1,5 @@
 import { boot_link } from './lazy-link.ts';
-import { buggify, clock, flights, net, stage, world } from '@ogygia/machine';
+import { buggify, clock, flights, net, stage, storage, world } from '@ogygia/machine';
 import { lru } from '@ogygia/machine';
 import { page_hook, restore_ready } from '../page-globals.ts';
 import {
@@ -35,9 +35,11 @@ import {
 	OGYGIA_KEEP,
 	OGYGIA_REGION_CSS,
 	OGYGIA_RUNTIME,
+	kit_meta_of,
 	tags,
 	text_of
 } from '../wire-markup.ts';
+import { warn } from '../messages/lazy.ts';
 import { KNOWN_HEADER_CAP } from '../contract/known-copies.ts';
 import { add_head_owners, adopt_owner_record, head_owners } from '../head-owners.ts';
 import { release_head_nodes } from './head-release.ts';
@@ -425,8 +427,8 @@ function focus_reset(el: HTMLElement | SVGElement) {
 const lent = new WeakMap<HTMLElement | SVGElement, string | null>();
 
 /** A page as a fetch got it: its HTML and the address it belongs to (where the fetch landed, after
- *  the server's redirects; the requested href when there were none). */
-export type FetchedPage = { html: string; url: string };
+ *  the server's redirects; the requested href when there were none), and the status it came with. */
+export type FetchedPage = { html: string; url: string; status: number };
 type PageAsk = { href: string; known: string; purpose: NavPurpose };
 type Fetched = { page: FetchedPage | null; cacheable: boolean };
 type Pages = import('@ogygia/machine').Flights<PageAsk, Fetched, Pick<PageAsk, 'href' | 'known'>>;
@@ -538,7 +540,7 @@ async function run_page_fetch(
 		const html = await res.text();
 		const cc = res.headers.get('cache-control') || '';
 		return {
-			page: { html, url },
+			page: { html, url, status: res.status },
 			cacheable: spa_html_cacheable(cc, res.headers.has('set-cookie'))
 		};
 	} catch {
@@ -911,6 +913,27 @@ function islands_above(y: number): Element[] {
 	return out;
 }
 
+const RELOAD_MARK = 'ogygia:soft-refresh-reload';
+const RELOAD_WINDOW_MS = 10_000;
+
+function may_reload(href: string): string | null {
+	const store = storage.session();
+	if (store === null) return 'no session storage to guard a reload';
+	try {
+		const now = clock.wall();
+		const mark = store.getItem(RELOAD_MARK) ?? '';
+		const cut = mark.indexOf(' ');
+		const at = Number(mark.slice(0, cut));
+		if (cut > 0 && mark.slice(cut + 1) === href && now - at < RELOAD_WINDOW_MS)
+			return 'the page already reloaded for a refresh moments ago';
+		store.setItem(RELOAD_MARK, `${now} ${href}`);
+		return null;
+		// oxlint-disable-next-line ogygia/no-silent-failures -- the reason is said by the caller's soft_refresh_failed
+	} catch {
+		return 'session storage could not guard a reload';
+	}
+}
+
 /**
  * Soft invalidate: refresh page/remote seeds for the current URL without navigation.
  *
@@ -931,8 +954,19 @@ function islands_above(y: number): Element[] {
  * staged like a navigation's (`stage`): fetched and parsed off to the side, merged in one commit,
  * which a navigation that went in first refuses (its commit ended this refresh). A refresh whose
  * devalue fails to load ends, and says so to its caller.
+ *
+ * It merges a page that says it is ogygia's csr=false page (`<meta name="ogygia-csr"
+ * content="false">`, on every such page with the router on or off), fetched at the address on
+ * screen. An answer it cannot merge (a Kit csr=true page, a page that is not ogygia's, a redirect to
+ * another page or origin) is handed to the browser with `reload`, at most once per page in ten
+ * seconds (a session storage mark). A page it could not fetch, an error answer that is
+ * not ogygia's page, and a reload the guard refused keep the page on screen and say
+ * `soft_refresh_failed` with the reason: the page's data is never left stale without a word.
  */
-export async function invalidate_all(on_screen?: URL | null): Promise<void> {
+export async function invalidate_all(
+	on_screen?: URL | null,
+	reload: () => void = () => location.reload()
+): Promise<void> {
 	bust_page_cache();
 	const url = on_screen ?? new URL(location.href);
 
@@ -940,23 +974,33 @@ export async function invalidate_all(on_screen?: URL | null): Promise<void> {
 	soft.go('refreshing', { href: url.href });
 	const mine = soft.epoch;
 
-	const staged = stage<Document | null>(soft.visit(), {
+	const staged = stage<Document | { kept: string } | 'whole' | null>(soft.visit(), {
 		name: 'soft refresh',
 		build: async ({ signal }) => {
 			const fetched = await fetch_page(url.href, signal);
-			if (fetched === null || signal.aborted) return null;
+			if (signal.aborted) return null;
+			if (fetched === null) return { kept: 'the fetch failed' };
 			const landed = new URL(fetched.url, url);
 			const own = boot_link()[L_VOUCH_PAGE_ANSWER](landed, fetched.html);
-			if (own === null) return null;
+			if (own === null) return 'whole';
+			if (landed.pathname + landed.search !== url.pathname + url.search) return 'whole';
 			const doc = boot_link()[L_PARSE_PAGE_DOCUMENT](own);
+			if (kit_meta_of(doc) !== false) {
+				const ok = fetched.status >= 200 && fetched.status < 300;
+				return ok ? 'whole' : { kept: `it answered ${fetched.status}` };
+			}
 			resolve_head_urls(doc.head, landed);
-			if (KitBoot.document_has(doc) || !doc.querySelector('meta[name="ogygia-router"]'))
-				return null;
 			await seeds_ready(doc, session().visit, 'refresh');
 			return doc;
 		},
 		commit: (doc) => {
 			if (doc === null) return;
+			if (doc === 'whole') {
+				const refused = may_reload(url.href);
+				if (refused === null) return reload();
+				return warn('soft_refresh_failed', { href: url.href, reason: refused });
+			}
+			if ('kept' in doc) return warn('soft_refresh_failed', { href: url.href, reason: doc.kept });
 			release_head_nodes(merge_head(doc.head), sheets_in_use);
 			apply_soft_invalidate_doc(doc);
 			boot_link()[L_PAGE_APPLIED]?.(session().visit, doc);
