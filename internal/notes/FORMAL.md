@@ -458,9 +458,12 @@ fails on main, run and noted, in its own commit, then the fix. If the fix is lar
   every waiting hole go together (`LetGoTogether`), and every waiting hole asks, is given up or
   leaves (`Settles`). It does not count time: the backoff, the spread a 429's `Retry-After` asks
   for, the short random delay before the holes an answer lets go ask, and the 17 s deadline are one
-  step each; the budget's share of first asks and its window are one constant (`Budget`), and a
-  hole let go to ask, or one that handed the try back, is done here (what it asks next is
-  RegionHole's).
+  step each. Its budget is one constant (`Budget`) for the whole run, while the code's grows with
+  each hole's first ask (`HoleRetries.tried()`): it is the larger of the policy's `floor` and its
+  `share` of the first asks, counted within its `window` when it has one. So the model never shows
+  a page whose later first asks let it retry more than `Budget` times, nor one whose budget shrank
+  as first asks left the window. A hole let go to ask, or one that handed the try back, is done here (what it asks
+  next is RegionHole's).
 - **HydrateDrain** (`designs/HydrateDrain.tla`, from `flows/region-wake.md`'s turn): regions that ask for their turn, scroll into or out of view, load
   code, and leave. It says one turn is given per task (`OnePerTask`), the view first
   (`ViewportFirst`), a region that left holds no turn (`LeftHoldsNoTurn`) and every turn asked for
