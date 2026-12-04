@@ -171,7 +171,6 @@ async function start_highlighter(cfg: ResolvedHighlight): Promise<MarkingHighlig
 	const hl = await import('mdsvex/highlight');
 	const languages = await hl.load_default_languages();
 	const { twoslash, ...rest } = cfg.highlight;
-	if (twoslash) check_twoslash(twoslash);
 	let twoslash_map: HighlightOptions['twoslash'] = false;
 	if (twoslash && is_map(twoslash)) twoslash_map = twoslash;
 	else if (twoslash) {
@@ -230,6 +229,7 @@ export function normalize_highlight(
 	refuse_options(options, where, HIGHLIGHT_KEYS);
 	refuse_options(options.highlight, `${where}highlight.`, HIGHLIGHT_SETTING_KEYS);
 	const settings: HighlightSettings = options.highlight ?? {};
+	if (settings.twoslash) check_twoslash(settings.twoslash);
 	return {
 		wrapperClass: options.wrapperClass === undefined ? DEFAULT_WRAPPER : options.wrapperClass,
 		highlight: mdsvex_names(settings)
