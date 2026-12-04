@@ -337,6 +337,35 @@ export function standalone_beacon(): void {
 	// `attr_changes` over serialized pages by profiler-page-beacon-parity.test.ts.
 	const SPACE = ' \t\n\f\r';
 	const RAW_TEXT = ['script', 'style', 'xmp', 'iframe', 'noembed', 'noframes', 'noscript'];
+	const VOID = [
+		'area',
+		'base',
+		'basefont',
+		'bgsound',
+		'br',
+		'col',
+		'embed',
+		'frame',
+		'hr',
+		'img',
+		'input',
+		'keygen',
+		'link',
+		'meta',
+		'param',
+		'source',
+		'track',
+		'wbr'
+	];
+	/** Where an element `name` opened inside one whose children are read in `parent` (0 HTML, 2 svg,
+	 *  3 math) reads its own children: svg and math switch to theirs, their integration points back
+	 *  to HTML. (What `innerHTML` writes closes every element but HTML's voids.) */
+	function space_in(parent: number, name: string): number {
+		if (parent === 0) return name === 'svg' ? 2 : +(name === 'math') * 3;
+		if (parent === 2 && (name === 'foreignobject' || name === 'desc' || name === 'title')) return 0;
+		if (parent === 3 && ['mi', 'mo', 'mn', 'ms', 'mtext'].includes(name)) return 0;
+		return parent;
+	}
 	/** Where the start or end tag at `lt` ends: past its first `>` outside a quoted value; -1 when
 	 *  the markup ends inside it. */
 	function tag_end(s: string, lt: number): number {
@@ -425,6 +454,7 @@ export function standalone_beacon(): void {
 		const letter = (x: number) => (x >= 97 && x <= 122) || (x >= 65 && x <= 90);
 		let i = 0;
 		let lt = s.indexOf('<');
+		const spaces: number[] = [];
 		while (lt !== -1) {
 			const c = s.charCodeAt(lt + 1);
 			let kind = 0;
@@ -443,7 +473,12 @@ export function standalone_beacon(): void {
 			if (lt > i) out.push(0, i, lt, i, 0);
 			out.push(kind, lt, end, ne, 0);
 			i = end;
-			const raw = kind === 1 ? tag_name(s, lt + 1, ne) : '';
+			const name = kind === 3 ? '' : tag_name(s, lt + kind, ne);
+			const parent = spaces.length === 0 ? 0 : spaces[spaces.length - 1];
+			if (kind === 2) spaces.pop();
+			else if (kind === 1 && (parent !== 0 || !VOID.includes(name)))
+				spaces.push(space_in(parent, name));
+			const raw = kind === 1 && parent === 0 ? name : '';
 			if (raw === 'plaintext') i = n;
 			else if (RAW_TEXT.includes(raw)) {
 				// (its text runs to `</name` followed by a space, `/` or `>`)
