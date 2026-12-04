@@ -66,6 +66,14 @@ describe('a page is parsed once', () => {
 		expect(read).not.toHaveBeenCalled();
 	});
 
+	it('a page module carries no sections: it imports them only when search asks', async () => {
+		const code = await compile(PAGE_ONCE, undefined, '/x/lazy.svx');
+		expect(code).toMatch(
+			/export const __ogygia_sections = \(\) => import\("[^"]+\.json"\)\.then\(\(m\) => m\.default\);/
+		);
+		expect(code).not.toContain('"text":"Run it."');
+	});
+
 	it('a source the compile did not read is parsed once, and once only for the same text', async () => {
 		const parse = vi.spyOn(CompilerSession.prototype, 'parse');
 		const text = dedent`
