@@ -890,9 +890,9 @@ export class ForeignStack {
 				open.push({ name, foreign: s, html: [] });
 				this.#moved();
 			}
-		} else if (!HTML_VOID.has(name)) {
-			const html = top !== undefined ? top.html : this.track ? this.#below : null;
-			if (html !== null && !(raw && html[html.length - 1] === name)) html.push(name);
+		} else if (!HTML_VOID.has(name) && (top !== undefined || this.track)) {
+			const html = top === undefined ? this.#below : top.html;
+			if (!(raw && html[html.length - 1] === name)) html.push(name);
 		}
 		return s;
 	}
