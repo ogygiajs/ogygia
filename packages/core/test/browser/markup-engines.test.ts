@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { server } from 'vitest/browser';
+import { dedent } from '../../src/contract/dedent.ts';
 import { MarkupCursor } from '../../src/markup-walk.ts';
 
 /** The elements this engine builds for `html` parsed as a region answer is (template content). */
@@ -215,7 +216,11 @@ test('a mark comment right after </body> or </html> with an element still open i
 		expect(contested, end).toBe(true);
 	}
 	let after = false;
-	const page = '<div>A</div></body>\n<!-- a page comment -->\n</html>\n';
+	const page = dedent`
+		<div>A</div></body>
+		<!-- a page comment -->
+		</html>
+	`;
 	for (const at = new MarkupCursor(page); at.next();) if (at.contested) after = true;
 	expect(after, 'a page that closed its elements before </body> stays uncontested').toBe(false);
 });
