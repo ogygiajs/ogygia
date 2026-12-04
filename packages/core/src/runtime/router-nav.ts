@@ -1047,9 +1047,10 @@ function merge_head(new_head: HTMLHeadElement): Element[] {
 		}
 		const sheet = node.getAttribute(OG_HEAD);
 		const there =
-			sheet === null ? null : current.querySelector(`[${OG_HEAD}="${CSS.escape(sheet)}"]`);
+			sheet === null
+				? null
+				: current.querySelector(`${node.localName}[${OG_HEAD}="${CSS.escape(sheet)}"]`);
 		if (there !== null) {
-			session().claim_page_head(there);
 			live.set(key, there);
 			continue;
 		}
@@ -1089,14 +1090,12 @@ function restorer_in(attempt: Life): boolean | Promise<boolean> {
 	return new Promise<boolean>((resolve) => {
 		const wait = attempt.child();
 		wait.defer(() => resolve(false));
-		wait.later(() => wait.close(), RESTORER_WAIT_MS);
-		ready.then(
-			() => {
-				resolve(page_hook('__og_restore') !== undefined);
-				wait.close();
-			},
-			() => wait.close()
-		);
+		wait.close_after(RESTORER_WAIT_MS);
+		const settle = () => {
+			resolve(page_hook('__og_restore') !== undefined);
+			wait.close();
+		};
+		ready.then(settle, settle);
 	});
 }
 
