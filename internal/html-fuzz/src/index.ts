@@ -389,7 +389,8 @@ class TokenRecorder extends Parser<DefaultTreeAdapterMap> {
 	seen: MarkupToken[] = [];
 	#see(kind: MarkupToken['kind'], token: { location: Token.Location | null }): void {
 		const at = token.location;
-		if (at) this.seen.push({ kind, start: at.startOffset, end: at.endOffset });
+		if (at && this.seen.at(-1)?.start !== at.startOffset)
+			this.seen.push({ kind, start: at.startOffset, end: at.endOffset });
 	}
 	override onStartTag(token: Token.TagToken): void {
 		this.#see('start', token);
@@ -418,6 +419,8 @@ export function markup_tokens_of(html: string): MarkupToken[] {
 	});
 	parser.seen = [];
 	parser.tokenizer.write(html, true);
+	// @why parse5 counts the end of file one past the end (test: wire-markup-differential.test.ts › a comment the document never closes runs to its end, as the browser reads it (#2407))
+	for (const t of parser.seen) if (t.end > html.length) t.end = html.length;
 	return parser.seen;
 }
 

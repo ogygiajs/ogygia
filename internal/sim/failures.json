@@ -452,10 +452,52 @@
 			"name": "production says rewrite_held_lost once per response and element name"
 		},
 		{
+			"site": "packages/rewrite/src/pass.ts > rewrite_chunk > result:1",
+			"reason": "an element a chunk boundary cuts whose match test threw is said with that reason as rewrite_element_failed, in every build, and goes out unrendered",
+			"test": "packages/rewrite/test/rewrite.test.ts",
+			"name": "a match test that throws on an element a chunk boundary cuts says rewrite_element_failed with its reason, not only the dev-time split"
+		},
+		{
+			"site": "packages/rewrite/src/pass.ts > rewrite_chunk > result:2",
+			"reason": "an element open at or after a point where the browser may build the page apart from ogygia (a contested or unsure walk) is said as rewrite_element_failed with where and why, and goes out unrendered",
+			"test": "packages/rewrite/test/rewrite.test.ts",
+			"name": "an element the browser closes at the end tag of a formatting element it opened again is not rendered, and nor is any element after it: the model no longer holds the elements the browser holds (review 5 H4, review 6 H2)"
+		},
+		{
 			"site": "packages/rewrite/src/pass.ts > run_steps > result:0",
+			"reason": "an element whose match test threw is not rendered: it goes out as ogygia rendered it, said as rewrite_element_failed, and the rest of the response renders",
+			"test": "packages/rewrite/test/hold.test.ts",
+			"name": "a match test that throws fails only the element it was asked about, with what is inside it, said as rewrite_element_failed"
+		},
+		{
+			"site": "packages/rewrite/src/pass.ts > run_steps > result:1",
+			"reason": "an element whose held parts cannot be taken out (a hold test threw, a held element never closes) is not rendered, said with the code its cause names",
+			"test": "packages/rewrite/test/hold.test.ts",
+			"name": "is never handed to render: the element goes out as ogygia rendered it, said as rewrite_held_unclosed"
+		},
+		{
+			"site": "packages/rewrite/src/pass.ts > run_steps > result:2",
 			"reason": "a failed put-back is said with the code its cause names: rewrite_held_lost for a lost part, rewrite_element_failed for a refused attribute",
 			"test": "packages/rewrite/test/hold.test.ts",
 			"name": "a refused attribute on a mark is the render’s fault, said as rewrite_element_failed, never rewrite_held_lost"
+		},
+		{
+			"site": "packages/rewrite/src/hold.ts > hold_out > catch:0",
+			"reason": "a hold test that throws fails only the element it was asked inside, never the response",
+			"test": "packages/rewrite/test/hold.test.ts",
+			"name": "a hold test that throws fails only the element it was asked inside, said as rewrite_element_failed, and the rest of the response renders"
+		},
+		{
+			"site": "packages/rewrite/src/hold.ts > hold_out > catch:1",
+			"reason": "a holdContent test that throws fails only the element it was asked inside, never the response",
+			"test": "packages/rewrite/test/hold.test.ts",
+			"name": "a holdContent test that throws fails only the element it was asked inside, said as rewrite_element_failed, and the rest of the response renders"
+		},
+		{
+			"site": "packages/rewrite/src/scan.ts > test_name > catch:0",
+			"reason": "a match test that throws marks only that element failed; the scan goes on past it",
+			"test": "packages/rewrite/test/hold.test.ts",
+			"name": "a match test that throws fails only the element it was asked about, with what is inside it, said as rewrite_element_failed"
 		},
 		{
 			"site": "packages/content/src/folder.ts > folder > throw:3",
@@ -6732,6 +6774,12 @@
 			"reason": "a package.json that does not parse counts as reaching Kit; proved by hand: the catch around the parse made to rethrow turns the test red",
 			"test": "packages/compiler/test/external-kit.test.ts",
 			"name": "when its package cannot be found or read: the build cannot see into it"
+		},
+		{
+			"site": "packages/rewrite/src/pass.ts > unplanned > result:0",
+			"reason": "a rendered host the browser may build apart from its markup gets no plan, said as rewrite_host_unplanned, and goes out as the render wrote it",
+			"test": "packages/rewrite/test/rewrite.test.ts",
+			"name": "a host the page owns that loses its plan where the walk is unsure says rewrite_host_unplanned (review 12 MEDIUM)"
 		}
 	],
 	"impossible": [
