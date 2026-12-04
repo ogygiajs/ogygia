@@ -91,20 +91,34 @@ function reads_plugin(
 	});
 }
 
-/** The server build's answer for its one region. */
-async function answer(plugin: ReturnType<typeof reads_plugin>): Promise<boolean> {
-	vi.spyOn(console, 'log').mockImplementation(() => {});
+/** The server build's answer for its one region (`plugin` null: no seed-shaping plugin listed),
+ *  each line it logged pushed to `logged`. `$app/state` is Kit's own module, as a Kit build
+ *  resolves it on the server. */
+async function answer(
+	plugin: ReturnType<typeof reads_plugin> | null,
+	logged: string[] = []
+): Promise<boolean> {
+	vi.spyOn(console, 'log').mockImplementation((...a: unknown[]) => {
+		logged.push(a.map(String).join(' '));
+	});
+	const kit_state = path.join(root, 'node_modules/@sveltejs/kit/src/runtime/app/state/index.js');
+	write(
+		'node_modules/@sveltejs/kit/src/runtime/app/state/index.js',
+		dedent`
+			export const page = globalThis.__page;
+			export const navigating = globalThis.__navigating;
+		`
+	);
 	const out = (await build({
 		root,
 		logLevel: 'silent',
 		configFile: false,
-		resolve: { alias: { $lib: path.join(root, 'src', 'lib') } },
-		plugins: [...ogygia(), plugin, svelte({ configFile: false })],
+		resolve: { alias: { $lib: path.join(root, 'src', 'lib'), '$app/state': kit_state } },
+		plugins: [...ogygia(), ...(plugin ? [plugin] : []), svelte({ configFile: false })],
 		build: {
 			write: false,
 			ssr: path.join(root, 'src', 'server.ts'),
-			minify: false,
-			rolldownOptions: { external: [/^\$app\//] }
+			minify: false
 		}
 	})) as Rollup.RolldownOutput;
 	const values: boolean[] = [];
@@ -199,5 +213,36 @@ describe("a server build's answer through a barrel", () => {
 			`
 		});
 		expect(await answer(reads_plugin({ 'src/lib/stores.ts': 'unknown' }))).toBe(true);
+	});
+});
+
+describe("a server build's answer with no seed-shaping plugin", () => {
+	const SAID_RE = /ogygiajs\.dev\/e\/page_reads_by_import/g;
+
+	it("a region whose tree never imports Kit's page modules reads nothing, and the build says once how it answered", async () => {
+		app('Plain.svelte', {
+			'src/lib/Plain.svelte': dedent`
+				<script>
+					import { format } from '$lib/fmt';
+				</script>
+				<p>{format(1)}</p>
+			`,
+			'src/lib/fmt.ts': 'export const format = (n) => `#${n}`;'
+		});
+		const logged: string[] = [];
+		expect(await answer(null, logged)).toBe(false);
+		expect(logged.join('\n').match(SAID_RE)).toHaveLength(1);
+	});
+
+	it("a region whose tree imports Kit's page modules reads its page, whatever it takes", async () => {
+		app('Busy.svelte', {
+			'src/lib/Busy.svelte': dedent`
+				<script>
+					import { navigating } from '$app/state';
+				</script>
+				<p>{navigating ? 'busy' : 'idle'}</p>
+			`
+		});
+		expect(await answer(null)).toBe(true);
 	});
 });

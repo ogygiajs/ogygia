@@ -181,9 +181,11 @@ describe('the page-data reads relocation', () => {
 		expect(value_of(PLACEHOLDER)).toBeNull();
 	});
 
-	test('without a seed-shaping plugin it is unknown: null, so every hole looks up', () => {
+	test("without a seed-shaping plugin, a region whose tree never imports Kit's page modules reads nothing", () => {
 		const c = compiler_with({ bbbbbbbbbbbb: '/app/Footer.svelte' }, null);
-		expect(value_of(c.relocate(PLACEHOLDER, server_leg(), bundle)!.code)).toBeNull();
+		expect(value_of(c.relocate(PLACEHOLDER, server_leg(), bundle)!.code)).toEqual({
+			bbbbbbbbbbbb: false
+		});
 	});
 
 	test('a chunk without the placeholder is left alone', () => {
@@ -225,6 +227,24 @@ describe('the page-data relocation: a page reader seed shaping could not read', 
 		const c = compiler_with({ aaaaaaaaaaaa: '/app/Hole.svelte' }, {});
 		expect(value_of(c.relocate(PLACEHOLDER, server_leg(), bundle)!.code)).toEqual({
 			aaaaaaaaaaaa: true
+		});
+	});
+
+	test("without a seed-shaping plugin, a region whose tree imports Kit's page modules reads its page, whatever it takes from them", () => {
+		const c = compiler_with(
+			{
+				aaaaaaaaaaaa: '/app/Hole.svelte',
+				bbbbbbbbbbbb: '/app/Stores.svelte',
+				cccccccccccc: '/app/Lazy.svelte',
+				dddddddddddd: '/app/UrlOnly.svelte'
+			},
+			null
+		);
+		expect(value_of(c.relocate(PLACEHOLDER, server_leg(), bundle)!.code)).toEqual({
+			aaaaaaaaaaaa: true,
+			bbbbbbbbbbbb: true,
+			cccccccccccc: true,
+			dddddddddddd: true
 		});
 	});
 
@@ -343,15 +363,31 @@ describe('the page-read report', () => {
 		);
 	});
 
-	test('without a seed-shaping plugin there is no answer to report', () => {
-		const c = compiler_with({ aaaaaaaaaaaa: '/app/src/Header.svelte' }, null);
+	test('without a seed-shaping plugin, it names the import of Kit that made each region read', () => {
+		const kit = '/app/node_modules/@sveltejs/kit/src/runtime/app/state/index.js';
+		const c = compiler_with(
+			{ aaaaaaaaaaaa: '/app/src/Header.svelte', cccccccccccc: '/app/src/Plain.svelte' },
+			null
+		);
 		const leg = {
 			server: true,
 			relocated: new Map<string, number>(),
 			late_server_regions: new Map<string, string>(),
 			page_reads: null as PageReadAnswers | null
 		};
-		c.relocate(PLACEHOLDER, leg, bundle);
-		expect(leg.page_reads).toBeNull();
+		const kit_graph = {
+			...graph,
+			'/app/src/lib/store.ts': { importedIds: [kit], dynamicallyImportedIds: [] },
+			[kit]: { importedIds: [], dynamicallyImportedIds: [] }
+		};
+		c.relocate(PLACEHOLDER, leg, {
+			...bundle,
+			graph: (id) => kit_graph[id] ?? null,
+			module_ids: () => Object.keys(kit_graph)
+		});
+		expect(page_read_report(leg.page_reads!, '/app').split('\n').slice(2)).toEqual([
+			'  src/lib/store.ts — it imports $app/state or $app/stores, and no seed-shaping plugin (datashake()) is listed to read what it takes (1 region)',
+			'    src/Header.svelte → src/lib/nav.ts → src/lib/store.ts'
+		]);
 	});
 });
