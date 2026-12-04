@@ -96,5 +96,8 @@ describe('retryBudget', () => {
 		expect(() => policy({ budget: { share: 1.5, floor: 2 } })).toThrow(/machine_bad_option/);
 		expect(() => policy({ budget: { share: 0.2, floor: -1 } })).toThrow(/machine_bad_option/);
 		expect(() => policy({ budget: { share: 0.2, floor: 0.5 } })).toThrow(/machine_bad_option/);
+		expect(() => policy({ budget: { share: 0.2, floor: 2, window: 0 } })).toThrow(
+			/machine_bad_option/
+		);
 	});
 });

@@ -69,6 +69,21 @@ describe('the retries of a page', () => {
 		expect([gone.said, still.said]).toEqual([[false], [true]]);
 	});
 
+	it('lets a hole that stopped waiting before it asked go at once, and makes no try for it', async () => {
+		const { retries } = page();
+		const stop = new AbortController();
+		stop.abort();
+		const said: boolean[] = [];
+		void retries.wait({}, false, 0, stop.signal).then((go) => said.push(go));
+		await pass(0);
+		expect(said).toEqual([false]);
+		const next = waiting(retries, false);
+		await pass(20);
+		expect(next.said, 'the page was calm: its next hole waits only its own backoff').toEqual([
+			true
+		]);
+	});
+
 	it("waits the next backoff once the page's try failed, and gives every waiting hole up once the policy's tries are spent", async () => {
 		const { retries } = page();
 		const first = waiting(retries, false);

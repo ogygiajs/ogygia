@@ -434,6 +434,15 @@ describe('frame-store: reservation (single-flight navigation)', () => {
 		expect(frames.peek('/r?sig=1')?.html).toBe('HAVE-IT');
 	});
 
+	it('fail() is a no-op once the frame has landed: a joined binder gets the frame', async () => {
+		frames.reserve('/r?sig=1');
+		const joined = frames.ensure('/r?sig=1', vi.fn(deferred('OWN').fetcher));
+		frames.write({ a: '/r?sig=1', v: frames.stamp(), html: 'HAVE-IT' });
+		frames.fail('/r?sig=1', new Error('status 503'));
+		expect(await joined).toBe('HAVE-IT');
+		expect(frames.peek('/r?sig=1')?.html).toBe('HAVE-IT');
+	});
+
 	it('reserve() is a no-op when content or a fetch is already present', () => {
 		frames.write({ a: '/have', v: frames.stamp(), html: 'x' });
 		frames.reserve('/have'); // has content — nothing to reserve

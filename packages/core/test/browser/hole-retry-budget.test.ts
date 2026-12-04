@@ -243,8 +243,7 @@ test('three regions that wait to be seen, failing once and scrolled away, all fi
 	try {
 		const sent = stub_server((n) => (n <= 3 ? { status: 500 } : null));
 		vi.spyOn(console, 'warn').mockImplementation(() => {});
-		document.body.innerHTML =
-			'<div id="away"></div>' + [0, 1, 2].map((i) => seen_hole(own(i, true))).join('');
+		document.body.innerHTML = `<div id="away"></div>${[0, 1, 2].map((i) => seen_hole(own(i, true))).join('')}`;
 		bootDev();
 		for (let i = 0; i < 40 && sent.requests < 3; i++) await pass_seen(10, 10);
 		expect(sent.requests, 'each region asked once, in view').toBe(3);

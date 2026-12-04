@@ -156,13 +156,13 @@
 			"killed_by": "router-page-lost-not-handed-off"
 		},
 		{
-			"site": "packages/core/src/runtime/hole-fetch.ts > read_hole > not-ok:0",
+			"site": "packages/core/src/runtime/hole-fetch.ts > answer_of > not-ok:0",
 			"shape": "gen messy",
 			"how": "a hole whose server render throws answers a 500: the read refuses it, and the hole keeps its fallback",
 			"killed_by": "hole-error-answer-swapped-in"
 		},
 		{
-			"site": "packages/core/src/runtime/hole-fetch.ts > read_hole > throw:3",
+			"site": "packages/core/src/runtime/hole-fetch.ts > answer_of > throw:3",
 			"shape": "gen messy",
 			"how": "the refusal of that 500 (status N): fetch_failed retries, then the fallback stands",
 			"killed_by": "hole-error-answer-swapped-in"
@@ -228,7 +228,7 @@
 			"killed_by": "router-commit-failed-not-handed-off"
 		},
 		{
-			"site": "packages/core/src/runtime/hole-fetch.ts > read_hole > throw:2",
+			"site": "packages/core/src/runtime/hole-fetch.ts > answer_of > throw:2",
 			"point": "hole.answer-later",
 			"how": "the point itself, on the 429's own throw: the answer comes back later, and fetch_failed waits (the Retry-After, else the backoff) and asks again, never gives up as on a refusal. The sim fires it at most twice in a document (CAPPED_POINTS), so a hole on its fallback at rest is a broken retry. Proved aimed (--buggify-aim hole.answer-later, gens 191 and 10: baselines clean; a 429 read as a refusal dies on gen191:1 by fallback-stands)",
 			"killed_by": "hole-answer-later-treated-as-refused"
@@ -253,6 +253,90 @@
 		}
 	],
 	"covered": [
+		{
+			"site": "packages/core/src/runtime/frame-store.ts > reserve > throw:0",
+			"reason": "a batch part the server failed as a whole (a 5xx or 429 for the batch, #2371): its landed wait throws the part's error, so each joined binder hears its own fetch failing and retries by its policy",
+			"test": "packages/core/test/frame-store.test.ts",
+			"name": "fail() rejects the binders that joined a reservation with its error, and none fetches on its own (#2371)"
+		},
+		{
+			"site": "packages/core/src/runtime/frame-store.ts > fail > refused:0",
+			"reason": "a batch failure for a part whose frame already landed is refused: the binders keep the frame",
+			"test": "packages/core/test/frame-store.test.ts",
+			"name": "fail() is a no-op once the frame has landed: a joined binder gets the frame"
+		},
+		{
+			"site": "packages/core/src/runtime/hole-fetch.ts > answer_of > throw:5",
+			"reason": "an answer read for a region address on another origin (a head's early hole the page did not check): refused, whatever it holds",
+			"test": "packages/core/test/browser/hole-refused.test.ts",
+			"name": "an answer read for a region address on another origin is refused, whatever it holds"
+		},
+		{
+			"site": "packages/core/src/runtime/hole-retries.ts > HoleRetries > wait > stale:0",
+			"reason": "a wait on a page that ended settles at once (true: the hole asks under the next page's retries)",
+			"test": "packages/core/test/hole-retries.test.ts",
+			"name": "lets its waiting holes ask when the page ends, and a wait on an ended page settles at once"
+		},
+		{
+			"site": "packages/core/src/runtime/hole-retries.ts > HoleRetries > wait > abort:0",
+			"reason": "a hole that stopped waiting before it asked is let go at once, and the page makes no try for it",
+			"test": "packages/core/test/hole-retries.test.ts",
+			"name": "lets a hole that stopped waiting before it asked go at once, and makes no try for it"
+		},
+		{
+			"site": "packages/core/src/runtime/hole-retries.ts > HoleRetries > wait > error-event:0",
+			"reason": "a hole that stops waiting leaves the wait, so the page's try never goes to it",
+			"test": "packages/core/test/hole-retries.test.ts",
+			"name": "never gives the page's try to a hole that stopped waiting"
+		},
+		{
+			"site": "packages/core/src/runtime/hole-retries.ts > HoleRetries > answered > timer:0",
+			"reason": "the waiting holes that ride a batch are let go at one random moment once the page's try was answered",
+			"test": "packages/core/test/hole-retries.test.ts",
+			"name": "lets the waiting holes that ride a batch go at one moment once the page hears back, as one batch"
+		},
+		{
+			"site": "packages/core/src/runtime/hole-retries.ts > HoleRetries > answered > timer:1",
+			"reason": "the lone waiting holes are let go each at its own random moment once the page's try was answered",
+			"test": "packages/core/test/hole-retries.test.ts",
+			"name": "lets the waiting holes go at random moments within the spread once the page hears back"
+		},
+		{
+			"site": "packages/core/src/runtime/hole-retries.ts > HoleRetries > wait_for > timer:0",
+			"reason": "the page's next try waits its backoff after a failed one",
+			"test": "packages/core/test/hole-retries.test.ts",
+			"name": "waits the next backoff once the page's try failed, and gives every waiting hole up once the policy's tries are spent"
+		},
+		{
+			"site": "packages/core/src/runtime/hole-retries.ts > HoleRetries > try > timer:0",
+			"reason": "a try out longer than the server may take for one region counts as failed, so the wait never hangs",
+			"test": "packages/core/test/hole-retries.test.ts",
+			"name": "counts a try out longer than the server may take for one region as failed"
+		},
+		{
+			"site": "packages/core/src/runtime/region-endpoint-url.ts > exp_of > catch:0",
+			"reason": "an address that does not parse has no `exp` to be past: neither expired nor gone",
+			"test": "packages/core/test/shared-cache.test.ts",
+			"name": "an address that does not parse is neither expired nor gone"
+		},
+		{
+			"site": "packages/machine/src/policy.ts > make_policy > throw:4",
+			"reason": "`throw bad('budget.share', …)`: a share outside 0 to 1 is refused where it is written",
+			"test": "packages/machine/test/retry-budget.test.ts",
+			"name": "refuses numbers it cannot mean, where they are written"
+		},
+		{
+			"site": "packages/machine/src/policy.ts > make_policy > throw:5",
+			"reason": "`throw bad('budget.floor', …)`: a floor that is not a whole number of 0 or more is refused where it is written",
+			"test": "packages/machine/test/retry-budget.test.ts",
+			"name": "refuses numbers it cannot mean, where they are written"
+		},
+		{
+			"site": "packages/machine/src/policy.ts > make_policy > throw:6",
+			"reason": "`throw bad('budget.window', …)`: a window of 0 ms or less is refused where it is written",
+			"test": "packages/machine/test/retry-budget.test.ts",
+			"name": "refuses numbers it cannot mean, where they are written"
+		},
 		{
 			"site": "packages/core/src/runtime/live-program.ts > live_hydrate > throw:1",
 			"reason": "a live region whose first effect throws as it hydrates fails that hydrate: taken down, said once, the regionFailed hook told, and never live",
@@ -1304,13 +1388,13 @@
 			"name": "that nobody joins, left before its answer lands: cancelled in the network, nothing written, nothing unhandled"
 		},
 		{
-			"site": "packages/core/src/runtime/hole-fetch.ts > read_hole > throw:1",
+			"site": "packages/core/src/runtime/hole-fetch.ts > answer_of > throw:1",
 			"reason": "a capability the server refuses (403): the sim's holes are all signed by their own server; proved: the refusal skipped (a 403 retried as an error) turns the test red",
 			"test": "packages/core/test/browser/hole-refused.test.ts",
 			"name": "a hole whose endpoint answers 403 asks once, keeps its fallback, and says the server’s reason"
 		},
 		{
-			"site": "packages/core/src/runtime/hole-fetch.ts > read_hole > throw:4",
+			"site": "packages/core/src/runtime/hole-fetch.ts > answer_of > throw:4",
 			"reason": "a whole document answered in place of the region (a handle in front of ogygia's) the sim's apps do not have; proved: the refusal skipped turns the test red",
 			"test": "packages/core/test/browser/hole-refused.test.ts",
 			"name": "a hole whose endpoint answers a whole document asks once, keeps its fallback, and says what answered"
@@ -1340,7 +1424,7 @@
 			"name": "is not imported as written: refused with its code, nothing requested"
 		},
 		{
-			"site": "packages/core/src/runtime/hole-fetch.ts > read_hole > throw:0",
+			"site": "packages/core/src/runtime/hole-fetch.ts > answer_of > throw:0",
 			"reason": "a same-origin redirect of a hole (a handle in front of ogygia's) the sim's redirect fault does not make; proved: the refusal skipped turns the test red",
 			"test": "packages/core/test/browser/hole-cross-origin-redirect.test.ts",
 			"name": "a hole answer redirected on its own origin is refused the same way"
@@ -6562,6 +6646,12 @@
 	],
 	"impossible": [
 		{
+			"site": "packages/core/src/runtime/core.ts > OgygiaRegion > said_failed > catch:0",
+			"why": "it parses the endpoint the hole just fetched and a refusal's final URL. The hole fetched only an endpoint is_allowed_region_endpoint took, which parsed it against the page; a refusal's final URL is a Response's url, an absolute URL the browser wrote. Neither throws, so the message never goes without its id.",
+			"by": "packages/core/src/runtime/html-sink.ts",
+			"name": "is_allowed_region_endpoint"
+		},
+		{
 			"site": "packages/content/src/site/search.ts > split_sections > throw:0",
 			"why": "the section-starts rule's report. pair_headings walks the parsed headings with one cursor that only moves forward, so each collected heading pairs with a later parsed heading than the one before, and the starts always rise; the test holds that two collected headings with one text never pair with one parsed heading.",
 			"by": "packages/content/test/search-sections.test.ts",
@@ -6629,6 +6719,10 @@
 		}
 	],
 	"equivalent": [
+		{
+			"site": "packages/core/src/runtime/hole-fetch.ts > fetch_hole > .catch:0",
+			"why": "it cancels the body of a renewal the server refused as early (`renew-window`), of which only the status and the reason header were read. A cancel that fails leaves that body to the request's own end: the hole asks as it is either way."
+		},
 		{
 			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > .catch:0",
 			"why": "it cancels the pre-check's body, of which only the status and Location were read. A cancel that fails leaves that body to the request's own end (the call's scope aborts it when the call ends): the call answers the same either way."
@@ -6876,7 +6970,6 @@
 		"packages/core/src/runtime/core.ts > OgygiaRegion > absorbKeptProps > reject:0",
 		"packages/core/src/runtime/core.ts > OgygiaRegion > connect > refused:0",
 		"packages/core/src/runtime/core.ts > OgygiaRegion > prefetch_html > .catch:0",
-		"packages/core/src/runtime/core.ts > OgygiaRegion > fetch_failed > catch:0",
 		"packages/core/src/runtime/core.ts > OgygiaRegion > fetch_failed > refused:0",
 		"packages/core/src/runtime/core.ts > OgygiaRegion > hydrate > stale:0",
 		"packages/core/src/runtime/core.ts > apply_dev_head_region_css > .catch:0",
@@ -6893,7 +6986,6 @@
 		"packages/core/src/runtime/frame-store.ts > ensure > abort:0",
 		"packages/core/src/runtime/hole-facts.ts > parse_record > parse:0",
 		"packages/core/src/runtime/hole-fetch.ts > start_hole > fetch:0",
-		"packages/core/src/runtime/hole-fetch.ts > read_hole > throw:5",
 		"packages/core/src/runtime/html-sink.ts > is_allowed_region_endpoint > catch:0",
 		"packages/core/src/runtime/html-sink.ts > is_same_origin_response > catch:0",
 		"packages/core/src/runtime/hydrate-core.ts > region_prop_revivers > OgygiaRef > throw:0",
@@ -6916,7 +7008,6 @@
 		"packages/core/src/runtime/morph.ts > carry_shadows > catch:0",
 		"packages/core/src/runtime/nav-handle.ts > (module) > import:0",
 		"packages/core/src/runtime/nav-handle.ts > invalidate_all > stale:0",
-		"packages/core/src/runtime/region-endpoint-url.ts > capability_expired > catch:0",
 		"packages/core/src/runtime/region-endpoint-url.ts > deny_of > catch:0",
 		"packages/core/src/runtime/region-sheets.ts > sheet_of > error-event:0",
 		"packages/core/src/runtime/region-sheets.ts > note_code_sheets > catch:0",

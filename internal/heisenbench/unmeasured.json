@@ -1034,7 +1034,7 @@
 		},
 		{
 			"id": "packages/machine/src/policy.ts > Retries > tried",
-			"reason": "one clock read and one push per first try (a hole's first ask), constant work; proven in packages/machine/test/retry-budget.test.ts"
+			"reason": "one clock read, the tries older than the window dropped from the front, and one push per first try (a hole's first ask), amortized constant work; proven in packages/machine/test/retry-budget.test.ts"
 		},
 		{
 			"id": "packages/machine/src/policy.ts > Retries > retry",
@@ -1633,6 +1633,18 @@
 			"reason": "failure path only: a hole's try that failed and does not wait leaves the page's try (a set delete, a timer at most), constant work; proven in packages/core/test/hole-retries.test.ts and packages/core/test/sim/page-retries.test.ts"
 		},
 		{
+			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > left",
+			"reason": "a field read, then a no-op unless the hole holds the page's try: failure path only, a set delete and at most one timer, constant work; proven in packages/core/test/hole-retries.test.ts and packages/core/test/sim/page-retries.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #sends_nothing",
+			"reason": "browser only: once per hole that leaves the page or is armed off screen, unclicked or on an unmatched media query: one optional field read and a no-op unless a page try is out; proven in packages/core/test/browser/hole-retry-budget.test.ts"
+		},
+		{
+			"id": "packages/machine/src/policy.ts > Retries > #forget",
+			"reason": "failure path only, or once per first ask of a hole: drops the tries older than the window from the front, amortized constant work; proven in packages/machine/test/retry-budget.test.ts"
+		},
+		{
 			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > #wait_for",
 			"reason": "failure path only: one timer per page wait (a random draw, a backoff read, the largest wait a 429 asked for), linear in the holes waiting; proven in packages/core/test/hole-retries.test.ts and packages/core/test/sim/page-retries.test.ts"
 		},
@@ -1653,7 +1665,7 @@
 			"reason": "failure path only: keeps the waiting holes that do not go on this try (see HoleRetries > #try); proven in packages/core/test/hole-retries.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > #try > go:1~4f1d5a > map:0~f1777a",
+			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > #try > go:1~ea472f > map:0~f1777a",
 			"reason": "failure path only: the holes that go on the page's try, as a set (see HoleRetries > #try); proven in packages/core/test/hole-retries.test.ts"
 		},
 		{
@@ -1666,7 +1678,7 @@
 		},
 		{
 			"id": "packages/machine/src/policy.ts > Retries > answered",
-			"reason": "failure path only: a retry that got its answer gives its spend back (one array pop), constant work; proven in packages/machine/test/retry-budget.test.ts"
+			"reason": "failure path only: a retry that got its answer, or was never sent, gives its spend back (found and taken out of the window's few spends), linear in them; proven in packages/machine/test/retry-budget.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/frame-store.ts > fail",
@@ -10005,7 +10017,7 @@
 			"reason": "browser only, a region scheduled on an arm its build left out (HTML the compiler never saw) or on no trigger: never on a bench path, where every schedule is a keyword its arm holds; two attribute reads and one message, constant work; proven in packages/core/test/browser/schedules-missing.test.ts and wake-unknown-trigger.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #arm > on_trigger:2~f418cb > media",
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #arm > on_trigger:2~25b0e2 > media",
 			"reason": "browser only: a wake or a hole's fetch on a value no keyword holds goes to the media arm (one media query test, then one matchMedia), constant work; proven in packages/core/test/browser/hole-lifecycle.test.ts and wake-unknown-trigger.test.ts"
 		},
 		{

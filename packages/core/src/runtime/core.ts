@@ -1210,21 +1210,18 @@ class OgygiaRegion extends HTMLElement {
 		} else {
 			this.#hole.go('retrying', { attempts, denied, revalidate });
 			const retrying = this.#hole.visit();
-			if (shared) {
-				const later = err instanceof RegionAnswerLater ? err.wait_ms : null;
-				const asked =
-					later === null ? 0 : Math.min(later, backoffAfter(region_rate_limited, attempts));
-				const together = !revalidate && joins_batch(endpoint);
-				go = $await(
-					turn.wait(retrying.task((signal) => retries.wait(this, together, asked, signal)))
-				);
-				this.#said_failed(err, endpoint, attempts, !go, deny, other_build);
-			} else
-				$await(
-					turn.wait(
-						retrying.task(() => new Promise<void>((resolve) => retrying.later(resolve, next)))
-					)
-				);
+			go = $await(
+				turn.wait(
+					retrying.task((signal) => {
+						if (!shared) return new Promise<boolean>((go) => retrying.later(go, next, true));
+						const later = err instanceof RegionAnswerLater ? err.wait_ms : null;
+						const asked =
+							later === null ? 0 : Math.min(later, backoffAfter(region_rate_limited, attempts));
+						return retries.wait(this, !revalidate && joins_batch(endpoint), asked, signal);
+					})
+				)
+			);
+			if (shared) this.#said_failed(err, endpoint, attempts, !go, deny, other_build);
 		}
 		if (!go) return this.#gave_up(revalidate);
 		if (revalidate) return this.#fetch_html(turn, true);
