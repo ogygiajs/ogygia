@@ -246,7 +246,7 @@ function dead_click(name: string) {
 			stop();
 		}
 	};
-	return { el, server, entry, clicks, failed, done: () => unmount(other) };
+	return { el, server, entry, clicks, failed, done: () => void unmount(other) };
 }
 
 test('a click on the server markup a failed hydrate put back runs none of the failed component’s handlers', async () => {
