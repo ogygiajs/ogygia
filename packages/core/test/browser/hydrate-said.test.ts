@@ -155,10 +155,8 @@ test('an island with no server elements is no recovery', () => {
 	expect(region.hasAttribute('data-og-recovered')).toBe(false);
 });
 
-/** A component that reads a page value whose class never downloaded (#2403): every run throws the
- *  decode's `transportable_class_missing`, whose cause is the failed import of its module. */
-function missing_class(): { mod: Mod; runs: string[]; error: Error } {
-	const runs: string[] = [];
+/** The decode's `transportable_class_missing` for a class whose module's import failed (#2403). */
+function missing_class(): { error: Error } {
 	const error = new OgygiaError('transportable_class_missing', {
 		tag: 'src/lib/counter-object.svelte.ts#SharedCounter',
 		failure: 'load'
@@ -166,13 +164,7 @@ function missing_class(): { mod: Mod; runs: string[]; error: Error } {
 	error.cause = new TypeError(
 		'Failed to fetch dynamically imported module: https://app.test/_app/immutable/chunks/a.js'
 	);
-	const mod: Mod = {
-		default: (() => {
-			runs.push('run');
-			throw error;
-		}) as unknown as Component<Record<string, unknown>>
-	};
-	return { mod, runs, error };
+	return { error };
 }
 
 test('an island whose render reads a class that never downloaded fails its hydrate and keeps the server HTML as sent (#2403)', () => {
@@ -181,7 +173,14 @@ test('an island whose render reads a class that never downloaded fails its hydra
 	region.innerHTML = ssr;
 	document.body.append(region);
 	const server = region.querySelector('p')!;
-	const { mod, runs, error } = missing_class();
+	const { value, error } = given_up_value();
+	const runs: string[] = [];
+	const mod: Mod = {
+		default: (() => {
+			runs.push('run');
+			return value.count;
+		}) as unknown as Component<Record<string, unknown>>
+	};
 	expect(() => hydrate_island(region, '/reads-a-missing-class', mod, ssr, true)).toThrow(error);
 	expect(runs, 'no re-render: one would read the same missing class').toHaveLength(1);
 	expect(region.innerHTML).toBe(ssr);

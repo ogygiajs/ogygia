@@ -25,12 +25,8 @@
 			"reason": "once per document: one asset() per first-wake file; proven in packages/core/test/document-tail.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/hydrate-core.ts > hydrate_island > quietly:1~b80e25",
-			"reason": "only when a strict hydrate throws, never on the hydrate benches' path: keeps what the render threw, one push; proven in packages/core/test/browser/hydrate-said.test.ts (#2403)"
-		},
-		{
-			"id": "packages/core/src/runtime/hydrate-core.ts > needs_download",
-			"reason": "only when a strict hydrate throws: walks the error's cause chain, at most 8 links; proven in packages/core/test/browser/hydrate-said.test.ts (#2403)"
+			"id": "packages/core/src/class-downloads.ts > failed_value_reads",
+			"reason": "once per hydrate and once more when a strict hydrate throws: one read of the tab's download record, constant work; proven in packages/core/test/browser/hydrate-said.test.ts (#2437)"
 		},
 		{
 			"id": "packages/core/src/runtime/resolved-url.ts > ResolvedUrls > forget",
@@ -1505,8 +1501,8 @@
 			"reason": "browser only (#2296): the throw a failed value's every trap makes (an error: not cloneable), constant work; proven in packages/core/test/browser/class-download-seeds.test.ts"
 		},
 		{
-			"id": "packages/core/src/class-downloads.ts > fail_read > <anonymous>~f73c39",
-			"reason": "browser only (#2296): a failed value read: throws its decode's error, constant work; proven in packages/core/test/browser/class-download-seeds.test.ts"
+			"id": "packages/core/src/class-downloads.ts > fail_read > <anonymous>~4c24f9",
+			"reason": "browser only (#2296): a failed value read: counts it and throws its decode's error, constant work; proven in packages/core/test/browser/class-download-seeds.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/remote-seeds.ts > seed_query_responses",
