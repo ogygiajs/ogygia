@@ -185,7 +185,6 @@ class Lexer {
 	get contested(): boolean {
 		return this.#at.contested;
 	}
-	/** A comment the input ends inside: it is the page's text to the end, never a mark. */
 	get unclosed(): boolean {
 		return this.#at.unclosed;
 	}
