@@ -11,6 +11,7 @@ import { subscribe_realms } from '../_hooks.ts';
 import type {
 	RegionFailedEvent,
 	RegionHydratedEvent,
+	RegionMountEvent,
 	RegionUnmountEvent
 } from '../../src/contract/runtime-hooks.ts';
 import { bootDev } from '../../src/runtime/full.ts';
@@ -163,13 +164,14 @@ const count =
 		if (region !== undefined) heard(region)[region.visit - 1]!++;
 	};
 
-/** The rig's realm: it hears `regionFailed`, `regionHydrated` and `regionUnmount`, as an app's
- *  realm does. */
+/** The rig's realm: it hears `regionMount`, `regionFailed`, `regionHydrated` and `regionUnmount`,
+ *  as an app's realm does. */
 const REALMS = [
 	{
 		name: 'formal-rig',
 		client: {
 			hooks: {
+				regionMount: count((region) => region.mounted) as (e: RegionMountEvent) => void,
 				regionFailed: count((region) => region.told) as (e: RegionFailedEvent) => void,
 				regionHydrated: count((region) => region.hydrated) as (e: RegionHydratedEvent) => void,
 				regionUnmount: count((region) => region.unmounted) as (e: RegionUnmountEvent) => void
@@ -187,8 +189,9 @@ const REALMS = [
  *  times the `regionFailed` hook was told of each lifetime (once each time its wake fails).
  *  `hydrated` and `woke`: how many times `regionHydrated` was told, and `ogygia:hydrated` sent, of
  *  each lifetime (once as its wake goes awake); `marked`: the region carries `data-hydrated` (from
- *  the first lifetime that woke on). `unmounted`: how many times `regionUnmount` was told of each
- *  lifetime (once as a teardown lets its live island go). `markup`: what the region holds, the
+ *  the first lifetime that woke on). `mounted` and `unmounted`: how many times `regionMount` and
+ *  `regionUnmount` were told of each lifetime (a mount as its wake starts; its unmount once, as its
+ *  wake ends with no live island or its teardown ends it). `markup`: what the region holds, the
  *  design's `markup` ({@link markup_of}); a region not yet on the page holds nothing (`gone`). */
 type Seen = {
 	dom: string;
@@ -207,6 +210,7 @@ type Seen = {
 	hydrated: number[];
 	woke: number[];
 	marked: boolean;
+	mounted: number[];
 	unmounted: number[];
 	markup: string;
 };
@@ -241,6 +245,7 @@ class Region {
 	readonly told: number[];
 	readonly hydrated: number[];
 	readonly woke: number[];
+	readonly mounted: number[];
 	readonly unmounted: number[];
 	readonly walk: number;
 	readonly name: string;
@@ -257,6 +262,7 @@ class Region {
 		this.told = zeros();
 		this.hydrated = zeros();
 		this.woke = zeros();
+		this.mounted = zeros();
 		this.unmounted = zeros();
 		this.el.setAttribute('wake', 'interaction');
 		this.el.addEventListener('ogygia:hydrated', () => void this.woke[this.visit - 1]!++);
@@ -293,9 +299,24 @@ class Region {
 			hydrated: [...this.hydrated],
 			woke: [...this.woke],
 			marked: this.el.hasAttribute('data-hydrated'),
+			mounted: [...this.mounted],
 			unmounted: [...this.unmounted],
 			markup: markup_of(this.el, now?.live ?? false)
 		};
+	}
+
+	/** Where what the code told breaks the pairing rule (every `regionMount` gets exactly one
+	 *  `regionUnmount`), or null: per lifetime, one mount still owed while its wake is `waking` or
+	 *  `awake`, none otherwise. */
+	unpaired(): string | null {
+		const wake = region_now(this.el)?.wake ?? 'cold';
+		const open = wake === 'waking' || wake === 'awake';
+		for (let v = 0; v < this.mounted.length; v++) {
+			const owed = open && v === this.visit - 1 ? 1 : 0;
+			if (this.mounted[v]! - this.unmounted[v]! !== owed)
+				return `lifetime ${v + 1} was told regionMount ${this.mounted[v]} times and regionUnmount ${this.unmounted[v]} times, its wake ${wake}`;
+		}
+		return null;
 	}
 
 	connects(): void {
@@ -326,14 +347,16 @@ const call_of = (st: State) => st.call as Call;
  *  - `told`: the `regionFailed` hook, told once each time a lifetime's wake goes to `failed`.
  *  - `hydrated`: `regionHydrated` (and `ogygia:hydrated`), told once as a lifetime's wake goes
  *    from `waking` to `awake`; `marked`: `data-hydrated`, from the first such step on.
- *  - `unmounted`: `regionUnmount`, told once as a teardown ends a lifetime whose island is live;
- *    never for an island its own failure took down (`regionFailed` told of it, and its teardown
- *    finds no island). */
+ *  - `mounted`: `regionMount`, told as a lifetime's wake goes to `waking`.
+ *  - `unmounted`: `regionUnmount`, told once for each `regionMount`, as the wake it started is
+ *    over: it goes from `waking` or `awake` to anything but `awake` (it failed, a
+ *    later render took its island down, or a teardown ended the lifetime). */
 type Along = {
 	unmounts: number[];
 	told: number[];
 	hydrated: number[];
 	marked: boolean;
+	mounted: number[];
 	unmounted: number[];
 };
 function along(plan: Plan, path: number[], names: string[], visits: number) {
@@ -341,7 +364,14 @@ function along(plan: Plan, path: number[], names: string[], visits: number) {
 	const now = Object.fromEntries(
 		names.map((r) => [
 			r,
-			{ unmounts: zeros(), told: zeros(), hydrated: zeros(), marked: false, unmounted: zeros() }
+			{
+				unmounts: zeros(),
+				told: zeros(),
+				hydrated: zeros(),
+				marked: false,
+				mounted: zeros(),
+				unmounted: zeros()
+			}
 		])
 	) as Record<string, Along>;
 	const gone = new Set<string>();
@@ -381,12 +411,11 @@ function along(plan: Plan, path: number[], names: string[], visits: number) {
 					at.hydrated[(field(b, 'visit', r) as number) - 1]!++;
 					at.marked = true;
 				}
-				if (
-					field(a, 'app', r) === true &&
-					field(a, 'life', r) !== 'detached' &&
-					field(b, 'life', r) === 'detached'
-				)
-					at.unmounted[app_of]!++;
+				const started = (st: State) => ['waking', 'awake'].includes(field(st, 'wake', r) as string);
+				if (field(a, 'wake', r) !== 'waking' && field(b, 'wake', r) === 'waking')
+					at.mounted[(field(b, 'visit', r) as number) - 1]!++;
+				if (started(a) && field(b, 'wake', r) !== 'awake' && field(b, 'wake', r) !== 'waking')
+					at.unmounted[(field(a, 'visit', r) as number) - 1]!++;
 			}
 		}
 		return Object.fromEntries(
@@ -399,6 +428,7 @@ function along(plan: Plan, path: number[], names: string[], visits: number) {
 						told: [...at.told],
 						hydrated: [...at.hydrated],
 						marked: at.marked,
+						mounted: [...at.mounted],
 						unmounted: [...at.unmounted]
 					}
 				];
@@ -428,6 +458,7 @@ function wanted(s: State, at: Along, r: string, settled: boolean): Seen {
 		hydrated: at.hydrated,
 		woke: at.hydrated,
 		marked: at.marked,
+		mounted: at.mounted,
 		unmounted: at.unmounted,
 		markup: (field(s, 'visit', r) as number) > 0 ? (field(s, 'markup', r) as string) : 'gone'
 	};
@@ -553,6 +584,8 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 	});
 	const differs = (i: number, label: string, settled: boolean): string | null => {
 		for (const [r, region] of regions) {
+			const unpaired = region.unpaired();
+			if (unpaired !== null) return `${label}: ${r} breaks the pairing rule: ${unpaired}`;
 			const at = derived[i]![r]!;
 			const got = region.seen(settled);
 			const want = wanted(S(i), at, r, settled);

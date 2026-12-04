@@ -238,13 +238,16 @@ state graph, and after each step compares what the code shows with the design's 
   when it has `region_rerender_failed` naming it, each counted per lifetime and by code, so one said
   twice, or said with the other code, is seen. The rig's realm hears the hooks, held to these
   rules (from the plugin docs' table of hooks, `18-core/01-plugins`), per lifetime:
+  `regionMount` ("a region's component started") once as its wake goes to `waking`;
   `regionFailed` ("a region failed to hydrate") once each time its wake goes to `failed`;
   `regionHydrated` ("a region hydrated") once as its wake goes from `waking` to `awake`, and so is
   the `ogygia:hydrated` event the region sends then, and the region carries `data-hydrated` from
   the first such step on, never for a wake that fails; `regionUnmount` ("a region's component left
-  the page") once as a teardown ends a lifetime whose island is live, and never for an island its
-  own failure took down (a failed first effect or a failed later render: `regionFailed` tells that
-  one, and its teardown finds no island). A throw of the island's effects or of a
+  the page") exactly once for each `regionMount`, as the wake it started is over: its wake goes from `waking` or `awake` to anything but `awake` (a failed wake or a failed later
+  render, right after `regionFailed`; a teardown of a lifetime that wakes or is awake). Beside the
+  design, the rig holds the code's own counts to that pairing at every check: per lifetime, one
+  `regionMount` still owed while its wake is `waking` or `awake`, none otherwise, so an unmount
+  dropped or told twice is seen where it happens. A throw of the island's effects or of a
   later render lets its island go at once (its boundary takes the markup away: the probe's teardown
   counts it then, and nothing more when the island is taken down). What the region holds is
   compared at every check with the design's `markup`: `server` is the server
@@ -414,8 +417,8 @@ fails on main, run and noted, in its own commit, then the fix. If the fix is lar
   throw there is taken by the region's boundary, said as `region_rerender_failed`, and the island is
   taken down, its wake failed (#2376). A lifetime that failed before its island went live shows
   the server's markup (`FailedKeepsMarkup`). The hooks and events a woken or departed region tells
-  (`regionHydrated`, `ogygia:hydrated`, `data-hydrated`, `regionUnmount`) are steps of the design
-  the rig counts per lifetime (above), not variables of it: counters per lifetime nearly doubled
+  (`regionMount`, `regionHydrated`, `ogygia:hydrated`, `data-hydrated`, `regionUnmount`) are
+  steps of the design the rig counts per lifetime (above), not variables of it: counters per lifetime nearly doubled
   its states (201159 to 363538) and its run (29 s to 68 s), so they have no property or planted
   bug of their own; the rig is held to them by code plants (the PR lists them). It does not say
   yet: `offline` and `retrying` (a download
