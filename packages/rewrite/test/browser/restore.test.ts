@@ -1272,3 +1272,21 @@ test.each(['<!--og-c 0.1 t "zz"-->', '<!--og-c 0.0 c-->'])(
 		expect(host.shadowRoot!.innerHTML).toBe(`<b>server</b><i>${comment}</i><slot></slot>`);
 	}
 );
+
+test('a page’s own comment that reads like a mark, in a planned host inside the page’s own declarative shadow root, comes back as the page wrote it (#2484)', async () => {
+	const s = await transformMarkup(
+		doc(
+			island(
+				'<div class="wrap"><template shadowrootmode="open"><demo-card class="own"><p>a</p><!--og-c 0.1 t "zz"--></demo-card></template></div>'
+			)
+		),
+		fake_scoped,
+		{ kind: 'document' }
+	);
+	const body = s.html.slice(s.html.indexOf('<body>') + 6, s.html.lastIndexOf('</body>'));
+	document.head.insertAdjacentHTML('beforeend', SHEET);
+	document.body.setHTMLUnsafe(body);
+	expect(restore(document)).toBe(1);
+	const card = document.querySelector('.wrap')!.shadowRoot!.querySelector('demo-card')!;
+	expect(card.innerHTML).toBe(serialized('<p>a</p><!--og-c 0.1 t "zz"-->'));
+});
