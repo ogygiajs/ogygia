@@ -365,7 +365,7 @@ describe('element rewrites: the restore', () => {
 		const none = await flat.chunk(
 			island('<div><template><demo-card>b</demo-card></template></div>')
 		);
-		expect(none.html.endsWith(restore_call(0))).toBe(true);
+		expect(none.html).not.toContain('__og_restore(');
 	});
 
 	it('a host in a template the browser keeps inert, a plain one, one with a mode it does not know, a second on one host or one on a host that takes no shadow root, renders with no marks, and the page calls no restore for it (#2529)', async () => {
@@ -519,12 +519,15 @@ describe('element rewrites: the restore', () => {
 		expect(meta).toBeGreaterThan(out.html.indexOf('</ogygia-region>'));
 	});
 
-	it('with the head closed, the first-load meta for an element in a template goes right after the template closes, where the document has it', async () => {
+	it('with the head closed, the first-load meta for an element in a declarative shadow root goes right after its template closes, where the document has it', async () => {
 		const { chunk } = chunked([scoped()]);
 		await chunk(doc('').replace('</body></html>', ''), { done: false });
-		const out = await chunk('<template><demo-card>a</demo-card></template><p>p</p>', {
-			done: false
-		});
+		const out = await chunk(
+			'<div><template shadowrootmode="open"><demo-card>a</demo-card></template><p>p</p></div>',
+			{
+				done: false
+			}
+		);
 		const closed = out.html.indexOf('</template>') + '</template>'.length;
 		expect(out.html.slice(closed).startsWith('<meta name="ogygia-first-load">')).toBe(true);
 	});
@@ -767,6 +770,7 @@ describe('element rewrites: failures cost only the element', () => {
 			form: false,
 			shadow: false,
 			template: false,
+			inert: false,
 			failed: null
 		};
 		const outside = new Outside({ outside: '<meta name="w">' } as never, {

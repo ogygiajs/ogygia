@@ -331,9 +331,13 @@ interface Frame {
 	introduced: boolean;
 	/** settle: a stand-in's real tag */
 	as?: string;
-	/** mark: inside a template's content, which no restore reads */
+	/** mark: inside a template's content or a declarative shadow root, which a restore's walk of the
+	 *  light DOM never enters */
 	tpl?: boolean;
+	/** settle: inside a plain template's content, which no restore reaches */
 	hidden?: boolean;
+	/** a declarative shadow root attached to it */
+	rooted?: boolean;
 	/** the region kind this element opened (an `<ogygia-region>`) */
 	region?: 'island' | 'lake' | 'hole';
 }
@@ -378,6 +382,80 @@ export function custom_name(name: string): boolean {
 	return is_custom(name, false);
 }
 
+/** What a start tag opens, to the browser: no template (`TEMPLATE_NONE`), a plain template whose
+ *  content stays inert, where no restore reaches (`TEMPLATE_PLAIN`), or a declarative shadow root on
+ *  the element it opens in (`TEMPLATE_ROOT`). */
+export const TEMPLATE_NONE = 0;
+export const TEMPLATE_PLAIN = 1;
+export const TEMPLATE_ROOT = 2;
+
+// @why only these and a valid custom element name take a shadow root (test: test/rewrite.test.ts › a host in a template the browser keeps inert, a plain one, one with a mode it does not know, a second on one host or one on a host that takes no shadow root, renders with no marks, and the page calls no restore for it (#2529))
+const SHADOW_HOSTS: ReadonlySet<string> = new Set([
+	'article',
+	'aside',
+	'blockquote',
+	'body',
+	'div',
+	'footer',
+	'h1',
+	'h2',
+	'h3',
+	'h4',
+	'h5',
+	'h6',
+	'header',
+	'main',
+	'nav',
+	'p',
+	'section',
+	'span'
+]);
+const NOT_CUSTOM: ReadonlySet<string> = new Set([
+	'annotation-xml',
+	'color-profile',
+	'font-face',
+	'font-face-src',
+	'font-face-uri',
+	'font-face-format',
+	'font-face-name',
+	'missing-glyph'
+]);
+
+/**
+ * What the start tag `name` (in `space`, its attributes from `name_end`) opens, as the browser reads
+ * it: a `<template>` is a declarative shadow root only with a mode of open or closed, on an element
+ * that takes one (`host`: the element it opens in, `undefined` when that is outside the markup read),
+ * and only the first on it (`rooted`: one already attached there). Every other template is plain.
+ */
+export function template_kind(
+	name: string,
+	space: Space,
+	html: string,
+	name_end: number,
+	host: string | undefined,
+	rooted: boolean
+): number {
+	if (name !== 'template' || space !== false) return TEMPLATE_NONE;
+	if (rooted) return TEMPLATE_PLAIN;
+	if (
+		host !== undefined &&
+		!SHADOW_HOSTS.has(host) &&
+		(host.indexOf('-') === -1 || !is_alpha(host.charCodeAt(0)) || NOT_CUSTOM.has(host))
+	)
+		return TEMPLATE_PLAIN;
+	let mode = '';
+	visit_attrs(html, name_end, (ns, ne, vs, ve) => {
+		if (ne - ns !== 14 || ascii_lower(html.slice(ns, ne)) !== 'shadowrootmode') return false;
+		mode = ascii_lower(decode(html.slice(vs, ve)));
+		return true;
+	});
+	return mode === 'open' || mode === 'closed' ? TEMPLATE_ROOT : TEMPLATE_PLAIN;
+}
+
+function parent_name(open: OpenElements): string | undefined {
+	return open.cut > 0 ? open.name_at(open.cut - 1) : undefined;
+}
+
 /** Text the serializer could change: whitespace-only, or with leading / trailing whitespace. */
 function trimmable(s: string): boolean {
 	if (!s.length) return false;
@@ -401,6 +479,8 @@ export type TransformKind = 'document' | 'region';
 
 interface HostRecord {
 	planned: boolean;
+	/** in content the browser keeps inert, a plain template's: no page load or answer restores it */
+	inert: boolean;
 	/** inside Svelte-owned markup (its children are hydrated): the dev check compares these */
 	owned: boolean;
 	attrs: Record<string, string>;
@@ -452,6 +532,7 @@ function plan_hosts(html: string, o: MarkOptions): Plans {
 	const kind: TransformKind = o.doc ? 'document' : 'region';
 	const csr = o.csr;
 	const planned: boolean[] = [];
+	const inert: boolean[] = [];
 	const names: string[] = [];
 	const unsure = new Map<number, string>();
 	const doubt = (k: number, why: string): void => {
@@ -467,13 +548,15 @@ function plan_hosts(html: string, o: MarkOptions): Plans {
 		under: number;
 		done: boolean;
 		hidden: boolean;
+		rooted: boolean;
 	}[] = context.map((name) => ({
 		host: -1,
 		owned: o.owned,
 		name,
 		under: -1,
 		done: false,
-		hidden: false
+		hidden: o.inert ?? false,
+		rooted: false
 	}));
 	const lose = (frames: typeof stack, from: number, end: boolean, own: boolean): void => {
 		for (let j = from; j < frames.length; j++) {
@@ -521,16 +604,22 @@ function plan_hosts(html: string, o: MarkOptions): Plans {
 				owned = region === 'island';
 				swapped = region === 'hole';
 			}
+			const t = template_kind(
+				name,
+				foreign,
+				html,
+				tok.name_end,
+				parent?.name,
+				parent?.rooted ?? false
+			);
+			if (t === TEMPLATE_ROOT && parent) parent.rooted = true;
 			// @why a plain template's content is inert, so no restore reads it (test: restore.test.ts › a host inside a plain template’s content is never planned and keeps no marks, the host around the template is restored (#2529))
-			const hidden =
-				(parent?.hidden ?? false) ||
-				(name === 'template' &&
-					!foreign &&
-					!parse_attrs(html, tok.name_end).some((a) => a.name === 'shadowrootmode'));
+			const hidden = (parent ? parent.hidden : (o.inert ?? false)) || t === TEMPLATE_PLAIN;
 			let host = -1;
 			if (in_body && is_custom(name, foreign)) {
 				host = planned.length;
 				planned.push(!hidden && (o.all || owned));
+				inert.push(hidden);
 				names.push(name);
 				if (doubting)
 					doubt(host, `the browser may build it apart from its markup: ${open.doubt_why}`);
@@ -539,7 +628,7 @@ function plan_hosts(html: string, o: MarkOptions): Plans {
 			if (!hidden && (owned || swapped) && !(parent ? parent.owned : o.owned))
 				for (const f of stack) if (f.host !== -1) planned[f.host] = true;
 			const under = parent && parent.host !== -1 && in_body ? parent.host : -1;
-			if (open.pushed) stack.push({ host, owned, name, under, done: false, hidden });
+			if (open.pushed) stack.push({ host, owned, name, under, done: false, hidden, rooted: false });
 		} else if (tok.t === 'end') {
 			const k = open.cut;
 			const own = k < stack.length && stack[k].name === tok.name;
@@ -561,11 +650,12 @@ function plan_hosts(html: string, o: MarkOptions): Plans {
 		if (planned[k]) lost.push({ name: names[k], why });
 		planned[k] = false;
 	}
-	return { planned, lost };
+	return { planned, inert, lost };
 }
 
 interface Plans {
 	planned: boolean[];
+	inert: boolean[];
 	lost: LostPlan[];
 }
 
@@ -623,6 +713,8 @@ export interface MarkOptions {
 	/** the open elements the markup sits in, outermost first, and whether a form is open there */
 	context?: readonly string[];
 	form?: boolean;
+	/** the markup sits in content the browser keeps inert, a plain template's: no host in it is planned */
+	inert?: boolean;
 }
 
 /** {@link mark} with the reading spelled out: for one element cut out of a page, where the page
@@ -633,7 +725,7 @@ export function mark_with(
 ): { html: string; record: MarkRecord } | null {
 	const kind: TransformKind = o.doc ? 'document' : 'region';
 	const csr = o.csr;
-	const { planned, lost } = plan_hosts(html, o);
+	const { planned, inert, lost } = plan_hosts(html, o);
 	if (!planned.length) return null;
 	const out: string[] = [];
 	let pos = 0;
@@ -646,7 +738,7 @@ export function mark_with(
 		owned: o.owned,
 		under: -1,
 		introduced: false,
-		tpl: false
+		tpl: o.inert ?? false
 	}));
 	let in_body = kind !== 'document';
 	let last_was_pre_start = false;
@@ -691,8 +783,16 @@ export function mark_with(
 			// shadow template is not a child once parsed: it becomes the host's shadow root)
 			const s_mark = escapes && in_body ? ' og-s' : '';
 			let c_mark = '';
-			const shadow_tpl = name === 'template' && attrs.some((a) => a.name === 'shadowrootmode');
-			if (child_of_host && !shadow_tpl) {
+			const t = template_kind(
+				name,
+				foreign,
+				html,
+				tok.name_end,
+				parent_name(open),
+				parent?.rooted ?? false
+			);
+			if (t === TEMPLATE_ROOT && parent) parent.rooted = true;
+			if (child_of_host && t !== TEMPLATE_ROOT) {
 				const i = parent.next++;
 				c_mark = ` og-c="${parent.host}.${i}"`;
 				if (planned[parent.host])
@@ -707,6 +807,7 @@ export function mark_with(
 				// nothing about it is recorded, no maps made)
 				hosts.set(host, {
 					planned: is_planned,
+					inert: inert[host] ?? false,
 					owned,
 					attrs: is_planned ? attr_map(attrs) : NO_RECORD,
 					children: is_planned ? new Map() : NO_CHILDREN,
@@ -729,7 +830,7 @@ export function mark_with(
 					// the text marks: inside a planned host's children, the nearest planned host
 					under: host !== -1 && planned[host] ? host : under_now(),
 					introduced: false,
-					tpl: name === 'template' || (parent?.tpl ?? false)
+					tpl: t !== TEMPLATE_NONE || (parent ? (parent.tpl ?? false) : (o.inert ?? false))
 				});
 			}
 			last_was_pre_start = name === 'pre' || name === 'listing';
@@ -1164,12 +1265,10 @@ export function settle(
 				const trigger = close !== -1 ? stack[close] : undefined;
 				if (introduced || trigger?.introduced) stand_in = true;
 			}
-			const hidden =
-				(parent?.hidden ?? false) ||
-				(name === 'template' && !has_attr(parse_attrs(html, tok.name_end), 'shadowrootmode'));
 			const self = tok.self;
-			if (stand_in) elements.start('og-as', self, false, 0, name);
-			else elements.start(name, self, false, html_attrs(html, name, tok.name_end));
+			const space = stand_in
+				? elements.start('og-as', self, false, 0, name)
+				: elements.start(name, self, false, html_attrs(html, name, tok.name_end));
 			if (elements.ignored) {
 				if (og_c) {
 					out.push(html.slice(pos, tok.start), rewrite_start(html, tok, attrs, OG_C, ''));
@@ -1178,6 +1277,17 @@ export function settle(
 				continue;
 			}
 			drop_to(stack, elements.cut);
+			const up = stack[stack.length - 1];
+			const t = template_kind(
+				name,
+				space,
+				html,
+				tok.name_end,
+				parent_name(elements),
+				up?.rooted ?? false
+			);
+			if (t === TEMPLATE_ROOT && up) up.rooted = true;
+			const hidden = (up?.hidden ?? false) || t === TEMPLATE_PLAIN;
 			// the rewrite (a tag without ogygia's marks has nothing to remove: no Set made for it)
 			const remove = has_og ? new Set<string>() : NO_REMOVE;
 			if (og_s) remove.add('og-s');

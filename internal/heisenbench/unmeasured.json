@@ -625,10 +625,6 @@
 			"reason": "one null per target of a batch cancelled while its elements were retried, constant work per target; rewrite.test.ts's cancelled-request tests run it (the request's signal: not replayable)"
 		},
 		{
-			"id": "packages/rewrite/src/reversible.ts > mark_with > some:0~5343d7",
-			"reason": "one attribute-name test per attribute of a template's start tag (is it a declarative shadow root), constant work each; reversible.test.ts runs it"
-		},
-		{
 			"id": "packages/rewrite/src/scan.ts > NONE > test",
 			"reason": "the matcher that matches nothing, for chunks read only to keep the scan's state: answers false, constant work; rewrite.test.ts's 'matches only in the last chunk' path runs it"
 		},

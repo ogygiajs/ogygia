@@ -1,5 +1,12 @@
-import { MarkupCursor, OpenElements, visit_attrs } from '@ogygia/core/internal/instruments';
-import { ascii_lower, custom_name, near, region_at } from './reversible.ts';
+import { MarkupCursor, OpenElements } from '@ogygia/core/internal/instruments';
+import {
+	ascii_lower,
+	custom_name,
+	near,
+	region_at,
+	TEMPLATE_ROOT,
+	template_kind
+} from './reversible.ts';
 
 /** Which element names a rewrite takes: a tag prefix, a list of tags, or a test on the name. */
 export type MatchSpec = string | readonly string[] | ((name: string) => boolean);
@@ -63,9 +70,10 @@ export interface ScanState {
 	linked: number;
 	/** per open region, outermost first, whether it is an island */
 	islands: boolean[];
-	/** how many open elements are templates, declarative shadow roots */
+	/** how many open elements are templates, declarative shadow roots, plain templates */
 	templates: number;
 	shadows: number;
+	inert: number;
 	/** a matched element still open at the end of the last chunk, the height of the open elements
 	 *  with it, and why its match test threw, if it did */
 	open: {
@@ -84,6 +92,8 @@ const K_REGION = 1;
 const K_ISLAND = 2;
 const K_TEMPLATE = 4;
 const K_SHADOW = 8;
+const K_PLAIN = 16;
+const K_ROOTED = 32;
 
 export function scan_state(
 	region: boolean,
@@ -102,6 +112,7 @@ export function scan_state(
 		islands: [],
 		templates: 0,
 		shadows: 0,
+		inert: 0,
 		open: null,
 		pending: [],
 		carry: ''
@@ -117,6 +128,7 @@ function keep(state: ScanState, k: number): void {
 		if ((kind & K_REGION) !== 0) state.islands.pop();
 		if ((kind & K_TEMPLATE) !== 0) state.templates--;
 		if ((kind & K_SHADOW) !== 0) state.shadows--;
+		if ((kind & K_PLAIN) !== 0) state.inert--;
 	}
 }
 
@@ -125,6 +137,7 @@ function opened(state: ScanState, kind: number): void {
 	if ((kind & K_REGION) !== 0) state.islands.push((kind & K_ISLAND) !== 0);
 	if ((kind & K_TEMPLATE) !== 0) state.templates++;
 	if ((kind & K_SHADOW) !== 0) state.shadows++;
+	if ((kind & K_PLAIN) !== 0) state.inert++;
 }
 
 /**
@@ -175,14 +188,6 @@ function island_around(state: ScanState, csr: boolean): boolean {
 	return islands.length === 0 ? csr : islands[islands.length - 1];
 }
 
-function shadow_root(html: string, ne: number): boolean {
-	let yes = false;
-	visit_attrs(html, ne, (ns, e) => {
-		if (e - ns === 14 && html.slice(ns, e).toLowerCase() === 'shadowrootmode') yes = true;
-	});
-	return yes;
-}
-
 const NONE: Matcher = { test: () => false, needles: [] };
 
 /** Elements whose children are text to the parser: a mark inside one is never a tag. */
@@ -214,6 +219,8 @@ export interface Span {
 	shadow: boolean;
 	/** it sits in a `<template>`, by the same count the chunk's free points read */
 	template: boolean;
+	/** it sits in a plain template's content, which the browser keeps inert: no restore reaches it */
+	inert: boolean;
 	/** why the match test threw on its name: it is not rendered, and fails with this reason */
 	failed: string | null;
 }
@@ -305,6 +312,7 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 	let form = false;
 	let shadow = false;
 	let template = false;
+	let inert = false;
 	const frees: number[] = [];
 	const refused: Refused[] = [];
 	const elements = state.elements;
@@ -348,6 +356,7 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 					form,
 					shadow,
 					template,
+					inert,
 					failed: own
 						? open.failed
 						: (open.failed ?? `the <${open.name}> has no end tag of its own`)
@@ -373,8 +382,16 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 		if (at.space === false) {
 			if (RAW_TEXT.has(name)) carry_from = raw_from = at.start;
 			if (open === null) {
-				if (name === 'template') kind = K_TEMPLATE | (shadow_root(html, at.ne) ? K_SHADOW : 0);
-				else if (name === 'body') state.in_body = true;
+				if (name === 'template') {
+					const cut = elements.cut;
+					const rooted = cut > 0 && (state.kinds[cut - 1] & K_ROOTED) !== 0;
+					const host = cut > 0 ? elements.name_at(cut - 1) : undefined;
+					const t = template_kind(name, false, html, at.ne, host, rooted);
+					if (t === TEMPLATE_ROOT) {
+						if (cut > 0) state.kinds[cut - 1] |= K_ROOTED;
+						kind = K_TEMPLATE | K_SHADOW;
+					} else kind = K_TEMPLATE | K_PLAIN;
+				} else if (name === 'body') state.in_body = true;
 				else if (name === 'ogygia-region')
 					kind = K_REGION | (region_at(html, at.ne) === 'island' ? K_ISLAND : 0);
 				const taken = state.in_body && custom_name(name) ? test_name(m, name) : false;
@@ -391,6 +408,7 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 					form = elements.form;
 					shadow = state.shadows > 0;
 					template = state.templates > 0;
+					inert = state.inert > 0;
 				}
 			}
 		}
