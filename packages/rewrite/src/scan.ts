@@ -1,4 +1,10 @@
-import { MarkupCursor, OpenElements, visit_attrs } from '@ogygia/core/internal/instruments';
+import {
+	MarkupCursor,
+	OpenElements,
+	SCRIPT_RUN,
+	ScriptCut,
+	visit_attrs
+} from '@ogygia/core/internal/instruments';
 import { ascii_lower, custom_name, near, region_at } from './reversible.ts';
 
 /** Which element names a rewrite takes: a tag prefix, a list of tags, or a test on the name. */
@@ -57,8 +63,13 @@ export interface ScanState {
 	/** per open element, what it is to the scan (`K_*`: a region, an island, a template, a
 	 *  declarative shadow root) */
 	kinds: number[];
-	/** how many open elements are regions, templates, declarative shadow roots */
-	regions: number;
+	/** per open element, the context that ends with it, built only up to where a span asked */
+	contexts: Context[];
+	/** how many of `contexts`, from the outermost, still hold the open elements */
+	linked: number;
+	/** per open region, outermost first, whether it is an island */
+	islands: boolean[];
+	/** how many open elements are templates, declarative shadow roots */
 	templates: number;
 	shadows: number;
 	/** a matched element still open at the end of the last chunk, the height of the open elements
@@ -82,17 +93,19 @@ const K_SHADOW = 8;
 
 export function scan_state(
 	region: boolean,
-	context: readonly string[] = NO_CONTEXT,
+	context: Context = Context.NONE,
 	form = false
 ): ScanState {
 	return {
 		in_body: region,
-		elements: new OpenElements(context, form),
+		elements: new OpenElements(context.names(), form),
 		contested_at: '',
 		doubt_at: '',
 		doubts: 0,
-		kinds: context.map(() => 0),
-		regions: 0,
+		kinds: Array.from({ length: context.depth }, () => 0),
+		contexts: context.chain(),
+		linked: context.depth,
+		islands: [],
 		templates: 0,
 		shadows: 0,
 		open: null,
@@ -103,10 +116,11 @@ export function scan_state(
 
 function keep(state: ScanState, k: number): void {
 	const kinds = state.kinds;
+	if (state.linked > k) state.linked = k;
 	while (kinds.length > k) {
 		const kind = kinds.pop()!;
 		if (kind === 0) continue;
-		if ((kind & K_REGION) !== 0) state.regions--;
+		if ((kind & K_REGION) !== 0) state.islands.pop();
 		if ((kind & K_TEMPLATE) !== 0) state.templates--;
 		if ((kind & K_SHADOW) !== 0) state.shadows--;
 	}
@@ -114,16 +128,66 @@ function keep(state: ScanState, k: number): void {
 
 function opened(state: ScanState, kind: number): void {
 	state.kinds.push(kind);
-	if ((kind & K_REGION) !== 0) state.regions++;
+	if ((kind & K_REGION) !== 0) state.islands.push((kind & K_ISLAND) !== 0);
 	if ((kind & K_TEMPLATE) !== 0) state.templates++;
 	if ((kind & K_SHADOW) !== 0) state.shadows++;
 }
 
+/**
+ * The open elements around a point, outermost first, as a chain: each links to the context around
+ * it, so a span keeps its context at no cost, and only a reader that needs the list builds it.
+ */
+export class Context {
+	static readonly NONE: Context = new Context('', null);
+	readonly name: string;
+	readonly up: Context | null;
+	readonly depth: number;
+	constructor(name: string, up: Context | null) {
+		this.name = name;
+		this.up = up;
+		this.depth = up === null ? 0 : up.depth + 1;
+	}
+
+	/** The open elements' names, outermost first. */
+	names(): string[] {
+		const out: string[] = Array.from({ length: this.depth });
+		if (this.up === null) return out;
+		out[this.depth - 1] = this.name;
+		for (let c = this.up; c.up !== null; c = c.up) out[c.depth - 1] = c.name;
+		return out;
+	}
+
+	/** Each open element's context, outermost first. */
+	chain(): Context[] {
+		const out: Context[] = Array.from({ length: this.depth });
+		if (this.up === null) return out;
+		out[this.depth - 1] = this;
+		for (let c = this.up; c.up !== null; c = c.up) out[c.depth - 1] = c;
+		return out;
+	}
+}
+
+function context_at(state: ScanState, n: number): Context {
+	const contexts = state.contexts;
+	const elements = state.elements;
+	for (let i = state.linked; i < n; i++)
+		contexts[i] = new Context(
+			elements.name_at(i),
+			around(elements, i, i === 0 ? Context.NONE : contexts[i - 1])
+		);
+	if (state.linked < n) state.linked = n;
+	return around(elements, n, n === 0 ? Context.NONE : contexts[n - 1]);
+}
+
+function around(elements: OpenElements, i: number, up: Context): Context {
+	let c = up;
+	for (const name of elements.reopened(i)) c = new Context(name, c);
+	return c;
+}
+
 function island_around(state: ScanState, csr: boolean): boolean {
-	const kinds = state.kinds;
-	for (let j = kinds.length - 1; j >= 0; j--)
-		if ((kinds[j] & K_REGION) !== 0) return (kinds[j] & K_ISLAND) !== 0;
-	return csr;
+	const islands = state.islands;
+	return islands.length === 0 ? csr : islands[islands.length - 1];
 }
 
 function shadow_root(html: string, ne: number): boolean {
@@ -158,7 +222,7 @@ export interface Span {
 	name: string;
 	owned: boolean;
 	/** the page's open elements around it, outermost first */
-	context: readonly string[];
+	context: Context;
 	/** the page keeps a form it saw (see `OpenElements.form`) */
 	form: boolean;
 	/** it sits in a declarative shadow root the page opened */
@@ -197,7 +261,6 @@ export interface Refused {
 }
 
 const NOTHING: Scanned = { spans: [], split: null, safe: false, frees: [], refused: [] };
-const NO_CONTEXT: readonly string[] = [];
 
 /** May this chunk hold a match? A few native searches: a chunk that answers no is not read until a
  *  later chunk has one (what it opened or closed then decides that chunk's reading). */
@@ -253,14 +316,15 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 	let carry_from = -1;
 	let comment = false;
 	let raw_from = -1;
-	let context: readonly string[] = [];
+	let raw_body = -1;
+	let raw_name = '';
+	let context = Context.NONE;
 	let form = false;
 	let shadow = false;
 	let template = false;
 	const frees: number[] = [];
 	const refused: Refused[] = [];
 	const elements = state.elements;
-	let shared: readonly string[] = NO_CONTEXT;
 	for (const at = new MarkupCursor(html, elements); at.next();) {
 		if (elements.doubts !== state.doubts && at.kind !== 0) {
 			state.doubts = elements.doubts;
@@ -277,7 +341,8 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 		const templates = state.templates;
 		keep(state, elements.cut);
 		if (templates > 0 && state.templates === 0) frees.push(at.end - offset);
-		if (elements.cut < shared.length) shared = NO_CONTEXT;
+		if (at.kind === 2 && elements.taken_out !== -1 && state.linked > elements.taken_out)
+			state.linked = elements.taken_out;
 		if (open !== null && elements.cut < open.height) {
 			const own = at.kind === 2 && at.name === open.name && elements.cut === open.height - 1;
 			if (start !== -1 && elements.contested !== '')
@@ -323,7 +388,11 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 				failed: contested_why(state)
 			});
 		if (at.space === false) {
-			if (RAW_TEXT.has(name)) carry_from = raw_from = at.start;
+			if (RAW_TEXT.has(name)) {
+				carry_from = raw_from = at.start;
+				raw_body = at.end;
+				raw_name = name;
+			}
 			if (open === null) {
 				if (name === 'template') kind = K_TEMPLATE | (shadow_root(html, at.ne) ? K_SHADOW : 0);
 				else if (name === 'body') state.in_body = true;
@@ -339,9 +408,7 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 					start = at.start;
 					span_doubts = elements.doubt === -1 ? elements.doubts : -1;
 					owned = island_around(state, csr);
-					if (shared.length !== elements.cut)
-						shared = Array.from({ length: elements.cut }, (_, i) => elements.name_at(i));
-					context = shared;
+					context = context_at(state, elements.cut);
 					form = elements.form;
 					shadow = state.shadows > 0;
 					template = state.templates > 0;
@@ -351,12 +418,14 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 		if (elements.pushed) opened(state, kind);
 	}
 	state.open = open;
-	if (carry_from !== -1)
-		state.carry = comment ? comment_carry(html, carry_from) : html.slice(carry_from);
+	if (carry_from === -1) state.carry = '';
+	else if (comment) state.carry = comment_carry(html, carry_from);
+	else if (carry_from === raw_from) state.carry = raw_carry(html, raw_from, raw_body, raw_name);
+	else state.carry = html.slice(carry_from);
 	const safe =
 		carry_from === -1 &&
 		open === null &&
-		state.regions === 0 &&
+		state.islands.length === 0 &&
 		!elements.foreign_open &&
 		state.templates === 0;
 	let split: Split | null =
@@ -381,6 +450,16 @@ function comment_carry(html: string, at: number): string {
 	if (html.startsWith('<!--', at)) return n < 9 ? html.slice(at) : `<!-- ${html.slice(-3)}`;
 	if (n < 9 && html.startsWith('<![', at)) return html.slice(at);
 	return n < 4 ? html.slice(at) : `${html.slice(at, at + 2)}?`;
+}
+
+const SCRIPT_STATES: readonly string[] = ['', '<!-- ', '<!--<script>'];
+
+function raw_carry(html: string, from: number, body: number, name: string): string {
+	const want = html.length - (name === 'script' ? SCRIPT_RUN : name.length + 3);
+	if (want <= body) return html.slice(from);
+	if (name !== 'script') return `${html.slice(from, body)}${html.slice(want)}`;
+	const cut = new ScriptCut(html, body, want);
+	return `${html.slice(from, body)}${SCRIPT_STATES[cut.state]}${html.slice(cut.at)}`;
 }
 
 function opens_at(html: string, from: number, to: number): number {
