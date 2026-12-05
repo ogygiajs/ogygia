@@ -110,6 +110,28 @@ it('a region that draws only text, below the fold, is seen once it is scrolled t
 	scrollTo(0, 0);
 });
 
+for (const [what, wrap, moved] of [
+	['the region', '', 'ogygia-region'],
+	[
+		'a box-less wrapper around the region',
+		'<span data-wrap style="display:contents">',
+		'[data-wrap]'
+	]
+] as const)
+	it(`a region that draws only text, when the app moves ${what} from a box below the screen into one on it, is seen on screen (#2472)`, async () => {
+		root = document.createElement('div');
+		root.innerHTML = `<p data-top style="margin: 0"></p><div style="height: ${innerHeight * 3}px"></div><div style="height: 40px">${wrap}<ogygia-region style="display:contents">hello</ogygia-region>${wrap ? '</span>' : ''}</div>`;
+		document.body.prepend(root);
+		const el = root.querySelector('ogygia-region')!;
+		let fired = 0;
+		once_on_screen(el, '0px', () => fired++);
+		await frame();
+		await frame();
+		expect(fired).toBe(0);
+		root.querySelector('[data-top]')!.append(root.querySelector(moved)!);
+		await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
+	});
+
 /** Every change to the style attribute of `el` from now on. */
 function style_writes(el: Element): MutationRecord[] {
 	const seen: MutationRecord[] = [];
