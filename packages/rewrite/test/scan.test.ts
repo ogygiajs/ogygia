@@ -32,3 +32,29 @@ describe('a comment a chunk leaves open', () => {
 		expect(scan(' still -->', X, state, false, true).safe).toBe(true);
 	});
 });
+
+it('a comment, a bogus comment or a short opener cut across chunks anywhere before an element ends where the browser ends it: the element after it is found as in one chunk (#2422)', () => {
+	const found = (chunks: readonly string[]) => {
+		const state = scan_state(true);
+		return chunks
+			.flatMap((c) =>
+				scan(c, matcher('x-'), state, false).spans.map((s) => c.slice(s.start, s.end))
+			)
+			.join('');
+	};
+	for (const html of [
+		'<p><!--a>b--><x-a>1</x-a>',
+		'<p><!x a>b<x-a>2</x-a>',
+		'<p></ a>b<x-a>3</x-a>',
+		'<p><?a>b<x-a>4</x-a>',
+		'<p><!--abcdefg--!><x-a>5</x-a>',
+		'<p><!-x>b<x-a>6</x-a>'
+	]) {
+		const end = html.indexOf('<x-a');
+		for (let a = 1; a < end; a++)
+			for (let b = a + 1; b <= end; b++) {
+				const chunks = [html.slice(0, a), html.slice(a, b), html.slice(b)];
+				expect(found(chunks), JSON.stringify(chunks)).toBe(found([html]));
+			}
+	}
+});
