@@ -365,7 +365,10 @@ class RendererWatch {
 }
 
 function freeze_bare(fn: Fn, where: string, label?: string): RegionSnippet {
-	if ((fn as unknown as Record<symbol, unknown>)[Symbol.for('ogygia.component')] === true)
+	if (
+		!BROWSER &&
+		(fn as unknown as Record<symbol, unknown>)[Symbol.for('ogygia.component')] === true
+	)
 		throw callback_refused(
 			where,
 			'it is a Svelte component, which crosses neither as a snippet nor as a value: import it inside the island, or pass a snippet that renders it'
