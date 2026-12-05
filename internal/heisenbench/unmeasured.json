@@ -2037,6 +2037,14 @@
 			"reason": "browser only: the early start's rejection park (a no-op), constant work; proven in packages/core/test/browser/early-holes.test.ts"
 		},
 		{
+			"id": "packages/core/src/runtime/frame-nav.ts > streamFrames > hold",
+			"reason": "once per page that wants a batch's holes (the page that sent it, a navigation's next page): a set lookup and a child scope; hole-batch.test.ts runs it (the batch's fetch: not replayable)"
+		},
+		{
+			"id": "packages/core/src/runtime/frame-nav.ts > streamFrames > hold > defer:0~10edef",
+			"reason": "once per page holding a batch, when that page ends: a set delete, and the batch's close when it was the last; hole-batch.test.ts runs it"
+		},
+		{
 			"id": "packages/core/src/runtime/frame-nav.ts > streamFrames > defer:0~016247",
 			"reason": "browser only: a batch the head sent, taken over, is cancelled when the batch ends (one abort call), constant work; proven in packages/core/test/browser/early-holes.test.ts"
 		},
