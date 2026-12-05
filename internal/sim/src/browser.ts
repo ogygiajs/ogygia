@@ -631,6 +631,9 @@ export class Browsers {
 	#count_held(window: BrowserWindow, tab: Tab): void {
 		/** Each listener's key, to its label. */
 		const listeners = new Map<string, string>();
+		/** Beside each `once` listener, the one that stops counting it once it has fired (the browser
+		 *  lets it go then, with no `removeEventListener`), by the listener's key. */
+		const spends = new Map<string, { spent: () => void; capture: boolean }>();
 		const ids = new WeakMap<object, number>();
 		let next = 0;
 		const key = (type: string, fn: unknown, options: unknown): string => {
@@ -674,10 +677,26 @@ export class Browsers {
 					);
 				const signal = (options as { signal?: AbortSignal } | undefined)?.signal;
 				signal?.addEventListener('abort', () => listeners.delete(`${name} ${k}`), { once: true });
-				return add.call(this, type, fn, options);
+				const out = add.call(this, type, fn, options);
+				if (k && (options as { once?: boolean } | undefined)?.once === true) {
+					const capture = !!(options as { capture?: boolean }).capture;
+					const spent = () => {
+						listeners.delete(`${name} ${k}`);
+						spends.delete(`${name} ${k}`);
+					};
+					spends.set(`${name} ${k}`, { spent, capture });
+					add.call(this, type, spent, { capture, once: true });
+				}
+				return out;
 			};
 			t.removeEventListener = function (type, fn, options) {
-				listeners.delete(`${name} ${key(type, fn, options)}`);
+				const k = `${name} ${key(type, fn, options)}`;
+				listeners.delete(k);
+				const spend = spends.get(k);
+				if (spend) {
+					spends.delete(k);
+					remove.call(this, type, spend.spent, { capture: spend.capture });
+				}
 				return remove.call(this, type, fn, options);
 			};
 		}
