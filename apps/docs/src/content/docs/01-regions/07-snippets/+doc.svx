@@ -85,7 +85,7 @@ A snippet crossing into an island is rendered from the values it reads, captured
 
 - **A `$store` read** inside a crossing snippet is captured as the store's value at render time. The build rewrites it and warns with the file and line ([`snippet_store_snapshot`](/e/snippet_store_snapshot)). To silence it, read the store into a plain variable outside the snippet. For a value that stays live across islands, use a [wired class](/docs/data-state/state-context#sharing-state).
 - **`$$props` and `$$restProps`** belong to the host and can't be captured, so reading them in a crossing snippet fails the build ([`snippet_reads_dollar_props`](/e/snippet_reads_dollar_props)). Read what you need into a plain variable first.
-- **A plain function** (an event handler) passed as a prop never crosses. Only snippets do. Don't pass one: the server can mistake it for a snippet and freeze it, rather than stop with [`function_prop_cannot_cross`](/e/function_prop_cannot_cross).
+- **A plain function** (an event handler) passed as a prop never crosses. Only snippets do. The server build marks every snippet, so the server stops with [`function_prop_cannot_cross`](/e/function_prop_cannot_cross), naming the prop. Mark the function with `import.meta.og.$` instead.
 
 ```svelte title=src/routes/+page.svelte
 <script>
