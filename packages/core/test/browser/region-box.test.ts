@@ -413,3 +413,41 @@ it('a region holding twenty cards at its top level, below the screen, stays asle
 
 it('a region holding fifty cards at its top level, below the screen, stays asleep until it is scrolled to (#2470 review 9)', () =>
 	asleep_below_until_scrolled('<div style="height: 40px">card</div>'.repeat(50)));
+
+const SHOWN = `<style>.p { display: none } .open .p { display: contents } .q { display: none } .open .q { display: block; height: 0 }</style>`;
+
+async function wakes_when_shown(html: string, on_screen_before: boolean): Promise<void> {
+	root = document.createElement('div');
+	root.innerHTML = `${SHOWN}${html}`;
+	document.body.prepend(root);
+	const el = root.querySelector('ogygia-region')!;
+	let fired = 0;
+	once_on_screen(el, '0px', () => fired++);
+	await frame();
+	await frame();
+	expect(fired, 'asleep while hidden').toBe(0);
+	expect(on_screen(el), 'a one-off read while hidden').toBe(on_screen_before);
+	root.classList.add('open');
+	await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
+	expect(on_screen(el), 'a one-off read once shown').toBe(true);
+}
+
+it('a region on screen whose hidden piece is shown as display: contents by a class outside the region wakes (#2470 review 10)', () =>
+	wakes_when_shown(R('<div class="p"><div style="height: 50px">x</div></div>'), false));
+
+it('a region below the screen whose hidden piece is shown with no height, holding a fixed box on screen, wakes (#2470 review 10)', () =>
+	wakes_when_shown(below(R(`<div class="q">${FIXED}</div>`)), false));
+
+it('a region on screen whose hidden piece, inside a display: contents span, is shown as display: contents wakes (#2470 review 10)', () =>
+	wakes_when_shown(
+		R(
+			'<span style="display: contents"><div class="p"><div style="height: 50px">x</div></div></span>'
+		),
+		false
+	));
+
+it('a region on screen whose hidden piece holds more elements than one walk reads stays asleep while hidden, and wakes when shown (#2470 review 10)', () =>
+	wakes_when_shown(
+		R(`<div class="p">${'<p style="margin: 0">item</p>'.repeat(REACH.budget + 72)}</div>`),
+		false
+	));
