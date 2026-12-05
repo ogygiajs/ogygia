@@ -23,6 +23,7 @@ const ReadThenBlock = (await import('./fixtures/ReadThenBlock.svelte')).default;
 const LakeThenRead = (await import('./fixtures/LakeThenRead.svelte')).default;
 const HoverThenRead = (await import('./fixtures/HoverThenRead.svelte')).default;
 const KeptThenRead = (await import('./fixtures/KeptThenRead.svelte')).default;
+const FileThenRead = (await import('./fixtures/FileThenRead.svelte')).default;
 const { lake_state } = await import('../../src/runtime/lakes.ts');
 
 type Mod = { default: Component<Record<string, unknown>> };
@@ -421,6 +422,27 @@ test('an island whose hydrate failed keeps every part its walk never owned: a ke
 	expect(region.querySelector('ogygia-region'), 'the hole that has its answer').toBe(hole);
 	expect(hole.querySelector('em')?.textContent).toBe('answer');
 	expect(region.querySelector('input')!.value, 'what the visitor typed').toBe('typed');
+	expect(region.querySelector('p')!.textContent).toBe('3');
+});
+
+const FILE_THEN_READ = from_b64(inject('file_then_read_render_b64'));
+
+test('an island whose hydrate failed with a file the visitor picked is put back, keeps that file and its tick, and fails with its own error (#2437 review 5)', () => {
+	const region = document.createElement('ogygia-region');
+	region.innerHTML = FILE_THEN_READ;
+	document.body.append(region);
+	const picked = new DataTransfer();
+	picked.items.add(new File(['hi'], 'note.txt', { type: 'text/plain' }));
+	const [file, box] = region.querySelectorAll('input');
+	file.files = picked.files;
+	box.checked = true;
+	const { value, error } = given_up_value();
+	const mod = with_props(FileThenRead, { read: () => String(value.count) });
+	expect(() => hydrate_island(region, '/file-then-read', mod, FILE_THEN_READ, true)).toThrow(error);
+	const [file_after, box_after] = region.querySelectorAll('input');
+	expect(file_after, 'a fresh copy, not the field the render walked').not.toBe(file);
+	expect(file_after.files?.[0]?.name, 'the file the visitor picked').toBe('note.txt');
+	expect(box_after.checked, 'the visitor’s tick').toBe(true);
 	expect(region.querySelector('p')!.textContent).toBe('3');
 });
 
