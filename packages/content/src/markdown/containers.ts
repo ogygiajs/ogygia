@@ -1,4 +1,5 @@
 import { html } from '@ogygia/core/plugin/utils';
+import { LINE_BREAK_RE } from './tabs.ts';
 
 const LABELS: Record<string, string> = {
 	tip: 'TIP',
@@ -54,7 +55,7 @@ export function transform_containers(src: string): string {
 export function container_lines(src: string): { code: string; from: readonly number[] | null } {
 	if (!has_containers(src)) return { code: src, from: null };
 
-	const lines = src.split('\n');
+	const lines = src.split(LINE_BREAK_RE);
 	const out: string[] = [];
 	const from: number[] = [];
 	const open_kinds: string[] = [];

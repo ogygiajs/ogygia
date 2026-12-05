@@ -48,7 +48,8 @@ const TAB_MARK = /^\s*==[ \t]+(.+?)[ \t]*$/;
 // fence's info holds no backtick (CommonMark: such a line is a paragraph, not a fence).
 const FENCE = /^(\s*)(?:(`{3,})([^`]*)|(~{3,})(.*))$/;
 const TAB_OPENER_RE = /(^|\n)\s*:::\s*(code-group|tabs)\b/;
-const LINE_BREAK_RE = /\r\n|\r|\n/;
+/** A line break as markdown reads one: CRLF, a lone CR, or LF. */
+export const LINE_BREAK_RE = /\r\n|\r|\n/;
 const BRACKET_LABEL_RE = /\[([^\]]*)\]/;
 
 /** An open fence's identity: its char (` or ~) and length, so we only close on a matching-or-longer run. */
