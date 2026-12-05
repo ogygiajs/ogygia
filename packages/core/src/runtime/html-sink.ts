@@ -417,8 +417,9 @@ function script_close(html: string, from: number): number {
 			continue;
 		}
 		let j = lt + 2;
+		let dash = html.indexOf('-->', j);
 		for (;;) {
-			const dash = html.indexOf('-->', j);
+			if (dash !== -1 && dash < j) dash = html.indexOf('-->', j);
 			const open = html.indexOf('<', j);
 			if (open === -1 || (dash !== -1 && dash < open)) {
 				if (dash === -1) return -1;
@@ -426,18 +427,19 @@ function script_close(html: string, from: number): number {
 				break;
 			}
 			if (closes(html, open, 'script')) return open;
-			TAG_NAME.lastIndex = open + 1;
+			const after = html.charCodeAt(open + 7);
 			if (
-				!TAG_NAME.test(html) ||
-				html.slice(open + 1, TAG_NAME.lastIndex).toLowerCase() !== 'script'
+				!(after === 47 || after === 62 || is_space(after)) ||
+				html.slice(open + 1, open + 7).toLowerCase() !== 'script'
 			) {
 				j = open + 1;
 				continue;
 			}
-			let k = TAG_NAME.lastIndex;
+			let k = open + 7;
 			let back = -1;
 			for (;;) {
-				const d = html.indexOf('-->', k);
+				if (dash !== -1 && dash < k) dash = html.indexOf('-->', k);
+				const d = dash;
 				// oxlint-disable-next-line ogygia/one-markup-walk -- the script-data escape states of the tag walk's script_close, copied so the boot carries no walk; test/noscript-spans-differential.test.ts pins it
 				const c = html.indexOf('</', k);
 				if (d === -1 && c === -1) return -1;

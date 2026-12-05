@@ -143,6 +143,14 @@ function script_close(html: string, from: number): number {
 	return script_walk(html, from, null);
 }
 
+function opens_script(html: string, at: number): boolean {
+	const c = html.charCodeAt(at + 7);
+	return (
+		(c === 47 || c === 62 || c === 32 || c === 9 || c === 10 || c === 12 || c === 13) &&
+		html.slice(at + 1, at + 7).toLowerCase() === 'script'
+	);
+}
+
 function script_walk(html: string, from: number, run: ScriptRun | null): number {
 	let i = from;
 	for (;;) {
@@ -156,8 +164,9 @@ function script_walk(html: string, from: number, run: ScriptRun | null): number 
 		if (run !== null && run(lt, lt + 4, 1)) return -1;
 		// escaped (the `--` of `<!--` already read, so `<!-->` ends it at once)
 		let j = lt + 2;
+		let dash = html.indexOf('-->', j);
 		for (;;) {
-			const dash = html.indexOf('-->', j);
+			if (dash !== -1 && dash < j) dash = html.indexOf('-->', j);
 			const open = html.indexOf('<', j);
 			if (open === -1 || (dash !== -1 && dash < open)) {
 				if (dash === -1) return -1;
@@ -166,17 +175,18 @@ function script_walk(html: string, from: number, run: ScriptRun | null): number 
 				break;
 			}
 			if (closes(html, open, 'script')) return open;
-			const ne = name_end(html, open + 1);
-			if (!name_is(html, open + 1, ne, 'script')) {
+			if (!opens_script(html, open)) {
 				j = open + 1;
 				continue;
 			}
+			const ne = open + 7;
 			if (run !== null && run(open, ne, 2)) return -1;
 			// double escaped: `-->` returns to script data, `</script` to escaped
 			let k = ne;
 			let back = -1;
 			for (;;) {
-				const d = html.indexOf('-->', k);
+				if (dash !== -1 && dash < k) dash = html.indexOf('-->', k);
+				const d = dash;
 				const c = html.indexOf('</', k);
 				if (d === -1 && c === -1) return -1;
 				if (c !== -1 && (d === -1 || c < d)) {
