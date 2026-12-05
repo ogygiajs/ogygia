@@ -2,8 +2,8 @@
  *  only these, not of every element of every region. A scroll lands in the next scroll event: one
  *  made in the same task as a failed hydrate is not seen, and not put back. */
 export class Scrolled {
-	readonly #seen = new WeakSet<Element>();
-	#list: Element[] = [];
+	/** The scrolled elements, each once; the put-back drops the ones that left the page. */
+	list: Element[] = [];
 	#watching = false;
 
 	/** Starts noting scrolls on `doc`, once; the listener lives as long as the document. */
@@ -14,27 +14,9 @@ export class Scrolled {
 		doc.addEventListener('scroll', this.#note, { capture: true, passive: true });
 	}
 
-	/** The elements under `root` a scroll moved; ones that left the page are forgotten. */
-	in(root: Element): Element[] {
-		const kept: Element[] = [];
-		const found: Element[] = [];
-		for (const el of this.#list) {
-			if (!el.isConnected) {
-				this.#seen.delete(el);
-				continue;
-			}
-			kept.push(el);
-			if (root.contains(el)) found.push(el);
-		}
-		this.#list = kept;
-		return found;
-	}
-
 	readonly #note = (e: Event): void => {
 		const t = e.target;
-		if (!(t instanceof Element) || this.#seen.has(t)) return;
-		this.#seen.add(t);
-		this.#list.push(t);
+		if (t instanceof Element && !this.list.includes(t)) this.list.push(t);
 	};
 }
 

@@ -36,7 +36,7 @@ import {
 import { runtime_session } from '../../src/runtime/session.ts';
 import { regions_in_shadow } from '../../src/runtime/connected.ts';
 import { REACH } from '../../src/runtime/region-reach.ts';
-import { added_in } from '../../src/runtime/drift-watch.ts';
+import { sleep_watch } from '../../src/runtime/drift-watch.ts';
 import { scrolled } from '../../src/runtime/scrolled.ts';
 import { sheets_in_use } from '../../src/runtime/region-sheets.ts';
 import { yield_task } from '../../src/runtime/schedule.ts';
@@ -137,7 +137,7 @@ test('each place in the boot link holds the helper its number names', () => {
 		L_PAGE_APPLIED: page_applied,
 		L_PAGE_TEXT_READY: page_text_ready,
 		L_REACH: REACH,
-		L_ADDED_IN: added_in,
+		L_SLEEP_WATCH: sleep_watch,
 		L_SCROLLED: scrolled
 	};
 	const places = index as unknown as Record<string, number>;

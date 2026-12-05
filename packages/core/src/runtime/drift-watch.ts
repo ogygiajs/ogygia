@@ -14,11 +14,12 @@ const WATCHED: MutationObserverInit = {
 const as_key = (name: string, v: string | null): string | null =>
 	name === 'type' && (!v || v.toLowerCase() === 'password') ? 'text' : v;
 
-class SleepWatch {
-	readonly changed = new WeakSet<Element>();
-	readonly added = new WeakSet<Element>();
-	readonly renamed = new WeakSet<Element>();
-	saw_added = false;
+/** The one watch over the sleeping regions; the put-back of a failed hydrate reads what it saw. */
+export class SleepWatch {
+	readonly changed: WeakSet<Element> = new WeakSet();
+	readonly added: WeakSet<Element> = new WeakSet();
+	readonly renamed: WeakSet<Element> = new WeakSet();
+	saw_added: boolean = false;
 	readonly #asleep = new Map<Element, number>();
 	#woken = 0;
 	#observer: MutationObserver | null = null;
@@ -91,6 +92,9 @@ class SleepWatch {
 
 const watcher = new SleepWatch();
 
+/** The page's sleep watch, or null in a browser without MutationObserver. */
+export const sleep_watch: SleepWatch | null = supported ? watcher : null;
+
 /**
  * `region` kept its server copy: watch it while `sleep` is open (until it wakes, or leaves the page).
  * One `MutationObserver` over the sleeping regions' own subtrees marks a region changed when a node
@@ -116,19 +120,4 @@ export function region_changed(region: Element): boolean {
 	if (!supported) return true;
 	watcher.take();
 	return watcher.changed.has(region);
-}
-
-/** The elements of `els` a script added to `region` or moved in it (true: with all inside them), or
- *  whose form control or option it gave another id, name, type or value (false: that element
- *  alone), since the region kept its copy, read before the hydrate; null when nothing watches the
- *  region, so none of that can be known. */
-export function added_in(region: Element, els: Iterable<Element>): Map<Element, boolean> | null {
-	if (!supported || !watcher.watching(region)) return null;
-	watcher.take();
-	const added = new Map<Element, boolean>();
-	if (!watcher.saw_added) return added;
-	for (const el of els)
-		if (watcher.added.has(el)) added.set(el, true);
-		else if (watcher.renamed.has(el)) added.set(el, false);
-	return added;
 }

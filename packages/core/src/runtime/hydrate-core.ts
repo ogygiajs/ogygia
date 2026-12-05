@@ -56,7 +56,7 @@ import {
 	L_SET_INNER_HTML,
 	L_VOUCH_PAGE_HTML,
 	L_WALK_ENTERS,
-	L_ADDED_IN,
+	L_SLEEP_WATCH,
 	L_SCROLLED,
 	L_WIRE_CODEC
 } from './boot-link-index.ts';
@@ -404,8 +404,10 @@ function before_of(region: HTMLElement): Before {
 	const saved = new Map<Element, string>();
 	for (const el of region.querySelectorAll(FIELDS)) saved.set(el, base_key(el));
 	const modal = MODAL_KNOWN ? Array.from(region.querySelectorAll('dialog:modal')) : [];
-	const moved = boot_link()
-		[L_SCROLLED].in(region)
+	const page = boot_link()[L_SCROLLED];
+	page.list = page.list.filter((el) => el.isConnected);
+	const moved = page.list
+		.filter((el) => region.contains(el))
 		.map((el): [Element, number, number] => [el, el.scrollTop, el.scrollLeft]);
 	const ranged = new Set<Element>();
 	for (const host of region.querySelectorAll(`[${OG_HTML}]`))
@@ -417,8 +419,20 @@ function before_of(region: HTMLElement): Before {
 		modal,
 		saved,
 		ranged,
-		added: boot_link()[L_ADDED_IN](region, els)
+		added: added_in(region, els)
 	};
+}
+
+function added_in(region: Element, els: Iterable<Element>): Map<Element, boolean> | null {
+	const watch = boot_link()[L_SLEEP_WATCH];
+	if (!watch?.watching(region)) return null;
+	watch.take();
+	const added = new Map<Element, boolean>();
+	if (!watch.saw_added) return added;
+	for (const el of els)
+		if (watch.added.has(el)) added.set(el, true);
+		else if (watch.renamed.has(el)) added.set(el, false);
+	return added;
 }
 
 function focus_in(region: HTMLElement): Focus | null {
