@@ -32,9 +32,9 @@
  *   view-transition name (the browser skips the whole transition when a name repeats).
  * - `rule_seed_key_unshipped`: island code reads no `page.data` key the server had and the shaped
  *   page seed left out (seed shaping, `datashake()`; the seed names what it left out in rules builds).
- * - `rule_slot_markup_kept`: every `<ogygia-slot>` of a mounted island keeps the markup the island
- *   re-creates it from (./hydrate-core.ts `keep_slot_markup`, #2429): the server's, never what an
- *   island inside it made of it.
+ * - `rule_slot_markup_kept`: every `<ogygia-slot>` of a mounted island has kept some markup to
+ *   re-create it from (./hydrate-core.ts `keep_slot_markup`, #2429). It checks that markup is kept,
+ *   not whose it is; slot-markup-kept.test.ts checks that it is the server's.
  * - `rule_region_program_shipped`: every region on the page has its program in the build's feature
  *   word (`HAS`, handed in by the boot: `watch_programs`): a live region the live program, a
  *   deferred one the hole program.
