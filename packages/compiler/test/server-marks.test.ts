@@ -91,6 +91,19 @@ describe('the server-marks plugin', () => {
 		).not.toBeNull();
 	});
 
+	it('tells a server environment by what consumes it, not by its name', () => {
+		const run = (environment: unknown) =>
+			(
+				server_marks_plugin(() => []).transform as (
+					this: unknown,
+					code: string,
+					id: string
+				) => unknown
+			).call({ environment }, code, '/r/P.svelte');
+		expect(run({ name: 'edge', config: { consumer: 'server' } })).not.toBeNull();
+		expect(run({ name: 'island-preview', config: { consumer: 'client' } })).toBeNull();
+	});
+
 	it('leaves client builds and other modules alone', () => {
 		expect(transform('client', '/r/P.svelte')).toBeNull();
 		expect(transform('ssr', '/r/util.ts', 'export const a = 1;')).toBeNull();
