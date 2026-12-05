@@ -132,10 +132,10 @@ it('a region that draws only text, when the app moves a box-less wrapper around 
 
 async function seen_after_restyle(
 	wrap_attrs: string,
-	restyle: (wrap: HTMLElement) => void
+	restyle: (wrap: HTMLElement, root: HTMLElement) => void
 ): Promise<void> {
 	root = document.createElement('div');
-	root.innerHTML = `<style>.boxless { display: contents } .pinned { display: block; position: fixed; top: 0 } [data-state=open].boxless, .pinned-above .boxless { display: block; position: fixed; top: 0 }</style><div style="height: ${innerHeight * 3}px"></div><div style="height: 40px"><span data-wrap ${wrap_attrs}><ogygia-region style="display:contents">hello</ogygia-region></span></div>`;
+	root.innerHTML = `<style>.boxless { display: contents } .pinned { display: block; position: fixed; top: 0 } [data-state=open].boxless, .pinned-above .boxless, .pin-zz .boxless { display: block; position: fixed; top: 0 }</style><div style="height: ${innerHeight * 3}px"></div><div class="pin-zz" data-pin style="height: 10px"></div><div data-holder-parent><div style="height: 40px"><span data-wrap ${wrap_attrs}><ogygia-region style="display:contents">hello</ogygia-region></span></div></div>`;
 	document.body.prepend(root);
 	const el = root.querySelector('ogygia-region')!;
 	let fired = 0;
@@ -143,7 +143,7 @@ async function seen_after_restyle(
 	await new Promise((done) => setTimeout(done, 300));
 	await frame();
 	expect(fired).toBe(0);
-	restyle(root.querySelector<HTMLElement>('[data-wrap]')!);
+	restyle(root.querySelector<HTMLElement>('[data-wrap]')!, root);
 	await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
 }
 
@@ -160,6 +160,11 @@ it('a region that draws only text, when the app gives a box-less wrapper around 
 it('a region that draws only text, when the app sets an attribute a selector draws a box-less wrapper around it on screen by, is seen on screen (#2476)', () =>
 	seen_after_restyle('class="boxless" data-state="closed"', (wrap) => {
 		wrap.dataset.state = 'open';
+	}));
+
+it('a region that draws only text, when the app moves its holder under an element whose class draws a box-less wrapper around it on screen, is seen on screen (#2476)', () =>
+	seen_after_restyle('class="boxless"', (_wrap, root) => {
+		root.querySelector('[data-pin]')!.append(root.querySelector('[data-holder-parent]')!);
 	}));
 
 it('a region that draws only text, when the app gives the body a class that draws a box-less wrapper around it on screen, is seen on screen (#2476)', async () => {
