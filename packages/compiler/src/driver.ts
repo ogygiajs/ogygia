@@ -17,7 +17,8 @@ import {
 	clean_stale_ogygia_dirs,
 	is_route_component,
 	kit_shared_server,
-	type FileEvent
+	type FileEvent,
+	route_server_nodes
 } from './kit.ts';
 import { KIT_ENV_DEV_VERSION, kit_env_build, package_name } from './kit-patches.ts';
 import { run_module_macros } from './macros/pipeline.ts';
@@ -617,7 +618,7 @@ export class Compiler implements CoreApp {
 	 */
 	kit_shared_server(): string | null {
 		const found = (this.#build.kit_shared_server ??= (() => {
-			const at = kit_shared_server(this.#ctx.root);
+			const at = kit_shared_server(this.#ctx.kit);
 			if (at !== null && at.file === null) warn('kit_env_server_missing', { kit: at.kit });
 			return { file: at?.file ?? null };
 		})());
@@ -2013,7 +2014,7 @@ export class Compiler implements CoreApp {
 		}
 
 		if (ctx.is_build && ctx.page_reads)
-			ctx.page_reads.module(id.split('?')[0].split('\\').join('/'), code);
+			await ctx.page_reads.module(id.split('?')[0].split('\\').join('/'), code);
 
 		let out = code;
 		let touched = false;
@@ -2147,8 +2148,11 @@ export class Compiler implements CoreApp {
 	 */
 	relocate(
 		code: string,
-		leg: Pick<BuildLeg, 'server' | 'relocated' | 'late_server_regions'>,
-		bundle: Pick<RelocateCx, 'graph' | 'module_ids' | 'chunk_file' | 'file_name' | 'facade_file'>
+		leg: Pick<BuildLeg, 'server' | 'relocated' | 'late_server_regions' | 'page_reads' | 'kit'>,
+		bundle: Pick<
+			RelocateCx,
+			'graph' | 'module_ids' | 'rendered' | 'chunk_file' | 'file_name' | 'facade_file'
+		>
 	): { code: string; map: SourceMap | null } | null {
 		const ctx = this.#ctx;
 		const out = relocate(code, relocations_of(leg.server), leg.relocated, {
@@ -2160,8 +2164,15 @@ export class Compiler implements CoreApp {
 			facade_file: bundle.facade_file,
 			graph: bundle.graph,
 			module_ids: bundle.module_ids,
+			rendered: bundle.rendered,
 			page_reads: ctx.page_reads,
-			runtime_url: () => ctx.runtime_chunk_url(this.server_runtime().feature_hash)
+			kit: leg.kit,
+			note_page_reads: (answers) => {
+				leg.page_reads = answers;
+			},
+			root: ctx.root,
+			runtime_url: () => ctx.runtime_chunk_url(this.server_runtime().feature_hash),
+			route_nodes: () => route_server_nodes(ctx.routes, ctx.kit_dirs.routes_dir)
 		});
 		if (out === null) return null;
 		const { s, mapped } = out;

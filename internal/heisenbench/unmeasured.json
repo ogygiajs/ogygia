@@ -25,6 +25,18 @@
 			"reason": "build time: the message's prose, read once when it prints"
 		},
 		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > router_css_lazy_unkeyed > text",
+			"reason": "a message table entry: wording only, read once per key when it prints"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > router_css_lazy_unkeyed > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/plugin/css.ts > componentCssHead > once:1~9f5841",
+			"reason": "rules builds only, at most once per key for the process: hands the warning its key; proven in packages/core/test/component-css-head-once.test.ts"
+		},
+		{
 			"id": "packages/compiler/src/messages.ts > BUILD_REPORTS > page_reads_kit_unresolved > text",
 			"reason": "build time, at most once per server build whose Kit page modules do not resolve"
 		},
