@@ -1217,9 +1217,6 @@ export async function wake_island(
 	// parse plus the hydrate made one long task. (The step calls these again: a no-op by then.)
 	seed_remote_once();
 	seed_page_once();
-	const kept = link.ssr_html(el);
-	const scan = kept === null ? undefined : link.noscript_ready(kept);
-	if (scan) $await(turn.wait(scan));
 	// A visitor woke it (or reached it while it loaded): what replays their input is in before
 	// the island is live, so the input lands AT wake. Live first, the replay came in later over
 	// a slow network, beside the visitor's next click (#260). A visitor who came while it waited
@@ -1233,10 +1230,17 @@ export async function wake_island(
 		if (link.app(el)) return;
 	} while (link.visitor(el) !== visitor);
 	times.turn = clock.mono();
-	const ssr_html = link.ssr_html(el);
+	let ssr_html = link.ssr_html(el);
 	// Was the island touched while it slept (runtime/drift-watch.ts)? Read HERE, before the
 	// hydrate step edits it (lakes lifted): an untouched island skips the parse-and-compare.
-	const touched = ssr_html === null || link.region_changed(el);
+	let touched = ssr_html === null || link.region_changed(el);
+	const scan = touched && ssr_html !== null ? link.noscript_ready(ssr_html) : undefined;
+	if (scan) {
+		$await(turn.wait(scan));
+		if (link.app(el)) return;
+		ssr_html = link.ssr_html(el);
+		touched = ssr_html === null || link.region_changed(el);
+	}
 	// (dev: a Svelte hydration warning raised in this step is this island's)
 	link.hydrating(el);
 	const app = hydrate_island(el, entry, mod, ssr_html, touched, (error) =>
