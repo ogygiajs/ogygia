@@ -2955,7 +2955,7 @@
 		},
 		{
 			"site": "packages/core/src/runtime/viewport.ts > Hearing > hear > observer:0",
-			"reason": "a move or swap the sim's DOM does not report: proved: the MutationObserver removed turns the test red in three engines",
+			"reason": "a move or swap the sim's DOM does not report: proved: the MutationObserver removed turns the test red in WebKit (Chromium and Firefox send a fresh intersection entry for the moved element)",
 			"test": "packages/core/test/browser/region-box.test.ts",
 			"name": "a region that draws only text, when the app moves a box-less wrapper around it from a box below the screen into one on it, is seen on screen (#2472)"
 		},
