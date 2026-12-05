@@ -176,6 +176,7 @@ import { boot_client_plugins, type ClientRealm } from './client-plugins.ts';
 import { client_region_mount } from './region-hooks.ts';
 import { OgygiaError, warn, line } from '../messages/core.ts';
 import { disclose_version } from './disclose-version.ts';
+import { scrolled } from './scrolled.ts';
 
 const DEVTOOLS = typeof __OGYGIA_DEVTOOLS__ !== 'undefined' ? __OGYGIA_DEVTOOLS__ : false;
 const RULES =
@@ -1605,6 +1606,7 @@ export function boot(client_plugins: readonly ClientRealm[] = []): void {
 	install_rules(import.meta.env.DEV);
 	watch_programs(HAS);
 	runtime_session.adopt_document_head();
+	scrolled.watch(document);
 	// island-side code (a shim) throws and logs through the runtime's own messages (messages/island.ts)
 	(globalThis as unknown as Record<symbol, unknown>)[Symbol.for('ogygia.messages')] ??= {
 		OgygiaError,

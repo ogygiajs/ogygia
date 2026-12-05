@@ -110,15 +110,39 @@
 		},
 		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > put_back",
-			"reason": "only after a hydrate failed: one parse of the region's server copy and one pass lining its elements up with the live ones by tag, id, name and type, linear when they line up, a look ahead over the live ones left for each copy element a script took out; then the scroll writes, a showModal for each dialog that was modal and one focus; proven in packages/core/test/browser/hydrate-said.test.ts (#2437)"
+			"reason": "only after a hydrate failed: one parse of the region's server copy, a key per element on both sides (walked), one pairing (pair, linear), then per live element a move, a value carry or a lost name; then the scroll writes, a showModal per dialog that was modal and one focus; proven in packages/core/test/browser/hydrate-said.test.ts (#2437)"
 		},
 		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > before_of",
-			"reason": "on a hydrate that keeps a server copy: one element list, one scroll read per element (one layout if the page changed since the last), a :modal check per dialog, and focus_in; read before the hydrate because a recovery removes the server nodes; proven in packages/core/test/browser/hydrate-said.test.ts (#2437 review 9)"
+			"reason": "on a hydrate that keeps a server copy: one element list, and per element a WeakSet check for a scroll the page saw (no layout read unless a scroll moved one), the value attribute of an input or option, a :modal check per dialog; the raw HTML ranges' top elements; and focus_in; read before the hydrate because a failed hydrate rewrites values and a recovery removes the server nodes; proven in packages/core/test/browser/hydrate-said.test.ts (#2437 review 10)"
 		},
 		{
-			"id": "packages/core/src/runtime/hydrate-core.ts > same_field",
-			"reason": "only after a hydrate failed: four attribute compares, constant work"
+			"id": "packages/core/src/runtime/hydrate-core.ts > editable",
+			"reason": "only after a hydrate failed: one attribute read, constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > whole",
+			"reason": "only after a hydrate failed: walk_enters and editable, constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > key_of",
+			"reason": "only after a hydrate failed: four attribute reads and a join, constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > walked",
+			"reason": "only after a hydrate failed: one pass over the region's elements, a contains check against the last element kept whole and a key each, linear in the region's size"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > pair",
+			"reason": "only after a hydrate failed: a common head and tail by key, then a map of keys seen once in the middle on each side, linear in the elements; proven in packages/core/test/browser/hydrate-said.test.ts (#2437 review 10)"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > holds_state",
+			"reason": "only after a hydrate failed, per live element that could not be paired: a few property reads, constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > named",
+			"reason": "only after a hydrate failed, per lost element: two attribute reads and one string, constant work"
 		},
 		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > focus_in",

@@ -30,7 +30,7 @@ import {
 import type { LazyHooks } from '../contract/runtime-hooks.ts';
 import { emit as dt_emit } from '../events/bus.ts';
 import { OgygiaError, warn } from '../messages/lazy.ts';
-import { OG_FP, OG_HEALED, OG_RECOVERED, OGYGIA_KEEP } from '../wire-markup.ts';
+import { OG_FP, OG_HEALED, OG_HTML, OG_RECOVERED, OGYGIA_KEEP } from '../wire-markup.ts';
 import type { FailedReads } from '../class-downloads.ts';
 import { clock, say, type Fresh, type Stale } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
@@ -38,6 +38,7 @@ import { ANCHOR, BLOCK_CLOSE, BLOCK_OPEN, FIRST_BRANCH_OPEN } from './svelte-mar
 import RegionRoot from './RegionRoot.svelte';
 import { RenderCatcher } from './render-catcher.ts';
 import { unmark_html_ranges } from './html-ranges.ts';
+import { scrolled } from './scrolled.ts';
 import {
 	L_ABSOLUTE_URL_SCHEME,
 	L_INIT_SHADOW_REGISTRIES,
@@ -392,18 +393,26 @@ type Before = {
 	focus: Focus | null;
 	scrolled: [Element, number, number][];
 	modal: Element[];
+	values: Map<Element, string | null>;
+	ranged: Set<Element>;
 };
 
 function before_of(region: HTMLElement): Before {
 	const els = region.querySelectorAll('*');
 	const modal_known = typeof CSS !== 'undefined' && CSS.supports?.('selector(:modal)');
-	const scrolled: [Element, number, number][] = [];
+	const moved: [Element, number, number][] = [];
 	const modal: Element[] = [];
+	const values = new Map<Element, string | null>();
 	for (const el of els) {
-		if (el.scrollTop || el.scrollLeft) scrolled.push([el, el.scrollTop, el.scrollLeft]);
-		if (modal_known && el.localName === 'dialog' && el.matches(':modal')) modal.push(el);
+		const tag = el.localName;
+		if (tag === 'input' || tag === 'option') values.set(el, el.getAttribute('value'));
+		if (scrolled.moved(el)) moved.push([el, el.scrollTop, el.scrollLeft]);
+		if (modal_known && tag === 'dialog' && el.matches(':modal')) modal.push(el);
 	}
-	return { els, focus: focus_in(region), scrolled, modal };
+	const ranged = new Set<Element>();
+	for (const host of region.querySelectorAll(`[${OG_HTML}]`))
+		for (const el of host.children) if (!walk_enters(el)) ranged.add(el);
+	return { els, focus: focus_in(region), scrolled: moved, modal, values, ranged };
 }
 
 function focus_in(region: HTMLElement): Focus | null {
@@ -418,44 +427,103 @@ function focus_in(region: HTMLElement): Focus | null {
 	return { host, deep, caret };
 }
 
-const same_field = (a: Element, b: Element): boolean =>
-	a.localName === b.localName &&
-	a.id === b.id &&
-	a.getAttribute('name') === b.getAttribute('name') &&
-	a.getAttribute('type') === b.getAttribute('type');
+const editable = (el: Element): boolean => {
+	const on = el.getAttribute('contenteditable');
+	return on !== null && on !== 'false';
+};
 
-function put_back(region: HTMLElement, ssr_html: string, before: Before): boolean {
-	const live_els = before.els;
-	const twin = new Map<Element, Element>();
-	const fresh = region.ownerDocument.adoptNode(parse_own_html(ssr_html));
-	const want = fresh.querySelectorAll('*');
-	let paired = true;
-	let i = 0;
-	let j = 0;
-	while (i < live_els.length && j < want.length) {
-		const copy = want[j];
-		let k = i;
-		while (k < live_els.length && !same_field(live_els[k], copy)) k++;
-		if (k === live_els.length) {
-			paired = false;
-			j++;
-			continue;
-		}
-		if (k > i) paired = false;
-		i = k;
-		const live = live_els[i];
-		if (walk_enters(live) && walk_enters(copy)) {
-			carry_value(live, copy);
-			twin.set(live, copy);
-		} else {
-			while (i + 1 < live_els.length && live.contains(live_els[i + 1])) i++;
-			while (j + 1 < want.length && copy.contains(want[j + 1])) j++;
-			copy.replaceWith(live);
-		}
-		i++;
-		j++;
+const whole = (el: Element): boolean => !walk_enters(el) || editable(el);
+
+function key_of(el: Element, value: string | null | undefined, is_whole: boolean): string {
+	const tag = el.localName;
+	let type = el.getAttribute('type')?.toLowerCase() ?? '';
+	if (tag === 'input' && (type === '' || type === 'password')) type = 'text';
+	return [tag, el.id, el.getAttribute('name'), type, value ?? null, is_whole].join('\u0000');
+}
+
+type Keyed = { els: Element[]; keys: string[] };
+
+function walked(
+	list: Iterable<Element>,
+	is_whole: (el: Element) => boolean,
+	value: (el: Element) => string | null | undefined
+): Keyed {
+	const els: Element[] = [];
+	const keys: string[] = [];
+	let inside: Element | null = null;
+	for (const el of list) {
+		if (inside?.contains(el)) continue;
+		const w = is_whole(el);
+		inside = w ? el : null;
+		els.push(el);
+		keys.push(key_of(el, value(el), w));
 	}
-	if (i < live_els.length || j < want.length) paired = false;
+	return { els, keys };
+}
+
+function pair(live: Keyed, copy: Keyed): Map<Element, Element> {
+	const lk = live.keys;
+	const ck = copy.keys;
+	const n = lk.length;
+	const m = ck.length;
+	let p = 0;
+	while (p < n && p < m && lk[p] === ck[p]) p++;
+	let s = 0;
+	while (s < n && s < m && lk[n - 1 - s] === ck[m - 1 - s]) s++;
+	const twin = new Map<Element, Element>();
+	if (p === n && n === m) {
+		for (let i = 0; i < n; i++) twin.set(live.els[i], copy.els[i]);
+		return twin;
+	}
+	const head = Math.min(p, n - s, m - s);
+	const tail = Math.min(s, n - p, m - p);
+	for (let i = 0; i < head; i++) twin.set(live.els[i], copy.els[i]);
+	for (let t = 1; t <= tail; t++) twin.set(live.els[n - t], copy.els[m - t]);
+	const live_at = new Map<string, number>();
+	for (let i = head; i < n - tail; i++) live_at.set(lk[i], live_at.has(lk[i]) ? -1 : i);
+	const copy_at = new Map<string, number>();
+	for (let j = head; j < m - tail; j++) copy_at.set(ck[j], copy_at.has(ck[j]) ? -1 : j);
+	for (const [k, i] of live_at) {
+		const j = copy_at.get(k);
+		if (i >= 0 && j !== undefined && j >= 0) twin.set(live.els[i], copy.els[j]);
+	}
+	return twin;
+}
+
+function holds_state(el: Element): boolean {
+	if (el instanceof HTMLInputElement) {
+		if (el.type === 'file') return (el.files?.length ?? 0) > 0;
+		if (el.type === 'checkbox' || el.type === 'radio')
+			return el.checked !== el.defaultChecked || el.indeterminate;
+		return el.value !== el.defaultValue;
+	}
+	if (el instanceof HTMLTextAreaElement) return el.value !== el.defaultValue;
+	if (el instanceof HTMLOptionElement) return el.selected !== el.defaultSelected;
+	return (el instanceof HTMLDetailsElement || el instanceof HTMLDialogElement) && el.open;
+}
+
+function named(el: Element): string {
+	const name = el.getAttribute('name');
+	if (el.id) return `${el.localName}#${el.id}`;
+	return name === null ? el.localName : `${el.localName}[name="${name}"]`;
+}
+
+function put_back(region: HTMLElement, ssr_html: string, before: Before): string[] {
+	const fresh = region.ownerDocument.adoptNode(parse_own_html(ssr_html));
+	const live_whole = (el: Element) => before.ranged.has(el) || whole(el);
+	const live = walked(before.els, live_whole, (el) => before.values.get(el));
+	const copy = walked(fresh.querySelectorAll('*'), whole, (el) =>
+		el.localName === 'input' || el.localName === 'option' ? el.getAttribute('value') : null
+	);
+	const twin = pair(live, copy);
+	const lost: string[] = [];
+	for (const el of live.els) {
+		const to = twin.get(el);
+		if (!to) {
+			if (holds_state(el) || live_whole(el)) lost.push(named(el));
+		} else if (live_whole(el)) to.replaceWith(el);
+		else carry_value(el, to);
+	}
 	region.replaceChildren(fresh);
 	boot_link()[L_INIT_SHADOW_REGISTRIES](region);
 	for (const el of before.modal) {
@@ -470,7 +538,7 @@ function put_back(region: HTMLElement, ssr_html: string, before: Before): boolea
 		now.scrollLeft = left;
 	}
 	const focus = before.focus;
-	if (!focus || focus.deep !== focus.host) return paired;
+	if (!focus || focus.deep !== focus.host) return lost;
 	const target = twin.get(focus.host) ?? focus.host;
 	if ((target instanceof HTMLElement || target instanceof SVGElement) && target.isConnected) {
 		target.focus({ preventScroll: true });
@@ -478,7 +546,7 @@ function put_back(region: HTMLElement, ssr_html: string, before: Before): boolea
 		if (caret && caret[0] !== null && 'setSelectionRange' in target)
 			(target as HTMLInputElement).setSelectionRange(caret[0], caret[1], caret[2] ?? undefined);
 	}
-	return paired;
+	return lost;
 }
 
 function carry_value(live: Element, copy: Element): void {
@@ -869,8 +937,9 @@ export function hydrate_island(
 				const lakes = held;
 				held = null;
 				try {
-					if (!put_back(region, ssr_html, before))
-						warn('island_not_put_back', { entry, why: 'unpaired' });
+					const lost = put_back(region, ssr_html, before);
+					if (lost.length)
+						warn('island_not_put_back', { entry, why: 'unpaired', lost: lost.join(', ') });
 				} catch (broke) {
 					warn('island_not_put_back', { entry, why: 'broke' }, broke);
 				}

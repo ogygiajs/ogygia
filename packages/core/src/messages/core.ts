@@ -726,16 +726,16 @@ export const WARNINGS = {
 		`
 	},
 	island_not_put_back: {
-		text: (a: { entry: string; why: 'no-copy' | 'broke' | 'unpaired' }): string =>
+		text: (a: { entry: string; why: 'no-copy' | 'broke' | 'unpaired'; lost?: string }): string =>
 			({
 				broke: prose`
 					${a.entry} failed to hydrate, and putting its server HTML back threw (the error
 					follows): the region is left as the failed hydrate left it
 				`,
 				unpaired: prose`
-					${a.entry} failed to hydrate, and its elements no longer line up with its server copy
-					(a script added or removed some), so from that point on the region shows the server
-					HTML: what a kept widget, a lake, a region or a field held there is lost
+					${a.entry} failed to hydrate, and its server HTML is back, but a script added or
+					removed elements, so these could not be matched to the server copy and what they held
+					is lost: ${a.lost ?? ''}
 				`,
 				'no-copy': prose`
 					${a.entry} failed to hydrate, and ogygia kept no copy of its server HTML to put back
@@ -747,8 +747,9 @@ export const WARNINGS = {
 			keeps when the region connects, and moves back every part the hydrate never owned (kept
 			widgets, lakes, nested regions, raw HTML ranges) and what the visitor typed. It keeps no
 			copy of a region over 512 KB, to bound memory, nor of one that was empty when it
-			connected. If a script added or removed elements before the hydrate, the parts after the
-			first difference come from the copy. If the put-back itself throws, its error follows this
+			connected. Each element is matched to the copy by its tag, id, name, type and value
+			attribute; when a script added or removed elements, an element that cannot be matched
+			for sure keeps nothing, so no value lands in a field it did not come from. If the put-back itself throws, its error follows this
 			message. The error that failed the hydrate is reported beside it: fix that error, or split
 			a big region so each part stays under the cap.
 		`

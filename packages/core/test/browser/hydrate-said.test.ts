@@ -4,6 +4,7 @@
 // (devtools on for this file: the gate is read off the global when the module is first imported)
 import { afterEach, beforeAll, beforeEach, expect, inject, test, vi } from 'vitest';
 import { from_b64 } from './b64.ts';
+import { scrolled } from '../../src/runtime/scrolled.ts';
 import type { Component } from 'svelte';
 import { claims } from './_walk.ts';
 import type { RegionMismatchedEvent } from '../../src/contract/runtime-hooks.ts';
@@ -45,6 +46,7 @@ const events = (name: string) =>
 
 beforeAll(async () => {
 	init(link_boot());
+	scrolled.watch(document);
 	await load_devalue();
 });
 beforeEach(() => {
@@ -825,7 +827,7 @@ test('an island whose hydrate failed keeps its {@html} content as a third party 
 	region.remove();
 });
 
-test('an island whose elements no longer line up with its server copy says the put-back stopped pairing them (#2437 review 8)', () => {
+test('an island whose hydrate failed with an element a script added that holds nothing puts the rest back and says nothing (#2437 review 8, review 10)', () => {
 	const region = document.createElement('ogygia-region');
 	region.innerHTML = KEPT_THEN_READ;
 	document.body.append(region);
@@ -835,8 +837,7 @@ test('an island whose elements no longer line up with its server copy says the p
 	expect(() => hydrate_island(region, '/kept-then-read', mod, KEPT_THEN_READ, false)).toThrow(
 		error
 	);
-	expect(said.filter((s) => s.includes('island_not_put_back'))).toHaveLength(1);
-	expect(said.find((s) => s.includes('island_not_put_back'))).toContain('line up');
+	expect(said.filter((s) => s.includes('island_not_put_back'))).toEqual([]);
 	region.remove();
 });
 
