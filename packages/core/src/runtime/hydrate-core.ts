@@ -31,13 +31,13 @@ import type { LazyHooks } from '../contract/runtime-hooks.ts';
 import { emit as dt_emit } from '../events/bus.ts';
 import { OgygiaError, warn } from '../messages/lazy.ts';
 import { OG_FP, OG_HEALED, OG_RECOVERED, OGYGIA_KEEP } from '../wire-markup.ts';
+import type { FailedReads } from '../class-downloads.ts';
 import { clock, say, type Fresh, type Stale } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
 import { ANCHOR, BLOCK_CLOSE, BLOCK_OPEN, FIRST_BRANCH_OPEN } from './svelte-markers.ts';
 import RegionRoot from './RegionRoot.svelte';
 import { RenderCatcher } from './render-catcher.ts';
 import { unmark_html_ranges } from './html-ranges.ts';
-import { failed_value_reads } from '../class-downloads.ts';
 import {
 	L_ABSOLUTE_URL_SCHEME,
 	L_INIT_SHADOW_REGISTRIES,
@@ -58,6 +58,8 @@ import {
 	L_WALK_ENTERS,
 	L_WIRE_CODEC
 } from './boot-link-index.ts';
+
+const FAILED_READS = Symbol.for('ogygia.failed-value-reads');
 
 export { init } from './lazy-link.ts';
 
@@ -757,15 +759,16 @@ export function hydrate_island(
 		let healed = false;
 		let strict_error: unknown = null;
 		const after_hydrate = after_region_hydrate(region);
-		const reads = failed_value_reads();
-		const read_before = reads.count;
+		const tab = globalThis as Record<symbol, FailedReads | undefined>;
+		const read_before = tab[FAILED_READS]?.count;
 		const kept: unknown[] = [];
 		try {
 			try {
 				out = quietly(() => attempt(false), kept);
 				healed = repaired;
 			} catch (err) {
-				if (reads.count !== read_before && kept.includes(reads.last)) {
+				const reads = tab[FAILED_READS];
+				if (reads && reads.count !== read_before && kept.includes(reads.last)) {
 					for (const own of kept)
 						if (own !== reads.last)
 							console.error(new OgygiaError('island_hydrate_failed', { entry }), own);

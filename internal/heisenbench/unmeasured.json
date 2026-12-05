@@ -109,14 +109,6 @@
 			"reason": "once per document: one asset() per first-wake file; proven in packages/core/test/document-tail.test.ts"
 		},
 		{
-			"id": "packages/core/src/class-downloads.ts > failed_value_reads",
-			"reason": "once per hydrate: one read of the tab's download record, constant work; proven in packages/core/test/browser/hydrate-said.test.ts (#2437)"
-		},
-		{
-			"id": "packages/core/src/class-downloads.ts > reads_of",
-			"reason": "once per hydrate and per failed read: the record's read counter, made on first use (an older copy's record has none), constant work; proven in packages/core/test/browser/hydrate-said.test.ts (#2437)"
-		},
-		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > put_back",
 			"reason": "only after a hydrate failed: one parse of the region's server copy and one paired pass over its elements, linear in the region's size; proven in packages/core/test/browser/hydrate-said.test.ts (#2437)"
 		},
