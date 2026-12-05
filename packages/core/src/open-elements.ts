@@ -661,7 +661,6 @@ export class OpenElements {
 	readonly #phantom_levels: number[] = [];
 	readonly #phantom_at: number[] = [];
 	readonly #phantom_names = new Map<string, number>();
-	readonly #seen = new Set<string>();
 	#reopened_at = -1;
 	#after_body = false;
 	readonly #camel = new Map<string, number[]>();
@@ -722,7 +721,7 @@ export class OpenElements {
 		if (this.#reopened_at === -1) return NO_NAMES;
 		const at = this.#phantom_at;
 		let out: string[] | null = null;
-		for (let j = at.length - 1; j >= 0; j--) if (at[j] === i) (out ??= []).push(this.#phantoms[j]);
+		for (let j = 0; j < at.length; j++) if (at[j] === i) (out ??= []).push(this.#phantoms[j]);
 		return out ?? NO_NAMES;
 	}
 
@@ -916,8 +915,24 @@ export class OpenElements {
 			if (
 				(n & N_FORMATTING) !== 0 &&
 				(this.#by_name.get(name)?.length ?? 0) + (this.#phantom_names.get(name) ?? 0) >= 3
-			)
+			) {
 				this.#unsure(`a fourth <${name}>, which the browser may drop from its formatting elements`);
+				const names = this.#phantoms;
+				let j = 0;
+				while (j !== names.length && names[j] !== name) j++;
+				if (j !== names.length) {
+					names.splice(j, 1);
+					this.#phantom_levels.splice(j, 1);
+					this.#phantom_at.splice(j, 1);
+					const c = this.#phantom_names.get(name)! - 1;
+					if (c === 0) this.#phantom_names.delete(name);
+					else this.#phantom_names.set(name, c);
+					const at = this.#phantom_at;
+					let v = at.length;
+					while (v !== 0 && at[v - 1] === -1) v--;
+					this.#reopened_at = v === 0 ? -1 : at[v - 1];
+				}
+			}
 			if (!HEAD_CONTENT.has(name) && name !== 'html' && name !== 'head') this.#body_seen = true;
 		}
 		h = flags.length;
@@ -1539,7 +1554,7 @@ export class OpenElements {
 					);
 				this.#phantoms.push(name);
 				this.#phantom_levels.push(0);
-				this.#phantom_at.push(-1);
+				this.#phantom_at.push(j + 0.5);
 				this.#phantom_names.set(name, (this.#phantom_names.get(name) ?? 0) + 1);
 				added++;
 			}
@@ -1584,30 +1599,27 @@ export class OpenElements {
 	}
 
 	#settle_cut(k: number, level: number): void {
-		const names = this.#phantoms;
 		const levels = this.#phantom_levels;
 		const at = this.#phantom_at;
 		let i = at.length;
 		while (i !== 0 && levels[i - 1] === level && (at[i - 1] === -1 || at[i - 1] > k)) i--;
-		const seen = this.#seen;
-		const counts = this.#phantom_names;
-		seen.clear();
-		let w = i;
-		for (let j = i; j < names.length; j++) {
+		const names = this.#phantoms;
+		for (let j = i + 1; j < at.length; j++) {
+			const a = at[j];
 			const name = names[j];
-			if (seen.has(name)) {
-				counts.set(name, counts.get(name)! - 1);
-				continue;
+			let m = j;
+			while (m > i && at[m - 1] > a) {
+				at[m] = at[m - 1];
+				names[m] = names[m - 1];
+				m--;
 			}
-			seen.add(name);
-			names[w] = name;
-			levels[w] = level;
-			at[w] = -1;
-			w++;
+			at[m] = a;
+			names[m] = name;
 		}
-		names.length = w;
-		levels.length = w;
-		at.length = w;
+		for (let j = i; j < at.length; j++) {
+			levels[j] = level;
+			at[j] = -1;
+		}
 		let v = i;
 		while (v !== 0 && at[v - 1] === -1) v--;
 		this.#reopened_at = v === 0 ? -1 : at[v - 1];
