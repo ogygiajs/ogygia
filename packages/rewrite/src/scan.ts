@@ -171,9 +171,18 @@ function context_at(state: ScanState, n: number): Context {
 	const contexts = state.contexts;
 	const elements = state.elements;
 	for (let i = state.linked; i < n; i++)
-		contexts[i] = new Context(elements.name_at(i), i === 0 ? Context.NONE : contexts[i - 1]);
+		contexts[i] = new Context(
+			elements.name_at(i),
+			around(elements, i, i === 0 ? Context.NONE : contexts[i - 1])
+		);
 	if (state.linked < n) state.linked = n;
-	return n === 0 ? Context.NONE : contexts[n - 1];
+	return around(elements, n, n === 0 ? Context.NONE : contexts[n - 1]);
+}
+
+function around(elements: OpenElements, i: number, up: Context): Context {
+	let c = up;
+	for (const name of elements.reopened(i)) c = new Context(name, c);
+	return c;
 }
 
 function island_around(state: ScanState, csr: boolean): boolean {
