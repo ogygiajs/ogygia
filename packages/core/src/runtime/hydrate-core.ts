@@ -30,7 +30,15 @@ import {
 import type { LazyHooks } from '../contract/runtime-hooks.ts';
 import { emit as dt_emit } from '../events/bus.ts';
 import { OgygiaError, warn } from '../messages/lazy.ts';
-import { OG_FP, OG_HEALED, OG_HTML, OG_RECOVERED, OGYGIA_KEEP } from '../wire-markup.ts';
+import {
+	OG_FP,
+	OG_HEALED,
+	OG_HTML,
+	OG_RECOVERED,
+	OG_SLOT,
+	OGYGIA_KEEP,
+	SLOT_HTML
+} from '../wire-markup.ts';
 import type { FailedReads } from '../class-downloads.ts';
 import { clock, say, type Fresh, type Stale } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
@@ -863,6 +871,35 @@ function foreign_hydrate_call(
 	}
 }
 
+type Slotted = Element & { [SLOT_HTML]?: string };
+
+/** Each `<ogygia-slot>` in `region` keeps the markup of the copy this hydrate trusts: the server copy
+ *  (`ssr_html`), or the region as it stands when it has none. Its host re-creates it from that. */
+export function keep_slot_markup(region: Element, ssr_html: string | null): void {
+	const slots = region.getElementsByTagName('ogygia-slot');
+	let server: Map<string, string> | null = null;
+	for (let i = 0; i < slots.length; i++) {
+		const slot = slots[i] as Slotted;
+		if (slot[SLOT_HTML] !== undefined) continue;
+		if (ssr_html === null) {
+			slot[SLOT_HTML] = slot.outerHTML;
+			continue;
+		}
+		server ??= slots_by_id(parse_own_html(ssr_html));
+		const html = server.get(slot.getAttribute(OG_SLOT) ?? '');
+		if (html !== undefined) slot[SLOT_HTML] = html;
+	}
+}
+
+function slots_by_id(copy: ParentNode): Map<string, string> {
+	const out = new Map<string, string>();
+	for (const slot of copy.querySelectorAll('ogygia-slot')) {
+		const id = slot.getAttribute(OG_SLOT);
+		if (id !== null && !out.has(id)) out.set(id, slot.outerHTML);
+	}
+	return out;
+}
+
 /**
  * THE island hydrate step — synchronous from here on (the element already awaited the module and
  * its scheduler turn): seeds, props, envelope, `hydrate()` through the provider, lake restore,
@@ -885,6 +922,7 @@ export function hydrate_island(
 
 	const foreign = is_foreign_entry(entry);
 
+	keep_slot_markup(region, ssr_html);
 	const props = capture_region_ids(region, () => read_region_props(region, foreign));
 
 	if (KIT_PAGES && kit_hydrates_page() && !boot_link()[L_OURS_ON_KIT_DOCUMENT](region)) {

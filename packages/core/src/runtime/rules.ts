@@ -32,6 +32,9 @@
  *   view-transition name (the browser skips the whole transition when a name repeats).
  * - `rule_seed_key_unshipped`: island code reads no `page.data` key the server had and the shaped
  *   page seed left out (seed shaping, `datashake()`; the seed names what it left out in rules builds).
+ * - `rule_slot_markup_kept`: every `<ogygia-slot>` of a mounted island has kept some markup to
+ *   re-create it from (./hydrate-core.ts `keep_slot_markup`, #2429). It checks that markup is kept,
+ *   not whose it is; slot-markup-kept.test.ts checks that it is the server's.
  * - `rule_region_program_shipped`: every region on the page has its program in the build's feature
  *   word (`HAS`, handed in by the boot: `watch_programs`): a live region the live program, a
  *   deferred one the hole program.
@@ -44,7 +47,14 @@ import type { Life, Run } from '@ogygia/machine';
 import { Rules, type BrokenRule } from '../rules.ts';
 import { warn } from '../messages/core.ts';
 import type { PageGlobals } from '../page-globals.ts';
-import { OG_PREFIX, OGYGIA_PREFIX, OGYGIA_RUNTIME, unknown_markers } from '../wire-markup.ts';
+import {
+	OG_PREFIX,
+	OG_SLOT,
+	OGYGIA_PREFIX,
+	OGYGIA_RUNTIME,
+	SLOT_HTML,
+	unknown_markers
+} from '../wire-markup.ts';
 import { F_FRAMES, F_LIVE } from '../contract/features.ts';
 
 type RuntimeRule =
@@ -61,6 +71,7 @@ type RuntimeRule =
 	| 'rule_turns_counted'
 	| 'rule_seed_key_unshipped'
 	| 'rule_transition_name_unique'
+	| 'rule_slot_markup_kept'
 	| 'rule_region_program_shipped';
 
 /** The runtime's rules. */
@@ -110,6 +121,18 @@ function one_mount_per_region(): string | null {
 		// check runs a task after the moves)
 		if (!region.isConnected)
 			return `${entry_of(region)} left the page with its island still mounted`;
+	}
+	return null;
+}
+
+function slots_kept(): string | null {
+	for (const region of R.mounts.keys()) {
+		if (!region.isConnected) continue;
+		for (const slot of region.getElementsByTagName('ogygia-slot')) {
+			if (slot.parentElement?.closest('ogygia-region') !== region) continue;
+			if ((slot as Element & { [SLOT_HTML]?: string })[SLOT_HTML] === undefined)
+				return `${entry_of(region)} has slot ${slot.getAttribute(OG_SLOT) ?? ''} with no markup kept`;
+		}
 	}
 	return null;
 }
@@ -521,6 +544,7 @@ export const install_rules: (dev: boolean) => void = $rules(function install_rul
 	runtime_rules.add('rule_region_left_busy', regions_left_at_rest);
 	runtime_rules.add('rule_turns_counted', turns_counted);
 	runtime_rules.add('rule_transition_name_unique', transition_names_unique);
+	runtime_rules.add('rule_slot_markup_kept', slots_kept);
 	watch_head();
 	(globalThis as PageGlobals).__og_parsed = note_parse;
 	runtime_rules.add('rule_seed_key_unshipped', no_unshipped_read);
