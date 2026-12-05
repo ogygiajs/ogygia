@@ -92,7 +92,10 @@ function disagreements(html: string): string[] {
 test.each([
 	'<table><b>X</table><x-card og-h="1">C</x-card>',
 	'<p><b>X</p><x-card og-h="1">C</x-card>',
-	'<p><b><i>X</p><x-card og-h="1">C</x-card>'
+	'<p><b><i>X</p><x-card og-h="1">C</x-card>',
+	'<p><b><b><b>X</p><x-card og-h="1">C</x-card>',
+	'<p><b><b><b>X</p><b><x-card og-h="1">C</x-card>',
+	'<p><b>X</p><x-card og-h="1">C</x-card><p><i>Y</p><x-card og-h="1">D</x-card>'
 ])(
 	'the scan puts a matched element in the elements the engines build around it (#2489): %s',
 	(html) => {

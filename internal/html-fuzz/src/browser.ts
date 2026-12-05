@@ -194,6 +194,8 @@ export const ORACLE_POINT_PIECES: readonly string[] = [
  *  for the innermost element (headings, options, implied ends). */
 export const ORACLE_REOPEN_PIECES: readonly string[] = [
 	'<p><b>1</p>',
+	'<p><b><b><b>1</p>',
+	'<p><i>1</p>',
 	'<h1><p><b>1</p>',
 	'</br><h2>',
 	'</br><option>',
