@@ -1,6 +1,18 @@
 {
 	"exempt": [
 		{
+			"id": "packages/core/src/messages/core.ts > ERRORS > asset_path_unresolvable > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > ERRORS > asset_path_unresolvable > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/kit-paths.ts > literal_path",
+			"reason": "only for a URL holding [, ( or //, which no build or dev URL does; one probe of Kit's asset(); proven in packages/core/test/kit-paths.test.ts"
+		},
+		{
 			"id": "packages/compiler/src/messages.ts > WARNED > macro_script_unparsed > details",
 			"reason": "a message table entry: wording only"
 		},
@@ -2375,6 +2387,38 @@
 		{
 			"id": "packages/config/src/sim.ts > timer_task > Promise:0~6502f7",
 			"reason": "the same timer task's promise, constant work"
+		},
+		{
+			"id": "packages/config/src/macros-typed.ts > import_meta_og_members",
+			"reason": "the test harness: reads one ambient types file's ImportMetaOg members, once per macros-typed test; proven in packages/compiler/test/core-macros-typed.test.ts"
+		},
+		{
+			"id": "packages/config/src/macros-typed.ts > plugin_macros",
+			"reason": "the test harness: runs one plugin's build hook against a recording builder, once per macros-typed test; proven in packages/compiler/test/core-macros-typed.test.ts"
+		},
+		{
+			"id": "packages/config/src/macros-typed.ts > plugin_macros > Proxy:0~1dfcae > macro",
+			"reason": "the same recording builder's macro, one push per macro a plugin registers"
+		},
+		{
+			"id": "packages/config/src/macros-typed.ts > plugin_macros > Proxy:0~a1b2d0",
+			"reason": "the same recording builder, made once per test"
+		},
+		{
+			"id": "packages/config/src/macros-typed.ts > plugin_macros > Proxy:1~146347 > apply",
+			"reason": "the recording builder's stand-in, answered for any call the build hook makes, constant work"
+		},
+		{
+			"id": "packages/config/src/macros-typed.ts > plugin_macros > Proxy:1~146347 > get",
+			"reason": "the recording builder's stand-in, answered for any property the build hook reads, constant work"
+		},
+		{
+			"id": "packages/config/src/macros-typed.ts > plugin_macros > Proxy:1~146347 > get > <anonymous>~c20148",
+			"reason": "the stand-in's empty string, constant work"
+		},
+		{
+			"id": "packages/config/src/macros-typed.ts > plugin_macros > Proxy:1~b492ef > get",
+			"reason": "the recording builder's property read, constant work"
 		},
 		{
 			"id": "packages/config/src/macro-packages.ts > macro_packages",

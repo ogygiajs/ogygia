@@ -12,6 +12,7 @@
  * that is neither root-absolute, page-relative with a dot, nor a full URL is Kit 2's slash-less mistake.
  */
 import { asset } from '$app/paths';
+import { OgygiaError } from './messages/island.ts';
 
 const KIT_MAJOR = typeof __OGYGIA_KIT_MAJOR__ !== 'undefined' ? __OGYGIA_KIT_MAJOR__ : null;
 
@@ -54,18 +55,26 @@ export function kit_asset(file: string): string {
 			let assets = prefixes.get(request);
 			const known = assets?.urls.get(file);
 			if (known !== undefined) return known;
-			if (file.startsWith('/') && plain_path(file)) {
+			if (file.startsWith('/')) {
 				if (assets === undefined) prefixes.set(request, (assets = request_assets(wants_slash)));
 				if (assets !== null) {
 					const out = assets.prefix + (wants_slash ? file : file.slice(1));
-					if (asset_check !== null) asset_check(file, out, kit_call(file));
+					if (asset_check !== null && plain_path(file)) asset_check(file, out, kit_call(file));
 					assets.urls.set(file, out);
 					return out;
 				}
 			}
 		}
 	}
+	if (!plain_path(file) && file.startsWith('/')) return literal_path(file);
 	return kit_call(file);
+}
+
+function literal_path(file: string): string {
+	if (wants_slash === null) kit_call(PROBE);
+	const assets = request_assets(wants_slash!);
+	if (assets === null) throw new OgygiaError('asset_path_unresolvable', { path: file });
+	return assets.prefix + (wants_slash ? file : file.slice(1));
 }
 
 class RequestAssets {
