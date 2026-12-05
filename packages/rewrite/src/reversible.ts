@@ -708,7 +708,8 @@ export function mark_with(
 					// the text marks: inside a planned host's children, the nearest planned host
 					under: host !== -1 && planned[host] ? host : under_now(),
 					introduced: false,
-					is_template: name === 'template'
+					hidden: (parent?.hidden ?? false) || (name === 'template' && !foreign && !shadow_tpl),
+					is_template: name === 'template' && !foreign
 				});
 			}
 			last_was_pre_start = name === 'pre' || name === 'listing';
@@ -757,7 +758,7 @@ export function mark_with(
 			if (tok.t === 'comment' && !tok.unclosed) {
 				const at = comment_text_at(html, tok.start);
 				if (html.startsWith('og-', at)) {
-					let s = stack.length - 1;
+					let s = top()?.hidden ? -1 : stack.length - 1;
 					while (s >= 0 && !(stack[s].is_template ?? false) && !(planned[stack[s].host] ?? false))
 						s--;
 					const k = s >= 0 && !(stack[s].is_template ?? false) ? stack[s].host : -1;
@@ -1073,7 +1074,7 @@ export function settle(
 				if (sp !== -1 && sp < tok.end) {
 					const k = html.slice(at + 5, sp);
 					const id = k === '-' ? -1 : host_id(k);
-					let s = stack.length - 1;
+					let s = stack[stack.length - 1]?.hidden ? -1 : stack.length - 1;
 					while (s >= 0 && stack[s].host !== id && !(stack[s].is_template ?? false)) s--;
 					if (s === -1 || stack[s].host !== id || !plan.has(id)) {
 						out.push(html.slice(pos, at));
@@ -1151,7 +1152,9 @@ export function settle(
 			}
 			const hidden =
 				(parent?.hidden ?? false) ||
-				(name === 'template' && !has_attr(parse_attrs(html, tok.name_end), 'shadowrootmode'));
+				(name === 'template' &&
+					tok.space === false &&
+					!has_attr(parse_attrs(html, tok.name_end), 'shadowrootmode'));
 			const self = tok.self;
 			if (stand_in) elements.start('og-as', self, false, 0, name);
 			else elements.start(name, self, false, html_attrs(html, name, tok.name_end));
@@ -1225,7 +1228,7 @@ export function settle(
 					under: -1,
 					introduced,
 					hidden,
-					is_template: name === 'template'
+					is_template: name === 'template' && tok.space === false
 				});
 			continue;
 		}
