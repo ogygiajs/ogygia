@@ -9,8 +9,15 @@ import * as FreezeHost from '../test/_fixtures/snippet-freeze/FreezeHost.svelte'
 
 SnippetRender.install();
 
-const SNIPPETS = FreezeHost as unknown as Record<string, Snippet>;
 const NAMES = ['text', 'elements', 'blocks', 'nested', 'component', 'odd', 'one_param'];
+const SNIPPETS: Record<string, Snippet> = Object.fromEntries(
+	NAMES.map((n) => [
+		n,
+		Object.assign((FreezeHost as unknown as Record<string, Snippet>)[n]!, {
+			[Symbol.for('ogygia.snippet')]: true
+		})
+	])
+);
 
 bench(
 	'snippet freeze: an island handed seven bare snippets',

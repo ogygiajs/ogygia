@@ -20,6 +20,31 @@ describe('the server build marks every compiled snippet (#2531)', () => {
 	});
 });
 
+describe('the server build marks the children a component is handed (#2531)', () => {
+	const WRAP = "((s) => ((s[Symbol.for('ogygia.snippet')] = true), s))(";
+	it.each([false, true])('dev: %s', (dev) => {
+		const { code } = compile('<script>import W from "./W.svelte";</script><W><p>hi</p></W>', {
+			generate: 'server',
+			dev,
+			filename: 'P.svelte'
+		}).js;
+		const out = server_marks(code, true)!.code;
+		const children = out.slice(out.indexOf('children:'));
+		expect(children.replace('$.prevent_snippet_stringification(', '')).toMatch(
+			new RegExp(`^children: ${WRAP.replace(/[()[\].]/g, '\\$&')}\\(\\$\\$renderer\\) =>`)
+		);
+	});
+
+	it('leaves the arrows the render runs in place, which never cross as a prop', () => {
+		const { code } = compile('<p>{1}</p>', {
+			generate: 'server',
+			dev: true,
+			filename: 'P.svelte'
+		}).js;
+		expect(server_marks(code, true)?.code ?? '').not.toContain('((s) =>');
+	});
+});
+
 describe('the server build marks what createRawSnippet makes (#2531)', () => {
 	it('under its own name or another', () => {
 		const code = dedent`
@@ -30,6 +55,22 @@ describe('the server build marks what createRawSnippet makes (#2531)', () => {
 		expect(out).toContain(
 			"((s) => ((s[Symbol.for('ogygia.snippet')] = true), s))(raw(() => ({ render: () => '<p></p>' })))"
 		);
+	});
+
+	it('marks a local helper that makes raw snippets, in its own module', () => {
+		const helper = dedent`
+			import { createRawSnippet } from 'svelte';
+			export const raw = (html) => createRawSnippet(() => ({ render: () => html }));
+		`;
+		expect(server_marks(helper, false)!.code).toContain("s[Symbol.for('ogygia.snippet')] = true");
+	});
+
+	it('does not follow a bare re-export of createRawSnippet: each module is marked alone, with no resolver', () => {
+		const user = dedent`
+			import { raw } from '$lib/raw';
+			export const s = raw(() => ({ render: () => '<p></p>' }));
+		`;
+		expect(server_marks(user, false)).toBeNull();
 	});
 
 	it('leaves a module that does not parse alone', () => {
@@ -64,6 +105,19 @@ describe('the server-marks plugin', () => {
 				"import { createRawSnippet } from 'svelte';\ncreateRawSnippet(() => 1);"
 			)
 		).not.toBeNull();
+	});
+
+	it('tells a server environment by what consumes it, not by its name', () => {
+		const run = (environment: unknown) =>
+			(
+				server_marks_plugin(() => []).transform as (
+					this: unknown,
+					code: string,
+					id: string
+				) => unknown
+			).call({ environment }, code, '/r/P.svelte');
+		expect(run({ name: 'edge', config: { consumer: 'server' } })).not.toBeNull();
+		expect(run({ name: 'island-preview', config: { consumer: 'client' } })).toBeNull();
 	});
 
 	it('leaves client builds and other modules alone', () => {

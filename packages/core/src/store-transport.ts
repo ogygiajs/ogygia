@@ -21,6 +21,7 @@
  * Identity, reunification, per-request server isolation: the hub's (see ref.ts).
  */
 
+import { BROWSER } from 'esm-env';
 import { get, writable, derived } from 'svelte/store';
 import { wire } from './live-transport.ts';
 import { register_kind, mint, resolve, type Ref } from './ref.ts';
@@ -124,12 +125,12 @@ export function register_store_kind(): void {
 		match: is_store,
 		encode(value) {
 			const tag = (value as StoreLike)[STORE_TAG];
-			if (tag === undefined) {
+			if (!BROWSER && tag === undefined) {
 				const method = own_method(value as object);
 				if (method !== undefined)
 					throw callback_refused(
 						`a store's method \`${method}\``,
-						'only the value of an unregistered store crosses, and the island gets a plain writable: register its factory with mark_store so its methods are rebuilt there'
+						'only the value of an unregistered store crosses, and the island gets a plain writable: mark its factory with import.meta.og.store(factory) so its methods are rebuilt there'
 					);
 			}
 			return { t: tag ?? GENERIC_TAG, d: get(value as never) };

@@ -43,8 +43,11 @@ export const PAGE_DATA = {
 };
 export const LIVE_ENTRY = '/_app/ogygia/og-region.abc123.js';
 
-const text = (html: string) => createRawSnippet(() => ({ render: () => html }));
-const { island_in, hole_in } = GridSnippets as unknown as { island_in: unknown; hole_in: unknown };
+const as_built = <T extends object>(fn: T): T =>
+	Object.assign(fn, { [Symbol.for('ogygia.snippet')]: true });
+const text = (html: string) => as_built(createRawSnippet(() => ({ render: () => html })));
+const island_in = as_built((GridSnippets as unknown as { island_in: object }).island_in);
+const hole_in = as_built((GridSnippets as unknown as { hole_in: object }).hole_in);
 
 /** A snippet axis value: none, a text snippet, a snippet holding an island, or one holding a hole. */
 function snippet_of(v: string, html: string): unknown {

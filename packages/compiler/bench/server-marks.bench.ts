@@ -7,12 +7,12 @@ function component(snippets: number): string {
 		'<script>import { createRawSnippet } from "svelte"; let { x } = $props();</script>'
 	];
 	for (let i = 0; i < snippets; i++)
-		parts.push(`{#snippet s${i}(item)}<p>{item}{x}</p>{/snippet}<C row={s${i}} />`);
+		parts.push(`{#snippet s${i}(item)}<p>{item}{x}</p>{/snippet}<C row={s${i}} /><C>hi ${i}</C>`);
 	return compile(parts.join('\n'), { generate: 'server', filename: 'P.svelte' }).js.code;
 }
 
 bench(
-	'server marks: a compiled component with twenty snippets, its default export and a raw-snippet import',
+	'server marks: a compiled component with twenty snippets, twenty implicit children, its default export and a raw-snippet import',
 	({ code }) => server_marks(code, true)?.code.length ?? 0,
 	{
 		setup: () => ({ code: component(20) }),
