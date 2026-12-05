@@ -30,6 +30,7 @@ const FileThenRead = (await import('./fixtures/FileThenRead.svelte')).default;
 const StateThenRead = (await import('./fixtures/StateThenRead.svelte')).default;
 const FieldsThenRead = (await import('./fixtures/FieldsThenRead.svelte')).default;
 const RowsThenRead = (await import('./fixtures/RowsThenRead.svelte')).default;
+const EachNamesThenRead = (await import('./fixtures/EachNamesThenRead.svelte')).default;
 const HtmlThenRead = (await import('./fixtures/HtmlThenRead.svelte')).default;
 const { boot_link } = await import('../../src/runtime/lazy-link.ts');
 const { L_LAKE_RELEASE } = await import('../../src/runtime/boot-link-index.ts');
@@ -1027,6 +1028,26 @@ test('an island whose hydrate failed after a script gave a wrapper an id keeps t
 	fail();
 	expect(input(region, '.bob input').value).toBe('bob5');
 	expect(put_back_said()).toEqual([]);
+	region.remove();
+});
+
+const EACH_NAMES_THEN_READ = from_b64(inject('each_names_then_read_render_b64'));
+
+test('an island whose failed hydrate renamed its fields in the client’s order gives the typed value back to the field it was typed in (#2437 review 14)', () => {
+	const region = document.createElement('ogygia-region');
+	region.innerHTML = EACH_NAMES_THEN_READ;
+	document.body.append(region);
+	const sleep = rootLife();
+	watch_region(sleep, region);
+	input(region, 'input[name=a]').value = 'A';
+	const { value, error } = given_up_value();
+	const mod = with_props(EachNamesThenRead, { nm: ['b', 'a'], read: () => String(value.count) });
+	expect(() =>
+		hydrate_island(region, '/each-names-then-read', mod, EACH_NAMES_THEN_READ, false)
+	).toThrow(error);
+	sleep.close();
+	expect(input(region, 'input[name=b]').value).not.toBe('A');
+	if (input(region, 'input[name=a]').value !== 'A') expect(put_back_said().join('')).toContain('a');
 	region.remove();
 });
 
