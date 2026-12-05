@@ -5,6 +5,7 @@ import path from 'node:path';
 import { build, createServer, resolveConfig, type Plugin, type RunnableDevEnvironment } from 'vite';
 import { pathToFileURL } from 'node:url';
 import { ogygia } from '../src/vite/index.ts';
+import { dedent } from '@ogygia/core/contract';
 
 const made: string[] = [];
 afterAll(() => {
@@ -17,11 +18,22 @@ const kit_at = (dir: string, version: string) => {
 	writeFileSync(path.join(dir, 'src', 'runtime', 'shared-server.js'), '');
 	writeFileSync(
 		path.join(dir, 'src', 'runtime', 'control.js'),
-		'export class HttpError {\n\tconstructor(status) {\n\t\tthis.status = status;\n\t}\n}\n'
+		dedent`
+			export class HttpError {
+				constructor(status) {
+					this.status = status;
+				}
+			}
+		`
 	);
 	writeFileSync(
 		path.join(dir, 'src', 'exports', 'index.js'),
-		"import { HttpError } from '../runtime/control.js';\nexport function error(status) {\n\tthrow new HttpError(status);\n}\n"
+		dedent`
+			import { HttpError } from '../runtime/control.js';
+			export function error(status) {
+				throw new HttpError(status);
+			}
+		`
 	);
 	writeFileSync(path.join(dir, 'src', 'exports', 'node', 'index.js'), 'export {};\n');
 	writeFileSync(
@@ -184,14 +196,28 @@ function two_kit_app(name: string) {
 	const running = kit_at(path.join(dir, 'outside', 'node_modules', '@sveltejs', 'kit'), '2.70.0');
 	writeFileSync(
 		path.join(root, 'src', 'routes', '+page.server.js'),
-		"import { error } from '@sveltejs/kit';\nexport function load() {\n\terror(404);\n}\n"
+		dedent`
+			import { error } from '@sveltejs/kit';
+			export function load() {
+				error(404);
+			}
+		`
 	);
 	const entry = path.join(root, 'src', 'server-entry.js');
 	writeFileSync(
 		entry,
-		`import { HttpError } from ${JSON.stringify(path.join(running, 'src', 'runtime', 'control.js'))};\n` +
-			"import { load } from './routes/+page.server.js';\n" +
-			'export function recognised() {\n\ttry {\n\t\tload();\n\t} catch (e) {\n\t\treturn e instanceof HttpError;\n\t}\n\treturn null;\n}\n'
+		dedent`
+			import { HttpError } from ${JSON.stringify(path.join(running, 'src', 'runtime', 'control.js'))};
+			import { load } from './routes/+page.server.js';
+			export function recognised() {
+				try {
+					load();
+				} catch (e) {
+					return e instanceof HttpError;
+				}
+				return null;
+			}
+		`
 	);
 	return { dir, root, running, entry };
 }
