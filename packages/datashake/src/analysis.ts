@@ -1116,12 +1116,13 @@ async function summarize_call(
 	importer: string,
 	resolve: PendingResolver,
 	read: (file: string) => string | null,
-	memo: Map<string, HelperReads>
-): Promise<HelperReads & { why: string }> {
+	memo: Map<string, HelperReads>,
+	hops = 0
+): Promise<HelperReads & { why: string; too_far?: true }> {
 	let specifier = call.specifier;
 	let from = importer;
 	let name = call.imported;
-	for (let hop = 0; hop <= FOLLOW_MAX_HOPS; hop++) {
+	for (let hop = hops; hop <= FOLLOW_MAX_HOPS; hop++) {
 		let resolved: { id: string } | null | undefined;
 		try {
 			resolved = await resolve(specifier, from);
@@ -1164,26 +1165,35 @@ async function summarize_call(
 			name = summary.imported;
 			continue;
 		}
+		let too_far = false;
 		for (const source of summary.follow) {
 			const sub = await summarize_call(
 				{ ...call, specifier: source, imported: summary.imported },
 				file,
 				resolve,
 				read,
-				memo
+				memo,
+				hop + 1
 			);
 			if (sub.keys !== 'all') return sub;
+			if (sub.too_far) too_far = true;
 		}
+		if (too_far) return too_many(name);
 		return {
 			keys: 'all',
 			route: true,
 			why: `\`${name}\` was not found behind the \`export *\` of ${file}`
 		};
 	}
+	return too_many(name);
+}
+
+function too_many(name: string): HelperReads & { why: string; too_far: true } {
 	return {
 		keys: 'all',
 		route: true,
-		why: `\`${name}\` sits behind more than ${FOLLOW_MAX_HOPS} re-exports`
+		why: `\`${name}\` sits behind more than ${FOLLOW_MAX_HOPS} re-exports`,
+		too_far: true
 	};
 }
 
