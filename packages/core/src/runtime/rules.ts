@@ -125,8 +125,6 @@ function one_mount_per_region(): string | null {
 	return null;
 }
 
-// ── a mounted island's slots keep their server markup ──
-
 function slots_kept(): string | null {
 	for (const region of R.mounts.keys()) {
 		if (!region.isConnected) continue;
