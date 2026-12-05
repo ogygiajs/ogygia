@@ -50,6 +50,8 @@ interface StorePayload {
 	d: unknown;
 }
 
+const STORE_TAG: unique symbol = Symbol.for('ogygia.store.tag');
+
 interface StoreRegistry {
 	/** tag → factory, filled by `__register_store_factory` (compiler-emitted or manual). */
 	factories: Map<string, (seed: unknown) => object>;
@@ -60,10 +62,11 @@ const REGISTRY_KEY = Symbol.for('ogygia.stores');
 
 function store_registry(): StoreRegistry {
 	const g = globalThis as Record<symbol, unknown>;
-	return ((g[REGISTRY_KEY] as StoreRegistry | undefined) ??= {
-		factories: new Map(),
-		tags: new WeakMap()
-	});
+	const registry = ((g[REGISTRY_KEY] as Partial<StoreRegistry> | undefined) ??= {
+		factories: new Map()
+	} as Partial<StoreRegistry>);
+	registry.tags ??= new WeakMap();
+	return registry as StoreRegistry;
 }
 
 /** Subscribe-shaped, NOT a `[ogygia.wire]` class instance (wire kind), and NOT an `og_derived`
@@ -103,11 +106,14 @@ const type_of = (v: unknown): string => (v === null ? 'null' : typeof v);
  * THE FLOOR: never detonate on a product that can't carry a brand. A factory may legitimately
  * return undefined/a primitive on one side (SSR-guard pattern) — that passes through unbranded
  * (the `__og_store` wrapper owns the warning, so hand callers stay silent-by-contract). The tag is
- * kept beside the store, not on it, so a frozen or sealed store takes it like any other.
+ * kept beside the store, so a frozen or sealed store takes it like any other, and written on an
+ * extensible store too, where another copy of ogygia reads it.
  */
 export function mark_store<T extends object>(store: T, tag: string): T {
 	if (store === null || (typeof store !== 'object' && typeof store !== 'function')) return store;
 	store_registry().tags.set(store, tag);
+	if (Object.isExtensible(store) && !Object.hasOwn(store, STORE_TAG))
+		Object.defineProperty(store, STORE_TAG, { value: tag, enumerable: false });
 	return store;
 }
 
@@ -117,9 +123,9 @@ export function register_store_kind(): void {
 		k: 'store',
 		match: is_store,
 		encode(value) {
-			const tag = store_registry().tags.get(value as object);
+			const tag = store_tag(value as object);
 			if (!BROWSER && tag === undefined) {
-				const method = own_method(value as object);
+				const method = store_methods(value as object)[0];
 				if (method !== undefined) throw store_refused('this value', method);
 			}
 			return { t: tag ?? GENERIC_TAG, d: get(value as never) };
@@ -156,19 +162,29 @@ const STORE_ONLY: ReadonlySet<string> = new Set(['store']);
 
 const STORE_METHODS: ReadonlySet<string> = new Set(['subscribe', 'set', 'update', 'constructor']);
 
-function own_method(store: object): string | undefined {
+/** The factory tag `mark_store` gave `store`, by this copy of ogygia or another. */
+export function store_tag(store: object): string | undefined {
+	return (
+		store_registry().tags.get(store) ??
+		((store as Record<symbol, unknown>)[STORE_TAG] as string | undefined)
+	);
+}
+
+/** The methods a store has beyond subscribe, set and update: its own, its class's, and those a
+ *  getter hands back. */
+export function store_methods(store: object): string[] {
+	const out: string[] = [];
 	for (
 		let o: object | null = store;
 		o && o !== Object.prototype;
 		o = Object.getPrototypeOf(o) as object | null
 	)
-		for (const key of Object.getOwnPropertyNames(o))
-			if (
-				!STORE_METHODS.has(key) &&
-				typeof Object.getOwnPropertyDescriptor(o, key)?.value === 'function'
-			)
-				return key;
-	return undefined;
+		for (const key of Object.getOwnPropertyNames(o)) {
+			if (STORE_METHODS.has(key) || out.includes(key)) continue;
+			const d = Object.getOwnPropertyDescriptor(o, key)!;
+			if (typeof (d.get ? Reflect.get(store, key) : d.value) === 'function') out.push(key);
+		}
+	return out;
 }
 
 /**

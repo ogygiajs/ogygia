@@ -12505,14 +12505,6 @@
 			"reason": "the walk with_portable_forms ran before, now shared with the hole freeze; its callers' measures count it"
 		},
 		{
-			"id": "packages/core/src/context-bridge.ts > serialize_context > refused_key:2~76d30e",
-			"reason": "only after a callback is refused, to name the key that holds it: one probe per key on a failure path; proven in packages/core/test/plain-function-prop.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/props-wire.ts > stringify_props > refused_key:2~1835ea",
-			"reason": "only after a callback is refused, to name the key that holds it: one probe per key on a failure path; proven in packages/core/test/plain-function-prop.test.ts"
-		},
-		{
 			"id": "packages/compiler/src/vite/index.ts > ogygia > server_marks_plugin:0~0d1b81",
 			"reason": "hands the markup extensions to the server-marks plugin, once per module transform: one flatMap of the configured markup list, measured with the plugin in packages/compiler/bench/server-marks.bench.ts"
 		},
@@ -12537,6 +12529,58 @@
 			"reason": "builds one coded error, once per refused store, constant work; proven in packages/core/test/plain-function-prop.test.ts"
 		},
 		{
+			"id": "packages/core/src/context-bridge.ts > context_key_label",
+			"reason": "names one context key in a refusal, on the failure path only; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/context-bridge.ts > serialize_context > place_refusal:3~06ed84",
+			"reason": "only on the failure path, after a refusal: one probe or one coded error, constant work; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/context-bridge.ts > serialize_context > place_refusal:4~76d30e",
+			"reason": "only on the failure path, after a refusal: one probe or one coded error, constant work; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/callback-refused.ts > is_refusal",
+			"reason": "one set lookup of an error code, only after something threw; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/callback-refused.ts > place_refusal",
+			"reason": "only after a refusal: re-probes the keys once to place it; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/props-wire.ts > stringify_props > place_refusal:3~0f6d73",
+			"reason": "only on the failure path, after a refusal: one probe or one coded error, constant work; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/props-wire.ts > stringify_props > place_refusal:4~1835ea",
+			"reason": "only on the failure path, after a refusal: one probe or one coded error, constant work; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/region-props.ts > region_refusal",
+			"reason": "only after a region prop is refused, to name the region and prop; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/region-props.ts > region_refusal > place_refusal:3~0f6d73",
+			"reason": "only on the failure path, after a refusal: one probe or one coded error, constant work; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/region-props.ts > region_refusal > place_refusal:4~1835ea",
+			"reason": "only on the failure path, after a refusal: one probe or one coded error, constant work; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/transport.ts > ogygiaServerTransport > [computed] > encode",
+			"reason": "one try around the browser transport's encode, per value Kit hands it; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/store-transport.ts > store_methods",
+			"reason": "walks one store's own and prototype keys, only for a store with no factory tag; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/store-transport.ts > store_tag",
+			"reason": "one WeakMap lookup and one property read per store encoded; proven in packages/core/test/boundary-seam.test.ts"
+		},
+		{
 			"id": "packages/core/src/region-snippet.ts > cross_fn",
 			"reason": "one brand check per function in an island's props, then freeze_bare; constant work besides the freeze, which the region benches measure through capture_static"
 		},
@@ -12547,10 +12591,6 @@
 		{
 			"id": "packages/core/src/region-snippet.ts > prepare_region_props > map_functions:1~17a816",
 			"reason": "per function in an island's props: picks its portable form and calls cross_fn, constant work of its own"
-		},
-		{
-			"id": "packages/core/src/store-transport.ts > own_method",
-			"reason": "once per unregistered store that crosses: reads the property names of the store and its prototypes, a handful for any store; proven in packages/core/test/plain-function-prop.test.ts"
 		}
 	]
 }

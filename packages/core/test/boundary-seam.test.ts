@@ -127,6 +127,55 @@ describe('store auto-wire', () => {
 		expect(warns).toEqual([]);
 	});
 
+	it('a registry an older copy of ogygia made, with no tags, still takes a mark', () => {
+		const KEY = Symbol.for('ogygia.stores');
+		const g = globalThis as Record<symbol, unknown>;
+		const before = g[KEY];
+		const made = (seed = 0) => {
+			const { subscribe, set, update } = writable(seed);
+			return { subscribe, set, update, reset: () => set(0) };
+		};
+		try {
+			g[KEY] = { factories: new Map() };
+			__register_store_factory('test/old-registry#made', made);
+			const store = mark_store(made(2), 'test/old-registry#made');
+			const revived = dec_client(enc(store)) as ReturnType<typeof made>;
+			revived.reset();
+			expect(get(revived)).toBe(0);
+		} finally {
+			g[KEY] = before;
+		}
+	});
+
+	it('a mark crosses between copies of ogygia: it is still written on the store, and one written there is read', () => {
+		const TAG = Symbol.for('ogygia.store.tag');
+		const marked = mark_store(writable(1), 'test/copies#a');
+		expect((marked as unknown as Record<symbol, unknown>)[TAG]).toBe('test/copies#a');
+		const made = (seed = 0) => {
+			const { subscribe, set, update } = writable(seed);
+			return { subscribe, set, update, reset: () => set(0) };
+		};
+		__register_store_factory('test/copies#b', made);
+		const older = Object.defineProperty(made(3), TAG, { value: 'test/copies#b' });
+		const revived = dec_client(enc(older)) as ReturnType<typeof made>;
+		expect(get(revived)).toBe(3);
+		revived.reset();
+		expect(get(revived)).toBe(0);
+	});
+
+	it('the boundary check names every method a store would lose, its class methods too, and says it is refused', () => {
+		class Counter {
+			subscribe(run: (v: number) => void) {
+				run(0);
+				return () => {};
+			}
+			bump() {}
+		}
+		const found = boundary_problems({ c: new Counter() });
+		expect(found.map((f) => f.detail).join(' ')).toMatch(/bump[\s\S]*refused/);
+		expect(found.map((f) => f.detail).join(' ')).not.toMatch(/mark_store|plain writable/);
+	});
+
 	it('unregistered factory tag DEGRADES to a plain writable (graceful floor) with a warning', () => {
 		const s = mark_store(writable(1), 'test/ghost#neverRegistered');
 		const warns: string[] = [];

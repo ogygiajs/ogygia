@@ -10,14 +10,14 @@
  */
 import { getContext, hasContext, setContext as svelte_set_context } from 'svelte';
 import { parse, stringify } from 'devalue';
-import { DEV } from 'esm-env';
+import { BROWSER, DEV } from 'esm-env';
 import { REF_WIRE_KEY, ref_reducer, ref_reviver, batch } from './ref.ts';
 // PULL-registration: kinds register inside the seam functions below (idempotent, tree-shake-proof,
 // and the modules stay free of import-time side effects).
 import { register_wire_kind } from './live-transport.ts';
 import { register_store_kind, register_derived_kind } from './store-transport.ts';
 import { register_snippet_kind } from './region-snippet.ts';
-import { refused_at, refused_key } from './callback-refused.ts';
+import { is_refusal, place_refusal, refused_at } from './callback-refused.ts';
 import { register_fn_kind } from './fn-transport.ts';
 
 function ensure_ctx_kinds(): void {
@@ -70,10 +70,14 @@ export function serialize_context(values: object): string {
 			stringify(crossing, { [REF_WIRE_KEY]: ref_reducer(PROVIDE_FAMILIES) })
 		);
 	} catch (e) {
-		const name = refused_key(e, crossing, (v) =>
-			stringify({ v }, { [REF_WIRE_KEY]: ref_reducer(PROVIDE_FAMILIES) })
+		if (BROWSER) throw e;
+		throw place_refusal(
+			e,
+			crossing,
+			'<Provide>',
+			(k) => `context key \`${k}\``,
+			(v) => stringify({ v }, { [REF_WIRE_KEY]: ref_reducer(PROVIDE_FAMILIES) })
 		);
-		throw name === undefined ? e : refused_at(e, '<Provide>', `context key \`${name}\``);
 	}
 }
 
@@ -115,7 +119,13 @@ export function serialize_provided_context(map: Map<string, unknown>): string | 
 				stringify_bridgeable({ [k]: obj[k] });
 				safe[k] = obj[k];
 				if (DEV) warn_boundary(k, obj[k], false);
-			} catch {
+			} catch (e) {
+				if (
+					!BROWSER &&
+					is_refusal(e) &&
+					(e as { code: string }).code === 'store_method_cannot_cross'
+				)
+					throw refused_at(e, 'setContext', `context key ${context_key_label(k)}`);
 				// Can't bridge (function / DOM / unwired class) — native setContext still served the
 				// same-root tree; islands won't see this key. In DEV, say exactly why.
 				if (DEV) warn_boundary(k, obj[k], true);
@@ -136,6 +146,11 @@ function warn_ctx_size(map: Map<string, unknown>, total: number): void {
 		.map(([k, n]) => `${key_label(key_of(k))} ~${(n / 1024).toFixed(1)}kB`)
 		.join(', ');
 	warn('context_marker_large', { size: (total / 1024).toFixed(1), top });
+}
+
+function context_key_label(name: string): string {
+	const key = key_of(name);
+	return typeof key === 'string' ? `\`${key}\`` : key_label(key);
 }
 
 /** DEV: explain a dropped (or degraded-but-bridged) context key via the classifier. */

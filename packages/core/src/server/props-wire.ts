@@ -29,13 +29,14 @@
  * Universal module (no Node imports): Region.svelte imports it on both legs; nothing here runs on
  * the client.
  */
+import { BROWSER } from 'esm-env';
 import { devalue_text } from './devalue-text.ts';
 import { escape_script_text } from '../escape.ts';
 import { REF_WIRE_KEY, placed, ref_reducer } from '../ref.ts';
 import { register_wire_kind } from '../live-transport.ts';
 import { register_store_kind, register_derived_kind } from '../store-transport.ts';
 import { register_snippet_kind } from '../region-snippet.ts';
-import { refused_at, refused_key } from '../callback-refused.ts';
+import { place_refusal } from '../callback-refused.ts';
 import { register_fn_kind } from '../fn-transport.ts';
 import { OgygiaError } from '../messages/server.ts';
 import { analyze, json_culprit, SEED_REF_KEY } from '../seed-refs.ts';
@@ -93,10 +94,16 @@ export function stringify_props(
 			: minted;
 		return devalue_text(value, reducers);
 	} catch (e) {
-		const key = refused_key(e, value, (v) =>
-			devalue_text({ v }, { [REF_WIRE_KEY]: ref_reducer(PROP_FAMILIES) })
-		);
-		if (key !== undefined) throw refused_at(e, `island ${entry}`, `prop \`${key}\``);
+		const at = BROWSER
+			? e
+			: place_refusal(
+					e,
+					value,
+					`island ${entry}`,
+					(k) => `prop \`${k}\``,
+					(v) => devalue_text({ v }, { [REF_WIRE_KEY]: ref_reducer(PROP_FAMILIES) })
+				);
+		if (at !== e) throw at;
 		const detail = e instanceof Error ? e.message : String(e);
 		throw new OgygiaError('prop_not_serializable', { entry, detail });
 	}
