@@ -11,6 +11,7 @@ import { first_cause } from '../src/messages/cause.ts';
 import { TAB_STOP_OK } from '../src/markdown/document.ts';
 import { __set_fence_cache_dir, type HighlightedBlock } from '../src/markdown/fence-cache.ts';
 import { text_ranges } from '../src/markdown/text-ranges.ts';
+import { mapped_line } from '../src/markdown/tabs.ts';
 import { page_sections } from '../src/site/search-sections.ts';
 import { __heisenbench as markdown_index } from '../src/markdown/preprocess.ts';
 import { __heisenbench as search } from '../src/site/search.ts';
@@ -291,3 +292,8 @@ bench(
 	({ stamps }) => Number(markdown_index.unchanged(KEPT_READS, stamps)),
 	{ setup: () => ({ stamps: markdown_index.stamps_of(KEPT_READS) }) }
 );
+
+const LINE_MAP = [0, 0, 1, 1, 1, 2];
+
+bench('line maps: a written line and one past the end, mapped to the source lines they came from', () =>
+	mapped_line(LINE_MAP, 3) + mapped_line(LINE_MAP, LINE_MAP.length + 4));

@@ -15,7 +15,7 @@ import { scope } from '@ogygia/machine';
 import { bridge } from '../bridge.ts';
 import { RegionStore } from '../region-store.ts';
 import { container_lines } from './containers.ts';
-import { transform_tabs } from './tabs.ts';
+import { mapped_line, transform_tabs } from './tabs.ts';
 import { is_mapping, parse_yaml } from './frontmatter.ts';
 import { error_at_or_start } from './error-at.ts';
 import { module_script, try_region_emit } from './region-emit.ts';
@@ -290,8 +290,8 @@ export function markdown_group(
 			}
 			const written_at = (line: number): readonly [number, number] => {
 				let at = line - 1;
-				if (box_lines) at = box_lines[at] ?? at;
-				if (tab_lines) at = tab_lines[at] ?? at;
+				if (box_lines) at = mapped_line(box_lines, at);
+				if (tab_lines) at = mapped_line(tab_lines, at);
 				return lines_at ? lines_at.at(at + 1) : [at + 1, 0];
 			};
 
