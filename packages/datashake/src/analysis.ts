@@ -218,7 +218,7 @@ export function summarize_export(
 	kind: 'svelte' | 'script',
 	name: string,
 	arg: number,
-	found: { route: boolean; missing?: boolean } = { route: false }
+	found: { route: boolean; missing?: boolean; local?: string } = { route: false }
 ): ExportSummary {
 	const roots = parse_roots(code, id, kind);
 	if (!roots) return 'all';
@@ -294,6 +294,7 @@ export function summarize_export(
 			}
 		});
 		if (fn) {
+			if (fn_name !== null) found.local = fn_name;
 			const rebound = fn_name;
 			if (rebound !== null && roots.some((r) => assigned_names(r).has(rebound))) return 'all';
 			break;
@@ -1207,18 +1208,22 @@ async function summarize_call(
 				at: visit,
 				why: `\`${file}\` is a component, not a helper that reads the page`
 			};
-		const found: { route: boolean; missing?: boolean } = { route: false };
+		const found: { route: boolean; missing?: boolean; local?: string } = { route: false };
 		const summary = summarize_export(code, file, kind, name, call.arg, found);
 		if (found.missing) return not_found(`\`${name}\` is not exported by ${file}`);
 		if (summary === 'all')
 			return {
 				keys: 'all',
 				route: true,
-				at: visit,
+				at: `${file}#${found.local ?? name}`,
 				why: `\`${name}\` in ${file} hands the page on, or is not a plain function`
 			};
 		if (!is_reexport(summary)) {
-			const reads: HelperReads = { keys: summary, route: found.route, at: visit };
+			const reads: HelperReads = {
+				keys: summary,
+				route: found.route,
+				at: `${file}#${found.local ?? name}`
+			};
 			memo.set(memo_key, reads);
 			return { ...reads, why: '' };
 		}
@@ -1255,12 +1260,6 @@ async function summarize_call(
 			if (sub.too_far) too_far = true;
 			if (sub.unknown) unknown ??= sub;
 		}
-		if (answer !== null && too_far && answer.keys !== 'all')
-			return {
-				keys: 'all',
-				route: true,
-				why: `\`${name}\` may also be exported by a branch of ${file} past ${FOLLOW_MAX_HOPS} re-exports, which would leave it ambiguous`
-			};
 		if (answer !== null) return answer;
 		if (unknown !== null) return unknown;
 		return too_far
