@@ -24,7 +24,7 @@ function decide(
 	// @why a hidden piece's elements are read and observed though they draw nothing, since a class outside the region can show them and only their own observer entries then say so; while hidden they count as unseen, but what the walk can't reach has no such entry, so it counts as on screen, hidden or not (test: test/browser/region-box.test.ts › a region on screen whose hidden piece is shown as display: contents by a class outside the region wakes (#2470 review 10))
 	const off = shut || hidden(el);
 	// @why a shadow tree changes with no record an observer gets (an upgrade, a shadow root attached later, a slot assigned, a closed root), and generated content is not in the DOM, so a box-less shadow host, custom element, slot or element whose generated content draws counts as on screen; hidden text sends no observer entry when it shows, so it counts too: early, never late (test: test/browser/region-box.test.ts › a region below the screen holding a web component defined after the watch starts, whose shadow root holds a box, wakes by the time it is scrolled to (#2470 review 15))
-	if (opaque(el)) return true;
+	if (opaque(el, off)) return true;
 	if (off)
 		for (let n = el.firstChild; n; n = n.nextSibling)
 			if (n.nodeType === 3 && /\S/.test((n as Text).data)) return true;
@@ -113,6 +113,7 @@ function place(
 
 class Tracker {
 	readonly io: IntersectionObserver;
+	readonly ro: ResizeObserver | null;
 	readonly seen = new WeakMap<Element, Seen>();
 	readonly part_of = new WeakMap<Element, Set<Element>>();
 	readonly followed = new WeakMap<Element, Map<Element, readonly Element[]>>();
@@ -129,6 +130,25 @@ class Tracker {
 		const io = seen.observer((entries) => this.#report(entries), { rootMargin: root_margin });
 		if (!io) throw new ReferenceError('IntersectionObserver is not defined');
 		this.io = owner.watch(io);
+		this.ro =
+			typeof ResizeObserver === 'undefined'
+				? null
+				: owner.watch(new ResizeObserver((entries) => this.#resized(entries)));
+	}
+
+	// @why IntersectionObserver sends nothing when an element off screen loses or gains its box (a class turns it display: contents, an image loads), and a ResizeObserver does (test: test/browser/region-box.test.ts › a region below the screen whose piece loses its box by a class on the piece wakes by the time it is scrolled to (#2470 review 16))
+	#resized(entries: ResizeObserverEntry[]): void {
+		const touched = new Set<Element>();
+		for (const e of entries) {
+			const t = e.target;
+			const part = this.part_of.get(t);
+			const s = this.seen.get(t);
+			if (!part || !s) continue;
+			const r = t.getBoundingClientRect();
+			this.seen.set(t, { crosses: s.crosses, w: r.width, h: r.height });
+			for (const watched of part) touched.add(watched);
+		}
+		for (const el of touched) this.#settle(el);
 	}
 
 	#swapped(records: MutationRecord[]): void {
@@ -180,7 +200,10 @@ class Tracker {
 	#observe(target: Element, watched: Element): void {
 		let part = this.part_of.get(target);
 		if (!part) this.part_of.set(target, (part = new Set()));
-		if (!part.size) this.io.observe(target);
+		if (!part.size) {
+			this.io.observe(target);
+			this.ro?.observe(target);
+		}
 		part.add(watched);
 	}
 
@@ -190,6 +213,7 @@ class Tracker {
 		this.part_of.delete(target);
 		this.seen.delete(target);
 		this.io.unobserve(target);
+		this.ro?.unobserve(target);
 	}
 
 	#follow(

@@ -676,23 +676,45 @@ it('a region below the screen holding a shadow host whose slotted box moves into
 		later: (at) => at.querySelector('[slot]')!.setAttribute('slot', 'a')
 	}));
 
-it('a region below the screen holding a box-less element with empty generated content stays asleep until it is scrolled to (#2470 review 15)', () =>
-	wakes_by_scroll(`<span class="e" style="display: contents"></span>${CARD}`, { asleep: true }));
+it('a region below the screen holding an element with no size and empty generated content stays asleep until it is scrolled to (#2470 review 15)', () =>
+	wakes_by_scroll(`<span class="e"></span>${CARD}`, { asleep: true }));
 
-it('a region below the screen holding a plain box-less span that gets a shadow root after the watch starts wakes by the time it is scrolled to (#2470 review 16)', () =>
-	wakes_by_scroll('<span class="d"></span>', {
-		asleep: false,
-		later: (at) => {
-			at.querySelector('.d')!.attachShadow({ mode: 'open' }).innerHTML = `${HOST}${CARD}`;
-		}
-	}));
+it('a region holding an empty plain inline span that gets a shadow root after the watch starts is not told: no observer reports it, so it stays asleep even once scrolled to, as the docs say (#2470 review 16)', async () => {
+	root = document.createElement('div');
+	document.body.prepend(root);
+	root.innerHTML = `${SHOWN}${below(R('<span class="d"></span>'))}`;
+	const el = root.querySelector('ogygia-region')!;
+	let fired = 0;
+	let unseen = 0;
+	once_on_screen(
+		el,
+		'0px',
+		() => fired++,
+		() => unseen++
+	);
+	await expect.poll(() => unseen, { timeout: 2_000 }).toBe(1);
+	root.querySelector('.d')!.attachShadow({ mode: 'open' }).innerHTML = `${HOST}${CARD}`;
+	await frame();
+	scrollTo(0, innerHeight * 2);
+	try {
+		await frame();
+		await frame();
+		await frame();
+		expect(fired, 'no record says the span got a shadow root').toBe(0);
+		expect(on_screen(el)).toBe(false);
+	} finally {
+		scrollTo(0, 0);
+	}
+});
 
 const W = `<div class="w">${CARD}</div>`;
 const w_of = (at: Element) => at.querySelector<HTMLElement>('.w')!;
 
+it('a region below the screen whose piece loses its box by a class on the piece wakes by the time it is scrolled to (#2470 review 16)', () =>
+	wakes_by_scroll(W, { asleep: true, later: (at) => w_of(at).classList.add('c') }));
+
 for (const [how, inner, later] of [
 	['a class on an ancestor outside the region', W, (at: Element) => at.classList.add('open')],
-	['a class on the piece', W, (at: Element) => w_of(at).classList.add('c')],
 	['its inline style', W, (at: Element) => (w_of(at).style.display = 'contents')],
 	[
 		'its inline style, hidden for a frame first',

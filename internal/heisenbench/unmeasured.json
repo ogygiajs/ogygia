@@ -4906,7 +4906,7 @@
 		},
 		{
 			"id": "packages/core/src/runtime/viewport.ts > place",
-			"reason": "browser only, per settle or one-off read: the bounded walk (decide: 128 pieces in all, a computed style per box-less piece outside hidden ones), then holds_text and laid_out as their reasons say; measured with 50 regions of 100 items: the first settle of all 5050 entries 8 to 12 ms, each scroll callback at most 1 ms, in three engines"
+			"reason": "browser only, per settle or one-off read: the bounded walk (decide: 128 pieces in all, a computed style per box-less piece outside hidden ones), then text_box and laid_out as their reasons say; measured with 50 regions of 100 items: the first settle of all 5050 entries 8 to 12 ms, each scroll callback at most 1 ms, in three engines"
 		},
 		{
 			"id": "packages/core/src/runtime/viewport.ts > Tracker > #settle > place:2~a833f6",
@@ -4923,6 +4923,14 @@
 		{
 			"id": "packages/core/src/runtime/viewport.ts > on_screen > place:3~a1b2d0",
 			"reason": "browser only: does nothing (a one-off read keeps no box)"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > Tracker > #resized",
+			"reason": "browser only: per batch of size changes of watched pieces, one box read each, then one settle per region they stand for"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > Tracker > constructor > ResizeObserver:0~10c9a3",
+			"reason": "browser only: the size observer's callback, handing its entries to #resized"
 		},
 		{
 			"id": "packages/core/src/runtime/viewport.ts > Tracker > #host",

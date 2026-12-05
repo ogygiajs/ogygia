@@ -20,9 +20,11 @@ export type Reach = {
 	/** Is `el`, which has no box, hidden (`display: none`)? Then it and all in it draw nothing. */
 	hidden: (el: Element) => boolean;
 	/** Does `el`, which has no box, draw what a walk of plain light DOM can't read: a shadow host, a
-	 *  custom element (it may have a shadow root no one can see, or get one later), a slot, or
-	 *  generated content (`::before` or `::after`) that draws? Then it counts as on screen. */
-	opaque: (el: Element) => boolean;
+	 *  custom element (it may have a shadow root no one can see, or get one later), a slot,
+	 *  generated content (`::before` or `::after`) that draws, or, unless it is `off` (hidden), no
+	 *  box and nothing in it at all (what draws there is a closed shadow root's)? Then it counts as
+	 *  on screen. */
+	opaque: (el: Element, off: boolean) => boolean;
 	/** The box around two boxes; past when either is. */
 	union: (a: Box | null, b: Box) => Box;
 };
@@ -53,9 +55,17 @@ function hidden(el: Element): boolean {
 	return getComputedStyle(el).display === 'none';
 }
 
-function opaque(el: Element): boolean {
+function opaque(el: Element, off: boolean): boolean {
 	const name = el.localName;
 	if (el.shadowRoot || name === 'slot' || (name.includes('-') && !name.startsWith('ogygia-')))
+		return true;
+	if (
+		!off &&
+		!name.startsWith('ogygia-') &&
+		!el.firstElementChild &&
+		!/\S/.test(el.textContent!) &&
+		!el.getClientRects().length
+	)
 		return true;
 	for (const at of ['::before', '::after'])
 		if (!/^(none|normal|""|'')$/.test(getComputedStyle(el, at).content)) return true;

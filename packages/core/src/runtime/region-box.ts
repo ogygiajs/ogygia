@@ -25,7 +25,7 @@ export function drawn_box(
 	const ins = reach.pieces(el, left.n);
 	const past = ins.length > left.n || (depth === 0 && ins.length > 0);
 	left.n = ins.length > left.n ? 0 : left.n - (depth > 0 ? ins.length : 0);
-	let gen = reach.opaque(el);
+	let gen = reach.opaque(el, off);
 	let box: Box | null = null;
 	let range: Range | null = null;
 	let i = 0;
