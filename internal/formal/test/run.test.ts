@@ -1111,6 +1111,23 @@ describe('pnpm formal', () => {
 		);
 	});
 
+	for (const [name, what, from, to, pinned] of [
+		['Flights', 'a size read less one', /^Flights == 1\.\.MaxFlights$/m, 'Flights == 1..(MaxFlights - 1)', 12491],
+		['PageRetry', 'a size read less one', /^Holes == 1\.\.N$/m, 'Holes == 1..(N - 1)', 28905],
+		['PageRetry', 'a budget spent one early', /spent >= Budget$/m, 'spent >= Budget - 1', 28905]
+	] as const)
+		it(`fails ${name} with ${what}, by the states its model says it has`, () => {
+			const out = check_at([model(name)], edited(name, (text) => text.replace(from, to)));
+			assert.ok(
+				out.failures.some((f) =>
+					new RegExp(
+						`^${name}: with no bug planted, the design has \\d+ states at its sizes, and its model says ${pinned}`
+					).test(f)
+				),
+				out.failures.join('\n') || 'no failure at all'
+			);
+		});
+
 	it('fails a design that declares a size and never reads it, so the model runs at its least size in name only, by the size', () => {
 		const out = check_at(
 			[model('Flights')],
