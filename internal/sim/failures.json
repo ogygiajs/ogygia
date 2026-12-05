@@ -4688,12 +4688,6 @@
 			"name": "a derived store revived without its formula"
 		},
 		{
-			"site": "packages/core/src/store-transport.ts > mark_store > catch:0",
-			"reason": "`catch { if (typeof console !== 'undefined') { warn('store_not_extensi…`: proved: the catch made to rethrow turns the test red, twice",
-			"test": "packages/core/test/quiet-failures.test.ts",
-			"name": "a store that cannot take its tag is returned as is, and said"
-		},
-		{
 			"site": "packages/core/src/html.ts > Html > constructor > throw:0",
 			"reason": "`throw new TypeError('Html is made by html(), attr() or trusted_html()…`: proved: the throw removed turns the test red, twice",
 			"test": "packages/core/test/refusals.test.ts",

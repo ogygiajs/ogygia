@@ -311,6 +311,21 @@ export const ERRORS = {
 			snippet. Children that contain another island cannot be frozen yet.
 		`
 	},
+	store_method_cannot_cross: {
+		text: (a: { where: string; method: string }): string => prose`
+			${a.where} holds a store whose method \`${a.method}\` can't cross the island boundary:
+			ogygia does not know the factory that makes the store, so only its value would cross, as a
+			plain writable. Mark its factory with import.meta.og.store(factory) so the island rebuilds
+			the store, methods and all, from its value.
+		`,
+		details: (): string => prose`
+			A store crosses into an island as its value, and the island rebuilds it. A plain store
+			(subscribe, set, update) is rebuilt as a writable. A store with methods of its own, such as
+			a persisted store's \`reset\`, needs its factory on the other side, because methods are
+			code and never cross. The build finds most factories on its own; mark any other with
+			\`import.meta.og.store(factory)\`.
+		`
+	},
 	snippet_freeze_not_installed: {
 		text: (a: { where: string }): string => prose`
 			${a.where} is a bare snippet that must freeze to HTML to cross, but nothing that renders
@@ -1126,18 +1141,6 @@ export const WARNINGS = {
 			the host's (#2221, https://github.com/ogygiajs/ogygia/issues/2221). Outside those, a page
 			whose own region imports the module and carries no env, or one that does not decode, is an
 			ogygia bug: please report it with the page that shows it.
-		`
-	},
-	store_not_extensible: {
-		text: (a: { tag: string }): string => prose`
-			store "${a.tag}": the store object is not extensible (frozen/sealed), so it cannot carry
-			its factory brand — it will cross boundaries as a plain writable (custom methods
-			unavailable). Brand before freezing, or leave the store extensible.
-		`,
-		details: (): string => prose`
-			A store crosses into an island with a mark naming the factory that rebuilds it. A frozen
-			store cannot take the mark, so it crosses as a plain writable. Freeze it after it is
-			branded, or leave it extensible.
 		`
 	},
 	store_factory_missing: {

@@ -26,7 +26,7 @@ import { get, writable, derived } from 'svelte/store';
 import { wire } from './live-transport.ts';
 import { register_kind, mint, resolve, type Ref } from './ref.ts';
 import { OgygiaError, warn } from './messages/island.ts';
-import { callback_refused } from './callback-refused.ts';
+import { store_refused } from './callback-refused.ts';
 
 /** Brand on an `og_derived` store: the RECIPE (sources + formula) it was made from. */
 const DERIVED_BRAND = Symbol.for('ogygia.derived');
@@ -37,14 +37,10 @@ export const STORE_WIRE_KEY = 'OgygiaW';
 /** Generic tag: decode with a bare `writable(seed)`. */
 const GENERIC_TAG = 'svelte:writable';
 
-/** Brand carrying a factory tag on a store object (non-enumerable, set by `mark_store`). */
-const STORE_TAG: unique symbol = Symbol.for('ogygia.store.tag');
-
 interface StoreLike {
 	subscribe: (run: (value: unknown) => void) => unknown;
 	set?: (value: unknown) => void;
 	update?: (fn: (value: unknown) => unknown) => void;
-	[STORE_TAG]?: string;
 }
 
 /** Legacy wire shape (`t` factory tag, `i` id, `d` current value) — a hub Ref minus its kind. */
@@ -57,13 +53,17 @@ interface StorePayload {
 interface StoreRegistry {
 	/** tag → factory, filled by `__register_store_factory` (compiler-emitted or manual). */
 	factories: Map<string, (seed: unknown) => object>;
+	tags: WeakMap<object, string>;
 }
 
 const REGISTRY_KEY = Symbol.for('ogygia.stores');
 
 function store_registry(): StoreRegistry {
 	const g = globalThis as Record<symbol, unknown>;
-	return ((g[REGISTRY_KEY] as StoreRegistry | undefined) ??= { factories: new Map() });
+	return ((g[REGISTRY_KEY] as StoreRegistry | undefined) ??= {
+		factories: new Map(),
+		tags: new WeakMap()
+	});
 }
 
 /** Subscribe-shaped, NOT a `[ogygia.wire]` class instance (wire kind), and NOT an `og_derived`
@@ -102,19 +102,12 @@ const type_of = (v: unknown): string => (v === null ? 'null' : typeof v);
  *
  * THE FLOOR: never detonate on a product that can't carry a brand. A factory may legitimately
  * return undefined/a primitive on one side (SSR-guard pattern) — that passes through unbranded
- * (the `__og_store` wrapper owns the warning, so hand callers stay silent-by-contract). A
- * frozen/sealed store can't take the stamp either — it degrades to the generic tier (value
- * still crosses; only factory-grafted methods are lost), with a warning naming the tag.
+ * (the `__og_store` wrapper owns the warning, so hand callers stay silent-by-contract). The tag is
+ * kept beside the store, not on it, so a frozen or sealed store takes it like any other.
  */
 export function mark_store<T extends object>(store: T, tag: string): T {
 	if (store === null || (typeof store !== 'object' && typeof store !== 'function')) return store;
-	try {
-		Object.defineProperty(store, STORE_TAG, { value: tag, enumerable: false });
-	} catch {
-		if (typeof console !== 'undefined') {
-			warn('store_not_extensible', { tag });
-		}
-	}
+	store_registry().tags.set(store, tag);
 	return store;
 }
 
@@ -124,14 +117,10 @@ export function register_store_kind(): void {
 		k: 'store',
 		match: is_store,
 		encode(value) {
-			const tag = (value as StoreLike)[STORE_TAG];
+			const tag = store_registry().tags.get(value as object);
 			if (!BROWSER && tag === undefined) {
 				const method = own_method(value as object);
-				if (method !== undefined)
-					throw callback_refused(
-						`a store's method \`${method}\``,
-						'only the value of an unregistered store crosses, and the island gets a plain writable: mark its factory with import.meta.og.store(factory) so its methods are rebuilt there'
-					);
+				if (method !== undefined) throw store_refused('this value', method);
 			}
 			return { t: tag ?? GENERIC_TAG, d: get(value as never) };
 		},
