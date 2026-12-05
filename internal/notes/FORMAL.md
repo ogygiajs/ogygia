@@ -582,6 +582,11 @@ fails on main, run and noted, in its own commit, then the fix. If the fix is lar
 
 ## What the models do not say yet
 
+Fairness is weak fairness on each `OwedBy(o)`, and nothing else: an owed step that stays enabled is
+taken. A promise that needs strong fairness (a step enabled now and then, never for good, is
+taken: a cache entry evicted under contention, a lock contended by owners that come and go) cannot
+be stated yet, so no design here says it.
+
 Promises in `packages/machine/README.md` (or a primitive's JSDoc) with no property and no planted
 bug yet, tracked in #2375:
 
