@@ -414,7 +414,7 @@ it('a region holding twenty cards at its top level, below the screen, stays asle
 it('a region holding fifty cards at its top level, below the screen, stays asleep until it is scrolled to (#2470 review 9)', () =>
 	asleep_below_until_scrolled('<div style="height: 40px">card</div>'.repeat(50)));
 
-const SHOWN = `<style>.p { display: none } .open .p { display: contents } .q { display: none } .open .q { display: block; height: 0 } .t { display: none } .open .t { display: block } .open .v { display: none }</style>`;
+const SHOWN = `<style>.p { display: none } .open .p { display: contents } .q { display: none } .open .q { display: block; height: 0 } .t { display: none } .open .t { display: block } .open .v { display: none } .g::before { content: 'hello world' }</style>`;
 
 const ITEMS = (n: number) => '<p style="margin: 0; height: 50px">item</p>'.repeat(n);
 
@@ -422,11 +422,22 @@ const ITEMS = (n: number) => '<p style="margin: 0; height: 50px">item</p>'.repea
  *  the region is unseen, or it woke it. */
 async function wakes_when_shown(
 	html: string,
-	{ asleep, y = 0, hidden }: { asleep: boolean; y?: number; hidden?: (root: Element) => void }
+	{
+		asleep,
+		y = 0,
+		hidden,
+		setup
+	}: {
+		asleep: boolean;
+		y?: number;
+		hidden?: (root: Element) => void;
+		setup?: (root: Element) => void;
+	}
 ): Promise<void> {
 	root = document.createElement('div');
 	root.innerHTML = `${SHOWN}${html}`;
 	document.body.prepend(root);
+	setup?.(root);
 	scrollTo(0, y);
 	const el = root.querySelector('ogygia-region')!;
 	let fired = 0;
@@ -537,4 +548,48 @@ it('a region on screen whose hidden piece holds only a space, which becomes text
 		hidden: (root) => {
 			(root.querySelector('.p')!.firstChild as Text).data = 'hello';
 		}
+	}));
+
+const HOST = '<style>:host { display: contents }</style>';
+
+/** Give every `<x-c>` under `at` an open shadow root holding `inner`, its host taking no box. */
+const shadows = (inner: string) => (at: Element) => {
+	for (const host of at.querySelectorAll('x-c'))
+		host.attachShadow({ mode: 'open' }).innerHTML = `${HOST}${inner}`;
+};
+
+async function seen_on_screen(html: string, setup?: (root: Element) => void): Promise<void> {
+	root = document.createElement('div');
+	root.innerHTML = `${SHOWN}${html}`;
+	document.body.prepend(root);
+	setup?.(root);
+	const el = root.querySelector('ogygia-region')!;
+	let fired = 0;
+	once_on_screen(el, '0px', () => fired++);
+	await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
+	expect(on_screen(el), 'a one-off read').toBe(true);
+	reset_viewport();
+	expect(on_screen(el), 'a one-off read, with nothing watching').toBe(true);
+	expect(covers(drawn_box(el)), 'the scroll hold’s box').toBe(true);
+}
+
+it('a region on screen holding a box-less web component whose shadow root holds a box is seen (#2470 review 14)', () =>
+	seen_on_screen(R('<x-c></x-c>'), shadows('<div style="height: 50px">card</div>')));
+
+it('a region on screen holding a box-less web component whose shadow root holds only text is seen (#2470 review 14)', () =>
+	seen_on_screen(R('<x-c></x-c>'), shadows('hello world')));
+
+it('a region on screen holding a box-less element that draws only generated content is seen (#2470 review 14)', () =>
+	seen_on_screen(R('<span class="g" style="display: contents"></span>')));
+
+it('a region on screen that draws only its own generated content is seen (#2470 review 14)', () =>
+	seen_on_screen('<ogygia-region class="g" style="display:contents"></ogygia-region>'));
+
+it('a region on screen whose hidden piece draws only generated content wakes by the time the piece is shown (#2470 review 14)', () =>
+	wakes_when_shown(R('<div class="p g"></div>'), { asleep: false }));
+
+it('a region on screen whose hidden piece holds a box-less web component with a box in its shadow root wakes by the time the piece is shown (#2470 review 14)', () =>
+	wakes_when_shown(R('<div class="p"><x-c></x-c></div>'), {
+		asleep: false,
+		setup: shadows('<div style="height: 50px">card</div>')
 	}));
