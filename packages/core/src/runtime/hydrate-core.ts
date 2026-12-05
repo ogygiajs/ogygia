@@ -394,17 +394,16 @@ type Before = {
 	focus: Focus | null;
 	scrolled: [Element, number, number][];
 	modal: Element[];
-	values: Map<Element, string | null>;
+	saved: Map<Element, string>;
 	ranged: Set<Element>;
 	added: Map<Element, boolean> | null;
 };
 
 function before_of(region: HTMLElement): Before {
 	const els = region.querySelectorAll('*');
-	const values = new Map<Element, string | null>();
-	for (const el of region.querySelectorAll('input,option')) values.set(el, value_of(el));
-	const modal_known = typeof CSS !== 'undefined' && CSS.supports?.('selector(:modal)');
-	const modal = modal_known ? Array.from(region.querySelectorAll('dialog:modal')) : [];
+	const saved = new Map<Element, string>();
+	for (const el of region.querySelectorAll(FIELDS)) saved.set(el, base_key(el));
+	const modal = MODAL_KNOWN ? Array.from(region.querySelectorAll('dialog:modal')) : [];
 	const moved = boot_link()
 		[L_SCROLLED].in(region)
 		.map((el): [Element, number, number] => [el, el.scrollTop, el.scrollLeft]);
@@ -416,7 +415,7 @@ function before_of(region: HTMLElement): Before {
 		focus: focus_in(region),
 		scrolled: moved,
 		modal,
-		values,
+		saved,
 		ranged,
 		added: boot_link()[L_ADDED_IN](region, els)
 	};
@@ -441,11 +440,15 @@ const editable = (el: Element): boolean => {
 
 const whole = (el: Element): boolean => !walk_enters(el) || editable(el);
 
-function key_of(el: Element, value: string | null | undefined, is_whole: boolean): string {
+const FIELDS = 'input,option,textarea,select';
+
+const MODAL_KNOWN = typeof CSS !== 'undefined' && CSS.supports?.('selector(:modal)');
+
+function base_key(el: Element): string {
 	const tag = el.localName;
 	let type = el.getAttribute('type')?.toLowerCase() ?? '';
 	if (tag === 'input' && (type === '' || type === 'password')) type = 'text';
-	return [tag, el.id, el.getAttribute('name'), type, value ?? null, is_whole].join('\u0000');
+	return [tag, el.id, el.getAttribute('name'), type, value_of(el)].join('\u0000');
 }
 
 function value_of(el: Element): string | null {
@@ -458,7 +461,7 @@ type Keyed = { els: Element[]; keys: string[]; apart: Element[] };
 function walked(
 	list: Iterable<Element>,
 	is_whole: (el: Element) => boolean,
-	value: (el: Element) => string | null | undefined,
+	base: (el: Element) => string,
 	added: Map<Element, boolean> | null = null
 ): Keyed {
 	const els: Element[] = [];
@@ -482,7 +485,7 @@ function walked(
 		const w = is_whole(el);
 		inside = w ? el : null;
 		els.push(el);
-		keys.push(key_of(el, value(el), w));
+		keys.push(`${base(el)}\u0000${w}`);
 	}
 	return { els, keys, apart };
 }
@@ -536,8 +539,13 @@ function named(el: Element): string {
 function put_back(region: HTMLElement, ssr_html: string, before: Before): string[] {
 	const fresh = region.ownerDocument.adoptNode(parse_own_html(ssr_html));
 	const live_whole = (el: Element) => before.ranged.has(el) || whole(el);
-	const live = walked(before.els, live_whole, (el) => before.values.get(el), before.added);
-	const copy = walked(fresh.querySelectorAll('*'), whole, value_of);
+	const live = walked(
+		before.els,
+		live_whole,
+		(el) => before.saved.get(el) ?? base_key(el),
+		before.added
+	);
+	const copy = walked(fresh.querySelectorAll('*'), whole, base_key);
 	const twin = pair(live, copy, before.added !== null);
 	const lost = new Set<string>();
 	for (const el of live.els) {

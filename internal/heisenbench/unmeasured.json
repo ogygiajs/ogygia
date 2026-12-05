@@ -125,8 +125,8 @@
 			"reason": "only after a hydrate failed: walk_enters and editable, constant work"
 		},
 		{
-			"id": "packages/core/src/runtime/hydrate-core.ts > key_of",
-			"reason": "only after a hydrate failed: four attribute reads and a join, constant work"
+			"id": "packages/core/src/runtime/hydrate-core.ts > base_key",
+			"reason": "per form control or option of a region a hydrate keeps a copy of (saved before the hydrate, which may rewrite them), and per element after a failure: four attribute reads, a value read and a join, constant work"
 		},
 		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > walked",
