@@ -12,6 +12,7 @@ import { escape_attr } from '../escape.ts';
 import { OG_HOLE, OGYGIA_PROPS } from '../wire-markup.ts';
 import { warn } from '../messages/island.ts';
 import { note_early_hole } from '../early-hole-note.ts';
+import { freeze_live_snippets } from '../region-snippet.ts';
 import { graph_hrefs, location_of } from './locate.ts';
 import type { RegionPlan } from './plan.svelte.ts';
 
@@ -21,7 +22,11 @@ type Props = Record<string, unknown> | undefined;
  *  in, and the records it leaves in the document tail. */
 export class HoleFacts {
 	readonly #rp: RegionPlan;
-	readonly #props: () => Props;
+	readonly #given: () => Props;
+	#crossing: Props = $derived.by(() => {
+		const props = this.#given();
+		return props && freeze_live_snippets(props);
+	});
 	/** The sidecar the server wrote beside the hole, once hydration adopts the hole's element: its
 	 *  snippets are the server's frozen HTML, so the browser freezes nothing again. */
 	#server_sidecar: string | null = null;
@@ -31,7 +36,7 @@ export class HoleFacts {
 			? ''
 			: mint_server_region(
 					this.entry,
-					this.#props() || {},
+					this.#crossing || {},
 					this.#rp.settings.cacheTtl || 0,
 					!!this.wake
 				) + kit_page_version(this.entry)
@@ -41,7 +46,7 @@ export class HoleFacts {
 	);
 	src: string = $derived.by(() => (this.module ? location_of(this.module) : ''));
 	wire: PropsWire | null = $derived.by(() =>
-		this.#rp.plan.wire === 'hole' ? new PropsWire(this.#props(), this.entry) : null
+		this.#rp.plan.wire === 'hole' ? new PropsWire(this.#crossing, this.entry) : null
 	);
 	props_script: string = $derived.by(
 		() =>
@@ -51,7 +56,7 @@ export class HoleFacts {
 	identity: string = $derived.by(() =>
 		this.#rp.plan.nested || this.#rp.plan.family !== 'hole'
 			? ''
-			: hole_identity(this.entry, this.#props(), this.wire)
+			: hole_identity(this.entry, this.#crossing, this.wire)
 	);
 	graph: string[] = $derived.by(() =>
 		!this.#rp.plan.hole_graph || !this.entry_url
@@ -67,7 +72,7 @@ export class HoleFacts {
 	/** A hole in its place: it warns when it renders inline, and leaves its records in Kit's tail. */
 	constructor(rp: RegionPlan, props: () => Props) {
 		this.#rp = rp;
-		this.#props = props;
+		this.#given = props;
 		untrack(() => this.#record());
 	}
 
@@ -111,7 +116,7 @@ export class HoleFacts {
 				this.wake || null,
 				this.#rp.settings.cacheTtl || 0,
 				this.#rp.settings.component?.name ?? '',
-				this.#props(),
+				this.#crossing,
 				this.endpoint ? hole_copy_of(this.endpoint) : ''
 			);
 		if (plan.early_hole && !building && this.when === 'load' && this.endpoint)
