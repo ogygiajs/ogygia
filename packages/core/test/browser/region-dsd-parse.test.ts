@@ -4,11 +4,16 @@
 // createContextualFragment, which is DSD-UNAWARE: the template stayed inert, so a host that draws its box
 // from inside its shadow swapped in at 0 height and flickered until its runtime re-upgraded it. This is
 // Repro A from the bug report: the region-parse path must attach the shadow root, like the document does.
-import { expect, test } from 'vitest';
+import { beforeAll, expect, test } from 'vitest';
+import { noscript_ready } from '../../src/runtime/html-sink.ts';
 import { parse_region_html } from './_html.ts';
 
 const HTML =
 	'<x-host><template shadowrootmode="open"><style>:host{display:block}</style><div>painted</div></template>light</x-host>';
+
+beforeAll(async () => {
+	await noscript_ready('<noscript>');
+});
 
 test('parse_region_html attaches declarative shadow roots (unlike createContextualFragment)', () => {
 	// Baseline: what the runtime did before — DSD-unaware, template left inert.

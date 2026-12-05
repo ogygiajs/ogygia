@@ -30,7 +30,7 @@ import { attr_changes } from '../src/contract/markup-text.ts';
 import { document, head, hole_answer } from './fixtures.ts';
 import { attr, decode_text, html, trusted_html } from '../src/html.ts';
 import { is_script_url } from '../src/script-url.ts';
-import { noscript_spans } from '../src/runtime/html-sink.ts';
+import { noscript_spans } from '../src/runtime/noscript-text.ts';
 
 const with_noscripts = (page: string): string =>
 	page.replaceAll(

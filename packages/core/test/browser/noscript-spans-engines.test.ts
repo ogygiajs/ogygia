@@ -4,7 +4,7 @@
 // here: it closes an svg `<title>` on `</title>` from inside an HTML child, and the engines do not.
 import { expect, test } from 'vitest';
 import { oracle_cases } from '@ogygia/config/html-fuzz/browser';
-import { noscript_spans } from '../../src/runtime/html-sink.ts';
+import { noscript_spans } from '../../src/runtime/noscript-text.ts';
 
 const PIECES: readonly string[] = [
 	'<svg>',

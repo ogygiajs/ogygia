@@ -1,8 +1,9 @@
 // A `<noscript>` the runtime parses (a next page, a fetched region) reads as a full load reads it
 // with scripts on: its content is text, exactly as written, wherever it sits, and the elements
 // around it stay where a full load puts them (#2523).
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, beforeAll, expect, test } from 'vitest';
 import {
+	noscript_ready,
 	parse_page_document,
 	parse_region_html,
 	vouch_page_html
@@ -10,6 +11,10 @@ import {
 
 const parse = (html: string): Document => parse_page_document(vouch_page_html(html));
 const region = (html: string): DocumentFragment => parse_region_html(vouch_page_html(html));
+
+beforeAll(async () => {
+	await noscript_ready('<noscript>');
+});
 
 afterEach(() => {
 	for (const f of document.querySelectorAll('iframe')) f.remove();

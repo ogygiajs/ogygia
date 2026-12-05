@@ -5,7 +5,7 @@
 import { expect, it } from 'vitest';
 import { fuzz, html_arb, start_tags } from '@ogygia/config/html-fuzz';
 import { tags } from '../src/wire-markup.ts';
-import { noscript_spans } from '../src/runtime/html-sink.ts';
+import { noscript_spans } from '../src/runtime/noscript-text.ts';
 
 const PAGE = html_arb({
 	tags: [
