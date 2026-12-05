@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createRawSnippet } from 'svelte';
 import { createHash } from 'node:crypto';
 import { sign, verify } from '../../core/src/server/hmac.ts';
 import { encode_region_props } from '../../core/src/server/region-props.ts';
@@ -30,10 +31,14 @@ describe('encode_region_props (SWR / defer mint bound)', () => {
 		expect(p!.length).toBeLessThanOrEqual(MAX_REGION_PROPS_LEN);
 	});
 
-	it('freezes a bare function prop to a static region snippet (the boundary law) and encodes', () => {
-		// Under the region-snippet boundary law a bare snippet/function FREEZES to server HTML instead
-		// of failing serialization — a snippet prop on a minted region is legal now.
-		expect(encode_region_props({ fn: () => 1 })).not.toBeNull();
+	it('freezes a bare snippet prop to a static region snippet (the boundary law) and encodes', () => {
+		const snippet = createRawSnippet(() => ({ render: () => '<b>x</b>' }));
+		expect(encode_region_props({ snippet })).not.toBeNull();
+	});
+
+	it('returns null for a callback prop, which no snippet freeze takes (#2385)', () => {
+		expect(encode_region_props({ fn: () => 1 })).toBeNull();
+		expect(encode_region_props({ on: { save: (v: unknown) => v } })).toBeNull();
 	});
 
 	it('returns null for genuinely non-serializable props (symbols)', () => {
