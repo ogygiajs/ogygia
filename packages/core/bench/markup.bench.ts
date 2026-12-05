@@ -523,3 +523,38 @@ bench(
 		scale: (_ctx, k) => ({ html: escaped_runs(ESCAPED_TAGS * k) })
 	}
 );
+
+const OPEN_DEPTH = 500;
+const unmatched_ends = (n: number): string =>
+	`<noscript>x</noscript>${'<p>a'.repeat(n)}${'</div>'.repeat(n)}`;
+const noscripts_deep = (n: number): string =>
+	`${'<li>'.repeat(n)}${'<noscript>x</noscript>'.repeat(n)}`;
+const foreign_unmatched = (n: number): string =>
+	`<svg>${'<g>'.repeat(n)}${'</x>'.repeat(n)}</svg><noscript>x</noscript>`;
+
+bench(
+	'open stack: the noscript scan over many open elements, then as many end tags that close nothing (linear)',
+	({ html }) => noscript_spans(html).length,
+	{
+		setup: () => ({ html: unmatched_ends(OPEN_DEPTH) }),
+		scale: (_ctx, k) => ({ html: unmatched_ends(OPEN_DEPTH * k) })
+	}
+);
+
+bench(
+	'open stack: the noscript scan over many open elements, then as many noscripts (linear)',
+	({ html }) => noscript_spans(html).length,
+	{
+		setup: () => ({ html: noscripts_deep(OPEN_DEPTH) }),
+		scale: (_ctx, k) => ({ html: noscripts_deep(OPEN_DEPTH * k) })
+	}
+);
+
+bench(
+	'open stack: the noscript scan over many open svg groups, then as many end tags that close nothing (linear)',
+	({ html }) => noscript_spans(html).length,
+	{
+		setup: () => ({ html: foreign_unmatched(OPEN_DEPTH) }),
+		scale: (_ctx, k) => ({ html: foreign_unmatched(OPEN_DEPTH * k) })
+	}
+);

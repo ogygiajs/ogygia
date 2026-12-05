@@ -12,3 +12,9 @@ it('the tag walk and the noscript scan over a script escaped by `<!--` with no `
 	expect(classes.size).toBe(4);
 	for (const [name, shape] of classes) expect(shape, name).toBe('linear');
 }, 300_000);
+
+it('the noscript scan over many open elements, then as many end tags that close nothing, as many noscripts, or as many unmatched end tags inside svg, counts steps linear in the input', () => {
+	const classes = growth('packages/core/bench/markup.bench.ts', 'open stack');
+	expect(classes.size).toBe(3);
+	for (const [name, shape] of classes) expect(shape, name).toBe('linear');
+}, 300_000);
