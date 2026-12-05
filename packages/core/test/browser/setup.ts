@@ -18,6 +18,18 @@ import ThrowsOnClick from './fixtures/ThrowsOnClick.svelte';
 import ThrowsOnMount from './fixtures/ThrowsOnMount.svelte';
 import Heavy from './fixtures/Heavy.svelte';
 import Label from './fixtures/Label.svelte';
+import BlockThenRead from './fixtures/BlockThenRead.svelte';
+import ReadThenBlock from './fixtures/ReadThenBlock.svelte';
+import LakeThenReadPage from './fixtures/LakeThenReadPage.svelte';
+import HoverThenRead from './fixtures/HoverThenRead.svelte';
+import KeptThenRead from './fixtures/KeptThenRead.svelte';
+import FileThenRead from './fixtures/FileThenRead.svelte';
+import StateThenRead from './fixtures/StateThenRead.svelte';
+import FieldsThenRead from './fixtures/FieldsThenRead.svelte';
+import RowsThenRead from './fixtures/RowsThenRead.svelte';
+import EachNamesThenRead from './fixtures/EachNamesThenRead.svelte';
+import EachWholesThenRead from './fixtures/EachWholesThenRead.svelte';
+import HtmlThenReadServer from './fixtures/HtmlThenReadServer.svelte';
 import HeadStyle from './fixtures/HeadStyle.svelte';
 import NestedProbe from './fixtures/NestedProbe.svelte';
 import LakeKitHost from './fixtures/LakeKitHost.svelte';
@@ -130,6 +142,31 @@ declare module 'vitest' {
 		 *  (a deferred answer's and a live region's shape) — base64. */
 		counter_render_b64: string;
 		label_render_b64: string;
+		/** `render(BlockThenRead)`: a finished `{#if}` block, then a read of a value — base64. */
+		block_then_read_render_b64: string;
+		/** `render(ReadThenBlock)`: a read of a value, then a finished `{#if}` block — base64. */
+		read_then_block_render_b64: string;
+		/** LakeThenReadPage: an island whose render has a lake in a finished `{#if}` block, then a read
+		 *  of a value — base64. */
+		lake_then_read_render_b64: string;
+		/** `render(HoverThenRead)`: a child component's element with a `mouseenter` handler, then a read — base64. */
+		hover_then_read_render_b64: string;
+		/** `render(KeptThenRead)`: a kept widget's element, a field, a deferred hole, then a read — base64. */
+		kept_then_read_render_b64: string;
+		/** `render(FileThenRead)`: a file field and a checkbox, then a read — base64. */
+		file_then_read_render_b64: string;
+		/** `render(StateThenRead)`: a field, a details, a checkbox, a scroll pane and a dialog, then a read — base64. */
+		state_then_read_render_b64: string;
+		/** `render(FieldsThenRead)`: look-alike fields, radios, options, a password and an editable note, then a read — base64. */
+		fields_then_read_render_b64: string;
+		/** `render(RowsThenRead)`: look-alike rows, checkboxes, textareas, value-less options and file fields, then a read — base64. */
+		rows_then_read_render_b64: string;
+		/** `render(EachNamesThenRead, { nm: ['a', 'b'] })`: two fields named by an each block, then a read — base64. */
+		each_names_then_read_render_b64: string;
+		/** `render(EachWholesThenRead, { nm: ['a', 'b'] })`: details and editable blocks given ids by an each block, then a read — base64. */
+		each_wholes_then_read_render_b64: string;
+		/** `render(HtmlThenReadServer)`: an {@html} range, a kept widget and a field, then a read, as the compiler stamps it — base64. */
+		html_then_read_render_b64: string;
 		/** `render(ThrowsOnMount, { text: 'one' })`: a live region whose first effect throws — base64. */
 		throws_on_mount_render_b64: string;
 		/** Two `HeadStyle` islands (`a`, then `b`): their `<svelte:head>` blocks as the page head
@@ -243,6 +280,54 @@ export default async function setup(project: TestProject) {
 	);
 	project.provide('counter_render_b64', b64(render(Counter, { props: { start: 5 } }).body));
 	project.provide('label_render_b64', b64(render(Label, { props: { text: 'one' } }).body));
+	project.provide(
+		'block_then_read_render_b64',
+		b64(render(BlockThenRead, { props: { read: () => '3' } }).body)
+	);
+	project.provide(
+		'read_then_block_render_b64',
+		b64(render(ReadThenBlock, { props: { read: () => '3' } }).body)
+	);
+	project.provide(
+		'lake_then_read_render_b64',
+		b64(render(LakeThenReadPage as unknown as Component).body)
+	);
+	project.provide(
+		'hover_then_read_render_b64',
+		b64(render(HoverThenRead, { props: { read: () => '3' } }).body)
+	);
+	project.provide(
+		'kept_then_read_render_b64',
+		b64(render(KeptThenRead, { props: { read: () => '3' } }).body)
+	);
+	project.provide(
+		'file_then_read_render_b64',
+		b64(render(FileThenRead, { props: { read: () => '3' } }).body)
+	);
+	project.provide(
+		'state_then_read_render_b64',
+		b64(render(StateThenRead, { props: { read: () => '3' } }).body)
+	);
+	project.provide(
+		'fields_then_read_render_b64',
+		b64(render(FieldsThenRead, { props: { read: () => '3' } }).body)
+	);
+	project.provide(
+		'rows_then_read_render_b64',
+		b64(render(RowsThenRead, { props: { read: () => '3' } }).body)
+	);
+	project.provide(
+		'each_names_then_read_render_b64',
+		b64(render(EachNamesThenRead, { props: { nm: ['a', 'b'], read: () => '3' } }).body)
+	);
+	project.provide(
+		'each_wholes_then_read_render_b64',
+		b64(render(EachWholesThenRead, { props: { nm: ['a', 'b'], read: () => '3' } }).body)
+	);
+	project.provide(
+		'html_then_read_render_b64',
+		b64(render(HtmlThenReadServer, { props: { read: () => '3' } }).body)
+	);
 	project.provide(
 		'throws_on_mount_render_b64',
 		b64(render(ThrowsOnMount, { props: { text: 'one' } }).body)

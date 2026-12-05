@@ -109,6 +109,86 @@
 			"reason": "once per document: one asset() per first-wake file; proven in packages/core/test/document-tail.test.ts"
 		},
 		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > put_back",
+			"reason": "only after a hydrate failed: one parse of the region's server copy, a key per element on both sides (walked), one pairing (pair, linear), then per live element a move, a value carry or a lost name; then the scroll writes, a showModal per dialog that was modal and one focus; proven in packages/core/test/browser/hydrate-said.test.ts (#2437)"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > before_of",
+			"reason": "on a hydrate that keeps a server copy: the region's element list, each element's key (tag, id, name, type, value attribute), its modal dialogs (one selector), the scrolled elements the page saw under it (the page Scrolled list, usually none, no layout read otherwise), the raw HTML ranges' top elements, focus_in, and what a script added (added_in, a pass only when the region changed); read before the hydrate because a failed hydrate rewrites values and a recovery removes the server nodes; proven in packages/core/test/browser/hydrate-said.test.ts (#2437 review 11); counted by packages/core/bench/hydrate.bench.ts \u203a before_of"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > editable",
+			"reason": "only after a hydrate failed: one attribute read, constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > whole",
+			"reason": "only after a hydrate failed: walk_enters and editable, constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > base_key",
+			"reason": "per form control or option of a region a hydrate keeps a copy of (saved before the hydrate, which may rewrite them), and per element after a failure: four attribute reads, a value read and a join, constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > walked",
+			"reason": "only after a hydrate failed: one pass over the region's elements, a contains check against the last element kept whole and a key each, linear in the region's size"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > pair",
+			"reason": "only after a hydrate failed: the keys grouped on each side, and a group paired in order only when it has as many elements on both sides (and, with no watch, only one), linear in the elements; proven in packages/core/test/browser/hydrate-said.test.ts (#2437 review 11)"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > holds_state",
+			"reason": "only after a hydrate failed, per live element that could not be paired: a few property reads (a non-empty value, a tick, a selected option, an open details or dialog), and a pass over its shadow root's elements when it has one"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > named",
+			"reason": "only after a hydrate failed, per lost element: two attribute reads and one string, constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/scrolled.ts > Scrolled > #note",
+			"reason": "browser only, per scroll event on the page: one instanceof and one WeakSet add, constant work; packages/core/test/browser/hydrate-said.test.ts runs it in three engines"
+		},
+		{
+			"id": "packages/core/src/runtime/scrolled.ts > Scrolled > watch",
+			"reason": "once per page at boot: one flag and one listener, constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > groups",
+			"reason": "only after a hydrate failed: one map of key to positions, linear in the keys"
+		},
+		{
+			"id": "packages/core/src/runtime/drift-watch.ts > SleepWatch > watching",
+			"reason": "once per hydrate that keeps a server copy: one map read, constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > added_in",
+			"reason": "once per hydrate that keeps a server copy: takes the pending records, then a WeakSet check per element only when the region changed while it slept; proven in packages/core/test/browser/hydrate-said.test.ts (#2437 review 11)"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > shadow_holds_state",
+			"reason": "only after a hydrate failed, per live element with an open shadow root: one pass over its shadow root's elements, linear in them"
+		},
+		{
+			"id": "packages/core/src/runtime/drift-watch.ts > SleepWatch > #add",
+			"reason": "per element a sleeping region gained or had a field attribute rewritten: one WeakSet add and a flag, constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/drift-watch.ts > as_key",
+			"reason": "per attribute record of a sleeping region (an id, name, type or value change): two compares, constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > value_of",
+			"reason": "per input or option of a region a hydrate keeps a copy of, and per copy element after a failure: one instanceof and one attribute or value read, constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > focus_in",
+			"reason": "constant work on a hydrate that keeps a server copy: one activeElement read and one contains check, and a caret read only when the focus is inside the region; proven in packages/core/test/browser/hydrate-said.test.ts (#2437)"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > carry_value",
+			"reason": "only after a hydrate failed: a field's value, checked or selected state copied to its server copy, constant work; proven in packages/core/test/browser/hydrate-said.test.ts (#2437)"
+		},
+		{
 			"id": "packages/core/src/runtime/resolved-url.ts > ResolvedUrls > forget",
 			"reason": "a test seam: forgets every parse, constant work (a bench's setup calls it, outside the window)"
 		},
@@ -367,6 +447,14 @@
 		{
 			"id": "packages/compiler/src/driver.ts > Compiler > kit_env_build",
 			"reason": "once per build: reads the app's package.json and digests four short strings (kit-patches.ts kit_env_build), kept on the build after; reads the compiler's context (a live object, not replayable); proven in packages/compiler/test/kit-env-build.test.ts (#2192)"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > island_not_put_back > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > island_not_put_back > details",
+			"reason": "a message table entry: wording only"
 		},
 		{
 			"id": "packages/core/src/messages/core.ts > WARNINGS > kit_env_missing > text",
@@ -1591,10 +1679,6 @@
 		{
 			"id": "packages/core/src/class-downloads.ts > fail_read",
 			"reason": "browser only (#2296): the throw a failed value's every trap makes (an error: not cloneable), constant work; proven in packages/core/test/browser/class-download-seeds.test.ts"
-		},
-		{
-			"id": "packages/core/src/class-downloads.ts > fail_read > <anonymous>~f73c39",
-			"reason": "browser only (#2296): a failed value read: throws its decode's error, constant work; proven in packages/core/test/browser/class-download-seeds.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/remote-seeds.ts > seed_query_responses",
