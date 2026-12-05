@@ -529,6 +529,12 @@
 			"reason": "a live region taken off the page while its island loads: the sweep meets it only by luck (missing from 2 of the 5 nightly sweeps before 2026-11-18)",
 			"test": "packages/core/test/browser/live-region-leaves.test.ts",
 			"name": "a live region taken off the page while its island loads goes back to rest, and nothing hydrates"
+		},
+		{
+			"step": "noscript scan: flying -> gone",
+			"reason": "a scan load that fails: the flights keep no failure, so the next parse that needs the scan loads it again; the sim's apps never cut that download",
+			"test": "packages/core/test/browser/noscript-scan-unloaded.test.ts",
+			"name": "a noscript scan that does not load is said once, by the parse that needed it, with the load’s error"
 		}
 	],
 	"dead": []
