@@ -466,10 +466,14 @@ function state_then_read(
 	const region = document.createElement('ogygia-region');
 	region.innerHTML = sent;
 	document.body.append(region);
+	const sleep = rootLife();
+	watch_region(sleep, region);
 	const { value, error } = given_up_value();
 	const mod = with_props(StateThenRead, { read: () => String(value.count) });
-	const fail = () =>
+	const fail = () => {
 		expect(() => hydrate_island(region, '/state-then-read', mod, sent, touched)).toThrow(error);
+		sleep.close();
+	};
 	return { region, fail };
 }
 
@@ -565,6 +569,8 @@ test('an island whose strict hydrate failed after tearing down a block keeps the
 	const region = document.createElement('ogygia-region');
 	region.innerHTML = BLOCK_THEN_READ;
 	document.body.append(region);
+	const sleep = rootLife();
+	watch_region(sleep, region);
 	region.querySelector('li')!.focus();
 	expect(document.activeElement?.localName).toBe('li');
 	const { value, error } = given_up_value();
@@ -575,6 +581,7 @@ test('an island whose strict hydrate failed after tearing down a block keeps the
 	expect(document.activeElement, 'the first item of the put-back list').toBe(
 		region.querySelector('li')
 	);
+	sleep.close();
 	region.remove();
 });
 

@@ -114,7 +114,7 @@
 		},
 		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > before_of",
-			"reason": "on a hydrate that keeps a server copy: one element list, and per element a WeakSet check for a scroll the page saw (no layout read unless a scroll moved one), the value attribute of an input or option, a :modal check per dialog; the raw HTML ranges' top elements; and focus_in; read before the hydrate because a failed hydrate rewrites values and a recovery removes the server nodes; proven in packages/core/test/browser/hydrate-said.test.ts (#2437 review 10)"
+			"reason": "on a hydrate that keeps a server copy: the region's element list, its inputs' and options' value attributes, its modal dialogs (one selector), the scrolled elements the page saw under it (Scrolled.in, usually none, no layout read otherwise), the raw HTML ranges' top elements, focus_in, and what a script added (added_in, a pass only when the region changed); read before the hydrate because a failed hydrate rewrites values and a recovery removes the server nodes; proven in packages/core/test/browser/hydrate-said.test.ts (#2437 review 11)"
 		},
 		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > editable",
@@ -134,7 +134,7 @@
 		},
 		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > pair",
-			"reason": "only after a hydrate failed: a common head and tail by key, then a map of keys seen once in the middle on each side, linear in the elements; proven in packages/core/test/browser/hydrate-said.test.ts (#2437 review 10)"
+			"reason": "only after a hydrate failed: the keys grouped on each side, and a group paired in order only when it has as many elements on both sides (and, with no watch, only one), linear in the elements; proven in packages/core/test/browser/hydrate-said.test.ts (#2437 review 11)"
 		},
 		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > holds_state",
@@ -149,12 +149,24 @@
 			"reason": "browser only, per scroll event on the page: one instanceof and one WeakSet add, constant work; packages/core/test/browser/hydrate-said.test.ts runs it in three engines"
 		},
 		{
-			"id": "packages/core/src/runtime/scrolled.ts > Scrolled > moved",
-			"reason": "per element of a region a hydrate keeps a server copy of: one WeakSet check, constant work"
-		},
-		{
 			"id": "packages/core/src/runtime/scrolled.ts > Scrolled > watch",
 			"reason": "once per page at boot: one flag and one listener, constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > groups",
+			"reason": "only after a hydrate failed: one map of key to positions, linear in the keys"
+		},
+		{
+			"id": "packages/core/src/runtime/drift-watch.ts > SleepWatch > watching",
+			"reason": "once per hydrate that keeps a server copy: one map read, constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/drift-watch.ts > added_in",
+			"reason": "once per hydrate that keeps a server copy: takes the pending records, then a WeakSet check per element only when the region changed while it slept; proven in packages/core/test/browser/hydrate-said.test.ts (#2437 review 11)"
+		},
+		{
+			"id": "packages/core/src/runtime/scrolled.ts > Scrolled > in",
+			"reason": "once per hydrate that keeps a server copy: one pass over the elements a scroll moved on the page (usually none), a connected and a contains check each"
 		},
 		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > focus_in",

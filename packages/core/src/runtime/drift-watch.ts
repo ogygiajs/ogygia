@@ -7,6 +7,7 @@ const WATCHED: MutationObserverInit = { childList: true, characterData: true, su
 
 class SleepWatch {
 	readonly changed = new WeakSet<Element>();
+	readonly added = new WeakSet<Element>();
 	readonly #asleep = new Map<Element, number>();
 	#woken = 0;
 	#observer: MutationObserver | null = null;
@@ -37,6 +38,7 @@ class SleepWatch {
 				if (!held && this.#asleep.has(n as Element)) held = true;
 			}
 			if (top === null || !held) continue;
+			for (const n of r.addedNodes) if (n.nodeType === 1) this.added.add(n as Element);
 			for (let n: Node | null = r.target; n; n = n.parentNode) {
 				if (n.nodeType !== 1) continue;
 				const el = n as Element;
@@ -44,6 +46,10 @@ class SleepWatch {
 				if (el === top || !walk_enters(el)) break;
 			}
 		}
+	}
+
+	watching(region: Element): boolean {
+		return this.#asleep.has(region);
 	}
 
 	#woke(region: Element): void {
@@ -85,4 +91,16 @@ export function region_changed(region: Element): boolean {
 	if (!supported) return true;
 	watcher.take();
 	return watcher.changed.has(region);
+}
+
+/** The elements of `els` a script added to `region`, or moved in it, since it kept its copy (each
+ *  one the root of what it added), read before the hydrate; null when nothing watches the region,
+ *  so what was added or moved cannot be known. */
+export function added_in(region: Element, els: Iterable<Element>): Set<Element> | null {
+	if (!supported || !watcher.watching(region)) return null;
+	watcher.take();
+	const added = new Set<Element>();
+	if (!watcher.changed.has(region)) return added;
+	for (const el of els) if (watcher.added.has(el)) added.add(el);
+	return added;
 }

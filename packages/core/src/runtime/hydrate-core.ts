@@ -39,6 +39,7 @@ import RegionRoot from './RegionRoot.svelte';
 import { RenderCatcher } from './render-catcher.ts';
 import { unmark_html_ranges } from './html-ranges.ts';
 import { scrolled } from './scrolled.ts';
+import { added_in } from './drift-watch.ts';
 import {
 	L_ABSOLUTE_URL_SCHEME,
 	L_INIT_SHADOW_REGISTRIES,
@@ -395,24 +396,31 @@ type Before = {
 	modal: Element[];
 	values: Map<Element, string | null>;
 	ranged: Set<Element>;
+	added: Set<Element> | null;
 };
 
 function before_of(region: HTMLElement): Before {
 	const els = region.querySelectorAll('*');
-	const modal_known = typeof CSS !== 'undefined' && CSS.supports?.('selector(:modal)');
-	const moved: [Element, number, number][] = [];
-	const modal: Element[] = [];
 	const values = new Map<Element, string | null>();
-	for (const el of els) {
-		const tag = el.localName;
-		if (tag === 'input' || tag === 'option') values.set(el, el.getAttribute('value'));
-		if (scrolled.moved(el)) moved.push([el, el.scrollTop, el.scrollLeft]);
-		if (modal_known && tag === 'dialog' && el.matches(':modal')) modal.push(el);
-	}
+	for (const el of region.querySelectorAll('input,option'))
+		values.set(el, el.getAttribute('value'));
+	const modal_known = typeof CSS !== 'undefined' && CSS.supports?.('selector(:modal)');
+	const modal = modal_known ? Array.from(region.querySelectorAll('dialog:modal')) : [];
+	const moved = scrolled
+		.in(region)
+		.map((el): [Element, number, number] => [el, el.scrollTop, el.scrollLeft]);
 	const ranged = new Set<Element>();
 	for (const host of region.querySelectorAll(`[${OG_HTML}]`))
 		for (const el of host.children) if (!walk_enters(el)) ranged.add(el);
-	return { els, focus: focus_in(region), scrolled: moved, modal, values, ranged };
+	return {
+		els,
+		focus: focus_in(region),
+		scrolled: moved,
+		modal,
+		values,
+		ranged,
+		added: added_in(region, els)
+	};
 }
 
 function focus_in(region: HTMLElement): Focus | null {
@@ -441,51 +449,56 @@ function key_of(el: Element, value: string | null | undefined, is_whole: boolean
 	return [tag, el.id, el.getAttribute('name'), type, value ?? null, is_whole].join('\u0000');
 }
 
-type Keyed = { els: Element[]; keys: string[] };
+type Keyed = { els: Element[]; keys: string[]; apart: Element[] };
 
 function walked(
 	list: Iterable<Element>,
 	is_whole: (el: Element) => boolean,
-	value: (el: Element) => string | null | undefined
+	value: (el: Element) => string | null | undefined,
+	added: Set<Element> | null = null
 ): Keyed {
 	const els: Element[] = [];
 	const keys: string[] = [];
+	const apart: Element[] = [];
 	let inside: Element | null = null;
+	let away: Element | null = null;
 	for (const el of list) {
+		if (away?.contains(el)) {
+			apart.push(el);
+			continue;
+		}
+		away = null;
 		if (inside?.contains(el)) continue;
+		if (added?.has(el)) {
+			away = el;
+			apart.push(el);
+			continue;
+		}
 		const w = is_whole(el);
 		inside = w ? el : null;
 		els.push(el);
 		keys.push(key_of(el, value(el), w));
 	}
-	return { els, keys };
+	return { els, keys, apart };
 }
 
-function pair(live: Keyed, copy: Keyed): Map<Element, Element> {
-	const lk = live.keys;
-	const ck = copy.keys;
-	const n = lk.length;
-	const m = ck.length;
-	let p = 0;
-	while (p < n && p < m && lk[p] === ck[p]) p++;
-	let s = 0;
-	while (s < n && s < m && lk[n - 1 - s] === ck[m - 1 - s]) s++;
-	const twin = new Map<Element, Element>();
-	if (p === n && n === m) {
-		for (let i = 0; i < n; i++) twin.set(live.els[i], copy.els[i]);
-		return twin;
+function groups(keys: readonly string[]): Map<string, number[]> {
+	const by = new Map<string, number[]>();
+	for (let i = 0; i < keys.length; i++) {
+		const at = by.get(keys[i]);
+		if (at) at.push(i);
+		else by.set(keys[i], [i]);
 	}
-	const head = Math.min(p, n - s, m - s);
-	const tail = Math.min(s, n - p, m - p);
-	for (let i = 0; i < head; i++) twin.set(live.els[i], copy.els[i]);
-	for (let t = 1; t <= tail; t++) twin.set(live.els[n - t], copy.els[m - t]);
-	const live_at = new Map<string, number>();
-	for (let i = head; i < n - tail; i++) live_at.set(lk[i], live_at.has(lk[i]) ? -1 : i);
-	const copy_at = new Map<string, number>();
-	for (let j = head; j < m - tail; j++) copy_at.set(ck[j], copy_at.has(ck[j]) ? -1 : j);
-	for (const [k, i] of live_at) {
-		const j = copy_at.get(k);
-		if (i >= 0 && j !== undefined && j >= 0) twin.set(live.els[i], copy.els[j]);
+	return by;
+}
+
+function pair(live: Keyed, copy: Keyed, sure: boolean): Map<Element, Element> {
+	const twin = new Map<Element, Element>();
+	const to = groups(copy.keys);
+	for (const [k, at] of groups(live.keys)) {
+		const there = to.get(k);
+		if (!there || there.length !== at.length || (!sure && at.length > 1)) continue;
+		for (let x = 0; x < at.length; x++) twin.set(live.els[at[x]], copy.els[there[x]]);
 	}
 	return twin;
 }
@@ -511,19 +524,20 @@ function named(el: Element): string {
 function put_back(region: HTMLElement, ssr_html: string, before: Before): string[] {
 	const fresh = region.ownerDocument.adoptNode(parse_own_html(ssr_html));
 	const live_whole = (el: Element) => before.ranged.has(el) || whole(el);
-	const live = walked(before.els, live_whole, (el) => before.values.get(el));
+	const live = walked(before.els, live_whole, (el) => before.values.get(el), before.added);
 	const copy = walked(fresh.querySelectorAll('*'), whole, (el) =>
 		el.localName === 'input' || el.localName === 'option' ? el.getAttribute('value') : null
 	);
-	const twin = pair(live, copy);
-	const lost: string[] = [];
+	const twin = pair(live, copy, before.added !== null);
+	const lost = new Set<string>();
 	for (const el of live.els) {
 		const to = twin.get(el);
 		if (!to) {
-			if (holds_state(el) || live_whole(el)) lost.push(named(el));
+			if (holds_state(el) || live_whole(el)) lost.add(named(el));
 		} else if (live_whole(el)) to.replaceWith(el);
 		else carry_value(el, to);
 	}
+	for (const el of live.apart) if (holds_state(el) || live_whole(el)) lost.add(named(el));
 	region.replaceChildren(fresh);
 	boot_link()[L_INIT_SHADOW_REGISTRIES](region);
 	for (const el of before.modal) {
@@ -538,7 +552,7 @@ function put_back(region: HTMLElement, ssr_html: string, before: Before): string
 		now.scrollLeft = left;
 	}
 	const focus = before.focus;
-	if (!focus || focus.deep !== focus.host) return lost;
+	if (!focus || focus.deep !== focus.host) return [...lost];
 	const target = twin.get(focus.host) ?? focus.host;
 	if ((target instanceof HTMLElement || target instanceof SVGElement) && target.isConnected) {
 		target.focus({ preventScroll: true });
@@ -546,7 +560,7 @@ function put_back(region: HTMLElement, ssr_html: string, before: Before): string
 		if (caret && caret[0] !== null && 'setSelectionRange' in target)
 			(target as HTMLInputElement).setSelectionRange(caret[0], caret[1], caret[2] ?? undefined);
 	}
-	return lost;
+	return [...lost];
 }
 
 function carry_value(live: Element, copy: Element): void {

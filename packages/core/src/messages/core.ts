@@ -748,8 +748,9 @@ export const WARNINGS = {
 			widgets, lakes, nested regions, raw HTML ranges) and what the visitor typed. It keeps no
 			copy of a region over 512 KB, to bound memory, nor of one that was empty when it
 			connected. Each element is matched to the copy by its tag, id, name, type and value
-			attribute; when a script added or removed elements, an element that cannot be matched
-			for sure keeps nothing, so no value lands in a field it did not come from. If the put-back itself throws, its error follows this
+			attribute. An element a script added or moved, or a look-alike in a group a script added
+			to or removed from, keeps nothing, so no value lands in a field it did not come from;
+			what such an element held is named here. If the put-back itself throws, its error follows this
 			message. The error that failed the hydrate is reported beside it: fix that error, or split
 			a big region so each part stays under the cap.
 		`
