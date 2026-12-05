@@ -1,10 +1,17 @@
 import { afterAll, expect, test, vi } from 'vitest';
 import { resolveConfig } from 'vite';
 import { ogygia } from '../src/vite/index.ts';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { kit_major, kit_shared_server, resolve_kit_paths, running_kit } from '../src/kit.ts';
+import {
+	kit_major,
+	kit_shared_server,
+	other_running_kit,
+	resolve_kit_paths,
+	running_kit,
+	same_folder
+} from '../src/kit.ts';
 
 const made: string[] = [];
 afterAll(() => {
@@ -45,6 +52,30 @@ test("an app whose root resolves Kit 3 but runs a Kit 2 copy is on Kit 2, and it
 	expect(kit_shared_server(kit)?.file).toBe(
 		path.join(running, 'src', 'runtime', 'shared-server.js')
 	);
+});
+
+test("one Kit copy named in Kit's forward-slash spelling and in Node's backslash one on Windows is one folder, not two copies (#2439 review)", () => {
+	expect(
+		same_folder(
+			'C:/app/node_modules/@sveltejs/kit',
+			'C:\\app\\node_modules\\@sveltejs\\kit',
+			path.win32
+		)
+	).toBe(true);
+	expect(same_folder('C:/app/node_modules/@sveltejs/kit', 'C:\\other\\kit', path.win32)).toBe(
+		false
+	);
+});
+
+test("the root's own Kit named through a link to it is not another running copy (#2439 review)", () => {
+	const dir = tmp();
+	const root = path.join(dir, 'app');
+	const kit = kit_at(path.join(root, 'node_modules', '@sveltejs', 'kit'), '2.70.0');
+	const link = path.join(dir, 'kit-link');
+	symlinkSync(kit, link, 'dir');
+	expect(other_running_kit(root, link)).toBe(null);
+	const other = kit_at(path.join(dir, 'outside', 'kit'), '2.70.0');
+	expect(other_running_kit(root, other)).toBe(other);
 });
 
 test('an app whose root resolves no Kit still reads the Kit that runs', () => {
