@@ -11,6 +11,7 @@ import { module_record } from '../parse/oxc.ts';
 import { LITERAL_SPEC_RE } from './island-imports.ts';
 import type { Edit } from '../splice.ts';
 import type { ExportIndex } from '../exports/index.ts';
+import { by_code_unit } from './location-map.ts';
 
 const PATH_SEP = /[/\\]/;
 const SVELTE_RE = /\.svelte$/;
@@ -21,7 +22,6 @@ const RESOLVE_SUFFIXES = ['', '.ts', '.js', '.mjs', '.svelte', '/index.ts', '/in
 export const ROUTER_CSS_KEY_PREFIX = 'rcss:';
 
 const posix = (p: string) => p.split(PATH_SEP).join('/');
-const order = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 /** The handoff css-map key for one root component (posix-rel to the app root). */
 export function router_css_key(root: string, abs: string): string {
@@ -93,7 +93,7 @@ export function router_css_roots(
 	for (const mod of router_modules) visit(mod);
 	return {
 		eager: [...roots].sort(),
-		lazy: lazy.sort((a, b) => order(a.importer, b.importer) || order(a.spec, b.spec))
+		lazy: lazy.sort((a, b) => by_code_unit(a.importer, b.importer) || by_code_unit(a.spec, b.spec))
 	};
 }
 
