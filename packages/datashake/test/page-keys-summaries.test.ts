@@ -328,6 +328,20 @@ describe('a helper behind `export *` fan-outs', () => {
 		expect(program.page_key_reasons.get('/app/A.ts')?.why).toContain('hands the page on');
 	});
 
+	it.each([
+		["'./gone', then './real'", "export * from './gone';\nexport * from './real';"],
+		["'./real', then './gone'", "export * from './real';\nexport * from './gone';"]
+	])(
+		'a branch that cannot be read leaves the others to answer, in either order: %s',
+		async (_, s0) => {
+			const { program } = await follow({
+				'/r/s0.ts': s0,
+				'/r/real.ts': 'export function h(p) { return p.data.b; }'
+			});
+			expect(program.page_keys.get('/app/A.ts')).toEqual(new Set(['b']));
+		}
+	);
+
 	it('ten modules that each `export *` all ten resolve each module at most once per hop count', async () => {
 		const files: Record<string, string> = { '/r/x.ts': 'export const k = 1;' };
 		for (let i = 0; i < 10; i++)
