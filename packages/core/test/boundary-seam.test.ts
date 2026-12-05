@@ -127,6 +127,13 @@ describe('store auto-wire', () => {
 		expect(() => enc(custom)).toThrow(/method `reset`[\s\S]*can't cross/);
 	});
 
+	it('the refusal of a store with methods of its own tells the fix in its public spelling', () => {
+		const { subscribe, set, update } = writable([1]);
+		const custom = { subscribe, set, update, reset: () => set([]) };
+		expect(() => enc(custom)).toThrow(/import\.meta\.og\.store\(factory\)/);
+		expect(() => enc(custom)).not.toThrow(/mark_store/);
+	});
+
 	it('an unregistered store with only subscribe, set and update crosses as a plain writable', () => {
 		const { subscribe, set, update } = writable([1]);
 		const revived = dec_client(enc({ subscribe, set, update })) as Record<string, unknown>;
