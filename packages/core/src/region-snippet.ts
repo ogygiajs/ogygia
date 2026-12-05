@@ -35,11 +35,12 @@ import { BROWSER, DEV } from 'esm-env';
 import { register_kind, mint } from './ref.ts';
 import { kit_render_context, kit_request_event } from './server/kit-context.ts';
 import { document_counts, type SlotSeq } from './server/document-counts.ts';
-import { PORTABLE_FORM, map_functions, with_portable_forms, type Fn } from './portable-form.ts';
+import { PORTABLE_FORM, map_functions, type Fn } from './portable-form.ts';
 import { analyze } from './seed-refs.ts';
 import { fnv1a, fnv1a32 } from './contract/hash.ts';
 import { import_entry, unmark_html_ranges } from '#browser-half';
 import { OgygiaError } from './messages/island.ts';
+import { callback_refused } from './callback-refused.ts';
 import { OG_SLOT, OG_STATIC, OGYGIA_REGION_CSS } from './wire-markup.ts';
 import { escape_attr } from './escape.ts';
 import { slot as shared } from '@ogygia/machine';
@@ -342,26 +343,19 @@ export function region_snippet(input: Snippet | RawRegionSnippet): RegionSnippet
 	return snip;
 }
 
-class RendererWatch {
-	used = false;
-	calling(fn: (renderer: object, ...args: unknown[]) => unknown): Snippet {
-		return ((renderer: object, ...args: unknown[]) =>
-			fn(
-				new Proxy(renderer, {
-					get: (target, key) => {
-						const value: unknown = Reflect.get(target, key);
-						if (typeof value !== 'function') return value;
-						if (value === (Object.prototype as Record<PropertyKey, unknown>)[key])
-							return value.bind(target);
-						return (...args: unknown[]) => {
-							this.used = true;
-							return (value as (...a: unknown[]) => unknown).apply(target, args);
-						};
-					}
-				}),
-				...args
-			)) as unknown as Snippet;
-	}
+const SNIPPET_MARK = Symbol.for('ogygia.snippet');
+
+function freeze_bare(fn: Fn, where: string, label?: string): RegionSnippet {
+	if (
+		BROWSER ||
+		(fn as unknown as Record<symbol, unknown>)[SNIPPET_MARK] === true ||
+		fn.name === SVELTE_INVALID_DEFAULT_SNIPPET
+	)
+		return capture_static(fn as unknown as Snippet, label);
+	throw callback_refused(
+		where,
+		"it has no snippet mark, so it is a plain function: ogygia's server build marks every compiled snippet and every createRawSnippet"
+	);
 }
 
 /**
@@ -382,39 +376,26 @@ export function prepare_region_props(
 	if (analyze(input).json) return input;
 	// A branded snippet (at any depth) crosses in its PORTABLE form, so this island's server body
 	// renders the same shape its client revives (portable-form.ts).
-	const props = with_portable_forms(input);
 	let out: Record<string, unknown> | null = null;
-	for (const k in props) {
-		const v = props[k];
-		if (
-			typeof v === 'function' &&
-			!(v as RegionSnippet).__ogRegion &&
-			(v as unknown as Record<symbol, unknown>)[Symbol.for('ogygia.fn')] === undefined // og.$ fn: crosses as a fn ref
-		) {
-			// @why every compiled Svelte snippet and createRawSnippet takes its renderer or anchor first, so a function that takes nothing is a callback (test: test/plain-function-prop.test.ts › a compiled parameterless snippet and a createRawSnippet take an argument, so they freeze and are never refused)
-			if (v.length === 0 && v.name !== SVELTE_INVALID_DEFAULT_SNIPPET)
-				throw new OgygiaError('function_prop_cannot_cross', {
-					where: island ? `island ${island}: prop \`${k}\`` : `prop \`${k}\``,
-					reason: 'it takes no arguments, so it is a plain function: a snippet takes its renderer'
-				});
-			if (BROWSER) {
-				(out ??= { ...props })[k] = capture_static(v as Snippet, k);
-				continue;
-			}
-			const watch = new RendererWatch();
-			(out ??= { ...props })[k] = capture_static(
-				watch.calling(v as (renderer: object) => unknown),
-				k
-			);
-			if (!watch.used && v.name !== SVELTE_INVALID_DEFAULT_SNIPPET)
-				throw new OgygiaError('function_prop_cannot_cross', {
-					where: island ? `island ${island}: prop \`${k}\`` : `prop \`${k}\``,
-					reason:
-						'it never wrote to the renderer it was handed, so it is a plain function: a snippet writes its markup there'
-				});
-		}
+	for (const k in input) {
+		const v = input[k];
+		const where = island ? `island ${island}: prop \`${k}\`` : `prop \`${k}\``;
+		const next = map_functions(v, (fn) => {
+			const f = (fn as { [PORTABLE_FORM]?: Fn })[PORTABLE_FORM] ?? fn;
+			return cross_fn(f, where, k);
+		});
+		if (next !== v) (out ??= { ...input })[k] = next;
 	}
-	return out ?? props;
+	return out ?? input;
+}
+
+function cross_fn(fn: Fn, where: string, label?: string): unknown {
+	if (
+		(fn as unknown as RegionSnippet).__ogRegion ||
+		(fn as unknown as Record<symbol, unknown>)[Symbol.for('ogygia.fn')] !== undefined
+	)
+		return fn;
+	return freeze_bare(fn, where, label);
 }
 
 /**
@@ -515,7 +496,7 @@ export function register_snippet_kind(): void {
 		encode(value) {
 			const branded = (value as RegionSnippet).__ogRegion;
 			if (branded) return { d: branded };
-			return { d: capture_static(value as unknown as Snippet).__ogRegion };
+			return { d: freeze_bare(value as Fn, 'a function inside a value that crosses').__ogRegion };
 		},
 		decode(ref) {
 			return make(ref.d as RegionSnippetDescriptor);

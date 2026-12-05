@@ -116,6 +116,16 @@ describe('plan_props_wire · lanes', () => {
 		expect(parse(out.text)).toEqual(props);
 	});
 
+	it('an object with no prototype crosses with no prototype, not as a plain object (#2385)', () => {
+		const lookup = Object.assign(Object.create(null) as Record<string, number>, { toString: 1 });
+		const wire = new PropsWire({ lookup }, '/islands/x.js');
+		expect(wire.culprit()).toBe('lookup (no prototype)');
+		const out = wire.wire(null);
+		const back = (out.json ? JSON.parse(out.text) : parse(out.text)) as { lookup: object };
+		expect(Object.getPrototypeOf(back.lookup)).toBe(null);
+		expect(back.lookup).toEqual(lookup);
+	});
+
 	it('a non-serializable prop (a class instance with no codec) throws the teaching error', () => {
 		class Opaque {
 			v = 1;

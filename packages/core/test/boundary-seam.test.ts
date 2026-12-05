@@ -121,12 +121,23 @@ describe('store auto-wire', () => {
 		}
 	});
 
-	it('unbranded custom store degrades to a plain writable (generic tier)', () => {
+	it('an unregistered custom store with a method of its own is refused, naming the method (#2385)', () => {
 		const { subscribe, set, update } = writable([1]);
 		const custom = { subscribe, set, update, reset: () => set([]) };
-		const revived = dec_client(enc(custom)) as Record<string, unknown>;
-		expect(get(revived as never)).toEqual([1]); // value survives
-		expect(revived.reset).toBeUndefined(); // bespoke method does not (classifier warns)
+		expect(() => enc(custom)).toThrow(/method `reset`[\s\S]*can't cross/);
+	});
+
+	it('the refusal of a store with methods of its own tells the fix in its public spelling', () => {
+		const { subscribe, set, update } = writable([1]);
+		const custom = { subscribe, set, update, reset: () => set([]) };
+		expect(() => enc(custom)).toThrow(/import\.meta\.og\.store\(factory\)/);
+		expect(() => enc(custom)).not.toThrow(/mark_store/);
+	});
+
+	it('an unregistered store with only subscribe, set and update crosses as a plain writable', () => {
+		const { subscribe, set, update } = writable([1]);
+		const revived = dec_client(enc({ subscribe, set, update })) as Record<string, unknown>;
+		expect(get(revived as never)).toEqual([1]);
 	});
 });
 

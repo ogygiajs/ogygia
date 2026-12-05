@@ -15,16 +15,18 @@
  *    `useLocalStorage`, …) are REBUILT, not serialized. A store is branded with its factory
  *    tag via `mark_store` (hand-written today, compiler-emitted later).
  *  - GENERIC (`svelte:writable`): any unbranded subscribe-shaped value. Decode is a plain
- *    `writable(seed)` — value + set/update/subscribe survive; bespoke methods do not (the
- *    boundary classifier warns, naming them).
+ *    `writable(seed)` — value + set/update/subscribe survive. One with methods of its own is
+ *    refused (`function_prop_cannot_cross`, naming the method): they would not survive.
  *
  * Identity, reunification, per-request server isolation: the hub's (see ref.ts).
  */
 
+import { BROWSER } from 'esm-env';
 import { get, writable, derived } from 'svelte/store';
 import { wire } from './live-transport.ts';
 import { register_kind, mint, resolve, type Ref } from './ref.ts';
 import { OgygiaError, warn } from './messages/island.ts';
+import { callback_refused } from './callback-refused.ts';
 
 /** Brand on an `og_derived` store: the RECIPE (sources + formula) it was made from. */
 const DERIVED_BRAND = Symbol.for('ogygia.derived');
@@ -122,7 +124,16 @@ export function register_store_kind(): void {
 		k: 'store',
 		match: is_store,
 		encode(value) {
-			return { t: (value as StoreLike)[STORE_TAG] ?? GENERIC_TAG, d: get(value as never) };
+			const tag = (value as StoreLike)[STORE_TAG];
+			if (!BROWSER && tag === undefined) {
+				const method = own_method(value as object);
+				if (method !== undefined)
+					throw callback_refused(
+						`a store's method \`${method}\``,
+						'only the value of an unregistered store crosses, and the island gets a plain writable: mark its factory with import.meta.og.store(factory) so its methods are rebuilt there'
+					);
+			}
+			return { t: tag ?? GENERIC_TAG, d: get(value as never) };
 		},
 		decode(ref) {
 			const t = ref.t ?? GENERIC_TAG;
@@ -153,6 +164,23 @@ export function register_store_kind(): void {
 }
 
 const STORE_ONLY: ReadonlySet<string> = new Set(['store']);
+
+const STORE_METHODS: ReadonlySet<string> = new Set(['subscribe', 'set', 'update', 'constructor']);
+
+function own_method(store: object): string | undefined {
+	for (
+		let o: object | null = store;
+		o && o !== Object.prototype;
+		o = Object.getPrototypeOf(o) as object | null
+	)
+		for (const key of Object.getOwnPropertyNames(o))
+			if (
+				!STORE_METHODS.has(key) &&
+				typeof Object.getOwnPropertyDescriptor(o, key)?.value === 'function'
+			)
+				return key;
+	return undefined;
+}
 
 /**
  * Devalue reducer: encode a store, or return undefined to fall through. Reads the store's

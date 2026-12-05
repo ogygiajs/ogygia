@@ -7,8 +7,16 @@ import { prepare_region_props } from '../src/region-snippet.ts';
 import { SnippetRender } from '../src/snippet-render.ts';
 import { createRawSnippet, type Snippet } from 'svelte';
 import * as fixture from './fixtures/BareSnippet.svelte';
+import { derived, readable, writable } from 'svelte/store';
+import { PropsWire } from '../src/server/props-wire.ts';
+import { mint_server_region } from '../src/server/region-endpoint.ts';
+import { serialize_context } from '../src/context-bridge.ts';
 
-const { bare_snippet } = fixture as unknown as { bare_snippet: () => Snippet };
+// the mark ogygia's server build gives every compiled snippet and createRawSnippet
+const SNIPPET = Symbol.for('ogygia.snippet');
+const marked = <T extends object>(fn: T): T => Object.assign(fn, { [SNIPPET]: true });
+const bare_snippet = () =>
+	marked((fixture as unknown as { bare_snippet: () => Snippet }).bare_snippet());
 const SVELTE_SERVER: string = 'svelte/internal/server';
 const { invalid_default_snippet } = (await import(SVELTE_SERVER)) as {
 	invalid_default_snippet: () => void;
@@ -68,8 +76,10 @@ describe('a plain function passed as an island prop', () => {
 		}
 	);
 
-	it('a compiled snippet that takes arguments and renders an empty value still freezes (#2272)', () => {
-		const text = (r: { push(s: string): void }, value?: () => string) => r.push(value?.() ?? '');
+	it('a marked snippet that takes arguments and renders an empty value still freezes (#2272)', () => {
+		const text = marked((r: { push(s: string): void }, value?: () => string) =>
+			r.push(value?.() ?? '')
+		);
 		const out = prepare_region_props({ text });
 		expect((out.text as { __ogRegion?: { h: string } }).__ogRegion?.h).toBe('');
 	});
@@ -80,9 +90,9 @@ describe('a plain function passed as an island prop', () => {
 		);
 	});
 
-	it('a compiled parameterless snippet and a createRawSnippet take an argument, so they freeze and are never refused', () => {
+	it('a compiled parameterless snippet and a createRawSnippet, marked by the build, freeze and are never refused', () => {
 		const compiled = bare_snippet();
-		const raw = createRawSnippet(() => ({ render: () => '<p>raw</p>' }));
+		const raw = marked(createRawSnippet(() => ({ render: () => '<p>raw</p>' })));
 		const out = prepare_region_props({ compiled, raw });
 		const html = (v: unknown) => (v as { __ogRegion?: { h: string } }).__ogRegion?.h;
 		expect(html(out.compiled)).toBe('<h2>hi</h2>');
@@ -103,5 +113,140 @@ describe('a plain function passed as an island prop', () => {
 		const out = prepare_region_props({ children: snip });
 		// branded → not re-frozen, same reference kept
 		expect(out.children).toBe(snip);
+	});
+});
+
+describe('a callback inside a prop (#2385)', () => {
+	const cross = (v: unknown) =>
+		new PropsWire(prepare_region_props({ v }, 'Probe'), 'Probe').wire(null).text;
+	const callback = (item: unknown) => void item;
+	it.each([
+		['an object', { config: { onSelect: callback } }],
+		['an array', [callback]],
+		['a Map', new Map([['onSelect', callback]])],
+		['a Set', new Set([callback])],
+		["a store's value", writable(callback)],
+		['an object, taking no arguments', { config: { onSave: () => 1 } }]
+	])('a callback inside %s is refused, never crossing as an empty snippet', (_, v) => {
+		expect(() => cross(v)).toThrow(/function_prop_cannot_cross/);
+	});
+
+	it("a callback in a server region's props is refused, never crossing to its render as an empty snippet", () => {
+		expect(() => mint_server_region('Probe', { onSave: callback })).toThrow(
+			/function_prop_cannot_cross/
+		);
+	});
+
+	it('a callback in an object that takes no arguments is refused before it runs, naming the prop that holds it', () => {
+		let calls = 0;
+		const handlers = { onSave: () => (calls += 1) };
+		expect(() => prepare_region_props({ handlers }, 'Probe')).toThrow(
+			/island Probe: prop `handlers` is a function that can't cross/
+		);
+		expect(calls, 'the callback ran on the server').toBe(0);
+	});
+
+	it("an object's own method (toJSON) is refused, not frozen", () => {
+		expect(() => prepare_region_props({ item: { id: 1, toJSON: () => 'one' } })).toThrow(
+			/function_prop_cannot_cross/
+		);
+	});
+
+	it('a compiled snippet nested in a prop still freezes to its HTML before the body renders', () => {
+		const out = prepare_region_props({ rows: [{ icon: bare_snippet() }] });
+		const icon = (out.rows as { icon: { __ogRegion?: { h: string } } }[])[0].icon;
+		expect(icon.__ogRegion?.h).toBe('<h2>hi</h2>');
+	});
+
+	it('a refusal on the wire, inside a Map the props walk does not enter, names the island and the prop', () => {
+		expect(() => cross(new Map([['onSelect', callback]]))).toThrow(
+			/^\[ogygia\] island Probe: a function inside prop `v` is a function that can't cross/
+		);
+	});
+
+	it('a snippet inside an object or an array still freezes to its HTML', () => {
+		const raw = marked(createRawSnippet(() => ({ render: () => '<p>raw</p>' })));
+		expect(cross({ slots: { raw }, list: [bare_snippet()] })).toMatch(
+			/\\u003Cp>raw\\u003C\/p>[\s\S]*\\u003Ch2>hi\\u003C\/h2>/
+		);
+	});
+});
+
+describe('a store in a prop crosses live, its methods never taken for callbacks (#2385)', () => {
+	it.each([
+		['writable', () => writable(0)],
+		['readable', () => readable(0)],
+		['derived', () => derived(writable(1), (n: number) => n * 2)]
+	])('a %s store crosses as itself, at the top of the props or inside an object', (_, make) => {
+		const count = make();
+		const out = prepare_region_props({ count, nested: { count } }, 'P');
+		expect(out.count).toBe(count);
+		expect((out.nested as { count: unknown }).count).toBe(count);
+		expect(new PropsWire(out, 'P').wire(null).text).toMatch(/store/);
+	});
+});
+
+describe('a null-prototype object in a prop (#2385)', () => {
+	it.each([
+		['NaN', Number.NaN],
+		['a snippet', bare_snippet()]
+	])('holding %s keeps its null prototype through the props walk', (_, held) => {
+		const bag = Object.assign(Object.create(null) as Record<string, unknown>, { held, n: 1 });
+		const out = prepare_region_props({ bag }, 'P');
+		expect(Object.getPrototypeOf(out.bag)).toBe(null);
+	});
+});
+
+it('a callback in a <Provide>’s values is refused, naming its context key (#2385)', () => {
+	expect(() => serialize_context({ theme: 'dark', onSave: (x: unknown) => void x })).toThrow(
+		/<Provide>: a function inside context key `onSave`/
+	);
+});
+
+const wire_of = (v: unknown) =>
+	new PropsWire(prepare_region_props({ v }, 'Probe'), 'Probe').wire(null).text;
+
+describe('a snippet is told from a callback by the mark the build gives it, never by calling it (#2531, #2532)', () => {
+	// what `{#snippet empty()}{/snippet}` compiles to on the server, with the build's mark
+	const empty = () => marked(function empty(_renderer: unknown) {});
+
+	it('an empty compiled snippet crosses at every depth', () => {
+		expect(() => wire_of({ rows: [{ icon: empty() }] })).not.toThrow();
+		expect(() => wire_of(new Map([['a', empty()]]))).not.toThrow();
+		expect(() => serialize_context({ footer: empty() })).not.toThrow();
+	});
+
+	it('a callback is refused without running: at the top, inside a Map, or in a <Provide>', () => {
+		let calls = 0;
+		const onSave = (v: unknown) => {
+			calls++;
+			void v;
+		};
+		expect(() => prepare_region_props({ onSave }, 'Probe')).toThrow(/can't cross/);
+		expect(() => wire_of(new Map([['k', onSave]]))).toThrow(/can't cross/);
+		expect(() => serialize_context({ onSave })).toThrow(/can't cross/);
+		expect(calls, 'the callback ran on the server').toBe(0);
+	});
+});
+
+describe('a store with methods of its own is refused, never crossing without them (#2385)', () => {
+	const s = writable(0);
+	class Svc {
+		subscribe(run: (v: number) => void) {
+			run(0);
+			return () => {};
+		}
+		onClick() {}
+	}
+	it.each([
+		[
+			'an object with a store’s subscribe and a callback',
+			{ subscribe: s.subscribe, onClick: () => 1 }
+		],
+		['a writable with a method added', Object.assign(writable(0), { reset: () => 1 })],
+		['a subscribe and an add', { subscribe: s.subscribe, add: () => 1 }],
+		['a class instance with a method besides subscribe', new Svc()]
+	])('%s', (_, store) => {
+		expect(() => wire_of({ api: store })).toThrow(/can't cross/);
 	});
 });

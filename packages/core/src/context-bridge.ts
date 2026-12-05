@@ -17,6 +17,7 @@ import { REF_WIRE_KEY, ref_reducer, ref_reviver, batch } from './ref.ts';
 import { register_wire_kind } from './live-transport.ts';
 import { register_store_kind, register_derived_kind } from './store-transport.ts';
 import { register_snippet_kind } from './region-snippet.ts';
+import { callback_refused, refused_key } from './callback-refused.ts';
 import { register_fn_kind } from './fn-transport.ts';
 
 function ensure_ctx_kinds(): void {
@@ -63,9 +64,22 @@ export function crossing_values(values: object): Record<string, unknown> {
 /** Serialize a `<Provide>`'s values for the DOM — same codec as island props (one hub key). */
 export function serialize_context(values: object): string {
 	ensure_ctx_kinds();
-	return escape_script_text(
-		stringify(crossing_values(values), { [REF_WIRE_KEY]: ref_reducer(PROVIDE_FAMILIES) })
-	);
+	const crossing = crossing_values(values);
+	try {
+		return escape_script_text(
+			stringify(crossing, { [REF_WIRE_KEY]: ref_reducer(PROVIDE_FAMILIES) })
+		);
+	} catch (e) {
+		const name = refused_key(e, crossing, (v) =>
+			stringify({ v }, { [REF_WIRE_KEY]: ref_reducer(PROVIDE_FAMILIES) })
+		);
+		throw name === undefined
+			? e
+			: callback_refused(
+					`<Provide>: a function inside context key \`${name}\``,
+					(e as ReturnType<typeof callback_refused>).reason
+				);
+	}
 }
 
 /**
