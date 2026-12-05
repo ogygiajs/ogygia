@@ -20,7 +20,8 @@ type Carry = {
  * What the visitor, or the page, left in each field of `region` (its value, tick, half tick and
  * chosen options) before a hydrate's first attempt, read then: the attempts set them as properties
  * (a component's `value={...}`), which no observer sees, so a failed hydrate gives them back from
- * here ({@link put_back}). Null for a region with no field.
+ * here ({@link put_back}). Null for a region with no field. Fields inside a shadow root are not
+ * read (see {@link put_back}).
  */
 export function fields_of(region: Element): Fields {
 	const found = region.querySelectorAll('input, textarea, select');
@@ -168,7 +169,10 @@ function within(region: Element, node: Node): boolean {
  * What a copy cannot hold is lost: a closed shadow root's content (it cannot be read: its host
  * comes back without it), an iframe's page (it loads again), a canvas's drawing (blank), a video's
  * or audio's place and play (from the start), scroll positions inside the markup, and a custom
- * element's own inner state (the copy is a new instance, built again by its class).
+ * element's own inner state (the copy is a new instance, built again by its class). An open shadow
+ * root's content comes back as the same nodes, moved to the copy, not copied: what the attempts
+ * changed inside it (a text, an attribute, a field's value, tick or chosen options) stays as they
+ * left it, since neither {@link watch_attempts} nor {@link fields_of} sees inside a shadow root.
  */
 export function put_back(
 	region: Element,
