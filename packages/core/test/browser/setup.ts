@@ -24,6 +24,7 @@ import LakeThenReadPage from './fixtures/LakeThenReadPage.svelte';
 import HoverThenRead from './fixtures/HoverThenRead.svelte';
 import KeptThenRead from './fixtures/KeptThenRead.svelte';
 import FileThenRead from './fixtures/FileThenRead.svelte';
+import StateThenRead from './fixtures/StateThenRead.svelte';
 import HeadStyle from './fixtures/HeadStyle.svelte';
 import NestedProbe from './fixtures/NestedProbe.svelte';
 import LakeKitHost from './fixtures/LakeKitHost.svelte';
@@ -149,6 +150,8 @@ declare module 'vitest' {
 		kept_then_read_render_b64: string;
 		/** `render(FileThenRead)`: a file field and a checkbox, then a read — base64. */
 		file_then_read_render_b64: string;
+		/** `render(StateThenRead)`: a field, a details, a checkbox, a scroll pane and a dialog, then a read — base64. */
+		state_then_read_render_b64: string;
 		/** `render(ThrowsOnMount, { text: 'one' })`: a live region whose first effect throws — base64. */
 		throws_on_mount_render_b64: string;
 		/** Two `HeadStyle` islands (`a`, then `b`): their `<svelte:head>` blocks as the page head
@@ -285,6 +288,10 @@ export default async function setup(project: TestProject) {
 	project.provide(
 		'file_then_read_render_b64',
 		b64(render(FileThenRead, { props: { read: () => '3' } }).body)
+	);
+	project.provide(
+		'state_then_read_render_b64',
+		b64(render(StateThenRead, { props: { read: () => '3' } }).body)
 	);
 	project.provide(
 		'throws_on_mount_render_b64',

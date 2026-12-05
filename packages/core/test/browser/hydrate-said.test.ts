@@ -24,6 +24,7 @@ const LakeThenRead = (await import('./fixtures/LakeThenRead.svelte')).default;
 const HoverThenRead = (await import('./fixtures/HoverThenRead.svelte')).default;
 const KeptThenRead = (await import('./fixtures/KeptThenRead.svelte')).default;
 const FileThenRead = (await import('./fixtures/FileThenRead.svelte')).default;
+const StateThenRead = (await import('./fixtures/StateThenRead.svelte')).default;
 const { lake_state } = await import('../../src/runtime/lakes.ts');
 
 type Mod = { default: Component<Record<string, unknown>> };
@@ -444,6 +445,79 @@ test('an island whose hydrate failed with a file the visitor picked is put back,
 	expect(file_after.files?.[0]?.name, 'the file the visitor picked').toBe('note.txt');
 	expect(box_after.checked, 'the visitor’s tick').toBe(true);
 	expect(region.querySelector('p')!.textContent).toBe('3');
+});
+
+const STATE_THEN_READ = from_b64(inject('state_then_read_render_b64'));
+
+/** A region of StateThenRead whose hydrate reads a class that never downloaded. */
+function state_then_read(): { region: HTMLElement; fail: () => void } {
+	const region = document.createElement('ogygia-region');
+	region.innerHTML = STATE_THEN_READ;
+	document.body.append(region);
+	const { value, error } = given_up_value();
+	const mod = with_props(StateThenRead, { read: () => String(value.count) });
+	const fail = () =>
+		expect(() => hydrate_island(region, '/state-then-read', mod, STATE_THEN_READ, true)).toThrow(
+			error
+		);
+	return { region, fail };
+}
+
+test('an island whose hydrate failed while the visitor typed in it keeps the focus and the caret where they were (#2437 review 6)', () => {
+	const { region, fail } = state_then_read();
+	const field = region.querySelector('input')!;
+	field.focus();
+	field.value = 'typed';
+	field.setSelectionRange(2, 3, 'backward');
+	fail();
+	const after = region.querySelector('input')!;
+	expect(after, 'a fresh copy, not the field the render walked').not.toBe(field);
+	expect(document.activeElement, 'the field still has the focus').toBe(after);
+	expect([after.selectionStart, after.selectionEnd, after.selectionDirection]).toEqual([
+		2,
+		3,
+		'backward'
+	]);
+	region.remove();
+});
+
+test('an island whose hydrate failed keeps what the visitor opened, scrolled and left half-ticked (#2437 review 6)', () => {
+	const { region, fail } = state_then_read();
+	region.querySelector('details')!.open = true;
+	region.querySelector<HTMLInputElement>('input[type=checkbox]')!.indeterminate = true;
+	const pane = region.querySelector<HTMLElement>('.pane')!;
+	pane.scrollTop = 50;
+	pane.scrollLeft = 30;
+	fail();
+	expect(region.querySelector('details')!.open, 'the details the visitor opened').toBe(true);
+	expect(region.querySelector<HTMLInputElement>('input[type=checkbox]')!.indeterminate).toBe(true);
+	const pane_after = region.querySelector<HTMLElement>('.pane')!;
+	expect(pane_after).not.toBe(pane);
+	expect([pane_after.scrollTop, pane_after.scrollLeft]).toEqual([50, 30]);
+	region.remove();
+});
+
+test('an island whose hydrate failed with its dialog open as a modal keeps it open as a modal (#2437 review 6)', () => {
+	const { region, fail } = state_then_read();
+	region.querySelector('dialog')!.showModal();
+	fail();
+	const dialog = region.querySelector('dialog')!;
+	expect(dialog.open).toBe(true);
+	expect(dialog.matches(':modal'), 'still a modal, not only open').toBe(true);
+	dialog.close();
+	region.remove();
+});
+
+test('an island whose put-back throws still fails with its own hydrate error, and says the put-back failed (#2437 review 6)', () => {
+	const { region, fail } = state_then_read();
+	const broke = new Error('put back broke');
+	region.replaceChildren = () => {
+		throw broke;
+	};
+	fail();
+	expect(said.filter((s) => s.includes('island_not_put_back'))).toHaveLength(1);
+	expect(said.find((s) => s.includes('island_not_put_back'))).toContain('put back broke');
+	region.remove();
 });
 
 test('an island whose hydrate failed with no server copy kept (a region over 512 KB) says it was not put back (#2437 review 3)', () => {
