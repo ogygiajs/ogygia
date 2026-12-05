@@ -12,4 +12,5 @@
 >
 <input type="password" name="pw" />
 <div class="note" contenteditable="true">server</div>
+<x-probe2></x-probe2>
 <p>{read()}</p>

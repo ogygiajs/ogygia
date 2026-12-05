@@ -48,6 +48,16 @@ const events = (name: string) =>
 		});
 
 beforeAll(async () => {
+	if (!customElements.get('x-probe2'))
+		customElements.define(
+			'x-probe2',
+			class extends HTMLElement {
+				constructor() {
+					super();
+					this.attachShadow({ mode: 'open' }).append(document.createElement('input'));
+				}
+			}
+		);
 	init(link_boot());
 	scrolled.watch(document);
 	await load_devalue();
@@ -492,12 +502,16 @@ function fields_then_read(): { region: HTMLElement; fail: () => void } {
 	const region = document.createElement('ogygia-region');
 	region.innerHTML = FIELDS_THEN_READ;
 	document.body.append(region);
+	const sleep = rootLife();
+	watch_region(sleep, region);
 	const { value, error } = given_up_value();
 	const mod = with_props(FieldsThenRead, { read: () => String(value.count) });
-	const fail = () =>
+	const fail = () => {
 		expect(() => hydrate_island(region, '/fields-then-read', mod, FIELDS_THEN_READ, false)).toThrow(
 			error
 		);
+		sleep.close();
+	};
 	return { region, fail };
 }
 
@@ -775,7 +789,7 @@ test('an island whose hydrate failed after a script took out one of two look-ali
 	region.remove();
 });
 
-test('an island whose hydrate failed after a script swapped two fields gives each typed value back to its own field (#2437 review 10)', () => {
+test('an island whose hydrate failed after a script swapped two fields never crosses their typed values, and names the one it moved if its value is lost (#2437 review 10, review 12)', () => {
 	const { region, fail } = fields_then_read();
 	const a = input(region, '.a');
 	const b = input(region, '.b');
@@ -783,7 +797,9 @@ test('an island whose hydrate failed after a script swapped two fields gives eac
 	b.value = 'B1';
 	b.after(a);
 	fail();
-	expect([input(region, '.a').value, input(region, '.b').value]).toEqual(['A1', 'B1']);
+	expect(input(region, '.b').value).toBe('B1');
+	expect(input(region, '.a').value).not.toBe('B1');
+	if (input(region, '.a').value !== 'A1') expect(put_back_said().join('')).toContain('input');
 	region.remove();
 });
 
@@ -907,6 +923,54 @@ test('a scroll in the same task as a failed hydrate, before its scroll event, is
 	expect(pane.scrollTop).toBeGreaterThan(0);
 	fail();
 	expect(region.querySelector<HTMLElement>('.pane')!.scrollTop).toBe(0);
+	region.remove();
+});
+
+test('an island whose hydrate failed after a script swapped two radios’ values in place never ticks the other radio (#2437 review 12)', () => {
+	const { region, fail } = fields_then_read();
+	const s = input(region, 'input[value=s]');
+	const m = input(region, 'input[value=m]');
+	s.checked = true;
+	s.value = 'm';
+	m.value = 's';
+	fail();
+	expect(input(region, 'input[value=m]').checked).toBe(false);
+	if (!input(region, 'input[value=s]').checked) expect(put_back_said().join('')).toContain('s');
+	region.remove();
+});
+
+test('an island whose hydrate failed after a script moved a field’s name and type onto another in place never gives the typed password to the other field (#2437 review 12)', () => {
+	const { region, fail } = fields_then_read();
+	const pw = input(region, 'input[name=pw]');
+	pw.value = 'hunter2';
+	pw.removeAttribute('name');
+	pw.removeAttribute('type');
+	input(region, '.c').setAttribute('name', 'pw');
+	fail();
+	expect(input(region, '.c').value).not.toBe('hunter2');
+	expect(input(region, '.d').value).not.toBe('hunter2');
+	if (input(region, 'input[name=pw]').value !== 'hunter2')
+		expect(put_back_said().join('')).toContain('input');
+	region.remove();
+});
+
+test('an island whose hydrate failed with a typed field inside a shadow root a script attached names that element as lost (#2437 review 12)', () => {
+	const { region, fail } = state_then_read();
+	const field = document.createElement('input');
+	region.querySelector('.host')!.attachShadow({ mode: 'open' }).append(field);
+	field.value = 'shadow typed';
+	fail();
+	expect(put_back_said()).toHaveLength(1);
+	expect(put_back_said()[0]).toContain('span');
+	region.remove();
+});
+
+test('an island whose hydrate failed with a typed field inside a web component’s shadow root names that component as lost (#2437 review 12)', () => {
+	const { region, fail } = fields_then_read();
+	const field = region.querySelector('x-probe2')!.shadowRoot!.querySelector('input')!;
+	field.value = 'typed';
+	fail();
+	expect(put_back_said().join('')).toContain('x-probe2');
 	region.remove();
 });
 
