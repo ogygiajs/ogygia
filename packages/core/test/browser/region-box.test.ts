@@ -715,7 +715,13 @@ it('a region below the screen whose piece loses its box by a class on the piece 
 
 for (const [how, inner, later] of [
 	['a class on an ancestor outside the region', W, (at: Element) => at.classList.add('open')],
-	['its inline style', W, (at: Element) => (w_of(at).style.display = 'contents')],
+	[
+		'its inline style',
+		W,
+		(at: Element) => {
+			w_of(at).style.display = 'contents';
+		}
+	],
 	[
 		'its inline style, hidden for a frame first',
 		W,
@@ -728,7 +734,9 @@ for (const [how, inner, later] of [
 	[
 		'its inline style, inside a display: contents span',
 		`<span style="display: contents">${W}</span>`,
-		(at: Element) => (w_of(at).style.display = 'contents')
+		(at: Element) => {
+			w_of(at).style.display = 'contents';
+		}
 	]
 ] as const)
 	it(`a region below the screen whose piece loses its box by ${how} wakes by the time it is scrolled to (#2470 review 16)`, () =>
