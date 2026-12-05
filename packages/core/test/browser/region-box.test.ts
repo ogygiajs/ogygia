@@ -414,7 +414,7 @@ it('a region holding twenty cards at its top level, below the screen, stays asle
 it('a region holding fifty cards at its top level, below the screen, stays asleep until it is scrolled to (#2470 review 9)', () =>
 	asleep_below_until_scrolled('<div style="height: 40px">card</div>'.repeat(50)));
 
-const SHOWN = `<style>.p { display: none } .open .p { display: contents } .q { display: none } .open .q { display: block; height: 0 } .t { display: none } .open .t { display: block } .open .v { display: none } .g::before { content: 'hello world' }</style>`;
+const SHOWN = `<style>.p { display: none } .open .p { display: contents } .q { display: none } .open .q { display: block; height: 0 } .t { display: none } .open .t { display: block } .open .v { display: none } .g::before { content: 'hello world' } .e::before { content: '' }</style>`;
 
 const ITEMS = (n: number) => '<p style="margin: 0; height: 50px">item</p>'.repeat(n);
 
@@ -593,3 +593,84 @@ it('a region on screen whose hidden piece holds a box-less web component with a 
 		asleep: false,
 		setup: shadows('<div style="height: 50px">card</div>')
 	}));
+
+const CARD = '<div style="height: 50px">card</div>';
+
+/** A region below the screen: once the tracker has given its first answer, `later` runs, and the
+ *  region is scrolled to. */
+async function wakes_by_scroll(
+	inner: string,
+	{
+		setup,
+		later,
+		asleep
+	}: { setup?: (root: Element) => void; later?: (root: Element) => void; asleep: boolean }
+): Promise<number> {
+	root = document.createElement('div');
+	document.body.prepend(root);
+	root.setHTMLUnsafe(`${SHOWN}${below(R(inner))}`);
+	setup?.(root);
+	const el = root.querySelector('ogygia-region')!;
+	let fired = 0;
+	let unseen = 0;
+	once_on_screen(
+		el,
+		'0px',
+		() => fired++,
+		() => unseen++
+	);
+	await expect.poll(() => fired + unseen, { timeout: 2_000 }).toBeGreaterThan(0);
+	if (asleep) expect(fired, 'asleep below the screen').toBe(0);
+	later?.(root);
+	await frame();
+	scrollTo(0, innerHeight * 2);
+	try {
+		await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
+	} finally {
+		scrollTo(0, 0);
+	}
+	return fired;
+}
+
+const closed = (inner: string) => (at: Element) => {
+	for (const host of at.querySelectorAll('x-k'))
+		host.attachShadow({ mode: 'closed' }).innerHTML = `${HOST}${inner}`;
+};
+
+it('a region below the screen holding a box-less web component with a closed shadow root and a space inside wakes by the time it is scrolled to (#2470 review 15)', () =>
+	wakes_by_scroll('<x-k> </x-k>', { setup: closed(CARD), asleep: false }));
+
+it('a region below the screen holding a web component defined after the watch starts, whose shadow root holds a box, wakes by the time it is scrolled to (#2470 review 15)', () =>
+	wakes_by_scroll('<x-late-a></x-late-a>', {
+		asleep: false,
+		later: () => {
+			customElements.define(
+				'x-late-a',
+				class extends HTMLElement {
+					constructor() {
+						super();
+						this.attachShadow({ mode: 'open' }).innerHTML = `${HOST}${CARD}`;
+					}
+				}
+			);
+		}
+	}));
+
+it('a region below the screen holding a web component with a closed declarative shadow root from the server wakes by the time it is scrolled to (#2470 review 15)', () =>
+	wakes_by_scroll(`<x-dsd><template shadowrootmode="closed">${HOST}${CARD}</template></x-dsd>`, {
+		asleep: false
+	}));
+
+it('a region below the screen holding a shadow host whose slotted box moves into its slot while watched wakes by the time it is scrolled to (#2470 review 15)', () =>
+	wakes_by_scroll('<span class="s"><div slot="b" style="height: 50px">card</div></span>', {
+		asleep: false,
+		setup: (at) => {
+			at
+				.querySelector('.s')!
+				.attachShadow({ mode: 'open' }).innerHTML = `${HOST}<slot name="a"></slot>`;
+		},
+		later: (at) => at.querySelector('[slot]')!.setAttribute('slot', 'a')
+	}));
+
+it('a region below the screen holding a box-less element with empty generated content stays asleep until it is scrolled to (#2470 review 15)', () =>
+	wakes_by_scroll(`<span class="e" style="display: contents"></span>${CARD}`, { asleep: true }));
