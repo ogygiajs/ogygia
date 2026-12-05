@@ -1,6 +1,26 @@
 {
 	"exempt": [
 		{
+			"id": "packages/compiler/src/vite/component-mark.ts > component_mark_plugin",
+			"reason": "a Vite plugin factory, made once per build; what it does is component_mark, proven in packages/compiler/test/component-mark.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/vite/component-mark.ts > component_mark_plugin > transform",
+			"reason": "one id check per module, and component_mark for a server Svelte module (constant work plus one append); proven in packages/compiler/test/component-mark.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/vite/component-mark.ts > component_mark_plugin > transform > some:0~8a9e0b",
+			"reason": "one endsWith per markup extension an app adds, constant work"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > ogygia > component_mark_plugin:0~0d1b81",
+			"reason": "the markup extensions the app's plugins add, a short list read per server module"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > ogygia > component_mark_plugin:0~0d1b81 > flatMap:0~f1f41f",
+			"reason": "the same list, one entry per markup plugin"
+		},
+		{
 			"id": "packages/core/src/region-snippet.ts > callback_refused",
 			"reason": "builds one coded error, once per refused callback, constant work; proven in packages/core/test/plain-function-prop.test.ts"
 		},
