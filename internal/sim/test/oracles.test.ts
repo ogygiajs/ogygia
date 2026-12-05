@@ -1632,6 +1632,18 @@ describe('what a filed bug says', () => {
 	});
 });
 
+describe('what #1046 says', () => {
+	it('is its Bad Request, unhandled or as the region it took down says it (seeds 1000046536, 1000047437, 1000054903: the region now goes down with a code, so the line names region_rerender_failed, #2392)', () => {
+		const region =
+			'error: OgygiaError: [ogygia] https://ogygiajs.dev/e/region_rerender_failed?entry=%2F_app%2Fogygia%2Fog-region.43a7cb1e808b.js\nOgygiaError: [ogygia] https://ogygiajs.dev/e/region_rerender_failed?entry=%2F_app%2Fogygia%2Fog-region.43a7cb1e808b.js\n    at new r (https://app.test/_app/immutable/chunks/J-0T-mAp.js:1:190) {"message":"Bad Request"}';
+		const other =
+			'error: OgygiaError: [ogygia] https://ogygiajs.dev/e/region_rerender_failed?entry=x\n    at y {"message":"Internal Error"}';
+		const said = known_said(['unhandled: {"message":"Bad Request"}', region, other]);
+		expect(said.known.map((k) => k.issue)).toEqual([1046]);
+		expect(said.left).toEqual([other]);
+	});
+});
+
 describe('a document nobody has looked at', () => {
 	const tab = (moves: string, o: { hidden?: boolean; seen?: boolean } = {}) =>
 		({
