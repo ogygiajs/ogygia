@@ -54,6 +54,20 @@ describe('a plain function passed as an island prop', () => {
 		);
 	});
 
+	it.each([
+		['sets a page value from a field of it', (item: { id?: unknown }) => void (item.id ?? 0)],
+		['reads a length', (s: { length?: number }) => s.length],
+		['writes it into a string', (v: unknown) => `${String(v)}${v as string}`],
+		['is async', async (v: { id?: unknown }) => v.id]
+	])(
+		'a callback that only reads its argument (one that %s) is refused, never crossing as an empty snippet (#2272)',
+		(_, onSave) => {
+			expect(() => prepare_region_props({ onSave }, 'Probe')).toThrow(
+				/island Probe: prop `onSave` is a function that can't cross/
+			);
+		}
+	);
+
 	it('a compiled snippet that takes arguments and renders an empty value still freezes (#2272)', () => {
 		const text = (r: { push(s: string): void }, value?: () => string) => r.push(value?.() ?? '');
 		const out = prepare_region_props({ text });
