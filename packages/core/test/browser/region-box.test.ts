@@ -175,6 +175,65 @@ it('a region that draws only text, when the app gives the body a class that draw
 	}
 });
 
+/** Counts the layout reads made from now on (an element's box, a text range's boxes). */
+function count_reads(): { n: number; stop: () => void } {
+	const seen = { n: 0, stop: () => {} };
+	const wraps: Array<[object, string, (...a: never[]) => unknown]> = [
+		[Element.prototype, 'getBoundingClientRect', Element.prototype.getBoundingClientRect],
+		[Element.prototype, 'getClientRects', Element.prototype.getClientRects],
+		[Range.prototype, 'getBoundingClientRect', Range.prototype.getBoundingClientRect],
+		[Range.prototype, 'getClientRects', Range.prototype.getClientRects]
+	];
+	for (const [proto, name, real] of wraps)
+		Object.defineProperty(proto, name, {
+			configurable: true,
+			writable: true,
+			value: function (this: unknown, ...a: never[]) {
+				seen.n++;
+				return real.apply(this, a);
+			}
+		});
+	seen.stop = () => {
+		for (const [proto, name, real] of wraps)
+			Object.defineProperty(proto, name, { configurable: true, writable: true, value: real });
+	};
+	return seen;
+}
+
+it('text-only regions read no layout while a script writes a style on the page many times in one frame, and settle once at the frame (#2476)', async () => {
+	root = document.createElement('div');
+	const one =
+		'<p style="margin: 0"><ogygia-region style="display:contents">hello</ogygia-region></p>';
+	root.innerHTML = `<div style="height: ${innerHeight * 3}px"></div>${one.repeat(20)}`;
+	document.body.prepend(root);
+	const stops = [...root.querySelectorAll('ogygia-region')].map((el) =>
+		watch_viewport(el, '0px', () => {})
+	);
+	const html = document.documentElement;
+	try {
+		await new Promise((done) => setTimeout(done, 300));
+		await frame();
+		let reads = count_reads();
+		html.style.setProperty('--scroll', '1');
+		await frame();
+		reads.stop();
+		const once = reads.n;
+		reads = count_reads();
+		for (let i = 2; i < 7; i++) {
+			html.style.setProperty('--scroll', String(i));
+			await Promise.resolve();
+		}
+		const before_frame = reads.n;
+		await frame();
+		reads.stop();
+		expect(before_frame).toBe(0);
+		expect(reads.n).toBeLessThanOrEqual(once);
+	} finally {
+		html.style.removeProperty('--scroll');
+		for (const stop of stops) stop();
+	}
+});
+
 /** Every change to the style attribute of `el` from now on. */
 function style_writes(el: Element): MutationRecord[] {
 	const seen: MutationRecord[] = [];
