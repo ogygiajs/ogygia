@@ -204,7 +204,7 @@ export function summarize_export(
 	kind: 'svelte' | 'script',
 	name: string,
 	arg: number,
-	found: { route: boolean } = { route: false }
+	found: { route: boolean; missing?: boolean } = { route: false }
 ): ExportSummary {
 	const roots = parse_roots(code, id, kind);
 	if (!roots) return 'all';
@@ -213,6 +213,7 @@ export function summarize_export(
 	const stars: string[] = [];
 	let imported = name;
 	let fn_name: string | null = null;
+	let named = false;
 	const local_fns = new Map<string, Node>();
 	const imports = new Map<string, { specifier: string; imported: string }>();
 	for (const root of roots) {
@@ -239,6 +240,7 @@ export function summarize_export(
 			if (node.type !== 'ExportNamedDeclaration') return;
 			for (const s of node.specifiers ?? []) {
 				if (spec_name(s.exported) !== name) continue;
+				named = true;
 				const local = spec_name(s.local) ?? name;
 				if (node.source) {
 					named_follow = String(node.source.value);
@@ -253,6 +255,11 @@ export function summarize_export(
 			}
 			const d = node.declaration;
 			if (!d) return;
+			if (
+				d.id?.name === name ||
+				(d.declarations ?? []).some((v: Node) => v.id?.type === 'Identifier' && v.id.name === name)
+			)
+				named = true;
 			if (d.type === 'FunctionDeclaration' && d.id?.name === name) {
 				fn = d;
 				fn_name = name;
@@ -279,7 +286,9 @@ export function summarize_export(
 	}
 	if (!fn) {
 		if (named_follow) return { follow: [named_follow], imported };
-		return stars.length ? { follow: stars, imported } : 'all';
+		if (stars.length) return { follow: stars, imported };
+		found.missing = !named;
+		return 'all';
 	}
 	const param = (fn as Node).params?.[arg];
 	if (!param || param.type !== 'Identifier') return 'all';
@@ -1117,8 +1126,9 @@ async function summarize_call(
 	resolve: PendingResolver,
 	read: (file: string) => string | null,
 	memo: Map<string, HelperReads>,
-	hops = 0
-): Promise<HelperReads & { why: string; too_far?: true }> {
+	hops = 0,
+	seen: Map<string, number> = new Map()
+): Promise<HelperReads & { why: string; too_far?: true; missing?: true }> {
 	let specifier = call.specifier;
 	let from = importer;
 	let name = call.imported;
@@ -1137,6 +1147,11 @@ async function summarize_call(
 				why: `\`${specifier}\` could not be resolved from the caller`
 			};
 		const file = resolved.id.split('?')[0];
+		const visit = `${file}#${name}`;
+		const was = seen.get(visit);
+		if (was !== undefined && was <= hop)
+			return not_found(`\`${name}\` in ${file} was already looked for on a shorter path`);
+		seen.set(visit, hop);
 		const memo_key = `${file}#${name}#${call.arg}`;
 		const hit = memo.get(memo_key);
 		if (hit) return { ...hit, why: '' };
@@ -1146,8 +1161,9 @@ async function summarize_call(
 		const code = kind ? read(file) : null;
 		if (!kind || code === null)
 			return { keys: 'all', route: true, why: `the helper's module (${file}) could not be read` };
-		const found = { route: false };
+		const found: { route: boolean; missing?: boolean } = { route: false };
 		const summary = summarize_export(code, file, kind, name, call.arg, found);
+		if (found.missing) return not_found(`\`${name}\` is not exported by ${file}`);
 		if (summary === 'all')
 			return {
 				keys: 'all',
@@ -1173,19 +1189,21 @@ async function summarize_call(
 				resolve,
 				read,
 				memo,
-				hop + 1
+				hop + 1,
+				seen
 			);
-			if (sub.keys !== 'all') return sub;
+			if (sub.keys !== 'all' || (!sub.too_far && !sub.missing)) return sub;
 			if (sub.too_far) too_far = true;
 		}
-		if (too_far) return too_many(name);
-		return {
-			keys: 'all',
-			route: true,
-			why: `\`${name}\` was not found behind the \`export *\` of ${file}`
-		};
+		return too_far
+			? too_many(name)
+			: not_found(`\`${name}\` was not found behind the \`export *\` of ${file}`);
 	}
 	return too_many(name);
+}
+
+function not_found(why: string): HelperReads & { why: string; missing: true } {
+	return { keys: 'all', route: true, why, missing: true };
 }
 
 function too_many(name: string): HelperReads & { why: string; too_far: true } {

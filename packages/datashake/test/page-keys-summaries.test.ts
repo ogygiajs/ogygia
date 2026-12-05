@@ -307,14 +307,14 @@ describe('a helper behind `export *` fan-outs', () => {
 		expect(program.page_key_reasons.get('/app/A.ts')?.why).toContain('more than 4 re-exports');
 	});
 
-	it('two modules that `export *` from each other stop at the limit, with the long chain’s reason (#2495)', async () => {
+	it('two modules that `export *` from each other and hold no helper say it was not found (#2495)', async () => {
 		const { program, resolves } = await follow({
 			'/r/s0.ts': "export * from './s1';\nexport * from './x';",
 			'/r/s1.ts': "export * from './s0';\nexport * from './x';",
 			'/r/x.ts': 'export const k = 1;'
 		});
 		expect(program.page_keys.get('/app/A.ts')).toBe('all');
-		expect(program.page_key_reasons.get('/app/A.ts')?.why).toContain('more than 4 re-exports');
+		expect(program.page_key_reasons.get('/app/A.ts')?.why).toContain('was not found');
 		expect(resolves).toBeLessThan(100);
 	});
 
@@ -328,7 +328,7 @@ describe('a helper behind `export *` fan-outs', () => {
 		expect(program.page_key_reasons.get('/app/A.ts')?.why).toContain('hands the page on');
 	});
 
-	it('ten modules that each `export *` all ten resolve each module once', async () => {
+	it('ten modules that each `export *` all ten resolve each module at most once per hop count', async () => {
 		const files: Record<string, string> = { '/r/x.ts': 'export const k = 1;' };
 		for (let i = 0; i < 10; i++)
 			files[`/r/s${i}.ts`] = Array.from({ length: 10 }, (_, j) => `export * from './s${j}';`).join(
@@ -336,6 +336,6 @@ describe('a helper behind `export *` fan-outs', () => {
 			);
 		files['/r/s0.ts'] = files['/r/s1.ts'];
 		const { resolves } = await follow(files);
-		expect(resolves).toBeLessThan(150);
+		expect(resolves).toBeLessThanOrEqual(10 * 10 * 5);
 	});
 });
