@@ -3219,7 +3219,7 @@
 		},
 		{
 			"site": "packages/core/src/region-snippet.ts > freeze_bare > throw:1",
-			"reason": "a callback that takes arguments and never writes to the renderer is refused; proved by hand: the throw removed lets it cross as an empty snippet and turns the test red",
+			"reason": "a callback that takes arguments and never calls the renderer it is handed is refused; proved by hand: the throw removed lets it cross as an empty snippet and turns the test red",
 			"test": "packages/core/test/plain-function-prop.test.ts",
 			"name": "a callback that takes arguments and never throws is refused, never crossing as an empty snippet (#2272)"
 		},

@@ -349,9 +349,14 @@ class RendererWatch {
 			fn(
 				new Proxy(renderer, {
 					get: (target, key) => {
-						this.used = true;
 						const value: unknown = Reflect.get(target, key);
-						return typeof value === 'function' ? value.bind(target) : value;
+						if (typeof value !== 'function') return value;
+						if (value === (Object.prototype as Record<PropertyKey, unknown>)[key])
+							return value.bind(target);
+						return (...args: unknown[]) => {
+							this.used = true;
+							return (value as (...a: unknown[]) => unknown).apply(target, args);
+						};
 					}
 				}),
 				...args
