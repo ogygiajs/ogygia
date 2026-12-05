@@ -21,10 +21,6 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
-			"id": "packages/compiler/src/parse/oxc.ts > parse_region",
-			"reason": "build time, once per script region a macro reads: names its dialect and calls parse_module; the parse is the cost, counted where parse_module is"
-		},
-		{
 			"id": "packages/compiler/src/parse/scan.ts > lang_of",
 			"reason": "build time, per script block: two string compares, constant work; proven in packages/compiler/test/component-blocks.test.ts (#2313)"
 		},
