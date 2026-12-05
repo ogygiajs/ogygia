@@ -30,7 +30,7 @@ import { attr_changes } from '../src/contract/markup-text.ts';
 import { document, head, hole_answer } from './fixtures.ts';
 import { attr, decode_text, html, trusted_html } from '../src/html.ts';
 import { is_script_url } from '../src/script-url.ts';
-import { noscript_spans } from '../src/runtime/noscript-text.ts';
+import { noscript_spans, noscript_text_aside } from '../src/runtime/noscript-text.ts';
 
 const with_noscripts = (page: string): string =>
 	page.replaceAll(
@@ -432,6 +432,22 @@ bench(
 	{
 		setup: () => ({ h: with_noscripts(document(40)) }),
 		scale: (_ctx, k) => ({ h: with_noscripts(document(40 * k)) })
+	}
+);
+
+const with_held_noscripts = (page: string): string =>
+	with_noscripts(page)
+		.replace(/<noscript>/g, '<template shadowrootmode="open"><noscript>')
+		.replace(/<\/noscript>/g, '</noscript></template>');
+
+bench(
+	'noscript: set the text of each noscript aside before a parse, half of them in declarative shadow roots (a few hundred regions)',
+	({ h }) => noscript_text_aside(h, false, () => false)?.length ?? 0,
+	{
+		setup: () => ({ h: with_noscripts(document(20)) + with_held_noscripts(document(20)) }),
+		scale: (_ctx, k) => ({
+			h: with_noscripts(document(20 * k)) + with_held_noscripts(document(20 * k))
+		})
 	}
 );
 

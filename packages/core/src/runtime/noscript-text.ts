@@ -12,7 +12,7 @@ const RAW_CLOSE: ReadonlyMap<string, RegExp> = /* @__PURE__ */ new Map(
 );
 
 // @why a document with no browsing context parses with scripting off, so a `<noscript>` holds elements (and one in the head ends the head early), while the page's own parser reads its content as text; the parse is kept inert, so the text is set aside before it (test: packages/core/test/browser/noscript-parse.test.ts › a head <noscript> holding an element leaves the head as a full load does)
-function noscript_text_aside(
+export function noscript_text_aside(
 	html: string,
 	templated: boolean,
 	reads_raw: () => boolean
