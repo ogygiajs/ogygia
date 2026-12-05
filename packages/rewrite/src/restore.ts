@@ -342,8 +342,6 @@ export function restore_with(
 		return out;
 	};
 
-	/** A page's own comments that read like marks, under each root a restore reads, as the page
-	 *  wrote them again: each found before any changes, so each is unescaped once. */
 	const unescape = (read: readonly [Node, string][]) => {
 		const found = new Map<Comment, number>();
 		for (const [under, k] of read)
