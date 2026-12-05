@@ -39,6 +39,27 @@ test('an entry names its file, the function it sits in, and what it does, with a
 	);
 });
 
+test('an entry whose function cites an INVARIANTS.md section names it: the section that says why it is safe', () => {
+	const src = dedent`
+		/** Writes the page (INVARIANTS ·
+		 *  REGION-DATA). */
+		export function emit(html: string) {
+			return \`{@html \${html}}\`;
+		}
+
+		/** Writes markup. */
+		export function plain(el: Element, html: string) {
+			el.innerHTML = html;
+		}
+	`;
+	assert.deepEqual(
+		scan_file('a.ts', src)
+			.map((e) => `${e.where} ${e.what} ${e.covered}`)
+			.sort(),
+		['emit {@html} REGION-DATA', 'plain innerHTML = ']
+	);
+});
+
 test('a function whose parameters span lines (one with a default) still owns what its body does', () => {
 	const src = dedent`
 		export function seed(
