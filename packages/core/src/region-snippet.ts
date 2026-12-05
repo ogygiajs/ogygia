@@ -342,8 +342,6 @@ export function region_snippet(input: Snippet | RawRegionSnippet): RegionSnippet
 	return snip;
 }
 
-/** Whether a function frozen as a snippet used the server renderer it was handed: every compiled
- *  snippet and `createRawSnippet` writes its markup there, a callback never does. */
 class RendererWatch {
 	used = false;
 	calling(fn: (renderer: object, ...args: unknown[]) => unknown): Snippet {
