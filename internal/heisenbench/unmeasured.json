@@ -186,7 +186,15 @@
 		},
 		{
 			"id": "packages/compiler/src/kit.ts > other_running_kit",
-			"reason": "config time, once per Vite config resolve: one root resolve and a compare, constant work; proven in packages/compiler/test/kit-running-vite.test.ts"
+			"reason": "config time, once per Vite config resolve: one root resolve and a same_folder compare, constant work; proven in packages/compiler/test/kit-running-vite.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/kit.ts > same_folder",
+			"reason": "config time, once per Vite config resolve: two real_folder calls and a compare, constant work; proven in packages/compiler/test/kit-running.test.ts \u203a one Kit copy named in Kit's forward-slash spelling and in Node's backslash one on Windows is one folder, not two copies (#2439 review)"
+		},
+		{
+			"id": "packages/compiler/src/kit.ts > real_folder",
+			"reason": "config time, twice per Vite config resolve: one path resolve and one realpath, constant work; proven in packages/compiler/test/kit-running.test.ts \u203a the root's own Kit named through a link to it is not another running copy (#2439 review)"
 		},
 		{
 			"id": "packages/compiler/src/kit.ts > running_kit",

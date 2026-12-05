@@ -4910,6 +4910,12 @@
 			"name": "the running Kit's folder whose package.json does not parse, or is not there, has no major version, and nothing throws"
 		},
 		{
+			"site": "packages/compiler/src/kit.ts > real_folder > catch:0",
+			"reason": "a folder not on disk (another platform's spelling): compared by its resolved path; proved by hand: the catch made to rethrow turns the test red",
+			"test": "packages/compiler/test/kit-running.test.ts",
+			"name": "one Kit copy named in Kit's forward-slash spelling and in Node's backslash one on Windows is one folder, not two copies (#2439 review)"
+		},
+		{
 			"site": "packages/compiler/src/kit.ts > running_kit > catch:0",
 			"reason": "no Kit resolves from the app root and no Kit alias: no running Kit, so none of Kit's paths, no shared-server module and no major; proved by hand: the catch made to rethrow turns all three tests red",
 			"test": "packages/compiler/test/kit-absent.test.ts",

@@ -198,7 +198,25 @@ export function running_kit(
 export function other_running_kit(root: string, running: string | null): string | null {
 	if (running === null) return null;
 	const at_root = running_kit(root, []);
-	return at_root === running ? null : running;
+	return at_root !== null && same_folder(at_root, running) ? null : running;
+}
+
+/**
+ * Whether two folder paths name one folder: each resolved in `p`'s spelling (Kit's `C:/…` and
+ * Node's `C:\…` on Windows), then through its links when it exists.
+ */
+export function same_folder(a: string, b: string, p: path.PlatformPath = path): boolean {
+	return real_folder(a, p) === real_folder(b, p);
+}
+
+function real_folder(dir: string, p: path.PlatformPath): string {
+	const abs = p.resolve(dir);
+	try {
+		return fs.realpathSync.native(abs);
+		// oxlint-disable-next-line ogygia/no-silent-failures -- a folder not on disk: compared by its resolved spelling
+	} catch {
+		return abs;
+	}
 }
 
 /**
