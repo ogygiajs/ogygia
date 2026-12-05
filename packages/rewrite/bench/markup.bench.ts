@@ -379,6 +379,17 @@ bench(
 	}
 );
 
+const staircase = (n: number) => '<div><x-a></x-a>'.repeat(n);
+
+bench(
+	'rewrite scan, adversarial: a staircase of nested elements, each holding a matched element (linear)',
+	({ html }) => scan(html, X, scan_state(true), false, true).spans.length,
+	{
+		setup: () => ({ html: staircase(UNMATCHED) }),
+		scale: (_ctx, k) => ({ html: staircase(UNMATCHED * k) })
+	}
+);
+
 function scoped_sheets(els: readonly RewriteElement[]) {
 	return scoped(els).map((html) => ({
 		html,

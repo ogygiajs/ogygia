@@ -116,13 +116,26 @@ describe('kit_asset within one request', () => {
 		expect(seen).toEqual(['/_app', '/_app']);
 	});
 
-	it('a path Kit would read as more than a path is asked of Kit as it is', async () => {
+	it('a URL Kit would read as a route stays the path it is: Kit gives the prefix only (#2449)', async () => {
 		const seen: string[] = [];
 		const { kit_asset } = await in_request(kit2('.', seen));
-		expect(kit_asset('/(shop)/_app/x.js')).toBe('./_app/x.js');
-		expect(kit_asset('/_app//x.js')).toBe('./_app/x.js');
+		expect(kit_asset('/(shop)/_app/x.js')).toBe('./(shop)/_app/x.js');
+		expect(kit_asset('/_app//x.js')).toBe('./_app//x.js');
 		expect(kit_asset('/_app/[id]/x.js')).toBe('./_app/[id]/x.js');
-		expect(seen).toEqual(['/(shop)/_app/x.js', '/_app//x.js', '/_app/[id]/x.js']);
+		expect(seen).toEqual(['/_app']);
+	});
+
+	it("a URL Kit would read as a route with a parameter outside a request is its path after Kit's prefix, never Kit's missing-parameter throw (#2449)", async () => {
+		const seen: string[] = [];
+		const { kit_asset, set } = await in_request((f) => {
+			seen.push(f);
+			if (/\[\w+\]/.test(f)) throw new Error(`Missing parameter in route ${f}`);
+			return `/base${f}`;
+		});
+		set(() => null);
+		expect(kit_asset('/[0]')).toBe('/base/[0]');
+		expect(kit_asset('/_app/[id]/x.js')).toBe('/base/_app/[id]/x.js');
+		expect(seen.every((f) => !f.includes('['))).toBe(true);
 	});
 
 	it('a Kit whose answer is not a prefix and the path is asked for every URL', async () => {
@@ -131,6 +144,21 @@ describe('kit_asset within one request', () => {
 		expect(kit_asset('/_app/a.js')).toBe('/_app/a.js?v=1');
 		expect(kit_asset('/_app/b.js')).toBe('/_app/b.js?v=1');
 		expect(seen).toEqual(['/_app', '/_app/a.js', '/_app/b.js']);
+	});
+
+	it("a URL Kit would read as a route, with a Kit whose answer is not a prefix and the path, fails with its code, never Kit's missing-parameter throw (#2449)", async () => {
+		const { kit_asset, set } = await in_request((f) => {
+			if (/\[\w+\]/.test(f)) throw new Error(`Missing parameter in route ${f}`);
+			return `${f}?v=1`;
+		});
+		set(() => null);
+		let error: unknown = null;
+		try {
+			kit_asset('/_app/[id]/x.js');
+		} catch (e) {
+			error = e;
+		}
+		expect((error as { code?: string } | null)?.code).toBe('asset_path_unresolvable');
 	});
 
 	it('outside a request every URL is asked of Kit', async () => {
