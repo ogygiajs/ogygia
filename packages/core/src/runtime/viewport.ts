@@ -9,11 +9,11 @@ type Seen = { crosses: boolean; w: number; h: number };
 const { depth: DEPTH, budget: BUDGET, pieces, hidden, opaque, union } = REACH;
 const NONE: readonly Element[] = [];
 const SWAPS: MutationObserverInit = { childList: true, characterData: true, subtree: true };
-const MOVES: MutationObserverInit = {
-	childList: true,
-	attributes: true,
-	attributeFilter: ['class', 'style', 'hidden']
-};
+const MOVES: MutationObserverInit = { childList: true, attributes: true };
+const RESTYLES: MutationObserverInit = { attributes: true };
+const NO_PATH: Path = { moves: NONE, above: NONE };
+
+type Path = { moves: readonly Node[]; above: readonly Node[] };
 
 // @why an element that is `display: contents` reports a 0,0 box, and an out-of-flow child's box is not its parent's (test: test/browser/viewport-agree.test.ts › a visible hole that is display: contents fetches when what it renders is on screen)
 function decide(
@@ -76,13 +76,16 @@ function up(n: Element): Element | null {
 	return n.parentElement ?? (n.parentNode as ShadowRoot | null)?.host ?? null;
 }
 
-function path_to(el: Element, host: Element): Node[] {
-	const path: Node[] = [];
+function path_to(el: Element, host: Element): Path {
+	const moves: Node[] = [];
+	const above: Node[] = [];
+	let past = false;
 	for (let n = el.parentNode; n; n = n.nodeType === 11 ? (n as ShadowRoot).host : n.parentNode) {
-		path.push(n);
-		if (n === host) break;
+		if (!past) moves.push(n);
+		else if (n.nodeType === 1) above.push(n);
+		if (n === host) past = true;
 	}
-	return path;
+	return { moves, above };
 }
 
 // @why text has no element and a `display: contents` element no box, so a box-less region's text is placed by the nearest ancestor whose box holds all the text draws, or clips it on both axes (text can't leave a clip), across shadow roots: early, never late (test: test/browser/region-box.test.ts › a region that draws only text, below the fold, is seen once it is scrolled to, and not before (#2470 review 1))
@@ -167,6 +170,16 @@ class Hearing {
 	}
 }
 
+function re_hear(
+	hearing: Hearing,
+	was: readonly Node[],
+	now: readonly Node[],
+	watched: Element
+): void {
+	for (const n of was) if (!now.includes(n)) hearing.stop(n, watched);
+	for (const n of now) hearing.hear(n, watched);
+}
+
 class Tracker {
 	readonly io: IntersectionObserver;
 	readonly ro: ResizeObserver | null;
@@ -180,12 +193,16 @@ class Tracker {
 	readonly #hosts = new Map<Element, Element>();
 	readonly #swaps: Hearing;
 	readonly #moves: Hearing;
-	readonly #paths = new Map<Element, readonly Node[]>();
+	readonly #restyles: Hearing;
+	readonly #paths = new Map<Element, Path>();
 
 	constructor(root_margin: string, owner: Life) {
 		this.owner = owner;
 		this.#swaps = new Hearing(SWAPS, owner, (records) => this.#swapped(records));
-		this.#moves = new Hearing(MOVES, owner, (records) => this.#moved(records));
+		this.#moves = new Hearing(MOVES, owner, (records) => this.#moved(this.#moves, records));
+		this.#restyles = new Hearing(RESTYLES, owner, (records) =>
+			this.#moved(this.#restyles, records)
+		);
 		const io = seen.observer((entries) => this.#report(entries), { rootMargin: root_margin });
 		if (!io) throw new ReferenceError('IntersectionObserver is not defined');
 		this.io = owner.watch(io);
@@ -248,7 +265,7 @@ class Tracker {
 
 	#host(el: Element, host: Element | null): void {
 		const was = this.#hosts.get(el);
-		const path = host ? path_to(el, host) : NONE;
+		const path = host ? path_to(el, host) : NO_PATH;
 		this.#hear_moves(el, path);
 		if (was === host) return;
 		if (was) this.#unobserve(was, el);
@@ -259,16 +276,18 @@ class Tracker {
 	}
 
 	// @why moving a node between a text-only region and its holder leaves the old holder's box as it was, so neither observer of that box reports it (test: test/browser/region-box.test.ts › a region that draws only text, when the app moves a box-less wrapper around it from a box below the screen into one on it, is seen on screen (#2472))
-	#hear_moves(el: Element, path: readonly Node[]): void {
-		for (const n of this.#paths.get(el) ?? NONE) if (!path.includes(n)) this.#moves.stop(n, el);
-		for (const n of path) this.#moves.hear(n, el);
-		if (path.length) this.#paths.set(el, path);
+	// @why a selector on an attribute, or on an ancestor above the holder, restyles a box-less wrapper with no box an observer watches changing (test: test/browser/region-box.test.ts › a region that draws only text, when the app gives the body a class that draws a box-less wrapper around it on screen, is seen on screen (#2476))
+	#hear_moves(el: Element, path: Path): void {
+		const was = this.#paths.get(el) ?? NO_PATH;
+		re_hear(this.#moves, was.moves, path.moves, el);
+		re_hear(this.#restyles, was.above, path.above, el);
+		if (path.moves.length) this.#paths.set(el, path);
 		else this.#paths.delete(el);
 	}
 
-	#moved(records: MutationRecord[]): void {
+	#moved(hearing: Hearing, records: MutationRecord[]): void {
 		const touched = new Set<Element>();
-		for (const r of records) for (const el of this.#moves.of(r.target) ?? NONE) touched.add(el);
+		for (const r of records) for (const el of hearing.of(r.target) ?? NONE) touched.add(el);
 		for (const el of touched) this.#settle(el);
 	}
 
