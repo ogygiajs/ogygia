@@ -249,8 +249,10 @@ export function summarize_export(
 							specifier: String(node.source?.value ?? ''),
 							imported: spec_name(s.imported) ?? s.local.name
 						});
-			if (node.type === 'ExportAllDeclaration' && node.source)
-				stars.push(String(node.source.value));
+			if (node.type === 'ExportAllDeclaration' && node.source) {
+				if (!node.exported) stars.push(String(node.source.value));
+				else if (spec_name(node.exported) === name) named = true;
+			}
 			if (node.type === 'ExportDefaultDeclaration' && name === 'default') named = true;
 			if (node.type !== 'ExportNamedDeclaration') return;
 			for (const s of node.specifiers ?? []) {
@@ -298,6 +300,7 @@ export function summarize_export(
 	}
 	if (!fn) {
 		if (named_follow) return { follow: [named_follow], imported };
+		if (named) return 'all';
 		if (stars.length) return { follow: stars, imported };
 		found.missing = !named;
 		return 'all';
@@ -1179,6 +1182,12 @@ async function summarize_call(
 				why: `the helper's module (${file}) could not be read`,
 				unknown: true
 			};
+		if (kind === 'svelte' && name === 'default')
+			return {
+				keys: 'all',
+				route: true,
+				why: `\`${file}\` is a component, not a helper that reads the page`
+			};
 		const found: { route: boolean; missing?: boolean } = { route: false };
 		const summary = summarize_export(code, file, kind, name, call.arg, found);
 		if (found.missing) return not_found(`\`${name}\` is not exported by ${file}`);
@@ -1201,6 +1210,7 @@ async function summarize_call(
 		}
 		let too_far = false;
 		let unknown: (HelperReads & { why: string; unknown?: true }) | null = null;
+		let answer: (HelperReads & { why: string }) | null = null;
 		for (const source of summary.follow) {
 			const sub = await summarize_call(
 				{ ...call, specifier: source, imported: summary.imported },
@@ -1211,10 +1221,20 @@ async function summarize_call(
 				hop + 1,
 				seen
 			);
-			if (sub.keys !== 'all' || (!sub.too_far && !sub.missing && !sub.unknown)) return sub;
+			if (sub.keys !== 'all' || (!sub.too_far && !sub.missing && !sub.unknown)) {
+				if (answer !== null)
+					return {
+						keys: 'all',
+						route: true,
+						why: `\`${name}\` is exported by more than one \`export *\` of ${file}, which leaves it ambiguous`
+					};
+				answer = sub;
+				continue;
+			}
 			if (sub.too_far) too_far = true;
 			if (sub.unknown) unknown ??= sub;
 		}
+		if (answer !== null) return answer;
 		if (unknown !== null) return unknown;
 		return too_far
 			? too_many(name)
