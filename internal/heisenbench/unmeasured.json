@@ -12505,7 +12505,7 @@
 			"reason": "one binding check per element of an exported destructuring pattern, a handful per declaration; proven in packages/datashake/test/page-keys-summaries.test.ts"
 		},
 		{
-			"id": "packages/datashake/src/analysis.ts > summarize_export > visit:1~6ecff4 > some:0~3c3e05",
+			"id": "packages/datashake/src/analysis.ts > summarize_export > visit:1~7474c1 > some:0~3c3e05",
 			"reason": "runs once per declarator of every exported variable declaration in a helper's module, asking whether it binds the looked-for name; proven in packages/datashake/test/page-keys-summaries.test.ts"
 		}
 	]

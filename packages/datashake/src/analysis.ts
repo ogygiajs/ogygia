@@ -232,6 +232,7 @@ export function summarize_export(
 	const imports = new Map<string, { specifier: string; imported: string }>();
 	for (const root of roots) {
 		visit(root, (node) => {
+			if (EXPORT_SCOPED.has(node.type) && in_namespace(node)) return;
 			if (node.type === 'FunctionDeclaration' && node.id?.name && !enclosing_scope(node))
 				local_fns.set(node.id.name, node);
 			if (
@@ -301,7 +302,7 @@ export function summarize_export(
 	if (!fn) {
 		if (named_follow) return { follow: [named_follow], imported };
 		if (named) return 'all';
-		if (stars.length) return { follow: stars, imported };
+		if (stars.length && name !== 'default') return { follow: stars, imported };
 		found.missing = !named;
 		return 'all';
 	}
@@ -890,6 +891,21 @@ function pattern_names(p: Node | null | undefined): string[] {
 	return [];
 }
 
+const EXPORT_SCOPED: ReadonlySet<string> = new Set([
+	'FunctionDeclaration',
+	'VariableDeclarator',
+	'ImportDeclaration',
+	'ExportAllDeclaration',
+	'ExportDefaultDeclaration',
+	'ExportNamedDeclaration'
+]);
+
+function in_namespace(node: Node): boolean {
+	for (let n = node.__parent as Node | null; n; n = n.__parent as Node | null)
+		if (n.type === 'TSModuleDeclaration') return true;
+	return false;
+}
+
 function enclosing_scope(node: Node): Node | null {
 	for (let n = node.__parent as Node | null; n; n = n.__parent as Node | null) {
 		if (SCOPE_TYPES.has(n.type))
@@ -1143,7 +1159,9 @@ async function summarize_call(
 	memo: Map<string, HelperReads>,
 	hops = 0,
 	seen: Map<string, number> = new Map()
-): Promise<HelperReads & { why: string; too_far?: true; missing?: true; unknown?: true }> {
+): Promise<
+	HelperReads & { why: string; at?: string; too_far?: true; missing?: true; unknown?: true }
+> {
 	let specifier = call.specifier;
 	let from = importer;
 	let name = call.imported;
@@ -1186,6 +1204,7 @@ async function summarize_call(
 			return {
 				keys: 'all',
 				route: true,
+				at: visit,
 				why: `\`${file}\` is a component, not a helper that reads the page`
 			};
 		const found: { route: boolean; missing?: boolean } = { route: false };
@@ -1195,10 +1214,11 @@ async function summarize_call(
 			return {
 				keys: 'all',
 				route: true,
+				at: visit,
 				why: `\`${name}\` in ${file} hands the page on, or is not a plain function`
 			};
 		if (!is_reexport(summary)) {
-			const reads: HelperReads = { keys: summary, route: found.route };
+			const reads: HelperReads = { keys: summary, route: found.route, at: visit };
 			memo.set(memo_key, reads);
 			return { ...reads, why: '' };
 		}
@@ -1210,7 +1230,7 @@ async function summarize_call(
 		}
 		let too_far = false;
 		let unknown: (HelperReads & { why: string; unknown?: true }) | null = null;
-		let answer: (HelperReads & { why: string }) | null = null;
+		let answer: (HelperReads & { why: string; at?: string }) | null = null;
 		for (const source of summary.follow) {
 			const sub = await summarize_call(
 				{ ...call, specifier: source, imported: summary.imported },
@@ -1222,6 +1242,7 @@ async function summarize_call(
 				seen
 			);
 			if (sub.keys !== 'all' || (!sub.too_far && !sub.missing && !sub.unknown)) {
+				if (answer !== null && answer.at !== undefined && answer.at === sub.at) continue;
 				if (answer !== null)
 					return {
 						keys: 'all',
@@ -1234,6 +1255,12 @@ async function summarize_call(
 			if (sub.too_far) too_far = true;
 			if (sub.unknown) unknown ??= sub;
 		}
+		if (answer !== null && too_far && answer.keys !== 'all')
+			return {
+				keys: 'all',
+				route: true,
+				why: `\`${name}\` may also be exported by a branch of ${file} past ${FOLLOW_MAX_HOPS} re-exports, which would leave it ambiguous`
+			};
 		if (answer !== null) return answer;
 		if (unknown !== null) return unknown;
 		return too_far
@@ -1256,7 +1283,7 @@ function too_many(name: string): HelperReads & { why: string; too_far: true } {
 	};
 }
 
-type HelperReads = { keys: PageKeys; route: boolean };
+type HelperReads = { keys: PageKeys; route: boolean; at?: string };
 
 function is_reexport(s: ExportSummary): s is { follow: string[]; imported: string } {
 	return typeof s === 'object' && s !== null && 'follow' in s;
