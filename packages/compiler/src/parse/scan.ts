@@ -262,7 +262,6 @@ export type JsRegion = { code: string; offset: number; lang: 'ts' | 'js' };
 const JS_EXT = /\.(ts|js|mjs|cjs|mts|cts)$/;
 const TS_EXT = /\.[mc]?ts$/;
 
-/** `ts` when a script's `type` names TypeScript, as svelte-preprocess reads it, else null. */
 function ts_type(type: string | undefined): string | null {
 	return type !== undefined && /^(text\/)?(ts|typescript)$/i.test(type) ? 'ts' : null;
 }
