@@ -9,7 +9,11 @@ type Seen = { crosses: boolean; w: number; h: number };
 const { depth: DEPTH, budget: BUDGET, pieces, hidden, opaque, union } = REACH;
 const NONE: readonly Element[] = [];
 const SWAPS: MutationObserverInit = { childList: true, characterData: true, subtree: true };
-const MOVES: MutationObserverInit = { childList: true };
+const MOVES: MutationObserverInit = {
+	childList: true,
+	attributes: true,
+	attributeFilter: ['class', 'style', 'hidden']
+};
 
 // @why an element that is `display: contents` reports a 0,0 box, and an out-of-flow child's box is not its parent's (test: test/browser/viewport-agree.test.ts › a visible hole that is display: contents fetches when what it renders is on screen)
 function decide(
