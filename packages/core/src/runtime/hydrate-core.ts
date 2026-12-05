@@ -1182,6 +1182,8 @@ export type WakeLink = {
 	use_code_sheets: typeof import('./region-sheets.ts').use_code_sheets;
 	hydrate_turn: typeof import('./schedule.ts').hydrate_turn;
 	region_changed: typeof import('./drift-watch.ts').region_changed;
+	/** The noscript scan's load, when the server markup a repair parses holds a `<noscript>`. */
+	noscript_ready: typeof import('./html-sink.ts').noscript_ready;
 	/** Dev: a Svelte hydration warning raised from here on is this island's. */
 	hydrating: (el: Element) => void;
 	/** Rules: the island mounted. */
@@ -1215,6 +1217,9 @@ export async function wake_island(
 	// parse plus the hydrate made one long task. (The step calls these again: a no-op by then.)
 	seed_remote_once();
 	seed_page_once();
+	const kept = link.ssr_html(el);
+	const scan = kept === null ? undefined : link.noscript_ready(kept);
+	if (scan) $await(turn.wait(scan));
 	// A visitor woke it (or reached it while it loaded): what replays their input is in before
 	// the island is live, so the input lands AT wake. Live first, the replay came in later over
 	// a slow network, beside the visitor's next click (#260). A visitor who came while it waited

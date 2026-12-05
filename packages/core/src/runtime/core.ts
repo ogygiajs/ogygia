@@ -662,6 +662,7 @@ class OgygiaRegion extends HTMLElement {
 			this.#ssr_html = pristine ?? snapshot_markup(this);
 			// (a pristine copy predates this connect: the live DOM may already differ, so it compares)
 			if (pristine != null) mark_region_changed(this);
+			if (this.#ssr_html !== null) void noscript_ready(this.#ssr_html);
 		}
 		if (this.#ssr_html !== null) this.#watch();
 		if (!deferred && HAS & F_LAKES && lakes.wait_for_boundary(this, boundary)) return;
@@ -1494,6 +1495,7 @@ class OgygiaRegion extends HTMLElement {
 			use_code_sheets,
 			hydrate_turn,
 			region_changed,
+			noscript_ready,
 			hydrating: (el) => {
 				set_hydrating(el, (el as OgygiaRegion).#life);
 			},
