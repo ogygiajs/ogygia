@@ -317,6 +317,26 @@ test('head policy tags and a runtime script inside a next-page head node never g
 	expect(document.head.querySelector('noscript script[data-ogygia-runtime]')).toBe(null);
 });
 
+test('a style or stylesheet inside a next-page <noscript> never applies: with scripts on, a full load reads noscript as text (#2523)', async () => {
+	pages['/rn-noscript'] = {
+		head: '<noscript><style>body{--rn-zz:one}</style><link rel="stylesheet" href="data:text/css,body{--rn-zy:two}"></noscript>',
+		body: '<noscript><style>body{--rn-zx:three}</style></noscript><p>next</p>'
+	};
+	await go('/rn-noscript');
+	expect(document.querySelector('noscript style, noscript link')).toBe(null);
+	expect(document.head.querySelector('noscript')?.textContent).toContain(
+		'<style>body{--rn-zz:one}</style>'
+	);
+	expect(document.body.querySelector('noscript')?.textContent).toContain('--rn-zx:three');
+	await frame();
+	const css = getComputedStyle(document.body);
+	expect([
+		css.getPropertyValue('--rn-zz'),
+		css.getPropertyValue('--rn-zy'),
+		css.getPropertyValue('--rn-zx')
+	]).toEqual(['', '', '']);
+});
+
 test('a next-page head node with nothing before it goes in at the top of the head', async () => {
 	owned('<meta name="rn-kept" content="1">');
 	pages['/rn-top'] = { head: '<meta name="rn-kept" content="1">', body: '<p>next</p>' };
