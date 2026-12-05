@@ -7,7 +7,7 @@ import { code_of, hook } from '../vite-hooks.ts';
 import { docs_content } from '../code/docs-content.ts';
 import { expandApi } from './expand-api.ts';
 import { WrittenPages } from '../code/written.ts';
-import { api_key, DistStamp, extractModule, type ApiModule } from './extract.ts';
+import { api_key, DistStamp, extractModule, packageRoot, type ApiModule } from './extract.ts';
 import os from 'node:os';
 import path from 'node:path';
 import { BuildCache, __set_build_cache_root } from '@ogygia/compiler';
@@ -151,4 +151,34 @@ test("a new process reads a module's reference from the build cache, with no Typ
 	const kept: ApiModule = { id: '@ogygia/machine', exports: [], files: ['/kept.d.ts'] };
 	new BuildCache<ApiModule>('api-ref').set(api_key('@ogygia/machine', stamp.read()), kept);
 	assert.deepEqual(await extractModule('@ogygia/machine', stamp), kept);
+});
+
+test("a new process reads a reference again when a d.ts it was read from changed, in a package outside the d.ts stamp (ogygia/vite's export * from @ogygia/compiler/vite)", async (t) => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'docs-api-ref-'));
+	__set_build_cache_root(dir);
+	const dts = path.join(packageRoot('@ogygia/compiler'), 'dist/vite/plugin-api.d.ts');
+	const before = fs.readFileSync(dts, 'utf8');
+	const { atime, mtime } = fs.statSync(dts);
+	t.after(() => {
+		fs.writeFileSync(dts, before);
+		fs.utimesSync(dts, atime, mtime);
+		__set_build_cache_root(undefined);
+		fs.rmSync(dir, { recursive: true, force: true });
+	});
+	const process_one: typeof import('./extract.ts') = await import('./extract.ts?process=1');
+	const doc_of = (mod: ApiModule) => mod.exports.find((e) => e.name === 'definePlugin')?.doc;
+	const first = await process_one.extractModule('ogygia/vite', new process_one.DistStamp());
+	assert.match(doc_of(first) ?? '', /lists beside/);
+
+	const edited = before.replace(
+		'/** A plugin, as the Vite plugin the app lists beside `ogygia()`. */',
+		'/** The doc after an edit. */'
+	);
+	assert.notEqual(edited, before);
+	fs.writeFileSync(dts, edited);
+	fs.utimesSync(dts, atime, new Date(mtime.getTime() + 5000));
+
+	const process_two: typeof import('./extract.ts') = await import('./extract.ts?process=2');
+	const second = await process_two.extractModule('ogygia/vite', new process_two.DistStamp());
+	assert.equal(doc_of(second), 'The doc after an edit.');
 });
