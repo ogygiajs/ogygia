@@ -756,9 +756,9 @@ export class World {
 		// (a quiesce whose next task is past its budget returns without running it: step to it)
 		for (;;) {
 			if (await this.quiesce()) return;
-			if (this.loop.next_at > this.loop.horizon) return this.#gave_up();
+			if (this.#next_wake() > this.loop.horizon) return this.#gave_up();
 			if (this.#wire_quiet()) break;
-			await this.loop.step();
+			await this.#step();
 		}
 		// Ticks kept it from rest, and its budget ended wherever it fell: maybe a few ms after a tick
 		// put an island in, still waiting for its hydrate turn (gen 8, seed 72: `waking` at rest). The
@@ -769,10 +769,24 @@ export class World {
 		for (;;) {
 			await this.loop.settle();
 			if (this.#wire_quiet() && this.#pages_quiet(PAGE_GAP_MS)) return;
-			if (this.loop.next_at > this.loop.horizon) return this.#gave_up();
-			if (this.loop.next_at > end) return;
-			await this.loop.step();
+			if (this.#next_wake() > this.loop.horizon) return this.#gave_up();
+			if (this.#next_wake() > end) return;
+			await this.#step();
 		}
+	}
+
+	/** The next moment the world may change: its next task, or a hole stream going quiet past
+	 *  core's limit (`Network.quiet_until`), which no task marks. */
+	#next_wake(): number {
+		return Math.min(this.loop.next_at, this.network.quiet_until());
+	}
+
+	/** Runs the next task, or moves the clock to a hole stream's quiet limit when that comes first:
+	 *  rest judges the page there, before a page's own far timer (seed 1000054654, planted silence). */
+	async #step(): Promise<void> {
+		const quiet = this.network.quiet_until();
+		if (quiet < this.loop.next_at) await this.loop.run(quiet - this.loop.now);
+		else await this.loop.step();
 	}
 
 	/** Rest gave up at the horizon: a request a test's hold still keeps is why, and is named. */
@@ -817,8 +831,9 @@ export class World {
 				this.#rested_at = this.loop.now;
 				return true;
 			}
-			if (next > end || next > this.loop.horizon) return false;
-			await this.loop.step();
+			const wake = this.#next_wake();
+			if (wake > end || wake > this.loop.horizon) return false;
+			await this.#step();
 		}
 	}
 
