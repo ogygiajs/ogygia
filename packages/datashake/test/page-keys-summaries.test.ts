@@ -230,3 +230,39 @@ describe('a renamed re-export is followed under its source name', () => {
 		expect(program.page_keys.get('/app/A.ts')).toEqual(new Set(['b']));
 	});
 });
+
+describe('a helper behind a chain of re-exports', () => {
+	const chain = async (n: number) => {
+		const files: Record<string, string> = {};
+		for (let i = 0; i < n; i++) files[`/r/b${i}.ts`] = `export { h } from './b${i + 1}';`;
+		files[`/r/b${n}.ts`] = 'export function h(p) { return p.data.b; }';
+		const program = {
+			page_keys: new Map<string, PageKeys>([['/app/A.ts', new Set()]]),
+			page_key_reasons: new Map<string, AllReason>(),
+			page_pending: new Map<string, PendingCall[]>([
+				['/app/A.ts', [{ specifier: '/r/b0', imported: 'h', arg: 0, line: 2 }]]
+			]),
+			page_route: new Set<string>()
+		};
+		await follow_pending_page_calls(
+			program,
+			async (spec, importer) => ({
+				id: spec.startsWith('./')
+					? `${importer.replace(/[^/]+$/, '')}${spec.slice(2)}.ts`
+					: `${spec}.ts`
+			}),
+			(f) => files[f] ?? null
+		);
+		return program;
+	};
+
+	it('is followed through four re-exports, as the limit says (#2313)', async () => {
+		expect((await chain(4)).page_keys.get('/app/A.ts')).toEqual(new Set(['b']));
+	});
+
+	it('past four re-exports reads all of page.data, and says it sits behind more than four (#2313)', async () => {
+		const program = await chain(5);
+		expect(program.page_keys.get('/app/A.ts')).toBe('all');
+		expect(program.page_key_reasons.get('/app/A.ts')?.why).toContain('more than 4 re-exports');
+	});
+});
