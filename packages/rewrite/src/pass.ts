@@ -25,6 +25,7 @@ import {
 import { restore_roots, restore_with } from './restore.ts';
 import { hold_in, hold_out, holds, refused_attr, type HeldPart, type Holds } from './hold.ts';
 import {
+	Context,
 	matcher,
 	scan,
 	scan_state,
@@ -114,7 +115,7 @@ interface Unit {
 	cur: string;
 	record: MarkRecord | null;
 	changed: boolean;
-	context: readonly string[];
+	context: Context;
 	form: boolean;
 }
 
@@ -126,7 +127,7 @@ interface Target {
 	local: LocalMarks;
 	held: readonly HeldPart[] | null;
 	outer: string | null;
-	context: readonly string[];
+	context: Context;
 	form: boolean;
 }
 
@@ -506,7 +507,7 @@ function judge(el: RewriteElement, out: unknown, at: Target): Rendered | Failure
 				: `its html does not close everything it opens: ${failure.why}`
 		};
 	if (el.restored) {
-		const lost = lost_mark(el.html, html, at.context, at.form);
+		const lost = lost_mark(el.html, html, at.context.names(), at.form);
 		if (lost !== null) return { ok: false, code: 'rewrite_marks_lost', name, error: lost };
 	}
 	return { ok: true, html, sheets };
@@ -577,7 +578,7 @@ async function run_steps(
 				const bare = outer ? outer.html : raw;
 				const held =
 					step.hold || step.content
-						? hold_out(bare, step.hold, step.content, span.context, span.form)
+						? hold_out(bare, step.hold, step.content, span.context.names(), span.form)
 						: null;
 				if (held !== null && 'code' in held) {
 					res.failed({ ok: false, code: held.code, name: span.name, error: held.error });
@@ -652,7 +653,7 @@ async function run_page(
 	if (ctx.signal.aborted) return;
 	if (typeof out !== 'string')
 		return page_failed(res, ctx, `page returned ${typeof out}, not a string`, null);
-	const lost = lost_mark(before, out, unit.context, unit.form);
+	const lost = lost_mark(before, out, unit.context.names(), unit.form);
 	if (lost !== null) return page_failed(res, ctx, `it lost ogygia's marks: ${lost}`, null);
 	unit.cur = out;
 	unit.changed = true;
@@ -721,7 +722,7 @@ function settle_unit(unit: Unit, res: Response, all: boolean, span: Span): UnitO
 	unplanned(res, record);
 	const s = settle(named_sheets(unit.cur, res), record, {
 		dev: res.dev,
-		context: span.context,
+		context: span.context.names(),
 		form: span.form
 	});
 	const offset = res.ids;
@@ -791,7 +792,7 @@ async function rewrite_chunk(
 			csr: false,
 			all,
 			owned: span.owned,
-			context: span.context,
+			context: span.context.names(),
 			form: span.form
 		});
 		return {
@@ -969,7 +970,7 @@ async function rewrite_whole(
 		cur: marked ? marked.html : html,
 		record: marked ? marked.record : null,
 		changed: false,
-		context: [],
+		context: Context.NONE,
 		form: false
 	};
 	const order = await run_steps([unit], res, res.ctx(kind, csr, answer), { kind, csr });

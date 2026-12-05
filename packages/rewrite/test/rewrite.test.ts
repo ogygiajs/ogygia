@@ -10,6 +10,7 @@ import {
 	step_of,
 	type Failure
 } from '../src/pass.ts';
+import { Context } from '../src/scan.ts';
 import { rewrite } from '../src/index.ts';
 import type {
 	ElementRewrite,
@@ -705,7 +706,7 @@ describe('element rewrites: failures cost only the element', () => {
 			end,
 			name: 'x-a',
 			owned: false,
-			context: [],
+			context: Context.NONE,
 			form: false,
 			shadow: false,
 			template: false,
