@@ -167,6 +167,25 @@ it('a region that draws only text, when the app moves its holder under an elemen
 		root.querySelector('[data-pin]')!.append(root.querySelector('[data-holder-parent]')!);
 	}));
 
+it('a region that draws only text, whose holder the app moves into a plain element below the screen, is seen on screen once that element gets a class that draws a box-less wrapper around it there (#2476 review 4)', async () => {
+	root = document.createElement('div');
+	root.innerHTML = `<style>.boxless { display: contents } .pin-zz .boxless { display: block; position: fixed; top: 0 }</style><div style="height: ${innerHeight * 3}px"></div><div data-plain></div><div data-holder-parent><div style="height: 40px"><span data-wrap class="boxless"><ogygia-region style="display:contents">hello</ogygia-region></span></div></div>`;
+	document.body.prepend(root);
+	const el = root.querySelector('ogygia-region')!;
+	let fired = 0;
+	once_on_screen(el, '0px', () => fired++);
+	await new Promise((done) => setTimeout(done, 300));
+	await frame();
+	expect(fired).toBe(0);
+	const plain = root.querySelector('[data-plain]')!;
+	plain.append(root.querySelector('[data-holder-parent]')!);
+	await new Promise((done) => setTimeout(done, 300));
+	await frame();
+	expect(fired).toBe(0);
+	plain.classList.add('pin-zz');
+	await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
+});
+
 it('a region that draws only text, when the app gives the body a class that draws a box-less wrapper around it on screen, is seen on screen (#2476)', async () => {
 	try {
 		await seen_after_restyle('class="boxless"', () => document.body.classList.add('pinned-above'));
