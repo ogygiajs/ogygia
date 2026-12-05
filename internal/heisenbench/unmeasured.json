@@ -1,6 +1,10 @@
 {
 	"exempt": [
 		{
+			"id": "packages/core/src/region-snippet.ts > callback_refused",
+			"reason": "builds one coded error, once per refused callback, constant work; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
 			"id": "packages/compiler/src/messages.ts > WARNED > macro_script_unparsed > details",
 			"reason": "a message table entry: wording only"
 		},
