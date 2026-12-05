@@ -2,7 +2,7 @@
 // (both are functions), so ogygia freezes it via SSR — and when that fails it USED to blame "a snippet
 // can't cross an island boundary", which is wrong when the author passed a callback, not a snippet.
 // The error must lead with "function", name the prop, and put the plain-function case first.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { prepare_region_props } from '../src/region-snippet.ts';
 import { SnippetRender } from '../src/snippet-render.ts';
 import { createRawSnippet, type Snippet } from 'svelte';
@@ -201,7 +201,7 @@ describe('a null-prototype object in a prop (#2385)', () => {
 
 it('a callback in a <Provide>’s values is refused, naming its context key (#2385)', () => {
 	expect(() => serialize_context({ theme: 'dark', onSave: (x: unknown) => void x })).toThrow(
-		/<Provide>: a function inside context key `onSave`/
+		/<Provide>: context key `onSave` is a function/
 	);
 });
 
@@ -277,13 +277,22 @@ describe('a store refused in an island prop keeps its own words (#2385)', () => 
 describe('a store with a method of its own is refused on every path it crosses by, each naming where (#2385)', () => {
 	const with_reset = () => Object.assign(writable(0), { reset() {} });
 
-	it('setContext names its context key and the method, in production too', () => {
-		expect(() => serialize_provided_context(new Map([['theme', with_reset()]]))).toThrow(
-			/store_method_cannot_cross|context key `theme`[\s\S]*`reset`/
-		);
-		expect(() => serialize_provided_context(new Map([['theme', with_reset()]]))).toThrow(
-			/context key `theme`/
-		);
+	it('setContext leaves that key behind and says so, naming the key and the method, while the other keys cross', () => {
+		const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		try {
+			const payload = serialize_provided_context(
+				new Map<string, unknown>([
+					['theme', 'dark'],
+					['cart', with_reset()]
+				])
+			);
+			expect(payload).toContain('dark');
+			expect(said.mock.calls.flat().join('\n')).toMatch(
+				/setContext: context key `cart`[\s\S]*`reset`/
+			);
+		} finally {
+			said.mockRestore();
+		}
 	});
 
 	it('a server region names its id and prop', () => {
@@ -305,8 +314,60 @@ describe('a store with a method of its own is refused on every path it crosses b
 		expect(encode).not.toThrow(/island boundary/);
 	});
 
-	it('a method behind a getter is refused too', () => {
-		const store = Object.defineProperty(writable(0), 'reset', { get: () => () => 1 });
+	it("Kit's transport keeps the refusal's own words for where, and adds that it was Kit's transport", () => {
+		const encode = () => ogygiaServerTransport[REF_WIRE_KEY].encode(with_reset());
+		expect(encode).toThrow(/a value that crosses, in Kit's transport/);
+	});
+
+	it('a method behind a getter is refused too, without running the getter', () => {
+		let ran = 0;
+		const store = Object.defineProperty(writable(0), 'reset', {
+			get: () => {
+				ran++;
+				return () => 1;
+			}
+		});
 		expect(() => wire_of({ s: store })).toThrow(/`reset`/);
+		expect(ran).toBe(0);
+	});
+
+	it("a class store that extends a built-in is not refused for the built-in's methods", () => {
+		class Bus extends EventTarget {
+			subscribe(run: (v: number) => void) {
+				run(0);
+				return () => {};
+			}
+			set(_v: number) {}
+			update(_f: (v: number) => number) {}
+		}
+		expect(() => wire_of({ s: new Bus() })).not.toThrow();
+	});
+});
+
+describe('a region refuses a function or a store with methods in its props in words about a region (#2385, decision 143)', () => {
+	const with_reset = () => Object.assign(writable(0), { reset() {} });
+
+	it('a held region names the prop that is itself a function', () => {
+		const mint = () => make_region_endpoint('E', { format: (n: number) => String(n) });
+		expect(mint).toThrow(/region E: prop `format` is a function that can't cross into the region/);
+		expect(mint).not.toThrow(/Island props/);
+	});
+
+	it('a held region names the prop that holds a function inside it', () => {
+		expect(() => make_region_endpoint('E', { on: { save: (v: unknown) => v } })).toThrow(
+			/region E: a function inside prop `on` is a function that can't cross into the region/
+		);
+	});
+
+	it('a server region names the prop that is itself a function', () => {
+		expect(() => mint_server_region('E', { format: (n: number) => String(n) })).toThrow(
+			/region E: prop `format` is a function that can't cross into the region/
+		);
+	});
+
+	it('a held region says the region rebuilds a store, not an island', () => {
+		const mint = () => make_region_endpoint('E', { s: with_reset() });
+		expect(mint).toThrow(/so the region rebuilds the store/);
+		expect(mint).not.toThrow(/island/);
 	});
 });
