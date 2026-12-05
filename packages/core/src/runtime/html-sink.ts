@@ -109,7 +109,7 @@ function write_unsafe(el: Element, root: ParentNode, html: VerifiedHtml, templat
 		else into.innerHTML = markup;
 	};
 	const text = NOSCRIPT_OPEN.test(html) ? scanner : undefined;
-	if (text === null) warn('noscript_scan_unloaded', {});
+	if (text === null) warn('noscript_scan_unloaded', {}, unloaded);
 	if (text) text.write_noscript_text(el, root, html, templated, write);
 	else write(el, html);
 	if (typeof set_html_unsafe !== 'function') attach_declarative_shadows(root);
@@ -120,6 +120,7 @@ const NOSCRIPT_OPEN = /<noscript/i;
 type NoscriptText = typeof import('./noscript-text.ts');
 
 let scanner: NoscriptText | null = null;
+let unloaded: unknown;
 
 const import_scanner = /* @__PURE__ */ import_again(() => import('./noscript-text.ts'));
 
@@ -137,7 +138,15 @@ const scanner_load = /* @__PURE__ */ plainFlights({
  *  of `html` waits for it first, so a page that has none never loads it. */
 export function noscript_ready(html: string): Promise<unknown> | undefined {
 	if (scanner !== null || !NOSCRIPT_OPEN.test(html)) return undefined;
-	return scanner_load.get().catch((err: unknown) => warn('noscript_scan_unloaded', {}, err));
+	return scanner_load.get().then(
+		() => {
+			unloaded = undefined;
+		},
+		// oxlint-disable-next-line ogygia/no-silent-failures -- the parse that waits on this load says noscript_scan_unloaded, with this error (test: noscript-scan-unloaded)
+		(err: unknown) => {
+			unloaded = err;
+		}
+	);
 }
 /** An element's children replaced by `html`'s, parsed in its own document. */
 export function set_inner_html(el: Element, html: VerifiedHtml): void {
