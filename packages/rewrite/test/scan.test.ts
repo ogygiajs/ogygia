@@ -59,3 +59,26 @@ it('a comment, a bogus comment, an SVG CDATA section or a short opener cut acros
 			}
 	}
 });
+
+describe('a table the browser moved text out of', () => {
+	it('leaves an element after the table closes found, as the browser builds it as written', () => {
+		expect(names(['<table>A</table><x-card og-h="1">C<b>D</b></x-card>'])).toEqual([
+			['<x-card og-h="1">C<b>D</b></x-card>']
+		]);
+	});
+
+	it('refuses an element the moved text sits in, or one opened inside the table', () => {
+		for (const html of [
+			'<x-card><table>A</table></x-card>',
+			'<table>A<x-card>c</x-card></table>'
+		]) {
+			const state = scan_state(true);
+			const out = scan(html, X, state, false, true);
+			expect(out.spans, html).toEqual([]);
+			expect(
+				out.refused.map((r) => r.name),
+				html
+			).toEqual(['x-card']);
+		}
+	});
+});
