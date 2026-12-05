@@ -414,7 +414,7 @@ it('a region holding twenty cards at its top level, below the screen, stays asle
 it('a region holding fifty cards at its top level, below the screen, stays asleep until it is scrolled to (#2470 review 9)', () =>
 	asleep_below_until_scrolled('<div style="height: 40px">card</div>'.repeat(50)));
 
-const SHOWN = `<style>.p { display: none } .open .p { display: contents } .q { display: none } .open .q { display: block; height: 0 } .t { display: none } .open .t { display: block } .open .v { display: none } .g::before { content: 'hello world' } .e::before { content: '' }</style>`;
+const SHOWN = `<style>.p { display: none } .open .p { display: contents } .q { display: none } .open .q { display: block; height: 0 } .t { display: none } .open .t { display: block } .open .v { display: none } .g::before { content: 'hello world' } .e::before { content: '' } .open .w, .w.c { display: contents }</style>`;
 
 const ITEMS = (n: number) => '<p style="margin: 0; height: 50px">item</p>'.repeat(n);
 
@@ -604,7 +604,11 @@ async function wakes_by_scroll(
 		setup,
 		later,
 		asleep
-	}: { setup?: (root: Element) => void; later?: (root: Element) => void; asleep: boolean }
+	}: {
+		setup?: (root: Element) => void;
+		later?: (root: Element) => void | Promise<void>;
+		asleep: boolean;
+	}
 ): Promise<number> {
 	root = document.createElement('div');
 	document.body.prepend(root);
@@ -621,7 +625,7 @@ async function wakes_by_scroll(
 	);
 	await expect.poll(() => fired + unseen, { timeout: 2_000 }).toBeGreaterThan(0);
 	if (asleep) expect(fired, 'asleep below the screen').toBe(0);
-	later?.(root);
+	await later?.(root);
 	await frame();
 	scrollTo(0, innerHeight * 2);
 	try {
@@ -675,30 +679,46 @@ it('a region below the screen holding a shadow host whose slotted box moves into
 it('a region below the screen holding a box-less element with empty generated content stays asleep until it is scrolled to (#2470 review 15)', () =>
 	wakes_by_scroll(`<span class="e" style="display: contents"></span>${CARD}`, { asleep: true }));
 
-it('a region holding a plain box-less span that gets a shadow root after the watch starts is not told: it stays asleep even once scrolled to, as the docs say (#2470 review 15)', async () => {
-	root = document.createElement('div');
-	document.body.prepend(root);
-	root.innerHTML = `${SHOWN}${below(R('<span class="d"></span>'))}`;
-	const el = root.querySelector('ogygia-region')!;
-	let fired = 0;
-	let unseen = 0;
-	once_on_screen(
-		el,
-		'0px',
-		() => fired++,
-		() => unseen++
-	);
-	await expect.poll(() => unseen, { timeout: 2_000 }).toBe(1);
-	root.querySelector('.d')!.attachShadow({ mode: 'open' }).innerHTML = `${HOST}${CARD}`;
-	await frame();
-	scrollTo(0, innerHeight * 2);
-	try {
-		await frame();
-		await frame();
-		await frame();
-		expect(fired, 'no record says the span got a shadow root').toBe(0);
-		expect(on_screen(el)).toBe(false);
-	} finally {
-		scrollTo(0, 0);
-	}
-});
+it('a region below the screen holding a plain box-less span that gets a shadow root after the watch starts wakes by the time it is scrolled to (#2470 review 16)', () =>
+	wakes_by_scroll('<span class="d"></span>', {
+		asleep: false,
+		later: (at) => {
+			at.querySelector('.d')!.attachShadow({ mode: 'open' }).innerHTML = `${HOST}${CARD}`;
+		}
+	}));
+
+const W = `<div class="w">${CARD}</div>`;
+const w_of = (at: Element) => at.querySelector<HTMLElement>('.w')!;
+
+for (const [how, inner, later] of [
+	['a class on an ancestor outside the region', W, (at: Element) => at.classList.add('open')],
+	['a class on the piece', W, (at: Element) => w_of(at).classList.add('c')],
+	['its inline style', W, (at: Element) => (w_of(at).style.display = 'contents')],
+	[
+		'its inline style, hidden for a frame first',
+		W,
+		async (at: Element) => {
+			w_of(at).style.display = 'none';
+			await frame();
+			w_of(at).style.display = 'contents';
+		}
+	],
+	[
+		'its inline style, inside a display: contents span',
+		`<span style="display: contents">${W}</span>`,
+		(at: Element) => (w_of(at).style.display = 'contents')
+	]
+] as const)
+	it(`a region below the screen whose piece loses its box by ${how} wakes by the time it is scrolled to (#2470 review 16)`, () =>
+		wakes_by_scroll(inner, { asleep: true, later }));
+
+it('a region below the screen holding an empty display: contents span with a closed declarative shadow root wakes by the time it is scrolled to (#2470 review 16)', () =>
+	wakes_by_scroll(
+		`<span style="display: contents"><template shadowrootmode="closed">${CARD}</template></span>`,
+		{ asleep: false }
+	));
+
+it('a region below the screen holding a plain span whose closed declarative shadow root makes it display: contents wakes by the time it is scrolled to (#2470 review 16)', () =>
+	wakes_by_scroll(`<span><template shadowrootmode="closed">${HOST}${CARD}</template></span>`, {
+		asleep: false
+	}));
