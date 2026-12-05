@@ -19,7 +19,13 @@ import { hole_head } from '../src/server/hole-graph.ts';
 import { island_graph_script } from '../src/server/document-tail.ts';
 import { region_css_tags } from '../src/server/html-scan.ts';
 import { markup_tokens, next_tag, read_head, read_tag, tags, text_of } from '../src/wire-markup.ts';
-import { MarkupCursor, markup_text, OpenElements } from '../src/markup-walk.ts';
+import {
+	MarkupCursor,
+	markup_text,
+	OpenElements,
+	SCRIPT_RUN,
+	ScriptCut
+} from '../src/markup-walk.ts';
 import { attr_changes } from '../src/contract/markup-text.ts';
 import { document, head, hole_answer } from './fixtures.ts';
 import { attr, decode_text, html, trusted_html } from '../src/html.ts';
@@ -418,5 +424,19 @@ bench(
 	{
 		setup: () => ({ h: with_noscripts(document(40)) }),
 		scale: (_ctx, k) => ({ h: with_noscripts(document(40 * k)) })
+	}
+);
+
+const SCRIPT_TEXT = ['a <!-- b', ' <script> c', ' </script> d', ' --> e ', '<!-->', ' f -'];
+
+bench(
+	'ScriptCut: where a script left open is cut, through escaped and double-escaped runs (linear)',
+	({ html }) => {
+		const cut = new ScriptCut(html, 8, html.length - SCRIPT_RUN);
+		return cut.at + cut.state;
+	},
+	{
+		setup: () => ({ html: `<script>${SCRIPT_TEXT.join('').repeat(40)}</scrip` }),
+		scale: (_ctx, k) => ({ html: `<script>${SCRIPT_TEXT.join('').repeat(40 * k)}</scrip` })
 	}
 );
