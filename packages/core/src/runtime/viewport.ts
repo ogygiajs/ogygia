@@ -20,15 +20,15 @@ function decide(
 	const s = read(el);
 	if (!s) return undefined;
 	if (s.w > 0 && s.h > 0) return s.crosses;
-	// @why a hidden piece's elements are read and observed though they draw nothing, since a class outside the region can show them and only their own observer entries then say so; while hidden they count as unseen, past the walk too (test: test/browser/region-box.test.ts › a region on screen whose hidden piece is shown as display: contents by a class outside the region wakes (#2470 review 10))
+	// @why a hidden piece's elements are read and observed though they draw nothing, since a class outside the region can show them and only their own observer entries then say so; while hidden they count as unseen, but what the walk can't reach has no such entry, so it counts as on screen, hidden or not (test: test/browser/region-box.test.ts › a region on screen whose hidden piece is shown as display: contents by a class outside the region wakes (#2470 review 10))
 	const off = shut || hidden(el);
 	const ins = pieces(el, left.n);
 	// @why the walk reads a bounded part of a region, and what lies past it may draw anywhere (fixed, or overflowing every box above it), so it counts as on screen: early, never late (test: test/browser/region-box.test.ts › a region holding a tall box five regions deep, overflowing a short box scrolled above the screen, is seen (#2470 review 8))
 	if (ins.length > left.n) {
 		left.n = 0;
-		return !off;
+		return true;
 	}
-	if (depth === 0 && ins.length > 0) return !off;
+	if (depth === 0 && ins.length > 0) return true;
 	left.n -= ins.length;
 	let pending = false;
 	for (const c of ins) {

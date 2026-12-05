@@ -61,7 +61,7 @@ export function drawn_box(
 			}
 			if (b) box = union(box, b);
 		}
-	if (off) return null;
+	if (off && !past) return box;
 	const at = box ?? (own.width > 0 || own.height > 0 ? own : null);
 	if (!past) return at;
 	const x = at ?? own;

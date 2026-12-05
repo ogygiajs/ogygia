@@ -400,13 +400,13 @@ async function asleep_below_until_scrolled(inner: string): Promise<void> {
 	}
 }
 
-const DEEP = '<div><div><div><ul><li>deep</li></ul></div></div></div>';
+const SHALLOW = '<form><p>first</p><p>second</p></form>';
 
-it('a region holding a button and a closed dialog with deep content, below the screen, stays asleep until it is scrolled to (#2470 review 9)', () =>
-	asleep_below_until_scrolled(`<button>open</button><dialog>${DEEP}</dialog>`));
+it('a region holding a button and a closed dialog with content the walk reads, below the screen, stays asleep until it is scrolled to (#2470 review 9)', () =>
+	asleep_below_until_scrolled(`<button>open</button><dialog>${SHALLOW}</dialog>`));
 
-it('a region holding a button and a hidden panel with deep content, below the screen, stays asleep until it is scrolled to (#2470 review 9)', () =>
-	asleep_below_until_scrolled(`<button>open</button><div hidden>${DEEP}</div>`));
+it('a region holding a button and a hidden panel with content the walk reads, below the screen, stays asleep until it is scrolled to (#2470 review 9)', () =>
+	asleep_below_until_scrolled(`<button>open</button><div hidden>${SHALLOW}</div>`));
 
 it('a region holding twenty cards at its top level, below the screen, stays asleep until it is scrolled to (#2470 review 9)', () =>
 	asleep_below_until_scrolled('<div style="height: 40px">card</div>'.repeat(20)));
