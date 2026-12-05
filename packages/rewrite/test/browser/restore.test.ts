@@ -1251,3 +1251,27 @@ test('a page’s own look-alike comment a render copies right after its region c
 	expect(host.innerHTML).toBe(serialized('<p>a</p><!--og-x y-->'));
 	expect(host.nextSibling?.nodeValue).toBe('og-x y');
 });
+
+test('a page’s own look-alike mark under an inner element the render leaves unrestored stays the page’s comment, and its element keeps its children (#2516)', async () => {
+	const s = await transformMarkup(
+		doc(island('<demo-card class="own"><p>a</p><x-k><!--og-c 0.0 c--><i>z</i></x-k></demo-card>')),
+		(h) =>
+			h
+				.replace(/(<x-k[^>]*>)([\s\S]*?)<\/x-k>/, '$1<div>$2</div></x-k>')
+				.replace(
+					/(<demo-card[^>]*)>([\s\S]*?)<\/demo-card>/,
+					(_, open: string, inner: string) =>
+						`${open} og-shadow="demo-card.shadow"><b>server</b><slot>${inner}</slot></demo-card>`
+				),
+		{ kind: 'document' }
+	);
+	document.head.insertAdjacentHTML('beforeend', SHEET);
+	document.body.innerHTML = s.html.slice(
+		s.html.indexOf('<body>') + 6,
+		s.html.lastIndexOf('</body>')
+	);
+	restore(document);
+	const host = document.querySelector('demo-card')!;
+	expect(host.querySelector('x-k')!.innerHTML).toContain('<!--og-c 0.0 c-->');
+	expect(host.querySelector('x-k i')).not.toBe(null);
+});
