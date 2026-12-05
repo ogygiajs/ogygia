@@ -11,7 +11,7 @@
  * by shape, DOM by nodeType) so it costs nothing to import server-side.
  */
 
-import { is_store, is_derived_like } from './store-transport.ts';
+import { is_store, is_derived_like, store_methods, store_tag } from './store-transport.ts';
 import { wire } from './live-transport.ts';
 import { OgygiaError } from './messages/island.ts';
 
@@ -51,8 +51,6 @@ export function configure_boundary(p: BoundaryPolicy): void {
 }
 const secret_like = (name: string): boolean =>
 	!policy.allow.has(name) && (policy.deny.has(name) || SECRET_KEY_RE.test(name));
-
-const STORE_BUILTINS: ReadonlySet<string> = new Set(['subscribe', 'set', 'update']);
 
 function is_dom(v: object): boolean {
 	return (
@@ -139,19 +137,15 @@ export function classify_boundary(value: unknown, key = ''): BoundaryFinding[] {
 				add(
 					'store',
 					path,
-					'store — auto-wires (current value crosses, islands share one live instance)'
+					'store — its current value crosses, and islands share one live instance'
 				);
 			}
-			const extra = Object.keys(v).filter(
-				(k) =>
-					!STORE_BUILTINS.has(k) &&
-					typeof (v as unknown as Record<string, unknown>)[k] === 'function'
-			);
+			const extra = store_tag(v) === undefined ? store_methods(v) : [];
 			if (extra.length) {
 				add(
 					'warn',
 					path,
-					`store methods [${extra.join(', ')}] need a registered factory to survive — mark the factory (mark_store / auto-wire), else islands get a plain writable`
+					`store methods [${extra.join(', ')}] can't cross without a factory ogygia knows, so it is refused (store_method_cannot_cross) — mark the factory with import.meta.og.store(factory)`
 				);
 			}
 			return;

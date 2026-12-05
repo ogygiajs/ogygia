@@ -313,7 +313,7 @@ export const ERRORS = {
 	},
 	store_method_cannot_cross: {
 		text: (a: { where: string; method: string }): string => prose`
-			${a.where} holds a store whose method \`${a.method}\` can't cross the island boundary:
+			${a.where} holds a store whose method \`${a.method}\` can't cross to the browser:
 			ogygia does not know the factory that makes the store, so only its value would cross, as a
 			plain writable. Mark its factory with import.meta.og.store(factory) so the island rebuilds
 			the store, methods and all, from its value.

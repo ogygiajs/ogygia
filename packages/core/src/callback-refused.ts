@@ -29,6 +29,24 @@ const REFUSALS: ReadonlySet<unknown> = new Set([
 	'store_method_cannot_cross'
 ]);
 
+/** Whether `e` is a refusal of a callback or of a store's method. */
+export function is_refusal(e: unknown): boolean {
+	return REFUSALS.has((e as { code?: unknown } | null)?.code);
+}
+
+/** `e` placed at the key of `values` that holds what was refused (`slot(key)` of `owner`), or `e`
+ *  as it is when it is no refusal or no key holds it. */
+export function place_refusal(
+	e: unknown,
+	values: unknown,
+	owner: string,
+	slot: (key: string) => string,
+	probe: (value: unknown) => unknown
+): unknown {
+	const key = refused_key(e, values, probe);
+	return key === undefined ? e : refused_at(e, owner, slot(key));
+}
+
 /** The refusal `e` again, placed at `slot` of `owner` (`island X`, `` prop `k` ``), in its own
  *  words: a store keeps its method, a callback its reason. */
 export function refused_at(e: unknown, owner: string, slot: string): Error {
@@ -44,13 +62,13 @@ export function refused_key(
 	values: unknown,
 	probe: (value: unknown) => unknown
 ): string | undefined {
-	if (!REFUSALS.has((e as { code?: unknown }).code)) return undefined;
+	if (!is_refusal(e)) return undefined;
 	if (!values || typeof values !== 'object') return undefined;
 	for (const k of Object.keys(values))
 		try {
 			probe((values as Record<string, unknown>)[k]);
 		} catch (inner) {
-			if (REFUSALS.has((inner as { code?: unknown }).code)) return k;
+			if (is_refusal(inner)) return k;
 		}
 	return undefined;
 }

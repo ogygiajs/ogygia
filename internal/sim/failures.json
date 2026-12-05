@@ -6866,6 +6866,48 @@
 			"name": "a callback in a <Provide>’s values is refused, naming its context key (#2385)"
 		},
 		{
+			"site": "packages/core/src/context-bridge.ts > serialize_context > throw:1",
+			"reason": "a <Provide>'s refusal is placed at its context key; proved by hand: throwing the bare refusal turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a callback in a <Provide>’s values is refused, naming its context key (#2385)"
+		},
+		{
+			"site": "packages/core/src/context-bridge.ts > serialize_provided_context > throw:0",
+			"reason": "a store with a method of its own in setContext is refused, not dropped; proved by hand: dropping it again turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "setContext names its context key and the method, in production too"
+		},
+		{
+			"site": "packages/core/src/server/region-endpoint.ts > mint_server_region > catch:0",
+			"reason": "a server region's refusal is caught to place it at the region and prop; proved by hand: the bare refusal turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a server region names its id and prop"
+		},
+		{
+			"site": "packages/core/src/server/region-endpoint.ts > mint_server_region > throw:1",
+			"reason": "the placed refusal of a server region's prop; proved by hand: the bare refusal turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a server region names its id and prop"
+		},
+		{
+			"site": "packages/core/src/server/region-props.ts > encode_region_props > throw:0",
+			"reason": "a held region's refusal is thrown, placed, instead of degrading to no endpoint; proved by hand: returning null again turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a held region names its id and prop, instead of degrading quietly"
+		},
+		{
+			"site": "packages/core/src/server/transport.ts > encode > catch:0",
+			"reason": "a refusal in Kit's transport is caught to say it is a load's data; proved by hand: the bare refusal turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "Kit's transport (a load's data) names the method and speaks of the browser, not an island"
+		},
+		{
+			"site": "packages/core/src/server/transport.ts > encode > throw:0",
+			"reason": "the refusal placed at Kit's transport, any other error as it is; proved by hand: the bare refusal turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "Kit's transport (a load's data) names the method and speaks of the browser, not an island"
+		},
+		{
 			"site": "packages/core/src/store-transport.ts > register_store_kind > encode > throw:0",
 			"reason": "an unregistered store with a method of its own is refused, naming the method; proved by hand: the throw removed lets it cross without its methods and turns the test red",
 			"test": "packages/core/test/plain-function-prop.test.ts",
