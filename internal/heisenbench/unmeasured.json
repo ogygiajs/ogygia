@@ -1,11 +1,31 @@
 {
 	"exempt": [
 		{
-			"id": "packages/core/src/runtime/html-sink.ts > noscript_text_back",
-			"reason": "browser, once per parse that set a noscript aside: one selector query per tree (document, template contents, open shadow roots) (#2523)"
+			"id": "packages/core/src/messages/core.ts > WARNINGS > noscript_scan_unloaded > details",
+			"reason": "a message table entry: wording only"
 		},
 		{
-			"id": "packages/core/src/runtime/html-sink.ts > map:0~7e0c2c",
+			"id": "packages/core/src/messages/core.ts > WARNINGS > noscript_scan_unloaded > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/runtime/html-sink.ts > import_again:0~c17c55",
+			"reason": "the noscript scan's dynamic import, once per page that parses a noscript: a module load, no work of its own (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/html-sink.ts > trustedPlainFlights:0~7da14b > run",
+			"reason": "the noscript scan's load, once per page: a module load handed to the flight (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/html-sink.ts > noscript_ready > catch:0~f3f06e",
+			"reason": "a failed download of the noscript scan: reports its code, no work of its own (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/noscript-text.ts > noscript_text_back",
+			"reason": "browser, once per parse that set a noscript aside: one selector query over the parsed tree; a noscript in a template or shadow root carries its text inline (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/noscript-text.ts > map:0~7e0c2c",
 			"reason": "module load, once: builds the fixed close regexes for eight raw-text names"
 		},
 		{

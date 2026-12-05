@@ -57,6 +57,7 @@ import { report_thrown } from '../report-thrown.ts';
 import { kit_hydrates_page, publish_kit_hydrates } from './kit-boot.ts';
 import {
 	init_shadow_registries,
+	noscript_ready,
 	parse_region_html,
 	vouch_remote_answer,
 	type VerifiedHtml
@@ -1053,6 +1054,11 @@ class OgygiaRegion extends HTMLElement {
 			return;
 		}
 		const revalidate = is_frozen(this) || this.#answer.kind === 'answered';
+		const scan = noscript_ready(html);
+		if (scan) {
+			$await(turn.wait(scan));
+			if (this.#paint.epoch !== painting) return;
+		}
 		const { frag, ready, sheets } = region_fragment(html);
 		$await(turn.wait(ready));
 		if (this.#paint.epoch !== painting) return;
@@ -1524,6 +1530,7 @@ class OgygiaRegion extends HTMLElement {
 			use_code_sheets,
 			init_shadow_registries,
 			vouch_remote_answer,
+			noscript_ready,
 			frameAddress,
 			older_by,
 			stands_at,

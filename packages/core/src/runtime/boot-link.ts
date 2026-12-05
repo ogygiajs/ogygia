@@ -48,6 +48,7 @@ import {
 import { props_sidecar_of } from './sidecar.ts';
 import {
 	init_shadow_registries,
+	noscript_ready,
 	parse_page_document,
 	parse_region_html,
 	set_inner_html,
@@ -156,7 +157,8 @@ export type BootLink = [
 	page_text_ready: typeof import('./wire-classes.ts').page_text_ready | null,
 	reach: typeof import('./region-reach.ts').REACH,
 	sleep_watch: typeof import('./drift-watch.ts').sleep_watch,
-	scrolled: typeof import('./scrolled.ts').scrolled
+	scrolled: typeof import('./scrolled.ts').scrolled,
+	noscript_ready: typeof import('./html-sink.ts').noscript_ready
 ];
 
 const KIT_PAGES = typeof __OGYGIA_KIT_PAGES__ !== 'undefined' ? __OGYGIA_KIT_PAGES__ : true;
@@ -252,6 +254,7 @@ export function make_boot_link(): BootLink {
 		HAS & F_WIRE_CLASSES ? wire_classes.page_text_ready : null,
 		REACH,
 		sleep_watch,
-		scrolled
+		scrolled,
+		noscript_ready
 	];
 }
