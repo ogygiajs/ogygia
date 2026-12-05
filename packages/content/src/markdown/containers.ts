@@ -45,13 +45,10 @@ export function has_containers(src: string): boolean {
  * side of the body, so Markdown still renders inside. The title is written into the `.svx` source as
  * Svelte markup, braces escaped (#469). A `:::` inside fenced code is left as it is. Containers nest,
  * and one the author never closed is closed at the end. Only `:::` lines change.
+ *
+ * Returns the code, with the source line (from 0) each line of it came from, or null for a source
+ * with no container.
  */
-export function transform_containers(src: string): string {
-	return container_lines(src).code;
-}
-
-/** {@link transform_containers}, with the source line (from 0) each line of the code came from, or
- *  null for a source with no container. */
 export function container_lines(src: string): { code: string; from: readonly number[] | null } {
 	if (!has_containers(src)) return { code: src, from: null };
 

@@ -1,5 +1,5 @@
 import { bench } from '@bench/heisenbench/bench';
-import { transform_containers } from '../src/markdown/containers.ts';
+import { container_lines } from '../src/markdown/containers.ts';
 import { is_mapping, parseFrontmatter, parse_yaml } from '../src/markdown/frontmatter.ts';
 import { compile, type TextSection } from 'mdsvex/compile';
 import { document_plugin } from '../src/markdown/document.ts';
@@ -151,7 +151,7 @@ bench(
 
 bench(
 	'tabs and containers: the rewrite passes over a long page',
-	({ source }) => transform_containers(transform_tabs(source).code).length,
+	({ source }) => container_lines(transform_tabs(source).code).code.length,
 	{
 		setup: () => ({ source: doc_page(1, 20) }),
 		scale: (_ctx, k) => ({ source: doc_page(1, 20 * k) })
