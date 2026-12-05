@@ -1272,9 +1272,9 @@ test('a page’s own look-alike mark under an inner element the render leaves un
 	);
 	restore(document);
 	const host = document.querySelector('demo-card')!;
-	expect(host.querySelector('x-k')!.innerHTML).toContain('<!--og-c 0.0 c-->');
-	expect(host.querySelector('x-k i')).not.toBe(null);
+	expect(host.querySelector('x-k')!.innerHTML).toBe(serialized('<!--og-c 0.0 c--><i>z</i>'));
 });
+
 test.each(['<!--og-c 0.1 t "zz"-->', '<!--og-c 0.0 c-->'])(
 	'a page’s own comment that reads like a real mark, copied by the render into its shadow tree, is never read as a mark: %s (#2484)',
 	async (comment) => {
@@ -1313,3 +1313,38 @@ test('a page’s own comment that reads like a mark, in a planned host inside th
 	const card = document.querySelector('.wrap')!.shadowRoot!.querySelector('demo-card')!;
 	expect(card.innerHTML).toBe(serialized('<p>a</p><!--og-c 0.1 t "zz"-->'));
 });
+
+test('a page’s own comment that reads like a mark, in a host inside a page’s plain template, keeps no escape tag in the template’s content (#2484)', async () => {
+	await served(
+		'<template><demo-card class="own"><p>a</p><!--og-x y--></demo-card></template><demo-card class="own"><p>b</p></demo-card>'
+	);
+	restore(document);
+	const content = document.body.querySelector('template')!.content;
+	const walker = document.createTreeWalker(content, NodeFilter.SHOW_COMMENT);
+	const seen: string[] = [];
+	for (let n = walker.nextNode(); n; n = walker.nextNode()) seen.push((n as Comment).data);
+	expect(seen.filter((d) => d.includes('og-x'))).toEqual(['og-x y']);
+});
+
+test('a late host’s shadow root is the component’s: the restore leaves its comments as the component wrote them (#2484)', async () => {
+	await served('<demo-card class="own"><p>a</p><!--og-c 0.1 t "zz"--></demo-card>');
+	const host = document.querySelector('demo-card')!;
+	const own = host.attachShadow({ mode: 'open' });
+	own.innerHTML = '<!--og-e 0 own--><slot></slot>';
+	restore(document);
+	expect(host.shadowRoot).toBe(own);
+	expect(own.innerHTML).toBe('<!--og-e 0 own--><slot></slot>');
+	expect(host.innerHTML).toBe(serialized('<p>a</p><!--og-c 0.1 t "zz"-->'));
+});
+
+test.each([
+	'<p>a</p><svg><template><!--og-c 0.0 c--></template></svg><i>z</i>',
+	'<p>a</p><math><template><!--og-c 0.1 t "zz"--></template></math>'
+])(
+	'a page’s own comment that reads like a mark, in an svg or math template (an ordinary element there), comes back as the page wrote it: %s (#2484)',
+	async (inner) => {
+		await served(`<demo-card class="own">${inner}</demo-card>`);
+		expect(restore(document)).toBe(1);
+		expect(document.querySelector('demo-card')!.innerHTML).toBe(serialized(inner));
+	}
+);

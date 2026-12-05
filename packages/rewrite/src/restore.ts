@@ -541,7 +541,7 @@ export function restore_with(
 	const hosts: Element[] = [];
 	for (const scope of scopes) hosts.push(...find(scope, '[og-h]'));
 	const waits: RootWait[] = [];
-	const read: [Element, string][] = [];
+	const read: [Element, string, boolean][] = [];
 	const checked: [Element, string][] = [];
 	for (let x = hosts.length - 1; x >= 0; x--) {
 		const served = hosts[x] as HTMLElement;
@@ -552,7 +552,7 @@ export function restore_with(
 		const late = served.shadowRoot !== null;
 		const host = late ? served : (roots.declarative(served) ?? served);
 		const k = host.getAttribute('og-h')!;
-		read.push([host, k]);
+		read.push([host, k, late]);
 		const keys = words(host.getAttribute('og-shadow'));
 		let shadow: ShadowRoot | null = null;
 		if (!late)
@@ -653,9 +653,9 @@ export function restore_with(
 		checked.push([host, k]);
 		if (!late) restored++;
 	}
-	for (const [host, k] of read) {
+	for (const [host, k, late] of read) {
 		unescape(host, k);
-		if (host.shadowRoot) unescape(host.shadowRoot, k);
+		if (!late && host.shadowRoot) unescape(host.shadowRoot, k);
 	}
 	for (const [host, k] of checked) verify(host, k);
 	if (root === page) marks[0] = page.currentScript;
