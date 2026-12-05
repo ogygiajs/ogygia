@@ -10,4 +10,5 @@
 	<div style="height: 400px; width: 400px">tall</div>
 </div>
 <dialog><button>ok</button></dialog>
+<svg tabindex="0" width="10" height="10"><rect width="10" height="10" /></svg>
 <p>{read()}</p>

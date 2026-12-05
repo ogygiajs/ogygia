@@ -25,6 +25,9 @@ const HoverThenRead = (await import('./fixtures/HoverThenRead.svelte')).default;
 const KeptThenRead = (await import('./fixtures/KeptThenRead.svelte')).default;
 const FileThenRead = (await import('./fixtures/FileThenRead.svelte')).default;
 const StateThenRead = (await import('./fixtures/StateThenRead.svelte')).default;
+const HtmlThenRead = (await import('./fixtures/HtmlThenRead.svelte')).default;
+const { boot_link } = await import('../../src/runtime/lazy-link.ts');
+const { L_LAKE_RELEASE } = await import('../../src/runtime/boot-link-index.ts');
 const { lake_state } = await import('../../src/runtime/lakes.ts');
 
 type Mod = { default: Component<Record<string, unknown>> };
@@ -608,6 +611,78 @@ test('an island whose put-back throws still fails with its own hydrate error, an
 	fail();
 	expect(said.filter((s) => s.includes('island_not_put_back'))).toHaveLength(1);
 	expect(said.find((s) => s.includes('island_not_put_back'))).toContain('put back broke');
+	region.remove();
+});
+
+const HTML_THEN_READ = from_b64(inject('html_then_read_render_b64'));
+
+test('an island whose hydrate failed keeps its {@html} content as a third party edited it, its kept widget, the typed value and the focus (#2437 review 8)', () => {
+	expect(HTML_THEN_READ).toContain('<!--@html-->');
+	const region = document.createElement('ogygia-region');
+	region.innerHTML = HTML_THEN_READ;
+	document.body.append(region);
+	const note = region.querySelector('.note')!;
+	note.append(document.createElement('s'));
+	const keep = region.querySelector('[data-ogygia-keep]')!;
+	const field = region.querySelector('input')!;
+	field.focus();
+	field.value = 'typed';
+	const { value, error } = given_up_value();
+	const mod = with_props(HtmlThenRead, { read: () => String(value.count) });
+	expect(() => hydrate_island(region, '/html-then-read', mod, HTML_THEN_READ, true)).toThrow(error);
+	expect(region.querySelector('.note'), 'the {@html} content’s own node').toBe(note);
+	expect(note.querySelector('s'), 'with the third party’s edit').not.toBeNull();
+	expect(region.querySelector('[data-ogygia-keep]'), 'the kept widget’s own node').toBe(keep);
+	const after = region.querySelector('input')!;
+	expect(after.value, 'what the visitor typed').toBe('typed');
+	expect(document.activeElement).toBe(after);
+	expect(said.filter((s) => s.includes('island_not_put_back'))).toEqual([]);
+	region.remove();
+});
+
+test('an island whose elements no longer line up with its server copy says the put-back stopped pairing them (#2437 review 8)', () => {
+	const region = document.createElement('ogygia-region');
+	region.innerHTML = KEPT_THEN_READ;
+	document.body.append(region);
+	region.querySelector('label')!.prepend(document.createElement('u'));
+	const { value, error } = given_up_value();
+	const mod = with_props(KeptThenRead, { read: () => String(value.count) });
+	expect(() => hydrate_island(region, '/kept-then-read', mod, KEPT_THEN_READ, false)).toThrow(
+		error
+	);
+	expect(said.filter((s) => s.includes('island_not_put_back'))).toHaveLength(1);
+	expect(said.find((s) => s.includes('island_not_put_back'))).toContain('line up');
+	region.remove();
+});
+
+test('an island whose lake release throws after a failed hydrate still fails with its own error, and says so (#2437 review 8)', () => {
+	const region = document.createElement('ogygia-region');
+	region.innerHTML = LAKE_THEN_READ;
+	document.body.append(region);
+	const link = boot_link() as unknown as Record<number, unknown>;
+	const release = link[L_LAKE_RELEASE];
+	link[L_LAKE_RELEASE] = () => {
+		throw new Error('release broke');
+	};
+	const { value, error } = given_up_value();
+	const mod = with_props(LakeThenRead, { read: () => String(value.count) });
+	try {
+		expect(() => hydrate_island(region, '/lake-then-read', mod, LAKE_THEN_READ, true)).toThrow(
+			error
+		);
+	} finally {
+		link[L_LAKE_RELEASE] = release;
+	}
+	expect(said.find((s) => s.includes('island_not_put_back'))).toContain('release broke');
+	region.remove();
+});
+
+test('an island whose hydrate failed with a focused SVG element gives it the focus back (#2437 review 8)', () => {
+	const { region, fail } = state_then_read();
+	region.querySelector('svg')!.focus();
+	expect(document.activeElement?.localName).toBe('svg');
+	fail();
+	expect(document.activeElement).toBe(region.querySelector('svg'));
 	region.remove();
 });
 
