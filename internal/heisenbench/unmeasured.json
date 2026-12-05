@@ -114,7 +114,7 @@
 		},
 		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > before_of",
-			"reason": "on a hydrate that keeps a server copy: the region's element list, its inputs' and options' value attributes, its modal dialogs (one selector), the scrolled elements the page saw under it (the page Scrolled list, usually none, no layout read otherwise), the raw HTML ranges' top elements, focus_in, and what a script added (added_in, a pass only when the region changed); read before the hydrate because a failed hydrate rewrites values and a recovery removes the server nodes; proven in packages/core/test/browser/hydrate-said.test.ts (#2437 review 11); counted by packages/core/bench/hydrate.bench.ts \u203a before_of"
+			"reason": "on a hydrate that keeps a server copy: the region's element list, each element's key (tag, id, name, type, value attribute), its modal dialogs (one selector), the scrolled elements the page saw under it (the page Scrolled list, usually none, no layout read otherwise), the raw HTML ranges' top elements, focus_in, and what a script added (added_in, a pass only when the region changed); read before the hydrate because a failed hydrate rewrites values and a recovery removes the server nodes; proven in packages/core/test/browser/hydrate-said.test.ts (#2437 review 11); counted by packages/core/bench/hydrate.bench.ts \u203a before_of"
 		},
 		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > editable",

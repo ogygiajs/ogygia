@@ -394,15 +394,14 @@ type Before = {
 	focus: Focus | null;
 	scrolled: [Element, number, number][];
 	modal: Element[];
-	saved: Map<Element, string>;
+	saved: string[];
 	ranged: Set<Element>;
 	added: Map<Element, boolean> | null;
 };
 
 function before_of(region: HTMLElement): Before {
 	const els = region.querySelectorAll('*');
-	const saved = new Map<Element, string>();
-	for (const el of region.querySelectorAll(FIELDS)) saved.set(el, base_key(el));
+	const saved = Array.from(els, (el) => base_key(el));
 	const modal = MODAL_KNOWN ? Array.from(region.querySelectorAll('dialog:modal')) : [];
 	const moved: [Element, number, number][] = [];
 	for (const el of boot_link()[L_SCROLLED].list)
@@ -452,7 +451,7 @@ const editable = (el: Element): boolean => {
 
 const whole = (el: Element): boolean => !walk_enters(el) || editable(el);
 
-const FIELDS = 'input,option,textarea,select';
+const NAMES: readonly string[] = ['id', 'name', 'type'];
 
 const MODAL_KNOWN = typeof CSS !== 'undefined' && CSS.supports?.('selector(:modal)');
 
@@ -473,7 +472,7 @@ type Keyed = { els: Element[]; keys: string[]; apart: Element[] };
 function walked(
 	list: Iterable<Element>,
 	is_whole: (el: Element) => boolean,
-	base: (el: Element) => string,
+	base: (el: Element, at: number) => string,
 	added: Map<Element, boolean> | null = null
 ): Keyed {
 	const els: Element[] = [];
@@ -481,7 +480,9 @@ function walked(
 	const apart: Element[] = [];
 	let inside: Element | null = null;
 	let away: Element | null = null;
+	let at = -1;
 	for (const el of list) {
+		at++;
 		if (away?.contains(el)) {
 			apart.push(el);
 			continue;
@@ -497,7 +498,7 @@ function walked(
 		const w = is_whole(el);
 		inside = w ? el : null;
 		els.push(el);
-		keys.push(`${base(el)}\u0000${w}`);
+		keys.push(`${base(el, at)}\u0000${w}`);
 	}
 	return { els, keys, apart };
 }
@@ -551,21 +552,22 @@ function named(el: Element): string {
 function put_back(region: HTMLElement, ssr_html: string, before: Before): string[] {
 	const fresh = region.ownerDocument.adoptNode(parse_own_html(ssr_html));
 	const live_whole = (el: Element) => before.ranged.has(el) || whole(el);
-	const live = walked(
-		before.els,
-		live_whole,
-		(el) => before.saved.get(el) ?? base_key(el),
-		before.added
-	);
-	const copy = walked(fresh.querySelectorAll('*'), whole, base_key);
+	const live = walked(before.els, live_whole, (_, at) => before.saved[at], before.added);
+	const copy = walked(fresh.querySelectorAll('*'), whole, (el) => base_key(el));
 	const twin = pair(live, copy, before.added !== null);
 	const lost = new Set<string>();
 	for (const el of live.els) {
 		const to = twin.get(el);
 		if (!to) {
 			if (holds_state(el) || live_whole(el)) lost.add(named(el));
-		} else if (live_whole(el)) to.replaceWith(el);
-		else {
+		} else if (live_whole(el)) {
+			for (const name of NAMES) {
+				const was = to.getAttribute(name);
+				if (was === null) el.removeAttribute(name);
+				else if (el.getAttribute(name) !== was) el.setAttribute(name, was);
+			}
+			to.replaceWith(el);
+		} else {
 			carry_value(el, to);
 			if (shadow_holds_state(el)) lost.add(named(el));
 		}
