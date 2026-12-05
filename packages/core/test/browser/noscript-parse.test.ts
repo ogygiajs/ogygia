@@ -87,3 +87,36 @@ test('a <noscript> keeps its own attributes, and gains none', () => {
 	expect([...ns.attributes].map((a) => `${a.name}=${a.value}`)).toEqual(['class=n', 'data-x=1']);
 	expect(ns.textContent).toBe('<b>x</b>');
 });
+
+const SVG = 'http://www.w3.org/2000/svg';
+const MATH = 'http://www.w3.org/1998/Math/MathML';
+
+/** each noscript's namespace, its element children's names, and its text, in tree order */
+const noscripts = (root: ParentNode) =>
+	[...root.querySelectorAll('noscript')].map((n) => ({
+		ns: n.namespaceURI,
+		children: [...n.children].map((c) => `${c.namespaceURI === SVG ? 'svg:' : ''}${c.localName}`),
+		text: n.textContent
+	}));
+
+test('a <noscript> inside <svg> or <math> is an element of that markup holding its children, in a page and a region, as a full load reads it', async () => {
+	const body =
+		'<svg><noscript><circle r="1"></circle></noscript></svg><math><noscript><mi>x</mi></noscript></math>';
+	const expected = [
+		{ ns: SVG, children: ['svg:circle'], text: '' },
+		{ ns: MATH, children: ['mi'], text: 'x' }
+	];
+	const html = `<!doctype html><html><head></head><body>${body}</body></html>`;
+	expect(noscripts((await full_load(html)).body)).toEqual(expected);
+	expect(noscripts(parse(html).body)).toEqual(expected);
+	expect(noscripts(region(body))).toEqual(expected);
+});
+
+test('a <noscript> where svg holds HTML (its <title>) is text, as a full load reads it', async () => {
+	const body = '<svg><title><noscript><b>x</b></noscript></title></svg><p>after</p>';
+	const html = `<!doctype html><html><head></head><body>${body}</body></html>`;
+	const loaded = noscripts((await full_load(html)).body);
+	expect(loaded).toEqual([{ ns: 'http://www.w3.org/1999/xhtml', children: [], text: '<b>x</b>' }]);
+	expect(noscripts(parse(html).body)).toEqual(loaded);
+	expect(noscripts(region(body))).toEqual(loaded);
+});
