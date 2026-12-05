@@ -402,8 +402,10 @@ function put_back(region: HTMLElement, ssr_html: string, before: readonly Elemen
 
 function carry_value(live: Element, copy: Element): void {
 	if (live instanceof HTMLInputElement) {
-		(copy as HTMLInputElement).value = live.value;
-		(copy as HTMLInputElement).checked = live.checked;
+		const input = copy as HTMLInputElement;
+		if (live.type === 'file') input.files = live.files;
+		else if (live.type === 'checkbox' || live.type === 'radio') input.checked = live.checked;
+		else input.value = live.value;
 	} else if (live instanceof HTMLTextAreaElement) (copy as HTMLTextAreaElement).value = live.value;
 	else if (live instanceof HTMLOptionElement) (copy as HTMLOptionElement).selected = live.selected;
 }
