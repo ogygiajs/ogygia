@@ -10,7 +10,7 @@ import {
 	oracle_cases
 } from '@ogygia/config/html-fuzz/browser';
 import { Context, matcher, scan, scan_state } from '../../src/scan.ts';
-import { restored_ids } from '../../src/reversible.ts';
+import { mark_with, restored_ids } from '../../src/reversible.ts';
 
 const MARK_RE = /[\s/]og-h(?=[\s/>=])/i;
 const X_CARD = matcher(['x-card']);
@@ -33,18 +33,30 @@ function model_marks(html: string): ModelMarks {
 	return { marks: marks.sort(), ids: [...restored_ids(html, BODY)].sort((a, b) => a - b) };
 }
 
-type ModelCard = { failed: true } | { failed: false; holds: string | null };
+type ModelCard =
+	| { failed: true; doubt: boolean }
+	| { failed: false; holds: string | null; around: string[] | null };
 
 function model_card(html: string): ModelCard {
 	const r = scan(html, X_CARD, scan_state(true, IN_BODY), false, true);
 	const span = r.spans.find((s) => s.name === 'x-card');
 	if (span)
 		return span.failed === null
-			? { failed: false, holds: letters_of(html.slice(span.start, span.end)) }
-			: { failed: true };
+			? {
+					failed: false,
+					holds: letters_of(html.slice(span.start, span.end)),
+					around: span.context.names().map((n) => n.toLowerCase())
+				}
+			: { failed: true, doubt: false };
 	if (r.refused.some((x) => x.name === 'x-card') || r.split?.name === 'x-card')
-		return { failed: true };
-	return { failed: false, holds: null };
+		return { failed: true, doubt: r.refused.some((x) => x.name === 'x-card') };
+	return { failed: false, holds: null, around: null };
+}
+
+/** Does the mark pass, reading `html` as a region in the body, plan its first x-card? */
+function x_card_planned(html: string): boolean {
+	const marked = mark_with(html, { doc: false, csr: false, all: true, owned: true, context: BODY });
+	return marked !== null && /<x-card og-h="\d+"/i.test(marked.html);
 }
 
 const list = (xs: readonly (string | number)[]): string => `[${xs.join(',')}]`;
@@ -69,8 +81,48 @@ function disagreements(html: string): string[] {
 	const built = engine.texts['x-card'];
 	if (!card.failed && card.holds !== built)
 		out.push(`x-card holds: model ${held(card.holds)}, ${server.browser} ${held(built)}`);
+	const around = engine.around['x-card'];
+	if (!card.failed && card.around !== null && around !== null && list(card.around) !== list(around))
+		out.push(`x-card sits in: model ${list(card.around)}, ${server.browser} ${list(around)}`);
+	if (card.failed && card.doubt && x_card_planned(html))
+		out.push('x-card: the scan refuses it, and the mark pass still plans it');
 	return out.map((d) => `${JSON.stringify(html)}: ${d}`);
 }
+
+test.each([
+	'<table><b>X</table><x-card og-h="1">C</x-card>',
+	'<p><b>X</p><x-card og-h="1">C</x-card>',
+	'<p><b><i>X</p><x-card og-h="1">C</x-card>',
+	'<p><b><b><b>X</p><x-card og-h="1">C</x-card>',
+	'<p><b><b><b>X</p><b><x-card og-h="1">C</x-card>',
+	'<p><b>X</p><x-card og-h="1">C</x-card><p><i>Y</p><x-card og-h="2">D</x-card>',
+	'<div><u><p><b>X</p><x-card og-h="1">C</x-card></div><x-card og-h="2">D</x-card>'
+])(
+	'the scan puts a matched element in the elements the engines build around it (#2489): %s',
+	(html) => {
+		expect(disagreements(html)).toEqual([]);
+	}
+);
+
+test.each([
+	'<table><x-card og-h="1">C</x-card></table><x-card og-h="1">D</x-card>',
+	'<table>A</table><x-card og-h="1">C<b>D</b></x-card>',
+	'<table><b>X</table><x-card og-h="1">C</x-card>'
+])(
+	'the mark pass plans no more x-cards than the scan takes, so none it refuses for a doubt (#2489): %s',
+	(html) => {
+		const r = scan(html, X_CARD, scan_state(true, IN_BODY), false, true);
+		const marked = mark_with(html, {
+			doc: false,
+			csr: false,
+			all: true,
+			owned: true,
+			context: BODY
+		});
+		const planned = marked?.html.match(/<x-card og-h="\d+"/gi)?.length ?? 0;
+		expect(planned).toBeLessThanOrEqual(r.spans.filter((x) => x.name === 'x-card').length);
+	}
+);
 
 test.each(ORACLE_CORPUS)(
 	'a hand-found input the engines read one way is read that way by the model, or it is contested: %s',

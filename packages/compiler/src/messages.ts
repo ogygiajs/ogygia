@@ -371,8 +371,9 @@ export const BUILD_ERRORS = {
 
 			The build cannot see every function. A spread (\`{...props}\`), and a callback that comes
 			from the component's own \`$props()\`, are checked only when the page renders: a function
-			that takes no arguments stops the render with \`function_prop_cannot_cross\`, and one that
-			takes arguments is still taken for a snippet.
+			that takes no arguments stops the render with \`function_prop_cannot_cross\` before it runs,
+			and one that takes arguments stops it once it has run and written nothing, as a snippet
+			always writes its markup.
 
 			Move the behavior into the island, so it runs where the island runs. When the island
 			really must call back into code outside it, mark that function with

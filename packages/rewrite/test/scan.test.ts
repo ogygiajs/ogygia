@@ -84,7 +84,7 @@ describe('a table the browser moved text out of', () => {
 	});
 });
 
-it('each span’s context names the open elements a fresh walk finds where it starts, after the open elements change under contexts built earlier (#2433)', () => {
+it('each span’s context names the open elements (and the formatting elements opened again among them) a fresh walk finds around it, after the open elements change under contexts built earlier (#2433)', () => {
 	const PIECES = [
 		'<div>',
 		'</div>',
@@ -108,15 +108,97 @@ it('each span’s context names the open elements a fresh walk finds where it st
 	const open_at = (html: string) => {
 		const elements = new OpenElements();
 		for (const at = new MarkupCursor(html, elements); at.next(););
-		return Array.from({ length: elements.height }, (_, i) => elements.name_at(i));
+		const top = elements.height - 1;
+		const out: string[] = [];
+		for (let i = 0; i <= top; i++) {
+			out.push(...elements.reopened(i));
+			if (i < top) out.push(elements.name_at(i));
+		}
+		return out;
 	};
 	let spans = 0;
 	for (let run = 0; run < 500; run++) {
 		const html = Array.from({ length: 30 }, () => PIECES[rnd(PIECES.length)]).join('');
 		for (const span of scan(html, X, scan_state(true), false, true).spans) {
-			expect(span.context.names(), html).toEqual(open_at(html.slice(0, span.start)));
+			expect(span.context.names(), html).toEqual(
+				open_at(html.slice(0, html.indexOf('>', span.start) + 1))
+			);
 			spans++;
 		}
 	}
 	expect(spans).toBeGreaterThan(500);
+});
+
+const spans_in = (chunks: readonly string[]) => {
+	const state = scan_state(true);
+	return chunks.flatMap((c) =>
+		scan(c, matcher('x-'), state, false).spans.map((s) => c.slice(s.start, s.end))
+	);
+};
+
+const RAW_CASES = [
+	'<p><script>a<!--b<script>c</script>d-->e</script><x-a>1</x-a>',
+	'<p><script>pad pad<!--<script></script>--></script><x-a>2</x-a>',
+	'<p><script>pad pad pad<!-->a</script><x-a>3</x-a>',
+	'<p><script>pad pad pad<!--->a</script><x-a>4</x-a>',
+	'<p><script>pad pad<!--a b c</script><x-a>5</x-a>',
+	'<p><script>pad<!--<script>a--><x-a>no</x-a></script><x-a>6</x-a>',
+	'<p><script>pad<!--<script>a</script ><x-a>no</x-a>--></script><x-a>7</x-a>',
+	'<p><script>a<!--b<scripts>c</script>d</script><x-a>8</x-a>',
+	'<p><script>pad<!--<script/>x</script/>y-->z</script><x-a>9</x-a>',
+	'<p><script>pad<!--<script\t>x-->y<!--z--->w</script\n><x-a>10</x-a>',
+	'<p><script>a<!--<script>b<!--c</script>d<!--<script>e-->f</script><x-a>11</x-a>',
+	'<p><style>a</styl b</styles c</style ><x-a>12</x-a>',
+	'<p><textarea>pad <x-a>no</x-a></textarea><x-a>13</x-a>',
+	'<p><title>pad pad</title\n><x-a>14</x-a>'
+];
+
+it('a script, a style or another raw-text element cut across chunks anywhere, through escaped and double-escaped runs, ends where the browser ends it: the element after it is found as in one chunk (#2482)', () => {
+	for (const html of RAW_CASES) {
+		const whole = spans_in([html]);
+		const end = html.lastIndexOf('<x-a');
+		expect(whole, html).toEqual([html.slice(end)]);
+		for (let a = 1; a < end; a++)
+			for (let b = a + 1; b <= end; b++) {
+				const chunks = [html.slice(0, a), html.slice(a, b), html.slice(b)];
+				expect(spans_in(chunks), JSON.stringify(chunks)).toEqual(whole);
+			}
+	}
+});
+
+it('a script built from escape runs and cut into many small chunks finds the same elements as one chunk (#2482)', () => {
+	const PIECES = [
+		'<!--',
+		'-->',
+		'<script>',
+		'</script>',
+		'<script ',
+		'</script/',
+		'-',
+		'--',
+		'<',
+		'>',
+		'a',
+		' ',
+		'<!-->',
+		'<scrip',
+		't>'
+	];
+	let seed = 2482;
+	const rnd = (n: number) => {
+		seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+		return seed % n;
+	};
+	for (let run = 0; run < 2000; run++) {
+		const body = Array.from({ length: 4 + rnd(20) }, () => PIECES[rnd(PIECES.length)]).join('');
+		const html = `<p><script>${body}</script>`;
+		const chunks: string[] = [];
+		for (let at = 0; at < html.length;) {
+			const n = 1 + rnd(12);
+			chunks.push(html.slice(at, at + n));
+			at += n;
+		}
+		chunks.push('<x-a>end</x-a>');
+		expect(spans_in(chunks), JSON.stringify(chunks)).toEqual(spans_in([html, '<x-a>end</x-a>']));
+	}
 });

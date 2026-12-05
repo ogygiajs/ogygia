@@ -3218,6 +3218,12 @@
 			"name": "errors as a FUNCTION (not a snippet), naming the prop and the callback case"
 		},
 		{
+			"site": "packages/core/src/region-snippet.ts > prepare_region_props > throw:1",
+			"reason": "a callback that takes arguments and never calls the renderer it is handed is refused; proved by hand: the throw removed lets it cross as an empty snippet and turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a callback that takes arguments and never throws is refused, never crossing as an empty snippet (#2272)"
+		},
+		{
 			"site": "packages/core/src/region-snippet.ts > prepare_region_props > throw:0",
 			"reason": "a test reaches it: a callback that takes no arguments is refused before it runs; the throw removed lets the callback run and the test red",
 			"test": "packages/core/test/plain-function-prop.test.ts",
