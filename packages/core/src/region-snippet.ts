@@ -104,13 +104,6 @@ function hold_host(el: Element, booted: Promise<unknown>) {
  * definition site and it's in the same bundle). Handles both modes and both legs.
  */
 function make(desc: RegionSnippetDescriptor, live_entry: Component | null = null): RegionSnippet {
-	// SLOT: the server rendered the real children in-place inside `<ogygia-slot data-og-slot=id>`; this
-	// pointer only ever revives on the CLIENT. Hydration ADOPTS the element at the render position
-	// without calling `render` at all (svelte's raw-snippet hydration), so `render` only runs when the
-	// island RE-CREATES the snippet later (e.g. an `{#if}` around `{@render children()}` toggling) —
-	// re-creates re-inject the marked element's SERVER markup, which the runtime kept when its region
-	// first connected (an island inside may have woken before this host did), so a nested
-	// `<ogygia-region>` inside re-wakes itself on reconnect from the server's bytes.
 	if (desc.m === 'slot') {
 		// (found by the id's exact text, no selector built from wire data: test slot-id-any-text)
 		let el: Element | null = null;
@@ -122,12 +115,14 @@ function make(desc: RegionSnippetDescriptor, live_entry: Component | null = null
 				}
 			}
 		}
-		const h = el
-			? ((el as Element & { [SLOT_HTML]?: string })[SLOT_HTML] ?? el.outerHTML)
-			: slot_marker_open(desc.id) + SLOT_MARKER_CLOSE;
+		const h =
+			(el as (Element & { [SLOT_HTML]?: string }) | null)?.[SLOT_HTML] ??
+			slot_marker_open(desc.id) + SLOT_MARKER_CLOSE;
 		const slot_snip = createRawSnippet(() => ({
 			render: () => h,
-			setup: () => {}
+			setup: (made) => {
+				(made as Element & { [SLOT_HTML]?: string })[SLOT_HTML] = h;
+			}
 		})) as RegionSnippet;
 		slot_snip.__ogRegion = desc;
 		return slot_snip;
