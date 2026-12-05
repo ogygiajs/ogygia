@@ -216,3 +216,24 @@ test('a <noscript> after an end tag a shadow root template keeps from crossing i
 		expect(shadow.querySelector('[data-ogygia-noscript-text]')).toBeNull();
 	}
 });
+
+test('a <noscript> the author gave a data-ogygia-noscript-text of their own keeps it, and reads its own text, in a page and a region', () => {
+	const html = '<noscript data-ogygia-noscript-text="mine">x</noscript>';
+	for (const root of [
+		region(html),
+		parse(`<!doctype html><html><head></head><body>${html}</body></html>`).body
+	]) {
+		const n = root.querySelector('noscript')!;
+		expect(n.textContent).toBe('x');
+		expect(n.getAttribute('data-ogygia-noscript-text')).toBe('mine');
+	}
+});
+
+test('an answer cut off right after `</noscript` keeps those characters as the noscript’s text, as a full load does', async () => {
+	const html = '<p>a</p><noscript>x</noscript';
+	const real = await full_load(`<!doctype html><html><head></head><body>${html}`);
+	expect(texts(region(html))).toEqual(texts(real.body));
+	expect(texts(parse(`<!doctype html><html><head></head><body>${html}`).body)).toEqual(
+		texts(real.body)
+	);
+});
