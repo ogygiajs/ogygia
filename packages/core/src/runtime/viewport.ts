@@ -15,13 +15,17 @@ function decide(
 	depth: number,
 	read: (el: Element) => Seen | undefined,
 	left: { n: number },
-	shut = false
+	shut: { boxed: boolean } | null = null
 ): boolean | undefined {
 	const s = read(el);
 	if (!s) return undefined;
 	if (s.w > 0 && s.h > 0) return s.crosses;
+	let mine: { boxed: boolean } | null = null;
+	if (shut) {
+		if (!/^(none|contents)$/.test(getComputedStyle(el).display)) shut.boxed = true;
+	} else if (hidden(el)) mine = { boxed: false };
 	// @why a hidden piece's elements are read and observed though they draw nothing, since a class outside the region can show them and only their own observer entries then say so; while hidden they count as unseen, but what the walk can't reach has no such entry, so it counts as on screen, hidden or not (test: test/browser/region-box.test.ts › a region on screen whose hidden piece is shown as display: contents by a class outside the region wakes (#2470 review 10))
-	const off = shut || hidden(el);
+	const off = shut ?? mine;
 	const ins = pieces(el, left.n);
 	// @why the walk reads a bounded part of a region, and what lies past it may draw anywhere (fixed, or overflowing every box above it), so it counts as on screen: early, never late (test: test/browser/region-box.test.ts › a region holding a tall box five regions deep, overflowing a short box scrolled above the screen, is seen (#2470 review 8))
 	if (ins.length > left.n) {
@@ -37,6 +41,9 @@ function decide(
 		if (on === undefined) pending = true;
 	}
 	if (pending) return undefined;
+	// @why a hidden piece is shown by a class outside the region with no event, and only an element in it that gets a box then sends an observer entry; so it counts as unseen only when the walk read such an element in it, or it is empty and walked into (a child added is heard), else on screen: early, never late (test: test/browser/region-box.test.ts › a region on screen whose hidden piece holds only text wakes by the time the piece is shown as display: contents (#2470 review 12))
+	if (mine)
+		return !mine.boxed && (depth === 0 || !!el.firstElementChild || /\S/.test(el.textContent!));
 	// @why IntersectionObserver sends no new entry when a crossing element with no size grows (an image before it loads), so a crossing piece counts even at zero size: early, never late (test: test/browser/region-box.test.ts › a region on screen whose only piece is an empty element CSS sizes later wakes, by the time it grows (#2470 review 9))
 	return !off && s.crosses;
 }
