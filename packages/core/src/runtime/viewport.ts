@@ -1,12 +1,12 @@
 import { seen, tasks } from '@ogygia/machine';
 import { rootLife } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
-import { REACH } from './region-reach.ts';
+import { REACH, type Box } from './region-reach.ts';
 
 type Heard = (on: boolean) => void;
 type Seen = { crosses: boolean; w: number; h: number };
 
-const { depth: DEPTH, budget: BUDGET, pieces, hidden } = REACH;
+const { depth: DEPTH, budget: BUDGET, kids, pieces, hidden, opaque, union } = REACH;
 const NONE: readonly Element[] = [];
 const SWAPS: MutationObserverInit = { childList: true, characterData: true, subtree: true };
 
@@ -23,6 +23,10 @@ function decide(
 	if (s.w > 0 && s.h > 0) return s.crosses;
 	// @why a hidden piece's elements are read and observed though they draw nothing, since a class outside the region can show them and only their own observer entries then say so; while hidden they count as unseen, but what the walk can't reach has no such entry, so it counts as on screen, hidden or not (test: test/browser/region-box.test.ts › a region on screen whose hidden piece is shown as display: contents by a class outside the region wakes (#2470 review 10))
 	const off = shut || hidden(el);
+	// @why generated content and a closed shadow root draw what no walk can read, and hidden text never sends an observer entry when it shows, so either counts as on screen: early, never late (test: test/browser/region-box.test.ts › a region on screen that draws only its own generated content is seen (#2470 review 14))
+	if (opaque(el)) return true;
+	if (off)
+		for (const n of kids(el)) if (n.nodeType === 3 && /\S/.test((n as Text).data)) return true;
 	const ins = pieces(el, left.n);
 	// @why the walk reads a bounded part of a region, and what lies past it may draw anywhere (fixed, or overflowing every box above it), so it counts as on screen: early, never late (test: test/browser/region-box.test.ts › a region holding a tall box five regions deep, overflowing a short box scrolled above the screen, is seen (#2470 review 8))
 	if (ins.length > left.n) {
@@ -38,28 +42,28 @@ function decide(
 		if (on === undefined) pending = true;
 	}
 	if (pending) return undefined;
-	// @why a hidden piece is shown by a class outside the region with no event: an element in it that gets a box on screen sends its own observer entry, but text never does, so a hidden piece with text counts as on screen, and a change to its text is heard (test: test/browser/region-box.test.ts › a region on screen whose hidden piece holds only text wakes by the time the piece is shown as display: contents (#2470 review 12))
-	if (off && !shut) return /\S/.test(el.textContent!);
 	// @why IntersectionObserver sends no new entry when a crossing element with no size grows (an image before it loads), so a crossing piece counts even at zero size: early, never late (test: test/browser/region-box.test.ts › a region on screen whose only piece is an empty element CSS sizes later wakes, by the time it grows (#2470 review 9))
 	return !off && s.crosses;
 }
 
-function holds_text(el: Element, depth: number, read: (el: Element) => Seen | undefined): boolean {
-	for (let n = el.firstChild; n; n = n.nextSibling) {
+function text_box(el: Element, depth: number, read: (el: Element) => Seen | undefined): Box | null {
+	let box: Box | null = null;
+	for (const n of kids(el)) {
+		let b: Box | null = null;
 		if (n.nodeType === 3) {
-			if (/\S/.test((n as Text).data)) return true;
+			if (/\S/.test((n as Text).data)) {
+				const range = el.ownerDocument.createRange();
+				range.selectNodeContents(n);
+				b = range.getBoundingClientRect();
+			}
 		} else if (n.nodeType === 1 && depth > 0) {
 			const s = read(n as Element);
-			if (
-				s &&
-				!(s.w > 0 || s.h > 0) &&
-				!hidden(n as Element) &&
-				holds_text(n as Element, depth - 1, read)
-			)
-				return true;
+			if (s && !(s.w > 0 || s.h > 0) && !hidden(n as Element))
+				b = text_box(n as Element, depth - 1, read);
 		}
+		if (b) box = union(box, b);
 	}
-	return false;
+	return box;
 }
 
 function up(n: Element): Element | null {
@@ -67,10 +71,7 @@ function up(n: Element): Element | null {
 }
 
 // @why text has no element and a `display: contents` element no box, so a box-less region's text is placed by the nearest ancestor whose box holds all the text draws, or clips it on both axes (text can't leave a clip), across shadow roots: early, never late (test: test/browser/region-box.test.ts › a region that draws only text, below the fold, is seen once it is scrolled to, and not before (#2470 review 1))
-function laid_out(el: Element): Element | null {
-	const range = el.ownerDocument.createRange();
-	range.selectNodeContents(el);
-	const drawn = range.getBoundingClientRect();
+function laid_out(el: Element, drawn: Box): Element | null {
 	for (let a = up(el); a; a = up(a)) {
 		if (a === el.ownerDocument.documentElement) return a;
 		const css = getComputedStyle(a);
@@ -97,14 +98,12 @@ function place(
 	let on = decide(el, DEPTH, read, { n: BUDGET });
 	const own = read(el);
 	let box: Element | null = null;
-	if (
-		on === false &&
-		own &&
-		!(own.w > 0 && own.h > 0) &&
-		el.isConnected &&
-		holds_text(el, DEPTH, read)
-	) {
-		box = laid_out(el);
+	const text =
+		on === false && own && !(own.w > 0 && own.h > 0) && el.isConnected
+			? text_box(el, DEPTH, read)
+			: null;
+	if (text) {
+		box = laid_out(el, text);
 		on = box ? placed(box) : true;
 	}
 	host(box);
@@ -134,7 +133,7 @@ class Tracker {
 	#swapped(records: MutationRecord[]): void {
 		const touched = new Set<Element>();
 		for (const r of records)
-			for (let n: Node | null = r.target; n; n = n.parentNode) {
+			for (let n: Node | null = r.target; n; n = n.parentNode ?? (n as ShadowRoot).host) {
 				const part = this.part_of.get(n as Element);
 				if (!part) continue;
 				for (const watched of part) touched.add(watched);
@@ -224,6 +223,7 @@ class Tracker {
 			(this.#swaps ??= this.owner.watch(
 				new MutationObserver((records) => this.#swapped(records))
 			)).observe(target, SWAPS);
+			if (target.shadowRoot) this.#swaps.observe(target.shadowRoot, SWAPS);
 		}
 		by.add(watched);
 	}
@@ -236,7 +236,10 @@ class Tracker {
 		const swaps = this.#swaps!;
 		const pending = swaps.takeRecords();
 		swaps.disconnect();
-		for (const t of this.#swap_targets.keys()) swaps.observe(t, SWAPS);
+		for (const t of this.#swap_targets.keys()) {
+			swaps.observe(t, SWAPS);
+			if (t.shadowRoot) swaps.observe(t.shadowRoot, SWAPS);
+		}
 		if (pending.length) tasks.micro(() => this.#swapped(pending));
 	}
 

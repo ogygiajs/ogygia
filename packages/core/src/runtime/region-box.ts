@@ -1,32 +1,15 @@
-import type { Reach } from './region-reach.ts';
+import type { Box, Reach } from './region-reach.ts';
 
-/** Where an element lies on the page, in viewport pixels. */
-export type Box = {
-	top: number;
-	bottom: number;
-	left: number;
-	right: number;
-	/** Some of it lies past the walk's reach and may draw anywhere: count it as on screen. */
-	past?: boolean;
-};
-
-const union = (a: Box | null, b: Box): Box =>
-	a
-		? {
-				top: Math.min(a.top, b.top),
-				bottom: Math.max(a.bottom, b.bottom),
-				left: Math.min(a.left, b.left),
-				right: Math.max(a.right, b.right),
-				past: a.past || b.past
-			}
-		: b;
+export type { Box };
 
 /** Where `el` draws, in viewport pixels: its own box, or, when it has none of its own (a region,
- *  which the server writes `display: contents`), the box around what its children draw, text
- *  included, read as far as `reach` goes. When something lies past that reach the box says so
- *  (`past`), and it counts as on screen. Null when nothing in it draws. The one reader of where a
- *  region lies: the scroll hold, devtools and the profiler place regions by it. With `flow`, what is out of the page flow (fixed, absolute or sticky) is
- *  left out at every depth, so the box says where the flow is. */
+ *  which the server writes `display: contents`), the box around what its kids draw in the
+ *  flattened tree (shadow roots and slots), text included, read as far as `reach` goes. When
+ *  something lies past that reach, or draws what a walk can't read, the box says so (`past`), and
+ *  it counts as on screen. Null when nothing in it draws. The one reader of where a region lies:
+ *  the scroll hold, devtools and the profiler place regions by it. With `flow`, what is out of the
+ *  page flow (fixed, absolute or sticky) is left out at every depth, so the box says where the
+ *  flow is. */
 export function drawn_box(
 	el: Element,
 	reach: Reach,
@@ -42,11 +25,12 @@ export function drawn_box(
 	const ins = reach.pieces(el, left.n);
 	const past = ins.length > left.n || (depth === 0 && ins.length > 0);
 	left.n = ins.length > left.n ? 0 : left.n - (depth > 0 ? ins.length : 0);
+	let gen = reach.opaque(el);
 	let box: Box | null = null;
 	let range: Range | null = null;
 	let i = 0;
-	if (depth > 0 && !past)
-		for (let c = el.firstChild; c; c = c.nextSibling) {
+	if (!past)
+		for (const c of reach.kids(el)) {
 			let b: Box | null = null;
 			if (c.nodeType === 1) {
 				if (c === ins[i]) {
@@ -54,16 +38,17 @@ export function drawn_box(
 					b = drawn_box(c as Element, reach, depth - 1, flow, left, off);
 				}
 			} else if (c.nodeType === 3 && /\S/.test((c as Text).data)) {
+				if (off) gen = true;
 				range ??= el.ownerDocument.createRange();
 				range.selectNodeContents(c);
 				const r = range.getBoundingClientRect();
 				if (r.width > 0 || r.height > 0) b = r;
 			}
-			if (b) box = union(box, b);
+			if (b) box = reach.union(box, b);
 		}
-	if (off && !past) return box;
+	if (off && !past && !gen) return box;
 	const at = box ?? (own.width > 0 || own.height > 0 ? own : null);
-	if (!past) return at;
+	if (!past && !gen) return at;
 	const x = at ?? own;
 	return { top: x.top, bottom: x.bottom, left: x.left, right: x.right, past: true };
 }
