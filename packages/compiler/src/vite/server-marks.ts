@@ -1,21 +1,10 @@
 import MagicString from 'magic-string';
 import type { Plugin } from 'vite';
 import { parse_module, type AstNode } from '../parse/oxc.ts';
+import { walk_ast } from '../parse/ast.ts';
 
 const SNIPPET_MARK = "[Symbol.for('ogygia.snippet')] = true;";
 const RENDERER_PARAMS: ReadonlySet<string> = new Set(['$$renderer', '$$payload']);
-
-function each_node(node: unknown, visit: (n: AstNode) => void): void {
-	if (Array.isArray(node)) {
-		for (const child of node) each_node(child, visit);
-		return;
-	}
-	if (!node || typeof node !== 'object' || typeof (node as AstNode).type !== 'string') return;
-	visit(node as AstNode);
-	for (const key in node as AstNode)
-		if (key !== 'type' && key !== 'start' && key !== 'end')
-			each_node((node as AstNode)[key], visit);
-}
 
 function default_name(program: AstNode): string | undefined {
 	for (const node of program.body as AstNode[]) {
@@ -58,7 +47,7 @@ export function server_marks(
 	const component = markup ? default_name(program) : undefined;
 	const raw = raw_snippet_names(program);
 	const s = new MagicString(code);
-	each_node(program, (n) => {
+	walk_ast(program, (n) => {
 		if (
 			markup &&
 			n.type === 'FunctionDeclaration' &&
@@ -91,7 +80,7 @@ export function server_marks_plugin(markup_exts: () => readonly string[]): Plugi
 		name: 'ogygia:server-marks',
 		enforce: 'post',
 		transform(code, id) {
-			if (this.environment.name === 'client') return null;
+			if (this.environment?.name === 'client') return null;
 			const file = id.split('?')[0]!;
 			if (file.endsWith('.svelte') || markup_exts().some((ext) => file.endsWith(ext)))
 				return server_marks(code, true);

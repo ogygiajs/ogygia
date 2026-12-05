@@ -72,10 +72,8 @@ afterAll(() => {
 
 type Props = Record<string, unknown>;
 type Renderer = { push(html: string): void };
-const snippet =
-	(html: string) =>
-	(r: Renderer): void =>
-		r.push(html);
+const snippet = (html: string) =>
+	Object.assign((r: Renderer): void => r.push(html), { [Symbol.for('ogygia.snippet')]: true });
 
 const ISLAND = {
 	__mode: 'island',

@@ -1,10 +1,6 @@
 {
 	"exempt": [
 		{
-			"id": "packages/core/src/region-snippet.ts > callback_refused",
-			"reason": "builds one coded error, once per refused callback, constant work; proven in packages/core/test/plain-function-prop.test.ts"
-		},
-		{
 			"id": "packages/core/src/messages/core.ts > ERRORS > asset_path_unresolvable > details",
 			"reason": "a message table entry: wording only"
 		},
@@ -12505,12 +12501,40 @@
 			"reason": "only after a callback is refused, to name the key that holds it: one probe per key on a failure path; proven in packages/core/test/plain-function-prop.test.ts"
 		},
 		{
-			"id": "packages/core/src/region-snippet.ts > refused_key",
+			"id": "packages/core/src/server/props-wire.ts > stringify_props > refused_key:2~1835ea",
 			"reason": "only after a callback is refused, to name the key that holds it: one probe per key on a failure path; proven in packages/core/test/plain-function-prop.test.ts"
 		},
 		{
-			"id": "packages/core/src/server/props-wire.ts > stringify_props > refused_key:2~1835ea",
-			"reason": "only after a callback is refused, to name the key that holds it: one probe per key on a failure path; proven in packages/core/test/plain-function-prop.test.ts"
+			"id": "packages/compiler/src/vite/index.ts > ogygia > server_marks_plugin:0~0d1b81",
+			"reason": "hands the markup extensions to the server-marks plugin, once per module transform: one flatMap of the configured markup list, measured with the plugin in packages/compiler/bench/server-marks.bench.ts"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > ogygia > server_marks_plugin:0~0d1b81 > flatMap:0~f1f41f",
+			"reason": "reads one markup entry's extensions, constant work; the list it builds is measured in packages/compiler/bench/server-marks.bench.ts"
+		},
+		{
+			"id": "packages/core/src/callback-refused.ts > callback_refused",
+			"reason": "builds one coded error, once per refused callback, constant work; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/callback-refused.ts > refused_key",
+			"reason": "only after a callback is refused, to name the key that holds it: one probe per key on a failure path that calls nothing; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/region-snippet.ts > cross_fn",
+			"reason": "one brand check per function in an island's props, then freeze_bare; constant work besides the freeze, which the region benches measure through capture_static"
+		},
+		{
+			"id": "packages/core/src/region-snippet.ts > freeze_bare",
+			"reason": "reads the snippet mark once and hands the snippet to capture_static (measured by the region benches), or refuses: constant work of its own"
+		},
+		{
+			"id": "packages/core/src/region-snippet.ts > prepare_region_props > map_functions:1~17a816",
+			"reason": "per function in an island's props: picks its portable form and calls cross_fn, constant work of its own"
+		},
+		{
+			"id": "packages/core/src/store-transport.ts > own_method",
+			"reason": "once per unregistered store that crosses: reads the property names of the store and its prototypes, a handful for any store; proven in packages/core/test/plain-function-prop.test.ts"
 		}
 	]
 }
