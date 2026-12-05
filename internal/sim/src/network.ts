@@ -362,13 +362,12 @@ export class Network {
 	/** Pieces of live answers on their way (`#deliver`). */
 	readonly #live = new WeakSet<Task>();
 
-	/** Whether work is on the wire: a request not answered yet, or a piece of a body on its way that
-	 *  is not a live answer's (test/rest.node.test.ts). */
+	/** Whether work is on the wire: a request not answered yet, a piece of a body on its way, or a
+	 *  body the server is still writing, none of them a live answer's (test/rest.node.test.ts). */
 	busy(): boolean {
-		return (
-			this.unanswered() > 0 ||
-			this.#loop.queued().some((t) => t.realm === 'net' && !this.#live.has(t))
-		);
+		if (this.unanswered() > 0) return true;
+		for (const e of this.#on_wire.keys()) if (!this.#live_bodies.has(e)) return true;
+		return this.#loop.queued().some((t) => t.realm === 'net' && !this.#live.has(t));
 	}
 
 	/** Exchanges whose body is a live answer's (it never ends: not work in flight). */
