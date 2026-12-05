@@ -269,7 +269,7 @@ class Tracker {
 		if (path.length) this.#paths.set(el, path);
 		else this.#paths.delete(el);
 	}
-	// @why a script may write a style above the page on every frame (a scroll handler setting a CSS variable), and a layout read in the observer's microtask forces a style recalc each time, so moves settle once, at the next frame (test: test/browser/region-box.test.ts › text-only regions read no layout while a script writes a style on the page many times in one frame, and settle once at the frame (#2476))
+	// @why a script may write a style above the page on every frame (a scroll handler setting a CSS variable), and a layout read in the observer's microtask forces a style recalc each time, so moves settle once, at the next frame (test: test/browser/region-box.test.ts › text-only regions read no layout on each of many writes in a frame that give a wrapper around them a box, only at the frame (#2476))
 	#moved(records: MutationRecord[]): void {
 		const pending = this.#moved_since_frame;
 		const first = pending.size === 0;
