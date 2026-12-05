@@ -745,7 +745,7 @@ export const WARNINGS = {
 		details: (): string => prose`
 			When an island's hydrate fails, ogygia puts back the HTML the server sent, from a copy it
 			keeps when the region connects, and moves back every part the hydrate never owned (kept
-			widgets, lakes, nested regions, {@html} content) and what the visitor typed. It keeps no
+			widgets, lakes, nested regions, raw HTML ranges) and what the visitor typed. It keeps no
 			copy of a region over 512 KB, to bound memory, nor of one that was empty when it
 			connected. If a script added or removed elements before the hydrate, the parts after the
 			first difference come from the copy. If the put-back itself throws, its error follows this
