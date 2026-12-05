@@ -1,3 +1,4 @@
+import { answer_slots, give_answer_slots } from './slot-keep.ts';
 import { dispose_ids, page_ids } from '../ref.ts';
 import { boot_link, boot_link_or_null } from './lazy-link.ts';
 import {
@@ -220,7 +221,9 @@ export function reconcile_body(
 		departed.push(el);
 	}
 	absorb_kept_props(live, next);
+	const slots = answer_slots(next);
 	morph(live, next.childNodes, own.size > 0 ? { stays: (n) => own.has(n) } : undefined);
+	give_answer_slots(live, slots);
 	renew_server_body(live, next, own);
 	release_page_ids(departed, live, next);
 }

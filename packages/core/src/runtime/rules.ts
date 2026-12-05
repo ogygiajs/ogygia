@@ -32,9 +32,9 @@
  *   view-transition name (the browser skips the whole transition when a name repeats).
  * - `rule_seed_key_unshipped`: island code reads no `page.data` key the server had and the shaped
  *   page seed left out (seed shaping, `datashake()`; the seed names what it left out in rules builds).
- * - `rule_slot_markup_kept`: every `<ogygia-slot>` of a mounted island has kept some markup to
- *   re-create it from (./hydrate-core.ts `keep_slot_markup`, #2429). It checks that markup is kept,
- *   not whose it is; slot-markup-kept.test.ts checks that it is the server's.
+ * - `rule_slot_markup_kept`: every `<ogygia-slot>` of a mounted island has kept markup to re-create
+ *   it from, and kept it before any island inside it mounted, so it is the server's, not what that
+ *   island made of it (./slot-keep.ts, #2429, #2526).
  * - `rule_region_program_shipped`: every region on the page has its program in the build's feature
  *   word (`HAS`, handed in by the boot: `watch_programs`): a live region the live program, a
  *   deferred one the hole program.
@@ -52,10 +52,10 @@ import {
 	OG_SLOT,
 	OGYGIA_PREFIX,
 	OGYGIA_RUNTIME,
-	SLOT_HTML,
 	unknown_markers
 } from '../wire-markup.ts';
 import { F_FRAMES, F_LIVE } from '../contract/features.ts';
+import { kept_slot } from './slot-keep.ts';
 
 type RuntimeRule =
 	| 'rule_region_mounted_twice'
@@ -93,6 +93,7 @@ class RuleRows {
 	readonly parsed_built: string[] = [];
 	readonly unshipped_reads: string[] = [];
 	readonly lakes_unpaired: string[] = [];
+	readonly slots_late: string[] = [];
 }
 const R = new RuleRows();
 
@@ -101,6 +102,13 @@ export const note_mount: (region: Element) => void = $rules(function note_mount(
 	region: Element
 ): void {
 	R.mounts.set(region, (R.mounts.get(region) ?? 0) + 1);
+	for (let slot = region.parentElement?.closest('ogygia-slot'); slot;) {
+		if (kept_slot(slot) === undefined)
+			R.slots_late.push(
+				`${entry_of(region)} mounted inside slot ${slot.getAttribute(OG_SLOT) ?? ''} before it kept its markup`
+			);
+		slot = slot.parentElement?.closest('ogygia-slot');
+	}
 });
 
 /** A region element let its island go. */
@@ -126,11 +134,12 @@ function one_mount_per_region(): string | null {
 }
 
 function slots_kept(): string | null {
+	if (R.slots_late.length > 0) return R.slots_late[0];
 	for (const region of R.mounts.keys()) {
 		if (!region.isConnected) continue;
 		for (const slot of region.getElementsByTagName('ogygia-slot')) {
 			if (slot.parentElement?.closest('ogygia-region') !== region) continue;
-			if ((slot as Element & { [SLOT_HTML]?: string })[SLOT_HTML] === undefined)
+			if (kept_slot(slot) === undefined)
 				return `${entry_of(region)} has slot ${slot.getAttribute(OG_SLOT) ?? ''} with no markup kept`;
 		}
 	}

@@ -1361,8 +1361,10 @@ export const WARNINGS = {
 			Dev and e2e only (a rule ogygia checks on itself). Content the page passes into an island
 			is rendered in place inside an \`<ogygia-slot>\`. When the island shows that content again
 			(an \`{#if}\` around \`{@render children()}\`), it rebuilds it from the markup the server
-			sent, kept when the island hydrated. A slot of a mounted island had none kept, so showing
-			it again would lose its content. Please report it with the page that shows it.
+			sent, kept when that markup reached the page, before any island in it woke. A slot of a
+			mounted island had none kept, or kept it only after an island inside it mounted, so showing
+			it again would lose its content or fail to hydrate. Please report it with the page that
+			shows it.
 		`
 	},
 	rule_region_program_shipped: {
