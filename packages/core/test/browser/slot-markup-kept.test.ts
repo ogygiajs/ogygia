@@ -10,6 +10,8 @@ import { hydrate_island } from '../../src/runtime/hydrate-core.ts';
 import { answer_slots, give_answer_slots, keep_slots } from '../../src/runtime/slot-keep.ts';
 import { install_rules, note_mount, note_unmount, runtime_rules } from '../../src/runtime/rules.ts';
 import { SLOT_HTML } from '../../src/wire-markup.ts';
+import { morph_children } from '../../src/runtime/morph.ts';
+import { reconcile_body } from '../../src/runtime/reconcile.ts';
 import Counter from './fixtures/Counter.svelte';
 
 install_rules(false);
@@ -151,4 +153,20 @@ test('an island that mounted inside a slot before the slot kept its markup break
 	} finally {
 		note_unmount(inner);
 	}
+});
+
+test('a slot a navigation keeps holds the next page’s markup to be rebuilt from, never the page it left (#2526)', () => {
+	const page = (text: string) =>
+		`<ogygia-region entry="./layout.js" wake="interaction" data-og-fp="0123456789abcdef"><ogygia-slot data-og-slot="og1"><p>${text}</p></ogygia-slot></ogygia-region>`;
+	document.body.innerHTML = page('page A');
+	keep_slots(document.body);
+	const slot = document.querySelector('ogygia-slot')!;
+	const next = new DOMParser().parseFromString(
+		`<!doctype html><body>${page('page B')}</body>`,
+		'text/html'
+	).body;
+	reconcile_body(document.body, next, morph_children);
+	expect(document.querySelector('ogygia-slot')).toBe(slot);
+	expect(slot.innerHTML).toBe('<p>page B</p>');
+	expect(kept(slot)).toBe('<ogygia-slot data-og-slot="og1"><p>page B</p></ogygia-slot>');
 });
