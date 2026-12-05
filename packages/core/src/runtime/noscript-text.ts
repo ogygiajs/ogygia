@@ -7,7 +7,7 @@ const SPACE = /[\t\n\f\r ]/;
 const RAW_CLOSE: ReadonlyMap<string, RegExp> = /* @__PURE__ */ new Map(
 	['style', 'textarea', 'title', 'xmp', 'iframe', 'noembed', 'noframes', 'noscript'].map((name) => [
 		name,
-		new RegExp(`</${name}(?:[\\t\\n\\f\\r />]|$)`, 'gi')
+		new RegExp(`</${name}[\\t\\n\\f\\r />]`, 'gi')
 	])
 );
 
