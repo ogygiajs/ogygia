@@ -120,3 +120,32 @@ test('a <noscript> where svg holds HTML (its <title>) is text, as a full load re
 	expect(noscripts(parse(html).body)).toEqual(loaded);
 	expect(noscripts(region(body))).toEqual(loaded);
 });
+
+/** a closed root's markup, read back through its serialization (scripts off, so a noscript's text
+ *  decodes as written) */
+function closed_root_noscripts(host: Element): { texts: string[]; marked: number } {
+	const markup = (host as Element & { getHTML(o: object): string }).getHTML({
+		serializableShadowRoots: true
+	});
+	const doc = new DOMParser().parseFromString(`<div>${markup}</div>`, 'text/html');
+	const content = doc.querySelector('template')!.content;
+	return {
+		texts: texts(content),
+		marked: content.querySelectorAll('noscript[data-ogygia-noscript-text]').length
+	};
+}
+
+test('a <noscript> in a closed declarative shadow root is text as written, in a page and in a region', () => {
+	const inner =
+		'<div><template shadowrootmode="closed" shadowrootserializable><noscript><p>x</p></noscript></template></div>';
+	const page = parse(`<!doctype html><html><head></head><body>${inner}</body></html>`);
+	expect(page.querySelector('div')!.shadowRoot).toBeNull();
+	expect(closed_root_noscripts(page.querySelector('div')!)).toEqual({
+		texts: ['<p>x</p>'],
+		marked: 0
+	});
+	expect(closed_root_noscripts(region(inner).querySelector('div')!)).toEqual({
+		texts: ['<p>x</p>'],
+		marked: 0
+	});
+});
