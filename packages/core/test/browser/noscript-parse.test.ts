@@ -154,3 +154,31 @@ test('a <noscript> in a closed declarative shadow root is text as written, in a 
 		marked: 0
 	});
 });
+
+test('the engine is asked once per document how it reads a <noscript> in a template, not once per parse', () => {
+	const asked: string[] = [];
+	const proto = Element.prototype as Element & { setHTMLUnsafe?: (h: string) => void };
+	const real_set = proto.setHTMLUnsafe;
+	const real_inner = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML')!;
+	if (real_set)
+		proto.setHTMLUnsafe = function (this: Element, h: string) {
+			if (h === '<noscript>&lt;</noscript>') asked.push(h);
+			real_set.call(this, h);
+		};
+	Object.defineProperty(Element.prototype, 'innerHTML', {
+		...real_inner,
+		set(this: Element, h: string) {
+			if (h === '<noscript>&lt;</noscript>') asked.push(h);
+			real_inner.set!.call(this, h);
+		}
+	});
+	try {
+		const markup =
+			'<x-h><template shadowrootmode="open"><noscript><b>n</b></noscript></template></x-h>';
+		for (let i = 0; i < 3; i++) region(markup);
+		expect(asked.length).toBeLessThanOrEqual(1);
+	} finally {
+		if (real_set) proto.setHTMLUnsafe = real_set;
+		Object.defineProperty(Element.prototype, 'innerHTML', real_inner);
+	}
+});
