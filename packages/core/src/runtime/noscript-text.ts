@@ -50,7 +50,7 @@ export function noscript_text_aside(
 
 export function noscript_spans(html: string, in_template?: boolean[]): number[] {
 	const spans: number[] = [];
-	const open: OpenNames = { names: [], kinds: [] };
+	const open = new OpenNames();
 	let i = html.indexOf('<');
 	while (i !== -1) {
 		const c = html.charCodeAt(i + 1);
@@ -116,15 +116,61 @@ function attrs_some(
 	return false;
 }
 
-interface OpenNames {
-	names: string[];
-	kinds: number[];
+class OpenNames {
+	readonly names: string[] = [];
+	readonly kinds: number[] = [];
+	readonly #any = new Map<string, number[]>();
+	readonly #html = new Map<string, number[]>();
+	readonly #htmls: number[] = [];
+	readonly #points: number[] = [];
+
+	push(name: string, kind: number): void {
+		const at = this.names.length;
+		this.names.push(name);
+		this.kinds.push(kind);
+		at_of(this.#any, name).push(at);
+		if (kind === HTML_NS) {
+			at_of(this.#html, name).push(at);
+			this.#htmls.push(at);
+		} else if (kind === HTML_POINT || kind === TEXT_POINT) this.#points.push(at);
+	}
+
+	pop(): void {
+		const name = this.names.pop();
+		const kind = this.kinds.pop();
+		if (name === undefined) return;
+		this.#any.get(name)!.pop();
+		if (kind === HTML_NS) {
+			this.#html.get(name)!.pop();
+			this.#htmls.pop();
+		} else if (kind === HTML_POINT || kind === TEXT_POINT) this.#points.pop();
+	}
+
+	cut(k: number): void {
+		while (this.names.length > k) this.pop();
+	}
+
+	last(name: string, html: boolean): number {
+		return (html ? this.#html : this.#any).get(name)?.at(-1) ?? -1;
+	}
+
+	get last_html(): number {
+		return this.#htmls.at(-1) ?? -1;
+	}
+
+	get last_point(): number {
+		return this.#points.at(-1) ?? -1;
+	}
+}
+
+function at_of(by: Map<string, number[]>, name: string): number[] {
+	let list = by.get(name);
+	if (list === undefined) by.set(name, (list = []));
+	return list;
 }
 
 function within(o: OpenNames, name: string): boolean {
-	for (let k = o.names.length - 1; k >= 0; k--)
-		if (o.kinds[k] === HTML_NS && o.names[k] === name) return true;
-	return false;
+	return o.last(name, true) !== -1;
 }
 
 function in_foreign(o: OpenNames): boolean {
@@ -172,8 +218,7 @@ function open_start(
 						as = HTML_POINT;
 					else as = MATH_NS;
 				}
-				o.names.push(name);
-				o.kinds.push(as);
+				o.push(name, as);
 			}
 			return false;
 		}
@@ -183,42 +228,31 @@ function open_start(
 	if (name === 'svg') as = SVG_NS;
 	else if (name === 'math') as = MATH_NS;
 	else if (!NO_CHILDREN.test(name) && !RAW_TEXT.test(name)) as = HTML_NS;
-	if (as !== -1 && !(closed && as !== HTML_NS)) {
-		o.names.push(name);
-		o.kinds.push(as);
-	}
+	if (as !== -1 && !(closed && as !== HTML_NS)) o.push(name, as);
 	return true;
 }
 
 function open_end(o: OpenNames, name: string): void {
-	let k = o.kinds.length - 1;
 	if (in_foreign(o)) {
 		if (name === 'br' || name === 'p') to_html(o);
-		else
-			for (; k >= 0 && o.kinds[k] !== HTML_NS; k--)
-				if (o.names[k] === name) {
-					o.names.length = o.kinds.length = k;
-					return;
-				}
-	}
-	for (k = o.kinds.length - 1; k >= 0; k--) {
-		const kind = o.kinds[k];
-		if (kind === HTML_NS && o.names[k] === name) {
-			o.names.length = o.kinds.length = k;
-			return;
+		else {
+			const at = o.last(name, false);
+			if (at > o.last_html) {
+				o.cut(at);
+				return;
+			}
 		}
-		if (kind === HTML_POINT || kind === TEXT_POINT) return;
 	}
+	const at = o.last(name, true);
+	if (at !== -1 && at > o.last_point) o.cut(at);
 }
 
 function to_html(o: OpenNames): void {
 	while (
 		o.kinds.length > 0 &&
 		(o.kinds[o.kinds.length - 1] === SVG_NS || o.kinds[o.kinds.length - 1] === MATH_NS)
-	) {
-		o.names.pop();
-		o.kinds.pop();
-	}
+	)
+		o.pop();
 }
 
 function past(html: string, from: number): number {
