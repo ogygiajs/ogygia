@@ -175,18 +175,24 @@ export async function streamFrames(
 	// @why a batch is the pages' whose holes it carries: a navigation to a page that wants them leaves them to it, so it ends only once every such page has ended (test: test/browser/hole-batch.test.ts › a batch a navigation leaves the next page's holes to goes on after the page that sent it ends, and no hole asks again (#2535))
 	const batch_scope = rootLife();
 	const holders = new Set<Life>();
+	let called_off = false;
 	const hold = (page: Life): void => {
 		if (page.closed || batch_scope.closed || holders.has(page)) return;
 		const held = page.child();
 		holders.add(page);
 		held.defer(() => {
 			holders.delete(page);
-			if (holders.size === 0) batch_scope.close();
+			if (holders.size !== 0 || batch_scope.closed) return;
+			called_off = true;
+			batch_scope.close();
 		});
 		batch_scope.defer(() => held.close());
 	};
 	hold(visit);
-	if (holders.size === 0) batch_scope.close();
+	if (holders.size === 0) {
+		called_off = true;
+		batch_scope.close();
+	}
 	for (const a of reserved) reading.set(a, hold, batch_scope);
 	batch_scope.defer(() => stream.stop());
 	if (started) batch_scope.defer(() => started.controller.abort());
@@ -289,7 +295,6 @@ export async function streamFrames(
 		}
 	} finally {
 		stream.stop();
-		const called_off = holders.size === 0;
 		batch_scope.close();
 		for (const a of reserved) release(a);
 		if (holeBatchMissed && delivered < reserved.length && !called_off)
