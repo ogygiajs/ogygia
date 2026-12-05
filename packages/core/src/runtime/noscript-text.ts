@@ -244,7 +244,9 @@ function open_end(o: OpenNames, name: string): void {
 		}
 	}
 	const at = o.last(name, true);
-	if (at !== -1 && at > o.last_point) o.cut(at);
+	const stop =
+		name === 'template' ? o.last_point : Math.max(o.last_point, o.last('template', true));
+	if (at !== -1 && at > stop) o.cut(at);
 }
 
 function to_html(o: OpenNames): void {
