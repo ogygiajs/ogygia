@@ -2,7 +2,7 @@
 
 exports[`dev > cached island the browser already has 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":7}]
@@ -11,7 +11,7 @@ exports[`dev > cached island the browser already has 1`] = `
 
 exports[`dev > held baked value 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[5--><!--[0--><ogygia-region live data-og-baked><b>baked</b></ogygia-region><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[5--><!--[0--><ogygia-region style="display:contents" live data-og-baked><b>baked</b></ogygia-region><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":false,"remotes":[],"entry":""}]
 <!-- devtools -->[]
@@ -20,7 +20,7 @@ exports[`dev > held baked value 1`] = `
 
 exports[`dev > held deferred value 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[6--><!----><ogygia-region entry="" render="defer" when="load" endpoint="/__ogygia__?id=held-a"><!--[0--><p>wait</p><!----><!--]--></ogygia-region><!--<id3>--><!----><!----><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[6--><!----><ogygia-region style="display:contents" entry="" render="defer" when="load" endpoint="/__ogygia__?id=held-a"><!--[0--><p>wait</p><!----><!--]--></ogygia-region><!--<id3>--><!----><!----><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":false,"remotes":[],"entry":""}]
 <!-- devtools -->[]
@@ -29,7 +29,7 @@ exports[`dev > held deferred value 1`] = `
 
 exports[`dev > held deferred value that wakes 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[6--><!----><ogygia-region entry="/islands/held.js" render="defer" when="load" wake="load" hydrate-margin="3px" endpoint="/__ogygia__?id=held-a" src="/islands/held.js.hashed.js"><!--[-1--><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props>[{"h":1},1]</script><!----><!----><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[6--><!----><ogygia-region style="display:contents" entry="/islands/held.js" render="defer" when="load" wake="load" hydrate-margin="3px" endpoint="/__ogygia__?id=held-a" src="/islands/held.js.hashed.js"><!--[-1--><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props>[{"h":1},1]</script><!----><!----><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/held.js"}]
 <!-- devtools -->[]
@@ -56,7 +56,7 @@ exports[`dev > held inline value 1`] = `
 
 exports[`dev > held interactive dual 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/dual.js~dep-a.js","/islands/dual.js~dep-b.js"],"e":{"/islands/dual.js":[0,1]}}</script><link rel="stylesheet" href="/islands/dual.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/dual.js" wake="idle" margin="9px" data-og-fp="<fp1>" src="/islands/dual.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"d":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/dual.js" wake="idle" margin="9px" data-og-fp="<fp1>" src="/islands/dual.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"d":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/dual.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/dual.js","propsBytes":7}]
@@ -74,7 +74,7 @@ exports[`dev > held interactive dual on a csr=true page 1`] = `
 
 exports[`dev > held live value 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[5--><!--[-1--><ogygia-region live=""><!--[0--><p>wait</p><!----><!--]--></ogygia-region><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[5--><!--[-1--><ogygia-region style="display:contents" live=""><!--[0--><p>wait</p><!----><!--]--></ogygia-region><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":false,"remotes":[],"entry":""}]
 <!-- devtools -->[]
@@ -83,7 +83,7 @@ exports[`dev > held live value 1`] = `
 
 exports[`dev > held live value, children as the placeholder 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[5--><!--[-1--><ogygia-region live=""><!--[1--><p>kid</p><!----><!--]--></ogygia-region><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[5--><!--[-1--><ogygia-region style="display:contents" live=""><!--[1--><p>kid</p><!----><!--]--></ogygia-region><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":false,"remotes":[],"entry":""}]
 <!-- devtools -->[]
@@ -101,7 +101,7 @@ exports[`dev > held promise 1`] = `
 
 exports[`dev > held promise of an awaitable dual is a value 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/dual.js~dep-a.js","/islands/dual.js~dep-b.js"],"e":{"/islands/dual.js":[0,1]}}</script><link rel="stylesheet" href="/islands/dual.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/dual.js" wake="load" data-og-fp="<fp1>" src="/islands/dual.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"d":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/dual.js" wake="load" data-og-fp="<fp1>" src="/islands/dual.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"d":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/dual.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/dual.js","propsBytes":7}]
@@ -137,7 +137,7 @@ exports[`dev > held static dual 1`] = `
 
 exports[`dev > hole in Kit page pass 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!----><!--<id1>--><!--<id3>--><!----><!---->
-<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp1>"><!--[-1--><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--[1--><!--[-1--><ogygia-region entry="/islands/hole.js" render="defer" when="idle" wake="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=30&amp;w=true" data-og-hole="<fp1>" src="/islands/hole.js.hashed.js"><!--[-1--><!--]--></ogygia-region><!--<id4>--><script type="application/ogygia-props" data-ogygia-props data-og-format="json">{"q":"x"}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region style="display:contents" entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp1>"><!--[-1--><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--[1--><!--[-1--><ogygia-region style="display:contents" entry="/islands/hole.js" render="defer" when="idle" wake="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=30&amp;w=true" data-og-hole="<fp1>" src="/islands/hole.js.hashed.js"><!--[-1--><!--]--></ogygia-region><!--<id4>--><script type="application/ogygia-props" data-ogygia-props data-og-format="json">{"q":"x"}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- tail --><script type="application/json" data-ogygia-graph>{"h":["/islands/hole.js~dep-a.js","/islands/hole.js~dep-b.js"],"e":{"/islands/hole.js":[0,1]}}</script>
 <!-- tail holes -->[{"id":"hole-a","name":"Tiny","props":"{\\"q\\":\\"x\\"}","when":"load","hydrate":null,"ttl":0,"count":1},{"id":"hole-a","name":"Tiny","props":"{\\"q\\":\\"x\\"}","when":"idle","hydrate":"load","ttl":30,"count":1}]
 <!-- tail islands -->[]
@@ -149,7 +149,7 @@ exports[`dev > hole in Kit page pass 1`] = `
 
 exports[`dev > hole in Kit page pass, csr=false, wakes 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region entry="/islands/hole.js" render="defer" when="load" wake="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=true" data-og-hole="<fp1>" src="/islands/hole.js.hashed.js"><!--[-1--><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props data-og-format="json">{"q":"x"}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region style="display:contents" entry="/islands/hole.js" render="defer" when="load" wake="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=true" data-og-hole="<fp1>" src="/islands/hole.js.hashed.js"><!--[-1--><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props data-og-format="json">{"q":"x"}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- tail --><script type="application/json" data-ogygia-graph>{"h":["/islands/hole.js~dep-a.js","/islands/hole.js~dep-b.js"],"e":{"/islands/hole.js":[0,1]}}</script>
 <!-- tail holes -->[{"id":"hole-a","name":"Tiny","props":"{\\"q\\":\\"x\\"}","when":"load","hydrate":"load","ttl":0,"count":1}]
 <!-- tail islands -->[]
@@ -161,7 +161,7 @@ exports[`dev > hole in Kit page pass, csr=false, wakes 1`] = `
 
 exports[`dev > hole in Kit page pass, csr=true 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[1--><!--[1--><ogygia-region entry="/islands/hole.js" render="defer" when="load" wake="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=true" data-og-hole="<fp1>" src="/islands/hole.js.hashed.js"></ogygia-region><!----><!--<id3>--><script type="application/ogygia-props" data-ogygia-props data-og-format="json">{"q":"x"}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[1--><!--[1--><ogygia-region style="display:contents" entry="/islands/hole.js" render="defer" when="load" wake="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=true" data-og-hole="<fp1>" src="/islands/hole.js.hashed.js"></ogygia-region><!----><!--<id3>--><script type="application/ogygia-props" data-ogygia-props data-og-format="json">{"q":"x"}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- tail --><script type="application/json" data-ogygia-graph>{"h":["/islands/hole.js~dep-a.js","/islands/hole.js~dep-b.js"],"e":{"/islands/hole.js":[0,1]}}</script><script type="application/ogygia-holes" data-ogygia-holes>{"<fp1>":{"endpoint":"/__ogygia__?id=hole-a&p=%7B%22q%22%3A%22x%22%7D&ttl=0&w=true","sidecar":"\\u003Cscript type=\\"application/ogygia-props\\" data-ogygia-props data-og-format=\\"json\\">{\\"q\\":\\"x\\"}\\u003C/script>"}}</script>
 <!-- tail holes -->[{"id":"hole-a","name":"Tiny","props":"{\\"q\\":\\"x\\"}","when":"load","hydrate":"load","ttl":0,"count":1}]
 <!-- tail islands -->[]
@@ -173,7 +173,7 @@ exports[`dev > hole in Kit page pass, csr=true 1`] = `
 
 exports[`dev > hole in a live snippet 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[1--><!--[1--><ogygia-region entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp1>"><p>wait</p><!----></ogygia-region><!----><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[1--><!--[1--><ogygia-region style="display:contents" entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp1>"><p>wait</p><!----></ogygia-region><!----><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->/__ogygia__?id=hole-a&p=%7B%22q%22%3A%22x%22%7D&ttl=0&w=false
 <!-- page records -->[{"seed":false,"remotes":[],"entry":""}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"","mode":"server","propsBytes":0}]
@@ -182,7 +182,7 @@ exports[`dev > hole in a live snippet 1`] = `
 
 exports[`dev > hole in a live snippet, in Kit page pass 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[1--><!--[1--><ogygia-region entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp1>"></ogygia-region><!----><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[1--><!--[1--><ogygia-region style="display:contents" entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp1>"></ogygia-region><!----><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- tail --><script type="application/ogygia-holes" data-ogygia-holes>{"<fp1>":{"endpoint":"/__ogygia__?id=hole-a&p=%7B%22q%22%3A%22x%22%7D&ttl=0&w=false","sidecar":""}}</script>
 <!-- tail holes -->[{"id":"hole-a","name":"Tiny","props":"{\\"q\\":\\"x\\"}","when":"load","hydrate":null,"ttl":0,"count":1}]
 <!-- tail islands -->[]
@@ -194,7 +194,7 @@ exports[`dev > hole in a live snippet, in Kit page pass 1`] = `
 
 exports[`dev > hole in a prerender 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp1>"><!--[-1--><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region style="display:contents" entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp1>"><!--[-1--><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":false,"remotes":[],"entry":""}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"","mode":"server","propsBytes":0}]
@@ -203,7 +203,7 @@ exports[`dev > hole in a prerender 1`] = `
 
 exports[`dev > hole nested in an island 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><link rel="stylesheet" href="/holes/hole-a.css" data-ogygia-region-css><!----><!---->
-<!-- body --><!--[--><!--[--><!--[1--><!--[0--><ogygia-region entry="hole-a" wake="none" remount="cache" data-og-lake="<fp1>"><b data-tiny="">tiny</b><!----></ogygia-region><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[1--><!--[0--><ogygia-region style="display:contents" entry="hole-a" wake="none" remount="cache" data-og-lake="<fp1>"><b data-tiny="">tiny</b><!----></ogygia-region><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":false,"remotes":[],"entry":""}]
 <!-- devtools -->[]
@@ -212,7 +212,7 @@ exports[`dev > hole nested in an island 1`] = `
 
 exports[`dev > hole on a csr=true page 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/hole.js~dep-a.js","/islands/hole.js~dep-b.js"],"e":{"/islands/hole.js":[0,1]}}</script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[1--><!--[1--><ogygia-region entry="/islands/hole.js" render="defer" when="load" wake="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=true" data-og-hole="<fp1>" src="/islands/hole.js.hashed.js"></ogygia-region><!----><!--<id3>--><script type="application/ogygia-props" data-ogygia-props data-og-format="json">{"q":"x"}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[1--><!--[1--><ogygia-region style="display:contents" entry="/islands/hole.js" render="defer" when="load" wake="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=true" data-og-hole="<fp1>" src="/islands/hole.js.hashed.js"></ogygia-region><!----><!--<id3>--><script type="application/ogygia-props" data-ogygia-props data-og-format="json">{"q":"x"}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->/__ogygia__?id=hole-a&p=%7B%22q%22%3A%22x%22%7D&ttl=0&w=true
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/hole.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"","mode":"server","entry":"/islands/hole.js","propsBytes":9}]
@@ -221,7 +221,7 @@ exports[`dev > hole on a csr=true page 1`] = `
 
 exports[`dev > hole rendered for a page 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false&amp;pv=hole-a" data-og-hole="<fp1>"><!--[-1--><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region style="display:contents" entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false&amp;pv=hole-a" data-og-hole="<fp1>"><!--[-1--><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->/__ogygia__?id=hole-a&p=%7B%22q%22%3A%22x%22%7D&ttl=0&w=false&pv=hole-a
 <!-- page records -->[{"seed":false,"remotes":[],"entry":""}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"","mode":"server","propsBytes":0}]
@@ -230,7 +230,7 @@ exports[`dev > hole rendered for a page 1`] = `
 
 exports[`dev > hole whose fallback holds an island, in Kit page pass 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!----><!--<id1>--><!--<id3>--><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp2>"><!--[0--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id4>--><!----><!--]--><!--]--><!----><!----><!--]--></ogygia-region><!--<id4>--><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region style="display:contents" entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp2>"><!--[0--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id4>--><!----><!--]--><!--]--><!----><!----><!--]--></ogygia-region><!--<id4>--><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- tail --><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><script type="application/ogygia-props" data-ogygia-props="<fp1>" id="og-props-<fp1>" data-og-format="json">{"n":1}</script>
 <!-- tail holes -->[{"id":"hole-a","name":"Tiny","props":"{\\"q\\":\\"x\\"}","when":"load","hydrate":null,"ttl":0,"count":1}]
 <!-- tail islands -->[{"fp":"<fp1>","entry":"/islands/tiny.js","name":"Tiny","module_url":"/islands/tiny.js.hashed.js","wake":"load","props_bytes":7,"canonical_bytes":7,"canonical":"{\\"n\\":1}","json":true,"culprit":null,"refs":0,"ref_keys":[],"hints":["/islands/tiny.js.hashed.js","/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"interactivity":null,"count":1}]
@@ -242,7 +242,7 @@ exports[`dev > hole whose fallback holds an island, in Kit page pass 1`] = `
 
 exports[`dev > hole with a fallback 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp1>"><!--[0--><p>wait</p><!----><!----><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region style="display:contents" entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp1>"><!--[0--><p>wait</p><!----><!----><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->/__ogygia__?id=hole-a&p=%7B%22q%22%3A%22x%22%7D&ttl=0&w=false
 <!-- page records -->[{"seed":false,"remotes":[],"entry":""}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"","mode":"server","propsBytes":0}]
@@ -251,7 +251,7 @@ exports[`dev > hole with a fallback 1`] = `
 
 exports[`dev > hole, defer idle, wakes visible 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/hole.js~dep-a.js","/islands/hole.js~dep-b.js"],"e":{"/islands/hole.js":[0,1]}}</script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region entry="/islands/hole.js" render="defer" when="idle" wake="visible" margin="10px" hydrate-margin="50px" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=true" data-og-hole="<fp1>" src="/islands/hole.js.hashed.js"><!--[-1--><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props data-og-format="json">{"q":"x"}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region style="display:contents" entry="/islands/hole.js" render="defer" when="idle" wake="visible" margin="10px" hydrate-margin="50px" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=true" data-og-hole="<fp1>" src="/islands/hole.js.hashed.js"><!--[-1--><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props data-og-format="json">{"q":"x"}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/hole.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"","mode":"server","entry":"/islands/hole.js","propsBytes":9}]
@@ -260,7 +260,7 @@ exports[`dev > hole, defer idle, wakes visible 1`] = `
 
 exports[`dev > hole, defer load 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp1>"><!--[-1--><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region style="display:contents" entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp1>"><!--[-1--><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->/__ogygia__?id=hole-a&p=%7B%22q%22%3A%22x%22%7D&ttl=0&w=false
 <!-- page records -->[{"seed":false,"remotes":[],"entry":""}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"","mode":"server","propsBytes":0}]
@@ -269,7 +269,7 @@ exports[`dev > hole, defer load 1`] = `
 
 exports[`dev > hole, defer visible 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region entry="" render="defer" when="visible" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp1>"><!--[-1--><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region style="display:contents" entry="" render="defer" when="visible" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp1>"><!--[-1--><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":false,"remotes":[],"entry":""}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"","mode":"server","propsBytes":0}]
@@ -278,7 +278,7 @@ exports[`dev > hole, defer visible 1`] = `
 
 exports[`dev > hole, stitched and prefetched 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region entry="" render="defer" stitch="edge" prefetch="idle" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=60&amp;w=false" data-og-hole="<fp1>"><!--[-1--><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region style="display:contents" entry="" render="defer" stitch="edge" prefetch="idle" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=60&amp;w=false" data-og-hole="<fp1>"><!--[-1--><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->/__ogygia__?id=hole-a&p=%7B%22q%22%3A%22x%22%7D&ttl=60&w=false
 <!-- page records -->[{"seed":false,"remotes":[],"entry":""}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"","mode":"server","propsBytes":0}]
@@ -287,7 +287,7 @@ exports[`dev > hole, stitched and prefetched 1`] = `
 
 exports[`dev > hole, twice in one request 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!----><!--<id1>--><!--<id3>--><!----><!---->
-<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp1>"><!--[-1--><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--[1--><!--[-1--><ogygia-region entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp1>"><!--[-1--><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region style="display:contents" entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp1>"><!--[-1--><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--[1--><!--[-1--><ogygia-region style="display:contents" entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp1>"><!--[-1--><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->/__ogygia__?id=hole-a&p=%7B%22q%22%3A%22x%22%7D&ttl=0&w=false
 <!-- page records -->[{"seed":false,"remotes":[],"entry":""},{"seed":false,"remotes":[],"entry":""}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"","mode":"server","propsBytes":0},{"domain":"server","name":"server.region.rendered","fp":"","mode":"server","propsBytes":0}]
@@ -296,7 +296,7 @@ exports[`dev > hole, twice in one request 1`] = `
 
 exports[`dev > island in Kit page pass 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!----><!--<id1>--><!--<id3>--><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="idle" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="idle" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- tail --><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><script type="application/ogygia-props" data-ogygia-props="<fp1>" id="og-props-<fp1>" data-og-format="json">{"n":1}</script>
 <!-- tail holes -->[]
 <!-- tail islands -->[{"fp":"<fp1>","entry":"/islands/tiny.js","name":"Tiny","module_url":"/islands/tiny.js.hashed.js","wake":"load","props_bytes":7,"canonical_bytes":7,"canonical":"{\\"n\\":1}","json":true,"culprit":null,"refs":0,"ref_keys":[],"hints":["/islands/tiny.js.hashed.js","/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"interactivity":null,"count":2}]
@@ -320,7 +320,7 @@ exports[`dev > island in Kit page pass, csr=true 1`] = `
 
 exports[`dev > island in a live snippet 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><link rel="stylesheet" href="/islands/host.js~sheet.css" data-ogygia-region-css><meta name="ogygia-kit-island" content="/islands/host.js"><!----><!----><!--<id1>--><!--<id3>--><link rel="stylesheet" href="/holes/hole-in-island.css" data-ogygia-region-css><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[0--><!--[0--><!--[--><div data-host=""><!--[1--><!--[0--><ogygia-region entry="hole-in-island" wake="none" remount="cache" data-og-lake="<fp1>"><b data-tiny="">tiny</b><!----></ogygia-region><!--]--><!--]--><!----></div><!--]--><!--]--><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[0--><!--[0--><!--[--><div data-host=""><!--[1--><!--[0--><ogygia-region style="display:contents" entry="hole-in-island" wake="none" remount="cache" data-og-lake="<fp1>"><b data-tiny="">tiny</b><!----></ogygia-region><!--]--><!--]--><!----></div><!--]--><!--]--><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":false,"remotes":[],"entry":""},{"seed":false,"remotes":[],"entry":""}]
 <!-- devtools -->[]
@@ -374,7 +374,7 @@ exports[`dev > island on a csr=true page 1`] = `
 
 exports[`dev > island on a csr=true page in a root ogygia started 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":7}]
@@ -383,7 +383,7 @@ exports[`dev > island on a csr=true page in a root ogygia started 1`] = `
 
 exports[`dev > island on a csr=true page inside a lake 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":7}]
@@ -410,7 +410,7 @@ exports[`dev > island on a csr=true page, rendering a snippet prop 1`] = `
 
 exports[`dev > island reading the request, in Kit page pass 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><p>ada|/plain</p><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><p>ada|/plain</p><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- tail --><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><script type="application/ogygia-props" data-ogygia-props="<fp1>" id="og-props-<fp1>" data-og-format="json">{"n":1}</script>
 <!-- tail holes -->[]
 <!-- tail islands -->[{"fp":"<fp1>","entry":"/islands/tiny.js","name":"EventProbe","module_url":"/islands/tiny.js.hashed.js","wake":"load","props_bytes":7,"canonical_bytes":7,"canonical":"{\\"n\\":1}","json":true,"culprit":null,"refs":0,"ref_keys":[],"hints":["/islands/tiny.js.hashed.js","/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"interactivity":null,"count":1}]
@@ -422,7 +422,7 @@ exports[`dev > island reading the request, in Kit page pass 1`] = `
 
 exports[`dev > island rendering a snippet prop 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><span data-snippet-prop=""><ogygia-snippet data-og-static style="display:contents"><u>s</u></ogygia-snippet><!----></span><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>">[{"s":1},["OgygiaRef",2],{"k":3,"i":4,"d":5},"snippet","s<snip1>",{"m":6,"h":7},"static","\\u003Cu>s\\u003C/u>"]</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><span data-snippet-prop=""><ogygia-snippet data-og-static style="display:contents"><u>s</u></ogygia-snippet><!----></span><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>">[{"s":1},["OgygiaRef",2],{"k":3,"i":4,"d":5},"snippet","s<snip1>",{"m":6,"h":7},"static","\\u003Cu>s\\u003C/u>"]</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":119}]
@@ -431,7 +431,7 @@ exports[`dev > island rendering a snippet prop 1`] = `
 
 exports[`dev > island the browser already has, on a navigation that names it 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[1--><ogygia-region entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" data-og-skipped="" src="/islands/tiny.js.hashed.js"></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" data-og-skipped="" src="/islands/tiny.js.hashed.js"></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":7},{"domain":"server","name":"server.delta.skip","fp":"<fp1>"}]
@@ -440,7 +440,7 @@ exports[`dev > island the browser already has, on a navigation that names it 1`]
 
 exports[`dev > island whose children hold an island 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!----><!--<id1>--><!--<id3>--><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><section data-wrap=""><ogygia-slot data-og-slot="og<id4>-1" style="display:contents"><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="idle" data-og-fp="<fp2>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id5>--><script type="application/ogygia-props" data-ogygia-props="<fp2>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!----></ogygia-slot><!----></section><!--]--></ogygia-region><!--<id6>--><script type="application/ogygia-props" data-ogygia-props="<fp1>">[{"n":1,"children":2},1,["OgygiaRef",3],{"k":4,"i":5,"d":6},"snippet","slot:og<id4>-1",{"m":7,"id":8},"slot","ogsrnm90-1"]</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><section data-wrap=""><ogygia-slot data-og-slot="og<id4>-1" style="display:contents"><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="idle" data-og-fp="<fp2>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id5>--><script type="application/ogygia-props" data-ogygia-props="<fp2>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!----></ogygia-slot><!----></section><!--]--></ogygia-region><!--<id6>--><script type="application/ogygia-props" data-ogygia-props="<fp1>">[{"n":1,"children":2},1,["OgygiaRef",3],{"k":4,"i":5,"d":6},"snippet","slot:og<id4>-1",{"m":7,"id":8},"slot","ogsrnm90-1"]</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"},{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":123},{"domain":"server","name":"server.region.rendered","fp":"<fp2>","mode":"island","entry":"/islands/tiny.js","propsBytes":7}]
@@ -458,7 +458,7 @@ exports[`dev > island whose wrapper loads late 1`] = `
 
 exports[`dev > island with a hole, in the page 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/host.js~dep-a.js","/islands/host.js~dep-b.js"],"e":{"/islands/host.js":[0,1]}}</script><link rel="stylesheet" href="/islands/host.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!----><!--<id1>--><!--<id3>--><link rel="stylesheet" href="/holes/hole-in-island.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/host.js" wake="load" data-og-fp="<fp1>" src="/islands/host.js.hashed.js"><!--[--><div data-host=""><!--[1--><!--[0--><ogygia-region entry="hole-in-island" wake="none" remount="cache" data-og-lake="<fp2>"><b data-tiny="">tiny</b><!----></ogygia-region><!--]--><!--]--><!----></div><!--]--></ogygia-region><!--<id4>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/host.js" wake="load" data-og-fp="<fp1>" src="/islands/host.js.hashed.js"><!--[--><div data-host=""><!--[1--><!--[0--><ogygia-region style="display:contents" entry="hole-in-island" wake="none" remount="cache" data-og-lake="<fp2>"><b data-tiny="">tiny</b><!----></ogygia-region><!--]--><!--]--><!----></div><!--]--></ogygia-region><!--<id4>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/host.js"},{"seed":false,"remotes":[],"entry":""}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/host.js","propsBytes":2}]
@@ -467,7 +467,7 @@ exports[`dev > island with a hole, in the page 1`] = `
 
 exports[`dev > island with a live snippet prop 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js","/_app/ogygia/og-region.abc123.js.hashed.js","/_app/ogygia/og-region.abc123.js~dep-a.js","/_app/ogygia/og-region.abc123.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1,2,3,4]},"s":{"/_app/ogygia/og-region.abc123.js":"/_app/ogygia/og-region.abc123.js.hashed.js"}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>">[{"s":1},["OgygiaRef",2],{"k":3,"i":4,"d":5},"snippet","l<snip1>",{"m":6,"e":7,"p":8},"live","/_app/ogygia/og-region.abc123.js",{"k":9},1]</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>">[{"s":1},["OgygiaRef",2],{"k":3,"i":4,"d":5},"snippet","l<snip1>",{"m":6,"e":7,"p":8},"live","/_app/ogygia/og-region.abc123.js",{"k":9},1]</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":147}]
@@ -476,7 +476,7 @@ exports[`dev > island with a live snippet prop 1`] = `
 
 exports[`dev > island with a live snippet prop, in Kit page pass 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- tail --><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js","/_app/ogygia/og-region.abc123.js.hashed.js","/_app/ogygia/og-region.abc123.js~dep-a.js","/_app/ogygia/og-region.abc123.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1,2,3,4]},"s":{"/_app/ogygia/og-region.abc123.js":"/_app/ogygia/og-region.abc123.js.hashed.js"}}</script><script type="application/ogygia-props" data-ogygia-props="<fp1>" id="og-props-<fp1>">[{"s":1},["OgygiaRef",2],{"k":3,"i":4,"d":5},"snippet","l<snip1>",{"m":6,"e":7,"p":8},"live","/_app/ogygia/og-region.abc123.js",{"k":9},1]</script>
 <!-- tail holes -->[]
 <!-- tail islands -->[{"fp":"<fp1>","entry":"/islands/tiny.js","name":"Tiny","module_url":"/islands/tiny.js.hashed.js","wake":"load","props_bytes":147,"canonical_bytes":147,"canonical":"[{\\"s\\":1},[\\"OgygiaRef\\",2],{\\"k\\":3,\\"i\\":4,\\"d\\":5},\\"snippet\\",\\"l<fp2>\\",{\\"m\\":6,\\"e\\":7,\\"p\\":8},\\"live\\",\\"/_app/ogygia/og-region.abc123.js\\",{\\"k\\":9},1]","json":false,"culprit":"s (function)","refs":0,"ref_keys":[],"hints":["/islands/tiny.js.hashed.js","/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js","/_app/ogygia/og-region.abc123.js.hashed.js","/_app/ogygia/og-region.abc123.js~dep-a.js","/_app/ogygia/og-region.abc123.js~dep-b.js"],"interactivity":null,"count":1}]
@@ -488,7 +488,7 @@ exports[`dev > island with a live snippet prop, in Kit page pass 1`] = `
 
 exports[`dev > island with a snippet prop 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>">[{"s":1},["OgygiaRef",2],{"k":3,"i":4,"d":5},"snippet","s<snip1>",{"m":6,"h":7},"static","\\u003Cu>s\\u003C/u>"]</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>">[{"s":1},["OgygiaRef",2],{"k":3,"i":4,"d":5},"snippet","s<snip1>",{"m":6,"h":7},"static","\\u003Cu>s\\u003C/u>"]</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":119}]
@@ -497,7 +497,7 @@ exports[`dev > island with a snippet prop 1`] = `
 
 exports[`dev > island with children 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>">[{"n":1,"children":2},1,["OgygiaRef",3],{"k":4,"i":5,"d":6},"snippet","slot:og<id4>-1",{"m":7,"id":8},"slot","ogsrnm90-1"]</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>">[{"n":1,"children":2},1,["OgygiaRef",3],{"k":4,"i":5,"d":6},"snippet","slot:og<id4>-1",{"m":7,"id":8},"slot","ogsrnm90-1"]</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":123}]
@@ -506,7 +506,7 @@ exports[`dev > island with children 1`] = `
 
 exports[`dev > island with children that render 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><section data-wrap=""><ogygia-slot data-og-slot="og<id3>-1" style="display:contents"><i>kid</i><!----></ogygia-slot><!----></section><!--]--></ogygia-region><!--<id4>--><script type="application/ogygia-props" data-ogygia-props="<fp1>">[{"n":1,"children":2},1,["OgygiaRef",3],{"k":4,"i":5,"d":6},"snippet","slot:og<id3>-1",{"m":7,"id":8},"slot","ogsrnm90-1"]</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><section data-wrap=""><ogygia-slot data-og-slot="og<id3>-1" style="display:contents"><i>kid</i><!----></ogygia-slot><!----></section><!--]--></ogygia-region><!--<id4>--><script type="application/ogygia-props" data-ogygia-props="<fp1>">[{"n":1,"children":2},1,["OgygiaRef",3],{"k":4,"i":5,"d":6},"snippet","slot:og<id3>-1",{"m":7,"id":8},"slot","ogsrnm90-1"]</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":123}]
@@ -515,7 +515,7 @@ exports[`dev > island with children that render 1`] = `
 
 exports[`dev > island with children the browser already has 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><section data-wrap=""><ogygia-slot data-og-slot="og<id3>-1" style="display:contents"><i>kid</i><!----></ogygia-slot><!----></section><!--]--></ogygia-region><!--<id4>--><script type="application/ogygia-props" data-ogygia-props="<fp1>">[{"n":1,"children":2},1,["OgygiaRef",3],{"k":4,"i":5,"d":6},"snippet","slot:og<id3>-1",{"m":7,"id":8},"slot","ogsrnm90-1"]</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><section data-wrap=""><ogygia-slot data-og-slot="og<id3>-1" style="display:contents"><i>kid</i><!----></ogygia-slot><!----></section><!--]--></ogygia-region><!--<id4>--><script type="application/ogygia-props" data-ogygia-props="<fp1>">[{"n":1,"children":2},1,["OgygiaRef",3],{"k":4,"i":5,"d":6},"snippet","slot:og<id3>-1",{"m":7,"id":8},"slot","ogsrnm90-1"]</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":123}]
@@ -524,7 +524,7 @@ exports[`dev > island with children the browser already has 1`] = `
 
 exports[`dev > island with children, in a hole answer 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>">[{"n":1,"children":2},1,["OgygiaRef",3],{"k":4,"i":5,"d":6},"snippet","slot:ogabcdef-<id4>-1",{"m":7,"id":8},"slot","ogabcdef-srnm90-1"]</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>">[{"n":1,"children":2},1,["OgygiaRef",3],{"k":4,"i":5,"d":6},"snippet","slot:ogabcdef-<id4>-1",{"m":7,"id":8},"slot","ogabcdef-srnm90-1"]</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":137}]
@@ -533,7 +533,7 @@ exports[`dev > island with children, in a hole answer 1`] = `
 
 exports[`dev > island with no location 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/no-location/x.js" wake="load" data-og-fp="<fp1>"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/no-location/x.js" wake="load" data-og-fp="<fp1>"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/no-location/x.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/no-location/x.js","propsBytes":7}]
@@ -542,7 +542,7 @@ exports[`dev > island with no location 1`] = `
 
 exports[`dev > island, kept across navigations 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="load" data-ogygia-keep="nav" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-ogygia-keep="nav" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":7}]
@@ -551,7 +551,7 @@ exports[`dev > island, kept across navigations 1`] = `
 
 exports[`dev > island, twice in one request 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!----><!--<id1>--><!--<id3>--><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id4>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id4>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id4>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id4>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"},{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":7},{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":7}]
@@ -560,7 +560,7 @@ exports[`dev > island, twice in one request 1`] = `
 
 exports[`dev > island, wake idle 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="idle" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="idle" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":7}]
@@ -569,7 +569,7 @@ exports[`dev > island, wake idle 1`] = `
 
 exports[`dev > island, wake load 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":7}]
@@ -578,7 +578,7 @@ exports[`dev > island, wake load 1`] = `
 
 exports[`dev > island, wake on a media query 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="(min-width: 600px)" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="(min-width: 600px)" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":7}]
@@ -587,7 +587,7 @@ exports[`dev > island, wake on a media query 1`] = `
 
 exports[`dev > island, wake on interaction 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="interaction" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="interaction" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":7}]
@@ -596,7 +596,7 @@ exports[`dev > island, wake on interaction 1`] = `
 
 exports[`dev > island, wake visible 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="visible" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="visible" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":7}]
@@ -605,7 +605,7 @@ exports[`dev > island, wake visible 1`] = `
 
 exports[`dev > island, wake visible with a margin 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="visible" margin="200px" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="visible" margin="200px" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":7}]
@@ -614,7 +614,7 @@ exports[`dev > island, wake visible with a margin 1`] = `
 
 exports[`dev > lake in an island, cache 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><!----><!---->
-<!-- body --><!--[--><!--[--><!--[2--><!--[0--><ogygia-region entry="lake-a" wake="none" remount="cache" data-og-lake="<fp1>"><p>lake</p><!----></ogygia-region><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[2--><!--[0--><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="cache" data-og-lake="<fp1>"><p>lake</p><!----></ogygia-region><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":false,"remotes":[],"entry":""}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"","mode":"lake","entry":"lake-a"}]
@@ -623,7 +623,7 @@ exports[`dev > lake in an island, cache 1`] = `
 
 exports[`dev > lake in an island, swr 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><!----><!---->
-<!-- body --><!--[--><!--[--><!--[2--><!--[0--><ogygia-region entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="idle" max-age="30" on-expire="fetch" margin="5px" endpoint="/__ogygia__?lake=lake-a&amp;p=%7B%22l%22%3A1%7D"><p>lake</p><!----></ogygia-region><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[2--><!--[0--><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="idle" max-age="30" on-expire="fetch" margin="5px" endpoint="/__ogygia__?lake=lake-a&amp;p=%7B%22l%22%3A1%7D"><p>lake</p><!----></ogygia-region><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":false,"remotes":[],"entry":""}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"","mode":"lake","entry":"lake-a"}]
@@ -641,7 +641,7 @@ exports[`dev > lake in the shell 1`] = `
 
 exports[`dev > lake on a csr=true page 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><!----><!---->
-<!-- body --><!--[--><!--[--><!--[2--><!--[0--><ogygia-region entry="lake-a" wake="none" remount="cache" data-og-lake="<fp1>"><p>lake</p><!----></ogygia-region><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[2--><!--[0--><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="cache" data-og-lake="<fp1>"><p>lake</p><!----></ogygia-region><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":false,"remotes":[],"entry":""}]
 <!-- devtools -->[]
@@ -659,7 +659,7 @@ exports[`dev > nothing held 1`] = `
 
 exports[`production > cached island the browser already has 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":7}]
@@ -668,7 +668,7 @@ exports[`production > cached island the browser already has 1`] = `
 
 exports[`production > held baked value 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[5--><!--[0--><ogygia-region live data-og-baked><b>baked</b></ogygia-region><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[5--><!--[0--><ogygia-region style="display:contents" live data-og-baked><b>baked</b></ogygia-region><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":false,"remotes":[],"entry":""}]
 <!-- devtools -->[]
@@ -677,7 +677,7 @@ exports[`production > held baked value 1`] = `
 
 exports[`production > held deferred value 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[6--><!----><ogygia-region entry="" render="defer" when="load" endpoint="/__ogygia__?id=held-a"><!--[0--><p>wait</p><!----><!--]--></ogygia-region><!--<id3>--><!----><!----><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[6--><!----><ogygia-region style="display:contents" entry="" render="defer" when="load" endpoint="/__ogygia__?id=held-a"><!--[0--><p>wait</p><!----><!--]--></ogygia-region><!--<id3>--><!----><!----><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":false,"remotes":[],"entry":""}]
 <!-- devtools -->[]
@@ -686,7 +686,7 @@ exports[`production > held deferred value 1`] = `
 
 exports[`production > held deferred value that wakes 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[6--><!----><ogygia-region entry="/islands/held.js" render="defer" when="load" wake="load" hydrate-margin="3px" endpoint="/__ogygia__?id=held-a" src="/islands/held.js.hashed.js"><!--[-1--><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props>[{"h":1},1]</script><!----><!----><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[6--><!----><ogygia-region style="display:contents" entry="/islands/held.js" render="defer" when="load" wake="load" hydrate-margin="3px" endpoint="/__ogygia__?id=held-a" src="/islands/held.js.hashed.js"><!--[-1--><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props>[{"h":1},1]</script><!----><!----><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/held.js"}]
 <!-- devtools -->[]
@@ -713,7 +713,7 @@ exports[`production > held inline value 1`] = `
 
 exports[`production > held interactive dual 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/dual.js~dep-a.js","/islands/dual.js~dep-b.js"],"e":{"/islands/dual.js":[0,1]}}</script><link rel="stylesheet" href="/islands/dual.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/dual.js" wake="idle" margin="9px" data-og-fp="<fp1>" src="/islands/dual.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"d":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/dual.js" wake="idle" margin="9px" data-og-fp="<fp1>" src="/islands/dual.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"d":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/dual.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/dual.js","propsBytes":7}]
@@ -731,7 +731,7 @@ exports[`production > held interactive dual on a csr=true page 1`] = `
 
 exports[`production > held live value 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[5--><!--[-1--><ogygia-region live=""><!--[0--><p>wait</p><!----><!--]--></ogygia-region><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[5--><!--[-1--><ogygia-region style="display:contents" live=""><!--[0--><p>wait</p><!----><!--]--></ogygia-region><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":false,"remotes":[],"entry":""}]
 <!-- devtools -->[]
@@ -740,7 +740,7 @@ exports[`production > held live value 1`] = `
 
 exports[`production > held live value, children as the placeholder 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[5--><!--[-1--><ogygia-region live=""><!--[1--><p>kid</p><!----><!--]--></ogygia-region><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[5--><!--[-1--><ogygia-region style="display:contents" live=""><!--[1--><p>kid</p><!----><!--]--></ogygia-region><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":false,"remotes":[],"entry":""}]
 <!-- devtools -->[]
@@ -758,7 +758,7 @@ exports[`production > held promise 1`] = `
 
 exports[`production > held promise of an awaitable dual is a value 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/dual.js~dep-a.js","/islands/dual.js~dep-b.js"],"e":{"/islands/dual.js":[0,1]}}</script><link rel="stylesheet" href="/islands/dual.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/dual.js" wake="load" data-og-fp="<fp1>" src="/islands/dual.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"d":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/dual.js" wake="load" data-og-fp="<fp1>" src="/islands/dual.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"d":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/dual.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/dual.js","propsBytes":7}]
@@ -794,7 +794,7 @@ exports[`production > held static dual 1`] = `
 
 exports[`production > hole in Kit page pass 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!----><!--<id1>--><!--<id3>--><!----><!---->
-<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp1>"><!--[-1--><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--[1--><!--[-1--><ogygia-region entry="/islands/hole.js" render="defer" when="idle" wake="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=30&amp;w=true" data-og-hole="<fp1>" src="/islands/hole.js.hashed.js"><!--[-1--><!--]--></ogygia-region><!--<id4>--><script type="application/ogygia-props" data-ogygia-props data-og-format="json">{"q":"x"}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region style="display:contents" entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp1>"><!--[-1--><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--[1--><!--[-1--><ogygia-region style="display:contents" entry="/islands/hole.js" render="defer" when="idle" wake="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=30&amp;w=true" data-og-hole="<fp1>" src="/islands/hole.js.hashed.js"><!--[-1--><!--]--></ogygia-region><!--<id4>--><script type="application/ogygia-props" data-ogygia-props data-og-format="json">{"q":"x"}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- tail --><script type="application/json" data-ogygia-graph>{"h":["/islands/hole.js~dep-a.js","/islands/hole.js~dep-b.js"],"e":{"/islands/hole.js":[0,1]}}</script>
 <!-- tail holes -->[{"id":"hole-a","name":"Tiny","props":"{\\"q\\":\\"x\\"}","when":"load","hydrate":null,"ttl":0,"count":1},{"id":"hole-a","name":"Tiny","props":"{\\"q\\":\\"x\\"}","when":"idle","hydrate":"load","ttl":30,"count":1}]
 <!-- tail islands -->[]
@@ -806,7 +806,7 @@ exports[`production > hole in Kit page pass 1`] = `
 
 exports[`production > hole in Kit page pass, csr=false, wakes 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region entry="/islands/hole.js" render="defer" when="load" wake="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=true" data-og-hole="<fp1>" src="/islands/hole.js.hashed.js"><!--[-1--><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props data-og-format="json">{"q":"x"}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region style="display:contents" entry="/islands/hole.js" render="defer" when="load" wake="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=true" data-og-hole="<fp1>" src="/islands/hole.js.hashed.js"><!--[-1--><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props data-og-format="json">{"q":"x"}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- tail --><script type="application/json" data-ogygia-graph>{"h":["/islands/hole.js~dep-a.js","/islands/hole.js~dep-b.js"],"e":{"/islands/hole.js":[0,1]}}</script>
 <!-- tail holes -->[{"id":"hole-a","name":"Tiny","props":"{\\"q\\":\\"x\\"}","when":"load","hydrate":"load","ttl":0,"count":1}]
 <!-- tail islands -->[]
@@ -818,7 +818,7 @@ exports[`production > hole in Kit page pass, csr=false, wakes 1`] = `
 
 exports[`production > hole in Kit page pass, csr=true 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[1--><!--[1--><ogygia-region entry="/islands/hole.js" render="defer" when="load" wake="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=true" data-og-hole="<fp1>" src="/islands/hole.js.hashed.js"></ogygia-region><!----><!--<id3>--><script type="application/ogygia-props" data-ogygia-props data-og-format="json">{"q":"x"}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[1--><!--[1--><ogygia-region style="display:contents" entry="/islands/hole.js" render="defer" when="load" wake="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=true" data-og-hole="<fp1>" src="/islands/hole.js.hashed.js"></ogygia-region><!----><!--<id3>--><script type="application/ogygia-props" data-ogygia-props data-og-format="json">{"q":"x"}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- tail --><script type="application/json" data-ogygia-graph>{"h":["/islands/hole.js~dep-a.js","/islands/hole.js~dep-b.js"],"e":{"/islands/hole.js":[0,1]}}</script><script type="application/ogygia-holes" data-ogygia-holes>{"<fp1>":{"endpoint":"/__ogygia__?id=hole-a&p=%7B%22q%22%3A%22x%22%7D&ttl=0&w=true","sidecar":"\\u003Cscript type=\\"application/ogygia-props\\" data-ogygia-props data-og-format=\\"json\\">{\\"q\\":\\"x\\"}\\u003C/script>"}}</script>
 <!-- tail holes -->[{"id":"hole-a","name":"Tiny","props":"{\\"q\\":\\"x\\"}","when":"load","hydrate":"load","ttl":0,"count":1}]
 <!-- tail islands -->[]
@@ -830,7 +830,7 @@ exports[`production > hole in Kit page pass, csr=true 1`] = `
 
 exports[`production > hole in a live snippet 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[1--><!--[1--><ogygia-region entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp1>"><p>wait</p><!----></ogygia-region><!----><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[1--><!--[1--><ogygia-region style="display:contents" entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp1>"><p>wait</p><!----></ogygia-region><!----><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->/__ogygia__?id=hole-a&p=%7B%22q%22%3A%22x%22%7D&ttl=0&w=false
 <!-- page records -->[{"seed":false,"remotes":[],"entry":""}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"","mode":"server","propsBytes":0}]
@@ -839,7 +839,7 @@ exports[`production > hole in a live snippet 1`] = `
 
 exports[`production > hole in a live snippet, in Kit page pass 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[1--><!--[1--><ogygia-region entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp1>"></ogygia-region><!----><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[1--><!--[1--><ogygia-region style="display:contents" entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp1>"></ogygia-region><!----><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- tail --><script type="application/ogygia-holes" data-ogygia-holes>{"<fp1>":{"endpoint":"/__ogygia__?id=hole-a&p=%7B%22q%22%3A%22x%22%7D&ttl=0&w=false","sidecar":""}}</script>
 <!-- tail holes -->[{"id":"hole-a","name":"Tiny","props":"{\\"q\\":\\"x\\"}","when":"load","hydrate":null,"ttl":0,"count":1}]
 <!-- tail islands -->[]
@@ -851,7 +851,7 @@ exports[`production > hole in a live snippet, in Kit page pass 1`] = `
 
 exports[`production > hole in a prerender 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp1>"><!--[-1--><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region style="display:contents" entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp1>"><!--[-1--><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":false,"remotes":[],"entry":""}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"","mode":"server","propsBytes":0}]
@@ -860,7 +860,7 @@ exports[`production > hole in a prerender 1`] = `
 
 exports[`production > hole nested in an island 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><link rel="stylesheet" href="/holes/hole-a.css" data-ogygia-region-css><!----><!---->
-<!-- body --><!--[--><!--[--><!--[1--><!--[0--><ogygia-region entry="hole-a" wake="none" remount="cache" data-og-lake="<fp1>"><b data-tiny="">tiny</b><!----></ogygia-region><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[1--><!--[0--><ogygia-region style="display:contents" entry="hole-a" wake="none" remount="cache" data-og-lake="<fp1>"><b data-tiny="">tiny</b><!----></ogygia-region><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":false,"remotes":[],"entry":""}]
 <!-- devtools -->[]
@@ -869,7 +869,7 @@ exports[`production > hole nested in an island 1`] = `
 
 exports[`production > hole on a csr=true page 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/hole.js~dep-a.js","/islands/hole.js~dep-b.js"],"e":{"/islands/hole.js":[0,1]}}</script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[1--><!--[1--><ogygia-region entry="/islands/hole.js" render="defer" when="load" wake="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=true" data-og-hole="<fp1>" src="/islands/hole.js.hashed.js"></ogygia-region><!----><!--<id3>--><script type="application/ogygia-props" data-ogygia-props data-og-format="json">{"q":"x"}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[1--><!--[1--><ogygia-region style="display:contents" entry="/islands/hole.js" render="defer" when="load" wake="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=true" data-og-hole="<fp1>" src="/islands/hole.js.hashed.js"></ogygia-region><!----><!--<id3>--><script type="application/ogygia-props" data-ogygia-props data-og-format="json">{"q":"x"}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->/__ogygia__?id=hole-a&p=%7B%22q%22%3A%22x%22%7D&ttl=0&w=true
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/hole.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"","mode":"server","entry":"/islands/hole.js","propsBytes":9}]
@@ -878,7 +878,7 @@ exports[`production > hole on a csr=true page 1`] = `
 
 exports[`production > hole rendered for a page 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false&amp;pv=hole-a" data-og-hole="<fp1>"><!--[-1--><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region style="display:contents" entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false&amp;pv=hole-a" data-og-hole="<fp1>"><!--[-1--><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->/__ogygia__?id=hole-a&p=%7B%22q%22%3A%22x%22%7D&ttl=0&w=false&pv=hole-a
 <!-- page records -->[{"seed":false,"remotes":[],"entry":""}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"","mode":"server","propsBytes":0}]
@@ -887,7 +887,7 @@ exports[`production > hole rendered for a page 1`] = `
 
 exports[`production > hole whose fallback holds an island, in Kit page pass 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!----><!--<id1>--><!--<id3>--><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp2>"><!--[0--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id4>--><!----><!--]--><!--]--><!----><!----><!--]--></ogygia-region><!--<id4>--><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region style="display:contents" entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp2>"><!--[0--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id4>--><!----><!--]--><!--]--><!----><!----><!--]--></ogygia-region><!--<id4>--><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- tail --><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><script type="application/ogygia-props" data-ogygia-props="<fp1>" id="og-props-<fp1>" data-og-format="json">{"n":1}</script>
 <!-- tail holes -->[{"id":"hole-a","name":"Tiny","props":"{\\"q\\":\\"x\\"}","when":"load","hydrate":null,"ttl":0,"count":1}]
 <!-- tail islands -->[{"fp":"<fp1>","entry":"/islands/tiny.js","name":"Tiny","module_url":"/islands/tiny.js.hashed.js","wake":"load","props_bytes":7,"canonical_bytes":7,"canonical":"{\\"n\\":1}","json":true,"culprit":null,"refs":0,"ref_keys":[],"hints":["/islands/tiny.js.hashed.js","/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"interactivity":null,"count":1}]
@@ -899,7 +899,7 @@ exports[`production > hole whose fallback holds an island, in Kit page pass 1`] 
 
 exports[`production > hole with a fallback 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp1>"><!--[0--><p>wait</p><!----><!----><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region style="display:contents" entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp1>"><!--[0--><p>wait</p><!----><!----><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->/__ogygia__?id=hole-a&p=%7B%22q%22%3A%22x%22%7D&ttl=0&w=false
 <!-- page records -->[{"seed":false,"remotes":[],"entry":""}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"","mode":"server","propsBytes":0}]
@@ -908,7 +908,7 @@ exports[`production > hole with a fallback 1`] = `
 
 exports[`production > hole, defer idle, wakes visible 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/hole.js~dep-a.js","/islands/hole.js~dep-b.js"],"e":{"/islands/hole.js":[0,1]}}</script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region entry="/islands/hole.js" render="defer" when="idle" wake="visible" margin="10px" hydrate-margin="50px" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=true" data-og-hole="<fp1>" src="/islands/hole.js.hashed.js"><!--[-1--><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props data-og-format="json">{"q":"x"}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region style="display:contents" entry="/islands/hole.js" render="defer" when="idle" wake="visible" margin="10px" hydrate-margin="50px" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=true" data-og-hole="<fp1>" src="/islands/hole.js.hashed.js"><!--[-1--><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props data-og-format="json">{"q":"x"}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/hole.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"","mode":"server","entry":"/islands/hole.js","propsBytes":9}]
@@ -917,7 +917,7 @@ exports[`production > hole, defer idle, wakes visible 1`] = `
 
 exports[`production > hole, defer load 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp1>"><!--[-1--><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region style="display:contents" entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp1>"><!--[-1--><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->/__ogygia__?id=hole-a&p=%7B%22q%22%3A%22x%22%7D&ttl=0&w=false
 <!-- page records -->[{"seed":false,"remotes":[],"entry":""}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"","mode":"server","propsBytes":0}]
@@ -926,7 +926,7 @@ exports[`production > hole, defer load 1`] = `
 
 exports[`production > hole, defer visible 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region entry="" render="defer" when="visible" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp1>"><!--[-1--><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region style="display:contents" entry="" render="defer" when="visible" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp1>"><!--[-1--><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":false,"remotes":[],"entry":""}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"","mode":"server","propsBytes":0}]
@@ -935,7 +935,7 @@ exports[`production > hole, defer visible 1`] = `
 
 exports[`production > hole, stitched and prefetched 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region entry="" render="defer" stitch="edge" prefetch="idle" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=60&amp;w=false" data-og-hole="<fp1>"><!--[-1--><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region style="display:contents" entry="" render="defer" stitch="edge" prefetch="idle" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=60&amp;w=false" data-og-hole="<fp1>"><!--[-1--><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->/__ogygia__?id=hole-a&p=%7B%22q%22%3A%22x%22%7D&ttl=60&w=false
 <!-- page records -->[{"seed":false,"remotes":[],"entry":""}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"","mode":"server","propsBytes":0}]
@@ -944,7 +944,7 @@ exports[`production > hole, stitched and prefetched 1`] = `
 
 exports[`production > hole, twice in one request 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!----><!--<id1>--><!--<id3>--><!----><!---->
-<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp1>"><!--[-1--><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--[1--><!--[-1--><ogygia-region entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp1>"><!--[-1--><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[1--><!--[-1--><ogygia-region style="display:contents" entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp1>"><!--[-1--><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--[1--><!--[-1--><ogygia-region style="display:contents" entry="" render="defer" when="load" endpoint="/__ogygia__?id=hole-a&amp;p=%7B%22q%22%3A%22x%22%7D&amp;ttl=0&amp;w=false" data-og-hole="<fp1>"><!--[-1--><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->/__ogygia__?id=hole-a&p=%7B%22q%22%3A%22x%22%7D&ttl=0&w=false
 <!-- page records -->[{"seed":false,"remotes":[],"entry":""},{"seed":false,"remotes":[],"entry":""}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"","mode":"server","propsBytes":0},{"domain":"server","name":"server.region.rendered","fp":"","mode":"server","propsBytes":0}]
@@ -953,7 +953,7 @@ exports[`production > hole, twice in one request 1`] = `
 
 exports[`production > island in Kit page pass 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!----><!--<id1>--><!--<id3>--><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="idle" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="idle" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- tail --><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><script type="application/ogygia-props" data-ogygia-props="<fp1>" id="og-props-<fp1>" data-og-format="json">{"n":1}</script>
 <!-- tail holes -->[]
 <!-- tail islands -->[{"fp":"<fp1>","entry":"/islands/tiny.js","name":"Tiny","module_url":"/islands/tiny.js.hashed.js","wake":"load","props_bytes":7,"canonical_bytes":7,"canonical":"{\\"n\\":1}","json":true,"culprit":null,"refs":0,"ref_keys":[],"hints":["/islands/tiny.js.hashed.js","/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"interactivity":null,"count":2}]
@@ -977,7 +977,7 @@ exports[`production > island in Kit page pass, csr=true 1`] = `
 
 exports[`production > island in a live snippet 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><link rel="stylesheet" href="/islands/host.js~sheet.css" data-ogygia-region-css><meta name="ogygia-kit-island" content="/islands/host.js"><!----><!----><!--<id1>--><!--<id3>--><link rel="stylesheet" href="/holes/hole-in-island.css" data-ogygia-region-css><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[0--><!--[0--><!--[--><div data-host=""><!--[1--><!--[0--><ogygia-region entry="hole-in-island" wake="none" remount="cache" data-og-lake="<fp1>"><b data-tiny="">tiny</b><!----></ogygia-region><!--]--><!--]--><!----></div><!--]--><!--]--><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[0--><!--[0--><!--[--><div data-host=""><!--[1--><!--[0--><ogygia-region style="display:contents" entry="hole-in-island" wake="none" remount="cache" data-og-lake="<fp1>"><b data-tiny="">tiny</b><!----></ogygia-region><!--]--><!--]--><!----></div><!--]--><!--]--><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":false,"remotes":[],"entry":""},{"seed":false,"remotes":[],"entry":""}]
 <!-- devtools -->[]
@@ -1031,7 +1031,7 @@ exports[`production > island on a csr=true page 1`] = `
 
 exports[`production > island on a csr=true page in a root ogygia started 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":7}]
@@ -1040,7 +1040,7 @@ exports[`production > island on a csr=true page in a root ogygia started 1`] = `
 
 exports[`production > island on a csr=true page inside a lake 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":7}]
@@ -1067,7 +1067,7 @@ exports[`production > island on a csr=true page, rendering a snippet prop 1`] = 
 
 exports[`production > island reading the request, in Kit page pass 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><p>ada|/plain</p><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><p>ada|/plain</p><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- tail --><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><script type="application/ogygia-props" data-ogygia-props="<fp1>" id="og-props-<fp1>" data-og-format="json">{"n":1}</script>
 <!-- tail holes -->[]
 <!-- tail islands -->[{"fp":"<fp1>","entry":"/islands/tiny.js","name":"EventProbe","module_url":"/islands/tiny.js.hashed.js","wake":"load","props_bytes":7,"canonical_bytes":7,"canonical":"{\\"n\\":1}","json":true,"culprit":null,"refs":0,"ref_keys":[],"hints":["/islands/tiny.js.hashed.js","/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"interactivity":null,"count":1}]
@@ -1079,7 +1079,7 @@ exports[`production > island reading the request, in Kit page pass 1`] = `
 
 exports[`production > island rendering a snippet prop 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><span data-snippet-prop=""><ogygia-snippet data-og-static style="display:contents"><u>s</u></ogygia-snippet><!----></span><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>">[{"s":1},["OgygiaRef",2],{"k":3,"i":4,"d":5},"snippet","s<snip1>",{"m":6,"h":7},"static","\\u003Cu>s\\u003C/u>"]</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><span data-snippet-prop=""><ogygia-snippet data-og-static style="display:contents"><u>s</u></ogygia-snippet><!----></span><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>">[{"s":1},["OgygiaRef",2],{"k":3,"i":4,"d":5},"snippet","s<snip1>",{"m":6,"h":7},"static","\\u003Cu>s\\u003C/u>"]</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":119}]
@@ -1088,7 +1088,7 @@ exports[`production > island rendering a snippet prop 1`] = `
 
 exports[`production > island the browser already has, on a navigation that names it 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[1--><ogygia-region entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" data-og-skipped="" src="/islands/tiny.js.hashed.js"></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" data-og-skipped="" src="/islands/tiny.js.hashed.js"></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":7},{"domain":"server","name":"server.delta.skip","fp":"<fp1>"}]
@@ -1097,7 +1097,7 @@ exports[`production > island the browser already has, on a navigation that names
 
 exports[`production > island whose children hold an island 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!----><!--<id1>--><!--<id3>--><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><section data-wrap=""><ogygia-slot data-og-slot="og<id4>-1" style="display:contents"><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="idle" data-og-fp="<fp2>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id5>--><script type="application/ogygia-props" data-ogygia-props="<fp2>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!----></ogygia-slot><!----></section><!--]--></ogygia-region><!--<id6>--><script type="application/ogygia-props" data-ogygia-props="<fp1>">[{"n":1,"children":2},1,["OgygiaRef",3],{"k":4,"i":5,"d":6},"snippet","slot:og<id4>-1",{"m":7,"id":8},"slot","ogsrnm90-1"]</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><section data-wrap=""><ogygia-slot data-og-slot="og<id4>-1" style="display:contents"><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="idle" data-og-fp="<fp2>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id5>--><script type="application/ogygia-props" data-ogygia-props="<fp2>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!----></ogygia-slot><!----></section><!--]--></ogygia-region><!--<id6>--><script type="application/ogygia-props" data-ogygia-props="<fp1>">[{"n":1,"children":2},1,["OgygiaRef",3],{"k":4,"i":5,"d":6},"snippet","slot:og<id4>-1",{"m":7,"id":8},"slot","ogsrnm90-1"]</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"},{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":123},{"domain":"server","name":"server.region.rendered","fp":"<fp2>","mode":"island","entry":"/islands/tiny.js","propsBytes":7}]
@@ -1115,7 +1115,7 @@ exports[`production > island whose wrapper loads late 1`] = `
 
 exports[`production > island with a hole, in the page 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/host.js~dep-a.js","/islands/host.js~dep-b.js"],"e":{"/islands/host.js":[0,1]}}</script><link rel="stylesheet" href="/islands/host.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!----><!--<id1>--><!--<id3>--><link rel="stylesheet" href="/holes/hole-in-island.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/host.js" wake="load" data-og-fp="<fp1>" src="/islands/host.js.hashed.js"><!--[--><div data-host=""><!--[1--><!--[0--><ogygia-region entry="hole-in-island" wake="none" remount="cache" data-og-lake="<fp2>"><b data-tiny="">tiny</b><!----></ogygia-region><!--]--><!--]--><!----></div><!--]--></ogygia-region><!--<id4>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/host.js" wake="load" data-og-fp="<fp1>" src="/islands/host.js.hashed.js"><!--[--><div data-host=""><!--[1--><!--[0--><ogygia-region style="display:contents" entry="hole-in-island" wake="none" remount="cache" data-og-lake="<fp2>"><b data-tiny="">tiny</b><!----></ogygia-region><!--]--><!--]--><!----></div><!--]--></ogygia-region><!--<id4>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/host.js"},{"seed":false,"remotes":[],"entry":""}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/host.js","propsBytes":2}]
@@ -1124,7 +1124,7 @@ exports[`production > island with a hole, in the page 1`] = `
 
 exports[`production > island with a live snippet prop 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js","/_app/ogygia/og-region.abc123.js.hashed.js","/_app/ogygia/og-region.abc123.js~dep-a.js","/_app/ogygia/og-region.abc123.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1,2,3,4]},"s":{"/_app/ogygia/og-region.abc123.js":"/_app/ogygia/og-region.abc123.js.hashed.js"}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>">[{"s":1},["OgygiaRef",2],{"k":3,"i":4,"d":5},"snippet","l<snip1>",{"m":6,"e":7,"p":8},"live","/_app/ogygia/og-region.abc123.js",{"k":9},1]</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>">[{"s":1},["OgygiaRef",2],{"k":3,"i":4,"d":5},"snippet","l<snip1>",{"m":6,"e":7,"p":8},"live","/_app/ogygia/og-region.abc123.js",{"k":9},1]</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":147}]
@@ -1133,7 +1133,7 @@ exports[`production > island with a live snippet prop 1`] = `
 
 exports[`production > island with a live snippet prop, in Kit page pass 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- tail --><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js","/_app/ogygia/og-region.abc123.js.hashed.js","/_app/ogygia/og-region.abc123.js~dep-a.js","/_app/ogygia/og-region.abc123.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1,2,3,4]},"s":{"/_app/ogygia/og-region.abc123.js":"/_app/ogygia/og-region.abc123.js.hashed.js"}}</script><script type="application/ogygia-props" data-ogygia-props="<fp1>" id="og-props-<fp1>">[{"s":1},["OgygiaRef",2],{"k":3,"i":4,"d":5},"snippet","l<snip1>",{"m":6,"e":7,"p":8},"live","/_app/ogygia/og-region.abc123.js",{"k":9},1]</script>
 <!-- tail holes -->[]
 <!-- tail islands -->[{"fp":"<fp1>","entry":"/islands/tiny.js","name":"Tiny","module_url":"/islands/tiny.js.hashed.js","wake":"load","props_bytes":147,"canonical_bytes":147,"canonical":"[{\\"s\\":1},[\\"OgygiaRef\\",2],{\\"k\\":3,\\"i\\":4,\\"d\\":5},\\"snippet\\",\\"l<fp2>\\",{\\"m\\":6,\\"e\\":7,\\"p\\":8},\\"live\\",\\"/_app/ogygia/og-region.abc123.js\\",{\\"k\\":9},1]","json":false,"culprit":"s (function)","refs":0,"ref_keys":[],"hints":["/islands/tiny.js.hashed.js","/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js","/_app/ogygia/og-region.abc123.js.hashed.js","/_app/ogygia/og-region.abc123.js~dep-a.js","/_app/ogygia/og-region.abc123.js~dep-b.js"],"interactivity":null,"count":1}]
@@ -1145,7 +1145,7 @@ exports[`production > island with a live snippet prop, in Kit page pass 1`] = `
 
 exports[`production > island with a snippet prop 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>">[{"s":1},["OgygiaRef",2],{"k":3,"i":4,"d":5},"snippet","s<snip1>",{"m":6,"h":7},"static","\\u003Cu>s\\u003C/u>"]</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>">[{"s":1},["OgygiaRef",2],{"k":3,"i":4,"d":5},"snippet","s<snip1>",{"m":6,"h":7},"static","\\u003Cu>s\\u003C/u>"]</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":119}]
@@ -1154,7 +1154,7 @@ exports[`production > island with a snippet prop 1`] = `
 
 exports[`production > island with children 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>">[{"n":1,"children":2},1,["OgygiaRef",3],{"k":4,"i":5,"d":6},"snippet","slot:og<id4>-1",{"m":7,"id":8},"slot","ogsrnm90-1"]</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>">[{"n":1,"children":2},1,["OgygiaRef",3],{"k":4,"i":5,"d":6},"snippet","slot:og<id4>-1",{"m":7,"id":8},"slot","ogsrnm90-1"]</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":123}]
@@ -1163,7 +1163,7 @@ exports[`production > island with children 1`] = `
 
 exports[`production > island with children that render 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><section data-wrap=""><ogygia-slot data-og-slot="og<id3>-1" style="display:contents"><i>kid</i><!----></ogygia-slot><!----></section><!--]--></ogygia-region><!--<id4>--><script type="application/ogygia-props" data-ogygia-props="<fp1>">[{"n":1,"children":2},1,["OgygiaRef",3],{"k":4,"i":5,"d":6},"snippet","slot:og<id3>-1",{"m":7,"id":8},"slot","ogsrnm90-1"]</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><section data-wrap=""><ogygia-slot data-og-slot="og<id3>-1" style="display:contents"><i>kid</i><!----></ogygia-slot><!----></section><!--]--></ogygia-region><!--<id4>--><script type="application/ogygia-props" data-ogygia-props="<fp1>">[{"n":1,"children":2},1,["OgygiaRef",3],{"k":4,"i":5,"d":6},"snippet","slot:og<id3>-1",{"m":7,"id":8},"slot","ogsrnm90-1"]</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":123}]
@@ -1172,7 +1172,7 @@ exports[`production > island with children that render 1`] = `
 
 exports[`production > island with children the browser already has 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><section data-wrap=""><ogygia-slot data-og-slot="og<id3>-1" style="display:contents"><i>kid</i><!----></ogygia-slot><!----></section><!--]--></ogygia-region><!--<id4>--><script type="application/ogygia-props" data-ogygia-props="<fp1>">[{"n":1,"children":2},1,["OgygiaRef",3],{"k":4,"i":5,"d":6},"snippet","slot:og<id3>-1",{"m":7,"id":8},"slot","ogsrnm90-1"]</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><section data-wrap=""><ogygia-slot data-og-slot="og<id3>-1" style="display:contents"><i>kid</i><!----></ogygia-slot><!----></section><!--]--></ogygia-region><!--<id4>--><script type="application/ogygia-props" data-ogygia-props="<fp1>">[{"n":1,"children":2},1,["OgygiaRef",3],{"k":4,"i":5,"d":6},"snippet","slot:og<id3>-1",{"m":7,"id":8},"slot","ogsrnm90-1"]</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":123}]
@@ -1181,7 +1181,7 @@ exports[`production > island with children the browser already has 1`] = `
 
 exports[`production > island with children, in a hole answer 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>">[{"n":1,"children":2},1,["OgygiaRef",3],{"k":4,"i":5,"d":6},"snippet","slot:ogabcdef-<id4>-1",{"m":7,"id":8},"slot","ogabcdef-srnm90-1"]</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>">[{"n":1,"children":2},1,["OgygiaRef",3],{"k":4,"i":5,"d":6},"snippet","slot:ogabcdef-<id4>-1",{"m":7,"id":8},"slot","ogabcdef-srnm90-1"]</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":137}]
@@ -1190,7 +1190,7 @@ exports[`production > island with children, in a hole answer 1`] = `
 
 exports[`production > island with no location 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/no-location/x.js" wake="load" data-og-fp="<fp1>"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/no-location/x.js" wake="load" data-og-fp="<fp1>"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/no-location/x.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/no-location/x.js","propsBytes":7}]
@@ -1199,7 +1199,7 @@ exports[`production > island with no location 1`] = `
 
 exports[`production > island, kept across navigations 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="load" data-ogygia-keep="nav" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-ogygia-keep="nav" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":7}]
@@ -1208,7 +1208,7 @@ exports[`production > island, kept across navigations 1`] = `
 
 exports[`production > island, twice in one request 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!----><!--<id1>--><!--<id3>--><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id4>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id4>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id4>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id4>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"},{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":7},{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":7}]
@@ -1217,7 +1217,7 @@ exports[`production > island, twice in one request 1`] = `
 
 exports[`production > island, wake idle 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="idle" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="idle" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":7}]
@@ -1226,7 +1226,7 @@ exports[`production > island, wake idle 1`] = `
 
 exports[`production > island, wake load 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="load" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":7}]
@@ -1235,7 +1235,7 @@ exports[`production > island, wake load 1`] = `
 
 exports[`production > island, wake on a media query 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="(min-width: 600px)" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="(min-width: 600px)" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":7}]
@@ -1244,7 +1244,7 @@ exports[`production > island, wake on a media query 1`] = `
 
 exports[`production > island, wake on interaction 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="interaction" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="interaction" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":7}]
@@ -1253,7 +1253,7 @@ exports[`production > island, wake on interaction 1`] = `
 
 exports[`production > island, wake visible 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="visible" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="visible" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":7}]
@@ -1262,7 +1262,7 @@ exports[`production > island, wake visible 1`] = `
 
 exports[`production > island, wake visible with a margin 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><script type="application/json" data-ogygia-graph>{"h":["/islands/tiny.js~dep-a.js","/islands/tiny.js~dep-b.js"],"e":{"/islands/tiny.js":[0,1]}}</script><link rel="stylesheet" href="/islands/tiny.js~sheet.css" data-ogygia-region-css data-og-owner="<fp1>"><!----><!---->
-<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region entry="/islands/tiny.js" wake="visible" margin="200px" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[0--><!--[-1--><ogygia-region style="display:contents" entry="/islands/tiny.js" wake="visible" margin="200px" data-og-fp="<fp1>" src="/islands/tiny.js.hashed.js"><!--[--><b data-tiny="">tiny</b><!--]--></ogygia-region><!--<id3>--><script type="application/ogygia-props" data-ogygia-props="<fp1>" data-og-format="json">{"n":1}</script><!----><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":"all","remotes":null,"entry":"/islands/tiny.js"}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"<fp1>","mode":"island","entry":"/islands/tiny.js","propsBytes":7}]
@@ -1271,7 +1271,7 @@ exports[`production > island, wake visible with a margin 1`] = `
 
 exports[`production > lake in an island, cache 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><!----><!---->
-<!-- body --><!--[--><!--[--><!--[2--><!--[0--><ogygia-region entry="lake-a" wake="none" remount="cache" data-og-lake="<fp1>"><p>lake</p><!----></ogygia-region><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[2--><!--[0--><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="cache" data-og-lake="<fp1>"><p>lake</p><!----></ogygia-region><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":false,"remotes":[],"entry":""}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"","mode":"lake","entry":"lake-a"}]
@@ -1280,7 +1280,7 @@ exports[`production > lake in an island, cache 1`] = `
 
 exports[`production > lake in an island, swr 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><!----><!---->
-<!-- body --><!--[--><!--[--><!--[2--><!--[0--><ogygia-region entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="idle" max-age="30" on-expire="fetch" margin="5px" endpoint="/__ogygia__?lake=lake-a&amp;p=%7B%22l%22%3A1%7D"><p>lake</p><!----></ogygia-region><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[2--><!--[0--><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="idle" max-age="30" on-expire="fetch" margin="5px" endpoint="/__ogygia__?lake=lake-a&amp;p=%7B%22l%22%3A1%7D"><p>lake</p><!----></ogygia-region><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":false,"remotes":[],"entry":""}]
 <!-- devtools -->[{"domain":"server","name":"server.region.rendered","fp":"","mode":"lake","entry":"lake-a"}]
@@ -1298,7 +1298,7 @@ exports[`production > lake in the shell 1`] = `
 
 exports[`production > lake on a csr=true page 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><!----><!---->
-<!-- body --><!--[--><!--[--><!--[2--><!--[0--><ogygia-region entry="lake-a" wake="none" remount="cache" data-og-lake="<fp1>"><p>lake</p><!----></ogygia-region><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[2--><!--[0--><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="cache" data-og-lake="<fp1>"><p>lake</p><!----></ogygia-region><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":false,"remotes":[],"entry":""}]
 <!-- devtools -->[]

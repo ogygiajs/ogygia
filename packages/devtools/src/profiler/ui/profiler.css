@@ -320,12 +320,6 @@ code {
 	   the overflow clip applies to those too (an absolute box escapes a non-positioned clip) */
 	position: relative;
 }
-/* an island's wrapper is inline by default; inside a card it holds block content (a chart, a
-   table), and an inline box lets that content size to itself and push past the card */
-.panel > ogygia-region {
-	display: block;
-	min-width: 0;
-}
 /* inside a grid the gap handles spacing, so drop the standalone margin */
 .grid > .panel {
 	margin: 0;
