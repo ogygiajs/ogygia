@@ -110,7 +110,15 @@
 		},
 		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > put_back",
-			"reason": "only after a hydrate failed: one parse of the region's server copy and one paired pass over its elements, linear in the region's size, with one scroll read per element (it forces one layout), a showModal for a dialog that was modal and one focus; proven in packages/core/test/browser/hydrate-said.test.ts (#2437)"
+			"reason": "only after a hydrate failed: one parse of the region's server copy and one pass lining its elements up with the live ones by tag, id, name and type, linear when they line up, a look ahead over the live ones left for each copy element a script took out; then the scroll writes, a showModal for each dialog that was modal and one focus; proven in packages/core/test/browser/hydrate-said.test.ts (#2437)"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > before_of",
+			"reason": "on a hydrate that keeps a server copy: one element list, one scroll read per element (one layout if the page changed since the last), a :modal check per dialog, and focus_in; read before the hydrate because a recovery removes the server nodes; proven in packages/core/test/browser/hydrate-said.test.ts (#2437 review 9)"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > same_field",
+			"reason": "only after a hydrate failed: four attribute compares, constant work"
 		},
 		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > focus_in",
