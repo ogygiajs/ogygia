@@ -107,7 +107,7 @@ test.each([
 ])(
 	'the mark pass plans no more x-cards than the scan takes, so none it refuses for a doubt (#2489): %s',
 	(html) => {
-		const r = scan(html, X_CARD, scan_state(true, Context.of(BODY)), false, true);
+		const r = scan(html, X_CARD, scan_state(true, IN_BODY), false, true);
 		const marked = mark_with(html, {
 			doc: false,
 			csr: false,
