@@ -118,7 +118,9 @@ describe('plan_props_wire · lanes', () => {
 
 	it('an object with no prototype crosses with no prototype, not as a plain object (#2385)', () => {
 		const lookup = Object.assign(Object.create(null) as Record<string, number>, { toString: 1 });
-		const out = new PropsWire({ lookup }, '/islands/x.js').wire(null);
+		const wire = new PropsWire({ lookup }, '/islands/x.js');
+		expect(wire.culprit()).toBe('lookup (no prototype)');
+		const out = wire.wire(null);
 		const back = (out.json ? JSON.parse(out.text) : parse(out.text)) as { lookup: object };
 		expect(Object.getPrototypeOf(back.lookup)).toBe(null);
 		expect(back.lookup).toEqual(lookup);
