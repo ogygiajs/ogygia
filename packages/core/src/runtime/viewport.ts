@@ -149,10 +149,15 @@ class Hearing {
 	}
 
 	// @why a MutationObserver has no unobserve: it disconnects and observes the targets left again (test: test/browser/viewport-shared.test.ts › a box-less region the tracker lets go is no longer observed for swaps (#1255))
-	stop(target: Node, watched: Element): void {
-		const by = this.#by.get(target);
-		if (!by?.delete(watched) || by.size) return;
-		this.#by.delete(target);
+	stop(targets: readonly Node[], watched: Element): void {
+		let gone = false;
+		for (const target of targets) {
+			const by = this.#by.get(target);
+			if (!by?.delete(watched) || by.size) continue;
+			this.#by.delete(target);
+			gone = true;
+		}
+		if (!gone) return;
 		const observer = this.#observer!;
 		const pending = observer.takeRecords();
 		observer.disconnect();
@@ -176,6 +181,7 @@ class Tracker {
 	readonly #moves: Hearing;
 	readonly #paths = new Map<Element, readonly Node[]>();
 	readonly #moved_since_frame = new Set<Element>();
+	readonly #boxless = new Map<Element, readonly Element[]>();
 
 	constructor(root_margin: string, owner: Life) {
 		this.owner = owner;
@@ -235,6 +241,7 @@ class Tracker {
 			const now = this.heard.get(el);
 			if (!now?.delete(heard) || now.size) return;
 			this.heard.delete(el);
+			this.#boxless.delete(el);
 			this.decided.delete(el);
 			this.#host(el, null);
 			this.#follow(el, el, DEPTH, false);
@@ -256,7 +263,8 @@ class Tracker {
 	// @why moving a node between a text-only region and its holder leaves the old holder's box as it was, so neither observer of that box reports it (test: test/browser/region-box.test.ts › a region that draws only text, when the app moves a box-less wrapper around it from a box below the screen into one on it, is seen on screen (#2472))
 	// @why a selector on an attribute, or on any ancestor of a text-only region (its holder's ancestors too), restyles a box-less wrapper with no box an observer watches changing, and so does a move that puts the holder under a new ancestor (test: test/browser/region-box.test.ts › a region that draws only text, when the app moves its holder under an element whose class draws a box-less wrapper around it on screen, is seen on screen (#2476))
 	#hear_moves(el: Element, path: readonly Node[]): void {
-		for (const n of this.#paths.get(el) ?? NONE) if (!path.includes(n)) this.#moves.stop(n, el);
+		const was = this.#paths.get(el);
+		if (was) this.#moves.stop(path.length ? was.filter((n) => !path.includes(n)) : was, el);
 		for (const n of path) this.#moves.hear(n, el);
 		if (path.length) this.#paths.set(el, path);
 		else this.#paths.delete(el);
@@ -271,7 +279,33 @@ class Tracker {
 	#settle_moved(): void {
 		const touched = Array.from(this.#moved_since_frame);
 		this.#moved_since_frame.clear();
-		for (const el of touched) this.#settle(el);
+		for (const el of touched) if (!this.#still_boxless(el)) this.#settle(el);
+	}
+
+	// @why a text-only region whose wrappers up to its holder all stay `display: contents` draws its text in that holder, whose own observers report every move of it; so a style written on the page that leaves the chain as it was needs no layout read (test: test/browser/region-box.test.ts › text-only regions read no layout when a script writes a style on the page that leaves every one of them box-less in the same box, once or many times in a frame (#2476))
+	#still_boxless(el: Element): boolean {
+		const chain = this.#boxless.get(el);
+		const host = this.#hosts.get(el);
+		if (!chain || !host) return false;
+		for (let i = 0; i < chain.length; i++) {
+			const n = chain[i];
+			if (up(n) !== (chain[i + 1] ?? host) || getComputedStyle(n).display !== 'contents')
+				return false;
+		}
+		return true;
+	}
+
+	#note_boxless(el: Element): void {
+		this.#boxless.delete(el);
+		const host = this.#hosts.get(el);
+		if (!host) return;
+		const chain: Element[] = [];
+		let n: Element | null = el;
+		for (; n && n !== host; n = up(n)) {
+			if (getComputedStyle(n).display !== 'contents') return;
+			chain.push(n);
+		}
+		if (n === host) this.#boxless.set(el, chain);
 	}
 
 	#observe(target: Element, watched: Element): void {
@@ -303,7 +337,7 @@ class Tracker {
 		const s = this.seen.get(target);
 		const deeper = keep && depth > 0 && s !== undefined && !(s.w > 0 && s.h > 0);
 		if (deeper) this.#swaps.hear(target, watched);
-		else this.#swaps.stop(target, watched);
+		else this.#swaps.stop([target], watched);
 		let by = this.followed.get(target);
 		const had = by?.get(watched) ?? NONE;
 		const now = deeper ? pieces(target, left.n).slice(0, left.n) : NONE;
@@ -345,6 +379,7 @@ class Tracker {
 			(box) => this.seen.get(box)?.crosses,
 			(box) => this.#host(el, box)
 		);
+		this.#note_boxless(el);
 		if (on === undefined || on === this.decided.get(el)) return;
 		this.decided.set(el, on);
 		for (const heard of Array.from(set)) heard(on);
