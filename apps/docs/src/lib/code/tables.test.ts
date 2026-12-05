@@ -7,7 +7,7 @@ import { tables, waive } from './tables.ts';
 import { Rewrite, WrittenPages } from './written.ts';
 import { page_of as paired } from './pairs.ts';
 
-const page_of = (md: string) => paired(md, new WrittenPages());
+const page_of = (md: string) => paired('/app/src/content/docs/x/+doc.svx', md, new WrittenPages());
 
 const WAIVER = '<!-- svelte-ignore a11y_no_noninteractive_tabindex -->';
 

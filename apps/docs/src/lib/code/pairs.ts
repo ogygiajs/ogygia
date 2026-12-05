@@ -22,6 +22,7 @@ type Range = readonly [start: number, end: number];
 const WS_RE = /\s/;
 
 function read_page(
+	id: string,
 	source: string,
 	written: WrittenPages
 ): { page: Rewrite; nodes: Node[]; waived: boolean } {
@@ -46,7 +47,7 @@ function read_page(
 			frontmatter: { parse: () => ({}) }
 		})
 	);
-	const page = written.rewrite(source, raw);
+	const page = written.rewrite(id, source, raw);
 	const moved = waive(page, raw, tables);
 	const md = page.text;
 	const nodes = spans.map((s) => {
@@ -140,13 +141,13 @@ function pair(page: Rewrite, md: string, words: readonly Range[], codes: readonl
 	);
 }
 
-/** The page as pairs, with each table's waiver, or null for a page with no top-level example and
+/** The page `id` as pairs, with each table's waiver, or null for a page with no top-level example and
  *  no table. Where each line of it was written is kept in `written`. */
-export function page_of(source: string, written: WrittenPages): string | null {
-	const { page, nodes, waived } = read_page(source, written);
+export function page_of(id: string, source: string, written: WrittenPages): string | null {
+	const { page, nodes, waived } = read_page(id, source, written);
 	const md = page.text;
 	const { head, blocks: all } = blocks(md, nodes);
-	if (!all.some((b) => b.kind === 'example')) return waived ? written.keep(page) : null;
+	if (!all.some((b) => b.kind === 'example')) return waived ? written.keep(id, page) : null;
 	const out = new Rewrite(md, page.keys);
 	out.copy(0, head);
 	let words: Range[] = [];
@@ -164,7 +165,7 @@ export function page_of(source: string, written: WrittenPages): string | null {
 		}
 	}
 	close();
-	return written.keep(out);
+	return written.keep(id, out);
 }
 
 /** The Vite plugin: list it after `expandApi()`, before `content()`. It keeps where each line it
@@ -175,7 +176,7 @@ export function pairs(written: WrittenPages): Plugin {
 		enforce: 'pre',
 		transform(code, id) {
 			if (!is_docs_page(id)) return null;
-			const out = page_of(code, written);
+			const out = page_of(id, code, written);
 			return out === null ? null : { code: out, map: null };
 		}
 	};

@@ -122,8 +122,9 @@ export interface MarkdownExtension<R = unknown> {
 		frontmatter: Readonly<Record<string, unknown>>
 	) => MarkdownFinish;
 	/** Where the lines of a page this plugin rewrote were written, or null for a page it did not
-	 *  rewrite: links name, and a code block is scoped by its heading, as the page was written. */
-	written?: (source: string) => WrittenLines | null;
+	 *  rewrite: links name, and a code block is scoped by its heading, as the page was written.
+	 *  `filename` is the page's file, without a query. */
+	written?: (source: string, filename: string) => WrittenLines | null;
 }
 
 /** The Vite plugin `api` key a markdown extension is offered under. */

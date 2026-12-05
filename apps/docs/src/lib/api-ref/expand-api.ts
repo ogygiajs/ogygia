@@ -30,7 +30,7 @@ export function expandApi(written: WrittenPages): Plugin {
 				return name ? [{ start, end, name }] : [];
 			});
 			if (!quotes.length) return null;
-			const out = written.rewrite(code, md);
+			const out = written.rewrite(id, code, md);
 			let at = 0;
 			for (const { start, end, name } of quotes) {
 				const mod = await extractModule(name, stamp);
@@ -40,7 +40,7 @@ export function expandApi(written: WrittenPages): Plugin {
 				at = end;
 			}
 			out.copy(at, md.length);
-			return { code: written.keep(out), map: null };
+			return { code: written.keep(id, out), map: null };
 		}
 	};
 }

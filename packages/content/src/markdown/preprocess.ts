@@ -256,7 +256,7 @@ export function markdown_group(
 			const filename = input.filename ?? '';
 
 			const extensions_now = markdown_extensions();
-			const lines_at = written_lines(extensions_now, input.content);
+			const lines_at = written_lines(extensions_now, input.content, path);
 			await Promise.all(pipeline.variants.map((g) => g.ready?.() ?? Promise.resolve()));
 			const doc_key = docs_store.key([
 				doc_sig(extensions_now),

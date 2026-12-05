@@ -97,29 +97,41 @@ function digest(keys: readonly Key[]): string {
 	return fnv1a32(keys.map(([line, within]) => `${line}.${within}`).join(',')).toString(36);
 }
 
+const QUERY_G = /\?.*$/;
+
 /**
- * Where the lines of the docs pages the docs transforms rewrote were written, by their text: each
- * transform starts from what the one before it kept, and `plugin()` offers the last text's lines to
- * content's markdown compile.
+ * Where the lines of the docs pages the docs transforms rewrote were written, by page (its file,
+ * without a query) and for the text kept: each transform starts from what the one before it kept,
+ * and `plugin()` offers the last text's lines to content's markdown compile.
  */
 export class WrittenPages {
-	readonly #pages = cache<string, readonly Key[]>({ name: 'docs written lines', max: MAX_PAGES });
+	readonly #pages = cache<string, { text: string; keys: readonly Key[] }>({
+		name: 'docs written lines',
+		max: MAX_PAGES
+	});
 
-	/** A rewrite of `text` (`input` once its line ends are `\n`), from where `text` was written. */
-	rewrite(text: string, input: string = text): Rewrite {
-		return new Rewrite(input, this.#pages.get(text) ?? null);
+	#kept(page: string, text: string): readonly Key[] | null {
+		const kept = this.#pages.get(page.replace(QUERY_G, ''));
+		return kept?.text === text ? kept.keys : null;
 	}
 
-	/** The rewritten text, its lines kept for the next transform and the compile. */
-	keep(rewrite: Rewrite): string {
-		this.#pages.set(rewrite.text, rewrite.keys);
+	/** A rewrite of `page`'s `text` (`input` once its line ends are `\n`), from where `text` was
+	 *  written. */
+	rewrite(page: string, text: string, input: string = text): Rewrite {
+		return new Rewrite(input, this.#kept(page, text));
+	}
+
+	/** The rewritten text of `page`, its lines kept for the next transform and the compile. */
+	keep(page: string, rewrite: Rewrite): string {
+		this.#pages.set(page.replace(QUERY_G, ''), { text: rewrite.text, keys: rewrite.keys });
 		return rewrite.text;
 	}
 
-	/** Where the lines of `source` were written, or null for a page no docs transform rewrote. */
-	lines(source: string): WrittenLines | null {
-		const keys = this.#pages.get(source);
-		if (keys === undefined) return null;
+	/** Where the lines of `page`'s `source` were written, or null for a page no docs transform
+	 *  rewrote to that text. */
+	lines(page: string, source: string): WrittenLines | null {
+		const keys = this.#kept(page, source);
+		if (keys === null) return null;
 		return {
 			key: digest(keys),
 			at: (line) => keys[line - 1] ?? keys[keys.length - 1] ?? NONE
@@ -131,7 +143,7 @@ export class WrittenPages {
 		const extension: MarkdownExtension = {
 			name: 'docs-written-lines',
 			cache_key: () => '',
-			written: (source) => this.lines(source)
+			written: (source, filename) => this.lines(filename, source)
 		};
 		return { name: 'docs-written-lines', api: { ogygiaMarkdown: extension } };
 	}

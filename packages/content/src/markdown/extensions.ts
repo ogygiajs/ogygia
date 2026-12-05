@@ -58,13 +58,15 @@ export function markdown_extensions(): MarkdownExtension[] {
 	return [...bridge.markdownExtensions.values()];
 }
 
-/** Where the lines of `source` were written, by the first extension that rewrote it, or null. */
+/** Where the lines of the page `filename` (without a query) holding `source` were written, by the
+ *  first extension that rewrote it, or null. */
 export function written_lines(
 	extensions: readonly MarkdownExtension[],
-	source: string
+	source: string,
+	filename: string
 ): WrittenLines | null {
 	for (const e of extensions) {
-		const lines = e.written?.(source);
+		const lines = e.written?.(source, filename);
 		if (lines) return lines;
 	}
 	return null;
