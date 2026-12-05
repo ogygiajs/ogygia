@@ -2389,6 +2389,38 @@
 			"reason": "the same timer task's promise, constant work"
 		},
 		{
+			"id": "packages/config/src/macros-typed.ts > import_meta_og_members",
+			"reason": "the test harness: reads one ambient types file's ImportMetaOg members, once per macros-typed test; proven in packages/compiler/test/core-macros-typed.test.ts"
+		},
+		{
+			"id": "packages/config/src/macros-typed.ts > plugin_macros",
+			"reason": "the test harness: runs one plugin's build hook against a recording builder, once per macros-typed test; proven in packages/compiler/test/core-macros-typed.test.ts"
+		},
+		{
+			"id": "packages/config/src/macros-typed.ts > plugin_macros > Proxy:0~1dfcae > macro",
+			"reason": "the same recording builder's macro, one push per macro a plugin registers"
+		},
+		{
+			"id": "packages/config/src/macros-typed.ts > plugin_macros > Proxy:0~a1b2d0",
+			"reason": "the same recording builder, made once per test"
+		},
+		{
+			"id": "packages/config/src/macros-typed.ts > plugin_macros > Proxy:1~146347 > apply",
+			"reason": "the recording builder's stand-in, answered for any call the build hook makes, constant work"
+		},
+		{
+			"id": "packages/config/src/macros-typed.ts > plugin_macros > Proxy:1~146347 > get",
+			"reason": "the recording builder's stand-in, answered for any property the build hook reads, constant work"
+		},
+		{
+			"id": "packages/config/src/macros-typed.ts > plugin_macros > Proxy:1~146347 > get > <anonymous>~c20148",
+			"reason": "the stand-in's empty string, constant work"
+		},
+		{
+			"id": "packages/config/src/macros-typed.ts > plugin_macros > Proxy:1~b492ef > get",
+			"reason": "the recording builder's property read, constant work"
+		},
+		{
 			"id": "packages/config/src/macro-packages.ts > macro_packages",
 			"reason": "the test and bench harness: reads each package's tsdown config once per run, constant work per package; run by every package's tests and every bench run"
 		},
