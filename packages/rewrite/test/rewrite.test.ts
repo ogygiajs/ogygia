@@ -374,7 +374,7 @@ describe('element rewrites: the restore', () => {
 		});
 		const cut = await chunk(`${island('<demo-card>b</demo-card>')}<p title="x`, { done: false });
 		expect(cut.html).not.toContain('__og_restore(');
-		const next = await chunk(`">${island('<demo-card>c</demo-card>')}`, { done: false });
+		const next = await chunk(`">x</p>${island('<demo-card>c</demo-card>')}`, { done: false });
 		expect(next.html.match(/__og_restore\(/g)).toHaveLength(1);
 		expect(next.html.endsWith(restore_call(2))).toBe(true);
 	});

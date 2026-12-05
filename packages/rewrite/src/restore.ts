@@ -219,7 +219,7 @@ export function restore_with(
 			}
 		return out;
 	};
-	if (parts && count && find(page, '[og-h]').length < count) parts = null;
+	if (parts && count && find(page, '[og-h],og-as').length < count) parts = null;
 
 	// 0. head assets an answer carries (`data-og-head`): into the page's head once per key
 	const into = root === doc ? doc.head : head;
