@@ -386,6 +386,12 @@
 			"name": "a page mdsvex refuses fails coded, naming the page, and keeps nothing: the next read has its ranges"
 		},
 		{
+			"site": "packages/content/src/markdown/extensions.ts > written_lines > throw:0",
+			"reason": "two markdown extensions that both say where a page's lines were written fail the build with content_markdown_written_twice, naming the page and both, rather than one map winning without a word",
+			"test": "packages/content/test/markdown-extensions.test.ts",
+			"name": "two extensions that both say where a page was written fail the build, naming both"
+		},
+		{
 			"site": "packages/content/src/markdown/preprocess.ts > register_island_scanner > scan > walk > catch:0",
 			"reason": "a folder under src the build scan cannot read holds no pages to watch, and the scan reads the rest; proved by hand: the catch made to rethrow turns the test red",
 			"test": "packages/content/test/markdown.test.ts",

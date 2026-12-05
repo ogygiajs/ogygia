@@ -7745,6 +7745,14 @@
 			"reason": "a queued island's name and wait joined into a finding's message, inside analyze_page's pass, constant work per island"
 		},
 		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_markdown_written_twice > details",
+			"reason": "a message's prose for its docs page and build error: constant text, printed once when the build fails"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_markdown_written_twice > text",
+			"reason": "a message's one line for the build error: a template over its detail, printed once when the build fails"
+		},
+		{
 			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_markdown_extension_invalid > details",
 			"reason": "a message's prose for its docs page and build error: constant text, printed once when the build fails"
 		},

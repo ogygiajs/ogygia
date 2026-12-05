@@ -288,6 +288,17 @@ export const CONTENT_BUILD_ERRORS = {
 			\`@ogygia/content\` do not fit: update them together.
 		`
 	},
+	content_markdown_written_twice: {
+		text: (a: { file: string; first: string; second: string }): string =>
+			`${a.file}: the markdown extensions '${a.first}' and '${a.second}' both say where its lines were written.`,
+		details: (): string => prose`
+			A markdown extension's \`written\` says where each line of a page it rewrote was written,
+			so links name, and code blocks are scoped by, the lines as the page was written. Two
+			extensions answered for one page, and only one map can be right: links and code-block
+			ids would follow whichever came first. Let one plugin keep the line map for every
+			transform that rewrites the page, or make each answer only for the pages it rewrote.
+		`
+	},
 	content_preset_empty: {
 		text: (a: { name: string }): string =>
 			`presets.${a.name} is empty — a preset with nothing is a mistake.`,

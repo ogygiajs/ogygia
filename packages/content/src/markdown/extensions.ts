@@ -59,15 +59,23 @@ export function markdown_extensions(): MarkdownExtension[] {
 }
 
 /** Where the lines of the page `filename` (without a query) holding `source` were written, by the
- *  first extension that rewrote it, or null. */
+ *  extension that rewrote it, or null. Two extensions that both answer fail the build. */
 export function written_lines(
 	extensions: readonly MarkdownExtension[],
 	source: string,
 	filename: string
 ): WrittenLines | null {
+	let found: { name: string; lines: WrittenLines } | null = null;
 	for (const e of extensions) {
 		const lines = e.written?.(source, filename);
-		if (lines) return lines;
+		if (!lines) continue;
+		if (found)
+			throw new OgygiaError('content_markdown_written_twice', {
+				file: filename,
+				first: found.name,
+				second: e.name
+			});
+		found = { name: e.name, lines };
 	}
-	return null;
+	return found?.lines ?? null;
 }
