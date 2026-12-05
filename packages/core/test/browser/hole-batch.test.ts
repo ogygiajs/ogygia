@@ -134,9 +134,9 @@ describe('a batch two pages want', () => {
 		const left = scope();
 		const next = scope();
 		const holes = [ep('s1'), ep('s2')];
-		const sent = send_batches(holes, 'page', left, location.href);
+		const sent = send_batches(holes, 'page', lifeOf(left), location.href);
 		await vi.waitFor(() => expect(posts).toHaveLength(1));
-		void send_batches(holes, 'nav', next, location.href);
+		void send_batches(holes, 'nav', lifeOf(next), location.href);
 		left.close();
 		answer();
 		await sent;
