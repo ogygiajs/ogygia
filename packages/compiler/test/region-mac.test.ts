@@ -36,9 +36,11 @@ describe('encode_region_props (SWR / defer mint bound)', () => {
 		expect(encode_region_props({ snippet })).not.toBeNull();
 	});
 
-	it('returns null for a callback prop, which no snippet freeze takes (#2385)', () => {
-		expect(encode_region_props({ fn: () => 1 })).toBeNull();
-		expect(encode_region_props({ on: { save: (v: unknown) => v } })).toBeNull();
+	it('refuses a callback prop, naming the prop, instead of returning null (#2385)', () => {
+		expect(() => encode_region_props({ fn: () => 1 })).toThrow(/prop `fn`[\s\S]*can't cross/);
+		expect(() => encode_region_props({ on: { save: (v: unknown) => v } }, 'E')).toThrow(
+			/region E: a function inside prop `on`/
+		);
 	});
 
 	it('returns null for genuinely non-serializable props (symbols)', () => {

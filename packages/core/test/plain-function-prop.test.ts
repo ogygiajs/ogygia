@@ -9,8 +9,10 @@ import { createRawSnippet, type Snippet } from 'svelte';
 import * as fixture from './fixtures/BareSnippet.svelte';
 import { derived, readable, writable } from 'svelte/store';
 import { PropsWire } from '../src/server/props-wire.ts';
-import { mint_server_region } from '../src/server/region-endpoint.ts';
-import { serialize_context } from '../src/context-bridge.ts';
+import { make_region_endpoint, mint_server_region } from '../src/server/region-endpoint.ts';
+import { serialize_context, serialize_provided_context } from '../src/context-bridge.ts';
+import { ogygiaServerTransport } from '../src/server/transport.ts';
+import { REF_WIRE_KEY } from '../src/ref.ts';
 
 // the mark ogygia's server build gives every compiled snippet and createRawSnippet
 const SNIPPET = Symbol.for('ogygia.snippet');
@@ -269,5 +271,42 @@ describe('a store refused in an island prop keeps its own words (#2385)', () => 
 
 	it('is not told as a snippet that did not freeze', () => {
 		expect(wired).not.toThrow(/Svelte snippet/);
+	});
+});
+
+describe('a store with a method of its own is refused on every path it crosses by, each naming where (#2385)', () => {
+	const with_reset = () => Object.assign(writable(0), { reset() {} });
+
+	it('setContext names its context key and the method, in production too', () => {
+		expect(() => serialize_provided_context(new Map([['theme', with_reset()]]))).toThrow(
+			/store_method_cannot_cross|context key `theme`[\s\S]*`reset`/
+		);
+		expect(() => serialize_provided_context(new Map([['theme', with_reset()]]))).toThrow(
+			/context key `theme`/
+		);
+	});
+
+	it('a server region names its id and prop', () => {
+		expect(() => mint_server_region('E', { s: with_reset() })).toThrow(
+			/region E: prop `s`[\s\S]*`reset`/
+		);
+	});
+
+	it('a held region names its id and prop, instead of degrading quietly', () => {
+		expect(() => make_region_endpoint('E', { s: with_reset() })).toThrow(
+			/region E: prop `s`[\s\S]*`reset`/
+		);
+	});
+
+	it("Kit's transport (a load's data) names the method and speaks of the browser, not an island", () => {
+		const encode = () => ogygiaServerTransport[REF_WIRE_KEY].encode(with_reset());
+		expect(encode).toThrow(/`reset`/);
+		expect(encode).toThrow(/load/);
+		expect(encode).not.toThrow(/island boundary/);
+	});
+
+	it('a method behind a getter is refused too', () => {
+		const store = Object.defineProperty(writable(0), 'reset', { get: () => () => 1 });
+		expect(() => wire_of({ s: store })).toThrow(/`reset`/);
 	});
 });
