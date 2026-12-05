@@ -106,8 +106,12 @@ export function server_marks_plugin(markup_exts: () => readonly string[]): Plugi
 	return {
 		name: 'ogygia:server-marks',
 		enforce: 'post',
-		transform(code, id) {
-			if (this.environment?.name === 'client') return null;
+		transform(code, id, options) {
+			const env = this.environment;
+			const server = env
+				? env.name === 'ssr' || env.config?.consumer === 'server'
+				: options?.ssr === true;
+			if (!server) return null;
 			const file = id.split('?')[0]!;
 			if (file.endsWith('.svelte') || markup_exts().some((ext) => file.endsWith(ext)))
 				return server_marks(code, true);
