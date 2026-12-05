@@ -359,6 +359,26 @@ bench(
 	}
 );
 
+const comment_left_open = (n: number) => [
+	'<x-card><p><!--',
+	...Array.from({ length: n }, () => 'a comment chunk -'),
+	'--></p></x-card>'
+];
+
+bench(
+	'rewrite scan, adversarial: a comment left open across as many chunks (linear)',
+	({ chunks }) => {
+		const state = scan_state(true);
+		let n = 0;
+		for (const chunk of chunks) n += scan(chunk, X, state, false).spans.length;
+		return n;
+	},
+	{
+		setup: () => ({ chunks: comment_left_open(UNMATCHED) }),
+		scale: (_ctx, k) => ({ chunks: comment_left_open(UNMATCHED * k) })
+	}
+);
+
 function scoped_sheets(els: readonly RewriteElement[]) {
 	return scoped(els).map((html) => ({
 		html,

@@ -247,6 +247,7 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 	let start = -1;
 	let owned = false;
 	let carry_from = -1;
+	let comment = false;
 	let raw_from = -1;
 	let context: readonly string[] = [];
 	let form = false;
@@ -265,6 +266,7 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 		if (at.kind === 0) carry_from = at.raw ? raw_from : opens_at(html, at.start, at.end);
 		else if (at.kind === 2) raw_from = -1;
 		else if (at.unclosed) carry_from = at.start;
+		comment = at.kind === 3;
 		if (at.kind !== 1 && at.kind !== 2) continue;
 		const templates = state.templates;
 		keep(state, elements.cut);
@@ -342,7 +344,8 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 		if (elements.pushed) opened(state, kind);
 	}
 	state.open = open;
-	if (carry_from !== -1) state.carry = html.slice(carry_from);
+	if (carry_from !== -1)
+		state.carry = comment ? comment_carry(html, carry_from) : html.slice(carry_from);
 	const safe =
 		carry_from === -1 &&
 		open === null &&
@@ -360,6 +363,17 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 
 function contested_why(state: ScanState): string {
 	return `the browser may read the page around it differently from ogygia, at ${state.contested_at}: ${state.elements.contested}`;
+}
+
+/** What of a comment left open at `at` the next chunk needs to find its end: a comment's opener and
+ *  last three characters (`--!` before a `>`), past the opener's own `<!-->` and `<!--->`; a bogus
+ *  comment's or a doctype's opener alone once it cannot still become a comment, an end tag or a
+ *  CDATA section (`<![CDATA[`, read as one in SVG and MathML), as each ends at the first `>`. */
+function comment_carry(html: string, at: number): string {
+	const n = html.length - at;
+	if (html.startsWith('<!--', at)) return n < 9 ? html.slice(at) : `<!-- ${html.slice(-3)}`;
+	if (n < 9 && html.startsWith('<![', at)) return html.slice(at);
+	return n < 4 ? html.slice(at) : `${html.slice(at, at + 2)}?`;
 }
 
 function opens_at(html: string, from: number, to: number): number {

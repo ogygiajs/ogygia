@@ -1148,3 +1148,19 @@ test('seeded pages: every planned host, and an island whose hosts are all planne
 	expect(wrong.slice(0, 10)).toEqual([]);
 	expect(planned / RUNS, `${planned} of ${RUNS} planned`).toBeGreaterThan(0.3);
 }, 60_000);
+
+test('a bogus comment among a host’s children (`<?pi x>`, `<!x>`) counts as the node the browser makes of it: every child stays in the light DOM, in order (#2424)', async () => {
+	const inner = '<?pi x><p>a</p><!x><i>b</i>';
+	const s = await served(`<demo-card>${inner}</demo-card>`);
+	expect(s.planned).toBe(1);
+	expect(restore(document)).toBe(1);
+	expect(document.querySelector('demo-card')!.innerHTML).toBe(serialized(inner));
+});
+
+test('a page’s own comment that reads like an ogygia mark goes out as the page wrote it, and the restore leaves it alone (#2423)', async () => {
+	const inner = '<p>a</p><!--og-t 0.0 "x"--><!--og-c 0.0 t--><!og-c 0.1 t><b>c</b><!--og-e 0 y-->';
+	const s = await served(`<demo-card>${inner}</demo-card>`);
+	expect(s.planned).toBe(1);
+	expect(restore(document)).toBe(1);
+	expect(document.querySelector('demo-card')!.innerHTML).toBe(serialized(inner));
+});
