@@ -1,7 +1,7 @@
 // (not ./internal/server: that entry reaches Kit's `$app/*`, and this runs in a plain Node config)
 import { next_tag } from '@ogygia/core/internal/instruments';
 import { dedent } from '@ogygia/core/plugin/utils';
-import { escape_braces, html_tags_opened, TAB_STOP_OK } from './document.ts';
+import { escape_braces, TAB_STOP_OK } from './document.ts';
 
 const SVELTE_TAG_G = /<(\/?)(svelte:[a-z]+)/g;
 const LT_G = /</g;
@@ -59,10 +59,12 @@ export function component_tag_in(code: string): string | null {
  * {@html __ogygia_region.html}
  * ```
  *
- * The markup is text: its braces become entities (mdsvex already wrote every literal one so), a
- * `<svelte:…>` tag shows as written, a capitalized `<Widget>` stays an inert element. The template
- * holds one reference and no content, so nothing in the content can be read as Svelte. Only an
- * instance `<script>` keeps the component path: then it returns `null`.
+ * The markup is text: its braces become entities (mdsvex already wrote every literal one so, and an
+ * author's `{…}` or `{@html …}` shows as written), a `<svelte:…>` tag shows as written, a capitalized
+ * `<Widget>` stays an inert element. A page read as data has its code blocks written as markup, so
+ * no `{@html}` tag is opened here. The template holds one reference and no content, so nothing in
+ * the content can be read as Svelte (INVARIANTS · REGION-DATA). Only an instance `<script>` keeps
+ * the component path: then it returns `null`.
  */
 export function try_region_emit(code: string, module_lines: string[]): RegionEmit | null {
 	const { module_body, template } = split_module(code);
@@ -70,7 +72,7 @@ export function try_region_emit(code: string, module_lines: string[]): RegionEmi
 	if (next_tag(template, 'script', 0) !== null) return null;
 
 	const html = escape_braces(
-		html_tags_opened(template).replaceAll(TAB_STOP_OK, '').replace(SVELTE_TAG_G, '&lt;$1$2')
+		template.replaceAll(TAB_STOP_OK, '').replace(SVELTE_TAG_G, '&lt;$1$2')
 	).trim();
 	// @why a `</script>` or `<!--` in the content would end the module script: every `<` in the JSON literal is `<` (test: test/region-emit.test.ts › JSON-escapes </script> in content so the module script cannot terminate early)
 	const html_json = JSON.stringify(html).replace(LT_G, '\\u003C');

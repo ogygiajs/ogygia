@@ -12,7 +12,7 @@ import { TAB_STOP_OK } from '../src/markdown/document.ts';
 import { __set_fence_cache_dir, type HighlightedBlock } from '../src/markdown/fence-cache.ts';
 import { text_ranges } from '../src/markdown/text-ranges.ts';
 import { page_sections } from '../src/site/search-sections.ts';
-import { __heisenbench as markdown_index } from '../src/markdown/index.ts';
+import { __heisenbench as markdown_index } from '../src/markdown/preprocess.ts';
 import { __heisenbench as search } from '../src/site/search.ts';
 import type { Heading } from '../src/index.ts';
 

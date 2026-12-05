@@ -350,25 +350,25 @@
 			"name": "an override for a tag markdown never writes fails the build, naming it and the tags it writes"
 		},
 		{
-			"site": "packages/content/src/markdown/index.ts > with_metadata > throw:0",
+			"site": "packages/content/src/markdown/preprocess.ts > with_metadata > throw:0",
 			"reason": "mdsvex's frontmatter export in a form not read back fails the build with content_markdown_metadata_unread, rather than a page with two metadata exports",
 			"test": "packages/content/test/markdown-start.test.ts",
 			"name": "mdsvex writes the frontmatter in a form not read back: the build fails coded, never with two metadata exports"
 		},
 		{
-			"site": "packages/content/src/markdown/index.ts > ogygiaPreprocess > markup > catch:0",
+			"site": "packages/content/src/markdown/preprocess.ts > markdown_group > markup > catch:0",
 			"reason": "a compile mdsvex refuses is caught, coded and not kept: the next compile of the page renders",
 			"test": "packages/content/test/markdown-start.test.ts",
 			"name": "mdsvex fails once: the build error is coded, and the next compile of the page renders"
 		},
 		{
-			"site": "packages/content/src/markdown/index.ts > ogygiaPreprocess > markup > throw:0",
+			"site": "packages/content/src/markdown/preprocess.ts > markdown_group > markup > throw:0",
 			"reason": "a coded failure inside the compile (the frontmatter parser's own) passes through with its own code, never wrapped",
 			"test": "packages/content/test/markdown.test.ts",
 			"name": "frontmatter the parser refuses fails with its own code, never wrapped as a compile failure"
 		},
 		{
-			"site": "packages/content/src/markdown/index.ts > ogygiaPreprocess > markup > throw:1",
+			"site": "packages/content/src/markdown/preprocess.ts > markdown_group > markup > throw:1",
 			"reason": "any other compile failure becomes content_markdown_compile_failed, naming the page and mdsvex's message",
 			"test": "packages/content/test/markdown-start.test.ts",
 			"name": "mdsvex fails once: the build error is coded, and the next compile of the page renders"
@@ -386,7 +386,13 @@
 			"name": "a page mdsvex refuses fails coded, naming the page, and keeps nothing: the next read has its ranges"
 		},
 		{
-			"site": "packages/content/src/markdown/index.ts > load_math > import:0",
+			"site": "packages/content/src/markdown/preprocess.ts > register_island_scanner > scan > walk > catch:0",
+			"reason": "a folder under src the build scan cannot read holds no pages to watch, and the scan reads the rest; proved by hand: the catch made to rethrow turns the test red",
+			"test": "packages/content/test/markdown.test.ts",
+			"name": "a folder under src the build scan cannot read holds no pages, and the scan still reads the rest"
+		},
+		{
+			"site": "packages/content/src/markdown/preprocess.ts > load_math > import:0",
 			"reason": "the math renderer, loaded only when math is on; a load that fails is coded content_markdown_compile_failed with its reason, and is not kept: the next compile loads it again",
 			"test": "packages/content/test/markdown-math-load.test.ts",
 			"name": "a math renderer that does not load fails the page coded, and the next compile loads it again"
@@ -6104,7 +6110,7 @@
 			"name": "unknown preset on a variant errors listing the configured names"
 		},
 		{
-			"site": "packages/content/src/markdown/index.ts > stamps_of > catch:0",
+			"site": "packages/content/src/markdown/preprocess.ts > stamps_of > catch:0",
 			"reason": "a file a kept compile read that is gone has no time: the kept compile is not reused, and the page compiles again",
 			"test": "packages/content/test/markdown-extensions.test.ts",
 			"name": "a file the extension’s output reads, gone since the document was kept, compiles it again so the extension says so"
@@ -7231,9 +7237,6 @@
 		"packages/content/src/macros/git.ts > safe > catch:0",
 		"packages/content/src/macros/loaders.ts > extract_preset > throw:0",
 		"packages/content/src/macros/regions.ts > glob_relative > catch:0",
-		"packages/content/src/markdown/index.ts > register_island_scanner > scan > import:0",
-		"packages/content/src/markdown/index.ts > register_island_scanner > scan > import:1",
-		"packages/content/src/markdown/index.ts > register_island_scanner > scan > walk > catch:0",
 		"packages/content/src/server.ts > withRemotes > list > throw:0",
 		"packages/content/src/site/dimensions.ts > Dimensions > constructor > throw:0",
 		"packages/content/src/site/dimensions.ts > Dimensions > constructor > throw:1",

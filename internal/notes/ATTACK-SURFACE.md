@@ -289,7 +289,7 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 
 ## HTML sinks: markup written into a page as markup
 
-27 entries.
+26 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
@@ -297,7 +297,6 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/compiler/src/ownership-stamps.ts` | `(module)` | `{@html}` | 1 |
 | `packages/compiler/src/region/marked-imports.ts` | `misuse_of` | `{@html}` | 1 |
 | `packages/content/src/markdown/document.ts` | `as_html_tag` | `{@html}` | 1 |
-| `packages/content/src/markdown/document.ts` | `HTML_TAG_G` | `{@html}` | 1 |
 | `packages/content/src/markdown/region-emit.ts` | `try_region_emit` | `{@html}` | 1 |
 | `packages/content/src/site/components/BlogShell.svelte` | `(module)` | `{@html}` | 1 |
 | `packages/content/src/site/components/CodeChrome.svelte` | `set_icon` | `innerHTML =` | 1 |

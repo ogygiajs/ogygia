@@ -19,7 +19,13 @@ import { OgygiaError, warn } from '../messages/build.ts';
 import { first_cause } from '../messages/cause.ts';
 import { app_identity, cache_identity } from './cache-identity.ts';
 import { take_marks, type Overlays } from './markers.ts';
-import { as_html_tag, escape_braces, SLOT_TAG, TAB_STOP_OK } from './document.ts';
+import {
+	as_html_tag,
+	escape_braces,
+	SLOT_TAG,
+	TAB_STOP_OK,
+	type TemplateReader
+} from './document.ts';
 import {
 	default_pipeline,
 	fence_meta_of,
@@ -344,16 +350,17 @@ function tab_stops(b: HighlightedBlock, note: string): HighlightedBlock {
 	return { ...b, body: parts.join('') };
 }
 
-/** Each block a Svelte page shows, with its tab stops, and the code in its `<pre>` as one
- *  `{@html}` tag unless Svelte reads live expressions in it. */
-export function svelte_blocks(h: HighlightConfig): HighlightConfig {
+/** Each block a page shows, with its tab stops. For a template Svelte reads, the code in its
+ *  `<pre>` is one `{@html}` tag unless Svelte reads live expressions in it; a template read as data
+ *  keeps its code as markup, so the region emit opens no tag. */
+export function svelte_blocks(h: HighlightConfig, reader: TemplateReader): HighlightConfig {
 	return {
 		...h,
 		block(code, lang, meta, ctx) {
 			const b = h.block(code, lang, meta, ctx);
 			if (b === null) return null;
 			const shown = tab_stops(b, TAB_STOP_OK);
-			if (shown.attributes === null || shown.live !== null) return shown;
+			if (reader === 'data' || shown.attributes === null || shown.live !== null) return shown;
 			return { ...shown, body: as_html_tag(shown.body) };
 		}
 	};

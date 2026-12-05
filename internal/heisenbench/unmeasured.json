@@ -529,7 +529,7 @@
 			"reason": "build time, reads one package's shipped folder from disk (no step count to measure: file system work), three calls per process; proven in packages/content/test/markdown-cache-reader.test.ts (#2075)"
 		},
 		{
-			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > installed_now",
+			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > installed_now",
 			"reason": "the preprocessor's own memo of app_identity: one read on its first compile, then the kept answer; proven in packages/content/test/markdown-cache-identity.test.ts"
 		},
 		{
@@ -8885,7 +8885,7 @@
 			"reason": "reads the package's own files once per process to key content's markdown cache; packages/image/test/markdown-cache-key.test.ts runs it"
 		},
 		{
-			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > doc_sig > map:0~16553b",
+			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > doc_sig > map:0~16553b",
 			"reason": "one markdown extension's name and cache key joined into the document key, once per extension per markdown compile, constant work; packages/content/test/markdown-extensions.test.ts runs it"
 		},
 		{
@@ -9057,7 +9057,7 @@
 			"reason": "once per live server: two mkdirs, two lstats and the store opened; test/server.test.ts runs it"
 		},
 		{
-			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > group > markup > kept",
+			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > group > markup > kept",
 			"reason": "constant work: one object of the compiled code and its file lists, once per compile kept"
 		},
 		{
@@ -11801,7 +11801,7 @@
 			"reason": "a dynamic import of an optional twoslash package, once per highlighter config; Heisenbench refuses the import's fs.realpathSync inside its measuring window"
 		},
 		{
-			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > fence_key",
+			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > fence_key",
 			"reason": "the preprocessor's fence key, built once and kept in its closure (hidden state); its work is fence_config_key"
 		},
 		{
@@ -11993,15 +11993,15 @@
 			"reason": "drops the blank a removed {#id} leaves at a heading's end: the last text node of a heading node view (not cloneable)"
 		},
 		{
-			"id": "packages/content/src/markdown/index.ts > load_math",
+			"id": "packages/content/src/markdown/preprocess.ts > load_math",
 			"reason": "a dynamic import of mdsvex/math, once per preprocessor with math on; Heisenbench refuses an import inside its measuring window; the math tests run it"
 		},
 		{
-			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > group > markup > compile_inputs:0~1615b1 > flatMap:0~638b69",
+			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > group > markup > compile_inputs:0~1615b1 > flatMap:0~638b69",
 			"reason": "the parse plugins of each markdown extension, once per page compile; an extension is a plugin object of closures (not cloneable); the markdown extension tests run it"
 		},
 		{
-			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > group > markup > compile_inputs:0~1615b1 > frontmatter > parse",
+			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > group > markup > compile_inputs:0~1615b1 > frontmatter > parse",
 			"reason": "the frontmatter reader mdsvex calls once per page that has frontmatter, inside its session (not replayable); its work is parse_yaml, which the frontmatter tests run"
 		},
 		{
@@ -12081,7 +12081,7 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
-			"id": "packages/content/src/markdown/index.ts > sections_line",
+			"id": "packages/content/src/markdown/preprocess.ts > sections_line",
 			"reason": "writes a page's sections to the build cache (a file write into a folder set from the app root, hidden state) and returns the line that imports them, or holds them inline, once per page compile; the search-sections tests read both forms back, with a writable folder, a locked one and none"
 		},
 		{
@@ -12289,7 +12289,7 @@
 			"reason": "unescapes one code block's template text, linear in the block; proven in packages/content/test/markdown.test.ts"
 		},
 		{
-			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > group > markup > written_at",
+			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > group > markup > written_at",
 			"reason": "maps one line through the page's line maps, constant work per line; proven in packages/content/test/markdown-extensions.test.ts"
 		},
 		{

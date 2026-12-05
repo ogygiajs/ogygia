@@ -30,17 +30,16 @@ export function escape_braces(markup: string): string {
 }
 
 const TEMPLATE_SPECIAL_G = /[\\`]|\$(?=\{)/g;
-const TEMPLATE_ESCAPE_G = /\\([\s\S])/g;
-const HTML_TAG_G = /\{@html `((?:[^`\\]|\\[\s\S])*)`\}/g;
 
-/** Markup as one Svelte `{@html}` tag: Svelte compiles it as a single node, not a node per tag. */
+/** Who reads the template a page compiles to: Svelte compiles it, or the region emit serializes it
+ *  as data (INVARIANTS · REGION-DATA). */
+export type TemplateReader = 'svelte' | 'data';
+
+/** Markup as one Svelte `{@html}` tag: Svelte compiles it as a single node, not a node per tag.
+ *  Only for a template Svelte reads; a template read as data keeps its markup (INVARIANTS ·
+ *  REGION-DATA). */
 export function as_html_tag(markup: string): string {
 	return `{@html \`${markup.replace(TEMPLATE_SPECIAL_G, '\\$&')}\`}`;
-}
-
-/** A template with each `{@html}` tag {@link as_html_tag} wrote back as the markup it holds. */
-export function html_tags_opened(template: string): string {
-	return template.replace(HTML_TAG_G, (_, inner: string) => inner.replace(TEMPLATE_ESCAPE_G, '$1'));
 }
 
 function escape_markup(text: string): string {
