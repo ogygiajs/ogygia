@@ -12433,8 +12433,24 @@
 			"reason": "dev and rules builds only, once per check: reads the module-level key registry (hidden state by design: the registry is the page's one router CSS table); proven in packages/core/test/component-css-head-once.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/core.ts > keep_slot_markup",
-			"reason": "runs inside a region's first connect, which hydrate.bench.ts › region element: a 250-block page boots and its islands wake counts"
+			"id": "packages/core/src/region-snippet.ts > freeze_live_snippets",
+			"reason": "once per hole per render; JSON-exact props return at the first check"
+		},
+		{
+			"id": "packages/core/src/region-snippet.ts > freeze_live",
+			"reason": "called only for a function a hole's props hold"
+		},
+		{
+			"id": "packages/core/src/region-parts/hole-facts.svelte.ts > HoleFacts > derived:0~0ed3d5",
+			"reason": "once per hole: the props it hands on, read by the endpoint, wire and identity"
+		},
+		{
+			"id": "packages/core/src/portable-form.ts > to_portable",
+			"reason": "the one property read the walk did inline before; with_portable_forms's own measure counts it"
+		},
+		{
+			"id": "packages/core/src/portable-form.ts > map_functions",
+			"reason": "the walk with_portable_forms ran before, now shared with the hole freeze; its callers' measures count it"
 		}
 	]
 }
