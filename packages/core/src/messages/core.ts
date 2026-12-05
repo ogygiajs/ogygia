@@ -269,6 +269,21 @@ export const ERRORS = {
 			and line point at it. Pass plain data, or give the class a codec.
 		`
 	},
+	asset_path_unresolvable: {
+		text: (a: { path: string }): string => prose`
+			ogygia cannot make a URL for ${a.path}: Kit's \`asset()\` would read it as a route (it holds
+			a \`[\`, a \`(\` or an empty segment), and this Kit's answer for \`/_app\` is not its prefix
+			and the path, so the prefix cannot be taken from it.
+		`,
+		details: (): string => prose`
+			ogygia runs each URL it bakes through Kit's \`asset()\`. A path Kit would read as a route
+			(a \`[param]\`, a \`(group)\`, an empty segment) is not handed to Kit: ogygia takes Kit's
+			prefix from its answer for \`/_app\` and puts the path after it, as the path is a file.
+			Here Kit's answer was not a prefix and \`/_app\`, so no prefix could be read. Rename the
+			file or folder so its path has no \`[\`, \`(\` or \`//\`, or report the Kit setup that
+			answers this way.
+		`
+	},
 	function_prop_cannot_cross: {
 		text: (a: { where: string; reason: string }): string => prose`
 			${a.where} is a function that can't cross the island boundary — ${a.reason}. Island props

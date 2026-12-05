@@ -3194,6 +3194,12 @@
 			"name": "refuses getRequestEvent with request_event_server_only"
 		},
 		{
+			"site": "packages/core/src/kit-paths.ts > literal_path > throw:0",
+			"reason": "a test reaches it: a route-looking URL with a Kit whose answer is not a prefix fails with its code; the throw removed lets Kit's uncoded missing-parameter throw out and the test red",
+			"test": "packages/core/test/kit-paths.test.ts",
+			"name": "a URL Kit would read as a route, with a Kit whose answer is not a prefix and the path, fails with its code, never Kit's missing-parameter throw (#2449)"
+		},
+		{
 			"site": "packages/core/src/region-snippet.ts > host_context > catch:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the catch made to rethrow turns the test red",
 			"test": "packages/core/test/region-snippet-dev-css.test.ts",
@@ -6582,6 +6588,12 @@
 			"reason": "an answer that is not a failed hop (a body that breaks off) fails the mutation with its own error; proved by hand: the rethrow removed turns the test red, twice",
 			"test": "packages/federation/test/peer-unreachable.test.ts",
 			"name": "a mutation whose answer breaks off mid-body fails with that break, as it came"
+		},
+		{
+			"site": "packages/config/src/macros-typed.ts > plugin_macros > throw:0",
+			"reason": "a value that is not an ogygia plugin is refused, so a macros-typed test never compares an empty list; proved by hand: the throw removed turns the test red",
+			"test": "packages/compiler/test/core-macros-typed.test.ts",
+			"name": "the macro reader refuses a value that is not an ogygia plugin"
 		},
 		{
 			"site": "packages/config/src/sim.ts > env_number > throw:0",
