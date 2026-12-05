@@ -173,6 +173,10 @@
 			"reason": "only after a hydrate failed, per live element with an open shadow root: one pass over its shadow root's elements, linear in them"
 		},
 		{
+			"id": "packages/core/src/runtime/drift-watch.ts > SleepWatch > #add",
+			"reason": "per element a sleeping region gained or had a field attribute rewritten: one WeakSet add and a flag, constant work"
+		},
+		{
 			"id": "packages/core/src/runtime/drift-watch.ts > as_key",
 			"reason": "per attribute record of a sleeping region (an id, name, type or value change): two compares, constant work"
 		},
