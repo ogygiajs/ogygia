@@ -8,6 +8,7 @@ import {
 	parse_region_html,
 	vouch_page_html
 } from '../../src/runtime/html-sink.ts';
+import { NOSCRIPT_TEXT_MARK } from '../../src/runtime/noscript-text.ts';
 
 const parse = (html: string): Document => parse_page_document(vouch_page_html(html));
 const region = (html: string): DocumentFragment => parse_region_html(vouch_page_html(html));
@@ -136,7 +137,7 @@ function closed_root_noscripts(host: Element): { texts: string[]; marked: number
 	const content = doc.querySelector('template')!.content;
 	return {
 		texts: texts(content),
-		marked: content.querySelectorAll('noscript[data-ogygia-noscript-text]').length
+		marked: content.querySelectorAll(`noscript[${NOSCRIPT_TEXT_MARK}]`).length
 	};
 }
 
@@ -197,8 +198,8 @@ test.each([
 			const content = root.querySelector('template')!.content;
 			expect(content.querySelector('b'), html).toBeNull();
 			expect(texts(content), html).toEqual([text]);
-			expect(root.querySelector('[data-ogygia-noscript-text]'), html).toBeNull();
-			expect(content.querySelector('[data-ogygia-noscript-text]'), html).toBeNull();
+			expect(root.querySelector(`[${NOSCRIPT_TEXT_MARK}]`), html).toBeNull();
+			expect(content.querySelector(`[${NOSCRIPT_TEXT_MARK}]`), html).toBeNull();
 		}
 	}
 );
@@ -213,7 +214,7 @@ test('a <noscript> after an end tag a shadow root template keeps from crossing i
 		const shadow = root.querySelector('x-h div')!.shadowRoot!;
 		expect(shadow.querySelector('style')).toBeNull();
 		expect(texts(shadow)).toEqual(['<style>p{color:red}</style>']);
-		expect(shadow.querySelector('[data-ogygia-noscript-text]')).toBeNull();
+		expect(shadow.querySelector(`[${NOSCRIPT_TEXT_MARK}]`)).toBeNull();
 	}
 });
 

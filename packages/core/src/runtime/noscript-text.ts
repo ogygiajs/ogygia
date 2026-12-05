@@ -11,6 +11,9 @@ const RAW_CLOSE: ReadonlyMap<string, RegExp> = /* @__PURE__ */ new Map(
 	])
 );
 
+/** The attribute a scan sets aside a `<noscript>`'s text in, named per session so an author's own attribute is never taken for it. */
+export const NOSCRIPT_TEXT_MARK = `${OGYGIA_NOSCRIPT_TEXT}-${Math.random().toString(36).slice(2, 10)}`;
+
 const READS_RAW = /* @__PURE__ */ new WeakMap<Document, boolean>();
 
 // @why a document with no browsing context parses with scripting off, so a `<noscript>` holds elements (and one in the head ends the head early), while the page's own parser reads its content as text; the parse is kept inert, so the text is set aside before it (test: packages/core/test/browser/noscript-parse.test.ts › a head <noscript> holding an element leaves the head as a full load does)
@@ -38,7 +41,7 @@ export function noscript_text_aside(
 		} else
 			out.push(
 				html.slice(from, start),
-				`<noscript ${OGYGIA_NOSCRIPT_TEXT}="${text.replaceAll('&', '&amp;').replaceAll('"', '&quot;')}"`,
+				`<noscript ${NOSCRIPT_TEXT_MARK}="${text.replaceAll('&', '&amp;').replaceAll('"', '&quot;')}"`,
 				html.slice(start + 9, end),
 				'</noscript>'
 			);
@@ -400,9 +403,9 @@ function raw_end(html: string, from: number, name: string): number {
 }
 
 function noscript_text_back(root: ParentNode): void {
-	for (const ns of root.querySelectorAll(`noscript[${OGYGIA_NOSCRIPT_TEXT}]`)) {
-		ns.textContent = ns.getAttribute(OGYGIA_NOSCRIPT_TEXT);
-		ns.removeAttribute(OGYGIA_NOSCRIPT_TEXT);
+	for (const ns of root.querySelectorAll(`noscript[${NOSCRIPT_TEXT_MARK}]`)) {
+		ns.textContent = ns.getAttribute(NOSCRIPT_TEXT_MARK);
+		ns.removeAttribute(NOSCRIPT_TEXT_MARK);
 	}
 }
 
