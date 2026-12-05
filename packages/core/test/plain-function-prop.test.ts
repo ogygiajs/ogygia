@@ -109,6 +109,12 @@ describe('a callback inside a prop (#2385)', () => {
 		expect(() => cross(v)).toThrow(/function_prop_cannot_cross/);
 	});
 
+	it('the refusal names the island', () => {
+		expect(() => cross({ config: { onSelect: callback } })).toThrow(
+			/^\[ogygia\] island Probe: a function inside a prop is a function that can't cross/
+		);
+	});
+
 	it('a snippet inside an object or an array still freezes to its HTML', () => {
 		const raw = createRawSnippet(() => ({ render: () => '<p>raw</p>' }));
 		expect(cross({ slots: { raw }, list: [bare_snippet()] })).toMatch(

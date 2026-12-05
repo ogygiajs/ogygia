@@ -362,6 +362,41 @@ class RendererWatch {
 }
 
 /**
+ * A bare function frozen to the HTML it renders, as it crosses at any depth of a prop. A callback is
+ * refused with `function_prop_cannot_cross` (`where` names it): one that takes no arguments before it
+ * runs, and on the server one that never writes to the renderer it is handed.
+ */
+function freeze_bare(fn: Fn, where: string, label?: string): RegionSnippet {
+	// @why every compiled Svelte snippet and createRawSnippet takes its renderer or anchor first, so a function that takes nothing is a callback (test: test/plain-function-prop.test.ts › a compiled parameterless snippet and a createRawSnippet take an argument, so they freeze and are never refused)
+	if (fn.length === 0 && fn.name !== SVELTE_INVALID_DEFAULT_SNIPPET)
+		throw callback_refused(
+			where,
+			'it takes no arguments, so it is a plain function: a snippet takes its renderer'
+		);
+	if (BROWSER) return capture_static(fn as unknown as Snippet, label);
+	const watch = new RendererWatch();
+	const frozen = capture_static(watch.calling(fn as (renderer: object) => unknown), label);
+	if (!watch.used && fn.name !== SVELTE_INVALID_DEFAULT_SNIPPET)
+		throw callback_refused(
+			where,
+			'it never wrote to the renderer it was handed, so it is a plain function: a snippet writes its markup there'
+		);
+	return frozen;
+}
+
+/** `function_prop_cannot_cross`, carrying its `where` and `reason` so a caller that knows the
+ *  island can name it (props-wire.ts). */
+export function callback_refused(
+	where: string,
+	reason: string
+): Error & { code: string; where: string; reason: string } {
+	return Object.assign(new OgygiaError('function_prop_cannot_cross', { where, reason }), {
+		where,
+		reason
+	});
+}
+
+/**
  * Prepare an island's props for crossing: freeze each BARE snippet prop to a single-rooted static
  * region snippet, so the SAME value renders the island body AND serializes — the body HTML and the
  * revived client snippet then agree byte-for-byte, and hydration adopts cleanly. Both legs freeze,
@@ -388,27 +423,11 @@ export function prepare_region_props(
 			!(v as RegionSnippet).__ogRegion &&
 			(v as unknown as Record<symbol, unknown>)[Symbol.for('ogygia.fn')] === undefined // og.$ fn: crosses as a fn ref
 		) {
-			// @why every compiled Svelte snippet and createRawSnippet takes its renderer or anchor first, so a function that takes nothing is a callback (test: test/plain-function-prop.test.ts › a compiled parameterless snippet and a createRawSnippet take an argument, so they freeze and are never refused)
-			if (v.length === 0 && v.name !== SVELTE_INVALID_DEFAULT_SNIPPET)
-				throw new OgygiaError('function_prop_cannot_cross', {
-					where: island ? `island ${island}: prop \`${k}\`` : `prop \`${k}\``,
-					reason: 'it takes no arguments, so it is a plain function: a snippet takes its renderer'
-				});
-			if (BROWSER) {
-				(out ??= { ...props })[k] = capture_static(v as Snippet, k);
-				continue;
-			}
-			const watch = new RendererWatch();
-			(out ??= { ...props })[k] = capture_static(
-				watch.calling(v as (renderer: object) => unknown),
+			(out ??= { ...props })[k] = freeze_bare(
+				v as Fn,
+				island ? `island ${island}: prop \`${k}\`` : `prop \`${k}\``,
 				k
 			);
-			if (!watch.used && v.name !== SVELTE_INVALID_DEFAULT_SNIPPET)
-				throw new OgygiaError('function_prop_cannot_cross', {
-					where: island ? `island ${island}: prop \`${k}\`` : `prop \`${k}\``,
-					reason:
-						'it never wrote to the renderer it was handed, so it is a plain function: a snippet writes its markup there'
-				});
 		}
 	}
 	return out ?? props;
@@ -512,7 +531,7 @@ export function register_snippet_kind(): void {
 		encode(value) {
 			const branded = (value as RegionSnippet).__ogRegion;
 			if (branded) return { d: branded };
-			return { d: capture_static(value as unknown as Snippet).__ogRegion };
+			return { d: freeze_bare(value as Fn, 'a function inside a value that crosses').__ogRegion };
 		},
 		decode(ref) {
 			return make(ref.d as RegionSnippetDescriptor);
