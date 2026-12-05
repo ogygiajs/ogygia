@@ -537,6 +537,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 					other_kit = other_running_kit(root, running);
 					return {
 						resolve: { dedupe: other_kit === null ? ['@sveltejs/kit'] : [] },
+						...(other_kit === null ? {} : { ssr: { noExternal: ['@sveltejs/kit'] } }),
 						...(constants === null
 							? {}
 							: { define: core_defines({ ...constants, kit_major: kit_major(running) }) })
