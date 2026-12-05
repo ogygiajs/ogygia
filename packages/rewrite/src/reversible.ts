@@ -331,8 +331,8 @@ interface Frame {
 	introduced: boolean;
 	/** settle: a stand-in's real tag */
 	as?: string;
-	/** mark: inside a template's content, which no restore reads */
-	tpl?: boolean;
+	hidden?: boolean;
+	is_template?: boolean;
 	/** the region kind this element opened (an `<ogygia-region>`) */
 	region?: 'island' | 'lake' | 'hole';
 }
@@ -625,8 +625,7 @@ export function mark_with(
 		next: 0,
 		owned: o.owned,
 		under: -1,
-		introduced: false,
-		tpl: false
+		introduced: false
 	}));
 	let in_body = kind !== 'document';
 	let last_was_pre_start = false;
@@ -709,7 +708,8 @@ export function mark_with(
 					// the text marks: inside a planned host's children, the nearest planned host
 					under: host !== -1 && planned[host] ? host : under_now(),
 					introduced: false,
-					tpl: name === 'template' || (parent?.tpl ?? false)
+					hidden: (parent?.hidden ?? false) || (name === 'template' && !foreign && !shadow_tpl),
+					is_template: name === 'template' && !foreign
 				});
 			}
 			last_was_pre_start = name === 'pre' || name === 'listing';
@@ -758,7 +758,10 @@ export function mark_with(
 			if (tok.t === 'comment' && !tok.unclosed) {
 				const at = comment_text_at(html, tok.start);
 				if (html.startsWith('og-', at)) {
-					const k = top()?.tpl ? -1 : under_now();
+					let s = top()?.hidden ? -1 : stack.length - 1;
+					while (s >= 0 && !(stack[s].is_template ?? false) && !(planned[stack[s].host] ?? false))
+						s--;
+					const k = s >= 0 && !(stack[s].is_template ?? false) ? stack[s].host : -1;
 					out.push(html.slice(pos, at), `og-e ${k === -1 ? '-' : k} `);
 					pos = at;
 				}
@@ -839,6 +842,9 @@ export interface Settled {
 	planned: number;
 	/** stand-ins written */
 	stand_ins: number;
+	/** the planned hosts and stand-ins the page shows (not inside a template's content): what a
+	 *  later chunk's restore finds */
+	shown: number;
 	/** `data-og-head` assets lifted out of a document's body, for its head (deduped by key) */
 	head: string[];
 	/** dev: each planned Svelte-owned host's original children, for the browser's check */
@@ -992,6 +998,7 @@ export function settle(
 	const head_keys = new Set<string>();
 	let head_cut: { start: number; name: string; depth: number; key: string } | null = null;
 	let stand_ins = 0;
+	let shown = 0;
 	let pending_text: { k: number; i: number; comment_at: number; og: 'c' | 't' } | null = null;
 	const doc = record.kind === 'document';
 
@@ -1066,9 +1073,19 @@ export function settle(
 				const sp = html.indexOf(' ', at + 5);
 				if (sp !== -1 && sp < tok.end) {
 					const k = html.slice(at + 5, sp);
-					if (k === '-' || !plan.has(host_id(k))) {
+					let reader = -1;
+					if (!(stack[stack.length - 1]?.hidden ?? false))
+						for (let s = stack.length - 1; s >= 0 && !(stack[s].is_template ?? false); s--)
+							if (plan.has(stack[s].host)) {
+								reader = stack[s].host;
+								break;
+							}
+					if (reader === -1) {
 						out.push(html.slice(pos, at));
 						pos = sp + 1;
+					} else if (k === '-' || host_id(k) !== reader) {
+						out.push(html.slice(pos, at + 5), String(reader));
+						pos = sp;
 					}
 				}
 				continue;
@@ -1140,6 +1157,11 @@ export function settle(
 				const trigger = close !== -1 ? stack[close] : undefined;
 				if (introduced || trigger?.introduced) stand_in = true;
 			}
+			const hidden =
+				(parent?.hidden ?? false) ||
+				(name === 'template' &&
+					tok.space === false &&
+					!has_attr(parse_attrs(html, tok.name_end), 'shadowrootmode'));
 			const self = tok.self;
 			if (stand_in) elements.start('og-as', self, false, 0, name);
 			else elements.start(name, self, false, html_attrs(html, name, tok.name_end));
@@ -1161,8 +1183,10 @@ export function settle(
 			const host = og_h ? host_id(og_h.value) : -1;
 			if (og_h) {
 				const k = host;
-				if (og_h.name === 'og-h' && record.hosts.has(k) && has_attr(attrs, 'og-shadow'))
+				if (og_h.name === 'og-h' && record.hosts.has(k) && has_attr(attrs, 'og-shadow')) {
 					plan.add(k);
+					if (!hidden) shown++;
+				}
 				if (og_h.name === 'og-u' || !plan.has(k)) {
 					remove.add(og_h.name);
 					remove.add('og-shadow');
@@ -1191,7 +1215,10 @@ export function settle(
 				reset || stand_in
 					? `${reset ? ` og-r="${escape_amp_quot(JSON.stringify(reset))}"` : ''}${stand_in ? ` tag="${name}"` : ''}`
 					: '';
-			if (stand_in) stand_ins++;
+			if (stand_in) {
+				stand_ins++;
+				if (!hidden) shown++;
+			}
 			if (remove.size || add || stand_in) {
 				out.push(
 					html.slice(pos, tok.start),
@@ -1206,7 +1233,9 @@ export function settle(
 					next: 0,
 					owned: false,
 					under: -1,
-					introduced
+					introduced,
+					hidden,
+					is_template: name === 'template' && tok.space === false
 				});
 			continue;
 		}
@@ -1238,6 +1267,7 @@ export function settle(
 		html: out.join(''),
 		planned: plan.size,
 		stand_ins,
+		shown,
 		head,
 		...(check ? { check } : {})
 	};
@@ -1517,7 +1547,7 @@ export async function transformMarkup(
 	const marked = mark(html, kind, !!opts.csr);
 	if (!marked) {
 		const out = await transform(html);
-		return { html: out, planned: 0, stand_ins: 0, head: [] };
+		return { html: out, planned: 0, stand_ins: 0, shown: 0, head: [] };
 	}
 	return settle(await transform(marked.html), marked.record, { dev: opts.dev });
 }

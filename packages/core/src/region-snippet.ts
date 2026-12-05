@@ -35,7 +35,7 @@ import { BROWSER, DEV } from 'esm-env';
 import { register_kind, mint } from './ref.ts';
 import { kit_render_context, kit_request_event } from './server/kit-context.ts';
 import { document_counts, type SlotSeq } from './server/document-counts.ts';
-import { PORTABLE_FORM, with_portable_forms } from './portable-form.ts';
+import { PORTABLE_FORM, map_functions, with_portable_forms, type Fn } from './portable-form.ts';
 import { analyze } from './seed-refs.ts';
 import { fnv1a, fnv1a32 } from './contract/hash.ts';
 import { import_entry, unmark_html_ranges } from '#browser-half';
@@ -342,6 +342,28 @@ export function region_snippet(input: Snippet | RawRegionSnippet): RegionSnippet
 	return snip;
 }
 
+class RendererWatch {
+	used = false;
+	calling(fn: (renderer: object, ...args: unknown[]) => unknown): Snippet {
+		return ((renderer: object, ...args: unknown[]) =>
+			fn(
+				new Proxy(renderer, {
+					get: (target, key) => {
+						const value: unknown = Reflect.get(target, key);
+						if (typeof value !== 'function') return value;
+						if (value === (Object.prototype as Record<PropertyKey, unknown>)[key])
+							return value.bind(target);
+						return (...args: unknown[]) => {
+							this.used = true;
+							return (value as (...a: unknown[]) => unknown).apply(target, args);
+						};
+					}
+				}),
+				...args
+			)) as unknown as Snippet;
+	}
+}
+
 /**
  * Prepare an island's props for crossing: freeze each BARE snippet prop to a single-rooted static
  * region snippet, so the SAME value renders the island body AND serializes — the body HTML and the
@@ -375,11 +397,42 @@ export function prepare_region_props(
 					where: island ? `island ${island}: prop \`${k}\`` : `prop \`${k}\``,
 					reason: 'it takes no arguments, so it is a plain function: a snippet takes its renderer'
 				});
-			(out ??= { ...props })[k] = capture_static(v as Snippet, k);
+			if (BROWSER) {
+				(out ??= { ...props })[k] = capture_static(v as Snippet, k);
+				continue;
+			}
+			const watch = new RendererWatch();
+			(out ??= { ...props })[k] = capture_static(
+				watch.calling(v as (renderer: object) => unknown),
+				k
+			);
+			if (!watch.used && v.name !== SVELTE_INVALID_DEFAULT_SNIPPET)
+				throw new OgygiaError('function_prop_cannot_cross', {
+					where: island ? `island ${island}: prop \`${k}\`` : `prop \`${k}\``,
+					reason:
+						'it never wrote to the renderer it was handed, so it is a plain function: a snippet writes its markup there'
+				});
 		}
 	}
 	return out ?? props;
 }
+
+/**
+ * A server region's props as they cross: each live snippet in them (at any depth) frozen to the HTML
+ * it renders, as a bare snippet freezes. A server region renders on the server and nothing in it
+ * hydrates but its own islands, so a live snippet there is HTML; frozen where it is handed over, it
+ * renders with the page's data, which the region's own render may not have. Returns the original
+ * object when nothing changed.
+ */
+export function freeze_live_snippets(props: Record<string, unknown>): Record<string, unknown> {
+	if (analyze(props).json) return props;
+	return map_functions(props, freeze_live);
+}
+
+const freeze_live = (fn: Fn): unknown =>
+	(fn as unknown as RegionSnippet).__ogRegion?.m === 'live'
+		? capture_static(fn as unknown as Snippet)
+		: fn;
 
 // ── slot mode: children cross by IN-PLACE render + client adoption (no capture, no double-render) ──
 /** The SSR marker that fences an island's in-place children so the client can adopt exactly that range.

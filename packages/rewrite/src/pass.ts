@@ -25,6 +25,7 @@ import {
 import { restore_roots, restore_with } from './restore.ts';
 import { hold_in, hold_out, holds, refused_attr, type HeldPart, type Holds } from './hold.ts';
 import {
+	Context,
 	matcher,
 	scan,
 	scan_state,
@@ -94,13 +95,13 @@ export interface PassOptions {
  *  answers and router swaps. Its text closed-safe like every inline code ogygia writes
  *  (test/restorer-inline-safe.test.ts). */
 export const RESTORER_SCRIPT: string = `<script ${OG_RESTORE}>${closeSafe(`(function(){var u=${isScriptUrl.toString()},w=${restore_with.toString()},k=(${restore_roots.toString()})(),r=function(d,l,n){return w(u,k,d,l,n)};window.__og_restore=r;window.__og_restore_adopt=function(){k.adopt()};r(document)})()`)}</script>`;
-/** @internal A later chunk's restore: the hosts that came after the last restore (`lite`: none
- *  inside a declarative shadow root), told how many the chunk holds; the restorer reads the whole
- *  page itself when its mark is in a table or it finds fewer than that after the mark (a script
- *  moved one). `RESTORE_CALL_FULL`: every host in the document, when the chunk put one where the
+/** @internal A later chunk's restore: the hosts and stand-ins that came after the last restore
+ *  (`lite`: none inside a declarative shadow root), told how many the page shows; the restorer
+ *  reads the whole page itself when its mark is in a table or it finds fewer than that after the
+ *  mark (a script moved one). `RESTORE_CALL_FULL`: every host in the document, when the chunk put one where the
  *  short read does not reach. */
-export const restore_call = (hosts: number): string =>
-	`<script ${OG_RESTORE}>__og_restore(document,1,${hosts})</script>`;
+export const restore_call = (shown: number): string =>
+	`<script ${OG_RESTORE}>__og_restore(document,1,${shown})</script>`;
 export const RESTORE_CALL_FULL: string = `<script ${OG_RESTORE}>__og_restore(document)</script>`;
 
 const FIRST_LOAD = '<meta name="ogygia-first-load">';
@@ -114,7 +115,7 @@ interface Unit {
 	cur: string;
 	record: MarkRecord | null;
 	changed: boolean;
-	context: readonly string[];
+	context: Context;
 	form: boolean;
 }
 
@@ -126,7 +127,7 @@ interface Target {
 	local: LocalMarks;
 	held: readonly HeldPart[] | null;
 	outer: string | null;
-	context: readonly string[];
+	context: Context;
 	form: boolean;
 }
 
@@ -273,7 +274,7 @@ class Response {
 	stand_ins = false;
 	first_load = false;
 	buffer: string[] | null = null;
-	waiting = '';
+	waiting: Restore | null = null;
 	outside = '';
 
 	constructor(steps: readonly Step[], event: RequestEvent, opts: PassOptions) {
@@ -506,7 +507,7 @@ function judge(el: RewriteElement, out: unknown, at: Target): Rendered | Failure
 				: `its html does not close everything it opens: ${failure.why}`
 		};
 	if (el.restored) {
-		const lost = lost_mark(el.html, html, at.context, at.form);
+		const lost = lost_mark(el.html, html, at.context.names(), at.form);
 		if (lost !== null) return { ok: false, code: 'rewrite_marks_lost', name, error: lost };
 	}
 	return { ok: true, html, sheets };
@@ -577,7 +578,7 @@ async function run_steps(
 				const bare = outer ? outer.html : raw;
 				const held =
 					step.hold || step.content
-						? hold_out(bare, step.hold, step.content, span.context, span.form)
+						? hold_out(bare, step.hold, step.content, span.context.names(), span.form)
 						: null;
 				if (held !== null && 'code' in held) {
 					res.failed({ ok: false, code: held.code, name: span.name, error: held.error });
@@ -652,7 +653,7 @@ async function run_page(
 	if (ctx.signal.aborted) return;
 	if (typeof out !== 'string')
 		return page_failed(res, ctx, `page returned ${typeof out}, not a string`, null);
-	const lost = lost_mark(before, out, unit.context, unit.form);
+	const lost = lost_mark(before, out, unit.context.names(), unit.form);
 	if (lost !== null) return page_failed(res, ctx, `it lost ogygia's marks: ${lost}`, null);
 	unit.cur = out;
 	unit.changed = true;
@@ -702,6 +703,7 @@ interface UnitOut {
 	html: string;
 	restored: number;
 	stand_ins: number;
+	shown: number;
 	full: boolean;
 	check: Record<string, string> | null;
 	first_load: boolean;
@@ -714,6 +716,7 @@ function settle_unit(unit: Unit, res: Response, all: boolean, span: Span): UnitO
 			html: unit.changed ? unit.cur : unit.el,
 			restored: 0,
 			stand_ins: 0,
+			shown: 0,
 			full: false,
 			check: null,
 			first_load: false
@@ -721,7 +724,7 @@ function settle_unit(unit: Unit, res: Response, all: boolean, span: Span): UnitO
 	unplanned(res, record);
 	const s = settle(named_sheets(unit.cur, res), record, {
 		dev: res.dev,
-		context: span.context,
+		context: span.context.names(),
 		form: span.form
 	});
 	const offset = res.ids;
@@ -738,6 +741,7 @@ function settle_unit(unit: Unit, res: Response, all: boolean, span: Span): UnitO
 		html,
 		restored: s.planned,
 		stand_ins: s.stand_ins,
+		shown: span.template && !span.shadow ? 0 : s.shown,
 		full: s.planned > 0 && (span.shadow || html.indexOf('shadowrootmode') !== -1),
 		check,
 		first_load
@@ -755,7 +759,7 @@ async function rewrite_chunk(
 		res.any!,
 		res.scan,
 		page.csr,
-		res.waiting !== '' || res.outside !== ''
+		res.waiting !== null || res.outside !== ''
 	);
 	if (scanned.split)
 		res.failed(
@@ -776,11 +780,11 @@ async function rewrite_chunk(
 	for (const r of scanned.refused)
 		res.failed({ ok: false, code: 'rewrite_element_failed', name: r.name, error: r.failed });
 	if (!scanned.spans.length) {
-		if (res.waiting === '' && res.outside === '') return null;
+		if (res.waiting === null && res.outside === '') return null;
 		const outside = new Outside(res, scanned);
 		const tail: string[] = [];
 		outside.write(html, 0, html.length, tail);
-		const body = place(res, '', scanned.safe, page.body, tail);
+		const body = place(res, null, scanned.safe, page.body, tail);
 		return { html: tail.join(''), head: '', body };
 	}
 	const all = page.answer;
@@ -791,7 +795,7 @@ async function rewrite_chunk(
 			csr: false,
 			all,
 			owned: span.owned,
-			context: span.context,
+			context: span.context.names(),
 			form: span.form
 		});
 		return {
@@ -810,12 +814,14 @@ async function rewrite_chunk(
 	const settled = units.map((unit, i) => settle_unit(unit, res, all, scanned.spans[i]));
 	let restored = 0;
 	let stand_ins = 0;
+	let shown = 0;
 	let full = false;
 	let check: Record<string, string> | null = null;
 	let first_load = false;
 	for (const s of settled) {
 		restored += s.restored;
 		stand_ins += s.stand_ins;
+		shown += s.shown;
 		full ||= s.full;
 		first_load ||= s.first_load;
 		if (s.check) Object.assign((check ??= {}), s.check);
@@ -852,9 +858,7 @@ async function rewrite_chunk(
 	}
 	outside.write(html, pos, html.length, out);
 	const script =
-		restored || stand_ins
-			? (check ? check_script(check) : '') + restore_script(res, full, restored)
-			: '';
+		restored || stand_ins ? restore_of(res, check ? check_script(check) : '', full, shown) : null;
 	const body = place(res, script, scanned.safe, page.body, out);
 	return { html: out.join(''), head: head.join(''), body };
 }
@@ -921,34 +925,65 @@ export class Outside {
 	}
 }
 
+class Restore {
+	check: string;
+	first: boolean;
+	full: boolean;
+	shown: number;
+	constructor(check: string, first: boolean, full: boolean, shown: number) {
+		this.check = check;
+		this.first = first;
+		this.full = full;
+		this.shown = shown;
+	}
+
+	script(): string {
+		if (this.first) return this.check + RESTORER_SCRIPT;
+		return this.check + (this.full ? RESTORE_CALL_FULL : restore_call(this.shown));
+	}
+}
+
 function left_at_end(res: Response): string {
-	const left = `${res.outside}${res.waiting}`;
+	const left = `${res.outside}${res.waiting ? res.waiting.script() : ''}`;
 	res.outside = '';
-	res.waiting = '';
+	res.waiting = null;
 	return left;
 }
 
-function place(res: Response, script: string, safe: boolean, body: boolean, out: string[]): string {
-	const all = `${res.waiting}${script}`;
-	res.waiting = '';
-	if (!all) return '';
+function place(
+	res: Response,
+	script: Restore | null,
+	safe: boolean,
+	body: boolean,
+	out: string[]
+): string {
+	const was = res.waiting;
+	res.waiting = null;
+	const all =
+		was === null || script === null
+			? (was ?? script)
+			: new Restore(
+					was.check + script.check,
+					was.first || script.first,
+					was.full || script.full,
+					was.shown + script.shown
+				);
+	if (all === null) return '';
 	if (!body && !safe) {
 		res.waiting = all;
 		return '';
 	}
-	const now = `${res.outside}${all}`;
+	const now = `${res.outside}${all.script()}`;
 	res.outside = '';
 	if (body) return now;
 	out.push(now);
 	return '';
 }
 
-function restore_script(res: Response, full: boolean, hosts: number): string {
-	if (!res.restorer) {
-		res.restorer = true;
-		return RESTORER_SCRIPT;
-	}
-	return full ? RESTORE_CALL_FULL : restore_call(hosts);
+function restore_of(res: Response, check: string, full: boolean, shown: number): Restore {
+	const first = !res.restorer;
+	res.restorer = true;
+	return new Restore(check, first, full, shown);
 }
 
 function unplanned(res: Response, record: MarkRecord): void {
@@ -969,7 +1004,7 @@ async function rewrite_whole(
 		cur: marked ? marked.html : html,
 		record: marked ? marked.record : null,
 		changed: false,
-		context: [],
+		context: Context.NONE,
 		form: false
 	};
 	const order = await run_steps([unit], res, res.ctx(kind, csr, answer), { kind, csr });

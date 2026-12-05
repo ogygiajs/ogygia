@@ -32,6 +32,9 @@ export interface EngineRead {
 	/** Per name asked for: the upper-case letters inside the first such HTML element, sorted, or
 	 *  `null` when the engine built none. */
 	texts: Record<string, string | null>;
+	/** Per name asked for: the elements around the first such HTML element, outermost first, in
+	 *  lower case (a template's content inside its template), or `null` when the engine built none. */
+	around: Record<string, string[] | null>;
 }
 
 /** The pieces an input is made of: the tags the select rules, the form pointer, adoption, foster
@@ -191,6 +194,8 @@ export const ORACLE_POINT_PIECES: readonly string[] = [
  *  for the innermost element (headings, options, implied ends). */
 export const ORACLE_REOPEN_PIECES: readonly string[] = [
 	'<p><b>1</p>',
+	'<p><b><b><b>1</p>',
+	'<p><i>1</p>',
 	'<h1><p><b>1</p>',
 	'</br><h2>',
 	'</br><option>',
@@ -360,7 +365,12 @@ export function engine_read(html: string, names: readonly string[] = []): Engine
 		const marks: string[] = [];
 		const ids: number[] = [];
 		const texts: Record<string, string | null> = {};
-		for (const n of names) texts[n] = null;
+		const around: Record<string, string[] | null> = {};
+		for (const n of names) {
+			texts[n] = null;
+			around[n] = null;
+		}
+		const path: string[] = [];
 		const walk = (parent: ParentNode): void => {
 			for (const el of Array.from(parent.children)) {
 				const ns = el.namespaceURI ?? '';
@@ -370,15 +380,19 @@ export function engine_read(html: string, names: readonly string[] = []): Engine
 					marks.push(space + el.localName.toLowerCase());
 					ids.push(Number(mark));
 				}
-				if (space === '' && el.localName in texts && texts[el.localName] === null)
+				if (space === '' && el.localName in texts && texts[el.localName] === null) {
 					texts[el.localName] = letters_of(el.innerHTML);
+					around[el.localName] = [...path];
+				}
+				path.push(el.localName.toLowerCase());
 				walk(el);
 				if (el.localName === 'template' && el.namespaceURI?.endsWith('/xhtml'))
 					walk((el as HTMLTemplateElement).content);
+				path.pop();
 			}
 		};
 		walk(doc);
-		return { marks: marks.sort(), ids: ids.sort((a, b) => a - b), texts };
+		return { marks: marks.sort(), ids: ids.sort((a, b) => a - b), texts, around };
 	} finally {
 		frame.remove();
 	}
