@@ -57,6 +57,22 @@ describe('the server build marks what createRawSnippet makes (#2531)', () => {
 		);
 	});
 
+	it('marks a local helper that makes raw snippets, in its own module', () => {
+		const helper = dedent`
+			import { createRawSnippet } from 'svelte';
+			export const raw = (html) => createRawSnippet(() => ({ render: () => html }));
+		`;
+		expect(server_marks(helper, false)!.code).toContain("s[Symbol.for('ogygia.snippet')] = true");
+	});
+
+	it('does not follow a bare re-export of createRawSnippet: each module is marked alone, with no resolver', () => {
+		const user = dedent`
+			import { raw } from '$lib/raw';
+			export const s = raw(() => ({ render: () => '<p></p>' }));
+		`;
+		expect(server_marks(user, false)).toBeNull();
+	});
+
 	it('leaves a module that does not parse alone', () => {
 		expect(server_marks('export default function (', true)).toBeNull();
 	});
