@@ -974,6 +974,62 @@ test('an island whose hydrate failed with a typed field inside a web component�
 	region.remove();
 });
 
+test('an island whose hydrate failed after a script swapped value-less options’ labels selects the option whose value the visitor picked (#2437 review 13)', () => {
+	const { region, fail } = rows_then_read();
+	const a = region.querySelector<HTMLOptionElement>('.oa')!;
+	const b = region.querySelector<HTMLOptionElement>('.ob')!;
+	a.text = 'b';
+	b.text = 'a';
+	a.selected = true;
+	fail();
+	const picked = Array.from(region.querySelector('select')!.selectedOptions, (o) => o.value);
+	expect(picked).toEqual(['b']);
+	region.remove();
+});
+
+test('an island whose hydrate failed after a script copied a typed value into its value attribute names the field when it loses that value (#2437 review 13)', () => {
+	const { region, fail } = fields_then_read();
+	const c = input(region, '.c');
+	c.value = 'C';
+	c.setAttribute('value', c.value);
+	fail();
+	if (input(region, '.c').value !== 'C') expect(put_back_said().join('')).toContain('input');
+	region.remove();
+});
+
+test('an island whose hydrate failed after a script made a ticked checkbox its own default names it when the tick is lost (#2437 review 13)', () => {
+	const { region, fail } = rows_then_read();
+	input(region, '.ca').remove();
+	const cb = input(region, '.cb');
+	cb.checked = true;
+	cb.setAttribute('checked', '');
+	fail();
+	if (!input(region, '.cb').checked) expect(put_back_said().join('')).toContain('c');
+	region.remove();
+});
+
+test('an island whose hydrate failed after a script made typed text a textarea’s own default names it when the text is lost (#2437 review 13)', () => {
+	const { region, fail } = rows_then_read();
+	region.querySelector('.t1')!.remove();
+	const t2 = region.querySelector<HTMLTextAreaElement>('.t2')!;
+	t2.value = 'typed';
+	t2.textContent = t2.value;
+	fail();
+	if (region.querySelector<HTMLTextAreaElement>('.t2')!.value !== 'typed')
+		expect(put_back_said().join('')).toContain('textarea');
+	region.remove();
+});
+
+test('an island whose hydrate failed after a script gave a wrapper an id keeps the typed values inside it and says nothing (#2437 review 13)', () => {
+	const { region, fail } = rows_then_read();
+	region.querySelector('ul')!.id = 'tip-1';
+	input(region, '.bob input').value = 'bob5';
+	fail();
+	expect(input(region, '.bob input').value).toBe('bob5');
+	expect(put_back_said()).toEqual([]);
+	region.remove();
+});
+
 test('an island whose put-back throws still fails with its own hydrate error, and says the put-back failed (#2437 review 6)', () => {
 	const { region, fail } = state_then_read();
 	const broke = new Error('put back broke');
