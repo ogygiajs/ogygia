@@ -6984,7 +6984,7 @@
 	],
 	"equivalent": [
 		{
-			"site": "packages/core/src/runtime/router-nav.ts > navigate > build > abort:4",
+			"site": "packages/core/src/runtime/router-nav.ts > navigate > build > abort:3",
 			"why": "an abort that lands while the restorer wait settles true (a later visit ends this one's attempt first, which settles the wait false) is caught again by the check after seeds_ready: between the two, only the incoming document, never attached, is restored, and its deferred regions are batched on the next visit's scope, which the ended attempt closes. The navigation returns null either way and nothing reaches the live page."
 		},
 		{
@@ -7108,12 +7108,12 @@
 			"why": "the noscript scan's wait answers STALE only once the island's visit is over, and stays STALE after. Without the check, the next wait, the visitor's replay or the hydrate turn, answers STALE and returns at the same point, having read only the visitor field (test: region-left-mid-wake, both cases)."
 		},
 		{
-			"site": "packages/core/src/runtime/router-nav.ts > navigate > build > abort:1",
-			"why": "an abort while the noscript scan loads is caught again by the check after restorer_in: between the two, only the incoming document, never attached, is parsed and read, and the restorer may start loading; the navigation returns null either way and nothing reaches the page."
+			"site": "packages/core/src/runtime/router-nav.ts > navigate > build > stale:0",
+			"why": "the scan's wait is STALE only when the navigation's attempt closes, which closes the stage under it: the stage's ready answers STALE at once and its commit refuses a closed life. Without the check, the build parses the incoming document, never attached, and returns at a later check or its result is dropped; nothing reaches the page."
 		},
 		{
-			"site": "packages/core/src/runtime/router-nav.ts > invalidate_all > build > abort:1",
-			"why": "the signal aborts only when the stage's life closes, and then life.task answers the build STALE and commit refuses a closed life: without the check, the incoming document is parsed and devalue or the page's wire classes may start loading, but no result is committed and nothing reaches the page."
+			"site": "packages/core/src/runtime/router-nav.ts > invalidate_all > build > stale:0",
+			"why": "the scan's wait is STALE only when the soft refresh's visit closes, which closes the stage under it: life.task answers the build STALE and commit refuses a closed life. Without the check, the incoming document is parsed and devalue or the page's wire classes may start loading, but nothing is committed and nothing reaches the page."
 		}
 	],
 	"baseline": [
@@ -7295,8 +7295,8 @@
 		"packages/core/src/runtime/router-nav.ts > run_page_fetch > abort:0",
 		"packages/core/src/runtime/router-nav.ts > navigate > build > abort:0",
 		"packages/core/src/runtime/router-nav.ts > navigate > build > catch:0",
+		"packages/core/src/runtime/router-nav.ts > navigate > build > abort:1",
 		"packages/core/src/runtime/router-nav.ts > navigate > build > abort:2",
-		"packages/core/src/runtime/router-nav.ts > navigate > build > abort:3",
 		"packages/core/src/runtime/router-nav.ts > navigate > reject:0",
 		"packages/core/src/runtime/router-nav.ts > navigate > .catch:1",
 		"packages/core/src/runtime/router-nav.ts > navigate > refused:0",
