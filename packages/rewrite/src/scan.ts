@@ -367,11 +367,12 @@ function contested_why(state: ScanState): string {
 
 /** What of a comment left open at `at` the next chunk needs to find its end: a comment's opener and
  *  last three characters (`--!` before a `>`), past the opener's own `<!-->` and `<!--->`; a bogus
- *  comment's or a doctype's opener alone once it cannot still become a comment or an end tag, as
- *  each ends at the first `>`. */
+ *  comment's or a doctype's opener alone once it cannot still become a comment, an end tag or a
+ *  CDATA section (`<![CDATA[`, read as one in SVG and MathML), as each ends at the first `>`. */
 function comment_carry(html: string, at: number): string {
 	const n = html.length - at;
 	if (html.startsWith('<!--', at)) return n < 9 ? html.slice(at) : `<!-- ${html.slice(-3)}`;
+	if (n < 9 && html.startsWith('<![', at)) return html.slice(at);
 	return n < 4 ? html.slice(at) : `${html.slice(at, at + 2)}?`;
 }
 
