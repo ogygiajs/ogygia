@@ -895,10 +895,11 @@ export function parse_visit(page: unknown, raw: unknown): Visit | null {
 	}
 	if (hole_batches.length) visit.hole_batches = hole_batches;
 	const restores: NonNullable<Visit['restores']> = [];
-	for (const r of (Array.isArray(v.restores) ? v.restores : []).slice(0, 20) as Record<
+	for (const r of (Array.isArray(v.restores) ? v.restores : []).slice(0, 50) as Record<
 		string,
 		unknown
 	>[]) {
+		if (restores.length === 20) break;
 		const kind = r?.kind === 'late' || r?.kind === 'mismatch' ? r.kind : null;
 		const host = str(r?.host, 60);
 		const t = num(r?.t);

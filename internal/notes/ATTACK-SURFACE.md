@@ -6,7 +6,7 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 
 ## Request inputs: headers, query, cookies and bodies read from a request
 
-136 entries.
+137 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
@@ -21,13 +21,13 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/core/src/hooks.ts` | `router_fetched` | `headers.get('x-ogygia-spa')` | 1 |
 | `packages/core/src/plugin/request-scope.ts` | `body_unread` | `headers.get('etag')` | 1 |
 | `packages/core/src/plugin/request-scope.ts` | `body_unread` | `headers.get('if-none-match')` | 1 |
-| `packages/core/src/runtime/core.ts` | `#fetch_html` | `searchParams('id')` | 1 |
+| `packages/core/src/runtime/core.ts` | `#gave_up` | `searchParams('id')` | 1 |
 | `packages/core/src/runtime/form-continuity.ts` | `region_kind` | `searchParams('id')` | 1 |
-| `packages/core/src/runtime/hole-fetch.ts` | `read_hole` | `headers.get('x-ogygia-capability')` | 1 |
-| `packages/core/src/runtime/region-endpoint-url.ts` | `capability_expired` | `searchParams('exp')` | 1 |
+| `packages/core/src/runtime/hole-fetch.ts` | `renew_hole` | `headers.get('x-ogygia-capability')` | 1 |
 | `packages/core/src/runtime/region-endpoint-url.ts` | `deny_of` | `headers.get('x-ogygia-deny')` | 1 |
 | `packages/core/src/runtime/region-endpoint-url.ts` | `deny_of` | `headers.get('x-ogygia-key')` | 1 |
 | `packages/core/src/runtime/region-endpoint-url.ts` | `deny_of` | `searchParams('k')` | 1 |
+| `packages/core/src/runtime/region-endpoint-url.ts` | `exp_of` | `searchParams('exp')` | 1 |
 | `packages/core/src/runtime/region-endpoint-url.ts` | `retry_after_ms` | `headers.get('retry-after')` | 1 |
 | `packages/core/src/runtime/router-nav.ts` | `run_page_fetch` | `headers.get('cache-control')` | 1 |
 | `packages/core/src/runtime/router-nav.ts` | `run_page_fetch` | `headers.get('content-disposition')` | 1 |
@@ -39,6 +39,7 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/core/src/server/early-holes-csp.ts` | `add_early_holes_csp` | `headers.get(name)` | 1 |
 | `packages/core/src/server/islands-endpoint.ts` | `#region_answer` | `cookies.get(DEVTOOLS_COOKIE)` | 1 |
 | `packages/core/src/server/islands-endpoint.ts` | `#region_answer` | `headers.get('sec-fetch-site')` | 1 |
+| `packages/core/src/server/islands-endpoint.ts` | `#region_answer` | `searchParams('pv')` | 1 |
 | `packages/core/src/server/islands-endpoint.ts` | `#region_answer` | `searchParams('renew')` | 1 |
 | `packages/core/src/server/islands-endpoint.ts` | `#region_session` | `cookies.get(session_cookie)` | 1 |
 | `packages/core/src/server/islands-endpoint.ts` | `render_batch` | `headers.get('sec-fetch-site')` | 1 |
@@ -149,17 +150,19 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 
 ## Decoders: text turned into values (JSON, devalue, base64, URI escapes)
 
-127 entries.
+132 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
 | `packages/compiler/src/build-cache.ts` | `get` | `JSON.parse` | 1 |
 | `packages/compiler/src/fouc-css.ts` | `foucRelFromId` | `decodeURIComponent` | 1 |
 | `packages/compiler/src/kit-patches.ts` | `package_name` | `JSON.parse` | 1 |
-| `packages/compiler/src/kit.ts` | `kit_major` | `JSON.parse` | 1 |
+| `packages/compiler/src/kit.ts` | `kit_package` | `JSON.parse` | 1 |
 | `packages/compiler/src/link/emit-gate.ts` | `parse_server_handoff` | `JSON.parse` | 1 |
+| `packages/compiler/src/link/external-kit.ts` | `#manifest` | `JSON.parse` | 1 |
 | `packages/compiler/src/link/island-deps.ts` | `HANDLER_RE` | `JSON.parse` | 2 |
 | `packages/compiler/src/link/server-manifest.ts` | `PAGE_DATA_READS_PLACEHOLDER` | `JSON.parse` | 2 |
+| `packages/compiler/src/link/server-manifest.ts` | `PAGE_NODES_PLACEHOLDER` | `JSON.parse` | 2 |
 | `packages/compiler/src/link/server-manifest.ts` | `server_manifest_module` | `JSON.parse` | 1 |
 | `packages/compiler/src/virtual/core.ts` | `dev_runtime_of` | `JSON.parse` | 1 |
 | `packages/compiler/src/vite/core-halves.ts` | `read` | `JSON.parse` | 1 |
@@ -184,11 +187,14 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/core/src/server/cookie-carry.ts` | `read_value` | `decodeURIComponent` | 1 |
 | `packages/core/src/server/islands-endpoint.ts` | `#verify_region_mac` | `devalue parse` | 1 |
 | `packages/core/src/server/islands-endpoint.ts` | `render_batch` | `JSON.parse` | 1 |
+| `packages/core/src/server/kept-facts.ts` | `revive_dates` | `JSON.parse` | 1 |
 | `packages/core/src/server/page-facts.ts` | `look_up_page` | `decodeURIComponent` | 1 |
 | `packages/core/src/server/page-facts.ts` | `look_up_page` | `devalue unflatten` | 1 |
 | `packages/core/src/server/page-facts.ts` | `look_up_page` | `JSON.parse` | 2 |
 | `packages/core/src/server/page-facts.ts` | `settle_streamed` | `JSON.parse` | 1 |
 | `packages/core/src/server/payload.ts` | `decode` | `atob` | 1 |
+| `packages/core/src/server/render-page.ts` | `kept_for` | `devalue parse` | 1 |
+| `packages/core/src/server/render-page.ts` | `kept_for` | `JSON.parse` | 1 |
 | `packages/core/src/shims/kit-remote/client-stub.ts` | `seed_query_responses` | `devalue parse` | 1 |
 | `packages/devtools/src/build/profiler-maps.ts` | `maps_app_code` | `JSON.parse` | 1 |
 | `packages/devtools/src/build/profiler-maps.ts` | `slim_map` | `JSON.parse` | 1 |

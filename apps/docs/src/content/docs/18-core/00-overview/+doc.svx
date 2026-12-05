@@ -1,44 +1,51 @@
 ---
-title: Overview
-summary: The core of ogygia, for plugin authors. Apps install ogygia, which re-exports @ogygia/core subpath for subpath; every other ogygia package builds on @ogygia/core and its plugin API.
+title: Core
+summary: '@ogygia/core is the runtime, the server handle and the plugin API behind ogygia. Apps get it through ogygia; plugin authors build on it, the way every other ogygia package does.'
 related:
   - core/plugins
+  - core/server
   - start/packages
-  - reference/packaging
 ---
 
-`@ogygia/core` is the code behind `ogygia`: the region compiler, the runtime, the server handle and the plugin API. Apps don't install it themselves. They install [`ogygia`](/docs/start/install), which depends on it and re-exports it subpath for subpath, so `ogygia/server` and `@ogygia/core/server` are the same module.
+`@ogygia/core` holds ogygia's browser runtime, its server handle, and the plugin API that every other ogygia package is built on. `@ogygia/compiler` holds the build side, including `definePlugin`. Apps don't install either one themselves: they install [`ogygia`](/docs/start/install), which depends on both and re-exports them subpath for subpath, so `ogygia/server` and `@ogygia/core/server` are the same module, and so are `ogygia/vite` and `@ogygia/compiler/vite`.
 
-The other packages (content, flags, postrender, federation, the server router, devtools, testing) take `@ogygia/core` as a peer dependency and build on its plugin API. This section is for people who write or read those packages.
+This section is for people who write a plugin, or want to read how the packages work. Content, flags, postrender, federation, the server router, devtools and testing are all plugins on this API: a Vite plugin the app lists beside `ogygia()`, a server half that runs inside `ogygia.handle()`, and a browser half that boots with the page's runtime.
 
-## Install
+::: warning Early adopters
+The plugin API is internal: ogygia's own packages are its only users so far, and its shape can change in any release, a patch included, with no deprecation. You can build on it today, but pin the exact ogygia version your plugin was written against, and expect to update it when you upgrade.
+:::
 
-In a plugin package, list it as a peer dependency, so the app's own copy (brought in by `ogygia`) is the one your code runs against:
+## Installation {#install}
+
+A plugin package lists `@ogygia/compiler` and `@ogygia/core` as peer dependencies, so it runs against the copies the app's `ogygia` brought in, never a second copy of its own. Since the API can change in a patch release, name the exact version you wrote and tested the plugin against.
 
 ```json title=package.json
 {
-  "name": "my-ogygia-plugin",
+  "name": "ogygia-plugin-powered-by",
   "type": "module",
-  "exports": { "./vite": "./src/vite.ts" },
-  "peerDependencies": { "@ogygia/core": "^0.11.0" }
+  "exports": { "./vite": "./dist/vite.js" },
+  "files": ["dist"],
+  "peerDependencies": {
+    "@ogygia/compiler": "0.16.2",
+    "@ogygia/core": "0.16.2"
+  }
 }
 ```
 
-::: warning First-party, not stable
-The plugin API is public so that you can read how the packages work, but it is first-party only for now, and its shape can change in any release.
-:::
+## First plugin {#a-first-plugin}
 
-## A first plugin
-
-A plugin is a Vite plugin made with `definePlugin`, and the server half it names runs inside the app's `ogygia.handle()`. Its `name` is the package name, and it must resolve from the app:
+A plugin is the Vite plugin that `definePlugin` returns. It names its server half by location, and the server half's `response` hook adds a header to each response in place, pages and endpoints alike. Returning a new `Response` would replace the page and drop its streamed tail, and a response an endpoint got from `fetch()` has headers you can't change, which is what the `try` is for. [Server hooks](/docs/core/server#request-stages-response) explains both.
 
 ```ts title=src/vite.ts
-import { definePlugin } from '@ogygia/compiler/vite';
+import {
+  definePlugin,
+  type OgygiaPlugin
+} from '@ogygia/compiler/vite';
 
-export function poweredBy() {
+export function poweredBy(): OgygiaPlugin {
   return definePlugin({
-    name: 'my-ogygia-plugin',
-    server: import.meta.resolve('./server.ts')
+    name: 'ogygia-plugin-powered-by',
+    server: import.meta.resolve('./server.js')
   });
 }
 ```
@@ -47,29 +54,68 @@ export function poweredBy() {
 import { defineServer } from '@ogygia/core/plugin';
 
 export default defineServer({
-  // A returned Response replaces the page's.
-  async response(ctx, res) {
-    const headers = new Headers(res.headers);
-    headers.set('x-powered-by', 'ogygia');
-    return new Response(res.body, { status: res.status, headers });
+  response(ctx, res) {
+    try {
+      res.headers.set('x-powered-by', 'ogygia');
+    } catch {
+      // a response an endpoint passed on from fetch() has headers that can't change
+    }
   }
 });
 ```
 
-The app lists it like any other package, beside `ogygia()`:
+The app installs the package and lists the plugin beside `ogygia()`, before `sveltekit()`. Nothing goes in its hooks: `ogygia.handle()` runs the server half.
 
 ```ts title=vite.config.ts
-plugins: [ogygia(), poweredBy(), sveltekit()]
+import { sveltekit } from '@sveltejs/kit/vite';
+import { ogygia } from 'ogygia/vite';
+import { poweredBy } from 'ogygia-plugin-powered-by/vite';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  plugins: [ogygia(), +++poweredBy()+++, sveltekit()]
+});
 ```
 
-A server half can be run in a unit test without a server, through `startPlugin` from `@ogygia/core/plugin/testing`.
+## How it works {#how}
 
-## With ogygia's regions
+A plugin is three pieces, each in its own file, so server code never reaches a browser bundle:
 
-A plugin can mint regions on the server. `region`, `htmlRegion` and `deferredRegion` from `@ogygia/core/plugin` are the same values an app renders with `<Region>`, which is how [federation](/docs/federation/overview) turns another app's page into a region on yours. Shared hooks (`app.notify.invalidate(tags)`) and request facts (`reads`, `storable`) are how packages cooperate: a flag read lands in `reads`, and [postrender](/docs/postrender/overview) and the hole render cache read it before they keep a render.
+| Piece            | Made with                                        | Runs                                                                           | Page                               |
+| ---------------- | ------------------------------------------------ | ------------------------------------------------------------------------------ | ---------------------------------- |
+| The plugin       | `definePlugin` from `@ogygia/compiler/vite`      | In the build, when Vite loads its config: options, needs, build contributions. | [Plugins](/docs/core/plugins)      |
+| The server half  | `defineServer` from `@ogygia/core/plugin`        | Inside `ogygia.handle()`: once at start, then at each stage of every request.  | [Server hooks](/docs/core/server)  |
+| The browser half | `defineClient` from `@ogygia/core/plugin/client` | In the page's runtime: once at boot, then at the runtime's moments.            | [Browser hooks](/docs/core/client) |
 
-## Where to go next
+The build finds every plugin in the app's `plugins` list, checks it, and imports its halves statically into the server bundle and the runtime's boot. Nothing is looked up at run time. A plugin that isn't listed adds nothing, and a hook that no plugin uses folds out of ogygia's own code.
 
-- [Writing a plugin](/docs/core/plugins): `definePlugin`, the build context, the server and browser halves, the contexts and the request facts.
-- API: [`@ogygia/core/plugin`](/docs/core/api/plugin), [`/plugin/client`](/docs/core/api/plugin-client), [`/plugin/css`](/docs/core/api/plugin-css), [`/plugin/utils`](/docs/core/api/plugin-utils), [`/plugin/testing`](/docs/core/api/plugin-testing).
-- [Packaging](/docs/reference/packaging): shipping marked components and route tables in an npm package.
+Plugins work together without importing each other. A plugin calls a **shared hook** that others implement (`app.notify.invalidate(tags)` clears every store that holds those pages), and writes or reads **request facts** that any code on the request can see (a flag read lands in `facts.reads`, which postrender checks before it stores a page). [Contexts and facts](/docs/core/context) covers both.
+
+## Package contents {#map}
+
+| Page                                     | What it covers                                                                                                                                                                                                                                                       |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Plugins](/docs/core/plugins)            | `definePlugin` and its fields, plugin order, `needs`, Vite hooks of your own, shipping a plugin, and the build errors.                                                                                                                                               |
+| [Build context](/docs/core/build)        | Everything `build(b)` can ask for: route config keys, macros, markup formats, transforms, page modules and more.                                                                                                                                                     |
+| [Server hooks](/docs/core/server)        | `defineServer`, the request stages in order with their contracts, shared hooks, and an app's own HTML pass.                                                                                                                                                          |
+| [Contexts and facts](/docs/core/context) | `app` and `ctx`, signing and capabilities, per-visitor reads, and the request facts.                                                                                                                                                                                 |
+| [Browser hooks](/docs/core/client)       | `defineClient`, `boot`, and every runtime hook with its event and timing.                                                                                                                                                                                            |
+| [Helpers](/docs/core/helpers)            | Region values, late regions, route config for a programmatic router, component CSS, and `plugin/utils`.                                                                                                                                                              |
+| [Plugin tests](/docs/core/testing)       | `startPlugin`, `inRequest` and the route config helpers, for unit tests without a server.                                                                                                                                                                            |
+| [API](/docs/core/api/plugin)             | The generated reference for [`/plugin`](/docs/core/api/plugin), [`/plugin/client`](/docs/core/api/plugin-client), [`/plugin/css`](/docs/core/api/plugin-css), [`/plugin/utils`](/docs/core/api/plugin-utils) and [`/plugin/testing`](/docs/core/api/plugin-testing). |
+
+## Integrations {#with-others}
+
+- **[Regions](/docs/regions/overview)**: a server half can make the same region values an app renders with `<Region>` ([Helpers](/docs/core/helpers#region-values)). That's how [federation](/docs/federation/overview) turns another app's page into a region on yours.
+- **[@ogygia/postrender](/docs/postrender/overview)** is the fullest example of the server stages: it answers in `page`, stores in `response`, and implements `invalidate`.
+- **[@ogygia/devtools](/docs/devtools/overview)** uses `handle` to wrap the whole request, `b.events()` and `b.measure()` for its data, and a browser half that subscribes to most runtime hooks.
+- **[@ogygia/tsdown-plugin-svelte](/docs/tsdown-plugin-svelte/overview)** builds a plugin package that ships Svelte components.
+- [Packaging](/docs/reference/packaging) covers shipping marked components and route tables in an npm package, which a plugin may also do.
+
+## Moved sections {#moved}
+
+These sections used to be on this page under other addresses:
+
+- <a id="with-ogygias-regions" href="/docs/core/helpers#region-values">Regions</a>, now in Helpers
+- <a id="where-to-go-next" href="#map">Next steps</a>, now Package contents
+- <a id="with-other-packages" href="#with-others">Integrations</a>, now under its new address

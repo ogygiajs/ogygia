@@ -166,6 +166,14 @@ async function setup(
 		optimizeDeps: {},
 		...resolved
 	};
+	// (Vite runs the late config hooks after Kit's own, which add its `$app` alias)
+	const late = list.find((x) => x.name === 'ogygia:kit') as Hooks | undefined;
+	const late_given = await late?.config?.handler.call(
+		t,
+		{ root, plugins, resolve: config.resolve },
+		{ command, mode }
+	);
+	if (late_given?.define) given.define = { ...given.define, ...late_given.define };
 	p.configResolved.call(t, config);
 	const stage = (name: 'source' | 'post') => list.find((x) => x.name === `ogygia:${name}`) as Hooks;
 	return { p, given, resolved: config, stage };
@@ -1282,6 +1290,39 @@ describe('transform', () => {
 			);
 		});
 
+		it("an app whose root resolves Kit 3 but runs a second copy on Kit 2 compiles for Kit 2 and its server reads that copy's public env, the one Kit's `$app` alias names", async () => {
+			app();
+			write(
+				'node_modules/@sveltejs/kit/package.json',
+				JSON.stringify({ name: '@sveltejs/kit', version: '3.1.0' })
+			);
+			write(
+				'vendor/kit/package.json',
+				JSON.stringify({ name: '@sveltejs/kit', version: '2.70.4' })
+			);
+			const shared = write('vendor/kit/src/runtime/shared-server.js', '');
+			write('package.json', JSON.stringify({ name: 'my-app', private: true }));
+			const kit = kit_setup('1700000000000');
+			const { p, given } = await setup('build', {
+				plugins: [Promise.resolve([kit])],
+				resolved: {
+					plugins: [kit],
+					base: './',
+					resolve: {
+						alias: [
+							{ find: '$lib', replacement: path.join(root, 'src/lib') },
+							{ find: '$app', replacement: path.join(root, 'vendor/kit/src/runtime/app') }
+						]
+					}
+				}
+			});
+			await begin(p, 'ssr', 'client');
+			expect(given.define.__OGYGIA_KIT_MAJOR__).toBe('2');
+			expect((await load(p, 'ogygia:server/kit-env', 'ssr')) ?? '').toContain(
+				JSON.stringify(shared)
+			);
+		});
+
 		it("an app on a Kit 2 whose shared-server module is not where ogygia reads it says kit_env_server_missing once, naming Kit's folder, and its server reads no env (#2211)", async () => {
 			app();
 			const kit = write(
@@ -1963,9 +2004,10 @@ describe('the build legs', () => {
 		const settled: unknown[] = [];
 		const reads = {
 			module() {},
+			wants: () => false,
 			settle: async (resolve: unknown) => void settled.push(resolve),
 			keys,
-			route: () => false,
+			server: () => null,
 			why: (id: string) => (id.endsWith('Counter.svelte') ? { why: 'a spread', line: 2 } : null),
 			dev: async () => ({ keys: null, why: [] })
 		};
@@ -2577,9 +2619,10 @@ describe('the dev server', () => {
 			expect(slots.map((s) => typeof g[s])).toEqual(['function', 'function', 'undefined']);
 			const reads = {
 				module() {},
+				wants: () => false,
 				settle: async () => {},
 				keys: () => null,
-				route: () => false,
+				server: () => null,
 				why: () => null,
 				dev: async () => ({ keys: null, why: [] })
 			};
@@ -2649,6 +2692,99 @@ describe('the dev server', () => {
 			expect(s.invalidated.some((id) => id.includes('route-csr'))).toBe(true);
 			expect(await load(p, 'ogygia:server/route-csr', 'ssr')).toBe(csr_true);
 			expect(s.replayed).toEqual([options]);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("an add the watcher dropped in a new route folder is listed by the second read of a sibling's create first read before the folder landed, and replayed as a change and an add", async () => {
+		app();
+		const { p } = await setup('serve');
+		const s = served();
+		const events: string[] = [];
+		const heard = { ...s, watcher: { emit: (event: string) => void events.push(event) } };
+		p.configureServer(heard);
+		const before = await load(p, 'ogygia:server/route-csr', 'ssr');
+		const options = path.join(root, 'src/routes/work/+page.ts');
+		vi.useFakeTimers();
+		try {
+			p.watchChange.call(heard_on(s), options, { event: 'create' });
+			write('src/routes/work/+page.svelte', '<h1>Work</h1>\n');
+			write('src/routes/work/+page.ts', 'export const csr = true;\n');
+			vi.advanceTimersByTime(1_000);
+		} finally {
+			vi.useRealTimers();
+		}
+		const after = await load(p, 'ogygia:server/route-csr', 'ssr');
+		expect({ before: before?.includes('"/work"'), after: after?.includes('"/work"') }).toEqual({
+			before: false,
+			after: true
+		});
+		expect(events).toEqual(['change', 'add']);
+	});
+
+	it('a route two new folders deep is listed by its create: every folder above it that was read is read again', async () => {
+		app();
+		const { p } = await setup('serve');
+		const s = served();
+		p.configureServer(s);
+		expect(await load(p, 'ogygia:server/route-csr', 'ssr')).not.toContain('"/a/b"');
+		write('src/routes/a/b/+page.svelte', '<h1>B</h1>\n');
+		const options = write('src/routes/a/b/+page.ts', 'export const csr = true;\n');
+		p.watchChange.call(heard_on(s), options, { event: 'create' });
+		expect(await load(p, 'ogygia:server/route-csr', 'ssr')).toContain('"/a/b"');
+	});
+
+	it('a file heard changed and then created before its second read is replayed as a change and, for the create, an add', async () => {
+		app();
+		const options = write('src/routes/+page.ts', 'export const csr = false;\n');
+		const { p } = await setup('serve');
+		const s = served();
+		const events: string[] = [];
+		const heard = { ...s, watcher: { emit: (event: string) => void events.push(event) } };
+		p.configureServer(heard);
+		await load(p, 'ogygia:server/route-csr', 'ssr');
+		vi.useFakeTimers();
+		try {
+			p.watchChange.call(heard_on(s), options, { event: 'update' });
+			vi.advanceTimersByTime(20);
+			p.watchChange.call(heard_on(s), options, { event: 'create' });
+			vi.advanceTimersByTime(40);
+			write('src/routes/+page.ts', 'export const csr = true;\n');
+			vi.advanceTimersByTime(1_000);
+			expect(events).toEqual(['change', 'add']);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("an existing route's +page.ts deleted and added again, read while empty, then filled csr false to true, is replayed as a change: the page reloads", async () => {
+		app();
+		const options = write('src/routes/+page.ts', 'export const csr = false;\n');
+		const { p } = await setup('serve');
+		const s = served();
+		const events: string[] = [];
+		const heard = {
+			...s,
+			watcher: {
+				emit: (event: string, file: string) => {
+					events.push(event);
+					// (Vite runs a plugin's handleHotUpdate on a change, never on an add)
+					if (event === 'change') p.handleHotUpdate({ file, server: heard });
+				}
+			}
+		};
+		p.configureServer(heard);
+		await load(p, 'ogygia:server/route-csr', 'ssr');
+		vi.useFakeTimers();
+		try {
+			write('src/routes/+page.ts', '');
+			p.watchChange.call(heard_on(s), options, { event: 'create' });
+			s.sent.length = 0;
+			write('src/routes/+page.ts', 'export const csr = true;\n');
+			vi.advanceTimersByTime(1_000);
+			expect(events).toContain('change');
+			expect(s.sent).toContainEqual({ type: 'full-reload', path: '*' });
 		} finally {
 			vi.useRealTimers();
 		}
@@ -3093,6 +3229,31 @@ describe('the dev server', () => {
 	});
 });
 
+describe('the seed-shaping plugin', () => {
+	it('that says nothing of what it wants is handed every .svelte module the build compiles', async () => {
+		app();
+		write('node_modules/x-reads/package.json', JSON.stringify({ name: 'x-reads' }));
+		const handed: string[] = [];
+		const tool = definePlugin({
+			name: 'x-reads',
+			build: (b) =>
+				b.pageReads({
+					module: (id: string) => void handed.push(id),
+					settle: async () => {},
+					keys: () => null,
+					server: () => null,
+					why: () => null,
+					dev: async () => ({ keys: null, why: [] })
+				})
+		});
+		const { p } = await setup('build', { plugins: [tool] });
+		const plain = write('src/lib/Plain.svelte', '<p>plain</p>\n');
+		await p.buildStart.call(hook_this('ssr'));
+		await p.transform.call(hook_this('ssr'), '<p>plain</p>\n', plain, { ssr: true });
+		expect(handed).toEqual([plain.split(path.sep).join('/')]);
+	});
+});
+
 describe("the dev bridge: what a dev server's generated server modules read off the compiler serving them", () => {
 	const g = globalThis as Record<symbol, unknown>;
 	/** The globals that name this app's root. */
@@ -3291,5 +3452,115 @@ describe("the dev bridge: what a dev server's generated server modules read off 
 		expect(slots()).toEqual([new_slot]);
 		for (const e of Object.values(new_server.environments)) p.closeBundle.call({ environment: e });
 		expect(slots()).toEqual([]);
+	});
+
+	it("one plugin serving two dev servers writes each server's own bridge key into the server module it loads for that server", async () => {
+		kit3();
+		const { p } = await setup('serve');
+		const env = (name: string) => ({
+			name,
+			config: { consumer: name === 'ssr' ? 'server' : 'client' }
+		});
+		const served = () => ({
+			...dev_server(),
+			environments: { client: env('client'), ssr: env('ssr') }
+		});
+		const first = served();
+		const second = served();
+		p.configureServer(first);
+		const [first_slot] = slots();
+		p.configureServer(second);
+		const second_slot = slots().find((s) => s !== first_slot);
+		const key_in = async (s: typeof first) => {
+			const host = path.join(root, 'src/routes/+page.svelte');
+			const r = (await p.resolveId.call(hook_this('ssr'), 'ogygia:server/region-deps', host, {
+				ssr: true
+			})) as string | { id: string };
+			const id = typeof r === 'string' ? r : r.id;
+			const out = await p.load.call({ ...hook_this('ssr'), environment: s.environments.ssr }, id, {
+				ssr: true
+			});
+			const code = typeof out === 'string' ? out : (out as { code: string }).code;
+			return /Symbol\.for\(("[^"]*")\)/.exec(code)?.[1];
+		};
+		expect({ first: await key_in(first), second: await key_in(second) }).toEqual({
+			first: JSON.stringify(first_slot!.description),
+			second: JSON.stringify(second_slot!.description)
+		});
+	});
+
+	it("a dev server's late load after it closed reads the bridge of the server the same plugin still serves: both bridges read one session's compiler", async () => {
+		kit3();
+		const { p } = await setup('serve');
+		const env = (name: string) => ({
+			name,
+			config: { consumer: name === 'ssr' ? 'server' : 'client' }
+		});
+		const served = () => ({
+			...dev_server(),
+			environments: { client: env('client'), ssr: env('ssr') }
+		});
+		const first = served();
+		const second = served();
+		p.configureServer(first);
+		const [first_slot] = slots();
+		p.configureServer(second);
+		const second_slot = slots().find((s) => s !== first_slot);
+		const spied = vi.spyOn(Compiler.prototype, 'fn_manifest').mockImplementation(function (
+			this: Compiler
+		) {
+			return { compiler: this } as never;
+		});
+		const read = (slot: symbol | undefined) =>
+			(g[slot!] as { fn_manifest(): { compiler: Compiler } }).fn_manifest().compiler;
+		try {
+			const session = read(first_slot);
+			expect(read(second_slot)).toBe(session);
+			first.httpServer.emit('close');
+			expect(slots()).toEqual([second_slot]);
+			expect(read(second_slot)).toBe(session);
+		} finally {
+			spied.mockRestore();
+		}
+		const host = path.join(root, 'src/routes/+page.svelte');
+		const r = (await p.resolveId.call(hook_this('ssr'), 'ogygia:server/region-deps', host, {
+			ssr: true
+		})) as string | { id: string };
+		const id = typeof r === 'string' ? r : r.id;
+		const out = await p.load.call(
+			{ ...hook_this('ssr'), environment: first.environments.ssr },
+			id,
+			{ ssr: true }
+		);
+		const code = typeof out === 'string' ? out : (out as { code: string }).code;
+		expect(/Symbol\.for\(("[^"]*")\)/.exec(code)?.[1]).toBe(
+			JSON.stringify(second_slot!.description)
+		);
+	});
+
+	it('a dev load of a module that does not read the bridge never looks up its dev server', async () => {
+		kit3();
+		const { p } = await setup('serve');
+		const ssr = { name: 'ssr', config: { consumer: 'server' } };
+		p.configureServer({
+			...dev_server(),
+			environments: { client: { name: 'client', config: { consumer: 'client' } }, ssr }
+		});
+		const host = path.join(root, 'src/routes/+page.svelte');
+		const lookups = async (spec: string) => {
+			const r = (await p.resolveId.call(hook_this('ssr'), spec, host, { ssr: true })) as
+				| string
+				| { id: string };
+			const id = typeof r === 'string' ? r : r.id;
+			const has = vi.spyOn(Set.prototype, 'has');
+			try {
+				await p.load.call({ ...hook_this('ssr'), environment: ssr }, id, { ssr: true });
+				return has.mock.calls.filter(([arg]) => arg === ssr).length;
+			} finally {
+				has.mockRestore();
+			}
+		};
+		expect(await lookups('ogygia:server/kit-env')).toBe(0);
+		expect(await lookups('ogygia:server/region-deps')).toBeGreaterThan(0);
 	});
 });

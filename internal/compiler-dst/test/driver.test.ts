@@ -170,12 +170,21 @@ describe('a transform', () => {
 		const f: Record<string, string> = files({ [reader]: src });
 		const with_plugin = (dev: boolean) => {
 			const reads = page_reads((file) => f[file] ?? null);
-			const s = session(memory_fs(f), { dev, page_reads: reads });
+			const s = session(memory_fs(f), {
+				dev,
+				page_reads: {
+					...reads,
+					server_keys: (id) => (reads.server_keys ? reads.server_keys(id) : 'unknown')
+				}
+			});
 			s.compiler.prescan();
 			return { s, reads };
 		};
 		const b = with_plugin(false);
 		await transform_module(b.s, reader, 'client');
+		await b.reads.settle(async (specifier) =>
+			specifier === '$app/state' ? { id: '/kit/src/runtime/app/state/index.js' } : null
+		);
 		expect(b.reads.keys(reader)).toEqual(new Set(['title']));
 		const d = with_plugin(true);
 		await transform_module(d.s, reader, 'client');

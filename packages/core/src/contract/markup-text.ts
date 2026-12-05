@@ -71,18 +71,9 @@ export function without_runtime_marks(html: string): string {
  *  unclosed comment runs to the end. */
 export function without_comments(html: string): string {
 	if (!html.includes('<!--')) return html;
-	let out = '';
+	const out: string[] = [];
 	const at = new MarkupCursor(html);
-	while (at.next()) {
-		if (at.kind === 3 && html.startsWith('<!--', at.start)) continue;
-		if (at.kind === 0 && !at.raw) {
-			// (the walk reads any `<!--` it reaches as a comment: one left in text is one the markup
-			// ends inside, which runs to the end)
-			// oxlint-disable-next-line ogygia/one-markup-walk -- the walk's own tail, cut where its unclosed comment opens
-			const open = html.indexOf('<!--', at.start);
-			if (open !== -1 && open < at.end) return out + html.slice(at.start, open);
-		}
-		out += html.slice(at.start, at.end);
-	}
-	return out;
+	while (at.next())
+		if (at.kind !== 3 || !html.startsWith('<!--', at.start)) out.push(html.slice(at.start, at.end));
+	return out.join('');
 }

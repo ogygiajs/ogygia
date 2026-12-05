@@ -9,6 +9,9 @@ import { cloudflare, image } from '@ogygia/image/vite';
 import { diff_markers, inline_markers } from '@ogygia/content/markdown';
 import { defineConfig, type Plugin } from 'vite';
 import { load_ogygia_themes } from './src/lib/code/shiki-themes.ts';
+import { ogygia_names } from './src/lib/code/ogygia-names.ts';
+import { remarkPairs } from './src/lib/code/remark-pairs.ts';
+import { remarkTables } from './src/lib/code/remark-tables.ts';
 import { release_dates } from './src/lib/releases/dates.ts';
 import {
 	expandApi,
@@ -54,6 +57,9 @@ const releaseDates = (): Plugin => {
 // the value-free `extensions()` / `preprocess()` from `@ogygia/content/vite` in svelte.config.js
 // resolve to the full markdown pipeline for the build.
 export default defineConfig(({ command }) => ({
+	server: {
+		fs: { allow: [fileURLToPath(new URL('../../packages/', import.meta.url))] }
+	},
 	optimizeDeps: {
 		include: [
 			// Reached only from code-split islands (the search palette, the section switcher), so the
@@ -88,7 +94,12 @@ export default defineConfig(({ command }) => ({
 				wrapperClass: 'code-only',
 				// The two diff dialects (line `+++ `/`--- ` prefixes + inline `+++x+++`/`---x---`),
 				// dogfooded on the markdown-authoring page.
-				code: { transformers: [diff_markers(), inline_markers()] },
+				// ogygia_names() paints ogygia's own API green; it reads the code the markers leave, so
+				// it goes last. cacheSalt re-keys the fence and page caches when its behavior changes.
+				code: {
+					transformers: [diff_markers(), inline_markers(), ogygia_names()],
+					cacheSalt: 'ogygia-names-1'
+				},
 				// expandApi: `> MODULE: ogygia/…` → the auto-generated API reference, regenerated from
 				// the package's own d.ts on every build — cache_key re-keys the doc cache when the
 				// d.ts set changes; dependencies lets Vite recompile affected pages in dev.
@@ -98,7 +109,9 @@ export default defineConfig(({ command }) => ({
 						plugin: expandApi,
 						cache_key: expandApiCacheKey,
 						dependencies: expandApiDependencies
-					}
+					},
+					{ enforce: 'post', plugin: remarkPairs, cache_key: () => 'pairs-3' },
+					{ enforce: 'post', plugin: remarkTables, cache_key: () => 'tables-3' }
 				]
 			},
 			// The /playground sub-app's markdown variant: its collections name this preset on their
@@ -121,7 +134,11 @@ export default defineConfig(({ command }) => ({
 				}
 			}
 		}),
-		image({ encoder: cloudflare() }),
+		// The site's theme switch writes `data-theme` on <html>, so a dark twin follows it.
+		image({
+			encoder: cloudflare(),
+			theme: { dark: ':root[data-theme="dark"]', light: ':root[data-theme="light"]' }
+		}),
 		sveltekit()
 	]
 }));

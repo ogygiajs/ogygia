@@ -1,0 +1,690 @@
+/*
+ * The docs pages in the site's ruled look, over the older skins (shell-skin.css, doc-skin.css,
+ * code-block.css). Every rule starts at `.og-shell`, so it outranks those skins whatever order the
+ * router loads them in.
+ *
+ * Two page shapes, both on the header's columns (the sidebar, the page, the right column):
+ * - A page with code examples is laid out in pairs (remark-pairs.ts): each section's words on the
+ *   left, its examples in a darker paper column on the right, "on this page" at the top of it. The
+ *   right column is --code-w wide, and the header's last block widens to match.
+ * - A page with no examples reads in one column, with "on this page" in a ruled rail on the right.
+ */
+
+:root {
+	--og-side-w: var(--side-w);
+}
+:root:has(.og-pair) {
+	--rail-w: var(--code-w);
+}
+
+/* ── the sidebar: paper, a rule on its right, mono group names, the current page marked green ── */
+.og-shell .og-cside {
+	--side-top: 1.25rem;
+	padding: var(--side-top) 0 2rem;
+	border-right: 1px solid var(--rule);
+	background: var(--paper);
+}
+/* the top row (the Shell's `side` snippet, the section switcher) sticks flush to the sidebar's top,
+   over its top padding, so the rows scrolled under it never show above it */
+.og-shell .og-cside > .og-cside-brand {
+	position: sticky;
+	top: calc(-1 * var(--side-top));
+	z-index: 3;
+	margin: calc(-1 * var(--side-top)) 0 0.75rem;
+	padding: var(--side-top) 1.25rem 1rem;
+	border-bottom: 1px solid var(--hair);
+	background: var(--paper);
+}
+.og-shell .og-sidebar > .og-nav-list {
+	gap: 0.9rem;
+}
+.og-shell .og-nav-group + .og-nav-group,
+.og-shell .og-sidebar > .og-nav-list > li:not(.og-nav-group) + .og-nav-group {
+	padding-top: 0;
+	border-top: 0;
+}
+.og-shell .og-nav-label {
+	padding: 0.35rem 1.25rem;
+	font: 0.6875rem/1 var(--font-mono);
+	letter-spacing: 0.02em;
+	text-transform: lowercase;
+	color: var(--ink-3);
+}
+.og-shell .og-nav-group:has(.og-active) .og-nav-label {
+	color: var(--g);
+}
+.og-shell .og-nav-link {
+	min-height: 1.9rem;
+	padding: 0.3rem 1.25rem;
+	border-radius: 0;
+	font: 450 0.875rem/1.25 var(--font-body);
+	letter-spacing: -0.01em;
+	color: var(--ink-2);
+}
+.og-shell .og-nav-link:hover {
+	color: var(--ink);
+	background: color-mix(in srgb, var(--g-soft) 50%, transparent);
+}
+.og-shell .og-nav-link[aria-current='page'],
+.og-shell .og-nav-link.og-active {
+	color: var(--ink);
+	font-weight: 600;
+}
+.og-shell .og-nav-chip {
+	border-radius: 0;
+	background: var(--g-soft);
+	box-shadow: inset 3px 0 0 var(--g);
+}
+
+/* ── the page frame: no padding of its own, the page's blocks run to the edges ── */
+@media (min-width: 901px) {
+	.og-shell .og-cmain {
+		padding: 0;
+	}
+}
+.og-shell .og-cmain > .og-doc {
+	max-width: none;
+	margin: 0;
+	padding: 0;
+	gap: 0;
+	align-items: stretch;
+	grid-template-columns: minmax(0, 1fr) var(--rail-w);
+	min-height: calc(100vh - 3.5rem);
+}
+
+/* ── the title block ── */
+.og-shell .og-article {
+	max-width: none;
+	padding: 2.25rem 3rem 4rem;
+}
+.og-shell .og-eyebrow {
+	margin: 0;
+	font: 0.6875rem/1 var(--font-mono);
+	letter-spacing: 0.02em;
+	text-transform: lowercase;
+	color: var(--ink-3);
+}
+.og-shell .og-title {
+	margin: 1.5rem 0 0;
+	font: 650 clamp(56px, 6.4vw, 104px) / 0.86 var(--font-body);
+	font-stretch: 78%;
+	letter-spacing: -0.055em;
+	text-transform: lowercase;
+	color: var(--ink);
+	padding-bottom: 0.08em;
+}
+.og-shell .og-summary {
+	display: block;
+	max-width: 52ch;
+	margin: 1.25rem 0 0;
+	font-size: 1.25rem;
+	line-height: 1.45;
+	letter-spacing: -0.01em;
+	color: var(--ink-2);
+}
+
+/* ── words ── */
+.og-shell .og-body {
+	color: var(--ink-2);
+	font-size: 1.03rem;
+	line-height: 1.65;
+}
+.og-shell .og-body :is(h2, h3, h4) {
+	font-family: var(--font-body);
+	font-weight: 650;
+	color: var(--ink);
+	text-transform: lowercase;
+	scroll-margin-top: 4.5rem;
+}
+.og-shell .og-body h2 {
+	margin: 3.25rem 0 1rem;
+	font-size: clamp(32px, 3.2vw, 44px);
+	font-stretch: 80%;
+	letter-spacing: -0.045em;
+	line-height: 0.95;
+}
+.og-shell .og-body h3 {
+	margin: 2.25rem 0 0.75rem;
+	font-size: 1.5rem;
+	font-stretch: 84%;
+	letter-spacing: -0.025em;
+	line-height: 1.05;
+}
+.og-shell .og-body h4 {
+	font-size: 1.1rem;
+	letter-spacing: -0.01em;
+}
+.og-shell .og-body :is(h2, h3) code {
+	font-size: 0.7em;
+	text-transform: none;
+}
+/* each heading's permalink: a mono `#` after the words, always there (faint), full on hover */
+.og-shell .og-body .og-heading-anchor {
+	margin-left: 0.3em;
+	color: var(--g);
+	font: 500 0.55em/1 var(--font-mono);
+	letter-spacing: 0;
+	text-decoration: none;
+	vertical-align: 0.2em;
+	opacity: 0.4;
+	transition: opacity 120ms ease;
+}
+.og-shell .og-body .og-heading-anchor::before {
+	content: '#';
+}
+.og-shell .og-body .og-heading:hover .og-heading-anchor,
+.og-shell .og-body .og-heading-anchor:focus-visible {
+	opacity: 1;
+}
+.og-shell .og-body strong {
+	color: var(--ink);
+}
+.og-shell .og-body a:not(.og-code-link, .og-heading-anchor) {
+	color: var(--g-ink);
+	text-decoration-color: color-mix(in srgb, var(--g) 55%, transparent);
+	text-underline-offset: 0.2em;
+}
+.og-shell .og-body :not(pre) > code {
+	border-radius: 0;
+	background: var(--g-soft);
+	color: var(--ink);
+}
+.og-shell .og-body blockquote {
+	border-left: 3px solid var(--g);
+	color: var(--ink-2);
+}
+
+/* ── code examples: square, ruled, a header strip, the green shadow ── */
+.og-shell .og-body .code-only {
+	border: 1px solid var(--rule);
+	border-radius: 0;
+	background: var(--paper);
+	box-shadow: 8px 8px 0 var(--g-soft);
+	/* the code scrolls sideways inside the block; the header strip stays put */
+	overflow: visible;
+}
+.og-shell .og-body .code-only > pre {
+	overflow-x: auto;
+}
+/* the strip and the file name paint from the server HTML, so a block never shows an empty head
+   before CodeChrome's island adds its buttons (or if it never does: a slow phone, scripts off) */
+.og-shell .og-body .code-only:not(.og-tabs *)::before {
+	content: '';
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	height: 2.35rem;
+	border-bottom: 1px solid var(--rule);
+	background: var(--paper-2);
+}
+.og-shell .og-body .code-only:not(.og-tabs *):not(:has(.og-code-actions)) > pre::before {
+	position: absolute;
+	top: 0;
+	left: 0;
+	height: 2.35rem;
+	padding-left: 0.85rem;
+	display: flex;
+	align-items: center;
+	font: 0.6875rem/1 var(--font-mono);
+	letter-spacing: 0.01em;
+	color: var(--ink-3);
+}
+.og-shell .og-body .code-only:not(.og-tabs *):not(:has(.og-code-actions)) > pre[data-file]::before {
+	content: attr(data-file);
+}
+.og-shell
+	.og-body
+	.code-only:not(.og-tabs *):not(:has(.og-code-actions))
+	> pre[data-lang]:not([data-file])::before {
+	content: attr(data-lang);
+	text-transform: lowercase;
+}
+.og-shell .og-body .og-code-actions {
+	z-index: 1;
+	border-radius: 0;
+	border-bottom: 1px solid var(--rule);
+	background: var(--paper-2);
+}
+.og-shell .og-body .og-code-name,
+.og-shell .og-body .og-code-name:not([data-file]) {
+	font: 0.6875rem/1 var(--font-mono);
+	letter-spacing: 0.01em;
+	text-transform: none;
+	color: var(--ink-3);
+}
+/* a bare language tag reads lowercase; a file name keeps its own case */
+.og-shell .og-body .og-code-name:not([data-file]) {
+	text-transform: lowercase;
+}
+.og-shell .og-body .og-tabs {
+	border: 1px solid var(--rule);
+	border-radius: 0;
+	background: var(--paper);
+	box-shadow: 8px 8px 0 var(--g-soft);
+}
+.og-shell .og-body .og-tabs .code-only {
+	box-shadow: none;
+}
+.og-shell .og-body .og-tabs-bar {
+	border-bottom: 1px solid var(--rule);
+	background: var(--paper-2);
+}
+.og-shell .og-body .og-tabs-tab {
+	font: 0.75rem/1 var(--font-mono);
+	text-transform: lowercase;
+}
+
+/* ── notes, tips, warnings: square, a thick edge in the kind's colour, the green shadow ── */
+.og-shell .og-body .og-admonition {
+	border: 1px solid var(--rule);
+	border-left: 4px solid var(--adm);
+	border-radius: 0;
+	background: var(--paper);
+	color: var(--ink);
+	box-shadow: 6px 6px 0 var(--g-soft);
+}
+.og-shell .og-body .og-admonition-title {
+	font: 0.6875rem/1 var(--font-mono);
+	letter-spacing: 0.02em;
+	text-transform: lowercase;
+}
+.og-shell .og-body .og-admonition-title::before {
+	display: none;
+}
+.og-shell .og-body .og-admonition-tip,
+.og-shell .og-body .og-admonition-info,
+.og-shell .og-body .og-admonition-note {
+	--adm: var(--g);
+}
+.og-shell .og-body .og-admonition-important {
+	--adm: var(--g-ink);
+}
+.og-shell .og-body :is(.og-admonition-warning, .og-admonition-caution) {
+	--adm: var(--warn);
+}
+
+/* ── tables: ruled, mono heads ── */
+.og-shell .og-body table {
+	border-top: 1px solid var(--rule);
+}
+.og-shell .og-body th {
+	font: 0.6875rem/1.4 var(--font-mono);
+	letter-spacing: 0.02em;
+	text-transform: lowercase;
+	color: var(--ink-3);
+	border-bottom: 1px solid var(--rule);
+}
+.og-shell .og-body td {
+	border-bottom: 1px solid var(--hair);
+}
+
+/* ── live demos on a docs page: the homepage's ruled card ── */
+.og-shell .og-body .demo-block {
+	border: 1px solid var(--rule);
+	border-radius: 0;
+	background: var(--paper);
+	box-shadow: 8px 8px 0 var(--g-soft);
+}
+
+/* ── "on this page": a ruled rail on the right ── */
+.og-shell .og-aside {
+	position: relative;
+	border-left: 1px solid var(--rule);
+	padding: 2.25rem 1.75rem;
+}
+.og-shell .og-doc .og-toc {
+	position: sticky;
+	top: calc(3.5rem + 2rem);
+	width: auto;
+	max-height: calc(100vh - 3.5rem - 4rem);
+}
+.og-shell .og-toc-label {
+	font: 0.6875rem/1 var(--font-mono);
+	letter-spacing: 0.02em;
+	text-transform: lowercase;
+	color: var(--ink-3);
+}
+.og-shell .og-toc-link {
+	font: 450 0.875rem/1.5 var(--font-body);
+	color: var(--ink-2);
+}
+.og-shell .og-toc-link.og-active {
+	color: var(--g-ink);
+	font-weight: 600;
+}
+/* no rail: the bold, green active link is the marker */
+.og-shell .og-toc-list {
+	border-left: 0;
+}
+.og-shell .og-toc-list::before {
+	display: none;
+}
+.og-shell .og-toc-item {
+	padding-left: 0;
+}
+.og-shell .og-toc-d3 {
+	padding-left: 0.85rem;
+}
+.og-shell .og-toc-d4 {
+	padding-left: 1.7rem;
+}
+
+/* ── keep reading, and the pager: ruled blocks ── */
+.og-shell .og-suggested-card {
+	border: 1px solid var(--rule);
+	border-radius: 0;
+	background: var(--paper);
+}
+.og-shell .og-suggested-card:hover {
+	box-shadow: 6px 6px 0 var(--g-soft);
+}
+.og-shell .og-suggested-label {
+	font: 0.6875rem/1 var(--font-mono);
+	text-transform: lowercase;
+	letter-spacing: 0.02em;
+}
+.og-shell .og-pager {
+	gap: 0;
+	border-top: 1px solid var(--rule);
+}
+.og-shell .og-pager-link {
+	border: 0;
+	border-radius: 0;
+	padding: 1.4rem 0 1.6rem;
+	background: none;
+}
+.og-shell .og-pager-next {
+	border-left: 1px solid var(--rule);
+	padding-left: 1.75rem;
+	padding-right: 1.75rem;
+}
+.og-shell .og-pager-dir {
+	font: 0.6875rem/1 var(--font-mono);
+	text-transform: lowercase;
+	letter-spacing: 0.02em;
+	color: var(--ink-3);
+}
+.og-shell .og-pager-title {
+	margin-top: 0.6rem;
+	font: 650 1.9rem/1 var(--font-body);
+	font-stretch: 80%;
+	letter-spacing: -0.03em;
+	text-transform: lowercase;
+	color: var(--ink);
+}
+
+/* ═════ a page with no examples: one reading column, the rail on the right ═════ */
+.og-shell .og-doc:not(:has(.og-pair)) .og-article > :not(.og-mtoc) {
+	max-width: 46rem;
+}
+.og-shell .og-doc:not(:has(.og-pair)) .og-article > :is(.og-eyebrow, .og-title) {
+	max-width: none;
+}
+
+/* ═════ a page with examples: pairs, words left, examples right ═════ */
+@media (min-width: 1240px) {
+	/* The article's parts and the outline share one grid: the eyebrow, title and summary on the left,
+	   the outline beside them on the right, then one row per section across both columns. The three
+	   head rows hold their own height and an empty fourth row takes whatever more the outline needs,
+	   so the first section always starts below both. */
+	.og-shell .og-doc:has(.og-pair) {
+		grid-template-rows: min-content min-content min-content auto;
+		background: linear-gradient(
+			to left,
+			var(--paper-2) calc(var(--code-w) - 1px),
+			var(--rule) 0 var(--code-w),
+			transparent 0
+		);
+	}
+	.og-shell .og-doc:has(.og-pair) .og-article {
+		display: contents;
+	}
+	.og-shell .og-doc:has(.og-pair) .og-article > * {
+		grid-column: 1;
+		margin-inline: 3rem;
+	}
+	.og-shell .og-doc:has(.og-pair) .og-eyebrow {
+		grid-row: 1;
+		margin-top: 2.25rem;
+	}
+	.og-shell .og-doc:has(.og-pair) .og-title {
+		grid-row: 2;
+	}
+	.og-shell .og-doc:has(.og-pair) .og-summary {
+		grid-row: 3;
+	}
+	.og-shell
+		.og-doc:has(.og-pair)
+		.og-article
+		> :is(.og-body, .og-suggested, .og-pager, .og-doc-footer, .og-fallback) {
+		grid-column: 1 / -1;
+		margin-inline: 0;
+	}
+	.og-shell .og-doc:has(.og-pair) .og-body {
+		display: grid;
+		grid-template-columns: subgrid;
+		margin-top: 2.5rem;
+	}
+	.og-shell .og-doc:has(.og-pair) .og-aside {
+		grid-column: 2;
+		grid-row: 1 / 5;
+		border-left: 0;
+		padding: 2.25rem 1.75rem 0;
+		/* a long outline scrolls inside itself rather than pushing the page down */
+		max-height: 26rem;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		scrollbar-width: thin;
+	}
+	.og-shell .og-doc:has(.og-pair) .og-toc {
+		position: static;
+		max-height: none;
+	}
+	.og-shell .og-pair {
+		display: grid;
+		grid-column: 1 / -1;
+		grid-template-columns: subgrid;
+		border-top: 1px solid var(--hair);
+	}
+	.og-shell .og-words {
+		padding: 0 3rem 3rem;
+		min-width: 0;
+	}
+	.og-shell .og-codes {
+		padding: 2.5rem 1.75rem;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 1.25rem;
+	}
+	.og-shell .og-codes > * {
+		margin: 0;
+	}
+	/* in the narrow code column a long line scrolls sideways rather than wrapping into its comment */
+	.og-shell .og-codes .code-only .shiki {
+		white-space: pre;
+		overflow-wrap: normal;
+	}
+	.og-shell .og-codes:empty {
+		padding: 0;
+	}
+	.og-shell .og-words > :first-child {
+		margin-top: 2.5rem;
+	}
+	.og-shell .og-doc:has(.og-pair) .og-suggested {
+		margin: 0;
+		padding: 2.5rem 3rem;
+		border-top: 1px solid var(--rule);
+		background: var(--paper);
+	}
+	.og-shell .og-doc:has(.og-pair) .og-pager {
+		margin: 0;
+		grid-template-columns: minmax(0, 1fr) var(--code-w);
+		background: var(--paper);
+	}
+	.og-shell .og-doc:has(.og-pair) .og-pager-prev {
+		padding-left: 3rem;
+	}
+	.og-shell .og-doc:has(.og-pair) .og-pager-next {
+		padding-right: 3rem;
+	}
+}
+
+/* a narrower window: pages with examples stack each section's examples under its words, and the
+   outline steps back to the inline one */
+@media (max-width: 1239px) {
+	:root:has(.og-pair) {
+		--rail-w: 330px;
+	}
+	.og-shell .og-doc:has(.og-pair) {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.og-shell .og-doc:has(.og-pair) .og-aside {
+		display: none;
+	}
+	.og-shell .og-doc:has(.og-pair) .og-mtoc {
+		display: block;
+	}
+	.og-shell .og-codes > * + * {
+		margin-top: 1.25rem;
+	}
+}
+@media (max-width: 1099px) {
+	.og-shell .og-cmain > .og-doc {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.og-shell .og-aside {
+		display: none;
+	}
+}
+@media (max-width: 760px) {
+	/* one 16px gutter on a phone, not the main's padding plus the article's */
+	.og-shell .og-cmain {
+		padding-left: 0;
+		padding-right: 0;
+	}
+	.og-shell .og-article {
+		padding: 1rem 1rem 3rem;
+	}
+	.og-shell .og-title {
+		margin-top: 1rem;
+		font-size: 56px;
+	}
+	.og-shell .og-summary {
+		font-size: 1.0625rem;
+	}
+	.og-shell .og-body .code-only {
+		box-shadow: 5px 5px 0 var(--g-soft);
+	}
+}
+
+/* ── the inline outline (narrow windows): a ruled box, open by default ── */
+.og-shell .og-mtoc {
+	margin: 1.75rem 0 0;
+	border: 1px solid var(--rule);
+	border-radius: 0;
+	background: var(--paper);
+}
+.og-shell .og-mtoc-summary {
+	font: 0.6875rem/1 var(--font-mono);
+	letter-spacing: 0.02em;
+	text-transform: lowercase;
+}
+.og-shell .og-mtoc[open] .og-mtoc-summary {
+	border-bottom: 1px solid var(--hair);
+}
+.og-shell .og-mtoc .og-toc-list {
+	border-left: 0;
+	padding: 0.25rem 0 0.4rem;
+	columns: 2 16rem;
+	column-gap: 0;
+}
+.og-shell .og-mtoc .og-toc-item {
+	padding-left: 0;
+	break-inside: avoid;
+}
+.og-shell .og-mtoc .og-toc-link {
+	padding: 0.45rem 1rem;
+	border-radius: 0;
+}
+
+/* ── the phone's bottom bar and nav sheet: paper, a rule, the site's own wordmark ── */
+.og-shell .og-bottombar {
+	border-top: 1px solid var(--rule);
+	background: var(--paper);
+	box-shadow: none;
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
+}
+.og-shell .og-cbar-brand {
+	font: 650 1.25rem/1 var(--font-body);
+	font-stretch: 78%;
+	letter-spacing: -0.035em;
+	color: var(--ink);
+}
+.og-shell .og-cbar-brand::before {
+	background-color: var(--g);
+}
+.og-shell .og-bottombar .og-cbar-btn,
+.og-shell .og-bottombar .og-theme-toggle {
+	border-radius: 0;
+}
+.og-sheet {
+	border-top: 1px solid var(--rule);
+	border-radius: 0;
+	background: var(--paper);
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
+}
+
+/* ── a live demo on a docs page: one ruled stage with quiet dots; each widget on it is its own
+      solid card (widget.css). A row or grid lays several cards out, one column on a phone. ── */
+.og-shell :is(.doc-demo, .doc-demo-row, .doc-demo-grid) {
+	margin: 1.5rem 0;
+	padding: 1.5rem;
+	border: 1px solid var(--rule);
+	border-radius: 0;
+	background-color: var(--paper-2);
+	background-image: radial-gradient(circle at 1px 1px, var(--hair) 1px, transparent 0);
+	background-size: 20px 20px;
+}
+.og-shell .doc-demo {
+	display: grid;
+	justify-items: center;
+	gap: 0.75rem;
+}
+.og-shell :is(.doc-demo-row, .doc-demo-grid) {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+	gap: 1rem;
+}
+.og-shell :is(.doc-demo-row, .doc-demo-grid) > .doc-demo {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+}
+.og-shell :is(.doc-demo-row, .doc-demo-grid) .widget {
+	flex: 1;
+	max-width: none;
+}
+.og-shell .doc-demo figcaption {
+	font: 0.6875rem/1 var(--font-mono);
+	letter-spacing: 0.02em;
+	color: var(--ink-3);
+}
+.og-shell .doc-demo figcaption code {
+	font: inherit;
+	color: var(--g-ink);
+	background: none;
+	padding: 0;
+}
+@media (max-width: 600px) {
+	.og-shell :is(.doc-demo, .doc-demo-row, .doc-demo-grid) {
+		padding: 1rem;
+	}
+}

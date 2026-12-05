@@ -62,6 +62,27 @@ test('the document: a shadow root with the tree, Svelte’s children back exactl
 	expect(document.body.innerHTML.includes('og-c')).toBe(false);
 });
 
+test('a host whose render writes its marks on lines of their own is restored as one written with spaces', async () => {
+	const inner = '<!--[--> a <i>ok</i> <!--]-->';
+	const s = await transformMarkup(
+		doc(island(`<demo-card class="own">${inner}</demo-card>`)),
+		(h) => fake_scoped(h).replaceAll(' og-', '\n\tog-'),
+		{ kind: 'document', dev: true }
+	);
+	expect(s.planned).toBe(1);
+	document.head.insertAdjacentHTML('beforeend', SHEET);
+	document.body.innerHTML = s.html.slice(
+		s.html.indexOf('<body>') + 6,
+		s.html.lastIndexOf('</body>')
+	);
+	expect(restore(document)).toBe(1);
+	const host = document.querySelector('demo-card')!;
+	expect(host.innerHTML).toBe(serialized(inner));
+	expect(host.shadowRoot!.querySelector('b')!.textContent).toBe('Card title');
+	expect(host.getAttribute('class')).toBe('own sc-demo-card-h');
+	expect([...host.attributes].map((a) => a.name).filter((n) => n.startsWith('og-'))).toEqual([]);
+});
+
 test('a host that names a shadow sheet the page does not carry is recorded, and its other sheets still adopted', async () => {
 	(window as { __og_restore_log?: unknown[] }).__og_restore_log = [];
 	await served('<demo-card class="own"> hi </demo-card>');
@@ -288,6 +309,29 @@ test('a dev check that does not parse checks nothing: the restore goes on, and t
 	expect(mismatch).toBe(false);
 	expect(document.querySelector('script[type="application/ogygia-restore-check"]')).toBeNull();
 	expect(document.querySelector('demo-card')!.innerHTML).toBe(' hi ');
+});
+
+test('an incoming router page’s head assets stay in its own head until the swap: they never style the page on screen, and a navigation called off leaves none', async () => {
+	const s = await transformMarkup(doc(island('<demo-card> hi </demo-card>')), fake_scoped, {
+		kind: 'document'
+	});
+	const incoming = new DOMParser().parseFromString(s.html, 'text/html');
+	incoming.head.insertAdjacentHTML('beforeend', SHEET);
+	incoming.body.insertAdjacentHTML(
+		'afterbegin',
+		'<style data-og-head="page.next">p{color:rgb(0, 0, 255)}</style>'
+	);
+	restore(incoming);
+	expect(document.head.querySelectorAll('[data-og-head]')).toHaveLength(0);
+	expect(
+		Array.from(incoming.head.querySelectorAll('[data-og-head]'), (el) =>
+			el.getAttribute('data-og-head')
+		)
+	).toEqual(['demo-card.shadow', 'page.next']);
+	const host = incoming.querySelector('demo-card')!;
+	document.body.appendChild(host);
+	restore_adopt();
+	expect(host.shadowRoot!.adoptedStyleSheets.length).toBe(1);
 });
 
 test('a router swap: a root the swap left in the parsed page is skipped (it waits, and goes after 30 s), and every root in this one gets its sheets', async () => {
@@ -968,3 +1012,139 @@ test('a custom host’s reset class splits Svelte’s on a tab: a token of Svelt
 	expect(restore(document)).toBe(1);
 	expect(document.querySelector('demo-card')!.getAttribute('class')).toBe('a\tb mine');
 });
+
+/** Each planned `<demo-card>` of `inner`, restored, holds what this browser builds from `inner`
+ *  itself; a host the browser would build apart from ogygia's reading is not planned. */
+/** An island's light DOM with each host's own attributes left out (the render keeps some of its own
+ *  on purpose, `og-keep`). */
+function bare_hosts(region: Element | null): string | undefined {
+	if (region === null) return undefined;
+	const copy = region.cloneNode(true) as Element;
+	for (const host of Array.from(copy.querySelectorAll('demo-card')))
+		for (const a of Array.from(host.attributes)) host.removeAttribute(a.name);
+	return copy.innerHTML;
+}
+
+/** Shadow roots are not compared: the restorer's job checked here is the light DOM. */
+async function round_trip(inner: string): Promise<{ wrong: string[]; planned: boolean }> {
+	const original = new DOMParser().parseFromString(doc(island(inner)), 'text/html');
+	const want = Array.from(original.querySelectorAll('demo-card'), (h) => h.innerHTML);
+	const want_island = bare_hosts(original.querySelector('ogygia-region'));
+	await served(inner);
+	const planned = Array.from(document.querySelectorAll('demo-card'), (h) => h.hasAttribute('og-h'));
+	restore(document);
+	const got = Array.from(document.querySelectorAll('demo-card'), (h) => h.innerHTML);
+	const got_island = bare_hosts(document.querySelector('ogygia-region'));
+	const wrong: string[] = [];
+	if (got.length !== want.length) wrong.push(`${inner}: ${got.length} hosts, built ${want.length}`);
+	else {
+		for (let i = 0; i < got.length; i++)
+			if (planned[i] && got[i] !== want[i])
+				wrong.push(
+					`${inner}: host ${i} restored ${JSON.stringify(got[i])}, built ${JSON.stringify(want[i])}`
+				);
+		if (planned.length !== 0 && planned.every(Boolean) && got_island !== want_island)
+			wrong.push(
+				`${inner}: the island restored ${JSON.stringify(got_island)}, built ${JSON.stringify(want_island)}`
+			);
+	}
+	document.body.innerHTML = '';
+	return { wrong, planned: planned.some(Boolean) };
+}
+
+test('a host whose children the browser copies or moves out of place is restored as the browser builds it, or not planned (review 11 H2)', async () => {
+	const wrong: string[] = [];
+	for (const inner of [
+		'<demo-card><b>A<div>B</b>C</div></demo-card>',
+		'<demo-card><i>A<p>B</i>C</p></demo-card>',
+		'<demo-card><a>A<div><a>B</a></div></demo-card>',
+		'<demo-card><table> A </table></demo-card>',
+		'<demo-card><table><span>A</span></table></demo-card>',
+		'<demo-card><table><tr><td>X</td></tr><span>A</span></table></demo-card>',
+		'<demo-card><b>A</demo-card>B',
+		'<demo-card><table><colgroup>Hello<col></table></demo-card>',
+		'<demo-card><table><colgroup><span>A</span></table></demo-card>',
+		'<demo-card><table><colgroup><b>A</b><tr><td>B</td></tr></table></demo-card>',
+		'<demo-card><table><colgroup><col>Z</table></demo-card>',
+		'<demo-card><table><colgroup> <template>Z</template>Y</table></demo-card>'
+	])
+		wrong.push(...(await round_trip(inner)).wrong);
+	expect(wrong).toEqual([]);
+});
+
+const ROUND_TRIP_PIECES = [
+	'<b>',
+	'</b>',
+	'<i>',
+	'</i>',
+	'<a>',
+	'</a>',
+	'<div>',
+	'</div>',
+	'<p>',
+	'</p>',
+	'<span>',
+	'</span>',
+	'<table>',
+	'</table>',
+	'<tr>',
+	'<td>',
+	'</td>',
+	'<ul>',
+	'<li>',
+	'<colgroup>',
+	'</colgroup>',
+	'<col>',
+	' ',
+	'x'
+];
+
+/** Balanced wrappers, so most pages give the host a plan (an inline one holds only inline ones,
+ *  as a browser keeps them); a piece from ROUND_TRIP_PIECES now and then unbalances one. */
+const ROUND_TRIP_INLINE: readonly (readonly [string, string])[] = [
+	['<b>', '</b>'],
+	['<i>', '</i>'],
+	['<span>', '</span>']
+];
+const ROUND_TRIP_WRAPS: readonly (readonly [string, string, boolean])[] = [
+	...ROUND_TRIP_INLINE.map(([a, b]) => [a, b, true] as const),
+	['<a>', '</a>', true],
+	['<p>', '</p>', true],
+	['<div>', '</div>', false],
+	['<ul><li>', '</li></ul>', false],
+	['<table><tr><td>', '</td></tr></table>', false],
+	['<table><colgroup><col></colgroup><tbody><tr><td>', '</td></tr></tbody></table>', false],
+	['<demo-card>', '</demo-card>', false]
+];
+const RUNS = 300;
+
+test('seeded pages: every planned host, and an island whose hosts are all planned, is restored as this browser builds it (the engine as the oracle)', async () => {
+	let s = 11;
+	const rnd = (n: number): number => {
+		s = (s * 1103515245 + 12345) & 0x7fffffff;
+		return s % n;
+	};
+	const wrong: string[] = [];
+	let planned = 0;
+	for (let r = 0; r < RUNS; r++) {
+		const tree = (depth: number, inline: boolean): string => {
+			const parts = Array.from({ length: 1 + rnd(3) }, () => {
+				if (rnd(30) === 0) return ROUND_TRIP_PIECES[rnd(ROUND_TRIP_PIECES.length)];
+				const pick = rnd(10);
+				if (depth === 0 || pick < 4) return pick % 2 ? 'x' : ' ';
+				if (inline) {
+					const [open, close] = ROUND_TRIP_INLINE[rnd(ROUND_TRIP_INLINE.length)];
+					return `${open}${tree(depth - 1, true)}${close}`;
+				}
+				const [open, close, holds_inline] = ROUND_TRIP_WRAPS[rnd(ROUND_TRIP_WRAPS.length)];
+				return `${open}${tree(depth - 1, holds_inline)}${close}`;
+			});
+			return parts.join('');
+		};
+		const trip = await round_trip(`<demo-card>${tree(3, false)}</demo-card>`);
+		wrong.push(...trip.wrong);
+		if (trip.planned) planned++;
+	}
+	expect(wrong.slice(0, 10)).toEqual([]);
+	expect(planned / RUNS, `${planned} of ${RUNS} planned`).toBeGreaterThan(0.3);
+}, 60_000);

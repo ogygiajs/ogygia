@@ -326,9 +326,10 @@ describe('realms, named by the plugin', () => {
 		expect(resolve_plugins([def({ name: '@ogygia/flags' })], APP, true).page_reads).toBeNull();
 		const reads = {
 			module() {},
+			wants: () => false,
 			settle: async () => {},
 			keys: () => null,
-			route: () => false,
+			server: () => null,
 			why: () => null,
 			dev: async () => ({ keys: null, why: [] })
 		};

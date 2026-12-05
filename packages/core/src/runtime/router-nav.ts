@@ -25,6 +25,7 @@ import { emit as dt_emit } from '../events/bus.ts';
 import {
 	OG_FP,
 	OG_LATE,
+	OG_HEAD,
 	OG_LOCATIONS,
 	OG_MARK,
 	OG_OWNER,
@@ -75,11 +76,14 @@ import {
 	L_VOUCH_PAGE_ANSWER,
 	L_WARM_ISLAND_MODULE,
 	L_HOOKS,
-	L_YIELD_TASK
+	L_YIELD_TASK,
+	L_REACH
 } from './boot-link-index.ts';
 import type { LazyHooks } from '../contract/runtime-hooks.ts';
 import { navigated as HOOK_NAVIGATED, navStarted as HOOK_NAV_STARTED } from 'ogygia:boot/hook-bits';
+import { drawn_box } from './region-box.ts';
 
+const reach = () => boot_link()[L_REACH];
 const KitBoot = { document_has: (doc: ParentNode) => boot_link()[L_KIT_BOOT].document_has(doc) };
 const regions_in_shadow = () => boot_link()[L_REGIONS_IN_SHADOW]();
 const sheets_in_use = () => boot_link()[L_SHEETS_IN_USE]();
@@ -205,6 +209,7 @@ const PREFETCH_TTL_MS = 8_000;
 const PAGE_CACHE_MAX_ENTRIES = 32;
 const PAGE_CACHE_MAX_BYTES = 4_000_000;
 const STYLESHEET_WAIT_MS = 2_000;
+const RESTORER_WAIT_MS = 3_000;
 const ATTACHMENT = /^\s*attachment\b/i;
 const REMOTE_MUTATION_PATH = /\/remote(?:\/|$|\?)/;
 
@@ -688,8 +693,7 @@ export async function navigate(
 		const this_build = next_build === null ? null : build_of(document);
 		if (this_build !== null && next_build !== this_build) return null;
 		if (doc.querySelector('meta[name="ogygia-first-load"]')) return null;
-		const ready = restore_ready();
-		if (!page_hook('__og_restore') && ready) await ready;
+		if (!(await restorer_in(attempt)) || signal.aborted) return null;
 		page_hook('__og_restore')?.(doc);
 
 		const prefer_reduced_motion =
@@ -905,12 +909,36 @@ function islands_above(y: number): Element[] {
 		if (r.parentElement?.closest('ogygia-region[entry]')) continue;
 		const wake = r.getAttribute('wake') || 'load';
 		if (wake !== 'load' && wake !== 'idle' && wake !== 'visible') continue;
-		const box = r.getBoundingClientRect();
+		const box = drawn_box(r, reach());
+		if (box?.past) {
+			out.push(r);
+			continue;
+		}
+		if (!box) {
+			if (wake !== 'visible' && place_of(r) + scrollY < y) out.push(r);
+			continue;
+		}
 		if (box.top + scrollY >= y) continue;
 		if (wake === 'visible' && box.bottom + scrollY <= y) continue;
 		out.push(r);
 	}
 	return out;
+}
+
+function place_of(region: Element): number {
+	const r = reach();
+	const left = { n: r.budget };
+	for (
+		let at: Element | null = region;
+		at && at !== document.documentElement;
+		at = at.parentElement
+	)
+		for (let n = at.nextElementSibling; n; n = n.nextElementSibling) {
+			if (left.n-- <= 0) return -Infinity;
+			const box = drawn_box(n, r, 1, true, left);
+			if (box) return box.past ? -Infinity : box.top;
+		}
+	return Infinity;
 }
 
 const RELOAD_MARK = 'ogygia:soft-refresh-reload';
@@ -1088,6 +1116,15 @@ function merge_head(new_head: HTMLHeadElement): Element[] {
 			if (node.hasAttribute(OG_OWNER)) add_head_owners(existing, head_owners(node));
 			continue;
 		}
+		const sheet = node.getAttribute(OG_HEAD);
+		const there =
+			sheet === null
+				? null
+				: current.querySelector(`${node.localName}[${OG_HEAD}="${CSS.escape(sheet)}"]`);
+		if (there !== null) {
+			live.set(key, there);
+			continue;
+		}
 		const at = head_slot(node, live);
 		if (node.tagName === 'STYLE') {
 			live.set(key, install_head_style(node, current, at));
@@ -1116,6 +1153,21 @@ function head_slot(node: Element, live: ReadonlyMap<string, Element>): Node | nu
 		if (at !== undefined && at.parentNode === document.head) return at.nextSibling;
 	}
 	return document.head.firstChild;
+}
+
+function restorer_in(attempt: Life): boolean | Promise<boolean> {
+	const ready = restore_ready();
+	if (page_hook('__og_restore') || !ready) return true;
+	return new Promise<boolean>((resolve) => {
+		const wait = attempt.child();
+		wait.defer(() => resolve(false));
+		wait.close_after(RESTORER_WAIT_MS);
+		const settle = () => {
+			resolve(page_hook('__og_restore') !== undefined);
+			wait.close();
+		};
+		ready.then(settle, settle);
+	});
 }
 
 function preload_stylesheets(

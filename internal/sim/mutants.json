@@ -244,7 +244,6 @@
 		"file": "packages/core/src/runtime/core.ts",
 		"in": "OgygiaRegion > fetch_failed",
 		"code": "return this.#connect(turn);",
-		"nth": 1,
 		"operator": "statement",
 		"from": "return this.#connect(turn);",
 		"to": "return;"
@@ -252,7 +251,7 @@
 	{
 		"id": "hole-error-answer-swapped-in",
 		"file": "packages/core/src/runtime/hole-fetch.ts",
-		"in": "read_hole",
+		"in": "answer_of",
 		"code": "if (!res.ok) throw new Error(`status ${res.status}`);",
 		"operator": "statement",
 		"from": "if (!res.ok)",
@@ -557,10 +556,10 @@
 		"id": "missed-part-lands-empty",
 		"file": "packages/core/src/runtime/frame-store.ts",
 		"in": "reserve",
-		"code": "const landed = part.wait('landed').then((p) => (p === STALE ? STALE : p.html));",
+		"code": "return STALE;",
 		"operator": "statement",
-		"from": "(p === STALE ? STALE : p.html)",
-		"to": "(p === STALE ? ('' as VerifiedHtml) : p.html)",
+		"from": "return STALE;",
+		"to": "return '' as VerifiedHtml;",
 		"aim": "batch.part-lost"
 	},
 	{
@@ -616,27 +615,27 @@
 		"id": "rewrite-unclosed-kept",
 		"file": "packages/rewrite/src/pass.ts",
 		"in": "judge",
-		"code": "if (!closes_all(html))",
+		"code": "if (failure !== null)",
 		"operator": "statement",
-		"from": "if (!closes_all(html))",
+		"from": "if (failure !== null)",
 		"to": "if (html.length < 0)",
 		"aim": "rewrite.render-malformed"
 	},
 	{
 		"id": "rewrite-marks-lost-kept-aimed",
 		"file": "packages/rewrite/src/pass.ts",
-		"in": "judge",
-		"code": "if (!kept.has(id))",
+		"in": "lost_mark",
+		"code": "for (const id of was.hosts) if (!now.hosts.has(id)) return `og-h=\"${id}\" was dropped or spoiled`;",
 		"operator": "statement",
-		"from": "if (!kept.has(id))",
-		"to": "if (kept.size < 0)",
+		"from": "if (!now.hosts.has(id))",
+		"to": "if (now.hosts.size < 0)",
 		"aim": "rewrite.render-strips-marks"
 	},
 	{
 		"id": "rewrite-split-element-rendered",
 		"file": "packages/rewrite/src/scan.ts",
 		"in": "read",
-		"code": "if (start !== -1)",
+		"code": "else if (start !== -1)",
 		"operator": "statement",
 		"from": "if (start !== -1)",
 		"to": "if (start !== -2)",
@@ -666,11 +665,11 @@
 	{
 		"id": "rewrite-marks-lost-kept",
 		"file": "packages/rewrite/src/pass.ts",
-		"in": "judge",
-		"code": "if (!kept.has(id))",
+		"in": "lost_mark",
+		"code": "for (const id of was.hosts) if (!now.hosts.has(id)) return `og-h=\"${id}\" was dropped or spoiled`;",
 		"operator": "statement",
-		"from": "if (!kept.has(id))",
-		"to": "if (kept.size < 0)"
+		"from": "if (!now.hosts.has(id))",
+		"to": "if (now.hosts.size < 0)"
 	},
 	{
 		"id": "rewrite-ids-not-moved",
@@ -703,7 +702,7 @@
 		"id": "rewrite-owned-dropped",
 		"file": "packages/rewrite/src/pass.ts",
 		"in": "rewrite_chunk",
-		"code": "const marked = mark_with(el, { doc: false, csr: false, all, owned: span.owned });",
+		"code": "owned: span.owned,",
 		"operator": "statement",
 		"from": "owned: span.owned",
 		"to": "owned: false"
@@ -721,16 +720,16 @@
 		"id": "rewrite-restore-call-dropped",
 		"file": "packages/rewrite/src/pass.ts",
 		"in": "restore_script",
-		"code": "return full ? RESTORE_CALL_FULL : RESTORE_CALL;",
+		"code": "return full ? RESTORE_CALL_FULL : restore_call(hosts);",
 		"operator": "statement",
-		"from": "return full ? RESTORE_CALL_FULL : RESTORE_CALL;",
+		"from": "return full ? RESTORE_CALL_FULL : restore_call(hosts);",
 		"to": "return '';"
 	},
 	{
 		"id": "rewrite-restore-call-lite",
 		"file": "packages/rewrite/src/pass.ts",
 		"in": "restore_script",
-		"code": "return full ? RESTORE_CALL_FULL : RESTORE_CALL;",
+		"code": "return full ? RESTORE_CALL_FULL : restore_call(hosts);",
 		"operator": "statement",
 		"from": "full ?",
 		"to": "false ?"
@@ -766,7 +765,7 @@
 		"id": "rewrite-outside-at-inner-template",
 		"file": "packages/rewrite/src/scan.ts",
 		"in": "read",
-		"code": "if (state.templates === 0) frees.push(at.end - offset);",
+		"code": "if (templates > 0 && state.templates === 0) frees.push(at.end - offset);",
 		"operator": "statement",
 		"from": "state.templates === 0",
 		"to": "true"
@@ -892,47 +891,47 @@
 		"id": "scan-owner-is-page",
 		"file": "packages/rewrite/src/scan.ts",
 		"in": "read",
-		"code": "owned = r.length ? r[r.length - 1] : csr;",
+		"code": "owned = island_around(state, csr);",
 		"operator": "statement",
-		"from": "r.length ? r[r.length - 1] : csr",
+		"from": "island_around(state, csr)",
 		"to": "csr"
 	},
 	{
 		"id": "scan-region-never-closed",
 		"file": "packages/rewrite/src/scan.ts",
-		"in": "read",
-		"code": "if (name === 'ogygia-region') state.regions.pop();",
+		"in": "keep",
+		"code": "if ((kind & K_REGION) !== 0) state.regions--;",
 		"operator": "statement",
-		"from": "state.regions.pop();",
+		"from": "state.regions--;",
 		"to": "void state;"
 	},
 	{
 		"id": "scan-depth-uncounted",
 		"file": "packages/rewrite/src/scan.ts",
 		"in": "read",
-		"code": "if (name === open.name) open.depth++;",
+		"code": "height: elements.height,",
 		"operator": "statement",
-		"from": "open.depth++",
-		"to": "void open"
+		"from": "height: elements.height,",
+		"to": "height: elements.height + 1,"
 	},
 	{
 		"id": "reversible-closes-all-lenient",
 		"file": "packages/rewrite/src/reversible.ts",
 		"in": "closes_all",
-		"code": "return stack.length === 0;",
+		"code": "return close_failure(html) === null;",
 		"operator": "statement",
-		"from": "return stack.length === 0;",
+		"from": "return close_failure(html) === null;",
 		"to": "return true;",
 		"aim": "rewrite.render-malformed"
 	},
 	{
 		"id": "reversible-restored-ids-none",
 		"file": "packages/rewrite/src/reversible.ts",
-		"in": "restored_ids",
-		"code": "if (r) out.add(r.id);",
+		"in": "restored_marks",
+		"code": "if (id !== -1) hosts.add(id);",
 		"operator": "statement",
-		"from": "if (r) out.add(r.id);",
-		"to": "void r;",
+		"from": "if (id !== -1) hosts.add(id);",
+		"to": "void id;",
 		"aim": "rewrite.render-strips-marks"
 	},
 	{
@@ -949,7 +948,7 @@
 		"id": "reversible-remap-off",
 		"file": "packages/rewrite/src/reversible.ts",
 		"in": "remap > move",
-		"code": "if (to === undefined || to === r.id) return;",
+		"code": "if (to === undefined || to === id) return;",
 		"operator": "statement",
 		"from": "to === undefined ||",
 		"to": "true ||"
@@ -980,6 +979,241 @@
 		"code": "link.settle_in(frag);",
 		"operator": "statement",
 		"from": "link.settle_in(frag);",
+		"to": ""
+	},
+	{
+		"id": "markup-breaks-out-never",
+		"file": "packages/core/src/open-elements.ts",
+		"in": "OpenElements > start",
+		"code": "if ((n & N_BREAKS_OUT) !== 0 || (name === 'font' && html_attrs)) {",
+		"operator": "statement",
+		"from": "(n & N_BREAKS_OUT) !== 0",
+		"to": "false"
+	},
+	{
+		"id": "markup-cdata-in-html",
+		"file": "packages/core/src/open-elements.ts",
+		"in": "OpenElements > cdata",
+		"code": "h !== 0 &&",
+		"operator": "statement",
+		"from": "h !== 0 &&",
+		"to": "true ||"
+	},
+	{
+		"id": "markup-space-at-integration-point",
+		"file": "packages/core/src/open-elements.ts",
+		"in": "foreign_flags",
+		"code": "if (SVG_HTML_POINTS.has(name)) f |= E_HTML_POINT | E_SPECIAL | E_SCOPE | E_WALL;",
+		"operator": "statement",
+		"from": "f |= E_HTML_POINT | E_SPECIAL | E_SCOPE | E_WALL;",
+		"to": "f |= E_SPECIAL | E_SCOPE | E_WALL;"
+	},
+	{
+		"id": "markup-template-body-table-part-kept",
+		"file": "packages/core/src/open-elements.ts",
+		"in": "OpenElements > table_start",
+		"code": "if (takes === 0) return IGNORED;",
+		"operator": "statement",
+		"from": "return IGNORED;",
+		"to": "{}"
+	},
+	{
+		"id": "markup-template-mode-unset",
+		"file": "packages/core/src/open-elements.ts",
+		"in": "OpenElements > start",
+		"code": "if (first && t < modes.length) modes[t] = template_mode(name);",
+		"operator": "statement",
+		"from": "modes[t] = template_mode(name)",
+		"to": "void 0"
+	},
+	{
+		"id": "markup-foster-element-sure",
+		"file": "packages/core/src/open-elements.ts",
+		"in": "OpenElements > start",
+		"code": "if (this.#fosters() && !IN_TABLE.has(name) && !(name === 'input' && this.#hidden))",
+		"operator": "boolean",
+		"from": "this.#fosters() &&",
+		"to": "false &&"
+	},
+	{
+		"id": "markup-foster-text-sure",
+		"file": "packages/core/src/open-elements.ts",
+		"in": "OpenElements > text",
+		"code": "if (this.#fosters())",
+		"operator": "boolean",
+		"from": "this.#fosters()",
+		"to": "false"
+	},
+	{
+		"id": "rewrite-host-after-unsure-planned",
+		"file": "packages/rewrite/src/reversible.ts",
+		"in": "plan_hosts",
+		"code": "if (doubting)",
+		"operator": "statement",
+		"from": "doubting",
+		"to": "false"
+	},
+	{
+		"id": "rewrite-host-at-unsure-planned",
+		"file": "packages/rewrite/src/reversible.ts",
+		"in": "plan_hosts",
+		"code": "if (open.doubts !== doubts) {",
+		"operator": "boolean",
+		"from": "open.doubts !== doubts",
+		"to": "false"
+	},
+	{
+		"id": "rewrite-stray-end-planned",
+		"file": "packages/rewrite/src/reversible.ts",
+		"in": "plan_hosts",
+		"code": "if (k >= stack.length && open.taken_out === -1)",
+		"operator": "relational",
+		"from": "k >= stack.length",
+		"to": "k > stack.length"
+	},
+	{
+		"id": "rewrite-copied-child-planned",
+		"file": "packages/rewrite/src/reversible.ts",
+		"in": "plan_hosts > lose",
+		"code": "} else if (f.under !== -1 && end)",
+		"operator": "statement",
+		"from": "f.under !== -1 && end",
+		"to": "false"
+	},
+	{
+		"id": "rewrite-host-closed-otherwise-planned",
+		"file": "packages/rewrite/src/reversible.ts",
+		"in": "plan_hosts > lose",
+		"code": "if (f.host !== -1) doubt(f.host, 'something other than its own end tag closes it');",
+		"operator": "statement",
+		"from": "doubt(f.host, 'something other than its own end tag closes it')",
+		"to": "void 0"
+	},
+	{
+		"id": "rewrite-unclosed-host-planned",
+		"file": "packages/rewrite/src/reversible.ts",
+		"in": "plan_hosts",
+		"code": "lose(stack, context.length, true, false);",
+		"operator": "statement",
+		"from": "lose(stack, context.length, true, false);",
+		"to": ""
+	},
+	{
+		"id": "markup-template-row-takes-all",
+		"file": "packages/core/src/open-elements.ts",
+		"in": "template_takes",
+		"code": "if (mode === 'row') return name === 'td' || name === 'th' ? 1 : 0;",
+		"operator": "literal",
+		"from": "? 1 : 0",
+		"to": "? 1 : 1"
+	},
+	{
+		"id": "markup-template-marked-part-sure",
+		"file": "packages/core/src/open-elements.ts",
+		"in": "OpenElements > table_start",
+		"code": "if (this.#marked)",
+		"operator": "boolean",
+		"from": "this.#marked",
+		"to": "false"
+	},
+	{
+		"id": "markup-table-part-mark-unread",
+		"file": "packages/core/src/markup-walk.ts",
+		"in": "html_attrs",
+		"code": "if (name_is(html, ns, e, 'og-h')) bits = ATTRS_MARK;",
+		"operator": "statement",
+		"from": "bits = ATTRS_MARK",
+		"to": "void 0"
+	},
+	{
+		"id": "markup-dialog-formatting-end-sure",
+		"file": "packages/core/src/open-elements.ts",
+		"in": "OpenElements > html_end",
+		"code": "if (last(this.#by_name.get('dialog')) > k)",
+		"nth": 0,
+		"operator": "boolean",
+		"from": "last(this.#by_name.get('dialog')) > k",
+		"to": "false"
+	},
+	{
+		"id": "rewrite-self-closed-mark-hides-holder",
+		"file": "packages/rewrite/src/hold.ts",
+		"in": "hold_in",
+		"code": "if (at.open.pushed) holds_at.push(name === HELD ? parent_holds : -1);",
+		"operator": "literal",
+		"from": "name === HELD ? parent_holds : -1",
+		"to": "-1"
+	},
+	{
+		"id": "markup-colgroup-keeps-text",
+		"file": "packages/core/src/open-elements.ts",
+		"in": "OpenElements > text",
+		"code": "if (this.#top_html() === 'colgroup') this.#cut(this.#names.length - 1, -1);",
+		"operator": "statement",
+		"from": "this.#cut(this.#names.length - 1, -1)",
+		"to": "void 0"
+	},
+	{
+		"id": "markup-columns-keep-tags",
+		"file": "packages/core/src/open-elements.ts",
+		"in": "OpenElements > start",
+		"code": "if (name !== 'col' && name !== 'template' && this.#columns_only()) {",
+		"operator": "boolean",
+		"from": "this.#columns_only()",
+		"to": "false"
+	},
+	{
+		"id": "markup-columns-raw-sure",
+		"file": "packages/core/src/open-elements.ts",
+		"in": "OpenElements > start",
+		"code": "if (!raw) {",
+		"operator": "boolean",
+		"from": "!raw",
+		"to": "true"
+	},
+	{
+		"id": "markup-columns-any-mode",
+		"file": "packages/core/src/open-elements.ts",
+		"in": "OpenElements > columns_only",
+		"code": "last_of(this.#template_modes) === 'colgroup'",
+		"operator": "boolean",
+		"from": "last_of(this.#template_modes) === 'colgroup'",
+		"to": "true"
+	},
+	{
+		"id": "markup-hidden-input-fostered",
+		"file": "packages/core/src/open-elements.ts",
+		"in": "OpenElements > start",
+		"code": "if (this.#fosters() && !IN_TABLE.has(name) && !(name === 'input' && this.#hidden))",
+		"operator": "boolean",
+		"from": "!(name === 'input' && this.#hidden)",
+		"to": "true"
+	},
+	{
+		"id": "markup-foster-doubt-lasts",
+		"file": "packages/core/src/open-elements.ts",
+		"in": "OpenElements > cut",
+		"code": "if (this.doubt >= k) this.doubt = -1;",
+		"operator": "statement",
+		"from": "this.doubt = -1",
+		"to": "void 0"
+	},
+	{
+		"id": "markup-hidden-type-unread",
+		"file": "packages/core/src/markup-walk.ts",
+		"in": "html_attrs",
+		"code": "if (name_is(html, vs, ve, 'hidden')) bits = ATTRS_HIDDEN;",
+		"operator": "statement",
+		"from": "bits = ATTRS_HIDDEN",
+		"to": "void 0"
+	},
+	{
+		"id": "rewrite-lost-plan-unsaid",
+		"file": "packages/rewrite/src/pass.ts",
+		"in": "settle_unit",
+		"code": "unplanned(res, record);",
+		"operator": "statement",
+		"from": "unplanned(res, record);",
 		"to": ""
 	}
 ]

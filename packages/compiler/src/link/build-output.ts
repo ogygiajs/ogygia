@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { islandDepsHandoffPath } from './island-deps.ts';
 import { WRITTEN_RELOCATIONS, relocate } from './relocations.ts';
+import type { PageReadAnswers, PageReadCause } from './page-read-answers.ts';
 import { OgygiaError, line } from '../messages.ts';
 
 const SECRET_MODULE_RE = /[\\/](?:src|dist)[\\/]server[\\/](?:hmac|signing-key)\.[jt]s$/;
@@ -199,6 +200,67 @@ export function report_seed_shaping(
 	}
 	console.log(lines.join('\n'));
 	return why_of;
+}
+
+const REPORT_READERS = 8;
+const REPORT_CHAINS = 3;
+const NODE_MODULES = '/node_modules/';
+const VIRTUAL_ID_RE = /^\0|^ogygia:/;
+
+/**
+ * The server leg's page-read report: how many server regions read their page (each request for
+ * one looks the page up), then, by the module that made them read, the regions it marks with the
+ * first import chain from each one's component to it. Short unless `all` (`OGYGIA_PROFILE=1`): the
+ * modules that mark the most regions, a few chains each, and how many more. Paths are app-relative,
+ * a dependency's from its `node_modules`; ogygia's own virtual modules are left out of a chain.
+ */
+export function page_read_report(answers: PageReadAnswers, root: string, all = false): string {
+	const rel = (p: string) => {
+		if (p.startsWith(`${root}/`)) return p.slice(root.length + 1);
+		const at = p.lastIndexOf(NODE_MODULES);
+		return at >= 0 ? p.slice(at + 1) : p;
+	};
+	const by_reader = new Map<string, { cause: PageReadCause; chains: string[] }>();
+	let readers = 0;
+	for (const cause of answers.values()) {
+		if (!cause) continue;
+		readers++;
+		const reader = cause.chain.at(-1) ?? '';
+		let row = by_reader.get(reader);
+		if (!row) by_reader.set(reader, (row = { cause, chains: [] }));
+		row.chains.push(
+			cause.chain
+				.filter((id) => !VIRTUAL_ID_RE.test(id))
+				.map(rel)
+				.join(' → ')
+		);
+	}
+	const lines = [line('page_read_report', { readers, regions: answers.size })];
+	const rows = [...by_reader].sort(
+		([a, x], [b, y]) => y.chains.length - x.chains.length || Number(a > b) - Number(a < b)
+	);
+	const shown = all ? rows : rows.slice(0, REPORT_READERS);
+	let hidden = 0;
+	for (const [reader, { cause, chains }] of shown) {
+		const at = cause.line === null ? '' : `:${cause.line}`;
+		lines.push(
+			`  ${rel(reader) || '(no module)'}${at} — ${cause.why} (${chains.length} region${chains.length === 1 ? '' : 's'})`
+		);
+		const listed = all ? chains.sort() : chains.sort().slice(0, REPORT_CHAINS);
+		hidden += chains.length - listed.length;
+		for (const chain of listed) lines.push(`    ${chain}`);
+	}
+	const more_modules = rows.length - shown.length;
+	if (more_modules || hidden)
+		lines.push(
+			`  … ${[
+				more_modules ? `${more_modules} more module${more_modules === 1 ? '' : 's'}` : '',
+				hidden ? `${hidden} more chain${hidden === 1 ? '' : 's'}` : ''
+			]
+				.filter(Boolean)
+				.join(' and ')}: OGYGIA_PROFILE=1 lists every chain`
+		);
+	return lines.join('\n');
 }
 
 /** a module that made an island ship all of `page.data`: where (root-relative when inside the app)

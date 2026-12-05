@@ -208,6 +208,11 @@ export const MODELS: readonly Model[] = [
 				what: "a parent closed by its child's cleanup runs its own cleanups at once, while the child still has cleanups to run"
 			},
 			{
+				name: 'resume_skips_middle',
+				breaks: 'ChildFirst',
+				what: "a close whose child's close returned early, waiting on a grandchild's close further up, runs its own cleanups before its child's"
+			},
+			{
 				name: 'closed_waits_for_child',
 				breaks: 'AtOnceWhenClosed',
 				what: 'a cleanup given to a closed parent while its child is still closing is held until the child is done, instead of running at once'
@@ -223,7 +228,7 @@ export const MODELS: readonly Model[] = [
 				what: 'a close made inside another close, its cleanups all run, takes its cleanups again instead of returning, for ever, so neither close ends'
 			}
 		],
-		today: [{ bug: 'parent_runs_inside_child', issue: 2368 }]
+		today: []
 	},
 	{
 		name: 'Flights',

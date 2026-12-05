@@ -1,6 +1,6 @@
 ---
 title: '@ogygia/devtools/profiler'
-summary: Spans, for timing your own server work inside a profiled request.
+summary: span(), instrument() and tag(), for naming your own server work inside a profiled request.
 ---
 
 This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source.

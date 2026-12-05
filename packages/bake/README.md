@@ -25,4 +25,4 @@ const nav = import.meta.og.bake(() => buildNav());
 // becomes, at build: const nav = { items: [ … ] };
 ```
 
-`fn` may use the module's imports and literals, and `await`, but not the module's other local variables. Its result must be serializable by [devalue](https://github.com/Rich-Harris/devalue). Imports that only fed a baked function are dropped. Without `bake()` listed, a call fails the build with `macro_needs_plugin`. See the [docs](https://ogygiajs.dev/docs/macros/bake).
+`fn` may use the module's imports and literals, and `await`, but not the module's other local variables. Its result must be serializable by [devalue](https://github.com/Rich-Harris/devalue). Imports that only fed a baked function are dropped. Without `bake()` listed, a call fails the build with `macro_needs_plugin`. See the [docs](https://ogygiajs.dev/docs/bake/overview).

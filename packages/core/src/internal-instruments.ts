@@ -16,6 +16,17 @@ export {
 	type AttrChange
 } from './contract/markup-text.ts';
 export { hole_copy_of } from './contract/hash.ts';
+import { drawn_box as box_of, type Box } from './runtime/region-box.ts';
+import { REACH } from './runtime/region-reach.ts';
+export type { Box };
+
+/** Where `el` draws, in viewport pixels, read as the viewport watch reads a region
+ *  (./runtime/region-box.ts). `depth` 0: its own box only. */
+export function drawn_box(el: Element, depth?: number): Box | null {
+	if (depth !== 0) return box_of(el, REACH, depth);
+	const own = el.getBoundingClientRect();
+	return own.width > 0 || own.height > 0 ? own : null;
+}
 export {
 	DEVTOOLS_COOKIE,
 	DEVTOOLS_ON,

@@ -933,6 +933,20 @@ const WARNED = {
 			app root resolves another copy of Kit than the one its build runs.
 		`
 	},
+	kit_app_alias_not_kit: {
+		text: (a: { app: string }): string => prose`
+			Vite's \`$app\` alias points at ${a.app}, which looks like SvelteKit's runtime but is not
+			in a package named \`@sveltejs/kit\`, so ogygia reads the SvelteKit the app root resolves
+			instead of the one this build runs.
+		`,
+		details: (): string => prose`
+			ogygia finds the SvelteKit that runs the build by the \`$app\` alias Kit's own Vite plugin
+			adds, which points into Kit's package. This alias pointed into a folder whose package.json
+			is not named \`@sveltejs/kit\` (Kit installed under another name, or an alias of the app's
+			own), so ogygia fell back to the Kit the app root resolves. If that is another copy, ogygia
+			reads its major version and its files, not those of the Kit that runs.
+		`
+	},
 	kit_env_version_unread: {
 		text: (a: { name: string }): string => prose`
 			${a.name}: ogygia found no SvelteKit Vite plugin holding a \`version.name\`, so the
@@ -1245,6 +1259,54 @@ export const BUILD_REPORTS = {
 
 			The lines below the report name the modules that made an island ship everything, with
 			the reason. Read the keys you need by name there, and the copy shrinks.
+		`
+	},
+	page_read_report: {
+		text: (a: { readers: number; regions: number }): string =>
+			a.readers === 0
+				? `page lookups: none of ${a.regions} server region${a.regions === 1 ? '' : 's'} read their page, so none looks it up`
+				: `page lookups: ${a.readers} of ${a.regions} server region${a.regions === 1 ? '' : 's'} read their page, so each request for one looks its page up`,
+		details: (): string => prose`
+			A region rendered in its own request (a deferred region, a held region a remote call
+			renders) does not have its page's data. When its code reads \`page.data\`,
+			\`page.params\` or \`page.route\`, the server asks the page for them first: one more run
+			of the page's server \`load\` functions per request.
+
+			The lines below the report group those regions by the module that made them read, with
+			what it reads, then name each region with the first import chain from its component to
+			that module: the modules that make the most regions read, a few chains each. Build with
+			\`OGYGIA_PROFILE=1\` to list every chain. A region you expected to read nothing usually
+			imports a shared module that reads the page. Read only the keys you need there, or move
+			the read out of the module the region imports, and the region stops looking its page up.
+
+			A region counted as reading nothing that reads its page anyway renders without its page's
+			data. A rules build catches that: build with \`OGYGIA_RULES=1\`, render the region, and
+			the server says \`rule_hole_page_read_unpredicted\` with the region it was.
+		`
+	},
+	page_reads_unshaken: {
+		text: (a: { regions: number }): string =>
+			`page lookups: no seed-shaping plugin is listed, so each request for one of ${a.regions} server region${a.regions === 1 ? '' : 's'} looks its page up`,
+		details: (): string => prose`
+			A region rendered in its own request looks its page up first when its code may read
+			\`page.data\`, \`page.params\` or \`page.route\`: one more run of the page's server
+			\`load\` functions per request. Without a seed-shaping plugin the build does not read what
+			each module takes from the page, so it cannot tell which regions read nothing, and every
+			one looks its page up. List \`datashake()\` beside \`ogygia()\` and the build reads each
+			module for what it takes, then reports which regions still read their page and why.
+			Said once per build.
+		`
+	},
+	page_reads_kit_unresolved: {
+		text: (): string =>
+			'page lookups: $app/state and $app/stores did not resolve in the server build, so each request for a server region looks its page up',
+		details: (): string => prose`
+			The build finds Kit's page modules by resolving \`$app/state\` and \`$app/stores\` as the
+			server build does, then marks a region as reading its page when its code imports them.
+			Neither resolved here, so no region can be told apart, and each one looks its page up
+			first: one more run of the page's server \`load\` functions per request. A SvelteKit
+			build sets the \`$app\` alias; a build without it (a test harness, a custom Vite config)
+			gets this answer.
 		`
 	}
 };

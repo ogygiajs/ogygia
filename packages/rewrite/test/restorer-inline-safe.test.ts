@@ -14,4 +14,8 @@ describe('the inlined restorer', () => {
 		expect(/<\/script/i.test(text), 'holds </script').toBe(false);
 		expect(text.includes('<!--'), 'holds <!--').toBe(false);
 	});
+
+	it('asks for no selector newer than the engines its ES2021 syntax runs on (Chrome 85: no :is(), :where() or :has())', () => {
+		expect(RESTORER_SCRIPT).not.toMatch(/:(?:is|where|has)\(/);
+	});
 });

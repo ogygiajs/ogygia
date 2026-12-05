@@ -25,6 +25,7 @@ vi.mock('ogygia:server/server-manifest', () => ({
 	region_name: {},
 	region_render: {},
 	region_reads_page_data: null,
+	route_page_nodes: null,
 	render_region: {}
 }));
 

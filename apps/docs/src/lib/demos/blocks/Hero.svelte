@@ -3,27 +3,26 @@
 </script>
 
 <div class="blk blk-hero">
-	<h4>{title}</h4>
+	<h2>{title}</h2>
 	{#if tagline}<p>{tagline}</p>{/if}
 </div>
 
 <style>
 	.blk-hero {
-		background: linear-gradient(
-			135deg,
-			color-mix(in oklab, var(--accent, #6b8afd) 22%, transparent),
-			transparent
-		);
-		border: 1px solid color-mix(in oklab, var(--accent, #6b8afd) 30%, transparent);
-		border-radius: 12px;
-		padding: 1.1rem 1.25rem;
+		padding: 1rem 1.1rem;
+		border: 1px solid var(--g);
+		background: var(--g-soft);
 	}
-	.blk-hero h4 {
+	.blk-hero h2 {
 		margin: 0 0 0.25rem;
-		font-size: 1.15rem;
+		font: 650 1.35rem/1.1 var(--font-body);
+		font-stretch: 82%;
+		letter-spacing: -0.03em;
+		color: var(--ink);
 	}
 	.blk-hero p {
 		margin: 0;
-		opacity: 0.8;
+		font-size: 0.875rem;
+		color: var(--ink-2);
 	}
 </style>

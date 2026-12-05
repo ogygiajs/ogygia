@@ -1,0 +1,8 @@
+---
+title: '@ogygia/bake'
+summary: The bake() plugin, which compiles import.meta.og.bake(fn).
+---
+
+This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. The macro itself, `import.meta.og.bake<T>(fn: () => T | Promise<T>): T`, is an ambient type from `@ogygia/bake/types`, so it isn't listed here; [Baked functions](/docs/bake/functions) covers it.
+
+> MODULE: @ogygia/bake

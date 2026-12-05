@@ -1,0 +1,8 @@
+---
+title: '@ogygia/testing'
+summary: The reference for withOgygia(), the Ogygia class and its driver, the matchers, checkBudget(), compare(), toMarkdown() and every report type.
+---
+
+This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. [Testing](/docs/testing/overview) explains how the pieces fit.
+
+> MODULE: @ogygia/testing

@@ -81,6 +81,13 @@ export interface ModuleParse {
 	readonly program: Node;
 }
 
+/** A script's parse as {@link module_record} hands it: the import record, and the program, which
+ *  the parser builds only when it is read. */
+export interface ModuleParse {
+	readonly module: ModuleRecord;
+	readonly program: Node;
+}
+
 /** The import record of the script `code` (named by `id`, whose extension picks the dialect), or
  *  null when it does not parse. */
 export function module_record(code: string, id: string): ModuleParse | null {

@@ -99,8 +99,23 @@ export interface ServerManifestModule {
 	/** Render identity → a server-island id of this build that renders it. */
 	render_region: Record<string, string>;
 	/** Server-island id → its server tree reads what a render for a page looks up (`page.data`,
-	 *  `page.params`, `page.route`); `null` in dev (unknown). */
-	region_reads_page_data: Record<string, boolean> | null;
+	 *  `page.params`, `page.route`): false when it reads none of it, the `page.data` keys it reads
+	 *  when every read is pinned (empty: only `page.params` / `page.route`), true when not; `null`
+	 *  in dev (unknown). */
+	region_reads_page_data: Record<string, boolean | readonly string[]> | null;
+	/** Kit route id → its nodes ({@link RoutePageNodes}); `null` in dev or without seed shaping
+	 *  (every lookup runs every load, and no page view keeps its facts for its holes). */
+	route_page_nodes: Record<string, RoutePageNodes> | null;
+}
+
+/** A Kit page route as the build saw it. */
+export interface RoutePageNodes {
+	/** Each node of its data request, in Kit's order (`[...layouts, leaf]`): the `page.data` keys its
+	 *  server load can return, true when they are not known, null when it has no server module. */
+	readonly nodes: readonly (true | readonly string[] | null)[];
+	/** A universal load (`+page.ts`, `+layout.ts`) of one of its nodes can make its `page.data`
+	 *  differ from what its server loads return. */
+	readonly universal: boolean;
 }
 
 export interface ServerRegionsModule {
@@ -224,7 +239,8 @@ export interface KitWireModule {
 }
 
 /** `ogygia:server/kit-env`: the public env Kit puts in its boot payload on a csr=true page (Kit 3's
- *  `rendered_env`), or `null` where this Kit has none ogygia reads. */
+ *  `rendered_env`; Kit 2's `public_env` of the Kit that runs `sveltekit()`, or its `rendered_env`
+ *  under `explicitEnvironmentVariables`), or `null` where this Kit has none ogygia reads. */
 export interface KitEnvModule {
 	kit_public_env(): Record<string, unknown> | null;
 	/** This build's identity as the channel is written, beside the env, so only this build's reader

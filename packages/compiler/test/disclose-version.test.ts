@@ -62,6 +62,27 @@ test("a Kit page's app discloses the version on a window datum of its own, past 
 	expect([...shared.__ogygia!.v!]).toEqual(['0.8.12', OGYGIA_VERSION]);
 });
 
+test("a Kit page's app writes its version to a Set of the window's own, never to one the window only inherits", async () => {
+	const { KIT_PATCHES } = await import('../src/kit-patches.ts');
+	const { OGYGIA_VERSION } = await import('@ogygia/core/contract');
+	const line = KIT_PATCHES[0]
+		.patch('', '/generated/client/app.js')!
+		.split('\n')
+		.filter((l) => l.includes('__ogygia'))
+		.join('\n');
+	const disclose = runInThisContext(dedent`
+		(function (globalThis) {
+			${line}
+		})
+	`) as (page: Own) => void;
+	const inherited = new Set(['0.8.12']);
+	const page = Object.create({ __ogygia: { v: inherited } }) as Own;
+	disclose(page);
+	expect(Object.prototype.hasOwnProperty.call(page, '__ogygia')).toBe(true);
+	expect([...page.__ogygia!.v!]).toEqual([OGYGIA_VERSION]);
+	expect([...inherited]).toEqual(['0.8.12']);
+});
+
 test('the plugin reads the installed package version', async () => {
 	const { OGYGIA_VERSION } = await import('@ogygia/core/contract');
 	const pkg = (await import('../../core/package.json', { with: { type: 'json' } })).default as {

@@ -5,4 +5,6 @@
 	import { SearchPage } from '@ogygia/content';
 </script>
 
+<svelte:head><title>Search — ogygia playground</title></svelte:head>
+
 <SearchPage title="Search the playground" />

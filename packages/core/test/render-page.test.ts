@@ -68,7 +68,7 @@ function event_of(o: {
 
 beforeEach(() => {
 	configure_islands_endpoint(undefined);
-	configure_render_page({ warn: null });
+	configure_render_page({ warn: null, nodes: null });
 });
 
 describe('data_url_of: the URL Kit’s client asks for a page’s data', () => {
@@ -248,7 +248,7 @@ describe('render_page: one model, three venues', () => {
 
 	it('dev: a key the server loads did not produce is named once (a universal load’s), never silent', async () => {
 		const said: string[] = [];
-		configure_render_page({ warn: (m) => said.push(m) });
+		configure_render_page({ warn: (m) => said.push(m), nodes: null });
 		const event = event_of({
 			url: 'https://a.test/_app/remote/abc/header',
 			referer: 'https://a.test/p',

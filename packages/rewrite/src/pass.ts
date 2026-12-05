@@ -6,14 +6,15 @@ import { DEV } from 'esm-env';
 import { buggify, random } from '@ogygia/machine';
 import {
 	ascii_lower,
+	attr_cuts,
 	check_script,
-	closes_all,
+	close_failure,
 	HTML_SPACE,
 	LocalMarks,
 	mark,
 	mark_with,
 	remap,
-	restored_ids,
+	restored_marks,
 	root_attr,
 	settle,
 	STAND_IN_CSS,
@@ -74,7 +75,9 @@ export interface Failure {
 		| 'rewrite_element_failed'
 		| 'rewrite_marks_lost'
 		| 'rewrite_element_split'
-		| 'rewrite_held_lost';
+		| 'rewrite_held_lost'
+		| 'rewrite_held_unclosed'
+		| 'rewrite_host_unplanned';
 	name: string;
 	error: string;
 }
@@ -90,10 +93,14 @@ export interface PassOptions {
  *  the document now, and stays as `__og_restore` / `__og_restore_adopt` for later chunks, hole
  *  answers and router swaps. Its text closed-safe like every inline code ogygia writes
  *  (test/restorer-inline-safe.test.ts). */
-export const RESTORER_SCRIPT: string = `<script ${OG_RESTORE}>${closeSafe(`(function(){var u=${isScriptUrl.toString()},w=${restore_with.toString()},k=(${restore_roots.toString()})(),r=function(d,l){return w(u,k,d,l)};window.__og_restore=r;window.__og_restore_adopt=function(){k.adopt()};r(document)})()`)}</script>`;
-/** @internal A later chunk's restore: the hosts not restored yet (`lite`: none inside a declarative
- *  shadow root), or every host in the document when the chunk put one inside such a root. */
-export const RESTORE_CALL: string = `<script ${OG_RESTORE}>__og_restore(document,1)</script>`;
+export const RESTORER_SCRIPT: string = `<script ${OG_RESTORE}>${closeSafe(`(function(){var u=${isScriptUrl.toString()},w=${restore_with.toString()},k=(${restore_roots.toString()})(),r=function(d,l,n){return w(u,k,d,l,n)};window.__og_restore=r;window.__og_restore_adopt=function(){k.adopt()};r(document)})()`)}</script>`;
+/** @internal A later chunk's restore: the hosts that came after the last restore (`lite`: none
+ *  inside a declarative shadow root), told how many the chunk holds; the restorer reads the whole
+ *  page itself when its mark is in a table or it finds fewer than that after the mark (a script
+ *  moved one). `RESTORE_CALL_FULL`: every host in the document, when the chunk put one where the
+ *  short read does not reach. */
+export const restore_call = (hosts: number): string =>
+	`<script ${OG_RESTORE}>__og_restore(document,1,${hosts})</script>`;
 export const RESTORE_CALL_FULL: string = `<script ${OG_RESTORE}>__og_restore(document)</script>`;
 
 const FIRST_LOAD = '<meta name="ogygia-first-load">';
@@ -107,6 +114,8 @@ interface Unit {
 	cur: string;
 	record: MarkRecord | null;
 	changed: boolean;
+	context: readonly string[];
+	form: boolean;
 }
 
 interface Target {
@@ -117,6 +126,8 @@ interface Target {
 	local: LocalMarks;
 	held: readonly HeldPart[] | null;
 	outer: string | null;
+	context: readonly string[];
+	form: boolean;
 }
 
 interface Rendered {
@@ -295,6 +306,10 @@ class Response {
 		else if (f.code === 'rewrite_marks_lost') warn('rewrite_marks_lost', { name: f.name });
 		else if (f.code === 'rewrite_held_lost')
 			warn('rewrite_held_lost', { name: f.name, error: f.error });
+		else if (f.code === 'rewrite_held_unclosed')
+			warn('rewrite_held_unclosed', { name: f.name, error: f.error });
+		else if (f.code === 'rewrite_host_unplanned')
+			warn('rewrite_host_unplanned', { name: f.name, error: f.error });
 		else if (this.dev) warn('rewrite_element_split', { name: f.name });
 	}
 
@@ -396,13 +411,16 @@ async function render_targets(
 	apart = false
 ): Promise<(Rendered | null)[]> {
 	const unique: RewriteElement[] = [];
+	const around: Target[] = [];
 	const index = new Map<string, number>();
 	const slot: number[] = [];
 	for (const t of targets) {
-		let i = apart ? undefined : index.get(t.element.html);
+		const key = `${t.form ? 1 : 0}${t.element.html}`;
+		let i = apart ? undefined : index.get(key);
 		if (i === undefined) {
-			index.set(t.element.html, (i = unique.length));
+			index.set(key, (i = unique.length));
 			unique.push(t.element);
+			around.push(t);
 		}
 		slot.push(i);
 	}
@@ -426,10 +444,11 @@ async function render_targets(
 			const e = each[i];
 			took[i] = uses[i].took;
 			outcome[i] = e.ok
-				? judge(unique[i], e.results[0])
+				? judge(unique[i], e.results[0], around[i])
 				: { ok: false, code: 'rewrite_element_failed', name: unique[i].name, error: e.error };
 		}
-	} else for (let i = 0; i < unique.length; i++) outcome[i] = judge(unique[i], results[i]);
+	} else
+		for (let i = 0; i < unique.length; i++) outcome[i] = judge(unique[i], results[i], around[i]);
 	for (const o of outcome) if (!o.ok) res.failed(o);
 	const out = slot.map((i) => {
 		const o = outcome[i];
@@ -459,7 +478,7 @@ function repeats_with_ids(slot: readonly number[], took: readonly boolean[]): nu
 	return again;
 }
 
-function judge(el: RewriteElement, out: unknown): Rendered | Failure {
+function judge(el: RewriteElement, out: unknown, at: Target): Rendered | Failure {
 	let html: unknown = out;
 	let sheets: readonly RewriteSheet[] | null | string = null;
 	if (typeof out === 'object' && out !== null) {
@@ -476,29 +495,43 @@ function judge(el: RewriteElement, out: unknown): Rendered | Failure {
 		};
 	if (typeof sheets === 'string')
 		return { ok: false, code: 'rewrite_element_failed', name, error: sheets };
-	if (!closes_all(html))
+	const failure = close_failure(html, at.form);
+	if (failure !== null)
 		return {
 			ok: false,
 			code: 'rewrite_element_failed',
 			name,
-			error: 'its html does not close everything it opens'
+			error: failure.contested
+				? `the browser may read its html differently from ogygia, ${failure.why}`
+				: `its html does not close everything it opens: ${failure.why}`
 		};
 	if (el.restored) {
-		const kept = restored_ids(html);
-		for (const id of restored_ids(el.html))
-			if (!kept.has(id))
-				return { ok: false, code: 'rewrite_marks_lost', name, error: 'og-h dropped' };
+		const lost = lost_mark(el.html, html, at.context, at.form);
+		if (lost !== null) return { ok: false, code: 'rewrite_marks_lost', name, error: lost };
 	}
 	return { ok: true, html, sheets };
+}
+
+function lost_mark(
+	before: string,
+	after: string,
+	context: readonly string[],
+	form: boolean
+): string | null {
+	const was = restored_marks(before, context, form);
+	const now = restored_marks(after, context, form);
+	for (const id of was.hosts) if (!now.hosts.has(id)) return `og-h="${id}" was dropped or spoiled`;
+	for (const mark of was.children)
+		if (!now.children.has(mark)) return `the child mark ${mark} was dropped or spoiled`;
+	return null;
 }
 
 function outer_mark(html: string): { html: string; attr: string } | null {
 	const a = root_attr(html, 'og-c');
 	if (a === null) return null;
-	let from = a.start;
-	while (from > 0 && HTML_SPACE.test(html[from - 1])) from--;
+	const [cut] = attr_cuts(html, a.name_end, [a]);
 	return {
-		html: `${html.slice(0, from)}${html.slice(a.end)}`,
+		html: `${html.slice(0, cut.from)}${cut.text}${html.slice(cut.to)}`,
 		attr: ` ${html.slice(a.start, a.end)}`
 	};
 }
@@ -528,12 +561,28 @@ async function run_steps(
 		}
 		const targets: Target[] = [];
 		for (const unit of units) {
-			const state = scan_state(whole === null || whole.kind === 'region');
+			const state = scan_state(whole === null || whole.kind === 'region', unit.context, unit.form);
 			for (const span of scan(unit.cur, step.match, state, whole?.csr ?? false).spans) {
+				if (span.failed !== null) {
+					res.failed({
+						ok: false,
+						code: 'rewrite_element_failed',
+						name: span.name,
+						error: span.failed
+					});
+					continue;
+				}
 				const raw = unit.cur.slice(span.start, span.end);
 				const outer = outer_mark(raw);
 				const bare = outer ? outer.html : raw;
-				const held = step.hold || step.content ? hold_out(bare, step.hold, step.content) : null;
+				const held =
+					step.hold || step.content
+						? hold_out(bare, step.hold, step.content, span.context, span.form)
+						: null;
+				if (held !== null && 'code' in held) {
+					res.failed({ ok: false, code: held.code, name: span.name, error: held.error });
+					continue;
+				}
 				const local = new LocalMarks(held ? held.html : bare);
 				targets.push({
 					unit,
@@ -542,6 +591,8 @@ async function run_steps(
 					local,
 					held: held ? held.parts : null,
 					outer: outer ? outer.attr : null,
+					context: span.context,
+					form: span.form,
 					element: { name: span.name, html: local.html, restored: starts_restored(local.html) }
 				});
 			}
@@ -601,9 +652,8 @@ async function run_page(
 	if (ctx.signal.aborted) return;
 	if (typeof out !== 'string')
 		return page_failed(res, ctx, `page returned ${typeof out}, not a string`, null);
-	const kept = restored_ids(out);
-	for (const id of restored_ids(before))
-		if (!kept.has(id)) return page_failed(res, ctx, "it dropped ogygia's og-h marks", null);
+	const lost = lost_mark(before, out, unit.context, unit.form);
+	if (lost !== null) return page_failed(res, ctx, `it lost ogygia's marks: ${lost}`, null);
 	unit.cur = out;
 	unit.changed = true;
 }
@@ -668,7 +718,12 @@ function settle_unit(unit: Unit, res: Response, all: boolean, span: Span): UnitO
 			check: null,
 			first_load: false
 		};
-	const s = settle(named_sheets(unit.cur, res), record, { dev: res.dev, context: span.context });
+	unplanned(res, record);
+	const s = settle(named_sheets(unit.cur, res), record, {
+		dev: res.dev,
+		context: span.context,
+		form: span.form
+	});
 	const offset = res.ids;
 	res.ids += record.hosts.size;
 	const html = offset === 0 ? s.html : remap(s.html, (id) => id + offset);
@@ -703,12 +758,23 @@ async function rewrite_chunk(
 		res.waiting !== '' || res.outside !== ''
 	);
 	if (scanned.split)
-		res.failed({
-			ok: false,
-			code: 'rewrite_element_split',
-			name: scanned.split,
-			error: 'it did not close before its chunk ended'
-		});
+		res.failed(
+			scanned.split.failed === null
+				? {
+						ok: false,
+						code: 'rewrite_element_split',
+						name: scanned.split.name,
+						error: 'it did not close before its chunk ended'
+					}
+				: {
+						ok: false,
+						code: 'rewrite_element_failed',
+						name: scanned.split.name,
+						error: scanned.split.failed
+					}
+		);
+	for (const r of scanned.refused)
+		res.failed({ ok: false, code: 'rewrite_element_failed', name: r.name, error: r.failed });
 	if (!scanned.spans.length) {
 		if (res.waiting === '' && res.outside === '') return null;
 		const outside = new Outside(res, scanned);
@@ -720,12 +786,21 @@ async function rewrite_chunk(
 	const all = page.answer;
 	const units: Unit[] = scanned.spans.map((span) => {
 		const el = html.slice(span.start, span.end);
-		const marked = mark_with(el, { doc: false, csr: false, all, owned: span.owned });
+		const marked = mark_with(el, {
+			doc: false,
+			csr: false,
+			all,
+			owned: span.owned,
+			context: span.context,
+			form: span.form
+		});
 		return {
 			el,
 			cur: marked ? marked.html : el,
 			record: marked ? marked.record : null,
-			changed: false
+			changed: false,
+			context: span.context,
+			form: span.form
 		};
 	});
 	const chosen = choose_sheets(
@@ -777,7 +852,9 @@ async function rewrite_chunk(
 	}
 	outside.write(html, pos, html.length, out);
 	const script =
-		restored || stand_ins ? (check ? check_script(check) : '') + restore_script(res, full) : '';
+		restored || stand_ins
+			? (check ? check_script(check) : '') + restore_script(res, full, restored)
+			: '';
 	const body = place(res, script, scanned.safe, page.body, out);
 	return { html: out.join(''), head: head.join(''), body };
 }
@@ -866,12 +943,17 @@ function place(res: Response, script: string, safe: boolean, body: boolean, out:
 	return '';
 }
 
-function restore_script(res: Response, full: boolean): string {
+function restore_script(res: Response, full: boolean, hosts: number): string {
 	if (!res.restorer) {
 		res.restorer = true;
 		return RESTORER_SCRIPT;
 	}
-	return full ? RESTORE_CALL_FULL : RESTORE_CALL;
+	return full ? RESTORE_CALL_FULL : restore_call(hosts);
+}
+
+function unplanned(res: Response, record: MarkRecord): void {
+	for (const l of record.lost)
+		res.failed({ ok: false, code: 'rewrite_host_unplanned', name: l.name, error: l.why });
 }
 
 async function rewrite_whole(
@@ -886,10 +968,13 @@ async function rewrite_whole(
 		el: html,
 		cur: marked ? marked.html : html,
 		record: marked ? marked.record : null,
-		changed: false
+		changed: false,
+		context: [],
+		form: false
 	};
 	const order = await run_steps([unit], res, res.ctx(kind, csr, answer), { kind, csr });
 	if (!unit.changed) return { html, head: '', body: '' };
+	if (marked) unplanned(res, marked.record);
 	const chosen = choose_sheets(order, res);
 	const region = kind === 'region';
 	const head: string[] = [];

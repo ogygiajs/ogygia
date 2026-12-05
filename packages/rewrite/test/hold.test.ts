@@ -1,7 +1,7 @@
 // `ElementRewrite.hold`: elements inside a matched one that `render` never sees, put back where the
 // render left their marks.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { hold_out, holds } from '../src/hold.ts';
+import { hold_in, hold_out, holds } from '../src/hold.ts';
 import { rewrite } from '../src/index.ts';
 import { rewrite_pass, step_of } from '../src/pass.ts';
 import type { ElementRewrite, RewriteElement } from '../src/types.ts';
@@ -456,14 +456,397 @@ describe('holdContent', () => {
 
 describe('hold_out on a foreign root', () => {
 	it('an svg the held elements sit in directly counts as foreign: a self-closed path is held whole, each one', () => {
-		const out = hold_out('<svg><path d="M0 0"/><path d="M1 1"/></svg>', holds('path'), null);
-		expect(out?.html).toBe('<svg><og-held og-i="0"></og-held><og-held og-i="1"></og-held></svg>');
-		expect(out?.parts.map((p) => p.html)).toEqual(['<path d="M0 0"/>', '<path d="M1 1"/>']);
+		expect(hold_out('<svg><path d="M0 0"/><path d="M1 1"/></svg>', holds('path'), null)).toEqual({
+			html: '<svg><og-held og-i="0"></og-held><og-held og-i="1"></og-held></svg>',
+			parts: [
+				{ content: false, html: '<path d="M0 0"/>' },
+				{ content: false, html: '<path d="M1 1"/>' }
+			]
+		});
 	});
 
 	it('a self-closed element in a math root has no children to hold: holdContent leaves it, and holds the next one that has', () => {
-		const out = hold_out('<math><mi/><mi>x</mi></math>', null, holds('mi'));
-		expect(out?.html).toBe('<math><mi/><mi og-hc="0"><og-held og-i="0"></og-held></mi></math>');
-		expect(out?.parts.map((p) => p.html)).toEqual(['x']);
+		expect(hold_out('<math><mi/><mi>x</mi></math>', null, holds('mi'))).toEqual({
+			html: '<math><mi/><mi og-hc="0"><og-held og-i="0"></og-held></mi></math>',
+			parts: [{ content: true, html: 'x' }]
+		});
+	});
+});
+
+describe('hold_out of a <p> the browser closes for you', () => {
+	it("with hold: ['p'], a <p> a block tag closes inside the matched element fails it with rewrite_held_unclosed", () => {
+		expect(hold_out('<x-card><p>a<div>b</div></x-card>', holds(['p']), null)).toEqual({
+			code: 'rewrite_held_unclosed',
+			error: 'the <p> it holds has no end tag of its own'
+		});
+	});
+});
+
+describe('hold_out inside an svg foreignObject', () => {
+	it('an HTML end tag there never closes an svg element of its name around the foreignObject: the svg one, left open, fails the element (found by the hold fuzz)', () => {
+		expect(
+			hold_out(
+				'<x-card><svg><x-panel><foreignObject><x-panel></x-panel><x-panel/></foreignObject></x-panel></svg></x-card>',
+				holds('x-panel'),
+				null
+			)
+		).toEqual({
+			code: 'rewrite_held_unclosed',
+			error: 'the <x-panel> it holds has no end tag of its own'
+		});
+	});
+});
+
+describe('hold_out after an svg closes inside its foreignObject', () => {
+	it('</svg> there closes the svg as the browser does: a stray </foreignObject> after it changes nothing, and a tag closed on itself stays open', () => {
+		expect(
+			hold_out(
+				'<x-card><svg><foreignObject></svg></foreignObject><x-panel/>a</x-panel></x-card>',
+				holds('x-panel'),
+				null
+			)
+		).toEqual({
+			html: '<x-card><svg><foreignObject></svg></foreignObject><og-held og-i="0"></og-held></x-card>',
+			parts: [{ content: false, html: '<x-panel/>a</x-panel>' }]
+		});
+	});
+});
+
+describe('hold_out of an element its parent’s end tag closes', () => {
+	it('an <x-panel/> in HTML that a </b> closes for it fails with rewrite_held_unclosed, even with an </x-panel> later on', () => {
+		expect(
+			hold_out('<x-card><b><x-panel/></b>c</x-panel></x-card>', holds('x-panel'), null)
+		).toEqual({
+			code: 'rewrite_held_unclosed',
+			error: 'the <x-panel> it holds has no end tag of its own'
+		});
+	});
+});
+
+describe('hold_out of an element the browser closes at the end tag of a formatting element it opened again', () => {
+	it('an <x-panel> a </b> closes, where the page left a <b> the browser opens again, fails the element (review 5 H4)', () => {
+		const got = hold_out(
+			'<p><b>1</p><x-card><x-panel>2</b>3</x-panel></x-card>',
+			holds('x-panel'),
+			null
+		);
+		expect(got).toMatchObject({ code: 'rewrite_element_failed' });
+		expect((got as { error: string }).error).toContain('</b>');
+	});
+
+	it('a held element around a select ends where the browser ends it (review 6 H1)', () => {
+		expect(
+			hold_out(
+				'<x-card><x-held><div><select></div>1</x-held>2</select>3</div>4</x-held>5</x-card>',
+				holds('x-held'),
+				null
+			)
+		).toMatchObject({
+			parts: [{ html: '<x-held><div><select></div>1</x-held>2</select>3</div>4</x-held>' }]
+		});
+	});
+
+	it('a held element reads a <form> as the page around it does: ignored where the page keeps a form, opened where it does not', () => {
+		const html = '<x-card><x-held>1<form>2</x-held></x-card>';
+		expect(hold_out(html, holds('x-held'), null, ['html', 'body'], true)).toMatchObject({
+			parts: [{ html: '<x-held>1<form>2</x-held>' }]
+		});
+		expect(hold_out(html, holds('x-held'), null, ['html', 'body'], false)).toMatchObject({
+			code: 'rewrite_held_unclosed'
+		});
+	});
+
+	it('a held element reads a <select> around it as the page does: an <input> inside closes the select and the element', () => {
+		expect(
+			hold_out('<x-card><x-held>1</x-held></x-card>', holds('x-held'), null, [
+				'html',
+				'body',
+				'select'
+			])
+		).toMatchObject({ parts: [{ html: '<x-held>1</x-held>' }] });
+		expect(
+			hold_out('<x-card><x-held>1<input>2</x-held></x-card>', holds('x-held'), null, [
+				'html',
+				'body',
+				'select'
+			])
+		).toMatchObject({ code: 'rewrite_held_unclosed' });
+	});
+
+	it('a held element a formatting end tag carries out past a block fails the element (review 6 H2)', () => {
+		expect(
+			hold_out('<x-card><b><x-held>1<div>2</b>3</div>4</x-held>5</x-card>', holds('x-held'), null)
+		).toMatchObject({ code: 'rewrite_element_failed' });
+	});
+
+	it('a <b> the page closed itself is not one the browser opens again: the held element is cut at its own end', () => {
+		expect(
+			hold_out(
+				'<p><b>1</b></p><x-card><x-panel>2<b>3</b></x-panel></x-card>',
+				holds('x-panel'),
+				null
+			)
+		).toMatchObject({ parts: [{ content: false, html: '<x-panel>2<b>3</b></x-panel>' }] });
+	});
+});
+
+describe('hold_out where an HTML tag is open inside an svg or math integration point', () => {
+	it('the point’s end tag closes nothing, as in the browser, so the element it holds ends at its own end tag (review 7 H1)', () => {
+		expect(
+			hold_out(
+				'<x-card><math><mi><span><x-panel>1</mi>2</x-panel>3</span></mi></math></x-card>',
+				holds('x-panel'),
+				null
+			)
+		).toEqual({
+			html: '<x-card><math><mi><span><og-held og-i="0"></og-held>3</span></mi></math></x-card>',
+			parts: [{ content: false, html: '<x-panel>1</mi>2</x-panel>' }]
+		});
+	});
+});
+
+describe('hold_out after a heading where the browser opened a <b> again', () => {
+	it('an <h2> inside the reopened <b> keeps the <h1> open, so the </h1> that closes the held element fails it (review 7 H2)', () => {
+		expect(
+			hold_out(
+				'<x-card><h1><p><b>1</p>2<h2>3</h2><x-panel>4</h1>5</x-panel></x-card>',
+				holds('x-panel'),
+				null
+			)
+		).toEqual({
+			code: 'rewrite_held_unclosed',
+			error: 'the <x-panel> it holds has no end tag of its own'
+		});
+	});
+});
+
+describe('hold_out where svg or math opens inside a <b> the browser opened again', () => {
+	it('an end tag for the outer foreignObject stops at the <b> and closes nothing, so the inner mi keeps the held element’s end tags from closing it, and it fails (review 8 H1)', () => {
+		const got = hold_out(
+			'<x-card><x-held><svg><foreignObject><p><b>1</p><math><mi></foreignObject></svg>2</x-held>3</x-held>4</x-card>',
+			holds('x-held'),
+			null
+		);
+		expect(got).toEqual({
+			code: 'rewrite_held_unclosed',
+			error: 'the <x-held> it holds has no end tag of its own'
+		});
+	});
+});
+
+describe('hold_out where the browser closes svg for an HTML tag', () => {
+	it('a tag that breaks out of svg nested in a foreignObject closes the svg elements of the held name it left, so the next end tag of that name closes the held one (found by the hold fuzz)', () => {
+		const panel =
+			'<x-panel><svg><g><g><foreignObject><svg><foreignObject></svg></foreignObject><x-panel><br></x-panel>';
+		expect(
+			hold_out(
+				`<x-card>${panel}</foreignObject></g></g></svg></x-panel></x-card>`,
+				holds('x-panel'),
+				null
+			)
+		).toEqual({
+			html: '<x-card><og-held og-i="0"></og-held></foreignObject></g></g></svg></x-panel></x-card>',
+			parts: [{ content: false, html: panel }]
+		});
+	});
+
+	it('an end tag of the held name inside a foreignObject the held element holds is ignored, as the browser ignores it', () => {
+		const panel = '<x-panel><svg><foreignObject></x-panel></foreignObject></svg></x-panel>';
+		expect(hold_out(`<x-card>${panel}<i></i></x-card>`, holds('x-panel'), null)).toEqual({
+			html: '<x-card><og-held og-i="0"></og-held><i></i></x-card>',
+			parts: [{ content: false, html: panel }]
+		});
+	});
+
+	it('the held end tag closes an svg left open inside it, so a tag closed on itself after it is HTML and stays open', () => {
+		expect(
+			hold_out(
+				'<x-card><x-panel><svg></x-panel><x-panel/>b</x-panel></x-card>',
+				holds('x-panel'),
+				null
+			)
+		).toEqual({
+			html: '<x-card><og-held og-i="0"></og-held><og-held og-i="1"></og-held></x-card>',
+			parts: [
+				{ content: false, html: '<x-panel><svg></x-panel>' },
+				{ content: false, html: '<x-panel/>b</x-panel>' }
+			]
+		});
+	});
+});
+
+describe('a test that throws', () => {
+	const throws_on_bad = (name: string) => {
+		if (name === 'x-bad') throw new Error('boom');
+		return false;
+	};
+
+	const fails_only_its_element = async (which: 'hold' | 'holdContent') => {
+		for (const kind of ['region', 'document'] as const) {
+			const seen: RewriteElement[] = [];
+			const { pass, chunk, failed } = response([
+				{ ...card(seen), hold: undefined, [which]: throws_on_bad }
+			]);
+			const bad = '<x-card><x-bad>b</x-bad></x-card>';
+			const html = `${bad}<x-card><i>ok</i></x-card>`;
+			const out =
+				kind === 'region' ? await pass.region(html) : (await chunk(doc(island(html)))).html;
+			expect(failed.map((f) => [f.code, f.name])).toEqual([['rewrite_element_failed', 'x-card']]);
+			expect(failed[0].error).toBe(`its ${which} test threw on <x-bad>: boom`);
+			expect(out).toContain(bad);
+			expect(out).toContain('og-shadow="card"');
+			expect(seen.map((el) => el.html.includes('ok'))).toEqual([true]);
+		}
+	};
+
+	it('a hold test that throws fails only the element it was asked inside, said as rewrite_element_failed, and the rest of the response renders', async () => {
+		await fails_only_its_element('hold');
+	});
+
+	it('a holdContent test that throws fails only the element it was asked inside, said as rewrite_element_failed, and the rest of the response renders', async () => {
+		await fails_only_its_element('holdContent');
+	});
+
+	it('a match test that throws fails only the element it was asked about, with what is inside it, said as rewrite_element_failed', async () => {
+		for (const kind of ['region', 'document'] as const) {
+			const seen: RewriteElement[] = [];
+			const { pass, chunk, failed } = response([
+				{
+					...card(seen),
+					match: (name: string) => {
+						if (name === 'x-bad') throw new Error('boom');
+						return name === 'x-card';
+					}
+				}
+			]);
+			const bad = '<x-bad><x-card>in</x-card></x-bad>';
+			const html = `${bad}<x-card>out</x-card>`;
+			const out =
+				kind === 'region' ? await pass.region(html) : (await chunk(doc(island(html)))).html;
+			expect(failed.map((f) => [f.code, f.name])).toEqual([['rewrite_element_failed', 'x-bad']]);
+			expect(failed[0].error).toContain('boom');
+			expect(out).toContain(bad);
+			expect(seen.map((el) => el.html.includes('out'))).toEqual([true]);
+		}
+	});
+});
+
+describe('a match test that throws beside another rewrite', () => {
+	it('the rewrite whose test took the element still renders it, and the one whose test threw says so', async () => {
+		const seen: RewriteElement[] = [];
+		const throws: ElementRewrite = {
+			match: () => {
+				throw new Error('boom');
+			},
+			render: (els) => els.map((el) => el.html)
+		};
+		const { chunk, failed } = response([throws, card(seen)]);
+		const out = (await chunk(doc(island('<x-card>a</x-card>')))).html;
+		expect(failed.map((f) => [f.code, f.name])).toEqual([['rewrite_element_failed', 'x-card']]);
+		expect(seen).toHaveLength(1);
+		expect(out).toContain('og-shadow="card"');
+	});
+});
+
+describe('a held element that never closes', () => {
+	it('is never handed to render: the element goes out as ogygia rendered it, said as rewrite_held_unclosed', async () => {
+		for (const [html, def, error] of [
+			[
+				'<x-card><p>a<p>b</p></x-card>',
+				{ hold: ['p'] },
+				'the <p> it holds has no end tag of its own'
+			],
+			['<x-card><x-panel/>a</x-card>', {}, 'the <x-panel> it holds has no end tag of its own'],
+			[
+				'<x-card><p>a<p>b</p></x-card>',
+				{ hold: undefined, holdContent: ['p'] },
+				'the <p> it holds the content of has no end tag of its own'
+			]
+		] as const) {
+			const seen: RewriteElement[] = [];
+			const { pass, failed } = response([{ ...card(seen), ...def }]);
+			expect(await pass.region(html)).toBe(html);
+			expect(seen).toEqual([]);
+			expect(failed).toEqual([{ ok: false, code: 'rewrite_held_unclosed', name: 'x-card', error }]);
+		}
+	});
+
+	it('an element of the held name closed on itself inside svg does not keep the held one open: it is held whole', async () => {
+		const seen: RewriteElement[] = [];
+		const { pass, failed } = response([card(seen)]);
+		const out = await pass.region(
+			'<x-card><x-panel><svg><x-panel/></svg>a</x-panel><b>after</b></x-card>'
+		);
+		expect(failed).toEqual([]);
+		expect(seen[0].html).toContain('<og-held og-i="0"></og-held><b og-c="0.1">after</b>');
+		expect(seen[0].html).not.toContain('<svg');
+		expect(out).toContain('<svg><x-panel/></svg>a</x-panel><b og-c="0.1">after</b>');
+	});
+
+	it('inside an svg foreignObject, HTML rules are back: an element of the held name closed on itself there stays open, as the browser keeps it', async () => {
+		for (const [html, part] of [
+			[
+				'<x-card><x-panel><svg><foreignObject><x-panel/>z</x-panel></foreignObject></svg>a</x-panel><b>after</b></x-card>',
+				'<svg><foreignObject><x-panel/>z</x-panel></foreignObject></svg>a</x-panel><b og-c="0.1">after</b>'
+			],
+			[
+				'<x-card><svg><foreignObject><x-panel/>z</x-panel></foreignObject></svg><b>after</b></x-card>',
+				'<x-panel/>z</x-panel>'
+			]
+		] as const) {
+			const seen: RewriteElement[] = [];
+			const { pass, failed } = response([card(seen)]);
+			const out = await pass.region(html);
+			expect(failed).toEqual([]);
+			expect(seen[0].html).toContain('<og-held og-i="0"></og-held>');
+			expect(seen[0].html).not.toContain('z');
+			expect(seen[0].html).toContain('after</b>');
+			expect(out).toContain(part);
+		}
+	});
+
+	it('production says rewrite_held_unclosed once per response and element name', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const pass = rewrite_pass([step_of({ ...card(), hold: ['p'] })], event_of(), { dev: false });
+		await pass.region('<x-card><p>a<p>b</p></x-card><x-card><p>c<p>d</p></x-card>');
+		const said = warn.mock.calls
+			.map((c) => String(c[0]))
+			.filter((l) => l.includes('rewrite_held_unclosed'));
+		expect(said).toHaveLength(1);
+		warn.mockRestore();
+	});
+});
+
+describe('a content mark after a tag closed on itself', () => {
+	const box = (before: string) => ({
+		...card(undefined, (h) => h.replace('<og-held og-i="0">', `${before}<og-held og-i="0">`)),
+		hold: undefined,
+		holdContent: ['x-panel']
+	});
+
+	it('in HTML sits inside that tag to a browser: the content goes back at its holder’s start instead', async () => {
+		const out = await response([box('<span class="gap"/>')]).pass.region(
+			'<x-card><x-panel><b>held</b></x-panel></x-card>'
+		);
+		expect(out).toContain('<x-panel og-c="0.0"><b>held</b><span class="gap"/></x-panel>');
+	});
+
+	it('in svg is closed, so the mark is still its holder’s child: the content goes in its place', async () => {
+		const out = await response([box('<svg><path/></svg>')]).pass.region(
+			'<x-card><x-panel><b>held</b></x-panel></x-card>'
+		);
+		expect(out).toContain('<x-panel og-c="0.0"><svg><path/></svg><b>held</b></x-panel>');
+	});
+});
+
+describe('hold_in with a self-closed mark', () => {
+	it('a held content mark after a self-closed held mark in its holder goes back in place, not to the holder start (review thread on hold_in)', () => {
+		const parts = [
+			{ content: true, html: 'C' },
+			{ content: false, html: '<x-panel>p</x-panel>' }
+		];
+		expect(
+			hold_in('<x-card og-hc="0">A<og-held og-i="1"/>B<og-held og-i="0"/>D</x-card>', parts)
+		).toEqual({ ok: true, html: '<x-card>A<x-panel>p</x-panel>BCD</x-card>' });
 	});
 });

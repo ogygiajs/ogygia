@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { ISLAND_DIR } from './region/transform.ts';
 import { parse_module, type AstNode } from './parse/oxc.ts';
 import { OgygiaError } from './messages.ts';
+import type { AppAlias } from './app-spec.ts';
 import type { Fs, FsEntry } from './fs.ts';
 import { derived, input, Queries, type Query } from './queries.ts';
 
@@ -34,6 +35,8 @@ export interface Routes {
 	readonly csr_of_file: Query<string, boolean | undefined>;
 	/** Each option file: does it export `csr` in a form the build cannot read (not a literal)? */
 	readonly csr_unread_of_file: Query<string, boolean>;
+	/** Each universal module: can it export a `load` (one that does not parse, or `export *`, can)? */
+	readonly load_of_file: Query<string, boolean>;
 	/** Each module's claimed `config` keys. */
 	readonly config_of_file: Query<Keyed, Record<string, unknown>>;
 	/** routesDir → Kit's route tree of it (its shape: which nodes, which layouts each page uses). */
@@ -46,8 +49,8 @@ export interface Routes {
 	readonly has_csr_true: Query<string, boolean>;
 	/**
 	 * A file event at `abs`: read again what anything read of it (its text, what is at it, and on an
-	 * add or a delete every listing above it). Whether a route answer changed: an edit that leaves
-	 * every route's options as they were changes none.
+	 * add or a delete every listing above it that was read; one never read costs nothing). Whether a
+	 * route answer changed: an edit that leaves every route's options as they were changes none.
 	 */
 	touch(abs: string, event: FileEvent): boolean;
 }
@@ -80,6 +83,9 @@ export function route_reader(files: Fs): Routes {
 		),
 		csr_unread_of_file: derived('route csr unread', own, (cx, file: string) =>
 			csr_unread_of_text(cx.get(text, file), file)
+		),
+		load_of_file: derived('route universal load', own, (cx, file: string) =>
+			load_of_text(cx.get(text, file), file)
 		),
 		config_of_file: derived('route config', keyed, (cx, [file, keys]: Keyed) =>
 			route_config_of_text(cx.get(text, file), file, keys)
@@ -144,67 +150,41 @@ export interface KitPaths {
 	kit_transport_init: string | null;
 }
 
-/**
- * Locate Kit's internal wire-protocol + client remote-functions modules by resolving `@sveltejs/kit`'s
- * package.json (that IS exported) and joining the src path — deep-importing the file bypasses the exports
- * map. Also finds the app's universal hooks. Resolved from the APP root (`createRequire` off a root path),
- * so a monorepo sub-package still finds Kit. Never throws (a missing Kit → the devalue-codec fallback).
- */
-export function resolve_kit_paths(root: string): KitPaths {
-	let kit_wire_path: string | null = null;
-	let kit_remote_index: string | null = null;
-	let universal_hooks: string | null = null;
-	let kit_transport_init: string | null = null;
+function kit_package(kit: string): { name?: unknown; version?: unknown } | null {
 	try {
-		const require = createRequire(path.join(root, 'noop.js'));
-		const kitRoot = path.dirname(require.resolve('@sveltejs/kit/package.json'));
-		const candidate = path.join(kitRoot, 'src', 'runtime', 'shared.js');
-		if (fs.existsSync(candidate)) kit_wire_path = candidate;
-		const codec = path.join(kitRoot, 'src', 'runtime', 'app', 'internal', 'transport.js');
-		if (fs.existsSync(codec)) kit_transport_init = codec;
-		const remoteIdx = path.join(
-			kitRoot,
-			'src',
-			'runtime',
-			'client',
-			'remote-functions',
-			'index.js'
+		return JSON.parse(fs.readFileSync(path.join(kit, 'package.json'), 'utf8')) as {
+			name?: unknown;
+			version?: unknown;
+		};
+		// oxlint-disable-next-line ogygia/no-silent-failures -- no package.json, or one that does not parse: not a Kit folder, the documented null
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * The folder of the Kit that runs `sveltekit()`: the one its `$app` alias names (`<kit>/src/runtime/app`),
+ * when that folder is a Kit (a test's mocks alias is not); else the Kit the app root resolves (no Kit
+ * plugin: a standalone compile). Null when no Kit is found. Kit's paths, its major and its public env
+ * are each read from this one folder, so a second Kit copy the app root resolves is never read.
+ */
+export function running_kit(
+	root: string,
+	alias: readonly AppAlias[],
+	not_kit?: (app: string) => void
+): string | null {
+	for (const a of alias) {
+		if (a.find !== '$app') continue;
+		const app = a.replacement.split(path.sep).join('/');
+		if (!app.endsWith('/src/runtime/app')) continue;
+		const kit = path.dirname(path.dirname(path.dirname(a.replacement)));
+		if (kit_package(kit)?.name === '@sveltejs/kit') return kit;
+		not_kit?.(a.replacement);
+	}
+	try {
+		return path.dirname(
+			createRequire(path.join(root, 'noop.js')).resolve('@sveltejs/kit/package.json')
 		);
-		if (fs.existsSync(remoteIdx)) kit_remote_index = remoteIdx;
-		// oxlint-disable-next-line ogygia/no-silent-failures -- no Kit resolves (a standalone compile): the built-in devalue codec, no transport
-	} catch {
-		kit_wire_path = null;
-	}
-	for (const f of ['hooks.ts', 'hooks.js']) {
-		const abs = path.join(root, 'src', f);
-		if (fs.existsSync(abs)) {
-			universal_hooks = abs;
-			break;
-		}
-	}
-	let client_hooks: string | null = null;
-	for (const f of ['hooks.client.ts', 'hooks.client.js']) {
-		const abs = path.join(root, 'src', f);
-		if (fs.existsSync(abs)) {
-			client_hooks = abs;
-			break;
-		}
-	}
-	return { kit_wire_path, kit_remote_index, universal_hooks, client_hooks, kit_transport_init };
-}
-
-/**
- * Kit 2's `runtime/shared-server.js`, resolved off the app root like {@link resolve_kit_paths}: the
- * module whose `public_env` Kit 2's page render sends as `env` (KIT-PUBLIC-ENV), with the folder of
- * the Kit it was looked for in (`file` null when that Kit has no such file). Null when no Kit
- * resolves.
- */
-export function kit_shared_server(root: string): { kit: string; file: string | null } | null {
-	try {
-		const require = createRequire(path.join(root, 'noop.js'));
-		const kit = path.dirname(require.resolve('@sveltejs/kit/package.json'));
-		const file = path.join(kit, 'src', 'runtime', 'shared-server.js');
-		return { kit, file: fs.existsSync(file) ? file : null };
 		// oxlint-disable-next-line ogygia/no-silent-failures -- no Kit resolves from the app root: the documented null (a standalone compile)
 	} catch {
 		return null;
@@ -212,23 +192,54 @@ export function kit_shared_server(root: string): { kit: string; file: string | n
 }
 
 /**
- * The app's Kit MAJOR version (resolved off the app root, like {@link resolve_kit_paths}), or null when
- * no Kit resolves. The one fact `kit_asset` needs: Kit 2's `asset()` takes a path with its leading
- * slash, Kit 3's without — and no runtime probe can tell them apart (Kit 2 refuses a slash-less path
- * only in dev; in a build it returns it page-relative, and every island entry on a nested page 404'd).
+ * Kit's internal wire-protocol, client remote-functions and client codec modules in the running Kit
+ * (`kit`, {@link running_kit}): deep paths joined onto its folder, past its exports map. Also finds
+ * the app's universal and client hooks under `root`. Never throws (no Kit: the devalue-codec
+ * fallback).
  */
-export function kit_major(root: string): number | null {
-	try {
-		const require = createRequire(path.join(root, 'noop.js'));
-		const pkg = JSON.parse(
-			fs.readFileSync(require.resolve('@sveltejs/kit/package.json'), 'utf8')
-		) as { version?: string };
-		const major = Number.parseInt(pkg.version ?? '', 10);
-		return Number.isFinite(major) ? major : null;
-		// oxlint-disable-next-line ogygia/no-silent-failures -- no Kit resolves from the app root: the documented null (a standalone compile)
-	} catch {
+export function resolve_kit_paths(root: string, kit: string | null): KitPaths {
+	const at = (...parts: string[]) => {
+		if (kit === null) return null;
+		const file = path.join(kit, 'src', 'runtime', ...parts);
+		return fs.existsSync(file) ? file : null;
+	};
+	const first = (...names: string[]) => {
+		for (const f of names) {
+			const abs = path.join(root, 'src', f);
+			if (fs.existsSync(abs)) return abs;
+		}
 		return null;
-	}
+	};
+	return {
+		kit_wire_path: at('shared.js'),
+		kit_remote_index: at('client', 'remote-functions', 'index.js'),
+		universal_hooks: first('hooks.ts', 'hooks.js'),
+		client_hooks: first('hooks.client.ts', 'hooks.client.js'),
+		kit_transport_init: at('app', 'internal', 'transport.js')
+	};
+}
+
+/**
+ * Kit 2's `runtime/shared-server.js` in the running Kit (`kit`, {@link running_kit}): the module
+ * whose `public_env` Kit 2's page render sends as `env` (KIT-PUBLIC-ENV), with that Kit's folder
+ * (`file` null when it has no such file). Null when no Kit runs.
+ */
+export function kit_shared_server(kit: string | null): { kit: string; file: string | null } | null {
+	if (kit === null) return null;
+	const file = path.join(kit, 'src', 'runtime', 'shared-server.js');
+	return { kit, file: fs.existsSync(file) ? file : null };
+}
+
+/**
+ * The running Kit's MAJOR version (`kit`, {@link running_kit}), or null when no Kit runs. The one
+ * fact `kit_asset` needs: Kit 2's `asset()` takes a path with its leading slash, Kit 3's without —
+ * and no runtime probe can tell them apart (Kit 2 refuses a slash-less path only in dev; in a build
+ * it returns it page-relative, and every island entry on a nested page 404'd).
+ */
+export function kit_major(kit: string | null): number | null {
+	const version = kit === null ? undefined : kit_package(kit)?.version;
+	const major = typeof version === 'string' ? Number.parseInt(version, 10) : Number.NaN;
+	return Number.isFinite(major) ? major : null;
 }
 
 export interface KitDirs {
@@ -299,21 +310,54 @@ function csr_unread_of_text(src: string | null, file: string): boolean {
 	return typeof literal_value(page_option(program, 'csr')) !== 'boolean';
 }
 
+function load_of_text(src: string | null, file: string): boolean {
+	// oxlint-disable-next-line ogygia/no-silent-failures -- no such module on this level
+	if (src === null) return false;
+	const { program } = parse_module(src, file);
+	return !program || may_export(program, 'load');
+}
+
 function may_export(program: AstNode, name: string): boolean {
 	for (const statement of program.body ?? []) {
-		if (statement.type === 'ExportAllDeclaration') {
+		const type: string = statement.type;
+		if (type === 'ExportAllDeclaration') {
 			const as = statement.exported;
 			if (!as || as.name === name || as.value === name) return true;
 			continue;
 		}
-		if (statement.type !== 'ExportNamedDeclaration') continue;
-		const declaration = statement.declaration;
-		if (declaration?.id?.name === name) return true;
-		for (const d of declaration?.declarations ?? []) if (d.id?.name === name) return true;
+		if (type === 'ExportDefaultDeclaration') continue;
+		if (type !== 'ExportNamedDeclaration') {
+			if (type.includes('Export')) return true;
+			continue;
+		}
+		if (statement.exportKind === 'type') continue;
+		if (statement.declaration && declares(statement.declaration, name)) return true;
 		for (const s of statement.specifiers ?? [])
-			if (s.exported?.name === name || s.exported?.value === name) return true;
+			if (s.exportKind !== 'type' && (s.exported?.name === name || s.exported?.value === name))
+				return true;
 	}
 	return false;
+}
+
+function declares(declaration: AstNode, name: string): boolean {
+	switch (declaration.type) {
+		case 'VariableDeclaration':
+			for (const d of declaration.declarations ?? [])
+				if (d.id?.type !== 'Identifier' || d.id.name === name) return true;
+			return false;
+		case 'TSTypeAliasDeclaration':
+		case 'TSInterfaceDeclaration':
+			return false;
+		case 'FunctionDeclaration':
+		case 'TSDeclareFunction':
+		case 'ClassDeclaration':
+		case 'TSEnumDeclaration':
+		case 'TSModuleDeclaration':
+		case 'TSImportEqualsDeclaration':
+			return declaration.id?.name === name || declaration.id?.value === name;
+		default:
+			return true;
+	}
 }
 
 function unwrap_expression(node: AstNode | null | undefined): AstNode | null {
@@ -447,6 +491,8 @@ interface RouteNode {
 	readonly kind: RouteNodeKind;
 	readonly route: Route;
 	component: string | null;
+	server: string | null;
+	universal: string | null;
 	reset: string | undefined;
 	parent: RouteNode | null;
 	layouts: RouteNode[];
@@ -488,6 +534,8 @@ function build_route_tree(r: Routes, routesDir: string): RouteTree {
 		kind,
 		route,
 		component: null,
+		server: null,
+		universal: null,
 		reset: undefined,
 		parent: null,
 		layouts: [],
@@ -501,7 +549,8 @@ function build_route_tree(r: Routes, routesDir: string): RouteTree {
 		for (const e of entries) {
 			if (!e.is_file) continue;
 			const component = route_component(e.name);
-			const kind = component?.kind ?? ROUTE_MODULE_RE.exec(e.name)?.[1];
+			const module = component ? null : ROUTE_MODULE_RE.exec(e.name);
+			const kind = component?.kind ?? module?.[1];
 			let owner = route.error;
 			if (kind === 'error') owner = route.error ??= node('error', route);
 			else if (kind === 'layout') owner = route.layout ??= node('layout', route);
@@ -509,6 +558,10 @@ function build_route_tree(r: Routes, routesDir: string): RouteTree {
 			if (component && owner) {
 				owner.component = e.name;
 				owner.reset = component.reset;
+			}
+			if (module && owner) {
+				if (module[2]) owner.server = e.name;
+				else owner.universal = e.name;
 			}
 		}
 		for (const e of entries)
@@ -574,6 +627,45 @@ function host_node(r: Routes, hostFile: string, routesDir: string): RouteNode | 
 function route_id_of(route: Route, routesDir: string): string {
 	const rel = path.relative(routesDir, route.dir);
 	return normalize_route_id(`/${rel ? rel.split(path.sep).join('/') : ''}`);
+}
+
+/** A page route as Kit's server answers its data request: its id (groups kept, as `event.route.id`
+ *  names it), for each node in Kit's order (`[...layouts, leaf]`) the absolute path of the node's
+ *  server module, or null when it has none, and whether a universal `load` of one of those nodes
+ *  can make the page's `page.data` differ from what its server loads return. */
+export interface RouteServerNodes {
+	readonly id: string;
+	readonly nodes: readonly (string | null)[];
+	readonly universal: boolean;
+}
+
+/**
+ * Every page route's server nodes, in the order Kit's data request runs them: from the root down,
+ * one node for each route level that has a layout or an error page (a `@` reset skips the levels it
+ * jumps over), then the page itself. A level with only an error page is a node with no server
+ * module. The order is checked against Kit's own answer at run time (core server/render-page.ts):
+ * a route whose node count differs is looked up whole.
+ */
+export function route_server_nodes(r: Routes, routesDir: string): RouteServerNodes[] {
+	const out: RouteServerNodes[] = [];
+	const file = (route: Route, node: RouteNode | null) =>
+		node?.server ? path.join(route.dir, node.server) : null;
+	const loads = (route: Route, node: RouteNode | null) =>
+		!!node?.universal && r.db.get(r.load_of_file, path.join(route.dir, node.universal));
+	for (const leaf of page_leaves(route_tree(r, routesDir))) {
+		const nodes: (string | null)[] = [file(leaf.route, leaf)];
+		let universal = loads(leaf.route, leaf);
+		let reset = leaf.reset;
+		for (let at: Route | null = leaf.route; at; at = at.parent) {
+			if (reset !== undefined && at.segment !== reset) continue;
+			if (at.layout || at.error) nodes.unshift(file(at, at.layout));
+			universal ||= loads(at, at.layout);
+			reset = at.layout ? at.layout.reset : undefined;
+		}
+		const rel = path.relative(routesDir, leaf.route.dir);
+		out.push({ id: `/${rel ? rel.split(path.sep).join('/') : ''}`, nodes, universal });
+	}
+	return out;
 }
 
 /**

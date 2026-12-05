@@ -30,11 +30,16 @@ import type { PageGlobals, PendingShadow, RootWait } from '@ogygia/core/plugin/c
 import { isScriptUrl } from '@ogygia/core/plugin/utils';
 
 /** The restorer with core's script-URL check: what a module calls. */
-export function restore(root: Document | DocumentFragment | Element, lite?: number): number {
-	return restore_with(isScriptUrl, restore_roots(), root, lite);
+export function restore(
+	root: Document | DocumentFragment | Element,
+	lite?: number,
+	count?: number
+): number {
+	return restore_with(isScriptUrl, restore_roots(), root, lite, count);
 }
 
-/** Apply the records of roots restored out of the page whose host is in it now (`RestoreRoots.adopt`). */
+/** Apply the records of roots restored out of the page whose host is in it now
+ *  (`RestoreRoots.adopt`). */
 export function restore_adopt(): void {
 	restore_roots().adopt();
 }
@@ -44,15 +49,35 @@ export type RestorerGlobals = PageGlobals & {
 	__og_sheets?: Map<string, { sheet: CSSStyleSheet | null; css: string; media: string | null }>;
 	__og_class_watch?: { mo: MutationObserver; hosts: Set<Element> };
 	__og_inert?: Document;
+	/** The script that ran the page's last restore of the whole page: where the parser stood, so
+	 *  what it parsed since comes after it, wherever other scripts appended nodes meanwhile. A later
+	 *  chunk's restore (`lite`) reads only that: the mark and the following siblings of it and of
+	 *  each ancestor, in document order. With no mark in the page (a restore no script ran, or one
+	 *  inside a shadow root), or a mark inside a table (the parser may move what follows to before
+	 *  the table), it reads the whole page. */
+	__og_mark?: (Node | null)[];
+	/** The one observer of every watched `replace` root: the record of each (held weakly, so a host
+	 *  that leaves the page for good takes its root with it), the roots it observes (`live`), and how
+	 *  many of those it still observes though they left the watch (`dead`); `kept`: how many `live`
+	 *  held after it was last pruned (a root collected before its handoff is pruned once `live` has
+	 *  doubled since). */
+	__og_replace?: {
+		mo: MutationObserver;
+		roots: WeakMap<Node, RootWait>;
+		live: WeakRef<Node>[];
+		dead: number;
+		kept: number;
+	};
 };
 
 /** The restorer's roots for one page (`restore_roots`). */
 export interface RestoreRoots {
 	/** Where the restorer keeps what it shares across restores: `window` on a page. */
 	g: RestorerGlobals;
-	/** The datum `name` of `g`: its own property when `is` takes it for the datum, else made by `make`
-	 *  in its place. A page element of that name (`<div id="__og_sheets">`) is a property of the
-	 *  window too: a browser keeps it on the prototype chain, some DOMs (happy-dom) as its own. */
+	/** The datum `name` of `g`: its own property when `is` takes it for the datum, else made by
+	 *  `make` in its place. A page element of that name (`<div id="__og_sheets">`) is a property of
+	 *  the window too: a browser keeps it on the prototype chain, some DOMs (happy-dom) as its
+	 *  own. */
 	data: <K extends keyof RestorerGlobals>(
 		name: K,
 		is: (value: unknown) => boolean,
@@ -63,7 +88,7 @@ export interface RestoreRoots {
 	/** A copy of a host that is not defined yet, with an empty declarative root, in its place; or
 	 *  null (defined already, or no declarative roots in this engine). */
 	declarative: (served: HTMLElement) => HTMLElement | null;
-	/** Arm a `replace` root's observer, from the moment it holds the server's tree. */
+	/** Watch a `replace` root, from the moment it holds the server's tree. */
 	arm: (rec: RootWait) => void;
 	/** Apply restored roots' records: `recs`, or each waiting one whose host is in the page now. */
 	adopt: (recs?: RootWait[]) => void;
@@ -75,7 +100,7 @@ export interface RestoreRoots {
  *
  *  Each restored root (not a late or invalid host's) gets one `RootWait` record, on itself and
  *  (restored out of the page) in `__og_waiting`: the sheets to adopt, the server's nodes for
- *  `og-handoff="replace"` (its observer armed at once), the key for `ogygia:restored`. A restore
+ *  `og-handoff="replace"` (watched at once), the key for `ogygia:restored`. A restore
  *  of the page applies them at the end; one outside it once the host is in the page (a morph that
  *  copies the host carries the record to the copy). See `restore_roots`. An `og-handoff` other
  *  than `adopt` or `replace` (an empty one too) is adopt, logged (`handoff`). */
@@ -83,7 +108,8 @@ export function restore_with(
 	is_script_url: (value: string) => boolean,
 	roots: RestoreRoots,
 	root: Document | DocumentFragment | Element,
-	lite?: number
+	lite?: number,
+	count?: number
 ): number {
 	const doc: Document = (root as Node).ownerDocument ?? (root as Document);
 	const page = roots.page;
@@ -98,10 +124,12 @@ export function restore_with(
 		() => new Map()
 	);
 	// (a DOM without `CSS.escape` — jsdom — gets a quote-safe escape for the attribute selectors)
-	const esc = (s: string) =>
-		typeof CSS !== 'undefined' && CSS.escape
-			? CSS.escape(s)
-			: s.split('\\').join('\\\\').split('"').join('\\"');
+	const named = (s: string) =>
+		`[data-og-head="${
+			typeof CSS !== 'undefined' && CSS.escape
+				? CSS.escape(s)
+				: s.split('\\').join('\\\\').split('"').join('\\"')
+		}"]`;
 	// A constructed sheet can only be adopted by a root in the document that made it: a root made in
 	// an answer's inert fragment (or an incoming page's parsed document) adopts once its host is in
 	// the page — `restore_adopt()`, called right after the insertion, in the same task.
@@ -121,7 +149,7 @@ export function restore_with(
 	 * goes when the last one has.
 	 */
 	const watch_classes =
-		live && page.querySelector('meta[name="ogygia-csr"][content="true"]') !== null;
+		live && head.querySelector('meta[name="ogygia-csr"][content="true"]') !== null;
 	const watch = (el: Element) => {
 		const w = roots.data(
 			'__og_class_watch',
@@ -165,14 +193,43 @@ export function restore_with(
 		w.mo.observe(el, { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
 	};
 
-	// 0. head assets an answer carries (`data-og-head`): into the page's head once per key
 	const from: ParentNode | null = root === page ? page.body : (root as ParentNode);
+	const marks = roots.data('__og_mark', Array.isArray, () => []);
+	const mark = marks[0];
+	let parts: Node[] | null = null;
+	if (
+		lite &&
+		root === page &&
+		mark &&
+		page.contains(mark) &&
+		!mark.parentElement?.closest('table')
+	) {
+		parts = [mark];
+		for (let a: Node | null = mark; a && a !== page; a = a.parentNode)
+			for (let s = a.nextSibling; s; s = s.nextSibling) parts.push(s);
+	}
+	const find = (scope: ParentNode, sel: string): Element[] => {
+		if (!parts || !(scope as Node).contains(parts[0]))
+			return Array.from(scope.querySelectorAll(sel));
+		const out: Element[] = [];
+		for (const p of parts)
+			if (p.nodeType === 1) {
+				if ((p as Element).matches(sel)) out.push(p as Element);
+				out.push(...Array.from((p as Element).querySelectorAll(sel)));
+			}
+		return out;
+	};
+	if (parts && count && find(page, '[og-h]').length < count) parts = null;
+
+	// 0. head assets an answer carries (`data-og-head`): into the page's head once per key
+	const into = root === doc ? doc.head : head;
 	if (from && 'querySelectorAll' in from) {
-		for (const el of Array.from(from.querySelectorAll('[data-og-head],style[data-og-stand-ins]'))) {
+		for (const el of find(from, '[data-og-head],style[data-og-stand-ins]')) {
+			if (el.parentNode === into) continue;
 			const key = el.getAttribute('data-og-head');
-			const sel = key === null ? 'style[data-og-stand-ins]' : `[data-og-head="${esc(key)}"]`;
-			if (head.querySelector(sel)) el.remove();
-			else head.appendChild(el);
+			const sel = key === null ? 'style[data-og-stand-ins]' : named(key);
+			if (into.querySelector(sel)) el.remove();
+			else into.appendChild(el);
 		}
 	}
 
@@ -181,7 +238,7 @@ export function restore_with(
 	): { sheet: CSSStyleSheet | null; css: string; media: string | null } | null => {
 		const have = sheets.get(key);
 		if (have) return have;
-		const sel = `:is(template,style)[data-og-head="${esc(key)}"]`;
+		const sel = `template${named(key)},style${named(key)}`;
 		// (an incoming page carries its sheets in its own head until the swap)
 		const tpl = ((doc !== page && doc.head?.querySelector(sel)) ||
 			head.querySelector(sel) ||
@@ -305,12 +362,12 @@ export function restore_with(
 	// equal by test/browser/restore.test.ts › "the restorer swaps back every tag …"), no on*
 	// attributes: test/browser/restore.test.ts › "a stand-in becomes only a tag the server pass …".
 	const STAND_IN_TAGS = new Set(
-		`a nobr button form li dd dt option optgroup td th tr address article aside blockquote center details dialog dir div dl fieldset figcaption figure footer header hgroup main menu nav ol p search section summary ul h1 h2 h3 h4 h5 h6 pre listing table hr xmp plaintext`.split(
+		`a nobr button form li dd dt option optgroup td th tr tbody thead tfoot caption colgroup col address article aside blockquote center details dialog dir div dl fieldset figcaption figure footer header hgroup main menu nav ol p search section summary ul h1 h2 h3 h4 h5 h6 pre listing table hr xmp plaintext`.split(
 			' '
 		)
 	);
 	const swap_stand_ins = (under: ParentNode) => {
-		const list = Array.from(under.querySelectorAll('og-as'));
+		const list = find(under, 'og-as');
 		for (let x = list.length - 1; x >= 0; x--) {
 			const as = list[x];
 			const tag = (as.getAttribute('tag') || '').toLowerCase();
@@ -327,8 +384,9 @@ export function restore_with(
 	// dev: each planned host's original children (the server sends them only in dev), to compare each
 	// restored host against — the transform is judged on what hydration will actually see
 	let check: Record<string, string> | null = null;
-	for (const check_el of Array.from(
-		(root as ParentNode).querySelectorAll('script[type="application/ogygia-restore-check"]')
+	for (const check_el of find(
+		root as ParentNode,
+		'script[type="application/ogygia-restore-check"]'
 	)) {
 		try {
 			check = Object.assign(check ?? {}, JSON.parse(check_el.textContent || '{}'));
@@ -475,7 +533,7 @@ export function restore_with(
 
 	// 2. the planned hosts, innermost first (a deeper shadow root's hosts before its host's)
 	const hosts: Element[] = [];
-	for (const scope of scopes) hosts.push(...Array.from(scope.querySelectorAll('[og-h]')));
+	for (const scope of scopes) hosts.push(...find(scope, '[og-h]'));
 	const waits: RootWait[] = [];
 	for (let x = hosts.length - 1; x >= 0; x--) {
 		const served = hosts[x] as HTMLElement;
@@ -586,6 +644,7 @@ export function restore_with(
 		verify(host, k);
 		if (!late) restored++;
 	}
+	if (root === page) marks[0] = page.currentScript;
 	if (live) roots.adopt(waits);
 	else roots.data('__og_waiting', Array.isArray, () => []).push(...waits);
 	return restored;
@@ -601,7 +660,7 @@ export function restore_with(
  *  same task: no paint in between). A record whose host is anywhere else (a fragment not inserted
  *  yet, the incoming page's parsed document, a morph that kept the live host) waits, in its place;
  *  30 s after its restore it goes. For each, in restore order: the page's registry if the root has
- *  none, then its sheets. Then each `replace` observer's pending records are judged (an element
+ *  none, then its sheets. Then the `replace` roots' pending records are judged (an element
  *  already defined upgraded as it went in, and its first write hands off now); then each host in
  *  turn hears `ogygia:restored` (bubbles, composed; `detail: { host, root }`, `host` its `og-h`
  *  key). What is added to a host's root while its own event is dispatched is its listener's, never
@@ -609,13 +668,20 @@ export function restore_with(
  *  that wants the handoff makes it render after the event: `queueMicrotask`). What is added to
  *  another root during that event is judged for that root.
  *
- *  `arm` watches a `replace` root from the moment it holds the server's tree, out of the page too:
- *  the first node added to it while the host is `:defined` removes the server's nodes still
- *  directly in it (in the observer's microtask, or at `adopt`, so before paint), the observer goes,
- *  and the host hears `ogygia:handoff` (bubbles, composed; `detail: { host, root }`), once. The
- *  `__og_carry` it sets gives the morph's copy of a waiting host its root (declarative
- *  when the copy is not defined), copies of the children, the record (its `replace` nodes named by
- *  their copies) and a new observer; the record keeps its place in `__og_waiting`. */
+ *  `arm` watches a `replace` root from the moment it holds the server's tree, out of the page too,
+ *  with the page's one observer of replace roots (`__og_replace`: its records go to each root's
+ *  record by their target, so the work grows with the roots, never their square): the first node
+ *  added to it while the host is `:defined` removes the server's nodes still directly in it (in
+ *  the observer's microtask, or at `adopt`, so before paint), the root leaves the watch (the
+ *  observer stops with the last one, and observes again for the next), and the host hears
+ *  `ogygia:handoff` (bubbles, composed; `detail: { host, root }`), once. Roots are held weakly:
+ *  a root whose host left the page stays watched while it lives (put back, it still hands off)
+ *  and goes with its host. An observer cannot stop observing one root, so once the roots that
+ *  left the watch are as many as those in it, it observes the watched ones again, alone. No
+ *  observer is made before the first `replace` root. The `__og_carry` it sets gives the morph's
+ *  copy of a waiting host its root (declarative when the copy is not defined), copies of the
+ *  children, the record (its `replace` nodes named by their copies) and the watch; the record
+ *  keeps its place in `__og_waiting`. */
 export function restore_roots(
 	g: RestorerGlobals = window as RestorerGlobals,
 	page: Document = document
@@ -667,33 +733,74 @@ export function restore_roots(
 				detail: { host: rec.key, root: rec.root }
 			})
 		);
-	const arm = (rec: RootWait) => {
-		if (!rec.replace) return;
-		const root = rec.root;
-		const sent = new Set<Node>(Array.from(root.childNodes));
-		const take = (records: MutationRecord[]) => {
+	const watching = () => {
+		const v = {}.hasOwnProperty.call(g, '__og_replace') && g.__og_replace;
+		return v && v.roots instanceof WeakMap ? v : null;
+	};
+	const watch = () =>
+		watching() ??
+		(g.__og_replace = {
+			// oxlint-disable-next-line ogygia/owned-effects -- the page's one observer of replace roots (self-contained: the handle inlines this function, no scope reaches it); it disconnects itself whenever no root is left to watch
+			mo: new MutationObserver((records) => {
+				const w = watch();
+				judge(records);
+				if (2 * w.dead < w.live.length) return;
+				for (let r = w.mo.takeRecords(); r.length; r = w.mo.takeRecords()) judge(r);
+				w.mo.disconnect();
+				w.dead = 0;
+				w.kept = (w.live = w.live.filter((ref) => {
+					const root = ref.deref();
+					if (!root || !w.roots.has(root)) return false;
+					w.mo.observe(root, { childList: true });
+					return true;
+				})).length;
+			}),
+			roots: new WeakMap<Node, RootWait>(),
+			live: [],
+			dead: 0,
+			kept: 0
+		});
+	const unwatch = (rec: RootWait, from: Node) => {
+		const w = watching();
+		rec.sent = null;
+		if (w && w.roots.get(from) === rec && w.roots.delete(from)) w.dead++;
+	};
+	const judge = (records: MutationRecord[], own?: RootWait) => {
+		const w = watch();
+		for (const r of records) {
+			const rec = w.roots.get(r.target);
+			if (!rec?.sent) continue;
+			const sent = rec.sent;
+			const root = rec.root;
+			if (rec === own) {
+				for (const n of Array.from(r.addedNodes)) sent.add(n);
+				continue;
+			}
 			// @why jsdom 27 to 30 throw matching `:defined` in a document with no window, where a parsed custom element is undefined (test: test/check-jsdom.test.ts › check() of a region restores its host under jsdom)
 			try {
-				if (!root.host.matches(':defined')) return;
+				if (!root.host.matches(':defined')) continue;
 				// oxlint-disable-next-line ogygia/no-silent-failures -- an engine that cannot tell: the host is in a windowless document, where it never upgraded, so nothing it adds is its own
 			} catch {
-				return;
+				continue;
 			}
-			for (const r of records)
-				for (const n of Array.from(r.addedNodes))
-					if (!sent.has(n)) {
-						mo.disconnect();
-						rec.watch = null;
-						for (const s of rec.replace!) if (s.parentNode === root) root.removeChild(s);
-						rec.replace = null;
-						tell(rec, 'ogygia:handoff');
-						return;
-					}
-		};
-		// oxlint-disable-next-line ogygia/owned-effects -- one observer per replace root (self-contained: the handle inlines this function, no scope reaches it); it disconnects itself at the handoff, at a carry, or when its record goes
-		const mo = new MutationObserver(take);
-		mo.observe(root, { childList: true });
-		rec.watch = { mo, sent, take };
+			for (const n of Array.from(r.addedNodes))
+				if (!sent.has(n)) {
+					unwatch(rec, root);
+					for (const s of rec.replace!) if (s.parentNode === root) root.removeChild(s);
+					rec.replace = null;
+					tell(rec, 'ogygia:handoff');
+					break;
+				}
+		}
+	};
+	const arm = (rec: RootWait) => {
+		if (!rec.replace) return;
+		const w = watch();
+		rec.sent = new Set<Node>(Array.from(rec.root.childNodes));
+		w.roots.set(rec.root, rec);
+		if (w.live.length > 2 * w.kept + 8) w.kept = (w.live = w.live.filter((r) => r.deref())).length;
+		w.live.push(new WeakRef(rec.root));
+		w.mo.observe(rec.root, { childList: true });
 	};
 	const adopt = (recs?: RootWait[]) => {
 		let ready = recs;
@@ -707,7 +814,7 @@ export function restore_roots(
 				if (host.isConnected && host.ownerDocument === page) ready.push(rec);
 				else if (now - rec.out < 30_000) left.push(rec);
 				else {
-					rec.watch?.mo.disconnect();
+					unwatch(rec, rec.root);
 					(rec.root as PendingShadow).__og_pending = undefined;
 				}
 			}
@@ -728,27 +835,22 @@ export function restore_roots(
 					// oxlint-disable-next-line ogygia/no-silent-failures -- a sheet this page cannot adopt; the other roots still get theirs
 				} catch {}
 		}
-		const judge = (own?: RootWait) => {
-			for (const rec of ready) {
-				const h = rec.watch;
-				if (!h) continue;
-				const records = h.mo.takeRecords();
-				if (rec !== own) h.take(records);
-				else for (const r of records) for (const n of Array.from(r.addedNodes)) h.sent.add(n);
-			}
+		const pending = (own?: RootWait) => {
+			const w = watching();
+			if (w) judge(w.mo.takeRecords(), own);
 		};
-		judge();
+		pending();
 		for (const rec of ready) {
 			(rec.root as PendingShadow).__og_pending = undefined;
 			tell(rec, 'ogygia:restored');
-			judge(rec);
+			pending(rec);
 		}
 	};
 	const carry = (from: ShadowRoot, to: Element, clone: (node: Node) => Node): Element | null => {
 		const rec = (from as PendingShadow).__og_pending;
 		if (!rec) return null;
 		(from as PendingShadow).__og_pending = undefined;
-		rec.watch?.mo.disconnect();
+		unwatch(rec, from);
 		const host = declarative(to as HTMLElement) ?? to;
 		const root = host.shadowRoot ?? host.attachShadow({ mode: 'open' });
 		const copies = new Map<Node, Node>();

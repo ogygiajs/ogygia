@@ -422,7 +422,7 @@ export const region_deps: Family<RegionDepsModule> = virtual.family({
 	load: ({ ctx }: CoreApp, { ssr, dev_bridge }) =>
 		island_deps_module(
 			ssr,
-			ctx.is_dev ? { bridge: dev_bridge ?? null } : null,
+			ctx.is_dev ? { bridge: dev_bridge?.() ?? null } : null,
 			path.relative(ctx.root, ctx.kit_dirs.out_dir)
 		)
 });
@@ -496,7 +496,7 @@ export const kit_env: Family<KitEnvModule> = virtual.family({
 	exports: { kit_public_env: 'kit_public_env', kit_env_build: 'kit_env_build' },
 	load(app: CoreApp, { ssr }) {
 		const { ctx } = app;
-		const major = ssr ? kit_major_of(ctx.root) : null;
+		const major = ssr ? kit_major_of(ctx.kit) : null;
 		if (major === null) return kit_public_env_module(null, '');
 		return kit_public_env_module(
 			major,
@@ -514,7 +514,7 @@ export const kit_env_reader: Family<KitEnvReaderModule> = virtual.family({
 		const { ctx } = app;
 		const rt = ctx.is_build ? null : dev_runtime_of(ctx.runtime_dir);
 		const file = posix(`${rt?.dir ?? ctx.runtime_dir}/kit-env${rt?.ts ? '.ts' : '.js'}`);
-		const major = kit_major_of(ctx.root);
+		const major = kit_major_of(ctx.kit);
 		return kit_env_reader_module(file, major === null ? '' : app.kit_env_build());
 	}
 });
@@ -607,7 +607,8 @@ export const server_manifest: Family<ServerManifestModule> = virtual.family({
 		region_name: 'region_name',
 		region_render: 'region_render',
 		render_region: 'render_region',
-		region_reads_page_data: 'region_reads_page_data'
+		region_reads_page_data: 'region_reads_page_data',
+		route_page_nodes: 'route_page_nodes'
 	},
 	load(app: CoreApp, { ssr }) {
 		const { ctx, program } = app;

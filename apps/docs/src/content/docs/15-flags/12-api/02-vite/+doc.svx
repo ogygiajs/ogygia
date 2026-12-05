@@ -1,0 +1,8 @@
+---
+title: '@ogygia/flags/vite'
+summary: The flags() Vite plugin, which primes the decision source and drains exposures on each request, and writes the flag manifest on a build.
+---
+
+This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. [Feature flags](/docs/flags/overview#install) explains what it does.
+
+> MODULE: @ogygia/flags/vite

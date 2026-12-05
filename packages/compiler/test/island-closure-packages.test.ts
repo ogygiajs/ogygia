@@ -366,6 +366,7 @@ describe('a rules build stops when island code imports a module that bound Kitâ€
 		const glue = [...compiler.program.registry].find(
 			([id, e]) => e.role === 'lazy' && compiler.program.island_graph.has(id)
 		)?.[0];
+		expect(glue).toBeDefined();
 		const core = `${ROOT}/node_modules/.pnpm/@ogygia+core@file+..+ogygia-core-0.17.1.tgz_x/node_modules/@ogygia/core/dist`;
 		const g = graph({
 			[glue!]: { static: [`${core}/internal.js`] },

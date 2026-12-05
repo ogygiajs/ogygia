@@ -2,6 +2,7 @@ import { createRun } from '@ogygia/machine';
 import { lru } from '@ogygia/machine';
 import { element_address, resolve_address } from './interaction.ts';
 import { OGYGIA_NO_KEEP } from '../wire-markup.ts';
+import { attribute_is } from '../attribute-is.ts';
 
 const VALUE_SELECTOR = 'input, textarea, select';
 const MAX_PAGES = 20;
@@ -97,7 +98,7 @@ function keepable(f: Field, kind: string): boolean {
 	const own = (f.getAttribute('autocomplete') ?? '').trim().toLowerCase();
 	if (SECRET_AUTOFILL.test(own)) return false;
 	const form = f.form;
-	return own === 'on' || !form || !Element.prototype.matches.call(form, '[autocomplete=off i]');
+	return own === 'on' || !form || !attribute_is(form, 'autocomplete', 'off');
 }
 
 function url_of(value: string | null): URL | null {
