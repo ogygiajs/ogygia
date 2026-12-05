@@ -16,6 +16,7 @@ const MARK_RE = /[\s/]og-h(?=[\s/>=])/i;
 const X_CARD = matcher(['x-card']);
 /** where the engines read each input: `<!doctype html><body>` and then the input */
 const BODY: readonly string[] = ['html', 'body'];
+const IN_BODY = new Context('body', new Context('html', Context.NONE));
 
 type ModelMarks = { contested: string } | { marks: string[]; ids: number[] };
 
@@ -37,7 +38,7 @@ type ModelCard =
 	| { failed: false; holds: string | null; around: string[] | null };
 
 function model_card(html: string): ModelCard {
-	const r = scan(html, X_CARD, scan_state(true, Context.of(BODY)), false, true);
+	const r = scan(html, X_CARD, scan_state(true, IN_BODY), false, true);
 	const span = r.spans.find((s) => s.name === 'x-card');
 	if (span)
 		return span.failed === null

@@ -142,13 +142,6 @@ export class Context {
 		this.depth = up === null ? 0 : up.depth + 1;
 	}
 
-	/** The context of `names`, outermost first. */
-	static of(names: readonly string[]): Context {
-		let c = Context.NONE;
-		for (const name of names) c = new Context(name, c);
-		return c;
-	}
-
 	/** The open elements' names, outermost first. */
 	names(): string[] {
 		const out: string[] = Array.from({ length: this.depth });
