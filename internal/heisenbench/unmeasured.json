@@ -7721,6 +7721,14 @@
 			"reason": "a slot's maker: builds the renderer slot's empty starting value, once per process, constant work"
 		},
 		{
+			"id": "packages/core/src/messages/core.ts > ERRORS > store_method_cannot_cross > text",
+			"reason": "an error's one-line text: one template string, only when an unregistered store with a method of its own is refused"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > ERRORS > store_method_cannot_cross > details",
+			"reason": "an error's details: one constant string, on the error path only"
+		},
+		{
 			"id": "packages/core/src/messages/core.ts > ERRORS > snippet_freeze_not_installed > text",
 			"reason": "an error's one-line text: one template string, only when a snippet freezes with no renderer installed"
 		},
@@ -12519,6 +12527,14 @@
 		{
 			"id": "packages/core/src/callback-refused.ts > refused_key",
 			"reason": "only after a callback is refused, to name the key that holds it: one probe per key on a failure path that calls nothing; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/callback-refused.ts > refused_at",
+			"reason": "only after a refusal, to place it at the island's prop or the <Provide>'s key: one coded error built, constant work; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/callback-refused.ts > store_refused",
+			"reason": "builds one coded error, once per refused store, constant work; proven in packages/core/test/plain-function-prop.test.ts"
 		},
 		{
 			"id": "packages/core/src/region-snippet.ts > cross_fn",

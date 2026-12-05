@@ -106,6 +106,27 @@ describe('store auto-wire', () => {
 		expect(get(revived)).toBe(6);
 	});
 
+	it('a frozen store marked with its factory crosses with its tag, so its methods are rebuilt', () => {
+		const made = (seed = 0) => {
+			const { subscribe, set, update } = writable(seed);
+			return { subscribe, set, update, reset: () => set(0) };
+		};
+		__register_store_factory('test/frozen#made', made);
+		const warns: unknown[] = [];
+		const orig = console.warn;
+		console.warn = (m: unknown) => void warns.push(m);
+		try {
+			const frozen = mark_store(Object.freeze(made(4)), 'test/frozen#made');
+			const revived = dec_client(enc(frozen)) as ReturnType<typeof made>;
+			expect(get(revived)).toBe(4);
+			revived.reset();
+			expect(get(revived)).toBe(0);
+		} finally {
+			console.warn = orig;
+		}
+		expect(warns).toEqual([]);
+	});
+
 	it('unregistered factory tag DEGRADES to a plain writable (graceful floor) with a warning', () => {
 		const s = mark_store(writable(1), 'test/ghost#neverRegistered');
 		const warns: string[] = [];
