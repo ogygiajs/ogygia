@@ -356,7 +356,9 @@ export function form_page(fields: number): PageRegion {
 			`<label>Field ${i} <input name="f${i}" value="v${i}"></label> <input type="checkbox" name="t${i}"${i % 2 === 0 ? ' checked' : ''}> <select name="s${i}"><option>a</option><option selected>b</option><option>c</option></select> <textarea name="n${i}">note ${i}</textarea>`
 		);
 	const inner = `<!--[--><form>${rows.join('')}</form><!--]-->`;
-	for (const n of frag(`${region_open(0, 'load', entry) + inner}</ogygia-region>${sidecar(0, '{}')}`))
+	for (const n of frag(
+		`${region_open(0, 'load', entry) + inner}</ogygia-region>${sidecar(0, '{}')}`
+	))
 		body.appendChild(n);
 	const region = (body as unknown as Element).querySelector('ogygia-region')!;
 	return { el: region, wake: 'load', entry, ssr_html: inner, touched: false };
