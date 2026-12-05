@@ -404,11 +404,9 @@ function before_of(region: HTMLElement): Before {
 	const saved = new Map<Element, string>();
 	for (const el of region.querySelectorAll(FIELDS)) saved.set(el, base_key(el));
 	const modal = MODAL_KNOWN ? Array.from(region.querySelectorAll('dialog:modal')) : [];
-	const page = boot_link()[L_SCROLLED];
-	page.list = page.list.filter((el) => el.isConnected);
-	const moved = page.list
-		.filter((el) => region.contains(el))
-		.map((el): [Element, number, number] => [el, el.scrollTop, el.scrollLeft]);
+	const moved: [Element, number, number][] = [];
+	for (const el of boot_link()[L_SCROLLED].list)
+		if (el.isConnected && region.contains(el)) moved.push([el, el.scrollTop, el.scrollLeft]);
 	const ranged = new Set<Element>();
 	for (const host of region.querySelectorAll(`[${OG_HTML}]`))
 		for (const el of host.children) if (!walk_enters(el)) ranged.add(el);

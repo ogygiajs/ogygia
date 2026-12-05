@@ -2,8 +2,8 @@
  *  only these, not of every element of every region. A scroll lands in the next scroll event: one
  *  made in the same task as a failed hydrate is not seen, and not put back. */
 export class Scrolled {
-	/** The scrolled elements, each once; the put-back drops the ones that left the page. */
-	list: Element[] = [];
+	/** The scrolled elements, each once; one that left the page goes when a new element scrolls. */
+	readonly list: Set<Element> = new Set();
 	#watching = false;
 
 	/** Starts noting scrolls on `doc`, once; the listener lives as long as the document. */
@@ -16,7 +16,9 @@ export class Scrolled {
 
 	readonly #note = (e: Event): void => {
 		const t = e.target;
-		if (t instanceof Element && !this.list.includes(t)) this.list.push(t);
+		if (!(t instanceof Element) || this.list.has(t)) return;
+		for (const el of this.list) if (!el.isConnected) this.list.delete(el);
+		this.list.add(t);
 	};
 }
 
