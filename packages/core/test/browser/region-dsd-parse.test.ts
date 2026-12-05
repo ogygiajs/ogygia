@@ -4,11 +4,16 @@
 // createContextualFragment, which is DSD-UNAWARE: the template stayed inert, so a host that draws its box
 // from inside its shadow swapped in at 0 height and flickered until its runtime re-upgraded it. This is
 // Repro A from the bug report: the region-parse path must attach the shadow root, like the document does.
-import { expect, test } from 'vitest';
+import { beforeAll, expect, test } from 'vitest';
+import { noscript_ready } from '../../src/runtime/html-sink.ts';
 import { parse_region_html } from './_html.ts';
 
 const HTML =
 	'<x-host><template shadowrootmode="open"><style>:host{display:block}</style><div>painted</div></template>light</x-host>';
+
+beforeAll(async () => {
+	await noscript_ready('<noscript>');
+});
 
 test('parse_region_html attaches declarative shadow roots (unlike createContextualFragment)', () => {
 	// Baseline: what the runtime did before — DSD-unaware, template left inert.
@@ -65,4 +70,14 @@ test('fallback (engine without setHTMLUnsafe) attaches DSD via the spec algorith
 		if (real) Object.defineProperty(proto, 'setHTMLUnsafe', real);
 		else delete (proto as Record<string, unknown>).setHTMLUnsafe;
 	}
+});
+
+test('a region answer reads its <noscript> as text, as the page parser does with scripts on (#2523)', () => {
+	const frag = parse_region_html(
+		'<p>a</p><noscript><style>body{--rq:1}</style><img src="data:,x" alt="x"></noscript>'
+	);
+	const ns = frag.querySelector('noscript')!;
+	expect(ns.firstElementChild).toBeNull();
+	expect(ns.textContent).toContain('<style>body{--rq:1}</style>');
+	expect(ns.textContent).toContain('<img');
 });

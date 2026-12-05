@@ -30,6 +30,21 @@ import { attr_changes } from '../src/contract/markup-text.ts';
 import { document, head, hole_answer } from './fixtures.ts';
 import { attr, decode_text, html, trusted_html } from '../src/html.ts';
 import { is_script_url } from '../src/script-url.ts';
+import { noscript_spans, noscript_text_aside } from '../src/runtime/noscript-text.ts';
+
+const with_noscripts = (page: string): string =>
+	page.replaceAll(
+		'</ogygia-region>',
+		'<noscript><img src="/px.gif" alt=""></noscript></ogygia-region>'
+	);
+
+/** each region also draws an svg icon (a title inside it), a formula in MathML with its source, and
+ *  two svg that markup closes early (a `<font color>` and a `<p>` in them) */
+const with_foreign = (page: string): string =>
+	with_noscripts(page).replaceAll(
+		'</ogygia-region>',
+		'<svg viewBox="0 0 8 8"><title>icon</title><g><path d="M0 0h8v8z"/><circle r="1"/></g></svg><math><mi>x</mi><annotation-xml encoding="text/html"><b>x</b></annotation-xml></math><svg><g><font color="red">a</font></g></svg><svg><g><p>b</p></g></svg></ogygia-region>'
+	);
 
 bench(
 	'head: dedupe repeated hints and sheets, then put the runtime first',
@@ -411,6 +426,40 @@ bench(
 	}
 );
 
+bench(
+	'noscript: find each noscript in a page (a few hundred regions, one noscript per region)',
+	({ h }) => noscript_spans(h).length,
+	{
+		setup: () => ({ h: with_noscripts(document(40)) }),
+		scale: (_ctx, k) => ({ h: with_noscripts(document(40 * k)) })
+	}
+);
+
+const with_held_noscripts = (page: string): string =>
+	with_noscripts(page)
+		.replace(/<noscript>/g, '<template shadowrootmode="open"><noscript>')
+		.replace(/<\/noscript>/g, '</noscript></template>');
+
+bench(
+	'noscript: set the text of each noscript aside before a parse, half of them in declarative shadow roots (a few hundred regions)',
+	({ h }) => noscript_text_aside(h, false, () => false)?.length ?? 0,
+	{
+		setup: () => ({ h: with_noscripts(document(20)) + with_held_noscripts(document(20)) }),
+		scale: (_ctx, k) => ({
+			h: with_noscripts(document(20 * k)) + with_held_noscripts(document(20 * k))
+		})
+	}
+);
+
+bench(
+	'noscript: find each noscript in a page whose regions draw svg icons and MathML (a few hundred regions)',
+	({ h }) => noscript_spans(h).length,
+	{
+		setup: () => ({ h: with_foreign(document(40)) }),
+		scale: (_ctx, k) => ({ h: with_foreign(document(40 * k)) })
+	}
+);
+
 const SCRIPT_TEXT = ['a <!-- b', ' <script> c', ' </script> d', ' --> e ', '<!-->', ' f -'];
 
 bench(
@@ -422,5 +471,55 @@ bench(
 	{
 		setup: () => ({ html: `<script>${SCRIPT_TEXT.join('').repeat(40)}</scrip` }),
 		scale: (_ctx, k) => ({ html: `<script>${SCRIPT_TEXT.join('').repeat(40 * k)}</scrip` })
+	}
+);
+
+const ESCAPED_TAGS = 200;
+const escaped_tags = (n: number): string =>
+	`<script><!--${'<b'.repeat(n)}</script><noscript>x</noscript>`;
+const escaped_runs = (n: number): string =>
+	`<script><!--${'<script></script>'.repeat(n)}</script><noscript>x</noscript>`;
+
+bench(
+	'escaped script: the tag walk over a script after `<!--` with many tags and no `-->` (linear)',
+	({ html }) => {
+		let n = 0;
+		for (const at = new MarkupCursor(html); at.next();) n++;
+		return n;
+	},
+	{
+		setup: () => ({ html: escaped_tags(ESCAPED_TAGS) }),
+		scale: (_ctx, k) => ({ html: escaped_tags(ESCAPED_TAGS * k) })
+	}
+);
+
+bench(
+	'escaped script: the tag walk over a script after `<!--` with many double-escaped runs and no `-->` (linear)',
+	({ html }) => {
+		let n = 0;
+		for (const at = new MarkupCursor(html); at.next();) n++;
+		return n;
+	},
+	{
+		setup: () => ({ html: escaped_runs(ESCAPED_TAGS) }),
+		scale: (_ctx, k) => ({ html: escaped_runs(ESCAPED_TAGS * k) })
+	}
+);
+
+bench(
+	'escaped script: the noscript scan over a script after `<!--` with many tags and no `-->` (linear)',
+	({ html }) => noscript_spans(html).length,
+	{
+		setup: () => ({ html: escaped_tags(ESCAPED_TAGS) }),
+		scale: (_ctx, k) => ({ html: escaped_tags(ESCAPED_TAGS * k) })
+	}
+);
+
+bench(
+	'escaped script: the noscript scan over a script after `<!--` with many double-escaped runs and no `-->` (linear)',
+	({ html }) => noscript_spans(html).length,
+	{
+		setup: () => ({ html: escaped_runs(ESCAPED_TAGS) }),
+		scale: (_ctx, k) => ({ html: escaped_runs(ESCAPED_TAGS * k) })
 	}
 );

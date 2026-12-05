@@ -6,3 +6,9 @@ it('the markup cursor over an svg of nested groups and as many end tags that clo
 	expect(classes.size).toBe(2);
 	for (const [name, shape] of classes) expect(shape, name).toBe('linear');
 }, 300_000);
+
+it('the tag walk and the noscript scan over a script escaped by `<!--` with no `-->`, holding many tags or many double-escaped runs, count steps linear in the input', () => {
+	const classes = growth('packages/core/bench/markup.bench.ts', 'escaped script');
+	expect(classes.size).toBe(4);
+	for (const [name, shape] of classes) expect(shape, name).toBe('linear');
+}, 300_000);

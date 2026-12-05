@@ -139,6 +139,7 @@ export type MarkKey =
 	| 'ogygiaGraphPreload'
 	| 'ogygiaHoles'
 	| 'ogygiaKeep'
+	| 'ogygiaNoscriptText'
 	| 'ogygiaNoKeep'
 	| 'ogygiaPage'
 	| 'ogygiaPageUnshipped'
@@ -278,6 +279,8 @@ export const OGYGIA_GRAPH = 'data-ogygia-graph';
 export const OGYGIA_GRAPH_PRELOAD = 'data-ogygia-graph-preload';
 export const OGYGIA_HOLES = 'data-ogygia-holes';
 export const OGYGIA_KEEP = 'data-ogygia-keep';
+/** A `<noscript>`'s text, set aside while the runtime parses HTML with scripting off (runtime/html-sink.ts). */
+export const OGYGIA_NOSCRIPT_TEXT = 'data-ogygia-noscript-text';
 export const OGYGIA_NO_KEEP = 'data-ogygia-no-keep';
 export const OGYGIA_PAGE = 'data-ogygia-page';
 /** Rules builds: on the page seed, the `page.data` keys it leaves out (a JSON array). */
@@ -411,6 +414,7 @@ export const MARK: { readonly [K in MarkKey]: Mark } = {
 	ogygiaGraphPreload: { attr: OGYGIA_GRAPH_PRELOAD, by: 'page' },
 	ogygiaHoles: { attr: OGYGIA_HOLES, by: 'page' },
 	ogygiaKeep: { attr: OGYGIA_KEEP, by: 'page' },
+	ogygiaNoscriptText: { attr: OGYGIA_NOSCRIPT_TEXT, by: 'page' },
 	ogygiaNoKeep: { attr: OGYGIA_NO_KEEP, by: 'page' },
 	ogygiaPage: { attr: OGYGIA_PAGE, by: 'page' },
 	ogygiaPageUnshipped: { attr: OGYGIA_PAGE_UNSHIPPED, by: 'page' },

@@ -1,0 +1,156 @@
+// A `<noscript>` the runtime parses (a next page, a fetched region) reads as a full load reads it
+// with scripts on: its content is text, exactly as written, wherever it sits, and the elements
+// around it stay where a full load puts them (#2523).
+import { afterEach, beforeAll, expect, test } from 'vitest';
+import {
+	noscript_ready,
+	parse_page_document,
+	parse_region_html,
+	vouch_page_html
+} from '../../src/runtime/html-sink.ts';
+
+const parse = (html: string): Document => parse_page_document(vouch_page_html(html));
+const region = (html: string): DocumentFragment => parse_region_html(vouch_page_html(html));
+
+beforeAll(async () => {
+	await noscript_ready('<noscript>');
+});
+
+afterEach(() => {
+	for (const f of document.querySelectorAll('iframe')) f.remove();
+});
+
+async function full_load(html: string): Promise<Document> {
+	const frame = document.createElement('iframe');
+	const loaded = new Promise((done) => frame.addEventListener('load', done, { once: true }));
+	frame.srcdoc = html;
+	document.body.append(frame);
+	await loaded;
+	return frame.contentDocument!;
+}
+
+const texts = (root: ParentNode): string[] =>
+	[...root.querySelectorAll('noscript')].map((n) => n.textContent ?? '');
+
+test('a head <noscript> holding an element leaves the head as a full load does', async () => {
+	const html =
+		'<!doctype html><html><head><noscript><img src="data:,px"></noscript><meta name="after"><link rel="stylesheet" href="data:text/css,"></head><body><p>b</p></body></html>';
+	const doc = parse(html);
+	const real = await full_load(html);
+	expect([...doc.head.children].map((e) => e.localName)).toEqual(
+		[...real.head.children].map((e) => e.localName)
+	);
+	expect(doc.head.querySelector('meta[name="after"]')).not.toBeNull();
+	expect(doc.body.querySelector('img, meta, link')).toBeNull();
+	expect(texts(doc.head)).toEqual(texts(real.head));
+});
+
+test('a <noscript> reads exactly the text a full load reads: references, attributes and nesting as written', async () => {
+	const html =
+		'<!doctype html><html><head></head><body><noscript>a &amp; b <img src=x> <div><noscript>in</noscript></div> <p><div>c</div></noscript><p>after</p></body></html>';
+	const doc = parse(html);
+	const real = await full_load(html);
+	expect(texts(doc.body)).toEqual(texts(real.body));
+	expect([...doc.body.children].map((e) => e.localName)).toEqual(
+		[...real.body.children].map((e) => e.localName)
+	);
+});
+
+test('a <noscript> in a declarative shadow root is text, so its style never applies', () => {
+	const frag = region(
+		'<x-h><template shadowrootmode="open"><noscript><style>:host{--s:1}</style></noscript><b>in</b></template></x-h>'
+	);
+	const root = frag.querySelector('x-h')!.shadowRoot!;
+	expect(root.querySelector('style')).toBeNull();
+	expect(texts(root)).toEqual(['<style>:host{--s:1}</style>']);
+	const page = parse(
+		'<!doctype html><html><head></head><body><x-h><template shadowrootmode="open"><noscript><style>:host{--s:1}</style></noscript></template></x-h></body></html>'
+	);
+	expect(page.querySelector('x-h')!.shadowRoot!.querySelector('style')).toBeNull();
+});
+
+test('a <noscript> in a <template> is text, as a full load parses it', () => {
+	const frag = region('<template><noscript><style>b{--t:1}</style></noscript></template>');
+	const content = frag.querySelector('template')!.content;
+	expect(content.querySelector('style')).toBeNull();
+	expect(texts(content)).toEqual(['<style>b{--t:1}</style>']);
+});
+
+test('noscript text inside a comment, an attribute or a script is left as written', () => {
+	const frag = region(
+		'<!-- <noscript><b>c</b></noscript> --><p title="<noscript>x</noscript>">t</p><script type="text/plain"><noscript><i>s</i></noscript></script>'
+	);
+	expect(frag.firstChild!.textContent).toBe(' <noscript><b>c</b></noscript> ');
+	expect(frag.querySelector('p')!.title).toBe('<noscript>x</noscript>');
+	expect(frag.querySelector('script')!.textContent).toBe('<noscript><i>s</i></noscript>');
+	expect(frag.querySelector('noscript')).toBeNull();
+});
+
+test('a <noscript> keeps its own attributes, and gains none', () => {
+	const frag = region('<noscript class="n" data-x="1"><b>x</b></noscript>');
+	const ns = frag.querySelector('noscript')!;
+	expect([...ns.attributes].map((a) => `${a.name}=${a.value}`)).toEqual(['class=n', 'data-x=1']);
+	expect(ns.textContent).toBe('<b>x</b>');
+});
+
+const SVG = 'http://www.w3.org/2000/svg';
+const MATH = 'http://www.w3.org/1998/Math/MathML';
+
+/** each noscript's namespace, its element children's names, and its text, in tree order */
+const noscripts = (root: ParentNode) =>
+	[...root.querySelectorAll('noscript')].map((n) => ({
+		ns: n.namespaceURI,
+		children: [...n.children].map((c) => `${c.namespaceURI === SVG ? 'svg:' : ''}${c.localName}`),
+		text: n.textContent
+	}));
+
+test('a <noscript> inside <svg> or <math> is an element of that markup holding its children, in a page and a region, as a full load reads it', async () => {
+	const body =
+		'<svg><noscript><circle r="1"></circle></noscript></svg><math><noscript><mi>x</mi></noscript></math>';
+	const expected = [
+		{ ns: SVG, children: ['svg:circle'], text: '' },
+		{ ns: MATH, children: ['mi'], text: 'x' }
+	];
+	const html = `<!doctype html><html><head></head><body>${body}</body></html>`;
+	expect(noscripts((await full_load(html)).body)).toEqual(expected);
+	expect(noscripts(parse(html).body)).toEqual(expected);
+	expect(noscripts(region(body))).toEqual(expected);
+});
+
+test('a <noscript> where svg holds HTML (its <title>) is text, as a full load reads it', async () => {
+	const body = '<svg><title><noscript><b>x</b></noscript></title></svg><p>after</p>';
+	const html = `<!doctype html><html><head></head><body>${body}</body></html>`;
+	const loaded = noscripts((await full_load(html)).body);
+	expect(loaded).toEqual([{ ns: 'http://www.w3.org/1999/xhtml', children: [], text: '<b>x</b>' }]);
+	expect(noscripts(parse(html).body)).toEqual(loaded);
+	expect(noscripts(region(body))).toEqual(loaded);
+});
+
+/** a closed root's markup, read back through its serialization (scripts off, so a noscript's text
+ *  decodes as written) */
+function closed_root_noscripts(host: Element): { texts: string[]; marked: number } {
+	const markup = (host as Element & { getHTML(o: object): string }).getHTML({
+		serializableShadowRoots: true
+	});
+	const doc = new DOMParser().parseFromString(`<div>${markup}</div>`, 'text/html');
+	const content = doc.querySelector('template')!.content;
+	return {
+		texts: texts(content),
+		marked: content.querySelectorAll('noscript[data-ogygia-noscript-text]').length
+	};
+}
+
+test('a <noscript> in a closed declarative shadow root is text as written, in a page and in a region', () => {
+	const inner =
+		'<div><template shadowrootmode="closed" shadowrootserializable><noscript><p>x</p></noscript></template></div>';
+	const page = parse(`<!doctype html><html><head></head><body>${inner}</body></html>`);
+	expect(page.querySelector('div')!.shadowRoot).toBeNull();
+	expect(closed_root_noscripts(page.querySelector('div')!)).toEqual({
+		texts: ['<p>x</p>'],
+		marked: 0
+	});
+	expect(closed_root_noscripts(region(inner).querySelector('div')!)).toEqual({
+		texts: ['<p>x</p>'],
+		marked: 0
+	});
+});

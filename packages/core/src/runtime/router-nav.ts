@@ -63,6 +63,7 @@ import {
 	L_NOTE_ENTRY_LOCATION,
 	L_PAGE_CLASSES_FOR,
 	L_PAGE_APPLIED,
+	L_NOSCRIPT_READY,
 	L_PARSE_PAGE_DOCUMENT,
 	L_PRIORITY,
 	L_REGIONS_IN_SHADOW,
@@ -682,6 +683,8 @@ export async function navigate(
 
 		const own = boot_link()[L_VOUCH_PAGE_ANSWER](dest, html);
 		if (own === null) return null;
+		await boot_link()[L_NOSCRIPT_READY](own);
+		if (signal.aborted) return null;
 		const doc = boot_link()[L_PARSE_PAGE_DOCUMENT](own);
 		resolve_head_urls(doc.head, dest);
 
@@ -1012,6 +1015,8 @@ export async function invalidate_all(
 			const own = boot_link()[L_VOUCH_PAGE_ANSWER](landed, fetched.html);
 			if (own === null) return 'whole';
 			if (landed.pathname + landed.search !== url.pathname + url.search) return 'whole';
+			await boot_link()[L_NOSCRIPT_READY](own);
+			if (signal.aborted) return null;
 			const doc = boot_link()[L_PARSE_PAGE_DOCUMENT](own);
 			if (kit_meta_of(doc) !== false) {
 				const ok = fetched.status >= 200 && fetched.status < 300;

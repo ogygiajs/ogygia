@@ -613,6 +613,21 @@ export const WARNINGS = {
 			\`disableScrollHandling()\` does nothing there.
 		`
 	},
+	noscript_scan_unloaded: {
+		text: (): string => prose`
+			a page or region answer holds a <noscript>, and the code that reads its text was not
+			loaded: it was parsed with that <noscript> holding elements, not text.
+		`,
+		details: (): string => prose`
+			A browser that runs scripts reads a \`<noscript>\`'s content as text. The runtime parses
+			a next page or a region answer apart from the page, where it would read elements, so it
+			loads a small reader first when the answer holds a \`<noscript>\`. That load failed (a
+			dropped network, a missing file after a deploy), or the parse did not wait for it. The
+			\`<noscript>\` content may show as elements, and a \`<style>\` in it may apply. Reload
+			the page once the network is back; if it keeps happening, it is an ogygia bug: please
+			report it with the page that shows it.
+		`
+	},
 	region_answer_older: {
 		text: (a: { address: string; version: number; shown: number }): string => prose`
 			an answer for region ${a.address} arrived with data version ${a.version}, older than the

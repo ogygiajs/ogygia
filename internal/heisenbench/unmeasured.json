@@ -1,6 +1,58 @@
 {
 	"exempt": [
 		{
+			"id": "packages/core/src/runtime/html-sink.ts > noscript_ready",
+			"reason": "browser, once per parse: a regex test, and the scan's load the first time a parse holds a noscript (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/html-sink.ts > parse_data_script",
+			"reason": "browser, once per recorded hole sidecar: one innerHTML into an inert template (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/html-sink.ts > write_unsafe > write",
+			"reason": "browser: hands markup to setHTMLUnsafe or innerHTML, no work of its own"
+		},
+		{
+			"id": "packages/core/src/runtime/html-sink.ts > trustedPlainFlights:0~7da14b > run > then:0~61cab5",
+			"reason": "the noscript scan's load, once per page: keeps the loaded module (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/noscript-text.ts > write_noscript_text",
+			"reason": "browser, once per parse of a noscript: the DOM writes around noscript_text_aside, which the markup bench counts (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/noscript-text.ts > write_noscript_text > noscript_text_aside:2~c63087",
+			"reason": "browser, at most once per parse: one probe parse of a noscript in a template (#2523)"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > noscript_scan_unloaded > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > noscript_scan_unloaded > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/runtime/html-sink.ts > import_again:0~c17c55",
+			"reason": "the noscript scan's dynamic import, once per page that parses a noscript: a module load, no work of its own (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/html-sink.ts > trustedPlainFlights:0~7da14b > run",
+			"reason": "the noscript scan's load, once per page: a module load handed to the flight (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/html-sink.ts > noscript_ready > catch:0~f3f06e",
+			"reason": "a failed download of the noscript scan: reports its code, no work of its own (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/noscript-text.ts > noscript_text_back",
+			"reason": "browser, once per parse that set a noscript aside: one selector query over the parsed tree; a noscript in a template or shadow root carries its text inline (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/noscript-text.ts > map:0~7e0c2c",
+			"reason": "module load, once: builds the fixed close regexes for eight raw-text names"
+		},
+		{
 			"id": "packages/core/src/messages/core.ts > ERRORS > asset_path_unresolvable > details",
 			"reason": "a message table entry: wording only"
 		},
