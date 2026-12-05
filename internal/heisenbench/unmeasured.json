@@ -12243,6 +12243,42 @@
 		{
 			"id": "packages/compiler/src/link/load-keys.ts > load_keys > name_at",
 			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/router-css.ts > lazy_router_css_edits > filter:0~31027e",
+			"reason": "build time, once per router module: picks the lazy router pages this module imports; proven in packages/compiler/test/router-css-lazy.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/router-css.ts > lazy_router_css_edits > find:0~a04831",
+			"reason": "build time, once per dynamic import of a router module: matches the import's literal specifier to a lazy page; proven in packages/compiler/test/router-css-lazy.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/router-css.ts > router_css_files > map:0~202423",
+			"reason": "build time, once per build: names each lazy page's file for the router CSS list; proven in packages/compiler/test/router-css-lazy.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/router-css.ts > router_css_roots > sort:0~892a2e",
+			"reason": "build time, once per build: orders the lazy router pages by importer then specifier, so output is deterministic; runs only with two or more lazy pages (packages/compiler/test/router-css-lazy.test.ts)"
+		},
+		{
+			"id": "packages/compiler/src/scan-facts.ts > ScanFacts > fold:1~edf343 > map:0~634c3d",
+			"reason": "dev and build scan, once per file with lazy page imports: the module-lazy-specs query's entry; proven in packages/compiler/test/scan-facts.test.ts"
+		},
+		{
+			"id": "packages/core/src/router-css.ts > lazy_router_css",
+			"reason": "server, once per lazy router page load: wraps the page's import() promise; the import is a real module load, which a measuring window cannot clone; proven in packages/router/e2e/router-css.spec.ts"
+		},
+		{
+			"id": "packages/core/src/router-css.ts > lazy_router_css > then:0~7179ef",
+			"reason": "server, once per lazy router page load: registers the loaded page's CSS; runs on a loaded module, not replayable; proven in packages/router/e2e/router-css.spec.ts"
+		},
+		{
+			"id": "packages/core/src/router-css.ts > lazy_router_css > then:0~7179ef > register_router_css:1~9a872f",
+			"reason": "server, once per render of a lazily loaded router page: reads the page's CSS entries by key; proven in packages/router/e2e/router-css.spec.ts"
+		},
+		{
+			"id": "packages/core/src/router-css.ts > router_css_unkeyed",
+			"reason": "dev and rules builds only, once per check: reads the module-level key registry (hidden state by design: the registry is the page's one router CSS table); proven in packages/core/test/component-css-head-once.test.ts"
 		}
 	]
 }
