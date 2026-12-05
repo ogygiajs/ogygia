@@ -8,7 +8,8 @@
 <input class="d" />
 <input type="radio" name="s" value="s" />
 <input type="radio" name="s" value="m" />
-<select><option value="x">x</option><option value="y">y</option><option value="z">z</option></select>
+<select><option value="x">x</option><option value="y">y</option><option value="z">z</option></select
+>
 <input type="password" name="pw" />
 <div class="note" contenteditable="true">server</div>
 <p>{read()}</p>
