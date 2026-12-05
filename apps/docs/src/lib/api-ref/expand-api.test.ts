@@ -1,0 +1,154 @@
+import fs from 'node:fs';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { dedent } from '@ogygia/core/plugin/utils';
+import { content, preprocess } from '@ogygia/content/vite';
+import { code_of, hook } from '../vite-hooks.ts';
+import { docs_content } from '../code/docs-content.ts';
+import { expandApi } from './expand-api.ts';
+import { WrittenPages } from '../code/written.ts';
+import { api_key, DistStamp, extractModule, type ApiModule } from './extract.ts';
+import os from 'node:os';
+import path from 'node:path';
+import { BuildCache, __set_build_cache_root } from '@ogygia/compiler';
+import { renderModule } from './render.ts';
+
+const run = (code: string, id: string, watched: string[] = []) =>
+	hook(expandApi(new WrittenPages()), 'transform', watched)(code, id);
+
+const PAGE = dedent`
+	# Api
+
+	> MODULE: @ogygia/content
+`;
+
+const ID = '/app/src/content/docs/api/+doc.svx';
+
+test('a page imported as text (?raw, ?url, ?inline) is left as written: its directive is not expanded', async () => {
+	for (const q of ['?raw', '?url', '?inline']) assert.equal(await run(PAGE, `${ID}${q}`), null);
+});
+
+test('a page with no directive is left alone', async () => {
+	assert.equal(
+		await run(
+			dedent`
+				# Api
+
+				No reference here.
+			`,
+			ID
+		),
+		null
+	);
+});
+
+test('the d.ts files a reference reads are watched, so a build:lib in dev recompiles the page', async () => {
+	const watched: string[] = [];
+	await run(PAGE, ID, watched);
+	assert.ok(watched.length > 0);
+	assert.ok(watched.every((file) => file.endsWith('.d.ts')));
+});
+
+test('a build reads the d.ts stamps once for all its pages, and again after a d.ts changes', async (t) => {
+	const plugin = expandApi(new WrittenPages());
+	const transform = hook(plugin, 'transform');
+	const reads = t.mock.method(fs, 'readdirSync');
+	const page = () => transform(PAGE, ID);
+	await page();
+	const first = reads.mock.callCount();
+	assert.ok(first > 0);
+	await page();
+	await page();
+	assert.equal(reads.mock.callCount(), first);
+	await hook(plugin, 'watchChange')('/app/node_modules/@ogygia/content/dist/index.d.ts');
+	await page();
+	assert.equal(reads.mock.callCount(), first * 2);
+});
+
+test('a page whose frontmatter only a lenient parser reads (title: @ogygia/content) still expands', async () => {
+	const out = code_of(
+		await run(
+			dedent`
+				---
+				title: @ogygia/content
+				---
+
+				> MODULE: @ogygia/content
+			`,
+			ID
+		)
+	);
+	assert.ok(out !== null);
+	assert.match(out, /title: @ogygia\/content/);
+	assert.doesNotMatch(out, /> MODULE:/);
+});
+
+test('a brace the reference writes outside its code is a character, and inside its code stays a brace', async () => {
+	const out = code_of(await run(PAGE, ID));
+	assert.ok(out !== null);
+	assert.match(out, /&#123;[^\n]*&#125;/);
+	assert.match(out, /```[^`]*\{[^`]*```/);
+});
+
+const EXPORT_FILE = '/app/src/content/docs/api/+doc.svx';
+
+async function compiled_reference(mod: ApiModule): Promise<string> {
+	const [, ...vite] = content(docs_content);
+	let code = renderModule(mod);
+	for (const plugin of vite)
+		if (plugin.transform)
+			code = code_of(await hook(plugin, 'transform')(code, EXPORT_FILE)) ?? code;
+	const [group] = preprocess();
+	const out = await group?.markup?.({ content: code, filename: EXPORT_FILE });
+	assert.ok(out);
+	return out.code.slice(out.code.indexOf('</script>'));
+}
+
+test('a rendered export reads its JSDoc as CommonMark: one strong, real emphasis, indented code, straight quotes, its kind in a paragraph', async () => {
+	const html = await compiled_reference({
+		id: '@ogygia/example',
+		files: [],
+		exports: [
+			{
+				name: 'cached',
+				kind: 'function',
+				text: 'function cached(key: string): Hit;',
+				doc: dedent`
+					Reads **one** entry, *quickly*. It's a "hit" or not -- and so on...
+
+					    const hit = cached('a');
+				`,
+				params: [{ name: 'key', doc: "the entry's key, 'a' or 'b'" }],
+				examples: [],
+				returns: "('hit' | 'miss')",
+				members: []
+			}
+		]
+	});
+	assert.match(html, /<p><span class="api-kind api-kind--function">function<\/span><\/p>/);
+	assert.match(html, /<strong>Exports<\/strong>/);
+	assert.match(html, /<strong>Returns<\/strong>/);
+	assert.match(html, /Reads <strong>one<\/strong> entry, <em>quickly<\/em>\./);
+	assert.doesNotMatch(html, /<strong><strong>|<strong>\s*<strong>/);
+	assert.match(html, /It(?:'|&#39;)s a (?:"|&quot;)hit(?:"|&quot;) or not -- and so on\.\.\./);
+	assert.match(
+		html,
+		/the entry(?:'|&#39;)s key, (?:'|&#39;)a(?:'|&#39;) or (?:'|&#39;)b(?:'|&#39;)/
+	);
+	assert.match(html, /\((?:'|&#39;)hit(?:'|&#39;) \| (?:'|&#39;)miss(?:'|&#39;)\)/);
+	assert.match(html, /<pre[^>]*>[\s\S]*cached[\s\S]*<\/pre>/);
+	assert.doesNotMatch(html, /<p>const hit/);
+});
+
+test("a new process reads a module's reference from the build cache, with no TypeScript program", async (t) => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'docs-api-ref-'));
+	__set_build_cache_root(dir);
+	t.after(() => {
+		__set_build_cache_root(undefined);
+		fs.rmSync(dir, { recursive: true, force: true });
+	});
+	const stamp = new DistStamp();
+	const kept: ApiModule = { id: '@ogygia/machine', exports: [], files: ['/kept.d.ts'] };
+	new BuildCache<ApiModule>('api-ref').set(api_key('@ogygia/machine', stamp.read()), kept);
+	assert.deepEqual(await extractModule('@ogygia/machine', stamp), kept);
+});

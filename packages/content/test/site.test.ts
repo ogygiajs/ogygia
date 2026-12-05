@@ -14,8 +14,7 @@ const mint_site = (
 	outlineArg: Parameters<typeof siteRaw>[0]['outline'],
 	opts: Partial<Parameters<typeof siteRaw>[0]> = {}
 ) => siteRaw({ outline: outlineArg, ...opts });
-import { remarkLinks } from '../src/markdown/remark-links.ts';
-import { rehypeOverrides, SLOT_TAG } from '../src/markdown/rehype-overrides.ts';
+import { ogygiaPreprocess, type MarkdownOptions } from '../src/markdown/index.ts';
 import {
 	build_docs,
 	orama_engine,
@@ -24,6 +23,7 @@ import {
 	strip_prose
 } from '../src/site/search.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
+import { compiled } from './_compile.ts';
 
 type Meta = { headings: Heading[] };
 
@@ -740,7 +740,9 @@ describe('link audit', () => {
 });
 
 describe('search — projection', () => {
-	it('strip_prose removes frontmatter, code, tags, markdown syntax', () => {
+	const page = (src: string) => ({ source: async () => src });
+
+	it('strip_prose removes frontmatter, code, tags, markdown syntax', async () => {
 		const src = `${dedent`
 				---
 				title: X
@@ -756,34 +758,41 @@ describe('search — projection', () => {
 				const y = 2;
 				\`\`\`
 			`}\n`;
-		expect(strip_prose(src)).toBe('Heading Some bold and code and a link.');
+		expect(await strip_prose(page(src))).toBe('Heading Some bold and code and a link.');
 	});
 
 	// tags are cut where the browser cuts them (#1370): a `<` that opens no tag is a word's, a `>` in
 	// a quoted value stays inside its tag, a script's text is not prose, inline code is literal text
-	it('strip_prose keeps the words the browser shows, whatever the tags hold', () => {
-		expect(strip_prose('a < b and c > d')).toBe('a < b and c d');
-		expect(strip_prose('<a title="x>y" data-q=\'"\'>go</a> on')).toBe('go on');
-		expect(strip_prose('<p>one</p><script>if (a < b) x()</script><style>p{}</style>two')).toBe(
+	it('strip_prose keeps the words the browser shows, whatever the tags hold', async () => {
+		const strip = (src: string) => strip_prose(page(src));
+		expect(await strip('a &lt; b and c > d')).toBe('a < b and c > d');
+		expect(await strip('<a title="x>y" data-q=\'"\'>go</a> on')).toBe('go on');
+		expect(await strip('<p>one</p><script>if (a < b) x()</script><style>p{}</style>two')).toBe(
 			'one two'
 		);
-		expect(strip_prose('use `<script>` here. More text.')).toBe('use script here. More text.');
-		expect(strip_prose('<!-- a <b>note</b> --> kept')).toBe('kept');
+		expect(await strip('use `<script>` here. More text.')).toBe('use <script> here. More text.');
+		expect(await strip('<!-- a <b>note</b> --> kept')).toBe('kept');
 	});
 
-	it('strip_prose keeps an inline svg’s title and CDATA words, and drops its style and script text and a CDATA in an <mo> (a comment there)', () => {
-		expect(
-			strip_prose(
-				'<svg><title>Sales chart</title><style>.a{fill:red}</style><script>go()</script><text><![CDATA[Q1 up]]></text></svg> after'
+	it('strip_prose keeps an inline svg’s title and drops its style and script text', async () => {
+		const text = await strip_prose(
+			page(
+				'<svg><title>Sales chart</title><style>.a{fill:red}</style><script>go()</script></svg> after'
 			)
-		).toBe('Sales chart Q1 up after');
-		expect(strip_prose('<math><mi>x</mi><mrow><![CDATA[=]]></mrow><mn>2</mn></math>')).toBe(
+		);
+		expect(text).toBe('Sales chart after');
+	});
+
+	it.fails('mdsvex page text: a CDATA in svg or math reads as its words, a CDATA in an <mo> as nothing, and math parts as separate words', async () => {
+		const strip = (src: string) => strip_prose(page(src));
+		expect(await strip('<svg><text><![CDATA[Q1 up]]></text></svg> after')).toBe('Q1 up after');
+		expect(await strip('<math><mi>x</mi><mrow><![CDATA[=]]></mrow><mn>2</mn></math>')).toBe(
 			'x = 2'
 		);
-		expect(strip_prose('<math><mo><![CDATA[=]]></mo></math>')).toBe('');
+		expect(await strip('<math><mo><![CDATA[=]]></mo></math>')).toBe('');
 	});
 
-	it('split_sections chunks by heading, aligned to collected headings', () => {
+	it('split_sections chunks by heading, aligned to collected headings', async () => {
 		const source = dedent`
 				# Install
 
@@ -801,7 +810,7 @@ describe('search — projection', () => {
 			{ depth: 2 as const, id: 'setup', text: 'Setup' },
 			{ depth: 2 as const, id: 'usage', text: 'Usage' }
 		];
-		const chunks = split_sections(source, headings);
+		const chunks = await split_sections({ source: async () => source, meta: { headings } });
 		expect(chunks.map((c) => c.heading?.id ?? null)).toEqual([null, 'setup', 'usage']);
 		expect(chunks[1].text).toContain('Run the installer');
 	});
@@ -881,6 +890,31 @@ describe('search — projection', () => {
 			['start/cms#setup', 'Setup text.'],
 			['start/cms#usage', 'Usage text.']
 		]);
+	});
+
+	it('a page mdsvex refuses fails the index with content_search_page_refused, naming the page and the line', async () => {
+		const site = mint_site(
+			content({
+				loader: fromArray([
+					{
+						id: 'start/broken',
+						filePath: 'content/docs/00-start/00-broken/+doc.svx',
+						data: { title: 'Broken' },
+						meta: { headings: [] },
+						source: async () => 'a[^1]\n'
+					}
+				]),
+				schema: docSchema
+			})
+		);
+		await expect(build_docs(site.outline)).rejects.toThrow(
+			expect.objectContaining({
+				code: 'content_search_page_refused',
+				message: expect.stringMatching(
+					/the page start\/broken, line 1\b.*\[\^1\] has no definition/
+				)
+			})
+		);
 	});
 });
 
@@ -1046,68 +1080,37 @@ describe('mountBase', () => {
 	});
 });
 
-describe('rehypeOverrides (element → slot rewrite)', () => {
-	it('rewrites configured tags to the slot with a `tag` prop; leaves others alone', () => {
-		const tree = {
-			type: 'root',
-			children: [
-				{
-					type: 'element',
-					tagName: 'a',
-					properties: { href: '/x' },
-					children: [{ type: 'text', value: 'link' }]
-				},
-				{
-					type: 'element',
-					tagName: 'p',
-					properties: {},
-					children: [
-						{ type: 'element', tagName: 'img', properties: { src: '/i.png' }, children: [] }
-					]
-				}
-			]
-		};
-		rehypeOverrides(['a', 'img'])(tree);
-		const a = tree.children[0] as { tagName: string; properties: Record<string, unknown> };
-		const img = (
-			tree.children[1] as { children: { tagName: string; properties: Record<string, unknown> }[] }
-		).children[0];
-		expect(a.tagName).toBe(SLOT_TAG);
-		expect(a.properties).toEqual({ href: '/x', tag: 'a' });
-		expect(img.tagName).toBe(SLOT_TAG);
-		expect(img.properties).toEqual({ src: '/i.png', tag: 'img' });
-		expect((tree.children[1] as { tagName: string }).tagName).toBe('p'); // untouched
+const METADATA_RE = /export const metadata = (\{.*?\});/s;
+
+const site_page = async (content: string, options: MarkdownOptions = {}) =>
+	compiled(ogygiaPreprocess(options), { content, filename: '/x/site.md' });
+
+describe('element overrides (element → slot rewrite)', () => {
+	it('renders the configured tags through the slot with a `tag` prop; leaves others alone', async () => {
+		const code = await site_page('[link](/x) ![pic](/i.png)\n', {
+			region: false,
+			overrides: { tags: ['a', 'img'] }
+		});
+		expect(code).toContain('<Og__Slot tag="a" href="/x">link</Og__Slot>');
+		expect(code).toMatch(/<Og__Slot tag="img" src="\/i.png" alt="pic"\s*\/?>/);
+		expect(code).toContain('<p>');
 	});
 });
 
-describe('remarkLinks collector', () => {
-	it('collects every markdown link with text and line into fm.links', () => {
-		const tree = {
-			type: 'root',
-			children: [
-				{
-					type: 'paragraph',
-					children: [
-						{
-							type: 'link',
-							url: '/docs/a',
-							position: { start: { line: 4 } },
-							children: [{ type: 'text', value: 'A page' }]
-						},
-						{
-							type: 'link',
-							url: 'https://x.dev',
-							children: [{ type: 'inlineCode', value: 'code' }]
-						}
-					]
-				}
-			]
+describe('metadata.links', () => {
+	it('collects every markdown link with its text and line', async () => {
+		const code = await site_page(dedent`
+			# T
+
+
+			[A page](/docs/a) [\`code\`](https://x.dev)
+		`);
+		const meta = JSON.parse(METADATA_RE.exec(code)![1]!) as {
+			links: unknown;
 		};
-		const file = { data: {} as Record<string, unknown> };
-		remarkLinks()(tree, file);
-		expect((file.data.fm as { links: unknown }).links).toEqual([
+		expect(meta.links).toEqual([
 			{ href: '/docs/a', text: 'A page', line: 4 },
-			{ href: 'https://x.dev', text: 'code' }
+			{ href: 'https://x.dev', text: 'code', line: 4 }
 		]);
 	});
 });

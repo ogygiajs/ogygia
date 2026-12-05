@@ -6,6 +6,7 @@ import { normalize_import_keys } from '../src/region/transform.ts';
 import { memory_fs } from '../src/fs.ts';
 import { partial_ctx_init } from './_compile-ctx.ts';
 import { dedent } from '@ogygia/core/contract';
+import { markdown_format } from './_markdown-format.ts';
 
 const ROOT = '/tm-app';
 const CSR_FALSE = `export const csr = false;\n`;
@@ -158,6 +159,39 @@ describe('transform_module: which modules the region transform reads', () => {
 		await run(`<p>x</p>\n`, `${ROOT}/src/lib/P.svelte?v=1`, true);
 		await run(`<p>y</p>\n`, `${ROOT}/src/lib/Q.svelte`, false);
 		expect(compiler.ssr_transformed_hosts()).toEqual([`${ROOT}/src/lib/P.svelte`]);
+	});
+});
+
+describe('transform_module: a query that makes a module text', () => {
+	const PAGE = dedent`
+		# Code
+
+		\`\`\`svelte
+		<pre>{import.meta.og.code('x')}</pre>
+		\`\`\`
+
+		<p>{1}</p>
+	`;
+	const markdown = { markdown: [markdown_format('.svx')] };
+	const code_macro = { macros: [{ name: 'code', handler: (code: string) => code }] };
+
+	test("a markdown page's ?raw self-import, a macro call in a fence among its text, builds as the string it is", async () => {
+		const { run } = make({}, { ...markdown, ...code_macro });
+		const raw = `export default ${JSON.stringify(PAGE)}`;
+		for (const q of ['?raw', '?url', '?inline', '?worker', '?sharedworker'])
+			expect(await run(raw, `${ROOT}/src/content/+doc.svx${q}`, true)).toBeNull();
+	});
+
+	test('the page itself is still read as markdown: a call in its prose fails the build', async () => {
+		const { run } = make({}, { ...markdown, ...code_macro });
+		const page = dedent`
+			${PAGE}
+
+			<img src={import.meta.og.code('y')} alt="" />
+		`;
+		await expect(run(page, `${ROOT}/src/content/+doc.svx`, true)).rejects.toMatchObject({
+			code: 'macro_in_markup'
+		});
 	});
 });
 

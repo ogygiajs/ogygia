@@ -1882,6 +1882,7 @@ describe('the build legs', () => {
 			build: (b) =>
 				void b.markup({
 					extensions: ['.svx'],
+					text: () => [],
 					scan: ({ readFile }) => void read.push(readFile(path.join(root, 'src/nope.svx')))
 				})
 		});
@@ -1895,7 +1896,8 @@ describe('the build legs', () => {
 		let scans = 0;
 		const plugin = definePlugin({
 			name: 'x-tool',
-			build: (b) => void b.markup({ extensions: ['.svx'], scan: () => void scans++ })
+			build: (b) =>
+				void b.markup({ extensions: ['.svx'], text: () => [], scan: () => void scans++ })
 		});
 		await begin((await setup('build', { plugins: [plugin] })).p, 'ssr', 'client');
 		expect(scans).toBe(1);
@@ -2113,7 +2115,11 @@ describe('the build legs', () => {
 			definePlugin({
 				name: 'x-tool',
 				build: (b) =>
-					void b.markup({ extensions: ['.svx'], modules: [[doc, readFileSync(doc, 'utf8')]] })
+					void b.markup({
+						extensions: ['.svx'],
+						text: () => [],
+						modules: [[doc, readFileSync(doc, 'utf8')]]
+					})
 			})
 		];
 		write('svelte.config.mjs', 'export default { kit: { inlineStyleThreshold: 1000 } };\n');
@@ -2177,7 +2183,11 @@ describe('the build legs', () => {
 			definePlugin({
 				name: 'x-tool',
 				build: (b) =>
-					void b.markup({ extensions: ['.svx'], modules: [[doc, readFileSync(doc, 'utf8')]] })
+					void b.markup({
+						extensions: ['.svx'],
+						text: () => [],
+						modules: [[doc, readFileSync(doc, 'utf8')]]
+					})
 			})
 		];
 		const { p } = await setup('build', { plugins });
@@ -2249,6 +2259,7 @@ describe('the build legs', () => {
 			build: (b) =>
 				void b.markup({
 					extensions: ['.svx'],
+					text: () => [],
 					modules: [
 						[bad, broken],
 						[doc, source]
@@ -2274,7 +2285,8 @@ describe('the build legs', () => {
 		const doc = write('src/routes/doc.svx', source);
 		const plugin = definePlugin({
 			name: 'x-tool',
-			build: (b) => void b.markup({ extensions: ['.svx'], modules: [[doc, source]] })
+			build: (b) =>
+				void b.markup({ extensions: ['.svx'], text: () => [], modules: [[doc, source]] })
 		});
 		const svelte_config = {
 			name: 'vite-plugin-svelte:config',
@@ -2347,7 +2359,8 @@ describe('the build legs', () => {
 		);
 		const plugin = definePlugin({
 			name: 'x-tool',
-			build: (b) => void b.markup({ extensions: ['.svx'], modules: [[doc, source]] })
+			build: (b) =>
+				void b.markup({ extensions: ['.svx'], text: () => [], modules: [[doc, source]] })
 		});
 		const { p } = await setup('build', { plugins: [plugin] });
 		const client = hook_this('client');

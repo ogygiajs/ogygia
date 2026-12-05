@@ -1,5 +1,4 @@
 import { next_any_tag, tag_name, type FoundTag } from '@ogygia/core/contract';
-import { parse, postprocess, preprocess, type Options } from 'micromark';
 import { OgygiaError } from '../messages.ts';
 
 const WS_RE = /\s/;
@@ -293,28 +292,39 @@ export function og_js_regions(
 
 const LINE_LEAD_RE = /^ {0,3}$/;
 
+/** The ranges of a markdown page's source its preprocessor reads as text, never as Svelte: its
+ *  frontmatter, fenced code and code spans, as `[start, end)` offsets. `file` is the page's id, for
+ *  the error a page its preprocessor refuses fails with. */
+export type TextRanges = (src: string, file: string) => ReadonlyArray<readonly [number, number]>;
+
+/** A markdown format: its file extensions, and where its preprocessor reads text. */
+export type MarkdownFormat = { readonly extensions: readonly string[]; readonly text: TextRanges };
+
 /**
  * The `<script>` blocks of a markdown page (`.svx`, `.md`): the ones its preprocessor keeps as
- * script, so a block that starts a line outside code. A fence's text and a code span are text,
- * blanked before the walk so a `<script>` written there is never a block. Offsets are the source's.
- * test/macros-need-plugin.test.ts, test/markdown-code.test.ts.
+ * script, so a block that starts a line outside code. What `text` reads as text is blanked before
+ * the walk, so a `<script>` written in a fence is never a block. Offsets are the source's.
  */
-export function markdown_scripts(src: string): JsRegion[] {
-	return new MarkdownPage(src).scripts();
+export function markdown_scripts(src: string, text: TextRanges, file: string): JsRegion[] {
+	return new MarkdownPage(src, text, file).scripts();
 }
 
 /** One markdown page's text, parsed at most once: its {@link markdown_scripts} and its
  *  {@link markdown_expressions} read the same parse. */
 export class MarkdownPage {
 	readonly src: string;
+	readonly #text: TextRanges;
+	readonly #file: string;
 	#prose: string | null = null;
 
-	constructor(src: string) {
+	constructor(src: string, text: TextRanges, file: string) {
 		this.src = src;
+		this.#text = text;
+		this.#file = file;
 	}
 
 	#read(): string {
-		return (this.#prose ??= markdown_prose(this.src));
+		return (this.#prose ??= markdown_prose(this.src, this.#text(this.src, this.#file)));
 	}
 
 	/** The page's `<script>` blocks, as {@link markdown_scripts}. */
@@ -337,10 +347,10 @@ const COMMENT_RE = /<!--[\s\S]*?(?:-->|$)/g;
  * The template expressions of a markdown page (`.svx`, `.md`): each `{…}` of its prose (in text or
  * in an attribute), which its preprocessor hands Svelte as code. Fenced code, code spans, HTML
  * comments and the page's `<script>` / `<style>` blocks are not prose; a `\{` is text. Offsets are
- * the source's. test/macros-need-plugin.test.ts.
+ * the source's.
  */
-export function markdown_expressions(src: string): JsRegion[] {
-	return new MarkdownPage(src).expressions();
+export function markdown_expressions(src: string, text: TextRanges, file: string): JsRegion[] {
+	return new MarkdownPage(src, text, file).expressions();
 }
 
 function prose_expressions(src: string, read: string): JsRegion[] {
@@ -377,32 +387,10 @@ function expression_end(text: string, open: number): number {
 	return -1;
 }
 
-const NO_INDENTED_CODE: Options = { extensions: [{ disable: { null: ['codeIndented'] } }] };
-const FRONTMATTER_OPEN_RE = /^﻿?(?:[ \t]*(?:\r\n|\r|\n))*---(?:\r\n|\r|\n)/;
-const FRONTMATTER_CLOSE_RE = /(?<=[\r\n])---/g;
-
-function frontmatter_end(src: string): number {
-	const open = FRONTMATTER_OPEN_RE.exec(src);
-	if (open === null) return 0;
-	FRONTMATTER_CLOSE_RE.lastIndex = open[0].length - 1;
-	const close = FRONTMATTER_CLOSE_RE.exec(src);
-	return close === null ? 0 : close.index + 3;
-}
-
-function markdown_prose(page: string): string {
-	const front = frontmatter_end(page);
-	const src = front === 0 ? page : blank(page.slice(0, front)) + page.slice(front);
-	const events = postprocess(
-		parse(NO_INDENTED_CODE)
-			.document()
-			.write(preprocess()(src, undefined, true))
-	);
+function markdown_prose(src: string, text: ReadonlyArray<readonly [number, number]>): string {
 	let out = '';
 	let at = 0;
-	for (const [kind, token] of events) {
-		if (kind !== 'enter' || (token.type !== 'codeFlowValue' && token.type !== 'codeText')) continue;
-		const start = token.start.offset;
-		const end = token.end.offset;
+	for (const [start, end] of [...text].sort((a, b) => a[0] - b[0])) {
 		if (start < at) continue;
 		out += src.slice(at, start) + blank(src.slice(start, end));
 		at = end;

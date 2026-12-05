@@ -7,7 +7,7 @@ related:
   - data-state/boundary
 ---
 
-An island's props are serialized into the page, and a snippet is a function, which can't be serialized. Yet `<Tabs>{@render children()}</Tabs>`, a `{#snippet header()}` passed to an island, and a wrapper that forwards its children into an island all work. ogygia sends every snippet given to an island across as a **region**, the same idea behind every marked component.
+An island's props are serialized into the page, and a snippet is a function, which can't be serialized. Yet `<Tabs>{@render children()}</Tabs>`, a `{#snippet header()}` passed to an island, and a wrapper that forwards its children into an island all work. ogygia sends every snippet given to an island across as a *region*, the same idea behind every marked component.
 
 You don't call anything for this. Write children and snippets the way you always do:
 
@@ -33,12 +33,12 @@ You don't call anything for this. Write children and snippets the way you always
 
 ogygia picks one of two ways, based on how you wrote the content, not on what it renders:
 
-- **Static.** Children written straight between the island's tags, without a `{#snippet}` around them, render **once on the server**. The island adopts that HTML in place, so nothing reruns and nothing ships. This suits prose, a code block or markup with no behavior.
-- **Live.** Every named `{#snippet}` you write between an island's tags compiles to its own entry and **hydrates inside the island**, whatever its body renders. It renders on the server like everything else, then becomes interactive where it lands. Snippet parameters work, and each call's arguments travel with it. A named snippet with no parameters, passed to a plain component, is compiled the same way, so it stays live when a wrapper forwards it into an island.
+- *Static.* Children written straight between the island's tags, without a `{#snippet}` around them, render *once on the server*. The island adopts that HTML in place, so nothing reruns and nothing ships. This suits prose, a code block or markup with no behavior.
+- *Live.* Every named `{#snippet}` you write between an island's tags compiles to its own entry and *hydrates inside the island*, whatever its body renders. It renders on the server like everything else, then becomes interactive where it lands. Snippet parameters work, and each call's arguments travel with it. A named snippet with no parameters, passed to a plain component, is compiled the same way, so it stays live when a wrapper forwards it into an island.
 
 A named snippet that can't be compiled on its own freezes to static HTML instead. That happens when it reads a variable from an enclosing `{#each}`, `{#await}` or `{@const}` that isn't one of its own parameters, or a host variable that the host changes. Snippets in files under `node_modules` are never compiled to entries.
 
-Islands nested inside **static** content keep working, in plain children and in a snippet that froze. They render as full islands and wake on their own, even though the content around them is frozen.
+Islands nested inside *static* content keep working, in plain children and in a snippet that froze. They render as full islands and wake on their own, even though the content around them is frozen.
 
 A live snippet is part of the island that renders it:
 
@@ -83,9 +83,9 @@ A plain component (not an island) can forward its children into an island. The c
 
 A snippet crossing into an island is rendered from the values it reads, captured when the page renders. Like any prop, that's a copy: changing the host's variable later doesn't change the island.
 
-- **A `$store` read** inside a crossing snippet is captured as the store's value at render time. The build rewrites it and warns with the file and line ([`snippet_store_snapshot`](/e/snippet_store_snapshot)). To silence it, read the store into a plain variable outside the snippet. For a value that stays live across islands, use a [wired class](/docs/data-state/state-context#sharing-state).
-- **`$$props` and `$$restProps`** belong to the host and can't be captured, so reading them in a crossing snippet fails the build ([`snippet_reads_dollar_props`](/e/snippet_reads_dollar_props)). Read what you need into a plain variable first.
-- **A plain function** (an event handler) passed as a prop never crosses. Only snippets do. Don't pass one: the server can mistake it for a snippet and freeze it, rather than stop with [`function_prop_cannot_cross`](/e/function_prop_cannot_cross).
+- *A `$store` read* inside a crossing snippet is captured as the store's value at render time. The build rewrites it and warns with the file and line ([`snippet_store_snapshot`](/e/snippet_store_snapshot)). To silence it, read the store into a plain variable outside the snippet. For a value that stays live across islands, use a [wired class](/docs/data-state/state-context#sharing-state).
+- *`$$props` and `$$restProps`* belong to the host and can't be captured, so reading them in a crossing snippet fails the build ([`snippet_reads_dollar_props`](/e/snippet_reads_dollar_props)). Read what you need into a plain variable first.
+- *A plain function* (an event handler) passed as a prop never crosses. Only snippets do. Don't pass one: the server can mistake it for a snippet and freeze it, rather than stop with [`function_prop_cannot_cross`](/e/function_prop_cannot_cross).
 
 ```svelte title=src/routes/+page.svelte
 <script>

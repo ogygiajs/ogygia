@@ -70,7 +70,7 @@ The only rung that touches the framework. Everything after is a consumer.
 - **fs audit (the real work):** `kit.ts`, driver prescan, `fouc-css.ts`, `macros/bake.ts`,
   `content/regions.ts` import `node:fs` directly → route through one virtual-FS module (in-memory
   map) aliased at build; `path` → path-browserify.
-- Content pipeline (markdown/shiki/mdsvex) OUT of the first build (heavy; later layer, not a cut —
+- Content pipeline (markdown/mdsvex and its twinkleplop highlighter) OUT of the first build (heavy; later layer, not a cut —
   both are browser-capable). Verify it tree-shakes; if not, split the entry.
 - `.ts` files: ts-blank-space or sucrase (tiny). Svelte 5 handles `lang="ts"` natively.
 - `routeCsr` from our own `read_csr` over the typed `+page.ts`/`+layout.ts` (regex, browser-fine).

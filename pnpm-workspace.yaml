@@ -86,11 +86,14 @@ catalog:
   esm-env: ^1.2.2
   valibot: ^1.4.2
   # content
-  mdsvex: ^0.12.8
-  shiki: ^4.4.1
-  mdast-util-from-markdown: ^2.0.2
-  # compiler: a markdown page's code regions (fences, code spans), read by a CommonMark parser
-  micromark: ^4.0.2
+  # content reads mdsvex's highlight internals (HighlightConfig.block/inline, HighlightContext,
+  # marked @internal), so a minor release may change them: patch releases only
+  mdsvex: ~1.2.0
+  # twoslash hovers through mdsvex's highlighter, optional peers of content
+  '@twinkleplop/twoslash': ^0.3.1
+  '@twinkleplop/twoslash-svelte': ^0.3.1
+  # svelte-dev reads its upstream CommonMark pages, and docs its API reference's JSDoc, as mdsvex's dialect through this
+  '@mdsvex/migrate': ^0.2.1
   # ui
   bits-ui: ^2.18.1
   # image (@ogygia/image): the encoder
@@ -119,7 +122,8 @@ catalogs:
     satori: '>=0.33.0 <1'
     satori-html: ^0.3.0
     '@resvg/resvg-js': ^2.6.0
-    shiki: ^3.0.0 || ^4.0.0
+    '@twinkleplop/twoslash': ^0.3.1
+    '@twinkleplop/twoslash-svelte': ^0.3.1
     svelte: ^5.56.8
     vite: ^8.2.4
   # TypeScript 7 (the native compiler): the root's, and `@typescript/native` beside TypeScript 6 in

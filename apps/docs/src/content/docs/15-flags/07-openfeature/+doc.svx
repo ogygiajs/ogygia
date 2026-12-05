@@ -37,10 +37,10 @@ The defaults matter. A flag the vendor doesn't know answers with the default, so
 
 A flag whose evaluation throws falls back to its native rule, and the server says [`flags_source_failed`](/e/flags_source_failed); the other flags keep their answers. All the evaluations share the 1-second [deadline](/docs/flags/sources#deadline) every source has. An OpenFeature SDK's own hooks and event handlers work as usual, since ogygia calls your client.
 
-| Option    | Default                                                       | What it does                                                                                                                     |
-| --------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `context` | `c.visitor`'s keys, with `sub` (else `vid`) as `targetingKey` | Builds the evaluation context from the request ([Evaluation context](#evaluation-context)).                                      |
-| `values`  | `false`                                                       | Also asks `getObjectValue(name, undefined, context)` for each flag, one more call per flag, and hands the result to `.value(c)`. |
+| Option | Default | What it does |
+| --- | --- | --- |
+| `context` | `c.visitor`'s keys, with `sub` (else `vid`) as `targetingKey` | Builds the evaluation context from the request ([Evaluation context](#evaluation-context)). |
+| `values` | `false` | Also asks `getObjectValue(name, undefined, context)` for each flag, one more call per flag, and hands the result to `.value(c)`. |
 
 ```ts title=src/hooks.server.ts
 import { OpenFeature } from '@openfeature/server-sdk';
@@ -58,13 +58,13 @@ decide({
 
 `ofrep(options)` sends one bulk `POST` per request to `<url>/ofrep/v1/evaluate/flags/bulk`, with `{ context }` as its body, and reads the `flags` in the answer. Any OFREP service works: a self-hosted flag daemon, an OpenFeature operator's sidecar, or a vendor's OFREP endpoint.
 
-| Option    | Default                                                       | What it does                                                                                                                 |
-| --------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `url`     | required                                                      | The service's base URL. A trailing `/` is dropped.                                                                           |
-| `headers` | none                                                          | Headers sent with every evaluation, such as an auth token or a tenant.                                                       |
-| `context` | `c.visitor`'s keys, with `sub` (else `vid`) as `targetingKey` | Builds the evaluation context ([Evaluation context](#evaluation-context)).                                                   |
-| `fetch`   | the global `fetch`                                            | The fetch to use.                                                                                                            |
-| `timeout` | `800`                                                         | Milliseconds before the evaluation is aborted. Above 1,000, the source [deadline](/docs/flags/sources#deadline) comes first. |
+| Option | Default | What it does |
+| --- | --- | --- |
+| `url` | required | The service's base URL. A trailing `/` is dropped. |
+| `headers` | none | Headers sent with every evaluation, such as an auth token or a tenant. |
+| `context` | `c.visitor`'s keys, with `sub` (else `vid`) as `targetingKey` | Builds the evaluation context ([Evaluation context](#evaluation-context)). |
+| `fetch` | the global `fetch` | The fetch to use. |
+| `timeout` | `800` | Milliseconds before the evaluation is aborted. Above 1,000, the source [deadline](/docs/flags/sources#deadline) comes first. |
 
 For each flag in the answer:
 

@@ -1,6 +1,6 @@
 ---
 title: Markdown & MDX
-summary: Frontmatter, headings, Shiki highlighting, component overrides, and smart links.
+summary: Frontmatter, headings, code highlighting, component overrides, and smart links.
 related:
   - concepts/content-collections
   - guides/tabs-and-code
@@ -9,6 +9,7 @@ related:
 ogygia reads `.svx` files: Markdown with Svelte mixed in. You get the whole of CommonMark plus the ability to import and render components right in the prose. This page covers everything the Markdown pipeline gives you.
 
 ::: code-group
+
 ```bash [npm]
 npm create ogygia@latest
 ```
@@ -16,6 +17,7 @@ npm create ogygia@latest
 ```bash [pnpm]
 pnpm create ogygia
 ```
+
 :::
 
 ## Frontmatter
@@ -32,7 +34,7 @@ draft: false
 ---
 ```
 
-The body begins right after the closing `---`. **Do not** write an `# H1` in the body — the title comes from frontmatter, and a stray H1 would double it up.
+The body begins right after the closing `---`. *Do not* write an `# H1` in the body — the title comes from frontmatter, and a stray H1 would double it up.
 
 ## Headings
 
@@ -50,7 +52,7 @@ Each heading gets a slug and an anchor automatically, so `## Wake strategies` be
 
 ## Text formatting
 
-The usual Markdown emphasis all works: **bold**, _italic_, `inline code`, and combinations like _**both**_. Inline code is highlighted with the same theme as fenced blocks, so a token like `$state` reads consistently everywhere.
+The usual Markdown emphasis all works: *bold*, _italic_, `inline code`, and combinations like _*both*_. Inline code is highlighted with the same theme as fenced blocks, so a token like `$state` reads consistently everywhere.
 
 Lists come in both flavors. Unordered:
 
@@ -68,9 +70,9 @@ And ordered, for steps:
 > several lines to hold a longer aside without
 > breaking the flow of the surrounding prose.
 
-## Code highlighting with Shiki
+## Code highlighting
 
-Fenced code blocks are highlighted at build time with [Shiki](https://shiki.style/), the same engine VS Code uses. That means the exact grammar your editor shows, rendered to static HTML — no client-side highlighter, no flash of unstyled code.
+Fenced code blocks are highlighted at build time with [twinkleplop](https://twinkleplop.pngwn.at), rendered to static HTML: no client-side highlighter, no flash of unstyled code. The colors come from CSS, so a theme is a stylesheet.
 
 Name the language after the opening fence:
 
@@ -153,12 +155,12 @@ Now every `[link](...)` renders through your `Link` component and every pipe tab
 
 Two kinds of links show up in docs, and ogygia handles both:
 
-- **External links** point elsewhere and open with the usual `https://` URL, like [the Svelte site](https://svelte.dev).
-- **Internal links** use a bare slug and resolve within the collection, like [content collections](../concepts/content-collections) or [theming](theming).
+- *External links* point elsewhere and open with the usual `https://` URL, like [the Svelte site](https://svelte.dev).
+- *Internal links* use a bare slug and resolve within the collection, like [content collections](../concepts/content-collections) or [theming](theming).
 
 Internal links are checked at build time. A slug that does not resolve to a real entry fails the build, so broken cross-references never make it to production.
 
-> **Why bare slugs?** They survive restructuring. Because the slug is the entry id and the id is stable across renumbering, a link written today keeps working after you reorder the sidebar tomorrow.
+> *Why bare slugs?* They survive restructuring. Because the slug is the entry id and the id is stable across renumbering, a link written today keeps working after you reorder the sidebar tomorrow.
 
 Continue to [tabs & code](tabs-and-code) for tabbed content and richer code presentation.
 
@@ -167,27 +169,37 @@ Continue to [tabs & code](tabs-and-code) for tabbed content and richer code pres
 VitePress-style `:::` containers are supported, so docs migrated from VitePress keep working. Each type gets its own colour, and `details` is collapsible.
 
 ::: tip
+
 This is a tip. Use it for a helpful aside that most readers will want.
+
 :::
 
 ::: info Good to know
+
 An info block with a custom title after the type.
+
 :::
 
 ::: warning
+
 Props passed into an island must be serializable — no functions or class instances.
+
 :::
 
 ::: danger Careful
+
 A danger block for the things that will bite. `csr = true` opts a whole route back into the client.
+
 :::
 
 ::: details Show the config
+
 ```ts
 export default defineConfig({
 	plugins: [ogygia(), content({ markdown: { containers: true } }), sveltekit()]
 });
 ```
+
 :::
 
 The same syntax you already write in VitePress — `::: tip`, `::: warning`, `::: danger`, `::: info`, `::: details` — renders here unchanged.

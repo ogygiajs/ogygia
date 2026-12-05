@@ -1,20 +1,8 @@
-/**
- * API-reference extraction — the data half of the docs' `> MODULE: ogygia/…` directive.
- *
- * Reads the PUBLIC surface of an ogygia entry point straight from the package's built, rolled-up
- * `dist/*.d.ts` (resolved through the export map's `types` condition), via the TypeScript compiler
- * API — so the reference regenerates from source on every build (`build:lib` always precedes the
- * docs build/dev in the root scripts) and documents exactly the types that ship. Node-only: runs
- * inside the remark expansion pass at compile time; TypeScript loads lazily.
- *
- * Freshness is watertight through two hooks the markdown pipeline exposes for generator plugins:
- * `cache_key` (an mtime hash of the whole d.ts set — a JSDoc edit re-keys every doc cache entry
- * that could have expanded it) and `dependencies` (the files each page actually read — Vite
- * recompiles the page in dev when they change).
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { createHash } from 'node:crypto';
+import { BuildCache } from '@ogygia/compiler';
 
 type TS = typeof import('typescript');
 let ts_mod: TS | null = null;
@@ -135,9 +123,21 @@ export type ApiModule = { id: string; exports: ApiExport[]; files: string[] };
 // One extraction per entry per process, invalidated by the d.ts mtime hash (dev edits d.ts via
 // build:lib; a changed hash re-extracts on the next page compile).
 const memo = new Map<string, { key: string; mod: ApiModule }>();
+const kept_modules = new BuildCache<ApiModule>('api-ref');
+const EXTRACTOR = createHash('sha256')
+	.update(fs.readFileSync(import.meta.filename))
+	.digest('hex');
 
-/** mtime+size hash over the documented packages' dist d.ts sets — the generator's whole input space. */
-export function distStamp(): string {
+/** Where `moduleId`'s reference is kept in the build cache, for the d.ts `stamp` and this
+ *  extractor's own code: a dev server started again reads it back with no TypeScript program. */
+export function api_key(moduleId: string, stamp: string): string {
+	return createHash('sha256')
+		.update(`${EXTRACTOR}\0${moduleId}\0${stamp}`)
+		.digest('hex')
+		.slice(0, 40);
+}
+
+function distStamp(): string {
 	let h = 2166136261;
 	const mix = (s: string) => {
 		for (let i = 0; i < s.length; i++) {
@@ -165,16 +165,18 @@ export function distStamp(): string {
 	return (h >>> 0).toString(36);
 }
 
-/** TTL-memoized stamp — doc_sig reads it once per document compile; keep the stat sweep off the hot path. */
-let stamp_at = 0;
-let stamp_val = '';
-export function distStampCached(): string {
-	const now = Date.now();
-	if (now - stamp_at > 1500) {
-		stamp_val = distStamp();
-		stamp_at = now;
+/** The d.ts stamp, read once until {@link DistStamp.forget}: its owner forgets it when a build
+ *  starts and when a d.ts changes. */
+export class DistStamp {
+	#value: string | null = null;
+
+	read(): string {
+		return (this.#value ??= distStamp());
 	}
-	return stamp_val;
+
+	forget(): void {
+		this.#value = null;
+	}
 }
 
 function stripDeclare(text: string): string {
@@ -192,15 +194,20 @@ function stripJsdoc(text: string): string {
 		.trim();
 }
 
-export async function extractModule(moduleId: string): Promise<ApiModule> {
+export async function extractModule(moduleId: string, stamp: DistStamp): Promise<ApiModule> {
 	const entry = dtsPathFor(moduleId);
 	if (!entry)
 		throw new Error(
 			`[api-ref] no types entry for '${moduleId}' in ${packageNameOf(moduleId)}'s export map.`
 		);
-	const key = distStamp();
+	const key = stamp.read();
 	const hit = memo.get(moduleId);
 	if (hit && hit.key === key) return hit.mod;
+	const kept = kept_modules.get(api_key(moduleId, key));
+	if (kept) {
+		memo.set(moduleId, { key, mod: kept });
+		return kept;
+	}
 
 	const ts = await loadTs();
 	const program = ts.createProgram([entry], {
@@ -323,5 +330,6 @@ export async function extractModule(moduleId: string): Promise<ApiModule> {
 
 	const mod: ApiModule = { id: moduleId, exports: out, files };
 	memo.set(moduleId, { key, mod });
+	kept_modules.set(api_key(moduleId, key), mod);
 	return mod;
 }

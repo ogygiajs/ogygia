@@ -463,6 +463,18 @@ paths is a server-side request forgery (cloud metadata, intranet hosts) or a mem
 
 ---
 
+## REGION-DATA — a region page's content crosses into Svelte as data
+
+**What:** A `.md` page of an app with `markdown.region` on, and every `md()` snippet, is read as data: its template is serialized into one JSON string (`try_region_emit` in `packages/content/src/markdown/region-emit.ts`) and the page's template is the one tag `{@html __ogygia_region.html}`. Every brace in that string is a character reference, so an author's `{x}` or `{@html …}` shows as written and runs nothing. The compile knows its reader before it renders (`TemplateReader` in `document.ts`): for a page read as data, the highlighter writes each code block's code as markup, and `as_html_tag` (one `{@html}` tag per block, so Svelte compiles a block as one node) is used only for a template Svelte reads. The emit opens no `{@html}` tag, so it never has to tell the highlighter's from an author's.
+
+**Why:** mdsvex 1.x reads `{…}` in a `.md` page as Svelte. An emit that opened every `{@html \`…\`}` in the template would run the one an author wrote, as markup the page never had (`Hi {@html \`<b>x</b>\`}` rendered as bold, not as text).
+
+**Do not:** Open, unwrap or match `{@html}` tags in a template read as data. Write a code block as an `{@html}` tag for a page the region emit will serialize.
+
+**Enforced by:** `packages/content/test/markdown.test.ts > an author's {@html} on a region page shows as text and runs nothing, while its code block still renders`, `packages/content/test/render-md.test.ts > an author's {@html} in md() shows as text and runs nothing, while its code block still renders`, `packages/content/test/region-emit.test.ts > JSON-escapes </script> in content so the module script cannot terminate early`
+
+---
+
 ## Related docs
 
 - Product vocabulary: [`DESIGN.md`](./DESIGN.md)

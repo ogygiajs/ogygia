@@ -31,9 +31,9 @@ The id is `sub` for a signed-in visitor, else `vid` for a logged-out one. A roll
 
 A few things follow:
 
-- **No id, no split.** A visitor with no id gets the control of every weighted flag and `off` from every rollout, even a rollout at 100. Targeting functions, overrides, a source and carried claims still apply, since they don't need the hash, except for a [layer](/docs/flags/experiments#layers) member: all visitors with no id share one lane, so only one member's targeting runs for them and the others answer their control ([#2310](https://github.com/ogygiajs/ogygia/issues/2310)).
-- **Signing in can move a visitor.** Their id changes from `vid` to `sub`, so their bucket is worked out afresh. If an experiment must hold across sign-in, key the visitor on one id throughout, such as a `vid` you keep after sign-in, or let a [source](/docs/flags/sources) that knows both decide.
-- **The hash is for spreading, not secrecy.** It's uniform and fast, not cryptographic, so don't use a bucket to protect anything.
+- *No id, no split.* A visitor with no id gets the control of every weighted flag and `off` from every rollout, even a rollout at 100. Targeting functions, overrides, a source and carried claims still apply, since they don't need the hash, except for a [layer](/docs/flags/experiments#layers) member: all visitors with no id share one lane, so only one member's targeting runs for them and the others answer their control ([#2310](https://github.com/ogygiajs/ogygia/issues/2310)).
+- *Signing in can move a visitor.* Their id changes from `vid` to `sub`, so their bucket is worked out afresh. If an experiment must hold across sign-in, key the visitor on one id throughout, such as a `vid` you keep after sign-in, or let a [source](/docs/flags/sources) that knows both decide.
+- *The hash is for spreading, not secrecy.* It's uniform and fast, not cryptographic, so don't use a bucket to protect anything.
 
 ## Where the id comes from
 

@@ -30,9 +30,10 @@ describe('a bare < in markdown prose', () => {
 		expect(code).toContain('<p>I &lt;3 this.</p>');
 	});
 
-	it('before a letter is left as written, since it can start a tag', async () => {
+	it('before a letter that starts no closed tag is text too', async () => {
 		const code = await page('a <b and c too.\n');
-		expect(code).toContain('<p>a <b and c too.</p>');
+		compiles(code);
+		expect(code).toContain('<p>a &lt;b and c too.</p>');
 	});
 
 	it('an inline component whose expression has a space stays a component', async () => {

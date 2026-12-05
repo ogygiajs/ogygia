@@ -7,7 +7,7 @@ related:
   - reference/constraints
 ---
 
-This page tells you where things are. Find the import path you have, or the one you need, and it points you at two pages: the **generated API page**, built from the package's own type declarations, with every signature and option; and the **guide**, which explains when and why to use it.
+This page tells you where things are. Find the import path you have, or the one you need, and it points you at two pages: the *generated API page*, built from the package's own type declarations, with every signature and option; and the *guide*, which explains when and why to use it.
 
 It also holds the reference that has no other home: the full list of `ogygia` exports, `script()` and `preference()`, the import attributes, the options of `ogygia()`, and the build helper plugins.
 
@@ -15,38 +15,38 @@ It also holds the reference that has no other home: the full list of `ogygia` ex
 
 The `ogygia` package's import paths. `ogygia` re-exports `@ogygia/core` and `@ogygia/compiler` (`ogygia/vite` is `@ogygia/compiler/vite`), so an app imports from `ogygia` only.
 
-| Import path                                                                          | What's in it                                                                               | API page                                                                                                                                                                                  | Guide                                          |
-| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| `ogygia`                                                                             | Components and functions you use in pages and islands. [The list](#ogygia).                | [ogygia](/docs/api/ogygia)                                                                                                                                                                | [Regions](/docs/regions/overview)              |
-| `ogygia/vite`                                                                        | `ogygia()`, the Vite plugin, and `definePlugin()`.                                         | [ogygia/vite](/docs/api/vite)                                                                                                                                                             | [Options below](#ogygiavite)                   |
-| `ogygia/server` (also `ogygia/hooks`)                                                | `handle()`, `document()` and the server `transport`.                                       | [ogygia/server](/docs/api/server)                                                                                                                                                         | [Install](/docs/start/install)                 |
-| `ogygia/app`                                                                         | `goto`, `invalidateAll` and the rest of `$app/navigation`, safe inside islands.            | [ogygia/app](/docs/api/app)                                                                                                                                                               | [SPA router](/docs/app/spa-router)             |
-| `ogygia/events`                                                                      | The event layer: `add_sink`, `snapshot`, `clear` and the event types.                      | [ogygia/events](/docs/api/events)                                                                                                                                                         | [The event stream](/docs/devtools/dock/events) |
-| `ogygia/types`                                                                       | Ambient types: the virtual modules and `import.meta.og.wire`, `$`, `source`.               | none                                                                                                                                                                                      | [Add the types](/docs/macros/overview#types)   |
-| `ogygia/plugin`, `/plugin/client`, `/plugin/utils`, `/plugin/css`, `/plugin/testing` | The plugin API, for writing a package like the ones below. Not stable for outside authors. | [plugin](/docs/core/api/plugin), [client](/docs/core/api/plugin-client), [utils](/docs/core/api/plugin-utils), [css](/docs/core/api/plugin-css), [testing](/docs/core/api/plugin-testing) | [Plugins](/docs/core/plugins)                  |
-| `ogygia/runtime`, `ogygia/internal/*`                                                | Used by code ogygia generates. Don't import them.                                          | [ogygia/runtime](/docs/api/runtime)                                                                                                                                                       | none                                           |
+| Import path | What's in it | API page | Guide |
+| --- | --- | --- | --- |
+| `ogygia` | Components and functions you use in pages and islands. [The list](#ogygia). | [ogygia](/docs/api/ogygia) | [Regions](/docs/regions/overview) |
+| `ogygia/vite` | `ogygia()`, the Vite plugin, and `definePlugin()`. | [ogygia/vite](/docs/api/vite) | [Options below](#ogygiavite) |
+| `ogygia/server` (also `ogygia/hooks`) | `handle()`, `document()` and the server `transport`. | [ogygia/server](/docs/api/server) | [Install](/docs/start/install) |
+| `ogygia/app` | `goto`, `invalidateAll` and the rest of `$app/navigation`, safe inside islands. | [ogygia/app](/docs/api/app) | [SPA router](/docs/app/spa-router) |
+| `ogygia/events` | The event layer: `add_sink`, `snapshot`, `clear` and the event types. | [ogygia/events](/docs/api/events) | [The event stream](/docs/devtools/dock/events) |
+| `ogygia/types` | Ambient types: the virtual modules and `import.meta.og.wire`, `$`, `source`. | none | [Add the types](/docs/macros/overview#types) |
+| `ogygia/plugin`, `/plugin/client`, `/plugin/utils`, `/plugin/css`, `/plugin/testing` | The plugin API, for writing a package like the ones below. Not stable for outside authors. | [plugin](/docs/core/api/plugin), [client](/docs/core/api/plugin-client), [utils](/docs/core/api/plugin-utils), [css](/docs/core/api/plugin-css), [testing](/docs/core/api/plugin-testing) | [Plugins](/docs/core/plugins) |
+| `ogygia/runtime`, `ogygia/internal/*` | Used by code ogygia generates. Don't import them. | [ogygia/runtime](/docs/api/runtime) | none |
 
 Each other package has its own import paths. Install the package, then import from it.
 
-| Import path                                                                                                                               | What's in it                                                                                                            | API page                                                                                                                                                                                                            | Guide                                                       |
-| ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `@ogygia/content`, `/server`, `/markdown`, `/vite`, `/docs-shell`, `/slot`, `/types`, CSS                                                 | `content()`, the loaders, `blocks()`, `site()`, `withRemotes()`, the markdown pipeline, the docs shell.                 | [content](/docs/content/api/content), [server](/docs/content/api/server), [markdown](/docs/content/api/markdown), [vite](/docs/content/api/vite)                                                                    | [Entry points & config](/docs/content/api/config)           |
-| `@ogygia/image`, `/vite`, `/Img.svelte`, `/types`                                                                                         | `Img`, `getImage`, `isImage`, `remoteImage`; the plugin `image()` with `sharp()`, `cloudflare()`, `vercel()`.           | [image](/docs/image/api/image), [vite](/docs/image/api/vite)                                                                                                                                                        | [Image](/docs/image/overview)                               |
-| `@ogygia/router`, `/api`, `/vite`                                                                                                         | `routes`, `page`, `layout`, `load`, `action`, the verbs, `when`, `redirect`, `error`, `fail`; the typed `api()` client. | [router](/docs/router/api/router), [api](/docs/router/api/client)                                                                                                                                                   | [Server router](/docs/router/overview)                      |
-| `@ogygia/postrender`, `/vite`                                                                                                             | `postrender` and its stores (`MemoryStore`, `ValkeyStore`, …) and CDN edges (`AkamaiEdge`, …).                          | [postrender](/docs/postrender/api/postrender)                                                                                                                                                                       | [Postrender](/docs/postrender/overview)                     |
-| `@ogygia/flags`, `/openfeature`, `/vite`                                                                                                  | `flag`, `decide`; `openfeature`, `ofrep`; `flags`.                                                                      | [flags](/docs/flags/api/flags), [openfeature](/docs/flags/api/openfeature), [vite](/docs/flags/api/vite)                                                                                                            | [Feature flags](/docs/flags/overview)                       |
-| `@ogygia/federation`, `/shared`, `/vite`                                                                                                  | `federate`, `mount`, `user`; `SharedState`.                                                                             | [federation](/docs/federation/api/federation), [shared](/docs/federation/api/shared), [vite](/docs/federation/api/vite)                                                                                             | [Federation](/docs/federation/overview)                     |
-| `@ogygia/devtools`, `/vite`, `/report`, `/profiler`, `/profiler/client`, `/profiler/storage`, `/profiler/storage/{sqlite,redis,postgres}` | The dock and profiler plugin, profiler reports, `span` and `instrument`, `mark`, report stores.                         | [devtools](/docs/devtools/api/devtools), [report](/docs/devtools/api/report), [profiler](/docs/devtools/api/profiler), [client](/docs/devtools/api/profiler-client), [storage](/docs/devtools/api/profiler-storage) | [Devtools](/docs/devtools/overview)                         |
-| `@ogygia/testing`, `/vite`                                                                                                                | `withOgygia`, `Ogygia`, the matchers, `compare`; `testing`.                                                             | [testing](/docs/testing/api/testing), [vite](/docs/testing/api/vite)                                                                                                                                                | [Testing](/docs/testing/overview)                           |
-| `@ogygia/rewrite`, `/vite`                                                                                                                | `rewrite()`, a Kit handle for your own pass over the HTML.                                                              | [rewrite](/docs/rewrite/api/rewrite), [vite](/docs/rewrite/api/vite)                                                                                                                                                | [Rewrite](/docs/rewrite/overview)                           |
-| `@ogygia/insights`                                                                                                                        | The analysis behind the dock, the profiler and `@ogygia/testing`, for your own tools.                                   | [insights](/docs/api/insights)                                                                                                                                                                                      | [Measure your own app](/docs/reference/performance#measure) |
-| `@ogygia/datashake/vite`                                                                                                                  | `datashake()`.                                                                                                          | [vite](/docs/datashake/api/vite)                                                                                                                                                                                    | [Datashake](/docs/datashake/overview)                       |
-| `@ogygia/bake`, `/types`                                                                                                                  | `bake()`, the plugin behind `import.meta.og.bake`.                                                                      | [bake](/docs/bake/api/bake)                                                                                                                                                                                         | [Bake](/docs/bake/overview)                                 |
-| `@ogygia/barrels`                                                                                                                         | `barrels()`.                                                                                                            | [barrels](/docs/barrels/api/barrels)                                                                                                                                                                                | [Barrels](/docs/barrels/overview)                           |
-| `@ogygia/jumpstart`                                                                                                                       | `jumpstart()`.                                                                                                          | [jumpstart](/docs/jumpstart/api/jumpstart)                                                                                                                                                                          | [Jumpstart](/docs/jumpstart/overview)                       |
-| `@ogygia/tsdown-plugin-svelte`                                                                                                            | `svelte()`, a tsdown plugin for component libraries. Nothing in an app imports it.                                      | [tsdown-plugin-svelte](/docs/tsdown-plugin-svelte/api/tsdown-plugin-svelte)                                                                                                                                         | [Overview](/docs/tsdown-plugin-svelte/overview)             |
-| `@ogygia/machine`, `/testing`                                                                                                             | The state machines ogygia's runtime is built on. An app doesn't import it.                                              | none                                                                                                                                                                                                                | [Packages](/docs/start/packages#the-tools)                  |
-| `@ogygia/core`, `@ogygia/compiler`                                                                                                        | What `ogygia` re-exports. Import from `ogygia` instead.                                                                 | none                                                                                                                                                                                                                | [Packages](/docs/start/packages#the-tools)                  |
+| Import path | What's in it | API page | Guide |
+| --- | --- | --- | --- |
+| `@ogygia/content`, `/server`, `/markdown`, `/vite`, `/docs-shell`, `/slot`, `/types`, CSS | `content()`, the loaders, `blocks()`, `site()`, `withRemotes()`, the markdown pipeline, the docs shell. | [content](/docs/content/api/content), [server](/docs/content/api/server), [markdown](/docs/content/api/markdown), [vite](/docs/content/api/vite) | [Entry points & config](/docs/content/api/config) |
+| `@ogygia/image`, `/vite`, `/Img.svelte`, `/types` | `Img`, `getImage`, `isImage`, `remoteImage`; the plugin `image()` with `sharp()`, `cloudflare()`, `vercel()`. | [image](/docs/image/api/image), [vite](/docs/image/api/vite) | [Image](/docs/image/overview) |
+| `@ogygia/router`, `/api`, `/vite` | `routes`, `page`, `layout`, `load`, `action`, the verbs, `when`, `redirect`, `error`, `fail`; the typed `api()` client. | [router](/docs/router/api/router), [api](/docs/router/api/client) | [Server router](/docs/router/overview) |
+| `@ogygia/postrender`, `/vite` | `postrender` and its stores (`MemoryStore`, `ValkeyStore`, …) and CDN edges (`AkamaiEdge`, …). | [postrender](/docs/postrender/api/postrender) | [Postrender](/docs/postrender/overview) |
+| `@ogygia/flags`, `/openfeature`, `/vite` | `flag`, `decide`; `openfeature`, `ofrep`; `flags`. | [flags](/docs/flags/api/flags), [openfeature](/docs/flags/api/openfeature), [vite](/docs/flags/api/vite) | [Feature flags](/docs/flags/overview) |
+| `@ogygia/federation`, `/shared`, `/vite` | `federate`, `mount`, `user`; `SharedState`. | [federation](/docs/federation/api/federation), [shared](/docs/federation/api/shared), [vite](/docs/federation/api/vite) | [Federation](/docs/federation/overview) |
+| `@ogygia/devtools`, `/vite`, `/report`, `/profiler`, `/profiler/client`, `/profiler/storage`, `/profiler/storage/{sqlite,redis,postgres}` | The dock and profiler plugin, profiler reports, `span` and `instrument`, `mark`, report stores. | [devtools](/docs/devtools/api/devtools), [report](/docs/devtools/api/report), [profiler](/docs/devtools/api/profiler), [client](/docs/devtools/api/profiler-client), [storage](/docs/devtools/api/profiler-storage) | [Devtools](/docs/devtools/overview) |
+| `@ogygia/testing`, `/vite` | `withOgygia`, `Ogygia`, the matchers, `compare`; `testing`. | [testing](/docs/testing/api/testing), [vite](/docs/testing/api/vite) | [Testing](/docs/testing/overview) |
+| `@ogygia/rewrite`, `/vite` | `rewrite()`, a Kit handle for your own pass over the HTML. | [rewrite](/docs/rewrite/api/rewrite), [vite](/docs/rewrite/api/vite) | [Rewrite](/docs/rewrite/overview) |
+| `@ogygia/insights` | The analysis behind the dock, the profiler and `@ogygia/testing`, for your own tools. | [insights](/docs/api/insights) | [Measure your own app](/docs/reference/performance#measure) |
+| `@ogygia/datashake/vite` | `datashake()`. | [vite](/docs/datashake/api/vite) | [Datashake](/docs/datashake/overview) |
+| `@ogygia/bake`, `/types` | `bake()`, the plugin behind `import.meta.og.bake`. | [bake](/docs/bake/api/bake) | [Bake](/docs/bake/overview) |
+| `@ogygia/barrels` | `barrels()`. | [barrels](/docs/barrels/api/barrels) | [Barrels](/docs/barrels/overview) |
+| `@ogygia/jumpstart` | `jumpstart()`. | [jumpstart](/docs/jumpstart/api/jumpstart) | [Jumpstart](/docs/jumpstart/overview) |
+| `@ogygia/tsdown-plugin-svelte` | `svelte()`, a tsdown plugin for component libraries. Nothing in an app imports it. | [tsdown-plugin-svelte](/docs/tsdown-plugin-svelte/api/tsdown-plugin-svelte) | [Overview](/docs/tsdown-plugin-svelte/overview) |
+| `@ogygia/machine`, `/testing` | The state machines ogygia's runtime is built on. An app doesn't import it. | none | [Packages](/docs/start/packages#the-tools) |
+| `@ogygia/core`, `@ogygia/compiler` | What `ogygia` re-exports. Import from `ogygia` instead. | none | [Packages](/docs/start/packages#the-tools) |
 
 Every package except `@ogygia/tsdown-plugin-svelte` releases at `ogygia`'s version. Keep them in step.
 
@@ -54,25 +54,25 @@ Every package except `@ogygia/tsdown-plugin-svelte` releases at `ogygia`'s versi
 
 You can import names one by one or as a namespace (`import * as ogygia from 'ogygia'`). Each name links to its entry on the generated page.
 
-| Export                                            | Kind      | What it is                                                                                                        | Guide                                                                     |
-| ------------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| [`region`](/docs/api/ogygia#region)               | function  | Makes a held region: `region(Component, props, options?)`. `region.snippet()` builds a snippet region by hand.    | [Held regions](/docs/regions/held-regions)                                |
-| [`Region`](/docs/api/ogygia#region-1)             | component | Renders a held region, or a promise of one: `<Region of={x} />`, with an optional `placeholder` snippet.          | [Held regions](/docs/regions/held-regions)                                |
-| [`isRegion`](/docs/api/ogygia#isregion)           | function  | Tells a held region from other values.                                                                            | [Held regions](/docs/regions/held-regions)                                |
-| [`preload`](/docs/api/ogygia#preload)             | function  | Fetches a held region's HTML now, before its schedule.                                                            | [Warm a region early](/docs/regions/held-regions#preload)                 |
-| `transport`                                       | value     | The codecs for Kit's `transport` hook in `src/hooks.ts`, so a region can cross from the server.                   | [Add the transport hook](/docs/start/install)                             |
-| [`requestEvent`](/docs/api/ogygia#requestevent)   | function  | Kit's `RequestEvent` inside any component during the server render; `null` in the browser.                        | [Read the visitor's request](/docs/regions/server-islands#request-event)  |
-| [`keepFallback`](/docs/api/ogygia#keepfallback)   | function  | Called in a server island: keep the page's fallback and send nothing.                                             | [Keep the fallback](/docs/regions/server-islands#keep-fallback)           |
-| [`hydratedBy`](/docs/api/ogygia#hydratedby)       | function  | Which schedule woke this island (for example `'interaction'`). Call it during setup.                              | [Know when an island is live](/docs/regions/client-islands#hydrated)      |
-| [`isOgygiaPage`](/docs/api/ogygia#isogygiapage)   | function  | `true` on a `csr = false` page, `false` on a page Kit hydrates. For shared code that branches on it.              | [Share a component with Kit pages](/docs/data-state/page-data#kit-pages)  |
-| [`createContext`](/docs/api/ogygia#createcontext) | function  | Svelte's `[get, set, has]`, keyed by `Symbol.for(name)` so values reach islands: `createContext<T>('name')`.      | [Define a typed context](/docs/data-state/state-context#create-context)   |
-| [`setContext`](/docs/api/ogygia#setcontext)       | function  | Svelte's `setContext` that also reaches every island on the page. `{ islands: false }` keeps a key on the server. | [Swap the import](/docs/data-state/state-context#drop-in)                 |
-| [`getContext`](/docs/api/ogygia#getcontext)       | function  | Svelte's own `getContext`, re-exported so one import covers both.                                                 | [Read it](/docs/data-state/state-context#get-context)                     |
-| [`Provide`](/docs/api/ogygia#provide)             | component | Gives context to the islands inside it: `<Provide values={{ theme: 'dark' }}>`.                                   | [Provide to one part of the page](/docs/data-state/state-context#provide) |
-| [`og_derived`](/docs/api/ogygia#og-derived)       | function  | A derived store that crosses into islands live, with its formula marked by `import.meta.og.$`.                    | [Derived stores](/docs/data-state/boundary#derived)                       |
-| [`script`](/docs/api/ogygia#script)               | function  | An inline `<script>` string, written safely, for code that runs before the first paint.                           | [Below](#ogygia-pre-hydration-scripts)                                    |
-| [`preference`](/docs/api/ogygia#preference)       | function  | A choice saved in the browser that flips a CSS state with no island: theme, code language, tabs.                  | [Below](#ogygia-preference)                                               |
-| [`Boundary`](/docs/api/ogygia#ogygiaboundary)     | component | Renders its children and nothing else. A note for readers around a region; not an error boundary.                 | none                                                                      |
+| Export | Kind | What it is | Guide |
+| --- | --- | --- | --- |
+| [`region`](/docs/api/ogygia#region) | function | Makes a held region: `region(Component, props, options?)`. `region.snippet()` builds a snippet region by hand. | [Held regions](/docs/regions/held-regions) |
+| [`Region`](/docs/api/ogygia#region-1) | component | Renders a held region, or a promise of one: `<Region of={x} />`, with an optional `placeholder` snippet. | [Held regions](/docs/regions/held-regions) |
+| [`isRegion`](/docs/api/ogygia#isregion) | function | Tells a held region from other values. | [Held regions](/docs/regions/held-regions) |
+| [`preload`](/docs/api/ogygia#preload) | function | Fetches a held region's HTML now, before its schedule. | [Warm a region early](/docs/regions/held-regions#preload) |
+| `transport` | value | The codecs for Kit's `transport` hook in `src/hooks.ts`, so a region can cross from the server. | [Add the transport hook](/docs/start/install) |
+| [`requestEvent`](/docs/api/ogygia#requestevent) | function | Kit's `RequestEvent` inside any component during the server render; `null` in the browser. | [Read the visitor's request](/docs/regions/server-islands#request-event) |
+| [`keepFallback`](/docs/api/ogygia#keepfallback) | function | Called in a server island: keep the page's fallback and send nothing. | [Keep the fallback](/docs/regions/server-islands#keep-fallback) |
+| [`hydratedBy`](/docs/api/ogygia#hydratedby) | function | Which schedule woke this island (for example `'interaction'`). Call it during setup. | [Know when an island is live](/docs/regions/client-islands#hydrated) |
+| [`isOgygiaPage`](/docs/api/ogygia#isogygiapage) | function | `true` on a `csr = false` page, `false` on a page Kit hydrates. For shared code that branches on it. | [Share a component with Kit pages](/docs/data-state/page-data#kit-pages) |
+| [`createContext`](/docs/api/ogygia#createcontext) | function | Svelte's `[get, set, has]`, keyed by `Symbol.for(name)` so values reach islands: `createContext<T>('name')`. | [Define a typed context](/docs/data-state/state-context#create-context) |
+| [`setContext`](/docs/api/ogygia#setcontext) | function | Svelte's `setContext` that also reaches every island on the page. `{ islands: false }` keeps a key on the server. | [Swap the import](/docs/data-state/state-context#drop-in) |
+| [`getContext`](/docs/api/ogygia#getcontext) | function | Svelte's own `getContext`, re-exported so one import covers both. | [Read it](/docs/data-state/state-context#get-context) |
+| [`Provide`](/docs/api/ogygia#provide) | component | Gives context to the islands inside it: `<Provide values={{ theme: 'dark' }}>`. | [Provide to one part of the page](/docs/data-state/state-context#provide) |
+| [`og_derived`](/docs/api/ogygia#og-derived) | function | A derived store that crosses into islands live, with its formula marked by `import.meta.og.$`. | [Derived stores](/docs/data-state/boundary#derived) |
+| [`script`](/docs/api/ogygia#script) | function | An inline `<script>` string, written safely, for code that runs before the first paint. | [Below](#ogygia-pre-hydration-scripts) |
+| [`preference`](/docs/api/ogygia#preference) | function | A choice saved in the browser that flips a CSS state with no island: theme, code language, tabs. | [Below](#ogygia-preference) |
+| [`Boundary`](/docs/api/ogygia#ogygiaboundary) | component | Renders its children and nothing else. A note for readers around a region; not an error boundary. | none |
 
 Types: `RegionValue`, `AwaitableRegion`, `InlineRegion`, `DualRegion`, `DeferredRegion`, `RegionOptions`, `RegionSchedule`, `RegionData`, `Fallback` (props plus `ogygiaFallback`, for a [server island](/docs/regions/server-islands#fallback)), `TransportCodec`, `Preference` and `PreferenceSpec`.
 
@@ -131,15 +131,15 @@ A `csr = false` page has no client code until its islands wake, so code that mus
 {@render children()}
 ```
 
-| Body key         | Tag                                    | What it is                                                |
-| ---------------- | -------------------------------------- | --------------------------------------------------------- |
-| `run` (+ `args`) | `<script>` or `<script type="module">` | A self-contained function, called with `args`.            |
-| `json`           | `type="application/json"`              | Data for code on the page (`JSON.parse(el.textContent)`). |
-| `ld`             | `type="application/ld+json"`           | Structured data for search engines.                       |
-| `importmap`      | `type="importmap"`                     | Bare specifiers for the page's module scripts.            |
-| `speculation`    | `type="speculationrules"`              | Pages the browser may prefetch or prerender.              |
+| Body key | Tag | What it is |
+| --- | --- | --- |
+| `run` (+ `args`) | `<script>` or `<script type="module">` | A self-contained function, called with `args`. |
+| `json` | `type="application/json"` | Data for code on the page (`JSON.parse(el.textContent)`). |
+| `ld` | `type="application/ld+json"` | Structured data for search engines. |
+| `importmap` | `type="importmap"` | Bare specifiers for the page's module scripts. |
+| `speculation` | `type="speculationrules"` | Pages the browser may prefetch or prerender. |
 
-The function is inlined with `Function.prototype.toString`, so it has to be **self-contained**: browser globals only, no imports and no closed-over variables. Values go in `args`, which are JSON-serialized and passed as parameters. TypeScript rejects `args` that don't match `run`'s parameters and values JSON would change (a `Date`, a `Map`, a function).
+The function is inlined with `Function.prototype.toString`, so it has to be *self-contained*: browser globals only, no imports and no closed-over variables. Values go in `args`, which are JSON-serialized and passed as parameters. TypeScript rejects `args` that don't match `run`'s parameters and values JSON would change (a `Date`, a `Map`, a function).
 
 A `run` script is classic by default: it runs where it stands, so in `<head>` it runs before the first paint. `type: 'module'` gives it module scope, and it then runs after the document is parsed, so code that must apply before paint stays classic. A module also takes `async: true`, and `imports`, the modules it needs by name and URL (`imports: { carousel: url }`). `run` gets them as one object first, then its `args`: `run: ({ carousel }, n) => …`. Never `import()` inside `run`: Vite rewrites that for the server, and `script()` throws ([`script_run_rewritten`](/e/script_run_rewritten)).
 
@@ -193,31 +193,31 @@ Declare it with a name, its values and a default (one of the values, or it throw
 
 These are written on a component import, not called. [Regions](/docs/regions/overview) explains each one, and [Constraints](/docs/reference/constraints#marks) lists the build errors.
 
-| Attribute  | What it sets                                                                                    | Values                                                                                                            |
-| ---------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `wake`     | When an island's JavaScript runs. On a `render: 'live'` lake, when it revalidates.              | `'load'`, `'idle'`, `'visible'`, `'interaction'`, a media query such as `'(min-width: 800px)'`, `'none'` (a lake) |
-| `render`   | Where the HTML comes from.                                                                      | `'static'` (default), `'deferred'` (a server island), `'live'` (a lake that refreshes)                            |
-| `fetch`    | When a `render: 'deferred'` hole's HTML arrives.                                                | `'load'` (default), `'idle'`, `'visible'`, `'interaction'`, a media query                                         |
-| `prefetch` | When a hole's HTML is warmed, ahead of its `fetch`.                                             | `'load'`, `'idle'`, `'visible'`, a media query                                                                    |
-| `keep`     | Keeps a live island across SPA navigations.                                                     | a name                                                                                                            |
-| `stitch`   | Fills a hole into a [stored page](/docs/postrender/personal-parts#stitch-serve) as it's served. | `'serve'`, `'edge'`                                                                                               |
-| `preset`   | Uses a named bundle from `ogygia({ presets })`. Stands alone.                                   | a preset name                                                                                                     |
-| `region`   | Marks a held region with no schedule. Stands alone.                                             | `'raw'`                                                                                                           |
+| Attribute | What it sets | Values |
+| --- | --- | --- |
+| `wake` | When an island's JavaScript runs. On a `render: 'live'` lake, when it revalidates. | `'load'`, `'idle'`, `'visible'`, `'interaction'`, a media query such as `'(min-width: 800px)'`, `'none'` (a lake) |
+| `render` | Where the HTML comes from. | `'static'` (default), `'deferred'` (a server island), `'live'` (a lake that refreshes) |
+| `fetch` | When a `render: 'deferred'` hole's HTML arrives. | `'load'` (default), `'idle'`, `'visible'`, `'interaction'`, a media query |
+| `prefetch` | When a hole's HTML is warmed, ahead of its `fetch`. | `'load'`, `'idle'`, `'visible'`, a media query |
+| `keep` | Keeps a live island across SPA navigations. | a name |
+| `stitch` | Fills a hole into a [stored page](/docs/postrender/personal-parts#stitch-serve) as it's served. | `'serve'`, `'edge'` |
+| `preset` | Uses a named bundle from `ogygia({ presets })`. Stands alone. | a preset name |
+| `region` | Marks a held region with no schedule. Stands alone. | `'raw'` |
 
 ## `ogygia/vite`
 
 `ogygia(options)` is the Vite plugin. List it before `sveltekit()`, and before any other ogygia plugin. Every option is optional, and a key it doesn't have fails the build ([`option_unknown`](/e/option_unknown)). The full types are on the [generated page](/docs/api/vite#ogygiaoptions).
 
-| Option          | Default                         | What it does                                                                    |
-| --------------- | ------------------------------- | ------------------------------------------------------------------------------- |
-| `visible`       | none                            | `{ margin }`: the default `rootMargin` for `visible` islands and holes.         |
-| `presets`       | `{}`                            | Named bundles of attributes and tuning options. [Presets](#ogygiavite-presets). |
-| `router`        | `true`                          | The SPA router and its parts. [Router](#ogygiavite-router).                     |
-| `ttl`           | `3600`                          | Seconds a hole's signed URL stays valid, held between 60 and 86400.             |
-| `maxPageAge`    | `691200` (8 days)               | Seconds after expiry a cached page's hole may still renew itself.               |
-| `rateLimit`     | `{ max: 60, windowMs: 60_000 }` | Requests per window per client address on the region endpoint, or `false`.      |
-| `sessionCookie` | `false`                         | A cookie name to seal into every hole's signature.                              |
-| `importKeys`    | the standard names              | Renames `wake`, `fetch`, `render`, `preset` and `region` in your `with { … }`.  |
+| Option | Default | What it does |
+| --- | --- | --- |
+| `visible` | none | `{ margin }`: the default `rootMargin` for `visible` islands and holes. |
+| `presets` | `{}` | Named bundles of attributes and tuning options. [Presets](#ogygiavite-presets). |
+| `router` | `true` | The SPA router and its parts. [Router](#ogygiavite-router). |
+| `ttl` | `3600` | Seconds a hole's signed URL stays valid, held between 60 and 86400. |
+| `maxPageAge` | `691200` (8 days) | Seconds after expiry a cached page's hole may still renew itself. |
+| `rateLimit` | `{ max: 60, windowMs: 60_000 }` | Requests per window per client address on the region endpoint, or `false`. |
+| `sessionCookie` | `false` | A cookie name to seal into every hole's signature. |
+| `importKeys` | the standard names | Renames `wake`, `fetch`, `render`, `preset` and `region` in your `with { … }`. |
 
 Every feature that lives in its own package is a separate Vite plugin, listed beside `ogygia()`, where `ogygia()` finds it. Each keeps its own options. See [Packages](/docs/start/packages).
 
@@ -242,13 +242,13 @@ export default defineConfig({
 
 A preset is a named bundle that an import uses with `with { preset: 'name' }`. It speaks the same grammar as an inline mark (`render`, `wake`, `fetch`, `prefetch`, `keep`, `stitch`), plus the tuning options that aren't allowed inline:
 
-| Field        | For                     | What it does                                                                                            |
-| ------------ | ----------------------- | ------------------------------------------------------------------------------------------------------- |
-| `margin`     | `visible`               | The `rootMargin` for this preset.                                                                       |
-| `maxAge`     | a hole                  | Lets the browser cache the hole's HTML: `Cache-Control: private, max-age=…`. Absent or `0`: `no-store`. |
-| `maxAge`     | a `render: 'live'` lake | How stale the lake may get before it revalidates.                                                       |
-| `onExpire`   | a `render: 'live'` lake | Past `maxAge`: `'fetch'` again, or `'empty'` the lake.                                                  |
-| `revalidate` | a `render: 'live'` lake | When it revalidates; defaults to its `wake`. `false` turns it off.                                      |
+| Field | For | What it does |
+| --- | --- | --- |
+| `margin` | `visible` | The `rootMargin` for this preset. |
+| `maxAge` | a hole | Lets the browser cache the hole's HTML: `Cache-Control: private, max-age=…`. Absent or `0`: `no-store`. |
+| `maxAge` | a `render: 'live'` lake | How stale the lake may get before it revalidates. |
+| `onExpire` | a `render: 'live'` lake | Past `maxAge`: `'fetch'` again, or `'empty'` the lake. |
+| `revalidate` | a `render: 'live'` lake | When it revalidates; defaults to its `wake`. `false` turns it off. |
 
 A preset sets `render` or `wake`. An empty preset, or one with a key it doesn't have, fails when the config loads ([`preset_empty`](/e/preset_empty), [`preset_key_unknown`](/e/preset_key_unknown)). A preset with neither fails where an import uses it ([`region_import_invalid`](/e/region_import_invalid)).
 
@@ -293,20 +293,22 @@ export default defineConfig({
 `maxAge` is signed into the hole's URL, so a copied URL can't be pointed at a longer cache. `prefetch` warms a hole's HTML into the page's store on its own schedule while the swap still waits for `fetch`, so an on-demand hole has its bytes before the first hover ([Warm it before it swaps](/docs/regions/server-islands#prefetch)).
 
 ::: warning A bare number changes units
-On a hole, `maxAge: 60` is 60 **seconds**, an HTTP `max-age`. On a `render: 'live'` lake it's 60 **milliseconds**, a JavaScript staleness. Duration strings (`'30s'`, `'5m'`, `'1h'`) mean the same everywhere, so use them.
+
+On a hole, `maxAge: 60` is 60 *seconds*, an HTTP `max-age`. On a `render: 'live'` lake it's 60 *milliseconds*, a JavaScript staleness. Duration strings (`'30s'`, `'5m'`, `'1h'`) mean the same everywhere, so use them.
+
 :::
 
 ### router {#ogygiavite-router}
 
 The SPA router is on by default for the whole app. This option is the only place its settings live.
 
-| Setting                      | What it does                                                                     |
-| ---------------------------- | -------------------------------------------------------------------------------- |
-| `true` (default)             | Router on, view transitions on, form continuity on.                              |
-| `false`                      | No router. Its code is left out of the build, and links are full page loads.     |
-| `{ viewTransitions: false }` | Router on, no view transitions.                                                  |
-| `{ forms: false }`           | Router on, but half-filled form fields aren't carried across navigations.        |
-| `{ serverDelta: true }`      | Off by default. The server skips re-rendering islands the browser already holds. |
+| Setting | What it does |
+| --- | --- |
+| `true` (default) | Router on, view transitions on, form continuity on. |
+| `false` | No router. Its code is left out of the build, and links are full page loads. |
+| `{ viewTransitions: false }` | Router on, no view transitions. |
+| `{ forms: false }` | Router on, but half-filled form fields aren't carried across navigations. |
+| `{ serverDelta: true }` | Off by default. The server skips re-rendering islands the browser already holds. |
 
 Form continuity never keeps passwords, hidden inputs or other secret fields ([Half-filled forms](/docs/data-state/state-context#continuity-surviving-navigation-half-filled-forms)). With `router: false`, `invalidateAll()` still refreshes `page.data`. [SPA router](/docs/app/spa-router#config) covers each setting.
 
@@ -348,7 +350,7 @@ The name of a cookie to seal into every hole's signature: `false` by default. Wi
 
 Renames the attribute keys ogygia reads, for when another tool already uses `wake`, `fetch`, `render`, `preset` or `region` on the same imports: `importKeys: { wake: 'hydrate' }`. Each name must be a distinct JavaScript identifier ([`import_key_invalid`](/e/import_key_invalid), [`import_keys_not_distinct`](/e/import_keys_not_distinct)). Preset definitions keep the standard names.
 
-### OGYGIA_SECRET {#ogygiavite-ogygia-secret}
+### OGYGIA\_SECRET {#ogygiavite-ogygia-secret}
 
 The environment variable that signs hole and live-region URLs. Set it to a random value of at least 16 bytes; a production build refuses a shorter one ([`secret_too_short`](/e/secret_too_short)). Without it, each build signs with its own random key, so every deployment that serves your pages or your endpoint needs the same value. A hole signed with one key and checked against another is refused (`x-ogygia-deny: foreign-key`).
 
@@ -369,11 +371,11 @@ A hole's URL names the component it renders, so a page cached across a deploy ke
 
 `handle(options)` is the SvelteKit server handle. It serves the region endpoint (each hole's request and the router's batch), injects the runtime and the page's seeds, and runs the server half of every listed plugin. `ogygia/hooks` is the same module.
 
-| Export                                                | What it is                                                                                                                                            |
-| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`handle()`](/docs/api/server#handle)                 | The handle. Options: `endpoint` (default `/__ogygia__`, not under `/_app`) and `secret` (see [above](#ogygiavite-ogygia-secret)).                     |
-| [`document()`](/docs/api/server#document)             | Renders a held region into a whole HTML `Response`, for a route with no page ([Serve a region as a whole page](/docs/regions/held-regions#document)). |
-| [`transport`](/docs/api/server#ogygiaservertransport) | The server's side of the region codecs.                                                                                                               |
+| Export | What it is |
+| --- | --- |
+| [`handle()`](/docs/api/server#handle) | The handle. Options: `endpoint` (default `/__ogygia__`, not under `/_app`) and `secret` (see [above](#ogygiavite-ogygia-secret)). |
+| [`document()`](/docs/api/server#document) | Renders a held region into a whole HTML `Response`, for a route with no page ([Serve a region as a whole page](/docs/regions/held-regions#document)). |
+| [`transport`](/docs/api/server#ogygiaservertransport) | The server's side of the region codecs. |
 
 ```ts title=src/hooks.server.ts
 import * as ogygia from 'ogygia/server';

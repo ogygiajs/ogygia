@@ -57,16 +57,16 @@ A `.svelte` file the Svelte parser can't read keeps every import it has, so its 
 
 The [devtools](/docs/devtools/overview) raise `island-barrel` when an island still imports a barrel whole. With `barrels()` listed, the finding also quotes why the pass left that barrel, and the fix for each reason:
 
-| Reason              | Why                                                                   | Fix                                                                                                  |
-| ------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| impure              | It runs code of its own besides its re-exports.                       | Move that code into a module of its own, or list the barrel in [`force`](/docs/barrels/rules#force). |
-| kept                | [`keep`](/docs/barrels/rules#keep) lists it.                          | Take it out of `keep`.                                                                               |
-| outside the project | It's a package, and `packages` doesn't list it.                       | List it in [`packages`](/docs/barrels/rules#packages).                                               |
-| opaque              | It re-exports from a module that can't be read.                       | Import those names from their own files.                                                             |
-| own                 | The names are defined in the barrel itself.                           | Move them into files of their own.                                                                   |
-| ambiguous           | Two `export *` lines give the same name.                              | Export the name from one place only.                                                                 |
-| pinned              | An import of it marks a region, and a region import stays as written. | Import the region from its own file.                                                                 |
-| namespace           | It's imported whole (`import * as`).                                  | Import the names the island uses.                                                                    |
-| unparsable          | A component that imports it couldn't be parsed.                       | Fix the component the build log names.                                                               |
+| Reason | Why | Fix |
+| --- | --- | --- |
+| impure | It runs code of its own besides its re-exports. | Move that code into a module of its own, or list the barrel in [`force`](/docs/barrels/rules#force). |
+| kept | [`keep`](/docs/barrels/rules#keep) lists it. | Take it out of `keep`. |
+| outside the project | It's a package, and `packages` doesn't list it. | List it in [`packages`](/docs/barrels/rules#packages). |
+| opaque | It re-exports from a module that can't be read. | Import those names from their own files. |
+| own | The names are defined in the barrel itself. | Move them into files of their own. |
+| ambiguous | Two `export *` lines give the same name. | Export the name from one place only. |
+| pinned | An import of it marks a region, and a region import stays as written. | Import the region from its own file. |
+| namespace | It's imported whole (`import * as`). | Import the names the island uses. |
+| unparsable | A component that imports it couldn't be parsed. | Fix the component the build log names. |
 
 Without `barrels()`, the finding suggests adding it. See [Page findings](/docs/devtools/dock/page-findings#code) and the profiler's [Findings](/docs/devtools/profiler/findings).

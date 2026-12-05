@@ -32,14 +32,14 @@ export default defineConfig({
 });
 ```
 
-| Option       | Default                            | What it does                                                                                 |
-| ------------ | ---------------------------------- | -------------------------------------------------------------------------------------------- |
-| `root`       | `process.cwd()`                    | The package root that `src`, `out` and `tsconfig` are relative to.                           |
-| `src`        | `'src'`                            | Where your components and `.css` files live. Every `.svelte` and `.css` file under it ships. |
-| `out`        | `'dist'`                           | Where they're written. Match tsdown's `outDir`.                                              |
-| `preprocess` | `vitePreprocess({ script: true })` | Svelte preprocessors, one or a list, run on each component before its template is stripped.  |
-| `dts`        | `true`                             | Write a `.svelte.d.ts` beside each component. Needs `svelte2tsx` and `typescript`.           |
-| `tsconfig`   | `'tsconfig.json'`                  | The tsconfig the component types are generated with.                                         |
+| Option | Default | What it does |
+| --- | --- | --- |
+| `root` | `process.cwd()` | The package root that `src`, `out` and `tsconfig` are relative to. |
+| `src` | `'src'` | Where your components and `.css` files live. Every `.svelte` and `.css` file under it ships. |
+| `out` | `'dist'` | Where they're written. Match tsdown's `outDir`. |
+| `preprocess` | `vitePreprocess({ script: true })` | Svelte preprocessors, one or a list, run on each component before its template is stripped. |
+| `dts` | `true` | Write a `.svelte.d.ts` beside each component. Needs `svelte2tsx` and `typescript`. |
+| `tsconfig` | `'tsconfig.json'` | The tsconfig the component types are generated with. |
 
 ## Preprocessors {#preprocess}
 

@@ -11,7 +11,7 @@ A fragment's HTML holds the peer's islands, written by the peer's build. When th
 
 ## Asset origin
 
-The browser loads a fragment's island code, CSS, images and the peer's runtime **straight from the peer**, not through your app. Only the server-to-server call and the fetch of a [deferred region](/docs/federation/remote-regions#deferred-regions) go through your server. When the peer answers, it makes every asset URL in the fragment absolute against the origin it answers on:
+The browser loads a fragment's island code, CSS, images and the peer's runtime *straight from the peer*, not through your app. Only the server-to-server call and the fetch of a [deferred region](/docs/federation/remote-regions#deferred-regions) go through your server. When the peer answers, it makes every asset URL in the fragment absolute against the origin it answers on:
 
 - the peer's `ORIGIN` environment variable, on adapter-node;
 - without one, the host your app called, from the request's `Host` header. Adapter-node then also assumes `https`.
@@ -20,9 +20,9 @@ So if your app calls the peer at an internal address, such as `https://cms.inter
 
 Pick one of these:
 
-- **Call the peer at its public address.** `peers.cms.origin` is `https://cms.example.com`, the address the browser can load. Everything else stays at its defaults.
-- **Call it internally, and give it a public `ORIGIN`.** The peer runs with `ORIGIN=https://cms.example.com`, so its asset URLs name that host, while `peers.cms.origin` stays `https://cms.internal` for the server-to-server call. The peer's default [audience](/docs/federation/keys#audience) is now the public host, so list both hosts in its `audience`. Also list the public address as a second `origin` on your side, `origin: ['https://cms.internal', 'https://cms.example.com']`: the peer's [nested server islands](/docs/federation/remote-regions#nested-server-islands) then point at that address, and your app forwards only URLs on one of the peer's origins. [Mounted](/docs/federation/mounts#forms) form posts then fail: a mount sends the peer's first `origin` as the post's `Origin`, and the peer's Kit refuses one that isn't its own `ORIGIN` with a 403. If you mount the peer, add the internal origin to its Kit `csrf.trustedOrigins`, or list the public address first.
-- **Serve the built files from a public CDN.** With Kit's `paths.assets` set to the CDN, island code, CSS and the runtime are already absolute and stay on the CDN, with [CORS](#cors). URLs the peer's server answers itself, such as image-endpoint files and server islands, still use the answering origin. Your page learns the CDN as a code origin only from static page regions and mounts, so for widgets and deferred regions also list the CDN, last, as one of the peer's `origin` entries ([Code origins](#code-origins)).
+- *Call the peer at its public address.* `peers.cms.origin` is `https://cms.example.com`, the address the browser can load. Everything else stays at its defaults.
+- *Call it internally, and give it a public `ORIGIN`.* The peer runs with `ORIGIN=https://cms.example.com`, so its asset URLs name that host, while `peers.cms.origin` stays `https://cms.internal` for the server-to-server call. The peer's default [audience](/docs/federation/keys#audience) is now the public host, so list both hosts in its `audience`. Also list the public address as a second `origin` on your side, `origin: ['https://cms.internal', 'https://cms.example.com']`: the peer's [nested server islands](/docs/federation/remote-regions#nested-server-islands) then point at that address, and your app forwards only URLs on one of the peer's origins. [Mounted](/docs/federation/mounts#forms) form posts then fail: a mount sends the peer's first `origin` as the post's `Origin`, and the peer's Kit refuses one that isn't its own `ORIGIN` with a 403. If you mount the peer, add the internal origin to its Kit `csrf.trustedOrigins`, or list the public address first.
+- *Serve the built files from a public CDN.* With Kit's `paths.assets` set to the CDN, island code, CSS and the runtime are already absolute and stay on the CDN, with [CORS](#cors). URLs the peer's server answers itself, such as image-endpoint files and server islands, still use the answering origin. Your page learns the CDN as a code origin only from static page regions and mounts, so for widgets and deferred regions also list the CDN, last, as one of the peer's `origin` entries ([Code origins](#code-origins)).
 
 ```ts title=src/lib/server/peers.ts
 import { federate } from '@ogygia/federation';
@@ -80,15 +80,15 @@ Checks that only read HTML can't catch a missing header: keep a real-browser tes
 
 An island's props cross from the peer's server render to its hydration in your page as data, under the same rules as any [island prop](/docs/data-state/boundary#what-crosses). Between two builds, a few things can't cross:
 
-- **Snippets and children.** A fragment is finished HTML, so you can't pass your own markup into a peer's island.
-- **Wired classes.** A [wired](/docs/macros/wire) object from another build can't revive in another Svelte runtime, so it throws [`wired_class_foreign`](/e/wired_class_foreign). Pass its data.
-- **Kit's public env.** A peer island that imports `$app/env/public` reads an empty env on your page, never yours, and says [`kit_env_missing`](/e/kit_env_missing) ([#2221](https://github.com/ogygiajs/ogygia/issues/2221)). Pass the value as a prop.
+- *Snippets and children.* A fragment is finished HTML, so you can't pass your own markup into a peer's island.
+- *Wired classes.* A [wired](/docs/macros/wire) object from another build can't revive in another Svelte runtime, so it throws [`wired_class_foreign`](/e/wired_class_foreign). Pass its data.
+- *Kit's public env.* A peer island that imports `$app/env/public` reads an empty env on your page, never yours, and says [`kit_env_missing`](/e/kit_env_missing) ([#2221](https://github.com/ogygiajs/ogygia/issues/2221)). Pass the value as a prop.
 
 State that two teams' islands share on one page goes through [`SharedState`](/docs/federation/shared-state), which holds plain data by name, page-wide.
 
 ## Page store
 
-On the peer's server, `page` from `$app/state` is the peer's page. In your browser, a peer island hydrates inside your document, and the same read returns **your** page: your route, params and `page.data`. So an island that reads `page.data` paints the peer's value on the server and repaints with yours after hydration. The URL matches only for a [mount](/docs/federation/mounts) under the peer's `base`: a `peer.page('/solar')` placed on your home page rendered with `page.url` at `/cms/solar` on the peer, and reads `/` once it hydrates.
+On the peer's server, `page` from `$app/state` is the peer's page. In your browser, a peer island hydrates inside your document, and the same read returns *your* page: your route, params and `page.data`. So an island that reads `page.data` paints the peer's value on the server and repaints with yours after hydration. The URL matches only for a [mount](/docs/federation/mounts) under the peer's `base`: a `peer.page('/solar')` placed on your home page rendered with `page.url` at `/cms/solar` on the peer, and reads `/` once it hydrates.
 
 When the peer's island comes from a dev build, the peer's own `vite dev`, ogygia warns once per island with [`foreign_page_read`](/e/foreign_page_read), naming the island and its origin, when it reads `page.params`, `page.route`, `page.data`, `page.form` or `page.error`. It doesn't warn for `page.url`, `page.status` and `page.state`, which match on a mount, but not on a page placed as a region. Pass the value the island needs as a prop instead.
 

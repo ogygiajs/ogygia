@@ -96,50 +96,50 @@ The component is rendered on the server only. Mark an import inside it with `wak
 
 ## Package contents {#map}
 
-| Page                                                                           | What it covers                                                                                                       |
-| ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| [Serving](/docs/router/serve)                                                  | The hook and the catch-all route, Kit's own routes, `base`, `slash`, every table option, and prerendering.           |
-| [Routes and params](/docs/router/routes)                                       | Table keys, `[param]`, `[[optional]]`, `[...rest]`, which route wins, `href()`, and gating a route with `when()`.    |
-| [Pages and layouts](/docs/router/pages)                                        | `page()`, `layout()`, nesting and breaking out, what a page component gets, islands on router pages, `config`.       |
-| [Loading data](/docs/router/loads)                                             | Loads, the data cascade, sharing a load without a waterfall, the table-wide load, and refreshing data.               |
-| [Request context](/docs/router/context)                                        | Every member of `c`, headers and cookies, `c.visitor`, `anonymousVisitor()`, and the `flags` option.                 |
-| [Form actions](/docs/router/forms)                                             | `actions`, `fail()`, named actions, the `form` prop, and what works instead of `use:enhance`.                        |
-| [Endpoints](/docs/router/endpoints)                                            | `{ GET, POST }` entries, verb wrappers, body schemas, what a handler can return, and `api<App>()`.                   |
-| [Error handling](/docs/router/errors)                                          | `redirect()`, `error()`, error pages and which one renders, `miss`, and what every failure answers.                  |
-| [Types](/docs/router/types)                                                    | `params` and `search` schemas, the `App` map, `Load`, `Action`, `Handler` and `Params`, and the limits of inference. |
-| [Streaming](/docs/router/streaming)                                            | A page that flushes at once and fills in, from a generator or from a load that returns a promise of a region.        |
-| [`@ogygia/router`](/docs/router/api/router), [`/api`](/docs/router/api/client) | The generated API reference.                                                                                         |
+| Page | What it covers |
+| --- | --- |
+| [Serving](/docs/router/serve) | The hook and the catch-all route, Kit's own routes, `base`, `slash`, every table option, and prerendering. |
+| [Routes and params](/docs/router/routes) | Table keys, `[param]`, `[[optional]]`, `[...rest]`, which route wins, `href()`, and gating a route with `when()`. |
+| [Pages and layouts](/docs/router/pages) | `page()`, `layout()`, nesting and breaking out, what a page component gets, islands on router pages, `config`. |
+| [Loading data](/docs/router/loads) | Loads, the data cascade, sharing a load without a waterfall, the table-wide load, and refreshing data. |
+| [Request context](/docs/router/context) | Every member of `c`, headers and cookies, `c.visitor`, `anonymousVisitor()`, and the `flags` option. |
+| [Form actions](/docs/router/forms) | `actions`, `fail()`, named actions, the `form` prop, and what works instead of `use:enhance`. |
+| [Endpoints](/docs/router/endpoints) | `{ GET, POST }` entries, verb wrappers, body schemas, what a handler can return, and `api<App>()`. |
+| [Error handling](/docs/router/errors) | `redirect()`, `error()`, error pages and which one renders, `miss`, and what every failure answers. |
+| [Types](/docs/router/types) | `params` and `search` schemas, the `App` map, `Load`, `Action`, `Handler` and `Params`, and the limits of inference. |
+| [Streaming](/docs/router/streaming) | A page that flushes at once and fills in, from a generator or from a load that returns a promise of a region. |
+| [`@ogygia/router`](/docs/router/api/router), [`/api`](/docs/router/api/client) | The generated API reference. |
 
 ## Kit file equivalents {#kit-files}
 
 If you know Kit's routing, each file and export you'd write there has one place in the table:
 
-| SvelteKit                                   | `@ogygia/router`                                                                                        |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| the `src/routes/` tree                      | one `routes({ … })` table                                                                               |
-| `+page.svelte`                              | the first argument of `page()`                                                                          |
-| `+page.server.ts` (`load`, `actions`)       | the second argument of `page()`                                                                         |
-| a universal `+page.ts` or `+layout.ts` load | none: every load runs on the server only                                                                |
-| `+layout.svelte` and its load               | [`layout(name, Component, { load })`](/docs/router/pages#layouts)                                       |
-| `+error.svelte`                             | [`error`](/docs/router/errors#error-pages) on `layout()` or `routes()`                                  |
-| `+page@.svelte`, `+page@name.svelte`        | [where you place the route](/docs/router/pages#break-out)                                               |
-| a `(group)` folder                          | a layout, keyed `App['(name)']`                                                                         |
-| `+server.ts`                                | an [`{ GET, POST, … }` object](/docs/router/endpoints)                                                  |
-| `[id=matcher]`                              | a [`params` schema](/docs/router/types#params), which answers 404 rather than letting another route try |
-| `await parent()`                            | [a shared `load()`](/docs/router/loads#share)                                                           |
-| `export const config`                       | [`config`](/docs/router/pages#config) on the table, a layout or a page                                  |
-| `export const entries`                      | [`entries`](/docs/router/serve#prerender) on a page                                                     |
-| `export const prerender`                    | a [catch-all route](/docs/router/serve#prerender) that exports `prerender` and `entries`                |
-| `export const trailingSlash`                | the table's [`slash`](/docs/router/serve#slash) option                                                  |
-| `export const csr`, `export const ssr`      | none: a router page is always [server-rendered with `csr = false`](/docs/router/pages#islands)          |
-| `./$types` (`PageData`, `PageProps`, …)     | [`App['/path']`](/docs/router/types#app)                                                                |
-| `redirect()`, `error()`, `fail()`           | the [same names](/docs/router/errors), from `@ogygia/router`                                            |
-| `depends()` and `invalidate(url)`           | [`invalidateAll()`](/docs/router/loads#refresh), which runs every load                                  |
+| SvelteKit | `@ogygia/router` |
+| --- | --- |
+| the `src/routes/` tree | one `routes({ … })` table |
+| `+page.svelte` | the first argument of `page()` |
+| `+page.server.ts` (`load`, `actions`) | the second argument of `page()` |
+| a universal `+page.ts` or `+layout.ts` load | none: every load runs on the server only |
+| `+layout.svelte` and its load | [`layout(name, Component, { load })`](/docs/router/pages#layouts) |
+| `+error.svelte` | [`error`](/docs/router/errors#error-pages) on `layout()` or `routes()` |
+| `+page@.svelte`, `+page@name.svelte` | [where you place the route](/docs/router/pages#break-out) |
+| a `(group)` folder | a layout, keyed `App['(name)']` |
+| `+server.ts` | an [`{ GET, POST, … }` object](/docs/router/endpoints) |
+| `[id=matcher]` | a [`params` schema](/docs/router/types#params), which answers 404 rather than letting another route try |
+| `await parent()` | [a shared `load()`](/docs/router/loads#share) |
+| `export const config` | [`config`](/docs/router/pages#config) on the table, a layout or a page |
+| `export const entries` | [`entries`](/docs/router/serve#prerender) on a page |
+| `export const prerender` | a [catch-all route](/docs/router/serve#prerender) that exports `prerender` and `entries` |
+| `export const trailingSlash` | the table's [`slash`](/docs/router/serve#slash) option |
+| `export const csr`, `export const ssr` | none: a router page is always [server-rendered with `csr = false`](/docs/router/pages#islands) |
+| `./$types` (`PageData`, `PageProps`, …) | [`App['/path']`](/docs/router/types#app) |
+| `redirect()`, `error()`, `fail()` | the [same names](/docs/router/errors), from `@ogygia/router` |
+| `depends()` and `invalidate(url)` | [`invalidateAll()`](/docs/router/loads#refresh), which runs every load |
 
 ## Integrations {#with-others}
 
-- **[@ogygia/postrender](/docs/postrender/overview)** reads its `config` key from the table, at table, layout and page level, as from Kit's `export const config`. See [Set page options with config](/docs/router/pages#config).
-- **[@ogygia/flags](/docs/flags/overview)** gates a whole route with [`when()`](/docs/router/routes#when) and picks a page component per visitor with `hero.pick({ control: Hero, bold: HeroBold })` in place of the component. Flags stick to [`c.visitor`](/docs/router/context#visitor).
-- **[@ogygia/federation](/docs/federation/overview)** is built on this router: `mount(peer)` is a table entry that serves another team's app under your layouts.
-- **[@ogygia/content](/docs/content/overview)** collections give a dynamic route its pages to prerender through a page's [`entries`](/docs/router/serve#prerender).
-- **A package** can ship a table for your app to spread into its own. See [Ship a route table](/docs/reference/packaging#route-table).
+- *[@ogygia/postrender](/docs/postrender/overview)* reads its `config` key from the table, at table, layout and page level, as from Kit's `export const config`. See [Set page options with config](/docs/router/pages#config).
+- *[@ogygia/flags](/docs/flags/overview)* gates a whole route with [`when()`](/docs/router/routes#when) and picks a page component per visitor with `hero.pick({ control: Hero, bold: HeroBold })` in place of the component. Flags stick to [`c.visitor`](/docs/router/context#visitor).
+- *[@ogygia/federation](/docs/federation/overview)* is built on this router: `mount(peer)` is a table entry that serves another team's app under your layouts.
+- *[@ogygia/content](/docs/content/overview)* collections give a dynamic route its pages to prerender through a page's [`entries`](/docs/router/serve#prerender).
+- *A package* can ship a table for your app to spread into its own. See [Ship a route table](/docs/reference/packaging#route-table).

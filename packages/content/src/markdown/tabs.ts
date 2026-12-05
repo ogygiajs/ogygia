@@ -4,7 +4,7 @@
  * module scope by the preprocessor when this pass fires, so authors write zero imports.
  *
  * **`::: code-group`** — VitePress-compatible. Each fenced block carries its tab label in the info
- * string as `[label]`; the label is stripped so Shiki still sees a clean language.
+ * string as `[label]`; the label is stripped so the highlighter still sees a clean language.
  *
  *   ::: code-group
  *   ```bash [npm]
@@ -48,7 +48,14 @@ const TAB_MARK = /^\s*==[ \t]+(.+?)[ \t]*$/;
 // fence's info holds no backtick (CommonMark: such a line is a paragraph, not a fence).
 const FENCE = /^(\s*)(?:(`{3,})([^`]*)|(~{3,})(.*))$/;
 const TAB_OPENER_RE = /(^|\n)\s*:::\s*(code-group|tabs)\b/;
-const LINE_BREAK_RE = /\r\n|\r|\n/;
+/** A line break as markdown reads one: CRLF, a lone CR, or LF. */
+export const LINE_BREAK_RE: RegExp = /\r\n|\r|\n/;
+
+/** The source line (from 0) a rewrite's line `at` (from 0) came from, by its map `from` (one entry
+ *  per written line). A line past the end came from the last line; a negative one names no line. */
+export function mapped_line(from: readonly number[], at: number): number {
+	return at < 0 ? at : from[Math.min(at, from.length - 1)]!;
+}
 const BRACKET_LABEL_RE = /\[([^\]]*)\]/;
 
 /** An open fence's identity: its char (` or ~) and length, so we only close on a matching-or-longer run. */
@@ -70,7 +77,9 @@ function fence_close(line: string, open: Fence): boolean {
 	);
 }
 
-export type TabsResult = { code: string; used: boolean };
+/** `from`: the source line (from 0) each line of `code` came from, or null for code that is the
+ *  source. */
+export type TabsResult = { code: string; used: boolean; from: readonly number[] | null };
 
 /** True if the source contains a tab-group opener (cheap gate to skip the pass). */
 export function has_tabs(src: string): boolean {
@@ -82,13 +91,13 @@ export function has_tabs(src: string): boolean {
  * (so the caller injects the component import only when needed). Never throws.
  */
 export function transform_tabs(src: string): TabsResult {
-	if (!has_tabs(src)) return { code: src, used: false };
+	if (!has_tabs(src)) return { code: src, used: false, from: null };
 
 	// Normalize line endings up front: split on CRLF / lone CR / LF so every downstream regex sees a
 	// clean line (a trailing `\r` would defeat the `$`-anchored fence + marker patterns). The join is
 	// always LF — mdsvex is line-ending agnostic, so canonicalizing here costs nothing.
 	const lines = src.split(LINE_BREAK_RE);
-	const out: string[] = [];
+	const out = new Lines();
 	let top_fence: Fence | null = null; // a fence at the TOP level — pass its lines through untouched
 	let auto = 0; // per-block group counter for `::: tabs`
 	let used = false;
@@ -100,20 +109,20 @@ export function transform_tabs(src: string): TabsResult {
 		// written inside a sample is therefore left alone.
 		if (top_fence) {
 			if (fence_close(line, top_fence)) top_fence = null;
-			out.push(line);
+			out.push(line, i);
 			continue;
 		}
 		const opener = fence_open(line);
 		if (opener) {
 			top_fence = opener.fence;
-			out.push(line);
+			out.push(line, i);
 			continue;
 		}
 
 		const code_open = OPEN_CODE.exec(line);
 		const tabs_open = code_open ? null : OPEN_TABS.exec(line);
 		if (!code_open && !tabs_open) {
-			out.push(line);
+			out.push(line, i);
 			continue;
 		}
 
@@ -121,17 +130,27 @@ export function transform_tabs(src: string): TabsResult {
 		// an inner code fence doesn't end the block early. `end` lands on the close line, or EOF.
 		const { body, end } = collect_block(lines, i + 1);
 
-		const tabs = code_open ? parse_code_group(body) : parse_tabs(body);
+		const tabs = code_open ? parse_code_group(body, i + 1) : parse_tabs(body, i + 1);
 		if (tabs.length) {
 			used = true;
 			const named = (code_open?.[1] ?? tabs_open?.[1] ?? '').trim();
 			const group = named || (code_open ? group_key(tabs) : `tabs${auto++}`);
-			emit(out, group, tabs);
+			emit(out, group, tabs, i, Math.min(end, lines.length - 1));
 		}
 		i = end; // resume after the close line (or at EOF)
 	}
 
-	return { code: out.join('\n'), used };
+	return { code: out.lines.join('\n'), used, from: out.from };
+}
+
+class Lines {
+	readonly lines: string[] = [];
+	readonly from: number[] = [];
+
+	push(line: string, from: number): void {
+		this.lines.push(line);
+		this.from.push(from);
+	}
 }
 
 /** Gather lines until the block's own `:::` close, tracking inner fences so a fenced `:::` is skipped. */
@@ -158,7 +177,7 @@ function collect_block(lines: string[], start: number): { body: string[]; end: n
 	return { body, end: lines.length }; // unclosed block: tolerate, run to EOF
 }
 
-type ParsedTab = { label: string; body: string[] };
+type ParsedTab = { label: string; body: Lines };
 
 /** A stable group key from a code-group's labels (identical label sets sync across the page). */
 function group_key(tabs: ParsedTab[]): string {
@@ -175,18 +194,20 @@ function split_label(info: string): { label: string | null; lang: string } {
 }
 
 /** One tab per fenced block; label from the fence's `[label]`. Handles fence length + missing labels. */
-function parse_code_group(body: string[]): ParsedTab[] {
+function parse_code_group(body: string[], start: number): ParsedTab[] {
 	const tabs: ParsedTab[] = [];
 	let fence: Fence | null = null;
 	let cur: ParsedTab | null = null;
 	let n = 0;
-	for (const line of body) {
+	for (let k = 0; k < body.length; k++) {
+		const line = body[k]!;
+		const at = start + k;
 		if (fence) {
 			if (fence_close(line, fence)) {
 				fence = null;
-				if (cur) cur.body.push(line);
+				if (cur) cur.body.push(line, at);
 			} else if (cur) {
-				cur.body.push(line);
+				cur.body.push(line, at);
 			}
 			continue;
 		}
@@ -198,7 +219,8 @@ function parse_code_group(body: string[]): ParsedTab[] {
 			// (an info that starts with the fence's own character keeps its space, or it would
 			// lengthen the run and its closer could no longer close it: #1146)
 			const sep = lang.startsWith(opener.fence.char) ? ' ' : '';
-			cur = { label: label ?? `Tab ${n + 1}`, body: [`${opener.indent}${run}${sep}${lang}`] };
+			cur = { label: label ?? `Tab ${n + 1}`, body: new Lines() };
+			cur.body.push(`${opener.indent}${run}${sep}${lang}`, at);
 			tabs.push(cur);
 			n += 1;
 			continue;
@@ -207,63 +229,63 @@ function parse_code_group(body: string[]): ParsedTab[] {
 	}
 	// An unclosed fence at the block's end: synthesize a closer so the emitted markdown stays
 	// well-formed (an open fence would otherwise swallow the `</Tab>` wrapper as code text).
-	if (fence && cur) cur.body.push(fence.char.repeat(fence.len));
+	if (fence && cur) cur.body.push(fence.char.repeat(fence.len), start + body.length - 1);
 	return tabs;
 }
 
 /** One tab per `== Label`; fence-aware, so a `== …` line inside a code sample isn't a marker. */
-function parse_tabs(body: string[]): ParsedTab[] {
+function parse_tabs(body: string[], start: number): ParsedTab[] {
 	const tabs: ParsedTab[] = [];
 	let fence: Fence | null = null;
 	let cur: ParsedTab | null = null;
-	for (const line of body) {
+	for (let k = 0; k < body.length; k++) {
+		const line = body[k]!;
+		const at = start + k;
 		if (fence) {
 			if (fence_close(line, fence)) fence = null;
-			if (cur) cur.body.push(line);
+			if (cur) cur.body.push(line, at);
 			continue;
 		}
 		const opener = fence_open(line);
 		if (opener) {
 			fence = opener.fence;
-			if (cur) cur.body.push(line);
+			if (cur) cur.body.push(line, at);
 			continue;
 		}
 		const mark = TAB_MARK.exec(line);
 		if (mark) {
-			cur = { label: mark[1], body: [] };
+			cur = { label: mark[1], body: new Lines() };
 			tabs.push(cur);
 			continue;
 		}
-		if (cur) cur.body.push(line); // content before the first `==` is dropped
+		if (cur) cur.body.push(line, at); // content before the first `==` is dropped
 	}
 	// Close a fence left open at the block's end, mirroring `parse_code_group` — keep the tab body's
 	// markdown well-formed rather than leaking an unterminated fence into mdsvex.
-	if (fence && cur) cur.body.push(fence.char.repeat(fence.len));
+	if (fence && cur) cur.body.push(fence.char.repeat(fence.len), start + body.length - 1);
 	return tabs;
 }
 
 /** Write the `<TabGroup>`/`<Tab>` block, with blank lines so mdsvex renders the markdown inside. */
-function emit(out: string[], group: string, tabs: ParsedTab[]): void {
+function emit(out: Lines, group: string, tabs: ParsedTab[], open: number, close: number): void {
 	// No `labels` prop: the island reads each label from the frozen panel's own `data-label` (set by
 	// `<Tab label>`), so nothing needs to cross as a separate serializable list.
-	out.push('', String(html.svelte`<TabGroup group="${group}">`), '');
+	for (const line of ['', String(html.svelte`<TabGroup group="${group}">`), ''])
+		out.push(line, open);
+	let at = open;
 	for (const t of tabs) {
-		out.push(
-			String(html.svelte`<Tab label="${t.label}">`),
-			'',
-			...trim_blanks(t.body),
-			'',
-			'</Tab>'
-		);
+		const { lines, from } = t.body;
+		let s = 0;
+		let e = lines.length;
+		while (s < e && lines[s]!.trim() === '') s++;
+		while (e > s && lines[e - 1]!.trim() === '') e--;
+		const first = s < e ? from[s]! : at;
+		out.push(String(html.svelte`<Tab label="${t.label}">`), first);
+		out.push('', first);
+		for (let k = s; k < e; k++) out.push(lines[k]!, from[k]!);
+		at = e > s ? from[e - 1]! : first;
+		out.push('', at);
+		out.push('</Tab>', at);
 	}
-	out.push('', '</TabGroup>', '');
-}
-
-/** Drop leading/trailing blank lines from a tab body (keeps the emitted block tight). */
-function trim_blanks(body: string[]): string[] {
-	let s = 0;
-	let e = body.length;
-	while (s < e && body[s].trim() === '') s++;
-	while (e > s && body[e - 1].trim() === '') e--;
-	return body.slice(s, e);
+	for (const line of ['', '</TabGroup>', '']) out.push(line, close);
 }

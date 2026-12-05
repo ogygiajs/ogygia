@@ -325,9 +325,9 @@ export const region: typeof make_region & { snippet: typeof region_snippet } = O
 
 /**
  * A pure-HTML region — what `import.meta.og.code()` / `.md()` inline. The html is baked at build
- * (Shiki / markdown), so this is an INLINE region whose component ({@link RawHtml}) simply renders
- * the html in the page's own SSR pass. Static by construction: it ships as HTML and no client JS of
- * its own. Rendered like any region: `<Region of={…} />`.
+ * (code highlighting / markdown), so this is an INLINE region whose component ({@link RawHtml})
+ * simply renders the html in the page's own SSR pass. Static by construction: it ships as HTML and
+ * no client JS of its own. Rendered like any region: `<Region of={…} />`.
  */
 export function og_html_region(html: string): InlineRegion {
 	return {

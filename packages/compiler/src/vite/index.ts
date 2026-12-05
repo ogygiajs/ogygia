@@ -64,6 +64,7 @@ export { definePlugin, MARKDOWN_EXTENSION_API } from './plugin-api.ts';
 export type {
 	MarkdownExtension,
 	MarkdownFinish,
+	WrittenLines,
 	OgygiaPlugin,
 	PluginDefinition,
 	BuildContext,
@@ -729,7 +730,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 						resolve_alias,
 						component_css,
 						macros,
-						markdown_exts: markup.flatMap((m) => m.extensions),
+						markdown: markup,
 						page_reads: page_reads && page_reads_after_preprocess(page_reads, config.plugins),
 						prescans,
 						plugins: listed_plugins,

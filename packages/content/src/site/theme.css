@@ -13,9 +13,10 @@
  * lively — micro-transitions on everything interactive, real (soft) elevation, honest dark mode.
  */
 
+@import './code.css';
+
 @layer ogygia {
 	:root {
-		/* Drives `light-dark()` (Shiki code themes, native controls, scrollbars) to match the theme. */
 		color-scheme: light;
 
 		/* ── type ──────────────────────────────────────────────────────────── */
@@ -651,10 +652,8 @@
 		padding: 1rem var(--og-code-pad);
 		border-radius: var(--og-radius-lg);
 		border: 1px solid var(--og-line);
-		/* `!important`: Shiki writes an INLINE background on the <pre> (the code theme's own bg), which
-		 * beats any layered rule — override it so the block paints on the ogygia surface instead, and
-		 * the recess reads in both themes. Syntax colors still come from Shiki. */
-		background: var(--og-bg-subtle) !important;
+		background: var(--og-bg-subtle);
+		color: var(--twp-fg);
 		/* recessed panel + a hairline top sheen — gives the block a defined edge against the page */
 		box-shadow:
 			var(--og-shadow-sm),
@@ -668,54 +667,6 @@
 	.og-body pre code {
 		font-family: var(--og-mono);
 		background: transparent !important;
-	}
-
-	/* ── diff-marked lines (the `+++` / `---` fence dialect — content/markdown/diff.ts) ──
-	   A marked line is a full-bleed tinted stripe with a +/- gutter sign; the code itself stays
-	   Shiki-colored. Lines are inline elements inside <code>, so the stripe pads out to the pre's
-	   edges with negative margins. */
-	pre.og-has-diff .og-diff {
-		display: inline-block;
-		width: calc(100% + 2 * var(--og-code-pad, 1rem));
-		margin-inline: calc(-1 * var(--og-code-pad, 1rem));
-		padding-inline: calc(var(--og-code-pad, 1rem) - 0.75em);
-	}
-	pre.og-has-diff .og-diff::before {
-		display: inline-block;
-		width: 0.75em;
-		opacity: 0.75;
-		user-select: none;
-	}
-	.og-diff-add {
-		background: light-dark(rgb(16 185 129 / 0.12), rgb(16 185 129 / 0.16));
-	}
-	.og-diff-add::before {
-		content: '+';
-		color: light-dark(rgb(4 120 87), rgb(52 211 153));
-	}
-	.og-diff-remove {
-		background: light-dark(rgb(239 68 68 / 0.1), rgb(239 68 68 / 0.14));
-	}
-	.og-diff-remove::before {
-		content: '-';
-		color: light-dark(rgb(185 28 28), rgb(248 113 113));
-	}
-
-	/* ── inline diff marks (the `+++added+++` / `---removed---` dialect — inline-markers.ts) ──
-	   A marked SPAN inside a line: tinted pill, code keeps its Shiki colors. */
-	.og-mark {
-		border-radius: 0.25em;
-		padding: 0.08em 0.25em;
-		margin: -0.08em -0.05em;
-	}
-	.og-mark-add {
-		background: light-dark(rgb(16 185 129 / 0.16), rgb(16 185 129 / 0.22));
-	}
-	.og-mark-remove {
-		background: light-dark(rgb(239 68 68 / 0.13), rgb(239 68 68 / 0.2));
-		text-decoration: line-through;
-		text-decoration-thickness: 0.08em;
-		text-decoration-color: light-dark(rgb(185 28 28 / 0.6), rgb(248 113 113 / 0.6));
 	}
 
 	/* Code-block chrome (added by CodeChrome): the HEADER BAR — structure + default token tints live

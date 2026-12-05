@@ -1,15 +1,15 @@
 /**
  * `import.meta.og.code(source, lang, meta?)` — a highlighted code SNIPPET, rendered at BUILD through
- * the app's own Shiki fence pipeline and inlined as a static region:
+ * the app's own fence pipeline and inlined as a static region:
  *
  *   const example = import.meta.og.code(`
  *     const cart = new Cart();
  *     cart.add(item);
- *   `, 'ts', 'twoslash {2}');
+ *   `, 'ts', '{2}');
  *   // …then:  <Region of={example} />
  *
  * The macro dedents the source (the indentation is an artifact of where the call sits), renders it
- * with the same themes/transformers/meta parsers a markdown fence uses (so `meta` behaves exactly
+ * with the same languages/meta parsers a markdown fence uses (so `meta` behaves exactly
  * like a fence infostring), and rewrites the call to `og_html_region("<baked html>")` — a pure-HTML
  * region, no client JS. Content-addressed via the fence cache, so a snippet renders once per build.
  *
@@ -73,12 +73,19 @@ function line_of(src: string, offset: number): number {
 	return line;
 }
 
-/** A located snippet call: the span to replace, plus its resolved static arguments. `code` carries
- *  `lang`/`meta`; `md` carries only `source` (the markdown text). */
+function column_of(src: string, offset: number): number {
+	return offset - (src.lastIndexOf('\n', offset - 1) + 1);
+}
+
+/** A located snippet call: the span to replace, where it starts (`line` from 1, `column` from 0),
+ *  plus its resolved static arguments. `code` carries `lang`/`meta`; `md` carries only `source`
+ *  (the markdown text). */
 export type CodeCall = {
 	kind: 'code' | 'md';
 	start: number;
 	end: number;
+	line: number;
+	column: number;
 	source: string;
 	lang: string;
 	meta: string;
@@ -119,29 +126,24 @@ function find_calls(src: string, region: JsRegion, id: string): CodeCall[] | nul
 		const method = og_member(n.callee as Node);
 		if (method !== 'code' && method !== 'md') return;
 		const abs = region.offset + n.start;
+		const line = line_of(src, abs);
+		const at = { start: abs, end: region.offset + n.end, line, column: column_of(src, abs) };
 		const args = (n.arguments as Node[] | undefined) ?? [];
 		if (method === 'md') {
 			if (args.length !== 1) {
-				throw new OgygiaError('content_md_arity', { file: id, line: line_of(src, abs) });
+				throw new OgygiaError('content_md_arity', { file: id, line });
 			}
 			const source = dedent(static_string(args[0], src, id, abs, 'text'));
-			calls.push({
-				kind: 'md',
-				start: abs,
-				end: region.offset + n.end,
-				source,
-				lang: '',
-				meta: ''
-			});
+			calls.push({ kind: 'md', ...at, source, lang: '', meta: '' });
 			return;
 		}
 		if (args.length < 2 || args.length > 3) {
-			throw new OgygiaError('content_code_arity', { file: id, line: line_of(src, abs) });
+			throw new OgygiaError('content_code_arity', { file: id, line });
 		}
 		const source = dedent(static_string(args[0], src, id, abs, 'source'));
 		const lang = static_string(args[1], src, id, abs, 'lang');
 		const meta = args[2] ? static_string(args[2], src, id, abs, 'meta') : '';
-		calls.push({ kind: 'code', start: abs, end: region.offset + n.end, source, lang, meta });
+		calls.push({ kind: 'code', ...at, source, lang, meta });
 	});
 	return calls;
 }
@@ -154,8 +156,8 @@ function import_anchor(regions: JsRegion[]): number {
 
 /**
  * Rewrite every `import.meta.og.code(...)` in `src` to an inlined `og_html_region("…")`. ASYNC:
- * `render` bakes each snippet (Shiki) and returns its html. Extension-aware. Returns the input
- * unchanged (same reference) when there is nothing to do.
+ * `render` bakes each snippet (highlighted) and returns its html. Extension-aware. Returns the
+ * input unchanged (same reference) when there is nothing to do.
  */
 export async function rewrite_code(
 	src: string,

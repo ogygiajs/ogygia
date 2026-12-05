@@ -7,7 +7,7 @@ related:
   - reference/constraints
 ---
 
-A link to a page that moved, or to a heading someone renamed, is the kind of mistake nobody notices until a reader clicks it. A **check** looks at your pages and reports problems as **findings**. A finding marked as an error stops the page: the build fails while you prerender, and the page fails to render while you write in dev. `links()` is the check that ships, and a check is a small object, so you can write your own.
+A link to a page that moved, or to a heading someone renamed, is the kind of mistake nobody notices until a reader clicks it. A *check* looks at your pages and reports problems as *findings*. A finding marked as an error stops the page: the build fails while you prerender, and the page fails to render while you write in dev. `links()` is the check that ships, and a check is a small object, so you can write your own.
 
 Turn `links()` on from the first page. Every link to an address that no longer exists fails the build with the file and line. If you add [`redirect_from`](/docs/content/sites/outline#redirects) when you move a page, the old links keep working and the check warns until you update them; `redirected: 'error'` makes those fail too. This site runs it, so every link on this page was checked when it was built.
 
@@ -28,9 +28,9 @@ export const docs = site({
 
 `links()` reads each page's markdown links, which the markdown format collects into `meta.links` along with their text and line, and tests each one against the site's own addresses:
 
-- **`/docs/guides/routing`**, a path under the site's mount prefix: the page must exist. When it exists, a `#fragment` must be the id of one of its headings.
-- **`#setup`**, a fragment on its own: the page itself must have that heading.
-- **An old address** from some page's [`redirect_from`](/docs/content/sites/outline#redirects) still works, through a `308`, but is out of date. That's a warning by default, which names the address to use instead.
+- *`/docs/guides/routing`*, a path under the site's mount prefix: the page must exist. When it exists, a `#fragment` must be the id of one of its headings.
+- *`#setup`*, a fragment on its own: the page itself must have that heading.
+- *An old address* from some page's [`redirect_from`](/docs/content/sites/outline#redirects) still works, through a `308`, but is out of date. That's a warning by default, which names the address to use instead.
 
 It judges a bare page id too (`routing`, `routing#load`), the way [`Link`](/docs/content/sites/shell#overrides) and a [bare prose link](/docs/content/sites/dimensions#links) resolve it. It leaves alone what it can't judge: links with a scheme (`https:`, `mailto:`), `//host` links, paths outside the mount prefix (`/blog/…` on a site mounted at `/docs`), and links to a file (`./diagram.png`, `./x`).
 
@@ -42,11 +42,11 @@ A collection whose entries have no `meta.links` (JSON, a CMS, [blocks](/docs/con
 
 ### Tune the link check {#link-options}
 
-| Option       | Default  | What it does                                                                                                                                     |
-| ------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `anchors`    | `true`   | `false` stops checking `#fragments` against headings.                                                                                            |
-| `redirected` | `'warn'` | A link through an old address: `'error'` fails, `'warn'` reports, `'ok'` says nothing.                                                           |
-| `ignore`     | none     | `(href) => boolean`; `true` skips the link, for paths the site doesn't own: generated files, or other routes of your app on a root-mounted site. |
+| Option | Default | What it does |
+| --- | --- | --- |
+| `anchors` | `true` | `false` stops checking `#fragments` against headings. |
+| `redirected` | `'warn'` | A link through an old address: `'error'` fails, `'warn'` reports, `'ok'` says nothing. |
+| `ignore` | none | `(href) => boolean`; `true` skips the link, for paths the site doesn't own: generated files, or other routes of your app on a root-mounted site. |
 
 ```ts title=src/lib/docs.server.ts
 import { content, links, site } from '@ogygia/content';
@@ -70,9 +70,9 @@ export const docs = site({
 
 Checks run in two places.
 
-**In `docs.load`, for one page.** Every time a page's route runs [`docs.load`](/docs/content/sites/site#mount), the site runs each check on that page. Error findings throw [`content_check_failed`](/e/content_check_failed), which names the page and its source file and lists every finding: the check, the link, what's wrong (`missing page`, `missing anchor #setp`), the link's text and its line. Warnings are logged as [`content_check_warned`](/e/content_check_warned) and the page renders. So a broken link fails the prerender of its page, and shows as an error when you open the page in dev. This also happens on a server that renders pages per request: a page with an error finding fails for the reader too, so catch it before deploying with `docs.check()`.
+*In `docs.load`, for one page.* Every time a page's route runs [`docs.load`](/docs/content/sites/site#mount), the site runs each check on that page. Error findings throw [`content_check_failed`](/e/content_check_failed), which names the page and its source file and lists every finding: the check, the link, what's wrong (`missing page`, `missing anchor #setp`), the link's text and its line. Warnings are logged as [`content_check_warned`](/e/content_check_warned) and the page renders. So a broken link fails the prerender of its page, and shows as an error when you open the page in dev. This also happens on a server that renders pages per request: a page with an error finding fails for the reader too, so catch it before deploying with `docs.check()`.
 
-**In `docs.check()`, for every page.** It runs every check over the whole site and returns the findings as data, without throwing. Use it in a test or a CI step, which matters most on a site that isn't prerendered, where no build visits every page. Pass the mount prefix as `base` (or set it on the site), because links are judged against it: without it, every `/docs/…` link looks like a missing page.
+*In `docs.check()`, for every page.* It runs every check over the whole site and returns the findings as data, without throwing. Use it in a test or a CI step, which matters most on a site that isn't prerendered, where no build visits every page. Pass the mount prefix as `base` (or set it on the site), because links are judged against it: without it, every `/docs/…` link looks like a missing page.
 
 ```ts title=src/lib/docs.test.ts
 import { expect, test } from 'vitest';
@@ -92,8 +92,8 @@ A finding is plain data: `check` (the check's name), `severity` (`'error'` or `'
 
 A check is an object with a `name` and one or both of two functions, each returning findings (or a promise of them):
 
-- **`page(slug, cx)`** checks one page. It runs in `load` for each page, and `docs.check()` runs it over every page when the check has no `site`.
-- **`site(cx)`** checks the whole site at once, for `docs.check()` only. Use it for rules about the whole (no two pages with one title, say).
+- *`page(slug, cx)`* checks one page. It runs in `load` for each page, and `docs.check()` runs it over every page when the check has no `site`.
+- *`site(cx)`* checks the whole site at once, for `docs.check()` only. Use it for rules about the whole (no two pages with one title, say).
 
 `cx` holds `outline` (to [look up addresses](/docs/content/sites/outline#outline-api)), `base` and `ctx`, the read context to pass on. On a site with dimensions, `outline.tree(base, ctx)` gives the default coordinate's tree. Here a house rule requires every page to have a summary:
 
@@ -147,7 +147,7 @@ Checks are rules you choose: you turn them on, set their severity, and can allow
 
 ## Do and don't
 
-- **Do** turn on `links()` from the start. It catches a broken link at build time, before a reader does.
-- **Do** run `docs.check()` in CI for a site that renders per request, where no prerender visits every page.
-- **Do** pass `base` to `docs.check()`, or set it on the site.
-- **Don't** silence a finding with `ignore` when the fix is to change the link or the heading.
+- *Do* turn on `links()` from the start. It catches a broken link at build time, before a reader does.
+- *Do* run `docs.check()` in CI for a site that renders per request, where no prerender visits every page.
+- *Do* pass `base` to `docs.check()`, or set it on the site.
+- *Don't* silence a finding with `ignore` when the fix is to change the link or the heading.

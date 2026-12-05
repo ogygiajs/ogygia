@@ -18,13 +18,13 @@ export const prerender = true;
 export const GET = docs.emit.sitemap({ base: '/docs' });
 ```
 
-| Emission                 | Answers with                                 | Typical path                                                         |
-| ------------------------ | -------------------------------------------- | -------------------------------------------------------------------- |
-| `emit.sitemap(options?)` | `sitemap.xml`, every page as an absolute URL | `/sitemap.xml`                                                       |
-| `emit.llms(options?)`    | `llms.txt`, the site as a markdown index     | `/llms.txt`                                                          |
-| `emit.raw(options?)`     | each page's markdown source                  | `/docs/[...slug].md`                                                 |
-| `emit.rss(options)`      | an RSS 2.0 feed                              | `/blog/rss.xml`                                                      |
-| `emit.search()`          | the search index                             | `/docs/search.json`; see [Search](/docs/content/sites/search#static) |
+| Emission | Answers with | Typical path |
+| --- | --- | --- |
+| `emit.sitemap(options?)` | `sitemap.xml`, every page as an absolute URL | `/sitemap.xml` |
+| `emit.llms(options?)` | `llms.txt`, the site as a markdown index | `/llms.txt` |
+| `emit.raw(options?)` | each page's markdown source | `/docs/[...slug].md` |
+| `emit.rss(options)` | an RSS 2.0 feed | `/blog/rss.xml` |
+| `emit.search()` | the search index | `/docs/search.json`; see [Search](/docs/content/sites/search#static) |
 
 All of them except RSS read the public view: drafts and pages that only a [read context](/docs/content/sites/site#context) shows are left out. The RSS feed lists exactly what its `items` function returns.
 
@@ -132,6 +132,6 @@ export const GET = blog.emit.rss({
 
 ## Do and don't
 
-- **Do** set `origin` once in the site's `data` rather than on each emission.
-- **Do** prerender every emission on a static site.
-- **Don't** write these files by hand. Generated from the outline, the sitemap, `llms.txt` and the raw pages can't list a page the site doesn't have or miss one it does.
+- *Do* set `origin` once in the site's `data` rather than on each emission.
+- *Do* prerender every emission on a static site.
+- *Don't* write these files by hand. Generated from the outline, the sitemap, `llms.txt` and the raw pages can't list a page the site doesn't have or miss one it does.

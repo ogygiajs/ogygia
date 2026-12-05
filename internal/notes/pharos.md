@@ -219,7 +219,7 @@ Kit-first invariants, in force from v1:
    - `redirect_from` frontmatter (convention; `outline(spec, { redirects })` overrides): aliases
      fold into the address space, collision-checked; `site.entries()` includes them so redirect
      stubs prerender; `site.load` 308s them. Durable URLs for inbound links Kit can't see.
-   - `meta.links` — a remark collector (like headings) makes every markdown link data.
+   - `meta.links` — the page's mdsvex document plugin collects every markdown link as data, as it does headings.
    - `audit: true` on `pharos()`: each page's load validates its own links (missing page +
      missing anchor via the target's `meta.headings`); broken link = failed build / dev error,
      file-anchored. `site.audit()` returns the same as plain data for vitest/CI/dynamic sites.
@@ -232,17 +232,17 @@ Kit-first invariants, in force from v1:
    day-1 path (`<Shell><Doc {view} /></Shell>`).
    **Element overrides (the `components:` mechanism) ✅ BUILT.** Plain markdown gets standard-lib
    components with no author markup. The thread: `markdown: { overrides: true|{tags} }` (opt-in
-   flag; default tags `a`/`img`/`code`) → a rehype pass rewrites those tags to `<Ph__Slot tag=…>`,
+   flag; default tags `a`/`img`/`code`) → the page's mdsvex document plugin writes those tags as `<Ph__Slot tag=…>`,
    the preprocessor injects `import Ph__Slot from 'ogygia/pharos/slot'` (fixed specifier — compiler
    knows only tag NAMES). VALUES live in `pharos(outline, { components: { a: Link } })` (app code,
    no import paths) and reach `PharosSlot` via shell context. `PharosSlot` renders the mapped
    component, else falls back to the plain element (broad wrapping is safe). Built-in default
    `a → Link`. This is the seam for a future `img → ogygia/image` (sharp/srcset/blur-up) default,
-   `Aside`, `Tabs`, live-demo blocks. Code override needs shiki OFF to receive raw source (shiki
-   runs at compile time). Dogfood: playground `overrides: true`, welcome page uses PLAIN markdown
+   `Aside`, `Tabs`, live-demo blocks. Code override needs the highlighter OFF to receive raw
+   source (mdsvex's twinkleplop runs at compile time). Dogfood: playground `overrides: true`, welcome page uses PLAIN markdown
    `[setup](intro/setup)` → resolves at render.
    NOT YET: per-collection component maps (roadmap; currently global via markdown config flag);
-   id-form link REWRITE is done via the slot, not a separate remark pass.
+   id-form link REWRITE is done via the slot, not a separate markdown pass.
    **Docs dogfood on chrome ✅** — `apps/docs` page body now renders through `<Doc>` (Toc + Pager
    bricks), `doc-page.css` ported onto `.ph-*` and painted from site tokens. Pixel-checked
    (desktop + mobile bottom-nav + keep-reading/pager): visually identical to the hand-built page.

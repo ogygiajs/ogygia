@@ -3,6 +3,7 @@ import type { Heading, LinkRef } from './index.ts';
 import { region } from '@ogygia/core';
 import { prebaked_region } from '@ogygia/core/internal';
 import { OgygiaError } from './messages/runtime.ts';
+import { compiled_sections, is_page_section } from './markdown/sections.ts';
 import {
 	defineSource,
 	toRawSource,
@@ -55,6 +56,13 @@ const markdown_format: Format<unknown, MarkdownMeta> = (resolved, id) => {
 		typeof mod.__ogygia_source === 'function'
 			? (mod.__ogygia_source as () => Promise<string>)
 			: undefined;
+	const load: unknown = mod.__ogygia_sections;
+	if (source && typeof load === 'function')
+		compiled_sections.set(source, async () => {
+			const sections: unknown = await load();
+			if (Array.isArray(sections) && sections.every(is_page_section)) return sections;
+			throw new OgygiaError('content_search_sections_invalid', { id });
+		});
 	const baked = (mod.__ogygia_region as { html?: string } | undefined)?.html;
 	const css_id = typeof mod.__ogygia_css === 'string' ? mod.__ogygia_css : undefined;
 	return {

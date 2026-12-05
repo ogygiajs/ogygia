@@ -9,13 +9,13 @@ related:
 
 On a `csr = false` page each island hydrates as its own root. Svelte's component tree stops at the island's edge, and a value passed into an island crosses as a serialized copy, not a reference. So two islands don't share state unless you give them a way to. Pick by where the state is born and who reads it:
 
-| You need                                                   | Use                                                           |
-| ---------------------------------------------------------- | ------------------------------------------------------------- |
-| State inside one island                                    | Plain `$state` in that island.                                |
-| App-wide state that starts in the browser                  | [Module state](#module-state) in a `.svelte.ts` file.         |
-| An object the server makes, handed to a few islands        | A [wired class](#sharing-state), passed as a prop.            |
-| A value many islands in a subtree read (user, theme, cart) | [Context](#context).                                          |
-| State that survives moving to the next page                | A [named codec](#continuity-surviving-navigation), or `keep`. |
+| You need | Use |
+| --- | --- |
+| State inside one island | Plain `$state` in that island. |
+| App-wide state that starts in the browser | [Module state](#module-state) in a `.svelte.ts` file. |
+| An object the server makes, handed to a few islands | A [wired class](#sharing-state), passed as a prop. |
+| A value many islands in a subtree read (user, theme, cart) | [Context](#context). |
+| State that survives moving to the next page | A [named codec](#continuity-surviving-navigation), or `keep`. |
 
 Functions, stores and the full list of what crosses are on [Serialization](/docs/data-state/boundary).
 
@@ -95,7 +95,7 @@ export class Cart {
 
 `encode` says what leaves and `decode` says how to rebuild it. You write both, so nothing is guessed from the class's shape. The class has to be exported from your app's source; [`wire`](/docs/macros/wire) has the full contract.
 
-Create one instance and pass it to as many islands as you like. The islands are separate bundles, but they share **one live object**: when one calls `cart.add()`, the other repaints.
+Create one instance and pass it to as many islands as you like. The islands are separate bundles, but they share *one live object*: when one calls `cart.add()`, the other repaints.
 
 ```svelte title=src/routes/shop/+page.svelte
 <script>
@@ -132,11 +132,11 @@ The two widgets below are separate islands that share one `Cart`, passed as a pr
 
 ### How it stays live
 
-The codec only copies data. The object stays live because the server gives each instance one **id**, and the browser rebuilds each id once and hands every island the same object. An island that wakes late (`visible`, `idle`) gets the instance the others already hold, with its current state.
+The codec only copies data. The object stays live because the server gives each instance one *id*, and the browser rebuilds each id once and hands every island the same object. An island that wakes late (`visible`, `idle`) gets the instance the others already hold, with its current state.
 
 ### Why the server never mixes visitors {#server-safe}
 
-The browser remembers rebuilt instances, but the **server never does**. Every request, and every server island render, decodes fresh, so one visitor's state never renders into another visitor's HTML. Create the instance per request, in the page or in `load`, like any other prop. The `encode` result travels with the props, so the server HTML and the first paint in the browser agree.
+The browser remembers rebuilt instances, but the *server never does*. Every request, and every server island render, decodes fresh, so one visitor's state never renders into another visitor's HTML. Create the instance per request, in the page or in `load`, like any other prop. The `encode` result travels with the props, so the server HTML and the first paint in the browser agree.
 
 ## Context
 
@@ -189,12 +189,14 @@ An island calls the getter during setup, like Svelte's `getContext`, and keeps t
 `getContext` from `ogygia` is Svelte's own, re-exported so the imports read well together. ogygia fills each island's context when it hydrates, so a plain `getContext(Symbol.for('cart'))` reads the same value as `getCart()`.
 
 ::: note Moving from the callable form
+
 Up to 0.13, `createContext(key, default?)` returned a callable: `cartCtx(cart)` made a `<Provide>` entry and `cartCtx.get()` read it, keyed by the plain string. That form is gone. Destructure instead, call the setter above, and ask `has()` where you used a default. The key is now `Symbol.for(name)`, not the string, so move a context's provider and its readers together.
+
 :::
 
 ### Swap the import in an existing layout {#drop-in}
 
-For a layout that already calls Svelte's `setContext`, the smallest change is the import. `setContext` from `ogygia` does what Svelte's does, and on the server it also records each value, so every island on the page can read it with its usual `getContext('key')`. The result is one flat **page root** every island inherits.
+For a layout that already calls Svelte's `setContext`, the smallest change is the import. `setContext` from `ogygia` does what Svelte's does, and on the server it also records each value, so every island on the page can read it with its usual `getContext('key')`. The result is one flat *page root* every island inherits.
 
 A key crosses when the browser can rebuild it: a string, or `Symbol.for('name')`. A one-off `Symbol()` key can't cross ([`context_key_one_off`](/e/context_key_one_off); the build also warns, [`region_context_key_one_off`](/e/region_context_key_one_off)).
 
@@ -234,17 +236,17 @@ A third argument, `{ islands: false }`, keeps a key for the server-rendered tree
 
 The two widgets below are separate islands, and neither gets a prop. Both call `getCart()` and reach the same live `Cart`, so clicking Add repaints the count:
 
-<ContextDemo />
+<ContextDemo/>
 
 ### What a context value can be {#context-values}
 
 Context values cross like island props:
 
-- **Plain data** comes back as a **copy** taken when it was set. Each island gets its own, so a change in one isn't seen by another. Right for a theme, a user name or config.
-- **A wired class** comes back as **one live instance**, the same object in every island. Use it when islands have to see each other's changes.
-- **A store** comes back as one live store, shared by every island. See [Stores](/docs/data-state/boundary#stores).
-- **A function** crosses only when marked with `import.meta.og.$`. See [Pass a function](/docs/data-state/boundary#functions).
-- **A snippet** crosses through `<Provide>`, as it does as a prop. A drop-in `setContext` doesn't carry snippets.
+- *Plain data* comes back as a *copy* taken when it was set. Each island gets its own, so a change in one isn't seen by another. Right for a theme, a user name or config.
+- *A wired class* comes back as *one live instance*, the same object in every island. Use it when islands have to see each other's changes.
+- *A store* comes back as one live store, shared by every island. See [Stores](/docs/data-state/boundary#stores).
+- *A function* crosses only when marked with `import.meta.og.$`. See [Pass a function](/docs/data-state/boundary#functions).
+- *A snippet* crosses through `<Provide>`, as it does as a prop. A drop-in `setContext` doesn't carry snippets.
 
 What happens to a value that can't cross depends on how you set it. `<Provide>` takes a bare function for a snippet, so it can freeze quietly, and a class without a codec fails the render. With `setContext`, the key is dropped from the page, so islands read `undefined`. The server-rendered tree still sees it, and dev says why ([`context_value_function`](/e/context_value_function), [`context_dropped`](/e/context_dropped), [`context_unserializable`](/e/context_unserializable)). Once the context written into the page passes 32 kB, dev names the largest keys ([`context_marker_large`](/e/context_marker_large)); `{ islands: false }` is usually the fix.
 
@@ -256,12 +258,12 @@ When Kit hydrates the whole page, islands are plain components in one tree, so t
 
 ### Where context doesn't reach {#context-limits}
 
-- A **server island** (`render: 'deferred'`) renders alone on its endpoint, so it never sees the page's providers. Put the reader in a `wake` island nested inside it.
-- A **provider has to sit above the readers**: `<Provide>` above them in the page, or a drop-in `setContext` anywhere on the page (the page root).
+- A *server island* (`render: 'deferred'`) renders alone on its endpoint, so it never sees the page's providers. Put the reader in a `wake` island nested inside it.
+- A *provider has to sit above the readers*: `<Provide>` above them in the page, or a drop-in `setContext` anywhere on the page (the page root).
 
 ## Persistence across navigations {#continuity-surviving-navigation}
 
-By default state lasts as long as the page: the next page makes a fresh instance. Give a wired class's codec an `id`, and its instance lasts for the **session** instead: the same live object follows the visitor from page to page in the tab.
+By default state lasts as long as the page: the next page makes a fresh instance. Give a wired class's codec an `id`, and its instance lasts for the *session* instead: the same live object follows the visitor from page to page in the tab.
 
 On the next page the server still sends a fresh snapshot. Because the codec is named, the browser joins it to the instance the visitor already has, runs `merge`, and gives every island the same live object. Without a `merge`, the live object wins, so a cart mid-edit beats a fresh server read. Write `merge` to pull in what the server knows better, such as prices or stock.
 
@@ -322,8 +324,8 @@ Secrets are never kept: a password or hidden input, a field whose `autocomplete`
 
 ## Limits and errors {#limits}
 
-- A wired class has to be **exported** from a module your app compiles: `export class Cart`, `export { Cart }`, or a named `export default class Cart`. An anonymous `export default class` fails the build ([`wire_class_anonymous`](/e/wire_class_anonymous)). A class declared somewhere the plugin doesn't compile can't be sent ([`transportable_unregistered`](/e/transportable_unregistered)).
-- An island that only **receives** an instance doesn't have to import its class: the build makes sure the class loads. If it can't, the island fails with [`transportable_class_missing`](/e/transportable_class_missing); import the class as a value there (not `import type`).
+- A wired class has to be *exported* from a module your app compiles: `export class Cart`, `export { Cart }`, or a named `export default class Cart`. An anonymous `export default class` fails the build ([`wire_class_anonymous`](/e/wire_class_anonymous)). A class declared somewhere the plugin doesn't compile can't be sent ([`transportable_unregistered`](/e/transportable_unregistered)).
+- An island that only *receives* an instance doesn't have to import its class: the build makes sure the class loads. If it can't, the island fails with [`transportable_class_missing`](/e/transportable_class_missing); import the class as a value there (not `import type`).
 - Context needs a key the browser can rebuild, shared by the provider and every reader: the name passed to `createContext`, a string, or `Symbol.for('name')`.
 
 See [Constraints](/docs/reference/constraints) for every boundary rule.

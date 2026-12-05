@@ -44,7 +44,7 @@ ogygia({
     presets: { demo: { wake: 'visible', margin: '200px' } },   // named attr bundles
   },
   content: {
-    markdown: { themes, code: { transformers }, remark: [...] }, // the 80% tenant, not the landlord
+    markdown: { highlight, code: { meta }, parsePlugins: [...] }, // the 80% tenant, not the landlord
     presets: { playground: { markdown: { overrides: true } } },  // named partial content-config
     // room for the rest of the content domain (search, emit, formats) in defaults AND presets
   },

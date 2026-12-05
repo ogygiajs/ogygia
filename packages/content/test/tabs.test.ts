@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { transform_tabs, has_tabs } from '../src/markdown/tabs.ts';
+import { transform_tabs, has_tabs, mapped_line } from '../src/markdown/tabs.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
 import { fc } from '@ogygia/config/sim';
 
@@ -377,7 +377,7 @@ describe('malformed / edge cases (never throws, always valid)', () => {
 		expect(labels(src)).toEqual(['Real']);
 	});
 	it('is a no-op on empty input', () => {
-		expect(transform_tabs('')).toEqual({ code: '', used: false });
+		expect(transform_tabs('')).toEqual({ code: '', used: false, from: null });
 	});
 	it('never throws on adversarial fence/marker soup', () => {
 		const src = [
@@ -697,5 +697,18 @@ describe('a fence keeps its identity through the rewrite (#1146)', () => {
 			}),
 			{ numRuns: 3000 }
 		);
+	});
+});
+
+describe("a rewrite's line map", () => {
+	const from = [0, 0, 1, 1, 1, 2];
+
+	it('maps each written line to the source line it came from', () => {
+		expect(from.map((_, at) => mapped_line(from, at))).toEqual(from);
+	});
+
+	it('maps a line past the end of the rewritten page to the last source line, not to its own number', () => {
+		expect(mapped_line(from, from.length)).toBe(2);
+		expect(mapped_line(from, from.length + 10)).toBe(2);
 	});
 });

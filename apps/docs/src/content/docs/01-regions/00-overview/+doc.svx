@@ -10,7 +10,7 @@ related:
 
 The parts of a real page want different things. A menu needs JavaScript. A greeting that names the visitor has to be rendered for each request. A long block of prose inside an interactive widget should never reach the bundle. A search result may be a component the server picks at runtime.
 
-ogygia handles all of these with one idea, the **region**: a part of the page with its own rule for where its HTML comes from and when it wakes up. You make one by adding import attributes to a component import, or, for a held region, by calling `region()`. The tag in your markup doesn't change.
+ogygia handles all of these with one idea, the *region*: a part of the page with its own rule for where its HTML comes from and when it wakes up. You make one by adding import attributes to a component import, or, for a held region, by calling `region()`. The tag in your markup doesn't change.
 
 ```svelte title=src/routes/+page.svelte
 <script>
@@ -30,11 +30,11 @@ Every kind is wrapped in the same `<ogygia-region>` element, and every kind whos
 
 Three import attributes set a region's behavior. Each answers one question:
 
-| Attribute | Question                                       | Values                                                                                                                                                                                                |
-| --------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `render`  | Where does the HTML come from?                 | `'static'` (default): rendered in the page's own server pass · `'deferred'`: fetched from the server later · `'live'`: rendered in the page, then refreshed when the island around it mounts it again |
-| `wake`    | Does it ship JavaScript, and when does it run? | `'load'` · `'idle'` · `'visible'` · `'interaction'` · a media query · `'none'` (never: a lake)                                                                                                        |
-| `fetch`   | When does a deferred region's HTML arrive?     | `'load'` (default) · `'idle'` · `'visible'` · `'interaction'` · a media query                                                                                                                         |
+| Attribute | Question | Values |
+| --- | --- | --- |
+| `render` | Where does the HTML come from? | `'static'` (default): rendered in the page's own server pass · `'deferred'`: fetched from the server later · `'live'`: rendered in the page, then refreshed when the island around it mounts it again |
+| `wake` | Does it ship JavaScript, and when does it run? | `'load'` · `'idle'` · `'visible'` · `'interaction'` · a media query · `'none'` (never: a lake) |
+| `fetch` | When does a deferred region's HTML arrive? | `'load'` (default) · `'idle'` · `'visible'` · `'interaction'` · a media query |
 
 `wake` and `fetch` share one set of timing words, explained in [Timing and nesting](/docs/regions/timing-nesting). A deferred region has no JavaScript of its own, so it takes `fetch`, never `wake`. Writing both fails the build ([`hole_wake_removed`](/e/hole_wake_removed)), and so does `fetch` without `render: 'deferred'` ([`region_import_invalid`](/e/region_import_invalid)). `render: 'static'` on its own marks nothing and fails the build too ([`region_import_invalid`](/e/region_import_invalid)): it's what you get when you leave `render` out.
 
@@ -78,12 +78,12 @@ In the example, the page places a chart that wakes when it scrolls into view and
 
 Each kind is one setting of those attributes, or a call to `region()`:
 
-| Kind                                          | You write                     | What it is                                                                                                |
-| --------------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------- |
-| [Client island](/docs/regions/client-islands) | `with { wake: 'visible' }`    | Rendered in the page's server pass, then hydrated on a schedule. Use it for anything interactive.         |
+| Kind | You write | What it is |
+| --- | --- | --- |
+| [Client island](/docs/regions/client-islands) | `with { wake: 'visible' }` | Rendered in the page's server pass, then hydrated on a schedule. Use it for anything interactive. |
 | [Server island](/docs/regions/server-islands) | `with { render: 'deferred' }` | A hole in the page that the server fills on each request. It can be personal, and it ships no JavaScript. |
-| [Lake](/docs/regions/lakes)                   | `with { wake: 'none' }`       | Static HTML inside an island, kept out of the island's bundle. With `render: 'live'`, it refreshes.       |
-| [Held region](/docs/regions/held-regions)     | `region(Card, props)`         | A region as a value: made in a load or a remote function, sent over the wire, placed with `<Region of>`.  |
+| [Lake](/docs/regions/lakes) | `with { wake: 'none' }` | Static HTML inside an island, kept out of the island's bundle. With `render: 'live'`, it refreshes. |
+| [Held region](/docs/regions/held-regions) | `region(Card, props)` | A region as a value: made in a load or a remote function, sent over the wire, placed with `<Region of>`. |
 
 Markup you don't mark isn't a region at all. It's plain server HTML compiled into the page, which is the default and the cheapest thing you can ship. Children and snippets you pass into an island are one more shape: they cross as regions, as [Snippets](/docs/regions/snippets) explains.
 
@@ -91,11 +91,11 @@ Markup you don't mark isn't a region at all. It's plain server HTML compiled int
 
 A few more attributes adjust a region. They go in the same `with { … }`, except `preset` and `region: 'raw'`, which must each be the only attribute on their import:
 
-- **`keep: 'name'`**: the island keeps its live state across SPA navigations instead of remounting. It needs a `wake`: on a hole or a lake it fails the build ([`region_import_invalid`](/e/region_import_invalid)). See [Persistent islands](/docs/data-state/state-context#continuity-surviving-navigation-persistent-islands).
-- **`preset: 'name'`**: use a named bundle of settings from `ogygia({ presets })`. Presets also hold the options that aren't allowed inline, such as `margin` and `maxAge`. See [`presets`](/docs/reference/api#ogygiavite-presets).
-- **`prefetch`**: warm a deferred region's HTML before its `fetch` moment. Without `render: 'deferred'` it fails the build ([`region_import_invalid`](/e/region_import_invalid)). See [Server islands](/docs/regions/server-islands#prefetch).
-- **`region: 'raw'`**: a held region with no schedule of its own. See [Held regions](/docs/regions/held-regions).
-- **`stitch`**: render a deferred region into a stored page as it is served. `'serve'` fills the hole on your server each time the stored page is served; `'edge'` writes an ESI include (an edge-side include tag) for your CDN to fill, so the stored page stays cached at the edge. In a preset, `true` means `'serve'`. Without `render: 'deferred'` it fails the build ([`region_import_invalid`](/e/region_import_invalid)). See [Personalization](/docs/postrender/personal-parts#stitch-serve).
+- *`keep: 'name'`*: the island keeps its live state across SPA navigations instead of remounting. It needs a `wake`: on a hole or a lake it fails the build ([`region_import_invalid`](/e/region_import_invalid)). See [Persistent islands](/docs/data-state/state-context#continuity-surviving-navigation-persistent-islands).
+- *`preset: 'name'`*: use a named bundle of settings from `ogygia({ presets })`. Presets also hold the options that aren't allowed inline, such as `margin` and `maxAge`. See [`presets`](/docs/reference/api#ogygiavite-presets).
+- *`prefetch`*: warm a deferred region's HTML before its `fetch` moment. Without `render: 'deferred'` it fails the build ([`region_import_invalid`](/e/region_import_invalid)). See [Server islands](/docs/regions/server-islands#prefetch).
+- *`region: 'raw'`*: a held region with no schedule of its own. See [Held regions](/docs/regions/held-regions).
+- *`stitch`*: render a deferred region into a stored page as it is served. `'serve'` fills the hole on your server each time the stored page is served; `'edge'` writes an ESI include (an edge-side include tag) for your CDN to fill, so the stored page stays cached at the edge. In a preset, `true` means `'serve'`. Without `render: 'deferred'` it fails the build ([`region_import_invalid`](/e/region_import_invalid)). See [Personalization](/docs/postrender/personal-parts#stitch-serve).
 
 Any other key on a `.svelte` import fails the build with the list of keys it takes ([`region_attribute_unknown`](/e/region_attribute_unknown)). Keys on other imports, like `with { type: 'json' }`, are left alone. If another tool already uses these names, `ogygia({ importKeys })` renames `wake`, `fetch`, `render`, `preset` and `region` in your `with { … }` clauses. Preset definitions keep the standard names (`wake`, `render`, `fetch`).
 
@@ -142,10 +142,10 @@ export default defineConfig({
 
 The settings vary, but every kind keeps the same promises:
 
-- **Server HTML first.** A client island or a lake renders its real HTML on the server, and its JavaScript attaches to that HTML instead of replacing it. A server island renders its fallback, and its HTML arrives once JavaScript runs.
-- **One hydration.** A region hydrates once and adopts its server DOM in place, with no flash. A region nested in an island joins that island's hydration.
-- **Signed requests.** Every later fetch of a region's HTML goes through an endpoint guarded by a signature made at render time. The browser holds a ticket for one region, not an open door to render any component.
-- **Props cross by value.** Props are serialized into the page, so a prop has to be data, and state that must stay live lives inside the region. [Pass data into an island](/docs/regions/client-islands#props) lists what crosses.
+- *Server HTML first.* A client island or a lake renders its real HTML on the server, and its JavaScript attaches to that HTML instead of replacing it. A server island renders its fallback, and its HTML arrives once JavaScript runs.
+- *One hydration.* A region hydrates once and adopts its server DOM in place, with no flash. A region nested in an island joins that island's hydration.
+- *Signed requests.* Every later fetch of a region's HTML goes through an endpoint guarded by a signature made at render time. The browser holds a ticket for one region, not an open door to render any component.
+- *Props cross by value.* Props are serialized into the page, so a prop has to be data, and state that must stay live lives inside the region. [Pass data into an island](/docs/regions/client-islands#props) lists what crosses.
 
 ## Rules {#rules-that-apply-to-every-kind}
 

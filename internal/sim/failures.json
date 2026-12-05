@@ -254,6 +254,192 @@
 	],
 	"covered": [
 		{
+			"site": "packages/content/src/markdown/highlight.ts > start_highlighter > import:0",
+			"reason": "a start that fails (mdsvex's highlighter or a language that does not load) is not kept: the next highlight starts the highlighter again",
+			"test": "packages/content/test/markdown-start.test.ts",
+			"name": "the first start fails: the next highlight starts it again"
+		},
+		{
+			"site": "packages/content/src/markdown/highlight.ts > start_highlighter > import:1",
+			"reason": "twoslash on without its optional peer installed fails the build with content_twoslash_missing, naming the package",
+			"test": "packages/content/test/twoslash-missing.test.ts",
+			"name": "twoslash on without @twinkleplop/twoslash installed fails the build, naming the package"
+		},
+		{
+			"site": "packages/content/src/markdown/highlight.ts > start_highlighter > import:2",
+			"reason": "svelte twoslash without its optional peer installed fails the build with content_twoslash_missing, naming that package",
+			"test": "packages/content/test/twoslash-missing.test.ts",
+			"name": "svelte twoslash without @twinkleplop/twoslash-svelte installed fails the build, naming that package"
+		},
+		{
+			"site": "packages/content/src/markdown/highlight.ts > optional > catch:0",
+			"reason": "an optional peer that does not load is caught and named, never a bare module-not-found",
+			"test": "packages/content/test/twoslash-missing.test.ts",
+			"name": "twoslash on without @twinkleplop/twoslash installed fails the build, naming the package"
+		},
+		{
+			"site": "packages/content/src/markdown/highlight.ts > optional > throw:0",
+			"reason": "the caught load failure becomes content_twoslash_missing, naming the package to install",
+			"test": "packages/content/test/twoslash-missing.test.ts",
+			"name": "svelte twoslash without @twinkleplop/twoslash-svelte installed fails the build, naming that package"
+		},
+		{
+			"site": "packages/content/src/markdown/highlight.ts > optional > throw:1",
+			"reason": "an installed optional peer that fails to load for any other reason becomes content_twoslash_load_failed, naming the cause, never reported as missing",
+			"test": "packages/content/test/twoslash-load.test.ts",
+			"name": "an installed twoslash package that fails to load is not reported as missing: its own code names the cause"
+		},
+		{
+			"site": "packages/content/src/markdown/options.ts > refuse_options > throw:0",
+			"reason": "an option mdsvex 1.x removed fails the build with content_markdown_option_removed, naming it and what to use instead, rather than being ignored",
+			"test": "packages/content/test/markdown.test.ts",
+			"name": "an option mdsvex 1.x removed fails the build, naming it and what to use instead"
+		},
+		{
+			"site": "packages/content/src/markdown/options.ts > refuse_options > throw:1",
+			"reason": "an unknown key fails the build with content_markdown_option_unknown, naming the camelCase key it spells or listing the options, rather than being ignored",
+			"test": "packages/content/test/markdown-options.test.ts",
+			"name": "a snake_case spelling of an offered option names the camelCase one"
+		},
+		{
+			"site": "packages/content/src/markdown/highlight.ts > check_twoslash > throw:0",
+			"reason": "a twoslash object that is neither { svelte } nor a map of highlighters fails the build with content_twoslash_invalid, naming its keys, rather than being read as one or the other",
+			"test": "packages/content/test/twoslash-map.test.ts",
+			"name": "a twoslash object that is neither { svelte } nor a map of highlighters fails with a code, naming the key as highlight() was given it"
+		},
+		{
+			"site": "packages/content/src/markdown/document.ts > document_plugin > fixed_id > catch:0",
+			"reason": "mdsvex's refusal of an explicit heading id another heading has is caught where the id is asked for",
+			"test": "packages/content/test/heading-id-taken.test.ts",
+			"name": "fails the build with a code naming the page, both headings and the fix"
+		},
+		{
+			"site": "packages/content/src/markdown/document.ts > document_plugin > fixed_id > throw:1",
+			"reason": "the caught refusal becomes content_heading_id_taken, naming the page, both headings and the fix",
+			"test": "packages/content/test/heading-id-taken.test.ts",
+			"name": "two headings that ask for one id fail the same way"
+		},
+		{
+			"site": "packages/content/src/markdown/highlight.ts > render_code > catch:0",
+			"reason": "a highlighter mdsvex cannot start, or a fence meta it cannot read (a line past the end), is caught at highlight(), rather than escaping as a bare error",
+			"test": "packages/content/test/highlighters.test.ts",
+			"name": "highlight() with a line highlight past the end of its code fails coded, naming the line"
+		},
+		{
+			"site": "packages/content/src/markdown/highlight.ts > render_code > throw:0",
+			"reason": "a coded failure at the highlighter's start (a twoslash object that is not a map, a missing checker) passes through with its own code, never wrapped",
+			"test": "packages/content/test/highlighters.test.ts",
+			"name": "highlight() with a twoslash object that is not a map fails with its own code, never wrapped"
+		},
+		{
+			"site": "packages/content/src/markdown/highlight.ts > render_code > throw:1",
+			"reason": "the caught failure becomes content_markdown_compile_failed at highlight():1:0 with the highlighter's own message",
+			"test": "packages/content/test/highlighters.test.ts",
+			"name": "highlight() with a line highlight past the end of its code fails coded, naming the line"
+		},
+		{
+			"site": "packages/content/src/markdown/highlight.ts > highlight > throw:0",
+			"reason": "a highlight before markdown is set up fails with content_highlight_unconfigured, naming the config that sets it up",
+			"test": "packages/content/test/highlighters.test.ts",
+			"name": "a highlight before markdown is set up fails, naming the config that sets it up"
+		},
+		{
+			"site": "packages/content/src/markdown/document.ts > document_plugin > throw:0",
+			"reason": "an override for a tag markdown never writes fails the build with content_overrides_tag_unknown, naming it and the tags it writes",
+			"test": "packages/content/test/markdown.test.ts",
+			"name": "an override for a tag markdown never writes fails the build, naming it and the tags it writes"
+		},
+		{
+			"site": "packages/content/src/markdown/preprocess.ts > with_metadata > throw:0",
+			"reason": "mdsvex's frontmatter export in a form not read back fails the build with content_markdown_metadata_unread, rather than a page with two metadata exports",
+			"test": "packages/content/test/markdown-start.test.ts",
+			"name": "mdsvex writes the frontmatter in a form not read back: the build fails coded, never with two metadata exports"
+		},
+		{
+			"site": "packages/content/src/markdown/preprocess.ts > markdown_group > markup > catch:0",
+			"reason": "a compile mdsvex refuses is caught, coded and not kept: the next compile of the page renders",
+			"test": "packages/content/test/markdown-start.test.ts",
+			"name": "mdsvex fails once: the build error is coded, and the next compile of the page renders"
+		},
+		{
+			"site": "packages/content/src/markdown/preprocess.ts > markdown_group > markup > throw:0",
+			"reason": "a coded failure inside the compile (the frontmatter parser's own) passes through with its own code, never wrapped",
+			"test": "packages/content/test/markdown.test.ts",
+			"name": "frontmatter the parser refuses fails with its own code, never wrapped as a compile failure"
+		},
+		{
+			"site": "packages/content/src/markdown/preprocess.ts > markdown_group > markup > throw:1",
+			"reason": "any other compile failure becomes content_markdown_compile_failed, naming the page and mdsvex's message",
+			"test": "packages/content/test/markdown-start.test.ts",
+			"name": "mdsvex fails once: the build error is coded, and the next compile of the page renders"
+		},
+		{
+			"site": "packages/content/src/markdown/text-ranges.ts > text_ranges > catch:0",
+			"reason": "a page mdsvex refuses is caught where the macro check reads its ranges, and nothing is kept: the next read parses the page again",
+			"test": "packages/content/test/markdown-start.test.ts",
+			"name": "a page mdsvex refuses fails coded, naming the page, and keeps nothing: the next read has its ranges"
+		},
+		{
+			"site": "packages/content/src/markdown/text-ranges.ts > text_ranges > throw:0",
+			"reason": "the caught refusal becomes content_markdown_compile_failed at the page's line and column, with mdsvex's message",
+			"test": "packages/content/test/markdown-start.test.ts",
+			"name": "a page mdsvex refuses fails coded, naming the page, and keeps nothing: the next read has its ranges"
+		},
+		{
+			"site": "packages/content/src/markdown/extensions.ts > written_lines > throw:0",
+			"reason": "two markdown extensions that both say where a page's lines were written fail the build with content_markdown_written_twice, naming the page and both, rather than one map winning without a word",
+			"test": "packages/content/test/markdown-extensions.test.ts",
+			"name": "two extensions that both say where a page was written fail the build, naming both"
+		},
+		{
+			"site": "packages/content/src/markdown/preprocess.ts > register_island_scanner > scan > walk > catch:0",
+			"reason": "a folder under src the build scan cannot read holds no pages to watch, and the scan reads the rest; proved by hand: the catch made to rethrow turns the test red",
+			"test": "packages/content/test/markdown.test.ts",
+			"name": "a folder under src the build scan cannot read holds no pages, and the scan still reads the rest"
+		},
+		{
+			"site": "packages/content/src/markdown/preprocess.ts > load_math > import:0",
+			"reason": "the math renderer, loaded only when math is on; a load that fails is coded content_markdown_compile_failed with its reason, and is not kept: the next compile loads it again",
+			"test": "packages/content/test/markdown-math-load.test.ts",
+			"name": "a math renderer that does not load fails the page coded, and the next compile loads it again"
+		},
+		{
+			"site": "packages/content/src/site/search-sections.ts > parsed_sections > catch:0",
+			"reason": "a source's page mdsvex refuses is caught where the search index parses it, never a partial read",
+			"test": "packages/content/test/search-sections.test.ts",
+			"name": "a page mdsvex refuses fails with content_search_page_refused, saying why"
+		},
+		{
+			"site": "packages/content/src/site/search-sections.ts > parsed_sections > throw:0",
+			"reason": "the caught refusal becomes content_search_page_refused, with mdsvex's reason",
+			"test": "packages/content/test/search-sections.test.ts",
+			"name": "a page mdsvex refuses fails with content_search_page_refused, saying why"
+		},
+		{
+			"site": "packages/content/src/site/search.ts > load_sections > import:0",
+			"reason": "the section reader, loaded on first use so importing the package does not load the markdown compiler; a load that fails is coded content_search_sections_load_failed with its reason",
+			"test": "packages/content/test/search-sections-load.test.ts",
+			"name": "a section reader that does not load fails splitSections and stripProse coded, with its reason"
+		},
+		{
+			"site": "packages/content/src/site/search.ts > load_sections > catch:0",
+			"reason": "the failed load is caught where the section reader loads, for both the index build and splitSections",
+			"test": "packages/content/test/search-sections-load.test.ts",
+			"name": "a section reader that does not load fails the index build coded, with its reason"
+		},
+		{
+			"site": "packages/content/src/site/search.ts > load_sections > throw:0",
+			"reason": "the caught load failure becomes content_search_sections_load_failed, with the first cause as its reason",
+			"test": "packages/content/test/search-sections-load.test.ts",
+			"name": "a section reader that does not load fails the index build coded, with its reason"
+		},
+		{
+			"site": "packages/compiler/src/vite/plugin-api.ts > resolve_plugins > markup > throw:0",
+			"reason": "a markup format with no text reader fails at registration with plugin_markup_text_missing, naming the plugin, rather than every sample on its pages being checked as code",
+			"test": "packages/compiler/test/plugins.test.ts",
+			"name": "a markup format with no text reader fails at registration, naming the plugin"
+		},
+		{
 			"site": "packages/core/src/server/kept-facts.ts > plain_facts > catch:0",
 			"reason": "data that throws as it is read (a getter), or is too deep to walk, is answered null, and devalue writes it or names it; proved by hand: the catch made to rethrow turns the test red",
 			"test": "packages/core/test/render-page-kept.test.ts",
@@ -4040,6 +4226,12 @@
 			"name": "a module of the wrong shape is refused with the code that names it"
 		},
 		{
+			"site": "packages/content/src/formats.ts > markdown_format > throw:2",
+			"reason": "a page module's sections loader that gives no list of sections fails the search read with content_search_sections_invalid, never a wrong-shaped index",
+			"test": "packages/content/test/search-sections.test.ts",
+			"name": "a page module whose sections loader gives no list of sections, or a section whose heading is not a heading, fails with content_search_sections_invalid, naming the page"
+		},
+		{
 			"site": "packages/content/src/schema.ts > parseSchema > catch:0",
 			"reason": "`catch (e) { … content_schema_failed … }`: proved: the catch made to rethrow loses the code, red twice",
 			"test": "packages/content/test/content.test.ts",
@@ -4883,7 +5075,7 @@
 			"site": "packages/compiler/src/build-cache.ts > BuildCache > set > catch:0",
 			"reason": "`catch { // ok: best effort; a failed write means a recompute next tim…`: proved: the catch made to rethrow turns the test red, twice",
 			"test": "packages/compiler/test/build-cache.test.ts",
-			"name": "a value it cannot write is not kept, and nothing throws"
+			"name": "a value it cannot write is not kept, the caller is told, and nothing throws"
 		},
 		{
 			"site": "packages/compiler/src/build-cache.ts > BuildCache > get > parse:0",
@@ -5924,8 +6116,8 @@
 			"name": "unknown preset on a variant errors listing the configured names"
 		},
 		{
-			"site": "packages/content/src/markdown/index.ts > all_exist > import:0",
-			"reason": "node:fs, a Node built-in the markdown preprocessor (a build and dev step, run in Node) always has; the test reaches it with a kept compile whose read file is gone, and the compile runs again",
+			"site": "packages/content/src/markdown/preprocess.ts > stamps_of > catch:0",
+			"reason": "a file a kept compile read that is gone has no time: the kept compile is not reused, and the page compiles again",
 			"test": "packages/content/test/markdown-extensions.test.ts",
 			"name": "a file the extension’s output reads, gone since the document was kept, compiles it again so the extension says so"
 		},
@@ -6784,6 +6976,18 @@
 	],
 	"impossible": [
 		{
+			"site": "packages/content/src/markdown/document.ts > document_plugin > fixed_id > throw:0",
+			"why": "mdsvex's ctx.id(id, { fixed: true }) throws only a HeadingIdError, for an id another heading already has, so the catch never holds another error to pass on; the test asks for every taken id there is: a slug's, and another explicit one's.",
+			"by": "packages/content/test/heading-id-taken.test.ts",
+			"name": "two headings that ask for one id fail the same way"
+		},
+		{
+			"site": "packages/content/src/markdown/highlight.ts > get_highlighter > stale:0",
+			"why": "a flights' get is STALE only when its world moves, a drop or dispose ends its flight, a fresh flight supersedes it, or the caller's signal aborts. The highlighters' flights has no world, and its type, HighlighterStarts, is a get by ask alone: no drop, no dispose, no fresh, no signal compiles. So no highlighter's start is ever STALE.",
+			"by": "packages/content/src/markdown/highlight.ts",
+			"name": "HighlighterStarts"
+		},
+		{
 			"site": "packages/core/src/server/render-page.ts > kept_for > parse:0",
 			"why": "it parses a kept text of kind plain, which plain_facts wrote with JSON.stringify in this process and nothing else can change: JSON.parse of JSON.stringify's output never throws.",
 			"by": "packages/core/src/server/kept-facts.ts",
@@ -6800,12 +7004,6 @@
 			"why": "it parses the endpoint the hole just fetched and a refusal's final URL. The hole fetched only an endpoint is_allowed_region_endpoint took, which parsed it against the page; a refusal's final URL is a Response's url, an absolute URL the browser wrote. Neither throws, so the message never goes without its id.",
 			"by": "packages/core/src/runtime/html-sink.ts",
 			"name": "is_allowed_region_endpoint"
-		},
-		{
-			"site": "packages/content/src/site/search.ts > split_sections > throw:0",
-			"why": "the section-starts rule's report. pair_headings walks the parsed headings with one cursor that only moves forward, so each collected heading pairs with a later parsed heading than the one before, and the starts always rise; the test holds that two collected headings with one text never pair with one parsed heading.",
-			"by": "packages/content/test/search-sections.test.ts",
-			"name": "two collected headings with one text pair with two headings in the source, never one twice"
 		},
 		{
 			"site": "packages/core/src/runtime/import-again.ts > import_file > stale:0",
@@ -7045,17 +7243,6 @@
 		"packages/content/src/macros/git.ts > safe > catch:0",
 		"packages/content/src/macros/loaders.ts > extract_preset > throw:0",
 		"packages/content/src/macros/regions.ts > glob_relative > catch:0",
-		"packages/content/src/markdown/index.ts > load_mdsvex > import:0",
-		"packages/content/src/markdown/index.ts > load_mdsvex > catch:0",
-		"packages/content/src/markdown/index.ts > load_mdsvex > throw:0",
-		"packages/content/src/markdown/index.ts > register_island_scanner > scan > import:0",
-		"packages/content/src/markdown/index.ts > register_island_scanner > scan > import:1",
-		"packages/content/src/markdown/index.ts > register_island_scanner > scan > walk > catch:0",
-		"packages/content/src/markdown/index.ts > ogygiaPreprocess > markup > stale:0",
-		"packages/content/src/markdown/shiki.ts > run > import:0",
-		"packages/content/src/markdown/shiki.ts > get_highlighter > stale:0",
-		"packages/content/src/markdown/shiki.ts > highlight > throw:0",
-		"packages/content/src/markdown/shiki.ts > highlight > stale:0",
 		"packages/content/src/server.ts > withRemotes > list > throw:0",
 		"packages/content/src/site/dimensions.ts > Dimensions > constructor > throw:0",
 		"packages/content/src/site/dimensions.ts > Dimensions > constructor > throw:1",

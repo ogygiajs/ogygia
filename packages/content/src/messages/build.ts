@@ -57,12 +57,100 @@ export const CONTENT_BUILD_ERRORS = {
 			pass the highlighting options to \`highlight()\` as its third argument.
 		`
 	},
-	content_mdsvex_missing: {
-		text: (): string =>
-			`Markdown content needs the optional peer dependency "mdsvex". Install it:\n  npm i -D mdsvex   (or the pnpm / yarn / bun equivalent)`,
+	content_twoslash_invalid: {
+		text: (a: { option: string; keys: string }): string =>
+			`${a.option} is an object with ${a.keys}: it takes \`{ svelte: true }\`, or a map of language to highlighter function.`,
 		details: (): string => prose`
-			Markdown is compiled with \`mdsvex\`, an optional peer dependency: it is not installed
-			with \`@ogygia/content\`, so an app that uses markdown installs it.
+			\`markdown.highlight.twoslash\` takes \`true\`, \`{ svelte: true }\` (Svelte fences too), or
+			mdsvex's own map of language to highlighter, where every value is a function. An object
+			that is neither (one that mixes \`svelte\` with highlighters, or one whose values are not
+			functions) would be read one way or the other with no word, so it fails the build. The
+			message lists its keys. An empty object is a map of no checkers, as mdsvex reads it.
+		`
+	},
+	content_heading_id_taken: {
+		text: (a: { file: string; id: string; first: string; second: string }): string =>
+			`${a.file}: the heading ${a.second} asks for the id \`${a.id}\`, which the heading ${a.first} has. Give one of them another id with \`{#…}\`.`,
+		details: (): string => prose`
+			Every heading of a page gets its own id, so a link to \`#id\` reaches one heading. A
+			heading's \`{#id}\` asks for an id, and that id is fixed: it is never changed to make room.
+			Here one heading asked for an id that an earlier heading already has, either its own
+			\`{#id}\` or the one made from its text. Give one of them another id with \`{#…}\`.
+		`
+	},
+	content_markdown_option_unknown: {
+		text: (a: { option: string; instead: string }): string =>
+			`${a.option} is not a markdown option. ${a.instead}`,
+		details: (): string => prose`
+			The \`markdown\` config of \`content()\` (its \`code\` and \`highlight\` too, and
+			\`highlight()\`'s options) takes a fixed set of keys, written in camelCase. A key it does
+			not know would do nothing, so it fails the build instead. The message names the key, and
+			the camelCase key it is a spelling of, or the keys there are. mdsvex 1.x options that
+			are not offered (\`components\`, \`directives\`, \`footnotes\`, \`links\`, \`snippets\`,
+			\`sources\` and the rest) fail this way too: ogygia's own pass does what they would, or
+			they would change what it writes. A parse plugin in \`parsePlugins\` can do most of what
+			one of them does.
+		`
+	},
+	content_markdown_option_removed: {
+		text: (a: { option: string; instead: string }): string =>
+			`${a.option} is gone: markdown compiles with mdsvex 1.x and highlights with twinkleplop now. ${a.instead}`,
+		details: (): string => prose`
+			\`@ogygia/content\` compiles markdown with mdsvex 1.x, which has its own markdown parser
+			and highlights code with twinkleplop. Options that only meant something to mdsvex 0.x,
+			remark, rehype or Shiki are gone: \`remark\` and \`rehype\` (mdsvex parse plugins take
+			their place, in \`parsePlugins\`), \`layout\` (mdsvex 1.x \`templates\` take its place,
+			picked with \`defaultTemplate\` or \`selectTemplate\`, or wrap the page in its route),
+			\`themes\` and \`defaultColor\` (colors come from a stylesheet, the ogygia theme or your
+			own), \`code.transformers\` (mdsvex's \`highlight.annotations\` take their place), and
+			\`langs\` (every language mdsvex's highlighter has is loaded; \`highlight.languages\` adds
+			one).
+			The message names the option and what to use.
+		`
+	},
+	content_markdown_compile_failed: {
+		text: (a: { file: string; line: number; column: number; message: string }): string =>
+			`${a.file}:${a.line}:${a.column}: the markdown does not compile: ${a.message}`,
+		details: (): string => prose`
+			mdsvex could not compile a markdown page: a code fence's meta names a line past the end of
+			the fence, a footnote has no definition, the frontmatter is not valid, or something else
+			its message says. Fix the page at the line it names.
+		`
+	},
+	content_markdown_metadata_unread: {
+		text: (): string => 'the frontmatter mdsvex exports is not where ogygia reads it',
+		details: (): string => prose`
+			ogygia adds the outline and the links to the \`metadata\` mdsvex exports from a page's
+			frontmatter, and finds that export by its text. This mdsvex wrote it another way, so the
+			two do not fit: install the mdsvex version \`@ogygia/content\` names, or report it.
+		`
+	},
+	content_overrides_tag_unknown: {
+		text: (a: { tag: string; known: string }): string =>
+			`markdown.overrides.tags names '${a.tag}', which markdown does not render. It renders: ${a.known}.`,
+		details: (): string => prose`
+			\`overrides.tags\` picks which markdown elements render through the site's component
+			slot. One name in it is no element markdown writes, so nothing would ever render through
+			it. Fix the name, or drop it.
+		`
+	},
+	content_twoslash_missing: {
+		text: (a: { option: string; name: string; reason: string }): string =>
+			`${a.option} needs ${a.name}, and it does not load: ${a.reason}`,
+		details: (): string => prose`
+			Twoslash hovers run through \`@twinkleplop/twoslash\` (and \`@twinkleplop/twoslash-svelte\`
+			for \`{ svelte: true }\`), optional peer dependencies of \`@ogygia/content\`. Install the
+			package the message names, or turn \`highlight.twoslash\` off.
+		`
+	},
+	content_twoslash_load_failed: {
+		text: (a: { option: string; name: string; reason: string }): string =>
+			`${a.option} loads ${a.name}, which is installed but fails to load: ${a.reason}`,
+		details: (): string => prose`
+			The twoslash package is installed, but importing it threw: a package it needs is missing,
+			its install is broken, or it does not match this version of \`@ogygia/content\`. The message
+			ends with the error the import threw. Reinstall the package, or install what the error
+			names.
 		`
 	},
 	content_preset_unknown_variant: {
@@ -194,9 +282,21 @@ export const CONTENT_BUILD_ERRORS = {
 			`the Vite plugin '${a.plugin}' offers a markdown extension content cannot read.`,
 		details: (): string => prose`
 			A plugin offers a markdown extension on its \`api.ogygiaMarkdown\`: a \`name\`, a
-			\`cache_key()\`, and optionally \`rehype\` entries and a \`finish\` step. This one is not
+			\`cache_key()\`, and optionally \`parse\` (mdsvex 1.x parse plugins), a \`finish\` step and \`written\`
+			(where the lines of a page it rewrote were written). This one is not
 			shaped that way, so its markdown would compile without it. The plugin and this version of
 			\`@ogygia/content\` do not fit: update them together.
+		`
+	},
+	content_markdown_written_twice: {
+		text: (a: { file: string; first: string; second: string }): string =>
+			`${a.file}: the markdown extensions '${a.first}' and '${a.second}' both say where its lines were written.`,
+		details: (): string => prose`
+			A markdown extension's \`written\` says where each line of a page it rewrote was written,
+			so links name, and code blocks are scoped by, the lines as the page was written. Two
+			extensions answered for one page, and only one map can be right: links and code-block
+			ids would follow whichever came first. Let one plugin keep the line map for every
+			transform that rewrites the page, or make each answer only for the pages it rewrote.
 		`
 	},
 	content_preset_empty: {
@@ -278,6 +378,21 @@ export const CONTENT_BUILD_ERRORS = {
 
 /** The warnings: `warn(code, args, ...rest)`. */
 export const CONTENT_BUILD_WARNINGS = {
+	content_markdown_warning: {
+		text: (a: {
+			file: string;
+			line: number;
+			column: number;
+			code: string;
+			message: string;
+		}): string => `${a.file}:${a.line}:${a.column}: ${a.message} (${a.code})`,
+		details: (): string => prose`
+			mdsvex compiled a markdown page with a warning: a fence in a language the highlighter does
+			not have (it renders as plain text), a \`[!…]\` marker in a code comment that does not
+			apply, an element a replacement could not take, or a warning from a parse plugin. The
+			page still builds. The code in brackets is mdsvex's own.
+		`
+	},
 	content_loader_in_component: {
 		text: (a: { file: string }): string => prose`
 			${a.file} calls import.meta.og.loader.* inside a component. Loaders build a content corpus

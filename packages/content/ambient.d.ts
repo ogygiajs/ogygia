@@ -49,17 +49,17 @@ interface ImportMetaOg {
 	 */
 	regions(glob: string): import('@ogygia/content').BlockRegistry;
 	/**
-	 * A highlighted code SNIPPET, rendered at BUILD through the app's own Shiki fence pipeline and
+	 * A highlighted code SNIPPET, rendered at BUILD through the app's own fence pipeline and
 	 * inlined as a static region (no client JS). `source` is a STATIC string or template literal
 	 * (a `${…}` interpolation is a build error); `lang` is the language; `meta` is the raw fence
-	 * infostring, so `'twoslash {2-4} file=app.ts'` behaves exactly as in a markdown fence. The
+	 * infostring, so `'{2-4} file=app.ts'` behaves exactly as in a markdown fence. The
 	 * macro dedents `source` and returns a region — render it with `<Region of={…} />`.
 	 */
 	code(source: string, lang: string, meta?: string): import('@ogygia/core').RegionValue;
 	/**
-	 * A Markdown STRING rendered at BUILD through the app's own markdown pipeline (same remark/rehype
-	 * plugins, same Shiki fences) and inlined as a static region — so `md('…')` and a `.md` document
-	 * render identically. `text` is a STATIC string or template literal (no `${…}` interpolation).
+	 * A Markdown STRING rendered at BUILD through the app's own markdown pipeline (same mdsvex parse
+	 * plugins, same highlighted fences) and inlined as a static region — so `md('…')` and a `.md`
+	 * document render identically. `text` is a STATIC string or template literal (no `${…}` interpolation).
 	 * For static prose + fenced code only (dynamic content is a build error); render with
 	 * `<Region of={…} />`.
 	 */

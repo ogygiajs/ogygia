@@ -43,7 +43,7 @@ export const price = (cents: number): string =>
 
 ## Edge cases
 
-- **A component both a registry and a `.svelte` file mark** stays where the bundler puts it, outside the registry's chunk, since a page that never imports the registry renders it too.
-- **A component two registries mark** goes with the first registry by path.
-- **An app with no registry** builds with no `regions-*` chunk, and only `server` changes its shape.
-- **A dependency a region is built from** (a component from an npm package marked in your registry) goes with the registry, not in `server`.
+- *A component both a registry and a `.svelte` file mark* stays where the bundler puts it, outside the registry's chunk, since a page that never imports the registry renders it too.
+- *A component two registries mark* goes with the first registry by path.
+- *An app with no registry* builds with no `regions-*` chunk, and only `server` changes its shape.
+- *A dependency a region is built from* (a component from an npm package marked in your registry) goes with the registry, not in `server`.
