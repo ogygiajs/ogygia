@@ -190,6 +190,20 @@ function all_answer(code: string, e: All): PageKeysAnswer {
 	};
 }
 
+function binds(pattern: Node | null | undefined, name: string): boolean {
+	if (!pattern) return false;
+	if (pattern.type === 'Identifier') return pattern.name === name;
+	if (pattern.type === 'ObjectPattern')
+		return (pattern.properties ?? []).some((p: Node) =>
+			binds(p.type === 'RestElement' ? p.argument : p.value, name)
+		);
+	if (pattern.type === 'ArrayPattern')
+		return (pattern.elements ?? []).some((e: Node) => binds(e, name));
+	if (pattern.type === 'RestElement') return binds(pattern.argument, name);
+	if (pattern.type === 'AssignmentPattern') return binds(pattern.left, name);
+	return false;
+}
+
 /**
  * What an exported helper reads of a page handed to it as its `arg`-th parameter — the bundle-time
  * half of following `helper(page)`. `'all'` when the export is not a plain function (a re-export,
@@ -237,6 +251,7 @@ export function summarize_export(
 						});
 			if (node.type === 'ExportAllDeclaration' && node.source)
 				stars.push(String(node.source.value));
+			if (node.type === 'ExportDefaultDeclaration' && name === 'default') named = true;
 			if (node.type !== 'ExportNamedDeclaration') return;
 			for (const s of node.specifiers ?? []) {
 				if (spec_name(s.exported) !== name) continue;
@@ -255,10 +270,7 @@ export function summarize_export(
 			}
 			const d = node.declaration;
 			if (!d) return;
-			if (
-				d.id?.name === name ||
-				(d.declarations ?? []).some((v: Node) => v.id?.type === 'Identifier' && v.id.name === name)
-			)
+			if (d.id?.name === name || (d.declarations ?? []).some((v: Node) => binds(v.id, name)))
 				named = true;
 			if (d.type === 'FunctionDeclaration' && d.id?.name === name) {
 				fn = d;
