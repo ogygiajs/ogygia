@@ -1035,8 +1035,11 @@ export function settle(
 				: `<!--og-c ${p.k}.${p.i} t ${comment_json(decode(was))}-->`;
 	};
 
+	let after_c = false;
 	for (const tok = new Lexer(html); tok.next();) {
 		if (tok.contested) break;
+		const svelte_comment = after_c;
+		after_c = false;
 		// inside a head asset being lifted out of a document's body: nothing to rewrite until its end
 		if (head_cut) {
 			if (tok.t === 'end' && tok.name === head_cut.name && --head_cut.depth === 0) {
@@ -1066,7 +1069,12 @@ export function settle(
 				const sp = html.indexOf(' ', at + 5);
 				if (sp !== -1 && sp < tok.end) {
 					const k = html.slice(at + 5, sp);
-					if (k === '-' || !plan.has(host_id(k))) {
+					const parent = stack[stack.length - 1];
+					const own_tree =
+						!svelte_comment &&
+						!!parent &&
+						(parent.host !== -1 ? plan.has(parent.host) : parent.introduced);
+					if (k === '-' || !plan.has(host_id(k)) || own_tree) {
 						out.push(html.slice(pos, at));
 						pos = sp + 1;
 					}
@@ -1084,6 +1092,7 @@ export function settle(
 			pos = tok.end;
 			if (is_c && html.startsWith(' c-->', tok.end - 5)) {
 				out.push(plan.has(k) ? html.slice(tok.start, tok.end) : '');
+				after_c = true;
 				continue;
 			}
 			out.push(''); // filled by finish_text
