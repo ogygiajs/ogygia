@@ -143,6 +143,11 @@ the traces it wrote differ from the ones committed (run `pnpm formal` and commit
    defines one as an operator of its own (`MaxFlights == 2`), and a constant the model runs at
    that the design's `Init` and steps read through no definition (`Flights == 1..2` beside a
    `MaxFlights` it no longer reads) are each refused by name.
+   A size can still be read and checked less (`Flights == 1..(MaxFlights - 1)`, a budget met one
+   early), so each model also says how many distinct states its design reaches with no bug planted
+   (`states`), and a run that finds another number fails, saying both: what a model checks
+   changes only with that number, in the diff, with why. The checker's version is pinned, so the
+   count is the same on every machine.
 8. Read every property the promise states. Each operator a promise the design instances defines
    must be read by a property the model lists (through any definition, on down), or be named in
    the model's `unread` with why it is left out (a promise shared by two designs, each checking
@@ -344,7 +349,9 @@ state graph, and after each step compares what the code shows with the design's 
   render, right after `regionFailed`; a teardown of a lifetime that wakes or is awake). Beside the
   design, the rig holds the code's own counts to that pairing at every check: per lifetime, one
   `regionMount` still owed while its wake is `waking` or `awake`, none otherwise, so an unmount
-  dropped or told twice is seen where it happens. A throw of the island's effects or of a
+  dropped or told twice is seen where it happens. The code's mounts told less unmounts told, per
+  region, are compared with the design's own `hooked` too, so a design that keeps a mount owed
+  (`failed_keeps_mount`) is told apart from the code. A throw of the island's effects or of a
   later render lets its island go at once (its boundary takes the markup away: the probe's teardown
   counts it then, and nothing more when the island is taken down). What the region holds is
   compared at every check with the design's `markup`: `server` is the server
