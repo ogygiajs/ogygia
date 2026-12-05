@@ -411,7 +411,9 @@ export async function rewrite_bake(
 		try {
 			literal = uneval(results[i]);
 		} catch (e) {
-			const msg = e instanceof Error ? e.message : String(e);
+			const at = (e as { path?: unknown }).path;
+			const where = typeof at === 'string' && at !== '' ? `, at \`${at}\` of the result` : '';
+			const msg = `${e instanceof Error ? e.message : String(e)}${where}`;
 			throw new OgygiaError('macro_bake_not_serializable', {
 				file: id,
 				line: line_of(src, c.start),

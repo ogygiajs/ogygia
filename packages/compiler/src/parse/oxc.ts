@@ -1,5 +1,7 @@
 import { createRequire } from 'node:module';
 import type { JsRegion } from './scan.ts';
+import { cache } from '@ogygia/machine';
+import { warn } from '../messages.ts';
 
 /**
  * An AST node as the compiler's passes read it: oxc's ESTree and Svelte's template AST, walked
@@ -61,8 +63,22 @@ export function parse_module(code: string, id: string): ParseResult {
 /** Parse one region of the module `id` ({@link og_js_regions}) in its own dialect: a module by its
  *  name, a markup script by its `lang`. */
 export function parse_region(region: JsRegion, id: string): ParseResult {
-	return parse_module(region.code, `${id.split('?')[0]}.${region.lang}`);
+	const file = id.split('?')[0]!;
+	const parsed = parse_module(region.code, `${file}.${region.lang}`);
+	if (!parsed.ok && region.code.includes('import.meta.og.')) {
+		const said = `${file}\0${region.code}`;
+		if (!unparsed_said.has(said)) {
+			unparsed_said.set(said, true);
+			warn('macro_script_unparsed', {
+				file,
+				dialect: region.lang === 'ts' ? 'TypeScript' : 'JavaScript'
+			});
+		}
+	}
+	return parsed;
 }
+
+const unparsed_said = cache<string, true>({ name: 'unparsed macro scripts said', max: 1_000 });
 
 type Span = { start: number; end: number };
 /** What a module imports and re-exports, as oxc's parse records it (offsets exact against the code). */

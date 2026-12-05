@@ -476,6 +476,12 @@
 			"name": "a content mark carrying attributes fails the element: content takes no relocation attributes"
 		},
 		{
+			"site": "packages/compiler/src/parse/oxc.ts > parse_region > not-ok:0",
+			"reason": "a script with a macro call that does not parse is said as macro_script_unparsed, naming the file and dialect, instead of its calls being skipped in silence",
+			"test": "packages/compiler/test/oxc-parse.test.ts",
+			"name": "says a script it cannot parse that holds a macro call, naming the file and the dialect, once per version of that script (#2313)"
+		},
+		{
 			"site": "packages/rewrite/src/pass.ts > run_steps > not-ok:0",
 			"reason": "a held part that cannot go back fails the element instead of sending its render without it",
 			"test": "packages/rewrite/test/hold.test.ts",

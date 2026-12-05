@@ -1,6 +1,14 @@
 {
 	"exempt": [
 		{
+			"id": "packages/compiler/src/messages.ts > WARNED > macro_script_unparsed > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/compiler/src/messages.ts > WARNED > macro_script_unparsed > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
 			"id": "packages/compiler/src/parse/oxc.ts > parse_region",
 			"reason": "build time, once per script region a macro reads: names its dialect and calls parse_module; the parse is the cost, counted where parse_module is"
 		},
