@@ -64,12 +64,8 @@ export function register_router_css(component: unknown, entries: () => RouterCss
 	}
 }
 
-/** KEY registrations, for the pages a router module imports with `import()` (`lazy_router_css`). */
 class KeyRegistrations {
-	/** The build's stylesheet entries by router CSS key: set by the generated
-	 *  `ogygia:server/router-css` in a build. */
 	entries: ((key: string) => RouterCssEntry[]) | null = null;
-	/** The keys of the pages registered as they loaded. */
 	readonly loaded = new Set<string>();
 }
 const keys = new KeyRegistrations();

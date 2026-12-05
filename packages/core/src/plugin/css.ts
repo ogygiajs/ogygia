@@ -31,7 +31,6 @@ const registry = flights({
 });
 /** Said once for the process. */
 const inactive = say({ max: 1 });
-/** Said once per key. */
 const unkeyed_said = say();
 const RULES =
 	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
