@@ -17,6 +17,8 @@
 export const PORTABLE_FORM = '__ogPortable';
 
 type Branded = { [PORTABLE_FORM]?: unknown };
+/** Any function a value can hold. */
+export type Fn = (...args: never[]) => unknown;
 
 function is_plain(v: object): boolean {
 	const proto = Object.getPrototypeOf(v);
@@ -29,20 +31,28 @@ function is_plain(v: object): boolean {
  * mutates the input.
  */
 export function with_portable_forms<T>(value: T): T {
-	return swap(value, new WeakSet()) as T;
+	return map_functions(value, to_portable);
 }
 
-function swap(v: unknown, seen: WeakSet<object>): unknown {
-	if (typeof v === 'function') {
-		const portable = (v as Branded)[PORTABLE_FORM];
-		return portable ?? v;
-	}
+const to_portable = (fn: Fn): unknown => (fn as Branded)[PORTABLE_FORM] ?? fn;
+
+/**
+ * `value` with every function in it (at any depth of plain objects and arrays) replaced by what
+ * `swap_fn` returns for it. Copy-on-write: returns the SAME object when `swap_fn` changes nothing,
+ * and never mutates the input.
+ */
+export function map_functions<T>(value: T, swap_fn: (fn: Fn) => unknown): T {
+	return swap(value, swap_fn, new WeakSet()) as T;
+}
+
+function swap(v: unknown, swap_fn: (fn: Fn) => unknown, seen: WeakSet<object>): unknown {
+	if (typeof v === 'function') return swap_fn(v as Fn);
 	if (!v || typeof v !== 'object' || seen.has(v)) return v;
 	if (Array.isArray(v)) {
 		seen.add(v);
 		let out: unknown[] | null = null;
 		for (let i = 0; i < v.length; i++) {
-			const next = swap(v[i], seen);
+			const next = swap(v[i], swap_fn, seen);
 			if (next !== v[i]) (out ??= v.slice())[i] = next;
 		}
 		return out ?? v;
@@ -52,7 +62,7 @@ function swap(v: unknown, seen: WeakSet<object>): unknown {
 	let out: Record<string, unknown> | null = null;
 	for (const k of Object.keys(v)) {
 		const cur = (v as Record<string, unknown>)[k];
-		const next = swap(cur, seen);
+		const next = swap(cur, swap_fn, seen);
 		if (next !== cur) (out ??= { ...(v as Record<string, unknown>) })[k] = next;
 	}
 	return out ?? v;

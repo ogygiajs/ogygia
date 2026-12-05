@@ -1275,3 +1275,23 @@ test('a page’s own look-alike mark under an inner element the render leaves un
 	expect(host.querySelector('x-k')!.innerHTML).toContain('<!--og-c 0.0 c-->');
 	expect(host.querySelector('x-k i')).not.toBe(null);
 });
+test.each(['<!--og-c 0.1 t "zz"-->', '<!--og-c 0.0 c-->'])(
+	'a page’s own comment that reads like a real mark, copied by the render into its shadow tree, is never read as a mark: %s (#2484)',
+	async (comment) => {
+		const s = await transformMarkup(
+			doc(island(`<demo-card class="own"><p>a</p>${comment}</demo-card>`)),
+			copies_into((c) => `<i>${c}</i>`),
+			{ kind: 'document' }
+		);
+		expect(s.planned).toBe(1);
+		document.head.insertAdjacentHTML('beforeend', SHEET);
+		document.body.innerHTML = s.html.slice(
+			s.html.indexOf('<body>') + 6,
+			s.html.lastIndexOf('</body>')
+		);
+		expect(restore(document)).toBe(1);
+		const host = document.querySelector('demo-card')!;
+		expect(host.innerHTML).toBe(serialized(`<p>a</p>${comment}`));
+		expect(host.shadowRoot!.innerHTML).toBe(`<b>server</b><i>${comment}</i><slot></slot>`);
+	}
+);
