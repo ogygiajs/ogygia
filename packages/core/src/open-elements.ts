@@ -460,6 +460,8 @@ const SVG_CAMEL: ReadonlySet<string> = new Set([
 
 const SPACE_NAMES: readonly Space[] = [false, false, 'svg', 'math'];
 
+const NO_NAMES: readonly string[] = [];
+
 // @why in the HTML spec's in-body rules every start tag but these first opens again the formatting elements a closing tag cut, as text does (test: ../rewrite/test/browser/html-oracle.test.ts › seeded inputs around svg and math integration points and formatting reopened after </p>: where the model is sure, it reads what this engine reads)
 const KEEPS_CUT: ReadonlySet<string> = new Set([
 	'html',
@@ -712,6 +714,16 @@ export class OpenElements {
 	/** The name of the open element at `i` (0: the outermost). */
 	name_at(i: number): string {
 		return this.#names[i];
+	}
+
+	/** The formatting elements the browser opened again between the open elements at `i - 1` and
+	 *  `i` (at `height`: around what opens next), outermost first. The count leaves them out. */
+	reopened(i: number): readonly string[] {
+		if (this.#reopened_at === -1) return NO_NAMES;
+		const at = this.#phantom_at;
+		let out: string[] | null = null;
+		for (let j = at.length - 1; j >= 0; j--) if (at[j] === i) (out ??= []).push(this.#phantoms[j]);
+		return out ?? NO_NAMES;
 	}
 
 	/** The innermost open element an end tag cannot close past (a `<p>`, a `<div>`, a `<table>`…),

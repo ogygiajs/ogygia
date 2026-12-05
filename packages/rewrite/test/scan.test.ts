@@ -84,7 +84,7 @@ describe('a table the browser moved text out of', () => {
 	});
 });
 
-it('each span’s context names the open elements a fresh walk finds where it starts, after the open elements change under contexts built earlier (#2433)', () => {
+it('each span’s context names the open elements (and the formatting elements opened again among them) a fresh walk finds around it, after the open elements change under contexts built earlier (#2433)', () => {
 	const PIECES = [
 		'<div>',
 		'</div>',
@@ -108,13 +108,21 @@ it('each span’s context names the open elements a fresh walk finds where it st
 	const open_at = (html: string) => {
 		const elements = new OpenElements();
 		for (const at = new MarkupCursor(html, elements); at.next(););
-		return Array.from({ length: elements.height }, (_, i) => elements.name_at(i));
+		const top = elements.height - 1;
+		const out: string[] = [];
+		for (let i = 0; i <= top; i++) {
+			out.push(...elements.reopened(i));
+			if (i < top) out.push(elements.name_at(i));
+		}
+		return out;
 	};
 	let spans = 0;
 	for (let run = 0; run < 500; run++) {
 		const html = Array.from({ length: 30 }, () => PIECES[rnd(PIECES.length)]).join('');
 		for (const span of scan(html, X, scan_state(true), false, true).spans) {
-			expect(span.context.names(), html).toEqual(open_at(html.slice(0, span.start)));
+			expect(span.context.names(), html).toEqual(
+				open_at(html.slice(0, html.indexOf('>', span.start) + 1))
+			);
 			spans++;
 		}
 	}
