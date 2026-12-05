@@ -205,11 +205,11 @@ export function other_running_kit(root: string, running: string | null): string 
  * Whether two folder paths name one folder: each resolved in `p`'s spelling (Kit's `C:/…` and
  * Node's `C:\…` on Windows), then through its links when it exists.
  */
-export function same_folder(a: string, b: string, p: path.PlatformPath = path): boolean {
+export function same_folder(a: string, b: string, p: typeof path = path): boolean {
 	return real_folder(a, p) === real_folder(b, p);
 }
 
-function real_folder(dir: string, p: path.PlatformPath): string {
+function real_folder(dir: string, p: typeof path): string {
 	const abs = p.resolve(dir);
 	try {
 		return fs.realpathSync.native(abs);

@@ -132,6 +132,8 @@ interface Setup {
 	p: Hooks;
 	/** what the `config` hook handed Vite */
 	given: Loose;
+	/** what the late `ogygia:kit` config hook handed Vite, if anything */
+	late: Loose | undefined;
 	/** the resolved config `configResolved` saw (and may have written into) */
 	resolved: Loose;
 	/** a plugin's stage host (`ogygia:source`, `ogygia:post`), from the same `ogygia()` */
