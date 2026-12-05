@@ -1164,3 +1164,27 @@ test('a page’s own comment that reads like an ogygia mark goes out as the page
 	expect(restore(document)).toBe(1);
 	expect(document.querySelector('demo-card')!.innerHTML).toBe(serialized(inner));
 });
+
+test('a page’s own look-alike comment a render copies into its shadow root comes back as the page wrote it there too, with no og-e tag (#2484)', async () => {
+	const s = await transformMarkup(
+		doc(island('<demo-card class="own"><p>a</p><!--og-x y--></demo-card>')),
+		(h) =>
+			h.replace(
+				/(<demo-card[^>]*)>([\s\S]*?)<\/demo-card>/,
+				(_, open: string, inner: string) =>
+					`${open} og-shadow="demo-card.shadow"><b>server</b>${(inner.match(/<!--og-e [^>]*-->/g) ?? []).join('')}<slot>${inner}</slot></demo-card>`
+			),
+		{ kind: 'document' }
+	);
+	expect(s.planned).toBe(1);
+	expect(s.html).toContain('<!--og-e 0 og-x y-->');
+	document.head.insertAdjacentHTML('beforeend', SHEET);
+	document.body.innerHTML = s.html.slice(
+		s.html.indexOf('<body>') + 6,
+		s.html.lastIndexOf('</body>')
+	);
+	expect(restore(document)).toBe(1);
+	const host = document.querySelector('demo-card')!;
+	expect(host.innerHTML).toBe(serialized('<p>a</p><!--og-x y-->'));
+	expect(host.shadowRoot!.innerHTML).toBe('<b>server</b><!--og-x y--><slot></slot>');
+});
