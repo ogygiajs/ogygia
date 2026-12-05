@@ -25,11 +25,17 @@ const check_models = (
 	app_code?: Parameters<typeof check_at>[2]
 ) => check_at(models, modules, app_code, SMALL_LEAST);
 
+const SMALL_WAKE_STATES = 23709;
+
 /** RegionWake with one leave in all (its rig's size): the app-code checks need no more, and its
  *  run takes a fraction of the model's. */
 const small_wake = (): Model => {
 	const wake = model('RegionWake');
-	return { ...wake, constants: { ...wake.constants, MaxLeaves: '1' } };
+	return {
+		...wake,
+		constants: { ...wake.constants, MaxLeaves: '1' },
+		states: SMALL_WAKE_STATES
+	};
 };
 
 /** `m`, and RegionWake at one leave in all, for a test that asks only whether the design holds. */
@@ -72,10 +78,16 @@ const never_for_3 = (name: string) => (text: string) =>
 	);
 
 /** A model of a design written in a test, with no properties of its own. */
-const made = (name: string, bugs: Model['bugs'] = [], liveness: string[] = []): Model => ({
+const made = (
+	name: string,
+	bugs: Model['bugs'] = [],
+	liveness: string[] = [],
+	states = 0
+): Model => ({
 	name,
 	code: [],
 	constants: {},
+	states,
 	invariants: [],
 	properties: [],
 	liveness,
@@ -299,8 +311,9 @@ describe('pnpm formal', () => {
 			edited('RegionHole', lands_when('outcome # "kept"'))
 		);
 		assert.deepEqual(
-			out.failures.map((f) => f.split(' (never_taken)')[0]),
+			out.failures.map((f) => f.split(/ \(never_taken\)|: what a model checks/)[0]),
 			[
+				'RegionHole: with no bug planted, the design has 10637 states at its sizes, and its model says 11183',
 				'RegionHole: with no bug planted, Lands(o[2], outcome) at <<1, "kept">> never changes the state',
 				'RegionHole: with no bug planted, Lands(o[2], outcome) at <<2, "kept">> never changes the state'
 			]
@@ -465,7 +478,7 @@ describe('pnpm formal', () => {
 				what: 'the work is never ready'
 			}
 		];
-		const out = check_models([made('Job', bugs, ['JobEnds'])], modules);
+		const out = check_models([made('Job', bugs, ['JobEnds'], 4)], modules);
 		assert.deepEqual(out.failures, [
 			'Job: planted bug never_ready breaks JobEnds and passes every safety check, yet WhatStartedEnds holds (ok): Busy is narrower than the work that started, so a stuck state would rest'
 		]);
@@ -473,7 +486,7 @@ describe('pnpm formal', () => {
 			...modules,
 			Job: modules.Job.replace(/^Busy\(o\) ==\n(?: {4}.*\n)+/m, 'Busy(o) == work = "busy"\n')
 		};
-		assert.deepEqual(check_models([made('Job', bugs, ['JobEnds'])], honest).failures, []);
+		assert.deepEqual(check_models([made('Job', bugs, ['JobEnds'], 4)], honest).failures, []);
 	});
 
 	it('fails a Mailbox whose Busy is copied from the guards of what each handler is owed', () => {
@@ -1112,12 +1125,21 @@ describe('pnpm formal', () => {
 	});
 
 	for (const [name, what, from, to, pinned] of [
-		['Flights', 'a size read less one', /^Flights == 1\.\.MaxFlights$/m, 'Flights == 1..(MaxFlights - 1)', 12491],
+		[
+			'Flights',
+			'a size read less one',
+			/^Flights == 1\.\.MaxFlights$/m,
+			'Flights == 1..(MaxFlights - 1)',
+			12491
+		],
 		['PageRetry', 'a size read less one', /^Holes == 1\.\.N$/m, 'Holes == 1..(N - 1)', 28905],
 		['PageRetry', 'a budget spent one early', /spent >= Budget$/m, 'spent >= Budget - 1', 28905]
 	] as const)
 		it(`fails ${name} with ${what}, by the states its model says it has`, () => {
-			const out = check_at([model(name)], edited(name, (text) => text.replace(from, to)));
+			const out = check_at(
+				[model(name)],
+				edited(name, (text) => text.replace(from, to))
+			);
 			assert.ok(
 				out.failures.some((f) =>
 					new RegExp(

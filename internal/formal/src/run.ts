@@ -1439,6 +1439,10 @@ export function check_models(
 			failures.push(`${m.name}: the design does not hold: ${said(design)}`);
 			for (const line of steps(design)) failures.push(`    ${line}`);
 		} else {
+			if (design.result.distinct !== m.states)
+				failures.push(
+					`${m.name}: with no bug planted, the design has ${design.result.distinct} states at its sizes, and its model says ${m.states}: what a model checks never shrinks unseen (a size read less one, a bound met early); if the design or its sizes changed on purpose, update states in models.ts and say why`
+				);
 			for (const line of added) {
 				const at = /^<<(\d+), <<([\s\S]*)>>, "(\w+)">>$/.exec(line);
 				if (at === null) continue;

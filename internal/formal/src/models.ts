@@ -89,6 +89,10 @@ interface ModelOf {
 	readonly code: readonly string[];
 	/** Its small sizes, each a constant and its value as TLC's configuration writes it. */
 	readonly constants: Readonly<Record<string, string>>;
+	/** How many distinct states its design reaches at these sizes with no bug planted. The run fails
+	 *  when the checker finds another number, so a design or a size that checks less (or more) shows
+	 *  in review as this number changing, with why. */
+	readonly states: number;
 	/** A generated machine whose states and steps it runs over (`States`, `Initial`, `Steps`). */
 	readonly over?: string;
 	/** State properties, each an operator of the design. */
@@ -157,6 +161,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'Moves',
 		code: ['packages/machine/src/run.ts', 'packages/machine/src/scope.ts'],
+		states: 267,
 		constants: { Observers: '{1, 2}', MaxMoves: '3' },
 		invariants: ['HeardInOrder', 'HeardAll', 'CleanupOnce', 'CleanupRan'],
 		properties: [],
@@ -204,6 +209,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'Waits',
 		code: ['packages/machine/src/run.ts'],
+		states: 2671,
 		constants: { Waiters: '{"w1", "w2"}' },
 		over: 'Machine_machine_stage_stage',
 		invariants: ['NeverHangs', 'ValueIsItsState'],
@@ -271,6 +277,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'Whole',
 		code: ['packages/machine/src/scope.ts', 'packages/machine/src/stale.ts'],
+		states: 23,
 		constants: { Parts: '{"p1", "p2"}' },
 		invariants: ['Fresh', 'NeverHangs'],
 		properties: ['NoLateAnswer'],
@@ -311,6 +318,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'Scope',
 		code: ['packages/machine/src/scope.ts'],
+		states: 3175,
 		constants: { Cleanups: '{1, 2, 3}' },
 		invariants: ['RunsOnce', 'NothingLeft', 'NewestFirst'],
 		properties: ['ChildFirst', 'AtOnceWhenClosed'],
@@ -368,6 +376,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'Flights',
 		code: ['packages/machine/src/flights.ts'],
+		states: 12491,
 		constants: { Callers: '{"c1", "c2"}', MaxFlights: '3' },
 		invariants: ['OneFlight', 'KeptIsAnAnswer', 'NoCallerHangs', 'LastOutStops'],
 		properties: [],
@@ -410,6 +419,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'Queue',
 		code: ['packages/machine/src/queue.ts'],
+		states: 1976,
 		constants: { Jobs: '{1, 2, 3}', Max: '1' },
 		invariants: [
 			'AtMostMax',
@@ -478,6 +488,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'Outbox',
 		code: ['packages/machine/src/outbox.ts', 'packages/machine/src/policy.ts'],
+		states: 970,
 		constants: { Items: '{"a", "b", "c"}', Attempts: '2' },
 		invariants: [
 			'NothingDropped',
@@ -537,6 +548,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'Lock',
 		code: ['packages/machine/src/lock.ts'],
+		states: 7084,
 		constants: { Owners: '{"o1", "o2", "o3"}', MaxTokens: '4', MaxAsks: '3' },
 		invariants: [
 			'Exclusive',
@@ -590,6 +602,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'Mailbox',
 		code: ['packages/machine/src/mailbox.ts'],
+		states: 9125,
 		constants: { Handlers: '{1, 2, 3}', MaxWaits: '2' },
 		invariants: ['OneTurn', 'InOrderPosted', 'NothingStuck', 'SettledOnceClosed'],
 		properties: ['DroppedNeverRuns', 'JoinsAtTheBack'],
@@ -648,6 +661,7 @@ export const MODELS: readonly Model[] = [
 			'packages/core/src/runtime/region-machines.ts',
 			'packages/core/src/runtime/schedule.ts'
 		],
+		states: 206590,
 		constants: {
 			Regions: '{"r1", "r2"}',
 			MaxVisits: '2',
@@ -799,6 +813,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'RegionHole',
 		code: ['packages/core/src/runtime/core.ts', 'packages/core/src/runtime/region-machines.ts'],
+		states: 11183,
 		constants: {
 			Addresses: '{"a1", "a2"}',
 			MaxVisits: '2',
@@ -868,6 +883,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'PageRetry',
 		code: ['packages/core/src/runtime/hole-retries.ts'],
+		states: 28905,
 		constants: { N: '3', Attempts: '3', Budget: '2' },
 		invariants: ['BudgetOnlyForFailed', 'CountsOnlyWhatWasSent', 'LetGoTogether'],
 		properties: [],
@@ -906,6 +922,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'HydrateDrain',
 		code: ['packages/core/src/runtime/schedule.ts'],
+		states: 2620,
 		constants: { N: '2' },
 		invariants: ['LeftHoldsNoTurn'],
 		properties: ['OnePerTask', 'ViewportFirst'],
