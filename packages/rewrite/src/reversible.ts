@@ -333,8 +333,6 @@ interface Frame {
 	as?: string;
 	/** mark: inside a template's content, which no restore reads */
 	tpl?: boolean;
-	/** settle: inside a template's content the page never shows (a template, not a declarative
-	 *  shadow root) */
 	hidden?: boolean;
 	/** the region kind this element opened (an `<ogygia-region>`) */
 	region?: 'island' | 'lake' | 'hole';

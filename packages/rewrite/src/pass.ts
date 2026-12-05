@@ -924,14 +924,10 @@ export class Outside {
 	}
 }
 
-/** A chunk's restore, written where the chunk may hold a script: one waiting for such a place
- *  goes out with the next chunk's as one. */
 class Restore {
 	check: string;
-	/** the restorer itself, which reads the whole page */
 	first: boolean;
 	full: boolean;
-	/** the hosts and stand-ins the page shows */
 	shown: number;
 	constructor(check: string, first: boolean, full: boolean, shown: number) {
 		this.check = check;
