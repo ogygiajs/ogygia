@@ -457,3 +457,53 @@ bench(
 		scale: (_ctx, k) => ({ html: `<script>${SCRIPT_TEXT.join('').repeat(40 * k)}</scrip` })
 	}
 );
+
+const ESCAPED_TAGS = 200;
+const escaped_tags = (n: number): string =>
+	`<script><!--${'<b'.repeat(n)}</script><noscript>x</noscript>`;
+const escaped_runs = (n: number): string =>
+	`<script><!--${'<script></script>'.repeat(n)}</script><noscript>x</noscript>`;
+
+bench(
+	'escaped script: the tag walk over a script after `<!--` with many tags and no `-->` (linear)',
+	({ html }) => {
+		let n = 0;
+		for (const at = new MarkupCursor(html); at.next();) n++;
+		return n;
+	},
+	{
+		setup: () => ({ html: escaped_tags(ESCAPED_TAGS) }),
+		scale: (_ctx, k) => ({ html: escaped_tags(ESCAPED_TAGS * k) })
+	}
+);
+
+bench(
+	'escaped script: the tag walk over a script after `<!--` with many double-escaped runs and no `-->` (linear)',
+	({ html }) => {
+		let n = 0;
+		for (const at = new MarkupCursor(html); at.next();) n++;
+		return n;
+	},
+	{
+		setup: () => ({ html: escaped_runs(ESCAPED_TAGS) }),
+		scale: (_ctx, k) => ({ html: escaped_runs(ESCAPED_TAGS * k) })
+	}
+);
+
+bench(
+	'escaped script: the noscript scan over a script after `<!--` with many tags and no `-->` (linear)',
+	({ html }) => noscript_spans(html).length,
+	{
+		setup: () => ({ html: escaped_tags(ESCAPED_TAGS) }),
+		scale: (_ctx, k) => ({ html: escaped_tags(ESCAPED_TAGS * k) })
+	}
+);
+
+bench(
+	'escaped script: the noscript scan over a script after `<!--` with many double-escaped runs and no `-->` (linear)',
+	({ html }) => noscript_spans(html).length,
+	{
+		setup: () => ({ html: escaped_runs(ESCAPED_TAGS) }),
+		scale: (_ctx, k) => ({ html: escaped_runs(ESCAPED_TAGS * k) })
+	}
+);
