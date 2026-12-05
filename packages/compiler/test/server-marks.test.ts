@@ -1,0 +1,73 @@
+import { compile } from 'svelte/compiler';
+import { describe, expect, it } from 'vitest';
+import { dedent } from '@ogygia/core/contract';
+import { server_marks, server_marks_plugin } from '../src/vite/server-marks.ts';
+
+const SOURCE = dedent`
+	<script>import C from "./C.svelte"; let { x } = $props(); function helper(a) { return a; }</script>
+	{#snippet empty()}{/snippet}{#snippet row(item)}<p>{item}{x}</p>{/snippet}
+	<C>{#snippet inner(a)}<i>{a}</i>{/snippet}</C><C {row} {empty} {helper} />
+`;
+const mark = (name: string) => `${name}[Symbol.for('ogygia.snippet')] = true;`;
+
+describe('the server build marks every compiled snippet (#2531)', () => {
+	it.each([false, true])('dev: %s', (dev) => {
+		const { code } = compile(SOURCE, { generate: 'server', dev, filename: 'P.svelte' }).js;
+		const out = server_marks(code, true)!.code;
+		for (const name of ['empty', 'row', 'inner']) expect(out).toContain(mark(name));
+		expect(out).not.toContain(mark('helper'));
+		expect(out).not.toContain(mark('P'));
+	});
+});
+
+describe('the server build marks what createRawSnippet makes (#2531)', () => {
+	it('under its own name or another', () => {
+		const code = dedent`
+			import { createRawSnippet as raw } from 'svelte';
+			export const s = raw(() => ({ render: () => '<p></p>' }));
+		`;
+		const out = server_marks(code, false)!.code;
+		expect(out).toContain(
+			"((s) => ((s[Symbol.for('ogygia.snippet')] = true), s))(raw(() => ({ render: () => '<p></p>' })))"
+		);
+	});
+
+	it('leaves a module that does not parse alone', () => {
+		expect(server_marks('export default function (', true)).toBeNull();
+	});
+
+	it("leaves a module that does not import it from 'svelte' alone", () => {
+		expect(
+			server_marks('const createRawSnippet = (f) => f;\ncreateRawSnippet(1);', false)
+		).toBeNull();
+	});
+});
+
+describe('the server-marks plugin', () => {
+	const { code } = compile(SOURCE, { generate: 'server', filename: 'P.svelte' }).js;
+	const transform = (env: string, id: string, src = code) =>
+		(
+			server_marks_plugin(() => ['.svx']).transform as (
+				this: unknown,
+				code: string,
+				id: string
+			) => unknown
+		).call({ environment: { name: env } }, src, id);
+
+	it('marks a server module of a .svelte file, a markup extension, or a script that makes raw snippets', () => {
+		expect(transform('ssr', '/r/P.svelte')).not.toBeNull();
+		expect(transform('ssr', '/r/P.svx')).not.toBeNull();
+		expect(
+			transform(
+				'ssr',
+				'/r/s.ts',
+				"import { createRawSnippet } from 'svelte';\ncreateRawSnippet(() => 1);"
+			)
+		).not.toBeNull();
+	});
+
+	it('leaves client builds and other modules alone', () => {
+		expect(transform('client', '/r/P.svelte')).toBeNull();
+		expect(transform('ssr', '/r/util.ts', 'export const a = 1;')).toBeNull();
+	});
+});

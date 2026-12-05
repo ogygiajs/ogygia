@@ -1,6 +1,8 @@
 import { compile } from 'svelte/compiler';
 import { describe, expect, it } from 'vitest';
-import { component_mark, component_mark_plugin } from '../src/vite/component-mark.ts';
+import { server_marks } from '../src/vite/server-marks.ts';
+
+const component_mark = (code: string) => server_marks(code, true);
 
 const SOURCE = '<script>let { size = 16 } = $props();</script><svg width={size}></svg>';
 
@@ -33,26 +35,4 @@ describe('a compiled server component is marked as a component (#2522)', () => {
 			);
 		}
 	);
-});
-
-describe('the component-mark plugin (#2522)', () => {
-	const { code } = compile(SOURCE, { generate: 'server', filename: 'Icon.svelte' }).js;
-	const transform = (env: string, id: string) =>
-		(
-			component_mark_plugin(() => ['.svx']).transform as (
-				this: unknown,
-				code: string,
-				id: string
-			) => unknown
-		).call({ environment: { name: env } }, code, id);
-
-	it('marks a server module of a .svelte file or a markup extension', () => {
-		expect(transform('ssr', '/r/Icon.svelte')).not.toBeNull();
-		expect(transform('ssr', '/r/Post.svx')).not.toBeNull();
-	});
-
-	it('leaves client builds and other modules alone', () => {
-		expect(transform('client', '/r/Icon.svelte')).toBeNull();
-		expect(transform('ssr', '/r/util.ts')).toBeNull();
-	});
 });

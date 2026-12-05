@@ -21,7 +21,13 @@
 			"tsdown-plugin-svelte"
 		],
 		"exclude": [],
-		"build_time": ["bake", "barrels", "config", "tooling", "tsdown-plugin-svelte"]
+		"build_time": [
+			"bake",
+			"barrels",
+			"config",
+			"tooling",
+			"tsdown-plugin-svelte"
+		]
 	},
 	"fired": [
 		{
@@ -3225,21 +3231,9 @@
 		},
 		{
 			"site": "packages/core/src/region-snippet.ts > freeze_bare > throw:0",
-			"reason": "a Svelte component passed as a prop is refused, never frozen to its default render; proved by hand: the throw removed turns the test red",
+			"reason": "a function without the build's snippet mark is refused without running; proved by hand: the throw removed lets the callback run and turns the test red",
 			"test": "packages/core/test/plain-function-prop.test.ts",
-			"name": "is refused, naming the prop, never frozen to its default render"
-		},
-		{
-			"site": "packages/core/src/region-snippet.ts > freeze_bare > throw:2",
-			"reason": "a callback that takes arguments and never calls the renderer it is handed is refused; proved by hand: the throw removed lets it cross as an empty snippet and turns the test red",
-			"test": "packages/core/test/plain-function-prop.test.ts",
-			"name": "a callback that takes arguments and never throws is refused, never crossing as an empty snippet (#2272)"
-		},
-		{
-			"site": "packages/core/src/region-snippet.ts > freeze_bare > throw:1",
-			"reason": "a test reaches it: a callback that takes no arguments is refused before it runs; the throw removed lets the callback run and the test red",
-			"test": "packages/core/test/plain-function-prop.test.ts",
-			"name": "a callback that does not throw is refused before it runs, never crossing as an empty snippet"
+			"name": "a callback is refused without running: at the top, inside a Map, or in a <Provide>"
 		},
 		{
 			"site": "packages/core/src/region-snippet.ts > capture_static > throw:0",
@@ -6878,15 +6872,21 @@
 			"name": "a callback in a <Provide>’s values is refused, naming its context key (#2385)"
 		},
 		{
-			"site": "packages/core/src/region-snippet.ts > refused_key > catch:0",
+			"site": "packages/core/src/callback-refused.ts > refused_key > catch:0",
 			"reason": "the probe of each key catches the refusal to find the key that holds the callback; proved by hand: returning undefined there turns the test red",
 			"test": "packages/core/test/plain-function-prop.test.ts",
 			"name": "a callback in a <Provide>’s values is refused, naming its context key (#2385)"
 		},
 		{
-			"site": "packages/compiler/src/vite/component-mark.ts > default_name > not-ok:0",
-			"reason": "a module the parser refuses gets no mark (nothing names its component); proved by hand: reading the program anyway throws and turns the test red",
-			"test": "packages/compiler/test/component-mark.test.ts",
+			"site": "packages/core/src/store-transport.ts > register_store_kind > encode > throw:0",
+			"reason": "an unregistered store with a method of its own is refused, naming the method; proved by hand: the throw removed lets it cross without its methods and turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a writable with a method added"
+		},
+		{
+			"site": "packages/compiler/src/vite/server-marks.ts > server_marks > not-ok:0",
+			"reason": "a module the parser refuses gets no marks; proved by hand: reading the program anyway throws and turns the test red",
+			"test": "packages/compiler/test/server-marks.test.ts",
 			"name": "leaves a module that does not parse alone"
 		}
 	],
@@ -7896,17 +7896,25 @@
 	"step_points": [
 		{
 			"point": "flights.evicted-early",
-			"steps": ["render cache: kept -> gone", "router pages: kept -> gone"],
+			"steps": [
+				"render cache: kept -> gone",
+				"router pages: kept -> gone"
+			],
 			"how": "a kept answer's keep runs out at its next read: the entry goes and the caller runs the work again (any flights)"
 		},
 		{
 			"point": "flights.not-kept",
-			"steps": ["render cache: flying -> gone", "router pages: flying -> gone"],
+			"steps": [
+				"render cache: flying -> gone",
+				"router pages: flying -> gone"
+			],
 			"how": "an answer is not kept, as one too heavy for max: the next caller runs the work again (any flights)"
 		},
 		{
 			"point": "batch.part-lost",
-			"steps": ["frame-part: promised -> missed"],
+			"steps": [
+				"frame-part: promised -> missed"
+			],
 			"how": "a navigation batch's parcel for a hole is lost (as a body cut short would): its reservation is missed when the batch ends, and the hole fetches on its own. Batches are rare in a random run, so its kill is proved aimed (--buggify-aim batch.part-lost, gen 191: unreleased, the hole stands on its fallback and its binder is stuck)",
 			"killed_by": "batch-undelivered-never-released"
 		}
