@@ -266,3 +266,116 @@ describe('a helper behind a chain of re-exports', () => {
 		expect(program.page_key_reasons.get('/app/A.ts')?.why).toContain('more than 4 re-exports');
 	});
 });
+
+describe('a helper behind `export *` fan-outs', () => {
+	const follow = async (files: Record<string, string>) => {
+		let resolves = 0;
+		const program = {
+			page_keys: new Map<string, PageKeys>([['/app/A.ts', new Set()]]),
+			page_key_reasons: new Map<string, AllReason>(),
+			page_pending: new Map<string, PendingCall[]>([
+				['/app/A.ts', [{ specifier: '/r/s0', imported: 'h', arg: 0, line: 2 }]]
+			]),
+			page_route: new Set<string>()
+		};
+		await follow_pending_page_calls(
+			program,
+			async (spec, importer) => {
+				if (++resolves > 1000) throw new Error('the follow does not stop');
+				return {
+					id: spec.startsWith('./')
+						? `${importer.replace(/[^/]+$/, '')}${spec.slice(2)}.ts`
+						: `${spec}.ts`
+				};
+			},
+			(f) => files[f] ?? null
+		);
+		return { program, resolves };
+	};
+
+	it('counts every hop across its branches: five re-exports, two of them fan-outs, read all of page.data (#2495)', async () => {
+		const { program } = await follow({
+			'/r/s0.ts': "export * from './x';\nexport * from './s1';",
+			'/r/s1.ts': "export * from './x';\nexport * from './s2';",
+			'/r/s2.ts': "export { h } from './s3';",
+			'/r/s3.ts': "export { h } from './s4';",
+			'/r/s4.ts': "export { h } from './s5';",
+			'/r/s5.ts': 'export function h(p) { return p.data.b; }',
+			'/r/x.ts': 'export const k = 1;'
+		});
+		expect(program.page_keys.get('/app/A.ts')).toBe('all');
+		expect(program.page_key_reasons.get('/app/A.ts')?.why).toContain('more than 4 re-exports');
+	});
+
+	it('two modules that `export *` from each other and hold no helper say it was not found (#2495)', async () => {
+		const { program, resolves } = await follow({
+			'/r/s0.ts': "export * from './s1';\nexport * from './x';",
+			'/r/s1.ts': "export * from './s0';\nexport * from './x';",
+			'/r/x.ts': 'export const k = 1;'
+		});
+		expect(program.page_keys.get('/app/A.ts')).toBe('all');
+		expect(program.page_key_reasons.get('/app/A.ts')?.why).toContain('was not found');
+		expect(resolves).toBeLessThan(100);
+	});
+
+	it('a branch that finds the helper handing the page on says so, even when a later branch runs past the limit', async () => {
+		const { program } = await follow({
+			'/r/s0.ts': "export * from './real';\nexport * from './s1';",
+			'/r/s1.ts': "export * from './s0';",
+			'/r/real.ts': 'export function h(p) { return g(p); }'
+		});
+		expect(program.page_keys.get('/app/A.ts')).toBe('all');
+		expect(program.page_key_reasons.get('/app/A.ts')?.why).toContain('hands the page on');
+	});
+
+	it.each([
+		["'./gone', then './real'", "export * from './gone';\nexport * from './real';"],
+		["'./real', then './gone'", "export * from './real';\nexport * from './gone';"]
+	])(
+		'a branch that cannot be read leaves the others to answer, in either order: %s',
+		async (_, s0) => {
+			const { program } = await follow({
+				'/r/s0.ts': s0,
+				'/r/real.ts': 'export function h(p) { return p.data.b; }'
+			});
+			expect(program.page_keys.get('/app/A.ts')).toEqual(new Set(['b']));
+		}
+	);
+
+	it('ten modules that each `export *` all ten resolve each module at most once per hop count', async () => {
+		const files: Record<string, string> = { '/r/x.ts': 'export const k = 1;' };
+		for (let i = 0; i < 10; i++)
+			files[`/r/s${i}.ts`] = Array.from({ length: 10 }, (_, j) => `export * from './s${j}';`).join(
+				'\n'
+			);
+		files['/r/s0.ts'] = files['/r/s1.ts'];
+		const { resolves } = await follow(files);
+		expect(resolves).toBeLessThanOrEqual(10 * 10 * 5);
+	});
+});
+
+describe('an export the module has, in a form the analysis does not read, is never said to be missing', () => {
+	it.each([
+		['a default export', 'export default function (p) { return p.data.b; }', 'default'],
+		['a default export of a name', 'const g = (p) => p.data.b;\nexport default g;', 'default'],
+		[
+			'a destructured export',
+			'const obj = { h: (p) => p.data.b };\nexport const { h } = obj;',
+			'h'
+		],
+		[
+			'an array-destructured export',
+			'const list = [(p) => p.data.b];\nexport const [h] = list;',
+			'h'
+		],
+		[
+			'a renamed destructured export',
+			'const obj = { g: (p) => p.data.b };\nexport const { g: h } = obj;',
+			'h'
+		]
+	])('%s', (_, code, name) => {
+		const found: { route: boolean; missing?: boolean } = { route: false };
+		summarize_export(code, '/r/d.ts', 'script', name, 0, found);
+		expect(found.missing ?? false).toBe(false);
+	});
+});
