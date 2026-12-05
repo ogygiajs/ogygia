@@ -9,7 +9,7 @@ import { rng } from '../src/rng.ts';
 import { Loop } from '../src/loop.ts';
 import { HOST_FILE_WORK } from '../src/host-io.ts';
 import { platform, EPOCH } from '../src/platform.ts';
-import { client_address, Network, type FaultClass } from '../src/network.ts';
+import { client_address, Network, STREAM_QUIET_MS, type FaultClass } from '../src/network.ts';
 
 describe('rng', () => {
 	it('gives the same stream for the same seed, and a fork by name is its own stream', () => {
@@ -252,6 +252,52 @@ describe('the network', () => {
 		await loop.run();
 		expect(busy_between).toEqual([true]);
 		expect(net.busy()).toBe(false);
+	});
+
+	async function silent_after_first(url: string) {
+		const loop = new Loop(rng(1));
+		const net = new Network({ loop, rng: rng(1), faults: new Set() });
+		let first_at = -1;
+		void net
+			.send(
+				'tab-1#1',
+				new Request(url, { method: 'POST' }),
+				async () =>
+					new Response(
+						new ReadableStream<Uint8Array>({
+							start(controller) {
+								controller.enqueue(new TextEncoder().encode('first'));
+							}
+						})
+					)
+			)
+			.then(async (r) => {
+				await r.body!.getReader().read();
+				first_at = loop.now;
+			});
+		await loop.run();
+		return { loop, net, first_at: () => first_at };
+	}
+
+	it("a hole stream quiet past core's limit is no longer work in flight, so a page still waiting on it is judged stuck (#2521 review: planted silence, seed 1000054654)", async () => {
+		const { loop, net, first_at } = await silent_after_first('https://app.test/__ogygia__/batch');
+		expect(first_at()).toBeGreaterThanOrEqual(0);
+		const limit = net.quiet_until();
+		expect(limit).toBe(first_at() + STREAM_QUIET_MS);
+		await loop.run(limit - loop.now - 1);
+		expect(net.busy()).toBe(true);
+		expect(net.busy_for('tab-1#1')).toBe(true);
+		await loop.run(2);
+		expect(net.busy()).toBe(false);
+		expect(net.busy_for('tab-1#1')).toBe(false);
+		expect(net.quiet_until()).toBe(Infinity);
+	});
+
+	it('a body core puts no limit on (a page, a file) stays work in flight however long its server is silent (#2521)', async () => {
+		const { loop, net } = await silent_after_first('https://app.test/some/page');
+		expect(net.quiet_until()).toBe(Infinity);
+		await loop.run(3_600_000);
+		expect(net.busy()).toBe(true);
 	});
 
 	it("a calm tab's request is never held long: its legs stay short under reorder", async () => {
