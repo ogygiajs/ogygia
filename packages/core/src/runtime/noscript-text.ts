@@ -12,7 +12,7 @@ const RAW_CLOSE: ReadonlyMap<string, RegExp> = /* @__PURE__ */ new Map(
 );
 
 /** The attribute a scan sets aside a `<noscript>`'s text in, named per session so an author's own attribute is never taken for it. */
-export const NOSCRIPT_TEXT_MARK = `${OGYGIA_NOSCRIPT_TEXT}-${Math.random().toString(36).slice(2, 10)}`;
+export const NOSCRIPT_TEXT_MARK: string = `${OGYGIA_NOSCRIPT_TEXT}-${Math.random().toString(36).slice(2, 10)}`;
 
 const READS_RAW = /* @__PURE__ */ new WeakMap<Document, boolean>();
 
