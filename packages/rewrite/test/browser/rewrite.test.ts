@@ -186,6 +186,23 @@ test('a later chunk’s host a script moved before the last restore is still res
 	}
 });
 
+test('a later chunk’s stand-in a script moved before the last restore becomes its real element (#2432)', async () => {
+	const { frame } = await streamed([
+		'<html><head></head><body><div id="top"></div><div id="app">',
+		island('<demo-card> one </demo-card>'),
+		`${island('<demo-card> two </demo-card>')}<p>Buy <demo-card>now</demo-card></p><script>document.getElementById("top").append(document.currentScript.previousElementSibling)</script>`,
+		'</div></body></html>'
+	]);
+	try {
+		const page = frame.contentDocument!;
+		expect(page.querySelector('#top p')).not.toBeNull();
+		expect(page.querySelector('og-as')).toBeNull();
+		expect(page.querySelector('[og-h]')).toBeNull();
+	} finally {
+		frame.remove();
+	}
+});
+
 test('a later chunk’s host the parser fosters out of a table, through an element between them, is restored', async () => {
 	for (const between of ['div', 'b']) {
 		const { cards, frame } = await streamed([
