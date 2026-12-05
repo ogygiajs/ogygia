@@ -41,7 +41,7 @@
 			"reason": "browser, once per parse that set a noscript aside: one selector query over the parsed tree; a noscript in a template or shadow root carries its text inline (#2523)"
 		},
 		{
-			"id": "packages/core/src/runtime/noscript-text.ts > map:0~7e0c2c",
+			"id": "packages/core/src/runtime/noscript-text.ts > map:0~2af2b5",
 			"reason": "module load, once: builds the fixed close regexes for eight raw-text names"
 		},
 		{
