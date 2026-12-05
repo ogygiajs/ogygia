@@ -63,3 +63,29 @@ test('a code block pairs() moves keeps the id of the heading it was written unde
 	assert.equal(LINK_LINE_RE('/docs/start').exec(html)?.[1], '7');
 	assert.equal(LINK_LINE_RE('/docs/end').exec(html)?.[1], '15');
 });
+
+test('two pages whose rewritten text is the same keep their own line maps', () => {
+	const written = new WrittenPages();
+	const a = written.rewrite('/app/src/content/docs/a/+doc.svx', 'x\n');
+	a.generate(
+		`${dedent`
+			p
+			q
+		`}\n`,
+		0
+	);
+	const text = written.keep('/app/src/content/docs/a/+doc.svx', a);
+	const b = written.rewrite('/app/src/content/docs/b/+doc.svx', text);
+	b.copy(0, text.length);
+	written.keep('/app/src/content/docs/b/+doc.svx', b);
+	const at = (page: string) =>
+		[1, 2].map((line) => written.lines(`/app/src/content/docs/${page}/+doc.svx`, text)?.at(line));
+	assert.deepEqual(at('a'), [
+		[1, 1],
+		[1, 2]
+	]);
+	assert.deepEqual(at('b'), [
+		[1, 0],
+		[2, 0]
+	]);
+});
