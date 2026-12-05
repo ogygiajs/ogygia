@@ -183,6 +183,19 @@ describe('a page an earlier transform rewrote', () => {
 		expect(LINK_LINE_RE.exec(code)?.[1]).toBe('11');
 	});
 
+	it('two extensions that both say where a page was written fail the build, naming both', async () => {
+		hold_markdown_extensions([
+			plugin(moved('1'), 'first-plugin'),
+			plugin({ ...moved('2'), name: 'also-moved' }, 'second-plugin')
+		]);
+		await expect(
+			compile_plain('/app/src/content/ext/moved-twice.md', MOVED_PAGE)
+		).rejects.toMatchObject({
+			code: 'content_markdown_written_twice',
+			message: expect.stringMatching(/'moved'[\s\S]*'also-moved'|'also-moved'[\s\S]*'moved'/)
+		});
+	});
+
 	it('where the text was written is part of the document’s cache key', async () => {
 		hold_markdown_extensions([plugin(moved('1'))]);
 		const first = await compile_plain('/app/src/content/ext/moved-key.md', MOVED_PAGE);
