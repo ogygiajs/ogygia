@@ -684,7 +684,11 @@ export async function navigate(
 		const own = boot_link()[L_VOUCH_PAGE_ANSWER](dest, html);
 		if (own === null) return null;
 		const scan = boot_link()[L_NOSCRIPT_READY](own);
-		if (scan) $await(attempt.task(() => scan), null);
+		if (scan)
+			$await(
+				attempt.task(() => scan),
+				null
+			);
 		const doc = boot_link()[L_PARSE_PAGE_DOCUMENT](own);
 		resolve_head_urls(doc.head, dest);
 
@@ -1017,7 +1021,11 @@ export async function invalidate_all(
 			if (own === null) return 'whole';
 			if (landed.pathname + landed.search !== url.pathname + url.search) return 'whole';
 			const scan = boot_link()[L_NOSCRIPT_READY](own);
-			if (scan) $await(refresh.task(() => scan), null);
+			if (scan)
+				$await(
+					refresh.task(() => scan),
+					null
+				);
 			const doc = boot_link()[L_PARSE_PAGE_DOCUMENT](own);
 			if (kit_meta_of(doc) !== false) {
 				const ok = fetched.status >= 200 && fetched.status < 300;
