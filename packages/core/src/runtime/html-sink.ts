@@ -168,9 +168,10 @@ export function noscript_spans(html: string): number[] {
 			TAG_NAME.lastIndex = i + 1;
 			if (TAG_NAME.test(html)) {
 				const name = html.slice(i + 1, TAG_NAME.lastIndex).toLowerCase();
-				const end = tag_end(html, TAG_NAME.lastIndex);
+				const shut = tag_close(html, TAG_NAME.lastIndex);
+				const end = Math.abs(shut);
 				next = end;
-				const closed = html.charCodeAt(end - 2) === 47;
+				const closed = shut < 0;
 				if (open_start(open, name, closed, html, TAG_NAME.lastIndex, end) && RAW_TEXT.test(name)) {
 					const close = raw_close(html, end, name);
 					next = close === -1 ? html.length : tag_end(html, close + 2 + name.length);
@@ -325,20 +326,51 @@ function comment_end(html: string, from: number): number {
 }
 
 function tag_end(html: string, from: number): number {
-	for (let at = from; at < html.length; at++) {
+	return Math.abs(tag_close(html, from));
+}
+
+function is_space(c: number): boolean {
+	return c === 32 || c === 9 || c === 10 || c === 12 || c === 13;
+}
+
+function tag_close(html: string, from: number): number {
+	const n = html.length;
+	let at = from;
+	let named = false;
+	while (at < n) {
 		const c = html.charCodeAt(at);
 		if (c === 62) return at + 1;
-		if (c !== 61) continue;
-		let v = at + 1;
-		while (SPACE.test(html.charAt(v))) v++;
-		const q = html.charCodeAt(v);
-		if (q === 34 || q === 39) {
-			const shut = html.indexOf(html.charAt(v), v + 1);
-			if (shut === -1) return html.length;
-			at = shut;
-		} else at = v - 1;
+		if (c === 47) {
+			if (html.charCodeAt(at + 1) === 62) return -(at + 2);
+			at++;
+			named = false;
+			continue;
+		}
+		if (is_space(c)) {
+			at++;
+			continue;
+		}
+		if (c === 61 && named) {
+			at++;
+			while (at < n && is_space(html.charCodeAt(at))) at++;
+			const q = html.charCodeAt(at);
+			if (q === 34 || q === 39) {
+				const shut = html.indexOf(html.charAt(at), at + 1);
+				if (shut === -1) return n;
+				at = shut + 1;
+			} else for (let v = q; at < n && v !== 62 && !is_space(v); v = html.charCodeAt(++at));
+			named = false;
+			continue;
+		}
+		at++;
+		for (
+			let v = html.charCodeAt(at);
+			at < n && v !== 62 && v !== 47 && v !== 61 && !is_space(v);
+			v = html.charCodeAt(++at)
+		);
+		named = true;
 	}
-	return html.length;
+	return n;
 }
 
 function raw_close(html: string, from: number, name: string): number {
