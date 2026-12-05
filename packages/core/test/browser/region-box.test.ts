@@ -414,7 +414,7 @@ it('a region holding twenty cards at its top level, below the screen, stays asle
 it('a region holding fifty cards at its top level, below the screen, stays asleep until it is scrolled to (#2470 review 9)', () =>
 	asleep_below_until_scrolled('<div style="height: 40px">card</div>'.repeat(50)));
 
-const SHOWN = `<style>.p { display: none } .open .p { display: contents } .q { display: none } .open .q { display: block; height: 0 } .t { display: none } .open .t { display: block }</style>`;
+const SHOWN = `<style>.p { display: none } .open .p { display: contents } .q { display: none } .open .q { display: block; height: 0 } .t { display: none } .open .t { display: block } .open .v { display: none }</style>`;
 
 const ITEMS = (n: number) => '<p style="margin: 0; height: 50px">item</p>'.repeat(n);
 
@@ -509,5 +509,32 @@ it('a region on screen whose empty hidden piece gets text while hidden wakes by 
 		asleep: true,
 		hidden: (root) => {
 			root.querySelector('.p')!.textContent = 'hello';
+		}
+	}));
+
+for (const [what, inner] of [
+	['text and a box far below it', 'hello world<div style="margin-top: 300vh; height: 10px"></div>'],
+	[
+		'text in a display: contents span and a box far below it',
+		'<span style="display: contents">hello world</span><div style="margin-top: 300vh; height: 10px"></div>'
+	],
+	[
+		'text and an absolute box above the page',
+		'hello world<div style="position: absolute; top: -500px; width: 10px; height: 10px"></div>'
+	],
+	[
+		'text and a fixed box above the screen',
+		'hello world<div style="position: fixed; top: -100px; width: 10px; height: 10px"></div>'
+	],
+	['text and a box the same class hides', 'hello world<div class="v" style="height: 10px"></div>']
+] as const)
+	it(`a region on screen whose hidden piece holds ${what} wakes by the time the piece is shown as display: contents (#2470 review 13)`, () =>
+		wakes_when_shown(R(`<div class="p">${inner}</div>`), { asleep: false }));
+
+it('a region on screen whose hidden piece holds only a space, which becomes text while hidden, wakes by the time the piece is shown (#2470 review 13)', () =>
+	wakes_when_shown(R('<div class="p"> </div>'), {
+		asleep: true,
+		hidden: (root) => {
+			(root.querySelector('.p')!.firstChild as Text).data = 'hello';
 		}
 	}));
