@@ -465,18 +465,38 @@ describe('a helper behind `export *` fan-outs', () => {
 		expect(program.page_key_reasons.get('/app/A.ts')?.why).toContain('is not exported');
 	});
 
-	it('a branch past the hop limit may export the name too, so a found answer reads all of page.data', async () => {
+	it('a deep `export *` chain that never holds the name leaves the found answer alone', async () => {
 		const { program } = await follow({
-			'/r/s0.ts': "export * from './real';\nexport * from './t1';",
-			'/r/real.ts': 'export function h(p) { return p.data.b; }',
-			'/r/t1.ts': "export { h } from './t2';",
-			'/r/t2.ts': "export { h } from './t3';",
-			'/r/t3.ts': "export { h } from './t4';",
-			'/r/t4.ts': "export { h } from './t5';",
-			'/r/t5.ts': 'export function h(p) { return p.data.c; }'
+			'/r/s0.ts': "export * from './format';\nexport * from './ui';",
+			'/r/format.ts': 'export function h(p) { return p.data.b; }',
+			'/r/ui.ts': "export * from './u1';",
+			'/r/u1.ts': "export * from './u2';",
+			'/r/u2.ts': "export * from './u3';",
+			'/r/u3.ts': "export * from './u4';",
+			'/r/u4.ts': 'export const k = 1;'
 		});
-		expect(program.page_keys.get('/app/A.ts')).toBe('all');
-		expect(program.page_key_reasons.get('/app/A.ts')?.why).toContain('may also');
+		expect(program.page_keys.get('/app/A.ts')).toEqual(new Set(['b']));
+	});
+
+	it('one binding reached by a long path and a short one is one answer', async () => {
+		const { program } = await follow({
+			'/r/s0.ts': "export * from './c';\nexport * from './t1';",
+			'/r/t1.ts': "export * from './t2';",
+			'/r/t2.ts': "export * from './t3';",
+			'/r/t3.ts': "export * from './t4';",
+			'/r/t4.ts': "export * from './c';",
+			'/r/c.ts': 'export function h(p) { return p.data.b; }'
+		});
+		expect(program.page_keys.get('/app/A.ts')).toEqual(new Set(['b']));
+	});
+
+	it('one function exported under two names and reached by both is one answer', async () => {
+		const { program } = await follow({
+			'/r/s0.ts': "export * from './a';\nexport * from './c';",
+			'/r/a.ts': 'export function g(p) { return p.data.b; }\nexport { g as h };',
+			'/r/c.ts': "export { g as h } from './a';"
+		});
+		expect(program.page_keys.get('/app/A.ts')).toEqual(new Set(['b']));
 	});
 
 	it('ten modules that each `export *` all ten resolve each module at most once per hop count', async () => {
