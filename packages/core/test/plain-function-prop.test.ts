@@ -193,6 +193,56 @@ describe('a null-prototype object in a prop (#2385)', () => {
 
 it('a callback in a <Provide>’s values is refused, naming its context key (#2385)', () => {
 	expect(() => serialize_context({ theme: 'dark', onSave: (x: unknown) => void x })).toThrow(
-		/<Provide> context key `onSave`/
+		/<Provide>: a function inside context key `onSave`/
 	);
+});
+
+const SNIPPET = Symbol.for('ogygia.snippet');
+const marked = <T extends object>(fn: T): T => Object.assign(fn, { [SNIPPET]: true });
+const wire_of = (v: unknown) =>
+	new PropsWire(prepare_region_props({ v }, 'Probe'), 'Probe').wire(null).text;
+
+describe('a snippet is told from a callback by the mark the build gives it, never by calling it (#2531, #2532)', () => {
+	// what `{#snippet empty()}{/snippet}` compiles to on the server, with the build's mark
+	const empty = () => marked(function empty(_renderer: unknown) {});
+
+	it('an empty compiled snippet crosses at every depth', () => {
+		expect(() => wire_of({ rows: [{ icon: empty() }] })).not.toThrow();
+		expect(() => wire_of(new Map([['a', empty()]]))).not.toThrow();
+		expect(() => serialize_context({ footer: empty() })).not.toThrow();
+	});
+
+	it('a callback is refused without running: at the top, inside a Map, or in a <Provide>', () => {
+		let calls = 0;
+		const onSave = (v: unknown) => {
+			calls++;
+			void v;
+		};
+		expect(() => prepare_region_props({ onSave }, 'Probe')).toThrow(/can't cross/);
+		expect(() => wire_of(new Map([['k', onSave]]))).toThrow(/can't cross/);
+		expect(() => serialize_context({ onSave })).toThrow(/can't cross/);
+		expect(calls, 'the callback ran on the server').toBe(0);
+	});
+});
+
+describe('a store with methods of its own is refused, never crossing without them (#2385)', () => {
+	const s = writable(0);
+	class Svc {
+		subscribe(run: (v: number) => void) {
+			run(0);
+			return () => {};
+		}
+		onClick() {}
+	}
+	it.each([
+		[
+			'an object with a store’s subscribe and a callback',
+			{ subscribe: s.subscribe, onClick: () => 1 }
+		],
+		['a writable with a method added', Object.assign(writable(0), { reset: () => 1 })],
+		['a subscribe and an add', { subscribe: s.subscribe, add: () => 1 }],
+		['a class instance with a method besides subscribe', new Svc()]
+	])('%s', (_, store) => {
+		expect(() => wire_of({ api: store })).toThrow(/can't cross/);
+	});
 });
