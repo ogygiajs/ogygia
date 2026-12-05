@@ -66,3 +66,13 @@ test('fallback (engine without setHTMLUnsafe) attaches DSD via the spec algorith
 		else delete (proto as Record<string, unknown>).setHTMLUnsafe;
 	}
 });
+
+test('a region answer reads its <noscript> as text, as the page parser does with scripts on (#2523)', () => {
+	const frag = parse_region_html(
+		'<p>a</p><noscript><style>body{--rq:1}</style><img src="data:,x" alt="x"></noscript>'
+	);
+	const ns = frag.querySelector('noscript')!;
+	expect(ns.firstElementChild).toBeNull();
+	expect(ns.textContent).toContain('<style>body{--rq:1}</style>');
+	expect(ns.textContent).toContain('<img');
+});

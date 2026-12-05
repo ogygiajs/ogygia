@@ -1,6 +1,10 @@
 {
 	"exempt": [
 		{
+			"id": "packages/core/src/runtime/html-sink.ts > noscript_as_text",
+			"reason": "browser only, once per parsed answer or page: one native selector query over the parsed tree, linear in its size like the parse it follows; covered by test/browser/router-nav-more.test.ts (#2523)"
+		},
+		{
 			"id": "packages/compiler/src/messages.ts > WARNED > macro_script_unparsed > details",
 			"reason": "a message table entry: wording only"
 		},

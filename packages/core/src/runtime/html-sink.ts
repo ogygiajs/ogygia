@@ -106,6 +106,13 @@ function write_unsafe(el: Element, root: ParentNode, html: VerifiedHtml): void {
 		el.innerHTML = html;
 		attach_declarative_shadows(root);
 	}
+	noscript_as_text(root);
+}
+
+// @why a document with no browsing context parses with scripting off, so a `<noscript>` holds elements, while the page's own parser reads its content as text (test: packages/core/test/browser/router-nav-more.test.ts › a style or stylesheet inside a next-page <noscript> never applies: with scripts on, a full load reads noscript as text (#2523))
+function noscript_as_text(root: ParentNode): void {
+	for (const ns of root.querySelectorAll('noscript'))
+		if (ns.firstElementChild !== null) ns.textContent = ns.innerHTML;
 }
 
 /** An element's children replaced by `html`'s, parsed in its own document. */
