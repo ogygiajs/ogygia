@@ -521,12 +521,13 @@ describe('an island that wakes on its own is awake', () => {
 		body: string,
 		wire: Array<[string, number | 'dropped']> = [],
 		hidden = false,
-		behind: { seen?: boolean; framed?: boolean; waits?: boolean; told?: boolean } = {}
+		behind: { seen?: boolean; framed?: boolean; waits?: boolean; told?: boolean } = {},
+		path = '/p1'
 	) => {
 		const { framed = false, seen = framed, waits = false, told = true } = behind;
 		const { Window } = await import('happy-dom');
 		// (the simulator's viewport: src/layout.ts)
-		const w = new Window({ url: 'https://app.test/p1', width: 1280, height: 720 });
+		const w = new Window({ url: `https://app.test${path}`, width: 1280, height: 720 });
 		w.document.write(`<html><body>${body}</body></html>`);
 		const tab = {
 			realm: 'tab-1#1',
@@ -537,7 +538,7 @@ describe('an island that wakes on its own is awake', () => {
 			framed: new Set(framed ? ['tab-1#1'] : []),
 			platform: { waits_frame: () => waits },
 			owes_frame: () => waits || !told,
-			page: { mainFrame: { url: 'https://app.test/p1', document: w.document } }
+			page: { mainFrame: { url: `https://app.test${path}`, document: w.document } }
 		} as unknown as Parameters<typeof islands_wake>[0];
 		const world = {
 			fired_in: new Map(),
@@ -568,6 +569,13 @@ describe('an island that wakes on its own is awake', () => {
 		expect(load?.oracle).toBe('islands-wake');
 		expect(load?.detail).toContain('wake="load"');
 		expect((await at_rest(island('idle')))?.oracle).toBe('islands-wake');
+	});
+
+	it('an island that throws as it hydrates on purpose stays asleep on its page, and only there (seed 1000056315, /slot-markup/failed)', async () => {
+		expect(await at_rest(island('load'), [], false, {}, '/slot-markup/failed')).toBeNull();
+		expect((await at_rest(island('load'), [], false, {}, '/slot-markup/hole'))?.oracle).toBe(
+			'islands-wake'
+		);
 	});
 
 	it('passes an awake one, one waiting for the visitor or the screen, and one in a faulted document', async () => {
@@ -948,6 +956,7 @@ describe('hydrates as sent', () => {
 				page: { mainFrame: { url: `https://app.test${path}` } }
 			}) as unknown as Parameters<typeof hydrates_as_sent>[0];
 		expect(hydrates_as_sent(tab('/hole-kit-rebuild'))).toBeNull();
+		expect(hydrates_as_sent(tab('/slot-markup/failed'))).toBeNull();
 		expect(warned(tab('/hole-kit-rebuild'))).toEqual([]);
 		expect(hydrates_as_sent(tab('/plain'))?.oracle).toBe('ssr-hydrate');
 	});
@@ -1032,6 +1041,25 @@ describe('page errors', () => {
 
 	it('a document whose own HTML was changed on the way may say anything (seed 150)', () => {
 		expect(page_errors(tab(said), world('https://app.test/split-brain'))).toBeNull();
+	});
+
+	it('the error of an island that throws as it hydrates on purpose is what its page is for, and only that error, only there (seed 1000056315)', () => {
+		const at = (path: string, line: string) =>
+			({
+				realm: 'tab-1#1',
+				name: 'tab-1',
+				documents: 1,
+				errors: [],
+				console: [line],
+				page: { mainFrame: { url: `https://app.test${path}` } }
+			}) as unknown as Parameters<typeof page_errors>[0];
+		const thrown =
+			'error: OgygiaError: [ogygia] https://ogygiajs.dev/e/island_hydrate_failed Error: this island never hydrates';
+		expect(page_errors(at('/slot-markup/failed', thrown))).toBeNull();
+		expect(page_errors(at('/slot-markup/hole', thrown))?.oracle).toBe('page-errors');
+		expect(page_errors(at('/slot-markup/failed', 'error: TypeError: x is undefined'))?.oracle).toBe(
+			'page-errors'
+		);
 	});
 
 	it('a changed chunk does not excuse a TypeError', () => {
