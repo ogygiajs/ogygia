@@ -3489,4 +3489,79 @@ describe("the dev bridge: what a dev server's generated server modules read off 
 			second: JSON.stringify(second_slot!.description)
 		});
 	});
+
+	it("a dev server's late load after it closed reads the bridge of the server the same plugin still serves: both bridges read one session's compiler", async () => {
+		kit3();
+		const { p } = await setup('serve');
+		const env = (name: string) => ({
+			name,
+			config: { consumer: name === 'ssr' ? 'server' : 'client' }
+		});
+		const served = () => ({
+			...dev_server(),
+			environments: { client: env('client'), ssr: env('ssr') }
+		});
+		const first = served();
+		const second = served();
+		p.configureServer(first);
+		const [first_slot] = slots();
+		p.configureServer(second);
+		const second_slot = slots().find((s) => s !== first_slot);
+		const spied = vi.spyOn(Compiler.prototype, 'fn_manifest').mockImplementation(function (
+			this: Compiler
+		) {
+			return { compiler: this } as never;
+		});
+		const read = (slot: symbol | undefined) =>
+			(g[slot!] as { fn_manifest(): { compiler: Compiler } }).fn_manifest().compiler;
+		try {
+			const session = read(first_slot);
+			expect(read(second_slot)).toBe(session);
+			first.httpServer.emit('close');
+			expect(slots()).toEqual([second_slot]);
+			expect(read(second_slot)).toBe(session);
+		} finally {
+			spied.mockRestore();
+		}
+		const host = path.join(root, 'src/routes/+page.svelte');
+		const r = (await p.resolveId.call(hook_this('ssr'), 'ogygia:server/region-deps', host, {
+			ssr: true
+		})) as string | { id: string };
+		const id = typeof r === 'string' ? r : r.id;
+		const out = await p.load.call(
+			{ ...hook_this('ssr'), environment: first.environments.ssr },
+			id,
+			{ ssr: true }
+		);
+		const code = typeof out === 'string' ? out : (out as { code: string }).code;
+		expect(/Symbol\.for\(("[^"]*")\)/.exec(code)?.[1]).toBe(
+			JSON.stringify(second_slot!.description)
+		);
+	});
+
+	it('a dev load of a module that does not read the bridge never looks up its dev server', async () => {
+		kit3();
+		const { p } = await setup('serve');
+		const ssr = { name: 'ssr', config: { consumer: 'server' } };
+		p.configureServer({
+			...dev_server(),
+			environments: { client: { name: 'client', config: { consumer: 'client' } }, ssr }
+		});
+		const host = path.join(root, 'src/routes/+page.svelte');
+		const lookups = async (spec: string) => {
+			const r = (await p.resolveId.call(hook_this('ssr'), spec, host, { ssr: true })) as
+				| string
+				| { id: string };
+			const id = typeof r === 'string' ? r : r.id;
+			const has = vi.spyOn(Set.prototype, 'has');
+			try {
+				await p.load.call({ ...hook_this('ssr'), environment: ssr }, id, { ssr: true });
+				return has.mock.calls.filter(([arg]) => arg === ssr).length;
+			} finally {
+				has.mockRestore();
+			}
+		};
+		expect(await lookups('ogygia:server/kit-env')).toBe(0);
+		expect(await lookups('ogygia:server/region-deps')).toBeGreaterThan(0);
+	});
 });

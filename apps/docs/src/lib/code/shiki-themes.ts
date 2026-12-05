@@ -1,192 +1,253 @@
 /**
- * Shiki themes for the docs site: forest neutrals + moderated green.
- * Green carries keywords / strings / tags; functions, types, constants, and
- * numbers use other hues so blocks stay readable (not a mint wash).
+ * Shiki themes for the docs site, "Underwater": you read code as if through sea water.
+ * The base is sea-glass (never white), the reef gives the colors (coral keywords and tags,
+ * sand strings, kelp types, shell-pink numbers) and comments sink into the deep.
  */
 import type { ThemeRegistrationResolved } from 'shiki';
 
 /** Bump when palette changes so the highlighter singleton reloads in vite HMR. */
-export const THEME_REV = 4;
+export const THEME_REV = 6;
+
 type Palette = {
 	bg: string;
-	fg: string;
-	faint: string;
-	dim: string;
-	/** keywords — site accent */
-	keyword: string;
-	/** strings — softer green, same family */
-	string: string;
-	/** HTML/Svelte tags — brighter accent */
-	tag: string;
-	/** functions / entities */
+	/** plain code: identifiers, variables */
+	base: string;
+	/** function names and calls */
 	fn: string;
-	/** types / classes */
-	type: string;
-	/** constants, language vars */
-	constant: string;
-	/** numbers, attrs */
-	warn: string;
-	warnSoft: string;
-	support: string;
+	/** keywords, storage, operators-as-words, tags */
+	coral: string;
+	/** strings */
+	sand: string;
+	/** types, classes, components */
+	kelp: string;
+	/** numbers, booleans, constants */
+	shell: string;
+	/** attributes and properties */
+	attr: string;
+	/** punctuation */
+	punct: string;
+	/** comments */
+	deep: string;
+	/** inserted and deleted lines in diffs */
+	added: string;
+	removed: string;
 };
 
 const DARK: Palette = {
-	bg: '#060907',
-	fg: '#e6eee9',
-	faint: '#708278', // AA on #060907 (was #6b7a72 @ 4.43:1)
-	dim: '#9aaba1',
-	keyword: '#6fe3b0',
-	string: '#9fc9b0',
-	tag: '#8ff0c6',
-	fn: '#a8b8e8',
-	type: '#c4a8e0',
-	constant: '#7ec8e0',
-	warn: '#e0b56f',
-	warnSoft: '#f0c9a0',
-	support: '#8fa398'
+	bg: '#0d110f',
+	base: '#9fb8ae',
+	fn: '#b9d0c6',
+	coral: '#e8876f',
+	sand: '#d8b77a',
+	kelp: '#a7b36b',
+	shell: '#e3a3b0',
+	attr: '#86a39a',
+	punct: '#6b877c',
+	deep: '#6c8a7e',
+	added: '#7fd6a8',
+	removed: '#e8876f'
 };
 
 const LIGHT: Palette = {
-	bg: '#e6ece9',
-	fg: '#121a16',
-	faint: '#7a8c82',
-	dim: '#4a5c52',
-	keyword: '#0f7a4f',
-	string: '#1a6b4a',
-	tag: '#0a5c3b',
-	fn: '#2f4f7a',
-	type: '#5a3d7a',
-	constant: '#0e6e8c',
-	warn: '#9a6b1c',
-	warnSoft: '#8b3a2a',
-	support: '#4a5c52'
+	bg: '#f3f4ef',
+	base: '#28453b',
+	fn: '#1c3a30',
+	coral: '#b5442c',
+	sand: '#8a5f12',
+	kelp: '#5f6a1c',
+	shell: '#a33d58',
+	attr: '#3f6457',
+	punct: '#566f64',
+	deep: '#576f64',
+	added: '#0e734a',
+	removed: '#b5442c'
 };
 
-/** github-dark → ogygia dark */
-const DARK_MAP: Record<string, string> = {
-	'#24292e': DARK.bg,
-	'#2f363d': '#1c2620',
-	'#6a737d': DARK.faint,
-	'#79b8ff': DARK.constant,
-	'#85e89d': DARK.string,
-	'#9ecbff': DARK.support,
-	'#b392f0': DARK.fn,
-	'#d1d5da': DARK.dim,
-	'#dbedff': DARK.type,
-	'#e1e4e8': DARK.fg,
-	'#f97583': DARK.keyword,
-	'#fdaeb7': DARK.warnSoft,
-	'#ffab70': DARK.warn
-};
-
-/** github-light → ogygia light */
-const LIGHT_MAP: Record<string, string> = {
-	'#ffffff': LIGHT.bg,
-	'#fff': LIGHT.bg,
-	'#f6f8fa': LIGHT.bg,
-	'#fafbfc': '#f2f6f4',
-	'#24292e': LIGHT.fg,
-	'#586069': LIGHT.dim,
-	'#6a737d': LIGHT.faint,
-	'#005cc5': LIGHT.constant,
-	'#032f62': LIGHT.fn,
-	'#22863a': LIGHT.string,
-	'#6f42c1': LIGHT.type,
-	'#d73a49': LIGHT.keyword,
-	'#e36209': LIGHT.warn,
-	'#b31d28': LIGHT.warnSoft
-};
-
-function remap_hex(value: string, map: Record<string, string>) {
-	const key = value.toLowerCase();
-	return (
-		map[key] ?? map[key.replace(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i, '#$1$1$2$2$3$3')] ?? value
-	);
-}
-
-function paint_tags(theme: ThemeRegistrationResolved, tag: string): ThemeRegistrationResolved {
-	const tag_scopes = new Set([
-		'entity.name.tag',
-		'entity.name.tag.html',
-		'entity.name.tag.svelte',
-		'support.class.component',
-		'support.class.component.svelte'
-	]);
-	const tokenColors = (theme.tokenColors ?? []).map((rule) => {
-		const scopes = Array.isArray(rule.scope) ? rule.scope : rule.scope ? [rule.scope] : [];
-		if (scopes.some((s) => tag_scopes.has(s))) {
-			return { ...rule, settings: { ...rule.settings, foreground: tag } };
+function token_colors(p: Palette): ThemeRegistrationResolved['settings'] {
+	return [
+		{
+			scope: ['comment', 'punctuation.definition.comment', 'string.comment'],
+			settings: { foreground: p.deep, fontStyle: 'italic' }
+		},
+		{
+			scope: [
+				'keyword',
+				'storage',
+				'storage.type',
+				'storage.modifier',
+				'keyword.control',
+				'keyword.operator.new',
+				'keyword.operator.expression',
+				'keyword.operator.logical',
+				'keyword.operator.word',
+				'variable.language.this',
+				'support.type.primitive'
+			],
+			settings: { foreground: p.coral }
+		},
+		{
+			scope: [
+				'entity.name.tag',
+				'meta.tag.sgml',
+				'keyword.control.svelte',
+				'punctuation.definition.keyword.svelte'
+			],
+			settings: { foreground: p.coral }
+		},
+		{
+			scope: [
+				'string',
+				'string.quoted',
+				'string.template',
+				'punctuation.definition.string',
+				'markup.inline.raw'
+			],
+			settings: { foreground: p.sand }
+		},
+		{
+			scope: [
+				'constant.character.escape',
+				'string.regexp',
+				'constant.other.character-class.regexp'
+			],
+			settings: { foreground: p.shell }
+		},
+		{
+			scope: [
+				'entity.name.type',
+				'entity.name.class',
+				'entity.other.inherited-class',
+				'support.type',
+				'support.class',
+				'support.class.component',
+				'support.class.component.svelte',
+				'meta.type.annotation entity.name.type',
+				'entity.name.type.module'
+			],
+			settings: { foreground: p.kelp, fontStyle: 'italic' }
+		},
+		{
+			scope: ['support.class.component', 'support.class.component.svelte'],
+			settings: { fontStyle: '' }
+		},
+		{
+			scope: [
+				'constant.numeric',
+				'constant.language',
+				'constant.language.boolean',
+				'variable.other.constant.property',
+				'support.constant'
+			],
+			settings: { foreground: p.shell }
+		},
+		{
+			scope: [
+				'entity.name.function',
+				'support.function',
+				'meta.function-call entity.name.function',
+				'variable.function'
+			],
+			settings: { foreground: p.fn }
+		},
+		{
+			scope: [
+				'entity.other.attribute-name',
+				'meta.object-literal.key',
+				'support.type.property-name',
+				'variable.other.property',
+				'variable.other.object.property',
+				'support.variable.property',
+				'meta.property-name'
+			],
+			settings: { foreground: p.attr }
+		},
+		{
+			scope: ['variable', 'variable.other', 'variable.parameter', 'meta.definition.variable'],
+			settings: { foreground: p.base }
+		},
+		{
+			scope: [
+				'punctuation',
+				'meta.brace',
+				'keyword.operator',
+				'punctuation.definition.tag',
+				'punctuation.separator',
+				'punctuation.terminator',
+				'meta.embedded punctuation.section'
+			],
+			settings: { foreground: p.punct }
+		},
+		{
+			scope: ['punctuation.definition.string', 'punctuation.definition.template-expression'],
+			settings: { foreground: p.sand }
+		},
+		{
+			scope: ['support.type.property-name.css', 'support.type.property-name.json'],
+			settings: { foreground: p.attr }
+		},
+		{
+			scope: ['support.constant.property-value.css', 'keyword.other.unit'],
+			settings: { foreground: p.shell }
+		},
+		{
+			scope: [
+				'entity.other.attribute-name.class.css',
+				'entity.other.attribute-name.id.css',
+				'entity.other.attribute-name.pseudo-class.css'
+			],
+			settings: { foreground: p.kelp }
+		},
+		{
+			scope: ['markup.heading', 'entity.name.section'],
+			settings: { foreground: p.coral, fontStyle: 'bold' }
+		},
+		{ scope: ['markup.bold'], settings: { fontStyle: 'bold' } },
+		{ scope: ['markup.italic'], settings: { fontStyle: 'italic' } },
+		{ scope: ['markup.underline.link', 'string.other.link'], settings: { foreground: p.sand } },
+		{
+			scope: ['markup.inserted', 'punctuation.definition.inserted'],
+			settings: { foreground: p.added }
+		},
+		{
+			scope: ['markup.deleted', 'punctuation.definition.deleted'],
+			settings: { foreground: p.removed }
+		},
+		{
+			scope: ['variable.parameter.function.language.special', 'variable.other.readwrite.alias'],
+			settings: { foreground: p.base }
+		},
+		{
+			scope: ['entity.name.function.shell', 'support.function.builtin.shell'],
+			settings: { foreground: p.fn }
+		},
+		{
+			scope: ['variable.other.normal.shell', 'punctuation.definition.variable.shell'],
+			settings: { foreground: p.shell }
 		}
-		return rule;
-	});
-	return { ...theme, tokenColors };
+	];
 }
 
-function remap_theme(
-	base: ThemeRegistrationResolved,
+function make_theme(
 	name: string,
 	displayName: string,
 	type: 'dark' | 'light',
-	palette: Palette,
-	map: Record<string, string>
+	p: Palette
 ): ThemeRegistrationResolved {
-	const colors: Record<string, string> = {};
-	for (const [k, v] of Object.entries(base.colors ?? {})) {
-		colors[k] = typeof v === 'string' ? remap_hex(v, map) : v;
-	}
-	colors['editor.background'] = palette.bg;
-	colors['editor.foreground'] = palette.fg;
-
-	const tokenColors = (base.tokenColors ?? []).map((rule) => {
-		const settings = { ...rule.settings };
-		if (typeof settings.foreground === 'string') {
-			settings.foreground = remap_hex(settings.foreground, map);
-		}
-		if (typeof settings.background === 'string') {
-			settings.background = remap_hex(settings.background, map);
-		}
-		return { ...rule, settings };
-	});
-
-	return paint_tags(
-		{
-			...base,
-			name,
-			displayName,
-			type,
-			colors,
-			tokenColors,
-			bg: palette.bg,
-			fg: palette.fg
-		},
-		palette.tag
-	);
+	return {
+		name,
+		displayName,
+		type,
+		bg: p.bg,
+		fg: p.base,
+		colors: { 'editor.background': p.bg, 'editor.foreground': p.base },
+		tokenColors: token_colors(p),
+		settings: [{ settings: { foreground: p.base, background: p.bg } }, ...token_colors(p)]
+	} as ThemeRegistrationResolved;
 }
 
 export async function load_ogygia_themes() {
-	const { bundledThemes } = await import('shiki');
-	const [dark_mod, light_mod] = await Promise.all([
-		bundledThemes['github-dark'](),
-		bundledThemes['github-light']()
-	]);
-
-	// Bundled Shiki themes are already resolved (colors + tokenColors present).
 	return {
-		dark: remap_theme(
-			dark_mod.default as ThemeRegistrationResolved,
-			'ogygia-dark',
-			'Ogygia Dark',
-			'dark',
-			DARK,
-			DARK_MAP
-		),
-		light: remap_theme(
-			light_mod.default as ThemeRegistrationResolved,
-			'ogygia-light',
-			'Ogygia Light',
-			'light',
-			LIGHT,
-			LIGHT_MAP
-		)
+		dark: make_theme('ogygia-dark', 'Ogygia Dark', 'dark', DARK),
+		light: make_theme('ogygia-light', 'Ogygia Light', 'light', LIGHT)
 	};
 }

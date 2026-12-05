@@ -1,6 +1,8 @@
 import { createRawSnippet, type Snippet } from 'svelte';
 import { BROWSER } from 'esm-env';
 
+const REGION_STYLE = ' style="display:contents"';
+
 type Setup = (el: Element, hydrated: boolean) => void | (() => void);
 
 class AdoptedElement {
@@ -15,7 +17,7 @@ class AdoptedElement {
 
 	render = (): string => {
 		this.#rendered = true;
-		return `<ogygia-region${this.#attrs()}></ogygia-region>`;
+		return `<ogygia-region${REGION_STYLE}${this.#attrs()}></ogygia-region>`;
 	};
 
 	setup = (el: Element): void | (() => void) => this.#setup?.(el, !this.#rendered);
@@ -32,7 +34,7 @@ export function adopt_region(
 	return BROWSER
 		? createRawSnippet(() => new AdoptedElement(attrs, setup))
 		: (((renderer: { push(html: string): void }) => {
-				renderer.push(`<ogygia-region${attrs()}>`);
+				renderer.push(`<ogygia-region${REGION_STYLE}${attrs()}>`);
 				inner?.(renderer as never);
 				renderer.push('</ogygia-region>');
 			}) as unknown as Snippet);

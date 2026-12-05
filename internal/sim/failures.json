@@ -254,6 +254,36 @@
 	],
 	"covered": [
 		{
+			"site": "packages/core/src/server/kept-facts.ts > plain_facts > catch:0",
+			"reason": "data that throws as it is read (a getter), or is too deep to walk, is answered null, and devalue writes it or names it; proved by hand: the catch made to rethrow turns the test red",
+			"test": "packages/core/test/render-page-kept.test.ts",
+			"name": "data that throws as it is read, or is too deep to walk, is not plain"
+		},
+		{
+			"site": "packages/core/src/plugin/reads.ts > unwatched_address > catch:0",
+			"reason": "a client address Kit cannot give names no address in a visitor's kept-facts address (a miss, never a throw); proved by hand: the catch made to rethrow turns the test red",
+			"test": "packages/core/test/render-page-kept.test.ts",
+			"name": "is none when Kit cannot give it"
+		},
+		{
+			"site": "packages/core/src/server/render-page.ts > render_page_version > catch:0",
+			"reason": "a page view's data devalue cannot write (a function) is versioned by its JSON, or by nothing, and nothing is kept for its holes; proved by hand: the catch made to rethrow turns the test red",
+			"test": "packages/core/test/render-page-kept.test.ts",
+			"name": "a page view whose data neither devalue nor JSON can write carries no version"
+		},
+		{
+			"site": "packages/core/src/server/render-page.ts > render_page_version > catch:1",
+			"reason": "data neither devalue nor JSON can write (a function and a bigint) mints no version: the hole's address is its call alone, and it looks its page up; proved by hand: the catch made to rethrow turns the test red",
+			"test": "packages/core/test/render-page-kept.test.ts",
+			"name": "a page view whose data neither devalue nor JSON can write carries no version"
+		},
+		{
+			"site": "packages/core/src/server/render-page.ts > kept_for > catch:0",
+			"reason": "a kept text the app's transport refuses to decode is no hit: the hole looks its page up, as a lookup whose decode fails misses; proved by hand: the catch made to rethrow turns the test red",
+			"test": "packages/core/test/render-page-kept.test.ts",
+			"name": "a kept text the app transport cannot decode looks its page up"
+		},
+		{
 			"site": "packages/core/src/runtime/router-nav.ts > restorer_in > timer:0",
 			"reason": "the restorer wait's bound: a restorer that never loads ends the wait after RESTORER_WAIT_MS and the visit goes to the browser; proved by hand: the timer made to close nothing turns the test red (the navigation waits on)",
 			"test": "packages/core/test/browser/router-nav-more.test.ts",
@@ -422,10 +452,52 @@
 			"name": "production says rewrite_held_lost once per response and element name"
 		},
 		{
+			"site": "packages/rewrite/src/pass.ts > rewrite_chunk > result:1",
+			"reason": "an element a chunk boundary cuts whose match test threw is said with that reason as rewrite_element_failed, in every build, and goes out unrendered",
+			"test": "packages/rewrite/test/rewrite.test.ts",
+			"name": "a match test that throws on an element a chunk boundary cuts says rewrite_element_failed with its reason, not only the dev-time split"
+		},
+		{
+			"site": "packages/rewrite/src/pass.ts > rewrite_chunk > result:2",
+			"reason": "an element open at or after a point where the browser may build the page apart from ogygia (a contested or unsure walk) is said as rewrite_element_failed with where and why, and goes out unrendered",
+			"test": "packages/rewrite/test/rewrite.test.ts",
+			"name": "an element the browser closes at the end tag of a formatting element it opened again is not rendered, and nor is any element after it: the model no longer holds the elements the browser holds (review 5 H4, review 6 H2)"
+		},
+		{
 			"site": "packages/rewrite/src/pass.ts > run_steps > result:0",
+			"reason": "an element whose match test threw is not rendered: it goes out as ogygia rendered it, said as rewrite_element_failed, and the rest of the response renders",
+			"test": "packages/rewrite/test/hold.test.ts",
+			"name": "a match test that throws fails only the element it was asked about, with what is inside it, said as rewrite_element_failed"
+		},
+		{
+			"site": "packages/rewrite/src/pass.ts > run_steps > result:1",
+			"reason": "an element whose held parts cannot be taken out (a hold test threw, a held element never closes) is not rendered, said with the code its cause names",
+			"test": "packages/rewrite/test/hold.test.ts",
+			"name": "is never handed to render: the element goes out as ogygia rendered it, said as rewrite_held_unclosed"
+		},
+		{
+			"site": "packages/rewrite/src/pass.ts > run_steps > result:2",
 			"reason": "a failed put-back is said with the code its cause names: rewrite_held_lost for a lost part, rewrite_element_failed for a refused attribute",
 			"test": "packages/rewrite/test/hold.test.ts",
 			"name": "a refused attribute on a mark is the render’s fault, said as rewrite_element_failed, never rewrite_held_lost"
+		},
+		{
+			"site": "packages/rewrite/src/hold.ts > hold_out > catch:0",
+			"reason": "a hold test that throws fails only the element it was asked inside, never the response",
+			"test": "packages/rewrite/test/hold.test.ts",
+			"name": "a hold test that throws fails only the element it was asked inside, said as rewrite_element_failed, and the rest of the response renders"
+		},
+		{
+			"site": "packages/rewrite/src/hold.ts > hold_out > catch:1",
+			"reason": "a holdContent test that throws fails only the element it was asked inside, never the response",
+			"test": "packages/rewrite/test/hold.test.ts",
+			"name": "a holdContent test that throws fails only the element it was asked inside, said as rewrite_element_failed, and the rest of the response renders"
+		},
+		{
+			"site": "packages/rewrite/src/scan.ts > test_name > catch:0",
+			"reason": "a match test that throws marks only that element failed; the scan goes on past it",
+			"test": "packages/rewrite/test/hold.test.ts",
+			"name": "a match test that throws fails only the element it was asked about, with what is inside it, said as rewrite_element_failed"
 		},
 		{
 			"site": "packages/content/src/folder.ts > folder > throw:3",
@@ -1109,19 +1181,19 @@
 			"site": "packages/core/src/runtime/entry-locations.ts > is_gone > reject:0",
 			"reason": "the HEAD for a failed file dropped at the network: as above; proved: the rejection let through turns the test red",
 			"test": "packages/core/test/browser/entry-location-head-dropped.test.ts",
-			"name": "the HEAD for the failed file gets no answer: the import’s own failure stands at once"
+			"name": "the HEAD for the failed file gets no answer: the import’s own failure stands at once, with the clock stopped and no timer left waiting"
 		},
 		{
 			"site": "packages/core/src/runtime/entry-locations.ts > load_entry > throw:0",
 			"reason": "a file that failed while the browser is offline: no map is asked, the failure stands at once so the wake waits for online; proved: the test was red before this throw (#1923's failing-test commit)",
 			"test": "packages/core/test/browser/entry-location-offline.test.ts",
-			"name": "fails at once while offline, asking no map, so the wake hears it offline"
+			"name": "fails at once while offline, with the clock stopped and no timer left waiting, asking no map, so the wake hears it offline"
 		},
 		{
 			"site": "packages/core/src/runtime/entry-locations.ts > load_entry > throw:1",
 			"reason": "a recovery that finds no other file: proved: no recovery at all turns entry-location-fallback.test.ts red, and a retry of the very file that failed turns this test red",
 			"test": "packages/core/test/browser/entry-location-head-dropped.test.ts",
-			"name": "the HEAD for the failed file gets no answer: the import’s own failure stands at once"
+			"name": "the HEAD for the failed file gets no answer: the import’s own failure stands at once, with the clock stopped and no timer left waiting"
 		},
 		{
 			"site": "packages/core/src/runtime/import-again.ts > run > throw:0",
@@ -1586,6 +1658,12 @@
 			"name": "gives its lookup's place back when the page's answer fails"
 		},
 		{
+			"site": "packages/compiler/src/link/load-keys.ts > load_keys > not-ok:0",
+			"reason": "a server load module that does not parse has unknown keys, so its load always runs: proved: reading it as no keys turns the test red",
+			"test": "packages/compiler/test/load-keys.test.ts",
+			"name": "code that does not parse is not known"
+		},
+		{
 			"site": "packages/core/src/server/render-page.ts > load > .catch:0",
 			"reason": "a page load that rejects becomes a miss said with its reason, and its place goes back: proved: without the catch the test turns red",
 			"test": "packages/core/test/render-page-bounded.test.ts",
@@ -1652,13 +1730,25 @@
 			"name": "a streamed promise nobody awaits, rejected at the answer’s end, leaves nothing unhandled"
 		},
 		{
-			"site": "packages/core/src/server/page-facts.ts > look_up_page > catch:2",
+			"site": "packages/core/src/server/islands-endpoint.ts > payload_holds_code > catch:0",
+			"reason": "a hole payload that does not decode is taken to hold code, so its lookup runs every load and the batch goes on: proved: the throw let through turns the test red",
+			"test": "packages/core/test/page-lookup-nodes.test.ts",
+			"name": "reads keys the build does not know when its payload does not decode"
+		},
+		{
+			"site": "packages/core/src/server/page-facts.ts > look_up_page > catch:3",
 			"reason": "a node an app's transport decoder throws on: proved: the failure thrown instead of a miss turns the test red",
 			"test": "packages/core/test/page-facts-failures.test.ts",
 			"name": "a node that does not decode is a miss that says why"
 		},
 		{
 			"site": "packages/core/src/server/page-facts.ts > look_up_page > .catch:2",
+			"reason": "a masked answer Kit ran on another route, whose source cancel throws: proved: that rejection left uncaught turns the test red (unhandled)",
+			"test": "packages/core/test/page-facts-failures.test.ts",
+			"name": "a masked answer Kit ran on another route is let go, and a failed cancel leaves nothing unhandled"
+		},
+		{
+			"site": "packages/core/src/server/page-facts.ts > look_up_page > .catch:3",
 			"reason": "a whole answer with no promise, whose source cancel throws: proved: that rejection left uncaught turns the test red (unhandled)",
 			"test": "packages/core/test/page-facts-failures.test.ts",
 			"name": "a whole answer with no promise is let go, and a failed cancel leaves nothing unhandled"
@@ -1670,7 +1760,7 @@
 			"name": "a mangled route header leaves the page with no route, and its data"
 		},
 		{
-			"site": "packages/core/src/server/page-facts.ts > look_up_page > catch:3",
+			"site": "packages/core/src/server/page-facts.ts > look_up_page > catch:2",
 			"reason": "a route header that is not JSON: proved: the failure thrown turns the test red",
 			"test": "packages/core/test/page-facts-failures.test.ts",
 			"name": "a mangled route header leaves the page with no route, and its data"
@@ -1739,7 +1829,7 @@
 			"site": "packages/core/src/hooks.ts > OgygiaHandle > route > catch:0",
 			"reason": "a page-facts data answer whose headers cannot change (a redirect): proved: the failure thrown turns the test red, twice",
 			"test": "packages/core/test/handle-failures.test.ts",
-			"name": "an answer whose headers cannot change goes out as it is, without the route header"
+			"name": "an answer whose headers cannot change goes out as a copy that names its route (a lookup that ran only some loads can trust it)"
 		},
 		{
 			"site": "packages/core/src/policies.ts > (module) > policy:7",
@@ -1749,18 +1839,24 @@
 		},
 		{
 			"site": "packages/core/src/hooks.ts > OgygiaHandle > route > catch:1",
+			"reason": "a page-facts answer no copy can hold (an error response): proved: the failure thrown turns the test red",
+			"test": "packages/core/test/handle-failures.test.ts",
+			"name": "an answer no copy can hold (an error response) goes out as it is"
+		},
+		{
+			"site": "packages/core/src/hooks.ts > OgygiaHandle > route > catch:2",
 			"reason": "a page with an early hole under a CSP, whose headers cannot change: proved: the failure thrown turns the test red, twice",
 			"test": "packages/core/test/handle-failures.test.ts",
 			"name": "goes out under the platform’s own policy: the script’s hash is not added, and nothing throws"
 		},
 		{
-			"site": "packages/core/src/hooks.ts > OgygiaHandle > route > catch:2",
+			"site": "packages/core/src/hooks.ts > OgygiaHandle > route > catch:3",
 			"reason": "server delta on and a page whose headers cannot change: proved: the failure thrown turns the test red, twice",
 			"test": "packages/core/test/handle-failures.test.ts",
 			"name": "with server delta on, the page goes out as the platform made it, without the vary"
 		},
 		{
-			"site": "packages/core/src/hooks.ts > OgygiaHandle > route > catch:3",
+			"site": "packages/core/src/hooks.ts > OgygiaHandle > route > catch:4",
 			"reason": "a devtools build, a page whose headers cannot change: proved: the failure thrown turns the test red, twice",
 			"test": "packages/core/test/devtools-page-headers-immutable.test.ts",
 			"name": "a devtools browser’s page whose headers cannot change goes out without the profiling headers"
@@ -2856,6 +2952,12 @@
 			"reason": "no IntersectionObserver: the watch throws to its caller before a tracker is kept (#1727)",
 			"test": "packages/core/test/browser/viewport-no-observer.test.ts",
 			"name": "a watch that threw for want of an observer leaves no tracker that breaks when the page ends"
+		},
+		{
+			"site": "packages/core/src/runtime/viewport.ts > Tracker > constructor > observer:0",
+			"reason": "a watched piece that gains or loses its box off screen: the sim's layout has no boxes; proved: the ResizeObserver removed turns the test red",
+			"test": "packages/core/test/browser/region-box.test.ts",
+			"name": "a region below the screen whose piece loses its box by a class on the piece wakes by the time it is scrolled to (#2470 review 16)"
 		},
 		{
 			"site": "packages/core/src/boundary.ts > __og_boundary > throw:0",
@@ -4419,6 +4521,12 @@
 		},
 		{
 			"site": "packages/compiler/src/driver.ts > Compiler > check_island_order > throw:0",
+			"reason": "the rule's refusal to check nothing: the bundler's graph holds none of the island modules; proved: the throw removed turns the test red",
+			"test": "packages/compiler/test/island-closure-packages.test.ts",
+			"name": "a bundler graph that holds none of the island modules fails the rule instead of checking nothing"
+		},
+		{
+			"site": "packages/compiler/src/driver.ts > Compiler > check_island_order > throw:1",
 			"reason": "the rule's own refusal: a module that read $app/* joined the island graph after its client transform; proved: the throw removed turns the test red",
 			"test": "packages/compiler/test/island-closure-packages.test.ts",
 			"name": "one that joins after its client transform ran fails the rule"
@@ -6672,9 +6780,27 @@
 			"reason": "a package.json that does not parse counts as reaching Kit; proved by hand: the catch around the parse made to rethrow turns the test red",
 			"test": "packages/compiler/test/external-kit.test.ts",
 			"name": "when its package cannot be found or read: the build cannot see into it"
+		},
+		{
+			"site": "packages/rewrite/src/pass.ts > unplanned > result:0",
+			"reason": "a rendered host the browser may build apart from its markup gets no plan, said as rewrite_host_unplanned, and goes out as the render wrote it",
+			"test": "packages/rewrite/test/rewrite.test.ts",
+			"name": "a host the page owns that loses its plan where the walk is unsure says rewrite_host_unplanned (review 12 MEDIUM)"
 		}
 	],
 	"impossible": [
+		{
+			"site": "packages/core/src/server/render-page.ts > kept_for > parse:0",
+			"why": "it parses a kept text of kind plain, which plain_facts wrote with JSON.stringify in this process and nothing else can change: JSON.parse of JSON.stringify's output never throws.",
+			"by": "packages/core/src/server/kept-facts.ts",
+			"name": "plain_facts"
+		},
+		{
+			"site": "packages/core/src/server/kept-facts.ts > revive_dates > parse:0",
+			"why": "it parses a kept page view's Date places, which plain_facts wrote with JSON.stringify in this process and nothing else can change: JSON.parse of JSON.stringify's output never throws.",
+			"by": "packages/core/src/server/kept-facts.ts",
+			"name": "plain_facts"
+		},
 		{
 			"site": "packages/core/src/runtime/core.ts > OgygiaRegion > said_failed > catch:0",
 			"why": "it parses the endpoint the hole just fetched and a refusal's final URL. The hole fetched only an endpoint is_allowed_region_endpoint took, which parsed it against the page; a refusal's final URL is a Response's url, an absolute URL the browser wrote. Neither throws, so the message never goes without its id.",
@@ -7095,7 +7221,6 @@
 		"packages/core/src/server/render-cache.ts > cached_render > throw:1",
 		"packages/core/src/server/render-page.ts > page_url_of > catch:0",
 		"packages/core/src/server/render-page.ts > prepare_render_page > stale:0",
-		"packages/core/src/server/render-page.ts > render_page_version > catch:0",
 		"packages/core/src/server/render-page.ts > render_page_facts_script > catch:0",
 		"packages/core/src/server/stream-regions.ts > batch_stream > refused:0",
 		"packages/core/src/server/stream-regions.ts > batch_stream > start > stream:0",

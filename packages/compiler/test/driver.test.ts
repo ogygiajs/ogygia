@@ -66,6 +66,16 @@ function make_compiler(fs: Fs, init: Partial<CompileCtxInit> = {}) {
 	return { compiler, program };
 }
 
+/** What ogygia says on `console.warn` from here to the end of the test. */
+function said_here(): string[] {
+	const out: string[] = [];
+	vi.spyOn(console, 'warn').mockImplementation((...a: unknown[]) => {
+		out.push(a.map(String).join(' '));
+	});
+	return out;
+}
+afterEach(() => vi.restoreAllMocks());
+
 describe('the transform cache', () => {
 	test('the server and client transforms of one module are cached apart: their output differs', () => {
 		const { compiler } = make_compiler(counting({}).fs);
@@ -166,6 +176,35 @@ describe('the prescan', () => {
 		expect(seen.sort()).toEqual(['pkg/src/b.ts', 'src/lib/a.ts']);
 	});
 
+	test('a plugin reader is handed the modules that import its package at run time, not one that names it in a comment, in markup or in a type import', () => {
+		const seen: string[] = [];
+		const { compiler, program } = make_compiler(
+			counting({
+				[`${ROOT}/src/lib/static.ts`]: `import 'probe';\n`,
+				[`${ROOT}/src/lib/lazy.ts`]: `export const load = () => import('probe');\n`,
+				[`${ROOT}/src/lib/commented.ts`]: dedent`
+					/*
+					import 'probe';
+					*/
+					export const a = 1;
+				`,
+				[`${ROOT}/src/lib/typed.ts`]: dedent`
+					import type { P } from 'probe';
+					export let p: P;
+				`,
+				[`${ROOT}/src/lib/Shown.svelte`]: dedent`
+					<pre>
+					import { x } from 'probe';
+					</pre>
+				`
+			}).fs,
+			{ prescans: [{ imports: ['probe'], module: (m) => seen.push(m.rel) }] }
+		);
+		compiler.prescan();
+		expect(seen.sort()).toEqual(['src/lib/lazy.ts', 'src/lib/static.ts']);
+		expect(program.module_specs.get(`${ROOT}/src/lib/Shown.svelte`)).toBeUndefined();
+	});
+
 	test('a declared package file is scanned like app source', () => {
 		const pkg = '/store/pkg@1';
 		const seen: string[] = [];
@@ -186,6 +225,67 @@ describe('the prescan', () => {
 		compiler.prescan();
 		expect(program.router_modules.has(page)).toBe(true);
 		expect(program.module_specs.get(page)).toEqual(['./a.ts']);
+	});
+
+	test('a router page a page module imports lazily is no router CSS root: the router start never loads it', () => {
+		const page = `${ROOT}/src/lib/pages.ts`;
+		const { compiler } = make_compiler(
+			counting({
+				[page]: dedent`
+					import Home from './Home.svelte';
+					export const pages = { home: Home, admin: () => import('./Admin.svelte') };
+				`,
+				[`${ROOT}/src/lib/Home.svelte`]: `<p>home</p>\n`,
+				[`${ROOT}/src/lib/Admin.svelte`]: `<p>admin</p>\n`
+			}).fs,
+			{ page_files: [page] }
+		);
+		compiler.prescan();
+		expect(compiler.router_css_roots()).toEqual([`${ROOT}/src/lib/Home.svelte`]);
+	});
+
+	test('a module that does not parse has its imports read from its text, said in a rules build and not in a plain one', () => {
+		const out = said_here();
+		const files = {
+			[`${ROOT}/src/lib/broken.ts`]: dedent`
+				import 'probe';
+				const = ;
+			`
+		};
+		const seen: string[] = [];
+		const prescans = [{ imports: ['probe'], module: (m: { rel: string }) => seen.push(m.rel) }];
+		make_compiler(counting(files).fs, { prescans }).compiler.prescan();
+		expect(out.filter((s) => s.includes('imports_read_from_text'))).toEqual([]);
+		make_compiler(counting(files).fs, { prescans, rules: true }).compiler.prescan();
+		const lines = out.filter((s) => s.includes('imports_read_from_text'));
+		expect(lines).toHaveLength(1);
+		expect(lines[0]).toContain('src%2Flib%2Fbroken.ts');
+		expect(seen).toEqual(['src/lib/broken.ts', 'src/lib/broken.ts']);
+	});
+
+	test('a module that does not parse is said once per file in a session, not on every save that leaves it broken', () => {
+		const out = said_here();
+		const broken = `${ROOT}/src/lib/broken-twice.ts`;
+		const fs = memory_fs({
+			[broken]: dedent`
+				import 'probe';
+				const = ;
+			`
+		});
+		const prescans = [{ imports: ['probe'], module: () => {} }];
+		const { compiler } = make_compiler(fs, { rules: true, is_build: true, prescans });
+		compiler.start_leg('client', false);
+		compiler.prescan();
+		fs.set(
+			broken,
+			dedent`
+				import 'probe';
+				const = ; // still broken
+			`
+		);
+		compiler.start_leg('client', false);
+		compiler.prescan();
+		expect(out.filter((s) => s.includes('broken-twice'))).toHaveLength(1);
 	});
 
 	test('a page module the walk did reach keeps what the walk read of it', () => {

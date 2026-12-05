@@ -74,21 +74,60 @@ export type PageFacts = {
 	source: string | null;
 };
 
+/**
+ * Which of the page's server nodes a lookup runs: Kit's own mask for its data request
+ * (`x-sveltekit-invalidated`, one character per node of `[...layouts, leaf]`), for the route the
+ * page was last seen on. `nodes`: the build's answer for each node (render-page.ts).
+ */
+export type NodeMask = {
+	readonly route: string;
+	readonly mask: string;
+	readonly nodes: readonly (true | readonly string[] | null)[];
+};
+
+const KIT_NODES_PARAM = 'x-sveltekit-invalidated';
+const KIT_PARAM_PREFIX = 'x-sveltekit-';
+
 type Decoders = Record<string, (value: unknown) => unknown>;
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 type Deferred = { fulfil: (v: unknown) => void; reject: (e: unknown) => void };
 
 /** Kit's data URL for a page, as its client builds it: the data suffix on the path, the page's
- *  search kept, the trailing-slash marker when the path ends in `/`. */
-export function data_url_of(page: URL): string {
+ *  search kept but for Kit's own keys (`x-sveltekit-…`), the trailing-slash marker when the path
+ *  ends in `/`, and the nodes to run when a `mask` is given. */
+export function data_url_of(page: URL, mask?: string): string {
 	const u = new URL(page.href);
 	u.hash = '';
+	for (const key of new Set(u.searchParams.keys()))
+		if (key.startsWith(KIT_PARAM_PREFIX)) u.searchParams.delete(key);
 	const p = page.pathname;
 	u.pathname = p.endsWith('.html')
 		? `${p.slice(0, -5)}.html__data.json`
 		: `${p.endsWith('/') ? p.slice(0, -1) : p}/__data.json`;
 	if (p.endsWith('/')) u.searchParams.append('x-sveltekit-trailing-slash', '1');
+	if (mask !== undefined) u.searchParams.append(KIT_NODES_PARAM, mask);
 	return u.href;
+}
+
+function why_mask_differs(
+	plan: NodeMask,
+	route: string | null,
+	nodes: readonly ({ type?: string } | null)[]
+): { differs: string; moved: boolean } | null {
+	if (route !== plan.route)
+		return { differs: `Kit matched ${route ?? 'no route'}, not ${plan.route}`, moved: true };
+	if (nodes.length !== plan.nodes.length)
+		return {
+			differs: `Kit ran ${nodes.length} nodes for ${plan.route}, the build saw ${plan.nodes.length}`,
+			moved: false
+		};
+	for (let i = 0; i < nodes.length; i++) {
+		const asked = plan.mask[i] === '1';
+		const node = nodes[i];
+		if (!asked ? node?.type !== 'skip' : (node === null) !== (plan.nodes[i] === null))
+			return { differs: `node ${i} of ${plan.route} is not what the build saw`, moved: false };
+	}
+	return null;
 }
 
 /**
@@ -105,11 +144,12 @@ export async function look_up_page(
 	kit_fetch: Fetch,
 	decoders: Decoders,
 	owner?: Scope,
-	lookup?: { id: string; signal: AbortSignal }
-): Promise<PageFacts | { miss: string }> {
+	lookup?: { id: string; signal: AbortSignal },
+	plan?: NodeMask
+): Promise<PageFacts | { miss: string } | { differs: string; moved: boolean }> {
 	let res: Response;
 	try {
-		res = await kit_fetch(data_url_of(page), {
+		res = await kit_fetch(data_url_of(page, plan?.mask), {
 			headers: lookup
 				? { [PAGE_FACTS_HEADER]: '1', [PAGE_LOOKUP_ID_HEADER]: lookup.id }
 				: { [PAGE_FACTS_HEADER]: '1' },
@@ -146,6 +186,29 @@ export async function look_up_page(
 	if (head?.type === 'redirect') return stop(`a load redirected to ${head.location}`);
 	if (head?.type !== 'data' || !Array.isArray(head.nodes))
 		return stop('the answer is not Kit data');
+	const nodes = head.nodes as ({ type?: string; data?: unknown } | null)[];
+	if (nodes.some((node) => node?.type === 'error')) return stop('a load threw');
+
+	let route: { id: string | null } = { id: null };
+	let params: Record<string, string | undefined> = {};
+	const named = res.headers.get(PAGE_FACTS_ROUTE_HEADER);
+	if (named) {
+		try {
+			const r = JSON.parse(decodeURIComponent(named)) as {
+				id?: string | null;
+				params?: Record<string, string>;
+			};
+			route = { id: r.id ?? null };
+			params = r.params ?? {};
+			// oxlint-disable-next-line ogygia/no-silent-failures -- a mangled header: the page keeps no route (and a masked answer is looked up whole)
+		} catch {}
+	}
+	const differs = plan ? why_mask_differs(plan, route.id, nodes) : null;
+	if (differs !== null) {
+		// oxlint-disable-next-line ogygia/no-silent-failures -- the caller looks the page up whole and says why
+		void reader.cancel().catch(() => {});
+		return differs;
+	}
 
 	const deferreds = new Map<number, Deferred>();
 	const revive = (flat: unknown) =>
@@ -160,10 +223,7 @@ export async function look_up_page(
 		});
 	const data: Record<string, unknown> = {};
 	try {
-		for (const node of head.nodes as ({ type?: string; data?: unknown } | null)[]) {
-			if (node?.type === 'error') return stop('a load threw');
-			if (node?.type === 'data') Object.assign(data, revive(node.data));
-		}
+		for (const node of nodes) if (node?.type === 'data') Object.assign(data, revive(node.data));
 	} catch (e) {
 		return stop(`its data did not decode (${String((e as Error)?.message ?? e)})`);
 	}
@@ -172,20 +232,6 @@ export async function look_up_page(
 	// oxlint-disable-next-line ogygia/no-silent-failures -- nothing more to read; a failed cancel has nothing to stop
 	else void reader.cancel().catch(() => {});
 
-	let route: { id: string | null } = { id: null };
-	let params: Record<string, string | undefined> = {};
-	const named = res.headers.get(PAGE_FACTS_ROUTE_HEADER);
-	if (named) {
-		try {
-			const r = JSON.parse(decodeURIComponent(named)) as {
-				id?: string | null;
-				params?: Record<string, string>;
-			};
-			route = { id: r.id ?? null };
-			params = r.params ?? {};
-			// oxlint-disable-next-line ogygia/no-silent-failures -- a mangled header: the page keeps no route
-		} catch {}
-	}
 	const source = deferreds.size ? null : `${named ?? ''}\n${first}`;
 	return { url: page, params, route, data, source };
 }

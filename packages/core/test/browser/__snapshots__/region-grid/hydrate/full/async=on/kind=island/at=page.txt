@@ -55,7 +55,7 @@ csr=on page=* env=* wake=* keep=* children=text component=wrap props=* ttl=*
 csr=on page=* env=* wake=* keep=* children=island component=wrap props=* ttl=*
 
 ════ body_hydrated 6 · 672 cases ════
-<!--[--><!--[--><!--[0--><!--[0--><!--[0--><!--[--><section data-wrap=""><!--[1--><!--[0--><ogygia-region entry="hole-in" wake="none" remount="cache" data-og-lake="<fp1>"><b data-tiny="">tiny</b><!----></ogygia-region><!--]--><!--]--><!----><!----></section><!--]--><!--]--><!--]--><!--]--><!--]--><!--]-->
+<!--[--><!--[--><!--[0--><!--[0--><!--[0--><!--[--><section data-wrap=""><!--[1--><!--[0--><ogygia-region style="display:contents" entry="hole-in" wake="none" remount="cache" data-og-lake="<fp1>"><b data-tiny="">tiny</b><!----></ogygia-region><!--]--><!--]--><!----><!----></section><!--]--><!--]--><!--]--><!--]--><!--]--><!--]-->
 ──── with <fp1>=3b84af65b32bfb2e · 672:
 csr=on page=* env=* wake=* keep=* children=hole component=wrap props=* ttl=*
 
@@ -87,7 +87,7 @@ csr=on page=* env=* wake=* keep=* children=text component=wrap props=* ttl=*
 csr=on page=* env=* wake=* keep=* children=island component=wrap props=* ttl=*
 
 ════ body_after 6 · 672 cases ════
-<!--[--><!--[--><!--[0--><!--[0--><!--[0--><!--[--><section data-wrap=""><!--[1--><!--[0--><ogygia-region entry="hole-in" wake="none" remount="cache" data-og-lake="<fp1>"><b data-tiny="">tiny</b><!----></ogygia-region><!--]--><!--]--><!----><!----></section><!--]--><!--]--><!--]--><!--]--><!--]--><!--]-->
+<!--[--><!--[--><!--[0--><!--[0--><!--[0--><!--[--><section data-wrap=""><!--[1--><!--[0--><ogygia-region style="display:contents" entry="hole-in" wake="none" remount="cache" data-og-lake="<fp1>"><b data-tiny="">tiny</b><!----></ogygia-region><!--]--><!--]--><!----><!----></section><!--]--><!--]--><!--]--><!--]--><!--]--><!--]-->
 ──── with <fp1>=3b84af65b32bfb2e · 672:
 csr=on page=* env=* wake=* keep=* children=hole component=wrap props=* ttl=*
 

@@ -85,15 +85,23 @@
 			"reason": "module constant: the early start's script tag, built once when the server loads (its three JSON arguments)"
 		},
 		{
+			"id": "packages/core/src/attribute-is.ts > attribute_is",
+			"reason": "one attribute read and one fold of its value per form field kept or critical resource found, constant work per element; proven in packages/core/test/case-blind-attributes.test.ts (#2440)"
+		},
+		{
+			"id": "packages/core/src/attribute-is.ts > lower",
+			"reason": "one character code per uppercase ASCII letter of an attribute value, constant work; proven in packages/core/test/case-blind-attributes.test.ts (#2440)"
+		},
+		{
 			"id": "packages/core/src/early-code.ts > start_early_code",
 			"reason": "runs in the browser only, inline in a page (its source is written into the HTML, never called on the server); what it costs a page is measured in real browsers, paired, LCP and TBT per page (lane C2's matrix); proven in packages/core/test/browser/early-code.test.ts"
 		},
 		{
-			"id": "packages/core/src/early-code.ts > start_early_code > PerformanceObserver:0~d9f0ae",
+			"id": "packages/core/src/early-code.ts > start_early_code > PerformanceObserver:0~6db3f9",
 			"reason": "runs in the browser only, inline in a page: the first paint's callback; proven in packages/core/test/browser/early-code.test.ts"
 		},
 		{
-			"id": "packages/core/src/early-code.ts > start_early_code > PerformanceObserver:0~d9f0ae > start",
+			"id": "packages/core/src/early-code.ts > start_early_code > PerformanceObserver:0~6db3f9 > start",
 			"reason": "runs in the browser only, inline in a page: adds one link, at most once per file; proven in packages/core/test/browser/early-code.test.ts"
 		},
 		{
@@ -2877,6 +2885,26 @@
 			"reason": "the page-facts reader is cancelled when the request ends: a cancel when its owner ends, constant work"
 		},
 		{
+			"id": "packages/core/src/hooks.ts > OgygiaHandle > #serve > request_contexts:4~a844f7",
+			"reason": "the handle's per-request wrap that ends a write in the kept facts' write world (a RequestEvent, not cloneable), constant work; run by packages/core/test/render-page-kept.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > keeps_facts",
+			"reason": "one lookup in the build's route table (held in the process's server ports, not replayable), constant work; run by packages/core/test/render-page-kept.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > page_facts_began > <anonymous>~7d7871",
+			"reason": "a write's end: one bump of the kept facts' write world for one browser key, constant work; run by packages/core/test/render-page-kept.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > page_kept",
+			"reason": "builds the kept record from the page snapshot (a RequestEvent, not cloneable), constant work but for copying the route's params; run by packages/core/test/render-page-kept.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/kit.ts > route_reader > routes > derived:2~1d3a69",
+			"reason": "the route reader's query for one universal module's `load` export (its run is load_of_text over the file text, read through the query database, not replayable); run by packages/compiler/test/page-reads-build.test.ts"
+		},
+		{
 			"id": "packages/core/src/server/render-page.ts > facts_of",
 			"reason": "reads the request's kept page facts (a Request, not cloneable), constant work; run by packages/core/test/render-page.test.ts"
 		},
@@ -3633,8 +3661,16 @@
 			"reason": "one lowercase per attribute the render wrote on a held mark (a few at most); the bench's hold case runs with_attrs, and test/hold.test.ts proves every attribute shape (the callback is a closure: not replayable)"
 		},
 		{
-			"id": "packages/rewrite/src/hold.ts > with_attrs > visit_attrs:2~364ca9",
-			"reason": "one step per attribute of the held element's start tag, linear in its attributes; test/hold.test.ts proves the render's value wins and class tokens join (the callback is a closure: not replayable)"
+			"id": "packages/rewrite/src/hold.ts > threw",
+			"reason": "the failure path of a hold or holdContent test that throws: one object per failed element, never on a page that renders; test/hold.test.ts › a test that throws proves it"
+		},
+		{
+			"id": "packages/core/src/markup-walk.ts > MarkupCursor > get unclosed",
+			"reason": "a field read: whether the comment just handed out runs to the end of the input; the walk's benches run the cursor, and test/wire-markup-differential.test.ts reads it"
+		},
+		{
+			"id": "packages/rewrite/src/hold.ts > unclosed",
+			"reason": "the failure path of a held element with no end tag of its own: one object per failed element, never on a page that renders; test/hold.test.ts and the hold fuzz prove it"
 		},
 		{
 			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > rewrite_held_lost > details",
@@ -3642,6 +3678,14 @@
 		},
 		{
 			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > rewrite_held_lost > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > rewrite_held_unclosed > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > rewrite_held_unclosed > text",
 			"reason": "a message table entry: wording only"
 		},
 		{
@@ -3762,6 +3806,14 @@
 		},
 		{
 			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > rewrite_element_split > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > rewrite_host_unplanned > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > rewrite_host_unplanned > text",
 			"reason": "a message table entry: wording only"
 		},
 		{
@@ -3903,14 +3955,6 @@
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_adopt",
 			"reason": "off the restorer bench's path (its restores are of the page, which adopt their own records): applies the waiting roots after an answer's insertion or a router swap (restore_roots' adopt, which the bench runs), constant work besides; test/restore-happy-dom.test.ts runs it"
-		},
-		{
-			"id": "packages/rewrite/src/reversible.ts > map:0~1d7705",
-			"reason": "moved from packages/core/src/server/reversible.ts with reshape (#607): not replayable here, browser or closure state; the gate on this base does not follow a file across packages, and the moved tests (packages/rewrite/test) prove it"
-		},
-		{
-			"id": "packages/rewrite/src/reversible.ts > settle > find:0~49cf38",
-			"reason": "moved from packages/core/src/server/reversible.ts with reshape (#607): not replayable here, browser or closure state; the gate on this base does not follow a file across packages, and the moved tests (packages/rewrite/test) prove it"
 		},
 		{
 			"id": "packages/rewrite/src/reversible.ts > transformMarkup",
@@ -4842,15 +4886,87 @@
 		},
 		{
 			"id": "packages/core/src/runtime/viewport.ts > Tracker > #swapped",
-			"reason": "browser only: a box-less region's content swap, linear in its records (a handful per swap); viewport-shared.test.ts runs it in three engines"
+			"reason": "browser only: a change anywhere in a watched box-less region, children or text, linear in its records, each climbing to the nearest observed element; measured with 50 watched regions of 100 items: 5000 text edits re-settled in 12 to 16 ms per round, in three engines; a nested region churning 100 text edits inside a still-asleep outer region: 5.5 to 8 ms per batch, edits and a timer turn included; viewport-shared.test.ts runs it in three engines"
 		},
 		{
 			"id": "packages/core/src/runtime/viewport.ts > Tracker > watch > micro:0~813366",
 			"reason": "browser only: a late watcher of an element observed for another gets its decision in a microtask, constant work"
 		},
 		{
-			"id": "packages/core/src/runtime/viewport.ts > stand_ins",
-			"reason": "browser only: the children of a box-less region, at most 16 (WIDTH); viewport-shared.test.ts runs it in three engines"
+			"id": "packages/core/src/runtime/viewport.ts > laid_out",
+			"reason": "browser only, per settle that places a box-less region's text by its holding box: one Range read, then one computed style and box per ancestor it climbs"
+		},
+		{
+			"id": "packages/core/src/runtime/region-reach.ts > pieces",
+			"reason": "browser only: reads element children until one past the walk's budget left that can draw"
+		},
+		{
+			"id": "packages/core/src/runtime/region-reach.ts > hidden",
+			"reason": "browser only: one computed style read of a box-less piece"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > up",
+			"reason": "browser only: one parent step, through a shadow root to its host"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > place",
+			"reason": "browser only, per settle or one-off read: the bounded walk (decide: 128 pieces in all, a computed style per box-less piece outside hidden ones), then text_box and laid_out as their reasons say; measured with 50 regions of 100 items: the first settle of all 5050 entries 8 to 12 ms, each scroll callback at most 1 ms, in three engines"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > Tracker > #settle > place:2~a833f6",
+			"reason": "browser only: one observer entry read"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > Tracker > #settle > place:3~b1e77c",
+			"reason": "browser only: hands the holding box to #host"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > on_screen > place:2~51ea10",
+			"reason": "browser only: one box read"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > on_screen > place:3~a1b2d0",
+			"reason": "browser only: does nothing (a one-off read keeps no box)"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > Tracker > #resized",
+			"reason": "browser only: per batch of size changes of watched pieces, one box read each, then one settle per region they stand for"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > Tracker > constructor > ResizeObserver:0~10c9a3",
+			"reason": "browser only: the size observer's callback, handing its entries to #resized"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > Tracker > #host",
+			"reason": "browser only, on every settle of a watched region: a map read, and an observe or unobserve only when the box that holds the region changes"
+		},
+		{
+			"id": "packages/core/src/runtime/router-nav.ts > reach",
+			"reason": "browser only: one boot link read"
+		},
+		{
+			"id": "packages/core/src/internal-instruments.ts > drawn_box",
+			"reason": "devtools only, per region it draws: the one region box reader, or its own box at depth 0"
+		},
+		{
+			"id": "packages/core/src/runtime/region-reach.ts > union",
+			"reason": "browser only: four comparisons"
+		},
+		{
+			"id": "packages/core/src/runtime/region-reach.ts > opaque",
+			"reason": "browser only, per box-less piece a walk reads: a shadow root and tag name check, then two computed style reads (::before and ::after)"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > text_box",
+			"reason": "browser only, per settle of a box-less watched region that decide found off screen: every top-level child node of the region, uncapped, then three levels of box-less, unhidden elements (one computed style each), with a Range read per text node"
+		},
+		{
+			"id": "packages/core/src/runtime/router-nav.ts > place_of",
+			"reason": "browser only, once per hold check of a region that draws nothing: following siblings and their pieces, one level deep, within one walk's budget of 128 in all; past it, counted above"
+		},
+		{
+			"id": "packages/core/src/runtime/region-box.ts > drawn_box",
+			"reason": "browser only, per region the scroll hold or devtools places: three levels of pieces within one walk's budget of 128 in all, a computed style per box-less piece, but every text node of each, uncapped, with a Range read each"
 		},
 		{
 			"id": "packages/core/src/runtime/viewport.ts > measure",
@@ -7163,6 +7279,10 @@
 		{
 			"id": "packages/datashake/src/analysis.ts > answers_of > both:0~18eb24",
 			"reason": "makes one fixed answer object per side (two at most) for a module with no page read or one that cannot be read; the answer path it feeds is measured in the datashake bench"
+		},
+		{
+			"id": "packages/datashake/src/analysis.ts > answers_of > both:0~bffa99",
+			"reason": "makes one fixed answer object per side (two at most) for a module that did not parse; the answer path it feeds is measured in the datashake bench"
 		},
 		{
 			"id": "packages/datashake/src/vite.ts > datashake",
@@ -10493,8 +10613,28 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
-			"id": "packages/compiler/src/link/island-imports.ts > parsed_component_imports > walk:1~797ce4 > enter",
-			"reason": "the AST walk's callback (closure, not replayable): one runtime_spec per node of a component Svelte parses, only one whose markup holds an import(); proven in packages/compiler/test/island-imports.test.ts"
+			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > island_graph_unmatched > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > island_graph_unmatched > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/compiler/src/messages.ts > WARNED > imports_read_from_text > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/compiler/src/messages.ts > WARNED > imports_read_from_text > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/compiler/src/driver.ts > Compiler > check_island_order > map:0~56f34d",
+			"reason": "the failing rules build's message only: one path per late module, then the build stops; proven in packages/compiler/test/island-closure-packages.test.ts › one that joins after its client transform ran fails the rule"
+		},
+		{
+			"id": "packages/compiler/src/link/island-imports.ts > Found > clear",
+			"reason": "a module that fails one parse only: empties two sets before the next read; proven in packages/compiler/test/island-imports.test.ts › a module that does not parse gives the specifiers it spells"
 		},
 		{
 			"id": "packages/compiler/src/driver.ts > Compiler > #closure",
@@ -10521,8 +10661,8 @@
 			"reason": "OGYGIA_RULES builds only, client leg: one #imports_of read per module transformed outside the island graph; proven in packages/compiler/test/island-closure-packages.test.ts"
 		},
 		{
-			"id": "packages/compiler/src/driver.ts > Compiler > check_island_order",
-			"reason": "OGYGIA_RULES builds only, once per client leg at buildEnd: one set lookup per module that read $app/* outside the island graph; proven in packages/compiler/test/island-closure-packages.test.ts"
+			"id": "packages/compiler/src/driver.ts > Compiler > closure_cache",
+			"reason": "a test seam: two map sizes, constant work; proven in packages/compiler/test/island-closure-packages.test.ts › a package that moves on every rebuild leaves no entries behind"
 		},
 		{
 			"id": "packages/compiler/src/dev-bridge.ts > open_dev_bridge",
@@ -11911,6 +12051,194 @@
 		{
 			"id": "packages/router/src/router.ts > outcome > then:1~31d96a",
 			"reason": "an error path: one failed load's error as an outcome; proven in packages/router/test/router-dispatch.test.ts"
+		},
+		{
+			"id": "packages/core/src/open-elements.ts > filter:0~7a6a0f",
+			"reason": "module constant: IMPLIED_CLOSERS picks the names that close a <p>, once when the module loads"
+		},
+		{
+			"id": "packages/core/src/open-elements.ts > map:0~1c6dfa",
+			"reason": "module constant: IMPLIED_CLOSERS takes those names, once when the module loads"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > space_in",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/core/src/hooks.ts > hole_page_keys",
+			"reason": "per region request, one table read; proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > outside_page_nodes_differ > details",
+			"reason": "the message's prose, read once per route when Kit runs a route's loads differently from the build"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > outside_page_nodes_differ > text",
+			"reason": "the message's prose, read once per route when Kit runs a route's loads differently from the build"
+		},
+		{
+			"id": "packages/core/src/server/islands-endpoint.ts > IslandsEndpoint > #need_page_keys",
+			"reason": "per batch call, one table read and one set union (bounded by the batch's call cap); proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > PageRoutes > newly_differs",
+			"reason": "per page request or lookup, one bounded map read or write (512 paths kept); proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > PageRoutes > route",
+			"reason": "per page request or lookup, one bounded map read or write (512 paths kept); proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > PageRoutes > seen",
+			"reason": "per page request or lookup, one bounded map read or write (512 paths kept); proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > PageRoutes > static get",
+			"reason": "per process: the route table's owner, made once; proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > PageRoutes > static reset",
+			"reason": "per process: the route table's owner, made once; proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > PageRoutes > trusted",
+			"reason": "per page request or lookup, one bounded map read or write (512 paths kept); proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > asked_data",
+			"reason": "rules builds only (folds out of production): notes a key read outside the request's need; proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > asked_data > Proxy:1~70095f > get",
+			"reason": "rules builds only (folds out of production): notes a key read outside the request's need; proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > need_page_keys",
+			"reason": "per region request, one weak-map write; proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/kit.ts > route_server_nodes",
+			"reason": "build time, once per server build: each page route's server nodes; proven against Kit's own manifest in packages/compiler/test/route-tree-kit.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/kit.ts > route_server_nodes > file",
+			"reason": "build time, once per server build: each page route's server nodes; proven against Kit's own manifest in packages/compiler/test/route-tree-kit.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/load-keys.ts > function_keys",
+			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/load-keys.ts > literal_keys",
+			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/load-keys.ts > load_keys",
+			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/load-keys.ts > returns_of",
+			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/load-keys.ts > unwrap",
+			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/relocations.ts > PAGE_NODES > value",
+			"reason": "build time, once per server build: writes each route's load keys into the server manifest; proven in packages/compiler/test/page-reads-build.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/relocations.ts > PAGE_NODES > value > <anonymous>~1a9d6d",
+			"reason": "build time, once per server build: writes each route's load keys into the server manifest; proven in packages/compiler/test/page-reads-build.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/relocations.ts > PAGE_NODES > value > <anonymous>~76fd15",
+			"reason": "build time, once per server build: writes each route's load keys into the server manifest; proven in packages/compiler/test/page-reads-build.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/relocations.ts > PAGE_NODES > value > keys_of",
+			"reason": "build time, once per server build: writes each route's load keys into the server manifest; proven in packages/compiler/test/page-reads-build.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/relocations.ts > PAGE_NODES > value > map:0~44fc39",
+			"reason": "build time, once per server build: writes each route's load keys into the server manifest; proven in packages/compiler/test/page-reads-build.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/page-facts.ts > look_up_page > catch:0~a1b2d0#3",
+			"reason": "once per masked lookup Kit answered differently: lets the answer go; proven in packages/core/test/page-facts-failures.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/page-facts.ts > look_up_page > some:0~11ae0b",
+			"reason": "once per page lookup: one pass over Kit's answer nodes, a handful; proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/page-facts.ts > why_mask_differs",
+			"reason": "once per page lookup: one pass over Kit's answer nodes, a handful; proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/datashake/src/index.ts > page_reads > server_keys",
+			"reason": "build time, once per server region of a server build: the page.data keys its server render reads; proven in packages/datashake/test/server-reads.test.ts"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > rule_page_lookup_key_skipped > details",
+			"reason": "the message's prose, read once per broken rule in a rules build"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > rule_page_lookup_key_skipped > text",
+			"reason": "the message's prose, read once per broken rule in a rules build"
+		},
+		{
+			"id": "packages/core/src/server/islands-endpoint.ts > IslandsEndpoint > #page_keys",
+			"reason": "per region request or batch call, one payload search and one table read; proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/islands-endpoint.ts > payload_holds_code",
+			"reason": "per region request or batch call, one base64 decode and substring search of a payload capped at the props length limit; proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > PageRoutes > moved",
+			"reason": "per lookup whose route moved, one bounded map delete and one set read or write (bounded by the build's routes); proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > check_masked",
+			"reason": "rules builds only (folded out of production): a lookup that skipped a load checked once against a whole one; proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > check_masked > filter:0~3e0f46",
+			"reason": "rules builds only (folded out of production): a lookup that skipped a load checked once against a whole one; proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > request_local:0~150ef4 > trustedFlights:0~6eb7f0 > run > then:0~1e11de",
+			"reason": "per page lookup, once: notes the answer and hands it on; proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/rules.ts > install_server_rules > add:1~d59ec5",
+			"reason": "rules builds only (folded out of production): one array read per rule check"
+		},
+		{
+			"id": "packages/core/src/server/rules.ts > note_page_lookup_key_skipped",
+			"reason": "rules builds only (folded out of production): a lookup that skipped a load checked once against a whole one; proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/load-keys.ts > bound_names",
+			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/load-keys.ts > bound_names > every:0~357c1e",
+			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/load-keys.ts > declared_names",
+			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/load-keys.ts > names_elsewhere",
+			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/load-keys.ts > load_keys > name_at",
+			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
 		}
 	]
 }

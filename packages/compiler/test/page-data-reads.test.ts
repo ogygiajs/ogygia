@@ -47,6 +47,7 @@ function compiler_with(
 			if (k === undefined) return null;
 			return k === 'unknown' ? 'unknown' : k.size > 0 || routed.has(id);
 		},
+		server_keys: (id: string) => reads[id] ?? null,
 		why: (id: string) =>
 			reads[id] === 'unknown' ? { why: '`page.data` is spread', line: 7 } : null
 	};
@@ -109,14 +110,14 @@ describe('the page-data reads relocation', () => {
 		kit: KIT
 	});
 
-	test('a reader anywhere in the tree (a dynamic import too) → true; none (a cycle too) → false', () => {
+	test('a reader anywhere in the tree (a dynamic import too) → the keys it reads; none (a cycle too) → false', () => {
 		const c = compiler_with(
 			{ aaaaaaaaaaaa: '/app/Header.svelte', bbbbbbbbbbbb: '/app/Footer.svelte' },
 			// Promo reads a key; Url reads the page but only its url (an empty key set)
 			{ '/app/blocks/Promo.svelte': new Set(['_locale']), '/app/Url.svelte': new Set() }
 		);
 		const out = c.relocate(PLACEHOLDER, server_leg(), bundle);
-		expect(value_of(out!.code)).toEqual({ aaaaaaaaaaaa: true, bbbbbbbbbbbb: false });
+		expect(value_of(out!.code)).toEqual({ aaaaaaaaaaaa: ['_locale'], bbbbbbbbbbbb: false });
 	});
 
 	test('a tree that reads page.params or page.route looks up (a render for a page gets them only from its lookup), with no page.data key read', () => {
@@ -126,7 +127,7 @@ describe('the page-data reads relocation', () => {
 			new Set(['/app/util.ts'])
 		);
 		const out = c.relocate(PLACEHOLDER, server_leg(), bundle);
-		expect(value_of(out!.code)).toEqual({ aaaaaaaaaaaa: true, bbbbbbbbbbbb: true });
+		expect(value_of(out!.code)).toEqual({ aaaaaaaaaaaa: [], bbbbbbbbbbbb: [] });
 	});
 
 	test('an unpinnable read (`unknown`) counts; a component the graph does not know looks up', () => {
@@ -220,7 +221,7 @@ describe('the page-data reads relocation', () => {
 				graph: (id) => graph[id] ?? null,
 				module_ids: () => ids
 			});
-			expect(value_of(out!.code)).toEqual({ ffffffffffff: true });
+			expect(value_of(out!.code)).toEqual({ ffffffffffff: ['x'] });
 		}
 	});
 
@@ -403,6 +404,25 @@ describe('the page-read report', () => {
 			  src/Locale.svelte — it reads page.data.locale, page.data.user (1 region)
 			    src/Locale.svelte
 		`);
+	});
+
+	test('names the module that made a region’s keys unknown, not an earlier reader whose keys are known', () => {
+		const c = compiler_with(
+			{ aaaaaaaaaaaa: '/app/src/Header.svelte' },
+			{ '/app/src/lib/fmt.ts': new Set(['locale']), '/app/src/lib/store.ts': 'unknown' }
+		);
+		const leg = {
+			server: true,
+			relocated: new Map<string, number>(),
+			late_server_regions: new Map<string, string>(),
+			page_reads: null as PageReadAnswers | null,
+			kit: KIT
+		};
+		c.relocate(PLACEHOLDER, leg, bundle);
+		expect(page_read_report(leg.page_reads!, '/app').split('\n').slice(2)).toEqual([
+			'  src/lib/store.ts:7 — `page.data` is spread (1 region)',
+			'    src/Header.svelte → src/lib/nav.ts → src/lib/store.ts'
+		]);
 	});
 
 	test('names the import of Kit that made a region read, in a module seed shaping did not pin', () => {

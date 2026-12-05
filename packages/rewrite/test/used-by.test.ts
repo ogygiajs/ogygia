@@ -70,6 +70,24 @@ describe('usedBy', () => {
 		expect(shadow_of(out, 'x-card')).toBe('a\tb');
 	});
 
+	it('a host whose og-shadow follows a newline or a tab gets the keys of the sheets its tree uses, as one after a space does', async () => {
+		for (const sep of ['\n', '\t', '\r\n', '\f']) {
+			const lined: ElementRewrite = {
+				match: ['x-card'],
+				render: (els) =>
+					els.map((el) => ({
+						html: el.html.replace(
+							/^<x-card([^>]*)>([^]*)<\/x-card>$/,
+							`<x-card$1${sep}og-shadow="x-card.shadow"><x-button>b</x-button><slot>$2</slot></x-card>`
+						),
+						sheets: [sheet('btn', 'x-button')]
+					}))
+			};
+			const out = await response([lined]).pass.region('<x-card>hi</x-card>');
+			expect(/og-shadow="([^"]*)"/.exec(out)?.[1]).toBe('x-card.shadow btn');
+		}
+	});
+
 	it('a restored host whose own tree has an element of the tag gets the key after its own', async () => {
 		const out = await response([
 			card('x-card', '<x-button>b</x-button>', [sheet('btn', 'x-button')])

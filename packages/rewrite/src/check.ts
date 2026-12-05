@@ -2,6 +2,7 @@ import type { RequestEvent } from '@sveltejs/kit';
 import { isScriptUrl } from '@ogygia/core/plugin/utils';
 import { rewrite_pass, type Step } from './pass.ts';
 import { restore_roots, restore_with, type RestorerGlobals } from './restore.ts';
+import { restored_ids } from './reversible.ts';
 import type { CheckOptions, RewriteCheck } from './types.ts';
 
 export function check_event(event?: RequestEvent): RequestEvent {
@@ -14,12 +15,6 @@ function splice(html: string, at: string, add: string): string {
 	if (!add) return html;
 	const i = html.lastIndexOf(at);
 	return i === -1 ? html + add : html.slice(0, i) + add + html.slice(i);
-}
-
-function count(html: string, needle: string): number {
-	let n = 0;
-	for (let at = html.indexOf(needle); at !== -1; at = html.indexOf(needle, at + 1)) n++;
-	return n;
 }
 
 export async function check(
@@ -49,7 +44,7 @@ export async function check(
 		head = r.head ? [r.head] : [];
 		out = splice(splice(r.html, '</head>', r.head), '</body>', r.body);
 	} else out = await pass.region(html);
-	const restored = count(out, ' og-h=');
+	const restored = restored_ids(out).size;
 	if (typeof DOMParser === 'undefined' || typeof window === 'undefined')
 		return { html: out, head, restored, failed, dom: null, mismatches: [] };
 	const mismatches: string[] = [];

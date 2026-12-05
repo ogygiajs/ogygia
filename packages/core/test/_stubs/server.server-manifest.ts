@@ -17,9 +17,20 @@ export function set_server_regions(table: Record<string, Loader>): Promise<void>
 export const region_name: Record<string, string> = {};
 export const region_render: Record<string, string> = {};
 export const render_region: Record<string, string> = {};
-export let region_reads_page_data: Record<string, boolean> | null = null;
-/** Set the build's answer per region id (does its server tree read `page.data`); `null`: unknown,
- *  as in dev. */
-export function set_region_reads_page_data(answers: Record<string, boolean> | null): void {
+export let region_reads_page_data: Record<string, boolean | readonly string[]> | null = null;
+/** Set the build's answer per region id (does its server tree read `page.data`, and which keys);
+ *  `null`: unknown, as in dev. */
+export function set_region_reads_page_data(
+	answers: Record<string, boolean | readonly string[]> | null
+): void {
 	region_reads_page_data = answers;
+}
+type RoutePageNodes = {
+	nodes: readonly (true | readonly string[] | null)[];
+	universal: boolean;
+};
+export let route_page_nodes: Record<string, RoutePageNodes> | null = null;
+/** Set the build's server nodes per page route; `null`: unknown, as in dev. */
+export function set_route_page_nodes(nodes: Record<string, RoutePageNodes> | null): void {
+	route_page_nodes = nodes;
 }

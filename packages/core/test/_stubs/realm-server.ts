@@ -61,5 +61,6 @@ export {
 	region_name,
 	region_render,
 	render_region,
-	region_reads_page_data
+	region_reads_page_data,
+	route_page_nodes
 } from 'ogygia:server/server-manifest';

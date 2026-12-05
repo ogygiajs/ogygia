@@ -7,6 +7,7 @@
 // Usage: pnpm exec playwright test defer-timing
 import { test, check, sleep } from '@ogygia/tooling/e2e';
 import { SIG_PARAM_RE } from '@ogygia/tooling/e2e/re.ts';
+import { drawn } from './_drawn.ts';
 
 const ISLAND_FETCH_ID_RE = /[?&]id=[0-9a-f]{6,}/;
 const ENDPOINT_ID_RE = /[?&]id=([0-9a-f]+)/;
@@ -113,7 +114,7 @@ test.describe('server-island fetch timing load/idle/visible/media', () => {
 		const prefetch_requests_before = islandReqs.filter((u) =>
 			u.includes(`id=${idPrefetch}`)
 		).length;
-		await page.locator('[data-defer="prefetch"] ogygia-region').hover();
+		await drawn(page.locator('[data-defer="prefetch"] ogygia-region')).hover();
 		await page
 			.waitForSelector('[data-defer="prefetch"] [data-server-greeting]', { timeout: 6000 })
 			.catch(() => {});

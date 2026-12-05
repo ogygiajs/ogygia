@@ -224,6 +224,7 @@ function page_reads_after_preprocess(reads: PageReads, plugins: readonly Plugin[
 		},
 		keys: (id) => reads.keys(id),
 		server: (id) => reads.server(id),
+		server_keys: (id) => (reads.server_keys ? reads.server_keys(id) : 'unknown'),
 		why: (id) => reads.why(id)
 	};
 }
@@ -892,8 +893,9 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 
 			buildEnd(error) {
 				const compiler = compiler_of(session, 'buildEnd');
-				const server_leg = leg_of(this).server;
-				if (is_build && !server_leg && !error) compiler.check_island_order();
+				const leg = leg_of(this);
+				const server_leg = leg.server;
+				if (is_build && !server_leg && !error) compiler.check_island_order(this, leg);
 				if (is_build && server_leg && !standalone) {
 					const json = server_handoff_json(
 						compiler.ssr_transformed_hosts(),

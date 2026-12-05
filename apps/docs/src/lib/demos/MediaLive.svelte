@@ -1,5 +1,5 @@
 <script lang="ts">
-	import '$lib/styles/feel.css';
+	import '$lib/styles/widget.css';
 
 	const QUERY = '(max-width: 600px)';
 
@@ -23,11 +23,17 @@
 	});
 </script>
 
-<div class="feel" class:feel--static={!matches}>
-	<p class="feel-status">
-		{width}px · {matches ? 'matched' : 'no match'}
+<div class="widget" class:widget--asleep={!width}>
+	<div class="widget-head">
+		<span class="widget-label">Media island</span>
+		<span class="widget-state">{width ? 'awake' : 'asleep'}</span>
+	</div>
+	<div class="widget-row">
+		<span class="widget-value widget-value--time">{width ? `${width}px` : '----'}</span>
+		<button type="button" disabled={!matches} onclick={() => (taps += 1)}>Tap · {taps}</button>
+	</div>
+	<p class="widget-meta">
+		{width ? (matches ? 'matches' : 'no match now') : 'wakes on'}
+		<code>{QUERY}</code>
 	</p>
-	<button type="button" class="feel-btn" disabled={!matches} onclick={() => (taps += 1)}>
-		Tap · {taps}
-	</button>
 </div>

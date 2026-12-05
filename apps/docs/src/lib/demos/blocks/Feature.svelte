@@ -9,18 +9,19 @@
 
 <style>
 	.blk-feature {
-		border: 1px solid var(--border, #2a2a33);
-		border-radius: 10px;
 		padding: 0.8rem 0.9rem;
-		background: color-mix(in oklab, var(--fg, #fff) 4%, transparent);
+		border: 1px solid var(--hair);
+		background: var(--paper-2);
 	}
 	.blk-feature strong {
 		display: block;
 		margin-bottom: 0.2rem;
+		font: 600 0.95rem/1.3 var(--font-body);
+		color: var(--ink);
 	}
 	.blk-feature p {
 		margin: 0;
-		font-size: 0.9rem;
-		opacity: 0.75;
+		font-size: 0.875rem;
+		color: var(--ink-2);
 	}
 </style>

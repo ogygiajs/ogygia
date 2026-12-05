@@ -23,6 +23,7 @@ import { devalue_text } from './devalue-text.ts';
 import {
 	clock,
 	flights,
+	lru,
 	plainQueue,
 	say,
 	scope,
@@ -45,12 +46,35 @@ import { facts_of as request_facts } from '../plugin/facts.ts';
 import { renders_for_a_page } from './endpoint.ts';
 import type { KitPage } from './kit-context.ts';
 import type { PageSnapshot } from '../page-seed-registry.ts';
-import { look_up_page, lookup_fetched, lookup_opened, type PageFacts } from './page-facts.ts';
+import {
+	look_up_page,
+	lookup_fetched,
+	lookup_opened,
+	type NodeMask,
+	type PageFacts
+} from './page-facts.ts';
+import type { ServerManifestModule } from '../contract/virtual-modules.ts';
 import { shape_page_data, type SeedAsk } from './seed-shape.ts';
 import { PAGE_FACTS_SCRIPT_TYPE } from '../page-facts-script.ts';
 import { line, warn } from '../messages/server.ts';
-import { note_hole_page_read } from './rules.ts';
-import { bucket32 } from '../contract/hash.ts';
+import { note_hole_page_read, note_page_lookup_key_skipped } from './rules.ts';
+import {
+	browser_of,
+	cookie_jar,
+	facts_address,
+	facts_version,
+	jar_after,
+	KEPT_FACTS_READ,
+	KeptFacts,
+	plain_facts,
+	revive_dates,
+	type FactsKind,
+	visitor_of,
+	type KeptPage
+} from './kept-facts.ts';
+import { parse as devalue_parse } from 'devalue';
+import { is_islands_endpoint } from './endpoint.ts';
+import { unwatched_address } from '../plugin/reads.ts';
 import { server_ports } from '../server-ports.ts';
 
 type Transport = Record<
@@ -63,10 +87,111 @@ const RULES =
 
 const look_up_said = new WeakMap<Request, 'skipped' | 'asked'>();
 
-/** Where a dev warning goes (the handle's setting). */
-export function configure_render_page(o: { warn: ((message: string) => void) | null }): void {
+type RouteNodes = ServerManifestModule['route_page_nodes'];
+
+/** Where a dev warning goes, and the build's server nodes of each page route (the handle's
+ *  settings). */
+export function configure_render_page(o: {
+	warn: ((message: string) => void) | null;
+	nodes: RouteNodes;
+}): void {
 	const ports = server_ports();
-	if (ports) ports.render_page_warn = o.warn;
+	if (!ports) return;
+	ports.render_page_warn = o.warn;
+	ports.render_page_nodes = o.nodes;
+}
+
+/** The most page paths a process remembers the route of. */
+export const PAGE_ROUTES_KEPT = 512;
+
+class PageRoutes {
+	static #held: PageRoutes | undefined;
+	static get(): PageRoutes {
+		return (PageRoutes.#held ??= new PageRoutes());
+	}
+	static reset(): void {
+		PageRoutes.#held = undefined;
+	}
+	readonly #by_path = lru<string, string>({ name: 'page routes', max: PAGE_ROUTES_KEPT });
+	readonly #differ = new Set<string>();
+	readonly #moved = new Set<string>();
+
+	seen(path: string, route: string): void {
+		this.#by_path.set(path, route);
+	}
+
+	route(path: string): string | undefined {
+		return this.#by_path.get(path);
+	}
+
+	moved(path: string, route: string): boolean {
+		this.#by_path.delete(path);
+		if (!this.#moved.has(route)) {
+			this.#moved.add(route);
+			return false;
+		}
+		return this.newly_differs(route);
+	}
+
+	newly_differs(route: string): boolean {
+		if (this.#differ.has(route)) return false;
+		this.#differ.add(route);
+		return true;
+	}
+
+	trusted(route: string): boolean {
+		return !this.#differ.has(route);
+	}
+}
+
+/** A page request Kit matched to `route_id`: its path's route, for the lookups of it that follow. */
+export function note_page_route(path: string, route_id: string | null): void {
+	const nodes = server_ports()?.render_page_nodes;
+	if (route_id !== null && nodes?.[route_id]) PageRoutes.get().seen(path, route_id);
+}
+
+/**
+ * Which nodes a lookup of `page` runs, for the `page.data` keys its request `need`s (null: every
+ * node). Every layout runs, so a layout guard that redirects or throws keeps guarding. The page's
+ * own load is left out only when the build knows its keys and none of them is needed. Null, and
+ * the page is looked up whole, when the route is not known yet, the build has no answer for it,
+ * Kit disagreed with the build about it, the page has no server load, or its load runs anyway.
+ */
+export function plan_lookup(page: URL, need: ReadonlySet<string> | null): NodeMask | null {
+	const table = server_ports()?.render_page_nodes;
+	if (need === null || !table) return null;
+	const routes = PageRoutes.get();
+	const route = routes.route(page.pathname);
+	if (route === undefined || !routes.trusted(route)) return null;
+	const nodes = table[route]?.nodes;
+	if (!nodes || nodes.length === 0) return null;
+	const leaf = nodes[nodes.length - 1];
+	if (leaf === null || leaf === true || leaf.some((k) => need.has(k))) return null;
+	return { route, nodes, mask: `${'1'.repeat(nodes.length - 1)}0` };
+}
+
+const needs = new WeakMap<Request, Set<string> | null>();
+const asked_versions = new WeakMap<Request, string | null>();
+
+/**
+ * The islands endpoint, before it renders a request's holes: the `page.data` keys one of them
+ * reads (null: not known), and the page version it carries (its `pv`). A request's lookup brings
+ * the union of what was declared; a request that declared nothing looks its page up whole. A
+ * request whose holes that read the page all carry one version may render from the facts its
+ * page view kept for it.
+ */
+export function need_page_keys(
+	request: Request,
+	keys: readonly string[] | null,
+	version: string | null = null
+): void {
+	const had = needs.get(request);
+	if (keys === null || had === null) needs.set(request, null);
+	else if (had === undefined) needs.set(request, new Set(keys));
+	else for (const k of keys) had.add(k);
+	if (keys !== null && keys.length === 0) return;
+	const asked = asked_versions.get(request);
+	asked_versions.set(request, asked === undefined || asked === version ? version || null : null);
 }
 
 export { renders_for_a_page };
@@ -92,6 +217,7 @@ type LookUp = {
 	page: URL;
 	fetch: (input: string, init?: RequestInit) => Promise<Response>;
 	decoders: Record<string, (v: unknown) => unknown>;
+	need: ReadonlySet<string> | null;
 };
 /** Why a page-facts look-up's inputs are not its key: a request has one look-up. */
 const ONE_PER_REQUEST = 'a request has one look-up';
@@ -109,6 +235,9 @@ export const PAGE_LOOKUP_LINES_WINDOW_MS = 60_000;
 export const PAGE_LOOKUP_WRITE_OFF_MS = 60_000;
 
 type Missed = { miss: string };
+type Differs = { differs: string; moved: boolean };
+
+const masked_lookup_facts = new WeakSet<PageFacts>();
 type Waiter = { enter: (place: Place) => void; gone: () => void };
 
 class Lookups {
@@ -139,7 +268,7 @@ class Lookups {
 		return holding >= PAGE_LOOKUPS_AT_ONCE && this.#given_up.size >= holding;
 	}
 
-	look_up(ask: LookUp, owner: Scope): Promise<PageFacts | Missed> {
+	look_up(ask: LookUp, owner: Scope): Promise<PageFacts | Missed | Differs> {
 		const places = this.#places;
 		if (this.#all_given_up()) {
 			this.#stuck.once('stuck', () =>
@@ -160,7 +289,7 @@ class Lookups {
 			let hold: Scope | null = null;
 			let ended = false;
 			let done = false;
-			const settle = (answer: PageFacts | Missed) => {
+			const settle = (answer: PageFacts | Missed | Differs) => {
 				if (done) return;
 				done = true;
 				if (hold) {
@@ -246,19 +375,38 @@ class Lookups {
 	}
 }
 
-/** Ends every page lookup this process holds, and its line counts: the next lookup starts afresh. */
+/** Ends every page lookup this process holds, its line counts and the routes it learned: the next
+ *  lookup starts afresh. */
 export function reset_page_lookups(): void {
 	Lookups.reset();
+	PageRoutes.reset();
+	KeptFacts.reset();
 }
 
 function load(
-	{ page, fetch, decoders }: LookUp,
+	{ page, fetch, decoders, need }: LookUp,
 	owner: Scope,
 	lookup: { id: string; signal: AbortSignal }
-): Promise<PageFacts | Missed> {
-	return look_up_page(page, fetch, decoders, owner, lookup).catch((e: unknown): Missed => ({
-		miss: `the lookup failed (${String((e as Error)?.message ?? e)})`
-	}));
+): Promise<PageFacts | Missed | Differs> {
+	const plan = plan_lookup(page, need);
+	return look_up_page(page, fetch, decoders, owner, lookup, plan ?? undefined)
+		.catch((e: unknown): Missed => ({
+			miss: `the lookup failed (${String((e as Error)?.message ?? e)})`
+		}))
+		.then((answer) => {
+			if (!plan || 'miss' in answer) return answer;
+			if (!('differs' in answer)) {
+				if (RULES) masked_lookup_facts.add(answer);
+				return answer;
+			}
+			const routes = PageRoutes.get();
+			if (answer.moved ? routes.moved(page.pathname, plan.route) : routes.newly_differs(plan.route))
+				warn('outside_page_nodes_differ', {
+					path: page.pathname,
+					why: answer.moved ? `${answer.differs}, a second time` : answer.differs
+				});
+			return answer;
+		});
 }
 
 /**
@@ -271,23 +419,49 @@ const looked_up = request_local((owner: Scope) =>
 		name: 'page facts',
 		// one look-up: the request owns this flights, and its page, fetch and decoders are its own
 		key: [],
-		ignore: { page: ONE_PER_REQUEST, fetch: ONE_PER_REQUEST, decoders: ONE_PER_REQUEST },
+		ignore: {
+			page: ONE_PER_REQUEST,
+			fetch: ONE_PER_REQUEST,
+			decoders: ONE_PER_REQUEST,
+			need: ONE_PER_REQUEST
+		},
 		run: (ask): Promise<PageFacts | null> =>
 			owner.closed
 				? Promise.resolve(null)
 				: Lookups.get()
 						.look_up(ask, owner)
-						.then((facts) => {
+						.then((first) =>
+							'differs' in first && !owner.closed
+								? Lookups.get().look_up({ ...ask, need: null }, owner)
+								: first
+						)
+						.then((answer) => {
+							const facts: PageFacts | Missed =
+								'differs' in answer ? { miss: answer.differs } : answer;
 							const path = ask.page.pathname;
 							if (!('miss' in facts)) {
 								Lookups.get().worked(path);
-								return facts;
+								if (facts.route.id !== null) note_page_route(path, facts.route.id);
+								return RULES ? check_masked(ask, facts, owner) : facts;
 							}
 							Lookups.get().missed(path, facts.miss);
 							return null;
 						})
 	})
 );
+
+async function check_masked(ask: LookUp, facts: PageFacts, owner: Scope): Promise<PageFacts> {
+	const need = ask.need;
+	if (!need || !masked_lookup_facts.has(facts) || owner.closed) return facts;
+	const missing = [...need].filter((k) => !Object.hasOwn(facts.data, k));
+	if (missing.length === 0) return facts;
+	const whole = await Lookups.get().look_up({ ...ask, need: null }, owner);
+	if ('miss' in whole || 'differs' in whole) return facts;
+	for (const k of missing)
+		if (Object.hasOwn(whole.data, k))
+			note_page_lookup_key_skipped(ask.page.pathname, `page.data.${k}`);
+	return facts;
+}
 
 /** The answer each request's look-up gave (null: unavailable), held by the request itself: a render
  *  reads what it was answered, not whatever the flight still keeps (#993,
@@ -369,9 +543,15 @@ export function prepare_render_page(
 	if (page === event.url) return;
 	const decoders: Record<string, (v: unknown) => unknown> = {};
 	for (const name in transport ?? {}) decoders[name] = transport![name].decode;
+	const kept = kept_for(event, page, decoders);
+	if (kept) {
+		answered.set(request, kept);
+		return;
+	}
 	// (STALE only once the request has ended: the render goes on without the facts)
+	const need = needs.get(request) ?? null;
 	return looked_up(request)
-		.get({ page, fetch: event.fetch, decoders })
+		.get({ page, fetch: event.fetch, decoders, need })
 		.then((facts) => {
 			answered.set(request, facts === STALE ? null : facts);
 		});
@@ -393,10 +573,12 @@ export function render_page(
 		const warn = server_ports()?.render_page_warn;
 		const url = facts?.url ?? page_url_of(event);
 		const unpredicted = RULES && !facts && look_up_said.get(event.request) === 'skipped';
-		const data =
+		const need = RULES && facts ? needs.get(request) : undefined;
+		const looked =
 			facts && warn
 				? watched_data(facts, warn)
 				: (facts?.data ?? (unpredicted ? unpredicted_data(url.pathname) : {}));
+		const data = need ? asked_data(looked, need, url.pathname) : looked;
 		const params = facts?.params ?? {};
 		const route = facts?.route ?? { id: null };
 		return {
@@ -462,6 +644,20 @@ function unpredicted_data(path: string): Record<string, unknown> {
 	});
 }
 
+function asked_data(
+	data: Record<string, unknown>,
+	need: ReadonlySet<string>,
+	path: string
+): Record<string, unknown> {
+	return new Proxy(data, {
+		get(target, key, receiver) {
+			if (typeof key === 'string' && !NOT_A_KEY.has(key) && !need.has(key))
+				note_hole_page_read(path, `page.data.${key}, which its request did not ask for`);
+			return Reflect.get(target, key, receiver);
+		}
+	});
+}
+
 /**
  * DEV: a render for a page reading a `page.data` key the page's server loads did not produce — most
  * often one a UNIVERSAL load (`+page.ts` / `+layout.ts`) makes, which exists only inside a full page
@@ -484,41 +680,209 @@ function watched_data(facts: PageFacts, say: (message: string) => void): Record<
 	});
 }
 
-const versions = new WeakMap<Request, string>();
+type Minted = { version: string; kept: Omit<KeptPage, 'browser' | 'stamp'> | null };
+const minted = new WeakMap<Request, Minted>();
+const responded = new WeakMap<Request, { event: RequestEvent; headers: Headers }>();
+const began = new WeakMap<Request, number>();
 
 /**
  * A HOLE'S ADDRESS NAMES ITS PAGE: the call (id + props) and the page facts its tree renders from.
  * A region refreshed after the page's data changed (a locale saved) re-mints its holes with a new
  * version, so each fetches its new answer; a refresh that changed nothing keeps the address and the
  * answer it has. The version of this request's page: its looked-up facts (a render for a page) or
- * its recorded snapshot (in the page) — hashed once per request; `''` when there is no data.
+ * its recorded snapshot (in the page), as a keyed tag (`facts_version`) made once per request; `''`
+ * when there is no data. On a route whose page views keep their facts ({@link keeps_facts}) the tag
+ * is of their devalue text (with the app's `transport`), and a page view that mints one keeps that
+ * text for its holes. Elsewhere, and for data devalue cannot write (a function, a streamed
+ * promise), it is of their JSON, and nothing is kept.
  */
 export function render_page_version(
 	event: RequestEvent | undefined,
-	snapshot: PageSnapshot | undefined
+	snapshot: PageSnapshot | undefined,
+	transport?: Transport
 ): string {
 	if (!event) return '';
+	const request = event.request;
 	const for_a_page = renders_for_a_page(event);
-	if (for_a_page) note_facts_read(event.request);
-	const known = versions.get(event.request);
-	if (known !== undefined) return known;
-	const data = for_a_page ? facts_of(event.request)?.data : snapshot?.data;
-	let v = '';
-	if (data && typeof data === 'object') {
+	if (for_a_page) note_facts_read(request);
+	const known = minted.get(request);
+	if (known !== undefined) return known.version;
+	const facts = for_a_page ? facts_of(request) : undefined;
+	const data = for_a_page ? facts?.data : snapshot?.data;
+	if (!data || typeof data !== 'object') return '';
+	const route_id = for_a_page
+		? (facts?.route.id ?? null)
+		: (snapshot?.route?.id ?? event.route?.id ?? null);
+	let text: string | null | undefined;
+	let kind: FactsKind = 'json';
+	let dates = '';
+	if (keeps_facts(route_id)) {
+		const plain = plain_facts(data);
+		text = plain?.text ?? null;
+		dates = plain?.dates ?? '';
+		kind = 'plain';
+		if (text === null) {
+			const encoders: Record<string, (v: unknown) => unknown> = {};
+			for (const name in transport ?? {}) encoders[name] = transport![name].encode;
+			try {
+				text = devalue_text(data, encoders);
+				kind = 'devalue';
+				// oxlint-disable-next-line ogygia/no-silent-failures -- data devalue cannot write (a function, a promise): named by its JSON below, nothing kept
+			} catch {}
+		}
+	}
+	if (text === null || text === undefined)
 		try {
-			v = fnv1a(JSON.stringify(data));
+			text = JSON.stringify(data);
+			kind = 'json';
 			// oxlint-disable-next-line ogygia/no-silent-failures -- a value JSON cannot write (a cycle, a bigint): no version, the address is the call alone
 		} catch {}
-	}
 	// (no data yet — a hole minted before the page recorded its snapshot — is not remembered)
-	if (v) versions.set(event.request, v);
-	return v;
+	if (text === null || text === undefined) return '';
+	const m: Minted = {
+		version: facts_version(text, kind, dates),
+		kept:
+			for_a_page || kind === 'json'
+				? null
+				: page_kept(event, snapshot!, route_id, text, kind, dates)
+	};
+	minted.set(request, m);
+	if (responded.has(request)) keep_minted(request);
+	return m.version;
 }
 
-/** 32-bit FNV-1a, base36: a version tag, not a security boundary (the same tags as before #484). */
-// hash: 32 bits on purpose: it only tags a version (a collision costs one missed re-render, never
-// wrong content), and a wider tag would re-tag every hole on deploy for no correctness gain
-const fnv1a = (text: string): string => bucket32(text).toString(36);
+function keeps_facts(id: string | null): boolean {
+	return id !== null && server_ports()?.render_page_nodes?.[id]?.universal === false;
+}
+
+function page_kept(
+	event: RequestEvent,
+	snap: PageSnapshot,
+	id: string | null,
+	text: string,
+	kind: KeptPage['kind'],
+	dates: string
+): Omit<KeptPage, 'browser' | 'stamp'> {
+	return { text, kind, dates, route: { id }, params: { ...(snap.params ?? event.params) } };
+}
+
+/**
+ * A request begins. A write (a method that may change what the server holds, but the holes' own
+ * batch, which only reads) puts every page view its browser kept out of date, now and again when it
+ * ends: the returned function, called once the response is made. Any other request notes the write
+ * world now: a page render keeps its facts as of then.
+ */
+export function page_facts_began(event: RequestEvent): (() => void) | null {
+	const request = event.request;
+	const method = request.method;
+	if (
+		method === 'GET' ||
+		method === 'HEAD' ||
+		method === 'OPTIONS' ||
+		is_islands_endpoint(event.url.pathname)
+	) {
+		began.set(request, KeptFacts.get().now());
+		return null;
+	}
+	const kept = KeptFacts.get();
+	const browser = browser_of(request.headers, unwatched_address(event));
+	kept.wrote(browser);
+	return () => kept.wrote(browser);
+}
+
+/**
+ * A page request's response is made (`headers`: its headers, with the cookies it sets; `status`:
+ * its status): the page version its render minted, if any, keeps its facts for the holes the same
+ * browser asks for next. A version minted later in the response (a late region) keeps them when it
+ * is minted. Only a 2xx page keeps them: an error page's data is not what its holes' lookup gives.
+ */
+export function page_responded(event: RequestEvent, headers: Headers, status: number): void {
+	if (status < 200 || status > 299) return;
+	responded.set(event.request, { event, headers });
+	keep_minted(event.request);
+}
+
+function keep_minted(request: Request): void {
+	const m = minted.get(request);
+	const out = responded.get(request);
+	const stamp = began.get(request);
+	if (!m?.kept || !out || stamp === undefined) return;
+	const { event, headers } = out;
+	const jar = jar_after(
+		cookie_jar(Headers.prototype.get.call(request.headers, 'cookie')),
+		headers.getSetCookie()
+	);
+	const address = unwatched_address(event);
+	const visitor = visitor_of(jar, request.headers, address);
+	KeptFacts.get().keep(facts_address(visitor, event.url, m.version), {
+		...m.kept,
+		browser: browser_of(request.headers, address),
+		stamp
+	});
+}
+
+function kept_version(event: RequestEvent): string | null {
+	const request = event.request;
+	const version = asked_versions.get(request) ?? null;
+	let venue: 'hole' | 'batch' | 'remote' = request.method === 'POST' ? 'batch' : 'hole';
+	if ((event as { isRemoteRequest?: boolean }).isRemoteRequest === true) venue = 'remote';
+	return KEPT_FACTS_READ.decide({ venue, version: version ? 'one' : 'none' }) ? version : null;
+}
+
+function left_out(plan: NodeMask): readonly string[] | null {
+	const leaf = plan.nodes[plan.nodes.length - 1];
+	if (leaf === null || leaf === true) return null;
+	for (let i = 0; i < plan.nodes.length - 1; i++) {
+		const node = plan.nodes[i];
+		if (node === true) return null;
+		if (node !== null && node.some((k) => leaf.includes(k))) return null;
+	}
+	return leaf;
+}
+
+function every_key_listed(nodes: NodeMask['nodes'], data: Record<string, unknown>): boolean {
+	const listed = new Set<string>();
+	for (const node of nodes) if (node !== null && node !== true) for (const k of node) listed.add(k);
+	for (const key in data) if (!listed.has(key)) return false;
+	return true;
+}
+
+function kept_for(
+	event: RequestEvent,
+	page: URL,
+	decoders: Record<string, (v: unknown) => unknown>
+): PageFacts | undefined {
+	const version = kept_version(event);
+	if (version === null) return;
+	const request = event.request;
+	const jar = cookie_jar(Headers.prototype.get.call(request.headers, 'cookie'));
+	const visitor = visitor_of(jar, request.headers, unwatched_address(event));
+	const kept = KeptFacts.get().at(facts_address(visitor, page, version));
+	if (!kept) return;
+	const plan = plan_lookup(page, needs.get(request) ?? null);
+	let drop: readonly string[] | null = [];
+	if (plan !== null) drop = plan.route === kept.route.id ? left_out(plan) : null;
+	if (drop === null) return;
+	const nodes = server_ports()?.render_page_nodes?.[kept.route.id ?? '']?.nodes;
+	const listed = nodes !== undefined && !nodes.includes(true);
+	try {
+		const data = (
+			kept.kind === 'plain'
+				? revive_dates(JSON.parse(kept.text), kept.dates)
+				: devalue_parse(kept.text, decoders)
+		) as Record<string, unknown>;
+		if (listed && !every_key_listed(nodes, data)) return;
+		for (const key of drop) delete data[key];
+		const route = { id: kept.route.id };
+		const params = { ...kept.params };
+		const named = JSON.stringify([kept.kind, kept.dates, route, params, plan?.mask ?? '']);
+		const source = ['ogygia:kept', named, kept.text];
+		return { url: new URL(page.href), params, route, data, source: source.join('\n') };
+		// oxlint-disable-next-line ogygia/no-silent-failures -- a transport decoder that throws on the kept text: the hole looks its page up
+	} catch {
+		return;
+	}
+}
 
 const reads_now = (request: Request): Reads => open_reads() ?? request_facts(request).reads;
 

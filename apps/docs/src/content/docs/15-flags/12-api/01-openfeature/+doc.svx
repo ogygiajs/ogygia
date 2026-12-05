@@ -1,0 +1,8 @@
+---
+title: '@ogygia/flags/openfeature'
+summary: The reference for openfeature() and ofrep(), the two bundled decision sources, and their options.
+---
+
+This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. [OpenFeature](/docs/flags/openfeature) explains both sources.
+
+> MODULE: @ogygia/flags/openfeature
