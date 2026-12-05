@@ -1352,9 +1352,10 @@ async function fallback_run(browser) {
 	// Probe's open tag (the page's first island) gets a location that no longer exists (`src` goes
 	// last, like the server's; the dev server's entries are virtual ids, so it is found by place)
 	const stale = live.replace(
-		/(<ogygia-region entry="[^"]+" wake="load"[^>]*?)>/,
+		/(<ogygia-region\b(?=[^>]*\sentry="[^"]+")(?=[^>]*\swake="load")[^>]*?)>/,
 		'$1 src="/__gone__/og-region.probe.Gone1234.js">'
 	);
+	if (stale === live) throw new Error('the page has no load-woken island to give a gone location');
 	const read = async (html) => {
 		const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
 		if (html)
