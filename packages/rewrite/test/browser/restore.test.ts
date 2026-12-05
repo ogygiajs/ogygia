@@ -1272,7 +1272,9 @@ test('a page’s own look-alike mark under an inner element the render leaves un
 	);
 	restore(document);
 	const host = document.querySelector('demo-card')!;
-	expect(host.querySelector('x-k')!.innerHTML).toBe(serialized('<!--og-c 0.0 c--><i>z</i>'));
+	expect(host.querySelector('x-k')!.innerHTML).toBe(
+		serialized('<div><!--og-c 0.0 c--><i>z</i></div>')
+	);
 });
 
 test.each(['<!--og-c 0.1 t "zz"-->', '<!--og-c 0.0 c-->'])(
