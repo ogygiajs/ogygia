@@ -40,6 +40,7 @@ import { analyze } from './seed-refs.ts';
 import { fnv1a, fnv1a32 } from './contract/hash.ts';
 import { import_entry, unmark_html_ranges } from '#browser-half';
 import { OgygiaError } from './messages/island.ts';
+import { callback_refused } from './callback-refused.ts';
 import { OG_SLOT, OG_STATIC, OGYGIA_REGION_CSS } from './wire-markup.ts';
 import { escape_attr } from './escape.ts';
 import { slot as shared } from '@ogygia/machine';
@@ -342,73 +343,19 @@ export function region_snippet(input: Snippet | RawRegionSnippet): RegionSnippet
 	return snip;
 }
 
-class RendererWatch {
-	used = false;
-	calling(fn: (renderer: object, ...args: unknown[]) => unknown): Snippet {
-		return ((renderer: object, ...args: unknown[]) =>
-			fn(
-				new Proxy(renderer, {
-					get: (target, key) => {
-						const value: unknown = Reflect.get(target, key);
-						if (typeof value !== 'function') return value;
-						if (value === (Object.prototype as Record<PropertyKey, unknown>)[key])
-							return value.bind(target);
-						return (...args: unknown[]) => {
-							this.used = true;
-							return (value as (...a: unknown[]) => unknown).apply(target, args);
-						};
-					}
-				}),
-				...args
-			)) as unknown as Snippet;
-	}
-}
+const SNIPPET_MARK = Symbol.for('ogygia.snippet');
 
 function freeze_bare(fn: Fn, where: string, label?: string): RegionSnippet {
-	// @why every compiled Svelte snippet and createRawSnippet takes its renderer or anchor first, so a function that takes nothing is a callback (test: test/plain-function-prop.test.ts › a compiled parameterless snippet and a createRawSnippet take an argument, so they freeze and are never refused)
-	if (fn.length === 0 && fn.name !== SVELTE_INVALID_DEFAULT_SNIPPET)
-		throw callback_refused(
-			where,
-			'it takes no arguments, so it is a plain function: a snippet takes its renderer'
-		);
-	if (BROWSER) return capture_static(fn as unknown as Snippet, label);
-	const watch = new RendererWatch();
-	const frozen = capture_static(watch.calling(fn as (renderer: object) => unknown), label);
-	if (!watch.used && fn.name !== SVELTE_INVALID_DEFAULT_SNIPPET)
-		throw callback_refused(
-			where,
-			'it never wrote to the renderer it was handed, so it is a plain function: a snippet writes its markup there'
-		);
-	return frozen;
-}
-
-/** `function_prop_cannot_cross`, carrying its `where` and `reason` so a caller that knows the
- *  island can name it (props-wire.ts). */
-export function callback_refused(
-	where: string,
-	reason: string
-): Error & { code: string; where: string; reason: string } {
-	return Object.assign(new OgygiaError('function_prop_cannot_cross', { where, reason }), {
+	if (
+		BROWSER ||
+		(fn as unknown as Record<symbol, unknown>)[SNIPPET_MARK] === true ||
+		fn.name === SVELTE_INVALID_DEFAULT_SNIPPET
+	)
+		return capture_static(fn as unknown as Snippet, label);
+	throw callback_refused(
 		where,
-		reason
-	});
-}
-
-/** The key of `values` whose value `probe` refuses as a callback, when `e` is that refusal. */
-export function refused_key(
-	e: unknown,
-	values: unknown,
-	probe: (value: unknown) => unknown
-): string | undefined {
-	if ((e as { code?: unknown }).code !== 'function_prop_cannot_cross') return undefined;
-	if (!values || typeof values !== 'object') return undefined;
-	for (const k of Object.keys(values))
-		try {
-			probe((values as Record<string, unknown>)[k]);
-		} catch (inner) {
-			if ((inner as { code?: unknown }).code === 'function_prop_cannot_cross') return k;
-		}
-	return undefined;
+		"it has no snippet mark, so it is a plain function: ogygia's server build marks every compiled snippet and every createRawSnippet"
+	);
 }
 
 /**

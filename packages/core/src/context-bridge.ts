@@ -16,7 +16,8 @@ import { REF_WIRE_KEY, ref_reducer, ref_reviver, batch } from './ref.ts';
 // and the modules stay free of import-time side effects).
 import { register_wire_kind } from './live-transport.ts';
 import { register_store_kind, register_derived_kind } from './store-transport.ts';
-import { callback_refused, refused_key, register_snippet_kind } from './region-snippet.ts';
+import { register_snippet_kind } from './region-snippet.ts';
+import { callback_refused, refused_key } from './callback-refused.ts';
 import { register_fn_kind } from './fn-transport.ts';
 
 function ensure_ctx_kinds(): void {
@@ -75,7 +76,7 @@ export function serialize_context(values: object): string {
 		throw name === undefined
 			? e
 			: callback_refused(
-					`<Provide> context key \`${name}\``,
+					`<Provide>: a function inside context key \`${name}\``,
 					(e as ReturnType<typeof callback_refused>).reason
 				);
 	}

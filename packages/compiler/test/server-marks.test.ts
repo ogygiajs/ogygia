@@ -1,11 +1,13 @@
 import { compile } from 'svelte/compiler';
 import { describe, expect, it } from 'vitest';
+import { dedent } from '@ogygia/core/contract';
 import { server_marks, server_marks_plugin } from '../src/vite/server-marks.ts';
 
-const SOURCE =
-	'<script>import C from "./C.svelte"; let { x } = $props(); function helper(a) { return a; }</script>' +
-	'{#snippet empty()}{/snippet}{#snippet row(item)}<p>{item}{x}</p>{/snippet}' +
-	'<C>{#snippet inner(a)}<i>{a}</i>{/snippet}</C><C {row} {empty} {helper} />';
+const SOURCE = dedent`
+	<script>import C from "./C.svelte"; let { x } = $props(); function helper(a) { return a; }</script>
+	{#snippet empty()}{/snippet}{#snippet row(item)}<p>{item}{x}</p>{/snippet}
+	<C>{#snippet inner(a)}<i>{a}</i>{/snippet}</C><C {row} {empty} {helper} />
+`;
 const mark = (name: string) => `${name}[Symbol.for('ogygia.snippet')] = true;`;
 
 describe('the server build marks every compiled snippet (#2531)', () => {
@@ -20,12 +22,18 @@ describe('the server build marks every compiled snippet (#2531)', () => {
 
 describe('the server build marks what createRawSnippet makes (#2531)', () => {
 	it('under its own name or another', () => {
-		const code =
-			"import { createRawSnippet as raw } from 'svelte';\nexport const s = raw(() => ({ render: () => '<p></p>' }));\n";
+		const code = dedent`
+			import { createRawSnippet as raw } from 'svelte';
+			export const s = raw(() => ({ render: () => '<p></p>' }));
+		`;
 		const out = server_marks(code, false)!.code;
 		expect(out).toContain(
 			"((s) => ((s[Symbol.for('ogygia.snippet')] = true), s))(raw(() => ({ render: () => '<p></p>' })))"
 		);
+	});
+
+	it('leaves a module that does not parse alone', () => {
+		expect(server_marks('export default function (', true)).toBeNull();
 	});
 
 	it("leaves a module that does not import it from 'svelte' alone", () => {

@@ -12,7 +12,11 @@ import { PropsWire } from '../src/server/props-wire.ts';
 import { mint_server_region } from '../src/server/region-endpoint.ts';
 import { serialize_context } from '../src/context-bridge.ts';
 
-const { bare_snippet } = fixture as unknown as { bare_snippet: () => Snippet };
+// the mark ogygia's server build gives every compiled snippet and createRawSnippet
+const SNIPPET = Symbol.for('ogygia.snippet');
+const marked = <T extends object>(fn: T): T => Object.assign(fn, { [SNIPPET]: true });
+const bare_snippet = () =>
+	marked((fixture as unknown as { bare_snippet: () => Snippet }).bare_snippet());
 const SVELTE_SERVER: string = 'svelte/internal/server';
 const { invalid_default_snippet } = (await import(SVELTE_SERVER)) as {
 	invalid_default_snippet: () => void;
@@ -72,8 +76,10 @@ describe('a plain function passed as an island prop', () => {
 		}
 	);
 
-	it('a compiled snippet that takes arguments and renders an empty value still freezes (#2272)', () => {
-		const text = (r: { push(s: string): void }, value?: () => string) => r.push(value?.() ?? '');
+	it('a marked snippet that takes arguments and renders an empty value still freezes (#2272)', () => {
+		const text = marked((r: { push(s: string): void }, value?: () => string) =>
+			r.push(value?.() ?? '')
+		);
 		const out = prepare_region_props({ text });
 		expect((out.text as { __ogRegion?: { h: string } }).__ogRegion?.h).toBe('');
 	});
@@ -84,9 +90,9 @@ describe('a plain function passed as an island prop', () => {
 		);
 	});
 
-	it('a compiled parameterless snippet and a createRawSnippet take an argument, so they freeze and are never refused', () => {
+	it('a compiled parameterless snippet and a createRawSnippet, marked by the build, freeze and are never refused', () => {
 		const compiled = bare_snippet();
-		const raw = createRawSnippet(() => ({ render: () => '<p>raw</p>' }));
+		const raw = marked(createRawSnippet(() => ({ render: () => '<p>raw</p>' })));
 		const out = prepare_region_props({ compiled, raw });
 		const html = (v: unknown) => (v as { __ogRegion?: { h: string } }).__ogRegion?.h;
 		expect(html(out.compiled)).toBe('<h2>hi</h2>');
@@ -159,7 +165,7 @@ describe('a callback inside a prop (#2385)', () => {
 	});
 
 	it('a snippet inside an object or an array still freezes to its HTML', () => {
-		const raw = createRawSnippet(() => ({ render: () => '<p>raw</p>' }));
+		const raw = marked(createRawSnippet(() => ({ render: () => '<p>raw</p>' })));
 		expect(cross({ slots: { raw }, list: [bare_snippet()] })).toMatch(
 			/\\u003Cp>raw\\u003C\/p>[\s\S]*\\u003Ch2>hi\\u003C\/h2>/
 		);
@@ -197,8 +203,6 @@ it('a callback in a <Provide>’s values is refused, naming its context key (#23
 	);
 });
 
-const SNIPPET = Symbol.for('ogygia.snippet');
-const marked = <T extends object>(fn: T): T => Object.assign(fn, { [SNIPPET]: true });
 const wire_of = (v: unknown) =>
 	new PropsWire(prepare_region_props({ v }, 'Probe'), 'Probe').wire(null).text;
 
