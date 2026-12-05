@@ -90,6 +90,13 @@ describe('rewrite_bake — real build-time evaluation', () => {
 		expect(out).toContain('const nav = (2)');
 	});
 
+	it('a non-serializable result is a build error naming where in the result the value sits (#2313)', async () => {
+		const src = `const bad = import.meta.og.bake(() => ({ a: { b: [1, () => 1] } }));\nexport { bad };`;
+		await expect(rewrite_bake(src, path.join(dir, 'mod.ts'), opts())).rejects.toThrow(
+			/a function, at `\.a\.b\[1\]` of the result/i
+		);
+	});
+
 	it('a non-serializable result is a build error naming the fix', async () => {
 		const src = `const bad = import.meta.og.bake(() => () => 1);\nexport { bad };`;
 		await expect(rewrite_bake(src, path.join(dir, 'mod.ts'), opts())).rejects.toThrow(

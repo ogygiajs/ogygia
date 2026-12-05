@@ -1121,7 +1121,7 @@ async function summarize_call(
 	let specifier = call.specifier;
 	let from = importer;
 	let name = call.imported;
-	for (let hop = 0; hop < FOLLOW_MAX_HOPS; hop++) {
+	for (let hop = 0; hop <= FOLLOW_MAX_HOPS; hop++) {
 		let resolved: { id: string } | null | undefined;
 		try {
 			resolved = await resolve(specifier, from);

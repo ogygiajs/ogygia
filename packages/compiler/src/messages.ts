@@ -874,6 +874,22 @@ export const BUILD_ERRORS = {
 };
 
 const WARNED = {
+	macro_script_unparsed: {
+		text: (a: { file: string; dialect: string }): string => prose`
+			${a.file}: a script with an import.meta.og macro call did not parse as ${a.dialect}, so
+			its macro calls were left as written, and the first one to run fails.
+		`,
+		details: (): string => prose`
+			ogygia's macros (\`import.meta.og.bake\`, \`store\`, \`wire\`, \`$\` and the
+			others) read a script's syntax tree to find their calls. This script did not parse in
+			the dialect named, a component's \`lang\` or a module's extension, so no call in it was
+			rewritten, and the first to run reaches \`import.meta.og\`, which is not there. Said once
+			for each version of the script.
+
+			Fix the syntax error. A component script with TypeScript in it needs
+			\`lang="ts"\`.
+		`
+	},
 	imports_read_from_text: {
 		text: (a: { file: string }): string => prose`
 			${a.file} could not be parsed, so ogygia read its imports from its text: an import named
