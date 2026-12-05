@@ -1,7 +1,7 @@
 import { buggify, clock, net, rootLife, STALE, tasks, type MachineGraph } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
 import { createRun, graph } from '@ogygia/machine';
-import { lru } from '@ogygia/machine';
+import { lru, registry } from '@ogygia/machine';
 import { group_batches } from '../batches.ts';
 import { frameAddress } from '../frame.ts';
 import { stream } from '../policies.ts';
@@ -75,9 +75,7 @@ export function read_parcel(buf: string, from: number): Parcel | null {
 
 const STALL_MS = stream.deadline;
 
-/** Each batch still reading, by the frame address of each hole it carries: how a page that wants
- *  one of them holds the batch too (`send_batches`). */
-const reading = new Map<string, (visit: Life) => void>();
+const reading = registry.keyed<string, (visit: Life) => void>();
 
 const batch_stream = $machine<{ sending: {}; reading: {}; stalled: {} }>()({
 	name: 'batch-stream',
@@ -189,10 +187,7 @@ export async function streamFrames(
 	};
 	hold(visit);
 	if (holders.size === 0) batch_scope.close();
-	for (const a of reserved) reading.set(a, hold);
-	batch_scope.defer(() => {
-		for (const a of reserved) if (reading.get(a) === hold) reading.delete(a);
-	});
+	for (const a of reserved) reading.set(a, hold, batch_scope);
 	batch_scope.defer(() => stream.stop());
 	if (started) batch_scope.defer(() => started.controller.abort());
 	// oxlint-disable-next-line ogygia/no-silent-failures -- a machine's wait never rejects
