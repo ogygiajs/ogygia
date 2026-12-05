@@ -316,7 +316,7 @@ describe('the compiled wrappers, rendered on the server through Region', () => {
 		);
 		const { body } = render(Island, { props: { n: 1 } });
 		expect(body).toMatch(
-			/<ogygia-region entry="\/_app\/immutable\/og-region\.abc123\.js" wake="idle"[^>]*>/
+			/<ogygia-region style="display:contents" entry="\/_app\/immutable\/og-region\.abc123\.js" wake="idle"[^>]*>/
 		);
 		expect(body).toContain('<b data-tiny="">tiny</b>');
 	});

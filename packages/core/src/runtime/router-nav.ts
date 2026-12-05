@@ -76,11 +76,14 @@ import {
 	L_VOUCH_PAGE_ANSWER,
 	L_WARM_ISLAND_MODULE,
 	L_HOOKS,
-	L_YIELD_TASK
+	L_YIELD_TASK,
+	L_REACH
 } from './boot-link-index.ts';
 import type { LazyHooks } from '../contract/runtime-hooks.ts';
 import { navigated as HOOK_NAVIGATED, navStarted as HOOK_NAV_STARTED } from 'ogygia:boot/hook-bits';
+import { drawn_box } from './region-box.ts';
 
+const reach = () => boot_link()[L_REACH];
 const KitBoot = { document_has: (doc: ParentNode) => boot_link()[L_KIT_BOOT].document_has(doc) };
 const regions_in_shadow = () => boot_link()[L_REGIONS_IN_SHADOW]();
 const sheets_in_use = () => boot_link()[L_SHEETS_IN_USE]();
@@ -906,12 +909,36 @@ function islands_above(y: number): Element[] {
 		if (r.parentElement?.closest('ogygia-region[entry]')) continue;
 		const wake = r.getAttribute('wake') || 'load';
 		if (wake !== 'load' && wake !== 'idle' && wake !== 'visible') continue;
-		const box = r.getBoundingClientRect();
+		const box = drawn_box(r, reach());
+		if (box?.past) {
+			out.push(r);
+			continue;
+		}
+		if (!box) {
+			if (wake !== 'visible' && place_of(r) + scrollY < y) out.push(r);
+			continue;
+		}
 		if (box.top + scrollY >= y) continue;
 		if (wake === 'visible' && box.bottom + scrollY <= y) continue;
 		out.push(r);
 	}
 	return out;
+}
+
+function place_of(region: Element): number {
+	const r = reach();
+	const left = { n: r.budget };
+	for (
+		let at: Element | null = region;
+		at && at !== document.documentElement;
+		at = at.parentElement
+	)
+		for (let n = at.nextElementSibling; n; n = n.nextElementSibling) {
+			if (left.n-- <= 0) return -Infinity;
+			const box = drawn_box(n, r, 1, true, left);
+			if (box) return box.past ? -Infinity : box.top;
+		}
+	return Infinity;
 }
 
 const RELOAD_MARK = 'ogygia:soft-refresh-reload';

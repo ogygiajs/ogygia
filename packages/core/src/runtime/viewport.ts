@@ -1,43 +1,119 @@
 import { seen, tasks } from '@ogygia/machine';
 import { rootLife } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
+import { REACH, type Box } from './region-reach.ts';
 
 type Heard = (on: boolean) => void;
 type Seen = { crosses: boolean; w: number; h: number };
 
-const DEPTH = 3;
-const WIDTH = 16;
+const { depth: DEPTH, budget: BUDGET, pieces, hidden, opaque, union } = REACH;
 const NONE: readonly Element[] = [];
-
-function stand_ins(el: Element): Element[] {
-	const out: Element[] = [];
-	for (let c = el.firstElementChild; c && out.length < WIDTH; c = c.nextElementSibling) out.push(c);
-	return out;
-}
+const SWAPS: MutationObserverInit = { childList: true, characterData: true, subtree: true };
 
 // @why an element that is `display: contents` reports a 0,0 box, and an out-of-flow child's box is not its parent's (test: test/browser/viewport-agree.test.ts › a visible hole that is display: contents fetches when what it renders is on screen)
 function decide(
 	el: Element,
 	depth: number,
-	read: (el: Element) => Seen | undefined
+	read: (el: Element) => Seen | undefined,
+	left: { n: number },
+	shut = false
 ): boolean | undefined {
 	const s = read(el);
 	if (!s) return undefined;
 	if (s.w > 0 && s.h > 0) return s.crosses;
-	if (depth > 0) {
-		let pending = false;
-		for (const c of stand_ins(el)) {
-			const on = decide(c, depth - 1, read);
-			if (on) return true;
-			if (on === undefined) pending = true;
-		}
-		if (pending) return undefined;
+	// @why a hidden piece's elements are read and observed though they draw nothing, since a class outside the region can show them and only their own observer entries then say so; while hidden they count as unseen, but what the walk can't reach has no such entry, so it counts as on screen, hidden or not (test: test/browser/region-box.test.ts › a region on screen whose hidden piece is shown as display: contents by a class outside the region wakes (#2470 review 10))
+	const off = shut || hidden(el);
+	// @why a shadow tree changes with no record an observer gets (an upgrade, a shadow root attached later, a slot assigned, a closed root), and generated content is not in the DOM, so a box-less shadow host, custom element, slot or element whose generated content draws counts as on screen; hidden text sends no observer entry when it shows, so it counts too: early, never late (test: test/browser/region-box.test.ts › a region below the screen holding a web component defined after the watch starts, whose shadow root holds a box, wakes by the time it is scrolled to (#2470 review 15))
+	if (opaque(el, off)) return true;
+	if (off)
+		for (let n = el.firstChild; n; n = n.nextSibling)
+			if (n.nodeType === 3 && /\S/.test((n as Text).data)) return true;
+	const ins = pieces(el, left.n);
+	// @why the walk reads a bounded part of a region, and what lies past it may draw anywhere (fixed, or overflowing every box above it), so it counts as on screen: early, never late (test: test/browser/region-box.test.ts › a region holding a tall box five regions deep, overflowing a short box scrolled above the screen, is seen (#2470 review 8))
+	if (ins.length > left.n) {
+		left.n = 0;
+		return true;
 	}
-	return s.crosses && (s.w > 0 || s.h > 0);
+	if (depth === 0 && ins.length > 0) return true;
+	left.n -= ins.length;
+	let pending = false;
+	for (const c of ins) {
+		const on = decide(c, depth - 1, read, left, off);
+		if (on) return true;
+		if (on === undefined) pending = true;
+	}
+	if (pending) return undefined;
+	// @why IntersectionObserver sends no new entry when a crossing element with no size grows (an image before it loads), so a crossing piece counts even at zero size: early, never late (test: test/browser/region-box.test.ts › a region on screen whose only piece is an empty element CSS sizes later wakes, by the time it grows (#2470 review 9))
+	return !off && s.crosses;
+}
+
+function text_box(el: Element, depth: number, read: (el: Element) => Seen | undefined): Box | null {
+	let box: Box | null = null;
+	for (let n = el.firstChild; n; n = n.nextSibling) {
+		let b: Box | null = null;
+		if (n.nodeType === 3) {
+			if (/\S/.test((n as Text).data)) {
+				const range = el.ownerDocument.createRange();
+				range.selectNodeContents(n);
+				b = range.getBoundingClientRect();
+			}
+		} else if (n.nodeType === 1 && depth > 0) {
+			const s = read(n as Element);
+			if (s && !(s.w > 0 || s.h > 0) && !hidden(n as Element))
+				b = text_box(n as Element, depth - 1, read);
+		}
+		if (b) box = union(box, b);
+	}
+	return box;
+}
+
+function up(n: Element): Element | null {
+	return n.parentElement ?? (n.parentNode as ShadowRoot | null)?.host ?? null;
+}
+
+// @why text has no element and a `display: contents` element no box, so a box-less region's text is placed by the nearest ancestor whose box holds all the text draws, or clips it on both axes (text can't leave a clip), across shadow roots: early, never late (test: test/browser/region-box.test.ts › a region that draws only text, below the fold, is seen once it is scrolled to, and not before (#2470 review 1))
+function laid_out(el: Element, drawn: Box): Element | null {
+	for (let a = up(el); a; a = up(a)) {
+		if (a === el.ownerDocument.documentElement) return a;
+		const css = getComputedStyle(a);
+		if (css.display === 'contents') continue;
+		const box = a.getBoundingClientRect();
+		if (
+			(drawn.top >= box.top &&
+				drawn.bottom <= box.bottom &&
+				drawn.left >= box.left &&
+				drawn.right <= box.right) ||
+			(css.overflowX !== 'visible' && css.overflowY !== 'visible')
+		)
+			return a;
+	}
+	return null;
+}
+
+function place(
+	el: Element,
+	read: (el: Element) => Seen | undefined,
+	placed: (host: Element) => boolean | undefined,
+	host: (box: Element | null) => void
+): boolean | undefined {
+	let on = decide(el, DEPTH, read, { n: BUDGET });
+	const own = read(el);
+	let box: Element | null = null;
+	const text =
+		on === false && own && !(own.w > 0 && own.h > 0) && el.isConnected
+			? text_box(el, DEPTH, read)
+			: null;
+	if (text) {
+		box = laid_out(el, text);
+		on = box ? placed(box) : true;
+	}
+	host(box);
+	return on;
 }
 
 class Tracker {
 	readonly io: IntersectionObserver;
+	readonly ro: ResizeObserver | null;
 	readonly seen = new WeakMap<Element, Seen>();
 	readonly part_of = new WeakMap<Element, Set<Element>>();
 	readonly followed = new WeakMap<Element, Map<Element, readonly Element[]>>();
@@ -46,6 +122,7 @@ class Tracker {
 	readonly read = (el: Element): Seen | undefined => this.seen.get(el);
 	readonly owner: Life;
 	#swaps: MutationObserver | null = null;
+	readonly #hosts = new Map<Element, Element>();
 	readonly #swap_targets = new Map<Element, Set<Element>>();
 
 	constructor(root_margin: string, owner: Life) {
@@ -53,15 +130,36 @@ class Tracker {
 		const io = seen.observer((entries) => this.#report(entries), { rootMargin: root_margin });
 		if (!io) throw new ReferenceError('IntersectionObserver is not defined');
 		this.io = owner.watch(io);
+		this.ro =
+			typeof ResizeObserver === 'undefined'
+				? null
+				: owner.watch(new ResizeObserver((entries) => this.#resized(entries)));
+	}
+
+	// @why IntersectionObserver sends nothing when an element off screen loses or gains its box (a class turns it display: contents, an image loads), and a ResizeObserver does (test: test/browser/region-box.test.ts › a region below the screen whose piece loses its box by a class on the piece wakes by the time it is scrolled to (#2470 review 16))
+	#resized(entries: ResizeObserverEntry[]): void {
+		const touched = new Set<Element>();
+		for (const e of entries) {
+			const t = e.target;
+			const part = this.part_of.get(t);
+			const s = this.seen.get(t);
+			if (!part || !s) continue;
+			const r = t.getBoundingClientRect();
+			this.seen.set(t, { crosses: s.crosses, w: r.width, h: r.height });
+			for (const watched of part) touched.add(watched);
+		}
+		for (const el of touched) this.#settle(el);
 	}
 
 	#swapped(records: MutationRecord[]): void {
 		const touched = new Set<Element>();
-		for (const r of records) {
-			const part = this.part_of.get(r.target as Element);
-			if (!part) continue;
-			for (const watched of part) touched.add(watched);
-		}
+		for (const r of records)
+			for (let n: Node | null = r.target; n; n = n.parentNode) {
+				const part = this.part_of.get(n as Element);
+				if (!part) continue;
+				for (const watched of part) touched.add(watched);
+				break;
+			}
 		for (const el of touched) this.#settle(el);
 	}
 
@@ -84,14 +182,28 @@ class Tracker {
 			if (!now?.delete(heard) || now.size) return;
 			this.heard.delete(el);
 			this.decided.delete(el);
+			this.#host(el, null);
 			this.#follow(el, el, DEPTH, false);
 		};
+	}
+
+	#host(el: Element, host: Element | null): void {
+		const was = this.#hosts.get(el);
+		if (was === host) return;
+		if (was) this.#unobserve(was, el);
+		if (host) {
+			this.#hosts.set(el, host);
+			this.#observe(host, el);
+		} else this.#hosts.delete(el);
 	}
 
 	#observe(target: Element, watched: Element): void {
 		let part = this.part_of.get(target);
 		if (!part) this.part_of.set(target, (part = new Set()));
-		if (!part.size) this.io.observe(target);
+		if (!part.size) {
+			this.io.observe(target);
+			this.ro?.observe(target);
+		}
 		part.add(watched);
 	}
 
@@ -101,19 +213,27 @@ class Tracker {
 		this.part_of.delete(target);
 		this.seen.delete(target);
 		this.io.unobserve(target);
+		this.ro?.unobserve(target);
 	}
 
-	#follow(target: Element, watched: Element, depth: number, keep: boolean): void {
+	#follow(
+		target: Element,
+		watched: Element,
+		depth: number,
+		keep: boolean,
+		left: { n: number } = { n: 0 }
+	): void {
 		const s = this.seen.get(target);
 		const deeper = keep && depth > 0 && s !== undefined && !(s.w > 0 && s.h > 0);
 		if (deeper) this.#hear_swaps(target, watched);
 		else this.#stop_swaps(target, watched);
 		let by = this.followed.get(target);
 		const had = by?.get(watched) ?? NONE;
-		const now = deeper ? stand_ins(target) : NONE;
+		const now = deeper ? pieces(target, left.n).slice(0, left.n) : NONE;
+		left.n -= now.length;
 		for (const c of now) this.#observe(c, watched);
 		for (const c of had) if (!now.includes(c)) this.#follow(c, watched, 0, false);
-		for (const c of now) this.#follow(c, watched, depth - 1, true);
+		for (const c of now) this.#follow(c, watched, depth - 1, true, left);
 		if (now.length) {
 			if (!by) this.followed.set(target, (by = new Map()));
 			by.set(watched, now);
@@ -127,7 +247,7 @@ class Tracker {
 			this.#swap_targets.set(target, (by = new Set()));
 			(this.#swaps ??= this.owner.watch(
 				new MutationObserver((records) => this.#swapped(records))
-			)).observe(target, { childList: true });
+			)).observe(target, SWAPS);
 		}
 		by.add(watched);
 	}
@@ -140,7 +260,7 @@ class Tracker {
 		const swaps = this.#swaps!;
 		const pending = swaps.takeRecords();
 		swaps.disconnect();
-		for (const t of this.#swap_targets.keys()) swaps.observe(t, { childList: true });
+		for (const t of this.#swap_targets.keys()) swaps.observe(t, SWAPS);
 		if (pending.length) tasks.micro(() => this.#swapped(pending));
 	}
 
@@ -164,8 +284,13 @@ class Tracker {
 	#settle(el: Element): void {
 		const set = this.heard.get(el);
 		if (!set) return;
-		this.#follow(el, el, DEPTH, true);
-		const on = decide(el, DEPTH, this.read);
+		this.#follow(el, el, DEPTH, true, { n: BUDGET });
+		const on = place(
+			el,
+			this.read,
+			(box) => this.seen.get(box)?.crosses,
+			(box) => this.#host(el, box)
+		);
 		if (on === undefined || on === this.decided.get(el)) return;
 		this.decided.set(el, on);
 		for (const heard of Array.from(set)) heard(on);
@@ -210,13 +335,28 @@ export function once_on_screen(
  *  by the same rule. */
 export function on_screen(el: Element): boolean {
 	if (typeof innerHeight === 'undefined' || !el.isConnected) return false;
-	return T?.by_margin.get('0px')?.decided.get(el) ?? decide(el, DEPTH, measure) === true;
+	const known = T?.by_margin.get('0px')?.decided.get(el);
+	if (known !== undefined) return known;
+	return (
+		place(
+			el,
+			measure,
+			(box) => measure(box).crosses,
+			() => {}
+		) === true
+	);
 }
 
+// @why IntersectionObserver counts a box that only touches the screen's edge as crossing, and an element with no box (display: contents or none) never (test: test/browser/region-box.test.ts › the box agrees with the viewport watch: on screen, it crosses the screen; with no box, it is not on screen, unless it is an element with no size yet, which may grow (#2470 review 9))
 function measure(el: Element): Seen {
 	const r = el.getBoundingClientRect();
 	return {
-		crosses: r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth,
+		crosses:
+			el.getClientRects().length > 0 &&
+			r.bottom >= 0 &&
+			r.right >= 0 &&
+			r.top <= innerHeight &&
+			r.left <= innerWidth,
 		w: r.width,
 		h: r.height
 	};

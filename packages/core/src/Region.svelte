@@ -121,6 +121,7 @@ remote call); `placeholder` shows while it is not ready yet. Placed regions (`wa
 				props={island.props_ready!}
 				{children}
 			/>{/if}{:else if island.skipped_fp}<ogygia-region
+			style="display:contents"
 			entry={island.module_url}
 			wake={island.wake.on}
 			margin={island.wake.margin || undefined}
@@ -129,6 +130,7 @@ remote call); `placeholder` shows while it is not ready yet. Placed regions (`wa
 			data-og-skipped
 			src={island.src || undefined}
 		></ogygia-region>{@html island.props_inline}{:else}<ogygia-region
+			style="display:contents"
 			entry={island.module_url}
 			wake={island.wake.on}
 			margin={island.wake.margin || undefined}
@@ -153,13 +155,17 @@ remote call); `placeholder` shows while it is not ready yet. Placed regions (`wa
 		>{#if children}{@render children()}{/if}</Component
 	>
 {:else if HAS_LIVE && live && (rp.arm === 'live' || rp.arm === 'live-baked')}
-	{#if rp.arm === 'live-baked'}{@render baked!()}{:else}<ogygia-region live {@attach live.attach}
+	{#if rp.arm === 'live-baked'}{@render baked!()}{:else}<ogygia-region
+			style="display:contents"
+			live
+			{@attach live.attach}
 			>{#if placeholder}{@render placeholder()}{:else if children}{@render children()}{/if}</ogygia-region
 		>{/if}
 {:else if HAS_FRAMES && rp.arm === 'deferred'}
 	{@const d = rp.resolved as DeferredRegion}
 	{#key identity(d)}
 		<ogygia-region
+			style="display:contents"
 			entry={d.module || ''}
 			render="defer"
 			when="load"

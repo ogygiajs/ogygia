@@ -50,7 +50,7 @@ describe("a region on Kit's page pass", () => {
 		};
 		const island_below = (r: unknown) => region(r, { __og: ISLAND, __props: { n: 1 } });
 		const body = on_kit_pass([{ of: held, children: island_below }]);
-		expect(body).toContain(`<ogygia-region entry="${ENTRY}"`);
+		expect(body).toContain(`<ogygia-region style="display:contents" entry="${ENTRY}"`);
 		expect(body).not.toContain(PROPS_SCRIPT);
 		expect(tail.render()).toContain(PROPS_SCRIPT);
 	});

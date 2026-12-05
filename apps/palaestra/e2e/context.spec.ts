@@ -199,15 +199,15 @@ test.describe('Provide + drop-in setContext + createContext: DOM-bridged, live a
 		// Regression: the destination page's CSS must survive island `<svelte:head>` hydration. Clean
 		// in-place hydration runs that head reconciliation, which removes a TRAILING head-node range —
 		// so the router inserts SPA stylesheets at the TOP of <head>. Before the fix, this page's
-		// `:global(ogygia-region){display:block}` was reclaimed, collapsing the layout until the reader
+		// `:global(.island){display:block}` was reclaimed, collapsing the layout until the reader
 		// island overlapped the writer button (making it unclickable).
-		const navRegionDisplay = await page.evaluate(
-			() => getComputedStyle(document.querySelector('ogygia-region')!).display
+		const navReaderDisplay = await page.evaluate(
+			() => getComputedStyle(document.querySelector('[data-ctx-reader]')!).display
 		);
 		check(
-			'SPA nav: destination page CSS survives hydration (region display:block)',
-			navRegionDisplay === 'block',
-			navRegionDisplay
+			'SPA nav: destination page CSS survives hydration (reader display:block)',
+			navReaderDisplay === 'block',
+			navReaderDisplay
 		);
 		await page.locator('[data-ctx-writer] button').click();
 		await page.waitForTimeout(80);
