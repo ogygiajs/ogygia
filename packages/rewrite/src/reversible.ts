@@ -318,12 +318,6 @@ function replace_all(s: string, from: string, to: string): string {
 	return s.indexOf(from) === -1 ? s : s.replaceAll(from, to);
 }
 
-/** Whether host `id` is open on `stack`: what its restore reads is inside it. */
-function in_host(stack: readonly Frame[], id: number): boolean {
-	for (let s = stack.length - 1; s >= 0; s--) if (stack[s].host === id) return true;
-	return false;
-}
-
 interface Frame {
 	/** a custom element's id (K), or -1 */
 	host: number;
@@ -1075,15 +1069,20 @@ export function settle(
 				const sp = html.indexOf(' ', at + 5);
 				if (sp !== -1 && sp < tok.end) {
 					const k = html.slice(at + 5, sp);
-					const id = k === '-' ? -1 : host_id(k);
 					const parent = stack[stack.length - 1];
 					const own_tree =
 						!svelte_comment &&
 						!!parent &&
 						(parent.host !== -1 ? plan.has(parent.host) : parent.introduced);
-					if (!plan.has(id) || own_tree || !in_host(stack, id)) {
+					let reader = -1;
+					for (let s = own_tree ? -1 : stack.length - 1; s >= 0 && reader === -1; s--)
+						if (plan.has(stack[s].host)) reader = stack[s].host;
+					if (reader === -1) {
 						out.push(html.slice(pos, at));
 						pos = sp + 1;
+					} else if (k === '-' || host_id(k) !== reader) {
+						out.push(html.slice(pos, at + 5), String(reader));
+						pos = sp;
 					}
 				}
 				continue;
