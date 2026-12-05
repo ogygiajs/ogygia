@@ -475,7 +475,6 @@ export type TransformKind = 'document' | 'region';
 
 interface HostRecord {
 	planned: boolean;
-	/** in content the browser keeps inert, a plain template's: no page load or answer restores it */
 	inert: boolean;
 	/** inside Svelte-owned markup (its children are hydrated): the dev check compares these */
 	owned: boolean;
@@ -763,8 +762,6 @@ export function mark_with(
 			const foreign = tok.space;
 			const custom = in_body && is_custom(name, foreign);
 			const child_of_host = !!parent && parent.host !== -1 && in_body;
-			// attributes are read only where something records them: a region's kind, a host ogygia
-			// restores, a child of one (a host it won't restore records none)
 			const recorded =
 				(custom && planned[next_k] === true) || (child_of_host && planned[parent.host] === true);
 			const attrs =
