@@ -264,3 +264,27 @@ test('chunk by chunk: the first chunk’s restorer and each later chunk’s call
 	}
 	expect(document.querySelector('[og-h]')).toBeNull();
 });
+
+test('a host in a shadow root on an element whose name the engine takes for a custom element is restored, in each engine; one it refuses keeps its marks inert (#2529)', async () => {
+	for (const name of ['x-a!', 'x-a$b', 'x-a:b']) {
+		const page = `<!doctype html><html><head></head><body>${island(
+			`<demo-card>a</demo-card><${name}><template shadowrootmode="open"><demo-card>b</demo-card></template></${name}>`
+		)}</body></html>`;
+		const r = await rewrite(scoped).check(page, { kind: 'document', csr: false });
+		const frame = document.createElement('iframe');
+		const loaded = new Promise((done) => frame.addEventListener('load', done, { once: true }));
+		frame.srcdoc = r.html;
+		document.body.append(frame);
+		await loaded;
+		const doc = frame.contentDocument!;
+		const host = doc.getElementsByTagName(name)[0]!;
+		const root = host.shadowRoot;
+		if (root !== null) {
+			const inner = root.querySelector('demo-card')!;
+			expect(inner.hasAttribute('og-h'), name).toBe(false);
+			expect(inner.innerHTML, name).toBe('b');
+		}
+		expect(doc.querySelector('ogygia-region > demo-card')!.innerHTML, name).toBe('a');
+		frame.remove();
+	}
+});

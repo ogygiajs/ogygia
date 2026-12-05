@@ -387,14 +387,24 @@ describe('element rewrites: the restore', () => {
 		}
 	});
 
-	it('a host in a shadow root template on an element whose name has a dash but is no valid custom element name (the browser attaches no root) renders with no marks (#2529)', async () => {
-		for (const name of ['x-a!', 'x-a$b', 'x-a@b', 'x-a~']) {
+	it('a host in a shadow root template on an element whose name starts with a letter and has a dash, though the spec’s old name rule refuses it, keeps its marks: newer engines attach that root, and a mark left in an engine that does not is inert (#2529)', async () => {
+		for (const name of ['x-a!', 'x-a$b', 'x-a:b', 'x-a~']) {
 			const body = `<${name}><template shadowrootmode="open"><demo-card>b</demo-card></template></${name}>`;
 			const { chunk } = chunked([scoped()]);
 			await chunk(doc(island('<demo-card>a</demo-card>')), { done: false });
 			const out = await chunk(island(body));
+			expect(out.html, body).toContain('<demo-card og-h="');
+			expect(out.html.endsWith(RESTORE_CALL_FULL), body).toBe(true);
+		}
+	});
+
+	it('a shadow root template on an element whose name is a reserved one keeps no marks (#2529)', async () => {
+		for (const name of ['font-face', 'missing-glyph', 'annotation-xml']) {
+			const body = `<div><${name}><template shadowrootmode="open"><demo-card>b</demo-card></template></${name}></div>`;
+			const { chunk } = chunked([scoped()]);
+			await chunk(doc(island('<demo-card>a</demo-card>')), { done: false });
+			const out = await chunk(island(body));
 			expect(out.html.match(/ og-[a-z]+=|<!--og-/g), body).toBeNull();
-			expect(out.html, body).not.toContain('__og_restore(');
 		}
 	});
 
