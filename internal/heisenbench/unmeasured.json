@@ -185,6 +185,18 @@
 			"reason": "build time, a few times per build: one read and parse of a Kit folder's package.json, constant work; proven in packages/compiler/test/kit-running.test.ts › an app whose root resolves Kit 3 but runs a Kit 2 copy is on Kit 2, and its server reads that copy's public env"
 		},
 		{
+			"id": "packages/compiler/src/kit.ts > other_running_kit",
+			"reason": "config time, once per Vite config resolve: one root resolve and a same_folder compare, constant work; proven in packages/compiler/test/kit-running-vite.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/kit.ts > same_folder",
+			"reason": "config time, once per Vite config resolve: two real_folder calls and a compare, constant work; proven in packages/compiler/test/kit-running.test.ts \u203a one Kit copy named in Kit's forward-slash spelling and in Node's backslash one on Windows is one folder, not two copies (#2439 review)"
+		},
+		{
+			"id": "packages/compiler/src/kit.ts > real_folder",
+			"reason": "config time, twice per Vite config resolve: one path resolve and one realpath, constant work; proven in packages/compiler/test/kit-running.test.ts \u203a the root's own Kit named through a link to it is not another running copy (#2439 review)"
+		},
+		{
 			"id": "packages/compiler/src/kit.ts > running_kit",
 			"reason": "config time, once per Vite config resolve (and once per compile context made without one): a scan of the few aliases and at most one resolve, constant work; proven in packages/compiler/test/kit-running.test.ts › a `$app` alias that names no Kit (a test's mocks) is passed over for the Kit's own, or the root's"
 		},
@@ -6249,7 +6261,7 @@
 			"reason": "a message's one line for the build warning: a template over its detail, printed once per unlisted plugin"
 		},
 		{
-			"id": "packages/compiler/src/vite/index.ts > ogygia > config~1b7dae > handler > map:0~364fcf#3",
+			"id": "packages/compiler/src/vite/index.ts > ogygia > config~09030a > handler > map:0~364fcf#3",
 			"reason": "config only, once per Vite config resolve: a map over the listed plugins, a handful"
 		},
 		{
@@ -6401,7 +6413,11 @@
 			"reason": "the resolveId hook's own answer, its body unchanged; test/vite-hooks.test.ts and the e2e builds run it on every import"
 		},
 		{
-			"id": "packages/compiler/src/vite/index.ts > ogygia > resolveId > own > resolve_id:2~f72b5f > resolve",
+			"id": "packages/compiler/src/vite/index.ts > ogygia > resolveId > handler",
+			"reason": "only bare @sveltejs/kit imports reach it (its filter), and only a build that runs a second Kit copy does more than a null check: hands the import to the bundler's own resolve from the running copy; proven in packages/compiler/test/kit-running-vite.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > ogygia > resolveId~7dcde0 > own > resolve_id:2~f72b5f > resolve",
 			"reason": "hands the driver the bundler's this.resolve, no work of its own"
 		},
 		{

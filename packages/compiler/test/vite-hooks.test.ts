@@ -174,9 +174,10 @@ async function setup(
 		{ command, mode }
 	);
 	if (late_given?.define) given.define = { ...given.define, ...late_given.define };
+	if (late_given?.resolve) given.resolve = { ...given.resolve, ...late_given.resolve };
 	p.configResolved.call(t, config);
 	const stage = (name: 'source' | 'post') => list.find((x) => x.name === `ogygia:${name}`) as Hooks;
-	return { p, given, resolved: config, stage };
+	return { p, given, late: late_given, resolved: config, stage };
 }
 
 async function begin(p: Hooks, ...legs: Leg[]): Promise<Hooks> {
@@ -225,11 +226,12 @@ describe('the config hook', () => {
 		expect((await setup('build')).given.optimizeDeps.include).toEqual([]);
 	});
 
-	it("what ogygia hands Vite, before Kit's config: one Kit, itself SSR-inlined and never pre-bundled, its files served, entry exports kept", async () => {
+	it("what ogygia hands Vite: one Kit (deduped once Kit's own config names the running copy), itself SSR-inlined and never pre-bundled, its files served, entry exports kept", async () => {
 		app();
-		const { p, given } = await setup('build');
+		const { p, given, late } = await setup('build');
 		expect(p.config.order).toBe('pre');
 		expect(given.resolve.dedupe).toEqual(['@sveltejs/kit']);
+		expect(late).not.toHaveProperty('ssr');
 		expect(given.ssr.noExternal).toEqual(['esm-env', ...OWN_PACKAGE_NAMES]);
 		expect(given.optimizeDeps.exclude).toEqual([...OWN_PACKAGE_NAMES]);
 		expect(given.server.fs.allow).toEqual([CORE_ROOT]);
