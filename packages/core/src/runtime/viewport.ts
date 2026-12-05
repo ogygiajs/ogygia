@@ -14,25 +14,31 @@ function decide(
 	el: Element,
 	depth: number,
 	read: (el: Element) => Seen | undefined,
-	left: { n: number }
+	left: { n: number },
+	shut = false
 ): boolean | undefined {
 	const s = read(el);
 	if (!s) return undefined;
 	if (s.w > 0 && s.h > 0) return s.crosses;
-	if (hidden(el)) return false;
+	// @why a hidden piece's elements are read and observed though they draw nothing, since a class outside the region can show them and only their own observer entries then say so; while hidden they count as unseen, past the walk too (test: test/browser/region-box.test.ts › a region on screen whose hidden piece is shown as display: contents by a class outside the region wakes (#2470 review 10))
+	const off = shut || hidden(el);
 	const ins = pieces(el, left.n);
 	// @why the walk reads a bounded part of a region, and what lies past it may draw anywhere (fixed, or overflowing every box above it), so it counts as on screen: early, never late (test: test/browser/region-box.test.ts › a region holding a tall box five regions deep, overflowing a short box scrolled above the screen, is seen (#2470 review 8))
-	if (ins.length > left.n || (depth === 0 && ins.length > 0)) return true;
+	if (ins.length > left.n) {
+		left.n = 0;
+		return !off;
+	}
+	if (depth === 0 && ins.length > 0) return !off;
 	left.n -= ins.length;
 	let pending = false;
 	for (const c of ins) {
-		const on = decide(c, depth - 1, read, left);
+		const on = decide(c, depth - 1, read, left, off);
 		if (on) return true;
 		if (on === undefined) pending = true;
 	}
 	if (pending) return undefined;
 	// @why IntersectionObserver sends no new entry when a crossing element with no size grows (an image before it loads), so a crossing piece counts even at zero size: early, never late (test: test/browser/region-box.test.ts › a region on screen whose only piece is an empty element CSS sizes later wakes, by the time it grows (#2470 review 9))
-	return s.crosses;
+	return !off && s.crosses;
 }
 
 function holds_text(el: Element, depth: number, read: (el: Element) => Seen | undefined): boolean {
@@ -189,7 +195,7 @@ class Tracker {
 		left: { n: number } = { n: 0 }
 	): void {
 		const s = this.seen.get(target);
-		const deeper = keep && depth > 0 && s !== undefined && !(s.w > 0 && s.h > 0) && !hidden(target);
+		const deeper = keep && depth > 0 && s !== undefined && !(s.w > 0 && s.h > 0);
 		if (deeper) this.#hear_swaps(target, watched);
 		else this.#stop_swaps(target, watched);
 		let by = this.followed.get(target);
