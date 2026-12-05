@@ -2895,9 +2895,9 @@
 		},
 		{
 			"site": "packages/core/src/server/props-wire.ts > stringify_props > throw:0",
-			"reason": "a callback refused on the wire is said again naming the island; proved by hand: the rethrow removed wraps it as prop_not_serializable and turns the test red",
+			"reason": "a callback refused on the wire is said again naming the island and the prop; proved by hand: the rethrow removed wraps it as prop_not_serializable and turns the test red",
 			"test": "packages/core/test/plain-function-prop.test.ts",
-			"name": "a refusal on the wire, inside a Map the props walk does not enter, names the island"
+			"name": "a refusal on the wire, inside a Map the props walk does not enter, names the island and the prop"
 		},
 		{
 			"site": "packages/core/src/server/props-wire.ts > stringify_props > throw:1",
@@ -6858,6 +6858,24 @@
 			"reason": "a rendered host the browser may build apart from its markup gets no plan, said as rewrite_host_unplanned, and goes out as the render wrote it",
 			"test": "packages/rewrite/test/rewrite.test.ts",
 			"name": "a host the page owns that loses its plan where the walk is unsure says rewrite_host_unplanned (review 12 MEDIUM)"
+		},
+		{
+			"site": "packages/core/src/context-bridge.ts > serialize_context > catch:0",
+			"reason": "a <Provide> value the wire refuses as a callback is said again naming its context key; proved by hand: the catch removed leaves the unnamed refusal and turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a callback in a <Provide>’s values is refused, naming its context key (#2385)"
+		},
+		{
+			"site": "packages/core/src/context-bridge.ts > serialize_context > throw:0",
+			"reason": "the refusal is thrown again naming the context key; proved by hand: throwing e unchanged turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a callback in a <Provide>’s values is refused, naming its context key (#2385)"
+		},
+		{
+			"site": "packages/core/src/region-snippet.ts > refused_key > catch:0",
+			"reason": "the probe of each key catches the refusal to find the key that holds the callback; proved by hand: returning undefined there turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a callback in a <Provide>’s values is refused, naming its context key (#2385)"
 		}
 	],
 	"impossible": [

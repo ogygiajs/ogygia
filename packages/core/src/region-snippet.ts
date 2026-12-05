@@ -394,6 +394,23 @@ export function callback_refused(
 	});
 }
 
+/** The key of `values` whose value `probe` refuses as a callback, when `e` is that refusal. */
+export function refused_key(
+	e: unknown,
+	values: unknown,
+	probe: (value: unknown) => unknown
+): string | undefined {
+	if ((e as { code?: unknown }).code !== 'function_prop_cannot_cross') return undefined;
+	if (!values || typeof values !== 'object') return undefined;
+	for (const k of Object.keys(values))
+		try {
+			probe((values as Record<string, unknown>)[k]);
+		} catch (inner) {
+			if ((inner as { code?: unknown }).code === 'function_prop_cannot_cross') return k;
+		}
+	return undefined;
+}
+
 /**
  * Prepare an island's props for crossing: freeze each BARE snippet prop to a single-rooted static
  * region snippet, so the SAME value renders the island body AND serializes — the body HTML and the
