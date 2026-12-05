@@ -733,9 +733,9 @@ export const WARNINGS = {
 					follows): the region is left as the failed hydrate left it
 				`,
 				unpaired: prose`
-					${a.entry} failed to hydrate, and its server HTML is back, but a script added or
-					removed elements, so these could not be matched to the server copy and what they held
-					is lost: ${a.lost ?? ''}
+					${a.entry} failed to hydrate, and its server HTML is back, but a script added, moved,
+					removed or rewrote elements, so these could not be matched to the server copy for sure
+					and what they held is lost: ${a.lost ?? ''}
 				`,
 				'no-copy': prose`
 					${a.entry} failed to hydrate, and ogygia kept no copy of its server HTML to put back

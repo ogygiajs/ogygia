@@ -138,7 +138,7 @@
 		},
 		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > holds_state",
-			"reason": "only after a hydrate failed, per live element that could not be paired: a few property reads, constant work"
+			"reason": "only after a hydrate failed, per live element that could not be paired: a few property reads (a non-empty value, a tick, a selected option, an open details or dialog), and a pass over its shadow root's elements when it has one"
 		},
 		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > named",
@@ -179,6 +179,10 @@
 		{
 			"id": "packages/core/src/runtime/drift-watch.ts > as_key",
 			"reason": "per attribute record of a sleeping region (an id, name, type or value change): two compares, constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > value_of",
+			"reason": "per input or option of a region a hydrate keeps a copy of, and per copy element after a failure: one instanceof and one attribute or value read, constant work"
 		},
 		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > focus_in",

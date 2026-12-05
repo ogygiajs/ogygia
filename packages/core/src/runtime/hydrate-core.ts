@@ -396,14 +396,13 @@ type Before = {
 	modal: Element[];
 	values: Map<Element, string | null>;
 	ranged: Set<Element>;
-	added: Set<Element> | null;
+	added: Map<Element, boolean> | null;
 };
 
 function before_of(region: HTMLElement): Before {
 	const els = region.querySelectorAll('*');
 	const values = new Map<Element, string | null>();
-	for (const el of region.querySelectorAll('input,option'))
-		values.set(el, el.getAttribute('value'));
+	for (const el of region.querySelectorAll('input,option')) values.set(el, value_of(el));
 	const modal_known = typeof CSS !== 'undefined' && CSS.supports?.('selector(:modal)');
 	const modal = modal_known ? Array.from(region.querySelectorAll('dialog:modal')) : [];
 	const moved = boot_link()
@@ -449,13 +448,18 @@ function key_of(el: Element, value: string | null | undefined, is_whole: boolean
 	return [tag, el.id, el.getAttribute('name'), type, value ?? null, is_whole].join('\u0000');
 }
 
+function value_of(el: Element): string | null {
+	if (el instanceof HTMLOptionElement) return el.value;
+	return el.localName === 'input' ? el.getAttribute('value') : null;
+}
+
 type Keyed = { els: Element[]; keys: string[]; apart: Element[] };
 
 function walked(
 	list: Iterable<Element>,
 	is_whole: (el: Element) => boolean,
 	value: (el: Element) => string | null | undefined,
-	added: Set<Element> | null = null
+	added: Map<Element, boolean> | null = null
 ): Keyed {
 	const els: Element[] = [];
 	const keys: string[] = [];
@@ -469,8 +473,9 @@ function walked(
 		}
 		away = null;
 		if (inside?.contains(el)) continue;
-		if (added?.has(el)) {
-			away = el;
+		const set_apart = added?.get(el);
+		if (set_apart !== undefined) {
+			if (set_apart) away = el;
 			apart.push(el);
 			continue;
 		}
@@ -506,12 +511,11 @@ function pair(live: Keyed, copy: Keyed, sure: boolean): Map<Element, Element> {
 function holds_state(el: Element): boolean {
 	if (el instanceof HTMLInputElement) {
 		if (el.type === 'file') return (el.files?.length ?? 0) > 0;
-		if (el.type === 'checkbox' || el.type === 'radio')
-			return el.checked !== el.defaultChecked || el.indeterminate;
-		return el.value !== el.defaultValue;
+		if (el.type === 'checkbox' || el.type === 'radio') return el.checked || el.indeterminate;
+		return el.value !== '';
 	}
-	if (el instanceof HTMLTextAreaElement) return el.value !== el.defaultValue;
-	if (el instanceof HTMLOptionElement) return el.selected !== el.defaultSelected;
+	if (el instanceof HTMLTextAreaElement) return el.value !== '';
+	if (el instanceof HTMLOptionElement) return el.selected;
 	if (el instanceof HTMLDetailsElement || el instanceof HTMLDialogElement) return el.open;
 	return shadow_holds_state(el);
 }
@@ -533,9 +537,7 @@ function put_back(region: HTMLElement, ssr_html: string, before: Before): string
 	const fresh = region.ownerDocument.adoptNode(parse_own_html(ssr_html));
 	const live_whole = (el: Element) => before.ranged.has(el) || whole(el);
 	const live = walked(before.els, live_whole, (el) => before.values.get(el), before.added);
-	const copy = walked(fresh.querySelectorAll('*'), whole, (el) =>
-		el.localName === 'input' || el.localName === 'option' ? el.getAttribute('value') : null
-	);
+	const copy = walked(fresh.querySelectorAll('*'), whole, value_of);
 	const twin = pair(live, copy, before.added !== null);
 	const lost = new Set<string>();
 	for (const el of live.els) {

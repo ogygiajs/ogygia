@@ -11,12 +11,15 @@ const WATCHED: MutationObserverInit = {
 	attributeOldValue: true
 };
 
+const FIELDS: ReadonlySet<string> = new Set(['input', 'select', 'textarea', 'button', 'option']);
+
 const as_key = (name: string, v: string | null): string | null =>
 	name === 'type' && (!v || v.toLowerCase() === 'password') ? 'text' : v;
 
 class SleepWatch {
 	readonly changed = new WeakSet<Element>();
 	readonly added = new WeakSet<Element>();
+	readonly renamed = new WeakSet<Element>();
 	saw_added = false;
 	readonly #asleep = new Map<Element, number>();
 	#woken = 0;
@@ -49,9 +52,15 @@ class SleepWatch {
 			}
 			if (top === null || !held) continue;
 			if (r.type === 'attributes') {
+				const el = r.target as Element;
 				const name = r.attributeName!;
-				const now = (r.target as Element).getAttribute(name);
-				if (as_key(name, r.oldValue) !== as_key(name, now)) this.#add(r.target as Element);
+				if (
+					FIELDS.has(el.localName) &&
+					as_key(name, r.oldValue) !== as_key(name, el.getAttribute(name))
+				) {
+					this.renamed.add(el);
+					this.saw_added = true;
+				}
 				continue;
 			}
 			for (const n of r.addedNodes) if (n.nodeType === 1) this.#add(n as Element);
@@ -114,14 +123,17 @@ export function region_changed(region: Element): boolean {
 	return watcher.changed.has(region);
 }
 
-/** The elements of `els` a script added to `region`, moved in it, or gave another id, name, type or
- *  value, since it kept its copy (each added one the root of what it added), read before the
- *  hydrate; null when nothing watches the region, so none of that can be known. */
-export function added_in(region: Element, els: Iterable<Element>): Set<Element> | null {
+/** The elements of `els` a script added to `region` or moved in it (true: with all inside them), or
+ *  whose form control or option it gave another id, name, type or value (false: that element
+ *  alone), since the region kept its copy, read before the hydrate; null when nothing watches the
+ *  region, so none of that can be known. */
+export function added_in(region: Element, els: Iterable<Element>): Map<Element, boolean> | null {
 	if (!supported || !watcher.watching(region)) return null;
 	watcher.take();
-	const added = new Set<Element>();
+	const added = new Map<Element, boolean>();
 	if (!watcher.saw_added) return added;
-	for (const el of els) if (watcher.added.has(el)) added.add(el);
+	for (const el of els)
+		if (watcher.added.has(el)) added.set(el, true);
+		else if (watcher.renamed.has(el)) added.set(el, false);
 	return added;
 }
