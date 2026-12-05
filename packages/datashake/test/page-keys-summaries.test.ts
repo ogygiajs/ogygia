@@ -342,6 +342,68 @@ describe('a helper behind `export *` fan-outs', () => {
 		}
 	);
 
+	it.each([
+		['declared', "export const h = make();\nexport * from './b';"],
+		[
+			'declared, then exported by name',
+			dedent`
+				const h = make();
+				export { h };
+				export * from './b';
+			`
+		]
+	])(
+		'a name the module exports itself hides the same name behind its `export *`: %s',
+		async (_, s0) => {
+			const { program } = await follow({
+				'/r/s0.ts': s0,
+				'/r/b.ts': 'export function h(p) { return p.data.b; }'
+			});
+			expect(program.page_keys.get('/app/A.ts')).toBe('all');
+		}
+	);
+
+	it('an `export * as` namespace is not searched like a plain `export *`', async () => {
+		const { program } = await follow({
+			'/r/s0.ts': "export * as u from './b';\nexport * from './c';",
+			'/r/b.ts': 'export function h(p) { return p.data.b; }',
+			'/r/c.ts': 'export const h = make();'
+		});
+		expect(program.page_keys.get('/app/A.ts')).toBe('all');
+	});
+
+	it('a name two `export *` branches both export is ambiguous, so it reads all of page.data', async () => {
+		const { program } = await follow({
+			'/r/s0.ts': "export * from './b';\nexport * from './c';",
+			'/r/b.ts': 'export function h(p) { return p.data.b; }',
+			'/r/c.ts': 'export function h(p) { return p.data.c; }'
+		});
+		expect(program.page_keys.get('/app/A.ts')).toBe('all');
+		expect(program.page_key_reasons.get('/app/A.ts')?.why).toContain('more than one');
+	});
+
+	it('a component re-exported as `default` is a component, not a helper the module lacks', async () => {
+		const program = {
+			page_keys: new Map<string, PageKeys>([['/app/A.ts', new Set()]]),
+			page_key_reasons: new Map<string, AllReason>(),
+			page_pending: new Map<string, PendingCall[]>([
+				['/app/A.ts', [{ specifier: '/r/s0', imported: 'Card', arg: 0, line: 2 }]]
+			]),
+			page_route: new Set<string>()
+		};
+		const files: Record<string, string> = {
+			'/r/s0.ts': "export { default as Card } from './Card.svelte';",
+			'/r/Card.svelte': '<script>let { p } = $props();</script>{p.data.b}'
+		};
+		await follow_pending_page_calls(
+			program,
+			async (spec) => ({ id: spec.startsWith('./') ? `/r/${spec.slice(2)}` : `${spec}.ts` }),
+			(f) => files[f] ?? null
+		);
+		expect(program.page_keys.get('/app/A.ts')).toBe('all');
+		expect(program.page_key_reasons.get('/app/A.ts')?.why).not.toContain('is not exported');
+	});
+
 	it('ten modules that each `export *` all ten resolve each module at most once per hop count', async () => {
 		const files: Record<string, string> = { '/r/x.ts': 'export const k = 1;' };
 		for (let i = 0; i < 10; i++)
