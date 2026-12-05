@@ -25,6 +25,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Loop, Task } from './loop.ts';
 import type { Rng } from './rng.ts';
+import { stream } from '../../../packages/core/src/policies.ts';
 
 export type FaultClass =
 	| 'delay'
@@ -40,6 +41,11 @@ export type FaultClass =
 /** The rest of the web, where a `redirect` fault sends a request (world.ts answers it). */
 export const ELSEWHERE = 'https://elsewhere.test';
 
+/** How long a hole stream may be quiet and still count as work in flight: core's own limit
+ *  (`stream.deadline`), and 5 s for its timer and the wire. Past it, rest does not wait on the
+ *  stream: a page still waiting on it is stuck. */
+export const STREAM_QUIET_MS = stream.deadline + 5_000;
+
 export interface NetworkOptions {
 	loop: Loop;
 	rng: Rng;
@@ -53,6 +59,9 @@ export interface NetworkOptions {
 	/** The requests a `down` fault may answer 500 or 503 at the edge: a host with a replica (default:
 	 *  none). */
 	downable?: (url: URL) => boolean;
+	/** The requests whose body core gives up on once it is quiet for `stream.deadline` (default:
+	 *  ogygia's region endpoint, its hole batches): rest waits on one only that long. */
+	deadlined?: (url: URL) => boolean;
 }
 
 export type Handler = (request: Request) => Promise<Response>;
@@ -282,7 +291,10 @@ export class Network {
 		this.#rates = { ...RATES, ...options.rates };
 		this.#redirectable = options.redirectable ?? ((url) => url.pathname.startsWith('/__ogygia__'));
 		this.#downable = options.downable ?? (() => false);
+		this.#deadlined = options.deadlined ?? ((url) => url.pathname.startsWith('/__ogygia__'));
 	}
+
+	readonly #deadlined: (url: URL) => boolean;
 
 	readonly #redirectable: (url: URL) => boolean;
 	readonly #downable: (url: URL) => boolean;
@@ -363,12 +375,38 @@ export class Network {
 	readonly #live = new WeakSet<Task>();
 
 	/** Whether work is on the wire: a request not answered yet, a piece of a body on its way, or a
-	 *  body the server is still writing, none of them a live answer's (test/rest.node.test.ts). */
+	 *  body the server is still writing, none of them a live answer's, and none a hole stream quiet
+	 *  past the time core gives one (test/rest.node.test.ts, test/core.test.ts). */
 	busy(): boolean {
 		if (this.unanswered() > 0) return true;
-		for (const e of this.#on_wire.keys()) if (!this.#live_bodies.has(e)) return true;
+		for (const e of this.#on_wire.keys()) if (this.#writing(e)) return true;
 		return this.#loop.queued().some((t) => t.realm === 'net' && !this.#live.has(t));
 	}
+
+	/** When the next hole stream still being written has been quiet past the time core gives one
+	 *  (`STREAM_QUIET_MS`): rest steps to it rather than past it (Infinity: none). */
+	quiet_until(): number {
+		let at = Infinity;
+		for (const e of this.#on_wire.keys()) {
+			const heard = this.#heard.get(e);
+			if (heard !== undefined && !this.#live_bodies.has(e) && this.#deadlined(new URL(e.url)))
+				at = Math.min(at, heard + STREAM_QUIET_MS);
+		}
+		return at > this.#loop.now ? at : Infinity;
+	}
+
+	#writing(e: Exchange): boolean {
+		if (this.#live_bodies.has(e)) return false;
+		const heard = this.#heard.get(e);
+		return (
+			heard === undefined ||
+			!this.#deadlined(new URL(e.url)) ||
+			this.#loop.now - heard <= STREAM_QUIET_MS
+		);
+	}
+
+	/** When each body on the wire last had a piece reach its document (virtual ms). */
+	readonly #heard = new WeakMap<Exchange, number>();
 
 	/** Exchanges whose body is a live answer's (it never ends: not work in flight). */
 	readonly #live_bodies = new WeakSet<Exchange>();
@@ -379,7 +417,7 @@ export class Network {
 		const its = (e: Exchange) => e.from === realm || e.for === realm;
 		this.unanswered();
 		for (const e of this.#open) if (its(e)) return true;
-		for (const e of this.#on_wire.keys()) if (its(e) && !this.#live_bodies.has(e)) return true;
+		for (const e of this.#on_wire.keys()) if (its(e) && this.#writing(e)) return true;
 		return false;
 	}
 
@@ -757,6 +795,7 @@ export class Network {
 			if (kept !== null) for (const h of kept.by) h.parts.delete(kept);
 		};
 		const opened = loop.now;
+		this.#heard.set(ex, opened);
 		let last = loop.now;
 		let piece = 0;
 		const send = (label: string, deliver: () => void, now = false): void => {
@@ -771,6 +810,7 @@ export class Network {
 			last = at;
 			const task = loop.add('net', `${label} ${ex.id}.${piece++}`, at - loop.now, () => {
 				if (ended) return;
+				this.#heard.set(ex, loop.now);
 				try {
 					deliver();
 				} catch {
