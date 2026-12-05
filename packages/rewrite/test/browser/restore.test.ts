@@ -1325,3 +1325,44 @@ test.each([
 		expect(document.querySelector('demo-card')!.innerHTML).toBe(serialized(inner));
 	}
 );
+
+const plans_all = (h: string): string =>
+	h.replace(/ og-h="(\d+)"/g, ' og-h="$1" og-shadow="demo-card.shadow"');
+
+test('a page’s own comment that reads like a mark, in a restored host inside another, is unescaped once (#2484)', async () => {
+	const s = await transformMarkup(
+		doc(island('<demo-card class="own"><p>a</p><x-in><!--og-e 0 x--></x-in></demo-card>')),
+		plans_all,
+		{ kind: 'document' }
+	);
+	expect(s.planned).toBe(2);
+	document.head.insertAdjacentHTML('beforeend', SHEET);
+	document.body.innerHTML = s.html.slice(
+		s.html.indexOf('<body>') + 6,
+		s.html.lastIndexOf('</body>')
+	);
+	restore(document);
+	expect(document.querySelector('x-in')!.innerHTML).toBe('<!--og-e 0 x-->');
+});
+
+test('a page’s own comment that reads like a mark, in a restored host a render copies into another’s shadow tree, is unescaped once (#2484)', async () => {
+	const s = await transformMarkup(
+		doc(island('<demo-card class="own"><p>a</p><x-in><!--og-e 0 x--></x-in></demo-card>')),
+		(h) =>
+			plans_all(h).replace(
+				/(<demo-card[^>]*)>([\s\S]*?)<\/demo-card>/,
+				(_, open: string, inner: string) =>
+					`${open}><b>server</b>${inner.match(/<x-in[\s\S]*<\/x-in>/)![0].replace(/ og-c="[^"]*"/, '')}<slot>${inner}</slot></demo-card>`
+			),
+		{ kind: 'document' }
+	);
+	document.head.insertAdjacentHTML('beforeend', SHEET);
+	document.body.innerHTML = s.html.slice(
+		s.html.indexOf('<body>') + 6,
+		s.html.lastIndexOf('</body>')
+	);
+	restore(document);
+	const copy = document.querySelector('demo-card')!.shadowRoot!.querySelector('x-in')!;
+	expect(copy.innerHTML).toBe('<!--og-e 0 x-->');
+	expect(document.querySelector('x-in')!.innerHTML).toBe('<!--og-e 0 x-->');
+});
