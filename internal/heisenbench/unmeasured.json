@@ -4941,16 +4941,12 @@
 			"reason": "browser only: four comparisons"
 		},
 		{
-			"id": "packages/core/src/runtime/region-reach.ts > kids",
-			"reason": "browser only: one shadow root or slot check, then a child list read"
-		},
-		{
 			"id": "packages/core/src/runtime/region-reach.ts > opaque",
-			"reason": "browser only, per box-less piece a walk reads: a tag name check, then two computed style reads (::before and ::after)"
+			"reason": "browser only, per box-less piece a walk reads: a shadow root and tag name check, then two computed style reads (::before and ::after)"
 		},
 		{
 			"id": "packages/core/src/runtime/viewport.ts > text_box",
-			"reason": "browser only, per settle of a box-less watched region that decide found off screen: every top-level kid of the region in the flattened tree, uncapped, then three levels of box-less, unhidden elements (one computed style each), with a Range read per text node"
+			"reason": "browser only, per settle of a box-less watched region that decide found off screen: every top-level child node of the region, uncapped, then three levels of box-less, unhidden elements (one computed style each), with a Range read per text node"
 		},
 		{
 			"id": "packages/core/src/runtime/router-nav.ts > place_of",

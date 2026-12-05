@@ -6,7 +6,7 @@ import { REACH, type Box } from './region-reach.ts';
 type Heard = (on: boolean) => void;
 type Seen = { crosses: boolean; w: number; h: number };
 
-const { depth: DEPTH, budget: BUDGET, kids, pieces, hidden, opaque, union } = REACH;
+const { depth: DEPTH, budget: BUDGET, pieces, hidden, opaque, union } = REACH;
 const NONE: readonly Element[] = [];
 const SWAPS: MutationObserverInit = { childList: true, characterData: true, subtree: true };
 
@@ -23,10 +23,11 @@ function decide(
 	if (s.w > 0 && s.h > 0) return s.crosses;
 	// @why a hidden piece's elements are read and observed though they draw nothing, since a class outside the region can show them and only their own observer entries then say so; while hidden they count as unseen, but what the walk can't reach has no such entry, so it counts as on screen, hidden or not (test: test/browser/region-box.test.ts › a region on screen whose hidden piece is shown as display: contents by a class outside the region wakes (#2470 review 10))
 	const off = shut || hidden(el);
-	// @why generated content and a closed shadow root draw what no walk can read, and hidden text never sends an observer entry when it shows, so either counts as on screen: early, never late (test: test/browser/region-box.test.ts › a region on screen that draws only its own generated content is seen (#2470 review 14))
+	// @why a shadow tree changes with no record an observer gets (an upgrade, a shadow root attached later, a slot assigned, a closed root), and generated content is not in the DOM, so a box-less shadow host, custom element, slot or element whose generated content draws counts as on screen; hidden text sends no observer entry when it shows, so it counts too: early, never late (test: test/browser/region-box.test.ts › a region below the screen holding a web component defined after the watch starts, whose shadow root holds a box, wakes by the time it is scrolled to (#2470 review 15))
 	if (opaque(el)) return true;
 	if (off)
-		for (const n of kids(el)) if (n.nodeType === 3 && /\S/.test((n as Text).data)) return true;
+		for (let n = el.firstChild; n; n = n.nextSibling)
+			if (n.nodeType === 3 && /\S/.test((n as Text).data)) return true;
 	const ins = pieces(el, left.n);
 	// @why the walk reads a bounded part of a region, and what lies past it may draw anywhere (fixed, or overflowing every box above it), so it counts as on screen: early, never late (test: test/browser/region-box.test.ts › a region holding a tall box five regions deep, overflowing a short box scrolled above the screen, is seen (#2470 review 8))
 	if (ins.length > left.n) {
@@ -48,7 +49,7 @@ function decide(
 
 function text_box(el: Element, depth: number, read: (el: Element) => Seen | undefined): Box | null {
 	let box: Box | null = null;
-	for (const n of kids(el)) {
+	for (let n = el.firstChild; n; n = n.nextSibling) {
 		let b: Box | null = null;
 		if (n.nodeType === 3) {
 			if (/\S/.test((n as Text).data)) {
@@ -133,7 +134,7 @@ class Tracker {
 	#swapped(records: MutationRecord[]): void {
 		const touched = new Set<Element>();
 		for (const r of records)
-			for (let n: Node | null = r.target; n; n = n.parentNode ?? (n as ShadowRoot).host) {
+			for (let n: Node | null = r.target; n; n = n.parentNode) {
 				const part = this.part_of.get(n as Element);
 				if (!part) continue;
 				for (const watched of part) touched.add(watched);
@@ -223,7 +224,6 @@ class Tracker {
 			(this.#swaps ??= this.owner.watch(
 				new MutationObserver((records) => this.#swapped(records))
 			)).observe(target, SWAPS);
-			if (target.shadowRoot) this.#swaps.observe(target.shadowRoot, SWAPS);
 		}
 		by.add(watched);
 	}
@@ -236,10 +236,7 @@ class Tracker {
 		const swaps = this.#swaps!;
 		const pending = swaps.takeRecords();
 		swaps.disconnect();
-		for (const t of this.#swap_targets.keys()) {
-			swaps.observe(t, SWAPS);
-			if (t.shadowRoot) swaps.observe(t.shadowRoot, SWAPS);
-		}
+		for (const t of this.#swap_targets.keys()) swaps.observe(t, SWAPS);
 		if (pending.length) tasks.micro(() => this.#swapped(pending));
 	}
 

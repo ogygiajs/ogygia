@@ -2,4 +2,4 @@
 '@ogygia/core': minor
 ---
 
-A box-less `<ogygia-region>` holding a box-less web component is now read through its open shadow root and slots for `wake="visible"`, and generated content or a closed shadow root counts as on screen.
+For `wake="visible"`, a box-less `<ogygia-region>` that holds a box-less web component, shadow host, slot, or element with drawing generated content now counts as on screen; wrap the component in a box for exact laziness.

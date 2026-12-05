@@ -674,3 +674,31 @@ it('a region below the screen holding a shadow host whose slotted box moves into
 
 it('a region below the screen holding a box-less element with empty generated content stays asleep until it is scrolled to (#2470 review 15)', () =>
 	wakes_by_scroll(`<span class="e" style="display: contents"></span>${CARD}`, { asleep: true }));
+
+it('a region holding a plain box-less span that gets a shadow root after the watch starts is not told: it stays asleep even once scrolled to, as the docs say (#2470 review 15)', async () => {
+	root = document.createElement('div');
+	document.body.prepend(root);
+	root.innerHTML = `${SHOWN}${below(R('<span class="d"></span>'))}`;
+	const el = root.querySelector('ogygia-region')!;
+	let fired = 0;
+	let unseen = 0;
+	once_on_screen(
+		el,
+		'0px',
+		() => fired++,
+		() => unseen++
+	);
+	await expect.poll(() => unseen, { timeout: 2_000 }).toBe(1);
+	root.querySelector('.d')!.attachShadow({ mode: 'open' }).innerHTML = `${HOST}${CARD}`;
+	await frame();
+	scrollTo(0, innerHeight * 2);
+	try {
+		await frame();
+		await frame();
+		await frame();
+		expect(fired, 'no record says the span got a shadow root').toBe(0);
+		expect(on_screen(el)).toBe(false);
+	} finally {
+		scrollTo(0, 0);
+	}
+});

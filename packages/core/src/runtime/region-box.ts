@@ -3,8 +3,8 @@ import type { Box, Reach } from './region-reach.ts';
 export type { Box };
 
 /** Where `el` draws, in viewport pixels: its own box, or, when it has none of its own (a region,
- *  which the server writes `display: contents`), the box around what its kids draw in the
- *  flattened tree (shadow roots and slots), text included, read as far as `reach` goes. When
+ *  which the server writes `display: contents`), the box around what its children draw, text
+ *  included, read as far as `reach` goes. When
  *  something lies past that reach, or draws what a walk can't read, the box says so (`past`), and
  *  it counts as on screen. Null when nothing in it draws. The one reader of where a region lies:
  *  the scroll hold, devtools and the profiler place regions by it. With `flow`, what is out of the
@@ -30,7 +30,7 @@ export function drawn_box(
 	let range: Range | null = null;
 	let i = 0;
 	if (!past)
-		for (const c of reach.kids(el)) {
+		for (let c = el.firstChild; c; c = c.nextSibling) {
 			let b: Box | null = null;
 			if (c.nodeType === 1) {
 				if (c === ins[i]) {

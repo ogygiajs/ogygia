@@ -14,17 +14,14 @@ export type Reach = {
 	depth: number;
 	/** Elements one walk of a region reads in all, at every level. */
 	budget: number;
-	/** What `el` draws through, in the flattened tree: an open shadow root's children in place of
-	 *  its own, a slot's assigned nodes (or its fallback), else its children. */
-	kids: (el: Element) => Iterable<Node>;
-	/** The element kids of `el` a walk reads, in order, up to one past `max` (one past says the walk
-	 *  ran out of budget). Elements that never draw are not counted. */
+	/** The element children of `el` a walk reads, in order, up to one past `max` (one past says the
+	 *  walk ran out of budget). Elements that never draw are not counted. */
 	pieces: (el: Element, max: number) => Element[];
 	/** Is `el`, which has no box, hidden (`display: none`)? Then it and all in it draw nothing. */
 	hidden: (el: Element) => boolean;
-	/** Does `el`, which has no box, draw what a walk can't read: generated content (`::before` or
-	 *  `::after`), or a closed shadow root (a defined custom element with no light content)? Then it
-	 *  counts as on screen. */
+	/** Does `el`, which has no box, draw what a walk of plain light DOM can't read: a shadow host, a
+	 *  custom element (it may have a shadow root no one can see, or get one later), a slot, or
+	 *  generated content (`::before` or `::after`) that draws? Then it counts as on screen. */
 	opaque: (el: Element) => boolean;
 	/** The box around two boxes; past when either is. */
 	union: (a: Box | null, b: Box) => Box;
@@ -45,21 +42,10 @@ const union = (a: Box | null, b: Box): Box =>
 			}
 		: b;
 
-function kids(el: Element): Iterable<Node> {
-	if (el.shadowRoot) return el.shadowRoot.childNodes;
-	if (el instanceof HTMLSlotElement) {
-		const given = el.assignedNodes();
-		if (given.length) return given;
-	}
-	return el.childNodes;
-}
-
 function pieces(el: Element, max: number): Element[] {
 	const out: Element[] = [];
-	for (const c of kids(el)) {
-		if (out.length > max) break;
-		if (c.nodeType === 1 && !SILENT.test((c as Element).tagName)) out.push(c as Element);
-	}
+	for (let c = el.firstElementChild; c && out.length <= max; c = c.nextElementSibling)
+		if (!SILENT.test(c.tagName)) out.push(c);
 	return out;
 }
 
@@ -69,16 +55,10 @@ function hidden(el: Element): boolean {
 
 function opaque(el: Element): boolean {
 	const name = el.localName;
-	if (
-		name.includes('-') &&
-		!name.startsWith('ogygia-') &&
-		!el.shadowRoot &&
-		!el.firstChild &&
-		customElements.get(name)
-	)
+	if (el.shadowRoot || name === 'slot' || (name.includes('-') && !name.startsWith('ogygia-')))
 		return true;
 	for (const at of ['::before', '::after'])
-		if (!/^(none|normal)$/.test(getComputedStyle(el, at).content)) return true;
+		if (!/^(none|normal|""|'')$/.test(getComputedStyle(el, at).content)) return true;
 	return false;
 }
 
@@ -87,7 +67,6 @@ function opaque(el: Element): boolean {
 export const REACH: Reach = {
 	depth: DEPTH,
 	budget: BUDGET,
-	kids,
 	pieces,
 	hidden,
 	opaque,
