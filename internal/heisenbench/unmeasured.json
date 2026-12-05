@@ -158,7 +158,7 @@
 		},
 		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > before_of",
-			"reason": "on a hydrate that keeps a server copy: the region's element list, each element's key (tag, id, name, type, value attribute), its modal dialogs (one selector), the scrolled elements the page saw under it (the page Scrolled list, usually none, no layout read otherwise), the raw HTML ranges' top elements, focus_in, and what a script added (added_in, a pass only when the region changed); read before the hydrate because a failed hydrate rewrites values and a recovery removes the server nodes; proven in packages/core/test/browser/hydrate-said.test.ts (#2437 review 11); counted by packages/core/bench/hydrate.bench.ts \u203a before_of"
+			"reason": "on a hydrate that keeps a server copy: the region's element list, each element's key (tag, id, name, type, value attribute), its modal dialogs (one selector), the scrolled elements the page saw under it (the page Scrolled list, usually none, no layout read otherwise), the raw HTML ranges' top elements, focus_in, and what a script added (added_in, a pass only when the region changed); read before the hydrate because a failed hydrate rewrites values and a recovery removes the server nodes; proven in packages/core/test/browser/hydrate-said.test.ts (#2437 review 11); counted by packages/core/bench/hydrate.bench.ts › before_of"
 		},
 		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > editable",
@@ -314,11 +314,11 @@
 		},
 		{
 			"id": "packages/compiler/src/kit.ts > same_folder",
-			"reason": "config time, once per Vite config resolve: two real_folder calls and a compare, constant work; proven in packages/compiler/test/kit-running.test.ts \u203a one Kit copy named in Kit's forward-slash spelling and in Node's backslash one on Windows is one folder, not two copies (#2439 review)"
+			"reason": "config time, once per Vite config resolve: two real_folder calls and a compare, constant work; proven in packages/compiler/test/kit-running.test.ts › one Kit copy named in Kit's forward-slash spelling and in Node's backslash one on Windows is one folder, not two copies (#2439 review)"
 		},
 		{
 			"id": "packages/compiler/src/kit.ts > real_folder",
-			"reason": "config time, twice per Vite config resolve: one path resolve and one realpath, constant work; proven in packages/compiler/test/kit-running.test.ts \u203a the root's own Kit named through a link to it is not another running copy (#2439 review)"
+			"reason": "config time, twice per Vite config resolve: one path resolve and one realpath, constant work; proven in packages/compiler/test/kit-running.test.ts › the root's own Kit named through a link to it is not another running copy (#2439 review)"
 		},
 		{
 			"id": "packages/compiler/src/kit.ts > running_kit",
@@ -4038,7 +4038,7 @@
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_roots > unwatch",
-			"reason": "off the restorer bench's path (no component writes into a replace root there, no morph, no record expires): a root leaves the page's one replace observer (a Map delete; a disconnect with the last), constant work; test/browser/handoff.test.ts runs it"
+			"reason": "off the restorer bench's path (no component writes into a replace root there, no morph, no record expires): a root leaves the page's one replace observer (a Map delete, counted as dead), constant work; test/browser/handoff.test.ts runs it"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_roots > watch > __og_replace > MutationObserver:0~ebf46e",
@@ -12431,6 +12431,26 @@
 		{
 			"id": "packages/core/src/router-css.ts > router_css_unkeyed",
 			"reason": "dev and rules builds only, once per check: reads the module-level key registry (hidden state by design: the registry is the page's one router CSS table); proven in packages/core/test/component-css-head-once.test.ts"
+		},
+		{
+			"id": "packages/core/src/region-snippet.ts > freeze_live_snippets",
+			"reason": "once per hole per render; JSON-exact props return at the first check"
+		},
+		{
+			"id": "packages/core/src/region-snippet.ts > freeze_live",
+			"reason": "called only for a function a hole's props hold"
+		},
+		{
+			"id": "packages/core/src/region-parts/hole-facts.svelte.ts > HoleFacts > derived:0~0ed3d5",
+			"reason": "once per hole: the props it hands on, read by the endpoint, wire and identity"
+		},
+		{
+			"id": "packages/core/src/portable-form.ts > to_portable",
+			"reason": "the one property read the walk did inline before; with_portable_forms's own measure counts it"
+		},
+		{
+			"id": "packages/core/src/portable-form.ts > map_functions",
+			"reason": "the walk with_portable_forms ran before, now shared with the hole freeze; its callers' measures count it"
 		}
 	]
 }
