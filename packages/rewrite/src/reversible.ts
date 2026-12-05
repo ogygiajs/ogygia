@@ -460,8 +460,21 @@ function plan_hosts(html: string, o: MarkOptions): Plans {
 	let doubts = 0;
 	let doubting = false;
 	const context = o.context ?? [];
-	const stack: { host: number; owned: boolean; name: string; under: number; done: boolean }[] =
-		context.map((name) => ({ host: -1, owned: o.owned, name, under: -1, done: false }));
+	const stack: {
+		host: number;
+		owned: boolean;
+		name: string;
+		under: number;
+		done: boolean;
+		hidden: boolean;
+	}[] = context.map((name) => ({
+		host: -1,
+		owned: o.owned,
+		name,
+		under: -1,
+		done: false,
+		hidden: false
+	}));
 	const lose = (frames: typeof stack, from: number, end: boolean, own: boolean): void => {
 		for (let j = from; j < frames.length; j++) {
 			const f = frames[j];
@@ -508,19 +521,25 @@ function plan_hosts(html: string, o: MarkOptions): Plans {
 				owned = region === 'island';
 				swapped = region === 'hole';
 			}
+			// @why a plain template's content is inert, so no restore reads it (test: restore.test.ts › a host inside a plain template’s content is never planned and keeps no marks, the host around the template is restored (#2529))
+			const hidden =
+				(parent?.hidden ?? false) ||
+				(name === 'template' &&
+					!foreign &&
+					!parse_attrs(html, tok.name_end).some((a) => a.name === 'shadowrootmode'));
 			let host = -1;
 			if (in_body && is_custom(name, foreign)) {
 				host = planned.length;
-				planned.push(o.all || owned);
+				planned.push(!hidden && (o.all || owned));
 				names.push(name);
 				if (doubting)
 					doubt(host, `the browser may build it apart from its markup: ${open.doubt_why}`);
 			}
 			// markup ogygia hydrates (Svelte-owned) or swaps (a hole) starts here: every host above it gets the plan
-			if ((owned || swapped) && !(parent ? parent.owned : o.owned))
+			if (!hidden && (owned || swapped) && !(parent ? parent.owned : o.owned))
 				for (const f of stack) if (f.host !== -1) planned[f.host] = true;
 			const under = parent && parent.host !== -1 && in_body ? parent.host : -1;
-			if (open.pushed) stack.push({ host, owned, name, under, done: false });
+			if (open.pushed) stack.push({ host, owned, name, under, done: false, hidden });
 		} else if (tok.t === 'end') {
 			const k = open.cut;
 			const own = k < stack.length && stack[k].name === tok.name;
