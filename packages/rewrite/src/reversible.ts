@@ -331,9 +331,8 @@ interface Frame {
 	introduced: boolean;
 	/** settle: a stand-in's real tag */
 	as?: string;
-	/** mark: inside a template's content, which no restore reads */
-	tpl?: boolean;
 	hidden?: boolean;
+	is_template?: boolean;
 	/** the region kind this element opened (an `<ogygia-region>`) */
 	region?: 'island' | 'lake' | 'hole';
 }
@@ -626,8 +625,7 @@ export function mark_with(
 		next: 0,
 		owned: o.owned,
 		under: -1,
-		introduced: false,
-		tpl: false
+		introduced: false
 	}));
 	let in_body = kind !== 'document';
 	let last_was_pre_start = false;
@@ -710,7 +708,7 @@ export function mark_with(
 					// the text marks: inside a planned host's children, the nearest planned host
 					under: host !== -1 && planned[host] ? host : under_now(),
 					introduced: false,
-					tpl: name === 'template' || (parent?.tpl ?? false)
+					is_template: name === 'template'
 				});
 			}
 			last_was_pre_start = name === 'pre' || name === 'listing';
@@ -759,7 +757,10 @@ export function mark_with(
 			if (tok.t === 'comment' && !tok.unclosed) {
 				const at = comment_text_at(html, tok.start);
 				if (html.startsWith('og-', at)) {
-					const k = top()?.tpl ? -1 : under_now();
+					let s = stack.length - 1;
+					while (s >= 0 && !(stack[s].is_template ?? false) && !(planned[stack[s].host] ?? false))
+						s--;
+					const k = s >= 0 && !(stack[s].is_template ?? false) ? stack[s].host : -1;
 					out.push(html.slice(pos, at), `og-e ${k === -1 ? '-' : k} `);
 					pos = at;
 				}
@@ -1072,13 +1073,9 @@ export function settle(
 				if (sp !== -1 && sp < tok.end) {
 					const k = html.slice(at + 5, sp);
 					const id = k === '-' ? -1 : host_id(k);
-					let read = plan.has(id) && !(stack[stack.length - 1]?.tpl ?? false);
-					if (read) {
-						let s = stack.length - 1;
-						while (s >= 0 && stack[s].host !== id) s--;
-						read = s >= 0;
-					}
-					if (!read) {
+					let s = stack.length - 1;
+					while (s >= 0 && stack[s].host !== id && !(stack[s].is_template ?? false)) s--;
+					if (s === -1 || stack[s].host !== id || !plan.has(id)) {
 						out.push(html.slice(pos, at));
 						pos = sp + 1;
 					}
@@ -1228,7 +1225,7 @@ export function settle(
 					under: -1,
 					introduced,
 					hidden,
-					tpl: name === 'template' || (parent?.tpl ?? false)
+					is_template: name === 'template'
 				});
 			continue;
 		}
