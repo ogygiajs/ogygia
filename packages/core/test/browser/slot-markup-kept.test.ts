@@ -170,3 +170,19 @@ test('a slot a navigation keeps holds the next page’s markup to be rebuilt fro
 	expect(slot.innerHTML).toBe('<p>page B</p>');
 	expect(kept(slot)).toBe('<ogygia-slot data-og-slot="og1"><p>page B</p></ogygia-slot>');
 });
+
+test('a slot inside an island already awake, which a navigation does not enter, keeps the markup it shows, not the next page’s (#2526)', () => {
+	const page = (text: string, woken: boolean) =>
+		`<ogygia-region entry="./layout.js" wake="interaction" data-og-fp="0123456789abcdef"${woken ? ' data-hydrated' : ''}><ogygia-slot data-og-slot="og1"><p>${text}</p></ogygia-slot></ogygia-region>`;
+	document.body.innerHTML = page('page A', true);
+	keep_slots(document.body);
+	const slot = document.querySelector('ogygia-slot')!;
+	const next = new DOMParser().parseFromString(
+		`<!doctype html><body>${page('page B', false)}</body>`,
+		'text/html'
+	).body;
+	reconcile_body(document.body, next, morph_children);
+	expect(document.querySelector('ogygia-slot')).toBe(slot);
+	expect(slot.innerHTML).toBe('<p>page A</p>');
+	expect(kept(slot)).toBe('<ogygia-slot data-og-slot="og1"><p>page A</p></ogygia-slot>');
+});
