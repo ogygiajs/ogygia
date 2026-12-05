@@ -7,9 +7,10 @@ import { prepare_region_props } from '../src/region-snippet.ts';
 import { SnippetRender } from '../src/snippet-render.ts';
 import { createRawSnippet, type Snippet } from 'svelte';
 import * as fixture from './fixtures/BareSnippet.svelte';
-import { writable } from 'svelte/store';
+import { derived, readable, writable } from 'svelte/store';
 import { PropsWire } from '../src/server/props-wire.ts';
 import { mint_server_region } from '../src/server/region-endpoint.ts';
+import { serialize_context } from '../src/context-bridge.ts';
 
 const { bare_snippet } = fixture as unknown as { bare_snippet: () => Snippet };
 const SVELTE_SERVER: string = 'svelte/internal/server';
@@ -151,9 +152,9 @@ describe('a callback inside a prop (#2385)', () => {
 		expect(icon.__ogRegion?.h).toBe('<h2>hi</h2>');
 	});
 
-	it('a refusal on the wire, inside a Map the props walk does not enter, names the island', () => {
+	it('a refusal on the wire, inside a Map the props walk does not enter, names the island and the prop', () => {
 		expect(() => cross(new Map([['onSelect', callback]]))).toThrow(
-			/^\[ogygia\] island Probe: a function inside a prop is a function that can't cross/
+			/^\[ogygia\] island Probe: a function inside prop `v` is a function that can't cross/
 		);
 	});
 
@@ -183,6 +184,37 @@ describe('a Svelte component passed as a prop (#2522)', () => {
 		);
 		expect(() =>
 			new PropsWire(prepare_region_props({ m: new Map([['c', component()]]) }), 'Probe').wire(null)
-		).toThrow(/island Probe: a function inside a prop[\s\S]*Svelte component/);
+		).toThrow(/island Probe: a function inside prop `m`[\s\S]*Svelte component/);
 	});
+});
+
+describe('a store in a prop crosses live, its methods never taken for callbacks (#2385)', () => {
+	it.each([
+		['writable', () => writable(0)],
+		['readable', () => readable(0)],
+		['derived', () => derived(writable(1), (n: number) => n * 2)]
+	])('a %s store crosses as itself, at the top of the props or inside an object', (_, make) => {
+		const count = make();
+		const out = prepare_region_props({ count, nested: { count } }, 'P');
+		expect(out.count).toBe(count);
+		expect((out.nested as { count: unknown }).count).toBe(count);
+		expect(new PropsWire(out, 'P').wire(null).text).toMatch(/store/);
+	});
+});
+
+describe('a null-prototype object in a prop (#2385)', () => {
+	it.each([
+		['NaN', Number.NaN],
+		['a snippet', bare_snippet()]
+	])('holding %s keeps its null prototype through the props walk', (_, held) => {
+		const bag = Object.assign(Object.create(null) as Record<string, unknown>, { held, n: 1 });
+		const out = prepare_region_props({ bag }, 'P');
+		expect(Object.getPrototypeOf(out.bag)).toBe(null);
+	});
+});
+
+it('a callback in a <Provide>’s values is refused, naming its context key (#2385)', () => {
+	expect(() => serialize_context({ theme: 'dark', onSave: (x: unknown) => void x })).toThrow(
+		/<Provide> context key `onSave`/
+	);
 });

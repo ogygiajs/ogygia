@@ -34,7 +34,7 @@ import { escape_script_text } from '../escape.ts';
 import { REF_WIRE_KEY, placed, ref_reducer } from '../ref.ts';
 import { register_wire_kind } from '../live-transport.ts';
 import { register_store_kind, register_derived_kind } from '../store-transport.ts';
-import { callback_refused, register_snippet_kind } from '../region-snippet.ts';
+import { callback_refused, refused_key, register_snippet_kind } from '../region-snippet.ts';
 import { register_fn_kind } from '../fn-transport.ts';
 import { OgygiaError } from '../messages/server.ts';
 import { analyze, json_culprit, SEED_REF_KEY } from '../seed-refs.ts';
@@ -92,9 +92,14 @@ export function stringify_props(
 			: minted;
 		return devalue_text(value, reducers);
 	} catch (e) {
-		const refused = e as Partial<ReturnType<typeof callback_refused>>;
-		if (refused.code === 'function_prop_cannot_cross' && refused.reason !== undefined)
-			throw callback_refused(`island ${entry}: a function inside a prop`, refused.reason);
+		const key = refused_key(e, value, (v) =>
+			devalue_text({ v }, { [REF_WIRE_KEY]: ref_reducer(PROP_FAMILIES) })
+		);
+		if (key !== undefined)
+			throw callback_refused(
+				`island ${entry}: a function inside prop \`${key}\``,
+				(e as ReturnType<typeof callback_refused>).reason
+			);
 		const detail = e instanceof Error ? e.message : String(e);
 		throw new OgygiaError('prop_not_serializable', { entry, detail });
 	}
