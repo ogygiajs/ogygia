@@ -1073,12 +1073,19 @@ export function settle(
 				const sp = html.indexOf(' ', at + 5);
 				if (sp !== -1 && sp < tok.end) {
 					const k = html.slice(at + 5, sp);
-					const id = k === '-' ? -1 : host_id(k);
-					let s = stack[stack.length - 1]?.hidden ? -1 : stack.length - 1;
-					while (s >= 0 && stack[s].host !== id && !(stack[s].is_template ?? false)) s--;
-					if (s === -1 || stack[s].host !== id || !plan.has(id)) {
+					let reader = -1;
+					if (!(stack[stack.length - 1]?.hidden ?? false))
+						for (let s = stack.length - 1; s >= 0 && !(stack[s].is_template ?? false); s--)
+							if (plan.has(stack[s].host)) {
+								reader = stack[s].host;
+								break;
+							}
+					if (reader === -1) {
 						out.push(html.slice(pos, at));
 						pos = sp + 1;
+					} else if (k === '-' || host_id(k) !== reader) {
+						out.push(html.slice(pos, at + 5), String(reader));
+						pos = sp;
 					}
 				}
 				continue;
