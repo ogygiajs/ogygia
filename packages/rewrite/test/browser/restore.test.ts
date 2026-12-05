@@ -1293,6 +1293,43 @@ test('a page’s own look-alike comment a render copies into a template’s cont
 	expect(host.shadowRoot!.querySelector('template')!.innerHTML).toBe('<!--og-x y-->');
 });
 
+test.each([
+	[
+		'a second declarative shadow root on one host',
+		(c: string) =>
+			`<x-inner><template shadowrootmode="open"></template><template shadowrootmode="open">${c}</template></x-inner>`
+	],
+	[
+		'a mode the browser does not know',
+		(c: string) => `<template shadowrootmode="bogus">${c}</template>`
+	],
+	[
+		'a host that takes no shadow root',
+		(c: string) => `<a><template shadowrootmode="open">${c}</template></a>`
+	]
+])(
+	'a page’s own look-alike comment a render copies into a template the browser keeps plain (%s) comes back as the page wrote it, with no og-e tag (#2529)',
+	async (_, wrap) => {
+		const s = await transformMarkup(
+			doc(island('<demo-card class="own"><p>a</p><!--og-x y--></demo-card>')),
+			copies_into(wrap),
+			{ kind: 'document' }
+		);
+		expect(s.planned).toBe(1);
+		document.head.insertAdjacentHTML('beforeend', SHEET);
+		document.body.setHTMLUnsafe(
+			s.html.slice(s.html.indexOf('<body>') + 6, s.html.lastIndexOf('</body>'))
+		);
+		expect(restore(document)).toBe(1);
+		const host = document.querySelector('demo-card')!;
+		expect(host.innerHTML).toBe(serialized('<p>a</p><!--og-x y-->'));
+		const plain = [...host.shadowRoot!.querySelectorAll('template')].filter(
+			(t) => t.content.childNodes.length
+		);
+		expect(plain.map((t) => t.innerHTML)).toEqual(['<!--og-x y-->']);
+	}
+);
+
 test('a page’s own look-alike comment a render copies right after its region comes back as the page wrote it, with no og-e tag (#2484)', async () => {
 	const s = await transformMarkup(
 		doc(island('<demo-card class="own"><p>a</p><!--og-x y--></demo-card>')),
