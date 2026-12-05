@@ -21,6 +21,7 @@
 import {
 	cms_page,
 	edit_while_asleep,
+	form_page,
 	graph_page,
 	grid_page,
 	ISLAND_ENTRIES,
@@ -221,6 +222,19 @@ bench(
 	{
 		setup: () => mismatched_grid(12),
 		scale: (_ctx, k) => mismatched_grid(12 * k)
+	}
+);
+
+// Growth: linear in the island's fields (each one's state is read once before the first attempt).
+bench(
+	'hydrate_island: a form island, as its fields grow',
+	({ r }) => {
+		init(link_boot());
+		return hydrate_island(r.el as HTMLElement, r.entry, MOD, r.ssr_html, false) !== null;
+	},
+	{
+		setup: () => ({ r: form_page(8) }),
+		scale: (_ctx, k) => ({ r: form_page(8 * k) })
 	}
 );
 

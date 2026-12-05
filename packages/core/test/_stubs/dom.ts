@@ -332,6 +332,12 @@ class DomElement extends DomNode {
 		this._checked = !!v;
 	}
 
+	get options(): DomElement[] {
+		return this.querySelectorOptions();
+	}
+
+	indeterminate = false;
+
 	get selected(): boolean {
 		if (this._selected !== null) return this._selected;
 		return this.hasAttribute('selected');
