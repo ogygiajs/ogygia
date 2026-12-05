@@ -512,7 +512,15 @@ function holds_state(el: Element): boolean {
 	}
 	if (el instanceof HTMLTextAreaElement) return el.value !== el.defaultValue;
 	if (el instanceof HTMLOptionElement) return el.selected !== el.defaultSelected;
-	return (el instanceof HTMLDetailsElement || el instanceof HTMLDialogElement) && el.open;
+	if (el instanceof HTMLDetailsElement || el instanceof HTMLDialogElement) return el.open;
+	return shadow_holds_state(el);
+}
+
+function shadow_holds_state(el: Element): boolean {
+	const root = el.shadowRoot;
+	if (!root) return false;
+	for (const inner of root.querySelectorAll('*')) if (holds_state(inner)) return true;
+	return false;
 }
 
 function named(el: Element): string {
@@ -535,7 +543,10 @@ function put_back(region: HTMLElement, ssr_html: string, before: Before): string
 		if (!to) {
 			if (holds_state(el) || live_whole(el)) lost.add(named(el));
 		} else if (live_whole(el)) to.replaceWith(el);
-		else carry_value(el, to);
+		else {
+			carry_value(el, to);
+			if (shadow_holds_state(el)) lost.add(named(el));
+		}
 	}
 	for (const el of live.apart) if (holds_state(el) || live_whole(el)) lost.add(named(el));
 	region.replaceChildren(fresh);

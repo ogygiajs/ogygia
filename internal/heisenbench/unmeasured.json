@@ -114,7 +114,7 @@
 		},
 		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > before_of",
-			"reason": "on a hydrate that keeps a server copy: the region's element list, its inputs' and options' value attributes, its modal dialogs (one selector), the scrolled elements the page saw under it (Scrolled.in, usually none, no layout read otherwise), the raw HTML ranges' top elements, focus_in, and what a script added (added_in, a pass only when the region changed); read before the hydrate because a failed hydrate rewrites values and a recovery removes the server nodes; proven in packages/core/test/browser/hydrate-said.test.ts (#2437 review 11)"
+			"reason": "on a hydrate that keeps a server copy: the region's element list, its inputs' and options' value attributes, its modal dialogs (one selector), the scrolled elements the page saw under it (Scrolled.in, usually none, no layout read otherwise), the raw HTML ranges' top elements, focus_in, and what a script added (added_in, a pass only when the region changed); read before the hydrate because a failed hydrate rewrites values and a recovery removes the server nodes; proven in packages/core/test/browser/hydrate-said.test.ts (#2437 review 11); counted by packages/core/bench/hydrate.bench.ts \u203a before_of"
 		},
 		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > editable",
@@ -167,6 +167,14 @@
 		{
 			"id": "packages/core/src/runtime/scrolled.ts > Scrolled > in",
 			"reason": "once per hydrate that keeps a server copy: one pass over the elements a scroll moved on the page (usually none), a connected and a contains check each"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > shadow_holds_state",
+			"reason": "only after a hydrate failed, per live element with an open shadow root: one pass over its shadow root's elements, linear in them"
+		},
+		{
+			"id": "packages/core/src/runtime/drift-watch.ts > as_key",
+			"reason": "per attribute record of a sleeping region (an id, name, type or value change): two compares, constant work"
 		},
 		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > focus_in",

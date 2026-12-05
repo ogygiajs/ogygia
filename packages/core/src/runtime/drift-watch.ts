@@ -3,11 +3,21 @@ import { walk_enters } from './ownership.ts';
 
 const REGION = 'ogygia-region';
 const supported = typeof MutationObserver !== 'undefined';
-const WATCHED: MutationObserverInit = { childList: true, characterData: true, subtree: true };
+const WATCHED: MutationObserverInit = {
+	childList: true,
+	characterData: true,
+	subtree: true,
+	attributeFilter: ['id', 'name', 'type', 'value'],
+	attributeOldValue: true
+};
+
+const as_key = (name: string | null, v: string | null): string | null =>
+	name === 'type' && (v === null || v === '' || v.toLowerCase() === 'password') ? 'text' : v;
 
 class SleepWatch {
 	readonly changed = new WeakSet<Element>();
 	readonly added = new WeakSet<Element>();
+	readonly grew = new WeakSet<Element>();
 	readonly #asleep = new Map<Element, number>();
 	#woken = 0;
 	#observer: MutationObserver | null = null;
@@ -38,7 +48,19 @@ class SleepWatch {
 				if (!held && this.#asleep.has(n as Element)) held = true;
 			}
 			if (top === null || !held) continue;
+			const renamed = r.type === 'attributes';
+			if (
+				renamed &&
+				as_key(r.attributeName, r.oldValue) ===
+					as_key(r.attributeName, (r.target as Element).getAttribute(r.attributeName!))
+			)
+				continue;
+			if (renamed) this.added.add(r.target as Element);
 			for (const n of r.addedNodes) if (n.nodeType === 1) this.added.add(n as Element);
+			if (renamed || r.addedNodes.length)
+				for (let n: Node | null = r.target; n; n = n.parentNode)
+					if ((n as Element).localName === REGION) this.grew.add(n as Element);
+			if (renamed) continue;
 			for (let n: Node | null = r.target; n; n = n.parentNode) {
 				if (n.nodeType !== 1) continue;
 				const el = n as Element;
@@ -93,14 +115,14 @@ export function region_changed(region: Element): boolean {
 	return watcher.changed.has(region);
 }
 
-/** The elements of `els` a script added to `region`, or moved in it, since it kept its copy (each
- *  one the root of what it added), read before the hydrate; null when nothing watches the region,
- *  so what was added or moved cannot be known. */
+/** The elements of `els` a script added to `region`, moved in it, or gave another id, name, type or
+ *  value, since it kept its copy (each added one the root of what it added), read before the
+ *  hydrate; null when nothing watches the region, so none of that can be known. */
 export function added_in(region: Element, els: Iterable<Element>): Set<Element> | null {
 	if (!supported || !watcher.watching(region)) return null;
 	watcher.take();
 	const added = new Set<Element>();
-	if (!watcher.changed.has(region)) return added;
+	if (!watcher.grew.has(region)) return added;
 	for (const el of els) if (watcher.added.has(el)) added.add(el);
 	return added;
 }
