@@ -1164,3 +1164,50 @@ test('a page’s own comment that reads like an ogygia mark goes out as the page
 	expect(restore(document)).toBe(1);
 	expect(document.querySelector('demo-card')!.innerHTML).toBe(serialized(inner));
 });
+
+/** every og- attribute and og- comment left in a template's content, which no restore reads */
+function marks_in(t: HTMLTemplateElement): string[] {
+	const out: string[] = [];
+	const walk = document.createTreeWalker(
+		t.content,
+		NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_COMMENT
+	);
+	for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+		if (n instanceof Comment) {
+			if (n.data.startsWith('og-')) out.push(`<!--${n.data}-->`);
+		} else
+			for (const a of (n as Element).attributes) if (a.name.startsWith('og-')) out.push(a.name);
+	}
+	return out;
+}
+
+test('a host inside a plain template’s content is never planned and keeps no marks, the host around the template is restored (#2529)', async () => {
+	const s = await served(
+		'<demo-card><p>a</p><template><demo-link><i>z</i></demo-link></template><i>y</i></demo-card>'
+	);
+	expect(s.planned).toBe(1);
+	expect(restore(document)).toBe(1);
+	expect(marks_in(document.querySelector('demo-card template')!)).toEqual([]);
+});
+
+test('a host in a plain template beside a live one is never planned and keeps no marks; the live one is restored (#2529)', async () => {
+	const s = await served(
+		'<template><demo-card><p>a</p></demo-card></template><demo-card>b</demo-card>'
+	);
+	expect(s.planned).toBe(1);
+	expect(restore(document)).toBe(1);
+	expect(marks_in(document.querySelector('template')!)).toEqual([]);
+	expect(document.querySelector('ogygia-region > demo-card')!.shadowRoot).not.toBeNull();
+});
+
+test('a host in a plain template in a region answer is never planned and keeps no marks (#2529)', async () => {
+	const s = await transformMarkup(
+		island('<template><demo-card><p>a</p></demo-card></template><demo-card>b</demo-card>'),
+		fake_scoped,
+		{ kind: 'region' }
+	);
+	expect(s.planned).toBe(1);
+	const t = document.createElement('template');
+	t.innerHTML = s.html;
+	expect(marks_in(t.content.querySelector('template')!)).toEqual([]);
+});
