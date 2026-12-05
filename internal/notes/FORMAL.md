@@ -237,7 +237,8 @@ step `App` and `OwedBy` name (each call of a definition, at each value of what i
   change the state with that bug planted can be taken with no bug planted too (an owed step
   changing the state; an app step at all, since a call the design ignores is still a call the app
   makes). A planted run starts in the design's states, so the first step it takes that the design
-  cannot is found there.
+  cannot is found there. A bug that first changes a value, then enables a step only in states the
+  design never reaches, is past it.
 - `never_taken`: each step, at each value, is taken somewhere in the design's own run (an owed
   step changing the state; an app step at all). So no step is there only for a planted bug, and no
   value of one is narrowed away by a guard of its own.
