@@ -279,7 +279,9 @@ class Tracker {
 	#settle_moved(): void {
 		const touched = Array.from(this.#moved_since_frame);
 		this.#moved_since_frame.clear();
-		for (const el of touched) if (!this.#still_boxless(el)) this.#settle(el);
+		for (const el of touched)
+			if (!this.#still_boxless(el)) this.#settle(el);
+			else this.#hear_moves(el, path_to(el));
 	}
 
 	// @why a text-only region whose wrappers up to its holder all stay `display: contents` draws its text in that holder, whose own observers report every move of it; so a style written on the page that leaves the chain as it was needs no layout read (test: test/browser/region-box.test.ts › text-only regions read no layout when a script writes a style on the page that leaves every one of them box-less in the same box, once or many times in a frame (#2476))
