@@ -35,7 +35,7 @@ import { BROWSER, DEV } from 'esm-env';
 import { register_kind, mint } from './ref.ts';
 import { kit_render_context, kit_request_event } from './server/kit-context.ts';
 import { document_counts, type SlotSeq } from './server/document-counts.ts';
-import { PORTABLE_FORM, map_functions, with_portable_forms, type Fn } from './portable-form.ts';
+import { PORTABLE_FORM, map_functions, type Fn } from './portable-form.ts';
 import { analyze } from './seed-refs.ts';
 import { fnv1a, fnv1a32 } from './contract/hash.ts';
 import { import_entry, unmark_html_ranges } from '#browser-half';
@@ -407,23 +407,26 @@ export function prepare_region_props(
 	if (analyze(input).json) return input;
 	// A branded snippet (at any depth) crosses in its PORTABLE form, so this island's server body
 	// renders the same shape its client revives (portable-form.ts).
-	const props = with_portable_forms(input);
 	let out: Record<string, unknown> | null = null;
-	for (const k in props) {
-		const v = props[k];
-		if (
-			typeof v === 'function' &&
-			!(v as RegionSnippet).__ogRegion &&
-			(v as unknown as Record<symbol, unknown>)[Symbol.for('ogygia.fn')] === undefined // og.$ fn: crosses as a fn ref
-		) {
-			(out ??= { ...props })[k] = freeze_bare(
-				v as Fn,
-				island ? `island ${island}: prop \`${k}\`` : `prop \`${k}\``,
-				k
-			);
-		}
+	for (const k in input) {
+		const v = input[k];
+		const where = island ? `island ${island}: prop \`${k}\`` : `prop \`${k}\``;
+		const next = map_functions(v, (fn) => {
+			const f = (fn as { [PORTABLE_FORM]?: Fn })[PORTABLE_FORM] ?? fn;
+			return cross_fn(f, where, k);
+		});
+		if (next !== v) (out ??= { ...input })[k] = next;
 	}
-	return out ?? props;
+	return out ?? input;
+}
+
+function cross_fn(fn: Fn, where: string, label?: string): unknown {
+	if (
+		(fn as unknown as RegionSnippet).__ogRegion ||
+		(fn as unknown as Record<symbol, unknown>)[Symbol.for('ogygia.fn')] !== undefined
+	)
+		return fn;
+	return freeze_bare(fn, where, label);
 }
 
 /**

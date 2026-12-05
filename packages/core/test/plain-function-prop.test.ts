@@ -116,8 +116,29 @@ describe('a callback inside a prop (#2385)', () => {
 		);
 	});
 
-	it('the refusal names the island', () => {
-		expect(() => cross({ config: { onSelect: callback } })).toThrow(
+	it('a callback in an object that takes no arguments is refused before it runs, naming the prop that holds it', () => {
+		let calls = 0;
+		const handlers = { onSave: () => (calls += 1) };
+		expect(() => prepare_region_props({ handlers }, 'Probe')).toThrow(
+			/island Probe: prop `handlers` is a function that can't cross/
+		);
+		expect(calls, 'the callback ran on the server').toBe(0);
+	});
+
+	it("an object's own method (toJSON) is refused, not frozen", () => {
+		expect(() => prepare_region_props({ item: { id: 1, toJSON: () => 'one' } })).toThrow(
+			/function_prop_cannot_cross/
+		);
+	});
+
+	it('a compiled snippet nested in a prop still freezes to its HTML before the body renders', () => {
+		const out = prepare_region_props({ rows: [{ icon: bare_snippet() }] });
+		const icon = (out.rows as { icon: { __ogRegion?: { h: string } } }[])[0].icon;
+		expect(icon.__ogRegion?.h).toBe('<h2>hi</h2>');
+	});
+
+	it('a refusal on the wire, inside a Map the props walk does not enter, names the island', () => {
+		expect(() => cross(new Map([['onSelect', callback]]))).toThrow(
 			/^\[ogygia\] island Probe: a function inside a prop is a function that can't cross/
 		);
 	});
