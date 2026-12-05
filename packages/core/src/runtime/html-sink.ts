@@ -89,7 +89,7 @@ export function parse_page_document(html: VerifiedHtml): Document {
 	// @why Chromium's Document.parseHTMLUnsafe drops comments, which are Svelte's hydration markers (test: apps/palaestra/e2e/router-dsd.spec.ts › a router navigation to a page with declarative shadow DOM: shadow roots live, the island hydrates)
 	// @why createHTMLDocument's document has the URL about:blank, an empty DOMParser document the page's, which head node keys resolve against (test: packages/core/test/browser/nav-head-key-depth.test.ts › a navigation to a page at another depth keeps one head node for the same file)
 	const doc = new DOMParser().parseFromString('', 'text/html');
-	write_unsafe(doc.documentElement, doc.documentElement, html);
+	write_unsafe(doc.documentElement, doc.documentElement, html, false);
 	if (import.meta.env.DEV && may_declare_closed_root(html))
 		note_closed_roots(
 			new DOMParser().parseFromString(html, 'text/html').documentElement,
@@ -99,16 +99,20 @@ export function parse_page_document(html: VerifiedHtml): Document {
 	return doc;
 }
 
-function write_unsafe(el: Element, root: ParentNode, html: VerifiedHtml): void {
-	const aside = noscript_text_aside(html);
-	const markup = aside ?? html;
+function write_unsafe(el: Element, root: ParentNode, html: VerifiedHtml, templated: boolean): void {
 	const set_html_unsafe = (el as { setHTMLUnsafe?: (h: string) => void }).setHTMLUnsafe;
-	if (typeof set_html_unsafe === 'function') {
-		set_html_unsafe.call(el, markup);
-	} else {
-		el.innerHTML = markup;
-		attach_declarative_shadows(root);
-	}
+	const write = (into: Element, markup: string): void => {
+		if (typeof set_html_unsafe === 'function') set_html_unsafe.call(into, markup);
+		else into.innerHTML = markup;
+	};
+	// @why Firefox reads a <noscript> in an inert document's template content as raw text, Chromium and WebKit as markup, so the parse is asked which (test: packages/core/test/browser/noscript-parse.test.ts › a <noscript> in a closed declarative shadow root is text as written, in a page and in a region)
+	const aside = noscript_text_aside(html, templated, () => {
+		const probe = el.ownerDocument.createElement('template');
+		write(probe, '<noscript>&lt;</noscript>');
+		return probe.content.textContent !== '<';
+	});
+	write(el, aside ?? html);
+	if (typeof set_html_unsafe !== 'function') attach_declarative_shadows(root);
 	if (aside !== null) noscript_text_back(root);
 }
 
@@ -125,28 +129,42 @@ const RAW_CLOSE: ReadonlyMap<string, RegExp> = /* @__PURE__ */ new Map(
 );
 
 // @why a document with no browsing context parses with scripting off, so a `<noscript>` holds elements (and one in the head ends the head early), while the page's own parser reads its content as text; the parse is kept inert, so the text is set aside before it (test: packages/core/test/browser/noscript-parse.test.ts › a head <noscript> holding an element leaves the head as a full load does)
-function noscript_text_aside(html: string): string | null {
+function noscript_text_aside(
+	html: string,
+	templated: boolean,
+	reads_raw: () => boolean
+): string | null {
 	if (!NOSCRIPT_OPEN.test(html)) return null;
-	const spans = noscript_spans(html);
+	const in_template: boolean[] = [];
+	const spans = noscript_spans(html, in_template);
 	if (spans.length === 0) return null;
 	const out: string[] = [];
 	let from = 0;
+	let raw: boolean | undefined;
 	for (let k = 0; k < spans.length; k += 4) {
 		const [start, end, text_end, after] = spans.slice(k, k + 4);
-		const text = html.slice(end, text_end).replaceAll('&', '&amp;').replaceAll('"', '&quot;');
-		out.push(
-			html.slice(from, start),
-			`<noscript ${OGYGIA_NOSCRIPT_TEXT}="${text}"`,
-			html.slice(start + 9, end),
-			'</noscript>'
-		);
+		const text = html.slice(end, text_end);
+		if (templated || in_template[k / 4]) {
+			if ((raw ??= reads_raw())) continue;
+			out.push(
+				html.slice(from, end),
+				text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('\0', '\uFFFD'),
+				'</noscript>'
+			);
+		} else
+			out.push(
+				html.slice(from, start),
+				`<noscript ${OGYGIA_NOSCRIPT_TEXT}="${text.replaceAll('&', '&amp;').replaceAll('"', '&quot;')}"`,
+				html.slice(start + 9, end),
+				'</noscript>'
+			);
 		from = after;
 	}
 	out.push(html.slice(from));
 	return out.join('');
 }
 
-export function noscript_spans(html: string): number[] {
+export function noscript_spans(html: string, in_template?: boolean[]): number[] {
 	const spans: number[] = [];
 	const open: OpenNames = { names: [], kinds: [] };
 	let i = html.indexOf('<');
@@ -175,7 +193,10 @@ export function noscript_spans(html: string): number[] {
 				if (open_start(open, name, closed, html, TAG_NAME.lastIndex, end) && RAW_TEXT.test(name)) {
 					const close = raw_close(html, end, name);
 					next = close === -1 ? html.length : tag_end(html, close + 2 + name.length);
-					if (name === 'noscript') spans.push(i, end, close === -1 ? html.length : close, next);
+					if (name === 'noscript') {
+						spans.push(i, end, close === -1 ? html.length : close, next);
+						in_template?.push(within(open, 'template'));
+					}
 				}
 			}
 		}
@@ -214,6 +235,12 @@ function attrs_some(
 interface OpenNames {
 	names: string[];
 	kinds: number[];
+}
+
+function within(o: OpenNames, name: string): boolean {
+	for (let k = o.names.length - 1; k >= 0; k--)
+		if (o.kinds[k] === HTML_NS && o.names[k] === name) return true;
+	return false;
 }
 
 function in_foreign(o: OpenNames): boolean {
@@ -455,9 +482,6 @@ function noscript_text_back(root: ParentNode): void {
 		ns.textContent = ns.getAttribute(OGYGIA_NOSCRIPT_TEXT);
 		ns.removeAttribute(OGYGIA_NOSCRIPT_TEXT);
 	}
-	for (const t of root.querySelectorAll('template')) noscript_text_back(t.content);
-	for (const el of root.querySelectorAll('*'))
-		if (el.shadowRoot !== null) noscript_text_back(el.shadowRoot);
 }
 
 /** An element's children replaced by `html`'s, parsed in its own document. */
@@ -498,7 +522,7 @@ export function set_inner_html(el: Element, html: VerifiedHtml): void {
  */
 export function parse_region_html(html: VerifiedHtml): DocumentFragment {
 	const tpl = inert_document().createElement('template');
-	write_unsafe(tpl, tpl.content, html);
+	write_unsafe(tpl, tpl.content, html, true);
 	if (import.meta.env.DEV && may_declare_closed_root(html)) {
 		const inert_tpl = inert_document().createElement('template');
 		inert_tpl.innerHTML = html;
