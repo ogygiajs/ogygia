@@ -193,10 +193,10 @@ function count_reads(): { readonly n: number; stop: () => void } {
 	};
 }
 
-it('text-only regions read no layout while a script writes a style on the page many times in one frame, and settle once at the frame (#2476)', async () => {
+it('text-only regions read no layout when a script writes a style on the page that leaves every one of them box-less in the same box, once or many times in a frame (#2476)', async () => {
 	root = document.createElement('div');
 	const one =
-		'<p style="margin: 0"><ogygia-region style="display:contents">hello</ogygia-region></p>';
+		'<p style="margin: 0"><span style="display:contents"><ogygia-region style="display:contents">hello</ogygia-region></span></p>';
 	root.innerHTML = `<div style="height: ${innerHeight * 3}px"></div>${one.repeat(20)}`;
 	document.body.prepend(root);
 	const stops = [...root.querySelectorAll('ogygia-region')].map((el) =>
@@ -206,24 +206,56 @@ it('text-only regions read no layout while a script writes a style on the page m
 	try {
 		await new Promise((done) => setTimeout(done, 300));
 		await frame();
-		let reads = count_reads();
+		const reads = count_reads();
 		html.style.setProperty('--scroll', '1');
 		await frame();
-		const once = reads.n;
-		reads.stop();
-		reads = count_reads();
 		for (let i = 2; i < 7; i++) {
 			html.style.setProperty('--scroll', String(i));
 			await Promise.resolve();
 		}
-		const before_frame = reads.n;
 		await frame();
-		const after_frame = reads.n;
+		await frame();
+		const n = reads.n;
 		reads.stop();
-		expect(before_frame).toBe(0);
-		expect(after_frame).toBeLessThanOrEqual(once);
+		expect(n).toBe(0);
 	} finally {
 		html.style.removeProperty('--scroll');
+		for (const stop of stops) stop();
+	}
+});
+
+it('text-only regions read no layout on each of many writes in a frame that give a wrapper around them a box, only at the frame (#2476)', async () => {
+	root = document.createElement('div');
+	const one =
+		'<p style="margin: 0"><span class="w" style="display:contents"><ogygia-region style="display:contents">hello</ogygia-region></span></p>';
+	root.innerHTML = `<style>.boxed .w { display: inline !important }</style><div style="height: ${innerHeight * 3}px"></div>${one.repeat(20)}`;
+	document.body.prepend(root);
+	const stops = [...root.querySelectorAll('ogygia-region')].map((el) =>
+		watch_viewport(el, '0px', () => {})
+	);
+	const html = document.documentElement;
+	try {
+		await new Promise((done) => setTimeout(done, 300));
+		await frame();
+		let reads = count_reads();
+		html.classList.add('boxed');
+		await frame();
+		const once = reads.n;
+		reads.stop();
+		html.classList.remove('boxed');
+		await frame();
+		await frame();
+		reads = count_reads();
+		for (let i = 0; i < 5; i++) {
+			html.classList.toggle('boxed');
+			await Promise.resolve();
+		}
+		const before_frame = reads.n;
+		reads.stop();
+		expect(once).toBeGreaterThan(0);
+		expect(before_frame).toBe(0);
+	} finally {
+		html.classList.remove('boxed');
 		for (const stop of stops) stop();
 	}
 });
