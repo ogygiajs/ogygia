@@ -145,6 +145,18 @@
 			"reason": "only after a hydrate failed, per lost element: two attribute reads and one string, constant work"
 		},
 		{
+			"id": "packages/core/src/runtime/scrolled.ts > Scrolled > #note",
+			"reason": "browser only, per scroll event on the page: one instanceof and one WeakSet add, constant work; packages/core/test/browser/hydrate-said.test.ts runs it in three engines"
+		},
+		{
+			"id": "packages/core/src/runtime/scrolled.ts > Scrolled > moved",
+			"reason": "per element of a region a hydrate keeps a server copy of: one WeakSet check, constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/scrolled.ts > Scrolled > watch",
+			"reason": "once per page at boot: one flag and one listener, constant work"
+		},
+		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > focus_in",
 			"reason": "constant work on a hydrate that keeps a server copy: one activeElement read and one contains check, and a caret read only when the focus is inside the region; proven in packages/core/test/browser/hydrate-said.test.ts (#2437)"
 		},
