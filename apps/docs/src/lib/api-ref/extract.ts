@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { createHash } from 'node:crypto';
+import { BuildCache } from '@ogygia/compiler';
 
 type TS = typeof import('typescript');
 let ts_mod: TS | null = null;
@@ -121,6 +123,19 @@ export type ApiModule = { id: string; exports: ApiExport[]; files: string[] };
 // One extraction per entry per process, invalidated by the d.ts mtime hash (dev edits d.ts via
 // build:lib; a changed hash re-extracts on the next page compile).
 const memo = new Map<string, { key: string; mod: ApiModule }>();
+const kept_modules = new BuildCache<ApiModule>('api-ref');
+const EXTRACTOR = createHash('sha256')
+	.update(fs.readFileSync(import.meta.filename))
+	.digest('hex');
+
+/** Where `moduleId`'s reference is kept in the build cache, for the d.ts `stamp` and this
+ *  extractor's own code: a dev server started again reads it back with no TypeScript program. */
+export function api_key(moduleId: string, stamp: string): string {
+	return createHash('sha256')
+		.update(`${EXTRACTOR}\0${moduleId}\0${stamp}`)
+		.digest('hex')
+		.slice(0, 40);
+}
 
 function distStamp(): string {
 	let h = 2166136261;
@@ -188,6 +203,11 @@ export async function extractModule(moduleId: string, stamp: DistStamp): Promise
 	const key = stamp.read();
 	const hit = memo.get(moduleId);
 	if (hit && hit.key === key) return hit.mod;
+	const kept = kept_modules.get(api_key(moduleId, key));
+	if (kept) {
+		memo.set(moduleId, { key, mod: kept });
+		return kept;
+	}
 
 	const ts = await loadTs();
 	const program = ts.createProgram([entry], {
@@ -310,5 +330,6 @@ export async function extractModule(moduleId: string, stamp: DistStamp): Promise
 
 	const mod: ApiModule = { id: moduleId, exports: out, files };
 	memo.set(moduleId, { key, mod });
+	kept_modules.set(api_key(moduleId, key), mod);
 	return mod;
 }
