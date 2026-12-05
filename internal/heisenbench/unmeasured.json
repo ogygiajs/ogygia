@@ -8893,7 +8893,43 @@
 			"reason": "reads the package's own files once per process to key content's markdown cache; packages/image/test/markdown-cache-key.test.ts runs it"
 		},
 		{
-			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > doc_sig > map:0~16553b",
+			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > doc_sig",
+			"reason": "the document key of one compile: the group's fixed settings, built once and kept in its closure (hidden state), joined with each extension's key; every markdown test runs it"
+		},
+		{
+			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > group > markup",
+			"reason": "the preprocessor's compile of one page: mdsvex's session, the build cache and the region emit (not replayable); its pure parts are benched (page_parse, fold_sections, document_plugin, with_metadata, unchanged), and every markdown test runs it"
+		},
+		{
+			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > group > markup > map:0~466904",
+			"reason": "one variant generator's ready() per compile, a closure the app passes (not cloneable), constant work per variant"
+		},
+		{
+			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > group > markup > some:0~ddfb77",
+			"reason": "whether a file ends in one of the handled extensions, constant work per extension (two by default)"
+		},
+		{
+			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > register_island_scanner:0~b17628",
+			"reason": "the group's own markup handed to the island scanner, a closure over the group (not cloneable), one call per scanned page"
+		},
+		{
+			"id": "packages/content/src/markdown/preprocess.ts > register_island_scanner",
+			"reason": "sets the build scan on the bridge once per preprocessor (not cloneable: it closes over the group); packages/content/test/markdown.test.ts runs the scan it sets"
+		},
+		{
+			"id": "packages/content/src/markdown/preprocess.ts > register_island_scanner > scan",
+			"reason": "the build scan: reads every page under src from disk and compiles each (not recorded: the file system and the compile); packages/content/test/markdown.test.ts runs it"
+		},
+		{
+			"id": "packages/content/src/markdown/preprocess.ts > register_island_scanner > scan > walk",
+			"reason": "walks the src tree on disk (not replayable), linear in its entries; packages/content/test/markdown.test.ts runs it, an unreadable folder too"
+		},
+		{
+			"id": "packages/content/src/markdown/preprocess.ts > register_island_scanner > scan > walk > some:0~07a694",
+			"reason": "whether a file ends in one of the handled extensions, constant work per extension"
+		},
+		{
+			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > doc_sig > map:0~fb6a41",
 			"reason": "one markdown extension's name and cache key joined into the document key, once per extension per markdown compile, constant work; packages/content/test/markdown-extensions.test.ts runs it"
 		},
 		{
@@ -12291,10 +12327,6 @@
 		{
 			"id": "packages/content/src/markdown/highlight.ts > PLAIN_TEXT > tokenize > <anonymous>~b6a286",
 			"reason": "a plain-text fence's tokens, always none, constant work; run by packages/content/test/markdown.test.ts"
-		},
-		{
-			"id": "packages/content/src/markdown/document.ts > html_tags_opened > replace:1~332192",
-			"reason": "unescapes one code block's template text, linear in the block; proven in packages/content/test/markdown.test.ts"
 		},
 		{
 			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > group > markup > written_at",
