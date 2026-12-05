@@ -262,6 +262,11 @@ export type JsRegion = { code: string; offset: number; lang: 'ts' | 'js' };
 const JS_EXT = /\.(ts|js|mjs|cjs|mts|cts)$/;
 const TS_EXT = /\.[mc]?ts$/;
 
+/** `ts` when a script's `type` names TypeScript, as svelte-preprocess reads it, else null. */
+function ts_type(type: string | undefined): string | null {
+	return type !== undefined && /^(text\/)?(ts|typescript)$/i.test(type) ? 'ts' : null;
+}
+
 function lang_of(b: ComponentBlock): 'ts' | 'js' {
 	return b.lang === 'ts' || b.lang === 'typescript' ? 'ts' : 'js';
 }
@@ -457,7 +462,7 @@ export function component_blocks(src: string): ComponentBlock[] {
 		if (kind !== 'script' && kind !== 'style') continue;
 		if (tag.next >= src.length) break;
 		const gt = src.indexOf('>', tag.next);
-		const lang = tag.attr('lang');
+		const lang = tag.attr('lang') ?? ts_type(tag.attr('type'));
 		blocks.push({
 			kind,
 			module:
