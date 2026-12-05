@@ -761,7 +761,7 @@
 			"site": "packages/tooling/src/vitest/downloads.ts > Downloads > observer:0",
 			"reason": "a download past a full resource timeline is still heard; proved by hand: the observer replaced by a read of the timeline turns the test red on Chromium, Firefox and WebKit (83487bc18)",
 			"test": "packages/core/test/browser/hydrate-visit.test.ts",
-			"name": "a region put back while its island loads mounts it once"
+			"name": "a region taken off the page while its island’s module loads, and put back, starts a new visit that mounts the island once"
 		},
 		{
 			"site": "packages/compiler/src/inspect/regions.ts > parse_marks > catch:0",
@@ -3410,6 +3410,48 @@
 			"name": "a hole and its island: at rest off the page, its answer and its island on it"
 		},
 		{
+			"site": "packages/core/src/runtime/core.ts > say_stale_load > reject:0",
+			"reason": "a module that throws after its wake went STALE is said here, since nothing else hears it; a test reaches it, and the handler emptied turns that test red (run by hand)",
+			"test": "packages/core/test/browser/hole-lifecycle.test.ts",
+			"name": "a module that throws after its region left the page says its failure"
+		},
+		{
+			"site": "packages/core/src/runtime/hydrate-core.ts > hydrate_island > catch:1",
+			"reason": "a component that threw on every attempt gets the region's server markup back here; with the catch's put-back deleted the test's markup is '' (run by hand, and by the formal rig's walks)",
+			"test": "packages/core/test/browser/region-own-failure.test.ts",
+			"name": "an island whose own code throws as it hydrates fails its wake, says the component’s own error, and leaves the server markup as it was"
+		},
+		{
+			"site": "packages/core/src/runtime/hydrate-core.ts > hydrate_island > catch:2",
+			"reason": "a put-back that throws is said with region_put_back_failed and the component's own error still goes on; with the catch deleted the error said is the put-back's (run by hand)",
+			"test": "packages/core/test/browser/region-put-back-fails.test.ts",
+			"name": "a region whose component throws as it hydrates, and whose server markup then cannot be put back, says the component’s own error and the put-back’s, each once"
+		},
+		{
+			"site": "packages/core/src/runtime/put-back.ts > watch_attempts > observer:0",
+			"reason": "what the attempts changed in the server nodes is undone from its records; with the observer's records dropped the put-back shows the client's text and attribute (run by hand)",
+			"test": "packages/core/test/browser/region-own-failure.test.ts",
+			"name": "a region whose hydrate changed a text and an attribute of its server nodes, then threw, puts back the server’s text and attribute"
+		},
+		{
+			"site": "packages/core/src/runtime/put-back.ts > attach_shadow > catch:0",
+			"reason": "a custom element whose copy attached its own closed shadow root refuses the server's open one: the copy keeps its own and the put-back goes on; made to rethrow, the put-back stops and the test's markup is '' (run by hand)",
+			"test": "packages/core/test/browser/region-own-failure.test.ts",
+			"name": "a region whose hydrate failed keeps its lake’s own nodes once, the content of a shadow root in its markup, and leaves a custom element’s own shadow root to it"
+		},
+		{
+			"site": "packages/core/src/runtime/hydrate-core.ts > hydrate_island > throw:0",
+			"reason": "the last attempt's throw goes on to the wake, which fails and says it; emptied, the step after it throws a TypeError of its own instead, and the test's wake says that in place of the component's error (run by hand)",
+			"test": "packages/core/test/browser/region-own-failure.test.ts",
+			"name": "an island whose own code throws as it hydrates fails its wake, says the component’s own error, and leaves the server markup as it was"
+		},
+		{
+			"site": "packages/core/src/runtime/hydrate-core.ts > throw_mount_failure > throw:0",
+			"reason": "a first effect that threw while its wake went STALE is thrown here so the wake its region left says it; emptying the throw turns that test red (run by hand)",
+			"test": "packages/core/test/browser/region-own-failure.test.ts",
+			"name": "a first effect that takes its own region off the page and then throws is said once, as a failed hydrate"
+		},
+		{
 			"site": "packages/core/src/runtime/core.ts > OgygiaRegion > hydrate > catch:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the catch body emptied turns the test red",
 			"test": "packages/core/test/browser/hole-lifecycle.test.ts",
@@ -3455,7 +3497,7 @@
 			"site": "packages/core/src/runtime/import-again.ts > import_again > next > reject:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the rejection handler made to rethrow turns the test red",
 			"test": "packages/core/test/browser/hydrate-visit.test.ts",
-			"name": "an old run’s failure leaves the new visit alone"
+			"name": "an old run’s failure, landing while the region’s new visit wakes, leaves that visit alone (it hydrates once and is live) and is said once, under the old run’s own entry"
 		},
 		{
 			"site": "packages/core/src/runtime/interaction.ts > wake > reject:0",

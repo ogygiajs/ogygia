@@ -99,5 +99,5 @@ NoWaitWhileFree == P!NoWaitWhileFree(queue, cur # 0)
 InOrderAsked == P!InOrderAsked(granted)
 TakeNullWhileHeld == P!NullWhileHeld(took.held, took.got)
 AbortedNeverGets == P!NeverGetsOnceAborted(aborted, Range(granted))
-WaiterServed == \A o \in Owners : Queued(o) ~> P!Served(Queued(o))
+WaiterServed == \A o \in Owners : ~P!Served(Queued(o)) ~> P!Served(Queued(o))
 ====

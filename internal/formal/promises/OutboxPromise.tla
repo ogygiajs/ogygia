@@ -22,5 +22,6 @@ OneAtATime(sending) == Cardinality(sending) <= 1
 GivenUpOnce(gave_up) == gave_up <= 1
 
 \* put(): "true once applied, false once given up (never rejects)": every put is answered.
+Out(result) == result = "out"
 Resolved(result) == result \in {"true", "false"}
 ====

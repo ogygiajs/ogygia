@@ -282,6 +282,10 @@ An island that can't load stays as its server HTML. It doesn't break the page:
 - **A file its code imports failed**, and the browser keeps that failure until the page reloads: [`chunk_reload_needed`](/e/chunk_reload_needed), said once per page.
 - **The component threw while hydrating**: [`island_hydrate_failed`](/e/island_hydrate_failed), with the component's error after it.
 
+## When an island throws as it wakes
+
+If the island's component throws on every attempt, the region keeps its server markup and says `island_hydrate_failed` once. The markup it keeps is a fresh copy of the server nodes, so none of the failed component's handlers run on it. What the visitor did before the throw comes with it: typed text, ticked and half-ticked boxes, chosen options and files, an open shadow root's content, and the focus with its selection. A click held while the island woke is replayed onto that markup once. Scroll positions inside the island are not kept, a closed shadow root comes back empty, an `<iframe>` loads again, and a playing `<video>` starts over.
+
 ## Do and don't
 
 - **Do** use `wake: 'visible'` for islands below the fold.

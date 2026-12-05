@@ -36,6 +36,10 @@
 				"BUN_INSTALL"
 			]
 		},
+		"formal": {
+			"inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/core/src/contract/dedent.ts"],
+			"outputs": ["traces/**"]
+		},
 		"fixture": {
 			"dependsOn": ["^build"],
 			"outputs": []

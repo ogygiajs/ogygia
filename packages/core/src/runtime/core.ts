@@ -130,6 +130,7 @@ import {
 	note_handed,
 	note_left,
 	note_mount,
+	note_region,
 	note_shown,
 	note_turn,
 	note_unbound,
@@ -340,6 +341,11 @@ function say_island_failed(entry: string | null, err: unknown): void {
 		console.error(new OgygiaError('island_hydrate_failed', { entry }), err);
 	}
 }
+function say_stale_load(entry: string, code: Promise<unknown>): void {
+	code.then(undefined, (err: unknown) => {
+		if (failed_download(err) === null) say_island_failed(entry, err);
+	});
+}
 function say_program_missing(entry: string, program: 'hole' | 'live'): void {
 	console.error(new OgygiaError('region_program_missing', { entry, program }));
 }
@@ -523,6 +529,15 @@ class OgygiaRegion extends HTMLElement {
 	#binding: Life | null = null;
 	#visitor: Promise<unknown> | null = null;
 	#app: IslandHandle | null = null;
+	#mounted: Life | null = null;
+	#tell_mount(): Life | null {
+		if (!regionMount && !regionUnmount) return null;
+		return (this.#mounted = client_region_mount(this, this.#life));
+	}
+	#tell_unmount(): void {
+		if (this.#mounted !== null) this.#mounted.close();
+		this.#mounted = null;
+	}
 	#live_run: Live | null = null;
 	get #live(): Live {
 		return (this.#live_run ??= create_live());
@@ -573,6 +588,12 @@ class OgygiaRegion extends HTMLElement {
 	}
 
 	connectedCallback() {
+		note_region(this, () => ({
+			life: this.#region.kind,
+			wake: this.#wake.kind,
+			live: this.#app !== null,
+			runs: [this.#region, this.#wake]
+		}));
 		// its lifetime in the page starts, and its mailbox with it (a move, or a connect called again,
 		// keeps the ones it has; a connect called on an element out of the page starts none)
 		if (this.isConnected && this.#region.kind === 'detached') {
@@ -1326,7 +1347,8 @@ class OgygiaRegion extends HTMLElement {
 		const t0 = now_ms();
 		const times: WakeTimes = { t0, loaded: t0, turn: undefined };
 		if (DEVTOOLS) dt_emit({ domain: 'runtime', name: 'region.hydrate.start', ...dt_ids(this) });
-		if (regionMount) client_region_mount(this);
+		const mounted = this.#tell_mount();
+		let woke: string | null = null;
 		try {
 			// wait for full parse so the end-of-body props sidecars (and the seed) are in the DOM. On an
 			// SPA swap (and any post-load hydrate) the document is already parsed, so skip the await
@@ -1336,6 +1358,7 @@ class OgygiaRegion extends HTMLElement {
 			} else if (!this.isConnected) return;
 			const entry = island_entry_of(this);
 			if (!entry) return;
+			woke = entry;
 			const cls = () => (this.#visitor ? 'user' : viewport_class(this));
 			const slot = new LoadSlot({ kind: 'code', cls, label: entry, el: this });
 			// (gone while it queued: the slot, when it comes, goes straight back)
@@ -1344,17 +1367,19 @@ class OgygiaRegion extends HTMLElement {
 			let mod: IslandModule, core: HydrateCore;
 			try {
 				hydrate_started(this); // a viewport island in flight holds ready islands below the fold
+				const code = load_island(entry, cls());
 				// The island's module first: its graph links go in before the lazy runtime chunks' own preloads.
 				const loaded = $await(
 					turn.wait(
 						Promise.all([
-							load_island(entry, cls()),
+							code,
 							hydrate_core.get(),
 							HAS & F_WIRE_CLASSES ? wire_classes.wire_classes_for(this) : null,
 							wire_for_wake(this),
 							devalue_for_wake()
 						])
-					)
+					),
+					say_stale_load(entry, code)
 				);
 				[mod, core] = loaded;
 			} finally {
@@ -1365,14 +1390,15 @@ class OgygiaRegion extends HTMLElement {
 			const wake = (OgygiaRegion.#wake_given ??= OgygiaRegion.#wake_link());
 			await core.wake_island(this, entry, mod, visit, turn, times, wake);
 		} catch (err) {
-			// A run whose visit is over fails quietly: the region left while it loaded, and what stands
-			// now (the region put back) is a new visit, which loads, fails or wakes on its own.
 			const download = failed_download(err);
 			const next =
 				download !== null && !(HAS & F_WIRE_CLASSES && wire_classes.given_up_failure(download))
 					? (await download_next(download, tries + 1, region_fetch)).next
 					: GIVE_UP;
-			if (this.#wake.epoch !== mine) return;
+			if (this.#wake.epoch !== mine) {
+				if (download === null) say_island_failed(woke, err);
+				return;
+			}
 			if (next !== GIVE_UP) {
 				again = { error: err, next };
 				return;
@@ -1397,6 +1423,7 @@ class OgygiaRegion extends HTMLElement {
 					this.#wake.go(app ? 'awake' : 'cold');
 					app?.woke?.();
 				}
+				if (this.#wake.kind !== 'awake') mounted?.close();
 			}
 		}
 	}
@@ -1502,6 +1529,7 @@ class OgygiaRegion extends HTMLElement {
 				r.#take_down();
 				r.#wake.go('failed', { error });
 				r.#tell_failed(error, now_ms(), undefined);
+				r.#tell_unmount();
 			}
 		};
 	}
@@ -1536,7 +1564,7 @@ class OgygiaRegion extends HTMLElement {
 			kit_boot_failed,
 			say_island_failed,
 			told_failed: (el, error) => (el as OgygiaRegion).#tell_failed(error, now_ms(), undefined),
-			client_region_mount: regionMount ? client_region_mount : nothing
+			tell_mount: (el) => (el as OgygiaRegion).#tell_mount()
 		};
 	}
 
@@ -1551,8 +1579,6 @@ class OgygiaRegion extends HTMLElement {
 		// out of the document nothing watches it: a copy it keeps is compared if it wakes again (its
 		// sleep ends with its lifetime, below)
 		if (this.#watching) mark_region_changed(this);
-		if (regionUnmount && this.#app)
-			regionUnmount({ el: this, entry: this.getAttribute('entry') ?? '' });
 		const live = this.#live_run;
 		if (live !== null && live.kind !== 'idle') live.go('idle');
 		const hole = this.#hole_run;

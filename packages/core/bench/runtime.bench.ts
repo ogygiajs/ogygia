@@ -37,7 +37,7 @@ import {
 } from '../src/runtime/region-machines.ts';
 import * as frames from '../src/runtime/frame-store.ts';
 import { vouch_page_html as html } from '../src/runtime/html-sink.ts';
-import { mailbox, scope, STALE } from '@ogygia/machine';
+import { mailbox, rootLife, scope, STALE } from '@ogygia/machine';
 import type { IslandHandle } from '../src/runtime/hydrate-core.ts';
 import { block, header } from './fixtures.ts';
 import { stamp_region_keys } from '../src/runtime/reconcile.ts';
@@ -591,7 +591,9 @@ bench(
 	"regionMount: a page's regions told to the app's two realms, each with its files as full URLs",
 	({ regions }) => {
 		let urls = 0;
-		for (const region of regions) client_region_mount(region);
+		const page = rootLife();
+		for (const region of regions) client_region_mount(region, page);
+		page.close();
 		for (const e of heard_mounts.splice(0)) urls += e;
 		return urls;
 	},
@@ -606,7 +608,15 @@ bench(
 					name: 'devtools',
 					client: { hooks: { regionMount: (e) => void heard_mounts.push(e.urls.length) } }
 				},
-				{ name: 'analytics', client: { hooks: { regionMount: () => void heard_mounts.push(0) } } }
+				{
+					name: 'analytics',
+					client: {
+						hooks: {
+							regionMount: () => void heard_mounts.push(0),
+							regionUnmount: () => void heard_mounts.push(0)
+						}
+					}
+				}
 			]);
 			return { regions: mounted_regions(40) };
 		},

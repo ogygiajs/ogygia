@@ -11,6 +11,8 @@ import { bootDev } from '../../src/runtime/full.ts';
 import { _reset, stamp, write } from '../_frames.ts';
 import { frameAddress } from '../../src/frame.ts';
 import { KEEP_FALLBACK_HTML } from '../../src/keep-fallback-marker.ts';
+import { rig_gate, rig_on_call } from './fixtures/rig-hooks.ts';
+import { turn_loading } from '../../src/runtime/schedule.ts';
 
 const COUNTER = '/test/browser/fixtures/Counter.svelte';
 const counter = () => from_b64(inject('counter_render_b64'));
@@ -346,6 +348,101 @@ test('an interaction island that fails to wake says so, and its click is replaye
 			{ timeout: 5_000, message: 'the capture heard that the wake failed' }
 		)
 		.toBe(true);
+});
+
+test('an island whose own code takes its region off the page and then throws says its failure', async () => {
+	const errors: unknown[][] = [];
+	vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => void errors.push(args));
+	document.body.innerHTML = `<ogygia-region wake="interaction" entry="/test/browser/fixtures/rig-entry.ts?leaves-and-throws">${from_b64(inject('rig_render_b64'))}</ogygia-region>`;
+	const el = document.querySelector<HTMLElement>('ogygia-region')!;
+	rig_on_call((code) => {
+		if (code !== 'mount') return;
+		el.remove();
+		throw new Error('the island throws as it mounts');
+	});
+	bootDev();
+	el.querySelector('[data-rig]')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+	rig_gate('leaves-and-throws').resolve();
+	try {
+		await expect
+			.poll(
+				() =>
+					errors.some((args) => (args[0] as { code?: string })?.code === 'island_hydrate_failed'),
+				{ timeout: 5_000, message: 'the island’s throw is said' }
+			)
+			.toBe(true);
+	} finally {
+		rig_on_call(null);
+	}
+});
+
+test('an island whose own code takes its region off the page, renames its entry and throws says its failure under the entry it woke', async () => {
+	const errors: unknown[][] = [];
+	vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => void errors.push(args));
+	const entry = '/test/browser/fixtures/rig-entry.ts?leaves-renamed-and-throws';
+	const next = '/test/browser/fixtures/rig-entry.ts?the-next-lifetime';
+	document.body.innerHTML = `<ogygia-region wake="interaction" entry="${entry}">${from_b64(inject('rig_render_b64'))}</ogygia-region>`;
+	const el = document.querySelector<HTMLElement>('ogygia-region')!;
+	rig_on_call((code) => {
+		if (code !== 'mount') return;
+		if (el.isConnected) {
+			el.remove();
+			el.setAttribute('entry', next);
+		}
+		throw new Error('the island throws as it mounts');
+	});
+	bootDev();
+	el.querySelector('[data-rig]')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+	rig_gate('leaves-renamed-and-throws').resolve();
+	const link = (of: string) =>
+		`https://ogygiajs.dev/e/island_hydrate_failed?${new URLSearchParams({ entry: of })}`;
+	const names = (of: string) =>
+		errors.some((args) =>
+			args.some((a) => a instanceof Error && a.message.split('\n').includes(link(of)))
+		);
+	try {
+		await expect
+			.poll(() => names(entry) || names(next), {
+				timeout: 5_000,
+				message: 'the island’s throw is said'
+			})
+			.toBe(true);
+		expect(names(next), 'said under the entry the region holds now').toBe(false);
+		expect(names(entry), 'said under the entry it woke').toBe(true);
+	} finally {
+		rig_on_call(null);
+	}
+});
+
+test('a module that throws after its region left the page says its failure', async () => {
+	const errors: unknown[][] = [];
+	vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => void errors.push(args));
+	const entry = '/test/browser/fixtures/rig-entry.ts?leaves-then-breaks';
+	document.body.innerHTML = `<ogygia-region wake="interaction" entry="${entry}">${from_b64(inject('rig_render_b64'))}</ogygia-region>`;
+	const el = document.querySelector<HTMLElement>('ogygia-region')!;
+	rig_on_call((code) => {
+		if (code === 'module') throw new Error('the module is broken');
+	});
+	bootDev();
+	el.querySelector('[data-rig]')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+	try {
+		await expect.poll(() => turn_loading(el), { message: 'its module is asked for' }).toBe(true);
+		el.remove();
+		await new Promise((r) => setTimeout(r, 0));
+		rig_gate('leaves-then-breaks').resolve();
+		const link = `https://ogygiajs.dev/e/island_hydrate_failed?${new URLSearchParams({ entry })}`;
+		await expect
+			.poll(
+				() =>
+					errors.some((args) =>
+						args.some((a) => a instanceof Error && a.message.split('\n').includes(link))
+					),
+				{ timeout: 5_000, message: 'the broken module is said, with its entry' }
+			)
+			.toBe(true);
+	} finally {
+		rig_on_call(null);
+	}
 });
 
 test('a region taken out while its island loads and put back wakes once, and stops catching clicks once awake', async () => {

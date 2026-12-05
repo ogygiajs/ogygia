@@ -35,7 +35,7 @@
 		"format:check": "git ls-files -z | xargs -0 oxfmt --check --no-error-on-unmatched-pattern",
 		"lint": "node internal/lint/engine.ts && node internal/lint/kit-sync.ts && node internal/formal/src/machines.ts && oxlint",
 		"lint:test": "node --test internal/lint/*.test.ts internal/checks/*.test.ts",
-		"formal": "node internal/formal/src/run.ts",
+		"formal": "turbo run formal --filter=ogygia-internal-formal",
 		"formal:write": "node internal/formal/src/machines.ts --write",
 		"sim": "pnpm --filter ogygia-internal-sim sim",
 		"sim:long": "pnpm --filter ogygia-internal-sim sim:long",

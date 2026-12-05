@@ -8,7 +8,7 @@
  * @internal
  * @packageDocumentation
  */
-import { STALE, type Turn } from '@ogygia/machine';
+import { STALE, type Life, type Turn } from '@ogygia/machine';
 import { OG_BAKED } from '../wire-markup.ts';
 import { boot_link } from './lazy-link.ts';
 import {
@@ -76,7 +76,9 @@ export type LiveLink = {
 	say_island_failed: (entry: string | null, err: unknown) => void;
 	/** The region failed: the `regionFailed` hook and devtools are told, as for a failed wake. */
 	told_failed: (el: Element, err: unknown) => void;
-	client_region_mount: typeof import('./region-hooks.ts').client_region_mount;
+	/** The region's component starts: `regionMount` is told, and what owes its `regionUnmount` is
+	 *  returned (closing it tells it once; the region's teardown closes it too). */
+	tell_mount: (el: Element) => Life | null;
 };
 
 const hooks = () => boot_link()[L_HOOKS] as LazyHooks;
@@ -240,6 +242,7 @@ async function live_hydrate(
 ): Promise<void> {
 	const live = link.live(el);
 	const ours = () => el.isConnected && live.epoch === mine;
+	let mounted: Life | null = null;
 	try {
 		$await(turn.wait(link.dom_ready()));
 		if (!ours()) return;
@@ -277,12 +280,12 @@ async function live_hydrate(
 			})
 		);
 		if (!ours()) return;
-		if (HOOK_REGION_MOUNT) link.client_region_mount(el);
+		if (HOOK_REGION_MOUNT || HOOK_REGION_UNMOUNT) mounted = link.tell_mount(el);
 		const app = core.hydrate_live(el, entry, mod, props, (error) => {
 			const now = live.now;
 			if (now.kind !== 'live' || now.app !== app) return;
-			live.go('failed', { module, error });
 			link.told_failed(el, error);
+			live.go('failed', { module, error });
 		});
 		if (!app) return;
 		const failed = app.mount_failure?.();
@@ -291,12 +294,13 @@ async function live_hydrate(
 			throw failed.error;
 		}
 		live.go('live', { module, app });
-		app.woke?.();
+		const owed = mounted;
+		mounted = null;
 		live.visit().defer(() => {
-			if (HOOK_REGION_UNMOUNT)
-				hooks().regionUnmount!({ el, entry: el.getAttribute('entry') ?? '' });
+			owed?.close();
 			app.dispose();
 		});
+		app.woke?.();
 		if (pending.props) app.set_props?.(pending.props);
 		el.setAttribute('data-hydrated', '');
 		el.dispatchEvent(new CustomEvent('ogygia:hydrated', { bubbles: true }));
@@ -308,6 +312,7 @@ async function live_hydrate(
 		link.told_failed(el, error);
 		live.go('failed', { module, error });
 	} finally {
+		mounted?.close();
 		if (live.epoch === mine) live.go('idle');
 	}
 }

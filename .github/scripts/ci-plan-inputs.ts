@@ -64,6 +64,27 @@ export function to_run<T extends { status: string }>(tasks: T[], scope: PlanScop
 	return scope === 'everything' ? tasks : tasks.filter((t) => t.status !== 'HIT');
 }
 
+/** The files the `formal-rig` job's walks check apart from the runtime (internal/notes/FORMAL.md):
+ *  the formal area, and the rigs themselves (their walks, their fixtures, the setup that renders
+ *  their server markup, the config that draws their plans). A change to the runtime alone is walked by the rig at its own sizes, in `check`,
+ *  on every pull request; the long walks see it nightly. */
+function formal_rig_input(f: string): boolean {
+	return (
+		f.startsWith('internal/formal/') ||
+		/^packages\/core\/test\/browser\/formal-[^/]+\.ts$/.test(f) ||
+		/^packages\/core\/test\/browser\/fixtures\/(rig-[^/]+\.ts|RigProbe\.svelte)$/.test(f) ||
+		f === 'packages/core/test/browser/setup.ts' ||
+		f === 'packages/core/vitest.config.ts'
+	);
+}
+
+/** Whether a push runs the `formal-rig` job (in Chromium, the rigs' designs walked from where each
+ *  planted bug forks, and the code told apart from each planted bug): every nightly run, every push
+ *  that runs everything, and a pull request that changes the formal area or a rig. */
+export function formal_rig_job(event: string, scope: PlanScope, changed: string[]): boolean {
+	return event === 'schedule' || scope === 'everything' || changed.some(formal_rig_input);
+}
+
 /** turbo's flags for a pull request's plan: `--affected`, unless every task is wanted. */
 export function turbo_scope(scope: PlanScope): string[] {
 	return scope === 'everything' ? [] : ['--affected'];

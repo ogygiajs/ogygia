@@ -1,0 +1,49 @@
+RegionHole, with the planted bug retry_over_answer: a fetch that fails with an answer on screen waits to retry anyway
+It breaks NoRetryOverAnswer.
+
+1. It starts.
+     landed = FALSE
+     current = 0
+     answer = "none"
+     dom = "out"
+     fetch = <<[state |-> "unborn", visit |-> 0, addr |-> "none"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
+     addr = "a1"
+     shown = [visit |-> 0, addr |-> "none"]
+     told = FALSE
+     arrived = 0
+     visit = 0
+     refused = {}
+     tries = 0
+     hole = "idle"
+2. Connects.
+     dom: "out"
+       -> "in"
+     visit: 0
+       -> 1
+     hole: "idle"
+       -> "armed"
+3. Fires.
+     current: 0
+       -> 1
+     fetch: <<[state |-> "unborn", visit |-> 0, addr |-> "none"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
+       -> <<[state |-> "out", visit |-> 1, addr |-> "a1"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
+     hole: "armed"
+       -> "fetching"
+4. Arrives.
+     landed: FALSE
+       -> TRUE
+     answer: "none"
+       -> "answered"
+     shown: [visit |-> 0, addr |-> "none"]
+       -> [visit |-> 1, addr |-> "a1"]
+     arrived: 0
+       -> 1
+5. Owed by.
+     landed: TRUE
+       -> FALSE
+     current: 1
+       -> 0
+     fetch: <<[state |-> "out", visit |-> 1, addr |-> "a1"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
+       -> <<[state |-> "landed", visit |-> 1, addr |-> "a1"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
+     hole: "fetching"
+       -> "retrying"

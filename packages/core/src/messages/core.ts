@@ -169,6 +169,18 @@ export const ERRORS = {
 			usually the component itself throwing while it initializes.
 		`
 	},
+	region_put_back_failed: {
+		text: (a: { entry: string }): string => prose`
+			region ${a.entry} failed to hydrate, and putting its server markup back threw too: it may
+			show part of what the failed attempts left
+		`,
+		details: (): string => prose`
+			A region whose component throws on every hydrate attempt gets copies of its server nodes
+			back, with what its attempts changed in them undone. Here that put-back threw (its error
+			follows the message), so the region may hold what the attempts left instead.
+			\`island_hydrate_failed\` says the component's own error. ${BUG}
+		`
+	},
 	region_rerender_failed: {
 		text: (a: { entry: string }): string => prose`
 			region ${a.entry} threw while it rendered after it woke, so it is taken down; every other

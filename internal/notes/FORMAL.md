@@ -9,13 +9,15 @@ Java, nothing to install past `pnpm install`.
 ## Run them
 
 ```bash
-pnpm formal          # every model at its small sizes, and every planted bug (a few seconds)
+pnpm formal          # every model at its small sizes, and every planted bug (about 80 s on an
+                     # M-series Mac, 100 to 120 s on a CI runner; a turbo task, replayed when
+                     # internal/formal is unchanged)
 pnpm formal:write    # make the generated machine modules again, after a machine() changes
 pnpm lint            # includes the check that the generated modules match the code
 ```
 
-CI runs `pnpm formal` in the check job, then fails when the traces it wrote differ from the ones
-committed (run `pnpm formal` and commit `internal/formal/traces/`). `pnpm lint` runs the match check.
+CI runs `pnpm formal` in its own job (`formal models`, beside `check`, no build), then fails when
+the traces it wrote differ from the ones committed (run `pnpm formal` and commit `internal/formal/traces/`). `pnpm lint` runs the match check.
 
 ## What is where
 
@@ -28,6 +30,8 @@ committed (run `pnpm formal` and commit `internal/formal/traces/`). `pnpm lint` 
 | `internal/formal/src/models.ts`   | The list of models: the code each stands for, its sizes, its properties, its planted bugs, and `today` (planted bugs the code on main still has).                                          |
 | `internal/formal/src/machines.ts` | The generator and the match check.                                                                                                                                                         |
 | `internal/formal/src/run.ts`      | `pnpm formal`.                                                                                                                                                                             |
+| `internal/formal/src/graph.ts`    | A design's state graph, as the checker prints it, and the walks that take every step of it.                                                                                                |
+| `internal/formal/src/rigs.ts`     | The rigs' plans: the walks a browser test drives the real code along (each model's `rig`, in `models.ts`, says at what sizes, and which planted bugs no step of it can tell).              |
 
 ## Add a model
 
@@ -95,10 +99,108 @@ committed (run `pnpm formal` and commit `internal/formal/traces/`). `pnpm lint` 
    naming that part of `Owers` (`Timers`): the run checks it again, in a run of its own, under weak
    fairness on that part alone, with `WhatStartedEnds` for that part, so the rest of what is owed
    cannot stand in for it. The part must be smaller than `Owers`: the run refuses all of it by name.
+   The temporal shape is the run's alone: `~>` once in each liveness property, `[][A]_vars` once
+   in each action property, nothing temporal in any definition a property reads, and nothing
+   temporal in any other module a run reads (past the generated machines), each refused by name
+   with the definition it is in. So a
+   property cannot hold only where an antecedent of its own does (`[]<>Taken => ...` is fairness
+   of its own, `[](renders = 0) => ...` leaves behaviors out), and the run's fairness is the only
+   fairness.
+   A design and its properties read each set of names that `LEAST` says is read whole
+   (`{ whole: n }`, such as `Regions`) whole: a module the run reads that names one (`"r1"`), and
+   a property that picks one (a `CHOOSE` over the set, through any definition it reads), are
+   refused by name. So the design is the same for every name, and a property narrowed to one name
+   (`\A r \in {"r1"}`) cannot pass for all of them. A set of names the design tells apart, each
+   its own case (`Kinds = {"css", "js"}`, phases), is `{ by_name: n, why }`, and the design may
+   name each one. A set of strings must be one or the other: given a plain size, it is refused by
+   name. Neither is the default, because each default fails one way: read whole would refuse every
+   honest set of kinds, and by name would let a model whose entry forgot `whole` check one region
+   for all. Sets of numbers (`Handlers`, `Jobs`) are ordered in their designs (post order, cleanup
+   order), so they are not names: no symmetry holds there in the design. A property still holds
+   of every element alike, of any set it ranges over: in its body, and in any definition it reads
+   that the design's own `Init` and steps do not, an element it is handed (a bound name, a
+   parameter) told apart by a value that reads no state (`f = 1 => ...`, `r \in {1}`,
+   `q # MaxFlights`), or a set that reads no state and names some of its elements (`{1}`,
+   `Flights \ {2}`), is refused by name. A definition the steps read is how the design runs
+   (Scope's top and child, Flights' first flight), so it may tell elements apart.
+   A liveness property has one shape, past the elements it ranges over: it leads from a call of a
+   promise to a call of the same promise over the same words, `~P!Op(a) ~> P!Op(a)` (what the
+   promise has not yet given comes) or `P!From(a) ~> P!To(a)` (the promise names where it leads
+   from: a waiting job, a put out, parts settled). So where it leads from is written from the
+   docs, never an antecedent of the model's own (`(waiting /\ Cardinality(...) > 1) ~> ...` once
+   hid a lone caller). What the model still writes is its mapping of state into the promise's
+   words (`caller[c] = "waiting"`); a mapping narrowed by state is not refused by any rule
+   (below).
 7. Add it to `MODELS` in `src/models.ts` with small sizes. Small is the point: two or three of each
-   thing. Keep the whole run well under a minute.
-8. Plant a bug for every property, and, for a design that owes anything, at least one that only a
+   thing. Keep the whole run well under a minute. Give each size its least value in `LEAST`
+   (`src/run.ts`, apart from the model): the size at which every move the app may take is taken
+   more than once and every planted bug shows. A constant that is no size (a policy, a mode) is
+   held to its value there instead (`{ is: '"fast"', why }`): run at another, it is refused. A
+   model run below its least size, or with a size that has none, is refused by name, so no model
+   passes by being too small to show what it checks (RegionWake at one leave hides
+   `no_detached_check`; at one region, a touch inside a mount). The floor holds of what the design
+   runs at: a model that runs without a size `LEAST` keeps, a design (or a module it reads) that
+   defines one as an operator of its own (`MaxFlights == 2`), and a constant the model runs at
+   that the design's `Init` and steps read through no definition (`Flights == 1..2` beside a
+   `MaxFlights` it no longer reads) are each refused by name.
+   A size can still be read and checked less (`Flights == 1..(MaxFlights - 1)`, a budget met one
+   early), so each model also says how many distinct states its design reaches with no bug planted
+   (`states`), and a run that finds another number fails, saying both: what a model checks
+   changes only with that number, in the diff, with why. The checker's version is pinned, so the
+   count is the same on every machine.
+8. Read every property the promise states. Each operator a promise the design instances defines
+   must be read by a property the model lists (through any definition, on down), or be named in
+   the model's `unread` with why it is left out (a promise shared by two designs, each checking
+   its part: `Waits` and `Whole` split `StalePromise`). A waiver of an operator a property reads,
+   or of none, is refused. So a model cannot drop a promised property together with its planted
+   bug and still pass.
+9. Plant a bug for every property, and, for a design that owes anything, at least one that only a
    progress check finds (below). `pnpm formal` fails on a model without them.
+10. If the design calls app code (a callback, a module's top-level code, a component, its effects,
+    a later render), say what the app may do there. `APP_CODE`, in `src/run.ts` and apart from the
+    model, lists the kinds of app code the design calls and the moves the docs let the app take in
+    each (take a region off, put one back, touch one, navigate away). The run owns what each move
+    does (`APP_MOVES`): a leave takes one region off the page and leaves the rest, a put back puts
+    one on, a touch takes an armed wake to waking, a navigation takes every region off; a throw
+    ends the app code and either fails it for good or runs it again, and a return ends it and fails
+    nothing. The model never names a step, and never an expression: its `app_calls` names the
+    design's variables that hold the app code running (`call`, a record of its kind, its attempt and
+    its site), what the design keeps of failures (`failed`), each region's place (`page`) and each
+    region's wake (`wake`), each refused by name unless it is a variable. The run writes every
+    predicate over them itself, from the values `APP_CODE` lists (the idle kind, the attempt's
+    field, a region's place on the page, a wake armed and waking): inside app code is the kind not
+    idle, the site is the record past its attempt, the regions are the domain of `page`. So the same
+    predicate holds for every region and every attempt, and no model can narrow where app code runs
+    or where a move can start to some of them (a model that said "inside" only for one region, or
+    only for first attempts, once let a design take a touch away from the rest). `limits`, by move, is the bound the model's sizes put on it (one
+    leave in all), and `sizes` names the variables those sizes bound (`left`, `visit`, `life`,
+    `renders` in `RegionWake`). The run checks:
+
+- in every state where the app acts (inside app code, where any step of the app can be taken,
+  or where nothing is busy), wherever a move can start, the app's own step takes it, with its
+  effect and while the same app code still runs, exactly where the model's limit holds
+  (`AppMay_<move>`, `AppWhen(r) <=> ENABLED <<App /\ effect /\ AppRunning' = AppRunning>>_vars`),
+  and inside app code a throw and a return each have theirs. One rule for both sides: a design
+  that narrows what the app may do, in its own code or at the top of a task (an `AppActs` false
+  inside a mount, a `Fires` never taken inside app code, a leave refused while its region wakes,
+  a navigation only inside app code, a component that can never throw), fails by the move's
+  name; a limit of sizes alone that refuses more than a spent size (a leave in a region's last
+  lifetime, a put-back into a lifetime that has not ended) fails by the move too; and a throw or
+  a return, always possible, never stands in for a move. `life` is among `RegionWake`'s sizes
+  because a put-back spends a visit only when it starts a new lifetime; this rule keeps a limit
+  that reads it to exactly that;
+- each kind of app code `APP_CODE` lists is reached (`NeverInAppCode_<kind>`,
+  `~(AppInside /\ AppKind = k)`, must fail), and each move can start somewhere inside each kind
+  (`AppMayReach_<move>_<kind>`, must fail): a design that never calls some app code, or a limit
+  that never holds there (`FALSE`, or one narrowed away from a kind), cannot pass by holding of
+  nothing;
+- a move `APP_CODE` lists that the run gives no effect, a limit on a move it does not list, a
+  limit that reads any variable but a size (through the design's definitions, so a variable
+  that tracks the app code running, like a waking region's `wake`, cannot narrow a move), a
+  size that is no variable or is the app code running, and a model that calls app code
+  `APP_CODE` lists nothing for (or the other way round) are refused by name. A definition's
+  body runs to the next definition or module-level unit, so one written from the start of a
+  line is read all the same.
 
 A design that needs a machine's states and steps reads its generated module: set `over` to the
 module's name and the design gets `States`, `Initial` and `Steps(s)` from it. The waits design
@@ -119,11 +221,38 @@ would get wrong, in plain words. `pnpm formal` runs the design once with no bug 
 hold, and no state is stuck), then once per bug with only that bug planted and only its property
 checked: the checker must find that property broken. A bug it does not catch fails the run. A
 design reads `Bug` only as `Bug("name")`, by a bug's name (never passed to another operator), and
-never reads `Bugs`; each is refused by name. Each planted run starts from the design's own initial
+never reads `Bugs`; each is refused by name. A bug is planted in a step, never in a property:
+a property that reads `Bug`, itself or through any definition it reads on down (into the promise
+it instances too), is refused by name, with the definition that reads it. Such a property would
+hold of nothing in the design's own run (`Bug("x") => ...`), so the design could break it unseen
+while the bug's own run still caught it. Each planted run starts from the design's own initial
 states: the run checks, by meaning, that every initial state with the bug planted is one of the
 design's with no bug (`StartsAsTheDesign`, the design instanced with `Bugs <- {}`, over `Init`
 alone), however `Init` reaches `Bug`, and fails a planted run with no state to start from. A run
 with no bug that finds no state fails too, since it checks nothing.
+
+A planted bug changes what a step does (a value it sets, a branch it picks) or takes a step away;
+it never lets a step be taken where the design with no bug planted cannot. Otherwise the design
+could hide a way it goes behind a bug: a fetch that only ever fails with a bug planted leaves the
+design's own failures unchecked, and a property about them holds of nothing. The run reads each
+step `App` and `OwedBy` name (each call of a definition, at each value of what it ranges over:
+`Lands(o[2], outcome)` at `<<1, "failed">>`) and holds the design to two rules, in its own run:
+
+- `bug_adds_step`: in every state the design reaches, a step that reads a planted bug and can
+  change the state with that bug planted can be taken with no bug planted too (an owed step
+  changing the state; an app step at all, since a call the design ignores is still a call the app
+  makes). A planted run starts in the design's states, so the first step it takes that the design
+  cannot is found there. A bug that first changes a value, then enables a step only in states the
+  design never reaches, is past it.
+- `never_taken`: each step, at each value, is taken somewhere in the design's own run (an owed
+  step changing the state; an app step at all). So no step is there only for a planted bug, and no
+  value of one is narrowed away by a guard of its own.
+
+A guard, a range or an argument on the way to a step in `App` or `OwedBy` reads no planted bug (a
+bug is read inside a step), and a range reads no state (a step is told apart by values the state
+does not change); each is refused by name. A step that goes some way only where a guard of its own
+narrows it (it fails only on the first try) is past what the run can tell; the promise's
+properties and review hold it.
 
 A bug whose `breaks` is `DEADLOCK` leaves the design stuck: its run checks `GoesOnOrRests` alone
 and must find it broken. Plant one where a stuck state can be written (a move or close that never
@@ -141,10 +270,152 @@ liveness and, with that taken away, by `GoesOnOrRests` alone; a close that goes 
 fails by `WhatStartedEnds` with Scope's own liveness taken away; a queue whose deadline timer
 never fires fails although every holder releases; two owed passing work back and forth for ever
 fail `OnlyTheAppStartsWork`; a `Busy` copied from the guards of what is owed fails, by name where
-a planted bug shows the stuck state it hides; and fairness or a `Spec` written in a design,
+a planted bug shows the stuck state it hides; a design whose `Fires`, `Leaves`, `Connects` or
+`NavigatesAway` is never taken inside app code (a throw or a return still is), a leave refused
+outside app code while its region wakes, a navigation taken only inside app code, a leave inside app
+code that takes every region off, a move the run gives no effect, a limit that never holds or is
+narrowed away from one kind of app code, a limit of sizes alone that refuses where the design's
+own app step can still move, a limit through a definition written from the start of a line, and a design that never runs one kind of app code each
+fail by name; and fairness or a `Spec` written
+in a design,
 fairness written in `Prelude`, a `Rests` written in a design or in a module it extends (however
 it is spaced), a `Busy` that reads `ENABLED`, `fair_only_on` over all of `Owers`, and
 `Owers == {}` with no `owes_nothing` are each refused by name.
+
+## Rigs: the code walked along a design
+
+A model checks the design. A rig checks that the code is the design. It is a Vitest browser test
+that drives the real runtime one step of the design at a time, along every step of the design's
+state graph, and after each step compares what the code shows with the design's state.
+
+- `src/graph.ts` asks the checker for the graph (`PrintT(ToJson(...))` on every state it finds
+  and every step it takes), so the graph is the checker's own, never a second reading of the
+  design. `walks` covers it: walks from the start that, between them, take every step, each ending
+  in a state the rig says is a rest (nothing of the code's half done), so the next walk starts
+  clean.
+- A model's `rig`, in `src/models.ts`, is its rig; `src/rigs.ts` draws the rigs' plans. A rig's
+  sizes are smaller than its model's: the model checks thousands of states in a second, the
+  browser takes each step for real.
+- The browser test reads the plan through a browser command (`formal_rig` in
+  `packages/core/vitest.config.ts`, drawn in one worker thread for the run, `src/rig-worker.ts`: a
+  graph takes seconds, the test runner's own thread serves every test's modules, and a graph drawn
+  once is kept for every plan after it; a plan drawn is kept on disk too, in
+  `node_modules/.cache/ogygia-formal-plans` or `OGYGIA_FORMAL_PLANS`, named by a hash of the whole
+  formal area and of what was asked, and CI keeps that folder between runs, so a run over the same
+  area draws no graph), and turns each step of
+  the design into what the app or the
+  code does: put a region on the page, take it off, touch it, change a value its live island reads,
+  let its module land (each entry waits on a gate the rig opens), give it its turn. Every piece of
+  app code the design calls is the rig's own code, run by the runtime: the entry's top-level code
+  (each lifetime's entry is a module of its own, `/@formal-rig/<gate>.js`, served as written by
+  `formal_rig_entries` in `packages/core/vitest.config.ts`, past Vite's transforms), the
+  component's code, its effects and its later renders (`RigProbe.svelte`, through `rig-hooks.ts`).
+  Inside each, the rig takes the app's steps the design takes there, and returns or throws as the
+  design does. App code the runtime
+  runs where the design runs none (a mount off the page, effects of an island the design let go) is
+  a difference, so a real mount the design does not have is seen.
+- The rig acts only where the design is quiet (no app code running, no microtask queued). It
+  compares the code with the design after each of its own acts at once; inside app code, as it
+  starts and after each of the app's steps; once the app code returns, in a microtask queued as it
+  starts (so after the effects Svelte queued as hydrating began, and before anything the app's
+  code queued: the state the design is in before its checkpoint); and where the design is quiet
+  again, once the code settles (up to a second). Each walk ends with a quiet wait (a few tasks and
+  a timer), then a last check, so a move the code makes after the last step is seen.
+- So the rig compares at the points it can observe: where the design is quiet, and inside app
+  code. The owed microtask steps between them (a checkpoint, a module's answer taken, a wake
+  settling) are not compared one by one; only their end is, in the check once the code settles.
+- What it compares comes from the runtime's rules tier, which folds out of production:
+  `note_region` / `region_now` (a region's life and wake, and whether it holds its island) in
+  `packages/core/src/runtime/rules.ts`, and in `schedule.ts`: `hold_turns` / `give_turn` (the drain
+  gives no turn but the one the rig names, through its own bookkeeping, so a turn comes exactly
+  where the design takes it), `turn_waiting` and `turn_loading` (a turn asked for, and code in
+  flight holding the islands below the fold, compared once the code settles). Moves are counted
+  with `observe()`. Islands mounted and let go are counted by the probe itself, per lifetime: its
+  effects count a mount, and its own teardown (`$effect.pre`'s cleanup, run when Svelte unmounts
+  it) counts each island let go, compared with the design's `app` going from true to false (and a
+  component that returned off the page, let go at once), so a teardown that drops the island
+  without unmounting it is seen. A failure is said when the console has an `OgygiaError` with the
+  code `island_hydrate_failed` or `island_load_failed` whose link names that lifetime's entry
+  (another code, such as `interaction_hydrate_failed`, never stands in), and a failed re-render
+  when it has `region_rerender_failed` naming it, each counted per lifetime and by code, so one said
+  twice, or said with the other code, is seen. The rig's realm hears the hooks, held to these
+  rules (from the plugin docs' table of hooks, `18-core/01-plugins`), per lifetime:
+  `regionMount` ("a region's component started") once as its wake goes to `waking`;
+  `regionFailed` ("a region failed to hydrate") once each time its wake goes to `failed`;
+  `regionHydrated` ("a region hydrated") once as its wake goes from `waking` to `awake`, and so is
+  the `ogygia:hydrated` event the region sends then, and the region carries `data-hydrated` from
+  the first such step on, never for a wake that fails; `regionUnmount` ("a region's component left
+  the page") exactly once for each `regionMount`, as the wake it started is over: its wake goes from `waking` or `awake` to anything but `awake` (a failed wake or a failed later
+  render, right after `regionFailed`; a teardown of a lifetime that wakes or is awake). Beside the
+  design, the rig holds the code's own counts to that pairing at every check: per lifetime, one
+  `regionMount` still owed while its wake is `waking` or `awake`, none otherwise, so an unmount
+  dropped or told twice is seen where it happens. The code's mounts told less unmounts told, per
+  region, are compared with the design's own `hooked` too, so a design that keeps a mount owed
+  (`failed_keeps_mount`) is told apart from the code. A throw of the island's effects or of a
+  later render lets its island go at once (its boundary takes the markup away: the probe's teardown
+  counts it then, and nothing more when the island is taken down). What the region holds is
+  compared at every check with the design's `markup`: `server` is the server
+  render exactly as the parser gives it back (only the anchor pairs a hydrate in flight wraps it
+  in are let through), `island` the live probe alone (adopted or rendered afresh), `gone` no
+  element and no text: the server's from the
+  start of each lifetime, the island's once it mounts, gone once a boundary takes it or a teardown
+  or a component that returned off the page lets the island go, gone while Svelte's client render
+  (the third attempt) runs, and the server's again once that throws too. Any other warning than those of a component the design throws in (Svelte's
+  failed hydration, the runtime's `hydration_discarded` naming the strict attempt's throw) is a
+  difference, so Svelte's warning for an island unmounted twice is seen. Once every walk ran, the
+  drain is let go and must have no turn left to give.
+- Of HydrateDrain, the rig covers what giving a turn does (the drain's own `retire`, `stop_loading`
+  and `stop_snapshot`, and a teardown dropping a region's turns), never the drain's order: which
+  turn it gives first, one per task, and its timers are HydrateDrain's alone.
+- A step the code cannot take as the design does fails the test, with the walk, the step and both
+  states. Decide from the docs which one is wrong: the code (a real bug, proved first, below) or
+  the design (fix it, and say why in the PR).
+
+| Design     | Rig test                                                | Sizes                                                  | States | Steps | Walks |
+| ---------- | ------------------------------------------------------- | ------------------------------------------------------ | ------ | ----- | ----- |
+| RegionWake | `packages/core/test/browser/formal-region-wake.test.ts` | 2 regions, 2 visits, 1 leave and 1 render again in all | 23709  | 38233 | 5916  |
+
+A planted bug that needs more than the rig's sizes give is walked at sizes of its own (`bug_sizes`
+in the model's `rig`): `no_detached_check` at 2 leaves, so a region taken off twice before one
+checkpoint is walked. The rig also walks the design without the bugs, at each bug's sizes, through
+every step it takes from each state where a bug adds one (`rig_clean_plans`: a step out of a fork
+is walked once however many bugs fork there), and the code must take those as the design does: so
+a bug the code has is seen, not only told apart from the planted one (a code that tears down twice
+throws where the design ends once). Beside the design's state, a walk fails on an error nothing
+caught, on anything said on the console's error channel with a code no step of the design says,
+and on a warning no step gives.
+
+Three test files hold a rig. The design's walks at the rig's sizes, `today` planted
+(`formal-region-wake.test.ts`), run on every pull request in every engine, with core's browser
+project: they find code bugs. The walks from where each bug forks, at its sizes
+(`formal-region-wake-forks.test.ts`, about 11200 walks), and the walks that tell the code apart
+from each planted bug (`formal-region-wake-apart.test.ts`, the rig's `apart`, which check the rig
+itself, about 10400 walks) are too many for every pull request, so they run in Chromium only, in
+their own job (e2e.yml `formal-rig`, part of `ci ok` when it runs), in four parts side by side
+(`OGYGIA_FORMAL_RIG_SHARD`: each part takes every fourth planted bug, walks from where those fork
+and tells those apart, so it draws each of their graphs once), after `check` (check takes the
+runners first, and the parts run whether it passed or not): nightly, and when the formal area or a
+rig changes, or the setup that renders their server markup (`.github/scripts/ci-plan-inputs.ts`
+`formal_rig_job`). The plans are kept between runs under a hash of the formal area, the checker's
+version and what was asked (`src/rig-worker.ts`), so a new checker draws them afresh; the run lets
+the worker that draws them go as its server closes. A change to the runtime alone is walked by `formal-region-wake.test.ts`, in
+`check` and `browsers`, and by the long walks the next night. Every other run leaves both files out (`OGYGIA_FORMAL_RIG=1` lets them in). Each
+file says on the run's output how long its walks took, the first hundred and the last apart.
+
+### `today`
+
+`today`, in `src/models.ts`, names the planted bugs the code on main still has. A rig holds it to
+that: it walks the graph with `today` planted and every step must match; then, for each other
+planted bug, it walks to each step the bug adds (from a state the design without it shares) and on
+to a rest, and the code must differ somewhere on the way. A bug no step of the rig can tell is
+listed in the rig's `unseen`, with why; every other one the rig must tell, so a bug the code
+really has cannot sit outside `today`.
+
+Only a model with a `rig` has its `today` held to the code. Every other model says why it has none
+(`unrigged`), and its `today` is what was read from the code by hand, which nothing checks. The
+type says it (a model has a `rig` or an `unrigged`, never both, never neither), and `pnpm formal`
+prints which, per model. Today only RegionWake has a rig: the machine models, RegionHole,
+PageRetry and HydrateDrain are unrigged.
 
 ## Read a trace
 
@@ -174,6 +445,42 @@ fails on main, run and noted, in its own commit, then the fix. If the fix is lar
   before; holding it until the child is done would break "a closed scope lets go of anything given
   to it at once".
 
+- **A region removed in its own mount mounts nothing**, and its wake goes back to cold: the code
+  disposes what it hydrated (`hydrate_island` returns null when the region left during its own
+  mount), so the design, which first mounted it, was wrong and now matches.
+- **A throw in a component's own code is said even when its region left in that same code.** The
+  rig found the code dropped it: the teardown check ran before the wake's catch, which then saw its
+  visit over and stayed quiet, as it rightly does for a download the region no longer needs.
+  `region-wake.md` 4.4 says a throw while hydrating is said with its code; the code now says it.
+- **A module that throws after its region left is said.** A load a teardown made STALE still
+  lands, and its module's code still runs (`late`). The rig found the code dropped what it threw:
+  the wait was STALE before the module failed, so nothing listened. AGENTS.md: every failure is
+  handled with a reason or reported with a code, and a broken module is the app's bug however late
+  it lands; a download that failed stays quiet, as before.
+- **A component's effects run before the teardown checks its own code queued.** Svelte queues
+  their run as hydrating begins, before the component's code runs, so a region another region's
+  component took off the page is torn down after that component's effects ran (the rig holds the
+  code to this order).
+- **A component that throws runs up to three times**: hydration's strict attempt, its recovering
+  attempt, then Svelte's own client render when that throws too. The app's code (and whatever it
+  does to the page) runs each time; the design takes each as its own call.
+- **A first effect or a later render that takes its own region off the page and then throws is
+  said.** The rig found the code dropped it: the region's teardown unmounted the island before
+  Svelte's boundary handed the throw to its `onerror` (a microtask after the throw), and Svelte
+  drops it once the boundary is gone. The island's unmount now hands a throw its boundary took on
+  first: a render's is said as `region_rerender_failed`, a first effect's as a failed hydrate;
+  neither tells `regionFailed` (the region is no longer the page's). AGENTS.md: every failure is
+  reported with a code.
+
+- **A component that throws on every attempt leaves the server markup as it was.** The rig did not
+  compare what a failed hydrate leaves; now the design says it (`FailedKeepsMarkup`, planted
+  `failed_hydrate_wipes`) and the rig compares the region's markup at every check. The code left
+  the region empty: Svelte's recovering hydrate clears it before its client render, which threw
+  too. `region-wake.md`: on `failed`, "the server markup stays as it is", and 4.4 replays a held
+  click onto it. The code now puts back the nodes the region held before the first attempt. A
+  first effect or a later render that throws is not this: its island was live, and it is taken
+  down, its markup gone (#2376).
+
 ## What the models do not say
 
 - **No liveness for waits.** A machine's wait settles once its state comes or can no longer come
@@ -195,7 +502,98 @@ fails on main, run and noted, in its own commit, then the fix. If the fix is lar
   rule. The generated modules are kept matching the code (`pnpm lint`) for the designs that read
   them.
 
+## The core runtime's designs
+
+- **RegionWake** (`designs/RegionWake.tla`, from `flows/region-wake.md`): regions put on the page,
+  taken off, moved, a page navigated away; a wake that asks for its code, loads it (its module's
+  own code runs), waits for its turn and runs its component's code (up to three attempts), then
+  its effects; inside each piece of app code the app may take any region off the page, put one
+  back, touch another or navigate away, and a module or component may throw. Teardown checks run
+  in the microtask checkpoint, and what a lifetime had in flight goes STALE but still lands. It
+  says a live island is its lifetime's own (`LiveInItsVisit`) and made live only on the page
+  (`MountsOnPage`), a lifetime mounts once (`WakesOnce`) and ends once (`EndsOnce`), a region off
+  the page is at rest once torn down (`LeftAtRest`), every failure of the app's code (its module,
+  its component, its first effects, a later render) is said, a STALE one too, and a lifetime whose
+  island failed rests in `failed`, never quietly `cold` or `awake` (`FailureSaid`), a region whose
+  wake failed holds no island (`FailedHoldsNothing`), and a wake settles (`WakeSettles`). Its first
+  effects that throw fail the wake (said as a failed hydrate, the island taken down); awake, the app
+  changes a value the island reads (at the top of a task) and its render runs again, as app code: a
+  throw there is taken by the region's boundary, said as `region_rerender_failed`, and the island is
+  taken down, its wake failed (#2376). A lifetime that failed before its island went live shows
+  the server's markup (`FailedKeepsMarkup`). Every `regionMount` gets exactly one
+  `regionUnmount` (`MountsPaired`, from the plugin docs' hook table): the design keeps one number
+  per region (`hooked`, mounts told less unmounts told), which each step moves as its wake starts
+  or is over, so in the design it is a function of `wake` and adds no state; the planted bug
+  `failed_keeps_mount` drops the unmount of a wake that fails. The other hooks and events a woken
+  region tells (`regionHydrated`, `ogygia:hydrated`, `data-hydrated`) are steps of the design the
+  rig counts per lifetime (above), not variables of it: counters per lifetime nearly doubled its
+  states (201159 to 363538) and its run (29 s to 68 s), so they have no property or planted bug of
+  their own; the rig is held to them by code plants (the PR lists them). It does not say
+  yet: `offline` and `retrying` (a download
+  that fails and is tried again), `wake="visible"` and the other schedules (one "fires" stands for
+  each; every schedule arms the same capture, so none walks without it), held clicks and their
+  replay, a value changed inside other app code (Svelte runs that render inside the flush the other
+  code runs in, an order the design does not take), a live region (`live`: its first effects fail
+  its hydrate in `live-program.ts`; `region-rerender-said.test.ts` holds it, no design does), a
+  region nested in another's island, or a lake around the region.
+- **RegionHole** (`designs/RegionHole.tla`, from `flows/holes.md`): a hole's fetches, a twin's
+  answer, a write at its address, a refresh, a retry and a fresh mint of its address. It says an
+  answer painted is for the hole's address now (`ForIt`), only an answer changes what it shows
+  (`OnlyAnAnswerChangesIt`), no retry runs over an answer (`NoRetryOverAnswer`), a hole off the
+  page is at rest (`LeftAtRest`), no fetch goes to an address that refused (`RefusalStays`, 5.4),
+  a hole that failed has said so (`FailureTold`) and a STALE failure says nothing
+  (`ToldOnlyItsOwn`, 5.7), and a fetch settles (`Settles`). An answer from anywhere may land while
+  the hole's own fetch is out. It does not say yet: twins as holes of their own (5.5, a twin that
+  leaves keeps the other's retry: the design has one hole, and a twin's answer is one step; holding
+  5.5 needs the design over several holes sharing a flight per address), `offline` (a fetch that
+  fails while the browser is offline waits for `online`), batches (one fetch for many holes),
+  streamed answers, or a hole's island waking (that is RegionWake's). A hole that failed waits for
+  the page's try (#2394) or is given up with the page's other waiting holes (`retrying -> failed`);
+  `MaxTries` stands for the policy's tries as one hole sees them, and the page's shared budget, its
+  batch of waiting holes and the try a hole hands back are PageRetry's.
+- **PageRetry** (`designs/PageRetry.tla`, from `flows/holes.md`'s retrying and #2394): the page's
+  failed holes waiting for its one try (`runtime/hole-retries.ts`, the `page-retry` machine), over
+  three holes that ask alone or ride a batch, the policy's tries and the page's budget. The try
+  goes to every waiting hole that rides a batch, else the first that failed; a hole the try went to
+  sends its ask or hands the try back (it waits to be seen or clicked, or it left the page); a try
+  out past the server's deadline counts as failed. It says the budget the page holds spent is the
+  tries that failed and the one out, so a try handed back costs nothing (`BudgetOnlyForFailed`),
+  the tries the page counts are only those that failed (`CountsOnlyWhatWasSent`: no try is lost to
+  a hole that sent nothing), a calm page leaves no hole waiting, so a give-up and an answer let
+  every waiting hole go together (`LetGoTogether`), and every waiting hole asks, is given up or
+  leaves (`Settles`). It does not count time: the backoff, the spread a 429's `Retry-After` asks
+  for, the short random delay before the holes an answer lets go ask, and the 17 s deadline are one
+  step each. Its budget is one constant (`Budget`) for the whole run, while the code's grows with
+  each hole's first ask (`HoleRetries.tried()`): it is the larger of the policy's `floor` and its
+  `share` of the first asks, counted within its `window` when it has one. So the model never shows
+  a page whose later first asks let it retry more than `Budget` times, nor one whose budget shrank
+  as first asks left the window. A hole let go to ask, or one that handed the try back, is done here (what it asks
+  next is RegionHole's).
+- **HydrateDrain** (`designs/HydrateDrain.tla`, from `flows/region-wake.md`'s turn): regions that ask for their turn, scroll into or out of view, load
+  code, and leave. It says one turn is given per task (`OnePerTask`), the view first
+  (`ViewportFirst`), a region that left holds no turn (`LeftHoldsNoTurn`) and every turn asked for
+  is given (`Served`). It does not count time: the 48 ms snapshot wait and the 1 s hold for the
+  view are one "the timer fires" step each, so it does not say how long a turn waits.
+- **Lakes** are not modelled: the docs promise no ordering between a lake's regions beyond what
+  RegionWake and HydrateDrain already say of each region.
+
+- **A mapping narrowed by state.** A property maps the design's state into its promise's words
+  (`P!Heard(caller[c] = "waiting")`); the run holds where it leads from, the elements it ranges
+  over and the temporal shape, but not what each word reads. A mapping that adds a condition of
+  state (`caller[c] = "waiting" /\ Cardinality(...) > 1`) narrows the property unseen, unless a
+  planted bug shows outside it or a rig holds the design to the code.
+- **What calls app code, for designs other than regions.** `APP_MOVES` and `AppCode` are
+  region-shaped (a region's place, its wake), and a model says it calls app code by naming
+  `app_calls`, with `APP_CODE` keeping the kinds apart from it. The router's and the server's
+  designs (later rounds) call app code of other shapes (a load, a hook, a handler): they generalise
+  `APP_MOVES` to their own moves, and derive from the design whether it calls app code at all.
+
 ## What the models do not say yet
+
+Fairness is weak fairness on each `OwedBy(o)`, and nothing else: an owed step that stays enabled is
+taken. A promise that needs strong fairness (a step enabled now and then, never for good, is
+taken: a cache entry evicted under contention, a lock contended by owners that come and go) cannot
+be stated yet, so no design here says it.
 
 Promises in `packages/machine/README.md` (or a primitive's JSDoc) with no property and no planted
 bug yet, tracked in #2375:

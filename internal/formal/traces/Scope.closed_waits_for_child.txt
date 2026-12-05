@@ -20,12 +20,12 @@ It breaks AtOnceWhenClosed.
        -> [top |-> FALSE, mid |-> TRUE, leaf |-> FALSE]
      stack: <<>>
        -> <<[scope |-> "mid", phase |-> "children", list |-> <<>>]>>
-4. Child closes.
+4. Closes children.
      closed: [top |-> FALSE, mid |-> TRUE, leaf |-> FALSE]
        -> [top |-> FALSE, mid |-> TRUE, leaf |-> TRUE]
      stack: <<[scope |-> "mid", phase |-> "children", list |-> <<>>]>>
        -> <<[scope |-> "mid", phase |-> "child_returned", list |-> <<>>], [scope |-> "leaf", phase |-> "children", list |-> <<>>]>>
-5. No child to close.
+5. Closes children.
      stack: <<[scope |-> "mid", phase |-> "child_returned", list |-> <<>>], [scope |-> "leaf", phase |-> "children", list |-> <<>>]>>
        -> <<[scope |-> "mid", phase |-> "child_returned", list |-> <<>>], [scope |-> "leaf", phase |-> "take", list |-> <<>>]>>
 6. Cleanups taken.

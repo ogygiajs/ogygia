@@ -8,6 +8,7 @@ import { SEED_REF_KEY, seed_ref_reviver } from '../seed-ref-reviver.ts';
 import { parse_sidecar_text } from './wire-format.ts';
 import { boot_link } from './lazy-link.ts';
 import type { HeldLake } from './lakes.ts';
+import { fields_of, focused, put_back, watch_attempts } from './put-back.ts';
 import { report_thrown } from '../report-thrown.ts';
 import { mark_head, record_island_head, type HeadMark } from './head-copies.ts';
 import {
@@ -29,7 +30,7 @@ import {
 } from 'ogygia:boot/hook-bits';
 import type { LazyHooks } from '../contract/runtime-hooks.ts';
 import { emit as dt_emit } from '../events/bus.ts';
-import { warn } from '../messages/lazy.ts';
+import { OgygiaError, warn } from '../messages/lazy.ts';
 import { OG_FP, OG_HEALED, OG_RECOVERED, OGYGIA_KEEP } from '../wire-markup.ts';
 import { clock, say, type Fresh, type Stale } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
@@ -680,6 +681,7 @@ export function hydrate_island(
 	try {
 		head_mark = KIT_PAGES && kit_hydrates_page() ? null : mark_head();
 		if (!region.isConnected) return null;
+		const server = Array.from(region.childNodes);
 		unmark_html_ranges(region);
 		const ssr_children = Array.from(region.children);
 
@@ -713,7 +715,7 @@ export function hydrate_island(
 					context: nested_context(provided_ctx, region),
 					...recovery
 				});
-				return handle(app, unmount_app, pushed && guarded_push(pushed, entry));
+				return handle(app, catcher.unmounts(unmount_app), pushed && guarded_push(pushed, entry));
 			} finally {
 				set_current_region(null);
 				set_foreign_hydrate(null);
@@ -724,12 +726,28 @@ export function hydrate_island(
 		let healed = false;
 		let strict_error: unknown = null;
 		const after_hydrate = after_region_hydrate(region);
+		const active = focused();
+		const fields = fields_of(region);
+		const changes = watch_attempts(region);
 		try {
-			out = quietly(() => attempt(false));
-			healed = repaired;
-		} catch (err) {
-			strict_error = err;
-			out = attempt(true);
+			try {
+				out = quietly(() => attempt(false));
+				healed = repaired;
+			} catch (err) {
+				strict_error = err;
+				try {
+					out = attempt(true);
+				} catch (failed) {
+					try {
+						put_back(region, server, held, active, changes.takeRecords(), fields);
+					} catch (error) {
+						console.error(new OgygiaError('region_put_back_failed', { entry }), error);
+					}
+					throw failed;
+				}
+			}
+		} finally {
+			changes.disconnect();
 		}
 		catcher.mounted();
 		out.mount_failure = () => catcher.mount_failure();
@@ -848,7 +866,7 @@ export function hydrate_live(
 			});
 			catcher.mounted();
 			flushSync();
-			out = handle(app, unmount_app, guarded_push(pushed, entry));
+			out = handle(app, catcher.unmounts(unmount_app), guarded_push(pushed, entry));
 			out.mount_failure = () => catcher.mount_failure();
 			out.woke = () => catcher.woke();
 		}
@@ -921,11 +939,17 @@ export type WakeLink = {
 	render_failed: (el: Element, error: unknown) => void;
 };
 
+function throw_mount_failure(app: IslandHandle): void {
+	const failed = app.mount_failure?.();
+	if (failed) throw failed.error;
+}
+
 /**
  * An island's wake, once its module and this core are in (the region element's `#hydrate` loads
  * them, and handles what fails): its stylesheets, the Kit page, the seeds, the visitor's replay and
  * its scheduler turn, then the hydrate step and what follows it. It reaches the element's state
- * through `link`, which the element hands in. A wait gone `STALE` ends it quietly.
+ * through `link`, which the element hands in. A wait gone `STALE` ends it quietly, unless its first
+ * effects threw: that throw is the app's failure, said all the same.
  */
 export async function wake_island(
 	el: HTMLElement,
@@ -973,7 +997,7 @@ export async function wake_island(
 	// awaited now runs after it — mounted means they ran)
 	await Promise.resolve();
 	const t_mounted = clock.mono();
-	$await(turn.wait(snippets_settled(el, visit)));
+	$await(turn.wait(snippets_settled(el, visit)), throw_mount_failure(app));
 	const failed = app.mount_failure?.();
 	if (failed) {
 		link.taken_down(el);

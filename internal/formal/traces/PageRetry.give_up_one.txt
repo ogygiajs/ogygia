@@ -1,0 +1,79 @@
+PageRetry, with the planted bug give_up_one: the page gives up only the first waiting hole, and the rest wait on a calm page
+It breaks LetGoTogether.
+
+1. It starts.
+     phase = "calm"
+     fails = 0
+     fails_all = 0
+     going = {}
+     failed = {}
+     spent = 0
+     tries = 0
+     batch = <<FALSE, FALSE, FALSE>>
+     hole = <<"idle", "idle", "idle">>
+2. Asks.
+     hole: <<"idle", "idle", "idle">>
+       -> <<"asks", "idle", "idle">>
+3. Asks.
+     hole: <<"asks", "idle", "idle">>
+       -> <<"asks", "asks", "idle">>
+4. Owed by.
+     phase: "calm"
+       -> "waiting"
+     hole: <<"asks", "asks", "idle">>
+       -> <<"waiting", "asks", "idle">>
+5. Owed by.
+     hole: <<"waiting", "asks", "idle">>
+       -> <<"waiting", "waiting", "idle">>
+6. Owed by.
+     phase: "waiting"
+       -> "trying"
+     going: {}
+       -> {1}
+     spent: 0
+       -> 1
+     tries: 0
+       -> 1
+     hole: <<"waiting", "waiting", "idle">>
+       -> <<"going", "waiting", "idle">>
+7. Owed by.
+     hole: <<"going", "waiting", "idle">>
+       -> <<"sent", "waiting", "idle">>
+8. Owed by.
+     phase: "trying"
+       -> "waiting"
+     fails: 0
+       -> 1
+     fails_all: 0
+       -> 1
+     going: {1}
+       -> {}
+     hole: <<"sent", "waiting", "idle">>
+       -> <<"waiting", "waiting", "idle">>
+9. Owed by.
+     phase: "waiting"
+       -> "trying"
+     going: {}
+       -> {1}
+     spent: 1
+       -> 2
+     tries: 1
+       -> 2
+     hole: <<"waiting", "waiting", "idle">>
+       -> <<"going", "waiting", "idle">>
+10. Owed by.
+     hole: <<"going", "waiting", "idle">>
+       -> <<"sent", "waiting", "idle">>
+11. Owed by.
+     phase: "trying"
+       -> "calm"
+     fails: 1
+       -> 0
+     fails_all: 1
+       -> 2
+     going: {1}
+       -> {}
+     tries: 2
+       -> 0
+     hole: <<"sent", "waiting", "idle">>
+       -> <<"given_up", "waiting", "idle">>

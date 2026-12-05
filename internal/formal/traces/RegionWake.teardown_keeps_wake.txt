@@ -1,0 +1,49 @@
+RegionWake, with the planted bug teardown_keeps_wake: a teardown leaves the wake where it was, so a region off the page stays armed or awake
+It breaks LeftAtRest.
+
+1. It starts.
+     app_of = [r1 |-> 0, r2 |-> 0]
+     renders = 0
+     wake = [r1 |-> "cold", r2 |-> "cold"]
+     run_of = [r1 |-> 0, r2 |-> 0]
+     broke = [r1 |-> <<FALSE, FALSE>>, r2 |-> <<FALSE, FALSE>>]
+     late = [r1 |-> {}, r2 |-> {}]
+     app = [r1 |-> FALSE, r2 |-> FALSE]
+     fx = [r1 |-> FALSE, r2 |-> FALSE]
+     call = [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
+     checks = [r1 |-> 0, r2 |-> 0]
+     owed_say = [r1 |-> {}, r2 |-> {}]
+     said = [r1 |-> <<"no", "no">>, r2 |-> <<"no", "no">>]
+     life = [r1 |-> "detached", r2 |-> "detached"]
+     left = 0
+     markup = [r1 |-> "server", r2 |-> "server"]
+     run = [r1 |-> "none", r2 |-> "none"]
+     rr = [r1 |-> "none", r2 |-> "none"]
+     hooked = [r1 |-> 0, r2 |-> 0]
+     mounts = [r1 |-> <<0, 0>>, r2 |-> <<0, 0>>]
+     dom = [r1 |-> "out", r2 |-> "out"]
+     visit = [r1 |-> 0, r2 |-> 0]
+     ends = [r1 |-> <<0, 0>>, r2 |-> <<0, 0>>]
+2. Connects.
+     wake: [r1 |-> "cold", r2 |-> "cold"]
+       -> [r1 |-> "armed", r2 |-> "cold"]
+     life: [r1 |-> "detached", r2 |-> "detached"]
+       -> [r1 |-> "scheduled", r2 |-> "detached"]
+     dom: [r1 |-> "out", r2 |-> "out"]
+       -> [r1 |-> "in", r2 |-> "out"]
+     visit: [r1 |-> 0, r2 |-> 0]
+       -> [r1 |-> 1, r2 |-> 0]
+3. Leaves.
+     checks: [r1 |-> 0, r2 |-> 0]
+       -> [r1 |-> 1, r2 |-> 0]
+     left: 0
+       -> 1
+     dom: [r1 |-> "in", r2 |-> "out"]
+       -> [r1 |-> "out", r2 |-> "out"]
+4. Owed by.
+     checks: [r1 |-> 1, r2 |-> 0]
+       -> [r1 |-> 0, r2 |-> 0]
+     life: [r1 |-> "scheduled", r2 |-> "detached"]
+       -> [r1 |-> "detached", r2 |-> "detached"]
+     ends: [r1 |-> <<0, 0>>, r2 |-> <<0, 0>>]
+       -> [r1 |-> <<1, 0>>, r2 |-> <<0, 0>>]
