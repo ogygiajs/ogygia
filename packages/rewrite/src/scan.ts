@@ -50,8 +50,10 @@ export interface ScanState {
 	elements: OpenElements;
 	/** where in the page the walk became contested (`''`: it has not) */
 	contested_at: string;
-	/** where in the page the model became unsure of the browser's elements (`''`: it has not) */
-	unsure_at: string;
+	/** where in the page the browser's elements last began to stand apart from the model's */
+	doubt_at: string;
+	/** how many such doubts the walk has seen begin */
+	doubts: number;
 	/** per open element, what it is to the scan (`K_*`: a region, an island, a template, a
 	 *  declarative shadow root) */
 	kinds: number[];
@@ -87,7 +89,8 @@ export function scan_state(
 		in_body: region,
 		elements: new OpenElements(context, form),
 		contested_at: '',
-		unsure_at: '',
+		doubt_at: '',
+		doubts: 0,
 		kinds: context.map(() => 0),
 		regions: 0,
 		templates: 0,
@@ -245,6 +248,7 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 	const spans: Span[] = [];
 	let open = state.open;
 	let start = -1;
+	let span_doubts = -1;
 	let owned = false;
 	let carry_from = -1;
 	let comment = false;
@@ -258,8 +262,10 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 	const elements = state.elements;
 	let shared: readonly string[] = NO_CONTEXT;
 	for (const at = new MarkupCursor(html, elements); at.next();) {
-		if (elements.unsure !== '' && state.unsure_at === '' && at.kind !== 0)
-			state.unsure_at = near(html, at.end);
+		if (elements.doubts !== state.doubts && at.kind !== 0) {
+			state.doubts = elements.doubts;
+			state.doubt_at = near(html, at.end);
+		}
 		if (elements.contested !== '' && state.contested_at === '')
 			state.contested_at = near(html, at.end);
 		carry_from = -1;
@@ -279,10 +285,10 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 					name: open.name,
 					failed: contested_why(state)
 				});
-			else if (start !== -1 && elements.unsure !== '')
+			else if (start !== -1 && (span_doubts !== elements.doubts || elements.doubt !== -1))
 				refused.push({
 					name: open.name,
-					failed: `the browser may build the elements around it differently from ogygia, at ${state.unsure_at}: ${elements.unsure}`
+					failed: `the browser may build the elements around it differently from ogygia, at ${state.doubt_at}: ${elements.doubt_why}`
 				});
 			else if (start !== -1)
 				spans.push({
@@ -331,6 +337,7 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 						failed: taken === true ? null : taken
 					};
 					start = at.start;
+					span_doubts = elements.doubt === -1 ? elements.doubts : -1;
 					owned = island_around(state, csr);
 					if (shared.length !== elements.cut)
 						shared = Array.from({ length: elements.cut }, (_, i) => elements.name_at(i));
