@@ -48,7 +48,7 @@ kit=* csr=* page=* env=* wake=* keep=* children=text component=wrap props=* ttl=
 kit=* csr=* page=* env=* wake=* keep=* children=island component=wrap props=* ttl=* known=*
 
 ════ body 6 · 10752 cases ════
-<!--[--><!--[--><!--[0--><!--[0--><!--[0--><!--[--><section data-wrap=""><!--[1--><!--[0--><ogygia-region entry="hole-in" wake="none" remount="cache" data-og-lake="<fp1>"><b data-tiny="">tiny</b><!----></ogygia-region><!--]--><!--]--><!----><!----></section><!--]--><!--]--><!--]--><!--]--><!--]--><!--]-->
+<!--[--><!--[--><!--[0--><!--[0--><!--[0--><!--[--><section data-wrap=""><!--[1--><!--[0--><ogygia-region style="display:contents" entry="hole-in" wake="none" remount="cache" data-og-lake="<fp1>"><b data-tiny="">tiny</b><!----></ogygia-region><!--]--><!--]--><!----><!----></section><!--]--><!--]--><!--]--><!--]--><!--]--><!--]-->
 ──── with <fp1>=3b84af65b32bfb2e · 10752:
 kit=* csr=* page=* env=* wake=* keep=* children=hole component=wrap props=* ttl=* known=*
 
