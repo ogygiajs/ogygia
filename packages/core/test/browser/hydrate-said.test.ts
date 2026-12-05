@@ -31,6 +31,7 @@ const StateThenRead = (await import('./fixtures/StateThenRead.svelte')).default;
 const FieldsThenRead = (await import('./fixtures/FieldsThenRead.svelte')).default;
 const RowsThenRead = (await import('./fixtures/RowsThenRead.svelte')).default;
 const EachNamesThenRead = (await import('./fixtures/EachNamesThenRead.svelte')).default;
+const EachWholesThenRead = (await import('./fixtures/EachWholesThenRead.svelte')).default;
 const HtmlThenRead = (await import('./fixtures/HtmlThenRead.svelte')).default;
 const { boot_link } = await import('../../src/runtime/lazy-link.ts');
 const { L_LAKE_RELEASE } = await import('../../src/runtime/boot-link-index.ts');
@@ -1046,8 +1047,33 @@ test('an island whose failed hydrate renamed its fields in the client’s order 
 		hydrate_island(region, '/each-names-then-read', mod, EACH_NAMES_THEN_READ, false)
 	).toThrow(error);
 	sleep.close();
-	expect(input(region, 'input[name=b]').value).not.toBe('A');
-	if (input(region, 'input[name=a]').value !== 'A') expect(put_back_said().join('')).toContain('a');
+	expect(input(region, 'input[name=b]').value).toBe('');
+	expect(input(region, 'input[name=a]').value).toBe('A');
+	expect(put_back_said()).toEqual([]);
+	region.remove();
+});
+
+const EACH_WHOLES_THEN_READ = from_b64(inject('each_wholes_then_read_render_b64'));
+
+test('an island whose failed hydrate gave its details and editable blocks ids in the client’s order keeps each open state and text where the visitor left it, under its server id (#2437 review 10)', () => {
+	const region = document.createElement('ogygia-region');
+	region.innerHTML = EACH_WHOLES_THEN_READ;
+	document.body.append(region);
+	const sleep = rootLife();
+	watch_region(sleep, region);
+	region.querySelector<HTMLDetailsElement>('#da')!.open = true;
+	region.querySelector('#ca')!.textContent = 'CA';
+	const { value, error } = given_up_value();
+	const mod = with_props(EachWholesThenRead, { nm: ['b', 'a'], read: () => String(value.count) });
+	expect(() =>
+		hydrate_island(region, '/each-wholes-then-read', mod, EACH_WHOLES_THEN_READ, false)
+	).toThrow(error);
+	sleep.close();
+	expect(region.querySelector<HTMLDetailsElement>('#da')!.open).toBe(true);
+	expect(region.querySelector<HTMLDetailsElement>('#db')!.open).toBe(false);
+	expect(region.querySelector('#ca')!.textContent).toBe('CA');
+	expect(region.querySelector('#cb')!.textContent).toBe('');
+	expect(put_back_said()).toEqual([]);
 	region.remove();
 });
 

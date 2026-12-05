@@ -28,6 +28,7 @@ import StateThenRead from './fixtures/StateThenRead.svelte';
 import FieldsThenRead from './fixtures/FieldsThenRead.svelte';
 import RowsThenRead from './fixtures/RowsThenRead.svelte';
 import EachNamesThenRead from './fixtures/EachNamesThenRead.svelte';
+import EachWholesThenRead from './fixtures/EachWholesThenRead.svelte';
 import HtmlThenReadServer from './fixtures/HtmlThenReadServer.svelte';
 import HeadStyle from './fixtures/HeadStyle.svelte';
 import NestedProbe from './fixtures/NestedProbe.svelte';
@@ -162,6 +163,8 @@ declare module 'vitest' {
 		rows_then_read_render_b64: string;
 		/** `render(EachNamesThenRead, { nm: ['a', 'b'] })`: two fields named by an each block, then a read — base64. */
 		each_names_then_read_render_b64: string;
+		/** `render(EachWholesThenRead, { nm: ['a', 'b'] })`: details and editable blocks given ids by an each block, then a read — base64. */
+		each_wholes_then_read_render_b64: string;
 		/** `render(HtmlThenReadServer)`: an {@html} range, a kept widget and a field, then a read, as the compiler stamps it — base64. */
 		html_then_read_render_b64: string;
 		/** `render(ThrowsOnMount, { text: 'one' })`: a live region whose first effect throws — base64. */
@@ -316,6 +319,10 @@ export default async function setup(project: TestProject) {
 	project.provide(
 		'each_names_then_read_render_b64',
 		b64(render(EachNamesThenRead, { props: { nm: ['a', 'b'], read: () => '3' } }).body)
+	);
+	project.provide(
+		'each_wholes_then_read_render_b64',
+		b64(render(EachWholesThenRead, { props: { nm: ['a', 'b'], read: () => '3' } }).body)
 	);
 	project.provide(
 		'html_then_read_render_b64',
