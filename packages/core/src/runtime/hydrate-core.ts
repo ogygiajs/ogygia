@@ -463,7 +463,7 @@ function base_key(el: Element): string {
 }
 
 function value_of(el: Element): string | null {
-	if (el instanceof HTMLOptionElement) return el.value;
+	if (el.localName === 'option') return (el as HTMLOptionElement).value;
 	return el.localName === 'input' ? el.getAttribute('value') : null;
 }
 
@@ -531,7 +531,7 @@ function holds_state(el: Element): boolean {
 		return el.value !== '';
 	}
 	if (el instanceof HTMLTextAreaElement) return el.value !== '';
-	if (el instanceof HTMLOptionElement) return el.selected;
+	if (el.localName === 'option') return (el as HTMLOptionElement).selected;
 	if (el instanceof HTMLDetailsElement || el instanceof HTMLDialogElement) return el.open;
 	return shadow_holds_state(el);
 }
@@ -607,7 +607,8 @@ function carry_value(live: Element, copy: Element): void {
 			input.indeterminate = live.indeterminate;
 		} else input.value = live.value;
 	} else if (live instanceof HTMLTextAreaElement) (copy as HTMLTextAreaElement).value = live.value;
-	else if (live instanceof HTMLOptionElement) (copy as HTMLOptionElement).selected = live.selected;
+	else if (live.localName === 'option')
+		(copy as HTMLOptionElement).selected = (live as HTMLOptionElement).selected;
 	else if (live instanceof HTMLDetailsElement) (copy as HTMLDetailsElement).open = live.open;
 	else if (live instanceof HTMLDialogElement) (copy as HTMLDialogElement).open = live.open;
 }
