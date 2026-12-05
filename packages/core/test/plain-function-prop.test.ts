@@ -250,3 +250,24 @@ describe('a store with methods of its own is refused, never crossing without the
 		expect(() => wire_of({ api: store })).toThrow(/can't cross/);
 	});
 });
+
+describe('a store refused in an island prop keeps its own words (#2385)', () => {
+	class S2 {
+		subscribe(run: (v: number) => void) {
+			run(0);
+			return () => {};
+		}
+		bump() {}
+	}
+	const wired = () =>
+		new PropsWire(prepare_region_props({ s: new S2() }, 'Probe'), 'Probe').wire(null);
+
+	it('names the island, the prop and the method, and how to fix it', () => {
+		expect(wired).toThrow(/island Probe[\s\S]*prop `s`[\s\S]*`bump`/);
+		expect(wired).toThrow(/import\.meta\.og\.store\(factory\)/);
+	});
+
+	it('is not told as a snippet that did not freeze', () => {
+		expect(wired).not.toThrow(/Svelte snippet/);
+	});
+});
