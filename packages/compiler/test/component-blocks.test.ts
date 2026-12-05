@@ -104,8 +104,18 @@ describe('the CSS preprocess keeps the script it strips', () => {
 describe('which files hold JS regions', () => {
 	test('a JS or TS module is one region from its start, a query after its name included', () => {
 		const src = `export const a = 1;`;
-		for (const id of ['/a/b.ts', '/a/b.js?raw', '/a/b.svelte.ts', '/a/b.mts?v=1'])
-			expect(og_js_regions(src, id, MARKUP)).toEqual([{ code: src, offset: 0 }]);
+		for (const [id, lang] of [
+			['/a/b.ts', 'ts'],
+			['/a/b.js?raw', 'js'],
+			['/a/b.svelte.ts', 'ts'],
+			['/a/b.mts?v=1', 'ts']
+		])
+			expect(og_js_regions(src, id, MARKUP)).toEqual([{ code: src, offset: 0, lang }]);
+	});
+
+	test('a component script is read in the dialect its lang names, TypeScript or JavaScript (#2313)', () => {
+		const src = '<script lang="ts">let a: number = 1;</script><script module>let b = 2;</script>';
+		expect(og_js_regions(src, '/a/B.svelte', MARKUP)!.map((r) => r.lang)).toEqual(['ts', 'js']);
 	});
 
 	test('a content file is not a host: the markdown preprocessor owns it', () => {

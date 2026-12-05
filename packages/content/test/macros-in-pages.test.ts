@@ -29,7 +29,9 @@ const page_ctx = (id: string, page: string) => {
 		root: '/app',
 		alias: [],
 		markupExts: ['.svelte'] as const,
-		regions: () => [{ code: page.slice(open, page.indexOf('</script>')), offset: open }],
+		regions: () => [
+			{ code: page.slice(open, page.indexOf('</script>')), offset: open, lang: 'js' as const }
+		],
 		watch: () => {}
 	};
 };

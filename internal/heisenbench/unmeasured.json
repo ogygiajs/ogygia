@@ -1,6 +1,14 @@
 {
 	"exempt": [
 		{
+			"id": "packages/compiler/src/parse/oxc.ts > parse_region",
+			"reason": "build time, once per script region a macro reads: names its dialect and calls parse_module; the parse is the cost, counted where parse_module is"
+		},
+		{
+			"id": "packages/compiler/src/parse/scan.ts > lang_of",
+			"reason": "build time, per script block: two string compares, constant work; proven in packages/compiler/test/component-blocks.test.ts (#2313)"
+		},
+		{
 			"id": "packages/compiler/src/link/build-output.ts > page_read_report > rel",
 			"reason": "build time, once per server build: names each module of the page-read report relative to the app; proven in packages/compiler/test/page-data-reads.test.ts"
 		},
@@ -7057,10 +7065,6 @@
 			"reason": "a filter over one component's blocks (a handful), constant work per block; component-blocks.test.ts runs it"
 		},
 		{
-			"id": "packages/compiler/src/parse/scan.ts > og_js_regions > map:0~69761c",
-			"reason": "maps one component's script blocks to regions, constant work per block; component-blocks.test.ts runs it"
-		},
-		{
 			"id": "packages/compiler/src/transportables.ts > moduleScriptOf > find:0~9b8e10",
 			"reason": "finds the module script among one component's blocks (a handful); component-blocks.test.ts runs it"
 		},
@@ -7127,10 +7131,6 @@
 		{
 			"id": "packages/compiler/src/parse/scan.ts > markdown_scripts",
 			"reason": "the macro check of a markdown page that names import.meta.og. (rare), linear in its text; test/macros-need-plugin.test.ts runs it"
-		},
-		{
-			"id": "packages/compiler/src/parse/scan.ts > MarkdownPage > scripts > map:0~0690ae",
-			"reason": "per script block of the markdown check above, one slice; test/macros-need-plugin.test.ts runs it"
 		},
 		{
 			"id": "packages/compiler/src/parse/scan.ts > MarkdownPage > constructor",

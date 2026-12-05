@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module';
+import { is_js_module, type JsRegion } from './scan.ts';
 
 /**
  * An AST node as the compiler's passes read it: oxc's ESTree and Svelte's template AST, walked
@@ -55,6 +56,12 @@ export function parse_module(code: string, id: string): ParseResult {
 	} catch {
 		return { program: null, ok: false, comments: [] };
 	}
+}
+
+/** Parse one region of the module `id` ({@link og_js_regions}) in its own dialect: a module by its
+ *  name, a markup script by its `lang`. */
+export function parse_region(region: JsRegion, id: string): ParseResult {
+	return parse_module(region.code, is_js_module(id) ? id : `${id.split('?')[0]}.${region.lang}`);
 }
 
 type Span = { start: number; end: number };
