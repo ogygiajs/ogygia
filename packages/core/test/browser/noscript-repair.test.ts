@@ -27,7 +27,10 @@ test('an island whose server markup holds a <noscript>, changed before it wakes,
 	);
 	const region = document.querySelector('ogygia-region')!;
 	region.insertAdjacentHTML('beforeend', NOSCRIPT);
-	expect(region.querySelector('noscript')!.firstElementChild, 'the page reads it as text').toBeNull();
+	expect(
+		region.querySelector('noscript')!.firstElementChild,
+		'the page reads it as text'
+	).toBeNull();
 	bootDev();
 	region.querySelector('[data-testid="count"]')!.textContent = 'changed';
 	await userEvent.click(region.querySelector('span')!);
