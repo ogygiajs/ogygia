@@ -5929,16 +5929,48 @@
 			"reason": "one coded error made for a promise that can no longer settle, once per promise: constant work"
 		},
 		{
-			"id": "packages/core/src/runtime/viewport.ts > Tracker > #hear_swaps > MutationObserver:0~c14ef5",
+			"id": "packages/core/src/runtime/viewport.ts > Tracker > constructor > Hearing:2~c14ef5",
 			"reason": "browser only: a box-less region's content was swapped; it hands the records to #swapped, constant work"
 		},
 		{
-			"id": "packages/core/src/runtime/viewport.ts > Tracker > #hear_swaps",
-			"reason": "browser only: a box-less target followed into is observed for swaps (one map entry, one observe), constant work; viewport-shared.test.ts runs it in three engines"
+			"id": "packages/core/src/runtime/viewport.ts > Tracker > constructor > Hearing:2~ca7a38",
+			"reason": "browser only: a node on the path from a text-only region to its holder gained or lost a child; it hands the records to #moved, constant work"
 		},
 		{
-			"id": "packages/core/src/runtime/viewport.ts > Tracker > #stop_swaps > micro:0~165f8c",
-			"reason": "browser only: hands the swap records not yet delivered to #swapped, constant work"
+			"id": "packages/core/src/runtime/viewport.ts > Hearing > constructor",
+			"reason": "browser only: three fields kept, once per tracker, constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > Hearing > of",
+			"reason": "browser only: one map read"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > Hearing > hear",
+			"reason": "browser only: a target is observed for its mutations (one map entry, one observe the first time), constant work; viewport-shared.test.ts runs it in three engines"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > Hearing > stop",
+			"reason": "browser only: when a target's last watcher goes, the observer disconnects and observes the targets left again, linear in them; viewport-shared.test.ts runs it in three engines"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > Hearing > stop > micro:0~357796",
+			"reason": "browser only: hands the records not yet delivered to the owner's handler, constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > Tracker > #hear_moves",
+			"reason": "browser only, on every settle of a text-only region: compares the path to its holder with the one it had (a few ancestors), and hears or stops only the nodes that changed"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > Tracker > #hear_moves > every:0~5cad5e",
+			"reason": "browser only: one identity compare per node of the path"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > Tracker > #moved",
+			"reason": "browser only: per batch of child changes on paths to holders, one map read per record, then one settle per region they stand for; region-box.test.ts runs it in three engines"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > path_to",
+			"reason": "browser only, per settle of a text-only region with a holder: one parent step per ancestor up to the holder, through shadow roots"
 		},
 		{
 			"id": "packages/core/src/server/kit-context.ts > held_root_context",
