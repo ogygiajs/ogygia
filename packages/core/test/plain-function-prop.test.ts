@@ -7,6 +7,8 @@ import { prepare_region_props } from '../src/region-snippet.ts';
 import { SnippetRender } from '../src/snippet-render.ts';
 import { createRawSnippet, type Snippet } from 'svelte';
 import * as fixture from './fixtures/BareSnippet.svelte';
+import { writable } from 'svelte/store';
+import { PropsWire } from '../src/server/props-wire.ts';
 
 const { bare_snippet } = fixture as unknown as { bare_snippet: () => Snippet };
 const SVELTE_SERVER: string = 'svelte/internal/server';
@@ -89,5 +91,28 @@ describe('a plain function passed as an island prop', () => {
 		const out = prepare_region_props({ children: snip });
 		// branded → not re-frozen, same reference kept
 		expect(out.children).toBe(snip);
+	});
+});
+
+describe('a callback inside a prop (#2385)', () => {
+	const cross = (v: unknown) =>
+		new PropsWire(prepare_region_props({ v }, 'Probe'), 'Probe').wire(null).text;
+	const callback = (item: unknown) => void item;
+	it.each([
+		['an object', { config: { onSelect: callback } }],
+		['an array', [callback]],
+		['a Map', new Map([['onSelect', callback]])],
+		['a Set', new Set([callback])],
+		["a store's value", writable(callback)],
+		['an object, taking no arguments', { config: { onSave: () => 1 } }]
+	])('a callback inside %s is refused, never crossing as an empty snippet', (_, v) => {
+		expect(() => cross(v)).toThrow(/function_prop_cannot_cross/);
+	});
+
+	it('a snippet inside an object or an array still freezes to its HTML', () => {
+		const raw = createRawSnippet(() => ({ render: () => '<p>raw</p>' }));
+		expect(cross({ slots: { raw }, list: [bare_snippet()] })).toMatch(
+			/\\u003Cp>raw\\u003C\/p>[\s\S]*\\u003Ch2>hi\\u003C\/h2>/
+		);
 	});
 });
