@@ -343,9 +343,9 @@ export function restore_with(
 	};
 
 	/** A page's own comments under `host` that read like marks, as the page wrote them again. */
-	const unescape = (host: Element, k: string) => {
+	const unescape = (under: Node, k: string) => {
 		const was = `og-e ${k} `;
-		for (const c of comments(host, was)) c.data = c.data.slice(was.length);
+		for (const c of comments(under, was)) c.data = c.data.slice(was.length);
 	};
 
 	const drop_marks = (host: Element) => {
@@ -653,7 +653,10 @@ export function restore_with(
 		checked.push([host, k]);
 		if (!late) restored++;
 	}
-	for (const [host, k] of read) unescape(host, k);
+	for (const [host, k] of read) {
+		unescape(host, k);
+		if (host.shadowRoot) unescape(host.shadowRoot, k);
+	}
 	for (const [host, k] of checked) verify(host, k);
 	if (root === page) marks[0] = page.currentScript;
 	if (live) roots.adopt(waits);

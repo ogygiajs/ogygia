@@ -318,12 +318,6 @@ function replace_all(s: string, from: string, to: string): string {
 	return s.indexOf(from) === -1 ? s : s.replaceAll(from, to);
 }
 
-/** Whether host `id` is open on `stack`: what its restore reads is inside it. */
-function in_host(stack: readonly Frame[], id: number): boolean {
-	for (let s = stack.length - 1; s >= 0; s--) if (stack[s].host === id) return true;
-	return false;
-}
-
 interface Frame {
 	/** a custom element's id (K), or -1 */
 	host: number;
@@ -1041,11 +1035,8 @@ export function settle(
 				: `<!--og-c ${p.k}.${p.i} t ${comment_json(decode(was))}-->`;
 	};
 
-	let after_c = false;
 	for (const tok = new Lexer(html); tok.next();) {
 		if (tok.contested) break;
-		const svelte_comment = after_c;
-		after_c = false;
 		// inside a head asset being lifted out of a document's body: nothing to rewrite until its end
 		if (head_cut) {
 			if (tok.t === 'end' && tok.name === head_cut.name && --head_cut.depth === 0) {
@@ -1076,12 +1067,13 @@ export function settle(
 				if (sp !== -1 && sp < tok.end) {
 					const k = html.slice(at + 5, sp);
 					const id = k === '-' ? -1 : host_id(k);
-					const parent = stack[stack.length - 1];
-					const own_tree =
-						!svelte_comment &&
-						!!parent &&
-						(parent.host !== -1 ? plan.has(parent.host) : parent.introduced);
-					if (!plan.has(id) || own_tree || !in_host(stack, id)) {
+					let read = plan.has(id) && !(stack[stack.length - 1]?.tpl ?? false);
+					if (read) {
+						let s = stack.length - 1;
+						while (s >= 0 && stack[s].host !== id) s--;
+						read = s >= 0;
+					}
+					if (!read) {
 						out.push(html.slice(pos, at));
 						pos = sp + 1;
 					}
@@ -1099,7 +1091,6 @@ export function settle(
 			pos = tok.end;
 			if (is_c && html.startsWith(' c-->', tok.end - 5)) {
 				out.push(plan.has(k) ? html.slice(tok.start, tok.end) : '');
-				after_c = true;
 				continue;
 			}
 			out.push(''); // filled by finish_text
@@ -1222,7 +1213,8 @@ export function settle(
 					next: 0,
 					owned: false,
 					under: -1,
-					introduced
+					introduced,
+					tpl: name === 'template' || (parent?.tpl ?? false)
 				});
 			continue;
 		}
