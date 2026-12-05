@@ -11,8 +11,6 @@ const WATCHED: MutationObserverInit = {
 	attributeOldValue: true
 };
 
-const FIELDS: ReadonlySet<string> = new Set(['input', 'select', 'textarea', 'button', 'option']);
-
 const as_key = (name: string, v: string | null): string | null =>
 	name === 'type' && (!v || v.toLowerCase() === 'password') ? 'text' : v;
 
@@ -54,10 +52,7 @@ class SleepWatch {
 			if (r.type === 'attributes') {
 				const el = r.target as Element;
 				const name = r.attributeName!;
-				if (
-					FIELDS.has(el.localName) &&
-					as_key(name, r.oldValue) !== as_key(name, el.getAttribute(name))
-				) {
+				if ('form' in el && as_key(name, r.oldValue) !== as_key(name, el.getAttribute(name))) {
 					this.renamed.add(el);
 					this.saw_added = true;
 				}
