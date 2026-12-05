@@ -23,6 +23,10 @@ const PIECES: readonly string[] = [
 	'<g>',
 	'</g>',
 	'<circle/>',
+	'<svg a=b/>',
+	'<foreignObject a=b/>',
+	'<mi a=b/>',
+	'<g a="b"/>',
 	'<mi>',
 	'</mi>',
 	'<mtext>',
@@ -90,3 +94,21 @@ test('noscript_spans finds the HTML <noscript> elements this engine builds, insi
 		expect(found.sort(), html).toEqual(engine_texts(html));
 	}
 });
+
+test.each([
+	'<svg a=b/><noscript>x</noscript></svg>',
+	'<svg><foreignObject a=b/><noscript><p>x</p></noscript></foreignObject></svg>',
+	'<math><mi a=b/><noscript>x</noscript></math>',
+	'<svg a="b"/><noscript>x</noscript>',
+	'<svg a/><noscript>x</noscript>',
+	'<svg a= /><noscript>x</noscript></svg>',
+	"<svg a=b='c/>'><noscript>x</noscript></svg>"
+])(
+	'noscript_spans reads a `/` that ends an unquoted attribute value as the value’s, never as a tag that closes itself, as this engine does: %s',
+	(html) => {
+		const spans = noscript_spans(html);
+		const found: string[] = [];
+		for (let k = 0; k < spans.length; k += 4) found.push(html.slice(spans[k + 1], spans[k + 2]));
+		expect(found.sort()).toEqual(engine_texts(html));
+	}
+);
