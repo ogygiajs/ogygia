@@ -400,12 +400,12 @@ async function asleep_below_until_scrolled(inner: string): Promise<void> {
 	}
 }
 
-const SHALLOW = '<form><p>first</p><p>second</p></form>';
+const SHALLOW = '<form><input name="a" /><input name="b" /></form>';
 
-it('a region holding a button and a closed dialog with content the walk reads, below the screen, stays asleep until it is scrolled to (#2470 review 9)', () =>
+it('a region holding a button and a closed dialog holding only elements the walk reads, below the screen, stays asleep until it is scrolled to (#2470 review 9)', () =>
 	asleep_below_until_scrolled(`<button>open</button><dialog>${SHALLOW}</dialog>`));
 
-it('a region holding a button and a hidden panel with content the walk reads, below the screen, stays asleep until it is scrolled to (#2470 review 9)', () =>
+it('a region holding a button and a hidden panel holding only elements the walk reads, below the screen, stays asleep until it is scrolled to (#2470 review 9)', () =>
 	asleep_below_until_scrolled(`<button>open</button><div hidden>${SHALLOW}</div>`));
 
 it('a region holding twenty cards at its top level, below the screen, stays asleep until it is scrolled to (#2470 review 9)', () =>
@@ -457,7 +457,7 @@ async function wakes_when_shown(
 }
 
 it('a region on screen whose hidden piece is shown as display: contents by a class outside the region wakes (#2470 review 10)', () =>
-	wakes_when_shown(R('<div class="p"><div style="height: 50px">x</div></div>'), { asleep: true }));
+	wakes_when_shown(R('<div class="p"><div style="height: 50px"></div></div>'), { asleep: true }));
 
 it('a region below the screen whose hidden piece is shown with no height, holding a fixed box on screen, wakes (#2470 review 10)', () =>
 	wakes_when_shown(below(R(`<div class="q">${FIXED}</div>`)), { asleep: true }));
@@ -465,7 +465,7 @@ it('a region below the screen whose hidden piece is shown with no height, holdin
 it('a region on screen whose hidden piece, inside a display: contents span, is shown as display: contents wakes (#2470 review 10)', () =>
 	wakes_when_shown(
 		R(
-			'<span style="display: contents"><div class="p"><div style="height: 50px">x</div></div></span>'
+			'<span style="display: contents"><div class="p"><div style="height: 50px"></div></div></span>'
 		),
 		{ asleep: true }
 	));

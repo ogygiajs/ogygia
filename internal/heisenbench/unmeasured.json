@@ -4882,7 +4882,7 @@
 		},
 		{
 			"id": "packages/core/src/runtime/viewport.ts > Tracker > #swapped",
-			"reason": "browser only: a box-less region's content swap, linear in its records (a handful per swap); viewport-shared.test.ts runs it in three engines"
+			"reason": "browser only: a change anywhere in a watched box-less region, children or text, linear in its records, each climbing to the nearest observed element; measured with 50 watched regions of 100 items: 5000 text edits re-settled in 12 to 16 ms per round, in three engines; viewport-shared.test.ts runs it in three engines"
 		},
 		{
 			"id": "packages/core/src/runtime/viewport.ts > Tracker > watch > micro:0~813366",
