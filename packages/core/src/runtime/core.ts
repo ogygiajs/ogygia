@@ -662,6 +662,7 @@ class OgygiaRegion extends HTMLElement {
 			this.#ssr_html = pristine ?? snapshot_markup(this);
 			// (a pristine copy predates this connect: the live DOM may already differ, so it compares)
 			if (pristine != null) mark_region_changed(this);
+			// oxlint-disable-next-line ogygia/no-silent-failures -- noscript_ready never rejects: a failed load is said by the parse that waits on it (test: noscript-scan-unloaded)
 			if (this.#ssr_html !== null) void noscript_ready(this.#ssr_html);
 		}
 		if (this.#ssr_html !== null) this.#watch();
