@@ -417,6 +417,42 @@ const NOT_CUSTOM: ReadonlySet<string> = new Set([
 	'missing-glyph'
 ]);
 
+// @why the HTML spec's valid custom element name: a lower-case ASCII letter, then PCENChars with a dash among them, and not one of the reserved names; any other host takes no shadow root (test: test/rewrite.test.ts › a host in a shadow root template on an element whose name has a dash but is no valid custom element name (the browser attaches no root) renders with no marks (#2529))
+function valid_custom_name(name: string): boolean {
+	const first = name.charCodeAt(0);
+	if (!(first >= 97 && first <= 122) || name.indexOf('-') === -1 || NOT_CUSTOM.has(name))
+		return false;
+	for (let i = 1; i < name.length; ) {
+		const c = name.codePointAt(i)!;
+		if (!pcen_char(c)) return false;
+		i += c > 0xffff ? 2 : 1;
+	}
+	return true;
+}
+
+function pcen_char(c: number): boolean {
+	return (
+		c === 0x2d ||
+		c === 0x2e ||
+		(c >= 0x30 && c <= 0x39) ||
+		c === 0x5f ||
+		(c >= 0x61 && c <= 0x7a) ||
+		c === 0xb7 ||
+		(c >= 0xc0 && c <= 0xd6) ||
+		(c >= 0xd8 && c <= 0xf6) ||
+		(c >= 0xf8 && c <= 0x37d) ||
+		(c >= 0x37f && c <= 0x1fff) ||
+		(c >= 0x200c && c <= 0x200d) ||
+		(c >= 0x203f && c <= 0x2040) ||
+		(c >= 0x2070 && c <= 0x218f) ||
+		(c >= 0x2c00 && c <= 0x2fef) ||
+		(c >= 0x3001 && c <= 0xd7ff) ||
+		(c >= 0xf900 && c <= 0xfdcf) ||
+		(c >= 0xfdf0 && c <= 0xfffd) ||
+		(c >= 0x10000 && c <= 0xeffff)
+	);
+}
+
 /**
  * What the start tag `name` (in `space`, its attributes from `name_end`) opens, as the browser reads
  * it: a `<template>` is a declarative shadow root only with a mode of open or closed, on an element
@@ -436,7 +472,7 @@ export function template_kind(
 	if (
 		host !== undefined &&
 		!SHADOW_HOSTS.has(host) &&
-		(host.indexOf('-') === -1 || !is_alpha(host.charCodeAt(0)) || NOT_CUSTOM.has(host))
+		!valid_custom_name(host)
 	)
 		return TEMPLATE_PLAIN;
 	let mode = '';
