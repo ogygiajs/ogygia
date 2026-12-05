@@ -368,6 +368,41 @@ describe('element rewrites: the restore', () => {
 		expect(none.html.endsWith(restore_call(0))).toBe(true);
 	});
 
+	it('a host in a template the browser keeps inert, a plain one, one with a mode it does not know, a second on one host or one on a host that takes no shadow root, renders with no marks, and the page calls no restore for it (#2529)', async () => {
+		const inert = [
+			'<div><template><demo-card>b</demo-card></template></div>',
+			'<div><template shadowrootmode="bogus"><demo-card>b</demo-card></template></div>',
+			'<div><template shadowrootmode=""><demo-card>b</demo-card></template></div>',
+			'<div><template shadowrootmode="open"></template><template shadowrootmode="open"><demo-card>b</demo-card></template></div>',
+			'<a href="/"><template shadowrootmode="open"><demo-card>b</demo-card></template></a>',
+			'<div><template><div><template shadowrootmode="open"><demo-card>b</demo-card></template></div></template></div>'
+		];
+		for (const body of inert) {
+			const { chunk } = chunked([scoped()]);
+			await chunk(doc(island('<demo-card>a</demo-card>')), { done: false });
+			const out = await chunk(island(body));
+			expect(out.html, body).toContain('sc-demo-card');
+			expect(out.html.match(/ og-[a-z]+=|<!--og-/g), body).toBeNull();
+			expect(out.html, body).not.toContain('__og_restore(');
+		}
+	});
+
+	it('a host in a shadow root the browser attaches, a mode in any case or closed, on a custom element or after text, keeps its marks and enters the root (#2529)', async () => {
+		const live = [
+			'<div><template shadowrootmode="OPEN"><demo-card>b</demo-card></template></div>',
+			'<div><template shadowrootmode="closed"><demo-card>b</demo-card></template></div>',
+			'<x-host><template shadowrootmode="open"><demo-card>b</demo-card></template></x-host>',
+			'<div>t<template shadowrootmode="open"><demo-card>b</demo-card></template></div>'
+		];
+		for (const body of live) {
+			const { chunk } = chunked([scoped()]);
+			await chunk(doc(island('<demo-card>a</demo-card>')), { done: false });
+			const out = await chunk(island(body));
+			expect(out.html, body).toContain('<demo-card og-h="');
+			expect(out.html.endsWith(RESTORE_CALL_FULL), body).toBe(true);
+		}
+	});
+
 	it('a restore that waits because its chunk ended inside a tag goes out with the next chunk’s as one call that counts both (#2432)', async () => {
 		const { chunk } = chunked([scoped()]);
 		await chunk(doc(island('<demo-card>a</demo-card>')).replace('</body></html>', ''), {

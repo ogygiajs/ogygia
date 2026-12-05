@@ -1211,3 +1211,20 @@ test('a host in a plain template in a region answer is never planned and keeps n
 	t.innerHTML = s.html;
 	expect(marks_in(t.content.querySelector('template')!)).toEqual([]);
 });
+
+test('a template in a host keeps what the page wrote in it, a comment that reads like an ogygia mark too, in a page and in a region answer, and the host is restored around it (#2529)', async () => {
+	const inner = '<p>a</p><template><x-k><!--og-c 0.0 c--><i>z</i></x-k></template><i>y</i>';
+	const s = await served(`<demo-card>${inner}</demo-card>`);
+	expect(s.planned).toBe(1);
+	expect(restore(document)).toBe(1);
+	const card = document.querySelector('demo-card')!;
+	expect(card.shadowRoot).not.toBeNull();
+	expect(marks_in(card.querySelector('template')!)).toEqual(['<!--og-c 0.0 c-->']);
+	const answer = await transformMarkup(island(`<demo-card>${inner}</demo-card>`), fake_scoped, {
+		kind: 'region'
+	});
+	expect(answer.planned).toBe(1);
+	const t = document.createElement('template');
+	t.innerHTML = answer.html;
+	expect(marks_in(t.content.querySelector('template')!)).toEqual(['<!--og-c 0.0 c-->']);
+});
