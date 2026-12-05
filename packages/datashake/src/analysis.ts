@@ -1128,7 +1128,7 @@ async function summarize_call(
 	memo: Map<string, HelperReads>,
 	hops = 0,
 	seen: Map<string, number> = new Map()
-): Promise<HelperReads & { why: string; too_far?: true; missing?: true }> {
+): Promise<HelperReads & { why: string; too_far?: true; missing?: true; unknown?: true }> {
 	let specifier = call.specifier;
 	let from = importer;
 	let name = call.imported;
@@ -1144,7 +1144,8 @@ async function summarize_call(
 			return {
 				keys: 'all',
 				route: true,
-				why: `\`${specifier}\` could not be resolved from the caller`
+				why: `\`${specifier}\` could not be resolved from the caller`,
+				unknown: true
 			};
 		const file = resolved.id.split('?')[0];
 		const visit = `${file}#${name}`;
@@ -1160,7 +1161,12 @@ async function summarize_call(
 		else if (SCRIPT_EXT_RE.test(file)) kind = 'script';
 		const code = kind ? read(file) : null;
 		if (!kind || code === null)
-			return { keys: 'all', route: true, why: `the helper's module (${file}) could not be read` };
+			return {
+				keys: 'all',
+				route: true,
+				why: `the helper's module (${file}) could not be read`,
+				unknown: true
+			};
 		const found: { route: boolean; missing?: boolean } = { route: false };
 		const summary = summarize_export(code, file, kind, name, call.arg, found);
 		if (found.missing) return not_found(`\`${name}\` is not exported by ${file}`);
@@ -1182,6 +1188,7 @@ async function summarize_call(
 			continue;
 		}
 		let too_far = false;
+		let unknown: (HelperReads & { why: string; unknown?: true }) | null = null;
 		for (const source of summary.follow) {
 			const sub = await summarize_call(
 				{ ...call, specifier: source, imported: summary.imported },
@@ -1192,9 +1199,11 @@ async function summarize_call(
 				hop + 1,
 				seen
 			);
-			if (sub.keys !== 'all' || (!sub.too_far && !sub.missing)) return sub;
+			if (sub.keys !== 'all' || (!sub.too_far && !sub.missing && !sub.unknown)) return sub;
 			if (sub.too_far) too_far = true;
+			if (sub.unknown) unknown ??= sub;
 		}
+		if (unknown !== null) return unknown;
 		return too_far
 			? too_many(name)
 			: not_found(`\`${name}\` was not found behind the \`export *\` of ${file}`);
