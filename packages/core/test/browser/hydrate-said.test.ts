@@ -5,6 +5,8 @@
 import { afterEach, beforeAll, beforeEach, expect, inject, test, vi } from 'vitest';
 import { from_b64 } from './b64.ts';
 import { scrolled } from '../../src/runtime/scrolled.ts';
+import { watch_region } from '../../src/runtime/drift-watch.ts';
+import { rootLife } from '@ogygia/machine';
 import type { Component } from 'svelte';
 import { claims } from './_walk.ts';
 import type { RegionMismatchedEvent } from '../../src/contract/runtime-hooks.ts';
@@ -27,6 +29,7 @@ const KeptThenRead = (await import('./fixtures/KeptThenRead.svelte')).default;
 const FileThenRead = (await import('./fixtures/FileThenRead.svelte')).default;
 const StateThenRead = (await import('./fixtures/StateThenRead.svelte')).default;
 const FieldsThenRead = (await import('./fixtures/FieldsThenRead.svelte')).default;
+const RowsThenRead = (await import('./fixtures/RowsThenRead.svelte')).default;
 const HtmlThenRead = (await import('./fixtures/HtmlThenRead.svelte')).default;
 const { boot_link } = await import('../../src/runtime/lazy-link.ts');
 const { L_LAKE_RELEASE } = await import('../../src/runtime/boot-link-index.ts');
@@ -494,6 +497,33 @@ function fields_then_read(): { region: HTMLElement; fail: () => void } {
 	return { region, fail };
 }
 
+const ROWS_THEN_READ = from_b64(inject('rows_then_read_render_b64'));
+
+/** A region of RowsThenRead, watched while it sleeps as the runtime watches it, whose hydrate reads
+ *  a class that never downloaded. */
+function rows_then_read(): { region: HTMLElement; fail: () => void } {
+	const region = document.createElement('ogygia-region');
+	region.innerHTML = ROWS_THEN_READ;
+	document.body.append(region);
+	const sleep = rootLife();
+	watch_region(sleep, region);
+	const { value, error } = given_up_value();
+	const mod = with_props(RowsThenRead, { read: () => String(value.count) });
+	const fail = () => {
+		expect(() => hydrate_island(region, '/rows-then-read', mod, ROWS_THEN_READ, false)).toThrow(
+			error
+		);
+		sleep.close();
+	};
+	return { region, fail };
+}
+
+const row = (name: string) => {
+	const li = document.createElement('li');
+	li.append(name, ' ', Object.assign(document.createElement('input'), { name: 'qty' }));
+	return li;
+};
+
 const put_back_said = () => said.filter((s) => s.includes('island_not_put_back'));
 const input = (region: Element, sel: string) => region.querySelector<HTMLInputElement>(sel)!;
 
@@ -786,6 +816,90 @@ test('a hydrate that keeps a server copy reads no element’s scroll that no scr
 	const read = vi.spyOn(Element.prototype, 'scrollTop', 'get');
 	fail();
 	expect(read).not.toHaveBeenCalled();
+	region.remove();
+});
+
+test('an island whose hydrate failed after a script took out a row and added one never gives a look-alike row the typed value, and names what it lost (#2437 review 11)', () => {
+	const { region, fail } = rows_then_read();
+	region.querySelector('.alice')!.remove();
+	region.querySelector('ul')!.append(row('Dave'));
+	input(region, '.bob input').value = 'bob5';
+	fail();
+	expect(input(region, '.alice input').value).toBe('');
+	expect(input(region, '.carol input').value).toBe('');
+	if (input(region, '.bob input').value !== 'bob5')
+		expect(put_back_said().join('')).toContain('qty');
+	region.remove();
+});
+
+test('an island whose hydrate failed after a script sorted its rows never gives another row the typed value (#2437 review 11)', () => {
+	const { region, fail } = rows_then_read();
+	input(region, '.alice input').value = 'alice1';
+	region.querySelector('ul')!.append(region.querySelector('.alice')!);
+	fail();
+	expect(input(region, '.bob input').value).toBe('');
+	expect(input(region, '.carol input').value).toBe('');
+	if (input(region, '.alice input').value !== 'alice1')
+		expect(put_back_said().join('')).toContain('qty');
+	region.remove();
+});
+
+test('an island whose hydrate failed after a script took out a checkbox and added a look-alike never ticks the wrong one (#2437 review 11)', () => {
+	const { region, fail } = rows_then_read();
+	input(region, '.ca').remove();
+	const added = Object.assign(document.createElement('input'), { type: 'checkbox', name: 'c' });
+	region.querySelector('.f2')!.after(added);
+	input(region, '.cb').checked = true;
+	fail();
+	expect(input(region, '.ca').checked).toBe(false);
+	if (!input(region, '.cb').checked) expect(put_back_said().join('')).toContain('c');
+	region.remove();
+});
+
+test('an island whose hydrate failed after a script swapped two look-alike textareas never crosses what was typed in them (#2437 review 11)', () => {
+	const { region, fail } = rows_then_read();
+	const t1 = region.querySelector<HTMLTextAreaElement>('.t1')!;
+	const t2 = region.querySelector<HTMLTextAreaElement>('.t2')!;
+	t1.value = 'typed one';
+	t2.value = 'typed two';
+	t1.before(t2);
+	fail();
+	expect(region.querySelector<HTMLTextAreaElement>('.t1')!.value).not.toBe('typed two');
+	expect(region.querySelector<HTMLTextAreaElement>('.t2')!.value).not.toBe('typed one');
+	region.remove();
+});
+
+test('an island whose hydrate failed after a script swapped value-less options never selects the wrong one (#2437 review 11)', () => {
+	const { region, fail } = rows_then_read();
+	region.querySelector('.oa')!.remove();
+	region
+		.querySelector('select')!
+		.append(Object.assign(document.createElement('option'), { text: 'z' }));
+	region.querySelector<HTMLOptionElement>('.ob')!.selected = true;
+	fail();
+	expect(region.querySelector<HTMLOptionElement>('.oa')!.selected).toBe(false);
+	region.remove();
+});
+
+test('an island whose hydrate failed after a script swapped two file fields never gives the picked file to the other (#2437 review 11)', () => {
+	const { region, fail } = rows_then_read();
+	const picked = new DataTransfer();
+	picked.items.add(new File(['hi'], 'note.txt', { type: 'text/plain' }));
+	const f1 = input(region, '.f1');
+	f1.files = picked.files;
+	f1.before(input(region, '.f2'));
+	fail();
+	expect(input(region, '.f2').files?.length ?? 0).toBe(0);
+	region.remove();
+});
+
+test('a scroll in the same task as a failed hydrate, before its scroll event, is not put back (#2437 review 11)', () => {
+	const { region, fail } = state_then_read();
+	const pane = region.querySelector<HTMLElement>('.pane')!;
+	pane.scrollTop = 50;
+	expect(pane.scrollTop).toBeGreaterThan(0);
+	fail();
+	expect(region.querySelector<HTMLElement>('.pane')!.scrollTop).toBe(0);
 	region.remove();
 });
 
