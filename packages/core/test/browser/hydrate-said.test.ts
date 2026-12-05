@@ -602,6 +602,71 @@ test('an island whose hydrate failed with its dialog open as a modal keeps it op
 	region.remove();
 });
 
+test('an island whose recovery failed keeps what the visitor scrolled (#2437 review 9)', () => {
+	const { region, fail } = state_then_read(STATE_DRIFTED, false);
+	const pane = region.querySelector<HTMLElement>('.pane')!;
+	pane.scrollTop = 50;
+	pane.scrollLeft = 30;
+	const scrolled = [pane.scrollTop, pane.scrollLeft];
+	expect(scrolled[0]).toBeGreaterThan(0);
+	fail();
+	const pane_after = region.querySelector<HTMLElement>('.pane')!;
+	expect([pane_after.scrollTop, pane_after.scrollLeft]).toEqual(scrolled);
+	region.remove();
+});
+
+test('an island whose recovery failed with its dialog open as a modal keeps it open as a modal (#2437 review 9)', () => {
+	const { region, fail } = state_then_read(STATE_DRIFTED, false);
+	region.querySelector('dialog')!.showModal();
+	fail();
+	const dialog = region.querySelector('dialog')!;
+	expect(dialog.open).toBe(true);
+	expect(dialog.matches(':modal'), 'still a modal, not only open').toBe(true);
+	dialog.close();
+	region.remove();
+});
+
+test('an island whose hydrate failed with an element a script added after its last one says it was not put back (#2437 review 9)', () => {
+	const region = document.createElement('ogygia-region');
+	region.innerHTML = KEPT_THEN_READ;
+	document.body.append(region);
+	const added = document.createElement('div');
+	added.setAttribute('data-ogygia-keep', '');
+	region.append(added);
+	const { value, error } = given_up_value();
+	const mod = with_props(KeptThenRead, { read: () => String(value.count) });
+	expect(() => hydrate_island(region, '/kept-then-read', mod, KEPT_THEN_READ, true)).toThrow(error);
+	expect(said.filter((s) => s.includes('island_not_put_back'))).toHaveLength(1);
+	region.remove();
+});
+
+test('an island whose hydrate failed with a field a script added before a typed one gives the typed value back to its own field, and says the put-back stopped pairing (#2437 review 9)', () => {
+	const { region, fail } = state_then_read();
+	const q = region.querySelector<HTMLInputElement>('input[name=q]')!;
+	q.value = 'typed';
+	const added = Object.assign(document.createElement('input'), { name: 'extra', value: 'added' });
+	q.before(added);
+	fail();
+	expect(region.querySelector<HTMLInputElement>('input[name=q]')!.value).toBe('typed');
+	expect(region.querySelector<HTMLTextAreaElement>('textarea')!.value).toBe('server text');
+	expect(said.filter((s) => s.includes('island_not_put_back'))).toHaveLength(1);
+	region.remove();
+});
+
+test('an island whose hydrate failed with the focus inside an element’s shadow root does not move the focus to that element (#2437 review 9)', () => {
+	const { region, fail } = state_then_read();
+	const host = region.querySelector<HTMLElement>('.host')!;
+	const field = document.createElement('input');
+	host.attachShadow({ mode: 'open' }).append(field);
+	field.focus();
+	expect(document.activeElement).toBe(host);
+	fail();
+	expect(document.activeElement, 'not the fresh host, which has no field').not.toBe(
+		region.querySelector('.host')
+	);
+	region.remove();
+});
+
 test('an island whose put-back throws still fails with its own hydrate error, and says the put-back failed (#2437 review 6)', () => {
 	const { region, fail } = state_then_read();
 	const broke = new Error('put back broke');

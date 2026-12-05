@@ -11,4 +11,5 @@
 </div>
 <dialog><button>ok</button></dialog>
 <svg tabindex="0" width="10" height="10"><rect width="10" height="10" /></svg>
+<span class="host" tabindex="-1"></span>
 <p>{read()}</p>
