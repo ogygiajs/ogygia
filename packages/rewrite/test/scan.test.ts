@@ -33,7 +33,7 @@ describe('a comment a chunk leaves open', () => {
 	});
 });
 
-it('a comment, a bogus comment or a short opener cut across chunks anywhere before an element ends where the browser ends it: the element after it is found as in one chunk (#2422)', () => {
+it('a comment, a bogus comment, an SVG CDATA section or a short opener cut across chunks anywhere before an element ends where the browser ends it: the element after it is found as in one chunk (#2422)', () => {
 	const found = (chunks: readonly string[]) => {
 		const state = scan_state(true);
 		return chunks
@@ -48,7 +48,8 @@ it('a comment, a bogus comment or a short opener cut across chunks anywhere befo
 		'<p></ a>b<x-a>3</x-a>',
 		'<p><?a>b<x-a>4</x-a>',
 		'<p><!--abcdefg--!><x-a>5</x-a>',
-		'<p><!-x>b<x-a>6</x-a>'
+		'<p><!-x>b<x-a>6</x-a>',
+		'<svg><![CDATA[a>b</svg><x-a>no</x-a>]]></svg><x-a>7</x-a>'
 	]) {
 		const end = html.indexOf('<x-a');
 		for (let a = 1; a < end; a++)
