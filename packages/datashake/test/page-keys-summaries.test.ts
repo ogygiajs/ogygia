@@ -353,3 +353,29 @@ describe('a helper behind `export *` fan-outs', () => {
 		expect(resolves).toBeLessThanOrEqual(10 * 10 * 5);
 	});
 });
+
+describe('an export the module has, in a form the analysis does not read, is never said to be missing', () => {
+	it.each([
+		['a default export', 'export default function (p) { return p.data.b; }', 'default'],
+		['a default export of a name', 'const g = (p) => p.data.b;\nexport default g;', 'default'],
+		[
+			'a destructured export',
+			'const obj = { h: (p) => p.data.b };\nexport const { h } = obj;',
+			'h'
+		],
+		[
+			'an array-destructured export',
+			'const list = [(p) => p.data.b];\nexport const [h] = list;',
+			'h'
+		],
+		[
+			'a renamed destructured export',
+			'const obj = { g: (p) => p.data.b };\nexport const { g: h } = obj;',
+			'h'
+		]
+	])('%s', (_, code, name) => {
+		const found: { route: boolean; missing?: boolean } = { route: false };
+		summarize_export(code, '/r/d.ts', 'script', name, 0, found);
+		expect(found.missing ?? false).toBe(false);
+	});
+});
