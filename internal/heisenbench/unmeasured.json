@@ -229,6 +229,18 @@
 			"reason": "build time, a few times per build: one read and parse of a Kit folder's package.json, constant work; proven in packages/compiler/test/kit-running.test.ts › an app whose root resolves Kit 3 but runs a Kit 2 copy is on Kit 2, and its server reads that copy's public env"
 		},
 		{
+			"id": "packages/compiler/src/kit.ts > other_running_kit",
+			"reason": "config time, once per Vite config resolve: one root resolve and a same_folder compare, constant work; proven in packages/compiler/test/kit-running-vite.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/kit.ts > same_folder",
+			"reason": "config time, once per Vite config resolve: two real_folder calls and a compare, constant work; proven in packages/compiler/test/kit-running.test.ts \u203a one Kit copy named in Kit's forward-slash spelling and in Node's backslash one on Windows is one folder, not two copies (#2439 review)"
+		},
+		{
+			"id": "packages/compiler/src/kit.ts > real_folder",
+			"reason": "config time, twice per Vite config resolve: one path resolve and one realpath, constant work; proven in packages/compiler/test/kit-running.test.ts \u203a the root's own Kit named through a link to it is not another running copy (#2439 review)"
+		},
+		{
 			"id": "packages/compiler/src/kit.ts > running_kit",
 			"reason": "config time, once per Vite config resolve (and once per compile context made without one): a scan of the few aliases and at most one resolve, constant work; proven in packages/compiler/test/kit-running.test.ts › a `$app` alias that names no Kit (a test's mocks) is passed over for the Kit's own, or the root's"
 		},
@@ -5977,16 +5989,44 @@
 			"reason": "one coded error made for a promise that can no longer settle, once per promise: constant work"
 		},
 		{
-			"id": "packages/core/src/runtime/viewport.ts > Tracker > #hear_swaps > MutationObserver:0~c14ef5",
+			"id": "packages/core/src/runtime/viewport.ts > Tracker > constructor > Hearing:2~c14ef5",
 			"reason": "browser only: a box-less region's content was swapped; it hands the records to #swapped, constant work"
 		},
 		{
-			"id": "packages/core/src/runtime/viewport.ts > Tracker > #hear_swaps",
-			"reason": "browser only: a box-less target followed into is observed for swaps (one map entry, one observe), constant work; viewport-shared.test.ts runs it in three engines"
+			"id": "packages/core/src/runtime/viewport.ts > Tracker > constructor > Hearing:2~ca7a38",
+			"reason": "browser only: a node on the path from a text-only region to its holder gained or lost a child; it hands the records to #moved, constant work"
 		},
 		{
-			"id": "packages/core/src/runtime/viewport.ts > Tracker > #stop_swaps > micro:0~165f8c",
-			"reason": "browser only: hands the swap records not yet delivered to #swapped, constant work"
+			"id": "packages/core/src/runtime/viewport.ts > Hearing > constructor",
+			"reason": "browser only: three fields kept, once per tracker, constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > Hearing > of",
+			"reason": "browser only: one map read"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > Hearing > hear",
+			"reason": "browser only: a target is observed for its mutations (one map entry, one observe the first time), constant work; viewport-shared.test.ts runs it in three engines"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > Hearing > stop",
+			"reason": "browser only: when a target's last watcher goes, the observer disconnects and observes the targets left again, linear in them; viewport-shared.test.ts runs it in three engines"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > Hearing > stop > micro:0~357796",
+			"reason": "browser only: hands the records not yet delivered to the owner's handler, constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > Tracker > #hear_moves",
+			"reason": "browser only, on every settle of a text-only region: stops the nodes that left the path to its holder and hears the path (a few ancestors), quadratic in that short path"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > Tracker > #moved",
+			"reason": "browser only: per batch of child changes on paths to holders, one map read per record, then one settle per region they stand for; region-box.test.ts runs it in three engines"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > path_to",
+			"reason": "browser only, per settle of a text-only region with a holder: one parent step per ancestor up to the holder, through shadow roots"
 		},
 		{
 			"id": "packages/core/src/server/kit-context.ts > held_root_context",
@@ -6297,7 +6337,7 @@
 			"reason": "a message's one line for the build warning: a template over its detail, printed once per unlisted plugin"
 		},
 		{
-			"id": "packages/compiler/src/vite/index.ts > ogygia > config~1b7dae > handler > map:0~364fcf#3",
+			"id": "packages/compiler/src/vite/index.ts > ogygia > config~09030a > handler > map:0~364fcf#3",
 			"reason": "config only, once per Vite config resolve: a map over the listed plugins, a handful"
 		},
 		{
@@ -6449,7 +6489,11 @@
 			"reason": "the resolveId hook's own answer, its body unchanged; test/vite-hooks.test.ts and the e2e builds run it on every import"
 		},
 		{
-			"id": "packages/compiler/src/vite/index.ts > ogygia > resolveId > own > resolve_id:2~f72b5f > resolve",
+			"id": "packages/compiler/src/vite/index.ts > ogygia > resolveId > handler",
+			"reason": "only bare @sveltejs/kit imports reach it (its filter), and only a build that runs a second Kit copy does more than a null check: hands the import to the bundler's own resolve from the running copy; proven in packages/compiler/test/kit-running-vite.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > ogygia > resolveId~7dcde0 > own > resolve_id:2~f72b5f > resolve",
 			"reason": "hands the driver the bundler's this.resolve, no work of its own"
 		},
 		{
