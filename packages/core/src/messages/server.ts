@@ -474,6 +474,19 @@ export const SERVER_WARNINGS = {
 			to the region as a prop.
 		`
 	},
+	router_css_lazy_unkeyed: {
+		text: (a: { key: string }): string => prose`
+			a router page imported with \`import()\` (${a.key}) registered its CSS key, but the
+			build's router CSS registry gave no key lookup, so its CSS is never linked.
+		`,
+		details: (): string => prose`
+			Dev and rules builds only. A server build rewrites a router module's \`import()\` of a page
+			so the page registers its CSS key as it loads, and the generated
+			\`ogygia:server/router-css\` module gives the lookup from key to stylesheet. Here a page
+			registered but the registry gave none, so the two disagree about which pages are lazy. This
+			is a bug in ogygia: please report it with the build output.
+		`
+	},
 	router_css_inactive: {
 		text: (): string => prose`
 			a page rendered outside Kit's routes, but no plugin declared page modules, so its

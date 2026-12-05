@@ -49,6 +49,18 @@
 			"reason": "build time: the message's prose, read once when it prints"
 		},
 		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > router_css_lazy_unkeyed > text",
+			"reason": "a message table entry: wording only, read once per key when it prints"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > router_css_lazy_unkeyed > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/plugin/css.ts > componentCssHead > once:1~9f5841",
+			"reason": "rules builds only, at most once per key for the process: hands the warning its key; proven in packages/core/test/component-css-head-once.test.ts"
+		},
+		{
 			"id": "packages/compiler/src/messages.ts > BUILD_REPORTS > page_reads_kit_unresolved > text",
 			"reason": "build time, at most once per server build whose Kit page modules do not resolve"
 		},
@@ -7025,7 +7037,7 @@
 			"reason": "the virtual modules a dev change moved, read off the build's virtual table (not replayable), linear in them; dev-scan-facts.test.ts runs it"
 		},
 		{
-			"id": "packages/compiler/src/driver.ts > Compiler > router_css_roots > router_css_roots:3~858a4d",
+			"id": "packages/compiler/src/driver.ts > Compiler > router_css_roots > router_css_roots:4~858a4d",
 			"reason": "the query that reads the router CSS roots from the session's queries db (not replayable), linear in the roots"
 		},
 		{
@@ -12375,6 +12387,42 @@
 		{
 			"id": "packages/compiler/src/link/load-keys.ts > load_keys > name_at",
 			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/router-css.ts > lazy_router_css_edits > filter:0~31027e",
+			"reason": "build time, once per router module: picks the lazy router pages this module imports; proven in packages/compiler/test/router-css-lazy.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/router-css.ts > lazy_router_css_edits > find:0~a04831",
+			"reason": "build time, once per dynamic import of a router module: matches the import's literal specifier to a lazy page; proven in packages/compiler/test/router-css-lazy.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/router-css.ts > router_css_files > map:0~202423",
+			"reason": "build time, once per build: names each lazy page's file for the router CSS list; proven in packages/compiler/test/router-css-lazy.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/router-css.ts > router_css_roots > sort:0~892a2e",
+			"reason": "build time, once per build: orders the lazy router pages by importer then specifier, so output is deterministic; runs only with two or more lazy pages (packages/compiler/test/router-css-lazy.test.ts)"
+		},
+		{
+			"id": "packages/compiler/src/scan-facts.ts > ScanFacts > fold:1~edf343 > map:0~634c3d",
+			"reason": "dev and build scan, once per file with lazy page imports: the module-lazy-specs query's entry; proven in packages/compiler/test/scan-facts.test.ts"
+		},
+		{
+			"id": "packages/core/src/router-css.ts > lazy_router_css",
+			"reason": "server, once per lazy router page load: wraps the page's import() promise; the import is a real module load, which a measuring window cannot clone; proven in packages/router/e2e/router-css.spec.ts"
+		},
+		{
+			"id": "packages/core/src/router-css.ts > lazy_router_css > then:0~7179ef",
+			"reason": "server, once per lazy router page load: registers the loaded page's CSS; runs on a loaded module, not replayable; proven in packages/router/e2e/router-css.spec.ts"
+		},
+		{
+			"id": "packages/core/src/router-css.ts > lazy_router_css > then:0~7179ef > register_router_css:1~9a872f",
+			"reason": "server, once per render of a lazily loaded router page: reads the page's CSS entries by key; proven in packages/router/e2e/router-css.spec.ts"
+		},
+		{
+			"id": "packages/core/src/router-css.ts > router_css_unkeyed",
+			"reason": "dev and rules builds only, once per check: reads the module-level key registry (hidden state by design: the registry is the page's one router CSS table); proven in packages/core/test/component-css-head-once.test.ts"
 		}
 	]
 }

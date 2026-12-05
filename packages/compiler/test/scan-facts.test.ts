@@ -13,6 +13,7 @@ const facts_arb: fc.Arbitrary<FileFacts | null> = fc.option(
 		crosses_wire: fc.boolean(),
 		transportable: fc.boolean(),
 		specs: fc.array(fc.constantFrom('$lib/a', '@ogygia/router', './b'), { maxLength: 2 }),
+		lazy_specs: fc.array(fc.constantFrom('./Admin.svelte', './c'), { maxLength: 2 }),
 		router: fc.boolean()
 	}),
 	{ nil: null }
@@ -22,7 +23,8 @@ const folds = (s: ScanFacts) => ({
 	transportable: [...s.db.get(s.transportable_modules, 'all')],
 	wire: [...s.db.get(s.wire_crossers, 'all')],
 	router: [...s.db.get(s.router_modules, 'all')],
-	specs: [...s.db.get(s.module_specs, 'all')]
+	specs: [...s.db.get(s.module_specs, 'all')],
+	lazy_specs: [...s.db.get(s.module_lazy_specs, 'all')]
 });
 
 describe('scan facts', () => {
@@ -54,6 +56,7 @@ describe('scan facts', () => {
 			crosses_wire: true,
 			transportable: false,
 			specs: ['$lib/a'],
+			lazy_specs: [],
 			router: false
 		};
 		s.set('/a/x.ts', facts);
@@ -72,11 +75,18 @@ describe('scan facts', () => {
 			crosses_wire: true,
 			transportable: true,
 			specs: [],
+			lazy_specs: [],
 			router: true
 		});
 		expect(s.has('/a/x.ts')).toBe(true);
 		s.set('/a/x.ts', null);
 		expect(s.has('/a/x.ts')).toBe(false);
-		expect(folds(s)).toEqual({ transportable: [], wire: [], router: [], specs: [] });
+		expect(folds(s)).toEqual({
+			transportable: [],
+			wire: [],
+			router: [],
+			specs: [],
+			lazy_specs: []
+		});
 	});
 });

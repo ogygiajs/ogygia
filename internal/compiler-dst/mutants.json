@@ -12,7 +12,7 @@
 		"id": "compiler-router-css-unsorted",
 		"file": "packages/compiler/src/link/router-css.ts",
 		"in": "router_css_roots",
-		"code": "return [...roots].sort();",
+		"code": "eager: [...roots].sort(),",
 		"operator": "statement",
 		"from": ".sort()",
 		"to": ""
