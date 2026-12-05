@@ -134,10 +134,16 @@ function closes(html: string, at: number, name: string): boolean {
 	return c === 62 || c === 47 || is_space(c);
 }
 
+type ScriptRun = (from: number, to: number, next: number) => boolean;
+
 /** Where the `</script` that ends a script's text (from `from`) begins (-1: none), by the
  *  tokenizer's script-data states: after `<!--` the text is ESCAPED until `-->`, and an escaped
  *  `<script` opens a DOUBLE-ESCAPED run where `</script` does not end the script. */
 function script_close(html: string, from: number): number {
+	return script_walk(html, from, null);
+}
+
+function script_walk(html: string, from: number, run: ScriptRun | null): number {
 	let i = from;
 	for (;;) {
 		const lt = html.indexOf('<', i);
@@ -147,6 +153,7 @@ function script_close(html: string, from: number): number {
 			i = lt + 1;
 			continue;
 		}
+		if (run !== null && run(lt, lt + 4, 1)) return -1;
 		// escaped (the `--` of `<!--` already read, so `<!-->` ends it at once)
 		let j = lt + 2;
 		for (;;) {
@@ -154,6 +161,7 @@ function script_close(html: string, from: number): number {
 			const open = html.indexOf('<', j);
 			if (open === -1 || (dash !== -1 && dash < open)) {
 				if (dash === -1) return -1;
+				if (run !== null && run(dash, dash + 3, 0)) return -1;
 				i = dash + 3;
 				break;
 			}
@@ -163,6 +171,7 @@ function script_close(html: string, from: number): number {
 				j = open + 1;
 				continue;
 			}
+			if (run !== null && run(open, ne, 2)) return -1;
 			// double escaped: `-->` returns to script data, `</script` to escaped
 			let k = ne;
 			let back = -1;
@@ -172,12 +181,14 @@ function script_close(html: string, from: number): number {
 				if (d === -1 && c === -1) return -1;
 				if (c !== -1 && (d === -1 || c < d)) {
 					if (closes(html, c, 'script')) {
+						if (run !== null && run(c, c + SCRIPT_RUN, 1)) return -1;
 						j = c + 8;
 						break;
 					}
 					k = c + 2;
 					continue;
 				}
+				if (run !== null && run(d, d + 3, 0)) return -1;
 				back = d + 3;
 				break;
 			}
@@ -187,6 +198,48 @@ function script_close(html: string, from: number): number {
 			}
 		}
 	}
+}
+
+/** The longest run that moves a script's text from one state to another: `</script` and the
+ *  character after it. */
+export const SCRIPT_RUN = 9;
+
+/**
+ * Where the text of a script left open at the end of `html` (its text from `from`) can be cut, at
+ * or before `want`, and read on from the state it was in there: the state each run that starts
+ * before `want` leaves, cut at `want`, or, when `want` falls inside a run (or runs that share
+ * characters, as `<!-->` does), where the first of them starts.
+ */
+export class ScriptCut {
+	/** where to cut */
+	at: number;
+	/** the script-data state at the cut: 0 data, 1 escaped, 2 double escaped */
+	state = 0;
+	readonly #want: number;
+	#from = -1;
+	#to = -1;
+	#before = 0;
+
+	constructor(html: string, from: number, want: number) {
+		this.#want = want;
+		script_walk(html, from, this.#run);
+		const inside = this.#to > want;
+		this.at = inside ? this.#from : want;
+		if (inside) this.state = this.#before;
+	}
+
+	readonly #run = (from: number, to: number, next: number): boolean => {
+		if (from >= this.#want) return true;
+		if (from < this.#to) {
+			if (to > this.#to) this.#to = to;
+		} else {
+			this.#from = from;
+			this.#to = to;
+			this.#before = this.state;
+		}
+		this.state = next;
+		return false;
+	};
 }
 
 /** Where the end tag that closes the raw text of `raw` (from `from`) starts (-1: never). */

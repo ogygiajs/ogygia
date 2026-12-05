@@ -1614,7 +1614,7 @@ export const KNOWN_SAID: ReadonlyArray<{ issue: number; what: string; said: RegE
 	{
 		issue: 1046,
 		what: "Svelte's async mode sends a guarded query with the value its {#if} rules out",
-		said: /^unhandled: \{"message":"Bad Request"\}$/
+		said: /^(unhandled: |error: OgygiaError: \[ogygia\] https:\/\/ogygiajs\.dev\/e\/region_rerender_failed\?[\s\S]* )\{"message":"Bad Request"\}$/
 	},
 	{
 		issue: 1079,

@@ -368,6 +368,12 @@
 			"name": "never gives the page's try to a hole that stopped waiting"
 		},
 		{
+			"site": "packages/core/src/runtime/viewport.ts > Tracker > moved > timer:0",
+			"reason": "the frame a text-only region's moves settle at: writes to the page's attributes in one frame are read once there; proved by hand: the frame's callback made to do nothing turns 20 region-box tests red on all three engines",
+			"test": "packages/core/test/browser/region-box.test.ts",
+			"name": "a region that draws only text, when the app gives the body a class that draws a box-less wrapper around it on screen, is seen on screen (#2476)"
+		},
+		{
 			"site": "packages/core/src/runtime/hole-retries.ts > HoleRetries > answered > timer:0",
 			"reason": "the waiting holes that ride a batch are let go at one random moment once the page's try was answered",
 			"test": "packages/core/test/hole-retries.test.ts",
@@ -3216,6 +3222,12 @@
 			"reason": "a test reaches its recovery path: the throw removed turns the test red",
 			"test": "packages/core/test/plain-function-prop.test.ts",
 			"name": "errors as a FUNCTION (not a snippet), naming the prop and the callback case"
+		},
+		{
+			"site": "packages/core/src/region-snippet.ts > prepare_region_props > throw:1",
+			"reason": "a callback that takes arguments and never calls the renderer it is handed is refused; proved by hand: the throw removed lets it cross as an empty snippet and turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a callback that takes arguments and never throws is refused, never crossing as an empty snippet (#2272)"
 		},
 		{
 			"site": "packages/core/src/region-snippet.ts > prepare_region_props > throw:0",
