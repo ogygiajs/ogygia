@@ -381,24 +381,37 @@ export function repair_if_drifted(
 	return { repaired: true, reason, conflict: met };
 }
 
+type Focus = {
+	host: Element;
+	deep: Element;
+	caret: readonly [number | null, number | null, 'forward' | 'backward' | 'none' | null] | null;
+};
+
+function focus_in(region: HTMLElement): Focus | null {
+	const host = region.ownerDocument.activeElement;
+	if (!host || host === region || !region.contains(host)) return null;
+	let deep = host;
+	while (deep.shadowRoot?.activeElement) deep = deep.shadowRoot.activeElement;
+	const caret =
+		deep instanceof HTMLInputElement || deep instanceof HTMLTextAreaElement
+			? ([deep.selectionStart, deep.selectionEnd, deep.selectionDirection] as const)
+			: null;
+	return { host, deep, caret };
+}
+
 function put_back(
 	region: HTMLElement,
 	ssr_html: string,
-	before: ArrayLike<Element> & Iterable<Element>
+	before: ArrayLike<Element> & Iterable<Element>,
+	focus: Focus | null
 ): void {
 	const doc = region.ownerDocument;
-	const host = doc.activeElement;
-	let focused = host && region.contains(host) ? host : null;
-	while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
-	const caret =
-		focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement
-			? ([focused.selectionStart, focused.selectionEnd, focused.selectionDirection] as const)
-			: null;
+	const modal_known = typeof CSS !== 'undefined' && CSS.supports?.('selector(:modal)');
 	const scrolled: [Element, number, number][] = [];
 	const modal: Element[] = [];
 	for (const el of before) {
 		if (el.scrollTop || el.scrollLeft) scrolled.push([el, el.scrollTop, el.scrollLeft]);
-		if (el.localName === 'dialog' && el.matches(':modal')) modal.push(el);
+		if (modal_known && el.localName === 'dialog' && el.matches(':modal')) modal.push(el);
 	}
 	const twin = new Map<Element, Element>();
 	const fresh = doc.adoptNode(parse_own_html(ssr_html));
@@ -429,9 +442,11 @@ function put_back(
 		now.scrollTop = top;
 		now.scrollLeft = left;
 	}
-	const target = (host && twin.get(host)) ?? focused;
+	if (!focus) return;
+	const target = twin.get(focus.host) ?? focus.deep;
 	if (target instanceof HTMLElement && target.isConnected) {
 		target.focus({ preventScroll: true });
+		const caret = focus.caret;
 		if (caret && caret[0] !== null && 'setSelectionRange' in target)
 			(target as HTMLInputElement).setSelectionRange(caret[0], caret[1], caret[2] ?? undefined);
 	}
@@ -448,8 +463,7 @@ function carry_value(live: Element, copy: Element): void {
 	} else if (live instanceof HTMLTextAreaElement) (copy as HTMLTextAreaElement).value = live.value;
 	else if (live instanceof HTMLOptionElement) (copy as HTMLOptionElement).selected = live.selected;
 	else if (live instanceof HTMLDetailsElement) (copy as HTMLDetailsElement).open = live.open;
-	else if (live instanceof HTMLDialogElement && !live.matches(':modal'))
-		(copy as HTMLDialogElement).open = live.open;
+	else if (live instanceof HTMLDialogElement) (copy as HTMLDialogElement).open = live.open;
 }
 
 function align_to(live: Element, want: Element | DocumentFragment): boolean {
@@ -759,6 +773,7 @@ export function hydrate_island(
 		if (!region.isConnected) return null;
 		const before: ArrayLike<Element> & Iterable<Element> =
 			ssr_html !== null ? region.querySelectorAll('*') : [];
+		const focus = ssr_html !== null ? focus_in(region) : null;
 		const had_html = region.firstChild !== null;
 		unmark_html_ranges(region);
 		const ssr_children = Array.from(region.children);
@@ -827,7 +842,7 @@ export function hydrate_island(
 				const lakes = held;
 				held = null;
 				try {
-					put_back(region, ssr_html, before);
+					put_back(region, ssr_html, before, focus);
 				} catch (broke) {
 					warn('island_not_put_back', { entry, why: 'broke' }, broke);
 				}

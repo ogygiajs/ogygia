@@ -110,7 +110,11 @@
 		},
 		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > put_back",
-			"reason": "only after a hydrate failed: one parse of the region's server copy and one paired pass over its elements, linear in the region's size; proven in packages/core/test/browser/hydrate-said.test.ts (#2437)"
+			"reason": "only after a hydrate failed: one parse of the region's server copy and one paired pass over its elements, linear in the region's size, with one scroll read per element (it forces one layout), a showModal for a dialog that was modal and one focus; proven in packages/core/test/browser/hydrate-said.test.ts (#2437)"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > focus_in",
+			"reason": "constant work on a hydrate that keeps a server copy: one activeElement read and one contains check, and a caret read only when the focus is inside the region; proven in packages/core/test/browser/hydrate-said.test.ts (#2437)"
 		},
 		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > carry_value",
