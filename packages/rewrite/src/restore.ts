@@ -342,10 +342,12 @@ export function restore_with(
 		return out;
 	};
 
-	/** A page's own comments under `host` that read like marks, as the page wrote them again. */
-	const unescape = (host: Element, k: string) => {
-		const was = `og-e ${k} `;
-		for (const c of comments(host, was)) c.data = c.data.slice(was.length);
+	const unescape = (read: readonly [Node, string][]) => {
+		const found = new Map<Comment, number>();
+		for (const [under, k] of read)
+			for (const c of comments(under, `og-e ${k} `))
+				if (!found.has(c)) found.set(c, `og-e ${k} `.length);
+		for (const [c, n] of found) c.data = c.data.slice(n);
 	};
 
 	const drop_marks = (host: Element) => {
@@ -541,7 +543,7 @@ export function restore_with(
 	const hosts: Element[] = [];
 	for (const scope of scopes) hosts.push(...find(scope, '[og-h]'));
 	const waits: RootWait[] = [];
-	const read: [Element, string][] = [];
+	const read: [Node, string][] = [];
 	const checked: [Element, string][] = [];
 	for (let x = hosts.length - 1; x >= 0; x--) {
 		const served = hosts[x] as HTMLElement;
@@ -558,6 +560,7 @@ export function restore_with(
 		if (!late)
 			try {
 				shadow = host.shadowRoot ?? host.attachShadow({ mode: 'open' });
+				read.push([shadow, k]);
 			} catch {
 				unmark(host, k);
 				log('invalid', host);
@@ -653,7 +656,7 @@ export function restore_with(
 		checked.push([host, k]);
 		if (!late) restored++;
 	}
-	for (const [host, k] of read) unescape(host, k);
+	unescape(read);
 	for (const [host, k] of checked) verify(host, k);
 	if (root === page) marks[0] = page.currentScript;
 	if (live) roots.adopt(waits);

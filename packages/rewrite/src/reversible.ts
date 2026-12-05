@@ -331,9 +331,8 @@ interface Frame {
 	introduced: boolean;
 	/** settle: a stand-in's real tag */
 	as?: string;
-	/** mark: inside a template's content, which no restore reads */
-	tpl?: boolean;
 	hidden?: boolean;
+	is_template?: boolean;
 	/** the region kind this element opened (an `<ogygia-region>`) */
 	region?: 'island' | 'lake' | 'hole';
 }
@@ -626,8 +625,7 @@ export function mark_with(
 		next: 0,
 		owned: o.owned,
 		under: -1,
-		introduced: false,
-		tpl: false
+		introduced: false
 	}));
 	let in_body = kind !== 'document';
 	let last_was_pre_start = false;
@@ -710,7 +708,8 @@ export function mark_with(
 					// the text marks: inside a planned host's children, the nearest planned host
 					under: host !== -1 && planned[host] ? host : under_now(),
 					introduced: false,
-					tpl: name === 'template' || (parent?.tpl ?? false)
+					hidden: (parent?.hidden ?? false) || (name === 'template' && !foreign && !shadow_tpl),
+					is_template: name === 'template' && !foreign
 				});
 			}
 			last_was_pre_start = name === 'pre' || name === 'listing';
@@ -759,7 +758,10 @@ export function mark_with(
 			if (tok.t === 'comment' && !tok.unclosed) {
 				const at = comment_text_at(html, tok.start);
 				if (html.startsWith('og-', at)) {
-					const k = top()?.tpl ? -1 : under_now();
+					let s = top()?.hidden ? -1 : stack.length - 1;
+					while (s >= 0 && !(stack[s].is_template ?? false) && !(planned[stack[s].host] ?? false))
+						s--;
+					const k = s >= 0 && !(stack[s].is_template ?? false) ? stack[s].host : -1;
 					out.push(html.slice(pos, at), `og-e ${k === -1 ? '-' : k} `);
 					pos = at;
 				}
@@ -1071,9 +1073,19 @@ export function settle(
 				const sp = html.indexOf(' ', at + 5);
 				if (sp !== -1 && sp < tok.end) {
 					const k = html.slice(at + 5, sp);
-					if (k === '-' || !plan.has(host_id(k))) {
+					let reader = -1;
+					if (!(stack[stack.length - 1]?.hidden ?? false))
+						for (let s = stack.length - 1; s >= 0 && !(stack[s].is_template ?? false); s--)
+							if (plan.has(stack[s].host)) {
+								reader = stack[s].host;
+								break;
+							}
+					if (reader === -1) {
 						out.push(html.slice(pos, at));
 						pos = sp + 1;
+					} else if (k === '-' || host_id(k) !== reader) {
+						out.push(html.slice(pos, at + 5), String(reader));
+						pos = sp;
 					}
 				}
 				continue;
@@ -1147,7 +1159,9 @@ export function settle(
 			}
 			const hidden =
 				(parent?.hidden ?? false) ||
-				(name === 'template' && !has_attr(parse_attrs(html, tok.name_end), 'shadowrootmode'));
+				(name === 'template' &&
+					tok.space === false &&
+					!has_attr(parse_attrs(html, tok.name_end), 'shadowrootmode'));
 			const self = tok.self;
 			if (stand_in) elements.start('og-as', self, false, 0, name);
 			else elements.start(name, self, false, html_attrs(html, name, tok.name_end));
@@ -1220,7 +1234,8 @@ export function settle(
 					owned: false,
 					under: -1,
 					introduced,
-					hidden
+					hidden,
+					is_template: name === 'template' && tok.space === false
 				});
 			continue;
 		}
