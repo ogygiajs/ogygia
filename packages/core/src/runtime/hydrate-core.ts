@@ -760,7 +760,7 @@ export function hydrate_island(
 		let strict_error: unknown = null;
 		const after_hydrate = after_region_hydrate(region);
 		const tab = globalThis as Record<symbol, FailedReads | undefined>;
-		const read_before = tab[FAILED_READS]?.count;
+		const read_before = tab[FAILED_READS];
 		const kept: unknown[] = [];
 		try {
 			try {
@@ -768,7 +768,7 @@ export function hydrate_island(
 				healed = repaired;
 			} catch (err) {
 				const reads = tab[FAILED_READS];
-				if (reads && reads.count !== read_before && kept.includes(reads.last)) {
+				if (reads && reads !== read_before && kept.includes(reads.last)) {
 					for (const own of kept)
 						if (own !== reads.last)
 							console.error(new OgygiaError('island_hydrate_failed', { entry }), own);

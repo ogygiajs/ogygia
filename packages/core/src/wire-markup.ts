@@ -195,9 +195,6 @@ export const OG_HYDRATION = 'data-og-hydration';
 export const OG_IMG = 'data-og-img';
 export const OG_KEPT = 'data-og-kept';
 export const OG_LAKE = 'data-og-lake';
-
-/** CSS selector for frozen regions (`hydrate: 'none'`). */
-export const FROZEN_SELECTOR = 'ogygia-region[wake="none"]';
 export const OG_LATE = 'data-og-late';
 export const OG_LATE_BOOT = 'data-og-late-boot';
 export const OG_LATE_ERROR = 'data-og-late-error';
