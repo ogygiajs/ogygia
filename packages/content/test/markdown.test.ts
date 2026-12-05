@@ -235,6 +235,19 @@ describe('code dialect', () => {
 		expect(text_of(html)).toContain('const s = `a ${b}` + "\\\\n" + {c};');
 	});
 
+	it("an author's {@html} on a region page shows as text and runs nothing, while its code block still renders", async () => {
+		const code = await compiled(ogygiaPreprocess({ region: true }), {
+			content: ['Hi {@html `<b>bold</b>`} there', '', FENCE_OF_SPECIALS].join('\n'),
+			filename: '/x/region-author-html.md'
+		});
+		const html = JSON.parse(/__ogygia_region = \{ html: (".*") \};/.exec(code)?.[1] ?? '""');
+		expect(html).toContain('<p>Hi &#123;@html `');
+		expect(text_of(html)).toContain('Hi {@html `bold`} there');
+		expect(html).toContain('<code><span class="l">');
+		expect(text_of(html)).toContain('const s = `a ${b}` + "\\\\n" + {c};');
+		expect(html).not.toMatch(/[{}]/);
+	});
+
 	it('a text, txt or plaintext fence renders plain with no warning, and only text drops its data-lang, as on main', async () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		try {
