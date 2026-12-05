@@ -360,6 +360,11 @@ class RendererWatch {
 }
 
 function freeze_bare(fn: Fn, where: string, label?: string): RegionSnippet {
+	if ((fn as unknown as Record<symbol, unknown>)[Symbol.for('ogygia.component')] === true)
+		throw callback_refused(
+			where,
+			'it is a Svelte component, which crosses neither as a snippet nor as a value: import it inside the island, or pass a snippet that renders it'
+		);
 	// @why every compiled Svelte snippet and createRawSnippet takes its renderer or anchor first, so a function that takes nothing is a callback (test: test/plain-function-prop.test.ts › a compiled parameterless snippet and a createRawSnippet take an argument, so they freeze and are never refused)
 	if (fn.length === 0 && fn.name !== SVELTE_INVALID_DEFAULT_SNIPPET)
 		throw callback_refused(
