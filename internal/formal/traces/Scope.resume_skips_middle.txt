@@ -30,7 +30,7 @@ It breaks ChildFirst.
        -> [top |-> FALSE, mid |-> FALSE, leaf |-> TRUE]
      stack: <<>>
        -> <<[scope |-> "leaf", phase |-> "children", list |-> <<>>]>>
-6. No child to close.
+6. Closes children.
      stack: <<[scope |-> "leaf", phase |-> "children", list |-> <<>>]>>
        -> <<[scope |-> "leaf", phase |-> "take", list |-> <<>>]>>
 7. Cleanups taken.
@@ -49,17 +49,17 @@ It breaks ChildFirst.
        -> <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>], [scope |-> "top", phase |-> "children", list |-> <<>>]>>
      order: <<>>
        -> <<3>>
-9. Child closes.
+9. Closes children.
      closed: [top |-> TRUE, mid |-> FALSE, leaf |-> TRUE]
        -> [top |-> TRUE, mid |-> TRUE, leaf |-> TRUE]
      stack: <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>], [scope |-> "top", phase |-> "children", list |-> <<>>]>>
        -> <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>], [scope |-> "top", phase |-> "child_returned", list |-> <<>>], [scope |-> "mid", phase |-> "children", list |-> <<>>]>>
-10. Parent waits for child.
+10. Closes children.
      owed: [top |-> "none", mid |-> "none", leaf |-> "none"]
        -> [top |-> "none", mid |-> "none", leaf |-> "mid"]
      stack: <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>], [scope |-> "top", phase |-> "child_returned", list |-> <<>>], [scope |-> "mid", phase |-> "children", list |-> <<>>]>>
        -> <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>], [scope |-> "top", phase |-> "child_returned", list |-> <<>>]>>
-11. Child returned done.
+11. Child returns.
      stack: <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>], [scope |-> "top", phase |-> "child_returned", list |-> <<>>]>>
        -> <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>], [scope |-> "top", phase |-> "take", list |-> <<>>]>>
 12. Cleanups taken.

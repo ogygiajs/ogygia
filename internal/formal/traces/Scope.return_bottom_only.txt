@@ -15,12 +15,12 @@ It leaves the design stuck.
        -> [top |-> FALSE, mid |-> TRUE, leaf |-> FALSE]
      stack: <<>>
        -> <<[scope |-> "mid", phase |-> "children", list |-> <<>>]>>
-3. Child closes.
+3. Closes children.
      closed: [top |-> FALSE, mid |-> TRUE, leaf |-> FALSE]
        -> [top |-> FALSE, mid |-> TRUE, leaf |-> TRUE]
      stack: <<[scope |-> "mid", phase |-> "children", list |-> <<>>]>>
        -> <<[scope |-> "mid", phase |-> "child_returned", list |-> <<>>], [scope |-> "leaf", phase |-> "children", list |-> <<>>]>>
-4. No child to close.
+4. Closes children.
      stack: <<[scope |-> "mid", phase |-> "child_returned", list |-> <<>>], [scope |-> "leaf", phase |-> "children", list |-> <<>>]>>
        -> <<[scope |-> "mid", phase |-> "child_returned", list |-> <<>>], [scope |-> "leaf", phase |-> "take", list |-> <<>>]>>
 5. Cleanups taken.

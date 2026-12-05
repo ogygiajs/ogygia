@@ -73,11 +73,12 @@ Releases(j) ==
           /\ holding' = h.holding
     /\ UNCHANGED <<pushed, closed, timed, due>>
 
+\* A second release of a place: it does nothing.
 ReleasesAgain(j) ==
     /\ st[j] = "released"
-    /\ Bug("release_twice")
-    /\ LET h == HandOn(st, line, holding) IN
-       /\ st' = h.st /\ line' = h.line /\ holding' = h.holding
+    /\ LET h == IF Bug("release_twice") THEN HandOn(st, line, holding)
+                ELSE [st |-> st, line |-> line, holding |-> holding]
+       IN /\ st' = h.st /\ line' = h.line /\ holding' = h.holding
     /\ UNCHANGED <<pushed, closed, timed, due>>
 
 \* The deadline of waiting job j comes: time goes on, and the timer the queue armed is due.

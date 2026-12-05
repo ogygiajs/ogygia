@@ -241,8 +241,10 @@ describe('pnpm formal', () => {
 	});
 
 	/** RegionHole, with its fetch's landing `Lands(f, outcome)` first asked `gate`, after `before`. */
-	const lands_when = (gate: string, before = '') => (text: string) =>
-		text.replace(/^Lands\(f, outcome\) ==$/m, `${before}Lands(f, outcome) ==\n    /\\ ${gate}`);
+	const lands_when =
+		(gate: string, before = '') =>
+		(text: string) =>
+			text.replace(/^Lands\(f, outcome\) ==$/m, `${before}Lands(f, outcome) ==\n    /\\ ${gate}`);
 
 	/** Every planted bug of RegionHole that a fetch's failure shows. */
 	const CAN_FAIL =
@@ -257,23 +259,38 @@ describe('pnpm formal', () => {
 		const out = check_models(
 			[model('RegionHole')],
 			edited('RegionHole', (text) =>
-				lands_when('outcome # "failed" \\/ CanFail', CAN_FAIL)(text).replace(
+				lands_when(
+					'outcome # "failed" \\/ CanFail',
+					CAN_FAIL
+				)(text).replace(
 					`/\\ told' = (hole' = "failed" /\\ ~Bug("fail_untold"))`,
 					`/\\ told' = IF tries + 1 >= MaxTries /\\ answer = "none" THEN FALSE ELSE (hole' = "failed" /\\ ~Bug("fail_untold"))`
 				)
 			)
 		);
-		assert.ok(out.failures.some((f) => NEVER_FAILS.test(f)), out.failures.join('\n'));
-		assert.ok(out.failures.some((f) => TAKEN_WITH_BUG.test(f)), out.failures.join('\n'));
+		assert.ok(
+			out.failures.some((f) => NEVER_FAILS.test(f)),
+			out.failures.join('\n')
+		);
+		assert.ok(
+			out.failures.some((f) => TAKEN_WITH_BUG.test(f)),
+			out.failures.join('\n')
+		);
 	});
 
 	it('fails a design whose fetch fails with nothing on screen only when a planted bug lets it, though it fails with an answer up, by the step and the bug', () => {
 		const out = check_models(
 			[model('RegionHole')],
-			edited('RegionHole', lands_when('outcome # "failed" \\/ CanFail \\/ answer # "none"', CAN_FAIL))
+			edited(
+				'RegionHole',
+				lands_when('outcome # "failed" \\/ CanFail \\/ answer # "none"', CAN_FAIL)
+			)
 		);
 		assert.ok(!out.failures.some((f) => NEVER_FAILS.test(f)), out.failures.join('\n'));
-		assert.ok(out.failures.some((f) => TAKEN_WITH_BUG.test(f)), out.failures.join('\n'));
+		assert.ok(
+			out.failures.some((f) => TAKEN_WITH_BUG.test(f)),
+			out.failures.join('\n')
+		);
 	});
 
 	it('fails a design one of whose steps never changes the state at some value with no bug planted, by the step and the value', () => {
@@ -293,7 +310,9 @@ describe('pnpm formal', () => {
 	it('fails a design whose app or owed steps read a planted bug outside the steps they name, by the step', () => {
 		const out = check_models(
 			[model('RegionHole')],
-			edited('RegionHole', (text) => text.replace(/^ {4}\\\/ Remints$/m, '    \\/ ~Bug("late_paints") /\\ Remints'))
+			edited('RegionHole', (text) =>
+				text.replace(/^ {4}\\\/ Remints$/m, '    \\/ ~Bug("late_paints") /\\ Remints')
+			)
 		);
 		assert.deepEqual(
 			out.failures.map((f) => f.split(':').slice(0, 2).join(':')),
@@ -498,7 +517,10 @@ describe('pnpm formal', () => {
 				text.replace(/^DeadlineComes\(j\) ==$/m, 'DeadlineComes(j) ==\n    /\\ FALSE')
 			)
 		);
-		assert.match(out.failures[0] ?? '', /^Queue: .*does not hold/);
+		assert.ok(
+			out.failures.some((f) => /^Queue: .*does not hold/.test(f)),
+			out.failures.join('\n')
+		);
 	});
 
 	it('fails fair_only_on that names all of Owers, and says so', () => {

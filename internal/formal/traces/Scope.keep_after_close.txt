@@ -15,7 +15,7 @@ It breaks NothingLeft.
        -> [top |-> FALSE, mid |-> FALSE, leaf |-> TRUE]
      stack: <<>>
        -> <<[scope |-> "leaf", phase |-> "children", list |-> <<>>]>>
-3. No child to close.
+3. Closes children.
      stack: <<[scope |-> "leaf", phase |-> "children", list |-> <<>>]>>
        -> <<[scope |-> "leaf", phase |-> "take", list |-> <<>>]>>
 4. Cleanups taken.

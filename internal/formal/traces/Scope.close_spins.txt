@@ -30,17 +30,17 @@ It breaks ClosesReturn.
        -> [top |-> TRUE, mid |-> FALSE, leaf |-> FALSE]
      stack: <<>>
        -> <<[scope |-> "top", phase |-> "children", list |-> <<>>]>>
-6. Child closes.
+6. Closes children.
      closed: [top |-> TRUE, mid |-> FALSE, leaf |-> FALSE]
        -> [top |-> TRUE, mid |-> TRUE, leaf |-> FALSE]
      stack: <<[scope |-> "top", phase |-> "children", list |-> <<>>]>>
        -> <<[scope |-> "top", phase |-> "child_returned", list |-> <<>>], [scope |-> "mid", phase |-> "children", list |-> <<>>]>>
-7. Child closes.
+7. Closes children.
      closed: [top |-> TRUE, mid |-> TRUE, leaf |-> FALSE]
        -> [top |-> TRUE, mid |-> TRUE, leaf |-> TRUE]
      stack: <<[scope |-> "top", phase |-> "child_returned", list |-> <<>>], [scope |-> "mid", phase |-> "children", list |-> <<>>]>>
        -> <<[scope |-> "top", phase |-> "child_returned", list |-> <<>>], [scope |-> "mid", phase |-> "child_returned", list |-> <<>>], [scope |-> "leaf", phase |-> "children", list |-> <<>>]>>
-8. No child to close.
+8. Closes children.
      stack: <<[scope |-> "top", phase |-> "child_returned", list |-> <<>>], [scope |-> "mid", phase |-> "child_returned", list |-> <<>>], [scope |-> "leaf", phase |-> "children", list |-> <<>>]>>
        -> <<[scope |-> "top", phase |-> "child_returned", list |-> <<>>], [scope |-> "mid", phase |-> "child_returned", list |-> <<>>], [scope |-> "leaf", phase |-> "take", list |-> <<>>]>>
 9. Cleanups taken.

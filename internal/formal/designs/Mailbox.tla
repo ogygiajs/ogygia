@@ -103,7 +103,7 @@ OwnerCloses ==
 
 App ==
     \/ \E g \in Handlers : AppPosts(g)
-    \/ \E h, g \in Handlers : HandlerPosts(h, g)
+    \/ \E h \in Handlers : \E g \in Handlers \ {h} : HandlerPosts(h, g)
     \/ OwnerCloses
 
 \* What each handler is owed, from its post until it is done, dropped or STALE: its turn comes, its

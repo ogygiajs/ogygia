@@ -28,6 +28,11 @@
  *   same promise over the same words (`live_shape`).
  * - A bug is planted in a step, never in a property: a property that reads `Bug`, through any
  *   definition it reads on down, is refused (`planted_in_property`).
+ * - A planted bug changes what a step does, or takes a step away, and never lets one be taken where
+ *   the design cannot: in every state of the design's own run, each step `App` and `OwedBy` name
+ *   that can change the state with a bug it reads planted can be taken with no bug planted
+ *   (`bug_adds_step`); and each step, at each value it ranges over, is taken somewhere in that run
+ *   (`never_taken`). A guard, range or argument on the way to a step reads no bug (`Step`).
  * - Every operator a promise the design instances defines is read by a property the model lists,
  *   or waived by name with a reason (`unread`, `promise_unread`).
  * - The temporal shape is the run's: `~>` once in a liveness property, `[][A]_vars` once in an
@@ -98,6 +103,9 @@ const BUGS = /\bBugs\b/;
 const BUG = /\bBug\b(?:\([^)]*\)|.?)/g;
 const BY_NAME = /^Bug\("\w+"\)$/;
 const STARTS = 'StartsAsTheDesign';
+const BUG_STEPS = 'BugAddsNoStep';
+const STEPS_THERE = 'StepsThere';
+const STEPS_TAKEN = 'StepsTaken';
 const APP_MAY = 'AppMay_';
 const APP_REACH = 'AppMayReach_';
 const NEVER_IN_APP = 'NeverInAppCode_';
@@ -731,6 +739,8 @@ function refused(
 			if (!BY_NAME.test(read))
 				return `${m.name}: ${name}.tla reads Bug other than as Bug("name") (${read.trim()}): a design asks Bug("name") of one of its planted bugs, by name`;
 	}
+	const steps = steps_of(m, modules);
+	if (typeof steps === 'string') return steps;
 	const one =
 		one_of(m, modules, least) ??
 		temporal(m, modules) ??
@@ -754,7 +764,8 @@ function refused(
 export function root_of(
 	m: Model,
 	from_init: boolean,
-	app_code: Readonly<Record<string, AppCode>> = APP_CODE
+	app_code: Readonly<Record<string, AppCode>> = APP_CODE,
+	steps = ''
 ): { name: string; text: string } {
 	const over =
 		m.over === undefined
@@ -779,7 +790,6 @@ export function root_of(
 	const may = m.app_calls === undefined || code === undefined ? '' : app_may(m.app_calls, code);
 	const init = from_init
 		? dedent`
-				NoBug == INSTANCE ${m.name} WITH Bugs <- {}
 				${STARTS} == NoBug!Init
 				${INIT_ONLY} == Init /\\ [][FALSE]_vars
 			`
@@ -801,10 +811,312 @@ export function root_of(
 		OwesSomething == Owers # {}
 		OwesNothing == Owers = {}
 		${may}
+		${from_init || steps !== '' ? `LOCAL INSTANCE TLC\nNoBug == INSTANCE ${m.name} WITH Bugs <- {}` : ''}
 		${init}
+		${steps}
 		====
 	`;
 	return { name, text: `${text}\n` };
+}
+
+/** One step of a design, as its `App` or `OwedBy` names it: a call of one of its definitions (or,
+ *  for a step written in place, the expression itself), reached through what `App` or `OwedBy`
+ *  ranges over (`\E x \in S`) and the guards on the way that read no state (`o[1] = "fetch"`): its
+ *  frame. A guard on the way that reads state (`checks[r] > 0`) is part of the step (`when`). A
+ *  step is told apart by its call's arguments: `Lands(o[2], outcome)` at `<<1, "failed">>`. */
+export interface Step {
+	readonly owed: boolean;
+	/** The call as written. */
+	readonly call: string;
+	/** Its definition's name, or null for a step written in place. */
+	readonly name: string | null;
+	/** Its arguments as written, empty for none. */
+	readonly args: string;
+	readonly frame: ReadonlyArray<readonly ['bind' | 'guard', string]>;
+	readonly when: readonly string[];
+}
+
+/** Where in `text` each top-level `sep` (`\/` or `/\`) starts, outside brackets and strings, up to
+ *  the first `\E`, `\A`, `IF`, `LET` or `CASE` at the top level, whose scope runs to the end. */
+function top_level(text: string, sep: string): number[] {
+	const at: number[] = [];
+	let depth = 0;
+	for (let i = 0; i < text.length; i++) {
+		const c = text[i]!;
+		if (c === '"') {
+			const end = text.indexOf('"', i + 1);
+			if (end < 0) break;
+			i = end;
+		} else if ('([{'.includes(c) || text.startsWith('<<', i)) {
+			depth++;
+			if (c === '<') i++;
+		} else if (')]}'.includes(c) || text.startsWith('>>', i)) {
+			depth--;
+			if (c === '>') i++;
+		} else if (depth === 0) {
+			if (text.startsWith(sep, i)) at.push(i++);
+			else if (
+				!/\w/.test(text[i - 1] ?? '') &&
+				/^(?:\\[EA]\s|(?:IF|LET|CASE)\b)/.test(text.slice(i))
+			)
+				break;
+		}
+	}
+	return at;
+}
+
+/** `text` cut at each of `at`, each cut dropping the two characters there. */
+const cut = (text: string, at: readonly number[]): string[] =>
+	[0, ...at.map((a) => a + 2)].map((from, k) => text.slice(from, at[k] ?? text.length));
+
+/** `text`, trimmed, without the brackets around all of it. */
+function unwrapped(text: string): string {
+	let t = text.trim();
+	while (t.startsWith('(') && closes(t, 0) === t.length - 1) t = t.slice(1, -1).trim();
+	return t;
+}
+
+/** `IF c THEN a ELSE b`'s three parts, or null: the `THEN` and `ELSE` of its own `IF`, past any
+ *  `IF` nested in it. */
+function if_parts(t: string): [string, string, string] | null {
+	if (!/^IF\b/.test(t)) return null;
+	let open = 0;
+	let then = -1;
+	for (const w of t.matchAll(/\b(IF|THEN|ELSE)\b/g)) {
+		if (w[1] === 'IF') open++;
+		else if (w[1] === 'THEN' && open === 1 && then < 0) then = w.index;
+		else if (w[1] === 'ELSE' && --open === 0)
+			return [t.slice(2, then), t.slice(then + 4, w.index), t.slice(w.index + 4)];
+	}
+	return null;
+}
+
+/** A definition's body is a disjunction of steps: a list of `\/`, or `\/` at its top level. */
+function disjunction(body: string): boolean {
+	const t = body.trimStart();
+	if (t.startsWith('\\/')) return true;
+	if (t.startsWith('/\\')) return false;
+	return top_level(unwrapped(t), '\\/').length > 0;
+}
+
+/** Each step `App` and `OwedBy` name, or why they cannot be read as steps. A guard, a range or an
+ *  argument on the way to a step that reads `Bug` is refused: a planted bug is read inside a step,
+ *  so the design with no bug planted can be asked the same step from the same state. */
+export function steps_of(m: Model, modules: Record<string, string>): Step[] | string {
+	const names = names_of(m, modules);
+	const own = definitions(
+		(modules[m.name] ?? '').replace(/\(\*[\s\S]*?\*\)/g, '').replace(/\\\*.*$/gm, '')
+	);
+	const out: Step[] = [];
+	const bug = new Set(['Bug']);
+	const reads_bug = (text: string) => reached(names, text, bug).size > 0;
+	const reads_state = (text: string) => reads_of(names, text).size > 0;
+	const said = (text: string) => text.replace(/\s+/g, ' ').trim();
+	const read = (def: string, owed: boolean, body: string, frame: Step['frame']): string | null => {
+		const outside = (written: string) =>
+			`${m.name}: ${def} reads Bug outside the steps it names (${said(written)}): a planted bug is read inside a step, so the design with no bug planted can be asked the same step from the same state`;
+		const walk = (
+			expr: string,
+			frame: Step['frame'],
+			when: readonly string[],
+			written: string,
+			depth: number
+		): string | null => {
+			if (depth > 32) return `${m.name}: ${def} names steps too deep to read (${said(written)})`;
+			const lines = expr.split('\n');
+			const first = lines.findIndex((l) => l.trim() !== '');
+			if (first < 0) return `${m.name}: ${def} names an empty step (${said(written)})`;
+			const col = lines[first]!.search(/\S/);
+			const bullet = ['\\/', '/\\'].find((b) => lines[first]!.startsWith(b, col));
+			let items: string[];
+			let junction = bullet;
+			if (bullet !== undefined) {
+				const parts: string[][] = [];
+				for (const line of lines.slice(first))
+					if (line.search(/\S/) === col && line.startsWith(bullet, col))
+						parts.push([' '.repeat(col + 2) + line.slice(col + 2)]);
+					else parts.at(-1)!.push(line);
+				items = parts.map((p) => p.join('\n'));
+			} else {
+				const t = unwrapped(expr);
+				if (/^\\E\s/.test(t)) {
+					let open = 0;
+					let colon = -1;
+					for (let i = 2; i < t.length && colon < 0; i++)
+						if ('([{'.includes(t[i]!)) open++;
+						else if (')]}'.includes(t[i]!)) open--;
+						else if (t[i] === ':' && open === 0) colon = i;
+					if (colon < 0) return `${m.name}: ${def} names a step it cannot read (${said(t)})`;
+					const bind = t.slice(2, colon).trim();
+					if (reads_bug(bind)) return outside(written);
+					if (reads_state(bind))
+						return `${m.name}: ${def} ranges over a set that reads state, outside the steps it names (${said(written)}): a step is told apart by values the state does not change, so the run can say at which it is never taken`;
+					return walk(t.slice(colon + 1), [...frame, ['bind', bind]], when, written, depth + 1);
+				}
+				const branch = if_parts(t);
+				if (branch !== null) {
+					const c = unwrapped(branch[0]);
+					if (reads_bug(c)) return outside(written);
+					const on = reads_state(c);
+					const side = (g: string, body: string) =>
+						walk(
+							body,
+							on ? frame : [...frame, ['guard', g]],
+							on ? [...when, g] : when,
+							written,
+							depth + 1
+						);
+					return side(c, branch[1]) ?? side(`~(${c})`, branch[2]);
+				}
+				const ors = top_level(t, '\\/');
+				const ands = ors.length > 0 ? [] : top_level(t, '/\\');
+				junction = ors.length > 0 ? '\\/' : ands.length > 0 ? '/\\' : undefined;
+				items = junction === undefined ? [t] : cut(t, junction === '\\/' ? ors : ands);
+			}
+			if (junction === '\\/') {
+				for (const item of items) {
+					const why = walk(item, frame, when, item, depth + 1);
+					if (why !== null) return why;
+				}
+				return null;
+			}
+			if (junction === '/\\') {
+				const guards = items.slice(0, -1).map(unwrapped);
+				if (guards.some(reads_bug)) return outside(written);
+				return walk(
+					items.at(-1)!,
+					[...frame, ...guards.filter((g) => !reads_state(g)).map((g) => ['guard', g] as const)],
+					[...when, ...guards.filter(reads_state)],
+					written,
+					depth + 1
+				);
+			}
+			const t = unwrapped(items[0]!);
+			const call = /^([A-Za-z_]\w*)\s*(?:\(([\s\S]*)\))?$/.exec(t);
+			const name = call === null ? null : call[1]!;
+			const args = call?.[2] ?? '';
+			if (name !== null && args !== '' && closes(t, t.indexOf('(')) !== t.length - 1)
+				return `${m.name}: ${def} names a step it cannot read (${said(t)})`;
+			if (name !== null && args === '' && own.has(name) && disjunction(own.get(name)!))
+				return walk(own.get(name)!, frame, when, written, depth + 1);
+			const defined = name !== null && names.defs.has(name);
+			if ((defined ? args : t) !== '' && reads_bug(defined ? args : t)) return outside(written);
+			out.push({
+				owed,
+				call: said(t),
+				name: defined ? name : null,
+				args: defined ? said(args) : '',
+				frame,
+				when
+			});
+			return null;
+		};
+		return walk(body, frame, [], body, 0);
+	};
+	const app = own.get('App');
+	const owed_by = /^OwedBy\((\w+)\)\s*==/m.exec(plain_text(modules[m.name] ?? ''));
+	const owed = owed_by === null ? undefined : own.get('OwedBy');
+	if (app === undefined || owed === undefined || owed_by === null)
+		return `${m.name}: ${m.name}.tla defines no App or no OwedBy(o) of its own: the run reads each step of the design from them`;
+	return (
+		read('App', false, app, []) ??
+		read('OwedBy', true, owed, [['bind', `${owed_by[1]} \\in Owers`]]) ??
+		out
+	);
+}
+
+/** `inner`, inside each range and guard of `frame`, in order. */
+const framed = (frame: Step['frame'], inner: string): string =>
+	frame.reduceRight(
+		(text, [kind, part]) => (kind === 'bind' ? `\\A ${part} : ${text}` : `(${part}) => ${text}`),
+		inner
+	);
+
+/** What is enabled of step `s`, of the design or of `instance` (the design with a bug planted): an
+ *  owed step that changes the state, an app step (a call, which the design may take as one that does
+ *  nothing) that can be taken. */
+function enabled(s: Step, instance?: string): string {
+	const call = instance !== undefined && s.name !== null ? `${instance}!${s.call}` : s.call;
+	const action = [...s.when.map((w) => `(${w})`), call].join(' /\\ ');
+	return s.owed ? `(ENABLED <<${action}>>_vars)` : `(ENABLED (${action}))`;
+}
+
+/** `s`'s place among `steps` and its arguments, as the run prints them. */
+const key_of = (steps: readonly Step[], s: Step): string =>
+	`<<${steps.indexOf(s)}, <<${s.args}>>>>`;
+
+/** The design with the bug `bug` planted alone, as the run instances it. */
+const planted_as = (bug: string): string => `Planted_${bug}`;
+
+/** What the run checks of the steps a design names (`Step`), as TLA+, each printing what it finds:
+ *
+ *  - `StepsThere`: each step at each value, from the design's initial states (its frame reads no
+ *    state, so each one's values are there);
+ *  - `StepsTaken`: each one where it is enabled, in the design's own run: each must be somewhere
+ *    (`never_taken`);
+ *  - `BugAddsNoStep`: each one, with each planted bug it reads, where the design with that bug
+ *    planted can take it changing the state and the design cannot (`bug_adds_step`), in every state
+ *    of the design's own run. A planted run starts in the design's states, so the first step it
+ *    takes that the design cannot is found there: a planted bug changes what a step does, or takes
+ *    a step away, never lets one be taken where the design cannot. */
+function steps_text(m: Model, modules: Record<string, string>, steps: readonly Step[]): string {
+	const names = names_of(m, modules);
+	const all = (of: readonly Step[], inner: (s: Step) => string) =>
+		of.length === 0 ? 'TRUE' : of.map((s) => `(${framed(s.frame, inner(s))})`).join(' /\\ ');
+	const lines = [
+		`${STEPS_THERE} == ${all(steps, (s) => `PrintT(${key_of(steps, s)})`)}`,
+		`${STEPS_TAKEN} == ${all(steps, (s) => `(${enabled(s)} => PrintT(${key_of(steps, s)}))`)}`
+	];
+	const adds: string[] = [];
+	for (const b of m.bugs) {
+		const read = steps_reading(names, steps, b.name);
+		if (read.length === 0) continue;
+		const as = planted_as(b.name);
+		lines.push(`${as} == INSTANCE ${m.name} WITH Bugs <- {"${b.name}"}`);
+		const bugged = (s: Step) => enabled({ ...s, owed: true }, as);
+		adds.push(
+			all(
+				read,
+				(s) =>
+					`((${bugged(s)} /\\ ~${enabled(s)}) => PrintT(<<${steps.indexOf(s)}, <<${s.args}>>, "${b.name}">>))`
+			)
+		);
+	}
+	lines.push(`${BUG_STEPS} == ${adds.length === 0 ? 'TRUE' : adds.join(' /\\ ')}`);
+	return lines.join('\n');
+}
+
+/** The steps of `steps` that read the planted bug `bug`, through any definition on down. */
+const steps_reading = (names: Names, steps: readonly Step[], bug: string): Step[] =>
+	steps.filter(
+		(s) =>
+			s.name !== null &&
+			[...bodies_from(names, s.name)].some((text) => text.includes(`Bug("${bug}")`))
+	);
+
+/** A step as the run printed it (`key_of`): the step, and where it is, when it has arguments. */
+function printed_step(steps: readonly Step[], line: string): string {
+	const at = /^<<(\d+), <<([\s\S]*)>>>>$/.exec(line.trim());
+	const s = at === null ? undefined : steps[Number(at[1])];
+	if (s === undefined || at === null) return line;
+	return at[2] === '' ? s.call : `${s.call} at <<${at[2]}>>`;
+}
+
+/** The definitions `expr` reads, on down, each one's body as written. */
+function bodies_from({ defs }: Names, expr: string): Set<string> {
+	const out = new Set<string>();
+	const seen = new Set<string>();
+	const walk = (text: string) => {
+		const plain = text.replace(/"[^"]*"/g, '""').replace(/\\\*.*$/gm, '');
+		for (const at of plain.matchAll(/(?<![!\w])(?<!(?<!\.)\.)[A-Za-z_]\w*/g))
+			if (defs.has(at[0]) && !seen.has(at[0])) {
+				seen.add(at[0]);
+				out.add(defs.get(at[0])!);
+				walk(defs.get(at[0])!);
+			}
+	};
+	walk(expr);
+	return out;
 }
 
 /** Each move `APP_CODE` lists, and `throw` and `return`. Wherever the app acts (`AppMayAct`:
@@ -880,11 +1192,19 @@ function check_model(
 	invariants: readonly string[],
 	properties: readonly string[],
 	spec = 'Spec',
-	app_code: Readonly<Record<string, AppCode>> = APP_CODE
+	app_code: Readonly<Record<string, AppCode>> = APP_CODE,
+	print?: (line: string) => void
 ): Checked {
-	const root = root_of(m, spec === INIT_ONLY, app_code);
+	const steps = steps_of(m, modules);
+	const of_steps = [STEPS_THERE, STEPS_TAKEN, BUG_STEPS].some((i) => invariants.includes(i));
+	const root = root_of(
+		m,
+		spec === INIT_ONLY,
+		app_code,
+		!of_steps || typeof steps === 'string' ? '' : steps_text(m, modules, steps)
+	);
 	const cfg = config(m, bugs, invariants, properties, spec);
-	return run_check(root.name, { ...modules, [root.name]: root.text }, cfg);
+	return run_check(root.name, { ...modules, [root.name]: root.text }, cfg, print);
 }
 
 const said = (c: Checked): string =>
@@ -1081,14 +1401,18 @@ export function check_models(
 		const owes = m.owes_nothing === undefined;
 		const owing = owes ? 'OwesSomething' : 'OwesNothing';
 		let progress_only = 0;
+		const named = steps_of(m, modules) as Step[];
+		const taken = new Set<string>();
+		const added = new Set<string>();
 		const design = check_model(
 			m,
 			modules,
 			[],
-			[owing, ...m.invariants, ...HELD.invariants, ...may],
+			[owing, ...m.invariants, ...HELD.invariants, ...may, STEPS_TAKEN, BUG_STEPS],
 			[...m.properties, ...m.liveness, ...HELD.properties],
 			'Spec',
-			app_code
+			app_code,
+			(line) => (/, "\w+">>$/.test(line.trim()) ? added : taken).add(line.trim())
 		);
 		states += Math.max(design.result.distinct, 0);
 		if (design.result.distinct === 0) {
@@ -1114,6 +1438,25 @@ export function check_models(
 		} else if (design.result.status !== 'ok') {
 			failures.push(`${m.name}: the design does not hold: ${said(design)}`);
 			for (const line of steps(design)) failures.push(`    ${line}`);
+		} else {
+			for (const line of added) {
+				const at = /^<<(\d+), <<([\s\S]*)>>, "(\w+)">>$/.exec(line);
+				if (at === null) continue;
+				failures.push(
+					`${m.name}: ${printed_step(named, `<<${at[1]}, <<${at[2]}>>>>`)} changes the state with planted bug ${at[3]} where the design with no bug planted cannot take it (bug_adds_step): a planted bug changes what a step does, or takes a step away, and never lets one be taken where the design itself cannot, so every way the design goes is in its own run, checked`
+				);
+			}
+			const there = new Set<string>();
+			check_model(m, modules, [], [STEPS_THERE], [], INIT_ONLY, app_code, (line) =>
+				there.add(line.trim())
+			);
+			for (const line of there)
+				if (!taken.has(line)) {
+					const s = named[Number(/^<<(\d+)/.exec(line)?.[1])];
+					failures.push(
+						`${m.name}: with no bug planted, ${printed_step(named, line)} ${s?.owed === false ? 'can never be taken' : 'never changes the state'} (never_taken): every step App and OwedBy name is taken somewhere in the design's own run, at every value it ranges over, so no step is there only for a planted bug, and every way a step goes is checked`
+					);
+				}
 		}
 		if (m.app_calls !== undefined) {
 			const calls = m.app_calls;

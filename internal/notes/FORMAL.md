@@ -226,6 +226,28 @@ design's with no bug (`StartsAsTheDesign`, the design instanced with `Bugs <- {}
 alone), however `Init` reaches `Bug`, and fails a planted run with no state to start from. A run
 with no bug that finds no state fails too, since it checks nothing.
 
+A planted bug changes what a step does (a value it sets, a branch it picks) or takes a step away;
+it never lets a step be taken where the design with no bug planted cannot. Otherwise the design
+could hide a way it goes behind a bug: a fetch that only ever fails with a bug planted leaves the
+design's own failures unchecked, and a property about them holds of nothing. The run reads each
+step `App` and `OwedBy` name (each call of a definition, at each value of what it ranges over:
+`Lands(o[2], outcome)` at `<<1, "failed">>`) and holds the design to two rules, in its own run:
+
+- `bug_adds_step`: in every state the design reaches, a step that reads a planted bug and can
+  change the state with that bug planted can be taken with no bug planted too (an owed step
+  changing the state; an app step at all, since a call the design ignores is still a call the app
+  makes). A planted run starts in the design's states, so the first step it takes that the design
+  cannot is found there.
+- `never_taken`: each step, at each value, is taken somewhere in the design's own run (an owed
+  step changing the state; an app step at all). So no step is there only for a planted bug, and no
+  value of one is narrowed away by a guard of its own.
+
+A guard, a range or an argument on the way to a step in `App` or `OwedBy` reads no planted bug (a
+bug is read inside a step), and a range reads no state (a step is told apart by values the state
+does not change); each is refused by name. A step that goes some way only where a guard of its own
+narrows it (it fails only on the first try) is past what the run can tell; the promise's
+properties and review hold it.
+
 A bug whose `breaks` is `DEADLOCK` leaves the design stuck: its run checks `GoesOnOrRests` alone
 and must find it broken. Plant one where a stuck state can be written (a move or close that never
 returns, a turn or a line that never moves). Every model that owes anything needs a bug that only
