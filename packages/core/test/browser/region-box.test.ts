@@ -422,7 +422,7 @@ const ITEMS = (n: number) => '<p style="margin: 0; height: 50px">item</p>'.repea
  *  the region is unseen, or it woke it. */
 async function wakes_when_shown(
 	html: string,
-	{ asleep, y = 0 }: { asleep: boolean; y?: number }
+	{ asleep, y = 0, hidden }: { asleep: boolean; y?: number; hidden?: (root: Element) => void }
 ): Promise<void> {
 	root = document.createElement('div');
 	root.innerHTML = `${SHOWN}${html}`;
@@ -442,6 +442,10 @@ async function wakes_when_shown(
 	if (asleep) {
 		expect(fired, 'asleep while hidden').toBe(0);
 		expect(on_screen(el), 'a one-off read while hidden').toBe(false);
+	}
+	if (hidden) {
+		hidden(root);
+		await frame();
 	}
 	root.classList.add('open');
 	try {
@@ -491,3 +495,19 @@ it('a region whose hidden piece holds more items than the walk reads, scrolled s
 
 it('a region that draws only text, inside a hidden tab panel outside the region, stays asleep while the panel is hidden and wakes when it is shown (#2470 review 11)', () =>
 	wakes_when_shown(`<div class="t"><p>${R('hello')}</p></div>`, { asleep: true }));
+
+it('a region on screen whose hidden piece holds only text wakes by the time the piece is shown as display: contents (#2470 review 12)', () =>
+	wakes_when_shown(R('<div class="p">hello</div>'), { asleep: false }));
+
+it('a region on screen whose hidden piece holds only a display: contents span of text wakes by the time the piece is shown (#2470 review 12)', () =>
+	wakes_when_shown(R('<div class="p"><span style="display: contents">hello</span></div>'), {
+		asleep: false
+	}));
+
+it('a region on screen whose empty hidden piece gets text while hidden wakes by the time the piece is shown (#2470 review 12)', () =>
+	wakes_when_shown(R('<div class="p"></div>'), {
+		asleep: true,
+		hidden: (root) => {
+			root.querySelector('.p')!.textContent = 'hello';
+		}
+	}));
