@@ -6882,6 +6882,12 @@
 			"reason": "the probe of each key catches the refusal to find the key that holds the callback; proved by hand: returning undefined there turns the test red",
 			"test": "packages/core/test/plain-function-prop.test.ts",
 			"name": "a callback in a <Provide>’s values is refused, naming its context key (#2385)"
+		},
+		{
+			"site": "packages/compiler/src/vite/component-mark.ts > default_name > not-ok:0",
+			"reason": "a module the parser refuses gets no mark (nothing names its component); proved by hand: reading the program anyway throws and turns the test red",
+			"test": "packages/compiler/test/component-mark.test.ts",
+			"name": "leaves a module that does not parse alone"
 		}
 	],
 	"impossible": [

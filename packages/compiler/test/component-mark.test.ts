@@ -19,6 +19,10 @@ describe('a compiled server component is marked as a component (#2522)', () => {
 		expect(component_mark('export const a = 1;')).toBeNull();
 	});
 
+	it('leaves a module that does not parse alone', () => {
+		expect(component_mark('export default function (')).toBeNull();
+	});
+
 	it.each([false, true])(
 		'marks the module’s own default export, not one a string in the script spells out (dev: %s)',
 		(dev) => {
