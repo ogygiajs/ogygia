@@ -182,3 +182,37 @@ test('the engine is asked once per document how it reads a <noscript> in a templ
 		Object.defineProperty(Element.prototype, 'innerHTML', real_inner);
 	}
 });
+
+test.each([
+	['<div><template></div><noscript><b>x</b></noscript></template></div>', '<b>x</b>'],
+	['<span><template></span><noscript><b>x</b></noscript></template></span>', '<b>x</b>'],
+	['<p><template></p><noscript><b>x</b></noscript></template></p>', '<b>x</b>']
+])(
+	'a <noscript> after an end tag a <template> keeps from crossing it is in the template, as text, in a page and a region: %s',
+	(html, text) => {
+		for (const root of [
+			region(html),
+			parse(`<!doctype html><html><head></head><body>${html}</body></html>`).body
+		]) {
+			const content = root.querySelector('template')!.content;
+			expect(content.querySelector('b'), html).toBeNull();
+			expect(texts(content), html).toEqual([text]);
+			expect(root.querySelector('[data-ogygia-noscript-text]'), html).toBeNull();
+			expect(content.querySelector('[data-ogygia-noscript-text]'), html).toBeNull();
+		}
+	}
+);
+
+test('a <noscript> after an end tag a shadow root template keeps from crossing it is text in the root, so its style never applies', () => {
+	const html =
+		'<x-h><div><template shadowrootmode="open"></div><noscript><style>p{color:red}</style></noscript></template></div></x-h>';
+	for (const root of [
+		region(html),
+		parse(`<!doctype html><html><head></head><body>${html}</body></html>`).body
+	]) {
+		const shadow = root.querySelector('x-h div')!.shadowRoot!;
+		expect(shadow.querySelector('style')).toBeNull();
+		expect(texts(shadow)).toEqual(['<style>p{color:red}</style>']);
+		expect(shadow.querySelector('[data-ogygia-noscript-text]')).toBeNull();
+	}
+});
