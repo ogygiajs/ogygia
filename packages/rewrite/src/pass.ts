@@ -936,16 +936,6 @@ class Restore {
 		this.shown = shown;
 	}
 
-	with(next: Restore | null): Restore {
-		if (next === null) return this;
-		return new Restore(
-			this.check + next.check,
-			this.first || next.first,
-			this.full || next.full,
-			this.shown + next.shown
-		);
-	}
-
 	script(): string {
 		if (this.first) return this.check + RESTORER_SCRIPT;
 		return this.check + (this.full ? RESTORE_CALL_FULL : restore_call(this.shown));
@@ -966,8 +956,17 @@ function place(
 	body: boolean,
 	out: string[]
 ): string {
-	const all = res.waiting ? res.waiting.with(script) : script;
+	const was = res.waiting;
 	res.waiting = null;
+	const all =
+		was === null || script === null
+			? (was ?? script)
+			: new Restore(
+					was.check + script.check,
+					was.first || script.first,
+					was.full || script.full,
+					was.shown + script.shown
+				);
 	if (all === null) return '';
 	if (!body && !safe) {
 		res.waiting = all;
