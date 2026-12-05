@@ -635,13 +635,15 @@ test('an island whose hydrate failed with an element a script added after its la
 	region.append(added);
 	const { value, error } = given_up_value();
 	const mod = with_props(KeptThenRead, { read: () => String(value.count) });
-	expect(() => hydrate_island(region, '/kept-then-read', mod, KEPT_THEN_READ, true)).toThrow(error);
+	expect(() => hydrate_island(region, '/kept-then-read', mod, KEPT_THEN_READ, false)).toThrow(
+		error
+	);
 	expect(said.filter((s) => s.includes('island_not_put_back'))).toHaveLength(1);
 	region.remove();
 });
 
 test('an island whose hydrate failed with a field a script added before a typed one gives the typed value back to its own field, and says the put-back stopped pairing (#2437 review 9)', () => {
-	const { region, fail } = state_then_read();
+	const { region, fail } = state_then_read(STATE_THEN_READ, false);
 	const q = region.querySelector<HTMLInputElement>('input[name=q]')!;
 	q.value = 'typed';
 	const added = Object.assign(document.createElement('input'), { name: 'extra', value: 'added' });
