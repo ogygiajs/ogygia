@@ -20,6 +20,31 @@ describe('the server build marks every compiled snippet (#2531)', () => {
 	});
 });
 
+describe('the server build marks the children a component is handed (#2531)', () => {
+	const WRAP = "((s) => ((s[Symbol.for('ogygia.snippet')] = true), s))(";
+	it.each([false, true])('dev: %s', (dev) => {
+		const { code } = compile('<script>import W from "./W.svelte";</script><W><p>hi</p></W>', {
+			generate: 'server',
+			dev,
+			filename: 'P.svelte'
+		}).js;
+		const out = server_marks(code, true)!.code;
+		const children = out.slice(out.indexOf('children:'));
+		expect(children.replace('$.prevent_snippet_stringification(', '')).toMatch(
+			new RegExp(`^children: ${WRAP.replace(/[()[\].]/g, '\\$&')}\\(\\$\\$renderer\\) =>`)
+		);
+	});
+
+	it('leaves the arrows the render runs in place, which never cross as a prop', () => {
+		const { code } = compile('<p>{1}</p>', {
+			generate: 'server',
+			dev: true,
+			filename: 'P.svelte'
+		}).js;
+		expect(server_marks(code, true)).toBeNull();
+	});
+});
+
 describe('the server build marks what createRawSnippet makes (#2531)', () => {
 	it('under its own name or another', () => {
 		const code = dedent`
