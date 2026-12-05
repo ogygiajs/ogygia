@@ -10,3 +10,9 @@ test('every import.meta.og macro content() registers is typed in its ImportMetaO
 		plugin_macros(content()[0]).toSorted()
 	);
 });
+
+test('content() registers the same macros with markdown set (#2391)', () => {
+	expect(plugin_macros(content({ markdown: {} })[0]).toSorted()).toEqual(
+		plugin_macros(content()[0]).toSorted()
+	);
+});

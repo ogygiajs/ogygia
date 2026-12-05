@@ -6584,6 +6584,12 @@
 			"name": "a mutation whose answer breaks off mid-body fails with that break, as it came"
 		},
 		{
+			"site": "packages/config/src/macros-typed.ts > plugin_macros > throw:0",
+			"reason": "a value that is not an ogygia plugin is refused, so a macros-typed test never compares an empty list; proved by hand: the throw removed turns the test red",
+			"test": "packages/compiler/test/core-macros-typed.test.ts",
+			"name": "the macro reader refuses a value that is not an ogygia plugin"
+		},
+		{
 			"site": "packages/config/src/sim.ts > env_number > throw:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
 			"test": "packages/core/test/property-seeded.test.ts",
