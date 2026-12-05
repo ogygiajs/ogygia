@@ -488,12 +488,14 @@ test('an island whose hydrate failed keeps what the visitor opened, scrolled and
 	const pane = region.querySelector<HTMLElement>('.pane')!;
 	pane.scrollTop = 50;
 	pane.scrollLeft = 30;
+	const scrolled = [pane.scrollTop, pane.scrollLeft];
+	expect(scrolled[1], 'the pane scrolls sideways').toBeGreaterThan(0);
 	fail();
 	expect(region.querySelector('details')!.open, 'the details the visitor opened').toBe(true);
 	expect(region.querySelector<HTMLInputElement>('input[type=checkbox]')!.indeterminate).toBe(true);
 	const pane_after = region.querySelector<HTMLElement>('.pane')!;
 	expect(pane_after).not.toBe(pane);
-	expect([pane_after.scrollTop, pane_after.scrollLeft]).toEqual([50, 30]);
+	expect([pane_after.scrollTop, pane_after.scrollLeft]).toEqual(scrolled);
 	region.remove();
 });
 

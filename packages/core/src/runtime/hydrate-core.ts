@@ -381,8 +381,27 @@ export function repair_if_drifted(
 	return { repaired: true, reason, conflict: met };
 }
 
-function put_back(region: HTMLElement, ssr_html: string, before: readonly Element[]): void {
-	const fresh = region.ownerDocument.adoptNode(parse_own_html(ssr_html));
+function put_back(
+	region: HTMLElement,
+	ssr_html: string,
+	before: ArrayLike<Element> & Iterable<Element>
+): void {
+	const doc = region.ownerDocument;
+	const host = doc.activeElement;
+	let focused = host && region.contains(host) ? host : null;
+	while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
+	const caret =
+		focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement
+			? ([focused.selectionStart, focused.selectionEnd, focused.selectionDirection] as const)
+			: null;
+	const scrolled: [Element, number, number][] = [];
+	const modal: Element[] = [];
+	for (const el of before) {
+		if (el.scrollTop || el.scrollLeft) scrolled.push([el, el.scrollTop, el.scrollLeft]);
+		if (el.localName === 'dialog' && el.matches(':modal')) modal.push(el);
+	}
+	const twin = new Map<Element, Element>();
+	const fresh = doc.adoptNode(parse_own_html(ssr_html));
 	const want = fresh.querySelectorAll('*');
 	for (let i = 0, j = 0; i < before.length && j < want.length; i++, j++) {
 		const live = before[i];
@@ -390,6 +409,7 @@ function put_back(region: HTMLElement, ssr_html: string, before: readonly Elemen
 		if (live.localName !== copy.localName) break;
 		if (walk_enters(live)) {
 			carry_value(live, copy);
+			twin.set(live, copy);
 			continue;
 		}
 		while (i + 1 < before.length && live.contains(before[i + 1])) i++;
@@ -398,16 +418,38 @@ function put_back(region: HTMLElement, ssr_html: string, before: readonly Elemen
 	}
 	region.replaceChildren(fresh);
 	boot_link()[L_INIT_SHADOW_REGISTRIES](region);
+	for (const el of modal) {
+		const dialog = (twin.get(el) ?? el) as HTMLDialogElement;
+		if (!dialog.isConnected) continue;
+		dialog.removeAttribute('open');
+		dialog.showModal();
+	}
+	for (const [el, top, left] of scrolled) {
+		const now = twin.get(el) ?? el;
+		now.scrollTop = top;
+		now.scrollLeft = left;
+	}
+	const target = (host && twin.get(host)) ?? focused;
+	if (target instanceof HTMLElement && target.isConnected) {
+		target.focus({ preventScroll: true });
+		if (caret && caret[0] !== null && 'setSelectionRange' in target)
+			(target as HTMLInputElement).setSelectionRange(caret[0], caret[1], caret[2] ?? undefined);
+	}
 }
 
 function carry_value(live: Element, copy: Element): void {
 	if (live instanceof HTMLInputElement) {
 		const input = copy as HTMLInputElement;
 		if (live.type === 'file') input.files = live.files;
-		else if (live.type === 'checkbox' || live.type === 'radio') input.checked = live.checked;
-		else input.value = live.value;
+		else if (live.type === 'checkbox' || live.type === 'radio') {
+			input.checked = live.checked;
+			input.indeterminate = live.indeterminate;
+		} else input.value = live.value;
 	} else if (live instanceof HTMLTextAreaElement) (copy as HTMLTextAreaElement).value = live.value;
 	else if (live instanceof HTMLOptionElement) (copy as HTMLOptionElement).selected = live.selected;
+	else if (live instanceof HTMLDetailsElement) (copy as HTMLDetailsElement).open = live.open;
+	else if (live instanceof HTMLDialogElement && !live.matches(':modal'))
+		(copy as HTMLDialogElement).open = live.open;
 }
 
 function align_to(live: Element, want: Element | DocumentFragment): boolean {
@@ -715,7 +757,8 @@ export function hydrate_island(
 	try {
 		head_mark = KIT_PAGES && kit_hydrates_page() ? null : mark_head();
 		if (!region.isConnected) return null;
-		const before = ssr_html !== null ? Array.from(region.querySelectorAll('*')) : [];
+		const before: ArrayLike<Element> & Iterable<Element> =
+			ssr_html !== null ? region.querySelectorAll('*') : [];
 		const had_html = region.firstChild !== null;
 		unmark_html_ranges(region);
 		const ssr_children = Array.from(region.children);
@@ -783,9 +826,14 @@ export function hydrate_island(
 			if (ssr_html !== null && region.isConnected) {
 				const lakes = held;
 				held = null;
-				put_back(region, ssr_html, before);
+				try {
+					put_back(region, ssr_html, before);
+				} catch (broke) {
+					warn('island_not_put_back', { entry, why: 'broke' }, broke);
+				}
 				if (lakes) boot_link()[L_LAKE_RELEASE]?.(region, lakes);
-			} else if (ssr_html === null && had_html) warn('island_not_put_back', { entry });
+			} else if (ssr_html === null && had_html)
+				warn('island_not_put_back', { entry, why: 'no-copy' });
 			throw error;
 		}
 		catcher.mounted();

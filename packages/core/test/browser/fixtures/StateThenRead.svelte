@@ -5,7 +5,7 @@
 <label>Name <input name="q" value="server" /></label>
 <details><summary>More</summary><span>more</span></details>
 <label>Some <input type="checkbox" name="s" /></label>
-<div class="pane" style="height: 40px; overflow: auto">
+<div class="pane" style="height: 40px; width: 40px; overflow: auto">
 	<div style="height: 400px; width: 400px">tall</div>
 </div>
 <dialog><button>ok</button></dialog>
