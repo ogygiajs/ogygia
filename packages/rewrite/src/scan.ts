@@ -1,4 +1,10 @@
-import { MarkupCursor, OpenElements, visit_attrs } from '@ogygia/core/internal/instruments';
+import {
+	MarkupCursor,
+	OpenElements,
+	SCRIPT_RUN,
+	ScriptCut,
+	visit_attrs
+} from '@ogygia/core/internal/instruments';
 import { ascii_lower, custom_name, near, region_at } from './reversible.ts';
 
 /** Which element names a rewrite takes: a tag prefix, a list of tags, or a test on the name. */
@@ -165,9 +171,18 @@ function context_at(state: ScanState, n: number): Context {
 	const contexts = state.contexts;
 	const elements = state.elements;
 	for (let i = state.linked; i < n; i++)
-		contexts[i] = new Context(elements.name_at(i), i === 0 ? Context.NONE : contexts[i - 1]);
+		contexts[i] = new Context(
+			elements.name_at(i),
+			around(elements, i, i === 0 ? Context.NONE : contexts[i - 1])
+		);
 	if (state.linked < n) state.linked = n;
-	return n === 0 ? Context.NONE : contexts[n - 1];
+	return around(elements, n, n === 0 ? Context.NONE : contexts[n - 1]);
+}
+
+function around(elements: OpenElements, i: number, up: Context): Context {
+	let c = up;
+	for (const name of elements.reopened(i)) c = new Context(name, c);
+	return c;
 }
 
 function island_around(state: ScanState, csr: boolean): boolean {
@@ -301,6 +316,8 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 	let carry_from = -1;
 	let comment = false;
 	let raw_from = -1;
+	let raw_body = -1;
+	let raw_name = '';
 	let context = Context.NONE;
 	let form = false;
 	let shadow = false;
@@ -371,7 +388,11 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 				failed: contested_why(state)
 			});
 		if (at.space === false) {
-			if (RAW_TEXT.has(name)) carry_from = raw_from = at.start;
+			if (RAW_TEXT.has(name)) {
+				carry_from = raw_from = at.start;
+				raw_body = at.end;
+				raw_name = name;
+			}
 			if (open === null) {
 				if (name === 'template') kind = K_TEMPLATE | (shadow_root(html, at.ne) ? K_SHADOW : 0);
 				else if (name === 'body') state.in_body = true;
@@ -397,8 +418,10 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 		if (elements.pushed) opened(state, kind);
 	}
 	state.open = open;
-	if (carry_from !== -1)
-		state.carry = comment ? comment_carry(html, carry_from) : html.slice(carry_from);
+	if (carry_from === -1) state.carry = '';
+	else if (comment) state.carry = comment_carry(html, carry_from);
+	else if (carry_from === raw_from) state.carry = raw_carry(html, raw_from, raw_body, raw_name);
+	else state.carry = html.slice(carry_from);
 	const safe =
 		carry_from === -1 &&
 		open === null &&
@@ -427,6 +450,16 @@ function comment_carry(html: string, at: number): string {
 	if (html.startsWith('<!--', at)) return n < 9 ? html.slice(at) : `<!-- ${html.slice(-3)}`;
 	if (n < 9 && html.startsWith('<![', at)) return html.slice(at);
 	return n < 4 ? html.slice(at) : `${html.slice(at, at + 2)}?`;
+}
+
+const SCRIPT_STATES: readonly string[] = ['', '<!-- ', '<!--<script>'];
+
+function raw_carry(html: string, from: number, body: number, name: string): string {
+	const want = html.length - (name === 'script' ? SCRIPT_RUN : name.length + 3);
+	if (want <= body) return html.slice(from);
+	if (name !== 'script') return `${html.slice(from, body)}${html.slice(want)}`;
+	const cut = new ScriptCut(html, body, want);
+	return `${html.slice(from, body)}${SCRIPT_STATES[cut.state]}${html.slice(cut.at)}`;
 }
 
 function opens_at(html: string, from: number, to: number): number {

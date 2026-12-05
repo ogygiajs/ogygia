@@ -46,6 +46,34 @@ describe('a plain function passed as an island prop', () => {
 		expect(calls, 'the callback ran on the server').toBe(0);
 	});
 
+	it('a callback that takes arguments and never throws is refused, never crossing as an empty snippet (#2272)', () => {
+		const saved: unknown[] = [];
+		const onSave = (value: unknown) => void saved.push(value);
+		expect(() => prepare_region_props({ onSave }, '/src/lib/Editor.svelte')).toThrow(
+			/island \/src\/lib\/Editor\.svelte: prop `onSave` is a function that can't cross the island boundary/
+		);
+	});
+
+	it.each([
+		['sets a page value from a field of it', (item: { id?: unknown }) => void (item.id ?? 0)],
+		['reads a length', (s: { length?: number }) => s.length],
+		['writes it into a string', (v: unknown) => `${String(v)}${v as string}`],
+		['is async', async (v: { id?: unknown }) => v.id]
+	])(
+		'a callback that only reads its argument (one that %s) is refused, never crossing as an empty snippet (#2272)',
+		(_, onSave) => {
+			expect(() => prepare_region_props({ onSave }, 'Probe')).toThrow(
+				/island Probe: prop `onSave` is a function that can't cross/
+			);
+		}
+	);
+
+	it('a compiled snippet that takes arguments and renders an empty value still freezes (#2272)', () => {
+		const text = (r: { push(s: string): void }, value?: () => string) => r.push(value?.() ?? '');
+		const out = prepare_region_props({ text });
+		expect((out.text as { __ogRegion?: { h: string } }).__ogRegion?.h).toBe('');
+	});
+
 	it('names the island entry and points at import.meta.og.$', () => {
 		expect(() => prepare_region_props({ onSave: () => 1 }, '/src/lib/Editor.svelte')).toThrow(
 			/island \/src\/lib\/Editor\.svelte: prop `onSave`[\s\S]*import\.meta\.og\.\$/
