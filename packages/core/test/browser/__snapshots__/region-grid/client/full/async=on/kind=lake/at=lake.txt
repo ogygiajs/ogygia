@@ -15,12 +15,12 @@ csr=* env=* remount=* when=* max_age=* on_expire=* margin=* children=none props=
 csr=* env=* remount=* when=* max_age=* on_expire=* margin=* children=text props=*
 
 ════ body 3 · 2016 cases ════
-<!----><!----><!----><!----><!----><!----><ogygia-region entry="/islands/inner.js" wake="idle"><b data-tiny="">tiny</b><!----></ogygia-region><script type="application/ogygia-props" data-ogygia-props="" data-og-format="json">{"inner":1}</script><!---->
+<!----><!----><!----><!----><!----><!----><ogygia-region style="display: contents;" entry="/islands/inner.js" wake="idle"><b data-tiny="">tiny</b><!----></ogygia-region><script type="application/ogygia-props" data-ogygia-props="" data-og-format="json">{"inner":1}</script><!---->
 ──── no hashes · 2016:
 csr=* env=* remount=* when=* max_age=* on_expire=* margin=* children=island props=*
 
 ════ body 4 · 2016 cases ════
-<!----><!----><!----><!----><!----><!----><ogygia-region entry="" render="defer" when="load" endpoint="" data-og-hole="<fp1>"><!----></ogygia-region><!---->
+<!----><!----><!----><!----><!----><!----><ogygia-region style="display: contents;" entry="" render="defer" when="load" endpoint="" data-og-hole="<fp1>"><!----></ogygia-region><!---->
 ──── with <fp1>=3b84af65b32bfb2e · 2016:
 csr=* env=* remount=* when=* max_age=* on_expire=* margin=* children=hole props=*
 
