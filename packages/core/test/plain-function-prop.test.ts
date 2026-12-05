@@ -9,6 +9,7 @@ import { createRawSnippet, type Snippet } from 'svelte';
 import * as fixture from './fixtures/BareSnippet.svelte';
 import { writable } from 'svelte/store';
 import { PropsWire } from '../src/server/props-wire.ts';
+import { mint_server_region } from '../src/server/region-endpoint.ts';
 
 const { bare_snippet } = fixture as unknown as { bare_snippet: () => Snippet };
 const SVELTE_SERVER: string = 'svelte/internal/server';
@@ -107,6 +108,12 @@ describe('a callback inside a prop (#2385)', () => {
 		['an object, taking no arguments', { config: { onSave: () => 1 } }]
 	])('a callback inside %s is refused, never crossing as an empty snippet', (_, v) => {
 		expect(() => cross(v)).toThrow(/function_prop_cannot_cross/);
+	});
+
+	it("a callback in a server region's props is refused, never crossing to its render as an empty snippet", () => {
+		expect(() => mint_server_region('Probe', { onSave: callback })).toThrow(
+			/function_prop_cannot_cross/
+		);
 	});
 
 	it('the refusal names the island', () => {
