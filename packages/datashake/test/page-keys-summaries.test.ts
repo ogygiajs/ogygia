@@ -404,6 +404,81 @@ describe('a helper behind `export *` fan-outs', () => {
 		expect(program.page_key_reasons.get('/app/A.ts')?.why).not.toContain('is not exported');
 	});
 
+	it.each([
+		['a star', "export * from './c';"],
+		['a named re-export', "export { h } from './c';"]
+	])(
+		'one binding reached through two `export *` paths is one answer, not ambiguous: %s',
+		async (_, a) => {
+			const { program } = await follow({
+				'/r/s0.ts': "export * from './a';\nexport * from './c';",
+				'/r/a.ts': a,
+				'/r/c.ts': 'export function h(p) { return p.data.b; }'
+			});
+			expect(program.page_keys.get('/app/A.ts')).toEqual(new Set(['b']));
+		}
+	);
+
+	it.each([
+		[
+			'a namespace holding the name, beside a star',
+			dedent`
+				export * from './b';
+				namespace N { export const h = (p) => p.data.c; }
+				export const k = N;
+			`
+		],
+		[
+			'a namespace holding the name, beside a named re-export',
+			dedent`
+				namespace N { export function h(p) { return p.data.c; } }
+				export { h } from './b';
+			`
+		]
+	])("an export inside a namespace is not the module's export: %s", async (_, s0) => {
+		const { program } = await follow({
+			'/r/s0.ts': s0,
+			'/r/b.ts': 'export function h(p) { return p.data.b; }'
+		});
+		expect(program.page_keys.get('/app/A.ts')).toEqual(new Set(['b']));
+	});
+
+	it("`export *` never hands on a module's default export", async () => {
+		const program = {
+			page_keys: new Map<string, PageKeys>([['/app/A.ts', new Set()]]),
+			page_key_reasons: new Map<string, AllReason>(),
+			page_pending: new Map<string, PendingCall[]>([
+				['/app/A.ts', [{ specifier: '/r/s0', imported: 'default', arg: 0, line: 2 }]]
+			]),
+			page_route: new Set<string>()
+		};
+		const files: Record<string, string> = {
+			'/r/s0.ts': "export * from './b';",
+			'/r/b.ts': 'export default function (p) { return p.data.b; }'
+		};
+		await follow_pending_page_calls(
+			program,
+			async (spec) => ({ id: spec.startsWith('./') ? `/r/${spec.slice(2)}.ts` : `${spec}.ts` }),
+			(f) => files[f] ?? null
+		);
+		expect(program.page_keys.get('/app/A.ts')).toBe('all');
+		expect(program.page_key_reasons.get('/app/A.ts')?.why).toContain('is not exported');
+	});
+
+	it('a branch past the hop limit may export the name too, so a found answer reads all of page.data', async () => {
+		const { program } = await follow({
+			'/r/s0.ts': "export * from './real';\nexport * from './t1';",
+			'/r/real.ts': 'export function h(p) { return p.data.b; }',
+			'/r/t1.ts': "export { h } from './t2';",
+			'/r/t2.ts': "export { h } from './t3';",
+			'/r/t3.ts': "export { h } from './t4';",
+			'/r/t4.ts': "export { h } from './t5';",
+			'/r/t5.ts': 'export function h(p) { return p.data.c; }'
+		});
+		expect(program.page_keys.get('/app/A.ts')).toBe('all');
+		expect(program.page_key_reasons.get('/app/A.ts')?.why).toContain('may also');
+	});
+
 	it('ten modules that each `export *` all ten resolve each module at most once per hop count', async () => {
 		const files: Record<string, string> = { '/r/x.ts': 'export const k = 1;' };
 		for (let i = 0; i < 10; i++)
