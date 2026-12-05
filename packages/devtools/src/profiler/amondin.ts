@@ -10,6 +10,7 @@ import {
 	OG_FP,
 	OG_HEALED,
 	OG_RECOVERED,
+	drawn_box,
 	restore_log,
 	type AttrChange
 } from '@ogygia/core/internal/instruments';
@@ -292,7 +293,7 @@ export function beacon_hole_answered(
 	}
 	if (!id || C.holes_answered_els.has(el)) return;
 	C.holes_answered_els.add(el);
-	const rect = el.getBoundingClientRect();
+	const rect = drawn_box(el);
 	const times = batch
 		? {
 				left: Math.round(batch.left),
@@ -306,7 +307,7 @@ export function beacon_hole_answered(
 		n: C.visit_holes_answered.length,
 		start: Math.round(start),
 		t: Math.round(performance.now()),
-		below_fold: rect.top + scrollY > innerHeight,
+		below_fold: !!rect && rect.top + scrollY > innerHeight,
 		p: p.copy_of(el.getAttribute('endpoint') ?? ''),
 		...times
 	});
@@ -375,30 +376,11 @@ export function beacon_failed(el: Element, message?: string, since?: number, tur
 	if (typeof turn === 'number') C.failed_turns.set(fp, r2(turn));
 }
 
-/** an element's box: its own, or (a region draws no box of its own) its children's together */
-function box_of(el: Element): { top: number; bottom: number; left: number; width: number } | null {
-	const r = el.getBoundingClientRect();
-	if (r.width || r.height) return { top: r.top, bottom: r.bottom, left: r.left, width: r.width };
-	let top = Infinity;
-	let bottom = -Infinity;
-	let left = Infinity;
-	let right = -Infinity;
-	for (const c of el.children) {
-		const b = c.getBoundingClientRect();
-		if (!b.width && !b.height) continue;
-		top = Math.min(top, b.top);
-		bottom = Math.max(bottom, b.bottom);
-		left = Math.min(left, b.left);
-		right = Math.max(right, b.right);
-	}
-	return top === Infinity ? null : { top, bottom, left, width: right - left };
-}
-
 function note_island_boxes(): void {
 	if (C.island_boxes || typeof innerHeight === 'undefined') return;
 	const boxes = (C.island_boxes = new WeakMap());
 	for (const el of document.querySelectorAll(`ogygia-region[${OG_FP}]:not([data-hydrated])`)) {
-		const b = box_of(el);
+		const b = drawn_box(el);
 		if (b) boxes.set(el, { top: b.top + scrollY, height: b.bottom - b.top });
 	}
 }
@@ -427,7 +409,7 @@ function box_shift(
 	before: { top: number; height: number },
 	t: number
 ): { top: number; height: number } | null {
-	const after = box_of(el);
+	const after = drawn_box(el);
 	if (!after) return null;
 	const dh = after.bottom - after.top - before.height;
 	if (Math.abs(dh) < 1) return null;
@@ -439,7 +421,9 @@ function box_shift(
 	const seen = Math.max(0, Math.min(vh, after.bottom) - Math.max(0, after.top));
 	const value =
 		Math.round(
-			((seen * Math.min(after.width, vw)) / (vh * vw)) * (moved / Math.max(vw, vh)) * 10000
+			((seen * Math.min(after.right - after.left, vw)) / (vh * vw)) *
+				(moved / Math.max(vw, vh)) *
+				10000
 		) / 10000;
 	if (value < 0.0001) return now;
 	const s: PageShift = {
@@ -449,13 +433,13 @@ function box_shift(
 		from: [
 			Math.round(after.left),
 			Math.round(before.top - scrollY),
-			Math.round(after.width),
+			Math.round(after.right - after.left),
 			Math.round(before.height)
 		],
 		to: [
 			Math.round(after.left),
 			Math.round(after.top),
-			Math.round(after.width),
+			Math.round(after.right - after.left),
 			Math.round(after.bottom - after.top)
 		]
 	};
@@ -483,15 +467,7 @@ function visit_regions(): Record<string, unknown>[] {
 		for (const el of document.querySelectorAll(`ogygia-region[${OG_FP}]`)) {
 			if (out.length >= 400) break;
 			const fp = el.getAttribute(OG_FP)!;
-			let box = el.getBoundingClientRect();
-			if (!box.height && !box.width)
-				for (const c of el.children) {
-					const b = c.getBoundingClientRect();
-					if (b.height || b.width) {
-						box = b;
-						break;
-					}
-				}
+			const box = drawn_box(el);
 			const failed = C.failed_fps.get(fp);
 			out.push({
 				fp,
@@ -506,11 +482,9 @@ function visit_regions(): Record<string, unknown>[] {
 							...(C.failed_turns.has(fp) ? { failed_turn: C.failed_turns.get(fp) } : {})
 						}
 					: {}),
-				top: Math.round(box.top + sy),
-				height: Math.round(box.height),
-				...(!box.height && !box.width
-					? { hidden: true, ...(is_headless(el) ? { headless: true } : {}) }
-					: {})
+				top: Math.round((box?.top ?? 0) + sy),
+				height: Math.round(box ? box.bottom - box.top : 0),
+				...(box ? {} : { hidden: true, ...(is_headless(el) ? { headless: true } : {}) })
 			});
 		}
 		// oxlint-disable-next-line ogygia/no-silent-failures -- a document this cannot read: the regions are left out of the visit

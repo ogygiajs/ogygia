@@ -2972,6 +2972,12 @@
 			"name": "a watch that threw for want of an observer leaves no tracker that breaks when the page ends"
 		},
 		{
+			"site": "packages/core/src/runtime/viewport.ts > Tracker > constructor > observer:0",
+			"reason": "a watched piece that gains or loses its box off screen: the sim's layout has no boxes; proved: the ResizeObserver removed turns the test red",
+			"test": "packages/core/test/browser/region-box.test.ts",
+			"name": "a region below the screen whose piece loses its box by a class on the piece wakes by the time it is scrolled to (#2470 review 16)"
+		},
+		{
 			"site": "packages/core/src/boundary.ts > __og_boundary > throw:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
 			"test": "packages/core/test/fn-transport.test.ts",

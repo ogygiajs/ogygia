@@ -2,7 +2,7 @@
 
 exports[`held baked value created fresh 1`] = `
 "{
- "body": "<!----><!----><!----><ogygia-region live=\\"\\"></ogygia-region>",
+ "body": "<!----><!----><!----><ogygia-region live=\\"\\" style=\\"display:contents\\"></ogygia-region>",
  "head_tags": [],
  "apply_live": [
   {
@@ -21,7 +21,7 @@ exports[`held baked value created fresh 1`] = `
 
 exports[`held deferred value 1`] = `
 "{
- "body": "<!----><!----><!----><ogygia-region entry=\\"\\" render=\\"defer\\" when=\\"load\\" endpoint=\\"/__ogygia__?id=held-a\\"><!----><p>wait</p><!----></ogygia-region><!---->",
+ "body": "<!----><!----><!----><ogygia-region entry=\\"\\" render=\\"defer\\" when=\\"load\\" endpoint=\\"/__ogygia__?id=held-a\\" style=\\"display: contents;\\"><!----><p>wait</p><!----></ogygia-region><!---->",
  "head_tags": [],
  "apply_live": [],
  "console": []
@@ -30,7 +30,7 @@ exports[`held deferred value 1`] = `
 
 exports[`held deferred value that wakes 1`] = `
 "{
- "body": "<!----><!----><!----><ogygia-region entry=\\"/islands/held.js\\" render=\\"defer\\" when=\\"load\\" wake=\\"load\\" endpoint=\\"/__ogygia__?id=held-a\\"><!----></ogygia-region><script type=\\"application/ogygia-props\\" data-ogygia-props=\\"\\">[{\\"h\\":1},1]</script><!---->",
+ "body": "<!----><!----><!----><ogygia-region entry=\\"/islands/held.js\\" render=\\"defer\\" when=\\"load\\" wake=\\"load\\" endpoint=\\"/__ogygia__?id=held-a\\" style=\\"display: contents;\\"><!----></ogygia-region><script type=\\"application/ogygia-props\\" data-ogygia-props=\\"\\">[{\\"h\\":1},1]</script><!---->",
  "head_tags": [],
  "apply_live": [],
  "console": []
@@ -48,7 +48,7 @@ exports[`held inline value 1`] = `
 
 exports[`held interactive dual 1`] = `
 "{
- "body": "<!----><!----><!----><ogygia-region entry=\\"/islands/dual.js\\" wake=\\"idle\\"><b data-tiny=\\"\\">tiny</b><!----></ogygia-region><script type=\\"application/ogygia-props\\" data-ogygia-props=\\"\\" data-og-format=\\"json\\">{\\"d\\":1}</script><!---->",
+ "body": "<!----><!----><!----><ogygia-region entry=\\"/islands/dual.js\\" wake=\\"idle\\" style=\\"display: contents;\\"><b data-tiny=\\"\\">tiny</b><!----></ogygia-region><script type=\\"application/ogygia-props\\" data-ogygia-props=\\"\\" data-og-format=\\"json\\">{\\"d\\":1}</script><!---->",
  "head_tags": [],
  "apply_live": [],
  "console": []
@@ -57,7 +57,7 @@ exports[`held interactive dual 1`] = `
 
 exports[`held live value 1`] = `
 "{
- "body": "<!----><!----><!----><ogygia-region live=\\"true\\"><!----><p>wait</p><!----></ogygia-region>",
+ "body": "<!----><!----><!----><ogygia-region live=\\"true\\" style=\\"display: contents;\\"><!----><p>wait</p><!----></ogygia-region>",
  "head_tags": [],
  "apply_live": [
   {
@@ -77,7 +77,7 @@ exports[`held live value 1`] = `
 
 exports[`held live value with only children 1`] = `
 "{
- "body": "<!----><!----><!----><ogygia-region live=\\"true\\"><!----><p>kid</p><!----></ogygia-region>",
+ "body": "<!----><!----><!----><ogygia-region live=\\"true\\" style=\\"display: contents;\\"><!----><p>kid</p><!----></ogygia-region>",
  "head_tags": [],
  "apply_live": [
   {
@@ -96,7 +96,7 @@ exports[`held live value with only children 1`] = `
 
 exports[`held live value written to the frame store 1`] = `
 "{
- "body": "<!----><!----><!----><ogygia-region live=\\"true\\"><!----></ogygia-region>",
+ "body": "<!----><!----><!----><ogygia-region live=\\"true\\" style=\\"display: contents;\\"><!----></ogygia-region>",
  "head_tags": [],
  "apply_live": [
   {
@@ -119,7 +119,7 @@ exports[`held live value written to the frame store 1`] = `
 
 exports[`held promise 1`] = `
 "{
- "body": "<!----><!----><!----><!----><!----><ogygia-region live=\\"true\\"><!----><p>wait</p><!----></ogygia-region>",
+ "body": "<!----><!----><!----><!----><!----><ogygia-region live=\\"true\\" style=\\"display: contents;\\"><!----><p>wait</p><!----></ogygia-region>",
  "head_tags": [],
  "apply_live": [
   {
@@ -156,7 +156,7 @@ exports[`held static dual 1`] = `
 
 exports[`hole 1`] = `
 "{
- "body": "<!----><!----><!----><ogygia-region entry=\\"\\" render=\\"defer\\" when=\\"load\\" endpoint=\\"\\" data-og-hole=\\"<fp1>\\"><!----><!----><p>wait</p><!----></ogygia-region><!---->",
+ "body": "<!----><!----><!----><ogygia-region entry=\\"\\" render=\\"defer\\" when=\\"load\\" endpoint=\\"\\" data-og-hole=\\"<fp1>\\" style=\\"display: contents;\\"><!----><!----><p>wait</p><!----></ogygia-region><!---->",
  "head_tags": [],
  "apply_live": [],
  "console": []
@@ -165,7 +165,7 @@ exports[`hole 1`] = `
 
 exports[`hole in a live snippet with no fallback 1`] = `
 "{
- "body": "<!----><!----><!----><!----><ogygia-region entry=\\"\\" render=\\"defer\\" when=\\"load\\" endpoint=\\"\\" data-og-hole=\\"<fp1>\\"></ogygia-region><!----><!---->",
+ "body": "<!----><!----><!----><!----><ogygia-region entry=\\"\\" render=\\"defer\\" when=\\"load\\" endpoint=\\"\\" data-og-hole=\\"<fp1>\\" style=\\"display:contents\\"></ogygia-region><!----><!---->",
  "head_tags": [],
  "apply_live": [],
  "console": []
@@ -174,7 +174,7 @@ exports[`hole in a live snippet with no fallback 1`] = `
 
 exports[`hole in a live snippet, created fresh: its fallback reads the page contexts 1`] = `
 "{
- "body": "<!----><!----><!----><!----><ogygia-region entry=\\"\\" render=\\"defer\\" when=\\"load\\" endpoint=\\"\\" data-og-hole=\\"<fp1>\\"><!----><p>page-value</p></ogygia-region><!----><!---->",
+ "body": "<!----><!----><!----><!----><ogygia-region entry=\\"\\" render=\\"defer\\" when=\\"load\\" endpoint=\\"\\" data-og-hole=\\"<fp1>\\" style=\\"display:contents\\"><!----><p>page-value</p></ogygia-region><!----><!---->",
  "head_tags": [],
  "apply_live": [],
  "console": []
@@ -183,7 +183,7 @@ exports[`hole in a live snippet, created fresh: its fallback reads the page cont
 
 exports[`hole in a live snippet, created fresh: its fallback, with the page contexts 1`] = `
 "{
- "body": "<!----><!----><!----><!----><ogygia-region entry=\\"\\" render=\\"defer\\" when=\\"load\\" endpoint=\\"\\" data-og-hole=\\"<fp1>\\"><!----><p>wait</p></ogygia-region><!----><!---->",
+ "body": "<!----><!----><!----><!----><ogygia-region entry=\\"\\" render=\\"defer\\" when=\\"load\\" endpoint=\\"\\" data-og-hole=\\"<fp1>\\" style=\\"display:contents\\"><!----><p>wait</p></ogygia-region><!----><!---->",
  "head_tags": [],
  "apply_live": [],
  "console": []
@@ -192,7 +192,7 @@ exports[`hole in a live snippet, created fresh: its fallback, with the page cont
 
 exports[`hole nested in an island 1`] = `
 "{
- "body": "<!----><!----><!----><ogygia-region entry=\\"hole-a\\" wake=\\"none\\" remount=\\"cache\\" data-og-lake=\\"<fp1>\\"></ogygia-region>",
+ "body": "<!----><!----><!----><ogygia-region entry=\\"hole-a\\" wake=\\"none\\" remount=\\"cache\\" data-og-lake=\\"<fp1>\\" style=\\"display:contents\\"></ogygia-region>",
  "head_tags": [],
  "apply_live": [],
  "console": [
@@ -203,7 +203,7 @@ exports[`hole nested in an island 1`] = `
 
 exports[`hole on a csr=true page 1`] = `
 "{
- "body": "<!----><!----><!----><!----><ogygia-region entry=\\"\\" render=\\"defer\\" when=\\"load\\" endpoint=\\"\\" data-og-hole=\\"<fp1>\\"><!----><p>wait</p></ogygia-region><!----><!---->",
+ "body": "<!----><!----><!----><!----><ogygia-region entry=\\"\\" render=\\"defer\\" when=\\"load\\" endpoint=\\"\\" data-og-hole=\\"<fp1>\\" style=\\"display:contents\\"><!----><p>wait</p></ogygia-region><!----><!---->",
  "head_tags": [],
  "apply_live": [],
  "console": []
@@ -212,7 +212,7 @@ exports[`hole on a csr=true page 1`] = `
 
 exports[`hole on a csr=true page, created fresh: its fallback reads the page contexts 1`] = `
 "{
- "body": "<!----><!----><!----><!----><ogygia-region entry=\\"\\" render=\\"defer\\" when=\\"load\\" endpoint=\\"\\" data-og-hole=\\"<fp1>\\"><!----><p>page-value</p></ogygia-region><!----><!---->",
+ "body": "<!----><!----><!----><!----><ogygia-region entry=\\"\\" render=\\"defer\\" when=\\"load\\" endpoint=\\"\\" data-og-hole=\\"<fp1>\\" style=\\"display:contents\\"><!----><p>page-value</p></ogygia-region><!----><!---->",
  "head_tags": [],
  "apply_live": [],
  "console": []
@@ -221,7 +221,7 @@ exports[`hole on a csr=true page, created fresh: its fallback reads the page con
 
 exports[`island 1`] = `
 "{
- "body": "<!----><!----><!----><ogygia-region entry=\\"/islands/tiny.js\\" wake=\\"load\\"><b data-tiny=\\"\\">tiny</b><!----></ogygia-region><script type=\\"application/ogygia-props\\" data-ogygia-props=\\"\\" data-og-format=\\"json\\">{\\"n\\":1}</script><!---->",
+ "body": "<!----><!----><!----><ogygia-region entry=\\"/islands/tiny.js\\" wake=\\"load\\" style=\\"display: contents;\\"><b data-tiny=\\"\\">tiny</b><!----></ogygia-region><script type=\\"application/ogygia-props\\" data-ogygia-props=\\"\\" data-og-format=\\"json\\">{\\"n\\":1}</script><!---->",
  "head_tags": [],
  "apply_live": [],
  "console": []
@@ -230,7 +230,7 @@ exports[`island 1`] = `
 
 exports[`island at the top whose wrapper has no component 1`] = `
 "{
- "body": "<!----><!----><!----><ogygia-region entry=\\"/islands/tiny.js\\" wake=\\"load\\"><!----></ogygia-region><script type=\\"application/ogygia-props\\" data-ogygia-props=\\"\\" data-og-format=\\"json\\">{\\"n\\":1}</script><!---->",
+ "body": "<!----><!----><!----><ogygia-region entry=\\"/islands/tiny.js\\" wake=\\"load\\" style=\\"display: contents;\\"><!----></ogygia-region><script type=\\"application/ogygia-props\\" data-ogygia-props=\\"\\" data-og-format=\\"json\\">{\\"n\\":1}</script><!---->",
  "head_tags": [],
  "apply_live": [],
  "console": []
@@ -239,7 +239,7 @@ exports[`island at the top whose wrapper has no component 1`] = `
 
 exports[`island in a live snippet, with a hole in it 1`] = `
 "{
- "body": "<!----><!----><!----><!----><!----><div data-host=\\"\\"><!----><!----><ogygia-region entry=\\"hole-in-island\\" wake=\\"none\\" remount=\\"cache\\" data-og-lake=\\"<fp1>\\"></ogygia-region><!----></div>",
+ "body": "<!----><!----><!----><!----><!----><div data-host=\\"\\"><!----><!----><ogygia-region entry=\\"hole-in-island\\" wake=\\"none\\" remount=\\"cache\\" data-og-lake=\\"<fp1>\\" style=\\"display:contents\\"></ogygia-region><!----></div>",
  "head_tags": [],
  "apply_live": [],
  "console": [
@@ -279,7 +279,7 @@ exports[`island on a csr=true page 1`] = `
 
 exports[`island with children 1`] = `
 "{
- "body": "<!----><!----><!----><ogygia-region entry=\\"/islands/tiny.js\\" wake=\\"load\\"><b data-tiny=\\"\\">tiny</b><!----></ogygia-region><script type=\\"application/ogygia-props\\" data-ogygia-props=\\"\\">[{\\"n\\":1,\\"children\\":2},1,[\\"OgygiaRef\\",3],{\\"k\\":4,\\"i\\":5,\\"d\\":6},\\"snippet\\",\\"slot:og2\\",{\\"m\\":7,\\"id\\":8},\\"slot\\",\\"og2\\"]</script><!---->",
+ "body": "<!----><!----><!----><ogygia-region entry=\\"/islands/tiny.js\\" wake=\\"load\\" style=\\"display: contents;\\"><b data-tiny=\\"\\">tiny</b><!----></ogygia-region><script type=\\"application/ogygia-props\\" data-ogygia-props=\\"\\">[{\\"n\\":1,\\"children\\":2},1,[\\"OgygiaRef\\",3],{\\"k\\":4,\\"i\\":5,\\"d\\":6},\\"snippet\\",\\"slot:og2\\",{\\"m\\":7,\\"id\\":8},\\"slot\\",\\"og2\\"]</script><!---->",
  "head_tags": [],
  "apply_live": [],
  "console": []
@@ -288,7 +288,7 @@ exports[`island with children 1`] = `
 
 exports[`lake in an island 1`] = `
 "{
- "body": "<!----><!----><!----><ogygia-region entry=\\"lake-a\\" wake=\\"none\\" remount=\\"cache\\" data-og-lake=\\"<fp1>\\"></ogygia-region>",
+ "body": "<!----><!----><!----><ogygia-region entry=\\"lake-a\\" wake=\\"none\\" remount=\\"cache\\" data-og-lake=\\"<fp1>\\" style=\\"display:contents\\"></ogygia-region>",
  "head_tags": [],
  "apply_live": [],
  "console": []
@@ -306,7 +306,7 @@ exports[`lake in the shell 1`] = `
 
 exports[`lake on a csr=true page, created fresh 1`] = `
 "{
- "body": "<!----><!----><!----><ogygia-region entry=\\"lake-a\\" wake=\\"none\\" remount=\\"cache\\" data-og-lake=\\"<fp1>\\"></ogygia-region>",
+ "body": "<!----><!----><!----><ogygia-region entry=\\"lake-a\\" wake=\\"none\\" remount=\\"cache\\" data-og-lake=\\"<fp1>\\" style=\\"display:contents\\"></ogygia-region>",
  "head_tags": [],
  "apply_live": [],
  "console": [

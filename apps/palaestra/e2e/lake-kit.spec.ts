@@ -18,16 +18,16 @@ const JS_FILE_RE = /\.(js|mjs)$/;
 // The distinctive string in the lake component (LakeChrome): server build yes, client chunks never.
 const MARKER = 'LAKE_CHROME_CODE_MARKER_5c1e';
 const LAKE_RE =
-	/<ogygia-region entry="[^"]+" wake="none" remount="cache" data-og-lake="[0-9a-f]{16}">/;
+	/<ogygia-region style="display:contents" entry="[^"]+" wake="none" remount="cache" data-og-lake="[0-9a-f]{16}">/;
 const LAKE_STATIC_RE = /data-lake-static/;
 // The header island inside the lake as a REAL region (its shell precedes its markup), not inline.
 const HEADER_REGION_RE =
-	/<ogygia-region entry="[^"]+" wake="load"[^>]*>[^<]*(?:<!--[^>]*-->)*<header data-chrome-header/;
-const HOLE_RE = /<ogygia-region entry="[^"]*" render="defer"/;
+	/<ogygia-region style="display:contents" entry="[^"]+" wake="load"[^>]*>[^<]*(?:<!--[^>]*-->)*<header data-chrome-header/;
+const HOLE_RE = /<ogygia-region style="display:contents" entry="[^"]*" render="defer"/;
 // The Kept hole's fallback holds a `wake: 'interaction'` island — it must be emitted as its own
 // region INSIDE the hole's shell (a fallback belongs to the page, not to the server island).
 const KEPT_FALLBACK_REGION_RE =
-	/render="defer"[^>]*>(?:<!--[^>]*-->)*<ogygia-region entry="[^"]+" wake="interaction"[^>]*>(?:<!--[^>]*-->)*<button data-kept-btn/;
+	/render="defer"[^>]*>(?:<!--[^>]*-->)*<ogygia-region style="display:contents" entry="[^"]+" wake="interaction"[^>]*>(?:<!--[^>]*-->)*<button data-kept-btn/;
 const HYDRATION_MISMATCH_RE = /hydration_mismatch/;
 // The in-lake Counter's props sidecar (tail form, keyed by the region fingerprint), carrying start=7.
 const PROPS_SIDECAR_RE = /<script type="application\/ogygia-props"[^>]*>[^<]*"start"[^<]*7/;

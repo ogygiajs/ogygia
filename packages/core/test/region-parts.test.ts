@@ -391,7 +391,9 @@ describe('LiveValue', () => {
 			});
 			html = out.join('');
 		});
-		expect(html).toBe('<ogygia-region live data-og-baked><b>one</b></ogygia-region>');
+		expect(html).toBe(
+			'<ogygia-region style="display:contents" live data-og-baked><b>one</b></ogygia-region>'
+		);
 	});
 });
 
