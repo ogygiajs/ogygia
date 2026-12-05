@@ -96,6 +96,29 @@ describe('rewrite_bake — real build-time evaluation', () => {
 			/not serializable/
 		);
 	});
+	it('bakes the call in a component whose `<script lang="ts">` holds TypeScript (#2313)', async () => {
+		const src = dedent`
+			<script lang="ts">
+				import { buildNav } from './data';
+				const el = document.body as HTMLElement;
+				const nav = import.meta.og.bake(() => buildNav());
+			</script>
+			<p>{nav.count}</p>
+		`;
+		const out = await rewrite_bake(src, path.join(dir, 'Nav.svelte'), opts());
+		expect(out).not.toContain('import.meta.og.bake');
+		expect(out.replace(/\s/g, '')).toContain('items:["home","about"]');
+		expect(out).toContain('as HTMLElement');
+	});
+
+	it('runs a baked function written with TypeScript syntax (#2313)', async () => {
+		const src = dedent`
+			import { buildNav } from './data';
+			const count = import.meta.og.bake((): number => (buildNav() as { count: number }).count);
+		`;
+		const out = await rewrite_bake(src, path.join(dir, 'count.ts'), opts());
+		expect(out).toContain('const count = (2);');
+	});
 });
 
 describe('rewrite_bake — dev: an edited input bakes fresh', () => {
