@@ -221,6 +221,39 @@ describe('the network', () => {
 		for (let i = 0; i < 6; i++) expect(net.busy_for(`tab-${i}#1`), `tab-${i}`).toBe(false);
 	});
 
+	it('a body the server is still writing is on the wire while its next piece waits on the server (#2496)', async () => {
+		const loop = new Loop(rng(1));
+		const net = new Network({ loop, rng: rng(1), faults: new Set() });
+		const encoder = new TextEncoder();
+		const busy_between: boolean[] = [];
+		void net
+			.send(
+				'tab-1#1',
+				new Request('https://app.test/batch', { method: 'POST' }),
+				async () =>
+					new Response(
+						new ReadableStream<Uint8Array>({
+							start(controller) {
+								controller.enqueue(encoder.encode('first'));
+								loop.add('host', 'a region renders for 3 s', 3_000, () => {
+									controller.enqueue(encoder.encode('last'));
+									controller.close();
+								});
+							}
+						})
+					)
+			)
+			.then(async (r) => {
+				const reader = r.body!.getReader();
+				await reader.read();
+				busy_between.push(net.busy());
+				while (!(await reader.read()).done);
+			});
+		await loop.run();
+		expect(busy_between).toEqual([true]);
+		expect(net.busy()).toBe(false);
+	});
+
 	it("a calm tab's request is never held long: its legs stay short under reorder", async () => {
 		const loop = new Loop(rng(3));
 		const net = new Network({
