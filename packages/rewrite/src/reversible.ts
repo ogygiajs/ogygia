@@ -422,7 +422,7 @@ function valid_custom_name(name: string): boolean {
 	const first = name.charCodeAt(0);
 	if (!(first >= 97 && first <= 122) || name.indexOf('-') === -1 || NOT_CUSTOM.has(name))
 		return false;
-	for (let i = 1; i < name.length; ) {
+	for (let i = 1; i < name.length;) {
 		const c = name.codePointAt(i)!;
 		if (!pcen_char(c)) return false;
 		i += c > 0xffff ? 2 : 1;
@@ -469,11 +469,7 @@ export function template_kind(
 ): number {
 	if (name !== 'template' || space !== false) return TEMPLATE_NONE;
 	if (rooted) return TEMPLATE_PLAIN;
-	if (
-		host !== undefined &&
-		!SHADOW_HOSTS.has(host) &&
-		!valid_custom_name(host)
-	)
+	if (host !== undefined && !SHADOW_HOSTS.has(host) && !valid_custom_name(host))
 		return TEMPLATE_PLAIN;
 	let mode = '';
 	visit_attrs(html, name_end, (ns, ne, vs, ve) => {
