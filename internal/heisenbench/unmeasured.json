@@ -9,6 +9,22 @@
 			"reason": "build time, per script block: two string compares, constant work; proven in packages/compiler/test/component-blocks.test.ts (#2313)"
 		},
 		{
+			"id": "packages/rewrite/src/restore.ts > restore_with > unescape",
+			"reason": "in the browser, once per restored host: one comment walk of its light DOM, linear in it; proven in packages/rewrite/test/browser/restore.test.ts (#2423)"
+		},
+		{
+			"id": "packages/rewrite/src/reversible.ts > comment_text_at",
+			"reason": "per comment token mark or settle reads: a prefix check, constant work; counted inside packages/rewrite/bench/markup.bench.ts mark and settle cases"
+		},
+		{
+			"id": "packages/rewrite/src/reversible.ts > is_doctype",
+			"reason": "per comment-like token of mark, settle and the sheet walk: one char code and a seven-character slice, constant work; counted inside packages/rewrite/bench/markup.bench.ts"
+		},
+		{
+			"id": "packages/rewrite/src/scan.ts > comment_carry",
+			"reason": "once per chunk that ends inside a comment: a slice of at most eight characters, constant work; counted by packages/rewrite/bench/markup.bench.ts › rewrite scan, adversarial: a comment left open across as many chunks (linear)"
+		},
+		{
 			"id": "packages/compiler/src/link/build-output.ts > page_read_report > rel",
 			"reason": "build time, once per server build: names each module of the page-read report relative to the app; proven in packages/compiler/test/page-data-reads.test.ts"
 		},

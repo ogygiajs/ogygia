@@ -209,10 +209,23 @@ class Lexer {
 				this.name = at.name;
 				break;
 			default:
-				this.t = html.startsWith('<!--', at.start) ? 'comment' : 'other';
+				this.t = is_doctype(html, at.start) ? 'other' : 'comment';
 		}
 		return true;
 	}
+}
+
+/** Is the markup at `at` a doctype (which the parser drops inside a body: no node)? Every other
+ *  comment-like piece, a bogus one (`<?x>`, `<!x>`, `</ x>`) too, is a comment node. */
+function is_doctype(html: string, at: number): boolean {
+	return html.charCodeAt(at + 1) === 33 && tag_name(html, at + 2, at + 9) === 'doctype';
+}
+
+/** Where a closed comment's text starts: after `<!--`, or after `<!`, `<?` or `</` (a bogus one;
+ *  `<?` keeps its `?` in the text). */
+function comment_text_at(html: string, at: number): number {
+	if (html.startsWith('<!--', at)) return at + 4;
+	return html.charCodeAt(at + 1) === 63 ? at + 1 : at + 2;
 }
 
 interface Attr {
@@ -318,6 +331,8 @@ interface Frame {
 	introduced: boolean;
 	/** settle: a stand-in's real tag */
 	as?: string;
+	/** mark: inside a template's content, which no restore reads */
+	tpl?: boolean;
 	/** the region kind this element opened (an `<ogygia-region>`) */
 	region?: 'island' | 'lake' | 'hole';
 }
@@ -610,7 +625,8 @@ export function mark_with(
 		next: 0,
 		owned: o.owned,
 		under: -1,
-		introduced: false
+		introduced: false,
+		tpl: false
 	}));
 	let in_body = kind !== 'document';
 	let last_was_pre_start = false;
@@ -692,7 +708,8 @@ export function mark_with(
 					owned,
 					// the text marks: inside a planned host's children, the nearest planned host
 					under: host !== -1 && planned[host] ? host : under_now(),
-					introduced: false
+					introduced: false,
+					tpl: name === 'template' || (parent?.tpl ?? false)
 				});
 			}
 			last_was_pre_start = name === 'pre' || name === 'listing';
@@ -736,6 +753,14 @@ export function mark_with(
 					rec.texts.set(n, raw);
 					out.push(html.slice(pos, tok.start), `<!--og-t ${k}.${n}-->`);
 					pos = tok.start;
+				}
+			}
+			if (tok.t === 'comment' && !tok.unclosed) {
+				const at = comment_text_at(html, tok.start);
+				if (html.startsWith('og-', at)) {
+					const k = top()?.tpl ? -1 : under_now();
+					out.push(html.slice(pos, at), `og-e ${k === -1 ? '-' : k} `);
+					pos = at;
 				}
 			}
 			last_was_pre_start = false;
@@ -1036,6 +1061,18 @@ export function settle(
 			continue;
 		}
 		if (tok.t === 'comment' && !tok.unclosed) {
+			const at = comment_text_at(html, tok.start);
+			if (html.startsWith('og-e ', at)) {
+				const sp = html.indexOf(' ', at + 5);
+				if (sp !== -1 && sp < tok.end) {
+					const k = html.slice(at + 5, sp);
+					if (k === '-' || !plan.has(host_id(k))) {
+						out.push(html.slice(pos, at));
+						pos = sp + 1;
+					}
+				}
+				continue;
+			}
 			const is_c = html.startsWith('<!--og-c ', tok.start);
 			if (!is_c && !html.startsWith('<!--og-t ', tok.start)) continue;
 			const ref = plan.size
@@ -1342,6 +1379,12 @@ export function remap(html: string, map: (id: number) => number | undefined): st
 		else if (at.kind !== 0 && at.kind !== 2 && !at.unclosed && is_id_comment(html, at.start)) {
 			const ref = ref_at(html, at.start + 9, comment_ref_end(html, at.start, at.end));
 			if (ref) move(at.start + 9, html.indexOf('.', at.start + 9), ref.k, '');
+		} else if (at.kind === 3 && !at.unclosed) {
+			const from = comment_text_at(html, at.start) + 5;
+			if (!html.startsWith('og-e ', from - 5)) continue;
+			const sp = html.indexOf(' ', from);
+			const id = sp === -1 || sp >= at.end ? -1 : id_at(html, from, sp);
+			if (id !== -1) move(from, sp, id, '');
 		}
 	}
 	if (pos === 0) return html;

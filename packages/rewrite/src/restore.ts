@@ -342,6 +342,12 @@ export function restore_with(
 		return out;
 	};
 
+	/** A page's own comments under `host` that read like marks, as the page wrote them again. */
+	const unescape = (host: Element, k: string) => {
+		const was = `og-e ${k} `;
+		for (const c of comments(host, was)) c.data = c.data.slice(was.length);
+	};
+
 	const drop_marks = (host: Element) => {
 		for (const name of ['og-h', 'og-shadow', 'og-keep', 'og-handoff', 'og-r'])
 			host.removeAttribute(name);
@@ -535,6 +541,8 @@ export function restore_with(
 	const hosts: Element[] = [];
 	for (const scope of scopes) hosts.push(...find(scope, '[og-h]'));
 	const waits: RootWait[] = [];
+	const read: [Element, string][] = [];
+	const checked: [Element, string][] = [];
 	for (let x = hosts.length - 1; x >= 0; x--) {
 		const served = hosts[x] as HTMLElement;
 		// Upgraded before the restore reached it (a component runtime ran first): the root its
@@ -544,6 +552,7 @@ export function restore_with(
 		const late = served.shadowRoot !== null;
 		const host = late ? served : (roots.declarative(served) ?? served);
 		const k = host.getAttribute('og-h')!;
+		read.push([host, k]);
 		const keys = words(host.getAttribute('og-shadow'));
 		let shadow: ShadowRoot | null = null;
 		if (!late)
@@ -641,9 +650,11 @@ export function restore_with(
 		for (const mark of comments(host, `og-t ${tag}`)) fix_text(mark);
 		reset(host);
 		drop_marks(host);
-		verify(host, k);
+		checked.push([host, k]);
 		if (!late) restored++;
 	}
+	for (const [host, k] of read) unescape(host, k);
+	for (const [host, k] of checked) verify(host, k);
 	if (root === page) marks[0] = page.currentScript;
 	if (live) roots.adopt(waits);
 	else roots.data('__og_waiting', Array.isArray, () => []).push(...waits);
