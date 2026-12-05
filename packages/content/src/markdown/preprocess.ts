@@ -10,7 +10,7 @@ import {
 	type SmartPunctuationOptions
 } from 'mdsvex/compile';
 import type { MathOptions } from 'mdsvex/math';
-import { BuildCache, content_css_key } from '@ogygia/compiler';
+import { BuildCache, content_css_key, file_stamps, files_unchanged } from '@ogygia/compiler';
 import { scope } from '@ogygia/machine';
 import { bridge } from '../bridge.ts';
 import { RegionStore } from '../region-store.ts';
@@ -61,23 +61,6 @@ async function load_math(options: MathOptions): Promise<MathRenderer> {
 
 function transform_islands(content: string, filename: string): string | null {
 	return bridge.transform ? bridge.transform(content, filename) : null;
-}
-
-function stamps_of(files: readonly string[]): number[] {
-	return files.map((f) => {
-		try {
-			return fs.statSync(f).mtimeMs;
-			// oxlint-disable-next-line ogygia/no-silent-failures -- a file that is gone has no time, and a kept compile that read it compiles again
-		} catch {
-			return -1;
-		}
-	});
-}
-
-function unchanged(files: readonly string[] | undefined, stamps: readonly number[] | undefined) {
-	if (!files?.length) return true;
-	const now = stamps_of(files);
-	return now.every((t, i) => t !== -1 && t === stamps?.[i]);
 }
 
 function source_line(filename: string): string | null {
@@ -268,7 +251,7 @@ export function markdown_group(
 			const kept_sections = section_files.file(doc_key);
 			if (
 				hit &&
-				unchanged(hit.deps, hit.stamps) &&
+				files_unchanged(hit.deps, hit.stamps) &&
 				(kept_sections === null || fs.existsSync(kept_sections))
 			)
 				return { code: hit.code, map: undefined, dependencies: hit.deps };
@@ -395,7 +378,7 @@ export function markdown_group(
 			const island_code = transform_islands(compiled, filename);
 			const base = island_code ?? compiled;
 			const kept = (code: string): Kept =>
-				reads.length ? { code, deps: reads, stamps: stamps_of(reads) } : { code };
+				reads.length ? { code, deps: reads, stamps: file_stamps(reads) } : { code };
 			const keep = island_code == null && !result.warnings?.length;
 
 			const lines: string[] = [];

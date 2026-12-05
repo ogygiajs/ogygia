@@ -285,14 +285,6 @@ bench('code.meta: the diff and inline marker parsers, built and run on one fence
 	return Object.keys(inline(diff_markers()(fence)).meta).length;
 });
 
-const KEPT_READS = [import.meta.filename, import.meta.filename.replace('steps', 'markdown')];
-
-bench(
-	'kept compile: the files a kept compile read are unchanged since',
-	({ stamps }) => Number(markdown_index.unchanged(KEPT_READS, stamps)),
-	{ setup: () => ({ stamps: markdown_index.stamps_of(KEPT_READS) }) }
-);
-
 const LINE_MAP = [0, 0, 1, 1, 1, 2];
 
 bench('line maps: a written line and one past the end, mapped to the source lines they came from', () =>

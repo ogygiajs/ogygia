@@ -149,7 +149,10 @@ test("a new process reads a module's reference from the build cache, with no Typ
 	});
 	const stamp = new DistStamp();
 	const kept: ApiModule = { id: '@ogygia/machine', exports: [], files: ['/kept.d.ts'] };
-	new BuildCache<ApiModule>('api-ref').set(api_key('@ogygia/machine', stamp.read()), kept);
+	new BuildCache<{ mod: ApiModule; deps: string[]; stamps: number[] }>('api-ref').set(
+		api_key('@ogygia/machine', stamp.read()),
+		{ mod: kept, deps: [], stamps: [] }
+	);
 	assert.deepEqual(await extractModule('@ogygia/machine', stamp), kept);
 });
 

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
-import { BuildCache } from '@ogygia/compiler';
+import { BuildCache, file_stamps, files_unchanged } from '@ogygia/compiler';
 
 type TS = typeof import('typescript');
 let ts_mod: TS | null = null;
@@ -15,6 +15,7 @@ async function loadTs(): Promise<TS> {
 }
 
 const require_ = createRequire(import.meta.url);
+const NODE_MODULES = `${path.sep}node_modules${path.sep}`;
 
 /** The packages the reference documents (`> MODULE: <package>[/<subpath>]`). */
 const DOCUMENTED_PACKAGES = [
@@ -120,16 +121,23 @@ export type ApiExport = {
 
 export type ApiModule = { id: string; exports: ApiExport[]; files: string[] };
 
-// One extraction per entry per process, invalidated by the d.ts mtime hash (dev edits d.ts via
-// build:lib; a changed hash re-extracts on the next page compile).
-const memo = new Map<string, { key: string; mod: ApiModule }>();
-const kept_modules = new BuildCache<ApiModule>('api-ref');
+/** A module's reference as kept: with every file its TypeScript program read (`deps`, the default
+ *  libraries aside) and the time each had then, so an edit to any of them reads it again. */
+type KeptModule = { mod: ApiModule; deps: string[]; stamps: number[] };
+
+const memo = new Map<string, { key: string; kept: KeptModule }>();
+const kept_modules = new BuildCache<KeptModule>('api-ref');
+const TS_VERSION: string = JSON.parse(
+	fs.readFileSync(require_.resolve('typescript/package.json'), 'utf8')
+).version;
 const EXTRACTOR = createHash('sha256')
 	.update(fs.readFileSync(import.meta.filename))
+	.update(`\0${TS_VERSION}`)
 	.digest('hex');
 
-/** Where `moduleId`'s reference is kept in the build cache, for the d.ts `stamp` and this
- *  extractor's own code: a dev server started again reads it back with no TypeScript program. */
+/** Where `moduleId`'s reference is kept in the build cache, for the d.ts `stamp`, this extractor's
+ *  own code and the TypeScript version: a dev server started again reads it back with no TypeScript
+ *  program, while the files it was read from are unchanged. */
 export function api_key(moduleId: string, stamp: string): string {
 	return createHash('sha256')
 		.update(`${EXTRACTOR}\0${moduleId}\0${stamp}`)
@@ -202,11 +210,12 @@ export async function extractModule(moduleId: string, stamp: DistStamp): Promise
 		);
 	const key = stamp.read();
 	const hit = memo.get(moduleId);
-	if (hit && hit.key === key) return hit.mod;
+	if (hit && hit.key === key && files_unchanged(hit.kept.deps, hit.kept.stamps))
+		return hit.kept.mod;
 	const kept = kept_modules.get(api_key(moduleId, key));
-	if (kept) {
-		memo.set(moduleId, { key, mod: kept });
-		return kept;
+	if (kept && files_unchanged(kept.deps, kept.stamps)) {
+		memo.set(moduleId, { key, kept });
+		return kept.mod;
 	}
 
 	const ts = await loadTs();
@@ -322,14 +331,18 @@ export async function extractModule(moduleId: string, stamp: DistStamp): Promise
 	const rank = { function: 0, component: 1, class: 2, const: 3, interface: 4, type: 5, other: 6 };
 	out.sort((a, b) => rank[a.kind] - rank[b.kind] || a.name.localeCompare(b.name));
 
-	const dists = TYPE_SOURCES.map((name) => `${path.join(packageRoot(name), 'dist')}${path.sep}`);
-	const files = program
+	const deps = program
 		.getSourceFiles()
-		.map((f) => f.fileName)
-		.filter((f) => dists.some((d) => path.resolve(f).startsWith(d)));
+		.filter((f) => !program.isSourceFileDefaultLibrary(f))
+		.map((f) => path.resolve(f.fileName));
+	const files = deps.filter((f) => !f.includes(NODE_MODULES));
 
-	const mod: ApiModule = { id: moduleId, exports: out, files };
-	memo.set(moduleId, { key, mod });
-	kept_modules.set(api_key(moduleId, key), mod);
-	return mod;
+	const fresh: KeptModule = {
+		mod: { id: moduleId, exports: out, files },
+		deps,
+		stamps: file_stamps(deps)
+	};
+	memo.set(moduleId, { key, kept: fresh });
+	kept_modules.set(api_key(moduleId, key), fresh);
+	return fresh.mod;
 }
