@@ -186,8 +186,10 @@ const REALMS = [
  *  each lifetime (once as its wake goes awake); `marked`: the region carries `data-hydrated` (from
  *  the first lifetime that woke on). `mounted` and `unmounted`: how many times `regionMount` and
  *  `regionUnmount` were told of each lifetime (a mount as its wake starts; its unmount once, as its
- *  wake ends with no live island or its teardown ends it). `markup`: what the region holds, the
- *  design's `markup` ({@link markup_of}); a region not yet on the page holds nothing (`gone`). */
+ *  wake ends with no live island or its teardown ends it); `hooked`: the region's mounts told less
+ *  its unmounts told, over every lifetime, the design's own `hooked`. `markup`: what the region
+ *  holds, the design's `markup` ({@link markup_of}); a region not yet on the page holds nothing
+ *  (`gone`). */
 type Seen = {
 	dom: string;
 	life: string;
@@ -207,8 +209,11 @@ type Seen = {
 	marked: boolean;
 	mounted: number[];
 	unmounted: number[];
+	hooked: number;
 	markup: string;
 };
+
+const sum = (xs: number[]): number => xs.reduce((a, b) => a + b, 0);
 
 type Call = { kind: string; r: string; v: number; n: number };
 
@@ -296,6 +301,7 @@ class Region {
 			marked: this.el.hasAttribute('data-hydrated'),
 			mounted: [...this.mounted],
 			unmounted: [...this.unmounted],
+			hooked: sum(this.mounted) - sum(this.unmounted),
 			markup: markup_of(this.el, now?.live ?? false)
 		};
 	}
@@ -455,6 +461,7 @@ function wanted(s: State, at: Along, r: string, settled: boolean): Seen {
 		marked: at.marked,
 		mounted: at.mounted,
 		unmounted: at.unmounted,
+		hooked: field(s, 'hooked', r) as number,
 		markup: (field(s, 'visit', r) as number) > 0 ? (field(s, 'markup', r) as string) : 'gone'
 	};
 }
