@@ -108,17 +108,11 @@ function write_unsafe(el: Element, root: ParentNode, html: VerifiedHtml, templat
 		if (typeof set_html_unsafe === 'function') set_html_unsafe.call(into, markup);
 		else into.innerHTML = markup;
 	};
-	// @why Firefox reads a <noscript> in an inert document's template content as raw text, Chromium and WebKit as markup, so the parse is asked which (test: packages/core/test/browser/noscript-parse.test.ts › a <noscript> in a closed declarative shadow root is text as written, in a page and in a region)
 	const text = NOSCRIPT_OPEN.test(html) ? scanner : undefined;
 	if (text === null) warn('noscript_scan_unloaded', {});
-	const aside = text?.noscript_text_aside(html, templated, () => {
-		const probe = el.ownerDocument.createElement('template');
-		write(probe, '<noscript>&lt;</noscript>');
-		return probe.content.textContent !== '<';
-	});
-	write(el, aside ?? html);
+	if (text) text.write_noscript_text(el, root, html, templated, write);
+	else write(el, html);
 	if (typeof set_html_unsafe !== 'function') attach_declarative_shadows(root);
-	if (aside) text?.noscript_text_back(root);
 }
 
 const NOSCRIPT_OPEN = /<noscript/i;

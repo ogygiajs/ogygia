@@ -12,7 +12,7 @@ const RAW_CLOSE: ReadonlyMap<string, RegExp> = /* @__PURE__ */ new Map(
 );
 
 // @why a document with no browsing context parses with scripting off, so a `<noscript>` holds elements (and one in the head ends the head early), while the page's own parser reads its content as text; the parse is kept inert, so the text is set aside before it (test: packages/core/test/browser/noscript-parse.test.ts › a head <noscript> holding an element leaves the head as a full load does)
-export function noscript_text_aside(
+function noscript_text_aside(
 	html: string,
 	templated: boolean,
 	reads_raw: () => boolean
@@ -361,9 +361,26 @@ function raw_end(html: string, from: number, name: string): number {
 	return found === null ? -1 : found.index;
 }
 
-export function noscript_text_back(root: ParentNode): void {
+function noscript_text_back(root: ParentNode): void {
 	for (const ns of root.querySelectorAll(`noscript[${OGYGIA_NOSCRIPT_TEXT}]`)) {
 		ns.textContent = ns.getAttribute(OGYGIA_NOSCRIPT_TEXT);
 		ns.removeAttribute(OGYGIA_NOSCRIPT_TEXT);
 	}
+}
+
+export function write_noscript_text(
+	el: Element,
+	root: ParentNode,
+	html: string,
+	templated: boolean,
+	write: (into: Element, markup: string) => void
+): void {
+	// @why Firefox reads a <noscript> in an inert document's template content as raw text, Chromium and WebKit as markup, so the parse is asked which (test: packages/core/test/browser/noscript-parse.test.ts › a <noscript> in a closed declarative shadow root is text as written, in a page and in a region)
+	const aside = noscript_text_aside(html, templated, () => {
+		const probe = el.ownerDocument.createElement('template');
+		write(probe, '<noscript>&lt;</noscript>');
+		return probe.content.textContent !== '<';
+	});
+	write(el, aside ?? html);
+	if (aside !== null) noscript_text_back(root);
 }
