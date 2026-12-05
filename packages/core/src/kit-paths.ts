@@ -12,6 +12,7 @@
  * that is neither root-absolute, page-relative with a dot, nor a full URL is Kit 2's slash-less mistake.
  */
 import { asset } from '$app/paths';
+import { OgygiaError } from './messages/island.ts';
 
 const KIT_MAJOR = typeof __OGYGIA_KIT_MAJOR__ !== 'undefined' ? __OGYGIA_KIT_MAJOR__ : null;
 
@@ -69,12 +70,11 @@ export function kit_asset(file: string): string {
 	return kit_call(file);
 }
 
-/** A URL Kit's `asset()` would read as a route (a `[param]`, a `(group)`, an empty segment): Kit's
- *  prefix and the path as it is, as ogygia's URLs are files. */
 function literal_path(file: string): string {
 	if (wants_slash === null) kit_call(PROBE);
 	const assets = request_assets(wants_slash!);
-	return assets === null ? kit_call(file) : assets.prefix + (wants_slash ? file : file.slice(1));
+	if (assets === null) throw new OgygiaError('asset_path_unresolvable', { path: file });
+	return assets.prefix + (wants_slash ? file : file.slice(1));
 }
 
 class RequestAssets {

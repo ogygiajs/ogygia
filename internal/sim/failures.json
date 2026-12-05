@@ -3194,6 +3194,12 @@
 			"name": "refuses getRequestEvent with request_event_server_only"
 		},
 		{
+			"site": "packages/core/src/kit-paths.ts > literal_path > throw:0",
+			"reason": "a test reaches it: a route-looking URL with a Kit whose answer is not a prefix fails with its code; the throw removed lets Kit's uncoded missing-parameter throw out and the test red",
+			"test": "packages/core/test/kit-paths.test.ts",
+			"name": "a URL Kit would read as a route, with a Kit whose answer is not a prefix and the path, fails with its code, never Kit's missing-parameter throw (#2449)"
+		},
+		{
 			"site": "packages/core/src/region-snippet.ts > host_context > catch:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the catch made to rethrow turns the test red",
 			"test": "packages/core/test/region-snippet-dev-css.test.ts",
