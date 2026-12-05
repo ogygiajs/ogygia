@@ -7,7 +7,10 @@ import { code_of, hook } from '../vite-hooks.ts';
 import { docs_content } from '../code/docs-content.ts';
 import { expandApi } from './expand-api.ts';
 import { WrittenPages } from '../code/written.ts';
-import type { ApiModule } from './extract.ts';
+import { api_key, DistStamp, extractModule, type ApiModule } from './extract.ts';
+import os from 'node:os';
+import path from 'node:path';
+import { BuildCache, __set_build_cache_root } from '@ogygia/compiler';
 import { renderModule } from './render.ts';
 
 const run = (code: string, id: string, watched: string[] = []) =>
@@ -135,4 +138,17 @@ test('a rendered export reads its JSDoc as CommonMark: one strong, real emphasis
 	assert.match(html, /\((?:'|&#39;)hit(?:'|&#39;) \| (?:'|&#39;)miss(?:'|&#39;)\)/);
 	assert.match(html, /<pre[^>]*>[\s\S]*cached[\s\S]*<\/pre>/);
 	assert.doesNotMatch(html, /<p>const hit/);
+});
+
+test("a new process reads a module's reference from the build cache, with no TypeScript program", async (t) => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'docs-api-ref-'));
+	__set_build_cache_root(dir);
+	t.after(() => {
+		__set_build_cache_root(undefined);
+		fs.rmSync(dir, { recursive: true, force: true });
+	});
+	const stamp = new DistStamp();
+	const kept: ApiModule = { id: '@ogygia/machine', exports: [], files: ['/kept.d.ts'] };
+	new BuildCache<ApiModule>('api-ref').set(api_key('@ogygia/machine', stamp.read()), kept);
+	assert.deepEqual(await extractModule('@ogygia/machine', stamp), kept);
 });
