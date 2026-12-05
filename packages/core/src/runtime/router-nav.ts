@@ -1086,6 +1086,8 @@ function adopt_title(next: Document): void {
 }
 
 function merge_head(new_head: HTMLHeadElement): Element[] {
+	for (const inner of new_head.querySelectorAll(':scope > * :is(base, meta, script, style, link)'))
+		if (never_adopted(inner)) inner.remove();
 	const current = document.head;
 	adopt_owner_record(document, current);
 	const current_nodes = live_page_head();
