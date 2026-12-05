@@ -11,13 +11,13 @@ const WATCHED: MutationObserverInit = {
 	attributeOldValue: true
 };
 
-const as_key = (name: string | null, v: string | null): string | null =>
-	name === 'type' && (v === null || v === '' || v.toLowerCase() === 'password') ? 'text' : v;
+const as_key = (name: string, v: string | null): string | null =>
+	name === 'type' && (!v || v.toLowerCase() === 'password') ? 'text' : v;
 
 class SleepWatch {
 	readonly changed = new WeakSet<Element>();
 	readonly added = new WeakSet<Element>();
-	readonly grew = new WeakSet<Element>();
+	saw_added = false;
 	readonly #asleep = new Map<Element, number>();
 	#woken = 0;
 	#observer: MutationObserver | null = null;
@@ -48,19 +48,13 @@ class SleepWatch {
 				if (!held && this.#asleep.has(n as Element)) held = true;
 			}
 			if (top === null || !held) continue;
-			const renamed = r.type === 'attributes';
-			if (
-				renamed &&
-				as_key(r.attributeName, r.oldValue) ===
-					as_key(r.attributeName, (r.target as Element).getAttribute(r.attributeName!))
-			)
+			if (r.type === 'attributes') {
+				const name = r.attributeName!;
+				const now = (r.target as Element).getAttribute(name);
+				if (as_key(name, r.oldValue) !== as_key(name, now)) this.#add(r.target as Element);
 				continue;
-			if (renamed) this.added.add(r.target as Element);
-			for (const n of r.addedNodes) if (n.nodeType === 1) this.added.add(n as Element);
-			if (renamed || r.addedNodes.length)
-				for (let n: Node | null = r.target; n; n = n.parentNode)
-					if ((n as Element).localName === REGION) this.grew.add(n as Element);
-			if (renamed) continue;
+			}
+			for (const n of r.addedNodes) if (n.nodeType === 1) this.#add(n as Element);
 			for (let n: Node | null = r.target; n; n = n.parentNode) {
 				if (n.nodeType !== 1) continue;
 				const el = n as Element;
@@ -68,6 +62,11 @@ class SleepWatch {
 				if (el === top || !walk_enters(el)) break;
 			}
 		}
+	}
+
+	#add(el: Element): void {
+		this.added.add(el);
+		this.saw_added = true;
 	}
 
 	watching(region: Element): boolean {
@@ -122,7 +121,7 @@ export function added_in(region: Element, els: Iterable<Element>): Set<Element> 
 	if (!supported || !watcher.watching(region)) return null;
 	watcher.take();
 	const added = new Set<Element>();
-	if (!watcher.grew.has(region)) return added;
+	if (!watcher.saw_added) return added;
 	for (const el of els) if (watcher.added.has(el)) added.add(el);
 	return added;
 }
