@@ -1,6 +1,6 @@
 // A region takes no box of its own (the server writes it `display: contents`): where it lies is read
 // from what it renders, by the same walk the viewport watch uses to decide it is on screen.
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { drawn_box as box_of } from '../../src/runtime/region-box.ts';
 import { REACH } from '../../src/runtime/region-reach.ts';
 
@@ -176,28 +176,21 @@ it('a region that draws only text, when the app gives the body a class that draw
 });
 
 /** Counts the layout reads made from now on (an element's box, a text range's boxes). */
-function count_reads(): { n: number; stop: () => void } {
-	const seen = { n: 0, stop: () => {} };
-	const wraps: Array<[object, string, (...a: never[]) => unknown]> = [
-		[Element.prototype, 'getBoundingClientRect', Element.prototype.getBoundingClientRect],
-		[Element.prototype, 'getClientRects', Element.prototype.getClientRects],
-		[Range.prototype, 'getBoundingClientRect', Range.prototype.getBoundingClientRect],
-		[Range.prototype, 'getClientRects', Range.prototype.getClientRects]
+function count_reads(): { readonly n: number; stop: () => void } {
+	const spies = [
+		vi.spyOn(Element.prototype, 'getBoundingClientRect'),
+		vi.spyOn(Element.prototype, 'getClientRects'),
+		vi.spyOn(Range.prototype, 'getBoundingClientRect'),
+		vi.spyOn(Range.prototype, 'getClientRects')
 	];
-	for (const [proto, name, real] of wraps)
-		Object.defineProperty(proto, name, {
-			configurable: true,
-			writable: true,
-			value: function (this: unknown, ...a: never[]) {
-				seen.n++;
-				return real.apply(this, a);
-			}
-		});
-	seen.stop = () => {
-		for (const [proto, name, real] of wraps)
-			Object.defineProperty(proto, name, { configurable: true, writable: true, value: real });
+	return {
+		get n() {
+			return spies.reduce((sum, spy) => sum + spy.mock.calls.length, 0);
+		},
+		stop: () => {
+			for (const spy of spies) spy.mockRestore();
+		}
 	};
-	return seen;
 }
 
 it('text-only regions read no layout while a script writes a style on the page many times in one frame, and settle once at the frame (#2476)', async () => {
@@ -216,8 +209,8 @@ it('text-only regions read no layout while a script writes a style on the page m
 		let reads = count_reads();
 		html.style.setProperty('--scroll', '1');
 		await frame();
-		reads.stop();
 		const once = reads.n;
+		reads.stop();
 		reads = count_reads();
 		for (let i = 2; i < 7; i++) {
 			html.style.setProperty('--scroll', String(i));
@@ -225,9 +218,10 @@ it('text-only regions read no layout while a script writes a style on the page m
 		}
 		const before_frame = reads.n;
 		await frame();
+		const after_frame = reads.n;
 		reads.stop();
 		expect(before_frame).toBe(0);
-		expect(reads.n).toBeLessThanOrEqual(once);
+		expect(after_frame).toBeLessThanOrEqual(once);
 	} finally {
 		html.style.removeProperty('--scroll');
 		for (const stop of stops) stop();

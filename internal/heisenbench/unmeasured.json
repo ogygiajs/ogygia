@@ -1,6 +1,10 @@
 {
 	"exempt": [
 		{
+			"id": "packages/core/src/runtime/viewport.ts > Tracker > #settle_moved",
+			"reason": "browser only (the node DOM shim has no text ranges): once per frame with moves, one settle per text-only region a move touched; region-box.test.ts counts its layout reads in three engines"
+		},
+		{
 			"id": "packages/compiler/src/messages.ts > WARNED > macro_script_unparsed > details",
 			"reason": "a message table entry: wording only"
 		},
@@ -6074,7 +6078,7 @@
 		},
 		{
 			"id": "packages/core/src/runtime/viewport.ts > Tracker > constructor > Hearing:2~ca7a38",
-			"reason": "browser only: a node on the path from a text-only region up to the document gained or lost a child or changed an attribute; it hands the records to #moved, constant work"
+			"reason": "browser only: a node on the path from a text-only region up to the document gained or lost a child or changed an attribute; it hands the records to #moved, which gathers the regions and settles them once at the next frame"
 		},
 		{
 			"id": "packages/core/src/runtime/viewport.ts > Hearing > constructor",
@@ -6102,7 +6106,7 @@
 		},
 		{
 			"id": "packages/core/src/runtime/viewport.ts > Tracker > #moved",
-			"reason": "browser only: per batch of child changes on paths to holders, one map read per record, then one settle per region they stand for; region-box.test.ts runs it in three engines"
+			"reason": "browser only (the node DOM shim has no text ranges or attribute records): per batch of changes on the paths from text-only regions up to the document, one map read per record into a set, and one frame scheduled; no layout read. region-box.test.ts counts the layout reads of 20 regions under 5 writes in one frame in three engines"
 		},
 		{
 			"id": "packages/core/src/runtime/viewport.ts > path_to",

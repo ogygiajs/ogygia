@@ -175,6 +175,7 @@ class Tracker {
 	readonly #swaps: Hearing;
 	readonly #moves: Hearing;
 	readonly #paths = new Map<Element, readonly Node[]>();
+	readonly #moved_since_frame = new Set<Element>();
 
 	constructor(root_margin: string, owner: Life) {
 		this.owner = owner;
@@ -260,9 +261,16 @@ class Tracker {
 		if (path.length) this.#paths.set(el, path);
 		else this.#paths.delete(el);
 	}
+	// @why a script may write a style above the page on every frame (a scroll handler setting a CSS variable), and a layout read in the observer's microtask forces a style recalc each time, so moves settle once, at the next frame (test: test/browser/region-box.test.ts › text-only regions read no layout while a script writes a style on the page many times in one frame, and settle once at the frame (#2476))
 	#moved(records: MutationRecord[]): void {
-		const touched = new Set<Element>();
-		for (const r of records) for (const el of this.#moves.of(r.target) ?? NONE) touched.add(el);
+		const pending = this.#moved_since_frame;
+		const first = pending.size === 0;
+		for (const r of records) for (const el of this.#moves.of(r.target) ?? NONE) pending.add(el);
+		if (first && pending.size > 0) this.owner.later(() => this.#settle_moved(), 'frame');
+	}
+	#settle_moved(): void {
+		const touched = Array.from(this.#moved_since_frame);
+		this.#moved_since_frame.clear();
 		for (const el of touched) this.#settle(el);
 	}
 
