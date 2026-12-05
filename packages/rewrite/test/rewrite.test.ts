@@ -10,6 +10,7 @@ import {
 	step_of,
 	type Failure
 } from '../src/pass.ts';
+import { Context } from '../src/scan.ts';
 import { rewrite } from '../src/index.ts';
 import type {
 	ElementRewrite,
@@ -364,7 +365,29 @@ describe('element rewrites: the restore', () => {
 		const none = await flat.chunk(
 			island('<div><template><demo-card>b</demo-card></template></div>')
 		);
-		expect(none.html.endsWith(restore_call(1))).toBe(true);
+		expect(none.html.endsWith(restore_call(0))).toBe(true);
+	});
+
+	it('a restore that waits because its chunk ended inside a tag goes out with the next chunk’s as one call that counts both (#2432)', async () => {
+		const { chunk } = chunked([scoped()]);
+		await chunk(doc(island('<demo-card>a</demo-card>')).replace('</body></html>', ''), {
+			done: false
+		});
+		const cut = await chunk(`${island('<demo-card>b</demo-card>')}<p title="x`, { done: false });
+		expect(cut.html).not.toContain('__og_restore(');
+		const next = await chunk(`">x</p>${island('<demo-card>c</demo-card>')}`, { done: false });
+		expect(next.html.match(/__og_restore\(/g)).toHaveLength(1);
+		expect(next.html.endsWith(restore_call(2))).toBe(true);
+	});
+
+	it('a later chunk’s restore counts its stand-ins with its hosts (#2432)', async () => {
+		const { chunk } = chunked([scoped()]);
+		await chunk(doc(island('<demo-card>a</demo-card>')).replace('</body></html>', ''), {
+			done: false
+		});
+		const out = await chunk(island('<p>Buy <demo-card>now</demo-card></p>'), { done: false });
+		expect(out.html.match(/<og-as /g)).toHaveLength(1);
+		expect(out.html.endsWith(restore_call(2))).toBe(true);
 	});
 
 	it("a later chunk's host in a table gets the short call, fostered or not: the restorer reads the whole page itself when its mark stands in a table", async () => {
@@ -705,7 +728,7 @@ describe('element rewrites: failures cost only the element', () => {
 			end,
 			name: 'x-a',
 			owned: false,
-			context: [],
+			context: Context.NONE,
 			form: false,
 			shadow: false,
 			template: false,
