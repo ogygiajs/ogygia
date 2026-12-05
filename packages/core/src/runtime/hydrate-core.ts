@@ -387,6 +387,25 @@ type Focus = {
 	caret: readonly [number | null, number | null, 'forward' | 'backward' | 'none' | null] | null;
 };
 
+type Before = {
+	els: ArrayLike<Element> & Iterable<Element>;
+	focus: Focus | null;
+	scrolled: [Element, number, number][];
+	modal: Element[];
+};
+
+function before_of(region: HTMLElement): Before {
+	const els = region.querySelectorAll('*');
+	const modal_known = typeof CSS !== 'undefined' && CSS.supports?.('selector(:modal)');
+	const scrolled: [Element, number, number][] = [];
+	const modal: Element[] = [];
+	for (const el of els) {
+		if (el.scrollTop || el.scrollLeft) scrolled.push([el, el.scrollTop, el.scrollLeft]);
+		if (modal_known && el.localName === 'dialog' && el.matches(':modal')) modal.push(el);
+	}
+	return { els, focus: focus_in(region), scrolled, modal };
+}
+
 function focus_in(region: HTMLElement): Focus | null {
 	const host = region.ownerDocument.activeElement;
 	if (!host || host === region || !region.contains(host)) return null;
@@ -399,55 +418,60 @@ function focus_in(region: HTMLElement): Focus | null {
 	return { host, deep, caret };
 }
 
-function put_back(
-	region: HTMLElement,
-	ssr_html: string,
-	before: ArrayLike<Element> & Iterable<Element>,
-	focus: Focus | null
-): boolean {
-	const doc = region.ownerDocument;
-	const modal_known = typeof CSS !== 'undefined' && CSS.supports?.('selector(:modal)');
-	const scrolled: [Element, number, number][] = [];
-	const modal: Element[] = [];
-	for (const el of before) {
-		if (el.scrollTop || el.scrollLeft) scrolled.push([el, el.scrollTop, el.scrollLeft]);
-		if (modal_known && el.localName === 'dialog' && el.matches(':modal')) modal.push(el);
-	}
+const same_field = (a: Element, b: Element): boolean =>
+	a.localName === b.localName &&
+	a.id === b.id &&
+	a.getAttribute('name') === b.getAttribute('name') &&
+	a.getAttribute('type') === b.getAttribute('type');
+
+function put_back(region: HTMLElement, ssr_html: string, before: Before): boolean {
+	const live_els = before.els;
 	const twin = new Map<Element, Element>();
-	const fresh = doc.adoptNode(parse_own_html(ssr_html));
+	const fresh = region.ownerDocument.adoptNode(parse_own_html(ssr_html));
 	const want = fresh.querySelectorAll('*');
 	let paired = true;
-	for (let i = 0, j = 0; i < before.length && j < want.length; i++, j++) {
-		const live = before[i];
+	let i = 0;
+	let j = 0;
+	while (i < live_els.length && j < want.length) {
 		const copy = want[j];
-		if (live.localName !== copy.localName) {
+		let k = i;
+		while (k < live_els.length && !same_field(live_els[k], copy)) k++;
+		if (k === live_els.length) {
 			paired = false;
-			break;
+			j++;
+			continue;
 		}
+		if (k > i) paired = false;
+		i = k;
+		const live = live_els[i];
 		if (walk_enters(live) && walk_enters(copy)) {
 			carry_value(live, copy);
 			twin.set(live, copy);
-			continue;
+		} else {
+			while (i + 1 < live_els.length && live.contains(live_els[i + 1])) i++;
+			while (j + 1 < want.length && copy.contains(want[j + 1])) j++;
+			copy.replaceWith(live);
 		}
-		while (i + 1 < before.length && live.contains(before[i + 1])) i++;
-		while (j + 1 < want.length && copy.contains(want[j + 1])) j++;
-		copy.replaceWith(live);
+		i++;
+		j++;
 	}
+	if (i < live_els.length || j < want.length) paired = false;
 	region.replaceChildren(fresh);
 	boot_link()[L_INIT_SHADOW_REGISTRIES](region);
-	for (const el of modal) {
+	for (const el of before.modal) {
 		const dialog = (twin.get(el) ?? el) as HTMLDialogElement;
 		if (!dialog.isConnected) continue;
 		dialog.removeAttribute('open');
 		dialog.showModal();
 	}
-	for (const [el, top, left] of scrolled) {
+	for (const [el, top, left] of before.scrolled) {
 		const now = twin.get(el) ?? el;
 		now.scrollTop = top;
 		now.scrollLeft = left;
 	}
-	if (!focus) return paired;
-	const target = twin.get(focus.host) ?? focus.deep;
+	const focus = before.focus;
+	if (!focus || focus.deep !== focus.host) return paired;
+	const target = twin.get(focus.host) ?? focus.host;
 	if ((target instanceof HTMLElement || target instanceof SVGElement) && target.isConnected) {
 		target.focus({ preventScroll: true });
 		const caret = focus.caret;
@@ -776,9 +800,7 @@ export function hydrate_island(
 	try {
 		head_mark = KIT_PAGES && kit_hydrates_page() ? null : mark_head();
 		if (!region.isConnected) return null;
-		const before: ArrayLike<Element> & Iterable<Element> =
-			ssr_html !== null ? region.querySelectorAll('*') : [];
-		const focus = ssr_html !== null ? focus_in(region) : null;
+		const before = ssr_html !== null ? before_of(region) : null;
 		const had_html = region.firstChild !== null;
 		unmark_html_ranges(region);
 		const ssr_children = Array.from(region.children);
@@ -843,11 +865,11 @@ export function hydrate_island(
 				out = attempt(true);
 			}
 		} catch (error) {
-			if (ssr_html !== null && region.isConnected) {
+			if (ssr_html !== null && before !== null && region.isConnected) {
 				const lakes = held;
 				held = null;
 				try {
-					if (!put_back(region, ssr_html, before, focus))
+					if (!put_back(region, ssr_html, before))
 						warn('island_not_put_back', { entry, why: 'unpaired' });
 				} catch (broke) {
 					warn('island_not_put_back', { entry, why: 'broke' }, broke);
