@@ -258,6 +258,10 @@ export const OG_SESSION_WINDOW = 'data-og-session-window';
 export const OG_SHARED = 'data-og-shared';
 export const OG_SKIPPED = 'data-og-skipped';
 export const OG_SLOT = 'data-og-slot';
+/** Where an `<ogygia-slot>` keeps the markup the server wrote for it, taken when its region first
+ *  connects, before any island in it wakes: a re-created slot is rebuilt from it. A global key, as
+ *  the runtime and each island bundle carry their own copy of this module. */
+export const SLOT_HTML: unique symbol = Symbol.for('ogygia.slot-html');
 export const OG_STAND_INS = 'data-og-stand-ins';
 export const OG_STATIC = 'data-og-static';
 export const OG_STITCHED = 'data-og-stitched';

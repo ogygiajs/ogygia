@@ -14,7 +14,14 @@ import { plainFlights } from '@ogygia/machine';
 import type { Life, Run } from '@ogygia/machine';
 import { frameAddress, older_by, stands_at } from '../frame.ts';
 import { is_media_query, on_trigger, WAKE } from '../contract/trigger.ts';
-import { OG_FP, OG_HOLE, OG_KEPT, OG_STATIC, OGYGIA_REGION_CSS } from '../wire-markup.ts';
+import {
+	OG_FP,
+	OG_HOLE,
+	OG_KEPT,
+	OG_STATIC,
+	OGYGIA_REGION_CSS,
+	SLOT_HTML
+} from '../wire-markup.ts';
 import {
 	failed_download,
 	import_again,
@@ -198,6 +205,16 @@ function snapshot_markup(region: Element): string | null {
 	if (!region.firstChild) return null;
 	const html = region.innerHTML;
 	return html.length > SSR_SNAPSHOT_MAX ? null : html;
+}
+
+/** Each slot in `region` keeps the markup it has now, at the region's first connect: no island in
+ *  it has woken yet, so it is the server's. */
+function keep_slot_markup(region: Element): void {
+	const slots = region.getElementsByTagName('ogygia-slot');
+	for (let i = 0; i < slots.length; i++) {
+		const slot = slots[i] as Element & { [SLOT_HTML]?: string };
+		slot[SLOT_HTML] ??= slot.outerHTML;
+	}
 }
 
 function fragment_markup(frag: DocumentFragment): string | null {
@@ -661,6 +678,7 @@ class OgygiaRegion extends HTMLElement {
 			this.#ssr_html = pristine ?? snapshot_markup(this);
 			// (a pristine copy predates this connect: the live DOM may already differ, so it compares)
 			if (pristine != null) mark_region_changed(this);
+			keep_slot_markup(this);
 		}
 		if (this.#ssr_html !== null) this.#watch();
 		if (!deferred && HAS & F_LAKES && lakes.wait_for_boundary(this, boundary)) return;
