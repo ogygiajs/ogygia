@@ -168,7 +168,6 @@ export class Context {
 	}
 }
 
-/** The context of the outermost `n` open elements, linked from the last one built. */
 function context_at(state: ScanState, n: number): Context {
 	const contexts = state.contexts;
 	const elements = state.elements;
