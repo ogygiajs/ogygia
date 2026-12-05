@@ -1,5 +1,6 @@
 import { page_hook } from '../page-globals.ts';
 import { may_declare_closed_root, note_closed_roots } from './closed-roots.ts';
+import { OGYGIA_NOSCRIPT_TEXT } from '../wire-markup.ts';
 
 declare const VERIFIED: unique symbol;
 
@@ -99,20 +100,198 @@ export function parse_page_document(html: VerifiedHtml): Document {
 }
 
 function write_unsafe(el: Element, root: ParentNode, html: VerifiedHtml): void {
+	const aside = noscript_text_aside(html);
+	const markup = aside ?? html;
 	const set_html_unsafe = (el as { setHTMLUnsafe?: (h: string) => void }).setHTMLUnsafe;
 	if (typeof set_html_unsafe === 'function') {
-		set_html_unsafe.call(el, html);
+		set_html_unsafe.call(el, markup);
 	} else {
-		el.innerHTML = html;
+		el.innerHTML = markup;
 		attach_declarative_shadows(root);
 	}
-	noscript_as_text(root);
+	if (aside !== null) noscript_text_back(root);
 }
 
-// @why a document with no browsing context parses with scripting off, so a `<noscript>` holds elements, while the page's own parser reads its content as text (test: packages/core/test/browser/router-nav-more.test.ts › a style or stylesheet inside a next-page <noscript> never applies: with scripts on, a full load reads noscript as text (#2523))
-function noscript_as_text(root: ParentNode): void {
-	for (const ns of root.querySelectorAll('noscript'))
-		if (ns.firstElementChild !== null) ns.textContent = ns.innerHTML;
+const NOSCRIPT_OPEN = /<noscript/i;
+const RAW_TEXT = /^(?:script|style|textarea|title|xmp|iframe|noembed|noframes|noscript|plaintext)$/;
+// oxlint-disable-next-line ogygia/one-markup-walk -- the boot parses every region answer, and the tag walk would add 2 kB to it; test/noscript-spans-differential.test.ts pins this scan to the walk and to parse5
+const TAG_NAME = /[a-z][^\t\n\f\r />]*/iy;
+const SPACE = /[\t\n\f\r ]/;
+const RAW_CLOSE: ReadonlyMap<string, RegExp> = /* @__PURE__ */ new Map(
+	['style', 'textarea', 'title', 'xmp', 'iframe', 'noembed', 'noframes', 'noscript'].map((name) => [
+		name,
+		new RegExp(`</${name}(?:[\\t\\n\\f\\r />]|$)`, 'gi')
+	])
+);
+
+// @why a document with no browsing context parses with scripting off, so a `<noscript>` holds elements (and one in the head ends the head early), while the page's own parser reads its content as text; the parse is kept inert, so the text is set aside before it (test: packages/core/test/browser/noscript-parse.test.ts › a head <noscript> holding an element leaves the head as a full load does)
+function noscript_text_aside(html: string): string | null {
+	if (!NOSCRIPT_OPEN.test(html)) return null;
+	const spans = noscript_spans(html);
+	if (spans.length === 0) return null;
+	const out: string[] = [];
+	let from = 0;
+	for (let k = 0; k < spans.length; k += 4) {
+		const [start, end, text_end, after] = spans.slice(k, k + 4);
+		const text = html.slice(end, text_end).replaceAll('&', '&amp;').replaceAll('"', '&quot;');
+		out.push(
+			html.slice(from, start),
+			`<noscript ${OGYGIA_NOSCRIPT_TEXT}="${text}"`,
+			html.slice(start + 9, end),
+			'</noscript>'
+		);
+		from = after;
+	}
+	out.push(html.slice(from));
+	return out.join('');
+}
+
+export function noscript_spans(html: string): number[] {
+	const spans: number[] = [];
+	let i = html.indexOf('<');
+	while (i !== -1) {
+		const c = html.charCodeAt(i + 1);
+		let next = i + 1;
+		if (c === 33 && html.startsWith('<!--', i)) next = comment_end(html, i + 4);
+		else if (c === 33 || c === 63) next = past(html, i + 2);
+		else if (c === 47) {
+			TAG_NAME.lastIndex = i + 2;
+			next = TAG_NAME.test(html) ? tag_end(html, TAG_NAME.lastIndex) : past(html, i + 2);
+		} else {
+			TAG_NAME.lastIndex = i + 1;
+			if (TAG_NAME.test(html)) {
+				const name = html.slice(i + 1, TAG_NAME.lastIndex).toLowerCase();
+				const end = tag_end(html, TAG_NAME.lastIndex);
+				next = end;
+				if (RAW_TEXT.test(name)) {
+					const close = raw_close(html, end, name);
+					next = close === -1 ? html.length : tag_end(html, close + 2 + name.length);
+					if (name === 'noscript') spans.push(i, end, close === -1 ? html.length : close, next);
+				}
+			}
+		}
+		i = next >= html.length ? -1 : html.indexOf('<', next);
+	}
+	return spans;
+}
+
+function past(html: string, from: number): number {
+	const at = html.indexOf('>', from);
+	return at === -1 ? html.length : at + 1;
+}
+
+function comment_end(html: string, from: number): number {
+	if (html.startsWith('>', from)) return from + 1;
+	if (html.startsWith('->', from)) return from + 2;
+	for (let at = html.indexOf('--', from); at !== -1; at = html.indexOf('--', at + 1)) {
+		if (html.startsWith('>', at + 2)) return at + 3;
+		if (html.startsWith('!>', at + 2)) return at + 4;
+	}
+	return html.length;
+}
+
+function tag_end(html: string, from: number): number {
+	for (let at = from; at < html.length; at++) {
+		const c = html.charCodeAt(at);
+		if (c === 62) return at + 1;
+		if (c !== 61) continue;
+		let v = at + 1;
+		while (SPACE.test(html.charAt(v))) v++;
+		const q = html.charCodeAt(v);
+		if (q === 34 || q === 39) {
+			const shut = html.indexOf(html.charAt(v), v + 1);
+			if (shut === -1) return html.length;
+			at = shut;
+		} else at = v - 1;
+	}
+	return html.length;
+}
+
+function raw_close(html: string, from: number, name: string): number {
+	if (name === 'plaintext') return -1;
+	if (name === 'script') return script_close(html, from);
+	return raw_end(html, from, name);
+}
+
+function script_close(html: string, from: number): number {
+	let i = from;
+	for (;;) {
+		const lt = html.indexOf('<', i);
+		if (lt === -1) return -1;
+		if (closes(html, lt, 'script')) return lt;
+		if (!html.startsWith('<!--', lt)) {
+			i = lt + 1;
+			continue;
+		}
+		let j = lt + 2;
+		for (;;) {
+			const dash = html.indexOf('-->', j);
+			const open = html.indexOf('<', j);
+			if (open === -1 || (dash !== -1 && dash < open)) {
+				if (dash === -1) return -1;
+				i = dash + 3;
+				break;
+			}
+			if (closes(html, open, 'script')) return open;
+			TAG_NAME.lastIndex = open + 1;
+			if (
+				!TAG_NAME.test(html) ||
+				html.slice(open + 1, TAG_NAME.lastIndex).toLowerCase() !== 'script'
+			) {
+				j = open + 1;
+				continue;
+			}
+			let k = TAG_NAME.lastIndex;
+			let back = -1;
+			for (;;) {
+				const d = html.indexOf('-->', k);
+				// oxlint-disable-next-line ogygia/one-markup-walk -- the script-data escape states of the tag walk's script_close, copied so the boot carries no walk; test/noscript-spans-differential.test.ts pins it
+				const c = html.indexOf('</', k);
+				if (d === -1 && c === -1) return -1;
+				if (c !== -1 && (d === -1 || c < d)) {
+					if (closes(html, c, 'script')) {
+						j = c + 8;
+						break;
+					}
+					k = c + 2;
+					continue;
+				}
+				back = d + 3;
+				break;
+			}
+			if (back !== -1) {
+				i = back;
+				break;
+			}
+		}
+	}
+}
+
+function closes(html: string, at: number, name: string): boolean {
+	const after = at + 2 + name.length;
+	const c = html.charAt(after);
+	return (
+		html.startsWith('</', at) &&
+		html.slice(at + 2, after).toLowerCase() === name &&
+		(c === '' || c === '>' || c === '/' || SPACE.test(c))
+	);
+}
+
+function raw_end(html: string, from: number, name: string): number {
+	const close = RAW_CLOSE.get(name)!;
+	close.lastIndex = from;
+	const found = close.exec(html);
+	return found === null ? -1 : found.index;
+}
+
+function noscript_text_back(root: ParentNode): void {
+	for (const ns of root.querySelectorAll(`noscript[${OGYGIA_NOSCRIPT_TEXT}]`)) {
+		ns.textContent = ns.getAttribute(OGYGIA_NOSCRIPT_TEXT);
+		ns.removeAttribute(OGYGIA_NOSCRIPT_TEXT);
+	}
+	for (const t of root.querySelectorAll('template')) noscript_text_back(t.content);
+	for (const el of root.querySelectorAll('*'))
+		if (el.shadowRoot !== null) noscript_text_back(el.shadowRoot);
 }
 
 /** An element's children replaced by `html`'s, parsed in its own document. */

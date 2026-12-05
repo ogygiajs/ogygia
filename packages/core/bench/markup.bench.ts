@@ -24,6 +24,13 @@ import { attr_changes } from '../src/contract/markup-text.ts';
 import { document, head, hole_answer } from './fixtures.ts';
 import { attr, decode_text, html, trusted_html } from '../src/html.ts';
 import { is_script_url } from '../src/script-url.ts';
+import { noscript_spans } from '../src/runtime/html-sink.ts';
+
+const with_noscripts = (page: string): string =>
+	page.replaceAll(
+		'</ogygia-region>',
+		'<noscript><img src="/px.gif" alt=""></noscript></ogygia-region>'
+	);
 
 bench(
 	'head: dedupe repeated hints and sheets, then put the runtime first',
@@ -402,5 +409,14 @@ bench(
 	{
 		setup: () => ({ html: MODEL_CARD.repeat(20) }),
 		scale: (_ctx, k) => ({ html: MODEL_CARD.repeat(20 * k) })
+	}
+);
+
+bench(
+	'noscript: find each noscript in a page (a few hundred regions, one noscript per region)',
+	({ h }) => noscript_spans(h).length,
+	{
+		setup: () => ({ h: with_noscripts(document(40)) }),
+		scale: (_ctx, k) => ({ h: with_noscripts(document(40 * k)) })
 	}
 );
