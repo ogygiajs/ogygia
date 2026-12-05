@@ -256,9 +256,7 @@ class Tracker {
 
 	// @why moving a node between a text-only region and its holder leaves the old holder's box as it was, so neither observer of that box reports it (test: test/browser/region-box.test.ts › a region that draws only text, when the app moves a box-less wrapper around it from a box below the screen into one on it, is seen on screen (#2472))
 	#hear_moves(el: Element, path: readonly Node[]): void {
-		const had = this.#paths.get(el) ?? NONE;
-		if (had.length === path.length && had.every((n, k) => n === path[k])) return;
-		for (const n of had) if (!path.includes(n)) this.#moves.stop(n, el);
+		for (const n of this.#paths.get(el) ?? NONE) if (!path.includes(n)) this.#moves.stop(n, el);
 		for (const n of path) this.#moves.hear(n, el);
 		if (path.length) this.#paths.set(el, path);
 		else this.#paths.delete(el);

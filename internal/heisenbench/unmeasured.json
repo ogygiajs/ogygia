@@ -5958,11 +5958,7 @@
 		},
 		{
 			"id": "packages/core/src/runtime/viewport.ts > Tracker > #hear_moves",
-			"reason": "browser only, on every settle of a text-only region: compares the path to its holder with the one it had (a few ancestors), and hears or stops only the nodes that changed"
-		},
-		{
-			"id": "packages/core/src/runtime/viewport.ts > Tracker > #hear_moves > every:0~5cad5e",
-			"reason": "browser only: one identity compare per node of the path"
+			"reason": "browser only, on every settle of a text-only region: stops the nodes that left the path to its holder and hears the path (a few ancestors), quadratic in that short path"
 		},
 		{
 			"id": "packages/core/src/runtime/viewport.ts > Tracker > #moved",
