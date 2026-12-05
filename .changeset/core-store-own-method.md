@@ -2,4 +2,4 @@
 '@ogygia/core': patch
 ---
 
-An unregistered store with methods of its own (beside subscribe, set and update) is refused when it crosses into an island, naming the method, instead of arriving without them.
+Behavior change: a custom store with extra methods (such as a persisted store's `reset`) whose factory ogygia does not know is now refused, naming the method; fix it by wrapping its factory in `import.meta.og.store(factory)`.

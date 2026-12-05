@@ -3,4 +3,4 @@
 '@ogygia/core': patch
 ---
 
-The server build marks every compiled snippet and `createRawSnippet`, so an island prop holding an empty snippet crosses, and a callback is refused without running on the server.
+The server build marks compiled snippets, implicit children and `createRawSnippet`, so empty snippets cross and a plain function prop, or a snippet precompiled in a package's `.js`, is refused without running.
