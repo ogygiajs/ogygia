@@ -147,6 +147,7 @@ import {
 	unregister_region,
 	yield_task
 } from './schedule.ts';
+import { answer_slots, give_answer_slots, keep_slots } from './slot-keep.ts';
 import { on_idle } from './arm-idle.ts';
 import { on_visible } from './arm-visible.ts';
 import { on_media } from './arm-media.ts';
@@ -657,6 +658,7 @@ class OgygiaRegion extends HTMLElement {
 		// here, so the live DOM is no longer the server's bytes. A top-level island (no stash) snapshots
 		// live as before — there the runtime connected before anything else could touch it.
 		if (!deferred && this.#ssr_html === null) {
+			keep_slots(this);
 			const pristine = (this as unknown as PristineHost)[PRISTINE_SSR];
 			this.#ssr_html = pristine ?? snapshot_markup(this);
 			// (a pristine copy predates this connect: the live DOM may already differ, so it compares)
@@ -1068,8 +1070,10 @@ class OgygiaRegion extends HTMLElement {
 			this.#ssr_html = fragment_markup(frag);
 			this.#watch();
 		}
+		const slots = answer_slots(frag);
 		if (HAS & F_MORPH) morph.morph_children(this, Array.from(frag.childNodes));
 		else this.replaceChildren(frag);
+		give_answer_slots(this, slots);
 		if (answerPlaced) answerPlaced({ el: this });
 		init_shadow_registries(this);
 		absorb_page_facts_now();

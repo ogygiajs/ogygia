@@ -9,14 +9,6 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
-			"id": "packages/core/src/runtime/hydrate-core.ts > keep_slot_markup",
-			"reason": "once per island hydrate; a region with no slots returns at the first check"
-		},
-		{
-			"id": "packages/core/src/runtime/hydrate-core.ts > slots_by_id",
-			"reason": "once per hydrate of an island that has slots: one parse of its copy"
-		},
-		{
 			"id": "packages/core/src/runtime/rules.ts > slots_kept",
 			"reason": "a rule: dev and rules builds only"
 		},

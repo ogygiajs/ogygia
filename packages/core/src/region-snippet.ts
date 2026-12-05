@@ -117,6 +117,7 @@ function make(desc: RegionSnippetDescriptor, live_entry: Component | null = null
 		}
 		const h =
 			(el as (Element & { [SLOT_HTML]?: string }) | null)?.[SLOT_HTML] ??
+			el?.outerHTML ??
 			slot_marker_open(desc.id) + SLOT_MARKER_CLOSE;
 		const slot_snip = createRawSnippet(() => ({
 			render: () => h,

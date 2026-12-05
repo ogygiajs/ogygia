@@ -1,12 +1,13 @@
-// What each slot of a hydrating island keeps to be rebuilt from: the copy the hydrate trusts, never
-// what the live DOM became (#2429).
+// What each slot keeps to be rebuilt from: its markup as the server's markup reaches the page, before
+// any island in it wakes, never what the live DOM became (#2429, #2526).
 import { beforeAll, beforeEach, expect, inject, test } from 'vitest';
 import type { Component } from 'svelte';
 import { from_b64 } from './b64.ts';
 import { link_boot } from '../../src/runtime/boot-link.ts';
 import { init } from '../../src/runtime/lazy-link.ts';
 import { load_devalue } from '../../src/runtime/devalue-lane.ts';
-import { hydrate_island, keep_slot_markup } from '../../src/runtime/hydrate-core.ts';
+import { hydrate_island } from '../../src/runtime/hydrate-core.ts';
+import { answer_slots, give_answer_slots, keep_slots } from '../../src/runtime/slot-keep.ts';
 import { install_rules, note_mount, note_unmount, runtime_rules } from '../../src/runtime/rules.ts';
 import { SLOT_HTML } from '../../src/wire-markup.ts';
 import Counter from './fixtures/Counter.svelte';
@@ -32,19 +33,11 @@ function region_of(live: string): HTMLElement {
 	return el;
 }
 
-test('a slot keeps the server copy, not the live content an island inside it changed', () => {
-	const r = region_of('<ogygia-slot data-og-slot="a"><b>woken</b></ogygia-slot>');
-	keep_slot_markup(r, '<ogygia-slot data-og-slot="a"><i>server</i></ogygia-slot>');
-	expect(kept(r.querySelector('ogygia-slot'))).toBe(
-		'<ogygia-slot data-og-slot="a"><i>server</i></ogygia-slot>'
-	);
-});
-
-test('every slot keeps its own server markup, nested slots too', () => {
+test('every slot keeps its own markup as the page has it, nested slots too', () => {
 	const server =
 		'<ogygia-slot data-og-slot="a"><p>a</p><ogygia-slot data-og-slot="b"><p>b</p></ogygia-slot></ogygia-slot><ogygia-slot data-og-slot="c"><p>c</p></ogygia-slot>';
-	const r = region_of(server.replaceAll('<p>', '<p class="woken">'));
-	keep_slot_markup(r, server);
+	const r = region_of(server);
+	keep_slots(r);
 	const [a, b, c] = r.querySelectorAll('ogygia-slot');
 	expect(kept(a)).toBe(
 		'<ogygia-slot data-og-slot="a"><p>a</p><ogygia-slot data-og-slot="b"><p>b</p></ogygia-slot></ogygia-slot>'
@@ -53,26 +46,35 @@ test('every slot keeps its own server markup, nested slots too', () => {
 	expect(kept(c)).toBe('<ogygia-slot data-og-slot="c"><p>c</p></ogygia-slot>');
 });
 
-test('a slot the server copy does not hold keeps nothing: its own host keeps it', () => {
-	const r = region_of('<ogygia-slot data-og-slot="later"><p>x</p></ogygia-slot>');
-	keep_slot_markup(r, '<p>no slots</p>');
-	expect(kept(r.querySelector('ogygia-slot'))).toBeUndefined();
-});
-
-test('with no server copy a slot keeps the region as the hydrate finds it', () => {
-	const r = region_of('<ogygia-slot data-og-slot="a"><p>x</p></ogygia-slot>');
-	keep_slot_markup(r, null);
+test('a slot that kept its markup keeps it when an island in it later changed the page', () => {
+	const r = region_of('<ogygia-slot data-og-slot="a"><p>first</p></ogygia-slot>');
+	keep_slots(r);
+	r.querySelector('p')!.textContent = 'woken';
+	keep_slots(r);
 	expect(kept(r.querySelector('ogygia-slot'))).toBe(
-		'<ogygia-slot data-og-slot="a"><p>x</p></ogygia-slot>'
+		'<ogygia-slot data-og-slot="a"><p>first</p></ogygia-slot>'
 	);
 });
 
-test('a slot that kept its markup keeps it through a later hydrate', () => {
-	const r = region_of('<ogygia-slot data-og-slot="a"><p>x</p></ogygia-slot>');
-	keep_slot_markup(r, '<ogygia-slot data-og-slot="a"><p>first</p></ogygia-slot>');
-	keep_slot_markup(r, '<ogygia-slot data-og-slot="a"><p>second</p></ogygia-slot>');
+test('a slot keeps its markup whatever the size of the island around it', () => {
+	const filler = 'x'.repeat(600_000);
+	const r = region_of(`<p>${filler}</p><ogygia-slot data-og-slot="a"><b>server</b></ogygia-slot>`);
+	keep_slots(r);
 	expect(kept(r.querySelector('ogygia-slot'))).toBe(
-		'<ogygia-slot data-og-slot="a"><p>first</p></ogygia-slot>'
+		'<ogygia-slot data-og-slot="a"><b>server</b></ogygia-slot>'
+	);
+});
+
+test("an answer's slots are kept by id, so a slot a morph kept from the old page gets the answer's markup", () => {
+	const r = region_of('<ogygia-slot data-og-slot="a"><p>old</p></ogygia-slot>');
+	keep_slots(r);
+	const answer = document.createElement('template');
+	answer.innerHTML = '<ogygia-slot data-og-slot="a"><p>new</p></ogygia-slot>';
+	const slots = answer_slots(answer.content);
+	r.querySelector('p')!.textContent = 'new, then woken';
+	give_answer_slots(r, slots);
+	expect(kept(r.querySelector('ogygia-slot'))).toBe(
+		'<ogygia-slot data-og-slot="a"><p>new</p></ogygia-slot>'
 	);
 });
 
@@ -87,12 +89,13 @@ function placed_with_slot(): { region: HTMLElement; copy: string } {
 	document.body.innerHTML = from_b64(inject('counter_ssr_b64'));
 	const region = document.querySelector('ogygia-region') as HTMLElement;
 	region.insertAdjacentHTML('beforeend', SERVER_SLOT);
+	keep_slots(region);
 	const copy = region.innerHTML;
 	region.querySelector('ogygia-slot b')!.textContent = 'changed by a script';
 	return { region, copy };
 }
 
-test('an island hydrating from its server copy keeps each slot from that copy, not from the page a script changed', () => {
+test('an island hydrating after a script changed its slot still re-creates the slot from the markup kept when the page arrived', () => {
 	const { region, copy } = placed_with_slot();
 	const app = hydrate_island(
 		region,
@@ -112,7 +115,9 @@ test('an island hydrating from its server copy keeps each slot from that copy, n
 });
 
 test('a mounted island with a slot that kept no markup breaks the rule', () => {
-	const { region } = placed_with_slot();
+	document.body.innerHTML = from_b64(inject('counter_ssr_b64'));
+	const region = document.querySelector('ogygia-region') as HTMLElement;
+	region.insertAdjacentHTML('beforeend', SERVER_SLOT);
 	region.setAttribute('entry', '/counter');
 	note_mount(region);
 	try {
@@ -131,5 +136,19 @@ test("a slot inside an island nested in the mounted one is that island's to keep
 		expect(slot_rule()).toEqual([]);
 	} finally {
 		note_unmount(r);
+	}
+});
+
+test('an island that mounted inside a slot before the slot kept its markup breaks the rule (#2526)', () => {
+	const host = region_of(
+		'<ogygia-slot data-og-slot="late"><ogygia-region entry="/inner"><p>x</p></ogygia-region></ogygia-slot>'
+	);
+	const inner = host.querySelector('ogygia-region')!;
+	note_mount(inner);
+	keep_slots(host);
+	try {
+		expect(slot_rule()).toEqual(['/inner mounted inside slot late before it kept its markup']);
+	} finally {
+		note_unmount(inner);
 	}
 });
