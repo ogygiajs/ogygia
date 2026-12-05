@@ -331,12 +331,8 @@ interface Frame {
 	introduced: boolean;
 	/** settle: a stand-in's real tag */
 	as?: string;
-	/** mark: inside a template's content or a declarative shadow root, which a restore's walk of the
-	 *  light DOM never enters */
-	tpl?: boolean;
-	/** settle: inside a plain template's content, which no restore reaches */
 	hidden?: boolean;
-	/** a declarative shadow root attached to it */
+	is_template?: boolean;
 	rooted?: boolean;
 	/** the region kind this element opened (an `<ogygia-region>`) */
 	region?: 'island' | 'lake' | 'hole';
@@ -613,7 +609,7 @@ function plan_hosts(html: string, o: MarkOptions): Plans {
 				parent?.rooted ?? false
 			);
 			if (t === TEMPLATE_ROOT && parent) parent.rooted = true;
-			// @why a plain template's content is inert, so no restore reads it (test: restore.test.ts › a host inside a plain template’s content is never planned and keeps no marks, the host around the template is restored (#2529))
+			// @why a plain template's content is inert, so no restore reads it (test: test/browser/restore.test.ts › a host inside a plain template’s content is never planned and keeps no marks, the host around the template is restored (#2529))
 			const hidden = (parent ? parent.hidden : (o.inert ?? false)) || t === TEMPLATE_PLAIN;
 			let host = -1;
 			if (in_body && is_custom(name, foreign)) {
@@ -738,7 +734,7 @@ export function mark_with(
 		owned: o.owned,
 		under: -1,
 		introduced: false,
-		tpl: o.inert ?? false
+		hidden: o.inert ?? false
 	}));
 	let in_body = kind !== 'document';
 	let last_was_pre_start = false;
@@ -767,12 +763,12 @@ export function mark_with(
 			const foreign = tok.space;
 			const custom = in_body && is_custom(name, foreign);
 			const child_of_host = !!parent && parent.host !== -1 && in_body;
-			// attributes are read only where something records them: a region's kind, a template's
-			// shadow mode, a host ogygia restores, a child of one (a host it won't restore records none)
+			// attributes are read only where something records them: a region's kind, a host ogygia
+			// restores, a child of one (a host it won't restore records none)
 			const recorded =
 				(custom && planned[next_k] === true) || (child_of_host && planned[parent.host] === true);
 			const attrs =
-				name === 'ogygia-region' || name === 'template' || recorded
+				name === 'ogygia-region' || recorded
 					? parse_attrs(html, tok.name_end)
 					: (NO_ATTRS as Attr[]);
 			// (a Kit-hydrated document: Svelte owns its whole body, lakes and holes aside)
@@ -830,7 +826,8 @@ export function mark_with(
 					// the text marks: inside a planned host's children, the nearest planned host
 					under: host !== -1 && planned[host] ? host : under_now(),
 					introduced: false,
-					tpl: t !== TEMPLATE_NONE || (parent ? (parent.tpl ?? false) : (o.inert ?? false))
+					hidden: (parent ? (parent.hidden ?? false) : (o.inert ?? false)) || t === TEMPLATE_PLAIN,
+					is_template: t !== TEMPLATE_NONE
 				});
 			}
 			last_was_pre_start = name === 'pre' || name === 'listing';
@@ -879,7 +876,10 @@ export function mark_with(
 			if (tok.t === 'comment' && !tok.unclosed) {
 				const at = comment_text_at(html, tok.start);
 				if (html.startsWith('og-', at)) {
-					const k = top()?.tpl ? -1 : under_now();
+					let s = top()?.hidden ? -1 : stack.length - 1;
+					while (s >= 0 && !(stack[s].is_template ?? false) && !(planned[stack[s].host] ?? false))
+						s--;
+					const k = s >= 0 && !(stack[s].is_template ?? false) ? stack[s].host : -1;
 					out.push(html.slice(pos, at), `og-e ${k === -1 ? '-' : k} `);
 					pos = at;
 				}
@@ -1191,9 +1191,19 @@ export function settle(
 				const sp = html.indexOf(' ', at + 5);
 				if (sp !== -1 && sp < tok.end) {
 					const k = html.slice(at + 5, sp);
-					if (k === '-' || !plan.has(host_id(k))) {
+					let reader = -1;
+					if (!(stack[stack.length - 1]?.hidden ?? false))
+						for (let s = stack.length - 1; s >= 0 && !(stack[s].is_template ?? false); s--)
+							if (plan.has(stack[s].host)) {
+								reader = stack[s].host;
+								break;
+							}
+					if (reader === -1) {
 						out.push(html.slice(pos, at));
 						pos = sp + 1;
+					} else if (k === '-' || host_id(k) !== reader) {
+						out.push(html.slice(pos, at + 5), String(reader));
+						pos = sp;
 					}
 				}
 				continue;
@@ -1349,7 +1359,8 @@ export function settle(
 					owned: false,
 					under: -1,
 					introduced,
-					hidden
+					hidden,
+					is_template: t !== TEMPLATE_NONE
 				});
 			continue;
 		}
