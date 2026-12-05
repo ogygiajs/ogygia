@@ -172,6 +172,28 @@ describe('a callback inside a prop (#2385)', () => {
 	});
 });
 
+describe('a Svelte component passed as a prop (#2522)', () => {
+	const component = () => {
+		const C = (r: { push(s: string): void }) => r.push('<p>card</p>');
+		return Object.assign(C, { [Symbol.for('ogygia.component')]: true });
+	};
+
+	it('is refused, naming the prop, never frozen to its default render', () => {
+		expect(() => prepare_region_props({ Icon: component() }, 'Probe')).toThrow(
+			/island Probe: prop `Icon` is a function that can't cross[\s\S]*Svelte component/
+		);
+	});
+
+	it('inside an object or a Map is refused too', () => {
+		expect(() => prepare_region_props({ icons: { close: component() } })).toThrow(
+			/Svelte component/
+		);
+		expect(() =>
+			new PropsWire(prepare_region_props({ m: new Map([['c', component()]]) }), 'Probe').wire(null)
+		).toThrow(/island Probe: a function inside prop `m`[\s\S]*Svelte component/);
+	});
+});
+
 describe('a store in a prop crosses live, its methods never taken for callbacks (#2385)', () => {
 	it.each([
 		['writable', () => writable(0)],

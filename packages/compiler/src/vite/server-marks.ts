@@ -53,10 +53,10 @@ function raw_snippet_names(program: AstNode): { names: Set<string>; spaces: Set<
 	return { names, spaces };
 }
 
-/** A server module with every compiled snippet (`markup`: a Svelte module, its snippet
- *  declarations and the snippets it passes as props, such as implicit children) and every
- *  `createRawSnippet` result marked, so a server render tells a snippet from a callback by the
- *  mark, never by calling it; null when there is nothing to mark. */
+/** A server module with every compiled snippet and its component (`markup`: a Svelte module, its
+ *  snippet declarations and the snippets it passes as props, such as implicit children) and every
+ *  `createRawSnippet` result marked, so a server render tells a snippet from a callback or a
+ *  component by the mark, never by calling it; null when there is nothing to mark. */
 export function server_marks(
 	code: string,
 	markup: boolean
@@ -96,6 +96,7 @@ export function server_marks(
 				callee.property?.name === 'createRawSnippet');
 		if (named) wrap(n);
 	});
+	if (component !== undefined) s.append(`\n${component}[Symbol.for('ogygia.component')] = true;\n`);
 	if (!s.hasChanged()) return null;
 	return { code: s.toString(), map: s.generateMap({ hires: 'boundary' }) };
 }
