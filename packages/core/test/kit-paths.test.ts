@@ -146,6 +146,21 @@ describe('kit_asset within one request', () => {
 		expect(seen).toEqual(['/_app', '/_app/a.js', '/_app/b.js']);
 	});
 
+	it("a URL Kit would read as a route, with a Kit whose answer is not a prefix and the path, fails with its code, never Kit's missing-parameter throw (#2449)", async () => {
+		const { kit_asset, set } = await in_request((f) => {
+			if (/\[\w+\]/.test(f)) throw new Error(`Missing parameter in route ${f}`);
+			return `${f}?v=1`;
+		});
+		set(() => null);
+		let error: unknown = null;
+		try {
+			kit_asset('/_app/[id]/x.js');
+		} catch (e) {
+			error = e;
+		}
+		expect((error as { code?: string } | null)?.code).toBe('asset_path_unresolvable');
+	});
+
 	it('outside a request every URL is asked of Kit', async () => {
 		const seen: string[] = [];
 		const { kit_asset, set } = await in_request(kit2('.', seen));
