@@ -2954,6 +2954,12 @@
 			"name": "a watch that threw for want of an observer leaves no tracker that breaks when the page ends"
 		},
 		{
+			"site": "packages/core/src/runtime/viewport.ts > Hearing > hear > observer:0",
+			"reason": "a move or swap the sim's DOM does not report: proved: the MutationObserver removed turns the test red in WebKit (Chromium and Firefox send a fresh intersection entry for the moved element)",
+			"test": "packages/core/test/browser/region-box.test.ts",
+			"name": "a region that draws only text, when the app moves a box-less wrapper around it from a box below the screen into one on it, is seen on screen (#2472)"
+		},
+		{
 			"site": "packages/core/src/runtime/viewport.ts > Tracker > constructor > observer:0",
 			"reason": "a watched piece that gains or loses its box off screen: the sim's layout has no boxes; proved: the ResizeObserver removed turns the test red",
 			"test": "packages/core/test/browser/region-box.test.ts",
@@ -7214,7 +7220,6 @@
 		"packages/core/src/runtime/stale-deps.ts > confirm_and_reload > catch:0",
 		"packages/core/src/runtime/svelte-warnings.ts > set_hydrating > timer:0",
 		"packages/core/src/runtime/svelte-warnings.ts > tap_svelte_warnings > warn > catch:0",
-		"packages/core/src/runtime/viewport.ts > Tracker > hear_swaps > observer:0",
 		"packages/core/src/runtime/wire-format.ts > parse_wire_text > parse:0",
 		"packages/core/src/server/capped-body.ts > read_capped > stream:0",
 		"packages/core/src/server/dead-kit-resolves.ts > drop_dead_kit_resolves > transform > stream:0",
