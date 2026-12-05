@@ -317,4 +317,25 @@ describe('a helper behind `export *` fan-outs', () => {
 		expect(program.page_key_reasons.get('/app/A.ts')?.why).toContain('more than 4 re-exports');
 		expect(resolves).toBeLessThan(100);
 	});
+
+	it('a branch that finds the helper handing the page on says so, even when a later branch runs past the limit', async () => {
+		const { program } = await follow({
+			'/r/s0.ts': "export * from './real';\nexport * from './s1';",
+			'/r/s1.ts': "export * from './s0';",
+			'/r/real.ts': 'export function h(p) { return g(p); }'
+		});
+		expect(program.page_keys.get('/app/A.ts')).toBe('all');
+		expect(program.page_key_reasons.get('/app/A.ts')?.why).toContain('hands the page on');
+	});
+
+	it('ten modules that each `export *` all ten resolve each module once', async () => {
+		const files: Record<string, string> = { '/r/x.ts': 'export const k = 1;' };
+		for (let i = 0; i < 10; i++)
+			files[`/r/s${i}.ts`] = Array.from({ length: 10 }, (_, j) => `export * from './s${j}';`).join(
+				'\n'
+			);
+		files['/r/s0.ts'] = files['/r/s1.ts'];
+		const { resolves } = await follow(files);
+		expect(resolves).toBeLessThan(150);
+	});
 });
