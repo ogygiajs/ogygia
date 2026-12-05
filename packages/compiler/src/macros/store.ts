@@ -1,5 +1,5 @@
 import { og_js_regions } from '../parse/scan.ts';
-import { parse_module, type AstNode } from '../parse/oxc.ts';
+import { parse_region, type AstNode } from '../parse/oxc.ts';
 import { og_member } from './wire.ts';
 import { OgygiaError, warn } from '../messages.ts';
 import { splice_text, type Edit } from '../splice.ts';
@@ -113,7 +113,7 @@ export function store_edits(
 	let needs_import = false;
 
 	for (const region of regions) {
-		const { program, ok } = parse_module(region.code, id);
+		const { program, ok } = parse_region(region, id);
 		if (!ok || !program) continue;
 		const claimed = new Set<Node>();
 		walk(program, (n) => {
@@ -223,7 +223,7 @@ export function auto_brand_edits(
 		});
 
 	for (const region of regions) {
-		const { program, ok } = parse_module(region.code, id);
+		const { program, ok } = parse_region(region, id);
 		if (!ok || !program) continue;
 
 		const store_fns = new Set<string>();

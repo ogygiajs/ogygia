@@ -1,5 +1,5 @@
 import { og_js_regions, find_og_calls, type JsRegion } from '../parse/scan.ts';
-import { parse_module, type AstNode } from '../parse/oxc.ts';
+import { parse_region, type AstNode } from '../parse/oxc.ts';
 import { line_of, walk_ast } from '../parse/ast.ts';
 import { og_member } from './wire.ts';
 import { OgygiaError } from '../messages.ts';
@@ -26,7 +26,7 @@ function ast_edits_or_null_unparsed(
 	id: string,
 	rel: string
 ): Edit[] | null {
-	const { program, ok } = parse_module(region.code, id);
+	const { program, ok } = parse_region(region, id);
 	if (!ok || !program) return null;
 	const edits: Edit[] = [];
 	const claimed = new Set<Node>();
