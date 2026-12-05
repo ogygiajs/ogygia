@@ -1,7 +1,9 @@
 // `:::` containers (src/markdown/containers.ts) write the author's title into the .svx source as
 // Svelte markup: it stays text, whatever it holds.
 import { describe, expect, it } from 'vitest';
-import { transform_containers } from '../src/markdown/containers.ts';
+import { container_lines, transform_containers } from '../src/markdown/containers.ts';
+import { ogygiaPreprocess } from '../src/markdown/index.ts';
+import { compiled } from './_compile.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
 
 const title = (src: string) =>
@@ -136,5 +138,32 @@ describe('a container', () => {
 		expect(out.indexOf('</div>')).toBeGreaterThan(out.indexOf('INNER'));
 		expect(out.indexOf('</div>')).toBeLessThan(out.indexOf('OUTER'));
 		expect(out.indexOf('</details>')).toBeGreaterThan(out.indexOf('OUTER'));
+	});
+});
+
+describe('container line ends', () => {
+	for (const [name, eol] of [
+		['a lone CR', '\r'],
+		['CRLF', '\r\n'],
+		['LF', '\n']
+	] as const) {
+		it(`a page whose lines end in ${name} opens its container, and each line maps to its own source line`, () => {
+			const { code, from } = container_lines(['a', '::: tip', 'b', ':::', 'c'].join(eol));
+			expect(code).toContain('og-admonition-tip');
+			const lines = code.split('\n');
+			expect(from![lines.indexOf('b')]).toBe(2);
+			expect(from![lines.indexOf('c')]).toBe(4);
+		});
+	}
+
+	it('a link after a container on a page with a lone CR above it reports its own source line', async () => {
+		const code = await compiled(ogygiaPreprocess(), {
+			content: ['# T\rx', '', '::: tip', 'b', ':::', '', '[next](/next)'].join('\n'),
+			filename: '/x/cr-links.svx'
+		});
+		const metadata = JSON.parse(/export const metadata = (\{.*\});/.exec(code)![1]!) as {
+			links: { href: string; line: number }[];
+		};
+		expect(metadata.links).toEqual([{ href: '/next', text: 'next', line: 8 }]);
 	});
 });
