@@ -31,21 +31,23 @@ async function flip(page: Page, button: string): Promise<void> {
 	await page.locator(button).click();
 }
 
-test('a host with two slots rebuilds both from the server once the islands in them woke first', async ({
+test('two hosts, one slot holding two islands, rebuild from the server once the islands in them woke first', async ({
 	page
 }) => {
 	const said = mismatches(page);
-	const release = await hold(page, 'data-pair-flip');
+	const release = await hold(page, 'data-fold-flip');
 	await page.goto('/slot-markup/several', { waitUntil: 'commit' });
-	await expect(region(page, '[data-tally="main"]')).toHaveAttribute('data-hydrated', /.*/);
-	await expect(region(page, '[data-tally="aside"]')).toHaveAttribute('data-hydrated', /.*/);
+	for (const name of ['a', 'b', 'c'])
+		await expect(region(page, `[data-tally="${name}"]`)).toHaveAttribute('data-hydrated', /.*/);
 	release();
-	await expect(region(page, '[data-pair]')).toHaveAttribute('data-hydrated', /.*/);
-	await flip(page, '[data-pair-flip]');
-	await page.locator('[data-tally="main"]').click();
-	await page.locator('[data-tally="aside"]').click();
-	await expect(page.locator('[data-tally="main"]')).toHaveText('2');
-	await expect(page.locator('[data-tally="aside"]')).toHaveText('3');
+	await expect(region(page, '[data-fold="one"]')).toHaveAttribute('data-hydrated', /.*/);
+	await expect(region(page, '[data-fold="two"]')).toHaveAttribute('data-hydrated', /.*/);
+	await flip(page, '[data-fold-flip="one"]');
+	await flip(page, '[data-fold-flip="two"]');
+	for (const name of ['a', 'b', 'c']) await page.locator(`[data-tally="${name}"]`).click();
+	await expect(page.locator('[data-tally="a"]')).toHaveText('2');
+	await expect(page.locator('[data-tally="b"]')).toHaveText('3');
+	await expect(page.locator('[data-tally="c"]')).toHaveText('4');
 	expect(said).toEqual([]);
 });
 
