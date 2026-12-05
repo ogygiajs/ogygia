@@ -382,6 +382,15 @@ describe('a page’s own og- comment that never closes', () => {
 	});
 });
 
+describe('a page’s own closed comment that reads like a mark', () => {
+	it('goes out as the page wrote it from a render that plans no host (#2423)', async () => {
+		const html =
+			'<div><x-a><p>hi</p><!--og-t 0.0 "zz"--><!--og-c 0.1 t--><!og-c 0.0 c><!--og-e - q--></x-a></div>';
+		const out = await transformMarkup(html, (h) => h.replace('hi', 'HI'), { kind: 'region' });
+		expect(out.html).toBe(html.replace('hi', 'HI'));
+	});
+});
+
 describe('closes_all', () => {
 	it('takes HTML that closes what it opens, implied closes and voids included', () => {
 		for (const ok of [
