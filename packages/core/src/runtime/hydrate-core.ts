@@ -38,8 +38,6 @@ import { ANCHOR, BLOCK_CLOSE, BLOCK_OPEN, FIRST_BRANCH_OPEN } from './svelte-mar
 import RegionRoot from './RegionRoot.svelte';
 import { RenderCatcher } from './render-catcher.ts';
 import { unmark_html_ranges } from './html-ranges.ts';
-import { scrolled } from './scrolled.ts';
-import { added_in } from './drift-watch.ts';
 import {
 	L_ABSOLUTE_URL_SCHEME,
 	L_INIT_SHADOW_REGISTRIES,
@@ -58,6 +56,8 @@ import {
 	L_SET_INNER_HTML,
 	L_VOUCH_PAGE_HTML,
 	L_WALK_ENTERS,
+	L_ADDED_IN,
+	L_SCROLLED,
 	L_WIRE_CODEC
 } from './boot-link-index.ts';
 
@@ -406,8 +406,8 @@ function before_of(region: HTMLElement): Before {
 		values.set(el, el.getAttribute('value'));
 	const modal_known = typeof CSS !== 'undefined' && CSS.supports?.('selector(:modal)');
 	const modal = modal_known ? Array.from(region.querySelectorAll('dialog:modal')) : [];
-	const moved = scrolled
-		.in(region)
+	const moved = boot_link()
+		[L_SCROLLED].in(region)
 		.map((el): [Element, number, number] => [el, el.scrollTop, el.scrollLeft]);
 	const ranged = new Set<Element>();
 	for (const host of region.querySelectorAll(`[${OG_HTML}]`))
@@ -419,7 +419,7 @@ function before_of(region: HTMLElement): Before {
 		modal,
 		values,
 		ranged,
-		added: added_in(region, els)
+		added: boot_link()[L_ADDED_IN](region, els)
 	};
 }
 

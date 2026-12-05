@@ -57,6 +57,8 @@ import {
 import { runtime_session } from './session.ts';
 import { regions_in_shadow } from './connected.ts';
 import { REACH } from './region-reach.ts';
+import { added_in } from './drift-watch.ts';
+import { scrolled } from './scrolled.ts';
 import { sheets_in_use } from './region-sheets.ts';
 import { yield_task } from './schedule.ts';
 import {
@@ -152,7 +154,9 @@ export type BootLink = [
 	page_value_reviver: typeof import('./wire-classes.ts').page_value_reviver | null,
 	page_applied: typeof import('./wire-classes.ts').page_applied | null,
 	page_text_ready: typeof import('./wire-classes.ts').page_text_ready | null,
-	reach: typeof import('./region-reach.ts').REACH
+	reach: typeof import('./region-reach.ts').REACH,
+	added_in: typeof import('./drift-watch.ts').added_in,
+	scrolled: typeof import('./scrolled.ts').scrolled
 ];
 
 const KIT_PAGES = typeof __OGYGIA_KIT_PAGES__ !== 'undefined' ? __OGYGIA_KIT_PAGES__ : true;
@@ -246,6 +250,8 @@ export function make_boot_link(): BootLink {
 		HAS & F_WIRE_CLASSES ? wire_classes.page_value_reviver : null,
 		HAS & F_WIRE_CLASSES ? wire_classes.page_applied : null,
 		HAS & F_WIRE_CLASSES ? wire_classes.page_text_ready : null,
-		REACH
+		REACH,
+		added_in,
+		scrolled
 	];
 }
