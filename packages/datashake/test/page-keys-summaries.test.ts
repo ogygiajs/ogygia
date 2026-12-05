@@ -266,3 +266,55 @@ describe('a helper behind a chain of re-exports', () => {
 		expect(program.page_key_reasons.get('/app/A.ts')?.why).toContain('more than 4 re-exports');
 	});
 });
+
+describe('a helper behind `export *` fan-outs', () => {
+	const follow = async (files: Record<string, string>) => {
+		let resolves = 0;
+		const program = {
+			page_keys: new Map<string, PageKeys>([['/app/A.ts', new Set()]]),
+			page_key_reasons: new Map<string, AllReason>(),
+			page_pending: new Map<string, PendingCall[]>([
+				['/app/A.ts', [{ specifier: '/r/s0', imported: 'h', arg: 0, line: 2 }]]
+			]),
+			page_route: new Set<string>()
+		};
+		await follow_pending_page_calls(
+			program,
+			async (spec, importer) => {
+				if (++resolves > 1000) throw new Error('the follow does not stop');
+				return {
+					id: spec.startsWith('./')
+						? `${importer.replace(/[^/]+$/, '')}${spec.slice(2)}.ts`
+						: `${spec}.ts`
+				};
+			},
+			(f) => files[f] ?? null
+		);
+		return { program, resolves };
+	};
+
+	it('counts every hop across its branches: five re-exports, two of them fan-outs, read all of page.data (#2495)', async () => {
+		const { program } = await follow({
+			'/r/s0.ts': "export * from './x';\nexport * from './s1';",
+			'/r/s1.ts': "export * from './x';\nexport * from './s2';",
+			'/r/s2.ts': "export { h } from './s3';",
+			'/r/s3.ts': "export { h } from './s4';",
+			'/r/s4.ts': "export { h } from './s5';",
+			'/r/s5.ts': 'export function h(p) { return p.data.b; }',
+			'/r/x.ts': 'export const k = 1;'
+		});
+		expect(program.page_keys.get('/app/A.ts')).toBe('all');
+		expect(program.page_key_reasons.get('/app/A.ts')?.why).toContain('more than 4 re-exports');
+	});
+
+	it('two modules that `export *` from each other stop at the limit, with the long chain’s reason (#2495)', async () => {
+		const { program, resolves } = await follow({
+			'/r/s0.ts': "export * from './s1';\nexport * from './x';",
+			'/r/s1.ts': "export * from './s0';\nexport * from './x';",
+			'/r/x.ts': 'export const k = 1;'
+		});
+		expect(program.page_keys.get('/app/A.ts')).toBe('all');
+		expect(program.page_key_reasons.get('/app/A.ts')?.why).toContain('more than 4 re-exports');
+		expect(resolves).toBeLessThan(100);
+	});
+});
