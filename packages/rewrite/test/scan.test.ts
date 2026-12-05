@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MarkupCursor, OpenElements } from '@ogygia/core/internal/instruments';
 import { matcher, scan, scan_state } from '../src/scan.ts';
 
 const X = matcher('x-');
@@ -81,4 +82,41 @@ describe('a table the browser moved text out of', () => {
 			).toEqual(['x-card']);
 		}
 	});
+});
+
+it('each span’s context names the open elements a fresh walk finds where it starts, after the open elements change under contexts built earlier (#2433)', () => {
+	const PIECES = [
+		'<div>',
+		'</div>',
+		'<form>',
+		'</form>',
+		'<p>',
+		'</p>',
+		'<b>',
+		'</b>',
+		'<span>',
+		'</span>',
+		'<ul><li>',
+		'<x-a></x-a>',
+		'a'
+	];
+	let seed = 2433;
+	const rnd = (n: number) => {
+		seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+		return seed % n;
+	};
+	const open_at = (html: string) => {
+		const elements = new OpenElements();
+		for (const at = new MarkupCursor(html, elements); at.next(););
+		return Array.from({ length: elements.height }, (_, i) => elements.name_at(i));
+	};
+	let spans = 0;
+	for (let run = 0; run < 500; run++) {
+		const html = Array.from({ length: 30 }, () => PIECES[rnd(PIECES.length)]).join('');
+		for (const span of scan(html, X, scan_state(true), false, true).spans) {
+			expect(span.context.names(), html).toEqual(open_at(html.slice(0, span.start)));
+			spans++;
+		}
+	}
+	expect(spans).toBeGreaterThan(500);
 });

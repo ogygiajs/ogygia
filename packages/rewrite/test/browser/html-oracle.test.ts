@@ -9,13 +9,14 @@ import {
 	letters_of,
 	oracle_cases
 } from '@ogygia/config/html-fuzz/browser';
-import { matcher, scan, scan_state } from '../../src/scan.ts';
+import { Context, matcher, scan, scan_state } from '../../src/scan.ts';
 import { restored_ids } from '../../src/reversible.ts';
 
 const MARK_RE = /[\s/]og-h(?=[\s/>=])/i;
 const X_CARD = matcher(['x-card']);
 /** where the engines read each input: `<!doctype html><body>` and then the input */
 const BODY: readonly string[] = ['html', 'body'];
+const IN_BODY = new Context('body', new Context('html', Context.NONE));
 
 type ModelMarks = { contested: string } | { marks: string[]; ids: number[] };
 
@@ -35,7 +36,7 @@ function model_marks(html: string): ModelMarks {
 type ModelCard = { failed: true } | { failed: false; holds: string | null };
 
 function model_card(html: string): ModelCard {
-	const r = scan(html, X_CARD, scan_state(true, BODY), false, true);
+	const r = scan(html, X_CARD, scan_state(true, IN_BODY), false, true);
 	const span = r.spans.find((s) => s.name === 'x-card');
 	if (span)
 		return span.failed === null
