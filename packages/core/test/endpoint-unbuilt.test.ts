@@ -18,7 +18,8 @@ vi.mock('ogygia:server/server-manifest', () => ({
 	region_name: {},
 	region_render: {},
 	render_region: {},
-	region_reads_page_data: null
+	region_reads_page_data: null,
+	route_page_nodes: null
 }));
 const stitched = vi.hoisted(() => ({ hole: '', html: undefined as string | null | undefined }));
 vi.mock('ogygia:server/server-plugins', () => ({

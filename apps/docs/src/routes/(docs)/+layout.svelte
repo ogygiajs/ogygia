@@ -3,6 +3,7 @@
 	// preloaded, so the wordmark is the SAME serif on every page (an `optional` display face fell back
 	// to Georgia on some cold loads and not others) and the brand h1 swaps in early.
 	import geistSerifUrl from '$lib/fonts/geist-serif-latin.woff2?url';
+	import instrumentSansUrl from '$lib/fonts/instrument-sans-latin.woff2?url';
 	import fontsMonoUrl from '../../fonts-mono.css?url';
 	import '../../fonts.css';
 	import '../../app.css';
@@ -14,7 +15,9 @@
 	import DocsShell from '@ogygia/content/docs-shell';
 	import '@ogygia/content/shell.css'; // layout FORM only (@layer ogygia — the unlayered skin wins)
 	import '$lib/styles/shell-skin.css'; // the site's LOOK on the .ph-* hooks
+	import '$lib/styles/docs-sea.css';
 	import SiteHeader from '$lib/SiteHeader.svelte';
+	import SeaFoot from '$lib/sea/SeaFoot.svelte';
 	import * as ogygia from 'ogygia';
 	import { page } from '$app/state';
 	import { meta } from '$lib/docs.remote';
@@ -34,7 +37,6 @@
 	// The test report: wide tables, so the homepage's full-width frame rather than the docs sidebar.
 	const isTests = /^\/tests(\/|$)/.test(page.url.pathname);
 	// Breadcrumb after the wordmark: `ogygia │ Docs` / `ogygia │ Tests`; nothing on the homepage.
-	const section = isHome ? null : isTests ? 'Tests' : isReleases ? 'Releases' : 'Docs';
 
 	// The leak-free shell bundle (nav + switcher) — docs pages only. Skipped on the homepage (no
 	// sidebar) and bare canvases, which also saves the nav-tree fetch there. csr=false → every nav is
@@ -50,7 +52,7 @@
 	// the self-contained function into a safe inline <script> (no `String.fromCharCode` gymnastics).
 	const themeTag = ogygia.script(() => {
 		try {
-			const t = localStorage.getItem('ogygia-theme');
+			const t = localStorage.getItem('og-theme');
 			if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
 		} catch {
 			/* private mode */
@@ -77,6 +79,13 @@
 
 <svelte:head>
 	<link rel="preload" href={geistSerifUrl} as="font" type="font/woff2" crossorigin="anonymous" />
+	<link
+		rel="preload"
+		href={instrumentSansUrl}
+		as="font"
+		type="font/woff2"
+		crossorigin="anonymous"
+	/>
 	{@html themeTag}
 	{@html monoTag}
 </svelte:head>
@@ -88,8 +97,9 @@
 	     content, no docs sidebar. The header is FIXED, so the content clears its height. -->
 
 	<div class="home-page" data-sveltekit-preload-data="hover">
-		<SiteHeader {section} />
+		<SiteHeader />
 		{@render children()}
+		{#if !isHome}<SeaFoot />{/if}
 	</div>
 {:else}
 	<!-- Docs: the SAME shared header on top (DocsShell's `header` snippet), so the sidebar carries only
@@ -97,13 +107,14 @@
 	<div data-sveltekit-preload-data="hover">
 		<DocsShell meta={shellMeta!} base="/docs" home="/" title="ogygia" tools={null}>
 			{#snippet header()}
-				<SiteHeader section="Docs" />
+				<SiteHeader inShell />
 			{/snippet}
 			<!-- The section switcher heads the sidebar (desktop) and the bottom bar's nav sheet (phone). -->
 			{#snippet side()}
 				<SectionSwitcher current={docSection} />
 			{/snippet}
 			{@render children()}
+			<SeaFoot />
 		</DocsShell>
 	</div>
 {/if}
@@ -113,5 +124,18 @@
 	   clears its height. (Docs clears it via .og-cframe.) */
 	:global(.home-page) {
 		padding-top: 3.5rem;
+	}
+	/* the redesign has one sans face: the older skins' serif display font (card titles, pager,
+	   related links) follows the body font on the docs and the homepage */
+	:global(.og-shell),
+	:global(.home-page) {
+		--font-display: var(--font-body);
+	}
+	/* a phone: the header sits at the bottom, like the docs' bottom bar */
+	@media (max-width: 720px) {
+		:global(.home-page) {
+			padding-top: 0;
+			padding-bottom: 3.5rem;
+		}
 	}
 </style>

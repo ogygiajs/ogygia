@@ -72,7 +72,9 @@
 		font: 500 0.95rem/1 var(--font-sans, system-ui, sans-serif);
 		color: var(--text, inherit);
 		text-decoration: none;
-		transition: background 0.15s ease;
+		transition:
+			background 0.15s ease,
+			scale 90ms ease-out;
 	}
 	.err-btn:hover {
 		background: var(--bg-sunken, rgba(127, 127, 127, 0.08));

@@ -244,7 +244,7 @@ describe('the image macro in dev', () => {
 				root: dir,
 				alias: [],
 				markupExts: ['.svelte'],
-				regions: (code) => [{ code, offset: 0 }],
+				regions: (code) => [{ code, offset: 0, lang: 'ts' }],
 				watch: (f) => watched.push(f)
 			});
 		await expect(run()).rejects.toThrow(/later\.jpg/);
@@ -264,7 +264,11 @@ describe('the image macro in dev', () => {
 			# Post
 		`}\n`;
 		const open = page.indexOf('<script>') + '<script>'.length;
-		const script = { code: page.slice(open, page.indexOf('</script>')), offset: open };
+		const script = {
+			code: page.slice(open, page.indexOf('</script>')),
+			offset: open,
+			lang: 'js' as const
+		};
 		const edits = (await handler()(page, {
 			id: path.join(dir, '+page.svx'),
 			rel: '+page.svx',
@@ -300,7 +304,7 @@ describe('the image macro in dev', () => {
 			root: dir,
 			alias: [],
 			markupExts: ['.svelte'],
-			regions: (code) => [{ code, offset: 0 }],
+			regions: (code) => [{ code, offset: 0, lang: 'ts' }],
 			watch: () => {}
 		})) as { start: number; end: number; text: string }[];
 		expect(Array.isArray(edits)).toBe(true);

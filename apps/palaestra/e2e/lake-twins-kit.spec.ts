@@ -7,6 +7,7 @@
 //
 //   pnpm --filter palaestra e2e lake-twins-kit
 import { test, check, sleep } from '@ogygia/tooling/e2e';
+import { drawn } from './_drawn.ts';
 
 // Kit's entry is NOT held back: on this tiny page Kit's start would win the race against the runtime
 // and remount before the runtime saw the lakes at all, and every lake stayed empty (#1561). The
@@ -61,7 +62,7 @@ test.describe('two same-component lakes on a csr=true page Kit remounts', () => 
 		const visible = footer.locator('ogygia-region[wake="visible"]');
 		check('the footer’s visible island still exists', (await visible.count()) === 1);
 		if ((await visible.count()) !== 1) return;
-		await visible.scrollIntoViewIfNeeded();
+		await drawn(visible).scrollIntoViewIfNeeded();
 		const vbtn = visible.locator('button');
 		await vbtn.click();
 		await page.waitForFunction(

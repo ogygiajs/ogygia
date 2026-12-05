@@ -7,8 +7,11 @@
 import { describe, expect, it } from 'vitest';
 import { router_css_roots, router_css_module, router_css_key } from '../src/link/router-css.ts';
 import {
+	lazy_router_css,
 	register_router_css,
+	register_router_css_keys,
 	register_router_css_paths,
+	reset_router_css_keys,
 	router_css_of
 } from '../../core/src/router-css.ts';
 
@@ -17,6 +20,9 @@ const LIB = '/app/src/lib';
 const SPECS = { root: ROOT, libDir: LIB };
 
 /** In-memory module graph: path → import specs; `.svelte`/`.ts` existence from the map's keys. */
+const NO_LAZY = new Map<string, string[]>();
+const eager_only = (eager: string[]) => ({ eager, lazy: [] });
+
 function graph(files: Record<string, string[]>) {
 	const specs = new Map(Object.entries(files));
 	const exists = (p: string) => specs.has(p);
@@ -30,7 +36,13 @@ describe('router_css_roots — the component closure of router modules', () => {
 			'/app/src/routes/x/Shell.svelte': [],
 			'/app/src/lib/Home.svelte': []
 		});
-		const roots = router_css_roots(new Set(['/app/src/routes/x/+server.ts']), specs, SPECS, exists);
+		const roots = router_css_roots(
+			new Set(['/app/src/routes/x/+server.ts']),
+			specs,
+			NO_LAZY,
+			SPECS,
+			exists
+		).eager;
 		expect(roots).toEqual(['/app/src/lib/Home.svelte', '/app/src/routes/x/Shell.svelte']);
 	});
 
@@ -42,7 +54,13 @@ describe('router_css_roots — the component closure of router modules', () => {
 			'/app/src/pages/deep/index.ts': ['./Docs.svelte'],
 			'/app/src/pages/deep/Docs.svelte': []
 		});
-		const roots = router_css_roots(new Set(['/app/src/app.ts']), specs, SPECS, exists);
+		const roots = router_css_roots(
+			new Set(['/app/src/app.ts']),
+			specs,
+			NO_LAZY,
+			SPECS,
+			exists
+		).eager;
 		expect(roots).toEqual(['/app/src/pages/Home.svelte', '/app/src/pages/deep/Docs.svelte']);
 	});
 
@@ -52,7 +70,7 @@ describe('router_css_roots — the component closure of router modules', () => {
 			'/app/src/components/index.ts': ['./Card.svelte'],
 			'/app/src/components/Card.svelte': []
 		});
-		const roots = router_css_roots(new Set(['/app/src/r.ts']), specs, SPECS, exists);
+		const roots = router_css_roots(new Set(['/app/src/r.ts']), specs, NO_LAZY, SPECS, exists).eager;
 		expect(roots).toEqual(['/app/src/components/Card.svelte']);
 	});
 
@@ -62,13 +80,33 @@ describe('router_css_roots — the component closure of router modules', () => {
 			'/app/src/b.ts': ['./a.ts', './X.svelte'],
 			'/app/src/X.svelte': []
 		});
-		const roots = router_css_roots(new Set(['/app/src/a.ts']), specs, SPECS, exists);
+		const roots = router_css_roots(new Set(['/app/src/a.ts']), specs, NO_LAZY, SPECS, exists).eager;
 		expect(roots).toEqual(['/app/src/X.svelte']);
+	});
+
+	it('a page a barrel the router module imports loads with import() is a lazy root of that barrel', () => {
+		const { specs, exists } = graph({
+			'/app/src/app.ts': ['ogygia/router', './pages/index.ts'],
+			'/app/src/pages/index.ts': ['./Home.svelte'],
+			'/app/src/pages/Home.svelte': [],
+			'/app/src/pages/Admin.svelte': []
+		});
+		const lazy = new Map([['/app/src/pages/index.ts', ['./Admin.svelte']]]);
+		expect(router_css_roots(new Set(['/app/src/app.ts']), specs, lazy, SPECS, exists)).toEqual({
+			eager: ['/app/src/pages/Home.svelte'],
+			lazy: [
+				{
+					importer: '/app/src/pages/index.ts',
+					spec: './Admin.svelte',
+					abs: '/app/src/pages/Admin.svelte'
+				}
+			]
+		});
 	});
 
 	it('no router modules → no roots', () => {
 		const { specs, exists } = graph({ '/app/src/a.ts': ['./X.svelte'], '/app/src/X.svelte': [] });
-		expect(router_css_roots(new Set(), specs, SPECS, exists)).toEqual([]);
+		expect(router_css_roots(new Set(), specs, NO_LAZY, SPECS, exists).eager).toEqual([]);
 	});
 });
 
@@ -77,7 +115,7 @@ describe('router_css_module — the generated virtual', () => {
 
 	it('emits an inert module for zero roots', async () => {
 		expect(
-			await router_css_module([], {
+			await router_css_module(eager_only([]), {
 				root: ROOT,
 				lib_dir: LIB,
 				is_dev: false,
@@ -87,7 +125,7 @@ describe('router_css_module — the generated virtual', () => {
 	});
 
 	it("prod: registers each root with a handoff thunk (region_css key + Kit's configured base)", async () => {
-		const src = await router_css_module(['/app/src/lib/Shell.svelte'], {
+		const src = await router_css_module(eager_only(['/app/src/lib/Shell.svelte']), {
 			root: ROOT,
 			lib_dir: LIB,
 			is_dev: false,
@@ -104,7 +142,7 @@ describe('router_css_module — the generated virtual', () => {
 	});
 
 	it('prod: a link is the base plus the handoff href, claimed by the raw href (a held region linking it dedupes)', async () => {
-		const src = await router_css_module(['/app/src/lib/Shell.svelte'], {
+		const src = await router_css_module(eager_only(['/app/src/lib/Shell.svelte']), {
 			root: ROOT,
 			lib_dir: LIB,
 			is_dev: false,
@@ -119,7 +157,7 @@ describe('router_css_module — the generated virtual', () => {
 			'/app/src/lib/a.css': `.a { color: red; }`,
 			'/app/src/lib/b.scss': `$c: blue; .b { color: $c; }`
 		};
-		const src = await router_css_module(['/app/src/lib/Shell.svelte'], {
+		const src = await router_css_module(eager_only(['/app/src/lib/Shell.svelte']), {
 			root: ROOT,
 			lib_dir: LIB,
 			is_dev: true,
@@ -134,7 +172,7 @@ describe('router_css_module — the generated virtual', () => {
 			'/app/src/lib/Shell.svelte': `<script>import Badge from './Badge.svelte';\x3C/script><div class="shell"><Badge/></div><style>.shell { color: red; }</style>`,
 			'/app/src/lib/Badge.svelte': `<b class="badge">!</b><style>.badge { color: blue; }</style>`
 		};
-		const src = await router_css_module(['/app/src/lib/Shell.svelte'], {
+		const src = await router_css_module(eager_only(['/app/src/lib/Shell.svelte']), {
 			root: ROOT,
 			lib_dir: LIB,
 			is_dev: true,
@@ -160,7 +198,7 @@ describe('router_css_module — the generated virtual', () => {
 			'/app/src/lib/Shell.svelte': `<script>import './shared.css';</script><div class="shell">x</div>`,
 			'/app/src/lib/shared.css': `body { background: #101318; } .btn { color: red; }`
 		};
-		const src = await router_css_module(['/app/src/lib/Shell.svelte'], {
+		const src = await router_css_module(eager_only(['/app/src/lib/Shell.svelte']), {
 			root: ROOT,
 			lib_dir: LIB,
 			is_dev: true,
@@ -206,5 +244,20 @@ describe('runtime registry', () => {
 		const Other = function Other() {};
 		(Other as unknown as Record<symbol, string>)[Symbol('filename')] = '/app/src/lib/Nope.svelte';
 		expect(router_css_of(Other)).toEqual([]);
+	});
+
+	it("a page imported with import() registers under its key as it loads, and reads the build's entries for that key", async () => {
+		const Lazy = function Lazy() {};
+		register_router_css_keys((key) => [{ key: `${key}.css`, href: `/${key}.css` }]);
+		try {
+			expect(router_css_of(Lazy)).toEqual([]);
+			const mod = { default: Lazy };
+			expect(await lazy_router_css(Promise.resolve(mod), 'rcss:src/lib/Lazy.svelte')).toBe(mod);
+			expect(router_css_of(Lazy)).toEqual([
+				{ key: 'rcss:src/lib/Lazy.svelte.css', href: '/rcss:src/lib/Lazy.svelte.css' }
+			]);
+		} finally {
+			reset_router_css_keys();
+		}
 	});
 });

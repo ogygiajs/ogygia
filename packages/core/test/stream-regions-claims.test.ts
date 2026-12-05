@@ -36,7 +36,7 @@ it('each answer goes out the moment it settles, whatever the order of the calls'
 	);
 });
 
-it('a render that ignores the signal and lands after a cancel is dropped, never written', async () => {
+it('a render that ignores the signal and lands after a cancel is dropped, never written, whatever the timing', async () => {
 	const enqueue = vi.spyOn(ReadableStreamDefaultController.prototype, 'enqueue');
 	const started = Promise.withResolvers<void>();
 	const land = Promise.withResolvers<{ slot: string; html: string }>();

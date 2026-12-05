@@ -110,8 +110,12 @@ async function answer(
 	const values: boolean[] = [];
 	for (const item of out.output)
 		if (item.type === 'chunk')
-			for (const m of item.code.matchAll(/\\"[0-9a-z]+\\":(true|false)/g))
-				values.push(m[1] === 'true');
+			for (const m of item.code.matchAll(
+				/region_reads_page_data = \(\(\) => \{\s*try \{\s*return JSON\.parse\(("(?:[^"\\]|\\.)*")\)/g
+			)) {
+				const map = JSON.parse(JSON.parse(m[1]) as string) as Record<string, unknown>;
+				for (const v of Object.values(map)) values.push(v !== false);
+			}
 	return values;
 }
 

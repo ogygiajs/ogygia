@@ -437,6 +437,20 @@ export const SERVER_WARNINGS = {
 			page's own upstream calls, or give them a timeout, so a given-up load ends.
 		`
 	},
+	outside_page_nodes_differ: {
+		text: (a: { path: string; why: string }): string =>
+			`${a.path}: a page lookup that ran only the loads its regions need got an answer its plan did not hold (${a.why}); this route is now looked up whole.`,
+		details: (): string => prose`
+			A region rendered outside its page reads only some of the page's data, and the build knows
+			which server loads can return it, so a lookup asks Kit to run every layout and to leave out
+			the page's own load when that returns none of it. Kit's answer names the route it matched
+			and the nodes it ran. Here the nodes were
+			not the ones the build saw for that route, or Kit matched the page's path to another
+			route a second time (a \`reroute\` hook that reads more than the path), so the answer was
+			dropped and the page was looked up whole, as it is from now on in this process. Said once
+			per route. Please report it with the route's files and your Kit version.
+		`
+	},
 	outside_page_lookup_written_off: {
 		text: (a: { path: string; s: number }): string =>
 			`${a.path}: a page load for a lookup was still running ${a.s} s after it started; its place was freed, and it runs on uncounted.`,
@@ -458,6 +472,19 @@ export const SERVER_WARNINGS = {
 			Outside a full page render only the server loads run. A key a universal load returns
 			(\`+page.ts\`, \`+layout.ts\`) is missing there. Return it from a server load, or pass it
 			to the region as a prop.
+		`
+	},
+	router_css_lazy_unkeyed: {
+		text: (a: { key: string }): string => prose`
+			a router page imported with \`import()\` (${a.key}) registered its CSS key, but the
+			build's router CSS registry gave no key lookup, so its CSS is never linked.
+		`,
+		details: (): string => prose`
+			Dev and rules builds only. A server build rewrites a router module's \`import()\` of a page
+			so the page registers its CSS key as it loads, and the generated
+			\`ogygia:server/router-css\` module gives the lookup from key to stylesheet. Here a page
+			registered but the registry gave none, so the two disagree about which pages are lazy. This
+			is a bug in ogygia: please report it with the build output.
 		`
 	},
 	router_css_inactive: {
@@ -519,15 +546,28 @@ export const SERVER_WARNINGS = {
 			caller tries again. One kept an error as its answer, so every later caller gets it.
 		`
 	},
+	rule_page_lookup_key_skipped: {
+		text: (a: { detail: string }): string =>
+			`rule broken, a page lookup skipped a server load that returns a key its islands read: ${a.detail}`,
+		details: (): string => prose`
+			Dev and e2e builds only (a rule ogygia checks on itself). With \`datashake()\` listed, a
+			page lookup for server islands runs every layout's server load, and skips the page's own
+			server load when the build proved it returns none of the \`page.data\` keys the islands
+			read. This lookup skipped it, but the page's load does return the key: the build read
+			that load's keys wrong, and the island rendered without it. Please report it with the
+			load's code. Removing \`datashake()\` makes every lookup run every load.
+		`
+	},
 	rule_hole_page_read_unpredicted: {
 		text: (a: { detail: string }): string =>
-			`rule broken, a server island the build said needs no page look-up read the page: ${a.detail}`,
+			`rule broken, a server island read what the build said its page look-up need not bring: ${a.detail}`,
 		details: (): string => prose`
 			Dev and e2e builds only (a rule ogygia checks on itself). With \`datashake()\` listed, the
 			build reads each server island's code for the \`page.data\` keys it reaches and for reads of
-			\`page.params\` or \`page.route\`, and an island that reads none of them skips the page
-			look-up. This one read one anyway, so it rendered with an empty value there. A read the
-			analysis missed: please report it with the island's code.
+			\`page.params\` or \`page.route\`. An island that reads none of them skips the page
+			look-up, and one that reads only some keys looks up only the server loads that can return
+			them. This one read something else anyway, so it may have rendered with an empty value
+			there. A read the analysis missed: please report it with the island's code.
 			Removing \`datashake()\` makes every server island look the page up.
 		`
 	},

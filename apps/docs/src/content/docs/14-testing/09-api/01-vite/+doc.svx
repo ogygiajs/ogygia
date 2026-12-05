@@ -1,0 +1,8 @@
+---
+title: '@ogygia/testing/vite'
+summary: The testing() Vite plugin, which hands the runtime's hooks to the testing engine a test injects.
+---
+
+This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. [Setup](/docs/testing/setup#vite-plugin) explains when you need it.
+
+> MODULE: @ogygia/testing/vite

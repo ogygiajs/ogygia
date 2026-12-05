@@ -59,7 +59,7 @@ kit=* csr=* page=* env=* content=* component=wrap children=text placeholder=*
 kit=* csr=* page=* env=* content=* component=wrap children=island placeholder=*
 
 ════ body 5 · 192 cases ════
-<!--[--><!--[--><!--[3--><!--[--><section data-wrap=""><!--[0--><!--[1--><!--[0--><ogygia-region entry="hole-in" wake="none" remount="cache" data-og-lake="<fp1>"><b data-tiny="">tiny</b><!----></ogygia-region><!--]--><!--]--><!----><!--]--><!----></section><!--]--><!--]--><!--]--><!--]-->
+<!--[--><!--[--><!--[3--><!--[--><section data-wrap=""><!--[0--><!--[1--><!--[0--><ogygia-region style="display:contents" entry="hole-in" wake="none" remount="cache" data-og-lake="<fp1>"><b data-tiny="">tiny</b><!----></ogygia-region><!--]--><!--]--><!----><!--]--><!----></section><!--]--><!--]--><!--]--><!--]-->
 ──── with <fp1>=3b84af65b32bfb2e · 192:
 kit=* csr=* page=* env=* content=* component=wrap children=hole placeholder=*
 

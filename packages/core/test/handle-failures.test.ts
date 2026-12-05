@@ -15,7 +15,8 @@ vi.mock('ogygia:server/server-manifest', () => ({
 	region_name: {},
 	region_render: {},
 	render_region: {},
-	region_reads_page_data: null
+	region_reads_page_data: null,
+	route_page_nodes: null
 }));
 
 const { handle } = await import('../src/hooks.ts');
@@ -121,14 +122,40 @@ describe('a page whose render throws', () => {
 });
 
 describe('a page-facts data request', () => {
-	it('an answer whose headers cannot change goes out as it is, without the route header', async () => {
+	it('an answer whose headers cannot change goes out as a copy that names its route (a lookup that ran only some loads can trust it)', async () => {
 		const answer = Response.redirect('https://app.test/elsewhere', 302);
 		const res = await handle()({
 			event: event('/a/__data.json', { data: true, headers: { [PAGE_FACTS_HEADER]: '1' } }),
 			resolve: async () => answer
 		} as never);
 		expect(res.status).toBe(302);
+		expect(res.headers.get('location')).toBe('https://app.test/elsewhere');
+		expect(JSON.parse(decodeURIComponent(res.headers.get(PAGE_FACTS_ROUTE_HEADER)!))).toEqual({
+			id: '/x',
+			params: {}
+		});
+	});
+
+	it('an answer no copy can hold (an error response) goes out as it is', async () => {
+		const answer = Response.error();
+		const res = await handle()({
+			event: event('/a/__data.json', { data: true, headers: { [PAGE_FACTS_HEADER]: '1' } }),
+			resolve: async () => answer
+		} as never);
+		expect(res).toBe(answer);
 		expect(res.headers.get(PAGE_FACTS_ROUTE_HEADER)).toBeNull();
+	});
+
+	it('a Kit data answer whose headers cannot change keeps its body in the copy', async () => {
+		const body = '{"type":"data","nodes":[null]}\n';
+		const answer = await fetch(`data:application/json,${encodeURIComponent(body)}`);
+		expect(() => answer.headers.set('x-probe', '1')).toThrow();
+		const res = await handle()({
+			event: event('/a/__data.json', { data: true, headers: { [PAGE_FACTS_HEADER]: '1' } }),
+			resolve: async () => answer
+		} as never);
+		expect(await res.text()).toBe(body);
+		expect(res.headers.get(PAGE_FACTS_ROUTE_HEADER)).not.toBeNull();
 	});
 
 	it('whose lookup already gave up runs no page load', async () => {

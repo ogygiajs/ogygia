@@ -1,6 +1,6 @@
 import { og_js_regions } from '../parse/scan.ts';
 import { match_close } from '../parse/scan.ts';
-import { parse_module, type AstNode } from '../parse/oxc.ts';
+import { parse_module, parse_region, type AstNode } from '../parse/oxc.ts';
 import { line_of } from '../parse/ast.ts';
 import { og_member } from './wire.ts';
 import { OgygiaError } from '../messages.ts';
@@ -292,7 +292,7 @@ export function dollar_edits(
 	const script_scopes: Node[] = [];
 
 	for (const region of regions) {
-		const { program, ok } = parse_module(region.code, id.endsWith('.svelte') ? `${id}.ts` : id);
+		const { program, ok } = parse_region(region, id);
 		if (!ok || !program) continue;
 		script_scopes.push(program);
 

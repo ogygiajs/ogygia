@@ -418,6 +418,17 @@ for (const dev of [true, false])
 			it(name, () => {
 				expect(normalize_hashes(out(regions, place))).toMatchSnapshot();
 			});
+		it('every <ogygia-region> the server writes takes no box of its own: display:contents (#2208)', () => {
+			const bare: string[] = [];
+			let seen = 0;
+			for (const [name, regions, place] of CASES)
+				for (const tag of out(regions, place).match(/<ogygia-region\b[^>]*>/g) ?? []) {
+					seen++;
+					if (!tag.includes(' style="display:contents"')) bare.push(`${name}: ${tag}`);
+				}
+			expect(seen).toBeGreaterThan(10);
+			expect(bare).toEqual([]);
+		});
 		const KNOWN: Array<[name: string, island: Props]> = [
 			['island the browser already has, on a navigation that names it', ISLAND],
 			[

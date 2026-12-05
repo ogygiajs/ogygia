@@ -25,7 +25,7 @@ csr=* env=* content=* component=wrap children=text placeholder=*
 csr=* env=* content=* component=wrap children=island placeholder=*
 
 ════ body 5 · 24 cases ════
-<!----><!----><!----><section data-wrap=""><!----><!----><!----><!----><ogygia-region entry="hole-in" wake="none" remount="cache" data-og-lake="<fp1>"></ogygia-region><!----></section>
+<!----><!----><!----><section data-wrap=""><!----><!----><!----><!----><ogygia-region style="display:contents" entry="hole-in" wake="none" remount="cache" data-og-lake="<fp1>"></ogygia-region><!----></section>
 ──── with <fp1>=3b84af65b32bfb2e · 24:
 csr=* env=* content=* component=wrap children=hole placeholder=*
 

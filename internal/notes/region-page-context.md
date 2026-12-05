@@ -76,11 +76,36 @@ that the page's data is older and the app should `invalidateAll()` before refres
   `seed_page_once` merges into the island page store before islands wake, and right after an answer
   goes in once the hydrate core is loaded (a KEPT island updates too). Kit-hydrated page: Kit owns
   `page.data`; dev warns to `invalidateAll()` first.
-- **A hole's address names its page**: `frameAddress` = `id|props|pv`, `pv` = FNV-1a of the page data
-  (facts or snapshot), minted only for holes whose tree reads `page.data`. The morph carries a kept
+- **A hole's address names its page**: `frameAddress` = `id|props|pv`, `pv` = a keyed tag of the
+  page data (64 bits of an HMAC under the region key; facts or snapshot), minted only for holes
+  whose tree reads `page.data`. On a route whose page views keep their facts it is over the text
+  they are kept as (JSON when JSON gives the data back whole, else devalue's with the app's
+  transport); elsewhere over its JSON. The morph carries a kept
   hole's new `endpoint` (its address is the minting render's; its content its answer's: ownership),
   and a refreshed live region renews holes whose address changed (`#renew`, revalidate; the current
   answer stays until the new one lands). A refresh that changed nothing keeps every address.
+
+- **A page view keeps its facts for its holes** (#2371, `server/kept-facts.ts`): only on a route the
+  build knows whose `page.data` no universal load can change (so it is what the server loads
+  returned; an export form the build cannot read counts as a load), a page render that answers 2xx
+  and mints a page-reading hole keeps its facts as text for 5 s (`FACTS_KEPT_MS`: a late hole
+  reuses its page's facts for at most 5 s), in this process, at an address made of the visitor
+  (the cookies the next request carries, with the response's `Set-Cookie` applied; every personal
+  header `plugin/reads.ts` names but `cookie` and `referer`; the client address, or none), the page
+  href, the hole's `pv` and the key's fingerprint. The requests that may read them are one table
+  (`KEPT_FACTS_READ`: venue hole / batch / remote x one `pv` or not): a GET hole or a batch whose
+  page-reading holes all carry one `pv`. The table cannot tell a page's first holes from late ones
+  (late holes come as GETs and batches too): "first holes only" would need a new input, such as the
+  time since the page responded. Such a request gets the page render's server data shaped as its
+  lookup shapes it, from its own parse of the text (the page load's keys taken out when the lookup
+  would skip that load; a key no node's answer names, when all are known, makes it look up). It is
+  not a fresh lookup: a load that reads a header the lookup does not carry (`user-agent`, a proxy's
+  identity header) or `isDataRequest` answered the page render otherwise. A write from the same
+  browser key (address and `user-agent`) that passes ogygia's handle in this process puts its kept
+  page views out of date when it begins and when it ends. A write this process does not hear of
+  (another instance, another address, another origin, a GET that writes) does not: for up to 5 s a
+  hole can show the data its page showed. Per process: with N instances and no sticky routing,
+  about 1 in N holes lands where its page rendered (INVARIANTS KEPT-FACTS).
 
 Labs: `/page-context/[slug]` (e2e/page-context.spec.ts: hole, query refresh, command, one page) and
 `/header-refresh` (e2e/header-refresh.spec.ts: the header region refreshed by a command morphs in place,
@@ -88,7 +113,6 @@ island state kept and reading the new locale, the hole re-fetched without a fall
 
 ## Not built (yet)
 
-- The private-document shortcut for holes (carry the snapshot keys in the signed address).
 - A dev warning naming a `page.data` key a render-for-a-page reads that the lookup did not produce
   (universal-load keys).
 - On a Kit-hydrated page the merge cannot touch Kit's `page.data`: the app refreshes it

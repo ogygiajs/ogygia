@@ -1,13 +1,5 @@
-import { MarkupCursor } from '@ogygia/core/internal/instruments';
-import {
-	ascii_lower,
-	custom_name,
-	page_close,
-	page_open,
-	region_at,
-	tag_name,
-	type PageTags
-} from './reversible.ts';
+import { MarkupCursor, OpenElements, visit_attrs } from '@ogygia/core/internal/instruments';
+import { ascii_lower, custom_name, near, region_at } from './reversible.ts';
 
 /** Which element names a rewrite takes: a tag prefix, a list of tags, or a test on the name. */
 export type MatchSpec = string | readonly string[] | ((name: string) => boolean);
@@ -43,37 +35,103 @@ export function union(matchers: readonly Matcher[]): Matcher {
 	return { test: (name) => matchers.some((m) => m.test(name)), needles };
 }
 
+function test_name(m: Matcher, name: string): boolean | string {
+	try {
+		return m.test(name);
+	} catch (thrown) {
+		return `its match test threw on <${name}>: ${thrown instanceof Error ? thrown.message : String(thrown)}`;
+	}
+}
+
 /** What a response's earlier chunks leave for the next one to be read in. */
 export interface ScanState {
 	in_body: boolean;
-	/** the open regions, innermost last: `true` for an island (Svelte-owned inside) */
-	regions: boolean[];
-	/** open svg / math elements */
-	foreign: number;
-	/** a matched element still open at the end of the last chunk, and how deep in its own name */
-	open: { name: string; depth: number } | null;
+	/** the page's open elements, as the browser keeps them */
+	elements: OpenElements;
+	/** where in the page the walk became contested (`''`: it has not) */
+	contested_at: string;
+	/** where in the page the browser's elements last began to stand apart from the model's */
+	doubt_at: string;
+	/** how many such doubts the walk has seen begin */
+	doubts: number;
+	/** per open element, what it is to the scan (`K_*`: a region, an island, a template, a
+	 *  declarative shadow root) */
+	kinds: number[];
+	/** how many open elements are regions, templates, declarative shadow roots */
+	regions: number;
+	templates: number;
+	shadows: number;
+	/** a matched element still open at the end of the last chunk, the height of the open elements
+	 *  with it, and why its match test threw, if it did */
+	open: {
+		name: string;
+		height: number;
+		failed: string | null;
+	} | null;
 	/** chunks with no match not read yet: read only when a later chunk has one */
 	pending: string[];
-	/** open `<template>` elements */
-	templates: number;
 	/** the end of the last chunk read that its own markup left open (a tag, a comment, a raw-text
 	 *  element): read again in front of the next chunk, so it reads as the browser does */
 	carry: string;
-	/** the page's open elements, as the parser keeps them */
-	tags: PageTags;
 }
 
-export function scan_state(region: boolean): ScanState {
+const K_REGION = 1;
+const K_ISLAND = 2;
+const K_TEMPLATE = 4;
+const K_SHADOW = 8;
+
+export function scan_state(
+	region: boolean,
+	context: readonly string[] = NO_CONTEXT,
+	form = false
+): ScanState {
 	return {
 		in_body: region,
-		regions: [],
-		foreign: 0,
+		elements: new OpenElements(context, form),
+		contested_at: '',
+		doubt_at: '',
+		doubts: 0,
+		kinds: context.map(() => 0),
+		regions: 0,
+		templates: 0,
+		shadows: 0,
 		open: null,
 		pending: [],
-		templates: 0,
-		carry: '',
-		tags: []
+		carry: ''
 	};
+}
+
+function keep(state: ScanState, k: number): void {
+	const kinds = state.kinds;
+	while (kinds.length > k) {
+		const kind = kinds.pop()!;
+		if (kind === 0) continue;
+		if ((kind & K_REGION) !== 0) state.regions--;
+		if ((kind & K_TEMPLATE) !== 0) state.templates--;
+		if ((kind & K_SHADOW) !== 0) state.shadows--;
+	}
+}
+
+function opened(state: ScanState, kind: number): void {
+	state.kinds.push(kind);
+	if ((kind & K_REGION) !== 0) state.regions++;
+	if ((kind & K_TEMPLATE) !== 0) state.templates++;
+	if ((kind & K_SHADOW) !== 0) state.shadows++;
+}
+
+function island_around(state: ScanState, csr: boolean): boolean {
+	const kinds = state.kinds;
+	for (let j = kinds.length - 1; j >= 0; j--)
+		if ((kinds[j] & K_REGION) !== 0) return (kinds[j] & K_ISLAND) !== 0;
+	return csr;
+}
+
+function shadow_root(html: string, ne: number): boolean {
+	let yes = false;
+	visit_attrs(html, ne, (ns, e) => {
+		if (e - ns === 14 && html.slice(ns, e).toLowerCase() === 'shadowrootmode') yes = true;
+	});
+	return yes;
 }
 
 const NONE: Matcher = { test: () => false, needles: [] };
@@ -101,25 +159,45 @@ export interface Span {
 	owned: boolean;
 	/** the page's open elements around it, outermost first */
 	context: readonly string[];
+	/** the page keeps a form it saw (see `OpenElements.form`) */
+	form: boolean;
 	/** it sits in a declarative shadow root the page opened */
 	shadow: boolean;
 	/** it sits in a `<template>`, by the same count the chunk's free points read */
 	template: boolean;
+	/** why the match test threw on its name: it is not rendered, and fails with this reason */
+	failed: string | null;
+}
+
+/** A matched element a chunk boundary cuts: its name, and why its match test failed, if it threw. */
+export interface Split {
+	name: string;
+	failed: string | null;
 }
 
 export interface Scanned {
 	spans: Span[];
-	/** the name of a matched element the chunk ends inside, if it started in this chunk */
-	split: string | null;
+	/** a matched element the chunk ends inside, if it started in this chunk */
+	split: Split | null;
 	/** the chunk ends where a script may go: outside every region, matched element, template,
 	 *  svg or math, and outside any tag, comment or raw text (`false` when it was not read) */
 	safe: boolean;
 	/** each point where the chunk leaves its last open template (right after that `</template>`),
 	 *  in order: where the document applies a sheet again */
 	frees: number[];
+	/** matched elements left as they are: the browser may read the markup around them apart from
+	 *  the scan */
+	refused: Refused[];
 }
 
-const NOTHING: Scanned = { spans: [], split: null, safe: false, frees: [] };
+/** A matched element left as it is, and why. */
+export interface Refused {
+	name: string;
+	failed: string;
+}
+
+const NOTHING: Scanned = { spans: [], split: null, safe: false, frees: [], refused: [] };
+const NO_CONTEXT: readonly string[] = [];
 
 /** May this chunk hold a match? A few native searches: a chunk that answers no is not read until a
  *  later chunk has one (what it opened or closed then decides that chunk's reading). */
@@ -170,79 +248,139 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 	const spans: Span[] = [];
 	let open = state.open;
 	let start = -1;
+	let span_doubts = -1;
 	let owned = false;
 	let carry_from = -1;
+	let comment = false;
 	let raw_from = -1;
 	let context: readonly string[] = [];
+	let form = false;
 	let shadow = false;
 	let template = false;
 	const frees: number[] = [];
-	for (const at = new MarkupCursor(html); at.next();) {
+	const refused: Refused[] = [];
+	const elements = state.elements;
+	let shared: readonly string[] = NO_CONTEXT;
+	for (const at = new MarkupCursor(html, elements); at.next();) {
+		if (elements.doubts !== state.doubts && at.kind !== 0) {
+			state.doubts = elements.doubts;
+			state.doubt_at = near(html, at.end);
+		}
+		if (elements.contested !== '' && state.contested_at === '')
+			state.contested_at = near(html, at.end);
 		carry_from = -1;
 		if (at.kind === 0) carry_from = at.raw ? raw_from : opens_at(html, at.start, at.end);
 		else if (at.kind === 2) raw_from = -1;
-		if (at.kind === 1) {
-			const name = tag_name(html, at.start + 1, at.ne);
+		else if (at.unclosed) carry_from = at.start;
+		comment = at.kind === 3;
+		if (at.kind !== 1 && at.kind !== 2) continue;
+		const templates = state.templates;
+		keep(state, elements.cut);
+		if (templates > 0 && state.templates === 0) frees.push(at.end - offset);
+		if (elements.cut < shared.length) shared = NO_CONTEXT;
+		if (open !== null && elements.cut < open.height) {
+			const own = at.kind === 2 && at.name === open.name && elements.cut === open.height - 1;
+			if (start !== -1 && elements.contested !== '')
+				refused.push({
+					name: open.name,
+					failed: contested_why(state)
+				});
+			else if (start !== -1 && (span_doubts !== elements.doubts || elements.doubt !== -1))
+				refused.push({
+					name: open.name,
+					failed: `the browser may build the elements around it differently from ogygia, at ${state.doubt_at}: ${elements.doubt_why}`
+				});
+			else if (start !== -1)
+				spans.push({
+					start,
+					end: own ? at.end : at.start,
+					name: open.name,
+					owned,
+					context,
+					form,
+					shadow,
+					template,
+					failed: own
+						? open.failed
+						: (open.failed ?? `the <${open.name}> has no end tag of its own`)
+				});
+			open = null;
+			start = -1;
+		}
+		if (at.kind === 2) continue;
+		const name = at.name;
+		let kind = 0;
+		if (
+			at.space !== false &&
+			open === null &&
+			elements.contested !== '' &&
+			state.in_body &&
+			custom_name(name) &&
+			test_name(m, name) !== false
+		)
+			refused.push({
+				name,
+				failed: contested_why(state)
+			});
+		if (at.space === false) {
 			if (RAW_TEXT.has(name)) carry_from = raw_from = at.start;
-			if (open !== null) {
-				if (name === open.name) open.depth++;
-				continue;
-			}
-			if (name === 'svg' || name === 'math') {
-				if (html.charCodeAt(at.end - 2) !== 47) state.foreign++;
-				continue;
-			}
-			if (state.foreign > 0) continue;
-			if (name === 'template') state.templates++;
-			else if (name === 'body') state.in_body = true;
-			else if (name === 'ogygia-region') state.regions.push(region_at(html, at.ne) === 'island');
-			if (state.in_body && custom_name(name) && m.test(name)) {
-				open = { name, depth: 1 };
-				start = at.start;
-				const r = state.regions;
-				owned = r.length ? r[r.length - 1] : csr;
-				context = state.tags.map((t) => t.name);
-				shadow = false;
-				for (const t of state.tags) if (t.shadow) shadow = true;
-				template = state.templates > 0;
-			} else page_open(state.tags, html, name, at.ne, html.charCodeAt(at.end - 2) === 47);
-		} else if (at.kind === 2) {
-			const name = tag_name(html, at.start + 2, at.ne);
-			if (open !== null) {
-				if (name === open.name && --open.depth === 0) {
-					if (start !== -1)
-						spans.push({ start, end: at.end, name, owned, context, shadow, template });
-					open = null;
-					start = -1;
+			if (open === null) {
+				if (name === 'template') kind = K_TEMPLATE | (shadow_root(html, at.ne) ? K_SHADOW : 0);
+				else if (name === 'body') state.in_body = true;
+				else if (name === 'ogygia-region')
+					kind = K_REGION | (region_at(html, at.ne) === 'island' ? K_ISLAND : 0);
+				const taken = state.in_body && custom_name(name) ? test_name(m, name) : false;
+				if (taken !== false && elements.pushed) {
+					open = {
+						name,
+						height: elements.height,
+						failed: taken === true ? null : taken
+					};
+					start = at.start;
+					span_doubts = elements.doubt === -1 ? elements.doubts : -1;
+					owned = island_around(state, csr);
+					if (shared.length !== elements.cut)
+						shared = Array.from({ length: elements.cut }, (_, i) => elements.name_at(i));
+					context = shared;
+					form = elements.form;
+					shadow = state.shadows > 0;
+					template = state.templates > 0;
 				}
-				continue;
-			}
-			if (state.foreign > 0) {
-				if (name === 'svg' || name === 'math') state.foreign--;
-			} else {
-				if (name === 'ogygia-region') state.regions.pop();
-				else if (name === 'template' && state.templates > 0) {
-					state.templates--;
-					if (state.templates === 0) frees.push(at.end - offset);
-				}
-				page_close(state.tags, name);
 			}
 		}
+		if (elements.pushed) opened(state, kind);
 	}
 	state.open = open;
-	if (carry_from !== -1) state.carry = html.slice(carry_from);
+	if (carry_from !== -1)
+		state.carry = comment ? comment_carry(html, carry_from) : html.slice(carry_from);
 	const safe =
 		carry_from === -1 &&
 		open === null &&
-		state.regions.length === 0 &&
-		state.foreign === 0 &&
+		state.regions === 0 &&
+		!elements.foreign_open &&
 		state.templates === 0;
-	let split = open !== null && start !== -1 ? open.name : null;
+	let split: Split | null =
+		open !== null && start !== -1 ? { name: open.name, failed: open.failed } : null;
 	const own: Span[] = [];
 	for (const s of spans)
 		if (s.start >= offset) own.push({ ...s, start: s.start - offset, end: s.end - offset });
-		else split ??= s.name;
-	return { spans: own, split, safe, frees };
+		else split ??= { name: s.name, failed: s.failed };
+	return { spans: own, split, safe, frees, refused };
+}
+
+function contested_why(state: ScanState): string {
+	return `the browser may read the page around it differently from ogygia, at ${state.contested_at}: ${state.elements.contested}`;
+}
+
+/** What of a comment left open at `at` the next chunk needs to find its end: a comment's opener and
+ *  last three characters (`--!` before a `>`), past the opener's own `<!-->` and `<!--->`; a bogus
+ *  comment's or a doctype's opener alone once it cannot still become a comment, an end tag or a
+ *  CDATA section (`<![CDATA[`, read as one in SVG and MathML), as each ends at the first `>`. */
+function comment_carry(html: string, at: number): string {
+	const n = html.length - at;
+	if (html.startsWith('<!--', at)) return n < 9 ? html.slice(at) : `<!-- ${html.slice(-3)}`;
+	if (n < 9 && html.startsWith('<![', at)) return html.slice(at);
+	return n < 4 ? html.slice(at) : `${html.slice(at, at + 2)}?`;
 }
 
 function opens_at(html: string, from: number, to: number): number {
@@ -250,7 +388,7 @@ function opens_at(html: string, from: number, to: number): number {
 	for (let lt = html.indexOf('<', from); lt !== -1 && lt < to; lt = html.indexOf('<', lt + 1)) {
 		if (lt + 1 === to) return lt;
 		const c = html.charCodeAt(lt + 1) | 32;
-		if ((c >= 97 && c <= 122) || c === 33 || c === 47 || c === 63) return lt;
+		if ((c >= 97 && c <= 122) || c === 33 || c === 47) return lt;
 	}
 	return -1;
 }

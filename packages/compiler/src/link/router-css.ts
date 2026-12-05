@@ -7,7 +7,11 @@ import {
 	type WalkResolve
 } from '../fouc-css.ts';
 import { resolve_app_spec, type AppSpecCtx } from '../app-spec.ts';
+import { module_record } from '../parse/oxc.ts';
+import { LITERAL_SPEC_RE } from './island-imports.ts';
+import type { Edit } from '../splice.ts';
 import type { ExportIndex } from '../exports/index.ts';
+import { by_code_unit } from './location-map.ts';
 
 const PATH_SEP = /[/\\]/;
 const SVELTE_RE = /\.svelte$/;
@@ -24,19 +28,40 @@ export function router_css_key(root: string, abs: string): string {
 	return ROUTER_CSS_KEY_PREFIX + posix(path.relative(root, abs));
 }
 
+/** A router page a router module imports with `import()`: registered when that import loads it. */
+export interface LazyRouterRoot {
+	/** The module whose `import()` loads it. */
+	readonly importer: string;
+	/** The `import()`'s specifier, as written. */
+	readonly spec: string;
+	/** The `.svelte` file it loads. */
+	readonly abs: string;
+}
+
+/** A router's `.svelte` roots, by how the router reaches each. */
+export interface RouterCssRoots {
+	/** Imported with the router module itself: the registry imports each. Sorted. */
+	readonly eager: string[];
+	/** Imported with `import()` from a router module or a barrel it imports: each registers when it
+	 *  loads, so the router start never loads it. Sorted by importer, then specifier. */
+	readonly lazy: LazyRouterRoot[];
+}
+
 /**
  * The `.svelte` ROOTS of the app's router modules: BFS from every page module (`b.pageModules()`),
- * through the app's own `.ts`/`.js` re-exports (barrels — resolved as build DATA by the app spec
- * rule, imports untouched), collecting `.svelte` leaves. `module_specs` is the prescan's import-spec
- * record (module abs path → its import/export-from specifiers). Sorted for determinism across legs.
+ * through the app's own `.ts`/`.js` re-exports (barrels: resolved as build DATA by the app spec
+ * rule, imports untouched), collecting `.svelte` leaves. `module_specs` is the prescan's record of
+ * what each module imports with itself; `lazy_specs` what a script module imports with `import()`.
  */
 export function router_css_roots(
 	router_modules: ReadonlySet<string>,
 	module_specs: ReadonlyMap<string, readonly string[]>,
+	lazy_specs: ReadonlyMap<string, readonly string[]>,
 	spec_ctx: AppSpecCtx,
 	exists: (p: string) => boolean
-): string[] {
+): RouterCssRoots {
 	const roots = new Set<string>();
+	const lazy: LazyRouterRoot[] = [];
 	const visited = new Set<string>();
 
 	const resolve_spec = (spec: string, importer: string): string | null => {
@@ -58,10 +83,61 @@ export function router_css_roots(
 			if (SVELTE_RE.test(resolved)) roots.add(resolved);
 			else if (BARREL_RE.test(resolved)) visit(resolved);
 		}
+		if (!BARREL_RE.test(mod)) return;
+		for (const spec of lazy_specs.get(mod) ?? []) {
+			const resolved = resolve_spec(spec, mod);
+			if (resolved && SVELTE_RE.test(resolved)) lazy.push({ importer: mod, spec, abs: resolved });
+		}
 	};
 
 	for (const mod of router_modules) visit(mod);
-	return [...roots].sort();
+	return {
+		eager: [...roots].sort(),
+		lazy: lazy.sort((a, b) => by_code_unit(a.importer, b.importer) || by_code_unit(a.spec, b.spec))
+	};
+}
+
+/** Each `.svelte` file the router CSS covers once, eager or lazy, sorted. */
+export function router_css_files(roots: RouterCssRoots): string[] {
+	return [...new Set([...roots.eager, ...roots.lazy.map((r) => r.abs)])].sort();
+}
+
+/**
+ * The edits that make a router module's `import()` of a lazily imported page register that page's
+ * CSS when it loads (server build): `import('./Admin.svelte')` becomes
+ * `__og_lazy_rcss(import('./Admin.svelte'), "rcss:src/lib/Admin.svelte")`. Empty when `importer`
+ * imports no router page lazily.
+ */
+export function lazy_router_css_edits(
+	code: string,
+	importer: string,
+	roots: RouterCssRoots,
+	root: string
+): Edit[] {
+	const mine = roots.lazy.filter((r) => r.importer === importer);
+	if (mine.length === 0) return [];
+	const parsed = module_record(code, importer);
+	if (!parsed) return [];
+	const edits: Edit[] = [];
+	for (const dyn of parsed.module.dynamicImports) {
+		const m = LITERAL_SPEC_RE.exec(code.slice(dyn.moduleRequest.start, dyn.moduleRequest.end));
+		const spec = m ? (m[1] ?? m[2] ?? m[3]) : null;
+		const hit = spec === null ? undefined : mine.find((r) => r.spec === spec);
+		if (!hit) continue;
+		edits.push({ start: dyn.start, end: dyn.start, text: '__og_lazy_rcss(' });
+		edits.push({
+			start: dyn.end,
+			end: dyn.end,
+			text: `, ${JSON.stringify(router_css_key(root, hit.abs))})`
+		});
+	}
+	if (edits.length === 0) return [];
+	edits.push({
+		start: 0,
+		end: 0,
+		text: `import { lazy_router_css as __og_lazy_rcss } from 'ogygia/internal/register';\n`
+	});
+	return edits;
 }
 
 /**
@@ -78,7 +154,7 @@ export function router_css_roots(
  * cannot crawl router trees into other pages.
  */
 export async function router_css_module(
-	roots: readonly string[],
+	roots: RouterCssRoots,
 	opts: {
 		root: string;
 		lib_dir: string;
@@ -92,13 +168,12 @@ export async function router_css_module(
 		exports?: ExportIndex<WalkResolve>;
 	}
 ): Promise<string> {
-	if (roots.length === 0) return 'export {};\n';
-
-	const lines: string[] = [`import { register_router_css } from 'ogygia/internal/register';`];
+	const files = router_css_files(roots);
+	if (files.length === 0) return 'export {};\n';
 
 	if (opts.is_dev) {
 		const assignments: string[] = [];
-		for (const abs of roots) {
+		for (const abs of files) {
 			const entries: Array<{ key: string; css: string }> = [];
 			for (const e of await collectFoucCssReachable(abs, {
 				resolve: opts.resolve,
@@ -135,18 +210,27 @@ export async function router_css_module(
 		return `${source}\n`;
 	}
 
+	const names = [
+		...(roots.eager.length > 0 ? ['register_router_css'] : []),
+		...(roots.lazy.length > 0 ? ['register_router_css_keys'] : [])
+	];
+	const lines: string[] = [`import { ${names.join(', ')} } from 'ogygia/internal/register';`];
 	// @why `$app/paths` has no `base` on Kit 3, and Kit 2's was page-relative during SSR; Kit's build define is the configured base, root-absolute (test: test/router-css.test.ts › prod: registers each root with a handoff thunk (region_css key + Kit's configured base))
 	lines.push(`import { region_css } from 'ogygia:server/region-deps';`);
 	lines.push(
 		`const base = typeof __SVELTEKIT_PATHS_BASE__ !== 'undefined' ? __SVELTEKIT_PATHS_BASE__ : '';`
 	);
-	for (let i = 0; i < roots.length; i++) {
-		const abs = roots[i];
+	for (let i = 0; i < roots.eager.length; i++) {
+		const abs = roots.eager[i];
 		const key = router_css_key(opts.root, abs);
 		lines.push(`import __OgRcss${i} from ${JSON.stringify(abs)};`);
 		lines.push(
 			`register_router_css(__OgRcss${i}, () => region_css(${JSON.stringify(key)}).map((h) => ({ key: h, href: base + h })));`
 		);
 	}
+	if (roots.lazy.length > 0)
+		lines.push(
+			`register_router_css_keys((key) => region_css(key).map((h) => ({ key: h, href: base + h })));`
+		);
 	return `${lines.join('\n')}\n`;
 }

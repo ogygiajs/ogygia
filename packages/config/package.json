@@ -8,7 +8,8 @@
 		"./tsdown": "./src/tsdown.ts",
 		"./vitest": "./src/vitest.ts",
 		"./sim": "./src/sim.ts",
-		"./html-fuzz": "./src/html-fuzz.ts"
+		"./html-fuzz": "./src/html-fuzz.ts",
+		"./html-fuzz/browser": "./src/html-fuzz-browser.ts"
 	},
 	"scripts": {
 		"check": "tsc -p ."

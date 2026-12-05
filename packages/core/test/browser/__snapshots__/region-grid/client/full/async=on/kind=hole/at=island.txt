@@ -5,7 +5,7 @@
 ################ body · 1 distinct ################
 
 ════ body 1 · 13440 cases ════
-<!----><!----><!----><ogygia-region entry="hole-a" wake="none" remount="cache" data-og-lake="<fp1>"></ogygia-region>
+<!----><!----><!----><ogygia-region style="display:contents" entry="hole-a" wake="none" remount="cache" data-og-lake="<fp1>"></ogygia-region>
 ──── with <fp1>=a57a6f3934f191c3 · 8064:
 csr=* env=* when=* wake=* attrs=* ttl=* fallback=* props=absent|empty|snippet component=*
 ──── with <fp1>=cb07bf30d01ae950 · 2688:

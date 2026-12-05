@@ -56,6 +56,9 @@ import {
 } from './html-sink.ts';
 import { runtime_session } from './session.ts';
 import { regions_in_shadow } from './connected.ts';
+import { REACH } from './region-reach.ts';
+import { sleep_watch } from './drift-watch.ts';
+import { scrolled } from './scrolled.ts';
 import { sheets_in_use } from './region-sheets.ts';
 import { yield_task } from './schedule.ts';
 import {
@@ -150,7 +153,10 @@ export type BootLink = [
 	page_values_ready: typeof import('./wire-classes.ts').page_values_ready | null,
 	page_value_reviver: typeof import('./wire-classes.ts').page_value_reviver | null,
 	page_applied: typeof import('./wire-classes.ts').page_applied | null,
-	page_text_ready: typeof import('./wire-classes.ts').page_text_ready | null
+	page_text_ready: typeof import('./wire-classes.ts').page_text_ready | null,
+	reach: typeof import('./region-reach.ts').REACH,
+	sleep_watch: typeof import('./drift-watch.ts').sleep_watch,
+	scrolled: typeof import('./scrolled.ts').scrolled
 ];
 
 const KIT_PAGES = typeof __OGYGIA_KIT_PAGES__ !== 'undefined' ? __OGYGIA_KIT_PAGES__ : true;
@@ -243,6 +249,9 @@ export function make_boot_link(): BootLink {
 		HAS & F_WIRE_CLASSES ? wire_classes.page_values_ready : null,
 		HAS & F_WIRE_CLASSES ? wire_classes.page_value_reviver : null,
 		HAS & F_WIRE_CLASSES ? wire_classes.page_applied : null,
-		HAS & F_WIRE_CLASSES ? wire_classes.page_text_ready : null
+		HAS & F_WIRE_CLASSES ? wire_classes.page_text_ready : null,
+		REACH,
+		sleep_watch,
+		scrolled
 	];
 }

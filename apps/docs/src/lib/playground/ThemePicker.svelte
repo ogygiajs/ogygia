@@ -87,7 +87,7 @@
 			apply(v);
 		}}
 	>
-		<Select.Trigger class="pg-pick-trigger" aria-label="Playground theme">
+		<Select.Trigger class="pg-pick-trigger">
 			<span class="pg-pick-label">theme</span>
 			{value}
 			<svg

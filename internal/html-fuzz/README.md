@@ -24,6 +24,22 @@ fuzz(html_arb({ tags: ['meta', 'script'], attrs: ['name'], values: ['ogygia-rout
 Runs are seeded (314 unless `OGYGIA_FUZZ_SEED` says), so CI tries the same inputs every time and a
 failure replays. `OGYGIA_FUZZ_RUNS` sets how many inputs each property tries.
 
+## Browser-judged fuzz
+
+parse5 cannot judge the places where the engines have moved past it: the relaxed `<select>` parser,
+`<selectedcontent>`. `@ogygia/config/html-fuzz/browser` makes seeded markup around select, forms,
+adoption and foreign content (`oracle_cases()`, plus the hand-found `ORACLE_CORPUS`) and reads each
+input in the engine the test runs in (`engine_read`, through `document.write`, scripting on). The
+test that uses it, `packages/rewrite/test/browser/html-oracle.test.ts`, runs in Chromium, Firefox
+and WebKit. Where the tag walk is sure, its marks, its restored ids and the end of the rewrite's
+`<x-card>` must equal each engine's. Where the engines split, the walk must therefore say contested.
+
+```bash
+cd packages/rewrite
+npx vitest run --project browser test/browser/html-oracle.test.ts               # 300 inputs per engine
+OGYGIA_FUZZ_RUNS=20000 OGYGIA_FUZZ_SEED=7 npx vitest run --project browser test/browser/html-oracle.test.ts
+```
+
 ## Run
 
 ```bash

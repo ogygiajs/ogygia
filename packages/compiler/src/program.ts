@@ -126,6 +126,9 @@ export class Program {
 	get module_specs(): ReadonlyMap<string, readonly string[]> {
 		return this.scan.db.get(this.scan.module_specs, 'all');
 	}
+	get module_lazy_specs(): ReadonlyMap<string, readonly string[]> {
+		return this.scan.db.get(this.scan.module_lazy_specs, 'all');
+	}
 	/** App crosses a held region / transportable value through Kit's `transport` hook — a `.remote.*`
 	 *  file, or a `region`/`site`/content import (loads & remotes that carry regions or wired values).
 	 *  With `runtime_marks.wire` it decides whether `ogygia.transport` (the generated

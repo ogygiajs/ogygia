@@ -5,12 +5,13 @@
 // form. Each scales with the page: steps should grow linearly with it.
 import type { RequestEvent } from '@sveltejs/kit';
 import { bench } from '@bench/heisenbench/bench';
-import { mark, mark_with, settle } from '../src/reversible.ts';
+import { close_failure, mark, mark_with, settle } from '../src/reversible.ts';
 import { matcher, scan, scan_state } from '../src/scan.ts';
+import { hold_out, holds } from '../src/hold.ts';
 import { rewrite_pass, step_of } from '../src/pass.ts';
 import type { ElementRewrite, RewriteElement } from '../src/types.ts';
 import { fake_scoped } from '../test/fixtures/fake-scoped-render.ts';
-import { streamed, unmatched } from './page.ts';
+import { streamed, svg_heavy, unmatched } from './page.ts';
 
 const EVENT = { request: new Request('http://x/'), url: new URL('http://x/') } as RequestEvent;
 const X = matcher('x-');
@@ -60,6 +61,37 @@ bench(
 		return n;
 	},
 	{ setup: () => ({ chunks: streamed() }), scale: (_ctx, k) => ({ chunks: streamed(k) }) }
+);
+
+/** A card with a declarative shadow root around its match, and a render whose end tag an open `<p>`
+ *  blocks: what the scan and the render check read per element. */
+const SHADOW_CARD =
+	'<section><template shadowrootmode="open"><x-card><p>a</p></x-card></template><x-card>b</x-card></section>';
+const BLOCKED = '<x-card><p>a<p>b</x-card>';
+
+bench(
+	'rewrite scan and render check: cards with declarative shadow roots, and renders an open <p> keeps from closing',
+	({ html, renders }) => {
+		let n = scan(html, X, scan_state(true), false).spans.length;
+		for (const r of renders) n += close_failure(r)?.why.length ?? 0;
+		return n;
+	},
+	{
+		setup: () => ({
+			html: SHADOW_CARD.repeat(20),
+			renders: Array.from({ length: 20 }, () => BLOCKED)
+		}),
+		scale: (_ctx, k) => ({
+			html: SHADOW_CARD.repeat(20 * k),
+			renders: Array.from({ length: 20 * k }, () => BLOCKED)
+		})
+	}
+);
+
+bench(
+	'rewrite: a whole streamed response that draws its icons as inline svg, through an identity render',
+	async ({ chunks }) => respond(chunks, identity),
+	{ setup: () => ({ chunks: svg_heavy() }), scale: (_ctx, k) => ({ chunks: svg_heavy(k) }) }
 );
 
 bench(
@@ -258,12 +290,117 @@ bench(
 	}
 );
 
+const SECTION =
+	'<section class="s"><h2 class="t">Heading</h2><p>Text with <a href="/a">a link</a> and <x-tag>a tag</x-tag>.</p></section>';
+
+const ordinary = (k: number, islands: boolean) => {
+	const body = islands
+		? Array.from(
+				{ length: 400 * k },
+				(_, i) =>
+					`<ogygia-region entry="./c.js" data-og-fp="f${i}">${SECTION.repeat(5)}</ogygia-region>`
+			).join('')
+		: `${'<div class="d">a plain line of text</div>'.repeat(2000 * k)}<x-tag>a</x-tag>`;
+	const m = mark(
+		`<!doctype html><html><head><title>t</title></head><body>${body}</body></html>`,
+		'document',
+		false
+	)!;
+	return { html: m.html, record: m.record };
+};
+
+bench(
+	'rewrite settle: an ordinary page whose islands hold sections, no host planned (every mark taken out)',
+	({ html, record }) => settle(html, record).html.length,
+	{ setup: () => ordinary(1, true), scale: (_ctx, k) => ordinary(k, true) }
+);
+
+bench(
+	'rewrite settle: an ordinary page of plain divs, nothing marked',
+	({ html, record }) => settle(html, record).html.length,
+	{ setup: () => ordinary(1, false), scale: (_ctx, k) => ordinary(k, false) }
+);
+
+const spelled = (k: number) => {
+	const m = mark(
+		`<x-card>a < b ${'og-shadow OG-SHADOW '.repeat(800 * k)}</x-card>`,
+		'region',
+		false
+	)!;
+	return { html: m.html, record: m.record };
+};
+
+bench(
+	'rewrite settle: an element whose text spells og-shadow over and over (steps grow with the text, never with its square)',
+	({ html, record }) => settle(html, record).html.length,
+	{ setup: () => spelled(1), scale: (_ctx, k) => spelled(k) }
+);
+
+const UNMATCHED = 40;
+const svg_left_open = (n: number) =>
+	`<x-card><svg>${'<g>'.repeat(n)}${'</x>'.repeat(n)}</svg></x-card>`;
+const spans_left_open = (n: number) => `<x-card>${'<span>'.repeat(n)}${'</q>'.repeat(n)}</x-card>`;
+
+bench(
+	'rewrite scan, adversarial: an svg of nested groups, then as many end tags that close nothing (linear)',
+	({ html }) => scan(html, X, scan_state(true), false, true).spans.length,
+	{
+		setup: () => ({ html: svg_left_open(UNMATCHED) }),
+		scale: (_ctx, k) => ({ html: svg_left_open(UNMATCHED * k) })
+	}
+);
+
+bench(
+	'rewrite hold, adversarial: nested spans, then as many end tags that close nothing (linear)',
+	({ html }) => (hold_out(html, holds('x-panel'), null) === null ? 0 : 1),
+	{
+		setup: () => ({ html: spans_left_open(UNMATCHED) }),
+		scale: (_ctx, k) => ({ html: spans_left_open(UNMATCHED * k) })
+	}
+);
+
+const comment_left_open = (n: number) => [
+	'<x-card><p><!--',
+	...Array.from({ length: n }, () => 'a comment chunk -'),
+	'--></p></x-card>'
+];
+
+bench(
+	'rewrite scan, adversarial: a comment left open across as many chunks (linear)',
+	({ chunks }) => {
+		const state = scan_state(true);
+		let n = 0;
+		for (const chunk of chunks) n += scan(chunk, X, state, false).spans.length;
+		return n;
+	},
+	{
+		setup: () => ({ chunks: comment_left_open(UNMATCHED) }),
+		scale: (_ctx, k) => ({ chunks: comment_left_open(UNMATCHED * k) })
+	}
+);
+
 function scoped_sheets(els: readonly RewriteElement[]) {
 	return scoped(els).map((html) => ({
 		html,
 		sheets: [{ key: 'x-card.shadow', css: 'b{color:red}', scope: 'shadow' as const }]
 	}));
 }
+
+const MOVED_CARD = '<x-card><table>t<tr><td>c</td></tr></table><x-y>y</x-y></x-card>';
+
+bench(
+	'rewrite mark: a card with text in its table, which the browser moves before the table',
+	({ els }) => {
+		let n = 0;
+		for (let i = 0; i < els.length; i++)
+			n += mark_with(els[i], { doc: false, csr: false, all: false, owned: true })?.html.length ?? 0;
+		return n;
+	},
+	{
+		setup: () => ({ els: Array.from({ length: 30 }, () => MOVED_CARD) }),
+		scale: (_ctx, k) => ({ els: Array.from({ length: 30 * k }, () => MOVED_CARD) })
+	}
+);
 
 function last_only(): string[] {
 	const chunks = streamed();

@@ -170,7 +170,13 @@ describe('a transform', () => {
 		const f: Record<string, string> = files({ [reader]: src });
 		const with_plugin = (dev: boolean) => {
 			const reads = page_reads((file) => f[file] ?? null);
-			const s = session(memory_fs(f), { dev, page_reads: reads });
+			const s = session(memory_fs(f), {
+				dev,
+				page_reads: {
+					...reads,
+					server_keys: (id) => (reads.server_keys ? reads.server_keys(id) : 'unknown')
+				}
+			});
 			s.compiler.prescan();
 			return { s, reads };
 		};

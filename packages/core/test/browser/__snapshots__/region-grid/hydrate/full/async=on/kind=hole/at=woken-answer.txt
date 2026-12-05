@@ -21,7 +21,7 @@ csr=* page=ok env=* when=* wake=* attrs=* ttl=* fallback=* props=* component=*
 ################ body_hydrated · 2 distinct ################
 
 ════ body_hydrated 1 · 6720 cases ════
-<!--[--><!--[--><!--[1--><!--[0--><ogygia-region entry="hole-a" wake="none" remount="cache" data-og-lake="<fp1>"><b data-tiny="">tiny</b><!----></ogygia-region><!--]--><!--]--><!--]--><!--]-->
+<!--[--><!--[--><!--[1--><!--[0--><ogygia-region style="display:contents" entry="hole-a" wake="none" remount="cache" data-og-lake="<fp1>"><b data-tiny="">tiny</b><!----></ogygia-region><!--]--><!--]--><!--]--><!--]-->
 ──── with <fp1>=a57a6f3934f191c3 · 4032:
 csr=* page=ok env=* when=* wake=* attrs=* ttl=* fallback=* props=absent|empty|snippet component=tiny
 ──── with <fp1>=cb07bf30d01ae950 · 1344:
@@ -30,7 +30,7 @@ csr=* page=ok env=* when=* wake=* attrs=* ttl=* fallback=* props=json component=
 csr=* page=ok env=* when=* wake=* attrs=* ttl=* fallback=* props=devalue component=tiny
 
 ════ body_hydrated 2 · 6720 cases ════
-<!--[--><!--[--><!--[1--><!--[0--><ogygia-region entry="hole-a" wake="none" remount="cache" data-og-lake="<fp1>"></ogygia-region><!--]--><!--]--><!--]--><!--]-->
+<!--[--><!--[--><!--[1--><!--[0--><ogygia-region style="display:contents" entry="hole-a" wake="none" remount="cache" data-og-lake="<fp1>"></ogygia-region><!--]--><!--]--><!--]--><!--]-->
 ──── with <fp1>=a57a6f3934f191c3 · 4032:
 csr=* page=ok env=* when=* wake=* attrs=* ttl=* fallback=* props=absent|empty|snippet component=none
 ──── with <fp1>=cb07bf30d01ae950 · 1344:
@@ -41,7 +41,7 @@ csr=* page=ok env=* when=* wake=* attrs=* ttl=* fallback=* props=devalue compone
 ################ body_after · 2 distinct ################
 
 ════ body_after 1 · 6720 cases ════
-<!--[--><!--[--><!--[1--><!--[0--><ogygia-region entry="hole-a" wake="none" remount="cache" data-og-lake="<fp1>"><b data-tiny="">tiny</b><!----></ogygia-region><!--]--><!--]--><!--]--><!--]-->
+<!--[--><!--[--><!--[1--><!--[0--><ogygia-region style="display:contents" entry="hole-a" wake="none" remount="cache" data-og-lake="<fp1>"><b data-tiny="">tiny</b><!----></ogygia-region><!--]--><!--]--><!--]--><!--]-->
 ──── with <fp1>=a57a6f3934f191c3 · 4032:
 csr=* page=ok env=* when=* wake=* attrs=* ttl=* fallback=* props=absent|empty|snippet component=tiny
 ──── with <fp1>=cb07bf30d01ae950 · 1344:
@@ -50,7 +50,7 @@ csr=* page=ok env=* when=* wake=* attrs=* ttl=* fallback=* props=json component=
 csr=* page=ok env=* when=* wake=* attrs=* ttl=* fallback=* props=devalue component=tiny
 
 ════ body_after 2 · 6720 cases ════
-<!--[--><!--[--><!--[1--><!--[0--><ogygia-region entry="hole-a" wake="none" remount="cache" data-og-lake="<fp1>"></ogygia-region><!--]--><!--]--><!--]--><!--]-->
+<!--[--><!--[--><!--[1--><!--[0--><ogygia-region style="display:contents" entry="hole-a" wake="none" remount="cache" data-og-lake="<fp1>"></ogygia-region><!--]--><!--]--><!--]--><!--]-->
 ──── with <fp1>=a57a6f3934f191c3 · 4032:
 csr=* page=ok env=* when=* wake=* attrs=* ttl=* fallback=* props=absent|empty|snippet component=none
 ──── with <fp1>=cb07bf30d01ae950 · 1344:

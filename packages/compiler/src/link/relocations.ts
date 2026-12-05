@@ -2,6 +2,7 @@ import path from 'node:path';
 import {
 	LATE_SERVER_REGIONS_TOKEN,
 	PAGE_DATA_READS_TOKEN,
+	PAGE_NODES_TOKEN,
 	RUNTIME_URL_TOKEN,
 	SERVER_MAP_TOKENS,
 	server_manifest_maps,
@@ -13,6 +14,8 @@ import { ISLAND_DEPS_INLINE_TOKEN } from './island-deps.ts';
 import { by_key } from './location-map.ts';
 import { page_read_answers, type PageReadAnswers, type PageReadCx } from './page-read-answers.ts';
 import type { Program } from '../program.ts';
+import type { RouteServerNodes } from '../kit.ts';
+import { load_keys } from './load-keys.ts';
 
 const LINE_SEPARATOR = String.fromCharCode(0x2028);
 const PARAGRAPH_SEPARATOR = String.fromCharCode(0x2029);
@@ -63,6 +66,8 @@ export interface RelocateCx extends PageReadCx {
 	note_page_reads(answers: PageReadAnswers): void;
 	/** The URL of the runtime the server leg's pages load, named from everything it compiled. */
 	runtime_url(): string;
+	/** Every page route's server nodes, in Kit's order (kit.ts `route_server_nodes`). */
+	route_nodes(): readonly RouteServerNodes[];
 }
 
 export interface Relocation<Cx = RelocateCx> {
@@ -91,8 +96,51 @@ const PAGE_DATA_READS: Relocation = {
 		const answers = page_read_answers(cx);
 		if (!answers) return () => 'null';
 		cx.note_page_reads(answers);
-		const out: Record<string, boolean> = {};
-		for (const [iid, cause] of answers) out[iid] = cause !== null;
+		const out: Record<string, boolean | string[]> = {};
+		for (const [iid, cause] of answers) {
+			if (cause === null) out[iid] = false;
+			else out[iid] = cause.keys === null || [...cause.keys].sort();
+		}
+		const json = JSON.stringify(out);
+		return (quote) => in_literal(json, quote);
+	}
+};
+
+const PAGE_NODES: Relocation = {
+	name: 'page nodes',
+	token: PAGE_NODES_TOKEN,
+	server_only: true,
+	value(cx) {
+		if (!cx.page_reads || !cx.kit) return () => 'null';
+		const copies = new Map<string, string[]>();
+		const imported = new Set<string>();
+		for (const id of cx.module_ids()) {
+			const info = cx.graph(id);
+			for (const next of info?.importedIds ?? []) imported.add(next);
+			for (const next of info?.dynamicallyImportedIds ?? []) imported.add(next);
+			if (id.startsWith('\0')) continue;
+			const path = id.split('?')[0].split('\\').join('/');
+			const had = copies.get(path);
+			if (had) had.push(id);
+			else copies.set(path, [id]);
+		}
+		const keys_of = (file: string): true | string[] => {
+			const path = file.split('\\').join('/');
+			const ids = copies.get(path) ?? [];
+			const codes = new Set(ids.map((id) => cx.graph(id)?.code));
+			const id = ids.find((at) => !at.includes('?'));
+			// @why Kit builds each route's server module as an entry of its own, which no module imports; an importer can patch the `load` Kit calls (test: test/page-reads-build.test.ts › a load module another module imports (which can patch the load Kit calls) answers that its keys are not known)
+			const code =
+				codes.size === 1 && id !== undefined && !imported.has(id) ? cx.graph(id)?.code : null;
+			const keys = !code ? null : load_keys(code, id!);
+			return keys === null ? true : [...keys].sort();
+		};
+		const out: Record<string, { nodes: (true | string[] | null)[]; universal: boolean }> = {};
+		for (const route of cx.route_nodes())
+			out[route.id] = {
+				nodes: route.nodes.map((file) => (file === null ? null : keys_of(file))),
+				universal: route.universal
+			};
 		const json = JSON.stringify(out);
 		return (quote) => in_literal(json, quote);
 	}
@@ -173,6 +221,7 @@ export const FILE: Relocation = {
  */
 export const RELOCATIONS: readonly Relocation[] = [
 	PAGE_DATA_READS,
+	PAGE_NODES,
 	server_map('region_url'),
 	server_map('region_name'),
 	server_map('region_render'),

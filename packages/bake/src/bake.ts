@@ -24,7 +24,7 @@ import {
 	dedent,
 	og_js_regions,
 	og_member,
-	parse_module,
+	parse_region,
 	type AstNode
 } from '@ogygia/compiler';
 import { id64 } from '@ogygia/core/contract';
@@ -88,7 +88,7 @@ function scan(
 	const calls: BakeCall[] = [];
 	let any = false;
 	for (const region of regions) {
-		const { program, ok } = parse_module(region.code, id);
+		const { program, ok } = parse_region(region, id);
 		if (!ok || !program) continue;
 		any = true;
 		const off = region.offset;
@@ -305,7 +305,7 @@ async function evaluate(entry_code: string, id: string, opts: BakeOptions): Prom
 	// into it: bake loads the app's own Vite at the moment it runs.
 	const vite_spec = 'vite';
 	const { build } = (await import(/* @vite-ignore */ vite_spec)) as typeof import('vite');
-	const ENTRY = '\0ogygia-bake-entry.js';
+	const ENTRY = '\0ogygia-bake-entry.ts';
 	const module_dir = path.dirname(id.split('?')[0]!);
 	const result = await build({
 		configFile: false,
@@ -411,7 +411,9 @@ export async function rewrite_bake(
 		try {
 			literal = uneval(results[i]);
 		} catch (e) {
-			const msg = e instanceof Error ? e.message : String(e);
+			const at = (e as { path?: unknown }).path;
+			const where = typeof at === 'string' && at !== '' ? `, at \`${at}\` of the result` : '';
+			const msg = `${e instanceof Error ? e.message : String(e)}${where}`;
 			throw new OgygiaError('macro_bake_not_serializable', {
 				file: id,
 				line: line_of(src, c.start),

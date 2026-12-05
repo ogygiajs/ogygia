@@ -18,7 +18,8 @@ export class B64Url {
 		return btoa(bin).replaceAll('=', '').replaceAll('+', '-').replaceAll('/', '_');
 	}
 
-	/** @param b64 base64url string (decoded only after its MAC verified) */
+	/** @param b64 base64url string (parsed only after its MAC verified; before, only searched for a
+	 *  ref, which can only widen a page lookup: islands-endpoint.ts `payload_holds_code`) */
 	static decode(b64: string): string {
 		if (NodeBuffer) return NodeBuffer.from(b64, 'base64url').toString('utf8');
 		const norm = b64.replaceAll('-', '+').replaceAll('_', '/');

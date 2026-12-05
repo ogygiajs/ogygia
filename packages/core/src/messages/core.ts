@@ -725,6 +725,36 @@ export const WARNINGS = {
 			a few times; the fallback stands until one succeeds. The error follows the message.
 		`
 	},
+	island_not_put_back: {
+		text: (a: { entry: string; why: 'no-copy' | 'broke' | 'unpaired'; lost?: string }): string =>
+			({
+				broke: prose`
+					${a.entry} failed to hydrate, and putting its server HTML back threw (the error
+					follows): the region is left as the failed hydrate left it
+				`,
+				unpaired: prose`
+					${a.entry} failed to hydrate, and its server HTML is back, but a script added, moved,
+					removed or rewrote elements, so these could not be matched to the server copy for sure
+					and what they held is lost: ${a.lost ?? ''}
+				`,
+				'no-copy': prose`
+					${a.entry} failed to hydrate, and ogygia kept no copy of its server HTML to put back
+					(for example, the region is over 512 KB): the region is left as the failed hydrate left it
+				`
+			})[a.why],
+		details: (): string => prose`
+			When an island's hydrate fails, ogygia puts back the HTML the server sent, from a copy it
+			keeps when the region connects, and moves back every part the hydrate never owned (kept
+			widgets, lakes, nested regions, raw HTML ranges) and what the visitor typed. It keeps no
+			copy of a region over 512 KB, to bound memory, nor of one that was empty when it
+			connected. Each element is matched to the copy by its tag, id, name, type and value
+			attribute. An element a script added or moved, or a look-alike in a group a script added
+			to or removed from, keeps nothing, so no value lands in a field it did not come from;
+			what such an element held is named here. If the put-back itself throws, its error follows this
+			message. The error that failed the hydrate is reported beside it: fix that error, or split
+			a big region so each part stays under the cap.
+		`
+	},
 	island_healed: {
 		text: (a: { entry: string; drift?: string | null }): string => prose`
 			island "${a.entry}" was edited while it slept (its light DOM no longer matched the server

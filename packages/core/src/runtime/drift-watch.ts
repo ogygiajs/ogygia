@@ -3,10 +3,23 @@ import { walk_enters } from './ownership.ts';
 
 const REGION = 'ogygia-region';
 const supported = typeof MutationObserver !== 'undefined';
-const WATCHED: MutationObserverInit = { childList: true, characterData: true, subtree: true };
+const WATCHED: MutationObserverInit = {
+	childList: true,
+	characterData: true,
+	subtree: true,
+	attributeFilter: ['id', 'name', 'type', 'value'],
+	attributeOldValue: true
+};
 
-class SleepWatch {
-	readonly changed = new WeakSet<Element>();
+const as_key = (name: string, v: string | null): string | null =>
+	name === 'type' && (!v || v.toLowerCase() === 'password') ? 'text' : v;
+
+/** The one watch over the sleeping regions; the put-back of a failed hydrate reads what it saw. */
+export class SleepWatch {
+	readonly changed: WeakSet<Element> = new WeakSet();
+	readonly added: WeakSet<Element> = new WeakSet();
+	readonly renamed: WeakSet<Element> = new WeakSet();
+	saw_added: boolean = false;
 	readonly #asleep = new Map<Element, number>();
 	#woken = 0;
 	#observer: MutationObserver | null = null;
@@ -37,6 +50,16 @@ class SleepWatch {
 				if (!held && this.#asleep.has(n as Element)) held = true;
 			}
 			if (top === null || !held) continue;
+			if (r.type === 'attributes') {
+				const el = r.target as Element;
+				const name = r.attributeName!;
+				if ('form' in el && as_key(name, r.oldValue) !== as_key(name, el.getAttribute(name))) {
+					this.renamed.add(el);
+					this.saw_added = true;
+				}
+				continue;
+			}
+			for (const n of r.addedNodes) if (n.nodeType === 1) this.#add(n as Element);
 			for (let n: Node | null = r.target; n; n = n.parentNode) {
 				if (n.nodeType !== 1) continue;
 				const el = n as Element;
@@ -44,6 +67,15 @@ class SleepWatch {
 				if (el === top || !walk_enters(el)) break;
 			}
 		}
+	}
+
+	#add(el: Element): void {
+		this.added.add(el);
+		this.saw_added = true;
+	}
+
+	watching(region: Element): boolean {
+		return this.#asleep.has(region);
 	}
 
 	#woke(region: Element): void {
@@ -59,6 +91,9 @@ class SleepWatch {
 }
 
 const watcher = new SleepWatch();
+
+/** The page's sleep watch, or null in a browser without MutationObserver. */
+export const sleep_watch: SleepWatch | null = supported ? watcher : null;
 
 /**
  * `region` kept its server copy: watch it while `sleep` is open (until it wakes, or leaves the page).

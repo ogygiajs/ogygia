@@ -230,10 +230,15 @@ try {
 		}
 	})();
 	// the page's islands in order: Probe, ProbeTwin, Steady (identities as the handoff keys them)
-	const island_ids = [...html1.matchAll(/<ogygia-region entry="([^"]+)"/g)].map((m) =>
+	const island_ids = [...html1.matchAll(/<ogygia-region\b[^>]*?\sentry="([^"]+)"/g)].map((m) =>
 		m[1].replace(/^\.\//, '/')
 	);
 	const [probe_id, twin_id, steady_id] = island_ids;
+	check(
+		'the page names its three islands, whatever order the server writes their attributes in',
+		island_ids.length === 3,
+		`${island_ids.length} found`
+	);
 	const runtime_id = ids.find((k) => k.includes('og-runtime'));
 	check(
 		'the islands on the changed module moved (Probe, ProbeTwin)',

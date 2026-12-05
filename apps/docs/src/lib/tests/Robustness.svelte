@@ -28,7 +28,8 @@
 {#if view.comments}
 	<details class="robust-more">
 		<summary>Comments still to turn into tests, by package</summary>
-		<div class="table-wrap">
+		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+		<div class="table-wrap" role="region" aria-label="Comments left, by package" tabindex="0">
 			<table>
 				<caption>
 					Counted by <a href={view.commentsHref}><code>internal/checks/comments.ts</code></a> in each
@@ -56,7 +57,8 @@
 {/if}
 
 <h3 class="robust-title" id="suite-engines">Where each suite runs</h3>
-<div class="table-wrap">
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+<div class="table-wrap" role="region" aria-labelledby="suite-engines" tabindex="0">
 	<table>
 		<caption>
 			The engines CI runs each suite in, read from <a href={view.browsersHref}

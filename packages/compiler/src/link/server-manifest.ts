@@ -74,6 +74,7 @@ export function server_manifest_module(
 			export const region_render = {};
 			export const render_region = {};
 			export const region_reads_page_data = null;
+			export const route_page_nodes = null;
 		`;
 	}
 	const maps = is_dev ? server_manifest_maps(program, (_iid, vp) => devUrlFor(vp)) : null;
@@ -95,6 +96,14 @@ export function server_manifest_module(
 		// render-page.ts). Known only once every module is transformed: a build patches the
 		// placeholder in renderChunk (link/relocations.ts); dev leaves \`null\` (unknown → look up).
 		export const region_reads_page_data = ${is_dev ? 'null' : PAGE_DATA_READS_PLACEHOLDER};
+
+		// route id → \`nodes\`: each node of its data request (Kit's order): the \`page.data\` keys
+		// its server load can return, true when they are not known, null when it has no server
+		// module; \`universal\`: a universal load of the route can change its \`page.data\`. A page
+		// lookup runs only the nodes a hole's keys need, and a page view keeps its facts for its holes
+		// only when no universal load can change them (server/render-page.ts). Patched like the one
+		// above; dev leaves \`null\` (every lookup runs every load, no page view keeps its facts).
+		export const route_page_nodes = ${is_dev ? 'null' : PAGE_NODES_PLACEHOLDER};
 	`;
 }
 
@@ -127,3 +136,8 @@ export function server_regions_module(ssr: boolean, program: Program, late: bool
  *  was (every hole then looked its page up). Unpatched it parses to nothing → `null`. */
 export const PAGE_DATA_READS_TOKEN = '__OGYGIA_PAGE_DATA_READS__';
 export const PAGE_DATA_READS_PLACEHOLDER: `(() => { try { return JSON.parse("${typeof PAGE_DATA_READS_TOKEN}"); } catch { return null; } })()` = `(() => { try { return JSON.parse("${PAGE_DATA_READS_TOKEN}"); } catch { return null; } })()`;
+
+/** The token the build replaces with each page route's server nodes (link/relocations.ts), like
+ *  {@link PAGE_DATA_READS_TOKEN}. Unpatched it parses to nothing → `null`. */
+export const PAGE_NODES_TOKEN = '__OGYGIA_PAGE_NODES__';
+export const PAGE_NODES_PLACEHOLDER: `(() => { try { return JSON.parse("${typeof PAGE_NODES_TOKEN}"); } catch { return null; } })()` = `(() => { try { return JSON.parse("${PAGE_NODES_TOKEN}"); } catch { return null; } })()`;

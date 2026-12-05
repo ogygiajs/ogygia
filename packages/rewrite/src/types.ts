@@ -71,14 +71,17 @@ export type RewriteResult = string | { html: string; sheets?: readonly RewriteSh
 export interface ElementRewrite {
 	/** Which elements go to `render`: every custom element whose name starts with this prefix,
 	 *  exactly these names, or the names this test accepts. Only the outermost match is sent; a match
-	 *  inside it goes with it. */
+	 *  inside it goes with it. A test that throws fails only the element it was asked about
+	 *  (`rewrite_element_failed`). */
 	match: MatchSpec;
 	/** Elements inside a matched element that `render` never sees: the same forms as `match`, on any
 	 *  tag name, or a test that also gets `el.restored` (the element is one ogygia restores, it
 	 *  carries `og-h`). Each outermost one is swapped for `<og-held og-i="N"></og-held>` (N from 0 in each
 	 *  element) before `render`, and put back wherever the render left its mark, with the attributes
 	 *  the render wrote on the mark (the render's value wins; `class` tokens are joined). A mark the
-	 *  render dropped, repeated or made up fails the element (`rewrite_held_lost`). */
+	 *  render dropped, repeated or made up fails the element (`rewrite_held_lost`); a held element
+	 *  with no end tag of its own fails it too (`rewrite_held_unclosed`), and so does a test that
+	 *  throws (`rewrite_element_failed`). */
 	hold?:
 		| string
 		| readonly string[]
@@ -87,7 +90,7 @@ export interface ElementRewrite {
 	 *  one `<og-held og-i="N"></og-held>` as its only child (numbered with `hold`'s marks) and an
 	 *  `og-hc` mark of ogygia's to carry along; after `render` its children go back inside it, in
 	 *  place of the mark, or at its start when the render moved the mark away (the moved mark goes).
-	 *  A dropped element or mark fails the element (`rewrite_held_lost`). */
+	 *  A dropped element or mark fails the element (`rewrite_held_lost`), as `hold`'s do. */
 	holdContent?:
 		| string
 		| readonly string[]
@@ -114,7 +117,8 @@ export interface RewriteCheck {
 	html: string;
 	/** What went into `<head>` (a document), or what an answer carries for the head. */
 	head: readonly string[];
-	/** How many hosts ogygia restores. */
+	/** How many hosts ogygia restores: those whose render wrote an `og-shadow`. A render that hands
+	 *  the markup back unchanged leaves nothing to restore, so this is 0. */
 	restored: number;
 	/** Each element whose render failed, with the reason; each one went out as ogygia rendered it. */
 	failed: readonly { name: string; error: string }[];

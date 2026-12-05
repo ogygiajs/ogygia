@@ -24,7 +24,7 @@ type Module = { code: string; imports?: string[] };
 async function answer(
 	regions: Record<string, string>,
 	modules: Record<string, Module>
-): Promise<Record<string, boolean> | null> {
+): Promise<Record<string, boolean | string[]> | null> {
 	const reads = page_reads((f) => modules[f]?.code ?? null);
 	for (const [id, m] of Object.entries(modules)) reads.module(id, m.code);
 	await reads.settle(async (specifier) => {
@@ -86,8 +86,78 @@ async function answer(
 		}
 	);
 	const literal = /JSON\.parse\(("(?:[^"\\]|\\.)*")\)/.exec(out!.code);
-	return literal ? (JSON.parse(JSON.parse(literal[1]) as string) as Record<string, boolean>) : null;
+	return literal
+		? (JSON.parse(JSON.parse(literal[1]) as string) as Record<string, boolean | string[]>)
+		: null;
 }
+
+describe("the build's page.data keys, from datashake's reads", () => {
+	it('a region answers the keys its server render and its client read, from every module of its tree', async () => {
+		expect(
+			await answer(
+				{ aaaaaaaaaaaa: '/app/src/lib/Header.svelte' },
+				{
+					'/app/src/lib/Header.svelte': {
+						code: dedent`
+							<script>
+								import { page } from '$app/state';
+								import { who } from '$lib/who';
+							</script>
+							<p>{page.data.locale}{who()}</p>
+						`,
+						imports: [KIT_STATE, '/app/src/lib/who.ts']
+					},
+					'/app/src/lib/who.ts': {
+						code: dedent`
+							import { page } from '$app/state';
+							export const who = () => (typeof window === 'undefined' ? page.data.user : '');
+						`,
+						imports: [KIT_STATE]
+					}
+				}
+			)
+		).toEqual({ aaaaaaaaaaaa: ['locale', 'user'] });
+	});
+
+	it('a region whose server render reads only page.params answers no keys: its lookup runs no load', async () => {
+		expect(
+			await answer(
+				{ aaaaaaaaaaaa: '/app/src/lib/Slug.svelte' },
+				{
+					'/app/src/lib/Slug.svelte': {
+						code: dedent`
+							<script>
+								import { page } from '$app/state';
+							</script>
+							<p>{page.params.slug}</p>
+						`,
+						imports: [KIT_STATE]
+					}
+				}
+			)
+		).toEqual({ aaaaaaaaaaaa: [] });
+	});
+
+	it('a region reading page.data by a key it cannot pin answers that its keys are not known', async () => {
+		expect(
+			await answer(
+				{ aaaaaaaaaaaa: '/app/src/lib/Any.svelte' },
+				{
+					'/app/src/lib/Any.svelte': {
+						code: dedent`
+							<script>
+								import { page } from '$app/state';
+								let { k } = $props();
+							</script>
+							<p>{page.data[k]}</p>
+						`,
+						imports: [KIT_STATE]
+					}
+				}
+			)
+		).toEqual({ aaaaaaaaaaaa: true });
+	});
+});
 
 describe("the build's answer, from datashake's reads", () => {
 	it("a region whose read keys are pinned but that also takes the page from another module of Kit's page state reads its page", async () => {
@@ -161,6 +231,6 @@ describe("the build's answer, from datashake's reads", () => {
 					}
 				}
 			)
-		).toEqual({ aaaaaaaaaaaa: true, bbbbbbbbbbbb: true });
+		).toEqual({ aaaaaaaaaaaa: ['locale'], bbbbbbbbbbbb: true });
 	});
 });

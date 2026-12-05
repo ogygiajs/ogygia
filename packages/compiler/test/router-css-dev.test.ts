@@ -82,12 +82,15 @@ async function start(
 		async load(id) {
 			if (id !== `\0${V}`) return;
 			if (left-- > 0) throw new Error('the registry failed to emit');
-			return router_css_module([path.join(root, 'src/Shell.svelte')], {
-				root,
-				lib_dir: path.join(root, 'src/lib'),
-				is_dev: true,
-				read_file: (p) => (existsSync(p) ? readFileSync(p, 'utf8') : null)
-			});
+			return router_css_module(
+				{ eager: [path.join(root, 'src/Shell.svelte')], lazy: [] },
+				{
+					root,
+					lib_dir: path.join(root, 'src/lib'),
+					is_dev: true,
+					read_file: (p) => (existsSync(p) ? readFileSync(p, 'utf8') : null)
+				}
+			);
 		},
 		// what the ogygia plugin does on a style-bearing edit (vite/index.ts handleHotUpdate)
 		handleHotUpdate({ file, server }) {
