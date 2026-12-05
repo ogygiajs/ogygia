@@ -342,6 +342,25 @@ export function region_snippet(input: Snippet | RawRegionSnippet): RegionSnippet
 	return snip;
 }
 
+/** Whether a function frozen as a snippet used the server renderer it was handed: every compiled
+ *  snippet and `createRawSnippet` writes its markup there, a callback never does. */
+class RendererWatch {
+	used = false;
+	calling(fn: (renderer: object, ...args: unknown[]) => unknown): Snippet {
+		return ((renderer: object, ...args: unknown[]) =>
+			fn(
+				new Proxy(renderer, {
+					get: (target, key) => {
+						this.used = true;
+						const value: unknown = Reflect.get(target, key);
+						return typeof value === 'function' ? value.bind(target) : value;
+					}
+				}),
+				...args
+			)) as unknown as Snippet;
+	}
+}
+
 /**
  * Prepare an island's props for crossing: freeze each BARE snippet prop to a single-rooted static
  * region snippet, so the SAME value renders the island body AND serializes — the body HTML and the
@@ -375,7 +394,21 @@ export function prepare_region_props(
 					where: island ? `island ${island}: prop \`${k}\`` : `prop \`${k}\``,
 					reason: 'it takes no arguments, so it is a plain function: a snippet takes its renderer'
 				});
-			(out ??= { ...props })[k] = capture_static(v as Snippet, k);
+			if (BROWSER) {
+				(out ??= { ...props })[k] = capture_static(v as Snippet, k);
+				continue;
+			}
+			const watch = new RendererWatch();
+			(out ??= { ...props })[k] = capture_static(
+				watch.calling(v as (renderer: object) => unknown),
+				k
+			);
+			if (!watch.used && v.name !== SVELTE_INVALID_DEFAULT_SNIPPET)
+				throw new OgygiaError('function_prop_cannot_cross', {
+					where: island ? `island ${island}: prop \`${k}\`` : `prop \`${k}\``,
+					reason:
+						'it never wrote to the renderer it was handed, so it is a plain function: a snippet writes its markup there'
+				});
 		}
 	}
 	return out ?? props;
