@@ -450,18 +450,107 @@ test('an island whose hydrate failed with a file the visitor picked is put back,
 const STATE_THEN_READ = from_b64(inject('state_then_read_render_b64'));
 
 /** A region of StateThenRead whose hydrate reads a class that never downloaded. */
-function state_then_read(): { region: HTMLElement; fail: () => void } {
+function state_then_read(
+	sent = STATE_THEN_READ,
+	touched = true
+): { region: HTMLElement; fail: () => void } {
 	const region = document.createElement('ogygia-region');
-	region.innerHTML = STATE_THEN_READ;
+	region.innerHTML = sent;
 	document.body.append(region);
 	const { value, error } = given_up_value();
 	const mod = with_props(StateThenRead, { read: () => String(value.count) });
 	const fail = () =>
-		expect(() => hydrate_island(region, '/state-then-read', mod, STATE_THEN_READ, true)).toThrow(
-			error
-		);
+		expect(() => hydrate_island(region, '/state-then-read', mod, sent, touched)).toThrow(error);
 	return { region, fail };
 }
+
+/** StateThenRead sent with a stray marker before its read, so the strict walk meets a mismatch and
+ *  Svelte's recovery empties the region and renders it again before the read fails. */
+const STATE_DRIFTED = STATE_THEN_READ.replace('<p>', '<!----><p>');
+
+test('an island whose recovery failed while the visitor typed in it keeps the focus and the caret (#2437 review 7)', () => {
+	expect(STATE_DRIFTED).not.toBe(STATE_THEN_READ);
+	const { region, fail } = state_then_read(STATE_DRIFTED, false);
+	const field = region.querySelector('input')!;
+	field.focus();
+	field.value = 'typed';
+	field.setSelectionRange(1, 2);
+	fail();
+	const after = region.querySelector('input')!;
+	expect(document.activeElement, 'the field still has the focus').toBe(after);
+	expect([after.value, after.selectionStart, after.selectionEnd]).toEqual(['typed', 1, 2]);
+	region.remove();
+});
+
+test('an island whose recovery failed keeps a focused textarea and its selection (#2437 review 7)', () => {
+	const { region, fail } = state_then_read(STATE_DRIFTED, false);
+	const text = region.querySelector('textarea')!;
+	text.focus();
+	text.setSelectionRange(3, 7, 'forward');
+	fail();
+	const after = region.querySelector('textarea')!;
+	expect(document.activeElement).toBe(after);
+	expect([after.selectionStart, after.selectionEnd, after.selectionDirection]).toEqual([
+		3,
+		7,
+		'forward'
+	]);
+	region.remove();
+});
+
+test('an island whose strict hydrate failed after tearing down a block keeps the focus on that block’s element (#2437 review 7)', () => {
+	const region = document.createElement('ogygia-region');
+	region.innerHTML = BLOCK_THEN_READ;
+	document.body.append(region);
+	region.querySelector('li')!.focus();
+	expect(document.activeElement?.localName).toBe('li');
+	const { value, error } = given_up_value();
+	const mod = with_props(BlockThenRead, { read: () => String(value.count) });
+	expect(() => hydrate_island(region, '/block-then-read', mod, BLOCK_THEN_READ, true)).toThrow(
+		error
+	);
+	expect(document.activeElement, 'the first item of the put-back list').toBe(
+		region.querySelector('li')
+	);
+	region.remove();
+});
+
+test('an island whose put-back throws after the server HTML is back keeps its kept widget and its hole, and fails with its own error (#2437 review 7)', () => {
+	const region = document.createElement('ogygia-region');
+	region.innerHTML = KEPT_THEN_READ;
+	document.body.append(region);
+	const keep = region.querySelector('[data-ogygia-keep]')!;
+	const hole = region.querySelector('ogygia-region')!;
+	region.querySelector('input')!.focus();
+	const broke = new Error('focus broke');
+	vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(() => {
+		throw broke;
+	});
+	const { value, error } = given_up_value();
+	const mod = with_props(KeptThenRead, { read: () => String(value.count) });
+	expect(() => hydrate_island(region, '/kept-then-read', mod, KEPT_THEN_READ, true)).toThrow(error);
+	expect(region.querySelector('[data-ogygia-keep]')).toBe(keep);
+	expect(region.querySelector('ogygia-region')).toBe(hole);
+	expect(said.find((s) => s.includes('island_not_put_back'))).toContain('focus broke');
+	region.remove();
+});
+
+test('an island whose put-back throws after the server HTML is back keeps its lake, settled (#2437 review 7)', () => {
+	const region = document.createElement('ogygia-region');
+	region.innerHTML = LAKE_THEN_READ;
+	document.body.append(region);
+	const lake = region.querySelector('ogygia-region[wake="none"]')!;
+	region.querySelector('h2')!.focus();
+	vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(() => {
+		throw new Error('focus broke');
+	});
+	const { value, error } = given_up_value();
+	const mod = with_props(LakeThenRead, { read: () => String(value.count) });
+	expect(() => hydrate_island(region, '/lake-then-read', mod, LAKE_THEN_READ, true)).toThrow(error);
+	expect(region.querySelector('ogygia-region[wake="none"]')).toBe(lake);
+	expect(lake_state.lake_settled(lake), 'the regions in it run').toBe(true);
+	region.remove();
+});
 
 test('an island whose hydrate failed while the visitor typed in it keeps the focus and the caret where they were (#2437 review 6)', () => {
 	const { region, fail } = state_then_read();

@@ -4,7 +4,7 @@
 
 <h2>Cart</h2>
 {#if open}<ul>
-		<li>one</li>
+		<li tabindex="0">one</li>
 		<li>two</li>
 	</ul>{/if}
 <p>{read()}</p>

@@ -3,6 +3,7 @@
 </script>
 
 <label>Name <input name="q" value="server" /></label>
+<textarea name="t">server text</textarea>
 <details><summary>More</summary><span>more</span></details>
 <label>Some <input type="checkbox" name="s" /></label>
 <div class="pane" style="height: 40px; width: 40px; overflow: auto">
