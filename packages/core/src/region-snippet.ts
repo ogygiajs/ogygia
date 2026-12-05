@@ -359,11 +359,6 @@ class RendererWatch {
 	}
 }
 
-/**
- * A bare function frozen to the HTML it renders, as it crosses at any depth of a prop. A callback is
- * refused with `function_prop_cannot_cross` (`where` names it): one that takes no arguments before it
- * runs, and on the server one that never writes to the renderer it is handed.
- */
 function freeze_bare(fn: Fn, where: string, label?: string): RegionSnippet {
 	// @why every compiled Svelte snippet and createRawSnippet takes its renderer or anchor first, so a function that takes nothing is a callback (test: test/plain-function-prop.test.ts › a compiled parameterless snippet and a createRawSnippet take an argument, so they freeze and are never refused)
 	if (fn.length === 0 && fn.name !== SVELTE_INVALID_DEFAULT_SNIPPET)
