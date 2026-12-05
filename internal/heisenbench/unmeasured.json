@@ -1,44 +1,8 @@
 {
 	"exempt": [
 		{
-			"id": "packages/core/src/runtime/html-sink.ts > noscript_spans",
-			"reason": "browser, once per parsed page or answer that holds a <noscript>: one pass over the HTML; counted by bench/markup.bench.ts › noscript: find each noscript in a page (#2523)"
-		},
-		{
-			"id": "packages/core/src/runtime/html-sink.ts > noscript_text_aside",
-			"reason": "browser, once per parsed page or answer that holds a <noscript>: noscript_spans and one join; counted by bench/markup.bench.ts › noscript: find each noscript in a page (#2523)"
-		},
-		{
 			"id": "packages/core/src/runtime/html-sink.ts > noscript_text_back",
 			"reason": "browser, once per parse that set a noscript aside: one selector query per tree (document, template contents, open shadow roots) (#2523)"
-		},
-		{
-			"id": "packages/core/src/runtime/html-sink.ts > past",
-			"reason": "part of noscript_spans: one indexOf; counted by bench/markup.bench.ts › noscript: find each noscript in a page"
-		},
-		{
-			"id": "packages/core/src/runtime/html-sink.ts > comment_end",
-			"reason": "part of noscript_spans: indexOf over one comment; counted by bench/markup.bench.ts › noscript: find each noscript in a page"
-		},
-		{
-			"id": "packages/core/src/runtime/html-sink.ts > tag_end",
-			"reason": "part of noscript_spans: linear in one tag; counted by bench/markup.bench.ts › noscript: find each noscript in a page"
-		},
-		{
-			"id": "packages/core/src/runtime/html-sink.ts > raw_close",
-			"reason": "part of noscript_spans: picks the close search for one raw-text element; counted by bench/markup.bench.ts › noscript: find each noscript in a page"
-		},
-		{
-			"id": "packages/core/src/runtime/html-sink.ts > raw_end",
-			"reason": "part of noscript_spans: one regex search per raw-text element; counted by bench/markup.bench.ts › noscript: find each noscript in a page"
-		},
-		{
-			"id": "packages/core/src/runtime/html-sink.ts > script_close",
-			"reason": "part of noscript_spans: the script-data escape states over one script's text; counted by bench/markup.bench.ts › noscript: find each noscript in a page"
-		},
-		{
-			"id": "packages/core/src/runtime/html-sink.ts > closes",
-			"reason": "part of noscript_spans: a constant-time end tag check; counted by bench/markup.bench.ts › noscript: find each noscript in a page"
 		},
 		{
 			"id": "packages/core/src/runtime/html-sink.ts > map:0~7e0c2c",

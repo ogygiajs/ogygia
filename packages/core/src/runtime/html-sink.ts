@@ -148,22 +148,30 @@ function noscript_text_aside(html: string): string | null {
 
 export function noscript_spans(html: string): number[] {
 	const spans: number[] = [];
+	const open: OpenNames = { names: [], kinds: [] };
 	let i = html.indexOf('<');
 	while (i !== -1) {
 		const c = html.charCodeAt(i + 1);
 		let next = i + 1;
 		if (c === 33 && html.startsWith('<!--', i)) next = comment_end(html, i + 4);
-		else if (c === 33 || c === 63) next = past(html, i + 2);
+		else if (c === 33 && in_foreign(open) && html.startsWith('<![CDATA[', i)) {
+			const shut = html.indexOf(']]>', i + 9);
+			next = shut === -1 ? html.length : shut + 3;
+		} else if (c === 33 || c === 63) next = past(html, i + 2);
 		else if (c === 47) {
 			TAG_NAME.lastIndex = i + 2;
-			next = TAG_NAME.test(html) ? tag_end(html, TAG_NAME.lastIndex) : past(html, i + 2);
+			if (TAG_NAME.test(html)) {
+				next = tag_end(html, TAG_NAME.lastIndex);
+				open_end(open, html.slice(i + 2, TAG_NAME.lastIndex).toLowerCase());
+			} else next = past(html, i + 2);
 		} else {
 			TAG_NAME.lastIndex = i + 1;
 			if (TAG_NAME.test(html)) {
 				const name = html.slice(i + 1, TAG_NAME.lastIndex).toLowerCase();
 				const end = tag_end(html, TAG_NAME.lastIndex);
 				next = end;
-				if (RAW_TEXT.test(name)) {
+				const closed = html.charCodeAt(end - 2) === 47;
+				if (open_start(open, name, closed, html, TAG_NAME.lastIndex, end) && RAW_TEXT.test(name)) {
 					const close = raw_close(html, end, name);
 					next = close === -1 ? html.length : tag_end(html, close + 2 + name.length);
 					if (name === 'noscript') spans.push(i, end, close === -1 ? html.length : close, next);
@@ -173,6 +181,132 @@ export function noscript_spans(html: string): number[] {
 		i = next >= html.length ? -1 : html.indexOf('<', next);
 	}
 	return spans;
+}
+
+const HTML_NS = 0;
+const SVG_NS = 1;
+const MATH_NS = 2;
+// @why svg foreignObject, desc and title, and an annotation-xml whose encoding is text/html or application/xhtml+xml, hold HTML; MathML mi, mo, mn, ms and mtext hold HTML but for mglyph and malignmark (test: test/browser/noscript-spans-engines.test.ts › noscript_spans finds the HTML <noscript> elements this engine builds, inside and around svg and math, with their text (#2523))
+const HTML_POINT = 3;
+const TEXT_POINT = 4;
+const BREAKS_OUT =
+	/^(?:b|big|blockquote|body|br|center|code|dd|div|dl|dt|em|embed|h[1-6]|head|hr|i|img|li|listing|menu|meta|nobr|ol|p|pre|ruby|s|small|span|strong|strike|sub|sup|table|tt|u|ul|var)$/;
+const NO_CHILDREN =
+	/^(?:area|base|basefont|bgsound|br|col|embed|frame|hr|image|img|input|keygen|link|meta|param|source|track|wbr|html|head|body)$/;
+const ATTR =
+	// oxlint-disable-next-line ogygia/one-markup-walk -- the boot parses every region answer, and the tag walk's attribute reader would add kilobytes to it; test/browser/noscript-spans-engines.test.ts pins this scan to Chromium, Firefox and WebKit
+	/[\t\n\f\r /]*([^\t\n\f\r />][^\t\n\f\r />=]*)(?:[\t\n\f\r ]*=[\t\n\f\r ]*("[^"]*"?|'[^']*'?|[^\t\n\f\r >]*))?/gy;
+
+function attrs_some(
+	html: string,
+	from: number,
+	to: number,
+	test: (name: string, value: string) => boolean
+): boolean {
+	const tag = html.slice(from, to);
+	ATTR.lastIndex = 0;
+	for (let m = ATTR.exec(tag); m !== null && m[0] !== ''; m = ATTR.exec(tag))
+		if (test(m[1].toLowerCase(), (m[2] ?? '').replace(/^["']|["']$/g, ''))) return true;
+	return false;
+}
+
+interface OpenNames {
+	names: string[];
+	kinds: number[];
+}
+
+function in_foreign(o: OpenNames): boolean {
+	const k = o.kinds[o.kinds.length - 1];
+	return k !== undefined && k !== HTML_NS;
+}
+
+function open_start(
+	o: OpenNames,
+	name: string,
+	closed: boolean,
+	html: string,
+	from: number,
+	to: number
+): boolean {
+	const top = o.kinds.length - 1;
+	const k = o.kinds[top];
+	if (
+		!(
+			k === undefined ||
+			k === HTML_NS ||
+			k === HTML_POINT ||
+			(k === TEXT_POINT && name !== 'mglyph' && name !== 'malignmark') ||
+			(name === 'svg' && o.names[top] === 'annotation-xml')
+		)
+	) {
+		if (
+			!BREAKS_OUT.test(name) &&
+			!(name === 'font' && attrs_some(html, from, to, (n) => /^(?:color|face|size)$/.test(n)))
+		) {
+			if (!closed) {
+				let as = k;
+				if (k === SVG_NS && /^(?:foreignobject|desc|title)$/.test(name)) as = HTML_POINT;
+				else if (k !== SVG_NS) {
+					if (/^(?:mi|mo|mn|ms|mtext)$/.test(name)) as = TEXT_POINT;
+					else if (
+						name === 'annotation-xml' &&
+						attrs_some(
+							html,
+							from,
+							to,
+							(n, v) => n === 'encoding' && /^(?:text\/html|application\/xhtml\+xml)$/i.test(v)
+						)
+					)
+						as = HTML_POINT;
+					else as = MATH_NS;
+				}
+				o.names.push(name);
+				o.kinds.push(as);
+			}
+			return false;
+		}
+		to_html(o);
+	}
+	let as = -1;
+	if (name === 'svg') as = SVG_NS;
+	else if (name === 'math') as = MATH_NS;
+	else if (!NO_CHILDREN.test(name) && !RAW_TEXT.test(name)) as = HTML_NS;
+	if (as !== -1 && !(closed && as !== HTML_NS)) {
+		o.names.push(name);
+		o.kinds.push(as);
+	}
+	return true;
+}
+
+function open_end(o: OpenNames, name: string): void {
+	let k = o.kinds.length - 1;
+	if (in_foreign(o)) {
+		if (name === 'br' || name === 'p') to_html(o);
+		else
+			for (; k >= 0 && o.kinds[k] !== HTML_NS; k--)
+				if (o.names[k] === name) {
+					o.names.length = o.kinds.length = k;
+					return;
+				}
+	}
+	for (k = o.kinds.length - 1; k >= 0; k--) {
+		const kind = o.kinds[k];
+		if (kind === HTML_NS && o.names[k] === name) {
+			o.names.length = o.kinds.length = k;
+			return;
+		}
+		if (kind === HTML_POINT || kind === TEXT_POINT) return;
+	}
+}
+
+function to_html(o: OpenNames): void {
+	while (
+		o.kinds.length > 0 &&
+		(o.kinds[o.kinds.length - 1] === SVG_NS || o.kinds[o.kinds.length - 1] === MATH_NS)
+	) {
+		o.names.pop();
+		o.kinds.pop();
+	}
 }
 
 function past(html: string, from: number): number {

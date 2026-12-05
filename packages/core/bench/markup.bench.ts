@@ -38,6 +38,14 @@ const with_noscripts = (page: string): string =>
 		'<noscript><img src="/px.gif" alt=""></noscript></ogygia-region>'
 	);
 
+/** each region also draws an svg icon (a title inside it), a formula in MathML with its source, and
+ *  two svg that markup closes early (a `<font color>` and a `<p>` in them) */
+const with_foreign = (page: string): string =>
+	with_noscripts(page).replaceAll(
+		'</ogygia-region>',
+		'<svg viewBox="0 0 8 8"><title>icon</title><g><path d="M0 0h8v8z"/><circle r="1"/></g></svg><math><mi>x</mi><annotation-xml encoding="text/html"><b>x</b></annotation-xml></math><svg><g><font color="red">a</font></g></svg><svg><g><p>b</p></g></svg></ogygia-region>'
+	);
+
 bench(
 	'head: dedupe repeated hints and sheets, then put the runtime first',
 	({ h }) => runtime_first(dedupe_head_links(h), null).length,
@@ -424,6 +432,15 @@ bench(
 	{
 		setup: () => ({ h: with_noscripts(document(40)) }),
 		scale: (_ctx, k) => ({ h: with_noscripts(document(40 * k)) })
+	}
+);
+
+bench(
+	'noscript: find each noscript in a page whose regions draw svg icons and MathML (a few hundred regions)',
+	({ h }) => noscript_spans(h).length,
+	{
+		setup: () => ({ h: with_foreign(document(40)) }),
+		scale: (_ctx, k) => ({ h: with_foreign(document(40 * k)) })
 	}
 );
 
