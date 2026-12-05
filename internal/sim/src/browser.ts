@@ -664,21 +664,42 @@ export class Browsers {
 			const add = t.addEventListener;
 			// oxlint-disable-next-line typescript/unbound-method -- the tab's own, kept before the patch that lasts as long as its window; called with each call's own receiver
 			const remove = t.removeEventListener;
+			const fired_once = new Map<string, unknown>();
 			t.addEventListener = function (type, fn, options) {
 				// (a `once` listener or one with a signal lets itself go: counted while it may still fire)
 				const k = key(type, fn, options);
-				if (k)
-					listeners.set(
-						`${name} ${k}`,
-						`${name} ${type} ${code_of(fn)}${SITES ? ` @ ${site()}` : ''}`
-					);
+				const id = `${name} ${k}`;
+				if (k) {
+					if (listeners.has(id)) return;
+					listeners.set(id, `${name} ${type} ${code_of(fn)}${SITES ? ` @ ${site()}` : ''}`);
+				}
 				const signal = (options as { signal?: AbortSignal } | undefined)?.signal;
-				signal?.addEventListener('abort', () => listeners.delete(`${name} ${k}`), { once: true });
-				return add.call(this, type, fn, options);
+				signal?.addEventListener(
+					'abort',
+					() => {
+						listeners.delete(id);
+						fired_once.delete(id);
+					},
+					{ once: true }
+				);
+				if (!k || (options as { once?: boolean } | undefined)?.once !== true)
+					return add.call(this, type, fn, options);
+				const heard = fn as EventListener | EventListenerObject;
+				const once = function (this: unknown, event: Event) {
+					listeners.delete(id);
+					fired_once.delete(id);
+					if (typeof heard === 'function') heard.call(this, event);
+					else heard.handleEvent(event);
+				};
+				fired_once.set(id, once);
+				return add.call(this, type, once, options);
 			};
 			t.removeEventListener = function (type, fn, options) {
-				listeners.delete(`${name} ${key(type, fn, options)}`);
-				return remove.call(this, type, fn, options);
+				const id = `${name} ${key(type, fn, options)}`;
+				const once = fired_once.get(id);
+				listeners.delete(id);
+				fired_once.delete(id);
+				return remove.call(this, type, once ?? fn, options);
 			};
 		}
 		const observing = new Set<object>();
