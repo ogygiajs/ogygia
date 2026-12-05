@@ -1,7 +1,8 @@
 // A host that shows its slot again rebuilds it from the server's markup, whatever the islands in it
 // did meanwhile: woke first, still waking, failed, nested in another slot, or inside a hole (#2429).
 // Usage: pnpm exec playwright test slot-markup
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from '@ogygia/tooling/e2e';
 
 async function hold(page: Page, marker: string): Promise<() => void> {
 	let release!: () => void;

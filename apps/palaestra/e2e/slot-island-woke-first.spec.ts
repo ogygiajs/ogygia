@@ -1,7 +1,7 @@
 // An island in another island's slot that wakes before its host: the host re-creates its slot from
 // the server's markup, not from the island the browser has already woken (#2429).
 // Usage: pnpm exec playwright test slot-island-woke-first
-import { expect, test } from '@playwright/test';
+import { expect, test } from '@ogygia/tooling/e2e';
 
 test('an island that woke before its host hydrates again without a mismatch when the host shows its slot again', async ({
 	page
