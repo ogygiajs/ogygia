@@ -877,12 +877,17 @@ type Slotted = Element & { [SLOT_HTML]?: string };
  *  (`ssr_html`), or the region as it stands when it has none. Its host re-creates it from that. */
 export function keep_slot_markup(region: Element, ssr_html: string | null): void {
 	const slots = region.getElementsByTagName('ogygia-slot');
-	if (slots.length === 0) return;
-	const server = ssr_html === null ? null : slots_by_id(parse_own_html(ssr_html));
+	let server: Map<string, string> | null = null;
 	for (let i = 0; i < slots.length; i++) {
 		const slot = slots[i] as Slotted;
-		const html = server === null ? slot.outerHTML : server.get(slot.getAttribute(OG_SLOT) ?? '');
-		if (html !== undefined) slot[SLOT_HTML] ??= html;
+		if (slot[SLOT_HTML] !== undefined) continue;
+		if (ssr_html === null) {
+			slot[SLOT_HTML] = slot.outerHTML;
+			continue;
+		}
+		server ??= slots_by_id(parse_own_html(ssr_html));
+		const html = server.get(slot.getAttribute(OG_SLOT) ?? '');
+		if (html !== undefined) slot[SLOT_HTML] = html;
 	}
 }
 
