@@ -54,18 +54,27 @@ export function kit_asset(file: string): string {
 			let assets = prefixes.get(request);
 			const known = assets?.urls.get(file);
 			if (known !== undefined) return known;
-			if (file.startsWith('/') && plain_path(file)) {
+			if (file.startsWith('/')) {
 				if (assets === undefined) prefixes.set(request, (assets = request_assets(wants_slash)));
 				if (assets !== null) {
 					const out = assets.prefix + (wants_slash ? file : file.slice(1));
-					if (asset_check !== null) asset_check(file, out, kit_call(file));
+					if (asset_check !== null && plain_path(file)) asset_check(file, out, kit_call(file));
 					assets.urls.set(file, out);
 					return out;
 				}
 			}
 		}
 	}
+	if (!plain_path(file) && file.startsWith('/')) return literal_path(file);
 	return kit_call(file);
+}
+
+/** A URL Kit's `asset()` would read as a route (a `[param]`, a `(group)`, an empty segment): Kit's
+ *  prefix and the path as it is, as ogygia's URLs are files. */
+function literal_path(file: string): string {
+	if (wants_slash === null) kit_call(PROBE);
+	const assets = request_assets(wants_slash!);
+	return assets === null ? kit_call(file) : assets.prefix + (wants_slash ? file : file.slice(1));
 }
 
 class RequestAssets {
