@@ -658,8 +658,8 @@ class OgygiaRegion extends HTMLElement {
 		// here, so the live DOM is no longer the server's bytes. A top-level island (no stash) snapshots
 		// live as before — there the runtime connected before anything else could touch it.
 		if (!deferred && this.#ssr_html === null) {
-			keep_slots(this);
 			const pristine = (this as unknown as PristineHost)[PRISTINE_SSR];
+			keep_slots(this, pristine);
 			this.#ssr_html = pristine ?? snapshot_markup(this);
 			// (a pristine copy predates this connect: the live DOM may already differ, so it compares)
 			if (pristine != null) mark_region_changed(this);

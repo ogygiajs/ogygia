@@ -1,16 +1,25 @@
 import { OG_SLOT, SLOT_HTML } from '../wire-markup.ts';
 import { is_declared_foreign, is_region_owned } from './ownership.ts';
+import { parse_region_html, vouch_page_html } from './html-sink.ts';
 
 type Slotted = Element & { [SLOT_HTML]?: string };
 
 /** The markup a slot's host re-creates it from, if it kept one. */
 export const kept_slot = (slot: Element): string | undefined => (slot as Slotted)[SLOT_HTML];
 
-/** Each `<ogygia-slot>` under `root` that has kept nothing keeps its markup as it stands now: called
- *  when the server's markup enters the page, before any island in it wakes. */
-export function keep_slots(root: ParentNode): void {
-	for (const slot of root.querySelectorAll('ogygia-slot'))
-		(slot as Slotted)[SLOT_HTML] ??= slot.outerHTML;
+/** Each `<ogygia-slot>` under `root` that has kept nothing keeps its markup as the server sent it:
+ *  called when the server's markup enters the page, before any island in it wakes. That is `copy`'s
+ *  slot of the same id when `root` was placed from a fetched answer (a script may have changed the
+ *  live slot before `root` connected), else the slot as it stands now. */
+export function keep_slots(root: ParentNode, copy?: string | null): void {
+	const slots = root.querySelectorAll('ogygia-slot');
+	if (slots.length === 0) return;
+	const by_id =
+		copy != null && copy.includes('<ogygia-slot')
+			? answer_slots(parse_region_html(vouch_page_html(copy)))
+			: null;
+	for (const slot of slots)
+		(slot as Slotted)[SLOT_HTML] ??= by_id?.get(slot.getAttribute(OG_SLOT) ?? '') ?? slot.outerHTML;
 }
 
 /** Each slot's markup in an answer, by id, read before the answer is placed. */
