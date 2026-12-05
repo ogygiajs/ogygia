@@ -25,6 +25,7 @@ const HoverThenRead = (await import('./fixtures/HoverThenRead.svelte')).default;
 const KeptThenRead = (await import('./fixtures/KeptThenRead.svelte')).default;
 const FileThenRead = (await import('./fixtures/FileThenRead.svelte')).default;
 const StateThenRead = (await import('./fixtures/StateThenRead.svelte')).default;
+const FieldsThenRead = (await import('./fixtures/FieldsThenRead.svelte')).default;
 const HtmlThenRead = (await import('./fixtures/HtmlThenRead.svelte')).default;
 const { boot_link } = await import('../../src/runtime/lazy-link.ts');
 const { L_LAKE_RELEASE } = await import('../../src/runtime/boot-link-index.ts');
@@ -467,6 +468,33 @@ function state_then_read(
 	return { region, fail };
 }
 
+/** Scrolls `el` and waits for its scroll event, as a visitor's scroll lands before a later hydrate. */
+function scroll(el: HTMLElement, top: number, left: number): Promise<unknown> {
+	const landed = new Promise((done) => el.addEventListener('scroll', done, { once: true }));
+	el.scrollTop = top;
+	el.scrollLeft = left;
+	return landed;
+}
+
+const FIELDS_THEN_READ = from_b64(inject('fields_then_read_render_b64'));
+
+/** A region of FieldsThenRead, untouched, whose hydrate reads a class that never downloaded. */
+function fields_then_read(): { region: HTMLElement; fail: () => void } {
+	const region = document.createElement('ogygia-region');
+	region.innerHTML = FIELDS_THEN_READ;
+	document.body.append(region);
+	const { value, error } = given_up_value();
+	const mod = with_props(FieldsThenRead, { read: () => String(value.count) });
+	const fail = () =>
+		expect(() => hydrate_island(region, '/fields-then-read', mod, FIELDS_THEN_READ, false)).toThrow(
+			error
+		);
+	return { region, fail };
+}
+
+const put_back_said = () => said.filter((s) => s.includes('island_not_put_back'));
+const input = (region: Element, sel: string) => region.querySelector<HTMLInputElement>(sel)!;
+
 /** StateThenRead sent with a stray marker before its read, so the strict walk meets a mismatch and
  *  Svelte's recovery empties the region and renders it again before the read fails. */
 const STATE_DRIFTED = STATE_THEN_READ.replace('<p>', '<!----><p>');
@@ -573,13 +601,12 @@ test('an island whose hydrate failed while the visitor typed in it keeps the foc
 	region.remove();
 });
 
-test('an island whose hydrate failed keeps what the visitor opened, scrolled and left half-ticked (#2437 review 6)', () => {
+test('an island whose hydrate failed keeps what the visitor opened, scrolled and left half-ticked (#2437 review 6)', async () => {
 	const { region, fail } = state_then_read();
 	region.querySelector('details')!.open = true;
 	region.querySelector<HTMLInputElement>('input[type=checkbox]')!.indeterminate = true;
 	const pane = region.querySelector<HTMLElement>('.pane')!;
-	pane.scrollTop = 50;
-	pane.scrollLeft = 30;
+	await scroll(pane, 50, 30);
 	const scrolled = [pane.scrollTop, pane.scrollLeft];
 	expect(scrolled[1], 'the pane scrolls sideways').toBeGreaterThan(0);
 	fail();
@@ -602,11 +629,10 @@ test('an island whose hydrate failed with its dialog open as a modal keeps it op
 	region.remove();
 });
 
-test('an island whose recovery failed keeps what the visitor scrolled (#2437 review 9)', () => {
+test('an island whose recovery failed keeps what the visitor scrolled (#2437 review 9)', async () => {
 	const { region, fail } = state_then_read(STATE_DRIFTED, false);
 	const pane = region.querySelector<HTMLElement>('.pane')!;
-	pane.scrollTop = 50;
-	pane.scrollLeft = 30;
+	await scroll(pane, 50, 30);
 	const scrolled = [pane.scrollTop, pane.scrollLeft];
 	expect(scrolled[0]).toBeGreaterThan(0);
 	fail();
@@ -666,6 +692,98 @@ test('an island whose hydrate failed with the focus inside an element’s shadow
 	expect(document.activeElement, 'not the fresh host, which has no field').not.toBe(
 		region.querySelector('.host')
 	);
+	region.remove();
+});
+
+test('an island whose hydrate failed after a script took out a radio keeps the visitor’s pick on its own radio (#2437 review 10)', () => {
+	const { region, fail } = fields_then_read();
+	input(region, 'input[value=s]').remove();
+	input(region, 'input[value=m]').checked = true;
+	fail();
+	expect(input(region, 'input[value=m]').checked).toBe(true);
+	expect(input(region, 'input[value=s]').checked).toBe(false);
+	region.remove();
+});
+
+test('an island whose hydrate failed after a script took out an option keeps the visitor’s pick on its own option (#2437 review 10)', () => {
+	const { region, fail } = fields_then_read();
+	region.querySelector('option[value=x]')!.remove();
+	region.querySelector('select')!.value = 'z';
+	fail();
+	expect(region.querySelector('select')!.value).toBe('z');
+	region.remove();
+});
+
+test('an island whose hydrate failed after a script took out a field keeps what the visitor typed in the next one, there (#2437 review 10)', () => {
+	const { region, fail } = fields_then_read();
+	input(region, '.a').remove();
+	input(region, '.b').value = 'B';
+	fail();
+	expect(input(region, '.b').value).toBe('B');
+	expect(input(region, '.a').value).toBe('a');
+	region.remove();
+});
+
+test('an island whose hydrate failed after a script took out one of two look-alike fields carries the typed value into neither, and names the field it lost (#2437 review 10)', () => {
+	const { region, fail } = fields_then_read();
+	input(region, '.c').remove();
+	input(region, '.d').value = 'D';
+	fail();
+	expect(input(region, '.c').value).toBe('');
+	expect(input(region, '.d').value).toBe('');
+	expect(put_back_said()).toHaveLength(1);
+	expect(put_back_said()[0]).toContain('input');
+	region.remove();
+});
+
+test('an island whose hydrate failed after a script swapped two fields gives each typed value back to its own field (#2437 review 10)', () => {
+	const { region, fail } = fields_then_read();
+	const a = input(region, '.a');
+	const b = input(region, '.b');
+	a.value = 'A1';
+	b.value = 'B1';
+	b.after(a);
+	fail();
+	expect([input(region, '.a').value, input(region, '.b').value]).toEqual(['A1', 'B1']);
+	region.remove();
+});
+
+test('an island whose hydrate failed keeps a password the visitor revealed as text (#2437 review 10)', () => {
+	const { region, fail } = fields_then_read();
+	const pw = input(region, 'input[name=pw]');
+	pw.value = 'secret';
+	pw.type = 'text';
+	fail();
+	expect(input(region, 'input[name=pw]').value).toBe('secret');
+	expect(put_back_said()).toEqual([]);
+	region.remove();
+});
+
+test('an island whose hydrate failed keeps what the visitor typed in an editable element (#2437 review 10)', () => {
+	const { region, fail } = fields_then_read();
+	region.querySelector('.note')!.textContent = 'typed by user';
+	fail();
+	expect(region.querySelector('.note')!.textContent).toBe('typed by user');
+	expect(put_back_said()).toEqual([]);
+	region.remove();
+});
+
+test('an island whose hydrate failed with an icon a password manager put beside a field keeps the typed value and says nothing (#2437 review 10)', () => {
+	const { region, fail } = state_then_read(STATE_THEN_READ, false);
+	const q = input(region, 'input[name=q]');
+	q.value = 'typed';
+	q.after(document.createElement('span'));
+	fail();
+	expect(input(region, 'input[name=q]').value).toBe('typed');
+	expect(put_back_said()).toEqual([]);
+	region.remove();
+});
+
+test('a hydrate that keeps a server copy reads no element’s scroll that no scroll moved (#2437 review 10)', () => {
+	const { region, fail } = state_then_read();
+	const read = vi.spyOn(Element.prototype, 'scrollTop', 'get');
+	fail();
+	expect(read).not.toHaveBeenCalled();
 	region.remove();
 });
 

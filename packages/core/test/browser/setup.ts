@@ -25,6 +25,7 @@ import HoverThenRead from './fixtures/HoverThenRead.svelte';
 import KeptThenRead from './fixtures/KeptThenRead.svelte';
 import FileThenRead from './fixtures/FileThenRead.svelte';
 import StateThenRead from './fixtures/StateThenRead.svelte';
+import FieldsThenRead from './fixtures/FieldsThenRead.svelte';
 import HtmlThenReadServer from './fixtures/HtmlThenReadServer.svelte';
 import HeadStyle from './fixtures/HeadStyle.svelte';
 import NestedProbe from './fixtures/NestedProbe.svelte';
@@ -153,6 +154,8 @@ declare module 'vitest' {
 		file_then_read_render_b64: string;
 		/** `render(StateThenRead)`: a field, a details, a checkbox, a scroll pane and a dialog, then a read — base64. */
 		state_then_read_render_b64: string;
+		/** `render(FieldsThenRead)`: look-alike fields, radios, options, a password and an editable note, then a read — base64. */
+		fields_then_read_render_b64: string;
 		/** `render(HtmlThenReadServer)`: an {@html} range, a kept widget and a field, then a read, as the compiler stamps it — base64. */
 		html_then_read_render_b64: string;
 		/** `render(ThrowsOnMount, { text: 'one' })`: a live region whose first effect throws — base64. */
@@ -295,6 +298,10 @@ export default async function setup(project: TestProject) {
 	project.provide(
 		'state_then_read_render_b64',
 		b64(render(StateThenRead, { props: { read: () => '3' } }).body)
+	);
+	project.provide(
+		'fields_then_read_render_b64',
+		b64(render(FieldsThenRead, { props: { read: () => '3' } }).body)
 	);
 	project.provide(
 		'html_then_read_render_b64',
