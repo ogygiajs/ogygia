@@ -1,10 +1,6 @@
 {
 	"exempt": [
 		{
-			"id": "packages/core/src/runtime/viewport.ts > re_hear",
-			"reason": "browser only: once per holder change of a text-only region, linear in its ancestor count; covered by test/browser/region-box.test.ts (#2476)"
-		},
-		{
 			"id": "packages/compiler/src/messages.ts > WARNED > macro_script_unparsed > details",
 			"reason": "a message table entry: wording only"
 		},
@@ -6077,8 +6073,8 @@
 			"reason": "browser only: a box-less region's content was swapped; it hands the records to #swapped, constant work"
 		},
 		{
-			"id": "packages/core/src/runtime/viewport.ts > Tracker > constructor > Hearing:2~0b5d99",
-			"reason": "browser only: a node on the path from a text-only region to its holder, or an element above it, changed; it hands the records to #moved, constant work"
+			"id": "packages/core/src/runtime/viewport.ts > Tracker > constructor > Hearing:2~ca7a38",
+			"reason": "browser only: a node on the path from a text-only region up to the document gained or lost a child or changed an attribute; it hands the records to #moved, constant work"
 		},
 		{
 			"id": "packages/core/src/runtime/viewport.ts > Hearing > constructor",
