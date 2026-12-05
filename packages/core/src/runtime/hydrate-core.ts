@@ -404,7 +404,7 @@ function put_back(
 	ssr_html: string,
 	before: ArrayLike<Element> & Iterable<Element>,
 	focus: Focus | null
-): void {
+): boolean {
 	const doc = region.ownerDocument;
 	const modal_known = typeof CSS !== 'undefined' && CSS.supports?.('selector(:modal)');
 	const scrolled: [Element, number, number][] = [];
@@ -416,11 +416,15 @@ function put_back(
 	const twin = new Map<Element, Element>();
 	const fresh = doc.adoptNode(parse_own_html(ssr_html));
 	const want = fresh.querySelectorAll('*');
+	let paired = true;
 	for (let i = 0, j = 0; i < before.length && j < want.length; i++, j++) {
 		const live = before[i];
 		const copy = want[j];
-		if (live.localName !== copy.localName) break;
-		if (walk_enters(live)) {
+		if (live.localName !== copy.localName) {
+			paired = false;
+			break;
+		}
+		if (walk_enters(live) && walk_enters(copy)) {
 			carry_value(live, copy);
 			twin.set(live, copy);
 			continue;
@@ -442,14 +446,15 @@ function put_back(
 		now.scrollTop = top;
 		now.scrollLeft = left;
 	}
-	if (!focus) return;
+	if (!focus) return paired;
 	const target = twin.get(focus.host) ?? focus.deep;
-	if (target instanceof HTMLElement && target.isConnected) {
+	if ((target instanceof HTMLElement || target instanceof SVGElement) && target.isConnected) {
 		target.focus({ preventScroll: true });
 		const caret = focus.caret;
 		if (caret && caret[0] !== null && 'setSelectionRange' in target)
 			(target as HTMLInputElement).setSelectionRange(caret[0], caret[1], caret[2] ?? undefined);
 	}
+	return paired;
 }
 
 function carry_value(live: Element, copy: Element): void {
@@ -842,11 +847,16 @@ export function hydrate_island(
 				const lakes = held;
 				held = null;
 				try {
-					put_back(region, ssr_html, before, focus);
+					if (!put_back(region, ssr_html, before, focus))
+						warn('island_not_put_back', { entry, why: 'unpaired' });
 				} catch (broke) {
 					warn('island_not_put_back', { entry, why: 'broke' }, broke);
 				}
-				if (lakes) boot_link()[L_LAKE_RELEASE]?.(region, lakes);
+				try {
+					if (lakes) boot_link()[L_LAKE_RELEASE]?.(region, lakes);
+				} catch (broke) {
+					warn('island_not_put_back', { entry, why: 'broke' }, broke);
+				}
 			} else if (ssr_html === null && had_html)
 				warn('island_not_put_back', { entry, why: 'no-copy' });
 			throw error;
