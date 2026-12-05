@@ -2,7 +2,7 @@
 // `join_batch`); a lone hole does not (one whose request the page's head started: early-holes.test.ts).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { lifeOf } from '@ogygia/machine';
-import { join_batch } from '../../src/runtime/frame-nav.ts';
+import { join_batch, send_batches } from '../../src/runtime/frame-nav.ts';
 import { _reset, ensure, peek } from '../_frames.ts';
 import { frameAddress } from '../../src/frame.ts';
 import { build_parcel, done_parcel } from '../../src/server/stream-regions.ts';
@@ -107,5 +107,44 @@ describe('join_batch', () => {
 		expect(await ensure(frameAddress(ep('m1')), own)).toBe('own');
 		expect(own).toHaveBeenCalledTimes(1);
 		expect(peek(frameAddress(ep('m1')))?.html).toBe('own');
+	});
+});
+
+describe('a batch two pages want', () => {
+	it("a batch a navigation leaves the next page's holes to goes on after the page that sent it ends, and no hole asks again (#2535)", async () => {
+		let answer!: () => void;
+		const gate = new Promise<void>((r) => (answer = r));
+		const posts: string[][] = [];
+		vi.spyOn(window, 'fetch').mockImplementation(async (_url, init) => {
+			const calls = JSON.parse(String(init?.body)) as string[];
+			posts.push(calls);
+			await gate;
+			return new Response(
+				`${calls
+					.map((c) =>
+						build_parcel(
+							new URL(c, location.href).searchParams.get('sig')!,
+							`<p>${c.slice(-1)}</p>`
+						)
+					)
+					.join('')}${done_parcel()}`,
+				{ status: 200, headers: { 'content-type': 'text/html' } }
+			);
+		});
+		const left = scope();
+		const next = scope();
+		const holes = [ep('s1'), ep('s2')];
+		const sent = send_batches(holes, 'page', left, location.href);
+		await vi.waitFor(() => expect(posts).toHaveLength(1));
+		void send_batches(holes, 'nav', next, location.href);
+		left.close();
+		answer();
+		await sent;
+		const own = vi.fn(async () => 'own');
+		const got = await Promise.all(holes.map((h) => ensure(frameAddress(h), own)));
+		expect(posts).toHaveLength(1);
+		expect(own).not.toHaveBeenCalled();
+		expect(got).toEqual(['<p>1</p>', '<p>2</p>']);
+		next.close();
 	});
 });
