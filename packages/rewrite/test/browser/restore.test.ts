@@ -1228,3 +1228,26 @@ test('a page’s own look-alike comment a render copies into a template’s cont
 	expect(host.innerHTML).toBe(serialized('<p>a</p><!--og-x y-->'));
 	expect(host.shadowRoot!.querySelector('template')!.innerHTML).toBe('<!--og-x y-->');
 });
+
+test('a page’s own look-alike comment a render copies right after its region comes back as the page wrote it, with no og-e tag (#2484)', async () => {
+	const s = await transformMarkup(
+		doc(island('<demo-card class="own"><p>a</p><!--og-x y--></demo-card>')),
+		(h) =>
+			h.replace(
+				/(<demo-card[^>]*)>([\s\S]*?)<\/demo-card>/,
+				(_, open: string, inner: string) =>
+					`${open} og-shadow="demo-card.shadow"><b>server</b><slot>${inner}</slot></demo-card>${(inner.match(/<!--og-e [^>]*-->/g) ?? []).join('')}`
+			),
+		{ kind: 'document' }
+	);
+	expect(s.planned).toBe(1);
+	document.head.insertAdjacentHTML('beforeend', SHEET);
+	document.body.innerHTML = s.html.slice(
+		s.html.indexOf('<body>') + 6,
+		s.html.lastIndexOf('</body>')
+	);
+	expect(restore(document)).toBe(1);
+	const host = document.querySelector('demo-card')!;
+	expect(host.innerHTML).toBe(serialized('<p>a</p><!--og-x y-->'));
+	expect(host.nextSibling?.nodeValue).toBe('og-x y');
+});
