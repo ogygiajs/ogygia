@@ -368,6 +368,12 @@
 			"name": "never gives the page's try to a hole that stopped waiting"
 		},
 		{
+			"site": "packages/core/src/runtime/viewport.ts > Tracker > moved > timer:0",
+			"reason": "the frame a text-only region's moves settle at: writes to the page's attributes in one frame are read once there; proved by hand: the frame's callback made to do nothing turns 20 region-box tests red on all three engines",
+			"test": "packages/core/test/browser/region-box.test.ts",
+			"name": "a region that draws only text, when the app gives the body a class that draws a box-less wrapper around it on screen, is seen on screen (#2476)"
+		},
+		{
 			"site": "packages/core/src/runtime/hole-retries.ts > HoleRetries > answered > timer:0",
 			"reason": "the waiting holes that ride a batch are let go at one random moment once the page's try was answered",
 			"test": "packages/core/test/hole-retries.test.ts",
