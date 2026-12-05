@@ -6118,7 +6118,7 @@
 		},
 		{
 			"id": "packages/core/src/runtime/viewport.ts > Tracker > constructor > Hearing:2~ca7a38",
-			"reason": "browser only: a node on the path from a text-only region to its holder gained or lost a child; it hands the records to #moved, constant work"
+			"reason": "browser only: a node on the path from a text-only region up to the document gained or lost a child or changed an attribute; it hands the records to #moved, constant work"
 		},
 		{
 			"id": "packages/core/src/runtime/viewport.ts > Hearing > constructor",

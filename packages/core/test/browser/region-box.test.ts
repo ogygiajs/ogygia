@@ -130,6 +130,51 @@ it('a region that draws only text, when the app moves it from a box below the sc
 it('a region that draws only text, when the app moves a box-less wrapper around it from a box below the screen into one on it, is seen on screen (#2472)', () =>
 	seen_after_move('<span data-wrap style="display:contents">', '[data-wrap]'));
 
+async function seen_after_restyle(
+	wrap_attrs: string,
+	restyle: (wrap: HTMLElement, root: HTMLElement) => void
+): Promise<void> {
+	root = document.createElement('div');
+	root.innerHTML = `<style>.boxless { display: contents } .pinned { display: block; position: fixed; top: 0 } [data-state=open].boxless, .pinned-above .boxless, .pin-zz .boxless { display: block; position: fixed; top: 0 }</style><div style="height: ${innerHeight * 3}px"></div><div class="pin-zz" data-pin style="height: 10px"></div><div data-holder-parent><div style="height: 40px"><span data-wrap ${wrap_attrs}><ogygia-region style="display:contents">hello</ogygia-region></span></div></div>`;
+	document.body.prepend(root);
+	const el = root.querySelector('ogygia-region')!;
+	let fired = 0;
+	once_on_screen(el, '0px', () => fired++);
+	await new Promise((done) => setTimeout(done, 300));
+	await frame();
+	expect(fired).toBe(0);
+	restyle(root.querySelector<HTMLElement>('[data-wrap]')!, root);
+	await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
+}
+
+it('a region that draws only text, when the app restyles a box-less wrapper around it to draw on screen, is seen on screen (#2476)', () =>
+	seen_after_restyle('style="display:contents"', (wrap) => {
+		wrap.style.cssText = 'display: block; position: fixed; top: 0';
+	}));
+
+it('a region that draws only text, when the app gives a box-less wrapper around it a class that draws it on screen, is seen on screen (#2476)', () =>
+	seen_after_restyle('class="boxless"', (wrap) => {
+		wrap.className = 'pinned';
+	}));
+
+it('a region that draws only text, when the app sets an attribute a selector draws a box-less wrapper around it on screen by, is seen on screen (#2476)', () =>
+	seen_after_restyle('class="boxless" data-state="closed"', (wrap) => {
+		wrap.dataset.state = 'open';
+	}));
+
+it('a region that draws only text, when the app moves its holder under an element whose class draws a box-less wrapper around it on screen, is seen on screen (#2476)', () =>
+	seen_after_restyle('class="boxless"', (_wrap, root) => {
+		root.querySelector('[data-pin]')!.append(root.querySelector('[data-holder-parent]')!);
+	}));
+
+it('a region that draws only text, when the app gives the body a class that draws a box-less wrapper around it on screen, is seen on screen (#2476)', async () => {
+	try {
+		await seen_after_restyle('class="boxless"', () => document.body.classList.add('pinned-above'));
+	} finally {
+		document.body.classList.remove('pinned-above');
+	}
+});
+
 /** Every change to the style attribute of `el` from now on. */
 function style_writes(el: Element): MutationRecord[] {
 	const seen: MutationRecord[] = [];

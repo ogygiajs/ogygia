@@ -9,7 +9,7 @@ type Seen = { crosses: boolean; w: number; h: number };
 const { depth: DEPTH, budget: BUDGET, pieces, hidden, opaque, union } = REACH;
 const NONE: readonly Element[] = [];
 const SWAPS: MutationObserverInit = { childList: true, characterData: true, subtree: true };
-const MOVES: MutationObserverInit = { childList: true };
+const MOVES: MutationObserverInit = { childList: true, attributes: true };
 
 // @why an element that is `display: contents` reports a 0,0 box, and an out-of-flow child's box is not its parent's (test: test/browser/viewport-agree.test.ts › a visible hole that is display: contents fetches when what it renders is on screen)
 function decide(
@@ -72,12 +72,10 @@ function up(n: Element): Element | null {
 	return n.parentElement ?? (n.parentNode as ShadowRoot | null)?.host ?? null;
 }
 
-function path_to(el: Element, host: Element): Node[] {
+function path_to(el: Element): Node[] {
 	const path: Node[] = [];
-	for (let n = el.parentNode; n; n = n.nodeType === 11 ? (n as ShadowRoot).host : n.parentNode) {
+	for (let n = el.parentNode; n; n = n.nodeType === 11 ? (n as ShadowRoot).host : n.parentNode)
 		path.push(n);
-		if (n === host) break;
-	}
 	return path;
 }
 
@@ -244,7 +242,7 @@ class Tracker {
 
 	#host(el: Element, host: Element | null): void {
 		const was = this.#hosts.get(el);
-		const path = host ? path_to(el, host) : NONE;
+		const path = host ? path_to(el) : NONE;
 		this.#hear_moves(el, path);
 		if (was === host) return;
 		if (was) this.#unobserve(was, el);
@@ -255,13 +253,13 @@ class Tracker {
 	}
 
 	// @why moving a node between a text-only region and its holder leaves the old holder's box as it was, so neither observer of that box reports it (test: test/browser/region-box.test.ts › a region that draws only text, when the app moves a box-less wrapper around it from a box below the screen into one on it, is seen on screen (#2472))
+	// @why a selector on an attribute, or on any ancestor of a text-only region (its holder's ancestors too), restyles a box-less wrapper with no box an observer watches changing, and so does a move that puts the holder under a new ancestor (test: test/browser/region-box.test.ts › a region that draws only text, when the app moves its holder under an element whose class draws a box-less wrapper around it on screen, is seen on screen (#2476))
 	#hear_moves(el: Element, path: readonly Node[]): void {
 		for (const n of this.#paths.get(el) ?? NONE) if (!path.includes(n)) this.#moves.stop(n, el);
 		for (const n of path) this.#moves.hear(n, el);
 		if (path.length) this.#paths.set(el, path);
 		else this.#paths.delete(el);
 	}
-
 	#moved(records: MutationRecord[]): void {
 		const touched = new Set<Element>();
 		for (const r of records) for (const el of this.#moves.of(r.target) ?? NONE) touched.add(el);
