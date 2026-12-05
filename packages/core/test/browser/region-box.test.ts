@@ -414,40 +414,80 @@ it('a region holding twenty cards at its top level, below the screen, stays asle
 it('a region holding fifty cards at its top level, below the screen, stays asleep until it is scrolled to (#2470 review 9)', () =>
 	asleep_below_until_scrolled('<div style="height: 40px">card</div>'.repeat(50)));
 
-const SHOWN = `<style>.p { display: none } .open .p { display: contents } .q { display: none } .open .q { display: block; height: 0 }</style>`;
+const SHOWN = `<style>.p { display: none } .open .p { display: contents } .q { display: none } .open .q { display: block; height: 0 } .t { display: none } .open .t { display: block }</style>`;
 
-async function wakes_when_shown(html: string, on_screen_before: boolean): Promise<void> {
+const ITEMS = (n: number) => '<p style="margin: 0; height: 50px">item</p>'.repeat(n);
+
+/** Show a region's hidden content only once the tracker has decided while it is hidden: it said
+ *  the region is unseen, or it woke it. */
+async function wakes_when_shown(
+	html: string,
+	{ asleep, y = 0 }: { asleep: boolean; y?: number }
+): Promise<void> {
 	root = document.createElement('div');
 	root.innerHTML = `${SHOWN}${html}`;
 	document.body.prepend(root);
+	scrollTo(0, y);
 	const el = root.querySelector('ogygia-region')!;
 	let fired = 0;
-	once_on_screen(el, '0px', () => fired++);
+	let unseen = 0;
+	once_on_screen(
+		el,
+		'0px',
+		() => fired++,
+		() => unseen++
+	);
+	await expect.poll(() => fired + unseen, { timeout: 2_000 }).toBeGreaterThan(0);
 	await frame();
-	await frame();
-	expect(fired, 'asleep while hidden').toBe(0);
-	expect(on_screen(el), 'a one-off read while hidden').toBe(on_screen_before);
+	if (asleep) {
+		expect(fired, 'asleep while hidden').toBe(0);
+		expect(on_screen(el), 'a one-off read while hidden').toBe(false);
+	}
 	root.classList.add('open');
-	await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
-	expect(on_screen(el), 'a one-off read once shown').toBe(true);
+	try {
+		await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
+		expect(on_screen(el), 'a one-off read once shown').toBe(true);
+	} finally {
+		scrollTo(0, 0);
+	}
 }
 
 it('a region on screen whose hidden piece is shown as display: contents by a class outside the region wakes (#2470 review 10)', () =>
-	wakes_when_shown(R('<div class="p"><div style="height: 50px">x</div></div>'), false));
+	wakes_when_shown(R('<div class="p"><div style="height: 50px">x</div></div>'), { asleep: true }));
 
 it('a region below the screen whose hidden piece is shown with no height, holding a fixed box on screen, wakes (#2470 review 10)', () =>
-	wakes_when_shown(below(R(`<div class="q">${FIXED}</div>`)), false));
+	wakes_when_shown(below(R(`<div class="q">${FIXED}</div>`)), { asleep: true }));
 
 it('a region on screen whose hidden piece, inside a display: contents span, is shown as display: contents wakes (#2470 review 10)', () =>
 	wakes_when_shown(
 		R(
 			'<span style="display: contents"><div class="p"><div style="height: 50px">x</div></div></span>'
 		),
-		false
+		{ asleep: true }
 	));
 
-it('a region on screen whose hidden piece holds more elements than one walk reads stays asleep while hidden, and wakes when shown (#2470 review 10)', () =>
+it('a region on screen whose hidden piece holds more elements than one walk reads wakes by the time it is shown (#2470 review 10)', () =>
+	wakes_when_shown(R(`<div class="p">${ITEMS(REACH.budget + 72)}</div>`), { asleep: false }));
+
+it('a region on screen whose hidden piece holds a box nested deeper than the walk reads wakes by the time it is shown (#2470 review 11)', () =>
 	wakes_when_shown(
-		R(`<div class="p">${'<p style="margin: 0">item</p>'.repeat(REACH.budget + 72)}</div>`),
-		false
+		R(
+			'<div class="p"><span style="display: contents"><span style="display: contents"><div style="height: 50px">x</div></span></span></div>'
+		),
+		{ asleep: false }
 	));
+
+it('a region whose hidden piece holds more items than the walk reads, scrolled so that only items past the walk are on screen once shown, wakes by the time it is shown (#2470 review 11)', async () => {
+	document.documentElement.style.overflowAnchor = 'none';
+	try {
+		await wakes_when_shown(
+			`${R(`<div class="p">${ITEMS(200)}</div>`)}<div style="height: 20000px"></div>`,
+			{ asleep: false, y: 7000 }
+		);
+	} finally {
+		document.documentElement.style.overflowAnchor = '';
+	}
+});
+
+it('a region that draws only text, inside a hidden tab panel outside the region, stays asleep while the panel is hidden and wakes when it is shown (#2470 review 11)', () =>
+	wakes_when_shown(`<div class="t"><p>${R('hello')}</p></div>`, { asleep: true }));
