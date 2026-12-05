@@ -1190,6 +1190,34 @@ test('a host inside a plain template’s content is never planned and keeps no m
 	expect(marks_in(document.querySelector('demo-card template')!)).toEqual([]);
 });
 
+test.each([
+	[
+		'in a host',
+		'<demo-card><p>a</p><div><template shadowrootmode="bogus"><x-k><!--og-c 0.0 c--><i>z</i></x-k></template></div><i>y</i></demo-card>',
+		['<!--og-c 0.0 c-->']
+	],
+	[
+		'around a host',
+		'<div><template shadowrootmode="bogus"><demo-card><p>a</p><!--og-c 0.0 c--></demo-card></template></div><demo-card>b</demo-card>',
+		['<!--og-c 0.0 c-->']
+	]
+])(
+	'a template with a mode the browser does not know is plain to the plan and to the restore alike: it keeps what the page wrote, %s, and the live host is restored (#2529)',
+	async (_, inner, kept) => {
+		const s = await transformMarkup(doc(island(inner)), fake_scoped, { kind: 'document' });
+		expect(s.planned).toBe(1);
+		document.head.insertAdjacentHTML('beforeend', SHEET);
+		document.body.setHTMLUnsafe(
+			s.html.slice(s.html.indexOf('<body>') + 6, s.html.lastIndexOf('</body>'))
+		);
+		expect(restore(document)).toBe(1);
+		const t = document.querySelector<HTMLTemplateElement>('template[shadowrootmode]')!;
+		expect(t.content.querySelector('[og-h], [og-c]')).toBeNull();
+		expect(marks_in(t)).toEqual(kept);
+		expect(document.querySelector('ogygia-region > demo-card')!.shadowRoot).not.toBeNull();
+	}
+);
+
 test('a host in a plain template beside a live one is never planned and keeps no marks; the live one is restored (#2529)', async () => {
 	const s = await served(
 		'<template><demo-card><p>a</p></demo-card></template><demo-card>b</demo-card>'
