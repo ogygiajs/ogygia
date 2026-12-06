@@ -109,11 +109,12 @@ function sigOf(endpoint: string): string | null {
  * refused, or failed (the request or the body breaking off) is never a rejection.
  *
  * `visit`: the scope of the page whose holes these are (the page on screen by default; a navigation
- * hands the next page's, runtime/session.ts `PageVisit`). The batch is its: the visit ending stops
- * the request and lets go of its body. Every other end lets go of the body too (the end mark, a
- * stall, a refusal), and the holes it did not carry fetch on their own, but for a server error or
- * a 429 to the whole batch: that is each hole's own try failing, and they wait for the page's next
- * try together (./hole-retries.ts), not each asking at once on its own (#2371).
+ * hands the next page's, runtime/session.ts `PageVisit`). The batch belongs to every page whose
+ * holes it carries: a navigation to a page that wants them holds it on, and it stops the request
+ * and lets go of its body once each such page has ended. Every other end lets go of the body too
+ * (the end mark, a stall, a refusal), and the holes it did not carry fetch on their own, but for a
+ * server error or a 429 to the whole batch: that is each hole's own try failing, and they wait for
+ * the page's next try together (./hole-retries.ts), not each asking at once on its own (#2371).
  *
  * `page`: the page the holes are for, sent as the request's referrer, which is how the server knows
  * the page a hole renders for (server/render-page.ts `page_url_of`). A navigation's batch leaves
@@ -172,7 +173,6 @@ export async function streamFrames(
 	let refused: 'redirected' | 'document' | undefined;
 	let final_url: string | undefined;
 	const stream = createRun(batch_stream);
-	// @why a batch is the pages' whose holes it carries: a navigation to a page that wants them leaves them to it, so it ends only once every such page has ended (test: test/browser/hole-batch.test.ts › a batch a navigation leaves the next page's holes to goes on after the page that sent it ends, and no hole asks again (#2535))
 	const batch_scope = rootLife();
 	const holders = new Set<Life>();
 	let called_off = false;
