@@ -510,6 +510,8 @@ export interface MarkRecord {
 	hosts: Map<number, HostRecord>;
 	/** each host left without the plan it would have had */
 	lost: readonly LostPlan[];
+	/** a planned host opens after the page's body ended: its restore cannot wait in front of `</body>` */
+	late: boolean;
 }
 
 const attr_map = (attrs: Attr[]): Record<string, string> => {
@@ -762,6 +764,7 @@ export function mark_with(
 	let in_body = kind !== 'document';
 	let ended = false;
 	let last_was_pre_start = false;
+	let late = false;
 
 	const top = () => stack[stack.length - 1];
 	const under_now = () => (top() ? top().under : -1);
@@ -835,6 +838,7 @@ export function mark_with(
 					inner_end: tok.end
 				});
 				h_mark = is_planned ? ` og-h="${host}"` : ` og-u="${host}"`;
+				if (is_planned && ended) late = true;
 			}
 			if (s_mark || c_mark || h_mark) {
 				out.push(html.slice(pos, tok.name_end), `${s_mark}${c_mark}${h_mark}`);
@@ -918,7 +922,7 @@ export function mark_with(
 	}
 	if (!hosts.size) return null;
 	out.push(html.slice(pos));
-	return { html: out.join(''), record: { kind, source: html, hosts, lost } };
+	return { html: out.join(''), record: { kind, source: html, hosts, lost, late } };
 }
 
 /** Does `html` close everything it opens, and nothing it did not? A render's result is spliced into

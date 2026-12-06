@@ -271,6 +271,7 @@ class Response {
 	ids = 0;
 	restorer = false;
 	head_open = true;
+	body_seen = false;
 	stand_ins = false;
 	first_load = false;
 	buffer: string[] | null = null;
@@ -864,7 +865,7 @@ async function rewrite_chunk(
 	outside.write(html, pos, html.length, out);
 	const script =
 		restored || stand_ins ? restore_of(res, check ? check_script(check) : '', full, shown) : null;
-	const body = place(res, script, scanned.safe, page.body, out);
+	const body = place(res, script, scanned.safe, page.body && !res.scan.late, out);
 	return { html: out.join(''), head: head.join(''), body };
 }
 
@@ -1033,6 +1034,8 @@ async function rewrite_whole(
 			}
 	const body =
 		s.planned || s.stand_ins ? (s.check ? check_script(s.check) : '') + RESTORER_SCRIPT : '';
+	if (!res.body_seen || marked.record.late)
+		return { html: s.html + body, head: head.join(''), body: '' };
 	return { html: s.html, head: head.join(''), body };
 }
 
@@ -1052,6 +1055,7 @@ export function rewrite_pass(
 	return {
 		async document(html, page) {
 			if (res.paged) {
+				res.body_seen ||= page.body;
 				(res.buffer ??= []).push(html);
 				if (!page.done) return { html: '', head: '', body: '' };
 				const doc = res.buffer.join('');

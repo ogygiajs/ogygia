@@ -88,6 +88,9 @@ export interface ScanState {
 	} | null;
 	/** chunks with no match not read yet: read only when a later chunk has one */
 	pending: string[];
+	/** a matched element opened after the page's body ended: a restore for it cannot wait in front
+	 *  of `</body>` */
+	late: boolean;
 	/** the end of the last chunk read that its own markup left open (a tag, a comment, a raw-text
 	 *  element): read again in front of the next chunk, so it reads as the browser does */
 	carry: string;
@@ -123,6 +126,7 @@ export function scan_state(
 		inert: 0,
 		open: null,
 		pending: [],
+		late: false,
 		carry: ''
 	};
 }
@@ -450,6 +454,7 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 					shadow = state.shadows > 0;
 					template = state.templates > 0;
 					inert = state.inert > 0;
+					if (elements.body_ended) state.late = true;
 				}
 			}
 		}
