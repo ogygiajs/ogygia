@@ -14,7 +14,15 @@ import { plainFlights } from '@ogygia/machine';
 import type { Life, Run } from '@ogygia/machine';
 import { frameAddress, older_by, stands_at } from '../frame.ts';
 import { is_media_query, on_trigger, WAKE } from '../contract/trigger.ts';
-import { OG_FP, OG_HOLE, OG_KEPT, OG_STATIC, OGYGIA_REGION_CSS } from '../wire-markup.ts';
+import {
+	OG_FP,
+	OG_HEAD,
+	OG_HOLE,
+	OG_KEPT,
+	OG_STAND_INS,
+	OG_STATIC,
+	OGYGIA_REGION_CSS
+} from '../wire-markup.ts';
 import {
 	failed_download,
 	import_again,
@@ -461,6 +469,20 @@ export function region_fragment(html: VerifiedHtml): {
 				)
 				.then(() => undefined)
 		: Promise.resolve();
+	for (const node of frag.querySelectorAll(`[${OG_HEAD}], style[${OG_STAND_INS}]`)) {
+		const key = node.getAttribute(OG_HEAD);
+		const found = document.head.querySelector(
+			key === null ? `style[${OG_STAND_INS}]` : `${node.localName}[${OG_HEAD}="${CSS.escape(key)}"]`
+		);
+		if (found !== null) {
+			node.remove();
+			sheets.push(found);
+			continue;
+		}
+		runtime_session.claim_page_head(node);
+		document.head.appendChild(node);
+		sheets.push(node);
+	}
 	const parsed = answerParsed
 		? (answerParsed({ fragment: frag }) as Promise<void> | undefined)
 		: undefined;

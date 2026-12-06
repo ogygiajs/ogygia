@@ -77,3 +77,27 @@ test('a page sheet a region answer lifted into the head leaves with the page, an
 	expect(getComputedStyle(b!).color).not.toBe('rgb(255, 0, 0)');
 	expect(lifted()).toEqual([]);
 });
+
+test('a page sheet a region answer lifted stays, once, when the next page lists the same sheet in its own head', async () => {
+	window.fetch = async (input) => {
+		const u = String(input);
+		if (u.includes('__ogygia__'))
+			return html_response(`${PAGE_SHEET}<p class="lift-2577" data-served>hello</p>`, ENDPOINT);
+		return html_response(
+			`<!doctype html><html><head><meta name="ogygia-router" content="plain"><title>c</title><style data-og-head="page.lift-2577">.lift-2577 { color: rgb(255, 0, 0); }</style></head><body><p class="lift-2577" data-c>c</p></body></html>`,
+			u
+		);
+	};
+	document.body.innerHTML = `<ogygia-region render="defer" when="load" endpoint="${ENDPOINT}"><p data-fallback>…</p></ogygia-region>`;
+	subscribe_realms(realms);
+	bootDev(realms);
+	await expect
+		.poll(() => document.querySelector('[data-served]'), { timeout: 10_000 })
+		.not.toBeNull();
+
+	await new SpaRouter().navigate(new URL('/nav-lifted-head-sheet-c', location.href));
+	const c = document.querySelector('[data-c]');
+	expect(c).not.toBeNull();
+	expect(document.head.querySelectorAll('[data-og-head="page.lift-2577"]')).toHaveLength(1);
+	expect(getComputedStyle(c!).color).toBe('rgb(255, 0, 0)');
+});
