@@ -977,10 +977,8 @@ export function hydrate_island(
 					for (const own of kept)
 						if (own !== reads.last)
 							console.error(
-								`${new OgygiaError('island_hydrate_failed', { entry }).message}\n${String(own)}`.replaceAll(
-									'%',
-									'%%'
-								),
+								'%s',
+								`${new OgygiaError('island_hydrate_failed', { entry }).message}\n${String(own)}`,
 								own
 							);
 					throw reads.last;

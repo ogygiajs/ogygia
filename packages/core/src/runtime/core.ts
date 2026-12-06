@@ -333,7 +333,7 @@ function say_island_failed(entry: string | null, err: unknown): void {
 	if (kit_boot_failed(err)) return;
 	const load = is_failed_import(err);
 	const said = line(load ? LOAD_FAILED : 'island_hydrate_failed', { entry });
-	console.error(`${said}\n${String(err)}`.replaceAll('%', '%%'), err);
+	console.error('%s', `${said}\n${String(err)}`, err);
 	// oxlint-disable-next-line ogygia/no-silent-failures -- dev only, never rejects (its failure leaves the error above)
 	if (load && import.meta.env.DEV && entry) void recover_from_stale_deps(island_module_url(entry));
 }
