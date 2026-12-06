@@ -199,7 +199,7 @@ function around(elements: OpenElements, i: number, up: Context): Context {
 
 function island_around(state: ScanState, csr: boolean): boolean {
 	const islands = state.islands;
-	return islands.length === 0 ? csr : islands[islands.length - 1];
+	return islands.length === 0 ? csr && !state.elements.body_ended : islands[islands.length - 1];
 }
 
 const NONE: Matcher = { test: () => false, needles: [] };

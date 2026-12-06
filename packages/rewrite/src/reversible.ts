@@ -448,6 +448,14 @@ export function template_kind(
 	return mode === 'open' || mode === 'closed' ? TEMPLATE_ROOT : TEMPLATE_PLAIN;
 }
 
+// @why markup after </body> is the page shell's, never Svelte's render, though the browser puts it in the body (test: test/rewrite.test.ts › a host after </body> of a Kit-hydrated page is not Svelte’s: it keeps no marks, chunk by chunk and read whole, and the region’s host keeps its plan (#2544))
+function leave_body(frames: readonly { owned: boolean; region?: unknown }[]): void {
+	for (const f of frames) {
+		if (f.region) return;
+		f.owned = false;
+	}
+}
+
 function parent_name(open: OpenElements): string | undefined {
 	return open.cut > 0 ? open.name_at(open.cut - 1) : undefined;
 }
@@ -544,6 +552,7 @@ function plan_hosts(html: string, o: MarkOptions): Plans {
 		done: boolean;
 		hidden: boolean;
 		rooted: boolean;
+		region?: boolean;
 	}[] = context.map((name) => ({
 		host: -1,
 		owned: o.owned,
@@ -572,6 +581,7 @@ function plan_hosts(html: string, o: MarkOptions): Plans {
 		}
 	};
 	let in_body = kind !== 'document';
+	let ended = false;
 	for (const tok = new Lexer(html, new OpenElements(context, o.form)); tok.next();) {
 		if (tok.contested) break;
 		const open = tok.open;
@@ -623,7 +633,17 @@ function plan_hosts(html: string, o: MarkOptions): Plans {
 			if (!hidden && (owned || swapped) && !(parent ? parent.owned : o.owned))
 				for (const f of stack) if (f.host !== -1) planned[f.host] = true;
 			const under = parent && parent.host !== -1 && in_body ? parent.host : -1;
-			if (open.pushed) stack.push({ host, owned, name, under, done: false, hidden, rooted: false });
+			if (open.pushed)
+				stack.push({
+					host,
+					owned,
+					name,
+					under,
+					done: false,
+					hidden,
+					rooted: false,
+					region: name === 'ogygia-region'
+				});
 		} else if (tok.t === 'end') {
 			const k = open.cut;
 			const own = k < stack.length && stack[k].name === tok.name;
@@ -637,6 +657,10 @@ function plan_hosts(html: string, o: MarkOptions): Plans {
 			lose(stack, k, true, own);
 			drop_to(stack, k);
 			if (open.taken_out !== -1 && open.taken_out < stack.length) stack[open.taken_out].done = true;
+			if (open.body_ended && !ended) {
+				ended = true;
+				leave_body(stack);
+			}
 		}
 	}
 	lose(stack, context.length, true, false);
@@ -736,6 +760,7 @@ export function mark_with(
 		hidden: o.inert ?? false
 	}));
 	let in_body = kind !== 'document';
+	let ended = false;
 	let last_was_pre_start = false;
 
 	const top = () => stack[stack.length - 1];
@@ -824,7 +849,8 @@ export function mark_with(
 					under: host !== -1 && planned[host] ? host : under_now(),
 					introduced: false,
 					hidden: (parent ? (parent.hidden ?? false) : (o.inert ?? false)) || t === TEMPLATE_PLAIN,
-					is_template: t !== TEMPLATE_NONE
+					is_template: t !== TEMPLATE_NONE,
+					region: name === 'ogygia-region' ? region_kind(attrs) : undefined
 				});
 			}
 			last_was_pre_start = name === 'pre' || name === 'listing';
@@ -837,6 +863,10 @@ export function mark_with(
 				if (f.host !== -1) hosts.get(f.host)!.inner_end = tok.start;
 			}
 			drop_to(stack, k);
+			if (tok.open.body_ended && !ended) {
+				ended = true;
+				leave_body(stack);
+			}
 			last_was_pre_start = false;
 			continue;
 		}
