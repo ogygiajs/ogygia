@@ -40,11 +40,7 @@ test.beforeAll(async () => {
 });
 test.afterAll(() => srv?.kill());
 
-/**
- * The island shows anyway four seconds after its script runs, sea or not. On a busy CI runner the page
- * can take longer than that to load, so the page's clock stands still until the test moves it: the
- * deadline is never the thing a check races.
- */
+// @why a loaded CI runner can take longer than the island's 4 s fallback to load the page (test: apps/docs/e2e/home-sea-together.spec.ts › on a dark device, a sea that never comes still lets the island show four seconds after its script runs)
 async function hold_the_clock(page: Page) {
 	await page.clock.install();
 	await page.clock.pauseAt(Date.now() + 60_000);
