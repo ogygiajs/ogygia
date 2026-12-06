@@ -12593,6 +12593,26 @@
 			"reason": "walks one store's own and prototype keys, only for a store with no factory tag; proven in packages/core/test/plain-function-prop.test.ts"
 		},
 		{
+			"id": "packages/core/src/store-transport.ts > is_builtin_prototype",
+			"reason": "one set lookup per prototype store_methods walks, only for a store with no factory tag; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/store-transport.ts > global_prototypes",
+			"reason": "runs once per process, the first time an untagged store's methods are read: one pass over globalThis's own names; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/callback-refused.ts > refused_within",
+			"reason": "only after a refusal in Kit's transport: one coded error built, constant work; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/context-bridge.ts > left_behind",
+			"reason": "once per setContext key the server left behind, as an island's context is collected: one Proxy built; proven in packages/core/test/browser/context-refused-key.test.ts"
+		},
+		{
+			"id": "packages/core/src/context-bridge.ts > left_behind > fail",
+			"reason": "only when an island uses a key the server left behind: one coded error thrown; proven in packages/core/test/browser/context-refused-key.test.ts"
+		},
+		{
 			"id": "packages/core/src/store-transport.ts > store_tag",
 			"reason": "one WeakMap lookup and one property read per store encoded; proven in packages/core/test/boundary-seam.test.ts"
 		},

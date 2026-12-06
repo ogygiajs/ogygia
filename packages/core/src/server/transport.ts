@@ -15,7 +15,7 @@ import { error } from '@sveltejs/kit';
 import { OgygiaError } from '../messages/server.ts';
 import { REF_WIRE_KEY, type Ref } from '../ref.ts';
 import { ogygiaTransport } from '../transport.ts';
-import { is_refusal, refused_at } from '../callback-refused.ts';
+import { is_refusal, refused_within } from '../callback-refused.ts';
 
 const KINDS: ReadonlySet<unknown> = new Set([
 	'wire',
@@ -42,7 +42,7 @@ export const ogygiaServerTransport: typeof ogygiaTransport = {
 				return ogygiaTransport[REF_WIRE_KEY].encode(value);
 			} catch (e) {
 				throw is_refusal(e)
-					? refused_at(e, "Kit's transport", "a load's data or a remote function's result")
+					? refused_within(e, "Kit's transport (a load's data or a remote function's result)")
 					: e;
 			}
 		},

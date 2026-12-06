@@ -55,6 +55,7 @@ export function region_refusal(e: unknown, props: Record<string, unknown>, entry
 		props,
 		entry ? `region ${entry}` : 'a region',
 		(k) => `prop \`${k}\``,
-		(v) => devalue_text({ v }, { [REF_WIRE_KEY]: ref_reducer(PROP_FAMILIES) })
+		(v) => devalue_text({ v }, { [REF_WIRE_KEY]: ref_reducer(PROP_FAMILIES) }),
+		'region'
 	);
 }

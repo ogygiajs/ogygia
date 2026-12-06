@@ -16,7 +16,7 @@
  *    tag via `mark_store` (hand-written today, compiler-emitted later).
  *  - GENERIC (`svelte:writable`): any unbranded subscribe-shaped value. Decode is a plain
  *    `writable(seed)` — value + set/update/subscribe survive. One with methods of its own is
- *    refused (`function_prop_cannot_cross`, naming the method): they would not survive.
+ *    refused (`store_method_cannot_cross`, naming the method): they would not survive.
  *
  * Identity, reunification, per-request server isolation: the hub's (see ref.ts).
  */
@@ -111,8 +111,9 @@ const type_of = (v: unknown): string => (v === null ? 'null' : typeof v);
  */
 export function mark_store<T extends object>(store: T, tag: string): T {
 	if (store === null || (typeof store !== 'object' && typeof store !== 'function')) return store;
+	if (store_tag(store) !== undefined) return store;
 	store_registry().tags.set(store, tag);
-	if (Object.isExtensible(store) && !Object.hasOwn(store, STORE_TAG))
+	if (Object.isExtensible(store))
 		Object.defineProperty(store, STORE_TAG, { value: tag, enumerable: false });
 	return store;
 }
@@ -126,7 +127,7 @@ export function register_store_kind(): void {
 			const tag = store_tag(value as object);
 			if (!BROWSER && tag === undefined) {
 				const method = store_methods(value as object)[0];
-				if (method !== undefined) throw store_refused('this value', method);
+				if (method !== undefined) throw store_refused('a value that crosses', method);
 			}
 			return { t: tag ?? GENERIC_TAG, d: get(value as never) };
 		},
@@ -170,20 +171,39 @@ export function store_tag(store: object): string | undefined {
 	);
 }
 
-/** The methods a store has beyond subscribe, set and update: its own, its class's, and those a
- *  getter hands back. */
+/** The methods a store has beyond subscribe, set and update: its own, its class's, and its
+ *  getters, read from their descriptors and never run. A built-in's prototype ends the walk. */
 export function store_methods(store: object): string[] {
 	const out: string[] = [];
 	for (
 		let o: object | null = store;
-		o && o !== Object.prototype;
+		o && !is_builtin_prototype(o);
 		o = Object.getPrototypeOf(o) as object | null
 	)
 		for (const key of Object.getOwnPropertyNames(o)) {
 			if (STORE_METHODS.has(key) || out.includes(key)) continue;
 			const d = Object.getOwnPropertyDescriptor(o, key)!;
-			if (typeof (d.get ? Reflect.get(store, key) : d.value) === 'function') out.push(key);
+			if (d.get || typeof d.value === 'function') out.push(key);
 		}
+	return out;
+}
+
+let builtin_prototypes: ReadonlySet<object> | undefined;
+
+function is_builtin_prototype(o: object): boolean {
+	return (builtin_prototypes ??= global_prototypes()).has(o);
+}
+
+function global_prototypes(): ReadonlySet<object> {
+	const out = new Set<object>([Object.prototype]);
+	for (const name of Object.getOwnPropertyNames(globalThis)) {
+		const value = Object.getOwnPropertyDescriptor(globalThis, name)?.value as unknown;
+		const proto: unknown =
+			typeof value === 'function'
+				? Object.getOwnPropertyDescriptor(value, 'prototype')?.value
+				: null;
+		if (proto !== null && typeof proto === 'object') out.add(proto);
+	}
 	return out;
 }
 

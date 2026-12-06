@@ -6878,10 +6878,10 @@
 			"name": "a callback in a <Provide>’s values is refused, naming its context key (#2385)"
 		},
 		{
-			"site": "packages/core/src/context-bridge.ts > serialize_provided_context > throw:0",
-			"reason": "a store with a method of its own in setContext is refused, not dropped; proved by hand: dropping it again turns the test red",
-			"test": "packages/core/test/plain-function-prop.test.ts",
-			"name": "setContext names its context key and the method, in production too"
+			"site": "packages/core/src/context-bridge.ts > left_behind > fail > throw:0",
+			"reason": "an island that reads a setContext key left behind fails loud with store_method_cannot_cross naming the key; proved by hand: returning undefined instead turns the test red",
+			"test": "packages/core/test/browser/context-refused-key.test.ts",
+			"name": "an island that reads a key left behind fails loud with the code, naming the key"
 		},
 		{
 			"site": "packages/core/src/server/region-endpoint.ts > mint_server_region > catch:0",
