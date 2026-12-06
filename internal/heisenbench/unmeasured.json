@@ -3429,6 +3429,10 @@
 			"reason": "browser only: records the head sheets a region's painted answer uses (a WeakMap write keyed by a live element, not cloneable), constant work; proven in apps/palaestra/e2e/hole-kept-sheet.spec.ts (#275)"
 		},
 		{
+			"id": "packages/core/src/runtime/region-sheets.ts > place_sheet",
+			"reason": "browser only (its callers build the kind-and-key selector with CSS.escape, which the node DOM shim lacks): one head query per sheet a region answer lifts or a navigation took out, then one insert and a WeakMap write, constant work; packages/core/test/browser/nav-lifted-head-sheet.test.ts runs it in three engines (#2579)"
+		},
+		{
 			"id": "packages/devtools/src/profiler/index.ts > Profiler > #busy",
 			"reason": "builds the 409 Response from the recorder machine's state (a Response, not cloneable), constant work; proven in packages/devtools/test/devtools-profile-busy.test.ts (#290)"
 		},
