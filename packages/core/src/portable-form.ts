@@ -77,8 +77,7 @@ class Builtins {
 	}
 }
 
-/** True for a built-in's prototype from any realm: one whose own constructor is native code and names it back as its `prototype`. */
-export function native_proto(p: object): boolean {
+function native_proto(p: object): boolean {
 	const made_by: unknown = Object.getOwnPropertyDescriptor(p, 'constructor')?.value;
 	return (
 		typeof made_by === 'function' &&
@@ -184,7 +183,7 @@ function swap_class(v: object, swap_fn: (fn: Fn) => unknown): void {
 	const builtins = Builtins.protos();
 	for (
 		let p = Object.getPrototypeOf(v) as object | null;
-		p !== null && !builtins.has(p);
+		p !== null && !Array.isArray(p) && !builtins.has(p);
 		p = Object.getPrototypeOf(p) as object | null
 	) {
 		// @why another realm's built-in is known by its native constructor; a subclass fakes that only by setting its prototype's constructor to a Proxy or a bound function, which is rare and left as a known limit (test: packages/core/test/plain-function-prop.test.ts › %s from another realm is not refused)

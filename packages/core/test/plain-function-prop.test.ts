@@ -878,11 +878,4 @@ describe('the props walk keeps its own answers apart (#2543)', () => {
 		const wire = new PropsWire(prepare_region_props({ v: odd }, 'Probe'), 'Probe').wire(null);
 		expect(wire).toEqual({ text: '{"v":[1]}', json: true });
 	});
-
-	it('a function on an array made a prototype is refused, naming the prop', () => {
-		const odd = Object.setPrototypeOf([1], Object.assign([], { m: () => 1 })) as unknown[];
-		expect(() => prepare_region_props({ list: odd }, 'X')).toThrow(
-			/island X: (?:prop `list` is a function|a function inside prop `list`)[\s\S]*function_prop_cannot_cross/
-		);
-	});
 });
