@@ -59,32 +59,45 @@ const WITH_EXTRAS: ReadonlySet<string> = new Set([
 ]);
 const INDEX_RE = /^(?:0|[1-9]\d*)$/;
 
+const PARTS: readonly (keyof PropertyDescriptor)[] = ['value', 'get', 'set'];
 const ALL_KEYS = 0;
-const PAST_INDICES = 1;
+const ELEMENTS = 1;
 const HIDDEN_KEYS = 2;
 
-function swap_extras(v: object, swap_fn: (fn: Fn) => unknown, read: number): void {
+function swap_extras(
+	v: object,
+	swap_fn: (fn: Fn) => unknown,
+	seen: WeakSet<object>,
+	read: number
+): void {
 	const keys = Reflect.ownKeys(v);
+	const length = read === ELEMENTS ? (v as ArrayLike<unknown>).length : 0;
 	for (let i = keys.length - 1; i >= 0; i--) {
 		const k = keys[i];
 		if (typeof k === 'string') {
-			if (read === PAST_INDICES) {
-				if (INDEX_RE.test(k)) break;
+			if (read === ELEMENTS) {
 				if (k === 'length') continue;
+				if (INDEX_RE.test(k) && Number(k) < length) break;
 			} else if (read === HIDDEN_KEYS && Object.prototype.propertyIsEnumerable.call(v, k)) continue;
 		} else if (read === HIDDEN_KEYS) continue;
-		const x = (v as Record<PropertyKey, unknown>)[k];
-		if (typeof x === 'function') swap_fn(x as Fn);
+		const held = Object.getOwnPropertyDescriptor(v, k);
+		if (held !== undefined && 'value' in held) swap(held.value, swap_fn, seen);
 	}
-	if (read !== PAST_INDICES) return;
+}
+
+function swap_class(v: object, swap_fn: (fn: Fn) => unknown): void {
 	for (
 		let p = Object.getPrototypeOf(v) as object | null;
-		p !== null && p !== Array.prototype;
+		p !== null && p !== Object.prototype && !Array.isArray(p);
 		p = Object.getPrototypeOf(p) as object | null
 	)
-		for (const k of Object.getOwnPropertyNames(p)) {
-			const x = Object.getOwnPropertyDescriptor(p, k)!.value as unknown;
-			if (k !== 'constructor' && typeof x === 'function') swap_fn(x as Fn);
+		for (const k of Reflect.ownKeys(p)) {
+			if (k === 'constructor') continue;
+			const held = Object.getOwnPropertyDescriptor(p, k)!;
+			for (const part of PARTS) {
+				const x: unknown = held[part];
+				if (typeof x === 'function') swap_fn(x as Fn);
+			}
 		}
 }
 
@@ -99,12 +112,17 @@ function swap(v: unknown, swap_fn: (fn: Fn) => unknown, seen: WeakSet<object>): 
 			const next = swap(v[i], swap_fn, seen);
 			if (!Object.is(next, v[i])) (out ??= v.slice())[i] = next;
 		}
-		if (!BROWSER) swap_extras(v, swap_fn, PAST_INDICES);
+		if (!BROWSER) {
+			swap_extras(v, swap_fn, seen, ELEMENTS);
+			swap_class(v, swap_fn);
+		}
 		return out ?? v;
 	}
 	if (!is_plain(v)) {
-		if (!BROWSER && WITH_EXTRAS.has(Object.prototype.toString.call(v)))
-			swap_extras(v, swap_fn, ALL_KEYS);
+		if (BROWSER) return v;
+		if (ArrayBuffer.isView(v) && !(v instanceof DataView)) swap_extras(v, swap_fn, seen, ELEMENTS);
+		else if (WITH_EXTRAS.has(Object.prototype.toString.call(v)))
+			swap_extras(v, swap_fn, seen, ALL_KEYS);
 		return v;
 	}
 	seen.add(v);
@@ -118,6 +136,6 @@ function swap(v: unknown, swap_fn: (fn: Fn) => unknown, seen: WeakSet<object>): 
 				next;
 	}
 	if (!BROWSER && Object.getOwnPropertyNames(v).length !== keys.length)
-		swap_extras(v, swap_fn, HIDDEN_KEYS);
+		swap_extras(v, swap_fn, seen, HIDDEN_KEYS);
 	return out ?? v;
 }

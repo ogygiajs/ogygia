@@ -139,6 +139,10 @@ export interface SeedRecorder {
 	known(v: object, parent: object | null, key: string | number): void;
 }
 
+function is_array_proto(proto: unknown): boolean {
+	return Array.isArray(proto) || proto === Object.prototype;
+}
+
 /**
  * The one walk: measure a value (post-order, memoised per plain node in `memo`). Every child is
  * measured even after one disqualifies the parent: a clean sibling deeper in the tree must still
@@ -220,7 +224,7 @@ function measure_at(
 		if (
 			!BROWSER &&
 			lanes & F_JSON &&
-			(Reflect.ownKeys(v).length !== v.length + 1 || Object.getPrototypeOf(v) !== Array.prototype)
+			(Reflect.ownKeys(v).length !== v.length + 1 || !is_array_proto(Object.getPrototypeOf(v)))
 		)
 			lanes &= ~F_JSON;
 	} else {
