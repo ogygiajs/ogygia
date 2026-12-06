@@ -499,6 +499,55 @@ describe('a helper behind `export *` fan-outs', () => {
 		expect(program.page_keys.get('/app/A.ts')).toEqual(new Set(['b']));
 	});
 
+	it.each([
+		['a type alias', 'export type h = number;'],
+		['an interface', 'export interface h { x: 1 }'],
+		['a declared function', 'export declare function h(p: unknown): void;'],
+		['a declared const', 'export declare const h: number;'],
+		['a type-only re-export', "export type { h } from './t';"]
+	])(
+		'%s of the same name vanishes at runtime, so it does not hide the value `export *` hands on',
+		async (_, own) => {
+			const { program } = await follow({
+				'/r/s0.ts': `${own}\nexport * from './b';`,
+				'/r/b.ts': 'export function h(p) { return p.data.b; }'
+			});
+			expect(program.page_keys.get('/app/A.ts')).toEqual(new Set(['b']));
+		}
+	);
+
+	it('a branch that exports only a type of that name is not a second binding', async () => {
+		const { program } = await follow({
+			'/r/s0.ts': "export * from './a';\nexport * from './b';",
+			'/r/a.ts': 'export type h = number;',
+			'/r/b.ts': 'export function h(p) { return p.data.b; }'
+		});
+		expect(program.page_keys.get('/app/A.ts')).toEqual(new Set(['b']));
+	});
+
+	it('a type-only specifier re-exports no value, so `export *` hands on the value', async () => {
+		const { program } = await follow({
+			'/r/s0.ts': "export { type h } from './a';\nexport * from './b';",
+			'/r/a.ts': 'export function h(p) { return p.data.a; }',
+			'/r/b.ts': 'export function h(p) { return p.data.b; }'
+		});
+		expect(program.page_keys.get('/app/A.ts')).toEqual(new Set(['b']));
+	});
+
+	it('two branches that reach different bindings of one module, one of them a function and the other not, are ambiguous', async () => {
+		const { program } = await follow({
+			'/r/s0.ts': "export * from './b';\nexport * from './a';",
+			'/r/a.ts': "export { a as h } from './c';",
+			'/r/b.ts': "export { b2 as h } from './c';",
+			'/r/c.ts': dedent`
+				function a(p) { return p.data.a; }
+				const b = make();
+				export { b as a, a as b2 };
+			`
+		});
+		expect(program.page_keys.get('/app/A.ts')).toBe('all');
+	});
+
 	it('ten modules that each `export *` all ten resolve each module at most once per hop count', async () => {
 		const files: Record<string, string> = { '/r/x.ts': 'export const k = 1;' };
 		for (let i = 0; i < 10; i++)
