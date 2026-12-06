@@ -176,6 +176,16 @@ describe('an earlier render the origin replays', () => {
 		expect(by.made_for).toBe('session=b');
 	});
 
+	it('misses a fragment kept without the cookie inside a fresh render (a known limit)', async () => {
+		let fragment: string | null = null;
+		const w = world((e) => (fragment ??= `<p>${e.cookies.get('session')}</p>`));
+		await w.get('session=a');
+		w.clock.now = 1_000_000;
+		await w.get('');
+		expect(await w.get('hl_locale=en')).toContain('<p>a</p>');
+		expect(w.cdn.crossed.map((c) => c.served_to)).toEqual([]);
+	});
+
 	it('leaves an answer whose body broke its own', async () => {
 		const made = new Provenance();
 		const request = ask('session=a');
