@@ -12,22 +12,26 @@ export const kept_slot = (slot: Element): string | undefined => (slot as Slotted
  *  slot of the same id when `root` was placed from a fetched answer (a script may have changed the
  *  live slot before `root` connected), else the slot as it stands now. */
 export function keep_slots(root: ParentNode, copy?: string | null): void {
-	const slots = root.querySelectorAll('ogygia-slot');
-	if (slots.length === 0) return;
-	const by_id =
-		copy != null && copy.includes('<ogygia-slot')
-			? answer_slots(parse_region_html(vouch_page_html(copy)))
-			: null;
-	for (const slot of slots)
-		(slot as Slotted)[SLOT_HTML] ??= by_id?.get(slot.getAttribute(OG_SLOT) ?? '') ?? slot.outerHTML;
+	let by_id: ReadonlyMap<string, string> | null | undefined;
+	for (const slot of root.querySelectorAll('ogygia-slot')) {
+		if ((slot as Slotted)[SLOT_HTML] !== undefined) continue;
+		by_id ??=
+			copy != null && copy.includes('<ogygia-slot')
+				? answer_slots(parse_region_html(vouch_page_html(copy)))
+				: null;
+		(slot as Slotted)[SLOT_HTML] = by_id?.get(slot.getAttribute(OG_SLOT) ?? '') ?? slot.outerHTML;
+	}
 }
 
-/** Each slot's markup in an answer, by id, read before the answer is placed. */
+/** Each slot's markup in an answer, by id, read before the answer is placed. Each slot in the
+ *  answer keeps its own markup too, so an island the answer holds has its slots kept when it
+ *  connects. */
 export function answer_slots(answer: ParentNode): ReadonlyMap<string, string> {
 	const by_id = new Map<string, string>();
 	for (const slot of answer.querySelectorAll('ogygia-slot')) {
+		const html = ((slot as Slotted)[SLOT_HTML] ??= slot.outerHTML);
 		const id = slot.getAttribute(OG_SLOT);
-		if (id !== null && !by_id.has(id)) by_id.set(id, slot.outerHTML);
+		if (id !== null && !by_id.has(id)) by_id.set(id, html);
 	}
 	return by_id;
 }
