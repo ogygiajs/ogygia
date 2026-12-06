@@ -12663,6 +12663,14 @@
 		{
 			"id": "packages/datashake/src/analysis.ts > type_only > every:0~9da3c4",
 			"reason": "one check per statement of a namespace body in a helper's module, run only for a namespace; proven in packages/datashake/test/page-keys-summaries.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/left-behind.ts > say_left_behind",
+			"reason": "once per refused setContext key on the server: one cache lookup and, the first time, one console line; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/region-server.browser.ts > say_left_behind",
+			"reason": "the browser's stand-in: does nothing, and the browser never leaves a context key behind"
 		}
 	]
 }
