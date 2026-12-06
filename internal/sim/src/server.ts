@@ -11,6 +11,7 @@
  * in (the instance's skew and symbols read from it).
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { noting_reads, read_nothing } from './cookie-reads.ts';
 import {
 	existsSync,
 	linkSync,
@@ -211,35 +212,40 @@ export async function start_server(
 		handle: (request) =>
 			env_of.run(env, () =>
 				registry_of.run(tag, () =>
-					current_server.run(instance, async () => {
-						const url = new URL(request.url);
-						const path = decodeURIComponent(url.pathname);
-						// (a static host answers HEAD as it does GET, without the body: a page asks whether a
-						// file is still there, runtime/entry-locations.ts's `is_gone`)
-						const read = request.method === 'GET' || request.method === 'HEAD';
-						const head = request.method === 'HEAD';
-						const asset = read ? files.client.get(path) : undefined;
-						if (asset !== undefined) {
-							const immutable = path.includes('/immutable/');
-							return new Response(head ? null : asset.slice(), {
-								headers: {
-									'content-type': TYPES[extname(path)] ?? 'application/octet-stream',
-									'cache-control': immutable
-										? 'public, max-age=31536000, immutable'
-										: 'public, max-age=0'
-								}
-							});
-						}
-						const page = read
-							? (files.pages.get(path === '/' ? '/index.html' : `${path}.html`) ??
-								files.pages.get(join(path, 'index.html')))
-							: undefined;
-						if (page !== undefined)
-							return new Response(head ? null : page.slice(), {
-								headers: { 'content-type': TYPES['.html'] }
-							});
-						return kit.respond(request, { getClientAddress: client_address, platform: {} });
-					})
+					current_server.run(instance, () =>
+						noting_reads(request, async () => {
+							const url = new URL(request.url);
+							const path = decodeURIComponent(url.pathname);
+							// (a static host answers HEAD as it does GET, without the body: a page asks whether a
+							// file is still there, runtime/entry-locations.ts's `is_gone`)
+							const read = request.method === 'GET' || request.method === 'HEAD';
+							const head = request.method === 'HEAD';
+							const asset = read ? files.client.get(path) : undefined;
+							if (asset !== undefined) {
+								read_nothing();
+								const immutable = path.includes('/immutable/');
+								return new Response(head ? null : asset.slice(), {
+									headers: {
+										'content-type': TYPES[extname(path)] ?? 'application/octet-stream',
+										'cache-control': immutable
+											? 'public, max-age=31536000, immutable'
+											: 'public, max-age=0'
+									}
+								});
+							}
+							const page = read
+								? (files.pages.get(path === '/' ? '/index.html' : `${path}.html`) ??
+									files.pages.get(join(path, 'index.html')))
+								: undefined;
+							if (page !== undefined) {
+								read_nothing();
+								return new Response(head ? null : page.slice(), {
+									headers: { 'content-type': TYPES['.html'] }
+								});
+							}
+							return kit.respond(request, { getClientAddress: client_address, platform: {} });
+						})
+					)
 				)
 			),
 		serves: (path) => files.client.has(path),

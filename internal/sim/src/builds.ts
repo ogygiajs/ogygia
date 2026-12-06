@@ -103,9 +103,15 @@ export default defineConfig({
 	]
 });
 `,
-	'src/hooks.server.ts': `import * as ogygia from 'ogygia/server';
+	'src/hooks.server.ts': `import { sequence } from '@sveltejs/kit/hooks';
+import * as ogygia from 'ogygia/server';
 
-export const handle = ogygia.handle();
+const sim_cookie_reads = ({ event, resolve }) => {
+	globalThis.__ogygia_sim_watch?.(event);
+	return resolve(event);
+};
+
+export const handle = sequence(sim_cookie_reads, ogygia.handle());
 `
 };
 

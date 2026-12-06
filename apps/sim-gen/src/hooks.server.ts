@@ -1,4 +1,5 @@
 import { sequence } from '@sveltejs/kit/hooks';
+import type { Handle, RequestEvent } from '@sveltejs/kit';
 import * as ogygia from 'ogygia/server';
 import { MemoryStore, postrender } from '@ogygia/postrender';
 // (a seed with a peer mounts its pages here; otherwise this hook passes every request on)
@@ -13,4 +14,16 @@ import { handle as reshaped } from '$lib/gen/reshape.server';
 const shared = globalThis as unknown as { __sim_gen_store?: MemoryStore };
 const store = (shared.__sim_gen_store ??= new MemoryStore());
 
-export const handle = sequence(postrender.handle({ store }), reshaped, ogygia.handle(), mounted);
+const sim = globalThis as { __ogygia_sim_watch?: (event: RequestEvent) => void };
+const sim_cookie_reads: Handle = ({ event, resolve }) => {
+	sim.__ogygia_sim_watch?.(event);
+	return resolve(event);
+};
+
+export const handle = sequence(
+	sim_cookie_reads,
+	postrender.handle({ store }),
+	reshaped,
+	ogygia.handle(),
+	mounted
+);

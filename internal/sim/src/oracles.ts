@@ -1784,16 +1784,11 @@ export function peer_fails_over(world: World, since: number): Broken | null {
 	return wrong.length === 0 ? null : { oracle: 'peer-failover', detail: wrong.join('\n') };
 }
 
-/** A shared cache never hands one visitor's personal bytes to another (cdn.ts records each hit
- *  served across cookies; any is a finding until the oracle can compare against the origin). */
+/** A shared cache never hands one visitor's personal bytes to another: cdn.ts records each hit
+ *  served to another cookie than its copy was made for, when a cookie the copy was made from
+ *  differs between the two (cookie-reads.ts; test/cdn-cross.node.test.ts). */
 export function no_cross_visitor_cache(world: World): Broken | null {
-	// (a file whose name carries its content's hash is the same bytes for everyone: seed 8, the
-	// runtime's chunk, made for a visitor with no cookies and served to one with a locale cookie)
-	const crossed = world.cdn.crossed.filter(
-		(c) =>
-			(c.made_for !== '' || c.served_to !== '') &&
-			!new URL(c.url).pathname.startsWith('/_app/immutable/')
-	);
+	const crossed = world.cdn.crossed;
 	return crossed.length === 0
 		? null
 		: {
