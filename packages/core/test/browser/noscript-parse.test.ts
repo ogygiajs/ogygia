@@ -288,7 +288,7 @@ function dump(n: Node): string {
 		'http://www.w3.org/1998/Math/MathML': 'm:'
 	}[e.namespaceURI ?? ''];
 	const attrs = [...e.attributes]
-		.map((a) => a.name)
+		.map((a) => `${a.name}=${JSON.stringify(a.value)}`)
 		.sort()
 		.join(',');
 	const kids = [...e.childNodes].map(dump).join('');
@@ -296,7 +296,10 @@ function dump(n: Node): string {
 		e.localName === 'template' && 'content' in e
 			? `#content(${dump(e.content as DocumentFragment)})`
 			: '';
-	const shadow = e.shadowRoot ? `#shadow(${dump(e.shadowRoot)})` : '';
+	const root = e.shadowRoot as (ShadowRoot & { clonable?: boolean; serializable?: boolean }) | null;
+	const shadow = root
+		? `#shadow[${root.mode},${root.clonable},${root.serializable},${root.delegatesFocus}](${dump(root)})`
+		: '';
 	return `<${ns ?? ''}${e.localName}${attrs ? ` ${attrs}` : ''}>${kids}${content}${shadow}</>`;
 }
 
@@ -409,7 +412,10 @@ test.each([10, 100, 1000])(
 test.each([
 	'<x-h><template shadowrootmode="open"><p><b>x</p><noscript>y</noscript><p>z</p></template></x-h>',
 	'<x-h><template shadowrootmode="open"><div><template><p><i>x</p><noscript><img src="data:,x"></noscript></template></div></template></x-h>',
-	'<template><p><b>x</p><noscript>y</noscript><p>z</p></template><x-h><template shadowrootmode="open"><b>in</b></template></x-h>'
+	'<template><p><b>x</p><noscript>y</noscript><p>z</p></template><x-h><template shadowrootmode="open"><b>in</b></template></x-h>',
+	'<x-a><template shadowrootmode="open"><x-h><template shadowrootmode="open"><p><b>x</p><noscript>y</noscript><p>z</p></template></x-h></template></x-a>',
+	'<template><x-h><template shadowrootmode="open"><p><b>x</p><noscript>y</noscript><p>z</p></template></x-h></template>',
+	'<x-h><template shadowrootmode="open" shadowrootclonable shadowrootserializable shadowrootdelegatesfocus><p><b>x</p><noscript a="1">y</noscript><p>z</p></template></x-h>'
 ])(
 	'a <noscript> in an open declarative shadow root or a template beside one reopens no formatting a full load leaves closed, in a page and a region (#2545): %s',
 	async (html) => {
