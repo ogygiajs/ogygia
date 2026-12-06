@@ -13,8 +13,9 @@ on:
   # only when a published package's files (or what builds them) changed
   pull_request:
     # ready_for_review: a draft gets no benchmark run, so one starts when it leaves draft. A PR
-    # publishes when it carries or earns `ci:preview` (or `ci:full`, .github/scripts/ci-labels.ts): a
-    # PR into main earns it. Adding the label publishes at once.
+    # publishes only when it carries `ci:preview`, `ci:bench` (its app benchmark installs this build)
+    # or `ci:full`, added by hand (.github/scripts/ci-labels.ts): no PR earns one. Adding the label
+    # publishes at once.
     types: [opened, synchronize, reopened, ready_for_review, labeled]
     paths:
       - 'packages/ogygia/**'
@@ -58,18 +59,18 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'labeled' }}
 
 jobs:
-  # Whether this run publishes: always off a pull request; on one, when it carries or earns
-  # `ci:preview` (a label event for any other label publishes nothing). A version PR
+  # Whether this run publishes: always off a pull request; on one, when it carries `ci:preview`,
+  # `ci:bench` or `ci:full` (a label event for any other label publishes nothing). A version PR
   # (changeset-release/*) publishes for real once merged: no preview to try first.
   gate:
     if: >-
       ${{ !startsWith(github.head_ref, 'changeset-release/') && (github.event.action != 'labeled' ||
-      github.event.label.name == 'ci:preview' || github.event.label.name == 'ci:full') }}
+      github.event.label.name == 'ci:preview' || github.event.label.name == 'ci:bench' ||
+      github.event.label.name == 'ci:full') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
-      pull-requests: read
     outputs:
       run: ${{ steps.gate.outputs.run }}
     steps:
@@ -83,15 +84,12 @@ jobs:
       - name: Gate
         id: gate
         env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-          BASE_REF: ${{ github.event.pull_request.base.ref }}
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
         run: |
-          if [ "${{ github.event_name }}" != "pull_request" ] || node .github/scripts/ci-labels.ts --has ci:preview; then
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
-            echo "run=false" >> "$GITHUB_OUTPUT"
+            node .github/scripts/ci-labels.ts --runs preview
           fi
 
   # (a fork's PR never publishes a preview: only this repository's branches do)
@@ -154,7 +152,7 @@ jobs:
       # from pkg.pr.new). A PR commit is requested by the pull_request run only (the push run of the
       # same commit stays quiet, so nothing runs twice), and a push to main becomes the new baseline
       # (`ogygia-main` runs the app benchmark and Heisenbench; a PR's Heisenbench run is asked for by heisenbench.yml).
-      # A PR asks only when it CARRIES `ci:bench` or `ci:full` (added by hand; earned labels do not count),
+      # A PR asks only when it carries `ci:bench` or `ci:full` (added by hand; no PR earns one),
       # since ogygiajs/bench shares the org's runner pool.
       # Forks, drafts, comment sweeps and research/* are skipped, version PRs never get here (the job's `if`). This never fails
       # the job: without BENCH_TOKEN it skips with a notice, and a refused request only warns.
