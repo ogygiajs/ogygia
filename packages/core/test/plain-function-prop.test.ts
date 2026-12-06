@@ -17,6 +17,7 @@ import { ogygiaServerTransport } from '../src/server/transport.ts';
 import { REF_WIRE_KEY } from '../src/ref.ts';
 import { store_methods } from '../src/store-transport.ts';
 import { key_name } from '../src/contract/context-key.ts';
+import { json_node, measure, MeasureMemo } from '../src/seed-refs.ts';
 
 // the mark ogygia's server build gives every compiled snippet and createRawSnippet
 const SNIPPET = Symbol.for('ogygia.snippet');
@@ -515,5 +516,366 @@ describe('nothing callable crosses quietly, and a failure says where (#2385, rev
 		} finally {
 			said.mockRestore();
 		}
+	});
+});
+
+describe('a function held where the props walk did not look is refused, never dropped (#2543)', () => {
+	class Picks extends Array<number> {
+		pick() {
+			return this[0];
+		}
+	}
+	const hidden = <T extends object>(v: T): T =>
+		Object.defineProperty(v, 'onPick', { value: () => 1, enumerable: false });
+	it.each([
+		['a method on an Array subclass', () => Picks.from([1, 2])],
+		['a non-enumerable function on an object', () => hidden({ id: 1 })],
+		['a non-enumerable function on an array', () => hidden([1])],
+		['a symbol-keyed function on an array', () => Object.assign([1], { [Symbol('cb')]: () => 1 })]
+	])('%s is refused, naming the prop', (_, make) => {
+		expect(() => prepare_region_props({ list: make() }, 'X')).toThrow(
+			/island X: (?:prop `list` is a function|a function inside prop `list`)[\s\S]*function_prop_cannot_cross/
+		);
+	});
+});
+
+describe('a value the props walk reads past its enumerable keys crosses as before when it holds no function (#2543)', () => {
+	it('an array from another realm crosses on the same lane as one from this realm', () => {
+		const other = vm.runInNewContext('[1, 2]') as number[];
+		expect(() => prepare_region_props({ v: other }, 'X')).not.toThrow();
+		expect(wire_of(other)).toBe(wire_of([1, 2]));
+	});
+
+	it('an array whose prototype was set to Object.prototype is not refused for its inherited methods', () => {
+		const odd = Object.setPrototypeOf([1], Object.prototype) as unknown[];
+		expect(() => prepare_region_props({ v: odd }, 'X')).not.toThrow();
+	});
+
+	it('an array whose prototype was set to Object.prototype, holding undefined, is not refused for its inherited methods', () => {
+		const odd = Object.setPrototypeOf([undefined], Object.prototype) as unknown[];
+		expect(() => wire_of(odd)).not.toThrow();
+	});
+
+	it.each([
+		[
+			'a Date that holds itself',
+			() => {
+				const d = Object.assign(new Date(0), { self: null as unknown });
+				d.self = d;
+				return d;
+			}
+		],
+		[
+			'two Dates that hold each other',
+			() => {
+				const a = Object.assign(new Date(0), { other: null as unknown });
+				a.other = Object.assign(new Date(1), { other: a });
+				return a;
+			}
+		],
+		[
+			'a typed array that holds itself',
+			() => {
+				const u = Object.assign(new Uint8Array(1), { self: null as unknown });
+				u.self = u;
+				return u;
+			}
+		],
+		[
+			'a Map that holds itself',
+			() => {
+				const m = Object.assign(new Map(), { self: null as unknown });
+				m.self = m;
+				return m;
+			}
+		]
+	])('%s crosses as before, never overflowing the stack', (_, make) => {
+		expect(() => wire_of(make())).not.toThrow();
+	});
+
+	it('a hidden getter is never run while the props are read, so its error never escapes bare', () => {
+		const item = Object.defineProperty({ id: 1 }, 'h', {
+			get() {
+				throw new Error('boom');
+			}
+		});
+		expect(() => prepare_region_props({ item }, 'X')).not.toThrow();
+	});
+});
+
+describe('a function held deeper where the props walk did not look is refused, never dropped (#2543)', () => {
+	const cb = () => 1;
+	class Firsts extends Array<number> {
+		get first() {
+			return this[0];
+		}
+	}
+	class Walks extends Array<number> {
+		[Symbol.for('walk')]() {
+			return this[0];
+		}
+	}
+	class Bytes extends Uint8Array {
+		head() {
+			return this[0];
+		}
+	}
+	class Day extends Date {
+		f() {
+			return 1;
+		}
+	}
+	class Table extends Map {
+		f() {
+			return 1;
+		}
+	}
+	class Bag extends Set {
+		f() {
+			return 1;
+		}
+	}
+	class Posing extends Uint8Array {
+		get BYTES_PER_ELEMENT() {
+			return 1;
+		}
+		f() {
+			return this[0];
+		}
+	}
+	class Owning extends Uint8Array {
+		f() {
+			return this[0];
+		}
+	}
+	Object.defineProperty(Owning.prototype, 'BYTES_PER_ELEMENT', { value: 1 });
+	class Named extends Uint8Array {
+		f() {
+			return this[0];
+		}
+	}
+	Object.defineProperty(Named.prototype, 'constructor', { value: Uint8Array });
+	const big_index = () => {
+		const a = Object.assign([1], { cb }) as unknown as Record<string, unknown>;
+		a['4294967295'] = 1;
+		return a;
+	};
+	it.each([
+		['an object holding a function, kept on an array', () => Object.assign([1], { meta: { cb } })],
+		[
+			'an object holding a function, under a hidden key',
+			() => Object.defineProperty({ id: 1 }, 'meta', { value: { cb }, enumerable: false })
+		],
+		['a function kept on a typed array', () => Object.assign(new Uint8Array(2), { cb })],
+		['a function kept on an array before a key past the last index', big_index],
+		['a getter on an Array subclass', () => Firsts.from([1])],
+		['a symbol-keyed method on an Array subclass', () => Walks.from([1])],
+		['a method on a typed-array subclass', () => new Bytes(2)],
+		['a method on a Date subclass', () => new Day(0)],
+		['a method on a Map subclass', () => new Table()],
+		['a method on a Set subclass', () => new Bag()],
+		[
+			'a method on a typed-array subclass that owns a BYTES_PER_ELEMENT getter',
+			() => new Posing(1)
+		],
+		['a method on a typed-array subclass that owns a BYTES_PER_ELEMENT value', () => new Owning(1)],
+		[
+			'a method on a typed-array subclass whose constructor is set to a built-in',
+			() => new Named(1)
+		]
+	])('%s is refused, naming the prop', (_, make) => {
+		expect(() => prepare_region_props({ list: make() }, 'X')).toThrow(
+			/island X: (?:prop `list` is a function|a function inside prop `list`)[\s\S]*function_prop_cannot_cross/
+		);
+	});
+});
+
+describe('a function the serializer would reach inside a Map, a Set or another realm’s object is refused, never dropped (#2543)', () => {
+	const cb = () => 1;
+	class Picks extends Array<number> {
+		pick() {
+			return this[0];
+		}
+	}
+	class Day extends Date {
+		f() {
+			return 1;
+		}
+	}
+	class Buffer2 extends ArrayBuffer {
+		f() {
+			return 1;
+		}
+	}
+	class View extends DataView<ArrayBuffer> {
+		f() {
+			return 1;
+		}
+	}
+	class Link extends URL {
+		f() {
+			return 1;
+		}
+	}
+	class Query extends URLSearchParams {
+		f() {
+			return 1;
+		}
+	}
+	const hidden = <T extends object>(v: T, key: PropertyKey = 'h'): T =>
+		Object.defineProperty(v, key, { value: cb, enumerable: false });
+	it.each([
+		['an Array subclass with a method, in a Map', () => new Map([['a', Picks.from([1])]])],
+		['an Array subclass with a method, in a Set', () => new Set([Picks.from([1])])],
+		['a Date subclass with a method, in a Map', () => new Map([['a', new Day(0)]])],
+		['an array with a hidden function, in a Map', () => new Map([['a', hidden([1])]])],
+		[
+			'an array with a symbol-keyed function, in a Map',
+			() => new Map([['a', Object.assign([1], { [Symbol('s')]: cb })]])
+		],
+		[
+			'an array with a callback kept on it, in a Map',
+			() => new Map([['a', Object.assign([1], { cb })]])
+		],
+		['an object with a hidden function, in a Set', () => new Set([hidden({ a: 1 })])],
+		['an object with a hidden function, as a Map key', () => new Map([[hidden({ a: 1 }), 1]])],
+		[
+			'an object from another realm with a hidden function',
+			() => hidden(vm.runInNewContext('({ a: 1 })') as object)
+		],
+		[
+			'an object from another realm holding an Array subclass with a method',
+			() => Object.assign(vm.runInNewContext('({})') as object, { l: Picks.from([1]) })
+		],
+		['an object with a hidden symbol-keyed function', () => hidden({ a: 1 }, Symbol('s'))],
+		['a method on an ArrayBuffer subclass', () => new Buffer2(1)],
+		['a method on a DataView subclass', () => new View(new ArrayBuffer(1))],
+		['a method on a URL subclass', () => new Link('https://example.com/')],
+		['a method on a URLSearchParams subclass', () => new Query('a=1')]
+	])('%s is refused, naming the prop', (_, make) => {
+		expect(() => prepare_region_props({ list: make() }, 'X')).toThrow(
+			/island X: (?:prop `list` is a function|a function inside prop `list`)[\s\S]*function_prop_cannot_cross/
+		);
+	});
+});
+
+describe('a subclass with nothing of its own crosses as its built-in does (#2543)', () => {
+	class Plain extends Array<number> {}
+	class Moment extends Date {}
+	class Table extends Map<string, number> {}
+	class Bytes extends Uint8Array {}
+	it.each([
+		['an Array subclass', () => Plain.from([1])],
+		['a Date subclass', () => new Moment(0)],
+		['a Map subclass', () => new Table([['a', 1]])],
+		['a typed-array subclass', () => new Bytes(2)]
+	])('%s with no method is not refused', (_, make) => {
+		expect(() => wire_of(make())).not.toThrow();
+	});
+
+	it('a setter on an Array subclass is refused, naming the prop', () => {
+		class Sets extends Array<number> {
+			set first(v: number) {
+				this[0] = v;
+			}
+		}
+		expect(() => prepare_region_props({ list: Sets.from([1]) }, 'X')).toThrow(
+			/island X: (?:prop `list` is a function|a function inside prop `list`)[\s\S]*function_prop_cannot_cross/
+		);
+	});
+});
+
+describe('a built-in a runtime writes in JavaScript crosses as before, and an odd one keeps a coded error (#2543)', () => {
+	it.each([
+		['a URL', () => new URL('https://example.com/a')],
+		['a URLSearchParams', () => new URLSearchParams('a=1')],
+		['a Buffer', () => Buffer.from('hi')],
+		['a Buffer in an object in an array', () => [{ b: Buffer.from('x') }]],
+		['a URL in a Map', () => new Map([['u', new URL('https://example.com/')]])]
+	])('%s is not refused', (_, make) => {
+		expect(() => wire_of(make())).not.toThrow();
+	});
+
+	it('a Map behind a Proxy fails with a coded error, never a bare TypeError', () => {
+		expect(() => wire_of(new Proxy(new Map([['a', {}]]), {}))).toThrow(
+			/^\[ogygia\][\s\S]*not serializable/
+		);
+	});
+
+	it.each([
+		[
+			'a Set that holds itself, in a Map',
+			() => {
+				const s = new Set<unknown>();
+				s.add(s);
+				return new Map([['s', s]]);
+			}
+		],
+		[
+			'an object that holds itself, in a Map',
+			() => {
+				const o: Record<string, unknown> = {};
+				o.self = o;
+				return new Map([['o', o]]);
+			}
+		]
+	])('%s crosses, never overflowing the stack', (_, make) => {
+		expect(() => wire_of(make())).not.toThrow();
+	});
+
+	it('a snippet reached first inside a Map and then directly is still frozen where it is reached directly', () => {
+		const o = { s: bare_snippet() };
+		const out = prepare_region_props({ v: { m: new Map([['k', o]]), o } }, 'X');
+		const held = (out.v as { o: { s: { __ogRegion?: { h: string } } } }).o.s;
+		expect(held.__ogRegion?.h).toBe('<h2>hi</h2>');
+	});
+});
+
+describe('a built-in from another realm crosses as one from this realm (#2543)', () => {
+	it.each([
+		['a Date', () => vm.runInNewContext('new Date(0)') as object],
+		['a Map', () => vm.runInNewContext('new Map([["a", 1]])') as object],
+		['a Set', () => vm.runInNewContext('new Set([1])') as object],
+		['a RegExp', () => vm.runInNewContext('/x/g') as object],
+		['a boxed Number', () => vm.runInNewContext('Object(1)') as object],
+		['an ArrayBuffer', () => vm.runInNewContext('new ArrayBuffer(2)') as object],
+		['a typed array', () => vm.runInNewContext('new Uint8Array(2)') as object],
+		['an array holding a Date', () => vm.runInNewContext('[new Date(0)]') as object],
+		[
+			'a Date beside a Map',
+			() => ({ d: vm.runInNewContext('new Date(0)') as object, m: new Map() })
+		]
+	])('%s from another realm is not refused', (_, make) => {
+		expect(() => wire_of(make())).not.toThrow();
+	});
+});
+
+describe('the props walk keeps its own answers apart (#2543)', () => {
+	it('a function under a hidden key is refused as a function, not reported as a prop that could not be read', () => {
+		const item = Object.defineProperty({ id: 1 }, 'h', { value: () => 1 });
+		expect(() => prepare_region_props({ item }, 'X')).toThrow(/function_prop_cannot_cross/);
+		expect(() => prepare_region_props({ item }, 'X')).not.toThrow(
+			/prop_not_serializable|reading it threw/
+		);
+	});
+
+	it('a node a measure left part-way, when a getter under it threw, is never read as JSON-exact', () => {
+		const memo = new MeasureMemo();
+		const node = {
+			a: 1,
+			bad: {
+				get x() {
+					throw new Error('boom');
+				}
+			}
+		};
+		expect(() => measure(node, memo)).toThrow(/boom/);
+		expect(json_node(memo, node)).toBe(false);
+	});
+
+	it('an array whose prototype was set to Object.prototype stays on the JSON lane', () => {
+		const odd = Object.setPrototypeOf([1], Object.prototype) as unknown[];
+		const wire = new PropsWire(prepare_region_props({ v: odd }, 'Probe'), 'Probe').wire(null);
+		expect(wire).toEqual({ text: '{"v":[1]}', json: true });
 	});
 });

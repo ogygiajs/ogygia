@@ -6896,6 +6896,18 @@
 			"name": "a prop's getter that throws is reported naming the island and the prop"
 		},
 		{
+			"site": "packages/core/src/region-snippet.ts > prepare > catch:0",
+			"reason": "the props walk of one prop threw (a Map behind a Proxy): a refusal passes through, any other error is said naming the prop; proved by hand: without it the bare TypeError escapes and the test turns red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a Map behind a Proxy fails with a coded error, never a bare TypeError"
+		},
+		{
+			"site": "packages/core/src/region-snippet.ts > prepare > throw:0",
+			"reason": "the props walk's error, said as prop_not_serializable naming the prop; proved by hand: throwing the raw error turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a Map behind a Proxy fails with a coded error, never a bare TypeError"
+		},
+		{
 			"site": "packages/core/src/region-snippet.ts > read_failed > catch:0",
 			"reason": "the probe that finds which prop's read throws: its catch is the answer, the prop it names; proved by hand: skipping it turns the test red",
 			"test": "packages/core/test/plain-function-prop.test.ts",

@@ -139,6 +139,16 @@ export interface SeedRecorder {
 	known(v: object, parent: object | null, key: string | number): void;
 }
 
+/** True when the walk that filled `memo` found `v` JSON-exact: it holds no function at any depth. */
+export function json_node(memo: MeasureMemo, v: object): boolean {
+	const p = memo.nodes.get(v);
+	return p !== undefined && p !== IN_PROGRESS && (p & F_JSON) !== 0;
+}
+
+function is_array_proto(proto: unknown): boolean {
+	return Array.isArray(proto) || proto === Object.prototype;
+}
+
 /**
  * The one walk: measure a value (post-order, memoised per plain node in `memo`). Every child is
  * measured even after one disqualifies the parent: a clean sibling deeper in the tree must still
@@ -217,9 +227,16 @@ function measure_at(
 			lanes &= p;
 			any |= p;
 		}
-		if (!BROWSER && lanes & F_JSON && Object.keys(v).length !== v.length) lanes &= ~F_JSON;
+		if (
+			!BROWSER &&
+			lanes & F_JSON &&
+			(Reflect.ownKeys(v).length !== v.length + 1 || !is_array_proto(Object.getPrototypeOf(v)))
+		)
+			lanes &= ~F_JSON;
 	} else {
+		let own = 0;
 		for (const key in v) {
+			own++;
 			const c = (v as Record<string, unknown>)[key];
 			if (typeof c === 'string') {
 				bytes += c.length + key.length + 5;
@@ -242,6 +259,8 @@ function measure_at(
 			lanes &= p;
 			any |= p;
 		}
+		if (!BROWSER && lanes & F_JSON && Object.getOwnPropertyNames(v).length !== own)
+			lanes &= ~F_JSON;
 	}
 	let seed = 0;
 	if (bytes >= SEED_MIN_BYTES) {
