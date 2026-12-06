@@ -762,7 +762,6 @@ export function mark_with(
 		hidden: o.inert ?? false
 	}));
 	let in_body = kind !== 'document';
-	let ended = false;
 	let last_was_pre_start = false;
 	let late = false;
 
@@ -853,8 +852,7 @@ export function mark_with(
 					under: host !== -1 && planned[host] ? host : under_now(),
 					introduced: false,
 					hidden: (parent ? (parent.hidden ?? false) : (o.inert ?? false)) || t === TEMPLATE_PLAIN,
-					is_template: t !== TEMPLATE_NONE,
-					region: name === 'ogygia-region' ? region_kind(attrs) : undefined
+					is_template: t !== TEMPLATE_NONE
 				});
 			}
 			last_was_pre_start = name === 'pre' || name === 'listing';
@@ -867,10 +865,6 @@ export function mark_with(
 				if (f.host !== -1) hosts.get(f.host)!.inner_end = tok.start;
 			}
 			drop_to(stack, k);
-			if (tok.open.body_ended && !ended) {
-				ended = true;
-				leave_body(stack);
-			}
 			last_was_pre_start = false;
 			continue;
 		}
