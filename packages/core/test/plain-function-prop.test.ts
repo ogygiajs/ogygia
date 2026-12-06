@@ -3,6 +3,8 @@
 // can't cross an island boundary", which is wrong when the author passed a callback, not a snippet.
 // The error must lead with "function", name the prop, and put the plain-function case first.
 import { describe, expect, it, vi } from 'vitest';
+import vm from 'node:vm';
+import { parse } from 'devalue';
 import { prepare_region_props } from '../src/region-snippet.ts';
 import { SnippetRender } from '../src/snippet-render.ts';
 import { createRawSnippet, type Snippet } from 'svelte';
@@ -13,6 +15,8 @@ import { make_region_endpoint, mint_server_region } from '../src/server/region-e
 import { serialize_context, serialize_provided_context } from '../src/context-bridge.ts';
 import { ogygiaServerTransport } from '../src/server/transport.ts';
 import { REF_WIRE_KEY } from '../src/ref.ts';
+import { store_methods } from '../src/store-transport.ts';
+import { key_name } from '../src/contract/context-key.ts';
 
 // the mark ogygia's server build gives every compiled snippet and createRawSnippet
 const SNIPPET = Symbol.for('ogygia.snippet');
@@ -369,5 +373,119 @@ describe('a region refuses a function or a store with methods in its props in wo
 		const mint = () => make_region_endpoint('E', { s: with_reset() });
 		expect(mint).toThrow(/so the region rebuilds the store/);
 		expect(mint).not.toThrow(/island/);
+	});
+});
+
+describe('nothing callable crosses quietly, and a failure says where (#2385, review r6)', () => {
+	const cb = () => 1;
+
+	it.each([
+		['an array', () => Object.assign([1], { extra: cb })],
+		['a Date', () => Object.assign(new Date(0), { cb })],
+		['a RegExp', () => Object.assign(/x/, { cb })],
+		['a boxed BigInt', () => Object.assign(Object(1n) as object, { cb })]
+	])('a callback kept as an extra property of %s is refused, naming the prop', (_, make) => {
+		expect(() => prepare_region_props({ p: make() }, 'I')).toThrow(
+			/island I: prop `p`[\s\S]*function_prop_cannot_cross|island I: prop `p` is a function|island I: a function inside prop `p`/
+		);
+	});
+
+	it("a prop's getter that throws is reported naming the island and the prop", () => {
+		const p = {
+			get bad() {
+				throw new Error('the getter failed');
+			}
+		};
+		expect(() => prepare_region_props({ p }, 'I')).toThrow(
+			/island "?I"?[\s\S]*prop `p`[\s\S]*the getter failed/
+		);
+	});
+
+	it('a store from another realm with only subscribe, set and update crosses', () => {
+		const realm = vm.createContext({});
+		const store = vm.runInContext(
+			'(() => { let v = 0; return { subscribe(f) { f(v); return () => {}; }, set(x) { v = x; }, update(g) { v = g(v); } }; })()',
+			realm
+		) as object;
+		expect(store_methods(store)).toEqual([]);
+		expect(() => wire_of({ s: store })).not.toThrow();
+	});
+
+	it("a Map subclass from another realm is not refused for Map's own methods", () => {
+		const realm = vm.createContext({});
+		const store = vm.runInContext(
+			'class S extends Map { subscribe(f) { f(1); return () => {}; } set() { return this; } update() {} }; new S()',
+			realm
+		) as object;
+		expect(store_methods(store)).toEqual([]);
+	});
+
+	it('a store with no prototype still has its own methods found', () => {
+		const bare = Object.assign(Object.create(null) as object, writable(0), { reset() {} });
+		expect(store_methods(bare).map((m) => m.name)).toEqual(['reset']);
+	});
+
+	it('a getter on a store is named an accessor, not a method', () => {
+		class Counter {
+			subscribe(run: (v: number) => void) {
+				run(0);
+				return () => {};
+			}
+			set(_v: number) {}
+			update(_f: (v: number) => number) {}
+			get count() {
+				return 3;
+			}
+		}
+		expect(() => wire_of({ s: new Counter() })).toThrow(/accessor `count`/);
+	});
+
+	it('a method under a symbol key is refused too', () => {
+		const store = Object.assign(writable(0), { [Symbol('reset')]: () => 1 });
+		expect(() => wire_of({ s: store })).toThrow(/Symbol\(reset\)/);
+	});
+
+	it("setContext's `__proto__` key ships as that key, never as the keys of its value", () => {
+		const payload = serialize_provided_context(
+			new Map<string, unknown>([
+				['__proto__', { leaked: 1 }],
+				['ok', 1]
+			])
+		)!;
+		const out = parse(payload) as Record<string, unknown>;
+		expect(Object.hasOwn(out, 'leaked')).toBe(false);
+		expect(out.ok).toBe(1);
+	});
+
+	it('the server names a shared symbol key left behind as the app wrote it', () => {
+		const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		try {
+			const name = key_name(Symbol.for('app-cart'))!;
+			const payload = serialize_provided_context(
+				new Map<string, unknown>([[name, Object.assign(writable(0), { reset() {} })]])
+			)!;
+			expect(said.mock.calls.flat().join('\n')).toContain("Symbol.for('app-cart')");
+			expect(payload).toContain("Symbol.for('app-cart')");
+		} finally {
+			said.mockRestore();
+		}
+	});
+
+	it('the server says a left-behind context key once per key, not on every request', () => {
+		const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		try {
+			const bag = () =>
+				new Map<string, unknown>([['once', Object.assign(writable(0), { reset() {} })]]);
+			serialize_provided_context(bag());
+			serialize_provided_context(bag());
+			const lines =
+				said.mock.calls
+					.flat()
+					.join('\n')
+					.match(/context key `once`/g) ?? [];
+			expect(lines.length).toBe(1);
+		} finally {
+			said.mockRestore();
+		}
 	});
 });
