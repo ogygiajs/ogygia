@@ -14,8 +14,9 @@ name: heisenbench
 # measures (see the job).
 
 #
-# A PR runs these when it carries or earns `ci:bench` (or `ci:full`, .github/scripts/ci-labels.ts): a
-# PR into main earns it, and so does a change to a bench or a hot path. Adding the label starts them.
+# A PR asks for a Heisenbench run only when it carries `ci:bench` (or `ci:full`), added by hand
+# (.github/scripts/ci-labels.ts): no PR earns it. Adding the label starts the run. The unmeasured gate
+# is a rule, not a bench run: it runs on every PR, with or without a label.
 
 on:
   pull_request:
@@ -43,8 +44,8 @@ env:
   OGYGIA_BROWSERS: chromium
 
 jobs:
-  # Whether this PR runs them: it carries or earns `ci:bench` (a label event for any other label
-  # starts nothing). The version PR runs none.
+  # Whether this PR asks for a Heisenbench run: it carries `ci:bench` or `ci:full` (a label event
+  # for any other label starts nothing). The version PR runs none.
   gate:
     if: >-
       ${{ !startsWith(github.head_ref, 'changeset-release/') && (github.event.action != 'labeled' ||
@@ -53,7 +54,6 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      pull-requests: read
     outputs:
       run: ${{ steps.gate.outputs.run }}
     steps:
@@ -67,12 +67,9 @@ jobs:
       - name: Gate
         id: gate
         env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-          BASE_REF: ${{ github.event.pull_request.base.ref }}
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
         run: |
-          if node .github/scripts/ci-labels.ts --has ci:bench; then
+          if node .github/scripts/ci-labels.ts --runs bench; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
@@ -117,9 +114,8 @@ jobs:
   # what was unmeasured before is listed in the job summary, not failed. An exemption that names no
   # function any more fails it too.
   unmeasured:
-    needs: gate
     if: >-
-      needs.gate.outputs.run == 'true' &&
+      github.event.action != 'labeled' &&
       !github.event.pull_request.draft &&
       !startsWith(github.head_ref, 'changeset-release/')
     runs-on: ubuntu-latest
