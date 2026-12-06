@@ -16,6 +16,7 @@ import { region_css_tags } from './html-scan.ts';
 import { held_root_context, kit_page_facts_tail, kit_page_ready } from './kit-context.ts';
 import { OGYGIA_REGION_CSS } from '../wire-markup.ts';
 import { nested_context } from '../nested.ts';
+import { module_seed_ask } from '../region-parts/module-seed-ask.ts';
 
 function holds_code(props: Record<string, unknown>): boolean {
 	const todo: unknown[] = [props];
@@ -57,5 +58,6 @@ export async function render_region_html(
 	const own: string[] = [];
 	for (const href of region_css(module_url))
 		own.push(`<link rel="stylesheet" href="${href}" ${OGYGIA_REGION_CSS}>`);
-	return `${own.join('')}${region_css_tags(r.head)}${r.body}${kit_page_facts_tail()}`;
+	const root = wakes ? module_seed_ask(module_url) : false;
+	return `${own.join('')}${region_css_tags(r.head)}${r.body}${kit_page_facts_tail(root)}`;
 }

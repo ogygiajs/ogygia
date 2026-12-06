@@ -309,8 +309,10 @@ set_render_page_port({
 			proven ? () => !given_code?.() : null
 		);
 	},
-	tail() {
-		return render_page_facts_script(live_event() ?? undefined, app_transport);
+	tail(root) {
+		const event = live_event() ?? undefined;
+		if (event) note_render_page_ask(event, root);
+		return render_page_facts_script(event, app_transport);
 	},
 	version(hole_id) {
 		if (!hole_reads_page_data(hole_id)) return '';

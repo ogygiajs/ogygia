@@ -15,6 +15,7 @@
  * PAGE-STATE-SINGLETON law (dist entries can double-evaluate a module).
  */
 import { slot as shared } from '@ogygia/machine';
+import type { SeedAsk } from './seed-shape.ts';
 
 export const KIT_REQUEST_CONTEXT = '__request__';
 /** Kit's `$app/stores` server side reads `getContext('__svelte__')` — `{ page, navigating, updated }`
@@ -49,8 +50,9 @@ interface RenderPagePort {
 		region_id: string | null,
 		given_code: (() => boolean) | null
 	): Promise<void> | void;
-	/** After it rendered: what its answer carries of the page it rendered for (`''`: nothing). */
-	tail(): string;
+	/** After it rendered: what its answer carries of the page it rendered for (`''`: nothing).
+	 *  `root`: what the root's own island asks of the page, when it hydrates. */
+	tail(root: SeedAsk): string;
 	/** A hole minted in this render: the address part naming the page facts it renders from
 	 *  (`&pv=…`), `''` for a hole whose tree reads no `page.data`. */
 	version(hole_id: string): string;
@@ -100,9 +102,11 @@ export function kit_page_ready(
 	return slots.render_page?.ready(reads_data, region_id, given_code);
 }
 
-/** Append to a render root's HTML: the page facts its islands read, when it rendered for a page. */
-export function kit_page_facts_tail(): string {
-	return slots.render_page?.tail() ?? '';
+/** Append to a render root's HTML: the page facts its islands read, when it rendered for a page.
+ *  `root`: what the root's own island asks of the page, when it hydrates (a held region's root is
+ *  no `Region` of the render, which asks for the islands inside it). */
+export function kit_page_facts_tail(root: SeedAsk = false): string {
+	return slots.render_page?.tail(root) ?? '';
 }
 
 /** Append to a minted hole endpoint: its page version (server/render-page.ts), or `''`. */
