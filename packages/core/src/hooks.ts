@@ -224,6 +224,8 @@ type RequestBag = {
 	templates?: number;
 	facts: RequestFacts;
 };
+const chunk_body_end = (html: string, bag: RequestBag | undefined): number =>
+	body_end(html, bag?.templates);
 const bags = shared<WeakMap<Request, RequestBag>>({
 	name: 'ogygia.request-bags',
 	version: 1,
@@ -824,7 +826,7 @@ class OgygiaHandle {
 		bag: RequestBag
 	): Promise<string> {
 		const head = head_end(html) !== -1;
-		const end = body_end(html, bag.templates);
+		const end = chunk_body_end(html, bag);
 		const out = await pass.document(html, {
 			csr: csr_page_of(html, end, event, bag),
 			// (the router morphs a fetched page into the live one: it is rendered as an answer)
@@ -853,7 +855,7 @@ class OgygiaHandle {
 		// `</head>` from the front, `</body>` from the back. The chunk is assembled ONCE at the end.
 		const t_start = clock.mono();
 		const read = read_head(html);
-		const spans = { head_end: read.end, body_end: body_end(html, bag?.templates) };
+		const spans = { head_end: read.end, body_end: chunk_body_end(html, bag) };
 		const head = read.end === -1 ? null : html.slice(0, read.end);
 		const head_tags = head === null ? null : new HeadTags(head, read);
 		// THE EARLY START (early-holes.ts): the requests of this page's `load` holes start during the

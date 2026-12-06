@@ -4,7 +4,7 @@
 // packages/rewrite/bench.)
 import { bench } from '@bench/heisenbench/bench';
 import { assemble, locate } from '../src/server/document-assembly.ts';
-import { body_end } from '../src/markup-walk.ts';
+import { body_end, templates_open } from '../src/markup-walk.ts';
 import {
 	dedupe_head_links,
 	HeadTags,
@@ -77,6 +77,34 @@ bench(
 	{
 		setup: () => ({ html: `${head(40)}<body><p>x</p></body>` }),
 		scale: (_ctx, k) => ({ html: `${head(40 * k)}<body><p>x</p></body>` })
+	}
+);
+
+bench(
+	'body end: a page of about a megabyte with no template, read from the back',
+	({ html }) => body_end(html),
+	{
+		setup: () => ({ html: document(1200) }),
+		scale: (_ctx, k) => ({ html: document(1200 * k) })
+	}
+);
+
+bench(
+	'templates open: a streamed chunk of about a megabyte whose declarative shadow roots all close',
+	({ html }) => templates_open(html, 0),
+	{
+		setup: () => ({
+			html: document(1200).replaceAll(
+				'<section',
+				'<template shadowrootmode="open"><b></b></template><section'
+			)
+		}),
+		scale: (_ctx, k) => ({
+			html: document(1200 * k).replaceAll(
+				'<section',
+				'<template shadowrootmode="open"><b></b></template><section'
+			)
+		})
 	}
 );
 

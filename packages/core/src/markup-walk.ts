@@ -802,16 +802,22 @@ export function body_end(html: string, depth: number = 0): number {
 	if (at !== -1 && !end_tag_at(html, at, 'body')) at = -1;
 	BODY_END_RE.lastIndex = at === -1 ? 0 : at;
 	for (let m = BODY_END_RE.exec(html); m !== null; m = BODY_END_RE.exec(html)) at = m.index;
-	return at === -1 || templates_open(html, depth, at) === 0 ? at : walked_body_end(html, depth);
+	return at === -1 || template_tags(html, depth, at) === 0 ? at : walk_templates(html, depth).end;
 }
 
 // static: one search for `body_end`, reset before each use
 const BODY_END_RE = /<\/body[\t\n\f\r />]/gi;
 
-/** How many `<template>`s are open at `to` (the end of `html` by default), when `depth` were open
- *  where `html` starts: a response's chunks hand it on, for {@link body_end}. A stray
- *  `</template>` closes nothing. */
-export function templates_open(html: string, depth: number, to: number = html.length): number {
+/** How many `<template>`s are open where `html` ends, when `depth` were open where it starts: a
+ *  response's chunks hand it on, for {@link body_end}. Read as the browser reads the markup (a
+ *  `<template` in script text, a comment, an attribute or svg opens nothing, and a stray
+ *  `</template>` closes nothing), and only when the chunk spells a template tag at all. */
+export function templates_open(html: string, depth: number): number {
+	return template_tags(html, depth, html.length) === 0 ? 0 : walk_templates(html, depth).open;
+}
+
+function template_tags(html: string, depth: number, to: number): number {
+	if (depth === 0 && !ANY_TEMPLATE_RE.test(html)) return 0;
 	let open = depth;
 	TEMPLATE_RE.lastIndex = 0;
 	for (let m = TEMPLATE_RE.exec(html); m !== null && m.index < to; m = TEMPLATE_RE.exec(html))
@@ -819,9 +825,10 @@ export function templates_open(html: string, depth: number, to: number = html.le
 	return open;
 }
 
+const ANY_TEMPLATE_RE = /<template/i;
 const TEMPLATE_RE = /<\/?template[\t\n\f\r />]/gi;
 
-function walked_body_end(html: string, depth: number): number {
+function walk_templates(html: string, depth: number): { end: number; open: number } {
 	let open = depth;
 	let end = -1;
 	const at = new MarkupCursor(
@@ -833,7 +840,7 @@ function walked_body_end(html: string, depth: number): number {
 			open = at.kind === 1 ? open + 1 : Math.max(0, open - 1);
 		else if (open === 0 && at.kind === 2 && at.name === 'body') end = at.start;
 	}
-	return end;
+	return { end, open };
 }
 
 const BODY_START_RE = /<body[\t\n\f\r />]/i;
