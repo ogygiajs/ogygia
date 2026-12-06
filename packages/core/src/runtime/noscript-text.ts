@@ -153,8 +153,10 @@ export type NoscriptMarking = {
 	/** given, the `sealed` places carry their mark too, so a parse shows which it left reachable */
 	probe?: boolean;
 	reads_raw?: () => boolean;
-	/** where the page is left as text: the tags before it are written as usual, and all after it as one empty `<noembed>`, marked with the place after the last tag */
+	/** where the page is left as text: the tags before it are written as usual, and all after it with every `&` and `<` escaped, so it can build nothing in any namespace */
 	cut?: number;
+	/** each emptied `<noscript>` holds a comment naming its mark, so a parse that reads the tag as no tag at all leaves that name in its text, comments or attributes */
+	trace?: boolean;
 };
 
 /**
@@ -206,13 +208,17 @@ export function noscript_marked(
 				html.slice(from, start),
 				`<${name} ${mark}="${k}"`,
 				html.slice(tags[t + 1], end),
-				`</${name}>`
+				how.trace === true ? `<!--${mark}="${k}"--></${name}>` : `</${name}>`
 			);
 		}
 		from = tags[t + 4];
 	}
 	if (how.cut === undefined) out.push(html.slice(from));
-	else out.push(html.slice(from, how.cut), `<noembed ${mark}="${tags.length / FIELDS}"></noembed>`);
+	else
+		out.push(
+			html.slice(from, how.cut),
+			html.slice(how.cut).replaceAll('&', '&amp;').replaceAll('<', '&lt;')
+		);
 	return out.join('');
 }
 
@@ -270,6 +276,28 @@ function unattached_closed(root: ParentNode): boolean {
 	for (const host of root.querySelectorAll('*'))
 		if (host.shadowRoot && unattached_closed(host.shadowRoot)) return true;
 	return false;
+}
+
+function marks_left_as_text(
+	root: Node,
+	mark: string,
+	ks: ReadonlySet<number>,
+	out: Set<number>
+): void {
+	const walk = (root.ownerDocument ?? (root as Document)).createTreeWalker(root, 0x85);
+	const look = (data: string): void => {
+		for (let at = data.indexOf(`${mark}="`); at !== -1; at = data.indexOf(`${mark}="`, at + 1)) {
+			const k = Number.parseInt(data.slice(at + mark.length + 2), 10);
+			if (ks.has(k)) out.add(k);
+		}
+	};
+	for (let node: Node | null = walk.currentNode; node !== null; node = walk.nextNode()) {
+		if (node.nodeType === 3 || node.nodeType === 8) look((node as CharacterData).data);
+		if (node.nodeType !== 1) continue;
+		for (const attr of Array.from((node as Element).attributes)) look(attr.value);
+		if ((node as Element).localName === 'template' && 'content' in node)
+			marks_left_as_text(node.content as DocumentFragment, mark, ks, out);
+	}
 }
 
 const READS_RAW = /* @__PURE__ */ new WeakMap<Document, boolean>();
@@ -388,13 +416,27 @@ export function write_noscript_text(
 				}
 				if (check === 2) break;
 				cut = undefined;
+				const unbuilt = new Set<number>();
 				for (let t = 0; t < tags.length; t += FIELDS) {
 					const at = found[t / FIELDS];
-					if (at === undefined || (tags[t + 3] === -1) !== (at.namespaceURI === XHTML)) continue;
+					const text = tags[t + 3] !== -1;
+					if (at === undefined && text) unbuilt.add(t / FIELDS);
+					if (at === undefined || text === (at.namespaceURI === XHTML)) continue;
 					cut ??= tags[t];
-					if (tags[t + 3] !== -1) continue;
+					if (text) continue;
 					read.markup.delete(tags[t]);
 					read.raw.add(tags[t]);
+				}
+				if (unbuilt.size > 0) {
+					// @why a tag the scan read as a tag can sit where the parse reads no tag (in CDATA, a comment, an attribute, raw text), and emptying it then lets the bytes after it build; a <frameset> that drops the body drops its tags with it, and those leave no trace (test: packages/core/test/browser/noscript-parse.test.ts › a page whose <frameset> takes the body, a <noscript> with it, parses as a full load does)
+					(shadows ? write_inert : write)(
+						el,
+						noscript_marked(html, tags, mark, { heads, trace: true })
+					);
+					const misread = new Set<number>();
+					marks_left_as_text(root as Node, mark, unbuilt, misread);
+					for (const k of misread) cut = Math.min(cut ?? Infinity, tags[k * FIELDS]);
+					if (cut === undefined) judge();
 				}
 				if (cut === undefined) break;
 				if (check === 1) settled = false;
@@ -448,14 +490,6 @@ export function write_noscript_text(
 			at = ns;
 		}
 		at.textContent = text;
-	}
-	if (cut !== undefined) {
-		const rest = found[tags.length / FIELDS];
-		rest?.replaceWith(
-			rest.ownerDocument.createTextNode(
-				html.slice(cut).replace(/\r\n?/g, '\n').replaceAll('\0', '�')
-			)
-		);
 	}
 	return settled;
 }
