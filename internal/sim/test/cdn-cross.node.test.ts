@@ -43,6 +43,26 @@ describe('a copy served across cookies', () => {
 		]);
 	});
 
+	it('is a leak when the origin answers again from a page store it kept', async () => {
+		const origin = page(() => '<p>hi</p>');
+		const cdn = new Cdn(loop, async (r) => {
+			const kept = await origin(r);
+			kept.headers.set('x-ogygia-postrender', 'hit');
+			return kept;
+		});
+		await cdn.fetch(ask(''), origin);
+		await cdn.fetch(ask('hl_locale=en'), origin);
+		expect(cdn.crossed).toHaveLength(1);
+	});
+
+	it('is a leak when asking the origin again fails', async () => {
+		const origin = page(() => '<p>hi</p>');
+		const cdn = new Cdn(loop, () => Promise.reject(new Error('stopped')));
+		await cdn.fetch(ask(''), origin);
+		await cdn.fetch(ask('hl_locale=en'), origin);
+		expect(cdn.crossed).toHaveLength(1);
+	});
+
 	it('is a leak when the origin can no longer be asked', async () => {
 		const origin = page(() => '<p>hi</p>');
 		const cdn = new Cdn(loop, () => null);

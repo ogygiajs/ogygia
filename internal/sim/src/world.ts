@@ -210,7 +210,10 @@ export class World {
 			rates: o.rates,
 			downable: (url) => (o.peers ?? []).some((p) => p.replica && p.origin === url.origin)
 		});
-		this.cdn = new Cdn(this.loop);
+		this.cdn = new Cdn(this.loop, (request, by) => {
+			const list = this.servers.get(by ?? '');
+			return list === undefined ? null : list[0].handle(request);
+		});
 		// (whether the engine has idle callbacks: some seeds' engine is Safari's, which has none)
 		this.idle = o.idle ?? !this.rng.fork('idle engine').chance(0.3);
 		this.browsers = new Browsers({

@@ -5,9 +5,12 @@
  * names, and served until its `s-maxage` (else `max-age`) runs out on the CDN's clock.
  *
  * It records who each stored answer was made for (the request's cookie), so the security oracle can
- * find the one thing a shared cache must never do: hand one visitor's personal bytes to another.
+ * find the one thing a shared cache must never do: hand one visitor's personal bytes to another. A
+ * hit across cookies is asked of the origin again, off the record, as the visitor it is served to:
+ * only bytes the origin would not give that visitor are a leak (test/cdn-cross.node.test.ts).
  */
 import type { Loop } from './loop.ts';
+import { ANSWERED_BY } from './network.ts';
 
 interface Entry {
 	readonly status: number;
@@ -29,6 +32,17 @@ export interface Served {
 
 const PERSONAL = /\b(private|no-store)\b/i;
 
+/** What differs between two responses of one render by design: each response's own mark and
+ *  nonce. */
+const PER_RESPONSE = /\b(data-og-mark|nonce)="[^"]*"/g;
+
+/** A page store's kept copy (`x-ogygia-postrender`): no fresh word from the origin. */
+const KEPT = /^(hit|join)$/;
+
+/** Asks the servers of build `by` (null: the answering build is unknown) for `request`, off the
+ *  record; null when none can answer now. */
+export type AskAgain = (request: Request, by: string | null) => Promise<Response> | null;
+
 /** ms a shared cache may keep a response, or 0. */
 export function shared_ttl(headers: Headers): number {
 	const cc = headers.get('cache-control') ?? '';
@@ -42,14 +56,27 @@ export function shared_ttl(headers: Headers): number {
 
 export class Cdn {
 	readonly #loop: Loop;
+	readonly #again: AskAgain;
 	readonly #store = new Map<string, Entry[]>();
 	/** Every hit served across cookies (the security oracle reads it). */
 	readonly crossed: Served[] = [];
 	hits = 0;
 	misses = 0;
 
-	constructor(loop: Loop) {
+	constructor(loop: Loop, again: AskAgain) {
 		this.#loop = loop;
+		this.#again = again;
+	}
+
+	/** Whether `e`'s bytes are not what the origin gives `request`'s visitor. */
+	async #personal(request: Request, e: Entry): Promise<boolean> {
+		const by = e.headers.find(([h]) => h === ANSWERED_BY)?.[1] ?? null;
+		// oxlint-disable-next-line ogygia/no-silent-failures -- an origin that cannot answer again leaves the hit judged a leak
+		const theirs = await this.#again(request.clone(), by)?.catch(() => null);
+		if (theirs === null || theirs === undefined || theirs.status !== e.status) return true;
+		if (KEPT.test(theirs.headers.get('x-ogygia-postrender') ?? '')) return true;
+		const mine = new TextDecoder().decode(e.body).replace(PER_RESPONSE, '$1');
+		return (await theirs.text()).replace(PER_RESPONSE, '$1') !== mine;
 	}
 
 	/** Answers from the store, or from `origin` (storing what may be stored). */
@@ -61,7 +88,7 @@ export class Cdn {
 				if (e.until <= this.#loop.now) continue;
 				if (!e.vary.every((h, i) => (request.headers.get(h) ?? '') === e.varied[i])) continue;
 				this.hits++;
-				if (e.made_for !== cookie)
+				if (e.made_for !== cookie && (await this.#personal(request, e)))
 					this.crossed.push({ url: request.url, made_for: e.made_for, served_to: cookie });
 				const headers = new Headers(e.headers);
 				headers.set('x-sim-cache', 'hit');
