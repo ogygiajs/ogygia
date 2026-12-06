@@ -4,6 +4,7 @@
 // packages/rewrite/bench.)
 import { bench } from '@bench/heisenbench/bench';
 import { assemble, locate } from '../src/server/document-assembly.ts';
+import { body_end } from '../src/markup-walk.ts';
 import {
 	dedupe_head_links,
 	HeadTags,
@@ -76,6 +77,15 @@ bench(
 	{
 		setup: () => ({ html: `${head(40)}<body><p>x</p></body>` }),
 		scale: (_ctx, k) => ({ html: `${head(40 * k)}<body><p>x</p></body>` })
+	}
+);
+
+bench(
+	'body end: a document followed by a template left open with a </body> in it, walked to the real one',
+	({ html }) => body_end(html),
+	{
+		setup: () => ({ html: `${document(300)}<template></body>` }),
+		scale: (_ctx, k) => ({ html: `${document(300 * k)}<template></body>` })
 	}
 );
 
