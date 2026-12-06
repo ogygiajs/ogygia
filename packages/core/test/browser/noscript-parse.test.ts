@@ -237,3 +237,37 @@ test('an answer cut off right after `</noscript` keeps those characters as the n
 		texts(real.body)
 	);
 });
+
+const shapes = (root: ParentNode): string[] =>
+	[...root.querySelectorAll('noscript')].map(
+		(n) =>
+			`${n.namespaceURI} [${[...n.children].map((c) => c.localName).join(',')}] ${n.textContent}`
+	);
+
+test.each(['<svg><foreignObject>', '<svg><foreignObject><div>', '<math><mi>'])(
+	'a </template> in the head closes the template whatever is open in it, so a <noscript> after it is the head’s, as text, as a full load reads it: %s',
+	async (inner) => {
+		const html = `<!doctype html><html><head><template>${inner}</template><noscript><img src="data:,x"></noscript><meta name="after"></head><body><p>b</p></body></html>`;
+		const doc = parse(html);
+		const real = await full_load(html);
+		expect(real.head.querySelector('meta[name="after"]')).not.toBeNull();
+		expect(doc.head.querySelector('meta[name="after"]')).not.toBeNull();
+		expect(doc.body.querySelector('img, meta')).toBeNull();
+		expect(shapes(doc.head)).toEqual(shapes(real.head));
+	}
+);
+
+test.each([
+	'<div><object><svg></div><noscript><style>p{--a:1}</style></noscript>',
+	'<div><marquee><svg></div><noscript><style>p{--a:1}</style></noscript>',
+	'<div><table><svg></div><noscript><style>p{--a:1}</style></noscript>',
+	'<span><div><svg></span><noscript><style>p{--a:1}</style></noscript>'
+])(
+	'an end tag that a scope edge or a special element keeps from closing leaves the svg open, so a <noscript> after it is the svg’s, as a full load reads it, in a page and a region: %s',
+	async (html) => {
+		const page = `<!doctype html><html><head></head><body>${html}</body></html>`;
+		const real = await full_load(page);
+		expect(shapes(parse(page).body)).toEqual(shapes(real.body));
+		expect(shapes(region(html))).toEqual(shapes(real.body));
+	}
+);

@@ -54,6 +54,12 @@ const PIECES: readonly string[] = [
 	'<font>',
 	'<table>',
 	'<span>',
+	'</span>',
+	'<object>',
+	'</object>',
+	'<marquee>',
+	'</marquee>',
+	'<applet>',
 	'<![CDATA[',
 	']]>',
 	'<!-- ',
@@ -105,6 +111,22 @@ test.each([
 	"<svg a=b='c/>'><noscript>x</noscript></svg>"
 ])(
 	'noscript_spans reads a `/` that ends an unquoted attribute value as the value’s, never as a tag that closes itself, as this engine does: %s',
+	(html) => {
+		const spans = noscript_spans(html);
+		const found: string[] = [];
+		for (let k = 0; k < spans.length; k += 4) found.push(html.slice(spans[k + 1], spans[k + 2]));
+		expect(found.sort()).toEqual(engine_texts(html));
+	}
+);
+
+test.each([
+	'<div><object><svg></div><noscript><style>p{--a:1}</style></noscript>',
+	'<div><marquee><svg></div><noscript><style>p{--a:1}</style></noscript>',
+	'<div><table><svg></div><noscript><style>p{--a:1}</style></noscript>',
+	'<span><div><svg></span><noscript><style>p{--a:1}</style></noscript>',
+	'<span><p><math></span><noscript><b>x</b></noscript>'
+])(
+	'noscript_spans keeps an end tag from closing what an element between stands for, a scope edge or a special element, as this engine does: %s',
 	(html) => {
 		const spans = noscript_spans(html);
 		const found: string[] = [];
