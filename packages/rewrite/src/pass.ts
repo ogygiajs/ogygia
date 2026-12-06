@@ -824,7 +824,10 @@ async function rewrite_chunk(
 	let full = false;
 	let check: Record<string, string> | null = null;
 	let first_load = false;
-	for (const s of settled) {
+	let late = false;
+	for (let i = 0; i < settled.length; i++) {
+		const s = settled[i];
+		late ||= scanned.spans[i].late && (s.restored > 0 || s.stand_ins > 0);
 		restored += s.restored;
 		stand_ins += s.stand_ins;
 		shown += s.shown;
@@ -865,7 +868,7 @@ async function rewrite_chunk(
 	outside.write(html, pos, html.length, out);
 	const script =
 		restored || stand_ins ? restore_of(res, check ? check_script(check) : '', full, shown) : null;
-	const body = place(res, script, scanned.safe, page.body && !res.scan.late, out);
+	const body = place(res, script, scanned.safe, page.body && !late, out);
 	return { html: out.join(''), head: head.join(''), body };
 }
 

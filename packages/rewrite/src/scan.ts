@@ -88,9 +88,6 @@ export interface ScanState {
 	} | null;
 	/** chunks with no match not read yet: read only when a later chunk has one */
 	pending: string[];
-	/** a matched element opened after the page's body ended: a restore for it cannot wait in front
-	 *  of `</body>` */
-	late: boolean;
 	/** the end of the last chunk read that its own markup left open (a tag, a comment, a raw-text
 	 *  element): read again in front of the next chunk, so it reads as the browser does */
 	carry: string;
@@ -126,7 +123,6 @@ export function scan_state(
 		inert: 0,
 		open: null,
 		pending: [],
-		late: false,
 		carry: ''
 	};
 }
@@ -242,6 +238,9 @@ export interface Span {
 	template: boolean;
 	/** it sits in a plain template's content, which the browser keeps inert: no restore reaches it */
 	inert: boolean;
+	/** it opened after the page's body ended: a restore for what it restores cannot wait in front of
+	 *  `</body>` */
+	late: boolean;
 	/** why the match test threw on its name: it is not rendered, and fails with this reason */
 	failed: string | null;
 }
@@ -336,6 +335,7 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 	let shadow = false;
 	let template = false;
 	let inert = false;
+	let late = false;
 	const frees: number[] = [];
 	const refused: Refused[] = [];
 	const elements = state.elements;
@@ -380,6 +380,7 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 					shadow,
 					template,
 					inert,
+					late,
 					failed: own
 						? open.failed
 						: (open.failed ?? `the <${open.name}> has no end tag of its own`)
@@ -454,7 +455,7 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 					shadow = state.shadows > 0;
 					template = state.templates > 0;
 					inert = state.inert > 0;
-					if (elements.body_ended) state.late = true;
+					late = elements.body_ended;
 				}
 			}
 		}
