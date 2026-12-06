@@ -750,6 +750,23 @@ test.each([
 	}
 );
 
+const HIDES_IN_A_COMMENT = '<noscript><!--</noscript><b>Z</b>-->';
+test.each([
+	[1, MISREAD_B, 5, 2],
+	[2, MISREAD_G, 6, 3],
+	[3, MISREAD_B, 13, 6]
+])(
+	'a scan stopped at a pass limit of %i takes a <noscript> it read as text but the parse put in svg or math for a disagreement, so the comment that <noscript> holds hides what a full load hides',
+	async (passes, chain, n, at) => {
+		const levels = Array.from({ length: n }, (_, i) =>
+			i === at ? chain.replace('<noscript>', HIDES_IN_A_COMMENT) : chain
+		);
+		const page = `<!doctype html><html><head></head><body><math>${levels.join('')}<svg>${HIDES_IN_A_COMMENT}</noscript></svg><p>end</p></body></html>`;
+		const real = await full_load(page);
+		expect(live_beyond(scanned(page, passes).doc.body, real.body)).toEqual([]);
+	}
+);
+
 test('a scan past its budget inside a declarative shadow root shows the rest as text, leaving no mark behind', () => {
 	const body = `<div id=h><template shadowrootmode="open">${misread(20, `<mi>${FLIPS}<svg><title><noscript><b>Z</b></noscript></title></svg><noscript><b>X</b></noscript></mi>`)}</template></div><p>after</p>`;
 	const root = region(body).querySelector('#h')!.shadowRoot!;
