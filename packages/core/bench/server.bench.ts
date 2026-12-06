@@ -456,6 +456,20 @@ bench(
 	{ setup: () => remote_calls(20), scale: (_ctx, k) => remote_calls(20 * k) }
 );
 
+bench(
+	'remote call: a woken region whose own island reads page.data carries its keys, with one lookup',
+	(ctx) =>
+		remote_renders(ctx, () => render_region_html(RemoteWho, '/who.js', {}, true, REMOTE_READS), 1),
+	{ setup: () => remote_calls(20), scale: (_ctx, k) => remote_calls(20 * k) }
+);
+
+bench(
+	'in-page render: a woken region asks nothing of its page for its own island',
+	(ctx) =>
+		remote_renders(ctx, () => render_region_html(RemoteWho, '/who.js', {}, true, REMOTE_READS), 0),
+	{ setup: () => remote_calls(20, false), scale: (_ctx, k) => remote_calls(20 * k, false) }
+);
+
 const RemoteCrumb = (($$renderer: { push(s: string): void }) => {
 	const request = kit_render_context().get('__request__') as {
 		page: { params: { slug?: string }; route: { id: string | null } };

@@ -121,6 +121,7 @@ import {
 } from './server/early-holes-csp.ts';
 import { kit_gate, kit_start_ungated } from './server/kit-gate.ts';
 import { PageAsk } from './server/seed-shape.ts';
+import { module_seed_ask } from './region-parts/module-seed-ask.ts';
 import { html_has_kit_bootstrap, marks_critical } from './server/html-scan.ts';
 import { RateLimiter, is_shared_address } from './server/rate-limit.ts';
 import { analyze, MeasureMemo, set_measure_memo_reader } from './seed-refs.ts';
@@ -311,7 +312,10 @@ set_render_page_port({
 	},
 	tail(root) {
 		const event = live_event() ?? undefined;
-		if (event) note_render_page_ask(event, root);
+		if (event)
+			note_render_page_ask(event, () =>
+				root !== null && root.wakes ? module_seed_ask(root.module) : false
+			);
 		return render_page_facts_script(event, app_transport);
 	},
 	version(hole_id) {

@@ -15,7 +15,6 @@
  * PAGE-STATE-SINGLETON law (dist entries can double-evaluate a module).
  */
 import { slot as shared } from '@ogygia/machine';
-import type { SeedAsk } from './seed-shape.ts';
 
 export const KIT_REQUEST_CONTEXT = '__request__';
 /** Kit's `$app/stores` server side reads `getContext('__svelte__')` — `{ page, navigating, updated }`
@@ -51,8 +50,8 @@ interface RenderPagePort {
 		given_code: (() => boolean) | null
 	): Promise<void> | void;
 	/** After it rendered: what its answer carries of the page it rendered for (`''`: nothing).
-	 *  `root`: what the root's own island asks of the page, when it hydrates. */
-	tail(root: SeedAsk): string;
+	 *  `root`: the render's root, whose own island asks for its module's keys when it hydrates. */
+	tail(root: RenderRoot): string;
 	/** A hole minted in this render: the address part naming the page facts it renders from
 	 *  (`&pv=…`), `''` for a hole whose tree reads no `page.data`. */
 	version(hole_id: string): string;
@@ -102,10 +101,14 @@ export function kit_page_ready(
 	return slots.render_page?.ready(reads_data, region_id, given_code);
 }
 
+/** A render's root, which starts outside any `Region` (a held region's, a hole's): its module, and
+ *  whether it hydrates over its HTML. `null`: a root that never hydrates as an island. */
+export type RenderRoot = { readonly module: string; readonly wakes: boolean } | null;
+
 /** Append to a render root's HTML: the page facts its islands read, when it rendered for a page.
- *  `root`: what the root's own island asks of the page, when it hydrates (a held region's root is
- *  no `Region` of the render, which asks for the islands inside it). */
-export function kit_page_facts_tail(root: SeedAsk = false): string {
+ *  `root`: the render's root (a `Region` asks for the islands inside it; the root asks for its own
+ *  module when it wakes). */
+export function kit_page_facts_tail(root: RenderRoot): string {
 	return slots.render_page?.tail(root) ?? '';
 }
 
