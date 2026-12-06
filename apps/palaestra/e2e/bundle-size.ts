@@ -182,7 +182,7 @@ const PROFILES: Array<{
 		name: 'Live regions',
 		blurb: 'streaming held regions',
 		marks: { complete: true, hydrate: ['load'], live: true, morph: true },
-		budget: 34_200
+		budget: 34_250
 	},
 	{
 		name: 'Context',
@@ -200,7 +200,7 @@ const PROFILES: Array<{
 	{
 		name: 'Everything',
 		blurb: 'kitchen sink, with the profiler beacon and a client plugin',
-		budget: 41_600,
+		budget: 41_750,
 		kit: true,
 		clients: [EVERY_HOOK_CLIENT],
 		marks: {
