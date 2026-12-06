@@ -81,10 +81,6 @@
 			"reason": "browser only: one computed display per box-less element between a text-only region and its holder, at a frame the page's attributes changed in; the node shim has no computed style. region-box.test.ts counts its layout reads (none)"
 		},
 		{
-			"id": "packages/core/src/runtime/viewport.ts > Tracker > #note_boxless",
-			"reason": "browser only: one computed display per box-less element between a text-only region and its holder, once per settle; the node shim has no computed style. region-box.test.ts runs it"
-		},
-		{
 			"id": "packages/core/src/runtime/viewport.ts > Tracker > #settle_moved",
 			"reason": "browser only (the node DOM shim has no text ranges): once per frame with moves, one settle per text-only region a move touched; region-box.test.ts counts its layout reads in three engines"
 		},
@@ -107,14 +103,6 @@
 		{
 			"id": "packages/compiler/src/messages.ts > WARNED > macro_script_unparsed > text",
 			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/compiler/src/parse/scan.ts > lang_of",
-			"reason": "build time, per script block: two string compares, constant work; proven in packages/compiler/test/component-blocks.test.ts (#2313)"
-		},
-		{
-			"id": "packages/rewrite/src/restore.ts > restore_with > unescape",
-			"reason": "in the browser, once per restored host: one comment walk of its light DOM, linear in it; proven in packages/rewrite/test/browser/restore.test.ts (#2423)"
 		},
 		{
 			"id": "packages/rewrite/src/reversible.ts > comment_text_at",
