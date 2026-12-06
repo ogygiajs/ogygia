@@ -357,3 +357,17 @@ test('a page whose <frameset> takes the body, a <noscript> with it, still parses
 	);
 	expect(doc.documentElement).not.toBeNull();
 });
+
+test.each([
+	'<x-h><template shadowrootmode="open"><p><b>x</p><noscript>y</noscript><p>z</p></template></x-h>',
+	'<x-h><template shadowrootmode="open"><div><template><p><i>x</p><noscript><img src="data:,x"></noscript></template></div></template></x-h>',
+	'<template><p><b>x</p><noscript>y</noscript><p>z</p></template><x-h><template shadowrootmode="open"><b>in</b></template></x-h>'
+])(
+	'a <noscript> in an open declarative shadow root or a template beside one reopens no formatting a full load leaves closed, in a page and a region (#2545): %s',
+	async (html) => {
+		const page = `<!doctype html><html><head></head><body>${html}</body></html>`;
+		const real = await full_load(page);
+		expect(dump(parse(page).body)).toBe(dump(real.body));
+		expect(dump(region(html))).toBe([...real.body.childNodes].map(dump).join(''));
+	}
+);
