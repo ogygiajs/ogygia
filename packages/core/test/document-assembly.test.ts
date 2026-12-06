@@ -52,6 +52,10 @@ describe('locate', () => {
 		expect(locate(cell).body_end).toBe(-1);
 		const closed = '<body><template>a</template><table><tr><td>b</td></tr></table></body>';
 		expect(locate(closed).body_end).toBe(closed.indexOf('</body>'));
+		const upper = '<body><TEMPLATE></body></Template><TABLE></TABLE></body>';
+		expect(locate(upper).body_end).toBe(upper.lastIndexOf('</body>'));
+		const select = '<body><SELECT></body>';
+		expect(locate(select).body_end).toBe(-1);
 	});
 
 	it('reports -1 for a chunk without the point (streamed head / body chunks)', () => {
