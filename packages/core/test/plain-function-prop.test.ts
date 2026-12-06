@@ -688,3 +688,98 @@ describe('a function held deeper where the props walk did not look is refused, n
 		);
 	});
 });
+
+describe('a function the serializer would reach inside a Map, a Set or another realm’s object is refused, never dropped (#2543)', () => {
+	const cb = () => 1;
+	class Picks extends Array<number> {
+		pick() {
+			return this[0];
+		}
+	}
+	class Day extends Date {
+		f() {
+			return 1;
+		}
+	}
+	class Buffer2 extends ArrayBuffer {
+		f() {
+			return 1;
+		}
+	}
+	class View extends DataView {
+		f() {
+			return 1;
+		}
+	}
+	class Link extends URL {
+		f() {
+			return 1;
+		}
+	}
+	class Query extends URLSearchParams {
+		f() {
+			return 1;
+		}
+	}
+	const hidden = <T extends object>(v: T, key: PropertyKey = 'h'): T =>
+		Object.defineProperty(v, key, { value: cb, enumerable: false });
+	it.each([
+		['an Array subclass with a method, in a Map', () => new Map([['a', Picks.from([1])]])],
+		['an Array subclass with a method, in a Set', () => new Set([Picks.from([1])])],
+		['a Date subclass with a method, in a Map', () => new Map([['a', new Day(0)]])],
+		['an array with a hidden function, in a Map', () => new Map([['a', hidden([1])]])],
+		[
+			'an array with a symbol-keyed function, in a Map',
+			() => new Map([['a', Object.assign([1], { [Symbol('s')]: cb })]])
+		],
+		[
+			'an array with a callback kept on it, in a Map',
+			() => new Map([['a', Object.assign([1], { cb })]])
+		],
+		['an object with a hidden function, in a Set', () => new Set([hidden({ a: 1 })])],
+		['an object with a hidden function, as a Map key', () => new Map([[hidden({ a: 1 }), 1]])],
+		[
+			'an object from another realm with a hidden function',
+			() => hidden(vm.runInNewContext('({ a: 1 })') as object)
+		],
+		[
+			'an object from another realm holding an Array subclass with a method',
+			() => Object.assign(vm.runInNewContext('({})') as object, { l: Picks.from([1]) })
+		],
+		['an object with a hidden symbol-keyed function', () => hidden({ a: 1 }, Symbol('s'))],
+		['a method on an ArrayBuffer subclass', () => new Buffer2(1)],
+		['a method on a DataView subclass', () => new View(new ArrayBuffer(1))],
+		['a method on a URL subclass', () => new Link('https://example.com/')],
+		['a method on a URLSearchParams subclass', () => new Query('a=1')]
+	])('%s is refused, naming the prop', (_, make) => {
+		expect(() => prepare_region_props({ list: make() }, 'X')).toThrow(
+			/island X: (?:prop `list` is a function|a function inside prop `list`)[\s\S]*function_prop_cannot_cross/
+		);
+	});
+});
+
+describe('a subclass with nothing of its own crosses as its built-in does (#2543)', () => {
+	class Plain extends Array<number> {}
+	class Moment extends Date {}
+	class Table extends Map<string, number> {}
+	class Bytes extends Uint8Array {}
+	it.each([
+		['an Array subclass', () => Plain.from([1])],
+		['a Date subclass', () => new Moment(0)],
+		['a Map subclass', () => new Table([['a', 1]])],
+		['a typed-array subclass', () => new Bytes(2)]
+	])('%s with no method is not refused', (_, make) => {
+		expect(() => wire_of(make())).not.toThrow();
+	});
+
+	it('a setter on an Array subclass is refused, naming the prop', () => {
+		class Sets extends Array<number> {
+			set first(v: number) {
+				this[0] = v;
+			}
+		}
+		expect(() => prepare_region_props({ list: Sets.from([1]) }, 'X')).toThrow(
+			/island X: (?:prop `list` is a function|a function inside prop `list`)[\s\S]*function_prop_cannot_cross/
+		);
+	});
+});
