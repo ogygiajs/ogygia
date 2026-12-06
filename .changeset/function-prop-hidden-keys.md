@@ -2,4 +2,4 @@
 '@ogygia/core': patch
 ---
 
-A function on an Array, typed-array, Date, Map or Set subclass, under a non-enumerable key, or under a symbol key on an array is refused as an island prop, naming the prop, instead of being dropped.
+A function an island prop held where it used to be dropped (on a built-in subclass, under a hidden or symbol key, or inside a Map, a Set or another realm's object) is now refused, naming the prop.

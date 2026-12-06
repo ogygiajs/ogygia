@@ -706,7 +706,7 @@ describe('a function the serializer would reach inside a Map, a Set or another r
 			return 1;
 		}
 	}
-	class View extends DataView {
+	class View extends DataView<ArrayBuffer> {
 		f() {
 			return 1;
 		}
