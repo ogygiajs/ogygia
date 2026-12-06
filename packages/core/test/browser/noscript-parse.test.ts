@@ -647,7 +647,7 @@ test.each([
 		misread(20, `<mi>${FLIPS}<noscript><b>X</b></noscript></mi>`)
 	]
 ])(
-	'math whose readings never settle leaves no <noscript> content live and loses none, and says so unless it matches a full load, in a page and a region: %s',
+	'math whose readings never settle leaves no <noscript> content live and keeps its text, and says so unless it matches a full load, in a page and a region: %s',
 	async (_, body) => {
 		const said: string[] = [];
 		const spy = vi.spyOn(console, 'warn').mockImplementation((...args: unknown[]) => {
@@ -659,11 +659,104 @@ test.each([
 			const alone = region(body);
 			for (const root of [doc.body, alone]) {
 				expect([...root.querySelectorAll('b')].filter((b) => b.textContent === 'X')).toEqual([]);
-				expect(texts(root)).toContain('<b>X</b>');
+				expect(root.textContent).toContain('<b>X</b>');
 			}
 			const real = await full_load(page);
 			if (dump(doc.documentElement) !== dump(real.documentElement))
 				expect(said.some((s) => s.includes('noscript_scan_unsettled'))).toBe(true);
+		} finally {
+			spy.mockRestore();
+		}
+	}
+);
+
+const XHTML_NS = 'http://www.w3.org/1999/xhtml';
+const elements_of = (root: ParentNode): Element[] => {
+	const out = [...root.querySelectorAll('*')];
+	for (const t of root.querySelectorAll('template'))
+		out.push(...(t as HTMLTemplateElement).content.querySelectorAll('*'));
+	return out;
+};
+function live_beyond(got: ParentNode, want: ParentNode): string[] {
+	const bad: string[] = [];
+	const left = new Map<string, number>();
+	const key = (e: Element): string =>
+		`${e.namespaceURI}|${e.localName}|${e.childElementCount === 0 ? e.textContent : ''}`;
+	for (const e of elements_of(want)) left.set(key(e), (left.get(key(e)) ?? 0) + 1);
+	for (const e of elements_of(got)) {
+		if (e.localName === 'noscript' && e.namespaceURI === XHTML_NS && e.childElementCount > 0)
+			bad.push(`live in a noscript: ${e.innerHTML.slice(0, 60)}`);
+		const n = left.get(key(e)) ?? 0;
+		if (n === 0 && e.namespaceURI === XHTML_NS && /^[XZ]$/.test(e.textContent ?? ''))
+			bad.push(`an element a full load lacks: <${e.localName}>${e.textContent}`);
+		left.set(key(e), n - 1);
+	}
+	return bad;
+}
+const HOLDERS: readonly (readonly [string, string])[] = [
+	['an svg title', '<svg><title><noscript><b>Z</b></noscript></title></svg>'],
+	[
+		'an svg style holding a foreignObject',
+		'<svg><style><foreignObject><noscript><b>Z</b></noscript></foreignObject></style></svg>'
+	],
+	[
+		'an svg script holding a foreignObject',
+		'<svg><script><foreignObject><noscript><b>Z</b></noscript></foreignObject></script></svg>'
+	],
+	[
+		'an svg textarea holding a foreignObject',
+		'<svg><textarea><foreignObject><noscript><b>Z</b></noscript></foreignObject></textarea></svg>'
+	],
+	['an svg xmp holding a desc', '<svg><xmp><desc><noscript><b>Z</b></noscript></desc></xmp></svg>'],
+	[
+		'a math style holding an mi',
+		'<math><style><mi><noscript><b>Z</b></noscript></mi></style></math>'
+	],
+	[
+		'an svg noscript holding a foreignObject',
+		'<svg><noscript><foreignObject><noscript><b>Z</b></noscript></foreignObject></noscript></svg>'
+	],
+	['an svg title a noscript runs past', '<svg><title><noscript></title><b>Z</b></noscript></svg>']
+];
+const UNSETTLED: readonly (readonly [string, string])[] = [
+	['one math-opening noscript', misread(20, `<mi>${FLIPS}<noscript><b>X</b></noscript></mi>`)],
+	[
+		'two math-opening noscripts',
+		misread(20, `<mi>${FLIPS.repeat(2)}<noscript><b>X</b></noscript></mi>`)
+	],
+	[
+		'the other chain',
+		misread(20, `<mi>${FLIPS.repeat(4)}<noscript><b>X</b></noscript></mi>`, MISREAD_G)
+	]
+];
+test.each(
+	UNSETTLED.flatMap(([scan, page]) =>
+		HOLDERS.flatMap(([holder, html]) => [
+			[`${holder} before ${scan}`, `${html}${page}`],
+			[`${holder} inside ${scan}`, page.replace('<noscript><b>X</b>', `${html}<noscript><b>X</b>`)]
+		])
+	)
+)(
+	'a scan past its budget leaves no element a full load lacks, whatever raw text tag holds the markup, and warns, in a page and a region: %s',
+	async (_, body) => {
+		const said: string[] = [];
+		const spy = vi.spyOn(console, 'warn').mockImplementation((...args: unknown[]) => {
+			said.push(args.join(' '));
+		});
+		try {
+			const page = `<!doctype html><html><head></head><body>${body}<p>end</p></body></html>`;
+			const doc = parse(page);
+			const real = await full_load(page);
+			expect(live_beyond(doc.body, real.body)).toEqual([]);
+			const page_warned = said.some((s) => s.includes('noscript_scan_unsettled'));
+			said.length = 0;
+			const alone = region(body);
+			const real_alone = await full_load(`<!doctype html><html><head></head><body>${body}`);
+			expect(live_beyond(alone, real_alone.body)).toEqual([]);
+			const region_warned = said.some((s) => s.includes('noscript_scan_unsettled'));
+			if (dump(doc.documentElement) !== dump(real.documentElement)) expect(page_warned).toBe(true);
+			if (dump(alone) !== [...real_alone.body.childNodes].map(dump).join(''))
+				expect(region_warned).toBe(true);
 		} finally {
 			spy.mockRestore();
 		}

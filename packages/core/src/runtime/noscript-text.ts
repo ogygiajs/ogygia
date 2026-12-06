@@ -153,6 +153,8 @@ export type NoscriptMarking = {
 	/** given, the `sealed` places carry their mark too, so a parse shows which it left reachable */
 	probe?: boolean;
 	reads_raw?: () => boolean;
+	/** where the page is left as text: the tags before it are written as usual, and all after it as one empty `<noembed>`, marked with the place after the last tag */
+	cut?: number;
 };
 
 /**
@@ -209,7 +211,8 @@ export function noscript_marked(
 		}
 		from = tags[t + 4];
 	}
-	out.push(html.slice(from));
+	if (how.cut === undefined) out.push(html.slice(from));
+	else out.push(html.slice(from, how.cut), `<noembed ${mark}="${tags.length / FIELDS}"></noembed>`);
 	return out.join('');
 }
 
@@ -311,9 +314,10 @@ export function write_noscript_text(
 		for (let t = 0; t < tags.length && tags[t] < (body[0] ?? html.length); t += FIELDS)
 			heads.add(tags[t]);
 	let found: Element[] = [];
+	let cut: number | undefined;
 	const sealed = new Set<number>();
 	const judge = (): void => {
-		(shadows ? write_inert : write)(el, noscript_marked(html, tags, mark, { heads }));
+		(shadows ? write_inert : write)(el, noscript_marked(html, tags, mark, { heads, cut }));
 		found = [];
 		sealed.clear();
 		find_marked(root, mark, found, sealed, false, false);
@@ -375,19 +379,26 @@ export function write_noscript_text(
 			}
 			for (let check = 0; ; check++) {
 				if (check > 0 || whole) {
-					tags = check < 2 ? raw_tags(html, whole ? { ...read, whole } : read) : raw_tags(html);
+					if (check === 2) {
+						let keep = 0;
+						while (keep < tags.length && tags[keep] < cut!) keep += FIELDS;
+						tags = tags.slice(0, keep);
+					} else tags = raw_tags(html, whole ? { ...read, whole } : read);
 					judge();
 				}
 				if (check === 2) break;
-				let back = false;
+				cut = undefined;
 				for (let t = 0; t < tags.length; t += FIELDS) {
-					if (tags[t + 3] !== -1 || found[t / FIELDS]?.namespaceURI !== XHTML) continue;
+					const at = found[t / FIELDS];
+					if (at === undefined || (tags[t + 3] === -1) !== (at.namespaceURI === XHTML)) continue;
+					cut ??= tags[t];
+					if (tags[t + 3] !== -1) continue;
 					read.markup.delete(tags[t]);
 					read.raw.add(tags[t]);
-					back = true;
 				}
-				if (!back) break;
+				if (cut === undefined) break;
 				if (check === 1) settled = false;
+				else cut = undefined;
 			}
 			break;
 		}
@@ -403,7 +414,8 @@ export function write_noscript_text(
 			heads,
 			skip,
 			sealed: shadows ? sealed : undefined,
-			reads_raw: () => reads_raw(el, write)
+			reads_raw: () => reads_raw(el, write),
+			cut
 		};
 		write(el, noscript_marked(html, tags, mark, how));
 		found = [];
@@ -423,20 +435,11 @@ export function write_noscript_text(
 		let at = found[t / FIELDS];
 		if (at === undefined) continue;
 		at.removeAttribute(mark);
-		if (tags[t + 3] === -1 || tags[t + 5] !== 1) continue;
+		if (tags[t + 3] === -1 || tags[t + 5] !== 1 || at.namespaceURI !== XHTML) continue;
 		const text = html
 			.slice(tags[t + 2], tags[t + 3])
 			.replace(/\r\n?/g, '\n')
 			.replaceAll('\0', '�');
-		if (at.namespaceURI !== XHTML) {
-			settled = false;
-			const ns = at.ownerDocument.createElementNS(at.namespaceURI, 'noscript');
-			for (const attr of Array.from(at.attributes))
-				ns.setAttributeNode(at.removeAttributeNode(attr));
-			ns.textContent = text;
-			at.replaceWith(ns);
-			continue;
-		}
 		if (!heads.has(tags[t])) {
 			const ns = at.ownerDocument.createElement('noscript');
 			for (const attr of Array.from(at.attributes))
@@ -445,6 +448,14 @@ export function write_noscript_text(
 			at = ns;
 		}
 		at.textContent = text;
+	}
+	if (cut !== undefined) {
+		const rest = found[tags.length / FIELDS];
+		rest?.replaceWith(
+			rest.ownerDocument.createTextNode(
+				html.slice(cut).replace(/\r\n?/g, '\n').replaceAll('\0', '�')
+			)
+		);
 	}
 	return settled;
 }
