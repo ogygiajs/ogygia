@@ -360,3 +360,94 @@ test('in a region answer, a host with a declarative shadow root of its own keeps
 	expect(inner.shadowRoot).not.toBeNull();
 	expect(marks_left(region)).toEqual([]);
 });
+
+const OWN_ROOT_RE = /declarative shadow root of its own/;
+const own_root_rows: [string, string, { open: boolean; inert: boolean }][] = [
+	[
+		'its root template after a child',
+		'<demo-card><span>s</span><template shadowrootmode="open"><demo-card>b</demo-card></template></demo-card>',
+		{ open: true, inert: false }
+	],
+	[
+		'a closed root',
+		'<demo-card><template shadowrootmode="closed"><demo-card>b</demo-card></template></demo-card>',
+		{ open: false, inert: false }
+	],
+	[
+		'two root templates, the second one plain',
+		'<demo-card><template shadowrootmode="open"><demo-card>b</demo-card></template><template shadowrootmode="open"><i>x</i></template></demo-card>',
+		{ open: true, inert: false }
+	],
+	[
+		'the attribute and its value in upper case',
+		'<demo-card><template SHADOWROOTMODE="OPEN"><demo-card>b</demo-card></template></demo-card>',
+		{ open: true, inert: false }
+	],
+	[
+		'the host inside a plain template’s content',
+		'<template><demo-card><template shadowrootmode="open"><demo-card>b</demo-card></template></demo-card></template>',
+		{ open: true, inert: true }
+	]
+];
+
+/** the outer card of a row, its author's root, and the card inside that root, wherever the row put them */
+function own_root_parts(scope: ParentNode, inert: boolean) {
+	const box = inert ? scope.querySelector('template')!.content : scope;
+	const outer = box.querySelector('demo-card')!;
+	return { outer, inner: outer.shadowRoot?.querySelector('demo-card') ?? null };
+}
+
+function own_root_kept(
+	scope: ParentNode,
+	row: { open: boolean; inert: boolean },
+	name: string
+): void {
+	const { outer, inner } = own_root_parts(scope, row.inert);
+	expect(outer.classList.contains('sc-demo-card-h'), name).toBe(false);
+	expect(outer.hasAttribute('data-title'), name).toBe(false);
+	if (!row.open) {
+		expect(outer.shadowRoot, name).toBeNull();
+		return;
+	}
+	expect(inner, name).not.toBeNull();
+	if (row.inert) {
+		expect(inner!.textContent, name).toContain('b');
+		expect(marks_left(outer.shadowRoot!), name).toEqual([]);
+		return;
+	}
+	expect(inner!.innerHTML, name).toBe('b');
+	expect(inner!.shadowRoot, name).not.toBeNull();
+	expect(marks_left(outer.shadowRoot!), name).toEqual([]);
+}
+
+test.each(own_root_rows)(
+	'a host with a declarative shadow root of its own (%s) keeps it and is said, not rendered, as a region answer and in a page (#2544)',
+	async (name, html, row) => {
+		const answer = await rewrite(scoped).check(html);
+		expect(answer.failed, name).toEqual([
+			{ name: 'demo-card', error: expect.stringMatching(OWN_ROOT_RE) }
+		]);
+		const region = document.createElement('ogygia-region');
+		document.body.append(region);
+		region.setHTMLUnsafe(answer.html);
+		restore(region);
+		own_root_kept(region, row, name);
+		expect(marks_left(region), name).toEqual([]);
+		region.remove();
+
+		const page = `<!doctype html><html><head></head><body>${island(html)}</body></html>`;
+		const r = await rewrite(scoped).check(page, { kind: 'document', csr: false });
+		expect(r.failed, name).toEqual([
+			{ name: 'demo-card', error: expect.stringMatching(OWN_ROOT_RE) }
+		]);
+		const frame = document.createElement('iframe');
+		const loaded = new Promise((done) => frame.addEventListener('load', done, { once: true }));
+		frame.srcdoc = r.html;
+		document.body.append(frame);
+		await loaded;
+		const doc = frame.contentDocument!;
+		own_root_kept(doc.querySelector('ogygia-region')!, row, name);
+		expect(marks_left(doc.body), name).toEqual([]);
+		frame.remove();
+	}
+);

@@ -436,6 +436,36 @@ describe('element rewrites: the restore', () => {
 		}
 	});
 
+	it.each([
+		[
+			'between </body> and the template, and inside the template',
+			[
+				`<!doctype html><html><head></head><body><div>${island('<demo-card>a</demo-card>')}</div></body>`,
+				'<template shadowrootmode="open">',
+				'<demo-card>b</demo-card></template></html>'
+			]
+		],
+		[
+			'inside </body>',
+			[
+				`<!doctype html><html><head></head><body><div>${island('<demo-card>a</demo-card>')}</div></bo`,
+				'dy><template shadowrootmode="open"><demo-card>b</demo-card></template></html>'
+			]
+		]
+	])(
+		'a host after </body> of a Kit-hydrated page streamed in chunks cut %s keeps no marks, and the region’s host keeps its plan (#2544)',
+		async (_, parts) => {
+			const { chunk } = chunked([scoped()]);
+			let html = '';
+			for (let i = 0; i < parts.length; i++)
+				html += (await chunk(parts[i], { csr: true, done: i === parts.length - 1 })).html;
+			const at = html.indexOf('<template shadowrootmode');
+			expect(html.slice(at), html).toContain('sc-demo-card');
+			expect(html.slice(at).match(/ og-[a-z]+=|<!--og-/g), html).toBeNull();
+			expect(html).toContain('<demo-card og-h="0"');
+		}
+	);
+
 	it('a restore that waits because its chunk ended inside a tag goes out with the next chunk’s as one call that counts both (#2432)', async () => {
 		const { chunk } = chunked([scoped()]);
 		await chunk(doc(island('<demo-card>a</demo-card>')).replace('</body></html>', ''), {
