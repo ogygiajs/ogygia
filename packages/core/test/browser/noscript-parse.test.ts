@@ -707,3 +707,55 @@ test.each(
 		}
 	}
 );
+
+const live_html = (root: ParentNode): string[] =>
+	elements_of(root)
+		.filter((e) => e.namespaceURI === XHTML_NS && /^(?:b|i|img)$/.test(e.localName))
+		.map((e) => `<${e.localName}>${e.textContent}`)
+		.sort();
+const lacking = (got: string[], want: string[]): string[] => {
+	const left = [...want];
+	return got.filter((g) => {
+		const at = left.indexOf(g);
+		if (at === -1) return true;
+		left.splice(at, 1);
+		return false;
+	});
+};
+const CDATA_HIDES =
+	'<mi><b></b><mglyph><![CDATA[>x<noscript>]]></mglyph></mi></math><style></noscript>]]><b>LIVE</b><img src=x onerror="window.__ogygia_cdata_ran=1"></style>';
+test.each([
+	...[5, 6, 8].map((n) => [`a chain of ${n}`, `<math>${MISREAD_B.repeat(n)}${CDATA_HIDES}`]),
+	[
+		'a chain of 5, then a chain past the budget',
+		`<math>${MISREAD_B.repeat(5)}<mi><b></b><mglyph><![CDATA[>x<noscript>]]></mglyph></mi></math><style></noscript>]]><b>LIVE</b></style><math>${MISREAD_B.repeat(20)}`
+	]
+])(
+	'a <noscript> the scan reads inside svg or math CDATA is never emptied, so nothing after the CDATA runs or goes live, in a page and a region: %s',
+	async (_, body) => {
+		const w = window as { __ogygia_cdata_ran?: number };
+		w.__ogygia_cdata_ran = 0;
+		const page = `<!doctype html><html><head></head><body>${body}<p>end</p></body></html>`;
+		const real = await full_load(page);
+		const real_alone = await full_load(`<!doctype html><html><head></head><body>${body}`);
+		expect(lacking(live_html(parse(page).body), live_html(real.body))).toEqual([]);
+		const alone = region(body);
+		expect(lacking(live_html(alone), live_html(real_alone.body))).toEqual([]);
+		const host = document.createElement('div');
+		host.append(alone);
+		document.body.append(host);
+		await new Promise((done) => setTimeout(done, 200));
+		host.remove();
+		expect(w.__ogygia_cdata_ran).toBe(0);
+	}
+);
+
+test('a scan past its budget inside a declarative shadow root shows the rest as text, leaving no mark behind', () => {
+	const body = `<div id=h><template shadowrootmode="open">${misread(20, `<mi>${FLIPS}<svg><title><noscript><b>Z</b></noscript></title></svg><noscript><b>X</b></noscript></mi>`)}</template></div><p>after</p>`;
+	const root = region(body).querySelector('#h')!.shadowRoot!;
+	expect(
+		elements_of(root).filter((e) => [...e.attributes].some((a) => a.name.startsWith('data-ogygia')))
+	).toEqual([]);
+	expect(root.textContent).toContain('<b>X</b>');
+	expect(live_html(root).filter((e) => /[XZ]$/.test(e))).toEqual([]);
+});
