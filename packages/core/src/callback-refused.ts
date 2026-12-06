@@ -22,13 +22,13 @@ export function callback_refused(
 export function store_refused(
 	where: string,
 	method: string,
-	to?: RefusedTo
-): Error & { code: string; where: string; method: string; to: RefusedTo } {
-	return Object.assign(new OgygiaError('store_method_cannot_cross', { where, method, to }), {
-		where,
-		method,
-		to
-	});
+	to?: RefusedTo,
+	accessor?: boolean
+): Error & { code: string; where: string; method: string; to: RefusedTo; accessor?: boolean } {
+	return Object.assign(
+		new OgygiaError('store_method_cannot_cross', { where, method, to, accessor }),
+		{ where, method, to, accessor }
+	);
 }
 
 const REFUSALS: ReadonlySet<unknown> = new Set([
@@ -67,13 +67,19 @@ export function refused_at(
 	whole = false,
 	to?: RefusedTo
 ): Error & { where: string } {
-	const r = e as { code?: unknown; method?: string; reason?: string; to?: RefusedTo };
+	const r = e as {
+		code?: unknown;
+		method?: string;
+		reason?: string;
+		to?: RefusedTo;
+		accessor?: boolean;
+	};
 	const where =
 		r.code === 'store_method_cannot_cross' || whole
 			? `${owner}: ${slot}`
 			: `${owner}: a function inside ${slot}`;
 	return r.code === 'store_method_cannot_cross'
-		? store_refused(where, r.method ?? '', to ?? r.to)
+		? store_refused(where, r.method ?? '', to ?? r.to, r.accessor)
 		: callback_refused(where, r.reason ?? '', to ?? r.to);
 }
 
@@ -85,10 +91,11 @@ export function refused_within(e: unknown, context: string): Error {
 		method?: string;
 		reason?: string;
 		to?: RefusedTo;
+		accessor?: boolean;
 	};
 	const where = `${r.where ?? ''}, in ${context}`;
 	return r.code === 'store_method_cannot_cross'
-		? store_refused(where, r.method ?? '', r.to)
+		? store_refused(where, r.method ?? '', r.to, r.accessor)
 		: callback_refused(where, r.reason ?? '', r.to);
 }
 

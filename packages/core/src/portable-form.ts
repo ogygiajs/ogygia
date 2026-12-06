@@ -13,6 +13,8 @@
  * Leaf module (no svelte imports): region.ts reaches it on both legs.
  */
 
+import { BROWSER } from 'esm-env';
+
 /** Where a branded snippet carries its portable form. */
 export const PORTABLE_FORM = '__ogPortable';
 
@@ -45,6 +47,27 @@ export function map_functions<T>(value: T, swap_fn: (fn: Fn) => unknown): T {
 	return swap(value, swap_fn, new WeakSet()) as T;
 }
 
+const WITH_EXTRAS: ReadonlySet<string> = new Set([
+	'[object Date]',
+	'[object RegExp]',
+	'[object Map]',
+	'[object Set]',
+	'[object Number]',
+	'[object String]',
+	'[object Boolean]',
+	'[object BigInt]'
+]);
+const INDEX_RE = /^(?:0|[1-9]\d*)$/;
+
+function swap_extras(v: object, swap_fn: (fn: Fn) => unknown, array: boolean): void {
+	const keys = Object.keys(v);
+	for (let i = keys.length - 1; i >= 0; i--) {
+		if (array && INDEX_RE.test(keys[i])) return;
+		const x = (v as Record<string, unknown>)[keys[i]];
+		if (typeof x === 'function') swap_fn(x as Fn);
+	}
+}
+
 function swap(v: unknown, swap_fn: (fn: Fn) => unknown, seen: WeakSet<object>): unknown {
 	if (typeof v === 'function') return swap_fn(v as Fn);
 	if (!v || typeof v !== 'object' || seen.has(v)) return v;
@@ -56,9 +79,14 @@ function swap(v: unknown, swap_fn: (fn: Fn) => unknown, seen: WeakSet<object>): 
 			const next = swap(v[i], swap_fn, seen);
 			if (!Object.is(next, v[i])) (out ??= v.slice())[i] = next;
 		}
+		if (!BROWSER) swap_extras(v, swap_fn, true);
 		return out ?? v;
 	}
-	if (!is_plain(v)) return v;
+	if (!is_plain(v)) {
+		if (!BROWSER && WITH_EXTRAS.has(Object.prototype.toString.call(v)))
+			swap_extras(v, swap_fn, false);
+		return v;
+	}
 	seen.add(v);
 	let out: Record<string, unknown> | null = null;
 	for (const k of Object.keys(v)) {

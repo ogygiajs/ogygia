@@ -97,6 +97,10 @@ function stringify_bridgeable(value: unknown): string {
 /** DEV threshold for the page-marker payload — islands ship context into every page's HTML. */
 const CTX_SIZE_WARN_BYTES = 32 * 1024;
 
+type LeftBehind = [where: string, method: string, accessor?: 1];
+
+const warned_left_behind = new Set<string>();
+
 /**
  * Serialize the drop-in `setContext` page-root bag for the DOM marker. A layout may `setContext` a
  * FUNCTION (e.g. `trackPageView`) or a DOM-holding object — values that genuinely can't cross an
@@ -110,14 +114,20 @@ const CTX_SIZE_WARN_BYTES = 32 * 1024;
  */
 export function serialize_provided_context(map: Map<string, unknown>): string | null {
 	const obj: Record<string, unknown> = {};
-	for (const [k, v] of map) obj[k] = v;
+	for (const [k, v] of map)
+		Object.defineProperty(obj, k, {
+			value: v,
+			enumerable: true,
+			writable: true,
+			configurable: true
+		});
 	try {
 		const payload = stringify_bridgeable(obj);
 		if (DEV && payload.length > CTX_SIZE_WARN_BYTES) warn_ctx_size(map, payload.length);
 		return payload;
 	} catch {
 		const safe: Record<string, unknown> = {};
-		let refused: Record<string, string> | undefined;
+		let refused: Record<string, LeftBehind> | undefined;
 		for (const k in obj) {
 			try {
 				stringify_bridgeable({ [k]: obj[k] });
@@ -129,10 +139,14 @@ export function serialize_provided_context(map: Map<string, unknown>): string | 
 					is_refusal(e) &&
 					(e as { code: string }).code === 'store_method_cannot_cross'
 				) {
-					const method = (e as { method: string }).method;
+					const { method, accessor } = e as { method: string; accessor?: boolean };
 					const where = refused_at(e, 'setContext', `context key ${context_key_label(k)}`).where;
-					console.warn(line('store_method_cannot_cross', { where, method }));
-					(refused ??= {})[k] = method;
+					const said = `${k}\0${method}`;
+					if (!warned_left_behind.has(said)) {
+						warned_left_behind.add(said);
+						console.warn(line('store_method_cannot_cross', { where, method, accessor }));
+					}
+					(refused ??= {})[k] = accessor ? [where, method, 1] : [where, method];
 					continue;
 				}
 				if (DEV) warn_boundary(k, obj[k], true);
@@ -225,10 +239,10 @@ export function collect_provided_context(
 			const key = key_of(name);
 			if (!map.has(key)) map.set(key, values[name]);
 		}
-		const refused = values[REFUSED_NAME] as Record<string, string> | undefined;
+		const refused = values[REFUSED_NAME] as Record<string, LeftBehind> | undefined;
 		for (const name in refused) {
 			const key = key_of(name);
-			if (!map.has(key)) map.set(key, left_behind(name, refused[name]));
+			if (!map.has(key)) map.set(key, left_behind(refused[name]));
 		}
 	};
 	while (el) {
@@ -242,14 +256,11 @@ export function collect_provided_context(
 	return map;
 }
 
-function left_behind(name: string, method: string): object {
+function left_behind([where, method, accessor]: LeftBehind): object {
 	const fail = (): never => {
-		throw new OgygiaError('store_method_cannot_cross', {
-			where: `setContext: context key ${context_key_label(name)}`,
-			method
-		});
+		throw new OgygiaError('store_method_cannot_cross', { where, method, accessor: !!accessor });
 	};
-	return new Proxy({}, { get: fail, has: fail, set: fail });
+	return new Proxy({}, new Proxy({}, { get: () => fail }));
 }
 
 /** The page's context root, found and parsed ONCE per document (every island's hydrate asks; a

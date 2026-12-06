@@ -126,8 +126,9 @@ export function register_store_kind(): void {
 		encode(value) {
 			const tag = store_tag(value as object);
 			if (!BROWSER && tag === undefined) {
-				const method = store_methods(value as object)[0];
-				if (method !== undefined) throw store_refused('a value that crosses', method);
+				const member = store_methods(value as object)[0];
+				if (member !== undefined)
+					throw store_refused('a value that crosses', member.name, undefined, member.accessor);
 			}
 			return { t: tag ?? GENERIC_TAG, d: get(value as never) };
 		},
@@ -171,31 +172,53 @@ export function store_tag(store: object): string | undefined {
 	);
 }
 
-/** The methods a store has beyond subscribe, set and update: its own, its class's, and its
- *  getters, read from their descriptors and never run. A built-in's prototype ends the walk. */
-export function store_methods(store: object): string[] {
-	const out: string[] = [];
+/** A store's member that would not survive a rebuild as a plain writable. */
+export interface StoreMember {
+	name: string;
+	accessor: boolean;
+}
+
+/**
+ * The members a store has beyond subscribe, set and update, under string or symbol keys: its own,
+ * then its prototypes', up to a built-in's prototype (one with no prototype of its own, any
+ * realm's; a global constructor's; one whose constructor is native code). A getter or setter is an
+ * accessor, read from its descriptor and never run. A Proxy store's traps (`ownKeys`,
+ * `getOwnPropertyDescriptor`, `getPrototypeOf`) are the store's own code, and they run.
+ */
+export function store_methods(store: object): StoreMember[] {
+	const out: StoreMember[] = [];
 	for (
 		let o: object | null = store;
-		o && !is_builtin_prototype(o);
+		o && (o === store || !is_builtin_prototype(o));
 		o = Object.getPrototypeOf(o) as object | null
 	)
-		for (const key of Object.getOwnPropertyNames(o)) {
-			if (STORE_METHODS.has(key) || out.includes(key)) continue;
+		for (const key of Reflect.ownKeys(o)) {
+			const name = typeof key === 'symbol' ? String(key) : key;
+			if (STORE_METHODS.has(name) || out.some((m) => m.name === name)) continue;
 			const d = Object.getOwnPropertyDescriptor(o, key)!;
-			if (d.get || typeof d.value === 'function') out.push(key);
+			if (d.get || d.set) out.push({ name, accessor: true });
+			else if (typeof d.value === 'function') out.push({ name, accessor: false });
 		}
 	return out;
 }
 
 let builtin_prototypes: ReadonlySet<object> | undefined;
 
+const NATIVE_CODE = /\{\s*\[native code\]\s*\}\s*$/;
+
 function is_builtin_prototype(o: object): boolean {
-	return (builtin_prototypes ??= global_prototypes()).has(o);
+	if (Object.getPrototypeOf(o) === null) return true;
+	if ((builtin_prototypes ??= global_prototypes()).has(o)) return true;
+	const ctor: unknown = Object.getOwnPropertyDescriptor(o, 'constructor')?.value;
+	return (
+		typeof ctor === 'function' &&
+		Object.getOwnPropertyDescriptor(ctor, 'prototype')?.value === o &&
+		NATIVE_CODE.test(Function.prototype.toString.call(ctor))
+	);
 }
 
 function global_prototypes(): ReadonlySet<object> {
-	const out = new Set<object>([Object.prototype]);
+	const out = new Set<object>();
 	for (const name of Object.getOwnPropertyNames(globalThis)) {
 		const value = Object.getOwnPropertyDescriptor(globalThis, name)?.value as unknown;
 		const proto: unknown =

@@ -10,6 +10,7 @@ import { REFUSED_NAME, key_name } from '../../src/contract/context-key.ts';
 init(link_boot());
 
 const MARK = '0123456789abcdef01234567';
+const CART_WHERE = 'setContext: context key `cart`';
 const placed: Element[] = [];
 
 function place(tag: string, attrs: Record<string, string>, text = ''): void {
@@ -40,24 +41,33 @@ const page_root = (values: Record<string, unknown>) =>
 	);
 
 it('an island that reads a key left behind fails loud with the code, naming the key', () => {
-	page_root({ theme: 'dark', [REFUSED_NAME]: { cart: 'reset' } });
+	page_root({ theme: 'dark', [REFUSED_NAME]: { cart: [CART_WHERE, 'reset'] } });
 	const context = collect_provided_context(null)!;
 	expect(context.get('theme')).toBe('dark');
 	const cart = context.get('cart') as { subscribe: unknown };
 	expect(() => cart.subscribe).toThrow(/store_method_cannot_cross/);
 	expect(() => cart.subscribe).toThrow(/cart/);
+	expect(() => Object.keys(cart)).toThrow(/store_method_cannot_cross/);
+	expect(() => ({ ...cart })).toThrow(/store_method_cannot_cross/);
 });
 
-it('a shared symbol key left behind is named as the app wrote it', () => {
-	page_root({ [REFUSED_NAME]: { [key_name(Symbol.for('app-cart'))!]: 'reset' } });
+it('a shared symbol key left behind is found under its symbol, in the words the server wrote', () => {
+	const where = "setContext: context key Symbol.for('app-cart')";
+	page_root({ [REFUSED_NAME]: { [key_name(Symbol.for('app-cart'))!]: [where, 'reset'] } });
 	const cart = collect_provided_context(null)!.get(Symbol.for('app-cart')) as {
 		subscribe: unknown;
 	};
 	expect(() => cart.subscribe).toThrow(/app-cart/);
 });
 
+it('a getter left behind is named an accessor', () => {
+	page_root({ [REFUSED_NAME]: { cart: [CART_WHERE, 'count', 1] } });
+	const cart = collect_provided_context(null)!.get('cart') as { subscribe: unknown };
+	expect(() => cart.subscribe).toThrow(/accessor/);
+});
+
 it('a key a nearer provider sets is not shadowed by the one left behind at the root', () => {
-	page_root({ [REFUSED_NAME]: { cart: 'reset' } });
+	page_root({ [REFUSED_NAME]: { cart: [CART_WHERE, 'reset'] } });
 	const provide = document.createElement('ogygia-provide');
 	const inner = document.createElement('script');
 	inner.setAttribute('data-ogygia-provide', '');

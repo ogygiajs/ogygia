@@ -38,7 +38,7 @@ import { register_store_kind, register_derived_kind } from '../store-transport.t
 import { register_snippet_kind } from '../region-snippet.ts';
 import { place_refusal } from '../callback-refused.ts';
 import { register_fn_kind } from '../fn-transport.ts';
-import { OgygiaError } from '../messages/server.ts';
+import { OgygiaError } from '../messages/island.ts';
 import { analyze, json_culprit, SEED_REF_KEY } from '../seed-refs.ts';
 import type { SeedIndex } from '../seed-index.ts';
 import { OG_FORMAT, OG_WIRE, OGYGIA_PROPS } from '../wire-markup.ts';
