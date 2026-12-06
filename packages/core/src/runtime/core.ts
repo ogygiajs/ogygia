@@ -420,13 +420,9 @@ export function region_fragment(html: VerifiedHtml): {
 			clone.rel = 'stylesheet';
 			clone.href = href;
 			clone.setAttribute(OGYGIA_REGION_CSS, '');
-			const loading = until_settled(sheet_of(clone));
-			const placed = place_sheet(clone);
-			if (placed === clone) {
-				pending.push(loading);
-				existing.set(href, clone);
-			}
-			sheets.push(placed);
+			pending.push(until_settled(sheet_of(clone)));
+			existing.set(href, clone);
+			sheets.push(place_sheet(clone));
 		}
 	}
 	for (const style of frag.querySelectorAll(`style[${OGYGIA_REGION_CSS}]`)) {

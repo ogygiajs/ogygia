@@ -65,20 +65,6 @@ export function use_sheets(region: Element, sheets: readonly Element[]): void {
 	);
 }
 
-function same_in_head(sheet: Element): Element | null {
-	const key = sheet.getAttribute(OG_HEAD);
-	if (key !== null)
-		return document.head.querySelector(`${sheet.localName}[${OG_HEAD}="${CSS.escape(key)}"]`);
-	if (sheet.hasAttribute(OG_STAND_INS))
-		return document.head.querySelector(`style[${OG_STAND_INS}]`);
-	const id = sheet.getAttribute(sheet.localName === 'link' ? 'href' : OGYGIA_REGION_CSS);
-	if (!id) return null;
-	const q = CSS.escape(id);
-	return document.head.querySelector(
-		`style[${OGYGIA_REGION_CSS}="${q}"], link[rel="stylesheet"][href="${q}"]`
-	);
-}
-
 /**
  * Put a region's `sheet` in the head as a fresh load of the page has it, or give back the sheet of
  * the same kind and key already there. Region CSS styles go first, so the page's own sheets win; the
@@ -86,10 +72,19 @@ function same_in_head(sheet: Element): Element | null {
  * it out.
  */
 export function place_sheet(sheet: Element): Element {
-	const same = same_in_head(sheet);
+	const attr =
+		[OG_HEAD, OG_STAND_INS, 'href'].find((a) => sheet.hasAttribute(a)) ?? OGYGIA_REGION_CSS;
+	const key = `="${CSS.escape(sheet.getAttribute(attr)!)}"]`;
+	const same = document.head.querySelector(
+		attr === OG_STAND_INS
+			? `style[${attr}]`
+			: attr === OGYGIA_REGION_CSS
+				? `style[${attr}${key},link[rel=stylesheet][href${key}`
+				: `${sheet.localName}[${attr}${key}`
+	);
 	if (same !== null) return same;
 	runtime_session.claim_page_head(sheet);
-	return sheet.localName === 'style' && sheet.hasAttribute(OGYGIA_REGION_CSS)
+	return attr === OGYGIA_REGION_CSS
 		? document.head.insertBefore(sheet, document.head.firstChild)
 		: document.head.appendChild(sheet);
 }
