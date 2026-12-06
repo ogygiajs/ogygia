@@ -1,6 +1,18 @@
 {
 	"exempt": [
 		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > rule_slot_markup_kept > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > rule_slot_markup_kept > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/runtime/rules.ts > slots_kept",
+			"reason": "a rule: dev and rules builds only"
+		},
+		{
 			"id": "packages/core/src/runtime/viewport.ts > Tracker > #still_boxless",
 			"reason": "browser only: one computed display per box-less element between a text-only region and its holder, at a frame the page's attributes changed in; the node shim has no computed style. region-box.test.ts counts its layout reads (none)"
 		},
