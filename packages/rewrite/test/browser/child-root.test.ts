@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import type { RequestEvent } from '@sveltejs/kit';
 import { rewrite_pass, step_of } from '../../src/pass.ts';
 import { fake_scoped } from '../fixtures/fake-scoped-render.ts';
+import { marks_left } from '../fixtures/marks-left.ts';
 import type { ElementRewrite } from '../../src/types.ts';
 
 const SHEET = { key: 'demo-card.shadow', css: 'b{color:rgb(255, 0, 0)}', scope: 'shadow' as const };
@@ -12,18 +13,6 @@ const scoped: ElementRewrite = {
 const island = (inner: string) =>
 	`<ogygia-region entry="./a.js" data-og-fp="f1">${inner}</ogygia-region>`;
 
-function marks_left(root: ParentNode): string[] {
-	const out: string[] = [];
-	for (const el of root.querySelectorAll('*')) {
-		for (const a of el.attributes)
-			if (a.name.startsWith('og-')) out.push(`${el.localName} ${a.name}`);
-		if (el.shadowRoot) out.push(...marks_left(el.shadowRoot));
-	}
-	return out;
-}
-
-/** a page rewritten as the server runs it, cut at each `|` into chunks (or read whole by a page
- *  rewrite), its head and body slots filled where the server puts them; loaded in a frame */
 async function served(src: string, csr: boolean, paged: boolean) {
 	const failed: string[] = [];
 	const defs: (ElementRewrite | { page: (html: string) => string })[] = [scoped];
@@ -73,15 +62,18 @@ test.each([
 			for (const paged of [false, true]) {
 				const row = `csr=${csr} paged=${paged}`;
 				const { doc, failed, frame } = await served(src, csr, paged);
-				expect(failed, row).toEqual([]);
-				const card = doc.querySelector('demo-card')!;
-				const div = card.querySelector('div:not(.card)')!;
-				expect(div.shadowRoot?.innerHTML, row).toBe('<p>x</p>');
-				expect(marks_left(doc.body), row).toEqual([]);
-				const restored = in_region || csr;
-				expect(card.querySelector('.card') === null, row).toBe(restored);
-				if (restored) expect(card.textContent, row).toBe('ab');
-				frame.remove();
+				try {
+					expect(failed, row).toEqual([]);
+					const card = doc.querySelector('demo-card')!;
+					const div = card.querySelector('div:not(.card)')!;
+					expect(div.shadowRoot?.innerHTML, row).toBe('<p>x</p>');
+					expect(marks_left(doc.body), row).toEqual([]);
+					const restored = in_region || csr;
+					expect(card.querySelector('.card') === null, row).toBe(restored);
+					if (restored) expect(card.textContent, row).toBe('ab');
+				} finally {
+					frame.remove();
+				}
 			}
 	}
 );
