@@ -204,6 +204,12 @@ function binds(pattern: Node | null | undefined, name: string): boolean {
 	return false;
 }
 
+const TYPE_ONLY: ReadonlySet<string> = new Set([
+	'TSTypeAliasDeclaration',
+	'TSInterfaceDeclaration',
+	'TSDeclareFunction'
+]);
+
 /**
  * What an exported helper reads of a page handed to it as its `arg`-th parameter — the bundle-time
  * half of following `helper(page)`. `'all'` when the export is not a plain function (a re-export,
@@ -228,8 +234,10 @@ export function summarize_export(
 	let imported = name;
 	let fn_name: string | null = null;
 	let named = false;
+	let local_name: string | null = null;
 	const local_fns = new Map<string, Node>();
 	const imports = new Map<string, { specifier: string; imported: string }>();
+	const type_imports = new Set<string>();
 	for (const root of roots) {
 		visit(root, (node) => {
 			if (EXPORT_SCOPED.has(node.type) && in_namespace(node)) return;
@@ -245,21 +253,24 @@ export function summarize_export(
 				local_fns.set(node.id.name, node.init);
 			if (node.type === 'ImportDeclaration')
 				for (const s of node.specifiers ?? [])
-					if (s.type === 'ImportSpecifier')
+					if (node.importKind === 'type' || s.importKind === 'type') type_imports.add(s.local.name);
+					else if (s.type === 'ImportSpecifier')
 						imports.set(s.local.name, {
 							specifier: String(node.source?.value ?? ''),
 							imported: spec_name(s.imported) ?? s.local.name
 						});
-			if (node.type === 'ExportAllDeclaration' && node.source) {
+			if (node.type === 'ExportAllDeclaration' && node.source && node.exportKind !== 'type') {
 				if (!node.exported) stars.push(String(node.source.value));
 				else if (spec_name(node.exported) === name) named = true;
 			}
 			if (node.type === 'ExportDefaultDeclaration' && name === 'default') named = true;
-			if (node.type !== 'ExportNamedDeclaration') return;
+			if (node.type !== 'ExportNamedDeclaration' || node.exportKind === 'type') return;
 			for (const s of node.specifiers ?? []) {
-				if (spec_name(s.exported) !== name) continue;
-				named = true;
+				if (spec_name(s.exported) !== name || s.exportKind === 'type') continue;
 				const local = spec_name(s.local) ?? name;
+				if (!node.source && type_imports.has(local)) continue;
+				named = true;
+				if (!node.source) local_name = local;
 				if (node.source) {
 					named_follow = String(node.source.value);
 					imported = local;
@@ -272,7 +283,7 @@ export function summarize_export(
 				}
 			}
 			const d = node.declaration;
-			if (!d) return;
+			if (!d || TYPE_ONLY.has(d.type) || d.declare) return;
 			if (d.id?.name === name || (d.declarations ?? []).some((v: Node) => binds(v.id, name)))
 				named = true;
 			if (d.type === 'FunctionDeclaration' && d.id?.name === name) {
@@ -293,6 +304,7 @@ export function summarize_export(
 				}
 			}
 		});
+		if (local_name !== null) found.local = local_name;
 		if (fn) {
 			if (fn_name !== null) found.local = fn_name;
 			const rebound = fn_name;
@@ -304,7 +316,7 @@ export function summarize_export(
 		if (named_follow) return { follow: [named_follow], imported };
 		if (named) return 'all';
 		if (stars.length && name !== 'default') return { follow: stars, imported };
-		found.missing = !named;
+		found.missing = true;
 		return 'all';
 	}
 	const param = (fn as Node).params?.[arg];
