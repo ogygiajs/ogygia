@@ -976,7 +976,11 @@ export function hydrate_island(
 				if (reads && reads !== read_before && kept.includes(reads.last)) {
 					for (const own of kept)
 						if (own !== reads.last)
-							console.error(new OgygiaError('island_hydrate_failed', { entry }), own);
+							console.error(
+								'%s',
+								`${new OgygiaError('island_hydrate_failed', { entry }).message}\n${String(own)}`,
+								own
+							);
 					throw reads.last;
 				}
 				strict_error = err;

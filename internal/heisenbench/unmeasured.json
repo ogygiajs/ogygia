@@ -1,6 +1,26 @@
 {
 	"exempt": [
 		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > noscript_scan_unsettled > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > noscript_scan_unsettled > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/runtime/noscript-text.ts > with_span",
+			"reason": "browser, once per tag a parse put in svg or math: adds its span to a short sorted list of spans (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/noscript-text.ts > with_span > from:1~fe22a6",
+			"reason": "browser, inside with_span: the index list it sorts (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/noscript-text.ts > with_span > sort:0~442d86",
+			"reason": "browser, inside with_span: the sort's comparison (#2523)"
+		},
+		{
 			"id": "packages/core/src/runtime/noscript-text.ts > noscript_text_mark",
 			"reason": "browser, once per parse whose markup holds a noscript: one case-blind test of the markup per name tried, almost always one (#2523)"
 		},
@@ -49,7 +69,7 @@
 			"reason": "browser, once per document whose parse holds a noscript in a declarative shadow root: one tiny template parse, then a WeakMap read (#2523)"
 		},
 		{
-			"id": "packages/core/src/runtime/html-sink.ts > write_unsafe > write_noscript_text:4~890921",
+			"id": "packages/core/src/runtime/html-sink.ts > write_unsafe > inert",
 			"reason": "browser, once per parse of a page holding both a noscript and a declarative shadow root: the innerHTML write the noscript scan judges with (#2523)"
 		},
 		{
@@ -699,10 +719,6 @@
 		{
 			"id": "packages/rewrite/src/pass.ts > render_targets > map:0~ae0427#2",
 			"reason": "one null per target of a batch cancelled while its elements were retried, constant work per target; rewrite.test.ts's cancelled-request tests run it (the request's signal: not replayable)"
-		},
-		{
-			"id": "packages/rewrite/src/reversible.ts > mark_with > some:0~5343d7",
-			"reason": "one attribute-name test per attribute of a template's start tag (is it a declarative shadow root), constant work each; reversible.test.ts runs it"
 		},
 		{
 			"id": "packages/rewrite/src/scan.ts > NONE > test",
@@ -7805,6 +7821,30 @@
 			"reason": "a slot's maker: builds the renderer slot's empty starting value, once per process, constant work"
 		},
 		{
+			"id": "packages/core/src/messages/core.ts > ERRORS > store_method_cannot_cross > text",
+			"reason": "an error's one-line text: one template string, only when an unregistered store with a method of its own is refused"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > ERRORS > store_method_cannot_cross > details",
+			"reason": "an error's details: one constant string, on the error path only"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > ERRORS > prop_not_serializable > text",
+			"reason": "an error's one-line text: one template string, only when an island's prop can't be serialized or its getter throws"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > ERRORS > prop_not_serializable > details",
+			"reason": "an error's details: one constant string, on the error path only"
+		},
+		{
+			"id": "packages/core/src/boundary.ts > classify_boundary > walk > map:0~f850ef",
+			"reason": "the dev boundary check's wording: one name per store member a store would lose, a handful per store"
+		},
+		{
+			"id": "packages/core/src/region-snippet.ts > read_failed",
+			"reason": "only after reading an island's props threw: one probe per prop to name the one that threw, then one coded error; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
 			"id": "packages/core/src/messages/core.ts > ERRORS > snippet_freeze_not_installed > text",
 			"reason": "an error's one-line text: one template string, only when a snippet freezes with no renderer installed"
 		},
@@ -12581,12 +12621,128 @@
 			"reason": "the walk with_portable_forms ran before, now shared with the hole freeze; its callers' measures count it"
 		},
 		{
+			"id": "packages/compiler/src/vite/index.ts > ogygia > server_marks_plugin:0~0d1b81",
+			"reason": "hands the markup extensions to the server-marks plugin, once per module transform: one flatMap of the configured markup list, measured with the plugin in packages/compiler/bench/server-marks.bench.ts"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > ogygia > server_marks_plugin:0~0d1b81 > flatMap:0~f1f41f",
+			"reason": "reads one markup entry's extensions, constant work; the list it builds is measured in packages/compiler/bench/server-marks.bench.ts"
+		},
+		{
+			"id": "packages/core/src/callback-refused.ts > callback_refused",
+			"reason": "builds one coded error, once per refused callback, constant work; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/callback-refused.ts > refused_key",
+			"reason": "only after a callback is refused, to name the key that holds it: one probe per key on a failure path that calls nothing; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/callback-refused.ts > refused_at",
+			"reason": "only after a refusal, to place it at the island's prop or the <Provide>'s key: one coded error built, constant work; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/callback-refused.ts > store_refused",
+			"reason": "builds one coded error, once per refused store, constant work; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/context-bridge.ts > context_key_label",
+			"reason": "names one context key in a refusal, on the failure path only; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/context-bridge.ts > serialize_context > place_refusal:3~06ed84",
+			"reason": "only on the failure path, after a refusal: one probe or one coded error, constant work; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/context-bridge.ts > serialize_context > place_refusal:4~76d30e",
+			"reason": "only on the failure path, after a refusal: one probe or one coded error, constant work; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/callback-refused.ts > is_refusal",
+			"reason": "one set lookup of an error code, only after something threw; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/callback-refused.ts > place_refusal",
+			"reason": "only after a refusal: re-probes the keys once to place it; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/props-wire.ts > stringify_props > place_refusal:3~0f6d73",
+			"reason": "only on the failure path, after a refusal: one probe or one coded error, constant work; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/props-wire.ts > stringify_props > place_refusal:4~1835ea",
+			"reason": "only on the failure path, after a refusal: one probe or one coded error, constant work; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/region-props.ts > region_refusal",
+			"reason": "only after a region prop is refused, to name the region and prop; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/region-props.ts > region_refusal > place_refusal:3~0f6d73",
+			"reason": "only on the failure path, after a refusal: one probe or one coded error, constant work; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/region-props.ts > region_refusal > place_refusal:4~1835ea",
+			"reason": "only on the failure path, after a refusal: one probe or one coded error, constant work; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/transport.ts > ogygiaServerTransport > [computed] > encode",
+			"reason": "one try around the browser transport's encode, per value Kit hands it; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/store-transport.ts > store_methods",
+			"reason": "walks one store's own and prototype keys, only for a store with no factory tag; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/store-transport.ts > is_builtin_prototype",
+			"reason": "one set lookup per prototype store_methods walks, only for a store with no factory tag; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/store-transport.ts > global_prototypes",
+			"reason": "runs once per process, the first time an untagged store's methods are read: one pass over globalThis's own names; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/callback-refused.ts > refused_within",
+			"reason": "only after a refusal in Kit's transport: one coded error built, constant work; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/context-bridge.ts > left_behind",
+			"reason": "once per setContext key the server left behind, as an island's context is collected: one Proxy built; proven in packages/core/test/browser/context-refused-key.test.ts"
+		},
+		{
+			"id": "packages/core/src/context-bridge.ts > left_behind > fail",
+			"reason": "only when an island uses a key the server left behind: one coded error thrown; proven in packages/core/test/browser/context-refused-key.test.ts"
+		},
+		{
+			"id": "packages/core/src/store-transport.ts > store_tag",
+			"reason": "one WeakMap lookup and one property read per store encoded; proven in packages/core/test/boundary-seam.test.ts"
+		},
+		{
+			"id": "packages/core/src/region-snippet.ts > cross_fn",
+			"reason": "one brand check per function in an island's props, then freeze_bare; constant work besides the freeze, which the region benches measure through capture_static"
+		},
+		{
+			"id": "packages/core/src/region-snippet.ts > freeze_bare",
+			"reason": "reads the snippet mark once and hands the snippet to capture_static (measured by the region benches), or refuses: constant work of its own"
+		},
+		{
+			"id": "packages/core/src/region-snippet.ts > prepare > map_functions:1~17a816",
+			"reason": "per function in an island's props: picks its portable form and calls cross_fn, constant work of its own"
+		},
+		{
 			"id": "packages/datashake/src/analysis.ts > declared_names > flatMap:0~d317e0",
 			"reason": "one name list per declarator of a top-level variable declaration in a helper's module, a handful per declaration; proven in packages/datashake/test/page-keys-summaries.test.ts"
 		},
 		{
 			"id": "packages/datashake/src/analysis.ts > type_only > every:0~9da3c4",
 			"reason": "one check per statement of a namespace body in a helper's module, run only for a namespace; proven in packages/datashake/test/page-keys-summaries.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/left-behind.ts > say_left_behind",
+			"reason": "once per refused setContext key on the server: one cache lookup and, the first time, one console line; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/region-server.browser.ts > say_left_behind",
+			"reason": "the browser's stand-in: does nothing, and the browser never leaves a context key behind"
 		}
 	]
 }

@@ -161,15 +161,17 @@ describe('robustness floor (SSR-guard factories, frozen stores)', () => {
 		expect(mark_store('nope' as never, 't#s0')).toBe('nope');
 	});
 
-	it('a frozen store cannot carry the brand — warns with the tag, still crosses generic', () => {
+	it('a frozen store takes its mark quietly and crosses through its factory', () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-		const { subscribe } = writable(3);
-		const frozen = Object.freeze({ subscribe });
+		const factory = (seed = 0) =>
+			Object.freeze({ subscribe: writable(seed).subscribe, tag: () => 'frozen' });
+		__register_store_factory('test/frozen.ts#store0', factory);
+		const frozen = factory(3);
 		expect(() => mark_store(frozen, 'test/frozen.ts#store0')).not.toThrow();
-		expect(warn).toHaveBeenCalledOnce();
-		expect(String(warn.mock.calls[0]![0])).toContain('test/frozen.ts#store0');
-		const revived = dec(enc(frozen));
-		expect(get(revived as never)).toBe(3); // unbranded → generic tier, value survives
+		expect(warn).not.toHaveBeenCalled();
+		const revived = dec(enc(frozen)) as { tag: () => string };
+		expect(get(revived as never)).toBe(3);
+		expect(revived.tag()).toBe('frozen'); // rebuilt THROUGH the registered factory
 		warn.mockRestore();
 	});
 

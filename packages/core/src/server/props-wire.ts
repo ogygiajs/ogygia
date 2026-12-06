@@ -29,14 +29,16 @@
  * Universal module (no Node imports): Region.svelte imports it on both legs; nothing here runs on
  * the client.
  */
+import { BROWSER } from 'esm-env';
 import { devalue_text } from './devalue-text.ts';
 import { escape_script_text } from '../escape.ts';
 import { REF_WIRE_KEY, placed, ref_reducer } from '../ref.ts';
 import { register_wire_kind } from '../live-transport.ts';
 import { register_store_kind, register_derived_kind } from '../store-transport.ts';
 import { register_snippet_kind } from '../region-snippet.ts';
+import { place_refusal } from '../callback-refused.ts';
 import { register_fn_kind } from '../fn-transport.ts';
-import { OgygiaError } from '../messages/server.ts';
+import { OgygiaError } from '../messages/island.ts';
 import { analyze, json_culprit, SEED_REF_KEY } from '../seed-refs.ts';
 import type { SeedIndex } from '../seed-index.ts';
 import { OG_FORMAT, OG_WIRE, OGYGIA_PROPS } from '../wire-markup.ts';
@@ -92,6 +94,16 @@ export function stringify_props(
 			: minted;
 		return devalue_text(value, reducers);
 	} catch (e) {
+		const at = BROWSER
+			? e
+			: place_refusal(
+					e,
+					value,
+					`island ${entry}`,
+					(k) => `prop \`${k}\``,
+					(v) => devalue_text({ v }, { [REF_WIRE_KEY]: ref_reducer(PROP_FAMILIES) })
+				);
+		if (at !== e) throw at;
 		const detail = e instanceof Error ? e.message : String(e);
 		throw new OgygiaError('prop_not_serializable', { entry, detail });
 	}

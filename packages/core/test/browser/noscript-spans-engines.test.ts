@@ -110,7 +110,8 @@ const XHTML = 'http://www.w3.org/1999/xhtml';
 function html_noscript_texts(root: ParentNode, out: string[] = []): string[] {
 	for (const el of Array.from(root.querySelectorAll('*'))) {
 		if (el.localName === 'noscript' && el.namespaceURI === XHTML) out.push(el.textContent ?? '');
-		if ('content' in el) html_noscript_texts(el.content as DocumentFragment, out);
+		if (el.localName === 'template' && 'content' in el)
+			html_noscript_texts(el.content as DocumentFragment, out);
 		if (el.shadowRoot) html_noscript_texts(el.shadowRoot, out);
 	}
 	return out;

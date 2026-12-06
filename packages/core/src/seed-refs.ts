@@ -175,7 +175,10 @@ function measure_at(
 	}
 	if (v === null) return P_NULLISH_JSON;
 	if (v instanceof Date) return P_DATE;
-	if (!is_plain(v)) return is_thenable(v) ? P_THENABLE : P_OPAQUE;
+	const array = Array.isArray(v);
+	const proto: unknown = array ? Array.prototype : Object.getPrototypeOf(v);
+	if (!array && proto !== Object.prototype && proto !== null)
+		return is_thenable(v) ? P_THENABLE : P_OPAQUE;
 	const nodes = memo.nodes;
 	const cached = nodes.get(v);
 	if (cached !== undefined) {
@@ -187,18 +190,18 @@ function measure_at(
 	// A plain-looking object carrying a SYMBOL key is a branded value (a held region, an og.$ fn
 	// descriptor, a hub brand) that a devalue reducer claims: JSON would drop the brand and a seed
 	// reference would copy it without one. Opaque, like a class instance.
-	if (!Array.isArray(v) && Object.getOwnPropertySymbols(v).length > 0) {
+	if (!array && Object.getOwnPropertySymbols(v).length > 0) {
 		nodes.set(v, P_OPAQUE);
 		return P_OPAQUE;
 	}
 	let bytes = 0;
-	let lanes = F_REF | F_JSON; // and-accumulated: one disqualified child clears the lane
+	let lanes = proto === null ? F_REF : F_REF | F_JSON; // and-accumulated: one disqualified child clears the lane
 	let any = 0; // or-accumulated
 	// The in-progress mark (the cycle detector) is written only when a child is an object that could
 	// lead back here — a leaf-only node (most of a CMS tree: a row, a link, a tag list) writes the
 	// memo once, not twice.
 	let marked = false;
-	if (Array.isArray(v)) {
+	if (array) {
 		for (let i = 0; i < v.length; i++) {
 			const c = v[i];
 			if (typeof c === 'string') {
@@ -214,6 +217,7 @@ function measure_at(
 			lanes &= p;
 			any |= p;
 		}
+		if (!BROWSER && lanes & F_JSON && Object.keys(v).length !== v.length) lanes &= ~F_JSON;
 	} else {
 		for (const key in v) {
 			const c = (v as Record<string, unknown>)[key];
@@ -342,6 +346,8 @@ export function json_culprit(value: unknown, max_depth = 64): string | null {
 				?.constructor?.name;
 			return `${path || '(root)'} (class ${name || 'instance'})`;
 		}
+		if (!Array.isArray(v) && Object.getPrototypeOf(v) === null)
+			return `${path || '(root)'} (no prototype)`;
 		if (seen.has(v)) return `${path || '(root)'} (cycle)`;
 		if (depth > max_depth) return null;
 		seen.add(v);

@@ -75,9 +75,9 @@ it('raw_tags reads the corners as the browser does', () => {
 });
 
 it('raw_tags reads every tag as HTML, but a tag it is told the parse reads as markup', () => {
-	const at = (html: string, markup: number[] = []) =>
-		noscripts(raw_tags(html, new Set(markup))).map(([, , e, t]) =>
-			t === -1 ? null : html.slice(e, t)
+	const at = (html: string, markup: number[] = [], foreign: number[] = []) =>
+		noscripts(raw_tags(html, { markup: new Set(markup), raw: new Set(), foreign })).map(
+			([, , e, t]) => (t === -1 ? null : html.slice(e, t))
 		);
 	expect(at('<svg><noscript><circle r="1"></circle></noscript></svg>')).toEqual([
 		'<circle r="1"></circle>'
@@ -86,4 +86,21 @@ it('raw_tags reads every tag as HTML, but a tag it is told the parse reads as ma
 	expect(at('<svg><style><noscript>s</noscript></style></svg>', [5])).toEqual(['s']);
 	expect(at('<svg><![CDATA[a>b<noscript>c]]></svg>')).toEqual(['c]]></svg>']);
 	expect(at('<p><noscript x="y')).toEqual([]);
+	const deep = '<svg><noscript><svg><noscript>a<foreignObject><noscript>b</noscript>';
+	expect(at(deep, [5], [15, deep.length, 1])).toEqual([null, null, 'b']);
+	expect(at('<svg><noscript><foreignObject/><noscript>c</noscript>', [5], [15, 52, 1])).toEqual([
+		null,
+		null
+	]);
+});
+
+it('raw_tags finds the first <body> tag outside a <template>', () => {
+	const body = (html: string): number[] => {
+		const out: number[] = [];
+		raw_tags(html, undefined, out);
+		return out;
+	};
+	expect(body('<head><template><body></template></head><body>')).toEqual([40]);
+	expect(body('<head><template><p><body></template><body>')).toEqual([36]);
+	expect(body('<script><body></script><body>')).toEqual([23]);
 });
