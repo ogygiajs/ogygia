@@ -188,3 +188,86 @@ test('a kept region whose answer is still being placed when the page changes pai
 		window.fetch = real;
 	}
 });
+
+/** A kept region whose answer the hook holds until the returned gate settles, fetched and parsed
+ *  by now; the router's pages come from `page_html` when given. */
+async function in_flight(endpoint: string, page_html?: (path: string) => string) {
+	const gate = Promise.withResolvers<void>();
+	const fetched = Promise.withResolvers<void>();
+	kept_region(gate.promise, endpoint);
+	const answer = window.fetch;
+	window.fetch = async (input, init) => {
+		const u = String(input);
+		if (page_html && !u.includes('__ogygia__'))
+			return html_response(page_html(new URL(u, location.origin).pathname), u);
+		const res = await answer(input, init);
+		if (u.includes('__ogygia__')) fetched.resolve();
+		return res;
+	};
+	await fetched.promise;
+	await new Promise((r) => setTimeout(r, 50));
+	return gate;
+}
+
+const page_with = (head: string, kept: boolean) => (path: string) =>
+	`<!doctype html><html><head><meta name="ogygia-router" content="plain"><title>${path}</title>${head}</head><body>${kept ? '<div data-ogygia-keep="kept-2579"></div>' : ''}<p class="lift-2577 css-2579" data-page="${path}">${path}</p></body></html>`;
+
+test('a region sheet an answer puts back after a navigation stands before the page’s own sheets, as on a fresh load', async () => {
+	const gate = await in_flight(
+		'/__ogygia__?id=abcabc2579d4&props=W3t9XQ&exp=9999999999&sig=stub',
+		page_with('<style data-app-2579>.css-2579{color:rgb(0, 0, 255)}</style>', true)
+	);
+	try {
+		await new SpaRouter().navigate(new URL('/nav-lifted-order', location.href));
+		gate.resolve();
+		await expect
+			.poll(() => document.querySelector('[data-kept]'), { timeout: 10_000 })
+			.not.toBeNull();
+		expect(kept_colors().css).toBe('rgb(0, 0, 255)');
+		const order = [...document.head.children]
+			.map((n) =>
+				n.hasAttribute('data-app-2579')
+					? 'page'
+					: n.hasAttribute('data-ogygia-region-css')
+						? 'region'
+						: ''
+			)
+			.filter(Boolean);
+		expect(order).toEqual(['region', 'page']);
+	} finally {
+		document.head.querySelectorAll('[data-app-2579]').forEach((n) => n.remove());
+	}
+});
+
+test('an answer that lands after the next page listed a sheet of the same kind and key uses that one, never a second', async () => {
+	const gate = await in_flight(
+		'/__ogygia__?id=abcabc2579d6&props=W3t9XQ&exp=9999999999&sig=stub',
+		page_with(
+			'<style data-og-head="page.lift-2577">.lift-2577 { color: rgb(255, 0, 0); }</style>',
+			true
+		)
+	);
+	await new SpaRouter().navigate(new URL('/nav-lifted-same-key', location.href));
+	gate.resolve();
+	await expect
+		.poll(() => document.querySelector('[data-kept]'), { timeout: 10_000 })
+		.not.toBeNull();
+	expect(kept_sheets().page).toBe(1);
+	expect(kept_colors().page).toBe('rgb(255, 0, 0)');
+});
+
+test('a region that left the page before its answer landed puts none of its sheets back', async () => {
+	const gate = await in_flight(
+		'/__ogygia__?id=abcabc2579d1&props=W3t9XQ&exp=9999999999&sig=stub',
+		page_with('', true)
+	);
+	await new SpaRouter().navigate(new URL('/nav-lifted-gone', location.href));
+	expect(kept_sheets()).toEqual({ page: 0, css: 0 });
+	document.querySelector('[data-ogygia-keep]')!.remove();
+	const gone = document.querySelector('[data-page="/nav-lifted-gone"]');
+	expect(gone).not.toBeNull();
+	gate.resolve();
+	await new Promise((r) => setTimeout(r, 300));
+	expect(kept_sheets()).toEqual({ page: 0, css: 0 });
+	expect(getComputedStyle(gone!).color).not.toBe('rgb(255, 0, 0)');
+});
