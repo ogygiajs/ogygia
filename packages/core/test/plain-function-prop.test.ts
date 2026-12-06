@@ -550,6 +550,48 @@ describe('a value the props walk reads past its enumerable keys crosses as befor
 		expect(() => prepare_region_props({ v: odd }, 'X')).not.toThrow();
 	});
 
+	it('an array whose prototype was set to Object.prototype, holding undefined, is not refused for its inherited methods', () => {
+		const odd = Object.setPrototypeOf([undefined], Object.prototype) as unknown[];
+		expect(() => wire_of(odd)).not.toThrow();
+	});
+
+	it.each([
+		[
+			'a Date that holds itself',
+			() => {
+				const d = Object.assign(new Date(0), { self: null as unknown });
+				d.self = d;
+				return d;
+			}
+		],
+		[
+			'two Dates that hold each other',
+			() => {
+				const a = Object.assign(new Date(0), { other: null as unknown });
+				a.other = Object.assign(new Date(1), { other: a });
+				return a;
+			}
+		],
+		[
+			'a typed array that holds itself',
+			() => {
+				const u = Object.assign(new Uint8Array(1), { self: null as unknown });
+				u.self = u;
+				return u;
+			}
+		],
+		[
+			'a Map that holds itself',
+			() => {
+				const m = Object.assign(new Map(), { self: null as unknown });
+				m.self = m;
+				return m;
+			}
+		]
+	])('%s crosses as before, never overflowing the stack', (_, make) => {
+		expect(() => wire_of(make())).not.toThrow();
+	});
+
 	it('a hidden getter is never run while the props are read, so its error never escapes bare', () => {
 		const item = Object.defineProperty({ id: 1 }, 'h', {
 			get() {
@@ -572,6 +614,11 @@ describe('a function held deeper where the props walk did not look is refused, n
 			return this[0];
 		}
 	}
+	class Bytes extends Uint8Array {
+		head() {
+			return this[0];
+		}
+	}
 	const big_index = () => {
 		const a = Object.assign([1], { cb }) as unknown as Record<string, unknown>;
 		a['4294967295'] = 1;
@@ -586,7 +633,8 @@ describe('a function held deeper where the props walk did not look is refused, n
 		['a function kept on a typed array', () => Object.assign(new Uint8Array(2), { cb })],
 		['a function kept on an array before a key past the last index', big_index],
 		['a getter on an Array subclass', () => Firsts.from([1])],
-		['a symbol-keyed method on an Array subclass', () => Walks.from([1])]
+		['a symbol-keyed method on an Array subclass', () => Walks.from([1])],
+		['a method on a typed-array subclass', () => new Bytes(2)]
 	])('%s is refused, naming the prop', (_, make) => {
 		expect(() => prepare_region_props({ list: make() }, 'X')).toThrow(
 			/island X: (?:prop `list` is a function|a function inside prop `list`)[\s\S]*function_prop_cannot_cross/
