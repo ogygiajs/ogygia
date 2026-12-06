@@ -563,7 +563,11 @@ async function run_steps(
 		const targets: Target[] = [];
 		for (const unit of units) {
 			const state = scan_state(whole === null || whole.kind === 'region', unit.context, unit.form);
-			for (const span of scan(unit.cur, step.match, state, whole?.csr ?? false).spans) {
+			const scanned = scan(unit.cur, step.match, state, whole?.csr ?? false);
+			if (whole !== null)
+				for (const r of scanned.refused)
+					res.failed({ ok: false, code: 'rewrite_element_failed', name: r.name, error: r.failed });
+			for (const span of scanned.spans) {
 				if (span.failed !== null) {
 					res.failed({
 						ok: false,

@@ -424,6 +424,83 @@ describe('element rewrites: the restore', () => {
 		}
 	});
 
+	it('a host after </body> of a Kit-hydrated page is not Svelte’s: it keeps no marks, chunk by chunk and read whole, and the region’s host keeps its plan (#2544)', async () => {
+		const page = `<!doctype html><html><head></head><body>${island('<demo-card>a</demo-card>')}</body><template shadowrootmode="open"><demo-card>b</demo-card></template><x-tail><demo-card>c</demo-card></x-tail></html>`;
+		for (const defs of [[scoped()], [scoped(), { page: (html: string) => html }]]) {
+			const { chunk } = chunked(defs);
+			const out = await chunk(page, { csr: true });
+			const tail = out.html.slice(out.html.indexOf('</body>'));
+			expect(tail, String(defs.length)).toContain('sc-demo-card');
+			expect(tail.match(/ og-[a-z]+=|<!--og-/g), String(defs.length)).toBeNull();
+			expect(out.html, String(defs.length)).toContain('<demo-card og-h="0"');
+		}
+	});
+
+	it.each([
+		[
+			'between </body> and the template, and inside the template',
+			[
+				`<!doctype html><html><head></head><body><div>${island('<demo-card>a</demo-card>')}</div></body>`,
+				'<template shadowrootmode="open">',
+				'<demo-card>b</demo-card></template></html>'
+			]
+		],
+		[
+			'inside </body>',
+			[
+				`<!doctype html><html><head></head><body><div>${island('<demo-card>a</demo-card>')}</div></bo`,
+				'dy><template shadowrootmode="open"><demo-card>b</demo-card></template></html>'
+			]
+		]
+	])(
+		'a host after </body> of a Kit-hydrated page streamed in chunks cut %s keeps no marks, and the region’s host keeps its plan (#2544)',
+		async (_, parts) => {
+			const { chunk } = chunked([scoped()]);
+			let html = '';
+			for (let i = 0; i < parts.length; i++)
+				html += (await chunk(parts[i], { csr: true, done: i === parts.length - 1 })).html;
+			const at = html.indexOf('<template shadowrootmode');
+			expect(html.slice(at), html).toContain('sc-demo-card');
+			expect(html.slice(at).match(/ og-[a-z]+=|<!--og-/g), html).toBeNull();
+			expect(html).toContain('<demo-card og-h="0"');
+		}
+	);
+
+	it.each([
+		['a template', '<div><template></body></template><demo-card>a</demo-card></div>'],
+		['a table cell', '<table><tr><td></body><demo-card>a</demo-card></td></tr></table>']
+	])(
+		'a </body> inside %s does not end the body: the card after it on a Kit-hydrated page keeps its plan, read whole and chunk by chunk (#2544)',
+		async (_, inner) => {
+			const page = `<!doctype html><html><head></head><body>${inner}</body></html>`;
+			const cut = page.indexOf('</body>') + 7;
+			const runs: [string, (ElementRewrite | PageRewrite)[], string[]][] = [
+				['whole', [scoped(), { page: (html: string) => html }], [page]],
+				['one chunk', [scoped()], [page]],
+				['cut after the inner </body>', [scoped()], [page.slice(0, cut), page.slice(cut)]]
+			];
+			for (const [how, defs, parts] of runs) {
+				const { chunk } = chunked(defs);
+				let html = '';
+				for (let i = 0; i < parts.length; i++)
+					html += (await chunk(parts[i], { csr: true, done: i === parts.length - 1 })).html;
+				expect(html, how).toContain('<demo-card og-h="0"');
+			}
+		}
+	);
+
+	it('a host whose own root comes in the next chunk is said as split and left as written; the host in that root renders with its plan (#2544)', async () => {
+		const { chunk, failed } = chunked([scoped()]);
+		const head = `<!doctype html><html><head></head><body><ogygia-region entry="./a.js" data-og-fp="f1"><demo-card>`;
+		const first = await chunk(head, { done: false });
+		const rest = await chunk(
+			'<template shadowrootmode="open"><demo-card>b</demo-card></template></demo-card></ogygia-region></body></html>'
+		);
+		expect(failed.map((f) => `${f.code} ${f.name}`)).toEqual(['rewrite_element_split demo-card']);
+		expect(first.html).toBe(head);
+		expect(rest.html).toMatch(/^<template shadowrootmode="open"><demo-card og-h="0"/);
+	});
+
 	it('a restore that waits because its chunk ended inside a tag goes out with the next chunk’s as one call that counts both (#2432)', async () => {
 		const { chunk } = chunked([scoped()]);
 		await chunk(doc(island('<demo-card>a</demo-card>')).replace('</body></html>', ''), {
