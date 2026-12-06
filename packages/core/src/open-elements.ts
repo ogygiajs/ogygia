@@ -647,6 +647,9 @@ export class OpenElements {
 	doubt_why = '';
 	/** Why the walk may read markup apart from the browser from here on (`''`: it reads alike). */
 	contested = '';
+	/** The parser took a `</body>` or `</html>` with the body open and in scope: what follows comes
+	 *  after the page's body, though the browser puts it back in the body element. */
+	body_ended = false;
 	readonly #names: string[] = [];
 	readonly #flags: number[] = [];
 	readonly #codes: number[] = [];
@@ -1408,13 +1411,9 @@ export class OpenElements {
 		if (name === 'body' || name === 'html') {
 			const scope = last(this.#scope);
 			const top = this.#names[this.#names.length - 1];
-			if (
-				(scope === -1 || this.#names[scope] === 'html') &&
-				top !== undefined &&
-				top !== 'html' &&
-				top !== 'body' &&
-				top !== 'head'
-			)
+			const in_scope = scope === -1 || this.#names[scope] === 'html';
+			if (in_scope && this.#names[1] === 'body') this.body_ended = true;
+			if (in_scope && top !== undefined && top !== 'html' && top !== 'body' && top !== 'head')
 				this.#after_body = true;
 			return -1;
 		}
