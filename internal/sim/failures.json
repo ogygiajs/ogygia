@@ -507,18 +507,24 @@
 		},
 		{
 			"site": "packages/rewrite/src/pass.ts > run_steps > result:0",
+			"reason": "an element a whole region answer or page leaves unrendered for a reason of the markup (a declarative shadow root of its own, a walk the browser may read apart) is said as rewrite_element_failed with why",
+			"test": "packages/rewrite/test/browser/rewrite.test.ts",
+			"name": "in a region answer, a host with a declarative shadow root of its own keeps it and is said, not rendered; the host live in that root is restored (#2544)"
+		},
+		{
+			"site": "packages/rewrite/src/pass.ts > run_steps > result:1",
 			"reason": "an element whose match test threw is not rendered: it goes out as ogygia rendered it, said as rewrite_element_failed, and the rest of the response renders",
 			"test": "packages/rewrite/test/hold.test.ts",
 			"name": "a match test that throws fails only the element it was asked about, with what is inside it, said as rewrite_element_failed"
 		},
 		{
-			"site": "packages/rewrite/src/pass.ts > run_steps > result:1",
+			"site": "packages/rewrite/src/pass.ts > run_steps > result:2",
 			"reason": "an element whose held parts cannot be taken out (a hold test threw, a held element never closes) is not rendered, said with the code its cause names",
 			"test": "packages/rewrite/test/hold.test.ts",
 			"name": "is never handed to render: the element goes out as ogygia rendered it, said as rewrite_held_unclosed"
 		},
 		{
-			"site": "packages/rewrite/src/pass.ts > run_steps > result:2",
+			"site": "packages/rewrite/src/pass.ts > run_steps > result:3",
 			"reason": "a failed put-back is said with the code its cause names: rewrite_held_lost for a lost part, rewrite_element_failed for a refused attribute",
 			"test": "packages/rewrite/test/hold.test.ts",
 			"name": "a refused attribute on a mark is the render’s fault, said as rewrite_element_failed, never rewrite_held_lost"
