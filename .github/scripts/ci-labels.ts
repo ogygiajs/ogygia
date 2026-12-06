@@ -8,12 +8,18 @@
 //   ci:coverage  coverage.yml
 //   ci:full      every opt-in set (and mfe-built.yml)
 //
-//   node .github/scripts/ci-labels.ts --runs bench   exit 0 when the PR's labels turn the set on
-// Reads LABELS (the PR's labels, JSON) from the env. Run by plain node.
+//   node .github/scripts/ci-labels.ts --runs bench   writes run=true or run=false to $GITHUB_OUTPUT
+// Reads LABELS (the PR's labels, a JSON list) from the env. Run by plain node. It exits 0 with either
+// answer, so anything else (an unknown set, labels that are not a list) fails the gate step.
+import { appendFileSync } from 'node:fs';
 import { runs } from './ci-stack.ts';
 
 const args = process.argv.slice(2);
 if (args[0] !== '--runs')
 	throw new Error('ci-labels: usage: ci-labels.ts --runs <bench|preview|coverage>');
-const carried: string[] = JSON.parse(process.env.LABELS || '[]');
-process.exit(runs(args[1] ?? '', carried) ? 0 : 1);
+const carried: unknown = JSON.parse(process.env.LABELS ?? '');
+if (!Array.isArray(carried) || !carried.every((l) => typeof l === 'string'))
+	throw new Error(`ci-labels: LABELS is not a list of label names: ${process.env.LABELS}`);
+const line = `run=${runs(args[1] ?? '', carried)}\n`;
+if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, line);
+else process.stdout.write(line);

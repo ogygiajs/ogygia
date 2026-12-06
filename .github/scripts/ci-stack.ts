@@ -1,10 +1,10 @@
 // WHICH CI A PULL REQUEST RUNS, as plain functions (ci-labels.ts and ci-plan.ts read them; tested in
 // ci-stack.test.ts). A STACKED PR (its base is another PR's branch) runs format, lint, check and size
 // only: its e2e runs once, on its stack's PR into main (or with `ci:full`), and an opt-in set runs on
-// any PR that carries its label. A BATCHED
-// PR (CI folded it into a ci/integration-* batch and labelled it `batched`) runs format, lint, check
-// and size only, even with `ci:full`: the rest runs on the batch, and the PR lands only through the
-// batch's green run, so its own `ci ok` is red while it carries the label (e2e.yml).
+// any PR that carries its label. A BATCHED PR (CI folded it into a ci/integration-* batch and
+// labelled it `batched`) runs format, lint, check and size only, even with `ci:full`: the rest runs on
+// the batch, and the PR lands only through the batch's green run, so its own `ci ok` is red while it
+// carries the label (e2e.yml).
 
 /** The label CI adds when it folds a PR into an integration batch, and removes when it pulls it out. */
 export const BATCHED = 'batched';

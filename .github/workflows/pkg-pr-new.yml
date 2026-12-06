@@ -86,10 +86,10 @@ jobs:
         env:
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
         run: |
-          if [ "${{ github.event_name }}" != "pull_request" ] || node .github/scripts/ci-labels.ts --runs preview; then
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
-            echo "run=false" >> "$GITHUB_OUTPUT"
+            node .github/scripts/ci-labels.ts --runs preview
           fi
 
   # (a fork's PR never publishes a preview: only this repository's branches do)
