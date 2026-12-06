@@ -837,7 +837,7 @@ export function mark_with(
 					inner_end: tok.end
 				});
 				h_mark = is_planned ? ` og-h="${host}"` : ` og-u="${host}"`;
-				if (is_planned && ended) late = true;
+				if (is_planned && open.body_ended) late = true;
 			}
 			if (s_mark || c_mark || h_mark) {
 				out.push(html.slice(pos, tok.name_end), `${s_mark}${c_mark}${h_mark}`);
