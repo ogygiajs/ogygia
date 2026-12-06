@@ -27,6 +27,7 @@ import {
 import { props_sidecar_of } from '../../src/runtime/sidecar.ts';
 import {
 	init_shadow_registries,
+	noscript_ready,
 	parse_page_document,
 	parse_region_html,
 	set_inner_html,
@@ -141,7 +142,8 @@ test('each place in the boot link holds the helper its number names', () => {
 		L_SLEEP_WATCH: sleep_watch,
 		L_SCROLLED: scrolled,
 		L_ANSWER_SLOTS: answer_slots,
-		L_GIVE_ANSWER_SLOTS: give_answer_slots
+		L_GIVE_ANSWER_SLOTS: give_answer_slots,
+		L_NOSCRIPT_READY: noscript_ready
 	};
 	const places = index as unknown as Record<string, number>;
 	for (const [name, helper] of Object.entries(want)) expect(link[places[name]], name).toBe(helper);

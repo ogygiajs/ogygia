@@ -30,6 +30,21 @@ import { attr_changes } from '../src/contract/markup-text.ts';
 import { document, head, hole_answer } from './fixtures.ts';
 import { attr, decode_text, html, trusted_html } from '../src/html.ts';
 import { is_script_url } from '../src/script-url.ts';
+import { merge_spans, noscript_marked, raw_tags } from '../src/runtime/noscript-text.ts';
+
+const with_noscripts = (page: string): string =>
+	page.replaceAll(
+		'</ogygia-region>',
+		'<noscript><img src="/px.gif" alt=""></noscript></ogygia-region>'
+	);
+
+/** each region also draws an svg icon (a title inside it), a formula in MathML with its source, and
+ *  two svg that markup closes early (a `<font color>` and a `<p>` in them) */
+const with_foreign = (page: string): string =>
+	with_noscripts(page).replaceAll(
+		'</ogygia-region>',
+		'<svg viewBox="0 0 8 8"><title>icon</title><g><path d="M0 0h8v8z"/><circle r="1"/></g></svg><math><mi>x</mi><annotation-xml encoding="text/html"><b>x</b></annotation-xml></math><svg><g><font color="red">a</font></g></svg><svg><g><p>b</p></g></svg></ogygia-region>'
+	);
 
 bench(
 	'head: dedupe repeated hints and sheets, then put the runtime first',
@@ -411,6 +426,40 @@ bench(
 	}
 );
 
+bench(
+	'noscript: find each noscript in a page (a few hundred regions, one noscript per region)',
+	({ h }) => raw_tags(h).length,
+	{
+		setup: () => ({ h: with_noscripts(document(40)) }),
+		scale: (_ctx, k) => ({ h: with_noscripts(document(40 * k)) })
+	}
+);
+
+const with_held_noscripts = (page: string): string =>
+	with_noscripts(page)
+		.replace(/<noscript>/g, '<template shadowrootmode="open"><noscript>')
+		.replace(/<\/noscript>/g, '</noscript></template>');
+
+bench(
+	'noscript: mark each noscript and empty its text before a parse, half of them in declarative shadow roots (a few hundred regions)',
+	({ h }) => noscript_marked(h, raw_tags(h), 'data-ogygia-noscript-text').length,
+	{
+		setup: () => ({ h: with_noscripts(document(20)) + with_held_noscripts(document(20)) }),
+		scale: (_ctx, k) => ({
+			h: with_noscripts(document(20 * k)) + with_held_noscripts(document(20 * k))
+		})
+	}
+);
+
+bench(
+	'noscript: find each noscript in a page whose regions draw svg icons and MathML (a few hundred regions)',
+	({ h }) => raw_tags(h).length,
+	{
+		setup: () => ({ h: with_foreign(document(40)) }),
+		scale: (_ctx, k) => ({ h: with_foreign(document(40 * k)) })
+	}
+);
+
 const SCRIPT_TEXT = ['a <!-- b', ' <script> c', ' </script> d', ' --> e ', '<!-->', ' f -'];
 
 bench(
@@ -422,5 +471,140 @@ bench(
 	{
 		setup: () => ({ html: `<script>${SCRIPT_TEXT.join('').repeat(40)}</scrip` }),
 		scale: (_ctx, k) => ({ html: `<script>${SCRIPT_TEXT.join('').repeat(40 * k)}</scrip` })
+	}
+);
+
+const ESCAPED_TAGS = 200;
+const escaped_tags = (n: number): string =>
+	`<script><!--${'<b'.repeat(n)}</script><noscript>x</noscript>`;
+const escaped_runs = (n: number): string =>
+	`<script><!--${'<script></script>'.repeat(n)}</script><noscript>x</noscript>`;
+
+bench(
+	'escaped script: the tag walk over a script after `<!--` with many tags and no `-->` (linear)',
+	({ html }) => {
+		let n = 0;
+		for (const at = new MarkupCursor(html); at.next();) n++;
+		return n;
+	},
+	{
+		setup: () => ({ html: escaped_tags(ESCAPED_TAGS) }),
+		scale: (_ctx, k) => ({ html: escaped_tags(ESCAPED_TAGS * k) })
+	}
+);
+
+bench(
+	'escaped script: the tag walk over a script after `<!--` with many double-escaped runs and no `-->` (linear)',
+	({ html }) => {
+		let n = 0;
+		for (const at = new MarkupCursor(html); at.next();) n++;
+		return n;
+	},
+	{
+		setup: () => ({ html: escaped_runs(ESCAPED_TAGS) }),
+		scale: (_ctx, k) => ({ html: escaped_runs(ESCAPED_TAGS * k) })
+	}
+);
+
+bench(
+	'escaped script: the noscript scan over a script after `<!--` with many tags and no `-->` (linear)',
+	({ html }) => raw_tags(html).length,
+	{
+		setup: () => ({ html: escaped_tags(ESCAPED_TAGS) }),
+		scale: (_ctx, k) => ({ html: escaped_tags(ESCAPED_TAGS * k) })
+	}
+);
+
+bench(
+	'escaped script: the noscript scan over a script after `<!--` with many double-escaped runs and no `-->` (linear)',
+	({ html }) => raw_tags(html).length,
+	{
+		setup: () => ({ html: escaped_runs(ESCAPED_TAGS) }),
+		scale: (_ctx, k) => ({ html: escaped_runs(ESCAPED_TAGS * k) })
+	}
+);
+
+const OPEN_DEPTH = 500;
+const unmatched_ends = (n: number): string =>
+	`<noscript>x</noscript>${'<p>a'.repeat(n)}${'</div>'.repeat(n)}`;
+const noscripts_deep = (n: number): string =>
+	`${'<li>'.repeat(n)}${'<noscript>x</noscript>'.repeat(n)}`;
+const foreign_unmatched = (n: number): string =>
+	`<svg>${'<g>'.repeat(n)}${'</x>'.repeat(n)}</svg><noscript>x</noscript>`;
+
+bench(
+	'open stack: the noscript scan over many open elements, then as many end tags that close nothing (linear)',
+	({ html }) => raw_tags(html).length,
+	{
+		setup: () => ({ html: unmatched_ends(OPEN_DEPTH) }),
+		scale: (_ctx, k) => ({ html: unmatched_ends(OPEN_DEPTH * k) })
+	}
+);
+
+bench(
+	'open stack: the noscript scan over many open elements, then as many noscripts (linear)',
+	({ html }) => raw_tags(html).length,
+	{
+		setup: () => ({ html: noscripts_deep(OPEN_DEPTH) }),
+		scale: (_ctx, k) => ({ html: noscripts_deep(OPEN_DEPTH * k) })
+	}
+);
+
+bench(
+	'open stack: the noscript scan over many open svg groups, then as many end tags that close nothing (linear)',
+	({ html }) => raw_tags(html).length,
+	{
+		setup: () => ({ html: foreign_unmatched(OPEN_DEPTH) }),
+		scale: (_ctx, k) => ({ html: foreign_unmatched(OPEN_DEPTH * k) })
+	}
+);
+
+const nested_foreign = (n: number) => {
+	const html = `<svg>${'<noscript><svg><style><svg>'.repeat(n)}`;
+	return {
+		html,
+		read: { markup: new Set([5]), raw: new Set<number>(), foreign: [15, html.length, 1] }
+	};
+};
+
+bench(
+	'nested svg: the noscript scan over svg, noscripts and styles nested deep, read as markup inside the svg the parse found (linear)',
+	({ html, read }) => raw_tags(html, read).length,
+	{
+		setup: () => nested_foreign(OPEN_DEPTH),
+		scale: (_ctx, k) => nested_foreign(OPEN_DEPTH * k)
+	}
+);
+
+const wide_spans = (n: number) => {
+	const spans: number[] = [];
+	const fresh: number[] = [];
+	for (let k = 0; k < n; k++) (k % 2 === 0 ? spans : fresh).push(k * 10, k * 10 + 5, 1);
+	return { spans, fresh };
+};
+
+bench(
+	'wide svg: the noscript scan joins the spans of a pass, one per <noscript> the parse put in svg, side by side, to the spans it holds (linear)',
+	({ spans, fresh }) => merge_spans(spans, fresh).length,
+	{
+		setup: () => wide_spans(OPEN_DEPTH),
+		scale: (_ctx, k) => wide_spans(OPEN_DEPTH * k)
+	}
+);
+
+const annotated_math = (n: number) => {
+	const html = `<math>${'<annotation-xml encoding="text/html"><noscript>x</noscript></annotation-xml><mi><mglyph></mglyph></mi>'.repeat(n)}`;
+	return {
+		html,
+		read: { markup: new Set<number>(), raw: new Set<number>(), foreign: [6, html.length, 2] }
+	};
+};
+
+bench(
+	'annotated math: the noscript scan over math whose annotation-xml says it holds HTML, and mglyphs in mi, read inside the math the parse found (linear)',
+	({ html, read }) => raw_tags(html, read).length,
+	{
+		setup: () => annotated_math(OPEN_DEPTH),
+		scale: (_ctx, k) => annotated_math(OPEN_DEPTH * k)
 	}
 );

@@ -76,3 +76,4 @@ export const L_SLEEP_WATCH = 64;
 export const L_SCROLLED = 65;
 export const L_ANSWER_SLOTS = 66;
 export const L_GIVE_ANSWER_SLOTS = 67;
+export const L_NOSCRIPT_READY = 68;

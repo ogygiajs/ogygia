@@ -48,6 +48,7 @@ import {
 import { props_sidecar_of } from './sidecar.ts';
 import {
 	init_shadow_registries,
+	noscript_ready,
 	parse_page_document,
 	parse_region_html,
 	set_inner_html,
@@ -159,7 +160,8 @@ export type BootLink = [
 	sleep_watch: typeof import('./drift-watch.ts').sleep_watch,
 	scrolled: typeof import('./scrolled.ts').scrolled,
 	answer_slots: typeof import('./slot-keep.ts').answer_slots,
-	give_answer_slots: typeof import('./slot-keep.ts').give_answer_slots
+	give_answer_slots: typeof import('./slot-keep.ts').give_answer_slots,
+	noscript_ready: typeof import('./html-sink.ts').noscript_ready
 ];
 
 const KIT_PAGES = typeof __OGYGIA_KIT_PAGES__ !== 'undefined' ? __OGYGIA_KIT_PAGES__ : true;
@@ -257,6 +259,7 @@ export function make_boot_link(): BootLink {
 		sleep_watch,
 		scrolled,
 		answer_slots,
-		give_answer_slots
+		give_answer_slots,
+		noscript_ready
 	];
 }

@@ -8,13 +8,17 @@ import { it_with_network_routes } from './_browsers.ts';
 import { history_room } from './_history-budget.ts';
 import { in_head } from './_in-head.ts';
 import { link_boot } from '../../src/runtime/boot-link.ts';
-import { init } from '../../src/runtime/lazy-link.ts';
+import { boot_link, init } from '../../src/runtime/lazy-link.ts';
 import { connected_regions } from '../../src/runtime/connected.ts';
 import { hold_scroll } from '../../src/runtime/router-nav.ts';
 import { SpaRouter } from '../../src/runtime/router.ts';
 import { prepare_spa_document } from '../../src/runtime/seeds.ts';
 import { runtime_session } from '../../src/runtime/session.ts';
-import { L_FRAMES_STREAM } from '../../src/runtime/boot-link-index.ts';
+import {
+	L_FRAMES_STREAM,
+	L_NOSCRIPT_READY,
+	L_VOUCH_PAGE_ANSWER
+} from '../../src/runtime/boot-link-index.ts';
 import { hear, hear_none } from '../_hooks.ts';
 import { patch } from '../_patch.ts';
 
@@ -317,6 +321,26 @@ test('head policy tags and a runtime script inside a next-page head node never g
 	expect(document.head.querySelector('noscript script[data-ogygia-runtime]')).toBe(null);
 });
 
+test('a style or stylesheet inside a next-page <noscript> never applies: with scripts on, a full load reads noscript as text (#2523)', async () => {
+	pages['/rn-noscript'] = {
+		head: '<noscript><style>body{--rn-zz:one}</style><link rel="stylesheet" href="data:text/css,body{--rn-zy:two}"></noscript>',
+		body: '<noscript><style>body{--rn-zx:three}</style></noscript><p>next</p>'
+	};
+	await go('/rn-noscript');
+	expect(document.querySelector('noscript style, noscript link')).toBe(null);
+	expect(document.head.querySelector('noscript')?.textContent).toContain(
+		'<style>body{--rn-zz:one}</style>'
+	);
+	expect(document.body.querySelector('noscript')?.textContent).toContain('--rn-zx:three');
+	await frame();
+	const css = getComputedStyle(document.body);
+	expect([
+		css.getPropertyValue('--rn-zz'),
+		css.getPropertyValue('--rn-zy'),
+		css.getPropertyValue('--rn-zx')
+	]).toEqual(['', '', '']);
+});
+
 test('a next-page head node with nothing before it goes in at the top of the head', async () => {
 	owned('<meta name="rn-kept" content="1">');
 	pages['/rn-top'] = { head: '<meta name="rn-kept" content="1">', body: '<p>next</p>' };
@@ -566,4 +590,50 @@ test('a region inside another region above wakes with it: the hold ends when the
 	await frame();
 	expect(holding()).toBe(false);
 	visit.close();
+});
+
+/** Allocates and drops a few hundred megabytes, so the engine collects what nothing holds. */
+async function pressure(): Promise<void> {
+	for (let n = 0; n < 6; n++) {
+		const junk: unknown[] = [];
+		for (let k = 0; k < 40; k++)
+			junk.push(
+				new ArrayBuffer(8 << 20),
+				Array.from({ length: 1 << 16 }, () => ({}))
+			);
+		junk.length = 0;
+		await new Promise((done) => setTimeout(done, 30));
+	}
+}
+
+test('a navigation cancelled while it waits for the noscript scan lets go of its build', async () => {
+	const link = boot_link() as unknown as unknown[];
+	const real_vouch = link[L_VOUCH_PAGE_ANSWER] as (u: URL, h: string) => unknown;
+	const real_scan = link[L_NOSCRIPT_READY];
+	let ref: WeakRef<URL> | null = null;
+	let asked = 0;
+	const never = new Promise(() => {});
+	link[L_VOUCH_PAGE_ANSWER] = (dest: URL, html: string) => {
+		if (dest.pathname === '/rn-cancel-landed') ref = new WeakRef(dest);
+		return real_vouch(dest, html);
+	};
+	link[L_NOSCRIPT_READY] = (own: string) => {
+		if (!own.includes('cancel-me')) return undefined;
+		asked++;
+		return never;
+	};
+	try {
+		pages['/rn-cancel'] = { body: '<noscript>cancel-me</noscript>', landed: '/rn-cancel-landed' };
+		pages['/rn-cancel-landed'] = { body: '<noscript>cancel-me</noscript>' };
+		pages['/rn-after'] = { body: '<p>after</p>' };
+		void r.navigate(new URL('/rn-cancel', location.href));
+		await expect.poll(() => asked).toBe(1);
+		await go('/rn-after');
+		expect(ref).not.toBe(null);
+		for (let round = 0; round < 8 && ref!.deref() !== undefined; round++) await pressure();
+		expect(ref!.deref()).toBe(undefined);
+	} finally {
+		link[L_VOUCH_PAGE_ANSWER] = real_vouch;
+		link[L_NOSCRIPT_READY] = real_scan;
+	}
 });

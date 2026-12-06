@@ -1186,6 +1186,8 @@ export type WakeLink = {
 	use_code_sheets: typeof import('./region-sheets.ts').use_code_sheets;
 	hydrate_turn: typeof import('./schedule.ts').hydrate_turn;
 	region_changed: typeof import('./drift-watch.ts').region_changed;
+	/** The noscript scan's load, when the server markup a repair parses holds a `<noscript>`. */
+	noscript_ready: typeof import('./html-sink.ts').noscript_ready;
 	/** Dev: a Svelte hydration warning raised from here on is this island's. */
 	hydrating: (el: Element) => void;
 	/** Rules: the island mounted. */
@@ -1196,6 +1198,11 @@ export type WakeLink = {
 	 *  tells the hooks and devtools, as a failed wake does. */
 	render_failed: (el: Element, error: unknown) => void;
 };
+
+function scan_due(el: HTMLElement, link: WakeLink): Promise<unknown> | undefined {
+	const ssr_html = link.ssr_html(el);
+	return ssr_html !== null && link.region_changed(el) ? link.noscript_ready(ssr_html) : undefined;
+}
 
 /**
  * An island's wake, once its module and this core are in (the region element's `#hydrate` loads
@@ -1224,13 +1231,19 @@ export async function wake_island(
 	// a slow network, beside the visitor's next click (#260). A visitor who came while it waited
 	// for its turn: their replay too, and a turn after it.
 	let visitor: Promise<unknown> | null;
+	let scanned = false;
 	do {
 		visitor = link.visitor(el);
 		// (a replay that failed says so itself)
 		if (visitor) $await(turn.wait(visitor.catch(nothing)));
+		const scan = scanned ? undefined : scan_due(el, link);
+		if (scan) {
+			$await(turn.wait(scan));
+			scanned = true;
+		}
 		$await(turn.wait(link.hydrate_turn(el)));
 		if (link.app(el)) return;
-	} while (link.visitor(el) !== visitor);
+	} while (link.visitor(el) !== visitor || (!scanned && scan_due(el, link) !== undefined));
 	times.turn = clock.mono();
 	const ssr_html = link.ssr_html(el);
 	// Was the island touched while it slept (runtime/drift-watch.ts)? Read HERE, before the

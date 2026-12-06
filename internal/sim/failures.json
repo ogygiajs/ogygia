@@ -3458,13 +3458,13 @@
 			"name": "an interaction island that fails to wake says so, and its click is replayed on the server markup"
 		},
 		{
-			"site": "packages/core/src/runtime/core.ts > OgygiaRegion > apply > stale:0",
+			"site": "packages/core/src/runtime/core.ts > OgygiaRegion > apply > stale:1",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the STALE check never true turns the test red",
 			"test": "packages/core/test/browser/paint-left-mid-wait.test.ts",
 			"name": "a hole that leaves the page while its answer waits on a sheet ends its paint"
 		},
 		{
-			"site": "packages/core/src/runtime/live-program.ts > morph_live > stale:0",
+			"site": "packages/core/src/runtime/live-program.ts > morph_live > stale:1",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the STALE check never true turns the test red",
 			"test": "packages/core/test/browser/paint-left-mid-wait.test.ts",
 			"name": "a static live region that leaves the page while its tick waits on a sheet ends its paint"
@@ -6860,6 +6860,36 @@
 			"name": "a host the page owns that loses its plan where the walk is unsure says rewrite_host_unplanned (review 12 MEDIUM)"
 		},
 		{
+			"site": "packages/core/src/runtime/core.ts > OgygiaRegion > apply > stale:0",
+			"reason": "a hole that leaves the page while its answer waits on the noscript scan parses nothing: proved by hand, the wait made never STALE puts its sheet in the head and turns the test red in Chromium, Firefox and WebKit",
+			"test": "packages/core/test/browser/noscript-scan-left.test.ts",
+			"name": "a hole, a static live region and an interactive one that leave the page while their answers wait on the noscript scan add no sheet to the head and end their paint"
+		},
+		{
+			"site": "packages/core/src/runtime/live-program.ts > morph_live > stale:0",
+			"reason": "a static live region that leaves the page while its answer waits on the noscript scan parses nothing: proved by hand, the wait made never STALE puts its sheet in the head and turns the test red in Chromium, Firefox and WebKit",
+			"test": "packages/core/test/browser/noscript-scan-left.test.ts",
+			"name": "a hole, a static live region and an interactive one that leave the page while their answers wait on the noscript scan add no sheet to the head and end their paint"
+		},
+		{
+			"site": "packages/core/src/runtime/live-program.ts > apply_live > stale:0",
+			"reason": "an interactive live region that leaves the page while its answer waits on the noscript scan parses nothing: proved by hand, the wait made never STALE puts its sheet in the head and turns the test red in Chromium, Firefox and WebKit",
+			"test": "packages/core/test/browser/noscript-scan-left.test.ts",
+			"name": "a hole, a static live region and an interactive one that leave the page while their answers wait on the noscript scan add no sheet to the head and end their paint"
+		},
+		{
+			"site": "packages/core/src/runtime/html-sink.ts > (module) > import:0",
+			"reason": "a scan load that fails (the test fails it after its import, as a cut download rejects) is retried once by import_again and the flights policy, then the parse that waited reads the noscript with scripting off and says noscript_scan_unloaded once, with the error",
+			"test": "packages/core/test/browser/noscript-scan-unloaded.test.ts",
+			"name": "a noscript scan that does not load is said once, by the parse that needed it, with the load’s error"
+		},
+		{
+			"site": "packages/core/src/runtime/html-sink.ts > noscript_ready > reject:0",
+			"reason": "the failed load is kept as the error the parse that waits on it says, with noscript_scan_unloaded, once",
+			"test": "packages/core/test/browser/noscript-scan-unloaded.test.ts",
+			"name": "a noscript scan that does not load is said once, by the parse that needed it, with the load’s error"
+		},
+		{
 			"site": "packages/core/src/context-bridge.ts > serialize_context > catch:0",
 			"reason": "a <Provide> value the wire refuses as a callback is said again naming its context key; proved by hand: the catch removed leaves the unnamed refusal and turns the test red",
 			"test": "packages/core/test/plain-function-prop.test.ts",
@@ -7116,15 +7146,15 @@
 			"why": "the hydrate's waits answer STALE only once its visit is over, and stay STALE after. Without the check, the page's seeds parse (once per page, the same parse any island does) and the next wait, the visitor's replay or the hydrate turn, answers STALE and returns: nothing anyone sees changes (test: region-left-mid-wake, both cases)."
 		},
 		{
-			"site": "packages/core/src/runtime/hydrate-core.ts > wake_island > stale:1",
+			"site": "packages/core/src/runtime/hydrate-core.ts > wake_island > stale:2",
 			"why": "the hydrate's waits answer STALE only once its visit is over, and stay STALE after. Without the check, the next wait, the hydrate turn, answers STALE and returns at the same point (test: region-left-mid-wake, both cases)."
 		},
 		{
-			"site": "packages/core/src/runtime/hydrate-core.ts > wake_island > stale:2",
+			"site": "packages/core/src/runtime/hydrate-core.ts > wake_island > stale:3",
 			"why": "the hydrate turn answers STALE only once the visit is over. A region taken out: hydrate_island refuses a detached region and returns null, so `!this.#app` returns (test: hydrate-island-claims › an island taken off the page before its hydrate is left as it is, and its head watch ends; deleting that check instead makes this site prove alone, but the check is hydrate_island's own contract). A region moved: it comes alive once, by its new visit, with or without the check (test: region-left-mid-wake › a region moved while it waits for its hydrate turn comes alive once, by its new visit)."
 		},
 		{
-			"site": "packages/core/src/runtime/hydrate-core.ts > wake_island > stale:3",
+			"site": "packages/core/src/runtime/hydrate-core.ts > wake_island > stale:4",
 			"why": "the snippets wait answers STALE only once the visit is over, and the visit's teardown unmounts the island and nulls `#app`, so the `!this.#app` beside it returns at the same point: no data-hydrated, no hydrated event (test: region-left-mid-wake, both cases)."
 		},
 		{
@@ -7136,7 +7166,7 @@
 			"why": "the late `sig.aborted` when the work fails: as abort:1, on_abort settled STALE first, so a reject after it is a no-op (no unhandled rejection: a settled promise ignores it); the never mutant leaves every test green"
 		},
 		{
-			"site": "packages/core/src/runtime/live-program.ts > apply_live > stale:0",
+			"site": "packages/core/src/runtime/live-program.ts > apply_live > stale:1",
 			"why": "the sheets' wait is STALE only when the region's mailbox closed (`ready` itself never settles STALE), and the mailbox closes only in the region's teardown, which first moves the live region off this hydrating visit (to idle: a new epoch). Without the check, the `live.epoch !== mine` test right after it returns at the same point: nothing is painted, nothing moves (test: live-region-leaves.test.ts › a live region taken off the page while its island loads goes back to rest, and nothing hydrates)."
 		},
 		{
@@ -7162,6 +7192,18 @@
 		{
 			"site": "packages/core/src/server/stream-regions.ts > batch_stream > start > stale:0",
 			"why": "the renders' task is STALE only when the batch's streaming visit ended, and the batch leaves streaming only for cancelled (the request's owner ended, or the stream was cancelled). Without the check, `batch.move('streaming', 'ended')` right after it is refused (the batch is cancelled) and returns at the same point: no done parcel, no close of a cancelled stream (test: batch-stream-cancel.test.ts › cancelled after its first hole: the holes not started never start, and no late write throws)."
+		},
+		{
+			"site": "packages/core/src/runtime/hydrate-core.ts > wake_island > stale:1",
+			"why": "the noscript scan's wait answers STALE only once the island's visit is over, and stays STALE after. Without the check, the next wait, the visitor's replay or the hydrate turn, answers STALE and returns at the same point, having read only the visitor field (test: region-left-mid-wake, both cases)."
+		},
+		{
+			"site": "packages/core/src/runtime/router-nav.ts > navigate > build > stale:0",
+			"why": "the scan's wait is STALE only when the navigation's attempt closes, which closes the stage under it: the stage's ready answers STALE at once and its commit refuses a closed life. Without the check, the build parses the incoming document, never attached, and returns at a later check or its result is dropped; nothing reaches the page."
+		},
+		{
+			"site": "packages/core/src/runtime/router-nav.ts > invalidate_all > build > stale:0",
+			"why": "the scan's wait is STALE only when the soft refresh's visit closes, which closes the stage under it: life.task answers the build STALE and commit refuses a closed life. Without the check, the incoming document is parsed and devalue or the page's wire classes may start loading, but nothing is committed and nothing reaches the page."
 		}
 	],
 	"baseline": [

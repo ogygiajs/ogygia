@@ -57,6 +57,7 @@ import { report_thrown } from '../report-thrown.ts';
 import { kit_hydrates_page, publish_kit_hydrates } from './kit-boot.ts';
 import {
 	init_shadow_registries,
+	noscript_ready,
 	parse_region_html,
 	vouch_remote_answer,
 	type VerifiedHtml
@@ -659,6 +660,8 @@ class OgygiaRegion extends HTMLElement {
 			this.#ssr_html = pristine ?? snapshot_markup(this);
 			// (a pristine copy predates this connect: the live DOM may already differ, so it compares)
 			if (pristine != null) mark_region_changed(this);
+			// oxlint-disable-next-line ogygia/no-silent-failures -- noscript_ready never rejects: a failed load is said by the parse that waits on it (test: noscript-scan-unloaded)
+			if (this.#ssr_html !== null) void noscript_ready(this.#ssr_html);
 		}
 		if (this.#ssr_html !== null) this.#watch();
 		if (!deferred && HAS & F_LAKES && lakes.wait_for_boundary(this, boundary)) return;
@@ -1051,6 +1054,11 @@ class OgygiaRegion extends HTMLElement {
 			return;
 		}
 		const revalidate = is_frozen(this) || this.#answer.kind === 'answered';
+		const scan = noscript_ready(html);
+		if (scan) {
+			$await(turn.wait(scan));
+			if (this.#paint.epoch !== painting) return;
+		}
 		const { frag, ready, sheets } = region_fragment(html);
 		$await(turn.wait(ready));
 		if (this.#paint.epoch !== painting) return;
@@ -1488,6 +1496,7 @@ class OgygiaRegion extends HTMLElement {
 			use_code_sheets,
 			hydrate_turn,
 			region_changed,
+			noscript_ready,
 			hydrating: (el) => {
 				set_hydrating(el, (el as OgygiaRegion).#life);
 			},
@@ -1524,6 +1533,7 @@ class OgygiaRegion extends HTMLElement {
 			use_code_sheets,
 			init_shadow_registries,
 			vouch_remote_answer,
+			noscript_ready,
 			frameAddress,
 			older_by,
 			stands_at,

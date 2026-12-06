@@ -1,5 +1,9 @@
 import { page_hook } from '../page-globals.ts';
 import { may_declare_closed_root, note_closed_roots } from './closed-roots.ts';
+import { plainFlights } from '@ogygia/machine';
+import { import_again } from './import-again.ts';
+import { download } from '../policies.ts';
+import { warn } from '../messages/core.ts';
 
 declare const VERIFIED: unique symbol;
 
@@ -100,14 +104,54 @@ export function parse_page_document(html: VerifiedHtml): Document {
 
 function write_unsafe(el: Element, root: ParentNode, html: VerifiedHtml): void {
 	const set_html_unsafe = (el as { setHTMLUnsafe?: (h: string) => void }).setHTMLUnsafe;
-	if (typeof set_html_unsafe === 'function') {
-		set_html_unsafe.call(el, html);
-	} else {
-		el.innerHTML = html;
-		attach_declarative_shadows(root);
-	}
+	const write = (into: Element, markup: string): void => {
+		if (typeof set_html_unsafe === 'function') set_html_unsafe.call(into, markup);
+		else into.innerHTML = markup;
+	};
+	const text = NOSCRIPT_OPEN.test(html) ? scanner : undefined;
+	if (text === null) warn('noscript_scan_unloaded', {}, unloaded);
+	const inert = (into: Element, markup: string): void => {
+		into.innerHTML = markup;
+	};
+	if (!text) write(el, html);
+	else if (!text.write_noscript_text(el, root, html, write, inert))
+		warn('noscript_scan_unsettled', {});
+	if (typeof set_html_unsafe !== 'function') attach_declarative_shadows(root);
 }
 
+const NOSCRIPT_OPEN = /<noscript/i;
+
+type NoscriptText = typeof import('./noscript-text.ts');
+
+let scanner: NoscriptText | null = null;
+let unloaded: unknown;
+
+const import_scanner = /* @__PURE__ */ import_again(() => import('./noscript-text.ts'));
+
+const scanner_load = /* @__PURE__ */ plainFlights({
+	name: 'noscript scan',
+	run: () =>
+		import_scanner().then((m) => {
+			scanner = m;
+		}),
+	keep: 0,
+	retry: download
+});
+
+/** The noscript scan's load, when `html` holds a `<noscript>` and the scan is not in yet: a parse
+ *  of `html` waits for it first, so a page that has none never loads it. */
+export function noscript_ready(html: string): Promise<unknown> | undefined {
+	if (scanner !== null || !NOSCRIPT_OPEN.test(html)) return undefined;
+	return scanner_load.get().then(
+		() => {
+			unloaded = undefined;
+		},
+		// oxlint-disable-next-line ogygia/no-silent-failures -- the parse that waits on this load says noscript_scan_unloaded, with this error (test: noscript-scan-unloaded)
+		(err: unknown) => {
+			unloaded = err;
+		}
+	);
+}
 /** An element's children replaced by `html`'s, parsed in its own document. */
 export function set_inner_html(el: Element, html: VerifiedHtml): void {
 	el.innerHTML = html;
@@ -154,6 +198,15 @@ export function parse_region_html(html: VerifiedHtml): DocumentFragment {
 	}
 	note_parsed(tpl.content);
 	return tpl.content;
+}
+
+/** A data script the page's own server wrote (a hole's recorded sidecar), parsed inert: it never
+ *  runs. Its text is the script's, so no `<noscript>` in it is read as one. */
+export function parse_data_script(html: VerifiedHtml): HTMLScriptElement | null {
+	const tpl = inert_document().createElement('template');
+	tpl.innerHTML = html;
+	const el = tpl.content.firstElementChild;
+	return el && el.tagName === 'SCRIPT' ? (el as HTMLScriptElement) : null;
 }
 
 let inert: Document | null = null;

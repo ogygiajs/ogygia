@@ -8,7 +8,7 @@
  * @packageDocumentation
  */
 import { HOLES_SCRIPT_TYPE } from '../holes-record.ts';
-import { parse_region_html, vouch_page_html } from './html-sink.ts';
+import { parse_data_script, vouch_page_html } from './html-sink.ts';
 import { server_channel } from './response-mark.ts';
 import { warn } from '../messages/core.ts';
 
@@ -51,8 +51,7 @@ function parse_record(doc: Document): Map<string, HoleFacts> | null {
 
 function sidecar_element(html: string): HTMLScriptElement | null {
 	// @why the record is the page's own (its server wrote it) and the sidecar a data script, so it is vouched and parsed inert (test: test/browser/hole-facts.test.ts › a recorded sidecar never runs: a script in the record is parsed inert)
-	const el = parse_region_html(vouch_page_html(html)).firstElementChild;
-	return el && el.tagName === 'SCRIPT' ? (el as HTMLScriptElement) : null;
+	return parse_data_script(vouch_page_html(html));
 }
 
 /** The server-minted facts of the hole with this identity on `doc`, or `null`. The record is
