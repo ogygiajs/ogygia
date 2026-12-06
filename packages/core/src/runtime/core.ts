@@ -14,7 +14,15 @@ import { plainFlights } from '@ogygia/machine';
 import type { Life, Run } from '@ogygia/machine';
 import { frameAddress, older_by, stands_at } from '../frame.ts';
 import { is_media_query, on_trigger, WAKE } from '../contract/trigger.ts';
-import { OG_FP, OG_HOLE, OG_KEPT, OG_STATIC, OGYGIA_REGION_CSS } from '../wire-markup.ts';
+import {
+	OG_FP,
+	OG_HEAD,
+	OG_HOLE,
+	OG_KEPT,
+	OG_STAND_INS,
+	OG_STATIC,
+	OGYGIA_REGION_CSS
+} from '../wire-markup.ts';
 import {
 	failed_download,
 	import_again,
@@ -154,6 +162,7 @@ import { on_media } from './arm-media.ts';
 import { say_trigger } from './schedule-said.ts';
 import {
 	note_code_sheets,
+	place_sheet,
 	sheet_of,
 	use_code_sheets,
 	use_sheets,
@@ -397,12 +406,13 @@ export function region_fragment(html: VerifiedHtml): {
 			const href = link.getAttribute('href');
 			link.remove();
 			if (!href) continue;
+			const same = `link[rel=stylesheet][href="${CSS.escape(href)}"]`;
 			const present = existing.get(href);
 			if (present) {
 				const sheet = sheet_of(present);
 				if (sheet.kind === 'loading') pending.push(until_settled(sheet));
 				if (sheet.kind !== 'failed') {
-					sheets.push(present);
+					sheets.push(place_sheet(present, same));
 					continue;
 				}
 				present.remove();
@@ -411,39 +421,26 @@ export function region_fragment(html: VerifiedHtml): {
 			clone.rel = 'stylesheet';
 			clone.href = href;
 			clone.setAttribute(OGYGIA_REGION_CSS, '');
-			pending.push(until_settled(sheet_of(clone)));
-			existing.set(href, clone);
-			sheets.push(clone);
-			runtime_session.claim_page_head(clone);
-			document.head.appendChild(clone);
+			const loading = sheet_of(clone);
+			const placed = place_sheet(clone, same);
+			if (placed === clone) {
+				pending.push(until_settled(loading));
+				existing.set(href, clone);
+			}
+			sheets.push(placed);
 		}
 	}
-	const styles = frag.querySelectorAll(`style[${OGYGIA_REGION_CSS}]`);
-	if (styles.length) {
-		const present = new Map<string, Element>();
-		for (const n of document.head.querySelectorAll(
-			`[${OGYGIA_REGION_CSS}], link[rel="stylesheet"]`
-		)) {
-			const id = n.tagName === 'STYLE' ? n.getAttribute(OGYGIA_REGION_CSS) : n.getAttribute('href');
-			if (id) present.set(id, n);
-		}
-		for (const style of styles) {
-			const id = style.getAttribute(OGYGIA_REGION_CSS) || '';
-			style.remove();
-			if (!id) continue;
-			const found = present.get(id);
-			if (found !== undefined) {
-				sheets.push(found);
-				continue;
-			}
-			const el = document.createElement('style');
-			present.set(id, el);
-			sheets.push(el);
-			el.setAttribute(OGYGIA_REGION_CSS, id);
-			el.textContent = style.textContent || '';
-			runtime_session.claim_page_head(el);
-			document.head.insertBefore(el, document.head.firstChild);
-		}
+	for (const style of frag.querySelectorAll(`style[${OGYGIA_REGION_CSS}]`)) {
+		const id = style.getAttribute(OGYGIA_REGION_CSS) || '';
+		style.remove();
+		if (!id) continue;
+		const el = document.createElement('style');
+		el.setAttribute(OGYGIA_REGION_CSS, id);
+		el.textContent = style.textContent || '';
+		const q = CSS.escape(id);
+		sheets.push(
+			place_sheet(el, `style[${OGYGIA_REGION_CSS}="${q}"],link[rel=stylesheet][href="${q}"]`)
+		);
 	}
 	const ready = pending.length
 		? page
@@ -461,6 +458,18 @@ export function region_fragment(html: VerifiedHtml): {
 				)
 				.then(() => undefined)
 		: Promise.resolve();
+	if (answerParsed)
+		for (const node of frag.querySelectorAll(`[${OG_HEAD}], style[${OG_STAND_INS}]`)) {
+			const key = node.getAttribute(OG_HEAD);
+			const placed = place_sheet(
+				node,
+				key === null
+					? `style[${OG_STAND_INS}]`
+					: `${node.localName}[${OG_HEAD}="${CSS.escape(key)}"]`
+			);
+			if (placed !== node) node.remove();
+			sheets.push(placed);
+		}
 	const parsed = answerParsed
 		? (answerParsed({ fragment: frag }) as Promise<void> | undefined)
 		: undefined;

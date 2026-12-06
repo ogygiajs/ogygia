@@ -30,6 +30,7 @@ import {
 	OG_MARK,
 	OG_OWNER,
 	OG_SLOT,
+	OG_STAND_INS,
 	OGYGIA_ANNOUNCER,
 	OGYGIA_DEV_HMR,
 	OGYGIA_GRAPH,
@@ -1092,15 +1093,26 @@ function merge_head(new_head: HTMLHeadElement): Element[] {
 	adopt_owner_record(document, current);
 	const current_nodes = live_page_head();
 	const next_keys = new Set<string>();
+	const next_sheets = new Set<string>();
 	for (const node of Array.from(new_head.children)) {
 		if (is_dangerous_head_node(node)) continue;
 		next_keys.add(head_node_key(node));
+		const sheet = node.getAttribute(OG_HEAD);
+		if (sheet !== null) next_sheets.add(`${node.localName} ${sheet}`);
 	}
 	const unlisted: Element[] = [];
 	for (const [key, node] of current_nodes) {
 		if (next_keys.has(key)) continue;
 		if (document_head_node(node)) continue;
-		if (node.hasAttribute(OGYGIA_REGION_CSS) || node.hasAttribute(OG_OWNER)) unlisted.push(node);
+		const sheet = node.getAttribute(OG_HEAD);
+		if (sheet !== null && next_sheets.has(`${node.localName} ${sheet}`)) continue;
+		if (
+			node.hasAttribute(OGYGIA_REGION_CSS) ||
+			node.hasAttribute(OG_OWNER) ||
+			sheet !== null ||
+			node.hasAttribute(OG_STAND_INS)
+		)
+			unlisted.push(node);
 		else node.remove();
 	}
 	const live = new Map(current_nodes);
