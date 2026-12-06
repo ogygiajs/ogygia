@@ -1165,6 +1165,98 @@ test('a page’s own comment that reads like an ogygia mark goes out as the page
 	expect(document.querySelector('demo-card')!.innerHTML).toBe(serialized(inner));
 });
 
+/** every og- attribute and og- comment left in a template's content, which no restore reads */
+function marks_in(t: HTMLTemplateElement): string[] {
+	const out: string[] = [];
+	const walk = document.createTreeWalker(
+		t.content,
+		NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_COMMENT
+	);
+	for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+		if (n instanceof Comment) {
+			if (n.data.startsWith('og-')) out.push(`<!--${n.data}-->`);
+		} else
+			for (const a of (n as Element).attributes) if (a.name.startsWith('og-')) out.push(a.name);
+	}
+	return out;
+}
+
+test('a host inside a plain template’s content is never planned and keeps no marks, the host around the template is restored (#2529)', async () => {
+	const s = await served(
+		'<demo-card><p>a</p><template><demo-link><i>z</i></demo-link></template><i>y</i></demo-card>'
+	);
+	expect(s.planned).toBe(1);
+	expect(restore(document)).toBe(1);
+	expect(marks_in(document.querySelector('demo-card template')!)).toEqual([]);
+});
+
+test.each([
+	[
+		'in a host',
+		'<demo-card><p>a</p><div><template shadowrootmode="bogus"><x-k><!--og-c 0.0 c--><i>z</i></x-k></template></div><i>y</i></demo-card>',
+		['<!--og-c 0.0 c-->']
+	],
+	[
+		'around a host',
+		'<div><template shadowrootmode="bogus"><demo-card><p>a</p><!--og-c 0.0 c--></demo-card></template></div><demo-card>b</demo-card>',
+		['<!--og-c 0.0 c-->']
+	]
+])(
+	'a template with a mode the browser does not know is plain to the plan and to the restore alike: it keeps what the page wrote, %s, and the live host is restored (#2529)',
+	async (_, inner, kept) => {
+		const s = await transformMarkup(doc(island(inner)), fake_scoped, { kind: 'document' });
+		expect(s.planned).toBe(1);
+		document.head.insertAdjacentHTML('beforeend', SHEET);
+		document.body.setHTMLUnsafe(
+			s.html.slice(s.html.indexOf('<body>') + 6, s.html.lastIndexOf('</body>'))
+		);
+		expect(restore(document)).toBe(1);
+		const t = document.querySelector<HTMLTemplateElement>('template[shadowrootmode]')!;
+		expect(t.content.querySelector('[og-h], [og-c]')).toBeNull();
+		expect(marks_in(t)).toEqual(kept);
+		expect(document.querySelector('ogygia-region > demo-card')!.shadowRoot).not.toBeNull();
+	}
+);
+
+test('a host in a plain template beside a live one is never planned and keeps no marks; the live one is restored (#2529)', async () => {
+	const s = await served(
+		'<template><demo-card><p>a</p></demo-card></template><demo-card>b</demo-card>'
+	);
+	expect(s.planned).toBe(1);
+	expect(restore(document)).toBe(1);
+	expect(marks_in(document.querySelector('template')!)).toEqual([]);
+	expect(document.querySelector('ogygia-region > demo-card')!.shadowRoot).not.toBeNull();
+});
+
+test('a host in a plain template in a region answer is never planned and keeps no marks (#2529)', async () => {
+	const s = await transformMarkup(
+		island('<template><demo-card><p>a</p></demo-card></template><demo-card>b</demo-card>'),
+		fake_scoped,
+		{ kind: 'region' }
+	);
+	expect(s.planned).toBe(1);
+	const t = document.createElement('template');
+	t.innerHTML = s.html;
+	expect(marks_in(t.content.querySelector('template')!)).toEqual([]);
+});
+
+test('a template in a host keeps what the page wrote in it, a comment that reads like an ogygia mark too, in a page and in a region answer, and the host is restored around it (#2529)', async () => {
+	const inner = '<p>a</p><template><x-k><!--og-c 0.0 c--><i>z</i></x-k></template><i>y</i>';
+	const s = await served(`<demo-card>${inner}</demo-card>`);
+	expect(s.planned).toBe(1);
+	expect(restore(document)).toBe(1);
+	const card = document.querySelector('demo-card')!;
+	expect(card.shadowRoot).not.toBeNull();
+	expect(marks_in(card.querySelector('template')!)).toEqual(['<!--og-c 0.0 c-->']);
+	const answer = await transformMarkup(island(`<demo-card>${inner}</demo-card>`), fake_scoped, {
+		kind: 'region'
+	});
+	expect(answer.planned).toBe(1);
+	const t = document.createElement('template');
+	t.innerHTML = answer.html;
+	expect(marks_in(t.content.querySelector('template')!)).toEqual(['<!--og-c 0.0 c-->']);
+});
+
 /** a render that copies every og-e comment of its children into `wrap` in its own tree */
 const copies_into =
 	(wrap: (copies: string) => string) =>
@@ -1228,6 +1320,43 @@ test('a page’s own look-alike comment a render copies into a template’s cont
 	expect(host.innerHTML).toBe(serialized('<p>a</p><!--og-x y-->'));
 	expect(host.shadowRoot!.querySelector('template')!.innerHTML).toBe('<!--og-x y-->');
 });
+
+test.each([
+	[
+		'a second declarative shadow root on one host',
+		(c: string) =>
+			`<x-inner><template shadowrootmode="open"></template><template shadowrootmode="open">${c}</template></x-inner>`
+	],
+	[
+		'a mode the browser does not know',
+		(c: string) => `<template shadowrootmode="bogus">${c}</template>`
+	],
+	[
+		'a host that takes no shadow root',
+		(c: string) => `<a><template shadowrootmode="open">${c}</template></a>`
+	]
+])(
+	'a page’s own look-alike comment a render copies into a template the browser keeps plain (%s) comes back as the page wrote it, with no og-e tag (#2529)',
+	async (_, wrap) => {
+		const s = await transformMarkup(
+			doc(island('<demo-card class="own"><p>a</p><!--og-x y--></demo-card>')),
+			copies_into(wrap),
+			{ kind: 'document' }
+		);
+		expect(s.planned).toBe(1);
+		document.head.insertAdjacentHTML('beforeend', SHEET);
+		document.body.setHTMLUnsafe(
+			s.html.slice(s.html.indexOf('<body>') + 6, s.html.lastIndexOf('</body>'))
+		);
+		expect(restore(document)).toBe(1);
+		const host = document.querySelector('demo-card')!;
+		expect(host.innerHTML).toBe(serialized('<p>a</p><!--og-x y-->'));
+		const plain = [...host.shadowRoot!.querySelectorAll('template')].filter(
+			(t) => t.content.childNodes.length
+		);
+		expect(plain.map((t) => t.innerHTML)).toEqual(['<!--og-x y-->']);
+	}
+);
 
 test('a page’s own look-alike comment a render copies right after its region comes back as the page wrote it, with no og-e tag (#2484)', async () => {
 	const s = await transformMarkup(

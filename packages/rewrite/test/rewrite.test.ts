@@ -365,7 +365,63 @@ describe('element rewrites: the restore', () => {
 		const none = await flat.chunk(
 			island('<div><template><demo-card>b</demo-card></template></div>')
 		);
-		expect(none.html.endsWith(restore_call(0))).toBe(true);
+		expect(none.html).not.toContain('__og_restore(');
+	});
+
+	it('a host in a template the browser keeps inert, a plain one, one with a mode it does not know, a second on one host or one on a host that takes no shadow root, renders with no marks, and the page calls no restore for it (#2529)', async () => {
+		const inert = [
+			'<div><template><demo-card>b</demo-card></template></div>',
+			'<div><template shadowrootmode="bogus"><demo-card>b</demo-card></template></div>',
+			'<div><template shadowrootmode=""><demo-card>b</demo-card></template></div>',
+			'<div><template shadowrootmode="open"></template><template shadowrootmode="open"><demo-card>b</demo-card></template></div>',
+			'<a href="/"><template shadowrootmode="open"><demo-card>b</demo-card></template></a>',
+			'<div><template><div><template shadowrootmode="open"><demo-card>b</demo-card></template></div></template></div>'
+		];
+		for (const body of inert) {
+			const { chunk } = chunked([scoped()]);
+			await chunk(doc(island('<demo-card>a</demo-card>')), { done: false });
+			const out = await chunk(island(body));
+			expect(out.html, body).toContain('sc-demo-card');
+			expect(out.html.match(/ og-[a-z]+=|<!--og-/g), body).toBeNull();
+			expect(out.html, body).not.toContain('__og_restore(');
+		}
+	});
+
+	it('a host in a shadow root template on an element whose name starts with a letter and has a dash, though the spec’s old name rule refuses it, keeps its marks: newer engines attach that root, and a mark left in an engine that does not is inert (#2529)', async () => {
+		for (const name of ['x-a!', 'x-a$b', 'x-a:b', 'x-a~']) {
+			const body = `<${name}><template shadowrootmode="open"><demo-card>b</demo-card></template></${name}>`;
+			const { chunk } = chunked([scoped()]);
+			await chunk(doc(island('<demo-card>a</demo-card>')), { done: false });
+			const out = await chunk(island(body));
+			expect(out.html, body).toContain('<demo-card og-h="');
+			expect(out.html.endsWith(RESTORE_CALL_FULL), body).toBe(true);
+		}
+	});
+
+	it('a shadow root template on an element whose name is a reserved one keeps no marks (#2529)', async () => {
+		for (const name of ['font-face', 'missing-glyph', 'annotation-xml']) {
+			const body = `<div><${name}><template shadowrootmode="open"><demo-card>b</demo-card></template></${name}></div>`;
+			const { chunk } = chunked([scoped()]);
+			await chunk(doc(island('<demo-card>a</demo-card>')), { done: false });
+			const out = await chunk(island(body));
+			expect(out.html.match(/ og-[a-z]+=|<!--og-/g), body).toBeNull();
+		}
+	});
+
+	it('a host in a shadow root the browser attaches, a mode in any case or closed, on a custom element or after text, keeps its marks and enters the root (#2529)', async () => {
+		const live = [
+			'<div><template shadowrootmode="OPEN"><demo-card>b</demo-card></template></div>',
+			'<div><template shadowrootmode="closed"><demo-card>b</demo-card></template></div>',
+			'<x-host><template shadowrootmode="open"><demo-card>b</demo-card></template></x-host>',
+			'<div>t<template shadowrootmode="open"><demo-card>b</demo-card></template></div>'
+		];
+		for (const body of live) {
+			const { chunk } = chunked([scoped()]);
+			await chunk(doc(island('<demo-card>a</demo-card>')), { done: false });
+			const out = await chunk(island(body));
+			expect(out.html, body).toContain('<demo-card og-h="');
+			expect(out.html.endsWith(RESTORE_CALL_FULL), body).toBe(true);
+		}
 	});
 
 	it('a restore that waits because its chunk ended inside a tag goes out with the next chunk’s as one call that counts both (#2432)', async () => {
@@ -484,12 +540,15 @@ describe('element rewrites: the restore', () => {
 		expect(meta).toBeGreaterThan(out.html.indexOf('</ogygia-region>'));
 	});
 
-	it('with the head closed, the first-load meta for an element in a template goes right after the template closes, where the document has it', async () => {
+	it('with the head closed, the first-load meta for an element in a declarative shadow root goes right after its template closes, where the document has it', async () => {
 		const { chunk } = chunked([scoped()]);
 		await chunk(doc('').replace('</body></html>', ''), { done: false });
-		const out = await chunk('<template><demo-card>a</demo-card></template><p>p</p>', {
-			done: false
-		});
+		const out = await chunk(
+			'<div><template shadowrootmode="open"><demo-card>a</demo-card></template><p>p</p></div>',
+			{
+				done: false
+			}
+		);
 		const closed = out.html.indexOf('</template>') + '</template>'.length;
 		expect(out.html.slice(closed).startsWith('<meta name="ogygia-first-load">')).toBe(true);
 	});
@@ -732,6 +791,7 @@ describe('element rewrites: failures cost only the element', () => {
 			form: false,
 			shadow: false,
 			template: false,
+			inert: false,
 			failed: null
 		};
 		const outside = new Outside({ outside: '<meta name="w">' } as never, {

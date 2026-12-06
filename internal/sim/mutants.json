@@ -882,7 +882,7 @@
 		"id": "scan-body-never",
 		"file": "packages/rewrite/src/scan.ts",
 		"in": "read",
-		"code": "else if (name === 'body') state.in_body = true;",
+		"code": "} else if (name === 'body') state.in_body = true;",
 		"operator": "statement",
 		"from": "state.in_body = true;",
 		"to": "state.in_body = false;"
