@@ -508,7 +508,7 @@ test.each([
 		const page = `<!doctype html><html><head></head><body>${body}<p>end</p></body></html>`;
 		const real = await full_load(page);
 		expect(dump(parse(page).documentElement)).toBe(dump(real.documentElement));
-		const alone = await full_load(`<!doctype html><html><head></head><body>${body}</body></html>`);
+		const alone = await full_load(`<!doctype html><html><head></head><body>${body}`);
 		expect(all_shapes(region(body))).toEqual(all_shapes(alone.body));
 	}
 );
