@@ -580,3 +580,24 @@ test.each([
 		expect(dump(region(body))).toBe([...alone.body.childNodes].map(dump).join(''));
 	}
 );
+
+const FLIPS = '<noscript><math><mi><mglyph></noscript>';
+test.each([
+	[
+		'two math-opening noscripts in an mi, then one in HTML',
+		misread(20, `<mi>${FLIPS.repeat(2)}<noscript><b>X</b></noscript></mi>`)
+	],
+	[
+		'one math-opening noscript in an mi, then one in HTML',
+		misread(20, `<mi>${FLIPS}<noscript><b>X</b></noscript></mi>`)
+	]
+])(
+	'math whose readings never settle leaves no <noscript> content live and loses none, in a page and a region: %s',
+	async (_, body) => {
+		const page = `<!doctype html><html><head></head><body>${body}<p>end</p></body></html>`;
+		const real = await full_load(page);
+		expect(dump(parse(page).documentElement)).toBe(dump(real.documentElement));
+		const alone = await full_load(`<!doctype html><html><head></head><body>${body}`);
+		expect(dump(region(body))).toBe([...alone.body.childNodes].map(dump).join(''));
+	}
+);
