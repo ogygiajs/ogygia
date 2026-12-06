@@ -555,7 +555,9 @@ test('a <noscript> in an open root inside a closed root is text as written, neve
 
 test.each([
 	'<ul><li><template shadowrootmode="closed"><p><b>x</p><noscript>y</noscript><p>z</p></template></li></ul>',
-	'<x-h><template shadowrootmode="open"><i>a</i></template><template shadowrootmode="closed"><p><b>x</p><noscript>y</noscript><p>z</p></template></x-h>'
+	'<x-h><template shadowrootmode="open"><i>a</i></template><template shadowrootmode="closed"><p><b>x</p><noscript>y</noscript><p>z</p></template></x-h>',
+	'<x-h><template shadowrootmode="open"><ul><li><template shadowrootmode="closed"><p><b>x</p><noscript>y</noscript><p>z</p></template></li></ul></template></x-h>',
+	'<template><ul><li><template shadowrootmode="closed"><p><b>x</p><noscript>y</noscript><p>z</p></template></li></ul></template>'
 ])(
 	'a closed-mode template that never becomes a root reopens no formatting a full load leaves closed, in a page and a region: %s',
 	async (html) => {
