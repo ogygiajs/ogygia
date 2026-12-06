@@ -3,6 +3,7 @@ import type { RequestEvent } from '@sveltejs/kit';
 import { rewrite } from '../../src/index.ts';
 import { RESTORE_CALL_FULL, rewrite_pass, step_of } from '../../src/pass.ts';
 import { restore } from '../../src/restore.ts';
+import { body_end, templates_open } from '../../../core/src/markup-walk.ts';
 
 const SHORT_CALL_RE = /__og_restore\(document,1,\d+\)<\/script>$/;
 import { fake_scoped } from '../fixtures/fake-scoped-render.ts';
@@ -441,3 +442,140 @@ test.each(own_root_rows)(
 		frame.remove();
 	}
 );
+
+/** a document rewritten chunk by chunk (`|` cuts it) as ogygia runs it: each chunk told whether it
+ *  carries `</head>` and `</body>`, and its head and body slots filled in that chunk where the server
+ *  puts them; loaded in a frame */
+async function served_page(src: string, csr: boolean, paged: boolean) {
+	const failed: string[] = [];
+	const defs: (ElementRewrite | { page: (html: string) => string })[] = [scoped];
+	if (paged) defs.push({ page: (html) => html });
+	const pass = rewrite_pass(
+		defs.map((d) => step_of(d as ElementRewrite)),
+		{ request: new Request('http://x/p'), url: new URL('http://x/p') } as unknown as RequestEvent,
+		{ dev: false, failed: (f) => failed.push(`${f.name}: ${f.error}`) }
+	);
+	const parts = src.split('|');
+	let out = '';
+	let depth = 0;
+	for (let i = 0; i < parts.length; i++) {
+		const head_at = parts[i].indexOf('</head>');
+		const body_at = body_end(parts[i], depth);
+		const r = await pass.document(parts[i], {
+			csr,
+			answer: false,
+			head: head_at !== -1,
+			body: body_at !== -1,
+			done: i === parts.length - 1
+		});
+		let html = r.html;
+		const h = html.indexOf('</head>');
+		if (h !== -1 && r.head) html = html.slice(0, h) + r.head + html.slice(h);
+		const b = body_end(html, depth);
+		if (b !== -1 && r.body) html = html.slice(0, b) + r.body + html.slice(b);
+		out += html;
+		depth = templates_open(parts[i], depth);
+	}
+	const frame = document.createElement('iframe');
+	const loaded = new Promise((done) => frame.addEventListener('load', done, { once: true }));
+	frame.srcdoc = out;
+	document.body.append(frame);
+	await loaded;
+	return { doc: frame.contentDocument!, failed, frame };
+}
+
+const IN_REGION = `<!doctype html><html><head></head><body>${island('<demo-card>a</demo-card></body><demo-card>r</demo-card>')}</html>`;
+
+const late_pages: [string, string][] = [
+	['a host after </body> inside a region still open', IN_REGION],
+	[
+		'a host after </body> inside a region still open, cut right after </body>',
+		IN_REGION.replace('</body>', '</body>|')
+	],
+	[
+		'a host after </body> inside a region still open, cut before </body>',
+		IN_REGION.replace('a</demo-card>', 'a</demo-card>|')
+	],
+	[
+		'a host after </body> inside a region still open, cut inside its text',
+		IN_REGION.replace('>r<', '>r|r<')
+	],
+	[
+		'a Kit-hydrated page whose host after </body> gets no plan, ending inside an open template',
+		'<!doctype html><html><head></head><body><div><demo-card>k</demo-card></div></body><demo-card>t</demo-card><template>'
+	],
+	[
+		'a page whose only </body> is inside a template',
+		'<!doctype html><html><head></head><body><div><template></body></template><demo-card>a</demo-card></div>'
+	],
+	[
+		'a page whose only </body> is inside a template its chunk did not open',
+		'<!doctype html><html><head></head><body><div><template>|</body></template><demo-card>a</demo-card></div>'
+	],
+	[
+		'a page with </html> and no </body>',
+		'<!doctype html><html><head></head><body><div><demo-card>k</demo-card></div></html><demo-card>t</demo-card>'
+	],
+	[
+		'a page with no </body> at all',
+		'<!doctype html><html><head></head><body><div><demo-card>k</demo-card></div><template shadowrootmode="open"><demo-card>b</demo-card></template>'
+	]
+];
+
+test.each(late_pages)(
+	'every host of %s is restored or never planned: none keeps a mark, chunk by chunk and read whole, Kit-hydrated or not (#2548)',
+	async (_, src) => {
+		for (const csr of [true, false])
+			for (const paged of [false, true]) {
+				const { doc, frame } = await served_page(src, csr, paged);
+				expect(marks_left(doc), `csr=${csr} paged=${paged}`).toEqual([]);
+				frame.remove();
+			}
+	}
+);
+
+test('a host whose render would empty the declarative shadow root of a host inside it is said with that reason, and the inner host keeps its root, in a page and as a region answer (#2548)', async () => {
+	const inner =
+		'<demo-card>x<demo-card><template shadowrootmode="open"><i>AUTH</i></template>y</demo-card></demo-card>';
+	const why = /a <demo-card> inside it has a declarative shadow root of its own/;
+	for (const paged of [false, true]) {
+		const { doc, failed, frame } = await served_page(
+			`<!doctype html><html><head></head><body><div>${inner}</div></body></html>`,
+			false,
+			paged
+		);
+		expect(failed, `paged=${paged}`).toEqual([expect.stringMatching(why)]);
+		const deep = doc.querySelector('demo-card demo-card')!;
+		expect(deep.shadowRoot!.innerHTML, `paged=${paged}`).toBe('<i>AUTH</i>');
+		frame.remove();
+	}
+	const answer = await rewrite(scoped).check(inner);
+	expect(answer.failed).toEqual([{ name: 'demo-card', error: expect.stringMatching(why) }]);
+});
+
+test('an unmatched custom element with its own declarative root inside a host keeps it, and the host renders (#2548)', async () => {
+	const inner =
+		'<demo-card>x<x-box><template shadowrootmode="open"><i>A</i></template></x-box>y</demo-card>';
+	const answer = await rewrite(scoped).check(inner);
+	expect(answer.failed).toEqual([]);
+	expect(answer.restored).toBe(1);
+	const region = document.createElement('ogygia-region');
+	document.body.append(region);
+	region.setHTMLUnsafe(answer.html);
+	expect(restore(region)).toBe(1);
+	expect(region.querySelector('x-box')!.shadowRoot!.innerHTML).toBe('<i>A</i>');
+	expect(marks_left(region)).toEqual([]);
+	region.remove();
+});
+
+test('a match test that accepts any name leaves a plain element with its own root inside a host alone: only a custom element is ever a host (#2548)', async () => {
+	const any: ElementRewrite = {
+		...scoped,
+		match: (name) => name === 'demo-card' || name === 'div'
+	};
+	const answer = await rewrite(any).check(
+		'<demo-card>x<div><template shadowrootmode="open"><i>A</i></template></div>y</demo-card>'
+	);
+	expect(answer.failed).toEqual([]);
+	expect(answer.restored).toBe(1);
+});

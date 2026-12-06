@@ -323,8 +323,6 @@ interface Frame {
 	host: number;
 	/** index of the next child of this element (for a host: the tag counter) */
 	next: number;
-	/** inside Svelte-owned markup */
-	owned: boolean;
 	/** mark: inside the children of a planned host (the nearest one), -1 if none */
 	under: number;
 	/** settle: the render introduced this element (inside a host, not inside a tagged child) */
@@ -449,7 +447,7 @@ export function template_kind(
 }
 
 // @why markup after </body> is the page shell's, never Svelte's render, though the browser puts it in the body (test: test/rewrite.test.ts › a host after </body> of a Kit-hydrated page is not Svelte’s: it keeps no marks, chunk by chunk and read whole, and the region’s host keeps its plan (#2544))
-function leave_body(frames: readonly { owned: boolean; region?: unknown }[]): void {
+function leave_body(frames: readonly { owned: boolean; region?: boolean }[]): void {
 	for (const f of frames) {
 		if (f.region) return;
 		f.owned = false;
@@ -484,8 +482,6 @@ export type TransformKind = 'document' | 'region';
 interface HostRecord {
 	planned: boolean;
 	inert: boolean;
-	/** inside Svelte-owned markup (its children are hydrated): the dev check compares these */
-	owned: boolean;
 	attrs: Record<string, string>;
 	/** child i: an element's attributes, a text node's original text */
 	children: Map<number, { attrs?: Record<string, string>; text?: string }>;
@@ -510,6 +506,8 @@ export interface MarkRecord {
 	hosts: Map<number, HostRecord>;
 	/** each host left without the plan it would have had */
 	lost: readonly LostPlan[];
+	/** a planned host opens after the page's body ended: its restore cannot wait in front of `</body>` */
+	late: boolean;
 }
 
 const attr_map = (attrs: Attr[]): Record<string, string> => {
@@ -743,7 +741,6 @@ export function mark_with(
 	o: MarkOptions
 ): { html: string; record: MarkRecord } | null {
 	const kind: TransformKind = o.doc ? 'document' : 'region';
-	const csr = o.csr;
 	const { planned, inert, lost } = plan_hosts(html, o);
 	if (!planned.length) return null;
 	const out: string[] = [];
@@ -754,13 +751,13 @@ export function mark_with(
 	const stack: Frame[] = context.map(() => ({
 		host: -1,
 		next: 0,
-		owned: o.owned,
 		under: -1,
 		introduced: false,
 		hidden: o.inert ?? false
 	}));
 	let in_body = kind !== 'document';
 	let last_was_pre_start = false;
+	let late = false;
 
 	const top = () => stack[stack.length - 1];
 	const under_now = () => (top() ? top().under : -1);
@@ -788,14 +785,7 @@ export function mark_with(
 			const child_of_host = !!parent && parent.host !== -1 && in_body;
 			const recorded =
 				(custom && planned[next_k] === true) || (child_of_host && planned[parent.host] === true);
-			const attrs =
-				name === 'ogygia-region' || recorded
-					? parse_attrs(html, tok.name_end)
-					: (NO_ATTRS as Attr[]);
-			// (a Kit-hydrated document: Svelte owns its whole body, lakes and holes aside)
-			let owned =
-				(name === 'body' && kind === 'document' && csr) || (parent ? parent.owned : o.owned);
-			if (name === 'ogygia-region') owned = region_kind(attrs) === 'island';
+			const attrs = recorded ? parse_attrs(html, tok.name_end) : (NO_ATTRS as Attr[]);
 			// the child tag: this element is child i of the custom element above it (a declarative
 			// shadow template is not a child once parsed: it becomes the host's shadow root)
 			const s_mark = escapes && in_body ? ' og-s' : '';
@@ -825,7 +815,6 @@ export function mark_with(
 				hosts.set(host, {
 					planned: is_planned,
 					inert: inert[host] ?? false,
-					owned,
 					attrs: is_planned ? attr_map(attrs) : NO_RECORD,
 					children: is_planned ? new Map() : NO_CHILDREN,
 					texts: is_planned ? new Map() : NO_TEXTS,
@@ -834,6 +823,7 @@ export function mark_with(
 					inner_end: tok.end
 				});
 				h_mark = is_planned ? ` og-h="${host}"` : ` og-u="${host}"`;
+				if (is_planned && open.body_ended) late = true;
 			}
 			if (s_mark || c_mark || h_mark) {
 				out.push(html.slice(pos, tok.name_end), `${s_mark}${c_mark}${h_mark}`);
@@ -843,7 +833,6 @@ export function mark_with(
 				stack.push({
 					host,
 					next: 0,
-					owned,
 					// the text marks: inside a planned host's children, the nearest planned host
 					under: host !== -1 && planned[host] ? host : under_now(),
 					introduced: false,
@@ -912,7 +901,7 @@ export function mark_with(
 	}
 	if (!hosts.size) return null;
 	out.push(html.slice(pos));
-	return { html: out.join(''), record: { kind, source: html, hosts, lost } };
+	return { html: out.join(''), record: { kind, source: html, hosts, lost, late } };
 }
 
 /** Does `html` close everything it opens, and nothing it did not? A render's result is spliced into
@@ -1129,7 +1118,6 @@ export function settle(
 	const stack: Frame[] = context.map(() => ({
 		host: -1,
 		next: 0,
-		owned: false,
 		under: -1,
 		introduced: false
 	}));
@@ -1377,7 +1365,6 @@ export function settle(
 					as: stand_in ? name : undefined,
 					host,
 					next: 0,
-					owned: false,
 					under: -1,
 					introduced,
 					hidden,
