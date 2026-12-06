@@ -327,13 +327,13 @@ type Leaves = Run;
 
 const hand_back = (release: () => void): void => release();
 
+const LOAD_FAILED = import.meta.env.DEV ? 'island_load_failed_stale_deps' : 'island_load_failed';
+
 function say_island_failed(entry: string | null, err: unknown): void {
 	if (kit_boot_failed(err)) return;
 	const load = is_failed_import(err);
-	let code: 'island_hydrate_failed' | 'island_load_failed' | 'island_load_failed_stale_deps' =
-		'island_hydrate_failed';
-	if (load) code = import.meta.env.DEV ? 'island_load_failed_stale_deps' : 'island_load_failed';
-	console.error(`${line(code, { entry })}\n${String(err)}`.replaceAll('%', '%%'), err);
+	const said = line(load ? LOAD_FAILED : 'island_hydrate_failed', { entry });
+	console.error(`${said}\n${String(err)}`.replaceAll('%', '%%'), err);
 	// oxlint-disable-next-line ogygia/no-silent-failures -- dev only, never rejects (its failure leaves the error above)
 	if (load && import.meta.env.DEV && entry) void recover_from_stale_deps(island_module_url(entry));
 }
