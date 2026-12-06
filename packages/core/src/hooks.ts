@@ -312,10 +312,8 @@ set_render_page_port({
 	},
 	tail(root) {
 		const event = live_event() ?? undefined;
-		if (event)
-			note_render_page_ask(event, () =>
-				root !== null && root.wakes ? module_seed_ask(root.module) : false
-			);
+		if (event && root !== null && root.wakes)
+			note_render_page_ask(event, () => module_seed_ask(root.module));
 		return render_page_facts_script(event, app_transport);
 	},
 	version(hole_id) {

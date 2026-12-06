@@ -30,6 +30,7 @@ import {
 	set_server_regions
 } from '../test/_stubs/server.server-manifest.ts';
 import { set_request_event_stub } from '../test/_stubs/server.request-event.ts';
+import { set_page_keys } from '../test/_stubs/server.region-deps.ts';
 import type { Component } from 'svelte';
 import { kit_render_context } from '../src/server/kit-context.ts';
 import { render_region_html } from '../src/server/render-region-html.ts';
@@ -459,7 +460,16 @@ bench(
 bench(
 	'remote call: a woken region whose own island reads page.data carries its keys, with one lookup',
 	(ctx) =>
-		remote_renders(ctx, () => render_region_html(RemoteWho, '/who.js', {}, true, REMOTE_READS), 1),
+		remote_renders(
+			ctx,
+			() => {
+				set_page_keys(['who']);
+				return render_region_html(RemoteWho, '/who.js', {}, true, REMOTE_READS).finally(() =>
+					set_page_keys(null)
+				);
+			},
+			1
+		),
 	{ setup: () => remote_calls(20), scale: (_ctx, k) => remote_calls(20 * k) }
 );
 
