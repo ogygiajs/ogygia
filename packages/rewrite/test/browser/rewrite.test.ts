@@ -288,3 +288,23 @@ test('a host in a shadow root on an element whose name the engine takes for a cu
 		frame.remove();
 	}
 });
+
+test('a <template shadowrootmode> at the top of a region answer stays a plain template in each engine, so the rewrite leaves the host inside it unmarked (#2529)', async () => {
+	const answer =
+		'<template shadowrootmode="open"><demo-card>b</demo-card></template><demo-card>a</demo-card>';
+	const region = document.createElement('ogygia-region');
+	region.setHTMLUnsafe(answer);
+	const template = region.firstElementChild as HTMLTemplateElement;
+	expect(template.localName).toBe('template');
+	expect(region.shadowRoot).toBeNull();
+	const r = await rewrite(scoped).check(answer);
+	const at = r.html.indexOf('<template shadowrootmode');
+	const inside = r.html.slice(at, r.html.indexOf('</template>', at));
+	expect(inside).toMatch(/^<template shadowrootmode="open"><demo-card[ >]/);
+	expect(inside).not.toMatch(/\bog-|<!--og/);
+	expect(r.failed).toEqual([]);
+	expect(r.restored).toBe(1);
+	expect(
+		r.dom!.querySelector('template[shadowrootmode]')!.content.querySelector('[og-h]')
+	).toBeNull();
+});
