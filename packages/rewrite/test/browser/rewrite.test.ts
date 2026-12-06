@@ -305,6 +305,8 @@ test('a <template shadowrootmode> at the top of a region answer stays a plain te
 	expect(r.failed).toEqual([]);
 	expect(r.restored).toBe(1);
 	expect(
-		r.dom!.querySelector('template[shadowrootmode]')!.content.querySelector('[og-h]')
+		r
+			.dom!.querySelector<HTMLTemplateElement>('template[shadowrootmode]')!
+			.content.querySelector('[og-h]')
 	).toBeNull();
 });
