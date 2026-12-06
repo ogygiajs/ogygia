@@ -190,6 +190,37 @@ function all_answer(code: string, e: All): PageKeysAnswer {
 	};
 }
 
+const TYPE_ONLY: ReadonlySet<string> = new Set([
+	'TSTypeAliasDeclaration',
+	'TSInterfaceDeclaration',
+	'TSDeclareFunction'
+]);
+
+function type_only(d: Node): boolean {
+	if (TYPE_ONLY.has(d.type) || d.declare || d.importKind === 'type') return true;
+	if (d.type !== 'TSModuleDeclaration') return false;
+	const body = d.body as Node | null | undefined;
+	if (!body) return true;
+	if (body.type === 'TSModuleDeclaration') return type_only(body);
+	return (body.body ?? []).every((st: Node) => {
+		const x = st.type === 'ExportNamedDeclaration' ? st.declaration : st;
+		return x ? type_only(x) : false;
+	});
+}
+
+function top_level(node: Node): boolean {
+	let p = node.__parent as Node | null;
+	if (p?.type === 'VariableDeclaration') p = p.__parent as Node | null;
+	if (p?.type === 'ExportNamedDeclaration') p = p.__parent as Node | null;
+	return p?.type === 'Program';
+}
+
+function declared_names(d: Node): string[] {
+	if (d.type === 'VariableDeclaration')
+		return (d.declarations ?? []).flatMap((v: Node) => pattern_names(v.id));
+	return d.id?.type === 'Identifier' ? [d.id.name] : [];
+}
+
 /**
  * What an exported helper reads of a page handed to it as its `arg`-th parameter — the bundle-time
  * half of following `helper(page)`. `'all'` when the export is not a plain function (a re-export,
@@ -204,7 +235,7 @@ export function summarize_export(
 	kind: 'svelte' | 'script',
 	name: string,
 	arg: number,
-	found: { route: boolean } = { route: false }
+	found: { route: boolean; missing?: boolean; local?: string } = { route: false }
 ): ExportSummary {
 	const roots = parse_roots(code, id, kind);
 	if (!roots) return 'all';
@@ -213,10 +244,18 @@ export function summarize_export(
 	const stars: string[] = [];
 	let imported = name;
 	let fn_name: string | null = null;
+	let named = false;
+	let local_name: string | null = null;
 	const local_fns = new Map<string, Node>();
 	const imports = new Map<string, { specifier: string; imported: string }>();
-	for (const root of roots) {
+	const types = new Set<string>();
+	const values = new Set<string>();
+	const local_exports: string[] = [];
+	for (const root of roots.module ? [roots.module] : []) {
 		visit(root, (node) => {
+			if (EXPORT_SCOPED.has(node.type) && in_namespace(node)) return;
+			if (DECLARES.has(node.type) && top_level(node))
+				for (const n of declared_names(node)) (type_only(node) ? types : values).add(n);
 			if (node.type === 'FunctionDeclaration' && node.id?.name && !enclosing_scope(node))
 				local_fns.set(node.id.name, node);
 			if (
@@ -228,31 +267,38 @@ export function summarize_export(
 			)
 				local_fns.set(node.id.name, node.init);
 			if (node.type === 'ImportDeclaration')
-				for (const s of node.specifiers ?? [])
+				for (const s of node.specifiers ?? []) {
+					if (node.importKind === 'type' || s.importKind === 'type') {
+						types.add(s.local.name);
+						continue;
+					}
+					values.add(s.local.name);
 					if (s.type === 'ImportSpecifier')
 						imports.set(s.local.name, {
 							specifier: String(node.source?.value ?? ''),
 							imported: spec_name(s.imported) ?? s.local.name
 						});
-			if (node.type === 'ExportAllDeclaration' && node.source)
-				stars.push(String(node.source.value));
-			if (node.type !== 'ExportNamedDeclaration') return;
-			for (const s of node.specifiers ?? []) {
-				if (spec_name(s.exported) !== name) continue;
-				const local = spec_name(s.local) ?? name;
-				if (node.source) {
-					named_follow = String(node.source.value);
-					imported = local;
-				} else if (local_fns.has(local)) {
-					fn = local_fns.get(local)!;
-					fn_name = local;
-				} else if (imports.has(local)) {
-					named_follow = imports.get(local)!.specifier;
-					imported = imports.get(local)!.imported;
 				}
+			if (node.type === 'ExportAllDeclaration' && node.source && node.exportKind !== 'type') {
+				if (!node.exported) stars.push(String(node.source.value));
+				else if (spec_name(node.exported) === name) named = true;
+			}
+			if (node.type === 'ExportDefaultDeclaration' && name === 'default') named = true;
+			if (node.type !== 'ExportNamedDeclaration' || node.exportKind === 'type') return;
+			for (const s of node.specifiers ?? []) {
+				if (spec_name(s.exported) !== name || s.exportKind === 'type') continue;
+				const local = spec_name(s.local) ?? name;
+				if (!node.source) {
+					local_exports.push(local);
+					continue;
+				}
+				named = true;
+				named_follow = String(node.source.value);
+				imported = local;
 			}
 			const d = node.declaration;
-			if (!d) return;
+			if (!d || type_only(d)) return;
+			if (declared_names(d).includes(name)) named = true;
 			if (d.type === 'FunctionDeclaration' && d.id?.name === name) {
 				fn = d;
 				fn_name = name;
@@ -271,7 +317,22 @@ export function summarize_export(
 				}
 			}
 		});
+		for (const local of local_exports) {
+			if (types.has(local) && !values.has(local)) continue;
+			named = true;
+			local_name = local;
+			if (local_fns.has(local)) {
+				fn = local_fns.get(local)!;
+				fn_name = local;
+			} else if (imports.has(local)) {
+				named_follow = imports.get(local)!.specifier;
+				imported = imports.get(local)!.imported;
+			}
+		}
+		local_exports.length = 0;
+		if (local_name !== null) found.local = local_name;
 		if (fn) {
+			if (fn_name !== null) found.local = fn_name;
 			const rebound = fn_name;
 			if (rebound !== null && roots.some((r) => assigned_names(r).has(rebound))) return 'all';
 			break;
@@ -279,7 +340,10 @@ export function summarize_export(
 	}
 	if (!fn) {
 		if (named_follow) return { follow: [named_follow], imported };
-		return stars.length ? { follow: stars, imported } : 'all';
+		if (named) return 'all';
+		if (stars.length && name !== 'default') return { follow: stars, imported };
+		found.missing = true;
+		return 'all';
 	}
 	const param = (fn as Node).params?.[arg];
 	if (!param || param.type !== 'Identifier') return 'all';
@@ -866,6 +930,33 @@ function pattern_names(p: Node | null | undefined): string[] {
 	return [];
 }
 
+const DECLARES: ReadonlySet<string> = new Set([
+	'FunctionDeclaration',
+	'ClassDeclaration',
+	'VariableDeclaration',
+	'TSEnumDeclaration',
+	'TSModuleDeclaration',
+	'TSImportEqualsDeclaration',
+	'TSTypeAliasDeclaration',
+	'TSInterfaceDeclaration',
+	'TSDeclareFunction'
+]);
+
+const EXPORT_SCOPED: ReadonlySet<string> = new Set([
+	'FunctionDeclaration',
+	'VariableDeclarator',
+	'ImportDeclaration',
+	'ExportAllDeclaration',
+	'ExportDefaultDeclaration',
+	'ExportNamedDeclaration'
+]);
+
+function in_namespace(node: Node): boolean {
+	for (let n = node.__parent as Node | null; n; n = n.__parent as Node | null)
+		if (n.type === 'TSModuleDeclaration') return true;
+	return false;
+}
+
 function enclosing_scope(node: Node): Node | null {
 	for (let n = node.__parent as Node | null; n; n = n.__parent as Node | null) {
 		if (SCOPE_TYPES.has(n.type))
@@ -1116,12 +1207,16 @@ async function summarize_call(
 	importer: string,
 	resolve: PendingResolver,
 	read: (file: string) => string | null,
-	memo: Map<string, HelperReads>
-): Promise<HelperReads & { why: string }> {
+	memo: Map<string, HelperReads>,
+	hops = 0,
+	seen: Map<string, number> = new Map()
+): Promise<
+	HelperReads & { why: string; at?: string; too_far?: true; missing?: true; unknown?: true }
+> {
 	let specifier = call.specifier;
 	let from = importer;
 	let name = call.imported;
-	for (let hop = 0; hop <= FOLLOW_MAX_HOPS; hop++) {
+	for (let hop = hops; hop <= FOLLOW_MAX_HOPS; hop++) {
 		let resolved: { id: string } | null | undefined;
 		try {
 			resolved = await resolve(specifier, from);
@@ -1133,9 +1228,15 @@ async function summarize_call(
 			return {
 				keys: 'all',
 				route: true,
-				why: `\`${specifier}\` could not be resolved from the caller`
+				why: `\`${specifier}\` could not be resolved from the caller`,
+				unknown: true
 			};
 		const file = resolved.id.split('?')[0];
+		const visit = `${file}#${name}`;
+		const was = seen.get(visit);
+		if (was !== undefined && was <= hop)
+			return not_found(`\`${name}\` in ${file} was already looked for on a shorter path`);
+		seen.set(visit, hop);
 		const memo_key = `${file}#${name}#${call.arg}`;
 		const hit = memo.get(memo_key);
 		if (hit) return { ...hit, why: '' };
@@ -1144,17 +1245,35 @@ async function summarize_call(
 		else if (SCRIPT_EXT_RE.test(file)) kind = 'script';
 		const code = kind ? read(file) : null;
 		if (!kind || code === null)
-			return { keys: 'all', route: true, why: `the helper's module (${file}) could not be read` };
-		const found = { route: false };
+			return {
+				keys: 'all',
+				route: true,
+				why: `the helper's module (${file}) could not be read`,
+				unknown: true
+			};
+		if (kind === 'svelte' && name === 'default')
+			return {
+				keys: 'all',
+				route: true,
+				at: visit,
+				why: `\`${file}\` is a component, not a helper that reads the page`
+			};
+		const found: { route: boolean; missing?: boolean; local?: string } = { route: false };
 		const summary = summarize_export(code, file, kind, name, call.arg, found);
+		if (found.missing) return not_found(`\`${name}\` is not exported by ${file}`);
 		if (summary === 'all')
 			return {
 				keys: 'all',
 				route: true,
+				at: `${file}#${found.local ?? name}`,
 				why: `\`${name}\` in ${file} hands the page on, or is not a plain function`
 			};
 		if (!is_reexport(summary)) {
-			const reads: HelperReads = { keys: summary, route: found.route };
+			const reads: HelperReads = {
+				keys: summary,
+				route: found.route,
+				at: `${file}#${found.local ?? name}`
+			};
 			memo.set(memo_key, reads);
 			return { ...reads, why: '' };
 		}
@@ -1164,30 +1283,56 @@ async function summarize_call(
 			name = summary.imported;
 			continue;
 		}
+		let too_far = false;
+		let unknown: (HelperReads & { why: string; unknown?: true }) | null = null;
+		let answer: (HelperReads & { why: string; at?: string }) | null = null;
 		for (const source of summary.follow) {
 			const sub = await summarize_call(
 				{ ...call, specifier: source, imported: summary.imported },
 				file,
 				resolve,
 				read,
-				memo
+				memo,
+				hop + 1,
+				seen
 			);
-			if (sub.keys !== 'all') return sub;
+			if (sub.keys !== 'all' || (!sub.too_far && !sub.missing && !sub.unknown)) {
+				if (answer !== null && answer.at !== undefined && answer.at === sub.at) continue;
+				if (answer !== null)
+					return {
+						keys: 'all',
+						route: true,
+						why: `\`${name}\` is exported by more than one \`export *\` of ${file}, which leaves it ambiguous`
+					};
+				answer = sub;
+				continue;
+			}
+			if (sub.too_far) too_far = true;
+			if (sub.unknown) unknown ??= sub;
 		}
-		return {
-			keys: 'all',
-			route: true,
-			why: `\`${name}\` was not found behind the \`export *\` of ${file}`
-		};
+		if (answer !== null) return answer;
+		if (unknown !== null) return unknown;
+		return too_far
+			? too_many(name)
+			: not_found(`\`${name}\` was not found behind the \`export *\` of ${file}`);
 	}
+	return too_many(name);
+}
+
+function not_found(why: string): HelperReads & { why: string; missing: true } {
+	return { keys: 'all', route: true, why, missing: true };
+}
+
+function too_many(name: string): HelperReads & { why: string; too_far: true } {
 	return {
 		keys: 'all',
 		route: true,
-		why: `\`${name}\` sits behind more than ${FOLLOW_MAX_HOPS} re-exports`
+		why: `\`${name}\` sits behind more than ${FOLLOW_MAX_HOPS} re-exports`,
+		too_far: true
 	};
 }
 
-type HelperReads = { keys: PageKeys; route: boolean };
+type HelperReads = { keys: PageKeys; route: boolean; at?: string };
 
 function is_reexport(s: ExportSummary): s is { follow: string[]; imported: string } {
 	return typeof s === 'object' && s !== null && 'follow' in s;
