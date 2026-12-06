@@ -6,6 +6,7 @@ import { restore } from '../../src/restore.ts';
 
 const SHORT_CALL_RE = /__og_restore\(document,1,\d+\)<\/script>$/;
 import { fake_scoped } from '../fixtures/fake-scoped-render.ts';
+import { marks_left } from '../fixtures/marks-left.ts';
 import type { ElementRewrite } from '../../src/types.ts';
 
 const SHEET = { key: 'demo-card.shadow', css: 'b{color:rgb(255, 0, 0)}', scope: 'shadow' as const };
@@ -311,17 +312,6 @@ test('a <template shadowrootmode> at the top of a region answer stays a plain te
 			.content.querySelector('[og-h]')
 	).toBeNull();
 });
-
-/** every og- attribute left on an element in `root`, its own shadow roots included */
-function marks_left(root: ParentNode): string[] {
-	const out: string[] = [];
-	for (const el of root.querySelectorAll('*')) {
-		for (const a of el.attributes)
-			if (a.name.startsWith('og-')) out.push(`${el.localName} ${a.name}`);
-		if (el.shadowRoot) out.push(...marks_left(el.shadowRoot));
-	}
-	return out;
-}
 
 test('a host in a <template shadowrootmode> after </body> of a Kit-hydrated page, which the browser makes body’s shadow root, keeps no marks; the region’s host is restored (#2544)', async () => {
 	const page = `<!doctype html><html><head></head><body>${island('<demo-card>a</demo-card>')}</body><template shadowrootmode="open"><demo-card>b</demo-card></template></html>`;
