@@ -783,3 +783,49 @@ describe('a subclass with nothing of its own crosses as its built-in does (#2543
 		);
 	});
 });
+
+describe('a built-in a runtime writes in JavaScript crosses as before, and an odd one keeps a coded error (#2543)', () => {
+	it.each([
+		['a URL', () => new URL('https://example.com/a')],
+		['a URLSearchParams', () => new URLSearchParams('a=1')],
+		['a Buffer', () => Buffer.from('hi')],
+		['a Buffer in an object in an array', () => [{ b: Buffer.from('x') }]],
+		['a URL in a Map', () => new Map([['u', new URL('https://example.com/')]])]
+	])('%s is not refused', (_, make) => {
+		expect(() => wire_of(make())).not.toThrow();
+	});
+
+	it('a Map behind a Proxy fails with a coded error, never a bare TypeError', () => {
+		expect(() => wire_of(new Proxy(new Map([['a', {}]]), {}))).toThrow(
+			/^\[ogygia\][\s\S]*not serializable/
+		);
+	});
+
+	it.each([
+		[
+			'a Set that holds itself, in a Map',
+			() => {
+				const s = new Set<unknown>();
+				s.add(s);
+				return new Map([['s', s]]);
+			}
+		],
+		[
+			'an object that holds itself, in a Map',
+			() => {
+				const o: Record<string, unknown> = {};
+				o.self = o;
+				return new Map([['o', o]]);
+			}
+		]
+	])('%s crosses, never overflowing the stack', (_, make) => {
+		expect(() => wire_of(make())).not.toThrow();
+	});
+
+	it('a snippet reached first inside a Map and then directly is still frozen where it is reached directly', () => {
+		const o = { s: bare_snippet() };
+		const out = prepare_region_props({ v: { m: new Map([['k', o]]), o } }, 'X');
+		const held = (out.v as { o: { s: { __ogRegion?: { h: string } } } }).o.s;
+		expect(held.__ogRegion?.h).toBe('<h2>hi</h2>');
+	});
+});
