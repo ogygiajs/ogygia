@@ -320,6 +320,15 @@ describe('element rewrites: what goes to render', () => {
 });
 
 describe('element rewrites: the restore', () => {
+	it('a page rewrite that saw </body> in an earlier chunk puts the restorer in the body slot of the whole page it sends at the end (#2548)', async () => {
+		const { chunk } = chunked([scoped(), { page: (html: string) => html }]);
+		const first = await chunk(doc(island('<demo-card>a</demo-card>')), { done: false });
+		expect(first).toEqual({ html: '', head: '', body: '' });
+		const last = await chunk('\n', { body: false, done: true });
+		expect(last.body).toBe(RESTORER_SCRIPT);
+		expect(last.html).not.toContain(RESTORER_SCRIPT);
+	});
+
 	it('the chunk that restored something carries the restorer before </body>; its sheets go to the head', async () => {
 		const { chunk } = chunked([scoped()]);
 		const out = await chunk(doc(island('<demo-card>a</demo-card>')));
@@ -869,6 +878,7 @@ describe('element rewrites: failures cost only the element', () => {
 			shadow: false,
 			template: false,
 			inert: false,
+			late: false,
 			failed: null
 		};
 		const outside = new Outside({ outside: '<meta name="w">' } as never, {
