@@ -62,6 +62,16 @@ describe('locate', () => {
 		expect(locate(select).body_end).toBe(select.indexOf('</body>'));
 		const stray = '<body></template><template></body>';
 		expect(locate(stray).body_end).toBe(-1);
+		const svg = '<body><svg><template></svg></body>';
+		expect(locate(svg).body_end).toBe(svg.indexOf('</body>'));
+	});
+
+	it('known limit: a </template> in a comment while a template is open reads as closing it, so a </body> after it is taken for the end (#2548)', () => {
+		// A page whose markup never spells `</template` outside a tag is read from a regex count
+		// alone; the tokenizer walk (about 11 ms per MB) runs only when that count says a template
+		// is open.
+		const hidden = '<body><template><!-- </template> --></body></html>';
+		expect(locate(hidden).body_end).toBe(hidden.indexOf('</body>'));
 	});
 
 	it('a template opened in an earlier chunk still hides a </body>: the depth goes in and comes out per chunk (#2548)', () => {
@@ -72,6 +82,9 @@ describe('locate', () => {
 		expect(templates_open('<template><template></template>', 0)).toBe(1);
 		expect(templates_open('</template></template><TEMPLATE >', 1)).toBe(1);
 		expect(templates_open('<p>x</p>', 2)).toBe(2);
+		expect(templates_open('<script>x="<template>"</script><div title="<template>">', 0)).toBe(0);
+		expect(templates_open('<svg><template/></svg><!-- <template> -->', 0)).toBe(0);
+		expect(templates_open('<template/><p>', 0)).toBe(1);
 	});
 
 	it('reports -1 for a chunk without the point (streamed head / body chunks)', () => {

@@ -348,14 +348,9 @@ describe("a request's ref names", () => {
 });
 
 describe('a streamed page whose template opened in an earlier chunk (#2548)', () => {
-	it('puts what goes before the body end after the template, not inside it', async () => {
+	async function streamed(chunks: string[]): Promise<string> {
 		const event = event_for(new URL('https://app.test/p'));
 		let html = '';
-		const chunks = [
-			'<!doctype html><html><head><title>t</title></head><body><div><template>',
-			'</body></template>',
-			'<p>last</p></div></body></html>'
-		];
 		await with_request_store({ event, state: {} } as never, () =>
 			handle()({
 				event: event as never,
@@ -374,8 +369,34 @@ describe('a streamed page whose template opened in an earlier chunk (#2548)', ()
 				}
 			})
 		);
+		return html;
+	}
+
+	it('puts what goes before the body end after the template, not inside it', async () => {
+		const html = await streamed([
+			'<!doctype html><html><head><title>t</title></head><body><div><template>',
+			'</body></template>',
+			'<p>last</p></div></body></html>'
+		]);
 		const at = html.indexOf('data-ogygia-provide-page');
 		expect(at).toBeGreaterThan(html.indexOf('</template>'));
 		expect(at).toBeLessThan(html.lastIndexOf('</body>'));
 	});
+
+	it.each([
+		['in a script', '<body><script>x="<template>"</script><div>|</div></body></html>'],
+		['in an attribute', '<body><div title="<template>">|</div></body></html>'],
+		['in svg, self-closed', '<body><svg><template/></svg>|</body></html>'],
+		['in a comment', '<body><!-- <template> -->|</body></html>']
+	])(
+		'a <template> that opens no template (%s) leaves the later chunk its body end',
+		async (_name, body) => {
+			const html = await streamed(
+				`<!doctype html><html><head><title>t</title></head>${body}`.split('|')
+			);
+			const at = html.indexOf('data-ogygia-provide-page');
+			expect(at).toBeGreaterThan(-1);
+			expect(at).toBeLessThan(html.lastIndexOf('</body>'));
+		}
+	);
 });
