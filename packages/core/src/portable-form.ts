@@ -56,7 +56,6 @@ const BUILTIN_NAMES: readonly string[] = [
 class Builtins {
 	static #protos: ReadonlySet<object> | null = null;
 
-	/** The prototypes of this realm's built-ins the walk can meet, read once, by name. */
 	static protos(): ReadonlySet<object> {
 		if (Builtins.#protos !== null) return Builtins.#protos;
 		const out = new Set<object>();
