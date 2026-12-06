@@ -619,6 +619,35 @@ describe('a function held deeper where the props walk did not look is refused, n
 			return this[0];
 		}
 	}
+	class Day extends Date {
+		f() {
+			return 1;
+		}
+	}
+	class Table extends Map {
+		f() {
+			return 1;
+		}
+	}
+	class Bag extends Set {
+		f() {
+			return 1;
+		}
+	}
+	class Posing extends Uint8Array {
+		get BYTES_PER_ELEMENT() {
+			return 1;
+		}
+		f() {
+			return this[0];
+		}
+	}
+	class Owning extends Uint8Array {
+		f() {
+			return this[0];
+		}
+	}
+	Object.defineProperty(Owning.prototype, 'BYTES_PER_ELEMENT', { value: 1 });
 	const big_index = () => {
 		const a = Object.assign([1], { cb }) as unknown as Record<string, unknown>;
 		a['4294967295'] = 1;
@@ -634,7 +663,15 @@ describe('a function held deeper where the props walk did not look is refused, n
 		['a function kept on an array before a key past the last index', big_index],
 		['a getter on an Array subclass', () => Firsts.from([1])],
 		['a symbol-keyed method on an Array subclass', () => Walks.from([1])],
-		['a method on a typed-array subclass', () => new Bytes(2)]
+		['a method on a typed-array subclass', () => new Bytes(2)],
+		['a method on a Date subclass', () => new Day(0)],
+		['a method on a Map subclass', () => new Table()],
+		['a method on a Set subclass', () => new Bag()],
+		[
+			'a method on a typed-array subclass that owns a BYTES_PER_ELEMENT getter',
+			() => new Posing(1)
+		],
+		['a method on a typed-array subclass that owns a BYTES_PER_ELEMENT value', () => new Owning(1)]
 	])('%s is refused, naming the prop', (_, make) => {
 		expect(() => prepare_region_props({ list: make() }, 'X')).toThrow(
 			/island X: (?:prop `list` is a function|a function inside prop `list`)[\s\S]*function_prop_cannot_cross/
