@@ -148,10 +148,8 @@ export function note_code_sheets<T>(url: string, loading: Promise<T>): Promise<T
 export function use_code_sheets(region: Element, module: object): void {
 	const sheets = brought_by.get(module);
 	if (sheets === undefined) return;
-	code_used_by.set(
-		region,
-		sheets.map((s) => (s.isConnected ? s : place_sheet(s)))
-	);
+	code_used_by.set(region, sheets);
+	for (const s of sheets) if (!s.isConnected) document.head.appendChild(s);
 }
 
 /** The head nodes the regions on the page use, and the islands they are (fingerprints). */
