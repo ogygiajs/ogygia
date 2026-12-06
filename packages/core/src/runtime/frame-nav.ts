@@ -1,7 +1,7 @@
-import { buggify, clock, net, STALE, tasks, type MachineGraph } from '@ogygia/machine';
+import { buggify, clock, net, rootLife, STALE, tasks, type MachineGraph } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
 import { createRun, graph } from '@ogygia/machine';
-import { lru } from '@ogygia/machine';
+import { lru, registry } from '@ogygia/machine';
 import { group_batches } from '../batches.ts';
 import { frameAddress } from '../frame.ts';
 import { stream } from '../policies.ts';
@@ -74,6 +74,8 @@ export function read_parcel(buf: string, from: number): Parcel | null {
 }
 
 const STALL_MS = stream.deadline;
+
+const reading = registry.keyed<string, (visit: Life) => void>();
 
 const batch_stream = $machine<{ sending: {}; reading: {}; stalled: {} }>()({
 	name: 'batch-stream',
@@ -170,7 +172,28 @@ export async function streamFrames(
 	let refused: 'redirected' | 'document' | undefined;
 	let final_url: string | undefined;
 	const stream = createRun(batch_stream);
-	const batch_scope = visit.child();
+	// @why a batch is the pages' whose holes it carries: a navigation to a page that wants them leaves them to it, so it ends only once every such page has ended (test: test/browser/hole-batch.test.ts › a batch a navigation leaves the next page's holes to goes on after the page that sent it ends, and no hole asks again (#2535))
+	const batch_scope = rootLife();
+	const holders = new Set<Life>();
+	let called_off = false;
+	const hold = (page: Life): void => {
+		if (page.closed || batch_scope.closed || holders.has(page)) return;
+		const held = page.child();
+		holders.add(page);
+		held.defer(() => {
+			holders.delete(page);
+			if (holders.size !== 0 || batch_scope.closed) return;
+			called_off = true;
+			batch_scope.close();
+		});
+		batch_scope.defer(() => held.close());
+	};
+	hold(visit);
+	if (holders.size === 0) {
+		called_off = true;
+		batch_scope.close();
+	}
+	for (const a of reserved) reading.set(a, hold, batch_scope);
 	batch_scope.defer(() => stream.stop());
 	if (started) batch_scope.defer(() => started.controller.abort());
 	// oxlint-disable-next-line ogygia/no-silent-failures -- a machine's wait never rejects
@@ -274,7 +297,7 @@ export async function streamFrames(
 		stream.stop();
 		batch_scope.close();
 		for (const a of reserved) release(a);
-		if (holeBatchMissed && delivered < reserved.length && !visit.closed)
+		if (holeBatchMissed && delivered < reserved.length && !called_off)
 			holeBatchMissed({
 				sent: reserved.length,
 				delivered,
@@ -345,6 +368,7 @@ export function send_batches(
 	visit: Life = runtime_session.visit.scope,
 	page?: string
 ): Promise<unknown> {
+	for (const e of list) reading.get(frameAddress(e))?.(visit);
 	const { batches } = group_batches(list, (_, address) => is_idle(address));
 	return Promise.all(batches.map((batch) => streamFrames(batch, kind, visit, page)));
 }
