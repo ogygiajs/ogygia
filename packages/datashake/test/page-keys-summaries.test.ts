@@ -626,3 +626,68 @@ describe('an export the module has, in a form the analysis does not read, is nev
 		expect(found.missing ?? false).toBe(false);
 	});
 });
+
+describe('a component’s exports are its module script’s, never its instance script’s (#2495)', () => {
+	const follow = async (files: Record<string, string>) => {
+		const program = {
+			page_keys: new Map<string, PageKeys>([['/app/A.ts', new Set()]]),
+			page_key_reasons: new Map<string, AllReason>(),
+			page_pending: new Map<string, PendingCall[]>([
+				['/app/A.ts', [{ specifier: '/r/s0', imported: 'h', arg: 0, line: 2 }]]
+			]),
+			page_route: new Set<string>()
+		};
+		await follow_pending_page_calls(
+			program,
+			async (spec, importer) => {
+				const base = spec.startsWith('./')
+					? `${importer.replace(/[^/]+$/, '')}${spec.slice(2)}`
+					: spec;
+				return { id: base.endsWith('.svelte') ? base : `${base}.ts` };
+			},
+			(f) => files[f] ?? null
+		);
+		return program.page_keys.get('/app/A.ts');
+	};
+	const H = (k: string) => `export function h(p) { return p.data.${k}; }`;
+	const INSTANCE_H = '<script>export function h(p) { return p.data.inst; }</script><p>x</p>';
+
+	it('an instance-script `export function` does not hide the module script’s `export *`', async () => {
+		const keys = await follow({
+			'/r/s0.ts': "export * from './C.svelte';",
+			'/r/C.svelte': `<script module>export * from "./b";</script>${INSTANCE_H}`,
+			'/r/b.ts': H('b')
+		});
+		expect(keys).toEqual(new Set(['b']));
+	});
+
+	it('an instance-script `export function` beside a chain past the hop limit is not the answer', async () => {
+		const files: Record<string, string> = {
+			'/r/s0.ts': "export * from './C.svelte';\nexport * from './d0';",
+			'/r/C.svelte': INSTANCE_H,
+			'/r/d5.ts': H('deep')
+		};
+		for (let i = 0; i < 5; i++) files[`/r/d${i}.ts`] = `export { h } from './d${i + 1}';`;
+		expect(await follow(files)).toBe('all');
+	});
+
+	it.each([
+		['an instance-script `export function`', INSTANCE_H],
+		['a legacy `export let` prop', '<script>export let h = (p) => p.data.prop;</script><p>x</p>']
+	])('%s leaves the `export *` beside the component to answer', async (_, component) => {
+		const keys = await follow({
+			'/r/s0.ts': "export * from './C.svelte';\nexport * from './b';",
+			'/r/C.svelte': component,
+			'/r/b.ts': H('b')
+		});
+		expect(keys).toEqual(new Set(['b']));
+	});
+
+	it('a module-script `export function` is followed', async () => {
+		const keys = await follow({
+			'/r/s0.ts': "export * from './C.svelte';",
+			'/r/C.svelte': '<script module>export function h(p) { return p.data.mod; }</script><p>x</p>'
+		});
+		expect(keys).toEqual(new Set(['mod']));
+	});
+});
