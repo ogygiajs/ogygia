@@ -7753,10 +7753,6 @@
 			"reason": "an error's details: one constant string, on the error path only"
 		},
 		{
-			"id": "packages/core/src/runtime/core.ts > say_failed",
-			"reason": "browser only, an error path: one coded console error with the cause as text for an island that could not start, constant work; proven in packages/core/test/browser/hole-lifecycle.test.ts"
-		},
-		{
 			"id": "packages/core/src/boundary.ts > classify_boundary > walk > map:0~f850ef",
 			"reason": "the dev boundary check's wording: one name per store member a store would lose, a handful per store"
 		},
