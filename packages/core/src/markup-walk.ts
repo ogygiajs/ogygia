@@ -812,16 +812,17 @@ function may_hide_body_end(html: string, at: number): boolean {
 	let select = 0;
 	SCOPING_RE.lastIndex = 0;
 	for (let m = SCOPING_RE.exec(html); m !== null && m.index < at; m = SCOPING_RE.exec(html)) {
-		const step = m[1] === '' ? 1 : -1;
-		const name = m[2].toLowerCase();
-		if (name === 'template') template += step;
-		else if (name === 'table') table += step;
-		else select += step;
+		const end = html.charCodeAt(m.index + 1) === 47;
+		const step = end ? -1 : 1;
+		const first = html.charCodeAt(m.index + (end ? 2 : 1)) | 32;
+		if (first === 115) select += step;
+		else if ((html.charCodeAt(m.index + (end ? 3 : 2)) | 32) === 101) template += step;
+		else table += step;
 	}
 	return template > 0 || table > 0 || select > 0;
 }
 
-const SCOPING_RE = /<(\/?)(template|table|select)[\t\n\f\r />]/gi;
+const SCOPING_RE = /<\/?(?:t(?:emplate|able)|select)[\t\n\f\r />]/gi;
 
 function walked_body_end(html: string): number {
 	const open = new OpenElements(BODY_START_RE.test(html) ? [] : ['html', 'body']);
