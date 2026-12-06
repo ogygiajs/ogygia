@@ -92,7 +92,7 @@ export function parse_page_document(html: VerifiedHtml): Document {
 	// @why Chromium's Document.parseHTMLUnsafe drops comments, which are Svelte's hydration markers (test: apps/palaestra/e2e/router-dsd.spec.ts › a router navigation to a page with declarative shadow DOM: shadow roots live, the island hydrates)
 	// @why createHTMLDocument's document has the URL about:blank, an empty DOMParser document the page's, which head node keys resolve against (test: packages/core/test/browser/nav-head-key-depth.test.ts › a navigation to a page at another depth keeps one head node for the same file)
 	const doc = new DOMParser().parseFromString('', 'text/html');
-	write_unsafe(doc.documentElement, doc.documentElement, html, false);
+	write_unsafe(doc.documentElement, doc.documentElement, html);
 	if (import.meta.env.DEV && may_declare_closed_root(html))
 		note_closed_roots(
 			new DOMParser().parseFromString(html, 'text/html').documentElement,
@@ -102,7 +102,7 @@ export function parse_page_document(html: VerifiedHtml): Document {
 	return doc;
 }
 
-function write_unsafe(el: Element, root: ParentNode, html: VerifiedHtml, templated: boolean): void {
+function write_unsafe(el: Element, root: ParentNode, html: VerifiedHtml): void {
 	const set_html_unsafe = (el as { setHTMLUnsafe?: (h: string) => void }).setHTMLUnsafe;
 	const write = (into: Element, markup: string): void => {
 		if (typeof set_html_unsafe === 'function') set_html_unsafe.call(into, markup);
@@ -110,7 +110,10 @@ function write_unsafe(el: Element, root: ParentNode, html: VerifiedHtml, templat
 	};
 	const text = NOSCRIPT_OPEN.test(html) ? scanner : undefined;
 	if (text === null) warn('noscript_scan_unloaded', {}, unloaded);
-	if (text) text.write_noscript_text(el, root, html, templated, write);
+	if (text)
+		text.write_noscript_text(el, root, html, write, (into, markup) => {
+			into.innerHTML = markup;
+		});
 	else write(el, html);
 	if (typeof set_html_unsafe !== 'function') attach_declarative_shadows(root);
 }
@@ -186,7 +189,7 @@ export function set_inner_html(el: Element, html: VerifiedHtml): void {
  */
 export function parse_region_html(html: VerifiedHtml): DocumentFragment {
 	const tpl = inert_document().createElement('template');
-	write_unsafe(tpl, tpl.content, html, true);
+	write_unsafe(tpl, tpl.content, html);
 	if (import.meta.env.DEV && may_declare_closed_root(html)) {
 		const inert_tpl = inert_document().createElement('template');
 		inert_tpl.innerHTML = html;

@@ -22,7 +22,7 @@
 		},
 		{
 			"id": "packages/core/src/runtime/noscript-text.ts > write_noscript_text",
-			"reason": "browser, once per parse of a noscript: the DOM writes around noscript_text_aside, which the markup bench counts (#2523)"
+			"reason": "browser, once per parse of a noscript: the DOM writes around raw_tags and noscript_marked, which the markup bench counts (#2523)"
 		},
 		{
 			"id": "packages/core/src/messages/core.ts > WARNINGS > noscript_scan_unloaded > details",
@@ -41,8 +41,16 @@
 			"reason": "the noscript scan's load, once per page: a module load handed to the flight (#2523)"
 		},
 		{
-			"id": "packages/core/src/runtime/noscript-text.ts > noscript_text_back",
-			"reason": "browser, once per parse that set a noscript aside: one selector query over the parsed tree; a noscript in a template or shadow root carries its text inline (#2523)"
+			"id": "packages/core/src/runtime/noscript-text.ts > find_marked",
+			"reason": "browser, once per parse of a noscript (twice when one turns out svg or math): one selector query over the parsed tree and each template in it (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/noscript-text.ts > reads_raw",
+			"reason": "browser, once per document whose parse holds a noscript in a declarative shadow root: one tiny template parse, then a WeakMap read (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/html-sink.ts > write_unsafe > write_noscript_text:4~890921",
+			"reason": "browser, once per parse of a page holding both a noscript and a declarative shadow root: the innerHTML write the noscript scan judges with (#2523)"
 		},
 		{
 			"id": "packages/core/src/runtime/noscript-text.ts > map:0~2af2b5",

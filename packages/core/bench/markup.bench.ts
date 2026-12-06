@@ -30,7 +30,7 @@ import { attr_changes } from '../src/contract/markup-text.ts';
 import { document, head, hole_answer } from './fixtures.ts';
 import { attr, decode_text, html, trusted_html } from '../src/html.ts';
 import { is_script_url } from '../src/script-url.ts';
-import { noscript_spans, noscript_text_aside } from '../src/runtime/noscript-text.ts';
+import { noscript_marked, raw_tags } from '../src/runtime/noscript-text.ts';
 
 const with_noscripts = (page: string): string =>
 	page.replaceAll(
@@ -428,7 +428,7 @@ bench(
 
 bench(
 	'noscript: find each noscript in a page (a few hundred regions, one noscript per region)',
-	({ h }) => noscript_spans(h).length,
+	({ h }) => raw_tags(h).length,
 	{
 		setup: () => ({ h: with_noscripts(document(40)) }),
 		scale: (_ctx, k) => ({ h: with_noscripts(document(40 * k)) })
@@ -441,8 +441,8 @@ const with_held_noscripts = (page: string): string =>
 		.replace(/<\/noscript>/g, '</noscript></template>');
 
 bench(
-	'noscript: set the text of each noscript aside before a parse, half of them in declarative shadow roots (a few hundred regions)',
-	({ h }) => noscript_text_aside(h, false, () => false, 'data-ogygia-noscript-text')?.length ?? 0,
+	'noscript: mark each noscript and empty its text before a parse, half of them in declarative shadow roots (a few hundred regions)',
+	({ h }) => noscript_marked(h, raw_tags(h), 'data-ogygia-noscript-text').length,
 	{
 		setup: () => ({ h: with_noscripts(document(20)) + with_held_noscripts(document(20)) }),
 		scale: (_ctx, k) => ({
@@ -453,7 +453,7 @@ bench(
 
 bench(
 	'noscript: find each noscript in a page whose regions draw svg icons and MathML (a few hundred regions)',
-	({ h }) => noscript_spans(h).length,
+	({ h }) => raw_tags(h).length,
 	{
 		setup: () => ({ h: with_foreign(document(40)) }),
 		scale: (_ctx, k) => ({ h: with_foreign(document(40 * k)) })
@@ -508,7 +508,7 @@ bench(
 
 bench(
 	'escaped script: the noscript scan over a script after `<!--` with many tags and no `-->` (linear)',
-	({ html }) => noscript_spans(html).length,
+	({ html }) => raw_tags(html).length,
 	{
 		setup: () => ({ html: escaped_tags(ESCAPED_TAGS) }),
 		scale: (_ctx, k) => ({ html: escaped_tags(ESCAPED_TAGS * k) })
@@ -517,7 +517,7 @@ bench(
 
 bench(
 	'escaped script: the noscript scan over a script after `<!--` with many double-escaped runs and no `-->` (linear)',
-	({ html }) => noscript_spans(html).length,
+	({ html }) => raw_tags(html).length,
 	{
 		setup: () => ({ html: escaped_runs(ESCAPED_TAGS) }),
 		scale: (_ctx, k) => ({ html: escaped_runs(ESCAPED_TAGS * k) })
@@ -534,7 +534,7 @@ const foreign_unmatched = (n: number): string =>
 
 bench(
 	'open stack: the noscript scan over many open elements, then as many end tags that close nothing (linear)',
-	({ html }) => noscript_spans(html).length,
+	({ html }) => raw_tags(html).length,
 	{
 		setup: () => ({ html: unmatched_ends(OPEN_DEPTH) }),
 		scale: (_ctx, k) => ({ html: unmatched_ends(OPEN_DEPTH * k) })
@@ -543,7 +543,7 @@ bench(
 
 bench(
 	'open stack: the noscript scan over many open elements, then as many noscripts (linear)',
-	({ html }) => noscript_spans(html).length,
+	({ html }) => raw_tags(html).length,
 	{
 		setup: () => ({ html: noscripts_deep(OPEN_DEPTH) }),
 		scale: (_ctx, k) => ({ html: noscripts_deep(OPEN_DEPTH * k) })
@@ -552,7 +552,7 @@ bench(
 
 bench(
 	'open stack: the noscript scan over many open svg groups, then as many end tags that close nothing (linear)',
-	({ html }) => noscript_spans(html).length,
+	({ html }) => raw_tags(html).length,
 	{
 		setup: () => ({ html: foreign_unmatched(OPEN_DEPTH) }),
 		scale: (_ctx, k) => ({ html: foreign_unmatched(OPEN_DEPTH * k) })

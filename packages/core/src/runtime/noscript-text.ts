@@ -10,277 +10,242 @@ const RAW_CLOSE: ReadonlyMap<string, RegExp> = /* @__PURE__ */ new Map(
 		new RegExp(`</${name}[\\t\\n\\f\\r />]`, 'gi')
 	])
 );
+const NOSCRIPT_IN = /<noscript/gi;
+const SHADOW_ROOT = /shadowrootmode/i;
+const XHTML = 'http://www.w3.org/1999/xhtml';
+const FIELDS = 6;
+const NO_MARKUP: ReadonlySet<number> = /* @__PURE__ */ new Set();
 
-/** The attribute a scan sets a `<noscript>`'s text aside in: a name `html` never holds, so an author's own attribute is never taken for it. */
+/** The attribute a scan marks the tags it asks the parse about with: a name `html` never holds, so an author's own attribute is never taken for it. */
 export function noscript_text_mark(html: string): string {
+	const low = html.toLowerCase();
 	let mark = OGYGIA_NOSCRIPT_TEXT;
-	for (let n = 1; new RegExp(mark, 'i').test(html); n++) mark = `${OGYGIA_NOSCRIPT_TEXT}-${n}`;
+	for (let n = 1; low.includes(mark); n++) mark = `${OGYGIA_NOSCRIPT_TEXT}-${n}`;
 	return mark;
 }
 
-const READS_RAW = /* @__PURE__ */ new WeakMap<Document, boolean>();
-
-// @why a document with no browsing context parses with scripting off, so a `<noscript>` holds elements (and one in the head ends the head early), while the page's own parser reads its content as text; the parse is kept inert, so the text is set aside before it (test: packages/core/test/browser/noscript-parse.test.ts › a head <noscript> holding an element leaves the head as a full load does)
-export function noscript_text_aside(
+/**
+ * The raw text start tags of `html` as HTML reads them, six numbers each: where the tag starts,
+ * where its name ends, where it ends, where its text ends (-1 for one read as markup, those that
+ * start at `markup`), where the scan goes on, and 1 for a `<noscript>`. Every `<noscript>` is
+ * listed; another raw text tag only when it is read as markup or its text holds a `<noscript>`.
+ * Where the first `<body>` tag starts goes into `body`.
+ */
+export function raw_tags(
 	html: string,
-	templated: boolean,
-	reads_raw: () => boolean,
-	mark: string
-): string | null {
-	const in_template: boolean[] = [];
-	const spans = noscript_spans(html, in_template);
-	if (spans.length === 0) return null;
-	const out: string[] = [];
-	let from = 0;
-	let raw: boolean | undefined;
-	for (let k = 0; k < spans.length; k += 4) {
-		const [start, end, text_end, after] = spans.slice(k, k + 4);
-		const text = html.slice(end, text_end);
-		if (templated || in_template[k / 4]) {
-			if ((raw ??= reads_raw())) continue;
-			out.push(
-				html.slice(from, end),
-				text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('\0', '\uFFFD'),
-				'</noscript>'
-			);
-		} else
-			out.push(
-				html.slice(from, start),
-				`<noscript ${mark}="${text.replaceAll('&', '&amp;').replaceAll('"', '&quot;')}"`,
-				html.slice(start + 9, end),
-				'</noscript>'
-			);
-		from = after;
-	}
-	out.push(html.slice(from));
-	return out.join('');
-}
-
-export function noscript_spans(html: string, in_template?: boolean[]): number[] {
-	const spans: number[] = [];
-	const open = new OpenNames();
+	markup: ReadonlySet<number> = NO_MARKUP,
+	body?: number[]
+): number[] {
+	const tags: number[] = [];
 	let i = html.indexOf('<');
 	while (i !== -1) {
 		const c = html.charCodeAt(i + 1);
 		let next = i + 1;
 		if (c === 33 && html.startsWith('<!--', i)) next = comment_end(html, i + 4);
-		else if (c === 33 && in_foreign(open) && html.startsWith('<![CDATA[', i)) {
-			const shut = html.indexOf(']]>', i + 9);
-			next = shut === -1 ? html.length : shut + 3;
-		} else if (c === 33 || c === 63) next = past(html, i + 2);
+		else if (c === 33 || c === 63) next = past(html, i + 2);
 		else if (c === 47) {
 			TAG_NAME.lastIndex = i + 2;
-			if (TAG_NAME.test(html)) {
-				next = tag_end(html, TAG_NAME.lastIndex);
-				open_end(open, html.slice(i + 2, TAG_NAME.lastIndex).toLowerCase());
-			} else next = past(html, i + 2);
+			next = TAG_NAME.test(html) ? tag_end(html, TAG_NAME.lastIndex) : past(html, i + 2);
 		} else {
 			TAG_NAME.lastIndex = i + 1;
 			if (TAG_NAME.test(html)) {
-				const name = html.slice(i + 1, TAG_NAME.lastIndex).toLowerCase();
-				const shut = tag_close(html, TAG_NAME.lastIndex);
-				const end = Math.abs(shut);
+				const name_end = TAG_NAME.lastIndex;
+				const name = html.slice(i + 1, name_end).toLowerCase();
+				const end = tag_end(html, name_end);
 				next = end;
-				const closed = shut < 0;
-				if (open_start(open, name, closed, html, TAG_NAME.lastIndex, end) && RAW_TEXT.test(name)) {
-					const close = raw_close(html, end, name);
-					next = close === -1 ? html.length : tag_end(html, close + 2 + name.length);
-					if (name === 'noscript') {
-						spans.push(i, end, close === -1 ? html.length : close, next);
-						in_template?.push(within(open, 'template'));
+				if (name === 'body' && body?.length === 0) body.push(i);
+				if (end <= html.length && RAW_TEXT.test(name)) {
+					const noscript = name === 'noscript' ? 1 : 0;
+					if (markup.has(i)) tags.push(i, name_end, end, -1, end, noscript);
+					else {
+						const close = raw_close(html, end, name);
+						const text_end = close === -1 ? html.length : close;
+						next = close === -1 ? html.length : tag_end(html, close + 2 + name.length);
+						NOSCRIPT_IN.lastIndex = end;
+						if (noscript === 1 || (NOSCRIPT_IN.exec(html)?.index ?? text_end) < text_end)
+							tags.push(i, name_end, end, text_end, next, noscript);
 					}
 				}
 			}
 		}
 		i = next >= html.length ? -1 : html.indexOf('<', next);
 	}
-	return spans;
+	return tags;
 }
 
-const HTML_NS = 0;
-const SVG_NS = 1;
-const MATH_NS = 2;
-// @why svg foreignObject, desc and title, and an annotation-xml whose encoding is text/html or application/xhtml+xml, hold HTML; MathML mi, mo, mn, ms and mtext hold HTML but for mglyph and malignmark (test: test/browser/noscript-spans-engines.test.ts › noscript_spans finds the HTML <noscript> elements this engine builds, inside and around svg and math, with their text (#2523))
-const HTML_POINT = 3;
-const TEXT_POINT = 4;
-const BREAKS_OUT =
-	/^(?:b|big|blockquote|body|br|center|code|dd|div|dl|dt|em|embed|h[1-6]|head|hr|i|img|li|listing|menu|meta|nobr|ol|p|pre|ruby|s|small|span|strong|strike|sub|sup|table|tt|u|ul|var)$/;
-const SCOPE_EDGE = /^(?:applet|caption|html|table|td|th|marquee|object|template)$/;
-const SPECIAL =
-	/^(?:address|applet|area|article|aside|base|basefont|bgsound|blockquote|body|br|button|caption|center|col|colgroup|dd|details|dir|div|dl|dt|embed|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hgroup|hr|html|iframe|img|input|keygen|li|link|listing|main|marquee|menu|meta|nav|noembed|noframes|noscript|object|ol|p|param|plaintext|pre|script|search|section|select|source|style|summary|table|tbody|td|template|textarea|tfoot|th|thead|title|tr|track|ul|wbr|xmp)$/;
-const NO_CHILDREN =
-	/^(?:area|base|basefont|bgsound|br|col|embed|frame|hr|image|img|input|keygen|link|meta|param|source|track|wbr|html|head|body)$/;
-const ATTR =
-	// oxlint-disable-next-line ogygia/one-markup-walk -- the boot parses every region answer, and the tag walk's attribute reader would add kilobytes to it; test/browser/noscript-spans-engines.test.ts pins this scan to Chromium, Firefox and WebKit
-	/[\t\n\f\r /]*([^\t\n\f\r />][^\t\n\f\r />=]*)(?:[\t\n\f\r ]*=[\t\n\f\r ]*("[^"]*"?|'[^']*'?|[^\t\n\f\r >]*))?/gy;
+/** How {@link noscript_marked} writes each tag, by its place in the tags (or, for `heads`, where it starts). */
+export type NoscriptMarking = {
+	/** where the `<noscript>`s read as text that stay `<noscript>`s start: those a head holds */
+	heads?: ReadonlySet<number>;
+	/** the places left as written */
+	skip?: ReadonlySet<number>;
+	/** the places inside template content: given, only the other `<noscript>`s read as text are marked, and these carry their text inline, as `reads_raw` says a template reads it */
+	nested?: ReadonlySet<number>;
+	reads_raw?: () => boolean;
+};
 
-function attrs_some(
+/**
+ * `html` with each tag of `tags` marked with its place there, and each `<noscript>` read as text
+ * emptied, so the parse can neither take that text for markup nor end a head on it. Outside a
+ * head, such a `<noscript>` is written as a `<noembed>`, which the tree builder places as it
+ * places a `<noscript>` with scripting on.
+ */
+export function noscript_marked(
 	html: string,
-	from: number,
-	to: number,
-	test: (name: string, value: string) => boolean
-): boolean {
-	const tag = html.slice(from, to);
-	ATTR.lastIndex = 0;
-	for (let m = ATTR.exec(tag); m !== null && m[0] !== ''; m = ATTR.exec(tag))
-		if (test(m[1].toLowerCase(), (m[2] ?? '').replace(/^["']|["']$/g, ''))) return true;
-	return false;
-}
-
-class OpenNames {
-	readonly names: string[] = [];
-	readonly kinds: number[] = [];
-	readonly #any = new Map<string, number[]>();
-	readonly #html = new Map<string, number[]>();
-	readonly #htmls: number[] = [];
-	readonly #edges: number[] = [];
-	readonly #specials: number[] = [];
-
-	push(name: string, kind: number): void {
-		const at = this.names.length;
-		this.names.push(name);
-		this.kinds.push(kind);
-		at_of(this.#any, name).push(at);
-		if (kind === HTML_NS) {
-			at_of(this.#html, name).push(at);
-			this.#htmls.push(at);
+	tags: readonly number[],
+	mark: string,
+	how: NoscriptMarking = {}
+): string {
+	const out: string[] = [];
+	let from = 0;
+	let raw: boolean | undefined;
+	for (let t = 0; t < tags.length; t += FIELDS) {
+		const k = t / FIELDS;
+		if (how.skip?.has(k) === true) continue;
+		const start = tags[t];
+		const end = tags[t + 2];
+		const text = tags[t + 3] !== -1 && tags[t + 5] === 1;
+		if (how.nested !== undefined && !(text && !how.nested.has(k))) {
+			if (!text || (raw ??= how.reads_raw!())) continue;
+			out.push(
+				html.slice(from, end),
+				html
+					.slice(end, tags[t + 3])
+					.replaceAll('&', '&amp;')
+					.replaceAll('<', '&lt;')
+					.replaceAll('\0', '�'),
+				'</noscript>'
+			);
+		} else if (!text) {
+			out.push(html.slice(from, tags[t + 1]), ` ${mark}="${k}"`);
+			from = tags[t + 1];
+			continue;
+		} else {
+			const name = how.heads?.has(start) === true ? 'noscript' : 'noembed';
+			out.push(
+				html.slice(from, start),
+				`<${name} ${mark}="${k}"`,
+				html.slice(tags[t + 1], end),
+				`</${name}>`
+			);
 		}
-		const edge =
-			kind === HTML_NS
-				? SCOPE_EDGE.test(name)
-				: kind === HTML_POINT || kind === TEXT_POINT || name === 'annotation-xml';
-		if (edge) this.#edges.push(at);
-		if (edge || (kind === HTML_NS && SPECIAL.test(name))) this.#specials.push(at);
+		from = tags[t + 4];
 	}
-
-	pop(): void {
-		const name = this.names.pop();
-		const kind = this.kinds.pop();
-		if (name === undefined) return;
-		this.#any.get(name)!.pop();
-		if (kind === HTML_NS) {
-			this.#html.get(name)!.pop();
-			this.#htmls.pop();
-		}
-		const at = this.names.length;
-		if (this.#edges.at(-1) === at) this.#edges.pop();
-		if (this.#specials.at(-1) === at) this.#specials.pop();
-	}
-
-	cut(k: number): void {
-		while (this.names.length > k) this.pop();
-	}
-
-	last(name: string, html: boolean): number {
-		return (html ? this.#html : this.#any).get(name)?.at(-1) ?? -1;
-	}
-
-	get last_html(): number {
-		return this.#htmls.at(-1) ?? -1;
-	}
-
-	get last_edge(): number {
-		return this.#edges.at(-1) ?? -1;
-	}
-
-	get last_special(): number {
-		return this.#specials.at(-1) ?? -1;
-	}
+	out.push(html.slice(from));
+	return out.join('');
 }
 
-function at_of(by: Map<string, number[]>, name: string): number[] {
-	let list = by.get(name);
-	if (list === undefined) by.set(name, (list = []));
-	return list;
+function find_marked(
+	root: ParentNode,
+	mark: string,
+	found: Element[],
+	nested: Set<number>,
+	inside: boolean
+): void {
+	for (const el of root.querySelectorAll(`[${mark}]`)) {
+		const k = Number(el.getAttribute(mark));
+		found[k] = el;
+		if (inside) nested.add(k);
+	}
+	for (const tpl of root.querySelectorAll('template'))
+		if ('content' in tpl) find_marked(tpl.content as DocumentFragment, mark, found, nested, true);
 }
 
-function within(o: OpenNames, name: string): boolean {
-	return o.last(name, true) !== -1;
+const READS_RAW = /* @__PURE__ */ new WeakMap<Document, boolean>();
+
+function reads_raw(el: Element, write: (into: Element, markup: string) => void): boolean {
+	// @why Firefox reads a <noscript> in an inert document's template content as raw text, Chromium and WebKit as markup, so the parse is asked which (test: packages/core/test/browser/noscript-parse.test.ts › a <noscript> in a closed declarative shadow root is text as written, in a page and in a region)
+	const doc = el.ownerDocument;
+	let raw = READS_RAW.get(doc);
+	if (raw === undefined) {
+		const probe = doc.createElement('template');
+		write(probe, '<noscript>&lt;</noscript>');
+		READS_RAW.set(doc, (raw = probe.content.textContent !== '<'));
+	}
+	return raw;
 }
 
-function in_foreign(o: OpenNames): boolean {
-	const k = o.kinds[o.kinds.length - 1];
-	return k !== undefined && k !== HTML_NS;
-}
-
-function open_start(
-	o: OpenNames,
-	name: string,
-	closed: boolean,
+/**
+ * Writes `html` into `el` as a full load reads it with scripting on, though the parse runs with
+ * scripting off: each `<noscript>` the parse builds as HTML holds its text as written, where a
+ * full load puts it. `write` is the parse that stays; `write_inert` one that attaches no shadow
+ * root, so a scan can see into every template.
+ */
+export function write_noscript_text(
+	el: Element,
+	root: ParentNode,
 	html: string,
-	from: number,
-	to: number
-): boolean {
-	const top = o.kinds.length - 1;
-	const k = o.kinds[top];
-	if (
-		!(
-			k === undefined ||
-			k === HTML_NS ||
-			k === HTML_POINT ||
-			(k === TEXT_POINT && name !== 'mglyph' && name !== 'malignmark') ||
-			(name === 'svg' && o.names[top] === 'annotation-xml')
-		)
-	) {
-		if (
-			!BREAKS_OUT.test(name) &&
-			!(name === 'font' && attrs_some(html, from, to, (n) => /^(?:color|face|size)$/.test(n)))
-		) {
-			if (!closed) {
-				let as = k;
-				if (k === SVG_NS && /^(?:foreignobject|desc|title)$/.test(name)) as = HTML_POINT;
-				else if (k !== SVG_NS) {
-					if (/^(?:mi|mo|mn|ms|mtext)$/.test(name)) as = TEXT_POINT;
-					else if (
-						name === 'annotation-xml' &&
-						attrs_some(
-							html,
-							from,
-							to,
-							(n, v) => n === 'encoding' && /^(?:text\/html|application\/xhtml\+xml)$/i.test(v)
-						)
-					)
-						as = HTML_POINT;
-					else as = MATH_NS;
-				}
-				o.push(name, as);
-			}
-			return false;
+	write: (into: Element, markup: string) => void,
+	write_inert: (into: Element, markup: string) => void
+): void {
+	// @why a document with no browsing context parses with scripting off, so a `<noscript>` holds elements (and one in the head ends the head early), while the page's own parser reads its content as text (test: packages/core/test/browser/noscript-parse.test.ts › a head <noscript> holding an element leaves the head as a full load does)
+	// @why whether a `<noscript>` is HTML or svg/math rests on the whole tree builder (scopes, forms, tables, lists), so the parse itself is asked about each one (test: packages/core/test/browser/noscript-parse.test.ts › the tree builder decides where each <noscript> is HTML, so the parse builds the tree a full load builds, in a page and a region)
+	// @why with scripting off a `<noscript>` reopens the formatting elements a `</p>` left open, with scripting on it does not, as a `<noembed>` does not (test: packages/core/test/browser/noscript-parse.test.ts › the tree builder decides where each <noscript> is HTML, so the parse builds the tree a full load builds, in a page and a region)
+	const mark = noscript_text_mark(html);
+	const shadows = SHADOW_ROOT.test(html);
+	const markup = new Set<number>();
+	const body: number[] = [];
+	let tags = raw_tags(html, markup, body);
+	const heads = new Set<number>();
+	if (el.localName !== 'template')
+		for (let t = 0; t < tags.length && tags[t] < (body[0] ?? html.length); t += FIELDS)
+			heads.add(tags[t]);
+	let found: Element[] = [];
+	const nested = new Set<number>();
+	for (let last = -1; ;) {
+		(shadows ? write_inert : write)(el, noscript_marked(html, tags, mark, { heads }));
+		found = [];
+		nested.clear();
+		find_marked(root, mark, found, nested, false);
+		let first = -1;
+		for (let t = 0; t < tags.length; t += FIELDS) {
+			const at = found[t / FIELDS];
+			const read_html = at?.namespaceURI === XHTML;
+			const text = tags[t + 3] !== -1;
+			const left_head =
+				read_html && text && heads.has(tags[t]) && at.parentElement?.localName !== 'head';
+			if (read_html === text && !left_head) continue;
+			if (first === -1) first = tags[t];
+			if (left_head) heads.delete(tags[t]);
+			else if (read_html) markup.delete(tags[t]);
+			else markup.add(tags[t]);
 		}
-		to_html(o);
+		if (first <= last) break;
+		last = first;
+		tags = raw_tags(html, markup);
 	}
-	let as = -1;
-	if (name === 'svg') as = SVG_NS;
-	else if (name === 'math') as = MATH_NS;
-	else if (!NO_CHILDREN.test(name) && !RAW_TEXT.test(name)) as = HTML_NS;
-	if (as !== -1 && !(closed && as !== HTML_NS)) o.push(name, as);
-	return true;
-}
-
-function open_end(o: OpenNames, name: string): void {
-	if (in_foreign(o)) {
-		if (name === 'br' || name === 'p') to_html(o);
-		else {
-			const at = o.last(name, false);
-			if (at > o.last_html) {
-				o.cut(at);
-				return;
-			}
+	const skip = new Set<number>();
+	for (let k = 0; k < tags.length / FIELDS; k++) if (found[k] === undefined) skip.add(k);
+	if (shadows || skip.size > 0) {
+		write(
+			el,
+			noscript_marked(html, tags, mark, {
+				heads,
+				skip,
+				nested: shadows ? nested : undefined,
+				reads_raw: () => reads_raw(el, write)
+			})
+		);
+		found = [];
+		find_marked(root, mark, found, nested, false);
+	}
+	for (let t = 0; t < tags.length; t += FIELDS) {
+		let at = found[t / FIELDS];
+		if (at === undefined) continue;
+		at.removeAttribute(mark);
+		if (tags[t + 3] === -1 || tags[t + 5] !== 1 || at.namespaceURI !== XHTML) continue;
+		if (!heads.has(tags[t])) {
+			const ns = at.ownerDocument.createElement('noscript');
+			for (const attr of Array.from(at.attributes))
+				ns.setAttributeNode(at.removeAttributeNode(attr));
+			at.replaceWith(ns);
+			at = ns;
 		}
+		at.textContent = html
+			.slice(tags[t + 2], tags[t + 3])
+			.replace(/\r\n?/g, '\n')
+			.replaceAll('\0', '�');
 	}
-	const at = o.last(name, true);
-	// @why the end tag of a special element closes it only when no scope edge stands between, any other end tag only when no special element does, and `</template>` closes its template whatever is open (test: packages/core/test/browser/noscript-parse.test.ts › an end tag that a scope edge or a special element keeps from closing leaves the svg open, so a <noscript> after it is the svg’s, as a full load reads it, in a page and a region)
-	let stop = -1;
-	if (name !== 'template') stop = SPECIAL.test(name) ? o.last_edge : o.last_special;
-	if (at !== -1 && at > stop) o.cut(at);
-}
-
-function to_html(o: OpenNames): void {
-	while (
-		o.kinds.length > 0 &&
-		(o.kinds[o.kinds.length - 1] === SVG_NS || o.kinds[o.kinds.length - 1] === MATH_NS)
-	)
-		o.pop();
 }
 
 function past(html: string, from: number): number {
@@ -329,7 +294,7 @@ function tag_close(html: string, from: number): number {
 			const q = html.charCodeAt(at);
 			if (q === 34 || q === 39) {
 				const shut = html.indexOf(html.charAt(at), at + 1);
-				if (shut === -1) return n;
+				if (shut === -1) return n + 1;
 				at = shut + 1;
 			} else for (let v = q; at < n && v !== 62 && !is_space(v); v = html.charCodeAt(++at));
 			named = false;
@@ -343,7 +308,7 @@ function tag_close(html: string, from: number): number {
 		);
 		named = true;
 	}
-	return n;
+	return n + 1;
 }
 
 function raw_close(html: string, from: number, name: string): number {
@@ -423,39 +388,4 @@ function raw_end(html: string, from: number, name: string): number {
 	close.lastIndex = from;
 	const found = close.exec(html);
 	return found === null ? -1 : found.index;
-}
-
-function noscript_text_back(root: ParentNode, mark: string): void {
-	for (const ns of root.querySelectorAll(`noscript[${mark}]`)) {
-		ns.textContent = ns.getAttribute(mark);
-		ns.removeAttribute(mark);
-	}
-}
-
-export function write_noscript_text(
-	el: Element,
-	root: ParentNode,
-	html: string,
-	templated: boolean,
-	write: (into: Element, markup: string) => void
-): void {
-	// @why Firefox reads a <noscript> in an inert document's template content as raw text, Chromium and WebKit as markup, so the parse is asked which (test: packages/core/test/browser/noscript-parse.test.ts › a <noscript> in a closed declarative shadow root is text as written, in a page and in a region)
-	const mark = noscript_text_mark(html);
-	const aside = noscript_text_aside(
-		html,
-		templated,
-		() => {
-			const doc = el.ownerDocument;
-			let raw = READS_RAW.get(doc);
-			if (raw === undefined) {
-				const probe = doc.createElement('template');
-				write(probe, '<noscript>&lt;</noscript>');
-				READS_RAW.set(doc, (raw = probe.content.textContent !== '<'));
-			}
-			return raw;
-		},
-		mark
-	);
-	write(el, aside ?? html);
-	if (aside !== null) noscript_text_back(root, mark);
 }
