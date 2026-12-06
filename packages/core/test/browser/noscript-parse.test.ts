@@ -405,3 +405,110 @@ test.each([10, 100, 1000])(
 			expect(parses(page(body)), body.slice(0, 60)).toBeLessThanOrEqual(3);
 	}
 );
+
+/** `page` written by the noscript scan with at most `passes` passes, and whether it settled. */
+function scanned(page: string, passes: number): { doc: Document; settled: boolean } {
+	const doc = new DOMParser().parseFromString('', 'text/html');
+	const write = (into: Element, markup: string): void =>
+		(into as Element & { setHTMLUnsafe(h: string): void }).setHTMLUnsafe(markup);
+	const inert = (into: Element, markup: string): void => {
+		into.innerHTML = markup;
+	};
+	const settled = write_noscript_text(
+		doc.documentElement,
+		doc.documentElement,
+		page,
+		write,
+		inert,
+		passes
+	);
+	return { doc, settled };
+}
+
+const KEPT = 'x<b>y</b><style>p{--a:1}</style>';
+
+test.each([
+	`<svg><noscript>${KEPT}</noscript></svg>`,
+	`<math><annotation-xml><noscript>${KEPT}</noscript></annotation-xml></math>`,
+	`<svg><noscript><svg><noscript>${KEPT}</noscript></svg></noscript></svg>`
+])(
+	'a scan stopped at its pass limit keeps the content of every <noscript> the parse put in svg or math, as a full load does, and says it did not settle: %s',
+	async (body) => {
+		const page = `<!doctype html><html><head></head><body>${body}<p>end</p></body></html>`;
+		const real = await full_load(page);
+		const { doc, settled } = scanned(page, 1);
+		expect(settled).toBe(false);
+		expect(dump(doc.documentElement)).toBe(dump(real.documentElement));
+	}
+);
+
+const annotated = (depth: number, open = '<annotation-xml>'): string =>
+	`<math>${`${open}<noscript>`.repeat(depth)}${KEPT}${'</noscript></annotation-xml>'.repeat(depth)}</math>`;
+
+test.each([
+	['an annotation-xml with no encoding, 7 deep', annotated(7)],
+	['an annotation-xml of text/xml, 8 deep', annotated(8, '<annotation-xml encoding="text/xml">')],
+	['an annotation-xml of text/html, 8 deep', annotated(8, '<annotation-xml encoding="TEXT/HTML">')],
+	['a malignmark in an mi, 6 deep', `<math>${'<mi><malignmark><noscript>'.repeat(6)}${KEPT}`],
+	['an mglyph in an mtext, 8 deep', `<math>${'<mtext><mglyph><noscript>'.repeat(8)}${KEPT}`],
+	[
+		'an </mi> closing svg inside it, 8 deep',
+		`<math>${'<noscript><mi><svg></mi><desc>'.repeat(8)}${KEPT}`
+	]
+])(
+	'math that holds HTML only where the tree builder says reads as a full load reads it, in a few parses: %s',
+	async (_, body) => {
+		const page = `<!doctype html><html><head></head><body>${body}<p>end</p></body></html>`;
+		const real = await full_load(page);
+		expect(dump(parse(page).documentElement)).toBe(dump(real.documentElement));
+		expect(parses(page)).toBeLessThanOrEqual(3);
+	}
+);
+
+const STYLE = '<style>p{--a:1}</style>';
+
+test.each([
+	['annotation-xml chain left open', `<math>${'<annotation-xml><noscript>'.repeat(8)}x<b>y</b>`],
+	['style in annotation-xml chain', `<math>${'<annotation-xml><style><noscript>'.repeat(8)}x`],
+	[
+		'svg in annotation-xml chain',
+		`<math>${'<annotation-xml><svg><foreignObject><math><noscript>'.repeat(8)}x`
+	],
+	['breakout chain', `<svg>${'<noscript><p><svg><noscript>'.repeat(8)}x<b>y</b>`],
+	['font breakout chain', `<svg>${'<noscript><font color=red><svg><noscript>'.repeat(8)}x`],
+	[
+		'foreignObject end mismatch chain',
+		`<svg>${'<foreignObject><div></foreignObject><noscript><svg>'.repeat(8)}x`
+	],
+	[
+		'CDATA hiding a noscript',
+		`<svg><![CDATA[ x > <noscript>${STYLE}</noscript> ]]></svg><noscript><b>z</b></noscript>`
+	],
+	['CDATA chain', `<svg>${'<noscript><![CDATA[>]]><svg>'.repeat(8)}x`],
+	['comment chain', `<svg>${'<noscript><!--</noscript>--><svg>'.repeat(8)}x`],
+	[
+		'desc, title and foreignObject in turn',
+		`<svg>${['<desc>', '<title>', '<foreignObject>']
+			.map((p) => `${p}<math><mi><svg><noscript>`)
+			.join('')
+			.repeat(4)}x`
+	],
+	['textarea in svg', '<svg><textarea><noscript></textarea><b>x</b></noscript></svg>'],
+	['xmp in math', '<math><xmp><noscript></xmp><b>x</b></noscript></math>'],
+	['script in svg', '<svg><script><noscript><b>x</b></noscript></script></svg>'],
+	['plaintext in svg', '<svg><plaintext><noscript><b>x</b></noscript></svg>'],
+	[
+		'select in foreignObject',
+		'<svg><foreignObject><select><noscript><b>x</b></noscript></select></foreignObject></svg>'
+	],
+	['svg in noscript text', '<noscript><svg><noscript><b>x</b></noscript></svg></noscript>']
+])(
+	'an adversarial shape reads as a full load reads it, in a page and a region: %s',
+	async (_, body) => {
+		const page = `<!doctype html><html><head></head><body>${body}<p>end</p></body></html>`;
+		const real = await full_load(page);
+		expect(dump(parse(page).documentElement)).toBe(dump(real.documentElement));
+		const alone = await full_load(`<!doctype html><html><head></head><body>${body}</body></html>`);
+		expect(all_shapes(region(body))).toEqual(all_shapes(alone.body));
+	}
+);

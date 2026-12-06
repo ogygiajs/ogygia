@@ -24,3 +24,9 @@ it('the noscript scan over svg, noscripts and styles nested deep, read as markup
 	expect(classes.size).toBe(1);
 	for (const [name, shape] of classes) expect(shape, name).toBe('linear');
 }, 300_000);
+
+it('the noscript scan joining the spans of many <noscript>s side by side in svg counts steps linear in the input', () => {
+	const classes = growth('packages/core/bench/markup.bench.ts', 'wide svg');
+	expect(classes.size).toBe(1);
+	for (const [name, shape] of classes) expect(shape, name).toBe('linear');
+}, 300_000);
