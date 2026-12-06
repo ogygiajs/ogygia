@@ -251,7 +251,7 @@ export function summarize_export(
 	const types = new Set<string>();
 	const values = new Set<string>();
 	const local_exports: string[] = [];
-	for (const root of roots) {
+	for (const root of roots.module ? [roots.module] : []) {
 		visit(root, (node) => {
 			if (EXPORT_SCOPED.has(node.type) && in_namespace(node)) return;
 			if (DECLARES.has(node.type) && top_level(node))
