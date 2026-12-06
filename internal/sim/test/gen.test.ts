@@ -3,7 +3,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
 	app_reshape,
 	boxing,
@@ -843,6 +843,42 @@ describe('the random app', () => {
 		const drawn = seeds.filter((s) => shape_plan(s) === 'drawn');
 		const all_wakes = drawn.flatMap((s) => islands(s).map((n) => n.wake!));
 		expect(all_wakes.some((w) => w.startsWith('('))).toBe(false);
+	});
+
+	it("the reshape pass declares a sheet for every key its render names in og-shadow, so a restored host's shadow root never goes without one (gen 131, seed 131028)", async () => {
+		mkdirSync(join(import.meta.dirname, '..', '.scratch'), { recursive: true });
+		const dir = mkdtempSync(join(import.meta.dirname, '..', '.scratch', 'reshape-'));
+		try {
+			const file = join(dir, 'reshape.server.ts');
+			writeFileSync(file, app_reshape({ trim: false, link: true }));
+			vi.doMock('@ogygia/rewrite', () => ({ rewrite: (options: unknown) => options }));
+			vi.doMock('@ogygia/machine', () => ({ buggify: { fires: () => false } }));
+			const { handle } = (await import(file)) as {
+				handle: {
+					render(
+						elements: { html: string }[]
+					): Promise<(string | { html: string; sheets?: { key: string }[] })[]>;
+				};
+			};
+			const out = await handle.render([
+				{ html: '<x-gen-box og-h="0" data-n="1"><x-gen-link og-h="1">a</x-gen-link></x-gen-box>' },
+				{ html: '<x-gen-link og-h="0">b</x-gen-link>' },
+				{ html: '<x-gen-box data-n="2">c</x-gen-box>' }
+			]);
+			const named = out.map((r) => {
+				const html = typeof r === 'string' ? r : r.html;
+				return [...html.matchAll(/og-shadow="([^"]*)"/g)].flatMap((m) => m[1].split(' '));
+			});
+			expect(named).toEqual([['x-gen-box.shadow', 'x-gen-link.shadow'], ['x-gen-link.shadow'], []]);
+			const declared = out.map((r) =>
+				typeof r === 'string' ? [] : (r.sheets ?? []).map((s) => s.key).sort()
+			);
+			expect(declared).toEqual(named.map((keys) => [...keys].sort()));
+		} finally {
+			vi.doUnmock('@ogygia/rewrite');
+			vi.doUnmock('@ogygia/machine');
+			rmSync(dir, { recursive: true, force: true });
+		}
 	});
 
 	it("draws a reshape pass for some apps, from its own stream: regions in custom elements its server render moves, a handle in front of ogygia's", () => {
