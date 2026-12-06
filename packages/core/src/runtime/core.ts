@@ -406,12 +406,13 @@ export function region_fragment(html: VerifiedHtml): {
 			const href = link.getAttribute('href');
 			link.remove();
 			if (!href) continue;
+			const same = `link[rel=stylesheet][href="${CSS.escape(href)}"]`;
 			const present = existing.get(href);
 			if (present) {
 				const sheet = sheet_of(present);
 				if (sheet.kind === 'loading') pending.push(until_settled(sheet));
 				if (sheet.kind !== 'failed') {
-					sheets.push(present);
+					sheets.push(place_sheet(present, same));
 					continue;
 				}
 				present.remove();
@@ -422,7 +423,7 @@ export function region_fragment(html: VerifiedHtml): {
 			clone.setAttribute(OGYGIA_REGION_CSS, '');
 			pending.push(until_settled(sheet_of(clone)));
 			existing.set(href, clone);
-			sheets.push(place_sheet(clone));
+			sheets.push(place_sheet(clone, same));
 		}
 	}
 	for (const style of frag.querySelectorAll(`style[${OGYGIA_REGION_CSS}]`)) {
@@ -432,7 +433,10 @@ export function region_fragment(html: VerifiedHtml): {
 		const el = document.createElement('style');
 		el.setAttribute(OGYGIA_REGION_CSS, id);
 		el.textContent = style.textContent || '';
-		sheets.push(place_sheet(el));
+		const q = CSS.escape(id);
+		sheets.push(
+			place_sheet(el, `style[${OGYGIA_REGION_CSS}="${q}"],link[rel=stylesheet][href="${q}"]`)
+		);
 	}
 	const ready = pending.length
 		? page
@@ -452,7 +456,13 @@ export function region_fragment(html: VerifiedHtml): {
 		: Promise.resolve();
 	if (answerParsed)
 		for (const node of frag.querySelectorAll(`[${OG_HEAD}], style[${OG_STAND_INS}]`)) {
-			const placed = place_sheet(node);
+			const key = node.getAttribute(OG_HEAD);
+			const placed = place_sheet(
+				node,
+				key === null
+					? `style[${OG_STAND_INS}]`
+					: `${node.localName}[${OG_HEAD}="${CSS.escape(key)}"]`
+			);
 			if (placed !== node) node.remove();
 			sheets.push(placed);
 		}

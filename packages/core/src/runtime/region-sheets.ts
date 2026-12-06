@@ -1,7 +1,7 @@
 import type { Run } from '@ogygia/machine';
 import { createRun } from '@ogygia/machine';
 import { connected_regions } from './connected.ts';
-import { OG_FP, OG_HEAD, OG_STAND_INS, OGYGIA_REGION_CSS } from '../wire-markup.ts';
+import { OG_FP, OGYGIA_REGION_CSS } from '../wire-markup.ts';
 import { runtime_session } from './session.ts';
 import { resolved_urls } from './resolved-url.ts';
 
@@ -61,32 +61,29 @@ const used_by = new WeakMap<Element, readonly Element[]>();
 export function use_sheets(region: Element, sheets: readonly Element[]): void {
 	used_by.set(
 		region,
-		sheets.map((s) => (s.isConnected ? s : place_sheet(s)))
+		sheets.map((s) => (s.isConnected ? s : place_sheet(s, placed_as.get(s)!)))
 	);
 }
 
+const placed_as = new WeakMap<Element, string>();
+
 /**
- * Put a region's `sheet` in the head as a fresh load of the page has it, or give back the sheet of
- * the same kind and key already there. Region CSS styles go first, so the page's own sheets win; the
- * rest go last. The page owns what it places, so a navigation that leaves no region using it takes
- * it out.
+ * Put a region's `sheet` in the head as a fresh load of the page has it, or give back the sheet
+ * already there that `same` (a selector: the sheet's kind and key) finds. Region CSS styles go first,
+ * so the page's own sheets win; the rest go last. A put-back finds and places the sheet by the same
+ * rule. The page owns what it places, so a navigation that leaves no region using it takes it out.
  */
-export function place_sheet(sheet: Element): Element {
-	const attr =
-		[OG_HEAD, OG_STAND_INS, 'href'].find((a) => sheet.hasAttribute(a)) ?? OGYGIA_REGION_CSS;
-	const key = `="${CSS.escape(sheet.getAttribute(attr)!)}"]`;
-	const same = document.head.querySelector(
-		attr === OG_STAND_INS
-			? `style[${attr}]`
-			: attr === OGYGIA_REGION_CSS
-				? `style[${attr}${key},link[rel=stylesheet][href${key}`
-				: `${sheet.localName}[${attr}${key}`
-	);
-	if (same !== null) return same;
-	runtime_session.claim_page_head(sheet);
-	return attr === OGYGIA_REGION_CSS
-		? document.head.insertBefore(sheet, document.head.firstChild)
-		: document.head.appendChild(sheet);
+export function place_sheet(sheet: Element, same: string): Element {
+	let placed = document.head.querySelector(same);
+	if (placed === null) {
+		runtime_session.claim_page_head(sheet);
+		placed =
+			sheet.localName === 'style' && sheet.hasAttribute(OGYGIA_REGION_CSS)
+				? document.head.insertBefore(sheet, document.head.firstChild)
+				: document.head.appendChild(sheet);
+	}
+	placed_as.set(placed, same);
+	return placed;
 }
 
 const brought_by = new WeakMap<object, readonly Element[]>();
