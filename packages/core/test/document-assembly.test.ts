@@ -66,12 +66,20 @@ describe('locate', () => {
 		expect(locate(svg).body_end).toBe(svg.indexOf('</body>'));
 	});
 
-	it('known limit: a </template> in a comment while a template is open reads as closing it, so a </body> after it is taken for the end (#2548)', () => {
+	it('known limit (#2566): a </template> the browser does not read as an end tag (in a comment, script text, an attribute, a textarea, a bogus comment) closes the count, so a </body> in the still-open template is taken for the end', () => {
 		// A page whose markup never spells `</template` outside a tag is read from a regex count
-		// alone; the tokenizer walk (about 11 ms per MB) runs only when that count says a template
+		// alone; the tokenizer walk (about 18 ms per MB) runs only when that count says a template
 		// is open.
-		const hidden = '<body><template><!-- </template> --></body></html>';
-		expect(locate(hidden).body_end).toBe(hidden.indexOf('</body>'));
+		for (const inner of [
+			'<!-- </template> -->',
+			'<script>a="</template>"</script>',
+			'<div title="</template>">',
+			'<textarea></template></textarea>',
+			'<? </template> >'
+		]) {
+			const page = `<body><template>${inner}</body>`;
+			expect(locate(page).body_end, inner).toBe(page.indexOf('</body>'));
+		}
 	});
 
 	it('a template opened in an earlier chunk still hides a </body>: the depth goes in and comes out per chunk (#2548)', () => {
