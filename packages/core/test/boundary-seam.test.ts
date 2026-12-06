@@ -14,6 +14,7 @@ import {
 	revive_store,
 	__register_store_factory,
 	mark_store,
+	store_tag,
 	is_store
 } from '../src/store-transport.ts';
 import { classify_boundary, boundary_problems } from '../src/boundary.ts';
@@ -106,6 +107,88 @@ describe('store auto-wire', () => {
 		expect(get(revived)).toBe(6);
 	});
 
+	it('a frozen store marked with its factory crosses with its tag, so its methods are rebuilt', () => {
+		const made = (seed = 0) => {
+			const { subscribe, set, update } = writable(seed);
+			return { subscribe, set, update, reset: () => set(0) };
+		};
+		__register_store_factory('test/frozen#made', made);
+		const warns: unknown[] = [];
+		const orig = console.warn;
+		console.warn = (m: unknown) => void warns.push(m);
+		try {
+			const frozen = mark_store(Object.freeze(made(4)), 'test/frozen#made');
+			const revived = dec_client(enc(frozen)) as ReturnType<typeof made>;
+			expect(get(revived)).toBe(4);
+			revived.reset();
+			expect(get(revived)).toBe(0);
+		} finally {
+			console.warn = orig;
+		}
+		expect(warns).toEqual([]);
+	});
+
+	it('a registry an older copy of ogygia made, with no tags, still takes a mark', () => {
+		const KEY = Symbol.for('ogygia.stores');
+		const g = globalThis as Record<symbol, unknown>;
+		const before = g[KEY];
+		const made = (seed = 0) => {
+			const { subscribe, set, update } = writable(seed);
+			return { subscribe, set, update, reset: () => set(0) };
+		};
+		try {
+			g[KEY] = { factories: new Map() };
+			__register_store_factory('test/old-registry#made', made);
+			const store = mark_store(made(2), 'test/old-registry#made');
+			const revived = dec_client(enc(store)) as ReturnType<typeof made>;
+			revived.reset();
+			expect(get(revived)).toBe(0);
+		} finally {
+			g[KEY] = before;
+		}
+	});
+
+	it('a mark crosses between copies of ogygia: it is still written on the store, and one written there is read', () => {
+		const TAG = Symbol.for('ogygia.store.tag');
+		const marked = mark_store(writable(1), 'test/copies#a');
+		expect((marked as unknown as Record<symbol, unknown>)[TAG]).toBe('test/copies#a');
+		const made = (seed = 0) => {
+			const { subscribe, set, update } = writable(seed);
+			return { subscribe, set, update, reset: () => set(0) };
+		};
+		__register_store_factory('test/copies#b', made);
+		const older = Object.defineProperty(made(3), TAG, { value: 'test/copies#b' });
+		const revived = dec_client(enc(older)) as ReturnType<typeof made>;
+		expect(get(revived)).toBe(3);
+		revived.reset();
+		expect(get(revived)).toBe(0);
+	});
+
+	it('a store marked twice keeps its first mark, in this copy of ogygia and in an older one', () => {
+		const TAG = Symbol.for('ogygia.store.tag');
+		const twice = mark_store(mark_store(writable(1), 'test/twice#first'), 'test/twice#second');
+		expect(store_tag(twice)).toBe('test/twice#first');
+		expect((twice as unknown as Record<symbol, unknown>)[TAG]).toBe('test/twice#first');
+		const frozen = Object.freeze(writable(1));
+		mark_store(mark_store(frozen, 'test/twice#first'), 'test/twice#second');
+		expect(store_tag(frozen)).toBe('test/twice#first');
+		const older = Object.defineProperty(writable(1), TAG, { value: 'test/twice#older' });
+		expect(store_tag(mark_store(older, 'test/twice#newer'))).toBe('test/twice#older');
+	});
+
+	it('the boundary check names every method a store would lose, its class methods too, and says it is refused', () => {
+		class Counter {
+			subscribe(run: (v: number) => void) {
+				run(0);
+				return () => {};
+			}
+			bump() {}
+		}
+		const found = boundary_problems({ c: new Counter() });
+		expect(found.map((f) => f.detail).join(' ')).toMatch(/bump[\s\S]*refused/);
+		expect(found.map((f) => f.detail).join(' ')).not.toMatch(/mark_store|plain writable/);
+	});
+
 	it('unregistered factory tag DEGRADES to a plain writable (graceful floor) with a warning', () => {
 		const s = mark_store(writable(1), 'test/ghost#neverRegistered');
 		const warns: string[] = [];
@@ -121,12 +204,23 @@ describe('store auto-wire', () => {
 		}
 	});
 
-	it('unbranded custom store degrades to a plain writable (generic tier)', () => {
+	it('an unregistered custom store with a method of its own is refused, naming the method (#2385)', () => {
 		const { subscribe, set, update } = writable([1]);
 		const custom = { subscribe, set, update, reset: () => set([]) };
-		const revived = dec_client(enc(custom)) as Record<string, unknown>;
-		expect(get(revived as never)).toEqual([1]); // value survives
-		expect(revived.reset).toBeUndefined(); // bespoke method does not (classifier warns)
+		expect(() => enc(custom)).toThrow(/method `reset`[\s\S]*can't cross/);
+	});
+
+	it('the refusal of a store with methods of its own tells the fix in its public spelling', () => {
+		const { subscribe, set, update } = writable([1]);
+		const custom = { subscribe, set, update, reset: () => set([]) };
+		expect(() => enc(custom)).toThrow(/import\.meta\.og\.store\(factory\)/);
+		expect(() => enc(custom)).not.toThrow(/mark_store/);
+	});
+
+	it('an unregistered store with only subscribe, set and update crosses as a plain writable', () => {
+		const { subscribe, set, update } = writable([1]);
+		const revived = dec_client(enc({ subscribe, set, update })) as Record<string, unknown>;
+		expect(get(revived as never)).toEqual([1]);
 	});
 });
 

@@ -12,6 +12,7 @@ import { register_store_kind } from '../store-transport.ts';
 import { register_snippet_kind } from '../region-snippet.ts';
 import { register_fn_kind } from '../fn-transport.ts';
 import { register_derived_kind } from '../store-transport.ts';
+import { is_refusal, place_refusal } from '../callback-refused.ts';
 
 /** Ensure the island-prop kinds are registered (called per encode; Map.has-cheap). */
 export function ensure_prop_kinds(): void {
@@ -26,9 +27,10 @@ export function ensure_prop_kinds(): void {
 const PROP_FAMILIES: ReadonlySet<string> = new Set(['wire', 'store', 'snippet', 'fn', 'derived']);
 
 /**
- * @returns b64url payload, or null when props cannot cross the wire (non-devalue or oversized).
+ * @returns b64url payload, or null when props cannot cross the wire (non-devalue or oversized). A
+ * callback or a store's method is refused, naming the region `entry` and its prop.
  */
-export function encode_region_props(props: Record<string, unknown>): string | null {
+export function encode_region_props(props: Record<string, unknown>, entry = ''): string | null {
 	ensure_prop_kinds();
 	let payload: string;
 	try {
@@ -38,9 +40,22 @@ export function encode_region_props(props: Record<string, unknown>): string | nu
 			placed(devalue_text(props, { [REF_WIRE_KEY]: ref_reducer(PROP_FAMILIES) }))
 		);
 		// oxlint-disable-next-line ogygia/no-silent-failures -- make_region_endpoint says live_props_not_serializable
-	} catch {
+	} catch (e) {
+		if (is_refusal(e)) throw region_refusal(e, props, entry);
 		return null;
 	}
 	if (payload.length > MAX_REGION_PROPS_LEN) return null;
 	return payload;
+}
+
+/** A refusal of one of a region's props, placed at the region `entry` and the prop. */
+export function region_refusal(e: unknown, props: Record<string, unknown>, entry: string): unknown {
+	return place_refusal(
+		e,
+		props,
+		entry ? `region ${entry}` : 'a region',
+		(k) => `prop \`${k}\``,
+		(v) => devalue_text({ v }, { [REF_WIRE_KEY]: ref_reducer(PROP_FAMILIES) }),
+		'region'
+	);
 }

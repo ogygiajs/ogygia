@@ -30,7 +30,7 @@ const RULES =
 	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
 import { B64Url } from './payload.ts';
 import { REF_WIRE_KEY, placed, ref_reducer } from '../ref.ts';
-import { ensure_prop_kinds } from './region-props.ts';
+import { ensure_prop_kinds, region_refusal } from './region-props.ts';
 import { OgygiaError, warn } from '../messages/server.ts';
 import { note_minted_capability } from './rules.ts';
 
@@ -188,9 +188,13 @@ export function mint_server_region(
 ): string {
 	ensure_prop_kinds();
 	// (decoded fresh at the endpoint, never by id: place form keeps the address the same per render)
-	const payload = B64Url.encode(
-		placed(devalue_text(props, { [REF_WIRE_KEY]: ref_reducer(PROP_FAMILIES) }))
-	);
+	let text: string;
+	try {
+		text = devalue_text(props, { [REF_WIRE_KEY]: ref_reducer(PROP_FAMILIES) });
+	} catch (e) {
+		throw region_refusal(e, props, entry);
+	}
+	const payload = B64Url.encode(placed(text));
 	if (payload.length > MAX_REGION_PROPS_LEN) {
 		throw new OgygiaError('hole_props_too_large', {
 			entry,
@@ -208,7 +212,7 @@ export function make_region_endpoint(
 	/** the held region wakes (its schedule: the binding's, or the `region()` call's) */
 	wakes = false
 ): string {
-	const payload = encode_region_props(props);
+	const payload = encode_region_props(props, entry);
 	if (payload == null) {
 		// Non-serializable or oversized props. Degrading to "no endpoint" makes the region behave
 		// like a static lake; throwing would 500 the PAGE. The handle would 403 the same blob.
