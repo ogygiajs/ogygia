@@ -1387,6 +1387,19 @@ export const WARNINGS = {
 			two \`<Img morph>\` of one source on a page share \`og-img-<id>\`, so keep \`morph\` on one.
 		`
 	},
+	rule_slot_markup_kept: {
+		text: (a: { detail: string }): string =>
+			`rule broken, an island's slot keeps the markup the server sent for it: ${a.detail}`,
+		details: (): string => prose`
+			Dev and e2e only (a rule ogygia checks on itself). Content the page passes into an island
+			is rendered in place inside an \`<ogygia-slot>\`. When the island shows that content again
+			(an \`{#if}\` around \`{@render children()}\`), it rebuilds it from the markup the server
+			sent, kept when that markup reached the page, before any island in it woke. A slot of a
+			mounted island had none kept, or kept it only after an island inside it mounted, so showing
+			it again would lose its content or fail to hydrate. Please report it with the page that
+			shows it.
+		`
+	},
 	rule_region_program_shipped: {
 		text: (a: { detail: string }): string =>
 			`rule broken, every region on the page has its program in the build: ${a.detail}`,
