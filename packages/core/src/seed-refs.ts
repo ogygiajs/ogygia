@@ -139,6 +139,12 @@ export interface SeedRecorder {
 	known(v: object, parent: object | null, key: string | number): void;
 }
 
+/** True when the walk that filled `memo` found `v` JSON-exact: it holds no function at any depth. */
+export function json_node(memo: MeasureMemo, v: object): boolean {
+	const p = memo.nodes.get(v);
+	return p !== undefined && p !== IN_PROGRESS && (p & F_JSON) !== 0;
+}
+
 function is_array_proto(proto: unknown): boolean {
 	return Array.isArray(proto) || proto === Object.prototype;
 }

@@ -22,15 +22,36 @@ type Branded = { [PORTABLE_FORM]?: unknown };
 /** Any function a value can hold. */
 export type Fn = (...args: never[]) => unknown;
 
+const OBJECT_NAMES = BROWSER ? '' : Object.getOwnPropertyNames(Object.prototype).sort().join('\0');
+const plain_protos = /* @__PURE__ */ new WeakMap<object, boolean>();
+// @why Node writes URL, URLSearchParams and Buffer as JavaScript classes, not native code, so this realm's built-ins are known by identity, from the globals there when this module loads (test: packages/core/test/plain-function-prop.test.ts › %s is not refused)
+const BUILTIN_PROTOS: ReadonlySet<object> = BROWSER ? new Set() : builtin_protos();
+
+function builtin_protos(): Set<object> {
+	const out = new Set<object>();
+	for (const name of Object.getOwnPropertyNames(globalThis)) {
+		const held = Object.getOwnPropertyDescriptor(globalThis, name);
+		if (held === undefined) continue;
+		// @why Node puts Buffer on globalThis behind a getter, and some of its other global getters warn when read, so of the getters only Buffer's is read (test: packages/core/test/plain-function-prop.test.ts › %s is not refused)
+		const made: unknown = 'value' in held || name !== 'Buffer' ? held.value : held.get?.();
+		if (typeof made !== 'function') continue;
+		const proto: unknown = Object.getOwnPropertyDescriptor(made, 'prototype')?.value;
+		if (typeof proto === 'object' && proto !== null) out.add(proto);
+	}
+	return out;
+}
 function is_plain(v: object): boolean {
 	const proto = Object.getPrototypeOf(v) as object | null;
 	if (proto === Object.prototype || proto === null) return true;
-	return (
-		!BROWSER &&
-		(Object.getPrototypeOf(proto) === null ||
-			Object.getOwnPropertyNames(proto).sort().join('\0') ===
-				Object.getOwnPropertyNames(Object.prototype).sort().join('\0'))
-	);
+	if (BROWSER) return false;
+	let plain = plain_protos.get(proto);
+	if (plain === undefined) {
+		plain =
+			Object.getPrototypeOf(proto) === null ||
+			Object.getOwnPropertyNames(proto).sort().join('\0') === OBJECT_NAMES;
+		plain_protos.set(proto, plain);
+	}
+	return plain;
 }
 
 /**
@@ -49,11 +70,19 @@ const to_portable = (fn: Fn): unknown => (fn as Branded)[PORTABLE_FORM] ?? fn;
  * replaced by what `swap_fn` returns for it. Copy-on-write: returns the SAME object when `swap_fn` changes nothing,
  * and never mutates the input.
  */
-export function map_functions<T>(value: T, swap_fn: (fn: Fn) => unknown): T {
-	return swap(value, swap_fn, { loud: new WeakSet(), quiet: new WeakSet() }, false) as T;
+export function map_functions<T>(
+	value: T,
+	swap_fn: (fn: Fn) => unknown,
+	json: ((v: object) => boolean) | null = null
+): T {
+	return swap(value, swap_fn, { loud: new WeakSet(), quiet: new WeakSet(), json }, false) as T;
 }
 
-type Seen = { loud: WeakSet<object>; quiet: WeakSet<object> };
+type Seen = {
+	loud: WeakSet<object>;
+	quiet: WeakSet<object>;
+	json: ((v: object) => boolean) | null;
+};
 
 const WITH_EXTRAS: ReadonlySet<string> = new Set([
 	'[object Date]',
@@ -94,11 +123,11 @@ function swap_extras(v: object, swap_fn: (fn: Fn) => unknown, seen: Seen, read: 
 function swap_class(v: object, swap_fn: (fn: Fn) => unknown): void {
 	for (
 		let p = Object.getPrototypeOf(v) as object | null;
-		p !== null && !Array.isArray(p);
+		p !== null && !Array.isArray(p) && !BUILTIN_PROTOS.has(p);
 		p = Object.getPrototypeOf(p) as object | null
 	) {
 		const made_by: unknown = Object.getOwnPropertyDescriptor(p, 'constructor')?.value;
-		// @why a built-in's prototype is the one whose own constructor is native code and names it back as its prototype, in any realm; a subclass fakes that only by setting its prototype's constructor to a Proxy or a bound function, which is rare and left as a known limit (test: packages/core/test/plain-function-prop.test.ts › %s is refused, naming the prop)
+		// @why a built-in's prototype is the one whose own constructor is native code and names it back as its prototype, in another realm; a subclass fakes that only by setting its prototype's constructor to a Proxy or a bound function, which is rare and left as a known limit (test: packages/core/test/plain-function-prop.test.ts › %s is refused, naming the prop)
 		if (
 			typeof made_by === 'function' &&
 			Object.getOwnPropertyDescriptor(made_by, 'prototype')?.value === p &&
@@ -120,6 +149,7 @@ function swap(v: unknown, swap_fn: (fn: Fn) => unknown, seen: Seen, quiet: boole
 	if (typeof v === 'function') return quiet ? v : swap_fn(v as Fn);
 	if (!v || typeof v !== 'object' || seen.loud.has(v) || (quiet && seen.quiet.has(v))) return v;
 	if (typeof (v as { subscribe?: unknown }).subscribe === 'function') return v;
+	if (seen.json !== null && seen.json(v)) return v;
 	const visited = quiet ? seen.quiet : seen.loud;
 	if (Array.isArray(v)) {
 		visited.add(v);
@@ -138,7 +168,7 @@ function swap(v: unknown, swap_fn: (fn: Fn) => unknown, seen: Seen, quiet: boole
 		if (BROWSER) return v;
 		visited.add(v);
 		const tag = Object.prototype.toString.call(v);
-		if (ArrayBuffer.isView(v) && tag !== '[object DataView]') {
+		if (ArrayBuffer.isView(v)) {
 			swap_extras(v, swap_fn, seen, ELEMENTS);
 			swap_class(v, swap_fn);
 		} else if (WITH_EXTRAS.has(tag)) {
