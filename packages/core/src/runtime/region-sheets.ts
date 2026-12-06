@@ -55,9 +55,19 @@ export function sheet_of(link: HTMLLinkElement): RegionSheet {
 
 const used_by = new WeakMap<Element, readonly Element[]>();
 
-/** `region` painted an answer that uses `sheets` (in place of the ones its answer before used). */
+/** `region` painted an answer that uses `sheets` (in place of the ones its answer before used). A
+ *  sheet a navigation took out while the answer was on its way goes back, or the same sheet already
+ *  in the head stands for it. */
 export function use_sheets(region: Element, sheets: readonly Element[]): void {
-	used_by.set(region, sheets);
+	used_by.set(
+		region,
+		sheets.map((s) => {
+			if (s.isConnected) return s;
+			for (const n of document.head.children) if (n.isEqualNode(s)) return n;
+			runtime_session.claim_page_head(s);
+			return document.head.appendChild(s);
+		})
+	);
 }
 
 const brought_by = new WeakMap<object, readonly Element[]>();

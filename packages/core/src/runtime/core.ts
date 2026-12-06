@@ -469,20 +469,23 @@ export function region_fragment(html: VerifiedHtml): {
 				)
 				.then(() => undefined)
 		: Promise.resolve();
-	for (const node of frag.querySelectorAll(`[${OG_HEAD}], style[${OG_STAND_INS}]`)) {
-		const key = node.getAttribute(OG_HEAD);
-		const found = document.head.querySelector(
-			key === null ? `style[${OG_STAND_INS}]` : `${node.localName}[${OG_HEAD}="${CSS.escape(key)}"]`
-		);
-		if (found !== null) {
-			node.remove();
-			sheets.push(found);
-			continue;
+	if (answerParsed)
+		for (const node of frag.querySelectorAll(`[${OG_HEAD}], style[${OG_STAND_INS}]`)) {
+			const key = node.getAttribute(OG_HEAD);
+			const found = document.head.querySelector(
+				key === null
+					? `style[${OG_STAND_INS}]`
+					: `${node.localName}[${OG_HEAD}="${CSS.escape(key)}"]`
+			);
+			if (found !== null) {
+				node.remove();
+				sheets.push(found);
+				continue;
+			}
+			runtime_session.claim_page_head(node);
+			document.head.appendChild(node);
+			sheets.push(node);
 		}
-		runtime_session.claim_page_head(node);
-		document.head.appendChild(node);
-		sheets.push(node);
-	}
 	const parsed = answerParsed
 		? (answerParsed({ fragment: frag }) as Promise<void> | undefined)
 		: undefined;
