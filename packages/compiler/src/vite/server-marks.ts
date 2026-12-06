@@ -13,6 +13,12 @@ function default_name(program: AstNode): string | undefined {
 		if (d?.type === 'Identifier') return d.name as string;
 		if (d?.type === 'FunctionDeclaration') return (d.id?.name as string | undefined) ?? undefined;
 	}
+	for (const node of program.body as AstNode[]) {
+		if (node.type !== 'ExportNamedDeclaration' || node.source) continue;
+		for (const s of (node.specifiers ?? []) as AstNode[])
+			if ((s.exported?.name ?? s.exported?.value) === 'default' && s.local?.type === 'Identifier')
+				return s.local.name as string;
+	}
 	return undefined;
 }
 

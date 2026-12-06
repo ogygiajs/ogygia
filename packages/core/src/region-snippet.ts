@@ -356,7 +356,7 @@ function freeze_bare(fn: Fn, where: string, label?: string): RegionSnippet {
 	throw callback_refused(
 		where,
 		(fn as unknown as Record<symbol, unknown>)[COMPONENT_MARK] === true
-			? 'it is a Svelte component, which crosses neither as a snippet nor as a value: import it inside the island, or pass a snippet that renders it'
+			? 'it is a Svelte component, which crosses neither as a snippet nor as a value: import it in the component that renders it, or pass a snippet that renders it'
 			: "it has no snippet mark, so it is a plain function: ogygia's server build marks every compiled snippet and every createRawSnippet"
 	);
 }
