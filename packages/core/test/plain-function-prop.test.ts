@@ -190,6 +190,12 @@ describe('a Svelte component passed as a prop (#2522)', () => {
 		);
 	});
 
+	it('says what to do in words that fit an island and a region alike', () => {
+		expect(() => prepare_region_props({ Icon: component() }, 'Probe')).toThrow(
+			/Svelte component, which crosses neither as a snippet nor as a value: import it in the component that renders it, or pass a snippet that renders it/
+		);
+	});
+
 	it('inside an object or a Map is refused too', () => {
 		expect(() => prepare_region_props({ icons: { close: component() } })).toThrow(
 			/Svelte component/

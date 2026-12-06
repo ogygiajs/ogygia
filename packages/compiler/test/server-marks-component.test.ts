@@ -35,4 +35,26 @@ describe('a compiled server component is marked as a component (#2522)', () => {
 			);
 		}
 	);
+
+	it.each([
+		[false, /^export default function Icon\(/m],
+		[true, /^function Icon\([\s\S]*^export default Icon;$/m]
+	])(
+		'Svelte’s server output keeps the default export shape the mark reads (dev: %s)',
+		(dev, shape) => {
+			const { code } = compile(SOURCE, { generate: 'server', dev, filename: 'Icon.svelte' }).js;
+			expect(code).toMatch(shape);
+		}
+	);
+
+	it('marks a component exported as `export { Name as default }`', () => {
+		const code = 'function Card($$renderer) {}\nexport { Card as default };';
+		expect(component_mark(code)!.code.slice(code.length)).toBe(
+			"\nCard[Symbol.for('ogygia.component')] = true;\n"
+		);
+	});
+
+	it('does not mark a name re-exported as default from another module', () => {
+		expect(component_mark("export { Card as default } from './Card.svelte';")).toBeNull();
+	});
 });
