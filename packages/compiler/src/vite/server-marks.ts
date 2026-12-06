@@ -13,6 +13,12 @@ function default_name(program: AstNode): string | undefined {
 		if (d?.type === 'Identifier') return d.name as string;
 		if (d?.type === 'FunctionDeclaration') return (d.id?.name as string | undefined) ?? undefined;
 	}
+	for (const node of program.body as AstNode[]) {
+		if (node.type !== 'ExportNamedDeclaration' || node.source) continue;
+		for (const s of (node.specifiers ?? []) as AstNode[])
+			if ((s.exported?.name ?? s.exported?.value) === 'default' && s.local?.type === 'Identifier')
+				return s.local.name as string;
+	}
 	return undefined;
 }
 
@@ -53,10 +59,10 @@ function raw_snippet_names(program: AstNode): { names: Set<string>; spaces: Set<
 	return { names, spaces };
 }
 
-/** A server module with every compiled snippet (`markup`: a Svelte module, its snippet
- *  declarations and the snippets it passes as props, such as implicit children) and every
- *  `createRawSnippet` result marked, so a server render tells a snippet from a callback by the
- *  mark, never by calling it; null when there is nothing to mark. */
+/** A server module with every compiled snippet and its component (`markup`: a Svelte module, its
+ *  snippet declarations and the snippets it passes as props, such as implicit children) and every
+ *  `createRawSnippet` result marked, so a server render tells a snippet from a callback or a
+ *  component by the mark, never by calling it; null when there is nothing to mark. */
 export function server_marks(
 	code: string,
 	markup: boolean
@@ -96,6 +102,7 @@ export function server_marks(
 				callee.property?.name === 'createRawSnippet');
 		if (named) wrap(n);
 	});
+	if (component !== undefined) s.append(`\n${component}[Symbol.for('ogygia.component')] = true;\n`);
 	if (!s.hasChanged()) return null;
 	return { code: s.toString(), map: s.generateMap({ hires: 'boundary' }) };
 }

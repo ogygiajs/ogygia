@@ -41,7 +41,7 @@ describe('the server build marks the children a component is handed (#2531)', ()
 			dev: true,
 			filename: 'P.svelte'
 		}).js;
-		expect(server_marks(code, true)).toBeNull();
+		expect(server_marks(code, true)?.code ?? '').not.toContain('((s) =>');
 	});
 });
 

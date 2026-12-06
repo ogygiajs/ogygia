@@ -343,6 +343,7 @@ export function region_snippet(input: Snippet | RawRegionSnippet): RegionSnippet
 }
 
 const SNIPPET_MARK = Symbol.for('ogygia.snippet');
+const COMPONENT_MARK = Symbol.for('ogygia.component');
 
 function freeze_bare(fn: Fn, where: string, label?: string): RegionSnippet {
 	if (
@@ -353,7 +354,9 @@ function freeze_bare(fn: Fn, where: string, label?: string): RegionSnippet {
 		return capture_static(fn as unknown as Snippet, label);
 	throw callback_refused(
 		where,
-		"it has no snippet mark, so it is a plain function: ogygia's server build marks every compiled snippet and every createRawSnippet"
+		(fn as unknown as Record<symbol, unknown>)[COMPONENT_MARK] === true
+			? 'it is a Svelte component, which crosses neither as a snippet nor as a value: import it in the component that renders it, or pass a snippet that renders it'
+			: "it has no snippet mark, so it is a plain function: ogygia's server build marks every compiled snippet and every createRawSnippet"
 	);
 }
 
