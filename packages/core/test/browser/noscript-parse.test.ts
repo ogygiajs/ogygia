@@ -1,7 +1,7 @@
 // A `<noscript>` the runtime parses (a next page, a fetched region) reads as a full load reads it
 // with scripts on: its content is text, exactly as written, wherever it sits, and the elements
 // around it stay where a full load puts them (#2523).
-import { afterEach, beforeAll, expect, test } from 'vitest';
+import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 import { write_noscript_text } from '../../src/runtime/noscript-text.ts';
 import {
 	noscript_ready,
@@ -633,5 +633,39 @@ test.each([
 		expect(dump(parse(page).documentElement)).toBe(dump(real.documentElement));
 		const alone = await full_load(`<!doctype html><html><head></head><body>${body}`);
 		expect(dump(region(body))).toBe([...alone.body.childNodes].map(dump).join(''));
+	}
+);
+
+const FLIPS = '<noscript><math><mi><mglyph></noscript>';
+test.each([
+	[
+		'two math-opening noscripts in an mi, then one in HTML',
+		misread(20, `<mi>${FLIPS.repeat(2)}<noscript><b>X</b></noscript></mi>`)
+	],
+	[
+		'one math-opening noscript in an mi, then one in HTML',
+		misread(20, `<mi>${FLIPS}<noscript><b>X</b></noscript></mi>`)
+	]
+])(
+	'math whose readings never settle leaves no <noscript> content live and loses none, and says so unless it matches a full load, in a page and a region: %s',
+	async (_, body) => {
+		const said: string[] = [];
+		const spy = vi.spyOn(console, 'warn').mockImplementation((...args: unknown[]) => {
+			said.push(args.join(' '));
+		});
+		try {
+			const page = `<!doctype html><html><head></head><body>${body}<p>end</p></body></html>`;
+			const doc = parse(page);
+			const alone = region(body);
+			for (const root of [doc.body, alone]) {
+				expect([...root.querySelectorAll('b')].filter((b) => b.textContent === 'X')).toEqual([]);
+				expect(texts(root)).toContain('<b>X</b>');
+			}
+			const real = await full_load(page);
+			if (dump(doc.documentElement) !== dump(real.documentElement))
+				expect(said.some((s) => s.includes('noscript_scan_unsettled'))).toBe(true);
+		} finally {
+			spy.mockRestore();
+		}
 	}
 );
