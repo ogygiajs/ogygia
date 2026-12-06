@@ -21,12 +21,26 @@
 	const tally = getContext('tally'); // auto-branded factory — bump() rebuilt
 	const doubled = getContext('doubled'); // LIMITATION: frozen derived seed
 	const doubledLive = getContext('doubledLive'); // og_derived: the recipe crossed — RESUMES
-	const rough = getContext('rough'); // LIMITATION: generic tier, shout() missing
+	const rough_refusal = refusal_of(() => getContext('rough').subscribe);
 	const track = getContext('track'); // og.$ fn — bound captures, callable
 	const hostOnly = getContext('hostOnly'); // LIMITATION: { islands: false } → undefined here
 	const dropped = getContext('logToServer'); // LIMITATION: bare fn → dropped → undefined
 
 	let lastTracked = $state('');
+	let roughShown = $state('');
+	$effect(() => {
+		roughShown = rough_refusal;
+	});
+
+	/** @param {() => unknown} read */
+	function refusal_of(read) {
+		try {
+			read();
+			return '';
+		} catch (e) {
+			return /** @type {{ code?: string }} */ (e).code ?? String(e);
+		}
+	}
 </script>
 
 <section data-lab={name} style="border:1px solid #888;padding:12px;margin:8px">
@@ -56,7 +70,9 @@
 	<p data-doubled>derived (frozen seed): {$doubled} — bump tally; this will NOT follow</p>
 	<p data-doubled-live>og_derived (RESUMED): {$doubledLive} — bump tally; this one follows ✓</p>
 	<p data-rough>
-		unprovable store: value="{$rough}", shout is {typeof rough.shout} (generic tier — see console warning)
+		store with a method of its own (shout): refused at the boundary{roughShown
+			? ` with ${roughShown}`
+			: ''} — the server names the key too
 	</p>
 	<p data-host-only>hostOnly key: {String(hostOnly)} (marked islands:false — never serialized)</p>
 	<p data-dropped>
