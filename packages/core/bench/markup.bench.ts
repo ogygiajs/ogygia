@@ -442,7 +442,7 @@ const with_held_noscripts = (page: string): string =>
 
 bench(
 	'noscript: set the text of each noscript aside before a parse, half of them in declarative shadow roots (a few hundred regions)',
-	({ h }) => noscript_text_aside(h, false, () => false)?.length ?? 0,
+	({ h }) => noscript_text_aside(h, false, () => false, 'data-ogygia-noscript-text')?.length ?? 0,
 	{
 		setup: () => ({ h: with_noscripts(document(20)) + with_held_noscripts(document(20)) }),
 		scale: (_ctx, k) => ({

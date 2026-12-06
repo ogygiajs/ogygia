@@ -11,8 +11,12 @@ const RAW_CLOSE: ReadonlyMap<string, RegExp> = /* @__PURE__ */ new Map(
 	])
 );
 
-/** The attribute a scan sets aside a `<noscript>`'s text in, named per session so an author's own attribute is never taken for it. */
-export const NOSCRIPT_TEXT_MARK: string = `${OGYGIA_NOSCRIPT_TEXT}-${Math.random().toString(36).slice(2, 10)}`;
+/** The attribute a scan sets a `<noscript>`'s text aside in: a name `html` never holds, so an author's own attribute is never taken for it. */
+export function noscript_text_mark(html: string): string {
+	let mark = OGYGIA_NOSCRIPT_TEXT;
+	for (let n = 1; new RegExp(mark, 'i').test(html); n++) mark = `${OGYGIA_NOSCRIPT_TEXT}-${n}`;
+	return mark;
+}
 
 const READS_RAW = /* @__PURE__ */ new WeakMap<Document, boolean>();
 
@@ -20,7 +24,8 @@ const READS_RAW = /* @__PURE__ */ new WeakMap<Document, boolean>();
 export function noscript_text_aside(
 	html: string,
 	templated: boolean,
-	reads_raw: () => boolean
+	reads_raw: () => boolean,
+	mark: string
 ): string | null {
 	const in_template: boolean[] = [];
 	const spans = noscript_spans(html, in_template);
@@ -41,7 +46,7 @@ export function noscript_text_aside(
 		} else
 			out.push(
 				html.slice(from, start),
-				`<noscript ${NOSCRIPT_TEXT_MARK}="${text.replaceAll('&', '&amp;').replaceAll('"', '&quot;')}"`,
+				`<noscript ${mark}="${text.replaceAll('&', '&amp;').replaceAll('"', '&quot;')}"`,
 				html.slice(start + 9, end),
 				'</noscript>'
 			);
@@ -402,10 +407,10 @@ function raw_end(html: string, from: number, name: string): number {
 	return found === null ? -1 : found.index;
 }
 
-function noscript_text_back(root: ParentNode): void {
-	for (const ns of root.querySelectorAll(`noscript[${NOSCRIPT_TEXT_MARK}]`)) {
-		ns.textContent = ns.getAttribute(NOSCRIPT_TEXT_MARK);
-		ns.removeAttribute(NOSCRIPT_TEXT_MARK);
+function noscript_text_back(root: ParentNode, mark: string): void {
+	for (const ns of root.querySelectorAll(`noscript[${mark}]`)) {
+		ns.textContent = ns.getAttribute(mark);
+		ns.removeAttribute(mark);
 	}
 }
 
@@ -417,16 +422,22 @@ export function write_noscript_text(
 	write: (into: Element, markup: string) => void
 ): void {
 	// @why Firefox reads a <noscript> in an inert document's template content as raw text, Chromium and WebKit as markup, so the parse is asked which (test: packages/core/test/browser/noscript-parse.test.ts › a <noscript> in a closed declarative shadow root is text as written, in a page and in a region)
-	const aside = noscript_text_aside(html, templated, () => {
-		const doc = el.ownerDocument;
-		let raw = READS_RAW.get(doc);
-		if (raw === undefined) {
-			const probe = doc.createElement('template');
-			write(probe, '<noscript>&lt;</noscript>');
-			READS_RAW.set(doc, (raw = probe.content.textContent !== '<'));
-		}
-		return raw;
-	});
+	const mark = noscript_text_mark(html);
+	const aside = noscript_text_aside(
+		html,
+		templated,
+		() => {
+			const doc = el.ownerDocument;
+			let raw = READS_RAW.get(doc);
+			if (raw === undefined) {
+				const probe = doc.createElement('template');
+				write(probe, '<noscript>&lt;</noscript>');
+				READS_RAW.set(doc, (raw = probe.content.textContent !== '<'));
+			}
+			return raw;
+		},
+		mark
+	);
 	write(el, aside ?? html);
-	if (aside !== null) noscript_text_back(root);
+	if (aside !== null) noscript_text_back(root, mark);
 }
