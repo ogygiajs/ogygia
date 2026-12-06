@@ -43,6 +43,7 @@
  * unit tests exercise both ends against a real devalue round trip.
  */
 import { BROWSER } from 'esm-env';
+import { native_proto } from './portable-form.ts';
 
 // The client half (tag + reviver) is a leaf of its own: seed-ref-reviver.ts says why.
 export {
@@ -146,7 +147,8 @@ export function json_node(memo: MeasureMemo, v: object): boolean {
 }
 
 function is_array_proto(proto: unknown): boolean {
-	return Array.isArray(proto) || proto === Object.prototype;
+	if (proto === Array.prototype || proto === Object.prototype) return true;
+	return Array.isArray(proto) && native_proto(proto);
 }
 
 /**

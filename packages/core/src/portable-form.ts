@@ -24,22 +24,83 @@ export type Fn = (...args: never[]) => unknown;
 
 const OBJECT_NAMES = BROWSER ? '' : Object.getOwnPropertyNames(Object.prototype).sort().join('\0');
 const plain_protos = /* @__PURE__ */ new WeakMap<object, boolean>();
-// @why Node writes URL, URLSearchParams and Buffer as JavaScript classes, not native code, so this realm's built-ins are known by identity, from the globals there when this module loads (test: packages/core/test/plain-function-prop.test.ts › %s is not refused)
-const BUILTIN_PROTOS: ReadonlySet<object> = BROWSER ? new Set() : builtin_protos();
+const BUILTIN_NAMES: readonly string[] = [
+	'Object',
+	'Array',
+	'Date',
+	'RegExp',
+	'Map',
+	'Set',
+	'Number',
+	'String',
+	'Boolean',
+	'BigInt',
+	'ArrayBuffer',
+	'DataView',
+	'Int8Array',
+	'Uint8Array',
+	'Uint8ClampedArray',
+	'Int16Array',
+	'Uint16Array',
+	'Int32Array',
+	'Uint32Array',
+	'Float16Array',
+	'Float32Array',
+	'Float64Array',
+	'BigInt64Array',
+	'BigUint64Array',
+	'URL',
+	'URLSearchParams'
+];
 
-function builtin_protos(): Set<object> {
-	const out = new Set<object>();
-	for (const name of Object.getOwnPropertyNames(globalThis)) {
-		const held = Object.getOwnPropertyDescriptor(globalThis, name);
-		if (held === undefined) continue;
-		// @why Node puts Buffer on globalThis behind a getter, and some of its other global getters warn when read, so of the getters only Buffer's is read (test: packages/core/test/plain-function-prop.test.ts › %s is not refused)
-		const made: unknown = 'value' in held || name !== 'Buffer' ? held.value : held.get?.();
-		if (typeof made !== 'function') continue;
+class Builtins {
+	static #protos: ReadonlySet<object> | null = null;
+
+	/** The prototypes of this realm's built-ins the walk can meet, read once, by name. */
+	static protos(): ReadonlySet<object> {
+		if (Builtins.#protos !== null) return Builtins.#protos;
+		const out = new Set<object>();
+		const at = globalThis as Record<string, unknown>;
+		// @why Node writes URL, URLSearchParams and Buffer as JavaScript classes, not native code, so this realm's are known by identity (test: packages/core/test/plain-function-prop.test.ts › %s is not refused)
+		for (const name of BUILTIN_NAMES) Builtins.#add(out, at[name]);
+		// @why a runtime can lack a Buffer global (an older Workers compatibility date, Deno) and still hand out Buffers from node:buffer (test: packages/core/test/portable-form-buffer.test.ts › a Buffer crosses where no Buffer global exists when the walk first runs)
+		const process = at.process as
+			| { getBuiltinModule?: (id: string) => { Buffer?: unknown } | undefined }
+			| undefined;
+		Builtins.#add(out, at.Buffer ?? process?.getBuiltinModule?.('node:buffer')?.Buffer);
+		return (Builtins.#protos = out);
+	}
+
+	static #add(out: Set<object>, made: unknown): void {
+		if (typeof made !== 'function') return;
 		const proto: unknown = Object.getOwnPropertyDescriptor(made, 'prototype')?.value;
 		if (typeof proto === 'object' && proto !== null) out.add(proto);
 	}
-	return out;
 }
+
+/** True for a built-in's prototype from any realm: one whose own constructor is native code and names it back as its `prototype`. */
+export function native_proto(p: object): boolean {
+	const made_by: unknown = Object.getOwnPropertyDescriptor(p, 'constructor')?.value;
+	return (
+		typeof made_by === 'function' &&
+		Object.getOwnPropertyDescriptor(made_by, 'prototype')?.value === p &&
+		NATIVE_CODE.test(Function.prototype.toString.call(made_by))
+	);
+}
+
+// @why where neither a Buffer global nor node:buffer can be reached, Buffer's prototype is known by its shape: a Uint8Array class named Buffer with isBuffer, from and alloc; a class faking all of that crosses, a known limit (test: packages/core/test/portable-form-buffer.test.ts › a Buffer crosses where neither a Buffer global nor a way to load node:buffer exists)
+function buffer_proto(p: object): boolean {
+	const made_by: unknown = Object.getOwnPropertyDescriptor(p, 'constructor')?.value;
+	return (
+		typeof made_by === 'function' &&
+		made_by.name === 'Buffer' &&
+		Object.getPrototypeOf(p) === Uint8Array.prototype &&
+		['isBuffer', 'from', 'alloc'].every(
+			(k) => typeof Object.getOwnPropertyDescriptor(made_by, k)?.value === 'function'
+		)
+	);
+}
+
 function is_plain(v: object): boolean {
 	const proto = Object.getPrototypeOf(v) as object | null;
 	if (proto === Object.prototype || proto === null) return true;
@@ -121,19 +182,14 @@ function swap_extras(v: object, swap_fn: (fn: Fn) => unknown, seen: Seen, read: 
 }
 
 function swap_class(v: object, swap_fn: (fn: Fn) => unknown): void {
+	const builtins = Builtins.protos();
 	for (
 		let p = Object.getPrototypeOf(v) as object | null;
-		p !== null && !Array.isArray(p) && !BUILTIN_PROTOS.has(p);
+		p !== null && !builtins.has(p);
 		p = Object.getPrototypeOf(p) as object | null
 	) {
-		const made_by: unknown = Object.getOwnPropertyDescriptor(p, 'constructor')?.value;
-		// @why a built-in's prototype is the one whose own constructor is native code and names it back as its prototype, in another realm; a subclass fakes that only by setting its prototype's constructor to a Proxy or a bound function, which is rare and left as a known limit (test: packages/core/test/plain-function-prop.test.ts › %s is refused, naming the prop)
-		if (
-			typeof made_by === 'function' &&
-			Object.getOwnPropertyDescriptor(made_by, 'prototype')?.value === p &&
-			NATIVE_CODE.test(Function.prototype.toString.call(made_by))
-		)
-			break;
+		// @why another realm's built-in is known by its native constructor; a subclass fakes that only by setting its prototype's constructor to a Proxy or a bound function, which is rare and left as a known limit (test: packages/core/test/plain-function-prop.test.ts › %s from another realm is not refused)
+		if (native_proto(p) || buffer_proto(p)) break;
 		for (const k of Reflect.ownKeys(p)) {
 			if (k === 'constructor') continue;
 			const held = Object.getOwnPropertyDescriptor(p, k)!;
