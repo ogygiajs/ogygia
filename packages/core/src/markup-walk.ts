@@ -790,60 +790,74 @@ function walk_head(
 
 /** Where a document's body ends: the `<` of its LAST `</body` (any case) outside every
  *  `<template>`, found from the back. `depth`: the templates earlier chunks of the response left
- *  open ({@link templates_open}). Walked only when a template may still be open in front of it (the
+ *  open ({@link read_body}). Walked only when a template may still be open in front of it (the
  *  browser ignores a `</body>` there, while one in a table or a select still ends the body for a
  *  script put before it): a page's body is megabytes, and its end is its last bytes. So a `</body>`
  *  in a script or comment AFTER the real end tag would be taken for it, which Kit never writes
  *  (test/document-assembly.test.ts names that case). */
 export function body_end(html: string, depth: number = 0): number {
+	const at = last_body_end(html);
+	return at === -1 ? -1 : read_from(html, depth, at, false).end;
+}
+
+/** How many `<template>`s are open where `html` ends, when `depth` were open where it starts
+ *  ({@link read_body}). */
+export function templates_open(html: string, depth: number): number {
+	return read_body(html, depth).open;
+}
+
+/** A chunk's body end ({@link body_end}) and the templates it leaves open, from one read: `depth`
+ *  were open where it starts, and `open` goes on to the next chunk of the response. Read as the
+ *  browser reads the markup (a `<template` in script text, a comment, an attribute or svg opens
+ *  nothing, and a stray `</template>` closes nothing) whenever a quick count says a template may be
+ *  open; a chunk that spells no `<template` costs one quick check. */
+export function read_body(html: string, depth: number): { end: number; open: number } {
+	return read_from(html, depth, last_body_end(html), true);
+}
+
+function read_from(
+	html: string,
+	depth: number,
+	at: number,
+	carry: boolean
+): { end: number; open: number } {
+	if (depth === 0 && !ANY_TEMPLATE_RE.test(html)) return { end: at, open: 0 };
+	let open = depth;
+	let before = at === -1 ? 0 : -1;
+	TEMPLATE_RE.lastIndex = 0;
+	for (let m = TEMPLATE_RE.exec(html); m !== null; m = TEMPLATE_RE.exec(html)) {
+		if (before === -1 && m.index > at) before = open;
+		open = html.charCodeAt(m.index + 1) === 47 ? Math.max(0, open - 1) : open + 1;
+	}
+	if (before === -1) before = open;
+	return before === 0 && (open === 0 || !carry) ? { end: at, open } : walk_templates(html, depth);
+}
+
+function last_body_end(html: string): number {
 	// (the usual spelling from the back first; any case from there on, or from the start when it is
 	// not there: a chunk with no body end, or one written in another case)
 	let at = html.lastIndexOf('</body');
 	if (at !== -1 && !end_tag_at(html, at, 'body')) at = -1;
 	BODY_END_RE.lastIndex = at === -1 ? 0 : at;
 	for (let m = BODY_END_RE.exec(html); m !== null; m = BODY_END_RE.exec(html)) at = m.index;
-	return at === -1 || template_tags(html, depth, at) === 0 ? at : walk_templates(html, depth).end;
+	return at;
 }
 
 // static: one search for `body_end`, reset before each use
 const BODY_END_RE = /<\/body[\t\n\f\r />]/gi;
-
-/** How many `<template>`s are open where `html` ends, when `depth` were open where it starts: a
- *  response's chunks hand it on, for {@link body_end}. Read as the browser reads the markup (a
- *  `<template` in script text, a comment, an attribute or svg opens nothing, and a stray
- *  `</template>` closes nothing), and only when the chunk spells a template tag at all. */
-export function templates_open(html: string, depth: number): number {
-	return template_tags(html, depth, html.length) === 0 ? 0 : walk_templates(html, depth).open;
-}
-
-function template_tags(html: string, depth: number, to: number): number {
-	if (depth === 0 && !ANY_TEMPLATE_RE.test(html)) return 0;
-	let open = depth;
-	TEMPLATE_RE.lastIndex = 0;
-	for (let m = TEMPLATE_RE.exec(html); m !== null && m.index < to; m = TEMPLATE_RE.exec(html))
-		open = html.charCodeAt(m.index + 1) === 47 ? Math.max(0, open - 1) : open + 1;
-	return open;
-}
-
 const ANY_TEMPLATE_RE = /<template/i;
 const TEMPLATE_RE = /<\/?template[\t\n\f\r />]/gi;
 
 function walk_templates(html: string, depth: number): { end: number; open: number } {
 	let open = depth;
 	let end = -1;
-	const at = new MarkupCursor(
-		html,
-		new OpenElements(depth === 0 && BODY_START_RE.test(html) ? [] : ['html', 'body'])
-	);
-	while (at.next()) {
+	for (const at = new MarkupCursor(html, new OpenElements(['html', 'body'])); at.next();) {
 		if (at.name === 'template' && at.space === false)
 			open = at.kind === 1 ? open + 1 : Math.max(0, open - 1);
 		else if (open === 0 && at.kind === 2 && at.name === 'body') end = at.start;
 	}
 	return { end, open };
 }
-
-const BODY_START_RE = /<body[\t\n\f\r />]/i;
 
 /** What a piece of `markup_tokens` is: text (a raw-text element's whole text too), a start tag, an
  *  end tag, or a comment (a bogus comment and a doctype too). */

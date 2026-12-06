@@ -130,7 +130,7 @@ import {
 	OGYGIA_DEVTOOLS_BOOT,
 	OGYGIA_SPECULATE
 } from './wire-markup.ts';
-import { body_end, head_end, read_head, templates_open } from './markup-walk.ts';
+import { body_end, head_end, read_body, read_head } from './markup-walk.ts';
 import { stream_page_deferred, type Deferred } from './server/page-stream.ts';
 import { escape_amp_quot, escape_script_text } from './escape.ts';
 import {
@@ -222,10 +222,9 @@ type RequestBag = {
 	transform_head?: string;
 	transform_body?: string;
 	templates?: number;
+	chunk?: { html: string; end: number };
 	facts: RequestFacts;
 };
-const chunk_body_end = (html: string, bag: RequestBag | undefined): number =>
-	body_end(html, bag?.templates);
 const bags = shared<WeakMap<Request, RequestBag>>({
 	name: 'ogygia.request-bags',
 	version: 1,
@@ -725,13 +724,15 @@ class OgygiaHandle {
 			}
 			const response = await resolve(event, {
 				transformPageChunk: async ({ html, done }) => {
+					const read = read_body(html, bag.templates ?? 0);
+					bag.chunk = { html, end: read.end };
 					const out = await this.inject_client_seeds(
-						pass ? await this.#pass_document(pass, html, done, event, bag) : html,
+						pass ? await this.#pass_document(pass, html, read.end, done, event, bag) : html,
 						kit_state ?? undefined,
 						event,
 						bag
 					);
-					if (!done) bag.templates = templates_open(html, bag.templates ?? 0);
+					bag.templates = read.open;
 					return out;
 				}
 			});
@@ -821,12 +822,12 @@ class OgygiaHandle {
 	async #pass_document(
 		pass: HtmlPass,
 		html: string,
+		end: number,
 		done: boolean,
 		event: RequestEvent,
 		bag: RequestBag
 	): Promise<string> {
 		const head = head_end(html) !== -1;
-		const end = chunk_body_end(html, bag);
 		const out = await pass.document(html, {
 			csr: csr_page_of(html, end, event, bag),
 			// (the router morphs a fetched page into the live one: it is rendered as an answer)
@@ -855,7 +856,10 @@ class OgygiaHandle {
 		// `</head>` from the front, `</body>` from the back. The chunk is assembled ONCE at the end.
 		const t_start = clock.mono();
 		const read = read_head(html);
-		const spans = { head_end: read.end, body_end: chunk_body_end(html, bag) };
+		const spans = {
+			head_end: read.end,
+			body_end: bag?.chunk?.html === html ? bag.chunk.end : body_end(html, bag?.templates)
+		};
 		const head = read.end === -1 ? null : html.slice(0, read.end);
 		const head_tags = head === null ? null : new HeadTags(head, read);
 		// THE EARLY START (early-holes.ts): the requests of this page's `load` holes start during the
