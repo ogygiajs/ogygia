@@ -3,6 +3,7 @@ import type { RequestEvent } from '@sveltejs/kit';
 import { rewrite } from '../../src/index.ts';
 import { RESTORE_CALL_FULL, rewrite_pass, step_of } from '../../src/pass.ts';
 import { restore } from '../../src/restore.ts';
+import { body_end } from '../../../core/src/markup-walk.ts';
 
 const SHORT_CALL_RE = /__og_restore\(document,1,\d+\)<\/script>$/;
 import { fake_scoped } from '../fixtures/fake-scoped-render.ts';
@@ -451,3 +452,92 @@ test.each(own_root_rows)(
 		frame.remove();
 	}
 );
+
+/** a document rewritten chunk by chunk (`|` cuts it) as ogygia runs it, the head and body slots
+ *  filled where the server puts them, loaded in a frame */
+async function served_page(src: string, csr: boolean, paged: boolean) {
+	const failed: string[] = [];
+	const defs: (ElementRewrite | { page: (html: string) => string })[] = [scoped];
+	if (paged) defs.push({ page: (html) => html });
+	const pass = rewrite_pass(
+		defs.map((d) => step_of(d as ElementRewrite)),
+		{ request: new Request('http://x/p'), url: new URL('http://x/p') } as unknown as RequestEvent,
+		{ dev: false, failed: (f) => failed.push(`${f.name}: ${f.error}`) }
+	);
+	const parts = src.split('|');
+	let out = '';
+	let head = '';
+	let body = '';
+	let saw_head = false;
+	let saw_body = false;
+	for (let i = 0; i < parts.length; i++) {
+		saw_head ||= parts[i].includes('</head>');
+		saw_body ||= body_end(parts[i]) !== -1;
+		const r = await pass.document(parts[i], {
+			csr,
+			answer: false,
+			head: saw_head,
+			body: saw_body,
+			done: i === parts.length - 1
+		});
+		if (r.head) head = r.head;
+		if (r.body) body = r.body;
+		out += r.html;
+	}
+	const h = out.indexOf('</head>');
+	if (h !== -1) out = out.slice(0, h) + head + out.slice(h);
+	const b = body_end(out);
+	if (b !== -1) out = out.slice(0, b) + body + out.slice(b);
+	const frame = document.createElement('iframe');
+	const loaded = new Promise((done) => frame.addEventListener('load', done, { once: true }));
+	frame.srcdoc = out;
+	document.body.append(frame);
+	await loaded;
+	return { doc: frame.contentDocument!, failed, frame };
+}
+
+const late_pages: [string, string][] = [
+	[
+		'a host after </body> inside a region still open',
+		`<!doctype html><html><head></head><body>${island('<demo-card>a</demo-card></body><demo-card>r</demo-card>')}</html>`
+	],
+	[
+		'a page with </html> and no </body>',
+		'<!doctype html><html><head></head><body><div><demo-card>k</demo-card></div></html><demo-card>t</demo-card>'
+	],
+	[
+		'a page with no </body> at all',
+		'<!doctype html><html><head></head><body><div><demo-card>k</demo-card></div><template shadowrootmode="open"><demo-card>b</demo-card></template>'
+	]
+];
+
+test.each(late_pages)(
+	'every host of %s is restored or never planned: none keeps a mark, chunk by chunk and read whole, Kit-hydrated or not (#2548)',
+	async (_, src) => {
+		for (const csr of [true, false])
+			for (const paged of [false, true]) {
+				const { doc, frame } = await served_page(src, csr, paged);
+				expect(marks_left(doc), `csr=${csr} paged=${paged}`).toEqual([]);
+				frame.remove();
+			}
+	}
+);
+
+test('a host whose render would empty the declarative shadow root of a host inside it is said with that reason, and the inner host keeps its root, in a page and as a region answer (#2548)', async () => {
+	const inner =
+		'<demo-card>x<demo-card><template shadowrootmode="open"><i>AUTH</i></template>y</demo-card></demo-card>';
+	const why = /a <demo-card> inside it has a declarative shadow root of its own/;
+	for (const paged of [false, true]) {
+		const { doc, failed, frame } = await served_page(
+			`<!doctype html><html><head></head><body><div>${inner}</div></body></html>`,
+			false,
+			paged
+		);
+		expect(failed, `paged=${paged}`).toEqual([expect.stringMatching(why)]);
+		const deep = doc.querySelector('demo-card demo-card')!;
+		expect(deep.shadowRoot!.innerHTML, `paged=${paged}`).toBe('<i>AUTH</i>');
+		frame.remove();
+	}
+	const answer = await rewrite(scoped).check(inner);
+	expect(answer.failed).toEqual([{ name: 'demo-card', error: expect.stringMatching(why) }]);
+});
