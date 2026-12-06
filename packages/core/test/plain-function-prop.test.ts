@@ -17,6 +17,7 @@ import { ogygiaServerTransport } from '../src/server/transport.ts';
 import { REF_WIRE_KEY } from '../src/ref.ts';
 import { store_methods } from '../src/store-transport.ts';
 import { key_name } from '../src/contract/context-key.ts';
+import { json_node, measure, MeasureMemo } from '../src/seed-refs.ts';
 
 // the mark ogygia's server build gives every compiled snippet and createRawSnippet
 const SNIPPET = Symbol.for('ogygia.snippet');
@@ -827,5 +828,61 @@ describe('a built-in a runtime writes in JavaScript crosses as before, and an od
 		const out = prepare_region_props({ v: { m: new Map([['k', o]]), o } }, 'X');
 		const held = (out.v as { o: { s: { __ogRegion?: { h: string } } } }).o.s;
 		expect(held.__ogRegion?.h).toBe('<h2>hi</h2>');
+	});
+});
+
+describe('a built-in from another realm crosses as one from this realm (#2543)', () => {
+	it.each([
+		['a Date', () => vm.runInNewContext('new Date(0)') as object],
+		['a Map', () => vm.runInNewContext('new Map([["a", 1]])') as object],
+		['a Set', () => vm.runInNewContext('new Set([1])') as object],
+		['a RegExp', () => vm.runInNewContext('/x/g') as object],
+		['a boxed Number', () => vm.runInNewContext('Object(1)') as object],
+		['an ArrayBuffer', () => vm.runInNewContext('new ArrayBuffer(2)') as object],
+		['a typed array', () => vm.runInNewContext('new Uint8Array(2)') as object],
+		['an array holding a Date', () => vm.runInNewContext('[new Date(0)]') as object],
+		[
+			'a Date beside a Map',
+			() => ({ d: vm.runInNewContext('new Date(0)') as object, m: new Map() })
+		]
+	])('%s from another realm is not refused', (_, make) => {
+		expect(() => wire_of(make())).not.toThrow();
+	});
+});
+
+describe('the props walk keeps its own answers apart (#2543)', () => {
+	it('a function under a hidden key is refused as a function, not reported as a prop that could not be read', () => {
+		const item = Object.defineProperty({ id: 1 }, 'h', { value: () => 1 });
+		expect(() => prepare_region_props({ item }, 'X')).toThrow(/function_prop_cannot_cross/);
+		expect(() => prepare_region_props({ item }, 'X')).not.toThrow(
+			/prop_not_serializable|reading it threw/
+		);
+	});
+
+	it('a node a measure left part-way, when a getter under it threw, is never read as JSON-exact', () => {
+		const memo = new MeasureMemo();
+		const node = {
+			a: 1,
+			bad: {
+				get x() {
+					throw new Error('boom');
+				}
+			}
+		};
+		expect(() => measure(node, memo)).toThrow(/boom/);
+		expect(json_node(memo, node)).toBe(false);
+	});
+
+	it('an array whose prototype was set to Object.prototype stays on the JSON lane', () => {
+		const odd = Object.setPrototypeOf([1], Object.prototype) as unknown[];
+		const wire = new PropsWire(prepare_region_props({ v: odd }, 'Probe'), 'Probe').wire(null);
+		expect(wire).toEqual({ text: '{"v":[1]}', json: true });
+	});
+
+	it('a function on an array made a prototype is refused, naming the prop', () => {
+		const odd = Object.setPrototypeOf([1], Object.assign([], { m: () => 1 })) as unknown[];
+		expect(() => prepare_region_props({ list: odd }, 'X')).toThrow(
+			/island X: (?:prop `list` is a function|a function inside prop `list`)[\s\S]*function_prop_cannot_cross/
+		);
 	});
 });
