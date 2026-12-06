@@ -105,6 +105,9 @@ const HTML_POINT = 3;
 const TEXT_POINT = 4;
 const BREAKS_OUT =
 	/^(?:b|big|blockquote|body|br|center|code|dd|div|dl|dt|em|embed|h[1-6]|head|hr|i|img|li|listing|menu|meta|nobr|ol|p|pre|ruby|s|small|span|strong|strike|sub|sup|table|tt|u|ul|var)$/;
+const SCOPE_EDGE = /^(?:applet|caption|html|table|td|th|marquee|object|template)$/;
+const SPECIAL =
+	/^(?:address|applet|area|article|aside|base|basefont|bgsound|blockquote|body|br|button|caption|center|col|colgroup|dd|details|dir|div|dl|dt|embed|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hgroup|hr|html|iframe|img|input|keygen|li|link|listing|main|marquee|menu|meta|nav|noembed|noframes|noscript|object|ol|p|param|plaintext|pre|script|search|section|select|source|style|summary|table|tbody|td|template|textarea|tfoot|th|thead|title|tr|track|ul|wbr|xmp)$/;
 const NO_CHILDREN =
 	/^(?:area|base|basefont|bgsound|br|col|embed|frame|hr|image|img|input|keygen|link|meta|param|source|track|wbr|html|head|body)$/;
 const ATTR =
@@ -130,7 +133,8 @@ class OpenNames {
 	readonly #any = new Map<string, number[]>();
 	readonly #html = new Map<string, number[]>();
 	readonly #htmls: number[] = [];
-	readonly #points: number[] = [];
+	readonly #edges: number[] = [];
+	readonly #specials: number[] = [];
 
 	push(name: string, kind: number): void {
 		const at = this.names.length;
@@ -140,7 +144,13 @@ class OpenNames {
 		if (kind === HTML_NS) {
 			at_of(this.#html, name).push(at);
 			this.#htmls.push(at);
-		} else if (kind === HTML_POINT || kind === TEXT_POINT) this.#points.push(at);
+		}
+		const edge =
+			kind === HTML_NS
+				? SCOPE_EDGE.test(name)
+				: kind === HTML_POINT || kind === TEXT_POINT || name === 'annotation-xml';
+		if (edge) this.#edges.push(at);
+		if (edge || (kind === HTML_NS && SPECIAL.test(name))) this.#specials.push(at);
 	}
 
 	pop(): void {
@@ -151,7 +161,10 @@ class OpenNames {
 		if (kind === HTML_NS) {
 			this.#html.get(name)!.pop();
 			this.#htmls.pop();
-		} else if (kind === HTML_POINT || kind === TEXT_POINT) this.#points.pop();
+		}
+		const at = this.names.length;
+		if (this.#edges.at(-1) === at) this.#edges.pop();
+		if (this.#specials.at(-1) === at) this.#specials.pop();
 	}
 
 	cut(k: number): void {
@@ -166,8 +179,12 @@ class OpenNames {
 		return this.#htmls.at(-1) ?? -1;
 	}
 
-	get last_point(): number {
-		return this.#points.at(-1) ?? -1;
+	get last_edge(): number {
+		return this.#edges.at(-1) ?? -1;
+	}
+
+	get last_special(): number {
+		return this.#specials.at(-1) ?? -1;
 	}
 }
 
@@ -252,8 +269,9 @@ function open_end(o: OpenNames, name: string): void {
 		}
 	}
 	const at = o.last(name, true);
-	const stop =
-		name === 'template' ? o.last_point : Math.max(o.last_point, o.last('template', true));
+	// @why the end tag of a special element closes it only when no scope edge stands between, any other end tag only when no special element does, and `</template>` closes its template whatever is open (test: packages/core/test/browser/noscript-parse.test.ts › an end tag that a scope edge or a special element keeps from closing leaves the svg open, so a <noscript> after it is the svg’s, as a full load reads it, in a page and a region)
+	let stop = -1;
+	if (name !== 'template') stop = SPECIAL.test(name) ? o.last_edge : o.last_special;
 	if (at !== -1 && at > stop) o.cut(at);
 }
 
