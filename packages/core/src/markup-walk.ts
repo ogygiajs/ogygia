@@ -810,9 +810,14 @@ export function templates_open(html: string, depth: number): number {
  *  were open where it starts, and `open` goes on to the next chunk of the response. Read as the
  *  browser reads the markup (a `<template` in script text, a comment, an attribute or svg opens
  *  nothing, and a stray `</template>` closes nothing) whenever a quick count says a template may be
- *  open; a chunk that spells no `<template` costs one quick check. */
-export function read_body(html: string, depth: number): { end: number; open: number } {
-	return read_from(html, depth, last_body_end(html), true);
+ *  open; a chunk that spells no `<template` costs one quick check. With `carry` false (a response's
+ *  last chunk, whose `open` nobody reads) a template after the body end is not walked. */
+export function read_body(
+	html: string,
+	depth: number,
+	carry: boolean = true
+): { end: number; open: number } {
+	return read_from(html, depth, last_body_end(html), carry);
 }
 
 function read_from(

@@ -4,7 +4,7 @@
 // packages/rewrite/bench.)
 import { bench } from '@bench/heisenbench/bench';
 import { assemble, locate } from '../src/server/document-assembly.ts';
-import { body_end, templates_open } from '../src/markup-walk.ts';
+import { body_end, read_body, templates_open } from '../src/markup-walk.ts';
 import {
 	dedupe_head_links,
 	HeadTags,
@@ -114,6 +114,15 @@ bench(
 	{
 		setup: () => ({ html: `${document(300)}<template></body>` }),
 		scale: (_ctx, k) => ({ html: `${document(300 * k)}<template></body>` })
+	}
+);
+
+bench(
+	'read body: the last chunk of a response, with a template after its body end that no next chunk needs walked',
+	({ html }) => read_body(html, 0, false).end,
+	{
+		setup: () => ({ html: `${document(300)}<template>` }),
+		scale: (_ctx, k) => ({ html: `${document(300 * k)}<template>` })
 	}
 );
 

@@ -724,7 +724,7 @@ class OgygiaHandle {
 			}
 			const response = await resolve(event, {
 				transformPageChunk: async ({ html, done }) => {
-					const read = read_body(html, bag.templates ?? 0);
+					const read = read_body(html, bag.templates ?? 0, !done);
 					bag.chunk = { html, end: read.end };
 					const out = await this.inject_client_seeds(
 						pass ? await this.#pass_document(pass, html, read.end, done, event, bag) : html,
