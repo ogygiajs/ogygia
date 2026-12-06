@@ -512,3 +512,16 @@ test.each([
 		expect(all_shapes(region(body))).toEqual(all_shapes(alone.body));
 	}
 );
+
+test.each([
+	['an mglyph after a closed <b> in each mi', '<mi><b></b><mglyph><noscript>'],
+	['an mglyph after an empty mglyph in each mi', '<mi><mglyph/><mglyph><noscript>']
+])(
+	'math the scan misreads at every level, 1000 deep, takes a bounded number of parses, not one per level: %s',
+	async (_, level) => {
+		const page = `<!doctype html><html><head></head><body><math>${level.repeat(1000)}x</body></html>`;
+		expect(parses(page)).toBeLessThanOrEqual(16);
+		const real = await full_load(page);
+		expect(dump(parse(page).documentElement)).toBe(dump(real.documentElement));
+	}
+);
