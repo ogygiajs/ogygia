@@ -3,7 +3,7 @@ import type { RequestEvent } from '@sveltejs/kit';
 import { rewrite } from '../../src/index.ts';
 import { RESTORE_CALL_FULL, rewrite_pass, step_of } from '../../src/pass.ts';
 import { restore } from '../../src/restore.ts';
-import { body_end } from '../../../core/src/markup-walk.ts';
+import { body_end, templates_open } from '../../../core/src/markup-walk.ts';
 
 const SHORT_CALL_RE = /__og_restore\(document,1,\d+\)<\/script>$/;
 import { fake_scoped } from '../fixtures/fake-scoped-render.ts';
@@ -484,7 +484,7 @@ async function served_page(src: string, csr: boolean, paged: boolean) {
 		const b = body_end(html, depth);
 		if (b !== -1 && r.body) html = html.slice(0, b) + r.body + html.slice(b);
 		out += html;
-		depth = templates_after(parts[i], depth);
+		depth = templates_open(parts[i], depth);
 	}
 	const frame = document.createElement('iframe');
 	const loaded = new Promise((done) => frame.addEventListener('load', done, { once: true }));
@@ -492,14 +492,6 @@ async function served_page(src: string, csr: boolean, paged: boolean) {
 	document.body.append(frame);
 	await loaded;
 	return { doc: frame.contentDocument!, failed, frame };
-}
-
-const TEMPLATE_TAG_RE = /<\/?template[\t\n\f\r />]/gi;
-function templates_after(html: string, depth: number): number {
-	let open = depth;
-	for (const m of html.matchAll(TEMPLATE_TAG_RE))
-		open = html.charCodeAt(m.index + 1) === 47 ? Math.max(0, open - 1) : open + 1;
-	return open;
 }
 
 const IN_REGION = `<!doctype html><html><head></head><body>${island('<demo-card>a</demo-card></body><demo-card>r</demo-card>')}</html>`;
