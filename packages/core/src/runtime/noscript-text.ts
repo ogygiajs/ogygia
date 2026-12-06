@@ -154,7 +154,7 @@ export type NoscriptMarking = {
 	/** where the page is left as text: the tags before it are written as usual, and all after it with every `&` and `<` escaped, so it can build nothing in any namespace */
 	cut?: number;
 	/** each emptied `<noscript>` holds a comment naming its mark, so a parse that reads the tag as no tag at all leaves that name in its text, comments or attributes */
-	probe?: boolean;
+	trace?: boolean;
 };
 
 /**
@@ -199,7 +199,7 @@ export function noscript_marked(
 				html.slice(from, start),
 				`<${name} ${mark}="${k}"`,
 				html.slice(tags[t + 1], end),
-				how.probe === true ? `<!--${mark}="${k}"--></${name}>` : `</${name}>`
+				how.trace === true ? `<!--${mark}="${k}"--></${name}>` : `</${name}>`
 			);
 		}
 		from = tags[t + 4];
@@ -398,7 +398,7 @@ export function write_noscript_text(
 					// @why a tag the scan read as a tag can sit where the parse reads no tag (in CDATA, a comment, an attribute, raw text), and emptying it then lets the bytes after it build; a <frameset> that drops the body drops its tags with it, and those leave no trace (test: packages/core/test/browser/noscript-parse.test.ts › a page whose <frameset> takes the body, a <noscript> with it, parses as a full load does)
 					(shadows ? write_inert : write)(
 						el,
-						noscript_marked(html, tags, mark, { heads, probe: true })
+						noscript_marked(html, tags, mark, { heads, trace: true })
 					);
 					const misread = new Set<number>();
 					marks_left_as_text(root as Node, mark, unbuilt, misread);
