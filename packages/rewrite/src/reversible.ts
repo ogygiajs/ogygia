@@ -437,9 +437,8 @@ export function template_kind(
 	rooted: boolean
 ): number {
 	if (name !== 'template' || space !== false) return TEMPLATE_NONE;
-	if (rooted) return TEMPLATE_PLAIN;
-	if (host !== undefined && !SHADOW_HOSTS.has(host) && !valid_custom_name(host))
-		return TEMPLATE_PLAIN;
+	if (rooted || host === undefined) return TEMPLATE_PLAIN;
+	if (!SHADOW_HOSTS.has(host) && !valid_custom_name(host)) return TEMPLATE_PLAIN;
 	let mode = '';
 	visit_attrs(html, name_end, (ns, ne, vs, ve) => {
 		if (ne - ns !== 14 || ascii_lower(html.slice(ns, ne)) !== 'shadowrootmode') return false;
