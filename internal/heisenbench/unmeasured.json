@@ -12643,6 +12643,14 @@
 		{
 			"id": "packages/core/src/region-snippet.ts > prepare > map_functions:1~17a816",
 			"reason": "per function in an island's props: picks its portable form and calls cross_fn, constant work of its own"
+		},
+		{
+			"id": "packages/datashake/src/analysis.ts > declared_names > flatMap:0~d317e0",
+			"reason": "one name list per declarator of a top-level variable declaration in a helper's module, a handful per declaration; proven in packages/datashake/test/page-keys-summaries.test.ts"
+		},
+		{
+			"id": "packages/datashake/src/analysis.ts > type_only > every:0~9da3c4",
+			"reason": "one check per statement of a namespace body in a helper's module, run only for a namespace; proven in packages/datashake/test/page-keys-summaries.test.ts"
 		}
 	]
 }
