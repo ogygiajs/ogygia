@@ -239,23 +239,6 @@ test('a region sheet an answer puts back after a navigation stands before the pa
 	}
 });
 
-test('an answer that lands after the next page listed a sheet of the same kind and key uses that one, never a second', async () => {
-	const gate = await in_flight(
-		'/__ogygia__?id=abcabc2579d6&props=W3t9XQ&exp=9999999999&sig=stub',
-		page_with(
-			'<style data-og-head="page.lift-2577">.lift-2577 { color: rgb(255, 0, 0); }</style>',
-			true
-		)
-	);
-	await new SpaRouter().navigate(new URL('/nav-lifted-same-key', location.href));
-	gate.resolve();
-	await expect
-		.poll(() => document.querySelector('[data-kept]'), { timeout: 10_000 })
-		.not.toBeNull();
-	expect(kept_sheets().page).toBe(1);
-	expect(kept_colors().page).toBe('rgb(255, 0, 0)');
-});
-
 test('a region that left the page before its answer landed puts none of its sheets back', async () => {
 	const gate = await in_flight(
 		'/__ogygia__?id=abcabc2579d1&props=W3t9XQ&exp=9999999999&sig=stub',
@@ -270,4 +253,68 @@ test('a region that left the page before its answer landed puts none of its shee
 	await new Promise((r) => setTimeout(r, 300));
 	expect(kept_sheets()).toEqual({ page: 0, css: 0 });
 	expect(getComputedStyle(gone!).color).not.toBe('rgb(255, 0, 0)');
+});
+
+const EP = (id: string) => `/__ogygia__?id=abcabc2579${id}&props=W3t9XQ&exp=9999999999&sig=stub`;
+
+test('a kept answer put back after a region on the next page lifted the same page sheet uses that sheet, never a second', async () => {
+	const gate = Promise.withResolvers<void>();
+	const fetched = Promise.withResolvers<void>();
+	const K = '<style data-og-head="page.sk-r3">.sk-r3{color:rgb(3, 0, 0)}</style>';
+	window.fetch = async (input) => {
+		const u = String(input);
+		if (u.includes('2579d8')) {
+			fetched.resolve();
+			return html_response(`${K}<p data-sk="kept">k</p>`, u);
+		}
+		if (u.includes('2579d9')) return html_response(`${K}<p data-sk="new">n</p>`, u);
+		const path = new URL(u, location.origin).pathname;
+		return html_response(
+			`<!doctype html><html><head><meta name="ogygia-router" content="plain"><title>${path}</title></head><body><div data-ogygia-keep="ksk"></div><ogygia-region render="defer" when="load" endpoint="${EP('d9')}"><p>…</p></ogygia-region><p data-page class="sk-r3">p</p></body></html>`,
+			u
+		);
+	};
+	const held: ClientRealm[] = [
+		{
+			name: 'rewrite',
+			client: {
+				hooks: {
+					answerParsed({ fragment }) {
+						const kept = (fragment as unknown as Element).querySelector('[data-sk="kept"]');
+						return (kept ? gate.promise : Promise.resolve()).then(() => {
+							restore(fragment as unknown as Element);
+						});
+					}
+				}
+			}
+		}
+	];
+	document.body.innerHTML = `<div data-ogygia-keep="ksk"><ogygia-region render="defer" when="load" endpoint="${EP('d8')}"><p>…</p></ogygia-region></div>`;
+	subscribe_realms(held);
+	bootDev(held);
+	await fetched.promise;
+	await new Promise((r) => setTimeout(r, 50));
+	await new SpaRouter().navigate(new URL('/r3-samekey', location.href));
+	await expect
+		.poll(() => document.querySelector('[data-sk="new"]'), { timeout: 10_000 })
+		.not.toBeNull();
+	gate.resolve();
+	await expect
+		.poll(() => document.querySelector('[data-sk="kept"]'), { timeout: 10_000 })
+		.not.toBeNull();
+	await new Promise((r) => setTimeout(r, 100));
+	expect(document.head.querySelectorAll('[data-og-head="page.sk-r3"]')).toHaveLength(1);
+});
+
+test('one answer with two page sheets of the same tag keeps both: the lift matches by key, not by kind', async () => {
+	window.fetch = async (input) =>
+		html_response(
+			'<style data-og-head="page.k1-r3">.k1-r3{color:rgb(4, 0, 0)}</style><style data-og-head="page.k2-r3">.k2-r3{color:rgb(5, 0, 0)}</style><p data-tk class="k2-r3">t</p>',
+			String(input)
+		);
+	document.body.innerHTML = `<ogygia-region render="defer" when="load" endpoint="${EP('da')}"><p>…</p></ogygia-region>`;
+	subscribe_realms(realms);
+	bootDev(realms);
+	await expect.poll(() => document.querySelector('[data-tk]'), { timeout: 10_000 }).not.toBeNull();
+	expect(getComputedStyle(document.querySelector('[data-tk]')!).color).toBe('rgb(5, 0, 0)');
 });
