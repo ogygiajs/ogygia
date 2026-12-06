@@ -648,6 +648,12 @@ describe('a function held deeper where the props walk did not look is refused, n
 		}
 	}
 	Object.defineProperty(Owning.prototype, 'BYTES_PER_ELEMENT', { value: 1 });
+	class Named extends Uint8Array {
+		f() {
+			return this[0];
+		}
+	}
+	Object.defineProperty(Named.prototype, 'constructor', { value: Uint8Array });
 	const big_index = () => {
 		const a = Object.assign([1], { cb }) as unknown as Record<string, unknown>;
 		a['4294967295'] = 1;
@@ -671,7 +677,11 @@ describe('a function held deeper where the props walk did not look is refused, n
 			'a method on a typed-array subclass that owns a BYTES_PER_ELEMENT getter',
 			() => new Posing(1)
 		],
-		['a method on a typed-array subclass that owns a BYTES_PER_ELEMENT value', () => new Owning(1)]
+		['a method on a typed-array subclass that owns a BYTES_PER_ELEMENT value', () => new Owning(1)],
+		[
+			'a method on a typed-array subclass whose constructor is set to a built-in',
+			() => new Named(1)
+		]
 	])('%s is refused, naming the prop', (_, make) => {
 		expect(() => prepare_region_props({ list: make() }, 'X')).toThrow(
 			/island X: (?:prop `list` is a function|a function inside prop `list`)[\s\S]*function_prop_cannot_cross/
