@@ -329,19 +329,15 @@ type Leaves = Run;
 
 const hand_back = (release: () => void): void => release();
 
+const LOAD_FAILED = import.meta.env.DEV ? 'island_load_failed_stale_deps' : 'island_load_failed';
+
 function say_island_failed(entry: string | null, err: unknown): void {
-	if (kit_boot_failed(err)) {
-	} else if (is_failed_import(err)) {
-		if (import.meta.env.DEV) {
-			console.error(new OgygiaError('island_load_failed_stale_deps', { entry }), err);
-			// oxlint-disable-next-line ogygia/no-silent-failures -- dev only, never rejects (its failure leaves the error above)
-			if (entry) void recover_from_stale_deps(island_module_url(entry));
-		} else {
-			console.error(new OgygiaError('island_load_failed', { entry }), err);
-		}
-	} else {
-		console.error(new OgygiaError('island_hydrate_failed', { entry }), err);
-	}
+	if (kit_boot_failed(err)) return;
+	const load = is_failed_import(err);
+	const said = line(load ? LOAD_FAILED : 'island_hydrate_failed', { entry });
+	console.error('%s', `${said}\n${String(err)}`, err);
+	// oxlint-disable-next-line ogygia/no-silent-failures -- dev only, never rejects (its failure leaves the error above)
+	if (load && import.meta.env.DEV && entry) void recover_from_stale_deps(island_module_url(entry));
 }
 function say_program_missing(entry: string, program: 'hole' | 'live'): void {
 	console.error(new OgygiaError('region_program_missing', { entry, program }));

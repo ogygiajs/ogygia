@@ -39,6 +39,7 @@ import {
 	type BarrelLeftReason,
 	type ChunkBarrel
 } from '@ogygia/core/contract';
+import { server_marks_plugin } from './server-marks.ts';
 import { island_sourcemaps_plugin } from './sourcemaps.ts';
 import { lazy_files } from './lazy-files.ts';
 import { graph_compiled, WAIT_LIMITS } from './graph-compiled.ts';
@@ -1346,6 +1347,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 			}
 		},
 		stage_host('post'),
+		server_marks_plugin(() => markup.flatMap((m) => m.extensions)),
 		island_sourcemaps_plugin({
 			program: () => compiler_of(session, 'sourcemaps').program,
 			is_island_path

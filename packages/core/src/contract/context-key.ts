@@ -1,6 +1,10 @@
 const TAG = '\0';
 const SHARED = `${TAG}s`;
 const ESCAPED = `${TAG}k`;
+/** The name a page's context root keeps its left-behind keys under: each key's name and the method
+ *  that kept it from crossing. No key crosses under it (a string key starting with the tag is
+ *  escaped). */
+export const REFUSED_NAME: string = `${TAG}r`;
 
 /** The name a context key crosses into regions under (a string as itself, a `Symbol.for` key
  *  tagged), or null when no browser can rebuild it (a one-off `Symbol()`). */

@@ -230,10 +230,19 @@ function route_paths(app: string): string[] {
 	walk(join(app, 'src', 'routes'), '');
 	return out.sort();
 }
+/** Pages of the test app whose island fails on purpose, for an e2e that checks how the failure is
+ *  said: walking them, islands-wake would have to excuse a failure. Never add one to hide a real
+ *  failure. */
+const NOT_WALKED: ReadonlyArray<{ path: string; why: string }> = [
+	{
+		path: '/ctx-store-method/read',
+		why: 'its island reads a context store left behind on the server, so it throws store_method_cannot_cross as it hydrates (apps/palaestra/e2e/ctx-store-method.spec.ts)'
+	}
+];
 /** The paths the visitor goes to: the app's route tree, and `--paths /a,/b` (a programmatic
  *  router's, a mounted peer's pages, which no route file names). */
-const PATHS = [
-	...route_paths(APP),
+export const PATHS: readonly string[] = [
+	...route_paths(APP).filter((p) => !NOT_WALKED.some((n) => n.path === p)),
 	...(arg('--paths') ?? '').split(',').filter((p) => p.startsWith('/')),
 	...(GEN_PEER?.pages ?? []).map((p) => MOUNT + p.path)
 ];

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { writable } from 'svelte/store';
 import { with_request_store } from '@sveltejs/kit/internal/server';
 
 const { handle } = await import('../src/hooks.ts');
@@ -46,6 +47,62 @@ async function page(render: () => void, state: object = {}): Promise<string> {
 	);
 	return html;
 }
+
+/** `page`, streamed: the transform gets the document in two chunks, as Kit sends a page whose load
+ *  returned a promise. */
+async function streamed_page(render: () => void): Promise<string> {
+	const event = event_for(new URL('https://app.test/p'));
+	let html = '';
+	await with_request_store({ event, state: {} } as never, () =>
+		handle()({
+			event: event as never,
+			resolve: async (ev, opts) => {
+				with_request_store({ event: { ...ev }, state: {} } as never, render);
+				const first = '<!doctype html><html><head><title>t</title></head><body><p>first</p>';
+				html = (await opts!.transformPageChunk!({ html: first, done: false })) ?? '';
+				html +=
+					(await opts!.transformPageChunk!({ html: '<p>last</p></body></html>', done: true })) ??
+					'';
+				return new Response(html, { headers: { 'content-type': 'text/html' } });
+			}
+		})
+	);
+	return html;
+}
+
+describe("a layout's setContext holding a store with a method of its own that no island reads (#2385, decision 144)", () => {
+	const with_reset = () => Object.assign(writable(0), { reset() {} });
+	const render = () => {
+		record_page({ data: {} }, false);
+		record_ctx('theme', 'dark');
+		record_ctx('cart', with_reset());
+	};
+
+	it('the page renders whole, its other keys cross, and the server warns naming the key', async () => {
+		const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		try {
+			const html = await page(render);
+			expect(html).toMatch(/<\/html>$/);
+			expect(html).toContain('data-ogygia-provide-page');
+			expect(html).toContain('dark');
+			expect(said.mock.calls.flat().join('\n')).toMatch(/context key `cart`[\s\S]*`reset`/);
+		} finally {
+			said.mockRestore();
+		}
+	});
+
+	it('a streamed page renders whole', async () => {
+		const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		try {
+			const html = await streamed_page(render);
+			expect(html).toContain('<p>first</p>');
+			expect(html).toMatch(/<p>last<\/p>[\s\S]*<\/html>$/);
+			expect(html).toContain('dark');
+		} finally {
+			said.mockRestore();
+		}
+	});
+});
 
 describe("a Kit page's request bag", () => {
 	it('a context a layout sets during the render reaches the page as one provide-page script', async () => {
