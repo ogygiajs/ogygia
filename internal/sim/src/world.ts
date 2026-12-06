@@ -22,7 +22,7 @@ import {
 	written_pages
 } from './happy.ts';
 import { Cdn } from './cdn.ts';
-import { KeptReads, reads_of_request } from './cookie-reads.ts';
+import { Provenance } from './cookie-reads.ts';
 import { Loop } from './loop.ts';
 import { use_v8_modules } from './modules.ts';
 import { ANSWERED_BY, ELSEWHERE, Network, answering_now, type FaultClass } from './network.ts';
@@ -211,9 +211,7 @@ export class World {
 			rates: o.rates,
 			downable: (url) => (o.peers ?? []).some((p) => p.replica && p.origin === url.origin)
 		});
-		this.cdn = new Cdn(this.loop, (request, response) =>
-			this.#kept_reads.of(response, reads_of_request(request))
-		);
+		this.cdn = new Cdn(this.loop, (request, response) => this.#made.note(request, response));
 		// (whether the engine has idle callbacks: some seeds' engine is Safari's, which has none)
 		this.idle = o.idle ?? !this.rng.fork('idle engine').chance(0.3);
 		this.browsers = new Browsers({
@@ -608,7 +606,13 @@ export class World {
 		const cdn =
 			this.#pinned === null
 				? this.cdn
-				: { fetch: (r: Request, origin: (r: Request) => Promise<Response>) => origin(r) };
+				: {
+						fetch: async (r: Request, origin: (r: Request) => Promise<Response>) => {
+							const answer = await origin(r);
+							if (r.method === 'GET' && answer.status === 200) void this.#made.note(r, answer);
+							return answer;
+						}
+					};
 		const key = answer_key(url);
 		// (a document's page is the build its answer names, the server's or a cached copy's: a CDN
 		// hit is the build's that rendered the copy, test/cdn-build.node.test.ts)
@@ -676,8 +680,8 @@ export class World {
 			.then(answered);
 	}
 
-	/** The cookies each page store's copy was made from. */
-	readonly #kept_reads = new KeptReads();
+	/** Who each of the servers' answers was made for, and from which cookies. */
+	readonly #made = new Provenance();
 
 	/** The build each page store's copy is of, by its etag (the render's identity). */
 	readonly #stored_by = new Map<string, string>();

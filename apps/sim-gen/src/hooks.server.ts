@@ -21,8 +21,8 @@ const sim_cookie_reads: Handle = ({ event, resolve }) => {
 };
 
 export const handle = sequence(
-	sim_cookie_reads,
 	postrender.handle({ store }),
+	sim_cookie_reads,
 	reshaped,
 	ogygia.handle(),
 	mounted
