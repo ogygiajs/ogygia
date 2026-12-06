@@ -199,6 +199,14 @@ function with_span(spans: readonly number[], from: number, to: number, kind: num
 	return out;
 }
 
+/** `spans` (start, end and kind each, in order, apart) with each of `fresh` (the same, in order) added; a span that meets another joins it. */
+export function merge_spans(spans: readonly number[], fresh: readonly number[]): number[] {
+	let out = spans as number[];
+	for (let f = 0; f < fresh.length; f += 3)
+		out = with_span(out, fresh[f], fresh[f + 1], fresh[f + 2]);
+	return out;
+}
+
 function find_marked(
 	root: ParentNode,
 	mark: string,
@@ -241,7 +249,8 @@ export function write_noscript_text(
 	root: ParentNode,
 	html: string,
 	write: (into: Element, markup: string) => void,
-	write_inert: (into: Element, markup: string) => void
+	write_inert: (into: Element, markup: string) => void,
+	passes: number = PASSES
 ): boolean {
 	// @why a document with no browsing context parses with scripting off, so a `<noscript>` holds elements (and one in the head ends the head early), while the page's own parser reads its content as text (test: packages/core/test/browser/noscript-parse.test.ts › a head <noscript> holding an element leaves the head as a full load does)
 	// @why whether a `<noscript>` is HTML or svg/math rests on the whole tree builder (scopes, forms, tables, lists), so the parse itself is asked about each one (test: packages/core/test/browser/noscript-parse.test.ts › the tree builder decides where each <noscript> is HTML, so the parse builds the tree a full load builds, in a page and a region)
@@ -267,6 +276,7 @@ export function write_noscript_text(
 	for (let last = -1, pass = 1; ; pass++) {
 		judge();
 		const wrong: number[] = [];
+		const fresh: number[] = [];
 		for (let t = 0; t < tags.length; t += FIELDS) {
 			const at = found[t / FIELDS];
 			const read_html = at?.namespaceURI === XHTML;
@@ -282,18 +292,14 @@ export function write_noscript_text(
 			} else {
 				read.markup.add(tags[t]);
 				read.raw.delete(tags[t]);
-				read.foreign = with_span(
-					read.foreign,
-					tags[t + 2],
-					tags[t + 3],
-					at?.namespaceURI === MATH_NS ? MATH_KIND : SVG_KIND
-				);
+				fresh.push(tags[t + 2], tags[t + 3], at?.namespaceURI === MATH_NS ? MATH_KIND : SVG_KIND);
 			}
 		}
 		if (wrong.length === 0) break;
+		read.foreign = merge_spans(read.foreign, fresh);
 		// @why a later tag can take back what an earlier one built (a <frameset> drops the body and every <noscript> in it), so an answer can flip each pass; then the text reading, a scripted load's, stays (test: packages/core/test/browser/noscript-parse.test.ts › a page whose <frameset> takes the body, a <noscript> with it, parses as a full load does)
 		const stuck = wrong[0] <= last;
-		if (stuck || pass === PASSES) {
+		if (stuck || pass === passes) {
 			settled = stuck;
 			for (const at of wrong) {
 				read.markup.delete(at);

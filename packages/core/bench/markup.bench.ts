@@ -30,7 +30,7 @@ import { attr_changes } from '../src/contract/markup-text.ts';
 import { document, head, hole_answer } from './fixtures.ts';
 import { attr, decode_text, html, trusted_html } from '../src/html.ts';
 import { is_script_url } from '../src/script-url.ts';
-import { noscript_marked, raw_tags } from '../src/runtime/noscript-text.ts';
+import { merge_spans, noscript_marked, raw_tags } from '../src/runtime/noscript-text.ts';
 
 const with_noscripts = (page: string): string =>
 	page.replaceAll(
@@ -573,5 +573,21 @@ bench(
 	{
 		setup: () => nested_foreign(OPEN_DEPTH),
 		scale: (_ctx, k) => nested_foreign(OPEN_DEPTH * k)
+	}
+);
+
+const wide_spans = (n: number) => {
+	const spans: number[] = [];
+	const fresh: number[] = [];
+	for (let k = 0; k < n; k++) (k % 2 === 0 ? spans : fresh).push(k * 10, k * 10 + 5, 1);
+	return { spans, fresh };
+};
+
+bench(
+	'wide svg: the noscript scan joins the spans of a pass, one per <noscript> the parse put in svg, side by side, to the spans it holds (linear)',
+	({ spans, fresh }) => merge_spans(spans, fresh).length,
+	{
+		setup: () => wide_spans(OPEN_DEPTH),
+		scale: (_ctx, k) => wide_spans(OPEN_DEPTH * k)
 	}
 );
