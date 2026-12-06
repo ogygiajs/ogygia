@@ -79,8 +79,8 @@ export type NoscriptMarking = {
 	heads?: ReadonlySet<number>;
 	/** the places left as written */
 	skip?: ReadonlySet<number>;
-	/** the places inside template content: given, only the other `<noscript>`s read as text are marked, and these carry their text inline, as `reads_raw` says a template reads it */
-	nested?: ReadonlySet<number>;
+	/** the places inside a closed declarative shadow root: given, only the other `<noscript>`s read as text are marked, and these carry their text inline, as `reads_raw` says a template reads it */
+	sealed?: ReadonlySet<number>;
 	reads_raw?: () => boolean;
 };
 
@@ -105,7 +105,7 @@ export function noscript_marked(
 		const start = tags[t];
 		const end = tags[t + 2];
 		const text = tags[t + 3] !== -1 && tags[t + 5] === 1;
-		if (how.nested !== undefined && !(text && !how.nested.has(k))) {
+		if (how.sealed !== undefined && !(text && !how.sealed.has(k))) {
 			if (!text || (raw ??= how.reads_raw!())) continue;
 			out.push(
 				html.slice(from, end),
@@ -139,16 +139,29 @@ function find_marked(
 	root: ParentNode,
 	mark: string,
 	found: Element[],
-	nested: Set<number>,
-	inside: boolean
+	sealed: Set<number>,
+	in_closed: boolean,
+	roots: boolean
 ): void {
 	for (const el of root.querySelectorAll(`[${mark}]`)) {
 		const k = Number(el.getAttribute(mark));
 		found[k] = el;
-		if (inside) nested.add(k);
+		if (in_closed) sealed.add(k);
 	}
+	// @why a closed declarative shadow root cannot be reached once the parse attaches it, and one attached by hand is not declarative, so a component's own attachShadow on its host would throw (test: packages/core/test/browser/noscript-parse.test.ts › a <noscript> in a closed declarative shadow root is text as written, in a page and in a region)
 	for (const tpl of root.querySelectorAll('template'))
-		if ('content' in tpl) find_marked(tpl.content as DocumentFragment, mark, found, nested, true);
+		if ('content' in tpl)
+			find_marked(
+				tpl.content as DocumentFragment,
+				mark,
+				found,
+				sealed,
+				in_closed || tpl.getAttribute('shadowrootmode')?.toLowerCase() === 'closed',
+				roots
+			);
+	if (roots)
+		for (const host of root.querySelectorAll('*'))
+			if (host.shadowRoot) find_marked(host.shadowRoot, mark, found, sealed, false, roots);
 }
 
 const READS_RAW = /* @__PURE__ */ new WeakMap<Document, boolean>();
@@ -191,12 +204,12 @@ export function write_noscript_text(
 		for (let t = 0; t < tags.length && tags[t] < (body[0] ?? html.length); t += FIELDS)
 			heads.add(tags[t]);
 	let found: Element[] = [];
-	const nested = new Set<number>();
+	const sealed = new Set<number>();
 	for (let last = -1; ;) {
 		(shadows ? write_inert : write)(el, noscript_marked(html, tags, mark, { heads }));
 		found = [];
-		nested.clear();
-		find_marked(root, mark, found, nested, false);
+		sealed.clear();
+		find_marked(root, mark, found, sealed, false, false);
 		let first = -1;
 		for (let t = 0; t < tags.length; t += FIELDS) {
 			const at = found[t / FIELDS];
@@ -222,12 +235,12 @@ export function write_noscript_text(
 			noscript_marked(html, tags, mark, {
 				heads,
 				skip,
-				nested: shadows ? nested : undefined,
+				sealed: shadows ? sealed : undefined,
 				reads_raw: () => reads_raw(el, write)
 			})
 		);
 		found = [];
-		find_marked(root, mark, found, nested, false);
+		find_marked(root, mark, found, new Set(), false, shadows);
 	}
 	for (let t = 0; t < tags.length; t += FIELDS) {
 		let at = found[t / FIELDS];
