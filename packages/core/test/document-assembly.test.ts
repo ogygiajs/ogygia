@@ -42,6 +42,18 @@ describe('locate', () => {
 		expect(locate(tail).body_end).toBe(tail.lastIndexOf('</body>'));
 	});
 
+	it('a </body> inside a <template> still open is not the end of the body: the browser ignores it there (#2548)', () => {
+		const only =
+			'<!doctype html><html><head></head><body><div><template></body></template><p>x</p></div>';
+		expect(locate(only).body_end).toBe(-1);
+		const both = `${only}</body></html>`;
+		expect(locate(both).body_end).toBe(both.lastIndexOf('</body>'));
+		const cell = '<!doctype html><html><head></head><body><table><tr><td></body>x';
+		expect(locate(cell).body_end).toBe(-1);
+		const closed = '<body><template>a</template><table><tr><td>b</td></tr></table></body>';
+		expect(locate(closed).body_end).toBe(closed.indexOf('</body>'));
+	});
+
 	it('reports -1 for a chunk without the point (streamed head / body chunks)', () => {
 		expect(locate('<html><head><title>t</title></head><body><p>')).toEqual({
 			head_end: 28,
