@@ -11,6 +11,7 @@ import { assemble, locate, rope } from '../src/server/document-assembly.ts';
 import { fc } from '@ogygia/config/sim';
 import { patch } from './_patch.ts';
 import { html_has_kit_bootstrap } from '../src/server/html-scan.ts';
+import { body_end, templates_open } from '../src/markup-walk.ts';
 
 const doc = (body: string, head = '<title>t</title>') =>
 	`<!doctype html><html><head>${head}</head><body>${body}</body></html>`;
@@ -42,20 +43,35 @@ describe('locate', () => {
 		expect(locate(tail).body_end).toBe(tail.lastIndexOf('</body>'));
 	});
 
-	it('a </body> inside a <template> still open is not the end of the body: the browser ignores it there (#2548)', () => {
+	it('a </body> inside a <template> still open is not the end of the body: the browser ignores it there; one in a table or select still ends it (#2548)', () => {
 		const only =
 			'<!doctype html><html><head></head><body><div><template></body></template><p>x</p></div>';
 		expect(locate(only).body_end).toBe(-1);
 		const both = `${only}</body></html>`;
 		expect(locate(both).body_end).toBe(both.lastIndexOf('</body>'));
 		const cell = '<!doctype html><html><head></head><body><table><tr><td></body>x';
-		expect(locate(cell).body_end).toBe(-1);
+		expect(locate(cell).body_end).toBe(cell.indexOf('</body>'));
+		const cms =
+			'<!doctype html><html><head></head><body><div><table><tr><td>cms</div><script>kit()</script></body></html>';
+		expect(locate(cms).body_end).toBe(cms.indexOf('</body>'));
 		const closed = '<body><template>a</template><table><tr><td>b</td></tr></table></body>';
 		expect(locate(closed).body_end).toBe(closed.indexOf('</body>'));
 		const upper = '<body><TEMPLATE></body></Template><TABLE></TABLE></body>';
 		expect(locate(upper).body_end).toBe(upper.lastIndexOf('</body>'));
 		const select = '<body><SELECT></body>';
-		expect(locate(select).body_end).toBe(-1);
+		expect(locate(select).body_end).toBe(select.indexOf('</body>'));
+		const stray = '<body></template><template></body>';
+		expect(locate(stray).body_end).toBe(-1);
+	});
+
+	it('a template opened in an earlier chunk still hides a </body>: the depth goes in and comes out per chunk (#2548)', () => {
+		expect(body_end('</body></template>x', 1)).toBe(-1);
+		const later = '</body></template></body></html>';
+		expect(body_end(later, 1)).toBe(later.lastIndexOf('</body>'));
+		expect(body_end('<p></body>', 0)).toBe(3);
+		expect(templates_open('<template><template></template>', 0)).toBe(1);
+		expect(templates_open('</template></template><TEMPLATE >', 1)).toBe(1);
+		expect(templates_open('<p>x</p>', 2)).toBe(2);
 	});
 
 	it('reports -1 for a chunk without the point (streamed head / body chunks)', () => {

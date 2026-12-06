@@ -467,9 +467,10 @@ async function served_page(src: string, csr: boolean, paged: boolean) {
 	);
 	const parts = src.split('|');
 	let out = '';
+	let depth = 0;
 	for (let i = 0; i < parts.length; i++) {
 		const head_at = parts[i].indexOf('</head>');
-		const body_at = body_end(parts[i]);
+		const body_at = body_end(parts[i], depth);
 		const r = await pass.document(parts[i], {
 			csr,
 			answer: false,
@@ -480,9 +481,10 @@ async function served_page(src: string, csr: boolean, paged: boolean) {
 		let html = r.html;
 		const h = html.indexOf('</head>');
 		if (h !== -1 && r.head) html = html.slice(0, h) + r.head + html.slice(h);
-		const b = body_end(html);
+		const b = body_end(html, depth);
 		if (b !== -1 && r.body) html = html.slice(0, b) + r.body + html.slice(b);
 		out += html;
+		depth = templates_after(parts[i], depth);
 	}
 	const frame = document.createElement('iframe');
 	const loaded = new Promise((done) => frame.addEventListener('load', done, { once: true }));
@@ -490,6 +492,14 @@ async function served_page(src: string, csr: boolean, paged: boolean) {
 	document.body.append(frame);
 	await loaded;
 	return { doc: frame.contentDocument!, failed, frame };
+}
+
+const TEMPLATE_TAG_RE = /<\/?template[\t\n\f\r />]/gi;
+function templates_after(html: string, depth: number): number {
+	let open = depth;
+	for (const m of html.matchAll(TEMPLATE_TAG_RE))
+		open = html.charCodeAt(m.index + 1) === 47 ? Math.max(0, open - 1) : open + 1;
+	return open;
 }
 
 const IN_REGION = `<!doctype html><html><head></head><body>${island('<demo-card>a</demo-card></body><demo-card>r</demo-card>')}</html>`;
@@ -515,6 +525,10 @@ const late_pages: [string, string][] = [
 	[
 		'a page whose only </body> is inside a template',
 		'<!doctype html><html><head></head><body><div><template></body></template><demo-card>a</demo-card></div>'
+	],
+	[
+		'a page whose only </body> is inside a template its chunk did not open',
+		'<!doctype html><html><head></head><body><div><template>|</body></template><demo-card>a</demo-card></div>'
 	],
 	[
 		'a page with </html> and no </body>',
