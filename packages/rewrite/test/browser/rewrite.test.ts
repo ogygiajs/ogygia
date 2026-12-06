@@ -2,6 +2,7 @@ import { afterEach, expect, test } from 'vitest';
 import type { RequestEvent } from '@sveltejs/kit';
 import { rewrite } from '../../src/index.ts';
 import { RESTORE_CALL_FULL, rewrite_pass, step_of } from '../../src/pass.ts';
+import { restore } from '../../src/restore.ts';
 
 const SHORT_CALL_RE = /__og_restore\(document,1,\d+\)<\/script>$/;
 import { fake_scoped } from '../fixtures/fake-scoped-render.ts';
@@ -309,4 +310,53 @@ test('a <template shadowrootmode> at the top of a region answer stays a plain te
 			.dom!.querySelector<HTMLTemplateElement>('template[shadowrootmode]')!
 			.content.querySelector('[og-h]')
 	).toBeNull();
+});
+
+/** every og- attribute left on an element in `root`, its own shadow roots included */
+function marks_left(root: ParentNode): string[] {
+	const out: string[] = [];
+	for (const el of root.querySelectorAll('*')) {
+		for (const a of el.attributes)
+			if (a.name.startsWith('og-')) out.push(`${el.localName} ${a.name}`);
+		if (el.shadowRoot) out.push(...marks_left(el.shadowRoot));
+	}
+	return out;
+}
+
+test('a host in a <template shadowrootmode> after </body> of a Kit-hydrated page, which the browser makes body’s shadow root, keeps no marks; the region’s host is restored (#2544)', async () => {
+	const page = `<!doctype html><html><head></head><body>${island('<demo-card>a</demo-card>')}</body><template shadowrootmode="open"><demo-card>b</demo-card></template></html>`;
+	const r = await rewrite(scoped).check(page, { kind: 'document', csr: true });
+	const frame = document.createElement('iframe');
+	const loaded = new Promise((done) => frame.addEventListener('load', done, { once: true }));
+	frame.srcdoc = r.html;
+	document.body.append(frame);
+	await loaded;
+	const doc = frame.contentDocument!;
+	const root = doc.body.shadowRoot!;
+	expect(root.querySelector('demo-card')!.textContent).toContain('b');
+	expect(marks_left(root)).toEqual([]);
+	const card = doc.querySelector('ogygia-region > demo-card')!;
+	expect(card.innerHTML).toBe('a');
+	expect(card.shadowRoot).not.toBeNull();
+	expect(marks_left(doc.body)).toEqual([]);
+	frame.remove();
+});
+
+test('in a region answer, a host with a declarative shadow root of its own keeps it and is said, not rendered; the host live in that root is restored (#2544)', async () => {
+	const answer =
+		'<demo-card><template shadowrootmode="open"><demo-card>b</demo-card></template></demo-card>';
+	const r = await rewrite(scoped).check(answer);
+	expect(r.failed).toEqual([
+		{ name: 'demo-card', error: expect.stringMatching(/declarative shadow root of its own/) }
+	]);
+	expect(r.restored).toBe(1);
+	const region = document.createElement('ogygia-region');
+	document.body.append(region);
+	region.setHTMLUnsafe(r.html);
+	expect(restore(region)).toBe(1);
+	const outer = region.querySelector('demo-card')!;
+	const inner = outer.shadowRoot!.querySelector('demo-card')!;
+	expect(inner.innerHTML).toBe('b');
+	expect(inner.shadowRoot).not.toBeNull();
+	expect(marks_left(region)).toEqual([]);
 });

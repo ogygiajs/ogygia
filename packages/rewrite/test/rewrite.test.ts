@@ -424,6 +424,18 @@ describe('element rewrites: the restore', () => {
 		}
 	});
 
+	it('a host after </body> of a Kit-hydrated page is not Svelte’s: it keeps no marks, chunk by chunk and read whole, and the region’s host keeps its plan (#2544)', async () => {
+		const page = `<!doctype html><html><head></head><body>${island('<demo-card>a</demo-card>')}</body><template shadowrootmode="open"><demo-card>b</demo-card></template><x-tail><demo-card>c</demo-card></x-tail></html>`;
+		for (const defs of [[scoped()], [scoped(), { page: (html: string) => html }]]) {
+			const { chunk } = chunked(defs);
+			const out = await chunk(page, { csr: true });
+			const tail = out.html.slice(out.html.indexOf('</body>'));
+			expect(tail, String(defs.length)).toContain('sc-demo-card');
+			expect(tail.match(/ og-[a-z]+=|<!--og-/g), String(defs.length)).toBeNull();
+			expect(out.html, String(defs.length)).toContain('<demo-card og-h="0"');
+		}
+	});
+
 	it('a restore that waits because its chunk ended inside a tag goes out with the next chunk’s as one call that counts both (#2432)', async () => {
 		const { chunk } = chunked([scoped()]);
 		await chunk(doc(island('<demo-card>a</demo-card>')).replace('</body></html>', ''), {
