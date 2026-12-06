@@ -1195,6 +1195,11 @@ export type WakeLink = {
 	render_failed: (el: Element, error: unknown) => void;
 };
 
+function scan_due(el: HTMLElement, link: WakeLink): Promise<unknown> | undefined {
+	const ssr_html = link.ssr_html(el);
+	return ssr_html !== null && link.region_changed(el) ? link.noscript_ready(ssr_html) : undefined;
+}
+
 /**
  * An island's wake, once its module and this core are in (the region element's `#hydrate` loads
  * them, and handles what fails): its stylesheets, the Kit page, the seeds, the visitor's replay and
@@ -1222,25 +1227,24 @@ export async function wake_island(
 	// a slow network, beside the visitor's next click (#260). A visitor who came while it waited
 	// for its turn: their replay too, and a turn after it.
 	let visitor: Promise<unknown> | null;
+	let scanned = false;
 	do {
 		visitor = link.visitor(el);
 		// (a replay that failed says so itself)
 		if (visitor) $await(turn.wait(visitor.catch(nothing)));
+		const scan = scanned ? undefined : scan_due(el, link);
+		if (scan) {
+			$await(turn.wait(scan));
+			scanned = true;
+		}
 		$await(turn.wait(link.hydrate_turn(el)));
 		if (link.app(el)) return;
-	} while (link.visitor(el) !== visitor);
+	} while (link.visitor(el) !== visitor || (!scanned && scan_due(el, link) !== undefined));
 	times.turn = clock.mono();
-	let ssr_html = link.ssr_html(el);
+	const ssr_html = link.ssr_html(el);
 	// Was the island touched while it slept (runtime/drift-watch.ts)? Read HERE, before the
 	// hydrate step edits it (lakes lifted): an untouched island skips the parse-and-compare.
-	let touched = ssr_html === null || link.region_changed(el);
-	const scan = touched && ssr_html !== null ? link.noscript_ready(ssr_html) : undefined;
-	if (scan) {
-		$await(turn.wait(scan));
-		if (link.app(el)) return;
-		ssr_html = link.ssr_html(el);
-		touched = ssr_html === null || link.region_changed(el);
-	}
+	const touched = ssr_html === null || link.region_changed(el);
 	// (dev: a Svelte hydration warning raised in this step is this island's)
 	link.hydrating(el);
 	const app = hydrate_island(el, entry, mod, ssr_html, touched, (error) =>
