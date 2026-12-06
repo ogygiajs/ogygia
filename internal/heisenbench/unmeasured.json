@@ -1,6 +1,26 @@
 {
 	"exempt": [
 		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > noscript_scan_unsettled > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > noscript_scan_unsettled > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/runtime/noscript-text.ts > with_span",
+			"reason": "browser, once per tag a parse put in svg or math: adds its span to a short sorted list of spans (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/noscript-text.ts > with_span > from:1~fe22a6",
+			"reason": "browser, inside with_span: the index list it sorts (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/noscript-text.ts > with_span > sort:0~442d86",
+			"reason": "browser, inside with_span: the sort's comparison (#2523)"
+		},
+		{
 			"id": "packages/core/src/runtime/noscript-text.ts > noscript_text_mark",
 			"reason": "browser, once per parse whose markup holds a noscript: one case-blind test of the markup per name tried, almost always one (#2523)"
 		},
@@ -49,7 +69,7 @@
 			"reason": "browser, once per document whose parse holds a noscript in a declarative shadow root: one tiny template parse, then a WeakMap read (#2523)"
 		},
 		{
-			"id": "packages/core/src/runtime/html-sink.ts > write_unsafe > write_noscript_text:4~890921",
+			"id": "packages/core/src/runtime/html-sink.ts > write_unsafe > inert",
 			"reason": "browser, once per parse of a page holding both a noscript and a declarative shadow root: the innerHTML write the noscript scan judges with (#2523)"
 		},
 		{

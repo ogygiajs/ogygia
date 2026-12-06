@@ -558,3 +558,20 @@ bench(
 		scale: (_ctx, k) => ({ html: foreign_unmatched(OPEN_DEPTH * k) })
 	}
 );
+
+const nested_foreign = (n: number) => {
+	const html = `<svg>${'<noscript><svg><style><svg>'.repeat(n)}`;
+	return {
+		html,
+		read: { markup: new Set([5]), raw: new Set<number>(), foreign: [15, html.length, 1] }
+	};
+};
+
+bench(
+	'nested svg: the noscript scan over svg, noscripts and styles nested deep, read as markup inside the svg the parse found (linear)',
+	({ html, read }) => raw_tags(html, read).length,
+	{
+		setup: () => nested_foreign(OPEN_DEPTH),
+		scale: (_ctx, k) => nested_foreign(OPEN_DEPTH * k)
+	}
+);

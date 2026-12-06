@@ -628,6 +628,14 @@ export const WARNINGS = {
 			report it with the page that shows it.
 		`
 	},
+	noscript_scan_unsettled: {
+		text: (): string =>
+			"a page or region's <noscript>s did not settle in a few parses; the rest read as text.",
+		details: (): string => prose`
+			Deeply nested \`<noscript>\`, svg and math kept changing how the parse read them, so the
+			runtime kept the text reading. Flatten that nesting, or report it with the page.
+		`
+	},
 	region_answer_older: {
 		text: (a: { address: string; version: number; shown: number }): string => prose`
 			an answer for region ${a.address} arrived with data version ${a.version}, older than the

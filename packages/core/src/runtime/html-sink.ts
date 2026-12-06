@@ -110,11 +110,12 @@ function write_unsafe(el: Element, root: ParentNode, html: VerifiedHtml): void {
 	};
 	const text = NOSCRIPT_OPEN.test(html) ? scanner : undefined;
 	if (text === null) warn('noscript_scan_unloaded', {}, unloaded);
-	if (text)
-		text.write_noscript_text(el, root, html, write, (into, markup) => {
-			into.innerHTML = markup;
-		});
-	else write(el, html);
+	const inert = (into: Element, markup: string): void => {
+		into.innerHTML = markup;
+	};
+	if (!text) write(el, html);
+	else if (!text.write_noscript_text(el, root, html, write, inert))
+		warn('noscript_scan_unsettled', {});
 	if (typeof set_html_unsafe !== 'function') attach_declarative_shadows(root);
 }
 
