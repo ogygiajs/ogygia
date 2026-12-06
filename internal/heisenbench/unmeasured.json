@@ -41,18 +41,6 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
-			"id": "packages/rewrite/src/reversible.ts > comment_text_at",
-			"reason": "per comment token mark or settle reads: a prefix check, constant work; counted inside packages/rewrite/bench/markup.bench.ts mark and settle cases"
-		},
-		{
-			"id": "packages/rewrite/src/reversible.ts > is_doctype",
-			"reason": "per comment-like token of mark, settle and the sheet walk: one char code and a seven-character slice, constant work; counted inside packages/rewrite/bench/markup.bench.ts"
-		},
-		{
-			"id": "packages/rewrite/src/scan.ts > comment_carry",
-			"reason": "once per chunk that ends inside a comment: a slice of at most eight characters, constant work; counted by packages/rewrite/bench/markup.bench.ts › rewrite scan, adversarial: a comment left open across as many chunks (linear)"
-		},
-		{
 			"id": "packages/compiler/src/link/build-output.ts > page_read_report > rel",
 			"reason": "build time, once per server build: names each module of the page-read report relative to the app; proven in packages/compiler/test/page-data-reads.test.ts"
 		},
@@ -153,10 +141,6 @@
 			"reason": "one attribute read and one fold of its value per form field kept or critical resource found, constant work per element; proven in packages/core/test/case-blind-attributes.test.ts (#2440)"
 		},
 		{
-			"id": "packages/core/src/attribute-is.ts > lower",
-			"reason": "one character code per uppercase ASCII letter of an attribute value, constant work; proven in packages/core/test/case-blind-attributes.test.ts (#2440)"
-		},
-		{
 			"id": "packages/core/src/early-code.ts > start_early_code",
 			"reason": "runs in the browser only, inline in a page (its source is written into the HTML, never called on the server); what it costs a page is measured in real browsers, paired, LCP and TBT per page (lane C2's matrix); proven in packages/core/test/browser/early-code.test.ts"
 		},
@@ -177,20 +161,12 @@
 			"reason": "only after a hydrate failed: one parse of the region's server copy, a key per element on both sides (walked), one pairing (pair, linear), then per live element a move, a value carry or a lost name; then the scroll writes, a showModal per dialog that was modal and one focus; proven in packages/core/test/browser/hydrate-said.test.ts (#2437)"
 		},
 		{
-			"id": "packages/core/src/runtime/hydrate-core.ts > before_of",
-			"reason": "on a hydrate that keeps a server copy: the region's element list, each element's key (tag, id, name, type, value attribute), its modal dialogs (one selector), the scrolled elements the page saw under it (the page Scrolled list, usually none, no layout read otherwise), the raw HTML ranges' top elements, focus_in, and what a script added (added_in, a pass only when the region changed); read before the hydrate because a failed hydrate rewrites values and a recovery removes the server nodes; proven in packages/core/test/browser/hydrate-said.test.ts (#2437 review 11); counted by packages/core/bench/hydrate.bench.ts › before_of"
-		},
-		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > editable",
 			"reason": "only after a hydrate failed: one attribute read, constant work"
 		},
 		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > whole",
 			"reason": "only after a hydrate failed: walk_enters and editable, constant work"
-		},
-		{
-			"id": "packages/core/src/runtime/hydrate-core.ts > base_key",
-			"reason": "per form control or option of a region a hydrate keeps a copy of (saved before the hydrate, which may rewrite them), and per element after a failure: four attribute reads, a value read and a join, constant work"
 		},
 		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > walked",
@@ -213,20 +189,8 @@
 			"reason": "browser only, per scroll event on the page: one instanceof and one WeakSet add, constant work; packages/core/test/browser/hydrate-said.test.ts runs it in three engines"
 		},
 		{
-			"id": "packages/core/src/runtime/scrolled.ts > Scrolled > watch",
-			"reason": "once per page at boot: one flag and one listener, constant work"
-		},
-		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > groups",
 			"reason": "only after a hydrate failed: one map of key to positions, linear in the keys"
-		},
-		{
-			"id": "packages/core/src/runtime/drift-watch.ts > SleepWatch > watching",
-			"reason": "once per hydrate that keeps a server copy: one map read, constant work"
-		},
-		{
-			"id": "packages/core/src/runtime/hydrate-core.ts > added_in",
-			"reason": "once per hydrate that keeps a server copy: takes the pending records, then a WeakSet check per element only when the region changed while it slept; proven in packages/core/test/browser/hydrate-said.test.ts (#2437 review 11)"
 		},
 		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > shadow_holds_state",
@@ -239,14 +203,6 @@
 		{
 			"id": "packages/core/src/runtime/drift-watch.ts > as_key",
 			"reason": "per attribute record of a sleeping region (an id, name, type or value change): two compares, constant work"
-		},
-		{
-			"id": "packages/core/src/runtime/hydrate-core.ts > value_of",
-			"reason": "per input or option of a region a hydrate keeps a copy of, and per copy element after a failure: one instanceof and one attribute or value read, constant work"
-		},
-		{
-			"id": "packages/core/src/runtime/hydrate-core.ts > focus_in",
-			"reason": "constant work on a hydrate that keeps a server copy: one activeElement read and one contains check, and a caret read only when the focus is inside the region; proven in packages/core/test/browser/hydrate-said.test.ts (#2437)"
 		},
 		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > carry_value",
@@ -341,10 +297,6 @@
 			"reason": "config time, twice per Vite config resolve: one path resolve and one realpath, constant work; proven in packages/compiler/test/kit-running.test.ts › the root's own Kit named through a link to it is not another running copy (#2439 review)"
 		},
 		{
-			"id": "packages/compiler/src/kit.ts > running_kit",
-			"reason": "config time, once per Vite config resolve (and once per compile context made without one): a scan of the few aliases and at most one resolve, constant work; proven in packages/compiler/test/kit-running.test.ts › a `$app` alias that names no Kit (a test's mocks) is passed over for the Kit's own, or the root's"
-		},
-		{
 			"id": "packages/compiler/src/kit.ts > resolve_kit_paths > at",
 			"reason": "config time, once per Vite config resolve: one stat of a Kit runtime file, constant work; proven in packages/compiler/test/kit-running.test.ts › a Kit 3 app running a second Kit copy fills that copy's transport, not the root's"
 		},
@@ -406,18 +358,6 @@
 		},
 		{
 			"id": "packages/compiler/src/link/external-kit.ts > ExternalKitReach > constructor",
-			"reason": "build time, once per external a server region's tree imports, at the end of the server leg: reads package.json files, kept per build; proven in packages/compiler/test/external-kit.test.ts (#2408)"
-		},
-		{
-			"id": "packages/compiler/src/link/external-kit.ts > declared",
-			"reason": "build time, once per external a server region's tree imports, at the end of the server leg: one lookup of a name in a package.json's dependency lists; proven in packages/compiler/test/external-kit.test.ts (#2408)"
-		},
-		{
-			"id": "packages/compiler/src/link/external-kit.ts > package_name",
-			"reason": "build time, once per external a server region's tree imports, at the end of the server leg: one regex test of a package name; proven in packages/compiler/test/external-kit.test.ts (#2408)"
-		},
-		{
-			"id": "packages/compiler/src/link/external-kit.ts > dev_kit",
 			"reason": "build time, once per external a server region's tree imports, at the end of the server leg: reads package.json files, kept per build; proven in packages/compiler/test/external-kit.test.ts (#2408)"
 		},
 		{
@@ -606,10 +546,6 @@
 		},
 		{
 			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > hole_wake_removed > details",
-			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > hole_wake_removed > text",
 			"reason": "a message table entry: wording only"
 		},
 		{
@@ -2401,14 +2337,6 @@
 			"reason": "the same timer task's promise, constant work"
 		},
 		{
-			"id": "packages/config/src/macros-typed.ts > import_meta_og_members",
-			"reason": "the test harness: reads one ambient types file's ImportMetaOg members, once per macros-typed test; proven in packages/compiler/test/core-macros-typed.test.ts"
-		},
-		{
-			"id": "packages/config/src/macros-typed.ts > plugin_macros",
-			"reason": "the test harness: runs one plugin's build hook against a recording builder, once per macros-typed test; proven in packages/compiler/test/core-macros-typed.test.ts"
-		},
-		{
 			"id": "packages/config/src/macros-typed.ts > plugin_macros > Proxy:0~1dfcae > macro",
 			"reason": "the same recording builder's macro, one push per macro a plugin registers"
 		},
@@ -2631,10 +2559,6 @@
 		{
 			"id": "packages/router/src/stream.ts > stream_document > defer:0",
 			"reason": "ends the chunk source with return() when the response's scope closes, constant work; proven in packages/router/test/router-stream-cancel.test.ts (#284)"
-		},
-		{
-			"id": "packages/testing/src/story.ts > render_story > map:0~b41403",
-			"reason": "one property read per event of a region with no connect or schedule event (the entry fallback), linear in that region's few events; an inline arrow over render_story's grouped events, so not replayable alone; proven in packages/testing/test/trace-story.test.ts"
 		},
 		{
 			"id": "packages/content/src/site/search.ts > create_search > search > map:0",
@@ -3065,10 +2989,6 @@
 			"reason": "a value per request on its owner (a Request and a scope, not cloneable); proven in packages/core/test/request-scope.test.ts"
 		},
 		{
-			"id": "packages/core/src/plugin/request-scope.ts > request_local > <anonymous>~d9ecdd",
-			"reason": "a value per request on its owner (a Request and a scope, not cloneable); proven in packages/core/test/request-scope.test.ts"
-		},
-		{
 			"id": "packages/core/src/server/page-facts.ts > look_up_page > defer:0~95f179",
 			"reason": "the page-facts reader is cancelled when the request ends: a cancel when its owner ends, constant work"
 		},
@@ -3097,38 +3017,6 @@
 			"reason": "the route reader's query for one universal module's `load` export (its run is load_of_text over the file text, read through the query database, not replayable); run by packages/compiler/test/page-reads-build.test.ts"
 		},
 		{
-			"id": "packages/core/src/server/render-page.ts > facts_of",
-			"reason": "reads the request's kept page facts (a Request, not cloneable), constant work; run by packages/core/test/render-page.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/render-page.ts > Lookups > static get",
-			"reason": "the process's page-lookup places, made once (one field read after), constant work; run by packages/core/test/render-page-bounded.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/render-page.ts > Lookups > look_up",
-			"reason": "once per request that looks its page up (a Kit fetch and a request scope, not cloneable): two counter reads, one child scope, one queue push, constant work; proven in packages/core/test/render-page-bounded.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~6bc811",
-			"reason": "a page lookup's waiter: three closures, two child scopes, one defer and one queue push, constant work; proven in packages/core/test/render-page-bounded.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~6bc811 > defer:0~d1fb7c",
-			"reason": "a page lookup whose request ended: one settle or one queue cancel, constant work; proven in packages/core/test/render-page-bounded.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~6bc811 > settle",
-			"reason": "answers a page lookup once: one set add and two scope closes, constant work; proven in packages/core/test/render-page-bounded.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~6bc811 > waiter > enter",
-			"reason": "starts one page load in its place (a Kit fetch, not cloneable), its hold scope, its deadline and write-off timers, constant work; proven in packages/core/test/render-page-bounded.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~6bc811 > waiter > enter > then:0~e3123d",
-			"reason": "a page load's fetch settled: one settle and one registry check, constant work; proven in packages/core/test/render-page-bounded.test.ts"
-		},
-		{
 			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~6bc811 > waiter > enter > timeout:0~41c41f",
 			"reason": "a page lookup past its deadline: one miss string and one settle, constant work; proven in packages/core/test/render-page-bounded.test.ts"
 		},
@@ -3149,40 +3037,12 @@
 			"reason": "hands a page lookup's waiter its end: one call, constant work"
 		},
 		{
-			"id": "packages/core/src/server/render-page.ts > Lookups > trustedPlainQueue:0~86d188 > start",
-			"reason": "hands a page lookup's waiter its place: one call, constant work"
-		},
-		{
-			"id": "packages/core/src/server/render-page.ts > Lookups > worked",
-			"reason": "a page lookup worked: one say key cleared, constant work; proven in packages/core/test/render-page-bounded.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~6bc811 > waiter > enter > defer:0~a41331",
-			"reason": "a page load's place goes back: one set delete, one release, one say reset, constant work; proven in packages/core/test/render-page-bounded.test.ts"
-		},
-		{
 			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~6bc811 > waiter > enter > timeout:0~b879a3",
 			"reason": "a page load written off after 60 s: one warn line and one scope close, constant work; proven in packages/core/test/render-page-bounded.test.ts"
 		},
 		{
 			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > once:1~3a14fd",
 			"reason": "one warn line when every lookup place is held by a given-up load, constant work; proven in packages/core/test/render-page-bounded.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/render-page.ts > Lookups > #all_given_up",
-			"reason": "two field reads and two compares, constant work; proven in packages/core/test/render-page-bounded.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/render-page.ts > Lookups > #window_now",
-			"reason": "a clock read, a compare, at most one warn line and one object, constant work; proven in packages/core/test/render-page-bounded.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/render-page.ts > Lookups > static reset",
-			"reason": "test isolation: closes the process's lookups scope, runs only between tests"
-		},
-		{
-			"id": "packages/core/src/server/render-page.ts > reset_page_lookups",
-			"reason": "test isolation: closes the process's lookups scope, runs only between tests"
 		},
 		{
 			"id": "packages/core/src/server/render-page.ts > LookedUpFacts > get tag",
@@ -3197,36 +3057,12 @@
 			"reason": "per read of looked-up page.data in a render for a page: one WeakMap read (and one LookedUpFacts the first time), no hashing; proven in packages/core/test/render-cache-page-identity.test.ts"
 		},
 		{
-			"id": "packages/core/src/server/render-page.ts > note_facts_read",
-			"reason": "per read of looked-up page.data in a render for a page: two WeakMap reads and one read-set note by reference, no hashing; proven in packages/core/test/render-cache-page-identity.test.ts"
-		},
-		{
 			"id": "packages/core/src/server/render-page.ts > render_page_facts_tag",
 			"reason": "once per cached hole that reads page.data (the islands endpoint's key, a request not cloneable): two WeakMap reads and the facts' tag, hashed once per looked-up facts; proven in packages/core/test/hole-cache-page-visitor.test.ts"
 		},
 		{
-			"id": "packages/core/src/plugin/reads.ts > ReadSet > get pageFacts",
-			"reason": "a field read: one per kept-or-not decision of a cached render; proven in packages/core/test/render-cache-page-identity.test.ts"
-		},
-		{
-			"id": "packages/core/src/plugin/reads.ts > ReadSet > get pageKeys",
-			"reason": "a field read: one per facts script of an answer rendered for a page; proven in packages/core/test/hole-cache-page-visitor.test.ts"
-		},
-		{
 			"id": "packages/core/src/plugin/reads.ts > ReadSet > ask",
 			"reason": "once per island that asks for page.data keys in a render for a page (Region.svelte's record): one merge_seed_ask per set up the chain (two or three sets); proven in packages/core/test/hole-cache-page-visitor.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/render-page.ts > reads_now",
-			"reason": "one async-context read and one WeakMap read, per island ask and per facts script in a render for a page; proven in packages/core/test/hole-cache-page-visitor.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/render-cache.ts > render_alone",
-			"reason": "once per hole render no cache keeps: one AsyncLocalStorage run and one read set around a whole Svelte render (an async render body, not cloneable); proven in packages/core/test/hole-cache-page-visitor.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/render-cache.ts > render_alone > trace_reads:0~ecd5f1",
-			"reason": "the arrow render_alone hands trace_reads: one call of the caller's render body; proven in packages/core/test/hole-cache-page-visitor.test.ts"
 		},
 		{
 			"id": "packages/core/src/server/page-facts.ts > answering_lookup",
@@ -3235,18 +3071,6 @@
 		{
 			"id": "packages/core/src/server/page-facts.ts > answering_lookup > done",
 			"reason": "closes one hold scope, constant work; proven in packages/core/test/handle-failures.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/page-facts.ts > lookup_fetched",
-			"reason": "one map read and at most one scope close, constant work; proven in packages/core/test/handle-failures.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/page-facts.ts > lookup_opened",
-			"reason": "one uuid, one map set and one defer (a scope, not cloneable), constant work; proven in packages/core/test/render-page-bounded.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/page-facts.ts > lookup_opened > defer:0~436585",
-			"reason": "one map delete, constant work; proven in packages/core/test/render-page-bounded.test.ts"
 		},
 		{
 			"id": "packages/core/src/server/page-facts.ts > slot:0~8c5586 > make",
@@ -3275,10 +3099,6 @@
 		{
 			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > outside_page_lookup_written_off > details",
 			"reason": "a message's details: one template string, constant work"
-		},
-		{
-			"id": "packages/core/src/server/render-page.ts > load",
-			"reason": "one page load for a lookup (a Kit fetch, not cloneable): look_up_page with a catch, constant work beside it; proven in packages/core/test/render-page-bounded.test.ts"
 		},
 		{
 			"id": "packages/core/src/server/render-page.ts > load > catch:0~c35540",
@@ -3521,14 +3341,6 @@
 			"reason": "an error made only on a failed hop (a redirect), off the hot path: one template string, constant work; proven in packages/federation/test/peer-redirect.test.ts"
 		},
 		{
-			"id": "packages/federation/src/hop.ts > moved",
-			"reason": "reads a Response (not cloneable, so its inputs cannot be recorded): four field reads and at most one URL parse per hop; proven in packages/federation/test/peer-redirect.test.ts and peer-code-origins.test.ts"
-		},
-		{
-			"id": "packages/federation/src/hop.ts > peer_fetch",
-			"reason": "signs a request (sign_headers, benched in packages/federation/bench/wire.bench.ts) and sends it over the network (not recorded); proven in packages/federation/test/peer-redirect.test.ts"
-		},
-		{
 			"id": "packages/federation/src/serve.ts > apply_thaw",
 			"reason": "applies a signed notice through the store's shared hook and passes it on over the network (not recorded); proven in packages/federation/test/thaw-receive.test.ts"
 		},
@@ -3737,10 +3549,6 @@
 			"reason": "a rule's message wording (dev and e2e only), constant text; said in packages/core/test/server-rules.test.ts"
 		},
 		{
-			"id": "packages/core/src/server/render-page.ts > render_page > get data",
-			"reason": "notes a page.data read into the running render's read set and returns the data, constant work"
-		},
-		{
 			"id": "packages/flags/src/index.ts > outbox:0~05e47f > giveUp > once:1~de49a5",
 			"reason": "prints one warning (console output, not replayable), constant work"
 		},
@@ -3853,16 +3661,8 @@
 			"reason": "one lowercase per attribute the render wrote on a held mark (a few at most); the bench's hold case runs with_attrs, and test/hold.test.ts proves every attribute shape (the callback is a closure: not replayable)"
 		},
 		{
-			"id": "packages/rewrite/src/hold.ts > threw",
-			"reason": "the failure path of a hold or holdContent test that throws: one object per failed element, never on a page that renders; test/hold.test.ts › a test that throws proves it"
-		},
-		{
 			"id": "packages/core/src/markup-walk.ts > MarkupCursor > get unclosed",
 			"reason": "a field read: whether the comment just handed out runs to the end of the input; the walk's benches run the cursor, and test/wire-markup-differential.test.ts reads it"
-		},
-		{
-			"id": "packages/rewrite/src/hold.ts > unclosed",
-			"reason": "the failure path of a held element with no end tag of its own: one object per failed element, never on a page that renders; test/hold.test.ts and the hold fuzz prove it"
 		},
 		{
 			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > rewrite_held_lost > details",
@@ -3927,10 +3727,6 @@
 		{
 			"id": "packages/rewrite/src/client.ts > defineClient:0~6a9e24 > hooks > answerParsed > then:0~fb4610",
 			"reason": "browser only: one restore of an answer that waited for the realm's restorer; the restore itself is measured (packages/rewrite/bench/restore.bench.ts)"
-		},
-		{
-			"id": "packages/core/src/page-globals.ts > restore_ready",
-			"reason": "one page_data read with a thenable check, constant work, once per answer or page built while the page has no restorer yet; proven in packages/core/test/page-data-inherited.test.ts and packages/rewrite/test/browser/client-restorer.test.ts"
 		},
 		{
 			"id": "packages/core/src/page-globals.ts > restore_ready > page_data:1~853e51",
@@ -5101,16 +4897,8 @@
 			"reason": "browser only: one parent step, through a shadow root to its host"
 		},
 		{
-			"id": "packages/core/src/runtime/viewport.ts > place",
-			"reason": "browser only, per settle or one-off read: the bounded walk (decide: 128 pieces in all, a computed style per box-less piece outside hidden ones), then text_box and laid_out as their reasons say; measured with 50 regions of 100 items: the first settle of all 5050 entries 8 to 12 ms, each scroll callback at most 1 ms, in three engines"
-		},
-		{
 			"id": "packages/core/src/runtime/viewport.ts > Tracker > #settle > place:2~a833f6",
 			"reason": "browser only: one observer entry read"
-		},
-		{
-			"id": "packages/core/src/runtime/viewport.ts > Tracker > #settle > place:3~b1e77c",
-			"reason": "browser only: hands the holding box to #host"
 		},
 		{
 			"id": "packages/core/src/runtime/viewport.ts > on_screen > place:2~51ea10",
@@ -5127,10 +4915,6 @@
 		{
 			"id": "packages/core/src/runtime/viewport.ts > Tracker > constructor > ResizeObserver:0~10c9a3",
 			"reason": "browser only: the size observer's callback, handing its entries to #resized"
-		},
-		{
-			"id": "packages/core/src/runtime/viewport.ts > Tracker > #host",
-			"reason": "browser only, on every settle of a watched region: a map read, and an observe or unobserve only when the box that holds the region changes"
 		},
 		{
 			"id": "packages/core/src/runtime/router-nav.ts > reach",
@@ -5187,10 +4971,6 @@
 		{
 			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #fetch_region > fetch_hole:1~5fb81c > renewed",
 			"reason": "browser only: a renewal's fresh capability handed to the frame store, constant work; proven in packages/core/test/browser/hole-renewal.test.ts"
-		},
-		{
-			"id": "packages/core/src/frame.ts > frameAddress > sort:0~fd3bf5",
-			"reason": "the sort comparator of a call's parameters (a closure Array.sort calls, not replayable on its own), constant work per pair; frameAddress around it is proven in packages/core/test/frame-address.test.ts (#916)"
 		},
 		{
 			"id": "packages/core/src/runtime/network.ts > browser_offline",
@@ -6133,20 +5913,12 @@
 			"reason": "browser only: a node on the path from a text-only region up to the document gained or lost a child or changed an attribute; it hands the records to #moved, which gathers the regions and settles them once at the next frame"
 		},
 		{
-			"id": "packages/core/src/runtime/viewport.ts > Hearing > constructor",
-			"reason": "browser only: three fields kept, once per tracker, constant work"
-		},
-		{
 			"id": "packages/core/src/runtime/viewport.ts > Hearing > of",
 			"reason": "browser only: one map read"
 		},
 		{
 			"id": "packages/core/src/runtime/viewport.ts > Hearing > hear",
 			"reason": "browser only: a target is observed for its mutations (one map entry, one observe the first time), constant work; viewport-shared.test.ts runs it in three engines"
-		},
-		{
-			"id": "packages/core/src/runtime/viewport.ts > Hearing > stop",
-			"reason": "browser only: when a target's last watcher goes, the observer disconnects and observes the targets left again, linear in them; viewport-shared.test.ts runs it in three engines"
 		},
 		{
 			"id": "packages/core/src/runtime/viewport.ts > Hearing > stop > micro:0~357796",
@@ -6163,10 +5935,6 @@
 		{
 			"id": "packages/core/src/runtime/viewport.ts > path_to",
 			"reason": "browser only, per settle of a text-only region with a holder: one parent step per ancestor up to the holder, through shadow roots"
-		},
-		{
-			"id": "packages/core/src/server/kit-context.ts > held_root_context",
-			"reason": "returns a Map holding Kit's page and stores contexts (not cloneable): kit_render_context plus two set() calls, constant work, once per held region render; proven in packages/core/test/held-region-runtime.test.ts"
 		},
 		{
 			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > page_promise_pending > details",
@@ -6593,10 +6361,6 @@
 			"reason": "build only, server leg: runs only past a limit, closes one stall scope; test/graph-compiled.test.ts runs it in the give-up cases"
 		},
 		{
-			"id": "packages/compiler/src/build-waits.ts > BuildWaits > constructor",
-			"reason": "once per build leg, one field write"
-		},
-		{
 			"id": "packages/compiler/src/build-waits.ts > BuildWaits > constructor > rel",
 			"reason": "the default namer, the identity: used only by a leg made without one (dev, where no wait runs)"
 		},
@@ -6671,10 +6435,6 @@
 		{
 			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > server_features_late > details",
 			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/compiler/src/program.ts > Program > #note_server_late",
-			"reason": "build only, server leg: once per host registered after the server's word was fixed, over the few feature ids; a no-op before (test/runtime-marks-reached.test.ts)"
 		},
 		{
 			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > server_runtime_unnamed > details",
@@ -6917,16 +6677,8 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
-			"id": "packages/compiler/src/program.ts > Program > #check_late",
-			"reason": "once per registration after the runtime entry was made: a filter of the features (a fixed, short list), constant work"
-		},
-		{
 			"id": "packages/compiler/src/program.ts > Program > #check_late > filter:0~d2085d",
 			"reason": "two Set reads per feature, constant work"
-		},
-		{
-			"id": "packages/compiler/src/program.ts > Program > fresh",
-			"reason": "once per build: an empty Program, constant work"
 		},
 		{
 			"id": "packages/compiler/src/region/marked-imports.ts > check_marked_uses > fail",
@@ -7113,10 +6865,6 @@
 			"reason": "adds one module id to the set routes_changed returns, constant work"
 		},
 		{
-			"id": "packages/compiler/src/fs.ts > memory_fs > stat",
-			"reason": "the in-memory fs seam's stat: one map read (the seam's own state: not replayable), constant work"
-		},
-		{
 			"id": "packages/compiler/src/fs.ts > node_fs > stat",
 			"reason": "the node fs seam's stat: one fs.statSync call (the disk: not replayable), constant work"
 		},
@@ -7209,20 +6957,12 @@
 			"reason": "the AST walk's per-node visitor, constant work per node; the macro tests run it on every module they rewrite"
 		},
 		{
-			"id": "packages/compiler/src/macros/pipeline.ts > template_calls",
-			"reason": "the macro check, only for a component whose text names import.meta.og. outside its scripts (rare: a docs page or a template call); one Svelte parse then; test/macros-need-plugin.test.ts runs it"
-		},
-		{
 			"id": "packages/compiler/src/macros/pipeline.ts > template_calls > some:0~3d5b23",
 			"reason": "per marker occurrence of the macro check above, constant work per script block; test/macros-need-plugin.test.ts runs it"
 		},
 		{
 			"id": "packages/compiler/src/macros/pipeline.ts > template_calls > walk_ast:1~772d67",
 			"reason": "the AST walk's per-node visitor of the macro check above, constant work per node; test/macros-need-plugin.test.ts runs it"
-		},
-		{
-			"id": "packages/compiler/src/parse/scan.ts > markdown_scripts",
-			"reason": "the macro check of a markdown page that names import.meta.og. (rare), linear in its text; test/macros-need-plugin.test.ts runs it"
 		},
 		{
 			"id": "packages/compiler/src/parse/scan.ts > MarkdownPage > constructor",
@@ -7241,40 +6981,12 @@
 			"reason": "the markdown check above: its prose's {…} expressions, linear in its text; test/macros-need-plugin.test.ts runs it"
 		},
 		{
-			"id": "packages/compiler/src/parse/scan.ts > prose_expressions",
-			"reason": "the markdown check above: its prose's {…} expressions, linear in its text but for an unclosed brace (a page Svelte refuses anyway); test/markdown-code.test.ts runs it"
-		},
-		{
-			"id": "packages/compiler/src/parse/scan.ts > frontmatter_end",
-			"reason": "once per markdown check above: two regex runs over the page's first lines; test/markdown-code.test.ts runs it"
-		},
-		{
-			"id": "packages/compiler/src/parse/scan.ts > markdown_prose",
-			"reason": "the markdown check above, only for a markdown page that names import.meta.og.: one CommonMark parse (micromark, linear) and its code tokens blanked; test/markdown-code.test.ts runs it"
-		},
-		{
-			"id": "packages/compiler/src/parse/scan.ts > script_blocks",
-			"reason": "the markdown check above: its blocks that start a line, linear in its text; test/macros-need-plugin.test.ts runs it"
-		},
-		{
 			"id": "packages/compiler/src/parse/scan.ts > script_blocks > filter:0~fa9df2",
 			"reason": "per block of the markdown check above, constant work per block; test/macros-need-plugin.test.ts runs it"
 		},
 		{
-			"id": "packages/compiler/src/parse/scan.ts > markdown_expressions",
-			"reason": "the macro check of a markdown page that names import.meta.og. (rare): its prose's {…} expressions, linear in its text; test/macros-need-plugin.test.ts runs it"
-		},
-		{
 			"id": "packages/compiler/src/parse/scan.ts > prose_expressions > filter:0~e6fdc6",
 			"reason": "per block of the markdown check above, constant work per block; test/macros-need-plugin.test.ts runs it"
-		},
-		{
-			"id": "packages/compiler/src/parse/scan.ts > expression_end",
-			"reason": "per prose expression of the markdown check above, linear in its text; test/macros-need-plugin.test.ts runs it"
-		},
-		{
-			"id": "packages/compiler/src/parse/scan.ts > blank",
-			"reason": "per HTML comment of the markdown check above, one blank run; test/macros-need-plugin.test.ts runs it"
 		},
 		{
 			"id": "packages/compiler/src/macros/pipeline.ts > ModuleCode > regions",
@@ -7285,36 +6997,12 @@
 			"reason": "the code-regions handle handed to a plugin macro, one call of ModuleCode.regions; test/macros-need-plugin.test.ts runs it"
 		},
 		{
-			"id": "packages/compiler/src/macros/pipeline.ts > ModuleCode > constructor",
-			"reason": "once per module the macro pipeline runs on: two extension tests; test/macros-need-plugin.test.ts runs it"
-		},
-		{
 			"id": "packages/compiler/src/macros/pipeline.ts > ModuleCode > #page_of",
 			"reason": "per markdown reading of the macro check: one string compare against the page it read last; test/markdown-parse-once.test.ts runs it"
 		},
 		{
-			"id": "packages/compiler/src/macros/pipeline.ts > ModuleCode > calls",
-			"reason": "the macro check, only for a module whose text names import.meta.og.: the og calls of its regions, linear in them; test/macros-need-plugin.test.ts runs it"
-		},
-		{
-			"id": "packages/compiler/src/macros/pipeline.ts > ModuleCode > calls_macro",
-			"reason": "the macro check of a module outside the app that names a plugin macro (rare): the calls above, one scan; test/macros-own-source.test.ts runs it"
-		},
-		{
 			"id": "packages/compiler/src/macros/pipeline.ts > ModuleCode > calls_macro > some:0~cc31b7",
 			"reason": "per call of the check above, two string tests"
-		},
-		{
-			"id": "packages/compiler/src/macros/pipeline.ts > in_regions",
-			"reason": "the macro check, only for a module whose text names import.meta.og. after its macros ran: the og calls of its regions, linear in them; test/macros-need-plugin.test.ts runs it"
-		},
-		{
-			"id": "packages/compiler/src/macros/pipeline.ts > in_regions > flatMap:0~6407d7",
-			"reason": "per region of the macro check above, one call scan; test/macros-need-plugin.test.ts runs it"
-		},
-		{
-			"id": "packages/compiler/src/macros/pipeline.ts > in_regions > flatMap:0~6407d7 > map:0~6a5b20",
-			"reason": "per call found by the macro check above, one offset shift, constant work; test/macros-need-plugin.test.ts runs it"
 		},
 		{
 			"id": "packages/compiler/src/macros/pipeline.ts > ModuleCode > calls > map:0~f7bc6b",
@@ -7633,10 +7321,6 @@
 			"reason": "browser only: keeps the dock's shadow root, constant work"
 		},
 		{
-			"id": "packages/devtools/src/profiler/net.ts > upstream_name",
-			"reason": "profiler only: runs on a request that exposes Server-Timing or asks for a trace, one URL parse per named upstream (at most eight); proven in packages/devtools/test/profiler.test.ts (#2307)"
-		},
-		{
 			"id": "packages/devtools/src/profiler/net.ts > AnswerKeep > diff",
 			"reason": "profiler only: reads the kept answers (hidden state), linear in the two bodies it compares"
 		},
@@ -7707,14 +7391,6 @@
 		{
 			"id": "packages/compiler/src/queries.ts > Queries > holds",
 			"reason": "is an answer held for this query and arg: one slot lookup (the db's state: not replayable), constant work"
-		},
-		{
-			"id": "packages/compiler/src/queries.ts > Queries > reread",
-			"reason": "reruns every held input once (a new build of the same session), linear in the held inputs; queries tests and the queries bench run it"
-		},
-		{
-			"id": "packages/compiler/src/scan-facts.ts > ScanFacts > has",
-			"reason": "does the scan hold facts for a file: one db read (the scan db's state: not replayable), constant work"
 		},
 		{
 			"id": "packages/compiler/src/scan-facts.ts > ScanFacts > input:2~ae0427",
@@ -7961,10 +7637,6 @@
 			"reason": "one URL parse per region on the page, browser only, once per page at most; test/browser/reload-needed-hook.test.ts runs it"
 		},
 		{
-			"id": "packages/core/src/page-globals.ts > page_hook",
-			"reason": "browser only: one window read and one typeof check per hook call, constant work; proven in packages/core/test/browser/page-hook-named-element.test.ts"
-		},
-		{
 			"id": "packages/core/src/page-globals.ts > page_data",
 			"reason": "browser only: one own-property check and one window read per datum read, constant work; proven in packages/core/test/browser/page-data-named-element.test.ts"
 		},
@@ -8187,18 +7859,6 @@
 		{
 			"id": "packages/insights/src/page-insights.ts > analyze_page > map:0~e59b9a",
 			"reason": "a queued island's name and wait joined into a finding's message, inside analyze_page's pass, constant work per island"
-		},
-		{
-			"id": "packages/content/src/markdown/extensions.ts > hold_markdown_extensions",
-			"reason": "config time: reads the resolved plugin list for markdown extensions once per resolved config, linear in the plugins; packages/content/test/markdown-extensions.test.ts runs it"
-		},
-		{
-			"id": "packages/content/src/markdown/extensions.ts > is_extension",
-			"reason": "config time: reads the resolved plugin list for markdown extensions once per resolved config, linear in the plugins; packages/content/test/markdown-extensions.test.ts runs it"
-		},
-		{
-			"id": "packages/content/src/markdown/extensions.ts > markdown_extensions",
-			"reason": "config time: reads the resolved plugin list for markdown extensions once per resolved config, linear in the plugins; packages/content/test/markdown-extensions.test.ts runs it"
 		},
 		{
 			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > rehype_chain",
@@ -8625,32 +8285,8 @@
 			"reason": "build only: one path resolve and existence check per twin of one macro call, once per call per build; packages/image/e2e runs it"
 		},
 		{
-			"id": "packages/image/src/vite/macro.ts > is_url",
-			"reason": "build only: one regex test per macro call, once per call per build; test/macro.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/options.ts > check_remote",
-			"reason": "config time, once per image() call: a few key checks over the listed hosts; test/remote.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/on-disk.ts > is_remote",
-			"reason": "dev only: one path compare and stat per endpoint request for a remote original; test/remote.test.ts runs it"
-		},
-		{
 			"id": "packages/image/src/server.ts > root_handoff",
 			"reason": "once per process, at module load: reads the dev handoff; test/server-*.test.ts run it"
-		},
-		{
-			"id": "packages/image/src/remote-hosts.ts > rule_of",
-			"reason": "config time, once per hosts entry: one regex and URL parse; test/remote.test.ts runs it (fast-check)"
-		},
-		{
-			"id": "packages/image/src/remote-hosts.ts > bare",
-			"reason": "once per hosts entry and per remote URL matched: one trailing-dot test; test/remote.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/remote-hosts.ts > over_shared",
-			"reason": "config time, once per *. hosts entry: one label split and a compare against each listed suffix; test/remote.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/remote-hosts.ts > over_shared > some:0~b5fb94",
@@ -8661,16 +8297,8 @@
 			"reason": "config time, per label of an entry against a suffix's: one anchored regex test"
 		},
 		{
-			"id": "packages/image/src/remote-hosts.ts > label_re",
-			"reason": "module load, once per label of a suffix family: one escape"
-		},
-		{
 			"id": "packages/image/src/remote-hosts.ts > label_re > replace:1~b67932",
 			"reason": "module load, per special character of a family's label: one replacement"
-		},
-		{
-			"id": "packages/image/src/remote-hosts.ts > is_host_entry",
-			"reason": "config time, once per hosts entry; test/remote.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/remote-hosts.ts > entry_for",
@@ -8693,14 +8321,6 @@
 			"reason": "one compare per listed host per remote URL and redirect hop, at build and per remote file the endpoint makes; test/remote.test.ts runs it (fast-check)"
 		},
 		{
-			"id": "packages/image/src/remote-hosts.ts > host_rule",
-			"reason": "config time: one entry read per hosts entry; test/vercel.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/remote-hosts.ts > private_address",
-			"reason": "once per address a *.-listed host resolves to, per connection; its time is the resolver's; test/remote-image.test.ts runs it (fast-check)"
-		},
-		{
 			"id": "packages/image/src/remote-hosts.ts > private_address > some:0~bcdc15",
 			"reason": "nine prefix compares per IPv6 address resolved for a *.-listed host; test/remote-image.test.ts runs it"
 		},
@@ -8709,20 +8329,8 @@
 			"reason": "one shift per prefix compare; test/remote-image.test.ts runs it"
 		},
 		{
-			"id": "packages/image/src/remote-hosts.ts > in_v4",
-			"reason": "fifteen range compares per IPv4 address resolved for a *.-listed host; test/remote-image.test.ts runs it"
-		},
-		{
 			"id": "packages/image/src/remote-hosts.ts > in_v4 > some:0~5f70a8",
 			"reason": "one range compare; test/remote-image.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/remote-hosts.ts > v4_of",
-			"reason": "one regex test and four numbers per address; test/remote-image.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/remote-hosts.ts > v6_of",
-			"reason": "one split of at most eight groups per IPv6 address; test/remote-image.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/remote-fetch.ts > discard",
@@ -8731,10 +8339,6 @@
 		{
 			"id": "packages/image/src/remote-fetch.ts > discard > catch:0~a1b2d0",
 			"reason": "an empty catch of a body cancel; no work"
-		},
-		{
-			"id": "packages/image/src/remote-fetch.ts > too_large",
-			"reason": "only on a refused fetch: builds one error"
 		},
 		{
 			"id": "packages/image/src/remote-fetch.ts > body_of",
@@ -8763,14 +8367,6 @@
 		{
 			"id": "packages/image/src/remote-fetch.ts > fetch_image > timeout:0~a81881",
 			"reason": "closes the scope at the timeout, at most once per remote fetch"
-		},
-		{
-			"id": "packages/image/src/image-type.ts > image_type",
-			"reason": "at most nine short compares of an image's first bytes, once per remote fetch or card image; test/remote-request.test.ts and test/card-images.test.ts run it"
-		},
-		{
-			"id": "packages/image/src/image-type.ts > starts",
-			"reason": "at most eight byte compares; test/remote-request.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/remote-fetch.ts > web_get",
@@ -8821,42 +8417,6 @@
 			"reason": "network bound: copies one answer's headers into a Response, once per hop; test/remote.test.ts runs it"
 		},
 		{
-			"id": "packages/image/src/remote-image.ts > remoteImage",
-			"reason": "one URL parse and one SHA-256 of the URL (remote_id) per remoteImage() a server load calls; test/remote-image.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/remote-image.ts > remote_id",
-			"reason": "one SHA-256 of a URL (sha256.ts) per remoteImage(); test/remote-image.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/remote-image.ts > b64url",
-			"reason": "one base64url of 32 bytes per remoteImage(); test/remote-image.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/remote-image.ts > side",
-			"reason": "constant work: one integer check per side; test/remote-image.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/remote-image.ts > invalid",
-			"reason": "only on bad input: builds one error"
-		},
-		{
-			"id": "packages/image/src/sha256.ts > sha256",
-			"reason": "one SHA-256 of a URL (under a hundred bytes: two blocks) per remoteImage(); test/remote-image.test.ts runs it (fast-check against node:crypto)"
-		},
-		{
-			"id": "packages/image/src/sha256.ts > rotr",
-			"reason": "one rotate, six per round; test/remote-image.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/recipe.ts > recipe_tail",
-			"reason": "one source_tail, or one base64url of a remote URL, per file URL the server names; test/remote-image.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/recipe.ts > remote_of_tail",
-			"reason": "one regex, one base64url decode and one URL parse per remote file asked for; test/remote-image.test.ts runs it"
-		},
-		{
 			"id": "packages/image/src/server.ts > listed",
 			"reason": "one URL decode and one host match per remote file asked for; test/remote-request.test.ts runs it"
 		},
@@ -8897,60 +8457,24 @@
 			"reason": "build only: one byte search per remote source per prerendered file; test/build-write.test.ts runs it"
 		},
 		{
-			"id": "packages/image/src/vite/encoder.ts > remote_pattern",
-			"reason": "config time: one pattern per hosts entry, for a message; test/vercel.test.ts runs it"
-		},
-		{
 			"id": "packages/image/src/vite/vercel-config.ts > pattern_takes",
 			"reason": "build only: one regex test per remotePatterns entry per probe, once per build; test/vercel.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/vercel-config.ts > remote_missing",
-			"reason": "build only: once per build that lists vercel(); test/vercel.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/vite/vercel-config.ts > remote_missing > some:0~bce8b1",
 			"reason": "build only: one pattern_takes per remotePatterns entry"
 		},
 		{
-			"id": "packages/image/src/vite/remote.ts > file_of",
-			"reason": "module load only: three paths"
-		},
-		{
 			"id": "packages/image/src/vite/remote.ts > remote_module",
 			"reason": "build only: one virtual module's source per build; the e2e modes load it"
-		},
-		{
-			"id": "packages/image/src/vite/remote.ts > remote_src",
-			"reason": "build only: one base64url per remote image a module names; test/macro.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/remote.ts > url_of_remote_src",
-			"reason": "build only: one prefix check per resolved import; test/plugin.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/remote.ts > remote_name",
-			"reason": "build only: one sha256 of a URL per remote image; test/remote.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/vite/remote.ts > remote_url",
 			"reason": "build only: one URL parse and host check per remote image a module names; test/macro.test.ts runs it"
 		},
 		{
-			"id": "packages/image/src/vite/remote.ts > is_listed",
-			"reason": "build only: one URL parse per markdown image or frontmatter string; test/markdown.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/remote.ts > is_remote_file",
-			"reason": "build only: one path compare per og-image module; test/plugin.test.ts runs it"
-		},
-		{
 			"id": "packages/image/src/vite/remote.ts > read_kept",
 			"reason": "build only: reads one small JSON file per remote image per process; test/remote.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/remote.ts > write_atomic",
-			"reason": "build only: writes a fetched image and its JSON once per changed image; its time is the disk's"
 		},
 		{
 			"id": "packages/image/src/vite/remote.ts > fetched_file",
@@ -8989,14 +8513,6 @@
 			"reason": "config time, once per resolved config: one package.json read and a node_modules walk up the app's folders; packages/image/test/encoder-check.test.ts runs every branch"
 		},
 		{
-			"id": "packages/image/src/vite/encoder.ts > encoder_runtime",
-			"reason": "config time, once per resolved config: one adapter table lookup"
-		},
-		{
-			"id": "packages/image/src/vite/encoder.ts > adapter_kind",
-			"reason": "config time, at most twice per resolved config: up to five regex tests on the adapter name; test/encoder-check.test.ts runs every row"
-		},
-		{
 			"id": "packages/image/src/vite/encoder.ts > adapter_kind > find:0~7b7494",
 			"reason": "config time: one regex test per adapter row; test/encoder-check.test.ts runs it"
 		},
@@ -9021,10 +8537,6 @@
 			"reason": "config time, once per peer per resolved config: one module resolution from the app root, an answer of the file system"
 		},
 		{
-			"id": "packages/image/src/vite/peers.ts > listed_in",
-			"reason": "config time: one package.json field read per peer; test/peers.test.ts runs it"
-		},
-		{
 			"id": "packages/image/src/vite/peers.ts > listed_in > has",
 			"reason": "config time: one property read, at most three per peer"
 		},
@@ -9033,44 +8545,16 @@
 			"reason": "a dynamic import the module loader caches: the pixel work it hands out is measured in its own benches"
 		},
 		{
-			"id": "packages/image/src/vite/encoder.ts > sharp",
-			"reason": "config time: its options checked and one small object, once per vite.config load; test/encode-settings.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/encoder.ts > plain_object",
-			"reason": "config time, per option object sharp() reads: one type test"
-		},
-		{
-			"id": "packages/image/src/vite/encoder.ts > avif_effort_of",
-			"reason": "config time, once per plugin: the sharp() of a few encoders"
-		},
-		{
 			"id": "packages/image/src/vite/encoder.ts > avif_effort_of > find:0~98e869",
 			"reason": "per encoder of the check above (one to three), one field test"
-		},
-		{
-			"id": "packages/image/src/vite/encoder.ts > encoders_of",
-			"reason": "config time, once per plugin: an array check; packages/image/test/plugin.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/encoder.ts > maker_of",
-			"reason": "config time: a find over the app's encoders (one or two), once per resolved config and per maker module load"
 		},
 		{
 			"id": "packages/image/src/vite/encoder.ts > endpoint_of > find:0~65061e",
 			"reason": "config time: one comparison per encoder the app lists"
 		},
 		{
-			"id": "packages/image/src/vite/encoder.ts > endpoint_of",
-			"reason": "config time: one find over the encoders the app lists"
-		},
-		{
 			"id": "packages/image/src/vite/encoder.ts > cloudflare",
 			"reason": "config time, once per vite.config load: checks two options and filters the 27 needs; test/cloudflare.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/encoder.ts > namer_plan",
-			"reason": "build time, once per namer module: maps the encoders the app lists; test/cloudflare.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/vite/encoder.ts > namer_plan > filter:0~fa39ee",
@@ -9081,16 +8565,8 @@
 			"reason": "build time: one string per encoder the app lists"
 		},
 		{
-			"id": "packages/image/src/vite/encoder.ts > link_plan",
-			"reason": "build time: one filter of the fixed needs list per linking encoder; test/vercel.test.ts and test/cloudflare.test.ts run it"
-		},
-		{
 			"id": "packages/image/src/vite/encoder.ts > link_plan > filter:0~192a5f",
 			"reason": "build time: one lookup per need of a fixed 31-row list"
-		},
-		{
-			"id": "packages/image/src/vite/encoder.ts > vercel",
-			"reason": "config time, once per vite.config load: checks two options and filters the 31 needs; test/vercel.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/vite/encoder.ts > vercel > filter:0~c77c05",
@@ -9101,20 +8577,12 @@
 			"reason": "config time: sorts the default sizes, 15 numbers"
 		},
 		{
-			"id": "packages/image/src/vite/encoder.ts > whole_list",
-			"reason": "config time: checks and sorts the sizes or qualities an app passes vercel(), once per vite.config load; test/vercel.test.ts runs every refusal"
-		},
-		{
 			"id": "packages/image/src/vite/encoder.ts > whole_list > every:0~3ee636",
 			"reason": "config time: one integer check per size or quality the app lists"
 		},
 		{
 			"id": "packages/image/src/vite/encoder.ts > whole_list > sort:0~0af0c1",
 			"reason": "config time: one comparison per pair of sizes the app lists"
-		},
-		{
-			"id": "packages/image/src/vite/encoder.ts > widths_of",
-			"reason": "config time, once per image() call: a find over the encoders the app lists"
 		},
 		{
 			"id": "packages/image/src/vite/encoder.ts > widths_of > find:0~6eb69d",
@@ -9145,80 +8613,16 @@
 			"reason": "config time: one comparison per encoder the app lists"
 		},
 		{
-			"id": "packages/image/src/vite/vercel-config.ts > vercel_config_missing",
-			"reason": "build time, once per server build: compares a few short lists of sizes, qualities and formats; test/vercel.test.ts runs every gap"
-		},
-		{
 			"id": "packages/image/src/vite/vercel-config.ts > vercel_config_missing > some:0~628cdd",
 			"reason": "build time: one regex per remote pattern the adapter lists"
-		},
-		{
-			"id": "packages/image/src/encoders/capabilities.ts > cannot",
-			"reason": "build time: walks the fixed capability table once per encoder; test/cloudflare.test.ts snapshots it"
 		},
 		{
 			"id": "packages/image/src/encoders/capabilities.ts > cannot > filter:0~6be14e",
 			"reason": "build time: one table lookup per need of a fixed 27-row list"
 		},
 		{
-			"id": "packages/image/src/encoders/needs.ts > needs_of",
-			"reason": "render, per file of a live page with a non-sharp encoder: a set over at most 27 fixed needs, constant work; test/cloudflare.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/encoders/needs.ts > needs_of > filter:0~291c84",
-			"reason": "constant work: one set lookup per need of a fixed 27-row list"
-		},
-		{
-			"id": "packages/image/src/encoders/needs.ts > quarter",
-			"reason": "constant work: one modulo and four comparisons"
-		},
-		{
-			"id": "packages/image/src/encoders/cloudflare.ts > cloudflare_link",
-			"reason": "render, per file of a live page with cloudflare(): a fixed list of at most 12 options joined; snapshotted in test/cloudflare.test.ts"
-		},
-		{
-			"id": "packages/image/src/encoders/cloudflare.ts > cloudflare_steps",
-			"reason": "constant work: at most four transform objects from one recipe; test/cloudflare.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/encoders/cloudflare.ts > fit_of",
-			"reason": "once per Cloudflare link or binding step list: one source-kind test, constant work; test/cloudflare.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/encoders/cloudflare.ts > flip_of",
-			"reason": "constant work: two comparisons"
-		},
-		{
-			"id": "packages/image/src/encoders/cloudflare.ts > quality_of",
-			"reason": "constant work: one or two comparisons and a lookup"
-		},
-		{
 			"id": "packages/image/src/namers/resolve.ts > namer",
 			"reason": "once per process: closes over the plan the plugin wrote"
-		},
-		{
-			"id": "packages/image/src/encoders/vercel.ts > quality_of",
-			"reason": "constant work: one comparison and a lookup"
-		},
-		{
-			"id": "packages/image/src/encoders/vercel.ts > vercel_link",
-			"reason": "render, per file of a live page with vercel(): a find over its sizes and one escaped URL; snapshotted in test/vercel.test.ts"
-		},
-		{
-			"id": "packages/image/src/encoders/vercel.ts > vercel_link > find:0~b999a8",
-			"reason": "constant work: one comparison per size vercel() lists"
-		},
-		{
-			"id": "packages/image/src/encoders/vercel.ts > vercel_unmet",
-			"reason": "render, per file of a live page with vercel(): a scan of its sizes and qualities; test/vercel.test.ts runs every refusal"
-		},
-		{
-			"id": "packages/image/src/encoders/vercel.ts > vercel_unmet > some:0~b999a8",
-			"reason": "constant work: one comparison per size vercel() lists"
-		},
-		{
-			"id": "packages/image/src/layout.ts > snapped",
-			"reason": "render, per image laid out with an encoder that lists widths (vercel()): the ladder (at most a dozen widths) snapped over the sizes; test/vercel.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/layout.ts > snapped > map:0~e2fca9",
@@ -9239,14 +8643,6 @@
 		{
 			"id": "packages/image/src/messages.ts > IMAGE_ERRORS > image_vercel_config > details",
 			"reason": "error path: the docs page's words"
-		},
-		{
-			"id": "packages/image/src/namers/resolve.ts > unmet",
-			"reason": "constant work: a find over at most 27 needs"
-		},
-		{
-			"id": "packages/image/src/namers/resolve.ts > unmet > find:0~6e2a55",
-			"reason": "constant work: one includes over at most 27 needs"
 		},
 		{
 			"id": "packages/image/src/makers/binding.ts > CacheStore > constructor",
@@ -9277,10 +8673,6 @@
 			"reason": "the Images binding's work (a remote service), once per file; test/binding-maker.test.ts and the cloudflare e2e mode run it"
 		},
 		{
-			"id": "packages/image/src/makers/binding.ts > binding_of",
-			"reason": "constant work: two property reads and a type check"
-		},
-		{
 			"id": "packages/image/src/makers/binding.ts > stream_of",
 			"reason": "constant work: wraps the bytes in a stream"
 		},
@@ -9305,20 +8697,8 @@
 			"reason": "a message's prose for its docs page and the printed message: constant text"
 		},
 		{
-			"id": "packages/image/src/vite/encoder.ts > maker_module",
-			"reason": "config time: one string per build, when Vite loads virtual:ogygia-image/maker; packages/image/test/plugin.test.ts runs it"
-		},
-		{
 			"id": "packages/image/src/vite/encoder.ts > namer_module",
 			"reason": "config time: one constant string per build, when Vite loads virtual:ogygia-image/namer; packages/image/test/plugin.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/encoder.ts > file_of",
-			"reason": "module load: three fileURLToPath calls, once per process"
-		},
-		{
-			"id": "packages/image/src/vite/options.ts > check_encoders",
-			"reason": "config time, once per plugin: a check over the app's encoders (one or two); packages/image/test/options.test.ts runs every branch"
 		},
 		{
 			"id": "packages/image/src/vite/options.ts > check_encoders > map:0~b8435c",
@@ -9329,16 +8709,8 @@
 			"reason": "config time: one set lookup per encoder the app lists"
 		},
 		{
-			"id": "packages/image/src/namers/endpoint.ts > name",
-			"reason": "constant work: returns null (sharp has no links), once per live file URL a render names"
-		},
-		{
 			"id": "packages/image/src/makers/none.ts > make",
 			"reason": "constant work: one rejection per endpoint ask, in an app whose encoders make no file at its endpoint"
-		},
-		{
-			"id": "packages/image/src/on-disk.ts > exists",
-			"reason": "one existsSync, in dev (an image added since start) or after the build's end (an SPA fallback page) only; test/server-after-build.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/reader.ts > read_original",
@@ -9347,10 +8719,6 @@
 		{
 			"id": "packages/image/src/verify.ts > verify",
 			"reason": "constant work per endpoint request around app.verify (core's HMAC, measured in core's capability benches) and parse_recipe (measured); test/server.test.ts runs every refusal"
-		},
-		{
-			"id": "packages/content/src/markdown/rehype-text-lt.ts > escape_text_lt",
-			"reason": "compile time, once per markdown text node: returns at once without a `<`, else one pass over the text; the markdown compile benches include it"
 		},
 		{
 			"id": "packages/content/src/markdown/rehype-text-lt.ts > rehypeTextLt",
@@ -9449,20 +8817,12 @@
 			"reason": "constant work: the signer's refusal response (a 403 with two headers), on a refusal only"
 		},
 		{
-			"id": "packages/image/src/verify.ts > message",
-			"reason": "the server realm's glue over app.sign / app.verify (core's HMAC, measured in core's capability benches) and Kit's event; recipe_path and parse_recipe are measured; test/server.test.ts runs it"
-		},
-		{
 			"id": "packages/image/src/server.ts > no_encoder",
 			"reason": "a runtime without sharp: one coded warning per process, then a constant 500; test/server-no-encoder.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/server.ts > prerendered",
 			"reason": "prerender only: one set lookup, one appended line and one channel message per recipe a page names; test/server-prerender.test.ts and the e2e static and base builds run it"
-		},
-		{
-			"id": "packages/image/src/store.ts > built_channel",
-			"reason": "prerender and build only: one string per recipe noted and one per build; test/build-head-start.test.ts and the e2e static and base builds run it"
 		},
 		{
 			"id": "packages/image/src/server.ts > root_relative",
@@ -9589,10 +8949,6 @@
 			"reason": "dev only (the hook is not in a build): wraps each page request's resolve; the e2e dev mode runs it"
 		},
 		{
-			"id": "packages/image/src/pixels.ts > within",
-			"reason": "constant work per remote file made: three divisions and a box; test/remote-request.test.ts runs it"
-		},
-		{
 			"id": "packages/image/src/vite/font-face.ts > face_of",
 			"reason": "build time, once per card font file: reads its name and OS/2 tables; test/card.test.ts runs it, fuzzed"
 		},
@@ -9605,32 +8961,12 @@
 			"reason": "message wording: the docs build only"
 		},
 		{
-			"id": "packages/image/src/share-rule.ts > unshown_share_images",
-			"reason": "dev only: one walk of core's tag reader (measured in core's markup benches) over a page chunk, an attribute read per meta tag; test/card.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/recipe.ts > card_of_tail",
-			"reason": "constant work per card file asked or noted: one regex and one base64url decode of at most 2048 characters; test/card.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/card-browser.ts > card_in_browser",
-			"reason": "browser only, and only to refuse: throws image_no_server; test/card.test.ts runs it"
-		},
-		{
 			"id": "packages/image/src/card.ts > card",
 			"reason": "once per card module load: returns the card's descriptor maker; test/card.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/card.ts > card > <anonymous>~02b444",
 			"reason": "once per card a page names: card_json over props of at most 2048 characters, one SHA-256 of under 2.2 KB (sha256.ts, fast-checked) and one mint (measured with the recipes); test/card.test.ts and the e2e card pages run it"
-		},
-		{
-			"id": "packages/image/src/card.ts > card_json",
-			"reason": "once per card a page names: a canonical JSON walk of props capped at 2048 characters; test/card.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/card.ts > canonical",
-			"reason": "once per card a page names: a canonical JSON walk of props capped at 2048 characters; test/card.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/card.ts > canonical > map:0~2eec34",
@@ -9641,20 +8977,8 @@
 			"reason": "once per card a page names: a canonical JSON walk of props capped at 2048 characters; test/card.test.ts runs it"
 		},
 		{
-			"id": "packages/image/src/card.ts > plain",
-			"reason": "constant work: one prototype read per object in a card's props; test/card.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/card.ts > refuse",
-			"reason": "an error path only: throws image_card_props; test/card.test.ts runs it"
-		},
-		{
 			"id": "packages/image/src/card.ts > card_id",
 			"reason": "once per card a page names and per card file made: one SHA-256 of under 2.2 KB; test/card.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/card.ts > b64url",
-			"reason": "constant work: 32 bytes to base64url, once per card id; test/card.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/cards/list.ts > find_card",
@@ -9747,10 +9071,6 @@
 		{
 			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_share_format > text",
 			"reason": "message text, built only when said (a dev warning, once per URL); the e2e dev mode says it"
-		},
-		{
-			"id": "packages/image/src/vite/macro.ts > member_of",
-			"reason": "build only, an error path: names what a macro call's first argument is; test/card-build.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/vite/font-face.ts > font_face",
@@ -9881,10 +9201,6 @@
 			"reason": "build time, once per server build's end: makes the build's reader of a card's images; test/card.test.ts runs the reader it wraps"
 		},
 		{
-			"id": "packages/image/src/vite/card.ts > compiled_css",
-			"reason": "build time, once per module a card reaches: one regex scan of its built code for its compiled CSS; test/card-build.test.ts runs it"
-		},
-		{
 			"id": "packages/image/src/vite/card.ts > compiled_css > map:0~2b89ca",
 			"reason": "once per compiled CSS block a card's module holds: one capture read"
 		},
@@ -9927,10 +9243,6 @@
 		{
 			"id": "packages/image/src/settle.ts > undecoded",
 			"reason": "only on a remote image that does not decode: builds one error and keeps it in the failure memory"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > shown_urls",
-			"reason": "build time, once per prerendered card that showed a remote image: one JSON.parse of a few URLs; test/build-write.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/vite/build-files.ts > shown_urls > every:0~b7a0fd",
@@ -9977,10 +9289,6 @@
 			"reason": "only on a fetched card image that does not fit: one route and one error"
 		},
 		{
-			"id": "packages/image/src/cards/images.ts > routed",
-			"reason": "once per image a card draw names: a prefix test and at most one URL parse; test/card.test.ts runs it"
-		},
-		{
 			"id": "packages/image/src/cards/images.ts > routed > some:0~869aa2",
 			"reason": "once per image a card draw names: two prefix tests"
 		},
@@ -10001,20 +9309,8 @@
 			"reason": "per string value of a card's element: one url( test, a replace only where it holds one"
 		},
 		{
-			"id": "packages/image/src/cards/images.ts > prop_kind",
-			"reason": "per prop of a card's element: one or two set lookups"
-		},
-		{
 			"id": "packages/image/src/cards/images.ts > drawn_image",
 			"reason": "once per image a card draw names: one read and one fit (sharp), next to which this is nothing; test/card-images.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/cards/images.ts > as_buffer",
-			"reason": "once per <img> a card draw names: one copy of a card-sized image's bytes"
-		},
-		{
-			"id": "packages/image/src/cards/images.ts > drawable",
-			"reason": "once per card draw: one walk of the element tree satori is handed; test/card-images.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/cards/images.ts > drawable > visit",
@@ -10037,18 +9333,6 @@
 			"reason": "once per image a card draw names: sharp reads its header and, when larger than the card, makes it smaller; native work, timed by sharp, not steps; test/card-images.test.ts runs it"
 		},
 		{
-			"id": "packages/image/src/maker.ts > unreadable",
-			"reason": "an error path only: once per failed make or fit, at most three regex tests of its message; test/card-images.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/maker.ts > source_failure",
-			"reason": "an error path only: once per failed make or fit, one unreadable() and at most one error built; test/card-images.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/cards/fit.ts > card_scale",
-			"reason": "once per image a card draw names: three divisions and a square root"
-		},
-		{
 			"id": "packages/image/src/cards/engine.ts > fit_of",
 			"reason": "once per card draw: makes its fitter"
 		},
@@ -10057,20 +9341,8 @@
 			"reason": "once per card draw: one tree walk, then one read per image; test/card.test.ts runs it"
 		},
 		{
-			"id": "packages/image/src/cards/images.ts > data_bytes",
-			"reason": "once per data: URL a card draw names: one decode to check its image type; test/card.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/cards/images.ts > is_ref",
-			"reason": "once per address-like value of a card's element: one prefix test"
-		},
-		{
 			"id": "packages/image/src/cards/images.ts > no_images",
 			"reason": "only when a card names an image with no reader given: one rejection; test/card.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/cards/images.ts > refused",
-			"reason": "only on a refused card image: builds one coded error; test/card.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/cards/read.ts > endpoint_images",
@@ -10085,32 +9357,8 @@
 			"reason": "once per server start: per image under src/, one tail of its URL and one split; test/card-endpoint-read.test.ts runs it"
 		},
 		{
-			"id": "packages/image/src/vite/card.ts > file_of",
-			"reason": "once per plugin load: five module paths; the plugin's tests run it"
-		},
-		{
-			"id": "packages/image/src/vite/card.ts > font_file",
-			"reason": "build time, once per font a card call names: resolves and reads the file; test/card-build.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/card.ts > is_card_component",
-			"reason": "build and dev, once per module transformed and per import resolved from a card component: one indexOf, one endsWith and one regex; test/card.test.ts runs it"
-		},
-		{
 			"id": "packages/image/src/vite/card.ts > read_file",
 			"reason": "build time, once per module of a card's graph: one file read; test/card-build.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/card.ts > rel_of",
-			"reason": "build time, one path.relative per card file and per module of its graph; test/card-build.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/card.ts > side",
-			"reason": "build time, constant work: one integer check per card side; test/card-build.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/card.ts > with_injected_css",
-			"reason": "build and dev, once per card component compiled: one walk of core's tag reader to its options tag; test/card.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/vite/build-files.ts > BuildMakes > constructor",
@@ -10179,10 +9427,6 @@
 		{
 			"id": "packages/image/src/vite/build-files.ts > line_of > queue:0~d19d08 > start > finally:0~4717e4",
 			"reason": "build time, once per file the build makes or writes: a start and a release; test/build-write.test.ts and the e2e static and base builds run it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > noted_original",
-			"reason": "build time, once per prerendered file made: one or two exists checks and a file read; test/build-write.test.ts and the e2e static and base builds run it"
 		},
 		{
 			"id": "packages/image/src/messages.ts > IMAGE_ERRORS > image_watch_rebuild > text",
@@ -10257,52 +9501,12 @@
 			"reason": "constant work per request: one null check; in a prerender, once, one appended line; test/server-prerender.test.ts runs it"
 		},
 		{
-			"id": "packages/image/src/encoders/cloudflare.ts > CLOUDFLARE_LINKS > link",
-			"reason": "constant work: calls cloudflare_link, one link built from one recipe"
-		},
-		{
-			"id": "packages/image/src/encoders/cloudflare.ts > CLOUDFLARE_LINKS > unmet",
-			"reason": "constant: no limits past the capability table"
-		},
-		{
-			"id": "packages/image/src/encoders/vercel.ts > VERCEL_LINKS > link",
-			"reason": "constant work: calls vercel_link, one find over the sizes"
-		},
-		{
-			"id": "packages/image/src/encoders/vercel.ts > VERCEL_LINKS > unmet",
-			"reason": "render, per file of a live page on vercel(): one find over its sizes and one over its qualities; test/vercel.test.ts runs every branch"
-		},
-		{
-			"id": "packages/image/src/namers/resolve.ts > code_of",
-			"reason": "constant work: one property read"
-		},
-		{
-			"id": "packages/image/src/vite/encoder.ts > check_platform",
-			"reason": "config time, once per server build: one table lookup; test/plugin.test.ts runs every row's answer"
-		},
-		{
 			"id": "packages/image/src/vite/encoder.ts > check_platform > find:0~9a8f5e",
 			"reason": "config time: one find over the encoders the app lists"
 		},
 		{
-			"id": "packages/image/src/vite/encoder.ts > originals_pattern",
-			"reason": "config time: one regex escape of one path"
-		},
-		{
 			"id": "packages/image/src/vite/encoder.ts > vercel_images",
 			"reason": "config time: one object spread"
-		},
-		{
-			"id": "packages/image/src/vite/index.ts > originals_of",
-			"reason": "config time: one template string"
-		},
-		{
-			"id": "packages/image/src/vite/options.ts > check_qualities",
-			"reason": "config time, once per vite.config load: one includes per preset; test/vercel.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/options.ts > list_rule",
-			"reason": "config time, once per vite.config load: a few passes over a list of at most three encoders; test/options.test.ts runs every refusal"
 		},
 		{
 			"id": "packages/image/src/vite/options.ts > list_rule > filter:0~2f857f",
@@ -10325,10 +9529,6 @@
 			"reason": "config time, on a refusal only: one name per encoder"
 		},
 		{
-			"id": "packages/image/src/vite/vercel-config.ts > local_missing",
-			"reason": "once per vercel() server build, after the adapter: two or three regex tests per localPatterns entry; test/vercel.test.ts runs every branch"
-		},
-		{
 			"id": "packages/image/src/vite/vercel-config.ts > local_missing > some:0~1c71a3",
 			"reason": "once per build: one pass over the adapter's localPatterns"
 		},
@@ -10337,24 +9537,12 @@
 			"reason": "once per build: one pass over the adapter's localPatterns"
 		},
 		{
-			"id": "packages/image/src/vite/vercel-config.ts > matches",
-			"reason": "once per build: one regex test"
-		},
-		{
 			"id": "packages/image/src/store.ts > FileStore > static shared",
 			"reason": "once per store folder per process: a map lookup, and the load started the first time; test/server.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/store.ts > FileStore > static shared > catch:0~a1b2d0",
 			"reason": "once per store folder per process: a map lookup, and the load started the first time; test/server.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/store.ts > note_origin",
-			"reason": "once per prerender: one file written with the origin Kit prerenders at; test/server-prerender.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/store.ts > origin_of",
-			"reason": "once per build: one small file read at the build's end; test/build-write.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/source-id.ts > source_id",
@@ -10873,26 +10061,6 @@
 			"reason": "a module that fails one parse only: empties two sets before the next read; proven in packages/compiler/test/island-imports.test.ts › a module that does not parse gives the specifiers it spells"
 		},
 		{
-			"id": "packages/compiler/src/driver.ts > Compiler > #closure",
-			"reason": "a class method over the build's island graph (not replayable): the island closure walk, once per island at prescan and once per client build at buildStart, linear in the modules an island reaches; proven in packages/compiler/test/island-closure-packages.test.ts"
-		},
-		{
-			"id": "packages/compiler/src/driver.ts > Compiler > #app_resolve",
-			"reason": "a class method over the app's file system (not replayable): one import of the prescan walk, a few stat calls; proven in packages/compiler/test/island-closure-alias.test.ts"
-		},
-		{
-			"id": "packages/compiler/src/driver.ts > Compiler > #bundler_resolve",
-			"reason": "a class method that asks the bundler's resolver (a function: not cloneable), once per level of the client build's walk; proven in packages/compiler/test/island-closure-packages.test.ts"
-		},
-		{
-			"id": "packages/compiler/src/driver.ts > Compiler > #imports_of",
-			"reason": "a class method over the compiler's import memo (not replayable): one map read per walked file, else island_imports, which its tests replay; proven in packages/compiler/test/island-closure-packages.test.ts"
-		},
-		{
-			"id": "packages/compiler/src/driver.ts > Compiler > follow_island_closure",
-			"reason": "build only, once per client leg at buildStart: takes the bundler's resolver (a function: not cloneable) and drives #closure; proven in packages/compiler/test/island-closure-packages.test.ts"
-		},
-		{
 			"id": "packages/compiler/src/driver.ts > Compiler > #imports_app_shim",
 			"reason": "OGYGIA_RULES builds only, client leg: one #imports_of read per module transformed outside the island graph; proven in packages/compiler/test/island-closure-packages.test.ts"
 		},
@@ -11017,10 +10185,6 @@
 			"reason": "build only, once per server leg written: hands on to the app build; test/build-end.test.ts runs it"
 		},
 		{
-			"id": "packages/image/src/handoff.ts > leave_handoff",
-			"reason": "build time, a few times per build: writes the environment; test/build-write.test.ts runs it"
-		},
-		{
 			"id": "packages/image/src/vite/build-files.ts > cache_dir",
 			"reason": "build time, once per build: a folder made; test/build-write.test.ts runs it"
 		},
@@ -11029,16 +10193,8 @@
 			"reason": "build time, at most once per build that failed: one map lookup; test/build-end-hooks.test.ts runs it"
 		},
 		{
-			"id": "packages/image/src/vite/build-files.ts > drop_run",
-			"reason": "build time, at most once per build: writes the environment; test/build-write.test.ts runs it"
-		},
-		{
 			"id": "packages/image/src/vite/build-files.ts > files_of",
 			"reason": "build time, once per watched build whose end failed: reads the prerendered folders; test/build-write.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > ended_run",
-			"reason": "build time, once per build: one object; test/build-write.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/vite/build-files.ts > late_run",
@@ -11057,14 +10213,6 @@
 			"reason": "build time, once per build: a folder made, with a random name; test/build-write.test.ts runs it"
 		},
 		{
-			"id": "packages/image/src/vite/build-files.ts > remove_marked",
-			"reason": "build time, once per build that failed or rebuild: reads every prerendered file; test/build-write.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > rooted",
-			"reason": "build time, a few times per build: one comparison, or writes the environment; test/build-write.test.ts runs it"
-		},
-		{
 			"id": "packages/image/src/vite/build-files.ts > served",
 			"reason": "build time, once per build or dev server: loads sharp and opens a store; test/build-write.test.ts runs it"
 		},
@@ -11079,10 +10227,6 @@
 		{
 			"id": "packages/image/src/vite/build-end.ts > AppBuild > #alone",
 			"reason": "build only, a few times per app build: a lock taken and freed; test/build-end.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > remove_run",
-			"reason": "build time, once per build's end: one folder checked, then deleted; test/run-folder.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/vite/build-files.ts > run_folder",
@@ -11137,10 +10281,6 @@
 			"reason": "build time, once per build or dev server with no cache: one string; test/run-folder.test.ts runs it"
 		},
 		{
-			"id": "packages/image/src/vite/build-files.ts > holds",
-			"reason": "build time, once per build's end, two path comparisons; test/run-folder.test.ts runs it"
-		},
-		{
 			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_run_kept > text",
 			"reason": "a message's one line for its warning: one template, printed when a build's end keeps a notes folder that is no run's; test/run-folder.test.ts runs it"
 		},
@@ -11171,18 +10311,6 @@
 		{
 			"id": "packages/image/src/store.ts > own_temp_home",
 			"reason": "a few times per build, dev server or maker that is handed a handoff: one folder checked; test/store-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/store.ts > real_path",
-			"reason": "a few times per build: a few stats and one real path; test/store-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/store.ts > vouch",
-			"reason": "a few times per build or dev server: one real path and one thread data write; test/store-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/store.ts > within",
-			"reason": "a few times per build, over the few folders this process vouched for: one relative path; test/store-folder.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/vite/build-files.ts > own_folders",
@@ -11219,14 +10347,6 @@
 		{
 			"id": "packages/image/src/store.ts > working_cache_home",
 			"reason": "a few times per build, dev server, maker or prerender that is handed a handoff: one stat and one real path; test/store-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > own_notes",
-			"reason": "build time, a few times per build or dev server that is handed a handoff: one notes file checked; test/run-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > vouch_cache",
-			"reason": "build time, a few times per build or dev server that takes a held handoff: one cache folder vouched for; test/store-folder.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_run_refused > text",
@@ -11901,28 +11021,12 @@
 			"reason": "browser only (#2296): takes a woken region down (a custom element and its island: not cloneable), constant work; proven in apps/palaestra/e2e/lazy-chunk-retry.spec.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/hydrate-core.ts > root_markers",
-			"reason": "browser only (#2296): puts the region root's four markers in its envelope (DOM nodes: not cloneable), one walk of the region's children; proven in packages/core/test/browser/hydrate-direct.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/hydrate-core.ts > rooted",
-			"reason": "browser only (#2296): the region root's props, one object (a component and a catcher: not cloneable), constant work; proven in packages/core/test/browser/hydrate-direct.test.ts"
-		},
-		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > wake_island > hydrate_island:5~9ae357",
 			"reason": "browser only (#2296): hands a woken region's render failure to its element, constant work; proven in apps/palaestra/e2e/lazy-chunk-retry.spec.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/network.ts > refused",
 			"reason": "one property read of an error's code (#2326), constant work; proven in packages/core/test/network-next-try.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/page-decoders.ts > page_value_decoders",
-			"reason": "browser only (#2296): the page's decoders with the boot's lenient reviver over the ref one (a map of functions: not cloneable), constant work; proven in packages/core/test/browser/class-download-seeds.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/render-catcher.ts > RenderCatcher > constructor",
-			"reason": "browser only (#2296): a region's catcher, two fields (a callback: not cloneable), constant work; proven in packages/core/test/browser/live-region-page-value.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > hydrate_live > mount_failure",
@@ -12269,10 +11373,6 @@
 			"reason": "dev only (DEV_CHECKS, folds out of production), and cold: at most once per new visitor first read after the answer left; proven in packages/router/test/router-hook-order.test.ts"
 		},
 		{
-			"id": "packages/core/src/server/late-wire.ts > late_failed",
-			"reason": "cold: once per streamed part that failed after the page went out (a warning line); proven in packages/router/test/router-allow-visitor-late.test.ts"
-		},
-		{
 			"id": "packages/router/src/router.ts > Stopped > constructor",
 			"reason": "an error path: once per request a guard or a load stopped; proven in packages/router/test/router-dispatch.test.ts"
 		},
@@ -12301,10 +11401,6 @@
 			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/test/profiler-page-beacon-parity.test.ts"
 		},
 		{
-			"id": "packages/core/src/hooks.ts > hole_page_keys",
-			"reason": "per region request, one table read; proven in packages/core/test/page-lookup-nodes.test.ts"
-		},
-		{
 			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > outside_page_nodes_differ > details",
 			"reason": "the message's prose, read once per route when Kit runs a route's loads differently from the build"
 		},
@@ -12321,36 +11417,12 @@
 			"reason": "per page request or lookup, one bounded map read or write (512 paths kept); proven in packages/core/test/page-lookup-nodes.test.ts"
 		},
 		{
-			"id": "packages/core/src/server/render-page.ts > PageRoutes > route",
-			"reason": "per page request or lookup, one bounded map read or write (512 paths kept); proven in packages/core/test/page-lookup-nodes.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/render-page.ts > PageRoutes > seen",
-			"reason": "per page request or lookup, one bounded map read or write (512 paths kept); proven in packages/core/test/page-lookup-nodes.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/render-page.ts > PageRoutes > static get",
-			"reason": "per process: the route table's owner, made once; proven in packages/core/test/page-lookup-nodes.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/render-page.ts > PageRoutes > static reset",
-			"reason": "per process: the route table's owner, made once; proven in packages/core/test/page-lookup-nodes.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/render-page.ts > PageRoutes > trusted",
-			"reason": "per page request or lookup, one bounded map read or write (512 paths kept); proven in packages/core/test/page-lookup-nodes.test.ts"
-		},
-		{
 			"id": "packages/core/src/server/render-page.ts > asked_data",
 			"reason": "rules builds only (folds out of production): notes a key read outside the request's need; proven in packages/core/test/page-lookup-nodes.test.ts"
 		},
 		{
 			"id": "packages/core/src/server/render-page.ts > asked_data > Proxy:1~70095f > get",
 			"reason": "rules builds only (folds out of production): notes a key read outside the request's need; proven in packages/core/test/page-lookup-nodes.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/render-page.ts > need_page_keys",
-			"reason": "per region request, one weak-map write; proven in packages/core/test/page-lookup-nodes.test.ts"
 		},
 		{
 			"id": "packages/compiler/src/kit.ts > route_server_nodes",
@@ -12361,23 +11433,7 @@
 			"reason": "build time, once per server build: each page route's server nodes; proven against Kit's own manifest in packages/compiler/test/route-tree-kit.test.ts"
 		},
 		{
-			"id": "packages/compiler/src/link/load-keys.ts > function_keys",
-			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
-		},
-		{
-			"id": "packages/compiler/src/link/load-keys.ts > literal_keys",
-			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
-		},
-		{
 			"id": "packages/compiler/src/link/load-keys.ts > load_keys",
-			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
-		},
-		{
-			"id": "packages/compiler/src/link/load-keys.ts > returns_of",
-			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
-		},
-		{
-			"id": "packages/compiler/src/link/load-keys.ts > unwrap",
 			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
 		},
 		{
@@ -12405,14 +11461,6 @@
 			"reason": "once per masked lookup Kit answered differently: lets the answer go; proven in packages/core/test/page-facts-failures.test.ts"
 		},
 		{
-			"id": "packages/core/src/server/page-facts.ts > look_up_page > some:0~11ae0b",
-			"reason": "once per page lookup: one pass over Kit's answer nodes, a handful; proven in packages/core/test/page-lookup-nodes.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/page-facts.ts > why_mask_differs",
-			"reason": "once per page lookup: one pass over Kit's answer nodes, a handful; proven in packages/core/test/page-lookup-nodes.test.ts"
-		},
-		{
 			"id": "packages/datashake/src/index.ts > page_reads > server_keys",
 			"reason": "build time, once per server region of a server build: the page.data keys its server render reads; proven in packages/datashake/test/server-reads.test.ts"
 		},
@@ -12423,10 +11471,6 @@
 		{
 			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > rule_page_lookup_key_skipped > text",
 			"reason": "the message's prose, read once per broken rule in a rules build"
-		},
-		{
-			"id": "packages/core/src/server/islands-endpoint.ts > IslandsEndpoint > #page_keys",
-			"reason": "per region request or batch call, one payload search and one table read; proven in packages/core/test/page-lookup-nodes.test.ts"
 		},
 		{
 			"id": "packages/core/src/server/islands-endpoint.ts > payload_holds_code",
@@ -12445,10 +11489,6 @@
 			"reason": "rules builds only (folded out of production): a lookup that skipped a load checked once against a whole one; proven in packages/core/test/page-lookup-nodes.test.ts"
 		},
 		{
-			"id": "packages/core/src/server/render-page.ts > request_local:0~150ef4 > trustedFlights:0~6eb7f0 > run > then:0~1e11de",
-			"reason": "per page lookup, once: notes the answer and hands it on; proven in packages/core/test/page-lookup-nodes.test.ts"
-		},
-		{
 			"id": "packages/core/src/server/rules.ts > install_server_rules > add:1~d59ec5",
 			"reason": "rules builds only (folded out of production): one array read per rule check"
 		},
@@ -12457,19 +11497,7 @@
 			"reason": "rules builds only (folded out of production): a lookup that skipped a load checked once against a whole one; proven in packages/core/test/page-lookup-nodes.test.ts"
 		},
 		{
-			"id": "packages/compiler/src/link/load-keys.ts > bound_names",
-			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
-		},
-		{
 			"id": "packages/compiler/src/link/load-keys.ts > bound_names > every:0~357c1e",
-			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
-		},
-		{
-			"id": "packages/compiler/src/link/load-keys.ts > declared_names",
-			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
-		},
-		{
-			"id": "packages/compiler/src/link/load-keys.ts > names_elsewhere",
 			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
 		},
 		{
@@ -12513,24 +11541,8 @@
 			"reason": "dev and rules builds only, once per check: reads the module-level key registry (hidden state by design: the registry is the page's one router CSS table); proven in packages/core/test/component-css-head-once.test.ts"
 		},
 		{
-			"id": "packages/core/src/region-snippet.ts > freeze_live_snippets",
-			"reason": "once per hole per render; JSON-exact props return at the first check"
-		},
-		{
-			"id": "packages/core/src/region-snippet.ts > freeze_live",
-			"reason": "called only for a function a hole's props hold"
-		},
-		{
-			"id": "packages/core/src/region-parts/hole-facts.svelte.ts > HoleFacts > derived:0~0ed3d5",
-			"reason": "once per hole: the props it hands on, read by the endpoint, wire and identity"
-		},
-		{
 			"id": "packages/core/src/portable-form.ts > to_portable",
 			"reason": "the one property read the walk did inline before; with_portable_forms's own measure counts it"
-		},
-		{
-			"id": "packages/core/src/portable-form.ts > map_functions",
-			"reason": "the walk with_portable_forms ran before, now shared with the hole freeze; its callers' measures count it"
 		},
 		{
 			"id": "packages/compiler/src/vite/index.ts > ogygia > server_marks_plugin:0~0d1b81",
@@ -12623,22 +11635,6 @@
 		{
 			"id": "packages/core/src/context-bridge.ts > left_behind > fail",
 			"reason": "only when an island uses a key the server left behind: one coded error thrown; proven in packages/core/test/browser/context-refused-key.test.ts"
-		},
-		{
-			"id": "packages/core/src/store-transport.ts > store_tag",
-			"reason": "one WeakMap lookup and one property read per store encoded; proven in packages/core/test/boundary-seam.test.ts"
-		},
-		{
-			"id": "packages/core/src/region-snippet.ts > cross_fn",
-			"reason": "one brand check per function in an island's props, then freeze_bare; constant work besides the freeze, which the region benches measure through capture_static"
-		},
-		{
-			"id": "packages/core/src/region-snippet.ts > freeze_bare",
-			"reason": "reads the snippet mark once and hands the snippet to capture_static (measured by the region benches), or refuses: constant work of its own"
-		},
-		{
-			"id": "packages/core/src/region-snippet.ts > prepare > map_functions:1~17a816",
-			"reason": "per function in an island's props: picks its portable form and calls cross_fn, constant work of its own"
 		},
 		{
 			"id": "packages/datashake/src/analysis.ts > declared_names > flatMap:0~d317e0",
