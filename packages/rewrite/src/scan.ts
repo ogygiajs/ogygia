@@ -97,7 +97,7 @@ export interface ScanState {
 }
 
 const OWN_ROOT =
-	'it has a declarative shadow root of its own (a <template shadowrootmode> the browser attaches to it), which a render would empty';
+	' a declarative shadow root of its own (a <template shadowrootmode> the browser attaches to it), which a render would empty';
 
 const K_REGION = 1;
 const K_ISLAND = 2;
@@ -408,23 +408,23 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 				raw_body = at.end;
 				raw_name = name;
 			}
-			if (
-				open !== null &&
-				name === 'template' &&
-				elements.pushed &&
-				elements.cut === open.height &&
-				template_kind(
-					name,
-					false,
-					html,
-					at.ne,
-					open.name,
-					(state.kinds[open.height - 1] & K_ROOTED) !== 0
-				) === TEMPLATE_ROOT
-			) {
-				if (start !== -1) refused.push({ name: open.name, failed: OWN_ROOT });
-				open = null;
-				start = -1;
+			if (open !== null && name === 'template' && elements.pushed) {
+				const up = elements.cut - 1;
+				const host = up >= open.height - 1 ? elements.name_at(up) : '';
+				const own = up === open.height - 1;
+				if (
+					(own || (host !== '' && custom_name(host) && test_name(m, host) === true)) &&
+					template_kind(name, false, html, at.ne, host, (state.kinds[up] & K_ROOTED) !== 0) ===
+						TEMPLATE_ROOT
+				) {
+					if (start !== -1)
+						refused.push({
+							name: open.name,
+							failed: `${own ? 'it has' : `a <${host}> inside it has`}${OWN_ROOT}`
+						});
+					open = null;
+					start = -1;
+				}
 			}
 			if (open === null) {
 				if (name === 'template') {
