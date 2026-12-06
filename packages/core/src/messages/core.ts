@@ -284,8 +284,31 @@ export const ERRORS = {
 			answers this way.
 		`
 	},
+	prop_not_serializable: {
+		text: (a: { entry: string; detail: string }): string => prose`
+			island "${a.entry}": a captured prop is not serializable — ${a.detail}. Captured host values
+			cross the boundary via devalue; functions/Promises cannot, and a class instance only can
+			when the class declares a static [ogygia.wire] codec. Pass a serializable value, add a
+			codec, or move that logic inside the island component.
+		`,
+		details: (): string => prose`
+			An island's props are serialized into the page so the browser can hydrate it. Functions
+			and promises cannot be serialized, and a class instance can only when its class declares
+			a wire codec.
+
+			Pass plain data, give the class a codec, or move the logic inside the island.
+		`
+	},
 	function_prop_cannot_cross: {
-		text: (a: { where: string; reason: string }): string => prose`
+		text: (a: { where: string; reason: string; to?: 'region' }): string =>
+			a.to === 'region'
+				? prose`
+			${a.where} is a function that can't cross into the region — ${a.reason}. A region's props
+			go to its endpoint as data and come back on each render, so they must be serializable:
+			pass data as props and keep the behavior inside the region's component. A snippet
+			crosses as the HTML it renders.
+		`
+				: prose`
 			${a.where} is a function that can't cross the island boundary — ${a.reason}. Island props
 			must be SERIALIZABLE; a function crosses only as a Svelte snippet that freezes to HTML, and
 			this one didn't. Usually one of:
@@ -309,6 +332,28 @@ export const ERRORS = {
 			crosses. The handle carries the locals it reads as values, so assigning to the page's state
 			from it changes only its own copy. A snippet with parameters crosses live when it is declared as a
 			snippet. Children that contain another island cannot be frozen yet.
+		`
+	},
+	store_method_cannot_cross: {
+		text: (a: {
+			where: string;
+			method: string;
+			to?: 'region';
+			accessor?: boolean;
+		}): string => prose`
+			${a.where} holds a store whose ${a.accessor ? 'accessor' : 'method'} \`${a.method}\` can't
+			cross to the browser:
+			ogygia does not know the factory that makes the store, so only its value would cross, as a
+			plain writable. Mark its factory with import.meta.og.store(factory) so the
+			${a.to === 'region' ? 'region' : 'island'} rebuilds the store, methods and all, from its
+			value.
+		`,
+		details: (): string => prose`
+			A store crosses into an island as its value, and the island rebuilds it. A plain store
+			(subscribe, set, update) is rebuilt as a writable. A store with methods of its own, such as
+			a persisted store's \`reset\`, needs its factory on the other side, because methods are
+			code and never cross. The build finds most factories on its own; mark any other with
+			\`import.meta.og.store(factory)\`.
 		`
 	},
 	snippet_freeze_not_installed: {
@@ -1126,18 +1171,6 @@ export const WARNINGS = {
 			the host's (#2221, https://github.com/ogygiajs/ogygia/issues/2221). Outside those, a page
 			whose own region imports the module and carries no env, or one that does not decode, is an
 			ogygia bug: please report it with the page that shows it.
-		`
-	},
-	store_not_extensible: {
-		text: (a: { tag: string }): string => prose`
-			store "${a.tag}": the store object is not extensible (frozen/sealed), so it cannot carry
-			its factory brand — it will cross boundaries as a plain writable (custom methods
-			unavailable). Brand before freezing, or leave the store extensible.
-		`,
-		details: (): string => prose`
-			A store crosses into an island with a mark naming the factory that rebuilds it. A frozen
-			store cannot take the mark, so it crosses as a plain writable. Freeze it after it is
-			branded, or leave it extensible.
 		`
 	},
 	store_factory_missing: {

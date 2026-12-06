@@ -188,21 +188,7 @@ export const SERVER_ERRORS = {
 			Pass less: an id the region looks up on the server instead of the record itself.
 		`
 	},
-	prop_not_serializable: {
-		text: (a: { entry: string; detail: string }): string => prose`
-			island "${a.entry}": a captured prop is not serializable — ${a.detail}. Captured host values
-			cross the boundary via devalue; functions/Promises cannot, and a class instance only can
-			when the class declares a static [ogygia.wire] codec. Pass a serializable value, add a
-			codec, or move that logic inside the island component.
-		`,
-		details: (): string => prose`
-			An island's props are serialized into the page so the browser can hydrate it. Functions
-			and promises cannot be serialized, and a class instance can only when its class declares
-			a wire codec.
 
-			Pass plain data, give the class a codec, or move the logic inside the island.
-		`
-	},
 	island_deps_handoff_missing: {
 		text: (a: { kind: string; tried: string; error: string }): string => prose`
 			the client build's handoff (og-region-deps.json) is ${a.kind}${a.error ? ` (${a.error})` : ''}:

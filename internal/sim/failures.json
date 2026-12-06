@@ -2907,6 +2907,12 @@
 		},
 		{
 			"site": "packages/core/src/server/props-wire.ts > stringify_props > throw:0",
+			"reason": "a callback refused on the wire is said again naming the island and the prop; proved by hand: the rethrow removed wraps it as prop_not_serializable and turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a refusal on the wire, inside a Map the props walk does not enter, names the island and the prop"
+		},
+		{
+			"site": "packages/core/src/server/props-wire.ts > stringify_props > throw:1",
 			"reason": "`throw new OgygiaError('prop_not_serializable', { entry, detail });`: proved: the throw removed turns the test red, twice",
 			"test": "packages/core/test/props-wire.test.ts",
 			"name": "a non-serializable prop (a class instance with no codec) throws the teaching error"
@@ -3230,16 +3236,10 @@
 			"name": "errors as a FUNCTION (not a snippet), naming the prop and the callback case"
 		},
 		{
-			"site": "packages/core/src/region-snippet.ts > prepare_region_props > throw:1",
-			"reason": "a callback that takes arguments and never calls the renderer it is handed is refused; proved by hand: the throw removed lets it cross as an empty snippet and turns the test red",
+			"site": "packages/core/src/region-snippet.ts > freeze_bare > throw:0",
+			"reason": "a function without the build's snippet mark is refused without running; proved by hand: the throw removed lets the callback run and turns the test red",
 			"test": "packages/core/test/plain-function-prop.test.ts",
-			"name": "a callback that takes arguments and never throws is refused, never crossing as an empty snippet (#2272)"
-		},
-		{
-			"site": "packages/core/src/region-snippet.ts > prepare_region_props > throw:0",
-			"reason": "a test reaches it: a callback that takes no arguments is refused before it runs; the throw removed lets the callback run and the test red",
-			"test": "packages/core/test/plain-function-prop.test.ts",
-			"name": "a callback that does not throw is refused before it runs, never crossing as an empty snippet"
+			"name": "a callback is refused without running: at the top, inside a Map, or in a <Provide>"
 		},
 		{
 			"site": "packages/core/src/region-snippet.ts > capture_static > throw:0",
@@ -4698,12 +4698,6 @@
 			"reason": "`throw new OgygiaError('og_derived_formula_missing');`: proved: the throw removed turns the test red, twice",
 			"test": "packages/core/test/refusals.test.ts",
 			"name": "a derived store revived without its formula"
-		},
-		{
-			"site": "packages/core/src/store-transport.ts > mark_store > catch:0",
-			"reason": "`catch { if (typeof console !== 'undefined') { warn('store_not_extensi…`: proved: the catch made to rethrow turns the test red, twice",
-			"test": "packages/core/test/quiet-failures.test.ts",
-			"name": "a store that cannot take its tag is returned as is, and said"
 		},
 		{
 			"site": "packages/core/src/html.ts > Html > constructor > throw:0",
@@ -6864,6 +6858,96 @@
 			"reason": "a rendered host the browser may build apart from its markup gets no plan, said as rewrite_host_unplanned, and goes out as the render wrote it",
 			"test": "packages/rewrite/test/rewrite.test.ts",
 			"name": "a host the page owns that loses its plan where the walk is unsure says rewrite_host_unplanned (review 12 MEDIUM)"
+		},
+		{
+			"site": "packages/core/src/context-bridge.ts > serialize_context > catch:0",
+			"reason": "a <Provide> value the wire refuses as a callback is said again naming its context key; proved by hand: the catch removed leaves the unnamed refusal and turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a callback in a <Provide>’s values is refused, naming its context key (#2385)"
+		},
+		{
+			"site": "packages/core/src/context-bridge.ts > serialize_context > throw:0",
+			"reason": "the refusal is thrown again naming the context key; proved by hand: throwing e unchanged turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a callback in a <Provide>’s values is refused, naming its context key (#2385)"
+		},
+		{
+			"site": "packages/core/src/callback-refused.ts > refused_key > catch:0",
+			"reason": "the probe of each key catches the refusal to find the key that holds the callback; proved by hand: returning undefined there turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a callback in a <Provide>’s values is refused, naming its context key (#2385)"
+		},
+		{
+			"site": "packages/core/src/context-bridge.ts > serialize_context > throw:1",
+			"reason": "a <Provide>'s refusal is placed at its context key; proved by hand: throwing the bare refusal turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a callback in a <Provide>’s values is refused, naming its context key (#2385)"
+		},
+		{
+			"site": "packages/core/src/region-snippet.ts > prepare_region_props > catch:0",
+			"reason": "reading an island's props threw: a refusal passes through, any other error is said naming the prop; proved by hand: letting it through bare turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a prop's getter that throws is reported naming the island and the prop"
+		},
+		{
+			"site": "packages/core/src/region-snippet.ts > prepare_region_props > throw:0",
+			"reason": "the error from reading an island's props, said naming the prop; proved by hand: throwing the raw error turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a prop's getter that throws is reported naming the island and the prop"
+		},
+		{
+			"site": "packages/core/src/region-snippet.ts > read_failed > catch:0",
+			"reason": "the probe that finds which prop's read throws: its catch is the answer, the prop it names; proved by hand: skipping it turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a prop's getter that throws is reported naming the island and the prop"
+		},
+		{
+			"site": "packages/core/src/context-bridge.ts > left_behind > fail > throw:0",
+			"reason": "an island that reads a setContext key left behind fails loud with store_method_cannot_cross naming the key; proved by hand: returning undefined instead turns the test red",
+			"test": "packages/core/test/browser/context-refused-key.test.ts",
+			"name": "an island that reads a key left behind fails loud with the code, naming the key"
+		},
+		{
+			"site": "packages/core/src/server/region-endpoint.ts > mint_server_region > catch:0",
+			"reason": "a server region's refusal is caught to place it at the region and prop; proved by hand: the bare refusal turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a server region names its id and prop"
+		},
+		{
+			"site": "packages/core/src/server/region-endpoint.ts > mint_server_region > throw:1",
+			"reason": "the placed refusal of a server region's prop; proved by hand: the bare refusal turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a server region names its id and prop"
+		},
+		{
+			"site": "packages/core/src/server/region-props.ts > encode_region_props > throw:0",
+			"reason": "a held region's refusal is thrown, placed, instead of degrading to no endpoint; proved by hand: returning null again turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a held region names its id and prop, instead of degrading quietly"
+		},
+		{
+			"site": "packages/core/src/server/transport.ts > encode > catch:0",
+			"reason": "a refusal in Kit's transport is caught to say it is a load's data; proved by hand: the bare refusal turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "Kit's transport (a load's data) names the method and speaks of the browser, not an island"
+		},
+		{
+			"site": "packages/core/src/server/transport.ts > encode > throw:0",
+			"reason": "the refusal placed at Kit's transport, any other error as it is; proved by hand: the bare refusal turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "Kit's transport (a load's data) names the method and speaks of the browser, not an island"
+		},
+		{
+			"site": "packages/core/src/store-transport.ts > register_store_kind > encode > throw:0",
+			"reason": "an unregistered store with a method of its own is refused, naming the method; proved by hand: the throw removed lets it cross without its methods and turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a writable with a method added"
+		},
+		{
+			"site": "packages/compiler/src/vite/server-marks.ts > server_marks > not-ok:0",
+			"reason": "a module the parser refuses gets no marks; proved by hand: reading the program anyway throws and turns the test red",
+			"test": "packages/compiler/test/server-marks.test.ts",
+			"name": "leaves a module that does not parse alone"
 		}
 	],
 	"impossible": [

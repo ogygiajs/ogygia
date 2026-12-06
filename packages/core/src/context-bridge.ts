@@ -10,13 +10,15 @@
  */
 import { getContext, hasContext, setContext as svelte_set_context } from 'svelte';
 import { parse, stringify } from 'devalue';
-import { DEV } from 'esm-env';
+import { BROWSER, DEV } from 'esm-env';
 import { REF_WIRE_KEY, ref_reducer, ref_reviver, batch } from './ref.ts';
+import { say_left_behind } from '#region-server';
 // PULL-registration: kinds register inside the seam functions below (idempotent, tree-shake-proof,
 // and the modules stay free of import-time side effects).
 import { register_wire_kind } from './live-transport.ts';
 import { register_store_kind, register_derived_kind } from './store-transport.ts';
 import { register_snippet_kind } from './region-snippet.ts';
+import { is_refusal, place_refusal, refused_at } from './callback-refused.ts';
 import { register_fn_kind } from './fn-transport.ts';
 
 function ensure_ctx_kinds(): void {
@@ -28,7 +30,7 @@ function ensure_ctx_kinds(): void {
 }
 import { boundary_problems } from './boundary.ts';
 import { record_ctx, type SetContextOptions } from './context-registry.ts';
-import { key_label, key_name, key_of } from './contract/context-key.ts';
+import { REFUSED_NAME, key_label, key_name, key_of } from './contract/context-key.ts';
 import { boot_link } from './runtime/lazy-link.ts';
 import { L_SERVER_CHANNEL } from './runtime/boot-link-index.ts';
 import { page_value_decoders } from './runtime/page-decoders.ts';
@@ -63,9 +65,21 @@ export function crossing_values(values: object): Record<string, unknown> {
 /** Serialize a `<Provide>`'s values for the DOM — same codec as island props (one hub key). */
 export function serialize_context(values: object): string {
 	ensure_ctx_kinds();
-	return escape_script_text(
-		stringify(crossing_values(values), { [REF_WIRE_KEY]: ref_reducer(PROVIDE_FAMILIES) })
-	);
+	const crossing = crossing_values(values);
+	try {
+		return escape_script_text(
+			stringify(crossing, { [REF_WIRE_KEY]: ref_reducer(PROVIDE_FAMILIES) })
+		);
+	} catch (e) {
+		if (BROWSER) throw e;
+		throw place_refusal(
+			e,
+			crossing,
+			'<Provide>',
+			(k) => `context key \`${k}\``,
+			(v) => stringify({ v }, { [REF_WIRE_KEY]: ref_reducer(PROVIDE_FAMILIES) })
+		);
+	}
 }
 
 /**
@@ -81,37 +95,59 @@ function stringify_bridgeable(value: unknown): string {
 	return escape_script_text(stringify(value, { [REF_WIRE_KEY]: ref_reducer(BRIDGE_FAMILIES) }));
 }
 
+/** DEV threshold for the page-marker payload — islands ship context into every page's HTML. */
+const CTX_SIZE_WARN_BYTES = 32 * 1024;
+
+type LeftBehind = [where: string, method: string, accessor?: 1];
+
 /**
  * Serialize the drop-in `setContext` page-root bag for the DOM marker. A layout may `setContext` a
  * FUNCTION (e.g. `trackPageView`) or a DOM-holding object — values that genuinely can't cross an
  * island boundary. Rather than crash the page (or bridge a broken value), drop the offenders
  * key-by-key and bridge the rest; in DEV each drop is explained by the boundary classifier (key +
- * path + what to do), so a missing context inside an island is never a mystery. Returns null if
- * nothing serializable remains. The happy path (all serializable) is a single `stringify`.
+ * path + what to do), so a missing context inside an island is never a mystery. A store with a
+ * method of its own is left behind too, said on the server in every build
+ * (`store_method_cannot_cross`, naming the key), and written under `REFUSED_NAME` so an island that
+ * reads it fails loud with the same code. Returns null if nothing remains. The happy path (all
+ * serializable) is a single `stringify`.
  */
-/** DEV threshold for the page-marker payload — islands ship context into every page's HTML. */
-const CTX_SIZE_WARN_BYTES = 32 * 1024;
-
 export function serialize_provided_context(map: Map<string, unknown>): string | null {
 	const obj: Record<string, unknown> = {};
-	for (const [k, v] of map) obj[k] = v;
+	for (const [k, v] of map)
+		Object.defineProperty(obj, k, {
+			value: v,
+			enumerable: true,
+			writable: true,
+			configurable: true
+		});
 	try {
 		const payload = stringify_bridgeable(obj);
 		if (DEV && payload.length > CTX_SIZE_WARN_BYTES) warn_ctx_size(map, payload.length);
 		return payload;
 	} catch {
 		const safe: Record<string, unknown> = {};
+		let refused: Record<string, LeftBehind> | undefined;
 		for (const k in obj) {
 			try {
 				stringify_bridgeable({ [k]: obj[k] });
 				safe[k] = obj[k];
 				if (DEV) warn_boundary(k, obj[k], false);
-			} catch {
-				// Can't bridge (function / DOM / unwired class) — native setContext still served the
-				// same-root tree; islands won't see this key. In DEV, say exactly why.
+			} catch (e) {
+				if (
+					!BROWSER &&
+					is_refusal(e) &&
+					(e as { code: string }).code === 'store_method_cannot_cross'
+				) {
+					const { method, accessor } = e as { method: string; accessor?: boolean };
+					const where = refused_at(e, 'setContext', `context key ${context_key_label(k)}`).where;
+					say_left_behind(k, where, method, accessor);
+					(refused ??= {})[k] = accessor ? [where, method, 1] : [where, method];
+					continue;
+				}
 				if (DEV) warn_boundary(k, obj[k], true);
 			}
 		}
+		if (refused) safe[REFUSED_NAME] = refused;
 		return Object.keys(safe).length ? stringify_bridgeable(safe) : null;
 	}
 }
@@ -127,6 +163,11 @@ function warn_ctx_size(map: Map<string, unknown>, total: number): void {
 		.map(([k, n]) => `${key_label(key_of(k))} ~${(n / 1024).toFixed(1)}kB`)
 		.join(', ');
 	warn('context_marker_large', { size: (total / 1024).toFixed(1), top });
+}
+
+function context_key_label(name: string): string {
+	const key = key_of(name);
+	return typeof key === 'string' ? `\`${key}\`` : key_label(key);
 }
 
 /** DEV: explain a dropped (or degraded-but-bridged) context key via the classifier. */
@@ -189,8 +230,14 @@ export function collect_provided_context(
 		map ??= new Map();
 		// Nearest wins: the scoped walk sees the closest provider FIRST, and the page root LAST.
 		for (const name in values) {
+			if (name === REFUSED_NAME) continue;
 			const key = key_of(name);
 			if (!map.has(key)) map.set(key, values[name]);
+		}
+		const refused = values[REFUSED_NAME] as Record<string, LeftBehind> | undefined;
+		for (const name in refused) {
+			const key = key_of(name);
+			if (!map.has(key)) map.set(key, left_behind(refused[name]));
 		}
 	};
 	while (el) {
@@ -202,6 +249,13 @@ export function collect_provided_context(
 	// Page-level root from the drop-in `setContext` (emitted once by the handle before `</body>`).
 	if (typeof document !== 'undefined') fold(page_ctx());
 	return map;
+}
+
+function left_behind([where, method, accessor]: LeftBehind): object {
+	const fail = (): never => {
+		throw new OgygiaError('store_method_cannot_cross', { where, method, accessor: !!accessor });
+	};
+	return new Proxy({}, new Proxy({}, { get: () => fail }));
 }
 
 /** The page's context root, found and parsed ONCE per document (every island's hydrate asks; a

@@ -2,13 +2,27 @@
 // (both are functions), so ogygia freezes it via SSR — and when that fails it USED to blame "a snippet
 // can't cross an island boundary", which is wrong when the author passed a callback, not a snippet.
 // The error must lead with "function", name the prop, and put the plain-function case first.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import vm from 'node:vm';
+import { parse } from 'devalue';
 import { prepare_region_props } from '../src/region-snippet.ts';
 import { SnippetRender } from '../src/snippet-render.ts';
 import { createRawSnippet, type Snippet } from 'svelte';
 import * as fixture from './fixtures/BareSnippet.svelte';
+import { derived, readable, writable } from 'svelte/store';
+import { PropsWire } from '../src/server/props-wire.ts';
+import { make_region_endpoint, mint_server_region } from '../src/server/region-endpoint.ts';
+import { serialize_context, serialize_provided_context } from '../src/context-bridge.ts';
+import { ogygiaServerTransport } from '../src/server/transport.ts';
+import { REF_WIRE_KEY } from '../src/ref.ts';
+import { store_methods } from '../src/store-transport.ts';
+import { key_name } from '../src/contract/context-key.ts';
 
-const { bare_snippet } = fixture as unknown as { bare_snippet: () => Snippet };
+// the mark ogygia's server build gives every compiled snippet and createRawSnippet
+const SNIPPET = Symbol.for('ogygia.snippet');
+const marked = <T extends object>(fn: T): T => Object.assign(fn, { [SNIPPET]: true });
+const bare_snippet = () =>
+	marked((fixture as unknown as { bare_snippet: () => Snippet }).bare_snippet());
 const SVELTE_SERVER: string = 'svelte/internal/server';
 const { invalid_default_snippet } = (await import(SVELTE_SERVER)) as {
 	invalid_default_snippet: () => void;
@@ -68,8 +82,10 @@ describe('a plain function passed as an island prop', () => {
 		}
 	);
 
-	it('a compiled snippet that takes arguments and renders an empty value still freezes (#2272)', () => {
-		const text = (r: { push(s: string): void }, value?: () => string) => r.push(value?.() ?? '');
+	it('a marked snippet that takes arguments and renders an empty value still freezes (#2272)', () => {
+		const text = marked((r: { push(s: string): void }, value?: () => string) =>
+			r.push(value?.() ?? '')
+		);
 		const out = prepare_region_props({ text });
 		expect((out.text as { __ogRegion?: { h: string } }).__ogRegion?.h).toBe('');
 	});
@@ -80,9 +96,9 @@ describe('a plain function passed as an island prop', () => {
 		);
 	});
 
-	it('a compiled parameterless snippet and a createRawSnippet take an argument, so they freeze and are never refused', () => {
+	it('a compiled parameterless snippet and a createRawSnippet, marked by the build, freeze and are never refused', () => {
 		const compiled = bare_snippet();
-		const raw = createRawSnippet(() => ({ render: () => '<p>raw</p>' }));
+		const raw = marked(createRawSnippet(() => ({ render: () => '<p>raw</p>' })));
 		const out = prepare_region_props({ compiled, raw });
 		const html = (v: unknown) => (v as { __ogRegion?: { h: string } }).__ogRegion?.h;
 		expect(html(out.compiled)).toBe('<h2>hi</h2>');
@@ -103,5 +119,401 @@ describe('a plain function passed as an island prop', () => {
 		const out = prepare_region_props({ children: snip });
 		// branded → not re-frozen, same reference kept
 		expect(out.children).toBe(snip);
+	});
+});
+
+describe('a callback inside a prop (#2385)', () => {
+	const cross = (v: unknown) =>
+		new PropsWire(prepare_region_props({ v }, 'Probe'), 'Probe').wire(null).text;
+	const callback = (item: unknown) => void item;
+	it.each([
+		['an object', { config: { onSelect: callback } }],
+		['an array', [callback]],
+		['a Map', new Map([['onSelect', callback]])],
+		['a Set', new Set([callback])],
+		["a store's value", writable(callback)],
+		['an object, taking no arguments', { config: { onSave: () => 1 } }]
+	])('a callback inside %s is refused, never crossing as an empty snippet', (_, v) => {
+		expect(() => cross(v)).toThrow(/function_prop_cannot_cross/);
+	});
+
+	it("a callback in a server region's props is refused, never crossing to its render as an empty snippet", () => {
+		expect(() => mint_server_region('Probe', { onSave: callback })).toThrow(
+			/function_prop_cannot_cross/
+		);
+	});
+
+	it('a callback in an object that takes no arguments is refused before it runs, naming the prop that holds it', () => {
+		let calls = 0;
+		const handlers = { onSave: () => (calls += 1) };
+		expect(() => prepare_region_props({ handlers }, 'Probe')).toThrow(
+			/island Probe: prop `handlers` is a function that can't cross/
+		);
+		expect(calls, 'the callback ran on the server').toBe(0);
+	});
+
+	it("an object's own method (toJSON) is refused, not frozen", () => {
+		expect(() => prepare_region_props({ item: { id: 1, toJSON: () => 'one' } })).toThrow(
+			/function_prop_cannot_cross/
+		);
+	});
+
+	it('a compiled snippet nested in a prop still freezes to its HTML before the body renders', () => {
+		const out = prepare_region_props({ rows: [{ icon: bare_snippet() }] });
+		const icon = (out.rows as { icon: { __ogRegion?: { h: string } } }[])[0].icon;
+		expect(icon.__ogRegion?.h).toBe('<h2>hi</h2>');
+	});
+
+	it('a refusal on the wire, inside a Map the props walk does not enter, names the island and the prop', () => {
+		expect(() => cross(new Map([['onSelect', callback]]))).toThrow(
+			/^\[ogygia\] island Probe: a function inside prop `v` is a function that can't cross/
+		);
+	});
+
+	it('a snippet inside an object or an array still freezes to its HTML', () => {
+		const raw = marked(createRawSnippet(() => ({ render: () => '<p>raw</p>' })));
+		expect(cross({ slots: { raw }, list: [bare_snippet()] })).toMatch(
+			/\\u003Cp>raw\\u003C\/p>[\s\S]*\\u003Ch2>hi\\u003C\/h2>/
+		);
+	});
+});
+
+describe('a Svelte component passed as a prop (#2522)', () => {
+	const component = () => {
+		const C = (r: { push(s: string): void }) => r.push('<p>card</p>');
+		return Object.assign(C, { [Symbol.for('ogygia.component')]: true });
+	};
+
+	it('is refused, naming the prop, never frozen to its default render', () => {
+		expect(() => prepare_region_props({ Icon: component() }, 'Probe')).toThrow(
+			/island Probe: prop `Icon` is a function that can't cross[\s\S]*Svelte component/
+		);
+	});
+
+	it('says what to do in words that fit an island and a region alike', () => {
+		expect(() => prepare_region_props({ Icon: component() }, 'Probe')).toThrow(
+			/Svelte component, which crosses neither as a snippet nor as a value: import it in the component that renders it, or pass a snippet that renders it/
+		);
+	});
+
+	it('inside an object or a Map is refused too', () => {
+		expect(() => prepare_region_props({ icons: { close: component() } })).toThrow(
+			/Svelte component/
+		);
+		expect(() =>
+			new PropsWire(prepare_region_props({ m: new Map([['c', component()]]) }), 'Probe').wire(null)
+		).toThrow(/island Probe: a function inside prop `m`[\s\S]*Svelte component/);
+	});
+});
+
+describe('a store in a prop crosses live, its methods never taken for callbacks (#2385)', () => {
+	it.each([
+		['writable', () => writable(0)],
+		['readable', () => readable(0)],
+		['derived', () => derived(writable(1), (n: number) => n * 2)]
+	])('a %s store crosses as itself, at the top of the props or inside an object', (_, make) => {
+		const count = make();
+		const out = prepare_region_props({ count, nested: { count } }, 'P');
+		expect(out.count).toBe(count);
+		expect((out.nested as { count: unknown }).count).toBe(count);
+		expect(new PropsWire(out, 'P').wire(null).text).toMatch(/store/);
+	});
+});
+
+describe('a null-prototype object in a prop (#2385)', () => {
+	it.each([
+		['NaN', Number.NaN],
+		['a snippet', bare_snippet()]
+	])('holding %s keeps its null prototype through the props walk', (_, held) => {
+		const bag = Object.assign(Object.create(null) as Record<string, unknown>, { held, n: 1 });
+		const out = prepare_region_props({ bag }, 'P');
+		expect(Object.getPrototypeOf(out.bag)).toBe(null);
+	});
+});
+
+it('a callback in a <Provide>’s values is refused, naming its context key (#2385)', () => {
+	expect(() => serialize_context({ theme: 'dark', onSave: (x: unknown) => void x })).toThrow(
+		/<Provide>: context key `onSave` is a function/
+	);
+});
+
+const wire_of = (v: unknown) =>
+	new PropsWire(prepare_region_props({ v }, 'Probe'), 'Probe').wire(null).text;
+
+describe('a snippet is told from a callback by the mark the build gives it, never by calling it (#2531, #2532)', () => {
+	// what `{#snippet empty()}{/snippet}` compiles to on the server, with the build's mark
+	const empty = () => marked(function empty(_renderer: unknown) {});
+
+	it('an empty compiled snippet crosses at every depth', () => {
+		expect(() => wire_of({ rows: [{ icon: empty() }] })).not.toThrow();
+		expect(() => wire_of(new Map([['a', empty()]]))).not.toThrow();
+		expect(() => serialize_context({ footer: empty() })).not.toThrow();
+	});
+
+	it('a callback is refused without running: at the top, inside a Map, or in a <Provide>', () => {
+		let calls = 0;
+		const onSave = (v: unknown) => {
+			calls++;
+			void v;
+		};
+		expect(() => prepare_region_props({ onSave }, 'Probe')).toThrow(/can't cross/);
+		expect(() => wire_of(new Map([['k', onSave]]))).toThrow(/can't cross/);
+		expect(() => serialize_context({ onSave })).toThrow(/can't cross/);
+		expect(calls, 'the callback ran on the server').toBe(0);
+	});
+});
+
+describe('a store with methods of its own is refused, never crossing without them (#2385)', () => {
+	const s = writable(0);
+	class Svc {
+		subscribe(run: (v: number) => void) {
+			run(0);
+			return () => {};
+		}
+		onClick() {}
+	}
+	it.each([
+		[
+			'an object with a store’s subscribe and a callback',
+			{ subscribe: s.subscribe, onClick: () => 1 }
+		],
+		['a writable with a method added', Object.assign(writable(0), { reset: () => 1 })],
+		['a subscribe and an add', { subscribe: s.subscribe, add: () => 1 }],
+		['a class instance with a method besides subscribe', new Svc()]
+	])('%s', (_, store) => {
+		expect(() => wire_of({ api: store })).toThrow(/can't cross/);
+	});
+});
+
+describe('a store refused in an island prop keeps its own words (#2385)', () => {
+	class S2 {
+		subscribe(run: (v: number) => void) {
+			run(0);
+			return () => {};
+		}
+		bump() {}
+	}
+	const wired = () =>
+		new PropsWire(prepare_region_props({ s: new S2() }, 'Probe'), 'Probe').wire(null);
+
+	it('names the island, the prop and the method, and how to fix it', () => {
+		expect(wired).toThrow(/island Probe[\s\S]*prop `s`[\s\S]*`bump`/);
+		expect(wired).toThrow(/import\.meta\.og\.store\(factory\)/);
+	});
+
+	it('is not told as a snippet that did not freeze', () => {
+		expect(wired).not.toThrow(/Svelte snippet/);
+	});
+});
+
+describe('a store with a method of its own is refused on every path it crosses by, each naming where (#2385)', () => {
+	const with_reset = () => Object.assign(writable(0), { reset() {} });
+
+	it('setContext leaves that key behind and says so, naming the key and the method, while the other keys cross', () => {
+		const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		try {
+			const payload = serialize_provided_context(
+				new Map<string, unknown>([
+					['theme', 'dark'],
+					['cart', with_reset()]
+				])
+			);
+			expect(payload).toContain('dark');
+			expect(said.mock.calls.flat().join('\n')).toMatch(
+				/setContext: context key `cart`[\s\S]*`reset`/
+			);
+		} finally {
+			said.mockRestore();
+		}
+	});
+
+	it('a server region names its id and prop', () => {
+		expect(() => mint_server_region('E', { s: with_reset() })).toThrow(
+			/region E: prop `s`[\s\S]*`reset`/
+		);
+	});
+
+	it('a held region names its id and prop, instead of degrading quietly', () => {
+		expect(() => make_region_endpoint('E', { s: with_reset() })).toThrow(
+			/region E: prop `s`[\s\S]*`reset`/
+		);
+	});
+
+	it("Kit's transport (a load's data) names the method and speaks of the browser, not an island", () => {
+		const encode = () => ogygiaServerTransport[REF_WIRE_KEY].encode(with_reset());
+		expect(encode).toThrow(/`reset`/);
+		expect(encode).toThrow(/load/);
+		expect(encode).not.toThrow(/island boundary/);
+	});
+
+	it("Kit's transport keeps the refusal's own words for where, and adds that it was Kit's transport", () => {
+		const encode = () => ogygiaServerTransport[REF_WIRE_KEY].encode(with_reset());
+		expect(encode).toThrow(/a value that crosses, in Kit's transport/);
+	});
+
+	it('a method behind a getter is refused too, without running the getter', () => {
+		let ran = 0;
+		const store = Object.defineProperty(writable(0), 'reset', {
+			get: () => {
+				ran++;
+				return () => 1;
+			}
+		});
+		expect(() => wire_of({ s: store })).toThrow(/`reset`/);
+		expect(ran).toBe(0);
+	});
+
+	it("a class store that extends a built-in is not refused for the built-in's methods", () => {
+		class Bus extends EventTarget {
+			subscribe(run: (v: number) => void) {
+				run(0);
+				return () => {};
+			}
+			set(_v: number) {}
+			update(_f: (v: number) => number) {}
+		}
+		expect(() => wire_of({ s: new Bus() })).not.toThrow();
+	});
+});
+
+describe('a region refuses a function or a store with methods in its props in words about a region (#2385, decision 143)', () => {
+	const with_reset = () => Object.assign(writable(0), { reset() {} });
+
+	it('a held region names the prop that is itself a function', () => {
+		const mint = () => make_region_endpoint('E', { format: (n: number) => String(n) });
+		expect(mint).toThrow(/region E: prop `format` is a function that can't cross into the region/);
+		expect(mint).not.toThrow(/Island props/);
+	});
+
+	it('a held region names the prop that holds a function inside it', () => {
+		expect(() => make_region_endpoint('E', { on: { save: (v: unknown) => v } })).toThrow(
+			/region E: a function inside prop `on` is a function that can't cross into the region/
+		);
+	});
+
+	it('a server region names the prop that is itself a function', () => {
+		expect(() => mint_server_region('E', { format: (n: number) => String(n) })).toThrow(
+			/region E: prop `format` is a function that can't cross into the region/
+		);
+	});
+
+	it('a held region says the region rebuilds a store, not an island', () => {
+		const mint = () => make_region_endpoint('E', { s: with_reset() });
+		expect(mint).toThrow(/so the region rebuilds the store/);
+		expect(mint).not.toThrow(/island/);
+	});
+});
+
+describe('nothing callable crosses quietly, and a failure says where (#2385, review r6)', () => {
+	const cb = () => 1;
+
+	it.each([
+		['an array', () => Object.assign([1], { extra: cb })],
+		['a Date', () => Object.assign(new Date(0), { cb })],
+		['a RegExp', () => Object.assign(/x/, { cb })],
+		['a boxed BigInt', () => Object.assign(Object(1n) as object, { cb })]
+	])('a callback kept as an extra property of %s is refused, naming the prop', (_, make) => {
+		expect(() => prepare_region_props({ p: make() }, 'I')).toThrow(
+			/island I: prop `p`[\s\S]*function_prop_cannot_cross|island I: prop `p` is a function|island I: a function inside prop `p`/
+		);
+	});
+
+	it("a prop's getter that throws is reported naming the island and the prop", () => {
+		const p = {
+			get bad() {
+				throw new Error('the getter failed');
+			}
+		};
+		expect(() => prepare_region_props({ p }, 'I')).toThrow(
+			/island "?I"?[\s\S]*prop `p`[\s\S]*the getter failed/
+		);
+	});
+
+	it('a store from another realm with only subscribe, set and update crosses', () => {
+		const realm = vm.createContext({});
+		const store = vm.runInContext(
+			'(() => { let v = 0; return { subscribe(f) { f(v); return () => {}; }, set(x) { v = x; }, update(g) { v = g(v); } }; })()',
+			realm
+		) as object;
+		expect(store_methods(store)).toEqual([]);
+		expect(() => wire_of({ s: store })).not.toThrow();
+	});
+
+	it("a Map subclass from another realm is not refused for Map's own methods", () => {
+		const realm = vm.createContext({});
+		const store = vm.runInContext(
+			'class S extends Map { subscribe(f) { f(1); return () => {}; } set() { return this; } update() {} }; new S()',
+			realm
+		) as object;
+		expect(store_methods(store)).toEqual([]);
+	});
+
+	it('a store with no prototype still has its own methods found', () => {
+		const bare = Object.assign(Object.create(null) as object, writable(0), { reset() {} });
+		expect(store_methods(bare).map((m) => m.name)).toEqual(['reset']);
+	});
+
+	it('a getter on a store is named an accessor, not a method', () => {
+		class Counter {
+			subscribe(run: (v: number) => void) {
+				run(0);
+				return () => {};
+			}
+			set(_v: number) {}
+			update(_f: (v: number) => number) {}
+			get count() {
+				return 3;
+			}
+		}
+		expect(() => wire_of({ s: new Counter() })).toThrow(/accessor `count`/);
+	});
+
+	it('a method under a symbol key is refused too', () => {
+		const store = Object.assign(writable(0), { [Symbol('reset')]: () => 1 });
+		expect(() => wire_of({ s: store })).toThrow(/Symbol\(reset\)/);
+	});
+
+	it("setContext's `__proto__` key ships as that key, never as the keys of its value", () => {
+		const payload = serialize_provided_context(
+			new Map<string, unknown>([
+				['__proto__', { leaked: 1 }],
+				['ok', 1]
+			])
+		)!;
+		const out = parse(payload) as Record<string, unknown>;
+		expect(Object.hasOwn(out, 'leaked')).toBe(false);
+		expect(out.ok).toBe(1);
+	});
+
+	it('the server names a shared symbol key left behind as the app wrote it', () => {
+		const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		try {
+			const name = key_name(Symbol.for('app-cart'))!;
+			const payload = serialize_provided_context(
+				new Map<string, unknown>([[name, Object.assign(writable(0), { reset() {} })]])
+			)!;
+			expect(said.mock.calls.flat().join('\n')).toContain("Symbol.for('app-cart')");
+			expect(payload).toContain("Symbol.for('app-cart')");
+		} finally {
+			said.mockRestore();
+		}
+	});
+
+	it('the server says a left-behind context key once per key, not on every request', () => {
+		const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		try {
+			const bag = () =>
+				new Map<string, unknown>([['once', Object.assign(writable(0), { reset() {} })]]);
+			serialize_provided_context(bag());
+			serialize_provided_context(bag());
+			const lines =
+				said.mock.calls
+					.flat()
+					.join('\n')
+					.match(/context key `once`/g) ?? [];
+			expect(lines.length).toBe(1);
+		} finally {
+			said.mockRestore();
+		}
 	});
 });
