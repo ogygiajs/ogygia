@@ -5,6 +5,7 @@ import { bench } from '@bench/heisenbench/bench';
 import type { Snippet } from 'svelte';
 import { prepare_region_props } from '../src/region-snippet.ts';
 import { SnippetRender } from '../src/snippet-render.ts';
+import { page_of } from './fixtures.ts';
 import * as FreezeHost from '../test/_fixtures/snippet-freeze/FreezeHost.svelte';
 
 SnippetRender.install();
@@ -29,5 +30,14 @@ bench(
 				Array.from({ length: 7 * k }, (_, i) => [`s${i}`, SNIPPETS[NAMES[i % NAMES.length]!]])
 			)
 		})
+	}
+);
+
+bench(
+	'props prep: an island handed a plain page.data tree, every array checked for extra keys',
+	({ props }) => prepare_region_props(props),
+	{
+		setup: () => ({ props: { data: page_of(4) } }),
+		scale: (_, k) => ({ props: { data: page_of(4 * k) } })
 	}
 );

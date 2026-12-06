@@ -217,6 +217,7 @@ function measure_at(
 			lanes &= p;
 			any |= p;
 		}
+		if (!BROWSER && lanes & F_JSON && Object.keys(v).length !== v.length) lanes &= ~F_JSON;
 	} else {
 		for (const key in v) {
 			const c = (v as Record<string, unknown>)[key];
