@@ -60,6 +60,7 @@ import { regions_in_shadow } from './connected.ts';
 import { REACH } from './region-reach.ts';
 import { sleep_watch } from './drift-watch.ts';
 import { scrolled } from './scrolled.ts';
+import { answer_slots, give_answer_slots } from './slot-keep.ts';
 import { sheets_in_use } from './region-sheets.ts';
 import { yield_task } from './schedule.ts';
 import {
@@ -158,6 +159,8 @@ export type BootLink = [
 	reach: typeof import('./region-reach.ts').REACH,
 	sleep_watch: typeof import('./drift-watch.ts').sleep_watch,
 	scrolled: typeof import('./scrolled.ts').scrolled,
+	answer_slots: typeof import('./slot-keep.ts').answer_slots,
+	give_answer_slots: typeof import('./slot-keep.ts').give_answer_slots,
 	noscript_ready: typeof import('./html-sink.ts').noscript_ready
 ];
 
@@ -255,6 +258,8 @@ export function make_boot_link(): BootLink {
 		REACH,
 		sleep_watch,
 		scrolled,
+		answer_slots,
+		give_answer_slots,
 		noscript_ready
 	];
 }

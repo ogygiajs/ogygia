@@ -39,6 +39,7 @@ import { regions_in_shadow } from '../../src/runtime/connected.ts';
 import { REACH } from '../../src/runtime/region-reach.ts';
 import { sleep_watch } from '../../src/runtime/drift-watch.ts';
 import { scrolled } from '../../src/runtime/scrolled.ts';
+import { answer_slots, give_answer_slots } from '../../src/runtime/slot-keep.ts';
 import { sheets_in_use } from '../../src/runtime/region-sheets.ts';
 import { yield_task } from '../../src/runtime/schedule.ts';
 import { lazy_hooks } from 'ogygia:boot/hooks';
@@ -140,6 +141,8 @@ test('each place in the boot link holds the helper its number names', () => {
 		L_REACH: REACH,
 		L_SLEEP_WATCH: sleep_watch,
 		L_SCROLLED: scrolled,
+		L_ANSWER_SLOTS: answer_slots,
+		L_GIVE_ANSWER_SLOTS: give_answer_slots,
 		L_NOSCRIPT_READY: noscript_ready
 	};
 	const places = index as unknown as Record<string, number>;
