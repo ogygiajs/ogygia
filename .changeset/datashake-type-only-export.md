@@ -2,4 +2,4 @@
 '@ogygia/datashake': patch
 ---
 
-A helper re-exported as a type only (`export { type h } from`) beside an `export *` is now read from the module that exports its value, instead of from the type's module.
+A page helper beside an `export *` is no longer hidden by a same-named type: a type alias, interface, `declare`, type import, type-only re-export or namespace of types.

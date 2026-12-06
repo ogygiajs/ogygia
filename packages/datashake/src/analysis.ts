@@ -190,25 +190,36 @@ function all_answer(code: string, e: All): PageKeysAnswer {
 	};
 }
 
-function binds(pattern: Node | null | undefined, name: string): boolean {
-	if (!pattern) return false;
-	if (pattern.type === 'Identifier') return pattern.name === name;
-	if (pattern.type === 'ObjectPattern')
-		return (pattern.properties ?? []).some((p: Node) =>
-			binds(p.type === 'RestElement' ? p.argument : p.value, name)
-		);
-	if (pattern.type === 'ArrayPattern')
-		return (pattern.elements ?? []).some((e: Node) => binds(e, name));
-	if (pattern.type === 'RestElement') return binds(pattern.argument, name);
-	if (pattern.type === 'AssignmentPattern') return binds(pattern.left, name);
-	return false;
-}
-
 const TYPE_ONLY: ReadonlySet<string> = new Set([
 	'TSTypeAliasDeclaration',
 	'TSInterfaceDeclaration',
 	'TSDeclareFunction'
 ]);
+
+function type_only(d: Node): boolean {
+	if (TYPE_ONLY.has(d.type) || d.declare || d.importKind === 'type') return true;
+	if (d.type !== 'TSModuleDeclaration') return false;
+	const body = d.body as Node | null | undefined;
+	if (!body) return true;
+	if (body.type === 'TSModuleDeclaration') return type_only(body);
+	return (body.body ?? []).every((st: Node) => {
+		const x = st.type === 'ExportNamedDeclaration' ? st.declaration : st;
+		return x ? type_only(x) : false;
+	});
+}
+
+function top_level(node: Node): boolean {
+	let p = node.__parent as Node | null;
+	if (p?.type === 'VariableDeclaration') p = p.__parent as Node | null;
+	if (p?.type === 'ExportNamedDeclaration') p = p.__parent as Node | null;
+	return p?.type === 'Program';
+}
+
+function declared_names(d: Node): string[] {
+	if (d.type === 'VariableDeclaration')
+		return (d.declarations ?? []).flatMap((v: Node) => pattern_names(v.id));
+	return d.id?.type === 'Identifier' ? [d.id.name] : [];
+}
 
 /**
  * What an exported helper reads of a page handed to it as its `arg`-th parameter — the bundle-time
@@ -237,10 +248,14 @@ export function summarize_export(
 	let local_name: string | null = null;
 	const local_fns = new Map<string, Node>();
 	const imports = new Map<string, { specifier: string; imported: string }>();
-	const type_imports = new Set<string>();
+	const types = new Set<string>();
+	const values = new Set<string>();
+	const local_exports: string[] = [];
 	for (const root of roots) {
 		visit(root, (node) => {
 			if (EXPORT_SCOPED.has(node.type) && in_namespace(node)) return;
+			if (DECLARES.has(node.type) && top_level(node))
+				for (const n of declared_names(node)) (type_only(node) ? types : values).add(n);
 			if (node.type === 'FunctionDeclaration' && node.id?.name && !enclosing_scope(node))
 				local_fns.set(node.id.name, node);
 			if (
@@ -252,13 +267,18 @@ export function summarize_export(
 			)
 				local_fns.set(node.id.name, node.init);
 			if (node.type === 'ImportDeclaration')
-				for (const s of node.specifiers ?? [])
-					if (node.importKind === 'type' || s.importKind === 'type') type_imports.add(s.local.name);
-					else if (s.type === 'ImportSpecifier')
+				for (const s of node.specifiers ?? []) {
+					if (node.importKind === 'type' || s.importKind === 'type') {
+						types.add(s.local.name);
+						continue;
+					}
+					values.add(s.local.name);
+					if (s.type === 'ImportSpecifier')
 						imports.set(s.local.name, {
 							specifier: String(node.source?.value ?? ''),
 							imported: spec_name(s.imported) ?? s.local.name
 						});
+				}
 			if (node.type === 'ExportAllDeclaration' && node.source && node.exportKind !== 'type') {
 				if (!node.exported) stars.push(String(node.source.value));
 				else if (spec_name(node.exported) === name) named = true;
@@ -268,24 +288,17 @@ export function summarize_export(
 			for (const s of node.specifiers ?? []) {
 				if (spec_name(s.exported) !== name || s.exportKind === 'type') continue;
 				const local = spec_name(s.local) ?? name;
-				if (!node.source && type_imports.has(local)) continue;
-				named = true;
-				if (!node.source) local_name = local;
-				if (node.source) {
-					named_follow = String(node.source.value);
-					imported = local;
-				} else if (local_fns.has(local)) {
-					fn = local_fns.get(local)!;
-					fn_name = local;
-				} else if (imports.has(local)) {
-					named_follow = imports.get(local)!.specifier;
-					imported = imports.get(local)!.imported;
+				if (!node.source) {
+					local_exports.push(local);
+					continue;
 				}
+				named = true;
+				named_follow = String(node.source.value);
+				imported = local;
 			}
 			const d = node.declaration;
-			if (!d || TYPE_ONLY.has(d.type) || d.declare) return;
-			if (d.id?.name === name || (d.declarations ?? []).some((v: Node) => binds(v.id, name)))
-				named = true;
+			if (!d || type_only(d)) return;
+			if (declared_names(d).includes(name)) named = true;
 			if (d.type === 'FunctionDeclaration' && d.id?.name === name) {
 				fn = d;
 				fn_name = name;
@@ -304,6 +317,19 @@ export function summarize_export(
 				}
 			}
 		});
+		for (const local of local_exports) {
+			if (types.has(local) && !values.has(local)) continue;
+			named = true;
+			local_name = local;
+			if (local_fns.has(local)) {
+				fn = local_fns.get(local)!;
+				fn_name = local;
+			} else if (imports.has(local)) {
+				named_follow = imports.get(local)!.specifier;
+				imported = imports.get(local)!.imported;
+			}
+		}
+		local_exports.length = 0;
 		if (local_name !== null) found.local = local_name;
 		if (fn) {
 			if (fn_name !== null) found.local = fn_name;
@@ -903,6 +929,18 @@ function pattern_names(p: Node | null | undefined): string[] {
 	if (WRAPPERS.has(p.type)) return pattern_names(p.expression);
 	return [];
 }
+
+const DECLARES: ReadonlySet<string> = new Set([
+	'FunctionDeclaration',
+	'ClassDeclaration',
+	'VariableDeclaration',
+	'TSEnumDeclaration',
+	'TSModuleDeclaration',
+	'TSImportEqualsDeclaration',
+	'TSTypeAliasDeclaration',
+	'TSInterfaceDeclaration',
+	'TSDeclareFunction'
+]);
 
 const EXPORT_SCOPED: ReadonlySet<string> = new Set([
 	'FunctionDeclaration',

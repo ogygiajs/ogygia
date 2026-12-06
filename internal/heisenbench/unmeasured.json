@@ -12513,16 +12513,12 @@
 			"reason": "the walk with_portable_forms ran before, now shared with the hole freeze; its callers' measures count it"
 		},
 		{
-			"id": "packages/datashake/src/analysis.ts > binds > some:0~25a6aa",
-			"reason": "one binding check per element of an exported destructuring pattern, a handful per declaration; proven in packages/datashake/test/page-keys-summaries.test.ts"
+			"id": "packages/datashake/src/analysis.ts > declared_names > flatMap:0~d317e0",
+			"reason": "one name list per declarator of a top-level variable declaration in a helper's module, a handful per declaration; proven in packages/datashake/test/page-keys-summaries.test.ts"
 		},
 		{
-			"id": "packages/datashake/src/analysis.ts > binds > some:0~f4f1e2",
-			"reason": "one binding check per element of an exported destructuring pattern, a handful per declaration; proven in packages/datashake/test/page-keys-summaries.test.ts"
-		},
-		{
-			"id": "packages/datashake/src/analysis.ts > summarize_export > visit:1~fcf01e > some:0~3c3e05",
-			"reason": "runs once per declarator of every exported variable declaration in a helper's module, asking whether it binds the looked-for name; proven in packages/datashake/test/page-keys-summaries.test.ts"
+			"id": "packages/datashake/src/analysis.ts > type_only > every:0~9da3c4",
+			"reason": "one check per statement of a namespace body in a helper's module, run only for a namespace; proven in packages/datashake/test/page-keys-summaries.test.ts"
 		}
 	]
 }
