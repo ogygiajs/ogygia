@@ -789,9 +789,10 @@ function walk_head(
 }
 
 /** Where a document's body ends: the `<` of its LAST `</body` (any case), found from the back.
- *  Not walked: a page's body is megabytes, and its end is its last bytes. So a `</body>` in a
- *  script or comment AFTER the real end tag would be taken for it, which Kit never writes
- *  (test/document-assembly.test.ts names that case). */
+ *  Walked only when a `<template>`, `<table>` or `<select>` may still be open in front of it (the
+ *  browser ignores a `</body>` there): a page's body is megabytes, and its end is its last bytes.
+ *  So a `</body>` in a script or comment AFTER the real end tag would be taken for it, which Kit
+ *  never writes (test/document-assembly.test.ts names that case). */
 export function body_end(html: string): number {
 	// (the usual spelling from the back first; any case from there on, or from the start when it is
 	// not there: a chunk with no body end, or one written in another case)
@@ -799,11 +800,37 @@ export function body_end(html: string): number {
 	if (at !== -1 && !end_tag_at(html, at, 'body')) at = -1;
 	BODY_END_RE.lastIndex = at === -1 ? 0 : at;
 	for (let m = BODY_END_RE.exec(html); m !== null; m = BODY_END_RE.exec(html)) at = m.index;
-	return at;
+	return at === -1 || !may_hide_body_end(html, at) ? at : walked_body_end(html);
 }
 
 // static: one search for `body_end`, reset before each use
 const BODY_END_RE = /<\/body[\t\n\f\r />]/gi;
+
+function may_hide_body_end(html: string, at: number): boolean {
+	let template = 0;
+	let table = 0;
+	let select = 0;
+	SCOPING_RE.lastIndex = 0;
+	for (let m = SCOPING_RE.exec(html); m !== null && m.index < at; m = SCOPING_RE.exec(html)) {
+		const step = m[1] === '' ? 1 : -1;
+		const name = m[2].toLowerCase();
+		if (name === 'template') template += step;
+		else if (name === 'table') table += step;
+		else select += step;
+	}
+	return template > 0 || table > 0 || select > 0;
+}
+
+const SCOPING_RE = /<(\/?)(template|table|select)[\t\n\f\r />]/gi;
+
+function walked_body_end(html: string): number {
+	const open = new OpenElements(BODY_START_RE.test(html) ? [] : ['html', 'body']);
+	for (const at = new MarkupCursor(html, open); at.next();)
+		if (open.body_ended) return at.kind === 2 && at.name === 'body' ? at.start : -1;
+	return -1;
+}
+
+const BODY_START_RE = /<body[\t\n\f\r />]/i;
 
 /** What a piece of `markup_tokens` is: text (a raw-text element's whole text too), a start tag, an
  *  end tag, or a comment (a bogus comment and a doctype too). */
