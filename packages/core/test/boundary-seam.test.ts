@@ -14,6 +14,7 @@ import {
 	revive_store,
 	__register_store_factory,
 	mark_store,
+	store_tag,
 	is_store
 } from '../src/store-transport.ts';
 import { classify_boundary, boundary_problems } from '../src/boundary.ts';
@@ -161,6 +162,18 @@ describe('store auto-wire', () => {
 		expect(get(revived)).toBe(3);
 		revived.reset();
 		expect(get(revived)).toBe(0);
+	});
+
+	it('a store marked twice keeps its first mark, in this copy of ogygia and in an older one', () => {
+		const TAG = Symbol.for('ogygia.store.tag');
+		const twice = mark_store(mark_store(writable(1), 'test/twice#first'), 'test/twice#second');
+		expect(store_tag(twice)).toBe('test/twice#first');
+		expect((twice as unknown as Record<symbol, unknown>)[TAG]).toBe('test/twice#first');
+		const frozen = Object.freeze(writable(1));
+		mark_store(mark_store(frozen, 'test/twice#first'), 'test/twice#second');
+		expect(store_tag(frozen)).toBe('test/twice#first');
+		const older = Object.defineProperty(writable(1), TAG, { value: 'test/twice#older' });
+		expect(store_tag(mark_store(older, 'test/twice#newer'))).toBe('test/twice#older');
 	});
 
 	it('the boundary check names every method a store would lose, its class methods too, and says it is refused', () => {

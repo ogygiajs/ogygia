@@ -1,6 +1,18 @@
 {
 	"exempt": [
 		{
+			"id": "packages/core/src/runtime/viewport.ts > Tracker > #still_boxless",
+			"reason": "browser only: one computed display per box-less element between a text-only region and its holder, at a frame the page's attributes changed in; the node shim has no computed style. region-box.test.ts counts its layout reads (none)"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > Tracker > #note_boxless",
+			"reason": "browser only: one computed display per box-less element between a text-only region and its holder, once per settle; the node shim has no computed style. region-box.test.ts runs it"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > Tracker > #settle_moved",
+			"reason": "browser only (the node DOM shim has no text ranges): once per frame with moves, one settle per text-only region a move touched; region-box.test.ts counts its layout reads in three engines"
+		},
+		{
 			"id": "packages/core/src/messages/core.ts > ERRORS > asset_path_unresolvable > details",
 			"reason": "a message table entry: wording only"
 		},
@@ -19,10 +31,6 @@
 		{
 			"id": "packages/compiler/src/messages.ts > WARNED > macro_script_unparsed > text",
 			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/compiler/src/parse/oxc.ts > parse_region",
-			"reason": "build time, once per script region a macro reads: names its dialect and calls parse_module; the parse is the cost, counted where parse_module is"
 		},
 		{
 			"id": "packages/compiler/src/parse/scan.ts > lang_of",
@@ -2027,6 +2035,14 @@
 		{
 			"id": "packages/core/src/early-holes.ts > start_early_holes > send > catch:0~a1b2d0",
 			"reason": "browser only: the early start's rejection park (a no-op), constant work; proven in packages/core/test/browser/early-holes.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/frame-nav.ts > streamFrames > hold",
+			"reason": "once per page that wants a batch's holes (the page that sent it, a navigation's next page): a set lookup and a child scope; hole-batch.test.ts runs it (the batch's fetch: not replayable)"
+		},
+		{
+			"id": "packages/core/src/runtime/frame-nav.ts > streamFrames > hold > defer:0~10edef",
+			"reason": "once per page holding a batch, when that page ends: a set delete, and the batch's close when it was the last; hole-batch.test.ts runs it"
 		},
 		{
 			"id": "packages/core/src/runtime/frame-nav.ts > streamFrames > defer:0~016247",
@@ -6118,7 +6134,7 @@
 		},
 		{
 			"id": "packages/core/src/runtime/viewport.ts > Tracker > constructor > Hearing:2~ca7a38",
-			"reason": "browser only: a node on the path from a text-only region to its holder gained or lost a child; it hands the records to #moved, constant work"
+			"reason": "browser only: a node on the path from a text-only region up to the document gained or lost a child or changed an attribute; it hands the records to #moved, which gathers the regions and settles them once at the next frame"
 		},
 		{
 			"id": "packages/core/src/runtime/viewport.ts > Hearing > constructor",
@@ -6146,7 +6162,7 @@
 		},
 		{
 			"id": "packages/core/src/runtime/viewport.ts > Tracker > #moved",
-			"reason": "browser only: per batch of child changes on paths to holders, one map read per record, then one settle per region they stand for; region-box.test.ts runs it in three engines"
+			"reason": "browser only (the node DOM shim has no text ranges or attribute records): per batch of changes on the paths from text-only regions up to the document, one map read per record into a set, and one frame scheduled; no layout read. region-box.test.ts counts the layout reads of 20 regions under 5 writes in one frame in three engines"
 		},
 		{
 			"id": "packages/core/src/runtime/viewport.ts > path_to",
@@ -12575,6 +12591,26 @@
 		{
 			"id": "packages/core/src/store-transport.ts > store_methods",
 			"reason": "walks one store's own and prototype keys, only for a store with no factory tag; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/store-transport.ts > is_builtin_prototype",
+			"reason": "one set lookup per prototype store_methods walks, only for a store with no factory tag; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/store-transport.ts > global_prototypes",
+			"reason": "runs once per process, the first time an untagged store's methods are read: one pass over globalThis's own names; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/callback-refused.ts > refused_within",
+			"reason": "only after a refusal in Kit's transport: one coded error built, constant work; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/context-bridge.ts > left_behind",
+			"reason": "once per setContext key the server left behind, as an island's context is collected: one Proxy built; proven in packages/core/test/browser/context-refused-key.test.ts"
+		},
+		{
+			"id": "packages/core/src/context-bridge.ts > left_behind > fail",
+			"reason": "only when an island uses a key the server left behind: one coded error thrown; proven in packages/core/test/browser/context-refused-key.test.ts"
 		},
 		{
 			"id": "packages/core/src/store-transport.ts > store_tag",

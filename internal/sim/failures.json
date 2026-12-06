@@ -368,6 +368,12 @@
 			"name": "never gives the page's try to a hole that stopped waiting"
 		},
 		{
+			"site": "packages/core/src/runtime/viewport.ts > Tracker > moved > timer:0",
+			"reason": "the frame a text-only region's moves settle at: writes to the page's attributes in one frame are read once there; proved by hand: the frame's callback made to do nothing turns 20 region-box tests red on all three engines",
+			"test": "packages/core/test/browser/region-box.test.ts",
+			"name": "a region that draws only text, when the app gives the body a class that draws a box-less wrapper around it on screen, is seen on screen (#2476)"
+		},
+		{
 			"site": "packages/core/src/runtime/hole-retries.ts > HoleRetries > answered > timer:0",
 			"reason": "the waiting holes that ride a batch are let go at one random moment once the page's try was answered",
 			"test": "packages/core/test/hole-retries.test.ts",
@@ -6872,10 +6878,10 @@
 			"name": "a callback in a <Provide>’s values is refused, naming its context key (#2385)"
 		},
 		{
-			"site": "packages/core/src/context-bridge.ts > serialize_provided_context > throw:0",
-			"reason": "a store with a method of its own in setContext is refused, not dropped; proved by hand: dropping it again turns the test red",
-			"test": "packages/core/test/plain-function-prop.test.ts",
-			"name": "setContext names its context key and the method, in production too"
+			"site": "packages/core/src/context-bridge.ts > left_behind > fail > throw:0",
+			"reason": "an island that reads a setContext key left behind fails loud with store_method_cannot_cross naming the key; proved by hand: returning undefined instead turns the test red",
+			"test": "packages/core/test/browser/context-refused-key.test.ts",
+			"name": "an island that reads a key left behind fails loud with the code, naming the key"
 		},
 		{
 			"site": "packages/core/src/server/region-endpoint.ts > mint_server_region > catch:0",

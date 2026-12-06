@@ -285,7 +285,15 @@ export const ERRORS = {
 		`
 	},
 	function_prop_cannot_cross: {
-		text: (a: { where: string; reason: string }): string => prose`
+		text: (a: { where: string; reason: string; to?: 'region' }): string =>
+			a.to === 'region'
+				? prose`
+			${a.where} is a function that can't cross into the region — ${a.reason}. A region's props
+			go to its endpoint as data and come back on each render, so they must be serializable:
+			pass data as props and keep the behavior inside the region's component. A snippet
+			crosses as the HTML it renders.
+		`
+				: prose`
 			${a.where} is a function that can't cross the island boundary — ${a.reason}. Island props
 			must be SERIALIZABLE; a function crosses only as a Svelte snippet that freezes to HTML, and
 			this one didn't. Usually one of:
@@ -312,11 +320,12 @@ export const ERRORS = {
 		`
 	},
 	store_method_cannot_cross: {
-		text: (a: { where: string; method: string }): string => prose`
+		text: (a: { where: string; method: string; to?: 'region' }): string => prose`
 			${a.where} holds a store whose method \`${a.method}\` can't cross to the browser:
 			ogygia does not know the factory that makes the store, so only its value would cross, as a
-			plain writable. Mark its factory with import.meta.og.store(factory) so the island rebuilds
-			the store, methods and all, from its value.
+			plain writable. Mark its factory with import.meta.og.store(factory) so the
+			${a.to === 'region' ? 'region' : 'island'} rebuilds the store, methods and all, from its
+			value.
 		`,
 		details: (): string => prose`
 			A store crosses into an island as its value, and the island rebuilds it. A plain store
