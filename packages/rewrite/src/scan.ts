@@ -411,12 +411,11 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 			}
 			if (open !== null && name === 'template' && elements.pushed) {
 				const up = elements.cut - 1;
-				const host = up >= open.height - 1 ? elements.name_at(up) : '';
+				const host = elements.name_at(up);
 				const own = up === open.height - 1;
 				if (
-					(own || (host !== '' && custom_name(host) && test_name(m, host) === true)) &&
-					template_kind(name, false, html, at.ne, host, (state.kinds[up] & K_ROOTED) !== 0) ===
-						TEMPLATE_ROOT
+					(own || (custom_name(host) && test_name(m, host) === true)) &&
+					template_kind(name, false, html, at.ne, host, false) === TEMPLATE_ROOT
 				) {
 					if (start !== -1)
 						refused.push({
