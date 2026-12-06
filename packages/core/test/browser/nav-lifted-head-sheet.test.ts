@@ -36,7 +36,9 @@ afterEach(() => {
 	window.fetch = real_fetch;
 	history.replaceState(null, '', home);
 	w.__og_restore_log = undefined;
-	document.head.querySelectorAll('[data-og-head]').forEach((n) => n.remove());
+	document.head
+		.querySelectorAll('[data-og-head], [data-ogygia-region-css]')
+		.forEach((n) => n.remove());
 });
 
 function html_response(html: string, url: string): Response {
@@ -100,4 +102,89 @@ test('a page sheet a region answer lifted stays, once, when the next page lists 
 	expect(c).not.toBeNull();
 	expect(document.head.querySelectorAll('[data-og-head="page.lift-2577"]')).toHaveLength(1);
 	expect(getComputedStyle(c!).color).toBe('rgb(255, 0, 0)');
+});
+
+const KEPT_ENDPOINT = '/__ogygia__?id=abcabc2579bb&props=W3t9XQ&exp=9999999999&sig=stub';
+const PLACED_ENDPOINT = '/__ogygia__?id=abcabc2579cc&props=W3t9XQ&exp=9999999999&sig=stub';
+const REGION_CSS =
+	'<style data-ogygia-region-css="/kept-2579.css">.css-2579{color:rgb(0, 128, 0)}</style>';
+const kept_page = (title: string) =>
+	`<!doctype html><html><head><meta name="ogygia-router" content="plain"><title>${title}</title></head><body><div data-ogygia-keep="kept-2579"></div><p data-page="${title}">${title}</p></body></html>`;
+
+/** A kept region on the first page whose answer brings a page sheet and a region sheet; the hook
+ *  holds the answer until `gate` settles. */
+function kept_region(gate: Promise<void>, endpoint: string): void {
+	window.fetch = async (input) => {
+		const u = String(input);
+		if (u.includes('__ogygia__'))
+			return html_response(
+				`${PAGE_SHEET}${REGION_CSS}<p class="lift-2577 css-2579-host" data-kept><span class="css-2579">kept</span></p>`,
+				endpoint
+			);
+		return html_response(kept_page(new URL(u, location.origin).pathname), u);
+	};
+	const held: ClientRealm[] = [
+		{
+			name: 'rewrite',
+			client: {
+				hooks: {
+					answerParsed({ fragment }) {
+						return gate.then(() => {
+							restore(fragment as unknown as Element);
+						});
+					}
+				}
+			}
+		}
+	];
+	document.body.innerHTML = `<div data-ogygia-keep="kept-2579"><ogygia-region render="defer" when="load" endpoint="${endpoint}"><p data-fallback>…</p></ogygia-region></div>`;
+	subscribe_realms(held);
+	bootDev(held);
+}
+
+const kept_sheets = () => ({
+	page: document.head.querySelectorAll('[data-og-head="page.lift-2577"]').length,
+	css: document.head.querySelectorAll('[data-ogygia-region-css="/kept-2579.css"]').length
+});
+const kept_colors = () => ({
+	page: getComputedStyle(document.querySelector('[data-kept]')!).color,
+	css: getComputedStyle(document.querySelector('[data-kept] .css-2579')!).color
+});
+
+test('a kept region keeps the sheets its answer brought across a navigation to a page that does not list them', async () => {
+	kept_region(Promise.resolve(), KEPT_ENDPOINT);
+	await expect
+		.poll(() => document.querySelector('[data-kept]'), { timeout: 10_000 })
+		.not.toBeNull();
+	await new SpaRouter().navigate(new URL('/nav-lifted-kept-b', location.href));
+	expect(document.querySelector('[data-page="/nav-lifted-kept-b"]')).not.toBeNull();
+	expect(kept_sheets()).toEqual({ page: 1, css: 1 });
+	expect(kept_colors()).toEqual({ page: 'rgb(255, 0, 0)', css: 'rgb(0, 128, 0)' });
+});
+
+test('a kept region whose answer is still being placed when the page changes paints with the sheets that answer brought', async () => {
+	const gate = Promise.withResolvers<void>();
+	const fetched = Promise.withResolvers<void>();
+	const real = window.fetch;
+	kept_region(gate.promise, PLACED_ENDPOINT);
+	const answer = window.fetch;
+	window.fetch = async (input, init) => {
+		const res = await answer(input, init);
+		if (String(input).includes('__ogygia__')) fetched.resolve();
+		return res;
+	};
+	try {
+		await fetched.promise;
+		await new Promise((r) => setTimeout(r, 50));
+		await new SpaRouter().navigate(new URL('/nav-lifted-kept-c', location.href));
+		expect(document.querySelector('[data-page="/nav-lifted-kept-c"]')).not.toBeNull();
+		gate.resolve();
+		await expect
+			.poll(() => document.querySelector('[data-kept]'), { timeout: 10_000 })
+			.not.toBeNull();
+		expect(kept_sheets()).toEqual({ page: 1, css: 1 });
+		expect(kept_colors()).toEqual({ page: 'rgb(255, 0, 0)', css: 'rgb(0, 128, 0)' });
+	} finally {
+		window.fetch = real;
+	}
 });
