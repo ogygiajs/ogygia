@@ -162,6 +162,7 @@ import { on_media } from './arm-media.ts';
 import { say_trigger } from './schedule-said.ts';
 import {
 	note_code_sheets,
+	place_sheet,
 	sheet_of,
 	use_code_sheets,
 	use_sheets,
@@ -419,39 +420,23 @@ export function region_fragment(html: VerifiedHtml): {
 			clone.rel = 'stylesheet';
 			clone.href = href;
 			clone.setAttribute(OGYGIA_REGION_CSS, '');
-			pending.push(until_settled(sheet_of(clone)));
-			existing.set(href, clone);
-			sheets.push(clone);
-			runtime_session.claim_page_head(clone);
-			document.head.appendChild(clone);
+			const loading = until_settled(sheet_of(clone));
+			const placed = place_sheet(clone);
+			if (placed === clone) {
+				pending.push(loading);
+				existing.set(href, clone);
+			}
+			sheets.push(placed);
 		}
 	}
-	const styles = frag.querySelectorAll(`style[${OGYGIA_REGION_CSS}]`);
-	if (styles.length) {
-		const present = new Map<string, Element>();
-		for (const n of document.head.querySelectorAll(
-			`[${OGYGIA_REGION_CSS}], link[rel="stylesheet"]`
-		)) {
-			const id = n.tagName === 'STYLE' ? n.getAttribute(OGYGIA_REGION_CSS) : n.getAttribute('href');
-			if (id) present.set(id, n);
-		}
-		for (const style of styles) {
-			const id = style.getAttribute(OGYGIA_REGION_CSS) || '';
-			style.remove();
-			if (!id) continue;
-			const found = present.get(id);
-			if (found !== undefined) {
-				sheets.push(found);
-				continue;
-			}
-			const el = document.createElement('style');
-			present.set(id, el);
-			sheets.push(el);
-			el.setAttribute(OGYGIA_REGION_CSS, id);
-			el.textContent = style.textContent || '';
-			runtime_session.claim_page_head(el);
-			document.head.insertBefore(el, document.head.firstChild);
-		}
+	for (const style of frag.querySelectorAll(`style[${OGYGIA_REGION_CSS}]`)) {
+		const id = style.getAttribute(OGYGIA_REGION_CSS) || '';
+		style.remove();
+		if (!id) continue;
+		const el = document.createElement('style');
+		el.setAttribute(OGYGIA_REGION_CSS, id);
+		el.textContent = style.textContent || '';
+		sheets.push(place_sheet(el));
 	}
 	const ready = pending.length
 		? page
@@ -471,20 +456,9 @@ export function region_fragment(html: VerifiedHtml): {
 		: Promise.resolve();
 	if (answerParsed)
 		for (const node of frag.querySelectorAll(`[${OG_HEAD}], style[${OG_STAND_INS}]`)) {
-			const key = node.getAttribute(OG_HEAD);
-			const found = document.head.querySelector(
-				key === null
-					? `style[${OG_STAND_INS}]`
-					: `${node.localName}[${OG_HEAD}="${CSS.escape(key)}"]`
-			);
-			if (found !== null) {
-				node.remove();
-				sheets.push(found);
-				continue;
-			}
-			runtime_session.claim_page_head(node);
-			document.head.appendChild(node);
-			sheets.push(node);
+			const placed = place_sheet(node);
+			if (placed !== node) node.remove();
+			sheets.push(placed);
 		}
 	const parsed = answerParsed
 		? (answerParsed({ fragment: frag }) as Promise<void> | undefined)

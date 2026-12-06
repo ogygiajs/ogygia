@@ -1,7 +1,7 @@
 import type { Run } from '@ogygia/machine';
 import { createRun } from '@ogygia/machine';
 import { connected_regions } from './connected.ts';
-import { OG_FP, OGYGIA_REGION_CSS } from '../wire-markup.ts';
+import { OG_FP, OG_HEAD, OG_STAND_INS, OGYGIA_REGION_CSS } from '../wire-markup.ts';
 import { runtime_session } from './session.ts';
 import { resolved_urls } from './resolved-url.ts';
 
@@ -61,13 +61,37 @@ const used_by = new WeakMap<Element, readonly Element[]>();
 export function use_sheets(region: Element, sheets: readonly Element[]): void {
 	used_by.set(
 		region,
-		sheets.map((s) => {
-			if (s.isConnected) return s;
-			for (const n of document.head.children) if (n.isEqualNode(s)) return n;
-			runtime_session.claim_page_head(s);
-			return document.head.appendChild(s);
-		})
+		sheets.map((s) => (s.isConnected ? s : place_sheet(s)))
 	);
+}
+
+function same_in_head(sheet: Element): Element | null {
+	const key = sheet.getAttribute(OG_HEAD);
+	if (key !== null)
+		return document.head.querySelector(`${sheet.localName}[${OG_HEAD}="${CSS.escape(key)}"]`);
+	if (sheet.hasAttribute(OG_STAND_INS))
+		return document.head.querySelector(`style[${OG_STAND_INS}]`);
+	const id = sheet.getAttribute(sheet.localName === 'link' ? 'href' : OGYGIA_REGION_CSS);
+	if (!id) return null;
+	const q = CSS.escape(id);
+	return document.head.querySelector(
+		`style[${OGYGIA_REGION_CSS}="${q}"], link[rel="stylesheet"][href="${q}"]`
+	);
+}
+
+/**
+ * Put a region's `sheet` in the head as a fresh load of the page has it, or give back the sheet of
+ * the same kind and key already there. Region CSS styles go first, so the page's own sheets win; the
+ * rest go last. The page owns what it places, so a navigation that leaves no region using it takes
+ * it out.
+ */
+export function place_sheet(sheet: Element): Element {
+	const same = same_in_head(sheet);
+	if (same !== null) return same;
+	runtime_session.claim_page_head(sheet);
+	return sheet.localName === 'style' && sheet.hasAttribute(OGYGIA_REGION_CSS)
+		? document.head.insertBefore(sheet, document.head.firstChild)
+		: document.head.appendChild(sheet);
 }
 
 const brought_by = new WeakMap<object, readonly Element[]>();
@@ -124,8 +148,10 @@ export function note_code_sheets<T>(url: string, loading: Promise<T>): Promise<T
 export function use_code_sheets(region: Element, module: object): void {
 	const sheets = brought_by.get(module);
 	if (sheets === undefined) return;
-	code_used_by.set(region, sheets);
-	for (const s of sheets) if (!s.isConnected) document.head.appendChild(s);
+	code_used_by.set(
+		region,
+		sheets.map((s) => (s.isConnected ? s : place_sheet(s)))
+	);
 }
 
 /** The head nodes the regions on the page use, and the islands they are (fingerprints). */
