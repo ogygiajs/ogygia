@@ -32,12 +32,14 @@ const PLAIN: Reading = { markup: NO_TAGS, raw: NO_TAGS, foreign: [] };
 /**
  * How {@link raw_tags} reads each raw text tag: those starting at `markup` as markup, at `raw` as
  * text, and any other inside a `foreign` span (start, end and 1 for svg or 2 for math, in order,
- * apart) as markup, unless a tag that holds HTML there is open in it and no svg or math inside that.
+ * apart) as markup, unless a tag that holds HTML there is open in it and no svg or math inside that,
+ * or, with `whole`, even then.
  */
 export type Reading = {
 	markup: ReadonlySet<number>;
 	raw: ReadonlySet<number>;
 	foreign: readonly number[];
+	whole?: boolean;
 };
 
 /** The attribute a scan marks the tags it asks the parse about with: a name `html` never holds, so an author's own attribute is never taken for it. */
@@ -103,7 +105,10 @@ export function raw_tags(html: string, read: Reading = PLAIN, body?: number[]): 
 				if (name === 'body' && templates === 0 && body?.length === 0) body.push(i);
 				if (end <= html.length && RAW_TEXT.test(name)) {
 					const noscript = name === 'noscript' ? 1 : 0;
-					if (read.markup.has(i) || (kind !== HTML_KIND && !read.raw.has(i)))
+					if (
+						read.markup.has(i) ||
+						((kind !== HTML_KIND || (inside && read.whole === true)) && !read.raw.has(i))
+					)
 						tags.push(i, name_end, end, -1, end, noscript);
 					else {
 						const close = raw_close(html, end, name);
@@ -347,17 +352,24 @@ export function write_noscript_text(
 				read.markup.delete(at);
 				read.raw.add(at);
 			}
-			for (let moved = true; moved;) {
+			for (let moved = true, left = passes; moved; left--) {
 				tags = raw_tags(html, read);
 				judge();
 				moved = false;
+				const grown: number[] = [];
 				for (let t = 0; t < tags.length; t += FIELDS) {
 					const at = found[t / FIELDS];
 					if (tags[t + 3] === -1 || at === undefined || at.namespaceURI === XHTML) continue;
 					read.raw.delete(tags[t]);
 					read.markup.add(tags[t]);
+					grown.push(tags[t + 2], tags[t + 3], at.namespaceURI === MATH_NS ? MATH_KIND : SVG_KIND);
 					moved = true;
 				}
+				read.foreign = merge_spans(read.foreign, grown);
+				if (!moved || left > 1) continue;
+				tags = raw_tags(html, { ...read, whole: true });
+				judge();
+				break;
 			}
 			break;
 		}
