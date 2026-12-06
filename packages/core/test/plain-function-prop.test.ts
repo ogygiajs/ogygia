@@ -537,3 +537,59 @@ describe('a function held where the props walk did not look is refused, never dr
 		);
 	});
 });
+
+describe('a value the props walk reads past its enumerable keys crosses as before when it holds no function (#2543)', () => {
+	it('an array from another realm crosses on the same lane as one from this realm', () => {
+		const other = vm.runInNewContext('[1, 2]') as number[];
+		expect(() => prepare_region_props({ v: other }, 'X')).not.toThrow();
+		expect(wire_of(other)).toBe(wire_of([1, 2]));
+	});
+
+	it('an array whose prototype was set to Object.prototype is not refused for its inherited methods', () => {
+		const odd = Object.setPrototypeOf([1], Object.prototype) as unknown[];
+		expect(() => prepare_region_props({ v: odd }, 'X')).not.toThrow();
+	});
+
+	it('a hidden getter is never run while the props are read, so its error never escapes bare', () => {
+		const item = Object.defineProperty({ id: 1 }, 'h', {
+			get() {
+				throw new Error('boom');
+			}
+		});
+		expect(() => prepare_region_props({ item }, 'X')).not.toThrow();
+	});
+});
+
+describe('a function held deeper where the props walk did not look is refused, never dropped (#2543)', () => {
+	const cb = () => 1;
+	class Firsts extends Array<number> {
+		get first() {
+			return this[0];
+		}
+	}
+	class Walks extends Array<number> {
+		[Symbol.for('walk')]() {
+			return this[0];
+		}
+	}
+	const big_index = () => {
+		const a = Object.assign([1], { cb }) as unknown as Record<string, unknown>;
+		a['4294967295'] = 1;
+		return a;
+	};
+	it.each([
+		['an object holding a function, kept on an array', () => Object.assign([1], { meta: { cb } })],
+		[
+			'an object holding a function, under a hidden key',
+			() => Object.defineProperty({ id: 1 }, 'meta', { value: { cb }, enumerable: false })
+		],
+		['a function kept on a typed array', () => Object.assign(new Uint8Array(2), { cb })],
+		['a function kept on an array before a key past the last index', big_index],
+		['a getter on an Array subclass', () => Firsts.from([1])],
+		['a symbol-keyed method on an Array subclass', () => Walks.from([1])]
+	])('%s is refused, naming the prop', (_, make) => {
+		expect(() => prepare_region_props({ list: make() }, 'X')).toThrow(
+			/island X: (?:prop `list` is a function|a function inside prop `list`)[\s\S]*function_prop_cannot_cross/
+		);
+	});
+});
