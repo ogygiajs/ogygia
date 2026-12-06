@@ -592,7 +592,7 @@ test.each([
 		misread(20, `<mi>${FLIPS}<noscript><b>X</b></noscript></mi>`)
 	]
 ])(
-	'math whose readings never settle leaves no <noscript> content live and loses none, and says so unless it matches a full load, in a page and a region: %s',
+	'math whose readings never settle leaves no <noscript> content live and keeps its text, and says so unless it matches a full load, in a page and a region: %s',
 	async (_, body) => {
 		const said: string[] = [];
 		const spy = vi.spyOn(console, 'warn').mockImplementation((...args: unknown[]) => {
@@ -604,7 +604,7 @@ test.each([
 			const alone = region(body);
 			for (const root of [doc.body, alone]) {
 				expect([...root.querySelectorAll('b')].filter((b) => b.textContent === 'X')).toEqual([]);
-				expect(texts(root)).toContain('<b>X</b>');
+				expect(root.textContent).toContain('<b>X</b>');
 			}
 			const real = await full_load(page);
 			if (dump(doc.documentElement) !== dump(real.documentElement))
