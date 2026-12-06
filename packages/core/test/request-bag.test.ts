@@ -346,3 +346,36 @@ describe("a request's ref names", () => {
 		expect(names[0]).not.toBe(names[2]);
 	});
 });
+
+describe('a streamed page whose template opened in an earlier chunk (#2548)', () => {
+	it('puts what goes before the body end after the template, not inside it', async () => {
+		const event = event_for(new URL('https://app.test/p'));
+		let html = '';
+		const chunks = [
+			'<!doctype html><html><head><title>t</title></head><body><div><template>',
+			'</body></template>',
+			'<p>last</p></div></body></html>'
+		];
+		await with_request_store({ event, state: {} } as never, () =>
+			handle()({
+				event: event as never,
+				resolve: async (ev, opts) => {
+					with_request_store({ event: { ...ev }, state: {} } as never, () => {
+						record_page({ data: {} }, false);
+						record_ctx('theme', 'dark');
+					});
+					for (let i = 0; i < chunks.length; i++)
+						html +=
+							(await opts!.transformPageChunk!({
+								html: chunks[i],
+								done: i === chunks.length - 1
+							})) ?? '';
+					return new Response(html, { headers: { 'content-type': 'text/html' } });
+				}
+			})
+		);
+		const at = html.indexOf('data-ogygia-provide-page');
+		expect(at).toBeGreaterThan(html.indexOf('</template>'));
+		expect(at).toBeLessThan(html.lastIndexOf('</body>'));
+	});
+});
