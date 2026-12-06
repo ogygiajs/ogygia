@@ -145,6 +145,8 @@ export type NoscriptMarking = {
 	skip?: ReadonlySet<number>;
 	/** the places inside a closed declarative shadow root: given, only the other `<noscript>`s read as text are marked, and these carry their text inline, as `reads_raw` says a template reads it */
 	sealed?: ReadonlySet<number>;
+	/** given, the `sealed` places carry their mark too, so a parse shows which it left reachable */
+	probe?: boolean;
 	reads_raw?: () => boolean;
 };
 
@@ -170,9 +172,16 @@ export function noscript_marked(
 		const end = tags[t + 2];
 		const text = tags[t + 3] !== -1 && tags[t + 5] === 1;
 		if (how.sealed !== undefined && !(text && !how.sealed.has(k))) {
-			if (!text || (raw ??= how.reads_raw!())) continue;
+			const marked = text && how.probe === true;
+			if (!text || (raw ??= how.reads_raw!())) {
+				if (!marked) continue;
+				out.push(html.slice(from, tags[t + 1]), ` ${mark}="${k}"`);
+				from = tags[t + 1];
+				continue;
+			}
 			out.push(
-				html.slice(from, end),
+				html.slice(from, marked ? tags[t + 1] : end),
+				marked ? ` ${mark}="${k}"${html.slice(tags[t + 1], end)}` : '',
 				html
 					.slice(end, tags[t + 3])
 					.replaceAll('&', '&amp;')
@@ -242,6 +251,16 @@ function find_marked(
 	if (roots)
 		for (const host of root.querySelectorAll('*'))
 			if (host.shadowRoot) find_marked(host.shadowRoot, mark, found, sealed, false, roots);
+}
+
+function unattached_closed(root: ParentNode): boolean {
+	for (const tpl of root.querySelectorAll('template')) {
+		if (tpl.getAttribute('shadowrootmode')?.toLowerCase() === 'closed') return true;
+		if ('content' in tpl && unattached_closed(tpl.content as DocumentFragment)) return true;
+	}
+	for (const host of root.querySelectorAll('*'))
+		if (host.shadowRoot && unattached_closed(host.shadowRoot)) return true;
+	return false;
 }
 
 const READS_RAW = /* @__PURE__ */ new WeakMap<Document, boolean>();
@@ -350,17 +369,25 @@ export function write_noscript_text(
 		if (found[t / FIELDS] === undefined && (tags[t + 3] === -1 || tags[t + 5] !== 1))
 			skip.add(t / FIELDS);
 	if (shadows || skip.size > 0) {
-		write(
-			el,
-			noscript_marked(html, tags, mark, {
-				heads,
-				skip,
-				sealed: shadows ? sealed : undefined,
-				reads_raw: () => reads_raw(el, write)
-			})
-		);
+		const how: NoscriptMarking = {
+			heads,
+			skip,
+			sealed: shadows ? sealed : undefined,
+			reads_raw: () => reads_raw(el, write)
+		};
+		write(el, noscript_marked(html, tags, mark, how));
 		found = [];
 		find_marked(root, mark, found, new Set(), false, shadows);
+		// @why a closed-mode template becomes a root only on a host that can take one (never an <li>, never a host that already has a root), so the parse says which stayed reachable (test: packages/core/test/browser/noscript-parse.test.ts › a closed-mode template that never becomes a root reopens no formatting a full load leaves closed, in a page and a region)
+		if (sealed.size > 0 && unattached_closed(root)) {
+			write(el, noscript_marked(html, tags, mark, { ...how, probe: true }));
+			found = [];
+			find_marked(root, mark, found, new Set(), false, true);
+			for (const k of sealed) if (found[k] !== undefined) sealed.delete(k);
+			write(el, noscript_marked(html, tags, mark, how));
+			found = [];
+			find_marked(root, mark, found, new Set(), false, true);
+		}
 	}
 	for (let t = 0; t < tags.length; t += FIELDS) {
 		let at = found[t / FIELDS];

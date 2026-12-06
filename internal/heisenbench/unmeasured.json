@@ -9,6 +9,10 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
+			"id": "packages/core/src/runtime/noscript-text.ts > unattached_closed",
+			"reason": "browser, once per page or region whose closed-mode templates hold a noscript: walks its templates and open roots for one the parse did not attach (#2545)"
+		},
+		{
 			"id": "packages/core/src/runtime/noscript-text.ts > noscript_text_mark",
 			"reason": "browser, once per parse whose markup holds a noscript: one case-blind test of the markup per name tried, almost always one (#2523)"
 		},
