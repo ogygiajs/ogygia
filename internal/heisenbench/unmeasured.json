@@ -1,6 +1,10 @@
 {
 	"exempt": [
 		{
+			"id": "packages/core/src/runtime/noscript-text.ts > noscript_text_mark",
+			"reason": "browser, once per parse whose markup holds a noscript: one case-blind test of the markup per name tried, almost always one (#2523)"
+		},
+		{
 			"id": "packages/core/src/runtime/router-nav.ts > invalidate_all > stage:1~c39ca0 > build > task:0~3b3829",
 			"reason": "browser only, once per soft refresh whose page holds a noscript: hands the noscript scan's load to the refresh's task (a live promise, not cloneable), constant work (#2523)"
 		},
