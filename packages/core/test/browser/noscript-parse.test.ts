@@ -580,3 +580,58 @@ test.each([
 		expect(dump(parse(page).documentElement)).toBe(dump(real.documentElement));
 	}
 );
+
+const MISREAD_B = '<mi><b></b><mglyph><noscript>';
+const MISREAD_G = '<mi><mglyph/><mglyph><noscript>';
+const HTML_NOSCRIPT = '<mi><noscript><b>T</b></noscript></mi>';
+const misread = (n: number, tail: string, chain = MISREAD_B): string =>
+	`<math>${chain.repeat(n)}${tail}`;
+test.each([
+	['an mi', misread(20, HTML_NOSCRIPT)],
+	['an mi after the other chain', misread(20, HTML_NOSCRIPT, MISREAD_G)],
+	[
+		'a foreignObject',
+		misread(20, '<svg><foreignObject><noscript><b>F</b></noscript></foreignObject></svg>')
+	],
+	['an mi at every level', misread(20, 'x', `${MISREAD_B}<mi><noscript><i>L</i></noscript></mi>`)],
+	[
+		'an mtext, holding a style',
+		misread(20, '<mtext><noscript><style>p{--a:1}</style><b>S</b></noscript></mtext>')
+	],
+	[
+		'an annotation-xml that holds HTML',
+		misread(
+			20,
+			'<annotation-xml encoding="text/html"><noscript><b>A</b></noscript></annotation-xml>'
+		)
+	],
+	['an mi past a chain of 7', misread(7, HTML_NOSCRIPT)],
+	['an mi past a chain of 13', misread(13, HTML_NOSCRIPT)],
+	[
+		'an mi in a closed chain, then a paragraph',
+		misread(20, `${HTML_NOSCRIPT}${'</noscript></mglyph></mi>'.repeat(20)}</math><p>after</p>`)
+	],
+	[
+		'an mi before the chain',
+		`<math><mi><noscript><b>P</b></noscript></mi>${MISREAD_B.repeat(20)}x`
+	],
+	[
+		'an mi holding a textarea',
+		misread(20, '<mi><textarea><noscript></textarea><b>X</b></noscript></mi>')
+	],
+	['an mi holding a style', misread(20, '<mi><style><noscript></style><b>Y</b></noscript></mi>')],
+	['an svg desc', misread(20, '<svg><desc><noscript><b>D</b></noscript></desc></svg>')],
+	[
+		'a foreignObject after an svg chain',
+		`<svg>${'<foreignObject><math></foreignObject><noscript>'.repeat(20)}<foreignObject><noscript><b>Z</b></noscript></foreignObject>`
+	]
+])(
+	'a <noscript> in HTML inside math the scan misread past its pass budget is text as a full load reads it, never live markup, in a page and a region: %s',
+	async (_, body) => {
+		const page = `<!doctype html><html><head></head><body>${body}<p>end</p></body></html>`;
+		const real = await full_load(page);
+		expect(dump(parse(page).documentElement)).toBe(dump(real.documentElement));
+		const alone = await full_load(`<!doctype html><html><head></head><body>${body}`);
+		expect(dump(region(body))).toBe([...alone.body.childNodes].map(dump).join(''));
+	}
+);

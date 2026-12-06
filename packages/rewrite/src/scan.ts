@@ -93,6 +93,9 @@ export interface ScanState {
 	carry: string;
 }
 
+const OWN_ROOT =
+	'it has a declarative shadow root of its own (a <template shadowrootmode> the browser attaches to it), which a render would empty';
+
 const K_REGION = 1;
 const K_ISLAND = 2;
 const K_TEMPLATE = 4;
@@ -199,7 +202,7 @@ function around(elements: OpenElements, i: number, up: Context): Context {
 
 function island_around(state: ScanState, csr: boolean): boolean {
 	const islands = state.islands;
-	return islands.length === 0 ? csr : islands[islands.length - 1];
+	return islands.length === 0 ? csr && !state.elements.body_ended : islands[islands.length - 1];
 }
 
 const NONE: Matcher = { test: () => false, needles: [] };
@@ -400,6 +403,24 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 				carry_from = raw_from = at.start;
 				raw_body = at.end;
 				raw_name = name;
+			}
+			if (
+				open !== null &&
+				name === 'template' &&
+				elements.pushed &&
+				elements.cut === open.height &&
+				template_kind(
+					name,
+					false,
+					html,
+					at.ne,
+					open.name,
+					(state.kinds[open.height - 1] & K_ROOTED) !== 0
+				) === TEMPLATE_ROOT
+			) {
+				if (start !== -1) refused.push({ name: open.name, failed: OWN_ROOT });
+				open = null;
+				start = -1;
 			}
 			if (open === null) {
 				if (name === 'template') {

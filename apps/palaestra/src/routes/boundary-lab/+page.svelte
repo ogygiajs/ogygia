@@ -43,7 +43,8 @@
 			import.meta.og.$((n: number) => n * 2)
 		)
 	);
-	// 2. an unprovable factory's methods don't survive (generic tier + console warning):
+	// 2. a store with a method of its own is refused (store_method_cannot_cross): the server names
+	//    the key, and an island that reads it throws, which LabPanel catches and shows:
 	setContext('rough', makeUnprovable('quiet'));
 	// 3. host-only context: never serialized, islands read undefined:
 	setContext('hostOnly', { huge: 'server-side config' }, { islands: false });

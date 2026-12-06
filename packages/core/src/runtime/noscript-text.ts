@@ -368,8 +368,20 @@ export function write_noscript_text(
 				}
 				read.foreign = merge_spans(read.foreign, grown);
 				if (!moved || left > 1) continue;
-				tags = raw_tags(html, { ...read, whole: true });
-				judge();
+				for (let check = 0; ; check++) {
+					tags = raw_tags(html, check < 2 ? { ...read, whole: true } : read);
+					judge();
+					if (check === 2) break;
+					let back = false;
+					for (let t = 0; t < tags.length; t += FIELDS) {
+						if (tags[t + 3] !== -1 || found[t / FIELDS]?.namespaceURI !== XHTML) continue;
+						read.markup.delete(tags[t]);
+						read.raw.add(tags[t]);
+						back = true;
+					}
+					if (!back) break;
+					if (check === 1) settled = false;
+				}
 				break;
 			}
 			break;
