@@ -11,8 +11,8 @@
 import { getContext, hasContext, setContext as svelte_set_context } from 'svelte';
 import { parse, stringify } from 'devalue';
 import { BROWSER, DEV } from 'esm-env';
-import { cache } from '@ogygia/machine';
 import { REF_WIRE_KEY, ref_reducer, ref_reviver, batch } from './ref.ts';
+import { say_left_behind } from '#region-server';
 // PULL-registration: kinds register inside the seam functions below (idempotent, tree-shake-proof,
 // and the modules stay free of import-time side effects).
 import { register_wire_kind } from './live-transport.ts';
@@ -36,7 +36,7 @@ import { L_SERVER_CHANNEL } from './runtime/boot-link-index.ts';
 import { page_value_decoders } from './runtime/page-decoders.ts';
 import { OGYGIA_PROVIDE, OGYGIA_PROVIDE_PAGE } from './wire-markup.ts';
 import { escape_script_text } from './escape.ts';
-import { OgygiaError, line, warn } from './messages/island.ts';
+import { OgygiaError, warn } from './messages/island.ts';
 
 /** The `<Provide>` seam carries classes, stores AND snippets (a snippet freezes/travels live). */
 const PROVIDE_FAMILIES: ReadonlySet<string> = new Set([
@@ -100,10 +100,6 @@ const CTX_SIZE_WARN_BYTES = 32 * 1024;
 
 type LeftBehind = [where: string, method: string, accessor?: 1];
 
-const warned_left_behind = BROWSER
-	? null
-	: cache<string, true>({ name: 'left-behind context lines', max: 1024 });
-
 /**
  * Serialize the drop-in `setContext` page-root bag for the DOM marker. A layout may `setContext` a
  * FUNCTION (e.g. `trackPageView`) or a DOM-holding object — values that genuinely can't cross an
@@ -144,11 +140,7 @@ export function serialize_provided_context(map: Map<string, unknown>): string | 
 				) {
 					const { method, accessor } = e as { method: string; accessor?: boolean };
 					const where = refused_at(e, 'setContext', `context key ${context_key_label(k)}`).where;
-					const said = `${k}\0${method}`;
-					if (warned_left_behind && !warned_left_behind.has(said)) {
-						warned_left_behind.set(said, true);
-						console.warn(line('store_method_cannot_cross', { where, method, accessor }));
-					}
+					say_left_behind(k, where, method, accessor);
 					(refused ??= {})[k] = accessor ? [where, method, 1] : [where, method];
 					continue;
 				}
