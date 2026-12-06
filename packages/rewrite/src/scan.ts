@@ -94,7 +94,7 @@ export interface ScanState {
 }
 
 const OWN_ROOT =
-	'it has a declarative shadow root of its own (a <template shadowrootmode> the browser attaches to it), which a render would empty';
+	' a declarative shadow root of its own (a <template shadowrootmode> the browser attaches to it), which a render would empty';
 
 const K_REGION = 1;
 const K_ISLAND = 2;
@@ -238,6 +238,9 @@ export interface Span {
 	template: boolean;
 	/** it sits in a plain template's content, which the browser keeps inert: no restore reaches it */
 	inert: boolean;
+	/** it opened after the page's body ended: a restore for what it restores cannot wait in front of
+	 *  `</body>` */
+	late: boolean;
 	/** why the match test threw on its name: it is not rendered, and fails with this reason */
 	failed: string | null;
 }
@@ -332,6 +335,7 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 	let shadow = false;
 	let template = false;
 	let inert = false;
+	let late = false;
 	const frees: number[] = [];
 	const refused: Refused[] = [];
 	const elements = state.elements;
@@ -376,6 +380,7 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 					shadow,
 					template,
 					inert,
+					late,
 					failed: own
 						? open.failed
 						: (open.failed ?? `the <${open.name}> has no end tag of its own`)
@@ -404,23 +409,22 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 				raw_body = at.end;
 				raw_name = name;
 			}
-			if (
-				open !== null &&
-				name === 'template' &&
-				elements.pushed &&
-				elements.cut === open.height &&
-				template_kind(
-					name,
-					false,
-					html,
-					at.ne,
-					open.name,
-					(state.kinds[open.height - 1] & K_ROOTED) !== 0
-				) === TEMPLATE_ROOT
-			) {
-				if (start !== -1) refused.push({ name: open.name, failed: OWN_ROOT });
-				open = null;
-				start = -1;
+			if (open !== null && name === 'template' && elements.pushed) {
+				const up = elements.cut - 1;
+				const host = elements.name_at(up);
+				const own = up === open.height - 1;
+				if (
+					(own || (custom_name(host) && test_name(m, host) === true)) &&
+					template_kind(name, false, html, at.ne, host, false) === TEMPLATE_ROOT
+				) {
+					if (start !== -1)
+						refused.push({
+							name: open.name,
+							failed: `${own ? 'it has' : `a <${host}> inside it has`}${OWN_ROOT}`
+						});
+					open = null;
+					start = -1;
+				}
 			}
 			if (open === null) {
 				if (name === 'template') {
@@ -450,6 +454,7 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 					shadow = state.shadows > 0;
 					template = state.templates > 0;
 					inert = state.inert > 0;
+					late = elements.body_ended;
 				}
 			}
 		}
