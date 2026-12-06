@@ -11,7 +11,7 @@ import { assemble, locate, rope } from '../src/server/document-assembly.ts';
 import { fc } from '@ogygia/config/sim';
 import { patch } from './_patch.ts';
 import { html_has_kit_bootstrap } from '../src/server/html-scan.ts';
-import { body_end, templates_open } from '../src/markup-walk.ts';
+import { body_end, read_body, templates_open } from '../src/markup-walk.ts';
 
 const doc = (body: string, head = '<title>t</title>') =>
 	`<!doctype html><html><head>${head}</head><body>${body}</body></html>`;
@@ -64,6 +64,8 @@ describe('locate', () => {
 		expect(locate(stray).body_end).toBe(-1);
 		const svg = '<body><svg><template></svg></body>';
 		expect(locate(svg).body_end).toBe(svg.indexOf('</body>'));
+		const walked = '<body><script>x="<template>"</script></body>x</body>';
+		expect(body_end(walked)).toBe(walked.lastIndexOf('</body>'));
 	});
 
 	it('known limit (#2566): a </template> the browser does not read as an end tag (in a comment, script text, an attribute, a textarea, a bogus comment) closes the count, so a </body> in the still-open template is taken for the end', () => {
@@ -79,6 +81,27 @@ describe('locate', () => {
 		]) {
 			const page = `<body><template>${inner}</body>`;
 			expect(locate(page).body_end, inner).toBe(page.indexOf('</body>'));
+		}
+	});
+
+	it('known limit: a chunk is read as if it starts in the body, so a cut inside script text, a comment, an attribute or raw text lets a <template spelled there hide the real end (Kit gives transformPageChunk a whole page as one chunk)', () => {
+		for (const page of [
+			'<!doctype html><html><head><title>t</title></head><body><script>x="|<template>"</script></body></html>',
+			'<!doctype html><html><head><title>t</title></head><body><div title="|<template>"></body></html>',
+			'<!doctype html><html><head><title>t</title></head><body><!-- |<template> --></body></html>',
+			'<!doctype html><html><head><title>t</title></head><body><noembed>|<template>|</noembed></body></html>'
+		]) {
+			let depth = 0;
+			let ends = 0;
+			for (const chunk of page.split('|')) {
+				const read = read_body(chunk, depth);
+				if (read.end !== -1) ends++;
+				depth = read.open;
+			}
+			expect(ends, page).toBe(0);
+			expect(body_end(page.replaceAll('|', '')), page).toBe(
+				page.replaceAll('|', '').lastIndexOf('</body>')
+			);
 		}
 	});
 

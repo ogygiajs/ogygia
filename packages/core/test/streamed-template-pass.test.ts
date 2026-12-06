@@ -5,10 +5,15 @@ import { expect, it, vi } from 'vitest';
 import type { HtmlPass } from '../src/plugin/index.ts';
 
 const seen: boolean[] = [];
+let edit = (html: string): string => html;
 const pass: HtmlPass = {
 	document: async (html, page) => {
 		seen.push(page.body);
-		return { html, head: '', body: page.body ? '<script data-pass-body></script>' : '' };
+		return {
+			html: edit(html),
+			head: '',
+			body: page.body ? '<script data-pass-body></script>' : ''
+		};
 	},
 	region: async (html) => html
 };
@@ -34,8 +39,10 @@ vi.mock('ogygia:server/server-manifest', () => ({
 
 const { handle } = await import('../src/hooks.ts');
 const { with_request_store } = await import('@sveltejs/kit/internal/server');
+const { record_ctx } = await import('../src/context-registry.ts');
+const { record_page } = await import('../src/page-seed-registry.ts');
 
-it('a pass told of each chunk’s body end puts its body script after a template an earlier chunk opened (#2548)', async () => {
+async function serve(chunks: string[], seeds: boolean): Promise<string> {
 	const url = new URL('https://app.test/p');
 	const event = {
 		url,
@@ -49,16 +56,16 @@ it('a pass told of each chunk’s body end puts its body script after a template
 		platform: undefined,
 		locals: {}
 	};
-	const chunks = [
-		'<!doctype html><html><head></head><body><div><template>',
-		'</body></template><demo-card>a</demo-card></div>',
-		'</body></html>'
-	];
 	let html = '';
 	await with_request_store({ event, state: {} } as never, () =>
 		handle()({
 			event: event as never,
-			resolve: async (_ev, opts) => {
+			resolve: async (ev, opts) => {
+				if (seeds)
+					with_request_store({ event: { ...ev }, state: {} } as never, () => {
+						record_page({ data: {} }, false);
+						record_ctx('theme', 'dark');
+					});
 				for (let i = 0; i < chunks.length; i++)
 					html +=
 						(await opts!.transformPageChunk!({ html: chunks[i], done: i === chunks.length - 1 })) ??
@@ -67,8 +74,35 @@ it('a pass told of each chunk’s body end puts its body script after a template
 			}
 		})
 	);
+	return html;
+}
+
+const CUT_IN_TEMPLATE = [
+	'<!doctype html><html><head></head><body><div><template>',
+	'</body></template><demo-card>a</demo-card></div>',
+	'</body></html>'
+];
+
+it('a pass told of each chunk’s body end puts its body script after a template an earlier chunk opened (#2548)', async () => {
+	seen.length = 0;
+	edit = (html) => html;
+	const html = await serve(CUT_IN_TEMPLATE, false);
 	expect(seen).toEqual([false, false, true]);
 	const at = html.indexOf('<script data-pass-body>');
 	expect(at).toBeGreaterThan(html.indexOf('</template>'));
 	expect(at).toBeLessThan(html.lastIndexOf('</body>'));
+});
+
+it('a pass that lengthens its chunk has the body script and the page seed put at the body end of what it returned, read with the templates earlier chunks left open (#2548)', async () => {
+	edit = (html) => html.replace('<div>', `<div><i>${'x'.repeat(40)}</i>`);
+	const one = await serve(
+		['<!doctype html><html><head></head><body><div><p>a</p></div></body></html>'],
+		false
+	);
+	expect(one).toContain('</div><script data-pass-body></script></body></html>');
+	edit = (html) => html.replace('</template>', '<i>pad</i></template>');
+	const cut = await serve(CUT_IN_TEMPLATE, true);
+	const seed = cut.indexOf('data-ogygia-provide-page');
+	expect(seed).toBeGreaterThan(cut.indexOf('</template>'));
+	expect(seed).toBeLessThan(cut.lastIndexOf('</body>'));
 });
