@@ -76,6 +76,15 @@ bench('measure: the walk over a page.data tree', ({ tree }) => measure(tree, new
 });
 
 bench(
+	'measure: a big JSON prop, 5,000 rows, each array and object walked by its own keys',
+	({ prop }) => measure(prop, new MeasureMemo()),
+	{
+		setup: () => ({ prop: rows(5_000) }),
+		scale: (_ctx, k) => ({ prop: rows(5_000 * k) })
+	}
+);
+
+bench(
 	'structure hashes: the structural hash of a page.data tree',
 	({ tree }) => new StructureHashes().of(tree),
 	{
@@ -236,3 +245,15 @@ bench(
 		}
 	}
 );
+
+function rows(n: number) {
+	return {
+		rows: Array.from({ length: n }, (_, i) => ({
+			id: i,
+			name: `Row ${i}`,
+			tags: ['a', 'b', `t${i % 7}`],
+			price: { amount: i * 3, currency: 'EUR' },
+			on: i % 2 === 0
+		}))
+	};
+}

@@ -23,8 +23,14 @@ type Branded = { [PORTABLE_FORM]?: unknown };
 export type Fn = (...args: never[]) => unknown;
 
 function is_plain(v: object): boolean {
-	const proto = Object.getPrototypeOf(v);
-	return proto === Object.prototype || proto === null;
+	const proto = Object.getPrototypeOf(v) as object | null;
+	if (proto === Object.prototype || proto === null) return true;
+	return (
+		!BROWSER &&
+		(Object.getPrototypeOf(proto) === null ||
+			Object.getOwnPropertyNames(proto).sort().join('\0') ===
+				Object.getOwnPropertyNames(Object.prototype).sort().join('\0'))
+	);
 }
 
 /**
@@ -44,8 +50,10 @@ const to_portable = (fn: Fn): unknown => (fn as Branded)[PORTABLE_FORM] ?? fn;
  * and never mutates the input.
  */
 export function map_functions<T>(value: T, swap_fn: (fn: Fn) => unknown): T {
-	return swap(value, swap_fn, new WeakSet()) as T;
+	return swap(value, swap_fn, { loud: new WeakSet(), quiet: new WeakSet() }, false) as T;
 }
+
+type Seen = { loud: WeakSet<object>; quiet: WeakSet<object> };
 
 const WITH_EXTRAS: ReadonlySet<string> = new Set([
 	'[object Date]',
@@ -55,46 +63,112 @@ const WITH_EXTRAS: ReadonlySet<string> = new Set([
 	'[object Number]',
 	'[object String]',
 	'[object Boolean]',
-	'[object BigInt]'
+	'[object BigInt]',
+	'[object ArrayBuffer]',
+	'[object DataView]',
+	'[object URL]',
+	'[object URLSearchParams]'
 ]);
 const INDEX_RE = /^(?:0|[1-9]\d*)$/;
+const NATIVE_CODE = /\{\s*\[native code\]\s*\}\s*$/;
 
-function swap_extras(v: object, swap_fn: (fn: Fn) => unknown, array: boolean): void {
-	const keys = Object.keys(v);
+const PARTS: readonly (keyof PropertyDescriptor)[] = ['value', 'get', 'set'];
+const ALL_KEYS = 0;
+const ELEMENTS = 1;
+const HIDDEN_KEYS = 2;
+
+function swap_extras(v: object, swap_fn: (fn: Fn) => unknown, seen: Seen, read: number): void {
+	const keys = Reflect.ownKeys(v);
+	const length = read === ELEMENTS ? (v as ArrayLike<unknown>).length : 0;
 	for (let i = keys.length - 1; i >= 0; i--) {
-		if (array && INDEX_RE.test(keys[i])) return;
-		const x = (v as Record<string, unknown>)[keys[i]];
-		if (typeof x === 'function') swap_fn(x as Fn);
+		const k = keys[i];
+		if (read === ELEMENTS && typeof k === 'string') {
+			if (k === 'length') continue;
+			if (INDEX_RE.test(k) && Number(k) < length) break;
+		} else if (read === HIDDEN_KEYS && Object.prototype.propertyIsEnumerable.call(v, k)) continue;
+		const held = Object.getOwnPropertyDescriptor(v, k);
+		if (held !== undefined && 'value' in held) swap(held.value, swap_fn, seen, false);
 	}
 }
 
-function swap(v: unknown, swap_fn: (fn: Fn) => unknown, seen: WeakSet<object>): unknown {
-	if (typeof v === 'function') return swap_fn(v as Fn);
-	if (!v || typeof v !== 'object' || seen.has(v)) return v;
+function swap_class(v: object, swap_fn: (fn: Fn) => unknown): void {
+	for (
+		let p = Object.getPrototypeOf(v) as object | null;
+		p !== null && !Array.isArray(p);
+		p = Object.getPrototypeOf(p) as object | null
+	) {
+		const made_by: unknown = Object.getOwnPropertyDescriptor(p, 'constructor')?.value;
+		// @why a built-in's prototype is the one whose own constructor is native code and names it back as its prototype, in any realm; a subclass fakes that only by setting its prototype's constructor to a Proxy or a bound function, which is rare and left as a known limit (test: packages/core/test/plain-function-prop.test.ts › %s is refused, naming the prop)
+		if (
+			typeof made_by === 'function' &&
+			Object.getOwnPropertyDescriptor(made_by, 'prototype')?.value === p &&
+			NATIVE_CODE.test(Function.prototype.toString.call(made_by))
+		)
+			break;
+		for (const k of Reflect.ownKeys(p)) {
+			if (k === 'constructor') continue;
+			const held = Object.getOwnPropertyDescriptor(p, k)!;
+			for (const part of PARTS) {
+				const x: unknown = held[part];
+				if (typeof x === 'function') swap_fn(x as Fn);
+			}
+		}
+	}
+}
+
+function swap(v: unknown, swap_fn: (fn: Fn) => unknown, seen: Seen, quiet: boolean): unknown {
+	if (typeof v === 'function') return quiet ? v : swap_fn(v as Fn);
+	if (!v || typeof v !== 'object' || seen.loud.has(v) || (quiet && seen.quiet.has(v))) return v;
 	if (typeof (v as { subscribe?: unknown }).subscribe === 'function') return v;
+	const visited = quiet ? seen.quiet : seen.loud;
 	if (Array.isArray(v)) {
-		seen.add(v);
+		visited.add(v);
 		let out: unknown[] | null = null;
 		for (let i = 0; i < v.length; i++) {
-			const next = swap(v[i], swap_fn, seen);
+			const next = swap(v[i], swap_fn, seen, quiet);
 			if (!Object.is(next, v[i])) (out ??= v.slice())[i] = next;
 		}
-		if (!BROWSER) swap_extras(v, swap_fn, true);
+		if (!BROWSER) {
+			swap_extras(v, swap_fn, seen, ELEMENTS);
+			swap_class(v, swap_fn);
+		}
 		return out ?? v;
 	}
 	if (!is_plain(v)) {
-		if (!BROWSER && WITH_EXTRAS.has(Object.prototype.toString.call(v)))
-			swap_extras(v, swap_fn, false);
+		if (BROWSER) return v;
+		visited.add(v);
+		const tag = Object.prototype.toString.call(v);
+		if (ArrayBuffer.isView(v) && tag !== '[object DataView]') {
+			swap_extras(v, swap_fn, seen, ELEMENTS);
+			swap_class(v, swap_fn);
+		} else if (WITH_EXTRAS.has(tag)) {
+			swap_extras(v, swap_fn, seen, ALL_KEYS);
+			swap_class(v, swap_fn);
+			if (tag === '[object Map]')
+				for (const [k, x] of v as Map<unknown, unknown>) {
+					swap(k, swap_fn, seen, true);
+					swap(x, swap_fn, seen, true);
+				}
+			else if (tag === '[object Set]')
+				for (const x of v as Set<unknown>) swap(x, swap_fn, seen, true);
+		}
 		return v;
 	}
-	seen.add(v);
+	visited.add(v);
 	let out: Record<string, unknown> | null = null;
-	for (const k of Object.keys(v)) {
+	const keys = Object.keys(v);
+	for (const k of keys) {
 		const cur = (v as Record<string, unknown>)[k];
-		const next = swap(cur, swap_fn, seen);
+		const next = swap(cur, swap_fn, seen, quiet);
 		if (!Object.is(next, cur))
 			(out ??= Object.assign(Object.create(Object.getPrototypeOf(v) as object | null), v))[k] =
 				next;
 	}
+	if (
+		!BROWSER &&
+		(Object.getOwnPropertyNames(v).length !== keys.length ||
+			Object.getOwnPropertySymbols(v).length > 0)
+	)
+		swap_extras(v, swap_fn, seen, HIDDEN_KEYS);
 	return out ?? v;
 }
