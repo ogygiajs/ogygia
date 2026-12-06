@@ -421,9 +421,13 @@ export function region_fragment(html: VerifiedHtml): {
 			clone.rel = 'stylesheet';
 			clone.href = href;
 			clone.setAttribute(OGYGIA_REGION_CSS, '');
-			pending.push(until_settled(sheet_of(clone)));
-			existing.set(href, clone);
-			sheets.push(place_sheet(clone, same));
+			const loading = sheet_of(clone);
+			const placed = place_sheet(clone, same);
+			if (placed === clone) {
+				pending.push(until_settled(loading));
+				existing.set(href, clone);
+			}
+			sheets.push(placed);
 		}
 	}
 	for (const style of frag.querySelectorAll(`style[${OGYGIA_REGION_CSS}]`)) {
