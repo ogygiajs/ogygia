@@ -128,7 +128,10 @@ test('a <noscript> where svg holds HTML (its <title>) is text, as a full load re
 
 /** a closed root's markup, read back through its serialization (scripts off, so a noscript's text
  *  decodes as written) */
-function closed_root_noscripts(host: Element): { texts: string[]; marked: number } {
+function closed_root_noscripts(host: Element): {
+	texts: string[];
+	marked: number;
+} {
 	const markup = (host as Element & { getHTML(o: object): string }).getHTML({
 		serializableShadowRoots: true
 	});
@@ -157,7 +160,9 @@ test('a <noscript> in a closed declarative shadow root is text as written, in a 
 
 test('the engine is asked once per document how it reads a <noscript> in a template, not once per parse', () => {
 	const asked: string[] = [];
-	const proto = Element.prototype as Element & { setHTMLUnsafe?: (h: string) => void };
+	const proto = Element.prototype as Element & {
+		setHTMLUnsafe?: (h: string) => void;
+	};
 	const real_set = proto.setHTMLUnsafe;
 	const real_inner = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML')!;
 	if (real_set)
@@ -271,3 +276,84 @@ test.each([
 		expect(shapes(region(html))).toEqual(shapes(real.body));
 	}
 );
+
+function dump(n: Node): string {
+	if (n.nodeType === 3) return JSON.stringify((n as Text).data);
+	if (n.nodeType === 8) return '<!>';
+	if (n.nodeType === 11) return [...n.childNodes].map(dump).join('');
+	const e = n as Element;
+	const ns = {
+		'http://www.w3.org/2000/svg': 'svg:',
+		'http://www.w3.org/1998/Math/MathML': 'm:'
+	}[e.namespaceURI ?? ''];
+	const attrs = [...e.attributes]
+		.map((a) => a.name)
+		.sort()
+		.join(',');
+	const kids = [...e.childNodes].map(dump).join('');
+	const content = 'content' in e ? `#content(${dump(e.content as DocumentFragment)})` : '';
+	const shadow = e.shadowRoot ? `#shadow(${dump(e.shadowRoot)})` : '';
+	return `<${ns ?? ''}${e.localName}${attrs ? ` ${attrs}` : ''}>${kids}${content}${shadow}</>`;
+}
+
+/** {@link shapes}, the noscripts in templates and shadow roots included. */
+function all_shapes(root: ParentNode): string[] {
+	const out = shapes(root);
+	for (const el of root.querySelectorAll('*')) {
+		if ('content' in el) out.push(...all_shapes(el.content as DocumentFragment));
+		if (el.shadowRoot) out.push(...all_shapes(el.shadowRoot));
+	}
+	return out;
+}
+
+const STYLED = '<noscript><style>p{--a:1}</style></noscript>';
+
+test.each([
+	`<form><svg></form>${STYLED}`,
+	`<form><div><form></form><svg></form>${STYLED}`,
+	`<li><ul><svg></li>${STYLED}`,
+	`<li><ol><math></li>${STYLED}`,
+	`<li><div><svg></svg><li><svg></div>${STYLED}`,
+	`<dl><dd><div><svg></svg><dd><svg></div>${STYLED}`,
+	`<button><div><svg></svg><button><svg></div>${STYLED}`,
+	`<a><div><svg></svg><a><svg></div>${STYLED}`,
+	`<nobr><svg></svg><nobr><svg></nobr>${STYLED}`,
+	`<p><button></p><svg></button>${STYLED}`,
+	`<h1><span><svg></h2>${STYLED}`,
+	`<h1><svg></svg></h1><h2><span><svg></h1>${STYLED}`,
+	`<table><tr><td><svg></tr>${STYLED}`,
+	`<table><td><svg></table>${STYLED}`,
+	`<table><tr><td><svg></table>${STYLED}`,
+	`<table><td><object><svg></td>${STYLED}`,
+	`<table><tr><td><object><svg></td>${STYLED}`,
+	`<table><caption><svg></table>${STYLED}`,
+	`<table><tbody><tr><td><svg></tbody>${STYLED}`,
+	`<template><form><svg></form>${STYLED}</template>`,
+	`<template><td><svg></tr>${STYLED}</template>`,
+	`<svg><title>${STYLED}</title></svg>`,
+	`<svg><style><foreignObject>${STYLED}</style></svg>`,
+	`<svg><noscript><foreignObject>${STYLED}</foreignObject></noscript></svg>`,
+	`<svg><![CDATA[ > <noscript> ]]></svg>${STYLED}`,
+	`<select>${STYLED}</select>`,
+	`<table>${STYLED}<tr><td>x</td></tr></table>`,
+	'<p><b>x</p><noscript>y</noscript><p>z</p>',
+	'<p><i>x</p><noscript><img src="data:,x"></noscript><p>z</p>',
+	'<p><a href="/x">x</p><noscript>y</noscript>',
+	'<template><p><b>x</p><noscript>y</noscript><p>z</p></template>'
+])(
+	'the tree builder decides where each <noscript> is HTML, so the parse builds the tree a full load builds, in a page and a region: %s',
+	async (html) => {
+		const page = `<!doctype html><html><head></head><body>${html}<p>end</p></body></html>`;
+		const real = await full_load(page);
+		expect(dump(parse(page).documentElement)).toBe(dump(real.documentElement));
+		const body = await full_load(`<!doctype html><html><head></head><body>${html}</body></html>`);
+		expect(all_shapes(region(html))).toEqual(all_shapes(body.body));
+	}
+);
+
+test('a page whose <frameset> takes the body, a <noscript> with it, still parses', () => {
+	const doc = parse(
+		'<!doctype html><html><head></head><noscript><p>x</p></noscript><frameset></frameset></html>'
+	);
+	expect(doc.documentElement).not.toBeNull();
+});
