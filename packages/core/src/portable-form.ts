@@ -86,9 +86,13 @@ function swap_extras(
 }
 
 function swap_class(v: object, swap_fn: (fn: Fn) => unknown): void {
+	// @why each built-in typed-array prototype owns BYTES_PER_ELEMENT and a subclass's prototype does not, in any realm, so the walk stops before the built-in's own methods (test: packages/core/test/plain-function-prop.test.ts › %s crosses as before, never overflowing the stack)
 	for (
 		let p = Object.getPrototypeOf(v) as object | null;
-		p !== null && p !== Object.prototype && !Array.isArray(p);
+		p !== null &&
+		p !== Object.prototype &&
+		!Array.isArray(p) &&
+		!Object.hasOwn(p, 'BYTES_PER_ELEMENT');
 		p = Object.getPrototypeOf(p) as object | null
 	)
 		for (const k of Reflect.ownKeys(p)) {
@@ -120,8 +124,11 @@ function swap(v: unknown, swap_fn: (fn: Fn) => unknown, seen: WeakSet<object>): 
 	}
 	if (!is_plain(v)) {
 		if (BROWSER) return v;
-		if (ArrayBuffer.isView(v) && !(v instanceof DataView)) swap_extras(v, swap_fn, seen, ELEMENTS);
-		else if (WITH_EXTRAS.has(Object.prototype.toString.call(v)))
+		seen.add(v);
+		if (ArrayBuffer.isView(v) && !(v instanceof DataView)) {
+			swap_extras(v, swap_fn, seen, ELEMENTS);
+			swap_class(v, swap_fn);
+		} else if (WITH_EXTRAS.has(Object.prototype.toString.call(v)))
 			swap_extras(v, swap_fn, seen, ALL_KEYS);
 		return v;
 	}
