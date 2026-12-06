@@ -320,6 +320,7 @@ export function write_noscript_text(
 				read.markup.delete(at);
 				read.raw.add(at);
 			}
+			let whole = false;
 			for (let moved = true, left = passes; moved; left--) {
 				tags = raw_tags(html, read);
 				judge();
@@ -334,22 +335,26 @@ export function write_noscript_text(
 					moved = true;
 				}
 				read.foreign = merge_spans(read.foreign, grown);
-				if (!moved || left > 1) continue;
-				for (let check = 0; ; check++) {
-					tags = raw_tags(html, check < 2 ? { ...read, whole: true } : read);
-					judge();
-					if (check === 2) break;
-					let back = false;
-					for (let t = 0; t < tags.length; t += FIELDS) {
-						if (tags[t + 3] !== -1 || found[t / FIELDS]?.namespaceURI !== XHTML) continue;
-						read.markup.delete(tags[t]);
-						read.raw.add(tags[t]);
-						back = true;
-					}
-					if (!back) break;
-					if (check === 1) settled = false;
+				if (moved && left <= 1) {
+					whole = true;
+					break;
 				}
-				break;
+			}
+			for (let check = 0; ; check++) {
+				if (check > 0 || whole) {
+					tags = check < 2 ? raw_tags(html, whole ? { ...read, whole } : read) : raw_tags(html);
+					judge();
+				}
+				if (check === 2) break;
+				let back = false;
+				for (let t = 0; t < tags.length; t += FIELDS) {
+					if (tags[t + 3] !== -1 || found[t / FIELDS]?.namespaceURI !== XHTML) continue;
+					read.markup.delete(tags[t]);
+					read.raw.add(tags[t]);
+					back = true;
+				}
+				if (!back) break;
+				if (check === 1) settled = false;
 			}
 			break;
 		}
@@ -377,7 +382,20 @@ export function write_noscript_text(
 		let at = found[t / FIELDS];
 		if (at === undefined) continue;
 		at.removeAttribute(mark);
-		if (tags[t + 3] === -1 || tags[t + 5] !== 1 || at.namespaceURI !== XHTML) continue;
+		if (tags[t + 3] === -1 || tags[t + 5] !== 1) continue;
+		const text = html
+			.slice(tags[t + 2], tags[t + 3])
+			.replace(/\r\n?/g, '\n')
+			.replaceAll('\0', '�');
+		if (at.namespaceURI !== XHTML) {
+			settled = false;
+			const ns = at.ownerDocument.createElementNS(at.namespaceURI, 'noscript');
+			for (const attr of Array.from(at.attributes))
+				ns.setAttributeNode(at.removeAttributeNode(attr));
+			ns.textContent = text;
+			at.replaceWith(ns);
+			continue;
+		}
 		if (!heads.has(tags[t])) {
 			const ns = at.ownerDocument.createElement('noscript');
 			for (const attr of Array.from(at.attributes))
@@ -385,10 +403,7 @@ export function write_noscript_text(
 			at.replaceWith(ns);
 			at = ns;
 		}
-		at.textContent = html
-			.slice(tags[t + 2], tags[t + 3])
-			.replace(/\r\n?/g, '\n')
-			.replaceAll('\0', '�');
+		at.textContent = text;
 	}
 	return settled;
 }
