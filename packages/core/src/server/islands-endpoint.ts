@@ -319,8 +319,6 @@ export class IslandsEndpoint {
 	async #render_component(
 		/** the hole's region id: its answer's slot ids carry it */
 		id: string,
-		/** the region the capability names (`region_url`'s key): its root's module asks for its
-		 *  page keys when it wakes */
 		target: string,
 		load: () => Promise<{ default: unknown }>,
 		props: Record<string, unknown>,

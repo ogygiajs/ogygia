@@ -49,8 +49,7 @@ interface RenderPagePort {
 		region_id: string | null,
 		given_code: (() => boolean) | null
 	): Promise<void> | void;
-	/** After it rendered: what its answer carries of the page it rendered for (`''`: nothing).
-	 *  `root`: the render's root, whose own island asks for its module's keys when it hydrates. */
+	/** After it rendered: what its answer carries of the page it rendered for (`''`: nothing). */
 	tail(root: RenderRoot): string;
 	/** A hole minted in this render: the address part naming the page facts it renders from
 	 *  (`&pv=…`), `''` for a hole whose tree reads no `page.data`. */
