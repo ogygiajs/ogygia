@@ -145,7 +145,7 @@ export function classify_boundary(value: unknown, key = ''): BoundaryFinding[] {
 				add(
 					'warn',
 					path,
-					`store methods [${extra.join(', ')}] can't cross without a factory ogygia knows, so it is refused (store_method_cannot_cross) — mark the factory with import.meta.og.store(factory)`
+					`store methods [${extra.map((m) => m.name).join(', ')}] can't cross without a factory ogygia knows, so it is refused (store_method_cannot_cross) — mark the factory with import.meta.og.store(factory)`
 				);
 			}
 			return;

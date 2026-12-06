@@ -7745,6 +7745,26 @@
 			"reason": "an error's details: one constant string, on the error path only"
 		},
 		{
+			"id": "packages/core/src/messages/core.ts > ERRORS > prop_not_serializable > text",
+			"reason": "an error's one-line text: one template string, only when an island's prop can't be serialized or its getter throws"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > ERRORS > prop_not_serializable > details",
+			"reason": "an error's details: one constant string, on the error path only"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > say_failed",
+			"reason": "browser only, an error path: one coded console error with the cause as text for an island that could not start, constant work; proven in packages/core/test/browser/hole-lifecycle.test.ts"
+		},
+		{
+			"id": "packages/core/src/boundary.ts > classify_boundary > walk > map:0~f850ef",
+			"reason": "the dev boundary check's wording: one name per store member a store would lose, a handful per store"
+		},
+		{
+			"id": "packages/core/src/region-snippet.ts > read_failed",
+			"reason": "only after reading an island's props threw: one probe per prop to name the one that threw, then one coded error; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
 			"id": "packages/core/src/messages/core.ts > ERRORS > snippet_freeze_not_installed > text",
 			"reason": "an error's one-line text: one template string, only when a snippet freezes with no renderer installed"
 		},
@@ -12625,7 +12645,7 @@
 			"reason": "reads the snippet mark once and hands the snippet to capture_static (measured by the region benches), or refuses: constant work of its own"
 		},
 		{
-			"id": "packages/core/src/region-snippet.ts > prepare_region_props > map_functions:1~17a816",
+			"id": "packages/core/src/region-snippet.ts > prepare > map_functions:1~17a816",
 			"reason": "per function in an island's props: picks its portable form and calls cross_fn, constant work of its own"
 		}
 	]

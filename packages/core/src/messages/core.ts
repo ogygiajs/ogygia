@@ -284,6 +284,21 @@ export const ERRORS = {
 			answers this way.
 		`
 	},
+	prop_not_serializable: {
+		text: (a: { entry: string; detail: string }): string => prose`
+			island "${a.entry}": a captured prop is not serializable — ${a.detail}. Captured host values
+			cross the boundary via devalue; functions/Promises cannot, and a class instance only can
+			when the class declares a static [ogygia.wire] codec. Pass a serializable value, add a
+			codec, or move that logic inside the island component.
+		`,
+		details: (): string => prose`
+			An island's props are serialized into the page so the browser can hydrate it. Functions
+			and promises cannot be serialized, and a class instance can only when its class declares
+			a wire codec.
+
+			Pass plain data, give the class a codec, or move the logic inside the island.
+		`
+	},
 	function_prop_cannot_cross: {
 		text: (a: { where: string; reason: string; to?: 'region' }): string =>
 			a.to === 'region'
@@ -320,8 +335,14 @@ export const ERRORS = {
 		`
 	},
 	store_method_cannot_cross: {
-		text: (a: { where: string; method: string; to?: 'region' }): string => prose`
-			${a.where} holds a store whose method \`${a.method}\` can't cross to the browser:
+		text: (a: {
+			where: string;
+			method: string;
+			to?: 'region';
+			accessor?: boolean;
+		}): string => prose`
+			${a.where} holds a store whose ${a.accessor ? 'accessor' : 'method'} \`${a.method}\` can't
+			cross to the browser:
 			ogygia does not know the factory that makes the store, so only its value would cross, as a
 			plain writable. Mark its factory with import.meta.og.store(factory) so the
 			${a.to === 'region' ? 'region' : 'island'} rebuilds the store, methods and all, from its

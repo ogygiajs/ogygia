@@ -40,7 +40,7 @@ import { analyze } from './seed-refs.ts';
 import { fnv1a, fnv1a32 } from './contract/hash.ts';
 import { import_entry, unmark_html_ranges } from '#browser-half';
 import { OgygiaError } from './messages/island.ts';
-import { callback_refused } from './callback-refused.ts';
+import { callback_refused, is_refusal } from './callback-refused.ts';
 import { OG_SLOT, OG_STATIC, OGYGIA_REGION_CSS } from './wire-markup.ts';
 import { escape_attr } from './escape.ts';
 import { slot as shared } from '@ogygia/machine';
@@ -371,9 +371,17 @@ export function prepare_region_props(
 	input: Record<string, unknown>,
 	island = ''
 ): Record<string, unknown> {
+	try {
+		return prepare(input, island);
+	} catch (e) {
+		throw BROWSER || is_refusal(e) ? e : read_failed(e, input, island);
+	}
+}
+
+function prepare(input: Record<string, unknown>, island: string): Record<string, unknown> {
 	// JSON-exact props hold no function at any depth, so no snippet to freeze or swap: skip both walks.
 	// (The measure is cached per props object, and the props wire asks for the same one right after.)
-	if (analyze(input).json) return input;
+	if (analyze(input).json && !DEV) return input;
 	// A branded snippet (at any depth) crosses in its PORTABLE form, so this island's server body
 	// renders the same shape its client revives (portable-form.ts).
 	let out: Record<string, unknown> | null = null;
@@ -387,6 +395,19 @@ export function prepare_region_props(
 		if (next !== v) (out ??= { ...input })[k] = next;
 	}
 	return out ?? input;
+}
+
+function read_failed(e: unknown, input: Record<string, unknown>, island: string): unknown {
+	for (const k of Object.keys(input))
+		try {
+			analyze(input[k]);
+		} catch {
+			return new OgygiaError('prop_not_serializable', {
+				entry: island,
+				detail: `prop \`${k}\`: reading it threw: ${e instanceof Error ? e.message : String(e)}`
+			});
+		}
+	return e;
 }
 
 function cross_fn(fn: Fn, where: string, label?: string): unknown {

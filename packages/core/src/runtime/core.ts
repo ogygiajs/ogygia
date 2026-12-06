@@ -331,15 +331,22 @@ function say_island_failed(entry: string | null, err: unknown): void {
 	if (kit_boot_failed(err)) {
 	} else if (is_failed_import(err)) {
 		if (import.meta.env.DEV) {
-			console.error(new OgygiaError('island_load_failed_stale_deps', { entry }), err);
+			say_failed('island_load_failed_stale_deps', entry, err);
 			// oxlint-disable-next-line ogygia/no-silent-failures -- dev only, never rejects (its failure leaves the error above)
 			if (entry) void recover_from_stale_deps(island_module_url(entry));
 		} else {
-			console.error(new OgygiaError('island_load_failed', { entry }), err);
+			say_failed('island_load_failed', entry, err);
 		}
 	} else {
-		console.error(new OgygiaError('island_hydrate_failed', { entry }), err);
+		say_failed('island_hydrate_failed', entry, err);
 	}
+}
+function say_failed(
+	code: 'island_load_failed_stale_deps' | 'island_load_failed' | 'island_hydrate_failed',
+	entry: string | null,
+	err: unknown
+): void {
+	console.error(`${line(code, { entry })}\n${String(err)}`.replaceAll('%', '%%'), err);
 }
 function say_program_missing(entry: string, program: 'hole' | 'live'): void {
 	console.error(new OgygiaError('region_program_missing', { entry, program }));
