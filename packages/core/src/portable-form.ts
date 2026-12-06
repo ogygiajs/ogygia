@@ -59,13 +59,33 @@ const WITH_EXTRAS: ReadonlySet<string> = new Set([
 ]);
 const INDEX_RE = /^(?:0|[1-9]\d*)$/;
 
-function swap_extras(v: object, swap_fn: (fn: Fn) => unknown, array: boolean): void {
-	const keys = Object.keys(v);
+const ALL_KEYS = 0;
+const PAST_INDICES = 1;
+const HIDDEN_KEYS = 2;
+
+function swap_extras(v: object, swap_fn: (fn: Fn) => unknown, read: number): void {
+	const keys = Reflect.ownKeys(v);
 	for (let i = keys.length - 1; i >= 0; i--) {
-		if (array && INDEX_RE.test(keys[i])) return;
-		const x = (v as Record<string, unknown>)[keys[i]];
+		const k = keys[i];
+		if (typeof k === 'string') {
+			if (read === PAST_INDICES) {
+				if (INDEX_RE.test(k)) break;
+				if (k === 'length') continue;
+			} else if (read === HIDDEN_KEYS && Object.prototype.propertyIsEnumerable.call(v, k)) continue;
+		} else if (read === HIDDEN_KEYS) continue;
+		const x = (v as Record<PropertyKey, unknown>)[k];
 		if (typeof x === 'function') swap_fn(x as Fn);
 	}
+	if (read !== PAST_INDICES) return;
+	for (
+		let p = Object.getPrototypeOf(v) as object | null;
+		p !== null && p !== Array.prototype;
+		p = Object.getPrototypeOf(p) as object | null
+	)
+		for (const k of Object.getOwnPropertyNames(p)) {
+			const x = Object.getOwnPropertyDescriptor(p, k)!.value as unknown;
+			if (k !== 'constructor' && typeof x === 'function') swap_fn(x as Fn);
+		}
 }
 
 function swap(v: unknown, swap_fn: (fn: Fn) => unknown, seen: WeakSet<object>): unknown {
@@ -79,22 +99,25 @@ function swap(v: unknown, swap_fn: (fn: Fn) => unknown, seen: WeakSet<object>): 
 			const next = swap(v[i], swap_fn, seen);
 			if (!Object.is(next, v[i])) (out ??= v.slice())[i] = next;
 		}
-		if (!BROWSER) swap_extras(v, swap_fn, true);
+		if (!BROWSER) swap_extras(v, swap_fn, PAST_INDICES);
 		return out ?? v;
 	}
 	if (!is_plain(v)) {
 		if (!BROWSER && WITH_EXTRAS.has(Object.prototype.toString.call(v)))
-			swap_extras(v, swap_fn, false);
+			swap_extras(v, swap_fn, ALL_KEYS);
 		return v;
 	}
 	seen.add(v);
 	let out: Record<string, unknown> | null = null;
-	for (const k of Object.keys(v)) {
+	const keys = Object.keys(v);
+	for (const k of keys) {
 		const cur = (v as Record<string, unknown>)[k];
 		const next = swap(cur, swap_fn, seen);
 		if (!Object.is(next, cur))
 			(out ??= Object.assign(Object.create(Object.getPrototypeOf(v) as object | null), v))[k] =
 				next;
 	}
+	if (!BROWSER && Object.getOwnPropertyNames(v).length !== keys.length)
+		swap_extras(v, swap_fn, HIDDEN_KEYS);
 	return out ?? v;
 }

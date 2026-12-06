@@ -217,9 +217,16 @@ function measure_at(
 			lanes &= p;
 			any |= p;
 		}
-		if (!BROWSER && lanes & F_JSON && Object.keys(v).length !== v.length) lanes &= ~F_JSON;
+		if (
+			!BROWSER &&
+			lanes & F_JSON &&
+			(Reflect.ownKeys(v).length !== v.length + 1 || Object.getPrototypeOf(v) !== Array.prototype)
+		)
+			lanes &= ~F_JSON;
 	} else {
+		let own = 0;
 		for (const key in v) {
+			own++;
 			const c = (v as Record<string, unknown>)[key];
 			if (typeof c === 'string') {
 				bytes += c.length + key.length + 5;
@@ -242,6 +249,8 @@ function measure_at(
 			lanes &= p;
 			any |= p;
 		}
+		if (!BROWSER && lanes & F_JSON && Object.getOwnPropertyNames(v).length !== own)
+			lanes &= ~F_JSON;
 	}
 	let seed = 0;
 	if (bytes >= SEED_MIN_BYTES) {
