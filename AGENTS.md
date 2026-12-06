@@ -164,6 +164,17 @@ path needs a bench or a listed exemption (the `unmeasured` gate).
 - Scripted edits (find-and-replace, small scripts) are fine. Read every change you make, and review the
   diff before you commit.
 
+### Review rounds
+
+The owner's rule, 2026-12-06, for every implement and review loop:
+
+- After 3 failed review rounds on one change, stop and rethink (design, scope, or accept documented
+  limits) before another round; the owner is told.
+- From round 2 on, a review looks only at code changed since the last reviewed head, plus old code
+  that change touches. Findings in code that existed at the first review go to issues or known
+  limits, not new rounds.
+- Flag similar bugs as one class and fix the class once.
+
 ## 5. Before you call something done
 
 1. Run the narrow check locally (`pnpm --filter <pkg> check`, one spec). Let CI run the full suites.
