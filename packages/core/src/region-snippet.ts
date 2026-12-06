@@ -381,7 +381,7 @@ export function prepare_region_props(
 function prepare(input: Record<string, unknown>, island: string): Record<string, unknown> {
 	// JSON-exact props hold no function at any depth, so no snippet to freeze or swap: skip both walks.
 	// (The measure is cached per props object, and the props wire asks for the same one right after.)
-	if (analyze(input).json && !DEV) return input;
+	if (analyze(input).json) return input;
 	// A branded snippet (at any depth) crosses in its PORTABLE form, so this island's server body
 	// renders the same shape its client revives (portable-form.ts).
 	let out: Record<string, unknown> | null = null;

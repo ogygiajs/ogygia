@@ -11,6 +11,7 @@
 import { getContext, hasContext, setContext as svelte_set_context } from 'svelte';
 import { parse, stringify } from 'devalue';
 import { BROWSER, DEV } from 'esm-env';
+import { cache } from '@ogygia/machine';
 import { REF_WIRE_KEY, ref_reducer, ref_reviver, batch } from './ref.ts';
 // PULL-registration: kinds register inside the seam functions below (idempotent, tree-shake-proof,
 // and the modules stay free of import-time side effects).
@@ -99,7 +100,9 @@ const CTX_SIZE_WARN_BYTES = 32 * 1024;
 
 type LeftBehind = [where: string, method: string, accessor?: 1];
 
-const warned_left_behind = new Set<string>();
+const warned_left_behind = BROWSER
+	? null
+	: cache<string, true>({ name: 'left-behind context lines', max: 1024 });
 
 /**
  * Serialize the drop-in `setContext` page-root bag for the DOM marker. A layout may `setContext` a
@@ -142,8 +145,8 @@ export function serialize_provided_context(map: Map<string, unknown>): string | 
 					const { method, accessor } = e as { method: string; accessor?: boolean };
 					const where = refused_at(e, 'setContext', `context key ${context_key_label(k)}`).where;
 					const said = `${k}\0${method}`;
-					if (!warned_left_behind.has(said)) {
-						warned_left_behind.add(said);
+					if (warned_left_behind && !warned_left_behind.has(said)) {
+						warned_left_behind.set(said, true);
 						console.warn(line('store_method_cannot_cross', { where, method, accessor }));
 					}
 					(refused ??= {})[k] = accessor ? [where, method, 1] : [where, method];
