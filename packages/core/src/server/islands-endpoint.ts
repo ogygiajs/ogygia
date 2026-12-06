@@ -319,6 +319,7 @@ export class IslandsEndpoint {
 	async #render_component(
 		/** the hole's region id: its answer's slot ids carry it */
 		id: string,
+		target: string,
 		load: () => Promise<{ default: unknown }>,
 		props: Record<string, unknown>,
 		/** the hole wakes (its capability's signed `w`): rendered inside an island, as it hydrates */
@@ -352,7 +353,11 @@ export class IslandsEndpoint {
 			const body = out.body as string;
 			if (body === KEEP_FALLBACK_HTML) return body;
 			// (and the page facts its islands read: they hydrate against what it rendered from)
-			return hole_head(out.head as string, base) + body + kit_page_facts_tail();
+			return (
+				hole_head(out.head as string, base) +
+				body +
+				kit_page_facts_tail({ module: region_url[target] ?? '', wakes })
+			);
 		};
 		const render_gate = this.#render_gate;
 		try {
@@ -602,6 +607,7 @@ export class IslandsEndpoint {
 		if (!r.go('rendering')) return null;
 		const body = await this.#render_component(
 			id,
+			target,
 			load,
 			props,
 			wakes,
@@ -760,6 +766,7 @@ export class IslandsEndpoint {
 		if (!r.go('rendering')) return region_response('Region render failed', { status: 500 });
 		const body = await this.#render_component(
 			id,
+			target,
 			load,
 			props,
 			wakes,
