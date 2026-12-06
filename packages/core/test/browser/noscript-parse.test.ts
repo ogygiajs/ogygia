@@ -2,6 +2,7 @@
 // with scripts on: its content is text, exactly as written, wherever it sits, and the elements
 // around it stay where a full load puts them (#2523).
 import { afterEach, beforeAll, expect, test } from 'vitest';
+import { write_noscript_text } from '../../src/runtime/noscript-text.ts';
 import {
 	noscript_ready,
 	parse_page_document,
@@ -291,7 +292,10 @@ function dump(n: Node): string {
 		.sort()
 		.join(',');
 	const kids = [...e.childNodes].map(dump).join('');
-	const content = 'content' in e ? `#content(${dump(e.content as DocumentFragment)})` : '';
+	const content =
+		e.localName === 'template' && 'content' in e
+			? `#content(${dump(e.content as DocumentFragment)})`
+			: '';
 	const shadow = e.shadowRoot ? `#shadow(${dump(e.shadowRoot)})` : '';
 	return `<${ns ?? ''}${e.localName}${attrs ? ` ${attrs}` : ''}>${kids}${content}${shadow}</>`;
 }
@@ -300,7 +304,8 @@ function dump(n: Node): string {
 function all_shapes(root: ParentNode): string[] {
 	const out = shapes(root);
 	for (const el of root.querySelectorAll('*')) {
-		if ('content' in el) out.push(...all_shapes(el.content as DocumentFragment));
+		if (el.localName === 'template' && 'content' in el)
+			out.push(...all_shapes(el.content as DocumentFragment));
 		if (el.shadowRoot) out.push(...all_shapes(el.shadowRoot));
 	}
 	return out;
@@ -351,9 +356,52 @@ test.each([
 	}
 );
 
-test('a page whose <frameset> takes the body, a <noscript> with it, still parses', () => {
-	const doc = parse(
-		'<!doctype html><html><head></head><noscript><p>x</p></noscript><frameset></frameset></html>'
-	);
-	expect(doc.documentElement).not.toBeNull();
+test('a page whose <frameset> takes the body, a <noscript> with it, parses as a full load does', async () => {
+	const page =
+		'<!doctype html><html><head></head><noscript><p>x</p></noscript><frameset></frameset></html>';
+	const real = await full_load(page);
+	expect(dump(parse(page).documentElement)).toBe(dump(real.documentElement));
 });
+
+test.each([
+	'<template><body></template><noscript>x<b>y</b></noscript><meta name="after">',
+	'<template><p>t<body>u</template><noscript><link rel="stylesheet" href="data:text/css,"></noscript><title>t</title>'
+])(
+	'a <body> inside a head <template> leaves the head open, so a <noscript> after the template is the head’s, as a full load reads it: %s',
+	async (head) => {
+		const page = `<!doctype html><html><head>${head}</head><body><p>b</p></body></html>`;
+		const real = await full_load(page);
+		expect(dump(parse(page).documentElement)).toBe(dump(real.documentElement));
+	}
+);
+
+/** How many parses the noscript scan runs to write `html` as a page. */
+function parses(html: string): number {
+	const doc = new DOMParser().parseFromString('', 'text/html');
+	let n = 0;
+	const write = (into: Element, markup: string): void => {
+		n++;
+		(into as Element & { setHTMLUnsafe(h: string): void }).setHTMLUnsafe(markup);
+	};
+	const inert = (into: Element, markup: string): void => {
+		n++;
+		into.innerHTML = markup;
+	};
+	write_noscript_text(doc.documentElement, doc.documentElement, html, write, inert);
+	return n;
+}
+
+test.each([10, 100, 1000])(
+	'svg and its <noscript>s nested %i deep take a few parses, not one per level',
+	(depth) => {
+		const page = (body: string): string =>
+			`<!doctype html><html><head></head><body>${body}<p>end</p></body></html>`;
+		for (const body of [
+			`<svg>${'<noscript><svg>'.repeat(depth)}`,
+			`<svg>${'<noscript><svg>'.repeat(depth)}x${'</svg></noscript>'.repeat(depth)}</svg>`,
+			'<svg><style><svg><noscript>'.repeat(depth),
+			`<svg>${'<noscript><foreignObject><noscript>x</noscript></foreignObject>'.repeat(depth)}`
+		])
+			expect(parses(page(body)), body.slice(0, 60)).toBeLessThanOrEqual(3);
+	}
+);
