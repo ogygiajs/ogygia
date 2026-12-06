@@ -260,8 +260,9 @@ function find_marked(
 
 function unattached_closed(root: ParentNode): boolean {
 	for (const tpl of root.querySelectorAll('template')) {
+		if (!('content' in tpl)) continue;
 		if (tpl.getAttribute('shadowrootmode')?.toLowerCase() === 'closed') return true;
-		if ('content' in tpl && unattached_closed(tpl.content as DocumentFragment)) return true;
+		if (unattached_closed(tpl.content as DocumentFragment)) return true;
 	}
 	for (const host of root.querySelectorAll('*'))
 		if (host.shadowRoot && unattached_closed(host.shadowRoot)) return true;
