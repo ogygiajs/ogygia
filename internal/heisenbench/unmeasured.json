@@ -1,6 +1,18 @@
 {
 	"exempt": [
 		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > rule_slot_markup_kept > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > rule_slot_markup_kept > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/runtime/rules.ts > slots_kept",
+			"reason": "a rule: dev and rules builds only"
+		},
+		{
 			"id": "packages/core/src/runtime/viewport.ts > Tracker > #still_boxless",
 			"reason": "browser only: one computed display per box-less element between a text-only region and its holder, at a frame the page's attributes changed in; the node shim has no computed style. region-box.test.ts counts its layout reads (none)"
 		},
@@ -12507,6 +12519,14 @@
 		{
 			"id": "packages/core/src/portable-form.ts > map_functions",
 			"reason": "the walk with_portable_forms ran before, now shared with the hole freeze; its callers' measures count it"
+		},
+		{
+			"id": "packages/datashake/src/analysis.ts > declared_names > flatMap:0~d317e0",
+			"reason": "one name list per declarator of a top-level variable declaration in a helper's module, a handful per declaration; proven in packages/datashake/test/page-keys-summaries.test.ts"
+		},
+		{
+			"id": "packages/datashake/src/analysis.ts > type_only > every:0~9da3c4",
+			"reason": "one check per statement of a namespace body in a helper's module, run only for a namespace; proven in packages/datashake/test/page-keys-summaries.test.ts"
 		}
 	]
 }
