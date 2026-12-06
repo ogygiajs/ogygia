@@ -9,18 +9,6 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
-			"id": "packages/core/src/runtime/noscript-text.ts > with_span",
-			"reason": "browser, once per tag a parse put in svg or math: adds its span to a short sorted list of spans (#2523)"
-		},
-		{
-			"id": "packages/core/src/runtime/noscript-text.ts > with_span > from:1~fe22a6",
-			"reason": "browser, inside with_span: the index list it sorts (#2523)"
-		},
-		{
-			"id": "packages/core/src/runtime/noscript-text.ts > with_span > sort:0~442d86",
-			"reason": "browser, inside with_span: the sort's comparison (#2523)"
-		},
-		{
 			"id": "packages/core/src/runtime/noscript-text.ts > noscript_text_mark",
 			"reason": "browser, once per parse whose markup holds a noscript: one case-blind test of the markup per name tried, almost always one (#2523)"
 		},

@@ -591,3 +591,20 @@ bench(
 		scale: (_ctx, k) => wide_spans(OPEN_DEPTH * k)
 	}
 );
+
+const annotated_math = (n: number) => {
+	const html = `<math>${'<annotation-xml encoding="text/html"><noscript>x</noscript></annotation-xml><mi><mglyph></mglyph></mi>'.repeat(n)}`;
+	return {
+		html,
+		read: { markup: new Set<number>(), raw: new Set<number>(), foreign: [6, html.length, 2] }
+	};
+};
+
+bench(
+	'annotated math: the noscript scan over math whose annotation-xml says it holds HTML, and mglyphs in mi, read inside the math the parse found (linear)',
+	({ html, read }) => raw_tags(html, read).length,
+	{
+		setup: () => annotated_math(OPEN_DEPTH),
+		scale: (_ctx, k) => annotated_math(OPEN_DEPTH * k)
+	}
+);
