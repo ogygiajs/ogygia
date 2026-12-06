@@ -736,12 +736,12 @@ function settle_unit(unit: Unit, res: Response, all: boolean, span: Span): UnitO
 		for (const k in s.check) check[Number(k) + offset] = s.check[k];
 	}
 	let first_load = false;
-	if (!all) for (const h of record.hosts.values()) if (!h.planned) first_load = true;
+	if (!all) for (const h of record.hosts.values()) if (!h.planned && !h.inert) first_load = true;
 	return {
 		html,
 		restored: s.planned,
 		stand_ins: s.stand_ins,
-		shown: span.template && !span.shadow ? 0 : s.shown,
+		shown: s.shown,
 		full: s.planned > 0 && (span.shadow || html.indexOf('shadowrootmode') !== -1),
 		check,
 		first_load
@@ -796,7 +796,8 @@ async function rewrite_chunk(
 			all,
 			owned: span.owned,
 			context: span.context.names(),
-			form: span.form
+			form: span.form,
+			inert: span.inert
 		});
 		return {
 			el,
