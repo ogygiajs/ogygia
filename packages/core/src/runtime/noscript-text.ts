@@ -15,7 +15,12 @@ const SHADOW_ROOT = /shadowrootmode/i;
 const XHTML = 'http://www.w3.org/1999/xhtml';
 const FIELDS = 6;
 const SVG_HTML = /^(?:foreignobject|desc|title)$/;
-const MATH_HTML = /^(?:annotation-xml|mi|mo|mn|ms|mtext)$/;
+const MATH_HTML = /^(?:mi|mo|mn|ms|mtext)$/;
+const MATH_IN_TEXT = /^(?:mglyph|malignmark)$/;
+const HTML_ENCODING = /^(?:text\/html|application\/xhtml\+xml)$/i;
+const ATTR =
+	// oxlint-disable-next-line ogygia/one-markup-walk -- reads one attribute of a start tag the scan already found, as the tag walk reads it; the walk would add 2 kB to the boot; test/browser/noscript-parse.test.ts pins it to a full load
+	/[\t\n\f\r /]*([^\t\n\f\r />][^\t\n\f\r />=]*)(?:[\t\n\f\r ]*=[\t\n\f\r ]*(?:"([^"]*)"|'([^']*)'|([^\t\n\f\r >]*)))?/y;
 const MATH_NS = 'http://www.w3.org/1998/Math/MathML';
 const HTML_KIND = 0;
 const SVG_KIND = 1;
@@ -57,6 +62,7 @@ export function raw_tags(html: string, read: Reading = PLAIN, body?: number[]): 
 	const names: string[] = [];
 	const kinds: number[] = [];
 	let templates = 0;
+	let fresh_top = false;
 	let i = html.indexOf('<');
 	while (i !== -1) {
 		while (span < spans.length && spans[span + 1] <= i) {
@@ -77,10 +83,13 @@ export function raw_tags(html: string, read: Reading = PLAIN, body?: number[]): 
 				next = tag_end(html, TAG_NAME.lastIndex);
 				const name = named ? html.slice(i + 2, TAG_NAME.lastIndex).toLowerCase() : '';
 				if (name === 'template' && templates > 0) templates--;
-				if (inside && names.at(-1) === name) {
-					names.pop();
-					kinds.pop();
+				let open = names.lastIndexOf(name);
+				if (kind === HTML_KIND && open !== names.length - 1) open = -1;
+				if (inside && open !== -1) {
+					names.length = open;
+					kinds.length = open;
 				}
+				fresh_top = false;
 			} else next = past(html, i + 2);
 		} else {
 			TAG_NAME.lastIndex = i + 1;
@@ -109,13 +118,18 @@ export function raw_tags(html: string, read: Reading = PLAIN, body?: number[]): 
 					let into = -1;
 					if (kind === SVG_KIND && SVG_HTML.test(name)) into = HTML_KIND;
 					else if (kind === MATH_KIND && MATH_HTML.test(name)) into = HTML_KIND;
+					else if (kind === MATH_KIND && name === 'annotation-xml')
+						into = HTML_ENCODING.test(attr(html, name_end, end, 'encoding')) ? HTML_KIND : -1;
 					else if (kind === HTML_KIND && name === 'svg') into = SVG_KIND;
 					else if (kind === HTML_KIND && name === 'math') into = MATH_KIND;
+					else if (fresh_top && MATH_IN_TEXT.test(name) && MATH_HTML.test(names.at(-1)!))
+						into = MATH_KIND;
+					fresh_top = into !== -1;
 					if (into !== -1) {
 						names.push(name);
 						kinds.push(into);
 					}
-				}
+				} else fresh_top = false;
 			}
 		}
 		i = next >= html.length ? -1 : html.indexOf('<', next);
@@ -185,16 +199,18 @@ export function noscript_marked(
 	return out.join('');
 }
 
-function with_span(spans: readonly number[], from: number, to: number, kind: number): number[] {
-	const all = [...spans, from, to, kind];
-	const order = Array.from({ length: all.length / 3 }, (_, k) => k).sort(
-		(a, b) => all[a * 3] - all[b * 3]
-	);
+/** `spans` (start, end and kind each, in order, apart) with each of `fresh` (the same, in order) added; a span that meets another joins it. */
+export function merge_spans(spans: readonly number[], fresh: readonly number[]): number[] {
 	const out: number[] = [];
-	for (const k of order) {
-		const at = out.length - 2;
-		if (out.length > 0 && all[k * 3] <= out[at]) out[at] = Math.max(out[at], all[k * 3 + 1]);
-		else out.push(all[k * 3], all[k * 3 + 1], all[k * 3 + 2]);
+	for (let a = 0, b = 0; a < spans.length || b < fresh.length;) {
+		const from_spans = b >= fresh.length || (a < spans.length && spans[a] <= fresh[b]);
+		const src = from_spans ? spans : fresh;
+		const at = from_spans ? a : b;
+		if (from_spans) a += 3;
+		else b += 3;
+		const last = out.length - 2;
+		if (out.length > 0 && src[at] <= out[last]) out[last] = Math.max(out[last], src[at + 1]);
+		else out.push(src[at], src[at + 1], src[at + 2]);
 	}
 	return out;
 }
@@ -254,7 +270,8 @@ export function write_noscript_text(
 	root: ParentNode,
 	html: string,
 	write: (into: Element, markup: string) => void,
-	write_inert: (into: Element, markup: string) => void
+	write_inert: (into: Element, markup: string) => void,
+	passes: number = PASSES
 ): boolean {
 	// @why a document with no browsing context parses with scripting off, so a `<noscript>` holds elements (and one in the head ends the head early), while the page's own parser reads its content as text (test: packages/core/test/browser/noscript-parse.test.ts › a head <noscript> holding an element leaves the head as a full load does)
 	// @why whether a `<noscript>` is HTML or svg/math rests on the whole tree builder (scopes, forms, tables, lists), so the parse itself is asked about each one (test: packages/core/test/browser/noscript-parse.test.ts › the tree builder decides where each <noscript> is HTML, so the parse builds the tree a full load builds, in a page and a region)
@@ -280,6 +297,8 @@ export function write_noscript_text(
 	for (let last = -1, pass = 1; ; pass++) {
 		judge();
 		const wrong: number[] = [];
+		const fresh: number[] = [];
+		const dropped: number[] = [];
 		for (let t = 0; t < tags.length; t += FIELDS) {
 			const at = found[t / FIELDS];
 			const read_html = at?.namespaceURI === XHTML;
@@ -293,27 +312,34 @@ export function write_noscript_text(
 				read.markup.delete(tags[t]);
 				read.raw.add(tags[t]);
 			} else {
+				if (at === undefined) dropped.push(tags[t]);
 				read.markup.add(tags[t]);
 				read.raw.delete(tags[t]);
-				read.foreign = with_span(
-					read.foreign,
-					tags[t + 2],
-					tags[t + 3],
-					at?.namespaceURI === MATH_NS ? MATH_KIND : SVG_KIND
-				);
+				fresh.push(tags[t + 2], tags[t + 3], at?.namespaceURI === MATH_NS ? MATH_KIND : SVG_KIND);
 			}
 		}
 		if (wrong.length === 0) break;
-		// @why a later tag can take back what an earlier one built (a <frameset> drops the body and every <noscript> in it), so an answer can flip each pass; then the text reading, a scripted load's, stays (test: packages/core/test/browser/noscript-parse.test.ts › a page whose <frameset> takes the body, a <noscript> with it, parses as a full load does)
+		read.foreign = merge_spans(read.foreign, fresh);
+		// @why a later tag can take back what an earlier one built (a <frameset> drops the body and every <noscript> in it), so an answer can flip each pass; then a tag the parse dropped takes the text reading, a scripted load's (test: packages/core/test/browser/noscript-parse.test.ts › a page whose <frameset> takes the body, a <noscript> with it, parses as a full load does)
 		const stuck = wrong[0] <= last;
-		if (stuck || pass === PASSES) {
+		if (stuck || pass === passes) {
 			settled = stuck;
-			for (const at of wrong) {
+			for (const at of dropped) {
 				read.markup.delete(at);
 				read.raw.add(at);
 			}
-			tags = raw_tags(html, read);
-			judge();
+			for (let moved = true; moved;) {
+				tags = raw_tags(html, read);
+				judge();
+				moved = false;
+				for (let t = 0; t < tags.length; t += FIELDS) {
+					const at = found[t / FIELDS];
+					if (tags[t + 3] === -1 || at === undefined || at.namespaceURI === XHTML) continue;
+					read.raw.delete(tags[t]);
+					read.markup.add(tags[t]);
+					moved = true;
+				}
+			}
 			break;
 		}
 		last = wrong[0];
@@ -354,6 +380,13 @@ export function write_noscript_text(
 			.replaceAll('\0', '�');
 	}
 	return settled;
+}
+
+function attr(html: string, from: number, to: number, name: string): string {
+	ATTR.lastIndex = from;
+	for (let m = ATTR.exec(html); m !== null && ATTR.lastIndex <= to; m = ATTR.exec(html))
+		if (m[1].toLowerCase() === name) return m[2] ?? m[3] ?? m[4] ?? '';
+	return '';
 }
 
 function past(html: string, from: number): number {

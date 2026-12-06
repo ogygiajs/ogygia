@@ -675,10 +675,11 @@ export const WARNINGS = {
 	},
 	noscript_scan_unsettled: {
 		text: (): string =>
-			"a page or region's <noscript>s did not settle in a few parses; the rest read as text.",
+			"a page or region's <noscript>s did not settle in a few parses, so some may sit where a full load would not put them.",
 		details: (): string => prose`
-			Deeply nested \`<noscript>\`, svg and math kept changing how the parse read them, so the
-			runtime kept the text reading. Flatten that nesting, or report it with the page.
+			Deeply nested \`<noscript>\`, svg and math kept changing how the parse read them. Each
+			\`<noscript>\` keeps its content: one the parse put in svg or math as markup, any other as
+			text. Flatten that nesting, or report it with the page.
 		`
 	},
 	region_answer_older: {
