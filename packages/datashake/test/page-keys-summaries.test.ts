@@ -548,6 +548,47 @@ describe('a helper behind `export *` fan-outs', () => {
 		expect(program.page_keys.get('/app/A.ts')).toBe('all');
 	});
 
+	const STAR_B = { '/r/b.ts': 'export function h(p) { return p.data.b; }' };
+	it.each([
+		['a type alias', 'type h = number;\nexport { h };'],
+		['an interface', 'interface h { x: 1 }\nexport { h };'],
+		['a declared function', 'declare function h(p: any): void;\nexport { h };'],
+		['a declared const', 'declare const h: any;\nexport { h };'],
+		['a namespace that holds only types', 'export namespace h { export type T = 1; }'],
+		['a type alias exported under the name', 'type T = number;\nexport { T as h };'],
+		['a type import exported before it is imported', "export { h };\nimport type { h } from './a';"]
+	])(
+		'an export `h` that is %s has no value, so the `export *` beside it still answers (#2495)',
+		async (_, code) => {
+			const { program } = await follow({
+				'/r/s0.ts': `${code}\nexport * from './b';`,
+				'/r/a.ts': 'export function h(p) { return p.data.a; }',
+				...STAR_B
+			});
+			expect(program.page_keys.get('/app/A.ts')).toEqual(new Set(['b']));
+		}
+	);
+
+	it('a type and a value of one name exported by `export { h }` is the value (#2495)', async () => {
+		const { program } = await follow({
+			'/r/s0.ts': dedent`
+				type h = number;
+				const h = (p) => p.data.v;
+				export { h };
+				export * from './b';
+			`,
+			...STAR_B
+		});
+		expect(program.page_keys.get('/app/A.ts')).toEqual(new Set(['v']));
+	});
+
+	it('`export { h }` above the hoisted function it names follows that function (#2495)', async () => {
+		const { program } = await follow({
+			'/r/s0.ts': 'export { h };\nfunction h(p) { return p.data.b; }'
+		});
+		expect(program.page_keys.get('/app/A.ts')).toEqual(new Set(['b']));
+	});
+
 	it('ten modules that each `export *` all ten resolve each module at most once per hop count', async () => {
 		const files: Record<string, string> = { '/r/x.ts': 'export const k = 1;' };
 		for (let i = 0; i < 10; i++)
