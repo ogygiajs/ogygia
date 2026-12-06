@@ -15,10 +15,11 @@ export function keep_slots(root: ParentNode, copy?: string | null): void {
 	let by_id: ReadonlyMap<string, string> | null | undefined;
 	for (const slot of root.querySelectorAll('ogygia-slot')) {
 		if ((slot as Slotted)[SLOT_HTML] !== undefined) continue;
-		by_id ??=
-			copy != null && copy.includes('<ogygia-slot')
-				? answer_slots(parse_region_html(vouch_page_html(copy)))
-				: null;
+		if (by_id === undefined)
+			by_id =
+				copy != null && copy.includes('<ogygia-slot')
+					? answer_slots(parse_region_html(vouch_page_html(copy)))
+					: null;
 		(slot as Slotted)[SLOT_HTML] = by_id?.get(slot.getAttribute(OG_SLOT) ?? '') ?? slot.outerHTML;
 	}
 }
