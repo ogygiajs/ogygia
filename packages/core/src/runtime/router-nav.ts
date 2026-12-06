@@ -385,15 +385,15 @@ export function install_head_style(
 	return el;
 }
 
-/** Apply STREAMED-page late chunks after an SPA body swap: move each inert
- *  `<template data-og-late>` into its `og-late-slot` (stylesheets hoisted first via the same
- *  keyed head installer, so the swap never paints unstyled). On a full load the inline boot
- *  script in the streamed head does this progressively during parse — this is the swap-path
- *  twin. Islands inside the adopted content are custom elements: they connect and wake alone. */
+/** Apply STREAMED-page late chunks in a parsed page before an SPA body swap: move each inert
+ *  `<template data-og-late>` into its `og-late-slot` under `root` (stylesheets hoisted first via
+ *  the same keyed head installer, so the swap never paints unstyled). On a full load the inline
+ *  boot script in the streamed head does this during parse, so every region first connects with
+ *  its late content in place; this is the swap-path twin. */
 export function apply_late_templates(root: ParentNode): void {
 	for (const tpl of Array.from(root.querySelectorAll(`template[${OG_LATE}]`))) {
 		const id = tpl.getAttribute(OG_LATE) ?? '';
-		const slot = document.querySelector(`og-late-slot[${OG_SLOT}="${CSS.escape(id)}"]`);
+		const slot = root.querySelector(`og-late-slot[${OG_SLOT}="${CSS.escape(id)}"]`);
 		if (slot) {
 			const content = (tpl as HTMLTemplateElement).content;
 			for (const sheet of Array.from(content.querySelectorAll('link[rel="stylesheet"], style'))) {
@@ -735,6 +735,7 @@ export async function navigate(
 		link[L_FORMS_SNAPSHOT]?.(document.body, document_key(left));
 		prepare_spa_document(next);
 		apply_soft_invalidate_doc(doc);
+		apply_late_templates(doc.body);
 		if (swap === null) {
 			reconcile_body(document.body, doc.body, morph!);
 			built.reconciled = true;
@@ -750,7 +751,6 @@ export async function navigate(
 		page_hook('__og_restore_adopt')?.();
 		retire_page_head_copies(session());
 		release_head_nodes(unlisted, sheets_in_use);
-		apply_late_templates(document.body);
 		finish_spa_document();
 		link[L_FORMS_RESTORE]?.(document_key(dest));
 		document.dispatchEvent(new Event('og:after-swap'));

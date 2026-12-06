@@ -147,6 +147,7 @@ import {
 	unregister_region,
 	yield_task
 } from './schedule.ts';
+import { answer_slots, give_answer_slots, keep_slots } from './slot-keep.ts';
 import { on_idle } from './arm-idle.ts';
 import { on_visible } from './arm-visible.ts';
 import { on_media } from './arm-media.ts';
@@ -333,7 +334,7 @@ function say_island_failed(entry: string | null, err: unknown): void {
 	if (kit_boot_failed(err)) return;
 	const load = is_failed_import(err);
 	const said = line(load ? LOAD_FAILED : 'island_hydrate_failed', { entry });
-	console.error(`${said}\n${String(err)}`.replaceAll('%', '%%'), err);
+	console.error('%s', `${said}\n${String(err)}`, err);
 	// oxlint-disable-next-line ogygia/no-silent-failures -- dev only, never rejects (its failure leaves the error above)
 	if (load && import.meta.env.DEV && entry) void recover_from_stale_deps(island_module_url(entry));
 }
@@ -654,6 +655,7 @@ class OgygiaRegion extends HTMLElement {
 		// live as before — there the runtime connected before anything else could touch it.
 		if (!deferred && this.#ssr_html === null) {
 			const pristine = (this as unknown as PristineHost)[PRISTINE_SSR];
+			keep_slots(this, pristine);
 			this.#ssr_html = pristine ?? snapshot_markup(this);
 			// (a pristine copy predates this connect: the live DOM may already differ, so it compares)
 			if (pristine != null) mark_region_changed(this);
@@ -1064,8 +1066,10 @@ class OgygiaRegion extends HTMLElement {
 			this.#ssr_html = fragment_markup(frag);
 			this.#watch();
 		}
+		const slots = answer_slots(frag);
 		if (HAS & F_MORPH) morph.morph_children(this, Array.from(frag.childNodes));
 		else this.replaceChildren(frag);
+		give_answer_slots(this, slots);
 		if (answerPlaced) answerPlaced({ el: this });
 		init_shadow_registries(this);
 		absorb_page_facts_now();

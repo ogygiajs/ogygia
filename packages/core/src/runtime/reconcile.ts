@@ -1,6 +1,8 @@
 import { dispose_ids, page_ids } from '../ref.ts';
 import { boot_link, boot_link_or_null } from './lazy-link.ts';
 import {
+	L_ANSWER_SLOTS,
+	L_GIVE_ANSWER_SLOTS,
 	L_PROPS_SIDECAR_OF,
 	L_RECORD_SERVER_BODY,
 	L_SERVER_BODY_ATTRIBUTES,
@@ -220,7 +222,9 @@ export function reconcile_body(
 		departed.push(el);
 	}
 	absorb_kept_props(live, next);
+	const slots = boot_link()[L_ANSWER_SLOTS](next);
 	morph(live, next.childNodes, own.size > 0 ? { stays: (n) => own.has(n) } : undefined);
+	boot_link()[L_GIVE_ANSWER_SLOTS](live, slots);
 	renew_server_body(live, next, own);
 	release_page_ids(departed, live, next);
 }
