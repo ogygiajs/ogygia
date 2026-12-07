@@ -110,6 +110,33 @@ test.describe('with JavaScript off', () => {
 	});
 });
 
+for (const js of [true, false])
+	test.describe(`with JavaScript ${js ? 'on' : 'off'}`, () => {
+		test.use({ javaScriptEnabled: js });
+		const shown_open = async (page: import('@playwright/test').Page, version: string) => {
+			const v = card(page, version);
+			await expect(v).toHaveAttribute('open');
+			await expect(v.locator('summary')).toBeInViewport();
+		};
+
+		test('a link to a folded version opens its card, with its summary on screen (#2664)', async ({
+			page
+		}) => {
+			await page.goto(`${base}/releases#v0.13.0`);
+			await shown_open(page, '0.13.0');
+		});
+
+		test('a versions rail link to a folded version opens its card, with its summary on screen', async ({
+			page
+		}) => {
+			if (js) await awake(page);
+			else await page.goto(`${base}/releases`);
+			await expect(card(page, '0.13.0')).not.toHaveAttribute('open');
+			await page.locator('aside.rail a[href="#v0.13.0"]').click();
+			await shown_open(page, '0.13.0');
+		});
+	});
+
 test('one package has its own page, with only its own releases', async ({ page }) => {
 	await page.goto(`${base}/releases/machine`);
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('@ogygia/machine');
