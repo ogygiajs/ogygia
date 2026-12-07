@@ -1345,26 +1345,6 @@
 			"reason": "runs when the garbage collector frees a flights: one Set delete, never on a timeline a bench can drive; proven in packages/machine/test/process.node.test.ts"
 		},
 		{
-			"id": "packages/ogygia/src/cli.ts > findIndex:0~c23c6f",
-			"reason": "command line, once per `ogygia` run: finds the first flag among a few argv words before the removed-command message; proven in packages/ogygia/test/bin.test.ts"
-		},
-		{
-			"id": "packages/ogygia/src/internal/messages.ts > OGYGIA_ERRORS > cli_transform_failed > details",
-			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/ogygia/src/internal/messages.ts > OGYGIA_ERRORS > cli_transform_failed > text",
-			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/ogygia/src/internal/messages.ts > OGYGIA_ERRORS > command_removed > details",
-			"reason": "a message table entry: wording only, printed once per `ogygia` run; proven in packages/ogygia/test/bin.test.ts"
-		},
-		{
-			"id": "packages/ogygia/src/internal/messages.ts > OGYGIA_ERRORS > command_removed > text",
-			"reason": "a message table entry: wording only, printed once per `ogygia` run; proven in packages/ogygia/test/bin.test.ts"
-		},
-		{
 			"id": "packages/postrender/src/registry.ts > retracting",
 			"reason": "reads the module's store writes in flight (hidden state), a walk of the few out; proven in packages/postrender/test/plugin.test.ts and packages/postrender/test/sim.test.ts"
 		},

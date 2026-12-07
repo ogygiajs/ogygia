@@ -109,7 +109,6 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_BASE: ${{ github.event.pull_request.base.ref }}
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
-          HEAD_REF: ${{ github.head_ref }}
           GH_TOKEN: ${{ github.token }}
 
   check:
