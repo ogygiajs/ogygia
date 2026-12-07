@@ -82,6 +82,14 @@ jobs:
       - name: No major changeset below 1.0
         run: node .github/scripts/changeset-no-major.ts
 
+      # a PR that changes what a published package ships names it in a changeset, or waives it in a
+      # commit trailer (internal/checks/changeset-needed.ts); here for the whole history
+      - name: A shipped change has its changeset
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node internal/checks/changeset-needed.ts --base "$BASE_SHA"
+
       # a tests-report PR (the release workflow's own) carries the report and nothing else
       - name: A tests-report PR changes only the tests report
         if: startsWith(github.head_ref, 'chore/tests-report-')
@@ -246,6 +254,8 @@ jobs:
       # imports the built libraries (ogygia/vite)
       - name: Lint (oxlint)
         run: pnpm run lint
+        env:
+          OGYGIA_CHANGESET_SKIP: the plan job runs it with the whole history
 
       # the bench files (packages/*/bench, run by Heisenbench in ogygiajs/bench): their private-function
       # types written from Heisenbench at the ref internal/heisenbench pins, then type-checked like the tests are,
