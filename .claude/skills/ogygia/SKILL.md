@@ -61,7 +61,7 @@ Marked on a component import: `import X from './X.svelte' with { … }`. A NAMED
 - Markdown: `plugins: [ogygia(), content({ markdown: {} }), sveltekit()]` in vite config; `extensions: extensions()` + `preprocess: [vitePreprocess(), ...preprocess()]` (both from `'@ogygia/content/vite'`) in **svelte.config.js** (never inline on `sveltekit()` — Kit would ignore svelte.config.js and hide them from svelte-check). No separate mdsvex plugin ever.
 - A server island (`render: 'deferred'`) that takes a loading snippet DECLARES it in its own props: `ogygiaFallback?: Snippet`. This is unavoidable ceremony — svelte-check/language-tools type the ORIGINAL source and ignore preprocessor output for diagnostics (probe-proven; do NOT attempt a preprocessor/type-rewrite workaround, it cannot work at this seam).
 - Production env: `ORIGIN` (server-island/command/form POSTs go through Kit CSRF), `OGYGIA_SECRET` (stable HMAC across deploys; required in practice for PPR so old static pages' holes keep verifying).
-- To wire an app, follow [Wire ogygia into an app](#wire-ogygia-into-an-app) below; for a docs site, [Scaffold a docs site](#scaffold-a-docs-site). There is no `ogygia` command since 0.18: `npx ogygia …` only prints `command_removed`. An app gets this skill from its install: `node_modules/ogygia/skill/SKILL.md`, copied to `.claude/skills/ogygia/SKILL.md`.
+- To wire an app, follow [Wire ogygia into an app](#wire-ogygia-into-an-app) below; for a docs site, [Scaffold a docs site](#scaffold-a-docs-site). An app gets this skill from its install: `node_modules/ogygia/skill/SKILL.md`, copied to `.claude/skills/ogygia/SKILL.md`.
 
 ## Wire ogygia into an app
 
