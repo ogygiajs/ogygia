@@ -101,3 +101,16 @@ test.each(M)('render %s page %s csr %s', async (rn, pn, csr) => {
 	expect(d.querySelector('og-as'), d.body.innerHTML).toBeNull();
 	expect(outer.contains(d.querySelector('p.after')), d.body.innerHTML).toBe(false);
 });
+
+test.each([7, 8, 9])(
+	'a page link %i blocks deep around a host: restored or refused, never a mismatch',
+	async (n) => {
+		const open = '<div>'.repeat(n);
+		const close = '</div>'.repeat(n);
+		const r = await link.check(
+			doc(`<a href="/o">${open}<a href="/q">t</a>${HOST}${close}</a><p class="after">after</p>`),
+			{ kind: 'document', csr: true }
+		);
+		expect(r.mismatches).toEqual([]);
+	}
+);

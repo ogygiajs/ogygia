@@ -85,6 +85,10 @@ describe('the render check and settle read a host mark alike', () => {
 		expect(close_failure('<x-c og-h="zz"><a>o<div><a>x</a></div></a></x-c>')).not.toBeNull();
 	});
 
+	test('a render that goes the settle way still reads its text: text a table moves, with a marked <b> open, is contested', () => {
+		expect(close_failure('<b og-h="0"><a>1<a>2</a></a><table>x</table></b>')?.contested).toBe(true);
+	});
+
 	test('a host mark settle reads stands the render’s link in', () => {
 		expect(close_failure('<x-c og-h="0"><a>o<div><a>x</a></div></a></x-c>')).toBeNull();
 	});

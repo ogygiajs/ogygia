@@ -81,16 +81,33 @@ describe('a start tag for a formatting element the browser adopts away past a bl
 		expect(open.unsure).not.toBe('');
 	});
 
-	test('an </a> past eight blocks: the browser gives up and leaves a copy open, so the model is unsure', () => {
-		const open = read(['a', ...blocks(8), '/a']);
-		expect(open.unsure).not.toBe('');
-	});
-
-	test('an </a> past seven blocks takes it out', () => {
-		const open = read(['a', ...blocks(7), '/a']);
+	test.each([
+		['a', 'a'],
+		['a', '/a'],
+		['nobr', 'nobr'],
+		['nobr', '/nobr'],
+		['b', '/b']
+	])('<%s> then %s past seven blocks takes it out, sure', (tag, then) => {
+		const open = read([tag, ...blocks(7), then]);
 		expect(open.taken_out).toBe(2);
 		expect(open.unsure).toBe('');
 	});
+
+	test.each([
+		['a', 'a', 8],
+		['a', 'a', 9],
+		['a', '/a', 8],
+		['a', '/a', 9],
+		['nobr', 'nobr', 8],
+		['nobr', '/nobr', 9],
+		['b', '/b', 8]
+	])(
+		'<%s> then %s past %i blocks: the browser stops after eight rounds and leaves a copy open, so the model is unsure',
+		(tag, then, n) => {
+			const open = read([tag, ...blocks(n), then]);
+			expect(open.unsure).not.toBe('');
+		}
+	);
 
 	test('an </a> past a <td> is ignored', () => {
 		const open = read(['a', 'table', 'tbody', 'tr', 'td', '/a']);

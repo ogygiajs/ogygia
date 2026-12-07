@@ -379,6 +379,18 @@ bench(
 	}
 );
 
+const paragraphs_left_open = (n: number) =>
+	`<div class="body">${'<p>some words of text here '.repeat(n)}</div>`;
+
+bench(
+	'rewrite render check, adversarial: a render of paragraphs left open, each closed by the next (linear)',
+	({ html }) => close_failure(html)?.why.length ?? 0,
+	{
+		setup: () => ({ html: paragraphs_left_open(UNMATCHED) }),
+		scale: (_ctx, k) => ({ html: paragraphs_left_open(UNMATCHED * k) })
+	}
+);
+
 const comment_left_open = (n: number) => [
 	'<x-card><p><!--',
 	...Array.from({ length: n }, () => 'a comment chunk -'),
