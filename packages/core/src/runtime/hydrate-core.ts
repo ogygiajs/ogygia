@@ -427,8 +427,6 @@ function before_of(region: HTMLElement): Before {
 		if (field) fields.set(el, field);
 	}
 	const modal = MODAL_KNOWN ? Array.from(region.querySelectorAll('dialog:modal')) : [];
-	const attrs: AttrWas[] = [];
-	for (const a of region.attributes) attrs.push([a.namespaceURI, a.localName, a.name, a.value]);
 	const moved: [Element, number, number][] = [];
 	for (const el of boot_link()[L_SCROLLED].list)
 		if (el.isConnected && region.contains(el)) moved.push([el, el.scrollTop, el.scrollLeft]);
@@ -443,7 +441,7 @@ function before_of(region: HTMLElement): Before {
 		saved,
 		ranged,
 		added: added_in(region, els),
-		attrs,
+		attrs: attrs_of(region),
 		fields
 	};
 }
@@ -501,8 +499,7 @@ function walked(
 	list: Iterable<Element>,
 	is_whole: (el: Element) => boolean,
 	base: (el: Element, at: number) => string,
-	added: Map<Element, boolean> | null = null,
-	kept: (el: Element) => boolean = is_whole
+	added: Map<Element, boolean> | null = null
 ): Keyed {
 	const els: Element[] = [];
 	const keys: string[] = [];
@@ -525,7 +522,7 @@ function walked(
 			continue;
 		}
 		const w = is_whole(el);
-		inside = w || kept(el) ? el : null;
+		inside = w ? el : null;
 		els.push(el);
 		keys.push(`${base(el, at)}\u0000${w}`);
 	}
@@ -580,22 +577,38 @@ function named(el: Element): string {
 
 function put_back(region: HTMLElement, ssr_html: string, before: Before): string[] {
 	const fresh = region.ownerDocument.adoptNode(parse_own_html(ssr_html));
-	const live_whole = (el: Element) => before.ranged.has(el) || whole(el);
-	const kept = (el: Element) => live_whole(el) || own_root(el);
-	const live = walked(before.els, live_whole, (_, at) => before.saved[at], before.added, kept);
-	const copy = walked(fresh.querySelectorAll('*'), whole, (el) => base_key(el));
+	const held = (el: Element) => before.ranged.has(el) || whole(el);
+	const by_hand = new Set<string>();
+	for (let at = 0; at < before.els.length; at++)
+		if (slots_by_hand(before.els[at])) by_hand.add(before.saved[at]);
+	const live = walked(
+		before.els,
+		(el) => held(el) || slots_by_hand(el),
+		(_, at) => before.saved[at],
+		before.added
+	);
+	const copy = walked(
+		fresh.querySelectorAll('*'),
+		(el) => whole(el) || (by_hand.size > 0 && by_hand.has(base_key(el))),
+		(el) => base_key(el)
+	);
+	const kept = (el: Element) => held(el) || own_root(el);
 	const twin = pair(live, copy, before.added !== null);
 	const lost = new Set<string>();
 	for (const el of live.els) {
 		const to = twin.get(el);
 		if (!to) {
 			if (holds_state(el, before.fields.get(el)) || kept(el)) lost.add(named(el));
-		} else if (kept(el)) {
+		} else if (held(el)) {
 			for (const name of NAMES) {
 				const was = to.getAttribute(name);
 				if (was === null) el.removeAttribute(name);
 				else if (el.getAttribute(name) !== was) el.setAttribute(name, was);
 			}
+			to.replaceWith(el);
+		} else if (own_root(el)) {
+			attrs_back(el, attrs_of(to));
+			if (!slots_by_hand(el)) el.replaceChildren(...to.childNodes);
 			to.replaceWith(el);
 		} else {
 			carry_value(el, to, before.fields.get(el) ?? field_of(el));
@@ -634,12 +647,22 @@ function own_root(el: Element): boolean {
 	return el.shadowRoot !== null && customElements.get(el.localName) === undefined;
 }
 
-function attrs_back(region: Element, attrs: readonly AttrWas[]): void {
-	for (const now of Array.from(region.attributes))
+function slots_by_hand(el: Element): boolean {
+	return own_root(el) && el.shadowRoot!.slotAssignment === 'manual';
+}
+
+function attrs_of(el: Element): AttrWas[] {
+	const attrs: AttrWas[] = [];
+	for (const a of el.attributes) attrs.push([a.namespaceURI, a.localName, a.name, a.value]);
+	return attrs;
+}
+
+function attrs_back(el: Element, attrs: readonly AttrWas[]): void {
+	for (const now of Array.from(el.attributes))
 		if (!attrs.some(([ns, local]) => ns === now.namespaceURI && local === now.localName))
-			region.removeAttributeNode(now);
+			el.removeAttributeNode(now);
 	for (const [ns, local, name, value] of attrs)
-		if (region.getAttributeNS(ns, local) !== value) region.setAttributeNS(ns, name, value);
+		if (el.getAttributeNS(ns, local) !== value) el.setAttributeNS(ns, name, value);
 }
 
 function carry_value(live: Element, copy: Element, was: Field | null): void {
