@@ -1173,6 +1173,47 @@ test('an island whose hydrate failed with no server copy kept (a region over 512
 	expect(said.filter((s) => s.includes('island_not_put_back'))).toHaveLength(1);
 });
 
+test('an island whose component set its fields as properties and then threw gets the server’s fields back, with what the visitor typed', () => {
+	const html = [
+		'<input id="said" value="server"><input id="kept" value="server"><input id="ticked" type="checkbox">',
+		'<select id="chosen"><option value="server">s</option><option value="client">c</option></select>',
+		'<select id="grouped"><optgroup label="g"><option value="server">s</option><option value="client">c</option></optgroup></select>'
+	].join('');
+	const region = document.createElement('ogygia-region');
+	region.innerHTML = html;
+	document.body.append(region);
+	region.querySelector<HTMLInputElement>('#kept')!.value = 'typed while it slept';
+	const sets = (() => {
+		const at = <T extends Element>(id: string) => region.querySelector<T>(`#${id}`);
+		const said = at<HTMLInputElement>('said');
+		if (said) said.value = 'client';
+		const ticked = at<HTMLInputElement>('ticked');
+		if (ticked) ticked.checked = true;
+		const chosen = at<HTMLSelectElement>('chosen');
+		if (chosen) chosen.value = 'client';
+		const grouped = at<HTMLSelectElement>('grouped');
+		if (grouped) grouped.value = 'client';
+		throw new Error('the component throws');
+	}) as unknown as Component<Record<string, unknown>>;
+	expect(() =>
+		hydrate_island(region, '/fields-then-throws', { default: sets }, html, true)
+	).toThrow('the component throws');
+	const at = <T extends Element>(id: string) => region.querySelector<T>(`#${id}`)!;
+	expect({
+		said: at<HTMLInputElement>('said').value,
+		kept: at<HTMLInputElement>('kept').value,
+		ticked: at<HTMLInputElement>('ticked').checked,
+		chosen: at<HTMLSelectElement>('chosen').value,
+		grouped: at<HTMLSelectElement>('grouped').value
+	}).toEqual({
+		said: 'server',
+		kept: 'typed while it slept',
+		ticked: false,
+		chosen: 'server',
+		grouped: 'server'
+	});
+});
+
 test('an island whose component takes its region off the page and then throws gets the server HTML back in that region', () => {
 	const html = '<p>server</p>';
 	const region = document.createElement('ogygia-region');
