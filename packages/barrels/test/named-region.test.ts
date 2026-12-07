@@ -10,7 +10,7 @@ import { fixture, type Fixture } from './_fixture.ts';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { transformTsRegions } from '@ogygia/compiler';
 import { ogygia } from '@ogygia/compiler/vite';
-import { barrels } from '../src/index.ts';
+import { barrels } from '../src/vite.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
 
 let f: Fixture;

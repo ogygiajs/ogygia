@@ -1191,3 +1191,20 @@ test('an island whose component changed its region’s own attributes and then t
 	).toThrow('the component throws');
 	expect([...region.attributes].map((a) => [a.name, a.value])).toEqual(before);
 });
+
+test('an island whose component takes its region off the page and then throws gets the server HTML back in that region', () => {
+	const html = '<p>server</p>';
+	const region = document.createElement('ogygia-region');
+	region.innerHTML = html;
+	document.body.append(region);
+	const thrown = new Error('the component throws');
+	const leaves = (() => {
+		region.remove();
+		throw thrown;
+	}) as unknown as Component<Record<string, unknown>>;
+	expect(() =>
+		hydrate_island(region, '/leaves-then-throws', { default: leaves }, html, true)
+	).toThrow(thrown);
+	expect(region.isConnected, 'the component took it off').toBe(false);
+	expect(region.innerHTML, 'the server HTML, put back').toBe(html);
+});
