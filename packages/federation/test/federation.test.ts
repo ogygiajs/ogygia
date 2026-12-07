@@ -2,7 +2,7 @@
  * Fragment federation v2 seams that run WITHOUT a browser: the peer transport (SWR cache,
  * coalescing, generation-safe invalidation, failover), Ed25519 signing/verification (audience,
  * replay, rotation), `mount()`'s auto-built claims, the document lifter, remote regions, provenance
- * adoption, and cross-app thaw. Design: internal/notes/federation.md.
+ * adoption, and cross-app thaw.
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { generateKeyPairSync } from 'node:crypto';

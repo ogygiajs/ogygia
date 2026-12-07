@@ -11,8 +11,6 @@ node_modules/
 /apps/palaestra/build/
 /apps/docs/build/
 dist/
-# the skill the ogygia package ships, copied from .claude/skills/ogygia by its build
-/packages/ogygia/skill/
 # declarations a type check emits beside the source: a package's d.ts is built into dist. The
 # hand-written ones are kept by name.
 /packages/*/src/**/*.d.ts

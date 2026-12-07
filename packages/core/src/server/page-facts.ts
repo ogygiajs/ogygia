@@ -1,5 +1,5 @@
 /**
- * PAGE FACTS — the page a render outside its page belongs to (internal/notes/region-page-context.md).
+ * PAGE FACTS — the page a render outside its page belongs to.
  *
  * A hole renders in the islands endpoint's request, a region refreshed by a remote `query` /
  * `command` in the remote call's: no page render around them, so no `page.data`. Their page is the

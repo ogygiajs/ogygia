@@ -26,7 +26,7 @@ const SCANNED: readonly string[] = [
 	':(glob)packages/*/README.md',
 	':(glob)apps/docs/src/content/**/*.md',
 	':(glob)apps/docs/src/content/**/*.svx',
-	':(glob).claude/skills/**/*.md'
+	':(glob)packages/ogygia/skill/*.md'
 ];
 
 const SCANNED_EXT: ReadonlySet<string> = new Set(['.ts', '.js', '.svelte', '.md', '.svx']);

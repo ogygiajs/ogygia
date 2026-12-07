@@ -1,4 +1,4 @@
-// FOREIGN-MUTATION DETECTOR (internal/notes/foreign-dom.md, from a field incident):
+// FOREIGN-MUTATION DETECTOR (from a field incident):
 // when something rewrites a region's HTML between SSR and wake (a post-SSR transformPageChunk,
 // a DSD-injecting middleware, an A/B tool), Svelte's hydration silently discards the server DOM
 // and re-renders — destroying whatever the rewriter injected, while ogygia used to report plain

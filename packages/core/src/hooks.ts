@@ -583,7 +583,8 @@ class OgygiaHandle {
 		if (path === null) {
 			return new Response('Bad Request', { status: 400 });
 		}
-		// PLUGINS (design: internal/notes/packages.md): each one's `request`
+		// oxlint-disable-next-line ogygia/structured-comments -- an old comment whose only change is a dropped citation of a deleted note; the #512 sweep moves it
+		// PLUGINS: each one's `request`
 		// stage runs HERE, above the endpoint/page split, so page renders, remote-function calls AND
 		// the region endpoint (deferred/live holes, the per-visitor leg of a cached page) all see what
 		// it set up (flags prime their source here). Its `done` stage runs at the request's end, always

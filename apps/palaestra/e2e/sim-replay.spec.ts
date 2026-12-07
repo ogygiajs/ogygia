@@ -1,5 +1,5 @@
 // THE SIMULATOR'S REAL-BROWSER TIER on the palaestra's build: the simulator's plans played in a
-// real browser (the player: @ogygia/tooling/e2e/sim-replay.ts; internal/notes/dst.md).
+// real browser (the player: @ogygia/tooling/e2e/sim-replay.ts).
 //
 //   SIM_PLANS=<plan.json>[,<plan.json>...] npx playwright test e2e/sim-replay --project chromium
 //

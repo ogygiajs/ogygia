@@ -1,5 +1,5 @@
 /**
- * The devtools EVENT BUS — the whole product's spine (internal/notes/devtools.md).
+ * The devtools EVENT BUS — the whole product's spine.
  *
  * `emit()` is the one entry point. Behind it: a capped RING BUFFER (so a long-lived tab / server
  * can't grow it unbounded) plus a set of pluggable SINKS (postMessage for the REPL, a window hook

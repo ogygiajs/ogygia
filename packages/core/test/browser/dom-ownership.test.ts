@@ -1,4 +1,4 @@
-// DOM OWNERSHIP (runtime/ownership.ts, internal/notes/dom-ownership.md): every ogygia DOM writer asks
+// DOM OWNERSHIP (runtime/ownership.ts): every ogygia DOM writer asks
 // the same question — who owns this element? — and obeys one table. The writers here: the pre-hydration
 // drift check + repair (hydrate-core.ts), the morph in both targets (morph.ts), and drift-watch.
 //

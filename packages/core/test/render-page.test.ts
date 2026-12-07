@@ -23,6 +23,7 @@ import {
 	renders_for_a_page
 } from '../src/server/render-page.ts';
 import { configure_islands_endpoint } from '../src/server/endpoint.ts';
+import type { PageSnapshot } from '../src/page-seed-registry.ts';
 
 /** Kit's data answer: one `data` line (each node devalue-flattened), then a `chunk` line per promise. */
 function kit_data(nodes: (Record<string, unknown> | null)[], chunks: string[] = []): string {
@@ -242,6 +243,39 @@ describe('render_page: one model, three venues', () => {
 		expect(calls).toBe(1);
 		const page = render_page({}, event)!;
 		expect(page.data).toEqual({ signedIn: true });
+		expect(page.route).toEqual({ id: '/p/[slug]' });
+		expect(page.params).toEqual({ slug: 'alpha' });
+	});
+
+	it('for a page: page.data, route and params are the lookup’s, never what the browser sends', async () => {
+		const forged = encodeURIComponent(JSON.stringify({ id: '/admin', params: { who: 'root' } }));
+		const fetch = (async () =>
+			answer(kit_data([{ signedIn: false }]), {
+				[PAGE_FACTS_ROUTE_HEADER]: encodeURIComponent(
+					JSON.stringify({ id: '/p/[slug]', params: { slug: 'alpha' } })
+				)
+			})) as RequestEvent['fetch'];
+		const url = 'https://a.test/_app/remote/abc/header';
+		const event = {
+			...event_of({ url, referer: 'https://a.test/p/alpha', remote: true, fetch }),
+			request: new Request(url, {
+				method: 'POST',
+				headers: {
+					referer: 'https://a.test/p/alpha',
+					[PAGE_FACTS_HEADER]: '1',
+					[PAGE_FACTS_ROUTE_HEADER]: forged
+				},
+				body: JSON.stringify({ data: { signedIn: true, role: 'admin' } })
+			})
+		} as RequestEvent;
+		await prepare_render_page(event, undefined, null);
+		const sent = {
+			data: { signedIn: true, role: 'admin' },
+			route: { id: '/admin' },
+			params: { slug: 'evil' }
+		};
+		const page = render_page(sent as PageSnapshot, event)!;
+		expect(page.data).toEqual({ signedIn: false });
 		expect(page.route).toEqual({ id: '/p/[slug]' });
 		expect(page.params).toEqual({ slug: 'alpha' });
 	});

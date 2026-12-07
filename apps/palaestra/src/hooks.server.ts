@@ -21,7 +21,7 @@ const doc_test: Handle = async ({ event, resolve }) => {
 // region HTML after SSR — strip Svelte's `<!--[-->` hydration anchors inside it, the way a
 // post-SSR HTML middleware (the example.com DSD injector) does. Svelte's hydration must then discard
 // that island's server DOM and re-render; the runtime's data-og-recovered detector must flag
-// EXACTLY that island and not its healthy sibling. See internal/notes/foreign-dom.md.
+// EXACTLY that island and not its healthy sibling.
 const corrupt_detector_region: Handle = async ({ event, resolve }) => {
 	if (event.url.pathname !== '/detector') return resolve(event);
 	return resolve(event, {

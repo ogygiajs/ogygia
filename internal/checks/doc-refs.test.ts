@@ -108,10 +108,10 @@ test('a paragraph the skill says twice fails; code blocks and table rows may rep
 	const fence = ['```ts', 'const answer = await fetch(region_url, { method: "GET" });', '```'];
 	const problems = check_doc_refs(
 		repo({
-			'.claude/skills/ogygia/SKILL.md': [line, ...fence, ...fence, line, ''].join('\n')
+			'packages/ogygia/skill/SKILL.md': [line, ...fence, ...fence, line, ''].join('\n')
 		})
 	);
-	assert.deepEqual(problems, ['.claude/skills/ogygia/SKILL.md:8: repeats line 1 word for word']);
+	assert.deepEqual(problems, ['packages/ogygia/skill/SKILL.md:8: repeats line 1 word for word']);
 });
 
 test('a cited section must be a heading in the note: §N, "Heading", #anchor, Rung N', () => {

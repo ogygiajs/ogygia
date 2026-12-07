@@ -3,12 +3,12 @@
 	"extends": ["//"],
 	"tasks": {
 		"build": {
-			"inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.claude/skills/ogygia/SKILL.md", "!test/**"],
-			"outputs": ["dist/**", "skill/**"]
+			"inputs": ["$TURBO_DEFAULT$", "!test/**"],
+			"outputs": ["dist/**"]
 		},
 		"check": {
 			"dependsOn": ["^build", "build"],
-			"inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.claude/skills/ogygia/SKILL.md"]
+			"inputs": ["$TURBO_DEFAULT$"]
 		}
 	}
 }

@@ -7,9 +7,6 @@ races and odd orderings that hand-written tests do not think of.
 Internal. Never published. It runs built apps: the palaestra by default, `apps/sim-gen` (an app
 written from a seed), `apps/sim-gen-peer`, and the `examples/mfe` apps.
 
-What the code cannot say (why happy-dom, known limits, how a finding is filed, how to add an
-oracle) is in [`internal/notes/dst.md`](../notes/dst.md).
-
 ## Run
 
 The app must be built first, with ogygia's rules on. `pnpm sim:builds` makes two such builds (v1

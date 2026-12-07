@@ -1,6 +1,6 @@
 /**
  * The browsers of the world: happy-dom, one `Browser` per visitor (its own cookies), any number of
- * tabs each. happy-dom is the DOM chosen (internal/notes/dst.md says why): it runs a page's module
+ * tabs each. happy-dom is the DOM chosen: it runs a page's module
  * scripts and their dynamic `import()`s itself, through its own fetch, which this file routes into
  * the simulated network; it has tabs, history (back, forward, reload) and a cookie jar; and it calls
  * us before a document's first script (`beforeContentCallback`), which is where each document gets
