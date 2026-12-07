@@ -397,8 +397,10 @@ type Before = {
 	saved: string[];
 	ranged: Set<Element>;
 	added: Map<Element, boolean> | null;
-	attrs: Attr[];
+	attrs: AttrWas[];
 };
+
+type AttrWas = readonly [ns: string | null, local: string, name: string, value: string];
 
 function before_of(region: HTMLElement): Before {
 	const els = region.querySelectorAll('*');
@@ -418,7 +420,12 @@ function before_of(region: HTMLElement): Before {
 		saved,
 		ranged,
 		added: added_in(region, els),
-		attrs: Array.from(region.attributes, (a) => a.cloneNode() as Attr)
+		attrs: Array.from(region.attributes, (a): AttrWas => [
+			a.namespaceURI,
+			a.localName,
+			a.name,
+			a.value
+		])
 	};
 }
 
@@ -601,13 +608,12 @@ function put_back(region: HTMLElement, ssr_html: string, before: Before): string
 	return [...lost];
 }
 
-function attrs_back(region: Element, attrs: readonly Attr[]): void {
+function attrs_back(region: Element, attrs: readonly AttrWas[]): void {
 	for (const now of Array.from(region.attributes))
-		if (!attrs.some((a) => a.namespaceURI === now.namespaceURI && a.localName === now.localName))
+		if (!attrs.some(([ns, local]) => ns === now.namespaceURI && local === now.localName))
 			region.removeAttributeNode(now);
-	for (const a of attrs)
-		if (region.getAttributeNS(a.namespaceURI, a.localName) !== a.value)
-			region.setAttributeNS(a.namespaceURI, a.name, a.value);
+	for (const [ns, local, name, value] of attrs)
+		if (region.getAttributeNS(ns, local) !== value) region.setAttributeNS(ns, name, value);
 }
 
 function carry_value(live: Element, copy: Element): void {
