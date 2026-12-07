@@ -1259,3 +1259,22 @@ test('an island whose hydrate failed keeps an open shadow root in its markup, it
 		'nothing said lost'
 	).toEqual([]);
 });
+
+test('an island whose component changed its region’s own attributes and then threw gets the attributes the region had before its hydrate', () => {
+	const html = '<p>server</p>';
+	const region = document.createElement('ogygia-region');
+	region.setAttribute('wake', 'interaction');
+	region.setAttribute('entry', '/attrs-then-throws');
+	region.innerHTML = html;
+	document.body.append(region);
+	const before = [...region.attributes].map((a) => [a.name, a.value]);
+	const changes = (() => {
+		region.setAttribute('data-app', 'the component set it');
+		region.setAttribute('wake', 'load');
+		throw new Error('the component throws');
+	}) as unknown as Component<Record<string, unknown>>;
+	expect(() =>
+		hydrate_island(region, '/attrs-then-throws', { default: changes }, html, true)
+	).toThrow('the component throws');
+	expect([...region.attributes].map((a) => [a.name, a.value])).toEqual(before);
+});

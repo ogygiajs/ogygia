@@ -398,6 +398,7 @@ type Before = {
 	ranged: Set<Element>;
 	added: Map<Element, boolean> | null;
 	fields: Map<Element, Field>;
+	attrs: Attr[];
 };
 
 type Field = readonly [value: string, on: boolean, half: boolean];
@@ -433,7 +434,8 @@ function before_of(region: HTMLElement): Before {
 		saved,
 		ranged,
 		added: added_in(region, els),
-		fields
+		fields,
+		attrs: Array.from(region.attributes, (a) => a.cloneNode() as Attr)
 	};
 }
 
@@ -592,6 +594,7 @@ function put_back(region: HTMLElement, ssr_html: string, before: Before): string
 	for (const el of live.apart)
 		if (holds_state(el, before.fields.get(el)) || live_whole(el)) lost.add(named(el));
 	region.replaceChildren(fresh);
+	attrs_back(region, before.attrs);
 	boot_link()[L_INIT_SHADOW_REGISTRIES](region);
 	for (const el of before.modal) {
 		const dialog = (twin.get(el) ?? el) as HTMLDialogElement;
@@ -614,6 +617,15 @@ function put_back(region: HTMLElement, ssr_html: string, before: Before): string
 			(target as HTMLInputElement).setSelectionRange(caret[0], caret[1], caret[2] ?? undefined);
 	}
 	return [...lost];
+}
+
+function attrs_back(region: Element, attrs: readonly Attr[]): void {
+	for (const now of Array.from(region.attributes))
+		if (!attrs.some((a) => a.namespaceURI === now.namespaceURI && a.localName === now.localName))
+			region.removeAttributeNode(now);
+	for (const a of attrs)
+		if (region.getAttributeNS(a.namespaceURI, a.localName) !== a.value)
+			region.setAttributeNS(a.namespaceURI, a.name, a.value);
 }
 
 function carry_shadow(live: Element, copy: Element): boolean {
