@@ -1049,7 +1049,7 @@ class FileCompilation {
 			}
 			if (val === 'false') {
 				throw fail(
-					`\`${import_keys.wake}: 'false'\` is not valid — use \`${import_keys.wake}: 'none'\` for a lake (a frozen region inside a hydrated island). See DESIGN.md.`
+					`\`${import_keys.wake}: 'false'\` is not valid — use \`${import_keys.wake}: 'none'\` for a lake (a frozen region inside a hydrated island).`
 				);
 			}
 			let strategy: string;
