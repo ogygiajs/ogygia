@@ -579,6 +579,18 @@ describe('hold_out of an element the browser closes at the end tag of a formatti
 		).toMatchObject({ code: 'rewrite_element_failed' });
 	});
 
+	it('a held element open across an <a> adopted past nothing but a block fails the element: the browser rebuilds it', () => {
+		expect(
+			hold_out('<x-card><x-held><a>1<div>2</a>3</div></x-held></x-card>', holds('x-held'), null)
+		).toMatchObject({ code: 'rewrite_element_failed' });
+	});
+
+	it('a held element opened after an <a> adopted past nothing but a block is held', () => {
+		expect(
+			hold_out('<x-card><a>1<div>2</a><x-held>3</x-held></div></x-card>', holds('x-held'), null)
+		).toMatchObject({ parts: [{ content: false, html: '<x-held>3</x-held>' }] });
+	});
+
 	it('a <b> the page closed itself is not one the browser opens again: the held element is cut at its own end', () => {
 		expect(
 			hold_out(

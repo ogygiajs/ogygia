@@ -29,7 +29,6 @@ import { escapeAttr as escape_amp_quot } from '@ogygia/core/plugin/utils';
 // (both realms load this module, the browser in tests: the browser realm's entry, which the build
 // writes out as the two literals)
 import {
-	html_attrs,
 	IMPLIED_CLOSERS,
 	is_formatting,
 	MarkupCursor,
@@ -37,7 +36,9 @@ import {
 	OG_HEAD,
 	OpenElements,
 	visit_attrs,
-	type Space
+	ATTRS_HTML,
+	type Space,
+	type StandIns
 } from '@ogygia/core/internal/instruments';
 
 // ─── tokenizer ─────────────────────────────────────────────────────────────────────────────────────
@@ -172,9 +173,9 @@ class Lexer {
 	self = false;
 	readonly #html: string;
 	readonly #at: MarkupCursor;
-	constructor(html: string, open: OpenElements | null = null) {
+	constructor(html: string, open: OpenElements | null = null, stand_ins: StandIns | null = null) {
 		this.#html = html;
-		this.#at = new MarkupCursor(html, open);
+		this.#at = new MarkupCursor(html, open, stand_ins);
 	}
 	get space(): Space {
 		return this.#at.space;
@@ -595,6 +596,7 @@ function plan_hosts(html: string, o: MarkOptions): Plans {
 			if (name === 'body') in_body = true;
 			lose(stack, open.cut, false, false);
 			drop_to(stack, open.cut);
+			if (open.taken_out !== -1 && open.taken_out < stack.length) stack[open.taken_out].done = true;
 			if (open.ignored) continue;
 			const parent = stack[stack.length - 1];
 			const foreign = tok.space;
@@ -919,32 +921,186 @@ export function near(html: string, end: number): string {
 const NEAR = 40;
 
 /** Why `html` does not close what it opens (see {@link closes_all}), or why the browser may read it
- *  differently from ogygia (`contested`); `null` when it closes all and reads alike. */
+ *  differently from ogygia (`contested`); `null` when it closes all and reads alike. A start tag
+ *  settle stands in ({@link stands_in}) is read as the `<og-as>` it goes out as. */
 export function close_failure(
 	html: string,
 	form = false
 ): { why: string; contested: boolean } | null {
+	const plain = plain_failure(html, form);
+	return plain === RESTRUCTURES ? settled_failure(html, form) : plain;
+}
+
+type Failure = { why: string; contested: boolean } | null;
+
+/** `plain_failure`'s answer when the render must be read the settle way: not a verdict. */
+export const RESTRUCTURES: { why: string; contested: boolean } = { why: '', contested: false };
+
+/** The render-result check read as written, or {@link RESTRUCTURES} where a start tag the browser
+ *  restructures could go out as a stand-in (the render has og marks, or the tag is a link). */
+export function plain_failure(html: string, form: boolean): Failure {
+	return check_walk(html, form, null);
+}
+
+/** The render-result check read as settle emits the render: its stand-ins taken as `<og-as>`. */
+export function settled_failure(html: string, form: boolean): Failure {
+	return check_walk(html, form, new Emits(html, []));
+}
+
+function check_walk(html: string, form: boolean, emits: Emits | null): Failure {
 	let height = 0;
-	const at = new MarkupCursor(html, new OpenElements([], form));
+	let marked = -1;
+	let linked: readonly string[] = [];
+	let link = '';
+	const at = new MarkupCursor(html, new OpenElements([], form), emits);
 	while (at.next()) {
+		const open = at.open;
+		if (at.kind === 1) {
+			if (emits === null) {
+				if (
+					(open.cut < height || open.ignored || open.taken_out !== -1) &&
+					(at.name === 'a' ||
+						at.name === 'nobr' ||
+						(marked === -1 ? (marked = og_within(html)(0, html.length) ? 1 : 0) : marked) === 1)
+				)
+					return RESTRUCTURES;
+			} else {
+				if (emits.adopted !== null) {
+					linked = open.taken_out === -1 ? emits.adopted : [at.name];
+					link = at.name;
+				}
+				emits.opened(open);
+			}
+		}
 		if (at.contested)
-			return { why: `at ${near(html, at.end)}: ${at.open.contested}`, contested: true };
-		if (at.kind === 2 && at.open.cut === height && at.open.taken_out === -1)
-			return { why: blocked(at), contested: false };
+			return { why: `at ${near(html, at.end)}: ${open.contested}`, contested: true };
+		if (at.kind === 2) {
+			if (open.cut === height && open.taken_out === -1) {
+				const cause = linked.includes(at.name)
+					? `an <${link}> inside an <${link}>, which the browser closes there, so `
+					: '';
+				return { why: `${cause}${blocked(open, at.name)}`, contested: false };
+			}
+			emits?.closed(open);
+		}
 		if (at.unclosed) return { why: 'it ends inside a tag or comment', contested: false };
-		if (at.kind === 1 || at.kind === 2) height = at.open.height;
+		if (at.kind === 1 || at.kind === 2) height = open.height;
 		else if (at.kind === 0 && !at.raw && at.end === html.length && opens_at_end(html, at.start))
 			return { why: 'it ends inside a tag or comment', contested: false };
 	}
-	if (height === 0) return null;
-	return { why: `it leaves <${at.open.name_at(height - 1)}> open`, contested: false };
+	return left_open(at.open, height);
 }
 
-function blocked(at: MarkupCursor): string {
-	const open = at.open;
-	const end = `</${at.name}>`;
+class Emits implements StandIns {
+	readonly stack: Introduced[];
+	readonly og = new OgMarks();
+	readonly #og_in: (from: number, to: number) => boolean;
+	implied = -1;
+	marked = false;
+	attrs: readonly Attr[] = NO_ATTRS;
+	introduced = false;
+	stand_in = false;
+	adopted: string[] | null = null;
+
+	constructor(html: string, stack: Introduced[]) {
+		this.stack = stack;
+		this.#og_in = og_within(html);
+	}
+
+	stands_in(
+		html: string,
+		name: string,
+		ne: number,
+		start: number,
+		end: number,
+		attrs: number,
+		open: OpenElements
+	): boolean {
+		const implied =
+			!open.cdata && open.opens_html(name, (attrs & ATTRS_HTML) !== 0)
+				? open.would_close(name)
+				: -1;
+		const marked = this.#og_in(start, end);
+		this.implied = implied;
+		this.marked = marked;
+		this.attrs = marked || implied >= 0 ? parse_attrs(html, ne) : NO_ATTRS;
+		if (marked) this.og.read(this.attrs);
+		const stack = this.stack;
+		this.introduced = introduced_in(
+			stack[stack.length - 1],
+			marked && (this.og.c !== undefined || this.og.s)
+		);
+		this.stand_in = stands_in(implied, this.introduced, stack);
+		this.adopted =
+			implied >= 0 && !this.stand_in && (name === 'a' || name === 'nobr')
+				? names_from(open, implied)
+				: null;
+		return this.stand_in;
+	}
+
+	opened(open: OpenElements): void {
+		if (open.ignored) return;
+		drop_to(this.stack, open.cut);
+		if (open.pushed)
+			this.stack.push({ host: this.marked ? this.og.host : -1, introduced: this.introduced });
+	}
+
+	closed(open: OpenElements): void {
+		drop_to(this.stack, open.cut);
+	}
+}
+
+function names_from(open: OpenElements, from: number): string[] {
+	const out: string[] = [];
+	for (let i = from; i < open.height; i++) out.push(open.name_at(i));
+	return out;
+}
+
+function left_open(open: OpenElements, height: number): { why: string; contested: boolean } | null {
+	let i = height;
+	while (i !== 0 && open.name_at(i - 1) === '') i--;
+	return i === 0 ? null : { why: `it leaves <${open.name_at(i - 1)}> open`, contested: false };
+}
+
+type Introduced = { host: number; introduced: boolean };
+
+function introduced_in(parent: Introduced | undefined, marked: boolean): boolean {
+	return parent !== undefined && !marked && (parent.host !== -1 || parent.introduced);
+}
+
+function stands_in(implied: number, introduced: boolean, stack: readonly Introduced[]): boolean {
+	if (implied === -1) return false;
+	return introduced || (implied !== DROP && stack[implied]?.introduced === true);
+}
+
+class OgMarks {
+	has = false;
+	c: Attr | undefined = undefined;
+	h: Attr | undefined = undefined;
+	s = false;
+	host = -1;
+
+	read(attrs: readonly Attr[]): void {
+		this.has = false;
+		this.c = undefined;
+		this.h = undefined;
+		this.s = false;
+		for (let j = 0; j < attrs.length; j++) {
+			const a = attrs[j];
+			if (!a.name.startsWith('og-')) continue;
+			this.has = true;
+			if (a.name === 'og-c') this.c ??= a;
+			else if (a.name === 'og-h' || a.name === 'og-u') this.h ??= a;
+			else if (a.name === 'og-s') this.s = true;
+		}
+		this.host = this.h === undefined ? -1 : host_id(this.h.value);
+	}
+}
+
+function blocked(open: OpenElements, name: string): string {
+	const end = `</${name}>`;
 	for (let i = open.height - 1; i >= 0; i--)
-		if (open.name_at(i) === at.name)
+		if (open.name_at(i) === name)
 			return `an open <${open.innermost_special}> keeps ${end} from closing it`;
 	return `${end} closes an element around it`;
 }
@@ -1109,7 +1265,6 @@ export function settle(
 	opts: { dev?: boolean; context?: readonly string[]; form?: boolean } = {}
 ): Settled {
 	const plan = new Set<number>();
-	const og_in = og_within(html);
 	const head_in = within(html, OG_HEAD);
 	const out: string[] = [];
 	let pos = 0;
@@ -1169,7 +1324,8 @@ export function settle(
 				: `<!--og-c ${p.k}.${p.i} t ${comment_json(decode(was))}-->`;
 	};
 
-	for (const tok = new Lexer(html); tok.next();) {
+	const emits = new Emits(html, stack);
+	for (const tok = new Lexer(html, elements, emits); tok.next();) {
 		if (tok.contested) break;
 		// inside a head asset being lifted out of a document's body: nothing to rewrite until its end
 		if (head_cut) {
@@ -1186,7 +1342,6 @@ export function settle(
 		}
 		if (pending_text && tok.t !== 'text') finish_text(null);
 		if (tok.t === 'text') {
-			elements.text(html, tok.start, tok.end);
 			if (pending_text) {
 				out.push(html.slice(pos, tok.start));
 				pos = tok.start;
@@ -1236,29 +1391,23 @@ export function settle(
 		}
 		if (tok.t === 'start') {
 			const name = tok.name;
-			const implied = tok.space === false && !elements.cdata ? elements.would_close(name) : -1;
-			const drop = implied === DROP;
-			const close = drop ? -1 : implied;
-			const parent = stack[stack.length - 1];
-			const may_og = og_in(tok.start, tok.end);
 			const head_attr = head_in(tok.start, tok.end);
-			const attrs =
-				may_og || head_attr || close !== -1
-					? parse_attrs(html, tok.name_end)
-					: (NO_ATTRS as Attr[]);
+			const attrs = (
+				emits.attrs !== NO_ATTRS || !head_attr ? emits.attrs : parse_attrs(html, tok.name_end)
+			) as Attr[];
 			let has_og = false;
 			let og_c: Attr | undefined;
 			let og_h: Attr | undefined;
 			let og_s = false;
-			if (may_og)
-				for (let j = 0; j < attrs.length; j++) {
-					const a = attrs[j];
-					if (!a.name.startsWith('og-')) continue;
-					has_og = true;
-					if (a.name === 'og-c') og_c ??= a;
-					else if (a.name === 'og-h' || a.name === 'og-u') og_h ??= a;
-					else if (a.name === 'og-s') og_s = true;
-				}
+			let host = -1;
+			if (emits.marked) {
+				const og = emits.og;
+				has_og = og.has;
+				og_c = og.c;
+				og_h = og.h;
+				og_s = og.s;
+				host = og.host;
+			}
 			// a head asset in a document's body: lifted into the head (deduped by key)
 			if (doc && head_attr && !has_og) {
 				const key = attrs.find((a) => a.name === OG_HEAD)?.value;
@@ -1275,19 +1424,9 @@ export function settle(
 					continue;
 				}
 			}
-			// the render introduced this element: inside a host, not a tagged child, or inherited
-			let introduced = false;
-			if (parent && !og_c && !og_s) introduced = parent.host !== -1 || parent.introduced;
-			// a start tag the parser would restructure, where the render made either side of it
-			let stand_in = false;
-			if (close !== -1 || drop) {
-				const trigger = close !== -1 ? stack[close] : undefined;
-				if (introduced || trigger?.introduced) stand_in = true;
-			}
-			const self = tok.self;
-			const space = stand_in
-				? elements.start('og-as', self, false, 0, name)
-				: elements.start(name, self, false, html_attrs(html, name, tok.name_end));
+			const introduced = emits.introduced;
+			const stand_in = emits.stand_in;
+			const space = tok.space;
 			if (elements.ignored) {
 				if (og_c) {
 					out.push(html.slice(pos, tok.start), rewrite_start(html, tok, attrs, OG_C, ''));
@@ -1314,7 +1453,6 @@ export function settle(
 			// reset as a tagged child of the host above (the same attributes, without og-keep)
 			let reset: Record<string, string | null> | null = null;
 			let planned_host = false;
-			const host = og_h ? host_id(og_h.value) : -1;
 			if (og_h) {
 				const k = host;
 				if (og_h.name === 'og-h' && record.hosts.has(k) && has_attr(attrs, 'og-shadow')) {
@@ -1374,7 +1512,6 @@ export function settle(
 		}
 		if (tok.t === 'end') {
 			const name = tok.name;
-			elements.end(name);
 			const k = elements.cut;
 			// the end tag of a stand-in becomes `</og-as>`
 			if (k < stack.length && stack[k].as === name) {

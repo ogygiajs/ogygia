@@ -1,5 +1,13 @@
 # @ogygia/data-shake
 
+## 0.19.0
+
+### Patch Changes
+
+- [#2632](https://github.com/ogygiajs/ogygia/pull/2632) [`a467216`](https://github.com/ogygiajs/ogygia/commit/a46721608e088d5a7f0bbeea663458c3c128cbd8) Thanks [@PuruVJ](https://github.com/PuruVJ)! - An `import type` or `export type … from` a path that does not resolve no longer makes an island ship all of `page.data`; a type-only import never loads a module.
+- Updated dependencies [[`6e4912b`](https://github.com/ogygiajs/ogygia/commit/6e4912ba55ec1dbd1af42b01d1ee3f7f071e57f1), [`e9234c4`](https://github.com/ogygiajs/ogygia/commit/e9234c453f4987360be4e52d6b98d9297bb1c1fb), [`6e4912b`](https://github.com/ogygiajs/ogygia/commit/6e4912ba55ec1dbd1af42b01d1ee3f7f071e57f1)]:
+  - @ogygia/compiler@0.19.0
+
 ## 0.18.1
 
 ### Patch Changes
