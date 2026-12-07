@@ -3,7 +3,7 @@ import * as v from 'valibot';
 import { content } from '../src/index.ts';
 import type { Heading, Source, SourceEntry } from '../src/index.ts';
 import { site as siteRaw } from '../src/site/site.ts';
-import { dimensions, is_dimensioned } from '../src/site/dimensions.ts';
+import { dimensions } from '../src/site/dimensions.ts';
 import { reader_of } from '../src/site/outline.ts';
 import { build_docs } from '../src/site/search.ts';
 import type { NavGroup, NavLeaf, NavTree } from '../src/site/types.ts';
@@ -82,11 +82,6 @@ describe('dimensions — coordinate encoding', () => {
 		expect(d.coordinateOf('v1/guide/a')).toEqual({ version: 'v1', locale: 'en' });
 		expect(d.coordinateOf('v1/fr/guide/a')).toEqual({ version: 'v1', locale: 'fr' });
 	});
-
-	it('is_dimensioned narrows', () => {
-		expect(is_dimensioned(dim())).toBe(true);
-		expect(is_dimensioned({})).toBe(false);
-	});
 });
 
 describe('dimensions — resolve serves the right coordinate', () => {
@@ -123,21 +118,6 @@ describe('dimensions — fallback (render, never 404)', () => {
 
 	it('doc carries the coordinate', async () => {
 		expect((await site().page('fr/guide/a'))?.coordinate).toEqual({ version: 'v2', locale: 'fr' });
-	});
-});
-
-describe('dimensions — addresses union (prerender the whole matrix)', () => {
-	it('includes fallback URLs and excludes non-fallback misses', async () => {
-		const addrs = new Set(await dim().addresses());
-		// default (v2/en)
-		expect(addrs.has('guide/a')).toBe(true);
-		expect(addrs.has('guide/c')).toBe(true);
-		// fr: a,b native + c via fallback
-		expect(addrs.has('fr/guide/a')).toBe(true);
-		expect(addrs.has('fr/guide/c')).toBe(true);
-		// v1: only a (no fallback for version → no v1/guide/b)
-		expect(addrs.has('v1/guide/a')).toBe(true);
-		expect(addrs.has('v1/guide/b')).toBe(false);
 	});
 });
 

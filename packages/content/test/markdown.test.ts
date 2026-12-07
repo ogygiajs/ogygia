@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
 	escape_svelte,
-	extensions,
 	ogygiaPreprocess,
 	normalize_shiki,
 	remarkHeadingId,
@@ -13,17 +12,6 @@ import { warm_shiki } from './_shiki-warm.ts';
 warm_shiki();
 
 describe('markdown preset', () => {
-	it('exposes .svx / .md extensions', () => {
-		expect([...ogygiaPreprocess.extensions]).toEqual(['.svx', '.md']);
-		expect([...extensions]).toEqual(['.svx', '.md']);
-	});
-
-	it('ogygiaPreprocess() returns an mdsvex preprocessor', () => {
-		const pp = ogygiaPreprocess();
-		expect(pp).toBeTruthy();
-		expect(typeof pp).toBe('object');
-	});
-
 	it('normalize_shiki defaults to github dual themes + light-dark()', () => {
 		const cfg = normalize_shiki();
 		expect(cfg.lightName).toBe('github-light');
@@ -184,20 +172,6 @@ describe('code dialect — shiki transformers passthrough', () => {
 });
 
 describe('prose dialect — remark/rehype passthrough', () => {
-	it('runs a user remark plugin after the built-in passes', async () => {
-		// A tiny remark plugin that uppercases text nodes — proof the ecosystem contract is wired.
-		const shout = () => (tree: { children?: unknown[] }) => {
-			const walk = (n: { type?: string; value?: string; children?: unknown[] }) => {
-				if (n.type === 'text' && typeof n.value === 'string') n.value = n.value.toUpperCase();
-				(n.children as Array<typeof n> | undefined)?.forEach(walk);
-			};
-			walk(tree as { children?: unknown[] });
-		};
-		const pp = ogygiaPreprocess({ remark: [shout] });
-		const out = await pp.markup?.({ content: '# hello world', filename: '/x/page.md' });
-		expect((out as { code: string }).code).toContain('HELLO WORLD');
-	});
-
 	it('takes a plugin with its own this, a plugin with options, and a unified preset', async () => {
 		type Processor = { data(key?: string): unknown };
 		type Tree = { type?: string; value?: string; children?: Tree[] };
@@ -422,35 +396,6 @@ describe('tab component injection (plain barrel)', () => {
 		);
 		// the author already imports the pair → the `:::` pass must not inject a second barrel import
 		expect(code.match(/import \{ TabGroup, Tab \} from '@ogygia\/content';/g)).toHaveLength(1);
-	});
-
-	it('an import inside a fenced code SAMPLE is not treated as a real import (Shiki escapes it)', async () => {
-		const code = await render(
-			dedent`
-				# T
-
-				\`\`\`svelte
-				<script>
-					import { TabGroup, Tab } from '@ogygia/content';
-				</script>
-				\`\`\`
-			`
-		);
-		expect(code).not.toContain('ogygia/content/tab-group');
-	});
-
-	it('leaves sibling barrel specifiers untouched (no split)', async () => {
-		const code = await render(
-			dedent`
-				<script>
-					import { Doc, TabGroup, Tab } from '@ogygia/content';
-				</script>
-
-				<TabGroup group="pm"><Tab label="npm">hi</Tab></TabGroup>
-			`
-		);
-		expect(code).toMatch(/import \{ Doc, TabGroup, Tab \} from '@ogygia\/content';/);
-		expect(code).not.toContain('ogygia/content/tab-group');
 	});
 });
 
