@@ -5,7 +5,6 @@
 	"type": "module",
 	"scripts": {
 		"types": "node src/types.ts",
-		"check": "node src/check.ts",
 		"unmeasured": "node src/unmeasured.ts",
 		"test": "node --test \"test/*.test.ts\""
 	},
