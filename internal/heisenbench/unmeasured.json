@@ -4106,7 +4106,7 @@
 		},
 		{
 			"id": "packages/devtools/src/profiler/maps-browser.ts > read_profiler_maps",
-			"reason": "the browser stand-in answers null, constant; the devtools suite is not recorded (proven in packages/devtools/test/profiler-maps-browser.test.ts)"
+			"reason": "the browser stand-in answers null, constant; the devtools suite is not recorded"
 		},
 		{
 			"id": "packages/devtools/src/profiler/maps-server.ts > read_profiler_maps",
