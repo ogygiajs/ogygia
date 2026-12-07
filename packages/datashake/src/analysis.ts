@@ -491,6 +491,7 @@ class Scan {
 
 	#note_import(node: Node): void {
 		if (!IMPORTING_NODES.has(node.type) || !node.source) return;
+		if (node.importKind === 'type' || node.exportKind === 'type') return;
 		const specifier = static_string(node.source);
 		if (specifier === null) this.computed_import = true;
 		else if (!PAGE_SPECIFIER_RE.test(specifier)) this.imports.add(specifier);
