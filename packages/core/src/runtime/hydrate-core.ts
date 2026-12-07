@@ -156,9 +156,8 @@ function root_markers(region: Element): void {
 	let close = region.lastChild;
 	while (close && close !== start && !is_comment(close, BLOCK_CLOSE)) close = close.previousSibling;
 	if (!start || !close || close === start) return;
-	const open = start.nextSibling;
 	for (let i = 0; i < 2; i++) {
-		region.insertBefore(document.createComment(BLOCK_OPEN), open);
+		region.insertBefore(document.createComment(BLOCK_OPEN), start.nextSibling);
 		region.insertBefore(document.createComment(BLOCK_CLOSE), close);
 	}
 }
