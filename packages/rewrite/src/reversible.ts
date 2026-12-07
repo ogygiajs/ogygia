@@ -927,14 +927,13 @@ export function close_failure(
 	form = false
 ): { why: string; contested: boolean } | null {
 	let height = 0;
-	const marked = og_within(html)(0, html.length);
 	const at = new MarkupCursor(html, new OpenElements([], form));
 	while (at.next()) {
 		const open = at.open;
 		if (
 			at.kind === 1 &&
-			(marked || at.name === 'a' || at.name === 'nobr') &&
-			(open.cut < height || open.ignored || open.taken_out !== -1)
+			(open.cut < height || open.ignored || open.taken_out !== -1) &&
+			(at.name === 'a' || at.name === 'nobr' || og_within(html)(0, html.length))
 		)
 			return settled_failure(html, form);
 		if (at.contested)
@@ -1360,11 +1359,19 @@ export function settle(
 				may_og || head_attr || close !== -1
 					? parse_attrs(html, tok.name_end)
 					: (NO_ATTRS as Attr[]);
-			og.read(may_og ? attrs : NO_ATTRS);
-			const has_og = og.has;
-			const og_c = og.c;
-			const og_h = og.h;
-			const og_s = og.s;
+			let has_og = false;
+			let og_c: Attr | undefined;
+			let og_h: Attr | undefined;
+			let og_s = false;
+			let host = -1;
+			if (may_og) {
+				og.read(attrs);
+				has_og = og.has;
+				og_c = og.c;
+				og_h = og.h;
+				og_s = og.s;
+				host = og.host;
+			}
 			// a head asset in a document's body: lifted into the head (deduped by key)
 			if (doc && head_attr && !has_og) {
 				const key = attrs.find((a) => a.name === OG_HEAD)?.value;
@@ -1413,7 +1420,6 @@ export function settle(
 			// reset as a tagged child of the host above (the same attributes, without og-keep)
 			let reset: Record<string, string | null> | null = null;
 			let planned_host = false;
-			const host = og.host;
 			if (og_h) {
 				const k = host;
 				if (og_h.name === 'og-h' && record.hosts.has(k) && has_attr(attrs, 'og-shadow')) {

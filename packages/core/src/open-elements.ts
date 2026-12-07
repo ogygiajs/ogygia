@@ -33,6 +33,7 @@ const IGNORED = -2;
 const THEN_IGNORE = 1;
 const THEN_FORM = 2;
 const THEN_TAKE_OUT = 3;
+const THEN_ADOPTED = 4;
 const ADOPTION_ROUNDS = 8;
 
 const MARKERS: ReadonlySet<string> = new Set([
@@ -703,7 +704,6 @@ export class OpenElements {
 	#tag = '';
 	#end_tag = false;
 	#why = '';
-	#passing = '';
 	#mark_at = -1;
 	#mark_set = 0;
 	#mark_clear = 0;
@@ -918,8 +918,9 @@ export class OpenElements {
 				const own = this.#own;
 				const then = this.#then;
 				this.#take_plan();
-				if (then === THEN_TAKE_OUT) this.#take_out(k);
-				else if (k >= 0) this.#cut(k, own);
+				if (then < THEN_TAKE_OUT) {
+					if (k >= 0) this.#cut(k, own);
+				} else this.#adopted(k, then, name);
 				if (k === IGNORED || then === THEN_IGNORE) {
 					this.cut = flags.length;
 					this.ignored = true;
@@ -1019,8 +1020,9 @@ export class OpenElements {
 		const own = this.#own;
 		const then = this.#then;
 		this.#take_plan();
-		if (then === THEN_TAKE_OUT) this.#take_out(k);
-		else if (k >= 0) this.#cut(k, own);
+		if (then < THEN_TAKE_OUT) {
+			if (k >= 0) this.#cut(k, own);
+		} else this.#adopted(k, then, `/${name}`);
 		this.cut = flags.length;
 		return SPACE_NAMES[read_in];
 	}
@@ -1093,10 +1095,6 @@ export class OpenElements {
 
 	#take_plan(): void {
 		if (this.#why !== '') this.#unsure(this.#why);
-		if (this.#passing !== '' && this.doubt === -1) {
-			this.doubts++;
-			this.doubt_why = this.#passing;
-		}
 		if (this.#modeless_plan) this.#modeless = true;
 		if (this.#mark_at !== -1) {
 			const f = this.#flags;
@@ -1107,7 +1105,6 @@ export class OpenElements {
 
 	#drop_plan(): void {
 		this.#why = '';
-		this.#passing = '';
 		this.#modeless_plan = false;
 		this.#own = -1;
 		this.#then = 0;
@@ -1425,13 +1422,24 @@ export class OpenElements {
 				this.#why = why;
 				return -1;
 			}
-			if (this.#adopts_alone(k, end)) this.#passing = why;
-			else this.#why = why;
-			this.#then = THEN_TAKE_OUT;
+			if (this.#adopts_alone(k, end)) this.#then = THEN_ADOPTED;
+			else {
+				this.#why = why;
+				this.#then = THEN_TAKE_OUT;
+			}
 			return k;
 		}
 		this.#own = k;
 		return k;
+	}
+
+	#adopted(k: number, then: number, tag: string): void {
+		const name = this.#names[k];
+		this.#take_out(k);
+		if (then === THEN_ADOPTED && this.doubt === -1) {
+			this.doubts++;
+			this.doubt_why = `<${tag}> closing <${name}> past <${this.#names[last(this.#special)]}>`;
+		}
 	}
 
 	#adopts_alone(k: number, end: boolean): boolean {
