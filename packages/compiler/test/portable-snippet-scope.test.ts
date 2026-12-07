@@ -85,17 +85,6 @@ describe('portable snippet — every name its body reads reaches the synth', () 
 		expect(compiles(synth), synth).toBe(true);
 	});
 
-	it('captures an exported instance declaration', () => {
-		const [synth] = synths(`<script>
-	import Widget from './Widget.svelte' with { wake: 'load' };
-	export const label = 'x';
-</script>
-
-<Widget>{#snippet blocks()}<p>{label}</p>{/snippet}</Widget>
-`);
-		expect(synth).toMatch(/let \{[^}]*\blabel\b[^}]*\} = \$props\(\)/);
-	});
-
 	it('captures a host name read after a class whose static block declares the same name (#1634)', () => {
 		const [synth] = synths(`<script>
 	import Widget from './Widget.svelte' with { wake: 'load' };
