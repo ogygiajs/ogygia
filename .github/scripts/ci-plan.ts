@@ -146,11 +146,6 @@ function passed(key: string): boolean {
 	}
 }
 
-if (env.HEAD_REF?.startsWith('changeset-release/')) {
-	nothing('a version PR only bumps versions and changelogs');
-	process.exit(0);
-}
-
 // 1. the cheap path check
 let changed: string[] = [];
 let scope: PlanScope = 'affected';
