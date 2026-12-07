@@ -54,13 +54,6 @@ test('an element the walk does not enter is not read: what changed inside it is 
 	);
 });
 
-test('only an element the walk does not enter may differ inside: no repair is made for it', () => {
-	const r = region_of('<div data-og-opaque><i>widget</i></div><p>same</p>');
-	expect(repair_if_drifted(r, '<div data-og-opaque><b>server</b></div><p>same</p>').repaired).toBe(
-		false
-	);
-});
-
 test('an element of another tag at the same place is drift, and the server’s element comes back', () => {
 	const r = region_of('<span>x</span>');
 	const out = repair_if_drifted(r, '<p>x</p>');

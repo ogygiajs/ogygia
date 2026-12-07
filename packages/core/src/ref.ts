@@ -146,7 +146,7 @@ export function placed(text: string): string {
 
 import { random } from '@ogygia/machine';
 import { emit as dt_emit } from './events/bus.ts';
-import { batch, notify, watchers } from './ref-watch.ts';
+import { notify, watchers } from './ref-watch.ts';
 import { resolve_sink } from './ref-sink.ts';
 import { OgygiaError } from './messages/island.ts';
 import { report_thrown } from './report-thrown.ts';
@@ -398,11 +398,6 @@ export function resolve(ref: Ref, scope_or_remember: boolean | Scope): unknown {
 // WATCH / NOTIFY / BATCH live in ref-watch.ts (the boot needs only them, never the whole hub);
 // re-exported here so the hub stays the one import for everything identity.
 export { watch, notify, batch, watcher_count } from './ref-watch.ts';
-
-/** Resolve a bag of refs as one transaction (sugar over {@link batch}). */
-export function resolve_batch(refs: readonly Ref[], scope: boolean | Scope): unknown[] {
-	return batch(() => refs.map((r) => resolve(r, scope)));
-}
 
 export { REF_WIRE_KEY } from './ref-key.ts';
 

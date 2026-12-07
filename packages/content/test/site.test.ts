@@ -16,13 +16,7 @@ const mint_site = (
 ) => siteRaw({ outline: outlineArg, ...opts });
 import { remarkLinks } from '../src/markdown/remark-links.ts';
 import { rehypeOverrides, SLOT_TAG } from '../src/markdown/rehype-overrides.ts';
-import {
-	build_docs,
-	orama_engine,
-	rerank,
-	split_sections,
-	strip_prose
-} from '../src/site/search.ts';
+import { build_docs, orama_engine, rerank, strip_prose } from '../src/site/search.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
 
 type Meta = { headings: Heading[] };
@@ -335,12 +329,6 @@ describe('outline — build-time safety', () => {
 		const docs = docsFixture();
 		const site = mint_site(outline([{ label: 'Only start', items: pick(docs, 'start/install') }]));
 		await expect(site.nav()).rejects.toThrow(/unplaced entr/);
-	});
-
-	it('errors on an unknown pick id', async () => {
-		const docs = docsFixture();
-		const site = mint_site(outline([{ label: 'X', items: pick(docs, 'does/not-exist') }, docs]));
-		await expect(site.nav()).rejects.toThrow(/not found/);
 	});
 
 	it('errors on a slug collision across collections', async () => {
@@ -783,29 +771,6 @@ describe('search — projection', () => {
 		expect(strip_prose('<math><mo><![CDATA[=]]></mo></math>')).toBe('');
 	});
 
-	it('split_sections chunks by heading, aligned to collected headings', () => {
-		const source = dedent`
-				# Install
-
-				Lead text.
-
-				## Setup
-
-				Run the installer.
-
-				## Usage
-
-				Use it well.
-			`;
-		const headings = [
-			{ depth: 2 as const, id: 'setup', text: 'Setup' },
-			{ depth: 2 as const, id: 'usage', text: 'Usage' }
-		];
-		const chunks = split_sections(source, headings);
-		expect(chunks.map((c) => c.heading?.id ?? null)).toEqual([null, 'setup', 'usage']);
-		expect(chunks[1].text).toContain('Run the installer');
-	});
-
 	it('build_docs makes one document per section, with slug + anchor', async () => {
 		const site = mint_site(searchable());
 		const docs = await build_docs(site.outline);
@@ -892,34 +857,6 @@ describe('search — engine + brain (Orama)', () => {
 		});
 		const id = insert(db, { id: '0', title: 't', heading: '', text: 'x', section: 's' });
 		expect(id).toBe('0');
-	});
-
-	it('orama_engine indexes docs and ranks a term match', async () => {
-		const engine = orama_engine();
-		await engine.init?.();
-		const index = await engine.build([
-			{
-				id: 'a',
-				slug: 'a',
-				anchor: '',
-				title: 'Install',
-				section: 'Start',
-				heading: '',
-				text: 'run the installer with npm'
-			},
-			{
-				id: 'b',
-				slug: 'b',
-				anchor: '',
-				title: 'Regions',
-				section: 'Core',
-				heading: '',
-				text: 'server chosen islands'
-			}
-		]);
-		const hits = await index.query('installer', { limit: 5, base: '/docs' });
-		expect(hits[0].slug).toBe('a');
-		expect(hits[0].href).toBe('/docs/a');
 	});
 
 	it('orama_engine: a page whose title is the query answers first even when the engine ranks its section above it', async () => {

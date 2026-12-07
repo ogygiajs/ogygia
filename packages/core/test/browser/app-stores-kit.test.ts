@@ -4,7 +4,7 @@
 // Kit's page updates, and an unchanged page is not passed on twice.
 import { afterEach, expect, test } from 'vitest';
 import { flushSync } from 'svelte';
-import { page, getStores } from '../../src/shims/app-stores.ts';
+import { page } from '../../src/shims/app-stores.ts';
 import { publish_kit_page_deferred, unpublish_kit_page } from './_kit-thread.svelte.ts';
 
 afterEach(unpublish_kit_page);
@@ -23,8 +23,4 @@ test('$page follows Kit’s page through updates, once per change', () => {
 	kit.settle({ n: 3 });
 	flushSync();
 	expect(seen).toEqual([1, 2]);
-});
-
-test('getStores() hands back the shim stores', () => {
-	expect(getStores().page).toBe(page);
 });

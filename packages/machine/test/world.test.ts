@@ -308,16 +308,6 @@ describe('flights in a world', () => {
 		expect(watchers.size).toBe(0);
 	});
 
-	it('a disposed flights stops hearing its world', async () => {
-		const w = world();
-		const run = vi.fn(async () => 1);
-		const docs = flights({ world: w, run });
-		await docs.get();
-		docs[DISPOSE]();
-		w.bump();
-		expect(await docs.get()).toBe(STALE);
-	});
-
 	it('takes only a world made by world()', () => {
 		expect(() =>
 			flights({

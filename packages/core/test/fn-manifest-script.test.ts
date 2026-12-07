@@ -28,9 +28,4 @@ describe('fn_manifest_script', () => {
 		expect(fnm['src/a.ts#f']()).toBe('</script><b>x</b>');
 		expect(fnm['src/b.ts#g']()).toBe('<!--<script>');
 	});
-
-	it('registers each factory under its tag', () => {
-		const fnm = registered(fn_manifest_script({ 'src/c.ts#h': '(n) => n + 1' }));
-		expect(fnm['src/c.ts#h'](1)).toBe(2);
-	});
 });

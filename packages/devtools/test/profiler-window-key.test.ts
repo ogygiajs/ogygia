@@ -6,8 +6,11 @@ import { expect, it, vi } from 'vitest';
 import type { RequestEvent } from '@sveltejs/kit';
 import { profiler } from '../src/profiler/index.ts';
 import { MemoryStore } from '../src/profiler/storage/index.ts';
+import { window_ids } from '../src/profiler/window-id.ts';
 
 vi.mock('../src/profiler/env.ts', () => ({ detect_dev: () => false }));
+
+const SECRET = 'a-profiler-secret-of-32-bytes-ok';
 
 function event(path: string, headers: Record<string, string>): RequestEvent {
 	const url = new URL(`http://localhost${path}`);
@@ -38,7 +41,7 @@ it('a production profiler with no secret writes no request under a window id', a
 });
 
 it('a window id signed the old way (a bare HMAC of the nonce, no lifetime) is not taken', async () => {
-	const secret = 'a-profiler-secret-of-32-bytes-ok';
+	const secret = SECRET;
 	const store = new MemoryStore();
 	const put = vi.spyOn(store, 'putVisit');
 	const handle = profiler({ store, secret });
@@ -50,4 +53,19 @@ it('a window id signed the old way (a bare HMAC of the nonce, no lifetime) is no
 	});
 	await new Promise((r) => setTimeout(r, 20));
 	expect(put).not.toHaveBeenCalled();
+});
+
+it('a page request with a correctly signed window id is saved to the store under that window', async () => {
+	const store = new MemoryStore();
+	const put = vi.spyOn(store, 'putVisit');
+	const handle = profiler({ store, secret: SECRET });
+	const id = window_ids(SECRET, false, 'profiler:/__profiler')!.mint();
+	await handle({
+		event: event('/page', { 'x-og-window': id }),
+		resolve: async () => new Response('page')
+	});
+	expect(put).toHaveBeenCalledTimes(1);
+	const row = put.mock.calls[0]![0];
+	expect(row.page).toBe(`\0window:${id}`);
+	expect(JSON.parse(row.visit)).toMatchObject({ method: 'GET', path: '/page', status: 200 });
 });

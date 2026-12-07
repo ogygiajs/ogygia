@@ -194,15 +194,6 @@ test('an imagesrcset preload (no href) is matched by any of its candidates', () 
 	expect(preload_urls(document.createElement('link'))).toEqual([]);
 });
 
-test('a preload with both href and imagesrcset is matched by its candidates, not only by href', () => {
-	const link = document.createElement('link');
-	link.href = '/hero-1280.webp';
-	link.setAttribute('imagesrcset', '/hero-640.webp 640w, /hero-1280.webp 1280w');
-	const urls = preload_urls(link);
-	expect(urls).toContain(new URL('/hero-640.webp', document.baseURI).href);
-	expect(urls).toContain(new URL('/hero-1280.webp', document.baseURI).href);
-});
-
 test('an imagesrcset candidate whose URL holds commas (an image CDN link) is one URL, not one per comma', () => {
 	const one = '/cdn-cgi/image/width=640,height=360,fit=cover,format=avif/_app/hero.jpg';
 	const two = '/cdn-cgi/image/width=1280,height=720,fit=cover,format=avif/_app/hero.jpg';

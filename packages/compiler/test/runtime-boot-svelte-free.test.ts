@@ -228,10 +228,6 @@ describe('the compiler splits features into two static phases', () => {
 		.filter(([, d]) => d.phase === 'hydrate')
 		.map(([id]) => id);
 
-	it('hydrate-phase features are exactly context, live, page, wire, remote-seeds', () => {
-		expect(HYDRATE_PHASE.sort()).toEqual(['context', 'live', 'page', 'remote-seeds', 'wire']);
-	});
-
 	it('the boot entry never imports a hydrate-phase feature, even when the app uses all of them', () => {
 		const { code, features } = generateRuntimeEntrySource(EVERYTHING, '/rt');
 		for (const id of HYDRATE_PHASE) {

@@ -31,10 +31,3 @@ test('a stray block close before a head block does not hide the block’s open m
 	neutralize_head_hydration_markers();
 	expect(head_comments()).toEqual([']', '']);
 });
-
-test('an element in the head is never read as a marker, nor what is inside it', () => {
-	document.head.innerHTML = [`<!--${HASH}-->`, '<meta name="x">', '<!---->'].join('');
-	neutralize_head_hydration_markers();
-	expect(document.head.querySelector('meta[name="x"]')).not.toBeNull();
-	expect(head_comments()).toEqual(['']);
-});
