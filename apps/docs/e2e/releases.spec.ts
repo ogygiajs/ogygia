@@ -64,9 +64,7 @@ test('the releases page lists 0.13.0 with the packages released in it, however m
 	).toBeVisible();
 });
 
-test('the island folds all but the newest three versions, and expand all opens every one', async ({
-	page
-}) => {
+test('expand all opens every version and collapse all folds every one', async ({ page }) => {
 	await awake(page);
 	const cards = page.locator('details[data-release-version]');
 	const total = await cards.count();
@@ -120,8 +118,13 @@ for (const js of [true, false])
 		};
 
 		test('a link to a folded version opens its card, with its summary on screen (#2664)', async ({
-			page
+			page,
+			browserName
 		}) => {
+			test.fixme(
+				!js && browserName === 'webkit',
+				'WebKit scrolls before it opens the card (#2670)'
+			);
 			await page.goto(`${base}/releases#v0.13.0`);
 			await shown_open(page, '0.13.0');
 		});
