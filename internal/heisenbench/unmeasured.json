@@ -209,6 +209,10 @@
 			"reason": "only after a hydrate failed: a field's value, checked or selected state copied to its server copy, constant work; proven in packages/core/test/browser/hydrate-said.test.ts (#2437)"
 		},
 		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > carry_shadow",
+			"reason": "only after a hydrate failed, per paired element with an open shadow root: one attachShadow on its server copy, the root's children moved over and its sheets carried, linear in the root's top-level children; proven in packages/core/test/browser/hydrate-said.test.ts (#2591)"
+		},
+		{
 			"id": "packages/core/src/runtime/resolved-url.ts > ResolvedUrls > forget",
 			"reason": "a test seam: forgets every parse, constant work (a bench's setup calls it, outside the window)"
 		},
