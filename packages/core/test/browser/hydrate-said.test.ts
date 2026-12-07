@@ -1172,3 +1172,20 @@ test('an island whose hydrate failed with no server copy kept (a region over 512
 	expect(() => hydrate_island(region, '/too-big', mod, null, true)).toThrow(error);
 	expect(said.filter((s) => s.includes('island_not_put_back'))).toHaveLength(1);
 });
+
+test('an island whose component takes its region off the page and then throws gets the server HTML back in that region', () => {
+	const html = '<p>server</p>';
+	const region = document.createElement('ogygia-region');
+	region.innerHTML = html;
+	document.body.append(region);
+	const thrown = new Error('the component throws');
+	const leaves = (() => {
+		region.remove();
+		throw thrown;
+	}) as unknown as Component<Record<string, unknown>>;
+	expect(() =>
+		hydrate_island(region, '/leaves-then-throws', { default: leaves }, html, true)
+	).toThrow(thrown);
+	expect(region.isConnected, 'the component took it off').toBe(false);
+	expect(region.innerHTML, 'the server HTML, put back').toBe(html);
+});
