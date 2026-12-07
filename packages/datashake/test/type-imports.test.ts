@@ -63,11 +63,50 @@ describe('a type-only import never makes an island ship all of page.data (#2623)
 			'all'
 		],
 		[
-			'an inline `type` import, which still loads the module',
-			"import { type Item } from 'some-sdk/src/types/item';",
+			'a .svelte import whose every name is an inline `type`, which Svelte drops',
+			"import { type Item, type Other } from 'some-sdk/src/types/item';",
+			['title']
+		],
+		[
+			'a .svelte re-export whose every name is an inline `type`, which Svelte drops',
+			"export { type Item } from 'some-sdk/src/types/item';",
+			['title']
+		],
+		[
+			'a .svelte import with one value name beside a `type`, which loads the module',
+			"import { type Item, item } from 'some-sdk/src/types/item';",
 			'all'
 		]
 	])('%s', async (_, extra, expected) => {
 		expect(await keys_of(extra)).toEqual(expected);
+	});
+});
+
+const SCRIPT_ID = '/app/src/lib/card.ts';
+
+describe('in a script module, an import of inline `type` names still loads the module (#2623)', () => {
+	it.each([
+		[
+			'`import type` from a path that does not resolve',
+			"import type { Item } from 'some-sdk/src/types/item';",
+			['title']
+		],
+		[
+			'an import whose every name is an inline `type` (kept as `import {}` under verbatimModuleSyntax)',
+			"import { type Item } from 'some-sdk/src/types/item';",
+			'all'
+		]
+	])('%s', async (_, extra, expected) => {
+		const code = `import { page } from '$app/state';\n${extra}\nexport const title = () => page.data.title;\n`;
+		const answer = page_data_keys_answer(code, SCRIPT_ID, 'script');
+		const side: PendingReads = {
+			page_keys: new Map<string, PageKeys>([[SCRIPT_ID, answer.keys ?? new Set<string>()]]),
+			page_key_reasons: new Map(),
+			page_pending: new Map(),
+			page_route: new Set()
+		};
+		await account_page_imports(new Map([[SCRIPT_ID, answer.imports]]), [side], resolve);
+		const keys = side.page_keys.get(SCRIPT_ID)!;
+		expect(keys === 'all' ? 'all' : [...keys].sort()).toEqual(expected);
 	});
 });
