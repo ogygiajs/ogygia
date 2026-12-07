@@ -10,12 +10,18 @@
  * - no dependency cycle between the packages (`dependencies`, `peerDependencies`,
  *   `optionalDependencies`; a test-only `devDependencies` edge may point back).
  *
+ * The members are the root package.json and every one a `packages:` glob in pnpm-workspace.yaml
+ * covers (read as YAML). A named catalog (`catalog:<name>`) counts as the catalog: it is a second
+ * version on purpose, and its comment in pnpm-workspace.yaml says why. A workspace with no
+ * `packages/*` member fails: the rules would run over nothing.
+ *
  *   node internal/checks/workspace-shape.ts     name each break, failing when there is one
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parse as parse_yaml } from 'yaml';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 /** The fields an install resolves; a peer range is the package's promise to apps, not a pin. */
@@ -48,6 +54,10 @@ const deps_of = (m: Member, fields: readonly string[]): Array<[string, string]> 
 /** Every break of the four rules, one line each. */
 export function check_workspace(ws: Workspace): string[] {
 	const problems: string[] = [];
+	if (!ws.members.some((m) => /^packages\/[^/]+$/.test(m.dir)))
+		problems.push(
+			'pnpm-workspace.yaml: no packages/* member found, so every rule would pass over nothing'
+		);
 	const names = new Set(ws.members.map((m) => m.json.name).filter(Boolean));
 
 	const users = new Map<string, Array<{ dir: string; spec: string }>>();
@@ -115,27 +125,34 @@ export function check_workspace(ws: Workspace): string[] {
 	return problems;
 }
 
-/** The workspace at `root`: git's tracked files, and every tracked package.json a workspace glob covers. */
+/** The workspace at `root`: git's tracked files, the root package.json, and every tracked
+ *  package.json a `packages:` glob in pnpm-workspace.yaml covers. */
 export function disk_workspace(root: string = ROOT): Workspace {
 	const files = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' })
 		.split('\0')
 		.filter(Boolean);
-	const globs = readFileSync(path.join(root, 'pnpm-workspace.yaml'), 'utf8')
-		.split(/\n(?=\S)/)[0]
-		.split('\n')
-		.map((l) => /^\s*-\s*'([^']+)'/.exec(l)?.[1])
-		.filter((g): g is string => g !== undefined);
+	const globs = workspace_globs(readFileSync(path.join(root, 'pnpm-workspace.yaml'), 'utf8'));
 	const include = globs.filter((g) => !g.startsWith('!')).map((g) => glob_re(g));
 	const exclude = globs.filter((g) => g.startsWith('!')).map((g) => glob_re(g.slice(1)));
+	const read = (dir: string) => ({
+		dir,
+		json: JSON.parse(readFileSync(path.join(root, dir, 'package.json'), 'utf8'))
+	});
 	const members = files
 		.filter((f) => f.endsWith('/package.json'))
 		.map((f) => f.slice(0, -'/package.json'.length))
 		.filter((dir) => include.some((re) => re.test(dir)) && !exclude.some((re) => re.test(dir)))
-		.map((dir) => ({
-			dir,
-			json: JSON.parse(readFileSync(path.join(root, dir, 'package.json'), 'utf8'))
-		}));
-	return { files, members };
+		.map(read);
+	return { files, members: [read('.'), ...members] };
+}
+
+/** The `packages:` globs of a pnpm-workspace.yaml, however it quotes or orders them. */
+export function workspace_globs(yaml: string): string[] {
+	const doc = parse_yaml(yaml) as { packages?: unknown } | null;
+	const globs = doc?.packages;
+	if (!Array.isArray(globs) || !globs.every((g) => typeof g === 'string'))
+		throw new Error('pnpm-workspace.yaml: `packages:` is not a list of globs');
+	return globs;
 }
 
 function glob_re(glob: string): RegExp {

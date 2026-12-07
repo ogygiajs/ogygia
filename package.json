@@ -56,7 +56,8 @@
 		"rolldown": "catalog:",
 		"turbo": "^2.11.10",
 		"typescript": "catalog:tsgo",
-		"vite": "catalog:"
+		"vite": "catalog:",
+		"yaml": "catalog:"
 	},
 	"packageManager": "pnpm@12.16.1"
 }
