@@ -129,7 +129,7 @@ export function links(opts: LinkOptions = {}): Check {
 				frag = bare.frag;
 				from = slug;
 			} else {
-				// @why a relative link (a colocated asset) is not judged (test: test/site-checks.test.ts › a relative link (a colocated asset) is not judged)
+				// @why a relative link (a colocated asset) is not judged (test: test/site-surface.test.ts › reports a bare id that names no page, and passes one that does)
 				continue;
 			}
 
@@ -163,7 +163,7 @@ export function links(opts: LinkOptions = {}): Check {
 				}
 				continue;
 			}
-			// @why a bare href that names no page but a file (`diagram.png`) is a colocated asset, not judged (test: test/site-checks.test.ts › a relative link (a colocated asset) is not judged)
+			// @why a bare href that names no page but a file (`diagram.png`) is a colocated asset, not judged (test: test/site-surface.test.ts › reports a bare id that names no page, and passes one that does)
 			if (bare && FILE_EXT_RE.test(path)) continue;
 			findings.push({
 				...at,
