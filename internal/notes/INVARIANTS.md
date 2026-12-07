@@ -475,5 +475,5 @@ paths is a server-side request forgery (cloud metadata, intranet hosts) or a mem
 
 ## Related docs
 
-- Product vocabulary: [`DESIGN.md`](./DESIGN.md)
+- Product vocabulary: the docs glossary (`apps/docs/src/content/docs/08-reference/04-glossary/+doc.svx`)
 - Public API: docs site + [`packages/ogygia/README.md`](../../packages/ogygia/README.md)

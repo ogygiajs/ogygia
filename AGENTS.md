@@ -7,7 +7,7 @@ alike. When a choice is not covered here, pick the one that keeps these ideas tr
 Details live elsewhere:
 
 - `CONTRIBUTING.md`: naming table, how to verify a change, formatting, lint, bench files.
-- `internal/notes/DESIGN.md`: the words (page, island, lake, region) and what they mean.
+- `apps/docs/src/content/docs/08-reference/04-glossary/+doc.svx`: every word the docs use.
 - `internal/notes/INVARIANTS.md`: trust boundaries, and why some designs must stay as they are.
 - `packages/machine/README.md`: every primitive, with examples.
 - `.claude/skills/ogygia/SKILL.md`: how an app USES ogygia. Read it before inventing a workaround.
