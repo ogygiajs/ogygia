@@ -927,31 +927,65 @@ export function close_failure(
 	form = false
 ): { why: string; contested: boolean } | null {
 	let height = 0;
-	let nested = '';
+	const marked = og_within(html)(0, html.length);
+	const at = new MarkupCursor(html, new OpenElements([], form));
+	while (at.next()) {
+		const open = at.open;
+		if (
+			at.kind === 1 &&
+			(marked || at.name === 'a' || at.name === 'nobr') &&
+			(open.cut < height || open.ignored || open.taken_out !== -1)
+		)
+			return settled_failure(html, form);
+		if (at.contested)
+			return { why: `at ${near(html, at.end)}: ${open.contested}`, contested: true };
+		if (at.kind === 2 && open.cut === height && open.taken_out === -1)
+			return { why: blocked(open, at.name), contested: false };
+		if (at.unclosed) return { why: 'it ends inside a tag or comment', contested: false };
+		if (at.kind === 1 || at.kind === 2) height = open.height;
+		else if (at.kind === 0 && !at.raw && at.end === html.length && opens_at_end(html, at.start))
+			return { why: 'it ends inside a tag or comment', contested: false };
+	}
+	return left_open(at.open, height);
+}
+
+function settled_failure(html: string, form: boolean): { why: string; contested: boolean } | null {
+	let height = 0;
+	let linked: string[] = [];
+	let link = '';
 	const open = new OpenElements([], form);
 	const stack: Introduced[] = [];
 	const og_in = og_within(html);
+	const og = new OgMarks();
 	for (const tok = new Lexer(html); tok.next();) {
 		if (tok.t === 'start') {
 			const name = tok.name;
 			const implied = tok.space === false && !open.cdata ? open.would_close(name) : -1;
-			const marks = og_in(tok.start, tok.end) ? og_marks(parse_attrs(html, tok.name_end)) : 0;
-			const introduced = introduced_in(stack[stack.length - 1], (marks & MARKED) !== 0);
+			og.read(og_in(tok.start, tok.end) ? parse_attrs(html, tok.name_end) : NO_ATTRS);
+			const introduced = introduced_in(stack[stack.length - 1], og.c !== undefined || og.s);
 			const stand_in = stands_in(implied, introduced, stack);
-			if (implied >= 0 && !stand_in && (name === 'a' || name === 'nobr'))
-				nested = `an <${name}> inside an <${name}>, which the browser closes there, so `;
+			const adopts = implied >= 0 && !stand_in && (name === 'a' || name === 'nobr');
+			const closed = adopts ? names_from(open, implied) : linked;
 			if (stand_in) open.start('og-as', tok.self, false, 0, name);
 			else open.start(name, tok.self, false, html_attrs(html, name, tok.name_end));
+			if (adopts) {
+				linked = open.taken_out === -1 ? closed : [name];
+				link = name;
+			}
 			if (!open.ignored) {
 				drop_to(stack, open.cut);
-				if (open.pushed) stack.push({ host: (marks & HOST) !== 0 ? 0 : -1, introduced });
+				if (open.pushed) stack.push({ host: og.host, introduced });
 			}
 		} else if (tok.t === 'end') open.end(tok.name);
 		if (open.contested !== '')
 			return { why: `at ${near(html, tok.end)}: ${open.contested}`, contested: true };
 		if (tok.t === 'end') {
-			if (open.cut === height && open.taken_out === -1)
-				return { why: `${nested}${blocked(open, tok.name)}`, contested: false };
+			if (open.cut === height && open.taken_out === -1) {
+				const cause = linked.includes(tok.name)
+					? `an <${link}> inside an <${link}>, which the browser closes there, so `
+					: '';
+				return { why: `${cause}${blocked(open, tok.name)}`, contested: false };
+			}
 			drop_to(stack, open.cut);
 		}
 		if (tok.unclosed) return { why: 'it ends inside a tag or comment', contested: false };
@@ -959,8 +993,19 @@ export function close_failure(
 		else if (tok.t === 'text' && tok.end === html.length && opens_at_end(html, tok.start))
 			return { why: 'it ends inside a tag or comment', contested: false };
 	}
-	if (height === 0) return null;
-	return { why: `it leaves <${open.name_at(height - 1)}> open`, contested: false };
+	return left_open(open, height);
+}
+
+function names_from(open: OpenElements, from: number): string[] {
+	const out: string[] = [];
+	for (let i = from; i < open.height; i++) out.push(open.name_at(i));
+	return out;
+}
+
+function left_open(open: OpenElements, height: number): { why: string; contested: boolean } | null {
+	let i = height;
+	while (i !== 0 && open.name_at(i - 1) === '') i--;
+	return i === 0 ? null : { why: `it leaves <${open.name_at(i - 1)}> open`, contested: false };
 }
 
 type Introduced = { host: number; introduced: boolean };
@@ -979,16 +1024,34 @@ function stands_in(implied: number, introduced: boolean, stack: readonly Introdu
 	return introduced || (implied !== DROP && stack[implied]?.introduced === true);
 }
 
-const HOST = 1;
-const MARKED = 2;
+/** ogygia's marks on one start tag, read alike by settle and the render-result check. */
+class OgMarks {
+	/** Any `og-` attribute. */
+	has = false;
+	/** The first `og-c`. */
+	c: Attr | undefined = undefined;
+	/** The first `og-h` or `og-u`. */
+	h: Attr | undefined = undefined;
+	/** An `og-s`. */
+	s = false;
+	/** The host id `h` names, or -1 (none, or a value that is not one). */
+	host = -1;
 
-function og_marks(attrs: readonly Attr[]): number {
-	let marks = 0;
-	for (const a of attrs) {
-		if (a.name === 'og-h' || a.name === 'og-u') marks |= HOST;
-		else if (a.name === 'og-c' || a.name === 'og-s') marks |= MARKED;
+	read(attrs: readonly Attr[]): void {
+		this.has = false;
+		this.c = undefined;
+		this.h = undefined;
+		this.s = false;
+		for (let j = 0; j < attrs.length; j++) {
+			const a = attrs[j];
+			if (!a.name.startsWith('og-')) continue;
+			this.has = true;
+			if (a.name === 'og-c') this.c ??= a;
+			else if (a.name === 'og-h' || a.name === 'og-u') this.h ??= a;
+			else if (a.name === 'og-s') this.s = true;
+		}
+		this.host = this.h === undefined ? -1 : host_id(this.h.value);
 	}
-	return marks;
 }
 
 function blocked(open: OpenElements, name: string): string {
@@ -1160,6 +1223,7 @@ export function settle(
 ): Settled {
 	const plan = new Set<number>();
 	const og_in = og_within(html);
+	const og = new OgMarks();
 	const head_in = within(html, OG_HEAD);
 	const out: string[] = [];
 	let pos = 0;
@@ -1296,19 +1360,11 @@ export function settle(
 				may_og || head_attr || close !== -1
 					? parse_attrs(html, tok.name_end)
 					: (NO_ATTRS as Attr[]);
-			let has_og = false;
-			let og_c: Attr | undefined;
-			let og_h: Attr | undefined;
-			let og_s = false;
-			if (may_og)
-				for (let j = 0; j < attrs.length; j++) {
-					const a = attrs[j];
-					if (!a.name.startsWith('og-')) continue;
-					has_og = true;
-					if (a.name === 'og-c') og_c ??= a;
-					else if (a.name === 'og-h' || a.name === 'og-u') og_h ??= a;
-					else if (a.name === 'og-s') og_s = true;
-				}
+			og.read(may_og ? attrs : NO_ATTRS);
+			const has_og = og.has;
+			const og_c = og.c;
+			const og_h = og.h;
+			const og_s = og.s;
 			// a head asset in a document's body: lifted into the head (deduped by key)
 			if (doc && head_attr && !has_og) {
 				const key = attrs.find((a) => a.name === OG_HEAD)?.value;
@@ -1357,7 +1413,7 @@ export function settle(
 			// reset as a tagged child of the host above (the same attributes, without og-keep)
 			let reset: Record<string, string | null> | null = null;
 			let planned_host = false;
-			const host = og_h ? host_id(og_h.value) : -1;
+			const host = og.host;
 			if (og_h) {
 				const k = host;
 				if (og_h.name === 'og-h' && record.hosts.has(k) && has_attr(attrs, 'og-shadow')) {
