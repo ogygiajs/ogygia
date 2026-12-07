@@ -189,6 +189,10 @@ describe('a tombstone (a code that only points at a removed spelling) names the 
 		});
 	});
 
+	it('the 0.17 tombstone config_helper_moved is deleted in 0.18', () => {
+		expect('config_helper_moved' in TABLES).toBe(false);
+	});
+
 	it('the build breaks once the version reaches a tombstone’s release, so it is deleted then', () => {
 		for (const e of Object.values(TABLES)) {
 			const until = (e as { until?: string }).until;

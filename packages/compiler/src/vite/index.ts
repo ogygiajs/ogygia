@@ -241,7 +241,7 @@ function alias_list(alias: AliasOptions | undefined): AppAlias[] {
 }
 
 /**
- * Vite plugin: transforms `with { hydrate | defer | preset }` imports into islands,
+ * Vite plugin: transforms `with { wake | fetch | render | preset | region }` imports into regions,
  * serves virtual island modules, and wires signed region endpoints for deferred HTML.
  *
  * Place **before** `sveltekit()` in `vite.config`.
@@ -1355,21 +1355,3 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 		lazy_files()
 	];
 }
-
-/** The svelte-config helpers the plugin no longer has: each throws `config_helper_moved`. */
-export declare namespace ogygia {
-	/** @deprecated Removed: throws `config_helper_moved`. Drop it, or for markdown use `extensions()`
-	 *  from `@ogygia/content/vite`. */
-	export const extensions: () => never;
-	/** @deprecated Removed: throws `config_helper_moved`. Drop it, or for markdown use `preprocess()`
-	 *  from `@ogygia/content/vite`. */
-	export const preprocess: () => never;
-}
-Object.assign(ogygia, {
-	extensions: (): never => {
-		throw new OgygiaError('config_helper_moved', { name: 'extensions' });
-	},
-	preprocess: (): never => {
-		throw new OgygiaError('config_helper_moved', { name: 'preprocess' });
-	}
-});

@@ -201,18 +201,8 @@ async function load(p: Hooks, spec: string, leg: Leg): Promise<string | null> {
 	return out === null ? null : typeof out === 'string' ? out : out.code;
 }
 
-it('a svelte config that still calls ogygia.extensions() or ogygia.preprocess() stops with a coded error pointing at @ogygia/content/vite, not a bare TypeError', () => {
-	for (const name of ['extensions', 'preprocess'] as const) {
-		let thrown: unknown;
-		try {
-			ogygia[name]();
-		} catch (e) {
-			thrown = e;
-		}
-		expect(thrown).toMatchObject({ name: 'OgygiaError', code: 'config_helper_moved' });
-		expect((thrown as Error).message).toContain(`ogygia.${name}() is gone`);
-		expect((thrown as Error).message).toContain('@ogygia/content/vite');
-	}
+it('ogygia.extensions() and ogygia.preprocess() are gone from ogygia/vite: their 0.17 tombstone was deleted in 0.18', () => {
+	expect(Object.keys(ogygia)).toEqual([]);
 });
 
 describe('the config hook', () => {

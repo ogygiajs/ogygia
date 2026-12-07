@@ -3929,22 +3929,6 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
-			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > config_helper_moved > details",
-			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > config_helper_moved > text",
-			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/compiler/src/vite/index.ts > assign:1~2812f9 > extensions",
-			"reason": "a tombstone: throws config_helper_moved when an old svelte config calls it, never on a working app; packages/compiler/test/vite-hooks.test.ts proves it"
-		},
-		{
-			"id": "packages/compiler/src/vite/index.ts > assign:1~2812f9 > preprocess",
-			"reason": "a tombstone: throws config_helper_moved when an old svelte config calls it, never on a working app; packages/compiler/test/vite-hooks.test.ts proves it"
-		},
-		{
 			"id": "packages/rewrite/src/restore.ts > restore_adopt",
 			"reason": "off the restorer bench's path (its restores are of the page, which adopt their own records): applies the waiting roots after an answer's insertion or a router swap (restore_roots' adopt, which the bench runs), constant work besides; test/restore-happy-dom.test.ts runs it"
 		},

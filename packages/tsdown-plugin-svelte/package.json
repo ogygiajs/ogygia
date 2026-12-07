@@ -44,7 +44,7 @@
 		"prepublishOnly": "pnpm run build && vitest run"
 	},
 	"dependencies": {
-		"magic-string": "^1.1.0"
+		"magic-string": "catalog:"
 	},
 	"devDependencies": {
 		"@sveltejs/vite-plugin-svelte": "catalog:",

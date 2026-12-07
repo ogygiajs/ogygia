@@ -272,20 +272,6 @@ export const BUILD_ERRORS = {
 			(\`with { type: 'json' }\`) are not ogygia's and are left alone.
 		`
 	},
-	config_helper_moved: {
-		until: '0.18',
-		text: (a: { name: string }): string =>
-			`ogygia.${a.name}() is gone from ogygia/vite: drop it from svelte.config.js, or for markdown use ${a.name}() from @ogygia/content/vite.`,
-		details: (): string => prose`
-			\`ogygia.extensions()\` and \`ogygia.preprocess()\` from \`ogygia/vite\` did nothing once
-			content moved into its own package, and were removed. A svelte.config.js that still calls
-			one stops here instead of with a bare \`is not a function\`.
-
-			Drop the call. When the app uses markdown through \`@ogygia/content\`, import
-			\`extensions\` and \`preprocess\` from \`@ogygia/content/vite\`:
-			\`extensions: extensions()\` and \`preprocess: [vitePreprocess(), ...preprocess()]\`.
-		`
-	},
 	region_import_namespace: {
 		text: (a: { host: string; line: number; name: string; spec: string }): string => prose`
 			${a.host}:${a.line} — \`import * as ${a.name} from '${a.spec}'\` carries a region mark. A
@@ -383,9 +369,16 @@ export const BUILD_ERRORS = {
 		`
 	},
 	region_dotted_tag: {
-		text: (a: { host: string; tag: string; import: string }): string => prose`
+		text: (a: {
+			host: string;
+			tag: string;
+			import: string;
+			wake_key: string;
+			render_key: string;
+		}): string => prose`
 			${a.host}: dotted tag \`<${a.tag}>\` is not supported for region import '${a.import}'.
-			Import the leaf component with \`with { hydrate|defer }\` instead.
+			Import the leaf component on its own with \`with { ${a.wake_key}: '…' }\` (or
+			\`with { ${a.render_key}: '…' }\`) instead.
 		`,
 		details: (): string => prose`
 			A marked import becomes one region, so the build cannot reach a component hanging off it

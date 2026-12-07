@@ -19,7 +19,7 @@
  *     );
  *     export type App = typeof app.$infer;   // components: let { data }: App['/docs/[slug]']
  *
- * See internal/notes/router-v2.md for the full design + the Kit ↔ v2 dictionary.
+ * The Kit ↔ router dictionary: apps/docs/src/content/docs/11-router/00-overview.
  */
 export { routes, when, type Router, type RoutesOptions } from './router.ts';
 export {
