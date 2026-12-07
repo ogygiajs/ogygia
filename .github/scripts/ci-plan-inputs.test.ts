@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { dedent } from '../../packages/core/src/contract/dedent.ts';
 import {
 	browser_packages,
@@ -120,4 +122,21 @@ test('a new package with an e2e suite lands in the rest; one a slice names runs 
 	assert.equal(slice_takes('--filter=!a --filter=!b', 'c'), true);
 	assert.equal(slice_takes('--filter=!a --filter=!b', 'a'), false);
 	assert.equal(slice_takes('--filter=a', 'b'), false);
+});
+
+test('a version PR is planned like any PR: its new versions can expire a tombstone (0.19.0)', () => {
+	const run = spawnSync(process.execPath, [fileURLToPath(new URL('ci-plan.ts', import.meta.url))], {
+		encoding: 'utf8',
+		env: {
+			PATH: process.env.PATH,
+			EVENT: 'pull_request',
+			BASE_SHA: 'HEAD',
+			HEAD_REF: 'changeset-release/main'
+		}
+	});
+	assert.equal(run.status, 0, run.stderr);
+	assert.doesNotMatch(run.stdout, /version PR/);
+	assert.match(run.stdout, /check: 'true'/);
+	const bump = ['packages/ogygia/package.json', 'packages/ogygia/CHANGELOG.md', '.changeset/x.md'];
+	assert.equal(cheap_plan(bump), 'affected');
 });
