@@ -170,7 +170,7 @@ const PROFILES: Array<{
 		name: 'Deferred regions',
 		blurb: 'server-rendered holes',
 		marks: { complete: true, hydrate: ['load'], defer: ['load'], forms: false },
-		budget: 33_600
+		budget: 33_700
 	},
 	{
 		name: 'Frozen regions',

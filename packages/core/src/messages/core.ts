@@ -805,7 +805,11 @@ export const WARNINGS = {
 		details: (): string => prose`
 			When an island's hydrate fails, ogygia puts back the HTML the server sent, from a copy it
 			keeps when the region connects, and moves back every part the hydrate never owned (kept
-			widgets, lakes, nested regions, raw HTML ranges) and what the visitor typed. It keeps no
+			widgets, lakes, nested regions, raw HTML ranges) and what the visitor typed. An element with
+			an open shadow root, one the server declared or a script attached, keeps that same root and
+			what was typed in it; its attributes and light content are the server's again. A web
+			component the page defines builds its own root again, so what was typed in its old one is
+			named here. It keeps no
 			copy of a region over 512 KB, to bound memory, nor of one that was empty when it
 			connected. Each element is matched to the copy by its tag, id, name, type and value
 			attribute. An element a script added or moved, or a look-alike in a group a script added

@@ -209,6 +209,14 @@
 			"reason": "only after a hydrate failed: a field's value, checked or selected state copied to its server copy, constant work; proven in packages/core/test/browser/hydrate-said.test.ts (#2437)"
 		},
 		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > own_root",
+			"reason": "only after a hydrate failed, per element of the region: a shadowRoot read and, when it has one, one registry lookup, constant work; proven in packages/core/test/browser/hydrate-said.test.ts (#2591)"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > slots_by_hand",
+			"reason": "only after a hydrate failed, per element of the region: own_root and, when it has a root, one slotAssignment read, constant work; proven in packages/core/test/browser/hydrate-said.test.ts (#2591)"
+		},
+		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > attrs_back",
 			"reason": "only after a hydrate failed: the region's attributes set back to those it had as its hydrate began, one pass over each list, a handful of attributes; proven in packages/core/test/browser/hydrate-said.test.ts (#2592)"
 		},
