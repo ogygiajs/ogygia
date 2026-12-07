@@ -95,9 +95,7 @@
 	/* three blocks with 1px rules between them: the rule colour shows through the gaps */
 	.site-nav-inner {
 		display: grid;
-		/* each 1px gap sits on the page's own rule below it: the sidebar's right border and the
-		   rail's left rule, so the lines run straight through */
-		grid-template-columns: calc(var(--side-w) - 1px) minmax(0, 1fr) calc(var(--rail-w) - 1px);
+		grid-template-columns: calc(var(--side-w) - 1px) minmax(0, 1fr) auto;
 		gap: 1px;
 		height: calc(3.5rem - 1px);
 	}
@@ -127,8 +125,8 @@
 	.site-search {
 		justify-content: center;
 	}
-	.site-search > :global(*) {
-		width: min(100%, 420px);
+	.site-search :global(.og-search-trigger) {
+		width: min(100%, 26rem);
 	}
 	/* links on the left; the theme and GitHub buttons sit together at the right end */
 	.site-links {
@@ -214,28 +212,10 @@
 		color: var(--text);
 		box-shadow: inset 3px 0 0 var(--accent);
 	}
-	/* a narrower window: the right block keeps its links and the theme; GitHub steps out */
-	/* the right block is as wide as the page's rail, which differs by page: when it's narrow,
-	   GitHub steps out and the links pack closer, so nothing runs past the edge */
-	.site-tools {
-		container-type: inline-size;
-	}
-	@container (max-width: 420px) {
-		.site-links {
-			gap: 0.9rem;
-		}
-		.site-gh {
-			display: none;
-		}
-	}
 	/* a tablet: the name and search, then the links; the docs' bottom bar carries the rest */
 	@media (max-width: 900px) {
 		.site-nav-inner {
 			grid-template-columns: auto minmax(0, 1fr) auto;
-		}
-		/* the right block sizes to its content here, and a size container has no content size */
-		.site-tools {
-			container-type: normal;
 		}
 		.site-cell {
 			padding: 0 1rem;
