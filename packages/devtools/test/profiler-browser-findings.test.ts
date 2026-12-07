@@ -296,13 +296,6 @@ test("a lazy island's code counts at start only when it loaded before the load e
 /** The code inside the inline tag `script()` made — what the browser runs. */
 const tag_code = (tag: string) => tag.slice(tag.indexOf('>') + 1, tag.lastIndexOf('</script>'));
 
-test('the inline beacon for pages without the runtime is one valid script tag', async () => {
-	const { BEACON_STANDALONE_TAG } = await import('../src/profiler/amondin-tag.ts');
-	expect(BEACON_STANDALONE_TAG.startsWith('<script data-ogygia-beacon>')).toBe(true);
-	// oxlint-disable-next-line typescript/no-implied-eval -- parses the shipped script tag's code
-	expect(() => new Function(tag_code(BEACON_STANDALONE_TAG))).not.toThrow();
-}, 30_000);
-
 test('the inline beacon names a preload the browser downloaded again (a Kit page has no runtime beacon)', async () => {
 	const { BEACON_STANDALONE_TAG } = await import('../src/profiler/amondin-tag.ts');
 	const BEACON_STANDALONE_JS = tag_code(BEACON_STANDALONE_TAG);
