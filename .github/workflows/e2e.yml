@@ -151,6 +151,11 @@ jobs:
         if: github.event_name == 'pull_request'
         run: node internal/checks/new-comments.ts --base HEAD^1
 
+      # a @ts-expect-error or svelte-ignore the PR adds says why (internal/checks/new-waivers.ts)
+      - name: No new waiver without a reason
+        if: github.event_name == 'pull_request'
+        run: node internal/checks/new-waivers.ts --base HEAD^1
+
       # a line the PR adds in core's source never does by hand what a built macro does
       # (internal/checks/new-drift.ts)
       - name: No new hand-written macro work
