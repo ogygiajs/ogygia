@@ -8,15 +8,6 @@ changeset, written by the release: do not edit by hand.
 
 This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 0.19.0
-
-### Patch Changes
-
-- [#2610](https://github.com/ogygiajs/ogygia/pull/2610) [`a330ba4`](https://github.com/ogygiajs/ogygia/commit/a330ba419ae42868e0304a36c06cdc9aa5076f4b) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The shipped `skill/SKILL.md` no longer repeats two federation bullets (tracing, `page` does not cross).
-- Updated dependencies [[`9aa03e8`](https://github.com/ogygiajs/ogygia/commit/9aa03e8b07b8d5df36ab2d1ca7f96095fd34753a), [`a330ba4`](https://github.com/ogygiajs/ogygia/commit/a330ba419ae42868e0304a36c06cdc9aa5076f4b)]:
-  - @ogygia/compiler@0.19.0
-  - @ogygia/core@0.19.0
-
 ## 0.18.1
 
 ### Patch Changes
