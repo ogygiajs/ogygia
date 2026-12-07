@@ -50,8 +50,10 @@ const BASE_FILES: Record<string, string> = {
 		private: true,
 		exports: { './tsdown': './src/tsdown.ts', './vitest': './src/vitest.ts' }
 	}),
-	'packages/config/src/tsdown.ts':
-		"import { shared } from './shared.ts';\nexport const library = shared;\n",
+	'packages/config/src/tsdown.ts': dedent`
+		import { shared } from './shared.ts';
+		export const library = shared;
+	`,
 	'packages/config/src/shared.ts': 'export const shared = (x) => x;\n',
 	'packages/config/src/vitest.ts': 'export const tests = 1;\n',
 	'internal/macros/package.json': JSON.stringify({
@@ -59,8 +61,10 @@ const BASE_FILES: Record<string, string> = {
 		private: true,
 		exports: { './plugin': { default: './src/plugin.ts' } }
 	}),
-	'internal/macros/src/plugin.ts':
-		"import { names } from './names.ts';\nexport const package_macros = () => names;\n",
+	'internal/macros/src/plugin.ts': dedent`
+		import { names } from './names.ts';
+		export const package_macros = () => names;
+	`,
 	'internal/macros/src/names.ts': 'export const names = [];\n',
 	'internal/macros/src/unused.ts': 'export const unused = 1;\n',
 	'packages/core/e2e/app/package.json': JSON.stringify({
@@ -357,6 +361,11 @@ test("CI's check job says it leaves the changeset check to the plan job", () => 
 	assert.equal(out, 'changeset check skipped here: the plan job runs it\n');
 });
 
+const WAIVE_CORE = dedent`
+	refactor
+
+	No-changeset: @ogygia/core -- a comment only
+`;
 const READ_BY_BUILD = (file: string) => `${file} (its build reads it)`;
 
 test('a file outside the package that its build config imports ships for that package', () => {
@@ -391,7 +400,10 @@ test('a file no build imports ships nothing, even in a package a build imports f
 });
 
 test('a build import the check cannot follow fails, naming the import', () => {
-	const config = "import { x } from './missing.ts';\nexport default x;\n";
+	const config = dedent`
+		import { x } from './missing.ts';
+		export default x;
+	`;
 	assert.deepEqual(
 		plant({
 			'packages/core/tsdown.config.ts': config,
@@ -416,7 +428,7 @@ test("in this repository every published package's build imports resolve, shared
 		assert.ok(core.files.has(file), `core's build reads ${file}`);
 	for (const [name, { files, unresolved }] of inputs) {
 		assert.deepEqual(unresolved, [], `${name}'s build imports resolve`);
-		const config = [...files].find((f) => /\/tsdown\.config\.ts$/.test(f));
+		const config = [...files].find((f) => f.endsWith('/tsdown.config.ts'));
 		if (config && readFileSync(path.join(ROOT, config), 'utf8').includes("'@ogygia/config/tsdown'"))
 			assert.ok(files.has('packages/config/src/tsdown.ts'), `${name}'s build reads library()`);
 	}
@@ -449,7 +461,7 @@ test("a waiver covers only its own commit's changes, not a later commit to the s
 				edit: {
 					'packages/core/src/index.ts': 'export const a = 1; // a comment\n'
 				},
-				message: 'refactor\n\nNo-changeset: @ogygia/core -- a comment only'
+				message: WAIVE_CORE
 			},
 			{
 				edit: { 'packages/core/src/new.ts': 'export const added = 1;\n' },
@@ -473,7 +485,7 @@ test('a waiver does not cover an uncommitted change to the same package', () => 
 				edit: {
 					'packages/core/src/index.ts': 'export const a = 1; // a comment\n'
 				},
-				message: 'refactor\n\nNo-changeset: @ogygia/core -- a comment only'
+				message: WAIVE_CORE
 			}
 		],
 		{ 'packages/core/src/new.ts': 'export const added = 1;\n' },
@@ -484,7 +496,7 @@ test('a waiver does not cover an uncommitted change to the same package', () => 
 });
 
 test('waivers in every commit that changes the package cover it', () => {
-	const waive = 'refactor\n\nNo-changeset: @ogygia/core -- a comment only';
+	const waive = WAIVE_CORE;
 	assert.deepEqual(
 		planted(
 			[
