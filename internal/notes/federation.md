@@ -4,7 +4,7 @@
 
 A fragment's answer carries the receipts its render filed (`og.source`) and the ones it adopted
 from its own peers, prefixed by the peer they came through. The shell files its stored page under
-them (`s:<peer>:<id>:<fp>`, `p:<peer>:<path>`, one blanket `a:<peer>`), so a peer's invalidation
+them (`r:<peer>:<tag>` for each receipt, `p:<peer>:<path>`, one blanket `a:<peer>`), so a peer's invalidation
 names what the shell holds (`packages/federation/src/wire.ts`).
 
 ## 4. Cross-app thaw: notices

@@ -33,9 +33,9 @@ pnpm turbo run e2e --filter=@ogygia/devtools    # one package's e2e suite
 pnpm format && pnpm lint && pnpm lint:test      # the main local gates (CI runs format:check)
 ```
 
-Let CI run the full suites (`pnpm check`, `pnpm test:e2e`). The full list of CI's gates, the
-PR-only ones too (`new-comments.ts`, `new-waivers.ts`, `new-drift.ts`, `steps.ts`, `pnpm formal`,
-`failures.ts`), is the `check` job in `.github/workflows/e2e.yml`. Each package's e2e specs live in
+Let CI run the full suites (`pnpm check`, `pnpm test:e2e`). The full list of CI's gates (some, like
+`new-comments.ts`, `new-waivers.ts`, `new-drift.ts`, `steps.ts`, `pnpm formal`,
+`failures.ts`, compare against the base branch) is the `check` job in `.github/workflows/e2e.yml`. Each package's e2e specs live in
 `packages/<name>/e2e`; core's run against the palaestra (`apps/palaestra/e2e/README.md` lists them).
 
 Where a new core test goes: code that needs no page is a unit test in `packages/core/test/`
