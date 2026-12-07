@@ -53,7 +53,6 @@ under `base`, and on the list anywhere else.
 
 	let open = $state(false);
 	let view = $state<'menu' | 'search'>('menu');
-	/** where a two-level menu stands: the list of links, or the tree one of them leads to */
 	let level = $state<'links' | 'nav'>('nav');
 	let here = $state('');
 	const into = $derived(links.find((l) => l.nav));
@@ -109,14 +108,12 @@ under `base`, and on the list anywhere else.
 
 	const under_base = (path: string) =>
 		!!base && (path === base || path.startsWith(`${base.replace(/\/$/, '')}/`));
-	/** the link that names the part of the site this page is in: the same first path segment */
 	const current = (href: string) => {
 		const url = URL.parse(href, location.href);
 		if (!url || url.origin !== location.origin) return undefined;
 		const top = url.pathname.split('/')[1];
 		return top && top === here.split('/')[1] ? 'page' : undefined;
 	};
-	/** the height a panel would take with nothing in it cut short: a scroller counts all it holds */
 	function natural(panel: Element): number {
 		let h = 0;
 		for (const c of panel.children)
@@ -126,7 +123,6 @@ under `base`, and on the list anywhere else.
 		return h;
 	}
 	let track_el: HTMLElement | undefined;
-	/** the strip takes the height of the panel in view, as far as the sheet has room */
 	function fit() {
 		const track = track_el;
 		const panel = track?.children[level === 'nav' ? 1 : 0];
@@ -139,7 +135,6 @@ under `base`, and on the list anywhere else.
 		}
 		track.style.height = `${Math.min(natural(panel), room)}px`;
 	}
-	/** the strip is fitted whenever what is in it changes size, for as long as it is there */
 	function strip(node: HTMLElement) {
 		const s = owner.child();
 		track_el = node;
@@ -147,7 +142,8 @@ under `base`, and on the list anywhere else.
 		const watcher = s.watch(new ResizeObserver(() => fit()));
 		for (const panel of node.children)
 			for (const c of panel.children)
-				watcher.observe(c.classList.contains('og-sheet-scroll') ? (c.firstElementChild ?? c) : c);
+				for (const part of c.classList.contains('og-sheet-scroll') ? c.children : [c])
+					watcher.observe(part);
 		return () => {
 			track_el = undefined;
 			s.close();
@@ -157,7 +153,6 @@ under `base`, and on the list anywhere else.
 		level = to;
 		fit();
 	}
-	/** once a slide lands, the focus moves to the way across, as it was pressed to come here */
 	function landed(e: TransitionEvent) {
 		if (e.target !== e.currentTarget || e.propertyName !== 'transform') return;
 		const track = e.currentTarget as HTMLElement;

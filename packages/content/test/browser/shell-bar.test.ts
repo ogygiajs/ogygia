@@ -302,6 +302,41 @@ describe('a menu with a link that leads to the tree', () => {
 		}
 	});
 
+	it('fits the strip again when what is in view changes size', async () => {
+		const { sheet, done } = await open_menu('/nowhere');
+		try {
+			const track = await until(() => sheet.querySelector<HTMLElement>('.og-sheet-track'));
+			const list = sheet.querySelector<HTMLElement>('.og-sheet-menu')!;
+			sheet.querySelector<HTMLElement>('.og-sheet-into')!.style.minHeight = '300px';
+			await until(
+				() => list.scrollHeight >= 300 && parseFloat(track.style.height) === list.scrollHeight
+			);
+		} finally {
+			await done();
+		}
+	});
+
+	it('moves the focus to the way across once a slide lands', async () => {
+		const { sheet, done } = await open_menu('/nowhere');
+		try {
+			const track = await until(() => sheet.querySelector<HTMLElement>('.og-sheet-track'));
+			const into = sheet.querySelector<HTMLButtonElement>('.og-sheet-into')!;
+			into.focus();
+			into.click();
+			flushSync();
+			track.dispatchEvent(new TransitionEvent('transitionend', { propertyName: 'height' }));
+			expect(document.activeElement).toBe(into);
+			track.dispatchEvent(new TransitionEvent('transitionend', { propertyName: 'transform' }));
+			expect(document.activeElement).toBe(sheet.querySelector('.og-sheet-back'));
+			sheet.querySelector<HTMLButtonElement>('.og-sheet-back')!.click();
+			flushSync();
+			track.dispatchEvent(new TransitionEvent('transitionend', { propertyName: 'transform' }));
+			expect(document.activeElement).toBe(into);
+		} finally {
+			await done();
+		}
+	});
+
 	it('opens on the tree on a page under the docs, with the way back on top and the top snippet below the tree', async () => {
 		const { sheet, done } = await open_menu(location.pathname);
 		try {
