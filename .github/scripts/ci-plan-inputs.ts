@@ -16,6 +16,18 @@ export function browser_packages(root = process.cwd()): string[] {
 		.sort();
 }
 
+/** The flags of the root `check` script's `turbo run check`, read from the root package.json: the
+ *  plan asks turbo about the very tasks the check job runs, never a copy of their filters. */
+export function check_args(root = process.cwd()): string[] {
+	const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
+		scripts?: Record<string, string>;
+	};
+	const [turbo, run, task, ...args] = (pkg.scripts?.check ?? '').trim().split(/\s+/);
+	if (turbo !== 'turbo' || run !== 'run' || task !== 'check')
+		throw new Error(`the root check script is not \`turbo run check ...\`: ${pkg.scripts?.check}`);
+	return args;
+}
+
 /** The top-level entries format and lint read that turbo's check tasks do not hash: every entry of
  *  `git ls-tree HEAD` but the packages and apps (their check tasks' hashes cover them) and the
  *  changesets (neither format nor lint reads them). `internal/` stays: lint reads it (#1531). */
