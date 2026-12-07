@@ -1110,7 +1110,9 @@ class FileCompilation {
 						throw new OgygiaError('region_dotted_tag', {
 							host: this.#rel_host,
 							tag: name,
-							import: root
+							import: root,
+							wake_key: this.#import_keys.wake,
+							render_key: this.#import_keys.render
 						});
 					}
 				} else if (this.#marked_components.has(name)) {

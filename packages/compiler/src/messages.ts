@@ -369,9 +369,16 @@ export const BUILD_ERRORS = {
 		`
 	},
 	region_dotted_tag: {
-		text: (a: { host: string; tag: string; import: string }): string => prose`
+		text: (a: {
+			host: string;
+			tag: string;
+			import: string;
+			wake_key: string;
+			render_key: string;
+		}): string => prose`
 			${a.host}: dotted tag \`<${a.tag}>\` is not supported for region import '${a.import}'.
-			Import the leaf component with \`with { hydrate|defer }\` instead.
+			Import the leaf component on its own with \`with { ${a.wake_key}: '…' }\` (or
+			\`with { ${a.render_key}: '…' }\`) instead.
 		`,
 		details: (): string => prose`
 			A marked import becomes one region, so the build cannot reach a component hanging off it

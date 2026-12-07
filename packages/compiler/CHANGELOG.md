@@ -1,5 +1,14 @@
 # @ogygia/compiler
 
+## 0.18.1
+
+### Patch Changes
+
+- [#2584](https://github.com/ogygiajs/ogygia/pull/2584) [`316ba67`](https://github.com/ogygiajs/ogygia/commit/316ba6763657c1f1ba569033b6925fdf804ac41a) Thanks [@PuruVJ](https://github.com/PuruVJ)! - `ogygia.extensions()` and `ogygia.preprocess()` stubs in `ogygia/vite` are gone; they only threw `config_helper_moved` since 0.17.
+- Updated dependencies []:
+  - @ogygia/core@0.18.1
+  - @ogygia/machine@0.18.1
+
 ## 0.18.0
 
 ### Minor Changes
