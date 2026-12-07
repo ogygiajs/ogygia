@@ -1,5 +1,16 @@
 # @ogygia/compiler
 
+## 0.19.0
+
+### Patch Changes
+
+- [#2597](https://github.com/ogygiajs/ogygia/pull/2597) [`9aa03e8`](https://github.com/ogygiajs/ogygia/commit/9aa03e8b07b8d5df36ab2d1ca7f96095fd34753a) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The `region_dotted_tag` error now tells you to mark the leaf import with `with { wake: '…' }` (or `render`), the keys the compiler accepts, instead of the removed `hydrate|defer`.
+
+- [#2610](https://github.com/ogygiajs/ogygia/pull/2610) [`a330ba4`](https://github.com/ogygiajs/ogygia/commit/a330ba419ae42868e0304a36c06cdc9aa5076f4b) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The `wake: 'false'` build error no longer tells you to read `DESIGN.md`, a file apps do not have.
+- Updated dependencies []:
+  - @ogygia/core@0.19.0
+  - @ogygia/machine@0.19.0
+
 ## 0.18.1
 
 ### Patch Changes
