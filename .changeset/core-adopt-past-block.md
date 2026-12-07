@@ -2,4 +2,4 @@
 '@ogygia/core': patch
 ---
 
-The markup model now reads an `<a>` or `<nobr>` start tag past a block as the browser does: it takes the outer one out, and the block stays open.
+The markup model now reads a link or other formatting tag that the browser adopts past a block as the browser does: it takes that element out, and the block stays open, so later matches are no longer refused.
