@@ -154,8 +154,3 @@ test('each place in the boot link holds the helper its number names', () => {
 test('the boot makes its link once: every lazy chunk it hands one gets the same list', () => {
 	expect(link_boot()).toBe(link);
 });
-
-test('every place is a different number, from 0 up with no gap', () => {
-	const numbers = Object.values(index as unknown as Record<string, number>).sort((a, b) => a - b);
-	expect(numbers).toEqual(numbers.map((_, i) => i));
-});

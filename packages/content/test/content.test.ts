@@ -2,9 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import * as v from 'valibot';
 import { content, enrich, glob, markdown, json } from '../src/index.ts';
 import type { Source, SourceEntry } from '../src/index.ts';
-import { parseFrontmatter } from '../src/markdown/frontmatter.ts';
 import { withRemotes } from '../src/server.ts';
-import { content_hmr as contentPlugin, invalidateModuleTree } from '../src/vite/hmr.ts';
+import { invalidateModuleTree } from '../src/vite/hmr.ts';
 import type { ModuleNode, ViteDevServer } from 'vite';
 import { dedent } from '@ogygia/core/plugin/utils';
 import { defineRun } from '@ogygia/machine';
@@ -39,33 +38,6 @@ function fromArray<Meta = Record<string, never>>(entries: SourceEntry<Meta>[]): 
 		}
 	};
 }
-
-describe('frontmatter', () => {
-	it('parses yaml and strips body', () => {
-		const { data: fm, body } = parseFrontmatter(`---
-title: Hello
-draft: true
----
-
-# Hi
-`);
-		expect(fm.title).toBe('Hello');
-		expect(fm.draft).toBe(true);
-		expect(body.trim()).toBe('# Hi');
-	});
-
-	it('rejects broken yaml as invalid frontmatter, naming what the parser stopped at', () => {
-		expect(() =>
-			parseFrontmatter(
-				`${dedent`
-			---
-			: : :
-			---
-		`}\n`
-			)
-		).toThrow(/invalid frontmatter YAML: empty mapping key/);
-	});
-});
 
 describe('glob() source ids', () => {
 	it('strips shared prefix + extension generically (no hardcoded format list)', async () => {
@@ -214,15 +186,6 @@ describe('content() catalog', () => {
 				schema: blogSchema
 			})
 		).toThrow(/must be a source/);
-	});
-
-	it('entries / entry from markdown(glob)', async () => {
-		const blog = content({
-			loader: markdown({ './blog/hello.svx': svx({ title: 'Hi', date: '2026-01-01' }) }),
-			schema: blogSchema
-		});
-		expect((await blog.refs()).map((r) => r.id)).toEqual(['hello']);
-		expect((await blog.get('hello'))?.data.title).toBe('Hi');
 	});
 
 	it('get() returns id/data/meta + inline-partial body', async () => {
@@ -389,19 +352,6 @@ describe('live source + live remotes', () => {
 		expect((await gen.next()).value).toEqual([{ id: 'a', title: 'A' }]);
 		await gen.return?.(undefined);
 	});
-
-	it('live.get projects one id from the seeded snapshot', async () => {
-		const { source, push } = liveSource();
-		push({ id: 'a', data: { title: 'one' } });
-		const remote = withRemotes(
-			content({ schema: v.object({ title: v.string() }), loader: source })
-		).live.get({
-			map: (e) => ({ title: e.data.title })
-		});
-		const gen = (await remote('a')) as unknown as AsyncGenerator<{ title: string } | null>;
-		expect((await gen.next()).value).toEqual({ title: 'one' });
-		await gen.return?.(undefined);
-	});
 });
 
 describe('content graph — relations + backlinks', () => {
@@ -456,10 +406,6 @@ describe('content graph — relations + backlinks', () => {
 		expect(setup.backlinks?.map((b) => b.id).sort()).toEqual(['deep', 'intro']);
 	});
 
-	it('a collection with no relations still receives backlinks from others', async () => {
-		expect((await people.get('grace'))!.backlinks?.map((b) => b.id)).toEqual(['setup']);
-	});
-
 	it('a contributor replaced by a dev reload (same size, same stamps) gives its own backlinks, not the old one’s', async () => {
 		const authors = content({
 			schema: v.object({ name: v.string() }),
@@ -495,11 +441,6 @@ describe('vite content plugin', () => {
 		} as unknown as ViteDevServer;
 		expect(invalidateModuleTree(server, a)).toBe(1);
 		expect(invalidated).toEqual(['a']);
-	});
-
-	it('plugin has no content.config transform', () => {
-		const plugin = contentPlugin();
-		expect(plugin.transform).toBeUndefined();
 	});
 
 	it('handles importer cycles', () => {

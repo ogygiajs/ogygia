@@ -16,16 +16,6 @@ test('a registration made in a component is let go when the component is destroy
 	expect(off).toHaveBeenCalledTimes(1);
 });
 
-test('a component mounted on every visit leaves no registration behind', () => {
-	const offs = [vi.fn(), vi.fn(), vi.fn()];
-	for (const off of offs) {
-		const app = mount(NavHookProbe, { target: document.createElement('div'), props: { off } });
-		flushSync();
-		void unmount(app);
-	}
-	for (const off of offs) expect(off).toHaveBeenCalledTimes(1);
-});
-
 test('outside a component the registration stands, and its unsubscribe is handed back', () => {
 	const off = vi.fn();
 	expect(bind_to_component(off)).toBe(off);

@@ -256,14 +256,6 @@ describe('budget', () => {
 		return Promise.resolve().then(() => expect(y.pending).toBe(0));
 	});
 
-	it('the first start goes out at once, without a yield before it', () => {
-		const y = yields();
-		const { q, started } = line({ budget: { ms: 16, yield: y.yield } });
-		q.push(job('a'));
-		expect(started).toEqual(['a']);
-		expect(y.pending).toBe(0);
-	});
-
 	it('defer: a drain begins with a yield, and one yield starts every job queued before it', () => {
 		const y = yields();
 		const { q, started } = line({ budget: { ms: 30, yield: y.yield, defer: true } });

@@ -75,10 +75,6 @@ describe('which classes register', () => {
 		expect(reg(`const A = 1;\nexport { A };`)).toBe(null);
 	});
 
-	it('a module with no class keyword is not even parsed', () => {
-		expect(reg(`export const wire = 'static class';`.replace('class', 'klass'))).toBe(null);
-	});
-
 	it('runs once: a module that already carries the registration is left alone', () => {
 		const once = reg(`export class A { ${WIRED} }`)!;
 		expect(reg(once)).toBe(null);

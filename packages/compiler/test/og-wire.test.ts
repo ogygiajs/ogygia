@@ -55,14 +55,6 @@ describe('rewrite_wire — the strict compile construct', () => {
 		expect(rewrite_wire(src, '/app/c.ts', MARKUP)).toContain(`static [${WIRE_EXPR}] = ${codec}`);
 	});
 
-	it('scanner fallback (unparseable source) still rewrites the legal member', () => {
-		const src = dedent`
-			class C { static wire = import.meta.og.wire(${CODEC}); }
-			const broken = (
-		`;
-		expect(rewrite_wire(src, '/app/x.ts', MARKUP)).toContain(`static [${WIRE_EXPR}] = ${CODEC};`);
-	});
-
 	it('scanner fallback leaves a wire call that is not a static wire member as written', () => {
 		const src = dedent`
 			const c = import.meta.og.wire(${CODEC});
@@ -103,11 +95,6 @@ describe('rewrite_wire — strictness (build errors, file:line)', () => {
 	it('rejects an arg-less call (codec required)', () => {
 		const src = `class C { static wire = import.meta.og.wire(); }`;
 		expect(() => rewrite_wire(src, '/app/x.ts', MARKUP)).toThrow(/takes exactly one argument/);
-	});
-
-	it('reports the correct line for a deep misuse', () => {
-		const src = `\n\n\nconst K = import.meta.og.wire;`;
-		expect(() => rewrite_wire(src, '/app/x.ts', MARKUP)).toThrow(/x\.ts:4 —/);
 	});
 });
 

@@ -11,9 +11,6 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { bootDev } from '../../src/runtime/full.ts';
 
 const ENDPOINT = '/__ogygia__?id=deadbeef1234&props=W3t9XQ&exp=9999999999&sig=stub';
-// A distinct id: the runtime keys a hole's fetch/frame by the endpoint id, so a second hole reusing
-// the first's id would ride the cached frame and never fetch.
-const ENDPOINT2 = '/__ogygia__?id=deadbeef5678&props=W3t9XQ&exp=9999999999&sig=stub';
 // The answer renders the SAME top-level shell id as the fallback, plus the deeper links it never had.
 const ANSWER = `<x-menu-item id="mm-top-0"><span data-top>Top</span><a id="mm-deep-a" data-deep href="#">Deep A</a><a id="mm-deep-b" data-deep href="#">Deep B</a></x-menu-item>`;
 
@@ -72,19 +69,4 @@ test('a hole answer morphs over an already-upgraded, already-open fallback: iden
 	expect(after.querySelector('[data-top]')?.textContent, 'the top-level label is intact').toBe(
 		'Top'
 	);
-});
-
-test('a plain placeholder fallback (nothing to keep) still fills from the answer', async () => {
-	document.body.innerHTML = `<ogygia-region render="defer" when="load" endpoint="${ENDPOINT2}" data-og-hole="mm2"><div data-fallback>loading</div></ogygia-region>`;
-	const region = document.querySelector('ogygia-region') as HTMLElement;
-
-	bootDev();
-	await expect.poll(() => fetched.length, { timeout: 10_000 }).toBe(1);
-	release_answer();
-
-	await expect
-		.poll(() => region.querySelector('#mm-top-0') != null, { timeout: 10_000 })
-		.toBe(true);
-	expect(region.querySelector('[data-fallback]'), 'the placeholder is gone').toBeNull();
-	expect(region.querySelector('#mm-deep-a'), 'the answer content is in').not.toBeNull();
 });

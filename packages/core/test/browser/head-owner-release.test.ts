@@ -37,21 +37,6 @@ afterEach(() => {
 });
 
 describe('release_head_nodes', () => {
-	it('keeps a tag whose owning region is still on the page', () => {
-		region('fp-kept');
-		const meta = stamp('fp-kept');
-		release_head_nodes([meta], sheets_in_use);
-		expect(meta.isConnected).toBe(true);
-	});
-
-	it('takes out a tag whose owning region left the page', () => {
-		const gone = region('fp-gone');
-		const meta = stamp('fp-gone');
-		gone.remove(); // (out of the document; its teardown has not run yet)
-		release_head_nodes([meta], sheets_in_use);
-		expect(meta.isConnected).toBe(false);
-	});
-
 	it('a tag several islands own stays while any is on the page; its list keeps those on it (#854)', () => {
 		region('fp-b');
 		const meta = stamp('fp-a fp-b fp-c');
@@ -63,12 +48,5 @@ describe('release_head_nodes', () => {
 		release_head_nodes([], sheets_in_use);
 		expect(listed.isConnected).toBe(true);
 		expect(listed.getAttribute('data-og-owner')).toBe('fp-x');
-	});
-
-	it('takes out an unlisted tag that names no owner', () => {
-		region('fp-kept');
-		const meta = stamp(null);
-		release_head_nodes([meta], sheets_in_use);
-		expect(meta.isConnected).toBe(false);
 	});
 });

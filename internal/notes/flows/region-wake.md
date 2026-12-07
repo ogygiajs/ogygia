@@ -50,8 +50,10 @@ stateDiagram-v2
 
 ### 4.1 A scheduled island wakes
 
-Test: `packages/core/test/browser/interaction-delegated.test.ts` › `a SCHEDULED island is armed the
-same way: a click before it is live is canceled and queued`.
+Test: `packages/core/test/browser/interaction-delegated.test.ts` › `an event inside an armed region
+wakes THAT region only, once; the pointer warms once`, and
+`packages/core/test/browser/interaction-rearm.test.ts` › `a capture armed again while the first
+one’s wake loads catches the next click, and the first leaves it alone`.
 
 1. The region connects: `cold → armed`; its schedule and the capture are set.
 2. The schedule fires: `armed → waking`. Leaving `armed` drops the schedule's listeners; the capture

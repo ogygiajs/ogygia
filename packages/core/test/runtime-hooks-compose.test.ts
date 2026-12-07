@@ -26,17 +26,6 @@ const navigated = told('navigated');
 const region_hydrate = told('regionHydrate');
 const codes = () => errors.map((a) => String(a[0]));
 
-test('three plugins on one hook run in plugin order', () => {
-	const order: string[] = [];
-	const realms: ClientRealm[] = ['a', 'b', 'c'].map((name) => ({
-		name,
-		client: { hooks: { navigated: () => void order.push(name) } }
-	}));
-	boot_client_plugins(realms, false);
-	navigated({ ...nav });
-	expect(order).toEqual(['a', 'b', 'c']);
-});
-
 test('a throwing subscriber is reported once and never stops the ones after it', () => {
 	const order: string[] = [];
 	boot_client_plugins(

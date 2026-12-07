@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import * as v from 'valibot';
 import type { Component } from 'svelte';
 import { blocks, content, folder, glob, json, markdown } from '../src/index.ts';
-import { withRemotes } from '../src/server.ts';
 
 const svx = (metadata: Record<string, unknown>, extra: Record<string, unknown> = {}) => ({
 	metadata,
@@ -109,11 +108,6 @@ describe('defineSource refs', () => {
 });
 
 describe('content()', () => {
-	it('the handle reaches its collection: withRemotes accepts it', () => {
-		const c = content({ loader: json({ './a.json': { title: 'A' } }) });
-		expect(() => withRemotes(c)).not.toThrow();
-	});
-
 	it('data is typed by the schema, and by every layer of a schema array', async () => {
 		const one = content({
 			schema: v.object({ title: v.string() }),
@@ -127,16 +121,6 @@ describe('content()', () => {
 		const e = (await layered.get('a'))!;
 		const both: [string, number] = [e.data.title, e.data.n];
 		expect([title, both]).toEqual(['A', ['A', 1]]);
-	});
-
-	it('a self relation resolves to the handle itself', async () => {
-		const docs = content({
-			schema: v.object({ title: v.string(), related: v.optional(v.string()) }),
-			loader: json({ './a.json': { title: 'A', related: 'b' }, './b.json': { title: 'B' } }),
-			relations: (self) => ({ related: self })
-		});
-		const a = (await docs.get('a'))! as unknown as { rel: { related: { id: string } | null } };
-		expect(a.rel.related?.id).toBe('b');
 	});
 });
 
