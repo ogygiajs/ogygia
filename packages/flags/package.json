@@ -87,7 +87,7 @@
 	"dependencies": {
 		"@ogygia/machine": "workspace:^",
 		"esm-env": "catalog:",
-		"estree-walker": "^3.0.3"
+		"estree-walker": "catalog:"
 	},
 	"devDependencies": {
 		"@ogygia/compiler": "workspace:*",

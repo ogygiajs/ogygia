@@ -1,4 +1,4 @@
-// The EDGE EMULATOR — lane 3's heart (internal/notes/freeze.md, §Test harness).
+// The EDGE EMULATOR — lane 3's heart.
 //
 // A tiny caching proxy worn with a per-CDN personality. It behaves like the CDN (obeys
 // `cache-control`, keys by URL cookie-less, remembers `edge-cache-tag`s) AND exposes that CDN's

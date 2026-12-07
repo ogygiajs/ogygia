@@ -4,7 +4,7 @@
  * side by side after every action: the document at rest, the lifecycle and ogygia events each
  * document heard, the machine steps it took, the requests it made, and what it said. A difference
  * is a gap in the fake browser (fixed in the simulator, test first) or a bug the fake browser hid
- * (filed). internal/notes/dst.md "The differential".
+ * (filed).
  *
  *   node --experimental-vm-modules src/differ.ts [--app <dir>] [--from 1] [--runs 10] [--steps 8]
  *     [--browsers chromium,firefox,webkit] [--out <dir>] [--jobs 4]

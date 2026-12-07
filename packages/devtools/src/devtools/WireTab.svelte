@@ -3,7 +3,7 @@
 
 <script lang="ts">
 	/**
-	 * The Wire tab (wire inspector, internal/notes/devtools.md, Rung 5 · 2): everything the SERVER
+	 * The Wire tab (wire inspector): everything the SERVER
 	 * shipped to this page across the island boundary — each island's devalue PROPS payload, the
 	 * document seeds ($app/state page + remote query cache), and the signed capabilities minted for
 	 * deferred holes. The data-crossing counterpart to the Bytes tab (which is code). Reads the

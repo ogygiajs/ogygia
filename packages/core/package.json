@@ -253,7 +253,7 @@
 		"happy-dom": "catalog:sim",
 		"ogygia-internal-macros": "workspace:*",
 		"rolldown": "catalog:",
-		"sass-embedded": "^1.104.1",
+		"sass-embedded": "catalog:",
 		"svelte": "catalog:",
 		"svelte-check": "catalog:",
 		"svelte2tsx": "catalog:",
