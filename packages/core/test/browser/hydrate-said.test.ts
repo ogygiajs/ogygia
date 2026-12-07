@@ -1362,3 +1362,69 @@ test('an island whose hydrate failed with the focus inside a web component’s o
 	expect(said.filter((s) => s.includes('island_not_put_back')).join('')).toContain('x-probe2');
 	region.remove();
 });
+
+test('an island whose hydrate failed keeps what the visitor typed in a field beside a kept shadow host that looks like the host’s own light field', () => {
+	const html = '<x-beside-host><input></x-beside-host><input>';
+	const region = shadow_region(html);
+	const sleep = rootLife();
+	watch_region(sleep, region);
+	region.querySelector('x-beside-host')!.attachShadow({ mode: 'open' }).innerHTML = '<slot></slot>';
+	(region.lastElementChild as HTMLInputElement).value = 'outer';
+	fail_hydrate(region, html);
+	sleep.close();
+	expect((region.lastElementChild as HTMLInputElement).value).toBe('outer');
+	expect(said.filter((s) => s.includes('island_not_put_back'))).toEqual([]);
+	region.remove();
+});
+
+test('an island whose component changed a kept shadow host’s attributes and light content and then threw gets the server’s back on that host', () => {
+	const html = '<x-host-changed class="server"><b>server</b></x-host-changed>';
+	const region = shadow_region(html);
+	const host = region.querySelector('x-host-changed')!;
+	const root = host.attachShadow({ mode: 'open' });
+	root.innerHTML = '<slot></slot>';
+	const changes = (() => {
+		host.className = 'client';
+		host.querySelector('b')!.textContent = 'client';
+		throw new Error('the component throws');
+	}) as unknown as Component<Record<string, unknown>>;
+	expect(() =>
+		hydrate_island(region, '/host-changed-then-throws', { default: changes }, html, true)
+	).toThrow('the component throws');
+	expect(region.innerHTML).toBe(html);
+	expect(region.querySelector('x-host-changed')!.shadowRoot, 'the same root').toBe(root);
+	region.remove();
+});
+
+test('an island whose hydrate failed keeps a shadow root the server declared, with what the visitor typed in it', () => {
+	const html = '<x-declared><template shadowrootmode="open"><input></template></x-declared>';
+	const region = document.createElement('ogygia-region');
+	region.setHTMLUnsafe(html);
+	document.body.append(region);
+	const root = region.querySelector('x-declared')!.shadowRoot!;
+	root.querySelector('input')!.value = 'typed';
+	fail_hydrate(region, html);
+	const now = region.querySelector('x-declared')!.shadowRoot;
+	expect(now, 'the same root').toBe(root);
+	expect(now?.querySelector('input')?.value).toBe('typed');
+	expect(said.filter((s) => s.includes('island_not_put_back'))).toEqual([]);
+	region.remove();
+});
+
+test('an island whose hydrate failed keeps nested shadow hosts and one inside a contenteditable, each with its own root', () => {
+	const html =
+		'<x-outer-host><x-inner-host><input></x-inner-host></x-outer-host><div contenteditable="true"><x-edited-host></x-edited-host></div>';
+	const region = shadow_region(html);
+	const roots = ['x-outer-host', 'x-inner-host', 'x-edited-host'].map((tag) => {
+		const root = region.querySelector(tag)!.attachShadow({ mode: 'open' });
+		root.innerHTML = '<slot></slot>';
+		return root;
+	});
+	fail_hydrate(region, html);
+	expect(
+		['x-outer-host', 'x-inner-host', 'x-edited-host'].map(
+			(tag) => region.querySelector(tag)!.shadowRoot
+		)
+	).toEqual(roots);
+	region.remove();
+});
