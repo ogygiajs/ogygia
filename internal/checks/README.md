@@ -13,10 +13,11 @@ request and every push to `main`.
 
 `*.test.ts` files here run with `pnpm lint:test`, which CI runs.
 
-| script              | checks                                                                                    |
-| ------------------- | ----------------------------------------------------------------------------------------- |
-| `attack-surface.ts` | `internal/notes/ATTACK-SURFACE.md` is the map the code makes now: run it after a change   |
-| `doc-imports.ts`    | every `import { … } from '<our package>/…'` in a doc sample names what that entry exports |
+| script              | checks                                                                                     |
+| ------------------- | ------------------------------------------------------------------------------------------ |
+| `attack-surface.ts` | `internal/notes/ATTACK-SURFACE.md` is the map the code makes now: run it after a change    |
+| `doc-imports.ts`    | every `import { … } from '<our package>/…'` in a doc sample names what that entry exports  |
+| `doc-refs.ts`       | every path, `Test:` line and note the agent docs name exists; the skill says nothing twice |
 
 ## Answer keys
 
