@@ -68,6 +68,7 @@ import {
 	file_of_function,
 	module_graph,
 	reach,
+	reaches_any,
 	tracked_files,
 	workspace_units
 } from './scope.ts';
