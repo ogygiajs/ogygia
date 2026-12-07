@@ -1,5 +1,5 @@
 /**
- * Built-in sinks + the trace format (internal/notes/devtools.md). Each sink is a plain
+ * Built-in sinks + the trace format. Each sink is a plain
  * listener over {@link ./bus.js the bus}; none touches framework internals. Load only what you use —
  * the REPL wants `postMessage`, our e2e wants the `window` hook, a bug report wants a trace.
  */

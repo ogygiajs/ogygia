@@ -1,5 +1,5 @@
 /**
- * The content half of the v3 config surface (internal/notes/config.md): `content({ markdown, presets })`
+ * The content half of the v3 config surface: `content({ markdown, presets })`
  * validates presets at config time and publishes them to the bridge, and the loader macro's `preset`
  * door (literal-only, name-checked, stripped from runtime options, minted as a `?og_preset=`
  * module-variant query).

@@ -1,7 +1,7 @@
 // FRAGMENT FEDERATION v2 — end to end, three real dev servers (shell + cms + dash) from
 // examples/mfe with throwaway Ed25519 keys. Covers: `mount()` a whole remote app, a remote widget
 // as a REGION (static baked + deferred hole), the signed endpoint gate, the unsigned __catalog
-// manifest, and cross-app THAW notices over HTTP. Design: internal/notes/federation.md.
+// manifest, and cross-app THAW notices over HTTP.
 import { createPrivateKey, createHash, randomBytes, sign as ed_sign } from 'node:crypto';
 import { test, expect, BUILT } from './mfe.ts';
 

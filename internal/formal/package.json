@@ -1,7 +1,7 @@
 {
 	"name": "ogygia-internal-formal",
 	"private": true,
-	"description": "TLA+ models of ogygia: what each primitive promises, the designs that keep it, and one module per machine() definition, generated. Checked by everystate (TLC's language, no Java). Private tooling, never published (internal/notes/FORMAL.md).",
+	"description": "TLA+ models of ogygia: what each primitive promises, the designs that keep it, and one module per machine() definition, generated. Checked by everystate (TLC's language, no Java). Private tooling, never published.",
 	"type": "module",
 	"scripts": {
 		"formal": "node src/run.ts",

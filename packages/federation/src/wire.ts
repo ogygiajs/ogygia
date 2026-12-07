@@ -1,7 +1,7 @@
 /**
  * federation — the wire: Ed25519 caller signing + verification (audience-bound, nonce'd,
  * replay-guarded), signature-bound visitor claims, W3C trace continuity, the fragment document
- * shapes, and the asset absolutizer. Design: internal/notes/federation.md.
+ * shapes, and the asset absolutizer.
  */
 import {
 	createPrivateKey,
@@ -381,7 +381,7 @@ export interface FragmentDocument {
 	runtime?: string;
 	/** The answering app's OWN canonical pathname for this page (`base + path`) — the shell files
 	 *  its stored page under `p:<peer>:<path>`, so `postrender.invalidate('<path>')` on the peer thaws
-	 *  it (see internal/notes/federation.md §3–4). */
+	 *  it. */
 	path?: string;
 	/** PROVENANCE: the receipt tags this render consumed — its own `s:<id>:<fp>` (og.source) plus
 	 *  any `r:…`/`p:…`/`a:…` it adopted from ITS peers (a chain). The consumer prefixes each with

@@ -1,6 +1,6 @@
 /**
- * Devtools event schema v1 — the UI-agnostic wire vocabulary the devtools ride on
- * (internal/notes/devtools.md). Every event is JSON-serializable and keyed on the
+ * Devtools event schema v1 — the UI-agnostic wire vocabulary the devtools ride on.
+ * Every event is JSON-serializable and keyed on the
  * identities the framework already mints — region fingerprints (`data-og-fp`), island entry ids,
  * hub Ref ids — so a region's compile, server render, wire payload, client wake, and nav-reconcile
  * decision CORRELATE by id with zero new identity machinery. That is what turns a log into a story.
@@ -242,7 +242,7 @@ export type RuntimeEventInput =
 			domain: 'runtime';
 			/** Svelte's silent mismatch RECOVERY discarded this region's entire server DOM and
 			 *  re-rendered it client-side — something mutated the region between SSR and wake
-			 *  (post-SSR transform, A/B tool, DSD injector). See internal/notes/foreign-dom.md. */
+			 *  (post-SSR transform, A/B tool, DSD injector). */
 			name: 'region.hydrate.recovered';
 			entry?: string;
 			fp?: string;

@@ -3,8 +3,7 @@
  * plugins turns it on; one `federate()` per app declares its identity + peers; the handle serves
  * `/og/fragment/*` and `/og/thaw`. Remote
  * fragments are region values (`peer.page()` / `peer.widget()`), and a publish or deploy on one
- * team thaws the stored pages of every team that baked its fragments. Design:
- * internal/notes/federation.md.
+ * team thaws the stored pages of every team that baked its fragments.
  */
 export { federate } from './federate.ts';
 export { mount, type MountOptions, type KitMountOptions } from './mount.ts';

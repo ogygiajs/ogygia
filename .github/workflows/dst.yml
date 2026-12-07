@@ -1,6 +1,6 @@
 name: dst
 
-# ALWAYS-ON DETERMINISTIC SIMULATION (internal/notes/dst.md): one seed drives a whole app (servers,
+# ALWAYS-ON DETERMINISTIC SIMULATION: one seed drives a whole app (servers,
 # tabs, network, time), and a failing seed replays exactly. The `simulate` job runs seeds back to
 # back for almost six hours, then files what is new: an issue (labels `bug`, `dst`) and a
 # `sim/found-<sig>` branch with a seeded test, deduplicated by signature (internal/sim/src/ci.ts).

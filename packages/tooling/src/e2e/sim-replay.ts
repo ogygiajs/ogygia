@@ -1,16 +1,20 @@
-// THE SIMULATOR'S REAL-BROWSER TIER: a run the simulator found interesting (a search's plan, a
-// shrunk failure: internal/notes/dst.md), played again in a real browser on the app's build.
-// Time is the page's fake clock (`context.clock`), moved on as the simulated run's was; what the
-// network did to the run's own requests (a dropped download, a body cut midway) is done again to
-// the same request (`context.route`, by method, path and its count on that tab); the visitor's
-// actions are the plan's. At rest: no page error, no coded error ogygia said, no machine left in
-// a state of work under way, and ogygia's rules (the `page` fixture). What the simulator found is
-// attached, to compare.
-//
-// An app's spec is one call, `sim_replay(<the app's directory>)`, and its plans come from
-// SIM_PLANS (a comma list of plan files). A plan of another app is skipped, and so is a generated
-// app's plan when the app on disk was written from another seed (`gen` in the plan, `seed` in the
-// app's `src/lib/gen/plan.json`) or drew a peer (a peer is a second server, not played yet).
+/**
+ * THE SIMULATOR'S REAL-BROWSER TIER: a run the simulator found interesting (a search's plan, a
+ * shrunk failure), played again in a real browser on the app's build.
+ * Time is the page's fake clock (`context.clock`), moved on as the simulated run's was; what the
+ * network did to the run's own requests (a dropped download, a body cut midway) is done again to
+ * the same request (`context.route`, by method, path and its count on that tab); the visitor's
+ * actions are the plan's. At rest: no page error, no coded error ogygia said, no machine left in
+ * a state of work under way, and ogygia's rules (the `page` fixture). What the simulator found is
+ * attached, to compare.
+ *
+ * An app's spec is one call, `sim_replay(<the app's directory>)`, and its plans come from
+ * SIM_PLANS (a comma list of plan files). A plan of another app is skipped, and so is a generated
+ * app's plan when the app on disk was written from another seed (`gen` in the plan, `seed` in the
+ * app's `src/lib/gen/plan.json`) or drew a peer (a peer is a second server, not played yet).
+ *
+ * @packageDocumentation
+ */
 import type { BrowserContext, Page, Route, TestInfo } from '@playwright/test';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';

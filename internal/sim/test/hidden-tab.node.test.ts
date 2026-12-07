@@ -156,7 +156,7 @@ describe.skipIf(!built)('a tab behind another', () => {
 	 * A tab that painted, then went behind before its top holes answered: the nested `visible`
 	 * island they bring waits for a frame. Its hole requests are held until it is behind, so it is
 	 * the same case on every build (a request's delays are drawn by its address, which holds the
-	 * build's region ids: dst.md). With `deaf`, a runtime that watches the hole's targets and never
+	 * build's region ids). With `deaf`, a runtime that watches the hole's targets and never
 	 * hears them come on screen: each is watched by an observer of its own whose reports go nowhere.
 	 */
 	const behind_owing = async (world: World, deaf = false, who = 'v') => {

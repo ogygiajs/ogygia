@@ -6,7 +6,7 @@
  * build each get their own module graph: their caches and stores are their own, as on two machines.
  *
  * Each instance has its own `Symbol.for` registry (`own_symbols`), so what ogygia keeps on
- * `globalThis` under one is its own. Limits (internal/notes/dst.md): string-keyed globals are still
+ * `globalThis` under one is its own. Limits: string-keyed globals are still
  * shared; and every instance's timers run on the one host platform, each in the context it was set
  * in (the instance's skew and symbols read from it).
  */

@@ -1,5 +1,5 @@
 /**
- * The plugin API (its performance rules: internal/notes/packages.md): config-time checks, realms named by the plugin, the
+ * The plugin API: config-time checks, realms named by the plugin, the
  * generated `ogygia:server/server-plugins`, shared hooks, facts, route config, and the test starter.
  */
 import { describe, it, expect, afterEach, vi } from 'vitest';

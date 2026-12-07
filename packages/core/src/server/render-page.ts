@@ -1,6 +1,5 @@
 /**
- * THE PAGE OF A RENDER — one model for every server render ogygia starts
- * (internal/notes/region-page-context.md).
+ * THE PAGE OF A RENDER — one model for every server render ogygia starts.
  *
  * A region always belongs to a page. Which page, and where its facts come from, depends on the
  * request the render runs in — three venues, one answer shape (Kit's `page`):

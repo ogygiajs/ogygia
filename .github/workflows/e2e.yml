@@ -187,7 +187,7 @@ jobs:
         run: node internal/sim/src/steps.ts
 
       # the TLA+ models at their small sizes: every design holds (no stuck state, every liveness
-      # property under its stated fairness) and every planted bug is caught (internal/notes/FORMAL.md);
+      # property under its stated fairness) and every planted bug is caught;
       # a few seconds, no Java. The counterexamples it writes must be the ones committed.
       - name: Formal models
         run: |

@@ -1,6 +1,6 @@
 /**
- * `ogygia/plugin/client` — the BROWSER realm of a plugin (its performance rules:
- * internal/notes/packages.md). A plugin package exports `./client`; its default export is `defineClient({ … })`. The
+ * `ogygia/plugin/client` — the BROWSER realm of a plugin.
+ * A plugin package exports `./client`; its default export is `defineClient({ … })`. The
  * build finds it by the plugin's name and imports it statically into the runtime's boot entry, so it
  * ships to every page the runtime boots on. Keep it small: it is in the boot's static graph — load
  * anything heavy with a dynamic import of its own, on demand.

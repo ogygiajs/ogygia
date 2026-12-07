@@ -66,5 +66,3 @@ not serve: that widget's place shows its boundary card, and the rest of the page
   so there is no open proxy and no allowlist to maintain.
 - W3C `traceparent` continues through every hop; Server-Timing names each team's cost in DevTools.
 - Fragment props are plain data; wired classes crossing a BUILD boundary throw loudly.
-
-Full design: `internal/notes/federation.md`.

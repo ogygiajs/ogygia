@@ -2,7 +2,7 @@
  * THE BOUNDARY CORPUS — 21 cases from a real production migration target, as executable specs.
  *
  * Each case (C1–C21) models one anonymized pattern found in a large SvelteKit codebase (178
- * setContext sites, 771 store singletons); the traps they keep are in internal/notes/boundary-corpus.md.
+ * setContext sites, 771 store singletons).
  * Built mechanisms are asserted; designed-but-unbuilt ones are `it.todo` — so this file is
  * the live progress checklist of the transportable seam.
  */
