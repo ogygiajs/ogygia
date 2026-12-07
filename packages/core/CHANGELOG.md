@@ -1,5 +1,12 @@
 # @ogygia/core
 
+## 0.19.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @ogygia/machine@0.19.1
+
 ## 0.19.0
 
 ### Patch Changes

@@ -1,5 +1,15 @@
 # @ogygia/federation
 
+## 0.19.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @ogygia/compiler@0.19.1
+  - @ogygia/core@0.19.1
+  - @ogygia/machine@0.19.1
+  - @ogygia/router@0.19.1
+
 ## 0.19.0
 
 ### Patch Changes
