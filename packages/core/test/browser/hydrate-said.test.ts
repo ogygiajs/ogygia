@@ -1174,10 +1174,11 @@ test('an island whose hydrate failed with no server copy kept (a region over 512
 });
 
 test('an island whose component set its fields as properties and then threw gets the server’s fields back, with what the visitor typed', () => {
-	const html =
-		'<input id="said" value="server"><input id="kept" value="server"><input id="ticked" type="checkbox">' +
-		'<select id="chosen"><option value="server">s</option><option value="client">c</option></select>' +
-		'<select id="grouped"><optgroup label="g"><option value="server">s</option><option value="client">c</option></optgroup></select>';
+	const html = [
+		'<input id="said" value="server"><input id="kept" value="server"><input id="ticked" type="checkbox">',
+		'<select id="chosen"><option value="server">s</option><option value="client">c</option></select>',
+		'<select id="grouped"><optgroup label="g"><option value="server">s</option><option value="client">c</option></optgroup></select>'
+	].join('');
 	const region = document.createElement('ogygia-region');
 	region.innerHTML = html;
 	document.body.append(region);
