@@ -28,7 +28,7 @@ const resolve = async (specifier: string) =>
 async function keys_of(extra: string): Promise<string[] | 'all'> {
 	const answer = page_data_keys_answer(component(extra), ID, 'svelte');
 	const side: PendingReads = {
-		page_keys: new Map([[ID, answer.keys]]),
+		page_keys: new Map<string, PageKeys>([[ID, answer.keys ?? new Set<string>()]]),
 		page_key_reasons: new Map(),
 		page_pending: new Map(),
 		page_route: new Set()
