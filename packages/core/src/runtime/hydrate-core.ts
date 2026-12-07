@@ -473,7 +473,8 @@ function walked(
 	list: Iterable<Element>,
 	is_whole: (el: Element) => boolean,
 	base: (el: Element, at: number) => string,
-	added: Map<Element, boolean> | null = null
+	added: Map<Element, boolean> | null = null,
+	kept: (el: Element) => boolean = is_whole
 ): Keyed {
 	const els: Element[] = [];
 	const keys: string[] = [];
@@ -496,7 +497,7 @@ function walked(
 			continue;
 		}
 		const w = is_whole(el);
-		inside = w ? el : null;
+		inside = w || kept(el) ? el : null;
 		els.push(el);
 		keys.push(`${base(el, at)}\u0000${w}`);
 	}
@@ -552,15 +553,16 @@ function named(el: Element): string {
 function put_back(region: HTMLElement, ssr_html: string, before: Before): string[] {
 	const fresh = region.ownerDocument.adoptNode(parse_own_html(ssr_html));
 	const live_whole = (el: Element) => before.ranged.has(el) || whole(el);
-	const live = walked(before.els, live_whole, (_, at) => before.saved[at], before.added);
+	const kept = (el: Element) => live_whole(el) || own_root(el);
+	const live = walked(before.els, live_whole, (_, at) => before.saved[at], before.added, kept);
 	const copy = walked(fresh.querySelectorAll('*'), whole, (el) => base_key(el));
 	const twin = pair(live, copy, before.added !== null);
 	const lost = new Set<string>();
 	for (const el of live.els) {
 		const to = twin.get(el);
 		if (!to) {
-			if (holds_state(el) || live_whole(el)) lost.add(named(el));
-		} else if (live_whole(el)) {
+			if (holds_state(el) || kept(el)) lost.add(named(el));
+		} else if (kept(el)) {
 			for (const name of NAMES) {
 				const was = to.getAttribute(name);
 				if (was === null) el.removeAttribute(name);
@@ -569,10 +571,10 @@ function put_back(region: HTMLElement, ssr_html: string, before: Before): string
 			to.replaceWith(el);
 		} else {
 			carry_value(el, to);
-			if (!carry_shadow(el, to) && shadow_holds_state(el)) lost.add(named(el));
+			if (shadow_holds_state(el)) lost.add(named(el));
 		}
 	}
-	for (const el of live.apart) if (holds_state(el) || live_whole(el)) lost.add(named(el));
+	for (const el of live.apart) if (holds_state(el) || kept(el)) lost.add(named(el));
 	region.replaceChildren(fresh);
 	boot_link()[L_INIT_SHADOW_REGISTRIES](region);
 	for (const el of before.modal) {
@@ -598,19 +600,8 @@ function put_back(region: HTMLElement, ssr_html: string, before: Before): string
 	return [...lost];
 }
 
-function carry_shadow(live: Element, copy: Element): boolean {
-	const root = live.shadowRoot;
-	if (!root || copy.shadowRoot || customElements.get(copy.localName)) return false;
-	const now = copy.attachShadow({
-		mode: root.mode,
-		delegatesFocus: root.delegatesFocus,
-		serializable: root.serializable,
-		clonable: root.clonable,
-		slotAssignment: root.slotAssignment
-	});
-	now.append(...root.childNodes);
-	now.adoptedStyleSheets = root.adoptedStyleSheets;
-	return true;
+function own_root(el: Element): boolean {
+	return el.shadowRoot !== null && customElements.get(el.localName) === undefined;
 }
 
 function carry_value(live: Element, copy: Element): void {
