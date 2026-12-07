@@ -1,5 +1,5 @@
 // compiler/ownership-stamps.ts — the server-leg stamp on the elements Svelte's hydration never walks
-// into (internal/notes/dom-ownership.md §4). The runtime's repair, drift watch and morph leave those
+// into (internal/notes/INVARIANTS.md "DOM-OWNERSHIP"). The runtime's repair, drift watch and morph leave those
 // subtrees alone (runtime/ownership.ts); the runtime can't tell them apart from the DOM by itself.
 import { describe, expect, test } from 'vitest';
 import { stamp_opaque } from '../src/ownership-stamps.ts';

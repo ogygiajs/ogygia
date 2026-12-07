@@ -410,7 +410,7 @@ export function robustness_view(r: Robustness | undefined, commit: string): Robu
 			n: count(sim.buggifyPoints),
 			what: 'fault switches in the source',
 			why: 'A buggify point (a built-in fault switch) lets the simulator make a real failure happen, like a lost download. Switches never ship to users.',
-			...at('internal/notes/dst.md')
+			...at('packages/machine/src/ports/buggify.ts')
 		});
 		tiles.push({
 			n: count(sim.generators),

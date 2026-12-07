@@ -1,5 +1,5 @@
 ---- MODULE MailboxPromise ----
-\* What a mailbox owes its handlers, from packages/machine/README.md, its JSDoc and AGENTS.md, with
+\* What a mailbox owes its handlers, from packages/machine/README.md and its JSDoc, with
 \* no mechanism.
 EXTENDS Prelude
 
@@ -10,7 +10,7 @@ OneTurn(running) == Cardinality(running) <= 1
 \* "in the order they came"
 InOrderPosted(started, posted) == InOrderOf(started, posted)
 
-\* "post(handler): Runs handler(turn) now when the box is idle ... else after what is ahead of it":
+\* post(handler): "Runs handler(turn) now when the box is idle ... else after what is ahead of it":
 \* an idle box has nothing ahead.
 NothingStuck(idle, queue) == idle => queue = <<>>
 
