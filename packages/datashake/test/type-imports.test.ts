@@ -97,7 +97,11 @@ describe('in a script module, an import of inline `type` names still loads the m
 			'all'
 		]
 	])('%s', async (_, extra, expected) => {
-		const code = `import { page } from '$app/state';\n${extra}\nexport const title = () => page.data.title;\n`;
+		const code = dedent`
+			import { page } from '$app/state';
+			${extra}
+			export const title = () => page.data.title;
+		`;
 		const answer = page_data_keys_answer(code, SCRIPT_ID, 'script');
 		const side: PendingReads = {
 			page_keys: new Map<string, PageKeys>([[SCRIPT_ID, answer.keys ?? new Set<string>()]]),
