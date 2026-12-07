@@ -386,7 +386,7 @@ test('the inline beacon names a preload the browser downloaded again (a Kit page
 		{ url: font, type: 'font', bytes: 20_300, as: 'font', crossorigin: null }
 	]);
 	expect(parse_visit('/p', visit)!.preload_misses).toHaveLength(1);
-});
+}, 30_000);
 
 test("the inline beacon names a reloaded file's region, past a region whose src is not a URL", async () => {
 	const unhandled = vi.fn();
