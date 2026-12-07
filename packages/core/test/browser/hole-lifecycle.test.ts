@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, expect, inject, test, vi } from 'vitest';
 import { Downloads } from '@ogygia/tooling/vitest/downloads';
 import { from_b64 } from './b64.ts';
+import { said_codes, said_lines } from './said-lines.ts';
 import { observe } from '@ogygia/machine';
 import { bootDev } from '../../src/runtime/full.ts';
 import { _reset, stamp, write } from '../_frames.ts';
@@ -367,11 +368,10 @@ test('an island whose own code takes its region off the page and then throws say
 	rig_gate('leaves-and-throws').resolve();
 	try {
 		await expect
-			.poll(
-				() =>
-					errors.some((args) => (args[0] as { code?: string })?.code === 'island_hydrate_failed'),
-				{ timeout: 5_000, message: 'the island’s throw is said' }
-			)
+			.poll(() => errors.some((args) => said_codes(args).includes('island_hydrate_failed')), {
+				timeout: 5_000,
+				message: 'the island’s throw is said'
+			})
 			.toBe(true);
 	} finally {
 		rig_on_call(null);
@@ -398,10 +398,7 @@ test('an island whose own code takes its region off the page, renames its entry 
 	rig_gate('leaves-renamed-and-throws').resolve();
 	const link = (of: string) =>
 		`https://ogygiajs.dev/e/island_hydrate_failed?${new URLSearchParams({ entry: of })}`;
-	const names = (of: string) =>
-		errors.some((args) =>
-			args.some((a) => a instanceof Error && a.message.split('\n').includes(link(of)))
-		);
+	const names = (of: string) => errors.some((args) => said_lines(args).includes(link(of)));
 	try {
 		await expect
 			.poll(() => names(entry) || names(next), {
@@ -434,13 +431,10 @@ test('a module that throws after its region left the page says its failure', asy
 		rig_gate('leaves-then-breaks').resolve();
 		const link = `https://ogygiajs.dev/e/island_hydrate_failed?${new URLSearchParams({ entry })}`;
 		await expect
-			.poll(
-				() =>
-					errors.some((args) =>
-						args.some((a) => a instanceof Error && a.message.split('\n').includes(link))
-					),
-				{ timeout: 5_000, message: 'the broken module is said, with its entry' }
-			)
+			.poll(() => errors.some((args) => said_lines(args).includes(link)), {
+				timeout: 5_000,
+				message: 'the broken module is said, with its entry'
+			})
 			.toBe(true);
 	} finally {
 		rig_on_call(null);

@@ -2,6 +2,7 @@ import { inject, vi } from 'vitest';
 import { commands } from 'vitest/browser';
 import { observe } from '@ogygia/machine';
 import { from_b64 } from './b64.ts';
+import { said_codes, said_lines } from './said-lines.ts';
 import { subscribe_realms } from '../_hooks.ts';
 import type {
 	RegionFailedEvent,
@@ -104,12 +105,7 @@ function stray(at: Marks): string | null {
 	if (uncaught.length > at.uncaught)
 		return `an error nothing caught: ${String(uncaught[at.uncaught])}`;
 	for (const args of errors.slice(at.errors)) {
-		const coded = args.some(
-			(a) =>
-				a instanceof Error &&
-				a.name === 'OgygiaError' &&
-				SAYS.includes((a as Error & { code: string }).code)
-		);
+		const coded = said_codes(args).some((code) => SAYS.includes(code));
 		if (!coded) return `the console said what no step says: ${args.map(String).join(' ')}`;
 	}
 	for (const args of warnings.slice(at.warnings)) {
@@ -129,14 +125,8 @@ const said_links = new Map<string, number>();
 
 function hears(args: unknown[]): void {
 	errors.push(args);
-	for (const a of args)
-		if (
-			a instanceof Error &&
-			a.name === 'OgygiaError' &&
-			[...SAID, ...RERENDER].includes((a as Error & { code: string }).code)
-		)
-			for (const line of a.message.split('\n'))
-				said_links.set(line, (said_links.get(line) ?? 0) + 1);
+	if (said_codes(args).some((code) => [...SAID, ...RERENDER].includes(code)))
+		for (const line of said_lines(args)) said_links.set(line, (said_links.get(line) ?? 0) + 1);
 }
 
 /** How many times the failure of `entry`'s code was said with one of `codes` and its entry. */

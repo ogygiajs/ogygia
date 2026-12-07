@@ -21,7 +21,6 @@ import Label from './fixtures/Label.svelte';
 import RigProbe from './fixtures/RigProbe.svelte';
 import DeadClick from './fixtures/DeadClick.svelte';
 import ChangesThenThrows from './fixtures/ChangesThenThrows.svelte';
-import FieldsThenThrows from './fixtures/FieldsThenThrows.svelte';
 import BlockThenRead from './fixtures/BlockThenRead.svelte';
 import ReadThenBlock from './fixtures/ReadThenBlock.svelte';
 import LakeThenReadPage from './fixtures/LakeThenReadPage.svelte';
@@ -42,7 +41,6 @@ import LakePageReaderHost from './fixtures/LakePageReaderHost.svelte';
 import HeldHoleCard from './fixtures/HeldHoleCard.svelte';
 import NestPage from './fixtures/NestPage.svelte';
 import LakeIslandPage from './fixtures/LakeIslandPage.svelte';
-import LakeThrowsPage from './fixtures/LakeThrowsPage.svelte';
 import { render_region_html } from '../../src/server/render-region-html.ts';
 import { region } from '../../src/region.ts';
 import { set_page, reset_page } from '../../src/shims/page-store.svelte.ts';
@@ -155,9 +153,6 @@ declare module 'vitest' {
 		/** `render(ChangesThenThrows)`: a text and an attribute the client hydrate changes, then a
 		 *  child that throws as it hydrates — base64. */
 		changes_then_throws_render_b64: string;
-		/** `render(FieldsThenThrows)`: fields whose value, tick and chosen option the client hydrate
-		 *  sets as properties, then a child that throws as it hydrates — base64. */
-		fields_then_throws_render_b64: string;
 		/** `render(BlockThenRead)`: a finished `{#if}` block, then a read of a value — base64. */
 		block_then_read_render_b64: string;
 		/** `render(ReadThenBlock)`: a read of a value, then a finished `{#if}` block — base64. */
@@ -221,9 +216,6 @@ declare module 'vitest' {
 		/** LakeIslandPage: an interaction island (LakeIslandHost) holding a lake with a custom
 		 *  element in it — base64. */
 		lake_island_page_ssr_b64: string;
-		/** LakeThrowsPage: an interaction island (LakeThrowsHost) holding a lake and a shadow host,
-		 *  whose last child throws as it hydrates — base64. */
-		lake_throws_page_ssr_b64: string;
 		/** Each of `HYDRATE_CASES` rendered in its own request: `{ [name]: { head, body } }` as JSON —
 		 *  base64. */
 		region_hydrate_cases_b64: string;
@@ -302,7 +294,6 @@ export default async function setup(project: TestProject) {
 	project.provide('rig_render_b64', b64(render(RigProbe).body));
 	project.provide('dead_click_render_b64', b64(render(DeadClick).body));
 	project.provide('changes_then_throws_render_b64', b64(render(ChangesThenThrows).body));
-	project.provide('fields_then_throws_render_b64', b64(render(FieldsThenThrows).body));
 	project.provide(
 		'block_then_read_render_b64',
 		b64(render(BlockThenRead, { props: { read: () => '3' } }).body)
@@ -450,10 +441,6 @@ export default async function setup(project: TestProject) {
 	project.provide(
 		'lake_island_page_ssr_b64',
 		b64(render(LakeIslandPage as unknown as Component).body)
-	);
-	project.provide(
-		'lake_throws_page_ssr_b64',
-		b64(render(LakeThrowsPage as unknown as Component).body)
 	);
 	project.provide('region_hydrate_cases_b64', b64(JSON.stringify(render_hydrate_cases())));
 	project.provide(
