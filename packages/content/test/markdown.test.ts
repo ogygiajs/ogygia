@@ -235,7 +235,7 @@ describe('code dialect', () => {
 		expect(text_of(html)).toContain('const s = `a ${b}` + "\\\\n" + {c};');
 	});
 
-	it("an author's {@html} on a region page shows as text and runs nothing, while its code block still renders", async () => {
+	it("an author's {@html} on a page the region emit bakes shows as text and runs nothing, while its code block still renders", async () => {
 		const code = await compiled(ogygiaPreprocess({ region: true }), {
 			content: ['Hi {@html `<b>bold</b>`} there', '', FENCE_OF_SPECIALS].join('\n'),
 			filename: '/x/region-author-html.md'
