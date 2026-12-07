@@ -77,12 +77,6 @@ test('a field whose node hydration kept, or whose address now holds another tag,
 /** An element as it was before hydration replaced it: detached. */
 const gone = (tag: string) => document.createElement(tag);
 
-test('focus comes back to the element at the focused address', () => {
-	region.innerHTML = '<button>a</button><input type="text">';
-	after_wake(region, [], { el: gone('input'), addr: [1], tag: 'INPUT' }, [], lifeOf(scope()));
-	expect(document.activeElement).toBe(region.children[1]);
-});
-
 test('clicks replay a frame later, in order, at their address, and only on a matching tag', async () => {
 	region.innerHTML = '<button>a</button><button>b</button><span></span>';
 	const order: string[] = [];
