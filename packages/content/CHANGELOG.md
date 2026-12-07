@@ -1,5 +1,20 @@
 # @ogygia/content
 
+## 0.19.0
+
+### Minor Changes
+
+- [#2621](https://github.com/ogygiajs/ogygia/pull/2621) [`4fc7926`](https://github.com/ogygiajs/ogygia/commit/4fc7926df96917a8611629345a8ec86d5e8e2633) Thanks [@PuruVJ](https://github.com/PuruVJ)! - `ShellBar` is exported, so a page outside `DocsShell` can show the same phone bar and menu sheet.
+
+- [#2621](https://github.com/ogygiajs/ogygia/pull/2621) [`4fc7926`](https://github.com/ogygiajs/ogygia/commit/4fc7926df96917a8611629345a8ec86d5e8e2633) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A `links` entry with `nav: true` gives the phone menu two levels: the links, with that one sliding on to the docs nav, which pins its `top` below the tree.
+
+### Patch Changes
+
+- Updated dependencies [[`9aa03e8`](https://github.com/ogygiajs/ogygia/commit/9aa03e8b07b8d5df36ab2d1ca7f96095fd34753a), [`a330ba4`](https://github.com/ogygiajs/ogygia/commit/a330ba419ae42868e0304a36c06cdc9aa5076f4b)]:
+  - @ogygia/compiler@0.19.0
+  - @ogygia/core@0.19.0
+  - @ogygia/machine@0.19.0
+
 ## 0.18.1
 
 ### Patch Changes
