@@ -36,7 +36,8 @@ and delete the special cases it absorbs. No flag, per-caller patch or second mec
 first. A good fix usually deletes more than it adds.
 
 **State is explicit.** Anything with a lifecycle is a `@ogygia/machine` primitive, never boolean
-pairs, generation counters or "is it still the same one" checks by hand. Pick by need:
+pairs, generation counters or "is it still the same one" checks by hand. Pick by need (what each
+rules out: `packages/machine/README.md`):
 
 - named states and legal moves: `machine()`; async that must not land late: `scope().task()`
   (returns `STALE`); cleanups, listeners, timers: `scope()`;
@@ -45,7 +46,8 @@ pairs, generation counters or "is it still the same one" checks by hand. Pick by
 - one event at a time per owner: `mailbox()`; exclusive access: `lock()`; a cap on work in flight:
   `queue()`; a choice from several finite inputs: `decisions()`.
 
-Every listener, timer, observer and fetch has an owner. A wait never hangs: it settles with `STALE`.
+Every listener, timer, observer and fetch has an owner. A wait never hangs: if what it waits for
+can no longer happen, it settles with `STALE`.
 
 **Rules are code, not comments.** A "must" is a rule (`packages/core/src/rules.ts`), a type, a lint
 rule or a test, never a sentence. To remove a comment, first write the test that fails without its
@@ -82,9 +84,9 @@ most pages never use loads on use or folds out at build time.
 - Every user-visible change gets a changeset line, named by package. Never hand-edit a CHANGELOG.
   The version PR and the release are the owner's call.
 - Main requires `ci ok`. Scripted edits are fine; read every change and the diff before you commit.
-- The workspace's shape (catalog versions, no `.mjs`, package code in `src/`, no package cycles) is
-  `internal/checks/workspace-shape.ts`'s; the agent docs' paths and names are `doc-refs.ts` and
-  `skill-names.ts`'s.
+- The workspace's shape (catalog versions, no `.mjs`, package code in `src/`, no runtime package
+  cycles) is `internal/checks/workspace-shape.ts`'s; the agent docs' paths, sections and names are
+  `doc-refs.ts` and `skill-names.ts`'s.
 
 ### Review rounds (owner's rule, 2026-12-06)
 
@@ -97,4 +99,5 @@ most pages never use loads on use or folds out at build time.
 ## Before you call something done
 
 1. Run the narrow check locally (`pnpm --filter <pkg> check`, one spec); CI runs the full suites.
-2. `pnpm format` and `pnpm lint` are clean. Size or speed growth past budget says why in the PR.
+2. `pnpm format` and `pnpm lint` are clean. Size growth past budget says why in the PR body, on a
+   `Size baseline: <why>` line; speed growth past budget says why in the PR.

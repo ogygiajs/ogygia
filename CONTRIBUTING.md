@@ -30,11 +30,19 @@ pnpm build:lib                                  # tests and apps import the buil
 pnpm --filter @ogygia/compiler check            # one package's check (its script says what runs)
 pnpm --filter palaestra e2e split-brain         # one spec of core's suite
 pnpm turbo run e2e --filter=@ogygia/devtools    # one package's e2e suite
-pnpm format && pnpm lint && pnpm lint:test      # what CI runs beside the checks
+pnpm format && pnpm lint && pnpm lint:test      # the main local gates (CI runs format:check)
 ```
 
-Let CI run the full suites (`pnpm check`, `pnpm test:e2e`). Each package's e2e specs live in
+Let CI run the full suites (`pnpm check`, `pnpm test:e2e`). The full list of CI's gates, the
+PR-only ones too (`new-comments.ts`, `new-waivers.ts`, `new-drift.ts`, `steps.ts`, `pnpm formal`,
+`failures.ts`), is the `check` job in `.github/workflows/e2e.yml`. Each package's e2e specs live in
 `packages/<name>/e2e`; core's run against the palaestra (`apps/palaestra/e2e/README.md` lists them).
+
+Where a new core test goes: code that needs no page is a unit test in `packages/core/test/`
+(the Vitest `node` project, `pnpm --filter @ogygia/core test:node`; it imports the built `dist/`);
+anything the runtime does in a page is a browser test in `packages/core/test/browser/`
+(`test:browser`: Vitest browser mode, the real runtime booted on SSR HTML from its `setup.ts`); a
+flow across real navigations and builds is an e2e spec.
 
 A fixture that needs code a rule flags (a test of that very behavior) waives it at that spot with
 the reason: `// oxlint-disable-next-line <rule> -- <reason>`, `// svelte-ignore <code> -- <reason>`,

@@ -124,8 +124,8 @@ export function reset_for_tests(): void {
 
 // ── cross-app thaw (federation) ──────────────────────────────────────────────────────────────
 // Every invalidation that can be expressed as TAGS is announced through the shared `invalidated`
-// hook; a `federate()` implements it and tells the peers that baked this app's fragments (see
-// internal/notes/federation.md §4). Fire-and-forget: a peer that is down never fails a publish.
+// hook; a `federate()` implements it and tells the peers that baked this app's fragments
+// (packages/federation/src/federate.ts). Fire-and-forget: a peer that is down never fails a publish.
 function notify_thaw(tags: string[] | 'all'): void {
 	// oxlint-disable-next-line ogygia/no-silent-failures -- notify said each failed hook (plugin_hook_failed); a publish never fails on a peer
 	void postrender_app()

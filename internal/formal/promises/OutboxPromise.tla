@@ -1,9 +1,9 @@
 ---- MODULE OutboxPromise ----
-\* What an outbox owes its users, from packages/machine/README.md and AGENTS.md, with no mechanism.
+\* What an outbox owes its users, from packages/machine/README.md, with no mechanism.
 EXTENDS Prelude
 
-\* AGENTS.md: "Work that must be sent, in order, and survive failures ... rules out silently dropped
-\* or reordered sends." / put(): "true once applied, false once given up (never rejects)". Once
+\* README: "Work that must be sent, in order, and survive failures" rules out "silently dropped
+\* or reordered sends". / put(): "true once applied, false once given up (never rejects)". Once
 \* nothing is out, every put has its answer.
 Answered(result) == result \in {"none", "true", "false"}
 
