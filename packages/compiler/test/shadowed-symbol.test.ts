@@ -91,7 +91,11 @@ describe('what ogygia writes into a user module reads no name the module can sha
 			'a wire member',
 			() =>
 				rewrite_wire(
-					'export class C {\n\tstatic wire = import.meta.og.wire({ encode: (c) => c, decode: (v) => v });\n}',
+					dedent`
+						export class C {
+							static wire = import.meta.og.wire({ encode: (c) => c, decode: (v) => v });
+						}
+					`,
 					'/app/src/lib/c.ts',
 					['.svelte']
 				)

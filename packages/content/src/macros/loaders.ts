@@ -404,7 +404,11 @@ export function stamp_folder_roots(src: string, id: string): string | null {
 		}
 		const text = src.slice(opts.start, opts.end);
 		if (text.includes(FOLDER_GLOB_KEY)) return;
-		edits.push({ at: opts.start, end: opts.end, text: `globalThis.Object.assign(${mark}, ${text})` });
+		edits.push({
+			at: opts.start,
+			end: opts.end,
+			text: `globalThis.Object.assign(${mark}, ${text})`
+		});
 	});
 	if (!edits.length) return null;
 	let out = src;

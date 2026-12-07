@@ -62,7 +62,9 @@ describe('the server build marks what createRawSnippet makes (#2531)', () => {
 			import { createRawSnippet } from 'svelte';
 			export const raw = (html) => createRawSnippet(() => ({ render: () => html }));
 		`;
-		expect(server_marks(helper, false)!.code).toContain("s[globalThis.Symbol.for('ogygia.snippet')] = true");
+		expect(server_marks(helper, false)!.code).toContain(
+			"s[globalThis.Symbol.for('ogygia.snippet')] = true"
+		);
 	});
 
 	it('does not follow a bare re-export of createRawSnippet: each module is marked alone, with no resolver', () => {
