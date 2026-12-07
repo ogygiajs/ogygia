@@ -269,7 +269,11 @@ describe('render_page: one model, three venues', () => {
 			})
 		} as RequestEvent;
 		await prepare_render_page(event, undefined, null);
-		const sent = { data: { signedIn: true, role: 'admin' }, route: { id: '/admin' } };
+		const sent = {
+			data: { signedIn: true, role: 'admin' },
+			route: { id: '/admin' },
+			params: { slug: 'evil' }
+		};
 		const page = render_page(sent as PageSnapshot, event)!;
 		expect(page.data).toEqual({ signedIn: false });
 		expect(page.route).toEqual({ id: '/p/[slug]' });
