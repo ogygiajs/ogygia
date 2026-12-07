@@ -9,6 +9,7 @@ type Seen = { crosses: boolean; w: number; h: number };
 const { depth: DEPTH, budget: BUDGET, pieces, hidden, opaque, union } = REACH;
 const NONE: readonly Element[] = [];
 const SWAPS: MutationObserverInit = { childList: true, characterData: true, subtree: true };
+const MOVES: MutationObserverInit = { childList: true, attributes: true };
 
 // @why an element that is `display: contents` reports a 0,0 box, and an out-of-flow child's box is not its parent's (test: test/browser/viewport-agree.test.ts › a visible hole that is display: contents fetches when what it renders is on screen)
 function decide(
@@ -71,6 +72,13 @@ function up(n: Element): Element | null {
 	return n.parentElement ?? (n.parentNode as ShadowRoot | null)?.host ?? null;
 }
 
+function path_to(el: Element): Node[] {
+	const path: Node[] = [];
+	for (let n = el.parentNode; n; n = n.nodeType === 11 ? (n as ShadowRoot).host : n.parentNode)
+		path.push(n);
+	return path;
+}
+
 // @why text has no element and a `display: contents` element no box, so a box-less region's text is placed by the nearest ancestor whose box holds all the text draws, or clips it on both axes (text can't leave a clip), across shadow roots: early, never late (test: test/browser/region-box.test.ts › a region that draws only text, below the fold, is seen once it is scrolled to, and not before (#2470 review 1))
 function laid_out(el: Element, drawn: Box): Element | null {
 	for (let a = up(el); a; a = up(a)) {
@@ -111,6 +119,53 @@ function place(
 	return on;
 }
 
+class Hearing {
+	#observer: MutationObserver | null = null;
+	readonly #by = new Map<Node, Set<Element>>();
+	readonly #init: MutationObserverInit;
+	readonly #owner: Life;
+	readonly #on: (records: MutationRecord[]) => void;
+
+	constructor(init: MutationObserverInit, owner: Life, on: (records: MutationRecord[]) => void) {
+		this.#init = init;
+		this.#owner = owner;
+		this.#on = on;
+	}
+
+	of(target: Node): ReadonlySet<Element> | undefined {
+		return this.#by.get(target);
+	}
+
+	hear(target: Node, watched: Element): void {
+		let by = this.#by.get(target);
+		if (!by) {
+			this.#by.set(target, (by = new Set()));
+			(this.#observer ??= this.#owner.watch(new MutationObserver(this.#on))).observe(
+				target,
+				this.#init
+			);
+		}
+		by.add(watched);
+	}
+
+	// @why a MutationObserver has no unobserve: it disconnects and observes the targets left again (test: test/browser/viewport-shared.test.ts › a box-less region the tracker lets go is no longer observed for swaps (#1255))
+	stop(targets: readonly Node[], watched: Element): void {
+		let gone = false;
+		for (const target of targets) {
+			const by = this.#by.get(target);
+			if (!by?.delete(watched) || by.size) continue;
+			this.#by.delete(target);
+			gone = true;
+		}
+		if (!gone) return;
+		const observer = this.#observer!;
+		const pending = observer.takeRecords();
+		observer.disconnect();
+		for (const t of this.#by.keys()) observer.observe(t, this.#init);
+		if (pending.length) tasks.micro(() => this.#on(pending));
+	}
+}
+
 class Tracker {
 	readonly io: IntersectionObserver;
 	readonly ro: ResizeObserver | null;
@@ -121,12 +176,17 @@ class Tracker {
 	readonly decided = new WeakMap<Element, boolean>();
 	readonly read = (el: Element): Seen | undefined => this.seen.get(el);
 	readonly owner: Life;
-	#swaps: MutationObserver | null = null;
 	readonly #hosts = new Map<Element, Element>();
-	readonly #swap_targets = new Map<Element, Set<Element>>();
+	readonly #swaps: Hearing;
+	readonly #moves: Hearing;
+	readonly #paths = new Map<Element, readonly Node[]>();
+	readonly #moved_since_frame = new Set<Element>();
+	readonly #boxless = new Map<Element, readonly Element[]>();
 
 	constructor(root_margin: string, owner: Life) {
 		this.owner = owner;
+		this.#swaps = new Hearing(SWAPS, owner, (records) => this.#swapped(records));
+		this.#moves = new Hearing(MOVES, owner, (records) => this.#moved(records));
 		const io = seen.observer((entries) => this.#report(entries), { rootMargin: root_margin });
 		if (!io) throw new ReferenceError('IntersectionObserver is not defined');
 		this.io = owner.watch(io);
@@ -181,6 +241,7 @@ class Tracker {
 			const now = this.heard.get(el);
 			if (!now?.delete(heard) || now.size) return;
 			this.heard.delete(el);
+			this.#boxless.delete(el);
 			this.decided.delete(el);
 			this.#host(el, null);
 			this.#follow(el, el, DEPTH, false);
@@ -189,12 +250,64 @@ class Tracker {
 
 	#host(el: Element, host: Element | null): void {
 		const was = this.#hosts.get(el);
+		const path = host ? path_to(el) : NONE;
+		this.#hear_moves(el, path);
 		if (was === host) return;
 		if (was) this.#unobserve(was, el);
 		if (host) {
 			this.#hosts.set(el, host);
 			this.#observe(host, el);
 		} else this.#hosts.delete(el);
+	}
+
+	// @why moving a node between a text-only region and its holder leaves the old holder's box as it was, so neither observer of that box reports it (test: test/browser/region-box.test.ts › a region that draws only text, when the app moves a box-less wrapper around it from a box below the screen into one on it, is seen on screen (#2472))
+	// @why a selector on an attribute, or on any ancestor of a text-only region (its holder's ancestors too), restyles a box-less wrapper with no box an observer watches changing, and so does a move that puts the holder under a new ancestor (test: test/browser/region-box.test.ts › a region that draws only text, when the app moves its holder under an element whose class draws a box-less wrapper around it on screen, is seen on screen (#2476))
+	#hear_moves(el: Element, path: readonly Node[]): void {
+		const was = this.#paths.get(el);
+		if (was) this.#moves.stop(path.length ? was.filter((n) => !path.includes(n)) : was, el);
+		for (const n of path) this.#moves.hear(n, el);
+		if (path.length) this.#paths.set(el, path);
+		else this.#paths.delete(el);
+	}
+	// @why a script may write a style above the page on every frame (a scroll handler setting a CSS variable), and a layout read in the observer's microtask forces a style recalc each time, so moves settle once, at the next frame (test: test/browser/region-box.test.ts › text-only regions read no layout on each of many writes in a frame that give a wrapper around them a box, only at the frame (#2476))
+	#moved(records: MutationRecord[]): void {
+		const pending = this.#moved_since_frame;
+		const first = pending.size === 0;
+		for (const r of records) for (const el of this.#moves.of(r.target) ?? NONE) pending.add(el);
+		if (first && pending.size > 0) this.owner.later(() => this.#settle_moved(), 'frame');
+	}
+	#settle_moved(): void {
+		const touched = Array.from(this.#moved_since_frame);
+		this.#moved_since_frame.clear();
+		for (const el of touched)
+			if (!this.#still_boxless(el)) this.#settle(el);
+			else this.#hear_moves(el, path_to(el));
+	}
+
+	// @why a text-only region whose wrappers up to its holder all stay `display: contents` draws its text in that holder, whose own observers report every move of it; so a style written on the page that leaves the chain as it was needs no layout read (test: test/browser/region-box.test.ts › text-only regions read no layout when a script writes a style on the page that leaves every one of them box-less in the same box, once or many times in a frame (#2476))
+	#still_boxless(el: Element): boolean {
+		const chain = this.#boxless.get(el);
+		const host = this.#hosts.get(el);
+		if (!chain || !host) return false;
+		for (let i = 0; i < chain.length; i++) {
+			const n = chain[i];
+			if (up(n) !== (chain[i + 1] ?? host) || getComputedStyle(n).display !== 'contents')
+				return false;
+		}
+		return true;
+	}
+
+	#note_boxless(el: Element): void {
+		this.#boxless.delete(el);
+		const host = this.#hosts.get(el);
+		if (!host) return;
+		const chain: Element[] = [];
+		let n: Element | null = el;
+		for (; n && n !== host; n = up(n)) {
+			if (getComputedStyle(n).display !== 'contents') return;
+			chain.push(n);
+		}
+		if (n === host) this.#boxless.set(el, chain);
 	}
 
 	#observe(target: Element, watched: Element): void {
@@ -225,8 +338,8 @@ class Tracker {
 	): void {
 		const s = this.seen.get(target);
 		const deeper = keep && depth > 0 && s !== undefined && !(s.w > 0 && s.h > 0);
-		if (deeper) this.#hear_swaps(target, watched);
-		else this.#stop_swaps(target, watched);
+		if (deeper) this.#swaps.hear(target, watched);
+		else this.#swaps.stop([target], watched);
 		let by = this.followed.get(target);
 		const had = by?.get(watched) ?? NONE;
 		const now = deeper ? pieces(target, left.n).slice(0, left.n) : NONE;
@@ -239,29 +352,6 @@ class Tracker {
 			by.set(watched, now);
 		} else if (by?.delete(watched) && by.size === 0) this.followed.delete(target);
 		if (!keep) this.#unobserve(target, watched);
-	}
-
-	#hear_swaps(target: Element, watched: Element): void {
-		let by = this.#swap_targets.get(target);
-		if (!by) {
-			this.#swap_targets.set(target, (by = new Set()));
-			(this.#swaps ??= this.owner.watch(
-				new MutationObserver((records) => this.#swapped(records))
-			)).observe(target, SWAPS);
-		}
-		by.add(watched);
-	}
-
-	// @why a MutationObserver has no unobserve: it disconnects and observes the targets left again (test: test/browser/viewport-shared.test.ts › a box-less region the tracker lets go is no longer observed for swaps (#1255))
-	#stop_swaps(target: Element, watched: Element): void {
-		const by = this.#swap_targets.get(target);
-		if (!by?.delete(watched) || by.size) return;
-		this.#swap_targets.delete(target);
-		const swaps = this.#swaps!;
-		const pending = swaps.takeRecords();
-		swaps.disconnect();
-		for (const t of this.#swap_targets.keys()) swaps.observe(t, SWAPS);
-		if (pending.length) tasks.micro(() => this.#swapped(pending));
 	}
 
 	#report(entries: IntersectionObserverEntry[]): void {
@@ -291,6 +381,7 @@ class Tracker {
 			(box) => this.seen.get(box)?.crosses,
 			(box) => this.#host(el, box)
 		);
+		this.#note_boxless(el);
 		if (on === undefined || on === this.decided.get(el)) return;
 		this.decided.set(el, on);
 		for (const heard of Array.from(set)) heard(on);

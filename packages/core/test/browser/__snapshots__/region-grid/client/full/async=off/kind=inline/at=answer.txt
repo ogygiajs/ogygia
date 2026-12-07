@@ -20,12 +20,12 @@ csr=* env=* content=* component=wrap children=none placeholder=*
 csr=* env=* content=* component=wrap children=text placeholder=*
 
 ════ body 4 · 12 cases ════
-<!----><!----><!----><section data-wrap=""><!----><!----><!----><!----><ogygia-region entry="/islands/inner.js" wake="idle"><b data-tiny="">tiny</b><!----></ogygia-region><script type="application/ogygia-props" data-ogygia-props="" data-og-format="json">{"inner":1}</script><!----><!----></section>
+<!----><!----><!----><section data-wrap=""><!----><!----><!----><!----><ogygia-region style="display: contents;" entry="/islands/inner.js" wake="idle"><b data-tiny="">tiny</b><!----></ogygia-region><script type="application/ogygia-props" data-ogygia-props="" data-og-format="json">{"inner":1}</script><!----><!----></section>
 ──── no hashes · 12:
 csr=off env=* content=* component=wrap children=island placeholder=*
 
 ════ body 5 · 12 cases ════
-<!----><!----><!----><section data-wrap=""><!----><!----><!----><!----><ogygia-region entry="" render="defer" when="load" endpoint="" data-og-hole="<fp1>"><!----></ogygia-region><!----><!----></section>
+<!----><!----><!----><section data-wrap=""><!----><!----><!----><!----><ogygia-region style="display: contents;" entry="" render="defer" when="load" endpoint="" data-og-hole="<fp1>"><!----></ogygia-region><!----><!----></section>
 ──── with <fp1>=3b84af65b32bfb2e · 12:
 csr=off env=* content=* component=wrap children=hole placeholder=*
 
@@ -35,7 +35,7 @@ csr=off env=* content=* component=wrap children=hole placeholder=*
 csr=on env=* content=* component=wrap children=island placeholder=*
 
 ════ body 7 · 12 cases ════
-<!----><!----><!----><section data-wrap=""><!----><!----><!----><!----><!----><ogygia-region entry="" render="defer" when="load" endpoint="" data-og-hole="<fp1>"></ogygia-region><!----><!----><!----></section>
+<!----><!----><!----><section data-wrap=""><!----><!----><!----><!----><!----><ogygia-region style="display:contents" entry="" render="defer" when="load" endpoint="" data-og-hole="<fp1>"></ogygia-region><!----><!----><!----></section>
 ──── with <fp1>=3b84af65b32bfb2e · 12:
 csr=on env=* content=* component=wrap children=hole placeholder=*
 

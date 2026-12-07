@@ -23,7 +23,7 @@ import {
 	is_js_module,
 	og_member,
 	dedent,
-	parse_module,
+	parse_region,
 	type JsRegion
 } from '@ogygia/compiler';
 import { OgygiaError } from '../messages/build.ts';
@@ -118,7 +118,7 @@ function static_string(
 /** Find every legal `import.meta.og.code(...)` / `.md(...)` call in one JS region. Returns null when
  *  the region doesn't parse (caller skips it — no scanner fallback; a half-typed file just waits). */
 function find_calls(src: string, region: JsRegion, id: string): CodeCall[] | null {
-	const { program, ok } = parse_module(region.code, id);
+	const { program, ok } = parse_region(region, id);
 	if (!ok || !program) return null;
 	const calls: CodeCall[] = [];
 	walk(program as Node, (n) => {

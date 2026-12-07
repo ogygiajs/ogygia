@@ -1,9 +1,10 @@
 name: heisenbench
 
-# Asks ogygiajs/bench for a Heisenbench run the moment a PR is opened or pushed: Heisenbench counts the steps of
-# the bench files (packages/*/bench) on the PR's commit and on its base, from source, so it needs no
-# pkg.pr.new preview and does not wait for one (pkg-pr-new.yml asks for the app benchmark once the
-# preview is published). Heisenbench's section comes first in the PR's one benchmark comment.
+# Asks ogygiajs/bench for a Heisenbench run for a PR that carries `ci:bench` or `ci:full` (below).
+# Heisenbench counts the steps of the bench files (packages/*/bench) on the PR's commit and on its
+# base, from source, so it needs no pkg.pr.new preview and does not wait for one (pkg-pr-new.yml asks
+# for the app benchmark once the preview is published). Heisenbench's section comes first in the PR's
+# one benchmark comment.
 #
 # A push to main needs nothing here: the `ogygia-main` request pkg-pr-new.yml sends after the
 # publish runs Heisenbench over every bench file too. Forks, drafts and version PRs are skipped, like the
@@ -12,10 +13,10 @@ name: heisenbench
 #
 # The `unmeasured` job runs here, in this repository: it fails a PR that adds a function nothing
 # measures (see the job).
-
 #
-# A PR runs these when it carries or earns `ci:bench` (or `ci:full`, .github/scripts/ci-labels.ts): a
-# PR into main earns it, and so does a change to a bench or a hot path. Adding the label starts them.
+# A PR asks for a Heisenbench run only when it carries `ci:bench` (or `ci:full`), added by hand
+# (.github/scripts/ci-labels.ts): no PR earns it. Adding the label starts the run. The unmeasured gate
+# is a rule, not a bench run: it runs on every PR, with or without a label.
 
 on:
   pull_request:
@@ -43,8 +44,8 @@ env:
   OGYGIA_BROWSERS: chromium
 
 jobs:
-  # Whether this PR runs them: it carries or earns `ci:bench` (a label event for any other label
-  # starts nothing). The version PR runs none.
+  # Whether this PR asks for a Heisenbench run: it carries `ci:bench` or `ci:full` (a label event
+  # for any other label starts nothing). The version PR runs none.
   gate:
     if: >-
       ${{ !startsWith(github.head_ref, 'changeset-release/') && (github.event.action != 'labeled' ||
@@ -53,7 +54,6 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      pull-requests: read
     outputs:
       run: ${{ steps.gate.outputs.run }}
     steps:
@@ -67,16 +67,8 @@ jobs:
       - name: Gate
         id: gate
         env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-          BASE_REF: ${{ github.event.pull_request.base.ref }}
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
-        run: |
-          if node .github/scripts/ci-labels.ts --has ci:bench; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=false" >> "$GITHUB_OUTPUT"
-          fi
+        run: node .github/scripts/ci-labels.ts --runs bench
 
   request:
     needs: gate
@@ -87,14 +79,13 @@ jobs:
       !startsWith(github.head_ref, 'changeset-release/') &&
       !startsWith(github.head_ref, 'chore/comments-') &&
       github.head_ref != 'chore/structured-comments' &&
-      !startsWith(github.head_ref, 'research/') &&
-      (contains(github.event.pull_request.labels.*.name, 'ci:bench') ||
-      contains(github.event.pull_request.labels.*.name, 'ci:full'))
+      !startsWith(github.head_ref, 'research/')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       # (comment sweeps and research branches change no measured code: no run in the shared pool; and
-      # ogygiajs/bench shares the org's runners, so only a PR CARRYING `ci:bench` or `ci:full` asks)
+      # ogygiajs/bench shares the org's runners, so only a PR the gate passed, one carrying `ci:bench`
+      # or `ci:full`, asks)
       - name: Request a Heisenbench run
         env:
           GH_TOKEN: ${{ secrets.BENCH_TOKEN }}
@@ -117,9 +108,8 @@ jobs:
   # what was unmeasured before is listed in the job summary, not failed. An exemption that names no
   # function any more fails it too.
   unmeasured:
-    needs: gate
     if: >-
-      needs.gate.outputs.run == 'true' &&
+      github.event.action != 'labeled' &&
       !github.event.pull_request.draft &&
       !startsWith(github.head_ref, 'changeset-release/')
     runs-on: ubuntu-latest

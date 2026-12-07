@@ -10,6 +10,7 @@ const facts_of = (i: number, edit = 0): FileFacts => ({
 	crosses_wire: i % 7 === edit,
 	transportable: i % 11 === 0,
 	specs: i % 3 === 0 ? ['$lib/a', `./m${i + edit}`] : [],
+	lazy_specs: i % 25 === 0 ? [`./page${i}.ts`] : [],
 	router: i % 50 === 0
 });
 

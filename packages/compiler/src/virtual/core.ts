@@ -20,7 +20,7 @@ import {
 } from '../link/runtime-entry.ts';
 import { generateHookBitsSource, generateHooksSource } from '../link/hooks.ts';
 import { island_deps_module } from '../link/island-deps.ts';
-import { router_css_module } from '../link/router-css.ts';
+import { router_css_module, type RouterCssRoots } from '../link/router-css.ts';
 import { server_plugins_module, route_config_module, client_realms_source } from '../link/caps.ts';
 import {
 	transport_module,
@@ -93,7 +93,7 @@ export interface CoreApp {
 	prescan(): void;
 	runtime_chunk_url(): string;
 	region_names(): Record<string, string>;
-	router_css_roots(): string[];
+	router_css_roots(): RouterCssRoots;
 	/** the app's Kit routes directory */
 	routes_dir(): string;
 	/** the plugins listed beside `ogygia()` */

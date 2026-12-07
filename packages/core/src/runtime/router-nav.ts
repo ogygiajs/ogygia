@@ -30,6 +30,7 @@ import {
 	OG_MARK,
 	OG_OWNER,
 	OG_SLOT,
+	OG_STAND_INS,
 	OGYGIA_ANNOUNCER,
 	OGYGIA_DEV_HMR,
 	OGYGIA_GRAPH,
@@ -385,15 +386,15 @@ export function install_head_style(
 	return el;
 }
 
-/** Apply STREAMED-page late chunks after an SPA body swap: move each inert
- *  `<template data-og-late>` into its `og-late-slot` (stylesheets hoisted first via the same
- *  keyed head installer, so the swap never paints unstyled). On a full load the inline boot
- *  script in the streamed head does this progressively during parse — this is the swap-path
- *  twin. Islands inside the adopted content are custom elements: they connect and wake alone. */
+/** Apply STREAMED-page late chunks in a parsed page before an SPA body swap: move each inert
+ *  `<template data-og-late>` into its `og-late-slot` under `root` (stylesheets hoisted first via
+ *  the same keyed head installer, so the swap never paints unstyled). On a full load the inline
+ *  boot script in the streamed head does this during parse, so every region first connects with
+ *  its late content in place; this is the swap-path twin. */
 export function apply_late_templates(root: ParentNode): void {
 	for (const tpl of Array.from(root.querySelectorAll(`template[${OG_LATE}]`))) {
 		const id = tpl.getAttribute(OG_LATE) ?? '';
-		const slot = document.querySelector(`og-late-slot[${OG_SLOT}="${CSS.escape(id)}"]`);
+		const slot = root.querySelector(`og-late-slot[${OG_SLOT}="${CSS.escape(id)}"]`);
 		if (slot) {
 			const content = (tpl as HTMLTemplateElement).content;
 			for (const sheet of Array.from(content.querySelectorAll('link[rel="stylesheet"], style'))) {
@@ -735,6 +736,7 @@ export async function navigate(
 		link[L_FORMS_SNAPSHOT]?.(document.body, document_key(left));
 		prepare_spa_document(next);
 		apply_soft_invalidate_doc(doc);
+		apply_late_templates(doc.body);
 		if (swap === null) {
 			reconcile_body(document.body, doc.body, morph!);
 			built.reconciled = true;
@@ -750,7 +752,6 @@ export async function navigate(
 		page_hook('__og_restore_adopt')?.();
 		retire_page_head_copies(session());
 		release_head_nodes(unlisted, sheets_in_use);
-		apply_late_templates(document.body);
 		finish_spa_document();
 		link[L_FORMS_RESTORE]?.(document_key(dest));
 		document.dispatchEvent(new Event('og:after-swap'));
@@ -1086,19 +1087,32 @@ function adopt_title(next: Document): void {
 }
 
 function merge_head(new_head: HTMLHeadElement): Element[] {
+	for (const inner of new_head.querySelectorAll(':scope > * :is(base, meta, script, style, link)'))
+		if (never_adopted(inner)) inner.remove();
 	const current = document.head;
 	adopt_owner_record(document, current);
 	const current_nodes = live_page_head();
 	const next_keys = new Set<string>();
+	const next_sheets = new Set<string>();
 	for (const node of Array.from(new_head.children)) {
 		if (is_dangerous_head_node(node)) continue;
 		next_keys.add(head_node_key(node));
+		const sheet = node.getAttribute(OG_HEAD);
+		if (sheet !== null) next_sheets.add(`${node.localName} ${sheet}`);
 	}
 	const unlisted: Element[] = [];
 	for (const [key, node] of current_nodes) {
 		if (next_keys.has(key)) continue;
 		if (document_head_node(node)) continue;
-		if (node.hasAttribute(OGYGIA_REGION_CSS) || node.hasAttribute(OG_OWNER)) unlisted.push(node);
+		const sheet = node.getAttribute(OG_HEAD);
+		if (sheet !== null && next_sheets.has(`${node.localName} ${sheet}`)) continue;
+		if (
+			node.hasAttribute(OGYGIA_REGION_CSS) ||
+			node.hasAttribute(OG_OWNER) ||
+			sheet !== null ||
+			node.hasAttribute(OG_STAND_INS)
+		)
+			unlisted.push(node);
 		else node.remove();
 	}
 	const live = new Map(current_nodes);

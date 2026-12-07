@@ -359,6 +359,79 @@ bench(
 	}
 );
 
+const comment_left_open = (n: number) => [
+	'<x-card><p><!--',
+	...Array.from({ length: n }, () => 'a comment chunk -'),
+	'--></p></x-card>'
+];
+
+bench(
+	'rewrite scan, adversarial: a comment left open across as many chunks (linear)',
+	({ chunks }) => {
+		const state = scan_state(true);
+		let n = 0;
+		for (const chunk of chunks) n += scan(chunk, X, state, false).spans.length;
+		return n;
+	},
+	{
+		setup: () => ({ chunks: comment_left_open(UNMATCHED) }),
+		scale: (_ctx, k) => ({ chunks: comment_left_open(UNMATCHED * k) })
+	}
+);
+
+const staircase = (n: number) => '<div><x-a></x-a>'.repeat(n);
+
+bench(
+	'rewrite scan, adversarial: a staircase of nested elements, each holding a matched element (linear)',
+	({ html }) => scan(html, X, scan_state(true), false, true).spans.length,
+	{
+		setup: () => ({ html: staircase(UNMATCHED) }),
+		scale: (_ctx, k) => ({ html: staircase(UNMATCHED * k) })
+	}
+);
+
+const SCRIPT_RUNS = ['a <!-- b', ' <script> c', ' </script> d', ' --> e ', '<!-->', ' f -'];
+
+const script_left_open = (n: number) => [
+	'<x-card><p><script>',
+	...Array.from({ length: n }, (_, i) => SCRIPT_RUNS[i % SCRIPT_RUNS.length]),
+	'</script></p></x-card>'
+];
+
+bench(
+	'rewrite scan, adversarial: a script left open across as many chunks, through escaped and double-escaped runs (linear)',
+	({ chunks }) => {
+		const state = scan_state(true);
+		let n = 0;
+		for (const chunk of chunks) n += scan(chunk, X, state, false).spans.length;
+		return n;
+	},
+	{
+		setup: () => ({ chunks: script_left_open(UNMATCHED) }),
+		scale: (_ctx, k) => ({ chunks: script_left_open(UNMATCHED * k) })
+	}
+);
+
+const style_left_open = (n: number) => [
+	'<x-card><style>',
+	...Array.from({ length: n }, () => 'a{color:red} </styl'),
+	'</style></x-card>'
+];
+
+bench(
+	'rewrite scan, adversarial: a style left open across as many chunks (linear)',
+	({ chunks }) => {
+		const state = scan_state(true);
+		let n = 0;
+		for (const chunk of chunks) n += scan(chunk, X, state, false).spans.length;
+		return n;
+	},
+	{
+		setup: () => ({ chunks: style_left_open(UNMATCHED) }),
+		scale: (_ctx, k) => ({ chunks: style_left_open(UNMATCHED * k) })
+	}
+);
+
 function scoped_sheets(els: readonly RewriteElement[]) {
 	return scoped(els).map((html) => ({
 		html,

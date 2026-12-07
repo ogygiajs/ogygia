@@ -269,8 +269,46 @@ export const ERRORS = {
 			and line point at it. Pass plain data, or give the class a codec.
 		`
 	},
+	asset_path_unresolvable: {
+		text: (a: { path: string }): string => prose`
+			ogygia cannot make a URL for ${a.path}: Kit's \`asset()\` would read it as a route (it holds
+			a \`[\`, a \`(\` or an empty segment), and this Kit's answer for \`/_app\` is not its prefix
+			and the path, so the prefix cannot be taken from it.
+		`,
+		details: (): string => prose`
+			ogygia runs each URL it bakes through Kit's \`asset()\`. A path Kit would read as a route
+			(a \`[param]\`, a \`(group)\`, an empty segment) is not handed to Kit: ogygia takes Kit's
+			prefix from its answer for \`/_app\` and puts the path after it, as the path is a file.
+			Here Kit's answer was not a prefix and \`/_app\`, so no prefix could be read. Rename the
+			file or folder so its path has no \`[\`, \`(\` or \`//\`, or report the Kit setup that
+			answers this way.
+		`
+	},
+	prop_not_serializable: {
+		text: (a: { entry: string; detail: string }): string => prose`
+			island "${a.entry}": a captured prop is not serializable — ${a.detail}. Captured host values
+			cross the boundary via devalue; functions/Promises cannot, and a class instance only can
+			when the class declares a static [ogygia.wire] codec. Pass a serializable value, add a
+			codec, or move that logic inside the island component.
+		`,
+		details: (): string => prose`
+			An island's props are serialized into the page so the browser can hydrate it. Functions
+			and promises cannot be serialized, and a class instance can only when its class declares
+			a wire codec.
+
+			Pass plain data, give the class a codec, or move the logic inside the island.
+		`
+	},
 	function_prop_cannot_cross: {
-		text: (a: { where: string; reason: string }): string => prose`
+		text: (a: { where: string; reason: string; to?: 'region' }): string =>
+			a.to === 'region'
+				? prose`
+			${a.where} is a function that can't cross into the region — ${a.reason}. A region's props
+			go to its endpoint as data and come back on each render, so they must be serializable:
+			pass data as props and keep the behavior inside the region's component. A snippet
+			crosses as the HTML it renders.
+		`
+				: prose`
 			${a.where} is a function that can't cross the island boundary — ${a.reason}. Island props
 			must be SERIALIZABLE; a function crosses only as a Svelte snippet that freezes to HTML, and
 			this one didn't. Usually one of:
@@ -294,6 +332,28 @@ export const ERRORS = {
 			crosses. The handle carries the locals it reads as values, so assigning to the page's state
 			from it changes only its own copy. A snippet with parameters crosses live when it is declared as a
 			snippet. Children that contain another island cannot be frozen yet.
+		`
+	},
+	store_method_cannot_cross: {
+		text: (a: {
+			where: string;
+			method: string;
+			to?: 'region';
+			accessor?: boolean;
+		}): string => prose`
+			${a.where} holds a store whose ${a.accessor ? 'accessor' : 'method'} \`${a.method}\` can't
+			cross to the browser:
+			ogygia does not know the factory that makes the store, so only its value would cross, as a
+			plain writable. Mark its factory with import.meta.og.store(factory) so the
+			${a.to === 'region' ? 'region' : 'island'} rebuilds the store, methods and all, from its
+			value.
+		`,
+		details: (): string => prose`
+			A store crosses into an island as its value, and the island rebuilds it. A plain store
+			(subscribe, set, update) is rebuilt as a writable. A store with methods of its own, such as
+			a persisted store's \`reset\`, needs its factory on the other side, because methods are
+			code and never cross. The build finds most factories on its own; mark any other with
+			\`import.meta.og.store(factory)\`.
 		`
 	},
 	snippet_freeze_not_installed: {
@@ -725,6 +785,36 @@ export const WARNINGS = {
 			a few times; the fallback stands until one succeeds. The error follows the message.
 		`
 	},
+	island_not_put_back: {
+		text: (a: { entry: string; why: 'no-copy' | 'broke' | 'unpaired'; lost?: string }): string =>
+			({
+				broke: prose`
+					${a.entry} failed to hydrate, and putting its server HTML back threw (the error
+					follows): the region is left as the failed hydrate left it
+				`,
+				unpaired: prose`
+					${a.entry} failed to hydrate, and its server HTML is back, but a script added, moved,
+					removed or rewrote elements, so these could not be matched to the server copy for sure
+					and what they held is lost: ${a.lost ?? ''}
+				`,
+				'no-copy': prose`
+					${a.entry} failed to hydrate, and ogygia kept no copy of its server HTML to put back
+					(for example, the region is over 512 KB): the region is left as the failed hydrate left it
+				`
+			})[a.why],
+		details: (): string => prose`
+			When an island's hydrate fails, ogygia puts back the HTML the server sent, from a copy it
+			keeps when the region connects, and moves back every part the hydrate never owned (kept
+			widgets, lakes, nested regions, raw HTML ranges) and what the visitor typed. It keeps no
+			copy of a region over 512 KB, to bound memory, nor of one that was empty when it
+			connected. Each element is matched to the copy by its tag, id, name, type and value
+			attribute. An element a script added or moved, or a look-alike in a group a script added
+			to or removed from, keeps nothing, so no value lands in a field it did not come from;
+			what such an element held is named here. If the put-back itself throws, its error follows this
+			message. The error that failed the hydrate is reported beside it: fix that error, or split
+			a big region so each part stays under the cap.
+		`
+	},
 	island_healed: {
 		text: (a: { entry: string; drift?: string | null }): string => prose`
 			island "${a.entry}" was edited while it slept (its light DOM no longer matched the server
@@ -1083,18 +1173,6 @@ export const WARNINGS = {
 			ogygia bug: please report it with the page that shows it.
 		`
 	},
-	store_not_extensible: {
-		text: (a: { tag: string }): string => prose`
-			store "${a.tag}": the store object is not extensible (frozen/sealed), so it cannot carry
-			its factory brand — it will cross boundaries as a plain writable (custom methods
-			unavailable). Brand before freezing, or leave the store extensible.
-		`,
-		details: (): string => prose`
-			A store crosses into an island with a mark naming the factory that rebuilds it. A frozen
-			store cannot take the mark, so it crosses as a plain writable. Freeze it after it is
-			branded, or leave it extensible.
-		`
-	},
 	store_factory_missing: {
 		text: (a: { tag: string }): string => prose`
 			store "${a.tag}": factory not loaded in this bundle — degraded to a plain writable (custom
@@ -1307,6 +1385,19 @@ export const WARNINGS = {
 			its \`view-transition-name\`. When two elements on a page share a name, the browser skips
 			the whole transition, not only that pair. Give each element its own name, or name only one:
 			two \`<Img morph>\` of one source on a page share \`og-img-<id>\`, so keep \`morph\` on one.
+		`
+	},
+	rule_slot_markup_kept: {
+		text: (a: { detail: string }): string =>
+			`rule broken, an island's slot keeps the markup the server sent for it: ${a.detail}`,
+		details: (): string => prose`
+			Dev and e2e only (a rule ogygia checks on itself). Content the page passes into an island
+			is rendered in place inside an \`<ogygia-slot>\`. When the island shows that content again
+			(an \`{#if}\` around \`{@render children()}\`), it rebuilds it from the markup the server
+			sent, kept when that markup reached the page, before any island in it woke. A slot of a
+			mounted island had none kept, or kept it only after an island inside it mounted, so showing
+			it again would lose its content or fail to hydrate. Please report it with the page that
+			shows it.
 		`
 	},
 	rule_region_program_shipped: {

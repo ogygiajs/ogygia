@@ -47,3 +47,27 @@ describe('parse_module', () => {
 		}
 	});
 });
+
+describe('parse_region', () => {
+	it('says a script it cannot parse that holds a macro call, naming the file and the dialect, once per version of that script (#2313)', async () => {
+		const { parse_region } = await import('../src/parse/oxc.ts');
+		const out: string[] = [];
+		const spy = vi.spyOn(console, 'warn').mockImplementation((...a: unknown[]) => {
+			out.push(a.map(String).join(' '));
+		});
+		try {
+			const code = `const nav = import.meta.og.bake(() => 1);\nconst = ;`;
+			const region = { code, offset: 0, lang: 'ts' as const };
+			expect(parse_region(region, '/app/src/lib/Nav.svelte').ok).toBe(false);
+			expect(parse_region(region, '/app/src/lib/Nav.svelte').ok).toBe(false);
+			const said = out.filter((s) => s.includes('macro_script_unparsed'));
+			expect(said).toHaveLength(1);
+			expect(said[0]).toContain('Nav.svelte');
+			expect(said[0]).toContain('TypeScript');
+			parse_region({ code: 'const = ;', offset: 0, lang: 'js' }, '/app/src/lib/Plain.svelte');
+			expect(out.filter((s) => s.includes('Plain.svelte'))).toEqual([]);
+		} finally {
+			spy.mockRestore();
+		}
+	});
+});

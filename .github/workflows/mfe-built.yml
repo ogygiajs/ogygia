@@ -5,7 +5,7 @@ name: mfe built
 # specs in Chromium (`OGYGIA_MFE_BUILD=1`, packages/federation/e2e/mfe.ts). The e2e job runs them on
 # dev servers, which turn every runtime feature on, so a feature a production build leaves out is
 # only seen here (#909). One job. It runs on a push to main, every night, on a manual run, and on a
-# pull request that carries or earns `ci:full` (.github/scripts/ci-labels.ts). It reports and does
+# pull request that carries `ci:full`, added by hand (.github/scripts/ci-labels.ts). It reports and does
 # not block.
 
 on:

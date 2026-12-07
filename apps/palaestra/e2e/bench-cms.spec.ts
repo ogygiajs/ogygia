@@ -12,6 +12,7 @@
 //   pnpm --filter palaestra e2e bench-cms
 import { test, check, sleep } from '@ogygia/tooling/e2e';
 import type { Page } from '@playwright/test';
+import { drawn } from './_drawn.ts';
 
 type Xw = { connect: number; disconnect: number; construct: number };
 const xw = (page: Page) => page.evaluate(() => (window as unknown as { __xw: Xw }).__xw);
@@ -77,7 +78,7 @@ test.describe('the large CMS page with big holes', () => {
 			'the below-the-fold hole waits for the visitor',
 			(await page.locator('[data-big-hole="a"]').count()) === 0
 		);
-		await page.locator('ogygia-region[render="defer"]').nth(1).scrollIntoViewIfNeeded();
+		await drawn(page.locator('ogygia-region[render="defer"]').nth(1)).scrollIntoViewIfNeeded();
 		await page.waitForSelector('[data-big-hole="a"]', { timeout: 10_000 });
 		const bytes = await page.evaluate(
 			() => document.querySelector('[data-big-hole="a"]')!.outerHTML.length

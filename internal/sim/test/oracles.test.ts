@@ -1,5 +1,6 @@
 // The oracles on the palaestra build: a page at rest keeps ogygia's rules, has no errors, and
 // equals a fresh hard load of its URL. (Skipped without `OGYGIA_RULES=1 vite build` there.)
+import { dedent } from '../../../packages/core/src/contract/dedent.ts';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -521,12 +522,13 @@ describe('an island that wakes on its own is awake', () => {
 		body: string,
 		wire: Array<[string, number | 'dropped']> = [],
 		hidden = false,
-		behind: { seen?: boolean; framed?: boolean; waits?: boolean; told?: boolean } = {}
+		behind: { seen?: boolean; framed?: boolean; waits?: boolean; told?: boolean } = {},
+		path = '/p1'
 	) => {
 		const { framed = false, seen = framed, waits = false, told = true } = behind;
 		const { Window } = await import('happy-dom');
 		// (the simulator's viewport: src/layout.ts)
-		const w = new Window({ url: 'https://app.test/p1', width: 1280, height: 720 });
+		const w = new Window({ url: `https://app.test${path}`, width: 1280, height: 720 });
 		w.document.write(`<html><body>${body}</body></html>`);
 		const tab = {
 			realm: 'tab-1#1',
@@ -537,7 +539,7 @@ describe('an island that wakes on its own is awake', () => {
 			framed: new Set(framed ? ['tab-1#1'] : []),
 			platform: { waits_frame: () => waits },
 			owes_frame: () => waits || !told,
-			page: { mainFrame: { url: 'https://app.test/p1', document: w.document } }
+			page: { mainFrame: { url: `https://app.test${path}`, document: w.document } }
 		} as unknown as Parameters<typeof islands_wake>[0];
 		const world = {
 			fired_in: new Map(),
@@ -568,6 +570,13 @@ describe('an island that wakes on its own is awake', () => {
 		expect(load?.oracle).toBe('islands-wake');
 		expect(load?.detail).toContain('wake="load"');
 		expect((await at_rest(island('idle')))?.oracle).toBe('islands-wake');
+	});
+
+	it('an island that throws as it hydrates on purpose stays asleep on its page, and only there (seed 1000056315, /slot-markup/failed)', async () => {
+		expect(await at_rest(island('load'), [], false, {}, '/slot-markup/failed')).toBeNull();
+		expect((await at_rest(island('load'), [], false, {}, '/slot-markup/hole'))?.oracle).toBe(
+			'islands-wake'
+		);
 	});
 
 	it('passes an awake one, one waiting for the visitor or the screen, and one in a faulted document', async () => {
@@ -948,6 +957,7 @@ describe('hydrates as sent', () => {
 				page: { mainFrame: { url: `https://app.test${path}` } }
 			}) as unknown as Parameters<typeof hydrates_as_sent>[0];
 		expect(hydrates_as_sent(tab('/hole-kit-rebuild'))).toBeNull();
+		expect(hydrates_as_sent(tab('/slot-markup/failed'))).toBeNull();
 		expect(warned(tab('/hole-kit-rebuild'))).toEqual([]);
 		expect(hydrates_as_sent(tab('/plain'))?.oracle).toBe('ssr-hydrate');
 	});
@@ -1032,6 +1042,25 @@ describe('page errors', () => {
 
 	it('a document whose own HTML was changed on the way may say anything (seed 150)', () => {
 		expect(page_errors(tab(said), world('https://app.test/split-brain'))).toBeNull();
+	});
+
+	it('the error of an island that throws as it hydrates on purpose is what its page is for, and only that error, only there (seed 1000056315)', () => {
+		const at = (path: string, line: string) =>
+			({
+				realm: 'tab-1#1',
+				name: 'tab-1',
+				documents: 1,
+				errors: [],
+				console: [line],
+				page: { mainFrame: { url: `https://app.test${path}` } }
+			}) as unknown as Parameters<typeof page_errors>[0];
+		const thrown =
+			'error: OgygiaError: [ogygia] https://ogygiajs.dev/e/island_hydrate_failed Error: this island never hydrates';
+		expect(page_errors(at('/slot-markup/failed', thrown))).toBeNull();
+		expect(page_errors(at('/slot-markup/hole', thrown))?.oracle).toBe('page-errors');
+		expect(page_errors(at('/slot-markup/failed', 'error: TypeError: x is undefined'))?.oracle).toBe(
+			'page-errors'
+		);
 	});
 
 	it('a changed chunk does not excuse a TypeError', () => {
@@ -1629,6 +1658,21 @@ describe('what a filed bug says', () => {
 		]);
 		expect(said.known.map((k) => k.issue)).toEqual([1158]);
 		expect(said.left).toEqual(['unhandled: TypeError: something else']);
+	});
+});
+
+describe('what #1046 says', () => {
+	it('is its Bad Request, unhandled or as the region it took down says it (seeds 1000046536, 1000047437, 1000054903: the region now goes down with a code, so the line names region_rerender_failed, #2392)', () => {
+		const region = dedent`
+			error: OgygiaError: [ogygia] https://ogygiajs.dev/e/region_rerender_failed?entry=%2F_app%2Fogygia%2Fog-region.43a7cb1e808b.js
+			OgygiaError: [ogygia] https://ogygiajs.dev/e/region_rerender_failed?entry=%2F_app%2Fogygia%2Fog-region.43a7cb1e808b.js
+			    at new r (https://app.test/_app/immutable/chunks/J-0T-mAp.js:1:190) {"message":"Bad Request"}
+		`;
+		const other =
+			'error: OgygiaError: [ogygia] https://ogygiajs.dev/e/region_rerender_failed?entry=x\n    at y {"message":"Internal Error"}';
+		const said = known_said(['unhandled: {"message":"Bad Request"}', region, other]);
+		expect(said.known.map((k) => k.issue)).toEqual([1046]);
+		expect(said.left).toEqual([other]);
 	});
 });
 

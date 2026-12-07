@@ -1,6 +1,6 @@
 // A region takes no box of its own (the server writes it `display: contents`): where it lies is read
 // from what it renders, by the same walk the viewport watch uses to decide it is on screen.
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { drawn_box as box_of } from '../../src/runtime/region-box.ts';
 import { REACH } from '../../src/runtime/region-reach.ts';
 
@@ -108,6 +108,175 @@ it('a region that draws only text, below the fold, is seen once it is scrolled t
 	scrollTo(0, innerHeight * 2.5);
 	await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
 	scrollTo(0, 0);
+});
+
+async function seen_after_move(wrap: string, moved: string): Promise<void> {
+	root = document.createElement('div');
+	root.innerHTML = `<p data-top style="margin: 0"></p><div style="height: ${innerHeight * 3}px"></div><div style="height: 40px">${wrap}<ogygia-region style="display:contents">hello</ogygia-region>${wrap ? '</span>' : ''}</div>`;
+	document.body.prepend(root);
+	const el = root.querySelector('ogygia-region')!;
+	let fired = 0;
+	once_on_screen(el, '0px', () => fired++);
+	await frame();
+	await frame();
+	expect(fired).toBe(0);
+	root.querySelector('[data-top]')!.append(root.querySelector(moved)!);
+	await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
+}
+
+it('a region that draws only text, when the app moves it from a box below the screen into one on it, is seen on screen (#2472)', () =>
+	seen_after_move('', 'ogygia-region'));
+
+it('a region that draws only text, when the app moves a box-less wrapper around it from a box below the screen into one on it, is seen on screen (#2472)', () =>
+	seen_after_move('<span data-wrap style="display:contents">', '[data-wrap]'));
+
+async function seen_after_restyle(
+	wrap_attrs: string,
+	restyle: (wrap: HTMLElement, root: HTMLElement) => void
+): Promise<void> {
+	root = document.createElement('div');
+	root.innerHTML = `<style>.boxless { display: contents } .pinned { display: block; position: fixed; top: 0 } [data-state=open].boxless, .pinned-above .boxless, .pin-zz .boxless { display: block; position: fixed; top: 0 }</style><div style="height: ${innerHeight * 3}px"></div><div class="pin-zz" data-pin style="height: 10px"></div><div data-holder-parent><div style="height: 40px"><span data-wrap ${wrap_attrs}><ogygia-region style="display:contents">hello</ogygia-region></span></div></div>`;
+	document.body.prepend(root);
+	const el = root.querySelector('ogygia-region')!;
+	let fired = 0;
+	once_on_screen(el, '0px', () => fired++);
+	await new Promise((done) => setTimeout(done, 300));
+	await frame();
+	expect(fired).toBe(0);
+	restyle(root.querySelector<HTMLElement>('[data-wrap]')!, root);
+	await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
+}
+
+it('a region that draws only text, when the app restyles a box-less wrapper around it to draw on screen, is seen on screen (#2476)', () =>
+	seen_after_restyle('style="display:contents"', (wrap) => {
+		wrap.style.cssText = 'display: block; position: fixed; top: 0';
+	}));
+
+it('a region that draws only text, when the app gives a box-less wrapper around it a class that draws it on screen, is seen on screen (#2476)', () =>
+	seen_after_restyle('class="boxless"', (wrap) => {
+		wrap.className = 'pinned';
+	}));
+
+it('a region that draws only text, when the app sets an attribute a selector draws a box-less wrapper around it on screen by, is seen on screen (#2476)', () =>
+	seen_after_restyle('class="boxless" data-state="closed"', (wrap) => {
+		wrap.dataset.state = 'open';
+	}));
+
+it('a region that draws only text, when the app moves its holder under an element whose class draws a box-less wrapper around it on screen, is seen on screen (#2476)', () =>
+	seen_after_restyle('class="boxless"', (_wrap, root) => {
+		root.querySelector('[data-pin]')!.append(root.querySelector('[data-holder-parent]')!);
+	}));
+
+it('a region that draws only text, whose holder the app moves into a plain element below the screen, is seen on screen once that element gets a class that draws a box-less wrapper around it there (#2476 review 4)', async () => {
+	root = document.createElement('div');
+	root.innerHTML = `<style>.boxless { display: contents } .pin-zz .boxless { display: block; position: fixed; top: 0 }</style><div style="height: ${innerHeight * 3}px"></div><div data-plain></div><div data-holder-parent><div style="height: 40px"><span data-wrap class="boxless"><ogygia-region style="display:contents">hello</ogygia-region></span></div></div>`;
+	document.body.prepend(root);
+	const el = root.querySelector('ogygia-region')!;
+	let fired = 0;
+	once_on_screen(el, '0px', () => fired++);
+	await new Promise((done) => setTimeout(done, 300));
+	await frame();
+	expect(fired).toBe(0);
+	const plain = root.querySelector('[data-plain]')!;
+	plain.append(root.querySelector('[data-holder-parent]')!);
+	await new Promise((done) => setTimeout(done, 300));
+	await frame();
+	expect(fired).toBe(0);
+	plain.classList.add('pin-zz');
+	await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
+});
+
+it('a region that draws only text, when the app gives the body a class that draws a box-less wrapper around it on screen, is seen on screen (#2476)', async () => {
+	try {
+		await seen_after_restyle('class="boxless"', () => document.body.classList.add('pinned-above'));
+	} finally {
+		document.body.classList.remove('pinned-above');
+	}
+});
+
+/** Counts the layout reads made from now on (an element's box, a text range's boxes). */
+function count_reads(): { readonly n: number; stop: () => void } {
+	const spies = [
+		vi.spyOn(Element.prototype, 'getBoundingClientRect'),
+		vi.spyOn(Element.prototype, 'getClientRects'),
+		vi.spyOn(Range.prototype, 'getBoundingClientRect'),
+		vi.spyOn(Range.prototype, 'getClientRects')
+	];
+	return {
+		get n() {
+			return spies.reduce((sum, spy) => sum + spy.mock.calls.length, 0);
+		},
+		stop: () => {
+			for (const spy of spies) spy.mockRestore();
+		}
+	};
+}
+
+it('text-only regions read no layout when a script writes a style on the page that leaves every one of them box-less in the same box, once or many times in a frame (#2476)', async () => {
+	root = document.createElement('div');
+	const one =
+		'<p style="margin: 0"><span style="display:contents"><ogygia-region style="display:contents">hello</ogygia-region></span></p>';
+	root.innerHTML = `<div style="height: ${innerHeight * 3}px"></div>${one.repeat(20)}`;
+	document.body.prepend(root);
+	const stops = [...root.querySelectorAll('ogygia-region')].map((el) =>
+		watch_viewport(el, '0px', () => {})
+	);
+	const html = document.documentElement;
+	try {
+		await new Promise((done) => setTimeout(done, 300));
+		await frame();
+		const reads = count_reads();
+		html.style.setProperty('--scroll', '1');
+		await frame();
+		for (let i = 2; i < 7; i++) {
+			html.style.setProperty('--scroll', String(i));
+			await Promise.resolve();
+		}
+		await frame();
+		await frame();
+		const n = reads.n;
+		reads.stop();
+		expect(n).toBe(0);
+	} finally {
+		html.style.removeProperty('--scroll');
+		for (const stop of stops) stop();
+	}
+});
+
+it('text-only regions read no layout on each of many writes in a frame that give a wrapper around them a box, only at the frame (#2476)', async () => {
+	root = document.createElement('div');
+	const one =
+		'<p style="margin: 0"><span class="w" style="display:contents"><ogygia-region style="display:contents">hello</ogygia-region></span></p>';
+	root.innerHTML = `<style>.boxed .w { display: inline !important }</style><div style="height: ${innerHeight * 3}px"></div>${one.repeat(20)}`;
+	document.body.prepend(root);
+	const stops = [...root.querySelectorAll('ogygia-region')].map((el) =>
+		watch_viewport(el, '0px', () => {})
+	);
+	const html = document.documentElement;
+	try {
+		await new Promise((done) => setTimeout(done, 300));
+		await frame();
+		let reads = count_reads();
+		html.classList.add('boxed');
+		await frame();
+		const once = reads.n;
+		reads.stop();
+		html.classList.remove('boxed');
+		await frame();
+		await frame();
+		reads = count_reads();
+		for (let i = 0; i < 5; i++) {
+			html.classList.toggle('boxed');
+			await Promise.resolve();
+		}
+		const before_frame = reads.n;
+		reads.stop();
+		expect(once).toBeGreaterThan(0);
+		expect(before_frame).toBe(0);
+	} finally {
+		html.classList.remove('boxed');
+		for (const stop of stops) stop();
+	}
 });
 
 /** Every change to the style attribute of `el` from now on. */

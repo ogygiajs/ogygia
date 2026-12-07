@@ -82,7 +82,15 @@ function open_give_ups(path: string): GivenUp[] {
 	return open;
 }
 
+/** The last read of a failed value in this tab, a new record per read: a render that threw after
+ *  the record changed read a value no render can read. Kept on the global
+ *  `Symbol.for('ogygia.failed-value-reads')`, which a hydrate reads with no import of this module. */
+export type FailedReads = { last: unknown };
+
+const READS = Symbol.for('ogygia.failed-value-reads');
+
 const fail_read = (error: unknown) => (): never => {
+	(globalThis as Record<symbol, FailedReads>)[READS] = { last: error };
 	throw error;
 };
 

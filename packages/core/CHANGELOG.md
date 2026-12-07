@@ -1,5 +1,252 @@
 # @ogygia/core
 
+## 0.18.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @ogygia/machine@0.18.1
+
+## 0.18.0
+
+### Minor Changes
+
+- [#2470](https://github.com/ogygiajs/ogygia/pull/2470) [`40a0b15`](https://github.com/ogygiajs/ogygia/commit/40a0b15a83a98ff8dba6e6722248bc63a7467cdb) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Every `<ogygia-region>` the server writes is now `display: contents`: it takes no box, its elements lay out as the parent's own, and CSS setting the wrapper's margin or size, or its display without `!important`, no longer applies.
+
+- [#2524](https://github.com/ogygiajs/ogygia/pull/2524) [`0b45173`](https://github.com/ogygiajs/ogygia/commit/0b45173bde615a2695293fc49b60828bdf46d6fc) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Behavior change: a held or server region's prop that is a function, or a store with methods ogygia cannot rebuild, is now refused, naming the region and the prop, instead of the region quietly losing its endpoint.
+
+- [#2470](https://github.com/ogygiajs/ogygia/pull/2470) [`40a0b15`](https://github.com/ogygiajs/ogygia/commit/40a0b15a83a98ff8dba6e6722248bc63a7467cdb) Thanks [@PuruVJ](https://github.com/PuruVJ)! - For `wake="visible"`, a box-less `<ogygia-region>` that holds a box-less web component, shadow host, slot, or element with drawing generated content now counts as on screen; wrap the component in a box for exact laziness.
+
+- [#2524](https://github.com/ogygiajs/ogygia/pull/2524) [`0b45173`](https://github.com/ogygiajs/ogygia/commit/0b45173bde615a2695293fc49b60828bdf46d6fc) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Behavior change: a custom store with extra methods (such as a persisted store's `reset`) whose factory ogygia does not know is now refused, naming the method; fix it by wrapping its factory in `import.meta.og.store(factory)`.
+
+- [#2319](https://github.com/ogygiajs/ogygia/pull/2319) [`d088ec9`](https://github.com/ogygiajs/ogygia/commit/d088ec98fdf72d6af20b853dc3412af1f267d56a) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The dev-only seed-shaping messages now name `datashake()` instead of `dataShake()`.
+
+- [#2419](https://github.com/ogygiajs/ogygia/pull/2419) [`4e0efc8`](https://github.com/ogygiajs/ogygia/commit/4e0efc87e9f679fa3440898a21fcb4325902ae03) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A callback that takes no arguments and reaches an island's props at render now stops the server render with `function_prop_cannot_cross`, instead of arriving in the browser as an empty prop.
+
+### Patch Changes
+
+- [#2513](https://github.com/ogygiajs/ogygia/pull/2513) [`838cd91`](https://github.com/ogygiajs/ogygia/commit/838cd91a97e76fef784dccc9553ba0a832515b20) Thanks [@PuruVJ](https://github.com/PuruVJ)! - An ogygia URL whose path Kit would read as a route (a `[param]`, a `(group)` or an empty segment) now keeps its path after Kit's prefix, instead of throwing Kit's missing-parameter error.
+
+- [#2536](https://github.com/ogygiajs/ogygia/pull/2536) [`0677d52`](https://github.com/ogygiajs/ogygia/commit/0677d52df840be2d0f91b7b4d3ab2673a264ae9f) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A navigation to a page whose holes are still loading in a batch the page it leaves sent no longer asks for them again: the batch goes on for the next page.
+
+- [#2443](https://github.com/ogygiajs/ogygia/pull/2443) [`552a84f`](https://github.com/ogygiajs/ogygia/commit/552a84f0185a35c0813bc7c461e82255a3b60d80) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A server-router page that a router module imports with `import()` now has its component CSS linked, in dev and in a build, without loading it when the router starts.
+
+- [#2394](https://github.com/ogygiajs/ogygia/pull/2394) [`e859667`](https://github.com/ogygiajs/ogygia/commit/e859667b209e3153c8d0f295caf8698814f17600) Thanks [@PuruVJ](https://github.com/PuruVJ)! - When the server answers a batch of regions with a server error or a 429, the batch counts as one failed try and its regions ask again together.
+
+- [#2379](https://github.com/ogygiajs/ogygia/pull/2379) [`680748e`](https://github.com/ogygiajs/ogygia/commit/680748ed56195ff9ce5b3546a0c1eaf01566bbb0) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A batch of holes now waits 17 s of quiet instead of 10 s before giving up, so a slow upstream no longer makes every hole ask again on its own.
+
+- [#2555](https://github.com/ogygiajs/ogygia/pull/2555) [`be539ee`](https://github.com/ogygiajs/ogygia/commit/be539eee0e33bc1f49b8edf550321dd97be0f78e) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A `</body>` inside a `<template>` no longer counts as the end of the page's body, so scripts injected before the body's end land where the browser runs them, even when the template opened in an earlier chunk.
+
+- [#2520](https://github.com/ogygiajs/ogygia/pull/2520) [`2cd8973`](https://github.com/ogygiajs/ogygia/commit/2cd8973df3bff95f7b5bc7c5c8cfed313ed7ea6c) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A callback that takes arguments, handed to an island from a component's props, now stops the render with `function_prop_cannot_cross` instead of crossing silently as an empty snippet.
+
+- [#2376](https://github.com/ogygiajs/ogygia/pull/2376) [`f5c87ae`](https://github.com/ogygiajs/ogygia/commit/f5c87ae9ebb38c39d82f1ec79ff18a80a6a7be99) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A transportable class module whose code throws as it runs is now said as a module that threw (`failure=threw`), not as a download that got an error status.
+
+- [#2376](https://github.com/ogygiajs/ogygia/pull/2376) [`f5c87ae`](https://github.com/ogygiajs/ogygia/commit/f5c87ae9ebb38c39d82f1ec79ff18a80a6a7be99) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A transportable class module whose URL is on no code origin of the page is now said as refused, not as a module whose code threw.
+
+- [#2527](https://github.com/ogygiajs/ogygia/pull/2527) [`4bccae7`](https://github.com/ogygiajs/ogygia/commit/4bccae70b7db66bf447e0b1f92b2ec73e3c6aa40) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A Svelte component passed as an island or region prop is now refused with `function_prop_cannot_cross` instead of crossing as a frozen copy of its default render.
+
+- [#2524](https://github.com/ogygiajs/ogygia/pull/2524) [`0b45173`](https://github.com/ogygiajs/ogygia/commit/0b45173bde615a2695293fc49b60828bdf46d6fc) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A `setContext` store with methods ogygia cannot rebuild no longer stops the page: that key stays out of islands, the server warns `store_method_cannot_cross` naming it, and an island that reads it fails with that code.
+
+- [#2362](https://github.com/ogygiajs/ogygia/pull/2362) [`7f0c8ed`](https://github.com/ogygiajs/ogygia/commit/7f0c8ed7f8534283cb62b57da0500f5d223e632a) Thanks [@PuruVJ](https://github.com/PuruVJ)! - `ogygia.handle()` now records the cookies a request sets, so an answer a plugin builds outside Kit's `resolve` can send them.
+
+- [#2419](https://github.com/ogygiajs/ogygia/pull/2419) [`4e0efc8`](https://github.com/ogygiajs/ogygia/commit/4e0efc87e9f679fa3440898a21fcb4325902ae03) Thanks [@PuruVJ](https://github.com/PuruVJ)! - In dev, a cookie a hook sets before `ogygia.handle()` runs is now reported as `cookie_set_before_handle`, since a plugin's own answer cannot send it.
+
+- [#2379](https://github.com/ogygiajs/ogygia/pull/2379) [`680748e`](https://github.com/ogygiajs/ogygia/commit/680748ed56195ff9ce5b3546a0c1eaf01566bbb0) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The holes a page loads at once now start as one batch request from the head, so the page's `load` runs once per page view instead of once per hole.
+
+- [#2394](https://github.com/ogygiajs/ogygia/pull/2394) [`e859667`](https://github.com/ogygiajs/ogygia/commit/e859667b209e3153c8d0f295caf8698814f17600) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A region whose link has expired (a page kept in a cache longer than its links last) asks for a fresh link at once, instead of first sending a request the server refuses.
+
+- [#2524](https://github.com/ogygiajs/ogygia/pull/2524) [`0b45173`](https://github.com/ogygiajs/ogygia/commit/0b45173bde615a2695293fc49b60828bdf46d6fc) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A callback kept as an extra property of an array, a Date, a RegExp, a Map, a Set or a boxed value in an island prop is now refused, instead of being dropped without a word.
+
+- [#2376](https://github.com/ogygiajs/ogygia/pull/2376) [`f5c87ae`](https://github.com/ogygiajs/ogygia/commit/f5c87ae9ebb38c39d82f1ec79ff18a80a6a7be99) Thanks [@PuruVJ](https://github.com/PuruVJ)! - On a Kit page, a page fact holding a value whose class did not load no longer makes dev warn `region_newer_page_data` for that key when it matches the page data.
+
+- [#2440](https://github.com/ogygiajs/ogygia/pull/2440) [`05f9114`](https://github.com/ogygiajs/ogygia/commit/05f9114eaf76903330faf6ef993afe00e310bb0d) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A resource marked `fetchpriority="HIGH"` in any letter case now counts as critical in happy-dom, as it already did in browsers.
+
+- [#2376](https://github.com/ogygiajs/ogygia/pull/2376) [`f5c87ae`](https://github.com/ogygiajs/ogygia/commit/f5c87ae9ebb38c39d82f1ec79ff18a80a6a7be99) Thanks [@PuruVJ](https://github.com/PuruVJ)! - An island or live region whose first `$effect` or `onMount` throws now fails its own wake and says `island_hydrate_failed` once and tells `regionFailed`, while every other region still wakes.
+
+- [#2440](https://github.com/ogygiajs/ogygia/pull/2440) [`05f9114`](https://github.com/ogygiajs/ogygia/commit/05f9114eaf76903330faf6ef993afe00e310bb0d) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Leaving a page with a form no longer throws in happy-dom, and a form marked `autocomplete="OFF"` in any letter case keeps no field there.
+
+- [#2524](https://github.com/ogygiajs/ogygia/pull/2524) [`0b45173`](https://github.com/ogygiajs/ogygia/commit/0b45173bde615a2695293fc49b60828bdf46d6fc) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A frozen or sealed store marked with its factory now crosses with its methods rebuilt, instead of warning `store_not_extensible` and arriving as a plain writable.
+
+- [#2416](https://github.com/ogygiajs/ogygia/pull/2416) [`c899d8b`](https://github.com/ogygiajs/ogygia/commit/c899d8bd70f035b3fbf574e71c32474dd7e460ef) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A router navigation no longer adds a second copy of a page sheet a deferred region already put in the head.
+
+- [#2419](https://github.com/ogygiajs/ogygia/pull/2419) [`4e0efc8`](https://github.com/ogygiajs/ogygia/commit/4e0efc87e9f679fa3440898a21fcb4325902ae03) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A cached region that reads `page.data` now looks its page up on a cache hit too.
+
+- [#2419](https://github.com/ogygiajs/ogygia/pull/2419) [`4e0efc8`](https://github.com/ogygiajs/ogygia/commit/4e0efc87e9f679fa3440898a21fcb4325902ae03) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A cached region that reads no page data no longer carries page data that another region in the same batch asked for.
+
+- [#2377](https://github.com/ogygiajs/ogygia/pull/2377) [`4af8a3a`](https://github.com/ogygiajs/ogygia/commit/4af8a3ae80081cb80850bf323ec4a7a3b99cbd38) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A cached region (a hole with `maxAge`) that reads `page.data` is now kept only for visitors with the same page data, and never after a failed lookup, so one visitor's data never reaches another.
+
+- [#2394](https://github.com/ogygiajs/ogygia/pull/2394) [`e859667`](https://github.com/ogygiajs/ogygia/commit/e859667b209e3153c8d0f295caf8698814f17600) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A page's failing regions share one retry budget, so ten regions failing for good send at most twelve requests instead of thirty, while regions in a short server blip all still fill.
+
+- [#2394](https://github.com/ogygiajs/ogygia/pull/2394) [`e859667`](https://github.com/ogygiajs/ogygia/commit/e859667b209e3153c8d0f295caf8698814f17600) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A region that failed to load waits a random part of its retry time, so the regions of a page that failed together no longer all ask the server again at the same moment.
+
+- [#2458](https://github.com/ogygiajs/ogygia/pull/2458) [`28ddb73`](https://github.com/ogygiajs/ogygia/commit/28ddb73bf2874339975bb5371aabe44a4572b592) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A render that reads an identity header a proxy adds (a user, email, principal, OIDC, JWT assertion or client certificate header) is now treated as personal, so its cached output is never shared across visitors.
+
+- [#2437](https://github.com/ogygiajs/ogygia/pull/2437) [`584e31e`](https://github.com/ogygiajs/ogygia/commit/584e31e2725110bc8938bc1f4da90a709b9ca2e9) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A failed hydrate that cannot fully put the server HTML back now says so with `island_not_put_back`: no copy was kept (a region over 512 KB, or empty at connect), its elements no longer line up, or the put-back threw.
+
+- [#2362](https://github.com/ogygiajs/ogygia/pull/2362) [`7f0c8ed`](https://github.com/ogygiajs/ogygia/commit/7f0c8ed7f8534283cb62b57da0500f5d223e632a) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A new server warning, `late_region_failed`, says when a part of a streamed page failed after the page went out, with the error, since its slot shows the visitor only an error card.
+
+- [#2396](https://github.com/ogygiajs/ogygia/pull/2396) [`fc8021e`](https://github.com/ogygiajs/ogygia/commit/fc8021e33f0d177220841e9c9b8dbf0fcbbb7b12) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The tag walk marks text or a comment after `</body>` or `</html>` as contested while elements are still open, since browsers move it elsewhere; the rewrite then stops instead of writing a mark there.
+
+- [#2396](https://github.com/ogygiajs/ogygia/pull/2396) [`fc8021e`](https://github.com/ogygiajs/ogygia/commit/fc8021e33f0d177220841e9c9b8dbf0fcbbb7b12) Thanks [@PuruVJ](https://github.com/PuruVJ)! - An end tag like `</foreignObject>` read in math that would close an svg element of that name now makes the tag walk contested, since Firefox closes it and Chromium and WebKit do not.
+
+- [#2396](https://github.com/ogygiajs/ogygia/pull/2396) [`fc8021e`](https://github.com/ogygiajs/ogygia/commit/fc8021e33f0d177220841e9c9b8dbf0fcbbb7b12) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Text or an element in a `<colgroup>` now closes it in the markup walk, as browsers do, and leaves the walk unsure, since browsers move it before the table.
+
+- [#2396](https://github.com/ogygiajs/ogygia/pull/2396) [`fc8021e`](https://github.com/ogygiajs/ogygia/commit/fc8021e33f0d177220841e9c9b8dbf0fcbbb7b12) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The tag walk marks an end tag that closes through an open `<dialog>` as unsure, since Firefox keeps it from closing and Chromium and WebKit do not.
+
+- [#2396](https://github.com/ogygiajs/ogygia/pull/2396) [`fc8021e`](https://github.com/ogygiajs/ogygia/commit/fc8021e33f0d177220841e9c9b8dbf0fcbbb7b12) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A formatting element's end tag with an open `<dialog>` inside it now makes the markup walk contested, since Firefox copies the element around the dialog.
+
+- [#2396](https://github.com/ogygiajs/ogygia/pull/2396) [`fc8021e`](https://github.com/ogygiajs/ogygia/commit/fc8021e33f0d177220841e9c9b8dbf0fcbbb7b12) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The tag walk reads `</br>` as a `<br>`, so it reopens formatting cut by `</p>` the way browsers do, and a region after it is no longer misplaced.
+
+- [#2396](https://github.com/ogygiajs/ogygia/pull/2396) [`fc8021e`](https://github.com/ogygiajs/ogygia/commit/fc8021e33f0d177220841e9c9b8dbf0fcbbb7b12) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A `<font>` with `color`, `face` or `size`, and an `<annotation-xml>` with an HTML `encoding`, now read as HTML inside svg and math, as the browser reads them.
+
+- [#2396](https://github.com/ogygiajs/ogygia/pull/2396) [`fc8021e`](https://github.com/ogygiajs/ogygia/commit/fc8021e33f0d177220841e9c9b8dbf0fcbbb7b12) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The tag walk keeps the form the parser remembers: a later `<form>` is ignored until `</form>`, a form in a table closes at once, and `</form>` with elements open takes the form out.
+
+- [#2396](https://github.com/ogygiajs/ogygia/pull/2396) [`fc8021e`](https://github.com/ogygiajs/ogygia/commit/fc8021e33f0d177220841e9c9b8dbf0fcbbb7b12) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Text or an element that the browser moves out of a table now leaves the markup walk unsure, instead of being read inside the table.
+
+- [#2396](https://github.com/ogygiajs/ogygia/pull/2396) [`fc8021e`](https://github.com/ogygiajs/ogygia/commit/fc8021e33f0d177220841e9c9b8dbf0fcbbb7b12) Thanks [@PuruVJ](https://github.com/PuruVJ)! - An `<input type="hidden">` in a table no longer makes the markup walk unsure: browsers keep it in the table.
+
+- [#2396](https://github.com/ogygiajs/ogygia/pull/2396) [`fc8021e`](https://github.com/ogygiajs/ogygia/commit/fc8021e33f0d177220841e9c9b8dbf0fcbbb7b12) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The tag walk marks a formatting element with an `og-h` mark as unsure when a tag cuts it, or when the walk grows unsure while it is open, since the browser may copy it, mark included.
+
+- [#2396](https://github.com/ogygiajs/ogygia/pull/2396) [`fc8021e`](https://github.com/ogygiajs/ogygia/commit/fc8021e33f0d177220841e9c9b8dbf0fcbbb7b12) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A `</p>` or `</br>` at an svg or math integration point now makes the tag walk contested, since Firefox reads it apart from Chromium and WebKit.
+
+- [#2396](https://github.com/ogygiajs/ogygia/pull/2396) [`fc8021e`](https://github.com/ogygiajs/ogygia/commit/fc8021e33f0d177220841e9c9b8dbf0fcbbb7b12) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The tag walk no longer lets an end tag like `</desc>`, `</title>` or `</mi>` close its svg or math element while an HTML tag is open inside it, since browsers ignore that end tag.
+
+- [#2396](https://github.com/ogygiajs/ogygia/pull/2396) [`fc8021e`](https://github.com/ogygiajs/ogygia/commit/fc8021e33f0d177220841e9c9b8dbf0fcbbb7b12) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The tag walk stays linear in time on a page that repeats `<p><b>x</p>` many times.
+
+- [#2396](https://github.com/ogygiajs/ogygia/pull/2396) [`fc8021e`](https://github.com/ogygiajs/ogygia/commit/fc8021e33f0d177220841e9c9b8dbf0fcbbb7b12) Thanks [@PuruVJ](https://github.com/PuruVJ)! - An end tag read in svg or math opened inside a formatting element the browser opened again now stops there, as the browser does, instead of closing an outer svg or math element.
+
+- [#2396](https://github.com/ogygiajs/ogygia/pull/2396) [`fc8021e`](https://github.com/ogygiajs/ogygia/commit/fc8021e33f0d177220841e9c9b8dbf0fcbbb7b12) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The tag walk now knows the formatting element a browser opens again after a closing tag cut it, so a heading or option after `<p><b>x</p>` closes what the browser closes.
+
+- [#2396](https://github.com/ogygiajs/ogygia/pull/2396) [`fc8021e`](https://github.com/ogygiajs/ogygia/commit/fc8021e33f0d177220841e9c9b8dbf0fcbbb7b12) Thanks [@PuruVJ](https://github.com/PuruVJ)! - An end tag that only an open `<search>` keeps from closing is now read as contested, since browsers disagree on it, so no mark after it is trusted.
+
+- [#2396](https://github.com/ogygiajs/ogygia/pull/2396) [`fc8021e`](https://github.com/ogygiajs/ogygia/commit/fc8021e33f0d177220841e9c9b8dbf0fcbbb7b12) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The tag walk marks a second `<body>` or `<html>` with an `og-` attribute as unsure, since browsers copy its attributes onto the first.
+
+- [#2396](https://github.com/ogygiajs/ogygia/pull/2396) [`fc8021e`](https://github.com/ogygiajs/ogygia/commit/fc8021e33f0d177220841e9c9b8dbf0fcbbb7b12) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The tag walk reads `<select>` the way browsers now parse it: a select walls off `<p>` and `</div>`, and `<input>`, `<select>`, `<option>`, `<optgroup>`, `<hr>` and `</select>` close what the browser closes.
+
+- [#2396](https://github.com/ogygiajs/ogygia/pull/2396) [`fc8021e`](https://github.com/ogygiajs/ogygia/commit/fc8021e33f0d177220841e9c9b8dbf0fcbbb7b12) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A `<selectedcontent>` makes the tag walk contested from there, since some engines fill it with a copy of the selected option.
+
+- [#2396](https://github.com/ogygiajs/ogygia/pull/2396) [`fc8021e`](https://github.com/ogygiajs/ogygia/commit/fc8021e33f0d177220841e9c9b8dbf0fcbbb7b12) Thanks [@PuruVJ](https://github.com/PuruVJ)! - An end tag like `</foreignObject>` read in svg that would close an HTML element of that name now makes the tag walk contested, since Firefox closes it and Chromium and WebKit do not.
+
+- [#2396](https://github.com/ogygiajs/ogygia/pull/2396) [`fc8021e`](https://github.com/ogygiajs/ogygia/commit/fc8021e33f0d177220841e9c9b8dbf0fcbbb7b12) Thanks [@PuruVJ](https://github.com/PuruVJ)! - An end tag that closes an HTML element an `<svg>` or `<math>` sits in now closes the svg too, as the browser does.
+
+- [#2396](https://github.com/ogygiajs/ogygia/pull/2396) [`fc8021e`](https://github.com/ogygiajs/ogygia/commit/fc8021e33f0d177220841e9c9b8dbf0fcbbb7b12) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The markup walk now reads `<svg>` and `<math>` as the browser does: CDATA is text, `style` and `script` hold markup, and HTML rules return inside `foreignObject`.
+
+- [#2396](https://github.com/ogygiajs/ogygia/pull/2396) [`fc8021e`](https://github.com/ogygiajs/ogygia/commit/fc8021e33f0d177220841e9c9b8dbf0fcbbb7b12) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The tag walk no longer lets an HTML table or form tag close an svg or math element of the same name, and it reads a `<table>` inside a table the way the parser does.
+
+- [#2396](https://github.com/ogygiajs/ogygia/pull/2396) [`fc8021e`](https://github.com/ogygiajs/ogygia/commit/fc8021e33f0d177220841e9c9b8dbf0fcbbb7b12) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The markup walk now follows the browser for tables, lists, forms and `<body>`: a `<td>` outside any table is ignored, and a `<form>` inside a form is ignored.
+
+- [#2396](https://github.com/ogygiajs/ogygia/pull/2396) [`fc8021e`](https://github.com/ogygiajs/ogygia/commit/fc8021e33f0d177220841e9c9b8dbf0fcbbb7b12) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The markup walk drops a tag inside a `<template>` that starts with a `<col>`, as browsers do, and is unsure after a dropped raw-text tag.
+
+- [#2396](https://github.com/ogygiajs/ogygia/pull/2396) [`fc8021e`](https://github.com/ogygiajs/ogygia/commit/fc8021e33f0d177220841e9c9b8dbf0fcbbb7b12) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The tag walk marks a `<form>` in a table inside a `<template>`, or a start tag the parser ignores where the walk is already unsure, as unsure instead of trusting it.
+
+- [#2396](https://github.com/ogygiajs/ogygia/pull/2396) [`fc8021e`](https://github.com/ogygiajs/ogygia/commit/fc8021e33f0d177220841e9c9b8dbf0fcbbb7b12) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The markup walk now reads table parts in a template as browsers do: it drops the ones they drop, and contests a marked one it cannot place.
+
+- [#2396](https://github.com/ogygiajs/ogygia/pull/2396) [`fc8021e`](https://github.com/ogygiajs/ogygia/commit/fc8021e33f0d177220841e9c9b8dbf0fcbbb7b12) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Markup with many end tags that close nothing, such as deep mismatched svg, is now read in linear time instead of quadratic.
+
+- [#2396](https://github.com/ogygiajs/ogygia/pull/2396) [`fc8021e`](https://github.com/ogygiajs/ogygia/commit/fc8021e33f0d177220841e9c9b8dbf0fcbbb7b12) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Where the browser may build the tree differently from the walk, such as a `</b>` that closes a `<b>` it opened again after `</p>`, the walk now marks later svg and raw-text reads as contested instead of guessing.
+
+- [#2437](https://github.com/ogygiajs/ogygia/pull/2437) [`584e31e`](https://github.com/ogygiajs/ogygia/commit/584e31e2725110bc8938bc1f4da90a709b9ca2e9) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A region whose hydrate fails now gets its server HTML back, keeping kept widgets, lakes, holes, {@html} content, typed fields and focus; one whose render reads a class whose download failed fails at once instead of rendering again.
+
+- [#2524](https://github.com/ogygiajs/ogygia/pull/2524) [`0b45173`](https://github.com/ogygiajs/ogygia/commit/0b45173bde615a2695293fc49b60828bdf46d6fc) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A callback inside an island prop (in an object, an array, a Map, a Set, a store or a `<Provide>` value) is now refused with `function_prop_cannot_cross` instead of crossing as an empty snippet.
+
+- [#2524](https://github.com/ogygiajs/ogygia/pull/2524) [`0b45173`](https://github.com/ogygiajs/ogygia/commit/0b45173bde615a2695293fc49b60828bdf46d6fc) Thanks [@PuruVJ](https://github.com/PuruVJ)! - An object with no prototype in an island prop now arrives with no prototype, instead of as a plain object.
+
+- [#2376](https://github.com/ogygiajs/ogygia/pull/2376) [`f5c87ae`](https://github.com/ogygiajs/ogygia/commit/f5c87ae9ebb38c39d82f1ec79ff18a80a6a7be99) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Page facts holding a transportable class now load that class first, and when it cannot load only that value fails, instead of every fact being dropped silently.
+
+- [#2419](https://github.com/ogygiajs/ogygia/pull/2419) [`4e0efc8`](https://github.com/ogygiajs/ogygia/commit/4e0efc87e9f679fa3440898a21fcb4325902ae03) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A page lookup that gives up now aborts its data request, so the page's `event.request.signal` fires, and a load still running after 60 s is written off and reported.
+
+- [#2372](https://github.com/ogygiajs/ogygia/pull/2372) [`9dce6d3`](https://github.com/ogygiajs/ogygia/commit/9dce6d3db8a98ef6448096f4dbb9f1f52e25e7ed) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A region rendered outside its page now waits at most 5 s for its page's data lookup, and a server runs at most 8 such page loads at once.
+
+- [#2446](https://github.com/ogygiajs/ogygia/pull/2446) [`4c1f0f6`](https://github.com/ogygiajs/ogygia/commit/4c1f0f6877e8685c7afaddbed581261e1a91ecdb) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A page lookup whose data answer has headers that cannot change now still learns the page's route and params, from a copy of that answer.
+
+- [#2419](https://github.com/ogygiajs/ogygia/pull/2419) [`4e0efc8`](https://github.com/ogygiajs/ogygia/commit/4e0efc87e9f679fa3440898a21fcb4325902ae03) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A failed page lookup is now logged in production as `outside_page_data_unavailable`, with a rate limit, and the region still renders with an empty `page.data`.
+
+- [#2446](https://github.com/ogygiajs/ogygia/pull/2446) [`4c1f0f6`](https://github.com/ogygiajs/ogygia/commit/4c1f0f6877e8685c7afaddbed581261e1a91ecdb) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A server region's page-facts lookup now runs every layout load and skips the page's own server load when the build proves it returns no key the regions read.
+
+- [#2419](https://github.com/ogygiajs/ogygia/pull/2419) [`4e0efc8`](https://github.com/ogygiajs/ogygia/commit/4e0efc87e9f679fa3440898a21fcb4325902ae03) Thanks [@PuruVJ](https://github.com/PuruVJ)! - When stuck loads hold every page lookup place, new lookups now miss at once and the server says `outside_page_lookups_stuck` once.
+
+- [#2446](https://github.com/ogygiajs/ogygia/pull/2446) [`4c1f0f6`](https://github.com/ogygiajs/ogygia/commit/4c1f0f6877e8685c7afaddbed581261e1a91ecdb) Thanks [@PuruVJ](https://github.com/PuruVJ)! - New warning `outside_page_nodes_differ`: Kit ran a route's loads differently from what the build saw, or matched its path to another route twice, so that route's lookups run every load again.
+
+- [#2376](https://github.com/ogygiajs/ogygia/pull/2376) [`f5c87ae`](https://github.com/ogygiajs/ogygia/commit/f5c87ae9ebb38c39d82f1ec79ff18a80a6a7be99) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A page seed or page context value whose transportable class did not load now fails only the regions that read it, while every other region wakes.
+
+- [#2458](https://github.com/ogygiajs/ogygia/pull/2458) [`28ddb73`](https://github.com/ogygiajs/ogygia/commit/28ddb73bf2874339975bb5371aabe44a4572b592) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A page's holes now render from the facts its own render recorded, for the same browser within 5 seconds, on routes whose page data no universal load changes, instead of running the page's server loads again.
+
+- [#2394](https://github.com/ogygiajs/ogygia/pull/2394) [`e859667`](https://github.com/ogygiajs/ogygia/commit/e859667b209e3153c8d0f295caf8698814f17600) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Regions the server rate-limited (a 429) wait together for at least its `Retry-After`, plus a random part of it, then ask again together, so a rate limit no longer makes most of a page's regions give up at once.
+
+- [#2376](https://github.com/ogygiajs/ogygia/pull/2376) [`f5c87ae`](https://github.com/ogygiajs/ogygia/commit/f5c87ae9ebb38c39d82f1ec79ff18a80a6a7be99) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A region that wakes during a soft refresh no longer downloads a transportable class again after the refresh just gave it up: the page takes the refresh's tries and says it once.
+
+- [#2376](https://github.com/ogygiajs/ogygia/pull/2376) [`f5c87ae`](https://github.com/ogygiajs/ogygia/commit/f5c87ae9ebb38c39d82f1ec79ff18a80a6a7be99) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A woken region whose render throws is now taken down alone and says `region_rerender_failed` once, so every other region keeps updating.
+
+- [#2387](https://github.com/ogygiajs/ogygia/pull/2387) [`0dab514`](https://github.com/ogygiajs/ogygia/commit/0dab514641c64d1a49f589babac350ab2212090e) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A region a remote call renders now looks its page up only when its tree reads `page.data`, `page.params` or `page.route`, or the call passes it code.
+
+- [#2376](https://github.com/ogygiajs/ogygia/pull/2376) [`f5c87ae`](https://github.com/ogygiajs/ogygia/commit/f5c87ae9ebb38c39d82f1ec79ff18a80a6a7be99) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A remote seed holding a transportable class that did not load now fails only that query's value, instead of dropping every seeded query on the page.
+
+- [#2376](https://github.com/ogygiajs/ogygia/pull/2376) [`f5c87ae`](https://github.com/ogygiajs/ogygia/commit/f5c87ae9ebb38c39d82f1ec79ff18a80a6a7be99) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A woken region taken down because a later render threw now tells the `regionFailed` hook and devtools (`region.hydrate.failed`), as a failed wake does.
+
+- [#2416](https://github.com/ogygiajs/ogygia/pull/2416) [`c899d8b`](https://github.com/ogygiajs/ogygia/commit/c899d8bd70f035b3fbf574e71c32474dd7e460ef) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A router navigation whose page restorer takes over 3 seconds, or fails to load, now becomes a full page load rather than hanging.
+
+- [#2396](https://github.com/ogygiajs/ogygia/pull/2396) [`fc8021e`](https://github.com/ogygiajs/ogygia/commit/fc8021e33f0d177220841e9c9b8dbf0fcbbb7b12) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Search text now drops an inline svg's `<style>` and `<script>` text and keeps its `<title>` and CDATA words.
+
+- [#2361](https://github.com/ogygiajs/ogygia/pull/2361) [`a058252`](https://github.com/ogygiajs/ogygia/commit/a058252edbdaa1da950f4fac81aaab9af6f94645) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A server-delta router fetch (`router: { serverDelta: true }`) is marked as not the whole document, so postrender never stores the partial render and serves it to a full page load.
+
+- [#2524](https://github.com/ogygiajs/ogygia/pull/2524) [`0b45173`](https://github.com/ogygiajs/ogygia/commit/0b45173bde615a2695293fc49b60828bdf46d6fc) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The server build marks compiled snippets, implicit children and `createRawSnippet`, so empty snippets cross and a plain function prop, or a snippet precompiled in a package's `.js`, is refused without running.
+
+- [#2524](https://github.com/ogygiajs/ogygia/pull/2524) [`0b45173`](https://github.com/ogygiajs/ogygia/commit/0b45173bde615a2695293fc49b60828bdf46d6fc) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A store refused for its own methods now reports `store_method_cannot_cross`, naming the island, the prop and the method, instead of a snippet error that dropped the method.
+
+- [#2376](https://github.com/ogygiajs/ogygia/pull/2376) [`f5c87ae`](https://github.com/ogygiajs/ogygia/commit/f5c87ae9ebb38c39d82f1ec79ff18a80a6a7be99) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A streamed page value holding a transportable class now loads that class before it resolves, and a class that cannot load fails only where its value is read.
+
+- [#2376](https://github.com/ogygiajs/ogygia/pull/2376) [`f5c87ae`](https://github.com/ogygiajs/ogygia/commit/f5c87ae9ebb38c39d82f1ec79ff18a80a6a7be99) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A streamed page value that arrives after a navigation swapped its page out is no longer decoded: it loads none of its classes and says nothing (not even a dev warning) on the page now on screen.
+
+- [#2413](https://github.com/ogygiajs/ogygia/pull/2413) [`96cb48c`](https://github.com/ogygiajs/ogygia/commit/96cb48c7fb44985d092d3d6e570c8bd0473f647e) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A comment the markup never closes, such as `<!--` or `<?x` near the end, is now read as running to the end, as the browser reads it, instead of as text.
+
+- [#2376](https://github.com/ogygiajs/ogygia/pull/2376) [`f5c87ae`](https://github.com/ogygiajs/ogygia/commit/f5c87ae9ebb38c39d82f1ec79ff18a80a6a7be99) Thanks [@PuruVJ](https://github.com/PuruVJ)! - In dev, a page value holding a transportable class that no region imports now says `transportable_class_missing` once, instead of failing quietly where it is read.
+
+- [#2376](https://github.com/ogygiajs/ogygia/pull/2376) [`f5c87ae`](https://github.com/ogygiajs/ogygia/commit/f5c87ae9ebb38c39d82f1ec79ff18a80a6a7be99) Thanks [@PuruVJ](https://github.com/PuruVJ)! - On WebKit, a lazy file the server answers with a 404 on its retry no longer leaves the loader stuck or asks for a reload: it fails for that file only, as on Chromium and Firefox.
+
+- [#2389](https://github.com/ogygiajs/ogygia/pull/2389) [`dc3732f`](https://github.com/ogygiajs/ogygia/commit/dc3732fe1f67e124b4d7a78854c21fd865ed562f) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Form continuity never keeps a file input, so a chosen file no longer makes the restore throw and leave the fields after it blank.
+
+- [#2389](https://github.com/ogygiajs/ogygia/pull/2389) [`dc3732f`](https://github.com/ogygiajs/ogygia/commit/dc3732fe1f67e124b4d7a78854c21fd865ed562f) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Form continuity files saved fields under the page's path and query, as the router names a page, so `/search?q=a` and `/search?q=b` no longer share fields, and a navigation that redirects restores the fields of the page it lands on.
+
+- [#2389](https://github.com/ogygiajs/ogygia/pull/2389) [`dc3732f`](https://github.com/ogygiajs/ogygia/commit/dc3732fe1f67e124b4d7a78854c21fd865ed562f) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Form continuity gives a saved value back only to the same kind of field it came from, so text saved from an input never changes a button's label or a checkbox that now stands in its place.
+
+- [#2356](https://github.com/ogygiajs/ogygia/pull/2356) [`24c67d6`](https://github.com/ogygiajs/ogygia/commit/24c67d66d5243dab4b5e93c08a467733566ca34e) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Form continuity now never saves or restores a secret, such as a password, hidden, one-time-code or card field, or a field with `autocomplete` turned off.
+
+- [#2389](https://github.com/ogygiajs/ogygia/pull/2389) [`dc3732f`](https://github.com/ogygiajs/ogygia/commit/dc3732fe1f67e124b4d7a78854c21fd865ed562f) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Form continuity no longer saves a page whose select was never touched, so untouched filters no longer push out the fields a visitor really typed, and a multiple select comes back with every option chosen.
+
+- [#2549](https://github.com/ogygiajs/ogygia/pull/2549) [`0aadc19`](https://github.com/ogygiajs/ogygia/commit/0aadc19bf72cae53e5db48ee1360a4cebcc644b9) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A function a region prop held where it used to be dropped (on a built-in subclass, under a hidden or symbol key, or inside a Map, a Set or another realm's object) is now refused, naming the prop.
+
+- [#2517](https://github.com/ogygiajs/ogygia/pull/2517) [`a973a1a`](https://github.com/ogygiajs/ogygia/commit/a973a1a5433f73d5dcadb9eb0d7190807fe768d8) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A client navigation no longer adopts a refresh, CSP or cookie meta, a `<base>` or a runtime script that sits inside a next page's head element, such as its `<noscript>`.
+
+- [#2574](https://github.com/ogygiajs/ogygia/pull/2574) [`91f4cc3`](https://github.com/ogygiajs/ogygia/commit/91f4cc3b19cde4a31d3a0252ddad903ee2000407) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A held region a remote call returns, awaited or not, now brings the `page.data` keys its own island reads, so with `datashake()` it hydrates with its page's data instead of `undefined`.
+
+- [#2579](https://github.com/ogygiajs/ogygia/pull/2579) [`1277054`](https://github.com/ogygiajs/ogygia/commit/1277054759406a5d30dffa479bb083018a975cfa) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A kept region whose answer lands while a client navigation swaps the page now paints with the sheets that answer brought, instead of unstyled.
+
+- [#2370](https://github.com/ogygiajs/ogygia/pull/2370) [`5f4293f`](https://github.com/ogygiajs/ogygia/commit/5f4293f165d61b0ad3771281c14246eb1b9f6d98) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A region on a `csr = false` page whose app sets no public env variable now reads an empty env without a `kit_env_missing` warning: the server writes the empty env as its answer.
+
+- [#2370](https://github.com/ogygiajs/ogygia/pull/2370) [`5f4293f`](https://github.com/ogygiajs/ogygia/commit/5f4293f165d61b0ad3771281c14246eb1b9f6d98) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The `kit_env_missing` and `kit_env_unshipped` messages also name SvelteKit 2's `$env/dynamic/public`.
+
+- [#2579](https://github.com/ogygiajs/ogygia/pull/2579) [`1277054`](https://github.com/ogygiajs/ogygia/commit/1277054759406a5d30dffa479bb083018a975cfa) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A sheet a region answer brings for the head now leaves on a client navigation to a page no region of which uses it, so it no longer styles the next page.
+
+- [#2504](https://github.com/ogygiajs/ogygia/pull/2504) [`e968c94`](https://github.com/ogygiajs/ogygia/commit/e968c947b453d7037a225a23c458c445edba7d4d) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A live snippet a plain component forwards into a server region now renders in the region's answer, with the page data it reads, instead of rendering empty.
+
+- [#2528](https://github.com/ogygiajs/ogygia/pull/2528) [`ee67d2e`](https://github.com/ogygiajs/ogygia/commit/ee67d2e84868cb420df7822bfb12ec9f2367b4c5) Thanks [@PuruVJ](https://github.com/PuruVJ)! - After a client navigation, a streamed page's late chunks are in their slots before any element around them first connects, as on a full load.
+
+- [#2390](https://github.com/ogygiajs/ogygia/pull/2390) [`a616a08`](https://github.com/ogygiajs/ogygia/commit/a616a08805fdf1ebcfc95225b877d8c2dfe79ddf) Thanks [@PuruVJ](https://github.com/PuruVJ)! - `import.meta.og.store` now has a type, so a strict app that uses it passes `svelte-check` and `tsc`.
+
+- [#2332](https://github.com/ogygiajs/ogygia/pull/2332) [`c579ea1`](https://github.com/ogygiajs/ogygia/commit/c579ea1dad72f09c03a416beb6bcd6e73e7c1432) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A client navigation to a page whose runtime script sits at another address no longer adds a second runtime script to the head.
+
+- [#2399](https://github.com/ogygiajs/ogygia/pull/2399) [`abc9bc6`](https://github.com/ogygiajs/ogygia/commit/abc9bc6764b23e74f6510d26e9ee5e6bd7a6faa2) Thanks [@PuruVJ](https://github.com/PuruVJ)! - With `router: false`, `invalidateAll()` and a remote `form()`'s refresh now update `page.data`; a refresh whose page cannot be merged reloads it, and one that cannot fetch the page says `soft_refresh_failed`.
+
+- [#2332](https://github.com/ogygiajs/ogygia/pull/2332) [`c579ea1`](https://github.com/ogygiajs/ogygia/commit/c579ea1dad72f09c03a416beb6bcd6e73e7c1432) Thanks [@PuruVJ](https://github.com/PuruVJ)! - In dev and rules builds, `rule_head_adopted` now also reports a runtime script that came into the head after the first document, so a page that ends up with two runtime scripts is caught instead of passing quietly.
+
+- [#2528](https://github.com/ogygiajs/ogygia/pull/2528) [`ee67d2e`](https://github.com/ogygiajs/ogygia/commit/ee67d2e84868cb420df7822bfb12ec9f2367b4c5) Thanks [@PuruVJ](https://github.com/PuruVJ)! - An island inside another island's slot that woke before its host no longer fails to hydrate when the host shows that slot again.
+
+- [#2475](https://github.com/ogygiajs/ogygia/pull/2475) [`188db74`](https://github.com/ogygiajs/ogygia/commit/188db74bb67cfb6f5b8fed45dfe79a2f8dbf9887) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A region that shows only text, when the app moves it on the page, now wakes on time where it lands instead of waiting on the box it left.
+
+- [#2511](https://github.com/ogygiajs/ogygia/pull/2511) [`58bc425`](https://github.com/ogygiajs/ogygia/commit/58bc425faa9badd15366d2efb01f5b02709562b0) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A region that draws only text now wakes on time when the app changes any attribute of a box-less wrapper around it, or of an element above the box that holds its text.
+- Updated dependencies [[`db1aa1f`](https://github.com/ogygiajs/ogygia/commit/db1aa1fbe8e580591624c4a40daf153ef49936a0), [`7829e9b`](https://github.com/ogygiajs/ogygia/commit/7829e9b64ac0e43c65f3ecac5a4ea2bdadc6f54c), [`9eb0b4a`](https://github.com/ogygiajs/ogygia/commit/9eb0b4a3cb1bf4d0d9962d4f06057e768161f64d), [`e859667`](https://github.com/ogygiajs/ogygia/commit/e859667b209e3153c8d0f295caf8698814f17600)]:
+  - @ogygia/machine@0.18.0
+
 ## 0.17.1
 
 ### Patch Changes

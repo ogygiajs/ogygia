@@ -14,7 +14,15 @@ import { plainFlights } from '@ogygia/machine';
 import type { Life, Run } from '@ogygia/machine';
 import { frameAddress, older_by, stands_at } from '../frame.ts';
 import { is_media_query, on_trigger, WAKE } from '../contract/trigger.ts';
-import { OG_FP, OG_HOLE, OG_KEPT, OG_STATIC, OGYGIA_REGION_CSS } from '../wire-markup.ts';
+import {
+	OG_FP,
+	OG_HEAD,
+	OG_HOLE,
+	OG_KEPT,
+	OG_STAND_INS,
+	OG_STATIC,
+	OGYGIA_REGION_CSS
+} from '../wire-markup.ts';
 import {
 	failed_download,
 	import_again,
@@ -147,12 +155,14 @@ import {
 	unregister_region,
 	yield_task
 } from './schedule.ts';
+import { answer_slots, give_answer_slots, keep_slots } from './slot-keep.ts';
 import { on_idle } from './arm-idle.ts';
 import { on_visible } from './arm-visible.ts';
 import { on_media } from './arm-media.ts';
 import { say_trigger } from './schedule-said.ts';
 import {
 	note_code_sheets,
+	place_sheet,
 	sheet_of,
 	use_code_sheets,
 	use_sheets,
@@ -176,6 +186,7 @@ import { boot_client_plugins, type ClientRealm } from './client-plugins.ts';
 import { client_region_mount } from './region-hooks.ts';
 import { OgygiaError, warn, line } from '../messages/core.ts';
 import { disclose_version } from './disclose-version.ts';
+import { scrolled } from './scrolled.ts';
 
 const DEVTOOLS = typeof __OGYGIA_DEVTOOLS__ !== 'undefined' ? __OGYGIA_DEVTOOLS__ : false;
 const RULES =
@@ -326,19 +337,15 @@ type Leaves = Run;
 
 const hand_back = (release: () => void): void => release();
 
+const LOAD_FAILED = import.meta.env.DEV ? 'island_load_failed_stale_deps' : 'island_load_failed';
+
 function say_island_failed(entry: string | null, err: unknown): void {
-	if (kit_boot_failed(err)) {
-	} else if (is_failed_import(err)) {
-		if (import.meta.env.DEV) {
-			console.error(new OgygiaError('island_load_failed_stale_deps', { entry }), err);
-			// oxlint-disable-next-line ogygia/no-silent-failures -- dev only, never rejects (its failure leaves the error above)
-			if (entry) void recover_from_stale_deps(island_module_url(entry));
-		} else {
-			console.error(new OgygiaError('island_load_failed', { entry }), err);
-		}
-	} else {
-		console.error(new OgygiaError('island_hydrate_failed', { entry }), err);
-	}
+	if (kit_boot_failed(err)) return;
+	const load = is_failed_import(err);
+	const said = line(load ? LOAD_FAILED : 'island_hydrate_failed', { entry });
+	console.error('%s', `${said}\n${String(err)}`, err);
+	// oxlint-disable-next-line ogygia/no-silent-failures -- dev only, never rejects (its failure leaves the error above)
+	if (load && import.meta.env.DEV && entry) void recover_from_stale_deps(island_module_url(entry));
 }
 function say_program_missing(entry: string, program: 'hole' | 'live'): void {
 	console.error(new OgygiaError('region_program_missing', { entry, program }));
@@ -399,12 +406,13 @@ export function region_fragment(html: VerifiedHtml): {
 			const href = link.getAttribute('href');
 			link.remove();
 			if (!href) continue;
+			const same = `link[rel=stylesheet][href="${CSS.escape(href)}"]`;
 			const present = existing.get(href);
 			if (present) {
 				const sheet = sheet_of(present);
 				if (sheet.kind === 'loading') pending.push(until_settled(sheet));
 				if (sheet.kind !== 'failed') {
-					sheets.push(present);
+					sheets.push(place_sheet(present, same));
 					continue;
 				}
 				present.remove();
@@ -413,39 +421,26 @@ export function region_fragment(html: VerifiedHtml): {
 			clone.rel = 'stylesheet';
 			clone.href = href;
 			clone.setAttribute(OGYGIA_REGION_CSS, '');
-			pending.push(until_settled(sheet_of(clone)));
-			existing.set(href, clone);
-			sheets.push(clone);
-			runtime_session.claim_page_head(clone);
-			document.head.appendChild(clone);
+			const loading = sheet_of(clone);
+			const placed = place_sheet(clone, same);
+			if (placed === clone) {
+				pending.push(until_settled(loading));
+				existing.set(href, clone);
+			}
+			sheets.push(placed);
 		}
 	}
-	const styles = frag.querySelectorAll(`style[${OGYGIA_REGION_CSS}]`);
-	if (styles.length) {
-		const present = new Map<string, Element>();
-		for (const n of document.head.querySelectorAll(
-			`[${OGYGIA_REGION_CSS}], link[rel="stylesheet"]`
-		)) {
-			const id = n.tagName === 'STYLE' ? n.getAttribute(OGYGIA_REGION_CSS) : n.getAttribute('href');
-			if (id) present.set(id, n);
-		}
-		for (const style of styles) {
-			const id = style.getAttribute(OGYGIA_REGION_CSS) || '';
-			style.remove();
-			if (!id) continue;
-			const found = present.get(id);
-			if (found !== undefined) {
-				sheets.push(found);
-				continue;
-			}
-			const el = document.createElement('style');
-			present.set(id, el);
-			sheets.push(el);
-			el.setAttribute(OGYGIA_REGION_CSS, id);
-			el.textContent = style.textContent || '';
-			runtime_session.claim_page_head(el);
-			document.head.insertBefore(el, document.head.firstChild);
-		}
+	for (const style of frag.querySelectorAll(`style[${OGYGIA_REGION_CSS}]`)) {
+		const id = style.getAttribute(OGYGIA_REGION_CSS) || '';
+		style.remove();
+		if (!id) continue;
+		const el = document.createElement('style');
+		el.setAttribute(OGYGIA_REGION_CSS, id);
+		el.textContent = style.textContent || '';
+		const q = CSS.escape(id);
+		sheets.push(
+			place_sheet(el, `style[${OGYGIA_REGION_CSS}="${q}"],link[rel=stylesheet][href="${q}"]`)
+		);
 	}
 	const ready = pending.length
 		? page
@@ -463,6 +458,18 @@ export function region_fragment(html: VerifiedHtml): {
 				)
 				.then(() => undefined)
 		: Promise.resolve();
+	if (answerParsed)
+		for (const node of frag.querySelectorAll(`[${OG_HEAD}], style[${OG_STAND_INS}]`)) {
+			const key = node.getAttribute(OG_HEAD);
+			const placed = place_sheet(
+				node,
+				key === null
+					? `style[${OG_STAND_INS}]`
+					: `${node.localName}[${OG_HEAD}="${CSS.escape(key)}"]`
+			);
+			if (placed !== node) node.remove();
+			sheets.push(placed);
+		}
 	const parsed = answerParsed
 		? (answerParsed({ fragment: frag }) as Promise<void> | undefined)
 		: undefined;
@@ -657,6 +664,7 @@ class OgygiaRegion extends HTMLElement {
 		// live as before — there the runtime connected before anything else could touch it.
 		if (!deferred && this.#ssr_html === null) {
 			const pristine = (this as unknown as PristineHost)[PRISTINE_SSR];
+			keep_slots(this, pristine);
 			this.#ssr_html = pristine ?? snapshot_markup(this);
 			// (a pristine copy predates this connect: the live DOM may already differ, so it compares)
 			if (pristine != null) mark_region_changed(this);
@@ -1067,8 +1075,10 @@ class OgygiaRegion extends HTMLElement {
 			this.#ssr_html = fragment_markup(frag);
 			this.#watch();
 		}
+		const slots = answer_slots(frag);
 		if (HAS & F_MORPH) morph.morph_children(this, Array.from(frag.childNodes));
 		else this.replaceChildren(frag);
+		give_answer_slots(this, slots);
 		if (answerPlaced) answerPlaced({ el: this });
 		init_shadow_registries(this);
 		absorb_page_facts_now();
@@ -1605,6 +1615,7 @@ export function boot(client_plugins: readonly ClientRealm[] = []): void {
 	install_rules(import.meta.env.DEV);
 	watch_programs(HAS);
 	runtime_session.adopt_document_head();
+	scrolled.watch(document);
 	// island-side code (a shim) throws and logs through the runtime's own messages (messages/island.ts)
 	(globalThis as unknown as Record<symbol, unknown>)[Symbol.for('ogygia.messages')] ??= {
 		OgygiaError,

@@ -113,6 +113,7 @@ function compiler(root: string, is_dev: boolean): Compiler {
 		crosses_wire: false,
 		transportable: true,
 		specs: [],
+		lazy_specs: [],
 		router: false
 	});
 	return c;

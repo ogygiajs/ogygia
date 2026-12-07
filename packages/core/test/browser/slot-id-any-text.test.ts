@@ -46,3 +46,9 @@ test('a slot id with markup in it stays an attribute value', () => {
 		'"><b id="injected">'
 	);
 });
+
+test('a slot snippet whose slot kept no markup renders the slot as the page shows it, not an empty slot (#2429)', () => {
+	const out = render_slot('og1');
+	expect(out.textContent).toBe('one');
+	expect(out.querySelector('ogygia-slot')?.getAttribute('data-og-slot')).toBe('og1');
+});

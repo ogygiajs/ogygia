@@ -35,8 +35,8 @@ export function install_page_context(): void {
 }
 
 /** The drop-in `setContext` page root (`<script data-ogygia-provide-page>`), or '' when the request
- *  set nothing an island can read. Drops any non-serializable value (function / store / class
- *  instance) instead of crashing. */
+ *  set nothing an island can read. A value that can't cross is left out instead of crashing the
+ *  page (`serialize_provided_context`). */
 export function page_ctx_script(request: Request | undefined): string {
 	const ctx = request && request_ctx.get(request);
 	if (!request || !ctx?.size) return '';

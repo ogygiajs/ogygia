@@ -247,6 +247,23 @@ bench(
 	{ setup: () => ab_edited(6), scale: (_ctx, k) => ab_edited(6 * k) }
 );
 
+/** A block island of `rows` rows, connected, as a hydrate that keeps its server copy finds it. */
+function kept_island(rows: number): { region: Element } {
+	const [, r] = cms_page(1, rows);
+	return { region: r.el };
+}
+
+// Growth: linear in the island's elements (one list, its fields' values, its modal dialogs, the
+// page's scrolled elements under it, what a script added only when one did).
+bench(
+	'before_of: what a hydrate that keeps a server copy reads first, as a block island’s rows grow',
+	({ region }) => {
+		init(link_boot());
+		return hydrate_core.before_of(region as HTMLElement).els.length;
+	},
+	{ setup: () => kept_island(6), scale: (_ctx, k) => kept_island(6 * k) }
+);
+
 /** A csr=false page's head with `blocks` islands' `<svelte:head>` blocks in it. */
 function head_of(blocks: number): { blocks: number } {
 	page_head(blocks * 10);

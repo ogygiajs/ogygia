@@ -306,6 +306,17 @@ test('head policy tags of the next page never go in', async () => {
 	expect(document.head.querySelector('base')).toBe(null);
 });
 
+test('head policy tags and a runtime script inside a next-page head node never go in: a parsed page runs no script, so its <noscript> holds real elements (#2497)', async () => {
+	pages['/rn-deny-inside'] = {
+		head: '<noscript><meta http-equiv="refresh" content="999;url=/elsewhere"><base href="/evil/"><script type="module" data-ogygia-runtime src="data:text/javascript,void%200"></script></noscript>',
+		body: '<p>next</p>'
+	};
+	await go('/rn-deny-inside');
+	expect(document.head.querySelector('meta[http-equiv="refresh"]')).toBe(null);
+	expect(document.head.querySelector('base')).toBe(null);
+	expect(document.head.querySelector('noscript script[data-ogygia-runtime]')).toBe(null);
+});
+
 test('a next-page head node with nothing before it goes in at the top of the head', async () => {
 	owned('<meta name="rn-kept" content="1">');
 	pages['/rn-top'] = { head: '<meta name="rn-kept" content="1">', body: '<p>next</p>' };

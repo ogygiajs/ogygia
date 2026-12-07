@@ -72,3 +72,7 @@ export const L_PAGE_VALUE_REVIVER = 60;
 export const L_PAGE_APPLIED = 61;
 export const L_PAGE_TEXT_READY = 62;
 export const L_REACH = 63;
+export const L_SLEEP_WATCH = 64;
+export const L_SCROLLED = 65;
+export const L_ANSWER_SLOTS = 66;
+export const L_GIVE_ANSWER_SLOTS = 67;

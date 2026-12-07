@@ -11,6 +11,7 @@ import { assemble, locate, rope } from '../src/server/document-assembly.ts';
 import { fc } from '@ogygia/config/sim';
 import { patch } from './_patch.ts';
 import { html_has_kit_bootstrap } from '../src/server/html-scan.ts';
+import { body_end, read_body, templates_open } from '../src/markup-walk.ts';
 
 const doc = (body: string, head = '<title>t</title>') =>
 	`<!doctype html><html><head>${head}</head><body>${body}</body></html>`;
@@ -40,6 +41,81 @@ describe('locate', () => {
 		// about a thousand times the steps of the reverse scan (the PR's bench numbers).
 		const tail = `${doc('<p>x</p>')}<script>"</body>"</script>`;
 		expect(locate(tail).body_end).toBe(tail.lastIndexOf('</body>'));
+	});
+
+	it('a </body> inside a <template> still open is not the end of the body: the browser ignores it there; one in a table or select still ends it (#2548)', () => {
+		const only =
+			'<!doctype html><html><head></head><body><div><template></body></template><p>x</p></div>';
+		expect(locate(only).body_end).toBe(-1);
+		const both = `${only}</body></html>`;
+		expect(locate(both).body_end).toBe(both.lastIndexOf('</body>'));
+		const cell = '<!doctype html><html><head></head><body><table><tr><td></body>x';
+		expect(locate(cell).body_end).toBe(cell.indexOf('</body>'));
+		const cms =
+			'<!doctype html><html><head></head><body><div><table><tr><td>cms</div><script>kit()</script></body></html>';
+		expect(locate(cms).body_end).toBe(cms.indexOf('</body>'));
+		const closed = '<body><template>a</template><table><tr><td>b</td></tr></table></body>';
+		expect(locate(closed).body_end).toBe(closed.indexOf('</body>'));
+		const upper = '<body><TEMPLATE></body></Template><TABLE></TABLE></body>';
+		expect(locate(upper).body_end).toBe(upper.lastIndexOf('</body>'));
+		const select = '<body><SELECT></body>';
+		expect(locate(select).body_end).toBe(select.indexOf('</body>'));
+		const stray = '<body></template><template></body>';
+		expect(locate(stray).body_end).toBe(-1);
+		const svg = '<body><svg><template></svg></body>';
+		expect(locate(svg).body_end).toBe(svg.indexOf('</body>'));
+		const walked = '<body><script>x="<template>"</script></body>x</body>';
+		expect(body_end(walked)).toBe(walked.lastIndexOf('</body>'));
+	});
+
+	it('known limit (#2566): a </template> the browser does not read as an end tag (in a comment, script text, an attribute, a textarea, a bogus comment) closes the count, so a </body> in the still-open template is taken for the end', () => {
+		// A page whose markup never spells `</template` outside a tag is read from a regex count
+		// alone; the tokenizer walk (about 18 ms per MB) runs only when that count says a template
+		// is open.
+		for (const inner of [
+			'<!-- </template> -->',
+			'<script>a="</template>"</script>',
+			'<div title="</template>">',
+			'<textarea></template></textarea>',
+			'<? </template> >'
+		]) {
+			const page = `<body><template>${inner}</body>`;
+			expect(locate(page).body_end, inner).toBe(page.indexOf('</body>'));
+		}
+	});
+
+	it('known limit: a chunk is read as if it starts in the body, so a cut inside script text, a comment, an attribute or raw text lets a <template spelled there hide the real end (Kit gives transformPageChunk a whole page as one chunk)', () => {
+		for (const page of [
+			'<!doctype html><html><head><title>t</title></head><body><script>x="|<template>"</script></body></html>',
+			'<!doctype html><html><head><title>t</title></head><body><div title="|<template>"></body></html>',
+			'<!doctype html><html><head><title>t</title></head><body><!-- |<template> --></body></html>',
+			'<!doctype html><html><head><title>t</title></head><body><noembed>|<template>|</noembed></body></html>'
+		]) {
+			let depth = 0;
+			let ends = 0;
+			for (const chunk of page.split('|')) {
+				const read = read_body(chunk, depth);
+				if (read.end !== -1) ends++;
+				depth = read.open;
+			}
+			expect(ends, page).toBe(0);
+			expect(body_end(page.replaceAll('|', '')), page).toBe(
+				page.replaceAll('|', '').lastIndexOf('</body>')
+			);
+		}
+	});
+
+	it('a template opened in an earlier chunk still hides a </body>: the depth goes in and comes out per chunk (#2548)', () => {
+		expect(body_end('</body></template>x', 1)).toBe(-1);
+		const later = '</body></template></body></html>';
+		expect(body_end(later, 1)).toBe(later.lastIndexOf('</body>'));
+		expect(body_end('<p></body>', 0)).toBe(3);
+		expect(templates_open('<template><template></template>', 0)).toBe(1);
+		expect(templates_open('</template></template><TEMPLATE >', 1)).toBe(1);
+		expect(templates_open('<p>x</p>', 2)).toBe(2);
+		expect(templates_open('<script>x="<template>"</script><div title="<template>">', 0)).toBe(0);
+		expect(templates_open('<svg><template/></svg><!-- <template> -->', 0)).toBe(0);
+		expect(templates_open('<template/><p>', 0)).toBe(1);
 	});
 
 	it('reports -1 for a chunk without the point (streamed head / body chunks)', () => {

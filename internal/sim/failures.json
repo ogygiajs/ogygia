@@ -440,6 +440,36 @@
 			"name": "a markup format with no text reader fails at registration, naming the plugin"
 		},
 		{
+			"site": "packages/core/src/runtime/hydrate-core.ts > hydrate_island > throw:0",
+			"reason": "a strict hydrate whose render read a failed value fails with that value's error instead of taking Svelte's recovery, which would read it again; proved by hand: the throw made to fall through to the recovery turns the test red (three renders)",
+			"test": "packages/core/test/browser/hydrate-said.test.ts",
+			"name": "an island whose render reads a class that never downloaded fails its hydrate and keeps the server HTML as sent (#2403)"
+		},
+		{
+			"site": "packages/core/src/runtime/hydrate-core.ts > hydrate_island > catch:1",
+			"reason": "any failed hydrate puts the region back to the server HTML it keeps, with every part its walk never owned moved over, then releases its lakes and re-throws to the wake, which reports it; proved by hand: the repair taken out turns the test red (the finished block's <ul> is gone)",
+			"test": "packages/core/test/browser/hydrate-said.test.ts",
+			"name": "an island whose render reads a class that never downloaded after a finished {#if} block keeps every server node, ${shape} (#2437)"
+		},
+		{
+			"site": "packages/core/src/runtime/hydrate-core.ts > hydrate_island > catch:2",
+			"reason": "a put-back that throws is said with island_not_put_back and its own error, and the hydrate still fails with its own error; proved by hand: the catch taken out makes the test throw the put-back's error instead",
+			"test": "packages/core/test/browser/hydrate-said.test.ts",
+			"name": "an island whose put-back throws still fails with its own hydrate error, and says the put-back failed (#2437 review 6)"
+		},
+		{
+			"site": "packages/core/src/runtime/hydrate-core.ts > hydrate_island > catch:3",
+			"reason": "a lake release that throws after a failed hydrate is said with island_not_put_back and its own error, and the hydrate still fails with its own error; proved by hand: without the catch the test throws the release's error instead",
+			"test": "packages/core/test/browser/hydrate-said.test.ts",
+			"name": "an island whose lake release throws after a failed hydrate still fails with its own error, and says so (#2437 review 8)"
+		},
+		{
+			"site": "packages/core/src/runtime/hydrate-core.ts > hydrate_island > throw:1",
+			"reason": "the failed hydrate's error goes on to the wake once the region is put back; proved by hand: the region after a mismatch and a failed recovery stays empty without the repair before it",
+			"test": "packages/core/test/browser/hydrate-said.test.ts",
+			"name": "an island that met a mismatch before it read a class that never downloaded still ends with the server HTML as sent (#2437)"
+		},
+		{
 			"site": "packages/core/src/server/kept-facts.ts > plain_facts > catch:0",
 			"reason": "data that throws as it is read (a getter), or is too deep to walk, is answered null, and devalue writes it or names it; proved by hand: the catch made to rethrow turns the test red",
 			"test": "packages/core/test/render-page-kept.test.ts",
@@ -522,6 +552,12 @@
 			"reason": "a hole that stops waiting leaves the wait, so the page's try never goes to it",
 			"test": "packages/core/test/hole-retries.test.ts",
 			"name": "never gives the page's try to a hole that stopped waiting"
+		},
+		{
+			"site": "packages/core/src/runtime/viewport.ts > Tracker > moved > timer:0",
+			"reason": "the frame a text-only region's moves settle at: writes to the page's attributes in one frame are read once there; proved by hand: the frame's callback made to do nothing turns 20 region-box tests red on all three engines",
+			"test": "packages/core/test/browser/region-box.test.ts",
+			"name": "a region that draws only text, when the app gives the body a class that draws a box-less wrapper around it on screen, is seen on screen (#2476)"
 		},
 		{
 			"site": "packages/core/src/runtime/hole-retries.ts > HoleRetries > answered > timer:0",
@@ -632,6 +668,12 @@
 			"name": "a content mark carrying attributes fails the element: content takes no relocation attributes"
 		},
 		{
+			"site": "packages/compiler/src/parse/oxc.ts > parse_region > not-ok:0",
+			"reason": "a script with a macro call that does not parse is said as macro_script_unparsed, naming the file and dialect, instead of its calls being skipped in silence",
+			"test": "packages/compiler/test/oxc-parse.test.ts",
+			"name": "says a script it cannot parse that holds a macro call, naming the file and the dialect, once per version of that script (#2313)"
+		},
+		{
 			"site": "packages/rewrite/src/pass.ts > run_steps > not-ok:0",
 			"reason": "a held part that cannot go back fails the element instead of sending its render without it",
 			"test": "packages/rewrite/test/hold.test.ts",
@@ -651,18 +693,24 @@
 		},
 		{
 			"site": "packages/rewrite/src/pass.ts > run_steps > result:0",
+			"reason": "an element a whole region answer or page leaves unrendered for a reason of the markup (a declarative shadow root of its own, a walk the browser may read apart) is said as rewrite_element_failed with why",
+			"test": "packages/rewrite/test/browser/rewrite.test.ts",
+			"name": "in a region answer, a host with a declarative shadow root of its own keeps it and is said, not rendered; the host live in that root is restored (#2544)"
+		},
+		{
+			"site": "packages/rewrite/src/pass.ts > run_steps > result:1",
 			"reason": "an element whose match test threw is not rendered: it goes out as ogygia rendered it, said as rewrite_element_failed, and the rest of the response renders",
 			"test": "packages/rewrite/test/hold.test.ts",
 			"name": "a match test that throws fails only the element it was asked about, with what is inside it, said as rewrite_element_failed"
 		},
 		{
-			"site": "packages/rewrite/src/pass.ts > run_steps > result:1",
+			"site": "packages/rewrite/src/pass.ts > run_steps > result:2",
 			"reason": "an element whose held parts cannot be taken out (a hold test threw, a held element never closes) is not rendered, said with the code its cause names",
 			"test": "packages/rewrite/test/hold.test.ts",
 			"name": "is never handed to render: the element goes out as ogygia rendered it, said as rewrite_held_unclosed"
 		},
 		{
-			"site": "packages/rewrite/src/pass.ts > run_steps > result:2",
+			"site": "packages/rewrite/src/pass.ts > run_steps > result:3",
 			"reason": "a failed put-back is said with the code its cause names: rewrite_held_lost for a lost part, rewrite_element_failed for a refused attribute",
 			"test": "packages/rewrite/test/hold.test.ts",
 			"name": "a refused attribute on a mark is the render’s fault, said as rewrite_element_failed, never rewrite_held_lost"
@@ -1530,18 +1578,6 @@
 			"reason": "the page's one observer of og-handoff=\"replace\" roots: the random app's renders write no og-handoff. A root leaves the watch at its handoff (the observer stops with the last one), and a later write into the root changes nothing; proved by hand: the leave taken out turns the test red",
 			"test": "packages/rewrite/test/browser/handoff.test.ts",
 			"name": "replace: the observer goes at the handoff; a server node put back after it is never removed"
-		},
-		{
-			"site": "packages/compiler/src/vite/index.ts > extensions > throw:0",
-			"reason": "a tombstone: an old svelte.config.js that calls it stops with config_helper_moved, naming the fix",
-			"test": "packages/compiler/test/vite-hooks.test.ts",
-			"name": "a svelte config that still calls ogygia.extensions() or ogygia.preprocess() stops with a coded error pointing at @ogygia/content/vite, not a bare TypeError"
-		},
-		{
-			"site": "packages/compiler/src/vite/index.ts > preprocess > throw:0",
-			"reason": "a tombstone: an old svelte.config.js that calls it stops with config_helper_moved, naming the fix",
-			"test": "packages/compiler/test/vite-hooks.test.ts",
-			"name": "a svelte config that still calls ogygia.extensions() or ogygia.preprocess() stops with a coded error pointing at @ogygia/content/vite, not a bare TypeError"
 		},
 		{
 			"site": "packages/rewrite/src/pass.ts > page_failed > throw:0",
@@ -3045,6 +3081,12 @@
 		},
 		{
 			"site": "packages/core/src/server/props-wire.ts > stringify_props > throw:0",
+			"reason": "a callback refused on the wire is said again naming the island and the prop; proved by hand: the rethrow removed wraps it as prop_not_serializable and turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a refusal on the wire, inside a Map the props walk does not enter, names the island and the prop"
+		},
+		{
+			"site": "packages/core/src/server/props-wire.ts > stringify_props > throw:1",
 			"reason": "`throw new OgygiaError('prop_not_serializable', { entry, detail });`: proved: the throw removed turns the test red, twice",
 			"test": "packages/core/test/props-wire.test.ts",
 			"name": "a non-serializable prop (a class instance with no codec) throws the teaching error"
@@ -3138,6 +3180,12 @@
 			"reason": "no IntersectionObserver: the watch throws to its caller before a tracker is kept (#1727)",
 			"test": "packages/core/test/browser/viewport-no-observer.test.ts",
 			"name": "a watch that threw for want of an observer leaves no tracker that breaks when the page ends"
+		},
+		{
+			"site": "packages/core/src/runtime/viewport.ts > Hearing > hear > observer:0",
+			"reason": "a move or swap the sim's DOM does not report: proved: the MutationObserver removed turns the test red in WebKit (Chromium and Firefox send a fresh intersection entry for the moved element)",
+			"test": "packages/core/test/browser/region-box.test.ts",
+			"name": "a region that draws only text, when the app moves a box-less wrapper around it from a box below the screen into one on it, is seen on screen (#2472)"
 		},
 		{
 			"site": "packages/core/src/runtime/viewport.ts > Tracker > constructor > observer:0",
@@ -3338,6 +3386,12 @@
 			"name": "refuses getRequestEvent with request_event_server_only"
 		},
 		{
+			"site": "packages/core/src/kit-paths.ts > literal_path > throw:0",
+			"reason": "a test reaches it: a route-looking URL with a Kit whose answer is not a prefix fails with its code; the throw removed lets Kit's uncoded missing-parameter throw out and the test red",
+			"test": "packages/core/test/kit-paths.test.ts",
+			"name": "a URL Kit would read as a route, with a Kit whose answer is not a prefix and the path, fails with its code, never Kit's missing-parameter throw (#2449)"
+		},
+		{
 			"site": "packages/core/src/region-snippet.ts > host_context > catch:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the catch made to rethrow turns the test red",
 			"test": "packages/core/test/region-snippet-dev-css.test.ts",
@@ -3356,10 +3410,10 @@
 			"name": "errors as a FUNCTION (not a snippet), naming the prop and the callback case"
 		},
 		{
-			"site": "packages/core/src/region-snippet.ts > prepare_region_props > throw:0",
-			"reason": "a test reaches it: a callback that takes no arguments is refused before it runs; the throw removed lets the callback run and the test red",
+			"site": "packages/core/src/region-snippet.ts > freeze_bare > throw:0",
+			"reason": "a function without the build's snippet mark is refused without running; proved by hand: the throw removed lets the callback run and turns the test red",
 			"test": "packages/core/test/plain-function-prop.test.ts",
-			"name": "a callback that does not throw is refused before it runs, never crossing as an empty snippet"
+			"name": "a callback is refused without running: at the top, inside a Map, or in a <Provide>"
 		},
 		{
 			"site": "packages/core/src/region-snippet.ts > capture_static > throw:0",
@@ -4826,12 +4880,6 @@
 			"name": "a derived store revived without its formula"
 		},
 		{
-			"site": "packages/core/src/store-transport.ts > mark_store > catch:0",
-			"reason": "`catch { if (typeof console !== 'undefined') { warn('store_not_extensi…`: proved: the catch made to rethrow turns the test red, twice",
-			"test": "packages/core/test/quiet-failures.test.ts",
-			"name": "a store that cannot take its tag is returned as is, and said"
-		},
-		{
 			"site": "packages/core/src/html.ts > Html > constructor > throw:0",
 			"reason": "`throw new TypeError('Html is made by html(), attr() or trusted_html()…`: proved: the throw removed turns the test red, twice",
 			"test": "packages/core/test/refusals.test.ts",
@@ -5100,6 +5148,12 @@
 			"reason": "a package.json that does not parse reads as no package (no major); proved by hand: the catch around the parse made to rethrow turns the test red",
 			"test": "packages/compiler/test/kit-absent.test.ts",
 			"name": "the running Kit's folder whose package.json does not parse, or is not there, has no major version, and nothing throws"
+		},
+		{
+			"site": "packages/compiler/src/kit.ts > real_folder > catch:0",
+			"reason": "a folder not on disk (another platform's spelling): compared by its resolved path; proved by hand: the catch made to rethrow turns the test red",
+			"test": "packages/compiler/test/kit-running.test.ts",
+			"name": "one Kit copy named in Kit's forward-slash spelling and in Node's backslash one on Windows is one folder, not two copies (#2439 review)"
 		},
 		{
 			"site": "packages/compiler/src/kit.ts > running_kit > catch:0",
@@ -6728,6 +6782,12 @@
 			"name": "a mutation whose answer breaks off mid-body fails with that break, as it came"
 		},
 		{
+			"site": "packages/config/src/macros-typed.ts > plugin_macros > throw:0",
+			"reason": "a value that is not an ogygia plugin is refused, so a macros-typed test never compares an empty list; proved by hand: the throw removed turns the test red",
+			"test": "packages/compiler/test/core-macros-typed.test.ts",
+			"name": "the macro reader refuses a value that is not an ogygia plugin"
+		},
+		{
 			"site": "packages/config/src/sim.ts > env_number > throw:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
 			"test": "packages/core/test/property-seeded.test.ts",
@@ -6978,6 +7038,108 @@
 			"reason": "a rendered host the browser may build apart from its markup gets no plan, said as rewrite_host_unplanned, and goes out as the render wrote it",
 			"test": "packages/rewrite/test/rewrite.test.ts",
 			"name": "a host the page owns that loses its plan where the walk is unsure says rewrite_host_unplanned (review 12 MEDIUM)"
+		},
+		{
+			"site": "packages/core/src/context-bridge.ts > serialize_context > catch:0",
+			"reason": "a <Provide> value the wire refuses as a callback is said again naming its context key; proved by hand: the catch removed leaves the unnamed refusal and turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a callback in a <Provide>’s values is refused, naming its context key (#2385)"
+		},
+		{
+			"site": "packages/core/src/context-bridge.ts > serialize_context > throw:0",
+			"reason": "the refusal is thrown again naming the context key; proved by hand: throwing e unchanged turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a callback in a <Provide>’s values is refused, naming its context key (#2385)"
+		},
+		{
+			"site": "packages/core/src/callback-refused.ts > refused_key > catch:0",
+			"reason": "the probe of each key catches the refusal to find the key that holds the callback; proved by hand: returning undefined there turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a callback in a <Provide>’s values is refused, naming its context key (#2385)"
+		},
+		{
+			"site": "packages/core/src/context-bridge.ts > serialize_context > throw:1",
+			"reason": "a <Provide>'s refusal is placed at its context key; proved by hand: throwing the bare refusal turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a callback in a <Provide>’s values is refused, naming its context key (#2385)"
+		},
+		{
+			"site": "packages/core/src/region-snippet.ts > prepare_region_props > catch:0",
+			"reason": "reading an island's props threw: a refusal passes through, any other error is said naming the prop; proved by hand: letting it through bare turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a prop's getter that throws is reported naming the island and the prop"
+		},
+		{
+			"site": "packages/core/src/region-snippet.ts > prepare_region_props > throw:0",
+			"reason": "the error from reading an island's props, said naming the prop; proved by hand: throwing the raw error turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a prop's getter that throws is reported naming the island and the prop"
+		},
+		{
+			"site": "packages/core/src/region-snippet.ts > prepare > catch:0",
+			"reason": "the props walk of one prop threw (a Map behind a Proxy): a refusal passes through, any other error is said naming the prop; proved by hand: without it the bare TypeError escapes and the test turns red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a Map behind a Proxy fails with a coded error, never a bare TypeError"
+		},
+		{
+			"site": "packages/core/src/region-snippet.ts > prepare > throw:0",
+			"reason": "the props walk's error, said as prop_not_serializable naming the prop; proved by hand: throwing the raw error turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a Map behind a Proxy fails with a coded error, never a bare TypeError"
+		},
+		{
+			"site": "packages/core/src/region-snippet.ts > read_failed > catch:0",
+			"reason": "the probe that finds which prop's read throws: its catch is the answer, the prop it names; proved by hand: skipping it turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a prop's getter that throws is reported naming the island and the prop"
+		},
+		{
+			"site": "packages/core/src/context-bridge.ts > left_behind > fail > throw:0",
+			"reason": "an island that reads a setContext key left behind fails loud with store_method_cannot_cross naming the key; proved by hand: returning undefined instead turns the test red",
+			"test": "packages/core/test/browser/context-refused-key.test.ts",
+			"name": "an island that reads a key left behind fails loud with the code, naming the key"
+		},
+		{
+			"site": "packages/core/src/server/region-endpoint.ts > mint_server_region > catch:0",
+			"reason": "a server region's refusal is caught to place it at the region and prop; proved by hand: the bare refusal turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a server region names its id and prop"
+		},
+		{
+			"site": "packages/core/src/server/region-endpoint.ts > mint_server_region > throw:1",
+			"reason": "the placed refusal of a server region's prop; proved by hand: the bare refusal turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a server region names its id and prop"
+		},
+		{
+			"site": "packages/core/src/server/region-props.ts > encode_region_props > throw:0",
+			"reason": "a held region's refusal is thrown, placed, instead of degrading to no endpoint; proved by hand: returning null again turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a held region names its id and prop, instead of degrading quietly"
+		},
+		{
+			"site": "packages/core/src/server/transport.ts > encode > catch:0",
+			"reason": "a refusal in Kit's transport is caught to say it is a load's data; proved by hand: the bare refusal turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "Kit's transport (a load's data) names the method and speaks of the browser, not an island"
+		},
+		{
+			"site": "packages/core/src/server/transport.ts > encode > throw:0",
+			"reason": "the refusal placed at Kit's transport, any other error as it is; proved by hand: the bare refusal turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "Kit's transport (a load's data) names the method and speaks of the browser, not an island"
+		},
+		{
+			"site": "packages/core/src/store-transport.ts > register_store_kind > encode > throw:0",
+			"reason": "an unregistered store with a method of its own is refused, naming the method; proved by hand: the throw removed lets it cross without its methods and turns the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a writable with a method added"
+		},
+		{
+			"site": "packages/compiler/src/vite/server-marks.ts > server_marks > not-ok:0",
+			"reason": "a module the parser refuses gets no marks; proved by hand: reading the program anyway throws and turns the test red",
+			"test": "packages/compiler/test/server-marks.test.ts",
+			"name": "leaves a module that does not parse alone"
 		}
 	],
 	"impossible": [
@@ -7395,7 +7557,6 @@
 		"packages/core/src/runtime/stale-deps.ts > confirm_and_reload > catch:0",
 		"packages/core/src/runtime/svelte-warnings.ts > set_hydrating > timer:0",
 		"packages/core/src/runtime/svelte-warnings.ts > tap_svelte_warnings > warn > catch:0",
-		"packages/core/src/runtime/viewport.ts > Tracker > hear_swaps > observer:0",
 		"packages/core/src/runtime/wire-format.ts > parse_wire_text > parse:0",
 		"packages/core/src/server/capped-body.ts > read_capped > stream:0",
 		"packages/core/src/server/dead-kit-resolves.ts > drop_dead_kit_resolves > transform > stream:0",

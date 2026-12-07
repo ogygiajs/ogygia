@@ -565,11 +565,11 @@
 	{
 		"id": "rewrite-restorer-left-out",
 		"file": "packages/rewrite/src/pass.ts",
-		"in": "restore_script",
-		"code": "return RESTORER_SCRIPT;",
+		"in": "Restore > script",
+		"code": "if (this.first) return this.check + RESTORER_SCRIPT;",
 		"operator": "statement",
-		"from": "return RESTORER_SCRIPT;",
-		"to": "return '';"
+		"from": "return this.check + RESTORER_SCRIPT;",
+		"to": "return this.check;"
 	},
 	{
 		"id": "rewrite-fallback-off",
@@ -719,19 +719,19 @@
 	{
 		"id": "rewrite-restore-call-dropped",
 		"file": "packages/rewrite/src/pass.ts",
-		"in": "restore_script",
-		"code": "return full ? RESTORE_CALL_FULL : restore_call(hosts);",
+		"in": "Restore > script",
+		"code": "return this.check + (this.full ? RESTORE_CALL_FULL : restore_call(this.shown));",
 		"operator": "statement",
-		"from": "return full ? RESTORE_CALL_FULL : restore_call(hosts);",
-		"to": "return '';"
+		"from": "return this.check + (this.full ? RESTORE_CALL_FULL : restore_call(this.shown));",
+		"to": "return this.check;"
 	},
 	{
 		"id": "rewrite-restore-call-lite",
 		"file": "packages/rewrite/src/pass.ts",
-		"in": "restore_script",
-		"code": "return full ? RESTORE_CALL_FULL : restore_call(hosts);",
+		"in": "Restore > script",
+		"code": "return this.check + (this.full ? RESTORE_CALL_FULL : restore_call(this.shown));",
 		"operator": "statement",
-		"from": "full ?",
+		"from": "this.full ?",
 		"to": "false ?"
 	},
 	{
@@ -774,19 +774,19 @@
 		"id": "rewrite-outside-after-script",
 		"file": "packages/rewrite/src/pass.ts",
 		"in": "place",
-		"code": "const now = `${res.outside}${all}`;",
+		"code": "const now = `${res.outside}${all.script()}`;",
 		"operator": "statement",
-		"from": "`${res.outside}${all}`",
-		"to": "all"
+		"from": "`${res.outside}${all.script()}`",
+		"to": "all.script()"
 	},
 	{
 		"id": "rewrite-outside-lost-at-end",
 		"file": "packages/rewrite/src/pass.ts",
 		"in": "left_at_end",
-		"code": "const left = `${res.outside}${res.waiting}`;",
+		"code": "const left = `${res.outside}${res.waiting ? res.waiting.script() : ''}`;",
 		"operator": "statement",
-		"from": "`${res.outside}${res.waiting}`",
-		"to": "res.waiting"
+		"from": "${res.outside}${res.waiting",
+		"to": "${res.waiting"
 	},
 	{
 		"id": "rewrite-sheets-lost-in-template",
@@ -882,7 +882,7 @@
 		"id": "scan-body-never",
 		"file": "packages/rewrite/src/scan.ts",
 		"in": "read",
-		"code": "else if (name === 'body') state.in_body = true;",
+		"code": "} else if (name === 'body') state.in_body = true;",
 		"operator": "statement",
 		"from": "state.in_body = true;",
 		"to": "state.in_body = false;"
@@ -900,9 +900,9 @@
 		"id": "scan-region-never-closed",
 		"file": "packages/rewrite/src/scan.ts",
 		"in": "keep",
-		"code": "if ((kind & K_REGION) !== 0) state.regions--;",
+		"code": "if ((kind & K_REGION) !== 0) state.islands.pop();",
 		"operator": "statement",
-		"from": "state.regions--;",
+		"from": "state.islands.pop();",
 		"to": "void state;"
 	},
 	{

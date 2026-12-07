@@ -15,13 +15,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-	is_js_module,
 	line_of,
 	literal_of,
 	NOT_LITERAL,
 	og_js_regions,
 	og_member,
-	parse_module,
+	parse_region,
 	walk_ast,
 	type AstNode,
 	type Edit,
@@ -93,10 +92,9 @@ function find_calls(
 	if (!regions) return [];
 	const calls: Call[] = [];
 	const rel = path.basename(id);
-	const as = is_js_module(id) ? id : `${id}.ts`;
 	for (const region of regions) {
 		if (!region.code.includes(MARKER)) continue;
-		const { program, ok } = parse_module(region.code, as);
+		const { program, ok } = parse_region(region, id);
 		if (!ok || !program) continue;
 		walk_ast(program, (n) => {
 			if (n.type !== 'CallExpression') return;

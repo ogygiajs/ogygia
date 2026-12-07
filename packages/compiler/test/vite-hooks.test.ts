@@ -132,6 +132,8 @@ interface Setup {
 	p: Hooks;
 	/** what the `config` hook handed Vite */
 	given: Loose;
+	/** what the late `ogygia:kit` config hook handed Vite, if anything */
+	late: Loose | undefined;
 	/** the resolved config `configResolved` saw (and may have written into) */
 	resolved: Loose;
 	/** a plugin's stage host (`ogygia:source`, `ogygia:post`), from the same `ogygia()` */
@@ -174,9 +176,10 @@ async function setup(
 		{ command, mode }
 	);
 	if (late_given?.define) given.define = { ...given.define, ...late_given.define };
+	if (late_given?.resolve) given.resolve = { ...given.resolve, ...late_given.resolve };
 	p.configResolved.call(t, config);
 	const stage = (name: 'source' | 'post') => list.find((x) => x.name === `ogygia:${name}`) as Hooks;
-	return { p, given, resolved: config, stage };
+	return { p, given, late: late_given, resolved: config, stage };
 }
 
 async function begin(p: Hooks, ...legs: Leg[]): Promise<Hooks> {
@@ -198,18 +201,8 @@ async function load(p: Hooks, spec: string, leg: Leg): Promise<string | null> {
 	return out === null ? null : typeof out === 'string' ? out : out.code;
 }
 
-it('a svelte config that still calls ogygia.extensions() or ogygia.preprocess() stops with a coded error pointing at @ogygia/content/vite, not a bare TypeError', () => {
-	for (const name of ['extensions', 'preprocess'] as const) {
-		let thrown: unknown;
-		try {
-			ogygia[name]();
-		} catch (e) {
-			thrown = e;
-		}
-		expect(thrown).toMatchObject({ name: 'OgygiaError', code: 'config_helper_moved' });
-		expect((thrown as Error).message).toContain(`ogygia.${name}() is gone`);
-		expect((thrown as Error).message).toContain('@ogygia/content/vite');
-	}
+it('ogygia.extensions() and ogygia.preprocess() are gone from ogygia/vite: their 0.17 tombstone was deleted in 0.18', () => {
+	expect(Object.keys(ogygia)).toEqual([]);
 });
 
 describe('the config hook', () => {
@@ -225,11 +218,12 @@ describe('the config hook', () => {
 		expect((await setup('build')).given.optimizeDeps.include).toEqual([]);
 	});
 
-	it("what ogygia hands Vite, before Kit's config: one Kit, itself SSR-inlined and never pre-bundled, its files served, entry exports kept", async () => {
+	it("what ogygia hands Vite: one Kit (deduped once Kit's own config names the running copy), itself SSR-inlined and never pre-bundled, its files served, entry exports kept", async () => {
 		app();
-		const { p, given } = await setup('build');
+		const { p, given, late } = await setup('build');
 		expect(p.config.order).toBe('pre');
 		expect(given.resolve.dedupe).toEqual(['@sveltejs/kit']);
+		expect(late).not.toHaveProperty('ssr');
 		expect(given.ssr.noExternal).toEqual(['esm-env', ...OWN_PACKAGE_NAMES]);
 		expect(given.optimizeDeps.exclude).toEqual([...OWN_PACKAGE_NAMES]);
 		expect(given.server.fs.allow).toEqual([CORE_ROOT]);

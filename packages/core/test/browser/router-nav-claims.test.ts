@@ -926,6 +926,24 @@ test('a streamed page’s late chunks go into their slots after a client navigat
 	expect(document.querySelector('template[data-og-late]')).toBe(null);
 });
 
+test('a streamed page’s late chunks are in their slots when an element around them first connects after a client navigation, as on a full load (#2526)', async () => {
+	const seen: string[] = [];
+	if (!customElements.get('rn-first-connect'))
+		customElements.define(
+			'rn-first-connect',
+			class extends HTMLElement {
+				connectedCallback() {
+					seen.push(this.innerHTML);
+				}
+			}
+		);
+	pages['/rn-late-first-connect'] = {
+		body: '<rn-first-connect><og-late-slot data-og-slot="s3"><p>loading</p></og-late-slot></rn-first-connect><template data-og-late="s3"><p id="late">late</p></template>'
+	};
+	await go('/rn-late-first-connect');
+	expect(seen).toEqual(['<og-late-slot data-og-slot="s3"><p id="late">late</p></og-late-slot>']);
+});
+
 test('a late chunk’s stylesheet goes into the head', async () => {
 	pages['/rn-late-css'] = {
 		body: '<og-late-slot data-og-slot="s2"></og-late-slot><template data-og-late="s2"><style data-rn-late>.x{}</style><p id="late">late</p></template>'

@@ -238,7 +238,7 @@ function make_inline_awaitable(inline: InlineRegion): AwaitableRegion {
 				const nested = region_css_tags(r.head);
 				// Spread copies only enumerable own props → drops `then`, so `await` settles here.
 				// (and the page facts its islands read, when it rendered for a page: server/render-page.ts)
-				return { ...inline, html: nested + r.body + kit_page_facts_tail() };
+				return { ...inline, html: nested + r.body + kit_page_facts_tail(null) };
 			};
 			return run().then(onFulfilled, onRejected);
 		}

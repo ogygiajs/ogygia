@@ -29,8 +29,9 @@ import {
 } from 'ogygia:boot/hook-bits';
 import type { LazyHooks } from '../contract/runtime-hooks.ts';
 import { emit as dt_emit } from '../events/bus.ts';
-import { warn } from '../messages/lazy.ts';
-import { OG_FP, OG_HEALED, OG_RECOVERED, OGYGIA_KEEP } from '../wire-markup.ts';
+import { OgygiaError, warn } from '../messages/lazy.ts';
+import { OG_FP, OG_HEALED, OG_HTML, OG_RECOVERED, OGYGIA_KEEP } from '../wire-markup.ts';
+import type { FailedReads } from '../class-downloads.ts';
 import { clock, say, type Fresh, type Stale } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
 import { ANCHOR, BLOCK_CLOSE, BLOCK_OPEN, FIRST_BRANCH_OPEN } from './svelte-markers.ts';
@@ -55,8 +56,12 @@ import {
 	L_SET_INNER_HTML,
 	L_VOUCH_PAGE_HTML,
 	L_WALK_ENTERS,
+	L_SLEEP_WATCH,
+	L_SCROLLED,
 	L_WIRE_CODEC
 } from './boot-link-index.ts';
+
+const FAILED_READS = Symbol.for('ogygia.failed-value-reads');
 
 export { init } from './lazy-link.ts';
 
@@ -378,6 +383,236 @@ export function repair_if_drifted(
 	return { repaired: true, reason, conflict: met };
 }
 
+type Focus = {
+	host: Element;
+	deep: Element;
+	caret: readonly [number | null, number | null, 'forward' | 'backward' | 'none' | null] | null;
+};
+
+type Before = {
+	els: ArrayLike<Element> & Iterable<Element>;
+	focus: Focus | null;
+	scrolled: [Element, number, number][];
+	modal: Element[];
+	saved: string[];
+	ranged: Set<Element>;
+	added: Map<Element, boolean> | null;
+};
+
+function before_of(region: HTMLElement): Before {
+	const els = region.querySelectorAll('*');
+	const saved = Array.from(els, (el) => base_key(el));
+	const modal = MODAL_KNOWN ? Array.from(region.querySelectorAll('dialog:modal')) : [];
+	const moved: [Element, number, number][] = [];
+	for (const el of boot_link()[L_SCROLLED].list)
+		if (el.isConnected && region.contains(el)) moved.push([el, el.scrollTop, el.scrollLeft]);
+	const ranged = new Set<Element>();
+	for (const host of region.querySelectorAll(`[${OG_HTML}]`))
+		for (const el of host.children) if (!walk_enters(el)) ranged.add(el);
+	return {
+		els,
+		focus: focus_in(region),
+		scrolled: moved,
+		modal,
+		saved,
+		ranged,
+		added: added_in(region, els)
+	};
+}
+
+function added_in(region: Element, els: Iterable<Element>): Map<Element, boolean> | null {
+	const watch = boot_link()[L_SLEEP_WATCH];
+	if (!watch?.watching(region)) return null;
+	watch.take();
+	const added = new Map<Element, boolean>();
+	if (!watch.saw_added) return added;
+	for (const el of els)
+		if (watch.added.has(el)) added.set(el, true);
+		else if (watch.renamed.has(el)) added.set(el, false);
+	return added;
+}
+
+function focus_in(region: HTMLElement): Focus | null {
+	const host = region.ownerDocument.activeElement;
+	if (!host || host === region || !region.contains(host)) return null;
+	let deep = host;
+	while (deep.shadowRoot?.activeElement) deep = deep.shadowRoot.activeElement;
+	const caret =
+		deep instanceof HTMLInputElement || deep instanceof HTMLTextAreaElement
+			? ([deep.selectionStart, deep.selectionEnd, deep.selectionDirection] as const)
+			: null;
+	return { host, deep, caret };
+}
+
+const editable = (el: Element): boolean => {
+	const on = el.getAttribute('contenteditable');
+	return on !== null && on !== 'false';
+};
+
+const whole = (el: Element): boolean => !walk_enters(el) || editable(el);
+
+const NAMES: readonly string[] = ['id', 'name', 'type'];
+
+const MODAL_KNOWN = typeof CSS !== 'undefined' && CSS.supports?.('selector(:modal)');
+
+function base_key(el: Element): string {
+	const tag = el.localName;
+	let type = el.getAttribute('type')?.toLowerCase() ?? '';
+	if (tag === 'input' && (type === '' || type === 'password')) type = 'text';
+	return [tag, el.id, el.getAttribute('name'), type, value_of(el)].join('\u0000');
+}
+
+function value_of(el: Element): string | null {
+	if (el.localName === 'option') return (el as HTMLOptionElement).value;
+	return el.localName === 'input' ? el.getAttribute('value') : null;
+}
+
+type Keyed = { els: Element[]; keys: string[]; apart: Element[] };
+
+function walked(
+	list: Iterable<Element>,
+	is_whole: (el: Element) => boolean,
+	base: (el: Element, at: number) => string,
+	added: Map<Element, boolean> | null = null
+): Keyed {
+	const els: Element[] = [];
+	const keys: string[] = [];
+	const apart: Element[] = [];
+	let inside: Element | null = null;
+	let away: Element | null = null;
+	let at = -1;
+	for (const el of list) {
+		at++;
+		if (away?.contains(el)) {
+			apart.push(el);
+			continue;
+		}
+		away = null;
+		if (inside?.contains(el)) continue;
+		const set_apart = added?.get(el);
+		if (set_apart !== undefined) {
+			if (set_apart) away = el;
+			apart.push(el);
+			continue;
+		}
+		const w = is_whole(el);
+		inside = w ? el : null;
+		els.push(el);
+		keys.push(`${base(el, at)}\u0000${w}`);
+	}
+	return { els, keys, apart };
+}
+
+function groups(keys: readonly string[]): Map<string, number[]> {
+	const by = new Map<string, number[]>();
+	for (let i = 0; i < keys.length; i++) {
+		const at = by.get(keys[i]);
+		if (at) at.push(i);
+		else by.set(keys[i], [i]);
+	}
+	return by;
+}
+
+function pair(live: Keyed, copy: Keyed, sure: boolean): Map<Element, Element> {
+	const twin = new Map<Element, Element>();
+	const to = groups(copy.keys);
+	for (const [k, at] of groups(live.keys)) {
+		const there = to.get(k);
+		if (!there || there.length !== at.length || (!sure && at.length > 1)) continue;
+		for (let x = 0; x < at.length; x++) twin.set(live.els[at[x]], copy.els[there[x]]);
+	}
+	return twin;
+}
+
+function holds_state(el: Element): boolean {
+	if (el instanceof HTMLInputElement) {
+		if (el.type === 'file') return (el.files?.length ?? 0) > 0;
+		if (el.type === 'checkbox' || el.type === 'radio') return el.checked || el.indeterminate;
+		return el.value !== '';
+	}
+	if (el instanceof HTMLTextAreaElement) return el.value !== '';
+	if (el.localName === 'option') return (el as HTMLOptionElement).selected;
+	if (el instanceof HTMLDetailsElement || el instanceof HTMLDialogElement) return el.open;
+	return shadow_holds_state(el);
+}
+
+function shadow_holds_state(el: Element): boolean {
+	const root = el.shadowRoot;
+	if (!root) return false;
+	for (const inner of root.querySelectorAll('*')) if (holds_state(inner)) return true;
+	return false;
+}
+
+function named(el: Element): string {
+	const name = el.getAttribute('name');
+	if (el.id) return `${el.localName}#${el.id}`;
+	return name === null ? el.localName : `${el.localName}[name="${name}"]`;
+}
+
+function put_back(region: HTMLElement, ssr_html: string, before: Before): string[] {
+	const fresh = region.ownerDocument.adoptNode(parse_own_html(ssr_html));
+	const live_whole = (el: Element) => before.ranged.has(el) || whole(el);
+	const live = walked(before.els, live_whole, (_, at) => before.saved[at], before.added);
+	const copy = walked(fresh.querySelectorAll('*'), whole, (el) => base_key(el));
+	const twin = pair(live, copy, before.added !== null);
+	const lost = new Set<string>();
+	for (const el of live.els) {
+		const to = twin.get(el);
+		if (!to) {
+			if (holds_state(el) || live_whole(el)) lost.add(named(el));
+		} else if (live_whole(el)) {
+			for (const name of NAMES) {
+				const was = to.getAttribute(name);
+				if (was === null) el.removeAttribute(name);
+				else if (el.getAttribute(name) !== was) el.setAttribute(name, was);
+			}
+			to.replaceWith(el);
+		} else {
+			carry_value(el, to);
+			if (shadow_holds_state(el)) lost.add(named(el));
+		}
+	}
+	for (const el of live.apart) if (holds_state(el) || live_whole(el)) lost.add(named(el));
+	region.replaceChildren(fresh);
+	boot_link()[L_INIT_SHADOW_REGISTRIES](region);
+	for (const el of before.modal) {
+		const dialog = (twin.get(el) ?? el) as HTMLDialogElement;
+		if (!dialog.isConnected) continue;
+		dialog.removeAttribute('open');
+		dialog.showModal();
+	}
+	for (const [el, top, left] of before.scrolled) {
+		const now = twin.get(el) ?? el;
+		now.scrollTop = top;
+		now.scrollLeft = left;
+	}
+	const focus = before.focus;
+	if (!focus || focus.deep !== focus.host) return [...lost];
+	const target = twin.get(focus.host) ?? focus.host;
+	if ((target instanceof HTMLElement || target instanceof SVGElement) && target.isConnected) {
+		target.focus({ preventScroll: true });
+		const caret = focus.caret;
+		if (caret && caret[0] !== null && 'setSelectionRange' in target)
+			(target as HTMLInputElement).setSelectionRange(caret[0], caret[1], caret[2] ?? undefined);
+	}
+	return [...lost];
+}
+
+function carry_value(live: Element, copy: Element): void {
+	if (live instanceof HTMLInputElement) {
+		const input = copy as HTMLInputElement;
+		if (live.type === 'file') input.files = live.files;
+		else if (live.type === 'checkbox' || live.type === 'radio') {
+			input.checked = live.checked;
+			input.indeterminate = live.indeterminate;
+		} else input.value = live.value;
+	} else if (live instanceof HTMLTextAreaElement) (copy as HTMLTextAreaElement).value = live.value;
+	else if (live.localName === 'option')
+		(copy as HTMLOptionElement).selected = (live as HTMLOptionElement).selected;
+	else if (live instanceof HTMLDetailsElement) (copy as HTMLDetailsElement).open = live.open;
+	else if (live instanceof HTMLDialogElement) (copy as HTMLDialogElement).open = live.open;
+}
+
 function align_to(live: Element, want: Element | DocumentFragment): boolean {
 	const live_elements = element_children(live);
 	const want_elements = element_children(want);
@@ -415,10 +650,13 @@ function element_children(node: Node): Element[] {
 }
 
 const SVELTE_FAILED_TO_HYDRATE = 'Failed to hydrate';
-function quietly<T>(fn: () => T): T {
+function quietly<T>(fn: () => T, kept: unknown[]): T {
 	const warn = console.warn;
 	console.warn = (...args: unknown[]) => {
-		if (typeof args[0] === 'string' && args[0].startsWith(SVELTE_FAILED_TO_HYDRATE)) return;
+		if (typeof args[0] === 'string' && args[0].startsWith(SVELTE_FAILED_TO_HYDRATE)) {
+			kept.push(args[1]);
+			return;
+		}
 		warn.apply(console, args);
 	};
 	try {
@@ -680,6 +918,8 @@ export function hydrate_island(
 	try {
 		head_mark = KIT_PAGES && kit_hydrates_page() ? null : mark_head();
 		if (!region.isConnected) return null;
+		const before = ssr_html !== null ? before_of(region) : null;
+		const had_html = region.firstChild !== null;
 		unmark_html_ranges(region);
 		const ssr_children = Array.from(region.children);
 
@@ -724,12 +964,47 @@ export function hydrate_island(
 		let healed = false;
 		let strict_error: unknown = null;
 		const after_hydrate = after_region_hydrate(region);
+		const tab = globalThis as Record<symbol, FailedReads | undefined>;
+		const read_before = tab[FAILED_READS];
+		const kept: unknown[] = [];
 		try {
-			out = quietly(() => attempt(false));
-			healed = repaired;
-		} catch (err) {
-			strict_error = err;
-			out = attempt(true);
+			try {
+				out = quietly(() => attempt(false), kept);
+				healed = repaired;
+			} catch (err) {
+				const reads = tab[FAILED_READS];
+				if (reads && reads !== read_before && kept.includes(reads.last)) {
+					for (const own of kept)
+						if (own !== reads.last)
+							console.error(
+								'%s',
+								`${new OgygiaError('island_hydrate_failed', { entry }).message}\n${String(own)}`,
+								own
+							);
+					throw reads.last;
+				}
+				strict_error = err;
+				out = attempt(true);
+			}
+		} catch (error) {
+			if (ssr_html !== null && before !== null && region.isConnected) {
+				const lakes = held;
+				held = null;
+				try {
+					const lost = put_back(region, ssr_html, before);
+					if (lost.length)
+						warn('island_not_put_back', { entry, why: 'unpaired', lost: lost.join(', ') });
+				} catch (broke) {
+					warn('island_not_put_back', { entry, why: 'broke' }, broke);
+				}
+				try {
+					if (lakes) boot_link()[L_LAKE_RELEASE]?.(region, lakes);
+				} catch (broke) {
+					warn('island_not_put_back', { entry, why: 'broke' }, broke);
+				}
+			} else if (ssr_html === null && had_html)
+				warn('island_not_put_back', { entry, why: 'no-copy' });
+			throw error;
 		}
 		catcher.mounted();
 		out.mount_failure = () => catcher.mount_failure();
@@ -767,8 +1042,9 @@ export function hydrate_island(
 			if (import.meta.env.DEV) warn('ownership_conflict', { element: drift.conflict }, entry);
 		}
 
-		if (held) boot_link()[L_LAKE_RELEASE]?.(region, held);
+		const lakes = held;
 		held = null;
+		if (lakes) boot_link()[L_LAKE_RELEASE]?.(region, lakes);
 
 		if (!region.isConnected) {
 			out.dispose();

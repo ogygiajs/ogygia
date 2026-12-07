@@ -192,6 +192,34 @@ export function running_kit(
 }
 
 /**
+ * The running Kit's folder when it is not the copy the app root resolves (a vite.config outside the
+ * app root runs another copy), else null. Bare Kit imports then go to it, not to the root's copy.
+ */
+export function other_running_kit(root: string, running: string | null): string | null {
+	if (running === null) return null;
+	const at_root = running_kit(root, []);
+	return at_root !== null && same_folder(at_root, running) ? null : running;
+}
+
+/**
+ * Whether two folder paths name one folder: each resolved in `p`'s spelling (Kit's `C:/…` and
+ * Node's `C:\…` on Windows), then through its links when it exists.
+ */
+export function same_folder(a: string, b: string, p: typeof path = path): boolean {
+	return real_folder(a, p) === real_folder(b, p);
+}
+
+function real_folder(dir: string, p: typeof path): string {
+	const abs = p.resolve(dir);
+	try {
+		return fs.realpathSync.native(abs);
+		// oxlint-disable-next-line ogygia/no-silent-failures -- a folder not on disk: compared by its resolved spelling
+	} catch {
+		return abs;
+	}
+}
+
+/**
  * Kit's internal wire-protocol, client remote-functions and client codec modules in the running Kit
  * (`kit`, {@link running_kit}): deep paths joined onto its folder, past its exports map. Also finds
  * the app's universal and client hooks under `root`. Never throws (no Kit: the devalue-codec

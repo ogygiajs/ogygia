@@ -1,5 +1,21 @@
 # @ogygia/machine
 
+## 0.18.1
+
+No changes in this release.
+
+## 0.18.0
+
+### Patch Changes
+
+- [#2358](https://github.com/ogygiajs/ogygia/pull/2358) [`db1aa1f`](https://github.com/ogygiajs/ogygia/commit/db1aa1fbe8e580591624c4a40daf153ef49936a0) Thanks [@PuruVJ](https://github.com/PuruVJ)! - New `nonces({ max })` is a bounded memory of one-use keys that refuses a new key when full, and `capability({ replay })` now keeps its nonces in it.
+
+- [#2369](https://github.com/ogygiajs/ogygia/pull/2369) [`7829e9b`](https://github.com/ogygiajs/ogygia/commit/7829e9b64ac0e43c65f3ecac5a4ea2bdadc6f54c) Thanks [@PuruVJ](https://github.com/PuruVJ)! - `observe()` and `trace()` hear a move made inside an observer after the move that observer was told, so every observer hears every move in the order it happened.
+
+- [#2425](https://github.com/ogygiajs/ogygia/pull/2425) [`9eb0b4a`](https://github.com/ogygiajs/ogygia/commit/9eb0b4a3cb1bf4d0d9962d4f06057e768161f64d) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A parent scope closed by one of its child's cleanups now runs its own cleanups after the child's close is done, as the docs promise, instead of in the middle of it.
+
+- [#2394](https://github.com/ogygiajs/ogygia/pull/2394) [`e859667`](https://github.com/ogygiajs/ogygia/commit/e859667b209e3153c8d0f295caf8698814f17600) Thanks [@PuruVJ](https://github.com/PuruVJ)! - `policy()` takes a `budget`, and `retryBudget(policy)` shares it across senders, so many senders failing at once retry a little instead of each retrying fully.
+
 ## 0.17.1
 
 No changes in this release.
