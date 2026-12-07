@@ -2,11 +2,16 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { compile } from 'svelte/compiler';
+import { render } from 'svelte/server';
+import type { Component } from 'svelte';
 import { afterAll, describe, expect, it } from 'vitest';
 import { dedent } from '@ogygia/core/contract';
 import { server_marks } from '../src/vite/server-marks.ts';
 import { mark_definer_calls } from '../src/vite/definers.ts';
 import { rewrite_wire } from '../src/macros/wire.ts';
+import { stamp_opaque } from '../src/ownership-stamps.ts';
+import { patch_kit_module } from '../src/kit-patches.ts';
+import { dev_bridge_call } from '../src/dev-bridge.ts';
 
 const dir = mkdtempSync(join(import.meta.dirname, '.shadowed-symbol-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -56,7 +61,40 @@ describe('a module with its own `Symbol` still loads with ogygia’s server mark
 	});
 });
 
-const BARE_SYMBOL = /(?<!globalThis\.)\bSymbol\b/;
+describe('an {@html} range in a component with its own `String` renders its HTML (#2624)', () => {
+	const stamped_render = async (source: string, filename: string) => {
+		const stamped = stamp_opaque(source, filename);
+		expect(stamped).not.toBeNull();
+		const { code } = compile(stamped!, { generate: 'server', filename }).js;
+		const mod = await load(code);
+		return render(mod.default as Component).body;
+	};
+
+	it('a `const String` in the script', async () => {
+		const body = await stamped_render(
+			dedent`
+				<script>const String = (x) => 'WRONG'; let h = '<b>ok</b>'; let n = 1;</script>
+				<div><button onclick={() => n++}>{n}</button>{@html h}</div>
+			`,
+			'Card.svelte'
+		);
+		expect(body).toContain('<b>ok</b>');
+		expect(body).not.toContain('WRONG');
+	});
+
+	it('a component file named String.svelte', async () => {
+		const body = await stamped_render(
+			dedent`
+				<script>let h = '<b>ok</b>'; let n = 1;</script>
+				<div><button onclick={() => n++}>{n}</button>{@html h}</div>
+			`,
+			'String.svelte'
+		);
+		expect(body).toContain('<b>ok</b>');
+	});
+});
+
+const BARE_GLOBAL = /(?<!globalThis\.)\b(Symbol|String|Set)\b/;
 
 describe('what ogygia writes into a user module reads no name the module can shadow (#2624)', () => {
 	it.each([
@@ -88,6 +126,16 @@ describe('what ogygia writes into a user module reads no name the module can sha
 				)!.code
 		],
 		[
+			'an {@html} range mark',
+			() =>
+				stamp_opaque('<div><button onclick={() => n++}>{n}</button>{@html h}</div>', 'Card.svelte')!
+		],
+		[
+			"Kit's client app.js patch",
+			() => patch_kit_module('', '/app/.svelte-kit/generated/client/app.js')
+		],
+		['a dev bridge read', () => dev_bridge_call('ogygia.dev.bridge:/app#1', 'fn_manifest')],
+		[
 			'a wire member',
 			() =>
 				rewrite_wire(
@@ -101,6 +149,6 @@ describe('what ogygia writes into a user module reads no name the module can sha
 				)
 		]
 	])('%s', (_, emit) => {
-		expect(emit()).not.toMatch(BARE_SYMBOL);
+		expect(emit()).not.toMatch(BARE_GLOBAL);
 	});
 });
