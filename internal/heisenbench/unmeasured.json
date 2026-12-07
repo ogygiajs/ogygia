@@ -657,10 +657,6 @@
 			"reason": "build time, per module that imports folder from @ogygia/content and globs: the import scan of stamp_folder_roots; proven in packages/content/test/folder-root.test.ts"
 		},
 		{
-			"id": "packages/content/src/macros/loaders.ts > stamp_folder_roots > walk:1~e53a83",
-			"reason": "build time, the call scan of stamp_folder_roots, one visit per AST node of such a module; proven in packages/content/test/folder-root.test.ts"
-		},
-		{
 			"id": "packages/content/src/macros/loaders.ts > stamp_folder_roots > sort:0~3f1f91",
 			"reason": "orders a module's stamp edits back to front, one compare per pair of folder() calls; constant work for one call"
 		},
