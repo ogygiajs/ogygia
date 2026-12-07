@@ -1,5 +1,14 @@
 # @ogygia/bake
 
+## 0.18.1
+
+### Patch Changes
+
+- Updated dependencies [[`316ba67`](https://github.com/ogygiajs/ogygia/commit/316ba6763657c1f1ba569033b6925fdf804ac41a)]:
+  - @ogygia/compiler@0.18.1
+  - @ogygia/core@0.18.1
+  - @ogygia/machine@0.18.1
+
 ## 0.18.0
 
 ### Patch Changes
