@@ -614,6 +614,14 @@ test('a package outside every fixed group still needs a changeset that names it'
 
 test('an ignored package never needs a changeset', () => {
 	assert.deepEqual(grouped({ 'packages/sandbox/src/index.ts': 'export const x = 2;\n' }), []);
+	const by_pattern = {
+		...GROUPED,
+		'.changeset/config.json': RELEASE_CONFIG({ ignore: ['@ogygia/sand*'] })
+	};
+	assert.deepEqual(
+		grouped({ 'packages/sandbox/src/index.ts': 'export const x = 2;\n' }, by_pattern),
+		[]
+	);
 });
 
 test('a linked group does not cover its members: changesets releases a linked package only when named', () => {
@@ -655,6 +663,16 @@ test('a .changeset/config.json the check cannot read fails the check', () => {
 		}),
 		[
 			'.changeset/config.json: `fixed` is not a list of lists of package names, so the check cannot tell which packages release together: fix it'
+		]
+	);
+	assert.deepEqual(
+		grouped({
+			'packages/router/src/index.ts': 'export const b = 2;\n',
+			'.changeset/new.md': changeset('@ogygia/router'),
+			'.changeset/config.json': RELEASE_CONFIG({ ignore: ['@ogygia/{a,b}'] })
+		}),
+		[
+			'.changeset/config.json: `@ogygia/{a,b}` in `ignore` is a pattern the check cannot read, so the check cannot tell which packages release together: fix it'
 		]
 	);
 });

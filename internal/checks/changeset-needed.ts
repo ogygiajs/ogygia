@@ -20,6 +20,12 @@
  * a build reads it. A package whose package.json is gone (deleted or renamed) is not asked for a
  * changeset, since `changeset version` rejects a name no package has; the output says so.
  *
+ * One changeset releases more than the package it names: `.changeset/config.json` puts packages in
+ * `fixed` groups, and a changeset naming any member releases every member at one version. So a
+ * package in a fixed group is covered by a changeset that names any member of its group. A `linked`
+ * group covers nothing (changesets releases a linked package only when a changeset names it), and an
+ * `ignore`d package never needs one. A config.json the check cannot read fails it.
+ *
  * A change to those files that users cannot see (a refactor, a comment) says so in a git trailer
  * (the last paragraph of the commit message), one per package: `No-changeset: <package> -- <reason>`.
  * A waiver covers the commit that carries it: every commit that changes what the package ships needs
@@ -43,8 +49,8 @@
  * - A merge commit's own edits (a conflict resolution) are read for what ships but carry no waiver.
  * - CI's base is the pull request's `base.sha`, not the merge commit's first parent; they differ only
  *   when the base moved between the push and the run.
- * - A fix in package A that edits a helper of package B needs B's line or a waiver too, though the
- *   one `fixed` release group (.changeset/config.json) releases B with A anyway.
+ * - A package name pattern in config.json reads only `*` (any run of characters but `/`); any other
+ *   glob syntax fails the check.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -80,6 +86,9 @@ const NOT_SOURCE_RE = /(^|\/)(node_modules|dist)\//;
 const FRONTMATTER_RE = /^---\r?\n([\s\S]*?)\r?\n---/;
 const BUMP_RE = /^\s*['"]?([^'":]+?)['"]?\s*:\s*(major|minor|patch)\s*$/;
 const WAIVER_RE = /^(\S+)\s+--\s+(.*\w.*)$/;
+const RELEASE_CONFIG = '.changeset/config.json';
+/** A package name, or a pattern with `*`: the only glob syntax the check reads. */
+const NAME_PATTERN_RE = /^[\w@./*-]+$/;
 
 type Json = Record<string, unknown>;
 
@@ -424,6 +433,57 @@ function waivers(change: Change): {
 	return { waived, problems };
 }
 
+/** Which packages release together, from `.changeset/config.json`. */
+interface Release {
+	/** Each `fixed` group: a changeset naming one member releases them all. */
+	readonly fixed: ReadonlyArray<readonly RegExp[]>;
+	/** Packages changesets never releases. */
+	readonly ignore: readonly RegExp[];
+	readonly problems: string[];
+}
+
+const name_pattern = (pattern: string): RegExp =>
+	new RegExp(`^${pattern.replace(/\./g, '\\.').replace(/\*/g, '[^/]*')}$`);
+
+/** The release groups the change leaves in `.changeset/config.json` (none when there is none). */
+function release(change: Change): Release {
+	const out = { fixed: [] as RegExp[][], ignore: [] as RegExp[], problems: [] as string[] };
+	const text = change.after(RELEASE_CONFIG);
+	if (text === null) return out;
+	const unreadable = (what: string) =>
+		`${what}, so the check cannot tell which packages release together: fix it`;
+	let config: Json;
+	try {
+		config = JSON.parse(text);
+	} catch {
+		out.problems.push(unreadable(`${RELEASE_CONFIG} does not parse`));
+		return out;
+	}
+	const names = (value: unknown, key: string): RegExp[] | null => {
+		if (!Array.isArray(value) || !value.every((v) => typeof v === 'string')) return null;
+		const bad = value.find((v) => !NAME_PATTERN_RE.test(v));
+		if (bad === undefined) return value.map(name_pattern);
+		out.problems.push(
+			unreadable(`${RELEASE_CONFIG}: \`${bad}\` in \`${key}\` is a pattern the check cannot read`)
+		);
+		return [];
+	};
+	for (const key of ['fixed', 'linked'] as const) {
+		const value = config[key] ?? [];
+		const groups = Array.isArray(value) ? value.map((group) => names(group, key)) : [null];
+		if (groups.some((g) => g === null))
+			out.problems.push(
+				unreadable(`${RELEASE_CONFIG}: \`${key}\` is not a list of lists of package names`)
+			);
+		else if (key === 'fixed') out.fixed = groups as RegExp[][];
+	}
+	const ignore = names(config.ignore ?? [], 'ignore');
+	if (ignore === null)
+		out.problems.push(unreadable(`${RELEASE_CONFIG}: \`ignore\` is not a list of package names`));
+	else out.ignore = ignore;
+	return out;
+}
+
 const short = (sha: string): string => sha.slice(0, 9);
 
 /** Every package the change ships to users without a changeset naming it, with the files that
@@ -462,10 +522,16 @@ export function changeset_report(change: Change): Report {
 			if (!problems.includes(line)) problems.push(line);
 		}
 	const names = named(change);
+	const groups = release(change);
+	problems.push(...groups.problems);
+	const matches = (patterns: readonly RegExp[], name: string) => patterns.some((p) => p.test(name));
+	const covered = (name: string) =>
+		names.has(name) ||
+		groups.fixed.some((group) => matches(group, name) && [...names].some((n) => matches(group, n)));
 	const { waived, problems: malformed } = waivers(change);
 	problems.push(...malformed);
 	for (const [name, { whys, files }] of [...touched].sort(([a], [b]) => a.localeCompare(b))) {
-		if (names.has(name)) continue;
+		if (covered(name) || matches(groups.ignore, name)) continue;
 		const by = waived.get(name);
 		const unwaived = change.commits
 			.filter((c) => !by?.has(c.sha) && c.files.some((f) => files.has(f)))
