@@ -418,8 +418,8 @@
 }
 /* All three bar buttons (search / theme / menu) are the SAME quiet 2.25rem square — one color,
    one alignment. The triple selector outranks ThemeToggle's scoped `color: inherit`. */
-.og-shell .og-bottombar .og-cbar-btn,
-.og-shell .og-bottombar .og-theme-toggle {
+:is(.og-shell, .home-page) .og-bottombar .og-cbar-btn,
+:is(.og-shell, .home-page) .og-bottombar .og-theme-toggle {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -435,8 +435,8 @@
 		color 140ms ease,
 		scale 90ms ease-out;
 }
-.og-shell .og-bottombar .og-cbar-btn:hover,
-.og-shell .og-bottombar .og-theme-toggle:hover {
+:is(.og-shell, .home-page) .og-bottombar .og-cbar-btn:hover,
+:is(.og-shell, .home-page) .og-bottombar .og-theme-toggle:hover {
 	color: var(--text);
 }
 .og-seg {
