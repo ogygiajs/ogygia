@@ -1,4 +1,4 @@
-// THE ELEMENT ORDERS ITS CHILDREN (runtime/ownership.ts facets, internal/notes/dom-ownership.md §11):
+// THE ELEMENT ORDERS ITS CHILDREN (runtime/ownership.ts facets):
 // a hole's answer morphed into a custom element that re-appended its element children at upgrade.
 //
 // REGRESSION (field report on 6b927c3c): the fallback's empty panel was kept beside the answer's full

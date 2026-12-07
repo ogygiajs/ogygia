@@ -1,4 +1,4 @@
-// THE ELEMENT ORDERS ITS CHILDREN (runtime/ownership.ts facets, internal/notes/dom-ownership.md §11):
+// THE ELEMENT ORDERS ITS CHILDREN (runtime/ownership.ts facets):
 // under an upgraded custom element the morph matches by identity, never by position, morphs each match
 // in place, and removes a leftover only when the RENDER made it.
 //

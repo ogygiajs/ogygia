@@ -3,9 +3,13 @@ import { test } from 'node:test';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { dedent } from '../../packages/core/src/contract/dedent.ts';
 import {
 	browser_packages,
 	cheap_plan,
+	e2e_packages,
+	E2E_SLICES,
+	slice_takes,
 	format_lint_inputs,
 	to_run,
 	turbo_scope
@@ -72,4 +76,48 @@ test('a PR that changes only the CI graph (its workflows or scripts) plans every
 	assert.deepEqual(to_run(tasks, 'affected'), [tasks[1]]);
 	assert.deepEqual(turbo_scope('everything'), []);
 	assert.deepEqual(turbo_scope('affected'), ['--affected']);
+});
+
+test('the e2e slices run every package with an e2e suite exactly once per engine', () => {
+	const packages = e2e_packages();
+	assert.ok(packages.includes('palaestra') && packages.includes('@ogygia/image'));
+	for (const name of packages) {
+		const filters = new Set(
+			E2E_SLICES.filter((s) => slice_takes(s.filter, name)).map((s) => s.filter)
+		);
+		assert.equal(filters.size, 1, `${name} is run by ${filters.size} slice filters`);
+	}
+});
+
+test('a new package with an e2e suite lands in the rest; one a slice names runs only there', () => {
+	const root = mkdtempSync(join(tmpdir(), 'e2e-packages-'));
+	writeFileSync(
+		join(root, 'pnpm-workspace.yaml'),
+		dedent`
+			packages:
+			  - 'packages/*'
+			  - 'apps/*'
+			  - '!apps/lab'
+		`
+	);
+	const pkg = (dir: string, name: string, e2e: boolean) => {
+		mkdirSync(join(root, dir), { recursive: true });
+		writeFileSync(
+			join(root, dir, 'package.json'),
+			JSON.stringify({ name, scripts: e2e ? { e2e: 'playwright test' } : {} })
+		);
+	};
+	pkg('packages/fresh', '@ogygia/fresh', true);
+	pkg('packages/quiet', '@ogygia/quiet', false);
+	pkg('apps/docs', 'docs', true);
+	pkg('apps/lab', 'lab', true);
+	assert.deepEqual(e2e_packages(root), ['@ogygia/fresh', 'docs']);
+	const by = (name: string) => [
+		...new Set(E2E_SLICES.filter((s) => slice_takes(s.filter, name)).map((s) => s.id))
+	];
+	assert.deepEqual(by('@ogygia/fresh'), ['rest']);
+	assert.deepEqual(by('docs'), ['docs']);
+	assert.equal(slice_takes('--filter=!a --filter=!b', 'c'), true);
+	assert.equal(slice_takes('--filter=!a --filter=!b', 'a'), false);
+	assert.equal(slice_takes('--filter=a', 'b'), false);
 });

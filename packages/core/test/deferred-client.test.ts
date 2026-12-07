@@ -1,7 +1,6 @@
 /**
  * Deferred client island contracts that sit between transform attrs and the runtime
- * `#server` → phase-2 `#hydrate` path (DESIGN.md). Pure helpers only — browser swap/hydrate
- * is covered by `verify/defer-hydrate.ts`.
+ * `#server` → phase-2 `#hydrate` path. Pure helpers only.
  */
 import { describe, expect, it } from 'vitest';
 import {

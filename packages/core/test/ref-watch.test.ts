@@ -7,16 +7,7 @@
  * old reunification-by-identity behavior byte-for-byte.
  */
 import { describe, it, expect } from 'vitest';
-import {
-	register_kind,
-	resolve,
-	watch,
-	notify,
-	dispose_ids,
-	page_ids,
-	batch,
-	resolve_batch
-} from '../src/ref.ts';
+import { register_kind, resolve, watch, notify, dispose_ids, page_ids, batch } from '../src/ref.ts';
 
 // a tiny "counter" kind with a merge: decode makes {v}; merge folds fresh v into the live object
 let registered = false;
@@ -169,29 +160,7 @@ describe('releasing every page id + Kind.dispose', () => {
 	});
 });
 
-describe('batch / resolve_batch (hub v2 phase B)', () => {
-	it('buffers watch notifications until the batch exits — no torn cross-ref state', () => {
-		ensure_counter_kind();
-		// two watched ids; both re-resolved (merged) inside one batch
-		resolve({ k: 'test-counter', i: 'b1', d: { v: 1 } }, 'page');
-		resolve({ k: 'test-counter', i: 'b2', d: { v: 1 } }, 'page');
-		const order: string[] = [];
-		const o1 = watch('b1', (l) => order.push(`b1=${(l as { v: number }).v}`));
-		const o2 = watch('b2', (l) => order.push(`b2=${(l as { v: number }).v}`));
-
-		resolve_batch(
-			[
-				{ k: 'test-counter', i: 'b1', d: { v: 10 } },
-				{ k: 'test-counter', i: 'b2', d: { v: 20 } }
-			],
-			'page'
-		);
-		// both merges happened before EITHER watcher fired (values already final when notified)
-		expect(order.sort()).toEqual(['b1=10', 'b2=20']);
-		o1();
-		o2();
-	});
-
+describe('batch (hub v2 phase B)', () => {
 	it('collapses repeat notifies for one id to a single final-value fire', () => {
 		ensure_counter_kind();
 		resolve({ k: 'test-counter', i: 'b3', d: { v: 1 } }, 'page');

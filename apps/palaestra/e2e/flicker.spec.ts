@@ -39,7 +39,7 @@ test.describe('SSR-resolved query seeding: zero-flash hydration', () => {
 
 		// The seed side-channel is emitted on csr=false pages ONLY in a production build. In `vite dev`
 		// Kit's internal request store resolves to a different module instance (Vite SSR + pnpm), so
-		// there is no seed and islands re-fetch gracefully (see TODO.md dev caveat). Detect which mode
+		// there is no seed and islands re-fetch gracefully. Detect which mode
 		// we are in and assert the appropriate contract, so this suite passes truthfully in both.
 		const seedText = await page
 			.locator('script[type="application/ogygia-remote"]')

@@ -1,6 +1,6 @@
 /**
  * A deploy is a write: a page stored by one build is never served by the next (#947). Prerender is
- * the special case where the only write is a deploy (internal/notes/freeze.md). The new build is
+ * the special case where the only write is a deploy. The new build is
  * found the way federation finds it for its peers (the `lastBuild` marker), once per boot, and one
  * answer serves both: whichever asks first, the page path or federation's deploy thaw.
  */
