@@ -1,5 +1,17 @@
 # @ogygia/rewrite
 
+## 0.19.0
+
+### Patch Changes
+
+- [#2643](https://github.com/ogygiajs/ogygia/pull/2643) [`03aa0bc`](https://github.com/ogygiajs/ogygia/commit/03aa0bc0239203f04ab05dc09dc4450ee03880e1) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A link a render puts inside a page link now goes out as an `og-as` stand-in wherever the page link sits, instead of failing the whole matched element around it or restoring wrong past a block.
+
+- [#2643](https://github.com/ogygiajs/ogygia/pull/2643) [`03aa0bc`](https://github.com/ogygiajs/ogygia/commit/03aa0bc0239203f04ab05dc09dc4450ee03880e1) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Settle and the render-result check now read a render in one walk, so settle runs up to about a quarter faster and the check reads a render exactly as settle emits it.
+- Updated dependencies [[`03aa0bc`](https://github.com/ogygiajs/ogygia/commit/03aa0bc0239203f04ab05dc09dc4450ee03880e1), [`be2686e`](https://github.com/ogygiajs/ogygia/commit/be2686e92bb59ed946947dd75984198cbc6adb2d), [`0c2c593`](https://github.com/ogygiajs/ogygia/commit/0c2c593a37cc65e02e2a878277619af541f4f85f), [`c3ba50a`](https://github.com/ogygiajs/ogygia/commit/c3ba50a7f1d8c7a4fdb75bb259b8a1359dbee62f), [`dc36422`](https://github.com/ogygiajs/ogygia/commit/dc364223c7ad8032ce3f026c43a49cab6673e6fb), [`6e4912b`](https://github.com/ogygiajs/ogygia/commit/6e4912ba55ec1dbd1af42b01d1ee3f7f071e57f1), [`3abfc4f`](https://github.com/ogygiajs/ogygia/commit/3abfc4f5070a3cfd22a527d797d6aceecf9b2b8d), [`e9234c4`](https://github.com/ogygiajs/ogygia/commit/e9234c453f4987360be4e52d6b98d9297bb1c1fb), [`6e4912b`](https://github.com/ogygiajs/ogygia/commit/6e4912ba55ec1dbd1af42b01d1ee3f7f071e57f1)]:
+  - @ogygia/core@0.19.0
+  - @ogygia/compiler@0.19.0
+  - @ogygia/machine@0.19.0
+
 ## 0.18.1
 
 ### Patch Changes
