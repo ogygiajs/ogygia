@@ -654,7 +654,9 @@ export class OpenElements {
 	 *  the browser moved content out of, a doubt that ends when that table closes; -2 after any other
 	 *  unsure step, a doubt that never ends. */
 	doubt = -1;
-	/** How many times `doubt` has begun. */
+	/** How many times `doubt` has begun. An adoption the model holds exactly (see `taken_out`) counts
+	 *  as one that ends at once: the browser rebuilds what was open around it, never what opens
+	 *  after. */
 	doubts = 0;
 	/** Why the last doubt began. */
 	doubt_why = '';
@@ -701,6 +703,7 @@ export class OpenElements {
 	#tag = '';
 	#end_tag = false;
 	#why = '';
+	#passing = '';
 	#mark_at = -1;
 	#mark_set = 0;
 	#mark_clear = 0;
@@ -1090,6 +1093,10 @@ export class OpenElements {
 
 	#take_plan(): void {
 		if (this.#why !== '') this.#unsure(this.#why);
+		if (this.#passing !== '' && this.doubt === -1) {
+			this.doubts++;
+			this.doubt_why = this.#passing;
+		}
 		if (this.#modeless_plan) this.#modeless = true;
 		if (this.#mark_at !== -1) {
 			const f = this.#flags;
@@ -1100,6 +1107,7 @@ export class OpenElements {
 
 	#drop_plan(): void {
 		this.#why = '';
+		this.#passing = '';
 		this.#modeless_plan = false;
 		this.#own = -1;
 		this.#then = 0;
@@ -1417,7 +1425,8 @@ export class OpenElements {
 				this.#why = why;
 				return -1;
 			}
-			if (!this.#adopts_alone(k, end)) this.#why = why;
+			if (this.#adopts_alone(k, end)) this.#passing = why;
+			else this.#why = why;
 			this.#then = THEN_TAKE_OUT;
 			return k;
 		}
