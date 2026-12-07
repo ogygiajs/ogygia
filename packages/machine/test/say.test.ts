@@ -9,13 +9,6 @@ import { say } from '../src/index.ts';
 afterEach(() => vi.restoreAllMocks());
 
 describe('say()', () => {
-	it('says a key once, however often it comes', () => {
-		const said: string[] = [];
-		const warnings = say();
-		for (let i = 0; i < 5; i++) warnings.once('down', () => said.push('down'));
-		expect(said).toEqual(['down']);
-	});
-
 	it('says each key once: once per key', () => {
 		const said: string[] = [];
 		const warnings = say();

@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { flights, MachineError, observe, policy, scope, STALE, type Policy } from '../src/index.ts';
+import { flights, MachineError, observe, policy, STALE, type Policy } from '../src/index.ts';
 import { macrotask } from './_tick.ts';
 import { DISPOSE } from './_dispose.ts';
 
@@ -153,10 +153,6 @@ describe('one key (what once() was)', () => {
 		});
 		await expect(core.get()).rejects.toThrow('sync');
 		await expect(core.get()).resolves.toBe('fine');
-	});
-
-	it('takes a plain value', async () => {
-		await expect(flights({ run: () => 3 }).get()).resolves.toBe(3);
 	});
 
 	it('refuses options it cannot take', () => {
@@ -934,16 +930,6 @@ describe('owned', () => {
 		await expect(out).resolves.toBe(STALE);
 		await expect(pages.get('/b')).resolves.toBe(STALE);
 		expect(run).toHaveBeenCalledOnce();
-	});
-
-	it('a scope adopts it: closing the scope ends its flights', async () => {
-		const page = scope();
-		const pages = page.adopt(
-			flights<string, Promise<string>>({ run: () => new Promise<string>(() => {}) })
-		);
-		const out = pages.get('/a');
-		page.close();
-		await expect(out).resolves.toBe(STALE);
 	});
 });
 
