@@ -20,7 +20,7 @@ const workflows = readdirSync(WORKFLOWS)
 
 /** A workflow's triggers, each with its settings (`{}` when it has none). */
 function triggers(doc: Record<string, unknown>): Map<string, Record<string, unknown>> {
-	const on = doc.on ?? doc.true;
+	const on = doc.on;
 	if (typeof on === 'string') return new Map([[on, {}]]);
 	if (Array.isArray(on)) return new Map(on.map((t) => [String(t), {}]));
 	if (on && typeof on === 'object')
@@ -90,6 +90,7 @@ test('the branch filter reads every form a workflow can write its triggers in', 
 		false
 	);
 	assert.throws(() => runs('on: { push: { branches: { main: true } } }'), /branch filter/);
+	assert.throws(() => runs('on: 5'), /no readable `on`/);
 });
 
 test('the docs preview workflow grants write access to its jobs only, never to a fork, and queues only runs that do work', () => {

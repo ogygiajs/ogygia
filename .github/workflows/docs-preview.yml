@@ -12,7 +12,9 @@ name: docs preview
 # starts no workflow, and no workflow's `push` or `create` trigger matches a `docs-preview/` branch
 # (internal/checks/workflow-branches.test.ts), so CI never runs on a preview branch. The docs'
 # Vercel project builds main and latest only (apps/docs/vercel.json). `.cf-preview` is tracked on no
-# other branch (the same test). A re-run of an old run pushes nothing: its head is no longer the PR's.
+# other branch (the same test). A run pushes nothing unless the PR is still open, still labelled and
+# still at the run's commit (.github/scripts/docs-preview-current.ts): a re-run after a newer push,
+# after the label came off or after the PR closed leaves no branch behind.
 
 on:
   pull_request:
@@ -48,15 +50,19 @@ jobs:
           # the push below needs the job's token
           persist-credentials: true
 
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
       - name: Push the preview branch
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          now="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha)"
-          if [ "$now" != "$HEAD_SHA" ]; then
-            echo "::notice::$HEAD_SHA is no longer the head of #$PR ($now is): no preview"
+          answer="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" | node .github/scripts/docs-preview-current.ts)"
+          if [ "$answer" != current ]; then
+            echo "::notice::no preview for #$PR at ${HEAD_SHA:0:7}: ${answer#stale: }"
             echo "STALE=1" >> "$GITHUB_ENV"
             exit 0
           fi
