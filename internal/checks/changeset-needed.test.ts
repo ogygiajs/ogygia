@@ -103,7 +103,8 @@ type Edit = Record<string, string | null>;
 function planted<T>(
 	steps: ReadonlyArray<{ edit: Edit; message?: string }>,
 	uncommitted: Edit,
-	read: (change: Change) => T
+	read: (change: Change) => T,
+	base: Record<string, string> = BASE_FILES
 ): T {
 	const dir = mkdtempSync(path.join(tmpdir(), 'changeset-needed-'));
 	const run = (...args: string[]) =>
@@ -122,7 +123,7 @@ function planted<T>(
 		run('init', '-q', '-b', 'main');
 		run('config', 'user.email', 'test@example.com');
 		run('config', 'user.name', 'test');
-		write(BASE_FILES);
+		write(base);
 		run('add', '-A');
 		run('commit', '-q', '-m', 'base');
 		run('checkout', '-q', '-b', 'work');
@@ -548,5 +549,141 @@ test('editing an old changeset that already names the package does not cover a n
 			'.changeset/old.md': changeset('@ogygia/core').replace('A plain', 'One plain')
 		}),
 		[MISSING('@ogygia/core', 'packages/core/src/index.ts')]
+	);
+});
+
+/** A package whose build runs `library()` from `@ogygia/config/tsdown`, so an edit to
+ *  `packages/config/src/shared.ts` reaches it. */
+const BUILT_BY_CONFIG = (dir: string, name: string): Record<string, string> => ({
+	[`packages/${dir}/package.json`]: JSON.stringify({ name, files: ['dist'] }),
+	[`packages/${dir}/src/index.ts`]: 'export const x = 1;\n',
+	[`packages/${dir}/tsdown.config.ts`]: dedent`
+		import { library } from '@ogygia/config/tsdown';
+		export default library({});
+	`
+});
+const RELEASE_CONFIG = (config: Json) =>
+	JSON.stringify({ baseBranch: 'main', ...config }, null, '\t');
+type Json = Record<string, unknown>;
+const GROUPED: Record<string, string> = {
+	...BASE_FILES,
+	...BUILT_BY_CONFIG('flags', '@ogygia/flags'),
+	...BUILT_BY_CONFIG('machine', '@ogygia/machine'),
+	...BUILT_BY_CONFIG('svelte-plugin', '@ogygia/tsdown-plugin-svelte'),
+	...BUILT_BY_CONFIG('sandbox', '@ogygia/sandbox'),
+	'.changeset/config.json': RELEASE_CONFIG({
+		fixed: [['@ogygia/core', '@ogygia/flags', '@ogygia/machine']],
+		linked: [],
+		ignore: ['@ogygia/sandbox']
+	})
+};
+const SHARED_EDIT = { 'packages/config/src/shared.ts': 'export const shared = (x) => [x];\n' };
+const grouped = (edit: Edit, base: Record<string, string> = GROUPED) =>
+	planted([{ edit }], {}, changeset_problems, base);
+
+test('one changeset naming a member of a fixed group covers every member the change reaches', () => {
+	assert.deepEqual(grouped({ ...SHARED_EDIT, '.changeset/new.md': changeset('@ogygia/core') }), [
+		MISSING('@ogygia/tsdown-plugin-svelte', READ_BY_BUILD('packages/config/src/shared.ts'))
+	]);
+	assert.deepEqual(
+		grouped({
+			...SHARED_EDIT,
+			'.changeset/new.md': changeset('@ogygia/machine'),
+			'.changeset/plugin.md': changeset('@ogygia/tsdown-plugin-svelte')
+		}),
+		[]
+	);
+});
+
+test('a package outside every fixed group still needs a changeset that names it', () => {
+	assert.deepEqual(grouped(SHARED_EDIT), [
+		MISSING('@ogygia/core', READ_BY_BUILD('packages/config/src/shared.ts')),
+		MISSING('@ogygia/flags', READ_BY_BUILD('packages/config/src/shared.ts')),
+		MISSING('@ogygia/machine', READ_BY_BUILD('packages/config/src/shared.ts')),
+		MISSING('@ogygia/tsdown-plugin-svelte', READ_BY_BUILD('packages/config/src/shared.ts'))
+	]);
+	assert.deepEqual(
+		grouped({ ...SHARED_EDIT, '.changeset/new.md': changeset('@ogygia/tsdown-plugin-svelte') }),
+		[
+			MISSING('@ogygia/core', READ_BY_BUILD('packages/config/src/shared.ts')),
+			MISSING('@ogygia/flags', READ_BY_BUILD('packages/config/src/shared.ts')),
+			MISSING('@ogygia/machine', READ_BY_BUILD('packages/config/src/shared.ts'))
+		]
+	);
+});
+
+test('an ignored package never needs a changeset', () => {
+	assert.deepEqual(grouped({ 'packages/sandbox/src/index.ts': 'export const x = 2;\n' }), []);
+});
+
+test('a linked group does not cover its members: changesets releases a linked package only when named', () => {
+	const linked = {
+		...GROUPED,
+		'.changeset/config.json': RELEASE_CONFIG({
+			fixed: [],
+			linked: [['@ogygia/core', '@ogygia/flags']]
+		})
+	};
+	assert.deepEqual(
+		grouped(
+			{
+				'packages/flags/src/index.ts': 'export const x = 2;\n',
+				'.changeset/new.md': changeset('@ogygia/core')
+			},
+			linked
+		),
+		[MISSING('@ogygia/flags', 'packages/flags/src/index.ts')]
+	);
+});
+
+test('a .changeset/config.json the check cannot read fails the check', () => {
+	assert.deepEqual(
+		grouped({
+			'packages/router/src/index.ts': 'export const b = 2;\n',
+			'.changeset/new.md': changeset('@ogygia/router'),
+			'.changeset/config.json': '{ "fixed": [['
+		}),
+		[
+			'.changeset/config.json does not parse, so the check cannot tell which packages release together: fix it'
+		]
+	);
+	assert.deepEqual(
+		grouped({
+			'packages/router/src/index.ts': 'export const b = 2;\n',
+			'.changeset/new.md': changeset('@ogygia/router'),
+			'.changeset/config.json': RELEASE_CONFIG({ fixed: ['@ogygia/core'] })
+		}),
+		[
+			'.changeset/config.json: `fixed` is not a list of lists of package names, so the check cannot tell which packages release together: fix it'
+		]
+	);
+});
+
+test("in this repository one changeset for @ogygia/core covers a wire-markup.ts edit every fixed package's build reads", () => {
+	const file = 'packages/core/src/wire-markup.ts';
+	const real = (f: string) => {
+		try {
+			return readFileSync(path.join(ROOT, f), 'utf8');
+		} catch {
+			return null;
+		}
+	};
+	const manifests = git_change(ROOT, 'HEAD').manifests;
+	const change = (extra: Record<string, string>): Change => {
+		const files = [file, ...Object.keys(extra)];
+		return {
+			files,
+			before: (f) => (f in extra ? null : f === file ? '' : real(f)),
+			after: (f) => extra[f] ?? real(f),
+			manifests,
+			commits: [{ sha: '0'.repeat(40), waivers: [], files }],
+			uncommitted: []
+		};
+	};
+	const asked = changeset_problems(change({}));
+	assert.ok(asked.length >= 16, `the edit reaches ${asked.length} packages`);
+	assert.deepEqual(
+		changeset_problems(change({ '.changeset/x.md': changeset('@ogygia/core') })),
+		[]
 	);
 });
