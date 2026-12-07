@@ -8,6 +8,15 @@ changeset, written by the release: do not edit by hand.
 
 This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.19.1
+
+### Patch Changes
+
+- [#2656](https://github.com/ogygiajs/ogygia/pull/2656) [`f75f251`](https://github.com/ogygiajs/ogygia/commit/f75f25178746a16b1f44ee1820ab4db1f3307e7a) Thanks [@PuruVJ](https://github.com/PuruVJ)! - the `ogygia` command, removed in 0.18, is gone; its tombstone message is deleted
+- Updated dependencies []:
+  - @ogygia/compiler@0.19.1
+  - @ogygia/core@0.19.1
+
 ## 0.19.0
 
 ### Patch Changes

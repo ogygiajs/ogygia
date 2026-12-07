@@ -1,5 +1,12 @@
 # @ogygia/data-shake
 
+## 0.19.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @ogygia/compiler@0.19.1
+
 ## 0.19.0
 
 ### Patch Changes
