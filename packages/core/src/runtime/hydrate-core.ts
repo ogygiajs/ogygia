@@ -569,7 +569,7 @@ function put_back(region: HTMLElement, ssr_html: string, before: Before): string
 			to.replaceWith(el);
 		} else {
 			carry_value(el, to);
-			if (shadow_holds_state(el)) lost.add(named(el));
+			if (!carry_shadow(el, to) && shadow_holds_state(el)) lost.add(named(el));
 		}
 	}
 	for (const el of live.apart) if (holds_state(el) || live_whole(el)) lost.add(named(el));
@@ -587,8 +587,8 @@ function put_back(region: HTMLElement, ssr_html: string, before: Before): string
 		now.scrollLeft = left;
 	}
 	const focus = before.focus;
-	if (!focus || focus.deep !== focus.host) return [...lost];
-	const target = twin.get(focus.host) ?? focus.host;
+	if (!focus) return [...lost];
+	const target = focus.deep !== focus.host ? focus.deep : (twin.get(focus.host) ?? focus.host);
 	if ((target instanceof HTMLElement || target instanceof SVGElement) && target.isConnected) {
 		target.focus({ preventScroll: true });
 		const caret = focus.caret;
@@ -596,6 +596,21 @@ function put_back(region: HTMLElement, ssr_html: string, before: Before): string
 			(target as HTMLInputElement).setSelectionRange(caret[0], caret[1], caret[2] ?? undefined);
 	}
 	return [...lost];
+}
+
+function carry_shadow(live: Element, copy: Element): boolean {
+	const root = live.shadowRoot;
+	if (!root || copy.shadowRoot || customElements.get(copy.localName)) return false;
+	const now = copy.attachShadow({
+		mode: root.mode,
+		delegatesFocus: root.delegatesFocus,
+		serializable: root.serializable,
+		clonable: root.clonable,
+		slotAssignment: root.slotAssignment
+	});
+	now.append(...root.childNodes);
+	now.adoptedStyleSheets = root.adoptedStyleSheets;
+	return true;
 }
 
 function carry_value(live: Element, copy: Element): void {
