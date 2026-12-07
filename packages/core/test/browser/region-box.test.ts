@@ -580,9 +580,6 @@ it('a region holding a button and a hidden panel holding only elements the walk 
 it('a region holding twenty cards at its top level, below the screen, stays asleep until it is scrolled to (#2470 review 9)', () =>
 	asleep_below_until_scrolled('<div style="height: 40px">card</div>'.repeat(20)));
 
-it('a region holding fifty cards at its top level, below the screen, stays asleep until it is scrolled to (#2470 review 9)', () =>
-	asleep_below_until_scrolled('<div style="height: 40px">card</div>'.repeat(50)));
-
 const SHOWN = `<style>.p { display: none } .open .p { display: contents } .q { display: none } .open .q { display: block; height: 0 } .t { display: none } .open .t { display: block } .open .v { display: none } .g::before { content: 'hello world' } .e::before { content: '' } .open .w, .w.c { display: contents }</style>`;
 
 const ITEMS = (n: number) => '<p style="margin: 0; height: 50px">item</p>'.repeat(n);

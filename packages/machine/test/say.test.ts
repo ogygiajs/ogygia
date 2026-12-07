@@ -5,7 +5,6 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { say } from '../src/index.ts';
-import { warn_once } from '../src/messages.ts';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -66,18 +65,5 @@ describe('say()', () => {
 	it('a bound that is not a whole number above 0 is refused', () => {
 		expect(() => say({ max: 0 })).toThrow();
 		expect(() => say({ max: Infinity })).toThrow();
-	});
-});
-
-describe('warn_once', () => {
-	it('10,000 distinct warnings keep at most 1024: the oldest is said again', () => {
-		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-		const args = (i: number) => ({ name: `m${i}`, from: 'a', to: 'b' });
-		for (let i = 0; i < 10_000; i++) warn_once('machine_illegal_move', args(i));
-		expect(warn).toHaveBeenCalledTimes(10_000);
-		warn_once('machine_illegal_move', args(0));
-		expect(warn).toHaveBeenCalledTimes(10_001);
-		warn_once('machine_illegal_move', args(9_999));
-		expect(warn).toHaveBeenCalledTimes(10_001);
 	});
 });

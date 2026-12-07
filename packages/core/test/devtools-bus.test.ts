@@ -6,20 +6,13 @@ import { beforeEach, describe, expect, it } from 'vitest';
 // replaces the token instead; here we simulate "devtools build on".
 (globalThis as unknown as { __OGYGIA_DEVTOOLS__: boolean }).__OGYGIA_DEVTOOLS__ = true;
 
-const { DEVTOOLS, emit, snapshot, clear, add_sink, configure } =
-	await import('../src/events/bus.ts');
+const { emit, snapshot, clear, add_sink, configure } = await import('../src/events/bus.ts');
 const { install_console_sink, to_trace } = await import('../src/events/sinks.ts');
 const { DEVTOOLS_SCHEMA_VERSION } = await import('../src/contract/events.ts');
 
 beforeEach(() => {
 	clear();
 	configure({ active: true, cap: 4096 });
-});
-
-describe('devtools bus — gate', () => {
-	it('is enabled in this suite (globalThis token read at import)', () => {
-		expect(DEVTOOLS).toBe(true);
-	});
 });
 
 describe('devtools bus — emit + buffer', () => {

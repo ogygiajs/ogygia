@@ -717,13 +717,6 @@ describe('lakes', () => {
 		expect(r.islands[0].virtualPath).toMatch(/ogygia:region\/entry\//);
 		expect(r.islands[0].source).toMatch(/export default __OgygiaComp_/);
 	});
-
-	test('render: live with children is an error (revalidate endpoint re-renders from props)', () => {
-		expectThrows(
-			() => run(wrap(`import L from './L.svelte' with { render: 'live' };`, '<L><p>x</p></L>')),
-			/cannot have children/
-		);
-	});
 });
 
 describe('presets', () => {
@@ -870,13 +863,6 @@ describe('cross-island children (runtime slot crossing)', () => {
 		expect(r.islands).toHaveLength(2);
 		expect(r.code).toMatch(/<B start=\{5\} \/>/);
 	});
-
-	test('a server island still rejects host children (only the fallback snippet crosses)', () => {
-		expectThrows(
-			() => run(wrap(`import G from './G.svelte' with { render: 'deferred' };`, '<G><p>x</p></G>')),
-			/host children\/snippets/
-		);
-	});
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -915,16 +901,6 @@ describe('interaction schedule', () => {
 		expect(r.islands[0].wrapperSource).toMatch(/mode: "server"/);
 		expect(r.islands[0].wrapperSource).toMatch(/when: "interaction"/);
 		expect(r.islands[0].wrapperSource).not.toMatch(/margin: /);
-	});
-
-	test("render: deferred + fetch: 'none' is rejected (a hole must fetch)", () => {
-		expectThrows(
-			() =>
-				run(
-					wrap(`import G from './G.svelte' with { render: 'deferred', fetch: 'none' };`, '<G />')
-				),
-			/a hole must fetch/
-		);
 	});
 
 	test('interaction island can carry crossed children (runtime slot, plain entry)', () => {

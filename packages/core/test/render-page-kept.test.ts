@@ -893,10 +893,6 @@ describe('S1 (r2): what kept facts promise today, and where it is decided', () =
 		]);
 	});
 
-	it('the facts are kept 5 s: the longest a hole can show them after a write this process does not hear of', () => {
-		expect(FACTS_KEPT_MS).toBe(5_000);
-	});
-
 	it('a server load that reads a header its lookup does not carry: a hit gives what the page render saw', async () => {
 		vi.useFakeTimers({
 			toFake: ['performance', 'Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval']

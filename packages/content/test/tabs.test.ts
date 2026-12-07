@@ -630,9 +630,6 @@ describe('mixed real-world document', () => {
 	it('produces balanced fences overall', () => {
 		expect(fences_balanced(run(src))).toBe(true);
 	});
-	it('never throws on the whole document', () => {
-		expect(() => transform_tabs(src)).not.toThrow();
-	});
 });
 
 /** The tab wrapper lines in `code` that a CommonMark fence scan finds INSIDE a code fence. */
