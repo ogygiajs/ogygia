@@ -19,6 +19,7 @@ request and every push to `main`.
 | `doc-imports.ts`     | every `import { … } from '<our package>/…'` in a doc sample names what that entry exports       |
 | `doc-refs.ts`        | every path, `Test:` line and note the agent docs name exists; the skill says nothing twice      |
 | `new-waivers.ts`     | a `@ts-expect-error` or `svelte-ignore` a change adds says why (a PR step, against its base)    |
+| `skill-names.ts`     | every function, component and option the shipped skill names is real (or a listed example)      |
 | `workspace-shape.ts` | one catalog version per shared dependency, no `.mjs`, package code in `src/`, no package cycles |
 
 ## Answer keys
