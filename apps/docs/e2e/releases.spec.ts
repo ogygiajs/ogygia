@@ -90,9 +90,23 @@ test.describe('with JavaScript off', () => {
 		await expect(page).toHaveURL(/\/releases\/patch$/);
 		await expect(card(page, '0.12.3')).toBeVisible();
 		await expect(card(page, '0.13.0')).toHaveCount(0);
-		// every card is open: nothing to expand without JavaScript
-		const closed = await page.locator('details[data-release-version]:not([open])').count();
-		expect(closed).toBe(0);
+	});
+
+	test('the server folds all but the newest three versions, so the older notes are never laid out, and a folded one still opens (#2664)', async ({
+		page
+	}) => {
+		await page.goto(`${base}/releases`);
+		const cards = page.locator('details[data-release-version]');
+		const open = await cards.evaluateAll((all) => all.map((d) => (d as HTMLDetailsElement).open));
+		expect(open.length).toBeGreaterThan(6);
+		expect(open).toEqual(open.map((_, i) => i < 3));
+		const oldest = cards.last();
+		const notes_laid_out = () =>
+			oldest.locator('.body').evaluate((b) => b.checkVisibility());
+		expect(await notes_laid_out()).toBe(false);
+		await oldest.locator('summary').click();
+		await expect(oldest).toHaveAttribute('open');
+		expect(await notes_laid_out()).toBe(true);
 	});
 });
 
