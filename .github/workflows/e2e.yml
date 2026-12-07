@@ -192,12 +192,13 @@ jobs:
       - name: Every failure site accounted for
         run: node internal/sim/src/failures.ts ${{ github.event_name == 'pull_request' && '--base HEAD^1' || '' }}
 
-      # What `check` would run, asked of turbo first: when every check task is a cache hit, nothing
+      # What `check` would run, asked of turbo first through the same root script (its filters, no copy
+      # of them: internal/checks/check-plan.test.ts): when every check task is a cache hit, nothing
       # runs a browser (a replay only prints the stored logs), so the browser's setup is skipped.
       - name: Plan
         id: plan
         run: |
-          pnpm exec turbo run check --filter=./packages/* --filter=./packages/*/e2e/* --filter=./apps/* --filter=./internal/compiler-dst --filter=./internal/perf --dry=json > turbo-plan.json
+          pnpm --silent run check --dry=json > turbo-plan.json
           node -e '
             const plan = JSON.parse(require("fs").readFileSync("turbo-plan.json", "utf8"));
             const checks = (plan.tasks ?? []).filter((t) => t.task === "check" && t.command !== "<NONEXISTENT>");

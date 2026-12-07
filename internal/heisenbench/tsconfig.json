@@ -2,7 +2,7 @@
 	"compilerOptions": {
 		"allowImportingTsExtensions": true,
 		"isolatedModules": true,
-		"lib": ["ES2024"],
+		"lib": ["ES2024", "DOM", "DOM.Iterable"],
 		"module": "NodeNext",
 		"moduleResolution": "NodeNext",
 		"noEmit": true,
@@ -11,5 +11,6 @@
 		"target": "ES2024",
 		"types": ["node"]
 	},
-	"include": ["src", "test"]
+	"include": ["src", "test", "../../packages/machine/rules-env.d.ts"],
+	"exclude": ["test/fixtures"]
 }
