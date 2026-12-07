@@ -628,7 +628,7 @@ export const ATTRS_HIDDEN = 4;
  * then add one when `pushed`. A `</form>` with elements open inside the form takes the form out
  * (`taken_out`), as an `<a>` start or end tag does the `<a>` it adopts away past a block: it keeps
  * its place in the count, with no name. That take-out is the browser's whole adoption only where
- * nothing but blocks sits above the `<a>`; anywhere else the browser also drops or copies what sits
+ * nothing but blocks, fewer than eight, sits above the `<a>`; anywhere else the browser also drops or copies what sits
  * there, and the model takes the `<a>` out alone and is `unsure`.
  *
  * Where the browser opens again a formatting element a closing tag cut (the `<b>` of `<p><b>x</p>y`),
@@ -1027,6 +1027,20 @@ export class OpenElements {
 		return SPACE_NAMES[read_in];
 	}
 
+	/** Would a start tag `name` be read by HTML rules here (`start` would return `false`)? `html`: the
+	 *  tag carries {@link ATTRS_HTML}. Nothing changes. */
+	opens_html(name: string, html: boolean): boolean {
+		const h = this.#flags.length;
+		if (
+			h !== 0 &&
+			this.#reopened_at !== h &&
+			(this.#flags[h - 1] & E_HTML) === 0 &&
+			this.#foreign_rules(name, h - 1)
+		)
+			return ((NAMES.get(name) ?? 0) & N_BREAKS_OUT) !== 0 || (name === 'font' && html);
+		return name !== 'svg' && name !== 'math';
+	}
+
 	/** What an HTML start tag `name` would close before it opens, read where HTML rules hold: the
 	 *  index of the outermost element it closes (with all above it, or alone when it adopts that one
 	 *  away past a block, see `taken_out`), -1 for none, or -2 when the parser would ignore the tag.
@@ -1417,14 +1431,9 @@ export class OpenElements {
 		}
 		const block = last(this.#special);
 		if (block > k) {
-			const why = `<${end ? '/' : ''}${name}> closing <${name}> past <${this.#names[block]}>`;
-			if (end && last(this.#marker) > k) {
-				this.#why = why;
-				return -1;
-			}
-			if (this.#adopts_alone(k, end)) this.#then = THEN_ADOPTED;
+			if (this.#adopts_alone(k)) this.#then = THEN_ADOPTED;
 			else {
-				this.#why = why;
+				this.#why = `<${end ? '/' : ''}${name}> closing <${name}> past <${this.#names[block]}>`;
 				this.#then = THEN_TAKE_OUT;
 			}
 			return k;
@@ -1442,10 +1451,10 @@ export class OpenElements {
 		}
 	}
 
-	#adopts_alone(k: number, end: boolean): boolean {
+	#adopts_alone(k: number): boolean {
 		if ((this.#flags[k] & E_MARKED) !== 0 || this.#phantoms.length !== 0) return false;
 		const blocks = above(this.#special, k);
-		if (end && blocks > ADOPTION_ROUNDS - 1) return false;
+		if (blocks > ADOPTION_ROUNDS - 1) return false;
 		const gone = this.#by_name.get('');
 		return blocks + (gone === undefined ? 0 : above(gone, k)) === this.#names.length - 1 - k;
 	}
