@@ -991,24 +991,15 @@ function check_walk(html: string, form: boolean, emits: Emits | null): Failure {
 	return left_open(at.open, height);
 }
 
-/** Settle's reading of each start tag: whether it goes out as `<og-as>`, and ogygia's marks on it,
- *  kept in step with the elements it opens (`stack`). Settle and the render-result check drive the
- *  same one, so they cannot read a render apart. */
 class Emits implements StandIns {
 	readonly stack: Introduced[];
 	readonly og = new OgMarks();
 	readonly #og_in: (from: number, to: number) => boolean;
-	/** What the last start tag would close (`would_close`), or -1. */
 	implied = -1;
-	/** The last start tag carries an og mark (`og` read it). */
 	marked = false;
-	/** The last start tag's attributes, read when it is marked or closes something; else none. */
 	attrs: readonly Attr[] = NO_ATTRS;
-	/** The render made the last start tag's element. */
 	introduced = false;
-	/** The last start tag goes out as `<og-as>`. */
 	stand_in = false;
-	/** The elements the last start tag closes when it is a link the page wrote inside a link. */
 	adopted: string[] | null = null;
 
 	constructor(html: string, stack: Introduced[]) {
@@ -1047,7 +1038,6 @@ class Emits implements StandIns {
 		return this.stand_in;
 	}
 
-	/** The start tag read last opened what it opened: keep `stack` in step. */
 	opened(open: OpenElements): void {
 		if (open.ignored) return;
 		drop_to(this.stack, open.cut);
@@ -1055,7 +1045,6 @@ class Emits implements StandIns {
 			this.stack.push({ host: this.marked ? this.og.host : -1, introduced: this.introduced });
 	}
 
-	/** An end tag closed what it closed. */
 	closed(open: OpenElements): void {
 		drop_to(this.stack, open.cut);
 	}
@@ -1075,31 +1064,20 @@ function left_open(open: OpenElements, height: number): { why: string; contested
 
 type Introduced = { host: number; introduced: boolean };
 
-/** Did the render introduce an element: inside a host or an element it introduced, and neither a
- *  tagged child (`og-c`) nor set apart (`og-s`)? */
 function introduced_in(parent: Introduced | undefined, marked: boolean): boolean {
 	return parent !== undefined && !marked && (parent.host !== -1 || parent.introduced);
 }
 
-/** Settle's stand-in rule, which the render-result check reads by too: a start tag the parser would
- *  restructure (`implied`, from `would_close`: an element it closes or adopts away, or -2 when it is
- *  dropped) goes out as `<og-as>` where the render made either side of it. */
 function stands_in(implied: number, introduced: boolean, stack: readonly Introduced[]): boolean {
 	if (implied === -1) return false;
 	return introduced || (implied !== DROP && stack[implied]?.introduced === true);
 }
 
-/** ogygia's marks on one start tag, read alike by settle and the render-result check. */
 class OgMarks {
-	/** Any `og-` attribute. */
 	has = false;
-	/** The first `og-c`. */
 	c: Attr | undefined = undefined;
-	/** The first `og-h` or `og-u`. */
 	h: Attr | undefined = undefined;
-	/** An `og-s`. */
 	s = false;
-	/** The host id `h` names, or -1 (none, or a value that is not one). */
 	host = -1;
 
 	read(attrs: readonly Attr[]): void {

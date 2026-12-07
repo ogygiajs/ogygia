@@ -594,13 +594,10 @@ function last(list: readonly number[] | undefined): number {
 	return list === undefined || list.length === 0 ? -1 : list[list.length - 1];
 }
 
-/** Does a start tag `name` (its `NAMES` bits `n`) read in svg or math close it and open in HTML?
- *  `html`: the tag carries {@link ATTRS_HTML} (a `font` with `color`, `face` or `size`). */
 function breaks_out(name: string, n: number, html: boolean): boolean {
 	return (n & N_BREAKS_OUT) !== 0 || (name === 'font' && html);
 }
 
-/** How many of the ascending indices in `list` lie above `k`. */
 function above(list: readonly number[], k: number): number {
 	let i = list.length;
 	while (i !== 0 && list[i - 1] > k) i--;
