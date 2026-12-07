@@ -10,20 +10,14 @@
 	import { Search as SearchBox } from '@ogygia/content' with { wake: 'idle' };
 	import { ThemeToggle as Theme } from '@ogygia/content' with { wake: 'load' };
 
-	// the active link in the nav says which part of the site you're in; no separate crumb
-	let { inShell = false }: { inShell?: boolean } = $props();
+	import { GITHUB, SITE_LINKS } from '$lib/site-links';
 
-	const links = [
-		{ href: '/docs/start/overview', name: 'Docs', match: '/docs' },
-		{ href: '/releases', name: 'Releases', match: '/releases' },
-		{ href: '/tests', name: 'Tests', match: '/tests' },
-		{ href: '/playground/getting-started/installation', name: 'Playground', match: '/playground' }
-	];
+	// the active link in the nav says which part of the site you're in; no separate crumb
 	const here = (match: string) =>
 		page.url.pathname === match || page.url.pathname.startsWith(`${match}/`) ? 'page' : undefined;
 </script>
 
-<header class="site-nav" class:in-shell={inShell}>
+<header class="site-nav">
 	<div class="site-nav-inner">
 		<div class="site-cell site-id">
 			<a class="site-brand" href="/" aria-label="ogygia home">
@@ -36,14 +30,14 @@
 		</div>
 		<div class="site-cell site-tools">
 			<nav class="site-links" aria-label="Primary">
-				{#each links as l (l.href)}
-					<a href={l.href} aria-current={here(l.match)}>{l.name}</a>
+				{#each SITE_LINKS as l (l.href)}
+					<a href={l.href} aria-current={here(l.match)}>{l.text}</a>
 				{/each}
 			</nav>
 			<Theme />
 			<a
 				class="site-gh"
-				href="https://github.com/ogygiajs/ogygia"
+				href={GITHUB}
 				target="_blank"
 				rel="noreferrer"
 				aria-label="GitHub repository"
@@ -54,30 +48,8 @@
 					/></svg
 				>
 			</a>
-			<button
-				class="site-menu-btn"
-				popovertarget="site-menu"
-				aria-label="Menu"
-				aria-controls="site-menu"
-			>
-				<svg
-					width="20"
-					height="20"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="1.75"
-					aria-hidden="true"><path d="M3 7h18M3 12h18M3 17h18" /></svg
-				>
-			</button>
 		</div>
 	</div>
-	<nav id="site-menu" class="site-menu" popover aria-label="Site">
-		{#each links as l (l.href)}
-			<a href={l.href} aria-current={here(l.match)}>{l.name}</a>
-		{/each}
-		<a href="https://github.com/ogygiajs/ogygia" target="_blank" rel="noreferrer">GitHub</a>
-	</nav>
 </header>
 
 <style>
@@ -168,50 +140,6 @@
 	.site-gh:hover {
 		color: var(--text);
 	}
-	/* the phone menu: a native popover, so it opens with no script and closes on a tap outside */
-	.site-menu-btn {
-		display: none;
-		align-items: center;
-		justify-content: center;
-		width: 2.25rem;
-		height: 2.25rem;
-		padding: 0;
-		border: 0;
-		background: none;
-		color: var(--text);
-		cursor: pointer;
-	}
-	.site-menu {
-		position: fixed;
-		inset: 3.5rem 0 auto auto;
-		width: min(100vw, 18rem);
-		margin: 0;
-		padding: 0;
-		border: 1px solid var(--line-strong);
-		border-top: 0;
-		background: var(--bg);
-		color: var(--text);
-		box-shadow: 8px 8px 0 color-mix(in srgb, var(--accent) 35%, transparent);
-	}
-	.site-menu:popover-open {
-		display: flex;
-		flex-direction: column;
-	}
-	.site-menu a {
-		padding: 1rem 1.25rem;
-		border-bottom: 1px solid var(--line);
-		color: var(--text-dim);
-		font: 500 1.05rem/1 var(--font-body);
-		text-transform: lowercase;
-		text-decoration: none;
-	}
-	.site-menu a:last-child {
-		border-bottom: 0;
-	}
-	.site-menu a[aria-current] {
-		color: var(--text);
-		box-shadow: inset 3px 0 0 var(--accent);
-	}
 	/* a tablet: the name and search, then the links; the docs' bottom bar carries the rest */
 	@media (max-width: 900px) {
 		.site-nav-inner {
@@ -221,57 +149,10 @@
 			padding: 0 1rem;
 		}
 	}
-	/* a phone: the name and the theme. Search and the menu live in the bottom bar on docs pages,
-	   and in the header's own search on the homepage */
+	/* a phone: the shared bottom bar and its menu sheet carry the site, on every page */
 	@media (max-width: 720px) {
-		.site-links {
-			display: none;
-		}
-		.site-menu-btn {
-			display: inline-flex;
-		}
-		/* one bar on a phone, at the bottom: docs pages use the shell's bottom bar, so this header
-		   steps out there; elsewhere it moves down to the same place */
-		.site-nav.in-shell {
-			display: none;
-		}
 		.site-nav {
-			top: auto;
-			bottom: 0;
-			border-top: 1px solid var(--line-strong);
-			border-bottom: 0;
-			padding-bottom: env(safe-area-inset-bottom);
-			background: var(--bg);
-		}
-		.site-menu {
-			inset: auto 0 calc(3.5rem + env(safe-area-inset-bottom)) auto;
-			border-top: 1px solid var(--line-strong);
-			border-bottom: 0;
-			box-shadow: 8px -8px 0 color-mix(in srgb, var(--accent) 35%, transparent);
-		}
-		.site-tools {
-			gap: 0.25rem;
-			padding: 0 0.75rem;
-		}
-		/* the label stays the link's name for a screen reader, out of sight */
-		.site-search :global(.og-search-trigger-label) {
-			position: absolute;
-			width: 1px;
-			height: 1px;
-			overflow: hidden;
-			clip-path: inset(50%);
-			white-space: nowrap;
-		}
-		.site-search :global(.og-search-kbd) {
 			display: none;
-		}
-		.site-search {
-			justify-content: flex-end;
-			padding: 0 0.5rem;
-		}
-		.site-search :global(.og-search-trigger) {
-			width: auto;
-			border: 0;
 		}
 	}
 </style>
