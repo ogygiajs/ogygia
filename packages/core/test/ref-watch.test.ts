@@ -133,7 +133,7 @@ describe('releasing every page id + Kind.dispose', () => {
 	});
 });
 
-describe('batch / resolve_batch (hub v2 phase B)', () => {
+describe('batch (hub v2 phase B)', () => {
 	it('collapses repeat notifies for one id to a single final-value fire', () => {
 		ensure_counter_kind();
 		resolve({ k: 'test-counter', i: 'b3', d: { v: 1 } }, 'page');
