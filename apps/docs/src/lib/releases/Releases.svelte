@@ -1,7 +1,8 @@
 <script lang="ts">
 	// A Releases page: the package list beside, the filters on top, a timeline entry per version.
-	// Server HTML: every filter is a link the server reads, and every entry is a <details> that starts
-	// open. The one island adds expand and collapse all, and folds the older entries on its first run.
+	// Server HTML: every filter is a link the server reads, and every entry is a <details>: the newest
+	// few start open, the rest folded (a short list stays open). The one island adds expand and
+	// collapse all.
 	import PageHead from '$lib/PageHead.svelte';
 	import ExpandAll from './ExpandAll.svelte' with { wake: 'load' };
 	import { href_for, type Filters, type PackageLink, type VersionCard } from './view';
@@ -26,6 +27,8 @@
 		['minor', 'Minor'],
 		['patch', 'Patch']
 	];
+	const OPEN = 3;
+	const starts_open = (i: number) => cards.length <= OPEN * 2 || i < OPEN;
 	const id_of = $derived(new Map(packages.map((p) => [p.name, p.id])));
 	const total = $derived(packages.reduce((n, p) => n + p.count, 0));
 
@@ -101,9 +104,9 @@
 		{/if}
 
 		<ol class="timeline">
-			{#each cards as card (card.version)}
+			{#each cards as card, i (card.version)}
 				<li class="entry {card.kind}" id="v{card.version}">
-					<details open data-release-version={card.version}>
+					<details open={starts_open(i)} data-release-version={card.version}>
 						<summary>
 							<span class="version">{card.version}</span>
 							<span class="badge {card.kind}">{card.kind}</span>

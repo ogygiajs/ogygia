@@ -101,12 +101,12 @@ test.describe('with JavaScript off', () => {
 		expect(open.length).toBeGreaterThan(6);
 		expect(open).toEqual(open.map((_, i) => i < 3));
 		const oldest = cards.last();
-		const notes_laid_out = () =>
-			oldest.locator('.body').evaluate((b) => b.checkVisibility());
+		const notes_laid_out = () => oldest.locator('.body').evaluate((b) => b.checkVisibility());
 		expect(await notes_laid_out()).toBe(false);
 		await oldest.locator('summary').click();
 		await expect(oldest).toHaveAttribute('open');
 		expect(await notes_laid_out()).toBe(true);
+		await expect(page.getByRole('button', { name: 'Expand all' })).toHaveCount(0);
 	});
 });
 
