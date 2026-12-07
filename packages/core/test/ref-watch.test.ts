@@ -7,15 +7,7 @@
  * old reunification-by-identity behavior byte-for-byte.
  */
 import { describe, it, expect } from 'vitest';
-import {
-	register_kind,
-	resolve,
-	watch,
-	notify,
-	dispose_ids,
-	page_ids,
-	batch
-} from '../src/ref.ts';
+import { register_kind, resolve, watch, notify, dispose_ids, page_ids, batch } from '../src/ref.ts';
 
 // a tiny "counter" kind with a merge: decode makes {v}; merge folds fresh v into the live object
 let registered = false;
