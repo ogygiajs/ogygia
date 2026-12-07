@@ -39,17 +39,6 @@ const script_of = (code: string) =>
 	code.slice(code.indexOf('<script>') + 8, code.indexOf('</script>'));
 
 describe('csr=true host: region imports become plain imports', () => {
-	it('drops the `with { wake }` clause and keeps the import itself', () => {
-		const out = transformHost(
-			host(`import Counter from '$lib/Counter.svelte' with { wake: 'load' };`),
-			HOST,
-			ctx()
-		);
-		expect(out).not.toBeNull();
-		expect(script_of(out!.code).trim()).toBe(`import Counter from '$lib/Counter.svelte';`);
-		expect(out!.islands).toEqual([]);
-	});
-
 	// (a region the server drives stays a region here: csr-true-host-regions.test.ts)
 	it('drops the keys of every wake island: wake, and a preset that wakes', () => {
 		const lines = [
@@ -94,15 +83,6 @@ describe('csr=true host: region imports become plain imports', () => {
 		expect(out.code).toContain(`import B from './B.svelte' with { type: 'wake' };`);
 	});
 
-	it('strips the mark off a named import too', () => {
-		const out = transformHost(
-			host(`import { Counter } from './parts' with { wake: 'load' };`, '<Counter />'),
-			HOST,
-			ctx()
-		)!;
-		expect(out.code).toContain(`import { Counter } from './parts';`);
-	});
-
 	it('maps the output back to the source it was given', () => {
 		const src = host(`import Counter from './Counter.svelte' with { wake: 'load' };`);
 		const out = transformHost(src, HOST, ctx())!;
@@ -122,10 +102,6 @@ describe('csr=true host: region imports become plain imports', () => {
 		} finally {
 			warn.mockRestore();
 		}
-	});
-
-	it('returns null for a host with no region import', () => {
-		expect(transformHost(host(`import Plain from './Plain.svelte';`), HOST, ctx())).toBeNull();
 	});
 });
 

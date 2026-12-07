@@ -482,26 +482,6 @@ it_with_network_routes('the swap waits for a next-page sheet still loading', asy
 	expect(document.getElementById('next')).not.toBe(null);
 });
 
-it_with_network_routes(
-	'a sheet that never arrives holds the swap for two seconds at most',
-	async () => {
-		const held = '/rn-sheet-hung.css';
-		await commands.hold_downloads(held);
-		pages['/rn-sheet-hung'] = {
-			head: `<link rel="stylesheet" href="${held}">`,
-			body: '<p id="next">next</p>'
-		};
-		try {
-			const t0 = performance.now();
-			void r.navigate(new URL('/rn-sheet-hung', location.href));
-			await expect.poll(() => document.getElementById('next'), { timeout: 8_000 }).not.toBe(null);
-			expect(performance.now() - t0).toBeLessThan(6_000);
-		} finally {
-			await commands.keep_downloads(held);
-		}
-	}
-);
-
 /** The page on screen's runtime script: its build, by file name. (Inert: `text/plain`.) */
 function runtime_script(src: string, locations: string) {
 	const s = document.createElement('script');

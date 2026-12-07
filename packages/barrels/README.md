@@ -5,7 +5,7 @@ Barrel imports become leaf imports at transform time, for [ogygia](https://ogygi
 ```ts
 // vite.config.ts
 import { ogygia } from 'ogygia/vite';
-import { barrels } from '@ogygia/barrels';
+import { barrels } from '@ogygia/barrels/vite';
 
 export default defineConfig({
 	plugins: [ogygia(), barrels(), sveltekit()]

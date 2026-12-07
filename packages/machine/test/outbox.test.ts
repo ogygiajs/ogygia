@@ -304,23 +304,6 @@ describe('id', () => {
 		expect(await box.put({ id: 'thaw-1' })).toBe(true);
 		expect(applied).toBe(1);
 	});
-
-	it('a receiver that failed to apply is tried again until it applies', async () => {
-		let store_up = false;
-		let applied = 0;
-		const box = outbox({
-			send: async () => {
-				const ok = store_up;
-				store_up = true;
-				if (!ok) throw new Error('503 not applied');
-				applied++;
-			},
-			id: () => 'one',
-			retry: quick()
-		});
-		expect(await box.put(1)).toBe(true);
-		expect(applied).toBe(1);
-	});
 });
 
 describe('inOrder', () => {

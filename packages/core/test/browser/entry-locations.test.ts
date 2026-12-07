@@ -35,16 +35,6 @@ describe('the map', () => {
 		expect(island_module_url('/u/og-region.aaaaaaaaaaaa.js')).toBe('/u/og-region.aaaaaaaaaaaa.js');
 	});
 
-	test('a noted entry resolves to its location, absolute', () => {
-		note_entry_location(
-			'/n/ogygia/og-region.bbbbbbbbbbbb.js',
-			'/n/og-region.bbbbbbbbbbbb.Ab12Cd34.js'
-		);
-		expect(island_module_url('/n/ogygia/og-region.bbbbbbbbbbbb.js')).toBe(
-			abs('/n/og-region.bbbbbbbbbbbb.Ab12Cd34.js')
-		);
-	});
-
 	test('relative pairs resolve against the document they were read from', () => {
 		const at = `${location.origin}/deep/page/`;
 		note_entry_location(

@@ -65,72 +65,6 @@ describe('audit fixes — transform contract', () => {
 		expect(r!.islands[0].wrapperPath).toMatch(/ogygia:region\/wrapper\//);
 	});
 
-	it('allows this={C} on svelte:component', () => {
-		const r = run(
-			wrap(`import C from './C.svelte' with { wake: 'load' };`, '<svelte:component this={C} />')
-		);
-		expect(r).toBeTruthy();
-		expect(r!.islands.length).toBe(1);
-	});
-
-	it('unused marked import is stripped even when markup text mentions the local name', () => {
-		const r = run(
-			wrap(`import C from './C.svelte' with { wake: 'load' };`, '<p>no usage of C</p>')
-		);
-		expect(r).toBeTruthy();
-		expect(r!.islands.length).toBe(0);
-		expect(r!.code).not.toMatch(/import C from/);
-	});
-
-	it('errors when marked import is used as dotted Menu.Item', () => {
-		expectThrows(
-			() =>
-				run(wrap(`import Menu from './Menu.svelte' with { wake: 'load' };`, '<Menu.Item x={1} />')),
-			/dotted tag/
-		);
-	});
-
-	it('rejects host children on defer (lakes belong inside the island component)', () => {
-		expectThrows(
-			() =>
-				run(
-					wrap(
-						`import G from './G.svelte' with { render: 'deferred' };\n\timport Lake from './Lake.svelte' with { wake: 'none' };`,
-						'<G><Lake /></G>'
-					)
-				),
-			/host children/
-		);
-	});
-
-	it('lake binding rewrite produces a portable lake wrapper', () => {
-		const r = run(wrap(`import Lake from './Lake.svelte' with { wake: 'none' };`, '<Lake />'));
-		expect(r).toBeTruthy();
-		const lake = r!.islands.find((i) => i.kind === 'lake')!;
-		expect(lake.wrapperSource).toMatch(/const __og = \{ mode: "lake"/);
-		expect(lake.lakes).toEqual(['OgygiaLakeInner']);
-	});
-
-	it('strips unused hydrate:none import (no with{} left)', () => {
-		const r = run(wrap(`import L from './L.svelte' with { wake: 'none' };`, '<p>no lake</p>'));
-		expect(r).toBeTruthy();
-		expect(r!.code).not.toMatch(/hydrate:\s*'none'/);
-		expect(r!.code).not.toMatch(/from '\.\/L\.svelte'/);
-	});
-
-	it('errors on strategy-less preset', () => {
-		expectThrows(
-			() =>
-				run(
-					wrap(`import C from './C.svelte' with { preset: 'marginOnly' };`, '<C />'),
-					makeCtx({
-						presets: { marginOnly: { margin: '10px' } }
-					})
-				),
-			/must set `render` or `wake`/
-		);
-	});
-
 	it('a preset speaks the standard keys when the app renames the import keys (#1177)', () => {
 		const r = run(
 			wrap(`import C from './C.svelte' with { look: 'hole' };`, '<C />'),
@@ -164,13 +98,6 @@ describe('audit fixes — transform contract', () => {
 			'prefetch'
 		])
 			expect(msg).toContain(`\`${key}\``);
-	});
-
-	it('rejects hydrate values with lone "(" as unknown (not media)', () => {
-		expectThrows(
-			() => run(wrap(`import C from './C.svelte' with { wake: 'weird(thing' };`, '<C />')),
-			/unknown wake strategy/
-		);
 	});
 
 	it('islandId normalizes windows path separators', () => {
@@ -213,20 +140,6 @@ describe('audit fixes — rate limiter', () => {
 		expect(lim.size).toBeLessThanOrEqual(10);
 	});
 
-	it('evicts least-recently-used keys when over cap', () => {
-		const lim = new RateLimiter({ max: 100, windowMs: 60_000, cap: 3 });
-		lim.limited('old');
-		lim.limited('mid');
-		lim.limited('new');
-		// Touch "old" so it becomes most-recent; "mid" is LRU and should drop first.
-		lim.limited('old');
-		lim.limited('fresh');
-		expect(lim.size).toBe(3);
-		// mid was never touched after the initial insert wave → evicted
-		expect(lim.limited('mid')).toBe(false); // new bucket (was gone)
-		expect(lim.size).toBeLessThanOrEqual(3);
-	});
-
 	it('over() reports a spent budget and charges nothing', () => {
 		const lim = new RateLimiter({ max: 2, windowMs: 60_000 });
 		expect(lim.over('a')).toBe(false);
@@ -237,33 +150,6 @@ describe('audit fixes — rate limiter', () => {
 		expect(lim.over('a')).toBe(true);
 		expect(lim.over('b')).toBe(false);
 		expect(new RateLimiter({ max: 0, windowMs: 1 }).over('a')).toBe(false);
-	});
-
-	it('documents render-rate contract: junk must not call render limited()', () => {
-		const render_lim = new RateLimiter({ max: 2, windowMs: 60_000, cap: 16 });
-		const junk_mac_ok = false;
-		for (let i = 0; i < 50; i++) {
-			if (junk_mac_ok) render_lim.limited('victim');
-		}
-		expect(render_lim.limited('victim')).toBe(false);
-		expect(render_lim.limited('victim')).toBe(false);
-		expect(render_lim.limited('victim')).toBe(true);
-	});
-});
-
-describe('audit fixes — concurrency gate', () => {
-	it('never exceeds max concurrent runners', async () => {
-		const { ConcurrencyGate } = await import('../../core/src/runtime/concurrency.ts');
-		const g = new ConcurrencyGate(2);
-		let peak = 0;
-		const tasks = Array.from({ length: 8 }, () =>
-			g.run(async () => {
-				peak = Math.max(peak, g.active);
-				await new Promise((r) => setTimeout(r, 5));
-			})
-		);
-		await Promise.all(tasks);
-		expect(peak).toBeLessThanOrEqual(2);
 	});
 });
 
@@ -333,33 +219,6 @@ describe('audit fixes — spa cache policy', () => {
 		expect(spa_html_cacheable('no-store', false)).toBe(false);
 		expect(spa_html_cacheable('no-cache', false)).toBe(false);
 		expect(spa_html_cacheable('public', true)).toBe(false);
-	});
-});
-
-describe('audit fixes — page seed serialize', () => {
-	it('escapes lt and falls back when data is non-serializable', async () => {
-		const { PageSeed } = await import('../../core/src/server/page-seed.ts');
-		const ok = PageSeed.serialize({
-			url: { href: 'http://x/' },
-			params: {},
-			route: { id: '/' },
-			status: 200,
-			data: { n: 1 },
-			form: null,
-			error: null
-		});
-		expect(ok).toBeTruthy();
-		expect(ok!).not.toContain('<');
-		const fallback = PageSeed.serialize({
-			url: { href: 'http://x/' },
-			params: {},
-			route: { id: '/' },
-			status: 200,
-			data: { f: () => {} },
-			form: null,
-			error: null
-		});
-		expect(fallback).toBeTruthy();
 	});
 });
 

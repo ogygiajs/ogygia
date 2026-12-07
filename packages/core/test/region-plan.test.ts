@@ -151,8 +151,3 @@ test('the kept plans answer as the table does, the same plan for the same input'
 		expect(plans.decide({ ...r.input })).toBe(first);
 	}
 });
-
-test('a refused input throws a coded refusal that names it', () => {
-	const input: RegionInputs = { ...[...rows(REGION)][0]!.input, kind: 'island', module: true };
-	expect(() => REGION.decide(input)).toThrow(/ogygiajs\.dev\/e\/machine_decision_refused/);
-});

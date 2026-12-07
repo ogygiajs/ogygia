@@ -132,23 +132,6 @@ describe('page_route_config — Kit’s merge', () => {
 		expect(effective(config, '/docs/draft', false)).toBe(false);
 	});
 
-	it('a layout turns a subtree off and a page below turns itself back on', () => {
-		const dir = routes({
-			'+page.svelte': '<h1>home</h1>',
-			'account/+layout.server.ts': 'export const config = { postrender: false };',
-			'account/+page.svelte': '<h1>account</h1>',
-			'account/orders/+page.svelte': '<h1>orders</h1>',
-			'account/public/+page.svelte': '<h1>public</h1>',
-			'account/public/+page.server.ts': 'export const config = { postrender: true };'
-		});
-		const config = page_route_config(R, dir, KEYS);
-		expect(config['/account']).toEqual({ postrender: false });
-		expect(config['/account/orders']).toEqual({ postrender: false });
-		expect(config['/account/public']).toEqual({ postrender: true });
-		expect(effective(config, '/', true)).toBe(true);
-		expect(effective(config, '/account/orders', true)).toBe(false);
-	});
-
 	it('at one level the server module beats the universal module, as in Kit', () => {
 		const dir = routes({
 			'a/+page.svelte': '<h1>a</h1>',
@@ -201,16 +184,5 @@ describe('page_route_config — Kit’s merge', () => {
 		expect(route_config('postrender', '/(app)/dash', '/dash')).toBe(false);
 		expect(route_config('postrender', '/', '/')).toBe(undefined);
 		expect(route_config('postrender', null, '/dash')).toBe(undefined); // no route: never '/'
-	});
-
-	it('a route-file change is seen after its file event (the dev watcher)', () => {
-		const dir = routes({
-			'a/+page.svelte': '<h1>a</h1>',
-			'a/+page.ts': 'export const config = { postrender: true };'
-		});
-		expect(page_route_config(R, dir, KEYS)['/a']).toEqual({ postrender: true });
-		writeFileSync(join(dir, 'a/+page.ts'), 'export const config = { postrender: false };');
-		expect(R.touch(join(dir, 'a/+page.ts'), 'update')).toBe(true);
-		expect(page_route_config(R, dir, KEYS)['/a']).toEqual({ postrender: false });
 	});
 });

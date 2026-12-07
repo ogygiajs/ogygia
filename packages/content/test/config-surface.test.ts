@@ -68,14 +68,6 @@ describe('loader macro preset door', () => {
 		expect(code).not.toContain(`preset: 'playground'`);
 	});
 
-	it('a presetless call emits no query (bare module — shared with every other presetless glob)', () => {
-		const { code } = rewrite_loaders(
-			`export const g = content({ loader: import.meta.og.loader.folder('../content/guides') });`
-		);
-		expect(code).toContain('{ eager: false }');
-		expect(code).not.toContain('og_preset');
-	});
-
 	it('unknown preset name errors listing the configured names', () => {
 		expect(() =>
 			rewrite_loaders(

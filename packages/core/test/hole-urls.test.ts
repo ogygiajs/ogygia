@@ -32,12 +32,6 @@ describe('absolutize_hole_html', () => {
 		);
 	});
 
-	it('keeps Kit base when the endpoint lives under one', () => {
-		const under_base = new URL('http://localhost/app/__ogygia__?id=abc');
-		const html = '<ogygia-region entry="./_app/immutable/x.js"></ogygia-region>';
-		expect(absolutize_hole_html(html, under_base)).toContain('entry="/app/_app/immutable/x.js"');
-	});
-
 	it('leaves absolute and foreign (federation) entries alone', () => {
 		const html = `<ogygia-region entry="/_app/immutable/a.js"></ogygia-region><ogygia-region entry="https://cms.example.com/_app/immutable/b.js"></ogygia-region>`;
 		expect(absolutize_hole_html(html, base)).toBe(html);

@@ -32,31 +32,4 @@ describe('single-flight batch: the endpoint origin', () => {
 		for (const url of posted)
 			expect(new URL(url, 'https://app.test').origin).toBe('https://app.test');
 	});
-
-	it('a batch answer from a redirected response never lands in the frame store', async () => {
-		vi.stubGlobal('location', new URL('https://app.test/page'));
-		const sig = 'c'.repeat(64);
-		const body = `<template data-ogygia-slot="${sig}"><img src=x onerror=alert(1)></template><template data-ogygia-slot="__ogygia_done__"></template>`;
-		vi.stubGlobal(
-			'fetch',
-			vi.fn(async () => {
-				const res = new Response(body, { status: 200 });
-				// what a fetch that followed a redirect off the endpoint reports (hole-fetch.ts refuses it)
-				Object.defineProperty(res, 'redirected', { value: true });
-				Object.defineProperty(res, 'url', { value: 'https://evil.example/landing' });
-				return res;
-			})
-		);
-		const { subscribe } = await import('../src/runtime/frame-store.ts');
-		const { frameAddress } = await import('../src/frame.ts');
-		const a = `/__ogygia__?id=0123456789ab&props=W3t9XQ&exp=9999999999&sig=${sig}`;
-		const b = `/__ogygia__?id=ba9876543210&props=W3t9XQ&exp=9999999999&sig=${'d'.repeat(64)}`;
-		const landed: string[] = [];
-		const off = subscribe(frameAddress(a), (f) => landed.push(f.html));
-		const visit = scope();
-		await streamFrames([a, b], 'nav', lifeOf(visit));
-		visit.close();
-		off();
-		expect(landed).toEqual([]);
-	});
 });

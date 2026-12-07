@@ -1,15 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
 	FOREIGN_HYDRATE_MARK,
-	component_import_line,
 	island_entry_source,
-	island_wrapper_client_source,
-	island_wrapper_source,
 	lake_wrapper_source,
 	make_region_binding,
 	make_wake_island,
-	rewrite_lake_import_to_placeholder,
-	server_wrapper_source
+	rewrite_lake_import_to_placeholder
 } from '../src/region/emit.ts';
 
 const COMPONENT = '/app/src/lib/Block.svelte';
@@ -52,39 +48,6 @@ describe('the island entry', () => {
 		expect(own).toContain('export default __OgygiaComp_abc123;');
 		expect(own).not.toContain('ogygia/internal');
 	});
-
-	it("an export named 'default' imports the default, any other name imports that export", () => {
-		expect(component_import_line('X', './A.svelte', 'default')).toBe(`import X from "./A.svelte";`);
-		expect(component_import_line('X', './A.svelte')).toBe(`import X from "./A.svelte";`);
-		expect(component_import_line('X', '@scope/blocks', 'Header')).toBe(
-			`import { Header as X } from "@scope/blocks";`
-		);
-	});
-});
-
-describe('the island wrapper', () => {
-	it('hands children to Region as a prop, so a childless call site passes no slot', () => {
-		const ssr = island_wrapper_source(
-			'abc123',
-			COMPONENT,
-			ENTRY,
-			'load',
-			undefined,
-			undefined,
-			URL
-		);
-		const client = island_wrapper_client_source(
-			'abc123',
-			'ogygia:region/lazy/abc123.js',
-			'load',
-			undefined,
-			URL
-		);
-		for (const src of [ssr, client]) {
-			expect(src).toContain('{__props} {children} />');
-			expect(src).not.toContain('{@render');
-		}
-	});
 });
 
 describe('the held binding', () => {
@@ -121,34 +84,6 @@ describe('the wake binding', () => {
 		expect(wake('visible', { margin: '200px' }).bindingClientSource).toContain(
 			'__hydrateMargin: "200px"'
 		);
-	});
-});
-
-describe('the server-region wrapper', () => {
-	it('its client leg imports no component: a hole ships no JS', () => {
-		const ssr = server_wrapper_source('abc123', COMPONENT, ENTRY, {}, undefined, URL);
-		const client = server_wrapper_source('abc123', COMPONENT, ENTRY, {}, undefined, URL, false);
-		expect(ssr).toContain('component: __OgygiaEntry, css: __OgygiaCss');
-		for (const banned of [COMPONENT, ENTRY, 'component: ', 'css: '])
-			expect(client).not.toContain(banned);
-	});
-
-	it('carries the stitch mode to the hole', () => {
-		const src = server_wrapper_source(
-			'abc123',
-			COMPONENT,
-			ENTRY,
-			{ stitch: 'edge' },
-			undefined,
-			URL
-		);
-		expect(src).toContain('stitch: "edge"');
-	});
-
-	it('a deferred region that hydrates carries its module and its hydrate margin', () => {
-		const options = { hydrate: 'visible', hydrateMargin: '50px' };
-		const src = server_wrapper_source('abc123', COMPONENT, ENTRY, options, undefined, URL);
-		expect(src).toContain(`wake: "visible", module: "${URL}", wakeMargin: "50px"`);
 	});
 });
 

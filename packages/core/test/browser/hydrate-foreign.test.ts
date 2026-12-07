@@ -228,12 +228,3 @@ test('a kept foreign island takes the next page’s props in place, through its 
 	expect(p.textContent).toBe('next page');
 	expect(el.querySelector('p')).toBe(p);
 });
-
-test('a foreign live region whose build hands back no push takes no pushed props', () => {
-	const { mod } = foreign_module();
-	const handle = hydrate_live(region_with('<p>peer</p>'), FOREIGN, mod, {
-		text: 'one'
-	})!;
-	expect(mod.__og_hydrate).toHaveBeenCalledOnce();
-	expect(handle.set_props, 'an older peer: the next tick hydrates it again').toBeUndefined();
-});

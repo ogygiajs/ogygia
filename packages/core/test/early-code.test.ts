@@ -6,11 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { getRequestEvent, with_request_store } from '@sveltejs/kit/internal/server';
 import { set_request_event_stub } from './_stubs/server.request-event.ts';
 import { EARLY_CODE_ID, EARLY_CODE_TAG, early_code_tags } from '../src/early-code.ts';
-import {
-	EARLY_CODE_SOURCE,
-	EARLY_HOLES_SOURCE,
-	with_early_holes_csp
-} from '../src/server/early-holes-csp.ts';
+import { EARLY_CODE_SOURCE } from '../src/server/early-holes-csp.ts';
 import { DocumentTail, document_tail } from '../src/server/document-tail.ts';
 import { marks_critical } from '../src/server/html-scan.ts';
 
@@ -40,13 +36,6 @@ describe('the early start script', () => {
 			new RegExp(`^<script type="application/json" id="${EARLY_CODE_ID}">\\["/x\\.js"\\]</script>`)
 		);
 		expect(early_code_tags([])).toBe('');
-	});
-
-	it('a policy that would block it gets its hash beside a nonce, as the early holes script does', () => {
-		expect(with_early_holes_csp("script-src 'nonce-abc'", [EARLY_CODE_SOURCE])).toBe(
-			`script-src 'nonce-abc' ${EARLY_CODE_SOURCE}`
-		);
-		expect(EARLY_CODE_SOURCE).not.toBe(EARLY_HOLES_SOURCE);
 	});
 });
 

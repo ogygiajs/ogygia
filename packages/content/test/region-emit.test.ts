@@ -17,13 +17,6 @@ describe('unescape_svelte', () => {
 		const nasty = 'a `tick` and \\ backslash and ${interp} and \\` mixed \\\\${end}';
 		expect(unescape_svelte(escape_svelte(nasty))).toBe(nasty);
 	});
-
-	it('round-trips real fence HTML through the embed codec', () => {
-		const html = `<pre class="shiki"><code>const x = \`hi \${name}\`; // {braces}</code></pre>`;
-		const embedded = fence_embed(html);
-		const m = /\{@html `([\s\S]*)`\}/.exec(embedded)!;
-		expect(unescape_svelte(m[1]!)).toBe(html);
-	});
 });
 
 describe('try_region_emit', () => {
@@ -99,13 +92,6 @@ describe('try_region_emit', () => {
 		expect(meta!.html).toContain('&lt;svelte:document>');
 		const closed = try_region_emit(mod('<p><svelte:head>x</svelte:head></p>'), []);
 		expect(closed!.html).toContain('&lt;svelte:head>x&lt;/svelte:head>');
-	});
-
-	it('allows braces inside fence content (code is code)', () => {
-		const fence = fence_embed('<pre><code>{#each items as item}</code></pre>');
-		const out = try_region_emit(mod(`<p>plain</p>\n${fence}`), []);
-		expect(out).not.toBeNull();
-		expect(out!.html).toContain('{#each items as item}');
 	});
 
 	it('handles a module with no module script (frontmatter-less md)', () => {

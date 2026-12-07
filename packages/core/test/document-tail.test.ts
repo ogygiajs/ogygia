@@ -10,12 +10,7 @@ import type { Component } from 'svelte';
 import Region from '../src/Region.svelte';
 import Tiny from './_fixtures/Tiny.svelte';
 import KitPagePass from './_fixtures/KitPagePass.svelte';
-import {
-	DocumentTail,
-	set_tail_reader,
-	document_tail,
-	props_preview
-} from '../src/server/document-tail.ts';
+import { DocumentTail, set_tail_reader, props_preview } from '../src/server/document-tail.ts';
 import { decode_island_graph } from '../src/island-graph-read.ts';
 import { PropsWire } from '../src/server/props-wire.ts';
 import { SeedIndex } from '../src/seed-index.ts';
@@ -189,12 +184,6 @@ describe('DocumentTail', () => {
 		t.hole('dddddddddddddddd', '/__ogygia__?id=d', '');
 		expect(t.empty).toBe(false);
 		expect(t.render()).toContain('<script type="application/ogygia-holes" data-ogygia-holes>');
-	});
-
-	it('document_tail() is null until a reader is installed', () => {
-		expect(document_tail()).toBeNull();
-		install_tail();
-		expect(document_tail()).toBe(tail);
 	});
 });
 

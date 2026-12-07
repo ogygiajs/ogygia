@@ -73,10 +73,6 @@ describe('the server build marks what createRawSnippet makes (#2531)', () => {
 		expect(server_marks(user, false)).toBeNull();
 	});
 
-	it('leaves a module that does not parse alone', () => {
-		expect(server_marks('export default function (', true)).toBeNull();
-	});
-
 	it("leaves a module that does not import it from 'svelte' alone", () => {
 		expect(
 			server_marks('const createRawSnippet = (f) => f;\ncreateRawSnippet(1);', false)

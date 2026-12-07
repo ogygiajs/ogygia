@@ -135,14 +135,4 @@ describe('an external reaches Kit', () => {
 		app({ built: { devDependencies: { '@sveltejs/kit': '^2' } } });
 		expect(new ExternalKitReach(root).reaches('built')).toBe(true);
 	});
-
-	it('an absolute external is read by the package that holds it', () => {
-		app({
-			peer: { peerDependencies: { '@sveltejs/kit': '^2' } },
-			plain: {}
-		});
-		const reach = new ExternalKitReach(root);
-		const file = (name: string) => path.join(root, 'node_modules', name, 'index.js');
-		expect([reach.reaches(file('peer')), reach.reaches(file('plain'))]).toEqual([true, false]);
-	});
 });

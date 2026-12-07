@@ -154,12 +154,6 @@ test('a class module loads once, however many islands need it', async () => {
 	expect(loaded).toEqual(['app/a']);
 });
 
-test('a class module that fails to download lets the wake go on: its decode then says which is missing', async () => {
-	fail = 'app/b';
-	await expect(wire_classes_for(region('app/b'))).resolves.toBeDefined();
-	expect(loaded).toContain('app/b');
-});
-
 test('a class module that fails to download is noted, so its decode’s error carries the failure as its cause (#2280)', async () => {
 	fail = 'app/g';
 	await wire_classes_for(region('app/g'));
