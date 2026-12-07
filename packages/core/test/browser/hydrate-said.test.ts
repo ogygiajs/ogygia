@@ -1173,6 +1173,25 @@ test('an island whose hydrate failed with no server copy kept (a region over 512
 	expect(said.filter((s) => s.includes('island_not_put_back'))).toHaveLength(1);
 });
 
+test('an island whose component changed its region’s own attributes and then threw gets the attributes the region had before its hydrate', () => {
+	const html = '<p>server</p>';
+	const region = document.createElement('ogygia-region');
+	region.setAttribute('wake', 'interaction');
+	region.setAttribute('entry', '/attrs-then-throws');
+	region.innerHTML = html;
+	document.body.append(region);
+	const before = [...region.attributes].map((a) => [a.name, a.value]);
+	const changes = (() => {
+		region.setAttribute('data-app', 'the component set it');
+		region.setAttribute('wake', 'load');
+		throw new Error('the component throws');
+	}) as unknown as Component<Record<string, unknown>>;
+	expect(() =>
+		hydrate_island(region, '/attrs-then-throws', { default: changes }, html, true)
+	).toThrow('the component throws');
+	expect([...region.attributes].map((a) => [a.name, a.value])).toEqual(before);
+});
+
 test('an island whose component set its fields as properties and then threw gets the server’s fields back, with what the visitor typed', () => {
 	const html = [
 		'<input id="said" value="server"><input id="kept" value="server"><input id="ticked" type="checkbox">',

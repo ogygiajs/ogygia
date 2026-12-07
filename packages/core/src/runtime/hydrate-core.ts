@@ -397,8 +397,11 @@ type Before = {
 	saved: string[];
 	ranged: Set<Element>;
 	added: Map<Element, boolean> | null;
+	attrs: AttrWas[];
 	fields: Map<Element, Field>;
 };
+
+type AttrWas = readonly [ns: string | null, local: string, name: string, value: string];
 
 type Field = readonly [value: string, on: boolean, half: boolean];
 
@@ -424,6 +427,8 @@ function before_of(region: HTMLElement): Before {
 		if (field) fields.set(el, field);
 	}
 	const modal = MODAL_KNOWN ? Array.from(region.querySelectorAll('dialog:modal')) : [];
+	const attrs: AttrWas[] = [];
+	for (const a of region.attributes) attrs.push([a.namespaceURI, a.localName, a.name, a.value]);
 	const moved: [Element, number, number][] = [];
 	for (const el of boot_link()[L_SCROLLED].list)
 		if (el.isConnected && region.contains(el)) moved.push([el, el.scrollTop, el.scrollLeft]);
@@ -438,6 +443,7 @@ function before_of(region: HTMLElement): Before {
 		saved,
 		ranged,
 		added: added_in(region, els),
+		attrs,
 		fields
 	};
 }
@@ -597,6 +603,7 @@ function put_back(region: HTMLElement, ssr_html: string, before: Before): string
 	for (const el of live.apart)
 		if (holds_state(el, before.fields.get(el)) || live_whole(el)) lost.add(named(el));
 	region.replaceChildren(fresh);
+	attrs_back(region, before.attrs);
 	boot_link()[L_INIT_SHADOW_REGISTRIES](region);
 	for (const el of before.modal) {
 		const dialog = (twin.get(el) ?? el) as HTMLDialogElement;
@@ -619,6 +626,14 @@ function put_back(region: HTMLElement, ssr_html: string, before: Before): string
 			(target as HTMLInputElement).setSelectionRange(caret[0], caret[1], caret[2] ?? undefined);
 	}
 	return [...lost];
+}
+
+function attrs_back(region: Element, attrs: readonly AttrWas[]): void {
+	for (const now of Array.from(region.attributes))
+		if (!attrs.some(([ns, local]) => ns === now.namespaceURI && local === now.localName))
+			region.removeAttributeNode(now);
+	for (const [ns, local, name, value] of attrs)
+		if (region.getAttributeNS(ns, local) !== value) region.setAttributeNS(ns, name, value);
 }
 
 function carry_value(live: Element, copy: Element, was: Field | null): void {
