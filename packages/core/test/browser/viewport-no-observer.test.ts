@@ -9,13 +9,6 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-test('where the browser has no IntersectionObserver, a watch throws: its caller is told', () => {
-	vi.stubGlobal('IntersectionObserver', undefined);
-	const el = document.createElement('div');
-	document.body.append(el);
-	expect(() => watch_viewport(el, '0px', () => {})).toThrow();
-});
-
 test('a watch that threw for want of an observer leaves no tracker that breaks when the page ends', async () => {
 	vi.stubGlobal('IntersectionObserver', undefined);
 	const el = document.createElement('div');

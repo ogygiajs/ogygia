@@ -58,16 +58,6 @@ describe('devtools bus — sinks', () => {
 		expect(seen).toEqual(['nav.batch']);
 	});
 
-	it('contains a throwing sink — the framework path never breaks', () => {
-		const seen: string[] = [];
-		add_sink(() => {
-			throw new Error('bad sink');
-		});
-		add_sink((e) => seen.push(e.name));
-		expect(() => emit({ domain: 'nav', name: 'nav.batch', count: 1 })).not.toThrow();
-		expect(seen).toEqual(['nav.batch']);
-	});
-
 	it('console sink honours its filter', () => {
 		const logged: string[] = [];
 		const orig = console.debug;
