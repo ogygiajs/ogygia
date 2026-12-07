@@ -1172,3 +1172,32 @@ test('an island whose hydrate failed with no server copy kept (a region over 512
 	expect(() => hydrate_island(region, '/too-big', mod, null, true)).toThrow(error);
 	expect(said.filter((s) => s.includes('island_not_put_back'))).toHaveLength(1);
 });
+
+test('an island whose hydrate failed keeps an open shadow root in its markup, its sheets, and the focus in a field inside it', () => {
+	const html = '<p>before</p><x-shadow-host></x-shadow-host>';
+	const region = document.createElement('ogygia-region');
+	region.innerHTML = html;
+	document.body.append(region);
+	const root = region.querySelector('x-shadow-host')!.attachShadow({ mode: 'open' });
+	root.innerHTML = '<b>in the shadow</b><input>';
+	const sheet = new CSSStyleSheet();
+	root.adoptedStyleSheets = [sheet];
+	const field = root.querySelector('input')!;
+	field.value = 'typed';
+	field.focus();
+	const throws = (() => {
+		throw new Error('the component throws');
+	}) as unknown as Component<Record<string, unknown>>;
+	expect(() =>
+		hydrate_island(region, '/shadow-then-throws', { default: throws }, html, true)
+	).toThrow('the component throws');
+	const now = region.querySelector('x-shadow-host')!.shadowRoot;
+	expect(now?.querySelector('b')?.textContent).toBe('in the shadow');
+	expect(now?.adoptedStyleSheets[0]).toBe(sheet);
+	expect(now?.querySelector('input')?.value).toBe('typed');
+	expect(now?.activeElement, 'the focus stays in the field').toBe(now?.querySelector('input'));
+	expect(
+		said.filter((s) => s.includes('island_not_put_back')),
+		'nothing said lost'
+	).toEqual([]);
+});
