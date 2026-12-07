@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { dedent } from '@ogygia/core/plugin/utils';
 
-const SKILL = fileURLToPath(new URL('../../../.claude/skills/ogygia/SKILL.md', import.meta.url));
+const SKILL = fileURLToPath(new URL('../../ogygia/skill/SKILL.md', import.meta.url));
 const MODULES = fileURLToPath(new URL('../e2e/app/node_modules', import.meta.url));
 const BUILD_MS = 180_000;
 const SECRET = 'skill-site-build-secret-0123456789abcdef';

@@ -29,9 +29,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
 /** The docs an agent reads: their paths and `Test:` lines are checked. */
 export const AGENT_DOC_RE: RegExp =
-	/^(AGENTS\.md|CONTRIBUTING\.md|\.claude\/skills\/ogygia\/SKILL\.md|internal\/notes\/.+\.md)$/;
+	/^(AGENTS\.md|CONTRIBUTING\.md|packages\/ogygia\/skill\/SKILL\.md|internal\/notes\/.+\.md)$/;
 /** The docs whose paragraphs must each be written once. */
-export const NO_REPEAT_DOCS: ReadonlySet<string> = new Set(['.claude/skills/ogygia/SKILL.md']);
+export const NO_REPEAT_DOCS: ReadonlySet<string> = new Set(['packages/ogygia/skill/SKILL.md']);
 const TICKED_RE = /`([^`\n]+)`/g;
 const TEST_LINE_RE = /Test: `([^`]+)` › `([^`]+)`/g;
 const NOTE_REF_RE = /internal\/notes\/[A-Za-z0-9_\-/]*[A-Za-z0-9_-]\.md/g;

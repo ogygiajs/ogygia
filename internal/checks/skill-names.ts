@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * THE SKILL NAMES WHAT SHIPS. The ogygia skill (`.claude/skills/ogygia/SKILL.md`, shipped to apps)
+ * THE SKILL NAMES WHAT SHIPS. The ogygia skill (`packages/ogygia/skill/SKILL.md`, shipped to apps)
  * tells an app's agent which functions, components and options to use. A rename that leaves the
  * skill behind sends that agent to a name that is gone. Each backticked span in its prose (outside
  * code blocks) is read by where a name stands in it:
@@ -38,7 +38,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const { parseSync } = createRequire(path.join(ROOT, 'packages/core/package.json'))(
 	'rolldown/utils'
 ) as { parseSync: Parse };
-export const SKILL = '.claude/skills/ogygia/SKILL.md';
+export const SKILL = 'packages/ogygia/skill/SKILL.md';
 /** Names the skill makes up for its examples: an app's own functions and values. */
 export const EXAMPLE_NAMES: ReadonlySet<string> = new Set([
 	'isFaq',
@@ -83,12 +83,9 @@ const DOCS_RE = /^apps\/docs\/src\/content\/.*\.(md|svx)$/;
 const TRANSFORM = 'packages/compiler/src/region/transform.ts';
 const IDENT_RE = /^[A-Za-z_$][\w$]*/;
 
-/** The part of the skill an app gets, with its code blocks blanked to their newlines. */
+/** The skill's prose: its code blocks blanked to their newlines. */
 export function shipped_prose(skill: string): string {
-	const end = skill.indexOf('## In this monorepo');
-	return (end === -1 ? skill : skill.slice(0, end)).replace(/```[\s\S]*?```/g, (block) =>
-		block.replace(/[^\n]/g, '')
-	);
+	return skill.replace(/```[\s\S]*?```/g, (block) => block.replace(/[^\n]/g, ''));
 }
 
 /** The names the skill may use, by the place a name stands. */

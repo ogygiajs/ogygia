@@ -41,7 +41,7 @@ test('a name the prose says comes from our entry must be exported by it', () => 
 		- \`prefetchRegion(x)\` from \`'ogygia'\` too.
 	`;
 	assert.deepEqual(check_skill_names(prose, names(['prefetchRegion']), exported), [
-		".claude/skills/ogygia/SKILL.md:2: 'ogygia' does not export `prefetchRegion`"
+		"packages/ogygia/skill/SKILL.md:2: 'ogygia' does not export `prefetchRegion`"
 	]);
 });
 
@@ -56,7 +56,7 @@ test("another package's entry is not ours to judge", () => {
 test('a backticked name found nowhere fails once; examples, retired and short names pass', () => {
 	const prose = '`wakeLater` and `wakeLater()`; `isFaq(page)`; `debarrel()` is gone; `<p>`\n';
 	assert.deepEqual(check_skill_names(prose, names(), exported), [
-		'.claude/skills/ogygia/SKILL.md:1: `wakeLater` is in no package code, manifest or docs code (an example name goes in EXAMPLE_NAMES, a retired one in RETIRED_NAMES)'
+		'packages/ogygia/skill/SKILL.md:1: `wakeLater` is in no package code, manifest or docs code (an example name goes in EXAMPLE_NAMES, a retired one in RETIRED_NAMES)'
 	]);
 });
 
@@ -67,15 +67,15 @@ test('an import attribute must be one the compiler reads, though the word is in 
 		\`import('X.svelte', { with: { defer: true } })\`.
 	`;
 	assert.deepEqual(check_skill_names(prose, names(), exported), [
-		'.claude/skills/ogygia/SKILL.md:2: `hydrate` is not an import attribute the compiler reads (wake, fetch, render, keep)',
-		'.claude/skills/ogygia/SKILL.md:3: `defer` is not an import attribute the compiler reads (wake, fetch, render, keep)'
+		'packages/ogygia/skill/SKILL.md:2: `hydrate` is not an import attribute the compiler reads (wake, fetch, render, keep)',
+		'packages/ogygia/skill/SKILL.md:3: `defer` is not an import attribute the compiler reads (wake, fetch, render, keep)'
 	]);
 });
 
 test('a component must be exported; a generic, a placeholder or a lower-case tag is not one', () => {
 	const prose = '`<Region of={p}>` `<ServerIsland />` `api<App>()` `<NAME>` `<svelte:head>`\n';
 	assert.deepEqual(check_skill_names(prose, names(), exported), [
-		'.claude/skills/ogygia/SKILL.md:1: `ServerIsland` is a component no package exports'
+		'packages/ogygia/skill/SKILL.md:1: `ServerIsland` is a component no package exports'
 	]);
 });
 
@@ -85,7 +85,7 @@ test('an option to one of our functions must be a key our types declare; a retir
 		\`ogygia({ regionTtl: 60 })\` and \`hero.pick({ control: A })\`.
 	`;
 	assert.deepEqual(check_skill_names(prose, names(), exported), [
-		".claude/skills/ogygia/SKILL.md:2: `regionTtl` is an option no package's types declare"
+		"packages/ogygia/skill/SKILL.md:2: `regionTtl` is an option no package's types declare"
 	]);
 });
 
@@ -135,17 +135,15 @@ test('the import attributes are read from the compiler, and fail closed when the
 	assert.throws(() => import_keys_of('export const x = 1;'), /cannot be read/);
 });
 
-test('code blocks and the monorepo part are not read', () => {
+test('code blocks are not read', () => {
 	const skill = dedent`
 		\`page\`
 		\`\`\`ts
 		const \`madeUp\` = 1;
 		\`\`\`
-		## In this monorepo
-		\`alsoMadeUp\`
 	`;
 	const prose = shipped_prose(skill);
-	assert.equal(prose.split('\n').length, 5);
+	assert.equal(prose.split('\n').length, 4);
 	assert.deepEqual(check_skill_names(prose, names(), exported), []);
 });
 

@@ -628,9 +628,3 @@ Event layer: `ogygia/events` (`add_sink`, `snapshot`), compiled in only when a p
 - Federation failover: an origin ARRAY per peer is a replica pool — reads walk it; **POSTs never fail over** (pinned to primary).
 - Dev ≠ prod: SSR query seeding degrades to refetch in dev; the mutation proxy is dev-only; `import.meta.glob` behavior can differ between dev and build. Verify data flows against `pnpm build` + preview.
 - Docs-site routes: forgetting `export const load = docs.load` (404s/redirects/checks) or `entries` (prerender misses leaves).
-
-## In this monorepo
-
-- Build, test and verify a change: `CONTRIBUTING.md` and `AGENTS.md`. Every package is in `packages/<name>/src`.
-- Design/trust rationale: `internal/notes/INVARIANTS.md`, `internal/notes/config.md`. Docs source of truth: `apps/docs/src/content/docs`.
-- This file is the skill's one source. The `ogygia` package's build ships it, up to this part, as `skill/SKILL.md` (`packages/ogygia/scripts/skill.ts`); `packages/ogygia/test/skill.test.ts` fails when the copy differs, and `packages/content/test/skill-site-build.test.ts` builds an app from the `file=` blocks of the two setup sections.
