@@ -1203,6 +1203,66 @@ test('an island whose hydrate failed keeps an open shadow root in its markup, it
 	).toEqual([]);
 });
 
+test('an island whose component changed its region’s own attributes and then threw gets the attributes the region had before its hydrate', () => {
+	const html = '<p>server</p>';
+	const region = document.createElement('ogygia-region');
+	region.setAttribute('wake', 'interaction');
+	region.setAttribute('entry', '/attrs-then-throws');
+	region.innerHTML = html;
+	document.body.append(region);
+	const before = [...region.attributes].map((a) => [a.name, a.value]);
+	const changes = (() => {
+		region.setAttribute('data-app', 'the component set it');
+		region.setAttribute('wake', 'load');
+		throw new Error('the component throws');
+	}) as unknown as Component<Record<string, unknown>>;
+	expect(() =>
+		hydrate_island(region, '/attrs-then-throws', { default: changes }, html, true)
+	).toThrow('the component throws');
+	expect([...region.attributes].map((a) => [a.name, a.value])).toEqual(before);
+});
+
+test('an island whose component set its fields as properties and then threw gets the server’s fields back, with what the visitor typed', () => {
+	const html = [
+		'<input id="said" value="server"><input id="kept" value="server"><input id="ticked" type="checkbox">',
+		'<select id="chosen"><option value="server">s</option><option value="client">c</option></select>',
+		'<select id="grouped"><optgroup label="g"><option value="server">s</option><option value="client">c</option></optgroup></select>'
+	].join('');
+	const region = document.createElement('ogygia-region');
+	region.innerHTML = html;
+	document.body.append(region);
+	region.querySelector<HTMLInputElement>('#kept')!.value = 'typed while it slept';
+	const sets = (() => {
+		const at = <T extends Element>(id: string) => region.querySelector<T>(`#${id}`);
+		const said = at<HTMLInputElement>('said');
+		if (said) said.value = 'client';
+		const ticked = at<HTMLInputElement>('ticked');
+		if (ticked) ticked.checked = true;
+		const chosen = at<HTMLSelectElement>('chosen');
+		if (chosen) chosen.value = 'client';
+		const grouped = at<HTMLSelectElement>('grouped');
+		if (grouped) grouped.value = 'client';
+		throw new Error('the component throws');
+	}) as unknown as Component<Record<string, unknown>>;
+	expect(() =>
+		hydrate_island(region, '/fields-then-throws', { default: sets }, html, true)
+	).toThrow('the component throws');
+	const at = <T extends Element>(id: string) => region.querySelector<T>(`#${id}`)!;
+	expect({
+		said: at<HTMLInputElement>('said').value,
+		kept: at<HTMLInputElement>('kept').value,
+		ticked: at<HTMLInputElement>('ticked').checked,
+		chosen: at<HTMLSelectElement>('chosen').value,
+		grouped: at<HTMLSelectElement>('grouped').value
+	}).toEqual({
+		said: 'server',
+		kept: 'typed while it slept',
+		ticked: false,
+		chosen: 'server',
+		grouped: 'server'
+	});
+});
+
 test('an island whose component takes its region off the page and then throws gets the server HTML back in that region', () => {
 	const html = '<p>server</p>';
 	const region = document.createElement('ogygia-region');

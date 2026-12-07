@@ -213,6 +213,14 @@
 			"reason": "only after a hydrate failed, per element of the region: a shadowRoot read and, when it has one, one registry lookup, constant work; proven in packages/core/test/browser/hydrate-said.test.ts (#2591)"
 		},
 		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > attrs_back",
+			"reason": "only after a hydrate failed: the region's attributes set back to those it had as its hydrate began, one pass over each list, a handful of attributes; proven in packages/core/test/browser/hydrate-said.test.ts (#2592)"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > attrs_back > some:0~a30c43",
+			"reason": "only after a hydrate failed, per attribute of the region: two compares, constant work"
+		},
+		{
 			"id": "packages/core/src/runtime/resolved-url.ts > ResolvedUrls > forget",
 			"reason": "a test seam: forgets every parse, constant work (a bench's setup calls it, outside the window)"
 		},
