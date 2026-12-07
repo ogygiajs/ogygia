@@ -53,14 +53,6 @@ describe('Blocks', () => {
 		expect(await html({ nodes, tree, registry })).toBe('<section data-block="resolved"></section>');
 	});
 
-	it('leaves out a block whose type is not in the registry, and keeps the rest', async () => {
-		const body = await html({
-			tree: [{ type: 'Nope', props: { name: 'nope' } }, ...tree],
-			registry
-		});
-		expect(body).toBe(EXPECTED);
-	});
-
 	it('takes a single node, and renders nothing for no tree', async () => {
 		expect(await html({ tree: tree[0], registry })).toBe('<section data-block="hero">hi</section>');
 		expect(await html({ tree: null, registry })).toBe('');

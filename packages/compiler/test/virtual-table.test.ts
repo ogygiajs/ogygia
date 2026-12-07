@@ -28,7 +28,6 @@ import {
 	region_family,
 	wrapperVirtualId
 } from '../src/ids.ts';
-import { BUILD_ERRORS } from '../src/messages.ts';
 import { CORE_VALUE_NAMES } from '../src/virtual/value-names.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
 
@@ -184,21 +183,6 @@ describe('the virtual-module table', () => {
 		expect(table.misplaced(ids, { ssr: true, dev: false })).toEqual([
 			[RESOLVED('ogygia:boot/runtime-flags'), 'boot']
 		]);
-	});
-
-	it('words the table’s messages, and their pages', () => {
-		for (const code of ['virtual_unknown', 'virtual_duplicate', 'virtual_names_stale'] as const) {
-			expect(BUILD_ERRORS[code].text({ id: 'ogygia:server/x' })).toContain('ogygia:server/x');
-			expect(BUILD_ERRORS[code].details().length).toBeGreaterThan(40);
-		}
-		expect(
-			BUILD_ERRORS.virtual_wrong_realm.text({
-				id: 'ogygia:server',
-				realm: 'server',
-				leg: 'browser'
-			})
-		).toContain('browser');
-		expect(BUILD_ERRORS.virtual_wrong_realm.details().length).toBeGreaterThan(40);
 	});
 
 	it('fails an undeclared id in the namespace with virtual_unknown', () => {

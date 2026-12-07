@@ -524,7 +524,7 @@ export const BUILD_ERRORS = {
 
 			Features beyond regions are Vite plugins listed beside \`ogygia()\` in vite.config:
 			\`content()\` from \`@ogygia/content/vite\`, \`devtools()\` from \`@ogygia/devtools/vite\`,
-			\`postrender()\` from \`@ogygia/postrender/vite\`, \`barrels()\` from \`@ogygia/barrels\`
+			\`postrender()\` from \`@ogygia/postrender/vite\`, \`barrels()\` from \`@ogygia/barrels/vite\`
 			(once the \`barrels\` option). Form continuity is
 			\`router: { forms: false }\`. Check the key against the options the message lists.
 		`

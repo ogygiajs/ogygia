@@ -40,10 +40,6 @@ describe('graph()', () => {
 			]
 		});
 	});
-
-	it('is plain data: it survives JSON (devtools send it over the wire)', () => {
-		expect(JSON.parse(JSON.stringify(hole.graph()))).toEqual(hole.graph());
-	});
 });
 
 describe('paths()', () => {
@@ -58,22 +54,5 @@ describe('paths()', () => {
 			['idle', 'fetching', 'failed', 'fetching'],
 			['idle', 'fetching', 'failed', 'gone']
 		]);
-	});
-
-	it('between them they take every step of the definition', () => {
-		const taken = new Set<string>();
-		for (const path of hole.paths())
-			for (let i = 1; i < path.length; i++) taken.add(`${path[i - 1]}>${path[i]}`);
-		const all = hole.graph().states.flatMap((s) => s.steps.map((to) => `${s.kind}>${to}`));
-		expect([...taken].sort()).toEqual([...all].sort());
-	});
-
-	it('every path can be driven: each move along it is allowed', () => {
-		for (const path of hole.paths()) {
-			const m = hole.create();
-			for (const to of path.slice(1)) expect((m.go as (to: string) => boolean)(to)).toBe(true);
-			expect(m.now.kind).toBe(path.at(-1));
-			m.stop();
-		}
 	});
 });

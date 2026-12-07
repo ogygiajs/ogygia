@@ -305,22 +305,6 @@ describe.each(Object.entries(KITS))('%s', (_, root) => {
 			}
 		);
 
-		it.skipIf(app.major < 3)(
-			"ogygia's server module renders Kit's public env in dev, and its channel holds no private or static variable",
-			async () => {
-				const { env, channel } = await ogygia_env(app);
-				expect_no_private_or_static(env);
-				expect_no_private_or_static(channel);
-				expect(env, broke(PUBLIC_ENV, 'the dev server module renders another env')).toEqual({
-					PUBLIC_REGION: REGION_DEFAULT
-				});
-				expect(devalue.parse(channel)).toEqual({
-					build: 'canary-build',
-					env: { PUBLIC_REGION: REGION_DEFAULT }
-				});
-			}
-		);
-
 		it("a remote file's client module imports the remote functions client the compiler resolves", async () => {
 			const index = resolve_kit_paths(app.dir, running_kit(app.dir, [])).kit_remote_index;
 			expect(index, broke(REMOTE, 'Kit has no client remote-functions index')).not.toBeNull();

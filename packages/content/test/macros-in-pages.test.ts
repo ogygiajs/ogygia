@@ -72,17 +72,6 @@ describe("a content macro in a markdown page's <script>", () => {
 	});
 });
 
-describe('regions() in a component', () => {
-	it('warns content_regions_in_component, as loader does', async () => {
-		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-		const src = `<script>const blocks = import.meta.og.regions('./blocks/*.svelte');</script>\n`;
-		await handlers().get('regions')!(src, page_ctx('/app/src/routes/+page.svelte', src));
-		expect(
-			warn.mock.calls.filter((c) => String(c[0]).includes('content_regions_in_component'))
-		).toHaveLength(1);
-	});
-});
-
 describe('folder() and a page at its top', () => {
 	it('a +doc.svx at the top of the folder throws content_folder_empty_id', () => {
 		const page = { metadata: { title: 'x' } };

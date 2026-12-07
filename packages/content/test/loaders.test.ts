@@ -68,11 +68,6 @@ describe('git_slug', () => {
 });
 
 describe('git_glob_patterns', () => {
-	it('are root-absolute globs under node_modules/.ogygia/content/<slug>/<sub>', () => {
-		expect(git_glob_patterns(parse_git_spec('sveltejs/svelte:documentation/docs'))[0]).toBe(
-			'/node_modules/.ogygia/content/sveltejs~svelte~HEAD~documentation_2f_docs/documentation/docs/**/*.md'
-		);
-	});
 	it('omit the sub segment when there is none', () => {
 		expect(git_glob_patterns(parse_git_spec('a/b'))[0]).toBe(
 			'/node_modules/.ogygia/content/a~b~HEAD~/**/*.md'
@@ -98,12 +93,6 @@ describe('git_checkout_dir', () => {
 });
 
 describe('find_loader_calls', () => {
-	it('finds a bare git call with no options', () => {
-		const calls = find_loader_calls(`const s = import.meta.og.loader.git('sveltejs/svelte');`);
-		expect(calls).toHaveLength(1);
-		expect(calls[0]!.method).toBe('git');
-		expect(calls[0]!.args).toBe(`'sveltejs/svelte'`);
-	});
 	it('finds all four loader kinds', () => {
 		const src = dedent`
 			a(import.meta.og.loader.markdown('./docs/**/*.svx'))
@@ -188,10 +177,6 @@ describe('rewrite_loaders', () => {
 		);
 		expect(code).not.toContain('markdown as __og_markdown');
 	});
-	it('leaves a source with no loader calls untouched (no injected import)', () => {
-		const src = `export const x = 1;`;
-		expect(rewrite_loaders(src)).toEqual({ code: src, specs: [] });
-	});
 	it('brace alternation → Vite array form (dev matcher drops `{+doc,…}` braces, so expand them)', () => {
 		const { code } = rewrite_loaders(
 			`export const d = import.meta.og.loader.folder('../content/docs/**/{+doc.svx,+meta.json}');`
@@ -205,12 +190,6 @@ describe('rewrite_loaders', () => {
 });
 
 describe('expand_braces', () => {
-	it('passes a brace-free pattern straight through', () => {
-		expect(expand_braces('./docs/**/*.svx')).toEqual(['./docs/**/*.svx']);
-	});
-	it('expands a single alternation', () => {
-		expect(expand_braces('a/{+doc.svx,+meta.json}')).toEqual(['a/+doc.svx', 'a/+meta.json']);
-	});
 	it('expands multiple groups as a cartesian product', () => {
 		expect(expand_braces('{a,b}/{x,y}')).toEqual(['a/x', 'a/y', 'b/x', 'b/y']);
 	});

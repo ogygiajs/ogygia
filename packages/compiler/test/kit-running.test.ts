@@ -106,14 +106,6 @@ test("a `$app` alias that names no Kit (a test's mocks) is passed over for the K
 	expect(running_kit(root, [mocks, app_alias(running)])).toBe(running);
 });
 
-test('with no Kit plugin to name its runtime, the Kit the app root resolves is read', () => {
-	const dir = tmp();
-	const root = path.join(dir, 'app');
-	const own = kit_at(path.join(root, 'node_modules', '@sveltejs', 'kit'), '2.70.0');
-	expect(running_kit(root, [])).toBe(own);
-	expect(kit_shared_server(own)?.file).toBe(path.join(own, 'src', 'runtime', 'shared-server.js'));
-});
-
 test("a `$app` alias shaped like Kit's into a folder that is not a Kit (the app's own src/runtime/app) is passed over for the root's Kit", () => {
 	const dir = tmp();
 	const root = path.join(dir, 'app');

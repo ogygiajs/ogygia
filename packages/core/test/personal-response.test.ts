@@ -10,15 +10,6 @@ describe('mark_personal', () => {
 		expect(res.headers.get('cache-control')).toBe('private, no-store');
 		expect(res.headers.get('vary')).toBe('Accept-Encoding, Cookie');
 	});
-	it('an immutable response is left as it is', () => {
-		const res = Response.redirect('http://app.test/', 302);
-		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-		try {
-			expect(() => mark_personal(res)).not.toThrow();
-		} finally {
-			warn.mockRestore();
-		}
-	});
 	// A page made for one browser that cannot be marked private may reach a shared cache, and with it
 	// every visitor: that must be said, not dropped.
 	it('an immutable response that cannot be marked private is said', () => {

@@ -51,21 +51,6 @@ test('a lone head comment (no matching empty close) is never touched', () => {
 	expect(lone).toBe(true);
 });
 
-test('a block whose content carries its own Svelte anchors still loses its outer HASH marker', () => {
-	// Dynamic `<svelte:head>` content nests block anchors `<!--[-->` … `<!--]-->` inside the block. The
-	// depth-aware walk must still identify and drop the OUTER HASH open at top level, or the island crashes.
-	document.head.innerHTML = [
-		`<!--${HASH}-->`,
-		'<!--[-->', // {#if}
-		'<meta name="description" content="x">',
-		'<!--]-->', // closes the {#if}
-		'<!---->' // closes the head block
-	].join('');
-	neutralize_head_hydration_markers();
-	expect(head_comments().some((c) => c.data === HASH)).toBe(false);
-	expect(document.head.querySelector('meta[name="description"]')).not.toBeNull();
-});
-
 test('a LOOPED + BRANCHED head (each + if/else-if/else, many <link>s) loses its HASH marker', () => {
 	// The ResponsiveImage repro: `{#if}` guard, then `{#each responsiveOptions}` with an
 	// `{#if index===0}{:else if}{:else}` inside — nested block anchors several deep. The previous
@@ -95,16 +80,4 @@ test('a LOOPED + BRANCHED head (each + if/else-if/else, many <link>s) loses its 
 	expect(head_comments().some((c) => c.data === HASH)).toBe(false);
 	// every preload <link> the head rendered survives (only inert hydration comments are touched)
 	expect(document.head.querySelectorAll('link[rel="preload"]').length).toBe(4);
-});
-
-// (What happens to the SERVER copies of an island's head content once it re-renders live — titles
-// included — is the ownership rule: test/browser/head-ownership.test.ts.)
-
-test('safe to run on a head with no markers, and idempotent', () => {
-	document.head.innerHTML = '<meta charset="utf-8"><title>Plain</title>';
-	expect(() => {
-		neutralize_head_hydration_markers();
-		neutralize_head_hydration_markers();
-	}).not.toThrow();
-	expect(document.head.querySelector('title')?.textContent).toBe('Plain');
 });

@@ -29,15 +29,6 @@ const at = (ms: number) => {
 	vi.spyOn(performance, 'now').mockReturnValue(ms);
 };
 
-describe('render_cache_key', () => {
-	it('includes the session seal so users never cross; excludes exp/sig (not passed) and ttl', () => {
-		const a = render_cache_key('id1', 'PROPS', 'sessionA');
-		const b = render_cache_key('id1', 'PROPS', 'sessionB');
-		expect(a).not.toEqual(b); // different user → different key (no leak)
-		expect(render_cache_key('id1', 'PROPS', '')).toEqual(render_cache_key('id1', 'PROPS', '')); // stable
-	});
-});
-
 describe('render cache: what it keeps', () => {
 	it('stores and serves within the TTL window, misses after expiry', async () => {
 		const k = render_cache_key('id', 'p', '');

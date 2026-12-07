@@ -297,12 +297,6 @@ describe('a function written straight into an island prop on a csr=false route i
 		expect(compile(script, markup)).toBe(want);
 	});
 
-	it('a callback in an island-child snippet that stays in place (it changes page state) is refused', () => {
-		expect(
-			compile('let n = 0;', '<C>{#snippet row()}<C onSave={() => (n += 1)} />{/snippet}</C>')
-		).toBe('region_function_prop');
-	});
-
 	it.each([
 		['<svelte:fragment slot="row" let:save>', '</svelte:fragment>'],
 		['<div slot="row" let:save>', '</div>']

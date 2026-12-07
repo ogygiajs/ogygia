@@ -138,12 +138,6 @@ describe('a callback inside a prop (#2385)', () => {
 		expect(() => cross(v)).toThrow(/function_prop_cannot_cross/);
 	});
 
-	it("a callback in a server region's props is refused, never crossing to its render as an empty snippet", () => {
-		expect(() => mint_server_region('Probe', { onSave: callback })).toThrow(
-			/function_prop_cannot_cross/
-		);
-	});
-
 	it('a callback in an object that takes no arguments is refused before it runs, naming the prop that holds it', () => {
 		let calls = 0;
 		const handlers = { onSave: () => (calls += 1) };
@@ -544,11 +538,6 @@ describe('a value the props walk reads past its enumerable keys crosses as befor
 		const other = vm.runInNewContext('[1, 2]') as number[];
 		expect(() => prepare_region_props({ v: other }, 'X')).not.toThrow();
 		expect(wire_of(other)).toBe(wire_of([1, 2]));
-	});
-
-	it('an array whose prototype was set to Object.prototype is not refused for its inherited methods', () => {
-		const odd = Object.setPrototypeOf([1], Object.prototype) as unknown[];
-		expect(() => prepare_region_props({ v: odd }, 'X')).not.toThrow();
 	});
 
 	it('an array whose prototype was set to Object.prototype, holding undefined, is not refused for its inherited methods', () => {

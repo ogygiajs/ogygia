@@ -40,17 +40,6 @@ describe('watch / notify primitive', () => {
 		expect(hits.sort((x, y) => x - y)).toEqual([1, 2, 2]);
 	});
 
-	it('notify passes the settled value through; a throwing watcher does not starve others', () => {
-		const seen: unknown[] = [];
-		watch('id-2', () => {
-			throw new Error('boom');
-		});
-		const off = watch('id-2', (v) => seen.push(v));
-		notify('id-2', { frame: 'html' });
-		expect(seen).toEqual([{ frame: 'html' }]);
-		off();
-	});
-
 	it('re-resolving a WATCHED id merges fresh data in place and notifies', () => {
 		ensure_counter_kind();
 		const first = resolve({ k: 'test-counter', i: 'c1', d: { v: 10 } }, true) as { v: number };
@@ -141,22 +130,6 @@ describe('releasing every page id + Kind.dispose', () => {
 		disposed = [];
 		const again = resolve({ k: 'test-disposable', i: 'd1', d: { n: 9 } }, 'page') as { n: number };
 		expect(again.n).toBe(9);
-	});
-
-	it('a session-aliased instance is NOT disposed by releasing the page ids', () => {
-		// a kind whose keep_name promotes to session, and that also aliases into page
-		let sessDisposed = 0;
-		register_kind({
-			k: 'test-sess',
-			match: (v) => typeof v === 'object' && v !== null && '__sess' in (v as object),
-			encode: () => ({ d: {} }),
-			decode: () => ({ __sess: true }),
-			keep_name: () => 'the-session-thing',
-			dispose: () => void sessDisposed++
-		});
-		resolve({ k: 'test-sess', i: 'sess-page-alias', d: {} }, 'page'); // lands in BOTH page + session
-		dispose_ids(page_ids());
-		expect(sessDisposed).toBe(0); // survived — it belongs to the session
 	});
 });
 

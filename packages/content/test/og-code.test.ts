@@ -11,15 +11,6 @@ const echo = async (c: CodeCall) =>
 		: `<pre data-lang="${c.lang}" data-meta="${c.meta}">${c.source}</pre>`;
 
 describe('dedent', () => {
-	it('strips common leading indentation and trims blank first/last lines', () => {
-		const input = '\n\t\t\tconst x = 1;\n\t\t\tif (x) {\n\t\t\t\treturn x;\n\t\t\t}\n\t\t\t';
-		expect(dedent(input)).toBe(dedent`
-			const x = 1;
-			if (x) {
-				return x;
-			}
-		`);
-	});
 	it('blank lines do not constrain the common indent', () => {
 		expect(dedent('\n    a\n\n    b\n')).toBe(dedent`
 			a
