@@ -168,6 +168,34 @@ describe("render: 'live' carries only what the revalidate endpoint can serialize
 	});
 });
 
+describe('region_dotted_tag: the hint names the import keys the compiler accepts', () => {
+	const hint = (keys: Record<string, string> | undefined, wake: string) => {
+		const src = dedent`
+			<script>
+			import C from './C.svelte' with { ${wake}: 'load' };
+			</script>
+			<C.Item />
+		`;
+		try {
+			transformHost(src, '/app/src/routes/+page.svelte', ctx(keys));
+			return 'ok';
+		} catch (e) {
+			return (e as Error).message;
+		}
+	};
+
+	it.each([
+		[undefined, 'wake', 'render'],
+		[{ wake: 'when', render: 'how' }, 'when', 'how']
+	])('importKeys %j → the hint names %s and %s', (keys, wake, render) => {
+		const message = hint(keys, wake);
+		expect(message).toContain('region_dotted_tag');
+		expect(message).toContain(`with { ${wake}: '…' }`);
+		expect(message).toContain(`with { ${render}: '…' }`);
+		expect(message).not.toMatch(/hydrate|defer/);
+	});
+});
+
 describe('call-site shapes: dotted tags and a hole’s children', () => {
 	const compile = (imports: string, markup: string) => {
 		const src = dedent`
