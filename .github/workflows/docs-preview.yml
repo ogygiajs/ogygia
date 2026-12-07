@@ -1,0 +1,150 @@
+name: docs preview
+
+# A docs preview costs Cloudflare Workers Builds minutes, so only a PR that carries the
+# `docs-preview` label gets one. Cloudflare's "docs previews" trigger (Workers Builds, script
+# ogygia-docs) builds a branch only when a push changes `.cf-preview`. For each new head of a
+# labelled PR, this workflow commits `.cf-preview` (the PR number and head commit) on top of that
+# head and pushes it to a new branch `docs-preview/<pr>-<sha7>`. A new branch per head means nothing
+# is ever force-pushed. The PR's older preview branches are then deleted, and one PR comment (kept up
+# to date) names the branch. Taking the label off, or closing the PR, deletes its preview branches.
+#
+# Forks never get a preview: the job needs a token that can push. A push made with GITHUB_TOKEN
+# starts no workflow, and no workflow's `push` or `create` trigger matches a `docs-preview/` branch
+# (internal/checks/workflow-branches.test.ts), so CI never runs on a preview branch. The docs'
+# Vercel project builds main and latest only (apps/docs/vercel.json). `.cf-preview` is tracked on no
+# other branch (the same test). A run pushes nothing unless the PR is still open, still labelled and
+# still at the run's commit (.github/scripts/docs-preview-current.ts): a re-run after a newer push,
+# after the label came off or after the PR closed leaves no branch behind.
+
+on:
+  pull_request:
+    types: [labeled, unlabeled, synchronize, reopened, closed]
+
+permissions: {}
+
+env:
+  LABEL: docs-preview
+  MARK: '<!-- docs-preview -->'
+
+jobs:
+  preview:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(github.event.pull_request.labels.*.name, 'docs-preview') &&
+      (github.event.action == 'synchronize' || github.event.action == 'reopened' ||
+      (github.event.action == 'labeled' && github.event.label.name == 'docs-preview'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # on the jobs, not the workflow: a run whose jobs all skip (another label, a push to an unlabelled
+    # PR) must not join the group, where it would cancel a pending preview or removal
+    concurrency:
+      group: docs-preview-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          # the push below needs the job's token
+          persist-credentials: true
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Push the preview branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          answer="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" | node .github/scripts/docs-preview-current.ts)"
+          if [ "$answer" != current ]; then
+            echo "::notice::no preview for #$PR at ${HEAD_SHA:0:7}: ${answer#stale: }"
+            echo "STALE=1" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          branch="docs-preview/$PR-${HEAD_SHA:0:7}"
+          printf 'pr=%s\nsha=%s\n' "$PR" "$HEAD_SHA" > .cf-preview
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add .cf-preview
+          git commit --quiet -m "docs preview for #$PR at ${HEAD_SHA:0:7}"
+          if git ls-remote --exit-code origin "refs/heads/$branch" > /dev/null; then
+            echo "::notice::$branch already exists: this head has a preview"
+          else
+            git push --quiet origin "HEAD:refs/heads/$branch"
+          fi
+          sha="$(git ls-remote origin "refs/heads/$branch" | cut -f1)"
+          echo "BRANCH=$branch" >> "$GITHUB_ENV"
+          echo "PREVIEW_SHA=$sha" >> "$GITHUB_ENV"
+
+      - name: Delete the PR's older preview branches
+        if: env.STALE != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/heads/docs-preview/$PR-" --jq '.[].ref' |
+            while read -r ref; do
+              [ "$ref" = "refs/heads/$BRANCH" ] && continue
+              gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/$ref"
+            done
+
+      - name: Comment on the PR
+        if: env.STALE != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          body="$MARK
+          **Docs preview** for ${HEAD_SHA:0:7}: branch \`$BRANCH\`.
+
+          The preview is built by Cloudflare Workers Builds. Its URL is in the Workers Builds check on [the branch's commit](https://github.com/$GITHUB_REPOSITORY/commit/$PREVIEW_SHA). Each new push to this PR gets a new branch while the \`$LABEL\` label stays on. Take the label off to stop (each build costs Cloudflare build minutes)."
+          id="$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq ".[] | select(.body | startswith(\"$MARK\")) | .id" | head -1)"
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" > /dev/null
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body="$body" > /dev/null
+          fi
+
+  remove:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      ((github.event.action == 'unlabeled' && github.event.label.name == 'docs-preview') ||
+      (github.event.action == 'closed' &&
+      contains(github.event.pull_request.labels.*.name, 'docs-preview')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # on the jobs, not the workflow: a run whose jobs all skip (another label, a push to an unlabelled
+    # PR) must not join the group, where it would cancel a pending preview or removal
+    concurrency:
+      group: docs-preview-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Delete the PR's preview branches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/heads/docs-preview/$PR-" --jq '.[].ref' |
+            while read -r ref; do gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/$ref"; done
+
+      - name: Say so on the PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          id="$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq ".[] | select(.body | startswith(\"$MARK\")) | .id" | head -1)"
+          [ -z "$id" ] && exit 0
+          body="$MARK
+          **Docs preview** removed: its branches are deleted. Add the \`$LABEL\` label again for a new one."
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" > /dev/null
