@@ -813,6 +813,15 @@ describe('prose as mdsvex 0.x wrote it', () => {
 		expect(body(c)).toContain('<p>A pause -- and --- another.</p>');
 	});
 
+	it.fails('mdsvex (https://github.com/pngwn/MDsveX/issues/1345): a Svelte block opened and closed on one line closes once, so Svelte compiles the page, as on main', async () => {
+		const c = await compiled(ogygiaPreprocess(), {
+			content: '{#each [1, 2] as i}<b>{i}</b>{/each}\n',
+			filename: '/x/page.svx'
+		});
+		expect(body(c).match(/\{\/each\}/g)).toHaveLength(1);
+		expect(() => compile(c, { generate: 'server', filename: 'page.svelte' })).not.toThrow();
+	});
+
 	it('a bare URL stays text, as the markdown docs say', async () => {
 		const c = await render('See https://example.com here.\n');
 		expect(body(c)).toContain('<p>See https://example.com here.</p>');
