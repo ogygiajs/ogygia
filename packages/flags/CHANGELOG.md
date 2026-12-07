@@ -1,14 +1,5 @@
 # @ogygia/flags
 
-## 0.19.0
-
-### Patch Changes
-
-- Updated dependencies [[`9aa03e8`](https://github.com/ogygiajs/ogygia/commit/9aa03e8b07b8d5df36ab2d1ca7f96095fd34753a), [`a330ba4`](https://github.com/ogygiajs/ogygia/commit/a330ba419ae42868e0304a36c06cdc9aa5076f4b)]:
-  - @ogygia/compiler@0.19.0
-  - @ogygia/core@0.19.0
-  - @ogygia/machine@0.19.0
-
 ## 0.18.1
 
 ### Patch Changes
