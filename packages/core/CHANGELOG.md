@@ -1,5 +1,12 @@
 # @ogygia/core
 
+## 0.18.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @ogygia/machine@0.18.1
+
 ## 0.18.0
 
 ### Minor Changes

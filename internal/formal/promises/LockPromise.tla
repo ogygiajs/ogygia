@@ -1,9 +1,9 @@
 ---- MODULE LockPromise ----
-\* What a lock owes its owners, from packages/machine/README.md, its JSDoc and AGENTS.md, with no
+\* What a lock owes its owners, from packages/machine/README.md and its JSDoc, with no
 \* mechanism.
 EXTENDS Prelude
 
-\* AGENTS.md: "Exclusive access ... rules out two owners writing at once": one token works at a time.
+\* README: "Exclusive access" rules out "two owners writing at once": one token works at a time.
 Exclusive(holders) == Cardinality(holders) <= 1
 
 \* "A late free from an owner that already lost the lock ... is refused, so it can never free the

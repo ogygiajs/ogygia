@@ -1,5 +1,13 @@
 # @ogygia/insights
 
+## 0.18.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @ogygia/core@0.18.1
+  - @ogygia/machine@0.18.1
+
 ## 0.18.0
 
 ### Patch Changes

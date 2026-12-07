@@ -19,60 +19,15 @@ import { appendFileSync } from 'node:fs';
 import {
 	browser_packages,
 	cheap_plan,
+	E2E_SLICES,
 	format_lint_inputs,
 	to_run,
 	turbo_scope,
+	type Slice,
 	type PlanScope
 } from './ci-plan-inputs.ts';
 import { is_batched, is_stacked } from './ci-stack.ts';
 
-type Slice = {
-	name: string;
-	id: string;
-	filter: string;
-	shard: string;
-	adapters: boolean;
-};
-
-/** Region's full grid (packages/core `e2e`, scripts/region-grid.ts) in this many parts. */
-const REGION_GRID_PARTS = ['1/4', '2/4', '3/4', '4/4'];
-
-/** The e2e slices (one runner each): core's suite in three Playwright shards (it holds the
- *  adapter suite, so bun and wrangler are its alone), devtools' in two, Region's grid in its parts,
- *  every other suite in one. */
-const SLICES: Slice[] = [
-	{ name: 'core 1/3', id: 'core-1', filter: '--filter=palaestra', shard: '1/3', adapters: true },
-	{ name: 'core 2/3', id: 'core-2', filter: '--filter=palaestra', shard: '2/3', adapters: true },
-	{ name: 'core 3/3', id: 'core-3', filter: '--filter=palaestra', shard: '3/3', adapters: true },
-	{
-		name: 'devtools 1/2',
-		id: 'devtools-1',
-		filter: '--filter=@ogygia/devtools',
-		shard: '1/2',
-		adapters: false
-	},
-	{
-		name: 'devtools 2/2',
-		id: 'devtools-2',
-		filter: '--filter=@ogygia/devtools',
-		shard: '2/2',
-		adapters: false
-	},
-	...REGION_GRID_PARTS.map((shard, i) => ({
-		name: `region grid ${shard}`,
-		id: `region-grid-${i + 1}`,
-		filter: '--filter=@ogygia/core',
-		shard,
-		adapters: false
-	})),
-	{
-		name: 'the rest',
-		id: 'rest',
-		filter: '--filter=!palaestra --filter=!@ogygia/devtools --filter=!@ogygia/core',
-		shard: '',
-		adapters: false
-	}
-];
 const ENGINES = ['chromium', 'firefox', 'webkit'] as const;
 /** The browser jobs beside `check` (which runs the browser projects in Chromium). */
 const BROWSER_JOBS = ['firefox', 'webkit', 'firefox-stable'] as const;
@@ -257,7 +212,7 @@ summary.push(`browsers: ${browsers.join(', ') || 'none'} (inputs ${browsers_hash
 const chromium: (Slice & { browser: string })[] = [];
 const engines: (Slice & { browser: string })[] = [];
 for (const browser of ENGINES)
-	for (const slice of SLICES) {
+	for (const slice of E2E_SLICES) {
 		const e2e = dry(['run', 'e2e', '--concurrency=1', ...slice.filter.split(' ')], {
 			E2E_SHARD: slice.shard,
 			OGYGIA_BROWSERS: browser

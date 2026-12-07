@@ -1,4 +1,4 @@
-// DEVTOOLS EVENT LAYER — the proof-of-value (internal/notes/devtools.md, Rung 0): the same
+// DEVTOOLS EVENT LAYER — the proof-of-value (internal/notes/devtools.md): the same
 // interaction-island lifecycle that the palaestra's interaction spec asserts by POLLING the DOM
 // behind fixed `waitForTimeout`s, re-asserted by AWAITING typed events off the bus. No sleeps, no
 // races — we wait for `wake.fired` / `interaction.replay` / `region.hydrate.done` to actually arrive.

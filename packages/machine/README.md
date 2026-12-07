@@ -8,6 +8,32 @@ A machine is in one state at a time, and each state lists where it can go next. 
 - **Cleanups that run exactly once.** A listener, a timer, an observer or a cleanup given to `m.scope` belongs to the visit. Leaving lets go of it.
 - **Waits that never hang.** `wait()` settles with `STALE` as soon as the state it waits for can no longer be reached.
 
+## Which one, and what it rules out
+
+Each primitive exists so that a family of bugs cannot be written. Pick by the need:
+
+| Need                                                           | Use                                  | What it rules out                                                                                                                                  |
+| -------------------------------------------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A thing that moves between named states                        | `machine()`                          | illegal moves (a type error, and a coded refusal at runtime)                                                                                       |
+| Async work that must not land late                             | `m.scope.task()` / `scope().task()`  | a stale answer applied after the state moved on: it returns `STALE`                                                                                |
+| Cleanups, listeners, timers, observers                         | `scope()` (or the visit's `m.scope`) | leaks and double cleanups: each runs exactly once, when the owner ends                                                                             |
+| One in-flight job per key, shared by every caller              | `flights()`                          | duplicate fetches, failed results cached forever (a failure is never kept)                                                                         |
+| Retries and backoff                                            | `policy()`                           | ad hoc retry loops with different rules in different places                                                                                        |
+| Work that must be sent, in order, and survive failures         | `outbox()`                           | silently dropped or reordered sends                                                                                                                |
+| Several changes that land together or not at all               | `stage()`                            | half-applied updates                                                                                                                               |
+| Freshness ("is this answer still about the current thing?")    | `world()` stamps                     | comparing stale ids by hand. A `world` is about freshness; a `scope` is about lifetime                                                             |
+| Events on one owner handled one at a time                      | `mailbox()`                          | two handlers seeing each other's half-done work                                                                                                    |
+| Exclusive access                                               | `lock()`                             | two owners writing at once                                                                                                                         |
+| A cap on work in flight, first come first served               | `queue()`                            | hand-written semaphores; a freed place taken out of turn; a waiter that waits forever                                                              |
+| A choice made from several finite inputs (flags, small unions) | `decisions()`                        | unhandled or contradictory combinations, dead flags, and choices scattered over nested ternaries: every row can be listed, snapshotted and checked |
+
+- A wait never hangs. If what it waits for can no longer happen, it settles with `STALE`.
+- Machines are functions and plain data, never classes to extend. The definition is data, so
+  `graph()` and `paths()` can read it.
+
+The model-checked promises in `internal/formal/promises/` quote this page; `internal/checks/doc-refs.ts`
+fails when a quoted line is no longer here.
+
 ## Install
 
 ```bash
