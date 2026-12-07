@@ -397,14 +397,14 @@ export function stamp_folder_roots(src: string, id: string): string | null {
 		if (!glob || !is_import_meta_glob(glob)) return;
 		const root = shared_root(glob_literals(glob));
 		if (root === null) return;
-		const mark = `{ [Symbol.for(${JSON.stringify(FOLDER_GLOB_KEY)})]: ${JSON.stringify({ root })} }`;
+		const mark = `{ [globalThis.Symbol.for(${JSON.stringify(FOLDER_GLOB_KEY)})]: ${JSON.stringify({ root })} }`;
 		if (!opts) {
-			edits.push({ at: glob.end, end: glob.end, text: `, Object.assign(${mark})` });
+			edits.push({ at: glob.end, end: glob.end, text: `, globalThis.Object.assign(${mark})` });
 			return;
 		}
 		const text = src.slice(opts.start, opts.end);
 		if (text.includes(FOLDER_GLOB_KEY)) return;
-		edits.push({ at: opts.start, end: opts.end, text: `Object.assign(${mark}, ${text})` });
+		edits.push({ at: opts.start, end: opts.end, text: `globalThis.Object.assign(${mark}, ${text})` });
 	});
 	if (!edits.length) return null;
 	let out = src;
@@ -443,6 +443,6 @@ function shared_root(patterns: string[] | null): string | null {
 }
 
 function folder_opts(glob: FolderGlob, clean: string | null | undefined): string {
-	const mark = `{ [Symbol.for(${JSON.stringify(FOLDER_GLOB_KEY)})]: ${JSON.stringify(glob)} }`;
-	return `, Object.assign(${mark}${clean ? `, ${clean}` : ''})`;
+	const mark = `{ [globalThis.Symbol.for(${JSON.stringify(FOLDER_GLOB_KEY)})]: ${JSON.stringify(glob)} }`;
+	return `, globalThis.Object.assign(${mark}${clean ? `, ${clean}` : ''})`;
 }

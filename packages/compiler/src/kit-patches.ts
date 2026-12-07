@@ -32,7 +32,7 @@ export interface KitPatch {
 const KIT_PAGE_THREAD = `\n${dedent`
 	import { page as __og_kit_page, navigating as __og_kit_nav } from '$app/state';
 	import * as __og_kit_navigation from '$app/navigation';
-	globalThis[Symbol.for('ogygia.kit-page')] = { page: __og_kit_page, navigating: __og_kit_nav, navigation: __og_kit_navigation };
+	globalThis[globalThis.Symbol.for('ogygia.kit-page')] = { page: __og_kit_page, navigating: __og_kit_nav, navigation: __og_kit_navigation };
 `}\n`;
 const KIT_DISCLOSE_VERSION = `(({}.hasOwnProperty.call(globalThis, '__ogygia') && globalThis.__ogygia?.v instanceof Set) ? globalThis.__ogygia : (globalThis.__ogygia = { v: new Set() })).v.add(${JSON.stringify(OGYGIA_VERSION)});\n`;
 

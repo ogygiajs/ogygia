@@ -155,7 +155,7 @@ describe('rewrite_loaders', () => {
 		const at =
 			'/node_modules/.ogygia/content/sveltejs~svelte~HEAD~documentation_2f_docs/documentation/docs';
 		expect(code).toContain(
-			`__og_folder(import.meta.glob(["${at}/**/*.md","${at}/**/*.svx","${at}/**/+meta.json"], { eager: false }), Object.assign({ [Symbol.for("ogygia.content.folder-glob")]: {"own":true,"root":"${at}/"} }, { page: /\\.md$/ }))`
+			`__og_folder(import.meta.glob(["${at}/**/*.md","${at}/**/*.svx","${at}/**/+meta.json"], { eager: false }), globalThis.Object.assign({ [globalThis.Symbol.for("ogygia.content.folder-glob")]: {"own":true,"root":"${at}/"} }, { page: /\\.md$/ }))`
 		);
 		expect(specs).toHaveLength(1);
 		expect(specs[0]!.owner).toBe('sveltejs');
@@ -183,7 +183,7 @@ describe('rewrite_loaders', () => {
 		);
 		// Not the single brace string — the expanded array both dev and build agree on.
 		expect(code).toContain(
-			`__og_folder(import.meta.glob(["../content/docs/**/+doc.svx","../content/docs/**/+meta.json"], { eager: false }), Object.assign({ [Symbol.for("ogygia.content.folder-glob")]: {"root":"../content/docs/"} }))`
+			`__og_folder(import.meta.glob(["../content/docs/**/+doc.svx","../content/docs/**/+meta.json"], { eager: false }), globalThis.Object.assign({ [globalThis.Symbol.for("ogygia.content.folder-glob")]: {"root":"../content/docs/"} }))`
 		);
 		expect(code).not.toContain('{+doc.svx,+meta.json}');
 	});

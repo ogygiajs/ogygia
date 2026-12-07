@@ -30,7 +30,7 @@ export interface DevServed {
 /** A generated server module's call of the bridge's `reader` under `key`: `undefined` once that dev
  *  server closed, or with no dev server serving the module (`key` null). */
 export const dev_bridge_call = (key: string | null, reader: keyof DevBridge): string =>
-	key === null ? 'undefined' : `globalThis[Symbol.for(${JSON.stringify(key)})]?.${reader}()`;
+	key === null ? 'undefined' : `globalThis[globalThis.Symbol.for(${JSON.stringify(key)})]?.${reader}()`;
 
 /** Opens `bridge` for one dev server of the app at `root` under a key of its own, held while `scope`
  *  is open; returns the key. */

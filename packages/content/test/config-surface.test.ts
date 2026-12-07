@@ -55,7 +55,7 @@ describe('loader macro preset door', () => {
 		expect(code).not.toContain(`preset: 'playground'`); // consumed at compile — never reaches the builder
 		// the app's options object is dropped once empty: only the loader's folder-glob mark is left
 		expect(code).toMatch(
-			/\{ eager: false, query: \{ og_preset: "playground" \} \}\), Object\.assign\(\{ \[Symbol\.for\("ogygia\.content\.folder-glob"\)\]: \{"root":"\.\.\/content\/guides\/"\} \}\)\)/
+			/\{ eager: false, query: \{ og_preset: "playground" \} \}\), globalThis\.Object\.assign\(\{ \[globalThis\.Symbol\.for\("ogygia\.content\.folder-glob"\)\]: \{"root":"\.\.\/content\/guides\/"\} \}\)\)/
 		);
 	});
 

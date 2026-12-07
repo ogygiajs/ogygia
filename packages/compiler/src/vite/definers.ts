@@ -67,7 +67,7 @@ export function mark_definer_calls(
 	}
 	if (!marked) return null;
 	s.prepend(
-		`const ${WRAP} = globalThis[Symbol.for('ogygia.define')]?.run?.(${JSON.stringify(id)}) ?? ((fn) => fn);\n`
+		`const ${WRAP} = globalThis[globalThis.Symbol.for('ogygia.define')]?.run?.(${JSON.stringify(id)}) ?? ((fn) => fn);\n`
 	);
 	return { code: s.toString(), map: s.generateMap({ hires: 'boundary', source: id }) };
 }
