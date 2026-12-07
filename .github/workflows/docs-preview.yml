@@ -9,18 +9,16 @@ name: docs preview
 # to date) names the branch. Taking the label off, or closing the PR, deletes its preview branches.
 #
 # Forks never get a preview: the job needs a token that can push. A push made with GITHUB_TOKEN
-# starts no workflow, and every workflow's `push` trigger names its branches
-# (internal/checks/workflow-branches.test.ts), so CI never runs on a preview branch.
+# starts no workflow, and no workflow's `push` or `create` trigger matches a `docs-preview/` branch
+# (internal/checks/workflow-branches.test.ts), so CI never runs on a preview branch. The docs'
+# Vercel project builds main and latest only (apps/docs/vercel.json). `.cf-preview` is tracked on no
+# other branch (the same test). A re-run of an old run pushes nothing: its head is no longer the PR's.
 
 on:
   pull_request:
     types: [labeled, unlabeled, synchronize, reopened, closed]
 
 permissions: {}
-
-concurrency:
-  group: docs-preview-${{ github.event.pull_request.number }}
-  cancel-in-progress: false
 
 env:
   LABEL: docs-preview
@@ -35,6 +33,11 @@ jobs:
       (github.event.action == 'labeled' && github.event.label.name == 'docs-preview'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # on the jobs, not the workflow: a run whose jobs all skip (another label, a push to an unlabelled
+    # PR) must not join the group, where it would cancel a pending preview or removal
+    concurrency:
+      group: docs-preview-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
     permissions:
       contents: write
       pull-requests: write
@@ -51,6 +54,12 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
+          now="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha)"
+          if [ "$now" != "$HEAD_SHA" ]; then
+            echo "::notice::$HEAD_SHA is no longer the head of #$PR ($now is): no preview"
+            echo "STALE=1" >> "$GITHUB_ENV"
+            exit 0
+          fi
           branch="docs-preview/$PR-${HEAD_SHA:0:7}"
           printf 'pr=%s\nsha=%s\n' "$PR" "$HEAD_SHA" > .cf-preview
           git config user.name 'github-actions[bot]'
@@ -67,6 +76,7 @@ jobs:
           echo "PREVIEW_SHA=$sha" >> "$GITHUB_ENV"
 
       - name: Delete the PR's older preview branches
+        if: env.STALE != '1'
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
@@ -78,6 +88,7 @@ jobs:
             done
 
       - name: Comment on the PR
+        if: env.STALE != '1'
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
@@ -103,6 +114,11 @@ jobs:
       contains(github.event.pull_request.labels.*.name, 'docs-preview')))
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # on the jobs, not the workflow: a run whose jobs all skip (another label, a push to an unlabelled
+    # PR) must not join the group, where it would cancel a pending preview or removal
+    concurrency:
+      group: docs-preview-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
     permissions:
       contents: write
       pull-requests: write
