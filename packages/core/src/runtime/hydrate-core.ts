@@ -397,7 +397,21 @@ type Before = {
 	saved: string[];
 	ranged: Set<Element>;
 	added: Map<Element, boolean> | null;
+	fields: Map<Element, Field>;
 };
+
+type Field = readonly [value: string, on: boolean, half: boolean];
+
+const FIELDS = 'input, textarea, option, details, dialog';
+
+function field_of(el: Element): Field | null {
+	if (el instanceof HTMLInputElement) return [el.value, el.checked, el.indeterminate];
+	if (el instanceof HTMLTextAreaElement) return [el.value, false, false];
+	if (el.localName === 'option') return ['', (el as HTMLOptionElement).selected, false];
+	if (el instanceof HTMLDetailsElement || el instanceof HTMLDialogElement)
+		return ['', el.open, false];
+	return null;
+}
 
 function before_of(region: HTMLElement): Before {
 	const els = region.querySelectorAll('*');
@@ -409,6 +423,8 @@ function before_of(region: HTMLElement): Before {
 	const ranged = new Set<Element>();
 	for (const host of region.querySelectorAll(`[${OG_HTML}]`))
 		for (const el of host.children) if (!walk_enters(el)) ranged.add(el);
+	const fields = new Map<Element, Field>();
+	for (const el of region.querySelectorAll(FIELDS)) fields.set(el, field_of(el)!);
 	return {
 		els,
 		focus: focus_in(region),
@@ -416,7 +432,8 @@ function before_of(region: HTMLElement): Before {
 		modal,
 		saved,
 		ranged,
-		added: added_in(region, els)
+		added: added_in(region, els),
+		fields
 	};
 }
 
@@ -524,16 +541,16 @@ function pair(live: Keyed, copy: Keyed, sure: boolean): Map<Element, Element> {
 	return twin;
 }
 
-function holds_state(el: Element): boolean {
+function holds_state(el: Element, was: Field | null = field_of(el)): boolean {
+	if (was === null) return shadow_holds_state(el);
+	const [value, on, half] = was;
 	if (el instanceof HTMLInputElement) {
 		if (el.type === 'file') return (el.files?.length ?? 0) > 0;
-		if (el.type === 'checkbox' || el.type === 'radio') return el.checked || el.indeterminate;
-		return el.value !== '';
+		if (el.type === 'checkbox' || el.type === 'radio') return on || half;
+		return value !== '';
 	}
-	if (el instanceof HTMLTextAreaElement) return el.value !== '';
-	if (el.localName === 'option') return (el as HTMLOptionElement).selected;
-	if (el instanceof HTMLDetailsElement || el instanceof HTMLDialogElement) return el.open;
-	return shadow_holds_state(el);
+	if (el instanceof HTMLTextAreaElement) return value !== '';
+	return on;
 }
 
 function shadow_holds_state(el: Element): boolean {
@@ -559,7 +576,7 @@ function put_back(region: HTMLElement, ssr_html: string, before: Before): string
 	for (const el of live.els) {
 		const to = twin.get(el);
 		if (!to) {
-			if (holds_state(el) || live_whole(el)) lost.add(named(el));
+			if (holds_state(el, before.fields.get(el)) || live_whole(el)) lost.add(named(el));
 		} else if (live_whole(el)) {
 			for (const name of NAMES) {
 				const was = to.getAttribute(name);
@@ -568,11 +585,12 @@ function put_back(region: HTMLElement, ssr_html: string, before: Before): string
 			}
 			to.replaceWith(el);
 		} else {
-			carry_value(el, to);
+			carry_value(el, to, before.fields.get(el) ?? field_of(el));
 			if (shadow_holds_state(el)) lost.add(named(el));
 		}
 	}
-	for (const el of live.apart) if (holds_state(el) || live_whole(el)) lost.add(named(el));
+	for (const el of live.apart)
+		if (holds_state(el, before.fields.get(el)) || live_whole(el)) lost.add(named(el));
 	region.replaceChildren(fresh);
 	boot_link()[L_INIT_SHADOW_REGISTRIES](region);
 	for (const el of before.modal) {
@@ -598,19 +616,20 @@ function put_back(region: HTMLElement, ssr_html: string, before: Before): string
 	return [...lost];
 }
 
-function carry_value(live: Element, copy: Element): void {
+function carry_value(live: Element, copy: Element, was: Field | null): void {
+	if (was === null) return;
+	const [value, on, half] = was;
 	if (live instanceof HTMLInputElement) {
 		const input = copy as HTMLInputElement;
 		if (live.type === 'file') input.files = live.files;
 		else if (live.type === 'checkbox' || live.type === 'radio') {
-			input.checked = live.checked;
-			input.indeterminate = live.indeterminate;
-		} else input.value = live.value;
-	} else if (live instanceof HTMLTextAreaElement) (copy as HTMLTextAreaElement).value = live.value;
-	else if (live.localName === 'option')
-		(copy as HTMLOptionElement).selected = (live as HTMLOptionElement).selected;
-	else if (live instanceof HTMLDetailsElement) (copy as HTMLDetailsElement).open = live.open;
-	else if (live instanceof HTMLDialogElement) (copy as HTMLDialogElement).open = live.open;
+			input.checked = on;
+			input.indeterminate = half;
+		} else input.value = value;
+	} else if (live instanceof HTMLTextAreaElement) (copy as HTMLTextAreaElement).value = value;
+	else if (live.localName === 'option') (copy as HTMLOptionElement).selected = on;
+	else if (live instanceof HTMLDetailsElement) (copy as HTMLDetailsElement).open = on;
+	else if (live instanceof HTMLDialogElement) (copy as HTMLDialogElement).open = on;
 }
 
 function align_to(live: Element, want: Element | DocumentFragment): boolean {
