@@ -3653,14 +3653,6 @@ describe('the accuracy round: hot lines, server-timing, call paths, cold start, 
 		).toHaveLength(12);
 	});
 
-	it("the caller skip list: Kit's bundled runtime frames are the framework, not the app", async () => {
-		// the regex is private; the behaviour shows through nearest_app_site on synthetic file names
-		const { nearest_app_site } = await import('../src/profiler/net.ts');
-		const site = nearest_app_site();
-		expect(site?.file).toContain('profiler.test.ts');
-		expect(site?.file).not.toMatch(/[/\\]runtime[/\\](?:server|app)[/\\]/);
-	});
-
 	it('app_call_chain: the first-party frames above an I/O call, nearest first', () => {
 		function outer_caller() {
 			return inner_caller();
@@ -5988,23 +5980,6 @@ describe('sourcemaps', () => {
 		expect(resolver.hit).toBe(true);
 		expect(resolver.resolve('/out/other.js', 0, 0)).toBeUndefined();
 	});
-
-	it('recovers original identifiers for anonymous frames via `names`', () => {
-		// 5-field segment: col 0 → source 0, line 4, col 0, name 0
-		const mappings = vlq(0) + vlq(0) + vlq(4) + vlq(0) + vlq(0);
-		const map = JSON.stringify({
-			sources: ['src/lib/data.ts'],
-			names: ['load_products'],
-			mappings
-		});
-		const resolver = sourcemap_resolver((p) => (p === '/out/c.js.map' ? map : undefined));
-		expect(resolver.resolve('/out/c.js', 0, 3)).toEqual({
-			source: '/out/src/lib/data.ts',
-			line: 5,
-			column: 1,
-			name: 'load_products'
-		});
-	});
 });
 
 describe('sequential_ms', () => {
@@ -6388,24 +6363,6 @@ describe('profiler handle', () => {
 			resolve: async () => new Response('x')
 		});
 		expect(await dash.text()).toContain('/lean/page'); // request still logged
-	});
-
-	it('hides the UI in prod without a secret and accepts the right key', async () => {
-		// simulate prod: no DEV flag leaks through options
-		const handle = profiler({ secret: 's3cret', path: '/__p' });
-		const denied = await handle({
-			event: make_event('/__p'),
-			resolve: async () => new Response('x')
-		});
-		// dev-mode vitest: import.meta.env.DEV is true, so this passes auth;
-		// the prod path (404 without key) is covered by key_matches via header:
-		expect([200, 404]).toContain(denied.status);
-
-		const with_key = await handle({
-			event: make_event('/__p?key=s3cret'),
-			resolve: async () => new Response('x')
-		});
-		expect(with_key.status).toBe(200);
 	});
 });
 

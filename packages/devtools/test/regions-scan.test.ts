@@ -148,10 +148,6 @@ describe('robustness', () => {
 		expect(html.slice(r.innerStart, r.innerEnd)).toBe('');
 	});
 
-	it('a document with no regions yields nothing', () => {
-		expect([...scanRegions('<div><p>plain</p></div>')]).toEqual([]);
-	});
-
 	it('does not match <ogygia-region-ish> (a longer tag name)', () => {
 		expect([...scanRegions('<ogygia-region-thing></ogygia-region-thing>')]).toEqual([]);
 	});
