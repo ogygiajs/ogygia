@@ -18,7 +18,7 @@ Internal. Never published. Used by the e2e suites of `core` (through the palaest
 | `@ogygia/tooling/e2e/servers.ts`     | `spawn_server()`, `port()`: boot a dev server, a build or an emulator from a spec |
 | `@ogygia/tooling/e2e/re.ts`          | the regexes the specs share                                                       |
 | `@ogygia/tooling/e2e/packed.ts`      | pack `ogygia` into a tarball and install it, for specs that test the real package |
-| `@ogygia/tooling/e2e/sim-replay.ts`  | plays a simulator plan in a real browser |
+| `@ogygia/tooling/e2e/sim-replay.ts`  | plays a simulator plan in a real browser                                          |
 | `@ogygia/tooling/vitest/trace-setup` | a Vitest setup file: a failing test prints its machine moves                      |
 
 ## Use
