@@ -964,6 +964,22 @@ export function html_attrs(html: string, name: string, ne: number): number {
  * of pieces; an object per piece is garbage paid on every request). Read the fields before the next
  * `next()`. `raw`: a text piece that is a raw-text element's text (a script's, a style's…).
  */
+/** A reader that opens some start tags as a stand-in (`<og-as>`) rather than as written: asked for
+ *  each start tag before the model takes it. */
+export interface StandIns {
+	/** Should the start tag `name` (its name ending at `ne`, the tag spanning `start` to `end`, with
+	 *  `attrs` as {@link html_attrs} reads them) open as a stand-in, given the elements `open`? */
+	stands_in(
+		html: string,
+		name: string,
+		ne: number,
+		start: number,
+		end: number,
+		attrs: number,
+		open: OpenElements
+	): boolean;
+}
+
 export class MarkupCursor {
 	kind: MarkupKind = 0;
 	start = 0;
@@ -985,12 +1001,14 @@ export class MarkupCursor {
 	#v = 0;
 	#tag = '';
 	#cdata: boolean;
+	readonly #stand_ins: StandIns | null;
 	/** `open`: the elements open where `html` starts (a chunk's, read on from the last one), updated
-	 *  as the walk goes. */
-	constructor(html: string, open: OpenElements | null = null) {
+	 *  as the walk goes. `stand_ins`: opens the start tags it picks as `<og-as>`. */
+	constructor(html: string, open: OpenElements | null = null, stand_ins: StandIns | null = null) {
 		this.#html = html;
 		this.open = open ?? new OpenElements();
 		this.#cdata = this.open.cdata;
+		this.#stand_ins = stand_ins;
 	}
 
 	/** A tag's space: for a start tag, the one it opens in; for an end tag, the one it is read in;
@@ -1045,13 +1063,13 @@ export class MarkupCursor {
 				if (kind === 1) {
 					const name = name_of(html, ns, ne);
 					const raw = raw_name(html, ns, ne);
+					const self = html.charCodeAt(end - 2) === 47;
+					const attrs = html_attrs(html, name, ne);
 					code = space_code(
-						open.start(
-							name,
-							html.charCodeAt(end - 2) === 47,
-							raw !== null,
-							html_attrs(html, name, ne)
-						)
+						this.#stand_ins !== null &&
+							this.#stand_ins.stands_in(html, name, ne, lt, end, attrs, open)
+							? open.start('og-as', self, false, 0, name)
+							: open.start(name, self, raw !== null, attrs)
 					);
 					if (raw !== null && code === 0) next = raw_close(html, end, raw);
 					this.#tag = name;

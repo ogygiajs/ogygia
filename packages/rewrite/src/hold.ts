@@ -86,6 +86,7 @@ interface Holding {
 	end: number;
 	content: number;
 	height: number;
+	doubts: number;
 }
 
 function open_held(at: MarkupCursor, content: number): Holding {
@@ -95,7 +96,8 @@ function open_held(at: MarkupCursor, content: number): Holding {
 		ne: at.ne,
 		end: at.end,
 		content,
-		height: at.open.height
+		height: at.open.height,
+		doubts: at.open.doubts
 	};
 }
 
@@ -124,10 +126,10 @@ export function hold_out(
 	let held: Holding | null = null;
 	const mark = (n: number) => `<${HELD} ${HELD_INDEX}="${n}"></${HELD}>`;
 	for (const at = new MarkupCursor(html, new OpenElements(context, form)); at.next();) {
-		if (held !== null && at.open.unsure !== '' && at.kind !== 0)
+		if (held !== null && (at.open.unsure !== '' || at.open.doubts !== held.doubts) && at.kind !== 0)
 			return {
 				code: 'rewrite_element_failed',
-				error: `the browser may build the <${held.name}> it holds differently from ogygia, at ${near(html, at.end)}: ${at.open.unsure}`
+				error: `the browser may build the <${held.name}> it holds differently from ogygia, at ${near(html, at.end)}: ${at.open.unsure || at.open.doubt_why}`
 			};
 		if (at.kind === 1) {
 			const name = at.name;

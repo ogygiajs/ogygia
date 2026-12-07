@@ -984,8 +984,8 @@
 	{
 		"id": "markup-breaks-out-never",
 		"file": "packages/core/src/open-elements.ts",
-		"in": "OpenElements > start",
-		"code": "if ((n & N_BREAKS_OUT) !== 0 || (name === 'font' && html_attrs)) {",
+		"in": "breaks_out",
+		"code": "return (n & N_BREAKS_OUT) !== 0 || (name === 'font' && html);",
 		"operator": "statement",
 		"from": "(n & N_BREAKS_OUT) !== 0",
 		"to": "false"

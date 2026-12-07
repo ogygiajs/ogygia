@@ -32,6 +32,9 @@ const E_MARKED = 32768;
 const IGNORED = -2;
 const THEN_IGNORE = 1;
 const THEN_FORM = 2;
+const THEN_TAKE_OUT = 3;
+const THEN_ADOPTED = 4;
+const ADOPTION_ROUNDS = 8;
 
 const MARKERS: ReadonlySet<string> = new Set([
 	'applet',
@@ -591,6 +594,16 @@ function last(list: readonly number[] | undefined): number {
 	return list === undefined || list.length === 0 ? -1 : list[list.length - 1];
 }
 
+function breaks_out(name: string, n: number, html: boolean): boolean {
+	return (n & N_BREAKS_OUT) !== 0 || (name === 'font' && html);
+}
+
+function above(list: readonly number[], k: number): number {
+	let i = list.length;
+	while (i !== 0 && list[i - 1] > k) i--;
+	return list.length - i;
+}
+
 /** Is `name` an HTML formatting element (one the browser opens again after a tag cut it)? */
 export function is_formatting(name: string): boolean {
 	return ((NAMES.get(name) ?? 0) & N_FORMATTING) !== 0;
@@ -616,13 +629,16 @@ export const ATTRS_HIDDEN = 4;
  * many elements stayed open before the tag's own) and `pushed` (the tag opened an element, now the
  * innermost); a reader that keeps something per element keeps it in step: drop what is above `cut`,
  * then add one when `pushed`. A `</form>` with elements open inside the form takes the form out
- * (`taken_out`): it keeps its place in the count, with no name.
+ * (`taken_out`), as an `<a>` start or end tag does the `<a>` it adopts away past a block: it keeps
+ * its place in the count, with no name. That take-out is the browser's whole adoption only where
+ * nothing but blocks, fewer than eight, sits above the `<a>`; anywhere else the browser also drops
+ * or copies what sits there, and the model takes the `<a>` out alone and is `unsure`.
  *
  * Where the browser opens again a formatting element a closing tag cut (the `<b>` of `<p><b>x</p>y`),
  * the model keeps it out of the count but knows it is there: it is the innermost element until a
  * tag opens inside it (`text` takes the text that opens it). It is not the browser's whole tree
- * builder: where the browser would close such an element, or adopt one across a block, the model
- * goes on `unsure` (and names why). Unsure matters once svg or math depends on it: from that tag on the walk
+ * builder: where the browser would close such an element, or adopt one across more than blocks, the
+ * model goes on `unsure` (and names why). Unsure matters once svg or math depends on it: from that tag on the walk
  * is `contested`, and what it reads there is not to be trusted.
  */
 export class OpenElements {
@@ -632,8 +648,9 @@ export class OpenElements {
 	pushed = false;
 	/** The parser ignored the last start tag (a `<form>` inside a form). */
 	ignored = false;
-	/** The last end tag took this element out from under elements it left open (a `</form>`
-	 *  with a `<span>` open inside the form): it stays in the count, with no name (-1: none). */
+	/** The last tag took this element out from under elements it left open (a `</form>` with a
+	 *  `<span>` open inside the form, or an `<a>` or `</a>` that adopts an `<a>` away past a `<div>`):
+	 *  it stays in the count, with no name (-1: none). */
 	taken_out = -1;
 	/** Why the model may no longer hold the browser's elements (`''`: it does). */
 	unsure = '';
@@ -641,7 +658,9 @@ export class OpenElements {
 	 *  the browser moved content out of, a doubt that ends when that table closes; -2 after any other
 	 *  unsure step, a doubt that never ends. */
 	doubt = -1;
-	/** How many times `doubt` has begun. */
+	/** How many times `doubt` has begun. An adoption the model holds exactly (see `taken_out`) counts
+	 *  as one that ends at once: the browser rebuilds what was open around it, never what opens
+	 *  after. */
 	doubts = 0;
 	/** Why the last doubt began. */
 	doubt_why = '';
@@ -832,6 +851,7 @@ export class OpenElements {
 		this.#after_body = false;
 		this.pushed = false;
 		this.ignored = false;
+		this.taken_out = -1;
 		this.#tag = name;
 		this.#end_tag = false;
 		if ((name === 'a' || name === 'nobr') && this.#phantom_names.has(name)) this.#reopen();
@@ -862,14 +882,9 @@ export class OpenElements {
 		let h = flags.length;
 		let code = 0;
 		let n = 0;
-		if (
-			h !== 0 &&
-			this.#reopened_at !== h &&
-			(flags[h - 1] & E_HTML) === 0 &&
-			this.#foreign_rules(name, h - 1)
-		) {
+		if (this.#foreign_here(name)) {
 			n = NAMES.get(name) ?? 0;
-			if ((n & N_BREAKS_OUT) !== 0 || (name === 'font' && html_attrs)) {
+			if (breaks_out(name, n, html_attrs)) {
 				while (h !== 0 && (flags[h - 1] & (E_HTML | E_HTML_POINT | E_TEXT_POINT)) === 0) h--;
 				this.#cut(h, -1);
 			} else code = this.#codes[h - 1];
@@ -901,7 +916,9 @@ export class OpenElements {
 				const own = this.#own;
 				const then = this.#then;
 				this.#take_plan();
-				if (k >= 0) this.#cut(k, own);
+				if (then < THEN_TAKE_OUT) {
+					if (k >= 0) this.#cut(k, own);
+				} else this.#adopted(k, then, name);
 				if (k === IGNORED || then === THEN_IGNORE) {
 					this.cut = flags.length;
 					this.ignored = true;
@@ -999,15 +1016,36 @@ export class OpenElements {
 		if (read_in === 2 && k >= 0 && SVG_CAMEL.has(name))
 			this.contest(`a </${name}> in svg that closes an HTML <${name}>`);
 		const own = this.#own;
+		const then = this.#then;
 		this.#take_plan();
-		if (k >= 0) this.#cut(k, own);
+		if (then < THEN_TAKE_OUT) {
+			if (k >= 0) this.#cut(k, own);
+		} else this.#adopted(k, then, `/${name}`);
 		this.cut = flags.length;
 		return SPACE_NAMES[read_in];
 	}
 
+	/** Would a start tag `name` be read by HTML rules here (`start` would return `false`)? `html`: the
+	 *  tag carries {@link ATTRS_HTML}. Nothing changes. */
+	opens_html(name: string, html: boolean): boolean {
+		if (this.#foreign_here(name)) return breaks_out(name, NAMES.get(name) ?? 0, html);
+		return name !== 'svg' && name !== 'math';
+	}
+
+	#foreign_here(name: string): boolean {
+		const h = this.#flags.length;
+		return (
+			h !== 0 &&
+			this.#reopened_at !== h &&
+			(this.#flags[h - 1] & E_HTML) === 0 &&
+			this.#foreign_rules(name, h - 1)
+		);
+	}
+
 	/** What an HTML start tag `name` would close before it opens, read where HTML rules hold: the
-	 *  index of the outermost element it closes (with all above it), -1 for none, or -2 when the
-	 *  parser would ignore the tag. Nothing changes. */
+	 *  index of the outermost element it closes (with all above it, or alone when it adopts that one
+	 *  away past a block, see `taken_out`), -1 for none, or -2 when the parser would ignore the tag.
+	 *  Nothing changes. */
 	would_close(name: string): number {
 		if (!IMPLIED_CLOSERS.has(name)) return -1;
 		const k = this.#plan(name, NAMES.get(name) ?? 0);
@@ -1394,11 +1432,32 @@ export class OpenElements {
 		}
 		const block = last(this.#special);
 		if (block > k) {
-			this.#why = `<${end ? '/' : ''}${name}> closing <${name}> past <${this.#names[block]}>`;
-			return -1;
+			if (this.#adopts_alone(k)) this.#then = THEN_ADOPTED;
+			else {
+				this.#why = `<${end ? '/' : ''}${name}> closing <${name}> past <${this.#names[block]}>`;
+				this.#then = THEN_TAKE_OUT;
+			}
+			return k;
 		}
 		this.#own = k;
 		return k;
+	}
+
+	#adopted(k: number, then: number, tag: string): void {
+		const name = this.#names[k];
+		this.#take_out(k);
+		if (then === THEN_ADOPTED && this.doubt === -1) {
+			this.doubts++;
+			this.doubt_why = `<${tag}> closing <${name}> past <${this.#names[last(this.#special)]}>`;
+		}
+	}
+
+	#adopts_alone(k: number): boolean {
+		if ((this.#flags[k] & E_MARKED) !== 0 || this.#phantoms.length !== 0) return false;
+		const blocks = above(this.#special, k);
+		if (blocks > ADOPTION_ROUNDS - 1) return false;
+		const gone = this.#by_name.get('');
+		return blocks + (gone === undefined ? 0 : above(gone, k)) === this.#names.length - 1 - k;
 	}
 
 	#html_end(name: string): number {
