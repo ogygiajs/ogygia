@@ -406,6 +406,8 @@ function before_of(region: HTMLElement): Before {
 	const els = region.querySelectorAll('*');
 	const saved = Array.from(els, (el) => base_key(el));
 	const modal = MODAL_KNOWN ? Array.from(region.querySelectorAll('dialog:modal')) : [];
+	const attrs: AttrWas[] = [];
+	for (const a of region.attributes) attrs.push([a.namespaceURI, a.localName, a.name, a.value]);
 	const moved: [Element, number, number][] = [];
 	for (const el of boot_link()[L_SCROLLED].list)
 		if (el.isConnected && region.contains(el)) moved.push([el, el.scrollTop, el.scrollLeft]);
@@ -420,12 +422,7 @@ function before_of(region: HTMLElement): Before {
 		saved,
 		ranged,
 		added: added_in(region, els),
-		attrs: Array.from(region.attributes, (a): AttrWas => [
-			a.namespaceURI,
-			a.localName,
-			a.name,
-			a.value
-		])
+		attrs
 	};
 }
 
