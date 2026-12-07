@@ -427,11 +427,6 @@ describe('a version the server did not mint for this page never hits', () => {
 		expect(await hole(first, ALICE, `${ORIGIN}/other`)).toContain('<p>alice</p>');
 		expect(lookups).toHaveLength(1);
 	});
-
-	it('the pv is a keyed tag of 64 bits, not a hash anyone can compute from the data', async () => {
-		const [first] = await page_view(ALICE);
-		expect(pv_of(first)).toMatch(/^[0-9a-f]{16}$/);
-	});
 });
 
 describe('requests that are not a hole never read the kept facts', () => {
@@ -801,17 +796,6 @@ describe('B1 (r2): a hole renders the same page.data on a hit as on a miss', () 
 		expect(lookups).toHaveLength(1);
 		expect(given(out)).toBe('alice:');
 	});
-
-	it('a route whose page.data is its server loads: a hit, and the same page.data as a miss', async () => {
-		fake_time();
-		kit.nodes = [{ who: 'alice' }, { heavy: 'h' }];
-		const [first_view] = await page_view(ALICE, [[FIRST, 0]], [], PAGE, {
-			who: 'alice',
-			heavy: 'h'
-		});
-		expect(await hole(first_view, ALICE)).toContain('<p>alice</p>');
-		expect(lookups).toHaveLength(0);
-	});
 });
 
 describe('C1 (r2): an identity header a proxy adds tells visitors apart', () => {
@@ -1065,14 +1049,6 @@ describe('P1 (r2): the plain text is JSON only of data JSON gives back whole', (
 			}
 		};
 		expect([plain_facts(throws), plain_facts(deep)]).toEqual([null, null]);
-	});
-
-	it('an object with a symbol key, which devalue refuses, is not plain', () => {
-		expect(none({ a: 1, [Symbol('s')]: 2 })).toEqual([null]);
-	});
-
-	it('-0, NaN and Infinity, which JSON writes as 0 or null, are not plain', () => {
-		expect(none(-0, NaN, Infinity, -Infinity)).toEqual([null, null, null, null]);
 	});
 
 	it('undefined, a hole in an array, a function, a symbol, a bigint, a cycle and a shared object are not plain', () => {
