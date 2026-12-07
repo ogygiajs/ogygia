@@ -336,7 +336,12 @@ bench(
 			for (const at = new MarkupCursor(html, open); at.next();) {
 				if (at.kind === 2) n += open.innermost_special.length;
 				if (at.kind !== 1) continue;
-				n += open.would_close('p') + open.would_close('td') + +open.foreign_open + +open.form;
+				n +=
+					open.would_close('p') +
+					open.would_close('td') +
+					+open.foreign_open +
+					+open.form +
+					+open.opens_html('p', false);
 				if (open.height !== 0) n += open.name_at(open.height - 1).length;
 				if (at.contested) n++;
 			}
