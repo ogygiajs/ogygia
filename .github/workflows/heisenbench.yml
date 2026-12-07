@@ -12,7 +12,8 @@ name: heisenbench
 # request only warns.
 #
 # The `unmeasured` job runs here, in this repository: it fails a PR that adds a function nothing
-# measures (see the job).
+# measures (see the job). On a PR it runs only what the change can reach; a manual run and the weekly
+# run on main run everything and list every function that was unmeasured before.
 #
 # A PR asks for a Heisenbench run only when it carries `ci:bench` (or `ci:full`), added by hand
 # (.github/scripts/ci-labels.ts): no PR earns it. Adding the label starts the run. The unmeasured gate
@@ -30,6 +31,9 @@ on:
       - 'internal/heisenbench/**'
       - 'pnpm-lock.yaml'
       - '.github/workflows/heisenbench.yml'
+  workflow_dispatch:
+  schedule:
+    - cron: '23 5 * * 1'
 
 permissions: {}
 
@@ -48,8 +52,9 @@ jobs:
   # for any other label starts nothing). The version PR runs none.
   gate:
     if: >-
-      ${{ !startsWith(github.head_ref, 'changeset-release/') && (github.event.action != 'labeled' ||
-      github.event.label.name == 'ci:bench' || github.event.label.name == 'ci:full') }}
+      ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'changeset-release/') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'ci:bench' ||
+      github.event.label.name == 'ci:full') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -104,14 +109,14 @@ jobs:
 
   # The measurement-source gate (internal/heisenbench/src/unmeasured.ts): every function in
   # packages/<pkg>/src needs a bench file that runs it or a unit test whose inputs replay. Fails only
-  # on functions this PR adds with neither (and no exemption in internal/heisenbench/unmeasured.json);
-  # what was unmeasured before is listed in the job summary, not failed. An exemption that names no
-  # function any more fails it too.
+  # on functions this PR adds with neither (and no exemption in internal/heisenbench/unmeasured.json).
+  # On a PR it runs only the benches and tests that can change its verdict; the manual and weekly runs
+  # run everything and list what was unmeasured before in the job summary, not failed. An exemption
+  # that names no function any more fails it too.
   unmeasured:
     if: >-
-      github.event.action != 'labeled' &&
-      !github.event.pull_request.draft &&
-      !startsWith(github.head_ref, 'changeset-release/')
+      github.event_name != 'pull_request' || (github.event.action != 'labeled' &&
+      !github.event.pull_request.draft && !startsWith(github.head_ref, 'changeset-release/'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -120,7 +125,7 @@ jobs:
       TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
       TURBO_TEAM: ${{ vars.TURBO_TEAM }}
       TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY }}
-      # (runs on pull requests only: it reads the cache and never writes it)
+      # (it reads the cache and never writes it)
       TURBO_REMOTE_CACHE_READ_ONLY: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -152,6 +157,10 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            node internal/heisenbench/src/unmeasured.ts --full
+            exit
+          fi
           base="$(git merge-base "$BASE_SHA" "$HEAD_SHA")"
           node internal/heisenbench/src/unmeasured.ts --base "$base"
 
