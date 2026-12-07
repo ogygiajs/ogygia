@@ -32,7 +32,7 @@ function clipboard(write: (text: string) => Promise<void>) {
 		value: { writeText: write }
 	});
 	return () => {
-		delete (navigator as { clipboard?: unknown }).clipboard;
+		Reflect.deleteProperty(navigator, 'clipboard');
 		if (real) Object.defineProperty(Navigator.prototype, 'clipboard', real);
 	};
 }
@@ -113,7 +113,7 @@ it('a browser without checkVisibility (Safari before 17.4) still copies the code
 		return Promise.resolve();
 	});
 	const real = Object.getOwnPropertyDescriptor(Element.prototype, 'checkVisibility');
-	delete (Element.prototype as { checkVisibility?: unknown }).checkVisibility;
+	Reflect.deleteProperty(Element.prototype, 'checkVisibility');
 	try {
 		const { copy, done } = page(TWOSLASH_CODE);
 		copy.click();

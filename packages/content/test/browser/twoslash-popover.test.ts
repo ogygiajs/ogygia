@@ -25,7 +25,7 @@ it("with twoslash's stylesheet a hover's popover is hidden until hovered, and co
 		await new Promise((r) => setTimeout(r, 50));
 		expect(copied).toEqual(['const a = 1;']);
 	} finally {
-		delete (navigator as { clipboard?: unknown }).clipboard;
+		Reflect.deleteProperty(navigator, 'clipboard');
 		await unmount(app);
 	}
 });

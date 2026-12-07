@@ -4,7 +4,15 @@ import { compile } from 'svelte/compiler';
 import { extensions, ogygiaPreprocess } from '../src/markdown/index.ts';
 import { highlight, configure_highlight } from '../src/markdown/highlight.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+	chmodSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { bridge } from '../src/bridge.ts';
@@ -563,24 +571,28 @@ describe('the compiled module', () => {
 		rmSync(root, { recursive: true, force: true });
 	});
 
-	it('a folder under src the build scan cannot read holds no pages, and the scan still reads the rest', async () => {
-		const root = mkdtempSync(join(tmpdir(), 'og-scan-'));
-		mkdirSync(join(root, 'src/a'), { recursive: true });
-		mkdirSync(join(root, 'src/shut'), { recursive: true });
-		writeFileSync(join(root, 'src/a/page.md'), '# Kept');
-		writeFileSync(join(root, 'src/shut/page.md'), '# Unread');
-		chmodSync(join(root, 'src/shut'), 0o000);
-		try {
-			ogygiaPreprocess();
-			await bridge.scan!({ root, readFile: (abs) => readFileSync(abs, 'utf8') });
-			expect([...bridge.contentModules].map(([file]) => file)).toEqual([
-				join(root, 'src/a/page.md')
-			]);
-		} finally {
-			chmodSync(join(root, 'src/shut'), 0o755);
-			rmSync(root, { recursive: true, force: true });
+	it.skipIf(process.getuid?.() === 0)(
+		'a folder under src the build scan cannot read holds no pages, and the scan still reads the rest',
+		async () => {
+			const root = mkdtempSync(join(tmpdir(), 'og-scan-'));
+			mkdirSync(join(root, 'src/a'), { recursive: true });
+			mkdirSync(join(root, 'src/shut'), { recursive: true });
+			writeFileSync(join(root, 'src/a/page.md'), '# Kept');
+			writeFileSync(join(root, 'src/shut/page.md'), '# Unread');
+			chmodSync(join(root, 'src/shut'), 0o000);
+			try {
+				expect(() => readdirSync(join(root, 'src/shut'))).toThrow();
+				ogygiaPreprocess();
+				await bridge.scan!({ root, readFile: (abs) => readFileSync(abs, 'utf8') });
+				expect([...bridge.contentModules].map(([file]) => file)).toEqual([
+					join(root, 'src/a/page.md')
+				]);
+			} finally {
+				chmodSync(join(root, 'src/shut'), 0o755);
+				rmSync(root, { recursive: true, force: true });
+			}
 		}
-	});
+	);
 });
 
 describe('code-block ids', () => {
