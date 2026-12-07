@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'vitest';
-import { OpenElements } from '../src/open-elements.ts';
+import { fc, fuzz, parse_document } from '@ogygia/config/html-fuzz';
+import { MarkupCursor } from '../src/markup-walk.ts';
+import { ATTRS_MARK, OpenElements } from '../src/open-elements.ts';
 
 /** The model after `tags` (start tags, or `/name` for an end tag), read in a body. */
 function read(tags: readonly string[]): OpenElements {
@@ -10,6 +12,8 @@ function read(tags: readonly string[]): OpenElements {
 	}
 	return open;
 }
+
+const blocks = (n: number): string[] => Array.from({ length: n }, () => 'div');
 
 const names = (open: OpenElements): string[] =>
 	Array.from({ length: open.height }, (_, i) => open.name_at(i));
@@ -26,10 +30,24 @@ describe('a start tag for a formatting element the browser adopts away past a bl
 		open.start(tag, false, false, 0);
 		expect(open.taken_out, 'the outer element is taken out').toBe(2);
 		expect(names(open)).toEqual(['html', 'body', '', block, tag]);
-		expect(
-			open.unsure,
-			'the browser clones what sat between: the model says it is unsure'
-		).not.toBe('');
+		expect(open.unsure, 'only blocks sat above it: the stack is the browser’s').toBe('');
+	});
+
+	test.each([[['a', 'span', 'div']], [['a', 'div', 'span']], [['a', 'div', 'em', 'span']]])(
+		'%j then <a>: the browser drops or reopens what is neither a block nor kept, so the model is unsure',
+		(tags) => {
+			const open = read(tags);
+			open.start('a', false, false, 0);
+			expect(open.unsure).not.toBe('');
+		}
+	);
+
+	test('a marked <a> adopted past a block: the browser copies it into the block, so the model is unsure', () => {
+		const open = new OpenElements(['html', 'body']);
+		open.start('a', false, false, ATTRS_MARK);
+		open.start('div', false, false, 0);
+		open.start('a', false, false, 0);
+		expect(open.unsure).not.toBe('');
 	});
 
 	test('<a> past a <span> closes the outer <a> and the <span> with it, as before', () => {
@@ -40,12 +58,36 @@ describe('a start tag for a formatting element the browser adopts away past a bl
 		expect(names(open)).toEqual(['html', 'body', 'a']);
 	});
 
-	test('an </a> past a block closes nothing, as before', () => {
-		const open = read(['a', 'div']);
-		open.end('a');
-		expect(open.cut).toBe(4);
-		expect(names(open)).toEqual(['html', 'body', 'a', 'div']);
+	test.each([['a'], ['b'], ['nobr']])(
+		'a </%s> past a block takes the element out, and the block stays open',
+		(tag) => {
+			const open = read([tag, 'div', `/${tag}`]);
+			expect(open.taken_out).toBe(2);
+			expect(names(open)).toEqual(['html', 'body', '', 'div']);
+			expect(open.unsure).toBe('');
+		}
+	);
+
+	test('an </a> past a block with a <span> above it: the browser drops the span too, so the model is unsure', () => {
+		const open = read(['a', 'div', 'span', '/a']);
 		expect(open.unsure).not.toBe('');
+	});
+
+	test('an </a> past eight blocks: the browser gives up and leaves a copy open, so the model is unsure', () => {
+		const open = read(['a', ...blocks(8), '/a']);
+		expect(open.unsure).not.toBe('');
+	});
+
+	test('an </a> past seven blocks takes it out', () => {
+		const open = read(['a', ...blocks(7), '/a']);
+		expect(open.taken_out).toBe(2);
+		expect(open.unsure).toBe('');
+	});
+
+	test('an </a> past a <td> is ignored', () => {
+		const open = read(['a', 'table', 'tbody', 'tr', 'td', '/a']);
+		expect(open.taken_out).toBe(-1);
+		expect(names(open)).toEqual(['html', 'body', 'a', 'table', 'tbody', 'tr', 'td']);
 	});
 
 	test('a tag after a take-out reports none of its own', () => {
@@ -53,4 +95,84 @@ describe('a start tag for a formatting element the browser adopts away past a bl
 		open.start('b', false, false, 0);
 		expect(open.taken_out).toBe(-1);
 	});
+});
+
+const ADOPTION_TAGS = [
+	'a',
+	'nobr',
+	'b',
+	'em',
+	'div',
+	'p',
+	'section',
+	'ul',
+	'li',
+	'button',
+	'h3',
+	'span',
+	'x-y',
+	'object',
+	'marquee'
+];
+
+const ADOPTION_PAGE = fc
+	.array(
+		fc.oneof(
+			fc.constantFrom(...ADOPTION_TAGS).map((t) => `<${t}>`),
+			fc.constantFrom(...ADOPTION_TAGS).map((t) => `</${t}>`),
+			fc.constant('x')
+		),
+		{ maxLength: 14 }
+	)
+	.map((pieces) => `${pieces.join('')}<x-z>`);
+
+function with_reopened(open: OpenElements): string[] {
+	const out: string[] = [];
+	for (let i = 0; i <= open.height; i++) {
+		out.push(...open.reopened(i));
+		if (i < open.height && open.name_at(i) !== '') out.push(open.name_at(i));
+	}
+	return out;
+}
+
+function browser_stack(html: string): string[] {
+	const probe = parse_document(
+		`<!doctype html><html><head></head><body>${html}<template id="probe"></template></body></html>`
+	);
+	type Node = {
+		nodeName: string;
+		parentNode?: Node | null;
+		childNodes?: Node[];
+		attrs?: { name: string; value: string }[];
+	};
+	const find = (n: Node): Node | null => {
+		if (n.nodeName === 'template' && n.attrs?.some((a) => a.name === 'id' && a.value === 'probe'))
+			return n;
+		for (const c of n.childNodes ?? []) {
+			const f = find(c);
+			if (f !== null) return f;
+		}
+		return null;
+	};
+	const out: string[] = [];
+	for (
+		let p = find(probe as unknown as Node)?.parentNode;
+		p && p.nodeName !== '#document';
+		p = p.parentNode
+	)
+		out.unshift(p.nodeName);
+	return out;
+}
+
+test('the model holds the browser’s open elements after links, blocks and formatting elements, or says it is unsure', () => {
+	fuzz(
+		ADOPTION_PAGE,
+		(html) => {
+			const open = new OpenElements(['html', 'body']);
+			for (const at = new MarkupCursor(html, open); at.next(););
+			if (open.unsure !== '' || open.contested !== '') return;
+			expect(with_reopened(open), html).toEqual(browser_stack(html));
+		},
+		{ runs: 3000 }
+	);
 });

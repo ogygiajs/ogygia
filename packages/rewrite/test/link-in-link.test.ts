@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { rewrite } from '../src/index.ts';
+import { close_failure } from '../src/reversible.ts';
 
 const RENDERS: Record<string, (inner: string) => string> = {
 	'a-past-h3': (inner) =>
@@ -54,30 +55,37 @@ describe('a link a render puts inside a page link (#2641)', () => {
 	});
 });
 
-describe('a render’s <a> under a page <a> with a block between (#2642)', () => {
-	const link = rewrite({
-		match: 'x-link',
-		render: (elements) =>
-			elements.map(({ html }) => {
-				const open = html.indexOf('>') + 1;
-				const close = html.lastIndexOf('</x-link>');
-				return {
-					html: `${html.slice(0, open - 1)} og-shadow="x-link"><a class="inner" href="/inner"><slot>${html.slice(open, close)}</slot></a></x-link>`,
-					sheets: [{ key: 'x-link', css: ':host{display:inline}', scope: 'shadow' as const }]
-				};
-			})
+describe('a page link with a block in it (#2642)', () => {
+	test('an </a> past a <div> leaves the matched elements after it to the rewrite', async () => {
+		const res = await rewrite({
+			match: 'x-',
+			render: async (els) => els.map((e) => ({ html: e.html }))
+		}).check(doc('<a href="/o"><div>t</a><x-link>go</x-link></div>'), {
+			kind: 'document',
+			csr: true
+		});
+		expect(res.failed.map((f) => f.error)).toEqual([]);
 	});
-	const HOST = '<x-link><!--[0--><span>Go</span><!--]--></x-link>';
-	test.each([
-		['the host directly in a <div>', `<div>${HOST}</div>`, false],
-		['the host directly in an <a>', `<a href="/outer">${HOST}</a>`, true],
-		['the host in a <div> in an <a>', `<a href="/outer"><div>${HOST}</div></a>`, true],
-		['the host in a <p> in an <a>', `<a href="/outer"><p>${HOST}</p></a>`, true],
-		['the host in a <section> in an <a>', `<a href="/outer"><section>${HOST}</section></a>`, true],
-		['the host in a <span> in an <a>', `<a href="/outer"><span>${HOST}</span></a>`, true]
-	])('%s: it restores with no mismatch', async (_, body, stands_in) => {
-		const r = await link.check(doc(body), { kind: 'document', csr: true });
-		expect(r.mismatches).toEqual([]);
-		expect(r.html.includes('<og-as class="inner" href="/inner" tag="a">')).toBe(stands_in);
+});
+
+describe('the render check’s message for a link inside a link', () => {
+	test('a later failure that the nested link did not cause is not blamed on it', () => {
+		const why = close_failure('<x-c><a>1<a>2</a><span></div></span></x-c>')?.why ?? '';
+		expect(why).toContain('</div>');
+		expect(why).not.toContain('inside an <a>');
+	});
+
+	test('an <a> that adopts the outer one away past a block leaves nothing open', () => {
+		expect(close_failure('<a><div><a>x</a></div>')).toBeNull();
+	});
+});
+
+describe('the render check and settle read a host mark alike', () => {
+	test('a host mark settle cannot read stands nothing in, so a link inside a link fails', () => {
+		expect(close_failure('<x-c og-h="zz"><a>o<div><a>x</a></div></a></x-c>')).not.toBeNull();
+	});
+
+	test('a host mark settle reads stands the render’s link in', () => {
+		expect(close_failure('<x-c og-h="0"><a>o<div><a>x</a></div></a></x-c>')).toBeNull();
 	});
 });
