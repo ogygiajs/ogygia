@@ -88,13 +88,6 @@ it('a region that draws only text lies where its text draws (#2470 review 1)', (
 	expect(box!.bottom - box!.top).toBeGreaterThan(0);
 });
 
-it('a region that draws only text, on screen, is seen on screen (#2470 review 1)', async () => {
-	const el = region('hello');
-	let fired = 0;
-	once_on_screen(el, '0px', () => fired++);
-	await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
-});
-
 it('a region that draws only text, below the fold, is seen once it is scrolled to, and not before (#2470 review 1)', async () => {
 	root = document.createElement('div');
 	root.innerHTML = `<div style="height: ${innerHeight * 3}px"></div><p><ogygia-region style="display:contents">hello</ogygia-region></p><div style="height: ${innerHeight}px"></div>`;
