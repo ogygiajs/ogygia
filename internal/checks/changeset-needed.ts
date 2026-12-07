@@ -8,30 +8,44 @@
  * - each entry of its package.json `files` (`ambient.d.ts`, `virtual/`, `skill/`, …), except the
  *   docs npm shows (`README.md`, `LICENSE`, `CHANGELOG.md`): they change no installed code;
  * - its package.json, except `version` (the release writes it), `devDependencies` and `scripts`;
- * - every file its build reads: its `tsdown.config.*` and each script its `build` script runs, then,
- *   followed through, each file those import (relative, or a workspace package through its
- *   `exports`) or read as `new URL('<file>', import.meta.url)`, wherever it lives (`@ogygia/config`,
- *   `internal/macros`, `macros.config.ts`, …). A file of the package's own `src/` is not followed
- *   further: what it imports is what ships, not what builds. An import the check cannot follow fails;
+ * - every file its build reads: its `tsdown.config.*`, each script its `build` script runs and each
+ *   `tsconfig*.json` in its folder, then, followed through, each file those import (static,
+ *   re-exported, or `import()` of a written-out path; relative, or a workspace package through its
+ *   `exports`; `import type` reads nothing), read as `new URL('<file>', import.meta.url)`, extend
+ *   (a tsconfig's `extends`) or list (a tsconfig's `files` and `include` entries that name one
+ *   file), wherever it lives (`@ogygia/config`, `internal/macros`, `macros.config.ts`, …). A file of
+ *   the package's own `src/` is not followed further: what it imports is what ships, not what
+ *   builds. A read of another workspace package's `dist/` (through `node_modules`, or an `exports`
+ *   entry that points into it) is a read of everything that package ships;
  * - a pnpm catalog entry (pnpm-workspace.yaml) one of its `dependencies`, `peerDependencies` or
  *   `optionalDependencies` takes with `catalog:`: publishing writes that version into it.
+ *
+ * A build import the check cannot follow fails it, naming the import: a path that is not there, a
+ * tsconfig `extends` that is not there, or an `import()` whose path is computed, unless what the
+ * code writes out proves the path names an installed package (`import(\`some-lib/${x}\`)`).
  *
  * Anything else (tests, benches, e2e apps, private packages, apps, `internal/`) ships nothing unless
  * a build reads it. A package whose package.json is gone (deleted or renamed) is not asked for a
  * changeset, since `changeset version` rejects a name no package has; the output says so.
  *
- * One changeset releases more than the package it names: `.changeset/config.json` puts packages in
- * `fixed` groups, and a changeset naming any member releases every member at one version. So a
- * package in a fixed group is covered by a changeset that names any member of its group. A `linked`
- * group covers nothing (changesets releases a linked package only when a changeset names it), and an
- * `ignore`d package never needs one. A config.json the check cannot read fails it.
+ * A package's own files (in its folder, or a catalog entry it installs) need a changeset that names
+ * it. A file another package owns, or no package owns, that a build reads (core's `wire-markup.ts`,
+ * `@ogygia/config`'s tsdown preset) needs, for each package whose build reads it, a changeset that
+ * names that package, the package that owns the file, or a member of the reader's `fixed` group in
+ * `.changeset/config.json` (one changeset releases every member). A `linked` group covers nothing
+ * (changesets releases a linked package only when a changeset names it), and an `ignore`d package
+ * never needs one. A config.json the check cannot read fails it; a change to it is noted.
  *
- * A change to those files that users cannot see (a refactor, a comment) says so in a git trailer
- * (the last paragraph of the commit message), one per package: `No-changeset: <package> -- <reason>`.
- * A waiver covers the commit that carries it: every commit that changes what the package ships needs
- * its own, and an uncommitted change cannot be waived. A changeset covers the whole change.
- *
- * The change is the working tree (committed or not, untracked files too) against its merge base:
+ * What needs a changeset is the change's tree: the working tree (committed or not, untracked files
+ * too) against the merge base. Commits matter only for waivers: a change to those files that users
+ * cannot see (a refactor, a comment) says so in a git trailer (the last paragraph of the commit
+ * message), `No-changeset: <package> -- <reason>`, or `No-changeset: <file> -- <reason>` for that
+ * file in every package that ships it. A waiver covers the files its commit changes: a file is
+ * waived when every commit that writes its change waives it, a merge commit's own edits included
+ * (a conflict resolution needs the trailer on the merge). A commit whose change to the file is
+ * already in the base (a squash-merged parent branch's commit) writes nothing; nor does a commit
+ * that changes only fields of a package.json that an install never reads. An uncommitted change
+ * cannot be waived. A trailer that names no package and no changed file is noted.
  *
  *   node internal/checks/changeset-needed.ts                against the merge base with origin/main
  *                                                           (no origin/main: local main, said out loud)
@@ -45,15 +59,30 @@
  *
  * Known limits:
  *
- * - A directory a build scans (`readdirSync`, `new URL('<dir>/', …)`) is not followed, only files.
- * - A merge commit's own edits (a conflict resolution) are read for what ships but carry no waiver.
+ * - A read whose path the build computes (`new URL(variable, …)`, `readFileSync(join(…))`,
+ *   `createRequire`) is not followed, nor is a directory a build scans (`readdirSync`,
+ *   `new URL('<dir>/', …)`). Core's macros read its tsconfig.json this way: it counts because every
+ *   `tsconfig*.json` of a package does. A `new URL('<file>', …)` that names no file is taken as
+ *   an output the build writes.
+ * - A relative import in a package's own `src/` that leaves `src/` is not followed.
+ * - A commit whose change a later commit undid still needs its waiver.
+ * - A catalog move is waived by any commit that changes pnpm-workspace.yaml, whatever entry it moves.
  * - CI's base is the pull request's `base.sha`, not the merge commit's first parent; they differ only
  *   when the base moved between the push and the run.
  * - A package name pattern in config.json reads only `*` (any run of characters but `/`); any other
- *   glob syntax fails the check.
+ *   glob syntax, `**` included, fails the check.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	writeFileSync
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseSync } from 'rolldown/utils';
@@ -81,6 +110,16 @@ const BUILD_CONFIGS = [
 const SCRIPT_FILE_RE = /^[\w./-]+\.[cm]?[jt]s$/;
 const URL_READ_RE = /\bnew URL\(\s*(['"])(\.{1,2}\/[^'"\n]*)\1\s*,\s*$/;
 const STRING_RE = /^(['"])([^'"\n]*)\1$/;
+/** A template literal with no `${…}`: a path written out. */
+const PLAIN_TEMPLATE_RE = /^`([^`$\\]*)`$/;
+/** The written-out start of a template literal that computes the rest. */
+const TEMPLATE_HEAD_RE = /^`([^`$\\]*)\$\{/;
+/** The package an installed module path names, and the path inside it. */
+const NODE_MODULES_RE = /(?:^|\/)node_modules\/((?:@[^/]+\/)?[^/]+)(?:\/(.*))?$/;
+/** A bare specifier long enough to name its package: `name/…` or `@scope/name/…`. */
+const BARE_PACKAGE_RE = /^((?:@[^/]+\/)?[^@./][^/]*)\//;
+const TSCONFIG_RE = /^tsconfig[^/]*\.json$/;
+const GLOB_RE = /[*?{}[\]]/;
 /** Generated or installed folders: what a build writes or downloads is not a source it reads. */
 const NOT_SOURCE_RE = /(^|\/)(node_modules|dist)\//;
 const FRONTMATTER_RE = /^---\r?\n([\s\S]*?)\r?\n---/;
@@ -88,7 +127,7 @@ const BUMP_RE = /^\s*['"]?([^'":]+?)['"]?\s*:\s*(major|minor|patch)\s*$/;
 const WAIVER_RE = /^(\S+)\s+--\s+(.*\w.*)$/;
 const RELEASE_CONFIG = '.changeset/config.json';
 /** A package name, or a pattern with `*`: the only glob syntax the check reads. */
-const NAME_PATTERN_RE = /^[\w@./*-]+$/;
+const NAME_PATTERN_RE = /^(?!.*\*\*)[\w@./*-]+$/;
 
 type Json = Record<string, unknown>;
 
@@ -99,11 +138,13 @@ interface Pkg {
 	readonly json: Json;
 }
 
-/** One commit of the change: its sha, its `No-changeset` trailer values, and the files it changes. */
+/** One commit of the change: its sha, its `No-changeset` trailer values, the files it changes (a
+ *  merge: only its own edits, what differs from every parent), and whether it is a merge. */
 export interface Commit {
 	readonly sha: string;
 	readonly waivers: readonly string[];
 	readonly files: readonly string[];
+	readonly merge: boolean;
 }
 
 /** The repository as the check reads it: the change's files, and each file's text on both sides. */
@@ -114,12 +155,16 @@ export interface Change {
 	before(file: string): string | null;
 	/** A file's text now (null: deleted, or a folder). */
 	after(file: string): string | null;
-	/** Every `package.json` of a workspace package (under `packages/` or `internal/`), either side. */
-	readonly manifests: readonly string[];
-	/** The commits since the base, merges left out. */
+	/** Every path at the base or in the working tree. */
+	readonly listing: readonly string[];
+	/** The commits since the base, merges included. */
 	readonly commits: readonly Commit[];
 	/** The files the working tree changes on top of the last commit, untracked ones included. */
 	readonly uncommitted: readonly string[];
+	/** Whether a commit's change to a file is already in the base (it undoes cleanly there). */
+	in_base(sha: string, file: string): boolean;
+	/** A file's text at a revision (null: not there). */
+	show(rev: string, file: string): string | null;
 }
 
 /** What the check found: what blocks the change, and what it chose not to ask, with why. */
@@ -128,20 +173,35 @@ export interface Report {
 	readonly notes: string[];
 }
 
-/** What a published package's build reads, and each import it could not follow. */
+/** What a published package's build reads: files, the packages whose built `dist/` it reads, and
+ *  each import it could not follow. */
 export interface BuildInputs {
 	readonly files: ReadonlySet<string>;
+	readonly dists: ReadonlySet<string>;
 	readonly unresolved: readonly string[];
 }
 
-const git = (root: string, args: string[]): string =>
+const git = (root: string, args: string[], input?: string): string =>
 	execFileSync('git', args, {
 		cwd: root,
 		encoding: 'utf8',
-		maxBuffer: 1 << 28
+		maxBuffer: 1 << 28,
+		input,
+		stdio: ['pipe', 'pipe', 'pipe']
 	});
 
 const lines = (text: string): string[] => text.split('\n').filter(Boolean);
+
+/** Whether `git` exits 0. */
+const succeeds = (root: string, args: string[], input?: string): boolean => {
+	try {
+		git(root, args, input);
+		return true;
+		// oxlint-disable-next-line ogygia/no-silent-failures -- a non-zero exit is the answer: no
+	} catch {
+		return false;
+	}
+};
 
 /** The change in the repository at `root` since it left `base`: the working tree, untracked files
  *  included, against the merge base. */
@@ -153,50 +213,103 @@ export function git_change(root: string, base: string): Change {
 		...untracked
 	]);
 	const tracked_then = new Set(lines(git(root, ['ls-tree', '-r', '--name-only', from])));
-	const manifest = (f: string) => /^(packages|internal)\/.+\/package\.json$/.test(f);
 	const now = lines(git(root, ['ls-files', '--cached', '--others', '--exclude-standard']));
 	const log = git(root, [
 		'log',
-		'--no-merges',
+		'--cc',
 		'--no-renames',
 		'--name-only',
-		'--format=%x1e%H%x1f%(trailers:key=No-changeset,valueonly,unfold)%x1f',
+		'--format=%x1e%H%x1f%P%x1f%(trailers:key=No-changeset,valueonly,unfold)%x1f',
 		`${from}..HEAD`
 	]);
+	const shown = new Map<string, string | null>();
+	const show = (rev: string, file: string): string | null => {
+		const key = `${rev}:${file}`;
+		if (!shown.has(key))
+			shown.set(key, succeeds(root, ['cat-file', '-e', key]) ? git(root, ['show', key]) : null);
+		return shown.get(key) ?? null;
+	};
 	return {
 		files: [...files].sort(),
-		before: (file) => (tracked_then.has(file) ? git(root, ['show', `${from}:${file}`]) : null),
+		before: (file) => (tracked_then.has(file) ? show(from, file) : null),
 		after: (file) => {
 			const at = path.join(root, file);
 			return existsSync(at) && statSync(at).isFile() ? readFileSync(at, 'utf8') : null;
 		},
-		manifests: [...new Set([...tracked_then, ...now].filter(manifest))].sort(),
+		listing: [...new Set([...tracked_then, ...now])].sort(),
 		commits: log
 			.split('\x1e')
 			.filter(Boolean)
 			.map((record) => {
-				const [sha, trailers, changed] = record.split('\x1f');
+				const [sha, parents, trailers, changed] = record.split('\x1f');
 				return {
 					sha,
 					waivers: lines(trailers).map((t) => t.trim()),
-					files: lines(changed)
+					files: lines(changed),
+					merge: parents.trim().split(' ').length > 1
 				};
 			}),
 		uncommitted: [
 			...lines(git(root, ['diff', '--name-only', '--no-renames', 'HEAD'])),
 			...untracked
-		]
+		],
+		in_base: (sha, file) => {
+			const patch = git(root, ['diff', '--binary', '--no-renames', `${sha}^`, sha, '--', file]);
+			if (patch === '') return true;
+			const dir = mkdtempSync(path.join(tmpdir(), 'changeset-base-'));
+			try {
+				const then = tracked_then.has(file)
+					? execFileSync('git', ['show', `${from}:${file}`], { cwd: root, maxBuffer: 1 << 28 })
+					: null;
+				if (then !== null) {
+					mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+					writeFileSync(path.join(dir, file), then);
+				}
+				return succeeds(dir, ['apply', '-R', '--check', '-'], patch);
+			} finally {
+				rmSync(dir, { recursive: true, force: true });
+			}
+		},
+		show
 	};
 }
 
 const parse_json = (text: string | null): Json | null => (text === null ? null : JSON.parse(text));
+
+/** A tsconfig's text as JSON: TypeScript reads comments and trailing commas. */
+function parse_jsonc(text: string): Json {
+	const out: string[] = [];
+	for (let i = 0; i < text.length; i++) {
+		const c = text[i];
+		if (c === '"') {
+			const end = /^"(?:[^"\\\n]|\\.)*"/.exec(text.slice(i));
+			if (!end) throw new SyntaxError(`a string at ${i} does not end`);
+			out.push(end[0]);
+			i += end[0].length - 1;
+		} else if (c === '/' && text[i + 1] === '/') {
+			while (i < text.length && text[i] !== '\n') i++;
+			out.push('\n');
+		} else if (c === '/' && text[i + 1] === '*') {
+			const end = text.indexOf('*/', i + 2);
+			if (end === -1) throw new SyntaxError(`a comment at ${i} does not end`);
+			i = end + 1;
+		} else if (
+			c === ',' &&
+			/^\s*[}\]]/.test(text.slice(i + 1).replace(/^\s*\/\*[\s\S]*?\*\//, ''))
+		) {
+			continue;
+		} else out.push(c);
+	}
+	return JSON.parse(out.join('')) as Json;
+}
 
 /** Every workspace package, by folder, deepest first; and a note for each published package whose
  *  package.json is gone. */
 function workspace(change: Change): { pkgs: Pkg[]; notes: string[] } {
 	const pkgs: Pkg[] = [];
 	const gone: string[] = [];
-	for (const manifest of change.manifests) {
+	for (const manifest of change.listing) {
+		if (!/^(packages|internal)\/.+\/package\.json$/.test(manifest)) continue;
 		const now = parse_json(change.after(manifest));
 		const json = now ?? parse_json(change.before(manifest));
 		if (!json || typeof json.name !== 'string') continue;
@@ -219,15 +332,17 @@ function workspace(change: Change): { pkgs: Pkg[]; notes: string[] } {
 const is_published = (pkg: Pkg): boolean =>
 	pkg.json.private !== true && pkg.dir.startsWith('packages/');
 
+/** A package.json with only the fields an install reads, as one string to compare. */
+const shipped_fields = (json: Json | null): string | null =>
+	json && JSON.stringify(Object.entries(json).filter(([k]) => !UNSHIPPED_FIELDS.has(k)));
+
 /** Why `file` (inside `pkg`) changes what the package ships as its own code, or null. */
 function ships(pkg: Pkg, file: string, change: Change): string | null {
 	const rel = file.slice(pkg.dir.length + 1);
 	if (TEST_FILE_RE.test(rel)) return null;
 	if (rel === 'package.json') {
-		const strip = (json: Json | null) =>
-			json && JSON.stringify(Object.entries(json).filter(([k]) => !UNSHIPPED_FIELDS.has(k)));
 		const [was, is] = [parse_json(change.before(file)), parse_json(change.after(file))];
-		return strip(was) === strip(is) ? null : `${file} (a field an install reads)`;
+		return shipped_fields(was) === shipped_fields(is) ? null : `${file} (a field an install reads)`;
 	}
 	if (rel.startsWith('src/')) return file;
 	const entries = Array.isArray(pkg.json.files) ? (pkg.json.files as string[]) : [];
@@ -250,33 +365,57 @@ function export_target(value: unknown): string | null {
 	return null;
 }
 
-/** The modules a source file imports (static, re-exported or dynamic with a literal) and the files
- *  it reads as `new URL('<path>', import.meta.url)`, from rolldown's parser: comments and strings
- *  are never read as imports. */
+/** The modules a source file imports (static or re-exported, types left out; dynamic with a path
+ *  written out), each `import()` whose path it computes, and the files it reads as
+ *  `new URL('<path>', import.meta.url)`, from rolldown's parser: comments and strings are never
+ *  read as imports. */
 function references(
 	file: string,
 	text: string
-): { imports: string[]; reads: string[]; error: string | null } {
+): {
+	imports: string[];
+	computed: Array<{ arg: string; pkg: string | null }>;
+	reads: string[];
+	error: string | null;
+} {
 	const { module, errors } = parseSync(file, text);
+	const computed: Array<{ arg: string; pkg: string | null }> = [];
 	const imports = [
-		...module.staticImports.map((i) => i.moduleRequest.value),
+		...module.staticImports
+			.filter((i) => i.entries.length === 0 || i.entries.some((e) => !e.isType))
+			.map((i) => i.moduleRequest.value),
 		...module.staticExports.flatMap((e) =>
-			e.entries.flatMap((entry) => (entry.moduleRequest ? [entry.moduleRequest.value] : []))
+			e.entries.flatMap((entry) =>
+				entry.moduleRequest && !entry.isType ? [entry.moduleRequest.value] : []
+			)
 		),
 		...module.dynamicImports.flatMap((d) => {
-			const m = STRING_RE.exec(text.slice(d.moduleRequest.start, d.moduleRequest.end));
-			return m ? [m[2]] : [];
+			const arg = text.slice(d.moduleRequest.start, d.moduleRequest.end).trim();
+			const written = STRING_RE.exec(arg)?.[2] ?? PLAIN_TEMPLATE_RE.exec(arg)?.[1];
+			if (written !== undefined) return [written];
+			const head = TEMPLATE_HEAD_RE.exec(arg)?.[1];
+			computed.push({ arg, pkg: (head && BARE_PACKAGE_RE.exec(head)?.[1]) ?? null });
+			return [];
 		})
 	];
 	const reads = module.importMetas.flatMap((meta) => {
 		const m = URL_READ_RE.exec(text.slice(Math.max(0, meta.start - 300), meta.start));
 		return m ? [m[2]] : [];
 	});
-	return { imports: [...new Set(imports)], reads, error: errors[0]?.message ?? null };
+	return { imports: [...new Set(imports)], computed, reads, error: errors[0]?.message ?? null };
 }
 
-/** What each published package's build reads: its build config and build scripts, then every file
- *  they import or read, followed through relative imports and workspace packages' `exports`. */
+/** Where a module path leads: a source file, a workspace package's built `dist/`, an installed
+ *  package (not this repository's code), or nowhere (null). */
+type Place =
+	| { readonly kind: 'file'; readonly file: string }
+	| { readonly kind: 'dist'; readonly name: string }
+	| { readonly kind: 'installed' };
+const INSTALLED: Place = { kind: 'installed' };
+
+/** What each published package's build reads: its build config, build scripts and tsconfigs, then
+ *  every file they import, read or extend, followed through relative imports and workspace
+ *  packages' `exports`. */
 export function build_inputs(change: Change): Map<string, BuildInputs> {
 	const { pkgs } = workspace(change);
 	const changed = new Set(change.files);
@@ -292,17 +431,28 @@ export function build_inputs(change: Change): Map<string, BuildInputs> {
 		return out;
 	};
 	const exists = (file: string) => !NOT_SOURCE_RE.test(file) && sides(file).length > 0;
-	const relative = (from: string, spec: string): string | null => {
-		const at = path.posix.normalize(path.posix.join(path.posix.dirname(from), spec));
-		const stems = [at, at.replace(/\.[cm]?js$/, '')];
-		for (const stem of stems)
-			for (const ext of EXTENSIONS) if (exists(stem + ext)) return stem + ext;
+	const by_name = [...pkgs].sort((a, b) => b.name.length - a.name.length);
+	const named = (spec: string) =>
+		by_name.find((p) => spec === p.name || spec.startsWith(`${p.name}/`));
+	const place = (at: string, extensions: readonly string[] = EXTENSIONS): Place | null => {
+		const installed = NODE_MODULES_RE.exec(at);
+		if (installed) {
+			const pkg = pkgs.find((p) => p.name === installed[1]);
+			return pkg ? place(path.posix.join(pkg.dir, installed[2] ?? ''), extensions) : INSTALLED;
+		}
+		const owner = pkgs.find((p) => at.startsWith(`${p.dir}/`));
+		if (owner && /^dist(\/|$)/.test(at.slice(owner.dir.length + 1)))
+			return { kind: 'dist', name: owner.name };
+		for (const stem of new Set([at, at.replace(/\.[cm]?js$/, '')]))
+			for (const ext of extensions)
+				if (exists(stem + ext)) return { kind: 'file', file: stem + ext };
 		return null;
 	};
-	const by_name = [...pkgs].sort((a, b) => b.name.length - a.name.length);
-	const workspace_file = (spec: string): string | null | undefined => {
-		const pkg = by_name.find((p) => spec === p.name || spec.startsWith(`${p.name}/`));
-		if (!pkg) return undefined;
+	const relative = (from: string, spec: string, extensions?: readonly string[]): Place | null =>
+		place(path.posix.normalize(path.posix.join(path.posix.dirname(from), spec)), extensions);
+	const workspace_file = (spec: string, extensions?: readonly string[]): Place | null => {
+		const pkg = named(spec);
+		if (!pkg) return INSTALLED;
 		const sub = `.${spec.slice(pkg.name.length)}`;
 		const exports = pkg.json.exports;
 		const target =
@@ -316,31 +466,72 @@ export function build_inputs(change: Change): Map<string, BuildInputs> {
 						: null
 					: export_target((exports as Json)[sub]);
 		if (typeof target !== 'string') return null;
-		const file = path.posix.normalize(path.posix.join(pkg.dir, target));
-		return exists(file) ? file : null;
+		return place(path.posix.normalize(path.posix.join(pkg.dir, target)), extensions);
 	};
+	const module_place = (from: string, spec: string): Place | null =>
+		spec.startsWith('.')
+			? relative(from, spec)
+			: spec.startsWith('/') || spec.startsWith('file:')
+				? null
+				: workspace_file(spec);
 	const out = new Map<string, BuildInputs>();
 	for (const pkg of pkgs) {
 		if (!is_published(pkg)) continue;
 		const files = new Set<string>();
+		const dists = new Set<string>();
 		const unresolved: string[] = [];
 		const own_src = `${pkg.dir}/src/`;
+		const reach = (found: Place, then: (file: string) => void) => {
+			if (found.kind === 'file') then(found.file);
+			else if (found.kind === 'dist' && found.name !== pkg.name) dists.add(found.name);
+		};
+		const tsconfig = (file: string) => {
+			if (files.has(file)) return;
+			files.add(file);
+			for (const text of sides(file)) {
+				let json: Json;
+				try {
+					json = parse_jsonc(text);
+				} catch (error) {
+					unresolved.push(`${file} does not parse (${(error as Error).message})`);
+					continue;
+				}
+				const extended = Array.isArray(json.extends) ? json.extends : [json.extends];
+				for (const spec of extended) {
+					if (typeof spec !== 'string') continue;
+					const found = spec.startsWith('.')
+						? relative(file, spec, ['', '.json'])
+						: module_place(file, spec);
+					if (found) reach(found, tsconfig);
+					else unresolved.push(`${file} extends '${spec}', which the changeset check cannot find`);
+				}
+				for (const entry of [json.files, json.include].flat())
+					if (typeof entry === 'string' && !GLOB_RE.test(entry)) {
+						const found = relative(file, entry, ['']);
+						if (found) reach(found, (f) => files.add(f));
+					}
+			}
+		};
 		const visit = (file: string) => {
 			if (files.has(file)) return;
 			files.add(file);
 			if (file.startsWith(own_src) || !/\.[cm]?[jt]s$/.test(file)) return;
 			for (const text of sides(file)) {
-				const { imports, reads, error } = references(file, text);
+				const { imports, computed, reads, error } = references(file, text);
 				if (error) unresolved.push(`${file} does not parse (${error})`);
+				for (const { arg, pkg } of computed)
+					if (pkg === null || named(pkg))
+						unresolved.push(
+							`${file} imports a path it computes (\`${arg}\`), which the changeset check cannot follow`
+						);
 				for (const spec of imports) {
-					const found = spec.startsWith('.') ? relative(file, spec) : workspace_file(spec);
-					if (found) visit(found);
-					else if (found === null)
-						unresolved.push(`${file} imports '${spec}', which the changeset check cannot find`);
+					const found = module_place(file, spec);
+					if (found) reach(found, visit);
+					else unresolved.push(`${file} imports '${spec}', which the changeset check cannot find`);
 				}
 				for (const spec of reads) {
 					const found = spec.endsWith('/') ? null : relative(file, spec);
-					if (found) files.add(found);
+					if (found) reach(found, (f) => files.add(f));
 				}
 			}
 		};
@@ -351,7 +542,10 @@ export function build_inputs(change: Change): Map<string, BuildInputs> {
 		for (const word of build.split(/[\s;&|]+/))
 			if (SCRIPT_FILE_RE.test(word) && exists(path.posix.join(pkg.dir, word)))
 				visit(path.posix.join(pkg.dir, word));
-		out.set(pkg.name, { files, unresolved: [...new Set(unresolved)] });
+		for (const file of change.listing)
+			if (file.startsWith(`${pkg.dir}/`) && TSCONFIG_RE.test(file.slice(pkg.dir.length + 1)))
+				if (exists(file)) tsconfig(file);
+		out.set(pkg.name, { files, dists, unresolved: [...new Set(unresolved)] });
 	}
 	return out;
 }
@@ -413,24 +607,32 @@ function named(change: Change): Set<string> {
 	return out;
 }
 
-/** The commits that waive each package (`No-changeset: <package> -- <reason>`), and each malformed
- *  trailer. */
-function waivers(change: Change): {
-	waived: Map<string, Set<string>>;
-	problems: string[];
-} {
+const short = (sha: string): string => sha.slice(0, 9);
+
+/** What each commit waives (`No-changeset: <package or file> -- <reason>`), each malformed trailer,
+ *  and a note for each that names no package and no changed file. */
+function waivers(
+	change: Change,
+	pkgs: readonly Pkg[]
+): { waived: Map<string, Set<string>>; problems: string[]; notes: string[] } {
 	const waived = new Map<string, Set<string>>();
 	const problems: string[] = [];
+	const notes: string[] = [];
+	const known = new Set([...pkgs.map((p) => p.name), ...change.files]);
 	for (const commit of change.commits)
 		for (const value of commit.waivers) {
 			const m = WAIVER_RE.exec(value);
-			if (m) waived.set(m[1], (waived.get(m[1]) ?? new Set()).add(commit.sha));
-			else
+			if (!m)
 				problems.push(
 					`commit trailer \`No-changeset: ${value}\` names no package and reason: write \`No-changeset: <package> -- <reason>\``
 				);
+			else if (!known.has(m[1]))
+				notes.push(
+					`commit ${short(commit.sha)}: \`No-changeset: ${value}\` names no package and no file the change touches, so it waives nothing`
+				);
+			else waived.set(commit.sha, (waived.get(commit.sha) ?? new Set()).add(m[1]));
 		}
-	return { waived, problems };
+	return { waived, problems, notes };
 }
 
 /** Which packages release together, from `.changeset/config.json`. */
@@ -484,37 +686,52 @@ function release(change: Change): Release {
 	return out;
 }
 
-const short = (sha: string): string => sha.slice(0, 9);
+/** One reason a package ships a change: the file, why, whether the file is the package's own (in its
+ *  folder, or a catalog entry it installs), and the package that owns a file it does not. */
+interface Shipped {
+	readonly file: string;
+	readonly why: string;
+	readonly own: boolean;
+	readonly owner: string | null;
+}
 
-/** Every package the change ships to users without a changeset naming it, with the files that
+/** Every package the change ships to users without a changeset that covers it, with the files that
  *  make it ship; every malformed waiver and unfollowed build import; and what was not asked. */
 export function changeset_report(change: Change): Report {
 	const { pkgs, notes } = workspace(change);
 	const published = pkgs.filter(is_published);
 	const inputs = build_inputs(change);
-	const touched = new Map<string, { whys: string[]; files: Set<string> }>();
-	const add = (name: string, file: string, why: string) => {
-		const entry = touched.get(name) ?? { whys: [], files: new Set<string>() };
-		entry.whys.push(why);
-		entry.files.add(file);
-		touched.set(name, entry);
+	const owner_of = (file: string) => pkgs.find((p) => file.startsWith(`${p.dir}/`)) ?? null;
+	const touched = new Map<string, Shipped[]>();
+	const add = (name: string, item: Shipped) => {
+		const list = touched.get(name) ?? [];
+		if (!list.some((i) => i.file === item.file && i.why === item.why)) list.push(item);
+		touched.set(name, list);
 	};
 	for (const file of change.files) {
-		const owner = pkgs.find((p) => file.startsWith(`${p.dir}/`));
+		const owner = owner_of(file);
 		const own = owner && is_published(owner) ? ships(owner, file, change) : null;
-		if (owner && own) add(owner.name, file, own);
+		if (owner && own) add(owner.name, { file, why: own, own: true, owner: owner.name });
 		for (const [name, { files }] of inputs) {
 			if (!files.has(file) || (own && owner?.name === name)) continue;
-			add(
-				name,
-				file,
-				file.startsWith(`${published.find((p) => p.name === name)?.dir}/`)
-					? file
-					: `${file} (its build reads it)`
-			);
+			const mine = owner?.name === name;
+			const why = mine ? file : `${file} (its build reads it)`;
+			add(name, { file, why, own: mine, owner: owner?.name ?? null });
 		}
 	}
-	for (const [name, why] of catalog_moves(published, change)) add(name, 'pnpm-workspace.yaml', why);
+	for (const [name, why] of catalog_moves(published, change))
+		add(name, { file: 'pnpm-workspace.yaml', why, own: true, owner: null });
+	for (let grew = true; grew;) {
+		grew = false;
+		for (const [name, { dists }] of inputs)
+			for (const from of dists)
+				for (const item of touched.get(from) ?? [])
+					if (!touched.get(name)?.some((i) => i.file === item.file)) {
+						const why = `${item.file} (its build reads ${from}'s dist)`;
+						add(name, { file: item.file, why, own: false, owner: from });
+						grew = true;
+					}
+	}
 	const problems: string[] = [];
 	for (const { unresolved } of inputs.values())
 		for (const what of unresolved) {
@@ -524,25 +741,56 @@ export function changeset_report(change: Change): Report {
 	const names = named(change);
 	const groups = release(change);
 	problems.push(...groups.problems);
+	if (change.files.includes(RELEASE_CONFIG))
+		notes.push(
+			`${RELEASE_CONFIG} changes here, and the check reads its new \`fixed\` and \`ignore\` lists: a reviewer checks them`
+		);
 	const matches = (patterns: readonly RegExp[], name: string) => patterns.some((p) => p.test(name));
-	const covered = (name: string) =>
-		names.has(name) ||
-		groups.fixed.some((group) => matches(group, name) && [...names].some((n) => matches(group, n)));
-	const { waived, problems: malformed } = waivers(change);
-	problems.push(...malformed);
-	for (const [name, { whys, files }] of [...touched].sort(([a], [b]) => a.localeCompare(b))) {
-		if (covered(name) || matches(groups.ignore, name)) continue;
-		const by = waived.get(name);
-		const unwaived = change.commits
-			.filter((c) => !by?.has(c.sha) && c.files.some((f) => files.has(f)))
-			.map((c) => short(c.sha));
-		if (change.uncommitted.some((f) => files.has(f))) unwaived.push('the uncommitted change');
-		if (by && unwaived.length === 0) continue;
+	const covered = (name: string, item: Shipped) => {
+		if (names.has(name)) return true;
+		if (item.own) return false;
+		if (item.owner !== null && names.has(item.owner)) return true;
+		const group = groups.fixed.find((g) => matches(g, name));
+		return group !== undefined && [...names].some((n) => matches(group, n));
+	};
+	const trailers = waivers(change, pkgs);
+	problems.push(...trailers.problems);
+	notes.push(...trailers.notes);
+	const package_json = new Set(published.map((p) => `${p.dir}/package.json`));
+	const writes = (commit: Commit, file: string) =>
+		commit.files.includes(file) &&
+		(commit.merge || !change.in_base(commit.sha, file)) &&
+		(!package_json.has(file) ||
+			shipped_fields(parse_json(change.show(`${commit.sha}^`, file))) !==
+				shipped_fields(parse_json(change.show(commit.sha, file))));
+	for (const [name, items] of [...touched].sort(([a], [b]) => a.localeCompare(b))) {
+		if (matches(groups.ignore, name)) continue;
+		const open = items.filter((item) => !covered(name, item));
+		if (open.length === 0) continue;
+		const files = [...new Set(open.map((i) => i.file))];
+		const waives = (sha: string, file: string) =>
+			trailers.waived.get(sha)?.has(name) || trailers.waived.get(sha)?.has(file);
+		const by = change.commits.filter((c) => files.some((f) => waives(c.sha, f)));
+		const unwaived: string[] = [];
+		if (by.length > 0) {
+			for (const file of files) {
+				if (change.uncommitted.includes(file)) {
+					unwaived.push('the uncommitted change');
+					continue;
+				}
+				const writers = change.commits.filter((c) => writes(c, file));
+				if (writers.length === 0) unwaived.push(`${file} (no commit since the base writes it)`);
+				for (const c of writers) if (!waives(c.sha, file)) unwaived.push(short(c.sha));
+			}
+			if (unwaived.length === 0) continue;
+		}
+		const whys = open.map((i) => i.why);
 		const more = whys.length > 5 ? `, and ${whys.length - 5} more` : '';
 		const shown = `${whys.slice(0, 5).join(', ')}${more}`;
-		const partial = by
-			? `; the No-changeset trailer in ${[...by].map(short).join(', ')} covers only its own commit, not ${unwaived.join(', ')}`
-			: '';
+		const partial =
+			by.length > 0
+				? `; the No-changeset trailer in ${by.map((c) => short(c.sha)).join(', ')} covers only its own commit, not ${[...new Set(unwaived)].join(', ')}`
+				: '';
 		problems.push(`${name} ships a change (${shown}) and no changeset names it${partial}`);
 	}
 	return { problems, notes };
