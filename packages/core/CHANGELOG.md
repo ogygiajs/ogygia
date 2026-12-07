@@ -1,5 +1,23 @@
 # @ogygia/core
 
+## 0.19.0
+
+### Patch Changes
+
+- [#2643](https://github.com/ogygiajs/ogygia/pull/2643) [`03aa0bc`](https://github.com/ogygiajs/ogygia/commit/03aa0bc0239203f04ab05dc09dc4450ee03880e1) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The markup model now reads a link or other formatting tag that the browser adopts past a block as the browser does: it takes that element out, and the block stays open, so later matches are no longer refused.
+
+- [#2593](https://github.com/ogygiajs/ogygia/pull/2593) [`be2686e`](https://github.com/ogygiajs/ogygia/commit/be2686e92bb59ed946947dd75984198cbc6adb2d) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A failed hydrate's put-back now gives each field the value, tick or chosen option it had before the hydrate, not what the failed component set.
+
+- [#2589](https://github.com/ogygiajs/ogygia/pull/2589) [`0c2c593`](https://github.com/ogygiajs/ogygia/commit/0c2c593a37cc65e02e2a878277619af541f4f85f) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A failed hydrate now puts the server HTML back in a region whose component took it off the page, instead of leaving it empty.
+
+- [#2595](https://github.com/ogygiajs/ogygia/pull/2595) [`c3ba50a`](https://github.com/ogygiajs/ogygia/commit/c3ba50a7f1d8c7a4fdb75bb259b8a1359dbee62f) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A failed hydrate's put-back now gives the region element the attributes it had as its hydrate began, undoing what the failed component set on it.
+
+- [#2594](https://github.com/ogygiajs/ogygia/pull/2594) [`dc36422`](https://github.com/ogygiajs/ogygia/commit/dc364223c7ad8032ce3f026c43a49cab6673e6fb) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A failed hydrate's put-back now keeps an element's open shadow root, declared or script-attached, with its listeners, slots, sheets, typed values and focus, and gives the element the server's attributes and light content.
+
+- [#2639](https://github.com/ogygiajs/ogygia/pull/2639) [`3abfc4f`](https://github.com/ogygiajs/ogygia/commit/3abfc4f5070a3cfd22a527d797d6aceecf9b2b8d) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A region whose component renders no element (only `onMount` or `$effect`) hydrates again with no `hydration_mismatch` warnings, on a csr=false page and inside a lake on a Kit page.
+- Updated dependencies []:
+  - @ogygia/machine@0.19.0
+
 ## 0.18.1
 
 ### Patch Changes
