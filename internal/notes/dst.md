@@ -8,6 +8,14 @@ CDN, deploys and time. A failing seed replays the same run, step for step. This 
 
 happy-dom: only DOM lib with tabs, history, cookies, interceptable fetch, module scripts. Its gaps are patched in the sim, never in happy-dom.
 
+## The differential
+
+The fake browser's gaps were found by luck, each after hundreds of runs. The differential looks for
+them on purpose (`internal/sim/src/differ.ts`): the same calm run played in the simulator and in
+Chromium, Firefox and WebKit, with what ogygia observably did read the same way on both sides
+(`packages/tooling/src/e2e/sim-observe.ts`) and put side by side after every action. A difference
+every browser shows alike is the simulator's; one only some show is an engine's.
+
 ## Known limits
 
 - Server instances of one world share this process's globals, except the `Symbol.for` registry:

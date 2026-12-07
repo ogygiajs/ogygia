@@ -1,6 +1,6 @@
 // THE DIFFERENTIAL'S EYES: what ogygia observably does, read the same way in the simulator's fake
 // browser (happy-dom) and in a real one (the player, ./sim-replay.ts), so the two can be compared
-// action by action (internal/sim/src/differ.ts). A
+// action by action (internal/sim/src/differ.ts; internal/notes/dst.md "The differential"). A
 // difference is a gap in the fake browser (fixed in the simulator) or a bug the fake browser hid.
 //
 // `ear` and `snapshot` run INSIDE a page: no imports, no closures over this module, as Playwright
