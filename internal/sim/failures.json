@@ -254,6 +254,12 @@
 	],
 	"covered": [
 		{
+			"site": "packages/barrels/src/index.ts > barrels > throw:0",
+			"reason": "a test calls the moved barrels() from its old import and asserts the coded refusal",
+			"test": "packages/barrels/test/vite-entry.test.ts",
+			"name": "an old vite.config that imports it from @ogygia/barrels stops with barrels_import_moved, naming the new import"
+		},
+		{
 			"site": "packages/core/src/runtime/hydrate-core.ts > hydrate_island > throw:0",
 			"reason": "a strict hydrate whose render read a failed value fails with that value's error instead of taking Svelte's recovery, which would read it again; proved by hand: the throw made to fall through to the recovery turns the test red (three renders)",
 			"test": "packages/core/test/browser/hydrate-said.test.ts",
