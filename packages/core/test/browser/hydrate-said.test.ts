@@ -1219,3 +1219,86 @@ test('an island whose component takes its region off the page and then throws ge
 	expect(region.isConnected, 'the component took it off').toBe(false);
 	expect(region.innerHTML, 'the server HTML, put back').toBe(html);
 });
+
+function shadow_region(html: string): HTMLElement {
+	const region = document.createElement('ogygia-region');
+	region.innerHTML = html;
+	document.body.append(region);
+	return region;
+}
+
+function fail_hydrate(region: HTMLElement, html: string): void {
+	const throws = (() => {
+		throw new Error('the component throws');
+	}) as unknown as Component<Record<string, unknown>>;
+	expect(() =>
+		hydrate_island(region, '/shadow-then-throws', { default: throws }, html, true)
+	).toThrow('the component throws');
+}
+
+test('an island whose hydrate failed keeps the light content a script slotted by hand into a shadow root', () => {
+	const html = '<x-manual-slots><span>light</span></x-manual-slots>';
+	const region = shadow_region(html);
+	const host = region.querySelector('x-manual-slots')!;
+	const root = host.attachShadow({ mode: 'open', slotAssignment: 'manual' });
+	const slot = document.createElement('slot');
+	root.append(slot);
+	slot.assign(host.querySelector('span')!);
+	fail_hydrate(region, html);
+	const now = region.querySelector('x-manual-slots')!.shadowRoot!.querySelector('slot')!;
+	expect(now.assignedNodes().map((n) => n.textContent)).toEqual(['light']);
+	expect(said.filter((s) => s.includes('island_not_put_back'))).toEqual([]);
+	region.remove();
+});
+
+test('an island whose hydrate failed keeps the very shadow root a script attached, so its listeners and the script’s reference still work', () => {
+	const html = '<x-root-listens><b>light</b></x-root-listens>';
+	const region = shadow_region(html);
+	const root = region.querySelector('x-root-listens')!.attachShadow({ mode: 'open' });
+	root.innerHTML = '<button>in the shadow</button>';
+	let heard = 0;
+	root.addEventListener('click', () => heard++);
+	fail_hydrate(region, html);
+	expect(region.querySelector('x-root-listens')!.shadowRoot, 'the same root').toBe(root);
+	root.querySelector('button')!.click();
+	expect(heard, 'the root’s own listener').toBe(1);
+	region.remove();
+});
+
+const SCOPED =
+	typeof (globalThis as { CustomElementRegistry?: unknown }).CustomElementRegistry === 'function' &&
+	'customElementRegistry' in ShadowRoot.prototype;
+
+test.runIf(SCOPED)(
+	'an island whose hydrate failed keeps the scoped registry of a shadow root a script attached',
+	() => {
+		const html = '<x-scoped-root></x-scoped-root>';
+		const region = shadow_region(html);
+		const registry = new CustomElementRegistry();
+		const root = region.querySelector('x-scoped-root')!.attachShadow({
+			mode: 'open',
+			customElementRegistry: registry
+		} as ShadowRootInit);
+		fail_hydrate(region, html);
+		const now = region.querySelector('x-scoped-root')!.shadowRoot as ShadowRoot & {
+			customElementRegistry?: unknown;
+		};
+		expect(now?.customElementRegistry).toBe(registry);
+		expect(now).toBe(root);
+		region.remove();
+	}
+);
+
+test('an island whose hydrate failed with the focus inside a web component’s own shadow root moves no focus to the fresh component and names it lost (#2437 review 9)', () => {
+	const html = '<x-probe2></x-probe2>';
+	const region = shadow_region(html);
+	const field = region.querySelector('x-probe2')!.shadowRoot!.querySelector('input')!;
+	field.value = 'typed';
+	field.focus();
+	fail_hydrate(region, html);
+	const now = region.querySelector('x-probe2')!;
+	expect(now.shadowRoot?.activeElement ?? null, 'nothing focused in the fresh root').toBe(null);
+	expect(document.activeElement).not.toBe(now);
+	expect(said.filter((s) => s.includes('island_not_put_back')).join('')).toContain('x-probe2');
+	region.remove();
+});
