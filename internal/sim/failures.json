@@ -1394,18 +1394,6 @@
 			"name": "replace: the observer goes at the handoff; a server node put back after it is never removed"
 		},
 		{
-			"site": "packages/compiler/src/vite/index.ts > extensions > throw:0",
-			"reason": "a tombstone: an old svelte.config.js that calls it stops with config_helper_moved, naming the fix",
-			"test": "packages/compiler/test/vite-hooks.test.ts",
-			"name": "a svelte config that still calls ogygia.extensions() or ogygia.preprocess() stops with a coded error pointing at @ogygia/content/vite, not a bare TypeError"
-		},
-		{
-			"site": "packages/compiler/src/vite/index.ts > preprocess > throw:0",
-			"reason": "a tombstone: an old svelte.config.js that calls it stops with config_helper_moved, naming the fix",
-			"test": "packages/compiler/test/vite-hooks.test.ts",
-			"name": "a svelte config that still calls ogygia.extensions() or ogygia.preprocess() stops with a coded error pointing at @ogygia/content/vite, not a bare TypeError"
-		},
-		{
 			"site": "packages/rewrite/src/pass.ts > page_failed > throw:0",
 			"reason": "dev only, and the sim's app has no page rewrite: production says it instead",
 			"test": "packages/rewrite/test/rewrite.test.ts",
