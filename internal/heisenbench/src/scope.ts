@@ -2,26 +2,32 @@
  * THE GATE'S SCOPE (./unmeasured.ts with `--base`): which bench files and which packages' node tests
  * a pull request has to run for the gate to reach the verdict a run of all of them reaches.
  *
- * The verdict fails on three things only:
+ * The verdict fails on five things, and a scoped run must fail on each whenever a full run does:
  *
- *   - an exemption that names no function any more: the inventory decides it, and it always runs;
- *   - a new function no exemption names that no bench and no replayable test measures: only a bench
- *     or a test whose module graph holds that function's file can measure it;
- *   - a bench case that throws: only a bench whose module graph holds a changed file can start to
- *     throw (one that throws on the base fails the base's own full run).
+ *   - an exemption that names no function any more, and a file the transform cannot read: the
+ *     inventory and the gate step decide them, and both always run;
+ *   - a new function no exemption names that no bench and no replayable test measures, and a
+ *     function with a complexity contract that nothing measures: only a bench or a test whose module
+ *     graph runs that function's file can measure it, so each such function is checked (`plan`) with
+ *     every bench and package that runs its file;
+ *   - a bench case that throws: only a bench whose module graph reads a changed file can start to
+ *     throw (one that throws on the base fails the base's own full run, on every push to main).
  *
  * The module graph is read from the files git tracks: every import, `import()`, re-export and
  * relative path written in a file (a fixture read with `new URL('./x', import.meta.url)` too) is an
  * edge, a workspace package named by its specifier is followed through its package.json `exports`
  * and `imports` (a built `dist/` file stands for its `src/` file), and a path that names a folder
- * holds every file under it. A change the graph cannot place (the lockfile, the root package.json,
- * a tsconfig, the gate itself) runs everything.
+ * holds every file under it; the specifiers the bench preload stubs lead to their stubs (./stubs.ts),
+ * and a package's package.json is an edge of every import resolved through it. A change the graph
+ * cannot place (the lockfile, the root package.json, a root config) runs everything, and so does a
+ * change to a file the gate's own run loads (`gate_closure`).
  *
  * @packageDocumentation
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize, sep } from 'node:path';
+import { ISLAND_FILES, ISLAND_STUB, STUBS_DIR, stub_of } from './stubs.ts';
 
 /** A workspace member: its folder (relative to the repository, `/`-separated) and its package.json. */
 export interface Unit {
@@ -106,7 +112,7 @@ export function resolve_bare(
 		const hit = leaves(entry).flatMap((l) =>
 			resolve_path(normalize(join(from.dir, l)).split(sep).join('/'), files, dirs)
 		);
-		return hit.length ? hit : [`${from.dir}/`];
+		return [...(hit.length ? hit : [`${from.dir}/`]), `${from.dir}/package.json`];
 	}
 	const parts = spec.split('/');
 	const name = spec.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0]!;
@@ -125,7 +131,7 @@ export function resolve_bare(
 	const hit = leaves(entry).flatMap((l) =>
 		resolve_path(normalize(join(unit.dir, l)).split(sep).join('/'), files, dirs)
 	);
-	return hit.length ? hit : [`${unit.dir}/`];
+	return [...(hit.length ? hit : [`${unit.dir}/`]), `${unit.dir}/package.json`];
 }
 
 /** Each file's edges: the specifiers and relative paths written in it, resolved. */
@@ -137,6 +143,8 @@ export function module_graph(
 	const dirs = new Set<string>();
 	for (const f of files)
 		for (let d = dirname(f); d !== '.' && !dirs.has(d); d = dirname(d)) dirs.add(d);
+	const stub_files = (name: string) =>
+		[`${STUBS_DIR}${name}.native.ts`, `${STUBS_DIR}${name}.ts`].filter((f) => files.has(f));
 	const out = new Map<string, Set<string>>();
 	for (const [file, text] of texts) {
 		const to = new Set<string>();
@@ -148,15 +156,22 @@ export function module_graph(
 			const path = normalize(join(dirname(file), spec))
 				.split(sep)
 				.join('/');
-			if (!path.startsWith('..')) add(resolve_path(path.replace(/\/$/, ''), files, dirs));
+			if (path.startsWith('..')) return;
+			if (spec.endsWith('/')) {
+				const dir = path.replace(/\/$/, '');
+				if (dirs.has(dir)) add([`${dir}/`]);
+			} else add(resolve_path(path, files, dirs));
 		};
 		for (const m of text.matchAll(SPEC_RE)) {
 			const spec = m[1]!.split('?')[0]!;
+			const stub = stub_of(spec, file);
+			if (stub !== null) add(stub_files(stub));
 			if (spec.startsWith('.')) relative(spec);
 			else if (!spec.startsWith('/') && !spec.includes(':'))
 				add(resolve_bare(spec, from, units, files, dirs));
 		}
 		for (const m of text.matchAll(URL_RE)) relative(m[1]!.split('?')[0]!);
+		if (text.includes(ISLAND_FILES)) add(stub_files(ISLAND_STUB));
 		if (LOOSE_PATHS.test(file))
 			for (const m of text.matchAll(RELATIVE_RE)) {
 				const spec = m[1]!.split('?')[0]!;
@@ -200,12 +215,16 @@ export type Changes =
 	| { everything: true; because: string }
 	| { everything: false; paths: Set<string> };
 
-/** `everything` when a changed path sits in the gate itself (internal/heisenbench) or outside every
- *  unit and is not inert; else the changed paths. */
-export function changes_of(changed: readonly string[], units: readonly Unit[]): Changes {
+/** `everything` when a changed path is one the gate's own run loads (`gate`, ./scope.ts
+ *  `gate_closure`) or sits outside every unit and is not inert; else the changed paths. */
+export function changes_of(
+	changed: readonly string[],
+	units: readonly Unit[],
+	gate: ReadonlySet<string>
+): Changes {
 	const paths = new Set<string>();
 	for (const path of changed) {
-		if (path.startsWith('internal/heisenbench/')) return { everything: true, because: path };
+		if (gate.has(path)) return { everything: true, because: path };
 		if (unit_of(path, units)) {
 			paths.add(path);
 			continue;
@@ -220,6 +239,40 @@ export function changes_of(changed: readonly string[], units: readonly Unit[]): 
 export function reaches_any(reached: ReadonlySet<string>, wanted: ReadonlySet<string>): boolean {
 	for (const w of wanted) if (reached.has(w)) return true;
 	return false;
+}
+
+/** The files the gate's own run loads: every file of the gate (internal/heisenbench) and every
+ *  package's tsdown config (which decides what the macros compile for a bench), and all they run. A
+ *  change to one can change any bench or test run. */
+export function gate_closure(graph: Graph): Set<string> {
+	const roots = [...graph.keys()].filter(
+		(f) => f.startsWith('internal/heisenbench/') || /^packages\/[^/]+\/tsdown\.config\.ts$/.test(f)
+	);
+	return reach(roots, graph).run;
+}
+
+/** What one bench file or one package's tests reach (`reach`). */
+export type Reached = { run: ReadonlySet<string>; read: ReadonlySet<string> };
+
+/** What a scoped run runs: the functions whose verdict it checks (each new function no exemption
+ *  names, and every contracted function), the bench files that read a changed file or run a checked
+ *  function's file, and the packages whose tests run a checked function's file. */
+export function plan(o: {
+	changed: ReadonlySet<string>;
+	benches: readonly { file: string; reached: Reached }[];
+	tests: readonly { pkg: string; reached: Reached }[];
+	fresh: readonly string[];
+	contracts: readonly string[];
+}): { checked: Set<string>; benches: string[]; packages: string[] } {
+	const checked = new Set([...o.fresh, ...o.contracts]);
+	const files = new Set([...checked].map(file_of_function));
+	return {
+		checked,
+		benches: o.benches
+			.filter((b) => reaches_any(b.reached.read, o.changed) || reaches_any(b.reached.run, files))
+			.map((b) => b.file),
+		packages: o.tests.filter((t) => reaches_any(t.reached.run, files)).map((t) => t.pkg)
+	};
 }
 
 /** The source file of a function id (`packages/core/src/x.ts > f` → `packages/core/src/x.ts`). */

@@ -90,11 +90,13 @@ test('a bare specifier resolves every condition of its exports entry, and dist m
 	const dirs = new Set(['packages/core', 'packages/core/src', 'packages/core/src/wire']);
 	assert.deepEqual(resolve_bare('@x/core', null, UNITS, files, dirs), [
 		'packages/core/src/index.ts',
-		'packages/core/src/index.ts'
+		'packages/core/src/index.ts',
+		'packages/core/package.json'
 	]);
 	assert.deepEqual(resolve_bare('@x/core/wire', null, UNITS, files, dirs), [
 		'packages/core/src/wire/node.ts',
-		'packages/core/src/wire/browser.ts'
+		'packages/core/src/wire/browser.ts',
+		'packages/core/package.json'
 	]);
 });
 
@@ -102,7 +104,8 @@ test('a # specifier resolves through its own package imports, and only there', (
 	const files = new Set(['packages/core/src/contract/hash.ts']);
 	const dirs = new Set(['packages/core', 'packages/core/src', 'packages/core/src/contract']);
 	assert.deepEqual(resolve_bare('#hash', UNITS[0]!, UNITS, files, dirs), [
-		'packages/core/src/contract/hash.ts'
+		'packages/core/src/contract/hash.ts',
+		'packages/core/package.json'
 	]);
 	assert.deepEqual(resolve_bare('#hash', null, UNITS, files, dirs), []);
 });
@@ -110,8 +113,14 @@ test('a # specifier resolves through its own package imports, and only there', (
 test('an exports entry that names nothing falls back to the whole package, and an outside package to nothing', () => {
 	const files = new Set(['packages/flags/src/a.ts']);
 	const dirs = new Set(['packages/flags', 'packages/flags/src']);
-	assert.deepEqual(resolve_bare('@x/flags/missing', null, UNITS, files, dirs), ['packages/flags/']);
-	assert.deepEqual(resolve_bare('@x/flags/other', null, UNITS, files, dirs), ['packages/flags/']);
+	assert.deepEqual(resolve_bare('@x/flags/missing', null, UNITS, files, dirs), [
+		'packages/flags/',
+		'packages/flags/package.json'
+	]);
+	assert.deepEqual(resolve_bare('@x/flags/other', null, UNITS, files, dirs), [
+		'packages/flags/',
+		'packages/flags/package.json'
+	]);
 	assert.deepEqual(resolve_bare('svelte/compiler', null, UNITS, files, dirs), []);
 });
 

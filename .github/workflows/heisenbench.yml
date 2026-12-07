@@ -6,14 +6,15 @@ name: heisenbench
 # for the app benchmark once the preview is published). Heisenbench's section comes first in the PR's
 # one benchmark comment.
 #
-# A push to main needs nothing here: the `ogygia-main` request pkg-pr-new.yml sends after the
+# A push to main asks for no Heisenbench run here: the `ogygia-main` request pkg-pr-new.yml sends after the
 # publish runs Heisenbench over every bench file too. Forks, drafts and version PRs are skipped, like the
 # app benchmark. The request never fails: without BENCH_TOKEN it skips with a notice, and a refused
 # request only warns.
 #
 # The `unmeasured` job runs here, in this repository: it fails a PR that adds a function nothing
-# measures (see the job). On a PR it runs only what the change can reach; a manual run and the weekly
-# run on main run everything and list every function that was unmeasured before.
+# measures (see the job). On a PR it runs only what the change can reach. Every push to main, a manual
+# run and the weekly run run everything and list every function that was unmeasured before: a scoped
+# PR run is exact only while main passes the full gate, so a main that stops passing fails at once.
 #
 # A PR asks for a Heisenbench run only when it carries `ci:bench` (or `ci:full`), added by hand
 # (.github/scripts/ci-labels.ts): no PR earns it. Adding the label starts the run. The unmeasured gate
@@ -28,7 +29,22 @@ on:
       - 'packages/*/src/**'
       - 'packages/*/bench/**'
       - 'packages/*/test/**'
+      - 'packages/*/package.json'
+      - 'packages/*/tsdown.config.ts'
       - 'internal/heisenbench/**'
+      - 'internal/macros/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/heisenbench.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'packages/*/src/**'
+      - 'packages/*/bench/**'
+      - 'packages/*/test/**'
+      - 'packages/*/package.json'
+      - 'packages/*/tsdown.config.ts'
+      - 'internal/heisenbench/**'
+      - 'internal/macros/**'
       - 'pnpm-lock.yaml'
       - '.github/workflows/heisenbench.yml'
   workflow_dispatch:
@@ -110,8 +126,8 @@ jobs:
   # The measurement-source gate (internal/heisenbench/src/unmeasured.ts): every function in
   # packages/<pkg>/src needs a bench file that runs it or a unit test whose inputs replay. Fails only
   # on functions this PR adds with neither (and no exemption in internal/heisenbench/unmeasured.json).
-  # On a PR it runs only the benches and tests that can change its verdict; the manual and weekly runs
-  # run everything and list what was unmeasured before in the job summary, not failed. An exemption
+  # On a PR it runs only the benches and tests that can change its verdict; a push to main, the
+  # manual and the weekly runs run everything and list what was unmeasured before in the job summary, not failed. An exemption
   # that names no function any more fails it too.
   unmeasured:
     if: >-

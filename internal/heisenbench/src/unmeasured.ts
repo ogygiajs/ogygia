@@ -18,13 +18,13 @@
  * One whose id names no function any more fails the gate too (./stale.ts).
  *
  * With `--base`, the gate runs only what can change its verdict (./scope.ts): the inventories
- * first; then the bench files whose module graph holds a changed file (a case that throws fails the
- * gate); then, only for the functions whose verdict the change can move (a new function no
- * exemption names, and a contracted function that a bench or test reaching a changed file runs), the
- * bench files and the node tests of the packages whose graph runs their files, recording those alone. A change the
- * graph cannot place (the lockfile, a root config, the gate itself) runs everything, and so does
- * `--full`, which also lists every function that was unmeasured before (the weekly run and the
- * workflow's manual run). Bench files and packages run side by side, as many as the machine has
+ * first; then the bench files whose module graph reads a changed file (a case that throws fails the
+ * gate) or runs the file of a function it checks (each new function no exemption names and every
+ * contracted function); then the node tests of the packages whose graph runs those files, recording
+ * those functions alone; then the gate step, always. A change the graph cannot place (the lockfile,
+ * a root config) or one to a file the gate's own run loads runs everything, and so does `--full`,
+ * which also lists every function that was unmeasured before (every push to main, the weekly run and
+ * the workflow's manual run). Bench files and packages run side by side, as many as the machine has
  * cores (`--jobs` to say otherwise).
  *
  * `--ids-only` (seconds, run it before sending a PR): steps 2 and 5's inventories only, no bench, test
@@ -65,12 +65,13 @@ import { as_run, compile_as_run } from './macros.ts';
 import {
 	changed_files,
 	changes_of,
-	file_of_function,
+	gate_closure,
 	module_graph,
+	plan,
 	reach,
-	reaches_any,
 	tracked_files,
-	workspace_units
+	workspace_units,
+	type Reached
 } from './scope.ts';
 
 const { values } = parseArgs({
@@ -377,9 +378,6 @@ if (ids_only) {
 	process.exit(gone.length ? 1 : 0);
 }
 
-/** What a run reaches from one bench file or from one package's tests (./scope.ts `reach`). */
-type Reached = ReturnType<typeof reach>;
-
 /** The scope a `--base` run needs, or why it runs everything: the changed paths, and what every bench
  *  file and every package's tests reach. */
 function scope_of(base: string):
@@ -390,9 +388,9 @@ function scope_of(base: string):
 			tests: { pkg: string; reached: Reached }[];
 	  } {
 	const units = workspace_units(REPO_ROOT);
-	const changes = changes_of(changed_files(REPO_ROOT, base), units);
-	if (changes.everything) return { everything: changes.because };
 	const graph = module_graph(tracked_files(REPO_ROOT), units);
+	const changes = changes_of(changed_files(REPO_ROOT, base), units, gate_closure(graph));
+	if (changes.everything) return { everything: changes.because };
 	const files = [...graph.keys()];
 	const benches = bench_packages()
 		.flatMap((p) => p.files)
@@ -425,89 +423,74 @@ if (scope && 'benches' in scope) {
 	const base_inventory = base_inventory_of(values.base!);
 	const fresh = fresh_of(inventory, base_inventory);
 	for (const f of fresh) log(`new, no exemption: ${f.id}`);
-	const touched = (r: { reached: Reached }) => reaches_any(r.reached.read, scope.changed);
-	const roots = [...scope.benches, ...scope.tests];
 	const contracts = (
 		(JSON.parse(readFileSync(inventory, 'utf8')) as { contracts?: { id: string }[] }).contracts ??
 		[]
-	).filter((c) => roots.some((r) => touched(r) && r.reached.run.has(file_of_function(c.id))));
-	const checked = new Set([...fresh, ...contracts].map((f) => f.id));
-	const checked_files = new Set([...checked].map(file_of_function));
-	const benches = scope.benches
-		.filter((b) => touched(b) || reaches_any(b.reached.run, checked_files))
-		.map((b) => b.file);
+	).map((c) => c.id);
+	const picked = plan({
+		changed: scope.changed,
+		benches: scope.benches,
+		tests: scope.tests,
+		fresh: fresh.map((f) => f.id),
+		contracts
+	});
 	log(
-		`scoped: ${benches.length} bench file(s); ${fresh.length} new function(s) no exemption names; ${contracts.length} contracted function(s) the change can reach`
+		`scoped: ${picked.benches.length} bench file(s); ${fresh.length} new function(s) no exemption names; ${contracts.length} contracted function(s)`
 	);
-	const reports = await run_benches(benches);
+	const reports = await run_benches(picked.benches);
 	const threw = threw_of(reports);
-	const head = [`Scoped run (${benches.length} bench file${benches.length === 1 ? '' : 's'}`];
-	let gate_status = 0;
-	let gate_md = checked.size
-		? ''
-		: 'No new function without a measurement source, and no contracted function the change can reach.\n';
-	if (checked.size) {
-		inventory_now(reports);
-		const scoped_inventory = join(out, 'inventory-scoped.json');
-		const whole = JSON.parse(readFileSync(inventory, 'utf8')) as { contracts?: { id: string }[] };
-		whole.contracts = (whole.contracts ?? []).filter((c) => checked.has(c.id));
-		writeFileSync(scoped_inventory, `${JSON.stringify(whole)}\n`);
-		const targets_file = join(out, 'targets.json');
-		const targets = JSON.parse(readFileSync(targets_file, 'utf8')) as Record<string, string[]>;
-		const only: Record<string, string[]> = {};
-		for (const [file, names] of Object.entries(targets)) {
-			const kept = names.filter((n) => checked.has(`${file} > ${n}`));
-			if (kept.length) only[file] = kept;
-		}
-		writeFileSync(targets_file, `${JSON.stringify(only, null, '\t')}\n`);
-		const packages = Object.keys(only).length
-			? scope.tests.filter((t) => reaches_any(t.reached.run, checked_files)).map((t) => t.pkg)
-			: [];
-		head.push(`, the node tests of ${packages.length ? packages.join(', ') : 'no package'}`);
-		const records = join(out, 'records');
-		mkdirSync(records, { recursive: true });
-		if (!values['no-record'] && packages.length)
-			await record_tests(packages, targets_file, records);
-		const replay = join(out, 'replay.json');
-		heisenbench_cli(['replay', '--records', records, '--root', '.', '--out', replay], {
-			preload: true
-		});
-		const heisen_md = join(out, 'heisenbench-gate.md');
-		const gate_args = [
-			'unmeasured',
-			'--inventory',
-			scoped_inventory,
-			...reports_args(reports),
-			'--records',
-			records,
-			'--replay',
-			replay,
-			'--exempt',
-			EXEMPT,
-			'--out',
-			join(out, 'gate.json'),
-			'--md',
-			heisen_md,
-			'--base-inventory',
-			base_inventory
-		];
-		const skipped = join(records, 'skipped.txt');
-		if (existsSync(skipped)) {
-			const ids = [...new Set(readFileSync(skipped, 'utf8').split('\n').filter(Boolean))].sort();
-			writeFileSync(join(out, 'skipped.json'), `${JSON.stringify(ids)}\n`);
-			gate_args.push('--skipped', join(out, 'skipped.json'));
-		}
-		gate_status = heisenbench_cli(gate_args);
-		const text = existsSync(heisen_md) ? readFileSync(heisen_md, 'utf8') : '';
-		const cut = ['Exemptions that no longer apply', '<details>']
-			.map((m) => text.indexOf(m))
-			.filter((i) => i >= 0);
-		gate_md = cut.length ? text.slice(0, Math.min(...cut)) : text;
+	inventory_now(reports);
+	const targets_file = join(out, 'targets.json');
+	const targets = JSON.parse(readFileSync(targets_file, 'utf8')) as Record<string, string[]>;
+	const only: Record<string, string[]> = {};
+	for (const [file, names] of Object.entries(targets)) {
+		const kept = names.filter((n) => picked.checked.has(`${file} > ${n}`));
+		if (kept.length) only[file] = kept;
 	}
+	writeFileSync(targets_file, `${JSON.stringify(only, null, '\t')}\n`);
+	const packages = Object.keys(only).length ? picked.packages : [];
+	const records = join(out, 'records');
+	mkdirSync(records, { recursive: true });
+	if (!values['no-record'] && packages.length) await record_tests(packages, targets_file, records);
+	const replay = join(out, 'replay.json');
+	heisenbench_cli(['replay', '--records', records, '--root', '.', '--out', replay], {
+		preload: true
+	});
+	const heisen_md = join(out, 'heisenbench-gate.md');
+	const gate_args = [
+		'unmeasured',
+		'--inventory',
+		inventory,
+		...reports_args(reports),
+		'--records',
+		records,
+		'--replay',
+		replay,
+		'--exempt',
+		EXEMPT,
+		'--out',
+		join(out, 'gate.json'),
+		'--md',
+		heisen_md,
+		'--base-inventory',
+		base_inventory
+	];
+	const skipped = join(records, 'skipped.txt');
+	if (existsSync(skipped)) {
+		const ids = [...new Set(readFileSync(skipped, 'utf8').split('\n').filter(Boolean))].sort();
+		writeFileSync(join(out, 'skipped.json'), `${JSON.stringify(ids)}\n`);
+		gate_args.push('--skipped', join(out, 'skipped.json'));
+	}
+	const gate_status = heisenbench_cli(gate_args);
+	const text = existsSync(heisen_md) ? readFileSync(heisen_md, 'utf8') : '';
+	const cut = ['Exemptions that no longer apply', '<details>']
+		.map((m) => text.indexOf(m))
+		.filter((i) => i >= 0);
 	const took = Math.round((Date.now() - t0) / 1000);
-	head.push(`, ${took} s). What was unmeasured before is listed by the full run (\`--full\`).\n\n`);
+	const head = `Scoped run (${picked.benches.length} bench file${picked.benches.length === 1 ? '' : 's'}, the node tests of ${packages.length ? packages.join(', ') : 'no package'}, ${took} s). What was unmeasured before is listed by the full run (\`--full\`).\n\n`;
+	const gate_md = cut.length ? text.slice(0, Math.min(...cut)) : text;
 	const status = gate_status !== 0 || stale.gone.length > 0 || threw.any ? 1 : 0;
-	finish(`${head.join('')}${gate_md}${stale.md}${threw.md}`, status);
+	finish(`${head}${gate_md}${stale.md}${threw.md}`, status);
 }
 
 // The full run: every bench file, every package's node tests
