@@ -68,6 +68,14 @@ describe('a start tag for a formatting element the browser adopts away past a bl
 		}
 	);
 
+	test('an exact adoption is a doubt that ends at once: what was open around it is rebuilt, what opens after is not', () => {
+		const open = read(['a', 'div']);
+		const before = open.doubts;
+		open.end('a');
+		expect(open.doubts).toBe(before + 1);
+		expect(open.doubt).toBe(-1);
+	});
+
 	test('an </a> past a block with a <span> above it: the browser drops the span too, so the model is unsure', () => {
 		const open = read(['a', 'div', 'span', '/a']);
 		expect(open.unsure).not.toBe('');
