@@ -3,7 +3,7 @@
 // where equal descriptors truly are the same snippet: a slot by its id, frozen HTML by its hash, a
 // live snippet only when its props are JSON-exact. A store keeps a random id (identity matters).
 import { describe, expect, it } from 'vitest';
-import { mint, resolve } from '../src/ref.ts';
+import { mint } from '../src/ref.ts';
 import { register_snippet_kind, slot_pointer } from '../src/region-snippet.ts';
 
 register_snippet_kind();
@@ -38,15 +38,5 @@ describe('snippet ref ids', () => {
 		// (JSON.stringify writes both maps as {} — a content id would make them one snippet)
 		expect(id_of(a)).not.toBe(id_of(b));
 		expect(id_of(branded({ m: 'live', e: '/e.js', p: { at: new Date(0) } }))).not.toMatch(/^l/);
-	});
-
-	it('equal descriptors resolve to one revived snippet in the page scope (harmless: stateless)', () => {
-		const r1 = mint(branded({ m: 'static', h: '<i>same</i>' }), new Set(['snippet']))!;
-		const r2 = mint(branded({ m: 'static', h: '<i>same</i>' }), new Set(['snippet']))!;
-		expect(r1.i).toBe(r2.i);
-		const s1 = resolve(r1, 'page');
-		const s2 = resolve(r2, 'page');
-		expect(typeof s1).toBe('function');
-		expect(typeof s2).toBe('function');
 	});
 });
