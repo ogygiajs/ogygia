@@ -52,10 +52,10 @@ with no line, or a line naming something that does not exist (`internal/checks/i
 
 **Defaults:**
 
-| Knob                | Default        | Why                                                                                     |
-| ------------------- | -------------- | --------------------------------------------------------------------------------------- |
-| TTL (`regions.ttl`) | **3600s** (1h) | Harvested URLs age out; long enough for typical tabs. Clamp `[60, 86400]`.              |
-| `sessionCookie`     | **off**        | Prerender / shared CDN HTML cannot bind a request cookie. Opt in for personalized HTML. |
+| Knob            | Default        | Why                                                                                     |
+| --------------- | -------------- | --------------------------------------------------------------------------------------- |
+| TTL (`ttl`)     | **3600s** (1h) | Harvested URLs age out; long enough for typical tabs. Clamp `[60, 86400]`.              |
+| `sessionCookie` | **off**        | Prerender / shared CDN HTML cannot bind a request cookie. Opt in for personalized HTML. |
 
 **Do not:**
 
@@ -161,7 +161,7 @@ A client build fails (`secret_in_client_chunk`) when a chunk or asset holds a si
 
 **What:** SPA head merge skips `<base>` and dangerous `meta[http-equiv]` (refresh / CSP / set-cookie; `packages/core/src/runtime/head-deny.ts`), and the head never gains one after the first document (the rule `rule_head_adopted`, in dev and at the end of every e2e test). Only `script[type=module][data-ogygia-runtime]` is retained across navigations, and only the first document's own: a fetched page's runtime script is never adopted, even at another address (`never_adopted`, #2236), and the rule reports one that came later. The router starts only when `meta[name=ogygia-router]` is present **and** the document is not Kit-booted (`csr=true`). Navigating toward a Kit-bootstrap HTML response does a full load.
 
-**Why:** Adopting `<base>` rewrites relative capability fetches. Keeping every module script forever leaks memory across SPA pages. Dual routers on a Kit page would fight click interception — gradual migration needs root `<OgygiaRouter/>` to be a no-op on `csr=true` routes.
+**Why:** Adopting `<base>` rewrites relative capability fetches. Keeping every module script forever leaks memory across SPA pages.
 
 **Do not:** Assume SPA body swap can boot Kit inline scripts (it cannot — that is why Kit targets full-load).
 
@@ -460,6 +460,16 @@ paths is a server-side request forgery (cloud metadata, intranet hosts) or a mem
 **Do not:** Call `net.fetch` with signed headers anywhere but `peer_fetch`. Follow a redirect on a signed hop, or fail it over to the next origin as if there were no answer. Read a document out of a redirect's body.
 
 **Enforced by:** `packages/federation/test/peer-redirect.test.ts > a signed request a peer answers with a redirect to another origin`, `packages/federation/test/peer-code-origins.test.ts > a peer fragment’s runtime origin > not from a redirect: it is never followed, so no answer from another origin is read`, `ogygia/one-signed-hop`, `packages/federation/test/peer-code-origins.test.ts > a peer fragment’s runtime origin > a fetch the app replaced that follows a redirect anyway`, `packages/federation/test/peer-redirect.test.ts > an opaque redirect (status 0, as a browser fetch gives one in manual mode)`, `packages/federation/test/peer-endpoints.test.ts > a region of the peer's own inside its fragment > an answer a replaced fetch brought back from another origin is not the region's: never swapped in`, `packages/federation/test/tools.test.ts > probePeer > a peer that redirects is never followed: its page endpoint reads as the redirect, and it has no catalog`, `packages/federation/test/tools.test.ts > probePeer > an answer a replaced fetch brought back from another origin is not the peer’s`, `internal/checks/attack-surface.test.ts > every place a request is signed with the app key is listed, but not the signer itself`
+
+---
+
+## DOM-OWNERSHIP — every region node has one owner
+
+**What:** Every node in a region has one owner (`foreign`, `region`, `page`, `static`, `walk`). Every ogygia DOM writer (drift repair, morph, raw swaps, attribute sync) asks `owner_of()` (`packages/core/src/runtime/ownership.ts`) and obeys one table: a writer never touches a node another owner holds.
+
+**Why:** A third-party widget inside `{@html}`, a lake, or slot content must survive hydration, repair and morph with its node identity kept.
+
+**Enforced by:** `packages/core/test/browser/dom-ownership.test.ts > owner_of: declared foreign, region, slot, static, walk — one precedence`, `packages/core/test/browser/dom-ownership.test.ts > slot content (host-page owned) is never compared or rewritten by the repair`, `apps/palaestra/e2e/dom-ownership.spec.ts > browser: the widget reworks its light DOM, the island wakes, every node stays`
 
 ---
 

@@ -7,8 +7,8 @@ races and odd orderings that hand-written tests do not think of.
 Internal. Never published. It runs built apps: the palaestra by default, `apps/sim-gen` (an app
 written from a seed), `apps/sim-gen-peer`, and the `examples/mfe` apps.
 
-The full story (the layers, the faults, the oracles, how to add one) is in
-[`internal/notes/dst.md`](../notes/dst.md). Read it before you change anything here.
+What the code cannot say (why happy-dom, known limits, how a finding is filed, how to add an
+oracle) is in [`internal/notes/dst.md`](../notes/dst.md).
 
 ## Run
 

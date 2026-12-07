@@ -12,18 +12,6 @@ retry, or come from somewhere other than its own fetch (a twin at the same addre
 preload, a write at its address). If you change how a hole moves, update this note in the same PR.
 The diagrams below are drawn from the machines and checked by `packages/core/test/flow-docs.test.ts`.
 
-## 1. Vocabulary
-
-- **Hole**: a region whose server HTML is a fallback; its real HTML is fetched from the region
-  endpoint (`endpoint` attribute, a signed address).
-- **Answer**: HTML for the hole. **Kept**: the server answered `keepFallback()`: the fallback is the
-  right answer for this visitor.
-- **Address**: the hole's endpoint URL. Holes at one address are **twins**; one fetch answers them
-  all (a flight per address).
-- **Refused**: an answer that may not enter the page (redirected, a whole document): the fallback
-  stands and nothing retries.
-- **Schedule** (`when`, `prefetch`): when the hole fetches; its listeners belong to `armed`.
-
 ## 2. The guiding rule
 
 > A hole shows its fallback until an answer for it lands, and only an answer for it. Its own fetch
@@ -36,8 +24,6 @@ So:
 - a failed fetch only retries while nothing is on screen; with an answer up, it goes back to rest;
 - a hole that leaves the page drops its schedules, its retry, and its place in a shared fetch; the
   answer stays with the element, so a region put back keeps what it showed.
-
-## 3. The fetch
 
 <!-- graph:hole -->
 
@@ -65,18 +51,6 @@ stateDiagram-v2
 ```
 
 <!-- /graph -->
-
-- **idle**: not asked yet, or its fetch ended.
-- **armed** `{attempts}`: its schedule is set.
-- **fetching** `{attempts, revalidate}`: its fetch is a task of this visit (`hole.scope.task`).
-- **retrying** `{attempts, revalidate}`: a fetch failed; it waits to try again. With nothing on
-  screen it waits with the page's other failed holes for the page's one try
-  (`runtime/hole-retries.ts`, the `page-retry` machine: `calm`, `waiting` for the backoff,
-  `trying` until the try's answer), and goes to `failed` if the page gives them up.
-- **failed**: refused, or out of tries. The fallback (or the answer before) stands.
-
-## 4. What is on screen
-
 <!-- graph:hole-answer -->
 
 ```mermaid
@@ -91,28 +65,6 @@ stateDiagram-v2
 ```
 
 <!-- /graph -->
-
-- **none**: the fallback.
-- **answered**: an answer is swapped in. Each later answer is a move of its own
-  (`answered → answered`), so `trace()` and devtools see every one.
-- **kept**: it answered `keepFallback()`; the fallback stands as its answer (`kept → kept` when it
-  says so again).
-
-Which answer is newer is the frame store's call, not the hole's: a decoded command answer is ordered
-by its data version first, then by request ticket (`internal/notes/frames.md`).
-
-Where each move is made (`core.ts`):
-
-| Move                                      | Where             | Why                                                                                         |
-| ----------------------------------------- | ----------------- | ------------------------------------------------------------------------------------------- |
-| `idle`/`retrying`/`failed → armed`        | `#hole_armed()`   | a schedule is set (not while a fetch is in flight)                                          |
-| → `fetching`                              | `#fetch_html()`   | the schedule fired, or a refresh                                                            |
-| `fetching → idle`                         | `#fetch_html()`   | its answer came back to this visit                                                          |
-| `fetching → idle`                         | `#bind()`         | a refresh re-minted it at a new address: the fetch out at the old one is left               |
-| `fetching → retrying` / `idle` / `failed` | `#fetch_failed()` | a try failed: retry while nothing is on screen; rest if an answer is up; give up when final |
-| `armed`/`retrying`/`failed → idle`        | `#answered()`     | an answer landed from anywhere                                                              |
-| `hole-answer` → `answered` / `kept`       | `#answered()`     | every answer that lands is a move, the same kind again included                             |
-| any → `idle`                              | teardown          | the region left the page                                                                    |
 
 ## 5. Scenarios
 
@@ -198,22 +150,3 @@ answer, and the second answer is the one on screen`.
 
 1. The first answer: `none → answered`.
 2. A refresh answers again: `answered → answered`, and the second answer is the one on screen.
-
-## 6. Rough edges
-
-None open.
-
-## 7. Tracing it
-
-Scenario 5.1 in a trace (`@ogygia/machine` `trace()`), in outline (the numbers are the order each
-machine first moved, and wake lines are left out):
-
-```
-hole#1 idle -> fetching
-hole#2 idle -> fetching
-hole#1 fetching -> retrying
-hole-answer#2 none -> answered
-hole#2 fetching -> idle
-hole-answer#1 none -> answered
-hole#1 retrying -> idle
-```
