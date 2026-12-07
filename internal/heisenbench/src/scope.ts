@@ -53,8 +53,7 @@ const INERT: readonly RegExp[] = [
 ];
 
 const CODE_EXT = /\.(?:[cm]?[jt]sx?|svelte|svx)$/;
-const SPEC_RE =
-	/(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*|\bexport\s*\*\s*from\s*)['"]([^'"\n]+)['"]/g;
+const SPEC_RE = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*)['"]([^'"\n]+)['"]/g;
 const RELATIVE_RE = /['"`](\.\.?\/[^'"`\s$]*)['"`]/g;
 const URL_RE = /\b(?:new\s+URL|import\.meta\.glob)\s*\(\s*\[?\s*['"`](\.\.?\/[^'"`\s$]*)['"`]/g;
 /** A file whose loose relative strings are paths (a test, a bench, a config, a script): in other
@@ -143,8 +142,7 @@ export function module_graph(
 	const dirs = new Set<string>();
 	for (const f of files)
 		for (let d = dirname(f); d !== '.' && !dirs.has(d); d = dirname(d)) dirs.add(d);
-	const stub_files = (name: string) =>
-		[`${STUBS_DIR}${name}.native.ts`, `${STUBS_DIR}${name}.ts`].filter((f) => files.has(f));
+	const stub_files = (name: string) => [`${STUBS_DIR}${name}.native.ts`, `${STUBS_DIR}${name}.ts`];
 	const out = new Map<string, Set<string>>();
 	for (const [file, text] of texts) {
 		const to = new Set<string>();
@@ -241,12 +239,15 @@ export function reaches_any(reached: ReadonlySet<string>, wanted: ReadonlySet<st
 	return false;
 }
 
-/** The files the gate's own run loads: every file of the gate (internal/heisenbench) and every
- *  package's tsdown config (which decides what the macros compile for a bench), and all they run. A
- *  change to one can change any bench or test run. */
+/** The files the gate's own run loads: every file of the gate (internal/heisenbench, but its tests,
+ *  which the workflow runs in a step of their own) and every package's tsdown config (which decides
+ *  what the macros compile for a bench), and all they run. A change to one can change any bench or
+ *  test run. */
 export function gate_closure(graph: Graph): Set<string> {
 	const roots = [...graph.keys()].filter(
-		(f) => f.startsWith('internal/heisenbench/') || /^packages\/[^/]+\/tsdown\.config\.ts$/.test(f)
+		(f) =>
+			(f.startsWith('internal/heisenbench/') && !f.startsWith('internal/heisenbench/test/')) ||
+			/^packages\/[^/]+\/tsdown\.config\.ts$/.test(f)
 	);
 	return reach(roots, graph).run;
 }

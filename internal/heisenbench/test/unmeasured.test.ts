@@ -79,3 +79,28 @@ test("the gate's own earlier output is cleared and written again", () => {
 	assert.ok(inventory_ids(out, 'absolute').length > 0);
 	assert.ok(!existsSync(join(out, 'old.json')));
 });
+
+test('a scoped run picks every contracted function and the benches and packages that run their files', () => {
+	const out = temp_out();
+	const run = spawnSync(process.execPath, [GATE, '--base', 'HEAD', '--plan-only', '--out', out], {
+		cwd: REPO_ROOT,
+		encoding: 'utf8'
+	});
+	assert.equal(run.status, 0, `the gate failed:\n${run.stderr}`);
+	const plan = JSON.parse(readFileSync(join(out, 'plan.json'), 'utf8')) as {
+		everything?: string;
+		checked: string[];
+		benches: string[];
+		packages: string[];
+	};
+	if (plan.everything !== undefined) return;
+	const inventory = JSON.parse(readFileSync(join(out, 'inventory.json'), 'utf8')) as {
+		contracts?: { id: string }[];
+	};
+	const contracts = (inventory.contracts ?? []).map((c) => c.id).sort();
+	assert.ok(contracts.length > 0);
+	for (const id of contracts) assert.ok(plan.checked.includes(id), id);
+	assert.ok(plan.benches.length > 0);
+	assert.ok(plan.benches.every((b) => /\.bench\.[cm]?ts$/.test(b)));
+	assert.ok(plan.packages.length > 0);
+});
