@@ -467,4 +467,3 @@ paths is a server-side request forgery (cloud metadata, intranet hosts) or a mem
 
 - Product vocabulary: [`DESIGN.md`](./DESIGN.md)
 - Public API: docs site + [`packages/ogygia/README.md`](../../packages/ogygia/README.md)
-- Spec / goals: [`SPEC.md`](./SPEC.md)

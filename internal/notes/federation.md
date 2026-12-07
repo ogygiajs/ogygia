@@ -1,7 +1,7 @@
 # federation v2 — peers, remote regions, and cross-app thaw (design)
 
 > STATUS: design, not built. Replaces the v1 surface documented in `apps/docs/.../04-federation`
-> and `internal/notes/router.md` §federation. v1 has no users (user, 2026-09-02: "no one uses the
+> and the v1 router note (git history). v1 has no users (user, 2026-09-02: "no one uses the
 > mfe stuff yet, full leash"). Mechanics that v1 proved (signed hops, claims, foreign hydrate,
 > wire document, replay defense, chains, traceparent) are KEPT; only the surface and the missing
 > freeze integration change.

@@ -4,7 +4,7 @@
 > layouts, loads, error pages, `page.data`, form actions, `$app/state`/`$app/navigation` — so Kit
 > users can make sense of it instantly. Every concept is an importable VALUE (`load()`, `layout()`,
 > `page()`), not a file convention. Typing is `$infer`-style: components index ONE exported type
-> map; loads are private module details. `router.md` is kept for its refinement history only.
+> map; loads are private module details. The v1 note is in git history.
 
 ## The whole design in one file
 
@@ -180,7 +180,7 @@ at `page.data`.
 
 `?/name` URLs, `form` prop typed from action returns, `fail(status, data)` for validation returns,
 `redirect()` for success — all Kit-shaped. Progressive enhancement rides ogygia's shipped
-form-continuity (router-forms.md); no `use:enhance` import needed on csr=false pages.
+form-continuity; no `use:enhance` import needed on csr=false pages.
 
 ## Ownership — what lives where (audit ruling, 2026-08-27)
 

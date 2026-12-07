@@ -95,8 +95,7 @@ type DeployChecked = { seen: string | undefined } | { failed: unknown };
 const DEPLOY_RETRY_MS = 30_000;
 
 /**
- * A deploy is a write (internal/notes/freeze.md: prerender is the special case where the only write
- * is a deploy). What makes it one is the entry's build label: a page is served only to the build that
+ * A deploy is a write (prerender is the special case where the only write is a deploy). What makes it one is the entry's build label: a page is served only to the build that
  * stored it ({@link servable}), so no build ever serves another's, a rolling deploy's old instances
  * included. This check is the early cleanup beside it: the build the store saw before this one, whose
  * pages are dropped (origin and edges: an edge never asks the label), then the marker moves to this
