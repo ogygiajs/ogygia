@@ -5,10 +5,20 @@ import assert from 'node:assert/strict';
 import { as_path, check_doc_refs, git_repo, type Repo } from './doc-refs.ts';
 import { dedent } from '../../packages/core/src/contract/dedent.ts';
 
-const repo = (files: Record<string, string>): Repo => ({
-	files: Object.keys(files),
-	read: (file) => files[file]
-});
+/** What every made-up repository holds, so a test of one rule is not a repository with nothing to
+ *  check: one formal promise, quoting the machine README. */
+const BASE: Record<string, string> = {
+	'internal/formal/promises/P.tla': '\\* "Waits that never hang."\n',
+	'packages/machine/README.md': '- **Waits that never hang.** A wait settles.\n'
+};
+const repo = (own: Record<string, string>, ignored: readonly string[] = []): Repo => {
+	const files = { ...BASE, ...own };
+	return {
+		files: Object.keys(files),
+		read: (file) => files[file],
+		ignored: (paths) => new Set(paths.filter((p) => ignored.some((i) => p.startsWith(i))))
+	};
+};
 
 test('a backticked path in an agent doc that is gone fails, by file and line', () => {
 	const problems = check_doc_refs(
@@ -30,7 +40,7 @@ test('a directory, a line suffix and a test name after the path all resolve', ()
 			'CONTRIBUTING.md':
 				'`packages/a/` `packages/a/src/x.ts:12` `packages/a/src/x.ts > a name` `apps/b/README.md#top`\n',
 			'packages/a/src/x.ts': '',
-			'apps/b/README.md': ''
+			'apps/b/README.md': '# Top\n'
 		})
 	);
 	assert.deepEqual(problems, []);
@@ -102,6 +112,128 @@ test('a paragraph the skill says twice fails; code blocks and table rows may rep
 		})
 	);
 	assert.deepEqual(problems, ['.claude/skills/ogygia/SKILL.md:8: repeats line 1 word for word']);
+});
+
+test('a cited section must be a heading in the note: §N, "Heading", #anchor, Rung N', () => {
+	const note = dedent`
+		# Note
+
+		## 4. Stamps
+
+		## The differential
+
+		### Rung 0: events
+	`;
+	const ok = check_doc_refs(
+		repo({
+			'internal/notes/n.md': note,
+			'packages/a/src/a.ts': dedent`
+				// internal/notes/n.md §4, internal/notes/n.md "The differential",
+				// internal/notes/n.md#the-differential and internal/notes/n.md, Rung 0.
+			`
+		})
+	);
+	assert.deepEqual(ok, []);
+	const gone = check_doc_refs(
+		repo({
+			'internal/notes/n.md': note,
+			'packages/a/src/a.ts': dedent`
+				// internal/notes/n.md §11, internal/notes/n.md "The random app",
+				// see [the note](../../../internal/notes/n.md), "The real-browser tier";
+				// internal/notes/n.md#facets and internal/notes/n.md, Rung 5.
+			`
+		})
+	);
+	assert.deepEqual(gone, [
+		'packages/a/src/a.ts:1: cites §11 of `internal/notes/n.md`, which has no such heading',
+		'packages/a/src/a.ts:1: cites "The random app" of `internal/notes/n.md`, which has no such heading',
+		'packages/a/src/a.ts:2: cites "The real-browser tier" of `internal/notes/n.md`, which has no such heading',
+		'packages/a/src/a.ts:3: cites #facets of `internal/notes/n.md`, which has no such heading',
+		'packages/a/src/a.ts:3: cites Rung 5 of `internal/notes/n.md`, which has no such heading'
+	]);
+});
+
+test('a quoted file name in code or JSON is no citation', () => {
+	const problems = check_doc_refs(
+		repo({
+			'AGENTS.md': '# x\n',
+			'packages/a/package.json': '{ "files": ["README.md", "dist"] }\n',
+			'packages/a/src/a.ts': 'const name = \'README.md\', other = "x";\n'
+		})
+	);
+	assert.deepEqual(problems, []);
+});
+
+test('a markdown link in an agent doc resolves from its folder, and its anchor is a heading', () => {
+	const problems = check_doc_refs(
+		repo({
+			'internal/notes/a.md': dedent`
+				# A
+
+				See [b](b.md), [b's part](./b.md#part), [gone](../heisenbench/GONE.md),
+				[no part](b.md#nothing), [the site](https://example.com/x.md), [here](#a) and [there](#b).
+				Also \`../notes/b.md\` and \`../notes/missing.md\`.
+			`,
+			'internal/notes/b.md': dedent`
+				# B
+
+				## Part
+			`
+		})
+	);
+	assert.deepEqual(problems, [
+		'internal/notes/a.md:4: the link to `#b` names no heading in this doc',
+		'internal/notes/a.md:4: cites #nothing of `internal/notes/b.md`, which has no such heading',
+		'internal/notes/a.md:5: `internal/notes/missing.md` does not exist',
+		'internal/notes/a.md:3: the link to `internal/heisenbench/GONE.md` names nothing'
+	]);
+});
+
+test('a README an agent doc names is read as an agent doc too', () => {
+	const problems = check_doc_refs(
+		repo({
+			'AGENTS.md': '- `packages/machine/README.md`: every primitive.\n',
+			'packages/machine/README.md':
+				'- **Waits that never hang.** See `packages/machine/src/gone.ts`.\n'
+		})
+	);
+	assert.deepEqual(problems, [
+		'packages/machine/README.md:1: `packages/machine/src/gone.ts` does not exist'
+	]);
+});
+
+test('a path git ignores (build output) is not a missing file', () => {
+	const files = {
+		'CONTRIBUTING.md': 'Read `packages/core/dist/runtime.js` and `internal/sim/results.json`.\n',
+		'packages/core/src/a.ts': '',
+		'internal/sim/src/a.ts': ''
+	};
+	assert.equal(check_doc_refs(repo(files)).length, 2);
+	assert.deepEqual(check_doc_refs(repo(files, ['packages/core/dist', 'internal/sim/results'])), []);
+});
+
+test('a line a formal promise quotes must still be in the machine README or its JSDoc', () => {
+	const promise = dedent`
+		\\* "Waits that never hang." / take(): "Takes it now, or \`null\` when it is held."
+		\\* "One flight per key ... shared by every caller."
+		Spec == TRUE
+	`;
+	const files = {
+		'AGENTS.md': '# x\n',
+		'internal/formal/promises/P.tla': promise,
+		'packages/machine/src/lock.ts': '/** Takes it now, or `null` when it is held. */\n'
+	};
+	assert.deepEqual(check_doc_refs(repo(files)), [
+		'internal/formal/promises/P.tla:2: quotes "One flight per key", which packages/machine/README.md and the machine\'s JSDoc no longer say. A promise quotes the docs; if they do not say it, ask the owner before writing it',
+		'internal/formal/promises/P.tla:2: quotes "shared by every caller", which packages/machine/README.md and the machine\'s JSDoc no longer say. A promise quotes the docs; if they do not say it, ask the owner before writing it'
+	]);
+});
+
+test('a repository with no agent doc or no promise fails: there is nothing to check', () => {
+	assert.deepEqual(check_doc_refs({ files: ['a.ts'], read: () => '' }), [
+		'no agent doc found (AGENTS.md, CONTRIBUTING.md, …)',
+		'no formal promise found in internal/formal/promises/'
+	]);
 });
 
 test("this repository's agent docs name only what exists", () => {
