@@ -1,5 +1,5 @@
 import { html } from '@ogygia/core/plugin/utils';
-import { LINE_BREAK_RE } from './tabs.ts';
+import { LINE_BREAK_RE } from './lines.ts';
 
 const LABELS: Record<string, string> = {
 	tip: 'TIP',

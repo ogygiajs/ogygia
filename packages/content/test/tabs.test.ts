@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { transform_tabs, has_tabs, mapped_line } from '../src/markdown/tabs.ts';
+import { transform_tabs, has_tabs } from '../src/markdown/tabs.ts';
+import { mapped_line } from '../src/markdown/lines.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
 import { fc } from '@ogygia/config/sim';
 
