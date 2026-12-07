@@ -1177,6 +1177,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.1.2
+      svelte:
+        specifier: 'catalog:'
+        version: 5.57.3
       typescript:
         specifier: catalog:tsgo
         version: 7.0.2

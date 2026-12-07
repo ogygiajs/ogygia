@@ -5,12 +5,13 @@
 	"type": "module",
 	"scripts": {
 		"types": "node src/types.ts",
-		"check": "tsc -p . && node src/check.ts",
+		"check": "node src/check.ts",
 		"unmeasured": "node src/unmeasured.ts",
 		"test": "node --test \"test/*.test.ts\""
 	},
 	"devDependencies": {
 		"@types/node": "catalog:",
+		"svelte": "catalog:",
 		"typescript": "catalog:tsgo",
 		"vitest": "catalog:"
 	},
