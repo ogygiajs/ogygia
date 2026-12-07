@@ -82,6 +82,9 @@ most pages never use loads on use or folds out at build time.
 - Every user-visible change gets a changeset line, named by package. Never hand-edit a CHANGELOG.
   The version PR and the release are the owner's call.
 - Main requires `ci ok`. Scripted edits are fine; read every change and the diff before you commit.
+- The workspace's shape (catalog versions, no `.mjs`, package code in `src/`, no package cycles) is
+  `internal/checks/workspace-shape.ts`'s; the agent docs' paths and names are `doc-refs.ts` and
+  `skill-names.ts`'s.
 
 ### Review rounds (owner's rule, 2026-12-06)
 
