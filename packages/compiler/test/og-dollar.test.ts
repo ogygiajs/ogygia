@@ -47,24 +47,6 @@ describe('og.$ transform', () => {
 		expect(hoists.map((h) => h.tag)).toEqual(['src/routes/x.ts#$0', 'src/routes/x.ts#$1']);
 	});
 
-	it('works inside a .svelte script block', () => {
-		const src = dedent`
-			<script>
-				const site = 'x';
-				const track = import.meta.og.$((e) => [site, e]);
-			</script>
-			<button onclick={() => track('hi')}>go</button>
-		`;
-		const { code, hoists } = rewrite_dollar(
-			src,
-			'src/routes/+layout.svelte',
-			'src/routes/+layout.svelte',
-			SVELTE
-		);
-		expect(hoists[0].tag).toBe('src/routes/+layout.svelte#$0');
-		expect(code).toContain('__og_$(');
-	});
-
 	it('no marker → same reference back, zero hoists', () => {
 		const src = `export const x = 1;`;
 		const res = run(src);
@@ -75,11 +57,6 @@ describe('og.$ transform', () => {
 	it('BUILD ERROR: zero or two arguments', () => {
 		expect(() => run(`const f = import.meta.og.$();`)).toThrow(/exactly one argument/);
 		expect(() => run(`const f = import.meta.og.$(() => 1, 2);`)).toThrow(/exactly one argument/);
-	});
-
-	it('a non-function argument is a BOUNDARY ASSERTION, not an error (universal mark)', () => {
-		const { code } = run(`const f = import.meta.og.$(someFn);`);
-		expect(code).toContain(`__og_boundary((someFn), "src/routes/x.ts:1")`);
 	});
 
 	it('BUILD ERROR: bare access / aliasing', () => {

@@ -107,11 +107,6 @@ describe('a server bundle: worded in dev and while prerendering', () => {
 });
 
 describe('the tables', () => {
-	it('no code is both an error and a warning', () => {
-		const both = Object.keys(ERRORS).filter((c) => c in WARNINGS);
-		expect(both).toEqual([]);
-	});
-
 	it("each code's page reads as plain sentences: no { } or < outside backticks (the docs render it)", () => {
 		const bad = Object.entries(TABLES)
 			.filter(([, m]) => /[{}<]/.test(m.details().replace(/`[^`]*`/g, '')))

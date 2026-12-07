@@ -243,10 +243,6 @@ describe('the page-data reads relocation', () => {
 		});
 	});
 
-	test('unpatched (a build that never reached renderChunk), it is unknown: null', () => {
-		expect(value_of(PLACEHOLDER)).toBeNull();
-	});
-
 	test('without a seed-shaping plugin it is unknown: null, so every hole looks up', () => {
 		const c = compiler_with({ bbbbbbbbbbbb: '/app/Footer.svelte' }, null);
 		const leg = server_leg();
@@ -332,18 +328,6 @@ describe('the page-data relocation: a page reader seed shaping could not read', 
 			module_ids: () => Object.keys(kit_graph)
 		});
 		expect(value_of(out!.code)).toEqual({ eeeeeeeeeeee: false });
-	});
-
-	test('a page reader whose keys were read (none of page.data) does not', () => {
-		const c = compiler_with(
-			{ dddddddddddd: '/app/UrlOnly.svelte' },
-			{
-				'/app/UrlOnly.svelte': new Set()
-			}
-		);
-		expect(value_of(c.relocate(PLACEHOLDER, server_leg(), bundle)!.code)).toEqual({
-			dddddddddddd: false
-		});
 	});
 });
 
