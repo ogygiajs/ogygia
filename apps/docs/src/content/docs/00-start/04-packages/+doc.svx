@@ -48,7 +48,7 @@ These change how your app is built rather than what a page can do. Most apps nee
 | ----------------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | [`@ogygia/datashake`](/docs/datashake/overview) | `datashake()` from `@ogygia/datashake/vite` | A page ships only the `page.data` keys its islands read. Required by postrender.              |
 | [`@ogygia/bake`](/docs/bake/overview)           | `bake()` from `@ogygia/bake`                | `import.meta.og.bake(fn)`: run a function at build time and inline its result.                |
-| [`@ogygia/barrels`](/docs/barrels/overview)     | `barrels()` from `@ogygia/barrels`          | Barrel imports (`import { Button } from '$lib/components'`) rewritten to the files they name. |
+| [`@ogygia/barrels`](/docs/barrels/overview)     | `barrels()` from `@ogygia/barrels/vite`        | Barrel imports (`import { Button } from '$lib/components'`) rewritten to the files they name. |
 | [`@ogygia/jumpstart`](/docs/jumpstart/overview) | `jumpstart()` from `@ogygia/jumpstart`      | The server build in a few files, for a fast cold start on serverless hosts.                   |
 
 ## Tools {#the-tools}

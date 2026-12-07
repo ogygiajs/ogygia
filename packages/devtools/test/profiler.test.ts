@@ -1861,7 +1861,7 @@ describe('the ogygia / svelte / kit round: islands, seed, holes, lanes, markup v
 			'SiteHeader ships a barrel whole: src/lib/ui/index.ts, and the 8 modules behind it'
 		);
 		expect(br.message).not.toContain('svelte runtime');
-		expect(br.fix).toContain('barrels() from @ogygia/barrels');
+		expect(br.fix).toContain('barrels() from @ogygia/barrels/vite');
 		expect(br.fix).not.toContain('ogygia({ barrels })');
 		// the build recorded why the barrel pass left it: the finding quotes it
 		const why = derive_findings(

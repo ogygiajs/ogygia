@@ -9,7 +9,7 @@ related:
 
 A barrel is a module that only re-exports others: an `index.ts` beside forty components, or an `export * from` fan-out. Importing one name from it pulls in its whole graph. In dev, Vite transforms and serves every module behind it. In a build, the chunk graph follows it, and a package that isn't `sideEffects: false` keeps all of it. For an island, that can mean shipping the code of thirty components to use one.
 
-`barrels()` from `@ogygia/barrels` fixes that at the source. While Vite transforms each file, it rewrites `import { Button } from '$lib/components'` to an import of the file that defines `Button`, before Svelte or ogygia see the file. The graph is then only the leaves the file uses.
+`barrels()` from `@ogygia/barrels/vite` fixes that at the source. While Vite transforms each file, it rewrites `import { Button } from '$lib/components'` to an import of the file that defines `Button`, before Svelte or ogygia see the file. The graph is then only the leaves the file uses.
 
 ```ts title="what the build compiles"
 // you wrote:
@@ -33,7 +33,7 @@ pnpm add @ogygia/barrels
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
 import { ogygia } from 'ogygia/vite';
-import { barrels } from '@ogygia/barrels';
+import { barrels } from '@ogygia/barrels/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
@@ -101,4 +101,4 @@ At the end of each build leg, it prints a short report of what it moved ([Build 
 | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | [Rules](/docs/barrels/rules)                   | Pure and impure barrels, `force`, `keep`, `packages`, `followPackages`, `importers`, and how names match. |
 | [Build report](/docs/barrels/report)           | The end-of-build report, `report`, `debug`, skipped components, and why a barrel stayed.                  |
-| [`@ogygia/barrels`](/docs/barrels/api/barrels) | The generated API reference for `barrels()` and its options.                                              |
+| [`@ogygia/barrels/vite`](/docs/barrels/api/barrels) | The generated API reference for `barrels()` and its options.                                              |

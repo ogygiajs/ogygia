@@ -18,7 +18,7 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { ogygia } from '@ogygia/compiler/vite';
 import { is_script_request } from '@ogygia/compiler';
 import { fixture, type Fixture } from './_fixture.ts';
-import { barrels, type BarrelsOptions } from '../src/index.ts';
+import { barrels, type BarrelsOptions } from '../src/vite.ts';
 import { format_report } from '../src/report.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
 
