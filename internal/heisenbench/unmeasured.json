@@ -4101,7 +4101,7 @@
 			"reason": "reads the one export of the server build's profiler-maps module, which exists only inside a built app; constant work"
 		},
 		{
-			"id": "packages/barrels/src/index.ts > barrels > log",
+			"id": "packages/barrels/src/vite.ts > barrels > log",
 			"reason": "the console fallback before configResolved hands the plugin Vite's logger (never reached in a build: configResolved runs first); the logger path is benched in packages/barrels/bench/barrels.bench.ts"
 		},
 		{
