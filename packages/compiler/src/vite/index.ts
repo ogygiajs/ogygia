@@ -241,7 +241,7 @@ function alias_list(alias: AliasOptions | undefined): AppAlias[] {
 }
 
 /**
- * Vite plugin: transforms `with { hydrate | defer | preset }` imports into islands,
+ * Vite plugin: transforms `with { wake | fetch | render | preset | region }` imports into regions,
  * serves virtual island modules, and wires signed region endpoints for deferred HTML.
  *
  * Place **before** `sveltekit()` in `vite.config`.
