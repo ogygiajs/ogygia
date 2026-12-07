@@ -933,7 +933,8 @@ export function close_failure(
 
 type Failure = { why: string; contested: boolean } | null;
 
-const RESTRUCTURES: { why: string; contested: boolean } = { why: '', contested: false };
+/** `plain_failure`'s answer when the render must be read the settle way: not a verdict. */
+export const RESTRUCTURES: { why: string; contested: boolean } = { why: '', contested: false };
 
 /** The render-result check read as written, or {@link RESTRUCTURES} where a start tag the browser
  *  restructures could go out as a stand-in (the render has og marks, or the tag is a link). */

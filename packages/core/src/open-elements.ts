@@ -594,6 +594,12 @@ function last(list: readonly number[] | undefined): number {
 	return list === undefined || list.length === 0 ? -1 : list[list.length - 1];
 }
 
+/** Does a start tag `name` (its `NAMES` bits `n`) read in svg or math close it and open in HTML?
+ *  `html`: the tag carries {@link ATTRS_HTML} (a `font` with `color`, `face` or `size`). */
+function breaks_out(name: string, n: number, html: boolean): boolean {
+	return (n & N_BREAKS_OUT) !== 0 || (name === 'font' && html);
+}
+
 /** How many of the ascending indices in `list` lie above `k`. */
 function above(list: readonly number[], k: number): number {
 	let i = list.length;
@@ -628,8 +634,8 @@ export const ATTRS_HIDDEN = 4;
  * then add one when `pushed`. A `</form>` with elements open inside the form takes the form out
  * (`taken_out`), as an `<a>` start or end tag does the `<a>` it adopts away past a block: it keeps
  * its place in the count, with no name. That take-out is the browser's whole adoption only where
- * nothing but blocks, fewer than eight, sits above the `<a>`; anywhere else the browser also drops or copies what sits
- * there, and the model takes the `<a>` out alone and is `unsure`.
+ * nothing but blocks, fewer than eight, sits above the `<a>`; anywhere else the browser also drops
+ * or copies what sits there, and the model takes the `<a>` out alone and is `unsure`.
  *
  * Where the browser opens again a formatting element a closing tag cut (the `<b>` of `<p><b>x</p>y`),
  * the model keeps it out of the count but knows it is there: it is the innermost element until a
@@ -879,14 +885,9 @@ export class OpenElements {
 		let h = flags.length;
 		let code = 0;
 		let n = 0;
-		if (
-			h !== 0 &&
-			this.#reopened_at !== h &&
-			(flags[h - 1] & E_HTML) === 0 &&
-			this.#foreign_rules(name, h - 1)
-		) {
+		if (this.#foreign_here(name)) {
 			n = NAMES.get(name) ?? 0;
-			if ((n & N_BREAKS_OUT) !== 0 || (name === 'font' && html_attrs)) {
+			if (breaks_out(name, n, html_attrs)) {
 				while (h !== 0 && (flags[h - 1] & (E_HTML | E_HTML_POINT | E_TEXT_POINT)) === 0) h--;
 				this.#cut(h, -1);
 			} else code = this.#codes[h - 1];
@@ -1030,15 +1031,18 @@ export class OpenElements {
 	/** Would a start tag `name` be read by HTML rules here (`start` would return `false`)? `html`: the
 	 *  tag carries {@link ATTRS_HTML}. Nothing changes. */
 	opens_html(name: string, html: boolean): boolean {
+		if (this.#foreign_here(name)) return breaks_out(name, NAMES.get(name) ?? 0, html);
+		return name !== 'svg' && name !== 'math';
+	}
+
+	#foreign_here(name: string): boolean {
 		const h = this.#flags.length;
-		if (
+		return (
 			h !== 0 &&
 			this.#reopened_at !== h &&
 			(this.#flags[h - 1] & E_HTML) === 0 &&
 			this.#foreign_rules(name, h - 1)
-		)
-			return ((NAMES.get(name) ?? 0) & N_BREAKS_OUT) !== 0 || (name === 'font' && html);
-		return name !== 'svg' && name !== 'math';
+		);
 	}
 
 	/** What an HTML start tag `name` would close before it opens, read where HTML rules hold: the

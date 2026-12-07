@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { fc, fuzz } from '@ogygia/config/html-fuzz';
-import { plain_failure, settled_failure } from '../src/reversible.ts';
+import { RESTRUCTURES, plain_failure, settled_failure } from '../src/reversible.ts';
 
 const TAGS = [
 	'a',
@@ -51,14 +51,13 @@ const PIECE = fc.oneof(
 );
 const RENDER = fc.array(PIECE, { maxLength: 40 }).map((p) => p.join(''));
 
-const verdict = (r: { contested: boolean } | null): string =>
-	r === null ? 'ok' : r.contested ? 'contested' : 'fails';
-
-test('with no og marks to stand anything in, the render check’s settle walk reads a render as its plain walk does', () => {
+test('with no og marks to stand anything in, the render check’s settle walk gives the answer its plain walk gives, reason and all', () => {
 	fuzz(
 		RENDER,
 		(html) => {
-			expect(verdict(settled_failure(html, false)), html).toBe(verdict(plain_failure(html, false)));
+			const plain = plain_failure(html, false);
+			if (plain === RESTRUCTURES) return;
+			expect(settled_failure(html, false), html).toEqual(plain);
 		},
 		{ runs: 3000 }
 	);
