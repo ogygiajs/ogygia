@@ -1148,3 +1148,375 @@ test('seeded pages: every planned host, and an island whose hosts are all planne
 	expect(wrong.slice(0, 10)).toEqual([]);
 	expect(planned / RUNS, `${planned} of ${RUNS} planned`).toBeGreaterThan(0.3);
 }, 60_000);
+
+test('a bogus comment among a host’s children (`<?pi x>`, `<!x>`) counts as the node the browser makes of it: every child stays in the light DOM, in order (#2424)', async () => {
+	const inner = '<?pi x><p>a</p><!x><i>b</i>';
+	const s = await served(`<demo-card>${inner}</demo-card>`);
+	expect(s.planned).toBe(1);
+	expect(restore(document)).toBe(1);
+	expect(document.querySelector('demo-card')!.innerHTML).toBe(serialized(inner));
+});
+
+test('a page’s own comment that reads like an ogygia mark goes out as the page wrote it, and the restore leaves it alone (#2423)', async () => {
+	const inner = '<p>a</p><!--og-t 0.0 "x"--><!--og-c 0.0 t--><!og-c 0.1 t><b>c</b><!--og-e 0 y-->';
+	const s = await served(`<demo-card>${inner}</demo-card>`);
+	expect(s.planned).toBe(1);
+	expect(restore(document)).toBe(1);
+	expect(document.querySelector('demo-card')!.innerHTML).toBe(serialized(inner));
+});
+
+/** every og- attribute and og- comment left in a template's content, which no restore reads */
+function marks_in(t: HTMLTemplateElement): string[] {
+	const out: string[] = [];
+	const walk = document.createTreeWalker(
+		t.content,
+		NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_COMMENT
+	);
+	for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+		if (n instanceof Comment) {
+			if (n.data.startsWith('og-')) out.push(`<!--${n.data}-->`);
+		} else
+			for (const a of (n as Element).attributes) if (a.name.startsWith('og-')) out.push(a.name);
+	}
+	return out;
+}
+
+test('a host inside a plain template’s content is never planned and keeps no marks, the host around the template is restored (#2529)', async () => {
+	const s = await served(
+		'<demo-card><p>a</p><template><demo-link><i>z</i></demo-link></template><i>y</i></demo-card>'
+	);
+	expect(s.planned).toBe(1);
+	expect(restore(document)).toBe(1);
+	expect(marks_in(document.querySelector('demo-card template')!)).toEqual([]);
+});
+
+test.each([
+	[
+		'in a host',
+		'<demo-card><p>a</p><div><template shadowrootmode="bogus"><x-k><!--og-c 0.0 c--><i>z</i></x-k></template></div><i>y</i></demo-card>',
+		['<!--og-c 0.0 c-->']
+	],
+	[
+		'around a host',
+		'<div><template shadowrootmode="bogus"><demo-card><p>a</p><!--og-c 0.0 c--></demo-card></template></div><demo-card>b</demo-card>',
+		['<!--og-c 0.0 c-->']
+	]
+])(
+	'a template with a mode the browser does not know is plain to the plan and to the restore alike: it keeps what the page wrote, %s, and the live host is restored (#2529)',
+	async (_, inner, kept) => {
+		const s = await transformMarkup(doc(island(inner)), fake_scoped, { kind: 'document' });
+		expect(s.planned).toBe(1);
+		document.head.insertAdjacentHTML('beforeend', SHEET);
+		document.body.setHTMLUnsafe(
+			s.html.slice(s.html.indexOf('<body>') + 6, s.html.lastIndexOf('</body>'))
+		);
+		expect(restore(document)).toBe(1);
+		const t = document.querySelector<HTMLTemplateElement>('template[shadowrootmode]')!;
+		expect(t.content.querySelector('[og-h], [og-c]')).toBeNull();
+		expect(marks_in(t)).toEqual(kept);
+		expect(document.querySelector('ogygia-region > demo-card')!.shadowRoot).not.toBeNull();
+	}
+);
+
+test('a host in a plain template beside a live one is never planned and keeps no marks; the live one is restored (#2529)', async () => {
+	const s = await served(
+		'<template><demo-card><p>a</p></demo-card></template><demo-card>b</demo-card>'
+	);
+	expect(s.planned).toBe(1);
+	expect(restore(document)).toBe(1);
+	expect(marks_in(document.querySelector('template')!)).toEqual([]);
+	expect(document.querySelector('ogygia-region > demo-card')!.shadowRoot).not.toBeNull();
+});
+
+test('a host in a plain template in a region answer is never planned and keeps no marks (#2529)', async () => {
+	const s = await transformMarkup(
+		island('<template><demo-card><p>a</p></demo-card></template><demo-card>b</demo-card>'),
+		fake_scoped,
+		{ kind: 'region' }
+	);
+	expect(s.planned).toBe(1);
+	const t = document.createElement('template');
+	t.innerHTML = s.html;
+	expect(marks_in(t.content.querySelector('template')!)).toEqual([]);
+});
+
+test('a template in a host keeps what the page wrote in it, a comment that reads like an ogygia mark too, in a page and in a region answer, and the host is restored around it (#2529)', async () => {
+	const inner = '<p>a</p><template><x-k><!--og-c 0.0 c--><i>z</i></x-k></template><i>y</i>';
+	const s = await served(`<demo-card>${inner}</demo-card>`);
+	expect(s.planned).toBe(1);
+	expect(restore(document)).toBe(1);
+	const card = document.querySelector('demo-card')!;
+	expect(card.shadowRoot).not.toBeNull();
+	expect(marks_in(card.querySelector('template')!)).toEqual(['<!--og-c 0.0 c-->']);
+	const answer = await transformMarkup(island(`<demo-card>${inner}</demo-card>`), fake_scoped, {
+		kind: 'region'
+	});
+	expect(answer.planned).toBe(1);
+	const t = document.createElement('template');
+	t.innerHTML = answer.html;
+	expect(marks_in(t.content.querySelector('template')!)).toEqual(['<!--og-c 0.0 c-->']);
+});
+
+/** a render that copies every og-e comment of its children into `wrap` in its own tree */
+const copies_into =
+	(wrap: (copies: string) => string) =>
+	(h: string): string =>
+		h.replace(
+			/(<demo-card[^>]*)>([\s\S]*?)<\/demo-card>/,
+			(_, open: string, inner: string) =>
+				`${open} og-shadow="demo-card.shadow"><b>server</b>${wrap((inner.match(/<!--og-e [^>]*-->/g) ?? []).join(''))}<slot>${inner}</slot></demo-card>`
+		);
+
+test('a page’s own look-alike comment a render copies into its shadow root comes back as the page wrote it there too, with no og-e tag (#2484)', async () => {
+	const s = await transformMarkup(
+		doc(island('<demo-card class="own"><p>a</p><!--og-x y--></demo-card>')),
+		copies_into((c) => c),
+		{ kind: 'document' }
+	);
+	expect(s.planned).toBe(1);
+	expect(s.html).toContain('<!--og-e 0 og-x y-->');
+	document.head.insertAdjacentHTML('beforeend', SHEET);
+	document.body.innerHTML = s.html.slice(
+		s.html.indexOf('<body>') + 6,
+		s.html.lastIndexOf('</body>')
+	);
+	expect(restore(document)).toBe(1);
+	const host = document.querySelector('demo-card')!;
+	expect(host.innerHTML).toBe(serialized('<p>a</p><!--og-x y-->'));
+	expect(host.shadowRoot!.innerHTML).toBe('<b>server</b><!--og-x y--><slot></slot>');
+});
+
+test('a page’s own look-alike comment a render copies into a nested declarative shadow root comes back as the page wrote it, with no og-e tag (#2484)', async () => {
+	const s = await transformMarkup(
+		doc(island('<demo-card class="own"><p>a</p><!--og-x y--></demo-card>')),
+		copies_into((c) => `<x-inner><template shadowrootmode="open">${c}</template></x-inner>`),
+		{ kind: 'document' }
+	);
+	expect(s.planned).toBe(1);
+	document.head.insertAdjacentHTML('beforeend', SHEET);
+	document.body.setHTMLUnsafe(
+		s.html.slice(s.html.indexOf('<body>') + 6, s.html.lastIndexOf('</body>'))
+	);
+	expect(restore(document)).toBe(1);
+	const host = document.querySelector('demo-card')!;
+	expect(host.innerHTML).toBe(serialized('<p>a</p><!--og-x y-->'));
+	expect(host.shadowRoot!.querySelector('x-inner')!.shadowRoot!.innerHTML).toBe('<!--og-x y-->');
+});
+
+test('a page’s own look-alike comment a render copies into a template’s content comes back as the page wrote it, with no og-e tag (#2484)', async () => {
+	const s = await transformMarkup(
+		doc(island('<demo-card class="own"><p>a</p><!--og-x y--></demo-card>')),
+		copies_into((c) => `<template>${c}</template>`),
+		{ kind: 'document' }
+	);
+	expect(s.planned).toBe(1);
+	document.head.insertAdjacentHTML('beforeend', SHEET);
+	document.body.innerHTML = s.html.slice(
+		s.html.indexOf('<body>') + 6,
+		s.html.lastIndexOf('</body>')
+	);
+	expect(restore(document)).toBe(1);
+	const host = document.querySelector('demo-card')!;
+	expect(host.innerHTML).toBe(serialized('<p>a</p><!--og-x y-->'));
+	expect(host.shadowRoot!.querySelector('template')!.innerHTML).toBe('<!--og-x y-->');
+});
+
+test.each([
+	[
+		'a second declarative shadow root on one host',
+		(c: string) =>
+			`<x-inner><template shadowrootmode="open"></template><template shadowrootmode="open">${c}</template></x-inner>`
+	],
+	[
+		'a mode the browser does not know',
+		(c: string) => `<template shadowrootmode="bogus">${c}</template>`
+	],
+	[
+		'a host that takes no shadow root',
+		(c: string) => `<a><template shadowrootmode="open">${c}</template></a>`
+	]
+])(
+	'a page’s own look-alike comment a render copies into a template the browser keeps plain (%s) comes back as the page wrote it, with no og-e tag (#2529)',
+	async (_, wrap) => {
+		const s = await transformMarkup(
+			doc(island('<demo-card class="own"><p>a</p><!--og-x y--></demo-card>')),
+			copies_into(wrap),
+			{ kind: 'document' }
+		);
+		expect(s.planned).toBe(1);
+		document.head.insertAdjacentHTML('beforeend', SHEET);
+		document.body.setHTMLUnsafe(
+			s.html.slice(s.html.indexOf('<body>') + 6, s.html.lastIndexOf('</body>'))
+		);
+		expect(restore(document)).toBe(1);
+		const host = document.querySelector('demo-card')!;
+		expect(host.innerHTML).toBe(serialized('<p>a</p><!--og-x y-->'));
+		const plain = [...host.shadowRoot!.querySelectorAll('template')].filter(
+			(t) => t.content.childNodes.length
+		);
+		expect(plain.map((t) => t.innerHTML)).toEqual(['<!--og-x y-->']);
+	}
+);
+
+test('a page’s own look-alike comment a render copies right after its region comes back as the page wrote it, with no og-e tag (#2484)', async () => {
+	const s = await transformMarkup(
+		doc(island('<demo-card class="own"><p>a</p><!--og-x y--></demo-card>')),
+		(h) =>
+			h.replace(
+				/(<demo-card[^>]*)>([\s\S]*?)<\/demo-card>/,
+				(_, open: string, inner: string) =>
+					`${open} og-shadow="demo-card.shadow"><b>server</b><slot>${inner}</slot></demo-card>${(inner.match(/<!--og-e [^>]*-->/g) ?? []).join('')}`
+			),
+		{ kind: 'document' }
+	);
+	expect(s.planned).toBe(1);
+	document.head.insertAdjacentHTML('beforeend', SHEET);
+	document.body.innerHTML = s.html.slice(
+		s.html.indexOf('<body>') + 6,
+		s.html.lastIndexOf('</body>')
+	);
+	expect(restore(document)).toBe(1);
+	const host = document.querySelector('demo-card')!;
+	expect(host.innerHTML).toBe(serialized('<p>a</p><!--og-x y-->'));
+	expect(host.nextSibling?.nodeValue).toBe('og-x y');
+});
+
+test('a page’s own look-alike mark under an inner element the render leaves unrestored stays the page’s comment, and its element keeps its children (#2516)', async () => {
+	const s = await transformMarkup(
+		doc(island('<demo-card class="own"><p>a</p><x-k><!--og-c 0.0 c--><i>z</i></x-k></demo-card>')),
+		(h) =>
+			h
+				.replace(/(<x-k[^>]*>)([\s\S]*?)<\/x-k>/, '$1<div>$2</div></x-k>')
+				.replace(
+					/(<demo-card[^>]*)>([\s\S]*?)<\/demo-card>/,
+					(_, open: string, inner: string) =>
+						`${open} og-shadow="demo-card.shadow"><b>server</b><slot>${inner}</slot></demo-card>`
+				),
+		{ kind: 'document' }
+	);
+	document.head.insertAdjacentHTML('beforeend', SHEET);
+	document.body.innerHTML = s.html.slice(
+		s.html.indexOf('<body>') + 6,
+		s.html.lastIndexOf('</body>')
+	);
+	restore(document);
+	const host = document.querySelector('demo-card')!;
+	expect(host.querySelector('x-k')!.innerHTML).toBe(
+		serialized('<div><!--og-c 0.0 c--><i>z</i></div>')
+	);
+});
+
+test.each(['<!--og-c 0.1 t "zz"-->', '<!--og-c 0.0 c-->'])(
+	'a page’s own comment that reads like a real mark, copied by the render into its shadow tree, is never read as a mark: %s (#2484)',
+	async (comment) => {
+		const s = await transformMarkup(
+			doc(island(`<demo-card class="own"><p>a</p>${comment}</demo-card>`)),
+			copies_into((c) => `<i>${c}</i>`),
+			{ kind: 'document' }
+		);
+		expect(s.planned).toBe(1);
+		document.head.insertAdjacentHTML('beforeend', SHEET);
+		document.body.innerHTML = s.html.slice(
+			s.html.indexOf('<body>') + 6,
+			s.html.lastIndexOf('</body>')
+		);
+		expect(restore(document)).toBe(1);
+		const host = document.querySelector('demo-card')!;
+		expect(host.innerHTML).toBe(serialized(`<p>a</p>${comment}`));
+		expect(host.shadowRoot!.innerHTML).toBe(`<b>server</b><i>${comment}</i><slot></slot>`);
+	}
+);
+
+test('a page’s own comment that reads like a mark, in a planned host inside the page’s own declarative shadow root, comes back as the page wrote it (#2484)', async () => {
+	const s = await transformMarkup(
+		doc(
+			island(
+				'<div class="wrap"><template shadowrootmode="open"><demo-card class="own"><p>a</p><!--og-c 0.1 t "zz"--></demo-card></template></div>'
+			)
+		),
+		fake_scoped,
+		{ kind: 'document' }
+	);
+	const body = s.html.slice(s.html.indexOf('<body>') + 6, s.html.lastIndexOf('</body>'));
+	document.head.insertAdjacentHTML('beforeend', SHEET);
+	document.body.setHTMLUnsafe(body);
+	expect(restore(document)).toBe(1);
+	const card = document.querySelector('.wrap')!.shadowRoot!.querySelector('demo-card')!;
+	expect(card.innerHTML).toBe(serialized('<p>a</p><!--og-c 0.1 t "zz"-->'));
+});
+
+test('a page’s own comment that reads like a mark, in a host inside a page’s plain template, keeps no escape tag in the template’s content (#2484)', async () => {
+	await served(
+		'<template><demo-card class="own"><p>a</p><!--og-x y--></demo-card></template><demo-card class="own"><p>b</p></demo-card>'
+	);
+	restore(document);
+	const content = document.body.querySelector('template')!.content;
+	const walker = document.createTreeWalker(content, NodeFilter.SHOW_COMMENT);
+	const seen: string[] = [];
+	for (let n = walker.nextNode(); n; n = walker.nextNode()) seen.push((n as Comment).data);
+	expect(seen.filter((d) => d.includes('og-x'))).toEqual(['og-x y']);
+});
+
+test('a late host’s shadow root is the component’s: the restore leaves its comments as the component wrote them (#2484)', async () => {
+	await served('<demo-card class="own"><p>a</p><!--og-c 0.1 t "zz"--></demo-card>');
+	const host = document.querySelector('demo-card')!;
+	const own = host.attachShadow({ mode: 'open' });
+	own.innerHTML = '<!--og-e 0 own--><slot></slot>';
+	restore(document);
+	expect(host.shadowRoot).toBe(own);
+	expect(own.innerHTML).toBe('<!--og-e 0 own--><slot></slot>');
+	expect(host.innerHTML).toBe(serialized('<p>a</p><!--og-c 0.1 t "zz"-->'));
+});
+
+test.each([
+	'<p>a</p><svg><template><!--og-c 0.0 c--></template></svg><i>z</i>',
+	'<p>a</p><math><template><!--og-c 0.1 t "zz"--></template></math>'
+])(
+	'a page’s own comment that reads like a mark, in an svg or math template (an ordinary element there), comes back as the page wrote it: %s (#2484)',
+	async (inner) => {
+		await served(`<demo-card class="own">${inner}</demo-card>`);
+		expect(restore(document)).toBe(1);
+		expect(document.querySelector('demo-card')!.innerHTML).toBe(serialized(inner));
+	}
+);
+
+const plans_all = (h: string): string =>
+	h.replace(/ og-h="(\d+)"/g, ' og-h="$1" og-shadow="demo-card.shadow"');
+
+test('a page’s own comment that reads like a mark, in a restored host inside another, is unescaped once (#2484)', async () => {
+	const s = await transformMarkup(
+		doc(island('<demo-card class="own"><p>a</p><x-in><!--og-e 0 x--></x-in></demo-card>')),
+		plans_all,
+		{ kind: 'document' }
+	);
+	expect(s.planned).toBe(2);
+	document.head.insertAdjacentHTML('beforeend', SHEET);
+	document.body.innerHTML = s.html.slice(
+		s.html.indexOf('<body>') + 6,
+		s.html.lastIndexOf('</body>')
+	);
+	restore(document);
+	expect(document.querySelector('x-in')!.innerHTML).toBe('<!--og-e 0 x-->');
+});
+
+test('a page’s own comment that reads like a mark, in a restored host a render copies into another’s shadow tree, is unescaped once (#2484)', async () => {
+	const s = await transformMarkup(
+		doc(island('<demo-card class="own"><p>a</p><x-in><!--og-e 0 x--></x-in></demo-card>')),
+		(h) =>
+			plans_all(h).replace(
+				/(<demo-card[^>]*)>([\s\S]*?)<\/demo-card>/,
+				(_, open: string, inner: string) =>
+					`${open}><b>server</b>${inner.match(/<x-in[\s\S]*<\/x-in>/)![0].replace(/ og-c="[^"]*"/, '')}<slot>${inner}</slot></demo-card>`
+			),
+		{ kind: 'document' }
+	);
+	document.head.insertAdjacentHTML('beforeend', SHEET);
+	document.body.innerHTML = s.html.slice(
+		s.html.indexOf('<body>') + 6,
+		s.html.lastIndexOf('</body>')
+	);
+	restore(document);
+	const copy = document.querySelector('demo-card')!.shadowRoot!.querySelector('x-in')!;
+	expect(copy.innerHTML).toBe('<!--og-e 0 x-->');
+	expect(document.querySelector('x-in')!.innerHTML).toBe('<!--og-e 0 x-->');
+});

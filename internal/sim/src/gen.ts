@@ -1125,7 +1125,7 @@ export const handle: Handle = ({ event, resolve }) => mounted.handle({ event, re
  *  its moves: each `<x-gen-box>` renders a tree of its own into its light DOM and moves its children
  *  into a `<slot>` in it (trimming whitespace as a serializer does, with `trim`), each
  *  `<x-gen-link>` renders an `<a>`; on a host ogygia will restore (`og-h`) it writes the plan
- *  (`og-shadow`). Innermost hosts first, matched by depth: a box may hold a box. The pass fails as
+ *  (`og-shadow`) and declares the shadow sheet the plan names. Innermost hosts first, matched by depth: a box may hold a box. The pass fails as
  *  an app's does, at the seed's choice (buggify points in the app's code, so the run's coverage
  *  counts them): it throws (`gen.reshape-throws`), takes 3 s (`gen.reshape-slow`), strips ogygia's
  *  marks (`gen.reshape-strips-marks`). ogygia sends a failed answer as it rendered it (#1569), so
@@ -1138,7 +1138,7 @@ export function app_reshape(pass: GenReshape | null): string {
 export const handle: Handle = ({ event, resolve }) => resolve(event);
 `;
 	return `import type { Handle } from '@sveltejs/kit';
-import { rewrite } from '@ogygia/rewrite';
+import { rewrite, type RewriteSheet } from '@ogygia/rewrite';
 import { buggify } from '@ogygia/machine';
 
 const TRIM = ${pass.trim};
@@ -1186,7 +1186,13 @@ function render(html: string, tag: string, tree: (inner: string) => string): str
 \t}
 }
 
-function render_one(html: string): string {
+/** The shadow sheets the render names in \`og-shadow\`, by key. */
+const SHEETS: ReadonlyMap<string, string> = new Map([
+\t['x-gen-box.shadow', '.gen-box { display: block; }'],
+\t['x-gen-link.shadow', '.gen-link { color: inherit; }']
+]);
+
+function render_one(html: string): { html: string; sheets: RewriteSheet[] } {
 \tlet out = render(
 \t\thtml,
 \t\t'x-gen-box',
@@ -1194,7 +1200,10 @@ function render_one(html: string): string {
 \t);
 \tout = render(out, 'x-gen-link', (inner) => \`<a class="gen-link" tabindex="-1"><slot>\${trim(inner)}</slot></a>\`);
 \tif (buggify.fires('gen.reshape-strips-marks')) out = out.replace(/ og-[a-z]+="[^"]*"/g, '');
-\treturn out;
+\tconst sheets = [...SHEETS]
+\t\t.filter(([key]) => out.includes(\` og-shadow="\${key}"\`))
+\t\t.map(([key, css]): RewriteSheet => ({ key, css, scope: 'shadow' }));
+\treturn { html: out, sheets };
 }
 
 export const handle: Handle = rewrite({

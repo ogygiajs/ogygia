@@ -90,11 +90,41 @@ describe('rewrite_bake — real build-time evaluation', () => {
 		expect(out).toContain('const nav = (2)');
 	});
 
+	it('a non-serializable result is a build error naming where in the result the value sits (#2313)', async () => {
+		const src = `const bad = import.meta.og.bake(() => ({ a: { b: [1, () => 1] } }));\nexport { bad };`;
+		await expect(rewrite_bake(src, path.join(dir, 'mod.ts'), opts())).rejects.toThrow(
+			/a function, at `\.a\.b\[1\]` of the result/i
+		);
+	});
+
 	it('a non-serializable result is a build error naming the fix', async () => {
 		const src = `const bad = import.meta.og.bake(() => () => 1);\nexport { bad };`;
 		await expect(rewrite_bake(src, path.join(dir, 'mod.ts'), opts())).rejects.toThrow(
 			/not serializable/
 		);
+	});
+	it('bakes the call in a component whose `<script lang="ts">` holds TypeScript (#2313)', async () => {
+		const src = dedent`
+			<script lang="ts">
+				import { buildNav } from './data';
+				const el = document.body as HTMLElement;
+				const nav = import.meta.og.bake(() => buildNav());
+			</script>
+			<p>{nav.count}</p>
+		`;
+		const out = await rewrite_bake(src, path.join(dir, 'Nav.svelte'), opts());
+		expect(out).not.toContain('import.meta.og.bake');
+		expect(out.replace(/\s/g, '')).toContain('items:["home","about"]');
+		expect(out).toContain('as HTMLElement');
+	});
+
+	it('runs a baked function written with TypeScript syntax (#2313)', async () => {
+		const src = dedent`
+			import { buildNav } from './data';
+			const count = import.meta.og.bake((): number => (buildNav() as { count: number }).count);
+		`;
+		const out = await rewrite_bake(src, path.join(dir, 'count.ts'), opts());
+		expect(out).toContain('const count = (2);');
 	});
 });
 

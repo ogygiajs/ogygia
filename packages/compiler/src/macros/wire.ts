@@ -1,6 +1,6 @@
 import { og_js_regions, type JsRegion } from '../parse/scan.ts';
 import { find_og_calls } from '../parse/scan.ts';
-import { parse_module, type AstNode } from '../parse/oxc.ts';
+import { parse_region, type AstNode } from '../parse/oxc.ts';
 import { OgygiaError } from '../messages.ts';
 import { splice_text, type Edit } from '../splice.ts';
 
@@ -58,7 +58,7 @@ function misuse(id: string, src: string, offset: number, what: string): never {
 }
 
 function ast_edits_or_null_unparsed(src: string, region: JsRegion, id: string): Edit[] | null {
-	const { program, ok } = parse_module(region.code, id);
+	const { program, ok } = parse_region(region, id);
 	if (!ok || !program) return null;
 	const edits: Edit[] = [];
 	const claimed = new Set<Node>();

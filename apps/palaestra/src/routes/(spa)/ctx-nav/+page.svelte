@@ -18,7 +18,7 @@
 </Provide>
 
 <style>
-	:global(ogygia-region) {
+	:global(.island) {
 		display: block;
 		margin: 6px 0;
 	}

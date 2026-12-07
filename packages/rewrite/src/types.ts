@@ -117,7 +117,8 @@ export interface RewriteCheck {
 	html: string;
 	/** What went into `<head>` (a document), or what an answer carries for the head. */
 	head: readonly string[];
-	/** How many hosts ogygia restores. */
+	/** How many hosts ogygia restores: those whose render wrote an `og-shadow`. A render that hands
+	 *  the markup back unchanged leaves nothing to restore, so this is 0. */
 	restored: number;
 	/** Each element whose render failed, with the reason; each one went out as ogygia rendered it. */
 	failed: readonly { name: string; error: string }[];

@@ -114,6 +114,12 @@ async function out(regions: Props[], place: Place = {}): Promise<string> {
 	flushSync();
 	await settle();
 	const said = [...warn.mock.calls, ...error.mock.calls].map((c) => c.map(String).join(' '));
+	// @why Chromium writes a style that script set after the other attributes and Firefox before them, so each moves last (test: test/browser/region-client.test.ts › island)
+	for (const el of target.querySelectorAll('[style]')) {
+		const style = el.getAttribute('style')!;
+		el.removeAttribute('style');
+		el.setAttribute('style', style);
+	}
 	const text = JSON.stringify(
 		{
 			body: target.innerHTML,

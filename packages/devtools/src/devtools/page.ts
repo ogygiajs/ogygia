@@ -5,7 +5,7 @@
  * read the same report the tab shows without opening the panel.
  */
 import { beacon_page, hole_request_times, is_headless } from '../profiler/amondin.ts';
-import { OG_FP, tool_fetch } from '@ogygia/core/internal/instruments';
+import { OG_FP, drawn_box, tool_fetch } from '@ogygia/core/internal/instruments';
 import { built_dev, hook_entries } from './hook-entries.ts';
 import { cache, flights, type Flights } from '@ogygia/machine';
 import { page_ledger } from './ledger-dom.ts';
@@ -136,11 +136,11 @@ export function region_facts(): RegionFact[] {
 	};
 	for (const r of all_regions()) {
 		if (!r.fp) continue;
-		const box = r.el.getBoundingClientRect();
+		const box = drawn_box(r.el);
 		const own_bytes = own.size && r.kind === 'island' ? own.get(abs(r.entry)) : undefined;
 		// DRAWS NOTHING ON THIS SCREEN: no box of its own nor a child's (its CSS hides it here, or it is
 		// empty) — then its top is no place on the page, and the screen sizes that show it are the news
-		const hidden = r.kind === 'island' && !box.height && !box.width && !has_child_box(r.el);
+		const hidden = r.kind === 'island' && !box;
 		// (one that never draws — only `hidden` markers — is there for its effects: no screen shows it)
 		const headless = hidden && is_headless(r.el);
 		let shows_at: string | null = null;
@@ -158,9 +158,8 @@ export function region_facts(): RegionFact[] {
 			wake: r.wake,
 			hydrated: r.hydrated,
 			...(own_bytes ? { own_bytes } : {}),
-			// (a zero box is a display:contents host: its first child places it)
-			top: Math.round((box.height || box.width ? box.top : first_child_top(r.el)) + sy),
-			height: Math.round(box.height),
+			top: Math.round((box?.top ?? 0) + sy),
+			height: Math.round(box ? box.bottom - box.top : 0),
 			...(hidden ? { hidden: true as const } : {}),
 			...(headless ? { headless: true as const } : {}),
 			...(shows_at ? { shows_at } : {})
@@ -174,14 +173,6 @@ const EAGER_WAKES: ReadonlySet<string> = new Set(['load', 'idle']);
  *  fingerprint and sheet count): the regions the dock has looked at, the least recently read first
  *  to go. */
 const media_seen = cache<string, string | null>({ name: 'devtools media seen', max: 512 });
-
-function has_child_box(el: Element): boolean {
-	for (const c of el.children) {
-		const b = c.getBoundingClientRect();
-		if (b.height || b.width) return true;
-	}
-	return false;
-}
 
 /** The media query under which the page's CSS shows this hidden island (or a child of it): a rule
  *  inside an `@media` this screen does not match giving it a `display` other than `none` — or, the
@@ -294,14 +285,6 @@ function asked<V>(f: Flights<string, V>, key: string): V | null {
 	return null;
 }
 
-function first_child_top(el: Element): number {
-	for (const c of el.children) {
-		const b = c.getBoundingClientRect();
-		if (b.height || b.width) return b.top;
-	}
-	return el.getBoundingClientRect().top;
-}
-
 /** This page's hydration failures, each island once: after an in-app navigation, the ones since it,
  *  and an earlier one only while its region is still on the page and still not awake (a kept
  *  island). Every visit to a page with a broken island failed it again: without this, the tab listed
@@ -383,7 +366,7 @@ export function hole_waits(since: number = last_nav()?.t ?? -Infinity, fcp = 0):
 		} catch {
 			id = '';
 		}
-		const rect = el?.getBoundingClientRect();
+		const rect = el ? drawn_box(el) : null;
 		// how long the visitor SAW the fallback: from the first paint (or the hole's own start, when
 		// later: one woken by a scroll) to the swap. The fetch step alone undercounts: a prefetch may
 		// have started the request earlier, and the fallback was on screen since the paint anyway

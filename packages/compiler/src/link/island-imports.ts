@@ -23,7 +23,7 @@ import { component_blocks, type ComponentBlock } from '../parse/scan.ts';
 
 const IMPORT_SPEC_G =
 	/\bfrom\s*['"]([^'"\n]+)['"]|\bimport\s*['"]([^'"\n]+)['"]|\bimport\s*\(\s*['"]([^'"\n]+)['"]/g;
-const LITERAL_SPEC_RE = /^(?:'([^'\\]*)'|"([^"\\]*)"|`([^`\\$]*)`)$/;
+export const LITERAL_SPEC_RE: RegExp = /^(?:'([^'\\]*)'|"([^"\\]*)"|`([^`\\$]*)`)$/;
 const DYNAMIC_IMPORT_RE = /\bimport\s*\(/;
 const EMPTY_REEXPORT_RE = /\bexport\s*\{\s*(?:\/\*[\s\S]*?\*\/\s*|\/\/[^\n]*\n\s*)*\}\s*from\b/;
 const TYPE_IMPORT_RE = /^import\s+type\b/;

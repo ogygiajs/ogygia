@@ -35,12 +35,13 @@ import { BROWSER, DEV } from 'esm-env';
 import { register_kind, mint } from './ref.ts';
 import { kit_render_context, kit_request_event } from './server/kit-context.ts';
 import { document_counts, type SlotSeq } from './server/document-counts.ts';
-import { PORTABLE_FORM, with_portable_forms } from './portable-form.ts';
-import { analyze } from './seed-refs.ts';
+import { PORTABLE_FORM, map_functions, type Fn } from './portable-form.ts';
+import { analysis, analyze, json_node } from './seed-refs.ts';
 import { fnv1a, fnv1a32 } from './contract/hash.ts';
 import { import_entry, unmark_html_ranges } from '#browser-half';
 import { OgygiaError } from './messages/island.ts';
-import { OG_SLOT, OG_STATIC, OGYGIA_REGION_CSS } from './wire-markup.ts';
+import { callback_refused, is_refusal } from './callback-refused.ts';
+import { OG_SLOT, OG_STATIC, OGYGIA_REGION_CSS, SLOT_HTML } from './wire-markup.ts';
 import { escape_attr } from './escape.ts';
 import { slot as shared } from '@ogygia/machine';
 
@@ -104,12 +105,6 @@ function hold_host(el: Element, booted: Promise<unknown>) {
  * definition site and it's in the same bundle). Handles both modes and both legs.
  */
 function make(desc: RegionSnippetDescriptor, live_entry: Component | null = null): RegionSnippet {
-	// SLOT: the server rendered the real children in-place inside `<ogygia-slot data-og-slot=id>`; this
-	// pointer only ever revives on the CLIENT. Hydration ADOPTS the element at the render position
-	// without calling `render` at all (svelte's raw-snippet hydration), so `render` only runs when the
-	// island RE-CREATES the snippet later (e.g. an `{#if}` around `{@render children()}` toggling) —
-	// capture the marked element's HTML NOW, while it is still in the pre-hydration DOM, so re-creates
-	// re-inject the same markup (a nested `<ogygia-region>` inside re-wakes itself on reconnect).
 	if (desc.m === 'slot') {
 		// (found by the id's exact text, no selector built from wire data: test slot-id-any-text)
 		let el: Element | null = null;
@@ -121,10 +116,15 @@ function make(desc: RegionSnippetDescriptor, live_entry: Component | null = null
 				}
 			}
 		}
-		const h = el ? (el as HTMLElement).outerHTML : slot_marker_open(desc.id) + SLOT_MARKER_CLOSE;
+		const h =
+			(el as (Element & { [SLOT_HTML]?: string }) | null)?.[SLOT_HTML] ??
+			el?.outerHTML ??
+			slot_marker_open(desc.id) + SLOT_MARKER_CLOSE;
 		const slot_snip = createRawSnippet(() => ({
 			render: () => h,
-			setup: () => {}
+			setup: (made) => {
+				(made as Element & { [SLOT_HTML]?: string })[SLOT_HTML] = h;
+			}
 		})) as RegionSnippet;
 		slot_snip.__ogRegion = desc;
 		return slot_snip;
@@ -342,6 +342,24 @@ export function region_snippet(input: Snippet | RawRegionSnippet): RegionSnippet
 	return snip;
 }
 
+const SNIPPET_MARK = Symbol.for('ogygia.snippet');
+const COMPONENT_MARK = Symbol.for('ogygia.component');
+
+function freeze_bare(fn: Fn, where: string, label?: string): RegionSnippet {
+	if (
+		BROWSER ||
+		(fn as unknown as Record<symbol, unknown>)[SNIPPET_MARK] === true ||
+		fn.name === SVELTE_INVALID_DEFAULT_SNIPPET
+	)
+		return capture_static(fn as unknown as Snippet, label);
+	throw callback_refused(
+		where,
+		(fn as unknown as Record<symbol, unknown>)[COMPONENT_MARK] === true
+			? 'it is a Svelte component, which crosses neither as a snippet nor as a value: import it in the component that renders it, or pass a snippet that renders it'
+			: "it has no snippet mark, so it is a plain function: ogygia's server build marks every compiled snippet and every createRawSnippet"
+	);
+}
+
 /**
  * Prepare an island's props for crossing: freeze each BARE snippet prop to a single-rooted static
  * region snippet, so the SAME value renders the island body AND serializes — the body HTML and the
@@ -355,31 +373,85 @@ export function prepare_region_props(
 	input: Record<string, unknown>,
 	island = ''
 ): Record<string, unknown> {
+	try {
+		return prepare(input, island);
+	} catch (e) {
+		throw BROWSER || is_refusal(e) ? e : read_failed(e, input, island);
+	}
+}
+
+function prepare(input: Record<string, unknown>, island: string): Record<string, unknown> {
 	// JSON-exact props hold no function at any depth, so no snippet to freeze or swap: skip both walks.
 	// (The measure is cached per props object, and the props wire asks for the same one right after.)
-	if (analyze(input).json) return input;
+	const a = analysis(input);
+	if (a.root.json) return input;
+	const json = (o: object) => json_node(a.memo, o);
 	// A branded snippet (at any depth) crosses in its PORTABLE form, so this island's server body
 	// renders the same shape its client revives (portable-form.ts).
-	const props = with_portable_forms(input);
 	let out: Record<string, unknown> | null = null;
-	for (const k in props) {
-		const v = props[k];
-		if (
-			typeof v === 'function' &&
-			!(v as RegionSnippet).__ogRegion &&
-			(v as unknown as Record<symbol, unknown>)[Symbol.for('ogygia.fn')] === undefined // og.$ fn: crosses as a fn ref
-		) {
-			// @why every compiled Svelte snippet and createRawSnippet takes its renderer or anchor first, so a function that takes nothing is a callback (test: test/plain-function-prop.test.ts › a compiled parameterless snippet and a createRawSnippet take an argument, so they freeze and are never refused)
-			if (v.length === 0 && v.name !== SVELTE_INVALID_DEFAULT_SNIPPET)
-				throw new OgygiaError('function_prop_cannot_cross', {
-					where: island ? `island ${island}: prop \`${k}\`` : `prop \`${k}\``,
-					reason: 'it takes no arguments, so it is a plain function: a snippet takes its renderer'
-				});
-			(out ??= { ...props })[k] = capture_static(v as Snippet, k);
+	for (const k in input) {
+		const v = input[k];
+		const where = island ? `island ${island}: prop \`${k}\`` : `prop \`${k}\``;
+		let next: unknown;
+		try {
+			next = map_functions(
+				v,
+				(fn) => {
+					const f = (fn as { [PORTABLE_FORM]?: Fn })[PORTABLE_FORM] ?? fn;
+					return cross_fn(f, where, k);
+				},
+				json
+			);
+		} catch (e) {
+			throw BROWSER || is_refusal(e) ? e : not_serializable(e, k, island);
 		}
+		if (next !== v) (out ??= { ...input })[k] = next;
 	}
-	return out ?? props;
+	return out ?? input;
 }
+
+function read_failed(e: unknown, input: Record<string, unknown>, island: string): unknown {
+	for (const k of Object.keys(input))
+		try {
+			analyze(input[k]);
+		} catch {
+			return not_serializable(e, k, island);
+		}
+	return e;
+}
+
+function not_serializable(e: unknown, k: string, island: string): Error {
+	return new OgygiaError('prop_not_serializable', {
+		entry: island,
+		detail: `prop \`${k}\`: reading it threw: ${e instanceof Error ? e.message : String(e)}`
+	});
+}
+
+function cross_fn(fn: Fn, where: string, label?: string): unknown {
+	if (
+		(fn as unknown as RegionSnippet).__ogRegion ||
+		(fn as unknown as Record<symbol, unknown>)[Symbol.for('ogygia.fn')] !== undefined
+	)
+		return fn;
+	return freeze_bare(fn, where, label);
+}
+
+/**
+ * A server region's props as they cross: each live snippet in them (at any depth) frozen to the HTML
+ * it renders, as a bare snippet freezes. A server region renders on the server and nothing in it
+ * hydrates but its own islands, so a live snippet there is HTML; frozen where it is handed over, it
+ * renders with the page's data, which the region's own render may not have. Returns the original
+ * object when nothing changed.
+ */
+export function freeze_live_snippets(props: Record<string, unknown>): Record<string, unknown> {
+	if (analyze(props).json) return props;
+	return map_functions(props, freeze_live);
+}
+
+const freeze_live = (fn: Fn): unknown =>
+	(fn as unknown as RegionSnippet).__ogRegion?.m === 'live'
+		? capture_static(fn as unknown as Snippet)
+		: fn;
 
 // ── slot mode: children cross by IN-PLACE render + client adoption (no capture, no double-render) ──
 /** The SSR marker that fences an island's in-place children so the client can adopt exactly that range.
@@ -462,7 +534,7 @@ export function register_snippet_kind(): void {
 		encode(value) {
 			const branded = (value as RegionSnippet).__ogRegion;
 			if (branded) return { d: branded };
-			return { d: capture_static(value as unknown as Snippet).__ogRegion };
+			return { d: freeze_bare(value as Fn, 'a function inside a value that crosses').__ogRegion };
 		},
 		decode(ref) {
 			return make(ref.d as RegionSnippetDescriptor);

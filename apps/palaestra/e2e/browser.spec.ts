@@ -1,5 +1,6 @@
 // Playwright browser checks. Usage: pnpm exec playwright test browser
 import { test, check, sleep, stamp_document, document_stamp } from '@ogygia/tooling/e2e';
+import { drawn } from './_drawn.ts';
 
 const COUNT_100_RE = /count is 100/;
 const ABOUT_URL_RE = /\/about$/;
@@ -80,7 +81,7 @@ test.describe('hydration, load/idle/visible/media, devalue, SPA', () => {
 
 		// per-use strategy: the SAME Counter module imported with wake:'visible'
 		const lazyIsland = page.locator('ogygia-region', { hasText: 'Same module, visible strategy' });
-		await lazyIsland.scrollIntoViewIfNeeded();
+		await drawn(lazyIsland).scrollIntoViewIfNeeded();
 		await page
 			.waitForFunction(
 				() => {

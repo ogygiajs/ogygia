@@ -177,6 +177,16 @@ describe('vite build', () => {
 		);
 	});
 
+	it('`importers.exclude` still leaves an importer alone when `importers.include` is set too (#2313)', async () => {
+		f = fixture(app());
+		const { ids } = await build_ids(
+			config(f, { importers: { include: [/\/src\//], exclude: [/App\.svelte$/] } })
+		);
+		expect(ids, 'App.svelte keeps its barrel import, so the barrel stays').toContain(
+			f.id('lib/index.ts')
+		);
+	});
+
 	it('a package NOT opted in is left alone (dev pre-bundling safety)', async () => {
 		f = fixture(app());
 		const { ids } = await build_ids(config(f, true, []));

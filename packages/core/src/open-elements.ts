@@ -460,6 +460,8 @@ const SVG_CAMEL: ReadonlySet<string> = new Set([
 
 const SPACE_NAMES: readonly Space[] = [false, false, 'svg', 'math'];
 
+const NO_NAMES: readonly string[] = [];
+
 // @why in the HTML spec's in-body rules every start tag but these first opens again the formatting elements a closing tag cut, as text does (test: ../rewrite/test/browser/html-oracle.test.ts › seeded inputs around svg and math integration points and formatting reopened after </p>: where the model is sure, it reads what this engine reads)
 const KEEPS_CUT: ReadonlySet<string> = new Set([
 	'html',
@@ -645,6 +647,9 @@ export class OpenElements {
 	doubt_why = '';
 	/** Why the walk may read markup apart from the browser from here on (`''`: it reads alike). */
 	contested = '';
+	/** The parser took a `</body>` or `</html>` with the body open and in scope: what follows comes
+	 *  after the page's body, though the browser puts it back in the body element. */
+	body_ended = false;
 	readonly #names: string[] = [];
 	readonly #flags: number[] = [];
 	readonly #codes: number[] = [];
@@ -659,7 +664,6 @@ export class OpenElements {
 	readonly #phantom_levels: number[] = [];
 	readonly #phantom_at: number[] = [];
 	readonly #phantom_names = new Map<string, number>();
-	readonly #seen = new Set<string>();
 	#reopened_at = -1;
 	#after_body = false;
 	readonly #camel = new Map<string, number[]>();
@@ -712,6 +716,16 @@ export class OpenElements {
 	/** The name of the open element at `i` (0: the outermost). */
 	name_at(i: number): string {
 		return this.#names[i];
+	}
+
+	/** The formatting elements the browser opened again between the open elements at `i - 1` and
+	 *  `i` (at `height`: around what opens next), outermost first. The count leaves them out. */
+	reopened(i: number): readonly string[] {
+		if (this.#reopened_at === -1) return NO_NAMES;
+		const at = this.#phantom_at;
+		let out: string[] | null = null;
+		for (let j = 0; j < at.length; j++) if (at[j] === i) (out ??= []).push(this.#phantoms[j]);
+		return out ?? NO_NAMES;
 	}
 
 	/** The innermost open element an end tag cannot close past (a `<p>`, a `<div>`, a `<table>`…),
@@ -904,8 +918,24 @@ export class OpenElements {
 			if (
 				(n & N_FORMATTING) !== 0 &&
 				(this.#by_name.get(name)?.length ?? 0) + (this.#phantom_names.get(name) ?? 0) >= 3
-			)
+			) {
 				this.#unsure(`a fourth <${name}>, which the browser may drop from its formatting elements`);
+				const names = this.#phantoms;
+				let j = 0;
+				while (j !== names.length && names[j] !== name) j++;
+				if (j !== names.length) {
+					names.splice(j, 1);
+					this.#phantom_levels.splice(j, 1);
+					this.#phantom_at.splice(j, 1);
+					const c = this.#phantom_names.get(name)! - 1;
+					if (c === 0) this.#phantom_names.delete(name);
+					else this.#phantom_names.set(name, c);
+					const at = this.#phantom_at;
+					let v = at.length;
+					while (v !== 0 && at[v - 1] === -1) v--;
+					this.#reopened_at = v === 0 ? -1 : at[v - 1];
+				}
+			}
 			if (!HEAD_CONTENT.has(name) && name !== 'html' && name !== 'head') this.#body_seen = true;
 		}
 		h = flags.length;
@@ -1381,13 +1411,9 @@ export class OpenElements {
 		if (name === 'body' || name === 'html') {
 			const scope = last(this.#scope);
 			const top = this.#names[this.#names.length - 1];
-			if (
-				(scope === -1 || this.#names[scope] === 'html') &&
-				top !== undefined &&
-				top !== 'html' &&
-				top !== 'body' &&
-				top !== 'head'
-			)
+			const in_scope = scope === -1 || this.#names[scope] === 'html';
+			if (in_scope && this.#names[1] === 'body') this.body_ended = true;
+			if (in_scope && top !== undefined && top !== 'html' && top !== 'body' && top !== 'head')
 				this.#after_body = true;
 			return -1;
 		}
@@ -1527,7 +1553,7 @@ export class OpenElements {
 					);
 				this.#phantoms.push(name);
 				this.#phantom_levels.push(0);
-				this.#phantom_at.push(-1);
+				this.#phantom_at.push(j + 0.5);
 				this.#phantom_names.set(name, (this.#phantom_names.get(name) ?? 0) + 1);
 				added++;
 			}
@@ -1572,30 +1598,27 @@ export class OpenElements {
 	}
 
 	#settle_cut(k: number, level: number): void {
-		const names = this.#phantoms;
 		const levels = this.#phantom_levels;
 		const at = this.#phantom_at;
 		let i = at.length;
 		while (i !== 0 && levels[i - 1] === level && (at[i - 1] === -1 || at[i - 1] > k)) i--;
-		const seen = this.#seen;
-		const counts = this.#phantom_names;
-		seen.clear();
-		let w = i;
-		for (let j = i; j < names.length; j++) {
+		const names = this.#phantoms;
+		for (let j = i + 1; j < at.length; j++) {
+			const a = at[j];
 			const name = names[j];
-			if (seen.has(name)) {
-				counts.set(name, counts.get(name)! - 1);
-				continue;
+			let m = j;
+			while (m > i && at[m - 1] > a) {
+				at[m] = at[m - 1];
+				names[m] = names[m - 1];
+				m--;
 			}
-			seen.add(name);
-			names[w] = name;
-			levels[w] = level;
-			at[w] = -1;
-			w++;
+			at[m] = a;
+			names[m] = name;
 		}
-		names.length = w;
-		levels.length = w;
-		at.length = w;
+		for (let j = i; j < at.length; j++) {
+			levels[j] = level;
+			at[j] = -1;
+		}
 		let v = i;
 		while (v !== 0 && at[v - 1] === -1) v--;
 		this.#reopened_at = v === 0 ? -1 : at[v - 1];

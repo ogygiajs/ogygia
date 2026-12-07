@@ -64,6 +64,43 @@ export function register_router_css(component: unknown, entries: () => RouterCss
 	}
 }
 
+class KeyRegistrations {
+	entries: ((key: string) => RouterCssEntry[]) | null = null;
+	readonly loaded = new Set<string>();
+}
+const keys = new KeyRegistrations();
+
+/** Called by the generated `ogygia:server/router-css` when the app has lazily imported router pages. */
+export function register_router_css_keys(entries: (key: string) => RouterCssEntry[]): void {
+	any_registered = true;
+	keys.entries = entries;
+}
+
+/** A router page module's `import()` of a page, as the build rewrites it: the page registers its CSS
+ *  under `key` when it loads, so the router start never loads it. */
+export function lazy_router_css<T>(loading: Promise<T>, key: string): Promise<T> {
+	return loading.then((mod) => {
+		const component = (mod as { default?: unknown } | null)?.default;
+		keys.loaded.add(key);
+		register_router_css(component, () => keys.entries?.(key) ?? []);
+		return mod;
+	});
+}
+
+/** The key of a page that registered as it loaded while the registry gave no key lookup (its CSS
+ *  would never link), or null. */
+export function router_css_unkeyed(): string | null {
+	if (keys.entries !== null) return null;
+	for (const key of keys.loaded) return key;
+	return null;
+}
+
+/** Tests only: forget every key registration. */
+export function reset_router_css_keys(): void {
+	keys.entries = null;
+	keys.loaded.clear();
+}
+
 /** Dev-mode registration: `abs posix source path → entries`, no component identity needed. */
 export function register_router_css_paths(map: Record<string, RouterCssEntry[]>): void {
 	any_registered = true;

@@ -134,10 +134,16 @@ function closes(html: string, at: number, name: string): boolean {
 	return c === 62 || c === 47 || is_space(c);
 }
 
+type ScriptRun = (from: number, to: number, next: number) => boolean;
+
 /** Where the `</script` that ends a script's text (from `from`) begins (-1: none), by the
  *  tokenizer's script-data states: after `<!--` the text is ESCAPED until `-->`, and an escaped
  *  `<script` opens a DOUBLE-ESCAPED run where `</script` does not end the script. */
 function script_close(html: string, from: number): number {
+	return script_walk(html, from, null);
+}
+
+function script_walk(html: string, from: number, run: ScriptRun | null): number {
 	let i = from;
 	for (;;) {
 		const lt = html.indexOf('<', i);
@@ -147,6 +153,7 @@ function script_close(html: string, from: number): number {
 			i = lt + 1;
 			continue;
 		}
+		if (run !== null && run(lt, lt + 4, 1)) return -1;
 		// escaped (the `--` of `<!--` already read, so `<!-->` ends it at once)
 		let j = lt + 2;
 		for (;;) {
@@ -154,6 +161,7 @@ function script_close(html: string, from: number): number {
 			const open = html.indexOf('<', j);
 			if (open === -1 || (dash !== -1 && dash < open)) {
 				if (dash === -1) return -1;
+				if (run !== null && run(dash, dash + 3, 0)) return -1;
 				i = dash + 3;
 				break;
 			}
@@ -163,6 +171,7 @@ function script_close(html: string, from: number): number {
 				j = open + 1;
 				continue;
 			}
+			if (run !== null && run(open, ne, 2)) return -1;
 			// double escaped: `-->` returns to script data, `</script` to escaped
 			let k = ne;
 			let back = -1;
@@ -172,12 +181,14 @@ function script_close(html: string, from: number): number {
 				if (d === -1 && c === -1) return -1;
 				if (c !== -1 && (d === -1 || c < d)) {
 					if (closes(html, c, 'script')) {
+						if (run !== null && run(c, c + SCRIPT_RUN, 1)) return -1;
 						j = c + 8;
 						break;
 					}
 					k = c + 2;
 					continue;
 				}
+				if (run !== null && run(d, d + 3, 0)) return -1;
 				back = d + 3;
 				break;
 			}
@@ -187,6 +198,48 @@ function script_close(html: string, from: number): number {
 			}
 		}
 	}
+}
+
+/** The longest run that moves a script's text from one state to another: `</script` and the
+ *  character after it. */
+export const SCRIPT_RUN = 9;
+
+/**
+ * Where the text of a script left open at the end of `html` (its text from `from`) can be cut, at
+ * or before `want`, and read on from the state it was in there: the state each run that starts
+ * before `want` leaves, cut at `want`, or, when `want` falls inside a run (or runs that share
+ * characters, as `<!-->` does), where the first of them starts.
+ */
+export class ScriptCut {
+	/** where to cut */
+	at: number;
+	/** the script-data state at the cut: 0 data, 1 escaped, 2 double escaped */
+	state = 0;
+	readonly #want: number;
+	#from = -1;
+	#to = -1;
+	#before = 0;
+
+	constructor(html: string, from: number, want: number) {
+		this.#want = want;
+		script_walk(html, from, this.#run);
+		const inside = this.#to > want;
+		this.at = inside ? this.#from : want;
+		if (inside) this.state = this.#before;
+	}
+
+	readonly #run = (from: number, to: number, next: number): boolean => {
+		if (from >= this.#want) return true;
+		if (from < this.#to) {
+			if (to > this.#to) this.#to = to;
+		} else {
+			this.#from = from;
+			this.#to = to;
+			this.#before = this.state;
+		}
+		this.state = next;
+		return false;
+	};
 }
 
 /** Where the end tag that closes the raw text of `raw` (from `from`) starts (-1: never). */
@@ -735,11 +788,57 @@ function walk_head(
 	return -1;
 }
 
-/** Where a document's body ends: the `<` of its LAST `</body` (any case), found from the back.
- *  Not walked: a page's body is megabytes, and its end is its last bytes. So a `</body>` in a
- *  script or comment AFTER the real end tag would be taken for it, which Kit never writes
+/** Where a document's body ends: the `<` of its LAST `</body` (any case) outside every
+ *  `<template>`, found from the back. `depth`: the templates earlier chunks of the response left
+ *  open ({@link read_body}). Walked only when a template may still be open in front of it (the
+ *  browser ignores a `</body>` there, while one in a table or a select still ends the body for a
+ *  script put before it): a page's body is megabytes, and its end is its last bytes. So a `</body>`
+ *  in a script or comment AFTER the real end tag would be taken for it, which Kit never writes
  *  (test/document-assembly.test.ts names that case). */
-export function body_end(html: string): number {
+export function body_end(html: string, depth: number = 0): number {
+	const at = last_body_end(html);
+	return at === -1 ? -1 : read_from(html, depth, at, false).end;
+}
+
+/** How many `<template>`s are open where `html` ends, when `depth` were open where it starts
+ *  ({@link read_body}). */
+export function templates_open(html: string, depth: number): number {
+	return read_body(html, depth).open;
+}
+
+/** A chunk's body end ({@link body_end}) and the templates it leaves open, from one read: `depth`
+ *  were open where it starts, and `open` goes on to the next chunk of the response. Read as the
+ *  browser reads the markup (a `<template` in script text, a comment, an attribute or svg opens
+ *  nothing, and a stray `</template>` closes nothing) whenever a quick count says a template may be
+ *  open; a chunk that spells no `<template` costs one quick check. With `carry` false (a response's
+ *  last chunk, whose `open` nobody reads) a template after the body end is not walked. */
+export function read_body(
+	html: string,
+	depth: number,
+	carry: boolean = true
+): { end: number; open: number } {
+	return read_from(html, depth, last_body_end(html), carry);
+}
+
+function read_from(
+	html: string,
+	depth: number,
+	at: number,
+	carry: boolean
+): { end: number; open: number } {
+	if (depth === 0 && !ANY_TEMPLATE_RE.test(html)) return { end: at, open: 0 };
+	let open = depth;
+	let before = at === -1 ? 0 : -1;
+	TEMPLATE_RE.lastIndex = 0;
+	for (let m = TEMPLATE_RE.exec(html); m !== null; m = TEMPLATE_RE.exec(html)) {
+		if (before === -1 && m.index > at) before = open;
+		open = html.charCodeAt(m.index + 1) === 47 ? Math.max(0, open - 1) : open + 1;
+	}
+	if (before === -1) before = open;
+	return before === 0 && (open === 0 || !carry) ? { end: at, open } : walk_templates(html, depth);
+}
+
+function last_body_end(html: string): number {
 	// (the usual spelling from the back first; any case from there on, or from the start when it is
 	// not there: a chunk with no body end, or one written in another case)
 	let at = html.lastIndexOf('</body');
@@ -751,6 +850,19 @@ export function body_end(html: string): number {
 
 // static: one search for `body_end`, reset before each use
 const BODY_END_RE = /<\/body[\t\n\f\r />]/gi;
+const ANY_TEMPLATE_RE = /<template/i;
+const TEMPLATE_RE = /<\/?template[\t\n\f\r />]/gi;
+
+function walk_templates(html: string, depth: number): { end: number; open: number } {
+	let open = depth;
+	let end = -1;
+	for (const at = new MarkupCursor(html, new OpenElements(['html', 'body'])); at.next();) {
+		if (at.name === 'template' && at.space === false)
+			open = at.kind === 1 ? open + 1 : Math.max(0, open - 1);
+		else if (open === 0 && at.kind === 2 && at.name === 'body') end = at.start;
+	}
+	return { end, open };
+}
 
 /** What a piece of `markup_tokens` is: text (a raw-text element's whole text too), a start tag, an
  *  end tag, or a comment (a bogus comment and a doctype too). */

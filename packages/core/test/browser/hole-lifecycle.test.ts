@@ -335,8 +335,10 @@ test('an interaction island that fails to wake says so, and its click is replaye
 	document.getElementById('press')!.click();
 	await expect
 		.poll(
-			() => errors.some((args) => (args[0] as { code?: string })?.code === 'island_hydrate_failed'),
-			{ timeout: 5_000 }
+			() => errors.some((args) => args.some((a) => String(a).includes('island_hydrate_failed'))),
+			{
+				timeout: 5_000
+			}
 		)
 		.toBe(true);
 	await expect

@@ -890,11 +890,15 @@ const reads_now = (request: Request): Reads => open_reads() ?? request_facts(req
  * An island rendering FOR a page asks for the `page.data` keys its client reads (Region.svelte's
  * record, the build's answer): kept in the read set of the render it is in, for that answer's
  * facts. `true` when the request renders for a page — the ask is this model's, never a page
- * render's snapshot.
+ * render's snapshot. A `seed` given as a function is worked out only then.
  */
-export function note_render_page_ask(event: RequestEvent, seed: SeedAsk): boolean {
+export function note_render_page_ask(
+	event: RequestEvent,
+	seed: SeedAsk | (() => SeedAsk)
+): boolean {
 	if (!renders_for_a_page(event)) return false;
-	if (seed !== false) reads_now(event.request).ask(seed);
+	const ask = typeof seed === 'function' ? seed() : seed;
+	if (ask !== false) reads_now(event.request).ask(ask);
 	return true;
 }
 

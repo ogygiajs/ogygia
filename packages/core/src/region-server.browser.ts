@@ -37,6 +37,7 @@ export const error_csr_true_routes: ReadonlySet<string> = new Set();
 export const root_layout_csr_true: typeof Server.root_layout_csr_true = true;
 export const runtime_bootstrap: typeof Server.runtime_bootstrap = blank;
 export const region_css_tag: typeof Server.region_css_tag = blank;
+export const say_left_behind: typeof Server.say_left_behind = () => {};
 export const head_owner_attr: typeof Server.head_owner_attr = blank;
 export const document_tail: typeof Server.document_tail = none;
 export const island_graph_script: typeof Server.island_graph_script = blank;

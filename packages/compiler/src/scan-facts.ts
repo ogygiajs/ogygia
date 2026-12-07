@@ -9,6 +9,9 @@ export interface FileFacts {
 	/** The specifiers it imports with itself, no `import()` (the router CSS closure walks them:
 	 *  a router CSS root is imported when the router starts). */
 	readonly specs: readonly string[];
+	/** The specifiers a script module imports with `import()` of a literal (a router page loaded
+	 *  lazily: its CSS registers when it loads). */
+	readonly lazy_specs: readonly string[];
 	/** It renders pages outside Kit's routes (`b.pageModules()`): a router CSS root. */
 	readonly router: boolean;
 }
@@ -49,6 +52,13 @@ export class ScanFacts {
 		'module specs',
 		(each) =>
 			new Map(each.filter(([, f]) => f.specs.length > 0).map(([file, f]) => [file, f.specs]))
+	);
+	readonly module_lazy_specs: Query<string, ReadonlyMap<string, readonly string[]>> = this.#fold(
+		'module lazy specs',
+		(each) =>
+			new Map(
+				each.filter(([, f]) => f.lazy_specs.length > 0).map(([file, f]) => [file, f.lazy_specs])
+			)
 	);
 
 	/** A file's facts, or none (`null`: it is deleted). A new file goes last in scan order. */

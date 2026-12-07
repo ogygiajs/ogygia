@@ -75,9 +75,7 @@
 </Provide>
 
 <style>
-	/* Each island's <ogygia-region> is inline by default; make them block-level with spacing so
-	   readers never overlap the writer button (otherwise Playwright clicks get intercepted). */
-	:global(ogygia-region) {
+	:global(.island) {
 		display: block;
 		margin: 6px 0;
 	}

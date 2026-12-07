@@ -6,6 +6,7 @@
 import { expect, test } from 'vitest';
 import { lifeOf } from '@ogygia/machine';
 import { on_screen, once_on_screen, watch_viewport } from '../../src/runtime/viewport.ts';
+import { REACH } from '../../src/runtime/region-reach.ts';
 import { hydrate_turn, register_region, unregister_region } from '../../src/runtime/schedule.ts';
 import { scope, type Scope } from '@ogygia/machine';
 import { patch } from '../_patch.ts';
@@ -118,7 +119,7 @@ test('a region with no box of its own follows what it renders, through a swap of
 test('a child pushed out of the ones that stand for a box-less region is let go, and none is held after the watch', async () => {
 	const region = document.createElement('div');
 	region.style.display = 'contents';
-	for (let i = 0; i < 20; i++) {
+	for (let i = 0; i < REACH.budget + 4; i++) {
 		const p = document.createElement('p');
 		p.textContent = `row ${i}`;
 		p.style.margin = '0';
@@ -150,15 +151,16 @@ test('a child pushed out of the ones that stand for a box-less region is let go,
 	try {
 		const stop = watch_viewport(region, '0px', () => {});
 		await settle();
-		const sixteenth = region.children[15];
-		expect(observed.has(sixteenth), 'the 16th child stands for the region').toBe(true);
-		// a child goes in at the top: the 16th is now the 17th, past the ones that stand for it
+		const last = region.children[REACH.budget - 1];
+		expect(observed.has(last), 'the last child a walk reads stands for the region').toBe(true);
 		const top = document.createElement('p');
 		top.style.margin = '0';
 		top.textContent = 'new top row';
 		region.prepend(top);
 		await settle();
-		expect(observed.has(sixteenth), 'pushed out of the first 16: no longer watched').toBe(false);
+		expect(observed.has(last), 'pushed out of the ones a walk reads: no longer watched').toBe(
+			false
+		);
 		stop();
 		expect([...observed], 'nothing is held after the last watcher stops').toEqual([]);
 	} finally {

@@ -39,6 +39,7 @@ import {
 	type BarrelLeftReason,
 	type ChunkBarrel
 } from '@ogygia/core/contract';
+import { server_marks_plugin } from './server-marks.ts';
 import { island_sourcemaps_plugin } from './sourcemaps.ts';
 import { lazy_files } from './lazy-files.ts';
 import { graph_compiled, WAIT_LIMITS } from './graph-compiled.ts';
@@ -114,6 +115,7 @@ import {
 	inject_keep_client_route,
 	resolve_kit_paths,
 	running_kit,
+	other_running_kit,
 	kit_major,
 	default_kit_dirs,
 	type KitConfig
@@ -158,7 +160,7 @@ import {
 	read_server_handoff,
 	skipped_islands_report
 } from '../link/emit-gate.ts';
-import { router_css_key } from '../link/router-css.ts';
+import { router_css_files, router_css_key } from '../link/router-css.ts';
 import { Program, strip_id } from '../program.ts';
 import { Compiler } from '../driver.ts';
 import { compiler_of, configured, new_session, resolve } from './session.ts';
@@ -190,6 +192,7 @@ import { registry, say, scope } from '@ogygia/machine';
 const DEV_CSS_FILE_RE = /\.(css|scss|sass|less|styl)$/;
 const BACKSLASH_G = /\\/g;
 const not_kit_said = say();
+const KIT_IMPORT_RE = /^@sveltejs\/kit(?:\/|$)/;
 
 const CSS_EXT_RE = /\.css$/;
 const STYLE_BEARING_FILE_RE = /\.(svelte|css|scss|sass|less|styl)$/;
@@ -341,6 +344,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 	const core_halves = CoreHalves.read(CORE_ROOT);
 	let resolve_alias: AppAlias[] = [];
 	let constants: Omit<ConstantInput, 'kit_major'> | null = null;
+	let other_kit: string | null = null;
 	let is_build = false;
 	let is_ssr = false;
 	const env_of = (ctx: unknown): { name: string; server: boolean } | null => {
@@ -527,13 +531,27 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 			config: {
 				order: 'post',
 				handler(config) {
-					const running = running_kit(
-						path.resolve(config.root ?? '.'),
-						alias_list(config.resolve?.alias),
-						(app) => not_kit_said.once(app, () => warn('kit_app_alias_not_kit', { app }))
+					const root = path.resolve(config.root ?? '.');
+					const running = running_kit(root, alias_list(config.resolve?.alias), (app) =>
+						not_kit_said.once(app, () => warn('kit_app_alias_not_kit', { app }))
 					);
-					if (constants === null) return;
-					return { define: core_defines({ ...constants, kit_major: kit_major(running) }) };
+					other_kit = other_running_kit(root, running);
+					return {
+						resolve: { dedupe: other_kit === null ? ['@sveltejs/kit'] : [] },
+						...(other_kit === null ? {} : { ssr: { noExternal: ['@sveltejs/kit'] } }),
+						...(constants === null
+							? {}
+							: { define: core_defines({ ...constants, kit_major: kit_major(running) }) })
+					};
+				}
+			},
+			resolveId: {
+				order: 'pre',
+				filter: { id: KIT_IMPORT_RE },
+				handler(id, _importer, options) {
+					const kit = other_kit;
+					if (kit === null || !KIT_IMPORT_RE.test(id)) return null;
+					return this.resolve(id, path.join(kit, 'package.json'), { ...options, skipSelf: true });
 				}
 			}
 		},
@@ -625,7 +643,6 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 						dev_server: env.command === 'serve'
 					};
 					return {
-						resolve: { dedupe: ['@sveltejs/kit'] },
 						ssr: { noExternal: ['esm-env', ...OWN_PACKAGE_NAMES, ...declared_pkg_names] },
 						optimizeDeps: {
 							exclude: [...OWN_PACKAGE_NAMES, ...declared_pkg_names],
@@ -811,7 +828,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 					});
 					if (skipped.length && isMainThread) console.log(skipped_islands_report(skipped));
 					const tree_css = tree_css_walk(this);
-					for (const abs of compiler.router_css_roots()) {
+					for (const abs of router_css_files(compiler.router_css_roots())) {
 						const source = await tree_css(abs);
 						if (source)
 							leg.router_css_refs.set(
@@ -1330,6 +1347,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 			}
 		},
 		stage_host('post'),
+		server_marks_plugin(() => markup.flatMap((m) => m.extensions)),
 		island_sourcemaps_plugin({
 			program: () => compiler_of(session, 'sourcemaps').program,
 			is_island_path
@@ -1337,21 +1355,3 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 		lazy_files()
 	];
 }
-
-/** The svelte-config helpers the plugin no longer has: each throws `config_helper_moved`. */
-export declare namespace ogygia {
-	/** @deprecated Removed: throws `config_helper_moved`. Drop it, or for markdown use `extensions()`
-	 *  from `@ogygia/content/vite`. */
-	export const extensions: () => never;
-	/** @deprecated Removed: throws `config_helper_moved`. Drop it, or for markdown use `preprocess()`
-	 *  from `@ogygia/content/vite`. */
-	export const preprocess: () => never;
-}
-Object.assign(ogygia, {
-	extensions: (): never => {
-		throw new OgygiaError('config_helper_moved', { name: 'extensions' });
-	},
-	preprocess: (): never => {
-		throw new OgygiaError('config_helper_moved', { name: 'preprocess' });
-	}
-});

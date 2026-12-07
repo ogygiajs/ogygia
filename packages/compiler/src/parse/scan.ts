@@ -255,10 +255,20 @@ export function split_first_string(args: string, who: string): { value: string; 
 	return { value, rest: args.slice(k).trim() };
 }
 
-/** A slice of JS/TS to analyze, plus where it starts in the original source (for offset mapping). */
-export type JsRegion = { code: string; offset: number };
+/** A slice of JS/TS to analyze, where it starts in the original source (for offset mapping), and
+ *  the dialect it is written in (a markup script's `lang`, a module's extension). */
+export type JsRegion = { code: string; offset: number; lang: 'ts' | 'js' };
 
 const JS_EXT = /\.(ts|js|mjs|cjs|mts|cts)$/;
+const TS_EXT = /\.[mc]?ts$/;
+
+function ts_type(type: string | undefined): string | null {
+	return type !== undefined && /^(text\/)?(ts|typescript)$/i.test(type) ? 'ts' : null;
+}
+
+function lang_of(b: ComponentBlock): 'ts' | 'js' {
+	return b.lang === 'ts' || b.lang === 'typescript' ? 'ts' : 'js';
+}
 
 /** Does `id` (a module path, maybe with a `?query`) end in a plain JS/TS extension? */
 export function is_js_module(id: string): boolean {
@@ -283,11 +293,12 @@ export function og_js_regions(
 	id: string,
 	markup_exts: readonly string[]
 ): JsRegion[] | null {
-	if (is_js_module(id)) return [{ code: src, offset: 0 }];
+	if (is_js_module(id))
+		return [{ code: src, offset: 0, lang: TS_EXT.test(id.split('?')[0]!) ? 'ts' : 'js' }];
 	if (is_markup_module(id, markup_exts))
 		return component_blocks(src)
 			.filter((b) => b.kind === 'script')
-			.map((b) => ({ code: src.slice(b.start, b.end), offset: b.start }));
+			.map((b) => ({ code: src.slice(b.start, b.end), offset: b.start, lang: lang_of(b) }));
 	return null;
 }
 
@@ -321,7 +332,8 @@ export class MarkdownPage {
 	scripts(): JsRegion[] {
 		return script_blocks(this.#read()).map((b) => ({
 			code: this.src.slice(b.start, b.end),
-			offset: b.start
+			offset: b.start,
+			lang: lang_of(b)
 		}));
 	}
 
@@ -355,7 +367,7 @@ function prose_expressions(src: string, read: string): JsRegion[] {
 		if (text[at - 1] === '\\') continue;
 		const close = expression_end(text, at);
 		if (close < 0) continue;
-		out.push({ code: src.slice(at + 1, close), offset: at + 1 });
+		out.push({ code: src.slice(at + 1, close), offset: at + 1, lang: 'js' });
 		at = close;
 	}
 	return out;
@@ -449,7 +461,7 @@ export function component_blocks(src: string): ComponentBlock[] {
 		if (kind !== 'script' && kind !== 'style') continue;
 		if (tag.next >= src.length) break;
 		const gt = src.indexOf('>', tag.next);
-		const lang = tag.attr('lang');
+		const lang = tag.attr('lang') ?? ts_type(tag.attr('type'));
 		blocks.push({
 			kind,
 			module:

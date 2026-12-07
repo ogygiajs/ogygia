@@ -90,12 +90,12 @@ it('a receipt observer that throws never fails the read, and is reported', () =>
 	}
 });
 
-it('a store that cannot take its tag is returned as is, and said', () => {
+it('a frozen store takes its tag quietly and is returned as is', () => {
 	const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
 	try {
 		const frozen = Object.freeze({ subscribe: () => () => {} });
 		expect(mark_store(frozen, 'tag-1')).toBe(frozen);
-		expect(warned).toHaveBeenCalled();
+		expect(warned).not.toHaveBeenCalled();
 	} finally {
 		warned.mockRestore();
 	}

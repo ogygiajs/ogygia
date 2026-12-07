@@ -227,7 +227,7 @@ describe('the prescan', () => {
 		expect(program.module_specs.get(page)).toEqual(['./a.ts']);
 	});
 
-	test('a router page a page module imports lazily is no router CSS root: the router start never loads it', () => {
+	test('a router page a page module imports lazily is a lazy router CSS root, not an eager one: the router start never loads it', () => {
 		const page = `${ROOT}/src/lib/pages.ts`;
 		const { compiler } = make_compiler(
 			counting({
@@ -241,7 +241,10 @@ describe('the prescan', () => {
 			{ page_files: [page] }
 		);
 		compiler.prescan();
-		expect(compiler.router_css_roots()).toEqual([`${ROOT}/src/lib/Home.svelte`]);
+		expect(compiler.router_css_roots()).toEqual({
+			eager: [`${ROOT}/src/lib/Home.svelte`],
+			lazy: [{ importer: page, spec: './Admin.svelte', abs: `${ROOT}/src/lib/Admin.svelte` }]
+		});
 	});
 
 	test('a module that does not parse has its imports read from its text, said in a rules build and not in a plain one', () => {
@@ -359,7 +362,7 @@ describe('the server-router CSS roots', () => {
 		);
 		compiler.prescan();
 		const first = compiler.router_css_roots();
-		expect(first).toContain(view);
+		expect(first.eager).toContain(view);
 		expect(compiler.router_css_roots()).toBe(first);
 	});
 
@@ -370,13 +373,13 @@ describe('the server-router CSS roots', () => {
 			is_build: false
 		});
 		compiler.prescan();
-		expect(compiler.router_css_roots()).toEqual([]);
+		expect(compiler.router_css_roots().eager).toEqual([]);
 		const leg = compiler.leg({ name: 'ssr', server: true });
 		await compiler.transform_module(pages, `${ROOT}/src/lib/pages.ts`, {
 			leg,
 			emitFile: () => 'ref'
 		});
-		expect(compiler.router_css_roots()).toContain(view);
+		expect(compiler.router_css_roots().eager).toContain(view);
 	});
 });
 

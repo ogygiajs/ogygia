@@ -4,6 +4,7 @@
 // packages/rewrite/bench.)
 import { bench } from '@bench/heisenbench/bench';
 import { assemble, locate } from '../src/server/document-assembly.ts';
+import { body_end, read_body, templates_open } from '../src/markup-walk.ts';
 import {
 	dedupe_head_links,
 	HeadTags,
@@ -19,7 +20,13 @@ import { hole_head } from '../src/server/hole-graph.ts';
 import { island_graph_script } from '../src/server/document-tail.ts';
 import { region_css_tags } from '../src/server/html-scan.ts';
 import { markup_tokens, next_tag, read_head, read_tag, tags, text_of } from '../src/wire-markup.ts';
-import { MarkupCursor, markup_text, OpenElements } from '../src/markup-walk.ts';
+import {
+	MarkupCursor,
+	markup_text,
+	OpenElements,
+	SCRIPT_RUN,
+	ScriptCut
+} from '../src/markup-walk.ts';
 import { attr_changes } from '../src/contract/markup-text.ts';
 import { document, head, hole_answer } from './fixtures.ts';
 import { attr, decode_text, html, trusted_html } from '../src/html.ts';
@@ -70,6 +77,52 @@ bench(
 	{
 		setup: () => ({ html: `${head(40)}<body><p>x</p></body>` }),
 		scale: (_ctx, k) => ({ html: `${head(40 * k)}<body><p>x</p></body>` })
+	}
+);
+
+bench(
+	'body end: a page of about a megabyte with no template, read from the back',
+	({ html }) => body_end(html),
+	{
+		setup: () => ({ html: document(1200) }),
+		scale: (_ctx, k) => ({ html: document(1200 * k) })
+	}
+);
+
+bench(
+	'templates open: a streamed chunk of about a megabyte whose declarative shadow roots all close',
+	({ html }) => templates_open(html, 0),
+	{
+		setup: () => ({
+			html: document(1200).replaceAll(
+				'<section',
+				'<template shadowrootmode="open"><b></b></template><section'
+			)
+		}),
+		scale: (_ctx, k) => ({
+			html: document(1200 * k).replaceAll(
+				'<section',
+				'<template shadowrootmode="open"><b></b></template><section'
+			)
+		})
+	}
+);
+
+bench(
+	'body end: a document followed by a template left open with a </body> in it, walked to the real one',
+	({ html }) => body_end(html),
+	{
+		setup: () => ({ html: `${document(300)}<template></body>` }),
+		scale: (_ctx, k) => ({ html: `${document(300 * k)}<template></body>` })
+	}
+);
+
+bench(
+	'read body: the last chunk of a response, with a template after its body end that no next chunk needs walked',
+	({ html }) => read_body(html, 0, false).end,
+	{
+		setup: () => ({ html: `${document(300)}<template>` }),
+		scale: (_ctx, k) => ({ html: `${document(300 * k)}<template>` })
 	}
 );
 
@@ -402,5 +455,19 @@ bench(
 	{
 		setup: () => ({ html: MODEL_CARD.repeat(20) }),
 		scale: (_ctx, k) => ({ html: MODEL_CARD.repeat(20 * k) })
+	}
+);
+
+const SCRIPT_TEXT = ['a <!-- b', ' <script> c', ' </script> d', ' --> e ', '<!-->', ' f -'];
+
+bench(
+	'ScriptCut: where a script left open is cut, through escaped and double-escaped runs (linear)',
+	({ html }) => {
+		const cut = new ScriptCut(html, 8, html.length - SCRIPT_RUN);
+		return cut.at + cut.state;
+	},
+	{
+		setup: () => ({ html: `<script>${SCRIPT_TEXT.join('').repeat(40)}</scrip` }),
+		scale: (_ctx, k) => ({ html: `<script>${SCRIPT_TEXT.join('').repeat(40 * k)}</scrip` })
 	}
 );

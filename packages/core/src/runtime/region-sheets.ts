@@ -55,9 +55,35 @@ export function sheet_of(link: HTMLLinkElement): RegionSheet {
 
 const used_by = new WeakMap<Element, readonly Element[]>();
 
-/** `region` painted an answer that uses `sheets` (in place of the ones its answer before used). */
+/** `region` painted an answer that uses `sheets` (in place of the ones its answer before used). A
+ *  sheet a navigation took out while the answer was on its way goes back, or the same sheet already
+ *  in the head stands for it. */
 export function use_sheets(region: Element, sheets: readonly Element[]): void {
-	used_by.set(region, sheets);
+	used_by.set(
+		region,
+		sheets.map((s) => (s.isConnected ? s : place_sheet(s, placed_as.get(s)!)))
+	);
+}
+
+const placed_as = new WeakMap<Element, string>();
+
+/**
+ * Put a region's `sheet` in the head as a fresh load of the page has it, or give back the sheet
+ * already there that `same` (a selector: the sheet's kind and key) finds. Region CSS styles go first,
+ * so the page's own sheets win; the rest go last. A put-back finds and places the sheet by the same
+ * rule. The page owns what it places, so a navigation that leaves no region using it takes it out.
+ */
+export function place_sheet(sheet: Element, same: string): Element {
+	let placed = document.head.querySelector(same);
+	if (placed === null) {
+		runtime_session.claim_page_head(sheet);
+		placed =
+			sheet.localName === 'style' && sheet.hasAttribute(OGYGIA_REGION_CSS)
+				? document.head.insertBefore(sheet, document.head.firstChild)
+				: document.head.appendChild(sheet);
+	}
+	placed_as.set(placed, same);
+	return placed;
 }
 
 const brought_by = new WeakMap<object, readonly Element[]>();

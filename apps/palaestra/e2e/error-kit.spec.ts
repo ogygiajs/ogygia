@@ -14,11 +14,11 @@ import { KIT_BOOT_RE, RUNTIME_SCRIPT_RE } from '@ogygia/tooling/e2e/re.ts';
 
 const CSR_META_RE = /<meta name="ogygia-csr" content="true">/;
 const LAKE_RE =
-	/<ogygia-region entry="[^"]+" wake="none" remount="cache" data-og-lake="[0-9a-f]{16}">/;
+	/<ogygia-region style="display:contents" entry="[^"]+" wake="none" remount="cache" data-og-lake="[0-9a-f]{16}">/;
 const LAKE_STATIC_RE = /data-lake-static/;
 // The header island inside the lake as a REAL region (its shell precedes its markup), not inline.
 const HEADER_REGION_RE =
-	/<ogygia-region entry="[^"]+" wake="load"[^>]*>[^<]*(?:<!--[^>]*-->)*<header data-chrome-header/;
+	/<ogygia-region style="display:contents" entry="[^"]+" wake="load"[^>]*>[^<]*(?:<!--[^>]*-->)*<header data-chrome-header/;
 const HYDRATION_MISMATCH_RE = /hydration_mismatch/;
 // The browser logs the DOCUMENT's own 404 / 500 status as a console error — the response under
 // test, not a page error.

@@ -6,7 +6,7 @@
 import { test, check } from '@ogygia/tooling/e2e';
 import { BUMPER_5_RE } from '@ogygia/tooling/e2e/re.ts';
 
-const REGION_ENTRY_RE = /ogygia-region entry="/g;
+const REGION_ENTRY_RE = /ogygia-region style="display:contents" entry="/g;
 const CHILD_HEADER_RE = /data-child-header[^>]*>header for Ada/;
 const CHILD_STATIC_RE = /data-child-static[^>]*>hello Ada/;
 const CHILD_ROW_RE = /data-child-row[^>]*>(one|two) · Ada/g;

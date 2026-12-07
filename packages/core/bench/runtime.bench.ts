@@ -12,6 +12,12 @@ import { el, frag } from '../test/_stubs/dom.ts';
 import { bench } from '@bench/heisenbench/bench';
 import { fingerprint_of, fnv1a, signature_of } from '../src/contract/hash.ts';
 import { morph_children } from '../src/runtime/morph.ts';
+import {
+	answer_slots,
+	give_answer_slots,
+	keep_slots,
+	kept_slot
+} from '../src/runtime/slot-keep.ts';
 import { parse_wire_text } from '../src/runtime/wire-format.ts';
 import {
 	import_again,
@@ -663,5 +669,57 @@ bench(
 			return { n: 40 };
 		},
 		scale: (_ctx, k) => ({ n: 40 * k })
+	}
+);
+
+bench(
+	'slot keep: a region with no slots connects for the first time (every region pays this)',
+	({ region }) => {
+		keep_slots(region as unknown as Element);
+		return region.childNodes.length;
+	},
+	{
+		setup: () => ({
+			region: el(`<ogygia-region>${list(Array.from({ length: 100 }, (_, i) => i))}</ogygia-region>`)
+		})
+	}
+);
+
+bench(
+	'slot keep: an island with ten slots, nested ones too, connects for the first time',
+	({ region }) => {
+		keep_slots(region as unknown as Element);
+		return kept_slot(region.querySelector('ogygia-slot') as unknown as Element)?.length ?? 0;
+	},
+	{
+		setup: () => {
+			const slots: string[] = [];
+			for (let k = 0; k < 10; k++)
+				slots.push(
+					`<ogygia-slot data-og-slot="s${k}">${list([k])}<ogygia-slot data-og-slot="n${k}"><p>${k}</p></ogygia-slot></ogygia-slot>`
+				);
+			return { region: el(`<ogygia-region>${slots.join('')}</ogygia-region>`) };
+		}
+	}
+);
+
+bench(
+	'slot keep: a hole answer with ten slots is placed over a page that kept the old ones',
+	({ region, answer }) => {
+		const by_id = answer_slots(answer as unknown as ParentNode);
+		give_answer_slots(region as unknown as Element, by_id);
+		return by_id.size;
+	},
+	{
+		setup: () => {
+			const slots = (word: string) =>
+				Array.from(
+					{ length: 10 },
+					(_, k) => `<ogygia-slot data-og-slot="s${k}"><p>${word} ${k}</p></ogygia-slot>`
+				).join('');
+			const region = el(`<ogygia-region>${slots('old')}</ogygia-region>`);
+			keep_slots(region as unknown as Element);
+			return { region, answer: el(`<div>${slots('new')}</div>`) };
+		}
 	}
 );

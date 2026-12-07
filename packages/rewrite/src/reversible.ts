@@ -209,10 +209,23 @@ class Lexer {
 				this.name = at.name;
 				break;
 			default:
-				this.t = html.startsWith('<!--', at.start) ? 'comment' : 'other';
+				this.t = is_doctype(html, at.start) ? 'other' : 'comment';
 		}
 		return true;
 	}
+}
+
+/** Is the markup at `at` a doctype (which the parser drops inside a body: no node)? Every other
+ *  comment-like piece, a bogus one (`<?x>`, `<!x>`, `</ x>`) too, is a comment node. */
+function is_doctype(html: string, at: number): boolean {
+	return html.charCodeAt(at + 1) === 33 && tag_name(html, at + 2, at + 9) === 'doctype';
+}
+
+/** Where a closed comment's text starts: after `<!--`, or after `<!`, `<?` or `</` (a bogus one;
+ *  `<?` keeps its `?` in the text). */
+function comment_text_at(html: string, at: number): number {
+	if (html.startsWith('<!--', at)) return at + 4;
+	return html.charCodeAt(at + 1) === 63 ? at + 1 : at + 2;
 }
 
 interface Attr {
@@ -310,14 +323,15 @@ interface Frame {
 	host: number;
 	/** index of the next child of this element (for a host: the tag counter) */
 	next: number;
-	/** inside Svelte-owned markup */
-	owned: boolean;
 	/** mark: inside the children of a planned host (the nearest one), -1 if none */
 	under: number;
 	/** settle: the render introduced this element (inside a host, not inside a tagged child) */
 	introduced: boolean;
 	/** settle: a stand-in's real tag */
 	as?: string;
+	hidden?: boolean;
+	is_template?: boolean;
+	rooted?: boolean;
 	/** the region kind this element opened (an `<ogygia-region>`) */
 	region?: 'island' | 'lake' | 'hole';
 }
@@ -362,6 +376,88 @@ export function custom_name(name: string): boolean {
 	return is_custom(name, false);
 }
 
+/** What a start tag opens, to the browser: no template (`TEMPLATE_NONE`), a plain template whose
+ *  content stays inert, where no restore reaches (`TEMPLATE_PLAIN`), or a declarative shadow root on
+ *  the element it opens in (`TEMPLATE_ROOT`). */
+export const TEMPLATE_NONE = 0;
+export const TEMPLATE_PLAIN = 1;
+export const TEMPLATE_ROOT = 2;
+
+// @why only these and a valid custom element name take a shadow root (test: test/rewrite.test.ts › a host in a template the browser keeps inert, a plain one, one with a mode it does not know, a second on one host or one on a host that takes no shadow root, renders with no marks, and the page calls no restore for it (#2529))
+const SHADOW_HOSTS: ReadonlySet<string> = new Set([
+	'article',
+	'aside',
+	'blockquote',
+	'body',
+	'div',
+	'footer',
+	'h1',
+	'h2',
+	'h3',
+	'h4',
+	'h5',
+	'h6',
+	'header',
+	'main',
+	'nav',
+	'p',
+	'section',
+	'span'
+]);
+const NOT_CUSTOM: ReadonlySet<string> = new Set([
+	'annotation-xml',
+	'color-profile',
+	'font-face',
+	'font-face-src',
+	'font-face-uri',
+	'font-face-format',
+	'font-face-name',
+	'missing-glyph'
+]);
+
+// @why Chromium and Firefox attach a shadow root to any element whose name starts with an ASCII letter and holds a dash, but for the reserved names, and WebKit only to the spec's older PCENChar names; where they disagree the host is planned, since a mark the page leaves inert is harmless and a host left unrestored is broken (test: test/browser/rewrite.test.ts › a host in a shadow root on an element whose name the engine takes for a custom element is restored, in each engine; one it refuses keeps its marks inert (#2529))
+function valid_custom_name(name: string): boolean {
+	return is_alpha(name.charCodeAt(0)) && name.indexOf('-') !== -1 && !NOT_CUSTOM.has(name);
+}
+
+/**
+ * What the start tag `name` (in `space`, its attributes from `name_end`) opens, as the browser reads
+ * it: a `<template>` is a declarative shadow root only with a mode of open or closed, on an element
+ * that takes one (`host`: the element it opens in, `undefined` when that is outside the markup read),
+ * and only the first on it (`rooted`: one already attached there). Every other template is plain.
+ */
+export function template_kind(
+	name: string,
+	space: Space,
+	html: string,
+	name_end: number,
+	host: string | undefined,
+	rooted: boolean
+): number {
+	if (name !== 'template' || space !== false) return TEMPLATE_NONE;
+	if (rooted || host === undefined) return TEMPLATE_PLAIN;
+	if (!SHADOW_HOSTS.has(host) && !valid_custom_name(host)) return TEMPLATE_PLAIN;
+	let mode = '';
+	visit_attrs(html, name_end, (ns, ne, vs, ve) => {
+		if (ne - ns !== 14 || ascii_lower(html.slice(ns, ne)) !== 'shadowrootmode') return false;
+		mode = ascii_lower(decode(html.slice(vs, ve)));
+		return true;
+	});
+	return mode === 'open' || mode === 'closed' ? TEMPLATE_ROOT : TEMPLATE_PLAIN;
+}
+
+// @why markup after </body> is the page shell's, never Svelte's render, though the browser puts it in the body (test: test/rewrite.test.ts › a host after </body> of a Kit-hydrated page is not Svelte’s: it keeps no marks, chunk by chunk and read whole, and the region’s host keeps its plan (#2544))
+function leave_body(frames: readonly { owned: boolean; region?: boolean }[]): void {
+	for (const f of frames) {
+		if (f.region) return;
+		f.owned = false;
+	}
+}
+
+function parent_name(open: OpenElements): string | undefined {
+	return open.cut > 0 ? open.name_at(open.cut - 1) : undefined;
+}
+
 /** Text the serializer could change: whitespace-only, or with leading / trailing whitespace. */
 function trimmable(s: string): boolean {
 	if (!s.length) return false;
@@ -385,8 +481,7 @@ export type TransformKind = 'document' | 'region';
 
 interface HostRecord {
 	planned: boolean;
-	/** inside Svelte-owned markup (its children are hydrated): the dev check compares these */
-	owned: boolean;
+	inert: boolean;
 	attrs: Record<string, string>;
 	/** child i: an element's attributes, a text node's original text */
 	children: Map<number, { attrs?: Record<string, string>; text?: string }>;
@@ -411,6 +506,8 @@ export interface MarkRecord {
 	hosts: Map<number, HostRecord>;
 	/** each host left without the plan it would have had */
 	lost: readonly LostPlan[];
+	/** a planned host opens after the page's body ended: its restore cannot wait in front of `</body>` */
+	late: boolean;
 }
 
 const attr_map = (attrs: Attr[]): Record<string, string> => {
@@ -436,6 +533,7 @@ function plan_hosts(html: string, o: MarkOptions): Plans {
 	const kind: TransformKind = o.doc ? 'document' : 'region';
 	const csr = o.csr;
 	const planned: boolean[] = [];
+	const inert: boolean[] = [];
 	const names: string[] = [];
 	const unsure = new Map<number, string>();
 	const doubt = (k: number, why: string): void => {
@@ -444,8 +542,24 @@ function plan_hosts(html: string, o: MarkOptions): Plans {
 	let doubts = 0;
 	let doubting = false;
 	const context = o.context ?? [];
-	const stack: { host: number; owned: boolean; name: string; under: number; done: boolean }[] =
-		context.map((name) => ({ host: -1, owned: o.owned, name, under: -1, done: false }));
+	const stack: {
+		host: number;
+		owned: boolean;
+		name: string;
+		under: number;
+		done: boolean;
+		hidden: boolean;
+		rooted: boolean;
+		region?: boolean;
+	}[] = context.map((name) => ({
+		host: -1,
+		owned: o.owned,
+		name,
+		under: -1,
+		done: false,
+		hidden: o.inert ?? false,
+		rooted: false
+	}));
 	const lose = (frames: typeof stack, from: number, end: boolean, own: boolean): void => {
 		for (let j = from; j < frames.length; j++) {
 			const f = frames[j];
@@ -465,6 +579,7 @@ function plan_hosts(html: string, o: MarkOptions): Plans {
 		}
 	};
 	let in_body = kind !== 'document';
+	let ended = false;
 	for (const tok = new Lexer(html, new OpenElements(context, o.form)); tok.next();) {
 		if (tok.contested) break;
 		const open = tok.open;
@@ -492,19 +607,41 @@ function plan_hosts(html: string, o: MarkOptions): Plans {
 				owned = region === 'island';
 				swapped = region === 'hole';
 			}
+			const t = template_kind(
+				name,
+				foreign,
+				html,
+				tok.name_end,
+				parent?.name,
+				parent?.rooted ?? false
+			);
+			if (t === TEMPLATE_ROOT && parent) parent.rooted = true;
+			// @why a plain template's content is inert, so no restore reads it (test: test/browser/restore.test.ts › a host inside a plain template’s content is never planned and keeps no marks, the host around the template is restored (#2529))
+			const hidden = (parent ? parent.hidden : (o.inert ?? false)) || t === TEMPLATE_PLAIN;
 			let host = -1;
 			if (in_body && is_custom(name, foreign)) {
 				host = planned.length;
-				planned.push(o.all || owned);
+				planned.push(!hidden && (o.all || owned));
+				inert.push(hidden);
 				names.push(name);
 				if (doubting)
 					doubt(host, `the browser may build it apart from its markup: ${open.doubt_why}`);
 			}
 			// markup ogygia hydrates (Svelte-owned) or swaps (a hole) starts here: every host above it gets the plan
-			if ((owned || swapped) && !(parent ? parent.owned : o.owned))
+			if (!hidden && (owned || swapped) && !(parent ? parent.owned : o.owned))
 				for (const f of stack) if (f.host !== -1) planned[f.host] = true;
 			const under = parent && parent.host !== -1 && in_body ? parent.host : -1;
-			if (open.pushed) stack.push({ host, owned, name, under, done: false });
+			if (open.pushed)
+				stack.push({
+					host,
+					owned,
+					name,
+					under,
+					done: false,
+					hidden,
+					rooted: false,
+					region: name === 'ogygia-region'
+				});
 		} else if (tok.t === 'end') {
 			const k = open.cut;
 			const own = k < stack.length && stack[k].name === tok.name;
@@ -518,6 +655,10 @@ function plan_hosts(html: string, o: MarkOptions): Plans {
 			lose(stack, k, true, own);
 			drop_to(stack, k);
 			if (open.taken_out !== -1 && open.taken_out < stack.length) stack[open.taken_out].done = true;
+			if (open.body_ended && !ended) {
+				ended = true;
+				leave_body(stack);
+			}
 		}
 	}
 	lose(stack, context.length, true, false);
@@ -526,11 +667,12 @@ function plan_hosts(html: string, o: MarkOptions): Plans {
 		if (planned[k]) lost.push({ name: names[k], why });
 		planned[k] = false;
 	}
-	return { planned, lost };
+	return { planned, inert, lost };
 }
 
 interface Plans {
 	planned: boolean[];
+	inert: boolean[];
 	lost: LostPlan[];
 }
 
@@ -588,6 +730,8 @@ export interface MarkOptions {
 	/** the open elements the markup sits in, outermost first, and whether a form is open there */
 	context?: readonly string[];
 	form?: boolean;
+	/** the markup sits in content the browser keeps inert, a plain template's: no host in it is planned */
+	inert?: boolean;
 }
 
 /** {@link mark} with the reading spelled out: for one element cut out of a page, where the page
@@ -597,8 +741,7 @@ export function mark_with(
 	o: MarkOptions
 ): { html: string; record: MarkRecord } | null {
 	const kind: TransformKind = o.doc ? 'document' : 'region';
-	const csr = o.csr;
-	const { planned, lost } = plan_hosts(html, o);
+	const { planned, inert, lost } = plan_hosts(html, o);
 	if (!planned.length) return null;
 	const out: string[] = [];
 	let pos = 0;
@@ -608,12 +751,13 @@ export function mark_with(
 	const stack: Frame[] = context.map(() => ({
 		host: -1,
 		next: 0,
-		owned: o.owned,
 		under: -1,
-		introduced: false
+		introduced: false,
+		hidden: o.inert ?? false
 	}));
 	let in_body = kind !== 'document';
 	let last_was_pre_start = false;
+	let late = false;
 
 	const top = () => stack[stack.length - 1];
 	const under_now = () => (top() ? top().under : -1);
@@ -639,24 +783,23 @@ export function mark_with(
 			const foreign = tok.space;
 			const custom = in_body && is_custom(name, foreign);
 			const child_of_host = !!parent && parent.host !== -1 && in_body;
-			// attributes are read only where something records them: a region's kind, a template's
-			// shadow mode, a host ogygia restores, a child of one (a host it won't restore records none)
 			const recorded =
 				(custom && planned[next_k] === true) || (child_of_host && planned[parent.host] === true);
-			const attrs =
-				name === 'ogygia-region' || name === 'template' || recorded
-					? parse_attrs(html, tok.name_end)
-					: (NO_ATTRS as Attr[]);
-			// (a Kit-hydrated document: Svelte owns its whole body, lakes and holes aside)
-			let owned =
-				(name === 'body' && kind === 'document' && csr) || (parent ? parent.owned : o.owned);
-			if (name === 'ogygia-region') owned = region_kind(attrs) === 'island';
+			const attrs = recorded ? parse_attrs(html, tok.name_end) : (NO_ATTRS as Attr[]);
 			// the child tag: this element is child i of the custom element above it (a declarative
 			// shadow template is not a child once parsed: it becomes the host's shadow root)
 			const s_mark = escapes && in_body ? ' og-s' : '';
 			let c_mark = '';
-			const shadow_tpl = name === 'template' && attrs.some((a) => a.name === 'shadowrootmode');
-			if (child_of_host && !shadow_tpl) {
+			const t = template_kind(
+				name,
+				foreign,
+				html,
+				tok.name_end,
+				parent_name(open),
+				parent?.rooted ?? false
+			);
+			if (t === TEMPLATE_ROOT && parent) parent.rooted = true;
+			if (child_of_host && t !== TEMPLATE_ROOT) {
 				const i = parent.next++;
 				c_mark = ` og-c="${parent.host}.${i}"`;
 				if (planned[parent.host])
@@ -671,7 +814,7 @@ export function mark_with(
 				// nothing about it is recorded, no maps made)
 				hosts.set(host, {
 					planned: is_planned,
-					owned,
+					inert: inert[host] ?? false,
 					attrs: is_planned ? attr_map(attrs) : NO_RECORD,
 					children: is_planned ? new Map() : NO_CHILDREN,
 					texts: is_planned ? new Map() : NO_TEXTS,
@@ -680,6 +823,7 @@ export function mark_with(
 					inner_end: tok.end
 				});
 				h_mark = is_planned ? ` og-h="${host}"` : ` og-u="${host}"`;
+				if (is_planned && open.body_ended) late = true;
 			}
 			if (s_mark || c_mark || h_mark) {
 				out.push(html.slice(pos, tok.name_end), `${s_mark}${c_mark}${h_mark}`);
@@ -689,10 +833,11 @@ export function mark_with(
 				stack.push({
 					host,
 					next: 0,
-					owned,
 					// the text marks: inside a planned host's children, the nearest planned host
 					under: host !== -1 && planned[host] ? host : under_now(),
-					introduced: false
+					introduced: false,
+					hidden: (parent ? (parent.hidden ?? false) : (o.inert ?? false)) || t === TEMPLATE_PLAIN,
+					is_template: t !== TEMPLATE_NONE
 				});
 			}
 			last_was_pre_start = name === 'pre' || name === 'listing';
@@ -738,6 +883,17 @@ export function mark_with(
 					pos = tok.start;
 				}
 			}
+			if (tok.t === 'comment' && !tok.unclosed) {
+				const at = comment_text_at(html, tok.start);
+				if (html.startsWith('og-', at)) {
+					let s = top()?.hidden ? -1 : stack.length - 1;
+					while (s >= 0 && !(stack[s].is_template ?? false) && !(planned[stack[s].host] ?? false))
+						s--;
+					const k = s >= 0 && !(stack[s].is_template ?? false) ? stack[s].host : -1;
+					out.push(html.slice(pos, at), `og-e ${k === -1 ? '-' : k} `);
+					pos = at;
+				}
+			}
 			last_was_pre_start = false;
 			continue;
 		}
@@ -745,7 +901,7 @@ export function mark_with(
 	}
 	if (!hosts.size) return null;
 	out.push(html.slice(pos));
-	return { html: out.join(''), record: { kind, source: html, hosts, lost } };
+	return { html: out.join(''), record: { kind, source: html, hosts, lost, late } };
 }
 
 /** Does `html` close everything it opens, and nothing it did not? A render's result is spliced into
@@ -814,6 +970,9 @@ export interface Settled {
 	planned: number;
 	/** stand-ins written */
 	stand_ins: number;
+	/** the planned hosts and stand-ins the page shows (not inside a template's content): what a
+	 *  later chunk's restore finds */
+	shown: number;
 	/** `data-og-head` assets lifted out of a document's body, for its head (deduped by key) */
 	head: string[];
 	/** dev: each planned Svelte-owned host's original children, for the browser's check */
@@ -959,7 +1118,6 @@ export function settle(
 	const stack: Frame[] = context.map(() => ({
 		host: -1,
 		next: 0,
-		owned: false,
 		under: -1,
 		introduced: false
 	}));
@@ -967,6 +1125,7 @@ export function settle(
 	const head_keys = new Set<string>();
 	let head_cut: { start: number; name: string; depth: number; key: string } | null = null;
 	let stand_ins = 0;
+	let shown = 0;
 	let pending_text: { k: number; i: number; comment_at: number; og: 'c' | 't' } | null = null;
 	const doc = record.kind === 'document';
 
@@ -1036,6 +1195,28 @@ export function settle(
 			continue;
 		}
 		if (tok.t === 'comment' && !tok.unclosed) {
+			const at = comment_text_at(html, tok.start);
+			if (html.startsWith('og-e ', at)) {
+				const sp = html.indexOf(' ', at + 5);
+				if (sp !== -1 && sp < tok.end) {
+					const k = html.slice(at + 5, sp);
+					let reader = -1;
+					if (!(stack[stack.length - 1]?.hidden ?? false))
+						for (let s = stack.length - 1; s >= 0 && !(stack[s].is_template ?? false); s--)
+							if (plan.has(stack[s].host)) {
+								reader = stack[s].host;
+								break;
+							}
+					if (reader === -1) {
+						out.push(html.slice(pos, at));
+						pos = sp + 1;
+					} else if (k === '-' || host_id(k) !== reader) {
+						out.push(html.slice(pos, at + 5), String(reader));
+						pos = sp;
+					}
+				}
+				continue;
+			}
 			const is_c = html.startsWith('<!--og-c ', tok.start);
 			if (!is_c && !html.startsWith('<!--og-t ', tok.start)) continue;
 			const ref = plan.size
@@ -1104,8 +1285,9 @@ export function settle(
 				if (introduced || trigger?.introduced) stand_in = true;
 			}
 			const self = tok.self;
-			if (stand_in) elements.start('og-as', self, false, 0, name);
-			else elements.start(name, self, false, html_attrs(html, name, tok.name_end));
+			const space = stand_in
+				? elements.start('og-as', self, false, 0, name)
+				: elements.start(name, self, false, html_attrs(html, name, tok.name_end));
 			if (elements.ignored) {
 				if (og_c) {
 					out.push(html.slice(pos, tok.start), rewrite_start(html, tok, attrs, OG_C, ''));
@@ -1114,6 +1296,17 @@ export function settle(
 				continue;
 			}
 			drop_to(stack, elements.cut);
+			const up = stack[stack.length - 1];
+			const t = template_kind(
+				name,
+				space,
+				html,
+				tok.name_end,
+				parent_name(elements),
+				up?.rooted ?? false
+			);
+			if (t === TEMPLATE_ROOT && up) up.rooted = true;
+			const hidden = (up?.hidden ?? false) || t === TEMPLATE_PLAIN;
 			// the rewrite (a tag without ogygia's marks has nothing to remove: no Set made for it)
 			const remove = has_og ? new Set<string>() : NO_REMOVE;
 			if (og_s) remove.add('og-s');
@@ -1124,8 +1317,10 @@ export function settle(
 			const host = og_h ? host_id(og_h.value) : -1;
 			if (og_h) {
 				const k = host;
-				if (og_h.name === 'og-h' && record.hosts.has(k) && has_attr(attrs, 'og-shadow'))
+				if (og_h.name === 'og-h' && record.hosts.has(k) && has_attr(attrs, 'og-shadow')) {
 					plan.add(k);
+					if (!hidden) shown++;
+				}
 				if (og_h.name === 'og-u' || !plan.has(k)) {
 					remove.add(og_h.name);
 					remove.add('og-shadow');
@@ -1154,7 +1349,10 @@ export function settle(
 				reset || stand_in
 					? `${reset ? ` og-r="${escape_amp_quot(JSON.stringify(reset))}"` : ''}${stand_in ? ` tag="${name}"` : ''}`
 					: '';
-			if (stand_in) stand_ins++;
+			if (stand_in) {
+				stand_ins++;
+				if (!hidden) shown++;
+			}
 			if (remove.size || add || stand_in) {
 				out.push(
 					html.slice(pos, tok.start),
@@ -1167,9 +1365,10 @@ export function settle(
 					as: stand_in ? name : undefined,
 					host,
 					next: 0,
-					owned: false,
 					under: -1,
-					introduced
+					introduced,
+					hidden,
+					is_template: t !== TEMPLATE_NONE
 				});
 			continue;
 		}
@@ -1201,6 +1400,7 @@ export function settle(
 		html: out.join(''),
 		planned: plan.size,
 		stand_ins,
+		shown,
 		head,
 		...(check ? { check } : {})
 	};
@@ -1342,6 +1542,12 @@ export function remap(html: string, map: (id: number) => number | undefined): st
 		else if (at.kind !== 0 && at.kind !== 2 && !at.unclosed && is_id_comment(html, at.start)) {
 			const ref = ref_at(html, at.start + 9, comment_ref_end(html, at.start, at.end));
 			if (ref) move(at.start + 9, html.indexOf('.', at.start + 9), ref.k, '');
+		} else if (at.kind === 3 && !at.unclosed) {
+			const from = comment_text_at(html, at.start) + 5;
+			if (!html.startsWith('og-e ', from - 5)) continue;
+			const sp = html.indexOf(' ', from);
+			const id = sp === -1 || sp >= at.end ? -1 : id_at(html, from, sp);
+			if (id !== -1) move(from, sp, id, '');
 		}
 	}
 	if (pos === 0) return html;
@@ -1474,7 +1680,7 @@ export async function transformMarkup(
 	const marked = mark(html, kind, !!opts.csr);
 	if (!marked) {
 		const out = await transform(html);
-		return { html: out, planned: 0, stand_ins: 0, head: [] };
+		return { html: out, planned: 0, stand_ins: 0, shown: 0, head: [] };
 	}
 	return settle(await transform(marked.html), marked.record, { dev: opts.dev });
 }

@@ -12,7 +12,7 @@ kit=* csr=* page=* env=* when=* wake=* attrs=* ttl=* fallback=* props=* componen
 ################ body · 2 distinct ################
 
 ════ body 1 · 215040 cases ════
-<!--[--><!--[--><!--[1--><!--[0--><ogygia-region entry="hole-a" wake="none" remount="cache" data-og-lake="<fp1>"><b data-tiny="">tiny</b><!----></ogygia-region><!--]--><!--]--><!--]--><!--]-->
+<!--[--><!--[--><!--[1--><!--[0--><ogygia-region style="display:contents" entry="hole-a" wake="none" remount="cache" data-og-lake="<fp1>"><b data-tiny="">tiny</b><!----></ogygia-region><!--]--><!--]--><!--]--><!--]-->
 ──── with <fp1>=a57a6f3934f191c3 · 129024:
 kit=* csr=* page=* env=* when=* wake=* attrs=* ttl=* fallback=* props=absent|empty|snippet component=tiny building=* page_version=*
 ──── with <fp1>=cb07bf30d01ae950 · 43008:
@@ -21,7 +21,7 @@ kit=* csr=* page=* env=* when=* wake=* attrs=* ttl=* fallback=* props=json compo
 kit=* csr=* page=* env=* when=* wake=* attrs=* ttl=* fallback=* props=devalue component=tiny building=* page_version=*
 
 ════ body 2 · 215040 cases ════
-<!--[--><!--[--><!--[1--><!--[0--><ogygia-region entry="hole-a" wake="none" remount="cache" data-og-lake="<fp1>"></ogygia-region><!--]--><!--]--><!--]--><!--]-->
+<!--[--><!--[--><!--[1--><!--[0--><ogygia-region style="display:contents" entry="hole-a" wake="none" remount="cache" data-og-lake="<fp1>"></ogygia-region><!--]--><!--]--><!--]--><!--]-->
 ──── with <fp1>=a57a6f3934f191c3 · 129024:
 kit=* csr=* page=* env=* when=* wake=* attrs=* ttl=* fallback=* props=absent|empty|snippet component=none building=* page_version=*
 ──── with <fp1>=cb07bf30d01ae950 · 43008:

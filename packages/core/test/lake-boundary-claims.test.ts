@@ -5,8 +5,8 @@ import type { Component } from 'svelte';
 import { set_request_event_stub } from './_stubs/server.request-event.ts';
 import AwakeLakeHost from './_fixtures/AwakeLakeHost.svelte';
 
-const OUTER_RE = /<ogygia-region entry="\/islands\/outer\.js" wake="load"/;
-const INNER_RE = /<ogygia-region entry="\/islands\/tiny\.js" wake="load"/;
+const OUTER_RE = /<ogygia-region style="display:contents" entry="\/islands\/outer\.js" wake="load"/;
+const INNER_RE = /<ogygia-region style="display:contents" entry="\/islands\/tiny\.js" wake="load"/;
 
 afterEach(() => set_request_event_stub(null));
 

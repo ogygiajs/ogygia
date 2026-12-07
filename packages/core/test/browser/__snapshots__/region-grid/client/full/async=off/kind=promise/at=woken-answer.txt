@@ -15,52 +15,52 @@ csr=* env=* settles=never|rejects children=* placeholder=none
 csr=* env=* settles=never|rejects children=* placeholder=text
 
 ════ body 3 · 4 cases ════
-<!----><!----><!----><!----><!----><ogygia-region live="true"><!----></ogygia-region>
+<!----><!----><!----><!----><!----><ogygia-region style="display: contents;" live="true"><!----></ogygia-region>
 ──── no hashes · 4:
 csr=* env=* settles=live children=none placeholder=none
 
 ════ body 4 · 16 cases ════
-<!----><!----><!----><!----><!----><ogygia-region live="true"><!----><p>wait</p><!----></ogygia-region>
+<!----><!----><!----><!----><!----><ogygia-region style="display: contents;" live="true"><!----><p>wait</p><!----></ogygia-region>
 ──── no hashes · 16:
 csr=* env=* settles=live children=* placeholder=text
 
 ════ body 5 · 4 cases ════
-<!----><!----><!----><!----><!----><ogygia-region live="true"><!----><p>kid</p><!----></ogygia-region>
+<!----><!----><!----><!----><!----><ogygia-region style="display: contents;" live="true"><!----><p>kid</p><!----></ogygia-region>
 ──── no hashes · 4:
 csr=* env=* settles=live children=text placeholder=none
 
 ════ body 6 · 4 cases ════
-<!----><!----><!----><!----><!----><ogygia-region live="true"><!----><!----><!----><!----><!----><b data-tiny="">tiny</b><!----></ogygia-region>
+<!----><!----><!----><!----><!----><ogygia-region style="display: contents;" live="true"><!----><!----><!----><!----><!----><b data-tiny="">tiny</b><!----></ogygia-region>
 ──── no hashes · 4:
 csr=* env=* settles=live children=island placeholder=none
 
 ════ body 7 · 4 cases ════
-<!----><!----><!----><!----><!----><ogygia-region live="true"><!----><!----><!----><ogygia-region entry="hole-in" wake="none" remount="cache" data-og-lake="<fp1>"></ogygia-region><!----></ogygia-region>
+<!----><!----><!----><!----><!----><ogygia-region style="display: contents;" live="true"><!----><!----><!----><ogygia-region style="display:contents" entry="hole-in" wake="none" remount="cache" data-og-lake="<fp1>"></ogygia-region><!----></ogygia-region>
 ──── with <fp1>=3b84af65b32bfb2e · 4:
 csr=* env=* settles=live children=hole placeholder=none
 
 ════ body 8 · 4 cases ════
-<!----><!----><!----><!----><!----><ogygia-region entry="" render="defer" when="load" endpoint="/__ogygia__?id=held-p"><!----></ogygia-region><!---->
+<!----><!----><!----><!----><!----><ogygia-region style="display: contents;" entry="" render="defer" when="load" endpoint="/__ogygia__?id=held-p"><!----></ogygia-region><!---->
 ──── no hashes · 4:
 csr=* env=* settles=deferred children=none placeholder=none
 
 ════ body 9 · 16 cases ════
-<!----><!----><!----><!----><!----><ogygia-region entry="" render="defer" when="load" endpoint="/__ogygia__?id=held-p"><!----><p>wait</p><!----></ogygia-region><!---->
+<!----><!----><!----><!----><!----><ogygia-region style="display: contents;" entry="" render="defer" when="load" endpoint="/__ogygia__?id=held-p"><!----><p>wait</p><!----></ogygia-region><!---->
 ──── no hashes · 16:
 csr=* env=* settles=deferred children=* placeholder=text
 
 ════ body 10 · 4 cases ════
-<!----><!----><!----><!----><!----><ogygia-region entry="" render="defer" when="load" endpoint="/__ogygia__?id=held-p"><!----><p>kid</p><!----></ogygia-region><!---->
+<!----><!----><!----><!----><!----><ogygia-region style="display: contents;" entry="" render="defer" when="load" endpoint="/__ogygia__?id=held-p"><!----><p>kid</p><!----></ogygia-region><!---->
 ──── no hashes · 4:
 csr=* env=* settles=deferred children=text placeholder=none
 
 ════ body 11 · 4 cases ════
-<!----><!----><!----><!----><!----><ogygia-region entry="" render="defer" when="load" endpoint="/__ogygia__?id=held-p"><!----><!----><!----><!----><!----><b data-tiny="">tiny</b><!----></ogygia-region><!---->
+<!----><!----><!----><!----><!----><ogygia-region style="display: contents;" entry="" render="defer" when="load" endpoint="/__ogygia__?id=held-p"><!----><!----><!----><!----><!----><b data-tiny="">tiny</b><!----></ogygia-region><!---->
 ──── no hashes · 4:
 csr=* env=* settles=deferred children=island placeholder=none
 
 ════ body 12 · 4 cases ════
-<!----><!----><!----><!----><!----><ogygia-region entry="" render="defer" when="load" endpoint="/__ogygia__?id=held-p"><!----><!----><!----><ogygia-region entry="hole-in" wake="none" remount="cache" data-og-lake="<fp1>"></ogygia-region><!----></ogygia-region><!---->
+<!----><!----><!----><!----><!----><ogygia-region style="display: contents;" entry="" render="defer" when="load" endpoint="/__ogygia__?id=held-p"><!----><!----><!----><ogygia-region style="display:contents" entry="hole-in" wake="none" remount="cache" data-og-lake="<fp1>"></ogygia-region><!----></ogygia-region><!---->
 ──── with <fp1>=3b84af65b32bfb2e · 4:
 csr=* env=* settles=deferred children=hole placeholder=none
 

@@ -75,7 +75,7 @@ kit=* csr=* page=* env=* wake=none margin=* thenable=* module=* component=wrap c
 kit=* csr=* page=* env=* wake=none margin=* thenable=* module=* component=wrap children=island placeholder=*
 
 ════ body 5 · 512 cases ════
-<!--[--><!--[--><!--[4--><!--[--><section data-wrap=""><!--[0--><!--[1--><!--[0--><ogygia-region entry="hole-in" wake="none" remount="cache" data-og-lake="<fp1>"><b data-tiny="">tiny</b><!----></ogygia-region><!--]--><!--]--><!----><!--]--><!----></section><!--]--><!--]--><!--]--><!--]-->
+<!--[--><!--[--><!--[4--><!--[--><section data-wrap=""><!--[0--><!--[1--><!--[0--><ogygia-region style="display:contents" entry="hole-in" wake="none" remount="cache" data-og-lake="<fp1>"><b data-tiny="">tiny</b><!----></ogygia-region><!--]--><!--]--><!----><!--]--><!----></section><!--]--><!--]--><!--]--><!--]-->
 ──── with <fp1>=3b84af65b32bfb2e · 512:
 kit=* csr=* page=* env=* wake=none margin=* thenable=* module=* component=wrap children=hole placeholder=*
 
@@ -100,7 +100,7 @@ kit=* csr=* page=* env=* wake=load|idle|visible|interaction|media margin=* thena
 kit=* csr=* page=* env=* wake=load|idle|visible|interaction|media margin=* thenable=* module=* component=wrap children=island placeholder=*
 
 ════ body 10 · 2560 cases ════
-<!--[--><!--[--><!--[0--><!--[0--><!--[0--><!--[--><section data-wrap=""><!--[1--><!--[0--><ogygia-region entry="hole-in" wake="none" remount="cache" data-og-lake="<fp1>"><b data-tiny="">tiny</b><!----></ogygia-region><!--]--><!--]--><!----><!----></section><!--]--><!--]--><!--]--><!--]--><!--]--><!--]-->
+<!--[--><!--[--><!--[0--><!--[0--><!--[0--><!--[--><section data-wrap=""><!--[1--><!--[0--><ogygia-region style="display:contents" entry="hole-in" wake="none" remount="cache" data-og-lake="<fp1>"><b data-tiny="">tiny</b><!----></ogygia-region><!--]--><!--]--><!----><!----></section><!--]--><!--]--><!--]--><!--]--><!--]--><!--]-->
 ──── with <fp1>=3b84af65b32bfb2e · 2560:
 kit=* csr=* page=* env=* wake=load|idle|visible|interaction|media margin=* thenable=* module=* component=wrap children=hole placeholder=*
 

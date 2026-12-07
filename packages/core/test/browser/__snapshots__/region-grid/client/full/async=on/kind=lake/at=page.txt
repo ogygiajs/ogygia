@@ -15,17 +15,17 @@ csr=off env=* remount=* when=* max_age=* on_expire=* margin=* children=none prop
 csr=off env=* remount=* when=* max_age=* on_expire=* margin=* children=text props=*
 
 ════ body 3 · 1008 cases ════
-<!----><!----><!----><!----><!----><!----><ogygia-region entry="/islands/inner.js" wake="idle"><b data-tiny="">tiny</b><!----></ogygia-region><script type="application/ogygia-props" data-ogygia-props="" data-og-format="json">{"inner":1}</script><!---->
+<!----><!----><!----><!----><!----><!----><ogygia-region style="display: contents;" entry="/islands/inner.js" wake="idle"><b data-tiny="">tiny</b><!----></ogygia-region><script type="application/ogygia-props" data-ogygia-props="" data-og-format="json">{"inner":1}</script><!---->
 ──── no hashes · 1008:
 csr=off env=* remount=* when=* max_age=* on_expire=* margin=* children=island props=*
 
 ════ body 4 · 1008 cases ════
-<!----><!----><!----><!----><!----><!----><ogygia-region entry="" render="defer" when="load" endpoint="" data-og-hole="<fp1>"><!----></ogygia-region><!---->
+<!----><!----><!----><!----><!----><!----><ogygia-region style="display: contents;" entry="" render="defer" when="load" endpoint="" data-og-hole="<fp1>"><!----></ogygia-region><!---->
 ──── with <fp1>=3b84af65b32bfb2e · 1008:
 csr=off env=* remount=* when=* max_age=* on_expire=* margin=* children=hole props=*
 
 ════ body 5 · 224 cases ════
-<!----><!----><!----><ogygia-region entry="lake-a" wake="none" remount="cache" data-og-lake="<fp1>"></ogygia-region>
+<!----><!----><!----><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="cache" data-og-lake="<fp1>"></ogygia-region>
 ──── with <fp1>=3fc4a6ac99881946 · 128:
 csr=on env=* remount=cache when=* max_age=none on_expire=none margin=* children=* props=absent|empty|snippet|live
 ──── with <fp1>=62aff95f47e8d4a8 · 32:
@@ -36,7 +36,7 @@ csr=on env=* remount=cache when=* max_age=none on_expire=none margin=* children=
 csr=on env=* remount=cache when=* max_age=none on_expire=none margin=* children=* props=ref
 
 ════ body 6 · 224 cases ════
-<!----><!----><!----><ogygia-region entry="lake-a" wake="none" remount="cache" data-og-lake="<fp1>" on-expire="empty"></ogygia-region>
+<!----><!----><!----><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="cache" data-og-lake="<fp1>" on-expire="empty"></ogygia-region>
 ──── with <fp1>=3fc4a6ac99881946 · 128:
 csr=on env=* remount=cache when=* max_age=none on_expire=empty margin=* children=* props=absent|empty|snippet|live
 ──── with <fp1>=62aff95f47e8d4a8 · 32:
@@ -47,7 +47,7 @@ csr=on env=* remount=cache when=* max_age=none on_expire=empty margin=* children
 csr=on env=* remount=cache when=* max_age=none on_expire=empty margin=* children=* props=ref
 
 ════ body 7 · 224 cases ════
-<!----><!----><!----><ogygia-region entry="lake-a" wake="none" remount="cache" data-og-lake="<fp1>" on-expire="fetch"></ogygia-region>
+<!----><!----><!----><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="cache" data-og-lake="<fp1>" on-expire="fetch"></ogygia-region>
 ──── with <fp1>=3fc4a6ac99881946 · 128:
 csr=on env=* remount=cache when=* max_age=none on_expire=fetch margin=* children=* props=absent|empty|snippet|live
 ──── with <fp1>=62aff95f47e8d4a8 · 32:
@@ -58,7 +58,7 @@ csr=on env=* remount=cache when=* max_age=none on_expire=fetch margin=* children
 csr=on env=* remount=cache when=* max_age=none on_expire=fetch margin=* children=* props=ref
 
 ════ body 8 · 224 cases ════
-<!----><!----><!----><ogygia-region entry="lake-a" wake="none" remount="cache" data-og-lake="<fp1>" max-age="30"></ogygia-region>
+<!----><!----><!----><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="cache" data-og-lake="<fp1>" max-age="30"></ogygia-region>
 ──── with <fp1>=3fc4a6ac99881946 · 128:
 csr=on env=* remount=cache when=* max_age=30 on_expire=none margin=* children=* props=absent|empty|snippet|live
 ──── with <fp1>=62aff95f47e8d4a8 · 32:
@@ -69,7 +69,7 @@ csr=on env=* remount=cache when=* max_age=30 on_expire=none margin=* children=* 
 csr=on env=* remount=cache when=* max_age=30 on_expire=none margin=* children=* props=ref
 
 ════ body 9 · 224 cases ════
-<!----><!----><!----><ogygia-region entry="lake-a" wake="none" remount="cache" data-og-lake="<fp1>" max-age="30" on-expire="empty"></ogygia-region>
+<!----><!----><!----><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="cache" data-og-lake="<fp1>" max-age="30" on-expire="empty"></ogygia-region>
 ──── with <fp1>=3fc4a6ac99881946 · 128:
 csr=on env=* remount=cache when=* max_age=30 on_expire=empty margin=* children=* props=absent|empty|snippet|live
 ──── with <fp1>=62aff95f47e8d4a8 · 32:
@@ -80,7 +80,7 @@ csr=on env=* remount=cache when=* max_age=30 on_expire=empty margin=* children=*
 csr=on env=* remount=cache when=* max_age=30 on_expire=empty margin=* children=* props=ref
 
 ════ body 10 · 224 cases ════
-<!----><!----><!----><ogygia-region entry="lake-a" wake="none" remount="cache" data-og-lake="<fp1>" max-age="30" on-expire="fetch"></ogygia-region>
+<!----><!----><!----><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="cache" data-og-lake="<fp1>" max-age="30" on-expire="fetch"></ogygia-region>
 ──── with <fp1>=3fc4a6ac99881946 · 128:
 csr=on env=* remount=cache when=* max_age=30 on_expire=fetch margin=* children=* props=absent|empty|snippet|live
 ──── with <fp1>=62aff95f47e8d4a8 · 32:
@@ -91,7 +91,7 @@ csr=on env=* remount=cache when=* max_age=30 on_expire=fetch margin=* children=*
 csr=on env=* remount=cache when=* max_age=30 on_expire=fetch margin=* children=* props=ref
 
 ════ body 11 · 224 cases ════
-<!----><!----><!----><ogygia-region entry="lake-a" wake="none" remount="empty" data-og-lake="<fp1>"></ogygia-region>
+<!----><!----><!----><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="empty" data-og-lake="<fp1>"></ogygia-region>
 ──── with <fp1>=3fc4a6ac99881946 · 128:
 csr=on env=* remount=empty when=* max_age=none on_expire=none margin=* children=* props=absent|empty|snippet|live
 ──── with <fp1>=62aff95f47e8d4a8 · 32:
@@ -102,7 +102,7 @@ csr=on env=* remount=empty when=* max_age=none on_expire=none margin=* children=
 csr=on env=* remount=empty when=* max_age=none on_expire=none margin=* children=* props=ref
 
 ════ body 12 · 224 cases ════
-<!----><!----><!----><ogygia-region entry="lake-a" wake="none" remount="empty" data-og-lake="<fp1>" on-expire="empty"></ogygia-region>
+<!----><!----><!----><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="empty" data-og-lake="<fp1>" on-expire="empty"></ogygia-region>
 ──── with <fp1>=3fc4a6ac99881946 · 128:
 csr=on env=* remount=empty when=* max_age=none on_expire=empty margin=* children=* props=absent|empty|snippet|live
 ──── with <fp1>=62aff95f47e8d4a8 · 32:
@@ -113,7 +113,7 @@ csr=on env=* remount=empty when=* max_age=none on_expire=empty margin=* children
 csr=on env=* remount=empty when=* max_age=none on_expire=empty margin=* children=* props=ref
 
 ════ body 13 · 224 cases ════
-<!----><!----><!----><ogygia-region entry="lake-a" wake="none" remount="empty" data-og-lake="<fp1>" on-expire="fetch"></ogygia-region>
+<!----><!----><!----><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="empty" data-og-lake="<fp1>" on-expire="fetch"></ogygia-region>
 ──── with <fp1>=3fc4a6ac99881946 · 128:
 csr=on env=* remount=empty when=* max_age=none on_expire=fetch margin=* children=* props=absent|empty|snippet|live
 ──── with <fp1>=62aff95f47e8d4a8 · 32:
@@ -124,7 +124,7 @@ csr=on env=* remount=empty when=* max_age=none on_expire=fetch margin=* children
 csr=on env=* remount=empty when=* max_age=none on_expire=fetch margin=* children=* props=ref
 
 ════ body 14 · 224 cases ════
-<!----><!----><!----><ogygia-region entry="lake-a" wake="none" remount="empty" data-og-lake="<fp1>" max-age="30"></ogygia-region>
+<!----><!----><!----><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="empty" data-og-lake="<fp1>" max-age="30"></ogygia-region>
 ──── with <fp1>=3fc4a6ac99881946 · 128:
 csr=on env=* remount=empty when=* max_age=30 on_expire=none margin=* children=* props=absent|empty|snippet|live
 ──── with <fp1>=62aff95f47e8d4a8 · 32:
@@ -135,7 +135,7 @@ csr=on env=* remount=empty when=* max_age=30 on_expire=none margin=* children=* 
 csr=on env=* remount=empty when=* max_age=30 on_expire=none margin=* children=* props=ref
 
 ════ body 15 · 224 cases ════
-<!----><!----><!----><ogygia-region entry="lake-a" wake="none" remount="empty" data-og-lake="<fp1>" max-age="30" on-expire="empty"></ogygia-region>
+<!----><!----><!----><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="empty" data-og-lake="<fp1>" max-age="30" on-expire="empty"></ogygia-region>
 ──── with <fp1>=3fc4a6ac99881946 · 128:
 csr=on env=* remount=empty when=* max_age=30 on_expire=empty margin=* children=* props=absent|empty|snippet|live
 ──── with <fp1>=62aff95f47e8d4a8 · 32:
@@ -146,7 +146,7 @@ csr=on env=* remount=empty when=* max_age=30 on_expire=empty margin=* children=*
 csr=on env=* remount=empty when=* max_age=30 on_expire=empty margin=* children=* props=ref
 
 ════ body 16 · 224 cases ════
-<!----><!----><!----><ogygia-region entry="lake-a" wake="none" remount="empty" data-og-lake="<fp1>" max-age="30" on-expire="fetch"></ogygia-region>
+<!----><!----><!----><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="empty" data-og-lake="<fp1>" max-age="30" on-expire="fetch"></ogygia-region>
 ──── with <fp1>=3fc4a6ac99881946 · 128:
 csr=on env=* remount=empty when=* max_age=30 on_expire=fetch margin=* children=* props=absent|empty|snippet|live
 ──── with <fp1>=62aff95f47e8d4a8 · 32:
@@ -157,7 +157,7 @@ csr=on env=* remount=empty when=* max_age=30 on_expire=fetch margin=* children=*
 csr=on env=* remount=empty when=* max_age=30 on_expire=fetch margin=* children=* props=ref
 
 ════ body 17 · 56 cases ════
-<!----><!----><!----><ogygia-region entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="load"></ogygia-region>
+<!----><!----><!----><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="load"></ogygia-region>
 ──── with <fp1>=3fc4a6ac99881946 · 32:
 csr=on env=* remount=swr when=none max_age=none on_expire=none margin=none children=* props=absent|empty|snippet|live
 ──── with <fp1>=62aff95f47e8d4a8 · 8:
@@ -168,7 +168,7 @@ csr=on env=* remount=swr when=none max_age=none on_expire=none margin=none child
 csr=on env=* remount=swr when=none max_age=none on_expire=none margin=none children=* props=ref
 
 ════ body 18 · 56 cases ════
-<!----><!----><!----><ogygia-region entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="load" margin="5px"></ogygia-region>
+<!----><!----><!----><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="load" margin="5px"></ogygia-region>
 ──── with <fp1>=3fc4a6ac99881946 · 32:
 csr=on env=* remount=swr when=none max_age=none on_expire=none margin=5px children=* props=absent|empty|snippet|live
 ──── with <fp1>=62aff95f47e8d4a8 · 8:
@@ -179,7 +179,7 @@ csr=on env=* remount=swr when=none max_age=none on_expire=none margin=5px childr
 csr=on env=* remount=swr when=none max_age=none on_expire=none margin=5px children=* props=ref
 
 ════ body 19 · 56 cases ════
-<!----><!----><!----><ogygia-region entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="load" on-expire="empty"></ogygia-region>
+<!----><!----><!----><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="load" on-expire="empty"></ogygia-region>
 ──── with <fp1>=3fc4a6ac99881946 · 32:
 csr=on env=* remount=swr when=none max_age=none on_expire=empty margin=none children=* props=absent|empty|snippet|live
 ──── with <fp1>=62aff95f47e8d4a8 · 8:
@@ -190,7 +190,7 @@ csr=on env=* remount=swr when=none max_age=none on_expire=empty margin=none chil
 csr=on env=* remount=swr when=none max_age=none on_expire=empty margin=none children=* props=ref
 
 ════ body 20 · 56 cases ════
-<!----><!----><!----><ogygia-region entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="load" on-expire="empty" margin="5px"></ogygia-region>
+<!----><!----><!----><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="load" on-expire="empty" margin="5px"></ogygia-region>
 ──── with <fp1>=3fc4a6ac99881946 · 32:
 csr=on env=* remount=swr when=none max_age=none on_expire=empty margin=5px children=* props=absent|empty|snippet|live
 ──── with <fp1>=62aff95f47e8d4a8 · 8:
@@ -201,7 +201,7 @@ csr=on env=* remount=swr when=none max_age=none on_expire=empty margin=5px child
 csr=on env=* remount=swr when=none max_age=none on_expire=empty margin=5px children=* props=ref
 
 ════ body 21 · 56 cases ════
-<!----><!----><!----><ogygia-region entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="load" on-expire="fetch"></ogygia-region>
+<!----><!----><!----><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="load" on-expire="fetch"></ogygia-region>
 ──── with <fp1>=3fc4a6ac99881946 · 32:
 csr=on env=* remount=swr when=none max_age=none on_expire=fetch margin=none children=* props=absent|empty|snippet|live
 ──── with <fp1>=62aff95f47e8d4a8 · 8:
@@ -212,7 +212,7 @@ csr=on env=* remount=swr when=none max_age=none on_expire=fetch margin=none chil
 csr=on env=* remount=swr when=none max_age=none on_expire=fetch margin=none children=* props=ref
 
 ════ body 22 · 56 cases ════
-<!----><!----><!----><ogygia-region entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="load" on-expire="fetch" margin="5px"></ogygia-region>
+<!----><!----><!----><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="load" on-expire="fetch" margin="5px"></ogygia-region>
 ──── with <fp1>=3fc4a6ac99881946 · 32:
 csr=on env=* remount=swr when=none max_age=none on_expire=fetch margin=5px children=* props=absent|empty|snippet|live
 ──── with <fp1>=62aff95f47e8d4a8 · 8:
@@ -223,7 +223,7 @@ csr=on env=* remount=swr when=none max_age=none on_expire=fetch margin=5px child
 csr=on env=* remount=swr when=none max_age=none on_expire=fetch margin=5px children=* props=ref
 
 ════ body 23 · 56 cases ════
-<!----><!----><!----><ogygia-region entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="load" max-age="30"></ogygia-region>
+<!----><!----><!----><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="load" max-age="30"></ogygia-region>
 ──── with <fp1>=3fc4a6ac99881946 · 32:
 csr=on env=* remount=swr when=none max_age=30 on_expire=none margin=none children=* props=absent|empty|snippet|live
 ──── with <fp1>=62aff95f47e8d4a8 · 8:
@@ -234,7 +234,7 @@ csr=on env=* remount=swr when=none max_age=30 on_expire=none margin=none childre
 csr=on env=* remount=swr when=none max_age=30 on_expire=none margin=none children=* props=ref
 
 ════ body 24 · 56 cases ════
-<!----><!----><!----><ogygia-region entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="load" max-age="30" margin="5px"></ogygia-region>
+<!----><!----><!----><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="load" max-age="30" margin="5px"></ogygia-region>
 ──── with <fp1>=3fc4a6ac99881946 · 32:
 csr=on env=* remount=swr when=none max_age=30 on_expire=none margin=5px children=* props=absent|empty|snippet|live
 ──── with <fp1>=62aff95f47e8d4a8 · 8:
@@ -245,7 +245,7 @@ csr=on env=* remount=swr when=none max_age=30 on_expire=none margin=5px children
 csr=on env=* remount=swr when=none max_age=30 on_expire=none margin=5px children=* props=ref
 
 ════ body 25 · 56 cases ════
-<!----><!----><!----><ogygia-region entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="load" max-age="30" on-expire="empty"></ogygia-region>
+<!----><!----><!----><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="load" max-age="30" on-expire="empty"></ogygia-region>
 ──── with <fp1>=3fc4a6ac99881946 · 32:
 csr=on env=* remount=swr when=none max_age=30 on_expire=empty margin=none children=* props=absent|empty|snippet|live
 ──── with <fp1>=62aff95f47e8d4a8 · 8:
@@ -256,7 +256,7 @@ csr=on env=* remount=swr when=none max_age=30 on_expire=empty margin=none childr
 csr=on env=* remount=swr when=none max_age=30 on_expire=empty margin=none children=* props=ref
 
 ════ body 26 · 56 cases ════
-<!----><!----><!----><ogygia-region entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="load" max-age="30" on-expire="empty" margin="5px"></ogygia-region>
+<!----><!----><!----><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="load" max-age="30" on-expire="empty" margin="5px"></ogygia-region>
 ──── with <fp1>=3fc4a6ac99881946 · 32:
 csr=on env=* remount=swr when=none max_age=30 on_expire=empty margin=5px children=* props=absent|empty|snippet|live
 ──── with <fp1>=62aff95f47e8d4a8 · 8:
@@ -267,7 +267,7 @@ csr=on env=* remount=swr when=none max_age=30 on_expire=empty margin=5px childre
 csr=on env=* remount=swr when=none max_age=30 on_expire=empty margin=5px children=* props=ref
 
 ════ body 27 · 56 cases ════
-<!----><!----><!----><ogygia-region entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="load" max-age="30" on-expire="fetch"></ogygia-region>
+<!----><!----><!----><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="load" max-age="30" on-expire="fetch"></ogygia-region>
 ──── with <fp1>=3fc4a6ac99881946 · 32:
 csr=on env=* remount=swr when=none max_age=30 on_expire=fetch margin=none children=* props=absent|empty|snippet|live
 ──── with <fp1>=62aff95f47e8d4a8 · 8:
@@ -278,7 +278,7 @@ csr=on env=* remount=swr when=none max_age=30 on_expire=fetch margin=none childr
 csr=on env=* remount=swr when=none max_age=30 on_expire=fetch margin=none children=* props=ref
 
 ════ body 28 · 56 cases ════
-<!----><!----><!----><ogygia-region entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="load" max-age="30" on-expire="fetch" margin="5px"></ogygia-region>
+<!----><!----><!----><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="load" max-age="30" on-expire="fetch" margin="5px"></ogygia-region>
 ──── with <fp1>=3fc4a6ac99881946 · 32:
 csr=on env=* remount=swr when=none max_age=30 on_expire=fetch margin=5px children=* props=absent|empty|snippet|live
 ──── with <fp1>=62aff95f47e8d4a8 · 8:
@@ -289,7 +289,7 @@ csr=on env=* remount=swr when=none max_age=30 on_expire=fetch margin=5px childre
 csr=on env=* remount=swr when=none max_age=30 on_expire=fetch margin=5px children=* props=ref
 
 ════ body 29 · 56 cases ════
-<!----><!----><!----><ogygia-region entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="idle"></ogygia-region>
+<!----><!----><!----><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="idle"></ogygia-region>
 ──── with <fp1>=3fc4a6ac99881946 · 32:
 csr=on env=* remount=swr when=idle max_age=none on_expire=none margin=none children=* props=absent|empty|snippet|live
 ──── with <fp1>=62aff95f47e8d4a8 · 8:
@@ -300,7 +300,7 @@ csr=on env=* remount=swr when=idle max_age=none on_expire=none margin=none child
 csr=on env=* remount=swr when=idle max_age=none on_expire=none margin=none children=* props=ref
 
 ════ body 30 · 56 cases ════
-<!----><!----><!----><ogygia-region entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="idle" margin="5px"></ogygia-region>
+<!----><!----><!----><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="idle" margin="5px"></ogygia-region>
 ──── with <fp1>=3fc4a6ac99881946 · 32:
 csr=on env=* remount=swr when=idle max_age=none on_expire=none margin=5px children=* props=absent|empty|snippet|live
 ──── with <fp1>=62aff95f47e8d4a8 · 8:
@@ -311,7 +311,7 @@ csr=on env=* remount=swr when=idle max_age=none on_expire=none margin=5px childr
 csr=on env=* remount=swr when=idle max_age=none on_expire=none margin=5px children=* props=ref
 
 ════ body 31 · 56 cases ════
-<!----><!----><!----><ogygia-region entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="idle" on-expire="empty"></ogygia-region>
+<!----><!----><!----><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="idle" on-expire="empty"></ogygia-region>
 ──── with <fp1>=3fc4a6ac99881946 · 32:
 csr=on env=* remount=swr when=idle max_age=none on_expire=empty margin=none children=* props=absent|empty|snippet|live
 ──── with <fp1>=62aff95f47e8d4a8 · 8:
@@ -322,7 +322,7 @@ csr=on env=* remount=swr when=idle max_age=none on_expire=empty margin=none chil
 csr=on env=* remount=swr when=idle max_age=none on_expire=empty margin=none children=* props=ref
 
 ════ body 32 · 56 cases ════
-<!----><!----><!----><ogygia-region entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="idle" on-expire="empty" margin="5px"></ogygia-region>
+<!----><!----><!----><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="idle" on-expire="empty" margin="5px"></ogygia-region>
 ──── with <fp1>=3fc4a6ac99881946 · 32:
 csr=on env=* remount=swr when=idle max_age=none on_expire=empty margin=5px children=* props=absent|empty|snippet|live
 ──── with <fp1>=62aff95f47e8d4a8 · 8:
@@ -333,7 +333,7 @@ csr=on env=* remount=swr when=idle max_age=none on_expire=empty margin=5px child
 csr=on env=* remount=swr when=idle max_age=none on_expire=empty margin=5px children=* props=ref
 
 ════ body 33 · 56 cases ════
-<!----><!----><!----><ogygia-region entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="idle" on-expire="fetch"></ogygia-region>
+<!----><!----><!----><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="idle" on-expire="fetch"></ogygia-region>
 ──── with <fp1>=3fc4a6ac99881946 · 32:
 csr=on env=* remount=swr when=idle max_age=none on_expire=fetch margin=none children=* props=absent|empty|snippet|live
 ──── with <fp1>=62aff95f47e8d4a8 · 8:
@@ -344,7 +344,7 @@ csr=on env=* remount=swr when=idle max_age=none on_expire=fetch margin=none chil
 csr=on env=* remount=swr when=idle max_age=none on_expire=fetch margin=none children=* props=ref
 
 ════ body 34 · 56 cases ════
-<!----><!----><!----><ogygia-region entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="idle" on-expire="fetch" margin="5px"></ogygia-region>
+<!----><!----><!----><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="idle" on-expire="fetch" margin="5px"></ogygia-region>
 ──── with <fp1>=3fc4a6ac99881946 · 32:
 csr=on env=* remount=swr when=idle max_age=none on_expire=fetch margin=5px children=* props=absent|empty|snippet|live
 ──── with <fp1>=62aff95f47e8d4a8 · 8:
@@ -355,7 +355,7 @@ csr=on env=* remount=swr when=idle max_age=none on_expire=fetch margin=5px child
 csr=on env=* remount=swr when=idle max_age=none on_expire=fetch margin=5px children=* props=ref
 
 ════ body 35 · 56 cases ════
-<!----><!----><!----><ogygia-region entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="idle" max-age="30"></ogygia-region>
+<!----><!----><!----><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="idle" max-age="30"></ogygia-region>
 ──── with <fp1>=3fc4a6ac99881946 · 32:
 csr=on env=* remount=swr when=idle max_age=30 on_expire=none margin=none children=* props=absent|empty|snippet|live
 ──── with <fp1>=62aff95f47e8d4a8 · 8:
@@ -366,7 +366,7 @@ csr=on env=* remount=swr when=idle max_age=30 on_expire=none margin=none childre
 csr=on env=* remount=swr when=idle max_age=30 on_expire=none margin=none children=* props=ref
 
 ════ body 36 · 56 cases ════
-<!----><!----><!----><ogygia-region entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="idle" max-age="30" margin="5px"></ogygia-region>
+<!----><!----><!----><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="idle" max-age="30" margin="5px"></ogygia-region>
 ──── with <fp1>=3fc4a6ac99881946 · 32:
 csr=on env=* remount=swr when=idle max_age=30 on_expire=none margin=5px children=* props=absent|empty|snippet|live
 ──── with <fp1>=62aff95f47e8d4a8 · 8:
@@ -377,7 +377,7 @@ csr=on env=* remount=swr when=idle max_age=30 on_expire=none margin=5px children
 csr=on env=* remount=swr when=idle max_age=30 on_expire=none margin=5px children=* props=ref
 
 ════ body 37 · 56 cases ════
-<!----><!----><!----><ogygia-region entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="idle" max-age="30" on-expire="empty"></ogygia-region>
+<!----><!----><!----><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="idle" max-age="30" on-expire="empty"></ogygia-region>
 ──── with <fp1>=3fc4a6ac99881946 · 32:
 csr=on env=* remount=swr when=idle max_age=30 on_expire=empty margin=none children=* props=absent|empty|snippet|live
 ──── with <fp1>=62aff95f47e8d4a8 · 8:
@@ -388,7 +388,7 @@ csr=on env=* remount=swr when=idle max_age=30 on_expire=empty margin=none childr
 csr=on env=* remount=swr when=idle max_age=30 on_expire=empty margin=none children=* props=ref
 
 ════ body 38 · 56 cases ════
-<!----><!----><!----><ogygia-region entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="idle" max-age="30" on-expire="empty" margin="5px"></ogygia-region>
+<!----><!----><!----><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="idle" max-age="30" on-expire="empty" margin="5px"></ogygia-region>
 ──── with <fp1>=3fc4a6ac99881946 · 32:
 csr=on env=* remount=swr when=idle max_age=30 on_expire=empty margin=5px children=* props=absent|empty|snippet|live
 ──── with <fp1>=62aff95f47e8d4a8 · 8:
@@ -399,7 +399,7 @@ csr=on env=* remount=swr when=idle max_age=30 on_expire=empty margin=5px childre
 csr=on env=* remount=swr when=idle max_age=30 on_expire=empty margin=5px children=* props=ref
 
 ════ body 39 · 56 cases ════
-<!----><!----><!----><ogygia-region entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="idle" max-age="30" on-expire="fetch"></ogygia-region>
+<!----><!----><!----><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="idle" max-age="30" on-expire="fetch"></ogygia-region>
 ──── with <fp1>=3fc4a6ac99881946 · 32:
 csr=on env=* remount=swr when=idle max_age=30 on_expire=fetch margin=none children=* props=absent|empty|snippet|live
 ──── with <fp1>=62aff95f47e8d4a8 · 8:
@@ -410,7 +410,7 @@ csr=on env=* remount=swr when=idle max_age=30 on_expire=fetch margin=none childr
 csr=on env=* remount=swr when=idle max_age=30 on_expire=fetch margin=none children=* props=ref
 
 ════ body 40 · 56 cases ════
-<!----><!----><!----><ogygia-region entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="idle" max-age="30" on-expire="fetch" margin="5px"></ogygia-region>
+<!----><!----><!----><ogygia-region style="display:contents" entry="lake-a" wake="none" remount="swr" data-og-lake="<fp1>" when="idle" max-age="30" on-expire="fetch" margin="5px"></ogygia-region>
 ──── with <fp1>=3fc4a6ac99881946 · 32:
 csr=on env=* remount=swr when=idle max_age=30 on_expire=fetch margin=5px children=* props=absent|empty|snippet|live
 ──── with <fp1>=62aff95f47e8d4a8 · 8:

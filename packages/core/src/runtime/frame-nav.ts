@@ -1,7 +1,7 @@
-import { buggify, clock, net, STALE, tasks, type MachineGraph } from '@ogygia/machine';
+import { buggify, clock, net, rootLife, STALE, tasks, type MachineGraph } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
 import { createRun, graph } from '@ogygia/machine';
-import { lru } from '@ogygia/machine';
+import { lru, registry } from '@ogygia/machine';
 import { group_batches } from '../batches.ts';
 import { frameAddress } from '../frame.ts';
 import { stream } from '../policies.ts';
@@ -75,6 +75,8 @@ export function read_parcel(buf: string, from: number): Parcel | null {
 
 const STALL_MS = stream.deadline;
 
+const reading = registry.keyed<string, (visit: Life) => void>();
+
 const batch_stream = $machine<{ sending: {}; reading: {}; stalled: {} }>()({
 	name: 'batch-stream',
 	initial: 'sending',
@@ -107,11 +109,12 @@ function sigOf(endpoint: string): string | null {
  * refused, or failed (the request or the body breaking off) is never a rejection.
  *
  * `visit`: the scope of the page whose holes these are (the page on screen by default; a navigation
- * hands the next page's, runtime/session.ts `PageVisit`). The batch is its: the visit ending stops
- * the request and lets go of its body. Every other end lets go of the body too (the end mark, a
- * stall, a refusal), and the holes it did not carry fetch on their own, but for a server error or
- * a 429 to the whole batch: that is each hole's own try failing, and they wait for the page's next
- * try together (./hole-retries.ts), not each asking at once on its own (#2371).
+ * hands the next page's, runtime/session.ts `PageVisit`). The batch belongs to every page whose
+ * holes it carries: a navigation to a page that wants them holds it on, and it stops the request
+ * and lets go of its body once each such page has ended. Every other end lets go of the body too
+ * (the end mark, a stall, a refusal), and the holes it did not carry fetch on their own, but for a
+ * server error or a 429 to the whole batch: that is each hole's own try failing, and they wait for
+ * the page's next try together (./hole-retries.ts), not each asking at once on its own (#2371).
  *
  * `page`: the page the holes are for, sent as the request's referrer, which is how the server knows
  * the page a hole renders for (server/render-page.ts `page_url_of`). A navigation's batch leaves
@@ -170,7 +173,27 @@ export async function streamFrames(
 	let refused: 'redirected' | 'document' | undefined;
 	let final_url: string | undefined;
 	const stream = createRun(batch_stream);
-	const batch_scope = visit.child();
+	const batch_scope = rootLife();
+	const holders = new Set<Life>();
+	let called_off = false;
+	const hold = (page: Life): void => {
+		if (page.closed || batch_scope.closed || holders.has(page)) return;
+		const held = page.child();
+		holders.add(page);
+		held.defer(() => {
+			holders.delete(page);
+			if (holders.size !== 0 || batch_scope.closed) return;
+			called_off = true;
+			batch_scope.close();
+		});
+		batch_scope.defer(() => held.close());
+	};
+	hold(visit);
+	if (holders.size === 0) {
+		called_off = true;
+		batch_scope.close();
+	}
+	for (const a of reserved) reading.set(a, hold, batch_scope);
 	batch_scope.defer(() => stream.stop());
 	if (started) batch_scope.defer(() => started.controller.abort());
 	// oxlint-disable-next-line ogygia/no-silent-failures -- a machine's wait never rejects
@@ -274,7 +297,7 @@ export async function streamFrames(
 		stream.stop();
 		batch_scope.close();
 		for (const a of reserved) release(a);
-		if (holeBatchMissed && delivered < reserved.length && !visit.closed)
+		if (holeBatchMissed && delivered < reserved.length && !called_off)
 			holeBatchMissed({
 				sent: reserved.length,
 				delivered,
@@ -345,6 +368,7 @@ export function send_batches(
 	visit: Life = runtime_session.visit.scope,
 	page?: string
 ): Promise<unknown> {
+	for (const e of list) reading.get(frameAddress(e))?.(visit);
 	const { batches } = group_batches(list, (_, address) => is_idle(address));
 	return Promise.all(batches.map((batch) => streamFrames(batch, kind, visit, page)));
 }

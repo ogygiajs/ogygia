@@ -11,7 +11,7 @@
  */
 import { DEV } from 'esm-env';
 import { flights, say } from '@ogygia/machine';
-import { router_css_active, router_css_of } from '../router-css.ts';
+import { router_css_active, router_css_of, router_css_unkeyed } from '../router-css.ts';
 import { claim_region_css } from '../context.ts';
 import { warn } from '../messages/server.ts';
 import { OGYGIA_RCSS, OGYGIA_REGION_CSS } from '../wire-markup.ts';
@@ -31,6 +31,9 @@ const registry = flights({
 });
 /** Said once for the process. */
 const inactive = say({ max: 1 });
+const unkeyed_said = say();
+const RULES =
+	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
 
 /** Head tags for the components ONE render places (a layout chain + its page or error component):
  *  each component's whole-tree CSS, linked once per request. */
@@ -45,6 +48,10 @@ export async function componentCssHead(components: readonly unknown[]): Promise<
 	}
 	if (DEV && read && components.length && !router_css_active())
 		inactive.once('router_css_inactive', () => warn('router_css_inactive'));
+	if (RULES) {
+		const key = router_css_unkeyed();
+		if (key !== null) unkeyed_said.once(key, () => warn('router_css_lazy_unkeyed', { key }));
+	}
 	const entries = components.flatMap((c) => router_css_of(c));
 	if (!entries.length) return '';
 	const keys = entries.map((e) => e.key);

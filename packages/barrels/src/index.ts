@@ -68,10 +68,9 @@ export function barrels(options: BarrelsOptions | true = {}): [OgygiaPlugin, Plu
 		if (!is_script_request(id)) return false;
 		const clean = id.replace(QUERY_RE, '');
 		if (!IMPORTER_RE.test(clean)) return false;
-		if (o.importer_include.length) return matches_any(o.importer_include, clean, clean);
-		if (NODE_MODULES_RE.test(clean)) return false;
 		if (o.importer_exclude.length && matches_any(o.importer_exclude, clean, clean)) return false;
-		return true;
+		if (o.importer_include.length) return matches_any(o.importer_include, clean, clean);
+		return !NODE_MODULES_RE.test(clean);
 	};
 
 	const on_skip = (importer: string) => (why: { code: string; line?: number; column?: number }) => {

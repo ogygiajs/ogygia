@@ -57,5 +57,5 @@ export async function render_region_html(
 	const own: string[] = [];
 	for (const href of region_css(module_url))
 		own.push(`<link rel="stylesheet" href="${href}" ${OGYGIA_REGION_CSS}>`);
-	return `${own.join('')}${region_css_tags(r.head)}${r.body}${kit_page_facts_tail()}`;
+	return `${own.join('')}${region_css_tags(r.head)}${r.body}${kit_page_facts_tail({ module: module_url, wakes })}`;
 }

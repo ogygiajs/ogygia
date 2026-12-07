@@ -31,6 +31,7 @@ vi.mock('ogygia:server/server-manifest', () => ({
 	route_page_nodes: null
 }));
 
+const { set_page_keys, set_reads_page } = await import('./_stubs/server.region-deps.ts');
 const { handle } = await import('../src/hooks.ts');
 const { render_region_html } = await import('../src/server/render-region-html.ts');
 const { kit_render_context } = await import('../src/server/kit-context.ts');
@@ -129,6 +130,8 @@ async function hole_request(
 
 afterEach(() => {
 	reset_page_lookups();
+	set_reads_page(true);
+	set_page_keys(null);
 });
 
 describe('a region a remote call renders', () => {
@@ -298,6 +301,30 @@ describe('a region the build proves reads no page.data, given code by the remote
 		);
 		expect(out.html[0]).toContain('<p>bob</p>');
 		expect(out.lookups).toBe(0);
+	});
+});
+
+describe('a held region a remote call renders, whose own island reads page.data (#2573)', () => {
+	const FACTS = '<script type="application/ogygia-page-facts">';
+
+	it('carries the looked-up keys its island reads, so it hydrates against the data it rendered', async () => {
+		set_page_keys(['who']);
+		const out = await remote_call(() => render_region_html(who, '/who.js', {}, true, READS));
+		expect(out.html[0]).toContain('<p>alice</p>');
+		expect(out.html[0]).toContain(`${FACTS}[{"who":1},"alice"]</script>`);
+	});
+
+	it('carries none when it never wakes: only its server render read the page', async () => {
+		set_page_keys(['who']);
+		const out = await remote_call(() => render_region_html(who, '/who.js', {}, false, READS));
+		expect(out.html[0]).toContain('<p>alice</p>');
+		expect(out.html[0]).not.toContain(FACTS);
+	});
+
+	it('carries none when its island reads no page.data', async () => {
+		set_reads_page(false);
+		const out = await remote_call(() => render_region_html(who, '/who.js', {}, true, READS));
+		expect(out.html[0]).not.toContain(FACTS);
 	});
 });
 

@@ -110,10 +110,25 @@ async function with_console<T>(
 	}
 }
 
+/** A browser leg's output text with what says nothing of the case made the same. */
+function number_slots(text: string): string {
+	return number_slot_ids(style_first(text));
+}
+
+/** `text` with each region's `display: contents` style written first: where a browser lists it
+ *  depends on whether the element came from server HTML or a client render, which says nothing of
+ *  the case (attribute order is not behaviour). */
+function style_first(text: string): string {
+	const style = ' style=\\"display: contents;\\"';
+	return text.replace(/<ogygia-region[^>]*>/g, (tag) =>
+		tag.includes(style) ? `<ogygia-region${style}${tag.slice(14).replace(style, '')}` : tag
+	);
+}
+
 /** `text` with the browser's slot ids numbered from 1 by first appearance: off a request, an id is
  *  the page's running count (`og<n>`, region-snippet.ts `next_slot_id`), so its number says how many
  *  regions came before in this file, not anything of the case. */
-function number_slots(text: string): string {
+function number_slot_ids(text: string): string {
 	const seen = new Map<string, number>();
 	const number = (n: string) => {
 		if (!seen.has(n)) seen.set(n, seen.size + 1);

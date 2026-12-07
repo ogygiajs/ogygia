@@ -14,7 +14,12 @@
 export { __register_transportable } from './live-transport.ts';
 // The server-router CSS registry — imported by the GENERATED `ogygia:server/router-css` (never by
 // user code). Region-free leaf (a WeakMap module), so it keeps this seam safe in every realm.
-export { register_router_css, register_router_css_paths } from './router-css.ts';
+export {
+	lazy_router_css,
+	register_router_css,
+	register_router_css_keys,
+	register_router_css_paths
+} from './router-css.ts';
 export { __og_$ } from './fn-transport.ts';
 export { __og_store } from './store-transport.ts';
 export { __og_boundary } from './boundary.ts';

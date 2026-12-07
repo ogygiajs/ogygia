@@ -1,43 +1,25 @@
-// THE CI LABELS (ci-labels.yml, and heisenbench.yml / pkg-pr-new.yml read the same answer): which
-// of the opt-in job sets a pull request runs. (Firefox and WebKit are no opt-in set: e2e.yml runs
-// them on every PR, and they block `ci ok`.)
+// THE CI LABELS (heisenbench.yml, pkg-pr-new.yml and coverage.yml ask it): which opt-in job sets a
+// pull request runs. Each is turned on only by a `ci:*` label someone adds by hand; no PR earns one,
+// so an unlabelled PR runs none of them. (Firefox and WebKit are no opt-in set: e2e.yml runs them on
+// every PR, and they block `ci ok`. The unmeasured gate is a rule, not a set: every PR runs it.)
 //
-//   ci:bench    Heisenbench and the unmeasured gate
-//   ci:preview  pkg.pr.new
-//   ci:full     every opt-in set (and coverage.yml, mfe-built.yml)
+//   ci:bench     Heisenbench and the app benchmark (which needs the preview, so it publishes too)
+//   ci:preview   pkg.pr.new
+//   ci:coverage  coverage.yml
+//   ci:full      every opt-in set (and mfe-built.yml)
 //
-// A PR into main gets `ci:bench` and `ci:preview`; a change to a bench or a hot path gets `ci:bench`.
-// A stacked PR (its base is another PR's branch) earns none: its stack's PR into main runs them
-// (ci-stack.ts). The labels a PR carries are its own to add or remove as well; this only adds.
-//
-//   node .github/scripts/ci-labels.ts           print the labels this PR earns
-//   node .github/scripts/ci-labels.ts --apply   add them to the PR (`gh`, the job's token)
-//   node .github/scripts/ci-labels.ts --has ci:bench   exit 0 when the PR carries or earns it
-// Reads PR, BASE_REF and LABELS (the PR's labels, JSON) from the env. Run by plain node.
-import { execFileSync } from 'node:child_process';
-import { has_label, labels_for } from './ci-stack.ts';
+//   node .github/scripts/ci-labels.ts --runs bench   writes run=true or run=false to $GITHUB_OUTPUT
+// Reads LABELS (the PR's labels, a JSON list) from the env. Run by plain node. It exits 0 with either
+// answer, so anything else (an unknown set, labels that are not a list) fails the gate step.
+import { appendFileSync } from 'node:fs';
+import { runs } from './ci-stack.ts';
 
-/** The files a PR changes, from the GitHub API (paginated). */
-function changed_files(pr: string): string[] {
-	const out = execFileSync(
-		'gh',
-		['api', '--paginate', `repos/{owner}/{repo}/pulls/${pr}/files`, '--jq', '.[].filename'],
-		{ encoding: 'utf8' }
-	);
-	return out.split('\n').filter(Boolean);
-}
-
-const pr = process.env.PR ?? '';
-const base = process.env.BASE_REF ?? '';
-const carried: string[] = JSON.parse(process.env.LABELS || '[]');
-if (!pr) throw new Error('ci-labels: PR is not set');
-const earned = labels_for(base, changed_files(pr));
 const args = process.argv.slice(2);
-
-if (args[0] === '--has') {
-	process.exit(has_label(args[1] ?? '', base, carried, earned) ? 0 : 1);
-}
-const missing = earned.filter((l) => !carried.includes(l));
-console.log(`earned: ${earned.join(', ') || 'none'}; to add: ${missing.join(', ') || 'none'}`);
-if (args[0] === '--apply' && missing.length)
-	execFileSync('gh', ['pr', 'edit', pr, '--add-label', missing.join(',')], { stdio: 'inherit' });
+if (args[0] !== '--runs')
+	throw new Error('ci-labels: usage: ci-labels.ts --runs <bench|preview|coverage>');
+const carried: unknown = JSON.parse(process.env.LABELS ?? '');
+if (!Array.isArray(carried) || !carried.every((l) => typeof l === 'string'))
+	throw new Error(`ci-labels: LABELS is not a list of label names: ${process.env.LABELS}`);
+const line = `run=${runs(args[1] ?? '', carried)}\n`;
+if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, line);
+else process.stdout.write(line);

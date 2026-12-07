@@ -42,7 +42,7 @@ import {
 import { by_code_unit, by_key, location_map_files } from './link/location-map.ts';
 import { context_keys } from './link/context-detect.ts';
 import { own_reach, reaches_context, reaches_wire } from './link/own-reach.ts';
-import { router_css_roots } from './link/router-css.ts';
+import { lazy_router_css_edits, router_css_roots, type RouterCssRoots } from './link/router-css.ts';
 import type { SourceMap } from 'magic-string';
 import { relocate, relocations_of, type RelocateCx } from './link/relocations.ts';
 import { same_module_path, island_vpaths_affected_by_file } from './dev/hmr.ts';
@@ -117,7 +117,7 @@ interface Build {
 	scan: Scan | null;
 	handoff: ServerHandoff | null;
 	server_runtime: HandedRuntime | null;
-	router_css_roots: string[] | null;
+	router_css_roots: RouterCssRoots | null;
 	kit_env_build: string | null;
 	kit_shared_server: { readonly file: string | null } | null;
 	readonly resolve_memo: Map<string, string | null>;
@@ -220,6 +220,20 @@ const ISLAND_DEP_EXTS: readonly string[] = [
 
 const KIT_RUNTIME = '/@sveltejs/kit/src/runtime/';
 const NO_IMPORTS: ModuleImports = { all: [], eager: [], from_text: false };
+function lazy_of(imports: ModuleImports): string[] {
+	if (imports.all.length === imports.eager.length) return [];
+	const eager = new Set(imports.eager);
+	return imports.all.filter((s) => !eager.has(s));
+}
+function page_file_specs(
+	imports: ModuleImports,
+	file: string
+): { specs: readonly string[]; lazy_specs: readonly string[] } {
+	return {
+		specs: imports.eager,
+		lazy_specs: SCAN_SCRIPT_RE.test(file) ? lazy_of(imports) : []
+	};
+}
 /** The part of the bundler's plugin context `check_island_order` reads: its finished module graph. */
 export interface ModuleGraph {
 	getModuleInfo(id: string): {
@@ -410,6 +424,7 @@ export class Compiler implements CoreApp {
 						? svelteModuleHasTransportable(src, full)
 						: moduleHasTransportable(src, full),
 				specs: eager,
+				lazy_specs: kind === 'script' ? lazy_of(imports) : [],
 				router:
 					(page_importers.length > 0 && eager.some((s) => page_importers.includes(s))) ||
 					ctx.page_files.includes(full)
@@ -886,7 +901,9 @@ export class Compiler implements CoreApp {
 				program.scan.set(f, {
 					crosses_wire: false,
 					transportable: false,
-					specs: src == null ? [] : this.#imports_of(f, src).eager,
+					...(src == null
+						? { specs: [], lazy_specs: [] }
+						: page_file_specs(this.#imports_of(f, src), f)),
 					router: true
 				});
 			}
@@ -1399,13 +1416,14 @@ export class Compiler implements CoreApp {
 
 	/** The server-router component roots (link/router-css.ts). Build: prescan is complete before any
 	 *  consumer runs — memoized for the build. Dev: modules appear lazily (HMR), recompute per call. */
-	router_css_roots(): string[] {
+	router_css_roots(): RouterCssRoots {
 		const ctx = this.#ctx;
 		const build = this.#build;
 		if (ctx.is_build && build.router_css_roots) return build.router_css_roots;
 		const roots = router_css_roots(
 			this.program.router_modules,
 			this.program.module_specs,
+			this.program.module_lazy_specs,
 			ctx.app_spec,
 			(p) => ctx.fs.stat(p) === 'file'
 		);
@@ -2097,6 +2115,11 @@ export class Compiler implements CoreApp {
 				text: JSON.stringify(ctx.app_shims[`$app/${m[2]}`])
 			}));
 			if (shims.length) edit(shims);
+		}
+
+		if (ssr && ctx.is_build && !id.includes('?') && SCAN_SCRIPT_RE.test(id_n)) {
+			const lazy = lazy_router_css_edits(out, path.normalize(id_n), this.router_css_roots(), root);
+			if (lazy.length) edit(lazy);
 		}
 
 		if (

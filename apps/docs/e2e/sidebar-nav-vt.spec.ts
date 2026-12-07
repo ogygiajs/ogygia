@@ -90,7 +90,7 @@ test('mid page change, no sidebar row scrolled out of view shows over the header
 	const brand = side.locator('.og-cside-brand');
 	await expect(brand).toBeVisible({ timeout: 60_000 });
 	await expect
-		.poll(() => side.evaluate((el) => el.scrollTop), {
+		.poll(() => side.locator('.og-sidebar').evaluate((el) => el.scrollTop), {
 			message: 'the sidebar opens scrolled to the current page'
 		})
 		.toBeGreaterThan(200);

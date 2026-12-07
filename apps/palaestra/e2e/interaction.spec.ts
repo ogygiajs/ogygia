@@ -7,9 +7,11 @@ import { test, check, expect } from '@ogygia/tooling/e2e';
 import { console_text } from '@ogygia/tooling/e2e/browsers.ts';
 
 const WAKE_INTERACTION_RE = /ogygia-region[^>]*wake="interaction"/;
-const INTERACTION_ENTRY_RE = /ogygia-region entry="([^"]+)"[^>]*wake="interaction"/;
+const INTERACTION_ENTRY_RE =
+	/ogygia-region style="display:contents" entry="([^"]+)"[^>]*wake="interaction"/;
 // the file the island actually loads: its content-hashed location (`src`, last on the tag)
-const INTERACTION_SRC_RE = /ogygia-region entry="[^"]+"[^>]*wake="interaction"[^>]*\ssrc="([^"]+)"/;
+const INTERACTION_SRC_RE =
+	/ogygia-region style="display:contents" entry="[^"]+"[^>]*wake="interaction"[^>]*\ssrc="([^"]+)"/;
 const SHUT_RE = /shut/;
 const COUNT_IS_1_RE = /count is 1/;
 

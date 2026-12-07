@@ -17,7 +17,7 @@ test.describe('csr=true page: a region written in the page file or in a shared c
 			check(
 				`${at}: the hole is a deferred region holding its fallback`,
 				new RegExp(
-					`<ogygia-region entry="[^"]*" render="defer"[^>]*>(?:<!--[^>]*-->)*<p data-ctr-fallback="${at}"`
+					`<ogygia-region style="display:contents" entry="[^"]*" render="defer"[^>]*>(?:<!--[^>]*-->)*<p data-ctr-fallback="${at}"`
 				).test(html)
 			);
 			check(
@@ -27,7 +27,7 @@ test.describe('csr=true page: a region written in the page file or in a shared c
 			check(
 				`${at}: the lake is a frozen region`,
 				new RegExp(
-					`<ogygia-region entry="[^"]+" wake="none"[^>]*>(?:<!--[^>]*-->)*<div data-ctr-lake="${at}"`
+					`<ogygia-region style="display:contents" entry="[^"]+" wake="none"[^>]*>(?:<!--[^>]*-->)*<div data-ctr-lake="${at}"`
 				).test(html)
 			);
 		}

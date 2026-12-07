@@ -219,7 +219,7 @@ export function restore_with(
 			}
 		return out;
 	};
-	if (parts && count && find(page, '[og-h]').length < count) parts = null;
+	if (parts && count && find(page, '[og-h],og-as').length < count) parts = null;
 
 	// 0. head assets an answer carries (`data-og-head`): into the page's head once per key
 	const into = root === doc ? doc.head : head;
@@ -340,6 +340,14 @@ export function restore_with(
 		for (let n = walk.nextNode(); n; n = walk.nextNode())
 			if ((n as Comment).data.startsWith(prefix)) out.push(n as Comment);
 		return out;
+	};
+
+	const unescape = (read: readonly [Node, string][]) => {
+		const found = new Map<Comment, number>();
+		for (const [under, k] of read)
+			for (const c of comments(under, `og-e ${k} `))
+				if (!found.has(c)) found.set(c, `og-e ${k} `.length);
+		for (const [c, n] of found) c.data = c.data.slice(n);
 	};
 
 	const drop_marks = (host: Element) => {
@@ -535,6 +543,8 @@ export function restore_with(
 	const hosts: Element[] = [];
 	for (const scope of scopes) hosts.push(...find(scope, '[og-h]'));
 	const waits: RootWait[] = [];
+	const read: [Node, string][] = [];
+	const checked: [Element, string][] = [];
 	for (let x = hosts.length - 1; x >= 0; x--) {
 		const served = hosts[x] as HTMLElement;
 		// Upgraded before the restore reached it (a component runtime ran first): the root its
@@ -544,11 +554,13 @@ export function restore_with(
 		const late = served.shadowRoot !== null;
 		const host = late ? served : (roots.declarative(served) ?? served);
 		const k = host.getAttribute('og-h')!;
+		read.push([host, k]);
 		const keys = words(host.getAttribute('og-shadow'));
 		let shadow: ShadowRoot | null = null;
 		if (!late)
 			try {
 				shadow = host.shadowRoot ?? host.attachShadow({ mode: 'open' });
+				read.push([shadow, k]);
 			} catch {
 				unmark(host, k);
 				log('invalid', host);
@@ -641,9 +653,11 @@ export function restore_with(
 		for (const mark of comments(host, `og-t ${tag}`)) fix_text(mark);
 		reset(host);
 		drop_marks(host);
-		verify(host, k);
+		checked.push([host, k]);
 		if (!late) restored++;
 	}
+	unescape(read);
+	for (const [host, k] of checked) verify(host, k);
 	if (root === page) marks[0] = page.currentScript;
 	if (live) roots.adopt(waits);
 	else roots.data('__og_waiting', Array.isArray, () => []).push(...waits);

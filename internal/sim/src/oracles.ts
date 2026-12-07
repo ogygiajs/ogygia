@@ -824,6 +824,7 @@ export function fallback_stands(tab: Tab, world: World): Broken | null {
 export function islands_wake(tab: Tab, world: World): Broken | null {
 	const url = tab.page.mainFrame.url;
 	if (!url.startsWith('http') || world.skewed_for(tab.realm)) return null;
+	if (island_throws_by_design(url)) return null;
 	if (tab.platform?.waits_frame() === true && owes_look(tab)) return null;
 	if (faulted(world, tab) && !outage_only(world, tab)) return null;
 	if (!world.network.online(tab.name)) return null;
@@ -1353,8 +1354,10 @@ function said_by(tab: Tab, line: string): Tab {
  *  fault on this document explains, or a deploy, when `world` is given). */
 export function page_errors(tab: Tab, world?: World, since?: number): Broken | null {
 	const said_in = (l: string): Tab => said_by(tab, l);
+	const by_design = island_throws_by_design(tab.page.mainFrame.url);
 	const errors = [...tab.errors, ...tab.console.filter((l) => l.startsWith('error:'))].filter(
 		(l) => {
+			if (by_design?.said.test(l)) return false;
 			if (world === undefined) return true;
 			const by = said_in(l);
 			// (a document whose own HTML was changed or cut on the way is not the page the server
@@ -1552,10 +1555,31 @@ const UNHYDRATED_BY_DESIGN: ReadonlyArray<{ path: RegExp; why: string }> = [
 		why: 'a csr=true page whose few hundred web components render into their light DOM before Kit hydrates: the remount is the cost its bench studies'
 	},
 	{
+		path: /^\/slot-markup\/failed\/?$/,
+		why: 'its Breaks island throws as it hydrates, so the slot around it is rebuilt from the server markup (apps/palaestra/e2e/slot-markup.spec.ts)'
+	},
+	{
 		path: /^\/hole-kit-rebuild\/?$/,
 		why: 'a csr=true page that throws once while Kit hydrates it (Boom.svelte), so Kit mounts it anew and its holes must still fill (apps/palaestra/e2e/hole-kit-rebuild.spec.ts)'
 	}
 ];
+
+/** Pages of the test app with an island that throws as it hydrates, on purpose, each with what it
+ *  says and its reason: that island stays asleep and says its error, which is what the page tests.
+ *  Never add one for an island ogygia itself broke. */
+const ISLAND_THROWS_BY_DESIGN: ReadonlyArray<{ path: RegExp; said: RegExp; why: string }> = [
+	{
+		path: /^\/slot-markup\/failed\/?$/,
+		said: /this island never hydrates/,
+		why: 'its Breaks island throws as it hydrates, so the slot around it is rebuilt from the server markup (apps/palaestra/e2e/slot-markup.spec.ts)'
+	}
+];
+
+function island_throws_by_design(url: string) {
+	if (!URL.canParse(url)) return undefined;
+	const path = new URL(url).pathname;
+	return ISLAND_THROWS_BY_DESIGN.find((d) => d.path.test(path));
+}
 
 /** Whether `line`, said by the page at `url`, is a region not hydrating as sent on a page that
  *  serves such HTML on purpose (`UNHYDRATED_BY_DESIGN`). */
@@ -1590,7 +1614,7 @@ export const KNOWN_SAID: ReadonlyArray<{ issue: number; what: string; said: RegE
 	{
 		issue: 1046,
 		what: "Svelte's async mode sends a guarded query with the value its {#if} rules out",
-		said: /^unhandled: \{"message":"Bad Request"\}$/
+		said: /^(unhandled: |error: OgygiaError: \[ogygia\] https:\/\/ogygiajs\.dev\/e\/region_rerender_failed\?[\s\S]* )\{"message":"Bad Request"\}$/
 	},
 	{
 		issue: 1079,

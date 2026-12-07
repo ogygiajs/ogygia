@@ -52,6 +52,7 @@ renders its shell with its fallback.
 </script>
 
 {#if rp.plan.arm === 'hole-frozen'}{@render frozen()}{:else if rp.plan.arm === 'hole-adopt'}{@render adopt()}<!-- svelte-ignore hydration_html_changed -->{@html hole.props_script}{:else}<ogygia-region
+		style="display:contents"
 		entry={hole.entry_url}
 		render="defer"
 		stitch={s.stitch || undefined}

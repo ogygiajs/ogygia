@@ -1,10 +1,6 @@
 import { page } from '$app/state';
-import {
-	region_page_keys,
-	region_reads_env,
-	region_reads_page,
-	region_remotes
-} from '#region-server';
+import { region_reads_env, region_remotes } from '#region-server';
+import { module_seed_ask } from './module-seed-ask.ts';
 import { record_page } from '../page-seed-registry.ts';
 import type { SeedAsk } from '../server/seed-shape.ts';
 import type { DeferredRegion } from '../region.ts';
@@ -38,8 +34,7 @@ export class PageSeedAsk {
 	/** The page keys the module reads, `'all'` when they are unknown, `false` when it reads none. */
 	get seed(): SeedAsk {
 		const module = this.#module;
-		if (module === null) return 'all';
-		return module && region_reads_page(module) ? (region_page_keys(module) ?? 'all') : false;
+		return module === null ? 'all' : module_seed_ask(module);
 	}
 
 	/** The remote functions the module calls (`null`: any). */

@@ -135,7 +135,7 @@ test('a router page module added while dev runs makes its components router CSS 
 		`
 	);
 	const dev = compiler_on_disk();
-	expect(dev.router_css_roots()).toEqual([]);
+	expect(dev.router_css_roots().eager).toEqual([]);
 	await add(
 		dev,
 		`${ROOT}/src/lib/pages.ts`,
@@ -145,7 +145,7 @@ test('a router page module added while dev runs makes its components router CSS 
 			export const pages = [page('/about', About)];
 		`
 	);
-	expect(dev.router_css_roots()).toEqual([`${ROOT}/src/lib/About.svelte`]);
+	expect(dev.router_css_roots().eager).toEqual([`${ROOT}/src/lib/About.svelte`]);
 	expect(dev.router_css_roots()).toEqual(compiler_on_disk().router_css_roots());
 });
 

@@ -25,7 +25,7 @@ csr=* env=* wake=none margin=* thenable=* module=* component=wrap children=text 
 csr=* env=* wake=none margin=* thenable=* module=* component=wrap children=island placeholder=*
 
 ════ body 5 · 64 cases ════
-<!----><!----><!----><section data-wrap=""><!----><!----><!----><!----><!----><ogygia-region entry="" render="defer" when="load" endpoint="" data-og-hole="<fp1>"></ogygia-region><!----><!----><!----></section>
+<!----><!----><!----><section data-wrap=""><!----><!----><!----><!----><!----><ogygia-region style="display:contents" entry="" render="defer" when="load" endpoint="" data-og-hole="<fp1>"></ogygia-region><!----><!----><!----></section>
 ──── with <fp1>=3b84af65b32bfb2e · 64:
 csr=* env=* wake=none margin=* thenable=* module=* component=wrap children=hole placeholder=*
 
@@ -50,7 +50,7 @@ csr=* env=* wake=load|idle|visible|interaction|media margin=* thenable=* module=
 csr=* env=* wake=load|idle|visible|interaction|media margin=* thenable=* module=* component=wrap children=island placeholder=*
 
 ════ body 10 · 320 cases ════
-<!----><!----><!----><!----><!----><section data-wrap=""><!----><!----><!----><ogygia-region entry="hole-in" wake="none" remount="cache" data-og-lake="<fp1>"></ogygia-region><!----></section>
+<!----><!----><!----><!----><!----><section data-wrap=""><!----><!----><!----><ogygia-region style="display:contents" entry="hole-in" wake="none" remount="cache" data-og-lake="<fp1>"></ogygia-region><!----></section>
 ──── with <fp1>=3b84af65b32bfb2e · 320:
 csr=* env=* wake=load|idle|visible|interaction|media margin=* thenable=* module=* component=wrap children=hole placeholder=*
 
