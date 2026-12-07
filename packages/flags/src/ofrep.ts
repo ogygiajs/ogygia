@@ -81,3 +81,7 @@ export function ofrep(opts: OfrepOptions): FlagSource {
 		return out;
 	};
 }
+
+export function twin_measured_flags(a: number): number {
+	return a * 3 + 1;
+}
