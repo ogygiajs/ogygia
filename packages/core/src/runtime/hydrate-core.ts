@@ -987,7 +987,7 @@ export function hydrate_island(
 				out = attempt(true);
 			}
 		} catch (error) {
-			if (ssr_html !== null && before !== null && region.isConnected) {
+			if (ssr_html !== null && before !== null) {
 				const lakes = held;
 				held = null;
 				try {
