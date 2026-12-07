@@ -360,3 +360,23 @@ test("a new function's file pulls in every package whose tests run it, another p
 	});
 	assert.deepEqual(p.packages, ['compiler']);
 });
+
+test('a deleted native twin stays an edge, so a bench that loaded it is picked when it goes', () => {
+	const g = graph_of({
+		'packages/core/bench/server.bench.ts': `import 'ogygia:server/region-endpoint';`,
+		'packages/core/test/_stubs/server.region-endpoint.ts': ``
+	});
+	const p = plan({
+		changed: new Set(['packages/core/test/_stubs/server.region-endpoint.native.ts']),
+		benches: [
+			{
+				file: 'packages/core/bench/server.bench.ts',
+				reached: reach(['packages/core/bench/server.bench.ts'], g)
+			}
+		],
+		tests: [],
+		fresh: [],
+		contracts: []
+	});
+	assert.deepEqual(p.benches, ['packages/core/bench/server.bench.ts']);
+});
