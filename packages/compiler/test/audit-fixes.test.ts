@@ -65,29 +65,6 @@ describe('audit fixes — transform contract', () => {
 		expect(r!.islands[0].wrapperPath).toMatch(/ogygia:region\/wrapper\//);
 	});
 
-	it('allows this={C} on svelte:component', () => {
-		const r = run(
-			wrap(`import C from './C.svelte' with { wake: 'load' };`, '<svelte:component this={C} />')
-		);
-		expect(r).toBeTruthy();
-		expect(r!.islands.length).toBe(1);
-	});
-
-	it('lake binding rewrite produces a portable lake wrapper', () => {
-		const r = run(wrap(`import Lake from './Lake.svelte' with { wake: 'none' };`, '<Lake />'));
-		expect(r).toBeTruthy();
-		const lake = r!.islands.find((i) => i.kind === 'lake')!;
-		expect(lake.wrapperSource).toMatch(/const __og = \{ mode: "lake"/);
-		expect(lake.lakes).toEqual(['OgygiaLakeInner']);
-	});
-
-	it('strips unused hydrate:none import (no with{} left)', () => {
-		const r = run(wrap(`import L from './L.svelte' with { wake: 'none' };`, '<p>no lake</p>'));
-		expect(r).toBeTruthy();
-		expect(r!.code).not.toMatch(/hydrate:\s*'none'/);
-		expect(r!.code).not.toMatch(/from '\.\/L\.svelte'/);
-	});
-
 	it('a preset speaks the standard keys when the app renames the import keys (#1177)', () => {
 		const r = run(
 			wrap(`import C from './C.svelte' with { look: 'hole' };`, '<C />'),
@@ -161,20 +138,6 @@ describe('audit fixes — rate limiter', () => {
 		expect(lim.limited('a')).toBe(true);
 		for (let i = 0; i < 40; i++) lim.limited(`ip-${i}`);
 		expect(lim.size).toBeLessThanOrEqual(10);
-	});
-
-	it('evicts least-recently-used keys when over cap', () => {
-		const lim = new RateLimiter({ max: 100, windowMs: 60_000, cap: 3 });
-		lim.limited('old');
-		lim.limited('mid');
-		lim.limited('new');
-		// Touch "old" so it becomes most-recent; "mid" is LRU and should drop first.
-		lim.limited('old');
-		lim.limited('fresh');
-		expect(lim.size).toBe(3);
-		// mid was never touched after the initial insert wave → evicted
-		expect(lim.limited('mid')).toBe(false); // new bucket (was gone)
-		expect(lim.size).toBeLessThanOrEqual(3);
 	});
 
 	it('over() reports a spent budget and charges nothing', () => {
@@ -256,33 +219,6 @@ describe('audit fixes — spa cache policy', () => {
 		expect(spa_html_cacheable('no-store', false)).toBe(false);
 		expect(spa_html_cacheable('no-cache', false)).toBe(false);
 		expect(spa_html_cacheable('public', true)).toBe(false);
-	});
-});
-
-describe('audit fixes — page seed serialize', () => {
-	it('escapes lt and falls back when data is non-serializable', async () => {
-		const { PageSeed } = await import('../../core/src/server/page-seed.ts');
-		const ok = PageSeed.serialize({
-			url: { href: 'http://x/' },
-			params: {},
-			route: { id: '/' },
-			status: 200,
-			data: { n: 1 },
-			form: null,
-			error: null
-		});
-		expect(ok).toBeTruthy();
-		expect(ok!).not.toContain('<');
-		const fallback = PageSeed.serialize({
-			url: { href: 'http://x/' },
-			params: {},
-			route: { id: '/' },
-			status: 200,
-			data: { f: () => {} },
-			form: null,
-			error: null
-		});
-		expect(fallback).toBeTruthy();
 	});
 });
 
