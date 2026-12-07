@@ -402,20 +402,27 @@ type Before = {
 
 type Field = readonly [value: string, on: boolean, half: boolean];
 
-const FIELDS = 'input, textarea, option, details, dialog';
-
 function field_of(el: Element): Field | null {
-	if (el instanceof HTMLInputElement) return [el.value, el.checked, el.indeterminate];
-	if (el instanceof HTMLTextAreaElement) return [el.value, false, false];
-	if (el.localName === 'option') return ['', (el as HTMLOptionElement).selected, false];
-	if (el instanceof HTMLDetailsElement || el instanceof HTMLDialogElement)
-		return ['', el.open, false];
+	const tag = el.localName;
+	if (tag === 'input') {
+		const input = el as HTMLInputElement;
+		return [input.value, input.checked, input.indeterminate];
+	}
+	if (tag === 'textarea') return [(el as HTMLTextAreaElement).value, false, false];
+	if (tag === 'option') return ['', (el as HTMLOptionElement).selected, false];
+	if (tag === 'details' || tag === 'dialog') return ['', (el as HTMLDetailsElement).open, false];
 	return null;
 }
 
 function before_of(region: HTMLElement): Before {
 	const els = region.querySelectorAll('*');
-	const saved = Array.from(els, (el) => base_key(el));
+	const saved: string[] = [];
+	const fields = new Map<Element, Field>();
+	for (const el of els) {
+		saved.push(base_key(el));
+		const field = field_of(el);
+		if (field) fields.set(el, field);
+	}
 	const modal = MODAL_KNOWN ? Array.from(region.querySelectorAll('dialog:modal')) : [];
 	const moved: [Element, number, number][] = [];
 	for (const el of boot_link()[L_SCROLLED].list)
@@ -423,8 +430,6 @@ function before_of(region: HTMLElement): Before {
 	const ranged = new Set<Element>();
 	for (const host of region.querySelectorAll(`[${OG_HTML}]`))
 		for (const el of host.children) if (!walk_enters(el)) ranged.add(el);
-	const fields = new Map<Element, Field>();
-	for (const el of region.querySelectorAll(FIELDS)) fields.set(el, field_of(el)!);
 	return {
 		els,
 		focus: focus_in(region),
