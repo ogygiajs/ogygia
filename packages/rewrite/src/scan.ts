@@ -355,7 +355,7 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 		const templates = state.templates;
 		keep(state, elements.cut);
 		if (templates > 0 && state.templates === 0) frees.push(at.end - offset);
-		if (at.kind === 2 && elements.taken_out !== -1 && state.linked > elements.taken_out)
+		if (elements.taken_out !== -1 && state.linked > elements.taken_out)
 			state.linked = elements.taken_out;
 		if (open !== null && elements.cut < open.height) {
 			const own = at.kind === 2 && at.name === open.name && elements.cut === open.height - 1;

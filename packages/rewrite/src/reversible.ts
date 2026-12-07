@@ -595,6 +595,7 @@ function plan_hosts(html: string, o: MarkOptions): Plans {
 			if (name === 'body') in_body = true;
 			lose(stack, open.cut, false, false);
 			drop_to(stack, open.cut);
+			if (open.taken_out !== -1 && open.taken_out < stack.length) stack[open.taken_out].done = true;
 			if (open.ignored) continue;
 			const parent = stack[stack.length - 1];
 			const foreign = tok.space;
@@ -919,32 +920,81 @@ export function near(html: string, end: number): string {
 const NEAR = 40;
 
 /** Why `html` does not close what it opens (see {@link closes_all}), or why the browser may read it
- *  differently from ogygia (`contested`); `null` when it closes all and reads alike. */
+ *  differently from ogygia (`contested`); `null` when it closes all and reads alike. A start tag
+ *  settle stands in ({@link stands_in}) is read as the `<og-as>` it goes out as. */
 export function close_failure(
 	html: string,
 	form = false
 ): { why: string; contested: boolean } | null {
 	let height = 0;
-	const at = new MarkupCursor(html, new OpenElements([], form));
-	while (at.next()) {
-		if (at.contested)
-			return { why: `at ${near(html, at.end)}: ${at.open.contested}`, contested: true };
-		if (at.kind === 2 && at.open.cut === height && at.open.taken_out === -1)
-			return { why: blocked(at), contested: false };
-		if (at.unclosed) return { why: 'it ends inside a tag or comment', contested: false };
-		if (at.kind === 1 || at.kind === 2) height = at.open.height;
-		else if (at.kind === 0 && !at.raw && at.end === html.length && opens_at_end(html, at.start))
+	let nested = '';
+	const open = new OpenElements([], form);
+	const stack: Introduced[] = [];
+	const og_in = og_within(html);
+	for (const tok = new Lexer(html); tok.next();) {
+		if (tok.t === 'start') {
+			const name = tok.name;
+			const implied = tok.space === false && !open.cdata ? open.would_close(name) : -1;
+			const marks = og_in(tok.start, tok.end) ? og_marks(parse_attrs(html, tok.name_end)) : 0;
+			const introduced = introduced_in(stack[stack.length - 1], (marks & MARKED) !== 0);
+			const stand_in = stands_in(implied, introduced, stack);
+			if (implied >= 0 && !stand_in && (name === 'a' || name === 'nobr'))
+				nested = `an <${name}> inside an <${name}>, which the browser closes there, so `;
+			if (stand_in) open.start('og-as', tok.self, false, 0, name);
+			else open.start(name, tok.self, false, html_attrs(html, name, tok.name_end));
+			if (!open.ignored) {
+				drop_to(stack, open.cut);
+				if (open.pushed) stack.push({ host: (marks & HOST) !== 0 ? 0 : -1, introduced });
+			}
+		} else if (tok.t === 'end') open.end(tok.name);
+		if (open.contested !== '')
+			return { why: `at ${near(html, tok.end)}: ${open.contested}`, contested: true };
+		if (tok.t === 'end') {
+			if (open.cut === height && open.taken_out === -1)
+				return { why: `${nested}${blocked(open, tok.name)}`, contested: false };
+			drop_to(stack, open.cut);
+		}
+		if (tok.unclosed) return { why: 'it ends inside a tag or comment', contested: false };
+		if (tok.t === 'start' || tok.t === 'end') height = open.height;
+		else if (tok.t === 'text' && tok.end === html.length && opens_at_end(html, tok.start))
 			return { why: 'it ends inside a tag or comment', contested: false };
 	}
 	if (height === 0) return null;
-	return { why: `it leaves <${at.open.name_at(height - 1)}> open`, contested: false };
+	return { why: `it leaves <${open.name_at(height - 1)}> open`, contested: false };
 }
 
-function blocked(at: MarkupCursor): string {
-	const open = at.open;
-	const end = `</${at.name}>`;
+type Introduced = { host: number; introduced: boolean };
+
+/** Did the render introduce an element: inside a host or an element it introduced, and neither a
+ *  tagged child (`og-c`) nor set apart (`og-s`)? */
+function introduced_in(parent: Introduced | undefined, marked: boolean): boolean {
+	return parent !== undefined && !marked && (parent.host !== -1 || parent.introduced);
+}
+
+/** Settle's stand-in rule, which the render-result check reads by too: a start tag the parser would
+ *  restructure (`implied`, from `would_close`: an element it closes or adopts away, or -2 when it is
+ *  dropped) goes out as `<og-as>` where the render made either side of it. */
+function stands_in(implied: number, introduced: boolean, stack: readonly Introduced[]): boolean {
+	if (implied === -1) return false;
+	return introduced || (implied !== DROP && stack[implied]?.introduced === true);
+}
+
+const HOST = 1;
+const MARKED = 2;
+
+function og_marks(attrs: readonly Attr[]): number {
+	let marks = 0;
+	for (const a of attrs) {
+		if (a.name === 'og-h' || a.name === 'og-u') marks |= HOST;
+		else if (a.name === 'og-c' || a.name === 'og-s') marks |= MARKED;
+	}
+	return marks;
+}
+
+function blocked(open: OpenElements, name: string): string {
+	const end = `</${name}>`;
 	for (let i = open.height - 1; i >= 0; i--)
-		if (open.name_at(i) === at.name)
+		if (open.name_at(i) === name)
 			return `an open <${open.innermost_special}> keeps ${end} from closing it`;
 	return `${end} closes an element around it`;
 }
@@ -1275,15 +1325,8 @@ export function settle(
 					continue;
 				}
 			}
-			// the render introduced this element: inside a host, not a tagged child, or inherited
-			let introduced = false;
-			if (parent && !og_c && !og_s) introduced = parent.host !== -1 || parent.introduced;
-			// a start tag the parser would restructure, where the render made either side of it
-			let stand_in = false;
-			if (close !== -1 || drop) {
-				const trigger = close !== -1 ? stack[close] : undefined;
-				if (introduced || trigger?.introduced) stand_in = true;
-			}
+			const introduced = introduced_in(parent, og_c !== undefined || og_s);
+			const stand_in = stands_in(implied, introduced, stack);
 			const self = tok.self;
 			const space = stand_in
 				? elements.start('og-as', self, false, 0, name)

@@ -32,6 +32,7 @@ const E_MARKED = 32768;
 const IGNORED = -2;
 const THEN_IGNORE = 1;
 const THEN_FORM = 2;
+const THEN_TAKE_OUT = 3;
 
 const MARKERS: ReadonlySet<string> = new Set([
 	'applet',
@@ -616,7 +617,8 @@ export const ATTRS_HIDDEN = 4;
  * many elements stayed open before the tag's own) and `pushed` (the tag opened an element, now the
  * innermost); a reader that keeps something per element keeps it in step: drop what is above `cut`,
  * then add one when `pushed`. A `</form>` with elements open inside the form takes the form out
- * (`taken_out`): it keeps its place in the count, with no name.
+ * (`taken_out`), as an `<a>` start tag does the outer `<a>` it adopts away past a block: it keeps
+ * its place in the count, with no name.
  *
  * Where the browser opens again a formatting element a closing tag cut (the `<b>` of `<p><b>x</p>y`),
  * the model keeps it out of the count but knows it is there: it is the innermost element until a
@@ -632,8 +634,9 @@ export class OpenElements {
 	pushed = false;
 	/** The parser ignored the last start tag (a `<form>` inside a form). */
 	ignored = false;
-	/** The last end tag took this element out from under elements it left open (a `</form>`
-	 *  with a `<span>` open inside the form): it stays in the count, with no name (-1: none). */
+	/** The last tag took this element out from under elements it left open (a `</form>` with a
+	 *  `<span>` open inside the form, or an `<a>` start tag that adopts the outer `<a>` away past a
+	 *  `<div>`): it stays in the count, with no name (-1: none). */
 	taken_out = -1;
 	/** Why the model may no longer hold the browser's elements (`''`: it does). */
 	unsure = '';
@@ -832,6 +835,7 @@ export class OpenElements {
 		this.#after_body = false;
 		this.pushed = false;
 		this.ignored = false;
+		this.taken_out = -1;
 		this.#tag = name;
 		this.#end_tag = false;
 		if ((name === 'a' || name === 'nobr') && this.#phantom_names.has(name)) this.#reopen();
@@ -901,7 +905,8 @@ export class OpenElements {
 				const own = this.#own;
 				const then = this.#then;
 				this.#take_plan();
-				if (k >= 0) this.#cut(k, own);
+				if (then === THEN_TAKE_OUT) this.#take_out(k);
+				else if (k >= 0) this.#cut(k, own);
 				if (k === IGNORED || then === THEN_IGNORE) {
 					this.cut = flags.length;
 					this.ignored = true;
@@ -1006,8 +1011,8 @@ export class OpenElements {
 	}
 
 	/** What an HTML start tag `name` would close before it opens, read where HTML rules hold: the
-	 *  index of the outermost element it closes (with all above it), -1 for none, or -2 when the
-	 *  parser would ignore the tag. Nothing changes. */
+	 *  index of the outermost element it closes (with all above it, or alone when it takes that one
+	 *  out past a block), -1 for none, or -2 when the parser would ignore the tag. Nothing changes. */
 	would_close(name: string): number {
 		if (!IMPLIED_CLOSERS.has(name)) return -1;
 		const k = this.#plan(name, NAMES.get(name) ?? 0);
@@ -1395,7 +1400,9 @@ export class OpenElements {
 		const block = last(this.#special);
 		if (block > k) {
 			this.#why = `<${end ? '/' : ''}${name}> closing <${name}> past <${this.#names[block]}>`;
-			return -1;
+			if (end) return -1;
+			this.#then = THEN_TAKE_OUT;
+			return k;
 		}
 		this.#own = k;
 		return k;
