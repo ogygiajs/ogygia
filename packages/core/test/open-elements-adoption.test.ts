@@ -127,6 +127,7 @@ const ADOPTION_TAGS = [
 	'nobr',
 	'b',
 	'em',
+	'i',
 	'div',
 	'p',
 	'section',
@@ -137,67 +138,94 @@ const ADOPTION_TAGS = [
 	'span',
 	'x-y',
 	'object',
-	'marquee'
+	'marquee',
+	'table',
+	'tbody',
+	'tr',
+	'td',
+	'template',
+	'caption',
+	'form'
 ];
 
-const ADOPTION_PAGE = fc
-	.array(
-		fc.oneof(
-			fc.constantFrom(...ADOPTION_TAGS).map((t) => `<${t}>`),
-			fc.constantFrom(...ADOPTION_TAGS).map((t) => `</${t}>`),
-			fc.constant('x')
-		),
-		{ maxLength: 14 }
-	)
-	.map((pieces) => `${pieces.join('')}<x-z>`);
+const ADOPTION_PIECES = fc.array(
+	fc.oneof(
+		{ weight: 4, arbitrary: fc.constantFrom(...ADOPTION_TAGS).map((t) => `<${t}>`) },
+		{ weight: 3, arbitrary: fc.constantFrom(...ADOPTION_TAGS).map((t) => `</${t}>`) },
+		{ weight: 2, arbitrary: fc.constantFrom('<a>', '</a>', '<nobr>', '</nobr>', '<b>', '</b>') },
+		{ weight: 1, arbitrary: fc.integer({ min: 6, max: 12 }).map((n) => '<div>'.repeat(n)) },
+		{ weight: 2, arbitrary: fc.constant('x') }
+	),
+	{ minLength: 1, maxLength: 48 }
+);
 
-function with_reopened(open: OpenElements): string[] {
+function with_reopened(open: OpenElements, taken = false): string[] {
 	const out: string[] = [];
 	for (let i = 0; i <= open.height; i++) {
 		out.push(...open.reopened(i));
-		if (i < open.height && open.name_at(i) !== '') out.push(open.name_at(i));
+		if (i < open.height && (taken || open.name_at(i) !== '')) out.push(open.name_at(i));
 	}
 	return out;
 }
 
-function browser_stack(html: string): string[] {
-	const probe = parse_document(
-		`<!doctype html><html><head></head><body>${html}<template id="probe"></template></body></html>`
-	);
-	type Node = {
-		nodeName: string;
-		parentNode?: Node | null;
-		childNodes?: Node[];
-		attrs?: { name: string; value: string }[];
+/** Does the model's stack name the browser's path, where an element the model took out (`''`)
+ *  may stand for one the browser keeps as an ancestor (a `</form>` leaves its form around what
+ *  follows) or for none (an adopted `<a>` moves the block out of it)? */
+function matches(model: readonly string[], browser: readonly string[]): boolean {
+	const at = (i: number, j: number): boolean => {
+		if (i === model.length) return j === browser.length;
+		if (model[i] === '') return at(i + 1, j) || (j < browser.length && at(i + 1, j + 1));
+		return j < browser.length && model[i] === browser[j] && at(i + 1, j + 1);
 	};
-	const find = (n: Node): Node | null => {
-		if (n.nodeName === 'template' && n.attrs?.some((a) => a.name === 'id' && a.value === 'probe'))
-			return n;
-		for (const c of n.childNodes ?? []) {
-			const f = find(c);
-			if (f !== null) return f;
-		}
-		return null;
-	};
-	const out: string[] = [];
-	for (
-		let p = find(probe as unknown as Node)?.parentNode;
-		p && p.nodeName !== '#document';
-		p = p.parentNode
-	)
-		out.unshift(p.nodeName);
-	return out;
+	return at(0, 0);
 }
 
-test('the model holds the browser’s open elements after links, blocks and formatting elements, or says it is unsure', () => {
+const IMPLIED: ReadonlySet<string> = new Set(['tbody', 'tr', '#text', '#comment']);
+
+type Parsed = {
+	nodeName: string;
+	childNodes?: Parsed[];
+	content?: Parsed;
+	attrs?: { name: string; value: string }[];
+};
+
+/** The elements open around a probe at the end of `html`, as parse5 builds them, leaving out the
+ *  ones the parser makes up (a table's `tbody` and `tr`), which the model never counts. */
+function browser_stack(html: string): string[] {
+	const doc = parse_document(
+		`<!doctype html><html><head></head><body>${html}<template id="probe"></template></body></html>`
+	) as unknown as Parsed;
+	const path: string[] = [];
+	const walk = (n: Parsed): boolean => {
+		if (n.nodeName === 'template' && n.attrs?.some((a) => a.name === 'id' && a.value === 'probe'))
+			return true;
+		for (const c of [...(n.childNodes ?? []), ...(n.content?.childNodes ?? [])]) {
+			path.push(c.nodeName);
+			if (walk(c)) return true;
+			path.pop();
+		}
+		return false;
+	};
+	walk(doc);
+	return path.slice(0, -1).filter((n) => !IMPLIED.has(n));
+}
+
+test('the model holds the browser’s open elements after every tag of pages of links, blocks, tables, templates and formatting elements, or says it is unsure', () => {
 	fuzz(
-		ADOPTION_PAGE,
-		(html) => {
-			const open = new OpenElements(['html', 'body']);
-			for (const at = new MarkupCursor(html, open); at.next(););
-			if (open.unsure !== '' || open.contested !== '') return;
-			expect(with_reopened(open), html).toEqual(browser_stack(html));
+		ADOPTION_PIECES,
+		(pieces) => {
+			for (let n = 1; n <= pieces.length; n++) {
+				const html = `${pieces.slice(0, n).join('')}<x-z>`;
+				const open = new OpenElements(['html', 'body']);
+				for (const at = new MarkupCursor(html, open); at.next(););
+				if (open.unsure !== '' || open.contested !== '') return;
+				const model = with_reopened(open, true).filter((n) => !IMPLIED.has(n));
+				const browser = browser_stack(html);
+				expect(matches(model, browser), `${html}\n${model.join(' ')}\n${browser.join(' ')}`).toBe(
+					true
+				);
+			}
 		},
-		{ runs: 3000 }
+		{ runs: 2000 }
 	);
 });
