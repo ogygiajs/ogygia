@@ -27,6 +27,9 @@
  * the workflow's manual run). Bench files and packages run side by side, as many as the machine has
  * cores (`--jobs` to say otherwise).
  *
+ * `--plan-only` (with `--base`, seconds): writes the scoped run's pick, plan.json (the functions it
+ * checks, the bench files and the packages it runs), and stops: nothing runs.
+ *
  * `--ids-only` (seconds, run it before sending a PR): steps 2 and 5's inventories only, no bench, test
  * or replay. Fails on stale exemptions; with `--base`, lists the new functions no exemption names
  * (each needs a bench, a replayable unit test or an exemption, or the full gate fails on it).
@@ -81,6 +84,7 @@ const { values } = parseArgs({
 		'no-record': { type: 'boolean' },
 		'ids-only': { type: 'boolean' },
 		full: { type: 'boolean' },
+		'plan-only': { type: 'boolean' },
 		jobs: { type: 'string' }
 	}
 });
@@ -415,6 +419,13 @@ function scope_of(base: string):
 const scope = values.base && values.full !== true ? scope_of(values.base) : null;
 if (scope && 'everything' in scope)
 	log(`full run: ${scope.everything} changed, which the scope cannot place`);
+if (values['plan-only']) {
+	if (!scope) throw new Error('--plan-only needs --base (and no --full)');
+	if ('everything' in scope) {
+		writeFileSync(join(out, 'plan.json'), `${JSON.stringify({ everything: scope.everything })}\n`);
+		process.exit(0);
+	}
+}
 
 if (scope && 'benches' in scope) {
 	const t0 = Date.now();
@@ -437,6 +448,11 @@ if (scope && 'benches' in scope) {
 	log(
 		`scoped: ${picked.benches.length} bench file(s); ${fresh.length} new function(s) no exemption names; ${contracts.length} contracted function(s)`
 	);
+	if (values['plan-only']) {
+		const shown_plan = { ...picked, checked: [...picked.checked].sort() };
+		writeFileSync(join(out, 'plan.json'), `${JSON.stringify(shown_plan, null, '\t')}\n`);
+		process.exit(0);
+	}
 	const reports = await run_benches(picked.benches);
 	const threw = threw_of(reports);
 	inventory_now(reports);

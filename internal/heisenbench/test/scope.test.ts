@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { stub_of } from '../src/stubs.ts';
 import {
 	changes_of,
 	file_of_function,
@@ -284,18 +285,26 @@ test('the specifiers the bench preload stubs are edges to their stubs, the nativ
 		'packages/core/test/_stubs/island-module.ts': ``
 	});
 	assert.deepEqual([...g.get('packages/core/src/server/x.ts')!].sort(), [
+		'packages/core/test/_stubs/app-env.native.ts',
 		'packages/core/test/_stubs/app-env.ts',
 		'packages/core/test/_stubs/server.region-endpoint.native.ts',
 		'packages/core/test/_stubs/server.region-endpoint.ts',
+		'packages/core/test/_stubs/server.sign.native.ts',
 		'packages/core/test/_stubs/server.sign.ts'
 	]);
 	assert.deepEqual(
 		[...g.get('packages/core/src/runtime/hydrate-core.ts')!],
-		['packages/core/test/_stubs/svelte-hydrate.ts']
+		[
+			'packages/core/test/_stubs/svelte-hydrate.native.ts',
+			'packages/core/test/_stubs/svelte-hydrate.ts'
+		]
 	);
 	assert.deepEqual(
 		[...g.get('packages/core/bench/page.ts')!],
-		['packages/core/test/_stubs/island-module.ts']
+		[
+			'packages/core/test/_stubs/island-module.native.ts',
+			'packages/core/test/_stubs/island-module.ts'
+		]
 	);
 });
 
@@ -379,4 +388,12 @@ test('a deleted native twin stays an edge, so a bench that loaded it is picked w
 		contracts: []
 	});
 	assert.deepEqual(p.benches, ['packages/core/bench/server.bench.ts']);
+});
+
+test("the hydrate core's svelte loads its stand-in whatever query its URL carries", () => {
+	assert.equal(
+		stub_of('svelte', 'file:///r/packages/core/src/runtime/hydrate-core.ts?heisenbench_gen=3'),
+		'svelte-hydrate'
+	);
+	assert.equal(stub_of('svelte', 'file:///r/packages/core/src/runtime/other.ts?x=1'), null);
 });

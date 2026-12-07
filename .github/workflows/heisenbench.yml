@@ -24,29 +24,25 @@ on:
   pull_request:
     # ready_for_review: a draft gets no run, so one starts when it leaves draft
     types: [opened, synchronize, reopened, ready_for_review, labeled]
-    # only when runtime or bench code changed: what Heisenbench counts and the gate reads
+    # only when runtime or bench code changed, or a file the gate's own run loads (gate_closure in
+    # internal/heisenbench/src/scope.ts; test/workflow-paths.test.ts fails on one these miss)
     paths:
       - 'packages/*/src/**'
       - 'packages/*/bench/**'
       - 'packages/*/test/**'
       - 'packages/*/package.json'
       - 'packages/*/tsdown.config.ts'
+      - 'packages/core/macros.config.ts'
+      - 'packages/core/tsconfig.json'
       - 'internal/heisenbench/**'
       - 'internal/macros/**'
+      - 'internal/compilerkit/**'
+      - 'internal/sim/src/**'
       - 'pnpm-lock.yaml'
       - '.github/workflows/heisenbench.yml'
+  # every push to main, whatever it changes: a scoped PR run is exact only while main passes
   push:
     branches: [main]
-    paths:
-      - 'packages/*/src/**'
-      - 'packages/*/bench/**'
-      - 'packages/*/test/**'
-      - 'packages/*/package.json'
-      - 'packages/*/tsdown.config.ts'
-      - 'internal/heisenbench/**'
-      - 'internal/macros/**'
-      - 'pnpm-lock.yaml'
-      - '.github/workflows/heisenbench.yml'
   workflow_dispatch:
   schedule:
     - cron: '23 5 * * 1'
