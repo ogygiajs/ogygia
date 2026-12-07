@@ -336,3 +336,137 @@ test('a region whose hydrate changed a text and an attribute of its server nodes
 	expect([changed.getAttribute('data-side'), changed.textContent]).toEqual(['server', 'server']);
 	expect(el.innerHTML, 'the server markup stays as it is').toBe(server);
 });
+
+test('a region whose hydrate failed keeps its lake’s own nodes once, the content of a shadow root in its markup, and leaves a custom element’s own shadow root to it', async () => {
+	document.body.innerHTML = from_b64(inject('lake_throws_page_ssr_b64'));
+	const el = document.querySelector<HTMLElement>('ogygia-region[wake="interaction"]')!;
+	const lake = el.querySelector('ogygia-region[wake="none"]')!;
+	const frozen = lake.querySelector('[data-frozen]')!;
+	const shadow = el.querySelector('x-shadow-host')!.attachShadow({ mode: 'open' });
+	shadow.innerHTML = '<b>in the shadow</b>';
+	const sheet = new CSSStyleSheet();
+	shadow.adoptedStyleSheets = [sheet];
+	el.querySelector('x-own-shadow')!.attachShadow({ mode: 'open' }).innerHTML = '<b>open</b>';
+	const made: Element[] = [];
+	if (!customElements.get('x-own-shadow'))
+		customElements.define(
+			'x-own-shadow',
+			class extends HTMLElement {
+				constructor() {
+					super();
+					if (this.shadowRoot) return;
+					this.attachShadow({ mode: 'closed' });
+					made.push(this);
+				}
+			}
+		);
+	const server = el.innerHTML;
+	bootDev(realms);
+	const wake: string[] = [];
+	const stop = observe((_name, _from, to, machine) => {
+		if (machine === region_now(el)?.runs[1] && to) wake.push(to.kind);
+	});
+	try {
+		el.querySelector('[data-host]')!.dispatchEvent(
+			new PointerEvent('pointerdown', { bubbles: true })
+		);
+		await expect.poll(() => wake.at(-1), { timeout: 5_000 }).toBe('failed');
+		await settled();
+	} finally {
+		stop();
+	}
+	expect(el.innerHTML, 'the server markup stays as it is').toBe(server);
+	expect(el.querySelector('ogygia-region[wake="none"]'), 'the lake itself').toBe(lake);
+	expect([...el.querySelectorAll('[data-frozen]')], 'its content, once').toEqual([frozen]);
+	expect(el.querySelector('x-shadow-host')!.shadowRoot?.innerHTML).toBe('<b>in the shadow</b>');
+	expect(el.querySelector('x-shadow-host')!.shadowRoot?.adoptedStyleSheets[0]).toBe(sheet);
+	expect(made, 'the copy made its own closed shadow root').toContain(
+		el.querySelector('x-own-shadow')
+	);
+	expect(el.querySelector('x-own-shadow')!.shadowRoot, 'and keeps it').toBeNull();
+});
+
+test('a region whose hydrate failed keeps the focus in a field of an open shadow root in its markup, and the root’s options', async () => {
+	document.body.innerHTML = from_b64(inject('lake_throws_page_ssr_b64'));
+	const el = document.querySelector<HTMLElement>('ogygia-region[wake="interaction"]')!;
+	const shadow = el
+		.querySelector('x-shadow-host')!
+		.attachShadow({ mode: 'open', serializable: true, delegatesFocus: true });
+	shadow.innerHTML = '<input id="in-shadow" />';
+	const field = shadow.querySelector<HTMLInputElement>('#in-shadow')!;
+	field.value = 'typed in the shadow';
+	field.focus();
+	field.setSelectionRange(1, 4);
+	bootDev(realms);
+	const wake: string[] = [];
+	const stop = observe((_name, _from, to, machine) => {
+		if (machine === region_now(el)?.runs[1] && to) wake.push(to.kind);
+	});
+	try {
+		el.querySelector('[data-host]')!.dispatchEvent(
+			new PointerEvent('pointerdown', { bubbles: true })
+		);
+		await expect.poll(() => wake.at(-1), { timeout: 5_000 }).toBe('failed');
+		await settled();
+	} finally {
+		stop();
+	}
+	const root = el.querySelector('x-shadow-host')!.shadowRoot!;
+	expect(root.serializable, 'still serializable').toBe(true);
+	expect(root.delegatesFocus).toBe(true);
+	expect(root.activeElement, 'the focus stays in the field').toBe(field);
+	expect([field.selectionStart, field.selectionEnd]).toEqual([1, 4]);
+});
+
+test('a region whose hydrate set a field’s value, tick and chosen option (in an option group too) as properties, then threw, puts back the server’s, and what the visitor typed', async () => {
+	const entry = '/test/browser/fixtures/fields-then-throws-entry.ts';
+	document.body.innerHTML = `<ogygia-region wake="interaction" entry="${entry}">${from_b64(inject('fields_then_throws_render_b64'))}</ogygia-region>`;
+	const el = document.querySelector<HTMLElement>('ogygia-region')!;
+	el.querySelector<HTMLInputElement>('#kept')!.value = 'typed while it slept';
+	bootDev(realms);
+	const wake: string[] = [];
+	const stop = observe((_name, _from, to, machine) => {
+		if (machine === region_now(el)?.runs[1] && to) wake.push(to.kind);
+	});
+	try {
+		el.querySelector('#said')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+		await expect.poll(() => wake.at(-1), { timeout: 5_000 }).toBe('failed');
+		await settled();
+	} finally {
+		stop();
+	}
+	expect(said('island_hydrate_failed', entry), 'said once').toBe(1);
+	expect({
+		said: el.querySelector<HTMLInputElement>('#said')!.value,
+		kept: el.querySelector<HTMLInputElement>('#kept')!.value,
+		ticked: el.querySelector<HTMLInputElement>('#ticked')!.checked,
+		chosen: el.querySelector<HTMLSelectElement>('#chosen')!.value,
+		grouped: el.querySelector<HTMLSelectElement>('#grouped')!.value
+	}).toEqual({
+		said: 'server',
+		kept: 'typed while it slept',
+		ticked: false,
+		chosen: 'server',
+		grouped: 'server'
+	});
+});
+
+test('a region whose component changed the region’s own attributes, then threw, gets back the attributes it had as its first attempt’s component code ran', async () => {
+	let before: [string, string][] | null = null;
+	const { el, wake, stop } = woken('changes-region-then-throws', (code) => {
+		if (code !== 'mount') return undefined;
+		const region = document.querySelector('ogygia-region')!;
+		before ??= [...region.attributes].map((a) => [a.name, a.value]);
+		region.setAttribute('data-app', 'the component set it');
+		region.setAttribute('wake', 'load');
+		throw new Error('the component throws');
+	});
+	try {
+		await expect.poll(() => wake.at(-1), { timeout: 5_000 }).toBe('failed');
+		await settled();
+	} finally {
+		stop();
+	}
+	expect(before, 'the component’s code ran').not.toBeNull();
+	expect([...el.attributes].map((a) => [a.name, a.value])).toEqual(before);
+});
