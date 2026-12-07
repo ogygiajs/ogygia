@@ -43,6 +43,14 @@ const BASE_FILES: Record<string, string> = {
 		import { core_macros } from './macros.config.ts';
 		export default library({ plugins: [core_macros()] });
 	`,
+	'packages/core/tsconfig.json': dedent`
+		{
+			// what tsdown's declarations read
+			"extends": "../../tsconfig.base.json",
+			"compilerOptions": { "strict": true, },
+		}
+	`,
+	'tsconfig.base.json': '{ "compilerOptions": { "target": "esnext" } }\n',
 	'packages/core/macros.config.ts':
 		"export { package_macros as core_macros } from 'ogygia-internal-macros/plugin';\n",
 	'packages/config/package.json': JSON.stringify({
@@ -98,11 +106,10 @@ const BASE_FILES: Record<string, string> = {
 
 type Edit = Record<string, string | null>;
 
-/** A repository with `BASE_FILES` on `main` and on branch `work`, then each step committed on
- *  `work` with its message, then `uncommitted` left in the working tree. */
-function planted<T>(
-	steps: ReadonlyArray<{ edit: Edit; message?: string }>,
-	uncommitted: Edit,
+/** A scratch repository at `main` with `base` committed; `steps` runs git and writes files in it,
+ *  then `read` gets the change against `main`. */
+function scratch<T>(
+	steps: (git: (...args: string[]) => string, write: (files: Edit) => void) => void,
 	read: (change: Change) => T,
 	base: Record<string, string> = BASE_FILES
 ): T {
@@ -126,17 +133,34 @@ function planted<T>(
 		write(base);
 		run('add', '-A');
 		run('commit', '-q', '-m', 'base');
-		run('checkout', '-q', '-b', 'work');
-		for (const { edit, message = 'change' } of steps) {
-			write(edit);
-			run('add', '-A');
-			run('commit', '-q', '--allow-empty', '-m', message);
-		}
-		write(uncommitted);
+		steps(run, write);
 		return read(git_change(dir, 'main'));
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}
+}
+
+/** A repository with `base` on `main` and on branch `work`, then each step committed on `work` with
+ *  its message, then `uncommitted` left in the working tree. */
+function planted<T>(
+	steps: ReadonlyArray<{ edit: Edit; message?: string }>,
+	uncommitted: Edit,
+	read: (change: Change) => T,
+	base: Record<string, string> = BASE_FILES
+): T {
+	return scratch(
+		(git, write) => {
+			git('checkout', '-q', '-b', 'work');
+			for (const { edit, message = 'change' } of steps) {
+				write(edit);
+				git('add', '-A');
+				git('commit', '-q', '--allow-empty', '-m', message);
+			}
+			write(uncommitted);
+		},
+		read,
+		base
+	);
 }
 
 /** The problems for `edit` on top of the base, committed with `message` (or left uncommitted). */
@@ -686,22 +710,366 @@ test("in this repository one changeset for @ogygia/core covers a wire-markup.ts 
 			return null;
 		}
 	};
-	const manifests = git_change(ROOT, 'HEAD').manifests;
+	const { listing } = git_change(ROOT, 'HEAD');
 	const change = (extra: Record<string, string>): Change => {
 		const files = [file, ...Object.keys(extra)];
 		return {
 			files,
 			before: (f) => (f in extra ? null : f === file ? '' : real(f)),
 			after: (f) => extra[f] ?? real(f),
-			manifests,
-			commits: [{ sha: '0'.repeat(40), waivers: [], files }],
-			uncommitted: []
+			listing,
+			commits: [{ sha: '0'.repeat(40), waivers: [], files, merge: false }],
+			uncommitted: [],
+			in_base: () => false,
+			show: () => null
 		};
 	};
 	const asked = changeset_problems(change({}));
 	assert.ok(asked.length >= 16, `the edit reaches ${asked.length} packages`);
 	assert.deepEqual(
 		changeset_problems(change({ '.changeset/x.md': changeset('@ogygia/core') })),
+		[]
+	);
+});
+
+test('a fixed-group member whose own files change needs a changeset that names it; one for its group is not enough', () => {
+	assert.deepEqual(
+		grouped({
+			'packages/flags/src/index.ts': 'export const x = 2;\n',
+			'packages/machine/tsdown.config.ts': 'export default {};\n',
+			'.changeset/new.md': changeset('@ogygia/core')
+		}),
+		[
+			MISSING('@ogygia/flags', 'packages/flags/src/index.ts'),
+			MISSING('@ogygia/machine', 'packages/machine/tsdown.config.ts')
+		]
+	);
+});
+
+test('a changeset naming the package that owns a shared build file covers every build that reads it, in its fixed group or not', () => {
+	const base = {
+		...GROUPED,
+		'packages/svelte-plugin/tsdown.config.ts': dedent`
+			import { wire } from '../core/src/wire.ts';
+			export default wire;
+		`,
+		'packages/core/src/wire.ts': 'export const wire = 1;\n'
+	};
+	const edit = { 'packages/core/src/wire.ts': 'export const wire = 2;\n' };
+	assert.deepEqual(grouped(edit, base), [
+		MISSING('@ogygia/core', 'packages/core/src/wire.ts'),
+		MISSING('@ogygia/tsdown-plugin-svelte', READ_BY_BUILD('packages/core/src/wire.ts'))
+	]);
+	assert.deepEqual(grouped({ ...edit, '.changeset/new.md': changeset('@ogygia/core') }, base), []);
+});
+
+/** Core's index.ts as 20 lines, with `edit` replacing some of them. */
+const TWENTY = (edit: Record<number, string> = {}): string =>
+	`${Array.from({ length: 20 }, (_, i) => edit[i] ?? `export const v${i} = ${i};`).join('\n')}\n`;
+
+test('a stacked branch is not blamed for its squash-merged parent: only commits whose change is not in the base need a waiver', () => {
+	const problems = scratch(
+		(git, write) => {
+			git('checkout', '-q', '-b', 'parent');
+			write({
+				'packages/core/src/index.ts': TWENTY({ 2: 'export const v2 = 22;' }),
+				'.changeset/parent.md': changeset('@ogygia/core')
+			});
+			git('add', '-A');
+			git('commit', '-q', '-m', 'fix(core): the parent');
+			git('checkout', '-q', '-b', 'work');
+			write({
+				'packages/core/src/index.ts': TWENTY({
+					2: 'export const v2 = 22;',
+					17: 'export const v17 = 17; // a comment'
+				})
+			});
+			git('add', '-A');
+			git('commit', '-q', '-m', WAIVE_CORE);
+			git('checkout', '-q', 'main');
+			git('merge', '-q', '--squash', 'parent');
+			git('commit', '-q', '-m', 'fix(core): the parent (#1)');
+			git('checkout', '-q', 'work');
+			git('merge', '-q', '--no-edit', 'main');
+		},
+		changeset_problems,
+		{ ...BASE_FILES, 'packages/core/src/index.ts': TWENTY() }
+	);
+	assert.deepEqual(problems, []);
+});
+
+test('a waiver does not cover a later unwaived commit to the same file', () => {
+	const problems = planted(
+		[
+			{
+				edit: { 'packages/core/src/index.ts': 'export const a = 1; // a comment\n' },
+				message: WAIVE_CORE
+			},
+			{
+				edit: { 'packages/core/src/index.ts': 'export const a = 2; // a comment\n' },
+				message: 'feat'
+			}
+		],
+		{},
+		changeset_problems
+	);
+	assert.equal(problems.length, 1);
+	assert.match(problems[0], /covers only its own commit, not [0-9a-f]{9}$/);
+});
+
+const UNFOLLOWED = (what: string) =>
+	`${what}: fix it, or teach internal/checks/changeset-needed.ts to follow it`;
+
+test("a package's tsconfig and each tsconfig it extends in the repository are build inputs", () => {
+	assert.deepEqual(
+		plant({ 'packages/core/tsconfig.json': '{ "extends": "../../tsconfig.base.json" }\n' }),
+		[MISSING('@ogygia/core', 'packages/core/tsconfig.json')]
+	);
+	assert.deepEqual(plant({ 'tsconfig.base.json': '{}\n' }), [
+		MISSING('@ogygia/core', READ_BY_BUILD('tsconfig.base.json'))
+	]);
+	assert.deepEqual(
+		plant({
+			'packages/core/tsconfig.json': '{ "extends": "./missing.json" }\n',
+			'.changeset/new.md': changeset('@ogygia/core')
+		}),
+		[
+			UNFOLLOWED(
+				"packages/core/tsconfig.json extends './missing.json', which the changeset check cannot find"
+			)
+		]
+	);
+	assert.deepEqual(
+		plant({
+			'packages/core/tsconfig.json': '{ "extends": "@tsconfig/strictest/tsconfig.json" }\n',
+			'.changeset/new.md': changeset('@ogygia/core')
+		}),
+		[]
+	);
+});
+
+test('a dynamic import is followed when its path is written out, and fails, naming it, when the check cannot read it', () => {
+	const base = {
+		...BASE_FILES,
+		'packages/core/tsdown.config.ts': dedent`
+			await import(\`./extra.ts\`);
+			export default {};
+		`,
+		'packages/core/extra.ts': 'export const e = 1;\n'
+	};
+	assert.deepEqual(
+		planted(
+			[{ edit: { 'packages/core/extra.ts': 'export const e = 2;\n' } }],
+			{},
+			changeset_problems,
+			base
+		),
+		[MISSING('@ogygia/core', 'packages/core/extra.ts')]
+	);
+	const computed = (arg: string) =>
+		UNFOLLOWED(
+			`packages/core/tsdown.config.ts imports a path it computes (\`${arg}\`), which the changeset check cannot follow`
+		);
+	const cases: ReadonlyArray<[string, string[]]> = [
+		['name', [computed('name')]],
+		['`./${name}.ts`', [computed('`./${name}.ts`')]],
+		['`@ogygia/router/${name}`', [computed('`@ogygia/router/${name}`')]],
+		['`some-lib/${name}.js`', []],
+		[
+			"'/abs/x.ts'",
+			[
+				UNFOLLOWED(
+					"packages/core/tsdown.config.ts imports '/abs/x.ts', which the changeset check cannot find"
+				)
+			]
+		]
+	];
+	for (const [arg, expected] of cases)
+		assert.deepEqual(
+			plant({
+				'packages/core/tsdown.config.ts': dedent`
+					const name = 'x';
+					await import(${arg});
+					export default {};
+				`,
+				'.changeset/new.md': changeset('@ogygia/core')
+			}),
+			expected,
+			arg
+		);
+});
+
+test("a build that reads another package's built dist is reached by that package's change; a type-only import reads nothing", () => {
+	const router = (extra: Json) =>
+		JSON.stringify({ name: '@ogygia/router', files: ['dist'], ...extra });
+	const by_url = {
+		...BASE_FILES,
+		'packages/router/package.json': router({
+			scripts: { build: 'tsdown && node scripts/bundle.ts' }
+		}),
+		'packages/router/scripts/bundle.ts':
+			"export const at = new URL('../node_modules/@ogygia/core/dist/index.js', import.meta.url);\n"
+	};
+	const by_export = {
+		...BASE_FILES,
+		'packages/core/package.json': JSON.stringify({ ...CORE, exports: { '.': './dist/index.js' } }),
+		'packages/router/tsdown.config.ts': dedent`
+			import { a } from '@ogygia/core';
+			export default a;
+		`,
+		'packages/core/tsdown.config.ts': dedent`
+			import type { B } from '@ogygia/router';
+			export default {};
+		`
+	};
+	for (const base of [by_url, by_export]) {
+		const edit = { 'packages/core/src/index.ts': 'export const a = 2;\n' };
+		assert.deepEqual(planted([{ edit }], {}, changeset_problems, base), [
+			MISSING('@ogygia/core', 'packages/core/src/index.ts'),
+			MISSING('@ogygia/router', "packages/core/src/index.ts (its build reads @ogygia/core's dist)")
+		]);
+		assert.deepEqual(
+			planted(
+				[{ edit: { ...edit, '.changeset/new.md': changeset('@ogygia/core') } }],
+				{},
+				changeset_problems,
+				base
+			),
+			[]
+		);
+	}
+});
+
+test("a merge's own edit needs a waiver on the merge itself; another commit's waiver does not cover it", () => {
+	const merged = (message: string) =>
+		scratch((git, write) => {
+			git('checkout', '-q', '-b', 'work');
+			write({ 'packages/core/src/index.ts': 'export const a = 1; // a comment\n' });
+			git('add', '-A');
+			git('commit', '-q', '-m', WAIVE_CORE);
+			git('checkout', '-q', 'main');
+			write({ 'apps/docs/src/a.ts': 'z\n' });
+			git('add', '-A');
+			git('commit', '-q', '-m', 'docs');
+			git('checkout', '-q', 'work');
+			git('merge', '-q', '--no-commit', 'main');
+			write({ 'packages/core/src/merge.ts': 'export const m = 1;\n' });
+			git('add', '-A');
+			git('commit', '-q', '-m', message);
+		}, changeset_problems);
+	const problems = merged('Merge main');
+	assert.equal(problems.length, 1);
+	assert.match(problems[0], /covers only its own commit, not [0-9a-f]{9}$/);
+	assert.deepEqual(
+		merged(dedent`
+			Merge main
+
+			No-changeset: @ogygia/core -- an export nothing imports yet
+		`),
+		[]
+	);
+});
+
+test('a trailer naming no package and no changed file waives nothing, and the output says so', () => {
+	const report = planted(
+		[
+			{
+				edit: { 'packages/core/src/index.ts': 'export const a = 2;\n' },
+				message: dedent`
+					refactor
+
+					No-changeset: @ogygia/cor -- a typo
+				`
+			}
+		],
+		{},
+		check.changeset_report
+	);
+	assert.deepEqual(report.problems, [MISSING('@ogygia/core', 'packages/core/src/index.ts')]);
+	assert.match(
+		report.notes.join('\n'),
+		/^commit [0-9a-f]{9}: `No-changeset: @ogygia\/cor -- a typo` names no package and no file the change touches, so it waives nothing$/m
+	);
+});
+
+test('a trailer can waive one shared build file for every package whose build reads it', () => {
+	assert.deepEqual(
+		planted(
+			[
+				{
+					edit: SHARED_EDIT,
+					message: dedent`
+						refactor
+
+						No-changeset: packages/config/src/shared.ts -- the same output, written shorter
+					`
+				}
+			],
+			{},
+			changeset_problems,
+			GROUPED
+		),
+		[]
+	);
+});
+
+test('a ** in a .changeset/config.json name is a pattern the check cannot read', () => {
+	assert.deepEqual(
+		grouped({
+			'packages/router/src/index.ts': 'export const b = 2;\n',
+			'.changeset/new.md': changeset('@ogygia/router'),
+			'.changeset/config.json': RELEASE_CONFIG({ ignore: ['@ogygia/**'] })
+		}),
+		[
+			'.changeset/config.json: `@ogygia/**` in `ignore` is a pattern the check cannot read, so the check cannot tell which packages release together: fix it'
+		]
+	);
+});
+
+test('a change to .changeset/config.json is read from the change, and the output says so for its reviewer', () => {
+	const report = planted(
+		[
+			{
+				edit: {
+					'packages/core/src/index.ts': 'export const a = 2;\n',
+					'.changeset/config.json': RELEASE_CONFIG({ ignore: ['@ogygia/core'] })
+				}
+			}
+		],
+		{},
+		check.changeset_report,
+		GROUPED
+	);
+	assert.deepEqual(report, {
+		problems: [],
+		notes: [
+			'.changeset/config.json changes here, and the check reads its new `fixed` and `ignore` lists: a reviewer checks them'
+		]
+	});
+});
+
+test('a commit that changes only package.json fields an install never reads needs no waiver', () => {
+	const json = (extra: Json) => JSON.stringify({ ...CORE, ...extra }, null, '\t');
+	const exports = { '.': './dist/index.js' };
+	assert.deepEqual(
+		planted(
+			[
+				{
+					edit: { 'packages/core/package.json': json({ exports }) },
+					message: dedent`
+						refactor
+
+						No-changeset: @ogygia/core -- the same files under an exports map
+					`
+				},
+				{
+					edit: { 'packages/core/package.json': json({ exports, scripts: { check: 'tsc' } }) },
+					message: 'chore'
+				}
+			],
+			{},
+			changeset_problems
+		),
 		[]
 	);
 });
