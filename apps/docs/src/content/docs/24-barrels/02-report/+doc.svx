@@ -37,7 +37,7 @@ When nothing needed rewriting, it says that in one line ([`barrels_report_none`]
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
 import { ogygia } from 'ogygia/vite';
-import { barrels } from '@ogygia/barrels';
+import { barrels } from '@ogygia/barrels/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({

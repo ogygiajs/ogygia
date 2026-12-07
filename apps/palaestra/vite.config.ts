@@ -1,6 +1,6 @@
 import { sveltekit } from '@sveltejs/kit/vite';
 import { ogygia } from 'ogygia/vite';
-import { barrels } from '@ogygia/barrels';
+import { barrels } from '@ogygia/barrels/vite';
 import { datashake } from '@ogygia/datashake/vite';
 import { defineConfig } from 'vite';
 
