@@ -19,6 +19,7 @@ import { appendFileSync } from 'node:fs';
 import {
 	browser_packages,
 	cheap_plan,
+	check_args,
 	E2E_SLICES,
 	format_lint_inputs,
 	to_run,
@@ -170,8 +171,7 @@ if (pull_request) {
 
 // 2. turbo's plan
 output('force', scope === 'everything' ? 'true' : 'false');
-const root_filters = ['--filter=./packages/*', '--filter=./packages/*/e2e/*', '--filter=./apps/*'];
-const checks = dry(['run', 'check', ...root_filters], { OGYGIA_BROWSERS: 'chromium' }).filter(
+const checks = dry(['run', 'check', ...check_args()], { OGYGIA_BROWSERS: 'chromium' }).filter(
 	(t) => t.task === 'check'
 );
 const checks_left = to_run(checks, scope);

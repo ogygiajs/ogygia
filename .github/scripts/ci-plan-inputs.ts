@@ -16,6 +16,11 @@ export function browser_packages(root = process.cwd()): string[] {
 		.sort();
 }
 
+/** The flags of the root `check` script's turbo run: the plan asks turbo about these tasks. */
+export function check_args(): string[] {
+	return ['--filter=./packages/*', '--filter=./packages/*/e2e/*', '--filter=./apps/*'];
+}
+
 /** The top-level entries format and lint read that turbo's check tasks do not hash: every entry of
  *  `git ls-tree HEAD` but the packages and apps (their check tasks' hashes cover them) and the
  *  changesets (neither format nor lint reads them). `internal/` stays: lint reads it (#1531). */
