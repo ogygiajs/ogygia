@@ -1,0 +1,155 @@
+#!/usr/bin/env node
+/**
+ * THE WORKSPACE KEEPS ITS SHAPE (AGENTS.md, How work lands). Four rules a reviewer used to hold:
+ *
+ * - a dependency more than one workspace member installs takes its version from the pnpm catalog
+ *   (`"x": "catalog:"`), so the repository has one version of it (a peer range is exempt);
+ * - no tracked `.mjs` file: scripts are `.ts`, run by plain Node;
+ * - a package's code lives in `src/` (its tests, e2e suite, benches and build scripts beside it in
+ *   `test/`, `e2e/`, `bench/`, `scripts/`; a `*.config.*` or `.d.ts` file at its root);
+ * - no dependency cycle between the packages (`dependencies`, `peerDependencies`,
+ *   `optionalDependencies`; a test-only `devDependencies` edge may point back).
+ *
+ *   node internal/checks/workspace-shape.ts     name each break, failing when there is one
+ */
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+/** The fields an install resolves; a peer range is the package's promise to apps, not a pin. */
+const DEP_FIELDS = ['dependencies', 'devDependencies', 'optionalDependencies'];
+/** Specs that name no registry version: a member, a local folder, an alias. */
+const LOCAL_SPEC_RE = /^(workspace|file|link|npm|git\+?|https?):/;
+const RUNTIME_FIELDS = ['dependencies', 'peerDependencies', 'optionalDependencies'];
+const PACKAGE_DIRS: ReadonlySet<string> = new Set(['src', 'test', 'e2e', 'bench', 'scripts']);
+const CODE_RE = /\.(ts|js|svelte|mjs|cjs|mts|cts)$/;
+const ROOT_FILE_OK_RE = /(\.config\.[a-z]+|\.d\.ts)$/;
+
+/** One workspace member's package.json, by its directory. */
+export interface Member {
+	readonly dir: string;
+	readonly json: {
+		name?: string;
+		[field: string]: unknown;
+	};
+}
+
+/** What the check reads: the tracked files and the workspace members. */
+export interface Workspace {
+	readonly files: readonly string[];
+	readonly members: readonly Member[];
+}
+
+const deps_of = (m: Member, fields: readonly string[]): Array<[string, string]> =>
+	fields.flatMap((f) => Object.entries((m.json[f] as Record<string, string> | undefined) ?? {}));
+
+/** Every break of the four rules, one line each. */
+export function check_workspace(ws: Workspace): string[] {
+	const problems: string[] = [];
+	const names = new Set(ws.members.map((m) => m.json.name).filter(Boolean));
+
+	const users = new Map<string, Array<{ dir: string; spec: string }>>();
+	for (const m of ws.members)
+		for (const [dep, spec] of deps_of(m, DEP_FIELDS)) {
+			if (names.has(dep) || LOCAL_SPEC_RE.test(spec)) continue;
+			const list = users.get(dep) ?? [];
+			list.push({ dir: m.dir, spec });
+			users.set(dep, list);
+		}
+	for (const [dep, list] of [...users].sort(([a], [b]) => a.localeCompare(b))) {
+		if (new Set(list.map((u) => u.dir)).size < 2) continue;
+		for (const u of list)
+			if (!u.spec.startsWith('catalog:'))
+				problems.push(
+					`${u.dir}/package.json: "${dep}": "${u.spec}" is used by ${list.length} members; take it from the catalog ("catalog:")`
+				);
+	}
+
+	for (const f of ws.files)
+		if (f.endsWith('.mjs')) problems.push(`${f}: a .mjs file; scripts are .ts, run by plain Node`);
+
+	for (const f of ws.files) {
+		const m = /^packages\/([^/]+)\/(.+)$/.exec(f);
+		if (!m || !CODE_RE.test(f)) continue;
+		const rest = m[2];
+		const top = rest.split('/')[0];
+		if (
+			rest.includes('/')
+				? PACKAGE_DIRS.has(top) || rest.endsWith('.d.ts')
+				: ROOT_FILE_OK_RE.test(rest)
+		)
+			continue;
+		problems.push(`${f}: package code outside src/ (or test/, e2e/, bench/, scripts/)`);
+	}
+
+	const packages = ws.members.filter((m) => /^packages\/[^/]+$/.test(m.dir));
+	const by_name = new Map(packages.map((m) => [m.json.name, m]));
+	const edges = new Map(
+		packages.map((m) => [
+			m.json.name as string,
+			deps_of(m, RUNTIME_FIELDS)
+				.map(([d]) => d)
+				.filter((d) => by_name.has(d) && d !== m.json.name)
+		])
+	);
+	const state = new Map<string, 'open' | 'done'>();
+	const seen_cycles = new Set<string>();
+	const visit = (name: string, trail: string[]) => {
+		if (state.get(name) === 'done') return;
+		if (state.get(name) === 'open') {
+			const cycle = [...trail.slice(trail.indexOf(name)), name];
+			const key = [...cycle.slice(0, -1)].sort().join(' ');
+			if (!seen_cycles.has(key)) {
+				seen_cycles.add(key);
+				problems.push(`a dependency cycle between packages: ${cycle.join(' → ')}`);
+			}
+			return;
+		}
+		state.set(name, 'open');
+		for (const next of edges.get(name) ?? []) visit(next, [...trail, name]);
+		state.set(name, 'done');
+	};
+	for (const name of [...edges.keys()].sort()) visit(name, []);
+	return problems;
+}
+
+/** The workspace at `root`: git's tracked files, and every tracked package.json a workspace glob covers. */
+export function disk_workspace(root: string = ROOT): Workspace {
+	const files = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' })
+		.split('\0')
+		.filter(Boolean);
+	const globs = readFileSync(path.join(root, 'pnpm-workspace.yaml'), 'utf8')
+		.split(/\n(?=\S)/)[0]
+		.split('\n')
+		.map((l) => /^\s*-\s*'([^']+)'/.exec(l)?.[1])
+		.filter((g): g is string => g !== undefined);
+	const include = globs.filter((g) => !g.startsWith('!')).map((g) => glob_re(g));
+	const exclude = globs.filter((g) => g.startsWith('!')).map((g) => glob_re(g.slice(1)));
+	const members = files
+		.filter((f) => f.endsWith('/package.json'))
+		.map((f) => f.slice(0, -'/package.json'.length))
+		.filter((dir) => include.some((re) => re.test(dir)) && !exclude.some((re) => re.test(dir)))
+		.map((dir) => ({
+			dir,
+			json: JSON.parse(readFileSync(path.join(root, dir, 'package.json'), 'utf8'))
+		}));
+	return { files, members };
+}
+
+function glob_re(glob: string): RegExp {
+	return new RegExp(`^${glob.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]+')}$`);
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+	const problems = check_workspace(disk_workspace());
+	for (const p of problems) console.error(p);
+	if (problems.length > 0) {
+		console.error(`\n${problems.length} break(s) of the workspace's shape.`);
+		process.exit(1);
+	}
+	console.log(
+		'workspace: one catalog version per shared dependency, no .mjs, code in src/, no cycles'
+	);
+}

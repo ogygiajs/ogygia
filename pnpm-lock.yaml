@@ -242,6 +242,9 @@ catalogs:
     esm-env:
       specifier: ^1.2.2
       version: 1.2.2
+    estree-walker:
+      specifier: ^3.0.3
+      version: 3.0.3
     everystate:
       specifier: 0.4.6
       version: 0.4.6
@@ -278,6 +281,9 @@ catalogs:
     rolldown:
       specifier: ^1.2.2
       version: 1.2.16
+    sass-embedded:
+      specifier: ^1.104.1
+      version: 1.104.1
     satori:
       specifier: ^0.33.5
       version: 0.33.5
@@ -1419,7 +1425,7 @@ importers:
         specifier: 'catalog:'
         version: 5.9.4
       estree-walker:
-        specifier: ^3.0.3
+        specifier: 'catalog:'
         version: 3.0.3
       magic-string:
         specifier: 'catalog:'
@@ -1465,7 +1471,7 @@ importers:
         specifier: 'catalog:'
         version: 1.2.16
       sass-embedded:
-        specifier: ^1.104.1
+        specifier: 'catalog:'
         version: 1.104.1
       svelte:
         specifier: 'catalog:'
@@ -1691,7 +1697,7 @@ importers:
         specifier: 'catalog:'
         version: 1.2.16
       sass-embedded:
-        specifier: ^1.104.1
+        specifier: 'catalog:'
         version: 1.104.1
       svelte:
         specifier: 'catalog:'
@@ -1961,7 +1967,7 @@ importers:
         specifier: 'catalog:'
         version: 1.2.2
       estree-walker:
-        specifier: ^3.0.3
+        specifier: 'catalog:'
         version: 3.0.3
     devDependencies:
       '@ogygia/compiler':
@@ -2873,7 +2879,7 @@ importers:
   packages/tsdown-plugin-svelte:
     dependencies:
       magic-string:
-        specifier: ^1.1.0
+        specifier: 'catalog:'
         version: 1.4.5
     devDependencies:
       '@sveltejs/vite-plugin-svelte':

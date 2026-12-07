@@ -53,6 +53,8 @@ catalog:
   oxlint-tsgolint: 7.0.2005
   '@types/node': ^26.1.2
   magic-string: ^1.4.5
+  estree-walker: ^3.0.3
+  sass-embedded: ^1.104.1
   # the macro compiler's kit (internal/compilerkit): scopes of a parse, and its one walk
   periscopic: ^4.0.3
   zimmerframe: ^1.1.4
