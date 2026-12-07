@@ -398,7 +398,7 @@ test('a build import the check cannot follow fails, naming the import', () => {
 			'.changeset/new.md': changeset('@ogygia/core')
 		}),
 		[
-			"packages/core/tsdown.config.ts imports './missing.ts', which the changeset check cannot find: fix the import, or teach internal/checks/changeset-needed.ts to follow it"
+			"packages/core/tsdown.config.ts imports './missing.ts', which the changeset check cannot find: fix it, or teach internal/checks/changeset-needed.ts to follow it"
 		]
 	);
 });
@@ -430,9 +430,11 @@ test('only a real trailer waives: the same line in the middle of a commit body i
 				message: dedent`
 					feat
 
+					No-changeset: trailers are new, and this paragraph says so.
+
 					No-changeset: @ogygia/core -- quoted in a sentence about the format
 
-					No-changeset: trailers are new, and this paragraph says so.
+					The last paragraph is prose, so the lines above are not trailers.
 				`
 			}
 		),
