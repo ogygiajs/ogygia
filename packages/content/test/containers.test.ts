@@ -156,6 +156,12 @@ describe('container line ends', () => {
 		});
 	}
 
+	it('a titled container on a CRLF page opens with its title, which main left as text', () => {
+		const { code } = container_lines(['::: tip Heads up', 'b', ':::'].join('\r\n'));
+		expect(code).toContain('og-admonition-tip');
+		expect(code).toContain('>Heads up</p>');
+	});
+
 	it('a link after a container on a page with a lone CR above it reports its own source line', async () => {
 		const code = await compiled(ogygiaPreprocess(), {
 			content: ['# T\rx', '', '::: tip', 'b', ':::', '', '[next](/next)'].join('\n'),
