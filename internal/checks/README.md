@@ -13,14 +13,14 @@ request and every push to `main`.
 
 `*.test.ts` files here run with `pnpm lint:test`, which CI runs.
 
-| script               | checks                                                                                          |
-| -------------------- | ----------------------------------------------------------------------------------------------- |
-| `attack-surface.ts`  | `internal/notes/ATTACK-SURFACE.md` is the map the code makes now: run it after a change         |
-| `doc-imports.ts`     | every `import { … } from '<our package>/…'` in a doc sample names what that entry exports       |
-| `doc-refs.ts`        | every path, `Test:` line and note the agent docs name exists; the skill says nothing twice      |
-| `new-waivers.ts`     | a `@ts-expect-error` or `svelte-ignore` a change adds says why (a PR step, against its base)    |
-| `skill-names.ts`     | every function, component and option the shipped skill names is real (or a listed example)      |
-| `workspace-shape.ts` | one catalog version per shared dependency, no `.mjs`, package code in `src/`, no package cycles |
+| script               | checks                                                                                                                                                                                |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `attack-surface.ts`  | `internal/notes/ATTACK-SURFACE.md` is the map the code makes now: run it after a change                                                                                               |
+| `doc-imports.ts`     | every `import { … } from '<our package>/…'` in a doc sample names what that entry exports                                                                                             |
+| `doc-refs.ts`        | every path, link, `Test:` line, note and cited note section the agent docs name exists; every line a formal promise quotes is still in the machine docs; the skill says nothing twice |
+| `new-waivers.ts`     | a waiver comment a change adds (`@ts-expect-error`, `@ts-ignore`, `@ts-nocheck`, `svelte-ignore`, `oxlint-disable*`) says why (a PR step, against its base)                           |
+| `skill-names.ts`     | every import attribute, component, option and name the shipped skill uses is one the code has (or a listed example)                                                                   |
+| `workspace-shape.ts` | one catalog version per shared dependency, no `.mjs`, package code in `src/`, no runtime package cycles                                                                               |
 
 ## Answer keys
 

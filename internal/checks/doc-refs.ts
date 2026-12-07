@@ -311,5 +311,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 		console.error(`\n${problems.length} reference(s) in the agent docs name nothing that exists.`);
 		process.exit(1);
 	}
-	console.log('agent docs: every path, test and note they name exists');
+	console.log('agent docs: every path, link, test, note and section they name exists');
 }
