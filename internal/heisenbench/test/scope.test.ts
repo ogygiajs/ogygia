@@ -10,12 +10,7 @@ import {
 	type Unit
 } from '../src/scope.ts';
 
-const unit = (
-	dir: string,
-	name: string,
-	exports: unknown = undefined,
-	imports?: unknown
-): Unit => ({
+const unit = (dir: string, name: string, exports?: unknown, imports?: unknown): Unit => ({
 	dir,
 	name,
 	exports,

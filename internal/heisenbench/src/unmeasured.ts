@@ -507,7 +507,7 @@ if (scope && 'benches' in scope) {
 	const took = Math.round((Date.now() - t0) / 1000);
 	head.push(`, ${took} s). What was unmeasured before is listed by the full run (\`--full\`).\n\n`);
 	const status = gate_status !== 0 || stale.gone.length > 0 || threw.any ? 1 : 0;
-	finish(head.join('') + gate_md + stale.md + threw.md, status);
+	finish(`${head.join('')}${gate_md}${stale.md}${threw.md}`, status);
 }
 
 // The full run: every bench file, every package's node tests
