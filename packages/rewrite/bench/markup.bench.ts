@@ -88,6 +88,26 @@ bench(
 	}
 );
 
+/** Renders with a link inside a link: one a host's render made, which settle stands in, and one
+ *  the page wrote itself, which closes the outer link early. */
+const LINKED = [
+	'<x-card og-h="0"><a href="/p">p<div><a class="t">t</a></div></a></x-card>',
+	'<x-card><a href="/p">p<a href="/q">q</a></a></x-card>'
+];
+
+bench(
+	'rewrite render check: renders with a link inside a link, read as settle stands them in',
+	({ renders }) => {
+		let n = 0;
+		for (const r of renders) n += close_failure(r)?.why.length ?? 0;
+		return n;
+	},
+	{
+		setup: () => ({ renders: Array.from({ length: 20 }, (_, i) => LINKED[i % 2]) }),
+		scale: (_ctx, k) => ({ renders: Array.from({ length: 20 * k }, (_, i) => LINKED[i % 2]) })
+	}
+);
+
 bench(
 	'rewrite: a whole streamed response that draws its icons as inline svg, through an identity render',
 	async ({ chunks }) => respond(chunks, identity),
