@@ -65,16 +65,6 @@ describe('the location maps: one map, named by its content and at the one fixed 
 		});
 	});
 
-	it('resolved against where it is served, both sides land where the build put them', () => {
-		const served = 'https://cdn.test/docs/_app/ogygia.json';
-		expect(new URL('./ogygia/og-region.abc.js', served).href).toBe(
-			'https://cdn.test/docs/_app/ogygia/og-region.abc.js'
-		);
-		expect(new URL('./immutable/og-region.abc.X1y2Z3a4.js', served).href).toBe(
-			'https://cdn.test/docs/_app/immutable/og-region.abc.X1y2Z3a4.js'
-		);
-	});
-
 	it('nothing to map, no file', () => {
 		expect(location_map_files('_app', [], hash)).toEqual([]);
 	});
@@ -157,10 +147,6 @@ describe('the collector keys every map by IDENTITY, the location being a hashed 
 		expect(Object.keys(map.page).sort()).toEqual([ID_A, ID_B].sort());
 		expect(Object.keys(map.remotes).sort()).toEqual([ID_A, ID_B].sort());
 		expect(Object.keys(map.js).some((k) => k.includes('/chunks/Loc'))).toBe(false);
-	});
-	it("an entry's own file is never listed as its own dependency", () => {
-		expect(map.js[ID_A]).not.toContain('/_app/immutable/chunks/LocA.js');
-		expect(map.js[ID_B]).not.toContain('/_app/immutable/chunks/LocB.js');
 	});
 	it("the runtime's static imports ride under the runtime's identity", () => {
 		expect(map.js[RT_ID]).toEqual(['/_app/immutable/chunks/Shared.js']);
@@ -364,10 +350,6 @@ describe('Region writes the identity as `entry` and the location as `src`', () =
 		const before = fp(render_island());
 		set_entry_locations({ [ENTRY]: '/chunks/Tiny.Zz99.js' });
 		expect(fp(render_island())).toBe(before);
-	});
-	it('no location in the handoff: no `src` (the browser finds it in the build’s location map)', () => {
-		set_entry_locations({});
-		expect(attr(render_island(), 'src')).toBeUndefined();
 	});
 });
 

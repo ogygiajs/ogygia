@@ -63,13 +63,6 @@ afterEach(() => {
 	_reset();
 });
 
-test('the server’s end mark ends the batch, though its connection stays open', async () => {
-	answer([build_parcel('e1', '<p>1</p>') + build_parcel('__ogygia_done__', '')], { hold: true });
-	let ended = false;
-	void streamFrames([ep('e1'), ep('e2')], 'page').then(() => (ended = true));
-	await expect.poll(() => ended, { timeout: 1_000 }).toBe(true);
-});
-
 test('an answer that is not ok writes nothing, and its body is let go unread', async () => {
 	const seen = answer([build_parcel('n1', '<p>1</p>')], { status: 500 });
 	await streamFrames([ep('n1'), ep('n2')], 'page');

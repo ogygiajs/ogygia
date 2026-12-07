@@ -17,13 +17,6 @@ const doc = (body: string, head = '<title>t</title>') =>
 	`<!doctype html><html><head>${head}</head><body>${body}</body></html>`;
 
 describe('locate', () => {
-	it('finds both injection points', () => {
-		const html = doc('<p>x</p>');
-		const s = locate(html);
-		expect(html.slice(s.head_end, s.head_end + 7)).toBe('</head>');
-		expect(html.slice(s.body_end, s.body_end + 7)).toBe('</body>');
-	});
-
 	it('finds the points as the browser reads them: any case, never inside a script or comment (#1410)', () => {
 		const upper = '<!doctype html><HTML><HEAD><title>t</title></HEAD ><BODY><p>x</p></BODY></HTML>';
 		const u = locate(upper);

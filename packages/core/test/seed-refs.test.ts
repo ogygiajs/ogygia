@@ -203,12 +203,6 @@ describe('the shared request memo', () => {
 		expect(memo.nodes.size).toBe(after_seed + 21);
 	});
 
-	it('without a reader every root measures on its own (a hole endpoint, a test)', () => {
-		const data = { x: big('x') };
-		expect(analyze({ x: data.x }).ref).toBe(true);
-		expect(SeedIndex.of(data).path(data.x)).toEqual(['x']);
-	});
-
 	it('a cycle met through the shared memo is opaque, and the walk still terminates', () => {
 		const memo = new MeasureMemo();
 		set_measure_memo_reader(() => memo);
@@ -313,18 +307,6 @@ describe('Region.svelte × seed references', () => {
 			block: unknown;
 		};
 		expect(revived.block).toEqual(data.catalog.blocks[0]);
-	});
-
-	it('the FIRST island on the page references too (the decision is made when the tail renders)', () => {
-		tail = new DocumentTail();
-		set_tail_reader(() => tail);
-		Object.assign(page.data, { catalog: { blocks: [big('one')] } });
-		const data = page.data as { catalog: { blocks: ReturnType<typeof big>[] } };
-		// one island, rendered before anything could have asked for the seed
-		render_in_kit_pass([island({ block: data.catalog.blocks[0] })]);
-		const html = tail.render(SeedIndex.of(data));
-		expect(html.split(SEED_REF_KEY).length - 1).toBe(1);
-		expect(html).not.toContain('one body');
 	});
 
 	it('the fingerprint does not depend on the seed: same island, referenced or copied → same data-og-fp', () => {

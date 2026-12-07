@@ -36,5 +36,29 @@ pnpm --filter ogygia-internal-heisenbench test
 Run the gate before you push a change that adds functions. An exemption in `unmeasured.json` needs
 a real reason. The gate also fails on a stale one, so delete it when its function goes away.
 
-The bench runs on every PR happen in [ogygiajs/bench](https://github.com/ogygiajs/bench). See
-CONTRIBUTING.md, "Bench files".
+A PR labelled `ci:bench` gets its bench files run against its base in
+[ogygiajs/bench](https://github.com/ogygiajs/bench); only the files whose import graph reaches a
+changed file run.
+
+## Write a bench file
+
+```ts
+import { bench } from '@bench/heisenbench/bench';
+import { match_path, __heisenbench } from '../src/match.ts';
+
+bench('match_path: a request against 300 routes', ({ table }) => match_path(table, '/a/b'), {
+	setup: () => ({ table: make_table(300) }), // outside the measured window
+	scale: (ctx, k) => ({ table: make_table(300 * k) }) // optional: also measure how it grows
+});
+```
+
+- `__heisenbench` is every top-level binding a module does not export (`__heisenbench.normalize(path)`).
+- Inputs are built in `setup`, sized like a real page or app, and deterministic.
+- `pnpm check:bench` type-checks bench files against the built libraries (`pnpm build:lib` first).
+
+Count one bench file (after `pnpm bench:types`, which also links `@bench/heisenbench`):
+
+```bash
+node --import ./internal/heisenbench/src/preload.ts node_modules/@bench/heisenbench/src/cli.ts \
+  run packages/router/bench/match.bench.ts --root . --out heisenbench-report.json
+```

@@ -1049,7 +1049,7 @@ class FileCompilation {
 			}
 			if (val === 'false') {
 				throw fail(
-					`\`${import_keys.wake}: 'false'\` is not valid — use \`${import_keys.wake}: 'none'\` for a lake (a frozen region inside a hydrated island). See DESIGN.md.`
+					`\`${import_keys.wake}: 'false'\` is not valid — use \`${import_keys.wake}: 'none'\` for a lake (a frozen region inside a hydrated island).`
 				);
 			}
 			let strategy: string;
@@ -1110,7 +1110,9 @@ class FileCompilation {
 						throw new OgygiaError('region_dotted_tag', {
 							host: this.#rel_host,
 							tag: name,
-							import: root
+							import: root,
+							wake_key: this.#import_keys.wake,
+							render_key: this.#import_keys.render
 						});
 					}
 				} else if (this.#marked_components.has(name)) {

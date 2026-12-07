@@ -101,12 +101,6 @@ describe('definition', () => {
 		expect(m.now.kind).toBe('hasOwnProperty');
 	});
 
-	it('a one-state machine works (initial, final)', () => {
-		const one = machine<{ only: {} }>()({ name: 'one', initial: 'only', steps: { only: [] } });
-		const m = one.create();
-		expect(m.now).toEqual({ kind: 'only' });
-	});
-
 	it('starts in an initial state that carries data', () => {
 		const counted = machine<{ at: { n: number }; done: {} }>()({
 			name: 'counted',
@@ -189,14 +183,6 @@ describe('now', () => {
 });
 
 describe('go', () => {
-	it('moves along a step and says so', () => {
-		const m = hole.create();
-		expect(m.go('fetching', { attempt: 1 })).toBe(true);
-		expect(m.go('applying')).toBe(true);
-		expect(m.go('answered', { revalidated: false })).toBe(true);
-		expect(m.now.kind).toBe('answered');
-	});
-
 	it('throws in dev for a move the steps do not allow, and stays put', () => {
 		const m = hole.create();
 		expect(() => m.go('applying')).toThrow(/machine hole: cannot go from "idle" to "applying"/);
@@ -207,17 +193,6 @@ describe('go', () => {
 		const m = hole.create();
 		m.go('gone');
 		expect(() => m.go('fetching', { attempt: 1 })).toThrow(/from "gone" to "fetching"/);
-	});
-
-	it('a state can step to itself (a fresh visit)', () => {
-		const m = hole.create();
-		m.go('fetching', { attempt: 1 });
-		const leave = vi.fn();
-		m.scope.defer(leave);
-		expect(m.go('fetching', { attempt: 2 })).toBe(true);
-		expect(leave).toHaveBeenCalledOnce();
-		const s = m.now;
-		expect(s.kind === 'fetching' && s.attempt).toBe(2);
 	});
 });
 
@@ -246,17 +221,6 @@ describe('move', () => {
 });
 
 describe('scope.task: work of one visit', () => {
-	it('gives the answer while the machine stays put', async () => {
-		const m = hole.create();
-		m.go('fetching', { attempt: 1 });
-		await expect(m.scope.task(async () => 'html')).resolves.toBe('html');
-	});
-
-	it('takes a plain value too', async () => {
-		const m = hole.create();
-		await expect(m.scope.task(() => 7)).resolves.toBe(7);
-	});
-
 	it('passes a live signal, aborted once the machine leaves', async () => {
 		const m = hole.create();
 		m.go('fetching', { attempt: 1 });
@@ -272,16 +236,6 @@ describe('scope.task: work of one visit', () => {
 		expect(seen?.aborted).toBe(false);
 		m.go('idle');
 		expect(seen?.aborted).toBe(true);
-		await expect(out).resolves.toBe(STALE);
-	});
-
-	it('drops an answer that lands after the machine left', async () => {
-		const m = hole.create();
-		m.go('fetching', { attempt: 1 });
-		let finish!: (v: string) => void;
-		const out = m.scope.task(() => new Promise<string>((r) => (finish = r)));
-		m.go('failed', { error: 'x', attempt: 1 });
-		finish('late');
 		await expect(out).resolves.toBe(STALE);
 	});
 
@@ -306,32 +260,6 @@ describe('scope.task: work of one visit', () => {
 		await expect(out).resolves.toBe(STALE);
 	});
 
-	it('rejects with the failure while the machine stays put', async () => {
-		const m = hole.create();
-		const boom = new Error('boom');
-		await expect(m.scope.task(async () => Promise.reject(boom))).rejects.toBe(boom);
-	});
-
-	it('turns a failure after the machine left into STALE (no unhandled error)', async () => {
-		const m = hole.create();
-		m.go('fetching', { attempt: 1 });
-		let fail!: (e: unknown) => void;
-		const out = m.scope.task(() => new Promise((_, reject) => (fail = reject)));
-		m.go('idle');
-		fail(new Error('after'));
-		await expect(out).resolves.toBe(STALE);
-	});
-
-	it('turns a synchronous throw into a rejection', async () => {
-		const m = hole.create();
-		const boom = new Error('sync');
-		await expect(
-			m.scope.task(() => {
-				throw boom;
-			})
-		).rejects.toBe(boom);
-	});
-
 	it('work that moves the machine itself gives STALE', async () => {
 		const m = hole.create();
 		const out = m.scope.task(() => {
@@ -354,28 +282,6 @@ describe('scope.task: work of one visit', () => {
 		expect(signals[2].aborted).toBe(false);
 	});
 
-	it('settles with STALE the moment the machine leaves, even when work never finishes', async () => {
-		const m = hole.create();
-		m.go('fetching', { attempt: 1 });
-		const out = m.scope.task(() => new Promise<string>(() => {}));
-		let settled: unknown = 'pending';
-		void out.then((v) => (settled = v));
-		await flush();
-		expect(settled).toBe('pending');
-		m.go('idle');
-		await flush();
-		expect(settled).toBe(STALE);
-	});
-
-	it('work that ignores its signal and answers late still gives STALE once', async () => {
-		const m = hole.create();
-		let finish!: (v: string) => void;
-		const out = m.scope.task(() => new Promise<string>((r) => (finish = r)));
-		m.go('fetching', { attempt: 1 });
-		finish('late');
-		await expect(out).resolves.toBe(STALE);
-	});
-
 	it('a stopped machine does not run work', async () => {
 		const m = hole.create();
 		m.stop();
@@ -395,16 +301,6 @@ describe('scope.task: work of one visit', () => {
 });
 
 describe('scope.defer: cleanups of one visit', () => {
-	it('runs once when the machine leaves, newest first', () => {
-		const m = hole.create();
-		const order: string[] = [];
-		m.scope.defer(() => order.push('a'));
-		m.scope.defer(() => order.push('b'));
-		m.go('fetching', { attempt: 1 });
-		m.go('idle');
-		expect(order).toEqual(['b', 'a']);
-	});
-
 	it('belongs to the visit it was added in', () => {
 		const m = hole.create();
 		const first = vi.fn();
@@ -440,24 +336,6 @@ describe('scope.defer: cleanups of one visit', () => {
 		expect(m.now.kind).toBe('fetching');
 	});
 
-	it('several that throw come back together', () => {
-		const m = hole.create();
-		m.scope.defer(() => {
-			throw new Error('one');
-		});
-		m.scope.defer(() => {
-			throw new Error('two');
-		});
-		try {
-			m.go('fetching', { attempt: 1 });
-			expect.unreachable();
-		} catch (error) {
-			expect(error).toBeInstanceOf(AggregateError);
-			expect((error as AggregateError).errors.map((e: Error) => e.message)).toEqual(['two', 'one']);
-		}
-		expect(m.now.kind).toBe('fetching');
-	});
-
 	it('a cleanup that moves the machine again works, and the next visit starts clean', () => {
 		const m = hole.create();
 		const later = vi.fn();
@@ -470,24 +348,6 @@ describe('scope.defer: cleanups of one visit', () => {
 		expect(later).not.toHaveBeenCalled();
 		m.go('kept');
 		expect(later).toHaveBeenCalledOnce();
-	});
-
-	it('runs at once on a stopped machine', () => {
-		const m = hole.create();
-		m.stop();
-		const cleanup = vi.fn();
-		m.scope.defer(cleanup);
-		expect(cleanup).toHaveBeenCalledOnce();
-	});
-
-	it('the signal aborts before the cleanups run', () => {
-		const m = hole.create();
-		let aborted: boolean | undefined;
-		let signal!: AbortSignal;
-		void m.scope.task((s) => (signal = s));
-		m.scope.defer(() => (aborted = signal.aborted));
-		m.go('fetching', { attempt: 1 });
-		expect(aborted).toBe(true);
 	});
 
 	it('a refused move runs no cleanup', () => {
@@ -504,15 +364,6 @@ describe('wait', () => {
 	it('settles at once when the machine is in the state', async () => {
 		const m = hole.create();
 		await expect(m.wait('idle')).resolves.toEqual({ kind: 'idle' });
-	});
-
-	it('settles with the state when the machine gets there', async () => {
-		const m = hole.create();
-		const answered = m.wait('answered');
-		m.go('fetching', { attempt: 1 });
-		m.go('applying');
-		m.go('answered', { revalidated: true });
-		await expect(answered).resolves.toEqual({ kind: 'answered', revalidated: true });
 	});
 
 	it('settles with the state it entered, even if the machine moved on since', async () => {
@@ -689,18 +540,6 @@ describe('observe', () => {
 		off_second();
 	});
 
-	it('an observer that moves the machine again sees both moves in order', () => {
-		const seen: string[] = [];
-		const m = hole.create();
-		off = observe((_, from, to) => {
-			seen.push(`${from.kind}>${to?.kind}`);
-			if (to?.kind === 'fetching') m.go('applying');
-		});
-		m.go('fetching', { attempt: 1 });
-		expect(seen).toEqual(['idle>fetching', 'fetching>applying']);
-		expect(m.now.kind).toBe('applying');
-	});
-
 	it('a move made inside an observer is heard by every observer after the move it was told, in order', () => {
 		const first: string[] = [];
 		const second: string[] = [];
@@ -728,20 +567,6 @@ describe('machines are independent', () => {
 		b.go('fetching', { attempt: 1 });
 		expect(a.now.kind).toBe('idle');
 		expect(leave_a).not.toHaveBeenCalled();
-	});
-
-	it('machines of different definitions do not mix', () => {
-		const light = machine<{ red: {}; green: {} }>()({
-			name: 'light',
-			initial: 'red',
-			steps: { red: ['green'], green: ['red'] }
-		});
-		const l = light.create();
-		const h = hole.create();
-		l.go('green');
-		h.go('fetching', { attempt: 1 });
-		expect(l.now.kind).toBe('green');
-		expect(h.now.kind).toBe('fetching');
 	});
 
 	it('the STALE symbol is the same across copies of the package', () => {

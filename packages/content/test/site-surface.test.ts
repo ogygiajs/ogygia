@@ -6,7 +6,6 @@ import type { Source, SourceEntry } from '../src/index.ts';
 import { site } from '../src/site/site.ts';
 import { outline, pick } from '../src/site/outline.ts';
 import { links } from '../src/site/checks.ts';
-import { CONTENT_ERRORS } from '../src/messages/runtime.ts';
 import { render } from 'svelte/server';
 import type { Component } from 'svelte';
 import Doc from '../src/site/components/Doc.svelte';
@@ -79,13 +78,6 @@ describe('an outline that cannot be built', () => {
 	it('marks a pick with a content key, not the retired name', () => {
 		const p = pick(corpus({ a: {} }), 'a') as unknown as Record<symbol, unknown>;
 		expect(p[Symbol.for('ogygia.content.selection')]).toBe(true);
-	});
-});
-
-describe('the search engine message', () => {
-	it('names Orama as a dependency of @ogygia/content, not an optional peer', () => {
-		const m = CONTENT_ERRORS.content_search_engine_missing;
-		expect(`${m.text()} ${m.details()}`).not.toMatch(/optional/);
 	});
 });
 

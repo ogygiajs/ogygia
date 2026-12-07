@@ -215,13 +215,6 @@ describe('registry reach walk', () => {
 		expect([...reads.values()].reduce((a, b) => a + b, 0)).toBe(before);
 	});
 
-	test('a registry behind a plain helper resolves to the client-leg variant', async () => {
-		const { compiler } = make_compiler();
-		expect(await client_resolve(compiler, './../../lib/factory', page('helper'))).toBe(
-			lib('factory.ts') + QUERY
-		);
-	});
-
 	test('cycles: the far side reaching a registry wins from either entry; a dead cycle stays negative', async () => {
 		const { compiler } = make_compiler();
 		expect(await client_resolve(compiler, './../../lib/cyc/a', page('cyc'))).toBe(

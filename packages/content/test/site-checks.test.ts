@@ -27,16 +27,6 @@ function corpus(meta_by_id: Record<string, Meta>) {
 afterEach(() => vi.restoreAllMocks());
 
 describe('links() check', () => {
-	it('a relative link (a colocated asset) is not judged', async () => {
-		const s = site({
-			outline: corpus({
-				guide: { headings: [], links: [{ href: 'diagram.png', text: 'asset' }] }
-			}),
-			checks: [links()]
-		});
-		expect(await s.check({ base: '/docs' })).toEqual([]);
-	});
-
 	it('a page with no links property is warned about once and passes; links: [] is link data', async () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		const none = site({

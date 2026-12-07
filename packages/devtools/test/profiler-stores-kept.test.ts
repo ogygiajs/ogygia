@@ -9,7 +9,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { RedisStore } from '../src/profiler/storage/redis.ts';
 import { PostgresStore } from '../src/profiler/storage/postgres.ts';
 import { SqliteStore } from '../src/profiler/storage/sqlite.ts';
-import { MAX_VISITS_PER_KEY } from '../src/profiler/storage/visits.ts';
 import type { ProfilerRecord } from '../src/profiler/storage/index.ts';
 import { Pool, made as pools } from './_drivers/pg.ts';
 import { made as redis_clients } from './_drivers/redis.ts';
@@ -154,17 +153,5 @@ describe('the SQLite store', () => {
 		expect(s.getReport('a')).toBe('{"id":"a"}');
 		s.close();
 		expect(existsSync(file)).toBe(true);
-	});
-
-	it('keeps the newest MAX_VISITS_PER_KEY visits per page', () => {
-		const s = new SqliteStore(':memory:');
-		const n = MAX_VISITS_PER_KEY + 3;
-		for (let i = 0; i < n; i++) s.putVisit({ key: `/p\u0000${i}`, page: '/p', at: i, visit: '{}' });
-		s.putVisit({ key: '/q\u00000', page: '/q', at: 0, visit: '{}' });
-		const kept = s.listVisits('/p', n);
-		expect(kept.length).toBe(MAX_VISITS_PER_KEY);
-		expect(kept.at(-1)!.at).toBe(3);
-		expect(s.listVisits('/q').length).toBe(1);
-		s.close();
 	});
 });

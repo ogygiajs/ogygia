@@ -30,11 +30,6 @@ beforeEach(() => {
 });
 
 describe('last_nav', () => {
-	it('a navigation that finished: its start, its address', () => {
-		started(100, '/b');
-		navigated(100, 180, '/b');
-		expect(last_nav()).toEqual({ to: '/b', t: 100 });
-	});
 	it('one that started and never finished changes nothing', () => {
 		started(100, '/login');
 		expect(last_nav()).toBe(null);

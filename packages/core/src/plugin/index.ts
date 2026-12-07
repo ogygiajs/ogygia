@@ -1,5 +1,5 @@
 /**
- * `ogygia/plugin` — the SERVER realm of a plugin (design: internal/notes/packages.md, plugin API v2).
+ * `ogygia/plugin` — the SERVER realm of a plugin (its performance rules: internal/notes/packages.md).
  *
  * A plugin package exports `./server`; its default export is `defineServer({ … })`. The build finds
  * it by the plugin's name and imports it statically into the server bundle. Every hook gets a

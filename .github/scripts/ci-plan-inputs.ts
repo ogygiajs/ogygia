@@ -68,3 +68,109 @@ export function to_run<T extends { status: string }>(tasks: T[], scope: PlanScop
 export function turbo_scope(scope: PlanScope): string[] {
 	return scope === 'everything' ? [] : ['--affected'];
 }
+
+/** One e2e slice: one runner per engine, running the `e2e` task of the packages its turbo `filter`
+ *  takes, in Playwright shard `shard` (empty: the whole suite). */
+export type Slice = {
+	name: string;
+	id: string;
+	filter: string;
+	shard: string;
+	adapters: boolean;
+};
+
+/** Region's full grid (packages/core `e2e`, scripts/region-grid.ts) in this many parts. */
+const REGION_GRID_PARTS: readonly string[] = ['1/4', '2/4', '3/4', '4/4'];
+
+/** The packages a slice of their own runs: each takes 5 to 11 minutes per engine, so together with
+ *  the rest they neared the 30-minute job limit. Every other e2e package runs in "the rest". */
+const ALONE: readonly string[] = ['@ogygia/image', 'docs'];
+
+/** The e2e slices (one runner each): core's suite in three Playwright shards (it holds the adapter
+ *  suite, so bun and wrangler are its alone), devtools' in two, Region's grid in its parts, the
+ *  image and docs suites alone, every other suite in one. */
+export const E2E_SLICES: readonly Slice[] = [
+	{ name: 'core 1/3', id: 'core-1', filter: '--filter=palaestra', shard: '1/3', adapters: true },
+	{ name: 'core 2/3', id: 'core-2', filter: '--filter=palaestra', shard: '2/3', adapters: true },
+	{ name: 'core 3/3', id: 'core-3', filter: '--filter=palaestra', shard: '3/3', adapters: true },
+	{
+		name: 'devtools 1/2',
+		id: 'devtools-1',
+		filter: '--filter=@ogygia/devtools',
+		shard: '1/2',
+		adapters: false
+	},
+	{
+		name: 'devtools 2/2',
+		id: 'devtools-2',
+		filter: '--filter=@ogygia/devtools',
+		shard: '2/2',
+		adapters: false
+	},
+	...REGION_GRID_PARTS.map((shard, i) => ({
+		name: `region grid ${shard}`,
+		id: `region-grid-${i + 1}`,
+		filter: '--filter=@ogygia/core',
+		shard,
+		adapters: false
+	})),
+	{ name: 'image', id: 'image', filter: '--filter=@ogygia/image', shard: '', adapters: false },
+	{ name: 'docs', id: 'docs', filter: '--filter=docs', shard: '', adapters: false },
+	{
+		name: 'the rest',
+		id: 'rest',
+		filter: ['palaestra', '@ogygia/devtools', '@ogygia/core', ...ALONE]
+			.map((p) => `--filter=!${p}`)
+			.join(' '),
+		shard: '',
+		adapters: false
+	}
+];
+
+/** Whether a turbo `filter` of plain package names (`--filter=a`, `--filter=!b`) takes package
+ *  `name`: one of its names when it names any, else every package it does not exclude. */
+export function slice_takes(filter: string, name: string): boolean {
+	const names = filter.split(' ').map((f) => f.replace(/^--filter=/, ''));
+	const take = names.filter((n) => !n.startsWith('!'));
+	if (names.some((n) => n === `!${name}`)) return false;
+	return take.length === 0 || take.includes(name);
+}
+
+/** The workspace packages with an `e2e` script, by name: every folder pnpm-workspace.yaml lists
+ *  (the packages, their e2e fixture apps, the apps and internal projects, less its `!` exclusions). The e2e
+ *  slices together run each of them exactly once per engine. */
+export function e2e_packages(root = process.cwd()): string[] {
+	const globs = readFileSync(join(root, 'pnpm-workspace.yaml'), 'utf8')
+		.split('\n')
+		.map((l) => /^ {2}- '([^']+)'/.exec(l)?.[1])
+		.filter((g): g is string => g !== undefined);
+	const excluded = new Set(globs.filter((g) => g.startsWith('!')).map((g) => g.slice(1)));
+	const dirs = (parts: readonly string[]): string[] =>
+		parts.reduce<string[]>(
+			(at, part) =>
+				at.flatMap((d) =>
+					part === '*'
+						? existsSync(join(root, d))
+							? readdirSync(join(root, d), { withFileTypes: true })
+									.filter((e) => e.isDirectory() && e.name !== 'node_modules')
+									.map((e) => join(d, e.name))
+							: []
+						: [join(d, part)]
+				),
+			['']
+		);
+	const names = globs
+		.filter((g) => !g.startsWith('!'))
+		.flatMap((g) => dirs(g.split('/')))
+		.filter((d) => !excluded.has(d) && existsSync(join(root, d, 'package.json')))
+		.map(
+			(d) =>
+				JSON.parse(readFileSync(join(root, d, 'package.json'), 'utf8')) as {
+					name?: string;
+					scripts?: Record<string, string>;
+				}
+		)
+		.filter((p) => p.name !== undefined && p.scripts?.e2e !== undefined)
+		.map((p) => p.name as string);
+	return [...new Set(names)].sort((a, b) => a.localeCompare(b));
+}

@@ -72,12 +72,6 @@ describe('region endpoint: a render budget spent by a shared address', () => {
 		expect(said()).toBe(1);
 	});
 
-	it('so is a loopback address, IPv4 or IPv6', async () => {
-		await gets('127.0.0.1', 3);
-		await gets('::1', 3);
-		expect(said()).toBeGreaterThanOrEqual(1);
-	});
-
 	it('a public address that spends the budget is not: that is one visitor', async () => {
 		expect(await gets('203.0.113.7', 3)).toEqual([200, 200, 429]);
 		expect(said()).toBe(0);

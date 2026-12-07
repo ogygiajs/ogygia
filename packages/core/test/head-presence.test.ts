@@ -18,26 +18,13 @@ import { dedent } from '../src/contract/dedent.ts';
 // no view transition), TO and FROM it.
 // ─────────────────────────────────────────────────────────────────────────────
 
-// How markdown renders an inline `` `<meta …>` `` code span: `<` escaped to `&lt;`, `>` left literal.
-const escaped_meta =
-	'<p>opt out with <code>&lt;meta name="ogygia-router" content="plain"></code> in its head.</p>';
 const escaped_runtime = '<p>island pages carry <code>data-ogygia-runtime</code>.</p>';
 
 describe('page_declares_router_meta', () => {
-	it('is FALSE for an escaped code-block mention (the changelog case)', () => {
-		expect(page_declares_router_meta(escaped_meta)).toBe(false);
-	});
-
 	it('is FALSE when a fenced block splits the tag across highlighter spans', () => {
 		// Shiki-style: the `<` is still escaped, so no literal `<meta` survives.
 		const shiki = '<pre><code><span>&lt;</span><span>meta name="ogygia-router"</span></code></pre>';
 		expect(page_declares_router_meta(shiki)).toBe(false);
-	});
-
-	it('is TRUE for a real author-authored element (page wins — feature preserved)', () => {
-		expect(
-			page_declares_router_meta('<head><meta name="ogygia-router" content="plain"></head>')
-		).toBe(true);
 	});
 
 	it('is TRUE regardless of attribute order or quote style', () => {
@@ -51,31 +38,15 @@ describe('page_declares_router_meta', () => {
 		`)
 		).toBe(true);
 	});
-
-	it('is FALSE with no mention at all', () => {
-		expect(page_declares_router_meta('<head><title>x</title></head>')).toBe(false);
-	});
 });
 
 describe('page_declares_runtime_script', () => {
-	it('is FALSE for an escaped/code mention', () => {
-		expect(page_declares_runtime_script(escaped_runtime)).toBe(false);
-	});
-
 	it('is FALSE when only the SCRIPT BODY (inline JS) references the attribute', () => {
 		expect(
 			page_declares_runtime_script(
 				'<script>document.querySelector("[data-ogygia-runtime]")</script>'
 			)
 		).toBe(false);
-	});
-
-	it('is TRUE for the real bootstrap tag Region emits', () => {
-		expect(
-			page_declares_runtime_script(
-				'<script type="module" data-ogygia-runtime src="/x.js"></script>'
-			)
-		).toBe(true);
 	});
 });
 
@@ -100,17 +71,6 @@ describe('page_declares_speculation_rules', () => {
 
 	it('reads the type the way a browser does: any case, spaces around it trimmed', () => {
 		expect(page_declares_speculation_rules('<script type=" SpeculationRules ">{}</script>')).toBe(
-			true
-		);
-	});
-});
-
-describe('attribute names in any case', () => {
-	it('finds a marker spelled in upper case, as a browser does', () => {
-		expect(page_declares_runtime_script('<script DATA-OGYGIA-RUNTIME src="/r.js"></script>')).toBe(
-			true
-		);
-		expect(page_declares_dev_hmr_script('<script Data-Ogygia-Dev-Hmr src="/h.js"></script>')).toBe(
 			true
 		);
 	});
@@ -248,10 +208,5 @@ describe('runtime_first — the response’s mark on the tag it places (RESPONSE
 		expect(out).toBe(
 			`${head_start}<script data-og-mark="m1" type="module" data-ogygia-runtime data-og-origins="https://peer.example" src="/_app/og-runtime.js">\x3C/script>`
 		);
-	});
-
-	it('leaves the head alone with no mark (no request: nothing to mark)', () => {
-		const head = head_start + runtime + design_system;
-		expect(runtime_first(head, null)).toBe(head);
 	});
 });

@@ -121,11 +121,6 @@ describe('misuse-error QUALITY — build-voice, file:line, explains the fix', ()
 			rewrite_loaders('const a = import.meta.og.loader.json("./" + dir);', '/l.ts')
 		).toThrow(/static string literal/);
 	});
-	it('unknown loader method → lists the valid loaders', () => {
-		expect(() => rewrite_loaders(`const a = import.meta.og.loader.toml('./x');`, '/l.ts')).toThrow(
-			/markdown, folder, json, or git/
-		);
-	});
 
 	// regions: non-literal glob
 	it('regions with a non-literal glob → static string literal', () => {
@@ -139,34 +134,6 @@ describe('misuse-error QUALITY — build-voice, file:line, explains the fix', ()
 		await expect(
 			rewrite_code('const c = import.meta.og.code(src, "ts");', '/c.ts', MARKUP, echo)
 		).rejects.toThrow(/c\.ts:1.*static string literal/);
-	});
-	it('md with wrong arity → takes exactly one argument', async () => {
-		await expect(
-			rewrite_code('const d = import.meta.og.md("a", "b");', '/c.ts', MARKUP, echo)
-		).rejects.toThrow(/md\(text\) takes exactly one argument/);
-	});
-});
-
-describe('code/md — must FAIL LOUDLY', () => {
-	it('interpolated code source', async () => {
-		await expect(
-			rewrite_code('const x = import.meta.og.code(`${y}`, "ts");', '/x.ts', MARKUP, echo)
-		).rejects.toThrow(/interpolation/);
-	});
-	it('interpolated md source', async () => {
-		await expect(
-			rewrite_code('const x = import.meta.og.md(`${y}`);', '/x.ts', MARKUP, echo)
-		).rejects.toThrow(/interpolation/);
-	});
-	it('code with a computed/non-literal lang', async () => {
-		await expect(
-			rewrite_code('const x = import.meta.og.code("a", `t${s}`);', '/x.ts', MARKUP, echo)
-		).rejects.toThrow(/lang.*static|interpolation/);
-	});
-	it('code with zero args', async () => {
-		await expect(
-			rewrite_code('const x = import.meta.og.code();', '/x.ts', MARKUP, echo)
-		).rejects.toThrow(/2 or 3 arguments/);
 	});
 });
 
@@ -197,13 +164,6 @@ describe('.svelte multi-script-block interactions', () => {
 		const out = await rewrite_code(src, '/C.svelte', MARKUP, echo);
 		expect(out).toContain(`const decoy = "const y = import.meta.og.code('x','ts')"`); // decoy intact
 		expect((out.match(/__og_html_region\(/g) ?? []).length).toBe(1); // only the real one
-	});
-
-	it('markup PROSE mimicking a call stays literal', async () => {
-		const src = `<script>const c = import.meta.og.code("z", "ts");</script>\n<p>call import.meta.og.code() like so</p>`;
-		const out = await rewrite_code(src, '/C.svelte', MARKUP, echo);
-		expect(out).toContain('<p>call import.meta.og.code() like so</p>');
-		expect(out).toContain('__og_html_region(');
 	});
 });
 

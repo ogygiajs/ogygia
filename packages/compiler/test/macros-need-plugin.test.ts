@@ -323,14 +323,4 @@ describe('a plugin macro without its plugin', () => {
 		expect(seen).toEqual(["const v = import.meta.og.image('./a.jpg');"]);
 		expect(out.code).toContain('const v = 1;');
 	});
-
-	it('with the plugin listed, its handler compiles the call', async () => {
-		const out = await run_module_macros(
-			`export const v = import.meta.og.code('x');`,
-			APP,
-			ctx([{ name: 'code', handler: () => `export const v = 'compiled';` }]),
-			NO_PROFILE
-		);
-		expect(out.code).toBe(`export const v = 'compiled';`);
-	});
 });

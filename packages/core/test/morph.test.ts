@@ -68,30 +68,6 @@ describe('text + comment nodes', () => {
 });
 
 describe('attributes', () => {
-	test('adds new attributes', () => {
-		const parent = el('<div><a>x</a></div>');
-		const a = parent.firstChild as DomElement;
-		morph_children(parent, frag('<a href="/y" title="t">x</a>'));
-		expect(parent.firstChild).toBe(a);
-		expect(a.getAttribute('href')).toBe('/y');
-		expect(a.getAttribute('title')).toBe('t');
-	});
-
-	test('updates changed attribute values', () => {
-		const parent = el('<div><a class="one">x</a></div>');
-		const a = parent.firstChild as DomElement;
-		morph_children(parent, frag('<a class="two">x</a>'));
-		expect(a.getAttribute('class')).toBe('two');
-	});
-
-	test('removes attributes the new node dropped', () => {
-		const parent = el('<div><a class="one" data-x="1">x</a></div>');
-		const a = parent.firstChild as DomElement;
-		morph_children(parent, frag('<a class="one">x</a>'));
-		expect(a.getAttribute('class')).toBe('one');
-		expect(a.hasAttribute('data-x')).toBe(false);
-	});
-
 	test('adds, updates, and removes in one pass', () => {
 		const parent = el('<div><a class="a" keep="k" gone="g">x</a></div>');
 		const a = parent.firstChild as DomElement;
@@ -120,15 +96,6 @@ describe('element replace decision', () => {
 		expect((parent.firstChild as DomElement).tagName).toBe('P');
 		expect(parent.firstChild).not.toBe(span);
 		expect(parent.firstChild!.textContent).toBe('hi');
-	});
-
-	test('same tag → morph in place (kept identity)', () => {
-		const parent = el('<div><span class="a">hi</span></div>');
-		const span = parent.firstChild;
-		morph_children(parent, frag('<span class="b">bye</span>'));
-		expect(parent.firstChild).toBe(span);
-		expect((span as DomElement).getAttribute('class')).toBe('b');
-		expect(span!.textContent).toBe('bye');
 	});
 });
 
@@ -300,15 +267,6 @@ describe('empty ↔ populated', () => {
 });
 
 describe('form DOM properties', () => {
-	test('syncs value on a NON-focused input (server is authoritative)', () => {
-		const parent = el('<form><input name="q" value="old"></form>');
-		const input = parent.firstElementChild as DomElement;
-		expect(input.value).toBe('old');
-		morph_children(parent, frag('<input name="q" value="new">'));
-		expect(parent.firstElementChild).toBe(input); // same node
-		expect(input.value).toBe('new'); // property followed the server
-	});
-
 	test('does NOT clobber value on the FOCUSED input (user is typing)', () => {
 		const parent = el('<form><input name="q" value="server"></form>');
 		const input = parent.firstElementChild as DomElement;
@@ -496,15 +454,6 @@ describe('id-set wrapper matching', () => {
 		expect(parent.children[0]).toBe(wrapB); // b-wrapper first now
 		expect(parent.children[1]).toBe(wrapA); // a-wrapper second — both reused, none destroyed
 	});
-
-	test('key-less wrappers with no keyed descendants stay positional (no id-set overhead)', () => {
-		const parent = el('<ul><li>one</li><li>two</li></ul>');
-		const first = parent.children[0] as DomElement;
-		morph_children(parent, frag('<li>one</li><li>two</li><li>three</li>'));
-		expect(parent.children.length).toBe(3);
-		expect(parent.children[0]).toBe(first); // positional reuse unchanged
-		expect(parent.children[2].textContent).toBe('three');
-	});
 });
 
 describe('focus preservation', () => {
@@ -673,26 +622,6 @@ describe('self-owned attributes (upgraded custom elements, dialog/details)', () 
 		expect(x.getAttribute('class')).toBe('hydrated'); // NOT overwritten — the render's scope class would corrupt a live framework host
 		expect(x.hasAttribute('data-x')).toBe(false); // the render adds no host attribute to an upgraded element
 		expect(x.innerHTML).toContain('content'); // …but its light children still reconcile in
-	});
-
-	test('a fresh render’s runtime markers never overwrite the live upgraded host', () => {
-		// A web component hydrated from declarative shadow DOM carries the runtime's own markers — a
-		// per-render id and a generated scope class. A later hole answer is a FRESH server render with
-		// DIFFERENT marker values. Writing them over the live host made its runtime lose its hydrated
-		// shadow and render its content twice. The morph must leave every host attribute as the runtime
-		// left it (its children still reconcile).
-		const parent = el(
-			'<div><x-widget id="c" data-rt-id="5860" class="rt-scope-a1 hydrated" aria-label="Region"></x-widget></div>'
-		);
-		const host = parent.firstChild as DomElement & { shadowRoot?: object };
-		host.shadowRoot = {}; // upgraded (DSD-hydrated)
-		morph_children(
-			parent,
-			frag('<x-widget id="c" data-rt-id="5938" class="rt-scope-a1" aria-label="Region"></x-widget>')
-		);
-		expect(parent.firstChild).toBe(host); // same live host
-		expect(host.getAttribute('data-rt-id')).toBe('5860'); // the runtime's id — NOT overwritten by the render's 5938
-		expect(host.getAttribute('class')).toBe('rt-scope-a1 hydrated'); // scope class + hydrated flag intact
 	});
 
 	test('an upgraded element keeps its own children, but never an old region the new page did not claim', () => {

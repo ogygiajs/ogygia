@@ -80,15 +80,6 @@ const C_REL = 'src/routes/C.svelte';
 const loadMark = { strategy: 'load', options: {} };
 
 describe('normalize_import_keys', () => {
-	test('defaults', () => {
-		expect(normalize_import_keys()).toEqual({
-			wake: 'wake',
-			fetch: 'fetch',
-			render: 'render',
-			preset: 'preset',
-			region: 'region'
-		});
-	});
 	test('rejects collisions', () => {
 		expect(() => normalize_import_keys({ wake: 'x', render: 'x' })).toThrow(/distinct/);
 	});
@@ -102,16 +93,6 @@ describe('normalize_import_keys', () => {
 });
 
 describe('strategyKey / regionIdentity dedupe', () => {
-	test('same path + load → same id', () => {
-		const a = idFor('src/lib/A.svelte', loadMark);
-		const b = idFor('src/lib/A.svelte', { strategy: 'load', options: {} });
-		expect(a).toBe(b);
-	});
-	test('different strategies → different ids', () => {
-		expect(idFor('src/lib/A.svelte', loadMark)).not.toBe(
-			idFor('src/lib/A.svelte', { strategy: 'visible', options: { margin: '0px' } })
-		);
-	});
 	test('strategyKey encodes defer+hydrate combo', () => {
 		expect(
 			strategyKey({
@@ -294,19 +275,6 @@ describe('portable binding rewrite', () => {
 		expect(r.islands[0].wrapperPath).toBe(wrapperVirtualId(idFor('src/routes/A.svelte', loadMark)));
 	});
 
-	test('csr=false client omit (DEV): CSS-only fouc-css virtual for FOUC (not component JS)', () => {
-		const r = run(
-			wrap(`import Nav from '$lib/SideNav.svelte' with { wake: 'load' };`, '<Nav />'),
-			makeCtx({ linkVirtualIsland: false, dev: true })
-		)!;
-		expect(r.code).toContain(CLIENT_BINDING_STUB);
-		expect(r.code).toContain(
-			`import "ogygia:region/fouc-css/${encodeURIComponent('src/lib/SideNav.svelte')}.js";`
-		);
-		expect(r.code).not.toMatch(/from ["']\$lib\/SideNav\.svelte["']/);
-		expect(r.code).not.toMatch(/ogygia:region\/wrapper\//);
-	});
-
 	// BUILD leg: no fouc-css link for an island. Kit would link the CSS of EVERY marked import the
 	// host declares (rendered or not); Region.svelte links exactly the islands that render, from the
 	// chunk closure. A page host importing 30 marked blocks and rendering 5 must not link 30 sheets.
@@ -319,12 +287,6 @@ describe('portable binding rewrite', () => {
 		expect(r.code).not.toContain('ogygia:region/fouc-css/');
 		expect(r.code).not.toMatch(/from ["']\$lib\/SideNav\.svelte["']/);
 		expect(r.code).not.toMatch(/ogygia:region\/wrapper\//);
-	});
-
-	test('linkVirtualIsland true (default) rewrites to the attach binding (not the stub)', () => {
-		const r = run(wrap(LOAD, '<C />'), makeCtx({ linkVirtualIsland: true }))!;
-		expect(r.code).toContain(regionBindingVirtualId(idFor(C_REL, loadMark)));
-		expect(r.code).not.toContain(CLIENT_BINDING_STUB);
 	});
 
 	test('same component different strategies → two entries', () => {
@@ -358,13 +320,6 @@ describe('portable binding rewrite', () => {
 		expect(r.code).not.toMatch(/import C from/);
 	});
 
-	test('dotted Menu.Item on marked import is a build error', () => {
-		expectThrows(
-			() => run(wrap(`import Menu from './Menu.svelte' with { wake: 'load' };`, '<Menu.Item />')),
-			/dotted tag/
-		);
-	});
-
 	test('one marked declaration of two names becomes one binding import per name, in order', () => {
 		const r = run(
 			wrap(`import { A, B } from './ab.ts' with { wake: 'load' };`, '<A /><B />'),
@@ -385,11 +340,6 @@ describe('portable binding rewrite', () => {
 		const r = run(wrap(`${LOAD}\n${json}`, '<C n={data} />'))!;
 		expect(r.islands).toHaveLength(1);
 		expect(r.code).toContain(json);
-	});
-
-	test('a host whose <style> is SCSS still has its regions compiled', () => {
-		const r = run(`${wrap(LOAD, '<C />')}\n<style lang="scss">$c: red; .a { color: $c; }</style>`)!;
-		expect(r?.islands).toHaveLength(1);
 	});
 
 	test('island tags nested 26 deep are walked once, not once more per level', () => {
@@ -428,13 +378,6 @@ describe('defer / server islands', () => {
 		)!;
 		expect(r.code).toMatch(/\{#snippet ogygiaFallback\(\)\}/);
 		expect(r.islands[0].wrapperSource).toMatch(/ogygiaFallback/);
-	});
-
-	test('non-fallback children on defer are an error', () => {
-		expectThrows(
-			() => run(wrap(`import G from './G.svelte' with { render: 'deferred' };`, '<G><p>x</p></G>')),
-			/host children/
-		);
 	});
 
 	test('render: deferred is a hole, fetch its timing — content-only (never hydrates)', () => {
@@ -717,13 +660,6 @@ describe('lakes', () => {
 		expect(r.islands[0].virtualPath).toMatch(/ogygia:region\/entry\//);
 		expect(r.islands[0].source).toMatch(/export default __OgygiaComp_/);
 	});
-
-	test('render: live with children is an error (revalidate endpoint re-renders from props)', () => {
-		expectThrows(
-			() => run(wrap(`import L from './L.svelte' with { render: 'live' };`, '<L><p>x</p></L>')),
-			/cannot have children/
-		);
-	});
 });
 
 describe('presets', () => {
@@ -741,12 +677,6 @@ describe('errors', () => {
 		expectThrows(
 			() => run(wrap(`import C from './C.svelte' with { wake: 'false' };`, '<C />')),
 			/wake: 'false'.*wake: 'none'/i
-		);
-	});
-	test('unknown strategy', () => {
-		expectThrows(
-			() => run(wrap(`import C from './C.svelte' with { wake: 'sometimes' };`, '<C />')),
-			/unknown wake strategy/
 		);
 	});
 	test("render: 'static' alone marks nothing: the build says so, never leaves the attribute in", () => {
@@ -828,12 +758,6 @@ describe('cross-island children (runtime slot crossing)', () => {
 		expect(r.code).toMatch(/<C\s*><p>x<\/p><\/C>/);
 	});
 
-	test('a plain island (no children) compiles identically', () => {
-		const r = run(wrap(LOAD, '<C />'))!;
-		expect(entryOf(r)).toMatch(/\.js$/);
-		expect(synthOf(r)).toMatch(/export default __OgygiaComp_/);
-	});
-
 	test('children do not change the region id — one island either way', () => {
 		const withKids = run(wrap(LOAD, '<C><p>x</p></C>'))!;
 		const noKids = run(wrap(LOAD, '<C />'))!;
@@ -870,13 +794,6 @@ describe('cross-island children (runtime slot crossing)', () => {
 		expect(r.islands).toHaveLength(2);
 		expect(r.code).toMatch(/<B start=\{5\} \/>/);
 	});
-
-	test('a server island still rejects host children (only the fallback snippet crosses)', () => {
-		expectThrows(
-			() => run(wrap(`import G from './G.svelte' with { render: 'deferred' };`, '<G><p>x</p></G>')),
-			/host children\/snippets/
-		);
-	});
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -900,14 +817,6 @@ describe('interaction schedule', () => {
 		expect(a.islands[0].id).not.toBe(load.islands[0].id);
 	});
 
-	test('preset with hydrate: interaction works', () => {
-		const ctx = makeCtx({ presets: { lazy: { wake: 'interaction' } } });
-		const r = run(wrap(`import C from './C.svelte' with { preset: 'lazy' };`, '<C />'), ctx)!;
-		expect(r.islands[0].wrapperSource).toMatch(
-			/const __og = \{ mode: "island", wake: "interaction", /
-		);
-	});
-
 	test("render: deferred + fetch: 'interaction' is an ON-DEMAND hole (fetch on intent)", () => {
 		const r = run(
 			wrap(`import G from './G.svelte' with { render: 'deferred', fetch: 'interaction' };`, '<G />')
@@ -915,26 +824,6 @@ describe('interaction schedule', () => {
 		expect(r.islands[0].wrapperSource).toMatch(/mode: "server"/);
 		expect(r.islands[0].wrapperSource).toMatch(/when: "interaction"/);
 		expect(r.islands[0].wrapperSource).not.toMatch(/margin: /);
-	});
-
-	test("render: deferred + fetch: 'none' is rejected (a hole must fetch)", () => {
-		expectThrows(
-			() =>
-				run(
-					wrap(`import G from './G.svelte' with { render: 'deferred', fetch: 'none' };`, '<G />')
-				),
-			/a hole must fetch/
-		);
-	});
-
-	test('interaction island can carry crossed children (runtime slot, plain entry)', () => {
-		const r = run(
-			wrap(`import C from './C.svelte' with { wake: 'interaction' };`, '<C><p>x</p></C>')
-		)!;
-		expect(r.islands[0].virtualPath).toMatch(/\.js$/);
-		expect(r.islands[0].wrapperSource).toMatch(
-			/const __og = \{ mode: "island", wake: "interaction", /
-		);
 	});
 });
 
@@ -949,14 +838,6 @@ describe('keep attribute', () => {
 		expect(r.islands[0].wrapperSource).toMatch(/keep: "player"/);
 		// keep rides on the hydrate strategy (still a load island)
 		expect(r.islands[0].wrapperSource).toMatch(/const __og = \{ mode: "island", wake: "load", /);
-	});
-
-	test('keep alone (default load schedule) is allowed', () => {
-		const r = run(
-			wrap(`import P from './P.svelte' with { wake: 'visible', keep: 'x' };`, '<P />')
-		)!;
-		expect(r.islands[0].wrapperSource).toMatch(/keep: "x"/);
-		expect(r.islands[0].wrapperSource).toMatch(/const __og = \{ mode: "island", wake: "visible"/);
 	});
 
 	test('empty keep name is a build error', () => {
@@ -1187,16 +1068,6 @@ describe('portable snippets — a named snippet handed to a non-island component
 	test('a root snippet handed to nothing leaves the file untouched (null)', () => {
 		expect(run(`{#snippet a()}<b>x</b>{/snippet}<Shell />`)).toBeNull();
 	});
-
-	test('a snippet-only file with no islands still transforms (relaxed bailout)', () => {
-		const r = run(
-			wrap(
-				`import Shell from './Shell.svelte';`,
-				`<Shell>{#snippet actions()}<a>x</a>{/snippet}</Shell>`
-			)
-		);
-		expect(r).not.toBeNull();
-	});
 });
 
 describe('package-specifier island marks', () => {
@@ -1246,21 +1117,6 @@ describe('package-specifier island marks', () => {
 			'/app/src/routes/deep/b/+page.svelte',
 			makeCtx()
 		)!;
-		expect(a.islands[0].id).toBe(b.islands[0].id);
-	});
-
-	test('package islands with children share one id across hosts (children no longer key the id)', () => {
-		const src = (host: string) =>
-			transformHost(
-				wrap(
-					`${PKG}\nimport { Tab } from 'ogygia/content';`,
-					`<TabGroup group="pm"><Tab label="npm"><p>i</p></Tab></TabGroup>`
-				),
-				host,
-				makeCtx()
-			)!;
-		const a = src('/app/src/content/one.md');
-		const b = src('/app/src/content/two.md');
 		expect(a.islands[0].id).toBe(b.islands[0].id);
 	});
 

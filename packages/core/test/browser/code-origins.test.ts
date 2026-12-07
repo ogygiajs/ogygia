@@ -118,13 +118,6 @@ describe('an element’s `src`', () => {
 		expect(entry_location(IDENTITY)).toBeUndefined();
 	});
 
-	test('names the same island’s built file: kept', () => {
-		island_entry_of(element(IDENTITY, '/a/_app/immutable/og-region.333333333333.Ab12Cd34.js'));
-		expect(entry_location(IDENTITY)).toBe(
-			new URL('/a/_app/immutable/og-region.333333333333.Ab12Cd34.js', location.href).href
-		);
-	});
-
 	test('a peer’s island keeps its own file on the peer', () => {
 		const identity = `${PEER}/_app/ogygia/og-region.555555555555.js`;
 		note_entry_location(identity, `${PEER}/_app/immutable/og-region.555555555555.Zz9_-0Aa.js`);

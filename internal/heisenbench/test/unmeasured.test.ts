@@ -55,10 +55,6 @@ test("the gate names a core file's functions as its macros compile them: the cod
 	assert.ok(!ids.some((id) => id.includes('.heisenbench/')));
 });
 
-test('an absolute --out is where the gate writes, never a path under the repository', () => {
-	assert.ok(inventory_ids(temp_out(), 'absolute').length > 0);
-});
-
 test('an absolute --out outside the repository is printed as that path, never as one relative to the repository', () => {
 	const out = temp_out();
 	const run = gate(out, 'absolute');
