@@ -1,5 +1,11 @@
 # @ogygia/tsdown-plugin-svelte
 
+## 1.1.2
+
+### Patch Changes
+
+- [#2260](https://github.com/ogygiajs/ogygia/pull/2260) [`3d5042c`](https://github.com/ogygiajs/ogygia/commit/3d5042cab346f65ec2c133c897cc805cffe2e60c) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The README's tsdown config sets `fixedExtension: false`, so a shipped component's `./util.js` import finds the built file, the options table lists `tsconfig`, and the install notes give the Svelte 5.40 minimum and the tsconfig and classic TypeScript that types need.
+
 ## 1.1.1
 
 ### Patch Changes
