@@ -47,7 +47,7 @@ describe('.svelte multi-script-block interactions', () => {
 		const CODEC = `{ encode: (c) => c.v, decode: (v) => new C(v) }`;
 		const src = `<script lang="ts" generics="T extends Array<number>">export class C { static wire = import.meta.og.wire(${CODEC}); }</script>`;
 		const out = rewrite_wire(src, '/C.svelte', MARKUP);
-		expect(out).toContain("static [Symbol.for('ogygia.wire')]");
+		expect(out).toContain("static [globalThis.Symbol.for('ogygia.wire')]");
 		expect(out).toContain('generics="T extends Array<number>"'); // the tag attr survives intact
 	});
 });

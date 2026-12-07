@@ -104,6 +104,14 @@ describe('prescan detection — raw source (pre-rewrite)', () => {
 		expect(moduleHasTransportable(src, '/app/c.ts')).toBe(true);
 	});
 	it('a REWRITTEN computed member is still detected', () => {
+		const src = rewrite_wire(
+			`export class C { static wire = import.meta.og.wire(${CODEC}); }`,
+			'/app/c.ts',
+			MARKUP
+		);
+		expect(moduleHasTransportable(src, '/app/c.ts')).toBe(true);
+	});
+	it('a hand-written computed member is detected', () => {
 		const src = `export class C { static [Symbol.for('ogygia.wire')] = ${CODEC}; }`;
 		expect(moduleHasTransportable(src, '/app/c.ts')).toBe(true);
 	});
