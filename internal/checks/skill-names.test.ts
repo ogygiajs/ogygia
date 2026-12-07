@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { workspace } from './doc-imports.ts';
 import { SKILL, check_skill_names, corpus_of, exported_by, shipped_prose } from './skill-names.ts';
+import { dedent } from '../../packages/core/src/contract/dedent.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const exports: Record<string, string[]> = { ogygia: ['preload', 'Region'] };
@@ -14,8 +15,10 @@ const exported = (name: string, spec: string) =>
 	spec in exports ? exports[spec].includes(name) : null;
 
 test('a name the prose says comes from our entry must be exported by it', () => {
-	const prose =
-		"- `preload(x)` from `'ogygia'` warms it.\n- `prefetchRegion(x)` from `'ogygia'` too.\n";
+	const prose = dedent`
+		- \`preload(x)\` from \`'ogygia'\` warms it.
+		- \`prefetchRegion(x)\` from \`'ogygia'\` too.
+	`;
 	assert.deepEqual(
 		check_skill_names(prose, new Set(['preload', 'prefetchRegion', 'ogygia']), exported),
 		[".claude/skills/ogygia/SKILL.md:2: 'ogygia' does not export `prefetchRegion`"]
@@ -38,7 +41,14 @@ test('a backticked name found nowhere fails once; examples, retired and short na
 });
 
 test('code blocks and the monorepo part are not read', () => {
-	const skill = '`real`\n```ts\nconst `madeUp` = 1;\n```\n## In this monorepo\n`alsoMadeUp`\n';
+	const skill = dedent`
+		\`real\`
+		\`\`\`ts
+		const \`madeUp\` = 1;
+		\`\`\`
+		## In this monorepo
+		\`alsoMadeUp\`
+	`;
 	const prose = shipped_prose(skill);
 	assert.equal(prose.split('\n').length, 5);
 	assert.deepEqual(check_skill_names(prose, new Set(['real']), exported), []);

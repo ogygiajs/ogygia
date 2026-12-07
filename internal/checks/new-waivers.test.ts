@@ -7,6 +7,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { new_waiver_problems, waiver_problem } from './new-waivers.ts';
+import { dedent } from '../../packages/core/src/contract/dedent.ts';
 
 test('a waiver with no reason is named; one with a reason, or no waiver, is not', () => {
 	for (const bare of [
@@ -38,16 +39,32 @@ test('only the lines a change adds are judged: an old bare waiver passes', () =>
 		git('config', 'user.name', 'test');
 		writeFileSync(
 			join(dir, 'A.svelte'),
-			'<script>\n\t// svelte-ignore state_referenced_locally\n</script>\n'
+			dedent`
+				<script>
+					// svelte-ignore state_referenced_locally
+				</script>
+			`
 		);
 		git('add', '-A');
 		git('commit', '-qm', 'base');
 		const base = git('rev-parse', 'HEAD').trim();
 		writeFileSync(
 			join(dir, 'A.svelte'),
-			'<script>\n\t// svelte-ignore state_referenced_locally\n\t// @ts-expect-error\n\tlet x = 1;\n</script>\n'
+			dedent`
+				<script>
+					// svelte-ignore state_referenced_locally
+					// @ts-expect-error
+					let x = 1;
+				</script>
+			`
 		);
-		writeFileSync(join(dir, 'b.ts'), '// @ts-expect-error a reason\nconst y: string = 1;\n');
+		writeFileSync(
+			join(dir, 'b.ts'),
+			dedent`
+				// @ts-expect-error a reason
+				const y: string = 1;
+			`
+		);
 		git('add', '-A');
 		git('commit', '-qm', 'change');
 		assert.deepEqual(new_waiver_problems(dir, base), [

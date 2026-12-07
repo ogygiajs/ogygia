@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { as_path, check_doc_refs, git_repo, type Repo } from './doc-refs.ts';
+import { dedent } from '../../packages/core/src/contract/dedent.ts';
 
 const repo = (files: Record<string, string>): Repo => ({
 	files: Object.keys(files),
@@ -12,7 +13,11 @@ const repo = (files: Record<string, string>): Repo => ({
 test('a backticked path in an agent doc that is gone fails, by file and line', () => {
 	const problems = check_doc_refs(
 		repo({
-			'AGENTS.md': '# x\n\nSee `packages/a/src/gone.ts` and `packages/a/src/here.ts`.\n',
+			'AGENTS.md': dedent`
+				# x
+
+				See \`packages/a/src/gone.ts\` and \`packages/a/src/here.ts\`.
+			`,
 			'packages/a/src/here.ts': ''
 		})
 	);
@@ -48,7 +53,10 @@ test('placeholders, globs, app paths and plain words are not paths', () => {
 test('a Test: line names a file that holds the test, a name wrapped over two lines too', () => {
 	const ok = check_doc_refs(
 		repo({
-			'internal/notes/n.md': 'Test: `e2e/a.spec.ts` › `the newest click\nwins`.\n',
+			'internal/notes/n.md': dedent`
+				Test: \`e2e/a.spec.ts\` › \`the newest click
+				wins\`.
+			`,
 			'e2e/a.spec.ts': "test('the newest click wins', () => {});"
 		})
 	);

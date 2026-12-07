@@ -100,7 +100,7 @@ export function check_workspace(ws: Workspace): string[] {
 		if (state.get(name) === 'done') return;
 		if (state.get(name) === 'open') {
 			const cycle = [...trail.slice(trail.indexOf(name)), name];
-			const key = [...cycle.slice(0, -1)].sort().join(' ');
+			const key = cycle.slice(0, -1).sort().join(' ');
 			if (!seen_cycles.has(key)) {
 				seen_cycles.add(key);
 				problems.push(`a dependency cycle between packages: ${cycle.join(' → ')}`);
