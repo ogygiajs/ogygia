@@ -421,3 +421,22 @@ describe('a portable snippet that captures a host store', () => {
 		expect(said).toMatch(/\+page\.svelte:9:7\b/);
 	});
 });
+
+describe("wake: 'false': the error sends the user nowhere they cannot go", () => {
+	it('names the fix and no note of this repository', () => {
+		const src = dedent`
+			<script>
+			import C from './C.svelte' with { wake: 'false' };
+			</script>
+			<C />
+		`;
+		let message = '';
+		try {
+			transformHost(src, '/app/src/routes/+page.svelte', ctx());
+		} catch (e) {
+			message = (e as Error).message;
+		}
+		expect(message).toContain("wake: 'none'");
+		expect(message).not.toMatch(/\b[A-Z]+\.md\b/);
+	});
+});
