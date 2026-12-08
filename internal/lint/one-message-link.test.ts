@@ -57,31 +57,27 @@ const HAND_WRITTEN = dedent`
 	export const f = ['https:', '', 'ogygiajs.dev', 'e', code].join('/');
 	export const g = new URL('/e/' + code, 'https://ogygiajs.dev');
 	export const h = 'HTTPS://OGYGIAJS.DEV/E/' + code;
+	export const i = /https:\\/\\/OGYGIAJS\\.DEV\\/e\\//i;
 	export const fine = 'https://example.com/e/' + code;
 `;
 
-test('text naming the docs host is an error in every form: a string, a template, concatenated, joined, a URL base, any case', () => {
-	assert.deepEqual(lint('packages/demo/src/thrown.ts', HAND_WRITTEN), [2, 3, 4, 5, 6, 7, 8, 9]);
+test('text naming the docs host is an error in every form: a string, a template, concatenated, joined, a URL base, a regex, any case', () => {
+	assert.deepEqual(lint('packages/demo/src/thrown.ts', HAND_WRITTEN), [2, 3, 4, 5, 6, 7, 8, 9, 10]);
 });
 
-test('a .svelte attribute naming the docs host is an error, beside one in its script', () => {
+test('in a .svelte file the rule reads the script; its markup is the markup check’s (internal/checks/svelte-markup-links.ts)', () => {
 	const source = dedent`
 		<script lang="ts">
 			const page = 'https://ogygiajs.dev/e/a';
 		</script>
 
-		<!-- https://ogygiajs.dev in a comment is prose -->
 		<a href="https://ogygiajs.dev/e/b">{page}</a>
 	`;
-	assert.equal(lint('packages/demo/src/Link.svelte', source).length, 2);
-	assert.equal(
-		lint('packages/demo/src/Plain.svelte', '<a href="https://example.com">x</a>\n').length,
-		0
-	);
+	assert.deepEqual(lint('packages/demo/src/Link.svelte', source), [2]);
 });
 
 test('the machine is linted too: only its builder module may name the host', () => {
-	assert.deepEqual(lint('packages/machine/src/run.ts', HAND_WRITTEN), [2, 3, 4, 5, 6, 7, 8, 9]);
+	assert.deepEqual(lint('packages/machine/src/run.ts', HAND_WRITTEN), [2, 3, 4, 5, 6, 7, 8, 9, 10]);
 	assert.deepEqual(lint('packages/machine/src/messages.ts', HAND_WRITTEN), []);
 });
 
