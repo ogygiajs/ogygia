@@ -98,7 +98,7 @@ export function modulepreload_tag(href: string): string {
 /** The runtime script's `onerror`: its message code's link (messages/core.ts `runtime_load_failed`). */
 /** The runtime script's `onerror`: its code's line in the console, in single quotes (it is a
  *  double-quoted attribute's value). */
-export const runtime_load_failed_script = `console.error('${code_line('runtime_load_failed')}')`;
+export const runtime_load_failed_script: string = `console.error('${code_line('runtime_load_failed')}')`;
 
 /**
  * The runtime bootstrap: its module script, then a `modulepreload` for each of its static imports
