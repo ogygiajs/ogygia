@@ -211,7 +211,10 @@ describe('head mark', () => {
 	test("a module of Svelte's compiled output (a precompiled component) ships it", () => {
 		expect(
 			head(script(`\timport Pre from './pre.js';`), {
-				'src/lib/pre.js': `import * as $ from 'svelte/internal/client';\nexport default $;\n`
+				'src/lib/pre.js': `${dedent`
+					import * as $ from 'svelte/internal/client';
+					export default $;
+				`}\n`
 			})
 		).toBe(true);
 	});
@@ -234,13 +237,23 @@ describe('head mark', () => {
 		`}\n${body}\n`
 	});
 	const rendering = (markup: string, imports = '') =>
-		`<script>\n${imports}\n\tlet { top, children, show = true } = $props();\n</script>\n${markup}\n`;
+		`${dedent`
+			<script>
+			${imports}
+				let { top, children, show = true } = $props();
+			</script>
+			${markup}
+		`}\n`;
 
 	test('a snippet the page passes, which wakes as its own entry, ships it: the walk cannot read that entry, so it fails closed', () => {
 		expect(
 			head(rendering('{@render top?.()}'), {
 				...META,
-				...page_with('<Island>\n\t{#snippet top()}<Meta />{/snippet}\n</Island>')
+				...page_with(dedent`
+					<Island>
+						{#snippet top()}<Meta />{/snippet}
+					</Island>
+				`)
 			})
 		).toBe(true);
 	});
@@ -264,7 +277,10 @@ describe('head mark', () => {
 		[
 			'<svelte:component> of an imported component',
 			'<svelte:component this={C} />',
-			"\timport Meta from './Meta.svelte';\n\tconst C = Meta;",
+			dedent`
+					import Meta from './Meta.svelte';
+					const C = Meta;
+			`,
 			{}
 		],
 		[
@@ -272,7 +288,13 @@ describe('head mark', () => {
 			'{@render shared()}',
 			"\timport { shared } from './Snips.svelte';",
 			{
-				'src/lib/Snips.svelte': `<script module>\n\timport Meta from './Meta.svelte';\n\texport { shared };\n</script>\n{#snippet shared()}<Meta />{/snippet}\n`
+				'src/lib/Snips.svelte': `${dedent`
+					<script module>
+						import Meta from './Meta.svelte';
+						export { shared };
+					</script>
+					{#snippet shared()}<Meta />{/snippet}
+				`}\n`
 			}
 		],
 		['a dynamic import()', '{#await import("./Meta.svelte") then M}<M.default />{/await}', '', {}],
