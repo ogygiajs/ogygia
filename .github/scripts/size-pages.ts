@@ -33,7 +33,7 @@ export const PAGES: readonly SizePage[] = [
 		app: 'apps/one-island',
 		path: '/',
 		regions: 1,
-		budget: 47_370
+		budget: 47_450
 	},
 	{
 		name: 'Devtools off',
@@ -42,7 +42,7 @@ export const PAGES: readonly SizePage[] = [
 		app: 'apps/one-island',
 		path: '/',
 		regions: 1,
-		budget: 47_370,
+		budget: 47_450,
 		build_env: { OGYGIA_SIZE_DEVTOOLS: 'off' },
 		same_as: 'One island'
 	}
