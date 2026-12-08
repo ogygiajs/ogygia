@@ -198,7 +198,7 @@ const PROFILES: Array<{
 		name: 'Live regions',
 		blurb: 'streaming held regions',
 		marks: { complete: true, hydrate: ['load'], live: true, morph: true },
-		budget: 34_600
+		budget: 34_750
 	},
 	{
 		name: 'Context',

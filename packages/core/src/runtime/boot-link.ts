@@ -15,6 +15,29 @@ import { create_soft_refresh } from './soft-refresh.ts';
 import { kit_hydrates_page } from './kit-boot.ts';
 import { KitBoot, kit_meta_of } from '../wire-markup.ts';
 import { HAS } from 'ogygia:boot';
+import type {
+	L_KIT_BOOT,
+	L_REGISTER_ISLAND_GRAPH,
+	L_IS_WARMED_MODULE,
+	L_WARM_ISLAND_MODULE,
+	L_RUNS_ENTRY,
+	L_NOTE_ENTRY_LOCATION,
+	L_PARSE_PAGE_DOCUMENT,
+	L_VOUCH_PAGE_ANSWER,
+	L_REGIONS_IN_SHADOW,
+	L_SHEETS_IN_USE,
+	L_YIELD_TASK,
+	L_ADOPT_RESPONSE,
+	L_LOAD_SLOT,
+	L_PRIORITY,
+	L_FETCH_PRIORITY_OF,
+	L_LOAD_DEVALUE,
+	L_NEEDS_DEVALUE,
+	L_STALE,
+	L_SOFT,
+	L_SRCSET_CANDIDATES,
+	L_REACH
+} from './boot-link-index.ts';
 import { lazy_hooks } from 'ogygia:boot/hooks';
 import {
 	forms,
@@ -32,6 +55,7 @@ import {
 	F_INTERACTION,
 	F_LAKES,
 	F_MORPH,
+	F_NAV,
 	F_ROUTER,
 	F_WIRE_CLASSES
 } from '../contract/features.ts';
@@ -81,26 +105,54 @@ type Lakes = typeof import('./lakes.ts');
 type Forms = typeof import('./form-continuity.ts');
 type SourceFrames = typeof import('./frames.ts');
 
+/** A place only the page navigation (./router-nav.ts) reads: `null` in a build with neither the
+ *  router nor the MPA handle, the two that load it (`F_NAV`, ../contract/features.ts). */
+export type Nav<T> = T | null;
+
+/** The navigation's places ({@link Nav}), by their index (./boot-link-index.ts). */
+export type NavPlace =
+	| typeof L_KIT_BOOT
+	| typeof L_REGISTER_ISLAND_GRAPH
+	| typeof L_IS_WARMED_MODULE
+	| typeof L_WARM_ISLAND_MODULE
+	| typeof L_RUNS_ENTRY
+	| typeof L_NOTE_ENTRY_LOCATION
+	| typeof L_PARSE_PAGE_DOCUMENT
+	| typeof L_VOUCH_PAGE_ANSWER
+	| typeof L_REGIONS_IN_SHADOW
+	| typeof L_SHEETS_IN_USE
+	| typeof L_YIELD_TASK
+	| typeof L_ADOPT_RESPONSE
+	| typeof L_LOAD_SLOT
+	| typeof L_PRIORITY
+	| typeof L_FETCH_PRIORITY_OF
+	| typeof L_LOAD_DEVALUE
+	| typeof L_NEEDS_DEVALUE
+	| typeof L_STALE
+	| typeof L_SOFT
+	| typeof L_SRCSET_CANDIDATES
+	| typeof L_REACH;
+
 export type BootLink = [
 	kit_hydrates_page: typeof import('./kit-boot.ts').kit_hydrates_page,
-	KitBoot: { document_has(doc: ParentNode): boolean },
+	KitBoot: Nav<{ document_has(doc: ParentNode): boolean }>,
 	ABSOLUTE_URL_SCHEME: RegExp,
-	register_island_graph: typeof import('./island-graph-preload.ts').register_island_graph,
-	is_warmed_module: typeof import('./island-warm.ts').is_warmed_module,
-	warm_island_module: typeof import('./island-warm.ts').warm_island_module,
-	runs_entry: typeof import('./region-attrs.ts').runs_entry,
-	note_entry_location: typeof import('./entry-locations.ts').note_entry_location,
+	register_island_graph: Nav<typeof import('./island-graph-preload.ts').register_island_graph>,
+	is_warmed_module: Nav<typeof import('./island-warm.ts').is_warmed_module>,
+	warm_island_module: Nav<typeof import('./island-warm.ts').warm_island_module>,
+	runs_entry: Nav<typeof import('./region-attrs.ts').runs_entry>,
+	note_entry_location: Nav<typeof import('./entry-locations.ts').note_entry_location>,
 	props_sidecar_of: typeof import('./sidecar.ts').props_sidecar_of,
 	parse_region_html: typeof import('./html-sink.ts').parse_region_html,
-	parse_page_document: typeof import('./html-sink.ts').parse_page_document,
+	parse_page_document: Nav<typeof import('./html-sink.ts').parse_page_document>,
 	init_shadow_registries: typeof import('./html-sink.ts').init_shadow_registries,
 	set_inner_html: typeof import('./html-sink.ts').set_inner_html,
-	vouch_page_answer: typeof import('./html-sink.ts').vouch_page_answer,
+	vouch_page_answer: Nav<typeof import('./html-sink.ts').vouch_page_answer>,
 	vouch_page_html: typeof import('./html-sink.ts').vouch_page_html,
 	runtime_session: typeof import('./session.ts').runtime_session,
-	regions_in_shadow: typeof import('./connected.ts').regions_in_shadow,
-	sheets_in_use: typeof import('./region-sheets.ts').sheets_in_use,
-	yield_task: typeof import('./schedule.ts').yield_task,
+	regions_in_shadow: Nav<typeof import('./connected.ts').regions_in_shadow>,
+	sheets_in_use: Nav<typeof import('./region-sheets.ts').sheets_in_use>,
+	yield_task: Nav<typeof import('./schedule.ts').yield_task>,
 	hooks: import('../contract/runtime-hooks.ts').LazyHooks | 0,
 	/** DOM ownership (./ownership.ts): which children Svelte's walk enters, and self-owned elements */
 	walk_enters: typeof import('./ownership.ts').walk_enters,
@@ -112,24 +164,24 @@ export type BootLink = [
 	/** a document's side channels, the server's own only (./response-mark.ts, RESPONSE-MARK) */
 	server_channel: typeof import('./response-mark.ts').server_channel,
 	/** the kept runtime script takes the next response's mark and code origins (./response-mark.ts) */
-	adopt_response: typeof import('./response-mark.ts').adopt_response,
+	adopt_response: Nav<typeof import('./response-mark.ts').adopt_response>,
 	/** the load scheduler's queue (./load-scheduler.ts), and a load class as a flight priority and
 	 *  as a fetch priority (./load-class.ts) */
-	LoadSlot: typeof import('./load-scheduler.ts').LoadSlot,
-	PRIORITY: typeof import('./load-class.ts').PRIORITY,
-	fetch_priority_of: typeof import('./load-class.ts').fetch_priority_of,
+	LoadSlot: Nav<typeof import('./load-scheduler.ts').LoadSlot>,
+	PRIORITY: Nav<typeof import('./load-class.ts').PRIORITY>,
+	fetch_priority_of: Nav<typeof import('./load-class.ts').fetch_priority_of>,
 	/** devalue, loaded when a page needs it (./devalue-lane.ts) */
-	load_devalue: typeof import('./devalue-lane.ts').load_devalue,
+	load_devalue: Nav<typeof import('./devalue-lane.ts').load_devalue>,
 	devalue: typeof import('./devalue-lane.ts').devalue,
 	with_devalue: typeof import('./devalue-lane.ts').with_devalue,
-	needs_devalue: typeof import('./devalue-lane.ts').needs_devalue,
+	needs_devalue: Nav<typeof import('./devalue-lane.ts').needs_devalue>,
 	/** the runtime's messages (../messages/core.ts), as a lazy chunk throws and logs them (../messages/lazy.ts) */
 	OgygiaError: typeof import('../messages/core.ts').OgygiaError,
 	warn: typeof import('../messages/core.ts').warn,
 	/** what a machine's task answers once its visit is left (`@ogygia/machine`, which the boot runs on) */
-	STALE: typeof import('@ogygia/machine').STALE,
+	STALE: Nav<typeof import('@ogygia/machine').STALE>,
 	/** the page's soft refresh (./soft-refresh.ts): `invalidateAll`, with the router or without it */
-	soft: import('./soft-refresh.ts').SoftRefresh,
+	soft: Nav<import('./soft-refresh.ts').SoftRefresh>,
 	is_deferred: typeof import('./region-attrs.ts').is_deferred,
 	ours_on_kit_document: typeof import('./region-attrs.ts').ours_on_kit_document,
 	region_ssr_truncated: typeof import('./region-attrs.ts').region_ssr_truncated | null,
@@ -149,18 +201,23 @@ export type BootLink = [
 	fragment_target: typeof import('./fragment.ts').fragment_target | null,
 	resolve_address: typeof import('./interaction.ts').resolve_address | null,
 	wire_codec: typeof import('./wire-on-use.ts').wire_codec,
-	srcset_candidates: typeof import('../srcset.ts').srcset_candidates,
+	srcset_candidates: Nav<typeof import('../srcset.ts').srcset_candidates>,
 	page_classes_for: typeof import('./wire-classes.ts').page_classes_for | null,
 	page_values_ready: typeof import('./wire-classes.ts').page_values_ready | null,
 	page_value_reviver: typeof import('./wire-classes.ts').page_value_reviver | null,
 	page_applied: typeof import('./wire-classes.ts').page_applied | null,
 	page_text_ready: typeof import('./wire-classes.ts').page_text_ready | null,
-	reach: typeof import('./region-reach.ts').REACH,
+	reach: Nav<typeof import('./region-reach.ts').REACH>,
 	sleep_watch: typeof import('./drift-watch.ts').sleep_watch,
 	scrolled: typeof import('./scrolled.ts').scrolled,
 	answer_slots: typeof import('./slot-keep.ts').answer_slots,
 	give_answer_slots: typeof import('./slot-keep.ts').give_answer_slots
 ];
+
+/** The boot's link as the page navigation reads it: its own places filled (./lazy-link.ts `nav_link`). */
+export type NavLink = {
+	[K in keyof BootLink]: K extends `${NavPlace}` ? NonNullable<BootLink[K]> : BootLink[K];
+};
 
 const KIT_PAGES = typeof __OGYGIA_KIT_PAGES__ !== 'undefined' ? __OGYGIA_KIT_PAGES__ : true;
 const FORMS_ON =
@@ -168,6 +225,9 @@ const FORMS_ON =
 const KIT_META = { document_has: (doc: ParentNode): boolean => kit_meta_of(doc) === true };
 const no_kit = (): boolean => false;
 const no_graph: typeof register_island_graph = () => {};
+const kit_boot = (): { document_has(doc: ParentNode): boolean } => (KIT_PAGES ? KitBoot : KIT_META);
+const graph_reader = (): typeof register_island_graph =>
+	HAS & F_GRAPH ? register_island_graph : no_graph;
 
 /** A lazy chunk, as the boot imports it: it takes the boot's link (./lazy-link.ts `init`). */
 export type LazyChunk = { init(link: BootLink): void };
@@ -191,24 +251,24 @@ export function link_boot(): BootLink {
 export function make_boot_link(): BootLink {
 	return [
 		KIT_PAGES ? kit_hydrates_page : no_kit,
-		KIT_PAGES ? KitBoot : KIT_META,
+		HAS & F_NAV ? kit_boot() : null,
 		ABSOLUTE_URL_SCHEME,
-		HAS & F_GRAPH ? register_island_graph : no_graph,
-		is_warmed_module,
-		warm_island_module,
-		runs_entry,
-		note_entry_location,
+		HAS & F_NAV ? graph_reader() : null,
+		HAS & F_NAV ? is_warmed_module : null,
+		HAS & F_NAV ? warm_island_module : null,
+		HAS & F_NAV ? runs_entry : null,
+		HAS & F_NAV ? note_entry_location : null,
 		props_sidecar_of,
 		parse_region_html,
-		parse_page_document,
+		HAS & F_NAV ? parse_page_document : null,
 		init_shadow_registries,
 		set_inner_html,
-		vouch_page_answer,
+		HAS & F_NAV ? vouch_page_answer : null,
 		vouch_page_html,
 		runtime_session,
-		regions_in_shadow,
-		sheets_in_use,
-		yield_task,
+		HAS & F_NAV ? regions_in_shadow : null,
+		HAS & F_NAV ? sheets_in_use : null,
+		HAS & F_NAV ? yield_task : null,
 		lazy_hooks,
 		walk_enters,
 		is_self_owned,
@@ -216,18 +276,18 @@ export function make_boot_link(): BootLink {
 		server_body_attributes,
 		server_body_child,
 		server_channel,
-		adopt_response,
-		LoadSlot,
-		PRIORITY,
-		fetch_priority_of,
-		load_devalue,
+		HAS & F_NAV ? adopt_response : null,
+		HAS & F_NAV ? LoadSlot : null,
+		HAS & F_NAV ? PRIORITY : null,
+		HAS & F_NAV ? fetch_priority_of : null,
+		HAS & F_NAV ? load_devalue : null,
 		devalue,
 		with_devalue,
-		needs_devalue,
+		HAS & F_NAV ? needs_devalue : null,
 		OgygiaError,
 		warn,
-		STALE,
-		create_soft_refresh(),
+		HAS & F_NAV ? STALE : null,
+		HAS & F_NAV ? create_soft_refresh() : null,
 		is_deferred,
 		KIT_PAGES ? ours_on_kit_document : no_kit,
 		import.meta.env.DEV ? region_ssr_truncated : null,
@@ -247,13 +307,13 @@ export function make_boot_link(): BootLink {
 		HAS & F_ROUTER ? router.fragment_target : null,
 		HAS & F_INTERACTION ? interaction.resolve_address : null,
 		wire_codec,
-		srcset_candidates,
+		HAS & F_NAV ? srcset_candidates : null,
 		HAS & F_WIRE_CLASSES ? wire_classes.page_classes_for : null,
 		HAS & F_WIRE_CLASSES ? wire_classes.page_values_ready : null,
 		HAS & F_WIRE_CLASSES ? wire_classes.page_value_reviver : null,
 		HAS & F_WIRE_CLASSES ? wire_classes.page_applied : null,
 		HAS & F_WIRE_CLASSES ? wire_classes.page_text_ready : null,
-		REACH,
+		HAS & F_NAV ? REACH : null,
 		sleep_watch,
 		scrolled,
 		answer_slots,

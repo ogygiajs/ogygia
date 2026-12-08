@@ -66,9 +66,9 @@
 		"id": "head-markers-left",
 		"file": "packages/core/src/runtime/hydrate-core.ts",
 		"in": "hydrate_island",
-		"code": "neutralize_head_hydration_markers();",
+		"code": "head!.neutralize_head_hydration_markers();",
 		"operator": "statement",
-		"from": "neutralize_head_hydration_markers();",
+		"from": "head!.neutralize_head_hydration_markers();",
 		"to": ""
 	},
 	{
@@ -454,7 +454,7 @@
 	},
 	{
 		"id": "head-open-confirmed-twice",
-		"file": "packages/core/src/runtime/hydrate-core.ts",
+		"file": "packages/core/src/runtime/head-copies.ts",
 		"in": "neutralize_head_hydration_markers",
 		"code": "pending_open = null;",
 		"operator": "statement",

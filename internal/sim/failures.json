@@ -3416,6 +3416,12 @@
 			"name": "a lazy chunk that runs before the boot handed it its link says so loudly, by its code and the link"
 		},
 		{
+			"site": "packages/core/src/runtime/router-nav.ts > nav_link > throw:0",
+			"reason": "a test reaches its recovery path; the throw removed turns the test red",
+			"test": "packages/core/test/lazy-link.test.ts",
+			"name": "the navigation, loaded by a build that left its places out of the link, says so loudly"
+		},
+		{
 			"site": "packages/core/src/runtime/reconcile.ts > morph_sync_attributes > throw:0",
 			"reason": "a test reaches its recovery path; the throw removed turns the test red",
 			"test": "packages/core/test/lazy-link.test.ts",

@@ -32,7 +32,7 @@ const MARKERS: Internal = {
 	upstream: "Svelte's SSR hydration comment markers",
 	used_by: [
 		'packages/core/src/runtime/svelte-markers.ts',
-		'packages/core/src/runtime/hydrate-core.ts (the region envelope, neutralize_head_hydration_markers)',
+		'packages/core/src/runtime/hydrate-core.ts (the region envelope), packages/core/src/runtime/head-copies.ts (neutralize_head_hydration_markers)',
 		'packages/core/src/runtime/region-attrs.ts (region_ssr_truncated)',
 		'packages/devtools/src/profiler/amondin.ts (the markers counted)'
 	],
