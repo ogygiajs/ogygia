@@ -55,7 +55,7 @@ it('a region with a box of its own is read by it', () => {
 	expect((box?.bottom ?? 0) - (box?.top ?? 0)).toBeCloseTo(70, 0);
 });
 
-it('the box agrees with the viewport watch: on screen, it crosses the screen; with no box, it is not on screen, unless it is an element with no size yet, which may grow (#2470 review 9), or a region with nothing in it, which lies where it sits (#2722)', () => {
+it('the box agrees with the viewport watch: on screen, it crosses the screen; with no box, it is not on screen, unless it is an element with no size yet, which may grow (#2470 review 9), or a region with nothing in it, which lies where it sits (#2722)', async () => {
 	for (const inner of [
 		'<div style="height: 40px"></div>',
 		'<span style="display:contents"><div style="height: 30px"></div></span>',
@@ -74,9 +74,8 @@ it('the box agrees with the viewport watch: on screen, it crosses the screen; wi
 		root?.remove();
 		const near = region(inner);
 		const near_box = drawn_box(near);
-		expect(on_screen(near), inner).toBe(
-			near_box !== null || inner.includes('height: 0') || inner === ''
-		);
+		if (inner === '') await expect.poll(() => on_screen(near), inner).toBe(true);
+		else expect(on_screen(near), inner).toBe(near_box !== null || inner.includes('height: 0'));
 		root?.remove();
 	}
 });
@@ -169,6 +168,89 @@ it('two empty regions straight in a tall page wrapper, one at the top and one fi
 	const after = await empties_fired(html, innerHeight * 4.5);
 	await expect.poll(() => after, { timeout: 2_000 }).toEqual([1, 1]);
 	scrollTo(0, 0);
+});
+
+const frames = async (n: number) => {
+	for (let i = 0; i < n; i++) await frame();
+};
+
+it('an empty region in a tall gap between two lines wakes when a jump lands in the gap (#2722)', async () => {
+	root = document.createElement('div');
+	root.innerHTML = `<div style="height: ${innerHeight * 2}px"></div><p>a</p><ogygia-region style="display:contents"></ogygia-region><p style="margin-top: 300vh">b</p>`;
+	document.body.prepend(root);
+	let fired = 0;
+	once_on_screen(root.querySelector('ogygia-region')!, '0px', () => fired++);
+	await frames(4);
+	expect(fired).toBe(0);
+	scrollTo(0, root.querySelector('p')!.getBoundingClientRect().bottom + scrollY + innerHeight);
+	await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
+	scrollTo(0, 0);
+});
+
+it('an empty region whose next box starts at its spot stays asleep when a jump lands inside that box, and wakes once scrolled to its spot (#2722)', async () => {
+	root = document.createElement('div');
+	root.innerHTML = `<div style="height: ${innerHeight * 2}px"></div><p>a</p><ogygia-region style="display:contents"></ogygia-region><div style="padding-top: 300vh"></div><p>b</p>`;
+	document.body.prepend(root);
+	let fired = 0;
+	once_on_screen(root.querySelector('ogygia-region')!, '0px', () => fired++);
+	const a = root.querySelector('p')!.getBoundingClientRect().bottom + scrollY;
+	scrollTo(0, a + innerHeight);
+	await frames(4);
+	expect(fired).toBe(0);
+	scrollTo(0, a - innerHeight / 2);
+	await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
+	scrollTo(0, 0);
+});
+
+it('an empty region in a scroller wakes when the scroller jumps to it, and not while the scroller hides it (#2722)', async () => {
+	root = document.createElement('div');
+	root.innerHTML = `<div data-scroller style="height: 200px; overflow: auto"><div style="height: 600px"></div><p>a</p><ogygia-region style="display:contents"></ogygia-region><p style="margin-top: 900px">b</p></div><div style="height: ${innerHeight * 2}px"></div>`;
+	document.body.prepend(root);
+	let fired = 0;
+	once_on_screen(root.querySelector('ogygia-region')!, '0px', () => fired++);
+	await frames(4);
+	expect(fired).toBe(0);
+	const scroller = root.querySelector<HTMLElement>('[data-scroller]')!;
+	scroller.scrollTop = 900;
+	await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
+});
+
+it('an empty region last on the page, three screens down, stays asleep on load and wakes once scrolled to (#2722)', async () => {
+	root = document.createElement('div');
+	root.innerHTML = `<div style="height: ${innerHeight * 3}px"></div><ogygia-region style="display:contents"></ogygia-region>`;
+	document.body.append(root);
+	let fired = 0;
+	once_on_screen(root.querySelector('ogygia-region')!, '0px', () => fired++);
+	await frames(4);
+	expect(fired).toBe(0);
+	scrollTo(0, document.documentElement.scrollHeight);
+	await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
+	scrollTo(0, 0);
+});
+
+it("a run of empty regions side by side reads each sibling's box once per settle (#2722)", async () => {
+	root = document.createElement('div');
+	root.innerHTML = `<p>a</p>${'<ogygia-region style="display:contents"></ogygia-region>'.repeat(60)}<div style="height: ${innerHeight * 3}px"></div><p>b</p>`;
+	document.body.prepend(root);
+	const [a, b] = root.querySelectorAll('p');
+	const read = Object.getOwnPropertyDescriptor(Element.prototype, 'getBoundingClientRect')!
+		.value as () => DOMRect;
+	let reads = 0;
+	for (const p of [a, b])
+		p.getBoundingClientRect = function (this: Element) {
+			reads++;
+			return read.call(this);
+		};
+	const stops = Array.from(root.querySelectorAll('ogygia-region'), (el) =>
+		watch_viewport(el, '0px', () => {})
+	);
+	await frames(4);
+	reads = 0;
+	window.dispatchEvent(new Event('resize'));
+	await frames(2);
+	for (const stop of stops) stop();
+	expect(reads).toBeGreaterThan(0);
+	expect(reads).toBeLessThanOrEqual(4);
 });
 
 async function seen_after_move(wrap: string, moved: string): Promise<void> {
