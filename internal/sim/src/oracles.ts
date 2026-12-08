@@ -251,9 +251,11 @@ function cut_for(world: World, realm: string, path: string): boolean {
 }
 
 /**
- * `shown` and `fresh` with their shadow sheets left out where one side has none and a render that one of `realms` loaded, its page or a region
- * answer, was cut short on purpose ({@link cut_for}): its hosts have no shadow root that needs the
- * sheet, as {@link rewrite_rendered} excuses their render.
+ * `shown` and `fresh` where a render that one of `realms` loaded, its page or a region answer, was
+ * cut short on purpose ({@link cut_for}): each shadow sheet without the hosts that own it (a sheet
+ * the cut page's hosts would own came only from its region answers'), and every sheet left out
+ * where one side has none (its hosts have no shadow root that needs one), as
+ * {@link rewrite_rendered} excuses their render. Otherwise as they are.
  */
 export function cut_sheets_out(
 	world: World,
@@ -263,12 +265,19 @@ export function cut_sheets_out(
 	fresh: string
 ): [string, string] {
 	const path = new URL(url).pathname;
-	if (
-		(shadow_sheets(shown).length === 0) === (shadow_sheets(fresh).length === 0) ||
-		!realms.some((r) => cut_for(world, r, path))
-	)
-		return [shown, fresh];
-	return [shadow_sheets_out(shown), shadow_sheets_out(fresh)];
+	if (!realms.some((r) => cut_for(world, r, path))) return [shown, fresh];
+	const [a, b] = [unowned(shown), unowned(fresh)];
+	return (shadow_sheets(a).length === 0) === (shadow_sheets(b).length === 0)
+		? [a, b]
+		: [shadow_sheets_out(a), shadow_sheets_out(b)];
+}
+
+/** A normalized DOM with each shadow sheet's owners left out. */
+function unowned(s: string): string {
+	return s
+		.split('\n')
+		.map((l) => (SHADOW_SHEET_LINE.test(l) ? l.replace(/ data-og-owner="[^"]*"/, '') : l))
+		.join('\n');
 }
 
 /** A generated island's own `<svelte:head>` style, as a normalized line (src/gen.ts `head`). */

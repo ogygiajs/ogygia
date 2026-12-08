@@ -254,7 +254,7 @@ describe('normalize', () => {
 		expect(page(sheet('b{color:blue}'))).not.toBe(page(sheet('b{color:red}')));
 	});
 
-	it('sets aside a shadow sheet where a render of the page, or a region answer it was sent, was cut short on purpose: its hosts have no shadow roots that need it (gen 131, seed 1; gen 262, seeds 1, 5, 24)', async () => {
+	it('sets aside a shadow sheet where a render of the page, or a region answer it was sent, was cut short on purpose: its hosts have no shadow roots that need it and the owners of a sheet both sides hold (gen 131, seed 1; gen 262, seeds 1, 5, 24)', async () => {
 		const { Window } = await import('happy-dom');
 		const sheet =
 			'<template data-og-head="x-gen-box.shadow"><style>b{color:red}</style></template>';
@@ -303,6 +303,9 @@ describe('normalize', () => {
 			}
 		} as never;
 		expect(cut_sheets_out(hole_cut, url, ['shown', 'fresh'], owned, none)).toEqual([none, none]);
+		// a sheet on both sides that only its owners tell apart, with a render cut short: the same
+		expect(cut_sheets_out(hole_cut, url, ['shown', 'fresh'], owned, one)).toEqual([one, one]);
+		expect(cut_sheets_out(world([]), url, ['shown', 'fresh'], owned, one)).toEqual([owned, one]);
 		// a sheet on both sides, cut short or not: compared
 		const two = page(sheet + sheet);
 		expect(
