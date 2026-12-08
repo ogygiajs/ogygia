@@ -878,6 +878,7 @@ describe('element rewrites: failures cost only the element', () => {
 			shadow: false,
 			template: false,
 			inert: false,
+			owner: '',
 			late: false,
 			failed: null
 		};
@@ -1101,7 +1102,7 @@ describe('sheet owners (#2582)', () => {
 	it('a sheet the page asks for outside every region names no owner: the page owns it', async () => {
 		const { chunk } = chunked([asks([PAGE])]);
 		const out = await chunk(
-			doc(region('f1', '<demo-card>a</demo-card>') + '<demo-card>b</demo-card>')
+			doc(`${region('f1', '<demo-card>a</demo-card>')}<demo-card>b</demo-card>`)
 		);
 		expect(out.head).toContain('<style data-og-head="p">a{}</style>');
 		expect(out.head).not.toContain('data-og-owner');
