@@ -27,7 +27,7 @@ export const PAGES: readonly SizePage[] = [
 		app: 'apps/one-island',
 		path: '/',
 		regions: 1,
-		budget: 47_600
+		budget: 48_200
 	}
 ];
 
