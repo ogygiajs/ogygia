@@ -1,7 +1,8 @@
 // What the CI plan (ci-plan.ts) reads from a push before it asks turbo: kept apart so a test can ask.
 
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, normalize } from 'node:path';
 
 /** The packages with a browser project (their vitest config calls `browser_runs`), by folder under
  *  packages/: the browser jobs run each of them in every engine, so a new one cannot be left to
@@ -28,16 +29,50 @@ export function check_args(root = process.cwd()): string[] {
 	return args;
 }
 
-/** The top-level entries format and lint read that turbo's check tasks do not hash: every entry of
- *  `git ls-tree HEAD` but the packages and apps (their check tasks' hashes cover them) and the
- *  changesets (neither format nor lint reads them). `internal/` stays: lint reads it (#1531). */
-export function format_lint_inputs(ls_tree: string[]): string[] {
-	return ls_tree.filter((l) => l && !/\t(packages|apps|\.changeset)$/.test(l));
+/** Every file some turbo task hashes, by its path from the repository root: turbo's global inputs
+ *  and each task's inputs (every task turbo.json names, in every package that runs it), from turbo's
+ *  own dry run, so a `$TURBO_ROOT$` input or a package's README counts without a list kept by hand. */
+export function turbo_inputs(root = process.cwd()): Set<string> {
+	const tasks = Object.keys(
+		(JSON.parse(readFileSync(join(root, 'turbo.json'), 'utf8')) as { tasks: object }).tasks
+	);
+	const plan = JSON.parse(
+		execFileSync('pnpm', ['exec', 'turbo', 'run', ...tasks, '--dry=json'], {
+			cwd: root,
+			encoding: 'utf8',
+			maxBuffer: 1 << 28,
+			stdio: ['ignore', 'pipe', 'inherit']
+		})
+	) as {
+		globalCacheInputs?: { files?: Record<string, string> };
+		tasks?: { directory: string; command?: string; inputs?: Record<string, string> }[];
+	};
+	const files = new Set(Object.keys(plan.globalCacheInputs?.files ?? {}));
+	for (const task of plan.tasks ?? [])
+		if (task.command !== '<NONEXISTENT>')
+			for (const f of Object.keys(task.inputs ?? {})) files.add(normalize(join(task.directory, f)));
+	return files;
 }
 
-/** How much a push runs: `'check'` (format and lint only), `'affected'` (what turbo says the change
- *  reaches, cache hits left out) or `'everything'` (every job, cache hits included). */
-export type PlanScope = 'check' | 'affected' | 'everything';
+/** The top-level entries the check job's own steps read that turbo's check tasks do not hash: every
+ *  entry of `git ls-tree HEAD` but the packages and apps (their check tasks' hashes cover them) and
+ *  what only the lint job reads (the changesets, the lint and format config, inert files such as the
+ *  root Markdown). `internal/` stays: the simulator's and the formal models' steps read it (#1531). */
+export function check_root_inputs(ls_tree: string[], inputs: ReadonlySet<string>): string[] {
+	return ls_tree.filter((l) => {
+		const name = l.slice(l.indexOf('\t') + 1);
+		return (
+			l !== '' &&
+			!/^(packages|apps|\.changeset|\.oxlintrc\.json|\.oxfmtrc\.json)$/.test(name) &&
+			!inert(name, inputs)
+		);
+	});
+}
+
+/** How much a push runs: `'lint'` (the lint job alone, which runs on every push anyway),
+ *  `'affected'` (what turbo says the change reaches, cache hits left out) or `'everything'` (every
+ *  job, cache hits included). */
+export type PlanScope = 'lint' | 'affected' | 'everything';
 
 /** A file the test graph itself reads that turbo does not hash as a task input: the workflows that
  *  run the tests, the CI scripts, turbo's own config. A change to one changes how every job runs,
@@ -51,9 +86,11 @@ function graph_input(f: string): boolean {
 	);
 }
 
-/** A file whose change needs no test run: a changeset, Markdown outside the docs site, the
- *  licence, or a workflow other than the ones that run the tests. */
-function inert(f: string): boolean {
+/** A file whose change needs no test run: no turbo task reads it (`inputs`, turbo_inputs), and it is
+ *  a changeset, Markdown outside the docs site, the licence, or a workflow other than the ones that
+ *  run the tests. */
+function inert(f: string, inputs: ReadonlySet<string>): boolean {
+	if (inputs.has(f)) return false;
 	return (
 		f.startsWith('.changeset/') ||
 		(f.endsWith('.md') && !f.startsWith('apps/docs/')) ||
@@ -63,11 +100,11 @@ function inert(f: string): boolean {
 }
 
 /** What a pull request changing `changed` needs before turbo is asked: `'everything'` when it
- *  touches the test graph itself, `'check'` (format and lint, which read every file, and nothing
- *  heavier) when every file is inert, else `'affected'`. */
-export function cheap_plan(changed: string[]): PlanScope {
+ *  touches the test graph itself, `'lint'` (the lint job alone, which reads every file) when every
+ *  file is inert, else `'affected'`. */
+export function cheap_plan(changed: string[], inputs: ReadonlySet<string>): PlanScope {
 	if (changed.some(graph_input)) return 'everything';
-	return changed.every(inert) ? 'check' : 'affected';
+	return changed.every((f) => inert(f, inputs)) ? 'lint' : 'affected';
 }
 
 /** The tasks of turbo's plan a job runs: on `'everything'` all of them, a cache hit too (its

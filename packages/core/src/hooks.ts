@@ -18,6 +18,7 @@
  *
  * @packageDocumentation
  */
+import { trace_reads } from './server/read-trace.ts';
 import { dev_server, set_dev_server } from './dev-server.ts';
 import { clock, say, slot as shared, STALE } from '@ogygia/machine';
 import type { RequestEvent } from '@sveltejs/kit';
@@ -312,6 +313,7 @@ set_render_page_port({
 			proven ? () => !given_code?.() : null
 		);
 	},
+	answer: (work) => trace_reads(work).value,
 	tail(root) {
 		const event = live_event() ?? undefined;
 		if (event && root !== null && root.wakes)
