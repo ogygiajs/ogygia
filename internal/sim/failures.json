@@ -6966,6 +6966,18 @@
 			"reason": "a module the parser refuses gets no marks; proved by hand: reading the program anyway throws and turns the test red",
 			"test": "packages/compiler/test/server-marks-component.test.ts",
 			"name": "leaves a module that does not parse alone"
+		},
+		{
+			"site": "packages/core/src/portable-form.ts > swap > throw:0",
+			"reason": "a test hands a Map cut off from Map.prototype and asserts the coded refusal naming the prop",
+			"test": "packages/core/test/props-proto-chain.test.ts",
+			"name": "a Map whose prototype is a null-prototype object is refused, never crossing as an empty object"
+		},
+		{
+			"site": "packages/core/src/server/devalue-text.ts > devalue_text > FALSE_PLAIN > throw:0",
+			"reason": "a test hands the wire an object whose prototype is a null-prototype object of the app and asserts the coded refusal",
+			"test": "packages/core/test/props-proto-chain.test.ts",
+			"name": "an object whose prototype is a null-prototype object of the app is refused, never crossing without it"
 		}
 	],
 	"impossible": [

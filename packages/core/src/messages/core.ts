@@ -299,6 +299,21 @@ export const ERRORS = {
 			Pass plain data, give the class a codec, or move the logic inside the island.
 		`
 	},
+	value_lost_its_prototype: {
+		text: (a: { why: string }): string => prose`
+			${a.why} would cross into the page as a plain object, without what its prototype gave
+			it. Put the built-in's prototype back on its chain, or pass plain data.
+		`,
+		details: (): string => prose`
+			A value that crosses into the page is written by what it is: a Map as a Map, a Date as a
+			Date, a plain object as its own keys. One whose prototype chain was changed so that it no
+			longer says what the value is would be written as a plain object and lose its contents,
+			so it is refused.
+
+			Keep the built-in's prototype on the chain (a subclass is fine), or copy the data into a
+			plain object or a new built-in.
+		`
+	},
 	function_prop_cannot_cross: {
 		text: (a: { where: string; reason: string; to?: 'region' }): string =>
 			a.to === 'region'
