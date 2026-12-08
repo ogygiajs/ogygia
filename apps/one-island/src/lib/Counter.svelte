@@ -1,7 +1,6 @@
 <script lang="ts">
-	let { start = 0, name }: { start?: number; name: string } = $props();
-	// svelte-ignore state_referenced_locally
-	let count = $state(start);
+	let { name }: { name: string } = $props();
+	let count = $state(0);
 </script>
 
 <div class="island" data-counter={name}>

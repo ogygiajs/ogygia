@@ -3,4 +3,4 @@
 </script>
 
 <h1>One island</h1>
-<Counter name="load" start={1} />
+<Counter name="load" />
