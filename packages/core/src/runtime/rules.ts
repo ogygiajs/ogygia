@@ -46,6 +46,7 @@ import { observe, STALE, timers, trace } from '@ogygia/machine';
 import type { Life, Run } from '@ogygia/machine';
 import { Rules, type BrokenRule } from '../rules.ts';
 import { warn } from '../messages/core.ts';
+import { MESSAGE_PAGES } from '../contract/message-link.ts';
 import type { PageGlobals } from '../page-globals.ts';
 import {
 	OG_PREFIX,
@@ -262,7 +263,7 @@ export const watch_router: (router: RouterView) => void = $rules(function watch_
 
 // ── no failure without a code ──
 
-const CODE_LINK_RE = /ogygiajs\.dev\/e\/[a-z_]+/;
+const CODE_LINK_RE = new RegExp(`${MESSAGE_PAGES.replaceAll('.', '\\.')}[a-z_]+`);
 /** A stack frame's file, in Chromium's, Firefox's and WebKit's spellings alike. */
 const FRAME_URL_RE = /((?:https?|file):\/\/[^\s()@]+?):\d+:\d+/;
 /** (The failures that left ogygia without a code, as found, are `R.uncoded`.) */
