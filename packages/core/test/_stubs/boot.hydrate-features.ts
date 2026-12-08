@@ -18,6 +18,7 @@ export let context: typeof context_feature = context_feature;
 export let context_on = true;
 export let head: typeof head_feature = head_feature;
 export let head_on = true;
+export const foreign_on = true;
 
 type Features = {
 	page: typeof seeds;
