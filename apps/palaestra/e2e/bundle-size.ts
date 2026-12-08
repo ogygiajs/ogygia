@@ -39,10 +39,11 @@ import type { RuntimeMarks } from '../../../packages/compiler/dist/link/runtime-
 import type { ClientRealmFile } from '../../../packages/compiler/dist/link/caps.js';
 import { PROGRAMS } from './_programs.ts';
 import {
-	inline_scripts,
 	page_apps,
 	page_faults,
-	PAGES
+	page_total,
+	PAGES,
+	without_speculation_rules
 } from '../../../.github/scripts/size-pages.ts';
 import { mapped_text } from './_sourcemap.ts';
 
@@ -515,10 +516,7 @@ async function measure_page(
 		let html = '';
 		await page.route(url, async (route) => {
 			const res = await route.fetch();
-			html = (await res.text()).replace(
-				/<script\b[^>]*\bspeculationrules\b[\s\S]*?<\/script\s*>/gi,
-				''
-			);
+			html = without_speculation_rules(await res.text());
 			await route.fulfill({ response: res, body: html });
 		});
 		await page.goto(url);
@@ -545,17 +543,8 @@ async function measure_page(
 			throw new Error(
 				`bundle-size: ${app}${path} is not a working page:\n  ${faults.join('\n  ')}`
 			);
-		const sizes = [
-			...(await Promise.all(bodies.values())).map((b) => size(b)),
-			...inline_scripts(html).map((code) => size(code))
-		];
-		return {
-			total: {
-				raw: sizes.reduce((n, x) => n + x.raw, 0),
-				brotli: sizes.reduce((n, x) => n + x.brotli, 0)
-			},
-			responses: sizes.length
-		};
+		const { files, ...total } = page_total(html, await Promise.all(bodies.values()));
+		return { total, responses: files };
 	} finally {
 		await browser.close();
 		server.kill();

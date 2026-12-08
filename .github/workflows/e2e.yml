@@ -438,7 +438,8 @@ jobs:
       - name: Install and build core and the compiler (this PR)
         run: |
           pnpm install --frozen-lockfile
-          pnpm turbo run build --filter=@ogygia/core... --filter=@ogygia/compiler... --filter=@ogygia/rewrite... $(node .github/scripts/size-pages.ts)
+          pages=$(node .github/scripts/size-pages.ts)
+          pnpm turbo run build --filter=@ogygia/core... --filter=@ogygia/compiler... --filter=@ogygia/rewrite... $pages
 
       - name: Install and build core and the compiler (the base)
         working-directory: .size-base
@@ -448,8 +449,8 @@ jobs:
           # (a base from before @ogygia/compiler has the runtime entry inside core)
           if [ -d packages/compiler ]; then filters+=(--filter=@ogygia/compiler...); fi
           # (the size gate's page apps the base has: their packages, built)
-          read -ra pages <<< "$(node ../.github/scripts/size-pages.ts --base)"
-          filters+=("${pages[@]}")
+          pages=$(node ../.github/scripts/size-pages.ts --base)
+          filters+=($pages)
           pnpm turbo run build "${filters[@]}"
 
       # (the size gate's pages load in Chromium; the browser cached as the e2e jobs cache it)
