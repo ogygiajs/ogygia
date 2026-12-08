@@ -139,7 +139,9 @@ export function page_total(
 	if (html === '') throw new Error('size-pages: the page answered no HTML (a redirect?)');
 	const all = [...bodies, ...inline_scripts(html).map((code) => Buffer.from(code))];
 	const sizes = all.map(size);
-	const each = all.map((b) => createHash('sha256').update(b).digest('hex')).sort();
+	const each = all
+		.map((b) => createHash('sha256').update(b).digest('hex'))
+		.sort((a, b) => (a < b ? -1 : Number(a > b)));
 	return {
 		raw: sizes.reduce((n, x) => n + x.raw, 0),
 		brotli: sizes.reduce((n, x) => n + x.brotli, 0),

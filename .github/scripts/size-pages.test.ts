@@ -203,6 +203,11 @@ test('the Devtools off page is One island built again with devtools({ dock: fals
 	assert.equal(off.path, one.path);
 	assert.deepEqual(off.build_env, { OGYGIA_SIZE_DEVTOOLS: 'off' });
 	assert.equal(one.build_env, undefined);
+	assert.match(
+		readFileSync(join(REPO, one.app, 'svelte.config.js'), 'utf8'),
+		/version: \{ name: '\d+' \}/,
+		'both builds carry the same Kit version, so a page that ships it stays the same bytes'
+	);
 	const config = readFileSync(join(REPO, one.app, 'vite.config.js'), 'utf8');
 	assert.match(
 		config,
