@@ -32,6 +32,7 @@ import {
 	F_INTERACTION,
 	F_LAKES,
 	F_MORPH,
+	F_MPA_NAV,
 	F_ROUTER,
 	F_WIRE_CLASSES
 } from '../contract/features.ts';
@@ -81,26 +82,30 @@ type Lakes = typeof import('./lakes.ts');
 type Forms = typeof import('./form-continuity.ts');
 type SourceFrames = typeof import('./frames.ts');
 
+/** A place only the page navigation (./router-nav.ts) reads: `undefined` in a build with neither
+ *  the router nor the MPA handle, the two that load it. */
+type Nav<T> = T | undefined;
+
 export type BootLink = [
 	kit_hydrates_page: typeof import('./kit-boot.ts').kit_hydrates_page,
-	KitBoot: { document_has(doc: ParentNode): boolean },
+	KitBoot: Nav<{ document_has(doc: ParentNode): boolean }>,
 	ABSOLUTE_URL_SCHEME: RegExp,
-	register_island_graph: typeof import('./island-graph-preload.ts').register_island_graph,
-	is_warmed_module: typeof import('./island-warm.ts').is_warmed_module,
-	warm_island_module: typeof import('./island-warm.ts').warm_island_module,
-	runs_entry: typeof import('./region-attrs.ts').runs_entry,
-	note_entry_location: typeof import('./entry-locations.ts').note_entry_location,
+	register_island_graph: Nav<typeof import('./island-graph-preload.ts').register_island_graph>,
+	is_warmed_module: Nav<typeof import('./island-warm.ts').is_warmed_module>,
+	warm_island_module: Nav<typeof import('./island-warm.ts').warm_island_module>,
+	runs_entry: Nav<typeof import('./region-attrs.ts').runs_entry>,
+	note_entry_location: Nav<typeof import('./entry-locations.ts').note_entry_location>,
 	props_sidecar_of: typeof import('./sidecar.ts').props_sidecar_of,
 	parse_region_html: typeof import('./html-sink.ts').parse_region_html,
-	parse_page_document: typeof import('./html-sink.ts').parse_page_document,
+	parse_page_document: Nav<typeof import('./html-sink.ts').parse_page_document>,
 	init_shadow_registries: typeof import('./html-sink.ts').init_shadow_registries,
 	set_inner_html: typeof import('./html-sink.ts').set_inner_html,
-	vouch_page_answer: typeof import('./html-sink.ts').vouch_page_answer,
+	vouch_page_answer: Nav<typeof import('./html-sink.ts').vouch_page_answer>,
 	vouch_page_html: typeof import('./html-sink.ts').vouch_page_html,
 	runtime_session: typeof import('./session.ts').runtime_session,
-	regions_in_shadow: typeof import('./connected.ts').regions_in_shadow,
-	sheets_in_use: typeof import('./region-sheets.ts').sheets_in_use,
-	yield_task: typeof import('./schedule.ts').yield_task,
+	regions_in_shadow: Nav<typeof import('./connected.ts').regions_in_shadow>,
+	sheets_in_use: Nav<typeof import('./region-sheets.ts').sheets_in_use>,
+	yield_task: Nav<typeof import('./schedule.ts').yield_task>,
 	hooks: import('../contract/runtime-hooks.ts').LazyHooks | 0,
 	/** DOM ownership (./ownership.ts): which children Svelte's walk enters, and self-owned elements */
 	walk_enters: typeof import('./ownership.ts').walk_enters,
@@ -112,24 +117,24 @@ export type BootLink = [
 	/** a document's side channels, the server's own only (./response-mark.ts, RESPONSE-MARK) */
 	server_channel: typeof import('./response-mark.ts').server_channel,
 	/** the kept runtime script takes the next response's mark and code origins (./response-mark.ts) */
-	adopt_response: typeof import('./response-mark.ts').adopt_response,
+	adopt_response: Nav<typeof import('./response-mark.ts').adopt_response>,
 	/** the load scheduler's queue (./load-scheduler.ts), and a load class as a flight priority and
 	 *  as a fetch priority (./load-class.ts) */
-	LoadSlot: typeof import('./load-scheduler.ts').LoadSlot,
-	PRIORITY: typeof import('./load-class.ts').PRIORITY,
-	fetch_priority_of: typeof import('./load-class.ts').fetch_priority_of,
+	LoadSlot: Nav<typeof import('./load-scheduler.ts').LoadSlot>,
+	PRIORITY: Nav<typeof import('./load-class.ts').PRIORITY>,
+	fetch_priority_of: Nav<typeof import('./load-class.ts').fetch_priority_of>,
 	/** devalue, loaded when a page needs it (./devalue-lane.ts) */
-	load_devalue: typeof import('./devalue-lane.ts').load_devalue,
+	load_devalue: Nav<typeof import('./devalue-lane.ts').load_devalue>,
 	devalue: typeof import('./devalue-lane.ts').devalue,
 	with_devalue: typeof import('./devalue-lane.ts').with_devalue,
-	needs_devalue: typeof import('./devalue-lane.ts').needs_devalue,
+	needs_devalue: Nav<typeof import('./devalue-lane.ts').needs_devalue>,
 	/** the runtime's messages (../messages/core.ts), as a lazy chunk throws and logs them (../messages/lazy.ts) */
 	OgygiaError: typeof import('../messages/core.ts').OgygiaError,
 	warn: typeof import('../messages/core.ts').warn,
 	/** what a machine's task answers once its visit is left (`@ogygia/machine`, which the boot runs on) */
-	STALE: typeof import('@ogygia/machine').STALE,
+	STALE: Nav<typeof import('@ogygia/machine').STALE>,
 	/** the page's soft refresh (./soft-refresh.ts): `invalidateAll`, with the router or without it */
-	soft: import('./soft-refresh.ts').SoftRefresh,
+	soft: Nav<import('./soft-refresh.ts').SoftRefresh>,
 	is_deferred: typeof import('./region-attrs.ts').is_deferred,
 	ours_on_kit_document: typeof import('./region-attrs.ts').ours_on_kit_document,
 	region_ssr_truncated: typeof import('./region-attrs.ts').region_ssr_truncated | null,
@@ -149,18 +154,21 @@ export type BootLink = [
 	fragment_target: typeof import('./fragment.ts').fragment_target | null,
 	resolve_address: typeof import('./interaction.ts').resolve_address | null,
 	wire_codec: typeof import('./wire-on-use.ts').wire_codec,
-	srcset_candidates: typeof import('../srcset.ts').srcset_candidates,
+	srcset_candidates: Nav<typeof import('../srcset.ts').srcset_candidates>,
 	page_classes_for: typeof import('./wire-classes.ts').page_classes_for | null,
 	page_values_ready: typeof import('./wire-classes.ts').page_values_ready | null,
 	page_value_reviver: typeof import('./wire-classes.ts').page_value_reviver | null,
 	page_applied: typeof import('./wire-classes.ts').page_applied | null,
 	page_text_ready: typeof import('./wire-classes.ts').page_text_ready | null,
-	reach: typeof import('./region-reach.ts').REACH,
+	reach: Nav<typeof import('./region-reach.ts').REACH>,
 	sleep_watch: typeof import('./drift-watch.ts').sleep_watch,
 	scrolled: typeof import('./scrolled.ts').scrolled,
 	answer_slots: typeof import('./slot-keep.ts').answer_slots,
 	give_answer_slots: typeof import('./slot-keep.ts').give_answer_slots
 ];
+
+/** The boot's link as the page navigation reads it: its own places filled (./lazy-link.ts `nav_link`). */
+export type NavLink = { [K in keyof BootLink]: Exclude<BootLink[K], undefined> };
 
 const KIT_PAGES = typeof __OGYGIA_KIT_PAGES__ !== 'undefined' ? __OGYGIA_KIT_PAGES__ : true;
 const FORMS_ON =
@@ -168,6 +176,9 @@ const FORMS_ON =
 const KIT_META = { document_has: (doc: ParentNode): boolean => kit_meta_of(doc) === true };
 const no_kit = (): boolean => false;
 const no_graph: typeof register_island_graph = () => {};
+const kit_boot = (): { document_has(doc: ParentNode): boolean } => (KIT_PAGES ? KitBoot : KIT_META);
+const graph_reader = (): typeof register_island_graph =>
+	HAS & F_GRAPH ? register_island_graph : no_graph;
 
 /** A lazy chunk, as the boot imports it: it takes the boot's link (./lazy-link.ts `init`). */
 export type LazyChunk = { init(link: BootLink): void };
@@ -191,24 +202,24 @@ export function link_boot(): BootLink {
 export function make_boot_link(): BootLink {
 	return [
 		KIT_PAGES ? kit_hydrates_page : no_kit,
-		KIT_PAGES ? KitBoot : KIT_META,
+		HAS & (F_ROUTER | F_MPA_NAV) ? kit_boot() : undefined,
 		ABSOLUTE_URL_SCHEME,
-		HAS & F_GRAPH ? register_island_graph : no_graph,
-		is_warmed_module,
-		warm_island_module,
-		runs_entry,
-		note_entry_location,
+		HAS & (F_ROUTER | F_MPA_NAV) ? graph_reader() : undefined,
+		HAS & (F_ROUTER | F_MPA_NAV) ? is_warmed_module : undefined,
+		HAS & (F_ROUTER | F_MPA_NAV) ? warm_island_module : undefined,
+		HAS & (F_ROUTER | F_MPA_NAV) ? runs_entry : undefined,
+		HAS & (F_ROUTER | F_MPA_NAV) ? note_entry_location : undefined,
 		props_sidecar_of,
 		parse_region_html,
-		parse_page_document,
+		HAS & (F_ROUTER | F_MPA_NAV) ? parse_page_document : undefined,
 		init_shadow_registries,
 		set_inner_html,
-		vouch_page_answer,
+		HAS & (F_ROUTER | F_MPA_NAV) ? vouch_page_answer : undefined,
 		vouch_page_html,
 		runtime_session,
-		regions_in_shadow,
-		sheets_in_use,
-		yield_task,
+		HAS & (F_ROUTER | F_MPA_NAV) ? regions_in_shadow : undefined,
+		HAS & (F_ROUTER | F_MPA_NAV) ? sheets_in_use : undefined,
+		HAS & (F_ROUTER | F_MPA_NAV) ? yield_task : undefined,
 		lazy_hooks,
 		walk_enters,
 		is_self_owned,
@@ -216,18 +227,18 @@ export function make_boot_link(): BootLink {
 		server_body_attributes,
 		server_body_child,
 		server_channel,
-		adopt_response,
-		LoadSlot,
-		PRIORITY,
-		fetch_priority_of,
-		load_devalue,
+		HAS & (F_ROUTER | F_MPA_NAV) ? adopt_response : undefined,
+		HAS & (F_ROUTER | F_MPA_NAV) ? LoadSlot : undefined,
+		HAS & (F_ROUTER | F_MPA_NAV) ? PRIORITY : undefined,
+		HAS & (F_ROUTER | F_MPA_NAV) ? fetch_priority_of : undefined,
+		HAS & (F_ROUTER | F_MPA_NAV) ? load_devalue : undefined,
 		devalue,
 		with_devalue,
-		needs_devalue,
+		HAS & (F_ROUTER | F_MPA_NAV) ? needs_devalue : undefined,
 		OgygiaError,
 		warn,
-		STALE,
-		create_soft_refresh(),
+		HAS & (F_ROUTER | F_MPA_NAV) ? STALE : undefined,
+		HAS & (F_ROUTER | F_MPA_NAV) ? create_soft_refresh() : undefined,
 		is_deferred,
 		KIT_PAGES ? ours_on_kit_document : no_kit,
 		import.meta.env.DEV ? region_ssr_truncated : null,
@@ -247,13 +258,13 @@ export function make_boot_link(): BootLink {
 		HAS & F_ROUTER ? router.fragment_target : null,
 		HAS & F_INTERACTION ? interaction.resolve_address : null,
 		wire_codec,
-		srcset_candidates,
+		HAS & (F_ROUTER | F_MPA_NAV) ? srcset_candidates : undefined,
 		HAS & F_WIRE_CLASSES ? wire_classes.page_classes_for : null,
 		HAS & F_WIRE_CLASSES ? wire_classes.page_values_ready : null,
 		HAS & F_WIRE_CLASSES ? wire_classes.page_value_reviver : null,
 		HAS & F_WIRE_CLASSES ? wire_classes.page_applied : null,
 		HAS & F_WIRE_CLASSES ? wire_classes.page_text_ready : null,
-		REACH,
+		HAS & (F_ROUTER | F_MPA_NAV) ? REACH : undefined,
 		sleep_watch,
 		scrolled,
 		answer_slots,

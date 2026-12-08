@@ -1,4 +1,4 @@
-import { boot_link } from './lazy-link.ts';
+import { nav_link } from './lazy-link.ts';
 import { buggify, clock, flights, net, stage, storage, world } from '@ogygia/machine';
 import { lru } from '@ogygia/machine';
 import { page_hook, restore_ready } from '../page-globals.ts';
@@ -84,35 +84,35 @@ import type { LazyHooks } from '../contract/runtime-hooks.ts';
 import { navigated as HOOK_NAVIGATED, navStarted as HOOK_NAV_STARTED } from 'ogygia:boot/hook-bits';
 import { drawn_box } from './region-box.ts';
 
-const reach = () => boot_link()[L_REACH];
-const KitBoot = { document_has: (doc: ParentNode) => boot_link()[L_KIT_BOOT].document_has(doc) };
-const regions_in_shadow = () => boot_link()[L_REGIONS_IN_SHADOW]();
-const sheets_in_use = () => boot_link()[L_SHEETS_IN_USE]();
-const session = () => boot_link()[L_RUNTIME_SESSION];
-const adopt_response = (next: Document) => boot_link()[L_ADOPT_RESPONSE](next);
+const reach = () => nav_link()[L_REACH];
+const KitBoot = { document_has: (doc: ParentNode) => nav_link()[L_KIT_BOOT].document_has(doc) };
+const regions_in_shadow = () => nav_link()[L_REGIONS_IN_SHADOW]();
+const sheets_in_use = () => nav_link()[L_SHEETS_IN_USE]();
+const session = () => nav_link()[L_RUNTIME_SESSION];
+const adopt_response = (next: Document) => nav_link()[L_ADOPT_RESPONSE](next);
 type Life = import('@ogygia/machine').Life;
 type Stale = import('@ogygia/machine').Stale;
 type Staging = import('@ogygia/machine').Staging;
 const devalue_for = (doc: Document) =>
-	boot_link()[L_NEEDS_DEVALUE](doc) ? boot_link()[L_LOAD_DEVALUE]() : undefined;
+	nav_link()[L_NEEDS_DEVALUE](doc) ? nav_link()[L_LOAD_DEVALUE]() : undefined;
 const seeds_ready = (
 	doc: Document,
 	visit: import('./session.ts').PageVisit,
 	kind: 'navigation' | 'refresh'
-) => Promise.all([devalue_for(doc), boot_link()[L_PAGE_CLASSES_FOR]?.(doc, visit, kind)]);
+) => Promise.all([devalue_for(doc), nav_link()[L_PAGE_CLASSES_FOR]?.(doc, visit, kind)]);
 const is_warmed_module = (entry: string, base?: string) =>
-	boot_link()[L_IS_WARMED_MODULE](entry, base);
+	nav_link()[L_IS_WARMED_MODULE](entry, base);
 const warm_island_module = (entry: string, base?: string) =>
-	boot_link()[L_WARM_ISLAND_MODULE](entry, base);
+	nav_link()[L_WARM_ISLAND_MODULE](entry, base);
 const runs_entry = (attrs: import('./region-attrs.ts').RegionAttrs) =>
-	boot_link()[L_RUNS_ENTRY](attrs);
+	nav_link()[L_RUNS_ENTRY](attrs);
 const note_entry_location = (entry: string, src: string | null, base?: string) =>
-	boot_link()[L_NOTE_ENTRY_LOCATION](entry, src, base);
+	nav_link()[L_NOTE_ENTRY_LOCATION](entry, src, base);
 const register_island_graph = (text: string, base: string) =>
-	boot_link()[L_REGISTER_ISLAND_GRAPH](text, base);
-const yield_task = () => boot_link()[L_YIELD_TASK]();
-const is_stale = (v: unknown): v is Stale => v === boot_link()[L_STALE];
-const jump_to_hash = (hash: string) => boot_link()[L_JUMP_TO_HASH]!(hash);
+	nav_link()[L_REGISTER_ISLAND_GRAPH](text, base);
+const yield_task = () => nav_link()[L_YIELD_TASK]();
+const is_stale = (v: unknown): v is Stale => v === nav_link()[L_STALE];
+const jump_to_hash = (hash: string) => nav_link()[L_JUMP_TO_HASH]!(hash);
 
 export { init } from './lazy-link.ts';
 
@@ -123,7 +123,7 @@ const arm_head_deny: () => void = $rules(function arm_head_deny(): void {
 	page_hook('__og_head_deny')?.(never_adopted);
 });
 arm_head_deny();
-const hooks = () => boot_link()[L_HOOKS] as LazyHooks;
+const hooks = () => nav_link()[L_HOOKS] as LazyHooks;
 const dt_now = clock.mono;
 
 const SERVER_DELTA =
@@ -275,7 +275,7 @@ function own_live_head(page: URL): void {
 }
 
 function resolve_srcset(value: string, page: URL): string {
-	return boot_link()
+	return nav_link()
 		[L_SRCSET_CANDIDATES](value)
 		.map(({ url, descriptor }) => {
 			const resolved = page_relative_resolved(url, page);
@@ -499,7 +499,7 @@ export async function fetch_page(
 	purpose: NavPurpose = 'nav'
 ): Promise<FetchedPage | null> {
 	const ask: PageAsk = { href, known: known_header(), purpose };
-	const PRIORITY = boot_link()[L_PRIORITY];
+	const PRIORITY = nav_link()[L_PRIORITY];
 	const priority = purpose === 'prefetch' ? PRIORITY.speculative : PRIORITY.user;
 	for (;;) {
 		const answer = await pages().get(ask, { signal, priority });
@@ -525,7 +525,7 @@ async function run_page_fetch(
 	let res: Response;
 	try {
 		if (purpose === 'prefetch') {
-			const link = boot_link();
+			const link = nav_link();
 			const LoadSlot = link[L_LOAD_SLOT];
 			const fetch_priority_of = link[L_FETCH_PRIORITY_OF];
 			const slot = new LoadSlot({ kind: 'content', cls: 'speculative', label: href, flight });
@@ -681,9 +681,9 @@ export async function navigate(
 
 		if (dest.origin !== location.origin) return null;
 
-		const own = boot_link()[L_VOUCH_PAGE_ANSWER](dest, html);
+		const own = nav_link()[L_VOUCH_PAGE_ANSWER](dest, html);
 		if (own === null) return null;
-		const doc = boot_link()[L_PARSE_PAGE_DOCUMENT](own);
+		const doc = nav_link()[L_PARSE_PAGE_DOCUMENT](own);
 		resolve_head_urls(doc.head, dest);
 
 		if (KitBoot.document_has(doc)) return null;
@@ -719,13 +719,13 @@ export async function navigate(
 	const commit = (built: Built | null) => {
 		if (built === null) return;
 		const { doc, dest } = built;
-		const soft = boot_link()[L_SOFT];
+		const soft = nav_link()[L_SOFT];
 		if (soft.kind === 'refreshing') soft.go('idle');
 		const left = r.current_url;
 		own_live_head(left);
 		r.history.commit(dest, move, pop);
 		built.written = true;
-		const link = boot_link();
+		const link = nav_link();
 		const morph = link[L_MORPH];
 		const swap = swap_reason(morph !== null, regions_in_shadow, document.body, doc.body);
 		announcer?.remove();
@@ -999,7 +999,7 @@ export async function invalidate_all(
 	bust_page_cache();
 	const url = on_screen ?? new URL(location.href);
 
-	const soft = boot_link()[L_SOFT];
+	const soft = nav_link()[L_SOFT];
 	soft.go('refreshing', { href: url.href });
 	const mine = soft.epoch;
 
@@ -1010,10 +1010,10 @@ export async function invalidate_all(
 			if (signal.aborted) return null;
 			if (fetched === null) return { kept: 'the fetch failed' };
 			const landed = new URL(fetched.url, url);
-			const own = boot_link()[L_VOUCH_PAGE_ANSWER](landed, fetched.html);
+			const own = nav_link()[L_VOUCH_PAGE_ANSWER](landed, fetched.html);
 			if (own === null) return 'whole';
 			if (landed.pathname + landed.search !== url.pathname + url.search) return 'whole';
-			const doc = boot_link()[L_PARSE_PAGE_DOCUMENT](own);
+			const doc = nav_link()[L_PARSE_PAGE_DOCUMENT](own);
 			if (kit_meta_of(doc) !== false) {
 				const ok = fetched.status >= 200 && fetched.status < 300;
 				return ok ? 'whole' : { kept: `it answered ${fetched.status}` };
@@ -1032,7 +1032,7 @@ export async function invalidate_all(
 			if ('kept' in doc) return warn('soft_refresh_failed', { href: url.href, reason: doc.kept });
 			release_head_nodes(merge_head(doc.head), sheets_in_use);
 			apply_soft_invalidate_doc(doc);
-			boot_link()[L_PAGE_APPLIED]?.(session().visit, doc);
+			nav_link()[L_PAGE_APPLIED]?.(session().visit, doc);
 		}
 	});
 	try {
@@ -1070,7 +1070,7 @@ function reset_focus(hash: string, kept: string | null = null) {
 
 	const was = kept ? document.getElementById(kept) : null;
 	if (was) return focus_reset(was);
-	const target = boot_link()[L_FRAGMENT_TARGET]!(hash);
+	const target = nav_link()[L_FRAGMENT_TARGET]!(hash);
 	if (target instanceof HTMLElement || target instanceof SVGElement) return focus_reset(target);
 	const autofocus = document.querySelector<HTMLElement>('[autofocus]');
 	if (autofocus) {
@@ -1250,5 +1250,5 @@ function batch_regions(doc: Document, visit: Life, dest: URL) {
 	if (!endpoints.length) return;
 	if (DEVTOOLS) dt_emit({ domain: 'nav', name: 'nav.batch', count: endpoints.length });
 	// oxlint-disable-next-line ogygia/no-silent-failures -- a batch settles on every end, called off or broken off (frame-nav.ts streamFrames)
-	void boot_link()[L_FRAMES_STREAM]?.(endpoints, visit, dest.href);
+	void nav_link()[L_FRAMES_STREAM]?.(endpoints, visit, dest.href);
 }
