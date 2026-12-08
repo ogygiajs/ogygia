@@ -668,6 +668,12 @@
 			"name": "a module link whose href no URL parser takes was never warmed, and asking does not throw"
 		},
 		{
+			"site": "packages/devtools/src/build/profiler-maps.ts > module_map_on_disk > catch:0",
+			"reason": "a chunk the build made but that is not on disk keeps its generated code, so writeBundle's map is reused and the profiler maps are still written; proved by hand: the catch made to rethrow turns the test red",
+			"test": "packages/devtools/test/build-profiler-maps.test.ts",
+			"name": "a chunk that is not on disk counts as the code the build made: writeBundle's map is kept"
+		},
+		{
 			"site": "packages/devtools/src/profiler/host-caps.ts > cpu_works > catch:0",
 			"reason": "a runtime whose process.cpuUsage throws (a stub that is not implemented) has no CPU clock, and every request is still answered; proved by hand: the catch made to rethrow turns the tests red",
 			"test": "packages/devtools/test/profiler-no-node-runtime.test.ts",
@@ -7435,7 +7441,6 @@
 		"packages/devtools/src/build/profiler-maps.ts > fill_profiler_maps > catch:1",
 		"packages/devtools/src/build/profiler-maps.ts > fill_profiler_maps > catch:2",
 		"packages/devtools/src/build/profiler-maps.ts > fill_profiler_maps > catch:3",
-		"packages/devtools/src/build/profiler-maps.ts > fill_profiler_maps > catch:4",
 		"packages/devtools/src/build/profiler-maps.ts > maps_app_code > parse:0",
 		"packages/devtools/src/build/profiler-maps.ts > maps_app_code > catch:0",
 		"packages/devtools/src/build/profiler-maps.ts > slim_map > parse:0",

@@ -29,6 +29,23 @@ export const DEVTOOLS_BUILD_WARNINGS = {
 			\`mode !== 'production'\`.
 		`
 	},
+	devtools_module_map_left_out: {
+		text: (a: { count: number; first: string }): string => prose`
+			profiler: the server build's module map left out ${a.count} module(s) it could not find near
+			where the bundler wrote them (${a.first}): the profiler names their lines by chunk only.
+		`,
+		details: (): string => prose`
+			The profiler's module map says which source module sits at which lines of each server
+			chunk. It looks for each module just after the one before it, the order the bundler
+			writes them in. A module written elsewhere is looked for across the whole chunk, but only
+			up to a fixed amount of searching per chunk, so a very large chunk never takes minutes.
+			Past that amount, the modules still not found are left out of the map and counted here.
+
+			The build is fine. Frames in those modules show their chunk's name instead of their
+			module's. If you see this, open an issue with the chunk's size and the count: the
+			bundler may have changed how it orders modules.
+		`
+	},
 	devtools_profiler_secret_empty: {
 		text: (): string => prose`
 			profiler: \`profiler.secret\` is EMPTY in this build — the variable it reads is not set in
