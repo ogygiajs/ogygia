@@ -3053,10 +3053,6 @@
 			"reason": "once per cached hole that reads page.data (the islands endpoint's key, a request not cloneable): two WeakMap reads and the facts' tag, hashed once per looked-up facts; proven in packages/core/test/hole-cache-page-visitor.test.ts"
 		},
 		{
-			"id": "packages/core/src/plugin/reads.ts > ReadSet > ask",
-			"reason": "once per island that asks for page.data keys in a render for a page (Region.svelte's record): one merge_seed_ask per set up the chain (two or three sets); proven in packages/core/test/hole-cache-page-visitor.test.ts"
-		},
-		{
 			"id": "packages/core/src/server/page-facts.ts > answering_lookup",
 			"reason": "once per lookup data request ogygia's handle answers (a Kit resolve promise, not cloneable): one map read, one then, constant work; proven in packages/core/test/handle-failures.test.ts"
 		},
@@ -3615,10 +3611,6 @@
 		{
 			"id": "packages/rewrite/src/check.ts > check_event",
 			"reason": "builds a RequestEvent stand-in for .check() and .html(): not cloneable, constant work"
-		},
-		{
-			"id": "packages/rewrite/src/check.ts > splice",
-			"reason": ".check()'s assembly of one test document: a test's entry, not a request path"
 		},
 		{
 			"id": "packages/rewrite/src/index.ts > rewrite",
@@ -4207,6 +4199,14 @@
 		{
 			"id": "packages/devtools/src/build/dev-meta.ts > dev_meta_plugin > configureServer > use:0~2175f9",
 			"reason": "dev only: sets one response header and passes on, constant work"
+		},
+		{
+			"id": "packages/devtools/src/ships.ts > decisions:0~f7ab3d > decide",
+			"reason": "once per build, when devtools() reads its options: four boolean reads; every row is listed and checked in packages/devtools/test/devtools-client-realms.test.ts (#2619)"
+		},
+		{
+			"id": "packages/devtools/src/vite.ts > realms",
+			"reason": "once per build, when devtools() makes its plugin: up to two import.meta.resolve calls; packages/devtools/test/devtools-client-realms.test.ts checks each row's paths (#2619)"
 		},
 		{
 			"id": "packages/devtools/src/vite.ts > devtools > dev_meta_plugin:0~479109",
