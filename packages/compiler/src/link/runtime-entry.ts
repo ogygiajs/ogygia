@@ -48,7 +48,8 @@ export type RuntimeMarks = {
 	page?: boolean;
 	/** Island code may render `<svelte:head>`: some module in an island's closure names `svelte:head`
 	 *  or Svelte's compiled internals, or the island-closure walk cannot follow it (as for `page`).
-	 *  Gates the hydrate core's head record. Unset counts as set. */
+	 *  Gates the hydrate core's head record, which the router also reads (what an island wrote in
+	 *  the head stays across a navigation), so the router keeps it. Unset counts as set. */
 	head?: boolean;
 	/** The page can carry regions this build never compiled (federation: a peer's fragment brings its
 	 *  own islands, holes and lakes, at run time). Their kinds are unknown here, so every feature a
@@ -187,7 +188,7 @@ export const FEATURES: Record<FeatureId, FeatureDef> = {
 		module: 'head-copies.js',
 		deps: [],
 		phase: 'hydrate',
-		detect: (m) => m.foreign === true || m.head !== false
+		detect: (m) => m.foreign === true || m.router === true || m.head !== false
 	},
 	idle: {
 		deps: [],

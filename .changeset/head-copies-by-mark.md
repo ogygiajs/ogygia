@@ -3,4 +3,4 @@
 '@ogygia/compiler': patch
 ---
 
-An app whose islands never render `<svelte:head>` no longer ships the island head-tracking code (about 0.6 kB brotli on the first island wake).
+Without the router, an app whose islands never render `<svelte:head>` no longer ships island head tracking (about 0.6 kB brotli); a `<title>` such an island adds from code no longer replaces the page's.

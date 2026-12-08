@@ -132,4 +132,20 @@ test.describe('the router off: a page refreshes its data in place', () => {
 		expect(await document_stamp(page), 'the page did not reload').toBe(stamp);
 		expect(errors).toEqual([]);
 	});
+
+	test('children that wake and render <svelte:head> ship the head record: their title takes the page title’s place', async ({
+		page
+	}) => {
+		expect(server, boot_error).toBeDefined();
+		const errors = watch(page);
+		await page.goto(`${BASE}/head-children`);
+		await expect(page.locator('ogygia-region:not([data-hydrated])')).toHaveCount(0);
+		await expect(page.locator('ogygia-region[data-hydrated]').first()).toBeAttached();
+		await expect(page.locator('head title')).toHaveCount(1);
+		expect(await page.title()).toBe('Child head');
+		await expect(page.locator('head meta[name="child-head"]')).toHaveCount(1);
+		await page.locator('[data-child-btn]').click();
+		await expect(page.locator('[data-child-btn]')).toHaveAttribute('data-clicked', '1');
+		expect(errors).toEqual([]);
+	});
 });

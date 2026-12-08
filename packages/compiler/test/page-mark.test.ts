@@ -169,6 +169,40 @@ describe('page mark', () => {
 		expect(marks.page).toBe(true);
 	});
 
+	test('imports the walk cannot read fail open: a computed import(), import.meta.glob (#2685)', () => {
+		expect(marks_for(script('\tconst m = import(`./w/${name}.svelte`);')).page).toBe(true);
+		expect(marks_for(script("\tconst m = import.meta.glob('./w/*.svelte');")).page).toBe(true);
+	});
+
+	test('a waking snippet the page passes is a reader: the walk cannot read its entry (#2685)', () => {
+		const marks = marks_for(
+			`${dedent`
+				<script>
+					let { top } = $props();
+				</script>
+				{@render top?.()}
+			`}\n`,
+			{
+				'src/routes/+page.svelte': `${dedent`
+					<script>
+						import Island from '$lib/Island.svelte' with { wake: 'load' };
+						import Reader from '$lib/Reader.svelte';
+					</script>
+					<Island>
+						{#snippet top()}<Reader />{/snippet}
+					</Island>
+				`}\n`,
+				'src/lib/Reader.svelte': `${dedent`
+					<script>
+						import { page } from '$app/state';
+					</script>
+					<p>{page.url}</p>
+				`}\n`
+			}
+		);
+		expect(marks.page).toBe(true);
+	});
+
 	test('a federated island is a reader the walk never saw', () => {
 		const island = script(`\timport { untrack } from 'svelte';`);
 		expect(marks_for(island, {}, { foreign_hydrate: true }).page).toBe(true);
@@ -306,6 +340,15 @@ describe('head mark', () => {
 		]
 	])('%s ships it', (_, markup, imports, extra) => {
 		expect(head(rendering(markup, imports), { ...META, ...extra })).toBe(true);
+	});
+
+	test('the router keeps it: a navigation keeps what an island wrote in the head, from code too', () => {
+		expect(resolveFeatures({ complete: true, hydrate: ['load'], head: false })).not.toContain(
+			'head'
+		);
+		expect(
+			resolveFeatures({ complete: true, hydrate: ['load'], head: false, router: true })
+		).toContain('head');
 	});
 
 	test('marks without the head mark (a build before it) ship it', () => {
