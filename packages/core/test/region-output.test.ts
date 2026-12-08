@@ -175,7 +175,12 @@ function out(regions: Props[], place: Place = {}): string {
 		set_tail_reader(() => t);
 	}
 	if (place.page_version)
-		set_render_page_port({ ready: () => {}, tail: () => '', version: (id) => `&pv=${id}` });
+		set_render_page_port({
+			ready: () => {},
+			answer: (work) => work(),
+			tail: () => '',
+			version: (id) => `&pv=${id}`
+		});
 	const events: unknown[] = [];
 	const records: unknown[] = [];
 	set_server_devtools_recorder((e) => events.push(e));

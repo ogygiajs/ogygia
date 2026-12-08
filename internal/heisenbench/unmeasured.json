@@ -3049,6 +3049,10 @@
 			"reason": "per read of looked-up page.data in a render for a page: one WeakMap read (and one LookedUpFacts the first time), no hashing; proven in packages/core/test/render-cache-page-identity.test.ts"
 		},
 		{
+			"id": "packages/core/src/region.ts > make_inline_awaitable > defineProperty:2~b18ea7 > value > run > kit_page_answer:0~bbe862",
+			"reason": "once per inline region awaited on the server: one Svelte render of a live component (not replayable) and its facts tail, in its own read set; packages/core/test/remote-region-page-lookup.test.ts runs it (#2580)"
+		},
+		{
 			"id": "packages/core/src/server/render-page.ts > render_page_facts_tag",
 			"reason": "once per cached hole that reads page.data (the islands endpoint's key, a request not cloneable): two WeakMap reads and the facts' tag, hashed once per looked-up facts; proven in packages/core/test/hole-cache-page-visitor.test.ts"
 		},

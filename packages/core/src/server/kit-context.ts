@@ -49,8 +49,6 @@ interface RenderPagePort {
 		region_id: string | null,
 		given_code: (() => boolean) | null
 	): Promise<void> | void;
-	/** The root's render and its tail, in a read set of its own: its answer carries only what its
-	 *  own islands asked for, never another answer's of the same request. */
 	answer<T>(work: () => Promise<T>): Promise<T>;
 	/** After it rendered: what its answer carries of the page it rendered for (`''`: nothing). */
 	tail(root: RenderRoot): string;
