@@ -34,6 +34,7 @@ vi.mock('ogygia:server/server-manifest', () => ({
 const { set_page_keys, set_reads_page } = await import('./_stubs/server.region-deps.ts');
 const { handle } = await import('../src/hooks.ts');
 const { render_region_html } = await import('../src/server/render-region-html.ts');
+const { region } = await import('../src/region.ts');
 const { kit_render_context } = await import('../src/server/kit-context.ts');
 const { reset_page_lookups } = await import('../src/server/render-page.ts');
 
@@ -325,6 +326,32 @@ describe('a held region a remote call renders, whose own island reads page.data 
 		set_reads_page(false);
 		const out = await remote_call(() => render_region_html(who, '/who.js', {}, true, READS));
 		expect(out.html[0]).not.toContain(FACTS);
+	});
+});
+
+describe('each answer of one remote call carries only the keys its own islands asked for (#2580)', () => {
+	const FACTS = '<script type="application/ogygia-page-facts">';
+
+	it('a held region after one whose island read page.who carries no facts', async () => {
+		set_page_keys(['who']);
+		const out = await remote_call(
+			() => render_region_html(who, '/who.js', {}, true, READS),
+			() => render_region_html(plain, '/menu.js', {}, false, PLAIN)
+		);
+		expect(out.html[0]).toContain(`${FACTS}[{"who":1},"alice"]</script>`);
+		expect(out.html[1]).toContain('<p>menu</p>');
+		expect(out.html[1]).not.toContain(FACTS);
+	});
+
+	it('an inline region after one whose island read page.who carries no facts', async () => {
+		set_page_keys(['who']);
+		const out = await remote_call(
+			() => render_region_html(who, '/who.js', {}, true, READS),
+			async () => (await region(plain, {})).html ?? ''
+		);
+		expect(out.html[0]).toContain(FACTS);
+		expect(out.html[1]).toContain('<p>menu</p>');
+		expect(out.html[1]).not.toContain(FACTS);
 	});
 });
 
