@@ -128,6 +128,49 @@ it('an empty region (client-only, nothing rendered on the server), below the fol
 	scrollTo(0, 0);
 });
 
+async function empties_fired(html: string, scroll_to?: number): Promise<number[]> {
+	root = document.createElement('div');
+	root.innerHTML = html;
+	document.body.prepend(root);
+	const fired = Array.from(root.querySelectorAll('ogygia-region'), () => 0);
+	root
+		.querySelectorAll('ogygia-region')
+		.forEach((el, i) => once_on_screen(el, '0px', () => fired[i]++));
+	await frame();
+	await frame();
+	await frame();
+	if (scroll_to === undefined) return fired;
+	scrollTo(0, scroll_to);
+	await frame();
+	await frame();
+	await frame();
+	return fired;
+}
+
+it('an empty region on screen stays asleep while not rendered or not visible: closed details, a visibility:hidden parent, display:none, a display:none parent, a div in closed details (#2722)', async () => {
+	const fired = await empties_fired(
+		[
+			'<details><summary>s</summary><ogygia-region style="display:contents"></ogygia-region></details>',
+			'<div style="visibility:hidden"><ogygia-region style="display:contents"></ogygia-region></div>',
+			'<div><ogygia-region style="display:none"></ogygia-region></div>',
+			'<div style="display:none"><ogygia-region style="display:contents"></ogygia-region></div>',
+			'<details><summary>s</summary><div><ogygia-region style="display:contents"></ogygia-region></div></details>'
+		].join('')
+	);
+	expect(fired).toEqual([0, 0, 0, 0, 0]);
+	scrollTo(0, 0);
+});
+
+it('two empty regions straight in a tall page wrapper, one at the top and one five screens down: only the top one wakes on load, the other once scrolled to (#2722)', async () => {
+	const html = `<main><ogygia-region style="display:contents"></ogygia-region><div style="height: ${innerHeight * 5}px"></div><ogygia-region style="display:contents"></ogygia-region><div style="height: ${innerHeight}px"></div></main>`;
+	expect(await empties_fired(html)).toEqual([1, 0]);
+	root?.remove();
+	reset_viewport();
+	const after = await empties_fired(html, innerHeight * 4.5);
+	await expect.poll(() => after, { timeout: 2_000 }).toEqual([1, 1]);
+	scrollTo(0, 0);
+});
+
 async function seen_after_move(wrap: string, moved: string): Promise<void> {
 	root = document.createElement('div');
 	root.innerHTML = `<p data-top style="margin: 0"></p><div style="height: ${innerHeight * 3}px"></div><div style="height: 40px">${wrap}<ogygia-region style="display:contents">hello</ogygia-region>${wrap ? '</span>' : ''}</div>`;
