@@ -4973,6 +4973,10 @@
 			"reason": "browser only: a more urgent warm joins one whose import is already on the wire, and its graph links are raised (one preload_island_graph call, measured by its own bench)"
 		},
 		{
+			"id": "packages/core/src/runtime/interaction.ts > arm > warm_on_hover",
+			"reason": "browser only: a pointer entering a cold region asks for one warm of its module; the delegated hover is proven in packages/core/test/browser/interaction-delegated.test.ts and the warm itself in island-warm-key.test.ts"
+		},
+		{
 			"id": "packages/core/src/runtime/boot-link.ts > never_warmed",
 			"reason": "a build whose word has no warm: no island module is ever warmed, constant work; proven in packages/core/test/warm-fold.node.test.ts"
 		},

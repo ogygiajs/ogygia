@@ -146,7 +146,8 @@ describe('runtime flags', () => {
 			'interaction',
 			'forms',
 			'mpa-nav',
-			'router'
+			'router',
+			'warm'
 		]);
 		// a plain island app imports only its two features: no lake or frame-store state in its boot
 		expect(code({ complete: true, hydrate: ['load'] })).toBe(
@@ -159,6 +160,7 @@ describe('runtime flags', () => {
 				export const forms = null;
 				export * as mpa_nav from "${RUNTIME_DIR}/nav-handle.js";
 				export const router = null;
+				export const warm = null;
 			`}\n`
 		);
 		expect(code({ complete: true, hydrate: ['load'] }, true, '.ts')).toContain(
