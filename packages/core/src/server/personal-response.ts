@@ -6,37 +6,51 @@
  */
 import { noted } from '@ogygia/machine';
 import { warn } from '../messages/server.ts';
+import type { RequestFacts } from '../plugin/facts.ts';
 
 const RULES =
 	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
 
 export function mark_personal(response: Response): void {
-	uncached(response, 'private, no-store', 'Cookie');
+	uncached(response, 'private, no-store', 'personal_response_unmarked', 'Cookie');
 }
 
-function uncached(response: Response, cache_control: string, vary?: string): void {
+function uncached(
+	response: Response,
+	cache_control: string,
+	code: 'personal_response_unmarked' | 'cut_response_unmarked',
+	vary?: string
+): void {
 	try {
 		response.headers.set('cache-control', cache_control);
 		if (vary !== undefined) response.headers.append('vary', vary);
 	} catch (error) {
-		warn('personal_response_unmarked', { status: response.status }, error);
+		warn(code, { status: response.status }, error);
 	}
 }
 
 /**
  * A render cut short (`RequestFacts.cut`, `HtmlPass.cut`: a cancelled request, an element the app's
  * pass could not render) goes to its visitor and into no cache, whatever `cache-control` the app
- * set: a page or a hole answer it cut gets `no-store`. Nothing when `cut` is null.
+ * set: a page or a hole answer it cut gets `no-store` (`private, no-store` when it was private).
+ * Nothing when `cut` is null.
  */
 export function mark_cut(response: Response, cut: string | null): Response {
 	if (cut === null) return response;
-	note_cut(cut);
-	uncached(response, 'no-store');
+	const was = response.headers.get('cache-control') ?? '';
+	uncached(
+		response,
+		/(^|,)\s*private\s*(,|$)/i.test(was) ? 'private, no-store' : 'no-store',
+		'cut_response_unmarked'
+	);
 	return response;
 }
 
-/** A render cut short, said to a simulated platform (`noted`), whose oracles read it. Rules builds
- *  only; nothing when `cut` is null. */
-export function note_cut(cut: string | null): void {
-	if (RULES && cut !== null) noted.say('render.cut', cut);
+/** Records what `pass` left undone in `facts.cut`, the first named, and says it to a simulated
+ *  platform (`noted`, rules builds only) as it is first set; returns `facts.cut`. */
+export function cut_render(facts: RequestFacts, cut: string | null): string | null {
+	if (cut === null || facts.cut !== null) return facts.cut;
+	facts.cut = cut;
+	if (RULES) noted.say('render.cut', cut);
+	return cut;
 }

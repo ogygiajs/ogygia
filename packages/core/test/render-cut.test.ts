@@ -182,8 +182,8 @@ describe('a render the app’s pass cut short', () => {
 		expect((await page('<x-box> rewrite_element_failed')).cache).toBe('no-store');
 	});
 
-	it('a hole answer the pass cut goes out no-store; a whole one keeps its own cache life', async () => {
-		expect(await hole(null)).not.toBe('no-store');
-		expect(await hole('the request was cancelled')).toBe('no-store');
+	it('a hole answer the pass cut goes out no-store, still private; a whole one keeps its own cache life', async () => {
+		expect(await hole(null)).not.toMatch(/no-store/);
+		expect(await hole('the request was cancelled')).toBe('private, no-store');
 	});
 });

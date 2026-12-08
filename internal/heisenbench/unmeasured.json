@@ -3377,6 +3377,14 @@
 			"reason": "answers true once the store's write settled, constant work; proven in packages/postrender/test/requests.test.ts"
 		},
 		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > cut_response_unmarked > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > cut_response_unmarked > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
 			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > personal_response_unmarked > details",
 			"reason": "a message table entry: wording only"
 		},
