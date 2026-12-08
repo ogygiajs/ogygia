@@ -631,6 +631,9 @@ importers:
         specifier: workspace:*
         version: link:../../packages/ogygia
     devDependencies:
+      '@ogygia/devtools':
+        specifier: workspace:*
+        version: link:../../packages/devtools
       '@sveltejs/adapter-node':
         specifier: 'catalog:'
         version: 5.5.7(@sveltejs/kit@2.70.2(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.2.0(svelte@5.57.3)(vite@8.3.5(@types/node@26.1.2)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0)))(svelte@5.57.3)(typescript@6.0.3)(vite@8.3.5(@types/node@26.1.2)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0)))
@@ -1900,6 +1903,9 @@ importers:
       '@ogygia/devtools':
         specifier: workspace:*
         version: link:../..
+      '@ogygia/flags':
+        specifier: workspace:*
+        version: link:../../../flags
       '@ogygia/rewrite':
         specifier: workspace:*
         version: link:../../../rewrite

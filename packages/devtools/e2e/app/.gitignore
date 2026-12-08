@@ -5,3 +5,5 @@ build
 .cache-check
 # the dock-on build e2e/dock-switch.spec.ts previews (svelte.config.js LAB_OUT)
 .lab-dock
+# the NODE_ENV=development build e2e/profiler-node-env.spec.ts serves (svelte.config.js LAB_OUT)
+.lab-node-env

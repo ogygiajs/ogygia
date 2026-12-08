@@ -40,6 +40,7 @@ import type { ClientRealmFile } from '../../../packages/compiler/dist/link/caps.
 import { PROGRAMS } from './_programs.ts';
 import {
 	page_apps,
+	twin_faults,
 	page_faults,
 	page_total,
 	PAGES,
@@ -482,9 +483,10 @@ async function answering(url: string, said: () => string): Promise<void> {
 async function measure_page(
 	app: string,
 	path: string,
-	regions: number
-): Promise<{ total: Size; responses: number }> {
-	const env = { ...process.env };
+	regions: number,
+	build_env: Readonly<Record<string, string>> = {}
+): Promise<{ total: Size; responses: number; hash: string }> {
+	const env = { ...process.env, ...build_env };
 	delete env.OGYGIA_E2E_OUT_DIR;
 	const built = spawnSync('pnpm', ['exec', 'vite', 'build'], { cwd: app, env, encoding: 'utf8' });
 	if (built.status !== 0)
@@ -543,8 +545,8 @@ async function measure_page(
 			throw new Error(
 				`bundle-size: ${app}${path} is not a working page:\n  ${faults.join('\n  ')}`
 			);
-		const { files, ...total } = page_total(html, await Promise.all(bodies.values()));
-		return { total, responses: files };
+		const { files, hash, ...total } = page_total(html, await Promise.all(bodies.values()));
+		return { total, responses: files, hash };
 	} finally {
 		await browser.close();
 		server.kill();
@@ -579,8 +581,15 @@ for (const p of PROFILES) {
 
 const REPO = join(CORE, '../..');
 const page_rows: Row[] = [];
+const page_hashes = new Map<string, string>();
 for (const p of page_apps(REPO, arg('--core') !== undefined)) {
-	const { total, responses } = await measure_page(join(REPO, p.app), p.path, p.regions);
+	const { total, responses, hash } = await measure_page(
+		join(REPO, p.app),
+		p.path,
+		p.regions,
+		p.build_env
+	);
+	page_hashes.set(p.name, hash);
 	page_rows.push({
 		name: p.name,
 		blurb: p.blurb,
@@ -662,6 +671,17 @@ if (!arg('--core')) {
 				`${r.name}: its page loads ${r.total.brotli} B of JS brotli, over its budget ${p.budget}`
 			);
 	}
+	leaks.push(
+		...twin_faults(
+			PAGES,
+			new Map(
+				page_rows.map((r) => [
+					r.name,
+					{ files: r.responses ?? 0, brotli: r.total.brotli, hash: page_hashes.get(r.name)! }
+				])
+			)
+		)
+	);
 	if (leaks.length) {
 		console.error(
 			`✗ bundle-size: a program in the wrong boot, or a boot over budget:\n  ${leaks.join('\n  ')}`
