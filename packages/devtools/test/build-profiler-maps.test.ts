@@ -407,3 +407,57 @@ describe('route_imports', () => {
 		]);
 	});
 });
+
+describe('fill_profiler_maps: the module map writeBundle made', () => {
+	const setup = () => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'og-maps-reuse-'));
+		fs.mkdirSync(path.join(dir, 'chunks'));
+		const lib = 'function a_function_in_the_chunk() { return 1; }\n';
+		fs.writeFileSync(path.join(dir, 'chunks/a.js'), lib);
+		const maps_code = `var maps = "${PROFILER_MAPS_PLACEHOLDER}";\nexport { maps as default };\n`;
+		fs.writeFileSync(path.join(dir, 'chunks/profiler-maps.js'), maps_code);
+		const bundle = {
+			'chunks/a.js': {
+				type: 'chunk',
+				fileName: 'chunks/a.js',
+				code: lib,
+				modules: { [path.join(path.dirname(dir), 'src/a.ts')]: { code: lib } }
+			},
+			'chunks/profiler-maps.js': {
+				type: 'chunk',
+				fileName: 'chunks/profiler-maps.js',
+				code: maps_code,
+				modules: {}
+			}
+		};
+		const modules_of = () => {
+			const out = fs.readFileSync(path.join(dir, 'chunks/profiler-maps.js'), 'utf8');
+			const literal: string = JSON.parse(out.slice(out.indexOf('= ') + 2, out.indexOf(';\n')));
+			return JSON.parse(
+				zlib.gunzipSync(Buffer.from(literal.slice(GZ_PREFIX.length), 'base64')).toString('utf8')
+			).modules;
+		};
+		return { dir, bundle, modules_of };
+	};
+	// a stand-in map: what closeBundle embeds shows whether it computed its own
+	const written = {
+		v: 1 as const,
+		chunks: { 'chunks/a.js': [[1, 1, 'from writeBundle']] as [number, number, string][] }
+	};
+
+	it('reuses it when every chunk on disk is the code writeBundle mapped: the map is computed once', () => {
+		const { dir, bundle, modules_of } = setup();
+		expect(fill_profiler_maps(dir, bundle, path.dirname(dir), { written })).toBe(true);
+		expect(modules_of()).toEqual(written.chunks);
+	});
+
+	it('computes its own when a plugin rewrote a chunk after writeBundle', () => {
+		const { dir, bundle, modules_of } = setup();
+		fs.writeFileSync(
+			path.join(dir, 'chunks/a.js'),
+			'// rewritten\nfunction a_function_in_the_chunk() { return 1; }\n'
+		);
+		expect(fill_profiler_maps(dir, bundle, path.dirname(dir), { written })).toBe(true);
+		expect(modules_of()).toEqual({ 'chunks/a.js': [[2, 2, 'src/a.ts']] });
+	});
+});
