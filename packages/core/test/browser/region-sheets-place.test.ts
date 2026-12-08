@@ -36,7 +36,7 @@ it('the region styles go before the page’s own sheets, so the page’s win', (
 	expect(region.compareDocumentPosition(own) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
-it('a code sheet a navigation took out comes back as the link the next page already has', async () => {
+it('a code sheet a navigation took out comes back as the link the next page already has, a full URL matching a relative one', async () => {
 	const href = new URL('/test/browser/fixtures/code-sheet-2583.css', location.href).href;
 	const brought = document.createElement('link');
 	brought.rel = 'stylesheet';
@@ -53,7 +53,7 @@ it('a code sheet a navigation took out comes back as the link the next page alre
 	brought.remove();
 	const listed = document.createElement('link');
 	listed.rel = 'stylesheet';
-	listed.href = href;
+	listed.setAttribute('href', '/test/browser/fixtures/code-sheet-2583.css');
 	added.push(listed);
 	document.head.appendChild(listed);
 	const region = document.createElement('ogygia-region');
