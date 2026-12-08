@@ -3,7 +3,12 @@ import { region_snippet } from './region-snippet.ts';
 import { with_portable_forms } from './portable-form.ts';
 import RawHtml from './RawHtml.svelte';
 import { REGION_BRAND } from './region-brand.ts';
-import { held_root_context, kit_page_facts_tail, kit_page_ready } from './server/kit-context.ts';
+import {
+	held_root_context,
+	kit_page_answer,
+	kit_page_facts_tail,
+	kit_page_ready
+} from './server/kit-context.ts';
 import { region_css_tags } from './server/html-scan.ts';
 import { OgygiaError } from './messages/island.ts';
 import { SnippetRender } from './snippet-render.ts';
@@ -228,17 +233,19 @@ function make_inline_awaitable(inline: InlineRegion): AwaitableRegion {
 				// (server/render-page.ts), awaited first: a region a remote call renders reads its page.
 				// A held region's root: a lake's inside, with no head of its own (`held_root_context`).
 				await kit_page_ready();
-				const r = await render(inline.component, {
-					props: inline.props,
-					context: held_root_context()
+				const html = await kit_page_answer(async () => {
+					const r = await render(inline.component, {
+						props: inline.props,
+						context: held_root_context()
+					});
+					// Keep nested regions' stylesheets — a body's server-picked blocks emit their region CSS
+					// via head (a `<link>`, or an inline `<style>` under Kit's inlineStyleThreshold), and
+					// dropping either form would ship them unstyled.
+					// (and the page facts its islands read, when it rendered for a page: server/render-page.ts)
+					return region_css_tags(r.head) + r.body + kit_page_facts_tail(null);
 				});
-				// Keep nested regions' stylesheets — a body's server-picked blocks emit their region CSS
-				// via head (a `<link>`, or an inline `<style>` under Kit's inlineStyleThreshold), and
-				// dropping either form would ship them unstyled.
-				const nested = region_css_tags(r.head);
 				// Spread copies only enumerable own props → drops `then`, so `await` settles here.
-				// (and the page facts its islands read, when it rendered for a page: server/render-page.ts)
-				return { ...inline, html: nested + r.body + kit_page_facts_tail(null) };
+				return { ...inline, html };
 			};
 			return run().then(onFulfilled, onRejected);
 		}
