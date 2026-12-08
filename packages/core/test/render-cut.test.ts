@@ -98,7 +98,24 @@ async function hole(cut: string | null): Promise<string | null> {
 	return res.headers.get('cache-control');
 }
 
+const noted: [string, string][] = [];
+(globalThis as { noted?: (fact: string, detail: string) => void }).noted = (fact, detail) =>
+	void noted.push([fact, detail]);
+
 describe('a render the app’s pass cut short', () => {
+	it('a cut page and a cut hole answer are noted to a simulated platform as `render.cut`; a whole one is not', async () => {
+		noted.length = 0;
+		await page(null);
+		await hole(null);
+		expect(noted).toEqual([]);
+		await page('<x-box> rewrite_element_failed');
+		await hole('the request was cancelled');
+		expect(noted).toEqual([
+			['render.cut', '<x-box> rewrite_element_failed'],
+			['render.cut', 'the request was cancelled']
+		]);
+	});
+
 	it('a whole page has no cut in its facts; a cut one names what was left undone', async () => {
 		expect((await page(null)).cut).toBeNull();
 		expect((await page('the request was cancelled')).cut).toBe('the request was cancelled');
