@@ -4,6 +4,7 @@ import { expect, it } from 'vitest';
 import { boot_link, boot_link_or_null, init } from '../src/runtime/lazy-link.ts';
 import { L_SOFT, L_SYNC_ATTRIBUTES } from '../src/runtime/boot-link-index.ts';
 import { morph_sync_attributes } from '../src/runtime/reconcile.ts';
+import { nav_link } from '../src/runtime/router-nav.ts';
 
 it('a lazy chunk that runs before the boot handed it its link says so loudly, by its code and the link', () => {
 	// (this file's module graph: no boot handed it a link)
@@ -41,8 +42,7 @@ it('the lazy link imports no value: every lazy chunk and island code reach it', 
 	expect(imports_of(source)).toEqual([]);
 });
 
-it('the navigation, loaded by a build that left its places out of the link, says so loudly', async () => {
-	const { nav_link } = await import('../src/runtime/router-nav.ts');
+it('the navigation, loaded by a build that left its places out of the link, says so loudly', () => {
 	const link: unknown[] = [];
 	link[L_SOFT] = undefined;
 	init(link as unknown as Parameters<typeof init>[0]);
