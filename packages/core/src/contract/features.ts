@@ -27,7 +27,8 @@ export type FeatureName =
 	| 'idle'
 	| 'visible'
 	| 'media'
-	| 'graph';
+	| 'graph'
+	| 'head';
 
 export const F_REMOTE_SEEDS = 0x1;
 export const F_PAGE = 0x2;
@@ -56,6 +57,9 @@ export const F_MEDIA = 0x8000;
 /** Some island's code can load on the page: the island graph's reader (the preloads that start an
  *  island's chunks beside its import). Without it an island's import finds its chunks itself. */
 export const F_GRAPH = 0x10000;
+/** Some island's code may render `<svelte:head>`: the hydrate core's head record (the island's own
+ *  head nodes, and the page's server copies of them retired once those are live). */
+export const F_HEAD = 0x20000;
 
 /** Each feature's bit, by its name. */
 export const FEATURE_BITS: Readonly<Record<FeatureName, number>> = {
@@ -75,7 +79,8 @@ export const FEATURE_BITS: Readonly<Record<FeatureName, number>> = {
 	idle: F_IDLE,
 	visible: F_VISIBLE,
 	media: F_MEDIA,
-	graph: F_GRAPH
+	graph: F_GRAPH,
+	head: F_HEAD
 };
 
 /** The word of the given features. */

@@ -33,6 +33,10 @@
 			"reason": "only for a URL holding [, ( or //, which no build or dev URL does; one probe of Kit's asset(); proven in packages/core/test/kit-paths.test.ts"
 		},
 		{
+			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > island_marks_missed > details",
+			"reason": "a message table entry: wording only, built once when a client build stops"
+		},
+		{
 			"id": "packages/compiler/src/messages.ts > WARNED > macro_script_unparsed > details",
 			"reason": "a message table entry: wording only"
 		},
@@ -6209,10 +6213,6 @@
 			"reason": "a message's one line for the build error: a template over its detail, printed once when the build fails"
 		},
 		{
-			"id": "packages/compiler/src/driver.ts > prescan_rel",
-			"reason": "build only: one path relativize per prescanned module a plugin hook claims, constant work"
-		},
-		{
 			"id": "packages/compiler/src/messages.ts > WARNED > plugin_not_listed > details",
 			"reason": "a message's prose for its docs page and build warning: constant text, printed once per unlisted plugin"
 		},
@@ -9434,10 +9434,6 @@
 		},
 		{
 			"id": "packages/image/src/vite/build-files.ts > jobs_of",
-			"reason": "build time, once per build: the warmed and the noted files, encoded side by side with sharp (or read from the store); the e2e static and base builds run it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > unmark",
 			"reason": "build time, once per build: the warmed and the noted files, encoded side by side with sharp (or read from the store); the e2e static and base builds run it"
 		},
 		{
