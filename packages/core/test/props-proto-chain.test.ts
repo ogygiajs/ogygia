@@ -1,0 +1,134 @@
+import { describe, expect, it } from 'vitest';
+import { fc } from '@ogygia/config/sim';
+import { prepare_region_props } from '../src/region-snippet.ts';
+import { PropsWire } from '../src/server/props-wire.ts';
+
+const wire_of = (v: unknown): string =>
+	new PropsWire(prepare_region_props({ v }, 'Probe'), 'Probe').wire(null).text;
+
+const CODED = /^\[ogygia\][\s\S]*prop `v`/;
+const LOUD = /^\[ogygia\] island "?Probe/;
+
+type Base = {
+	make: () => object;
+	own: object | null;
+	tagged: boolean;
+};
+
+const BASES: Record<string, Base> = {
+	array: { make: () => [1], own: Array.prototype, tagged: false },
+	typed: { make: () => new Uint8Array([2]), own: Uint8Array.prototype, tagged: true },
+	map: { make: () => new Map([['a', 1]]), own: Map.prototype, tagged: true },
+	set: { make: () => new Set([1]), own: Set.prototype, tagged: true },
+	plain: { make: () => ({ a: 1 }), own: Object.prototype, tagged: false },
+	bare: {
+		make: () => Object.assign(Object.create(null) as object, { a: 1 }),
+		own: null,
+		tagged: false
+	},
+	array_subclass: {
+		make: () => class Picks extends Array<number> {}.from([1]),
+		own: Array.prototype,
+		tagged: false
+	},
+	map_subclass: {
+		make: () => new (class Table extends Map<string, number> {})([['a', 1]]),
+		own: Map.prototype,
+		tagged: true
+	}
+};
+
+const LAYERS: Record<string, () => object> = {
+	array: () => [],
+	typed: () => new Uint8Array(0),
+	bare: () => Object.create(null) as object,
+	plain: () => ({}),
+	map: () => new Map(),
+	set: () => new Set(),
+	array_like: () => Object.create(Array.prototype) as object
+};
+
+const HOLDS = ['nothing', 'value', 'hidden', 'getter', 'setter', 'symbol'] as const;
+type Holds = (typeof HOLDS)[number];
+
+function hold(layer: object, holds: Holds): object {
+	const fn = (): number => 1;
+	switch (holds) {
+		case 'nothing':
+			return layer;
+		case 'value':
+			return Object.assign(layer, { m: fn });
+		case 'hidden':
+			return Object.defineProperty(layer, 'm', { value: fn, enumerable: false });
+		case 'getter':
+			return Object.defineProperty(layer, 'm', { get: fn });
+		case 'setter':
+			return Object.defineProperty(layer, 'm', { set: fn });
+		case 'symbol':
+			return Object.assign(layer, { [Symbol('m')]: fn });
+	}
+}
+
+const ENDS = ['own', 'object', 'null', 'array'] as const;
+
+const shape = fc.record({
+	base: fc.constantFrom(...Object.keys(BASES)),
+	layers: fc.array(
+		fc.record({ kind: fc.constantFrom(...Object.keys(LAYERS)), holds: fc.constantFrom(...HOLDS) }),
+		{ minLength: 1, maxLength: 3 }
+	),
+	end: fc.constantFrom(...ENDS)
+});
+
+type Shape = typeof shape extends fc.Arbitrary<infer T> ? T : never;
+
+function build(s: Shape): { value: object; holds_fn: boolean; brand_lost: boolean } {
+	const base = BASES[s.base];
+	const end = { own: base.own, object: Object.prototype, null: null, array: Array.prototype }[
+		s.end
+	];
+	let next: object | null = end;
+	for (let i = s.layers.length - 1; i >= 0; i--) {
+		const layer = hold(LAYERS[s.layers[i].kind](), s.layers[i].holds);
+		next = Object.setPrototypeOf(layer, next) as object;
+	}
+	const value = base.make();
+	const natural = Object.getPrototypeOf(value) as object;
+	if (natural === base.own) Object.setPrototypeOf(value, next);
+	else Object.setPrototypeOf(natural, next);
+	return {
+		value,
+		holds_fn: s.layers.some((l) => l.holds !== 'nothing'),
+		brand_lost: base.tagged && end !== base.own
+	};
+}
+
+describe('the props check walks the real prototype chain of every value (#2570)', () => {
+	it('an array used as an array’s prototype is refused for its function, naming the prop', () => {
+		const fn = (): number => 1;
+		const v = Object.setPrototypeOf([1], Object.assign([], { m: fn })) as number[];
+		expect(() => wire_of(v)).toThrow(CODED);
+	});
+
+	it('a Map whose prototype is a null-prototype object is refused, never crossing as an empty object', () => {
+		const v = Object.setPrototypeOf(new Map([['a', 1]]), Object.create(null) as object) as object;
+		expect(() => wire_of(v)).toThrow(CODED);
+	});
+
+	it('a function on any layer of an odd prototype chain is refused with a coded error naming the prop', () => {
+		fc.assert(
+			fc.property(shape, (s) => {
+				const { value, holds_fn, brand_lost } = build(s);
+				let error: unknown = null;
+				try {
+					wire_of(value);
+				} catch (e) {
+					error = e;
+				}
+				if (error !== null) expect(String((error as Error).message)).toMatch(LOUD);
+				if (holds_fn || brand_lost) expect(error).not.toBeNull();
+			}),
+			{ numRuns: 400 }
+		);
+	});
+});
