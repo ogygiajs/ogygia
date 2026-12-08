@@ -84,6 +84,7 @@ import { new_leg, type BuildLeg } from './leg.ts';
 import type { Program, RegisterResult } from './program.ts';
 import type { FileFacts } from './scan-facts.ts';
 import type { CompileCtx } from './ctx.ts';
+import { uses_svelte_head } from './link/svelte-head-use.ts';
 
 type TransformResult = RegisterResult & { code: string; map: unknown };
 
@@ -209,7 +210,6 @@ const PAGE_FREE_UNRESOLVED_RE = new RegExp(
 	'i'
 );
 const WRITES_HEAD_RE = /svelte:head|svelte\/internal/;
-const HEAD_CALL_RE = /\$\.head\(/;
 const SVELTE_RUNTIME = '/node_modules/svelte/';
 const ISLAND_DEP_EXTS: readonly string[] = [
 	'',
@@ -1214,7 +1214,7 @@ export class Compiler implements CoreApp {
 		for (const id of this.#island_reach(graph, new Set(Object.values(shims)))) {
 			const info = graph.getModuleInfo(id);
 			if (!info) continue;
-			if (head && info.code && HEAD_CALL_RE.test(info.code)) add('head', id);
+			if (head && info.code && uses_svelte_head(info.code)) add('head', id);
 			if (!page) continue;
 			for (const dep of [...info.importedIds, ...info.dynamicallyImportedIds]) {
 				const shim = page_shims.has(strip_id(dep)) ? strip_id(dep) : app_shim_for(dep, shims);

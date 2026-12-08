@@ -4580,6 +4580,18 @@
 			"name": "a source the parser refuses outright has no import record, never a throw"
 		},
 		{
+			"site": "packages/compiler/src/link/svelte-head-use.ts > uses_svelte_head > not-ok:0",
+			"reason": "code that does not parse but imports Svelte's client runtime counts as a use: the check fails closed; proved: return false turns the test red",
+			"test": "packages/compiler/test/svelte-head-use.test.ts",
+			"name": "code that does not parse but imports Svelte's client runtime is a use (fails closed)"
+		},
+		{
+			"site": "packages/compiler/src/driver.ts > Compiler > check_island_marks > throw:0",
+			"reason": "the rule's own refusal: island code in the bundler's graph uses Svelte's head or reads the page while the marks left that runtime out; proved: the throw removed turns the test red",
+			"test": "packages/compiler/test/island-marks-missed.test.ts",
+			"name": "a renamed import of head stops the build; a code sample that spells it does not"
+		},
+		{
 			"site": "packages/compiler/src/driver.ts > Compiler > check_island_order > throw:0",
 			"reason": "the rule's refusal to check nothing: the bundler's graph holds none of the island modules; proved: the throw removed turns the test red",
 			"test": "packages/compiler/test/island-closure-packages.test.ts",

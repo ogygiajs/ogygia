@@ -10,6 +10,8 @@ import { dedent } from '@ogygia/core/contract';
 const MISSED_HEAD_RE = /island_marks_missed[\s\S]*head[\s\S]*Meta\.svelte/;
 const MISSED_PAGE_RE = /island_marks_missed[\s\S]*page[\s\S]*Reader\.svelte/;
 const SHIM = '/shims/app-state.js';
+const HEAD_CODE =
+	"import * as $ from 'svelte/internal/client';\n$.head('1lj1c2h', ($$anchor) => {});";
 
 const roots: string[] = [];
 afterEach(() => {
@@ -94,7 +96,31 @@ describe('the client build checks the marks against what island code reached', (
 			compiler.check_island_marks(
 				graph({
 					[island]: { imports: [meta] },
-					[meta]: { code: "$.head('1lj1c2h', ($$anchor) => {});" }
+					[meta]: { code: HEAD_CODE }
+				})
+			)
+		).toThrow(MISSED_HEAD_RE);
+	});
+
+	test('a renamed import of head stops the build; a code sample that spells it does not', () => {
+		const { compiler, island, root } = app();
+		const meta = path.join(root, 'src/lib/Meta.svelte');
+		const sample = path.join(root, 'src/lib/Sample.svelte');
+		expect(() =>
+			compiler.check_island_marks(
+				graph({
+					[island]: { imports: [sample] },
+					[sample]: {
+						code: "import * as $ from 'svelte/internal/client';\nconst text = \"$.head('x', () => {})\";\n$.template(text);"
+					}
+				})
+			)
+		).not.toThrow();
+		expect(() =>
+			compiler.check_island_marks(
+				graph({
+					[island]: { imports: [meta] },
+					[meta]: { code: "import { head as h } from 'svelte/internal/client';\nh('x', () => {});" }
 				})
 			)
 		).toThrow(MISSED_HEAD_RE);
@@ -121,7 +147,7 @@ describe('the client build checks the marks against what island code reached', (
 				graph({
 					[island]: { imports: [helper, svelte, kit, '/shims/app-environment.js'] },
 					[helper]: { code: 'export const n = 1;' },
-					[svelte]: { code: "$.head('x', () => {});" },
+					[svelte]: { code: HEAD_CODE },
 					[kit]: { imports: [SHIM] },
 					'/shims/app-environment.js': { imports: [SHIM] }
 				})
@@ -145,7 +171,7 @@ describe('the client build checks the marks against what island code reached', (
 			compiler.check_island_marks(
 				graph({
 					[island]: { imports: [meta, SHIM] },
-					[meta]: { code: "$.head('1lj1c2h', ($$anchor) => {});" }
+					[meta]: { code: HEAD_CODE }
 				})
 			)
 		).not.toThrow();
