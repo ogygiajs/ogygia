@@ -34,6 +34,14 @@ describe("a module uses Svelte's head by its binding, never by its text", () => 
 		expect(uses_svelte_head(`${ns}$['head']('x', () => {});`)).toBe(true);
 	});
 
+	test('a name that shadows the namespace counts as the namespace: the check reads no scopes, so it fails closed', () => {
+		expect(
+			uses_svelte_head(
+				'import*as e from"svelte/internal/client";function t(e){return e.x}e.template("<p></p>");'
+			)
+		).toBe(true);
+	});
+
 	test('a re-export of head is a use', () => {
 		expect(uses_svelte_head("export { head as h } from 'svelte/internal/client';")).toBe(true);
 	});
