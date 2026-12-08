@@ -4973,6 +4973,14 @@
 			"reason": "browser only: a more urgent warm joins one whose import is already on the wire, and its graph links are raised (one preload_island_graph call, measured by its own bench)"
 		},
 		{
+			"id": "packages/core/src/runtime/boot-link.ts > never_warmed",
+			"reason": "a build whose word has no warm: no island module is ever warmed, constant work; proven in packages/core/test/warm-fold.node.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/boot-link.ts > no_warm",
+			"reason": "a build whose word has no warm: a warm request does nothing, constant work; proven in packages/core/test/warm-fold.node.test.ts"
+		},
+		{
 			"id": "packages/core/src/runtime/boot-link.ts > no_graph",
 			"reason": "a build whose word has no graph: a router read of a fetched page's graph does nothing, constant work; proven in packages/core/test/browser/island-graph-preload.test.ts"
 		},

@@ -21,11 +21,11 @@ import { OG_WOKE } from '../wire-markup.ts';
  * The region element calls it (`ogygia:boot/feature-code`).
  */
 export function arm(el: HTMLElement, fire: WakeFn, owner: Life): void | ((over?: boolean) => void) {
-	const warm = () => {
+	const warm_on_hover = () => {
 		const entry = island_entry_of(el);
 		if (HAS & F_WARM && entry) warm.warm_island_module(entry, undefined, 'user');
 	};
-	return arm_interaction(el, warm, fire, owner);
+	return arm_interaction(el, warm_on_hover, fire, owner);
 }
 
 const WAKE_EVENTS = ['pointerdown', 'keydown', 'focusin', 'click'] as const;
