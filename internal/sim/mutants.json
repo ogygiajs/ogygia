@@ -900,7 +900,7 @@
 		"id": "scan-region-never-closed",
 		"file": "packages/rewrite/src/scan.ts",
 		"in": "keep",
-		"code": "if ((kind & K_REGION) !== 0) state.islands.pop();",
+		"code": "state.islands.pop();",
 		"operator": "statement",
 		"from": "state.islands.pop();",
 		"to": "void state;"
