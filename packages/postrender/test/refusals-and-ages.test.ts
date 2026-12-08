@@ -32,7 +32,7 @@ const html_response = (headers: Record<string, string> = {}, status = 200) =>
 async function visit(
 	runtime: ReturnType<typeof install>,
 	path: string,
-	rendered: () => Response = () => html_response(),
+	rendered: (facts: { cut?: string }) => Response = () => html_response(),
 	o: { headers?: Record<string, string>; during?: () => Promise<void>; cut?: string } = {}
 ): Promise<{ res: Response; hit: boolean }> {
 	const c = ctx(new Request(`http://x.test${path}`, { headers: o.headers ?? {} }), {
@@ -44,7 +44,7 @@ async function visit(
 		const hit = await server.page?.(c);
 		if (hit) return { res: hit, hit: true };
 		await o.during?.();
-		const res = rendered();
+		const res = rendered(c.facts as { cut?: string });
 		const replaced = await server.response?.(c, res);
 		return { res: replaced ?? res, hit: false };
 	} finally {
@@ -60,6 +60,23 @@ describe('a refused page is stamped no-store when the app set nothing', () => {
 		});
 		expect(first.res.headers.get('cache-control')).toBe('private, no-store');
 		expect((await visit(runtime, '/cut/')).hit).toBe(false);
+	});
+
+	it('a page whose render is cut while its body is read is not stored, and the next visitor gets a fresh render (#2581)', async () => {
+		const runtime = install({ store: new MemoryStore() });
+		const cut_on_read = (facts: { cut?: string }) =>
+			new Response(
+				new ReadableStream<Uint8Array>({
+					pull(c) {
+						facts.cut = 'the request was cancelled';
+						c.enqueue(new TextEncoder().encode(HTML));
+						c.close();
+					}
+				}),
+				{ headers: { 'content-type': 'text/html' } }
+			);
+		await visit(runtime, '/late/', cut_on_read);
+		expect((await visit(runtime, '/late/')).hit).toBe(false);
 	});
 
 	it('a page whose body broke off while it was read is not stored, and the next visitor gets a fresh render (#2581)', async () => {

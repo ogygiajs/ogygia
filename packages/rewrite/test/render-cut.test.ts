@@ -1,7 +1,7 @@
 // A pass says when it left part of the page undone (`HtmlPass.cut`): a request cancelled midway, an
 // element it could not render. Such a page still goes out to its visitor, but no store keeps it for
 // another (#2581).
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ElementRewrite } from '../src/types.ts';
 import { doc, event_of, island, response } from './fixtures/response.ts';
 
@@ -37,6 +37,19 @@ describe('a pass says what it left undone', () => {
 		const { pass, chunk } = response([throws]);
 		await chunk(doc(island('<x-box>a</x-box>')));
 		expect(pass.cut?.()).toMatch(/^<x-box> /);
+	});
+
+	it('a page whose page step threw is cut, naming the page rewrite', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const { pass, chunk } = response([
+			{
+				page: () => {
+					throw new Error('down');
+				}
+			}
+		]);
+		await chunk(doc('<p>a</p>'));
+		expect(pass.cut?.()).toMatch(/^the page rewrite failed: /);
 	});
 
 	it('a region answer is cut the same way', async () => {
