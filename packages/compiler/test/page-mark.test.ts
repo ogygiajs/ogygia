@@ -222,6 +222,70 @@ describe('head mark', () => {
 		expect(head(script(''), {}, { foreign_hydrate: true })).toBe(true);
 	});
 
+	const META = {
+		'src/lib/Meta.svelte': `<svelte:head><meta name="x" content="y" /></svelte:head>\n`
+	};
+	const page_with = (body: string) => ({
+		'src/routes/+page.svelte': `${dedent`
+			<script>
+				import Island from '$lib/Island.svelte' with { wake: 'load' };
+				import Meta from '$lib/Meta.svelte';
+			</script>
+		`}\n${body}\n`
+	});
+	const rendering = (markup: string, imports = '') =>
+		`<script>\n${imports}\n\tlet { top, children, show = true } = $props();\n</script>\n${markup}\n`;
+
+	test('a snippet the page passes, which wakes as its own entry, ships it: the walk cannot read that entry, so it fails closed', () => {
+		expect(
+			head(rendering('{@render top?.()}'), {
+				...META,
+				...page_with('<Island>\n\t{#snippet top()}<Meta />{/snippet}\n</Island>')
+			})
+		).toBe(true);
+	});
+
+	test('static children freeze to server HTML, so a head they render never runs in the browser', () => {
+		expect(
+			head(rendering('{@render children?.()}'), {
+				...META,
+				...page_with('<Island><Meta /></Island>')
+			})
+		).toBe(false);
+	});
+
+	test.each<[string, string, string, Record<string, string>]>([
+		[
+			'an {#if} of an imported component',
+			'{#if show}<Meta />{/if}',
+			"\timport Meta from './Meta.svelte';",
+			{}
+		],
+		[
+			'<svelte:component> of an imported component',
+			'<svelte:component this={C} />',
+			"\timport Meta from './Meta.svelte';\n\tconst C = Meta;",
+			{}
+		],
+		[
+			'a snippet imported from another component',
+			'{@render shared()}',
+			"\timport { shared } from './Snips.svelte';",
+			{
+				'src/lib/Snips.svelte': `<script module>\n\timport Meta from './Meta.svelte';\n\texport { shared };\n</script>\n{#snippet shared()}<Meta />{/snippet}\n`
+			}
+		],
+		['a dynamic import()', '{#await import("./Meta.svelte") then M}<M.default />{/await}', '', {}],
+		[
+			'import.meta.glob, whose modules the walk cannot list (fails closed)',
+			'{#each Object.values(mods) as M}<M.default />{/each}',
+			"\tconst mods = import.meta.glob('./M*.svelte', { eager: true });",
+			{}
+		]
+	])('%s ships it', (_, markup, imports, extra) => {
+		expect(head(rendering(markup, imports), { ...META, ...extra })).toBe(true);
+	});
+
 	test('marks without the head mark (a build before it) ship it', () => {
 		expect(resolveFeatures({ complete: true, hydrate: ['load'] })).toContain('head');
 		expect(resolveFeatures({ complete: true, hydrate: ['load'], head: false })).not.toContain(

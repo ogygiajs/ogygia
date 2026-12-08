@@ -208,7 +208,7 @@ const PAGE_FREE_UNRESOLVED_RE = new RegExp(
 	`^svelte(?:\\/[\\w/-]+)?$|\\.(?:${ASSET_EXTS})(?:\\?[^/]*)?$`,
 	'i'
 );
-const WRITES_HEAD_RE = /svelte:head|svelte\/internal/;
+const WRITES_HEAD_RE = /svelte:head|svelte\/internal|import\.meta\.glob/;
 const ISLAND_DEP_EXTS: readonly string[] = [
 	'',
 	'.svelte',
@@ -1262,8 +1262,10 @@ export class Compiler implements CoreApp {
 					continue;
 				}
 				const src = this.#ctx.read_file(file);
-				if (src == null) continue;
-				if (app && WRITES_HEAD_RE.test(src)) program.island_writes_head = true;
+				if (src == null || WRITES_HEAD_RE.test(src)) {
+					if (app) program.island_writes_head = true;
+					if (src == null) continue;
+				}
 				for (const spec of this.#imports_of(file, src).all) {
 					if (!spec || spec[0] === '\0') continue;
 					if (spec.startsWith('$app/')) {
