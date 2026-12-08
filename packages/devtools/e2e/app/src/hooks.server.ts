@@ -90,7 +90,12 @@ export const handle = sequence(
 	restore_lab,
 	// (LAB_NO_HANDLE=1 at runtime: an app that never added ogygia's handle, so nothing of the
 	// devtools' server half runs: dock-switch.spec.ts)
-	process.env.LAB_NO_HANDLE ? ({ event, resolve }) => resolve(event) : ogygiaHandle(),
+	process.env.LAB_NO_HANDLE
+		? ({ event, resolve }) => resolve(event)
+		: // (LAB_SHORT_SECRET: a secret under the floor, which only the dev server accepts: profiler-dev-open.spec.ts)
+			ogygiaHandle(
+				process.env.LAB_SHORT_SECRET ? { secret: process.env.LAB_SHORT_SECRET } : undefined
+			),
 	gap_inside,
 	corrupt_detector_region
 );
