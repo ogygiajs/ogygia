@@ -668,6 +668,24 @@
 			"name": "a module link whose href no URL parser takes was never warmed, and asking does not throw"
 		},
 		{
+			"site": "packages/core/src/runtime/empty-spot.ts > Spots > follow > heard > timer:0",
+			"reason": "the frame a scroll or resize settles the watched empty regions at: many events in one frame measure once there; proved by hand: the frame's callback made to do nothing turns the test red on all three engines",
+			"test": "packages/core/test/browser/region-box.test.ts",
+			"name": "an empty region in a tall gap between two lines wakes when a jump lands in the gap (#2722)"
+		},
+		{
+			"site": "packages/core/src/runtime/viewport.ts > SpotLoader > place > import:0",
+			"reason": "the placing chunk, loaded only when a watch meets an empty region; a download that fails counts every waiting empty region as on screen, so it wakes (the test's network drops the chunk in 3 engines)",
+			"test": "packages/core/test/browser/empty-spot-lost.test.ts",
+			"name": "an empty region whose placing chunk does not load wakes, and leaves nothing unhandled"
+		},
+		{
+			"site": "packages/core/src/runtime/viewport.ts > SpotLoader > place > reject:0",
+			"reason": "the import's rejection, as above; proved by hand: the handler made to do nothing leaves the region asleep and the test red on all three engines",
+			"test": "packages/core/test/browser/empty-spot-lost.test.ts",
+			"name": "an empty region whose placing chunk does not load wakes, and leaves nothing unhandled"
+		},
+		{
 			"site": "packages/devtools/src/build/profiler-maps.ts > module_map_on_disk > catch:0",
 			"reason": "a chunk the build made but that is not on disk keeps its generated code, so writeBundle's map is reused and the profiler maps are still written; proved by hand: the catch made to rethrow turns the test red",
 			"test": "packages/devtools/test/build-profiler-maps.test.ts",

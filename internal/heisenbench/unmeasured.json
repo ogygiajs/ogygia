@@ -4909,40 +4909,76 @@
 			"reason": "browser only, per settle of a box-less region that draws no text: one child read, one box list, one computed style, then its direct text nodes"
 		},
 		{
-			"id": "packages/core/src/runtime/viewport.ts > spot",
-			"reason": "browser only, per settle of an empty box-less region: climbs its display: contents wrappers, then reads its two edges and its holder's box"
+			"id": "packages/core/src/runtime/empty-spot.ts > Spots > place",
+			"reason": "browser only, lazy, per settle of an empty box-less region: climbs its display: contents wrappers, reads its two edges, its holder's box and each scroller above it"
 		},
 		{
-			"id": "packages/core/src/runtime/viewport.ts > shown",
+			"id": "packages/core/src/runtime/empty-spot.ts > shown",
 			"reason": "browser only: one computed style of the region, one visibility check of its holder"
 		},
 		{
-			"id": "packages/core/src/runtime/viewport.ts > edge",
-			"reason": "browser only: walks siblings outward, at each level up, until one draws"
+			"id": "packages/core/src/runtime/empty-spot.ts > Spots > #edge",
+			"reason": "browser only, lazy: walks siblings outward, at each level up, until one draws; kept for the nodes it passed until the task ends"
 		},
 		{
-			"id": "packages/core/src/runtime/viewport.ts > drawn",
+			"id": "packages/core/src/runtime/empty-spot.ts > drawn",
 			"reason": "browser only: one drawn box of a sibling, or one Range read of its text"
 		},
 		{
-			"id": "packages/core/src/runtime/viewport.ts > stand_in",
+			"id": "packages/core/src/runtime/empty-spot.ts > stand_in",
 			"reason": "browser only: one computed style and box list per element it steps into, up to the walk's depth"
 		},
 		{
-			"id": "packages/core/src/runtime/viewport.ts > boxed_above",
+			"id": "packages/core/src/runtime/empty-spot.ts > boxed_above",
 			"reason": "browser only: one computed style per display: contents wrapper it climbs"
 		},
 		{
-			"id": "packages/core/src/runtime/viewport.ts > grown",
+			"id": "packages/core/src/runtime/empty-spot.ts > grown",
 			"reason": "browser only: splits a root margin of up to four lengths against the window"
 		},
 		{
-			"id": "packages/core/src/runtime/viewport.ts > grown > px",
+			"id": "packages/core/src/runtime/empty-spot.ts > grown > px",
 			"reason": "browser only: one length or percentage to pixels"
 		},
 		{
-			"id": "packages/core/src/runtime/viewport.ts > meets",
+			"id": "packages/core/src/runtime/empty-spot.ts > meets",
 			"reason": "browser only: four comparisons of two boxes"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > SpotLoader > #done",
+			"reason": "browser only: hands the loaded chunk, or its failure, to each watch that waited"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > SpotLoader > place",
+			"reason": "browser only: one branch on whether the chunk is loaded, then the chunk's own place"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > SpotLoader > place > then:0~9f10f2",
+			"reason": "browser only: wraps the loaded chunk, once per page"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > SpotLoader > place > then:1~0e0183",
+			"reason": "browser only: notes the chunk failed, once per page"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > Tracker > #resettle",
+			"reason": "browser only: settles each watched empty region again, at most once a frame"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > on_screen > place:3~d59b32 > place:2~a1b2d0",
+			"reason": "browser only: does nothing (a one-off read waits for no chunk)"
+		},
+		{
+			"id": "packages/core/src/runtime/empty-spot.ts > Spots > follow",
+			"reason": "browser only, lazy: two listeners, once per tracker while it watches an empty region"
+		},
+		{
+			"id": "packages/core/src/runtime/empty-spot.ts > Spots > follow > heard",
+			"reason": "browser only, lazy: one flag check per scroll or resize event"
+		},
+		{
+			"id": "packages/core/src/runtime/empty-spot.ts > clip",
+			"reason": "browser only, lazy: one computed style per ancestor up to the page, one box per scroller"
 		},
 		{
 			"id": "packages/core/src/runtime/viewport.ts > up",

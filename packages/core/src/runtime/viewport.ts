@@ -2,10 +2,11 @@ import { seen, tasks } from '@ogygia/machine';
 import { rootLife } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
 import { REACH, type Box } from './region-reach.ts';
-import { drawn_box } from './region-box.ts';
+import type { Spots } from './empty-spot.ts';
 
 type Heard = (on: boolean) => void;
 type Seen = { crosses: boolean; w: number; h: number };
+type Placed = { on: boolean | undefined; by: readonly Element[] };
 
 const { depth: DEPTH, budget: BUDGET, pieces, hidden, opaque, union } = REACH;
 const NONE: readonly Element[] = [];
@@ -77,111 +78,8 @@ function holds_nothing(el: Element): boolean {
 	return true;
 }
 
-// @why an empty region lies between what draws before it and what draws after it, at any level up; IntersectionObserver reports when those neighbours cross the screen's edge, so they are watched and the spot is measured on each report; with nothing on one side, the spot runs past the other neighbour to the page's end: early, never late (test: test/browser/region-box.test.ts › two empty regions straight in a tall page wrapper, one at the top and one five screens down: only the top one wakes on load, the other once scrolled to (#2722))
-function spot(el: Element): { box: Box | null; by: readonly Element[] } {
-	let top: Element = el;
-	let holder = up(el);
-	while (holder && getComputedStyle(holder).display === 'contents') {
-		top = holder;
-		holder = up(holder);
-	}
-	if (!holder) return { box: null, by: NONE };
-	if (!shown(el, holder, top)) return { box: null, by: [holder] };
-	const before = edge(el, true);
-	const after = edge(el, false);
-	const h = holder.getBoundingClientRect();
-	const by = [...new Set([before?.by ?? holder, after?.by ?? holder])];
-	if (!before && !after) return { box: h, by };
-	const near = (before ?? after)!.box;
-	const box: Box = {
-		top: before ? Math.min(before.box.bottom, after ? after.box.top : near.top) : -Infinity,
-		bottom: after ? Math.max(after.box.top, before ? before.box.bottom : near.bottom) : Infinity,
-		left: Math.min(h.left, near.left),
-		right: Math.max(h.right, near.right)
-	};
-	return { box, by };
-}
-
-// @why checkVisibility() is false for every display: contents element, and a closed details renders only its summary, so an empty region's visibility is read from its own style, its holder and the details it sits in (test: test/browser/region-box.test.ts › an empty region on screen stays asleep while not rendered or not visible: closed details, a visibility:hidden parent, display:none, a display:none parent, a div in closed details (#2722))
-function shown(el: Element, holder: Element, top: Element): boolean {
-	if (getComputedStyle(el).visibility !== 'visible') return false;
-	if (typeof holder.checkVisibility === 'function' && !holder.checkVisibility()) return false;
-	return !(
-		holder.localName === 'details' &&
-		!(holder as HTMLDetailsElement).open &&
-		top !== holder.querySelector(':scope > summary')
-	);
-}
-
-function edge(el: Element, back: boolean): { box: Box; by: Element } | null {
-	const range = el.ownerDocument.createRange();
-	for (
-		let n: Node | null = el;
-		n && n.nodeType === 1;
-		n = n.parentNode?.nodeType === 11 ? (n.parentNode as ShadowRoot).host : n.parentNode
-	)
-		for (
-			let s = back ? n.previousSibling : n.nextSibling;
-			s;
-			s = back ? s.previousSibling : s.nextSibling
-		) {
-			const box = drawn(s, range);
-			if (box) return { box, by: stand_in(s, back) ?? boxed_above(s) };
-		}
-	return null;
-}
-
-function drawn(n: Node, range: Range): Box | null {
-	if (n.nodeType === 1) {
-		const b = drawn_box(n as Element, REACH, DEPTH, true);
-		return b && !(b.past && b.bottom === b.top && b.right === b.left) ? b : null;
-	}
-	if (n.nodeType !== 3 || !/\S/.test((n as Text).data)) return null;
-	range.selectNodeContents(n);
-	const r = range.getBoundingClientRect();
-	return r.width > 0 || r.height > 0 ? r : null;
-}
-
-function stand_in(n: Node, back: boolean, depth: number = DEPTH): Element | null {
-	if (n.nodeType !== 1) return null;
-	const e = n as Element;
-	if (/^(fixed|absolute|sticky)$/.test(getComputedStyle(e).position)) return null;
-	if (e.getClientRects().length) return e;
-	if (depth === 0) return null;
-	const kids = pieces(e, BUDGET);
-	if (back) kids.reverse();
-	for (const k of kids) {
-		const s = stand_in(k, back, depth - 1);
-		if (s) return s;
-	}
-	return null;
-}
-
-function boxed_above(n: Node): Element {
-	let a: Element = n.parentElement ?? n.ownerDocument!.documentElement;
-	for (let p = up(a); p && getComputedStyle(a).display === 'contents'; p = up(a)) a = p;
-	return a;
-}
-
-function grown(margin: string): Box {
-	const w = innerWidth;
-	const h = innerHeight;
-	const [top, right = top, bottom = top, left = right] = margin.trim().split(/\s+/);
-	const px = (v: string, of: number) =>
-		v.endsWith('%') ? (parseFloat(v) / 100) * of : parseFloat(v) || 0;
-	return {
-		top: -px(top, h),
-		right: w + px(right, w),
-		bottom: h + px(bottom, h),
-		left: -px(left, w)
-	};
-}
-
-function meets(a: Box, b: Box): boolean {
-	return a.top <= b.bottom && a.bottom >= b.top && a.left <= b.right && a.right >= b.left;
-}
-
-function up(n: Element): Element | null {
+/** The element above `n`, through a shadow root to its host. */
+export function up(n: Element): Element | null {
 	return n.parentElement ?? (n.parentNode as ShadowRoot | null)?.host ?? null;
 }
 
@@ -215,7 +113,7 @@ function place(
 	el: Element,
 	read: (el: Element) => Seen | undefined,
 	placed: (host: Element) => boolean | undefined,
-	within: (box: Box) => boolean,
+	empty: (el: Element) => Placed,
 	host: (boxes: readonly Element[], holder: Element | null) => void
 ): boolean | undefined {
 	let on = decide(el, DEPTH, read, { n: BUDGET });
@@ -229,14 +127,44 @@ function place(
 			if (holder) boxes = [holder];
 			on = holder ? placed(holder) : true;
 		} else if (holds_nothing(el)) {
-			const at = spot(el);
+			const at = empty(el);
 			boxes = at.by;
-			on = at.box !== null && within(at.box);
+			on = at.on;
 		}
 	}
 	host(boxes, holder);
 	return on;
 }
+
+// @why a region with nothing in it is rare, so what places it loads on the first one met and the boot only tells it apart; a load that fails counts it as on screen: early, never late (test: test/browser/empty-spot-lost.test.ts › an empty region whose placing chunk does not load wakes, and leaves nothing unhandled)
+class SpotLoader {
+	spots: Spots | 'failed' | null = null;
+	#asked = false;
+	readonly #waiting = new Set<() => void>();
+
+	place(el: Element, margin: string, then: () => void): Placed {
+		const s = this.spots;
+		if (s === 'failed') return { on: true, by: NONE };
+		if (s) return s.place(el, margin);
+		this.#waiting.add(then);
+		if (!this.#asked) {
+			this.#asked = true;
+			import('./empty-spot.ts').then(
+				(m) => this.#done(new m.Spots()),
+				() => this.#done('failed')
+			);
+		}
+		return { on: undefined, by: NONE };
+	}
+
+	#done(spots: Spots | 'failed'): void {
+		this.spots = spots;
+		const waiting = Array.from(this.#waiting);
+		this.#waiting.clear();
+		for (const then of waiting) then();
+	}
+}
+const SPOTS = new SpotLoader();
 
 class Hearing {
 	#observer: MutationObserver | null = null;
@@ -298,6 +226,13 @@ class Tracker {
 	readonly #hosts = new Map<Element, readonly Element[]>();
 	readonly #holders = new Map<Element, Element>();
 	readonly #margin: string;
+	readonly #empties = new Set<Element>();
+	#scrolling: Life | null = null;
+	readonly #resettle = (): void => {
+		if (this.owner.closed) return;
+		for (const el of Array.from(this.#empties)) this.#settle(el);
+		this.#follow_scroll();
+	};
 	readonly #swaps: Hearing;
 	readonly #moves: Hearing;
 	readonly #paths = new Map<Element, readonly Node[]>();
@@ -366,6 +301,8 @@ class Tracker {
 			this.#boxless.delete(el);
 			this.decided.delete(el);
 			this.#host(el, NONE, null);
+			this.#empties.delete(el);
+			this.#follow_scroll();
 			this.#follow(el, el, DEPTH, false);
 		};
 	}
@@ -492,18 +429,36 @@ class Tracker {
 		for (const el of touched) this.#settle(el);
 	}
 
+	// @why IntersectionObserver reports only when an element crosses the screen's edge, and a jump (an anchor, a scroll restore) can carry both of an empty region's neighbours past the screen with its spot left on it, so while one is watched every scroll and resize measures the spot again (test: test/browser/region-box.test.ts › an empty region in a tall gap between two lines wakes when a jump lands in the gap (#2722))
+	#follow_scroll(): void {
+		const spots = SPOTS.spots;
+		if (this.#empties.size && spots && spots !== 'failed') {
+			if (this.#scrolling) return;
+			this.#scrolling = this.owner.child();
+			spots.follow(this.#scrolling, this.#resettle);
+		} else if (this.#scrolling) {
+			this.#scrolling.close();
+			this.#scrolling = null;
+		}
+	}
+
 	#settle(el: Element): void {
 		const set = this.heard.get(el);
 		if (!set) return;
 		this.#follow(el, el, DEPTH, true, { n: BUDGET });
+		this.#empties.delete(el);
 		const on = place(
 			el,
 			this.read,
 			(box) => this.seen.get(box)?.crosses,
-			(box) => meets(box, grown(this.#margin)),
+			(empty) => {
+				this.#empties.add(empty);
+				return SPOTS.place(empty, this.#margin, this.#resettle);
+			},
 			(boxes, holder) => this.#host(el, boxes, holder)
 		);
 		this.#note_boxless(el);
+		this.#follow_scroll();
 		if (on === undefined || on === this.decided.get(el)) return;
 		this.decided.set(el, on);
 		for (const heard of Array.from(set)) heard(on);
@@ -555,7 +510,7 @@ export function on_screen(el: Element): boolean {
 			el,
 			measure,
 			(box) => measure(box).crosses,
-			(box) => meets(box, grown('0px')),
+			(empty) => SPOTS.place(empty, '0px', () => {}),
 			() => {}
 		) === true
 	);
