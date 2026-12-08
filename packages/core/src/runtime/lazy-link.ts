@@ -1,3 +1,4 @@
+import { code_line } from '../contract/message-link.ts';
 import type { BootLink } from './boot-link.ts';
 
 let link: BootLink | null = null;
@@ -14,7 +15,7 @@ export function init(boot: BootLink): void {
 
 /** The boot's link, once a lazy chunk was handed it. */
 export function boot_link(): BootLink {
-	if (link === null) throw new Error('[ogygia] https://ogygiajs.dev/e/slot_not_linked?name=boot');
+	if (link === null) throw new Error(code_line('slot_not_linked', { name: 'boot' }));
 	return link;
 }
 

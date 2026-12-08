@@ -15,6 +15,7 @@ export * from './features.ts';
 export type * from './events.ts';
 export * from './hash.ts';
 export * from './hydration-hazards.ts';
+export * from './message-link.ts';
 export * from './messages.ts';
 export * from './own-package.ts';
 export * from './prose.ts';

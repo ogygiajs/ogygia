@@ -407,6 +407,7 @@ async function play(
 			listen(said, tab, `error: ${e.message.split('\n')[0]}`);
 		});
 		tab.on('console', (m) => {
+			// oxlint-disable-next-line ogygia/one-message-link -- tooling depends on no ogygia package but the machine, so it cannot import core's MESSAGE_PAGES
 			if (m.type() === 'error' && m.text().includes('ogygiajs.dev/e/'))
 				errors.push(`tab ${tabs.indexOf(tab)}: ${m.text()}`);
 			if (m.type() === 'error' || m.type() === 'warning')
@@ -607,6 +608,7 @@ async function play(
 					.get(e.source)
 					.then((r) => r.text())
 					.catch(() => '');
+				// oxlint-disable-next-line ogygia/one-message-link -- tooling depends on no ogygia package but the machine, so it cannot import core's MESSAGE_PAGES
 				owned.set(e.source, /\/og-runtime-/.test(e.source) || text.includes('ogygiajs.dev/e/'));
 			}
 		const { noted, failing } = judge_perf(perf, (u) => owned.get(u) === true);

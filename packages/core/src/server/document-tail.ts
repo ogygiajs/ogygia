@@ -47,6 +47,7 @@ import {
 } from '../wire-markup.ts';
 import { props_sidecar, type WireText } from './props-wire.ts';
 import type { HoleStat, IslandInteractivity, IslandStat } from './request-stats.ts';
+import { code_line } from '../contract/message-link.ts';
 
 /** What the tail needs of a props plan (server/props-wire.ts `PropsWire`, or a test's stand-in). */
 export interface SidecarWire {
@@ -95,7 +96,9 @@ export function modulepreload_tag(href: string): string {
 }
 
 /** The runtime script's `onerror`: its message code's link (messages/core.ts `runtime_load_failed`). */
-const RUNTIME_LOAD_FAILED = "console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')";
+/** The runtime script's `onerror`: its code's line in the console, in single quotes (it is a
+ *  double-quoted attribute's value). */
+export const runtime_load_failed_script = `console.error('${code_line('runtime_load_failed')}')`;
 
 /**
  * The runtime bootstrap: its module script, then a `modulepreload` for each of its static imports
@@ -120,7 +123,7 @@ export function runtime_bootstrap_tags(
 	locations: string | null = null
 ): string {
 	const html = [
-		`<script type="module" ${OGYGIA_RUNTIME}${locations ? ` ${OG_LOCATIONS}="${locations}"` : ''} src="${src}" onerror="${RUNTIME_LOAD_FAILED}">\x3C/script>`
+		`<script type="module" ${OGYGIA_RUNTIME}${locations ? ` ${OG_LOCATIONS}="${locations}"` : ''} src="${src}" onerror="${runtime_load_failed_script}">\x3C/script>`
 	];
 	for (const dep of deps)
 		html.push(`<link rel="modulepreload" href="${dep}" ${OGYGIA_RUNTIME_DEP}>`);

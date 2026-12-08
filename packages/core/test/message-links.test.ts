@@ -4,7 +4,7 @@
  * from the format, and nothing checks that its code has a page.
  */
 import { describe, expect, it } from 'vitest';
-import { code_line } from '../src/contract/message-link.ts';
+import { code_line, code_link } from '../src/contract/message-link.ts';
 import { ERRORS } from '../src/messages/core.ts';
 import { boot_link, init } from '../src/runtime/lazy-link.ts';
 import { L_SYNC_ATTRIBUTES } from '../src/runtime/boot-link-index.ts';
@@ -35,20 +35,20 @@ describe('a coded throw carries its registered code and the contract’s link', 
 		init(link as unknown as Parameters<typeof init>[0]);
 		const e = thrown(() => morph_sync_attributes());
 		expect(e.code).toBe('slot_not_linked');
-		expect(e.message).toContain(code_line('slot_not_linked', { name: 'sync_attributes' }));
+		expect(e.message).toContain(code_link('slot_not_linked', { name: 'sync_attributes' }));
 	});
 
 	it('devalue read before its load', () => {
 		const e = thrown(() => devalue());
 		expect(e.code).toBe('devalue_not_loaded');
-		expect(e.message).toContain(code_line('devalue_not_loaded'));
+		expect(e.message).toContain(code_link('devalue_not_loaded'));
 		expect(ERRORS).toHaveProperty('devalue_not_loaded');
 	});
 
 	it('the request event asked for in the browser', () => {
 		const e = thrown(() => get_request_event());
 		expect(e.code).toBe('request_event_server_only');
-		expect(e.message).toContain(code_line('request_event_server_only'));
+		expect(e.message).toContain(code_link('request_event_server_only'));
 		expect(ERRORS).toHaveProperty('request_event_server_only');
 	});
 

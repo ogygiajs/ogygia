@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { code_line, code_link } from '../src/contract/message-link.ts';
 import { expect, it } from 'vitest';
 import { boot_link, boot_link_or_null, init } from '../src/runtime/lazy-link.ts';
 import { L_SYNC_ATTRIBUTES } from '../src/runtime/boot-link-index.ts';
@@ -7,7 +8,7 @@ import { morph_sync_attributes } from '../src/runtime/reconcile.ts';
 it('a lazy chunk that runs before the boot handed it its link says so loudly, by its code and the link', () => {
 	// (this file's module graph: no boot handed it a link)
 	expect(boot_link_or_null()).toBeNull();
-	expect(() => boot_link()).toThrow('[ogygia] https://ogygiajs.dev/e/slot_not_linked?name=boot');
+	expect(() => boot_link()).toThrow(code_line('slot_not_linked', { name: 'boot' }));
 });
 
 it('the lazy link holds what the boot hands it, the same list', () => {
@@ -22,14 +23,14 @@ it('a navigation that needs morph’s attribute sync in a build without morph sa
 	link[L_SYNC_ATTRIBUTES] = null;
 	init(link as unknown as Parameters<typeof init>[0]);
 	expect(() => morph_sync_attributes()).toThrow(
-		'[ogygia] https://ogygiajs.dev/e/slot_not_linked?name=sync_attributes'
+		code_link('slot_not_linked', { name: 'sync_attributes' })
 	);
 	const sync = () => {};
 	link[L_SYNC_ATTRIBUTES] = sync;
 	expect(morph_sync_attributes()).toBe(sync);
 });
 
-it('the lazy link imports no value: every lazy chunk and island code reach it', () => {
+it('the lazy link imports no value but the message link, a leaf: every lazy chunk and island code reach it', () => {
 	const imports_of = (source: string) =>
 		[...source.matchAll(/^import\s(?!type\b)[^;]*?from\s+'([^']+)'/gm)].map((m) => m[1]);
 	// (the reader is not vacuous: it finds a value import, and skips a type-only one)
@@ -37,5 +38,7 @@ it('the lazy link imports no value: every lazy chunk and island code reach it', 
 		imports_of("import { a } from './a.ts';\nimport type { B } from '../messages/core.ts';")
 	).toEqual(['./a.ts']);
 	const source = readFileSync(new URL('../src/runtime/lazy-link.ts', import.meta.url), 'utf8');
-	expect(imports_of(source)).toEqual([]);
+	expect(imports_of(source)).toEqual(['../contract/message-link.ts']);
+	const leaf = readFileSync(new URL('../src/contract/message-link.ts', import.meta.url), 'utf8');
+	expect(imports_of(leaf)).toEqual([]);
 });
