@@ -238,17 +238,59 @@ describe('normalize', () => {
 		expect(page('<style data-og-stand-ins>:where(og-as){display:inline}</style>')).toBe(page(''));
 	});
 
-	it("sets aside a shadow root's head sheet, which the oracle's own shadow-less view never shows, and still compares a page sheet (#2581, gen 131, seed 131030)", async () => {
+	it('tells a head with a shadow sheet twice from one with it once, and a sheet of other text from its own (#2581)', async () => {
 		const { Window } = await import('happy-dom');
 		const page = (head: string) => {
 			const w = new Window();
 			w.document.write(`<html><head><title>t</title>${head}</head><body><p>hi</p></body></html>`);
 			return normalize(w.document as unknown as Document);
 		};
-		expect(
-			page('<template data-og-head="x-gen-box.shadow"><style>b{color:red}</style></template>')
-		).toBe(page(''));
-		expect(page('<style data-og-head="page">b{color:red}</style>')).not.toBe(page(''));
+		const sheet = (css: string) =>
+			`<template data-og-head="x-gen-box.shadow"><style>${css}</style></template>`;
+		expect(page(sheet('b{color:red}') + sheet('b{color:red}'))).not.toBe(
+			page(sheet('b{color:red}'))
+		);
+		expect(page(sheet('b{color:blue}'))).not.toBe(page(sheet('b{color:red}')));
+	});
+
+	it('sets aside a shadow sheet only where one side is a page-store copy whose reshape left its hosts unrendered: the store copy has no shadow roots that need it (#2581, gen 131, seed 131030)', async () => {
+		const { Window } = await import('happy-dom');
+		const known = KNOWN.find((k) => k.issue === 2581)!;
+		const sheet =
+			'<template data-og-head="x-gen-box.shadow"><style>b{color:red}</style></template>';
+		const doc = (head: string) => {
+			const w = new Window({ url: 'https://app.test/p5' });
+			w.document.write(`<html><head><title>t</title>${head}</head><body><p>hi</p></body></html>`);
+			return w.document as unknown as Document;
+		};
+		const answer = (from: string, stored: boolean) => ({
+			from,
+			method: 'GET',
+			url: 'https://app.test/p5',
+			rewrite_misses: stored ? { unrendered: ['x-gen-box'], inner: [], stored: true } : undefined
+		});
+		const tab = (d: Document) =>
+			({
+				realm: 'shown',
+				page: { mainFrame: { url: 'https://app.test/p5', document: d } }
+			}) as never;
+		const world = (shown_stored: boolean, fresh_stored: boolean) =>
+			({
+				network: { exchanges: [answer('shown', shown_stored), answer('fresh', fresh_stored)] }
+			}) as never;
+		const none = normalize(doc(''));
+		const one = normalize(doc(sheet));
+		// the shown tab is the store's copy, the fresh load reshaped its hosts
+		expect(known.seen!(world(true, false), tab(doc('')), ['fresh'])).toBe(true);
+		expect(known.applies(none, one)).toBe(true);
+		expect(known.forgive(one, none)).toBe(none);
+		// and the other way round
+		expect(known.seen!(world(false, true), tab(doc(sheet)), ['fresh'])).toBe(true);
+		// no store copy on the side that lacks it: compared
+		expect(known.seen!(world(false, false), tab(doc('')), ['fresh'])).toBe(false);
+		expect(known.seen!(world(false, true), tab(doc('')), ['fresh'])).toBe(false);
+		// the sheet twice on one side, once on the other: compared
+		expect(known.applies(normalize(doc(sheet + sheet)), one)).toBe(false);
 	});
 
 	it("compares an app web component by its host alone: a server-owned one is the render's on a fresh load and restored in the router's answer (gen 262, seed 3)", async () => {
