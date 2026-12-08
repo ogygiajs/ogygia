@@ -18,6 +18,7 @@
  *
  * @packageDocumentation
  */
+import { dev_server } from './dev-server.ts';
 import { clock, say, slot as shared, STALE } from '@ogygia/machine';
 import type { RequestEvent } from '@sveltejs/kit';
 import type { Handle } from './kit-handle.ts';
@@ -502,7 +503,7 @@ class OgygiaHandle {
 		// THE SIGNING SECRET, recorded before any render the way the endpoint is: the first mint or
 		// verify decides the key (server/signing-key.ts) and finds it there. Held to the floor a
 		// production build holds OGYGIA_SECRET to; dev may use short keys.
-		if (options.secret?.trim() && !import.meta.env.DEV && !secret_has_min_entropy(options.secret)) {
+		if (options.secret?.trim() && !dev_server() && !secret_has_min_entropy(options.secret)) {
 			throw new OgygiaError('handle_secret_too_short', { min: MIN_SECRET_BYTES });
 		}
 		configure_signing_secret(options.secret);
@@ -588,7 +589,7 @@ class OgygiaHandle {
 		// the region endpoint (deferred/live holes, the per-visitor leg of a cached page) all see what
 		// it set up (flags prime their source here). Its `done` stage runs at the request's end, always
 		// (flags drain exposures: the serverless-safe tail). No plugins: straight through, no wrapper.
-		if (!import.meta.env.DEV) this.#check_handoff();
+		if (!dev_server()) this.#check_handoff();
 		const facts = facts_of(event.request);
 		if (plugins.length === 0) return this.#route(event, resolve, path, NO_CTXS, facts);
 		const ctxs = request_contexts(plugins, event, path, facts, (endpoint) =>
