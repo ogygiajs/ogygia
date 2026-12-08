@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { mark_personal } from '../src/server/personal-response.ts';
+import { mark_cut, mark_personal } from '../src/server/personal-response.ts';
 
 describe('mark_personal', () => {
 	it('a page made for one browser leaves every shared cache, whatever the app set', () => {
@@ -19,6 +19,18 @@ describe('mark_personal', () => {
 		});
 		try {
 			mark_personal(Response.redirect('http://app.test/', 302));
+		} finally {
+			warn.mockRestore();
+		}
+		expect(said.some((a) => String(a[0]).includes('personal_response_unmarked'))).toBe(true);
+	});
+	it('an immutable response a cut render cannot mark no-store is said', () => {
+		const said: unknown[][] = [];
+		const warn = vi.spyOn(console, 'warn').mockImplementation((...a: unknown[]) => {
+			said.push(a);
+		});
+		try {
+			mark_cut(Response.redirect('http://app.test/', 302), 'the request was cancelled');
 		} finally {
 			warn.mockRestore();
 		}

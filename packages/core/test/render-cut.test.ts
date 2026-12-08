@@ -66,10 +66,13 @@ function event(url: string) {
 	};
 }
 
-async function page(cut: string | null): Promise<string | null> {
+async function page(
+	cut: string | null,
+	cache = 'public, s-maxage=600'
+): Promise<{ cut: string | null; cache: string | null }> {
 	pass.cut = cut;
 	const ev = event('/p');
-	await with_request_store({ event: ev, state: {} } as never, () =>
+	const res = await with_request_store({ event: ev, state: {} } as never, () =>
 		handle()({
 			event: ev as never,
 			resolve: async (_, opts) => {
@@ -78,11 +81,13 @@ async function page(cut: string | null): Promise<string | null> {
 						html: '<!doctype html><html><head></head><body><p>page</p></body></html>',
 						done: true
 					})) ?? '';
-				return new Response(html, { headers: { 'content-type': 'text/html' } });
+				return new Response(html, {
+					headers: { 'content-type': 'text/html', 'cache-control': cache }
+				});
 			}
 		})
 	);
-	return facts_of(ev.request).cut;
+	return { cut: facts_of(ev.request).cut, cache: res.headers.get('cache-control') };
 }
 
 async function hole(cut: string | null): Promise<string | null> {
@@ -93,10 +98,32 @@ async function hole(cut: string | null): Promise<string | null> {
 	return res.headers.get('cache-control');
 }
 
+const noted: [string, string][] = [];
+(globalThis as { noted?: (fact: string, detail: string) => void }).noted = (fact, detail) =>
+	void noted.push([fact, detail]);
+
 describe('a render the app’s pass cut short', () => {
+	it('a cut page and a cut hole answer are noted to a simulated platform as `render.cut`; a whole one is not', async () => {
+		noted.length = 0;
+		await page(null);
+		await hole(null);
+		expect(noted).toEqual([]);
+		await page('<x-box> rewrite_element_failed');
+		await hole('the request was cancelled');
+		expect(noted).toEqual([
+			['render.cut', '<x-box> rewrite_element_failed'],
+			['render.cut', 'the request was cancelled']
+		]);
+	});
+
 	it('a whole page has no cut in its facts; a cut one names what was left undone', async () => {
-		expect(await page(null)).toBeNull();
-		expect(await page('the request was cancelled')).toBe('the request was cancelled');
+		expect((await page(null)).cut).toBeNull();
+		expect((await page('the request was cancelled')).cut).toBe('the request was cancelled');
+	});
+
+	it('a cut page goes out no-store over the app’s shared cache header; a whole one keeps it', async () => {
+		expect((await page(null)).cache).toBe('public, s-maxage=600');
+		expect((await page('<x-box> rewrite_element_failed')).cache).toBe('no-store');
 	});
 
 	it('a hole answer the pass cut goes out no-store; a whole one keeps its own cache life', async () => {
