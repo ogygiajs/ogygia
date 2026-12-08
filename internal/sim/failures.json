@@ -2888,7 +2888,7 @@
 			"name": "a reducer that throws on the plain base itself: no seed, never a throw (the page still ships)"
 		},
 		{
-			"site": "packages/core/src/server/personal-response.ts > mark_personal > catch:0",
+			"site": "packages/core/src/server/personal-response.ts > uncached > catch:0",
 			"reason": "`catch (error) { warn('personal_response_unmarked', { status: response…`: proved: the catch made to rethrow turns the test red, twice",
 			"test": "packages/core/test/personal-response.test.ts",
 			"name": "an immutable response that cannot be marked private is said"

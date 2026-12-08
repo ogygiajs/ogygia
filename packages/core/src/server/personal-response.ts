@@ -11,9 +11,13 @@ const RULES =
 	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
 
 export function mark_personal(response: Response): void {
+	uncached(response, 'private, no-store', 'Cookie');
+}
+
+function uncached(response: Response, cache_control: string, vary?: string): void {
 	try {
-		response.headers.set('cache-control', 'private, no-store');
-		response.headers.append('vary', 'Cookie');
+		response.headers.set('cache-control', cache_control);
+		if (vary !== undefined) response.headers.append('vary', vary);
 	} catch (error) {
 		warn('personal_response_unmarked', { status: response.status }, error);
 	}
@@ -27,11 +31,7 @@ export function mark_personal(response: Response): void {
 export function mark_cut(response: Response, cut: string | null): Response {
 	if (cut === null) return response;
 	note_cut(cut);
-	try {
-		response.headers.set('cache-control', 'no-store');
-	} catch (error) {
-		warn('personal_response_unmarked', { status: response.status }, error);
-	}
+	uncached(response, 'no-store');
 	return response;
 }
 
