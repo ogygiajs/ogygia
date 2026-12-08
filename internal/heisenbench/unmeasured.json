@@ -11593,14 +11593,6 @@
 			"reason": "walks one store's own and prototype keys, only for a store with no factory tag; proven in packages/core/test/plain-function-prop.test.ts"
 		},
 		{
-			"id": "packages/core/src/store-transport.ts > is_builtin_prototype",
-			"reason": "one set lookup per prototype store_methods walks, only for a store with no factory tag; proven in packages/core/test/plain-function-prop.test.ts"
-		},
-		{
-			"id": "packages/core/src/store-transport.ts > global_prototypes",
-			"reason": "runs once per process, the first time an untagged store's methods are read: one pass over globalThis's own names; proven in packages/core/test/plain-function-prop.test.ts"
-		},
-		{
 			"id": "packages/core/src/callback-refused.ts > refused_within",
 			"reason": "only after a refusal in Kit's transport: one coded error built, constant work; proven in packages/core/test/plain-function-prop.test.ts"
 		},

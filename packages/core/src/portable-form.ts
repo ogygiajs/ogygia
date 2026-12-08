@@ -139,35 +139,38 @@ function is_plain(v: object): boolean {
 }
 
 const TYPED_PROTO = Object.getPrototypeOf(Uint8Array.prototype) as object;
-const SLOT_PROBES: readonly (readonly [string, (v: object) => unknown])[] = BROWSER
+const SLOT_KINDS: readonly (readonly [string, keyof SlotTypes, Fn])[] = BROWSER
 	? []
 	: [
-			['Map', (v) => Reflect.get(Map.prototype, 'size', v)],
-			['Set', (v) => Reflect.get(Set.prototype, 'size', v)],
-			['Date', (v) => Date.prototype.getTime.call(v)],
-			['ArrayBuffer', (v) => Reflect.get(ArrayBuffer.prototype, 'byteLength', v)]
+			['Map', 'isMap', (Object.getOwnPropertyDescriptor(Map.prototype, 'size') as { get: Fn }).get],
+			['Set', 'isSet', (Object.getOwnPropertyDescriptor(Set.prototype, 'size') as { get: Fn }).get],
+			[
+				'Date',
+				'isDate',
+				(Object.getOwnPropertyDescriptor(Date.prototype, 'getTime') as { value: Fn }).value
+			],
+			[
+				'ArrayBuffer',
+				'isArrayBuffer',
+				(Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'byteLength') as { get: Fn }).get
+			]
 		];
 
 function brand_of(v: object): string | null {
 	if (ArrayBuffer.isView(v))
 		return (Reflect.get(TYPED_PROTO, Symbol.toStringTag, v) as string | undefined) ?? 'DataView';
 	const t = Builtins.types();
-	if (t !== null)
-		return t.isMap(v)
-			? 'Map'
-			: t.isSet(v)
-				? 'Set'
-				: t.isDate(v)
-					? 'Date'
-					: t.isArrayBuffer(v)
-						? 'ArrayBuffer'
-						: null;
-	for (const [name, probe] of SLOT_PROBES)
+	for (const [name, is, probe] of SLOT_KINDS) {
+		if (t !== null) {
+			if (t[is](v)) return name;
+			continue;
+		}
 		try {
-			probe(v);
+			Reflect.apply(probe, v, []);
 			return name;
 			// oxlint-disable-next-line ogygia/no-silent-failures -- with no node:util to ask, a getter that throws is the language's only test that `v` lacks this slot
 		} catch {}
+	}
 	return null;
 }
 
