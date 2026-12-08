@@ -13,6 +13,7 @@ import type { HeadMark } from './head-copies.ts';
 import {
 	context,
 	context_on,
+	foreign_on,
 	head,
 	head_on,
 	live,
@@ -36,7 +37,7 @@ import { OG_FP, OG_HEALED, OG_HTML, OG_RECOVERED, OGYGIA_KEEP } from '../wire-ma
 import type { FailedReads } from '../class-downloads.ts';
 import { clock, say, type Fresh, type Stale } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
-import { ANCHOR, BLOCK_CLOSE, BLOCK_OPEN, FIRST_BRANCH_OPEN } from './svelte-markers.ts';
+import { BLOCK_CLOSE, BLOCK_OPEN, FIRST_BRANCH_OPEN } from './svelte-markers.ts';
 import RegionRoot from './RegionRoot.svelte';
 import { RenderCatcher } from './render-catcher.ts';
 import { unmark_html_ranges } from './html-ranges.ts';
@@ -181,70 +182,6 @@ function has_envelope(region: Element): boolean {
 }
 
 let head_markers_neutralized = false;
-
-/**
- * MAKE `<svelte:head>` HYDRATION SAFE on a csr=false document, before any island's head effect runs.
- * The caller runs this once per document (see the `head_markers_neutralized` guard at its call site).
- *
- * Svelte renders a component's `<svelte:head>` into `document.head`, not into the component's own
- * DOM, and delimits each block there as `<!--HASH-->` …content… `<!---->` (svelte/internal/server
- * `head()`). Its CLIENT `head(HASH, …)` hydrates by scanning document.head for the comment whose data
- * is HASH, then walking the nodes right after it as that block's content. That contract holds for a
- * whole-page hydrate (csr=true — Kit owns it, and this function never runs), but an ogygia island
- * hydrates in ISOLATION while that scan still reads the ONE shared document.head. By island-wake time
- * a third party has usually mutated the head (a design-system/monitoring inject, a hoisted sheet); a
- * foreign node landing in a block's range desyncs the walk into `set_attribute()` on a non-element,
- * which throws and discards the ENTIRE island (it never wakes). Note ogygia already keeps its OWN
- * head writes off this range by inserting region sheets at the head TOP (core.ts) — this closes the
- * same hole for head writes ogygia does not control.
- *
- * The fix is Svelte's own documented fallback: when `head()` finds no matching HASH marker it flips
- * out of hydration mode and RE-RENDERS the block fresh (svelte-head.js, `head_anchor === null`).
- * Removing the open markers up front takes every island's head down that safe path instead of the
- * fragile walk. The SSR-rendered head ELEMENTS stay (correct, already applied — sheets loaded, title
- * set) until the island's own live copy exists; then the island owns its head content and the
- * page's copy is retired (runtime/session.ts — who owns each node in <head>, and the one-copy rule).
- *
- * A head block is `<!--HASH-->` …content… `<!---->` — the HASH open and the empty close both sit at
- * the head's TOP LEVEL, while the content in between may carry Svelte's own block anchors when the head
- * is looped or branched: `{#if}`/`{#each}`/`{:else}` emit `<!--[-->` / `<!--[!-->` / `<!--[?-->` opens
- * and `<!--]-->` closes (svelte constants HYDRATION_START… and HYDRATION_END). So the open markers are found
- * by walking head's DIRECT children while tracking bracket depth: a comment whose data starts with `[`
- * is a block open (depth+1), `]` is a block close (depth−1), and at depth 0 a non-bracket, non-empty
- * comment is a head-block HASH open — confirmed when a depth-0 empty `<!---->` later closes its block.
- * That confirmation is what tells a real head marker from a lone third-party head comment (which has no
- * depth-0 empty close), so only genuine markers are removed; page/layout head blocks keep every rendered
- * element (their inert markers go), and element children are never descended into.
- */
-export function neutralize_head_hydration_markers(): void {
-	const head = typeof document !== 'undefined' ? document.head : null;
-	if (!head) return;
-	let depth = 0;
-	let pending_open: Comment | null = null;
-	const to_remove: Comment[] = [];
-	for (let n = head.firstChild; n; n = n.nextSibling) {
-		if (n.nodeType !== 8) continue;
-		const data = (n as Comment).data;
-		if (data[0] === BLOCK_OPEN) {
-			depth++;
-			continue;
-		}
-		if (data === BLOCK_CLOSE) {
-			if (depth > 0) depth--;
-			continue;
-		}
-		if (depth !== 0) continue;
-		if (data === ANCHOR) {
-			if (pending_open) {
-				to_remove.push(pending_open);
-				pending_open = null;
-			}
-		} else {
-			pending_open = n as Comment;
-		}
-	}
-	for (const m of to_remove) m.remove();
-}
 
 function repair_markup(region: HTMLElement, want: Element): void {
 	if (align_to(region, want)) return;
@@ -966,7 +903,7 @@ export function hydrate_island(
 
 	if (head_on && !(KIT_PAGES && kit_hydrates_page()) && !head_markers_neutralized) {
 		head_markers_neutralized = true;
-		neutralize_head_hydration_markers();
+		head!.neutralize_head_hydration_markers();
 	}
 
 	if (
@@ -992,7 +929,7 @@ export function hydrate_island(
 		unmark_html_ranges(region);
 		const ssr_children = Array.from(region.children);
 
-		const foreign_delegate = foreign && typeof mod.__og_hydrate === 'function';
+		const foreign_delegate = foreign_on && foreign && typeof mod.__og_hydrate === 'function';
 
 		const wrapped = foreign ? props : prop_guard.wrap(props, entry);
 		const keep = region.hasAttribute(OGYGIA_KEEP) && live_on;
@@ -1177,7 +1114,7 @@ export function hydrate_live(
 	set_current_region(region);
 	let out: IslandHandle;
 	try {
-		if (is_foreign_entry(entry) && typeof mod.__og_hydrate === 'function') {
+		if (foreign_on && is_foreign_entry(entry) && typeof mod.__og_hydrate === 'function') {
 			const options = provided_ctx ? { context: provided_ctx } : undefined;
 			out = foreign_hydrate_call(region, entry, mod, props, true, options);
 		} else {

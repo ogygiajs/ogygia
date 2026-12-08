@@ -148,6 +148,9 @@ export interface HydrateFeaturesModule {
 	readonly context_on: boolean;
 	readonly head: typeof import('../runtime/head-copies.ts');
 	readonly head_on: boolean;
+	/** The build can carry a peer's fragment (`foreign`): its islands hydrate through their own build's
+	 *  call. */
+	readonly foreign_on: boolean;
 }
 
 /** `ogygia:boot/remote-seeds`: the remote-seeds feature's module, `null` where the build leaves it

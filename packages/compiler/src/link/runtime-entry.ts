@@ -336,7 +336,11 @@ export function generateHydrateFeaturesSource(
 	all = false,
 	ext = '.js'
 ): { code: string; features: FeatureId[] } {
-	return feature_modules(HYDRATE_CODE, marks, runtimeDir, all, ext, true);
+	const out = feature_modules(HYDRATE_CODE, marks, runtimeDir, all, ext, true);
+	return {
+		code: `${out.code}export const foreign_on = ${all || !marks.complete || marks.foreign === true};\n`,
+		features: out.features
+	};
 }
 
 /**

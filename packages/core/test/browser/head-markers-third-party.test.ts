@@ -1,7 +1,7 @@
 // Which head comments `neutralize_head_hydration_markers` takes away: only a `<svelte:head>` block's
 // own open marker, found at the head's top level, past whatever a third party left in the head.
 import { beforeEach, expect, test } from 'vitest';
-import { neutralize_head_hydration_markers } from '../../src/runtime/hydrate-core.ts';
+import { neutralize_head_hydration_markers } from '../../src/runtime/head-copies.ts';
 
 const HASH = 'svelte-1abc23';
 
