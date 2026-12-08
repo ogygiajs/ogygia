@@ -238,6 +238,19 @@ describe('normalize', () => {
 		expect(page('<style data-og-stand-ins>:where(og-as){display:inline}</style>')).toBe(page(''));
 	});
 
+	it("sets aside a shadow root's head sheet, which the oracle's own shadow-less view never shows, and still compares a page sheet (#2581, gen 131, seed 131030)", async () => {
+		const { Window } = await import('happy-dom');
+		const page = (head: string) => {
+			const w = new Window();
+			w.document.write(`<html><head><title>t</title>${head}</head><body><p>hi</p></body></html>`);
+			return normalize(w.document as unknown as Document);
+		};
+		expect(
+			page('<template data-og-head="x-gen-box.shadow"><style>b{color:red}</style></template>')
+		).toBe(page(''));
+		expect(page('<style data-og-head="page">b{color:red}</style>')).not.toBe(page(''));
+	});
+
 	it("compares an app web component by its host alone: a server-owned one is the render's on a fresh load and restored in the router's answer (gen 262, seed 3)", async () => {
 		const { Window } = await import('happy-dom');
 		const page = (body: string) => {
