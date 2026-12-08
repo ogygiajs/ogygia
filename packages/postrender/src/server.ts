@@ -319,6 +319,8 @@ function refusal(response: Response, facts: Ctx['facts'], obs: Observation): str
 	if (app_cc.includes('private') || app_cc.includes('no-store'))
 		return `the app's cache-control (${app_cc})`;
 	if (facts.streamed) return 'streamed load promises'; // always per-request
+	if (facts.cut)
+		return `a render cut short (${facts.cut}): one visitor's worse page would be every visitor's`;
 	if (CSP_HEADERS.some((h) => response.headers.get(h)?.includes(CSP_NONCE)))
 		return "a content-security-policy nonce (one visitor's nonce would be every visitor's; use Kit's `csp.mode: 'hash'`)";
 	return null;

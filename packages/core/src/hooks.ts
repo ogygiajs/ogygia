@@ -844,6 +844,8 @@ class OgygiaHandle {
 		});
 		if (out.head) bag.transform_head = out.head;
 		if (out.body) bag.transform_body = out.body;
+		const facts = facts_of(event.request);
+		facts.cut ??= pass.cut?.() ?? null;
 		return out.html;
 	}
 

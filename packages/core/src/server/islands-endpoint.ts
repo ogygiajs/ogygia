@@ -827,6 +827,7 @@ export class IslandsEndpoint {
 		// body agree.
 		const pass = this.#host.pass(event);
 		if (pass) html = await pass.region(html);
+		const kept = (pass?.cut?.() ?? null) === null ? cache_control : 'no-store';
 
 		if (method === 'HEAD') {
 			return region_response(null, {
@@ -834,7 +835,7 @@ export class IslandsEndpoint {
 				headers: {
 					'content-type': 'text/html; charset=utf-8',
 					'content-length': String(new TextEncoder().encode(html).byteLength),
-					'cache-control': cache_control,
+					'cache-control': kept,
 					...renew_headers
 				}
 			});
@@ -848,7 +849,7 @@ export class IslandsEndpoint {
 				// (dynamic) unless it opts into caching via its preset's `maxAge`, which mints a positive
 				// `ttl` → `private, max-age=ttl`. `private` keeps shared/CDN caches out (responses are
 				// cookie-personalized) while still letting THIS browser reuse the response.
-				'cache-control': cache_control,
+				'cache-control': kept,
 				...renew_headers,
 				...server_timing
 			}
