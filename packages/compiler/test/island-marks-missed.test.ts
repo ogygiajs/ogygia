@@ -111,7 +111,11 @@ describe('the client build checks the marks against what island code reached', (
 				graph({
 					[island]: { imports: [sample] },
 					[sample]: {
-						code: "import * as $ from 'svelte/internal/client';\nconst text = \"$.head('x', () => {})\";\n$.template(text);"
+						code: dedent`
+							import * as $ from 'svelte/internal/client';
+							const text = "$.head('x', () => {})";
+							$.template(text);
+						`
 					}
 				})
 			)

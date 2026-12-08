@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { dedent } from '@ogygia/core/contract';
 import { uses_svelte_head } from '../src/link/svelte-head-use.ts';
 
 describe("a module uses Svelte's head by its binding, never by its text", () => {
@@ -40,7 +41,11 @@ describe("a module uses Svelte's head by its binding, never by its text", () => 
 	test('the text "$.head(" in a string is not a use', () => {
 		expect(
 			uses_svelte_head(
-				"import * as $ from 'svelte/internal/client';\nconst sample = \"$.head('x', () => {})\";\n$.template('<p></p>');"
+				dedent`
+					import * as $ from 'svelte/internal/client';
+					const sample = "$.head('x', () => {})";
+					$.template('<p></p>');
+				`
 			)
 		).toBe(false);
 		expect(uses_svelte_head('const sample = "$.head(\'x\', () => {})";')).toBe(false);
@@ -49,7 +54,12 @@ describe("a module uses Svelte's head by its binding, never by its text", () => 
 	test("a module that imports Svelte's client runtime but not head is not a use", () => {
 		expect(
 			uses_svelte_head(
-				"import * as $ from 'svelte/internal/client';\nimport { template } from 'svelte/internal/client';\n$.template('<p></p>'); template('<i></i>');"
+				dedent`
+					import * as $ from 'svelte/internal/client';
+					import { template } from 'svelte/internal/client';
+					$.template('<p></p>');
+					template('<i></i>');
+				`
 			)
 		).toBe(false);
 	});
