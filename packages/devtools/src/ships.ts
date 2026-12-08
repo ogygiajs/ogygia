@@ -20,7 +20,7 @@ export const DEVTOOLS_SHIPS: Decisions<DevtoolsOn, DevtoolsShips> = decisions({
 	name: 'devtools ships',
 	inputs: { dock: [false, true], profiler: [false, true] } as const,
 	decide: (i) => ({
-		client: i.dock ? 'dock' : i.profiler ? 'beacon' : null,
+		client: (i.dock && 'dock') || (i.profiler && 'beacon') || null,
 		server: i.dock || i.profiler,
 		events: i.dock,
 		measure: i.profiler
