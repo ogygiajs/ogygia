@@ -91,12 +91,12 @@
   },
   "Devtools off": {
     "boot": {
-      "raw": 137198,
-      "brotli": 47888
+      "raw": 135481,
+      "brotli": 47326
     },
     "total": {
-      "raw": 137198,
-      "brotli": 47888
+      "raw": 135481,
+      "brotli": 47326
     }
   }
 }
