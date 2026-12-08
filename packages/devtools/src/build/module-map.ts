@@ -26,15 +26,9 @@ function count_lines(s: string, from: number, to: number): number {
 	return n;
 }
 
-/** How far past the cursor a module is looked for first: rolldown writes modules in `c.modules`
- *  order, so the next one starts within the glue after the last, its own text in reach. */
 const WINDOW_SLACK = 4096;
-/** The whole-chunk searches a chunk may spend on modules not found near the cursor (one written out
- *  of order, or rewritten past knowing), in chunk lengths: past it they are left out and said. */
 const FALLBACK_SCANS = 32;
 
-/** One chunk's text, its newline offsets read once (a line number is a binary search, never a
- *  count from the start), and the budget its whole-chunk searches draw on. */
 class ChunkText {
 	readonly code: string;
 	readonly #newlines: number[] = [];
@@ -46,7 +40,6 @@ class ChunkText {
 		this.#budget = FALLBACK_SCANS * code.length;
 	}
 
-	/** The newlines before `offset`. */
 	newlines_before(offset: number): number {
 		let lo = 0;
 		let hi = this.#newlines.length;
@@ -58,8 +51,6 @@ class ChunkText {
 		return lo;
 	}
 
-	/** A whole-chunk search from `from`, paid from the budget: -1 when not found, null when the
-	 *  budget cannot pay for it. */
 	search(needle: string, from: number): number | null {
 		const cost = this.code.length - from;
 		if (cost > this.#budget) return null;
@@ -68,9 +59,6 @@ class ChunkText {
 	}
 }
 
-/** The bounded stretch around the cursor a module is looked for in first: ahead of it as far as the
- *  module could reach, and a little behind (a module counted shorter than the chunk writes it leaves
- *  the cursor inside the next one). */
 class Window {
 	readonly #from: number;
 	readonly #cursor: number;
@@ -82,8 +70,6 @@ class Window {
 		this.#text = chunk.code.slice(this.#from, Math.min(chunk.code.length, cursor + ahead));
 	}
 
-	/** `needle`'s chunk offset: its first copy at or after the cursor, else its first in the
-	 *  window behind it (as 0.19.2 looked forward first, then from the start), or -1. */
 	find(needle: string): number {
 		const ahead = this.#text.indexOf(needle, this.#cursor - this.#from);
 		if (ahead !== -1) return this.#from + ahead;
@@ -95,8 +81,6 @@ class Window {
 const dropped_line = (t: string) =>
 	t.startsWith('import ') || (t.startsWith('export ') && t.includes(' from '));
 
-/** The lines of a module's code that can anchor it (24+ characters, not an import / export-from /
- *  comment), each with its index among the first 80. */
 function solid_lines(lines: string[]): { i: number; text: string }[] {
 	const out: { i: number; text: string }[] = [];
 	for (let i = 0; i < lines.length && i < 80; i++) {
@@ -114,9 +98,6 @@ function solid_lines(lines: string[]): { i: number; text: string }[] {
 	return out;
 }
 
-/** The module's start counted back from its anchor line `i`, found at chunk offset `at`: back over
- *  the module lines kept above it (the dropped imports are not in the chunk, so only the others
- *  count), and how many of its lines the bundler dropped. */
 function back_from_anchor(
 	chunk: string,
 	lines: string[],
@@ -135,10 +116,6 @@ function back_from_anchor(
 	return { at: start, dropped };
 }
 
-/** Where a module's code starts in the chunk, and the lines the bundler dropped from it: by its
- *  opening text, else by its first solid line found, looked for in the window after the cursor
- *  first and only then (paid from the chunk's budget) anywhere, forward from the cursor and then
- *  from the start. Undefined when it is nowhere; `'budget'` when the budget could not pay to look. */
 function locate(
 	chunk: ChunkText,
 	code: string,
@@ -154,7 +131,6 @@ function locate(
 		at = near.find(text);
 		if (at !== -1) return back_from_anchor(chunk.code, lines, i, at);
 	}
-	// not near the cursor: anywhere, as 0.19.2 looked (forward from the cursor, then from the start)
 	const anywhere = (needle: string): number | null => {
 		const ahead = chunk.search(needle, cursor);
 		if (ahead === null || ahead !== -1) return ahead;
@@ -236,12 +212,6 @@ export function build_module_map(bundle: Record<string, unknown>, root: string):
 		let line = 1;
 		for (const [id, m] of Object.entries(c.modules)) {
 			if (!m.code) continue;
-			// modules are rendered in order: found after the last (a copy earlier in the chunk would
-			// be another module's text). By its OPENING text: hooks that run after rendering (a
-			// renderChunk patch) may change the chunk, so the whole module rarely matches byte for byte;
-			// its length in lines comes from the module's own code. Not by its opening (a bundler drops
-			// or rewrites a module's `import` lines, and those open most modules): by its first SOLID
-			// line, and the module's start counted back from there
 			const found = locate(chunk, m.code, cursor);
 			if (found === 'budget') {
 				left_out.push(clean_id(id, root));
@@ -261,8 +231,6 @@ export function build_module_map(bundle: Record<string, unknown>, root: string):
 			if (at >= cursor) {
 				// the line the cursor lands on: just past the module's last newline
 				line = start + span;
-				// past this module: its line count on from where it starts (a module starting with a
-				// newline counts it)
 				let p = at;
 				for (let k = 0; k < span && p !== -1; k++) {
 					const nl: number = c.code.indexOf('\n', p);
