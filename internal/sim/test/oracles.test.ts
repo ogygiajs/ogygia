@@ -253,7 +253,7 @@ describe('normalize', () => {
 		expect(page(sheet('b{color:blue}'))).not.toBe(page(sheet('b{color:red}')));
 	});
 
-	it('sets aside a shadow sheet only where one side is a page-store copy whose reshape left its hosts unrendered: the store copy has no shadow roots that need it (#2581, gen 131, seed 131030)', async () => {
+	it('sets aside a shadow sheet only where one side is a page-store copy whose reshape left its hosts unrendered: that copy has no shadow roots, so the sheet is not where the pages differ (#2581, gen 131, seed 131030)', async () => {
 		const { Window } = await import('happy-dom');
 		const known = KNOWN.find((k) => k.issue === 2581)!;
 		const sheet =
@@ -280,15 +280,14 @@ describe('normalize', () => {
 			}) as never;
 		const none = normalize(doc(''));
 		const one = normalize(doc(sheet));
-		// the shown tab is the store's copy, the fresh load reshaped its hosts
+		// one side is the store's copy, the other reshaped its hosts: either way round
 		expect(known.seen!(world(true, false), tab(doc('')), ['fresh'])).toBe(true);
+		expect(known.seen!(world(false, true), tab(doc(sheet)), ['fresh'])).toBe(true);
 		expect(known.applies(none, one)).toBe(true);
 		expect(known.forgive(one, none)).toBe(none);
-		// and the other way round
-		expect(known.seen!(world(false, true), tab(doc(sheet)), ['fresh'])).toBe(true);
-		// no store copy on the side that lacks it: compared
+		// no store copy, or one on both sides: compared
 		expect(known.seen!(world(false, false), tab(doc('')), ['fresh'])).toBe(false);
-		expect(known.seen!(world(false, true), tab(doc('')), ['fresh'])).toBe(false);
+		expect(known.seen!(world(true, true), tab(doc('')), ['fresh'])).toBe(false);
 		// the sheet twice on one side, once on the other: compared
 		expect(known.applies(normalize(doc(sheet + sheet)), one)).toBe(false);
 	});

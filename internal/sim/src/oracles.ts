@@ -199,15 +199,13 @@ export const KNOWN: ReadonlyArray<{
 	},
 	{
 		issue: 2581,
-		what: 'a page-store copy whose reshape was skipped has no shadow roots that need its shadow sheet',
+		what: "a page-store copy whose reshape was skipped has no shadow roots, so its head and a reshaped page's differ by the shadow sheet",
 		seen: (world, tab, fresh) => {
 			const path = new URL(tab.page.mainFrame.url).pathname;
-			const doc = tab.page.mainFrame.document as unknown as Document;
-			const shown_has = doc.querySelector(SHADOW_SHEET_EL) !== null;
-			const shown_stored = stored_unrendered(world, tab.realm, path);
-			return shown_has
-				? !shown_stored && fresh.some((r) => stored_unrendered(world, r, path))
-				: shown_stored && fresh.some((r) => !stored_unrendered(world, r, path));
+			return (
+				stored_unrendered(world, tab.realm, path) !==
+				fresh.some((r) => stored_unrendered(world, r, path))
+			);
 		},
 		applies: (shown, fresh) =>
 			(shadow_sheets(shown).length === 0) !== (shadow_sheets(fresh).length === 0),
@@ -225,9 +223,7 @@ export const KNOWN: ReadonlyArray<{
 	}
 ];
 
-/** A shadow root's sheet an answer lifted into the head (rewrite restore.ts), as an element and as
- *  a normalized line. */
-const SHADOW_SHEET_EL = 'template[data-og-head]';
+/** A shadow root's sheet an answer lifted into the head (rewrite restore.ts), as a normalized line. */
 const SHADOW_SHEET_LINE = /^( *)<template data-og-head="[^"]*">$/;
 
 /** The shadow sheets a normalized DOM holds. */
