@@ -19,6 +19,9 @@ export default defineConfig({
 	// (adapter-vercel writes `.vercel/output`, a copy of the server's whole dependency tree; the dev
 	// servers the specs start in this folder must not watch it)
 	server: { watch: { ignored: ['**/.vercel/**'] } },
+	// (LAB_FLAGS_EXTERNAL=1: flags loaded by Node as an installed package is, with no flags() plugin:
+	// profiler-dev-open.spec.ts)
+	...(process.env.LAB_FLAGS_EXTERNAL ? { ssr: { external: ['@ogygia/flags'] } } : {}),
 	plugins: [
 		ogygia({
 			// the palaestra's core options, so the lab's copies of its pages render the same way

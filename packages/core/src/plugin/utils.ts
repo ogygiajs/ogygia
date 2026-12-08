@@ -5,6 +5,8 @@
 
 /** Sticky 32-bit FNV-1a — uniform and deterministic, not cryptographic. */
 export { fnv1a32 } from '../contract/hash.ts';
+/** Running under the Vite dev server: never a build, whatever `NODE_ENV` said. */
+export { dev_server as isDevServer } from '../dev-server.ts';
 /** An attribute value with `&` and `"` escaped (unchanged, uncopied, when it has neither). */
 export { escape_amp_quot as escapeAttr } from '../escape.ts';
 /** Text content with `&`, `<` and `>` escaped (unchanged, uncopied, when it has none). */

@@ -109,6 +109,15 @@ describe('flag — decision precedence', () => {
 		decide({ overrides: () => true });
 		expect(f(ctx(url, { vid: 'b' }))).toBe(true);
 	});
+
+	it('with no gate given, ?og-exp is inert outside the dev server, even in a build that says DEV (#2697)', async () => {
+		vi.resetModules();
+		vi.stubEnv('DEV', true);
+		const fresh = await import('../src/index.ts');
+		const f = fresh.flag('fresh-gated', 0);
+		expect(f(ctx('http://s/x?og-exp=fresh-gated:on', { vid: 'a' }))).toBe(false);
+		vi.unstubAllEnvs();
+	});
 });
 
 describe('flag — layers (mutual exclusion, a string group)', () => {

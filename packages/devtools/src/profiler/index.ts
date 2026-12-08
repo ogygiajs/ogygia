@@ -1308,7 +1308,7 @@ class Profiler {
 		this.ring_size = options.recentRequests ?? 500;
 		this.want_network = options.network !== false;
 		this.want_heap = options.heap !== false;
-		this.dev = detect_dev(); // replaced by Vite when the app is built; falls back to NODE_ENV
+		this.dev = detect_dev();
 		// Server-Timing exposes internal render/network timings to every client, so
 		// default it ON in dev but OFF in production unless explicitly enabled.
 		this.want_server_timing = options.serverTiming ?? this.dev;

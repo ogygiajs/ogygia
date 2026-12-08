@@ -39,9 +39,13 @@ const event = (url: string) => {
 	} as never;
 };
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+	vi.restoreAllMocks();
+	vi.unstubAllEnvs();
+});
 
 it('a hole whose render keeps its fallback answers 204 with no content, and nothing is said', async () => {
+	vi.stubEnv('OGYGIA_SECRET', 'a-stable-secret-for-this-deploy');
 	const said: string[] = [];
 	vi.spyOn(console, 'warn').mockImplementation((...a: unknown[]) => void said.push(a.join(' ')));
 	vi.spyOn(console, 'error').mockImplementation((...a: unknown[]) => void said.push(a.join(' ')));

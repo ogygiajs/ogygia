@@ -15,7 +15,7 @@
  * it, `.pick()`, `.value()`, and one `decide()`.
  */
 import { BROWSER, DEV } from 'esm-env';
-import { fnv1a32, type StandardSchemaV1 } from '@ogygia/core/plugin/utils';
+import { fnv1a32, isDevServer, type StandardSchemaV1 } from '@ogygia/core/plugin/utils';
 import { flags_app } from './app.ts';
 import { warn } from './messages.ts';
 import { source_answered, source_failed, source_mark, source_reset } from './source-health.ts';
@@ -132,7 +132,7 @@ export interface DecideOptions {
 	/** Where decisions come from (a vendor). Omit for pure-native flags (still sticky + zero-JS). */
 	source?: FlagSource;
 	/** Honor `?og-exp=name:variant` beyond dev — gate on something a visitor can't forge (a session
-	 *  role, a signed QA cookie). Default: dev only. */
+	 *  role, a signed QA cookie). Default: the Vite dev server only, never a build. */
 	overrides?: (c: CtxLike) => boolean;
 	/** Exposure sink — called with a BATCH of events (batching is built in: flushed at `max`
 	 *  events, after `ms`, or at each request's end). A throwing sink never breaks a request. */
@@ -142,7 +142,7 @@ export interface DecideOptions {
 }
 
 let _source: FlagSource | null = null;
-let _override_gate: (c: CtxLike) => boolean = () => DEV;
+let _override_gate: (c: CtxLike) => boolean = isDevServer;
 let _exposure: ((events: ExposureEvent[]) => void | Promise<void>) | null = null;
 let _batch = { max: 25, ms: 2000 };
 

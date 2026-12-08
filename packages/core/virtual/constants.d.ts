@@ -4,6 +4,7 @@
 
 declare const __OGYGIA_CONTINUITY_FORMS__: import('../dist/contract/virtual-modules.js').VirtualConstants['__OGYGIA_CONTINUITY_FORMS__'];
 declare const __OGYGIA_DEV_HMR_URL__: import('../dist/contract/virtual-modules.js').VirtualConstants['__OGYGIA_DEV_HMR_URL__'];
+declare const __OGYGIA_DEV_SERVER__: import('../dist/contract/virtual-modules.js').VirtualConstants['__OGYGIA_DEV_SERVER__'];
 declare const __OGYGIA_DEVTOOLS__: import('../dist/contract/virtual-modules.js').VirtualConstants['__OGYGIA_DEVTOOLS__'];
 declare const __OGYGIA_DEVTOOLS_LAZY__: import('../dist/contract/virtual-modules.js').VirtualConstants['__OGYGIA_DEVTOOLS_LAZY__'];
 declare const __OGYGIA_KIT_MAJOR__: import('../dist/contract/virtual-modules.js').VirtualConstants['__OGYGIA_KIT_MAJOR__'];
