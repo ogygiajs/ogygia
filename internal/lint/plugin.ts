@@ -14,6 +14,7 @@ import { no_promise_cache } from './rules/no-promise-cache.ts';
 import { no_silent_failures } from './rules/no-silent-failures.ts';
 import { no_string_concat } from './rules/no-string-concat.ts';
 import { one_hash } from './rules/one-hash.ts';
+import { one_message_link } from './rules/one-message-link.ts';
 import { one_markup_walk } from './rules/one-markup-walk.ts';
 import { one_signed_hop } from './rules/one-signed-hop.ts';
 import { owned_effects } from './rules/owned-effects.ts';
@@ -32,6 +33,7 @@ export default {
 		'one-markup-walk': one_markup_walk,
 		'markup-from-vocabulary': markup_from_vocabulary,
 		'one-hash': one_hash,
+		'one-message-link': one_message_link,
 		'no-macro-in-svelte': no_macro_in_svelte,
 		'no-promise-cache': no_promise_cache,
 		'owned-effects': owned_effects,
