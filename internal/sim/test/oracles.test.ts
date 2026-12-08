@@ -308,6 +308,19 @@ describe('normalize', () => {
 			expect(cut_sheets_out(fresh_cut, url, sides, two, one)).toEqual([two, one]);
 		});
 
+		it('mirrored: where the shown side was cut, a sheet is set aside only when the shown side has none', async () => {
+			const [none, one, two] = [await page(''), await page(sheet), await page(sheet + sheet)];
+			const sides = ['shown', 'fresh'];
+			const shown_cut = world(load('fresh'), load('shown', CANCELLED));
+			expect(cut_sheets_out(shown_cut, url, sides, none, one)).toEqual([none, none]);
+			// the cut side kept the sheet as the whole side did: no false failure
+			expect(cut_sheets_out(shown_cut, url, sides, one, one)).toEqual([one, one]);
+			// the cut side holds it once and the whole side twice: the duplicate is found
+			expect(cut_sheets_out(shown_cut, url, sides, one, two)).toEqual([one, two]);
+			// the whole side has none and the cut side has it: found
+			expect(cut_sheets_out(shown_cut, url, sides, one, none)).toEqual([one, none]);
+		});
+
 		it("counts the region answers the shown page was sent after its last load, and their owners' sheets", async () => {
 			const [none, one] = [await page(''), await page(sheet)];
 			const owned = await page(
@@ -317,6 +330,14 @@ describe('normalize', () => {
 			const after = world(load('shown'), load('fresh'), hole('fresh', CANCELLED));
 			expect(cut_sheets_out(after, url, sides, owned, none)).toEqual([none, none]);
 			expect(cut_sheets_out(after, url, sides, owned, one)).toEqual([one, one]);
+			// a cut answer after the load that is no region answer (another page the router fetched):
+			// compared
+			const other = world(load('shown'), load('fresh'), {
+				from: 'fresh',
+				url: 'https://app.test/p5',
+				...CANCELLED
+			});
+			expect(cut_sheets_out(other, url, sides, one, none)).toEqual([one, none]);
 			// a region answer cut before the page's last load was another page's: compared
 			const before = world(load('shown'), hole('fresh', CANCELLED), load('fresh'));
 			expect(cut_sheets_out(before, url, sides, one, none)).toEqual([one, none]);
