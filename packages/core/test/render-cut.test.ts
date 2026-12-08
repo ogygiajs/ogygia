@@ -90,6 +90,38 @@ async function page(
 	return { cut: facts_of(ev.request).cut, cache: res.headers.get('cache-control') };
 }
 
+/** A streamed page whose pass cuts only on its last chunk, after the response's headers are made. */
+async function streamed(cache: string): Promise<{ response: Response; request: Request }> {
+	pass.cut = null;
+	const ev = event('/streamed');
+	const res = await with_request_store({ event: ev, state: {} } as never, () =>
+		handle()({
+			event: ev as never,
+			resolve: async (_, opts) => {
+				const chunks = [
+					{ html: '<!doctype html><html><head></head><body><p>first</p>', done: false },
+					{ html: '<p>last</p></body></html>', done: true }
+				];
+				const body = new ReadableStream<Uint8Array>({
+					async pull(c) {
+						const next = chunks.shift();
+						if (next === undefined) return c.close();
+						if (next.done) pass.cut = 'the request was cancelled';
+						const out = await with_request_store({ event: ev, state: {} } as never, () =>
+							opts!.transformPageChunk!(next)
+						);
+						c.enqueue(new TextEncoder().encode(out ?? ''));
+					}
+				});
+				return new Response(body, {
+					headers: { 'content-type': 'text/html', 'cache-control': cache }
+				});
+			}
+		})
+	);
+	return { response: res, request: ev.request };
+}
+
 async function hole(cut: string | null): Promise<string | null> {
 	pass.cut = cut;
 	const ev = event(mint_server_region(ID, {}, 60));
@@ -114,6 +146,30 @@ describe('a render the app’s pass cut short', () => {
 			['render.cut', '<x-box> rewrite_element_failed'],
 			['render.cut', 'the request was cancelled']
 		]);
+	});
+
+	it('a cut set on a later streamed chunk is noted when it is set, once', async () => {
+		noted.length = 0;
+		const { response } = await streamed('public, s-maxage=600');
+		expect(noted).toEqual([]);
+		await response.text();
+		expect(noted).toEqual([['render.cut', 'the request was cancelled']]);
+	});
+
+	it('known limit: a cut on a later streamed chunk comes after the headers went out, so the app’s cache header stands; the facts still name it, so postrender does not store it', async () => {
+		const { response, request } = await streamed('public, s-maxage=600');
+		await response.text();
+		expect(response.headers.get('cache-control')).toBe('public, s-maxage=600');
+		expect(facts_of(request).cut).toBe('the request was cancelled');
+	});
+
+	it('a cut page keeps `private` when its header had it', async () => {
+		expect((await page('the request was cancelled', 'private, max-age=60')).cache).toBe(
+			'private, no-store'
+		);
+		expect((await page('the request was cancelled', 'public, s-maxage=600')).cache).toBe(
+			'no-store'
+		);
 	});
 
 	it('a whole page has no cut in its facts; a cut one names what was left undone', async () => {
