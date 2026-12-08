@@ -28,6 +28,7 @@ import {
 	type PlanScope
 } from './ci-plan-inputs.ts';
 import { is_batched, is_stacked } from './ci-stack.ts';
+import { page_packages, size_tool_files, size_tool_key } from './size-pages.ts';
 
 const ENGINES = ['chromium', 'firefox', 'webkit'] as const;
 /** The browser jobs beside `check` (which runs the browser projects in Chromium). */
@@ -228,17 +229,22 @@ if (stacked)
 // (the size tool itself changing counts too: it measures both sides). Remembered like the browser
 // jobs: the same core build against the same base passed before, so it is left out.
 const core_builds = pull_request
-	? dry(['run', 'build', '--filter=@ogygia/core...', '--filter=@ogygia/compiler...'])
+	? dry([
+			'run',
+			'build',
+			'--filter=@ogygia/core...',
+			'--filter=@ogygia/compiler...',
+			...page_packages(process.cwd(), false).map((name) => `--filter=${name}...`)
+		])
 	: [];
+const size_tool = changed.some((f) => size_tool_files(process.cwd()).includes(f));
 const size_hash = digest([
 	env.BASE_SHA ?? '',
 	...core_builds.map((t) => `${t.taskId}:${t.hash}`),
-	...(changed.includes('apps/palaestra/e2e/bundle-size.ts') ? ['tool'] : [])
+	size_tool_key(process.cwd())
 ]);
 const size =
-	pull_request &&
-	(changed.includes('apps/palaestra/e2e/bundle-size.ts') || core_builds.length > 0) &&
-	!passed(`size-pass-${size_hash}`);
+	pull_request && (size_tool || core_builds.length > 0) && !passed(`size-pass-${size_hash}`);
 output('size', size ? 'true' : 'false');
 output('size_hash', size_hash);
 summary.push(`size: ${size ? 'core affected' : 'not needed'}.`);

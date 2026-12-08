@@ -15,21 +15,36 @@
 // regression is a test failure, not a printed delta. Regenerate the snapshot on purpose, with
 // `--update`, after a change that is meant to move the numbers.
 //
+// Then each page of .github/scripts/size-pages.ts `PAGES`: its app built for production, served,
+// and loaded in Chromium until its regions wake; every JS response and inline script, brotli. It
+// needs the app's packages built (`pnpm build:lib`) and Chromium (`pnpm exec playwright install
+// chromium`).
+//
 //   pnpm bundle-size                   # measure + gate against the snapshot
 //   pnpm bundle-size --update          # rewrite the baseline snapshot
 //   pnpm bundle-size --json            # machine-readable output (for the docs page)
 //   pnpm bundle-size --out <dir>       # also write each profile's chunks and sourcemaps
 // ─────────────────────────────────────────────────────────────────────────────
+import { spawn, spawnSync } from 'node:child_process';
+import { createServer } from 'node:net';
 import { brotliCompressSync } from 'node:zlib';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { chromium } from '@playwright/test';
 import { rolldown, type OutputChunk, type Plugin } from 'rolldown';
 import { dedent } from 'ogygia/plugin/utils';
 import type { RuntimeMarks } from '../../../packages/compiler/dist/link/runtime-entry.js';
 import type { ClientRealmFile } from '../../../packages/compiler/dist/link/caps.js';
 import { PROGRAMS } from './_programs.ts';
+import {
+	page_apps,
+	page_faults,
+	page_total,
+	PAGES,
+	without_speculation_rules
+} from '../../../.github/scripts/size-pages.ts';
 import { mapped_text } from './_sourcemap.ts';
 
 /** The value after `flag` on the command line, if any. */
@@ -237,11 +252,13 @@ type Row = {
 	modules: Record<string, number>;
 	/** The lazy chunks' modules. */
 	lazy_modules: string[];
+	/** A page's JS files and inline scripts (a page row only). */
+	responses?: number;
 };
 type Snapshot = Record<string, { boot: Size; total: Size }>;
 
-const size = (code: string): Size => {
-	const buf = Buffer.from(code);
+const size = (code: string | Buffer): Size => {
+	const buf = typeof code === 'string' ? Buffer.from(code) : code;
 	return { raw: buf.length, brotli: brotliCompressSync(buf).length };
 };
 
@@ -440,6 +457,100 @@ function module_name(id: string): string {
 	return pkg === -1 ? id : id.slice(pkg + 1);
 }
 
+function free_port(): Promise<number> {
+	return new Promise((done, fail) => {
+		const srv = createServer();
+		srv.once('error', fail);
+		srv.listen(0, '127.0.0.1', () => {
+			const { port } = srv.address() as { port: number };
+			srv.close(() => done(port));
+		});
+	});
+}
+
+async function answering(url: string, said: () => string): Promise<void> {
+	for (let tries = 0; tries < 150; tries++) {
+		try {
+			if ((await fetch(url)).ok) return;
+			// oxlint-disable-next-line ogygia/no-silent-failures -- the server is still starting: try again
+		} catch {}
+		await new Promise((r) => setTimeout(r, 200));
+	}
+	throw new Error(`bundle-size: ${url} never answered\n${said()}`);
+}
+
+async function measure_page(
+	app: string,
+	path: string,
+	regions: number
+): Promise<{ total: Size; responses: number }> {
+	const env = { ...process.env };
+	delete env.OGYGIA_E2E_OUT_DIR;
+	const built = spawnSync('pnpm', ['exec', 'vite', 'build'], { cwd: app, env, encoding: 'utf8' });
+	if (built.status !== 0)
+		throw new Error(`bundle-size: ${app} did not build:\n${built.stdout}${built.stderr}`);
+	const port = await free_port();
+	const server = spawn(process.execPath, ['build/index.js'], {
+		cwd: app,
+		env: { ...env, PORT: String(port), HOST: '127.0.0.1' },
+		stdio: ['ignore', 'ignore', 'pipe']
+	});
+	let stderr = '';
+	server.stderr.on('data', (d: Buffer) => (stderr += d.toString()));
+	const browser = await chromium.launch();
+	try {
+		const url = `http://127.0.0.1:${port}${path}`;
+		await answering(url, () => stderr);
+		const page = await browser.newPage();
+		const failures: string[] = [];
+		const bodies = new Map<string, Promise<Buffer>>();
+		page.on('pageerror', (e) => failures.push(`page error: ${e.message}`));
+		page.on('requestfailed', (r) =>
+			failures.push(`${r.method()} ${r.url()}: ${r.failure()?.errorText ?? 'failed'}`)
+		);
+		page.on('response', (r) => {
+			if (r.status() >= 400) failures.push(`${r.request().method()} ${r.url()}: ${r.status()}`);
+			else if (/javascript/.test(r.headers()['content-type'] ?? '') && !bodies.has(r.url()))
+				bodies.set(r.url(), r.body());
+		});
+		let html = '';
+		await page.route(url, async (route) => {
+			const res = await route.fetch();
+			html = without_speculation_rules(await res.text());
+			await route.fulfill({ response: res, body: html });
+		});
+		await page.goto(url);
+		const count = (sel: string) => page.locator(sel).count();
+		await page
+			.waitForFunction(
+				(n) => {
+					const all = document.querySelectorAll('ogygia-region');
+					return all.length >= n && [...all].every((r) => r.hasAttribute('data-hydrated'));
+				},
+				regions,
+				{ timeout: 30_000 }
+			)
+			// oxlint-disable-next-line ogygia/no-silent-failures -- page_faults below says what never woke
+			.catch(() => {});
+		await page.waitForLoadState('networkidle');
+		const faults = page_faults({
+			expected: regions,
+			regions: await count('ogygia-region'),
+			hydrated: await count('ogygia-region[data-hydrated]'),
+			failures
+		});
+		if (faults.length)
+			throw new Error(
+				`bundle-size: ${app}${path} is not a working page:\n  ${faults.join('\n  ')}`
+			);
+		const { files, ...total } = page_total(html, await Promise.all(bodies.values()));
+		return { total, responses: files };
+	} finally {
+		await browser.close();
+		server.kill();
+	}
+}
+
 const rows: Row[] = [];
 /** Each profile's boot code, by its name (for the leak gate's strings). */
 const boot_codes = new Map<string, string>();
@@ -463,6 +574,25 @@ for (const p of PROFILES) {
 		kit,
 		clients: p.clients ?? [],
 		...m
+	});
+}
+
+const REPO = join(CORE, '../..');
+const page_rows: Row[] = [];
+for (const p of page_apps(REPO, arg('--core') !== undefined)) {
+	const { total, responses } = await measure_page(join(REPO, p.app), p.path, p.regions);
+	page_rows.push({
+		name: p.name,
+		blurb: p.blurb,
+		features: [],
+		kit: false,
+		clients: [],
+		boot: total,
+		total,
+		lazy: [],
+		modules: {},
+		lazy_modules: [],
+		responses
 	});
 }
 
@@ -524,6 +654,14 @@ if (!arg('--core')) {
 				`${r.name}: its boot weighs ${r.boot.brotli} B brotli, over its budget ${p.budget}`
 			);
 	}
+	for (const p of PAGES) {
+		const r = page_rows.find((row) => row.name === p.name);
+		if (!r) leaks.push(`${p.name}: its page was not measured`);
+		else if (r.total.brotli > p.budget)
+			leaks.push(
+				`${r.name}: its page loads ${r.total.brotli} B of JS brotli, over its budget ${p.budget}`
+			);
+	}
 	if (leaks.length) {
 		console.error(
 			`✗ bundle-size: a program in the wrong boot, or a boot over budget:\n  ${leaks.join('\n  ')}`
@@ -533,6 +671,8 @@ if (!arg('--core')) {
 		if (!asJson) process.exit(1);
 	}
 }
+
+rows.push(...page_rows);
 
 if (update) {
 	const snap: Snapshot = Object.fromEntries(
@@ -576,7 +716,7 @@ const failures: string[] = [];
 for (const r of rows) {
 	const prev = baseline(r.name);
 	console.log(
-		`  ${r.name.padEnd(16)}${kb(r.boot.brotli).padEnd(11)}${delta(r.boot.brotli, prev?.boot.brotli).padEnd(11)}${kb(r.total.brotli).padEnd(11)}${delta(r.total.brotli, prev?.total.brotli).padEnd(11)}${r.lazy.map((l) => `${l.name} ${kb(l.brotli)}`).join(', ')}`
+		`  ${r.name.padEnd(16)}${kb(r.boot.brotli).padEnd(11)}${delta(r.boot.brotli, prev?.boot.brotli).padEnd(11)}${kb(r.total.brotli).padEnd(11)}${delta(r.total.brotli, prev?.total.brotli).padEnd(11)}${r.responses === undefined ? r.lazy.map((l) => `${l.name} ${kb(l.brotli)}`).join(', ') : `${r.responses} JS files and inline scripts, the whole page`}`
 	);
 	if (!prev || update) continue;
 	for (const key of ['boot', 'total'] as const) {
@@ -587,7 +727,8 @@ for (const r of rows) {
 			);
 	}
 }
-const avg = Math.round(rows.reduce((a, r) => a + r.boot.brotli, 0) / rows.length);
+const profile_rows = rows.filter((r) => r.responses === undefined);
+const avg = Math.round(profile_rows.reduce((a, r) => a + r.boot.brotli, 0) / profile_rows.length);
 console.log(`  ${'─'.repeat(84)}`);
 console.log(`  ${'average boot'.padEnd(16)}${kb(avg)}`);
 console.log('');
