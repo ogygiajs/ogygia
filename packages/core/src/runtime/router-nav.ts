@@ -1,4 +1,5 @@
-import { nav_link } from './lazy-link.ts';
+import { boot_link } from './lazy-link.ts';
+import type { NavLink } from './boot-link.ts';
 import { buggify, clock, flights, net, stage, storage, world } from '@ogygia/machine';
 import { lru } from '@ogygia/machine';
 import { page_hook, restore_ready } from '../page-globals.ts';
@@ -111,6 +112,15 @@ const note_entry_location = (entry: string, src: string | null, base?: string) =
 const register_island_graph = (text: string, base: string) =>
 	nav_link()[L_REGISTER_ISLAND_GRAPH](text, base);
 const yield_task = () => nav_link()[L_YIELD_TASK]();
+/** The boot's link as the navigation reads it: a build that loads the navigation filled its places
+ *  (./boot-link.ts `NavLink`). */
+export function nav_link(): NavLink {
+	const boot = boot_link();
+	if (boot[L_SOFT] === undefined)
+		throw new Error('[ogygia] https://ogygiajs.dev/e/slot_not_linked?name=nav');
+	return boot as NavLink;
+}
+
 const is_stale = (v: unknown): v is Stale => v === nav_link()[L_STALE];
 const jump_to_hash = (hash: string) => nav_link()[L_JUMP_TO_HASH]!(hash);
 

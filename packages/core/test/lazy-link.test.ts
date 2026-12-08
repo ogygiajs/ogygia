@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { boot_link, boot_link_or_null, init } from '../src/runtime/lazy-link.ts';
-import { L_SYNC_ATTRIBUTES } from '../src/runtime/boot-link-index.ts';
+import { L_SOFT, L_SYNC_ATTRIBUTES } from '../src/runtime/boot-link-index.ts';
 import { morph_sync_attributes } from '../src/runtime/reconcile.ts';
 
 it('a lazy chunk that runs before the boot handed it its link says so loudly, by its code and the link', () => {
@@ -38,4 +38,15 @@ it('the lazy link imports no value: every lazy chunk and island code reach it', 
 	).toEqual(['./a.ts']);
 	const source = readFileSync(new URL('../src/runtime/lazy-link.ts', import.meta.url), 'utf8');
 	expect(imports_of(source)).toEqual([]);
+});
+
+it('the navigation, loaded by a build that left its places out of the link, says so loudly', async () => {
+	const { nav_link } = await import('../src/runtime/router-nav.ts');
+	const link: unknown[] = [];
+	link[L_SOFT] = undefined;
+	init(link as unknown as Parameters<typeof init>[0]);
+	expect(() => nav_link()).toThrow('[ogygia] https://ogygiajs.dev/e/slot_not_linked?name=nav');
+	const soft = {};
+	link[L_SOFT] = soft;
+	expect(nav_link()[L_SOFT]).toBe(soft);
 });

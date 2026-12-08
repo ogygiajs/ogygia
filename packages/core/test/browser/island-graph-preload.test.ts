@@ -16,6 +16,7 @@ import { bootDev } from '../../src/runtime/full.ts';
 import { from_b64 } from './b64.ts';
 import { L_REGISTER_ISLAND_GRAPH } from '../../src/runtime/boot-link-index.ts';
 import { link_boot, make_boot_link } from '../../src/runtime/boot-link.ts';
+import type { NavLink } from '../../src/runtime/boot-link.ts';
 import { init } from '../../src/runtime/lazy-link.ts';
 import { warm_island_module } from '../../src/runtime/island-warm.ts';
 
@@ -117,8 +118,8 @@ describe('a build whose word has no graph (no island code of the app can load: F
 	});
 
 	/** The boot link a boot of the current word makes. */
-	const relink = () => {
-		const link = make_boot_link();
+	const relink = (): NavLink => {
+		const link = make_boot_link() as NavLink;
 		init(link);
 		return link;
 	};

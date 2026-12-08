@@ -84,7 +84,7 @@ type SourceFrames = typeof import('./frames.ts');
 
 /** A place only the page navigation (./router-nav.ts) reads: `undefined` in a build with neither
  *  the router nor the MPA handle, the two that load it. */
-type Nav<T> = T | undefined;
+export type Nav<T> = T | undefined;
 
 export type BootLink = [
 	kit_hydrates_page: typeof import('./kit-boot.ts').kit_hydrates_page,
