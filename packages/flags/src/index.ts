@@ -15,7 +15,7 @@
  * it, `.pick()`, `.value()`, and one `decide()`.
  */
 import { BROWSER, DEV } from 'esm-env';
-import { fnv1a32, type StandardSchemaV1 } from '@ogygia/core/plugin/utils';
+import { fnv1a32, isDevServer, type StandardSchemaV1 } from '@ogygia/core/plugin/utils';
 import { flags_app } from './app.ts';
 import { warn } from './messages.ts';
 import { source_answered, source_failed, source_mark, source_reset } from './source-health.ts';
@@ -142,8 +142,7 @@ export interface DecideOptions {
 }
 
 let _source: FlagSource | null = null;
-let _override_gate: (c: CtxLike) => boolean = () =>
-	typeof __OGYGIA_DEV_SERVER__ !== 'undefined' && __OGYGIA_DEV_SERVER__;
+let _override_gate: (c: CtxLike) => boolean = isDevServer;
 let _exposure: ((events: ExposureEvent[]) => void | Promise<void>) | null = null;
 let _batch = { max: 25, ms: 2000 };
 

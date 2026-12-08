@@ -18,7 +18,7 @@
  *
  * @packageDocumentation
  */
-import { dev_server } from './dev-server.ts';
+import { dev_server, set_dev_server } from './dev-server.ts';
 import { clock, say, slot as shared, STALE } from '@ogygia/machine';
 import type { RequestEvent } from '@sveltejs/kit';
 import type { Handle } from './kit-handle.ts';
@@ -301,6 +301,7 @@ const hole_page_keys = (id: string): readonly string[] | null => {
 	if (answer === false) return [];
 	return answer === true ? null : answer;
 };
+set_dev_server(typeof __OGYGIA_DEV_SERVER__ !== 'undefined' && __OGYGIA_DEV_SERVER__);
 set_render_page_port({
 	ready(reads_data, region_id, given_code) {
 		const proven = region_id !== null && !hole_reads_page_data(region_id);
