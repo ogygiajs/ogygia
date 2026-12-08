@@ -254,7 +254,7 @@ describe('normalize', () => {
 		expect(page(sheet('b{color:blue}'))).not.toBe(page(sheet('b{color:red}')));
 	});
 
-	it('sets aside a shadow sheet where a render of the page was cut short on purpose: its hosts have no shadow roots that need it (gen 131, seed 1)', async () => {
+	it('sets aside a shadow sheet where a render of the page, or a region answer it was sent, was cut short on purpose: its hosts have no shadow roots that need it (gen 131, seed 1; gen 262, seeds 1, 5, 24)', async () => {
 		const { Window } = await import('happy-dom');
 		const sheet =
 			'<template data-og-head="x-gen-box.shadow"><style>b{color:red}</style></template>';
@@ -284,6 +284,25 @@ describe('normalize', () => {
 		expect(cut_sheets_out(world(['flights.not-kept']), url, ['shown', 'fresh'], one, none)).toEqual(
 			[one, none]
 		);
+		// a region answer the fresh load was sent was cut short, and a sheet its hosts own: set aside
+		const owned = page(
+			'<template data-og-head="x-gen-box.shadow" data-og-owner="a1"><style>b{color:red}</style></template>'
+		);
+		const hole_cut = {
+			network: {
+				exchanges: [
+					{ from: 'shown', method: 'GET', url: 'https://app.test/p4' },
+					{ from: 'fresh', method: 'GET', url: 'https://app.test/p4' },
+					{
+						from: 'fresh',
+						method: 'GET',
+						url: 'https://app.test/__ogygia__?id=a1',
+						fired: ['rewrite.render-strips-marks']
+					}
+				]
+			}
+		} as never;
+		expect(cut_sheets_out(hole_cut, url, ['shown', 'fresh'], owned, none)).toEqual([none, none]);
 		// a sheet on both sides, cut short or not: compared
 		const two = page(sheet + sheet);
 		expect(

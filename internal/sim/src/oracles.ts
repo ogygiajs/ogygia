@@ -199,7 +199,7 @@ export const KNOWN: ReadonlyArray<{
 ];
 
 /** A shadow root's sheet an answer lifted into the head (rewrite restore.ts), as a normalized line. */
-const SHADOW_SHEET_LINE = /^( *)<template data-og-head="[^"]*">$/;
+const SHADOW_SHEET_LINE = /^( *)<template data-og-head="[^"]*"[^>]*>$/;
 
 /** A normalized DOM with each shadow sheet in its head (and its lines) left out. */
 function shadow_sheets_out(s: string): string {
@@ -239,10 +239,21 @@ function cut_short(answer: Answer | undefined): boolean {
 	return (answer?.fired ?? []).some((p) => UNRENDERED_BY.some((u) => p.startsWith(u)));
 }
 
+/** True when the page at `path` that `realm` loaded last, or a region answer `realm` was sent, was
+ *  {@link cut_short}. */
+function cut_for(world: World, realm: string, path: string): boolean {
+	return (
+		cut_short(last_load(world, realm, path)) ||
+		world.network.exchanges.some(
+			(e) => e.from === realm && new URL(e.url).pathname === '/__ogygia__' && cut_short(e)
+		)
+	);
+}
+
 /**
- * `shown` and `fresh` with their shadow sheets left out where one side has none and a render of
- * the page at `url` that one of `realms` loaded was cut short on purpose ({@link cut_short}): its
- * hosts have no shadow root that needs one, as {@link rewrite_rendered} excuses their render.
+ * `shown` and `fresh` with their shadow sheets left out where one side has none and a render that one of `realms` loaded, its page or a region
+ * answer, was cut short on purpose ({@link cut_for}): its hosts have no shadow root that needs the
+ * sheet, as {@link rewrite_rendered} excuses their render.
  */
 export function cut_sheets_out(
 	world: World,
@@ -254,7 +265,7 @@ export function cut_sheets_out(
 	const path = new URL(url).pathname;
 	if (
 		(shadow_sheets(shown).length === 0) === (shadow_sheets(fresh).length === 0) ||
-		!realms.some((r) => cut_short(last_load(world, r, path)))
+		!realms.some((r) => cut_for(world, r, path))
 	)
 		return [shown, fresh];
 	return [shadow_sheets_out(shown), shadow_sheets_out(fresh)];
