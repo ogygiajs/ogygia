@@ -302,7 +302,7 @@
 		},
 		{
 			"id": "packages/compiler/src/kit.ts > kit_package",
-			"reason": "build time, a few times per build: one read and parse of a Kit folder's package.json, constant work; proven in packages/compiler/test/kit-running.test.ts \u203a an app whose root resolves Kit 3 but runs a Kit 2 copy is on Kit 2, and its server reads that copy's public env"
+			"reason": "build time, a few times per build: one read and parse of a Kit folder's package.json, constant work; proven in packages/compiler/test/kit-running.test.ts › an app whose root resolves Kit 3 but runs a Kit 2 copy is on Kit 2, and its server reads that copy's public env"
 		},
 		{
 			"id": "packages/compiler/src/kit.ts > other_running_kit",
@@ -310,15 +310,15 @@
 		},
 		{
 			"id": "packages/compiler/src/kit.ts > same_folder",
-			"reason": "config time, once per Vite config resolve: two real_folder calls and a compare, constant work; proven in packages/compiler/test/kit-running.test.ts \u203a one Kit copy named in Kit's forward-slash spelling and in Node's backslash one on Windows is one folder, not two copies (#2439 review)"
+			"reason": "config time, once per Vite config resolve: two real_folder calls and a compare, constant work; proven in packages/compiler/test/kit-running.test.ts › one Kit copy named in Kit's forward-slash spelling and in Node's backslash one on Windows is one folder, not two copies (#2439 review)"
 		},
 		{
 			"id": "packages/compiler/src/kit.ts > real_folder",
-			"reason": "config time, twice per Vite config resolve: one path resolve and one realpath, constant work; proven in packages/compiler/test/kit-running.test.ts \u203a the root's own Kit named through a link to it is not another running copy (#2439 review)"
+			"reason": "config time, twice per Vite config resolve: one path resolve and one realpath, constant work; proven in packages/compiler/test/kit-running.test.ts › the root's own Kit named through a link to it is not another running copy (#2439 review)"
 		},
 		{
 			"id": "packages/compiler/src/kit.ts > resolve_kit_paths > at",
-			"reason": "config time, once per Vite config resolve: one stat of a Kit runtime file, constant work; proven in packages/compiler/test/kit-running.test.ts \u203a a Kit 3 app running a second Kit copy fills that copy's transport, not the root's"
+			"reason": "config time, once per Vite config resolve: one stat of a Kit runtime file, constant work; proven in packages/compiler/test/kit-running.test.ts › a Kit 3 app running a second Kit copy fills that copy's transport, not the root's"
 		},
 		{
 			"id": "packages/compiler/src/kit.ts > resolve_kit_paths > first",
@@ -326,7 +326,7 @@
 		},
 		{
 			"id": "packages/compiler/src/vite/index.ts > alias_list",
-			"reason": "config time, twice per Vite config resolve: Vite's alias list in one shape, linear in a handful of aliases; proven in packages/compiler/test/vite-hooks.test.ts \u203a an app whose root resolves Kit 3 but runs a second copy on Kit 2 compiles for Kit 2 and its server reads that copy's public env, the one Kit's `$app` alias names"
+			"reason": "config time, twice per Vite config resolve: Vite's alias list in one shape, linear in a handful of aliases; proven in packages/compiler/test/vite-hooks.test.ts › an app whose root resolves Kit 3 but runs a second copy on Kit 2 compiles for Kit 2 and its server reads that copy's public env, the one Kit's `$app` alias names"
 		},
 		{
 			"id": "packages/compiler/src/kit.ts > kit_shared_server",
@@ -1570,7 +1570,7 @@
 		},
 		{
 			"id": "packages/core/src/runtime/wire-classes.ts > attempt > listen:2~f63062",
-			"reason": "browser only, an error path (#2289): the window's `online` listener, which starts fresh tries (a live window, not cloneable), constant work; proven in packages/core/test/browser/wire-classes.test.ts (while the browser is offline \u2026)"
+			"reason": "browser only, an error path (#2289): the window's `online` listener, which starts fresh tries (a live window, not cloneable), constant work; proven in packages/core/test/browser/wire-classes.test.ts (while the browser is offline …)"
 		},
 		{
 			"id": "packages/core/src/runtime/wire-classes.ts > attempt > task:0~194e53",
@@ -1662,7 +1662,7 @@
 		},
 		{
 			"id": "packages/core/src/runtime/wire-classes.ts > settle > defer:0~e8f8e8",
-			"reason": "browser only (#2289): the holder's end stops the machine (a scope's cleanup, not replayable), constant work; proven in packages/core/test/browser/wire-classes.test.ts (a page that ends while its class loads \u2026)"
+			"reason": "browser only (#2289): the holder's end stops the machine (a scope's cleanup, not replayable), constant work; proven in packages/core/test/browser/wire-classes.test.ts (a page that ends while its class loads …)"
 		},
 		{
 			"id": "packages/core/src/runtime/wire-classes.ts > settled",
@@ -2062,7 +2062,7 @@
 		},
 		{
 			"id": "packages/core/src/runtime/router-nav.ts > restorer_in",
-			"reason": "browser only, once per navigation of a page that loads its restorer: one wait on the restorer's chunk, a timer and a cleanup on the visit's scope (live objects, not cloneable), constant work; proven in packages/core/test/browser/router-nav-more.test.ts \u203a a navigation whose page restorer never loads gives the visit to the browser once the wait for it is over, and swaps nothing in"
+			"reason": "browser only, once per navigation of a page that loads its restorer: one wait on the restorer's chunk, a timer and a cleanup on the visit's scope (live objects, not cloneable), constant work; proven in packages/core/test/browser/router-nav-more.test.ts › a navigation whose page restorer never loads gives the visit to the browser once the wait for it is over, and swaps nothing in"
 		},
 		{
 			"id": "packages/core/src/runtime/router-nav.ts > navigate > commit",
@@ -2618,11 +2618,11 @@
 		},
 		{
 			"id": "packages/core/src/runtime/router-nav.ts > may_reload",
-			"reason": "browser only: one session storage read and write (the soft refresh's reload mark), constant work; proven in packages/core/test/browser/soft-refresh-foreign-landing.test.ts \u203a two refreshes in a row whose answers cannot merge reload once, and the second says why it kept the page"
+			"reason": "browser only: one session storage read and write (the soft refresh's reload mark), constant work; proven in packages/core/test/browser/soft-refresh-foreign-landing.test.ts › two refreshes in a row whose answers cannot merge reload once, and the second says why it kept the page"
 		},
 		{
 			"id": "packages/core/src/runtime/router-nav.ts > invalidate_all > reload",
-			"reason": "browser only: the default hand-off without the router, one location.reload() (a document load), constant work; proven in apps/palaestra/e2e/routerless.spec.ts \u203a a refresh answered with a page that is not ogygia\u2019s reloads the page whole"
+			"reason": "browser only: the default hand-off without the router, one location.reload() (a document load), constant work; proven in apps/palaestra/e2e/routerless.spec.ts › a refresh answered with a page that is not ogygia’s reloads the page whole"
 		},
 		{
 			"id": "packages/core/src/messages/core.ts > WARNINGS > soft_refresh_failed > text",
@@ -3838,7 +3838,7 @@
 		},
 		{
 			"id": "packages/rewrite/src/pass.ts > Response > say",
-			"reason": "says one recovered failure once per response (a warn), constant work; test/rewrite.test.ts \u203a production says each failure with its code proves it"
+			"reason": "says one recovered failure once per response (a warn), constant work; test/rewrite.test.ts › production says each failure with its code proves it"
 		},
 		{
 			"id": "packages/rewrite/src/pass.ts > Response > constructor > failed",
@@ -3902,7 +3902,7 @@
 		},
 		{
 			"id": "packages/core/src/runtime/ownership.ts > rendered > page_data:1~c28d1f",
-			"reason": "a shape check (instanceof WeakSet), constant work; test/page-data-own-element.test.ts \u203a \"the nodes the render placed are recorded and found \u2026\" runs it"
+			"reason": "a shape check (instanceof WeakSet), constant work; test/page-data-own-element.test.ts › \"the nodes the render placed are recorded and found …\" runs it"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > within",
@@ -3918,7 +3918,7 @@
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_roots > watch > __og_replace > MutationObserver:0~ebf46e > filter:0~ddea22",
-			"reason": "inside the replace observer's callback (a microtask, off the bench's path): one observe per root still watched, once half the observed roots left the watch; proven in test/browser/handoff.test.ts \u203a a handed-off root is not observed while another replace root still waits"
+			"reason": "inside the replace observer's callback (a microtask, off the bench's path): one observe per root still watched, once half the observed roots left the watch; proven in test/browser/handoff.test.ts › a handed-off root is not observed while another replace root still waits"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > log > data:2~9ea8b1",
@@ -3978,7 +3978,7 @@
 		},
 		{
 			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > rule_rewrite_after_cancel > text",
-			"reason": "a message table entry: wording only (a rule broken; rewrite.test.ts 'rule_rewrite_after_cancel: \u2026' says it)"
+			"reason": "a message table entry: wording only (a rule broken; rewrite.test.ts 'rule_rewrite_after_cancel: …' says it)"
 		},
 		{
 			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > rule_rewrite_outside_unplaced > details",
@@ -4570,7 +4570,7 @@
 		},
 		{
 			"id": "packages/compiler/src/vite/route-watch.ts > RouteWatch > #found",
-			"reason": "dev only, when a route read finds a file changed: one replay per server still awaiting it (a watcher emit on a live server, not replayable); proven in packages/compiler/test/vite-hooks.test.ts \u203a a save one dev server hears half-written and the other hears written is replayed on the first, whose watcher dropped the write"
+			"reason": "dev only, when a route read finds a file changed: one replay per server still awaiting it (a watcher emit on a live server, not replayable); proven in packages/compiler/test/vite-hooks.test.ts › a save one dev server hears half-written and the other hears written is replayed on the first, whose watcher dropped the write"
 		},
 		{
 			"id": "packages/compiler/src/vite/route-watch.ts > RouteWatch > #read",
@@ -6986,7 +6986,7 @@
 		},
 		{
 			"id": "packages/compiler/src/parse/scan.ts > MarkdownPage > expressions",
-			"reason": "the markdown check above: its prose's {\u2026} expressions, linear in its text; test/macros-need-plugin.test.ts runs it"
+			"reason": "the markdown check above: its prose's {…} expressions, linear in its text; test/macros-need-plugin.test.ts runs it"
 		},
 		{
 			"id": "packages/compiler/src/parse/scan.ts > script_blocks > filter:0~fa9df2",
@@ -7850,11 +7850,11 @@
 		},
 		{
 			"id": "packages/devtools/src/profiler/gc.ts > gc_running > filter:0~41b3ce",
-			"reason": "one timeline segment's kind read (a CPU segment or not), constant work per segment; gc_running itself is measured (profiler-deep.test.ts \u203a gc_running)"
+			"reason": "one timeline segment's kind read (a CPU segment or not), constant work per segment; gc_running itself is measured (profiler-deep.test.ts › gc_running)"
 		},
 		{
 			"id": "packages/devtools/src/profiler/gc.ts > gc_running > map:0~ee221a",
-			"reason": "one CPU segment shifted onto the capture clock (five fields copied), constant work per segment; gc_running itself is measured (profiler-deep.test.ts \u203a gc_running)"
+			"reason": "one CPU segment shifted onto the capture clock (five fields copied), constant work per segment; gc_running itself is measured (profiler-deep.test.ts › gc_running)"
 		},
 		{
 			"id": "packages/devtools/src/profiler/report.ts > page_score_of > reduce:0~d32eea",
@@ -9454,11 +9454,11 @@
 		},
 		{
 			"id": "packages/image/src/vite/build-end.ts > BuildEnd > open",
-			"reason": "build only, once per app build: one machine move; proven in test/build-end.test.ts \u203a when an app build hook builds the legs (Kit 3), the end waits for this plugin's last buildApp"
+			"reason": "build only, once per app build: one machine move; proven in test/build-end.test.ts › when an app build hook builds the legs (Kit 3), the end waits for this plugin's last buildApp"
 		},
 		{
 			"id": "packages/image/src/vite/build-end.ts > BuildEnd > close",
-			"reason": "build only, once per app build: one machine move and a waiting end; proven in test/build-end.test.ts \u203a when an app build hook builds the legs (Kit 3), the end waits for this plugin's last buildApp"
+			"reason": "build only, once per app build: one machine move and a waiting end; proven in test/build-end.test.ts › when an app build hook builds the legs (Kit 3), the end waits for this plugin's last buildApp"
 		},
 		{
 			"id": "packages/image/src/vite/build-files.ts > handoff_for",
@@ -10066,11 +10066,11 @@
 		},
 		{
 			"id": "packages/compiler/src/driver.ts > Compiler > check_island_order > map:0~56f34d",
-			"reason": "the failing rules build's message only: one path per late module, then the build stops; proven in packages/compiler/test/island-closure-packages.test.ts \u203a one that joins after its client transform ran fails the rule"
+			"reason": "the failing rules build's message only: one path per late module, then the build stops; proven in packages/compiler/test/island-closure-packages.test.ts › one that joins after its client transform ran fails the rule"
 		},
 		{
 			"id": "packages/compiler/src/link/island-imports.ts > Found > clear",
-			"reason": "a module that fails one parse only: empties two sets before the next read; proven in packages/compiler/test/island-imports.test.ts \u203a a module that does not parse gives the specifiers it spells"
+			"reason": "a module that fails one parse only: empties two sets before the next read; proven in packages/compiler/test/island-imports.test.ts › a module that does not parse gives the specifiers it spells"
 		},
 		{
 			"id": "packages/compiler/src/driver.ts > Compiler > #imports_app_shim",
@@ -10078,47 +10078,47 @@
 		},
 		{
 			"id": "packages/compiler/src/driver.ts > Compiler > closure_cache",
-			"reason": "a test seam: two map sizes, constant work; proven in packages/compiler/test/island-closure-packages.test.ts \u203a a package that moves on every rebuild leaves no entries behind"
+			"reason": "a test seam: two map sizes, constant work; proven in packages/compiler/test/island-closure-packages.test.ts › a package that moves on every rebuild leaves no entries behind"
 		},
 		{
 			"id": "packages/compiler/src/dev-bridge.ts > open_dev_bridge",
-			"reason": "dev server only, once per configureServer: sets one globalThis slot under a fresh key and one cleanup on the server's own scope (live objects, not cloneable); proven in packages/compiler/test/vite-hooks.test.ts \u203a the dev bridge \u203a closes with its dev server, while a second dev server of the same root keeps its own, in either order"
+			"reason": "dev server only, once per configureServer: sets one globalThis slot under a fresh key and one cleanup on the server's own scope (live objects, not cloneable); proven in packages/compiler/test/vite-hooks.test.ts › the dev bridge › closes with its dev server, while a second dev server of the same root keeps its own, in either order"
 		},
 		{
 			"id": "packages/compiler/src/dev-bridge.ts > open_dev_bridge > defer:0~c46ece",
-			"reason": "dev server only, once when a dev server's scope closes: deletes that server's globalThis slot (a live object, not replayable); proven in packages/compiler/test/vite-hooks.test.ts \u203a the dev bridge \u203a closes with its dev server, while a second dev server of the same root keeps its own, in either order"
+			"reason": "dev server only, once when a dev server's scope closes: deletes that server's globalThis slot (a live object, not replayable); proven in packages/compiler/test/vite-hooks.test.ts › the dev bridge › closes with its dev server, while a second dev server of the same root keeps its own, in either order"
 		},
 		{
 			"id": "packages/compiler/src/vite/index.ts > ogygia > configureServer > open_dev_bridge:1~bab102 > fn_manifest",
-			"reason": "dev server only: reads the session's compiler as it is asked (a live object, not replayable); the compiler's fn_manifest does the work; proven in packages/compiler/test/vite-hooks.test.ts \u203a the dev bridge"
+			"reason": "dev server only: reads the session's compiler as it is asked (a live object, not replayable); the compiler's fn_manifest does the work; proven in packages/compiler/test/vite-hooks.test.ts › the dev bridge"
 		},
 		{
 			"id": "packages/compiler/src/vite/index.ts > ogygia > drop_on_every_open_server",
-			"reason": "dev server only, once per id the compiler hands out (moved modules, closure marks, route answers, a host's islands): one module-graph invalidation on each open dev server (live objects, not replayable); the ids come from Compiler.moved and routes_changed, benched in packages/compiler/bench/virtual.bench.ts and routes.bench.ts; proven in packages/compiler/test/vite-hooks.test.ts \u203a the dev server \u203a one edit both open dev servers' watchers hear updates the route answers on both servers, not only the first to hear it"
+			"reason": "dev server only, once per id the compiler hands out (moved modules, closure marks, route answers, a host's islands): one module-graph invalidation on each open dev server (live objects, not replayable); the ids come from Compiler.moved and routes_changed, benched in packages/compiler/bench/virtual.bench.ts and routes.bench.ts; proven in packages/compiler/test/vite-hooks.test.ts › the dev server › one edit both open dev servers' watchers hear updates the route answers on both servers, not only the first to hear it"
 		},
 		{
 			"id": "packages/compiler/src/vite/index.ts > ogygia > env_of_hook",
-			"reason": "dev server only: one property read of the bundler's hook context (a live object, not replayable); proven in packages/compiler/test/vite-hooks.test.ts \u203a the dev server"
+			"reason": "dev server only: one property read of the bundler's hook context (a live object, not replayable); proven in packages/compiler/test/vite-hooks.test.ts › the dev server"
 		},
 		{
 			"id": "packages/compiler/src/vite/index.ts > ogygia > on_every_open_server",
-			"reason": "dev server only, once per id the compiler hands out and per deleted island entry: a walk of the open dev servers this plugin serves (live objects, not replayable), one or two long; proven in packages/compiler/test/vite-hooks.test.ts \u203a the dev server \u203a a deleted island entry both open dev servers hear reloads the page on both, once each, and never on a server another ogygia() serves"
+			"reason": "dev server only, once per id the compiler hands out and per deleted island entry: a walk of the open dev servers this plugin serves (live objects, not replayable), one or two long; proven in packages/compiler/test/vite-hooks.test.ts › the dev server › a deleted island entry both open dev servers hear reloads the page on both, once each, and never on a server another ogygia() serves"
 		},
 		{
 			"id": "packages/compiler/src/vite/index.ts > ogygia > watchChange > on_every_open_server:0~79d82f",
-			"reason": "dev server only, once per open dev server when a deleted island entry reloads: one socket send (a live object, not replayable); proven in packages/compiler/test/vite-hooks.test.ts \u203a the dev server \u203a a deleted island entry both open dev servers hear reloads the page on both, once each, and never on a server another ogygia() serves"
+			"reason": "dev server only, once per open dev server when a deleted island entry reloads: one socket send (a live object, not replayable); proven in packages/compiler/test/vite-hooks.test.ts › the dev server › a deleted island entry both open dev servers hear reloads the page on both, once each, and never on a server another ogygia() serves"
 		},
 		{
 			"id": "packages/compiler/src/vite/index.ts > ogygia > open_server_holding",
-			"reason": "dev server only, once per environment when its plugins close and once per watched file event: a walk of the open dev servers for the one holding the hook's live environment (not replayable); proven in packages/compiler/test/vite-hooks.test.ts \u203a the dev server \u203a a half-written save heard before its dev server closes is never read again on the closed server"
+			"reason": "dev server only, once per environment when its plugins close and once per watched file event: a walk of the open dev servers for the one holding the hook's live environment (not replayable); proven in packages/compiler/test/vite-hooks.test.ts › the dev server › a half-written save heard before its dev server closes is never read again on the closed server"
 		},
 		{
 			"id": "packages/compiler/src/vite/index.ts > ogygia > serving",
-			"reason": "dev server only, once per watched file event: the open server holding the hook's environment, else the newest one this plugin serves (live objects, not replayable); proven in packages/compiler/test/vite-hooks.test.ts \u203a the dev server \u203a closing an older dev server while a newer one is open leaves the newer one serving a hook with no environment"
+			"reason": "dev server only, once per watched file event: the open server holding the hook's environment, else the newest one this plugin serves (live objects, not replayable); proven in packages/compiler/test/vite-hooks.test.ts › the dev server › closing an older dev server while a newer one is open leaves the newer one serving a hook with no environment"
 		},
 		{
 			"id": "packages/compiler/src/vite/index.ts > ogygia > configureServer > on:2~efa631",
-			"reason": "dev server only, once when its http server closes: closes that server's scope (a live object, not replayable); proven in packages/compiler/test/vite-hooks.test.ts \u203a the dev bridge"
+			"reason": "dev server only, once when its http server closes: closes that server's scope (a live object, not replayable); proven in packages/compiler/test/vite-hooks.test.ts › the dev bridge"
 		},
 		{
 			"id": "packages/compiler/src/vite/index.ts > ogygia > configResolved > resolve:1~66c6df > CompileCtx:0~7c9822 > flatMap:0~f1f41f",
