@@ -3057,6 +3057,10 @@
 			"reason": "builds the process slot's first value once per process (false until core's handle module writes it), constant work; packages/devtools/e2e/profiler-dev-open.spec.ts and profiler-node-env.spec.ts check both answers (#2697)"
 		},
 		{
+			"id": "packages/core/src/server/render-page.ts > render_page_facts_tag",
+			"reason": "once per cached hole that reads page.data (the islands endpoint's key, a request not cloneable): two WeakMap reads and the facts' tag, hashed once per looked-up facts; proven in packages/core/test/hole-cache-page-visitor.test.ts"
+		},
+		{
 			"id": "packages/core/src/server/page-facts.ts > answering_lookup",
 			"reason": "once per lookup data request ogygia's handle answers (a Kit resolve promise, not cloneable): one map read, one then, constant work; proven in packages/core/test/handle-failures.test.ts"
 		},
