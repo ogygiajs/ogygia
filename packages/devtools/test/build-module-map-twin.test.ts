@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { build_module_map } from '../src/build/module-map.ts';
+import { build_module_map, type ModuleMap } from '../src/build/module-map.ts';
 import { build_module_map as build_module_map_v1 } from './fixtures/module-map-v1.ts';
 
 const ROOT = '/root';
@@ -50,15 +50,49 @@ function bundle_of(modules: Module[], code: string) {
 	};
 }
 
+type Entry = [number, number, string];
+
+/** How a new map differs from 0.19.2's for the same chunk: the modules 0.19.2 placed inside another
+ *  module's lines (`misplaced`: it anchored them on another module's copy of a line), their
+ *  neighbours, whose last line moved with them (`cut_short`), and any other difference (`other`,
+ *  which must stay empty). */
+function differences(now: ModuleMap, then: ModuleMap) {
+	const a = new Map((now.chunks['chunks/server.js'] ?? []).map((e) => [e[2], e] as const));
+	const b = new Map((then.chunks['chunks/server.js'] ?? []).map((e) => [e[2], e] as const));
+	const inside_another = (id: string, [s, e]: Entry) =>
+		[...a.values()].some(([s2, e2, id2]) => id2 !== id && s >= s2 && e <= e2);
+	const misplaced = [...b]
+		.filter(([id, e]) => JSON.stringify(a.get(id)) !== JSON.stringify(e) && inside_another(id, e))
+		.map(([id]) => id);
+	// a neighbour of a misplaced module ends where it begins, in either map
+	const starts = new Set([
+		...misplaced.map((id) => b.get(id)![0]),
+		...misplaced.map((id) => a.get(id)?.[0])
+	]);
+	const cut_short: string[] = [];
+	const other: string[] = [];
+	for (const id of new Set([...a.keys(), ...b.keys()])) {
+		const x = a.get(id);
+		const y = b.get(id);
+		if (JSON.stringify(x) === JSON.stringify(y) || misplaced.includes(id)) continue;
+		if (x && y && x[0] === y[0] && (starts.has(y[1] + 1) || starts.has(x[1] + 1)))
+			cut_short.push(id);
+		else other.push(id);
+	}
+	return { misplaced, cut_short, other };
+}
+
 describe('the linear module map against 0.19.2 (#2718)', () => {
 	const modules = real_modules(path.join(REPO, 'packages/core/src'), 400);
 
-	it('a bundle of real modules in order maps byte for byte as before', () => {
+	it('a bundle of real modules in order maps as 0.19.2 did, but for the few it anchored inside another module', () => {
 		const bundle = bundle_of(modules, chunk_of(modules));
-		const map = build_module_map(bundle, ROOT);
-		expect(JSON.stringify(map.map)).toBe(JSON.stringify(build_module_map_v1(bundle, ROOT)));
-		expect(map.left_out).toEqual([]);
-		expect(map.map.chunks['chunks/server.js']!.length).toBeGreaterThan(300);
+		const { map, left_out } = build_module_map(bundle, ROOT);
+		expect(left_out).toEqual([]);
+		const diff = differences(map, build_module_map_v1(bundle, ROOT));
+		expect(diff.other).toEqual([]);
+		// 0.19.2 anchored a few modules on another module's copy of a line; the rest map identically
+		expect(diff.misplaced.length).toBeLessThanOrEqual(modules.length / 50);
 	});
 
 	it('a module written out of order (behind the cursor) is still found, at the same lines as before', () => {
@@ -68,7 +102,10 @@ describe('the linear module map against 0.19.2 (#2718)', () => {
 		order.unshift(200);
 		const bundle = bundle_of(modules, chunk_of(modules, order));
 		const map = build_module_map(bundle, ROOT);
-		expect(JSON.stringify(map.map)).toBe(JSON.stringify(build_module_map_v1(bundle, ROOT)));
+		const diff = differences(map.map, build_module_map_v1(bundle, ROOT));
+		expect(diff.other).toEqual([]);
+		// 0.19.2 anchored a few modules on another module's copy of a line; the rest map identically
+		expect(diff.misplaced.length).toBeLessThanOrEqual(modules.length / 50);
 		expect(map.left_out).toEqual([]);
 		expect(map.map.chunks['chunks/server.js']![0]![2]).toBe(
 			modules[200]!.id.slice(ROOT.length + 1)
@@ -115,6 +152,38 @@ describe('build_module_map: a module at the very start of the chunk', () => {
 			[1, 1, 'a.ts'],
 			[2, 2, 'b.ts'],
 			[4, 4, 'c.ts']
+		]);
+	});
+});
+
+describe('build_module_map: a line two modules share', () => {
+	it("anchors a module on its own copy ahead of the cursor, not an earlier module's far behind", () => {
+		const shared = 'export const shared_setting_value = read_setting("mode");';
+		const filler = Array.from(
+			{ length: 400 },
+			(_, i) => `const filler_line_number_${i} = ${i};`
+		).join('\n');
+		// a: the shared line, then filler past the window; b: its own copy, after a rewritten first line
+		const a = `${shared}\n${filler}\n`;
+		const b = `export function b_entry_point_rewritten() {}\n${shared}\n`;
+		const code = `// glue\n${a}export function b_entry_point_REWRITTEN() {}\n${shared}\n`;
+		const bundle = {
+			'c.js': {
+				type: 'chunk',
+				fileName: 'c.js',
+				code,
+				modules: { '/root/a.ts': { code: a }, '/root/b.ts': { code: b } }
+			}
+		};
+		const { map } = build_module_map(bundle, '/root');
+		expect(map.chunks['c.js']).toEqual([
+			[2, 402, 'a.ts'],
+			[403, 404, 'b.ts']
+		]);
+		// 0.19.2 tried b's shared line forward from the cursor, then from the start
+		expect(build_module_map_v1(bundle, '/root').chunks['c.js']).toEqual([
+			[2, 402, 'a.ts'],
+			[403, 404, 'b.ts']
 		]);
 	});
 });
