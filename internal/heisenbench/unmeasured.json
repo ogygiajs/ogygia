@@ -3385,10 +3385,6 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
-			"id": "packages/core/src/runtime/head-copies.ts > neutralize_head_hydration_markers",
-			"reason": "moved from packages/core/src/runtime/hydrate-core.ts into the head feature (#2587): one walk of the head's direct children, once per document; DOM state, proven by packages/core/test/browser/head-hydration-safe.test.ts"
-		},
-		{
 			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > personal_response_unmarked > details",
 			"reason": "a message table entry: wording only"
 		},
