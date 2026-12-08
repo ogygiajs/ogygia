@@ -1,12 +1,12 @@
 /**
- * Is this a dev server? Vite replaces `import.meta.env.DEV` at build time; a plain-Node run falls
- * back to NODE_ENV. Its own module so a test can mock the answer (the value is otherwise a
- * compile-time constant inside the profiler) and exercise the production request path.
+ * Is this a dev server? Only the build answers: Vite replaces `import.meta.env.DEV`, and the
+ * profiler's server half always goes through Vite (a declared plugin is never external). The
+ * server's `NODE_ENV` says nothing here: a production build started with `NODE_ENV=development`
+ * still asks for the login. Its own module so a test can mock the answer.
  */
 export function detect_dev(): boolean {
 	return (
-		(typeof import.meta !== 'undefined' &&
-			(import.meta as { env?: { DEV?: boolean } }).env?.DEV === true) ||
-		process.env.NODE_ENV === 'development'
+		typeof import.meta !== 'undefined' &&
+		(import.meta as { env?: { DEV?: boolean } }).env?.DEV === true
 	);
 }
