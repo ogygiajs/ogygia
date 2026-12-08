@@ -49,8 +49,7 @@ export function devtools(
 	let regions: RegionsSeam | null = null;
 	const plugin = definePlugin<DevtoolsServerOptions>({
 		name: '@ogygia/devtools',
-		server: import.meta.resolve('./server.ts'),
-		client: dock ? import.meta.resolve('./client.ts') : import.meta.resolve('./client-amondin.ts'),
+		...realms(dock, profiler !== null),
 		options: { profiler },
 		build(b) {
 			if (dock) b.events({ lazy: !b.dev });
@@ -78,6 +77,24 @@ export function devtools(
 		dev_meta_plugin(() => regions),
 		...(profiler ? profiler_maps_plugins() : [])
 	];
+}
+
+/**
+ * The realms a build ships, from what is on: the dock's (its realm and launcher, which carry the
+ * profiler's beacon), the profiler's alone (its beacon and server half), or none, when both are off.
+ */
+function realms(dock: boolean, profiler: boolean): { server?: string; client?: string } {
+	if (dock)
+		return {
+			server: import.meta.resolve('./server.ts'),
+			client: import.meta.resolve('./client.ts')
+		};
+	if (profiler)
+		return {
+			server: import.meta.resolve('./server.ts'),
+			client: import.meta.resolve('./client-amondin.ts')
+		};
+	return {};
 }
 
 /** The plugin's own Vite side: its client dependencies for the dev optimizer, the build warnings, and
