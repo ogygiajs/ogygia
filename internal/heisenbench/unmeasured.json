@@ -3049,12 +3049,12 @@
 			"reason": "per read of looked-up page.data in a render for a page: one WeakMap read (and one LookedUpFacts the first time), no hashing; proven in packages/core/test/render-cache-page-identity.test.ts"
 		},
 		{
-			"id": "packages/core/src/server/render-page.ts > render_page_facts_tag",
-			"reason": "once per cached hole that reads page.data (the islands endpoint's key, a request not cloneable): two WeakMap reads and the facts' tag, hashed once per looked-up facts; proven in packages/core/test/hole-cache-page-visitor.test.ts"
+			"id": "packages/core/src/dev-server.ts > dev_server",
+			"reason": "one read of a process slot (hidden state by design: core's handle module writes it once as it loads), constant work; packages/devtools/e2e/profiler-dev-open.spec.ts and profiler-node-env.spec.ts check both answers (#2697)"
 		},
 		{
-			"id": "packages/core/src/plugin/reads.ts > ReadSet > ask",
-			"reason": "once per island that asks for page.data keys in a render for a page (Region.svelte's record): one merge_seed_ask per set up the chain (two or three sets); proven in packages/core/test/hole-cache-page-visitor.test.ts"
+			"id": "packages/core/src/server/render-page.ts > render_page_facts_tag",
+			"reason": "once per cached hole that reads page.data (the islands endpoint's key, a request not cloneable): two WeakMap reads and the facts' tag, hashed once per looked-up facts; proven in packages/core/test/hole-cache-page-visitor.test.ts"
 		},
 		{
 			"id": "packages/core/src/server/page-facts.ts > answering_lookup",
@@ -3615,10 +3615,6 @@
 		{
 			"id": "packages/rewrite/src/check.ts > check_event",
 			"reason": "builds a RequestEvent stand-in for .check() and .html(): not cloneable, constant work"
-		},
-		{
-			"id": "packages/rewrite/src/check.ts > splice",
-			"reason": ".check()'s assembly of one test document: a test's entry, not a request path"
 		},
 		{
 			"id": "packages/rewrite/src/index.ts > rewrite",
@@ -9437,10 +9433,6 @@
 			"reason": "build time, once per build: the warmed and the noted files, encoded side by side with sharp (or read from the store); the e2e static and base builds run it"
 		},
 		{
-			"id": "packages/image/src/vite/build-files.ts > unmark",
-			"reason": "build time, once per build: the warmed and the noted files, encoded side by side with sharp (or read from the store); the e2e static and base builds run it"
-		},
-		{
 			"id": "packages/image/src/vite/build-files.ts > unmarked",
 			"reason": "build time, once per prerendered file that holds the build's mark: one Buffer indexOf per mark and a scheme check of 6 bytes; test/build-write.test.ts and the e2e static and base builds run it"
 		},
@@ -10179,10 +10171,6 @@
 		{
 			"id": "packages/image/src/vite/build-files.ts > late_run",
 			"reason": "build time, once per watch rebuild: one path, no folder made; test/build-write.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > live_run",
-			"reason": "build time, a few times per build: one file system check; test/build-write.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/vite/build-files.ts > new_run",
