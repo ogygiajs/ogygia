@@ -280,6 +280,7 @@ class Response {
 	readonly owners = new Map<string, Set<string> | null>();
 	ids = 0;
 	restorer = false;
+	cut: string | null = null;
 	head_open = true;
 	body_seen = false;
 	stand_ins = false;
@@ -309,12 +310,11 @@ class Response {
 			? AbortSignal.any([event.request.signal, this.cancel.signal])
 			: event.request.signal;
 		const failed = opts.failed ?? ((f: Failure) => this.say(f));
-		this.failed = RULES
-			? (f) => {
-					after_cancel(this.signal, `<${f.name}> said ${f.code}`);
-					failed(f);
-				}
-			: failed;
+		this.failed = (f) => {
+			this.cut ??= `<${f.name}> ${f.code}`;
+			if (RULES) after_cancel(this.signal, `<${f.name}> said ${f.code}`);
+			failed(f);
+		};
 	}
 
 	say(f: Failure): void {
@@ -688,6 +688,7 @@ async function run_page(
 }
 
 function page_failed(res: Response, ctx: RewriteContext, error: string, thrown: unknown): void {
+	res.cut ??= `the page rewrite failed: ${error}`;
 	const e = new OgygiaError('rewrite_page_failed', { kind: ctx.kind, error });
 	if (res.dev) throw e;
 	console.error(e, thrown ?? '');
@@ -1128,6 +1129,9 @@ export function rewrite_pass(
 		},
 		async region(html) {
 			return (await rewrite_whole(html, res, 'region', false, true)).html;
+		},
+		cut() {
+			return res.signal.aborted ? 'the request was cancelled' : res.cut;
 		}
 	};
 }

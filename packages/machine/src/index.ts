@@ -48,6 +48,7 @@ export {
 	buggify,
 	clock,
 	net,
+	noted,
 	random,
 	seen,
 	storage,

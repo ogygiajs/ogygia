@@ -24,6 +24,10 @@ export interface RequestFacts {
 	readonly reads: Reads;
 	/** The page streams load promises after the document. */
 	streamed: boolean;
+	/** What the render left undone, the first named (the app's pass cut short by a cancelled request,
+	 *  an element it could not render), or null when it is whole. A cut render still goes out to its
+	 *  visitor, but is never kept for another. */
+	cut: string | null;
 	/** The response belongs to one browser (devtools switched on for it): never store or share it. */
 	private: boolean;
 	/** This router-fetched page is rendered in another form than the whole document: an ANSWER for
@@ -61,6 +65,7 @@ export function facts_of(request: Request): RequestFacts {
 				storable: false,
 				reads: new ReadSet(),
 				streamed: false,
+				cut: null,
 				private: false,
 				answerForm: false,
 				sources: null,

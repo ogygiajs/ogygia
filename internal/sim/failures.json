@@ -2888,7 +2888,7 @@
 			"name": "a reducer that throws on the plain base itself: no seed, never a throw (the page still ships)"
 		},
 		{
-			"site": "packages/core/src/server/personal-response.ts > mark_personal > catch:0",
+			"site": "packages/core/src/server/personal-response.ts > uncached > catch:0",
 			"reason": "`catch (error) { warn('personal_response_unmarked', { status: response…`: proved: the catch made to rethrow turns the test red, twice",
 			"test": "packages/core/test/personal-response.test.ts",
 			"name": "an immutable response that cannot be marked private is said"
@@ -6960,6 +6960,12 @@
 			"reason": "an unregistered store with a method of its own is refused, naming the method; proved by hand: the throw removed lets it cross without its methods and turns the test red",
 			"test": "packages/core/test/plain-function-prop.test.ts",
 			"name": "a writable with a method added"
+		},
+		{
+			"site": "packages/rewrite/src/pass.ts > rewrite_pass > cut > abort:0",
+			"reason": "a request cancelled midway leaves the pass's work undone: the pass says so, and no store keeps the page",
+			"test": "packages/rewrite/test/render-cut.test.ts",
+			"name": "a page whose request was cancelled before its elements rendered is cut, naming the cancel"
 		},
 		{
 			"site": "packages/compiler/src/vite/server-marks.ts > server_marks > not-ok:0",

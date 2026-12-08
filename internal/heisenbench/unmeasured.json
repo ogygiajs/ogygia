@@ -569,6 +569,18 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
+			"id": "packages/core/src/server/personal-response.ts > uncached",
+			"reason": "two header writes on a Response, once per personal or cut answer; a Response is not cloneable"
+		},
+		{
+			"id": "packages/machine/src/ports/noted.ts > say",
+			"reason": "one optional call on the platform, rules builds only; a production build folds every call site out"
+		},
+		{
+			"id": "packages/rewrite/src/pass.ts > rewrite_pass > cut",
+			"reason": "one read of the signal and a field, once per page or hole answer a store or cache is about to keep"
+		},
+		{
 			"id": "packages/rewrite/src/pass.ts > Outside > #put",
 			"reason": "at most four calls per chunk with a rewritten element (the waiting items, the stand-in style, the meta, the sheets), each a short insertion; it writes to the live response (not replayable); test/used-by.test.ts and test/rewrite.test.ts prove each placement"
 		},
@@ -3363,6 +3375,14 @@
 		{
 			"id": "packages/postrender/src/registry.ts > store_put > guarded:2~53e32e > then:0~8b94d4",
 			"reason": "answers true once the store's write settled, constant work; proven in packages/postrender/test/requests.test.ts"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > cut_response_unmarked > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > cut_response_unmarked > text",
+			"reason": "a message table entry: wording only"
 		},
 		{
 			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > personal_response_unmarked > details",

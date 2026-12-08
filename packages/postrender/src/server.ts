@@ -309,6 +309,8 @@ function refusal(response: Response, facts: Ctx['facts'], obs: Observation): str
 	// personalization observed (a cookie, header, locals or flag read, or a cookie write)
 	if (obs.disqualified_by) return obs.disqualified_by;
 	if (obs.wrote_cookie) return 'a cookie write';
+	if (facts.cut)
+		return `a render cut short (${facts.cut}): one visitor's worse page would be every visitor's`;
 	if (permanent_redirect(response) !== null)
 		return response.headers.get('location') ? null : 'a redirect with no location';
 	if (response.status !== 200) return `status ${response.status}`;
@@ -419,6 +421,11 @@ async function capture(
 			statusText: response.statusText,
 			headers: response.headers
 		});
+	if (facts.cut) {
+		const cut = answered();
+		cut.headers.set('cache-control', 'no-store');
+		return { stored: false, response: cut };
+	}
 	try {
 		return await capture_page(html, answered, app_headers, put, flight.key, runtime, ttl);
 	} catch (failed) {

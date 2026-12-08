@@ -33,6 +33,7 @@ import { region_sign, type RegionClaim } from './hmac.ts';
 import { is_region_ttl, is_signed_number, region_verify } from './capability-check.ts';
 import { expiry_refusal } from './shared-cache.ts';
 import { app_lifetime } from './region-endpoint.ts';
+import { cut_render, mark_cut } from './personal-response.ts';
 import { create_region_request, type RegionRequest } from './region-request.ts';
 import { render_cache_key, cached_render, type RenderKey } from './render-cache.ts';
 import { render as render_policy } from '../policies.ts';
@@ -646,6 +647,7 @@ export class IslandsEndpoint {
 		// answer, and the runtime restores both the same way.
 		const pass = batch ? this.#host.pass(event) : undefined;
 		if (pass) html = await pass.region(html);
+		cut_render(facts_of(event.request), pass?.cut?.() ?? null);
 		return { slot: sig, html };
 	}
 
@@ -827,31 +829,38 @@ export class IslandsEndpoint {
 		// body agree.
 		const pass = this.#host.pass(event);
 		if (pass) html = await pass.region(html);
+		const cut = cut_render(facts_of(event.request), pass?.cut?.() ?? null);
 
 		if (method === 'HEAD') {
-			return region_response(null, {
+			return mark_cut(
+				region_response(null, {
+					status: 200,
+					headers: {
+						'content-type': 'text/html; charset=utf-8',
+						'content-length': String(new TextEncoder().encode(html).byteLength),
+						'cache-control': cache_control,
+						...renew_headers
+					}
+				}),
+				cut
+			);
+		}
+
+		return mark_cut(
+			region_response(html, {
 				status: 200,
 				headers: {
 					'content-type': 'text/html; charset=utf-8',
-					'content-length': String(new TextEncoder().encode(html).byteLength),
+					// Per-hole policy signed into the URL (see `cache_control` above). A hole is `no-store`
+					// (dynamic) unless it opts into caching via its preset's `maxAge`, which mints a positive
+					// `ttl` → `private, max-age=ttl`. `private` keeps shared/CDN caches out (responses are
+					// cookie-personalized) while still letting THIS browser reuse the response.
 					'cache-control': cache_control,
-					...renew_headers
+					...renew_headers,
+					...server_timing
 				}
-			});
-		}
-
-		return region_response(html, {
-			status: 200,
-			headers: {
-				'content-type': 'text/html; charset=utf-8',
-				// Per-hole policy signed into the URL (see `cache_control` above). A hole is `no-store`
-				// (dynamic) unless it opts into caching via its preset's `maxAge`, which mints a positive
-				// `ttl` → `private, max-age=ttl`. `private` keeps shared/CDN caches out (responses are
-				// cookie-personalized) while still letting THIS browser reuse the response.
-				'cache-control': cache_control,
-				...renew_headers,
-				...server_timing
-			}
-		});
+			}),
+			cut
+		);
 	}
 }

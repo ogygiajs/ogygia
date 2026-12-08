@@ -187,6 +187,10 @@ export interface HtmlPass {
 	): Promise<{ html: string; head: string; body: string }>;
 	/** A region answer (a hole, a batched hole, a lake remount), fully assembled. */
 	region(html: string): Promise<string>;
+	/** What the pass has left undone so far, the first named (a cancelled request, an element it
+	 *  could not render), or null when the HTML it gave back is whole. A cut answer still goes out,
+	 *  but is never kept. */
+	cut?(): string | null;
 }
 
 /** Typed identity: a plugin's server half. */
