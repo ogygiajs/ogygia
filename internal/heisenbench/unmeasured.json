@@ -4909,6 +4909,42 @@
 			"reason": "browser only, per settle of a box-less region that draws no text: one child read, one box list, one computed style, then its direct text nodes"
 		},
 		{
+			"id": "packages/core/src/runtime/viewport.ts > spot",
+			"reason": "browser only, per settle of an empty box-less region: climbs its display: contents wrappers, then reads its two edges and its holder's box"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > shown",
+			"reason": "browser only: one computed style of the region, one visibility check of its holder"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > edge",
+			"reason": "browser only: walks siblings outward, at each level up, until one draws"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > drawn",
+			"reason": "browser only: one drawn box of a sibling, or one Range read of its text"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > stand_in",
+			"reason": "browser only: one computed style and box list per element it steps into, up to the walk's depth"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > boxed_above",
+			"reason": "browser only: one computed style per display: contents wrapper it climbs"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > grown",
+			"reason": "browser only: splits a root margin of up to four lengths against the window"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > grown > px",
+			"reason": "browser only: one length or percentage to pixels"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > meets",
+			"reason": "browser only: four comparisons of two boxes"
+		},
+		{
 			"id": "packages/core/src/runtime/viewport.ts > up",
 			"reason": "browser only: one parent step, through a shadow root to its host"
 		},
@@ -4921,7 +4957,7 @@
 			"reason": "browser only: one box read"
 		},
 		{
-			"id": "packages/core/src/runtime/viewport.ts > on_screen > place:3~a1b2d0",
+			"id": "packages/core/src/runtime/viewport.ts > on_screen > place:4~a1b2d0",
 			"reason": "browser only: does nothing (a one-off read keeps no box)"
 		},
 		{

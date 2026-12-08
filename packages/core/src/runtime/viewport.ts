@@ -2,13 +2,13 @@ import { seen, tasks } from '@ogygia/machine';
 import { rootLife } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
 import { REACH, type Box } from './region-reach.ts';
+import { drawn_box } from './region-box.ts';
 
 type Heard = (on: boolean) => void;
 type Seen = { crosses: boolean; w: number; h: number };
 
 const { depth: DEPTH, budget: BUDGET, pieces, hidden, opaque, union } = REACH;
 const NONE: readonly Element[] = [];
-const NOTHING: Box = { top: Infinity, bottom: -Infinity, left: Infinity, right: -Infinity };
 const SWAPS: MutationObserverInit = { childList: true, characterData: true, subtree: true };
 const MOVES: MutationObserverInit = { childList: true, attributes: true };
 
@@ -69,12 +69,116 @@ function text_box(el: Element, depth: number, read: (el: Element) => Seen | unde
 	return box;
 }
 
-// @why a region with nothing in it (client-only: the server renders none of it) and no box at all (`display: contents`; an empty element with a zero-width box has a place of its own) draws nothing, so it lies where it sits: the empty box, which the nearest ancestor with a box holds, places it; early, never late (test: test/browser/region-box.test.ts › an empty region (client-only, nothing rendered on the server), below the fold, wakes once it is scrolled to, not before, and only once (#2722))
+// @why a region with nothing in it (client-only: the server renders none of it) and no box at all (`display: contents`; an empty element with a zero-width box has a place of its own) draws nothing, so it is placed at its own spot (test: test/browser/region-box.test.ts › an empty region (client-only, nothing rendered on the server), below the fold, wakes once it is scrolled to, not before, and only once (#2722))
 function holds_nothing(el: Element): boolean {
 	if (pieces(el, 0).length || el.getClientRects().length || hidden(el)) return false;
 	for (let n = el.firstChild; n; n = n.nextSibling)
 		if (n.nodeType === 3 && /\S/.test((n as Text).data)) return false;
 	return true;
+}
+
+// @why an empty region lies between what draws before it and what draws after it, at any level up; IntersectionObserver reports when those neighbours cross the screen's edge, so they are watched and the spot is measured on each report; with nothing on one side, the spot runs past the other neighbour to the page's end: early, never late (test: test/browser/region-box.test.ts › two empty regions straight in a tall page wrapper, one at the top and one five screens down: only the top one wakes on load, the other once scrolled to (#2722))
+function spot(el: Element): { box: Box | null; by: readonly Element[] } {
+	let top: Element = el;
+	let holder = up(el);
+	while (holder && getComputedStyle(holder).display === 'contents') {
+		top = holder;
+		holder = up(holder);
+	}
+	if (!holder) return { box: null, by: NONE };
+	if (!shown(el, holder, top)) return { box: null, by: [holder] };
+	const before = edge(el, true);
+	const after = edge(el, false);
+	const h = holder.getBoundingClientRect();
+	const by = [...new Set([before?.by ?? holder, after?.by ?? holder])];
+	if (!before && !after) return { box: h, by };
+	const near = (before ?? after)!.box;
+	const box: Box = {
+		top: before ? Math.min(before.box.bottom, after ? after.box.top : near.top) : -Infinity,
+		bottom: after ? Math.max(after.box.top, before ? before.box.bottom : near.bottom) : Infinity,
+		left: Math.min(h.left, near.left),
+		right: Math.max(h.right, near.right)
+	};
+	return { box, by };
+}
+
+// @why checkVisibility() is false for every display: contents element, and a closed details renders only its summary, so an empty region's visibility is read from its own style, its holder and the details it sits in (test: test/browser/region-box.test.ts › an empty region on screen stays asleep while not rendered or not visible: closed details, a visibility:hidden parent, display:none, a display:none parent, a div in closed details (#2722))
+function shown(el: Element, holder: Element, top: Element): boolean {
+	if (getComputedStyle(el).visibility !== 'visible') return false;
+	if (typeof holder.checkVisibility === 'function' && !holder.checkVisibility()) return false;
+	return !(
+		holder.localName === 'details' &&
+		!(holder as HTMLDetailsElement).open &&
+		top !== holder.querySelector(':scope > summary')
+	);
+}
+
+function edge(el: Element, back: boolean): { box: Box; by: Element } | null {
+	const range = el.ownerDocument.createRange();
+	for (
+		let n: Node | null = el;
+		n && n.nodeType === 1;
+		n = n.parentNode?.nodeType === 11 ? (n.parentNode as ShadowRoot).host : n.parentNode
+	)
+		for (
+			let s = back ? n.previousSibling : n.nextSibling;
+			s;
+			s = back ? s.previousSibling : s.nextSibling
+		) {
+			const box = drawn(s, range);
+			if (box) return { box, by: stand_in(s, back) ?? boxed_above(s) };
+		}
+	return null;
+}
+
+function drawn(n: Node, range: Range): Box | null {
+	if (n.nodeType === 1) {
+		const b = drawn_box(n as Element, REACH, DEPTH, true);
+		return b && !(b.past && b.bottom === b.top && b.right === b.left) ? b : null;
+	}
+	if (n.nodeType !== 3 || !/\S/.test((n as Text).data)) return null;
+	range.selectNodeContents(n);
+	const r = range.getBoundingClientRect();
+	return r.width > 0 || r.height > 0 ? r : null;
+}
+
+function stand_in(n: Node, back: boolean, depth: number = DEPTH): Element | null {
+	if (n.nodeType !== 1) return null;
+	const e = n as Element;
+	if (/^(fixed|absolute|sticky)$/.test(getComputedStyle(e).position)) return null;
+	if (e.getClientRects().length) return e;
+	if (depth === 0) return null;
+	const kids = pieces(e, BUDGET);
+	if (back) kids.reverse();
+	for (const k of kids) {
+		const s = stand_in(k, back, depth - 1);
+		if (s) return s;
+	}
+	return null;
+}
+
+function boxed_above(n: Node): Element {
+	let a: Element = n.parentElement ?? n.ownerDocument!.documentElement;
+	for (let p = up(a); p && getComputedStyle(a).display === 'contents'; p = up(a)) a = p;
+	return a;
+}
+
+function grown(margin: string): Box {
+	const w = innerWidth;
+	const h = innerHeight;
+	const [top, right = top, bottom = top, left = right] = margin.trim().split(/\s+/);
+	const px = (v: string, of: number) =>
+		v.endsWith('%') ? (parseFloat(v) / 100) * of : parseFloat(v) || 0;
+	return {
+		top: -px(top, h),
+		right: w + px(right, w),
+		bottom: h + px(bottom, h),
+		left: -px(left, w)
+	};
+}
+
+function meets(a: Box, b: Box): boolean {
+	return a.top <= b.bottom && a.bottom >= b.top && a.left <= b.right && a.right >= b.left;
 }
 
 function up(n: Element): Element | null {
@@ -111,20 +215,26 @@ function place(
 	el: Element,
 	read: (el: Element) => Seen | undefined,
 	placed: (host: Element) => boolean | undefined,
-	host: (box: Element | null) => void
+	within: (box: Box) => boolean,
+	host: (boxes: readonly Element[], holder: Element | null) => void
 ): boolean | undefined {
 	let on = decide(el, DEPTH, read, { n: BUDGET });
 	const own = read(el);
-	let box: Element | null = null;
-	const text =
-		on === false && own && !(own.w > 0 && own.h > 0) && el.isConnected
-			? (text_box(el, DEPTH, read) ?? (holds_nothing(el) ? NOTHING : null))
-			: null;
-	if (text) {
-		box = laid_out(el, text);
-		on = box ? placed(box) : true;
+	let boxes: readonly Element[] = NONE;
+	let holder: Element | null = null;
+	if (on === false && own && !(own.w > 0 && own.h > 0) && el.isConnected) {
+		const text = text_box(el, DEPTH, read);
+		if (text) {
+			holder = laid_out(el, text);
+			if (holder) boxes = [holder];
+			on = holder ? placed(holder) : true;
+		} else if (holds_nothing(el)) {
+			const at = spot(el);
+			boxes = at.by;
+			on = at.box !== null && within(at.box);
+		}
 	}
-	host(box);
+	host(boxes, holder);
 	return on;
 }
 
@@ -185,7 +295,9 @@ class Tracker {
 	readonly decided = new WeakMap<Element, boolean>();
 	readonly read = (el: Element): Seen | undefined => this.seen.get(el);
 	readonly owner: Life;
-	readonly #hosts = new Map<Element, Element>();
+	readonly #hosts = new Map<Element, readonly Element[]>();
+	readonly #holders = new Map<Element, Element>();
+	readonly #margin: string;
 	readonly #swaps: Hearing;
 	readonly #moves: Hearing;
 	readonly #paths = new Map<Element, readonly Node[]>();
@@ -194,6 +306,7 @@ class Tracker {
 
 	constructor(root_margin: string, owner: Life) {
 		this.owner = owner;
+		this.#margin = root_margin;
 		this.#swaps = new Hearing(SWAPS, owner, (records) => this.#swapped(records));
 		this.#moves = new Hearing(MOVES, owner, (records) => this.#moved(records));
 		const io = seen.observer((entries) => this.#report(entries), { rootMargin: root_margin });
@@ -252,21 +365,20 @@ class Tracker {
 			this.heard.delete(el);
 			this.#boxless.delete(el);
 			this.decided.delete(el);
-			this.#host(el, null);
+			this.#host(el, NONE, null);
 			this.#follow(el, el, DEPTH, false);
 		};
 	}
 
-	#host(el: Element, host: Element | null): void {
-		const was = this.#hosts.get(el);
-		const path = host ? path_to(el) : NONE;
-		this.#hear_moves(el, path);
-		if (was === host) return;
-		if (was) this.#unobserve(was, el);
-		if (host) {
-			this.#hosts.set(el, host);
-			this.#observe(host, el);
-		} else this.#hosts.delete(el);
+	#host(el: Element, boxes: readonly Element[], holder: Element | null): void {
+		const was = this.#hosts.get(el) ?? NONE;
+		this.#hear_moves(el, boxes.length ? path_to(el) : NONE);
+		if (holder) this.#holders.set(el, holder);
+		else this.#holders.delete(el);
+		for (const b of was) if (!boxes.includes(b)) this.#unobserve(b, el);
+		for (const b of boxes) if (!was.includes(b)) this.#observe(b, el);
+		if (boxes.length) this.#hosts.set(el, boxes);
+		else this.#hosts.delete(el);
 	}
 
 	// @why moving a node between a text-only region and its holder leaves the old holder's box as it was, so neither observer of that box reports it (test: test/browser/region-box.test.ts › a region that draws only text, when the app moves a box-less wrapper around it from a box below the screen into one on it, is seen on screen (#2472))
@@ -296,7 +408,7 @@ class Tracker {
 	// @why a text-only region whose wrappers up to its holder all stay `display: contents` draws its text in that holder, whose own observers report every move of it; so a style written on the page that leaves the chain as it was needs no layout read (test: test/browser/region-box.test.ts › text-only regions read no layout when a script writes a style on the page that leaves every one of them box-less in the same box, once or many times in a frame (#2476))
 	#still_boxless(el: Element): boolean {
 		const chain = this.#boxless.get(el);
-		const host = this.#hosts.get(el);
+		const host = this.#holders.get(el);
 		if (!chain || !host) return false;
 		for (let i = 0; i < chain.length; i++) {
 			const n = chain[i];
@@ -308,7 +420,7 @@ class Tracker {
 
 	#note_boxless(el: Element): void {
 		this.#boxless.delete(el);
-		const host = this.#hosts.get(el);
+		const host = this.#holders.get(el);
 		if (!host) return;
 		const chain: Element[] = [];
 		let n: Element | null = el;
@@ -388,7 +500,8 @@ class Tracker {
 			el,
 			this.read,
 			(box) => this.seen.get(box)?.crosses,
-			(box) => this.#host(el, box)
+			(box) => meets(box, grown(this.#margin)),
+			(boxes, holder) => this.#host(el, boxes, holder)
 		);
 		this.#note_boxless(el);
 		if (on === undefined || on === this.decided.get(el)) return;
@@ -442,6 +555,7 @@ export function on_screen(el: Element): boolean {
 			el,
 			measure,
 			(box) => measure(box).crosses,
+			(box) => meets(box, grown('0px')),
 			() => {}
 		) === true
 	);
