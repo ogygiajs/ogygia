@@ -396,13 +396,10 @@ class Tracker {
 		if (!this.owner.closed) for (const el of Array.from(this.heard.keys())) this.#settle(el);
 	}
 
-	/** Settles `el` again: what places an empty region calls when its spot comes on or goes off
-	 *  screen. */
 	resettle(el: Element): void {
 		this.#settle(el);
 	}
 
-	/** An IntersectionObserver on this watch's root margin, for what places empty regions. */
 	observer(again: () => void): IntersectionObserver | null {
 		return seen.observer(again, { rootMargin: this.margin });
 	}
