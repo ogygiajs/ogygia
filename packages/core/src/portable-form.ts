@@ -139,19 +139,14 @@ function is_plain(v: object): boolean {
 }
 
 const TYPED_PROTO = Object.getPrototypeOf(Uint8Array.prototype) as object;
-const SLOT_KINDS: readonly (readonly [string, keyof SlotTypes, Fn])[] = BROWSER
+const SLOT_KINDS: readonly (readonly [string, Fn])[] = BROWSER
 	? []
 	: [
-			['Map', 'isMap', (Object.getOwnPropertyDescriptor(Map.prototype, 'size') as { get: Fn }).get],
-			['Set', 'isSet', (Object.getOwnPropertyDescriptor(Set.prototype, 'size') as { get: Fn }).get],
-			[
-				'Date',
-				'isDate',
-				(Object.getOwnPropertyDescriptor(Date.prototype, 'getTime') as { value: Fn }).value
-			],
+			['Map', (Object.getOwnPropertyDescriptor(Map.prototype, 'size') as { get: Fn }).get],
+			['Set', (Object.getOwnPropertyDescriptor(Set.prototype, 'size') as { get: Fn }).get],
+			['Date', (Object.getOwnPropertyDescriptor(Date.prototype, 'getTime') as { value: Fn }).value],
 			[
 				'ArrayBuffer',
-				'isArrayBuffer',
 				(Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'byteLength') as { get: Fn }).get
 			]
 		];
@@ -160,11 +155,13 @@ function brand_of(v: object): string | null {
 	if (ArrayBuffer.isView(v))
 		return (Reflect.get(TYPED_PROTO, Symbol.toStringTag, v) as string | undefined) ?? 'DataView';
 	const t = Builtins.types();
-	for (const [name, is, probe] of SLOT_KINDS) {
-		if (t !== null) {
-			if (t[is](v)) return name;
-			continue;
-		}
+	if (t !== null) {
+		if (t.isMap(v)) return 'Map';
+		if (t.isSet(v)) return 'Set';
+		if (t.isDate(v)) return 'Date';
+		return t.isArrayBuffer(v) ? 'ArrayBuffer' : null;
+	}
+	for (const [name, probe] of SLOT_KINDS) {
 		try {
 			Reflect.apply(probe, v, []);
 			return name;
