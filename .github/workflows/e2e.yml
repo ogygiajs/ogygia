@@ -111,6 +111,8 @@ jobs:
           PR_BASE: ${{ github.event.pull_request.base.ref }}
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
           GH_TOKEN: ${{ github.token }}
+          # the check job's runner, the same expression: its remembered pass is kept per runner
+          CHECK_RUNNER: "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && vars.CI_RUNNER || 'ubuntu-latest' }}"
 
   # THE LINT GATE: format, lint and every cheap repo-wide check on every head of every PR and every
   # push to main. Main's ruleset requires it with no bypass, so it needs no other job and nothing
@@ -189,7 +191,10 @@ jobs:
   check:
     needs: plan
     if: needs.plan.outputs.check == 'true'
-    runs-on: ubuntu-latest
+    # the self-hosted runner (repo variable CI_RUNNER) for a PR from this repository only: never a
+    # fork's code, never a push (which writes the turbo cache). No variable: GitHub's runner
+    # (internal/checks/check-runner.test.ts)
+    runs-on: "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && vars.CI_RUNNER || 'ubuntu-latest' }}"
     timeout-minutes: 30
     # (a change to the CI graph itself runs every task, none replayed from the cache: #1926)
     env:
@@ -259,12 +264,18 @@ jobs:
         id: playwright
         run: echo "version=$(pnpm exec playwright --version | sed 's/Version //')" >> "$GITHUB_OUTPUT"
 
+      # a self-hosted runner keeps its own browsers, at the version it was set up with: no cache,
+      # and the install below finds them in place
+      - name: Playwright browsers on a self-hosted runner
+        if: runner.environment == 'self-hosted'
+        run: echo "PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright" >> "$GITHUB_ENV"
+
       - name: Playwright browser cache
-        if: steps.plan.outputs.skip != 'true'
+        if: steps.plan.outputs.skip != 'true' && runner.environment != 'self-hosted'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
 
       - name: Install Playwright Chromium
         if: steps.plan.outputs.skip != 'true'
@@ -317,7 +328,7 @@ jobs:
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .check-pass
-          key: check-pass-${{ needs.plan.outputs.check_hash }}
+          key: check-pass-${{ needs.plan.outputs.check_hash }}-${{ runner.arch }}
 
   # The e2e slices the plan left to run, in Chromium first. (Chromium's jobs keep their slice names:
   # `e2e (core 1/3)`…)
