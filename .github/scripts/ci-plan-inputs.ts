@@ -1,7 +1,8 @@
 // What the CI plan (ci-plan.ts) reads from a push before it asks turbo: kept apart so a test can ask.
 
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, normalize } from 'node:path';
 
 /** The packages with a browser project (their vitest config calls `browser_runs`), by folder under
  *  packages/: the browser jobs run each of them in every engine, so a new one cannot be left to
@@ -26,6 +27,31 @@ export function check_args(root = process.cwd()): string[] {
 	if (turbo !== 'turbo' || run !== 'run' || task !== 'check')
 		throw new Error(`the root check script is not \`turbo run check ...\`: ${pkg.scripts?.check}`);
 	return args;
+}
+
+/** Every file some turbo task hashes, by its path from the repository root: turbo's global inputs
+ *  and each task's inputs (every task turbo.json names, in every package that runs it), from turbo's
+ *  own dry run, so a `$TURBO_ROOT$` input or a package's README counts without a list kept by hand. */
+export function turbo_inputs(root = process.cwd()): Set<string> {
+	const tasks = Object.keys(
+		(JSON.parse(readFileSync(join(root, 'turbo.json'), 'utf8')) as { tasks: object }).tasks
+	);
+	const plan = JSON.parse(
+		execFileSync('pnpm', ['exec', 'turbo', 'run', ...tasks, '--dry=json'], {
+			cwd: root,
+			encoding: 'utf8',
+			maxBuffer: 1 << 28,
+			stdio: ['ignore', 'pipe', 'inherit']
+		})
+	) as {
+		globalCacheInputs?: { files?: Record<string, string> };
+		tasks?: { directory: string; command?: string; inputs?: Record<string, string> }[];
+	};
+	const files = new Set(Object.keys(plan.globalCacheInputs?.files ?? {}));
+	for (const task of plan.tasks ?? [])
+		if (task.command !== '<NONEXISTENT>')
+			for (const f of Object.keys(task.inputs ?? {})) files.add(normalize(join(task.directory, f)));
+	return files;
 }
 
 /** The top-level entries the check job's own steps read that turbo's check tasks do not hash: every

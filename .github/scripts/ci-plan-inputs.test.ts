@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -14,6 +14,7 @@ import {
 	slice_takes,
 	check_root_inputs,
 	to_run,
+	turbo_inputs,
 	turbo_scope
 } from './ci-plan-inputs.ts';
 
@@ -61,9 +62,33 @@ test('a change only to the lint or format config, or the root Markdown, leaves c
 });
 
 test('a PR of only Markdown, changesets or other workflows runs the lint job alone', () => {
-	assert.equal(cheap_plan(['README.md', '.changeset/x.md', '.github/workflows/dst.yml']), 'lint');
-	assert.equal(cheap_plan(['internal/sim/src/gen.ts']), 'affected');
-	assert.equal(cheap_plan(['README.md', 'packages/core/src/x.ts']), 'affected');
+	assert.equal(
+		cheap_plan(['README.md', '.changeset/x.md', '.github/workflows/dst.yml'], INPUTS),
+		'lint'
+	);
+	assert.equal(cheap_plan(['internal/sim/src/gen.ts'], INPUTS), 'affected');
+	assert.equal(cheap_plan(['README.md', 'packages/core/src/x.ts'], INPUTS), 'affected');
+});
+
+const INPUTS = turbo_inputs();
+
+test("a file some turbo task reads is never inert: the skill a package's check reads, a package's README, turbo's cache epoch", () => {
+	for (const f of [
+		'.claude/skills/ogygia/SKILL.md',
+		'packages/core/README.md',
+		'.github/turbo-cache-epoch'
+	])
+		assert.notEqual(cheap_plan([f], INPUTS), 'lint', f);
+});
+
+test("every file a PR of which plans lint alone is no turbo task's input", () => {
+	const files = execFileSync('git', ['ls-files'], { encoding: 'utf8' }).split('\n').filter(Boolean);
+	const inert = files.filter((f) => cheap_plan([f], INPUTS) === 'lint');
+	assert.ok(inert.includes('README.md') && inert.some((f) => f.startsWith('.changeset/')));
+	assert.deepEqual(
+		inert.filter((f) => INPUTS.has(f)),
+		[]
+	);
 });
 
 test('a PR that changes only the CI graph (its workflows or scripts) plans every job, cache hits included (#1926)', () => {
@@ -74,9 +99,12 @@ test('a PR that changes only the CI graph (its workflows or scripts) plans every
 		'.github/scripts/built-no-eval.ts',
 		'turbo.json'
 	])
-		assert.equal(cheap_plan([f]), 'everything', f);
-	assert.equal(cheap_plan(['.github/workflows/e2e.yml', 'README.md']), 'everything');
-	assert.equal(cheap_plan(['.github/workflows/e2e.yml', 'packages/core/src/x.ts']), 'everything');
+		assert.equal(cheap_plan([f], INPUTS), 'everything', f);
+	assert.equal(cheap_plan(['.github/workflows/e2e.yml', 'README.md'], INPUTS), 'everything');
+	assert.equal(
+		cheap_plan(['.github/workflows/e2e.yml', 'packages/core/src/x.ts'], INPUTS),
+		'everything'
+	);
 	const tasks = [
 		{ taskId: 'a#e2e', status: 'HIT' },
 		{ taskId: 'b#e2e', status: 'MISS' }
@@ -145,5 +173,5 @@ test('a version PR is planned like any PR: its new versions can expire a tombsto
 	assert.doesNotMatch(run.stdout, /version PR/);
 	assert.match(run.stdout, /the lint job checks them/);
 	const bump = ['packages/ogygia/package.json', 'packages/ogygia/CHANGELOG.md', '.changeset/x.md'];
-	assert.equal(cheap_plan(bump), 'affected');
+	assert.equal(cheap_plan(bump, INPUTS), 'affected');
 });
