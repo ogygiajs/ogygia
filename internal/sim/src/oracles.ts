@@ -106,7 +106,6 @@ export function normalize(root: {
 		if (el.matches('meta[name="ogygia-first-load"]')) return;
 		// (and its stand-ins sheet, which a page the pass failed on goes out without: gen 24, seed 5)
 		if (el.matches('style[data-og-stand-ins]')) return;
-		if (el.matches('template[data-og-head]')) return;
 		const attrs = [...el.attributes]
 			.filter(
 				(a) =>
@@ -135,7 +134,11 @@ export function normalize(root: {
 			.join(' ');
 		out.push(`${'  '.repeat(depth)}<${tag}${attrs ? ` ${attrs}` : ''}>`);
 		if (tag !== 'head') {
-			for (const child of el.childNodes) walk(child, depth + 1, out);
+			const inside =
+				tag === 'template' && el.hasAttribute('data-og-head')
+					? (el as HTMLTemplateElement).content.childNodes
+					: el.childNodes;
+			for (const child of inside) walk(child, depth + 1, out);
 			return;
 		}
 		// stylesheets in their order, then the region sheets answers lifted, sorted (each went in as
@@ -173,8 +176,9 @@ export const KNOWN: ReadonlyArray<{
 	what: string;
 	applies(shown: string, fresh: string): boolean;
 	forgive(normalized: string, other: string): string;
-	/** The bug's mark on the document itself, when the DOM alone does not show it. */
-	seen?(world: World, tab: Tab): boolean;
+	/** The bug's mark on the document itself, when the DOM alone does not show it. `fresh`: the
+	 *  realms of the fresh loads it was compared with. */
+	seen?(world: World, tab: Tab, fresh: readonly string[]): boolean;
 }> = [
 	{
 		issue: 1107,
@@ -192,8 +196,58 @@ export const KNOWN: ReadonlyArray<{
 				if (ISLAND_HEAD_STYLE.test(out[i])) out.splice(i, 2);
 			return out.join('\n');
 		}
+	},
+	{
+		issue: 2581,
+		what: 'a page-store copy whose reshape was skipped has no shadow roots that need its shadow sheet',
+		seen: (world, tab, fresh) => {
+			const path = new URL(tab.page.mainFrame.url).pathname;
+			const doc = tab.page.mainFrame.document as unknown as Document;
+			const shown_has = doc.querySelector(SHADOW_SHEET_EL) !== null;
+			const shown_stored = stored_unrendered(world, tab.realm, path);
+			return shown_has
+				? !shown_stored && fresh.some((r) => stored_unrendered(world, r, path))
+				: shown_stored && fresh.some((r) => !stored_unrendered(world, r, path));
+		},
+		applies: (shown, fresh) =>
+			(shadow_sheets(shown).length === 0) !== (shadow_sheets(fresh).length === 0),
+		forgive: (s) => {
+			const out = s.split('\n');
+			for (let i = out.length - 1; i >= 0; i--) {
+				const m = SHADOW_SHEET_LINE.exec(out[i]);
+				if (!m) continue;
+				let end = i + 1;
+				while (end < out.length && out[end].startsWith(`${m[1]}  `)) end++;
+				out.splice(i, end - i);
+			}
+			return out.join('\n');
+		}
 	}
 ];
+
+/** A shadow root's sheet an answer lifted into the head (rewrite restore.ts), as an element and as
+ *  a normalized line. */
+const SHADOW_SHEET_EL = 'template[data-og-head]';
+const SHADOW_SHEET_LINE = /^( *)<template data-og-head="[^"]*">$/;
+
+/** The shadow sheets a normalized DOM holds. */
+function shadow_sheets(s: string): string[] {
+	return s.split('\n').filter((l) => SHADOW_SHEET_LINE.test(l));
+}
+
+/** True when `realm`'s last answer for the page at `path` was a page store's copy whose reshape
+ *  left its hosts unrendered (`Exchange.rewrite_misses`). */
+function stored_unrendered(world: World, realm: string, path: string): boolean {
+	const answer = world.network.exchanges.findLast(
+		(e) =>
+			e.from === realm &&
+			e.for === undefined &&
+			e.method === 'GET' &&
+			new URL(e.url).pathname === path
+	);
+	const misses = answer?.rewrite_misses;
+	return misses !== undefined && misses.stored && misses.unrendered.length > 0;
+}
 
 /** A generated island's own `<svelte:head>` style, as a normalized line (src/gen.ts `head`). */
 const ISLAND_HEAD_STYLE = /^ *<style data-gen-head="(n\d+)">$/;
@@ -574,6 +628,7 @@ async function as_fresh(
 			world.answers_of(tab.realm)
 		);
 	const fresh = await fresh_load(world, v, url, 'fresh');
+	const fresh_realms = [fresh.tab.realm];
 	// (no reference: the build the page is of could not give it again, its stored copies dropped and
 	// a newer build's handed out instead, gen 131, seed 131003)
 	if (world.astray(fresh.tab.realm)) return null;
@@ -612,6 +667,7 @@ async function as_fresh(
 	let diff = '';
 	for (const n of [2, 3]) {
 		const more = await fresh_load(world, v, url, `fresh-${n}`, (n - 1) * 7);
+		fresh_realms.push(more.tab.realm);
 		looks.push(whole(view(more.tab.page.mainFrame.document as unknown as Document)));
 		await world.browsers.close(more.visitor, more.tab);
 		for (const other of looks.slice(0, -1)) {
@@ -630,7 +686,7 @@ async function as_fresh(
 	let a = shown;
 	let b = again;
 	for (const k of KNOWN) {
-		if ((k.seen && !k.seen(world, tab)) || !k.applies(a, b)) continue;
+		if ((k.seen && !k.seen(world, tab, fresh_realms)) || !k.applies(a, b)) continue;
 		known.push(k);
 		[a, b] = [k.forgive(a, b), k.forgive(b, a)];
 	}
