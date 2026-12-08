@@ -3041,24 +3041,12 @@
 			"reason": "asked only by a cache that would keep a render (a cached hole's key, a kept render's check), never by a render no cache keeps: one native SHA-256 of the data answer's text the lookup already read, once per looked-up facts, a field read after; proven in packages/core/test/hole-cache-page-visitor.test.ts"
 		},
 		{
-			"id": "packages/core/src/server/render-page.ts > LookedUpFacts > constructor",
-			"reason": "once per looked-up page facts a render reads: one field write; proven in packages/core/test/hole-cache-page-visitor.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/render-page.ts > facts_read",
-			"reason": "per read of looked-up page.data in a render for a page: one WeakMap read (and one LookedUpFacts the first time), no hashing; proven in packages/core/test/render-cache-page-identity.test.ts"
-		},
-		{
 			"id": "packages/core/src/region.ts > make_inline_awaitable > defineProperty:2~b18ea7 > value > run > kit_page_answer:0~bbe862",
 			"reason": "once per inline region awaited on the server: one Svelte render of a live component (not replayable) and its facts tail, in its own read set; packages/core/test/remote-region-page-lookup.test.ts runs it (#2580)"
 		},
 		{
 			"id": "packages/core/src/server/render-page.ts > render_page_facts_tag",
 			"reason": "once per cached hole that reads page.data (the islands endpoint's key, a request not cloneable): two WeakMap reads and the facts' tag, hashed once per looked-up facts; proven in packages/core/test/hole-cache-page-visitor.test.ts"
-		},
-		{
-			"id": "packages/core/src/plugin/reads.ts > ReadSet > ask",
-			"reason": "once per island that asks for page.data keys in a render for a page (Region.svelte's record): one merge_seed_ask per set up the chain (two or three sets); proven in packages/core/test/hole-cache-page-visitor.test.ts"
 		},
 		{
 			"id": "packages/core/src/server/page-facts.ts > answering_lookup",
