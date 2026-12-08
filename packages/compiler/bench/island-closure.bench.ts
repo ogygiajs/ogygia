@@ -18,7 +18,7 @@ const PAGE_MODULES = 200;
 const PKG_MODULES = 30;
 const PAGES = `${ROOT}/src/lib/pages.ts`;
 
-function app(): Record<string, string> {
+function app(pkg = true): Record<string, string> {
 	const files: Record<string, string> = {
 		[`${ROOT}/src/routes/+layout.ts`]: 'export const csr = false;\n'
 	};
@@ -29,7 +29,7 @@ function app(): Record<string, string> {
 		files[`${ROOT}/src/lib/I${i}.svelte`] = `${dedent`
 			<script lang="ts">
 			import { m } from './m${i}.ts';
-			import { ${p} } from 'pkg';
+			${pkg ? `import { ${p} } from 'pkg';` : `const ${p} = ${i};`}
 			import type { T } from './types.ts';
 			let { t }: { t: T } = $props();
 			</script>
@@ -72,7 +72,11 @@ function app(): Record<string, string> {
 	return files;
 }
 
-function compiler_for(files: Record<string, string>, more: Partial<CompileCtxInit> = {}): Compiler {
+function compiler_for(
+	files: Record<string, string>,
+	more: Partial<CompileCtxInit> = {},
+	program = new Program({ forms: true, router: true })
+): Compiler {
 	const init: Partial<CompileCtxInit> = {
 		root: ROOT,
 		base: '/',
@@ -91,7 +95,7 @@ function compiler_for(files: Record<string, string>, more: Partial<CompileCtxIni
 		fs: memory_fs(files)
 	};
 	return new Compiler(
-		new Program({ forms: true, router: true }),
+		program,
 		{
 			prof: {
 				transformMs: 0,
@@ -263,8 +267,8 @@ bench(
 	},
 	{
 		setup: async () => {
-			const files = app();
-			const compiler = compiler_for(files);
+			const files = app(false);
+			const compiler = compiler_for(files, {}, new Program({ forms: false, router: false }));
 			await client_build(compiler, files);
 			return { compiler, graph: client_graph(files, null) };
 		}
@@ -283,8 +287,8 @@ bench(
 	},
 	{
 		setup: async () => {
-			const files = app();
-			const compiler = compiler_for(files);
+			const files = app(false);
+			const compiler = compiler_for(files, {}, new Program({ forms: false, router: false }));
 			await client_build(compiler, files);
 			return { compiler, graph: client_graph(files, 7) };
 		}
