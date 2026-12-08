@@ -250,6 +250,16 @@ describe('the compiler splits features into two static phases', () => {
 		expect(plain.features).toEqual([]); // a plain app ships none of them
 		expect(plain.code).not.toContain('/rt/');
 		expect(plain.code).toContain('export const page_on = false;');
+		// (a peer's fragment is the only island that hydrates through its own build's call: only a
+		// build that can carry one keeps that path)
+		expect(plain.code).toContain('export const foreign_on = false;');
+		expect(used.code).toContain('export const foreign_on = false;');
+		expect(generateHydrateFeaturesSource({ ...EVERYTHING, foreign: true }, '/rt').code).toContain(
+			'export const foreign_on = true;'
+		);
+		expect(generateHydrateFeaturesSource({}, '/rt', true).code).toContain(
+			'export const foreign_on = true;'
+		);
 		const no_remote = generateRemoteSeedsSource({ complete: true, remoteSeeds: false }, '/rt');
 		expect(no_remote).toBe(
 			`${dedent`
