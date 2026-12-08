@@ -16,7 +16,7 @@ import {
 	PROFILER_MAPS_PLACEHOLDER,
 	PROFILER_MAPS_GZ_PREFIX as GZ_PREFIX
 } from '@ogygia/compiler/ids';
-import { build_module_map } from './module-map.ts';
+import { build_module_map, type ModuleMap } from './module-map.ts';
 import { client_maps_stash } from './server-sourcemaps.ts';
 
 /** the payload the profiler reads (profiler/embedded-maps.ts) */
@@ -34,10 +34,18 @@ export interface ProfilerMaps {
 	chunks?: Record<string, string>;
 }
 
+/** What writeBundle already knows: the module map it made from the same bundle, reused when no chunk
+ *  changed on disk since; and who is told of the modules a map it makes here leaves out. */
+export interface FillOptions {
+	written?: ModuleMap;
+	left_out?: (ids: string[]) => void;
+}
+
 export function fill_profiler_maps(
 	dir: string,
 	bundle: Record<string, unknown>,
-	root: string
+	root: string,
+	options: FillOptions = {}
 ): boolean {
 	const chunks = Object.values(bundle).filter(
 		(x): x is { type: string; fileName: string } =>
@@ -105,6 +113,7 @@ export function fill_profiler_maps(
 	// generated (Kit tree-shakes remote-function chunks in its writeBundle), and its lines are the
 	// ones the profile will name
 	const on_disk: Record<string, unknown> = {};
+	let unchanged = true;
 	for (const [k, v] of Object.entries(bundle)) {
 		const c = v as { type?: string; fileName?: string; code?: string };
 		if (c.type !== 'chunk' || !c.fileName) {
@@ -116,9 +125,17 @@ export function fill_profiler_maps(
 			code = fs.readFileSync(path.join(dir, c.fileName), 'utf8');
 			// oxlint-disable-next-line ogygia/no-silent-failures -- the generated code is kept
 		} catch {}
+		if (code !== c.code) unchanged = false;
 		on_disk[k] = { ...c, code };
 	}
-	const modules = build_module_map(on_disk, root).map.chunks;
+	// the map writeBundle made from this very code, when no chunk changed since: computed once
+	let modules: ModuleMap['chunks'];
+	if (unchanged && options.written) modules = options.written.chunks;
+	else {
+		const made = build_module_map(on_disk, root);
+		if (made.left_out.length) options.left_out?.(made.left_out);
+		modules = made.map.chunks;
+	}
 	const sources: Record<string, string> = {};
 	const texts: Record<string, string> = {};
 	for (const chunk of mapless) {

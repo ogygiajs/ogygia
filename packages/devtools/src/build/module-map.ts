@@ -281,8 +281,15 @@ export function build_module_map(bundle: Record<string, unknown>, root: string):
 	return { map: { v: 1, chunks }, left_out };
 }
 
-export function write_module_map(dir: string, bundle: Record<string, unknown>, root: string): void {
-	const { map } = build_module_map(bundle, root);
-	if (Object.keys(map.chunks).length)
-		fs.writeFileSync(path.join(dir, MODULE_MAP_FILE), JSON.stringify(map));
+/** The bundle's module map, written beside its chunks (when it maps any), and returned with the
+ *  modules it left out. */
+export function write_module_map(
+	dir: string,
+	bundle: Record<string, unknown>,
+	root: string
+): ModuleMapResult {
+	const made = build_module_map(bundle, root);
+	if (Object.keys(made.map.chunks).length)
+		fs.writeFileSync(path.join(dir, MODULE_MAP_FILE), JSON.stringify(made.map));
+	return made;
 }

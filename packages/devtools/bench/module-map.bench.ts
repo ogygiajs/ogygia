@@ -1,0 +1,66 @@
+// The profiler's module map on a server chunk the way a big app's build writes one (#2718): each
+// module's code with its import lines dropped, no region markers, in the bundler's order. Its steps
+// grow with the chunk, never with chunk × modules; and closeBundle, the chunks on disk unchanged,
+// reuses the map writeBundle made instead of computing it a second time.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { PROFILER_MAPS_PLACEHOLDER } from '@ogygia/compiler/ids';
+import { bench } from '@bench/heisenbench/bench';
+import { build_module_map } from '../src/build/module-map.ts';
+import { fill_profiler_maps } from '../src/build/profiler-maps.ts';
+
+/** A chunk of `k` modules, six lines of code each, every one opening with an import the bundler
+ *  dropped, and the bundle that names them. */
+function server_chunk(k: number) {
+	const modules: Record<string, { code: string }> = {};
+	const parts: string[] = ['"use strict";'];
+	for (let i = 0; i < k; i++) {
+		const body = Array.from(
+			{ length: 6 },
+			(_, j) => `export const value_${i}_${j} = compute(${i}, ${j}, 'the module text');`
+		).join('\n');
+		modules[`/app/src/lib/m${i}.ts`] = {
+			code: `import { compute } from './compute.ts';\n${body}\n`
+		};
+		parts.push(body);
+	}
+	const code = `${parts.join('\n')}\n`;
+	return {
+		'chunks/server.js': { type: 'chunk', fileName: 'chunks/server.js', code, modules }
+	} as Record<string, unknown>;
+}
+
+for (const k of [1000, 10000, 30000])
+	bench(
+		`build_module_map: a server chunk of ${k} modules`,
+		({ bundle }) => build_module_map(bundle, '/app').map.chunks['chunks/server.js']?.length,
+		{ setup: () => ({ bundle: server_chunk(k) }) }
+	);
+
+const OUT = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'og-module-map-bench-')));
+const MAPS_CODE = `var maps = "${PROFILER_MAPS_PLACEHOLDER}";\nexport { maps as default };\n`;
+
+bench(
+	'fill_profiler_maps: closeBundle over 10000 modules, the chunks unchanged since writeBundle',
+	({ dir, bundle, written }) => {
+		fs.writeFileSync(path.join(dir, 'chunks/profiler-maps.js'), MAPS_CODE);
+		return fill_profiler_maps(dir, bundle, '/app', { written });
+	},
+	{
+		setup: () => {
+			const dir = path.join(OUT, 'server');
+			fs.mkdirSync(path.join(dir, 'chunks'), { recursive: true });
+			const bundle = server_chunk(10000);
+			const chunk = bundle['chunks/server.js'] as { code: string };
+			fs.writeFileSync(path.join(dir, 'chunks/server.js'), chunk.code);
+			bundle['chunks/profiler-maps.js'] = {
+				type: 'chunk',
+				fileName: 'chunks/profiler-maps.js',
+				code: MAPS_CODE,
+				modules: {}
+			};
+			return { dir, bundle, written: build_module_map(bundle, '/app').map };
+		}
+	}
+);
