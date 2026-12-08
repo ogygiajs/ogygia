@@ -1,0 +1,63 @@
+// Region sheets go back into the head by one rule (#2583): an answer's region CSS keeps the
+// answer's order, as a fresh load of the page has it, and a code sheet a navigation took out comes
+// back as the same link the next page already lists, never as a second copy.
+import { afterEach, expect, it } from 'vitest';
+import { note_code_sheets, place_sheet, use_code_sheets } from '../../src/runtime/region-sheets.ts';
+
+const added: Element[] = [];
+afterEach(() => {
+	for (const el of added.splice(0)) el.remove();
+});
+
+function region_style(href: string): HTMLStyleElement {
+	const s = document.createElement('style');
+	s.setAttribute('data-ogygia-region-css', href);
+	added.push(s);
+	return s;
+}
+
+it('the region styles of one answer keep the answer’s order in the head', () => {
+	const first = region_style('/a.css');
+	const second = region_style('/b.css');
+	place_sheet(first, 'style[data-ogygia-region-css="/a.css"]');
+	place_sheet(second, 'style[data-ogygia-region-css="/b.css"]');
+	const order = [...document.head.querySelectorAll('style[data-ogygia-region-css]')].filter((s) =>
+		added.includes(s)
+	);
+	expect(order).toEqual([first, second]);
+});
+
+it('the region styles go before the page’s own sheets, so the page’s win', () => {
+	const own = document.createElement('style');
+	added.push(own);
+	document.head.appendChild(own);
+	const region = region_style('/c.css');
+	place_sheet(region, 'style[data-ogygia-region-css="/c.css"]');
+	expect(region.compareDocumentPosition(own) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+it('a code sheet a navigation took out comes back as the link the next page already has', async () => {
+	const href = new URL('/test/browser/fixtures/code-sheet-2583.css', location.href).href;
+	const brought = document.createElement('link');
+	brought.rel = 'stylesheet';
+	brought.href = href;
+	added.push(brought);
+	const module = {};
+	await note_code_sheets(
+		'/test/browser/fixtures/code-sheet-2583.js',
+		Promise.resolve().then(() => {
+			document.head.appendChild(brought);
+			return module;
+		})
+	);
+	brought.remove();
+	const listed = document.createElement('link');
+	listed.rel = 'stylesheet';
+	listed.href = href;
+	added.push(listed);
+	document.head.appendChild(listed);
+	const region = document.createElement('ogygia-region');
+	added.push(region);
+	use_code_sheets(region, module);
+	expect([...document.head.querySelectorAll('link[rel="stylesheet"]')].filter((l) => (l as HTMLLinkElement).href === href)).toEqual([listed]);
+});

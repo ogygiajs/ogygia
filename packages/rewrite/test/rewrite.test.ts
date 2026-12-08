@@ -1075,6 +1075,43 @@ describe('sheet attributes', () => {
 	});
 });
 
+describe('sheet owners (#2582)', () => {
+	const asks = (sheets: unknown): ElementRewrite => ({
+		match: 'demo-',
+		render: (els) => els.map((el) => ({ html: fake_scoped(el.html), sheets }) as RewriteResult)
+	});
+	const PAGE = { key: 'p', css: 'a{}', scope: 'page' as const };
+	const region = (fp: string, inner: string) =>
+		`<ogygia-region entry="./a.js" data-og-fp="${fp}">${inner}</ogygia-region>`;
+
+	it('a sheet only regions ask for names their outermost islands, so a navigation that keeps them keeps it', async () => {
+		const { chunk } = chunked([asks([PAGE, SHEET])]);
+		const out = await chunk(
+			doc(
+				region('f1', region('f9', '<demo-card>a</demo-card>')) +
+					region('f2', '<demo-card>b</demo-card>')
+			)
+		);
+		expect(out.head).toContain('<style data-og-head="p" data-og-owner="f1 f2">a{}</style>');
+		expect(out.head).toContain('<template data-og-head="demo-card.shadow" data-og-owner="f1 f2">');
+	});
+
+	it('a sheet the page asks for outside every region names no owner: the page owns it', async () => {
+		const { chunk } = chunked([asks([PAGE])]);
+		const out = await chunk(
+			doc(region('f1', '<demo-card>a</demo-card>') + '<demo-card>b</demo-card>')
+		);
+		expect(out.head).toContain('<style data-og-head="p">a{}</style>');
+		expect(out.head).not.toContain('data-og-owner');
+	});
+
+	it('a sheet attribute cannot name an owner itself', async () => {
+		const { chunk, failed } = chunked([asks([{ ...PAGE, attrs: { 'data-og-owner': 'f7' } }])]);
+		await chunk(doc(region('f1', '<demo-card>a</demo-card>')));
+		expect(failed.map((f) => f.code)).toEqual(['rewrite_element_failed']);
+	});
+});
+
 describe('og-handoff', () => {
 	const with_handoff = (planned: boolean): ElementRewrite => ({
 		match: 'demo-',
