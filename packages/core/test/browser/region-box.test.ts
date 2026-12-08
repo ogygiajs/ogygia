@@ -103,6 +103,29 @@ it('a region that draws only text, below the fold, is seen once it is scrolled t
 	scrollTo(0, 0);
 });
 
+it('an empty region (client-only, nothing rendered on the server), below the fold, wakes once it is scrolled to, not before, and only once (#2722)', async () => {
+	root = document.createElement('div');
+	root.innerHTML = `<div style="height: ${innerHeight * 3}px"></div><div><ogygia-region style="display:contents"></ogygia-region></div><div style="height: ${innerHeight * 2}px"></div>`;
+	document.body.prepend(root);
+	const el = root.querySelector('ogygia-region')!;
+	let fired = 0;
+	once_on_screen(el, '0px', () => fired++);
+	await frame();
+	await frame();
+	expect(fired).toBe(0);
+	expect(on_screen(el)).toBe(false);
+	scrollTo(0, innerHeight * 2.5);
+	await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
+	expect(on_screen(el)).toBe(true);
+	scrollTo(0, innerHeight * 4);
+	await frame();
+	scrollTo(0, innerHeight * 2.5);
+	await frame();
+	await frame();
+	expect(fired).toBe(1);
+	scrollTo(0, 0);
+});
+
 async function seen_after_move(wrap: string, moved: string): Promise<void> {
 	root = document.createElement('div');
 	root.innerHTML = `<p data-top style="margin: 0"></p><div style="height: ${innerHeight * 3}px"></div><div style="height: 40px">${wrap}<ogygia-region style="display:contents">hello</ogygia-region>${wrap ? '</span>' : ''}</div>`;
