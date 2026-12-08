@@ -163,6 +163,30 @@ test('on a page Kit hydrates, what an island of ours puts in the head is not tak
 	expect(runtime_session.island_head.has(other)).toBe(true);
 });
 
+test('a build whose islands write no head keeps no head record; with the head feature, it does', () => {
+	const watched = vi.spyOn(MutationObserver.prototype, 'observe');
+	const hydrate = () => {
+		const meta = document.createElement('meta');
+		meta.setAttribute('data-test-island-head', '');
+		hydrate_island(
+			region_with('<!--[--><p>a</p><!--]-->'),
+			'/h',
+			claims(1, () => document.head.append(meta)),
+			null,
+			false
+		);
+		return meta;
+	};
+	set_hydrate_feature('head', null);
+	const off = hydrate();
+	expect(runtime_session.island_head.has(off)).toBe(false);
+	expect(watched.mock.calls.some(([target]) => target === document.head)).toBe(false);
+	reset_hydrate_features();
+	const on = hydrate();
+	expect(runtime_session.island_head.has(on)).toBe(true);
+	expect(watched.mock.calls.some(([target]) => target === document.head)).toBe(true);
+});
+
 test('a block island the parser hoisted out of a paragraph is said in dev; a fetched answer is not', () => {
 	hydrate_island(region_with('<!--[-->'), '/inline', claims(0), null, false);
 	expect(codes('island_block_in_inline')).toHaveLength(1);

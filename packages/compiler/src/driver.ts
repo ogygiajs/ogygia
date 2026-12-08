@@ -208,6 +208,7 @@ const PAGE_FREE_UNRESOLVED_RE = new RegExp(
 	`^svelte(?:\\/[\\w/-]+)?$|\\.(?:${ASSET_EXTS})(?:\\?[^/]*)?$`,
 	'i'
 );
+const WRITES_HEAD_RE = /svelte:head|svelte\/internal/;
 const ISLAND_DEP_EXTS: readonly string[] = [
 	'',
 	'.svelte',
@@ -996,6 +997,7 @@ export class Compiler implements CoreApp {
 		const { runtime_marks } = this.program;
 		runtime_marks.foreign = ctx.foreign_hydrate;
 		runtime_marks.page = this.program.island_reads_page || runtime_marks.foreign;
+		runtime_marks.head = this.program.island_writes_head || runtime_marks.foreign;
 		runtime_marks.complete = true;
 		return createHash('sha256')
 			.update(resolveFeatures(runtime_marks).join(','))
@@ -1240,6 +1242,10 @@ export class Compiler implements CoreApp {
 		const { island_graph } = program;
 		const seen = this.#build.island_closure_seen;
 		const added: string[] = [];
+		const unfollowed = (): void => {
+			program.island_reads_page = true;
+			program.island_writes_head = true;
+		};
 		let level = files;
 		let edges = [...pending];
 		for (;;) {
@@ -1252,11 +1258,12 @@ export class Compiler implements CoreApp {
 					added.push(file);
 				}
 				if (!CLOSURE_SOURCE_RE.test(file)) {
-					if (app && !ASSET_EXT_RE.test(file)) program.island_reads_page = true;
+					if (app && !ASSET_EXT_RE.test(file)) unfollowed();
 					continue;
 				}
 				const src = this.#ctx.read_file(file);
 				if (src == null) continue;
+				if (app && WRITES_HEAD_RE.test(src)) program.island_writes_head = true;
 				for (const spec of this.#imports_of(file, src).all) {
 					if (!spec || spec[0] === '\0') continue;
 					if (spec.startsWith('$app/')) {
@@ -1277,7 +1284,7 @@ export class Compiler implements CoreApp {
 				if (id !== null) {
 					if (!id.startsWith('\0')) next.push(id);
 				} else if (app) {
-					program.island_reads_page = true;
+					unfollowed();
 					if (this.#ctx.is_build) this.#build.closure_frontier.push(edges[i]);
 				}
 			}

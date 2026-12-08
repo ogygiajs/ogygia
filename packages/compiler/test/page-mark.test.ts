@@ -182,6 +182,54 @@ describe('page mark', () => {
 	});
 });
 
+describe('head mark', () => {
+	const head = (island: string, extra: Record<string, string> = {}, init: object = {}) =>
+		marks_for(island, extra, init).head;
+
+	test('an island whose closure renders no <svelte:head> ships no head record', () => {
+		const marks = marks_for(script(`\timport { n } from './helper';`), {
+			'src/lib/helper.ts': `export const n = 1;\n`
+		});
+		expect(marks.head).toBe(false);
+		expect(resolveFeatures(marks)).not.toContain('head');
+	});
+
+	test('<svelte:head> in the island ships it', () => {
+		const marks = marks_for(`${script('')}<svelte:head><title>t</title></svelte:head>\n`);
+		expect(marks.head).toBe(true);
+		expect(resolveFeatures(marks)).toContain('head');
+	});
+
+	test('<svelte:head> in a component the island renders ships it', () => {
+		expect(
+			head(script(`\timport Meta from './Meta.svelte';`), {
+				'src/lib/Meta.svelte': `<svelte:head><meta name="x" content="y" /></svelte:head>\n`
+			})
+		).toBe(true);
+	});
+
+	test("a module of Svelte's compiled output (a precompiled component) ships it", () => {
+		expect(
+			head(script(`\timport Pre from './pre.js';`), {
+				'src/lib/pre.js': `import * as $ from 'svelte/internal/client';\nexport default $;\n`
+			})
+		).toBe(true);
+	});
+
+	test('what the walk cannot follow ships it: a package, an unresolved import, a federated island', () => {
+		expect(head(script(`\timport { thing } from 'some-ui-kit';`))).toBe(true);
+		expect(head(script(`\timport { thing } from './missing';`))).toBe(true);
+		expect(head(script(''), {}, { foreign_hydrate: true })).toBe(true);
+	});
+
+	test('marks without the head mark (a build before it) ship it', () => {
+		expect(resolveFeatures({ complete: true, hydrate: ['load'] })).toContain('head');
+		expect(resolveFeatures({ complete: true, hydrate: ['load'], head: false })).not.toContain(
+			'head'
+		);
+	});
+});
+
 // A FEDERATED APP's page carries regions its own build never compiled: a peer's fragment brings its
 // islands, its holes, its lakes. The features those need are in the build whatever the app's own
 // regions are (#909: a peer's deferred widget, in a shell with no deferred region of its own, never
