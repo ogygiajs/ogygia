@@ -203,46 +203,83 @@ export const KNOWN: ReadonlyArray<{
 		seen: (world, tab, fresh) => {
 			const path = new URL(tab.page.mainFrame.url).pathname;
 			return (
-				stored_unrendered(world, tab.realm, path) !==
-				fresh.some((r) => stored_unrendered(world, r, path))
+				stored_unrendered(last_load(world, tab.realm, path)) !==
+				fresh.some((r) => stored_unrendered(last_load(world, r, path)))
 			);
 		},
 		applies: (shown, fresh) =>
 			(shadow_sheets(shown).length === 0) !== (shadow_sheets(fresh).length === 0),
-		forgive: (s) => {
-			const out = s.split('\n');
-			for (let i = out.length - 1; i >= 0; i--) {
-				const m = SHADOW_SHEET_LINE.exec(out[i]);
-				if (!m) continue;
-				let end = i + 1;
-				while (end < out.length && out[end].startsWith(`${m[1]}  `)) end++;
-				out.splice(i, end - i);
-			}
-			return out.join('\n');
-		}
+		forgive: shadow_sheets_out
 	}
 ];
 
 /** A shadow root's sheet an answer lifted into the head (rewrite restore.ts), as a normalized line. */
 const SHADOW_SHEET_LINE = /^( *)<template data-og-head="[^"]*">$/;
 
+/** A normalized DOM with each shadow sheet in its head (and its lines) left out. */
+function shadow_sheets_out(s: string): string {
+	const out = s.split('\n');
+	for (let i = out.length - 1; i >= 0; i--) {
+		const m = SHADOW_SHEET_LINE.exec(out[i]);
+		if (!m) continue;
+		let end = i + 1;
+		while (end < out.length && out[end].startsWith(`${m[1]}  `)) end++;
+		out.splice(i, end - i);
+	}
+	return out.join('\n');
+}
+
 /** The shadow sheets a normalized DOM holds. */
 function shadow_sheets(s: string): string[] {
 	return s.split('\n').filter((l) => SHADOW_SHEET_LINE.test(l));
 }
 
-/** True when `realm`'s last answer for the page at `path` was a page store's copy whose reshape
- *  left its hosts unrendered (`Exchange.rewrite_misses`). */
-function stored_unrendered(world: World, realm: string, path: string): boolean {
-	const answer = world.network.exchanges.findLast(
+/** One exchange of the network's log. */
+type Answer = World['network']['exchanges'][number];
+
+/** `realm`'s last answer for the page at `path`. */
+function last_load(world: World, realm: string, path: string): Answer | undefined {
+	return world.network.exchanges.findLast(
 		(e) =>
 			e.from === realm &&
 			e.for === undefined &&
 			e.method === 'GET' &&
 			new URL(e.url).pathname === path
 	);
+}
+
+/** True when `answer` was a page store's copy whose reshape left its hosts unrendered
+ *  (`rewrite_misses`). */
+function stored_unrendered(answer: Answer | undefined): boolean {
 	const misses = answer?.rewrite_misses;
 	return misses !== undefined && misses.stored && misses.unrendered.length > 0;
+}
+
+/** True when a point that leaves a rewrite's elements unrendered on purpose fired while the server
+ *  made `answer` (a render that threw, a cancel, a split chunk): a render cut short. */
+function cut_short(answer: Answer | undefined): boolean {
+	return (answer?.fired ?? []).some((p) => UNRENDERED_BY.some((u) => p.startsWith(u)));
+}
+
+/**
+ * `shown` and `fresh` with their shadow sheets left out where one side has none and a render of
+ * the page at `url` that one of `realms` loaded was cut short on purpose ({@link cut_short}): its
+ * hosts have no shadow root that needs one, as {@link rewrite_rendered} excuses their render.
+ */
+export function cut_sheets_out(
+	world: World,
+	url: string,
+	realms: readonly string[],
+	shown: string,
+	fresh: string
+): [string, string] {
+	const path = new URL(url).pathname;
+	if (
+		(shadow_sheets(shown).length === 0) === (shadow_sheets(fresh).length === 0) ||
+		!realms.some((r) => cut_short(last_load(world, r, path)))
+	)
+		return [shown, fresh];
+	return [shadow_sheets_out(shown), shadow_sheets_out(fresh)];
 }
 
 /** A generated island's own `<svelte:head>` style, as a normalized line (src/gen.ts `head`). */
@@ -681,6 +718,7 @@ async function as_fresh(
 	const known: Array<(typeof KNOWN)[number]> = [];
 	let a = shown;
 	let b = again;
+	[a, b] = cut_sheets_out(world, url, [tab.realm, ...fresh_realms], a, b);
 	for (const k of KNOWN) {
 		if ((k.seen && !k.seen(world, tab, fresh_realms)) || !k.applies(a, b)) continue;
 		known.push(k);
@@ -1770,8 +1808,7 @@ export function rewrite_rendered(tab: Tab, world: World): Broken | null {
 	const misses = own?.rewrite_misses;
 	if (misses === undefined || document_faulted(world, tab)) return null;
 	if (new URL(own!.url).pathname !== new URL(tab.page.mainFrame.url).pathname) return null;
-	const explained =
-		misses.stored || (own!.fired ?? []).some((p) => UNRENDERED_BY.some((u) => p.startsWith(u)));
+	const explained = misses.stored || cut_short(own);
 	const wrong = [
 		...(explained ? [] : misses.unrendered.map((n) => `<${n}> went out unrendered`)),
 		...misses.inner.map((n) => `<${n}> was rendered inside a matched element left unrendered`)

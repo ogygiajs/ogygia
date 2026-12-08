@@ -10,6 +10,7 @@ import type { Heard } from '../src/browser.ts';
 import { waste, warned } from '../src/waste.ts';
 import { owed_text, rewrite_misses } from '../src/network.ts';
 import {
+	cut_sheets_out,
 	document_faulted,
 	fallback_stands,
 	faulted,
@@ -290,6 +291,43 @@ describe('normalize', () => {
 		expect(known.seen!(world(true, true), tab(doc('')), ['fresh'])).toBe(false);
 		// the sheet twice on one side, once on the other: compared
 		expect(known.applies(normalize(doc(sheet + sheet)), one)).toBe(false);
+	});
+
+	it('sets aside a shadow sheet where a render of the page was cut short on purpose: its hosts have no shadow roots that need it (gen 131, seed 1)', async () => {
+		const { Window } = await import('happy-dom');
+		const sheet =
+			'<template data-og-head="x-gen-box.shadow"><style>b{color:red}</style></template>';
+		const page = (head: string) => {
+			const w = new Window({ url: 'https://app.test/p4' });
+			w.document.write(`<html><head><title>t</title>${head}</head><body><p>hi</p></body></html>`);
+			return normalize(w.document as unknown as Document);
+		};
+		const world = (fired: string[]) =>
+			({
+				network: {
+					exchanges: [
+						{ from: 'shown', method: 'GET', url: 'https://app.test/p4' },
+						{ from: 'fresh', method: 'GET', url: 'https://app.test/p4', fired }
+					]
+				}
+			}) as never;
+		const url = 'https://app.test/p4';
+		const none = page('');
+		const one = page(sheet);
+		// the fresh load's rewrite was cancelled: the sheet is set aside on both sides
+		expect(
+			cut_sheets_out(world(['rewrite.signal-fires']), url, ['shown', 'fresh'], one, none)
+		).toEqual([none, none]);
+		// nothing cut it short, or a point that leaves renders whole: compared
+		expect(cut_sheets_out(world([]), url, ['shown', 'fresh'], one, none)).toEqual([one, none]);
+		expect(cut_sheets_out(world(['flights.not-kept']), url, ['shown', 'fresh'], one, none)).toEqual(
+			[one, none]
+		);
+		// a sheet on both sides, cut short or not: compared
+		const two = page(sheet + sheet);
+		expect(
+			cut_sheets_out(world(['rewrite.signal-fires']), url, ['shown', 'fresh'], two, one)
+		).toEqual([two, one]);
 	});
 
 	it("compares an app web component by its host alone: a server-owned one is the render's on a fresh load and restored in the router's answer (gen 262, seed 3)", async () => {
