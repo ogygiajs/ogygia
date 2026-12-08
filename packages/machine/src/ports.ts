@@ -46,6 +46,9 @@ export interface Platform {
 	/** Whether the rare branch `point` is taken now. Only a simulated platform has it (a seeded
 	 *  choice); no real one does. */
 	buggify?(point: string): boolean;
+	/** Records `fact` (with its `detail`) for a simulated platform to read. Only a simulated platform
+	 *  has it; no real one does. */
+	noted?(fact: string, detail: string): void;
 }
 
 declare const TIMER: unique symbol;
@@ -75,3 +78,5 @@ export * as seen from './ports/seen.ts';
 export * as storage from './ports/storage.ts';
 /** Rare branches a simulated run takes on purpose: `fires(point)`. Rules builds only. */
 export * as buggify from './ports/buggify.ts';
+/** Facts a simulated run reads back: `say(fact, detail)`. Rules builds only. */
+export * as noted from './ports/noted.ts';

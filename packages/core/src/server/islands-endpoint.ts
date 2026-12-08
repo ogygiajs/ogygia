@@ -33,7 +33,7 @@ import { region_sign, type RegionClaim } from './hmac.ts';
 import { is_region_ttl, is_signed_number, region_verify } from './capability-check.ts';
 import { expiry_refusal } from './shared-cache.ts';
 import { app_lifetime } from './region-endpoint.ts';
-import { mark_cut } from './personal-response.ts';
+import { mark_cut, note_cut } from './personal-response.ts';
 import { create_region_request, type RegionRequest } from './region-request.ts';
 import { render_cache_key, cached_render, type RenderKey } from './render-cache.ts';
 import { render as render_policy } from '../policies.ts';
@@ -647,6 +647,7 @@ export class IslandsEndpoint {
 		// answer, and the runtime restores both the same way.
 		const pass = batch ? this.#host.pass(event) : undefined;
 		if (pass) html = await pass.region(html);
+		note_cut(pass?.cut?.() ?? null);
 		return { slot: sig, html };
 	}
 
