@@ -7,11 +7,13 @@ import { build_module_map } from '../src/build/module-map.ts';
 // miss rescanned the whole chunk.
 
 const proto = String.prototype;
+/** The methods as the engine has them, kept off the prototype's own lookups while counting. */
 const real = {
-	indexOf: proto.indexOf,
-	lastIndexOf: proto.lastIndexOf,
-	slice: proto.slice,
-	charCodeAt: proto.charCodeAt
+	indexOf: Object.getOwnPropertyDescriptor(proto, 'indexOf')!.value as typeof proto.indexOf,
+	lastIndexOf: Object.getOwnPropertyDescriptor(proto, 'lastIndexOf')!
+		.value as typeof proto.lastIndexOf,
+	slice: Object.getOwnPropertyDescriptor(proto, 'slice')!.value as typeof proto.slice,
+	charCodeAt: Object.getOwnPropertyDescriptor(proto, 'charCodeAt')!.value as typeof proto.charCodeAt
 };
 let work = 0;
 afterEach(() => Object.assign(proto, real));
@@ -51,7 +53,9 @@ function bundle(k: number) {
 			{ length: 6 },
 			(_, j) => `export const value_${i}_${j} = compute(${i}, ${j}, 'some padding text');`
 		).join('\n');
-		modules[`/root/src/m${i}.ts`] = { code: `import { compute } from './compute.ts';\n${body}\n` };
+		modules[`/root/src/m${i}.ts`] = {
+			code: ["import { compute } from './compute.ts';", body, ''].join('\n')
+		};
 		parts.push(body);
 	}
 	const code = `${parts.join('\n')}\n`;

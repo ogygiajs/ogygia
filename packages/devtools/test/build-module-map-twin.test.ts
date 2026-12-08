@@ -165,8 +165,10 @@ describe('build_module_map: a line two modules share', () => {
 		).join('\n');
 		// a: the shared line, then filler past the window; b: its own copy, after a rewritten first line
 		const a = `${shared}\n${filler}\n`;
-		const b = `export function b_entry_point_rewritten() {}\n${shared}\n`;
-		const code = `// glue\n${a}export function b_entry_point_REWRITTEN() {}\n${shared}\n`;
+		const b = ['export function b_entry_point_rewritten() {}', shared, ''].join('\n');
+		const code = ['// glue', `${a}export function b_entry_point_REWRITTEN() {}`, shared, ''].join(
+			'\n'
+		);
 		const bundle = {
 			'c.js': {
 				type: 'chunk',

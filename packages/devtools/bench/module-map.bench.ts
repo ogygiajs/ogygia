@@ -20,7 +20,7 @@ function server_chunk(k: number) {
 			(_, j) => `export const value_${i}_${j} = compute(${i}, ${j}, 'the module text');`
 		).join('\n');
 		modules[`/app/src/lib/m${i}.ts`] = {
-			code: `import { compute } from './compute.ts';\n${body}\n`
+			code: ["import { compute } from './compute.ts';", body, ''].join('\n')
 		};
 		parts.push(body);
 	}

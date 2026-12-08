@@ -414,7 +414,11 @@ describe('fill_profiler_maps: the module map writeBundle made', () => {
 		fs.mkdirSync(path.join(dir, 'chunks'));
 		const lib = 'function a_function_in_the_chunk() { return 1; }\n';
 		fs.writeFileSync(path.join(dir, 'chunks/a.js'), lib);
-		const maps_code = `var maps = "${PROFILER_MAPS_PLACEHOLDER}";\nexport { maps as default };\n`;
+		const maps_code = [
+			`var maps = "${PROFILER_MAPS_PLACEHOLDER}";`,
+			'export { maps as default };',
+			''
+		].join('\n');
 		fs.writeFileSync(path.join(dir, 'chunks/profiler-maps.js'), maps_code);
 		const bundle = {
 			'chunks/a.js': {
@@ -455,7 +459,7 @@ describe('fill_profiler_maps: the module map writeBundle made', () => {
 		const { dir, bundle, modules_of } = setup();
 		fs.writeFileSync(
 			path.join(dir, 'chunks/a.js'),
-			'// rewritten\nfunction a_function_in_the_chunk() { return 1; }\n'
+			['// rewritten', 'function a_function_in_the_chunk() { return 1; }', ''].join('\n')
 		);
 		expect(fill_profiler_maps(dir, bundle, path.dirname(dir), { written })).toBe(true);
 		expect(modules_of()).toEqual({ 'chunks/a.js': [[2, 2, 'src/a.ts']] });
