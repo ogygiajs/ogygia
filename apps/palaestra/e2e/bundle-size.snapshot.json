@@ -88,5 +88,15 @@
       "raw": 137198,
       "brotli": 47888
     }
+  },
+  "Devtools off": {
+    "boot": {
+      "raw": 137198,
+      "brotli": 47888
+    },
+    "total": {
+      "raw": 137198,
+      "brotli": 47888
+    }
   }
 }
