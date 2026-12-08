@@ -49,7 +49,6 @@ interface RenderPagePort {
 		region_id: string | null,
 		given_code: (() => boolean) | null
 	): Promise<void> | void;
-	/** Run `work` (a render root's render and tail) in a read set of its own. */
 	answer<T>(work: () => Promise<T>): Promise<T>;
 	/** After it rendered: what its answer carries of the page it rendered for (`''`: nothing). */
 	tail(root: RenderRoot): string;
