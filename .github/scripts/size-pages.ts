@@ -1,5 +1,7 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join, relative, resolve, sep } from 'node:path';
+import { brotliCompressSync } from 'node:zlib';
 
 /** A page of a real app the size gate loads (apps/palaestra/e2e/bundle-size.ts). */
 export type SizePage = {
@@ -56,20 +58,83 @@ export function size_filters(root: string, base: boolean): string[] {
 }
 
 const SCRIPT_RE = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
-const TYPE_RE = /\btype\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i;
-const SRC_RE = /\bsrc\s*=/i;
-const JS_TYPE_RE = /^(?:module|(?:text|application)\/(?:x-)?(?:java|ecma)script)$/i;
+const TYPE_RE = /(?:^|\s)type\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i;
+const SRC_RE = /(?:^|\s)src\s*=/i;
+const JS_TYPE_RE =
+	/^(?:module|(?:text|application)\/(?:x-)?(?:java|ecma)script|text\/javascript1\.[0-5]|text\/(?:jscript|livescript))$/i;
 
-/** The text of each inline script in `html` a browser runs as JS. */
+function script_type(attrs: string): string {
+	const t = TYPE_RE.exec(attrs);
+	return (t?.[1] ?? t?.[2] ?? t?.[3] ?? '').split(';')[0]!.trim();
+}
+
+/** The text of each inline script in `html` a browser runs as JS (the HTML spec's JavaScript MIME
+ *  types, a module, or no type). */
 export function inline_scripts(html: string): string[] {
 	const out: string[] = [];
 	for (const [, attrs, body] of html.matchAll(SCRIPT_RE)) {
 		if (SRC_RE.test(attrs)) continue;
-		const t = TYPE_RE.exec(attrs);
-		const type = (t?.[1] ?? t?.[2] ?? t?.[3] ?? '').trim();
+		const type = script_type(attrs);
 		if (type === '' || JS_TYPE_RE.test(type)) out.push(body);
 	}
 	return out;
+}
+
+/** `html` without its speculation rules, so a measured load prefetches no other page. */
+export function without_speculation_rules(html: string): string {
+	return html.replace(SCRIPT_RE, (all, attrs: string) =>
+		script_type(attrs).toLowerCase() === 'speculationrules' ? '' : all
+	);
+}
+
+type Size = { raw: number; brotli: number };
+const size = (buf: Buffer): Size => ({ raw: buf.length, brotli: brotliCompressSync(buf).length });
+
+/** A page's JS weight: each response body, and each inline script of its HTML, brotli on its own. */
+export function page_total(html: string, bodies: readonly Buffer[]): Size & { files: number } {
+	if (html === '') throw new Error('size-pages: the page answered no HTML (a redirect?)');
+	const sizes = [...bodies, ...inline_scripts(html).map((code) => Buffer.from(code))].map(size);
+	return {
+		raw: sizes.reduce((n, x) => n + x.raw, 0),
+		brotli: sizes.reduce((n, x) => n + x.brotli, 0),
+		files: sizes.length
+	};
+}
+
+const GATE = 'apps/palaestra/e2e/bundle-size.ts';
+const REFERENCE_RE = /\bfrom\s+'(\.\.?\/[^']+)'|new URL\('(\.\.?\/[^']+)',\s*import\.meta\.url\)/g;
+
+/** Every file the size gate reads, from the repo root: the gate and each file it names by a relative
+ *  path (an import, a `new URL(…, import.meta.url)`), followed through the scripts, packages left out
+ *  (their builds are hashed on their own). */
+export function size_tool_files(root: string): string[] {
+	const seen = new Set<string>();
+	const visit = (rel: string): void => {
+		if (seen.has(rel)) return;
+		const abs = join(root, rel);
+		if (!existsSync(abs) || !statSync(abs).isFile()) return;
+		seen.add(rel);
+		if (!rel.endsWith('.ts')) return;
+		for (const [, from, url] of readFileSync(abs, 'utf8').matchAll(REFERENCE_RE)) {
+			const next = relative(root, resolve(dirname(abs), (from ?? url)!))
+				.split(sep)
+				.join('/');
+			if (!next.startsWith('packages/') && !next.startsWith('..')) visit(next);
+		}
+	};
+	visit(GATE);
+	return [...seen].sort();
+}
+
+/** A hash of what every file the size gate reads holds. */
+export function size_tool_key(root: string): string {
+	const hash = createHash('sha256');
+	for (const f of size_tool_files(root))
+		hash
+			.update(`${f}\0`)
+			.update(readFileSync(join(root, f)))
+			.update('\0');
+	return hash.digest('hex').slice(0, 16);
 }
 
 /** What says a measured load was not a working page: none when it was. */
