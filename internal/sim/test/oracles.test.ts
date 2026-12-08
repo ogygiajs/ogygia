@@ -281,7 +281,7 @@ describe('normalize', () => {
 
 		it('reads the cut the server recorded on the answer, never which fault fired', async () => {
 			const [none, one] = [await page(''), await page(sheet)];
-			const sides = ['shown', 'fresh'];
+			const sides = ['shown', 'fresh'] as const;
 			expect(
 				cut_sheets_out(world(load('shown'), load('fresh', CANCELLED)), url, sides, one, none)
 			).toEqual([none, none]);
@@ -295,7 +295,7 @@ describe('normalize', () => {
 
 		it('sets a sheet aside only where the side without it is the side that was cut', async () => {
 			const [none, one, two] = [await page(''), await page(sheet), await page(sheet + sheet)];
-			const sides = ['shown', 'fresh'];
+			const sides = ['shown', 'fresh'] as const;
 			const fresh_cut = world(load('shown'), load('fresh', CANCELLED));
 			// the cut side has none: the whole side's sheet is set aside
 			expect(cut_sheets_out(fresh_cut, url, sides, one, none)).toEqual([none, none]);
@@ -310,7 +310,7 @@ describe('normalize', () => {
 
 		it('mirrored: where the shown side was cut, a sheet is set aside only when the shown side has none', async () => {
 			const [none, one, two] = [await page(''), await page(sheet), await page(sheet + sheet)];
-			const sides = ['shown', 'fresh'];
+			const sides = ['shown', 'fresh'] as const;
 			const shown_cut = world(load('fresh'), load('shown', CANCELLED));
 			expect(cut_sheets_out(shown_cut, url, sides, none, one)).toEqual([none, none]);
 			// the cut side kept the sheet as the whole side did: no false failure
@@ -326,7 +326,7 @@ describe('normalize', () => {
 			const owned = await page(
 				'<template data-og-head="x-gen-box.shadow" data-og-owner="a1"><style>b{color:red}</style></template>'
 			);
-			const sides = ['shown', 'fresh'];
+			const sides = ['shown', 'fresh'] as const;
 			const after = world(load('shown'), load('fresh'), hole('fresh', CANCELLED));
 			expect(cut_sheets_out(after, url, sides, owned, none)).toEqual([none, none]);
 			expect(cut_sheets_out(after, url, sides, owned, one)).toEqual([one, one]);
@@ -354,7 +354,10 @@ describe('normalize', () => {
 				{ from: 'shown', url: 'https://app.test/p5' },
 				hole('shown', CANCELLED)
 			);
-			expect(cut_sheets_out(back, url, ['shown', 'fresh'], none, one)).toEqual([none, none]);
+			expect(cut_sheets_out(back, url, ['shown', 'fresh'] as const, none, one)).toEqual([
+				none,
+				none
+			]);
 		});
 	});
 

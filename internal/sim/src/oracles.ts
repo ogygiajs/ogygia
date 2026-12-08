@@ -212,11 +212,7 @@ type Answer = World['network']['exchanges'][number];
 /** `realm`'s last answer for the page at `path`. */
 function last_load(world: World, realm: string, path: string): Answer | undefined {
 	return world.network.exchanges.findLast(
-		(e) =>
-			e.from === realm &&
-			e.for === undefined &&
-			e.method === 'GET' &&
-			new URL(e.url).pathname === path
+		(e) => e.from === realm && e.method === 'GET' && new URL(e.url).pathname === path
 	);
 }
 
@@ -244,8 +240,8 @@ function cut_for(world: World, realm: string, path: string): boolean {
 }
 
 /**
- * `shown` and `fresh` where a render that one of `realms` loaded, its page or a region answer, was
- * cut short ({@link cut_for}): each shadow sheet without the hosts that own it (a sheet the cut
+ * `shown` and `fresh` where a render the shown realm or the first fresh load's realm loaded, its
+ * page or a region answer, was cut short ({@link cut_for}): each shadow sheet without the hosts that own it (a sheet the cut
  * page's hosts would own came only from its region answers'), and, where the side that was cut has
  * no sheet at all (its hosts have no shadow root that needs one), one copy of each sheet the other
  * side holds left out, as {@link rewrite_rendered} excuses their render; a sheet the whole side
@@ -254,14 +250,13 @@ function cut_for(world: World, realm: string, path: string): boolean {
 export function cut_sheets_out(
 	world: World,
 	url: string,
-	realms: readonly string[],
+	[shown_realm, fresh_realm]: readonly [string, string],
 	shown: string,
 	fresh: string
 ): [string, string] {
 	const path = new URL(url).pathname;
-	const [shown_realm, ...fresh_realms] = realms;
-	const shown_cut = shown_realm !== undefined && cut_for(world, shown_realm, path);
-	const fresh_cut = fresh_realms.some((r) => cut_for(world, r, path));
+	const shown_cut = cut_for(world, shown_realm, path);
+	const fresh_cut = cut_for(world, fresh_realm, path);
 	if (!shown_cut && !fresh_cut) return [shown, fresh];
 	const [a, b] = [unowned(shown), unowned(fresh)];
 	if (shown_cut && shadow_sheets(a).length === 0) return [a, one_of_each_out(b)];
@@ -677,7 +672,6 @@ async function as_fresh(
 			world.answers_of(tab.realm)
 		);
 	const fresh = await fresh_load(world, v, url, 'fresh');
-	const fresh_realms = [fresh.tab.realm];
 	// (no reference: the build the page is of could not give it again, its stored copies dropped and
 	// a newer build's handed out instead, gen 131, seed 131003)
 	if (world.astray(fresh.tab.realm)) return null;
@@ -716,7 +710,6 @@ async function as_fresh(
 	let diff = '';
 	for (const n of [2, 3]) {
 		const more = await fresh_load(world, v, url, `fresh-${n}`, (n - 1) * 7);
-		fresh_realms.push(more.tab.realm);
 		looks.push(whole(view(more.tab.page.mainFrame.document as unknown as Document)));
 		await world.browsers.close(more.visitor, more.tab);
 		for (const other of looks.slice(0, -1)) {
@@ -734,7 +727,7 @@ async function as_fresh(
 	const known: Array<(typeof KNOWN)[number]> = [];
 	let a = shown;
 	let b = again;
-	[a, b] = cut_sheets_out(world, url, [tab.realm, ...fresh_realms], a, b);
+	[a, b] = cut_sheets_out(world, url, [tab.realm, fresh.tab.realm], a, b);
 	for (const k of KNOWN) {
 		if ((k.seen && !k.seen(world, tab)) || !k.applies(a, b)) continue;
 		known.push(k);
