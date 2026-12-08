@@ -11,7 +11,7 @@ import { module_map_on_disk } from '../src/build/profiler-maps.ts';
 
 /** A chunk of `k` modules, six lines of code each, every one opening with an import the bundler
  *  dropped, and the bundle that names them. */
-function server_chunk(k: number) {
+function server_chunk(k: number, moved = 0) {
 	const modules: Record<string, { code: string }> = {};
 	const parts: string[] = ['"use strict";'];
 	for (let i = 0; i < k; i++) {
@@ -24,7 +24,9 @@ function server_chunk(k: number) {
 		};
 		parts.push(body);
 	}
-	const code = `${parts.join('\n')}\n`;
+	// the last `moved` modules written first: each is behind the cursor when its turn comes
+	const order = [...parts.slice(parts.length - moved), ...parts.slice(0, parts.length - moved)];
+	const code = `${order.join('\n')}\n`;
 	return {
 		'chunks/server.js': { type: 'chunk', fileName: 'chunks/server.js', code, modules }
 	} as Record<string, unknown>;
@@ -36,6 +38,12 @@ for (const k of [1000, 10000, 30000])
 		({ bundle }) => build_module_map(bundle, '/app').map.chunks['chunks/server.js']?.length,
 		{ setup: () => ({ bundle: server_chunk(k) }) }
 	);
+
+bench(
+	'build_module_map: 1000 modules, the last 10 written first (looked for across the chunk)',
+	({ bundle }) => build_module_map(bundle, '/app').map.chunks['chunks/server.js']?.length,
+	{ setup: () => ({ bundle: server_chunk(1000, 10) }) }
+);
 
 const OUT = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'og-module-map-bench-')));
 
