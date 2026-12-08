@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { code_line, code_link } from '../src/contract/message-link.ts';
 import { code_line as island_code_line } from '../src/messages/island.ts';
 import { code_line as lazy_code_line } from '../src/runtime/lazy-link.ts';
+import { code_link as machine_code_link } from '../../machine/src/messages.ts';
 import { ERRORS } from '../src/messages/core.ts';
 import { boot_link, init } from '../src/runtime/lazy-link.ts';
 import { L_SYNC_ATTRIBUTES } from '../src/runtime/boot-link-index.ts';
@@ -60,13 +61,14 @@ describe('a coded throw carries its registered code and the contract’s link', 
 	});
 });
 
-describe('the island and lazy realms keep their own copy of code_line, the same byte for byte', () => {
+describe('the island, lazy and machine copies of the builder are the contract’s, byte for byte', () => {
 	const cases: ReadonlyArray<[string, unknown]> = [
 		['slot_not_linked', { name: 'boot' }],
 		['devalue_not_loaded', undefined],
 		['runtime_load_failed', null],
 		['island_hydrate_failed', 'not an object'],
 		['x', { a: 'one two&three=four', empty: '', none: null, missing: undefined, zero: 0 }],
+		['x', { only_null: null }],
 		['x', { long: 'y'.repeat(400) }],
 		['x', { 'é/ü': 'ñ#?' }],
 		['x', {}]
@@ -75,5 +77,6 @@ describe('the island and lazy realms keep their own copy of code_line, the same 
 		it(`${code} ${JSON.stringify(a) ?? 'undefined'}`.slice(0, 80), () => {
 			expect(island_code_line(code, a)).toBe(code_line(code, a));
 			expect(lazy_code_line(code, a)).toBe(code_line(code, a));
+			expect(machine_code_link(code, a)).toBe(code_link(code, a));
 		});
 });

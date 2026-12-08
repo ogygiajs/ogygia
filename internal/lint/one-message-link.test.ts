@@ -52,14 +52,40 @@ const HAND_WRITTEN = dedent`
 	export const a = '[ogygia] https://ogygiajs.dev/e/slot_not_linked?name=boot';
 	export const b = \`[ogygia] https://ogygiajs.dev/e/\${code}\`;
 	export const c = "console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')";
-	export const fine = 'https://ogygiajs.dev/docs/regions';
+	export const d = 'https://ogygiajs.dev' + '/e/' + code;
+	export const e = \`https://\${'og'}\` + \`ogygiajs.dev/\${'e'}/\${code}\`;
+	export const f = ['https:', '', 'ogygiajs.dev', 'e', code].join('/');
+	export const g = new URL('/e/' + code, 'https://ogygiajs.dev');
+	export const h = 'HTTPS://OGYGIAJS.DEV/E/' + code;
+	export const fine = 'https://example.com/e/' + code;
 `;
 
-test('a message link spelled by hand in package source is an error, in a string or a template', () => {
-	assert.deepEqual(lint('packages/demo/src/thrown.ts', HAND_WRITTEN), [2, 3, 4]);
+test('text naming the docs host is an error in every form: a string, a template, concatenated, joined, a URL base, any case', () => {
+	assert.deepEqual(lint('packages/demo/src/thrown.ts', HAND_WRITTEN), [2, 3, 4, 5, 6, 7, 8, 9]);
 });
 
-test('the messages contract builds the link, so it may spell it', () => {
+test('a .svelte attribute naming the docs host is an error, beside one in its script', () => {
+	const source = dedent`
+		<script lang="ts">
+			const page = 'https://ogygiajs.dev/e/a';
+		</script>
+
+		<!-- https://ogygiajs.dev in a comment is prose -->
+		<a href="https://ogygiajs.dev/e/b">{page}</a>
+	`;
+	assert.equal(lint('packages/demo/src/Link.svelte', source).length, 2);
+	assert.equal(
+		lint('packages/demo/src/Plain.svelte', '<a href="https://example.com">x</a>\n').length,
+		0
+	);
+});
+
+test('the machine is linted too: only its builder module may name the host', () => {
+	assert.deepEqual(lint('packages/machine/src/run.ts', HAND_WRITTEN), [2, 3, 4, 5, 6, 7, 8, 9]);
+	assert.deepEqual(lint('packages/machine/src/messages.ts', HAND_WRITTEN), []);
+});
+
+test('the messages contract builds the link, so it may name the host', () => {
 	assert.deepEqual(lint('packages/core/src/contract/message-link.ts', HAND_WRITTEN), []);
 });
 

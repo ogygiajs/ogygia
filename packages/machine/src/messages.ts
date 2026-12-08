@@ -255,11 +255,27 @@ type ArgsOf<C extends keyof Errors> = Parameters<Errors[C]['text']>[0];
  *  to recognize an ogygia message in console output. */
 export const MESSAGE_PAGES = 'https://ogygiajs.dev/e/';
 
+/**
+ * A code's link with its arguments, `https://ogygiajs.dev/e/<code>?<args>`: the machine's own copy of
+ * core's `code_link` (core's contract/message-link.ts), which it cannot import (core depends on the
+ * machine). An argument with no value is left out; each value is cut to 300 characters. Core's
+ * test/message-links.test.ts pins it to core's byte for byte.
+ */
+export function code_link(code: string, a?: unknown): string {
+	let query = '';
+	if (a && typeof a === 'object') {
+		const params = new URLSearchParams();
+		for (const name in a) {
+			const value = (a as Record<string, unknown>)[name];
+			if (value != null && value !== '') params.set(name, String(value).slice(0, 300));
+		}
+		query = params.toString();
+	}
+	return `${MESSAGE_PAGES}${code}${query ? `?${query}` : ''}`;
+}
+
 function line(code: string, a: Record<string, string>): string {
-	const params = new URLSearchParams();
-	for (const name in a) if (a[name] !== '') params.set(name, a[name].slice(0, 300));
-	const query = params.toString();
-	const link = `${MESSAGE_PAGES}${code}${query ? `?${query}` : ''}`;
+	const link = code_link(code, a);
 	// dev and the server word it; a production browser bundle prints the link alone. The test sits
 	// here, where it is used, so a bundler folds it and drops the tables with it.
 	const entry =

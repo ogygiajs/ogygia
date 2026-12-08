@@ -95,7 +95,6 @@ export function modulepreload_tag(href: string): string {
 	return `<link rel="modulepreload" href="${href}" fetchpriority="low">`;
 }
 
-/** The runtime script's `onerror`: its message code's link (messages/core.ts `runtime_load_failed`). */
 /** The runtime script's `onerror`: its code's line in the console, in single quotes (it is a
  *  double-quoted attribute's value). */
 export const runtime_load_failed_script: string = `console.error('${code_line('runtime_load_failed')}')`;
