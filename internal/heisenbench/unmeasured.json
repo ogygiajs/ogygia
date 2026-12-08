@@ -3049,8 +3049,8 @@
 			"reason": "per read of looked-up page.data in a render for a page: one WeakMap read (and one LookedUpFacts the first time), no hashing; proven in packages/core/test/render-cache-page-identity.test.ts"
 		},
 		{
-			"id": "packages/core/src/dev-server.ts > dev_server",
-			"reason": "one read of a process slot (hidden state by design: core's handle module writes it once as it loads), constant work; packages/devtools/e2e/profiler-dev-open.spec.ts and profiler-node-env.spec.ts check both answers (#2697)"
+			"id": "packages/core/src/dev-server.ts > shared:0~03d412 > make",
+			"reason": "builds the process slot's first value once per process (false until core's handle module writes it), constant work; packages/devtools/e2e/profiler-dev-open.spec.ts and profiler-node-env.spec.ts check both answers (#2697)"
 		},
 		{
 			"id": "packages/core/src/server/render-page.ts > render_page_facts_tag",
