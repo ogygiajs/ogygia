@@ -201,19 +201,6 @@ export const KNOWN: ReadonlyArray<{
 /** A shadow root's sheet an answer lifted into the head (rewrite restore.ts), as a normalized line. */
 const SHADOW_SHEET_LINE = /^( *)<template data-og-head="[^"]*"[^>]*>$/;
 
-/** A normalized DOM with each shadow sheet in its head (and its lines) left out. */
-function shadow_sheets_out(s: string): string {
-	const out = s.split('\n');
-	for (let i = out.length - 1; i >= 0; i--) {
-		const m = SHADOW_SHEET_LINE.exec(out[i]);
-		if (!m) continue;
-		let end = i + 1;
-		while (end < out.length && out[end].startsWith(`${m[1]}  `)) end++;
-		out.splice(i, end - i);
-	}
-	return out.join('\n');
-}
-
 /** The shadow sheets a normalized DOM holds. */
 function shadow_sheets(s: string): string[] {
 	return s.split('\n').filter((l) => SHADOW_SHEET_LINE.test(l));
@@ -233,29 +220,36 @@ function last_load(world: World, realm: string, path: string): Answer | undefine
 	);
 }
 
-/** True when a point that leaves a rewrite's elements unrendered on purpose fired while the server
- *  made `answer` (a render that threw, a cancel, a split chunk): a render cut short. */
+/** True when the server said it cut `answer`'s render short (`Exchange.render_cut`). */
 function cut_short(answer: Answer | undefined): boolean {
-	return (answer?.fired ?? []).some((p) => UNRENDERED_BY.some((u) => p.startsWith(u)));
+	return answer?.render_cut !== undefined;
 }
 
-/** True when the page at `path` that `realm` loaded last, or a region answer `realm` was sent, was
- *  {@link cut_short}. */
+/** True when the page at `path` that `realm` loaded last, or a region answer `realm` was sent after
+ *  that load, was {@link cut_short}. A page the router shows again from its cache arrived at its last
+ *  fetch, so region answers for pages shown between count for it (a known limit). */
 function cut_for(world: World, realm: string, path: string): boolean {
+	const load = last_load(world, realm, path);
+	if (load === undefined) return false;
 	return (
-		cut_short(last_load(world, realm, path)) ||
+		cut_short(load) ||
 		world.network.exchanges.some(
-			(e) => e.from === realm && new URL(e.url).pathname === '/__ogygia__' && cut_short(e)
+			(e) =>
+				e.from === realm &&
+				e.id > load.id &&
+				new URL(e.url).pathname === '/__ogygia__' &&
+				cut_short(e)
 		)
 	);
 }
 
 /**
  * `shown` and `fresh` where a render that one of `realms` loaded, its page or a region answer, was
- * cut short on purpose ({@link cut_for}): each shadow sheet without the hosts that own it (a sheet
- * the cut page's hosts would own came only from its region answers'), and every sheet left out
- * where one side has none (its hosts have no shadow root that needs one), as
- * {@link rewrite_rendered} excuses their render. Otherwise as they are.
+ * cut short ({@link cut_for}): each shadow sheet without the hosts that own it (a sheet the cut
+ * page's hosts would own came only from its region answers'), and, where the side that was cut has
+ * no sheet at all (its hosts have no shadow root that needs one), one copy of each sheet the other
+ * side holds left out, as {@link rewrite_rendered} excuses their render; a sheet the whole side
+ * holds twice still differs. Otherwise as they are.
  */
 export function cut_sheets_out(
 	world: World,
@@ -265,11 +259,35 @@ export function cut_sheets_out(
 	fresh: string
 ): [string, string] {
 	const path = new URL(url).pathname;
-	if (!realms.some((r) => cut_for(world, r, path))) return [shown, fresh];
+	const [shown_realm, ...fresh_realms] = realms;
+	const shown_cut = shown_realm !== undefined && cut_for(world, shown_realm, path);
+	const fresh_cut = fresh_realms.some((r) => cut_for(world, r, path));
+	if (!shown_cut && !fresh_cut) return [shown, fresh];
 	const [a, b] = [unowned(shown), unowned(fresh)];
-	return (shadow_sheets(a).length === 0) === (shadow_sheets(b).length === 0)
-		? [a, b]
-		: [shadow_sheets_out(a), shadow_sheets_out(b)];
+	if (shown_cut && shadow_sheets(a).length === 0) return [a, one_of_each_out(b)];
+	if (fresh_cut && shadow_sheets(b).length === 0) return [one_of_each_out(a), b];
+	return [a, b];
+}
+
+/** A normalized DOM with the first copy of each distinct shadow sheet (its lines) left out. */
+function one_of_each_out(s: string): string {
+	const out = s.split('\n');
+	const seen = new Set<string>();
+	for (let i = 0; i < out.length; i++) {
+		const m = SHADOW_SHEET_LINE.exec(out[i]);
+		if (!m) continue;
+		let end = i + 1;
+		while (end < out.length && out[end].startsWith(`${m[1]}  `)) end++;
+		const block = out
+			.slice(i, end)
+			.map((l) => l.trimStart())
+			.join('\n');
+		if (seen.has(block)) continue;
+		seen.add(block);
+		out.splice(i, end - i);
+		i--;
+	}
+	return out.join('\n');
 }
 
 /** A normalized DOM with each shadow sheet's owners left out. */
@@ -1789,15 +1807,11 @@ export function text_restored(tab: Tab, world: World): Broken | null {
 		: { oracle: 'text-restored', detail: `${tab.page.mainFrame.url}: ${wrong.join('\n')}` };
 }
 
-/** The points that leave a rewrite's element unrendered on purpose: the packages' and the random
- *  app's own. */
-const UNRENDERED_BY: readonly string[] = ['rewrite.', 'gen.reshape-'];
-
 /**
  * A REWRITE RENDERS EVERY ELEMENT IT MATCHES, AND ONLY THE OUTERMOST: the page's HTML as it came
  * (`Exchange.rewrite_misses`) holds no outermost matched element the render never reached, unless
- * a rewrite point fired while the server answered it (a render that threw, a cancel, a split
- * chunk), and never an element rendered inside one left unrendered, whatever fired. An unrendered
+ * the server said it cut that render short ({@link cut_short}: a render that threw, a cancel), and
+ * never an element rendered inside one left unrendered, cut or not. An unrendered
  * element is still a correct page, so no other oracle tells a rewrite that rendered nothing from
  * one that worked. A document the network changed is not judged.
  */

@@ -24,7 +24,14 @@ import {
 import { Cdn } from './cdn.ts';
 import { Loop } from './loop.ts';
 import { use_v8_modules } from './modules.ts';
-import { ANSWERED_BY, ELSEWHERE, Network, answering_now, type FaultClass } from './network.ts';
+import {
+	ANSWERED_BY,
+	ELSEWHERE,
+	Network,
+	answering_now,
+	note_answering,
+	type FaultClass
+} from './network.ts';
 import { install, platform } from './platform.ts';
 import { rng, type Rng } from './rng.ts';
 import { server_fetch } from './server-fetch.ts';
@@ -300,7 +307,8 @@ export class World {
 				const ex = fired ? answering_now() : undefined;
 				if (ex !== undefined) (ex.fired ??= []).push(point);
 				return fired;
-			}
+			},
+			noted: (_, fact, detail) => note_answering(fact, detail)
 		});
 		const restore_platform = install(globalThis, host);
 		const restore_symbols = own_symbols();
