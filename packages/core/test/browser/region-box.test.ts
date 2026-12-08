@@ -55,7 +55,7 @@ it('a region with a box of its own is read by it', () => {
 	expect((box?.bottom ?? 0) - (box?.top ?? 0)).toBeCloseTo(70, 0);
 });
 
-it('the box agrees with the viewport watch: on screen, it crosses the screen; with no box, it is not on screen, unless it is an element with no size yet, which may grow (#2470 review 9)', () => {
+it('the box agrees with the viewport watch: on screen, it crosses the screen; with no box, it is not on screen, unless it is an element with no size yet, which may grow (#2470 review 9), or a region with nothing in it, which lies where it sits (#2722)', () => {
 	for (const inner of [
 		'<div style="height: 40px"></div>',
 		'<span style="display:contents"><div style="height: 30px"></div></span>',
@@ -74,7 +74,9 @@ it('the box agrees with the viewport watch: on screen, it crosses the screen; wi
 		root?.remove();
 		const near = region(inner);
 		const near_box = drawn_box(near);
-		expect(on_screen(near), inner).toBe(near_box !== null || inner.includes('height: 0'));
+		expect(on_screen(near), inner).toBe(
+			near_box !== null || inner.includes('height: 0') || inner === ''
+		);
 		root?.remove();
 	}
 });

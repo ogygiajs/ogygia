@@ -4905,6 +4905,10 @@
 			"reason": "browser only: one computed style read of a box-less piece"
 		},
 		{
+			"id": "packages/core/src/runtime/viewport.ts > holds_nothing",
+			"reason": "browser only, per settle of a box-less region that draws no text: one child read, one box list, one computed style, then its direct text nodes"
+		},
+		{
 			"id": "packages/core/src/runtime/viewport.ts > up",
 			"reason": "browser only: one parent step, through a shadow root to its host"
 		},

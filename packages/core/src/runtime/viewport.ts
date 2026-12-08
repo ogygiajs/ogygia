@@ -8,6 +8,7 @@ type Seen = { crosses: boolean; w: number; h: number };
 
 const { depth: DEPTH, budget: BUDGET, pieces, hidden, opaque, union } = REACH;
 const NONE: readonly Element[] = [];
+const NOTHING: Box = { top: Infinity, bottom: -Infinity, left: Infinity, right: -Infinity };
 const SWAPS: MutationObserverInit = { childList: true, characterData: true, subtree: true };
 const MOVES: MutationObserverInit = { childList: true, attributes: true };
 
@@ -68,6 +69,14 @@ function text_box(el: Element, depth: number, read: (el: Element) => Seen | unde
 	return box;
 }
 
+// @why a region with nothing in it (client-only: the server renders none of it) and no box at all (`display: contents`; an empty element with a zero-width box has a place of its own) draws nothing, so it lies where it sits: the empty box, which the nearest ancestor with a box holds, places it; early, never late (test: test/browser/region-box.test.ts › an empty region (client-only, nothing rendered on the server), below the fold, wakes once it is scrolled to, not before, and only once (#2722))
+function holds_nothing(el: Element): boolean {
+	if (pieces(el, 0).length || el.getClientRects().length || hidden(el)) return false;
+	for (let n = el.firstChild; n; n = n.nextSibling)
+		if (n.nodeType === 3 && /\S/.test((n as Text).data)) return false;
+	return true;
+}
+
 function up(n: Element): Element | null {
 	return n.parentElement ?? (n.parentNode as ShadowRoot | null)?.host ?? null;
 }
@@ -109,7 +118,7 @@ function place(
 	let box: Element | null = null;
 	const text =
 		on === false && own && !(own.w > 0 && own.h > 0) && el.isConnected
-			? text_box(el, DEPTH, read)
+			? (text_box(el, DEPTH, read) ?? (holds_nothing(el) ? NOTHING : null))
 			: null;
 	if (text) {
 		box = laid_out(el, text);
@@ -438,7 +447,7 @@ export function on_screen(el: Element): boolean {
 	);
 }
 
-// @why IntersectionObserver counts a box that only touches the screen's edge as crossing, and an element with no box (display: contents or none) never (test: test/browser/region-box.test.ts › the box agrees with the viewport watch: on screen, it crosses the screen; with no box, it is not on screen, unless it is an element with no size yet, which may grow (#2470 review 9))
+// @why IntersectionObserver counts a box that only touches the screen's edge as crossing, and an element with no box (display: contents or none) never (test: test/browser/region-box.test.ts › the box agrees with the viewport watch: on screen, it crosses the screen; with no box, it is not on screen, unless it is an element with no size yet, which may grow (#2470 review 9), or a region with nothing in it, which lies where it sits (#2722))
 function measure(el: Element): Seen {
 	const r = el.getBoundingClientRect();
 	return {
