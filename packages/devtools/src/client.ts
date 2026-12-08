@@ -1,8 +1,6 @@
 /**
  * The BROWSER half of `devtools()` with the dock on: the realm (realm.ts: the hook record the dock's
  * readers read, the profiler's beacon, the leftovers watch) and the dock's launcher.
- * `devtools({ dock: false, profiler })` registers client-amondin.ts instead, so its build keeps the
- * beacon's hooks alone.
  */
 import { defineClient, type ClientPlugin } from '@ogygia/core/plugin/client';
 import { devtools_switched_on } from '@ogygia/core/internal/instruments';

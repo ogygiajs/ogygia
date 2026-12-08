@@ -1,7 +1,6 @@
 /**
- * The BROWSER half of `devtools({ dock: false, profiler })`: the profiler's beacon alone, so the build
- * keeps only the runtime hooks the beacon reads. With both off, no browser half ships (vite.ts). With
- * the dock on, the realm (realm.ts) calls `beacon_hook`.
+ * The BROWSER half of the profiler without the dock: its beacon alone, so the build keeps only the
+ * runtime hooks the beacon reads. With the dock on, the realm (realm.ts) calls `beacon_hook`.
  */
 import { defineClient, type ClientPlugin } from '@ogygia/core/plugin/client';
 import type { RuntimeHookName, RuntimeHooks } from '@ogygia/core/plugin/client';

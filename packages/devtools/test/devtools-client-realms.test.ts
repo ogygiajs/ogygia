@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { devtools } from '../src/vite.ts';
 import beacon_realm from '../src/client-amondin.ts';
+import { check, dead_fields, table } from '@ogygia/machine/testing';
+import { DEVTOOLS_SHIPS } from '../src/ships.ts';
 
 const BEACON_HOOKS = [
 	'criticalSettled',
@@ -48,5 +50,19 @@ describe("devtools' browser realms", () => {
 		const prof = definition_of({ dock: false, profiler: true });
 		expect(prof.client).toMatch(/\/client-amondin\.(ts|js)$/);
 		expect(prof.server).toMatch(/\/server\.(ts|js)$/);
+	});
+
+	it('one table says which halves ship, and with both off it ships nothing', () => {
+		check(DEVTOOLS_SHIPS, {
+			'both off ships nothing': (r) =>
+				!('plan' in r) ||
+				r.input.dock ||
+				r.input.profiler ||
+				(r.plan.client === null && !r.plan.server && !r.plan.events && !r.plan.measure),
+			'a browser half needs its server half': (r) =>
+				!('plan' in r) || r.plan.client === null || r.plan.server
+		});
+		expect(dead_fields(DEVTOOLS_SHIPS)).toEqual([]);
+		expect(table(DEVTOOLS_SHIPS)).toMatchSnapshot();
 	});
 });
