@@ -78,5 +78,4 @@ export * as seen from './ports/seen.ts';
 export * as storage from './ports/storage.ts';
 /** Rare branches a simulated run takes on purpose: `fires(point)`. Rules builds only. */
 export * as buggify from './ports/buggify.ts';
-/** Facts a simulated run reads back: `say(fact, detail)`. Rules builds only. */
 export * as noted from './ports/noted.ts';
