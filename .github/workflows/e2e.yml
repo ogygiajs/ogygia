@@ -438,7 +438,7 @@ jobs:
       - name: Install and build core and the compiler (this PR)
         run: |
           pnpm install --frozen-lockfile
-          pnpm turbo run build --filter=@ogygia/core... --filter=@ogygia/compiler... --filter=@ogygia/rewrite...
+          pnpm turbo run build --filter=@ogygia/core... --filter=@ogygia/compiler... --filter=@ogygia/rewrite... --filter=one-island^...
 
       - name: Install and build core and the compiler (the base)
         working-directory: .size-base
@@ -447,7 +447,13 @@ jobs:
           filters=(--filter=@ogygia/core... --filter=@ogygia/rewrite...)
           # (a base from before @ogygia/compiler has the runtime entry inside core)
           if [ -d packages/compiler ]; then filters+=(--filter=@ogygia/compiler...); fi
+          # (the size gate's page apps, once the base has them: their packages, built)
+          if [ -d apps/one-island ]; then filters+=(--filter=one-island^...); fi
           pnpm turbo run build "${filters[@]}"
+
+      # (the size gate's pages load in Chromium)
+      - name: Install Chromium
+        run: pnpm exec playwright install chromium
 
       - name: Measure the base
         run: node apps/palaestra/e2e/bundle-size.ts --core .size-base/packages/core --json > size-base.json
