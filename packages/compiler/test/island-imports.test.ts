@@ -242,7 +242,15 @@ describe('what a module may import that its text does not name', () => {
 	});
 
 	test('literal imports, static and import(), leave nothing unseen', () => {
-		expect(unseen("import a from './a';\nconst b = import('./b');\n", 'a.ts')).toBe(false);
+		expect(
+			unseen(
+				`${dedent`
+					import a from './a';
+					const b = import('./b');
+				`}\n`,
+				'a.ts'
+			)
+		).toBe(false);
 		expect(
 			unseen(
 				`${dedent`
