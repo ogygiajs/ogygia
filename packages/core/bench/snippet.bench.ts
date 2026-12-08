@@ -68,3 +68,23 @@ bench(
 		scale: (_, k) => ({ held: rows(5_000 * k).map((r) => ({ ...r, m: new Map([['k', r.id]]) })) })
 	}
 );
+
+bench(
+	'props prep: 5,000 plain records, each record asked its kind',
+	({ held }) => prepare_region_props({ rows: held }),
+	{
+		setup: () => ({ held: rows(5_000) }),
+		scale: (_, k) => ({ held: rows(5_000 * k) })
+	}
+);
+
+const bare = (n: number) => rows(n).map((r) => Object.assign(Object.create(null) as object, r));
+
+bench(
+	'props prep: 5,000 null-prototype records, each record asked its kind',
+	({ held }) => prepare_region_props({ rows: held }),
+	{
+		setup: () => ({ held: bare(5_000) }),
+		scale: (_, k) => ({ held: bare(5_000 * k) })
+	}
+);

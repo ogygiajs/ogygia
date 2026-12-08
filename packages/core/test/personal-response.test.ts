@@ -24,7 +24,7 @@ describe('mark_personal', () => {
 		}
 		expect(said.some((a) => String(a[0]).includes('personal_response_unmarked'))).toBe(true);
 	});
-	it('an immutable response a cut render cannot mark no-store is said', () => {
+	it('an immutable response a cut render cannot mark no-store is said as a cut, not as a page for one browser', () => {
 		const said: unknown[][] = [];
 		const warn = vi.spyOn(console, 'warn').mockImplementation((...a: unknown[]) => {
 			said.push(a);
@@ -34,6 +34,7 @@ describe('mark_personal', () => {
 		} finally {
 			warn.mockRestore();
 		}
-		expect(said.some((a) => String(a[0]).includes('personal_response_unmarked'))).toBe(true);
+		expect(said.some((a) => String(a[0]).includes('cut_response_unmarked'))).toBe(true);
+		expect(said.some((a) => String(a[0]).includes('personal_response_unmarked'))).toBe(false);
 	});
 });

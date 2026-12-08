@@ -176,7 +176,7 @@ import {
 	TESTING_PARAM,
 	switch_in_url
 } from './contract/switch.ts';
-import { mark_cut, mark_personal } from './server/personal-response.ts';
+import { cut_render, mark_cut, mark_personal } from './server/personal-response.ts';
 import { OgygiaError, warn } from './messages/server.ts';
 import { ERRORS, WARNINGS } from './messages/core.ts';
 import { define_messages, dev_or_prerender } from './contract/messages.ts';
@@ -847,7 +847,7 @@ class OgygiaHandle {
 		});
 		if (out.head) bag.transform_head = out.head;
 		if (out.body) bag.transform_body = out.body;
-		bag.facts.cut ??= pass.cut?.() ?? null;
+		cut_render(bag.facts, pass.cut?.() ?? null);
 		return out.html;
 	}
 

@@ -43,6 +43,7 @@
  * unit tests exercise both ends against a real devalue round trip.
  */
 import { BROWSER } from 'esm-env';
+import { brand_lost, builtin_proto } from './portable-form.ts';
 
 // The client half (tag + reviver) is a leaf of its own: seed-ref-reviver.ts says why.
 export {
@@ -145,8 +146,12 @@ export function json_node(memo: MeasureMemo, v: object): boolean {
 	return p !== undefined && p !== IN_PROGRESS && (p & F_JSON) !== 0;
 }
 
-function is_array_proto(proto: unknown): boolean {
-	return Array.isArray(proto) || proto === Object.prototype;
+function is_array_proto(proto: object | null): boolean {
+	return (
+		proto === Array.prototype ||
+		proto === Object.prototype ||
+		(Array.isArray(proto) && builtin_proto(proto))
+	);
 }
 
 /**
@@ -200,6 +205,10 @@ function measure_at(
 	// A plain-looking object carrying a SYMBOL key is a branded value (a held region, an og.$ fn
 	// descriptor, a hub brand) that a devalue reducer claims: JSON would drop the brand and a seed
 	// reference would copy it without one. Opaque, like a class instance.
+	if (!array && brand_lost(v) !== null) {
+		nodes.set(v, P_OPAQUE);
+		return P_OPAQUE;
+	}
 	if (!array && Object.getOwnPropertySymbols(v).length > 0) {
 		nodes.set(v, P_OPAQUE);
 		return P_OPAQUE;
@@ -230,7 +239,8 @@ function measure_at(
 		if (
 			!BROWSER &&
 			lanes & F_JSON &&
-			(Reflect.ownKeys(v).length !== v.length + 1 || !is_array_proto(Object.getPrototypeOf(v)))
+			(Reflect.ownKeys(v).length !== v.length + 1 ||
+				!is_array_proto(Object.getPrototypeOf(v) as object | null))
 		)
 			lanes &= ~F_JSON;
 	} else {

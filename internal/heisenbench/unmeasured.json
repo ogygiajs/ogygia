@@ -3377,6 +3377,14 @@
 			"reason": "answers true once the store's write settled, constant work; proven in packages/postrender/test/requests.test.ts"
 		},
 		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > cut_response_unmarked > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > cut_response_unmarked > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
 			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > personal_response_unmarked > details",
 			"reason": "a message table entry: wording only"
 		},
@@ -7429,8 +7437,16 @@
 			"reason": "the dev boundary check's wording: one name per store member a store would lose, a handful per store"
 		},
 		{
-			"id": "packages/core/src/region-snippet.ts > read_failed",
-			"reason": "only after reading an island's props threw: one probe per prop to name the one that threw, then one coded error; proven in packages/core/test/plain-function-prop.test.ts"
+			"id": "packages/core/src/messages/core.ts > ERRORS > value_lost_its_prototype > text",
+			"reason": "an error's one-line text: one template string, only when a value cut off from its prototype is refused"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > ERRORS > value_lost_its_prototype > details",
+			"reason": "an error's details: one template string, only when a value cut off from its prototype is refused"
+		},
+		{
+			"id": "packages/core/src/portable-form.ts > Builtins > static typed_proto",
+			"reason": "one cached read of the typed array prototype, only for a typed array or DataView: a field read after the first call"
 		},
 		{
 			"id": "packages/core/src/messages/core.ts > ERRORS > snippet_freeze_not_installed > text",
@@ -11607,14 +11623,6 @@
 		{
 			"id": "packages/core/src/store-transport.ts > store_methods",
 			"reason": "walks one store's own and prototype keys, only for a store with no factory tag; proven in packages/core/test/plain-function-prop.test.ts"
-		},
-		{
-			"id": "packages/core/src/store-transport.ts > is_builtin_prototype",
-			"reason": "one set lookup per prototype store_methods walks, only for a store with no factory tag; proven in packages/core/test/plain-function-prop.test.ts"
-		},
-		{
-			"id": "packages/core/src/store-transport.ts > global_prototypes",
-			"reason": "runs once per process, the first time an untagged store's methods are read: one pass over globalThis's own names; proven in packages/core/test/plain-function-prop.test.ts"
 		},
 		{
 			"id": "packages/core/src/callback-refused.ts > refused_within",
