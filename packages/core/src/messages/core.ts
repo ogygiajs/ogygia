@@ -255,7 +255,7 @@ export const ERRORS = {
 	},
 	slot_not_linked: {
 		text: (a: { name: string }): string =>
-			`runtime chunk used the boot's \`${a.name}\` before the boot handed it its link`,
+			`runtime chunk used the boot's \`${a.name}\`, but the boot had not handed it its link yet, or its build left those places out`,
 		details: (): string => BUG
 	},
 

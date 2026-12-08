@@ -4973,6 +4973,18 @@
 			"reason": "browser only: a more urgent warm joins one whose import is already on the wire, and its graph links are raised (one preload_island_graph call, measured by its own bench)"
 		},
 		{
+			"id": "packages/core/src/runtime/router-nav.ts > nav_link",
+			"reason": "the navigation's one read of the boot link, a check of one place and a cast; constant work; its refusal proven in packages/core/test/lazy-link.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/boot-link.ts > kit_boot",
+			"reason": "a build word's pick between two constants, made once as the boot makes its link; constant work; proven in packages/core/test/browser/boot-link-index.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/boot-link.ts > graph_reader",
+			"reason": "a build word's pick between two functions, made once as the boot makes its link; constant work; proven in packages/core/test/browser/island-graph-preload.test.ts"
+		},
+		{
 			"id": "packages/core/src/runtime/boot-link.ts > no_graph",
 			"reason": "a build whose word has no graph: a router read of a fetched page's graph does nothing, constant work; proven in packages/core/test/browser/island-graph-preload.test.ts"
 		},
