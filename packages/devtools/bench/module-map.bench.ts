@@ -5,10 +5,9 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { PROFILER_MAPS_PLACEHOLDER } from '@ogygia/compiler/ids';
 import { bench } from '@bench/heisenbench/bench';
 import { build_module_map } from '../src/build/module-map.ts';
-import { fill_profiler_maps } from '../src/build/profiler-maps.ts';
+import { module_map_on_disk } from '../src/build/profiler-maps.ts';
 
 /** A chunk of `k` modules, six lines of code each, every one opening with an import the bundler
  *  dropped, and the bundle that names them. */
@@ -39,14 +38,11 @@ for (const k of [1000, 10000, 30000])
 	);
 
 const OUT = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'og-module-map-bench-')));
-const MAPS_CODE = `var maps = "${PROFILER_MAPS_PLACEHOLDER}";\nexport { maps as default };\n`;
 
 bench(
-	'fill_profiler_maps: closeBundle over 10000 modules, the chunks unchanged since writeBundle',
-	({ dir, bundle, written }) => {
-		fs.writeFileSync(path.join(dir, 'chunks/profiler-maps.js'), MAPS_CODE);
-		return fill_profiler_maps(dir, bundle, '/app', { written });
-	},
+	"closeBundle's module map over 10000 modules, the chunks on disk unchanged since writeBundle",
+	({ dir, bundle, written }) =>
+		module_map_on_disk(dir, bundle, '/app', { written }).modules['chunks/server.js']?.length,
 	{
 		setup: () => {
 			const dir = path.join(OUT, 'server');
@@ -54,13 +50,22 @@ bench(
 			const bundle = server_chunk(10000);
 			const chunk = bundle['chunks/server.js'] as { code: string };
 			fs.writeFileSync(path.join(dir, 'chunks/server.js'), chunk.code);
-			bundle['chunks/profiler-maps.js'] = {
-				type: 'chunk',
-				fileName: 'chunks/profiler-maps.js',
-				code: MAPS_CODE,
-				modules: {}
-			};
 			return { dir, bundle, written: build_module_map(bundle, '/app').map };
+		}
+	}
+);
+
+bench(
+	"closeBundle's module map over 10000 modules, a chunk rewritten after writeBundle (made again)",
+	({ dir, bundle }) => module_map_on_disk(dir, bundle, '/app').modules['chunks/server.js']?.length,
+	{
+		setup: () => {
+			const dir = path.join(OUT, 'rewritten');
+			fs.mkdirSync(path.join(dir, 'chunks'), { recursive: true });
+			const bundle = server_chunk(10000);
+			const chunk = bundle['chunks/server.js'] as { code: string };
+			fs.writeFileSync(path.join(dir, 'chunks/server.js'), `// rewritten\n${chunk.code}`);
+			return { dir, bundle };
 		}
 	}
 );

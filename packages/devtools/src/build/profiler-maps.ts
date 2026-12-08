@@ -109,33 +109,7 @@ export function fill_profiler_maps(
 		if (slim !== undefined) maps[`client/${chunk.split(path.sep).join('/')}`] = slim;
 	}
 	fs.rmSync(stash, { recursive: true, force: true });
-	// the module map from the chunks AS WRITTEN: a plugin can rewrite a chunk after the bundle was
-	// generated (Kit tree-shakes remote-function chunks in its writeBundle), and its lines are the
-	// ones the profile will name
-	const on_disk: Record<string, unknown> = {};
-	let unchanged = true;
-	for (const [k, v] of Object.entries(bundle)) {
-		const c = v as { type?: string; fileName?: string; code?: string };
-		if (c.type !== 'chunk' || !c.fileName) {
-			on_disk[k] = v;
-			continue;
-		}
-		let code = c.code;
-		try {
-			code = fs.readFileSync(path.join(dir, c.fileName), 'utf8');
-			// oxlint-disable-next-line ogygia/no-silent-failures -- the generated code is kept
-		} catch {}
-		if (code !== c.code) unchanged = false;
-		on_disk[k] = { ...c, code };
-	}
-	// the map writeBundle made from this very code, when no chunk changed since: computed once
-	let modules: ModuleMap['chunks'];
-	if (unchanged && options.written) modules = options.written.chunks;
-	else {
-		const made = build_module_map(on_disk, root);
-		if (made.left_out.length) options.left_out?.(made.left_out);
-		modules = made.map.chunks;
-	}
+	const { modules, on_disk } = module_map_on_disk(dir, bundle, root, options);
 	const sources: Record<string, string> = {};
 	const texts: Record<string, string> = {};
 	for (const chunk of mapless) {
@@ -171,6 +145,43 @@ export function fill_profiler_maps(
 	for (const q of quoted) code = code.split(q).join(literal);
 	fs.writeFileSync(target.file, code);
 	return true;
+}
+
+
+/** THE MODULE MAP closeBundle embeds, from the chunks AS WRITTEN: a plugin can rewrite a chunk after
+ *  the bundle was generated (Kit tree-shakes remote-function chunks in its writeBundle), and its
+ *  lines are the ones the profile will name. When no chunk changed on disk since writeBundle, the map
+ *  writeBundle made from the same code is reused: computed once per build. */
+export function module_map_on_disk(
+	dir: string,
+	bundle: Record<string, unknown>,
+	root: string,
+	options: FillOptions = {}
+): { modules: ModuleMap['chunks']; on_disk: Record<string, unknown> } {
+	const on_disk: Record<string, unknown> = {};
+	let unchanged = true;
+	for (const [k, v] of Object.entries(bundle)) {
+		const c = v as { type?: string; fileName?: string; code?: string };
+		if (c.type !== 'chunk' || !c.fileName) {
+			on_disk[k] = v;
+			continue;
+		}
+		let code = c.code;
+		try {
+			code = fs.readFileSync(path.join(dir, c.fileName), 'utf8');
+			// oxlint-disable-next-line ogygia/no-silent-failures -- the generated code is kept
+		} catch {}
+		if (code !== c.code) unchanged = false;
+		on_disk[k] = { ...c, code };
+	}
+	let modules: ModuleMap['chunks'];
+	if (unchanged && options.written) modules = options.written.chunks;
+	else {
+		const made = build_module_map(on_disk, root);
+		if (made.left_out.length) options.left_out?.(made.left_out);
+		modules = made.map.chunks;
+	}
+	return { modules, on_disk };
 }
 
 const is_data = (source: string) => source.endsWith('.json');
