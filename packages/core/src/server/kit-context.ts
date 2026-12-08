@@ -49,6 +49,9 @@ interface RenderPagePort {
 		region_id: string | null,
 		given_code: (() => boolean) | null
 	): Promise<void> | void;
+	/** The root's render and its tail, in a read set of its own: its answer carries only what its
+	 *  own islands asked for, never another answer's of the same request. */
+	answer<T>(work: () => Promise<T>): Promise<T>;
 	/** After it rendered: what its answer carries of the page it rendered for (`''`: nothing). */
 	tail(root: RenderRoot): string;
 	/** A hole minted in this render: the address part naming the page facts it renders from
@@ -107,6 +110,11 @@ export type RenderRoot = { readonly module: string; readonly wakes: boolean } | 
 /** Append to a render root's HTML: the page facts its islands read, when it rendered for a page.
  *  `root`: the render's root (a `Region` asks for the islands inside it; the root asks for its own
  *  module when it wakes). */
+/** Run a render root's render and tail as one answer: in a read set of its own on the server. */
+export function kit_page_answer<T>(work: () => Promise<T>): Promise<T> {
+	return slots.render_page?.answer(work) ?? work();
+}
+
 export function kit_page_facts_tail(root: RenderRoot): string {
 	return slots.render_page?.tail(root) ?? '';
 }

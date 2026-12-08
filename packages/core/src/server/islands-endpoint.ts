@@ -21,7 +21,7 @@ import {
 } from 'ogygia:server';
 import { signing_key } from './signing-key.ts';
 import { measures } from 'ogygia:server/server-plugins';
-import { kit_page_ready, kit_page_facts_tail } from './kit-context.ts';
+import { kit_page_answer, kit_page_ready, kit_page_facts_tail } from './kit-context.ts';
 import { hole_answer_context } from './answer-context.ts';
 import { need_page_keys, page_url_of, render_page_facts_tag } from './render-page.ts';
 import { absolutize_hole_html } from './hole-urls.ts';
@@ -341,7 +341,8 @@ export class IslandsEndpoint {
 		// users); on a miss it runs the render_body below, once for every call of its key in flight
 		// (they join it: one slot for a burst, #244). The ENDPOINT wraps its render in the
 		// concurrency gate + timeout (the inline-island path, sharing `cached_render`, does not).
-		const render_body = async (): Promise<string> => {
+		const render_body = (): Promise<string> => kit_page_answer(answer_body);
+		const answer_body = async (): Promise<string> => {
 			const mod = await load();
 			const rendered = render(mod.default as Component<Record<string, unknown>>, {
 				props,
