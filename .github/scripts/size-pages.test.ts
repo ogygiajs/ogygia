@@ -14,6 +14,7 @@ import {
 	size_filters,
 	size_tool_files,
 	size_tool_key,
+	twin_faults,
 	without_speculation_rules
 } from './size-pages.ts';
 
@@ -50,19 +51,20 @@ test("a page's app missing on this checkout stops the gate; on another checkout 
 	mkdirSync(join(root, 'apps/one-island'), { recursive: true });
 	writeFileSync(join(root, 'apps/one-island/package.json'), '{"name":"one-island"}');
 	assert.deepEqual(
-		page_apps(root, true).map((p) => p.app),
-		['apps/one-island']
+		page_apps(root, true).map((p) => p.name),
+		PAGES.filter((p) => p.app === 'apps/one-island').map((p) => p.name)
 	);
 });
 
-test('the build filters name every page app by its package, and the planner and the size job read them from here', () => {
-	assert.deepEqual(
-		size_filters(REPO, false),
-		PAGES.map((p) => {
-			const { name } = JSON.parse(readFileSync(join(REPO, p.app, 'package.json'), 'utf8'));
-			return `--filter=${name}^...`;
-		})
-	);
+test('the build filters name every page app by its package once, and the planner and the size job read them from here', () => {
+	assert.deepEqual(size_filters(REPO, false), [
+		...new Set(
+			PAGES.map((p) => {
+				const { name } = JSON.parse(readFileSync(join(REPO, p.app, 'package.json'), 'utf8'));
+				return `--filter=${name}^...`;
+			})
+		)
+	]);
 	const plan = readFileSync(join(REPO, '.github/scripts/ci-plan.ts'), 'utf8');
 	const job = readFileSync(join(REPO, '.github/workflows/e2e.yml'), 'utf8');
 	assert.match(plan, /page_packages\(/);
@@ -120,6 +122,17 @@ test("a page's total holds every response once and the bytes of its inline scrip
 	]);
 	assert.equal(total.raw, 'export const a = 1;'.length + inline.length);
 	assert.equal(total.files, 2);
+	const same = page_total(`<html><head><script>${inline}</script></head></html>`, [
+		Buffer.from('export const a = 2;')
+	]);
+	assert.equal(same.raw, total.raw);
+	assert.notEqual(same.hash, total.hash, 'same size, other bytes, other hash');
+	assert.equal(
+		page_total(`<html><script>${inline}</script></html>`, [Buffer.from('export const a = 1;')])
+			.hash,
+		total.hash,
+		'the same bytes in another HTML shell hash the same'
+	);
 	assert.throws(() => page_total('', []), /no HTML/);
 });
 
@@ -151,4 +164,53 @@ test('the size job stops where the page list fails: each read of it is a plain a
 	const reads = job.split('\n').filter((l) => l.includes('size-pages.ts'));
 	assert.equal(reads.length, 2);
 	for (const l of reads) assert.match(l, /^\s*pages=\$\(node [^)]*size-pages\.ts[^)]*\)\s*$/);
+});
+
+test('a page that must load what another loads fails on other bytes of the same size, and when either was not measured', () => {
+	const pages = [
+		{ name: 'A', blurb: '', app: 'apps/a', path: '/', regions: 1, budget: 9 },
+		{ name: 'B', blurb: '', app: 'apps/b', path: '/', regions: 1, budget: 9, same_as: 'A' }
+	];
+	const w = (files: number, brotli: number, hash = 'h') => ({ files, brotli, hash });
+	assert.deepEqual(
+		twin_faults(
+			pages,
+			new Map([
+				['A', w(3, 100)],
+				['B', w(3, 100)]
+			])
+		),
+		[]
+	);
+	assert.match(
+		twin_faults(
+			pages,
+			new Map([
+				['A', w(3, 100)],
+				['B', w(3, 100, 'other')]
+			])
+		)[0]!,
+		/^B: .*not the same bytes/
+	);
+	assert.match(twin_faults(pages, new Map([['B', w(3, 100)]]))[0]!, /must both be measured/);
+});
+
+test('the Devtools off page is One island built again with devtools({ dock: false, profiler: false }), and must load the same bytes (#2619)', () => {
+	const off = PAGES.find((p) => p.name === 'Devtools off')!;
+	const one = PAGES.find((p) => p.name === 'One island')!;
+	assert.equal(off.same_as, 'One island');
+	assert.equal(off.app, one.app);
+	assert.equal(off.path, one.path);
+	assert.deepEqual(off.build_env, { OGYGIA_SIZE_DEVTOOLS: 'off' });
+	assert.equal(one.build_env, undefined);
+	assert.match(
+		readFileSync(join(REPO, one.app, 'svelte.config.js'), 'utf8'),
+		/version: \{ name: '\d+' \}/,
+		'both builds carry the same Kit version, so a page that ships it stays the same bytes'
+	);
+	const config = readFileSync(join(REPO, one.app, 'vite.config.js'), 'utf8');
+	assert.match(
+		config,
+		/process\.env\.OGYGIA_SIZE_DEVTOOLS === 'off'\s*\?\s*\[devtools\(\{ dock: false, profiler: false \}\)\]/
+	);
 });

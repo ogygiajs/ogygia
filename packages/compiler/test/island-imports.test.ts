@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { build, type Rollup } from 'vite';
-import { island_imports } from '../src/link/island-imports.ts';
+import { island_imports, module_imports } from '../src/link/island-imports.ts';
 import { dedent } from '@ogygia/core/contract';
 
 async function built_with(verbatim: boolean): Promise<{ code: string; imports: string[] }> {
@@ -198,5 +198,69 @@ describe('the imports a module makes at run time', () => {
 		expect(island_imports(`import a from './a.js';\nconst = ;`, '/x/broken.js')).toEqual([
 			'./a.js'
 		]);
+	});
+});
+
+describe('what a module may import that its text does not name', () => {
+	const unseen = (src: string, file: string) => module_imports(src, file).unseen;
+
+	test.each<[string, string, string]>([
+		['a computed import() in a script', 'const m = import(`./w/${name}.js`);\n', 'a.ts'],
+		['import.meta.glob in a script', "const m = import.meta.glob('./w/*.ts');\n", 'a.ts'],
+		[
+			'a computed import() in a component script',
+			`${dedent`
+				<script>
+					let { name } = $props();
+					const m = import(\`./w/\${name}.svelte\`);
+				</script>
+			`}\n`,
+			'A.svelte'
+		],
+		[
+			'a computed import() in component markup',
+			`${dedent`
+				<script>
+					let { name } = $props();
+				</script>
+				{#await import(\`./w/\${name}.svelte\`) then M}<M.default />{/await}
+			`}\n`,
+			'A.svelte'
+		],
+		[
+			'import.meta.glob in a component',
+			`${dedent`
+				<script>
+					const all = import.meta.glob('./w/*.svelte', { eager: true });
+				</script>
+			`}\n`,
+			'A.svelte'
+		],
+		['a module read from its text', 'import { a } from "./a"; export const = ;\n', 'a.ts']
+	])('%s', (_, src, file) => {
+		expect(unseen(src, file)).toBe(true);
+	});
+
+	test('literal imports, static and import(), leave nothing unseen', () => {
+		expect(
+			unseen(
+				`${dedent`
+					import a from './a';
+					const b = import('./b');
+				`}\n`,
+				'a.ts'
+			)
+		).toBe(false);
+		expect(
+			unseen(
+				`${dedent`
+					<script>
+						import A from './A.svelte';
+					</script>
+					{#await import('./B.svelte') then B}<B.default />{/await}
+				`}\n`,
+				'C.svelte'
+			)
+		).toBe(false);
 	});
 });

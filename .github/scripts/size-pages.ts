@@ -14,6 +14,10 @@ export type SizePage = {
 	regions: number;
 	/** The most its JS may weigh, brotli bytes. */
 	budget: number;
+	/** Env for its app's build: one app built another way is another page. */
+	build_env?: Readonly<Record<string, string>>;
+	/** A page whose JS it must load byte for byte: the proof that what its build adds ships nothing. */
+	same_as?: string;
 };
 
 /**
@@ -29,9 +33,45 @@ export const PAGES: readonly SizePage[] = [
 		app: 'apps/one-island',
 		path: '/',
 		regions: 1,
-		budget: 48_200
+		budget: 47_650
+	},
+	{
+		name: 'Devtools off',
+		blurb:
+			'One island built with devtools({ dock: false, profiler: false }) listed: it must ship nothing (#2619)',
+		app: 'apps/one-island',
+		path: '/',
+		regions: 1,
+		budget: 47_650,
+		build_env: { OGYGIA_SIZE_DEVTOOLS: 'off' },
+		same_as: 'One island'
 	}
 ];
+
+/** What a measured page loaded: its JS files, their brotli bytes, and a hash of their contents. */
+export type PageWeight = { files: number; brotli: number; hash: string };
+
+/** Each page that must weigh what another page weighs (`same_as`) and does not, said. */
+export function twin_faults(
+	pages: readonly SizePage[],
+	measured: ReadonlyMap<string, PageWeight>
+): string[] {
+	const out: string[] = [];
+	for (const p of pages) {
+		if (p.same_as === undefined) continue;
+		const own = measured.get(p.name);
+		const twin = measured.get(p.same_as);
+		if (!own || !twin) {
+			out.push(`${p.name}: it and ${p.same_as} must both be measured`);
+			continue;
+		}
+		if (own.hash !== twin.hash)
+			out.push(
+				`${p.name}: loads ${own.files} JS files, ${own.brotli} B brotli; ${p.same_as} loads ${twin.files}, ${twin.brotli} B, and not the same bytes: what its build adds ships code`
+			);
+	}
+	return out;
+}
 
 /** The pages whose app is in the checkout at `root`. On the PR's own checkout a missing app stops
  *  the gate; on another (`base`: the PR's base, measured with `--core`) it is left out. */
@@ -46,10 +86,11 @@ export function page_apps(root: string, base: boolean): SizePage[] {
 
 /** Each page app's package name. */
 export function page_packages(root: string, base: boolean): string[] {
-	return page_apps(root, base).map(
+	const names = page_apps(root, base).map(
 		(p) =>
 			(JSON.parse(readFileSync(join(root, p.app, 'package.json'), 'utf8')) as { name: string }).name
 	);
+	return [...new Set(names)];
 }
 
 /** Turbo filters that build what each page app depends on. */
@@ -91,13 +132,21 @@ type Size = { raw: number; brotli: number };
 const size = (buf: Buffer): Size => ({ raw: buf.length, brotli: brotliCompressSync(buf).length });
 
 /** A page's JS weight: each response body, and each inline script of its HTML, brotli on its own. */
-export function page_total(html: string, bodies: readonly Buffer[]): Size & { files: number } {
+export function page_total(
+	html: string,
+	bodies: readonly Buffer[]
+): Size & { files: number; hash: string } {
 	if (html === '') throw new Error('size-pages: the page answered no HTML (a redirect?)');
-	const sizes = [...bodies, ...inline_scripts(html).map((code) => Buffer.from(code))].map(size);
+	const all = [...bodies, ...inline_scripts(html).map((code) => Buffer.from(code))];
+	const sizes = all.map(size);
+	const each = all
+		.map((b) => createHash('sha256').update(b).digest('hex'))
+		.sort((a, b) => (a < b ? -1 : Number(a > b)));
 	return {
 		raw: sizes.reduce((n, x) => n + x.raw, 0),
 		brotli: sizes.reduce((n, x) => n + x.brotli, 0),
-		files: sizes.length
+		files: sizes.length,
+		hash: createHash('sha256').update(each.join('\n')).digest('hex')
 	};
 }
 

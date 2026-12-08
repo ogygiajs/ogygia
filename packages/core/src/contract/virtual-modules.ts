@@ -146,6 +146,8 @@ export interface HydrateFeaturesModule {
 	readonly live_on: boolean;
 	readonly context: typeof import('../runtime/context.ts');
 	readonly context_on: boolean;
+	readonly head: typeof import('../runtime/head-copies.ts');
+	readonly head_on: boolean;
 }
 
 /** `ogygia:boot/remote-seeds`: the remote-seeds feature's module, `null` where the build leaves it
@@ -369,4 +371,5 @@ export interface VirtualConstants {
 	__OGYGIA_KIT_PAGES__: boolean;
 	__OGYGIA_VERSION__: string;
 	__OGYGIA_DEV_HMR_URL__: string;
+	__OGYGIA_DEV_SERVER__: boolean;
 }

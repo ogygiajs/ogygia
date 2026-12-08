@@ -9,6 +9,7 @@ const config = {
 	},
 	kit: {
 		adapter: adapter(),
+		version: { name: '1700000000000' },
 		outDir: process.env.OGYGIA_E2E_OUT_DIR
 	}
 };

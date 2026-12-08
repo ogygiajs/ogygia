@@ -6,6 +6,7 @@
  *
  * @packageDocumentation
  */
+import { dev_server } from '../dev-server.ts';
 import { render } from 'svelte/server';
 import { clock } from '@ogygia/machine';
 import type { Component } from 'svelte';
@@ -794,7 +795,7 @@ export class IslandsEndpoint {
 		// server is
 		const timed =
 			timing.queue_ms !== undefined &&
-			(import.meta.env.DEV ||
+			(dev_server() ||
 				(DEVTOOLS && event.cookies.get(DEVTOOLS_COOKIE) === DEVTOOLS_ON) ||
 				// oxlint-disable-next-line ogygia/no-silent-failures -- a failed hook was said (plugin_hook_failed); unproved is not timed
 				(!!measures && (await ask.measures(event).catch(() => undefined)) === true));

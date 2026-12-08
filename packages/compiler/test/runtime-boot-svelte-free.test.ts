@@ -239,12 +239,12 @@ describe('the compiler splits features into two static phases', () => {
 
 	it('the hydrate-phase modules import exactly the hydrate features the marks select', () => {
 		const used = generateHydrateFeaturesSource(EVERYTHING, '/rt');
-		expect(used.features.sort()).toEqual(['context', 'live', 'page', 'wire']);
+		expect(used.features.sort()).toEqual(['context', 'head', 'live', 'page', 'wire']);
 		expect(generateRemoteSeedsSource(EVERYTHING, '/rt')).toContain(
 			'export * as remote_seeds from "/rt/remote-seeds.js";'
 		);
 		const plain = generateHydrateFeaturesSource(
-			{ complete: true, hydrate: ['load'], remoteSeeds: false, page: false },
+			{ complete: true, hydrate: ['load'], remoteSeeds: false, page: false, head: false },
 			'/rt'
 		);
 		expect(plain.features).toEqual([]); // a plain app ships none of them
