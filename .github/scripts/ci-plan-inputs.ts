@@ -58,13 +58,13 @@ export function turbo_inputs(root = process.cwd()): Set<string> {
  *  entry of `git ls-tree HEAD` but the packages and apps (their check tasks' hashes cover them) and
  *  what only the lint job reads (the changesets, the lint and format config, inert files such as the
  *  root Markdown). `internal/` stays: the simulator's and the formal models' steps read it (#1531). */
-export function check_root_inputs(ls_tree: string[]): string[] {
+export function check_root_inputs(ls_tree: string[], inputs: ReadonlySet<string>): string[] {
 	return ls_tree.filter((l) => {
 		const name = l.slice(l.indexOf('\t') + 1);
 		return (
 			l !== '' &&
 			!/^(packages|apps|\.changeset|\.oxlintrc\.json|\.oxfmtrc\.json)$/.test(name) &&
-			!inert(name)
+			!inert(name, inputs)
 		);
 	});
 }
@@ -86,9 +86,11 @@ function graph_input(f: string): boolean {
 	);
 }
 
-/** A file whose change needs no test run: a changeset, Markdown outside the docs site, the
- *  licence, or a workflow other than the ones that run the tests. */
-function inert(f: string): boolean {
+/** A file whose change needs no test run: no turbo task reads it (`inputs`, turbo_inputs), and it is
+ *  a changeset, Markdown outside the docs site, the licence, or a workflow other than the ones that
+ *  run the tests. */
+function inert(f: string, inputs: ReadonlySet<string>): boolean {
+	if (inputs.has(f)) return false;
 	return (
 		f.startsWith('.changeset/') ||
 		(f.endsWith('.md') && !f.startsWith('apps/docs/')) ||
@@ -100,9 +102,9 @@ function inert(f: string): boolean {
 /** What a pull request changing `changed` needs before turbo is asked: `'everything'` when it
  *  touches the test graph itself, `'lint'` (the lint job alone, which reads every file) when every
  *  file is inert, else `'affected'`. */
-export function cheap_plan(changed: string[]): PlanScope {
+export function cheap_plan(changed: string[], inputs: ReadonlySet<string>): PlanScope {
 	if (changed.some(graph_input)) return 'everything';
-	return changed.every(inert) ? 'lint' : 'affected';
+	return changed.every((f) => inert(f, inputs)) ? 'lint' : 'affected';
 }
 
 /** The tasks of turbo's plan a job runs: on `'everything'` all of them, a cache hit too (its

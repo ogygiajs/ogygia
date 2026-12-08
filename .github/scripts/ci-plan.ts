@@ -23,6 +23,7 @@ import {
 	E2E_SLICES,
 	check_root_inputs,
 	to_run,
+	turbo_inputs,
 	turbo_scope,
 	type Slice,
 	type PlanScope
@@ -149,6 +150,7 @@ function passed(key: string): boolean {
 }
 
 // 1. the cheap path check
+const inputs = turbo_inputs();
 let changed: string[] = [];
 let scope: PlanScope = 'affected';
 if (pull_request) {
@@ -156,7 +158,7 @@ if (pull_request) {
 		.split('\n')
 		.filter(Boolean);
 	summary.push(`${changed.length} file(s) changed against ${base}.`);
-	scope = cheap_plan(changed);
+	scope = cheap_plan(changed, inputs);
 	if (scope === 'everything')
 		summary.push('The CI graph itself changed (#1926): every job runs, cache hits included.');
 	if (scope === 'lint') {
@@ -174,7 +176,7 @@ const checks_left = to_run(checks, scope);
 // The check job's own steps read root files turbo does not hash too (internal/: the simulator, the
 // formal models): `check` passing is also remembered, under the check tasks' hashes and those
 // top-level entries (ci-plan-inputs.ts check_root_inputs, #1531).
-const root_tree = check_root_inputs(ls_tree());
+const root_tree = check_root_inputs(ls_tree(), inputs);
 const check_hash = digest([...root_tree, ...checks.map((t) => `${t.taskId}:${t.hash}`)]);
 const check = checks_left.length > 0 || !passed(`check-pass-${check_hash}`);
 output('check', check ? 'true' : 'false');

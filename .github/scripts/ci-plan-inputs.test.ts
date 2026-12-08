@@ -32,6 +32,8 @@ test('every package with a browser project runs in the browser jobs, a new one i
 	assert.ok(browser_packages().includes('rewrite'));
 });
 
+const INPUTS = turbo_inputs();
+
 const TREE = [
 	'100644 blob aaa\t.oxlintrc.json',
 	'100644 blob abb\t.oxfmtrc.json',
@@ -45,7 +47,7 @@ const TREE = [
 ];
 
 test("check is remembered under the root entries its own steps read, internal/ included (#1531), and never the lint job's", () => {
-	assert.deepEqual(check_root_inputs(TREE), [
+	assert.deepEqual(check_root_inputs(TREE, INPUTS), [
 		'040000 tree ddd\tinternal',
 		'100644 blob fff\tpackage.json'
 	]);
@@ -53,12 +55,12 @@ test("check is remembered under the root entries its own steps read, internal/ i
 
 test('a change only under internal/ changes what check was remembered under (#1531)', () => {
 	const after = TREE.map((l) => l.replace('ddd\tinternal', 'ddd2\tinternal'));
-	assert.notDeepEqual(check_root_inputs(after), check_root_inputs(TREE));
+	assert.notDeepEqual(check_root_inputs(after, INPUTS), check_root_inputs(TREE, INPUTS));
 });
 
 test('a change only to the lint or format config, or the root Markdown, leaves check remembered', () => {
 	const after = TREE.map((l) => l.replace(/(aaa|abb|acc)\t/, '$1x\t'));
-	assert.deepEqual(check_root_inputs(after), check_root_inputs(TREE));
+	assert.deepEqual(check_root_inputs(after, INPUTS), check_root_inputs(TREE, INPUTS));
 });
 
 test('a PR of only Markdown, changesets or other workflows runs the lint job alone', () => {
@@ -69,8 +71,6 @@ test('a PR of only Markdown, changesets or other workflows runs the lint job alo
 	assert.equal(cheap_plan(['internal/sim/src/gen.ts'], INPUTS), 'affected');
 	assert.equal(cheap_plan(['README.md', 'packages/core/src/x.ts'], INPUTS), 'affected');
 });
-
-const INPUTS = turbo_inputs();
 
 test("a file some turbo task reads is never inert: the skill a package's check reads, a package's README, turbo's cache epoch", () => {
 	for (const f of [
