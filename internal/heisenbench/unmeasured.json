@@ -4905,20 +4905,8 @@
 			"reason": "browser only: one computed style read of a box-less piece"
 		},
 		{
-			"id": "packages/core/src/runtime/viewport.ts > holds_nothing",
-			"reason": "browser only, per settle of a box-less region that draws no text: one child read, one box list, one computed style, then its direct text nodes"
-		},
-		{
-			"id": "packages/core/src/runtime/empty-spot.ts > Spots > place",
-			"reason": "browser only, lazy, per settle of an empty box-less region: climbs its display: contents wrappers, reads its two edges, its holder's box and each scroller above it"
-		},
-		{
 			"id": "packages/core/src/runtime/empty-spot.ts > shown",
 			"reason": "browser only: one computed style of the region, one visibility check of its holder"
-		},
-		{
-			"id": "packages/core/src/runtime/empty-spot.ts > Spots > #edge",
-			"reason": "browser only, lazy: walks siblings outward, at each level up, until one draws; kept for the nodes it passed until the task ends"
 		},
 		{
 			"id": "packages/core/src/runtime/empty-spot.ts > drawn",
@@ -4945,40 +4933,84 @@
 			"reason": "browser only: four comparisons of two boxes"
 		},
 		{
-			"id": "packages/core/src/runtime/viewport.ts > SpotLoader > #done",
-			"reason": "browser only: hands the loaded chunk, or its failure, to each watch that waited"
+			"id": "packages/core/src/runtime/empty-spot.ts > clip",
+			"reason": "browser only, lazy: one computed style per ancestor up to the page, one box per scroller"
 		},
 		{
-			"id": "packages/core/src/runtime/viewport.ts > SpotLoader > place",
-			"reason": "browser only: one branch on whether the chunk is loaded, then the chunk's own place"
+			"id": "packages/core/src/runtime/empty-spot.ts > Spots > #listen",
+			"reason": "browser only, lazy: adds or removes two listeners when the first region is watched or the last let go"
 		},
 		{
-			"id": "packages/core/src/runtime/viewport.ts > SpotLoader > place > then:0~9f10f2",
-			"reason": "browser only: wraps the loaded chunk, once per page"
-		},
-		{
-			"id": "packages/core/src/runtime/viewport.ts > SpotLoader > place > then:1~0e0183",
-			"reason": "browser only: notes the chunk failed, once per page"
-		},
-		{
-			"id": "packages/core/src/runtime/viewport.ts > Tracker > #resettle",
-			"reason": "browser only: settles each watched empty region again, at most once a frame"
-		},
-		{
-			"id": "packages/core/src/runtime/viewport.ts > on_screen > place:3~d59b32 > place:2~a1b2d0",
-			"reason": "browser only: does nothing (a one-off read waits for no chunk)"
-		},
-		{
-			"id": "packages/core/src/runtime/empty-spot.ts > Spots > follow",
-			"reason": "browser only, lazy: two listeners, once per tracker while it watches an empty region"
-		},
-		{
-			"id": "packages/core/src/runtime/empty-spot.ts > Spots > follow > heard",
+			"id": "packages/core/src/runtime/empty-spot.ts > Spots > #listen > heard",
 			"reason": "browser only, lazy: one flag check per scroll or resize event"
 		},
 		{
-			"id": "packages/core/src/runtime/empty-spot.ts > clip",
-			"reason": "browser only, lazy: one computed style per ancestor up to the page, one box per scroller"
+			"id": "packages/core/src/runtime/empty-spot.ts > Spots > #measure",
+			"reason": "browser only, lazy: places each watched empty region, at most once a frame"
+		},
+		{
+			"id": "packages/core/src/runtime/empty-spot.ts > Spots > #measure > some:0~b9ee77",
+			"reason": "browser only, lazy: compares two short lists of neighbours"
+		},
+		{
+			"id": "packages/core/src/runtime/empty-spot.ts > Spots > #queue",
+			"reason": "browser only, lazy: one flag check, then one frame callback"
+		},
+		{
+			"id": "packages/core/src/runtime/empty-spot.ts > Spots > #queue > later:0~35dbcf",
+			"reason": "browser only, lazy: the frame callback that measures"
+		},
+		{
+			"id": "packages/core/src/runtime/empty-spot.ts > Spots > #rewire",
+			"reason": "browser only, lazy: observes each watched region's neighbours and ancestors again when they changed"
+		},
+		{
+			"id": "packages/core/src/runtime/empty-spot.ts > Spots > constructor",
+			"reason": "browser only, lazy: three observers, once per viewport watch"
+		},
+		{
+			"id": "packages/core/src/runtime/empty-spot.ts > Spots > constructor > again",
+			"reason": "browser only, lazy: forwards an observer report to the frame queue"
+		},
+		{
+			"id": "packages/core/src/runtime/empty-spot.ts > Spots > on",
+			"reason": "browser only, lazy: one map read per settle of an empty region"
+		},
+		{
+			"id": "packages/core/src/runtime/empty-spot.ts > edge",
+			"reason": "browser only, lazy: walks siblings outward, at each level up, until one draws; kept for the nodes it passed within one measure"
+		},
+		{
+			"id": "packages/core/src/runtime/empty-spot.ts > place",
+			"reason": "browser only, lazy, per measure of an empty region: climbs its display: contents wrappers, reads its two edges, its holder's box and each scroller above it"
+		},
+		{
+			"id": "packages/core/src/runtime/empty-spot.ts > up",
+			"reason": "browser only: one parent step, through a shadow root to its host"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > Tracker > #loaded",
+			"reason": "browser only: settles every watched element once, when the placing chunk lands"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > Tracker > #spot",
+			"reason": "browser only: one branch on whether the placing chunk is loaded"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > Tracker > #spot > then:0~a0ce3d",
+			"reason": "browser only: wraps the loaded chunk, once per viewport watch"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > Tracker > #spot > then:1~b69784",
+			"reason": "browser only: notes the chunk failed, once per viewport watch"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > Tracker > observer",
+			"reason": "browser only: makes one IntersectionObserver, once per viewport watch"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > Tracker > resettle",
+			"reason": "browser only: forwards to the settle it names"
 		},
 		{
 			"id": "packages/core/src/runtime/viewport.ts > up",

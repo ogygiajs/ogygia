@@ -25,14 +25,13 @@ export interface Watch {
 /** Places the regions with nothing in them and no box that one viewport watch (one root margin)
  *  meets, loaded on the first. A region's spot runs from the nearest thing drawn before it to the
  *  nearest thing drawn after it; it is measured again on every scroll (nested scrollers too) and
- *  resize, and whenever those neighbours cross the screen, change size or move, at most once a
+ *  resize, and whenever those neighbours cross the screen or the region moves, at most once a
  *  frame. A region is let go once the watch no longer hears it or something is put in it. */
 export class Spots {
 	readonly #watch: Watch;
 	readonly #life: Life;
 	readonly #watched = new Map<Element, Watched>();
 	readonly #io: IntersectionObserver | null;
-	readonly #ro: ResizeObserver | null;
 	readonly #mo: MutationObserver;
 	#listening: Life | null = null;
 	#queued = false;
@@ -43,7 +42,6 @@ export class Spots {
 		const again = () => this.#queue();
 		const io = watch.observer(again);
 		this.#io = io && life.watch(io);
-		this.#ro = typeof ResizeObserver === 'undefined' ? null : life.watch(new ResizeObserver(again));
 		this.#mo = life.watch(new MutationObserver(again));
 	}
 
@@ -91,12 +89,10 @@ export class Spots {
 
 	#rewire(): void {
 		this.#io?.disconnect();
-		this.#ro?.disconnect();
 		this.#mo.disconnect();
 		for (const [el, w] of this.#watched) {
 			for (const b of w.by) {
 				this.#io?.observe(b);
-				this.#ro?.observe(b);
 			}
 			for (
 				let n: Node | null = el.parentNode;

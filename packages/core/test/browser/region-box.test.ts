@@ -226,6 +226,19 @@ it('an empty region last on the page, three screens down, stays asleep on load a
 	scrollTo(0, 0);
 });
 
+it('an empty region the app moves from below the screen into a box on it, with no scroll, wakes (#2722)', async () => {
+	root = document.createElement('div');
+	root.innerHTML = `<div data-b><p>b</p></div><div style="height: ${innerHeight * 3}px"></div><div><p>a</p><ogygia-region style="display:contents"></ogygia-region></div><div style="height: ${innerHeight}px"></div>`;
+	document.body.prepend(root);
+	const el = root.querySelector('ogygia-region')!;
+	let fired = 0;
+	once_on_screen(el, '0px', () => fired++);
+	await frames(4);
+	expect(fired).toBe(0);
+	root.querySelector('[data-b]')!.append(el);
+	await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
+});
+
 it("a run of empty regions side by side reads each sibling's box once per settle (#2722)", async () => {
 	root = document.createElement('div');
 	root.innerHTML = `<p>a</p>${'<ogygia-region style="display:contents"></ogygia-region>'.repeat(60)}<div style="height: ${innerHeight * 3}px"></div><p>b</p>`;
