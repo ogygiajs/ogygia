@@ -6962,6 +6962,12 @@
 			"name": "a writable with a method added"
 		},
 		{
+			"site": "packages/rewrite/src/pass.ts > rewrite_pass > cut > abort:0",
+			"reason": "a request cancelled midway leaves the pass's work undone: the pass says so, and no store keeps the page",
+			"test": "packages/rewrite/test/render-cut.test.ts",
+			"name": "a page whose request was cancelled before its elements rendered is cut, naming the cancel"
+		},
+		{
 			"site": "packages/compiler/src/vite/server-marks.ts > server_marks > not-ok:0",
 			"reason": "a module the parser refuses gets no marks; proved by hand: reading the program anyway throws and turns the test red",
 			"test": "packages/compiler/test/server-marks-component.test.ts",
