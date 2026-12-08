@@ -43,7 +43,7 @@
  * unit tests exercise both ends against a real devalue round trip.
  */
 import { BROWSER } from 'esm-env';
-import { builtin_proto } from './portable-form.ts';
+import { brand_lost, builtin_proto } from './portable-form.ts';
 
 // The client half (tag + reviver) is a leaf of its own: seed-ref-reviver.ts says why.
 export {
@@ -205,6 +205,10 @@ function measure_at(
 	// A plain-looking object carrying a SYMBOL key is a branded value (a held region, an og.$ fn
 	// descriptor, a hub brand) that a devalue reducer claims: JSON would drop the brand and a seed
 	// reference would copy it without one. Opaque, like a class instance.
+	if (!array && brand_lost(v) !== null) {
+		nodes.set(v, P_OPAQUE);
+		return P_OPAQUE;
+	}
 	if (!array && Object.getOwnPropertySymbols(v).length > 0) {
 		nodes.set(v, P_OPAQUE);
 		return P_OPAQUE;

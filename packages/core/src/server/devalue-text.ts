@@ -10,6 +10,7 @@
  * @packageDocumentation
  */
 import { stringify } from 'devalue';
+import { brand_lost, false_plain, plain_proto } from '../portable-form.ts';
 
 type Reducers = Record<string, (value: unknown) => unknown>;
 
@@ -21,10 +22,10 @@ const NEGATIVE_ZERO = -6;
 
 // oxlint-disable-next-line no-control-regex -- devalue escapes every control character
 const ESCAPED_RE = /[\u0000-\u001f"\\<\u2028\u2029]/;
-const OBJECT_PROTO_NAMES = Object.getOwnPropertyNames(Object.prototype).sort().join('\0');
 
 class Unwritten {}
 const UNWRITTEN = new Unwritten();
+const FALSE_PLAIN = 'ogygia.false-plain';
 
 function quote(s: string): string {
 	return ESCAPED_RE.test(s) ? quote_escaped(s) : `"${s}"`;
@@ -60,15 +61,7 @@ function quote_escaped(s: string): string {
 }
 
 function is_plain(o: object): boolean {
-	const proto = Object.getPrototypeOf(o) as object | null;
-	if (
-		!(
-			proto === Object.prototype ||
-			proto === null ||
-			Object.getPrototypeOf(proto) === null ||
-			Object.getOwnPropertyNames(proto).sort().join('\0') === OBJECT_PROTO_NAMES
-		)
-	)
+	if (!plain_proto(Object.getPrototypeOf(o) as object | null) || brand_lost(o) !== null)
 		return false;
 	for (const s of Object.getOwnPropertySymbols(o))
 		if (Object.getOwnPropertyDescriptor(o, s)!.enumerable) return false;
@@ -170,5 +163,10 @@ export function devalue_text(value: unknown, reducers: Reducers): string {
 			if (claim === undefined) return fn(v);
 			return claim !== null && claim.key === key ? claim.value : undefined;
 		};
+	answered[FALSE_PLAIN] = (v) => {
+		const why = typeof v === 'object' && v !== null && !Array.isArray(v) ? false_plain(v) : null;
+		if (why !== null) throw new Error(`${why} would cross as a plain object, without it`);
+		return undefined;
+	};
 	return stringify(value, answered);
 }

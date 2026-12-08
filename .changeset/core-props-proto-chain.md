@@ -2,4 +2,4 @@
 '@ogygia/core': patch
 ---
 
-A region prop whose prototype chain hides a function, or a Map, Set or typed array cut off from its own prototype, is now refused with a coded error instead of crossing without it.
+A region prop whose prototype chain hides a function is now refused, and a Map, Set, Date, buffer or typed array cut off from its own prototype fails with a coded error instead of crossing as a plain object.

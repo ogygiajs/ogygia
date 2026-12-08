@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fc } from '@ogygia/config/sim';
 import { prepare_region_props } from '../src/region-snippet.ts';
 import { PropsWire } from '../src/server/props-wire.ts';
@@ -173,5 +173,37 @@ describe('the props check walks the real prototype chain of every value (#2570)'
 			}),
 			{ numRuns: 400 }
 		);
+	});
+});
+
+describe('with no node:util to ask, a value is asked its kind by the getters that throw for the wrong one (#2702)', () => {
+	const LOAD = Object.getOwnPropertyDescriptor(process, 'getBuiltinModule');
+	afterEach(() => {
+		if (LOAD) Object.defineProperty(process, 'getBuiltinModule', LOAD);
+	});
+
+	async function walk_without_util() {
+		vi.resetModules();
+		Object.defineProperty(process, 'getBuiltinModule', { value: undefined, configurable: true });
+		return (await import('../src/portable-form.ts')).map_functions;
+	}
+
+	it('a Map set straight to Object.prototype is still refused, and a null-prototype record crosses', async () => {
+		const map_functions = await walk_without_util();
+		const keep = (fn: unknown): unknown => fn;
+		expect(() =>
+			map_functions(Object.setPrototypeOf(new Map([['a', 1]]), Object.prototype), keep)
+		).toThrow(/a Map with no Map\.prototype/);
+		const record = Object.assign(Object.create(null) as object, { a: 1 });
+		expect(map_functions(record, keep)).toBe(record);
+	});
+});
+
+describe('the wire never writes an object as plain when its prototype is the app’s (#2702)', () => {
+	it('an object whose prototype is a null-prototype object of the app is refused, never crossing without it', () => {
+		const v = Object.create(
+			Object.assign(Object.create(null) as object, { kind: 'card' })
+		) as object;
+		expect(() => wire_of(v)).toThrow(LOUD);
 	});
 });
