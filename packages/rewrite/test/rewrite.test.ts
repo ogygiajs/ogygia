@@ -334,7 +334,7 @@ describe('element rewrites: the restore', () => {
 		const out = await chunk(doc(island('<demo-card>a</demo-card>')));
 		expect(out.body).toBe(RESTORER_SCRIPT);
 		expect(out.head).toBe(
-			'<template data-og-head="demo-card.shadow"><style>b{color:red}</style></template>'
+			'<template data-og-head="demo-card.shadow" data-og-owner="f1"><style>b{color:red}</style></template>'
 		);
 		expect(out.html).toContain('og-shadow="demo-card.shadow"');
 	});
@@ -1009,7 +1009,7 @@ describe('sheet attributes', () => {
 		render: (els) => els.map((el) => ({ html: fake_scoped(el.html), sheets }) as RewriteResult)
 	});
 
-	it('are written on the sheet’s tag after its key, values escaped, on a page <style> and a shadow <template> alike', async () => {
+	it('are written on the sheet’s tag after its key and owner, values escaped, on a page <style> and a shadow <template> alike', async () => {
 		const { chunk, failed } = chunked([
 			with_sheets([
 				{ key: 'p', css: 'a{}', scope: 'page', attrs: { nonce: 'a"b&c', media: 'screen' } },
@@ -1019,9 +1019,11 @@ describe('sheet attributes', () => {
 		const out = await chunk(doc(island('<demo-card>a</demo-card>')));
 		expect(failed).toEqual([]);
 		expect(out.head).toContain(
-			'<style data-og-head="p" nonce="a&quot;b&amp;c" media="screen">a{}</style>'
+			'<style data-og-head="p" data-og-owner="f1" nonce="a&quot;b&amp;c" media="screen">a{}</style>'
 		);
-		expect(out.head).toContain('<template data-og-head="s" data-lib="x<y"><style>b{}</style>');
+		expect(out.head).toContain(
+			'<template data-og-head="s" data-og-owner="f1" data-lib="x<y"><style>b{}</style>'
+		);
 	});
 
 	it('the first sheet of a key wins, attributes and all', async () => {
@@ -1032,7 +1034,7 @@ describe('sheet attributes', () => {
 			])
 		]);
 		const out = await chunk(doc(island('<demo-card>a</demo-card>')));
-		expect(out.head).toBe('<style data-og-head="p" media="print">a{}</style>');
+		expect(out.head).toBe('<style data-og-head="p" data-og-owner="f1" media="print">a{}</style>');
 	});
 
 	for (const [attrs, reason] of [

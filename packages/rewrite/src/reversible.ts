@@ -33,6 +33,7 @@ import {
 	is_formatting,
 	MarkupCursor,
 	OG_BAKED,
+	OG_FP,
 	OG_HEAD,
 	OpenElements,
 	visit_attrs,
@@ -367,9 +368,14 @@ function region_kind(attrs: Attr[]): 'island' | 'lake' | 'hole' {
 	return 'island';
 }
 
-/** The kind of the `<ogygia-region>` whose name ends at `name_end`. */
-export function region_at(html: string, name_end: number): 'island' | 'lake' | 'hole' {
-	return region_kind(parse_attrs(html, name_end));
+/** The `<ogygia-region>` whose name ends at `name_end`: whether it is an island, and its
+ *  fingerprint (`data-og-fp`, '' when it has none). */
+export function region_of(html: string, name_end: number): { island: boolean; fp: string } {
+	const attrs = parse_attrs(html, name_end);
+	return {
+		island: region_kind(attrs) === 'island',
+		fp: attrs.find((a) => a.name === OG_FP)?.value ?? ''
+	};
 }
 
 /** Is `name` (lower-case) a custom element's name outside svg and math, and not ogygia's own? */

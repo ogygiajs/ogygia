@@ -70,17 +70,21 @@ const placed_as = new WeakMap<Element, string>();
 /**
  * Put a region's `sheet` in the head as a fresh load of the page has it, or give back the sheet
  * already there that `same` (a selector: the sheet's kind and key) finds. Region CSS styles go first,
- * so the page's own sheets win; the rest go last. A put-back finds and places the sheet by the same
- * rule. The page owns what it places, so a navigation that leaves no region using it takes it out.
+ * after the ones already there, so they keep the answer's order and the page's own sheets win; the
+ * rest go last. A put-back finds and places the sheet by the same rule. The page owns what it places,
+ * so a navigation that leaves no region using it takes it out.
  */
 export function place_sheet(sheet: Element, same: string): Element {
-	let placed = document.head.querySelector(same);
+	const head = document.head;
+	let placed = head.querySelector(same);
 	if (placed === null) {
 		runtime_session.claim_page_head(sheet);
-		placed =
-			sheet.localName === 'style' && sheet.hasAttribute(OGYGIA_REGION_CSS)
-				? document.head.insertBefore(sheet, document.head.firstChild)
-				: document.head.appendChild(sheet);
+		if (sheet.localName === 'style' && sheet.hasAttribute(OGYGIA_REGION_CSS)) {
+			let at = head.firstElementChild;
+			while (at !== null && at.localName === 'style' && at.hasAttribute(OGYGIA_REGION_CSS))
+				at = at.nextElementSibling;
+			placed = head.insertBefore(sheet, at);
+		} else placed = head.appendChild(sheet);
 	}
 	placed_as.set(placed, same);
 	return placed;
@@ -140,8 +144,14 @@ export function note_code_sheets<T>(url: string, loading: Promise<T>): Promise<T
 export function use_code_sheets(region: Element, module: object): void {
 	const sheets = brought_by.get(module);
 	if (sheets === undefined) return;
-	code_used_by.set(region, sheets);
-	for (const s of sheets) if (!s.isConnected) document.head.appendChild(s);
+	code_used_by.set(
+		region,
+		sheets.map((s) =>
+			s.isConnected
+				? s
+				: place_sheet(s, `link[rel=stylesheet][href="${CSS.escape(s.getAttribute('href')!)}"]`)
+		)
+	);
 }
 
 /** The head nodes the regions on the page use, and the islands they are (fingerprints). */

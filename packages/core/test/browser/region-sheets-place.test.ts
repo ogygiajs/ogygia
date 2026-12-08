@@ -59,5 +59,9 @@ it('a code sheet a navigation took out comes back as the link the next page alre
 	const region = document.createElement('ogygia-region');
 	added.push(region);
 	use_code_sheets(region, module);
-	expect([...document.head.querySelectorAll('link[rel="stylesheet"]')].filter((l) => (l as HTMLLinkElement).href === href)).toEqual([listed]);
+	expect(
+		[...document.head.querySelectorAll('link[rel="stylesheet"]')].filter(
+			(l) => (l as HTMLLinkElement).href === href
+		)
+	).toEqual([listed]);
 });
