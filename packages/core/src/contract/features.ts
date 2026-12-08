@@ -44,6 +44,9 @@ export const F_INTERACTION = 0x100;
 export const F_FORMS = 0x200;
 export const F_MPA_NAV = 0x400;
 export const F_ROUTER = 0x800;
+/** The features that load the page navigation (runtime/router-nav.ts): the MPA handle and the
+ *  router. A literal, `F_MPA_NAV | F_ROUTER`, so a build folds each test of it. */
+export const F_NAV = 0xc00;
 export const F_CONTEXT = 0x1000;
 /** Some region is scheduled on `idle` (a wake, a hole's fetch or prefetch, a lake's revalidation):
  *  the region element's idle arm. Without it, a region that asks for one says

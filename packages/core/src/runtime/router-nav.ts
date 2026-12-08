@@ -116,7 +116,7 @@ const yield_task = () => nav_link()[L_YIELD_TASK]();
  *  (./boot-link.ts `NavLink`). */
 export function nav_link(): NavLink {
 	const boot = boot_link();
-	if (boot[L_SOFT] === undefined) throw new OgygiaError('slot_not_linked', { name: 'nav' });
+	if (boot[L_SOFT] === null) throw new OgygiaError('slot_not_linked', { name: 'nav' });
 	return boot as NavLink;
 }
 

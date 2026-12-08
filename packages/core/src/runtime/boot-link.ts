@@ -15,6 +15,29 @@ import { create_soft_refresh } from './soft-refresh.ts';
 import { kit_hydrates_page } from './kit-boot.ts';
 import { KitBoot, kit_meta_of } from '../wire-markup.ts';
 import { HAS } from 'ogygia:boot';
+import type {
+	L_KIT_BOOT,
+	L_REGISTER_ISLAND_GRAPH,
+	L_IS_WARMED_MODULE,
+	L_WARM_ISLAND_MODULE,
+	L_RUNS_ENTRY,
+	L_NOTE_ENTRY_LOCATION,
+	L_PARSE_PAGE_DOCUMENT,
+	L_VOUCH_PAGE_ANSWER,
+	L_REGIONS_IN_SHADOW,
+	L_SHEETS_IN_USE,
+	L_YIELD_TASK,
+	L_ADOPT_RESPONSE,
+	L_LOAD_SLOT,
+	L_PRIORITY,
+	L_FETCH_PRIORITY_OF,
+	L_LOAD_DEVALUE,
+	L_NEEDS_DEVALUE,
+	L_STALE,
+	L_SOFT,
+	L_SRCSET_CANDIDATES,
+	L_REACH
+} from './boot-link-index.ts';
 import { lazy_hooks } from 'ogygia:boot/hooks';
 import {
 	forms,
@@ -32,7 +55,7 @@ import {
 	F_INTERACTION,
 	F_LAKES,
 	F_MORPH,
-	F_MPA_NAV,
+	F_NAV,
 	F_ROUTER,
 	F_WIRE_CLASSES
 } from '../contract/features.ts';
@@ -82,9 +105,33 @@ type Lakes = typeof import('./lakes.ts');
 type Forms = typeof import('./form-continuity.ts');
 type SourceFrames = typeof import('./frames.ts');
 
-/** A place only the page navigation (./router-nav.ts) reads: `undefined` in a build with neither
- *  the router nor the MPA handle, the two that load it. */
-export type Nav<T> = T | undefined;
+/** A place only the page navigation (./router-nav.ts) reads: `null` in a build with neither the
+ *  router nor the MPA handle, the two that load it (`F_NAV`, ../contract/features.ts). */
+export type Nav<T> = T | null;
+
+/** The navigation's places ({@link Nav}), by their index (./boot-link-index.ts). */
+export type NavPlace =
+	| typeof L_KIT_BOOT
+	| typeof L_REGISTER_ISLAND_GRAPH
+	| typeof L_IS_WARMED_MODULE
+	| typeof L_WARM_ISLAND_MODULE
+	| typeof L_RUNS_ENTRY
+	| typeof L_NOTE_ENTRY_LOCATION
+	| typeof L_PARSE_PAGE_DOCUMENT
+	| typeof L_VOUCH_PAGE_ANSWER
+	| typeof L_REGIONS_IN_SHADOW
+	| typeof L_SHEETS_IN_USE
+	| typeof L_YIELD_TASK
+	| typeof L_ADOPT_RESPONSE
+	| typeof L_LOAD_SLOT
+	| typeof L_PRIORITY
+	| typeof L_FETCH_PRIORITY_OF
+	| typeof L_LOAD_DEVALUE
+	| typeof L_NEEDS_DEVALUE
+	| typeof L_STALE
+	| typeof L_SOFT
+	| typeof L_SRCSET_CANDIDATES
+	| typeof L_REACH;
 
 export type BootLink = [
 	kit_hydrates_page: typeof import('./kit-boot.ts').kit_hydrates_page,
@@ -168,7 +215,9 @@ export type BootLink = [
 ];
 
 /** The boot's link as the page navigation reads it: its own places filled (./lazy-link.ts `nav_link`). */
-export type NavLink = { [K in keyof BootLink]: Exclude<BootLink[K], undefined> };
+export type NavLink = {
+	[K in keyof BootLink]: K extends `${NavPlace}` ? NonNullable<BootLink[K]> : BootLink[K];
+};
 
 const KIT_PAGES = typeof __OGYGIA_KIT_PAGES__ !== 'undefined' ? __OGYGIA_KIT_PAGES__ : true;
 const FORMS_ON =
@@ -202,24 +251,24 @@ export function link_boot(): BootLink {
 export function make_boot_link(): BootLink {
 	return [
 		KIT_PAGES ? kit_hydrates_page : no_kit,
-		HAS & (F_ROUTER | F_MPA_NAV) ? kit_boot() : undefined,
+		HAS & F_NAV ? kit_boot() : null,
 		ABSOLUTE_URL_SCHEME,
-		HAS & (F_ROUTER | F_MPA_NAV) ? graph_reader() : undefined,
-		HAS & (F_ROUTER | F_MPA_NAV) ? is_warmed_module : undefined,
-		HAS & (F_ROUTER | F_MPA_NAV) ? warm_island_module : undefined,
-		HAS & (F_ROUTER | F_MPA_NAV) ? runs_entry : undefined,
-		HAS & (F_ROUTER | F_MPA_NAV) ? note_entry_location : undefined,
+		HAS & F_NAV ? graph_reader() : null,
+		HAS & F_NAV ? is_warmed_module : null,
+		HAS & F_NAV ? warm_island_module : null,
+		HAS & F_NAV ? runs_entry : null,
+		HAS & F_NAV ? note_entry_location : null,
 		props_sidecar_of,
 		parse_region_html,
-		HAS & (F_ROUTER | F_MPA_NAV) ? parse_page_document : undefined,
+		HAS & F_NAV ? parse_page_document : null,
 		init_shadow_registries,
 		set_inner_html,
-		HAS & (F_ROUTER | F_MPA_NAV) ? vouch_page_answer : undefined,
+		HAS & F_NAV ? vouch_page_answer : null,
 		vouch_page_html,
 		runtime_session,
-		HAS & (F_ROUTER | F_MPA_NAV) ? regions_in_shadow : undefined,
-		HAS & (F_ROUTER | F_MPA_NAV) ? sheets_in_use : undefined,
-		HAS & (F_ROUTER | F_MPA_NAV) ? yield_task : undefined,
+		HAS & F_NAV ? regions_in_shadow : null,
+		HAS & F_NAV ? sheets_in_use : null,
+		HAS & F_NAV ? yield_task : null,
 		lazy_hooks,
 		walk_enters,
 		is_self_owned,
@@ -227,18 +276,18 @@ export function make_boot_link(): BootLink {
 		server_body_attributes,
 		server_body_child,
 		server_channel,
-		HAS & (F_ROUTER | F_MPA_NAV) ? adopt_response : undefined,
-		HAS & (F_ROUTER | F_MPA_NAV) ? LoadSlot : undefined,
-		HAS & (F_ROUTER | F_MPA_NAV) ? PRIORITY : undefined,
-		HAS & (F_ROUTER | F_MPA_NAV) ? fetch_priority_of : undefined,
-		HAS & (F_ROUTER | F_MPA_NAV) ? load_devalue : undefined,
+		HAS & F_NAV ? adopt_response : null,
+		HAS & F_NAV ? LoadSlot : null,
+		HAS & F_NAV ? PRIORITY : null,
+		HAS & F_NAV ? fetch_priority_of : null,
+		HAS & F_NAV ? load_devalue : null,
 		devalue,
 		with_devalue,
-		HAS & (F_ROUTER | F_MPA_NAV) ? needs_devalue : undefined,
+		HAS & F_NAV ? needs_devalue : null,
 		OgygiaError,
 		warn,
-		HAS & (F_ROUTER | F_MPA_NAV) ? STALE : undefined,
-		HAS & (F_ROUTER | F_MPA_NAV) ? create_soft_refresh() : undefined,
+		HAS & F_NAV ? STALE : null,
+		HAS & F_NAV ? create_soft_refresh() : null,
 		is_deferred,
 		KIT_PAGES ? ours_on_kit_document : no_kit,
 		import.meta.env.DEV ? region_ssr_truncated : null,
@@ -258,13 +307,13 @@ export function make_boot_link(): BootLink {
 		HAS & F_ROUTER ? router.fragment_target : null,
 		HAS & F_INTERACTION ? interaction.resolve_address : null,
 		wire_codec,
-		HAS & (F_ROUTER | F_MPA_NAV) ? srcset_candidates : undefined,
+		HAS & F_NAV ? srcset_candidates : null,
 		HAS & F_WIRE_CLASSES ? wire_classes.page_classes_for : null,
 		HAS & F_WIRE_CLASSES ? wire_classes.page_values_ready : null,
 		HAS & F_WIRE_CLASSES ? wire_classes.page_value_reviver : null,
 		HAS & F_WIRE_CLASSES ? wire_classes.page_applied : null,
 		HAS & F_WIRE_CLASSES ? wire_classes.page_text_ready : null,
-		HAS & (F_ROUTER | F_MPA_NAV) ? REACH : undefined,
+		HAS & F_NAV ? REACH : null,
 		sleep_watch,
 		scrolled,
 		answer_slots,

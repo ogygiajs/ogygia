@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { rolldown } from 'rolldown';
 import { core_macros } from '../macros.config.ts';
 import { dedent } from '../src/contract/dedent.ts';
-import { F_INTERACTION, F_MPA_NAV, F_ROUTER } from '../src/contract/features.ts';
+import { F_INTERACTION, F_MPA_NAV, F_NAV, F_ROUTER } from '../src/contract/features.ts';
 import { feature_code } from './_boot-bundle.ts';
 
 const SRC = fileURLToPath(new URL('../src/', import.meta.url));
@@ -68,4 +68,8 @@ describe("the navigation's places in the boot's link", () => {
 		expect(await link(F_INTERACTION | F_ROUTER, ['interaction', 'router'])).toMatch(PAGE_PARSE);
 		expect(await link(F_INTERACTION | F_MPA_NAV, ['interaction', 'mpa_nav'])).toMatch(PAGE_PARSE);
 	}, 60_000);
+});
+
+it("one mask decides every navigation place: the MPA handle's bit and the router's, written as a literal so each test of it folds", () => {
+	expect(F_NAV).toBe(F_MPA_NAV | F_ROUTER);
 });
