@@ -10,6 +10,8 @@
 </svelte:head>
 
 <Shell>
-	{#if show}<ChildHead />{/if}
-	<button data-child-btn onclick={(e) => (e.currentTarget.dataset.clicked = '1')}>press</button>
+	{#snippet top()}
+		{#if show}<ChildHead />{/if}
+		<button data-child-btn onclick={(e) => (e.currentTarget.dataset.clicked = '1')}>press</button>
+	{/snippet}
 </Shell>

@@ -133,19 +133,27 @@ test.describe('the router off: a page refreshes its data in place', () => {
 		expect(errors).toEqual([]);
 	});
 
-	test('children that wake and render <svelte:head> ship the head record: their title takes the page title’s place', async ({
+	test('a snippet that wakes inside an island and renders <svelte:head> ships the head record', async ({
 		page
 	}) => {
 		expect(server, boot_error).toBeDefined();
 		const errors = watch(page);
+		const scripts: Promise<string>[] = [];
+		page.on('response', (r) => {
+			if (/javascript/.test(r.headers()['content-type'] ?? '')) scripts.push(r.text());
+		});
 		await page.goto(`${BASE}/head-children`);
 		await expect(page.locator('ogygia-region:not([data-hydrated])')).toHaveCount(0);
-		await expect(page.locator('ogygia-region[data-hydrated]').first()).toBeAttached();
+		await page.locator('[data-child-btn]').click();
+		await expect(page.locator('[data-child-btn]')).toHaveAttribute('data-clicked', '1');
+		await page.waitForLoadState('networkidle');
+		const code = (await Promise.all(scripts)).join('\n');
+		expect(code, "the head record's code (head-copies.ts) is on the page").toContain(
+			'childElementCount'
+		);
 		await expect(page.locator('head title')).toHaveCount(1);
 		expect(await page.title()).toBe('Child head');
 		await expect(page.locator('head meta[name="child-head"]')).toHaveCount(1);
-		await page.locator('[data-child-btn]').click();
-		await expect(page.locator('[data-child-btn]')).toHaveAttribute('data-clicked', '1');
 		expect(errors).toEqual([]);
 	});
 });
