@@ -6966,6 +6966,18 @@
 			"reason": "a module the parser refuses gets no marks; proved by hand: reading the program anyway throws and turns the test red",
 			"test": "packages/compiler/test/server-marks-component.test.ts",
 			"name": "leaves a module that does not parse alone"
+		},
+		{
+			"site": "packages/core/src/portable-form.ts > slot_kind > catch:0",
+			"reason": "a value with no Map, Set or ArrayBuffer slot makes that slot's getter throw; the walk reads the throw as the answer no and asks the next slot",
+			"test": "packages/core/test/props-proto-chain.test.ts",
+			"name": "a function on any layer of an odd prototype chain is refused with a coded error naming the prop"
+		},
+		{
+			"site": "packages/core/src/portable-form.ts > swap > throw:0",
+			"reason": "a test hands a Map cut off from Map.prototype and asserts the coded refusal naming the prop",
+			"test": "packages/core/test/props-proto-chain.test.ts",
+			"name": "a Map whose prototype is a null-prototype object is refused, never crossing as an empty object"
 		}
 	],
 	"impossible": [
