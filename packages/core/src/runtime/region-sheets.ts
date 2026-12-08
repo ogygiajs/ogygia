@@ -157,11 +157,7 @@ export function use_code_sheets(region: Element, module: object): void {
 	if (sheets === undefined) return;
 	code_used_by.set(
 		region,
-		sheets.map((s) =>
-			s.isConnected
-				? s
-				: place_sheet(s, { href: (s as HTMLLinkElement).href })
-		)
+		sheets.map((s) => (s.isConnected ? s : place_sheet(s, { href: (s as HTMLLinkElement).href })))
 	);
 }
 

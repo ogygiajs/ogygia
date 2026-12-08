@@ -27,6 +27,17 @@ it('the region styles of one answer keep the answer’s order in the head', () =
 	expect(order).toEqual([first, second]);
 });
 
+it('known limit: the region styles of two answers in flight land in the order the answers arrive, not the order they were asked', () => {
+	const asked_first = region_style('/first.css');
+	const asked_second = region_style('/second.css');
+	place_sheet(asked_second, 'style[data-ogygia-region-css="/second.css"]');
+	place_sheet(asked_first, 'style[data-ogygia-region-css="/first.css"]');
+	const order = [...document.head.querySelectorAll('style[data-ogygia-region-css]')].filter((s) =>
+		added.includes(s)
+	);
+	expect(order).toEqual([asked_second, asked_first]);
+});
+
 it('the region styles go before the page’s own sheets, so the page’s win', () => {
 	const own = document.createElement('style');
 	added.push(own);
