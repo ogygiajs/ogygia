@@ -6,7 +6,7 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 
 ## Request inputs: headers, query, cookies and bodies read from a request
 
-137 entries.
+138 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
@@ -44,6 +44,7 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/core/src/server/islands-endpoint.ts` | `#region_session` | `cookies.get(session_cookie)` | 1 |
 | `packages/core/src/server/islands-endpoint.ts` | `render_batch` | `headers.get('sec-fetch-site')` | 1 |
 | `packages/core/src/server/page-facts.ts` | `look_up_page` | `headers.get(PAGE_FACTS_ROUTE_HEADER)` | 1 |
+| `packages/core/src/server/personal-response.ts` | `mark_cut` | `headers.get('cache-control')` | 1 |
 | `packages/core/src/server/region-endpoint.ts` | `region_session` | `cookies.get(session_cookie)` | 1 |
 | `packages/core/src/server/region-endpoint.ts` | `reuse_known_region` | `headers.get('x-ogygia-known')` | 1 |
 | `packages/core/src/server/region-endpoint.ts` | `reuse_known_region` | `headers.get('x-ogygia-spa')` | 1 |
