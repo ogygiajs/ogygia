@@ -4,7 +4,8 @@
  * chunks, and both written into the profiler's maps module before the adapter copies the output.
  */
 import type { Plugin as VitePlugin } from 'vite';
-import { write_module_map } from './module-map.ts';
+import { warn } from '../messages/build.ts';
+import { write_module_map, type ModuleMap } from './module-map.ts';
 import { fill_profiler_maps } from './profiler-maps.ts';
 import { server_sourcemaps_plugin } from './server-sourcemaps.ts';
 
@@ -17,7 +18,9 @@ export function profiler_maps_plugins(): VitePlugin[] {
 	let is_build = false;
 	let is_ssr = false;
 	/** the server build's output, waiting for closeBundle to fill the maps module */
-	let pending: { dir: string; bundle: Record<string, unknown> } | null = null;
+	let pending: { dir: string; bundle: Record<string, unknown>; written?: ModuleMap } | null = null;
+	const said = (ids: string[]) =>
+		warn('devtools_module_map_left_out', { count: ids.length, first: ids.slice(0, 5).join(', ') });
 	const maps: VitePlugin = {
 		name: 'ogygia:profiler-maps',
 		configResolved(config) {
@@ -30,11 +33,14 @@ export function profiler_maps_plugins(): VitePlugin[] {
 			const server_leg = env ? env.name === 'ssr' || env.config?.consumer === 'server' : is_ssr;
 			if (!is_build || !server_leg || !options.dir) return;
 			// which source module sits at which lines of each server chunk, written beside the chunks
+			let written: ModuleMap | undefined;
 			try {
-				write_module_map(options.dir, bundle as Record<string, unknown>, root);
+				const made = write_module_map(options.dir, bundle as Record<string, unknown>, root);
+				if (made.left_out.length) said(made.left_out);
+				written = made.map;
 				// oxlint-disable-next-line ogygia/no-silent-failures -- a module map is a nicety; the build never fails over it
 			} catch {}
-			pending = { dir: options.dir, bundle: bundle as Record<string, unknown> };
+			pending = { dir: options.dir, bundle: bundle as Record<string, unknown>, written };
 		},
 		// after every plugin's writeBundle (Kit rewrites remote-function chunks in its own) and before
 		// Kit's sequential closeBundle hands the output to the adapter
@@ -43,10 +49,10 @@ export function profiler_maps_plugins(): VitePlugin[] {
 			sequential: true,
 			handler() {
 				if (!pending) return;
-				const { dir, bundle } = pending;
+				const { dir, bundle, written } = pending;
 				pending = null;
 				try {
-					fill_profiler_maps(dir, bundle, root);
+					fill_profiler_maps(dir, bundle, root, { written, left_out: said });
 					// oxlint-disable-next-line ogygia/no-silent-failures -- the profiler then reads the files beside the chunks, where they exist
 				} catch {}
 			}

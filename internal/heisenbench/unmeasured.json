@@ -11651,6 +11651,14 @@
 		{
 			"id": "packages/core/src/region-server.browser.ts > say_left_behind",
 			"reason": "the browser's stand-in: does nothing, and the browser never leaves a context key behind"
+		},
+		{
+			"id": "packages/devtools/src/messages/build.ts > DEVTOOLS_BUILD_WARNINGS > devtools_module_map_left_out > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/devtools/src/messages/build.ts > DEVTOOLS_BUILD_WARNINGS > devtools_module_map_left_out > text",
+			"reason": "a message table entry: wording only"
 		}
 	]
 }
