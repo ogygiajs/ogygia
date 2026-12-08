@@ -2,8 +2,8 @@
 // and only after the cheap ones pass.
 //
 // 1. A cheap path check first: a push that changes only changesets, Markdown outside the docs site,
-//    or workflows other than the ones that run the tests needs no test run: `check` only, for
-//    format and lint, which every PR runs whatever it touches (#1531; ci-plan-inputs.ts). A push
+//    or workflows other than the ones that run the tests needs no test run: the `lint` job, which
+//    runs on every push and needs no plan, checks them (#1531; ci-plan-inputs.ts). A push
 //    that changes the test graph itself (its workflows, the CI scripts, turbo.json) runs every job,
 //    cache hits and remembered passes included: nothing else exercises the change (#1926).
 // 2. Then turbo is asked (`--dry=json`, `--affected` on a pull request, the hashed env each job sets):
@@ -21,8 +21,9 @@ import {
 	cheap_plan,
 	check_args,
 	E2E_SLICES,
-	format_lint_inputs,
+	check_root_inputs,
 	to_run,
+	turbo_inputs,
 	turbo_scope,
 	type Slice,
 	type PlanScope
@@ -73,14 +74,14 @@ function done(): void {
 	console.log(out);
 }
 
-function nothing(why: string, format_lint = { check: false, check_hash: '' }): void {
-	output('check', format_lint.check ? 'true' : 'false');
+function nothing(why: string): void {
+	output('check', 'false');
 	output('browsers', []);
 	output('e2e_chromium', []);
 	output('e2e_engines', []);
 	output('size', 'false');
 	output('browsers_hash', '');
-	output('check_hash', format_lint.check_hash);
+	output('check_hash', '');
 	output('size_hash', '');
 	output('force', 'false');
 	summary.push(`Nothing to run: ${why}.`);
@@ -149,6 +150,7 @@ function passed(key: string): boolean {
 }
 
 // 1. the cheap path check
+const inputs = turbo_inputs();
 let changed: string[] = [];
 let scope: PlanScope = 'affected';
 if (pull_request) {
@@ -156,16 +158,11 @@ if (pull_request) {
 		.split('\n')
 		.filter(Boolean);
 	summary.push(`${changed.length} file(s) changed against ${base}.`);
-	scope = cheap_plan(changed);
+	scope = cheap_plan(changed, inputs);
 	if (scope === 'everything')
 		summary.push('The CI graph itself changed (#1926): every job runs, cache hits included.');
-	if (scope === 'check') {
-		// format and lint still read every file (#1531): only the test runs are left out
-		const check_hash = digest(format_lint_inputs(ls_tree()));
-		nothing('only changesets, Markdown or other workflows changed: format and lint only', {
-			check: !passed(`check-pass-${check_hash}`),
-			check_hash
-		});
+	if (scope === 'lint') {
+		nothing('only changesets, Markdown or other workflows changed: the lint job checks them');
 		process.exit(0);
 	}
 }
@@ -176,16 +173,16 @@ const checks = dry(['run', 'check', ...check_args()], { OGYGIA_BROWSERS: 'chromi
 	(t) => t.task === 'check'
 );
 const checks_left = to_run(checks, scope);
-// Format and lint read the whole repo, root files turbo does not hash too (the lint and format
-// config, the workflows): `check` passing is also remembered, under the check tasks' hashes and the
-// root's own tree (every top-level entry but the packages and apps, internal/ included: #1531).
-const root_tree = format_lint_inputs(ls_tree());
+// The check job's own steps read root files turbo does not hash too (internal/: the simulator, the
+// formal models): `check` passing is also remembered, under the check tasks' hashes and those
+// top-level entries (ci-plan-inputs.ts check_root_inputs, #1531).
+const root_tree = check_root_inputs(ls_tree(), inputs);
 const check_hash = digest([...root_tree, ...checks.map((t) => `${t.taskId}:${t.hash}`)]);
 const check = checks_left.length > 0 || !passed(`check-pass-${check_hash}`);
 output('check', check ? 'true' : 'false');
 output('check_hash', check_hash);
 summary.push(
-	`check: ${checks.length} task(s) affected, ${checks_left.length} to run${check && checks_left.length === 0 ? ' (format and lint: not passed on these inputs yet)' : ''}.`
+	`check: ${checks.length} task(s) affected, ${checks_left.length} to run${check && checks_left.length === 0 ? ' (its own steps: not passed on these inputs yet)' : ''}.`
 );
 
 // The browser jobs run vitest directly (no turbo task of their own), so a pass is remembered as a
