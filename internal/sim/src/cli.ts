@@ -54,7 +54,7 @@ import { machine } from '@ogygia/machine';
 import { fileURLToPath } from 'node:url';
 import { describe, act, next_action, ACTION_KINDS, type Action, type Mix } from './workload.ts';
 import { html_kept, html_sent } from './html.ts';
-import { asked_twice_each, waste } from './waste.ts';
+import { asked_twice_each, said_waste, waste } from './waste.ts';
 import {
 	markup_changed,
 	faulted,
@@ -536,7 +536,13 @@ export async function run(
 					leaks.check(t, world, pressed.get(t.name) === t.documents),
 					live_events(t, world),
 					GEN_PEER ? peer_answers(t, world, since, GEN_PEER.mount) : null,
-					t.hidden ? islands_wake(t, world) : null
+					t.hidden ? islands_wake(t, world) : null,
+					v.tabs.includes(t) &&
+					pressed.get(t.name) !== t.documents &&
+					!faulted(world, t) &&
+					!world.skewed_for(t.realm)
+						? said_waste(t)
+						: null
 				])
 					// (a known one once: it is told again after every action while the bug stands)
 					if (b && !(b.oracle === 'known' && broken.some((k) => k.detail.endsWith(b.detail))))

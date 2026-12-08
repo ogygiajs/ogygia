@@ -287,6 +287,24 @@ export function watched_awake(tab: Tab): string[] {
 		.sort();
 }
 
+/** NO WASTE's "nothing said", for one tab's document: the warnings it said since they were last
+ *  read, less those a filed bug explains. Judged after every action, before they are cleared. */
+export function said_waste(tab: Tab): Broken | null {
+	if (!tab.page.mainFrame.url.startsWith('http')) return null;
+	const said = known_said(warned(tab));
+	if (said.left.length > 0)
+		return {
+			oracle: 'waste',
+			detail: `${tab.page.mainFrame.url}: ${said.left.map((l) => `said: ${l.split('\n')[0].slice(0, 200)}`).join('\n')}`
+		};
+	return said.known.length === 0
+		? null
+		: {
+				oracle: 'known',
+				detail: `${tab.page.mainFrame.url}: ${said.known.map((k) => `#${k.issue} (${k.what})`).join(', ')}`
+			};
+}
+
 /** NO WASTE, for one tab's document at rest (the caller sets aside the documents the top names). */
 export function waste(world: World, tab: Tab): Broken | null {
 	const doc = tab.page.mainFrame.document as unknown as Document;
