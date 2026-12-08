@@ -81,12 +81,12 @@
   },
   "One island": {
     "boot": {
-      "raw": 135528,
-      "brotli": 47357
+      "raw": 135481,
+      "brotli": 47326
     },
     "total": {
-      "raw": 135528,
-      "brotli": 47357
+      "raw": 135481,
+      "brotli": 47326
     }
   }
 }
