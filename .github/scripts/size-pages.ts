@@ -14,6 +14,9 @@ export type SizePage = {
 	regions: number;
 	/** The most its JS may weigh, brotli bytes. */
 	budget: number;
+	/** A page it must weigh exactly as much as: as many JS files, the same brotli bytes. The proof that
+	 *  what this page's app adds (a plugin listed off) ships nothing. */
+	same_as?: string;
 };
 
 /**
@@ -30,8 +33,43 @@ export const PAGES: readonly SizePage[] = [
 		path: '/',
 		regions: 1,
 		budget: 48_200
+	},
+	{
+		name: 'Devtools off',
+		blurb:
+			'One island with devtools({ dock: false, profiler: false }) listed (apps/devtools-off): it must ship nothing',
+		app: 'apps/devtools-off',
+		path: '/',
+		regions: 1,
+		budget: 48_200,
+		same_as: 'One island'
 	}
 ];
+
+/** What a measured page loaded: its JS files and their brotli bytes. */
+export type PageWeight = { files: number; brotli: number };
+
+/** Each page that must weigh what another page weighs (`same_as`) and does not, said. */
+export function twin_faults(
+	pages: readonly SizePage[],
+	measured: ReadonlyMap<string, PageWeight>
+): string[] {
+	const out: string[] = [];
+	for (const p of pages) {
+		if (p.same_as === undefined) continue;
+		const own = measured.get(p.name);
+		const twin = measured.get(p.same_as);
+		if (!own || !twin) {
+			out.push(`${p.name}: it and ${p.same_as} must both be measured`);
+			continue;
+		}
+		if (own.files !== twin.files || own.brotli !== twin.brotli)
+			out.push(
+				`${p.name}: loads ${own.files} JS files, ${own.brotli} B brotli; ${p.same_as} loads ${twin.files}, ${twin.brotli} B: what its app adds ships code`
+			);
+	}
+	return out;
+}
 
 /** The pages whose app is in the checkout at `root`. On the PR's own checkout a missing app stops
  *  the gate; on another (`base`: the PR's base, measured with `--core`) it is left out. */

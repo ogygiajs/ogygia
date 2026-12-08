@@ -14,6 +14,7 @@ import {
 	size_filters,
 	size_tool_files,
 	size_tool_key,
+	twin_faults,
 	without_speculation_rules
 } from './size-pages.ts';
 
@@ -151,4 +152,63 @@ test('the size job stops where the page list fails: each read of it is a plain a
 	const reads = job.split('\n').filter((l) => l.includes('size-pages.ts'));
 	assert.equal(reads.length, 2);
 	for (const l of reads) assert.match(l, /^\s*pages=\$\(node [^)]*size-pages\.ts[^)]*\)\s*$/);
+});
+
+test('a page that must weigh what another weighs fails on one more byte or file, and when either was not measured', () => {
+	const pages = [
+		{ name: 'A', blurb: '', app: 'apps/a', path: '/', regions: 1, budget: 9 },
+		{ name: 'B', blurb: '', app: 'apps/b', path: '/', regions: 1, budget: 9, same_as: 'A' }
+	];
+	const w = (files: number, brotli: number) => ({ files, brotli });
+	assert.deepEqual(
+		twin_faults(
+			pages,
+			new Map([
+				['A', w(3, 100)],
+				['B', w(3, 100)]
+			])
+		),
+		[]
+	);
+	assert.match(
+		twin_faults(
+			pages,
+			new Map([
+				['A', w(3, 100)],
+				['B', w(3, 101)]
+			])
+		)[0]!,
+		/^B: .*ships code/
+	);
+	assert.match(
+		twin_faults(
+			pages,
+			new Map([
+				['A', w(3, 100)],
+				['B', w(4, 100)]
+			])
+		)[0]!,
+		/^B: /
+	);
+	assert.match(twin_faults(pages, new Map([['B', w(3, 100)]]))[0]!, /must both be measured/);
+});
+
+test('the devtools-off page is One island with devtools({ dock: false, profiler: false }) listed, and must weigh the same (#2619)', () => {
+	const off = PAGES.find((p) => p.app === 'apps/devtools-off')!;
+	assert.equal(off.same_as, 'One island');
+	const config = readFileSync(join(REPO, 'apps/devtools-off/vite.config.js'), 'utf8');
+	assert.match(config, /devtools\(\{ dock: false, profiler: false \}\)/);
+	for (const f of [
+		'src/routes/+page.svelte',
+		'src/routes/+layout.ts',
+		'src/lib/Counter.svelte',
+		'src/hooks.server.ts',
+		'src/app.html',
+		'svelte.config.js'
+	])
+		assert.equal(
+			readFileSync(join(REPO, 'apps/devtools-off', f), 'utf8'),
+			readFileSync(join(REPO, 'apps/one-island', f), 'utf8'),
+			`${f} is One island's`
+		);
 });

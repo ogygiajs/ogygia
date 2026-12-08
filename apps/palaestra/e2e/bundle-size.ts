@@ -40,6 +40,7 @@ import type { ClientRealmFile } from '../../../packages/compiler/dist/link/caps.
 import { PROGRAMS } from './_programs.ts';
 import {
 	page_apps,
+	twin_faults,
 	page_faults,
 	page_total,
 	PAGES,
@@ -662,6 +663,12 @@ if (!arg('--core')) {
 				`${r.name}: its page loads ${r.total.brotli} B of JS brotli, over its budget ${p.budget}`
 			);
 	}
+	leaks.push(
+		...twin_faults(
+			PAGES,
+			new Map(page_rows.map((r) => [r.name, { files: r.responses ?? 0, brotli: r.total.brotli }]))
+		)
+	);
 	if (leaks.length) {
 		console.error(
 			`✗ bundle-size: a program in the wrong boot, or a boot over budget:\n  ${leaks.join('\n  ')}`
