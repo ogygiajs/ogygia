@@ -6,7 +6,6 @@ import type { Spots } from './empty-spot.ts';
 
 type Heard = (on: boolean) => void;
 type Seen = { crosses: boolean; w: number; h: number };
-type Placed = { on: boolean | undefined; by: readonly Element[] };
 
 const { depth: DEPTH, budget: BUDGET, pieces, hidden, opaque, union } = REACH;
 const NONE: readonly Element[] = [];
@@ -70,16 +69,7 @@ function text_box(el: Element, depth: number, read: (el: Element) => Seen | unde
 	return box;
 }
 
-// @why a region with nothing in it (client-only: the server renders none of it) and no box at all (`display: contents`; an empty element with a zero-width box has a place of its own) draws nothing, so it is placed at its own spot (test: test/browser/region-box.test.ts › an empty region (client-only, nothing rendered on the server), below the fold, wakes once it is scrolled to, not before, and only once (#2722))
-function holds_nothing(el: Element): boolean {
-	if (pieces(el, 0).length || el.getClientRects().length || hidden(el)) return false;
-	for (let n = el.firstChild; n; n = n.nextSibling)
-		if (n.nodeType === 3 && /\S/.test((n as Text).data)) return false;
-	return true;
-}
-
-/** The element above `n`, through a shadow root to its host. */
-export function up(n: Element): Element | null {
+function up(n: Element): Element | null {
 	return n.parentElement ?? (n.parentNode as ShadowRoot | null)?.host ?? null;
 }
 
@@ -113,58 +103,23 @@ function place(
 	el: Element,
 	read: (el: Element) => Seen | undefined,
 	placed: (host: Element) => boolean | undefined,
-	empty: (el: Element) => Placed,
-	host: (boxes: readonly Element[], holder: Element | null) => void
+	empty: (el: Element) => boolean | undefined,
+	host: (box: Element | null) => void
 ): boolean | undefined {
 	let on = decide(el, DEPTH, read, { n: BUDGET });
 	const own = read(el);
-	let boxes: readonly Element[] = NONE;
-	let holder: Element | null = null;
-	if (on === false && own && !(own.w > 0 && own.h > 0) && el.isConnected) {
-		const text = text_box(el, DEPTH, read);
-		if (text) {
-			holder = laid_out(el, text);
-			if (holder) boxes = [holder];
-			on = holder ? placed(holder) : true;
-		} else if (holds_nothing(el)) {
-			const at = empty(el);
-			boxes = at.by;
-			on = at.on;
-		}
+	let box: Element | null = null;
+	const bare = on === false && own && !(own.w > 0 && own.h > 0) && el.isConnected;
+	const text = bare ? text_box(el, DEPTH, read) : null;
+	// @why a region with nothing in it (client-only: the server renders none of it) and no box at all (`display: contents`; an empty element with a zero-width box has a place of its own) draws nothing, so it is placed at its own spot (test: test/browser/region-box.test.ts › an empty region (client-only, nothing rendered on the server), below the fold, wakes once it is scrolled to, not before, and only once (#2722))
+	if (bare && !text && !pieces(el, 0).length && !el.getClientRects().length) on = empty(el);
+	if (text) {
+		box = laid_out(el, text);
+		on = box ? placed(box) : true;
 	}
-	host(boxes, holder);
+	host(box);
 	return on;
 }
-
-// @why a region with nothing in it is rare, so what places it loads on the first one met and the boot only tells it apart; a load that fails counts it as on screen: early, never late (test: test/browser/empty-spot-lost.test.ts › an empty region whose placing chunk does not load wakes, and leaves nothing unhandled)
-class SpotLoader {
-	spots: Spots | 'failed' | null = null;
-	#asked = false;
-	readonly #waiting = new Set<() => void>();
-
-	place(el: Element, margin: string, then: () => void): Placed {
-		const s = this.spots;
-		if (s === 'failed') return { on: true, by: NONE };
-		if (s) return s.place(el, margin);
-		this.#waiting.add(then);
-		if (!this.#asked) {
-			this.#asked = true;
-			import('./empty-spot.ts').then(
-				(m) => this.#done(new m.Spots()),
-				() => this.#done('failed')
-			);
-		}
-		return { on: undefined, by: NONE };
-	}
-
-	#done(spots: Spots | 'failed'): void {
-		this.spots = spots;
-		const waiting = Array.from(this.#waiting);
-		this.#waiting.clear();
-		for (const then of waiting) then();
-	}
-}
-const SPOTS = new SpotLoader();
 
 class Hearing {
 	#observer: MutationObserver | null = null;
@@ -223,25 +178,19 @@ class Tracker {
 	readonly decided = new WeakMap<Element, boolean>();
 	readonly read = (el: Element): Seen | undefined => this.seen.get(el);
 	readonly owner: Life;
-	readonly #hosts = new Map<Element, readonly Element[]>();
-	readonly #holders = new Map<Element, Element>();
-	readonly #margin: string;
-	readonly #empties = new Set<Element>();
-	#scrolling: Life | null = null;
-	readonly #resettle = (): void => {
-		if (this.owner.closed) return;
-		for (const el of Array.from(this.#empties)) this.#settle(el);
-		this.#follow_scroll();
-	};
+	readonly #hosts = new Map<Element, Element>();
 	readonly #swaps: Hearing;
 	readonly #moves: Hearing;
 	readonly #paths = new Map<Element, readonly Node[]>();
 	readonly #moved_since_frame = new Set<Element>();
 	readonly #boxless = new Map<Element, readonly Element[]>();
+	readonly margin: string;
+	readonly reach = REACH;
+	#spots: Spots | 'loading' | 'failed' | undefined;
 
 	constructor(root_margin: string, owner: Life) {
 		this.owner = owner;
-		this.#margin = root_margin;
+		this.margin = root_margin;
 		this.#swaps = new Hearing(SWAPS, owner, (records) => this.#swapped(records));
 		this.#moves = new Hearing(MOVES, owner, (records) => this.#moved(records));
 		const io = seen.observer((entries) => this.#report(entries), { rootMargin: root_margin });
@@ -300,22 +249,21 @@ class Tracker {
 			this.heard.delete(el);
 			this.#boxless.delete(el);
 			this.decided.delete(el);
-			this.#host(el, NONE, null);
-			this.#empties.delete(el);
-			this.#follow_scroll();
+			this.#host(el, null);
 			this.#follow(el, el, DEPTH, false);
 		};
 	}
 
-	#host(el: Element, boxes: readonly Element[], holder: Element | null): void {
-		const was = this.#hosts.get(el) ?? NONE;
-		this.#hear_moves(el, boxes.length ? path_to(el) : NONE);
-		if (holder) this.#holders.set(el, holder);
-		else this.#holders.delete(el);
-		for (const b of was) if (!boxes.includes(b)) this.#unobserve(b, el);
-		for (const b of boxes) if (!was.includes(b)) this.#observe(b, el);
-		if (boxes.length) this.#hosts.set(el, boxes);
-		else this.#hosts.delete(el);
+	#host(el: Element, host: Element | null): void {
+		const was = this.#hosts.get(el);
+		const path = host ? path_to(el) : NONE;
+		this.#hear_moves(el, path);
+		if (was === host) return;
+		if (was) this.#unobserve(was, el);
+		if (host) {
+			this.#hosts.set(el, host);
+			this.#observe(host, el);
+		} else this.#hosts.delete(el);
 	}
 
 	// @why moving a node between a text-only region and its holder leaves the old holder's box as it was, so neither observer of that box reports it (test: test/browser/region-box.test.ts › a region that draws only text, when the app moves a box-less wrapper around it from a box below the screen into one on it, is seen on screen (#2472))
@@ -345,7 +293,7 @@ class Tracker {
 	// @why a text-only region whose wrappers up to its holder all stay `display: contents` draws its text in that holder, whose own observers report every move of it; so a style written on the page that leaves the chain as it was needs no layout read (test: test/browser/region-box.test.ts › text-only regions read no layout when a script writes a style on the page that leaves every one of them box-less in the same box, once or many times in a frame (#2476))
 	#still_boxless(el: Element): boolean {
 		const chain = this.#boxless.get(el);
-		const host = this.#holders.get(el);
+		const host = this.#hosts.get(el);
 		if (!chain || !host) return false;
 		for (let i = 0; i < chain.length; i++) {
 			const n = chain[i];
@@ -357,7 +305,7 @@ class Tracker {
 
 	#note_boxless(el: Element): void {
 		this.#boxless.delete(el);
-		const host = this.#holders.get(el);
+		const host = this.#hosts.get(el);
 		if (!host) return;
 		const chain: Element[] = [];
 		let n: Element | null = el;
@@ -429,36 +377,48 @@ class Tracker {
 		for (const el of touched) this.#settle(el);
 	}
 
-	// @why IntersectionObserver reports only when an element crosses the screen's edge, and a jump (an anchor, a scroll restore) can carry both of an empty region's neighbours past the screen with its spot left on it, so while one is watched every scroll and resize measures the spot again (test: test/browser/region-box.test.ts › an empty region in a tall gap between two lines wakes when a jump lands in the gap (#2722))
-	#follow_scroll(): void {
-		const spots = SPOTS.spots;
-		if (this.#empties.size && spots && spots !== 'failed') {
-			if (this.#scrolling) return;
-			this.#scrolling = this.owner.child();
-			spots.follow(this.#scrolling, this.#resettle);
-		} else if (this.#scrolling) {
-			this.#scrolling.close();
-			this.#scrolling = null;
-		}
+	// @why a region with nothing in it is rare, so what places it loads on the first one a watch meets and the boot only tells it apart; a load that fails counts it as on screen: early, never late (test: test/browser/empty-spot-lost.test.ts › an empty region whose placing chunk does not load wakes, and leaves nothing unhandled)
+	#spot(el: Element): boolean | undefined {
+		const spots = this.#spots;
+		if (spots === 'failed') return true;
+		if (spots === 'loading') return undefined;
+		if (spots) return spots.on(el);
+		this.#spots = 'loading';
+		import('./empty-spot.ts').then(
+			(m) => this.#loaded(new m.Spots(this)),
+			() => this.#loaded('failed')
+		);
+		return undefined;
+	}
+
+	#loaded(spots: Spots | 'failed'): void {
+		this.#spots = spots;
+		if (!this.owner.closed) for (const el of Array.from(this.heard.keys())) this.#settle(el);
+	}
+
+	/** Settles `el` again: what places an empty region calls when its spot comes on or goes off
+	 *  screen. */
+	resettle(el: Element): void {
+		this.#settle(el);
+	}
+
+	/** An IntersectionObserver on this watch's root margin, for what places empty regions. */
+	observer(again: () => void): IntersectionObserver | null {
+		return seen.observer(again, { rootMargin: this.margin });
 	}
 
 	#settle(el: Element): void {
 		const set = this.heard.get(el);
 		if (!set) return;
 		this.#follow(el, el, DEPTH, true, { n: BUDGET });
-		this.#empties.delete(el);
 		const on = place(
 			el,
 			this.read,
 			(box) => this.seen.get(box)?.crosses,
-			(empty) => {
-				this.#empties.add(empty);
-				return SPOTS.place(empty, this.#margin, this.#resettle);
-			},
-			(boxes, holder) => this.#host(el, boxes, holder)
+			(empty) => this.#spot(empty),
+			(box) => this.#host(el, box)
 		);
 		this.#note_boxless(el);
-		this.#follow_scroll();
 		if (on === undefined || on === this.decided.get(el)) return;
 		this.decided.set(el, on);
 		for (const heard of Array.from(set)) heard(on);
@@ -510,13 +470,13 @@ export function on_screen(el: Element): boolean {
 			el,
 			measure,
 			(box) => measure(box).crosses,
-			(empty) => SPOTS.place(empty, '0px', () => {}),
+			() => false,
 			() => {}
 		) === true
 	);
 }
 
-// @why IntersectionObserver counts a box that only touches the screen's edge as crossing, and an element with no box (display: contents or none) never (test: test/browser/region-box.test.ts › the box agrees with the viewport watch: on screen, it crosses the screen; with no box, it is not on screen, unless it is an element with no size yet, which may grow (#2470 review 9), or a region with nothing in it, which lies where it sits (#2722))
+// @why IntersectionObserver counts a box that only touches the screen's edge as crossing, and an element with no box (display: contents or none) never (test: test/browser/region-box.test.ts › the box agrees with the viewport watch: on screen, it crosses the screen; with no box, it is not on screen, unless it is an element with no size yet, which may grow (#2470 review 9))
 function measure(el: Element): Seen {
 	const r = el.getBoundingClientRect();
 	return {

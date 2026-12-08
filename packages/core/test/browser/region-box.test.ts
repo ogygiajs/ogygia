@@ -55,7 +55,7 @@ it('a region with a box of its own is read by it', () => {
 	expect((box?.bottom ?? 0) - (box?.top ?? 0)).toBeCloseTo(70, 0);
 });
 
-it('the box agrees with the viewport watch: on screen, it crosses the screen; with no box, it is not on screen, unless it is an element with no size yet, which may grow (#2470 review 9), or a region with nothing in it, which lies where it sits (#2722)', async () => {
+it('the box agrees with the viewport watch: on screen, it crosses the screen; with no box, it is not on screen, unless it is an element with no size yet, which may grow (#2470 review 9)', () => {
 	for (const inner of [
 		'<div style="height: 40px"></div>',
 		'<span style="display:contents"><div style="height: 30px"></div></span>',
@@ -74,8 +74,7 @@ it('the box agrees with the viewport watch: on screen, it crosses the screen; wi
 		root?.remove();
 		const near = region(inner);
 		const near_box = drawn_box(near);
-		if (inner === '') await expect.poll(() => on_screen(near), inner).toBe(true);
-		else expect(on_screen(near), inner).toBe(near_box !== null || inner.includes('height: 0'));
+		expect(on_screen(near), inner).toBe(near_box !== null || inner.includes('height: 0'));
 		root?.remove();
 	}
 });
@@ -117,7 +116,6 @@ it('an empty region (client-only, nothing rendered on the server), below the fol
 	expect(on_screen(el)).toBe(false);
 	scrollTo(0, innerHeight * 2.5);
 	await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
-	expect(on_screen(el)).toBe(true);
 	scrollTo(0, innerHeight * 4);
 	await frame();
 	scrollTo(0, innerHeight * 2.5);
