@@ -79,10 +79,6 @@ export function devtools(
 	];
 }
 
-/**
- * The realms a build ships, from what is on: the dock's (its realm and launcher, which carry the
- * profiler's beacon), the profiler's alone (its beacon and server half), or none, when both are off.
- */
 function realms(dock: boolean, profiler: boolean): { server?: string; client?: string } {
 	if (dock)
 		return {
