@@ -15,6 +15,11 @@
 // regression is a test failure, not a printed delta. Regenerate the snapshot on purpose, with
 // `--update`, after a change that is meant to move the numbers.
 //
+// Then each page of .github/scripts/size-pages.ts `PAGES`: its app built for production, served,
+// and loaded in Chromium until its regions wake; every JS response and inline script, brotli. It
+// needs the app's packages built (`pnpm build:lib`) and Chromium (`pnpm exec playwright install
+// chromium`).
+//
 //   pnpm bundle-size                   # measure + gate against the snapshot
 //   pnpm bundle-size --update          # rewrite the baseline snapshot
 //   pnpm bundle-size --json            # machine-readable output (for the docs page)
@@ -33,6 +38,12 @@ import { dedent } from 'ogygia/plugin/utils';
 import type { RuntimeMarks } from '../../../packages/compiler/dist/link/runtime-entry.js';
 import type { ClientRealmFile } from '../../../packages/compiler/dist/link/caps.js';
 import { PROGRAMS } from './_programs.ts';
+import {
+	inline_scripts,
+	page_apps,
+	page_faults,
+	PAGES
+} from '../../../.github/scripts/size-pages.ts';
 import { mapped_text } from './_sourcemap.ts';
 
 /** The value after `flag` on the command line, if any. */
@@ -224,22 +235,6 @@ const PROFILES: Array<{
 	}
 ];
 
-/**
- * Pages of real apps: every JS response a production build's page loads in Chromium until its
- * islands are awake, each brotli on its own as a server sends it (Svelte, the app's code and every
- * lazy chunk included). `budget` is a ceiling of its own, as a profile's is, kept a little over the
- * measured weight (the build's run-to-run wobble is under 100 B): a cut lowers it.
- */
-const PAGES: Array<{ name: string; blurb: string; app: string; path: string; budget: number }> = [
-	{
-		name: 'One island',
-		blurb: "a csr=false page, one wake: 'load' island, router off (apps/one-island)",
-		app: 'apps/one-island',
-		path: '/',
-		budget: 47_600
-	}
-];
-
 type Size = { raw: number; brotli: number };
 type Row = {
 	name: string;
@@ -256,7 +251,7 @@ type Row = {
 	modules: Record<string, number>;
 	/** The lazy chunks' modules. */
 	lazy_modules: string[];
-	/** A page's JS responses (a page row only). */
+	/** A page's JS files and inline scripts (a page row only). */
 	responses?: number;
 };
 type Snapshot = Record<string, { boot: Size; total: Size }>;
@@ -472,7 +467,7 @@ function free_port(): Promise<number> {
 	});
 }
 
-async function answering(url: string): Promise<void> {
+async function answering(url: string, said: () => string): Promise<void> {
 	for (let tries = 0; tries < 150; tries++) {
 		try {
 			if ((await fetch(url)).ok) return;
@@ -480,12 +475,13 @@ async function answering(url: string): Promise<void> {
 		} catch {}
 		await new Promise((r) => setTimeout(r, 200));
 	}
-	throw new Error(`bundle-size: ${url} never answered`);
+	throw new Error(`bundle-size: ${url} never answered\n${said()}`);
 }
 
 async function measure_page(
 	app: string,
-	path: string
+	path: string,
+	regions: number
 ): Promise<{ total: Size; responses: number }> {
 	const env = { ...process.env };
 	delete env.OGYGIA_E2E_OUT_DIR;
@@ -496,23 +492,63 @@ async function measure_page(
 	const server = spawn(process.execPath, ['build/index.js'], {
 		cwd: app,
 		env: { ...env, PORT: String(port), HOST: '127.0.0.1' },
-		stdio: 'ignore'
+		stdio: ['ignore', 'ignore', 'pipe']
 	});
+	let stderr = '';
+	server.stderr.on('data', (d: Buffer) => (stderr += d.toString()));
 	const browser = await chromium.launch();
 	try {
 		const url = `http://127.0.0.1:${port}${path}`;
-		await answering(url);
+		await answering(url, () => stderr);
 		const page = await browser.newPage();
-		const bodies: Promise<Buffer>[] = [];
+		const failures: string[] = [];
+		const bodies = new Map<string, Promise<Buffer>>();
+		page.on('pageerror', (e) => failures.push(`page error: ${e.message}`));
+		page.on('requestfailed', (r) =>
+			failures.push(`${r.method()} ${r.url()}: ${r.failure()?.errorText ?? 'failed'}`)
+		);
 		page.on('response', (r) => {
-			if (/javascript/.test(r.headers()['content-type'] ?? '')) bodies.push(r.body());
+			if (r.status() >= 400) failures.push(`${r.request().method()} ${r.url()}: ${r.status()}`);
+			else if (/javascript/.test(r.headers()['content-type'] ?? '') && !bodies.has(r.url()))
+				bodies.set(r.url(), r.body());
+		});
+		let html = '';
+		await page.route(url, async (route) => {
+			const res = await route.fetch();
+			html = (await res.text()).replace(
+				/<script\b[^>]*\bspeculationrules\b[\s\S]*?<\/script\s*>/gi,
+				''
+			);
+			await route.fulfill({ response: res, body: html });
 		});
 		await page.goto(url);
-		await page.waitForFunction(() =>
-			[...document.querySelectorAll('ogygia-region')].every((r) => r.hasAttribute('data-hydrated'))
-		);
+		const count = (sel: string) => page.locator(sel).count();
+		await page
+			.waitForFunction(
+				(n) => {
+					const all = document.querySelectorAll('ogygia-region');
+					return all.length >= n && [...all].every((r) => r.hasAttribute('data-hydrated'));
+				},
+				regions,
+				{ timeout: 30_000 }
+			)
+			// oxlint-disable-next-line ogygia/no-silent-failures -- page_faults below says what never woke
+			.catch(() => {});
 		await page.waitForLoadState('networkidle');
-		const sizes = (await Promise.all(bodies)).map((b) => size(b));
+		const faults = page_faults({
+			expected: regions,
+			regions: await count('ogygia-region'),
+			hydrated: await count('ogygia-region[data-hydrated]'),
+			failures
+		});
+		if (faults.length)
+			throw new Error(
+				`bundle-size: ${app}${path} is not a working page:\n  ${faults.join('\n  ')}`
+			);
+		const sizes = [
+			...(await Promise.all(bodies.values())).map((b) => size(b)),
+			...inline_scripts(html).map((code) => size(code))
+		];
 		return {
 			total: {
 				raw: sizes.reduce((n, x) => n + x.raw, 0),
@@ -554,10 +590,8 @@ for (const p of PROFILES) {
 
 const REPO = join(CORE, '../..');
 const page_rows: Row[] = [];
-for (const p of PAGES) {
-	const app = join(REPO, p.app);
-	if (!existsSync(join(app, 'package.json'))) continue;
-	const { total, responses } = await measure_page(app, p.path);
+for (const p of page_apps(REPO, arg('--core') !== undefined)) {
+	const { total, responses } = await measure_page(join(REPO, p.app), p.path, p.regions);
 	page_rows.push({
 		name: p.name,
 		blurb: p.blurb,
@@ -633,7 +667,8 @@ if (!arg('--core')) {
 	}
 	for (const p of PAGES) {
 		const r = page_rows.find((row) => row.name === p.name);
-		if (r && r.total.brotli > p.budget)
+		if (!r) leaks.push(`${p.name}: its page was not measured`);
+		else if (r.total.brotli > p.budget)
 			leaks.push(
 				`${r.name}: its page loads ${r.total.brotli} B of JS brotli, over its budget ${p.budget}`
 			);
@@ -692,7 +727,7 @@ const failures: string[] = [];
 for (const r of rows) {
 	const prev = baseline(r.name);
 	console.log(
-		`  ${r.name.padEnd(16)}${kb(r.boot.brotli).padEnd(11)}${delta(r.boot.brotli, prev?.boot.brotli).padEnd(11)}${kb(r.total.brotli).padEnd(11)}${delta(r.total.brotli, prev?.total.brotli).padEnd(11)}${r.responses === undefined ? r.lazy.map((l) => `${l.name} ${kb(l.brotli)}`).join(', ') : `${r.responses} JS responses, the whole page`}`
+		`  ${r.name.padEnd(16)}${kb(r.boot.brotli).padEnd(11)}${delta(r.boot.brotli, prev?.boot.brotli).padEnd(11)}${kb(r.total.brotli).padEnd(11)}${delta(r.total.brotli, prev?.total.brotli).padEnd(11)}${r.responses === undefined ? r.lazy.map((l) => `${l.name} ${kb(l.brotli)}`).join(', ') : `${r.responses} JS files and inline scripts, the whole page`}`
 	);
 	if (!prev || update) continue;
 	for (const key of ['boot', 'total'] as const) {
