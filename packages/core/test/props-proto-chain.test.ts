@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { fc } from '@ogygia/config/sim';
 import { prepare_region_props } from '../src/region-snippet.ts';
 import { PropsWire } from '../src/server/props-wire.ts';
+import { json_node, measure, MeasureMemo } from '../src/seed-refs.ts';
+import { store_methods } from '../src/store-transport.ts';
 
 const wire_of = (v: unknown): string =>
 	new PropsWire(prepare_region_props({ v }, 'Probe'), 'Probe').wire(null).text;
@@ -20,6 +22,7 @@ const BASES: Record<string, Base> = {
 	typed: { make: () => new Uint8Array([2]), own: Uint8Array.prototype, tagged: true },
 	map: { make: () => new Map([['a', 1]]), own: Map.prototype, tagged: true },
 	set: { make: () => new Set([1]), own: Set.prototype, tagged: true },
+	date: { make: () => new Date(0), own: Date.prototype, tagged: true },
 	plain: { make: () => ({ a: 1 }), own: Object.prototype, tagged: false },
 	bare: {
 		make: () => Object.assign(Object.create(null) as object, { a: 1 }),
@@ -75,14 +78,19 @@ const shape = fc.record({
 	base: fc.constantFrom(...Object.keys(BASES)),
 	layers: fc.array(
 		fc.record({ kind: fc.constantFrom(...Object.keys(LAYERS)), holds: fc.constantFrom(...HOLDS) }),
-		{ minLength: 1, maxLength: 3 }
+		{ minLength: 0, maxLength: 3 }
 	),
 	end: fc.constantFrom(...ENDS)
 });
 
 type Shape = typeof shape extends fc.Arbitrary<infer T> ? T : never;
 
-function build(s: Shape): { value: object; holds_fn: boolean; brand_lost: boolean } {
+function build(s: Shape): {
+	value: object;
+	holds_fn: boolean;
+	brand_lost: boolean;
+	untouched: boolean;
+} {
 	const base = BASES[s.base];
 	const end = { own: base.own, object: Object.prototype, null: null, array: Array.prototype }[
 		s.end
@@ -99,7 +107,8 @@ function build(s: Shape): { value: object; holds_fn: boolean; brand_lost: boolea
 	return {
 		value,
 		holds_fn: s.layers.some((l) => l.holds !== 'nothing'),
-		brand_lost: base.tagged && end !== base.own
+		brand_lost: base.tagged && end !== base.own,
+		untouched: s.layers.length === 0 && s.end === 'own'
 	};
 }
 
@@ -115,10 +124,43 @@ describe('the props check walks the real prototype chain of every value (#2570)'
 		expect(() => wire_of(v)).toThrow(CODED);
 	});
 
+	it.each([
+		['a Map', () => new Map([['a', 1]])],
+		['a Set', () => new Set([1])],
+		['a Date', () => new Date(0)],
+		['a typed array', () => new Uint8Array([7])]
+	])(
+		'%s whose prototype is set straight to Object.prototype is refused, naming the prop (#2702)',
+		(_, make) => {
+			const v = Object.setPrototypeOf(make(), Object.prototype) as object;
+			expect(() => wire_of(v)).toThrow(CODED);
+		}
+	);
+
+	it('a Map whose prototype is set straight to Object.prototype never takes the JSON lane (#2702)', () => {
+		const v = Object.setPrototypeOf(new Map([['a', 1]]), Object.prototype) as object;
+		const memo = new MeasureMemo();
+		measure({ v }, memo);
+		expect(json_node(memo, v)).toBe(false);
+	});
+
+	it('a store whose prototype is a null-prototype object lists that prototype’s extra method (#2702)', () => {
+		const layer = Object.assign(Object.create(null) as object, { reset: (): void => {} });
+		const store = Object.assign(Object.create(layer) as object, {
+			subscribe: (): (() => void) => () => {}
+		});
+		expect(store_methods(store)).toEqual([{ name: 'reset', accessor: false }]);
+	});
+
+	it('a Proxy around a null-prototype Map crosses as an empty null-prototype object: a known limit, as the Proxy hides the Map it wraps (#2702)', () => {
+		const v = new Proxy(Object.setPrototypeOf(new Map([['a', 1]]), null) as object, {});
+		expect(wire_of(v)).toBe(wire_of(Object.create(null)));
+	});
+
 	it('a function on any layer of an odd prototype chain is refused with a coded error naming the prop', () => {
 		fc.assert(
 			fc.property(shape, (s) => {
-				const { value, holds_fn, brand_lost } = build(s);
+				const { value, holds_fn, brand_lost, untouched } = build(s);
 				let error: unknown = null;
 				try {
 					wire_of(value);
@@ -127,6 +169,7 @@ describe('the props check walks the real prototype chain of every value (#2570)'
 				}
 				if (error !== null) expect(String((error as Error).message)).toMatch(LOUD);
 				if (holds_fn || brand_lost) expect(error).not.toBeNull();
+				if (untouched) expect(error).toBeNull();
 			}),
 			{ numRuns: 400 }
 		);
