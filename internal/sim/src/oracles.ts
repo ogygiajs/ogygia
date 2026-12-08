@@ -176,9 +176,8 @@ export const KNOWN: ReadonlyArray<{
 	what: string;
 	applies(shown: string, fresh: string): boolean;
 	forgive(normalized: string, other: string): string;
-	/** The bug's mark on the document itself, when the DOM alone does not show it. `fresh`: the
-	 *  realms of the fresh loads it was compared with. */
-	seen?(world: World, tab: Tab, fresh: readonly string[]): boolean;
+	/** The bug's mark on the document itself, when the DOM alone does not show it. */
+	seen?(world: World, tab: Tab): boolean;
 }> = [
 	{
 		issue: 1107,
@@ -196,20 +195,6 @@ export const KNOWN: ReadonlyArray<{
 				if (ISLAND_HEAD_STYLE.test(out[i])) out.splice(i, 2);
 			return out.join('\n');
 		}
-	},
-	{
-		issue: 2581,
-		what: "a page-store copy whose reshape was skipped has no shadow roots, so its head and a reshaped page's differ by the shadow sheet",
-		seen: (world, tab, fresh) => {
-			const path = new URL(tab.page.mainFrame.url).pathname;
-			return (
-				stored_unrendered(last_load(world, tab.realm, path)) !==
-				fresh.some((r) => stored_unrendered(last_load(world, r, path)))
-			);
-		},
-		applies: (shown, fresh) =>
-			(shadow_sheets(shown).length === 0) !== (shadow_sheets(fresh).length === 0),
-		forgive: shadow_sheets_out
 	}
 ];
 
@@ -246,13 +231,6 @@ function last_load(world: World, realm: string, path: string): Answer | undefine
 			e.method === 'GET' &&
 			new URL(e.url).pathname === path
 	);
-}
-
-/** True when `answer` was a page store's copy whose reshape left its hosts unrendered
- *  (`rewrite_misses`). */
-function stored_unrendered(answer: Answer | undefined): boolean {
-	const misses = answer?.rewrite_misses;
-	return misses !== undefined && misses.stored && misses.unrendered.length > 0;
 }
 
 /** True when a point that leaves a rewrite's elements unrendered on purpose fired while the server
@@ -720,7 +698,7 @@ async function as_fresh(
 	let b = again;
 	[a, b] = cut_sheets_out(world, url, [tab.realm, ...fresh_realms], a, b);
 	for (const k of KNOWN) {
-		if ((k.seen && !k.seen(world, tab, fresh_realms)) || !k.applies(a, b)) continue;
+		if ((k.seen && !k.seen(world, tab)) || !k.applies(a, b)) continue;
 		known.push(k);
 		[a, b] = [k.forgive(a, b), k.forgive(b, a)];
 	}
@@ -1808,7 +1786,7 @@ export function rewrite_rendered(tab: Tab, world: World): Broken | null {
 	const misses = own?.rewrite_misses;
 	if (misses === undefined || document_faulted(world, tab)) return null;
 	if (new URL(own!.url).pathname !== new URL(tab.page.mainFrame.url).pathname) return null;
-	const explained = misses.stored || cut_short(own);
+	const explained = cut_short(own);
 	const wrong = [
 		...(explained ? [] : misses.unrendered.map((n) => `<${n}> went out unrendered`)),
 		...misses.inner.map((n) => `<${n}> was rendered inside a matched element left unrendered`)

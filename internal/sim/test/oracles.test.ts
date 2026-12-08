@@ -254,45 +254,6 @@ describe('normalize', () => {
 		expect(page(sheet('b{color:blue}'))).not.toBe(page(sheet('b{color:red}')));
 	});
 
-	it('sets aside a shadow sheet only where one side is a page-store copy whose reshape left its hosts unrendered: that copy has no shadow roots, so the sheet is not where the pages differ (#2581, gen 131, seed 131030)', async () => {
-		const { Window } = await import('happy-dom');
-		const known = KNOWN.find((k) => k.issue === 2581)!;
-		const sheet =
-			'<template data-og-head="x-gen-box.shadow"><style>b{color:red}</style></template>';
-		const doc = (head: string) => {
-			const w = new Window({ url: 'https://app.test/p5' });
-			w.document.write(`<html><head><title>t</title>${head}</head><body><p>hi</p></body></html>`);
-			return w.document as unknown as Document;
-		};
-		const answer = (from: string, stored: boolean) => ({
-			from,
-			method: 'GET',
-			url: 'https://app.test/p5',
-			rewrite_misses: stored ? { unrendered: ['x-gen-box'], inner: [], stored: true } : undefined
-		});
-		const tab = (d: Document) =>
-			({
-				realm: 'shown',
-				page: { mainFrame: { url: 'https://app.test/p5', document: d } }
-			}) as never;
-		const world = (shown_stored: boolean, fresh_stored: boolean) =>
-			({
-				network: { exchanges: [answer('shown', shown_stored), answer('fresh', fresh_stored)] }
-			}) as never;
-		const none = normalize(doc(''));
-		const one = normalize(doc(sheet));
-		// one side is the store's copy, the other reshaped its hosts: either way round
-		expect(known.seen!(world(true, false), tab(doc('')), ['fresh'])).toBe(true);
-		expect(known.seen!(world(false, true), tab(doc(sheet)), ['fresh'])).toBe(true);
-		expect(known.applies(none, one)).toBe(true);
-		expect(known.forgive(one, none)).toBe(none);
-		// no store copy, or one on both sides: compared
-		expect(known.seen!(world(false, false), tab(doc('')), ['fresh'])).toBe(false);
-		expect(known.seen!(world(true, true), tab(doc('')), ['fresh'])).toBe(false);
-		// the sheet twice on one side, once on the other: compared
-		expect(known.applies(normalize(doc(sheet + sheet)), one)).toBe(false);
-	});
-
 	it('sets aside a shadow sheet where a render of the page was cut short on purpose: its hosts have no shadow roots that need it (gen 131, seed 1)', async () => {
 		const { Window } = await import('happy-dom');
 		const sheet =
@@ -1431,8 +1392,10 @@ describe('a rewrite renders every element it matches, and only the outermost', (
 		});
 	});
 
-	it("a page store's copy was rendered by an earlier request: an element it left unrendered is that request's to explain (gen 262, seed 11), one rendered inside it never is", () => {
-		expect(judged({ unrendered: ['x-gen-box'], inner: [], stored: true })).toBeNull();
+	it("a page store keeps only whole renders: an element its copy left unrendered is found, as any page's is (#2581, was gen 262, seed 11)", () => {
+		expect(judged({ unrendered: ['x-gen-box'], inner: [], stored: true })?.oracle).toBe(
+			'rewrite-rendered'
+		);
 		expect(judged({ unrendered: [], inner: ['x-gen-box'], stored: true })?.oracle).toBe(
 			'rewrite-rendered'
 		);
