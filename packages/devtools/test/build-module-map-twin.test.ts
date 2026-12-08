@@ -30,13 +30,13 @@ function real_modules(dir: string, limit: number): Module[] {
 /** A chunk as a bundler without region markers writes it: each module's code with its `import`
  *  lines dropped, a line of glue between modules, in `order`. */
 function chunk_of(modules: Module[], order: number[] = modules.map((_, i) => i)): string {
-	return order
+	return `"use strict";\n${order
 		.map((i) =>
 			modules[i]!.code.split('\n')
 				.filter((l) => !l.trim().startsWith('import '))
 				.join('\n')
 		)
-		.join('\n;\n');
+		.join('\n;\n')}`;
 }
 
 function bundle_of(modules: Module[], code: string) {
@@ -85,5 +85,36 @@ describe('the linear module map against 0.19.2 (#2718)', () => {
 		const placed = new Set(map.map.chunks['chunks/server.js']!.map(([, , id]) => id));
 		for (const id of map.left_out) expect(placed.has(id)).toBe(false);
 		expect(placed.size + map.left_out.length).toBeLessThanOrEqual(many.length);
+	});
+});
+
+describe('build_module_map: a module at the very start of the chunk', () => {
+	it('moves the cursor past it, so the next module is found after it, not looked for from the start', () => {
+		const a = 'export const first_module_value = make_first(1, 2, 3);\n';
+		const b = 'export const second_module_value = make_second(4, 5, 6);\n';
+		// c's text is b's: its copy at the end is c's only if the cursor moved past a and then b
+		const code = `${a}${b}// tail\n${b}`;
+		const { map, left_out } = build_module_map(
+			{
+				'c.js': {
+					type: 'chunk',
+					fileName: 'c.js',
+					code,
+					modules: {
+						'/root/a.ts': { code: a },
+						'/root/b.ts': { code: b },
+						'/root/c.ts': { code: b }
+					}
+				}
+			},
+			'/root'
+		);
+		expect(left_out).toEqual([]);
+		// c, after b, is the copy at the end: found only when the cursor moved past a and b
+		expect(map.chunks['c.js']).toEqual([
+			[1, 1, 'a.ts'],
+			[2, 2, 'b.ts'],
+			[4, 4, 'c.ts']
+		]);
 	});
 });
