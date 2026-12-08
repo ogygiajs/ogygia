@@ -179,15 +179,18 @@ function swap_extras(v: object, swap_fn: (fn: Fn) => unknown, seen: Seen, read: 
 	}
 }
 
-function swap_class(v: object, swap_fn: (fn: Fn) => unknown): void {
-	const builtins = Builtins.protos();
-	for (
-		let p = Object.getPrototypeOf(v) as object | null;
-		p !== null && !Array.isArray(p) && !builtins.has(p);
-		p = Object.getPrototypeOf(p) as object | null
-	) {
-		// @why another realm's built-in is known by its native constructor; a subclass fakes that only by setting its prototype's constructor to a Proxy or a bound function, which is rare and left as a known limit (test: packages/core/test/plain-function-prop.test.ts › %s from another realm is not refused)
-		if (native_proto(p) || buffer_proto(p)) break;
+/**
+ * True when `p` is a built-in prototype: this realm's, another realm's native one, or Buffer's.
+ * Every walk of a prototype chain stops at the first one; each layer below it is the app's.
+ */
+export function builtin_proto(p: object): boolean {
+	// @why another realm's built-in is known by its native constructor; a subclass fakes that only by setting its prototype's constructor to a Proxy or a bound function, which is rare and left as a known limit (test: packages/core/test/plain-function-prop.test.ts › %s from another realm is not refused)
+	return Builtins.protos().has(p) || native_proto(p) || buffer_proto(p);
+}
+
+function swap_class(v: object, swap_fn: (fn: Fn) => unknown): object | null {
+	let p = Object.getPrototypeOf(v) as object | null;
+	for (; p !== null && !builtin_proto(p); p = Object.getPrototypeOf(p) as object | null) {
 		for (const k of Reflect.ownKeys(p)) {
 			if (k === 'constructor') continue;
 			const held = Object.getOwnPropertyDescriptor(p, k)!;
@@ -197,6 +200,31 @@ function swap_class(v: object, swap_fn: (fn: Fn) => unknown): void {
 			}
 		}
 	}
+	return p;
+}
+
+const SLOT_GETTERS: readonly (readonly [string, object, string])[] = BROWSER
+	? []
+	: [
+			['Map', Map.prototype, 'size'],
+			['Set', Set.prototype, 'size'],
+			['ArrayBuffer', ArrayBuffer.prototype, 'byteLength']
+		];
+
+function slot_kind(v: object): string | null {
+	if (ArrayBuffer.isView(v))
+		return (
+			(Reflect.get(Object.getPrototypeOf(Uint8Array.prototype) as object, Symbol.toStringTag, v) as
+				| string
+				| undefined) ?? 'DataView'
+		);
+	for (const [name, proto, key] of SLOT_GETTERS)
+		try {
+			Reflect.get(proto, key, v);
+			return name;
+			// oxlint-disable-next-line ogygia/no-silent-failures -- a getter that throws is the language's only test that `v` lacks this slot
+		} catch {}
+	return null;
 }
 
 function swap(v: unknown, swap_fn: (fn: Fn) => unknown, seen: Seen, quiet: boolean): unknown {
@@ -239,6 +267,14 @@ function swap(v: unknown, swap_fn: (fn: Fn) => unknown, seen: Seen, quiet: boole
 		return v;
 	}
 	visited.add(v);
+	if (!BROWSER && Object.getPrototypeOf(v) !== Object.prototype) {
+		swap_class(v, swap_fn);
+		const kind = slot_kind(v);
+		if (kind !== null && Object.prototype.toString.call(v) !== `[object ${kind}]`)
+			throw new Error(
+				`a ${kind} whose prototype chain never reaches ${kind}.prototype would cross as a plain object, without its contents`
+			);
+	}
 	let out: Record<string, unknown> | null = null;
 	const keys = Object.keys(v);
 	for (const k of keys) {
