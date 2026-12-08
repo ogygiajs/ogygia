@@ -7421,10 +7421,6 @@
 			"reason": "the dev boundary check's wording: one name per store member a store would lose, a handful per store"
 		},
 		{
-			"id": "packages/core/src/region-snippet.ts > read_failed",
-			"reason": "only after reading an island's props threw: one probe per prop to name the one that threw, then one coded error; proven in packages/core/test/plain-function-prop.test.ts"
-		},
-		{
 			"id": "packages/core/src/messages/core.ts > ERRORS > snippet_freeze_not_installed > text",
 			"reason": "an error's one-line text: one template string, only when a snippet freezes with no renderer installed"
 		},

@@ -58,7 +58,20 @@ const BUILTIN_NAMES: readonly string[] = [
 	'TextDecoder'
 ];
 
-type SlotTypes = Record<'isMap' | 'isSet' | 'isDate' | 'isArrayBuffer', (v: unknown) => boolean>;
+type SlotTypes = Record<
+	| 'isMap'
+	| 'isSet'
+	| 'isDate'
+	| 'isArrayBuffer'
+	| 'isRegExp'
+	| 'isNativeError'
+	| 'isBoxedPrimitive'
+	| 'isNumberObject'
+	| 'isStringObject'
+	| 'isBooleanObject'
+	| 'isBigIntObject',
+	(v: unknown) => boolean
+>;
 
 class Builtins {
 	static #protos: ReadonlySet<object> | null = null;
@@ -85,6 +98,12 @@ class Builtins {
 			| { getBuiltinModule?: (id: string) => { types?: SlotTypes } | undefined }
 			| undefined;
 		return (Builtins.#types = process?.getBuiltinModule?.('node:util')?.types ?? null);
+	}
+
+	static #typed: object | null = null;
+
+	static typed_proto(): object {
+		return (Builtins.#typed ??= Object.getPrototypeOf(Uint8Array.prototype) as object);
 	}
 
 	static #add(out: Set<object>, made: unknown): void {
@@ -138,44 +157,34 @@ function is_plain(v: object): boolean {
 	return plain_proto(Object.getPrototypeOf(v) as object | null);
 }
 
-const TYPED_PROTO = Object.getPrototypeOf(Uint8Array.prototype) as object;
-const SLOT_KINDS: readonly (readonly [string, Fn])[] = BROWSER
-	? []
-	: [
-			['Map', (Object.getOwnPropertyDescriptor(Map.prototype, 'size') as { get: Fn }).get],
-			['Set', (Object.getOwnPropertyDescriptor(Set.prototype, 'size') as { get: Fn }).get],
-			['Date', (Object.getOwnPropertyDescriptor(Date.prototype, 'getTime') as { value: Fn }).value],
-			[
-				'ArrayBuffer',
-				(Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'byteLength') as { get: Fn }).get
-			]
-		];
-
 function brand_of(v: object): string | null {
 	if (ArrayBuffer.isView(v))
-		return (Reflect.get(TYPED_PROTO, Symbol.toStringTag, v) as string | undefined) ?? 'DataView';
+		return (
+			(Reflect.get(Builtins.typed_proto(), Symbol.toStringTag, v) as string | undefined) ??
+			'DataView'
+		);
 	const t = Builtins.types();
-	if (t !== null) {
-		if (t.isMap(v)) return 'Map';
-		if (t.isSet(v)) return 'Set';
-		if (t.isDate(v)) return 'Date';
-		return t.isArrayBuffer(v) ? 'ArrayBuffer' : null;
-	}
-	for (const [name, probe] of SLOT_KINDS) {
-		try {
-			Reflect.apply(probe, v, []);
-			return name;
-			// oxlint-disable-next-line ogygia/no-silent-failures -- with no node:util to ask, a getter that throws is the language's only test that `v` lacks this slot
-		} catch {}
-	}
-	return null;
+	// @why with no node:util (Node before 20.16 or 22.3, a Workers runtime without nodejs_compat) only a throwing getter could tell a slot, too slow on every object, so a lost brand is not told there, a known limit (test: packages/core/test/props-proto-chain.test.ts › with no node:util, a Map with no Map.prototype on its chain is not told)
+	if (t === null) return null;
+	if (t.isMap(v)) return 'Map';
+	if (t.isSet(v)) return 'Set';
+	if (t.isDate(v)) return 'Date';
+	if (t.isArrayBuffer(v)) return 'ArrayBuffer';
+	if (t.isRegExp(v)) return 'RegExp';
+	if (t.isNativeError(v)) return 'Error';
+	if (!t.isBoxedPrimitive(v)) return null;
+	if (t.isNumberObject(v)) return 'Number';
+	if (t.isStringObject(v)) return 'String';
+	if (t.isBooleanObject(v)) return 'Boolean';
+	return t.isBigIntObject(v) ? 'BigInt' : 'Symbol';
 }
 
 /**
- * The built-in kind `v` is by its internal slots (a Map, a Set, a Date, an ArrayBuffer, a typed
- * array or a DataView) when no prototype of that kind is on its chain: it would cross as a plain
- * object, without its contents. `null`: no such slot, or its kind's prototype is on the chain.
- * Server only (the browser answers `null`).
+ * The built-in kind `v` is by its internal slots (a Map, a Set, a Date, an ArrayBuffer, a RegExp,
+ * an Error, a boxed primitive, a typed array or a DataView) when no prototype of that kind is on its
+ * chain: it would cross as a plain object, without its contents. `null`: no such slot, or its kind's
+ * prototype is on the chain. Server only (the browser answers `null`); where node:util cannot be
+ * reached, typed arrays and DataViews only.
  */
 export function brand_lost(v: object): string | null {
 	if (BROWSER) return null;

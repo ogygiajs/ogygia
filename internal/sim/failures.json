@@ -6968,12 +6968,6 @@
 			"name": "leaves a module that does not parse alone"
 		},
 		{
-			"site": "packages/core/src/portable-form.ts > brand_of > catch:0",
-			"reason": "with no node:util to ask, a value with no Map, Set, Date or ArrayBuffer slot makes that slot's getter throw; the walk reads the throw as the answer no and asks the next slot",
-			"test": "packages/core/test/props-proto-chain.test.ts",
-			"name": "a Map set straight to Object.prototype is still refused, and a null-prototype record crosses"
-		},
-		{
 			"site": "packages/core/src/portable-form.ts > swap > throw:0",
 			"reason": "a test hands a Map cut off from Map.prototype and asserts the coded refusal naming the prop",
 			"test": "packages/core/test/props-proto-chain.test.ts",

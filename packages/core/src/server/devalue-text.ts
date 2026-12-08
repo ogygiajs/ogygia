@@ -10,6 +10,7 @@
  * @packageDocumentation
  */
 import { stringify } from 'devalue';
+import { OgygiaError } from '../messages/core.ts';
 import { brand_lost, false_plain, plain_proto } from '../portable-form.ts';
 
 type Reducers = Record<string, (value: unknown) => unknown>;
@@ -120,7 +121,10 @@ export function devalue_text(value: unknown, reducers: Reducers): string {
 				text += i > 0 ? `,${flatten(a[i])}` : flatten(a[i]);
 			}
 			out[index] = `${text}]`;
-		} else if (tag === 'Date') {
+		} else if (
+			tag === 'Date' &&
+			(Object.getPrototypeOf(o) === Date.prototype || brand_lost(o) === null)
+		) {
 			const d = o as unknown as Date;
 			out[index] = `["Date","${Number.isNaN(d.getDate()) ? '' : d.toISOString()}"]`;
 		} else if (tag === 'Map') {
@@ -165,7 +169,7 @@ export function devalue_text(value: unknown, reducers: Reducers): string {
 		};
 	answered[FALSE_PLAIN] = (v) => {
 		const why = typeof v === 'object' && v !== null && !Array.isArray(v) ? false_plain(v) : null;
-		if (why !== null) throw new Error(`${why} would cross as a plain object, without it`);
+		if (why !== null) throw new OgygiaError('value_lost_its_prototype', { why });
 		return undefined;
 	};
 	return stringify(value, answered);
