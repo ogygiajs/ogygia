@@ -75,7 +75,8 @@ describe('a refused page is stamped no-store when the app set nothing', () => {
 				}),
 				{ headers: { 'content-type': 'text/html' } }
 			);
-		await visit(runtime, '/late/', cut_on_read);
+		const first = await visit(runtime, '/late/', cut_on_read);
+		expect(first.res.headers.get('cache-control')).toBe('no-store');
 		expect((await visit(runtime, '/late/')).hit).toBe(false);
 	});
 

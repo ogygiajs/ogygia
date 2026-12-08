@@ -14,3 +14,18 @@ export function mark_personal(response: Response): void {
 		warn('personal_response_unmarked', { status: response.status }, error);
 	}
 }
+
+/**
+ * A render cut short (`RequestFacts.cut`, `HtmlPass.cut`: a cancelled request, an element the app's
+ * pass could not render) goes to its visitor and into no cache, whatever `cache-control` the app
+ * set: a page or a hole answer it cut gets `no-store`. Nothing when `cut` is null.
+ */
+export function mark_cut(response: Response, cut: string | null): Response {
+	if (cut === null) return response;
+	try {
+		response.headers.set('cache-control', 'no-store');
+	} catch (error) {
+		warn('personal_response_unmarked', { status: response.status }, error);
+	}
+	return response;
+}

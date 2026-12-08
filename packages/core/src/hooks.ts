@@ -176,7 +176,7 @@ import {
 	TESTING_PARAM,
 	switch_in_url
 } from './contract/switch.ts';
-import { mark_personal } from './server/personal-response.ts';
+import { mark_cut, mark_personal } from './server/personal-response.ts';
 import { OgygiaError, warn } from './messages/server.ts';
 import { ERRORS, WARNINGS } from './messages/core.ts';
 import { define_messages, dev_or_prerender } from './contract/messages.ts';
@@ -746,6 +746,7 @@ class OgygiaHandle {
 			});
 			if (HAS & F_FRAMES && !building) page_responded(event, response.headers, response.status);
 			if (devtools_personal) mark_personal(response);
+			mark_cut(response, facts.cut);
 			if (bag.csp_sources?.length)
 				try {
 					add_early_holes_csp(response.headers, bag.csp_sources);
@@ -846,8 +847,7 @@ class OgygiaHandle {
 		});
 		if (out.head) bag.transform_head = out.head;
 		if (out.body) bag.transform_body = out.body;
-		const facts = facts_of(event.request);
-		facts.cut ??= pass.cut?.() ?? null;
+		bag.facts.cut ??= pass.cut?.() ?? null;
 		return out.html;
 	}
 
