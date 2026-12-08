@@ -37,10 +37,6 @@
 			"reason": "a message table entry: wording only, built once when a client build stops"
 		},
 		{
-			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > island_marks_missed > text",
-			"reason": "a message table entry: wording only, built once when a client build stops"
-		},
-		{
 			"id": "packages/compiler/src/messages.ts > WARNED > macro_script_unparsed > details",
 			"reason": "a message table entry: wording only"
 		},
@@ -3621,10 +3617,6 @@
 			"reason": "builds a RequestEvent stand-in for .check() and .html(): not cloneable, constant work"
 		},
 		{
-			"id": "packages/rewrite/src/check.ts > splice",
-			"reason": ".check()'s assembly of one test document: a test's entry, not a request path"
-		},
-		{
 			"id": "packages/rewrite/src/index.ts > rewrite",
 			"reason": "builds one SvelteKit handle (closure state: not cloneable), once per app; its pass is benched in packages/rewrite/bench/markup.bench.ts"
 		},
@@ -6211,10 +6203,6 @@
 		{
 			"id": "packages/bake/src/messages.ts > BAKE_ERRORS > macro_bake_not_serializable > text",
 			"reason": "a message's one line for the build error: a template over its detail, printed once when the build fails"
-		},
-		{
-			"id": "packages/compiler/src/driver.ts > prescan_rel",
-			"reason": "build only: one path relativize per prescanned module a plugin hook claims, constant work"
 		},
 		{
 			"id": "packages/compiler/src/messages.ts > WARNED > plugin_not_listed > details",
@@ -9438,10 +9426,6 @@
 		},
 		{
 			"id": "packages/image/src/vite/build-files.ts > jobs_of",
-			"reason": "build time, once per build: the warmed and the noted files, encoded side by side with sharp (or read from the store); the e2e static and base builds run it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > unmark",
 			"reason": "build time, once per build: the warmed and the noted files, encoded side by side with sharp (or read from the store); the e2e static and base builds run it"
 		},
 		{
