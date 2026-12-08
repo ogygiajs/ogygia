@@ -28,7 +28,12 @@ import {
 	type PlanScope
 } from './ci-plan-inputs.ts';
 import { is_batched, is_stacked } from './ci-stack.ts';
+import { page_packages } from './size-pages.ts';
 
+const SIZE_TOOL: readonly string[] = [
+	'apps/palaestra/e2e/bundle-size.ts',
+	'.github/scripts/size-pages.ts'
+];
 const ENGINES = ['chromium', 'firefox', 'webkit'] as const;
 /** The browser jobs beside `check` (which runs the browser projects in Chromium). */
 const BROWSER_JOBS = ['firefox', 'webkit', 'firefox-stable'] as const;
@@ -233,18 +238,17 @@ const core_builds = pull_request
 			'build',
 			'--filter=@ogygia/core...',
 			'--filter=@ogygia/compiler...',
-			'--filter=one-island...'
+			...page_packages(process.cwd(), false).map((name) => `--filter=${name}...`)
 		])
 	: [];
+const size_tool = changed.some((f) => SIZE_TOOL.includes(f));
 const size_hash = digest([
 	env.BASE_SHA ?? '',
 	...core_builds.map((t) => `${t.taskId}:${t.hash}`),
-	...(changed.includes('apps/palaestra/e2e/bundle-size.ts') ? ['tool'] : [])
+	...(size_tool ? ['tool'] : [])
 ]);
 const size =
-	pull_request &&
-	(changed.includes('apps/palaestra/e2e/bundle-size.ts') || core_builds.length > 0) &&
-	!passed(`size-pass-${size_hash}`);
+	pull_request && (size_tool || core_builds.length > 0) && !passed(`size-pass-${size_hash}`);
 output('size', size ? 'true' : 'false');
 output('size_hash', size_hash);
 summary.push(`size: ${size ? 'core affected' : 'not needed'}.`);

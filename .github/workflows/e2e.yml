@@ -438,7 +438,7 @@ jobs:
       - name: Install and build core and the compiler (this PR)
         run: |
           pnpm install --frozen-lockfile
-          pnpm turbo run build --filter=@ogygia/core... --filter=@ogygia/compiler... --filter=@ogygia/rewrite... --filter=one-island^...
+          pnpm turbo run build --filter=@ogygia/core... --filter=@ogygia/compiler... --filter=@ogygia/rewrite... $(node .github/scripts/size-pages.ts)
 
       - name: Install and build core and the compiler (the base)
         working-directory: .size-base
@@ -447,11 +447,22 @@ jobs:
           filters=(--filter=@ogygia/core... --filter=@ogygia/rewrite...)
           # (a base from before @ogygia/compiler has the runtime entry inside core)
           if [ -d packages/compiler ]; then filters+=(--filter=@ogygia/compiler...); fi
-          # (the size gate's page apps, once the base has them: their packages, built)
-          if [ -d apps/one-island ]; then filters+=(--filter=one-island^...); fi
+          # (the size gate's page apps the base has: their packages, built)
+          read -ra pages <<< "$(node ../.github/scripts/size-pages.ts --base)"
+          filters+=("${pages[@]}")
           pnpm turbo run build "${filters[@]}"
 
-      # (the size gate's pages load in Chromium)
+      # (the size gate's pages load in Chromium; the browser cached as the e2e jobs cache it)
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(pnpm exec playwright --version | sed 's/Version //')" >> "$GITHUB_OUTPUT"
+
+      - name: Playwright browser cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
       - name: Install Chromium
         run: pnpm exec playwright install chromium
 

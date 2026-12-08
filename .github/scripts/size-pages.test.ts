@@ -4,22 +4,23 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { dedent } from '../../packages/core/src/contract/dedent.ts';
 import { inline_scripts, page_apps, page_faults, PAGES, size_filters } from './size-pages.ts';
 
 const REPO = fileURLToPath(new URL('../..', import.meta.url));
 
 test("a page's inline scripts are counted: no type, a JS type or a module; data, rules and a src'd one are not", () => {
-	const html = [
-		'<script>a()</script>',
-		'<script type="module">b()</script>',
-		'<script type="text/javascript" nonce="x">c()</script>',
-		'<SCRIPT type="Application/JavaScript">d()</SCRIPT>',
-		'<script type="application/json" data-ogygia-props>{"e":1}</script>',
-		'<script type="speculationrules">{"prefetch":[]}</script>',
-		'<script type="importmap">{"imports":{}}</script>',
-		'<script src="/f.js"></script>',
-		'<script type="module" src="/g.js"></script>'
-	].join('\n');
+	const html = dedent`
+		<script>a()</script>
+		<script type="module">b()</script>
+		<script type="text/javascript" nonce="x">c()</script>
+		<SCRIPT type="Application/JavaScript">d()</SCRIPT>
+		<script type="application/json" data-ogygia-props>{"e":1}</script>
+		<script type="speculationrules">{"prefetch":[]}</script>
+		<script type="importmap">{"imports":{}}</script>
+		<script src="/f.js"></script>
+		<script type="module" src="/g.js"></script>
+	`;
 	assert.deepEqual(inline_scripts(html), ['a()', 'b()', 'c()', 'd()']);
 });
 
@@ -54,7 +55,7 @@ test('the build filters name every page app by its package, and the planner and 
 	);
 	const plan = readFileSync(join(REPO, '.github/scripts/ci-plan.ts'), 'utf8');
 	const job = readFileSync(join(REPO, '.github/workflows/e2e.yml'), 'utf8');
-	assert.match(plan, /size_filters\(/);
+	assert.match(plan, /page_packages\(/);
 	assert.equal((job.match(/size-pages\.ts/g) ?? []).length, 2);
 	for (const p of PAGES) {
 		const dir = p.app.split('/').pop()!;
