@@ -180,6 +180,7 @@ export interface FeatureCodeModule {
 	readonly forms: typeof import('../runtime/form-continuity.ts');
 	readonly mpa_nav: typeof import('../runtime/nav-handle.ts');
 	readonly router: typeof import('../runtime/router.ts');
+	readonly warm: typeof import('../runtime/island-warm.ts');
 }
 
 /** `ogygia:boot/hooks`: each runtime hook the app's client realms subscribe to, as the function the

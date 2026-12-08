@@ -5,7 +5,9 @@ import { createRun } from '@ogygia/machine';
 import { LoadSlot } from './load-scheduler.ts';
 import { import_again } from './import-again.ts';
 import { linked } from './boot-link.ts';
-import { warm_island_module } from './island-warm.ts';
+import { warm } from 'ogygia:boot/feature-code';
+import { HAS } from 'ogygia:boot';
+import { F_WARM } from '../contract/features.ts';
 import { island_entry_of } from './entry-locations.ts';
 import { OgygiaError } from '../messages/core.ts';
 import { download } from '../policies.ts';
@@ -21,7 +23,7 @@ import { OG_WOKE } from '../wire-markup.ts';
 export function arm(el: HTMLElement, fire: WakeFn, owner: Life): void | ((over?: boolean) => void) {
 	const warm = () => {
 		const entry = island_entry_of(el);
-		if (entry) warm_island_module(entry, undefined, 'user');
+		if (HAS & F_WARM && entry) warm.warm_island_module(entry, undefined, 'user');
 	};
 	return arm_interaction(el, warm, fire, owner);
 }
@@ -182,8 +184,9 @@ function install_listeners(): void {
 	for (const type of WAKE_EVENTS)
 		// oxlint-disable-next-line ogygia/owned-effects -- the wake delegation, installed once (`installed`) for every armed region: it lives as long as the document
 		document.addEventListener(type, on_wake_event, { capture: true });
-	// oxlint-disable-next-line ogygia/owned-effects -- the warm delegation, installed once beside the wake's: it lives as long as the document
-	document.addEventListener('pointerover', on_warm_event, { capture: true, passive: true });
+	if (HAS & F_WARM)
+		// oxlint-disable-next-line ogygia/owned-effects -- the warm delegation, installed once beside the wake's: it lives as long as the document
+		document.addEventListener('pointerover', on_warm_event, { capture: true, passive: true });
 }
 
 function wake(a: Armed, e: Event): void {

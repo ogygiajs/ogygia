@@ -205,6 +205,14 @@ export const FEATURES: Record<FeatureId, FeatureDef> = {
 		phase: 'element',
 		detect: (m) => schedules_unseen(m) || (m.hydrate || []).some((w) => w !== 'none')
 	},
+	warm: {
+		module: 'island-warm.js',
+		deps: [],
+		detect: (m) =>
+			schedules_unseen(m) ||
+			m.router === true ||
+			(m.hydrate || []).some((w) => w !== 'load' && w !== 'none')
+	},
 	media: {
 		deps: [],
 		phase: 'element',
@@ -231,7 +239,8 @@ export const FEATURE_ORDER: FeatureId[] = [
 	'idle',
 	'visible',
 	'media',
-	'graph'
+	'graph',
+	'warm'
 ];
 
 /** Resolve the closed feature set for a marks manifest. */

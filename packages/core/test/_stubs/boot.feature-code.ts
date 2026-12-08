@@ -10,3 +10,4 @@ export * as interaction from '../../src/runtime/interaction.ts';
 export * as forms from '../../src/runtime/form-continuity.ts';
 export * as mpa_nav from '../../src/runtime/nav-handle.ts';
 export * as router from '../../src/runtime/router.ts';
+export * as warm from '../../src/runtime/island-warm.ts';

@@ -23,6 +23,7 @@ import {
 	lakes,
 	morph,
 	router,
+	warm,
 	wire_classes
 } from 'ogygia:boot/feature-code';
 import {
@@ -33,10 +34,11 @@ import {
 	F_LAKES,
 	F_MORPH,
 	F_ROUTER,
+	F_WARM,
 	F_WIRE_CLASSES
 } from '../contract/features.ts';
 import { ABSOLUTE_URL_SCHEME } from './region-endpoint-url.ts';
-import { is_warmed_module, warm_island_module } from './island-warm.ts';
+import type { is_warmed_module, warm_island_module } from './island-warm.ts';
 import { register_island_graph } from './island-graph-preload.ts';
 import { note_entry_location } from './entry-locations.ts';
 import {
@@ -168,6 +170,8 @@ const FORMS_ON =
 const KIT_META = { document_has: (doc: ParentNode): boolean => kit_meta_of(doc) === true };
 const no_kit = (): boolean => false;
 const no_graph: typeof register_island_graph = () => {};
+const never_warmed: typeof is_warmed_module = () => false;
+const no_warm: typeof warm_island_module = () => {};
 
 /** A lazy chunk, as the boot imports it: it takes the boot's link (./lazy-link.ts `init`). */
 export type LazyChunk = { init(link: BootLink): void };
@@ -194,8 +198,8 @@ export function make_boot_link(): BootLink {
 		KIT_PAGES ? KitBoot : KIT_META,
 		ABSOLUTE_URL_SCHEME,
 		HAS & F_GRAPH ? register_island_graph : no_graph,
-		is_warmed_module,
-		warm_island_module,
+		HAS & F_WARM ? warm.is_warmed_module : never_warmed,
+		HAS & F_WARM ? warm.warm_island_module : no_warm,
 		runs_entry,
 		note_entry_location,
 		props_sidecar_of,
