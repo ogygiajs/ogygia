@@ -24,7 +24,7 @@ export function boot_link_or_null(): BootLink | null {
 }
 
 /**
- * The runtime's lazy chunks's own copy of the messages contract's `code_line` (../contract/message-link.ts): a code's
+ * The runtime's lazy chunks' own copy of the messages contract's `code_line` (../contract/message-link.ts): a code's
  * line without its wording, `[ogygia] <link>`. A lazy chunk never imports a module the boot imports, so it cannot import the contract's
  * (a module both import is split into a file of its own). test/message-links.test.ts pins it to
  * `code_line` byte for byte.
