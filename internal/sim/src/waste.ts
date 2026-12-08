@@ -291,18 +291,7 @@ export function watched_awake(tab: Tab): string[] {
  *  read, less those a filed bug explains. Judged after every action, before they are cleared. */
 export function said_waste(tab: Tab): Broken | null {
 	if (!tab.page.mainFrame.url.startsWith('http')) return null;
-	const said = known_said(warned(tab));
-	if (said.left.length > 0)
-		return {
-			oracle: 'waste',
-			detail: `${tab.page.mainFrame.url}: ${said.left.map((l) => `said: ${l.split('\n')[0].slice(0, 200)}`).join('\n')}`
-		};
-	return said.known.length === 0
-		? null
-		: {
-				oracle: 'known',
-				detail: `${tab.page.mainFrame.url}: ${said.known.map((k) => `#${k.issue} (${k.what})`).join(', ')}`
-			};
+	return judged(tab, [], []);
 }
 
 /** NO WASTE, for one tab's document at rest (the caller sets aside the documents the top names). */
@@ -312,28 +301,40 @@ export function waste(world: World, tab: Tab): Broken | null {
 	const held = known_waste(doc, held_twice(doc));
 	const asked = known_waste(doc, refused(world, tab.realm));
 	const orphans = known_waste(doc, tab.orphans());
-	const said = known_said(warned(tab));
-	const found = [
-		...asked.left.map((k) => `refused: ${k}`),
-		...held.left.map((k) => `held twice: ${k}`),
-		...orphans.left.map((o) => `alive after its owner: ${o}`),
-		...watched_awake(tab).map((r) => `watched after its wake: ${r}`),
-		...said.left.map((l) => `said: ${l.split('\n')[0].slice(0, 200)}`)
-	];
-	if (found.length > 0)
-		return { oracle: 'waste', detail: `${tab.page.mainFrame.url}: ${found.join('\n')}` };
-	const known = [
-		...new Set(
-			[...held.known, ...asked.known, ...orphans.known].map((i) =>
-				KNOWN_WASTE.find((k) => k.issue === i)!
+	return judged(
+		tab,
+		[
+			...asked.left.map((k) => `refused: ${k}`),
+			...held.left.map((k) => `held twice: ${k}`),
+			...orphans.left.map((o) => `alive after its owner: ${o}`),
+			...watched_awake(tab).map((r) => `watched after its wake: ${r}`)
+		],
+		[
+			...new Set(
+				[...held.known, ...asked.known, ...orphans.known].map((i) =>
+					KNOWN_WASTE.find((k) => k.issue === i)!
+				)
 			)
-		),
-		...said.known
-	];
-	return known.length === 0
+		]
+	);
+}
+
+/** NO WASTE's finding for `tab`: the waste `found` and what it said, else the filed bugs that
+ *  explain the waste (`known`) and what it said. */
+function judged(
+	tab: Tab,
+	found: readonly string[],
+	known: readonly { issue: number; what: string }[]
+): Broken | null {
+	const said = known_said(warned(tab));
+	const left = [...found, ...said.left.map((l) => `said: ${l.split('\n')[0].slice(0, 200)}`)];
+	if (left.length > 0)
+		return { oracle: 'waste', detail: `${tab.page.mainFrame.url}: ${left.join('\n')}` };
+	const all = [...known, ...said.known];
+	return all.length === 0
 		? null
 		: {
 				oracle: 'known',
-				detail: `${tab.page.mainFrame.url}: ${known.map((k) => `#${k.issue} (${k.what})`).join(', ')}`
+				detail: `${tab.page.mainFrame.url}: ${all.map((k) => `#${k.issue} (${k.what})`).join(', ')}`
 			};
 }

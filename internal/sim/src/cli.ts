@@ -476,6 +476,12 @@ export async function run(
 		/** Every tab the run judges: the visitor's, and a crowd's (workload.ts `crowd`). */
 		const tabs = (): Tab[] => [...v.tabs, ...world.crowd.flatMap((c) => c.tabs)];
 		const judged = (): Tab[] => tabs().filter((t) => !world.on_release(t.realm));
+		const owes_no_waste = (t: Tab): boolean =>
+			v.tabs.includes(t) &&
+			!world.on_release(t.realm) &&
+			pressed.get(t.name) !== t.documents &&
+			!faulted(world, t) &&
+			!world.skewed_for(t.realm);
 		const unheard = (): void => {
 			for (const t of tabs().filter((t) => world.on_release(t.realm))) {
 				t.errors.length = 0;
@@ -537,12 +543,7 @@ export async function run(
 					live_events(t, world),
 					GEN_PEER ? peer_answers(t, world, since, GEN_PEER.mount) : null,
 					t.hidden ? islands_wake(t, world) : null,
-					v.tabs.includes(t) &&
-					pressed.get(t.name) !== t.documents &&
-					!faulted(world, t) &&
-					!world.skewed_for(t.realm)
-						? said_waste(t)
-						: null
+					owes_no_waste(t) ? said_waste(t) : null
 				])
 					// (a known one once: it is told again after every action while the bug stands)
 					if (b && !(b.oracle === 'known' && broken.some((k) => k.detail.endsWith(b.detail))))
@@ -710,7 +711,7 @@ export async function run(
 			const looked_at = new Map<Tab, Broken | undefined>();
 			for (const t of v.tabs.filter((t) => !world.on_release(t.realm) && compared(t))) {
 				// (NO WASTE: a document the network or an outage touched asks again on purpose)
-				const w = faulted(world, t) ? null : waste(world, t);
+				const w = owes_no_waste(t) ? waste(world, t) : null;
 				if (w) broken.push(w);
 				if (owed.includes(t)) {
 					log.note(`${t.name} ${t.page.mainFrame.url} judged as it stands`);
