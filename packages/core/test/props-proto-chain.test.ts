@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fc } from '@ogygia/config/sim';
 import { prepare_region_props } from '../src/region-snippet.ts';
 import { PropsWire } from '../src/server/props-wire.ts';
+import { devalue_text } from '../src/server/devalue-text.ts';
 import { json_node, measure, MeasureMemo } from '../src/seed-refs.ts';
 import { store_methods } from '../src/store-transport.ts';
 
@@ -15,6 +16,7 @@ type Base = {
 	make: () => object;
 	own: object | null;
 	tagged: boolean;
+	refused?: true;
 };
 
 const BASES: Record<string, Base> = {
@@ -23,6 +25,17 @@ const BASES: Record<string, Base> = {
 	map: { make: () => new Map([['a', 1]]), own: Map.prototype, tagged: true },
 	set: { make: () => new Set([1]), own: Set.prototype, tagged: true },
 	date: { make: () => new Date(0), own: Date.prototype, tagged: true },
+	regexp: { make: () => /a/g, own: RegExp.prototype, tagged: true },
+	error: {
+		make: () => new TypeError('x'),
+		own: TypeError.prototype,
+		tagged: true,
+		refused: true
+	},
+	number_box: { make: () => Object(1) as object, own: Number.prototype, tagged: true },
+	string_box: { make: () => Object('ab') as object, own: String.prototype, tagged: true },
+	boolean_box: { make: () => Object(true) as object, own: Boolean.prototype, tagged: true },
+	bigint_box: { make: () => Object(1n) as object, own: BigInt.prototype, tagged: true },
 	plain: { make: () => ({ a: 1 }), own: Object.prototype, tagged: false },
 	bare: {
 		make: () => Object.assign(Object.create(null) as object, { a: 1 }),
@@ -108,7 +121,7 @@ function build(s: Shape): {
 		value,
 		holds_fn: s.layers.some((l) => l.holds !== 'nothing'),
 		brand_lost: base.tagged && end !== base.own,
-		untouched: s.layers.length === 0 && s.end === 'own'
+		untouched: s.layers.length === 0 && s.end === 'own' && base.refused !== true
 	};
 }
 
@@ -124,16 +137,34 @@ describe('the props check walks the real prototype chain of every value (#2570)'
 		expect(() => wire_of(v)).toThrow(CODED);
 	});
 
-	it.each([
+	const LOST: readonly [string, () => object][] = [
 		['a Map', () => new Map([['a', 1]])],
 		['a Set', () => new Set([1])],
 		['a Date', () => new Date(0)],
-		['a typed array', () => new Uint8Array([7])]
-	])(
+		['a typed array', () => new Uint8Array([7])],
+		['a RegExp', () => /a/g],
+		['an Error', () => new TypeError('x')],
+		['a boxed number', () => Object(1) as object],
+		['a boxed string', () => Object('ab') as object],
+		['a boxed boolean', () => Object(true) as object],
+		['a boxed bigint', () => Object(1n) as object]
+	];
+
+	it.each(LOST)(
 		'%s whose prototype is set straight to Object.prototype is refused, naming the prop (#2702)',
 		(_, make) => {
 			const v = Object.setPrototypeOf(make(), Object.prototype) as object;
 			expect(() => wire_of(v)).toThrow(CODED);
+		}
+	);
+
+	it.each(LOST)(
+		'%s whose prototype is set straight to Object.prototype is refused in page data with a coded error (#2702)',
+		(_, make) => {
+			const v = Object.setPrototypeOf(make(), Object.prototype) as object;
+			expect(() => devalue_text({ data: { v } }, {})).toThrow(
+				/^\[ogygia\] .* would cross into the page as a plain object[\s\S]*\/e\/value_lost_its_prototype/
+			);
 		}
 	);
 
@@ -176,7 +207,7 @@ describe('the props check walks the real prototype chain of every value (#2570)'
 	});
 });
 
-describe('with no node:util to ask, a value is asked its kind by the getters that throw for the wrong one (#2702)', () => {
+describe('with no node:util to ask, a value is not asked its kind (#2702)', () => {
 	const LOAD = Object.getOwnPropertyDescriptor(process, 'getBuiltinModule');
 	afterEach(() => {
 		if (LOAD) Object.defineProperty(process, 'getBuiltinModule', LOAD);
@@ -188,14 +219,21 @@ describe('with no node:util to ask, a value is asked its kind by the getters tha
 		return (await import('../src/portable-form.ts')).map_functions;
 	}
 
-	it('a Map set straight to Object.prototype is still refused, and a null-prototype record crosses', async () => {
+	it('with no node:util, a Map with no Map.prototype on its chain is not told: a known limit, as only a getter that throws could tell it, too slow on every object', async () => {
+		const map_functions = await walk_without_util();
+		const keep = (fn: unknown): unknown => fn;
+		const lost = Object.setPrototypeOf(new Map([['a', 1]]), Object.prototype) as object;
+		expect(map_functions(lost, keep)).toBe(lost);
+		const record = Object.assign(Object.create(null) as object, { a: 1 });
+		expect(map_functions(record, keep)).toBe(record);
+	});
+
+	it('with no node:util, a typed array with no typed array prototype on its chain is still refused', async () => {
 		const map_functions = await walk_without_util();
 		const keep = (fn: unknown): unknown => fn;
 		expect(() =>
-			map_functions(Object.setPrototypeOf(new Map([['a', 1]]), Object.prototype), keep)
-		).toThrow(/a Map with no Map\.prototype/);
-		const record = Object.assign(Object.create(null) as object, { a: 1 });
-		expect(map_functions(record, keep)).toBe(record);
+			map_functions(Object.setPrototypeOf(new Uint8Array([1]), Object.prototype), keep)
+		).toThrow(/a Uint8Array with no Uint8Array\.prototype/);
 	});
 });
 
