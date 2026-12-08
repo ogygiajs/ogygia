@@ -46,7 +46,7 @@ it('the navigation, loaded by a build that left its places out of the link, says
 	const link: unknown[] = [];
 	link[L_SOFT] = undefined;
 	init(link as unknown as Parameters<typeof init>[0]);
-	expect(() => nav_link()).toThrow('[ogygia] https://ogygiajs.dev/e/slot_not_linked?name=nav');
+	expect(() => nav_link()).toThrow(code_link('slot_not_linked', { name: 'nav' }));
 	const soft = {};
 	link[L_SOFT] = soft;
 	expect(nav_link()[L_SOFT]).toBe(soft);

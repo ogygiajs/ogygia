@@ -42,7 +42,7 @@ import {
 	tags,
 	text_of
 } from '../wire-markup.ts';
-import { warn } from '../messages/lazy.ts';
+import { OgygiaError, warn } from '../messages/lazy.ts';
 import { KNOWN_HEADER_CAP } from '../contract/known-copies.ts';
 import { add_head_owners, adopt_owner_record, head_owners } from '../head-owners.ts';
 import { release_head_nodes } from './head-release.ts';
@@ -116,8 +116,7 @@ const yield_task = () => nav_link()[L_YIELD_TASK]();
  *  (./boot-link.ts `NavLink`). */
 export function nav_link(): NavLink {
 	const boot = boot_link();
-	if (boot[L_SOFT] === undefined)
-		throw new Error('[ogygia] https://ogygiajs.dev/e/slot_not_linked?name=nav');
+	if (boot[L_SOFT] === undefined) throw new OgygiaError('slot_not_linked', { name: 'nav' });
 	return boot as NavLink;
 }
 
