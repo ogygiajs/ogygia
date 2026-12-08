@@ -251,11 +251,15 @@ export const MACHINE_WARNINGS: Record<string, Entry<never>> = {};
 type Errors = MachineErrors;
 type ArgsOf<C extends keyof Errors> = Parameters<Errors[C]['text']>[0];
 
+/** The page each ogygia message code has, `https://ogygiajs.dev/e/<code>`: what a reader matches on
+ *  to recognize an ogygia message in console output. */
+export const MESSAGE_PAGES = 'https://ogygiajs.dev/e/';
+
 function line(code: string, a: Record<string, string>): string {
 	const params = new URLSearchParams();
 	for (const name in a) if (a[name] !== '') params.set(name, a[name].slice(0, 300));
 	const query = params.toString();
-	const link = `https://ogygiajs.dev/e/${code}${query ? `?${query}` : ''}`;
+	const link = `${MESSAGE_PAGES}${code}${query ? `?${query}` : ''}`;
 	// dev and the server word it; a production browser bundle prints the link alone. The test sits
 	// here, where it is used, so a bundler folds it and drops the tables with it.
 	const entry =

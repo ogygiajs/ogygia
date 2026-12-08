@@ -6,24 +6,23 @@
  * handle publishes (./island.ts), else the code's link alone. Same calls:
  * `throw new OgygiaError(code, args)`, `warn(code, args, ...rest)`.
  */
-import { boot_link_or_null } from '../runtime/lazy-link.ts';
+import { boot_link_or_null, code_line } from '../runtime/lazy-link.ts';
 import { L_OGYGIA_ERROR, L_WARN } from '../runtime/boot-link-index.ts';
 import type { OgygiaError as CoreError, warn as core_warn } from './core.ts';
 
 type Own = { OgygiaError: typeof CoreError; warn: typeof core_warn };
 const published = (): Own | undefined =>
 	(globalThis as unknown as Record<symbol, Own | undefined>)[Symbol.for('ogygia.messages')];
-const link = (code: string) => `[ogygia] https://ogygiajs.dev/e/${code}`;
 
 export const OgygiaError: typeof CoreError = function (code: string, a?: unknown) {
 	const E = boot_link_or_null()?.[L_OGYGIA_ERROR] ?? published()?.OgygiaError;
 	return E
 		? new (E as unknown as new (code: string, a?: unknown) => Error)(code, a)
-		: Object.assign(new Error(link(code)), { code });
+		: Object.assign(new Error(code_line(code, a)), { code });
 } as unknown as typeof CoreError;
 
 export const warn: typeof core_warn = ((code: string, ...rest: unknown[]) => {
 	const w = boot_link_or_null()?.[L_WARN] ?? published()?.warn;
 	if (w) (w as (code: string, ...rest: unknown[]) => void)(code, ...rest);
-	else console.warn(link(code));
+	else console.warn(code_line(code));
 }) as typeof core_warn;

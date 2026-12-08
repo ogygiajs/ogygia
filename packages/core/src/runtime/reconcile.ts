@@ -16,6 +16,7 @@ import type { NavFallbackReason } from '../contract/events.ts';
 
 const DEVTOOLS = typeof __OGYGIA_DEVTOOLS__ !== 'undefined' ? __OGYGIA_DEVTOOLS__ : false;
 import { fnv1a, endpoint_key, signature_of, fingerprint_of } from '../contract/hash.ts';
+import { OgygiaError } from '../messages/lazy.ts';
 export { fnv1a, endpoint_key, signature_of, fingerprint_of };
 
 const props_sidecar_of = (region: Element) => boot_link()[L_PROPS_SIDECAR_OF](region);
@@ -24,8 +25,7 @@ const props_sidecar_of = (region: Element) => boot_link()[L_PROPS_SIDECAR_OF](re
  *  attributes with it (the morph feature, which every router build holds). */
 export function morph_sync_attributes(): typeof import('./morph.ts').sync_attributes {
 	const sync = boot_link()[L_SYNC_ATTRIBUTES];
-	if (sync === null)
-		throw new Error('[ogygia] https://ogygiajs.dev/e/slot_not_linked?name=sync_attributes');
+	if (sync === null) throw new OgygiaError('slot_not_linked', { name: 'sync_attributes' });
 	return sync;
 }
 

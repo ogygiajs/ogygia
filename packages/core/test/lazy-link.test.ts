@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { code_line, code_link } from '../src/contract/message-link.ts';
 import { expect, it } from 'vitest';
 import { boot_link, boot_link_or_null, init } from '../src/runtime/lazy-link.ts';
 import { L_SOFT, L_SYNC_ATTRIBUTES } from '../src/runtime/boot-link-index.ts';
@@ -7,7 +8,7 @@ import { morph_sync_attributes } from '../src/runtime/reconcile.ts';
 it('a lazy chunk that runs before the boot handed it its link says so loudly, by its code and the link', () => {
 	// (this file's module graph: no boot handed it a link)
 	expect(boot_link_or_null()).toBeNull();
-	expect(() => boot_link()).toThrow('[ogygia] https://ogygiajs.dev/e/slot_not_linked?name=boot');
+	expect(() => boot_link()).toThrow(code_line('slot_not_linked', { name: 'boot' }));
 });
 
 it('the lazy link holds what the boot hands it, the same list', () => {
@@ -22,7 +23,7 @@ it('a navigation that needs morph’s attribute sync in a build without morph sa
 	link[L_SYNC_ATTRIBUTES] = null;
 	init(link as unknown as Parameters<typeof init>[0]);
 	expect(() => morph_sync_attributes()).toThrow(
-		'[ogygia] https://ogygiajs.dev/e/slot_not_linked?name=sync_attributes'
+		code_link('slot_not_linked', { name: 'sync_attributes' })
 	);
 	const sync = () => {};
 	link[L_SYNC_ATTRIBUTES] = sync;

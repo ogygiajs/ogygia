@@ -12,6 +12,7 @@ import {
 	e2e_packages,
 	E2E_SLICES,
 	slice_takes,
+	check_hash_parts,
 	check_root_inputs,
 	to_run,
 	turbo_inputs,
@@ -174,4 +175,17 @@ test('a version PR is planned like any PR: its new versions can expire a tombsto
 	assert.match(run.stdout, /the lint job checks them/);
 	const bump = ['packages/ogygia/package.json', 'packages/ogygia/CHANGELOG.md', '.changeset/x.md'];
 	assert.equal(cheap_plan(bump, INPUTS), 'affected');
+});
+
+test("check's remembered pass is keyed by the runner it runs on: a pass on the self-hosted runner never skips GitHub's", () => {
+	const tasks = [{ taskId: 'a#check', hash: 'h1' }];
+	assert.notDeepEqual(
+		check_hash_parts('spare-mac', ['t'], tasks),
+		check_hash_parts('ubuntu-latest', ['t'], tasks)
+	);
+	assert.deepEqual(check_hash_parts('ubuntu-latest', ['t'], tasks), [
+		'runner ubuntu-latest',
+		't',
+		'a#check:h1'
+	]);
 });

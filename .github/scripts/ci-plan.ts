@@ -19,6 +19,7 @@ import { appendFileSync } from 'node:fs';
 import {
 	browser_packages,
 	cheap_plan,
+	check_hash_parts,
 	check_args,
 	E2E_SLICES,
 	check_root_inputs,
@@ -177,7 +178,7 @@ const checks_left = to_run(checks, scope);
 // formal models): `check` passing is also remembered, under the check tasks' hashes and those
 // top-level entries (ci-plan-inputs.ts check_root_inputs, #1531).
 const root_tree = check_root_inputs(ls_tree(), inputs);
-const check_hash = digest([...root_tree, ...checks.map((t) => `${t.taskId}:${t.hash}`)]);
+const check_hash = digest(check_hash_parts(env.CHECK_RUNNER || 'ubuntu-latest', root_tree, checks));
 const check = checks_left.length > 0 || !passed(`check-pass-${check_hash}`);
 output('check', check ? 'true' : 'false');
 output('check_hash', check_hash);
