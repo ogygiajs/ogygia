@@ -93,9 +93,9 @@
 		"id": "head-page-copy-kept",
 		"file": "packages/core/src/runtime/hydrate-core.ts",
 		"in": "hydrate_island",
-		"code": "head_mark = KIT_PAGES && kit_hydrates_page() ? null : mark_head();",
+		"code": "head_mark = !head_on || (KIT_PAGES && kit_hydrates_page()) ? null : head!.mark_head();",
 		"operator": "statement",
-		"from": "mark_head()",
+		"from": "head!.mark_head()",
 		"to": "null"
 	},
 	{
