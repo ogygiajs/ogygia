@@ -569,6 +569,10 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
+			"id": "packages/rewrite/src/pass.ts > rewrite_pass > cut",
+			"reason": "one read of the signal and a field, once per page or hole answer a store or cache is about to keep"
+		},
+		{
 			"id": "packages/rewrite/src/pass.ts > Outside > #put",
 			"reason": "at most four calls per chunk with a rewritten element (the waiting items, the stand-in style, the meta, the sheets), each a short insertion; it writes to the live response (not replayable); test/used-by.test.ts and test/rewrite.test.ts prove each placement"
 		},
