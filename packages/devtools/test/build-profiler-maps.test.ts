@@ -466,4 +466,11 @@ describe('fill_profiler_maps: the module map writeBundle made', () => {
 		expect(fill_profiler_maps(dir, bundle, path.dirname(dir), { written })).toBe(true);
 		expect(modules_of()).toEqual({ 'chunks/a.js': [[2, 2, 'src/a.ts']] });
 	});
+
+	it("a chunk that is not on disk counts as the code the build made: writeBundle's map is kept", () => {
+		const { dir, bundle, modules_of } = setup();
+		fs.rmSync(path.join(dir, 'chunks/a.js'));
+		expect(fill_profiler_maps(dir, bundle, path.dirname(dir), { written })).toBe(true);
+		expect(modules_of()).toEqual(written.chunks);
+	});
 });
