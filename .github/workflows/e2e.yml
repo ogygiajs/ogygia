@@ -14,11 +14,12 @@ on:
 #   plan ─┬─ check ─┬─ e2e (Chromium slices) ── e2e (Firefox and WebKit slices)
 #         │         └─ browsers (Firefox, WebKit, released Firefox)
 #         └─ size
+#   lint: alone, on every head (no plan, no needs); required with no bypass
 #   ci ok: after all of them; THE required check
 #
 # `plan` asks turbo (`--dry=json`, `--affected` on a pull request) which tasks this push leaves to
 # run (.github/scripts/ci-plan.ts): a job, or an e2e slice, with nothing to run is left out, and a
-# push that changes only changesets, Markdown or other workflows runs nothing but `plan` and `ci ok`.
+# push that changes only changesets, Markdown or other workflows runs no e2e or browser job.
 # Firefox and WebKit block `ci ok` like Chromium does; their e2e slices start once Chromium's pass.
 
 # turbo's remote cache (Vercel, the purus-projects team): every runner, slice and machine shares one
@@ -111,6 +112,50 @@ jobs:
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
           GH_TOKEN: ${{ github.token }}
 
+  # THE LINT GATE: format, lint and the comment and waiver checks on every head of every PR and every
+  # push to main. Main's ruleset requires it with no bypass, so it needs no other job and nothing
+  # skips it: a red test elsewhere never leaves lint unreported (internal/checks/lint-job.test.ts).
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # the PR's merge commit and its first parent (the base branch's tip), or a push and its parent
+          fetch-depth: 2
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install workspace deps
+        run: pnpm install --frozen-lockfile
+
+      - name: Format check (oxfmt)
+        run: pnpm run format:check
+
+      # a comment the change adds in packages/*/src is one of structured-comments' shapes; old ones are
+      # the #512 sweep's (internal/checks/new-comments.ts). A batch PR is judged against its base too.
+      - name: No new unstructured comments
+        run: node internal/checks/new-comments.ts --base HEAD^1
+
+      # a waiver comment the change adds says why (internal/checks/new-waivers.ts)
+      - name: No new waiver without a reason
+        run: node internal/checks/new-waivers.ts --base HEAD^1
+
+      # type-aware lint reads each Kit app's .svelte-kit/tsconfig.json, which `svelte-kit sync`
+      # (internal/lint/kit-sync.ts) writes by loading the app's vite config, and that imports the
+      # built libraries (ogygia/vite): turbo builds them, mostly replayed from the remote cache
+      - name: Build the libraries
+        run: pnpm run build:lib
+
+      - name: Lint (oxlint and the lint engine)
+        run: pnpm run lint
+
   check:
     needs: plan
     if: needs.plan.outputs.check == 'true'
@@ -137,23 +182,8 @@ jobs:
       - name: Install workspace deps
         run: pnpm install --frozen-lockfile
 
-      # first, and fast: an unformatted file fails here, not after the checks
-      - name: Format check (oxfmt)
-        run: pnpm run format:check
-
       - name: Lint rules' own tests
         run: pnpm run lint:test
-
-      # a comment the PR adds in packages/*/src is one of structured-comments' shapes; old ones are
-      # the #512 sweep's (internal/checks/new-comments.ts). A batch PR is judged against its base too.
-      - name: No new unstructured comments
-        if: github.event_name == 'pull_request'
-        run: node internal/checks/new-comments.ts --base HEAD^1
-
-      # a waiver comment the PR adds says why (internal/checks/new-waivers.ts)
-      - name: No new waiver without a reason
-        if: github.event_name == 'pull_request'
-        run: node internal/checks/new-waivers.ts --base HEAD^1
 
       # a line the PR adds in core's source never does by hand what a built macro does
       # (internal/checks/new-drift.ts)
@@ -240,12 +270,6 @@ jobs:
         # (the browser projects in Chromium here; the other engines in the `browsers` jobs)
         env:
           OGYGIA_BROWSERS: chromium
-
-      # after the build: type-aware lint reads each Kit app's .svelte-kit/tsconfig.json, which
-      # `svelte-kit sync` (internal/lint/kit-sync.ts) writes by loading the app's vite config, and that
-      # imports the built libraries (ogygia/vite)
-      - name: Lint (oxlint)
-        run: pnpm run lint
 
       # the bench files (packages/*/bench, run by Heisenbench in ogygiajs/bench): their private-function
       # types written from Heisenbench at the ref internal/heisenbench pins, then type-checked like the tests are,
@@ -496,7 +520,7 @@ jobs:
   # job name can be required: a name the plan leaves out would wait forever.
   ci-ok:
     name: ci ok
-    needs: [plan, check, e2e-chromium, e2e-engines, browsers, size]
+    needs: [plan, lint, check, e2e-chromium, e2e-engines, browsers, size]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
