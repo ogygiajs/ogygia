@@ -1903,6 +1903,9 @@ importers:
       '@ogygia/devtools':
         specifier: workspace:*
         version: link:../..
+      '@ogygia/flags':
+        specifier: workspace:*
+        version: link:../../../flags
       '@ogygia/rewrite':
         specifier: workspace:*
         version: link:../../../rewrite
