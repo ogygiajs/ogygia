@@ -8,8 +8,15 @@ import { describe, expect, it } from 'vitest';
 import { rng } from '../src/rng.ts';
 import { Loop } from '../src/loop.ts';
 import { HOST_FILE_WORK } from '../src/host-io.ts';
-import { platform, EPOCH } from '../src/platform.ts';
-import { client_address, Network, STREAM_QUIET_MS, type FaultClass } from '../src/network.ts';
+import { platform, install, EPOCH } from '../src/platform.ts';
+import {
+	client_address,
+	Network,
+	note_answering,
+	STREAM_QUIET_MS,
+	type FaultClass
+} from '../src/network.ts';
+import { noted } from '@ogygia/machine';
 
 describe('rng', () => {
 	it('gives the same stream for the same seed, and a fork by name is its own stream', () => {
@@ -197,6 +204,42 @@ describe('the network', () => {
 		const b = await run(11, ['delay', 'reorder', 'drop', 'cut']);
 		expect(a).toEqual(b);
 		expect(a.out).toHaveLength(6);
+	});
+
+	it('a render the server said it cut short is recorded on the exchange it answered, and only there', async () => {
+		const loop = new Loop(rng(1));
+		const net = new Network({ loop, rng: rng(1), faults: new Set(), rates: {} });
+		const restore = install(
+			globalThis,
+			platform({
+				name: 'server',
+				loop,
+				rng: rng(1),
+				node: true,
+				noted: (_, fact, detail) => note_answering(fact, detail)
+			})
+		);
+		try {
+			noted.say('render.cut', 'said while answering nothing');
+			for (const path of ['/cut', '/whole'])
+				void net
+					.send('tab-1#1', new Request(`https://app.test${path}`), async () => {
+						if (path === '/cut') {
+							noted.say('render.other', 'not a cut');
+							noted.say('render.cut', 'the request was cancelled');
+							noted.say('render.cut', 'said later');
+						}
+						return new Response(path);
+					})
+					.then((r) => r.text());
+			await loop.run();
+		} finally {
+			restore();
+		}
+		expect(net.exchanges.map((e) => [new URL(e.url).pathname, e.render_cut])).toEqual([
+			['/cut', 'the request was cancelled'],
+			['/whole', undefined]
+		]);
 	});
 
 	it('with no faults, every answer arrives whole', async () => {
