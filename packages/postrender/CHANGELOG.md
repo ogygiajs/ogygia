@@ -1,5 +1,15 @@
 # @ogygia/postrender
 
+## 0.19.2
+
+### Patch Changes
+
+- [#2709](https://github.com/ogygiajs/ogygia/pull/2709) [`127b8ff`](https://github.com/ogygiajs/ogygia/commit/127b8ff11f69da5a6b5085041574ac4b1293bffe) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A page whose render was cut short (a cancelled request, or an element the app's pass could not render) is no longer stored and served to later visitors.
+- Updated dependencies [[`cf3e411`](https://github.com/ogygiajs/ogygia/commit/cf3e411e80639ac88f6f0ab2ce5fd593740aba32), [`f1eb3be`](https://github.com/ogygiajs/ogygia/commit/f1eb3bef10d4beea932f0f4d394f6ae3d38657fe), [`127b8ff`](https://github.com/ogygiajs/ogygia/commit/127b8ff11f69da5a6b5085041574ac4b1293bffe), [`127b8ff`](https://github.com/ogygiajs/ogygia/commit/127b8ff11f69da5a6b5085041574ac4b1293bffe), [`127b8ff`](https://github.com/ogygiajs/ogygia/commit/127b8ff11f69da5a6b5085041574ac4b1293bffe), [`9ad3185`](https://github.com/ogygiajs/ogygia/commit/9ad3185256b174ad75f85b19a9a7908ac07db843), [`9ad3185`](https://github.com/ogygiajs/ogygia/commit/9ad3185256b174ad75f85b19a9a7908ac07db843), [`f1eb3be`](https://github.com/ogygiajs/ogygia/commit/f1eb3bef10d4beea932f0f4d394f6ae3d38657fe), [`9175f7a`](https://github.com/ogygiajs/ogygia/commit/9175f7aaa46aacb48ae8e4d086fa82c41e6a0947), [`9ad3185`](https://github.com/ogygiajs/ogygia/commit/9ad3185256b174ad75f85b19a9a7908ac07db843), [`98c8f62`](https://github.com/ogygiajs/ogygia/commit/98c8f62028f1256487041374f734f9e64418d690), [`127b8ff`](https://github.com/ogygiajs/ogygia/commit/127b8ff11f69da5a6b5085041574ac4b1293bffe), [`98c8f62`](https://github.com/ogygiajs/ogygia/commit/98c8f62028f1256487041374f734f9e64418d690)]:
+  - @ogygia/core@0.19.2
+  - @ogygia/compiler@0.19.2
+  - @ogygia/machine@0.19.2
+
 ## 0.19.1
 
 ### Patch Changes

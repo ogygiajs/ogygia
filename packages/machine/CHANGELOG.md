@@ -1,5 +1,11 @@
 # @ogygia/machine
 
+## 0.19.2
+
+### Patch Changes
+
+- [#2709](https://github.com/ogygiajs/ogygia/pull/2709) [`127b8ff`](https://github.com/ogygiajs/ogygia/commit/127b8ff11f69da5a6b5085041574ac4b1293bffe) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A new `noted` platform port lets code record a fact for a simulated platform to read; no real platform has it, and calls behind a rules constant fold out of production.
+
 ## 0.19.1
 
 No changes in this release.
