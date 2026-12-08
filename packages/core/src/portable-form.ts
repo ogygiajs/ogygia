@@ -22,7 +22,6 @@ type Branded = { [PORTABLE_FORM]?: unknown };
 /** Any function a value can hold. */
 export type Fn = (...args: never[]) => unknown;
 
-const OBJECT_NAMES = BROWSER ? '' : Object.getOwnPropertyNames(Object.prototype).sort().join('\0');
 const plain_protos = /* @__PURE__ */ new WeakMap<object, boolean>();
 const BUILTIN_NAMES: readonly string[] = [
 	'Object',
@@ -50,8 +49,29 @@ const BUILTIN_NAMES: readonly string[] = [
 	'BigInt64Array',
 	'BigUint64Array',
 	'URL',
-	'URLSearchParams'
+	'URLSearchParams',
+	'EventTarget',
+	'Event',
+	'AbortController',
+	'AbortSignal',
+	'TextEncoder',
+	'TextDecoder'
 ];
+
+type SlotTypes = Record<
+	| 'isMap'
+	| 'isSet'
+	| 'isDate'
+	| 'isArrayBuffer'
+	| 'isRegExp'
+	| 'isNativeError'
+	| 'isBoxedPrimitive'
+	| 'isNumberObject'
+	| 'isStringObject'
+	| 'isBooleanObject'
+	| 'isBigIntObject',
+	(v: unknown) => boolean
+>;
 
 class Builtins {
 	static #protos: ReadonlySet<object> | null = null;
@@ -68,6 +88,22 @@ class Builtins {
 			| undefined;
 		Builtins.#add(out, at.Buffer ?? process?.getBuiltinModule?.('node:buffer')?.Buffer);
 		return (Builtins.#protos = out);
+	}
+
+	static #types: SlotTypes | null | undefined = undefined;
+
+	static types(): SlotTypes | null {
+		if (Builtins.#types !== undefined) return Builtins.#types;
+		const process = (globalThis as Record<string, unknown>).process as
+			| { getBuiltinModule?: (id: string) => { types?: SlotTypes } | undefined }
+			| undefined;
+		return (Builtins.#types = process?.getBuiltinModule?.('node:util')?.types ?? null);
+	}
+
+	static #typed: object | null = null;
+
+	static typed_proto(): object {
+		return (Builtins.#typed ??= Object.getPrototypeOf(Uint8Array.prototype) as object);
 	}
 
 	static #add(out: Set<object>, made: unknown): void {
@@ -99,18 +135,76 @@ function buffer_proto(p: object): boolean {
 	);
 }
 
-function is_plain(v: object): boolean {
-	const proto = Object.getPrototypeOf(v) as object | null;
+/**
+ * True when an object with prototype `proto` is a plain object: `Object.prototype`, none, or another
+ * realm's `Object.prototype`. A prototype of the app's, even one with no prototype of its own, is not.
+ */
+export function plain_proto(proto: object | null): boolean {
 	if (proto === Object.prototype || proto === null) return true;
 	if (BROWSER) return false;
 	let plain = plain_protos.get(proto);
 	if (plain === undefined) {
 		plain =
-			Object.getPrototypeOf(proto) === null ||
-			Object.getOwnPropertyNames(proto).sort().join('\0') === OBJECT_NAMES;
+			Object.getPrototypeOf(proto) === null &&
+			native_proto(proto) &&
+			(Object.getOwnPropertyDescriptor(proto, 'constructor')!.value as Fn).name === 'Object';
 		plain_protos.set(proto, plain);
 	}
 	return plain;
+}
+
+function is_plain(v: object): boolean {
+	return plain_proto(Object.getPrototypeOf(v) as object | null);
+}
+
+function brand_of(v: object): string | null {
+	if (ArrayBuffer.isView(v))
+		return (
+			(Reflect.get(Builtins.typed_proto(), Symbol.toStringTag, v) as string | undefined) ??
+			'DataView'
+		);
+	const t = Builtins.types();
+	// @why with no node:util (Node before 20.16 or 22.3, a Workers runtime without nodejs_compat) only a throwing getter could tell a slot, too slow on every object, so a lost brand is not told there, a known limit (test: packages/core/test/props-proto-chain.test.ts › with no node:util, a Map with no Map.prototype on its chain is not told)
+	if (t === null) return null;
+	if (t.isMap(v)) return 'Map';
+	if (t.isSet(v)) return 'Set';
+	if (t.isDate(v)) return 'Date';
+	if (t.isArrayBuffer(v)) return 'ArrayBuffer';
+	if (t.isRegExp(v)) return 'RegExp';
+	if (t.isNativeError(v)) return 'Error';
+	if (!t.isBoxedPrimitive(v)) return null;
+	if (t.isNumberObject(v)) return 'Number';
+	if (t.isStringObject(v)) return 'String';
+	if (t.isBooleanObject(v)) return 'Boolean';
+	return t.isBigIntObject(v) ? 'BigInt' : 'Symbol';
+}
+
+/**
+ * The built-in kind `v` is by its internal slots (a Map, a Set, a Date, an ArrayBuffer, a RegExp,
+ * an Error, a boxed primitive, a typed array or a DataView) when no prototype of that kind is on its
+ * chain: it would cross as a plain object, without its contents. `null`: no such slot, or its kind's
+ * prototype is on the chain. Server only (the browser answers `null`); where node:util cannot be
+ * reached, typed arrays and DataViews only.
+ */
+export function brand_lost(v: object): string | null {
+	if (BROWSER) return null;
+	const kind = brand_of(v);
+	if (kind === null) return null;
+	const own: unknown = (globalThis as Record<string, unknown>)[kind];
+	const proto: unknown = typeof own === 'function' ? own.prototype : undefined;
+	for (
+		let p = Object.getPrototypeOf(v) as object | null;
+		p !== null;
+		p = Object.getPrototypeOf(p) as object | null
+	) {
+		if (p === proto) return null;
+		if (
+			native_proto(p) &&
+			(Object.getOwnPropertyDescriptor(p, 'constructor')!.value as Fn).name === kind
+		)
+			return null;
+	}
+	return kind;
 }
 
 /**
@@ -165,6 +259,20 @@ const ALL_KEYS = 0;
 const ELEMENTS = 1;
 const HIDDEN_KEYS = 2;
 
+/**
+ * Why devalue would write `v` as a plain object it is not, or `null`: a built-in whose prototype is
+ * gone from its chain ({@link brand_lost}), or an object whose prototype is the app's own object with
+ * no prototype of its own (devalue takes any such object as plain, and drops that prototype).
+ */
+export function false_plain(v: object): string | null {
+	const lost = brand_lost(v);
+	if (lost !== null) return `a ${lost} with no ${lost}.prototype on its prototype chain`;
+	const proto = Object.getPrototypeOf(v) as object | null;
+	return proto !== null && Object.getPrototypeOf(proto) === null && !plain_proto(proto)
+		? 'an object whose prototype is an object of the app with no prototype of its own'
+		: null;
+}
+
 function swap_extras(v: object, swap_fn: (fn: Fn) => unknown, seen: Seen, read: number): void {
 	const keys = Reflect.ownKeys(v);
 	const length = read === ELEMENTS ? (v as ArrayLike<unknown>).length : 0;
@@ -179,15 +287,21 @@ function swap_extras(v: object, swap_fn: (fn: Fn) => unknown, seen: Seen, read: 
 	}
 }
 
+/**
+ * True when `p` is a built-in prototype: this realm's, another realm's native one, or Buffer's.
+ * Every walk of a prototype chain stops at the first one; each layer below it is the app's.
+ */
+export function builtin_proto(p: object): boolean {
+	// @why another realm's built-in is known by its native constructor; a subclass fakes that only by setting its prototype's constructor to a Proxy or a bound function, which is rare and left as a known limit (test: packages/core/test/plain-function-prop.test.ts › %s from another realm is not refused)
+	return Builtins.protos().has(p) || native_proto(p) || buffer_proto(p);
+}
+
 function swap_class(v: object, swap_fn: (fn: Fn) => unknown): void {
-	const builtins = Builtins.protos();
 	for (
 		let p = Object.getPrototypeOf(v) as object | null;
-		p !== null && !Array.isArray(p) && !builtins.has(p);
+		p !== null && !builtin_proto(p);
 		p = Object.getPrototypeOf(p) as object | null
 	) {
-		// @why another realm's built-in is known by its native constructor; a subclass fakes that only by setting its prototype's constructor to a Proxy or a bound function, which is rare and left as a known limit (test: packages/core/test/plain-function-prop.test.ts › %s from another realm is not refused)
-		if (native_proto(p) || buffer_proto(p)) break;
 		for (const k of Reflect.ownKeys(p)) {
 			if (k === 'constructor') continue;
 			const held = Object.getOwnPropertyDescriptor(p, k)!;
@@ -218,6 +332,11 @@ function swap(v: unknown, swap_fn: (fn: Fn) => unknown, seen: Seen, quiet: boole
 		}
 		return out ?? v;
 	}
+	const lost = brand_lost(v);
+	if (lost !== null)
+		throw new Error(
+			`a ${lost} with no ${lost}.prototype on its prototype chain would cross as a plain object, without its contents`
+		);
 	if (!is_plain(v)) {
 		if (BROWSER) return v;
 		visited.add(v);
