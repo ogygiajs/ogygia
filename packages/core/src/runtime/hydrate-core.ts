@@ -9,10 +9,12 @@ import { parse_sidecar_text } from './wire-format.ts';
 import { boot_link } from './lazy-link.ts';
 import type { HeldLake } from './lakes.ts';
 import { report_thrown } from '../report-thrown.ts';
-import { mark_head, record_island_head, type HeadMark } from './head-copies.ts';
+import type { HeadMark } from './head-copies.ts';
 import {
 	context,
 	context_on,
+	head,
+	head_on,
 	live,
 	live_on,
 	page,
@@ -962,7 +964,7 @@ export function hydrate_island(
 		return null;
 	}
 
-	if (!(KIT_PAGES && kit_hydrates_page()) && !head_markers_neutralized) {
+	if (head_on && !(KIT_PAGES && kit_hydrates_page()) && !head_markers_neutralized) {
 		head_markers_neutralized = true;
 		neutralize_head_hydration_markers();
 	}
@@ -983,7 +985,7 @@ export function hydrate_island(
 			: { repaired: false, reason: null, conflict: null };
 	const repaired = drift.repaired;
 	try {
-		head_mark = KIT_PAGES && kit_hydrates_page() ? null : mark_head();
+		head_mark = !head_on || (KIT_PAGES && kit_hydrates_page()) ? null : head!.mark_head();
 		if (!region.isConnected) return null;
 		const before = ssr_html !== null ? before_of(region) : null;
 		const had_html = region.firstChild !== null;
@@ -1140,7 +1142,7 @@ export function hydrate_island(
 			warn('hydration_discarded', { entry, drift: drift.reason, strict });
 		}
 
-		if (head_mark) record_island_head(boot_link()[L_RUNTIME_SESSION], head_mark);
+		if (head_mark) head!.record_island_head(boot_link()[L_RUNTIME_SESSION], head_mark);
 		return out;
 	} finally {
 		head_mark?.stop();
