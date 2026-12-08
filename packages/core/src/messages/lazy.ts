@@ -24,9 +24,5 @@ export const OgygiaError: typeof CoreError = function (code: string, a?: unknown
 export const warn: typeof core_warn = ((code: string, ...rest: unknown[]) => {
 	const w = boot_link_or_null()?.[L_WARN] ?? published()?.warn;
 	if (w) (w as (code: string, ...rest: unknown[]) => void)(code, ...rest);
-	else {
-		const first = rest[0];
-		const proto = first && typeof first === 'object' ? Object.getPrototypeOf(first) : undefined;
-		console.warn(code_line(code, proto === Object.prototype || proto === null ? first : undefined));
-	}
+	else console.warn(code_line(code, rest[0]));
 }) as typeof core_warn;
