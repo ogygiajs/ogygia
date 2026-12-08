@@ -106,6 +106,7 @@ export function normalize(root: {
 		if (el.matches('meta[name="ogygia-first-load"]')) return;
 		// (and its stand-ins sheet, which a page the pass failed on goes out without: gen 24, seed 5)
 		if (el.matches('style[data-og-stand-ins]')) return;
+		if (el.matches('template[data-og-head]')) return;
 		const attrs = [...el.attributes]
 			.filter(
 				(a) =>
