@@ -1,5 +1,19 @@
 # @ogygia/devtools
 
+## 0.19.2
+
+### Patch Changes
+
+- [#2695](https://github.com/ogygiajs/ogygia/pull/2695) [`de53c22`](https://github.com/ogygiajs/ogygia/commit/de53c22390b75431a4414cc1f10f443c611bcc5c) Thanks [@PuruVJ](https://github.com/PuruVJ)! - `devtools({ dock: false, profiler: false })` no longer ships the profiler's beacon and its runtime hooks: with both off, the build is the same as without `devtools()`.
+
+- [#2697](https://github.com/ogygiajs/ogygia/pull/2697) [`9175f7a`](https://github.com/ogygiajs/ogygia/commit/9175f7aaa46aacb48ae8e4d086fa82c41e6a0947) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The profiler skips its login only on the Vite dev server: a build made or started with `NODE_ENV=development` now asks for the key and keeps the source peek closed.
+- Updated dependencies [[`cf3e411`](https://github.com/ogygiajs/ogygia/commit/cf3e411e80639ac88f6f0ab2ce5fd593740aba32), [`f1eb3be`](https://github.com/ogygiajs/ogygia/commit/f1eb3bef10d4beea932f0f4d394f6ae3d38657fe), [`127b8ff`](https://github.com/ogygiajs/ogygia/commit/127b8ff11f69da5a6b5085041574ac4b1293bffe), [`127b8ff`](https://github.com/ogygiajs/ogygia/commit/127b8ff11f69da5a6b5085041574ac4b1293bffe), [`127b8ff`](https://github.com/ogygiajs/ogygia/commit/127b8ff11f69da5a6b5085041574ac4b1293bffe), [`9ad3185`](https://github.com/ogygiajs/ogygia/commit/9ad3185256b174ad75f85b19a9a7908ac07db843), [`9ad3185`](https://github.com/ogygiajs/ogygia/commit/9ad3185256b174ad75f85b19a9a7908ac07db843), [`f1eb3be`](https://github.com/ogygiajs/ogygia/commit/f1eb3bef10d4beea932f0f4d394f6ae3d38657fe), [`9175f7a`](https://github.com/ogygiajs/ogygia/commit/9175f7aaa46aacb48ae8e4d086fa82c41e6a0947), [`9ad3185`](https://github.com/ogygiajs/ogygia/commit/9ad3185256b174ad75f85b19a9a7908ac07db843), [`98c8f62`](https://github.com/ogygiajs/ogygia/commit/98c8f62028f1256487041374f734f9e64418d690), [`127b8ff`](https://github.com/ogygiajs/ogygia/commit/127b8ff11f69da5a6b5085041574ac4b1293bffe), [`98c8f62`](https://github.com/ogygiajs/ogygia/commit/98c8f62028f1256487041374f734f9e64418d690)]:
+  - @ogygia/core@0.19.2
+  - @ogygia/compiler@0.19.2
+  - @ogygia/machine@0.19.2
+  - @ogygia/insights@0.19.2
+  - @ogygia/router@0.19.2
+
 ## 0.19.1
 
 ### Patch Changes

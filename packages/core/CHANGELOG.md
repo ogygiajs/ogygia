@@ -1,5 +1,33 @@
 # @ogygia/core
 
+## 0.19.2
+
+### Patch Changes
+
+- [#2699](https://github.com/ogygiajs/ogygia/pull/2699) [`cf3e411`](https://github.com/ogygiajs/ogygia/commit/cf3e411e80639ac88f6f0ab2ce5fd593740aba32) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Each region a remote call or a page render answers now carries only the `page.data` keys its own islands read, not keys an earlier answer of the same request asked for.
+
+- [#2691](https://github.com/ogygiajs/ogygia/pull/2691) [`f1eb3be`](https://github.com/ogygiajs/ogygia/commit/f1eb3bef10d4beea932f0f4d394f6ae3d38657fe) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A stylesheet an island's file brought no longer comes back as a second copy when the next page already lists it.
+
+- [#2709](https://github.com/ogygiajs/ogygia/pull/2709) [`127b8ff`](https://github.com/ogygiajs/ogygia/commit/127b8ff11f69da5a6b5085041574ac4b1293bffe) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A hole answer the app's pass cut short (a cancelled request, an element it could not render) now goes out `private, no-store` instead of staying in the browser cache.
+
+- [#2709](https://github.com/ogygiajs/ogygia/pull/2709) [`127b8ff`](https://github.com/ogygiajs/ogygia/commit/127b8ff11f69da5a6b5085041574ac4b1293bffe) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A page the app's pass cut short before its headers went out now gets `no-store` (kept `private` if it was), even over a shared cache header; a later streamed cut keeps its headers, but postrender still never stores it.
+
+- [#2709](https://github.com/ogygiajs/ogygia/pull/2709) [`127b8ff`](https://github.com/ogygiajs/ogygia/commit/127b8ff11f69da5a6b5085041574ac4b1293bffe) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A cut render whose headers cannot be changed now warns `cut_response_unmarked` instead of the personal-page warning.
+
+- [#2702](https://github.com/ogygiajs/ogygia/pull/2702) [`9ad3185`](https://github.com/ogygiajs/ogygia/commit/9ad3185256b174ad75f85b19a9a7908ac07db843) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Page data, seeds and the env seed now refuse a value cut off from its built-in prototype, or built on an app object with no prototype, with the coded error `value_lost_its_prototype`.
+
+- [#2702](https://github.com/ogygiajs/ogygia/pull/2702) [`9ad3185`](https://github.com/ogygiajs/ogygia/commit/9ad3185256b174ad75f85b19a9a7908ac07db843) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A region prop whose prototype chain hides a function is refused, and a Map, Set, Date, RegExp, Error, boxed primitive, buffer or typed array cut off from its prototype fails with a coded error, not crossing as plain.
+
+- [#2691](https://github.com/ogygiajs/ogygia/pull/2691) [`f1eb3be`](https://github.com/ogygiajs/ogygia/commit/f1eb3bef10d4beea932f0f4d394f6ae3d38657fe) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Several region CSS styles from one answer now go into the head in the answer's order, not reversed.
+
+- [#2697](https://github.com/ogygiajs/ogygia/pull/2697) [`9175f7a`](https://github.com/ogygiajs/ogygia/commit/9175f7aaa46aacb48ae8e4d086fa82c41e6a0947) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A short `secret` is refused in every build, including one made with `NODE_ENV=development`; only the Vite dev server accepts it.
+
+- [#2702](https://github.com/ogygiajs/ogygia/pull/2702) [`9ad3185`](https://github.com/ogygiajs/ogygia/commit/9ad3185256b174ad75f85b19a9a7908ac07db843) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A store built on a prototype of the app that has no prototype of its own is now refused, naming that prototype's method, instead of crossing without it.
+
+- [#2687](https://github.com/ogygiajs/ogygia/pull/2687) [`98c8f62`](https://github.com/ogygiajs/ogygia/commit/98c8f62028f1256487041374f734f9e64418d690) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Without the router, an app whose islands never render `<svelte:head>` no longer ships island head tracking (about 0.6 kB brotli); a `<title>` such an island adds from code no longer replaces the page's.
+- Updated dependencies [[`127b8ff`](https://github.com/ogygiajs/ogygia/commit/127b8ff11f69da5a6b5085041574ac4b1293bffe)]:
+  - @ogygia/machine@0.19.2
+
 ## 0.19.1
 
 ### Patch Changes
