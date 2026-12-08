@@ -3421,6 +3421,14 @@
 			"reason": "browser only: records the head sheets a region's painted answer uses (a WeakMap write keyed by a live element, not cloneable), constant work; proven in apps/palaestra/e2e/hole-kept-sheet.spec.ts (#275)"
 		},
 		{
+			"id": "packages/core/src/runtime/region-sheets.ts > find_same",
+			"reason": "browser only (a live head, and a link's resolved href the node DOM shim does not resolve): one head query, or one pass over the head's links, per sheet place_sheet places; packages/core/test/browser/region-sheets-place.test.ts runs it in three engines (#2583)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-sheets.ts > use_code_sheets > map:0~40ade7",
+			"reason": "browser only: one place_sheet per stylesheet an island file's preloader added, keyed by a live link (not cloneable), constant work each; packages/core/test/browser/nav-reused-sheet-kept.test.ts runs it in three engines (#2583)"
+		},
+		{
 			"id": "packages/core/src/runtime/region-sheets.ts > place_sheet",
 			"reason": "browser only (its callers build the kind-and-key selector with CSS.escape, which the node DOM shim lacks): one head query per sheet a region answer lifts or a navigation took out, then one insert and a WeakMap write, constant work; packages/core/test/browser/nav-lifted-head-sheet.test.ts runs it in three engines (#2579)"
 		},
