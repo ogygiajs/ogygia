@@ -28,16 +28,25 @@ export function check_args(root = process.cwd()): string[] {
 	return args;
 }
 
-/** The top-level entries format and lint read that turbo's check tasks do not hash: every entry of
- *  `git ls-tree HEAD` but the packages and apps (their check tasks' hashes cover them) and the
- *  changesets (neither format nor lint reads them). `internal/` stays: lint reads it (#1531). */
-export function format_lint_inputs(ls_tree: string[]): string[] {
-	return ls_tree.filter((l) => l && !/\t(packages|apps|\.changeset)$/.test(l));
+/** The top-level entries the check job's own steps read that turbo's check tasks do not hash: every
+ *  entry of `git ls-tree HEAD` but the packages and apps (their check tasks' hashes cover them) and
+ *  what only the lint job reads (the changesets, the lint and format config, inert files such as the
+ *  root Markdown). `internal/` stays: the simulator's and the formal models' steps read it (#1531). */
+export function check_root_inputs(ls_tree: string[]): string[] {
+	return ls_tree.filter((l) => {
+		const name = l.slice(l.indexOf('\t') + 1);
+		return (
+			l !== '' &&
+			!/^(packages|apps|\.changeset|\.oxlintrc\.json|\.oxfmtrc\.json)$/.test(name) &&
+			!inert(name)
+		);
+	});
 }
 
-/** How much a push runs: `'check'` (format and lint only), `'affected'` (what turbo says the change
- *  reaches, cache hits left out) or `'everything'` (every job, cache hits included). */
-export type PlanScope = 'check' | 'affected' | 'everything';
+/** How much a push runs: `'lint'` (the lint job alone, which runs on every push anyway),
+ *  `'affected'` (what turbo says the change reaches, cache hits left out) or `'everything'` (every
+ *  job, cache hits included). */
+export type PlanScope = 'lint' | 'affected' | 'everything';
 
 /** A file the test graph itself reads that turbo does not hash as a task input: the workflows that
  *  run the tests, the CI scripts, turbo's own config. A change to one changes how every job runs,
@@ -63,11 +72,11 @@ function inert(f: string): boolean {
 }
 
 /** What a pull request changing `changed` needs before turbo is asked: `'everything'` when it
- *  touches the test graph itself, `'check'` (format and lint, which read every file, and nothing
- *  heavier) when every file is inert, else `'affected'`. */
+ *  touches the test graph itself, `'lint'` (the lint job alone, which reads every file) when every
+ *  file is inert, else `'affected'`. */
 export function cheap_plan(changed: string[]): PlanScope {
 	if (changed.some(graph_input)) return 'everything';
-	return changed.every(inert) ? 'check' : 'affected';
+	return changed.every(inert) ? 'lint' : 'affected';
 }
 
 /** The tasks of turbo's plan a job runs: on `'everything'` all of them, a cache hit too (its

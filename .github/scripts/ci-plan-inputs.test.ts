@@ -143,7 +143,7 @@ test('a version PR is planned like any PR: its new versions can expire a tombsto
 	});
 	assert.equal(run.status, 0, run.stderr);
 	assert.doesNotMatch(run.stdout, /version PR/);
-	assert.match(run.stdout, /check: 'true'/);
+	assert.match(run.stdout, /the lint job checks them/);
 	const bump = ['packages/ogygia/package.json', 'packages/ogygia/CHANGELOG.md', '.changeset/x.md'];
 	assert.equal(cheap_plan(bump), 'affected');
 });

@@ -19,7 +19,7 @@ on:
 #
 # `plan` asks turbo (`--dry=json`, `--affected` on a pull request) which tasks this push leaves to
 # run (.github/scripts/ci-plan.ts): a job, or an e2e slice, with nothing to run is left out, and a
-# push that changes only changesets, Markdown or other workflows runs no e2e or browser job.
+# push that changes only changesets, Markdown or other workflows runs `lint` alone (and `plan`, `ci ok`).
 # Firefox and WebKit block `ci ok` like Chromium does; their e2e slices start once Chromium's pass.
 
 # turbo's remote cache (Vercel, the purus-projects team): every runner, slice and machine shares one
@@ -112,7 +112,7 @@ jobs:
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
           GH_TOKEN: ${{ github.token }}
 
-  # THE LINT GATE: format, lint and the comment and waiver checks on every head of every PR and every
+  # THE LINT GATE: format, lint and every cheap repo-wide check on every head of every PR and every
   # push to main. Main's ruleset requires it with no bypass, so it needs no other job and nothing
   # skips it: a red test elsewhere never leaves lint unreported (internal/checks/lint-job.test.ts).
   lint:
@@ -135,17 +135,47 @@ jobs:
       - name: Install workspace deps
         run: pnpm install --frozen-lockfile
 
+      # this job's own guard first: a change that weakens the job must still pass it here
+      - name: The lint job's guard
+        run: node --test internal/checks/lint-job.test.ts
+
       - name: Format check (oxfmt)
         run: pnpm run format:check
 
+      # what the change is judged against: a PR's base tip, or the tip before a push
+      - name: The base the change is judged against
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: node .github/scripts/lint-base.ts
+
       # a comment the change adds in packages/*/src is one of structured-comments' shapes; old ones are
-      # the #512 sweep's (internal/checks/new-comments.ts). A batch PR is judged against its base too.
+      # the #512 sweep's (internal/checks/new-comments.ts)
       - name: No new unstructured comments
-        run: node internal/checks/new-comments.ts --base HEAD^1
+        run: node internal/checks/new-comments.ts --base "$LINT_BASE"
 
       # a waiver comment the change adds says why (internal/checks/new-waivers.ts)
       - name: No new waiver without a reason
-        run: node internal/checks/new-waivers.ts --base HEAD^1
+        run: node internal/checks/new-waivers.ts --base "$LINT_BASE"
+
+      # a line the change adds in core's source never does by hand what a built macro does
+      # (internal/checks/new-drift.ts)
+      - name: No new hand-written macro work
+        run: node internal/checks/new-drift.ts --base "$LINT_BASE"
+
+      # a raw NUL byte hides a source file from grep and rg (internal/checks/nul-bytes.ts, #1239)
+      - name: No NUL byte in source
+        run: node internal/checks/nul-bytes.ts
+
+      # one changeset per change: one plain sentence of at most 40 words (internal/checks/changeset-length.ts)
+      - name: Changesets are short
+        run: node internal/checks/changeset-length.ts
+
+      - name: Lint rules' and checks' own tests
+        run: pnpm run lint:test
+
+      - name: CI scripts' own tests
+        run: pnpm run ci:test
 
       # type-aware lint reads each Kit app's .svelte-kit/tsconfig.json, which `svelte-kit sync`
       # (internal/lint/kit-sync.ts) writes by loading the app's vite config, and that imports the
@@ -168,7 +198,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # the PR's merge commit and its first parent (the base branch's tip), for the comments gate
+          # the PR's merge commit and its first parent (the base branch's tip), for the failure-site ledger's base
           fetch-depth: 2
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -181,26 +211,6 @@ jobs:
 
       - name: Install workspace deps
         run: pnpm install --frozen-lockfile
-
-      - name: Lint rules' own tests
-        run: pnpm run lint:test
-
-      # a line the PR adds in core's source never does by hand what a built macro does
-      # (internal/checks/new-drift.ts)
-      - name: No new hand-written macro work
-        if: github.event_name == 'pull_request'
-        run: node internal/checks/new-drift.ts --base HEAD^1
-
-      # a raw NUL byte hides a source file from grep and rg (internal/checks/nul-bytes.ts, #1239)
-      - name: No NUL byte in source
-        run: node internal/checks/nul-bytes.ts
-
-      # one changeset per change: one plain sentence of at most 40 words (internal/checks/changeset-length.ts)
-      - name: Changesets are short
-        run: node internal/checks/changeset-length.ts
-
-      - name: CI scripts' own tests
-        run: pnpm run ci:test
 
       # every step of every machine the packages define is reached by the simulator's sweep, taken
       # by a named real test, or dead and filed (internal/sim/steps.json): a new step in no bucket fails
@@ -301,7 +311,7 @@ jobs:
         working-directory: internal/sim
         run: pnpm run check
 
-      # remembered: these inputs passed format, lint and every check (the plan leaves the job out next time)
+      # remembered: these inputs passed every check (the plan leaves the job out next time)
       - name: Remember the pass
         run: echo "${{ needs.plan.outputs.check_hash }}" > .check-pass
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
