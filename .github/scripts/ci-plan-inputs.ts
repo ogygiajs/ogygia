@@ -69,6 +69,16 @@ export function check_root_inputs(ls_tree: string[], inputs: ReadonlySet<string>
 	});
 }
 
+/** What check's remembered pass is keyed by: the runner the check job runs on (a pass on one runner
+ *  never skips the job on another), the root entries its own steps read, and its turbo tasks. */
+export function check_hash_parts(
+	runner: string,
+	root_tree: readonly string[],
+	checks: readonly { taskId: string; hash: string }[]
+): string[] {
+	return [`runner ${runner}`, ...root_tree, ...checks.map((t) => `${t.taskId}:${t.hash}`)];
+}
+
 /** How much a push runs: `'lint'` (the lint job alone, which runs on every push anyway),
  *  `'affected'` (what turbo says the change reaches, cache hits left out) or `'everything'` (every
  *  job, cache hits included). */
