@@ -23,6 +23,7 @@ import {
 	type Seen,
 	type TabSeen
 } from './sim-observe.ts';
+import { MESSAGE_PAGES } from '@ogygia/machine';
 
 /** `SIM_OBSERVE=<dir>`: the differential's run (internal/sim/src/differ.ts). Calm: no wire fault,
  *  none of `NOT_CALM`'s actions; after each action the world is let come to rest and looked at,
@@ -407,8 +408,7 @@ async function play(
 			listen(said, tab, `error: ${e.message.split('\n')[0]}`);
 		});
 		tab.on('console', (m) => {
-			// oxlint-disable-next-line ogygia/one-message-link -- tooling depends on no ogygia package but the machine, so it cannot import core's MESSAGE_PAGES
-			if (m.type() === 'error' && m.text().includes('ogygiajs.dev/e/'))
+			if (m.type() === 'error' && m.text().includes(MESSAGE_PAGES))
 				errors.push(`tab ${tabs.indexOf(tab)}: ${m.text()}`);
 			if (m.type() === 'error' || m.type() === 'warning')
 				listen(said, tab, `${m.type() === 'error' ? 'error' : 'warn'}: ${m.text().split('\n')[0]}`);
@@ -608,8 +608,7 @@ async function play(
 					.get(e.source)
 					.then((r) => r.text())
 					.catch(() => '');
-				// oxlint-disable-next-line ogygia/one-message-link -- tooling depends on no ogygia package but the machine, so it cannot import core's MESSAGE_PAGES
-				owned.set(e.source, /\/og-runtime-/.test(e.source) || text.includes('ogygiajs.dev/e/'));
+				owned.set(e.source, /\/og-runtime-/.test(e.source) || text.includes(MESSAGE_PAGES));
 			}
 		const { noted, failing } = judge_perf(perf, (u) => owned.get(u) === true);
 		if (noted.length > 0)

@@ -6,8 +6,7 @@
  * handle publishes (./island.ts), else the code's link alone. Same calls:
  * `throw new OgygiaError(code, args)`, `warn(code, args, ...rest)`.
  */
-import { code_line } from '../contract/message-link.ts';
-import { boot_link_or_null } from '../runtime/lazy-link.ts';
+import { boot_link_or_null, code_line } from '../runtime/lazy-link.ts';
 import { L_OGYGIA_ERROR, L_WARN } from '../runtime/boot-link-index.ts';
 import type { OgygiaError as CoreError, warn as core_warn } from './core.ts';
 

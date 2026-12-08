@@ -30,7 +30,7 @@ it('a navigation that needs morph’s attribute sync in a build without morph sa
 	expect(morph_sync_attributes()).toBe(sync);
 });
 
-it('the lazy link imports no value but the message link, a leaf: every lazy chunk and island code reach it', () => {
+it('the lazy link imports no value: every lazy chunk and island code reach it', () => {
 	const imports_of = (source: string) =>
 		[...source.matchAll(/^import\s(?!type\b)[^;]*?from\s+'([^']+)'/gm)].map((m) => m[1]);
 	// (the reader is not vacuous: it finds a value import, and skips a type-only one)
@@ -38,7 +38,5 @@ it('the lazy link imports no value but the message link, a leaf: every lazy chun
 		imports_of("import { a } from './a.ts';\nimport type { B } from '../messages/core.ts';")
 	).toEqual(['./a.ts']);
 	const source = readFileSync(new URL('../src/runtime/lazy-link.ts', import.meta.url), 'utf8');
-	expect(imports_of(source)).toEqual(['../contract/message-link.ts']);
-	const leaf = readFileSync(new URL('../src/contract/message-link.ts', import.meta.url), 'utf8');
-	expect(imports_of(leaf)).toEqual([]);
+	expect(imports_of(source)).toEqual([]);
 });

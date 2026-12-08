@@ -6,7 +6,6 @@
  * no ogygia runtime), the code's link alone. Same calls: `throw new OgygiaError(code, args)`,
  * `warn(code, args)`, `line(code, args)`.
  */
-import { code_line } from '../contract/message-link.ts';
 import type { OgygiaError as CoreError, warn as core_warn, line as core_line } from './core.ts';
 
 type Published = { OgygiaError: typeof CoreError; warn: typeof core_warn; line: typeof core_line };
@@ -14,6 +13,26 @@ type Published = { OgygiaError: typeof CoreError; warn: typeof core_warn; line: 
 // module exists to avoid)
 const runtime = (): Published | undefined =>
 	(globalThis as unknown as Record<symbol, Published | undefined>)[Symbol.for('ogygia.messages')];
+
+/**
+ * Island code's own copy of the messages contract's `code_line` (../contract/message-link.ts): a code's
+ * line without its wording, `[ogygia] <link>`. Island code never imports a module the runtime's boot imports, so it cannot import the contract's
+ * (a module both import is split into a file of its own). test/message-links.test.ts pins it to
+ * `code_line` byte for byte.
+ */
+export function code_line(code: string, a?: unknown): string {
+	let query = '';
+	if (a && typeof a === 'object') {
+		const params = new URLSearchParams();
+		for (const name in a) {
+			const value = (a as Record<string, unknown>)[name];
+			if (value != null && value !== '') params.set(name, String(value).slice(0, 300));
+		}
+		query = params.toString();
+	}
+	// oxlint-disable-next-line ogygia/one-message-link -- island code may not share a module with the boot (compiler test/runtime-boot-svelte-free.test.ts); pinned to code_line by test/message-links.test.ts
+	return `[ogygia] https://ogygiajs.dev/e/${code}${query ? `?${query}` : ''}`;
+}
 
 export const OgygiaError: typeof CoreError = function (code: string, a?: unknown) {
 	const own = runtime();

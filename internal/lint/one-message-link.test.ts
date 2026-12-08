@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { dedent } from '../../packages/core/src/contract/dedent.ts';
@@ -73,4 +73,31 @@ test('a waiver names the rule and its reason', () => {
 		export const a = 'https://ogygiajs.dev/e/';
 	`;
 	assert.deepEqual(lint('packages/demo/src/reader.ts', source), []);
+});
+
+test('only the island and lazy realm copies of the builder waive the rule, once each', () => {
+	const waived: string[] = [];
+	const walk = (dir: string): void => {
+		for (const entry of readdirSync(dir, { withFileTypes: true })) {
+			const at = path.join(dir, entry.name);
+			if (entry.isDirectory()) {
+				if (entry.name !== 'node_modules') walk(at);
+			} else if (/\.(ts|js|svelte)$/.test(entry.name)) {
+				const hits = readFileSync(at, 'utf8').split('ogygia/one-message-link --').length - 1;
+				for (let i = 0; i < hits; i++) waived.push(path.relative(ROOT, at));
+			}
+		}
+	};
+	for (const pkg of readdirSync(path.join(ROOT, 'packages'))) {
+		const src = path.join(ROOT, 'packages', pkg, 'src');
+		try {
+			walk(src);
+		} catch (e) {
+			if ((e as { code?: string }).code !== 'ENOENT') throw e;
+		}
+	}
+	assert.deepEqual(waived.sort(), [
+		'packages/core/src/messages/island.ts',
+		'packages/core/src/runtime/lazy-link.ts'
+	]);
 });
