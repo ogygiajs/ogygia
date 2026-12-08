@@ -1,5 +1,12 @@
 # @ogygia/data-shake
 
+## 0.19.2
+
+### Patch Changes
+
+- Updated dependencies [[`98c8f62`](https://github.com/ogygiajs/ogygia/commit/98c8f62028f1256487041374f734f9e64418d690), [`98c8f62`](https://github.com/ogygiajs/ogygia/commit/98c8f62028f1256487041374f734f9e64418d690)]:
+  - @ogygia/compiler@0.19.2
+
 ## 0.19.1
 
 ### Patch Changes
