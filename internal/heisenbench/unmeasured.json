@@ -7421,6 +7421,18 @@
 			"reason": "the dev boundary check's wording: one name per store member a store would lose, a handful per store"
 		},
 		{
+			"id": "packages/core/src/messages/core.ts > ERRORS > value_lost_its_prototype > text",
+			"reason": "an error's one-line text: one template string, only when a value cut off from its prototype is refused"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > ERRORS > value_lost_its_prototype > details",
+			"reason": "an error's details: one template string, only when a value cut off from its prototype is refused"
+		},
+		{
+			"id": "packages/core/src/portable-form.ts > Builtins > static typed_proto",
+			"reason": "one cached read of the typed array prototype, only for a typed array or DataView: a field read after the first call"
+		},
+		{
 			"id": "packages/core/src/messages/core.ts > ERRORS > snippet_freeze_not_installed > text",
 			"reason": "an error's one-line text: one template string, only when a snippet freezes with no renderer installed"
 		},
