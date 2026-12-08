@@ -118,7 +118,7 @@ export function fill_profiler_maps(
 		} catch {}
 		on_disk[k] = { ...c, code };
 	}
-	const modules = build_module_map(on_disk, root).chunks;
+	const modules = build_module_map(on_disk, root).map.chunks;
 	const sources: Record<string, string> = {};
 	const texts: Record<string, string> = {};
 	for (const chunk of mapless) {

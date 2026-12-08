@@ -110,7 +110,13 @@ function by_regions(code: string, root: string): [number, number, string][] | un
 	return out.length ? out : undefined;
 }
 
-export function build_module_map(bundle: Record<string, unknown>, root: string): ModuleMap {
+/** The module map of a bundle's chunks, and the modules it left out unplaced (by id). */
+export interface ModuleMapResult {
+	map: ModuleMap;
+	left_out: string[];
+}
+
+export function build_module_map(bundle: Record<string, unknown>, root: string): ModuleMapResult {
 	const chunks: ModuleMap['chunks'] = {};
 	for (const item of Object.values(bundle)) {
 		const c = item as ChunkLike;
@@ -174,11 +180,11 @@ export function build_module_map(bundle: Record<string, unknown>, root: string):
 			if (out[i][1] >= out[i + 1][0]) out[i][1] = out[i + 1][0] - 1;
 		if (out.length) chunks[c.fileName] = out;
 	}
-	return { v: 1, chunks };
+	return { map: { v: 1, chunks }, left_out: [] };
 }
 
 export function write_module_map(dir: string, bundle: Record<string, unknown>, root: string): void {
-	const map = build_module_map(bundle, root);
+	const { map } = build_module_map(bundle, root);
 	if (Object.keys(map.chunks).length)
 		fs.writeFileSync(path.join(dir, MODULE_MAP_FILE), JSON.stringify(map));
 }
