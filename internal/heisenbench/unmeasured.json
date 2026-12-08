@@ -4213,6 +4213,14 @@
 			"reason": "dev only: sets one response header and passes on, constant work"
 		},
 		{
+			"id": "packages/devtools/src/ships.ts > decisions:0~f7ab3d > decide",
+			"reason": "once per build, when devtools() reads its options: four boolean reads; every row is listed and checked in packages/devtools/test/devtools-client-realms.test.ts (#2619)"
+		},
+		{
+			"id": "packages/devtools/src/vite.ts > realms",
+			"reason": "once per build, when devtools() makes its plugin: up to two import.meta.resolve calls; packages/devtools/test/devtools-client-realms.test.ts checks each row's paths (#2619)"
+		},
+		{
 			"id": "packages/devtools/src/vite.ts > devtools > dev_meta_plugin:0~479109",
 			"reason": "dev only: hands the build's regions seam to the dev meta plugin, constant work"
 		},
