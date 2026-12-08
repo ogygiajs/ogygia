@@ -18,6 +18,9 @@ const SHEETS: Record<string, string> = {
 	'demo-swap.shadow': ':host{display:block}b.server{color:rgb(200, 0, 0)}'
 };
 
+/** `<demo-tag>` keeps its markup and asks for one page sheet: e2e/restore.spec.ts › a kept region keeps its page sheet. */
+const TAG_CSS = 'demo-tag{color:rgb(1, 2, 3)}';
+
 function scoped_parts(html: string): { html: string; used: Set<string> } {
 	const used = new Set<string>();
 	let out = render(html, 'demo-card', used, (inner) => {
@@ -58,8 +61,10 @@ function scoped_parts(html: string): { html: string; used: Set<string> } {
 /** The lab's render of one element, as a rewrite returns it: its HTML and the sheets it names. */
 export function scoped_element(html: string): {
 	html: string;
-	sheets: { key: string; css: string; scope: 'shadow' }[];
+	sheets: { key: string; css: string; scope: 'shadow' | 'page' }[];
 } {
+	if (html.startsWith('<demo-tag'))
+		return { html, sheets: [{ key: 'demo-tag.page', css: TAG_CSS, scope: 'page' }] };
 	const r = scoped_parts(html);
 	return {
 		html: r.html,

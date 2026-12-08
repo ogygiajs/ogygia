@@ -168,6 +168,7 @@ import {
 	use_sheets,
 	type RegionSheet
 } from './region-sheets.ts';
+import { resolved_urls } from './resolved-url.ts';
 import { preload_island_graph } from './island-graph-preload.ts';
 import { fetch_priority_of, LoadSlot, viewport_class, type LoadClass } from './load-scheduler.ts';
 import { PRIORITY } from './load-class.ts';
@@ -397,7 +398,7 @@ export function region_fragment(html: VerifiedHtml): {
 	} else if (links.length) {
 		const existing = new Map(
 			Array.from(document.head.querySelectorAll('link[rel="stylesheet"]'), (l) => [
-				l.getAttribute('href'),
+				(l as HTMLLinkElement).href,
 				l as HTMLLinkElement
 			])
 		);
@@ -406,8 +407,9 @@ export function region_fragment(html: VerifiedHtml): {
 			const href = link.getAttribute('href');
 			link.remove();
 			if (!href) continue;
-			const same = `link[rel=stylesheet][href="${CSS.escape(href)}"]`;
-			const present = existing.get(href);
+			const same = resolved_urls.resolve(href, document.baseURI);
+			if (!same) continue;
+			const present = existing.get(same.href);
 			if (present) {
 				const sheet = sheet_of(present);
 				if (sheet.kind === 'loading') pending.push(until_settled(sheet));
@@ -425,7 +427,7 @@ export function region_fragment(html: VerifiedHtml): {
 			const placed = place_sheet(clone, same);
 			if (placed === clone) {
 				pending.push(until_settled(loading));
-				existing.set(href, clone);
+				existing.set(same.href, clone);
 			}
 			sheets.push(placed);
 		}

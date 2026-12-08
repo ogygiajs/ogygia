@@ -65,22 +65,38 @@ export function use_sheets(region: Element, sheets: readonly Element[]): void {
 	);
 }
 
-const placed_as = new WeakMap<Element, string>();
+/** How a sheet is found in the head: a selector (its kind and key), or, for a stylesheet link, the
+ *  URL it loads, compared resolved, as a server's relative href and a preloader's full URL differ. */
+export type SameSheet = string | { readonly href: string };
+
+const STYLESHEET_REL_RE = /(?:^|\s)stylesheet(?:\s|$)/i;
+const placed_as = new WeakMap<Element, SameSheet>();
+
+function find_same(same: SameSheet): Element | null {
+	if (typeof same === 'string') return document.head.querySelector(same);
+	for (const l of document.head.querySelectorAll('link'))
+		if (STYLESHEET_REL_RE.test(l.rel) && l.href === same.href) return l;
+	return null;
+}
 
 /**
  * Put a region's `sheet` in the head as a fresh load of the page has it, or give back the sheet
- * already there that `same` (a selector: the sheet's kind and key) finds. Region CSS styles go first,
- * so the page's own sheets win; the rest go last. A put-back finds and places the sheet by the same
- * rule. The page owns what it places, so a navigation that leaves no region using it takes it out.
+ * already there that `same` finds. Region CSS styles go first,
+ * after the ones already there, so they keep the answer's order and the page's own sheets win; the
+ * rest go last. A put-back finds and places the sheet by the same rule. The page owns what it places,
+ * so a navigation that leaves no region using it takes it out.
  */
-export function place_sheet(sheet: Element, same: string): Element {
-	let placed = document.head.querySelector(same);
+export function place_sheet(sheet: Element, same: SameSheet): Element {
+	const head = document.head;
+	let placed = find_same(same);
 	if (placed === null) {
 		runtime_session.claim_page_head(sheet);
-		placed =
-			sheet.localName === 'style' && sheet.hasAttribute(OGYGIA_REGION_CSS)
-				? document.head.insertBefore(sheet, document.head.firstChild)
-				: document.head.appendChild(sheet);
+		if (sheet.localName === 'style' && sheet.hasAttribute(OGYGIA_REGION_CSS)) {
+			let at = head.firstElementChild;
+			while (at !== null && at.localName === 'style' && at.hasAttribute(OGYGIA_REGION_CSS))
+				at = at.nextElementSibling;
+			placed = head.insertBefore(sheet, at);
+		} else placed = head.appendChild(sheet);
 	}
 	placed_as.set(placed, same);
 	return placed;
@@ -89,7 +105,6 @@ export function place_sheet(sheet: Element, same: string): Element {
 const brought_by = new WeakMap<object, readonly Element[]>();
 const code_sheets = new WeakSet<Element>();
 const code_used_by = new WeakMap<Element, readonly Element[]>();
-const STYLESHEET_REL_RE = /(?:^|\s)stylesheet(?:\s|$)/i;
 
 /**
  * Note the stylesheets `loading` (the load of the island file at `url`) puts in the head: each new
@@ -140,8 +155,10 @@ export function note_code_sheets<T>(url: string, loading: Promise<T>): Promise<T
 export function use_code_sheets(region: Element, module: object): void {
 	const sheets = brought_by.get(module);
 	if (sheets === undefined) return;
-	code_used_by.set(region, sheets);
-	for (const s of sheets) if (!s.isConnected) document.head.appendChild(s);
+	code_used_by.set(
+		region,
+		sheets.map((s) => (s.isConnected ? s : place_sheet(s, { href: (s as HTMLLinkElement).href })))
+	);
 }
 
 /** The head nodes the regions on the page use, and the islands they are (fingerprints). */

@@ -75,10 +75,10 @@
 		"id": "compiler-closure-unreadable-file",
 		"file": "packages/compiler/src/driver.ts",
 		"in": "Compiler > closure",
-		"code": "if (src == null) continue;",
-		"operator": "statement",
-		"from": "if (src == null) continue;",
-		"to": ""
+		"code": "if (src == null) {",
+		"operator": "equality",
+		"from": "src == null",
+		"to": "false"
 	},
 	{
 		"id": "compiler-context-keys-unreadable-file",

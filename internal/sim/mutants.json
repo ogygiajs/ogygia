@@ -93,9 +93,9 @@
 		"id": "head-page-copy-kept",
 		"file": "packages/core/src/runtime/hydrate-core.ts",
 		"in": "hydrate_island",
-		"code": "head_mark = KIT_PAGES && kit_hydrates_page() ? null : mark_head();",
+		"code": "head_mark = !head_on || (KIT_PAGES && kit_hydrates_page()) ? null : head!.mark_head();",
 		"operator": "statement",
-		"from": "mark_head()",
+		"from": "head!.mark_head()",
 		"to": "null"
 	},
 	{
@@ -900,7 +900,7 @@
 		"id": "scan-region-never-closed",
 		"file": "packages/rewrite/src/scan.ts",
 		"in": "keep",
-		"code": "if ((kind & K_REGION) !== 0) state.islands.pop();",
+		"code": "state.islands.pop();",
 		"operator": "statement",
 		"from": "state.islands.pop();",
 		"to": "void state;"

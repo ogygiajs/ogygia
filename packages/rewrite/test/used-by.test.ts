@@ -309,7 +309,9 @@ describe('usedBy', () => {
 		]);
 		const out = await chunk(doc(island('<x-card>hi</x-card>')));
 		expect(failed).toEqual([]);
-		expect(out.head).toBe('<style data-og-head="btn" media="screen" data-lib="x">.btn{}</style>');
+		expect(out.head).toBe(
+			'<style data-og-head="btn" data-og-owner="f1" media="screen" data-lib="x">.btn{}</style>'
+		);
 		expect(shadow_of(out.html, 'x-card')).toBe('x-card.shadow btn');
 	});
 
@@ -348,7 +350,7 @@ describe('sheet order', () => {
 		it('a document chunk while the head is open: into the head, A then B', async () => {
 			const out = await response(defs()).chunk(doc(island(inner)));
 			expect(out.head).toBe(
-				'<style data-og-head="A">.A{}</style><style data-og-head="B">.B{}</style>'
+				'<style data-og-head="A" data-og-owner="f1">.A{}</style><style data-og-head="B" data-og-owner="f1">.B{}</style>'
 			);
 			expect(out.html).not.toContain('data-og-head');
 		});

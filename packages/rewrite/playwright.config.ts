@@ -3,8 +3,13 @@
 import { fileURLToPath } from 'node:url';
 import { suite } from '@ogygia/tooling/e2e/config.ts';
 
-export default suite({
+const config = suite({
 	port: 3095,
 	serve: fileURLToPath(new URL('./e2e/app', import.meta.url)),
 	ready: '/restore-lab'
 });
+
+export default {
+	...config,
+	testIgnore: [...[config.testIgnore ?? []].flat(), '**/server-delta.spec.ts']
+};

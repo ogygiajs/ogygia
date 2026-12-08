@@ -33,6 +33,10 @@
 			"reason": "only for a URL holding [, ( or //, which no build or dev URL does; one probe of Kit's asset(); proven in packages/core/test/kit-paths.test.ts"
 		},
 		{
+			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > island_marks_missed > details",
+			"reason": "a message table entry: wording only, built once when a client build stops"
+		},
+		{
 			"id": "packages/compiler/src/messages.ts > WARNED > macro_script_unparsed > details",
 			"reason": "a message table entry: wording only"
 		},
@@ -3053,10 +3057,6 @@
 			"reason": "builds the process slot's first value once per process (false until core's handle module writes it), constant work; packages/devtools/e2e/profiler-dev-open.spec.ts and profiler-node-env.spec.ts check both answers (#2697)"
 		},
 		{
-			"id": "packages/core/src/server/render-page.ts > render_page_facts_tag",
-			"reason": "once per cached hole that reads page.data (the islands endpoint's key, a request not cloneable): two WeakMap reads and the facts' tag, hashed once per looked-up facts; proven in packages/core/test/hole-cache-page-visitor.test.ts"
-		},
-		{
 			"id": "packages/core/src/server/page-facts.ts > answering_lookup",
 			"reason": "once per lookup data request ogygia's handle answers (a Kit resolve promise, not cloneable): one map read, one then, constant work; proven in packages/core/test/handle-failures.test.ts"
 		},
@@ -3419,6 +3419,14 @@
 		{
 			"id": "packages/core/src/runtime/region-sheets.ts > use_sheets",
 			"reason": "browser only: records the head sheets a region's painted answer uses (a WeakMap write keyed by a live element, not cloneable), constant work; proven in apps/palaestra/e2e/hole-kept-sheet.spec.ts (#275)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-sheets.ts > find_same",
+			"reason": "browser only (a live head, and a link's resolved href the node DOM shim does not resolve): one head query, or one pass over the head's links, per sheet place_sheet places; packages/core/test/browser/region-sheets-place.test.ts runs it in three engines (#2583)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-sheets.ts > use_code_sheets > map:0~40ade7",
+			"reason": "browser only: one place_sheet per stylesheet an island file's preloader added, keyed by a live link (not cloneable), constant work each; packages/core/test/browser/nav-reused-sheet-kept.test.ts runs it in three engines (#2583)"
 		},
 		{
 			"id": "packages/core/src/runtime/region-sheets.ts > place_sheet",
@@ -6203,10 +6211,6 @@
 		{
 			"id": "packages/bake/src/messages.ts > BAKE_ERRORS > macro_bake_not_serializable > text",
 			"reason": "a message's one line for the build error: a template over its detail, printed once when the build fails"
-		},
-		{
-			"id": "packages/compiler/src/driver.ts > prescan_rel",
-			"reason": "build only: one path relativize per prescanned module a plugin hook claims, constant work"
 		},
 		{
 			"id": "packages/compiler/src/messages.ts > WARNED > plugin_not_listed > details",
