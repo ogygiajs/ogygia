@@ -44,7 +44,7 @@ it('the lazy link imports no value: every lazy chunk and island code reach it', 
 
 it('the navigation, loaded by a build that left its places out of the link, says so loudly', () => {
 	const link: unknown[] = [];
-	link[L_SOFT] = undefined;
+	link[L_SOFT] = null;
 	init(link as unknown as Parameters<typeof init>[0]);
 	expect(() => nav_link()).toThrow(code_link('slot_not_linked', { name: 'nav' }));
 	const soft = {};
