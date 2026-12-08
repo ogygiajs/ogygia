@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { rolldown } from 'rolldown';
 import { core_macros } from '../macros.config.ts';
+import { dedent } from '../src/contract/dedent.ts';
 import { feature_code } from './_boot-bundle.ts';
 
 const SRC = fileURLToPath(new URL('../src/', import.meta.url));
@@ -21,7 +22,10 @@ async function boot(features: readonly string[]): Promise<string> {
 	const file = join(dir, 'entry.mjs');
 	writeFileSync(
 		file,
-		`import { boot } from ${JSON.stringify(`${SRC}runtime/core.ts`)};\nboot();\n`
+		`${dedent`
+			import { boot } from ${JSON.stringify(`${SRC}runtime/core.ts`)};
+			boot();
+		`}\n`
 	);
 	const bundle = await rolldown({
 		input: file,
