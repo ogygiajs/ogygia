@@ -123,7 +123,6 @@ interface Unit {
 	changed: boolean;
 	context: Context;
 	form: boolean;
-	/** the fingerprint of the outermost region around it ('' outside every region) */
 	owner: string;
 }
 
@@ -278,7 +277,6 @@ class Response {
 	readonly signal: AbortSignal;
 	readonly names = new Ids();
 	readonly used: UsedSheet[] = [];
-	/** per sheet key, the regions that asked for it, by fingerprint; null once the page asked */
 	readonly owners = new Map<string, Set<string> | null>();
 	ids = 0;
 	restorer = false;
@@ -290,7 +288,6 @@ class Response {
 	waiting: Restore | null = null;
 	outside = '';
 
-	/** A render outside every region (`owner` '') or inside the region `owner` asked for sheet `key`. */
 	owned_by(key: string, owner: string): void {
 		const known = this.owners.get(key);
 		if (known === null) return;
