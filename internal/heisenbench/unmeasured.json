@@ -569,6 +569,14 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
+			"id": "packages/core/src/server/personal-response.ts > uncached",
+			"reason": "two header writes on a Response, once per personal or cut answer; a Response is not cloneable"
+		},
+		{
+			"id": "packages/machine/src/ports/noted.ts > say",
+			"reason": "one optional call on the platform, rules builds only; a production build folds every call site out"
+		},
+		{
 			"id": "packages/rewrite/src/pass.ts > rewrite_pass > cut",
 			"reason": "one read of the signal and a field, once per page or hole answer a store or cache is about to keep"
 		},
