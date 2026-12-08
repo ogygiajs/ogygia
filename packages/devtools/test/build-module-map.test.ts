@@ -19,7 +19,7 @@ describe('build_module_map', () => {
 			${a}
 			${b}export { a };
 		`}\n`;
-		const map = build_module_map(
+		const { map } = build_module_map(
 			{
 				'chunks/lib.js': {
 					type: 'chunk',
@@ -56,7 +56,7 @@ describe('build_module_map: a module starting with a newline', () => {
 			const c = 3;
 		`}\n`;
 		const code = `// head\n${a}${b}`;
-		const map = build_module_map(
+		const { map } = build_module_map(
 			{
 				'x.js': {
 					type: 'chunk',
@@ -100,7 +100,7 @@ describe('build_module_map: a module whose imports the bundler dropped', () => {
 					return new Response('ok');
 				}
 			`}\n`;
-		const map = build_module_map(
+		const { map } = build_module_map(
 			{
 				'index.js': {
 					type: 'chunk',
@@ -135,7 +135,7 @@ describe("build_module_map: the bundler's own region markers", () => {
 			//#endregion
 			export { respond, Card };
 		`;
-		const map = build_module_map(
+		const { map } = build_module_map(
 			{
 				'index.js': {
 					type: 'chunk',
@@ -163,7 +163,7 @@ describe("build_module_map: the app's own folding comments inside a module", () 
 			function a() {}
 			//#endregion
 		`;
-		const map = build_module_map(
+		const { map } = build_module_map(
 			{
 				'x.js': {
 					type: 'chunk',
