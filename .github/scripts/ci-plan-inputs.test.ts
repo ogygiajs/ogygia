@@ -12,7 +12,7 @@ import {
 	e2e_packages,
 	E2E_SLICES,
 	slice_takes,
-	format_lint_inputs,
+	check_root_inputs,
 	to_run,
 	turbo_scope
 } from './ci-plan-inputs.ts';
@@ -33,6 +33,9 @@ test('every package with a browser project runs in the browser jobs, a new one i
 
 const TREE = [
 	'100644 blob aaa\t.oxlintrc.json',
+	'100644 blob abb\t.oxfmtrc.json',
+	'100644 blob acc\tREADME.md',
+	'100644 blob add\tLICENSE',
 	'040000 tree bbb\t.changeset',
 	'040000 tree ccc\tapps',
 	'040000 tree ddd\tinternal',
@@ -40,21 +43,25 @@ const TREE = [
 	'100644 blob fff\tpackage.json'
 ];
 
-test('format and lint are remembered under every input they read, internal/ included (#1531)', () => {
-	assert.deepEqual(format_lint_inputs(TREE), [
-		'100644 blob aaa\t.oxlintrc.json',
+test("check is remembered under the root entries its own steps read, internal/ included (#1531), and never the lint job's", () => {
+	assert.deepEqual(check_root_inputs(TREE), [
 		'040000 tree ddd\tinternal',
 		'100644 blob fff\tpackage.json'
 	]);
 });
 
-test('a change only under internal/ changes what format and lint were remembered under (#1531)', () => {
+test('a change only under internal/ changes what check was remembered under (#1531)', () => {
 	const after = TREE.map((l) => l.replace('ddd\tinternal', 'ddd2\tinternal'));
-	assert.notDeepEqual(format_lint_inputs(after), format_lint_inputs(TREE));
+	assert.notDeepEqual(check_root_inputs(after), check_root_inputs(TREE));
 });
 
-test('a PR of only Markdown, changesets or other workflows still runs format and lint (#1531)', () => {
-	assert.equal(cheap_plan(['README.md', '.changeset/x.md', '.github/workflows/dst.yml']), 'check');
+test('a change only to the lint or format config, or the root Markdown, leaves check remembered', () => {
+	const after = TREE.map((l) => l.replace(/(aaa|abb|acc)\t/, '$1x\t'));
+	assert.deepEqual(check_root_inputs(after), check_root_inputs(TREE));
+});
+
+test('a PR of only Markdown, changesets or other workflows runs the lint job alone', () => {
+	assert.equal(cheap_plan(['README.md', '.changeset/x.md', '.github/workflows/dst.yml']), 'lint');
 	assert.equal(cheap_plan(['internal/sim/src/gen.ts']), 'affected');
 	assert.equal(cheap_plan(['README.md', 'packages/core/src/x.ts']), 'affected');
 });
