@@ -94,8 +94,7 @@ export function with_inline_meta_csp(
 	head: string,
 	sources: readonly CspSource[] = [EARLY_HOLES_SOURCE]
 ): string {
-	// (most heads carry no http-equiv at all: one search answers them)
-	if (sources.length === 0 || !HTTP_EQUIV_RE.test(head)) return head;
+	if (!HTTP_EQUIV_RE.test(head) || sources.length === 0) return head;
 	const out: string[] = [];
 	let kept = 0;
 	for (let t = next_tag(head, 'meta', 0); t !== null; t = next_tag(head, 'meta', t.next)) {
@@ -122,11 +121,19 @@ export function add_inline_csp(
 	headers: Headers,
 	sources: readonly CspSource[] = [EARLY_HOLES_SOURCE]
 ): void {
-	if (sources.length === 0) return;
-	for (const name of CSP_HEADERS) {
-		const value = headers.get(name);
-		if (!value) continue;
-		const next = with_inline_csp(value, sources);
-		if (next !== value) headers.set(name, next);
-	}
+	const enforced = headers.get(CSP_HEADERS[0]);
+	const reported = headers.get(CSP_HEADERS[1]);
+	if ((!enforced && !reported) || sources.length === 0) return;
+	if (enforced) set_if_changed(headers, CSP_HEADERS[0], enforced, sources);
+	if (reported) set_if_changed(headers, CSP_HEADERS[1], reported, sources);
+}
+
+function set_if_changed(
+	headers: Headers,
+	name: string,
+	value: string,
+	sources: readonly CspSource[]
+): void {
+	const next = with_inline_csp(value, sources);
+	if (next !== value) headers.set(name, next);
 }

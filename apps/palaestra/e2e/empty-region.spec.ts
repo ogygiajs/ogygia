@@ -133,3 +133,38 @@ test('an empty region takes one flex gap and one grid cell until it wakes (the b
 	);
 	check('woken: b stays in the third grid cell', after.grid_b_column === 2, JSON.stringify(after));
 });
+
+const b_column = (page: Page) =>
+	page.evaluate(() => {
+		const x = (sel: string) => document.querySelector(sel)!.getBoundingClientRect().x;
+		return Math.round((x('[data-grid] [data-b]') - x('[data-grid] [data-a]')) / (80 + 24));
+	});
+
+test('an empty region that wakes on load takes no grid cell, before boot or after it woke (only a visible wake needs a box)', async ({
+	browser,
+	page
+}) => {
+	const context = await browser.newContext({ javaScriptEnabled: false });
+	const painted = await context.newPage();
+	await painted.goto('/empty-region/load/');
+	const before = await b_column(painted);
+	await context.close();
+	check('before boot: b in the second cell', before === 1, String(before));
+	await page.goto('/empty-region/load/');
+	await page.waitForSelector('ogygia-region[data-hydrated]', {
+		state: 'attached'
+	});
+	const after = await b_column(page);
+	check('woken: b in the second cell', after === 1, String(after));
+});
+
+test('an empty region that woke when visible and rendered nothing gives its grid cell back', async ({
+	page
+}) => {
+	await page.goto('/empty-region/woke/');
+	await page.waitForSelector('ogygia-region[data-hydrated]', {
+		state: 'attached'
+	});
+	const after = await b_column(page);
+	check('woken: b in the second cell', after === 1, String(after));
+});
