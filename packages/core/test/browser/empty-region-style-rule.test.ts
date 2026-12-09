@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { install_rules, runtime_rules } from '../../src/runtime/rules.ts';
-import { EMPTY_REGION_STYLE_TAG } from '../../src/empty-region-style.ts';
+import { EMPTY_REGION_CSS, EMPTY_REGION_STYLE_TAG } from '../../src/empty-region-style.ts';
 import { CSR_FALSE_META } from '../../src/wire-markup.ts';
 
 install_rules(false);
@@ -92,4 +92,16 @@ test('a region waiting on a visible wake whose server HTML is only comments and 
 	expect(boxes('wake="visible" data-hydrated=""', inner)).toBe(0);
 	expect(boxes('wake="visible" hidden', inner)).toBe(0);
 	expect(boxes('wake="load"', inner)).toBe(0);
+});
+
+test('a region waiting on a visible wake that holds only text takes an inline box until it wakes, then its own display:contents again (#2748)', () => {
+	expect(boxes('wake="visible"', 'some text')).toBe(1);
+	expect(boxes('wake="visible" data-hydrated=""', 'some text')).toBe(0);
+});
+
+test('the empty-region style is two rules, so a browser that drops the :has() rule keeps the :empty one (#2748)', () => {
+	const sheet = new CSSStyleSheet();
+	sheet.replaceSync(EMPTY_REGION_CSS);
+	expect(sheet.cssRules.length).toBe(2);
+	expect((sheet.cssRules[0] as CSSStyleRule).selectorText).not.toContain(':has(');
 });
