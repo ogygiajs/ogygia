@@ -45,8 +45,8 @@ test('the style gives an empty region waiting on a visible wake an inline box un
 	expect(getComputedStyle(el).display).toBe('contents');
 });
 
-const boxes = (attrs: string) => {
-	document.body.innerHTML = `<ogygia-region style="display:contents" ${attrs}></ogygia-region>`;
+const boxes = (attrs: string, inner = '') => {
+	document.body.innerHTML = `<ogygia-region style="display:contents" ${attrs}>${inner}</ogygia-region>`;
 	return document.querySelector('ogygia-region')!.getClientRects().length;
 };
 
@@ -83,4 +83,13 @@ test('an empty live region that refreshes when visible takes a box, so a restore
 	expect(boxes('wake="none" remount="swr" when="visible"')).toBe(1);
 	expect(boxes('wake="none" remount="swr" when="visible" hidden')).toBe(0);
 	expect(boxes('wake="none" remount="swr" when="load"')).toBe(0);
+});
+
+test('a region waiting on a visible wake whose server HTML is only comments and whitespace takes a box, so it can be seen and wake (#2748)', () => {
+	const inner = '<!--[--><!--]-->\n\t<!----> ';
+	expect(boxes('wake="visible"', inner)).toBe(1);
+	expect(boxes('render="defer" when="visible"', inner)).toBe(1);
+	expect(boxes('wake="visible" data-hydrated=""', inner)).toBe(0);
+	expect(boxes('wake="visible" hidden', inner)).toBe(0);
+	expect(boxes('wake="load"', inner)).toBe(0);
 });

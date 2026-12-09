@@ -45,6 +45,22 @@ test('in dev, a region that wakes when visible and holds only a comment marker s
 	expect(said[0]).toContain('gauge');
 });
 
+test('in dev, a region that wakes when visible and holds only comments and whitespace says so, as the empty style boxes it (#2748)', async () => {
+	const said = await hints(
+		'<ogygia-region wake="visible" entry="carousel" style="display:contents"><!--[--><!--]-->\n\t<!----> </ogygia-region>'
+	);
+	expect(said).toHaveLength(1);
+	expect(said[0]).toContain('carousel');
+});
+
+test('a region that wakes when visible holding only text says nothing, as its text shows (#2748)', async () => {
+	expect(
+		await hints(
+			'<ogygia-region wake="visible" entry="note" style="display:contents">some text</ogygia-region>'
+		)
+	).toEqual([]);
+});
+
 test('a region that wakes when visible with server content says nothing (#2736)', async () => {
 	expect(
 		await hints(
