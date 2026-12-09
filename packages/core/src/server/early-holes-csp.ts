@@ -22,13 +22,11 @@ import { inline_source, type CspSource } from './csp-source.ts';
 
 export { inline_source, type CspSource };
 
-
 /** The text between a tag's `<script…>` and `</script>`: what a CSP hash covers. */
 export function script_text(tag: string): string {
 	const script = next_tag(tag, 'script', 0);
 	return (script && text_of(tag, script, 'script')) ?? '';
 }
-
 
 /** The script's hash source, as a policy lists it: of the exact text the head carries, once. */
 export const EARLY_HOLES_SOURCE: CspSource = inline_source(script_text(EARLY_HOLES_TAG));
