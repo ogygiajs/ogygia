@@ -1,5 +1,13 @@
 # @ogygia/core
 
+## 0.19.4
+
+### Patch Changes
+
+- [#2749](https://github.com/ogygiajs/ogygia/pull/2749) [`a425f30`](https://github.com/ogygiajs/ogygia/commit/a425f30c4e414e7a078a42c97c4ef7061dd510a2) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A region waiting on a visible wake that holds only comments and whitespace now gets a box once watched, so it wakes when scrolled to; a text-only region keeps none.
+- Updated dependencies []:
+  - @ogygia/machine@0.19.4
+
 ## 0.19.3
 
 ### Patch Changes

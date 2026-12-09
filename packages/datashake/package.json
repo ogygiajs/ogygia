@@ -1,6 +1,6 @@
 {
 	"name": "@ogygia/datashake",
-	"version": "0.19.3",
+	"version": "0.19.4",
 	"description": "Data shaking for ogygia apps: a page ships only the data its regions' code reads, starting with page.data",
 	"keywords": [
 		"data-shaking",
