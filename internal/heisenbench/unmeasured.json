@@ -2033,10 +2033,6 @@
 			"reason": "one WeakMap set keyed by the page Request (not cloneable), constant work; proven in packages/core/test/shared-cache.test.ts"
 		},
 		{
-			"id": "packages/core/src/server/early-holes-csp.ts > add_inline_csp",
-			"reason": "a response's two CSP headers read and set (Headers, not cloneable), linear in the policy; proven in packages/core/test/early-holes-csp.test.ts through with_inline_csp"
-		},
-		{
 			"id": "packages/core/src/server/early-holes-csp.ts > with_hash > some:0~a1ce32",
 			"reason": "one source tested for a nonce or hash, constant work; proven in packages/core/test/early-holes-csp.test.ts"
 		},
