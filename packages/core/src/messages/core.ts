@@ -195,6 +195,20 @@ export const ERRORS = {
 			code (HTML from a CMS, a page from another build) does this; else ${BUG}
 		`
 	},
+	region_visible_empty: {
+		text: (a: { entry: string; deferred: boolean }): string => prose`
+			region ${a.entry} waits until it is visible but the server rendered nothing for it, so it
+			appears from nothing when it wakes and the page jumps. ${a.deferred ? 'Give it an `ogygiaFallback` snippet the size of its answer.' : 'Render a stand-in the size of its content on the server.'}
+		`,
+		details: (): string => prose`
+			Dev only. A region that wakes when visible has no box until its content arrives, so
+			everything below it moves when it fills in: a layout shift a visitor sees. Reserve its space
+			on the server. A server island (\`render: 'deferred'\`) takes an \`ogygiaFallback\` snippet,
+			shown until its answer lands; a held region takes a \`placeholder\` snippet; an island whose
+			content renders only in the browser renders a sized stand-in on the server (a box with the
+			height its content will have) and swaps it for the real content once it wakes.
+		`
+	},
 	region_schedule_missing: {
 		text: (a: { region: string; value: string }): string => prose`
 			region ${a.region} is scheduled on "${a.value}", which this build left out: it runs on
