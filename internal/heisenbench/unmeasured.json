@@ -11695,6 +11695,18 @@
 		{
 			"id": "packages/core/src/server/inline-styles.ts > shared:0~8c1cc5 > make",
 			"reason": "makes one empty WeakMap, once per process: the inlined sheets noted per request"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > ERRORS > region_visible_empty > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > ERRORS > region_visible_empty > text",
+			"reason": "a message table entry: wording only; said in packages/core/test/browser/visible-empty-hint.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #connect > once:1~6c8861",
+			"reason": "dev only, folds out of production: logs one message once per entry (not replayable), constant work; proven in packages/core/test/browser/visible-empty-hint.test.ts"
 		}
 	]
 }

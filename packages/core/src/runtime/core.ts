@@ -10,7 +10,7 @@ import {
 	type Stale,
 	type Turn
 } from '@ogygia/machine';
-import { plainFlights } from '@ogygia/machine';
+import { plainFlights, say } from '@ogygia/machine';
 import type { Life, Run } from '@ogygia/machine';
 import { frameAddress, older_by, stands_at } from '../frame.ts';
 import { is_media_query, on_trigger, WAKE } from '../contract/trigger.ts';
@@ -188,6 +188,8 @@ import { client_region_mount } from './region-hooks.ts';
 import { OgygiaError, warn, line } from '../messages/core.ts';
 import { disclose_version } from './disclose-version.ts';
 import { scrolled } from './scrolled.ts';
+
+const visible_empty_said: ReturnType<typeof say> = /* @__PURE__ */ say();
 
 const DEVTOOLS = typeof __OGYGIA_DEVTOOLS__ !== 'undefined' ? __OGYGIA_DEVTOOLS__ : false;
 const RULES =
@@ -680,6 +682,12 @@ class OgygiaRegion extends HTMLElement {
 			return;
 		}
 		const when = region_schedule(this);
+		if (import.meta.env.DEV && when === 'visible' && this.matches(':empty')) {
+			const entry = this.getAttribute('entry') || '';
+			visible_empty_said.once(entry, () =>
+				console.error(new OgygiaError('region_visible_empty', { entry, deferred }))
+			);
+		}
 		if (DEVTOOLS) {
 			dt_emit({
 				domain: 'runtime',
