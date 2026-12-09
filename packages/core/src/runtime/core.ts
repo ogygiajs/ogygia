@@ -682,7 +682,12 @@ class OgygiaRegion extends HTMLElement {
 			return;
 		}
 		const when = region_schedule(this);
-		if (import.meta.env.DEV && when === 'visible' && this.matches(':empty')) {
+		if (
+			import.meta.env.DEV &&
+			when === 'visible' &&
+			this.firstElementChild === null &&
+			!/\S/.test(this.textContent!)
+		) {
 			const entry = this.getAttribute('entry') || '';
 			visible_empty_said.once(entry, () =>
 				console.error(new OgygiaError('region_visible_empty', { entry, deferred }))
