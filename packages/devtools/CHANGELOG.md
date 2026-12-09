@@ -1,5 +1,17 @@
 # @ogygia/devtools
 
+## 0.19.3
+
+### Patch Changes
+
+- [#2721](https://github.com/ogygiajs/ogygia/pull/2721) [`26b6776`](https://github.com/ogygiajs/ogygia/commit/26b6776b4c43a6ad94d86508a158b83bab4e89fd) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The profiler's server module map now takes time linear in the chunk, so a big server chunk no longer adds minutes to writeBundle and closeBundle, and closeBundle reuses writeBundle's map when no chunk changed.
+- Updated dependencies [[`e7e418c`](https://github.com/ogygiajs/ogygia/commit/e7e418c472291825e984d58807bf4c950c44e2e6), [`9d9d1b6`](https://github.com/ogygiajs/ogygia/commit/9d9d1b6edb4d0a0468ca387ab9c9cc77b1bf4ae7), [`b3d0146`](https://github.com/ogygiajs/ogygia/commit/b3d0146f7ff6a00177a9e469ae78d844071fe7b5), [`f586150`](https://github.com/ogygiajs/ogygia/commit/f5861506c41534d77c961fb699fcf7295076cf2d), [`8192711`](https://github.com/ogygiajs/ogygia/commit/8192711f29c4a56af1e8cebebeb2cd226c68b171), [`f586150`](https://github.com/ogygiajs/ogygia/commit/f5861506c41534d77c961fb699fcf7295076cf2d), [`23cd897`](https://github.com/ogygiajs/ogygia/commit/23cd89752355bc21b2463a9bca13ff1e8e3afebd), [`f586150`](https://github.com/ogygiajs/ogygia/commit/f5861506c41534d77c961fb699fcf7295076cf2d), [`f586150`](https://github.com/ogygiajs/ogygia/commit/f5861506c41534d77c961fb699fcf7295076cf2d)]:
+  - @ogygia/core@0.19.3
+  - @ogygia/compiler@0.19.3
+  - @ogygia/machine@0.19.3
+  - @ogygia/insights@0.19.3
+  - @ogygia/router@0.19.3
+
 ## 0.19.2
 
 ### Patch Changes
