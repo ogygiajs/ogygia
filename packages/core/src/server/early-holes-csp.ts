@@ -14,17 +14,14 @@
  *
  * Server-only (node:crypto).
  */
-import { createHash } from 'node:crypto';
 import { EARLY_HOLES_TAG } from '../early-holes-head.ts';
 import { EARLY_CODE_TAG } from '../early-code.ts';
 import { EMPTY_REGION_CSS } from '../empty-region-style.ts';
 import { next_tag, text_of, value_at } from '../wire-markup.ts';
+import { inline_source, type CspSource } from './csp-source.ts';
 
-/** One inline tag's hash source (`'sha256-…'`, as a policy lists it) and the kind of tag it is. */
-export interface CspSource {
-	readonly kind: 'script' | 'style';
-	readonly hash: string;
-}
+export { inline_source, type CspSource };
+
 
 /** The text between a tag's `<script…>` and `</script>`: what a CSP hash covers. */
 export function script_text(tag: string): string {
@@ -32,10 +29,6 @@ export function script_text(tag: string): string {
 	return (script && text_of(tag, script, 'script')) ?? '';
 }
 
-/** The hash source of an inline tag of `kind` whose text is `text`. */
-export function inline_source(text: string, kind: CspSource['kind'] = 'script'): CspSource {
-	return { kind, hash: `'sha256-${createHash('sha256').update(text, 'utf8').digest('base64')}'` };
-}
 
 /** The script's hash source, as a policy lists it: of the exact text the head carries, once. */
 export const EARLY_HOLES_SOURCE: CspSource = inline_source(script_text(EARLY_HOLES_TAG));

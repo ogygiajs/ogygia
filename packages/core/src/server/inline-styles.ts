@@ -1,5 +1,5 @@
 import { slot as shared } from '@ogygia/machine';
-import { inline_source, type CspSource } from './early-holes-csp.ts';
+import { inline_source, type CspSource } from './csp-source.ts';
 import { live_event } from './live-event.ts';
 
 const by_href = shared<Map<string, CspSource>>({

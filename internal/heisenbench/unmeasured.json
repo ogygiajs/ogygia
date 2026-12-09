@@ -11687,6 +11687,14 @@
 		{
 			"id": "packages/federation/src/serve.ts > with_empty_region_style",
 			"reason": "one search of a widget's HTML for a region, linear in the HTML, once per widget answer; proven in packages/federation/test/empty-region-style.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/inline-styles.ts > shared:0~122947 > make",
+			"reason": "makes one empty map, once per process: the hash of each inlined sheet by href"
+		},
+		{
+			"id": "packages/core/src/server/inline-styles.ts > shared:0~8c1cc5 > make",
+			"reason": "makes one empty WeakMap, once per process: the inlined sheets noted per request"
 		}
 	]
 }
