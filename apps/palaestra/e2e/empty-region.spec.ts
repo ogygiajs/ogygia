@@ -25,6 +25,35 @@ test('an empty region that wakes when visible, last on the page, stays asleep on
 	await page.waitForSelector('[data-below] [data-woke]', { timeout: 10_000 });
 });
 
+test('a client-only component in a region that wakes when visible, below the fold, stays asleep on load and wakes once scrolled to, though its server markup is comments and whitespace (#2748)', async ({
+	browser,
+	page
+}) => {
+	const context = await browser.newContext({ javaScriptEnabled: false });
+	const painted = await context.newPage();
+	await painted.goto('/empty-region/client-only/');
+	const server = await painted
+		.locator('ogygia-region')
+		.first()
+		.evaluate((el) => ({
+			empty: el.matches(':empty'),
+			elements: el.childElementCount,
+			text: /\S/.test(el.textContent ?? ''),
+			html: JSON.stringify(el.innerHTML)
+		}));
+	await context.close();
+	check(
+		'server markup: comments and whitespace, not :empty',
+		!server.empty && server.elements === 0 && !server.text,
+		server.html
+	);
+	await page.goto('/empty-region/client-only/', { waitUntil: 'networkidle' });
+	await sleep(1500);
+	check('asleep before the scroll', await asleep(page));
+	await page.locator('[data-below]').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+	await page.waitForSelector('[data-below] [data-woke]', { timeout: 10_000 });
+});
+
 test("an empty region's server markup holds nothing between its tags, so the page's empty-region style matches it before any script runs (#2722)", async ({
 	browser
 }) => {
