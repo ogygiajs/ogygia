@@ -22,8 +22,7 @@ function repo(files: Record<string, string>) {
 	}
 	git('add', '-A');
 	git('commit', '-qm', 'base');
-	const base = git('rev-parse', 'HEAD').trim();
-	const guard = () => spawnSync('node', [GUARD, base], { cwd: dir, encoding: 'utf8' });
+	const guard = () => spawnSync('node', [GUARD], { cwd: dir, encoding: 'utf8' });
 	return { dir, git, guard };
 }
 

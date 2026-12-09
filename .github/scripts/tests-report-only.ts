@@ -4,16 +4,12 @@
 // would start a release from it, and a release would make another report: a loop) or any code.
 // Fails naming every changed file outside apps/docs/static/tests/. Run by plain node.
 //
-//   node .github/scripts/tests-report-only.ts <base sha>
+//   node .github/scripts/tests-report-only.ts
+// Run on the PR's merge commit: its first parent is main as it is now, not the event's base sha.
 import { execFileSync } from 'node:child_process';
 
-const base = process.argv[2];
-if (!base) {
-	console.error('tests-report-only: the base sha is required');
-	process.exit(1);
-}
 // --no-renames: a rename lists both paths, so moving code into the report folder still fails
-const changed = execFileSync('git', ['diff', '--name-only', '--no-renames', `${base}...HEAD`], {
+const changed = execFileSync('git', ['diff', '--name-only', '--no-renames', 'HEAD^1', 'HEAD'], {
 	encoding: 'utf8'
 })
 	.split('\n')
