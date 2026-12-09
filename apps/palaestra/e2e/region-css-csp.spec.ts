@@ -29,3 +29,13 @@ test("an island's inlined sheet under 'unsafe-inline' with no nonce or hash appl
 	const got = await page.locator('[data-csp-styled]').evaluate((el) => getComputedStyle(el).color);
 	check('the sheet applies', got === color, got);
 });
+
+test("known limit (#2731): a deferred region's inlined sheet that lands after the page's policy was sent is blocked under a strict style policy", async ({
+	page
+}) => {
+	await page.goto('/region-css-csp-hole');
+	const hole = page.locator('[data-inline-css-hole]');
+	await hole.waitFor({ timeout: 10_000 });
+	const spacing = await hole.evaluate((el) => getComputedStyle(el).wordSpacing);
+	check("the sheet's rules do not apply", spacing !== '5px', spacing);
+});

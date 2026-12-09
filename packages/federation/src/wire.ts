@@ -15,11 +15,13 @@ import {
 	Needle,
 	next_any_tag,
 	next_tag,
+	note_inline_style,
 	OG_MOUNT_MOVED,
 	OG_MOVED,
 	OGYGIA_GRAPH,
 	OGYGIA_PROVIDE,
 	OGYGIA_PROVIDE_PAGE,
+	OGYGIA_REGION_CSS,
 	OGYGIA_RUNTIME,
 	tag_name,
 	text_of,
@@ -717,6 +719,17 @@ function page_context_scoped(body: string): string {
 		return `<ogygia-provide style="display:contents"><script ${OGYGIA_PROVIDE}>${payload}</script>${rest}</ogygia-provide>`;
 	}
 	return body;
+}
+
+/** Each inline `<style>` of a fragment's CSS, noted on the request being served: the host writes
+ *  it into its page, so its hash joins the host page's policy. */
+export function note_fragment_styles(css: readonly string[] | undefined): void {
+	for (const tag of css ?? []) {
+		const t = next_tag(tag, 'style', 0);
+		if (t === null) continue;
+		const text = text_of(tag, t, 'style');
+		if (text !== null) note_inline_style(t.attr(OGYGIA_REGION_CSS) ?? text, text);
+	}
 }
 
 /** Lift a full HTML document into the wire shape (title, css, head channel, body, runtime). */
