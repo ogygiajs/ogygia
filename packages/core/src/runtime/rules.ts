@@ -38,6 +38,9 @@
  * - `rule_region_program_shipped`: every region on the page has its program in the build's feature
  *   word (`HAS`, handed in by the boot: `watch_programs`): a live region the live program, a
  *   deferred one the hole program.
+ * - `rule_empty_region_style`: a page whose head ogygia wrote (its `ogygia-csr` meta) that holds a
+ *   region carries the empty-region style
+ *   (../empty-region-style.ts), so an empty one has a box a `visible` wake can see (#2722).
  *
  * Each area tells this module what it holds (`note_mount`, `note_visit`, `watch_router`) only when
  * rules are on (`RULES`): every call site folds out of a build without them.
@@ -51,6 +54,7 @@ import type { PageGlobals } from '../page-globals.ts';
 import {
 	OG_PREFIX,
 	OG_SLOT,
+	OGYGIA_EMPTY_STYLE,
 	OGYGIA_PREFIX,
 	OGYGIA_RUNTIME,
 	unknown_markers
@@ -73,7 +77,8 @@ type RuntimeRule =
 	| 'rule_seed_key_unshipped'
 	| 'rule_transition_name_unique'
 	| 'rule_slot_markup_kept'
-	| 'rule_region_program_shipped';
+	| 'rule_region_program_shipped'
+	| 'rule_empty_region_style';
 
 /** The runtime's rules. */
 export const runtime_rules: Rules<RuntimeRule> = /* @__PURE__ */ new Rules<RuntimeRule>();
@@ -468,6 +473,13 @@ export const watch_programs: (word: number) => void = $rules(function watch_prog
 	programs_word = word;
 });
 
+function empty_region_styled(): string | null {
+	if (typeof document === 'undefined' || !document.querySelector('ogygia-region')) return null;
+	if (!document.querySelector('meta[name="ogygia-csr"]')) return null;
+	if (document.querySelector(`style[${OGYGIA_EMPTY_STYLE}]`)) return null;
+	return `${document.querySelectorAll('ogygia-region').length} regions on a page with no empty-region style`;
+}
+
 function programs_shipped(): string | null {
 	const word = programs_word;
 	if (word === null || typeof document === 'undefined') return null;
@@ -555,6 +567,7 @@ export const install_rules: (dev: boolean) => void = $rules(function install_rul
 	runtime_rules.add('rule_turns_counted', turns_counted);
 	runtime_rules.add('rule_transition_name_unique', transition_names_unique);
 	runtime_rules.add('rule_slot_markup_kept', slots_kept);
+	runtime_rules.add('rule_empty_region_style', empty_region_styled);
 	watch_head();
 	(globalThis as PageGlobals).__og_parsed = note_parse;
 	runtime_rules.add('rule_seed_key_unshipped', no_unshipped_read);

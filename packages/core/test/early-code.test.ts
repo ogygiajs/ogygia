@@ -27,7 +27,7 @@ describe('the early start script', () => {
 			expect(tags).toHaveLength(2);
 			expect(tags[1]![0]).toBe(EARLY_CODE_TAG);
 			const digest = createHash('sha256').update(tags[1]![1]!, 'utf8').digest('base64');
-			expect(EARLY_CODE_SOURCE).toBe(`'sha256-${digest}'`);
+			expect(EARLY_CODE_SOURCE.hash).toBe(`'sha256-${digest}'`);
 		}
 	});
 
@@ -160,7 +160,7 @@ describe('the handle writes the early start where nothing can be hurt by it', ()
 		expect(files_of(html)).toEqual(['/_app/core.js', '/_app/a.HASH.js', '/_app/dep.js']);
 		expect(html).toContain(EARLY_CODE_TAG);
 		expect(html.indexOf(EARLY_CODE_TAG)).toBeLessThan(html.indexOf('</body>'));
-		expect(csp).toBe(`script-src 'self' ${EARLY_CODE_SOURCE}`);
+		expect(csp).toBe(`script-src 'self' ${EARLY_CODE_SOURCE.hash}`);
 	});
 
 	it('a page whose markup marks a critical resource: no early start, the policy untouched', async () => {
