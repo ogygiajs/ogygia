@@ -1457,14 +1457,14 @@ export const WARNINGS = {
 	},
 	rule_blank_region_boxed: {
 		text: (a: { detail: string }): string =>
-			`rule broken, a region marked blank draws nothing and has a box: ${a.detail}`,
+			`rule broken, a region marked blank draws nothing and the empty-region style reaches it: ${a.detail}`,
 		details: (): string => prose`
 			Dev and e2e builds only (a rule ogygia checks on itself). While a region waits to wake when
 			visible and draws nothing (no element, no text but spaces), ogygia marks it
 			\`${OG_BLANK}\`, and the empty-region style in the page's head gives it a box so it can be
-			seen. Here the mark is on a region that draws content, or on one with no box: a style of the
-			page's own that hides \`ogygia-region\` elements, or a page without the empty-region style,
-			does this; else ${BUG}
+			seen. Here the mark is on a region that draws content, or on one the style did not reach: a
+			page without the empty-region style, or a style of the page's own that sets an
+			\`ogygia-region\`'s display, does this; else ${BUG}
 		`
 	}
 };

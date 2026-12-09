@@ -42,8 +42,8 @@
  *   region carries the empty-region style
  *   (../empty-region-style.ts), so an empty one has a box a `visible` wake can see (#2722).
  * - `rule_blank_region_boxed`: a region the viewport watch marked blank (`data-og-blank`,
- *   ./blank.ts) that still waits on a visible wake draws nothing, and has a box the watch can see
- *   (#2748).
+ *   ./blank.ts) that still waits on a visible wake draws nothing, and the empty-region style reached
+ *   it (it is not `display: contents`), so it has a box wherever its ancestors show it (#2748).
  *
  * Each area tells this module what it holds (`note_mount`, `note_visit`, `watch_router`) only when
  * rules are on (`RULES`): every call site folds out of a build without them.
@@ -492,8 +492,8 @@ function blank_regions_boxed(): string | null {
 		`ogygia-region[${OG_BLANK}]:not([data-hydrated],[hidden]):is([wake=visible],[when=visible])`
 	)) {
 		if (!is_blank(el)) return `${entry_of(el)} is marked blank but draws content`;
-		if (el.getClientRects().length === 0)
-			return `${entry_of(el)} is marked blank and waits on a visible wake with no box`;
+		if (getComputedStyle(el).display === 'contents')
+			return `${entry_of(el)} is marked blank and waits on a visible wake, but the empty-region style did not reach it`;
 	}
 	return null;
 }

@@ -2,6 +2,8 @@ import { seen, tasks } from '@ogygia/machine';
 import { rootLife } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
 import { REACH, type Box } from './region-reach.ts';
+import { HAS } from 'ogygia:boot';
+import { F_VISIBLE } from '../contract/features.ts';
 import { OG_BLANK } from '../wire-markup.ts';
 import { is_blank } from './blank.ts';
 
@@ -178,7 +180,8 @@ class Tracker {
 	readonly decided = new WeakMap<Element, boolean>();
 	readonly read = (el: Element): Seen | undefined => this.seen.get(el);
 	readonly owner: Life;
-	readonly marks: Map<Element, Set<Heard>>;
+	readonly marks = new Map<Element, Set<Heard>>();
+	readonly #all: Trackers;
 	readonly #hosts = new Map<Element, Element>();
 	readonly #swaps: Hearing;
 	readonly #moves: Hearing;
@@ -186,9 +189,9 @@ class Tracker {
 	readonly #moved_since_frame = new Set<Element>();
 	readonly #boxless = new Map<Element, readonly Element[]>();
 
-	constructor(root_margin: string, owner: Life, marks: Map<Element, Set<Heard>>) {
+	constructor(root_margin: string, owner: Life, all: Trackers) {
 		this.owner = owner;
-		this.marks = marks;
+		this.#all = all;
 		this.#swaps = new Hearing(SWAPS, owner, (records) => this.#swapped(records));
 		this.#moves = new Hearing(MOVES, owner, (records) => this.#moved(records));
 		const io = seen.observer((entries) => this.#report(entries), { rootMargin: root_margin });
@@ -235,7 +238,7 @@ class Tracker {
 		}
 		const heard: Heard = (on) => given(on);
 		set.add(heard);
-		if (mark) {
+		if (HAS & F_VISIBLE && mark) {
 			let by = this.marks.get(el);
 			if (!by) this.marks.set(el, (by = new Set()));
 			by.add(heard);
@@ -248,11 +251,7 @@ class Tracker {
 			});
 		else if (this.seen.has(el)) tasks.micro(() => this.#settle(el));
 		return () => {
-			const by = this.marks.get(el);
-			if (by?.delete(heard) && by.size === 0) {
-				this.marks.delete(el);
-				el.removeAttribute(OG_BLANK);
-			}
+			if (HAS & F_VISIBLE) this.#unmark(el, heard);
 			const now = this.heard.get(el);
 			if (!now?.delete(heard) || now.size) return;
 			this.heard.delete(el);
@@ -261,6 +260,14 @@ class Tracker {
 			this.#host(el, null);
 			this.#follow(el, el, DEPTH, false);
 		};
+	}
+
+	#unmark(el: Element, heard: Heard): void {
+		const by = this.marks.get(el);
+		if (!by?.delete(heard) || by.size) return;
+		this.marks.delete(el);
+		for (const t of this.#all.by_margin.values()) if (t.marks.has(el)) return;
+		el.removeAttribute(OG_BLANK);
 	}
 
 	#host(el: Element, host: Element | null): void {
@@ -356,7 +363,7 @@ class Tracker {
 			keep &&
 			depth > 0 &&
 			s !== undefined &&
-			(!(s.w > 0 && s.h > 0) || (target === watched && this.marks.has(target)));
+			(!(s.w > 0 && s.h > 0) || (HAS & F_VISIBLE && target === watched && this.marks.has(target)));
 		if (deeper) this.#swaps.hear(target, watched);
 		else this.#swaps.stop([target], watched);
 		let by = this.followed.get(target);
@@ -393,7 +400,7 @@ class Tracker {
 	#settle(el: Element): void {
 		const set = this.heard.get(el);
 		if (!set) return;
-		if (this.marks.has(el)) el.toggleAttribute(OG_BLANK, is_blank(el));
+		if (HAS & F_VISIBLE && this.marks.has(el)) el.toggleAttribute(OG_BLANK, is_blank(el));
 		this.#follow(el, el, DEPTH, true, { n: BUDGET });
 		const on = place(
 			el,
@@ -411,7 +418,6 @@ class Tracker {
 class Trackers {
 	readonly by_margin = new Map<string, Tracker>();
 	readonly owner: Life = rootLife();
-	readonly marks = new Map<Element, Set<Heard>>();
 }
 let T: Trackers | null = null;
 
@@ -429,7 +435,7 @@ export function watch_viewport(
 ): () => void {
 	const all = (T ??= new Trackers());
 	let t = all.by_margin.get(root_margin);
-	if (!t) all.by_margin.set(root_margin, (t = new Tracker(root_margin, all.owner, all.marks)));
+	if (!t) all.by_margin.set(root_margin, (t = new Tracker(root_margin, all.owner, all)));
 	return t.watch(el, heard, mark);
 }
 
