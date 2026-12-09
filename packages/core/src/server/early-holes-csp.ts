@@ -46,7 +46,6 @@ export const EARLY_CODE_SOURCE: CspSource = inline_source(script_text(EARLY_CODE
 /** The empty-region style (../empty-region-style.ts): its hash source, once. */
 export const EMPTY_REGION_SOURCE: CspSource = inline_source(EMPTY_REGION_CSS, 'style');
 
-/** The directives that rule an inline tag of each kind, the most specific first. */
 const DIRECTIVES: Readonly<Record<CspSource['kind'], readonly string[]>> = {
 	script: ['script-src-elem', 'script-src', 'default-src'],
 	style: ['style-src-elem', 'style-src', 'default-src']
@@ -54,7 +53,6 @@ const DIRECTIVES: Readonly<Record<CspSource['kind'], readonly string[]>> = {
 const NONCE_OR_HASH_RE = /^'(?:nonce|sha256|sha384|sha512)-/i;
 const WHITESPACE_RE = /\s+/;
 
-/** One serialized policy (`directive sources; …`) with each hash of `kind` where its tag needs it. */
 function with_hash(policy: string, kind: CspSource['kind'], add: readonly string[]): string {
 	const parts = policy.split(';');
 	const names = parts.map((p) => p.trim().split(WHITESPACE_RE)[0]?.toLowerCase() ?? '');
@@ -74,7 +72,6 @@ function with_hash(policy: string, kind: CspSource['kind'], add: readonly string
 	return policy;
 }
 
-/** One serialized policy with every source added where its kind of tag would be blocked. */
 function with_sources(policy: string, sources: readonly CspSource[]): string {
 	const scripts = sources.filter((s) => s.kind === 'script').map((s) => s.hash);
 	const styles = sources.filter((s) => s.kind === 'style').map((s) => s.hash);
