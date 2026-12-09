@@ -124,6 +124,7 @@ import {
 	with_inline_meta_csp
 } from './server/early-holes-csp.ts';
 import { EMPTY_REGION_STYLE_TAG } from './empty-region-style.ts';
+import { join_inline_styles } from './server/inline-styles.ts';
 import { kit_gate, kit_start_ungated } from './server/kit-gate.ts';
 import { PageAsk } from './server/seed-shape.ts';
 import { module_seed_ask } from './region-parts/module-seed-ask.ts';
@@ -750,6 +751,7 @@ class OgygiaHandle {
 			if (HAS & F_FRAMES && !building) page_responded(event, response.headers, response.status);
 			if (devtools_personal) mark_personal(response);
 			mark_cut(response, facts.cut);
+			if (bag.csp_sources) join_inline_styles(bag.csp_sources, event.request);
 			if (bag.csp_sources?.length)
 				try {
 					add_inline_csp(response.headers, bag.csp_sources);
@@ -883,6 +885,7 @@ class OgygiaHandle {
 		const csp_sources: CspSource[] = early.length
 			? [EARLY_HOLES_SOURCE, EMPTY_REGION_SOURCE]
 			: [EMPTY_REGION_SOURCE];
+		join_inline_styles(csp_sources, event?.request);
 		if (bag && head !== null) bag.csp_sources = csp_sources;
 		const early_head = early_holes_head(early);
 		const with_early_csp = (h: string): string => with_inline_meta_csp(h, csp_sources);

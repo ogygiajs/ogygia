@@ -35,6 +35,7 @@ import {
 	FRAGMENT_BASE,
 	OFF_SITE_PATH_RE,
 	fragment_document,
+	note_fragment_styles,
 	widget_document,
 	type Claims,
 	type FragmentDocument,
@@ -434,6 +435,7 @@ export class PeerHandle implements Peer {
 	 *  runtime/code-origins.ts), and its region endpoints become this request's holes. A kept
 	 *  document is not changed: each request mints its own. */
 	#used(doc: FragmentDocument): FragmentDocument {
+		note_fragment_styles(doc.css);
 		if (doc.runtime) {
 			const facts = fed_app()?.current();
 			if (facts) (facts.codeOrigins ??= []).push(new URL(doc.runtime).origin);

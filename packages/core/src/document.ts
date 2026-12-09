@@ -54,6 +54,7 @@ import {
 	with_inline_meta_csp
 } from './server/early-holes-csp.ts';
 import { EMPTY_REGION_STYLE_TAG } from './empty-region-style.ts';
+import { join_inline_styles } from './server/inline-styles.ts';
 import { next_tag } from './wire-markup.ts';
 import {
 	page_declares_router_meta,
@@ -221,6 +222,7 @@ export async function document(
 	const csp_sources = early.length
 		? [EARLY_HOLES_SOURCE, EMPTY_REGION_SOURCE]
 		: [EMPTY_REGION_SOURCE];
+	join_inline_styles(csp_sources, live_event()?.request);
 	const head_html = with_inline_meta_csp(
 		runtime_first(head.join(''), null, page_code_origins(), response_mark(mark_key)),
 		csp_sources

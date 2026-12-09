@@ -78,3 +78,9 @@ test('an empty deferred region fetched when visible takes a box until its answer
 	expect(boxes('render="defer" when="load" wake="visible"')).toBe(1);
 	expect(boxes('render="defer" when="load" wake="visible" data-hydrated=""')).toBe(0);
 });
+
+test('an empty live region that refreshes when visible takes a box, so a restored or cached page still refreshes it, and one that refreshes on load takes none', () => {
+	expect(boxes('wake="none" remount="swr" when="visible"')).toBe(1);
+	expect(boxes('wake="none" remount="swr" when="visible" hidden')).toBe(0);
+	expect(boxes('wake="none" remount="swr" when="load"')).toBe(0);
+});
