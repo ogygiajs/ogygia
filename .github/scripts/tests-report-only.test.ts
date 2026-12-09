@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { dedent } from '../../packages/core/src/contract/dedent.ts';
 
 const GUARD = join(dirname(fileURLToPath(import.meta.url)), 'tests-report-only.ts');
 
@@ -63,7 +64,14 @@ test('a tests-report PR passes when main moved on after the PR was opened', () =
 		r.git('commit', '-qm', 'report');
 		r.git('checkout', '-q', 'main');
 		mkdirSync(join(r.dir, '.changeset'), { recursive: true });
-		writeFileSync(join(r.dir, '.changeset/later.md'), '---\n---\nlater\n');
+		writeFileSync(
+			join(r.dir, '.changeset/later.md'),
+			dedent`
+				---
+				---
+				later
+			`
+		);
 		r.git('add', '-A');
 		r.git('commit', '-qm', 'main moves on');
 		r.git('merge', '-q', '--no-ff', '--no-edit', 'report');
