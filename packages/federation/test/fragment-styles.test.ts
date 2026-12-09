@@ -26,14 +26,14 @@ afterEach(() => {
 });
 
 describe("a fragment's inline styles join the host page's policy (#2731)", () => {
-	it('notes a region sheet by its href and any other inline style with no href; a link is not noted', () => {
+	it('notes every inline style by its text alone, never by a peer-given href (so a peer cannot grow the host cache); a link is not noted', () => {
 		note_fragment_styles([
 			'<style data-ogygia-region-css="/_app/a.css">a{}</style>',
 			'<style>:root{--v:1}</style>',
 			'<link rel="stylesheet" href="/_app/b.css">'
 		]);
 		expect(noted).toEqual([
-			['/_app/a.css', 'a{}'],
+			[null, 'a{}'],
 			[null, ':root{--v:1}']
 		]);
 	});
@@ -47,6 +47,6 @@ describe("a fragment's inline styles join the host page's policy (#2731)", () =>
 		const cms = new PeerHandle('cms', { origin: 'https://cms.example' }, 'shell');
 		set_current_request(() => new Request('https://shell.example/p'));
 		await cms.page('/p');
-		expect(noted).toEqual([['/_app/p.css', 'p{}']]);
+		expect(noted).toEqual([[null, 'p{}']]);
 	});
 });
