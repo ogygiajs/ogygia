@@ -189,7 +189,6 @@ import { OgygiaError, warn, line } from '../messages/core.ts';
 import { disclose_version } from './disclose-version.ts';
 import { scrolled } from './scrolled.ts';
 
-/** Each region entry that waits on a visible wake with nothing in it, said once (dev). */
 const visible_empty_said: ReturnType<typeof say> = /* @__PURE__ */ say();
 
 const DEVTOOLS = typeof __OGYGIA_DEVTOOLS__ !== 'undefined' ? __OGYGIA_DEVTOOLS__ : false;
