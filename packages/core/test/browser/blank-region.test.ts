@@ -32,7 +32,7 @@ function armed(html: string): { el: HTMLElement; fired: () => number } {
 	root = document.createElement('div');
 	root.innerHTML = html;
 	document.body.append(root);
-	const el = root.querySelector('ogygia-region')!;
+	const el = root.querySelector<HTMLElement>('ogygia-region')!;
 	let n = 0;
 	const life = lifeOf(owner);
 	on_visible(el, () => n++, undefined, { visit: () => life } as unknown as Run);
