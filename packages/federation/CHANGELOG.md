@@ -1,5 +1,18 @@
 # @ogygia/federation
 
+## 0.19.3
+
+### Patch Changes
+
+- [#2734](https://github.com/ogygiajs/ogygia/pull/2734) [`b3d0146`](https://github.com/ogygiajs/ogygia/commit/b3d0146f7ff6a00177a9e469ae78d844071fe7b5) Thanks [@PuruVJ](https://github.com/PuruVJ)! - An island's sheet inlined under Kit's `inlineStyleThreshold` now applies under a strict `style-src`: its hash joins the page's policy, as does a mounted fragment's inline styles.
+
+- [#2732](https://github.com/ogygiajs/ogygia/pull/2732) [`e7e418c`](https://github.com/ogygiajs/ogygia/commit/e7e418c472291825e984d58807bf4c950c44e2e6) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A fragment that holds regions carries the empty-region style, so its empty regions wake when visible on a host page too.
+- Updated dependencies [[`e7e418c`](https://github.com/ogygiajs/ogygia/commit/e7e418c472291825e984d58807bf4c950c44e2e6), [`9d9d1b6`](https://github.com/ogygiajs/ogygia/commit/9d9d1b6edb4d0a0468ca387ab9c9cc77b1bf4ae7), [`b3d0146`](https://github.com/ogygiajs/ogygia/commit/b3d0146f7ff6a00177a9e469ae78d844071fe7b5), [`f586150`](https://github.com/ogygiajs/ogygia/commit/f5861506c41534d77c961fb699fcf7295076cf2d), [`8192711`](https://github.com/ogygiajs/ogygia/commit/8192711f29c4a56af1e8cebebeb2cd226c68b171), [`f586150`](https://github.com/ogygiajs/ogygia/commit/f5861506c41534d77c961fb699fcf7295076cf2d), [`23cd897`](https://github.com/ogygiajs/ogygia/commit/23cd89752355bc21b2463a9bca13ff1e8e3afebd), [`f586150`](https://github.com/ogygiajs/ogygia/commit/f5861506c41534d77c961fb699fcf7295076cf2d), [`f586150`](https://github.com/ogygiajs/ogygia/commit/f5861506c41534d77c961fb699fcf7295076cf2d)]:
+  - @ogygia/core@0.19.3
+  - @ogygia/compiler@0.19.3
+  - @ogygia/machine@0.19.3
+  - @ogygia/router@0.19.3
+
 ## 0.19.2
 
 ### Patch Changes

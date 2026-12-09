@@ -1,5 +1,13 @@
 # @ogygia/machine
 
+## 0.19.3
+
+### Patch Changes
+
+- [#2723](https://github.com/ogygiajs/ogygia/pull/2723) [`f586150`](https://github.com/ogygiajs/ogygia/commit/f5861506c41534d77c961fb699fcf7295076cf2d) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A machine error's link leaves out an argument with no value instead of printing `name=null`, matching every other ogygia message.
+
+- [#2723](https://github.com/ogygiajs/ogygia/pull/2723) [`f586150`](https://github.com/ogygiajs/ogygia/commit/f5861506c41534d77c961fb699fcf7295076cf2d) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Exports `MESSAGE_PAGES`, the address every ogygia message links to, for tools that recognize ogygia messages in console output.
+
 ## 0.19.2
 
 ### Patch Changes
