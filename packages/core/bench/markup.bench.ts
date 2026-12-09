@@ -14,7 +14,7 @@ import {
 	page_declares_speculation_rules,
 	runtime_first
 } from '../src/server/head-presence.ts';
-import { with_early_holes_meta_csp } from '../src/server/early-holes-csp.ts';
+import { with_inline_meta_csp } from '../src/server/early-holes-csp.ts';
 import { absolutize_hole_html } from '../src/server/hole-urls.ts';
 import { hole_head } from '../src/server/hole-graph.ts';
 import { island_graph_script } from '../src/server/document-tail.ts';
@@ -179,7 +179,7 @@ bench('region CSS: the tags of a region render’s head', ({ h }) => region_css_
 
 bench(
 	'head: the early start’s hash into a policy meta',
-	({ h }) => with_early_holes_meta_csp(h).length,
+	({ h }) => with_inline_meta_csp(h).length,
 	{
 		setup: () => ({
 			h: head(40).replace(

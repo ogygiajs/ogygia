@@ -134,6 +134,7 @@ export type MarkKey =
 	| 'ogygiaDevHmr'
 	| 'ogygiaDevtoolsBoot'
 	| 'ogygiaDevtoolsHost'
+	| 'ogygiaEmptyStyle'
 	| 'ogygiaFnm'
 	| 'ogygiaGraph'
 	| 'ogygiaGraphPreload'
@@ -278,6 +279,7 @@ export const OGYGIA_BEACON = 'data-ogygia-beacon';
 export const OGYGIA_DEV_HMR = 'data-ogygia-dev-hmr';
 export const OGYGIA_DEVTOOLS_BOOT = 'data-ogygia-devtools-boot';
 export const OGYGIA_DEVTOOLS_HOST = 'data-ogygia-devtools-host';
+export const OGYGIA_EMPTY_STYLE = 'data-ogygia-empty-style';
 export const OGYGIA_FNM = 'data-ogygia-fnm';
 export const OGYGIA_GRAPH = 'data-ogygia-graph';
 export const OGYGIA_GRAPH_PRELOAD = 'data-ogygia-graph-preload';
@@ -411,6 +413,7 @@ export const MARK: { readonly [K in MarkKey]: Mark } = {
 	ogygiaDevHmr: { attr: OGYGIA_DEV_HMR, by: 'page' },
 	ogygiaDevtoolsBoot: { attr: OGYGIA_DEVTOOLS_BOOT, by: 'page' },
 	ogygiaDevtoolsHost: { attr: OGYGIA_DEVTOOLS_HOST, by: 'devtools' },
+	ogygiaEmptyStyle: { attr: OGYGIA_EMPTY_STYLE, by: 'page' },
 	ogygiaFnm: { attr: OGYGIA_FNM, by: 'page' },
 	ogygiaGraph: { attr: OGYGIA_GRAPH, by: 'page' },
 	ogygiaGraphPreload: { attr: OGYGIA_GRAPH_PRELOAD, by: 'page' },

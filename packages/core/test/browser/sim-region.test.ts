@@ -30,6 +30,9 @@ import {
 	warm_up,
 	type LiveRegion
 } from './sim-region-warm.ts';
+import { EMPTY_REGION_STYLE_TAG } from '../../src/empty-region-style.ts';
+
+document.head.insertAdjacentHTML('beforeend', EMPTY_REGION_STYLE_TAG);
 
 type Broken = Array<{ code: string; detail: string }>;
 const runtime_rules = (): Broken =>

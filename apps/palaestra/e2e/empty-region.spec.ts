@@ -68,3 +68,68 @@ test('empty regions in a flex row and a grid move nothing between first paint an
 		`${first.join(' ')} / ${booted.join(' ')}`
 	);
 });
+
+const slots = (page: Page) =>
+	page.evaluate(() => {
+		const box = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
+		const p = document.querySelector('[data-flex] [data-woke]')?.getBoundingClientRect();
+		return {
+			flex_a_to_b: Math.round(box('[data-flex] [data-b]').x - box('[data-flex] [data-a]').right),
+			flex_p_width: p ? Math.round(p.width) : 0,
+			grid_b_column: Math.round(
+				(box('[data-grid] [data-b]').x - box('[data-grid] [data-a]').x) / (80 + 24)
+			),
+			grid_woke_column: document.querySelector('[data-grid] [data-woke]')
+				? Math.round((box('[data-grid] [data-woke]').x - box('[data-grid] [data-a]').x) / (80 + 24))
+				: null,
+			displays: Array.from(
+				document.querySelectorAll('ogygia-region'),
+				(r) => getComputedStyle(r).display
+			)
+		};
+	});
+
+test('an empty region takes one flex gap and one grid cell until it wakes (the box that lets it be seen), and once its content lands the content takes that place and the region none (#2722)', async ({
+	browser,
+	page
+}) => {
+	const context = await browser.newContext({ javaScriptEnabled: false });
+	const painted = await context.newPage();
+	await painted.goto('/empty-region/slot/');
+	const before = await slots(painted);
+	await context.close();
+	check(
+		'empty: a box each (inline, made a block by its flex or grid parent)',
+		before.displays.join() === 'block,block',
+		before.displays.join()
+	);
+	check(
+		'empty: two flex gaps between a and b',
+		before.flex_a_to_b === 48,
+		String(before.flex_a_to_b)
+	);
+	check(
+		'empty: b in the third grid cell',
+		before.grid_b_column === 2,
+		String(before.grid_b_column)
+	);
+	await page.goto('/empty-region/slot/');
+	await page.waitForFunction(() => document.querySelectorAll('[data-woke]').length === 2);
+	const after = await slots(page);
+	check(
+		'woken: display contents each',
+		after.displays.join() === 'contents,contents',
+		after.displays.join()
+	);
+	check(
+		'woken: two flex gaps and the content between a and b, no third gap',
+		after.flex_a_to_b === 48 + after.flex_p_width,
+		JSON.stringify(after)
+	);
+	check(
+		'woken: the content in the second grid cell',
+		after.grid_woke_column === 1,
+		JSON.stringify(after)
+	);
+	check('woken: b stays in the third grid cell', after.grid_b_column === 2, JSON.stringify(after));
+});

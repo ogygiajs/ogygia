@@ -15,6 +15,9 @@ import { fc, simulate } from '@ogygia/config/sim';
 import { bootDev } from '../../src/runtime/full.ts';
 import { _reset } from '../../src/runtime/frame-store.ts';
 import { done_parcel } from '../../src/server/stream-regions.ts';
+import { EMPTY_REGION_STYLE_TAG } from '../../src/empty-region-style.ts';
+
+document.head.insertAdjacentHTML('beforeend', EMPTY_REGION_STYLE_TAG);
 
 type Broken = Array<{ code: string; detail: string }>;
 const rules = (): Broken =>

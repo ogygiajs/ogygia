@@ -19,7 +19,7 @@ import {
 } from '@ogygia/machine';
 import type { RequestEvent } from '@sveltejs/kit';
 import type { ServerApp } from '@ogygia/core/plugin';
-import { OG_MOVED } from '@ogygia/core/internal/server';
+import { EMPTY_REGION_STYLE_TAG, OG_MOVED } from '@ogygia/core/internal/server';
 import { current_federation } from './registry.ts';
 import { broadcast_thaw, deploy_thaws, SourceCapture } from './federate.ts';
 import { set_hole_signer } from './hole.ts';
@@ -331,7 +331,7 @@ async function serve_widget(fed: Federation, event: RequestEvent, name: string):
 	const ms = Math.round((clock.mono() - t0) * 10) / 10;
 	return json_response(
 		{
-			html: absolutize(baked.html, url.origin),
+			html: with_empty_region_style(absolutize(baked.html, url.origin)),
 			origin: url.origin,
 			sources: [...sources],
 			build: version,
@@ -341,6 +341,12 @@ async function serve_widget(fed: Federation, event: RequestEvent, name: string):
 		200,
 		{ 'server-timing': `og-fragment;dur=${ms}` }
 	);
+}
+
+/** A widget's HTML, with the empty-region style before it when it holds a region: a host page
+ *  without ogygia's head still gives its empty regions a box. */
+export function with_empty_region_style(html: string): string {
+	return html.includes('<ogygia-region') ? EMPTY_REGION_STYLE_TAG + html : html;
 }
 
 // ── deferred holes: /og/frag (the shell's own signed capability) ──────────────────────────────

@@ -1429,6 +1429,17 @@ export const WARNINGS = {
 			it keeps the HTML the server wrote. A region written into the page from outside the app's
 			code does this; else ${BUG}
 		`
+	},
+	rule_empty_region_style: {
+		text: (a: { detail: string }): string =>
+			`rule broken, a page that holds regions carries the empty-region style: ${a.detail}`,
+		details: (): string => prose`
+			Dev and e2e builds only (a rule ogygia checks on itself). A region with nothing in it yet
+			gets a box from one style ogygia writes into every page's head, so a region that wakes when
+			visible can be seen. This page holds regions but not that style, so an empty one never
+			wakes. A page whose HTML ogygia did not write (a cached copy made elsewhere, a host page that
+			mounts regions by hand) does this; else ${BUG}
+		`
 	}
 };
 

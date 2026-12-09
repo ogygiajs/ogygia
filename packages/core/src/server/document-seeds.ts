@@ -24,7 +24,7 @@ import { REGION_BRAND } from '../region-brand.ts';
 import { OG_FORMAT, OGYGIA_PAGE } from '../wire-markup.ts';
 import { RESPONSE_MARK } from '../contract/response-mark.ts';
 import type { DocumentTail } from './document-tail.ts';
-import { EARLY_CODE_SOURCE } from './early-holes-csp.ts';
+import { type CspSource, EARLY_CODE_SOURCE } from './early-holes-csp.ts';
 import { ogygia_script } from './document-assembly.ts';
 import { PageSeed, type SeedText } from './page-seed.ts';
 import {
@@ -50,7 +50,7 @@ export interface SeedBag {
 	readonly ask: PageAsk;
 	readonly tail: DocumentTail;
 	/** the inline scripts the document's head allowed (./early-holes-csp.ts) */
-	readonly csp_sources?: readonly string[];
+	readonly csp_sources?: readonly CspSource[];
 	readonly facts: RequestFacts;
 	/** the request's measure memo (seed-refs.ts): this step runs after Kit cleared its request
 	 *  store, where the installed reader finds no request */
