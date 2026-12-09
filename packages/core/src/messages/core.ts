@@ -11,7 +11,7 @@
  */
 import { define_messages, type MessagesOf } from '../contract/messages.ts';
 import { prose } from '../contract/prose.ts';
-import { OG_PREFIX, OGYGIA_KEEP, OGYGIA_PREFIX } from '../wire-markup.ts';
+import { OG_BLANK, OG_PREFIX, OGYGIA_KEEP, OGYGIA_PREFIX } from '../wire-markup.ts';
 
 const BUG = 'An ogygia bug: please report it with the page that shows it.';
 const KIT_ENV_MISSING_WHY: Readonly<Record<'absent' | 'unreadable' | 'other-build', string>> = {
@@ -1453,6 +1453,18 @@ export const WARNINGS = {
 			visible can be seen. This page holds regions but not that style, so an empty one never
 			wakes. A page whose HTML ogygia did not write (a cached copy made elsewhere, a host page that
 			mounts regions by hand) does this; else ${BUG}
+		`
+	},
+	rule_blank_region_boxed: {
+		text: (a: { detail: string }): string =>
+			`rule broken, a region marked blank draws nothing and the empty-region style reaches it: ${a.detail}`,
+		details: (): string => prose`
+			Dev and e2e builds only (a rule ogygia checks on itself). While a region waits to wake when
+			visible and draws nothing (no element, no text but spaces), ogygia marks it
+			\`${OG_BLANK}\`, and the empty-region style in the page's head gives it a box so it can be
+			seen. Here the mark is on a region that draws content, or on one the style did not reach: a
+			page without the empty-region style, or a style of the page's own that sets an
+			\`ogygia-region\`'s display, does this; else ${BUG}
 		`
 	}
 };

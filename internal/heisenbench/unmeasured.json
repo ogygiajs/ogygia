@@ -11707,6 +11707,26 @@
 		{
 			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #connect > once:1~6c8861",
 			"reason": "dev only, folds out of production: logs one message once per entry (not replayable), constant work; proven in packages/core/test/browser/visible-empty-hint.test.ts"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > rule_blank_region_boxed > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > rule_blank_region_boxed > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/runtime/rules.ts > blank_regions_boxed",
+			"reason": "browser only, dev and e2e builds: the runtime rules over the live page; proven in packages/core/test/browser/empty-region-style-rule.test.ts and read at the end of every palaestra e2e spec"
+		},
+		{
+			"id": "packages/core/src/runtime/blank.ts > is_blank",
+			"reason": "browser only, and only in builds with the visible feature (folded out of the rest): a region's direct children, read when a visible wake's watch asks for the blank mark and at each settle of an element that watch's tracker marks, never for a watch that did not ask; it stops at the first element child (one property read) or the first text that shows, so it reads at most the region's own comments and whitespace text; blank-region.test.ts runs it in three engines"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > Tracker > #unmark",
+			"reason": "browser only, and only in builds with the visible feature: once per end of a watch that asked for the blank mark; a set delete, then at most one map read per tracker (one tracker per distinct root margin, so one to three on a page); blank-region.test.ts runs it in three engines"
 		}
 	]
 }

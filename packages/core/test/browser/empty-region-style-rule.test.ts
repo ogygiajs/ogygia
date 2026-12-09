@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { install_rules, runtime_rules } from '../../src/runtime/rules.ts';
-import { EMPTY_REGION_STYLE_TAG } from '../../src/empty-region-style.ts';
+import { EMPTY_REGION_CSS, EMPTY_REGION_STYLE_TAG } from '../../src/empty-region-style.ts';
 import { CSR_FALSE_META } from '../../src/wire-markup.ts';
 
 install_rules(false);
@@ -45,8 +45,8 @@ test('the style gives an empty region waiting on a visible wake an inline box un
 	expect(getComputedStyle(el).display).toBe('contents');
 });
 
-const boxes = (attrs: string) => {
-	document.body.innerHTML = `<ogygia-region style="display:contents" ${attrs}></ogygia-region>`;
+const boxes = (attrs: string, inner = '') => {
+	document.body.innerHTML = `<ogygia-region style="display:contents" ${attrs}>${inner}</ogygia-region>`;
 	return document.querySelector('ogygia-region')!.getClientRects().length;
 };
 
@@ -83,4 +83,63 @@ test('an empty live region that refreshes when visible takes a box, so a restore
 	expect(boxes('wake="none" remount="swr" when="visible"')).toBe(1);
 	expect(boxes('wake="none" remount="swr" when="visible" hidden')).toBe(0);
 	expect(boxes('wake="none" remount="swr" when="load"')).toBe(0);
+});
+
+test('a region the viewport watch marked blank, holding only comments and whitespace, takes a box while it waits on a visible wake (#2748)', () => {
+	const inner = '<!--[--><!--]-->\n\t<!----> ';
+	expect(boxes('wake="visible" data-og-blank=""', inner)).toBe(1);
+	expect(boxes('render="defer" when="visible" data-og-blank=""', inner)).toBe(1);
+	expect(boxes('wake="visible" data-og-blank="" data-hydrated=""', inner)).toBe(0);
+	expect(boxes('wake="visible" data-og-blank="" hidden', inner)).toBe(0);
+	expect(boxes('wake="load" data-og-blank=""', inner)).toBe(0);
+});
+
+test('a region waiting on a visible wake that holds only text takes no box: its text draws where the region stands (#2748)', () => {
+	expect(boxes('wake="visible"', 'some text')).toBe(0);
+	expect(boxes('wake="visible"', '<!--[--><!--]-->\n\t<!----> ')).toBe(0);
+});
+
+test('the empty-region style is one rule every engine keeps: :empty before paint, the blank mark after the watch (#2748)', () => {
+	const sheet = new CSSStyleSheet();
+	sheet.replaceSync(EMPTY_REGION_CSS);
+	expect(sheet.cssRules.length).toBe(1);
+	const selector = (sheet.cssRules[0] as CSSStyleRule).selectorText;
+	expect(selector).toContain(':empty');
+	expect(selector).toContain('data-og-blank');
+	expect(selector).not.toContain(':has(');
+});
+
+const blank_rule = () =>
+	runtime_rules
+		.broken()
+		.filter((b) => b.code === 'rule_blank_region_boxed')
+		.map((b) => b.detail);
+
+test('a region marked blank that the empty-region style did not reach breaks the blank-region rule: the watch cannot see it (#2748)', () => {
+	document.head.querySelector('style[data-ogygia-empty-style]')?.remove();
+	document.body.innerHTML =
+		'<ogygia-region style="display:contents" wake="visible" entry="carousel" data-og-blank=""><!----> </ogygia-region>';
+	expect(blank_rule()).toEqual([
+		'carousel is marked blank and waits on a visible wake, but the empty-region style did not reach it'
+	]);
+	document.head.insertAdjacentHTML('beforeend', EMPTY_REGION_STYLE_TAG);
+	expect(blank_rule()).toEqual([]);
+});
+
+test('a region marked blank that holds content breaks the blank-region rule: the mark is stale (#2748)', () => {
+	document.body.innerHTML =
+		'<ogygia-region style="display:contents" wake="visible" entry="card" data-og-blank=""><p>card</p></ogygia-region>';
+	expect(blank_rule()).toEqual(['card is marked blank but draws content']);
+});
+
+test('a woken or hidden region marked blank keeps the blank-region rule (#2748)', () => {
+	document.body.innerHTML =
+		'<ogygia-region style="display:contents" wake="visible" data-og-blank="" hidden></ogygia-region><ogygia-region style="display:contents" wake="load" data-og-blank=""></ogygia-region>';
+	expect(blank_rule()).toEqual([]);
+});
+
+test('a region marked blank inside a hidden ancestor keeps the blank-region rule: the style reached it, and it is hidden with its page part, not lost (#2748)', () => {
+	document.body.innerHTML =
+		'<div style="display:none"><ogygia-region style="display:contents" wake="visible" entry="tab" data-og-blank=""><!----> </ogygia-region></div><details><summary>s</summary><ogygia-region style="display:contents" wake="visible" entry="more" data-og-blank=""></ogygia-region></details>';
+	expect(blank_rule()).toEqual([]);
 });

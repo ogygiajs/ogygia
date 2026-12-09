@@ -41,6 +41,9 @@
  * - `rule_empty_region_style`: a page whose head ogygia wrote (its `ogygia-csr` meta) that holds a
  *   region carries the empty-region style
  *   (../empty-region-style.ts), so an empty one has a box a `visible` wake can see (#2722).
+ * - `rule_blank_region_boxed`: a region the viewport watch marked blank (`data-og-blank`,
+ *   ./blank.ts) that still waits on a visible wake draws nothing, and the empty-region style reached
+ *   it (it is not `display: contents`), so it has a box wherever its ancestors show it (#2748).
  *
  * Each area tells this module what it holds (`note_mount`, `note_visit`, `watch_router`) only when
  * rules are on (`RULES`): every call site folds out of a build without them.
@@ -52,6 +55,7 @@ import { warn } from '../messages/core.ts';
 import { MESSAGE_PAGES } from '../contract/message-link.ts';
 import type { PageGlobals } from '../page-globals.ts';
 import {
+	OG_BLANK,
 	OG_PREFIX,
 	OG_SLOT,
 	OGYGIA_EMPTY_STYLE,
@@ -61,6 +65,7 @@ import {
 } from '../wire-markup.ts';
 import { F_FRAMES, F_LIVE } from '../contract/features.ts';
 import { kept_slot } from './slot-keep.ts';
+import { is_blank } from './blank.ts';
 
 type RuntimeRule =
 	| 'rule_region_mounted_twice'
@@ -78,7 +83,8 @@ type RuntimeRule =
 	| 'rule_transition_name_unique'
 	| 'rule_slot_markup_kept'
 	| 'rule_region_program_shipped'
-	| 'rule_empty_region_style';
+	| 'rule_empty_region_style'
+	| 'rule_blank_region_boxed';
 
 /** The runtime's rules. */
 export const runtime_rules: Rules<RuntimeRule> = /* @__PURE__ */ new Rules<RuntimeRule>();
@@ -480,6 +486,18 @@ function empty_region_styled(): string | null {
 	return `${document.querySelectorAll('ogygia-region').length} regions on a page with no empty-region style`;
 }
 
+function blank_regions_boxed(): string | null {
+	if (typeof document === 'undefined') return null;
+	for (const el of document.querySelectorAll(
+		`ogygia-region[${OG_BLANK}]:not([data-hydrated],[hidden]):is([wake=visible],[when=visible])`
+	)) {
+		if (!is_blank(el)) return `${entry_of(el)} is marked blank but draws content`;
+		if (getComputedStyle(el).display === 'contents')
+			return `${entry_of(el)} is marked blank and waits on a visible wake, but the empty-region style did not reach it`;
+	}
+	return null;
+}
+
 function programs_shipped(): string | null {
 	const word = programs_word;
 	if (word === null || typeof document === 'undefined') return null;
@@ -568,6 +586,7 @@ export const install_rules: (dev: boolean) => void = $rules(function install_rul
 	runtime_rules.add('rule_transition_name_unique', transition_names_unique);
 	runtime_rules.add('rule_slot_markup_kept', slots_kept);
 	runtime_rules.add('rule_empty_region_style', empty_region_styled);
+	runtime_rules.add('rule_blank_region_boxed', blank_regions_boxed);
 	watch_head();
 	(globalThis as PageGlobals).__og_parsed = note_parse;
 	runtime_rules.add('rule_seed_key_unshipped', no_unshipped_read);

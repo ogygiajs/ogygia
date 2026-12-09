@@ -158,6 +158,7 @@ import {
 import { answer_slots, give_answer_slots, keep_slots } from './slot-keep.ts';
 import { on_idle } from './arm-idle.ts';
 import { on_visible } from './arm-visible.ts';
+import { is_blank } from './blank.ts';
 import { on_media } from './arm-media.ts';
 import { say_trigger } from './schedule-said.ts';
 import {
@@ -682,7 +683,7 @@ class OgygiaRegion extends HTMLElement {
 			return;
 		}
 		const when = region_schedule(this);
-		if (import.meta.env.DEV && when === 'visible' && this.matches(':empty')) {
+		if (import.meta.env.DEV && when === 'visible' && is_blank(this)) {
 			const entry = this.getAttribute('entry') || '';
 			visible_empty_said.once(entry, () =>
 				console.error(new OgygiaError('region_visible_empty', { entry, deferred }))

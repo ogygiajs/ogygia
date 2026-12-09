@@ -25,6 +25,7 @@ export interface Mark {
  *  `MARK` must match it key for key (test/wire-markup.test-d.ts). */
 export type MarkKey =
 	| 'baked'
+	| 'blank'
 	| 'box'
 	| 'cpu'
 	| 'cpuFns'
@@ -162,6 +163,9 @@ export const OG_PREFIX = 'data-og-';
 /** Every `data-ogygia-*` name starts so: that namespace is ogygia's alone. */
 export const OGYGIA_PREFIX = 'data-ogygia-';
 export const OG_BAKED = 'data-og-baked';
+/** On a region waiting on a visible wake that draws nothing, while the viewport watch has it
+ *  (./runtime/blank.ts): the empty-region style gives it a box (./empty-region-style.ts). */
+export const OG_BLANK = 'data-og-blank';
 export const OG_BOX = 'data-og-box';
 export const OG_CPU = 'data-og-cpu';
 export const OG_CPU_FNS = 'data-og-cpu-fns';
@@ -304,6 +308,7 @@ export const OGYGIA_SPECULATE_HINT = 'data-ogygia-speculate-hint';
 /** Every marker, once. A key not in `MarkKey` (or a `MarkKey` missing here) does not compile. */
 export const MARK: { readonly [K in MarkKey]: Mark } = {
 	baked: { attr: OG_BAKED, by: 'page' },
+	blank: { attr: OG_BLANK, by: 'page' },
 	box: { attr: OG_BOX, by: 'devtools' },
 	cpu: { attr: OG_CPU, by: 'devtools' },
 	cpuFns: { attr: OG_CPU_FNS, by: 'devtools' },
