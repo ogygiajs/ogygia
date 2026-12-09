@@ -728,7 +728,7 @@ export function note_fragment_styles(css: readonly string[] | undefined): void {
 		const t = next_tag(tag, 'style', 0);
 		if (t === null) continue;
 		const text = text_of(tag, t, 'style');
-		if (text !== null) note_inline_style(t.attr(OGYGIA_REGION_CSS) ?? text, text);
+		if (text !== null) note_inline_style(t.attr(OGYGIA_REGION_CSS) ?? null, text);
 	}
 }
 
