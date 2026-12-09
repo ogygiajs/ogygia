@@ -14,8 +14,6 @@ const by_request = shared<WeakMap<Request, CspSource[]>>({
 	make: () => new WeakMap()
 });
 
-/** The style hash of `text`: kept per sheet `href` (one entry per href, so the map stays as small
- *  as the build's sheet list), computed fresh for a style with no href. */
 function style_source(href: string | null, text: string): CspSource {
 	if (href === null) return inline_source(text, 'style');
 	const known = by_href.get(href);
