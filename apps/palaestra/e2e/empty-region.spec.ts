@@ -62,5 +62,9 @@ test('empty regions in a flex row and a grid move nothing between first paint an
 	await page.waitForFunction(() => document.querySelector('ogygia-region') !== null);
 	await sleep(500);
 	const booted = await spots(page);
-	check('the same boxes', JSON.stringify(first) === JSON.stringify(booted), `${first} / ${booted}`);
+	check(
+		'the same boxes',
+		JSON.stringify(first) === JSON.stringify(booted),
+		`${first.join(' ')} / ${booted.join(' ')}`
+	);
 });
