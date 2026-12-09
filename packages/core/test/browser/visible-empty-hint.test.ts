@@ -37,6 +37,14 @@ test('in dev, a deferred region that loads when visible and holds nothing says s
 	expect(said[0]).toContain('feed');
 });
 
+test('in dev, a region that wakes when visible and holds only a comment marker says so, as the empty style matches it (#2736)', async () => {
+	const said = await hints(
+		'<ogygia-region wake="visible" entry="gauge" style="display:contents"><!--[--><!--]--></ogygia-region>'
+	);
+	expect(said).toHaveLength(1);
+	expect(said[0]).toContain('gauge');
+});
+
 test('a region that wakes when visible with server content says nothing (#2736)', async () => {
 	expect(
 		await hints(
