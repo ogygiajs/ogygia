@@ -52,4 +52,23 @@ describe('an inlined region sheet joins the page policy (#2731)', () => {
 		join_inline_styles(sources, request);
 		expect(sources).toEqual([EMPTY_REGION_SOURCE, { kind: 'style', hash: hash('e{}') }]);
 	});
+
+	it('a sheet whose text changes under the same href gets the new text hash, not a stale one', () => {
+		const request = new Request('https://app.test/f');
+		serving(request);
+		note_inline_style('/_app/f.css', 'f{color:red}');
+		note_inline_style('/_app/f.css', 'f{color:blue}');
+		expect(inline_styles_of(request)).toEqual([
+			{ kind: 'style', hash: hash('f{color:red}') },
+			{ kind: 'style', hash: hash('f{color:blue}') }
+		]);
+	});
+
+	it('a style with no href is noted by its text hash, once per request', () => {
+		const request = new Request('https://app.test/g');
+		serving(request);
+		note_inline_style(null, ':root{--theme:1}');
+		note_inline_style(null, ':root{--theme:1}');
+		expect(inline_styles_of(request)).toEqual([{ kind: 'style', hash: hash(':root{--theme:1}') }]);
+	});
 });
