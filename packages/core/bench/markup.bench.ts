@@ -14,7 +14,11 @@ import {
 	page_declares_speculation_rules,
 	runtime_first
 } from '../src/server/head-presence.ts';
-import { with_inline_meta_csp } from '../src/server/early-holes-csp.ts';
+import {
+	add_inline_csp,
+	EMPTY_REGION_SOURCE,
+	with_inline_meta_csp
+} from '../src/server/early-holes-csp.ts';
 import { absolutize_hole_html } from '../src/server/hole-urls.ts';
 import { hole_head } from '../src/server/hole-graph.ts';
 import { island_graph_script } from '../src/server/document-tail.ts';
@@ -186,6 +190,36 @@ bench(
 				'<title>',
 				`<meta http-equiv="content-security-policy" content="script-src 'self' 'nonce-abc'"><title>`
 			)
+		})
+	}
+);
+
+bench(
+	'head: no policy meta, so no hash pass (every page head)',
+	({ h }) => with_inline_meta_csp(h, [EMPTY_REGION_SOURCE]).length,
+	{ setup: () => ({ h: head(40) }) }
+);
+
+bench(
+	'headers: no CSP header, so no hash pass (every HTML response)',
+	({ h }) => {
+		add_inline_csp(h, [EMPTY_REGION_SOURCE]);
+		return h.has('content-security-policy');
+	},
+	{
+		setup: () => ({ h: new Headers({ 'content-type': 'text/html', 'cache-control': 'no-store' }) })
+	}
+);
+
+bench(
+	'headers: a style-src policy gets the empty-region hash',
+	({ h }) => {
+		add_inline_csp(h, [EMPTY_REGION_SOURCE]);
+		return h.get('content-security-policy')!.length;
+	},
+	{
+		setup: () => ({
+			h: new Headers({ 'content-type': 'text/html', 'content-security-policy': "style-src 'self'" })
 		})
 	}
 );
