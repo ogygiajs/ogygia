@@ -102,3 +102,15 @@ test('the blank mark is the watch’s: it leaves the region when the watch ends 
 	expect(await until(() => woken.fired() === 1)).toBe(true);
 	expect(woken.el.hasAttribute(BLANK)).toBe(false);
 });
+
+test('a region whose whitespace draws a space of real size is still heard: its blank mark leaves when content lands (#2748)', async () => {
+	const { el } = armed(
+		below('<p>a<ogygia-region style="display:contents" wake="visible"> </ogygia-region>b</p>')
+	);
+	expect(await until(() => el.hasAttribute(BLANK))).toBe(true);
+	await frame();
+	expect(el.getBoundingClientRect().width).toBeGreaterThan(0);
+	expect(el.getBoundingClientRect().height).toBeGreaterThan(0);
+	el.append(document.createElement('p'));
+	expect(await until(() => !el.hasAttribute(BLANK))).toBe(true);
+});

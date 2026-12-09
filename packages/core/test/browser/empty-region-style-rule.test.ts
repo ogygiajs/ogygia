@@ -115,12 +115,12 @@ const blank_rule = () =>
 		.filter((b) => b.code === 'rule_blank_region_boxed')
 		.map((b) => b.detail);
 
-test('a region marked blank with no box breaks the blank-region rule: the watch cannot see it (#2748)', () => {
+test('a region marked blank that the empty-region style did not reach breaks the blank-region rule: the watch cannot see it (#2748)', () => {
 	document.head.querySelector('style[data-ogygia-empty-style]')?.remove();
 	document.body.innerHTML =
 		'<ogygia-region style="display:contents" wake="visible" entry="carousel" data-og-blank=""><!----> </ogygia-region>';
 	expect(blank_rule()).toEqual([
-		'carousel is marked blank and waits on a visible wake with no box'
+		'carousel is marked blank and waits on a visible wake, but the empty-region style did not reach it'
 	]);
 	document.head.insertAdjacentHTML('beforeend', EMPTY_REGION_STYLE_TAG);
 	expect(blank_rule()).toEqual([]);
@@ -135,5 +135,11 @@ test('a region marked blank that holds content breaks the blank-region rule: the
 test('a woken or hidden region marked blank keeps the blank-region rule (#2748)', () => {
 	document.body.innerHTML =
 		'<ogygia-region style="display:contents" wake="visible" data-og-blank="" hidden></ogygia-region><ogygia-region style="display:contents" wake="load" data-og-blank=""></ogygia-region>';
+	expect(blank_rule()).toEqual([]);
+});
+
+test('a region marked blank inside a hidden ancestor keeps the blank-region rule: the style reached it, and it is hidden with its page part, not lost (#2748)', () => {
+	document.body.innerHTML =
+		'<div style="display:none"><ogygia-region style="display:contents" wake="visible" entry="tab" data-og-blank=""><!----> </ogygia-region></div><details><summary>s</summary><ogygia-region style="display:contents" wake="visible" entry="more" data-og-blank=""></ogygia-region></details>';
 	expect(blank_rule()).toEqual([]);
 });
