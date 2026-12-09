@@ -4,7 +4,7 @@
 import { afterEach, beforeAll, expect, test } from 'vitest';
 import { lifeOf, scope, type Run } from '@ogygia/machine';
 import { on_visible } from '../../src/runtime/arm-visible.ts';
-import { reset_viewport } from '../../src/runtime/viewport.ts';
+import { reset_viewport, watch_viewport } from '../../src/runtime/viewport.ts';
 import { EMPTY_REGION_STYLE_TAG } from '../../src/empty-region-style.ts';
 
 const BLANK = 'data-og-blank';
@@ -113,4 +113,59 @@ test('a region whose whitespace draws a space of real size is still heard: its b
 	expect(el.getBoundingClientRect().height).toBeGreaterThan(0);
 	el.append(document.createElement('p'));
 	expect(await until(() => !el.hasAttribute(BLANK))).toBe(true);
+});
+
+function placed(html: string): HTMLElement {
+	root = document.createElement('div');
+	root.innerHTML = html;
+	document.body.append(root);
+	return root.querySelector<HTMLElement>('ogygia-region')!;
+}
+
+const marking = (el: Element, margin: string) => {
+	const s = scope();
+	const life = lifeOf(s);
+	on_visible(el, () => {}, margin, { visit: () => life } as unknown as Run);
+	return s;
+};
+
+test('a blank region marked by two visible watches on different margins keeps its mark until the last of them ends (#2748)', async () => {
+	const el = placed(
+		below(`<ogygia-region style="display:contents" wake="visible">${COMMENTS}</ogygia-region>`)
+	);
+	const wide = marking(el, '200px');
+	const tight = marking(el, '0px');
+	expect(await until(() => el.hasAttribute(BLANK))).toBe(true);
+	wide.close();
+	expect(el.hasAttribute(BLANK)).toBe(true);
+	await frame();
+	expect(el.hasAttribute(BLANK)).toBe(true);
+	tight.close();
+	expect(el.hasAttribute(BLANK)).toBe(false);
+	await frame();
+	expect(el.hasAttribute(BLANK)).toBe(false);
+});
+
+test('a viewport watch that did not ask for the mark never sets it, beside a marking watch on another margin or after it ends (#2748)', async () => {
+	const el = placed(
+		below(`<ogygia-region style="display:contents" wake="visible">${COMMENTS}</ogygia-region>`)
+	);
+	const plain = watch_viewport(el, '0px', () => {});
+	await frame();
+	await frame();
+	expect(el.hasAttribute(BLANK)).toBe(false);
+	const wide = marking(el, '200px');
+	expect(await until(() => el.hasAttribute(BLANK))).toBe(true);
+	wide.close();
+	expect(el.hasAttribute(BLANK)).toBe(false);
+	el.append(document.createComment('a change the plain watch hears'));
+	el.scrollIntoView({ block: 'center' });
+	await frame();
+	await frame();
+	el.lastChild!.remove();
+	scrollTo(0, 0);
+	await frame();
+	await frame();
+	expect(el.hasAttribute(BLANK)).toBe(false);
+	plain();
 });
