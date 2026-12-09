@@ -2033,8 +2033,8 @@
 			"reason": "one WeakMap set keyed by the page Request (not cloneable), constant work; proven in packages/core/test/shared-cache.test.ts"
 		},
 		{
-			"id": "packages/core/src/server/early-holes-csp.ts > add_early_holes_csp",
-			"reason": "a response's two CSP headers read and set (Headers, not cloneable), linear in the policy; proven in packages/core/test/early-holes-csp.test.ts through with_early_holes_csp"
+			"id": "packages/core/src/server/early-holes-csp.ts > add_inline_csp",
+			"reason": "a response's two CSP headers read and set (Headers, not cloneable), linear in the policy; proven in packages/core/test/early-holes-csp.test.ts through with_inline_csp"
 		},
 		{
 			"id": "packages/core/src/server/early-holes-csp.ts > with_hash > some:0~a1ce32",
@@ -11671,6 +11671,26 @@
 		{
 			"id": "packages/devtools/src/messages/build.ts > DEVTOOLS_BUILD_WARNINGS > devtools_module_map_left_out > text",
 			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > rule_empty_region_style > details",
+			"reason": "a rule's message wording (dev and e2e only), constant text; said in packages/core/test/browser/empty-region-style-rule.test.ts"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > rule_empty_region_style > text",
+			"reason": "a rule's message wording (dev and e2e only), constant text; said in packages/core/test/browser/empty-region-style-rule.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/rules.ts > empty_region_styled",
+			"reason": "browser only, dev and e2e builds: the runtime rules over the live page; proven in packages/core/test/browser/empty-region-style-rule.test.ts and read at the end of every palaestra e2e spec"
+		},
+		{
+			"id": "packages/core/src/server/early-holes-csp.ts > with_sources > map:0~cd887f#2",
+			"reason": "one source's hash read, constant work; proven in packages/core/test/early-holes-csp.test.ts"
+		},
+		{
+			"id": "packages/federation/src/serve.ts > with_empty_region_style",
+			"reason": "one search of a widget's HTML for a region, linear in the HTML, once per widget answer; proven in packages/federation/test/empty-region-style.test.ts"
 		}
 	]
 }
