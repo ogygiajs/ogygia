@@ -22,7 +22,7 @@ on:
 # push that changes only changesets, Markdown or other workflows runs `lint` alone (and `plan`, `ci ok`).
 # Firefox and WebKit block `ci ok` like Chromium does; their e2e slices start once Chromium's pass.
 
-# turbo's remote cache (Vercel, the purus-projects team): every runner, slice and machine shares one
+# turbo's remote cache (the self-hosted turbo-cache worker on Cloudflare): every runner, slice and machine shares one
 # cache. Without the secret (a fork's PR) turbo falls back to the local cache restored in each job.
 # A pull request reads the cache and never writes it: only main's runs fill it.
 env:
