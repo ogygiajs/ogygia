@@ -157,6 +157,12 @@ async function main(): Promise<void> {
 				results.push(report ?? new Map([[`${dir} (run ${run + 1} wrote no report)`, false]]));
 				logs.push(log);
 			}
+			const ran = new Set([...results.flatMap((r) => [...r.keys()])].map((k) => k.split(' ')[0]));
+			for (const f of files)
+				if (!ran.has(path.basename(f)))
+					console.log(
+						`stable: ${dir}/${f} is not run by its package's vitest config (its own job runs it), not repeated`
+					);
 			for (const o of judge(results)) {
 				const kind = o.failed === o.runs ? 'fails every run' : 'FLAKY';
 				bad.push(`${dir}: ${kind}, ${o.failed} of ${o.runs} runs: ${o.test}`);
