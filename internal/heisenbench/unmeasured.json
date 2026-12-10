@@ -1566,7 +1566,7 @@
 		},
 		{
 			"id": "packages/core/src/runtime/wire-classes.ts > attempt > later:0~005dbb",
-			"reason": "browser only, an error path (#2289): the backoff's timer callback, which starts the next try (a timer, not replayable), constant work; proven in apps/palaestra/e2e/lazy-chunk-retry.spec.ts (every download dropped for 300 ms)"
+			"reason": "browser only, an error path (#2289): the backoff's timer callback, which starts the next try (a timer, not replayable), constant work; proven in apps/palaestra/e2e/lazy-chunk-retry.spec.ts (every download before the page's backoff dropped)"
 		},
 		{
 			"id": "packages/core/src/runtime/wire-classes.ts > attempt > listen:2~f63062",
