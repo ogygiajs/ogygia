@@ -10,6 +10,8 @@ declare module 'vitest/browser' {
 }
 
 const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+/** Loads kept in flight at once while the rule goes on and off: one per lane. */
+const LANES = 32;
 
 it_with_network_routes(
 	'module loads in flight while a network rule goes on and comes off again all land (Chromium once stranded one, and an island waiting on its graph never woke)',
@@ -25,20 +27,22 @@ it_with_network_routes(
 			loading.then(done, done);
 			return loading;
 		};
+		const loads: Promise<unknown>[] = [];
+		// @why Playwright drops a request it still holds once 10 000 newer ones have passed, and a route answered after that rejects outside the test; each lane starts its next load only once its last one lands, so loads never pile up on a slow runner (test: network-routes.test.ts › module loads in flight while a network rule goes on and comes off again all land (Chromium once stranded one, and an island waiting on its graph never woke))
 		const load_in_turn = async (lane: number) => {
 			while (!stop) {
-				const batch = Array.from({ length: 8 }, () => load(lane));
-				await Promise.race([Promise.allSettled(batch), pause(500)]);
+				const loading = load(lane);
+				loads.push(loading);
+				await Promise.allSettled([loading]);
 			}
 		};
-		const lanes = [0, 1, 2, 3].map(load_in_turn);
+		for (let lane = 0; lane < LANES; lane++) void load_in_turn(lane);
 		for (let i = 0; i < 150; i++) {
 			await commands.drop_downloads('/network-routes-matches-nothing', 0);
 			await commands.keep_downloads('/network-routes-matches-nothing');
 		}
 		stop = true;
-		await Promise.all(lanes);
-		for (let waited = 0; open > 0 && waited < 30_000; waited += 100) await pause(100);
+		await Promise.race([Promise.allSettled(loads), pause(30_000)]);
 		expect(started).toBeGreaterThan(0);
 		expect({ never_landed: open }).toEqual({ never_landed: 0 });
 	},
