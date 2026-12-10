@@ -1357,7 +1357,12 @@ class OgygiaRegion extends HTMLElement {
 		// (a held region's interactive tick: its island wakes here too, with the tick's props, and
 		// its code's failures follow the same rule as an island's)
 		const live = HAS & F_FRAMES && HAS & F_LIVE ? this.#live_run : null;
-		const tick = live !== null && live.kind === 'hydrating' ? live.epoch : null;
+		const tick = live !== null && live.now.kind === 'hydrating' ? live.now.pending : null;
+		/** Whether the live machine still holds the tick this wake is for (hydrating, or live). */
+		const holds = (): boolean => {
+			const s = live!.now;
+			return (s.kind === 'hydrating' || s.kind === 'live') && s.pending === tick;
+		};
 		this.#wake.go('waking', { tries });
 		const mine = this.#wake.epoch;
 		const visit = this.#wake.visit();
@@ -1372,7 +1377,7 @@ class OgygiaRegion extends HTMLElement {
 		const t0 = now_ms();
 		const times: WakeTimes = { t0, loaded: t0, turn: undefined };
 		if (DEVTOOLS) dt_emit({ domain: 'runtime', name: 'region.hydrate.start', ...dt_ids(this) });
-		const mounted = tick === null ? this.#tell_mount() : null;
+		const mounted = this.#tell_mount();
 		let woke: string | null = null;
 		try {
 			// wait for full parse so the end-of-body props sidecars (and the seed) are in the DOM. On an
@@ -1415,6 +1420,13 @@ class OgygiaRegion extends HTMLElement {
 			if (tick !== null) {
 				const link = (OgygiaRegion.#live_given ??= OgygiaRegion.#live_link());
 				await core.wake_live?.(this, entry, mod, turn, link);
+				if (DEVTOOLS && holds() && live!.kind === 'live')
+					dt_emit({
+						domain: 'runtime',
+						name: 'region.hydrate.done',
+						...dt_ids(this),
+						ms: now_ms() - t0
+					});
 			} else {
 				const wake = (OgygiaRegion.#wake_given ??= OgygiaRegion.#wake_link());
 				await core.wake_island(this, entry, mod, visit, turn, times, wake);
@@ -1448,19 +1460,19 @@ class OgygiaRegion extends HTMLElement {
 				hydrate_settled(this);
 				if (failure) this.#wake.go('failed', failure);
 				else if (again) this.#wake_again(again.error, again.next, tries + 1);
-				else if (tick !== null) this.#wake.go(live!.kind === 'live' ? 'awake' : 'cold');
+				else if (tick !== null) this.#wake.go(holds() && live!.kind === 'live' ? 'awake' : 'cold');
 				else {
 					const app = this.#app as IslandHandle | null;
 					this.#wake.go(app ? 'awake' : 'cold');
 					app?.woke?.();
 				}
 				if (this.#wake.kind !== 'awake') mounted?.close();
-				// (the held region's tick ends with its wake: failed, or, not woken and not trying again,
-				// back to no tick; one that waits to try again stays hydrating)
-				const s = live?.now;
-				if (tick !== null && live!.epoch === tick && s?.kind === 'hydrating') {
+				// (the held region's tick ends with its wake: failed, hydrating or already live, or, not
+				// woken and not trying again, back to no tick; one that waits to try again stays hydrating)
+				if (tick !== null && holds()) {
+					const s = live!.now as { kind: string; module: string };
 					if (failure) live!.go('failed', { module: s.module, error: failure.error });
-					else if (!again) live!.go('idle');
+					else if (!again && s.kind === 'hydrating') live!.go('idle');
 				}
 			}
 		}
@@ -1605,7 +1617,7 @@ class OgygiaRegion extends HTMLElement {
 			hydrate_core: () => hydrate_core.get(),
 			kit_boot_failed,
 			told_failed: (el, error) => (el as OgygiaRegion).#tell_failed(error, now_ms(), undefined),
-			tell_mount: (el) => (el as OgygiaRegion).#tell_mount(),
+			tell_unmount: (el) => (el as OgygiaRegion).#tell_unmount(),
 			wake: (el) => {
 				const r = el as OgygiaRegion;
 				r.#sleep();
@@ -1637,7 +1649,7 @@ class OgygiaRegion extends HTMLElement {
 		const hole = this.#hole_run;
 		if (hole !== null && hole.kind !== 'idle') hole.go('idle');
 		this.#sends_nothing();
-		if (this.#wake.kind !== 'cold') this.#wake.go('cold');
+		this.#sleep();
 		const paint = this.#paint_run;
 		if (paint !== null && paint.kind !== 'idle') paint.go('idle');
 		note_left(this, () =>

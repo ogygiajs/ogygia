@@ -191,7 +191,7 @@ type LiveStates = {
 	idle: {};
 	static: { bound: LiveBinding };
 	hydrating: { module: string; props: Record<string, unknown>; pending: LivePending };
-	live: { module: string; app: IslandHandle };
+	live: { module: string; app: IslandHandle; pending: LivePending };
 	failed: { module: string; error: unknown };
 };
 
@@ -215,7 +215,7 @@ const live_definition = $machine<LiveStates>()({
  *  its island wakes with the tick's `props`, on the region's wake machine, as an island does (a
  *  download that failed offline waits for `online`, one with no response tries again; #2646), and
  *  stays here until that wake ends (`pending`: the props a same-module tick brought meanwhile,
- *  pushed once it is live). `live`: its island is live; a tick
+ *  pushed once it is live; the tick's identity, kept in `live`). `live`: its island is live; a tick
  *  of the same module pushes props, and leaving disposes it. `failed`: its wake failed (its code
  *  could not load, or its tries ran out), or, live, a render threw (#2296; said once, coded); a tick of the same module shows its
  *  HTML and loads nothing, another module or a static tick starts afresh (#942). */
