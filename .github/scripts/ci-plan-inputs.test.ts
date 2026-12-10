@@ -164,6 +164,20 @@ test('the formal rig waits for check, so check takes the runners first, and ci o
 	assert.ok(needs_of('ci-ok').includes('formal-rig'));
 });
 
+test("the formal models run in CI, ci ok waits for them, and a red formal job is never hidden by check's remembered pass", () => {
+	const yml = readFileSync(new URL('../workflows/e2e.yml', import.meta.url), 'utf8');
+	const plan = readFileSync(new URL('./ci-plan.ts', import.meta.url), 'utf8');
+	const at = yml.indexOf('\n  formal:\n');
+	assert.ok(at >= 0, 'e2e.yml has a formal job');
+	const job = yml.slice(at, yml.indexOf('\n  formal-rig:\n', at));
+	assert.match(job, /\n {4}if: needs\.plan\.outputs\.check == 'true'\n/);
+	assert.match(job, /run: \|\n\s+pnpm run formal\n/);
+	assert.match(job, /run: pnpm exec turbo run check --filter=ogygia-internal-formal\n/);
+	assert.match(job, /key: formal-pass-\$\{\{ needs\.plan\.outputs\.check_hash \}\}\n/);
+	assert.ok(plan.includes('!passed(`formal-pass-${check_hash}`)'));
+	assert.ok(needs_of('ci-ok').includes('formal'));
+});
+
 test('the e2e slices run every package with an e2e suite exactly once per engine', () => {
 	const packages = e2e_packages();
 	assert.ok(packages.includes('palaestra') && packages.includes('@ogygia/image'));

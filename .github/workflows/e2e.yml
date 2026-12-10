@@ -490,6 +490,13 @@ jobs:
       - name: The formal runner's own tests
         run: pnpm exec turbo run check --filter=ogygia-internal-formal
 
+      - name: Remember the pass
+        run: echo "${{ needs.plan.outputs.check_hash }}" > .formal-pass
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .formal-pass
+          key: formal-pass-${{ needs.plan.outputs.check_hash }}
+
   # The formal rigs' long walks (internal/notes/FORMAL.md): the designs walked from where each
   # planted bug forks, and the code told apart from each planted bug. Too many walks for every PR,
   # so they run in Chromium, nightly and when the formal area or a rig changes (ci-plan-inputs.ts

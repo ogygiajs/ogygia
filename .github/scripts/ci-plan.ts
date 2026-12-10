@@ -184,7 +184,10 @@ const checks_left = to_run(checks, scope);
 // top-level entries (ci-plan-inputs.ts check_root_inputs, #1531).
 const root_tree = check_root_inputs(ls_tree(), inputs);
 const check_hash = digest(check_hash_parts(env.CHECK_RUNNER || 'ubuntu-latest', root_tree, checks));
-const check = checks_left.length > 0 || !passed(`check-pass-${check_hash}`);
+const check =
+	checks_left.length > 0 ||
+	!passed(`check-pass-${check_hash}`) ||
+	!passed(`formal-pass-${check_hash}`);
 output('check', check ? 'true' : 'false');
 output('check_hash', check_hash);
 summary.push(
