@@ -74,13 +74,15 @@ export function region_answer_unsafe(res: Response, shared = false): string | nu
 }
 
 /** A region endpoint answer is about to leave: one without its headers breaks the rule. */
-export function note_region_answer(path: string, res: Response, shared = false): void {
-	if (!installed) return;
-	const why = region_answer_unsafe(res, shared);
-	if (why === null) return;
-	if (B.answers.length < 10) B.answers.push(`${path} (${res.status}): ${why}`);
-	check_soon();
-}
+export const note_region_answer: (path: string, res: Response, shared?: boolean) => void = $rules(
+	function note_region_answer(path: string, res: Response, shared = false): void {
+		if (!installed) return;
+		const why = region_answer_unsafe(res, shared);
+		if (why === null) return;
+		if (B.answers.length < 10) B.answers.push(`${path} (${res.status}): ${why}`);
+		check_soon();
+	}
+);
 
 /** A capability was minted: one that is not a same-origin path (`/…`, never `//…`) breaks the rule. */
 export function note_minted_capability(url: string): void {

@@ -7,7 +7,7 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 
 ## Request inputs: headers, query, cookies and bodies read from a request
 
-138 entries.
+139 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
@@ -17,6 +17,7 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 | `packages/core/src/hooks.ts` | `#render_hole` | `cookies.get(TESTING_COOKIE)` | 1 |
 | `packages/core/src/hooks.ts` | `#render_hole` | `headers.get('content-type')` | 3 |
 | `packages/core/src/hooks.ts` | `#render_hole` | `headers.get(PAGE_LOOKUP_ID_HEADER)` | 1 |
+| `packages/core/src/hooks.ts` | `#render_hole` | `searchParams('smax')` | 1 |
 | `packages/core/src/hooks.ts` | `#render_hole` | `searchParams(TESTING_PARAM)` | 1 |
 | `packages/core/src/hooks.ts` | `devtools_switch` | `cookies.get(DEVTOOLS_COOKIE)` | 1 |
 | `packages/core/src/hooks.ts` | `router_fetched` | `headers.get('x-ogygia-spa')` | 1 |
@@ -42,7 +43,7 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 | `packages/core/src/server/islands-endpoint.ts` | `#region_answer` | `headers.get('sec-fetch-site')` | 1 |
 | `packages/core/src/server/islands-endpoint.ts` | `#region_answer` | `searchParams('pv')` | 1 |
 | `packages/core/src/server/islands-endpoint.ts` | `#region_answer` | `searchParams('renew')` | 1 |
-| `packages/core/src/server/islands-endpoint.ts` | `#region_session` | `cookies.get(session_cookie)` | 1 |
+| `packages/core/src/server/islands-endpoint.ts` | `#visitor_session` | `cookies.get(session_cookie)` | 1 |
 | `packages/core/src/server/islands-endpoint.ts` | `render_batch` | `headers.get('sec-fetch-site')` | 1 |
 | `packages/core/src/server/page-facts.ts` | `look_up_page` | `headers.get(PAGE_FACTS_ROUTE_HEADER)` | 1 |
 | `packages/core/src/server/personal-response.ts` | `mark_cut` | `headers.get('cache-control')` | 1 |
