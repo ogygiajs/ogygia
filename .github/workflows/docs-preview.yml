@@ -10,11 +10,10 @@ name: docs preview
 #
 # Forks never get a preview: the job needs a token that can push. A push made with GITHUB_TOKEN
 # starts no workflow, and no workflow's `push` or `create` trigger matches a `docs-preview/` branch
-# (internal/checks/workflow-branches.test.ts), so CI never runs on a preview branch. The docs'
-# Vercel project builds main and latest only (apps/docs/vercel.json). `.cf-preview` is tracked on no
-# other branch (the same test). A run pushes nothing unless the PR is still open, still labelled and
-# still at the run's commit (.github/scripts/docs-preview-current.ts): a re-run after a newer push,
-# after the label came off or after the PR closed leaves no branch behind.
+# (internal/checks/workflow-branches.test.ts), so CI never runs on a preview branch. `.cf-preview` is
+# tracked on no other branch (the same test). A run pushes nothing unless the PR is still open, still
+# labelled and still at the run's commit (.github/scripts/docs-preview-current.ts): a re-run after a
+# newer push, after the label came off or after the PR closed leaves no branch behind.
 
 on:
   pull_request:
