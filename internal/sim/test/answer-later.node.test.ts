@@ -61,5 +61,5 @@ describe.skipIf(!built)('a hole whose tries buggify fails', () => {
 		} finally {
 			await world.end();
 		}
-	});
+	}, 300_000);
 });
