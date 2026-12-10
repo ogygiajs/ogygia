@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { catalog_bumped, highest, stale_resolutions } from './upstream-bump.ts';
+import { catalog_bumped, highest, peer_dev_entries, stale_resolutions } from './upstream-bump.ts';
 
 const WORKSPACE = `packages:
   - 'packages/*'
@@ -97,6 +97,27 @@ test('a package that pins svelte or kit through a named catalog keeps its own ve
 		LATEST
 	);
 	assert.deepEqual(out, []);
+});
+
+test('a branch whose package only peers on svelte gets a default-catalog dev entry, so the bump reaches it', () => {
+	const peer_only = {
+		name: 'ogygia',
+		peerDependencies: { svelte: 'catalog:peers', '@sveltejs/kit': 'catalog:peers' },
+		devDependencies: { '@sveltejs/kit': 'catalog:', typescript: 'catalog:' }
+	};
+	assert.deepEqual(peer_dev_entries(peer_only), {
+		...peer_only,
+		devDependencies: { '@sveltejs/kit': 'catalog:', typescript: 'catalog:', svelte: 'catalog:' }
+	});
+	assert.equal(
+		peer_dev_entries({
+			peerDependencies: { svelte: '^5' },
+			dependencies: { svelte: 'catalog:kit3' }
+		}),
+		undefined,
+		'a package with its own entry keeps it, named catalog or not'
+	);
+	assert.equal(peer_dev_entries({ name: 'no-peers' }), undefined);
 });
 
 test('every workspace package that peers on svelte or kit also builds against the default catalog', () => {

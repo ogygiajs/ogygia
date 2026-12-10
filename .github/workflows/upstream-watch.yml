@@ -23,7 +23,10 @@ jobs:
   upstream:
     name: upstream (SvelteKit ${{ matrix.kit }} on ${{ matrix.ref }})
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    # Every e2e suite runs here one at a time on one runner (e2e.yml spreads them over a dozen jobs):
+    # about 20 minutes of baseline and checks, then over an hour of e2e. At 40 minutes the job was
+    # cancelled mid-e2e on every main line, so the run went red with no verdict and filed nothing.
+    timeout-minutes: 150
     strategy:
       # one red line must not cancel the other: both verdicts in one run
       fail-fast: false
@@ -32,8 +35,8 @@ jobs:
           # main supports SvelteKit 2 AND 3: both. `^2` takes the newest 2.x, never a 3.
           - { kit: 2, ref: main, kit_spec: '^2' }
           - { kit: 3, ref: main, kit_spec: 'latest' }
-          # kit3 is the SvelteKit-3-only line (#133)
-          - { kit: 3, ref: kit3, kit_spec: 'latest' }
+          # (the SvelteKit-3-only line, kit3 #133, is parked: main's Kit 3 leg covers Kit 3 until
+          # it moves again, and a third serial e2e leg costs over an hour a week)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
