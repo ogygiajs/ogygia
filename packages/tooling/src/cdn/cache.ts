@@ -2,6 +2,8 @@
  * The one fake CDN: a shared cache between a request and an origin, on a clock the caller owns.
  * No network, no timers and no globals, so the simulator (virtual time), the e2e edge emulators
  * (real HTTP) and unit tests all run the same cache.
+ *
+ * @packageDocumentation
  */
 import { etag_matches, read_directives } from './directives.ts';
 import { PROFILES, type Profile, type ProfileName } from './profiles.ts';
@@ -49,7 +51,6 @@ interface Entry {
 	readonly varied: readonly string[];
 	readonly tags: readonly string[];
 	readonly made_for: Headers;
-	/** when it was stored, and how old it already was then (an `Age` from a cache behind) */
 	readonly stored_at: number;
 	readonly age: number;
 	readonly fresh_until: number;
@@ -80,7 +81,6 @@ const list = (value: string | null): string[] =>
 		.map((v) => v.trim())
 		.filter(Boolean);
 
-/** How long this cache may keep `response`, in seconds, or null when it may not. */
 function lifetime_of(profile: Profile, request: Request, response: Response): Lifetime | null {
 	if (profile.force_ttl !== null)
 		return response.status < 500 && response.status !== 304
@@ -453,8 +453,8 @@ function matches(entry: Entry, target: PurgeTarget): boolean {
 }
 
 /** Caches in a row, the first nearest the visitor, as one thing to ask. */
-export function chain(caches: readonly FakeCdn[], origin: Origin): Origin {
-	return caches.reduceRight<Origin>(
+export function chain(layers: readonly FakeCdn[], origin: Origin): Origin {
+	return layers.reduceRight<Origin>(
 		(behind, cdn) => (request) => cdn.fetch(request, behind),
 		origin
 	);

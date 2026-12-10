@@ -1,6 +1,8 @@
 /**
  * How a fake CDN reads an answer's cache headers. Written apart from ogygia's own readers on
  * purpose: a fake that shared them could not catch them being wrong.
+ *
+ * @packageDocumentation
  */
 
 /** What an answer tells a shared cache. */

@@ -218,6 +218,17 @@ describe('stale copies and revalidation', () => {
 		}
 	);
 
+	it('a revalidation that fails behind a stale answer keeps the stale copy', async () => {
+		const r = rig();
+		r.origin.headers = { 'cache-control': 'max-age=10, stale-while-revalidate=10' };
+		await r.get();
+		r.wait(15);
+		r.origin.down = true;
+		expect((await r.get()).outcome).toBe('stale');
+		await r.cdn.settled();
+		expect(await r.get()).toMatchObject({ outcome: 'stale', body: 'answer 1' });
+	});
+
 	it('must-revalidate forbids both', async () => {
 		const r = rig();
 		r.origin.headers = {
@@ -411,6 +422,15 @@ describe('ESI', () => {
 		}
 		expect(cdn.includes).toBe(2);
 		expect(cdn.hits).toBe(1);
+	});
+
+	it('leaves out an include its origin could not answer', async () => {
+		const cdn = new FakeCdn('akamai', { now: () => 0 });
+		const served = await cdn.fetch(new Request('https://app.test/page'), async (request) => {
+			if (new URL(request.url).pathname === '/hole') throw new Error('origin down');
+			return origin(request);
+		});
+		expect(await served.text()).toBe('<a></a>');
 	});
 
 	it('passes the tags through a CDN with no ESI', async () => {

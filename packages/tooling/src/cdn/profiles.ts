@@ -2,6 +2,8 @@
  * The CDNs a test can put in front of an origin. Each profile is a MODEL of what matters to ogygia
  * (what is stored, under which key, for how long, who may get it), not a certification of a vendor:
  * a real CDN's behavior also depends on how it is configured.
+ *
+ * @packageDocumentation
  */
 
 /** How one shared cache behaves. */
