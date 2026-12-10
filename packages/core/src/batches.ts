@@ -29,7 +29,6 @@ export type BatchGroups = { batches: string[][]; alone: string[] };
  * to say: ./runtime/region-endpoint-url.ts `joins_batch`.)
  */
 export function batchable(endpoint: string): boolean {
-	// (`smax=0` is a hole inside a public one: its answer is its visitor's, and batches)
 	return !endpoint.includes('&ttl=') && !PUBLIC_HOLE_RE.test(endpoint);
 }
 

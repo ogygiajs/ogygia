@@ -135,7 +135,6 @@ export const claim_fields = (c: RegionClaim): string[] => [
 	c.ttl,
 	c.render,
 	c.wakes,
-	// (only when there is one: every other hole signs the same bytes it always did)
 	...(c.smax ? [c.smax] : [])
 ];
 

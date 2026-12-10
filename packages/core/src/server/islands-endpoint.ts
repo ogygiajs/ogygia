@@ -34,7 +34,13 @@ import { is_region_ttl, is_signed_number, region_verify } from './capability-che
 import { expiry_refusal } from './shared-cache.ts';
 import { app_lifetime } from './region-endpoint.ts';
 import { cut_render, mark_cut } from './personal-response.ts';
-import { HOLE_CACHE, hole_view, public_cache_off, say_public_leak } from './hole-view.ts';
+import {
+	HOLE_CACHE,
+	hole_view,
+	is_stranger,
+	public_cache_off,
+	say_public_leak
+} from './hole-view.ts';
 import { create_region_request, type RegionRequest } from './region-request.ts';
 import { render_cache_key, cached_render, type RenderKey } from './render-cache.ts';
 import { render as render_policy } from '../policies.ts';
@@ -169,7 +175,6 @@ function capability_of(params: URLSearchParams): Capability {
 	};
 }
 
-/** A hole a shared cache may keep: its capability signs a shared lifetime. */
 function is_public(cap: Capability): boolean {
 	return cap.smax !== '' && cap.smax !== '0';
 }
@@ -434,7 +439,7 @@ export class IslandsEndpoint {
 		reads_page_data: boolean
 	): Promise<{ key: RenderKey; ttl: number } | undefined> {
 		if (ttl <= 0) return undefined;
-		observe_reads(event, facts_of(event.request).reads);
+		if (!is_stranger(event.request)) observe_reads(event, facts_of(event.request).reads);
 		let facts: string | null = null;
 		if (reads_page_data) {
 			await kit_page_ready(true);
@@ -602,7 +607,6 @@ export class IslandsEndpoint {
 		const cap = capability_of(new URLSearchParams(endpoint.slice(q + 1)));
 		const { id, payload, sig } = cap;
 
-		// (a public hole's answer is its own GET, which a CDN can keep: never a batch parcel)
 		if (is_public(cap) || this.#capability_precheck(cap) || !r.go('prechecked')) return null;
 		if (!r.go('probed') || (ip !== undefined && this.#host.probe_rate.limited(ip))) return null;
 		if (!this.#verify_region_mac(cap, event) || !r.go('verified')) return null;
@@ -756,10 +760,6 @@ export class IslandsEndpoint {
 		}
 		if (!r.go('verified')) return region_denied('sig');
 
-		// Cache policy travels signed in the URL (server/hole-view.ts `HOLE_CACHE`): `ttl` lets this
-		// browser keep the answer, `smax` lets a shared cache keep it too, neither means `no-store`. A
-		// renewed answer is never cached: the browser would keep serving it for the OLD (expired)
-		// address the runtime is moving off.
 		const shared = is_public(cap);
 		const off = shared && public_cache_off();
 		const policy = (leaked: boolean): string => {
@@ -807,8 +807,6 @@ export class IslandsEndpoint {
 		if (!props) return region_denied('props');
 
 		const ttl = Number(ttl_raw) || 0;
-		// A public hole renders as a logged-out stranger, and has no page: its page's data was made
-		// with one visitor's inputs.
 		const view = hole_view(shared, event);
 		const reads_page_data = !shared && this.#host.reads_page_data(target);
 		if (!shared)
@@ -835,7 +833,6 @@ export class IslandsEndpoint {
 				reads_page_data
 			)
 		);
-		/** The answer's `cache-control`, asked once everything that renders it has run. */
 		const cache_policy = (): string => {
 			const read = view.leaked();
 			if (read !== null) say_public_leak(region_name?.[target] ?? target, read);
@@ -858,7 +855,6 @@ export class IslandsEndpoint {
 		// credentials: the profiler's logged-in user): no other visitor's answer tells how loaded the
 		// server is
 		const timed =
-			// (a CDN would hand one visitor's timing to everyone)
 			!shared &&
 			timing.queue_ms !== undefined &&
 			(dev_server() ||
@@ -916,9 +912,6 @@ export class IslandsEndpoint {
 				status: 200,
 				headers: {
 					'content-type': 'text/html; charset=utf-8',
-					// Per-hole policy signed into the URL (see `policy` above). A hole is `no-store`
-					// (dynamic) unless its preset's `maxAge` lets this browser keep it (`private`: it is
-					// cookie-personalized), or its `public` + `sMaxAge` let a shared cache keep it.
 					'cache-control': cache_control,
 					...renew_headers,
 					...server_timing
