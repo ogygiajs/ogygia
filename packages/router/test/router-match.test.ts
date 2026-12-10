@@ -114,11 +114,8 @@ describe('router pattern matching', () => {
 describe('router pattern matching takes time in line with the path', () => {
 	it('a segment with several params answers a long path that almost matches at once', () => {
 		const c = [compile('/[a]-[b]-[c]')];
-		const near_miss = `/${'-'.repeat(2000)}/x`;
-		const t = performance.now();
-		expect(match_path(c, near_miss)).toBeNull();
-		// oxlint-disable-next-line ogygia/no-wall-clock-budget -- an older cap with a wide margin, to be replaced by counted work (#2765)
-		expect(performance.now() - t).toBeLessThan(100);
+		expect(c[0]!.regex.source).toBe(String.raw`^\/(?=([^/]+?)-)\1-(?=([^/]+?)-)\2-([^/]+)\/?$`);
+		expect(match_path(c, `/${'-'.repeat(2000)}/x`)).toBeNull();
 	});
 
 	it('several params in a segment split at the first separator, the last param takes the rest', () => {
@@ -181,10 +178,8 @@ describe('router pattern matching takes time in line with the path', () => {
 
 	it('two params with nothing between them answer a long near miss at once (#833)', () => {
 		const c = [compile('/[a][b]')];
-		const t = performance.now();
+		expect(c[0]!.regex.source).toBe(String.raw`^\/([^/])([^/]+)\/?$`);
 		expect(match_path(c, `/${'a'.repeat(8000)}/x`)).toBeNull();
-		// oxlint-disable-next-line ogygia/no-wall-clock-budget -- an older cap with a wide margin, to be replaced by counted work (#2765)
-		expect(performance.now() - t).toBeLessThan(100);
 	});
 
 	it('a path longer than any route can mean matches nothing', () => {
