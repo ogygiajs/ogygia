@@ -204,6 +204,30 @@ export function document_plugin(
 		return out;
 	};
 
+	const source_of = (node: NodeView): string | null => {
+		if (node.type === 'code_span') return node.text_content;
+		const at = node.type === 'mustache' ? node.position : undefined;
+		return at?.end ? source.slice(at.start.offset, at.end.offset) : null;
+	};
+	const alt_text = (node: NodeView, ctx: PluginContext): string => {
+		let out = '';
+		for (let c = node.first_child; c; c = c.next)
+			out += source_of(c) ?? (c.first_child ? alt_text(c, ctx) : ctx.text(c));
+		return out;
+	};
+	const keep_alt = (node: NodeView): void => {
+		for (let c = node.first_child; c; c = c.next) {
+			const text = source_of(c);
+			if (text === null) {
+				keep_alt(c);
+				continue;
+			}
+			while (c.first_child) c.first_child.remove();
+			c.type = 'emphasis';
+			c.append('text', escape_braces(escape_markup(text)));
+		}
+	};
+
 	const fixed_id = (ctx: PluginContext, id: string, heading: string): string => {
 		try {
 			return ctx.id(id, { fixed: true });
@@ -331,7 +355,12 @@ export function document_plugin(
 				};
 			}
 		},
-		image: { parse: (node, ctx) => () => overridden(node, ctx.text(node)) },
+		image: {
+			parse: (node, ctx) => () => {
+				overridden(node, alt_text(node, ctx));
+				keep_alt(node);
+			}
+		},
 		code_fence: {
 			parse(node) {
 				return () => {

@@ -180,6 +180,30 @@ bench(
 	}
 );
 
+function image_page(images: number): string {
+	return Array.from(
+		{ length: images },
+		(_, i) =>
+			`![${sentence(i, 6)} \`code ${i}\` {value_${i}} _${sentence(i + 1, 3)}_](/img/${i}.png)\n\n`
+	).join('');
+}
+
+bench(
+	'images: the alt text of a page of images with code spans and braces, plain and overridden',
+	({ source }) => {
+		let n = 0;
+		for (const overrides of [[], ['img']] as const) {
+			const doc = document_plugin(source, { ...DOCUMENT, overrides });
+			n += compile(source, { highlight: false, parse_plugins: [doc.plugin] }).code.length;
+		}
+		return n;
+	},
+	{
+		setup: () => ({ source: image_page(40) }),
+		scale: (_ctx, k) => ({ source: image_page(40 * k) })
+	}
+);
+
 class Fresh {
 	#round = 0;
 	of(source: string): string {

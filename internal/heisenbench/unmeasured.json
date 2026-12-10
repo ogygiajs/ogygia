@@ -11489,10 +11489,6 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
-			"id": "packages/content/src/markdown/document.ts > as_html",
-			"reason": "turns one mdsvex node view (a live tree node, not cloneable) into an html node: clears its attrs and sets its tag and attributes"
-		},
-		{
 			"id": "packages/content/src/markdown/document.ts > table_handlers > cells",
 			"reason": "one table row's cells (mdsvex node views, not cloneable) to th or td with their alignment, linear in the row; only with a table part override; the overrides tests run it"
 		},
@@ -11525,24 +11521,12 @@
 			"reason": "at the document's end, prepends a slotted disabled checkbox and a space to one task item node view (not cloneable)"
 		},
 		{
-			"id": "packages/content/src/markdown/document.ts > document_plugin > overridden > push:0~499a20",
-			"reason": "slots one node view (not cloneable) at the document's end, after mdsvex's inline parse settled it"
-		},
-		{
 			"id": "packages/content/src/markdown/document.ts > document_plugin > parse",
 			"reason": "the step mdsvex calls for each node of an overridden element type with no step of its own (a node view, not cloneable); it returns the step below"
 		},
 		{
 			"id": "packages/content/src/markdown/document.ts > document_plugin > parse > <anonymous>~2508a9",
 			"reason": "hands one node view of an overridden element type (not cloneable) to overridden; the overrides tests and the page fuzz run it"
-		},
-		{
-			"id": "packages/content/src/markdown/document.ts > document_plugin > plugin > image > parse",
-			"reason": "the image step mdsvex calls with a node view and its plugin context (not cloneable); it returns the step below"
-		},
-		{
-			"id": "packages/content/src/markdown/document.ts > document_plugin > plugin > image > parse > <anonymous>~9f458e",
-			"reason": "hands one image node view (not cloneable) and its alt text to overridden; the image override tests run it"
 		},
 		{
 			"id": "packages/content/src/markdown/document.ts > table_handlers > table > parse",
@@ -11563,10 +11547,6 @@
 		{
 			"id": "packages/content/src/markdown/document.ts > table_handlers > table_row > parse > <anonymous>~8edab3",
 			"reason": "wraps the rows after a table's header in one tbody node (node views, not cloneable)"
-		},
-		{
-			"id": "packages/content/src/markdown/document.ts > slot",
-			"reason": "copies one node view's string attrs (not cloneable) onto the override slot, escaped, and for an image its alt in place of its children; linear in the attrs and the alt"
 		},
 		{
 			"id": "packages/content/src/markdown/document.ts > tag_of",

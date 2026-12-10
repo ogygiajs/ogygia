@@ -164,7 +164,15 @@ bench(
 				{ length: 20 },
 				(_, i) => `export const c${i} = import.meta.og.code('x${i}');`
 			).join('\n'),
-			page: `<script>\n\tconst c = import.meta.og.code('x');\n</script>\n\n# A post\n\nText with \`import.meta.og.code\` in a code span.\n`,
+			page: `${dedent`
+				<script>
+					const c = import.meta.og.code('x');
+				</script>
+
+				# A post
+
+				Text with \`import.meta.og.code\` in a code span.
+			`}\n`,
 			foreign: `export const t = 'import.meta.og.code(x)';\n// import.meta.og.code('y')`,
 			missing: `export const v = import.meta.og.md('# x');`
 		})
