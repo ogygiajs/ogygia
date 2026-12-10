@@ -50,8 +50,10 @@ export const ORIGIN = 'https://app.test';
 /** The attribute on every element of HTML another origin answers (`no_foreign_html` looks for it). */
 export const FOREIGN_MARK = 'data-sim-foreign';
 
-/** The buggify points that lose an answer on the way, as a dropped request does. */
-export const LOSSY_POINTS: readonly string[] = ['hole.fetch-lost'];
+/** The buggify points that lose an answer on the way, as a dropped request or a server's 503 does:
+ *  a hole's fetch lost, a batch of holes refused (its holes end on their fallbacks). A reference
+ *  load is spared them, and a document one fired in is faulted (test/lost-answers.node.test.ts). */
+export const LOSSY_POINTS: readonly string[] = ['hole.fetch-lost', 'batch.refused'];
 
 /** The buggify points that fail a hole's try, which the hole tries again: an answer "later" (a
  *  429), a batch refused (a 503), failed, broken, stalled or short of a part. A hole whose three
