@@ -13,6 +13,7 @@ import { no_macro_in_svelte } from './rules/no-macro-in-svelte.ts';
 import { no_promise_cache } from './rules/no-promise-cache.ts';
 import { no_silent_failures } from './rules/no-silent-failures.ts';
 import { no_string_concat } from './rules/no-string-concat.ts';
+import { no_wall_clock_budget } from './rules/no-wall-clock-budget.ts';
 import { one_hash } from './rules/one-hash.ts';
 import { one_message_link } from './rules/one-message-link.ts';
 import { one_markup_walk } from './rules/one-markup-walk.ts';
@@ -46,6 +47,7 @@ export default {
 		'dispose-by-close': dispose_by_close,
 		'tests-read-source': tests_read_source,
 		'fake-timers-whole': fake_timers_whole,
+		'no-wall-clock-budget': no_wall_clock_budget,
 		'downloads-heard': downloads_heard,
 		'one-signed-hop': one_signed_hop,
 		'prefer-class-for-state': prefer_class_for_state,

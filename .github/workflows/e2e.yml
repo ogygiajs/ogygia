@@ -196,7 +196,7 @@ jobs:
     # fork's code, never a push (which writes the turbo cache). No variable: GitHub's runner
     # (internal/checks/check-runner.test.ts)
     runs-on: "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && vars.CI_RUNNER || 'ubuntu-latest' }}"
-    timeout-minutes: 30
+    timeout-minutes: 40
     # (a change to the CI graph itself runs every task, none replayed from the cache: #1926)
     env:
       TURBO_FORCE: ${{ needs.plan.outputs.force == 'true' && 'true' || '' }}
@@ -290,6 +290,15 @@ jobs:
       - name: Type-check (build:lib, every package's check)
         run: pnpm run check --concurrency=2
         # (the browser projects in Chromium here; the other engines in the `browsers` jobs)
+        env:
+          OGYGIA_BROWSERS: chromium
+
+      # the unit test files this PR adds or edits, three more times each, shuffled with every core
+      # kept busy: a test that passes only on a quiet runner or in one order fails on its own PR
+      # (.github/scripts/stable-tests.ts; locally `pnpm stable`)
+      - name: Changed tests stay green, repeated under load
+        if: github.event_name == 'pull_request'
+        run: node .github/scripts/stable-tests.ts
         env:
           OGYGIA_BROWSERS: chromium
 

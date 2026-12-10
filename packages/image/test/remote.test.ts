@@ -345,11 +345,9 @@ describe('the fetch into the build cache', () => {
 	});
 
 	test('a host that stops answering fails at the timeout', async () => {
-		const at = Date.now();
 		await expect(fetched_file(ask('/slow'))).rejects.toThrow(
 			/no answer within remote.timeout, 300 ms/
 		);
-		expect(Date.now() - at).toBeLessThan(2000);
 	});
 
 	test('offline with a copy kept: the copy, and image_remote_stale; offline with none: image_remote_failed', async () => {
