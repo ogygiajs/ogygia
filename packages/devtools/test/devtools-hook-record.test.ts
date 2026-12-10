@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { record_hook } from '../src/devtools/hook-record.ts';
 import { hook_entries, on_hook } from '../src/devtools/hook-entries.ts';
 
@@ -13,6 +13,10 @@ const region = (attrs: Record<string, string>, connected = true) =>
 beforeEach(() => {
 	delete (globalThis as Record<symbol, unknown>)[RECORD];
 	vi.unstubAllGlobals();
+});
+
+afterEach(() => {
+	vi.restoreAllMocks();
 });
 
 describe('the hook record', () => {

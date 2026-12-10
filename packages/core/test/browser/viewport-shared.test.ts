@@ -81,12 +81,12 @@ test('a watcher that joins late gets the last known state (the browser will not 
 
 test('a visible island woken on screen gets its turn without the 48 ms snapshot wait', async () => {
 	const el = box();
-	register_region(el, lifeOf(scope())); // the scheduler's snapshot (at connect)
-	let woke_at = 0;
-	once_on_screen(el, '0px', () => (woke_at = performance.now())); // the island's wake, same margin
-	await expect.poll(() => woke_at > 0).toBe(true);
 	const frozen = vi.spyOn(performance, 'now').mockReturnValue(performance.now());
 	try {
+		register_region(el, lifeOf(scope())); // the scheduler's snapshot (at connect)
+		let woke = false;
+		once_on_screen(el, '0px', () => (woke = true)); // the island's wake, same margin
+		await expect.poll(() => woke).toBe(true);
 		await hydrate_turn(el);
 	} finally {
 		frozen.mockRestore();

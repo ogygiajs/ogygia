@@ -165,7 +165,9 @@ test.describe('profiler on a serverless host', () => {
 		expect(res.status()).toBe(200);
 		const { dump } = await res.json();
 		const extras = dump.extras ?? dump;
-		expect(dump.meta.budget_note).toContain('serverless budget');
+		expect(dump.meta.budget_note, 'the 30 s cut less its 5 s reserve').toContain(
+			'25 s serverless budget'
+		);
 		const ran = Number(/^Ran (\d+) of 50 renders/.exec(dump.meta.budget_note)?.[1]);
 		expect(ran, dump.meta.budget_note).toBeGreaterThan(0);
 		expect(ran, dump.meta.budget_note).toBeLessThan(50);

@@ -13,6 +13,7 @@ function without_scheduler(): void {
 }
 
 afterEach(() => {
+	vi.restoreAllMocks();
 	if (real) Object.defineProperty(globalThis, 'scheduler', real);
 	else delete g.scheduler;
 });
