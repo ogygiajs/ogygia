@@ -21,7 +21,8 @@ CountsOnlyWhatWasSent(counted, failed, out) == counted = failed + (IF out THEN 1
 
 \* holes.md 5.1: a hole whose fetch failed "waits in the page's retries". The page's retries: "Its
 \* answer lets every waiting hole ask", and a try the policy's tries or the budget refuse "gives every
-\* waiting hole up". The changelog of #2394: "its regions ask again together". Once the page is calm again, no hole is left waiting.
+\* waiting hole up". The changelog of #2394: "its regions ask again together". Once the page is
+\* calm again, no hole is left waiting.
 LetGoTogether(calm, any_waiting) == calm => ~any_waiting
 
 \* AGENTS.md: "A wait never hangs." A hole that waits for the page's try asks, is given up, or

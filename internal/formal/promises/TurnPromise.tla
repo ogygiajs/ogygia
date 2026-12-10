@@ -6,8 +6,8 @@ EXTENDS Prelude
 \* The devtools docs, waiting for its turn: "islands hydrate one per task".
 OnePerTask(given) == Cardinality(given) <= 1
 
-\* The devtools docs: "islands hydrate one per task, the ones in view first": a turn goes to a region out of the viewport only
-\* when no region in it waits.
+\* The devtools docs: "islands hydrate one per task, the ones in view first": a turn goes to a
+\* region out of the viewport only when no region in it waits.
 ViewportFirst(to_rest, viewport_waiting) == to_rest => ~viewport_waiting
 
 \* region-wake.md: "A region that left the page wakes nothing", and 4.5: the region left, so what

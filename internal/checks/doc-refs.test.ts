@@ -254,6 +254,52 @@ test('a promise may quote AGENTS.md, a note, the public docs, a changelog and pa
 	]);
 });
 
+test('a quote found only in FORMAL.md, which retells the promises, is no doc a promise may quote', () => {
+	const files = {
+		'internal/notes/FORMAL.md': 'Each promise says: a wait never hangs.\n',
+		'internal/formal/promises/P.tla': '\\* "a wait never hangs"\n'
+	};
+	assert.deepEqual(check_doc_refs(repo(files)), [
+		'internal/formal/promises/P.tla:1: quotes "a wait never hangs", which the docs a promise may quote no longer say. A promise quotes the docs; if they do not say it, ask the owner before writing it'
+	]);
+});
+
+test('a quote found only in source code or a line comment, not its JSDoc, is no doc a promise may quote', () => {
+	const files = {
+		'AGENTS.md': '',
+		'packages/core/src/w.ts': dedent`
+			/** Waits for its turn. */
+			// a wait never hangs
+			const note = 'one flight per key';
+		`,
+		'internal/formal/promises/P.tla':
+			'\\* "Waits for its turn" / "a wait never hangs" / "one flight per key"\n'
+	};
+	assert.deepEqual(check_doc_refs(repo(files)), [
+		'internal/formal/promises/P.tla:1: quotes "a wait never hangs", which the docs a promise may quote no longer say. A promise quotes the docs; if they do not say it, ask the owner before writing it',
+		'internal/formal/promises/P.tla:1: quotes "one flight per key", which the docs a promise may quote no longer say. A promise quotes the docs; if they do not say it, ask the owner before writing it'
+	]);
+});
+
+test("a promise may quote a message's words, which its /e page prints, but not the code around them", () => {
+	const files = {
+		'AGENTS.md': '',
+		'packages/core/src/messages/core.ts': dedent`
+			const gone = 'the region is gone';
+			export const ERRORS = {
+				x: { text: () => prose\`
+					region threw while it rendered, so it is taken down; \\\`x\\\` goes on
+				\` }
+			};
+		`,
+		'internal/formal/promises/P.tla':
+			'\\* "so it is taken down; x goes on" / "the region is gone"\n'
+	};
+	assert.deepEqual(check_doc_refs(repo(files)), [
+		'internal/formal/promises/P.tla:1: quotes "the region is gone", which the docs a promise may quote no longer say. A promise quotes the docs; if they do not say it, ask the owner before writing it'
+	]);
+});
+
 test('a repository with no agent doc or no promise fails: there is nothing to check', () => {
 	assert.deepEqual(check_doc_refs({ files: ['a.ts'], read: () => '' }), [
 		'no agent doc found (AGENTS.md, CONTRIBUTING.md, …)',

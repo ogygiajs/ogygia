@@ -38,8 +38,7 @@ FailureSaid(failed, settled, said) == (failed /\ settled) => said
 FailureShows(failed, settled, in_failed) == (failed /\ settled) => in_failed
 
 \* `region_rerender_failed`: a region that "threw while it rendered after it woke, so it is taken
-\* down"; the changeset of #2376, of a first effect that throws: "the region is
-\* taken down". A region whose wake failed holds no island.
+\* down"; its `/e` page: "the region is taken down". A region whose wake failed holds no island.
 FailedHoldsNothing(failed, live) == failed => ~live
 
 \* The wake machine's JSDoc, `failed`: "or its code's tries ran out, and its server markup stays

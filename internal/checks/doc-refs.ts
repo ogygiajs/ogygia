@@ -12,8 +12,9 @@
  * - every section any tracked file cites in a markdown file is a heading there: `<note>.md §4`,
  *   `<note>.md "Heading"` (or `, "Heading"`), `<note>.md#anchor`, `<note>.md, Rung 2`;
  * - every line a formal promise (`internal/formal/promises/*.tla`) quotes is still
- *   in the docs it may quote: the machine README, AGENTS.md, the notes, the public docs, the
- *   packages' changelogs and the JSDoc of their source;
+ *   in the docs it may quote: the machine README, AGENTS.md, the notes (not FORMAL.md, which
+ *   retells the promises), the public docs, the packages' changelogs, the JSDoc of their source
+ *   and the words of their messages (each code's `/e` page);
  * - no paragraph of the skill is written twice.
  *
  * A path git ignores (build output: `dist/`, a results file) is not checked. Finding no agent doc,
@@ -42,7 +43,19 @@ const CITE_RE =
 	/([\w./-]*[\w-]\.md)`?(?:\]\([^)\s]*\))?(?:#([\w-]+)|\)?,?\s+(?:§\s?(\d+)|"([^"\n]{3,80})"|“([^”\n]{3,80})”|Rung\s+(\d+)))/g;
 const PROMISE_RE = /^internal\/formal\/promises\/[^/]+\.tla$/;
 const QUOTED_SOURCE_RE =
-	/^(AGENTS\.md|packages\/machine\/README\.md|packages\/[^/]+\/src\/.+\.ts|packages\/[^/]+\/CHANGELOG\.md|internal\/notes\/.+\.md|apps\/docs\/src\/content\/.+\.svx)$/;
+	/^(AGENTS\.md|packages\/machine\/README\.md|packages\/[^/]+\/src\/.+\.ts|packages\/[^/]+\/CHANGELOG\.md|internal\/notes\/(?!FORMAL\.md$).+\.md|apps\/docs\/src\/content\/.+\.svx)$/;
+const QUOTED_TS_RE = /\/\*\*[\s\S]*?\*\//g;
+const QUOTED_MESSAGE_TS_RE = /\/\*\*[\s\S]*?\*\/|prose`((?:[^`\\]|\\.)*)`/g;
+const quotable = (file: string, text: string): string =>
+	file.endsWith('.ts')
+		? [
+				...text.matchAll(
+					/\/src\/messages\/[^/]+\.ts$/.test(file) ? QUOTED_MESSAGE_TS_RE : QUOTED_TS_RE
+				)
+			]
+				.map((m) => (m[1] ?? m[0]).replace(/\\`/g, '`'))
+				.join('\n')
+		: text;
 /** Placeholders and patterns, not paths: `packages/<name>/src`, `bench/*.bench.ts`, `e2e/{a,b}`. */
 const NOT_A_PATH_RE = /[<>*{}…$ ]|\.\.\./;
 
@@ -277,7 +290,7 @@ export function check_doc_refs(repo: Repo): string[] {
 	const quoted = plain_words(
 		repo.files
 			.filter((f) => QUOTED_SOURCE_RE.test(f))
-			.map((f) => repo.read(f))
+			.map((f) => quotable(f, repo.read(f)))
 			.join('\n')
 	);
 	for (const file of promises) {
