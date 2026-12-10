@@ -8901,6 +8901,10 @@
 			"reason": "once per store opened: one readdir and one stat per version folder beside it; test/server.test.ts runs it"
 		},
 		{
+			"id": "packages/image/src/store.ts > runtime_store",
+			"reason": "once per live server: two mkdirs, two lstats and the store opened; test/server.test.ts runs it"
+		},
+		{
 			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > group > markup > kept",
 			"reason": "constant work: one object of the compiled code and its file lists, once per compile kept"
 		},

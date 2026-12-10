@@ -9,7 +9,10 @@ const ALTS = [
 	'a *b* _c_ **d**',
 	'a {@html "<b>x</b>"}',
 	'a <span>{b}</span>',
-	'</script><script>alert(1)</script>'
+	'</script><script>alert(1)</script>',
+	'a { b',
+	'a } b',
+	'{ a } }'
 ];
 const ENTITY_G = /&(lt|gt|amp|quot|#39|#123|#125);/g;
 const ENTITY: Readonly<Record<string, string>> = {
