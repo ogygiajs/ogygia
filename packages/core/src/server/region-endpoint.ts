@@ -3,6 +3,7 @@
  * Used by Region's lake branch for `render: 'live'`. Client build gets a stub that returns ''.
  */
 import { signing_key } from './signing-key.ts';
+import { is_stranger } from './hole-view.ts';
 import {
 	session_cookie,
 	region_ttl,
@@ -67,7 +68,9 @@ export const app_lifetime: CapabilityLifetime = capability_lifetime({
 function region_session(): string {
 	if (!session_cookie) return '';
 	try {
-		return get_request_event().cookies.get(session_cookie) ?? '';
+		const event = get_request_event();
+		if (is_stranger(event.request)) return '';
+		return event.cookies.get(session_cookie) ?? '';
 		// oxlint-disable-next-line ogygia/no-silent-failures -- off-request (prerender): no session to seal, as said above
 	} catch {
 		return '';
@@ -142,14 +145,18 @@ export function reuse_known_region(fp: string): boolean {
  *   can't be re-pointed at a longer browser cache.
  * @param wakes the hole's component hydrates over its answer: signed as `w=1`, so the endpoint
  *   renders the answer inside an island, as the hydrate does (#906)
+ * @param s_max_age a public hole's shared-cache lifetime, signed as `smax` (server/hole-view.ts)
  */
 export function mint_region_capability(
 	entry: string,
 	payload: string,
 	ttl = 0,
-	wakes = false
+	wakes = false,
+	/** a public hole's shared-cache lifetime in seconds (`0`: the hole is its visitor's) */
+	s_max_age = 0
 ): string {
-	const session = region_session();
+	// (a public hole is one address for everyone: sealed to no session)
+	const session = s_max_age > 0 ? '' : region_session();
 	// The app's one lifetime rule (server/capability-lifetime.ts): prerender-grade on a stored or
 	// prerendered page (props are public in the HTML; session sealed empty there), past the shared
 	// cache's life for an anonymous hole on a cacheable document, else the short `ttl` window.
@@ -162,7 +169,15 @@ export function mint_region_capability(
 	// (another schedule, preset or salt) still answers it (compiler/region/identity.ts `renderId`)
 	const render = region_render[entry] ?? '';
 	// for the app's islands endpoint (its audience), without the base: the handle matches by suffix
-	const claim = { id: entry, payload, session, ttl: ttl_field, render, wakes: wakes ? '1' : '' };
+	const claim = {
+		id: entry,
+		payload,
+		session,
+		ttl: ttl_field,
+		render,
+		wakes: wakes ? '1' : '',
+		smax: s_max_age > 0 ? String(Math.floor(s_max_age)) : ''
+	};
 	const sig = region_sign(key.secret, islands_endpoint(), exp, claim);
 	if (DEVTOOLS)
 		record_server_event({ domain: 'server', name: 'server.capability.minted', id: entry, ttl });
@@ -184,7 +199,9 @@ export function mint_server_region(
 	props: Record<string, unknown>,
 	ttl = 0,
 	/** the hole wakes (`wake` on a `render: 'deferred'` mark) */
-	wakes = false
+	wakes = false,
+	/** a public hole's `sMaxAge`, seconds */
+	s_max_age = 0
 ): string {
 	ensure_prop_kinds();
 	// (decoded fresh at the endpoint, never by id: place form keeps the address the same per render)
@@ -202,7 +219,7 @@ export function mint_server_region(
 			max: MAX_REGION_PROPS_LEN
 		});
 	}
-	return mint_region_capability(entry, payload, ttl, wakes);
+	return mint_region_capability(entry, payload, ttl, wakes, s_max_age);
 }
 
 /** HMAC-signed `<endpoint>?id&props&exp&sig` (`handle({ endpoint })`, default `/__ogygia__`) for re-rendering `entry` with `props`. */

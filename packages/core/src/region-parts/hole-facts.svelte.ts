@@ -38,7 +38,8 @@ export class HoleFacts {
 					this.entry,
 					this.#crossing || {},
 					this.#rp.settings.cacheTtl || 0,
-					!!this.wake
+					!!this.wake,
+					this.#rp.settings.sMaxAge || 0
 				) + kit_page_version(this.entry)
 	);
 	entry_url: string = $derived.by(() =>

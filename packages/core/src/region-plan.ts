@@ -17,6 +17,7 @@ export interface RegionSettings {
 	margin?: string;
 	module?: string;
 	cacheTtl?: number;
+	sMaxAge?: number;
 	stitch?: string;
 	prefetch?: string;
 	remount?: string;

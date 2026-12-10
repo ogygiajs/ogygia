@@ -15,7 +15,7 @@ export function strategyKey(mark: { strategy: string; options?: MarkOptions | nu
 	const margin = o.margin != null ? `:margin:${o.margin}` : '';
 	const hmargin = o.hydrateMargin != null ? `:hmargin:${o.hydrateMargin}` : '';
 	if (mark.strategy === 'server')
-		return `defer:${o.when ?? 'load'}${margin}${o.cacheTtlSec != null ? `:ttl:${o.cacheTtlSec}` : ''}${o.stitch ? `:stitch:${o.stitch}` : ''}${o.prefetch ? `:prefetch:${o.prefetch}` : ''}${o.hydrate ? `+hydrate:${o.hydrate}${hmargin}` : ''}`;
+		return `defer:${o.when ?? 'load'}${margin}${o.cacheTtlSec != null ? `:ttl:${o.cacheTtlSec}` : ''}${o.sharedTtlSec != null ? `:public:${o.sharedTtlSec}` : ''}${o.stitch ? `:stitch:${o.stitch}` : ''}${o.prefetch ? `:prefetch:${o.prefetch}` : ''}${o.hydrate ? `+hydrate:${o.hydrate}${hmargin}` : ''}`;
 	if (mark.strategy === 'lake')
 		return `lake:${o.remount || 'cache'}${o.when ? `:when:${o.when}` : ''}${o.maxAgeMs != null ? `:maxAge:${o.maxAgeMs}` : ''}${o.onExpire ? `:onExpire:${o.onExpire}` : ''}${margin}`;
 	if (mark.strategy === 'held') return `region:${o.hydrate || 'raw'}${hmargin}`;

@@ -106,14 +106,14 @@ export function capability_expiry(now_sec: number, ttl_sec: number): number {
 }
 
 /**
- * A signed region capability's query (`?id&r&props&exp&v&ttl&w&sig&k`), the one spelling for a
+ * A signed region capability's query (`?id&r&props&exp&v&ttl&w&smax&sig&k`), the one spelling for a
  * mint and a renewal. Everything from `&exp=` on is the volatile tail (runtime/hash.ts cuts there);
  * `v` is the signature's version (server/hmac.ts `region_verify`); `w=1`, signed, says the hole's
- * component hydrates over the answer (#906); `k`, the minter's key fingerprint, is outside the
+ * component hydrates over the answer (#906); `smax`, signed, is a public hole's shared lifetime; `k`, the minter's key fingerprint, is outside the
  * signature (server/signing-key.ts).
  */
 export function capability_query(
-	c: { id: string; render: string; payload: string; ttl: string; wakes: string },
+	c: { id: string; render: string; payload: string; ttl: string; wakes: string; smax?: string },
 	exp: string,
 	sig: string,
 	k: string
@@ -121,7 +121,8 @@ export function capability_query(
 	const r = c.render ? `&r=${c.render}` : '';
 	const ttl = c.ttl ? `&ttl=${c.ttl}` : '';
 	const w = c.wakes ? `&w=${c.wakes}` : '';
-	return `?id=${encodeURIComponent(c.id)}${r}&props=${c.payload}&exp=${exp}&v=${REGION_CAPABILITY_VERSION}${ttl}${w}&sig=${sig}&k=${k}`;
+	const smax = c.smax ? `&smax=${c.smax}` : '';
+	return `?id=${encodeURIComponent(c.id)}${r}&props=${c.payload}&exp=${exp}&v=${REGION_CAPABILITY_VERSION}${ttl}${w}${smax}&sig=${sig}&k=${k}`;
 }
 
 /** The version every region capability is minted as, and the only one the endpoint takes (its

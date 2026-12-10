@@ -246,6 +246,8 @@ A preset is a named bundle that an import uses with `with { preset: 'name' }`. I
 | --- | --- | --- |
 | `margin` | `visible` | The `rootMargin` for this preset. |
 | `maxAge` | a hole | Lets the browser cache the hole's HTML: `Cache-Control: private, max-age=…`. Absent or `0`: `no-store`. |
+| `sMaxAge` | a hole | Lets a CDN keep the hole's HTML this long: `s-maxage`. Needs `public`. See [Caching on a CDN](/docs/regions/server-islands#public). |
+| `public` | a hole | `'same-for-every-visitor'`, the only value: your declaration that a CDN may serve the HTML to anyone. Needs `sMaxAge`. |
 | `maxAge` | a `render: 'live'` lake | How stale the lake may get before it revalidates. |
 | `onExpire` | a `render: 'live'` lake | Past `maxAge`: `'fetch'` again, or `'empty'` the lake. |
 | `revalidate` | a `render: 'live'` lake | When it revalidates; defaults to its `wake`. `false` turns it off. |

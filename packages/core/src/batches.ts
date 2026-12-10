@@ -23,12 +23,12 @@ const REGION_CALL_RE = /[?&]id=/;
 export type BatchGroups = { batches: string[][]; alone: string[] };
 
 /**
- * Can this hole ride a batch, whatever the clock says? Not one the browser may keep: a `ttl` hole's
- * GET is cacheable, a batch POST never is. (Whether its capability expired is the browser clock's
+ * Can this hole ride a batch, whatever the clock says? Not one a cache may keep: a `ttl` hole's GET
+ * is cacheable by the browser and a public (`smax`) one by a CDN, a batch POST never is. (Whether its capability expired is the browser clock's
  * to say: ./runtime/region-endpoint-url.ts `joins_batch`.)
  */
 export function batchable(endpoint: string): boolean {
-	return !endpoint.includes('&ttl=');
+	return !endpoint.includes('&ttl=') && !endpoint.includes('&smax=');
 }
 
 /**

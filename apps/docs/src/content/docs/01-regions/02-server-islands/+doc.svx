@@ -298,6 +298,42 @@ export default defineConfig({
 <Pricing />
 ```
 
+## Caching on a CDN {#public}
+
+A hole that shows every visitor the same thing, such as a price list, can be kept by a CDN (Akamai, Cloudflare, Fastly). Give its preset `sMaxAge`, how long the CDN may keep it, and `public`, your declaration that it's the same for everyone.
+
+```ts title=vite.config.ts
+ogygia({
+  presets: {
+    prices: {
+      render: 'deferred',
+      maxAge: '1m', // the browser keeps it
+      sMaxAge: '5m', // the CDN keeps it
+      public: 'same-for-every-visitor'
+    }
+  }
+});
+```
+
+The hole is sent with `Cache-Control: public, max-age=60, s-maxage=300`. The two keys only work together, and `public` takes no other value: leaving one out, or writing `public: true`, fails the build.
+
+ogygia doesn't take your word for it. A public hole renders as a logged-out visitor:
+
+- no cookies, and no `authorization`, language, user agent or location headers;
+- empty `event.locals`, no client address, no `page.data`;
+- `event.fetch` sends no credentials.
+
+If the component asks for any of these, it gets nothing, the answer is sent `no-store` so no cache keeps it, and the server logs [`public_hole_read_visitor`](/e/public_hole_read_visitor) with the name of what was read.
+
+> [!WARNING]
+> ogygia can't see data your app keeps outside the request. A module variable that holds the current user, or your own `AsyncLocalStorage`, will end up in the CDN. And when the CDN answers, none of your server code runs, so an auth check in `hooks.server.ts` doesn't happen.
+
+On the CDN, keep the whole URL, query string included, in the cache key. The query string says which hole it is and carries its signature. It's the same for every visitor for about half of [`ttl`](/docs/reference/api#ogygiavite-ttl), then changes.
+
+To turn all of it off without a deploy, set `OGYGIA_PUBLIC_CACHE=off` on the server. Every public hole is then sent as a private one. Copies the CDN already holds stay until you purge them or they expire.
+
+To check your public holes in a test, run the app with `OGYGIA_PUBLIC_CACHE=off`, open a page as two very different users, and compare what each hole shows.
+
 ## Prerendering {#prerender}
 
 A server island works on a page with `export const prerender = true`. The build writes the page as a static file with each hole's fallback and signed URL in it, your CDN serves it, and each hole is rendered per visitor when the page loads. This is called partial prerendering, and the shell needs no server render.

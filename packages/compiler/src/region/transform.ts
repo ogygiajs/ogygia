@@ -166,7 +166,7 @@ export type ImportKeys = {
 	region: string;
 };
 
-type PresetSlot = 'render' | 'wake' | 'fetch' | 'attr' | 'live' | 'stitch';
+type PresetSlot = 'render' | 'wake' | 'fetch' | 'attr' | 'live' | 'stitch' | 'shared';
 
 const PRESET_SLOTS: Readonly<Record<keyof OgygiaPreset, PresetSlot>> = {
 	render: 'render',
@@ -174,6 +174,8 @@ const PRESET_SLOTS: Readonly<Record<keyof OgygiaPreset, PresetSlot>> = {
 	fetch: 'fetch',
 	margin: 'attr',
 	maxAge: 'live',
+	sMaxAge: 'shared',
+	public: 'shared',
 	onExpire: 'live',
 	revalidate: 'live',
 	keep: 'attr',
@@ -521,11 +523,45 @@ function parse_max_age(raw: unknown, err: OptErr, names: string) {
 	throw err(names, `\`remount.maxAge\` must be a number (ms) or duration string.`);
 }
 
-function parse_cache_ttl_sec(raw: unknown, err: OptErr, names: string) {
+const PUBLIC_DECLARATION = 'same-for-every-visitor';
+const MAX_SHARED_TTL_SEC = 9_999_999;
+
+function parse_shared_cache(
+	o: { sMaxAge?: unknown; public?: unknown },
+	attrs: ReadonlyMap<string, string>,
+	fail: (msg: string) => Error
+): number | undefined {
+	if (o.public === undefined && o.sMaxAge === undefined) return undefined;
+	const how = `\`public: '${PUBLIC_DECLARATION}', sMaxAge: '5m'\``;
+	if (o.public === undefined)
+		throw fail(
+			`\`sMaxAge\` lets a CDN serve this HTML to other visitors, so say that it is the same for them: write ${how}.`
+		);
+	if (o.public !== PUBLIC_DECLARATION)
+		throw fail(
+			`\`public\` takes one value, your declaration that every visitor may see this HTML: \`public: '${PUBLIC_DECLARATION}'\`. Anything personal in it is served to whoever asks next.`
+		);
+	if (o.sMaxAge === undefined)
+		throw fail(`\`public\` needs to know how long a CDN may keep the HTML: write ${how}.`);
+	if (!attrs.has('defer'))
+		throw fail(
+			`\`public\` is only valid with \`render: 'deferred'\`: it is a hole's answer a CDN keeps.`
+		);
+	if (attrs.get('stitch') === 'serve')
+		throw fail(
+			`\`public\` and \`stitch: 'serve'\` contradict each other: a stitched hole renders for each visitor into their page. Drop one, or use \`stitch: 'edge'\`.`
+		);
+	const ttl = parse_cache_ttl_sec(o.sMaxAge, (_names, msg) => fail(msg), '', 'sMaxAge');
+	if (ttl === undefined || ttl <= 0 || ttl > MAX_SHARED_TTL_SEC)
+		throw fail(`\`sMaxAge\` must be between 1 and ${MAX_SHARED_TTL_SEC} seconds.`);
+	return ttl;
+}
+
+function parse_cache_ttl_sec(raw: unknown, err: OptErr, names: string, key = 'maxAge') {
 	if (raw == null) return undefined;
 	if (typeof raw === 'number') {
 		if (!Number.isFinite(raw) || raw < 0) {
-			throw err(names, `\`maxAge\` must be a non-negative number of seconds, got ${raw}.`);
+			throw err(names, `\`${key}\` must be a non-negative number of seconds, got ${raw}.`);
 		}
 		return Math.floor(raw);
 	}
@@ -534,7 +570,7 @@ function parse_cache_ttl_sec(raw: unknown, err: OptErr, names: string) {
 		if (!m) {
 			throw err(
 				names,
-				`unknown \`maxAge\` '${raw}'. Use seconds (a number) or a duration like '30s' | '5m' | '1h'.`
+				`unknown \`${key}\` '${raw}'. Use seconds (a number) or a duration like '30s' | '5m' | '1h'.`
 			);
 		}
 		const n = Number(m[1]);
@@ -542,7 +578,7 @@ function parse_cache_ttl_sec(raw: unknown, err: OptErr, names: string) {
 		if (unit === 'ms') return Math.floor(n / 1000);
 		return Math.floor(n * SECONDS_PER_UNIT.get(unit)!);
 	}
-	throw err(names, `\`maxAge\` must be a number of seconds or a duration string.`);
+	throw err(names, `\`${key}\` must be a number of seconds or a duration string.`);
 }
 
 function parse_remount(
@@ -839,6 +875,7 @@ class FileCompilation {
 		let wake_val: string | undefined;
 		let fetch_val: string | undefined;
 		const live_opts: { revalidate?: unknown; maxAge?: unknown; onExpire?: unknown } = {};
+		const shared_opts: { sMaxAge?: unknown; public?: unknown } = {};
 		if (inline.has(import_keys.preset)) {
 			if (inline.size > 1) {
 				throw fail(
@@ -877,6 +914,9 @@ class FileCompilation {
 						break;
 					case 'attr':
 						attrs.set(key as 'margin' | 'keep' | 'prefetch', String(v));
+						break;
+					case 'shared':
+						shared_opts[key as 'sMaxAge' | 'public'] = v;
 						break;
 					case 'stitch':
 						if (v !== true && v !== 'serve' && v !== 'edge') {
@@ -981,6 +1021,9 @@ class FileCompilation {
 				`\`prefetch\` is only valid with \`${import_keys.render}: 'deferred'\` — it warms a hole's HTML ahead of its \`${import_keys.fetch}\` timing; an island's JS is preloaded by the runtime when it wakes, not by \`prefetch\`.`
 			);
 		}
+		const shared_ttl = parse_shared_cache(shared_opts, attrs, (msg) =>
+			fail(`preset '${from_preset}': ${msg}`)
+		);
 		if (from_preset && !attrs.has('hydrate') && !attrs.has('defer')) {
 			throw fail(
 				`${import_keys.preset} '${from_preset}' must set \`render\` or \`wake\` — a margin-only (or empty) preset is a no-op.`
@@ -999,6 +1042,7 @@ class FileCompilation {
 				when: string;
 				margin?: string;
 				cacheTtlSec?: number;
+				sharedTtlSec?: number;
 				stitch?: 'serve' | 'edge';
 				prefetch?: string;
 			} = { when };
@@ -1022,6 +1066,7 @@ class FileCompilation {
 				const ttl = parse_cache_ttl_sec(live_opts.maxAge, err_shim, '');
 				if (ttl != null && ttl > 0) options.cacheTtlSec = ttl;
 			}
+			if (shared_ttl !== undefined) options.sharedTtlSec = shared_ttl;
 			if (attrs.has('stitch')) options.stitch = attrs.get('stitch') as 'serve' | 'edge';
 			return { strategy: 'server', options };
 		}

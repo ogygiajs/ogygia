@@ -152,7 +152,8 @@ const PERSONAL_HEADERS: ReadonlySet<string> = new Set([
 const PERSONAL_HEADER_RE =
 	/client-ip|connecting-ip|(?:^|-)ip(?:-|$)|country|city|geo|latitude|longitude|postal|timezone|session|auth|token|user|email|principal|identity|oidc|jwt|assertion|cert|ssl-client|(?:^|-)(?:s-)?dn(?:-|$)/;
 
-function is_personal_header(name: string): boolean {
+/** A header that names, places or describes one visitor. */
+export function is_personal_header(name: string): boolean {
 	const n = name.toLowerCase();
 	return PERSONAL_HEADERS.has(n) || (!n.startsWith('sec-') && PERSONAL_HEADER_RE.test(n));
 }

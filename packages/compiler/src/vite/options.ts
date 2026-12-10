@@ -39,6 +39,24 @@ export interface OgygiaPreset {
 	 * to stay unit-explicit across both.
 	 */
 	maxAge?: number | string;
+	/**
+	 * A hole (`fetch`) — how long a shared cache (a CDN) may keep the hole's HTML: seconds (number)
+	 * or a duration string (`'30s'` | `'5m'` | `'1h'`). The header's `s-maxage`. Needs `public`.
+	 */
+	sMaxAge?: number | string;
+	/**
+	 * A hole (`fetch`) whose HTML is the same for every visitor, so a shared cache may keep it. The
+	 * value is your declaration, written out. Needs `sMaxAge`.
+	 *
+	 * The server holds you to it: such a hole renders as a logged-out visitor (no cookies, no
+	 * personal headers, empty `locals`, no client address, no page data, a credential-less
+	 * `event.fetch`), and one that asks for any of them is answered `no-store` and logged. It cannot
+	 * see state your app keeps outside the request, such as a module variable holding a user.
+	 *
+	 * `OGYGIA_PUBLIC_CACHE=off` in the server's environment turns every public hole back into a
+	 * private one, with no deploy.
+	 */
+	public?: 'same-for-every-visitor';
 	/** `render: 'live'` — past `maxAge`, whether to clear the hole (`'empty'`) or refetch (`'fetch'`). */
 	onExpire?: 'empty' | 'fetch';
 	/**

@@ -325,6 +325,17 @@ export const SERVER_WARNINGS = {
 			truncated on the way. The endpoint refuses it.
 		`
 	},
+	public_hole_read_visitor: {
+		text: (a: { region: string; read: string }): string =>
+			`the public region "${a.region}" read \`${a.read}\`, so its answer was not cached.`,
+		details: (): string => prose`
+			A region marked \`public: 'same-for-every-visitor'\` renders as a logged-out visitor:
+			no cookies, no personal headers, empty \`locals\`, no client address, no page data.
+			This one asked for one of them, so it got nothing, and its answer is sent with
+			\`no-store\` and kept by no cache. Take the read out of the component, or drop
+			\`public\` and \`sMaxAge\` from its preset.
+		`
+	},
 	endpoint_unknown_id: {
 		text: (a: { id: string; component?: string; known: number }): string =>
 			`region endpoint 403: id "${a.id}"${a.component ? ` (component ${a.component})` : ''} is not in the server manifest (${a.known} known)`,
@@ -599,7 +610,8 @@ export const SERVER_WARNINGS = {
 			Dev and e2e builds only (a rule ogygia checks on itself). Every answer of the region
 			endpoint carries \`Referrer-Policy: no-referrer\` (its URL is a capability, and must not
 			reach another site in a Referer) and a \`Cache-Control\` that no shared cache keeps
-			(\`no-store\`, or \`private\`). This one did not: something between the endpoint and the
+			(\`no-store\`, or \`private\`), unless its preset says it is \`public\`, and then it sets
+			no cookie. This one did not: something between the endpoint and the
 			response (a plugin, a hook) changed its headers, or ogygia did. Please report it.
 		`
 	},
