@@ -1,5 +1,5 @@
 import { sequence } from '@sveltejs/kit/hooks';
-import { redirect, type Handle } from '@sveltejs/kit';
+import { redirect, type Handle, type RequestEvent } from '@sveltejs/kit';
 import { handle as ogygiaHandle, document } from 'ogygia/server';
 import { region } from 'ogygia';
 import DocTest from '$lib/doctest/DocTest.svelte';
@@ -79,7 +79,14 @@ const count_page_facts: Handle = async ({ event, resolve }) => {
 	return resolve(event);
 };
 
+const sim = globalThis as { __ogygia_sim_watch?: (event: RequestEvent) => void };
+const sim_cookie_reads: Handle = ({ event, resolve }) => {
+	sim.__ogygia_sim_watch?.(event);
+	return resolve(event);
+};
+
 export const handle = sequence(
+	sim_cookie_reads,
 	count_page_facts,
 	proxy_front,
 	doc_test,
