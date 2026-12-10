@@ -237,11 +237,16 @@ test('a promise may quote AGENTS.md, a note, the public docs, a changelog and pa
 	`;
 	const files = {
 		'AGENTS.md': 'A wait never hangs.\n',
-		'internal/notes/flows/w.md':
-			'> An island wakes once. A region that left the page\n> wakes nothing.\n',
+		'internal/notes/flows/w.md': dedent`
+			> An island wakes once. A region that left the page
+			> wakes nothing.
+		`,
 		'apps/docs/src/content/docs/a/+doc.svx': '`regionMount` is told as its wake starts.\n',
 		'packages/core/CHANGELOG.md': '- Failing regions share one retry budget.\n',
-		'packages/core/src/r.ts': '/** A try that sent nothing\n *  is handed back, not spent. */\n',
+		'packages/core/src/r.ts': dedent`
+			/** A try that sent nothing
+			 *  is handed back, not spent. */
+		`,
 		'internal/formal/promises/P.tla': promise
 	};
 	assert.deepEqual(check_doc_refs(repo(files)), [
