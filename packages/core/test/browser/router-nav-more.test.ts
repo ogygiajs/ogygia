@@ -332,10 +332,20 @@ it_with_network_routes('a disabled next-page sheet is not waited for', async () 
 		body: '<p>next</p>'
 	};
 	try {
-		const t0 = performance.now();
+		const added = new MutationObserver(() => {});
+		added.observe(document.head, { childList: true });
 		await go('/rn-sheet-disabled');
-		// oxlint-disable-next-line ogygia/no-wall-clock-budget -- an older cap with a wide margin, to be replaced by counted work (#2765)
-		expect(performance.now() - t0).toBeLessThan(1_500);
+		const parked = added
+			.takeRecords()
+			.flatMap((r) => Array.from(r.addedNodes))
+			.filter(
+				(n) =>
+					n instanceof HTMLLinkElement &&
+					n.getAttribute('href') === held &&
+					n.getAttribute('media') === 'not all'
+			);
+		added.disconnect();
+		expect(parked).toEqual([]);
 	} finally {
 		await commands.keep_downloads(held);
 	}

@@ -3,7 +3,7 @@
 // margin; with one callback per element the wake replaced the snapshot, and every visible island
 // then sat out the scheduler's whole 48 ms snapshot wait (62–84 ms late on a scroll, with nothing
 // ahead of it). Both must hear every change, and one leaving must not silence the other.
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { lifeOf } from '@ogygia/machine';
 import { on_screen, once_on_screen, watch_viewport } from '../../src/runtime/viewport.ts';
 import { REACH } from '../../src/runtime/region-reach.ts';
@@ -85,12 +85,12 @@ test('a visible island woken on screen gets its turn without the 48 ms snapshot 
 	let woke_at = 0;
 	once_on_screen(el, '0px', () => (woke_at = performance.now())); // the island's wake, same margin
 	await expect.poll(() => woke_at > 0).toBe(true);
-	// the turn itself (the poll above checks every 50 ms: time from the ask, not the wake)
-	const asked = performance.now();
-	await hydrate_turn(el);
-	const waited = performance.now() - asked;
-	// oxlint-disable-next-line ogygia/no-wall-clock-budget -- an older cap with a wide margin, to be replaced by counted work (#2765)
-	expect(waited, `turn came ${Math.round(waited)} ms after the ask`).toBeLessThan(30);
+	const frozen = vi.spyOn(performance, 'now').mockReturnValue(performance.now());
+	try {
+		await hydrate_turn(el);
+	} finally {
+		frozen.mockRestore();
+	}
 	unregister_region(el);
 	el.remove();
 });

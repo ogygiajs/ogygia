@@ -47,8 +47,9 @@ test('without scheduler.yield, hops asked together land in the order they were a
 
 test('without scheduler.yield, a chain of 100 hops pays no timer clamp', async () => {
 	without_scheduler();
-	const t0 = performance.now();
+	const timers = vi.spyOn(globalThis, 'setTimeout');
+	const posts = vi.spyOn(MessagePort.prototype, 'postMessage');
 	for (let i = 0; i < 100; i++) await yield_task();
-	// oxlint-disable-next-line ogygia/no-wall-clock-budget -- an older cap with a wide margin, to be replaced by counted work (#2765)
-	expect(performance.now() - t0).toBeLessThan(200);
+	expect(posts.mock.calls.filter(([message]) => message === null)).toHaveLength(100);
+	expect(timers).not.toHaveBeenCalled();
 });
