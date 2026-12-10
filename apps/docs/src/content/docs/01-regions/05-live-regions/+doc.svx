@@ -9,7 +9,7 @@ related:
 
 A [held region](/docs/regions/held-regions) is a value, so the server can send it again. This page covers the ways a region already on the page gets new HTML: a `query.live` that sends it on every change, a `command` that sends it back with its answer, and a `query` you refresh. Each one repaints the region in place, so the islands inside it keep their state.
 
-Two names sound alike here. A **live region** is a held region that a `query.live` sends again and again, covered below. A **live lake** is a lake marked `render: 'live'`, which fetches fresh HTML when its island mounts it again; [Lakes](/docs/regions/lakes#live) covers that one.
+Two names sound alike here. A *live region* is a held region that a `query.live` sends again and again, covered below. A *live lake* is a lake marked `render: 'live'`, which fetches fresh HTML when its island mounts it again; [Lakes](/docs/regions/lakes#live) covers that one.
 
 The smallest case is a `query.live` that yields a region each time the data changes:
 
@@ -35,7 +35,7 @@ export const stats = query.live(
 
 A `query.live` can send a held region again and again. `yield` a region on each tick, as in the example above, and its rendered HTML rides the live connection you already have, with no fetch per tick.
 
-`<Region of={…current}>` shows the first tick, then follows. A region with no schedule (`region: 'raw'`) **morphs** in place on each tick, so focus and typed text survive. An interactive one **stays alive**: its new props are pushed into the mounted island, and its own state stays. Either way, one spot on the page shows the latest tick. For a growing feed, collect the ticks into an array yourself.
+`<Region of={…current}>` shows the first tick, then follows. A region with no schedule (`region: 'raw'`) *morphs* in place on each tick, so focus and typed text survive. An interactive one *stays alive*: its new props are pushed into the mounted island, and its own state stays. Either way, one spot on the page shows the latest tick. For a growing feed, collect the ticks into an array yourself.
 
 The live connection runs in the browser, so `Stats` has to be an island. The page marks its import `wake`.
 
@@ -74,7 +74,7 @@ In the example, `badge` and `bump` both return `region(Badge, {})`. `BadgePanel`
 </script>
 
 <div class="doc-demo">
-  <SingleFlightDemo />
+  <SingleFlightDemo/>
 </div>
 
 ```ts title=src/lib/badge.remote.ts
@@ -161,17 +161,17 @@ A site header is often a [lake](/docs/regions/lakes): static markup with islands
 
 What happens on the refresh:
 
-- **The header renders for the page it's on.** The command's request has no page, but the region's components still read the calling page's `page.url`, `page.route`, `page.params` and `page.data`. ogygia looks that page up through Kit's own data request, with the visitor's cookies, after the command's change. A server island fetched on its own gets the same treatment.
-- **It morphs in place.** The header element stays, and so does every island inside it, with its state. An island that reads `page.data` shows the new values.
-- **A hole inside refetches only when its answer can change.** When the locale changed, it fetches its new answer and keeps the current one on screen until then.
+- *The header renders for the page it's on.* The command's request has no page, but the region's components still read the calling page's `page.url`, `page.route`, `page.params` and `page.data`. ogygia looks that page up through Kit's own data request, with the visitor's cookies, after the command's change. A server island fetched on its own gets the same treatment.
+- *It morphs in place.* The header element stays, and so does every island inside it, with its state. An island that reads `page.data` shows the new values.
+- *A hole inside refetches only when its answer can change.* When the locale changed, it fetches its new answer and keeps the current one on screen until then.
 
 Keep these in mind:
 
-- **Place the region in an island.** The command is called in the browser, so the `<Region>` and the buttons that call the command go in an island, placed from the layout with `wake: 'load'`. A `csr = false` layout's own script never runs in the browser.
-- **Put the region's remote in its own module.** The header's tree may import remotes, and the remote module imports the header. A component inside the header that triggers the refresh can't import the command without an import cycle, so dispatch a DOM event and call the command in the island that places the `<Region>`.
-- **On a `csr = true` page, Kit owns `page.data`.** Call `await invalidateAll()` first, then refresh the region, so the islands inside read the same values the header rendered with. In dev, ogygia warns when they differ ([`region_newer_page_data`](/e/region_newer_page_data)).
-- **Only server loads count.** A key from a universal load (`+page.ts`, `+layout.ts`) exists only inside a full page render. In dev, a region that reads one names it ([`outside_page_data_key`](/e/outside_page_data_key)).
-- **`locals` set by a load aren't part of the page.** The command's request never runs the layout's load, so set what the header reads from `locals` in the remote function too.
+- *Place the region in an island.* The command is called in the browser, so the `<Region>` and the buttons that call the command go in an island, placed from the layout with `wake: 'load'`. A `csr = false` layout's own script never runs in the browser.
+- *Put the region's remote in its own module.* The header's tree may import remotes, and the remote module imports the header. A component inside the header that triggers the refresh can't import the command without an import cycle, so dispatch a DOM event and call the command in the island that places the `<Region>`.
+- *On a `csr = true` page, Kit owns `page.data`.* Call `await invalidateAll()` first, then refresh the region, so the islands inside read the same values the header rendered with. In dev, ogygia warns when they differ ([`region_newer_page_data`](/e/region_newer_page_data)).
+- *Only server loads count.* A key from a universal load (`+page.ts`, `+layout.ts`) exists only inside a full page render. In dev, a region that reads one names it ([`outside_page_data_key`](/e/outside_page_data_key)).
+- *`locals` set by a load aren't part of the page.* The command's request never runs the layout's load, so set what the header reads from `locals` in the remote function too.
 
 ```ts title=src/lib/header.remote.ts
 import { command, getRequestEvent, query } from '$app/server';

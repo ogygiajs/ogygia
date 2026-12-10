@@ -6,22 +6,12 @@ import { ogygia } from 'ogygia/vite';
 import { content } from '@ogygia/content/vite';
 import { devtools } from '@ogygia/devtools/vite';
 import { cloudflare, image } from '@ogygia/image/vite';
-import { diff_markers, inline_markers } from '@ogygia/content/markdown';
 import { defineConfig, type Plugin } from 'vite';
-import { load_ogygia_themes } from './src/lib/code/shiki-themes.ts';
-import { ogygia_names } from './src/lib/code/ogygia-names.ts';
-import { remarkPairs } from './src/lib/code/remark-pairs.ts';
-import { remarkTables } from './src/lib/code/remark-tables.ts';
 import { release_dates } from './src/lib/releases/dates.ts';
-import {
-	expandApi,
-	expandApiCacheKey,
-	expandApiDependencies
-} from './src/lib/api-ref/expand-api.ts';
-
-// Custom site Shiki themes (forest neutrals + green) — the same ogygia-light / ogygia-dark used by
-// the snippets highlighter, so .svx fences match hand-highlighted code.
-const themes = await load_ogygia_themes();
+import { expandApi } from './src/lib/api-ref/expand-api.ts';
+import { pairs } from './src/lib/code/pairs.ts';
+import { WrittenPages } from './src/lib/code/written.ts';
+import { docs_content } from './src/lib/code/docs-content.ts';
 
 // The Releases pages' dates, once at build into `virtual:release-dates`: when npm published each
 // version (the registry's `time`, fetched once per package and kept in Vite's cache dir, so dev does
@@ -56,6 +46,8 @@ const releaseDates = (): Plugin => {
 // registers its markdown config synchronously here (before sveltekit() loads svelte.config.js), so
 // the value-free `extensions()` / `preprocess()` from `@ogygia/content/vite` in svelte.config.js
 // resolve to the full markdown pipeline for the build.
+const written = new WrittenPages();
+
 export default defineConfig(({ command }) => ({
 	server: {
 		fs: { allow: [fileURLToPath(new URL('../../packages/', import.meta.url))] }
@@ -87,53 +79,10 @@ export default defineConfig(({ command }) => ({
 		// /__profiler), both dev only: the site deploys to Cloudflare Workers, which has no
 		// node:inspector and no process.cpuUsage for the profiler to record with.
 		devtools({ dock: command === 'serve', profiler: command === 'serve' }),
-		content({
-			markdown: {
-				themes: { light: themes.light, dark: themes.dark },
-				defaultColor: 'light-dark()',
-				wrapperClass: 'code-only',
-				// The two diff dialects (line `+++ `/`--- ` prefixes + inline `+++x+++`/`---x---`),
-				// dogfooded on the markdown-authoring page.
-				// ogygia_names() paints ogygia's own API green; it reads the code the markers leave, so
-				// it goes last. cacheSalt re-keys the fence and page caches when its behavior changes.
-				code: {
-					transformers: [diff_markers(), inline_markers(), ogygia_names()],
-					cacheSalt: 'ogygia-names-1'
-				},
-				// expandApi: `> MODULE: ogygia/…` → the auto-generated API reference, regenerated from
-				// the package's own d.ts on every build — cache_key re-keys the doc cache when the
-				// d.ts set changes; dependencies lets Vite recompile affected pages in dev.
-				remark: [
-					{
-						enforce: 'pre',
-						plugin: expandApi,
-						cache_key: expandApiCacheKey,
-						dependencies: expandApiDependencies
-					},
-					{ enforce: 'post', plugin: remarkPairs, cache_key: () => 'pairs-3' },
-					{ enforce: 'post', plugin: remarkTables, cache_key: () => 'tables-3' }
-				]
-			},
-			// The /playground sub-app's markdown variant: its collections name this preset on their
-			// loader macros. Depth-2 merge means unstated keys INHERIT the docs base above — and the
-			// playground must rely on NOTHING of ours (its own shell, its own themes: the whole
-			// point of the sub-layout split). So the preset restates EVERY key the base sets —
-			// stock Shiki themes, stock defaults, no docs transformers, no changelog remark — making
-			// it byte-equivalent to the standalone playground's pipeline (defaults + overrides). A
-			// future edit to the docs base above can never reach it.
-			presets: {
-				playground: {
-					markdown: {
-						overrides: true,
-						themes: { light: 'github-light', dark: 'github-dark' },
-						defaultColor: 'light-dark()',
-						wrapperClass: 'code-only',
-						code: {},
-						remark: []
-					}
-				}
-			}
-		}),
+		expandApi(written),
+		pairs(written),
+		written.plugin(),
+		content(docs_content),
 		// The site's theme switch writes `data-theme` on <html>, so a dark twin follows it.
 		image({
 			encoder: cloudflare(),

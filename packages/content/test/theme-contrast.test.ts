@@ -1,15 +1,8 @@
-// Every built-in theme, light and dark (by the media query and by `data-theme`), keeps its text
-// pairs at WCAG AA (4.5:1): the accent fill under its contrast text, the faint text on the page and
-// the sidebar, and every token color of the default code themes on the code surface. And no rule
-// dims faint text further with `opacity`, which would undo its ratio.
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { dedent } from '@ogygia/core/plugin/utils';
-import { highlight } from '../src/markdown/shiki.ts';
-import { warm_shiki } from './_shiki-warm.ts';
-
-warm_shiki();
+import { highlight } from '../src/markdown/highlight.ts';
 
 const SITE = fileURLToPath(new URL('../src/site/', import.meta.url));
 const THEMES: [string, string][] = [
@@ -114,9 +107,28 @@ describe('the default code themes on the built-in code surfaces (#2328)', () => 
 			<style>p { color: red; }</style>
 		`;
 		const html = (await highlight(sample, 'ts', {})) + (await highlight(markup, 'svelte', {}));
-		const pairs = [...html.matchAll(/light-dark\((#[0-9a-f]{6}), (#[0-9a-f]{6})\)/gi)].map(
-			([, light, dark]) => ({ light: light.toLowerCase(), dark: dark.toLowerCase() })
+		const types = new Set([...html.matchAll(/class="tok ([\w]+)"/g)].map(([, type]) => type));
+		const css = readFileSync(`${SITE}code.css`, 'utf8');
+		const palette = new Map(
+			[...css.matchAll(/--twp-(\w+): light-dark\((#[0-9a-f]{6}), (#[0-9a-f]{6})\);/gi)].map(
+				([, role, light, dark]) => [role, { light: light.toLowerCase(), dark: dark.toLowerCase() }]
+			)
 		);
+		const role_of = new Map(
+			[
+				...css.matchAll(
+					/\.twinkleplop\s*(?::is\(([^)]*)\)|\.(\w+))\s*\{\s*color: var\(--twp-(\w+)\);/g
+				)
+			].flatMap(([, list, one, role]) =>
+				(list ?? one).split(',').map((t) => [t.trim().replace(/^\./, ''), role] as const)
+			)
+		);
+		expect([...types].filter((type) => role_of.has(type)).length).toBeGreaterThan(5);
+		const pairs = [...types, 'fg'].map((type) => {
+			const pair = palette.get(role_of.get(type) ?? 'fg');
+			if (!pair) throw new Error(`code.css has no color for ${type}`);
+			return pair;
+		});
 		expect(pairs.length).toBeGreaterThan(5);
 		const colors = {
 			light: [...new Set(pairs.map((p) => p.light))],

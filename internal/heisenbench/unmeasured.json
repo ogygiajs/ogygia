@@ -653,10 +653,6 @@
 			"reason": "one 50 ms poll step on the settle's own scope timer, constant work"
 		},
 		{
-			"id": "packages/content/src/region-store.ts > RegionStore > static code",
-			"reason": "build time, once per process: hashes the shipped code of content, the compiler and core from disk, then is kept; proven in packages/content/test/markdown-cache-reader.test.ts (#2075)"
-		},
-		{
 			"id": "packages/content/src/region-store.ts > RegionStore > static code > map:0~d2bec3",
 			"reason": "resolves one package name to its file, once per process; proven in packages/content/test/markdown-cache-reader.test.ts (#2075)"
 		},
@@ -665,12 +661,8 @@
 			"reason": "build time, reads one package's shipped folder from disk (no step count to measure: file system work), three calls per process; proven in packages/content/test/markdown-cache-reader.test.ts (#2075)"
 		},
 		{
-			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > installed_now",
+			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > installed_now",
 			"reason": "the preprocessor's own memo of app_identity: one read on its first compile, then the kept answer; proven in packages/content/test/markdown-cache-identity.test.ts"
-		},
-		{
-			"id": "packages/content/src/markdown/cache-identity.ts > app_identity",
-			"reason": "build time, once per preprocessor or snippet env: install_identity at the bridge's Vite root (file system work, no step count to measure); proven in packages/content/test/markdown-cache-identity.test.ts"
 		},
 		{
 			"id": "packages/content/src/macros/snippets.ts > snippet_macros > env_for",
@@ -749,28 +741,12 @@
 			"reason": "an error's long wording, read only by the message page and the CLI's explain; constant text"
 		},
 		{
-			"id": "packages/content/src/markdown/cache-identity.ts > cache_identity",
-			"reason": "a one-off read through a fresh CacheIdentity (below); proven in packages/content/test/markdown-cache-identity.test.ts"
-		},
-		{
-			"id": "packages/content/src/markdown/cache-identity.ts > CacheIdentity > of",
-			"reason": "build time, once per config value per preprocessor or snippet env, a function's id kept for the owner's life (hashes a function's source with node:crypto, no step count to measure); proven in packages/content/test/markdown-cache-identity.test.ts"
-		},
-		{
-			"id": "packages/content/src/markdown/cache-identity.ts > CacheIdentity > of > map:0~ad2ff6",
-			"reason": "the parts of one array's identity, as CacheIdentity.of above; proven in packages/content/test/markdown-cache-identity.test.ts"
-		},
-		{
 			"id": "packages/content/src/markdown/cache-identity.ts > CacheIdentity > of > map:0~ad2ff6#2",
 			"reason": "the entries of one Map's identity, as CacheIdentity.of above; proven in packages/content/test/markdown-cache-identity.test.ts"
 		},
 		{
 			"id": "packages/content/src/markdown/cache-identity.ts > CacheIdentity > of > map:0~8e0375",
 			"reason": "the entries of one Set's identity, as CacheIdentity.of above; proven in packages/content/test/markdown-cache-identity.test.ts"
-		},
-		{
-			"id": "packages/content/src/markdown/cache-identity.ts > CacheIdentity > of > map:0~697bd7",
-			"reason": "the keys of one object's identity, as CacheIdentity.of above; proven in packages/content/test/markdown-cache-identity.test.ts"
 		},
 		{
 			"id": "packages/content/src/folder.ts > folder > find:0~4fce40",
@@ -815,14 +791,6 @@
 		{
 			"id": "packages/content/src/messages/runtime.ts > CONTENT_ERRORS > content_folder_key_outside_root > details",
 			"reason": "an error's long wording, read only by the message page and the CLI's explain; constant text"
-		},
-		{
-			"id": "packages/content/src/markdown/cache-identity.ts > install_identity",
-			"reason": "build time, reads the lockfile and config files from disk (file system work, no step count to measure); each preprocessor and snippet renderer reads it once and keeps the answer for its own life; proven in packages/content/test/markdown-cache-identity.test.ts"
-		},
-		{
-			"id": "packages/content/src/markdown/cache-identity.ts > install_identity > find:0~668c8b",
-			"reason": "one existsSync per lockfile name per directory walked, as install_identity above; proven in packages/content/test/markdown-cache-identity.test.ts"
 		},
 		{
 			"id": "packages/content/src/macros/code.ts > rewrite_code > regions_of",
@@ -975,18 +943,6 @@
 		{
 			"id": "packages/content/src/site/site.ts > request_context > Proxy:1~24a4c3 > get",
 			"reason": "dev only: the property read on a query remote's event, one Reflect.get; proven in packages/content/test/reader-context.test.ts"
-		},
-		{
-			"id": "packages/content/src/markdown/shiki.ts > normalize_shiki > named",
-			"reason": "names an unnamed theme object for Shiki: a spread of a theme object, constant work; proven in packages/content/test/shiki-highlighters.test.ts"
-		},
-		{
-			"id": "packages/content/src/markdown/shiki.ts > render_code_region > replace:1~370216",
-			"reason": "the replacement for the multi-variant id attribute: one concatenation, constant work; proven in packages/content/test/fence-escaping.test.ts"
-		},
-		{
-			"id": "packages/content/src/markdown/shiki.ts > render_code_region > replace:1~ca1204",
-			"reason": "the replacement for the pre's attributes: one concatenation, constant work; proven in packages/content/test/fence-escaping.test.ts"
 		},
 		{
 			"id": "packages/devtools/src/devtools/page.ts > asked",
@@ -2177,18 +2133,6 @@
 			"reason": "puts a capture's span recorder in: runs only as a V8 inspector capture starts, constant work; proven in packages/devtools/test/profiler-recorder.test.ts"
 		},
 		{
-			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > trustedFlights:0 > run",
-			"reason": "starts mdsvex (a dynamic import, then its instance) once and keeps it; mdsvex reaches @ogygia/core's built compiler, which a bench run does not load (see packages/content/bench/markdown.bench.ts); its failed start and retry are proven in packages/content/test/markdown-start.test.ts"
-		},
-		{
-			"id": "packages/content/src/markdown/shiki.ts > trustedFlights:0~5ff701 > run",
-			"reason": "starts the Shiki highlighter (a dynamic import, grammars and Shiki's WASM engine) once per set of themes and languages and keeps it: module IO a measuring window refuses; its failed start and retry are proven in packages/content/test/markdown-start.test.ts, its reuse in packages/content/test/shiki-highlighters.test.ts"
-		},
-		{
-			"id": "packages/content/src/markdown/shiki.ts > trustedFlights:0~5ff701 > run > then:0~a452b6",
-			"reason": "hands the loaded Shiki module to createHighlighter: Shiki's WASM engine, which a measuring window refuses; proven in packages/content/test/markdown-start.test.ts"
-		},
-		{
 			"id": "packages/core/src/plugin/css.ts > trustedFlights:0~1bae6c > run",
 			"reason": "the dynamic import of the generated virtual:ogygia/router-css, which resolves only under the app's Vite pipeline; its failed read and the read after it are proven against a real Vite dev server in packages/core/test/router-css-dev.test.ts"
 		},
@@ -3257,18 +3201,6 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
-			"id": "packages/content/src/site/search.ts > section_starts_rise",
-			"reason": "a dev and rules-build check, folded out of production: one compare per heading of a page; run by packages/content/test/search-rules.test.ts"
-		},
-		{
-			"id": "packages/content/src/messages/runtime.ts > CONTENT_ERRORS > content_search_section_starts > details",
-			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/content/src/messages/runtime.ts > CONTENT_ERRORS > content_search_section_starts > text",
-			"reason": "a message table entry: wording only"
-		},
-		{
 			"id": "packages/content/src/messages/runtime.ts > CONTENT_ERRORS > content_search_query_failed > text",
 			"reason": "a message table entry: wording only"
 		},
@@ -3459,10 +3391,6 @@
 		{
 			"id": "packages/flags/src/index.ts > set_prime",
 			"reason": "writes the request's prime state onto a Request (not cloneable), constant work; proven in packages/flags/test/prime-twice.test.ts"
-		},
-		{
-			"id": "packages/content/src/markdown/shiki.ts > trustedCache:0~7f893a > onEvict",
-			"reason": "disposes one highlighter past the cap (a Shiki object, never ran in tests: the cap is never reached), constant work of its own"
 		},
 		{
 			"id": "packages/devtools/src/profiler/embedded-maps.ts > embedded_source > map:0~31820d",
@@ -4893,10 +4821,6 @@
 			"reason": "browser only, per settle that places a box-less region's text by its holding box: one Range read, then one computed style and box per ancestor it climbs"
 		},
 		{
-			"id": "packages/core/src/runtime/region-reach.ts > pieces",
-			"reason": "browser only: reads element children until one past the walk's budget left that can draw"
-		},
-		{
 			"id": "packages/core/src/runtime/region-reach.ts > hidden",
 			"reason": "browser only: one computed style read of a box-less piece"
 		},
@@ -5935,10 +5859,6 @@
 		{
 			"id": "packages/core/src/runtime/viewport.ts > Hearing > of",
 			"reason": "browser only: one map read"
-		},
-		{
-			"id": "packages/core/src/runtime/viewport.ts > Hearing > hear",
-			"reason": "browser only: a target is observed for its mutations (one map entry, one observe the first time), constant work; viewport-shared.test.ts runs it in three engines"
 		},
 		{
 			"id": "packages/core/src/runtime/viewport.ts > Hearing > stop > micro:0~357796",
@@ -6997,6 +6917,10 @@
 			"reason": "the markdown check above: its prose's {…} expressions, linear in its text; test/macros-need-plugin.test.ts runs it"
 		},
 		{
+			"id": "packages/compiler/src/parse/scan.ts > markdown_prose",
+			"reason": "the markdown check above, only for a markdown page that names import.meta.og.: one CommonMark parse (micromark, linear) and its code tokens blanked; test/markdown-code.test.ts runs it"
+		},
+		{
 			"id": "packages/compiler/src/parse/scan.ts > script_blocks > filter:0~fa9df2",
 			"reason": "per block of the markdown check above, constant work per block; test/macros-need-plugin.test.ts runs it"
 		},
@@ -7477,14 +7401,6 @@
 			"reason": "one Set read per reason (nine), constant work"
 		},
 		{
-			"id": "packages/compiler/src/vite/plugin-api.ts > resolve_plugins > build:0~e12236 > stayed",
-			"reason": "once per plugin at config time: one array push, constant work"
-		},
-		{
-			"id": "packages/compiler/src/vite/plugin-api.ts > resolve_plugins > build:0~e12236 > get routesDir",
-			"reason": "a plugin's read of the routes folder: one seam call, constant work"
-		},
-		{
 			"id": "packages/compiler/src/vite/plugin-api.ts > NO_SEAMS > routes_dir",
 			"reason": "the empty seam a plugin sees before the build is set up: throws, constant work"
 		},
@@ -7929,16 +7845,12 @@
 			"reason": "a queued island's name and wait joined into a finding's message, inside analyze_page's pass, constant work per island"
 		},
 		{
-			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > rehype_chain",
-			"reason": "joins the app's and the extensions' rehype entries, once per markdown compile (and once per mdsvex start), linear in the entries; packages/content/test/markdown-extensions.test.ts runs it"
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_markdown_written_twice > details",
+			"reason": "a message's prose for its docs page and build error: constant text, printed once when the build fails"
 		},
 		{
-			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > rehype_staged",
-			"reason": "joins the app's and the extensions' rehype entries, once per markdown compile (and once per mdsvex start), linear in the entries; packages/content/test/markdown-extensions.test.ts runs it"
-		},
-		{
-			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > rehype_staged > flatMap:0~fb6852",
-			"reason": "joins the app's and the extensions' rehype entries, once per markdown compile (and once per mdsvex start), linear in the entries; packages/content/test/markdown-extensions.test.ts runs it"
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_markdown_written_twice > text",
+			"reason": "a message's one line for the build error: a template over its detail, printed once when the build fails"
 		},
 		{
 			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_markdown_extension_invalid > details",
@@ -8139,10 +8051,6 @@
 		{
 			"id": "packages/image/src/pixels.ts > position_of",
 			"reason": "constant work per file encoded: maps a position name to sharp's (reads sharp.strategy, module state the replay cannot clone), next to the encode itself; test/server.test.ts and test/encode-settings.test.ts run it"
-		},
-		{
-			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > group > markup > map:0~16553b",
-			"reason": "once per held markdown extension per content file compiled (one or two): its name and cache key, the key of the mdsvex instance; test/markdown-extensions.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/source-urls.ts > source_url",
@@ -8789,18 +8697,6 @@
 			"reason": "constant work per endpoint request around app.verify (core's HMAC, measured in core's capability benches) and parse_recipe (measured); test/server.test.ts runs every refusal"
 		},
 		{
-			"id": "packages/content/src/markdown/rehype-text-lt.ts > rehypeTextLt",
-			"reason": "a rehype plugin's factory, once per mdsvex start"
-		},
-		{
-			"id": "packages/content/src/markdown/rehype-text-lt.ts > rehypeTextLt > <anonymous>~7d37cb",
-			"reason": "the plugin's transformer, once per markdown document: starts the walk"
-		},
-		{
-			"id": "packages/content/src/markdown/rehype-text-lt.ts > rehypeTextLt > walk",
-			"reason": "compile time, linear in the document's hast nodes, once per markdown document"
-		},
-		{
 			"id": "packages/image/src/vite/index.ts > image > loader > load",
 			"reason": "build only: one og-image module's load, its cost the encoder's (exempt above), once per image per build; packages/image/e2e runs it"
 		},
@@ -8809,7 +8705,43 @@
 			"reason": "reads the package's own files once per process to key content's markdown cache; packages/image/test/markdown-cache-key.test.ts runs it"
 		},
 		{
-			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > doc_sig > map:0~16553b",
+			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > doc_sig",
+			"reason": "the document key of one compile: the group's fixed settings, built once and kept in its closure (hidden state), joined with each extension's key; every markdown test runs it"
+		},
+		{
+			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > group > markup",
+			"reason": "the preprocessor's compile of one page: mdsvex's session, the build cache and the region emit (not replayable); its pure parts are benched (page_parse, fold_sections, document_plugin, with_metadata, unchanged), and every markdown test runs it"
+		},
+		{
+			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > group > markup > map:0~466904",
+			"reason": "one variant generator's ready() per compile, a closure the app passes (not cloneable), constant work per variant"
+		},
+		{
+			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > group > markup > some:0~ddfb77",
+			"reason": "whether a file ends in one of the handled extensions, constant work per extension (two by default)"
+		},
+		{
+			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > register_island_scanner:0~b17628",
+			"reason": "the group's own markup handed to the island scanner, a closure over the group (not cloneable), one call per scanned page"
+		},
+		{
+			"id": "packages/content/src/markdown/preprocess.ts > register_island_scanner",
+			"reason": "sets the build scan on the bridge once per preprocessor (not cloneable: it closes over the group); packages/content/test/markdown.test.ts runs the scan it sets"
+		},
+		{
+			"id": "packages/content/src/markdown/preprocess.ts > register_island_scanner > scan",
+			"reason": "the build scan: reads every page under src from disk and compiles each (not recorded: the file system and the compile); packages/content/test/markdown.test.ts runs it"
+		},
+		{
+			"id": "packages/content/src/markdown/preprocess.ts > register_island_scanner > scan > walk",
+			"reason": "walks the src tree on disk (not replayable), linear in its entries; packages/content/test/markdown.test.ts runs it, an unreadable folder too"
+		},
+		{
+			"id": "packages/content/src/markdown/preprocess.ts > register_island_scanner > scan > walk > some:0~07a694",
+			"reason": "whether a file ends in one of the handled extensions, constant work per extension"
+		},
+		{
+			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > doc_sig > map:0~fb6a41",
 			"reason": "one markdown extension's name and cache key joined into the document key, once per extension per markdown compile, constant work; packages/content/test/markdown-extensions.test.ts runs it"
 		},
 		{
@@ -8973,15 +8905,7 @@
 			"reason": "once per live server: two mkdirs, two lstats and the store opened; test/server.test.ts runs it"
 		},
 		{
-			"id": "packages/content/src/markdown/index.ts > all_exist",
-			"reason": "one stat per file a kept markdown compile's extensions read, on a cache hit only (none for a post with no image); test/markdown-extensions.test.ts runs it"
-		},
-		{
-			"id": "packages/content/src/markdown/index.ts > all_exist > every:0~2b67d5",
-			"reason": "one stat per file a kept markdown compile's extensions read, on a cache hit only (none for a post with no image); test/markdown-extensions.test.ts runs it"
-		},
-		{
-			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > group > markup > kept",
+			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > group > markup > kept",
 			"reason": "constant work: one object of the compiled code and its file lists, once per compile kept"
 		},
 		{
@@ -10171,10 +10095,6 @@
 		{
 			"id": "packages/compiler/src/vite/index.ts > ogygia > configureServer > on:2~efa631",
 			"reason": "dev server only, once when its http server closes: closes that server's scope (a live object, not replayable); proven in packages/compiler/test/vite-hooks.test.ts › the dev bridge"
-		},
-		{
-			"id": "packages/compiler/src/vite/index.ts > ogygia > configResolved > resolve:1~66c6df > CompileCtx:0~7c9822 > flatMap:0~f1f41f",
-			"reason": "once per config: the markdown formats' extensions; every build runs it"
 		},
 		{
 			"id": "packages/compiler/src/vite/index.ts > ogygia > config > handler > running_kit:2~e8fbbc",
@@ -11453,6 +11373,282 @@
 			"reason": "an error path: one failed load's error as an outcome; proven in packages/router/test/router-dispatch.test.ts"
 		},
 		{
+			"id": "packages/content/src/markdown/highlight.ts > fence_config_key > map:0~963781",
+			"reason": "one entry per variant generator in the code pipeline, once per config; the default pipeline has none, and a generator is a closure (not cloneable); the variant tests run it"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > fence_highlighter > inline",
+			"reason": "hands one inline code span to mdsvex's live highlighter, a closure over its loaded grammars (not cloneable); the inline code tests run it"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > optional",
+			"reason": "a dynamic import of an optional twoslash package, once per highlighter config; Heisenbench refuses the import's fs.realpathSync inside its measuring window"
+		},
+		{
+			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > fence_key",
+			"reason": "the preprocessor's fence key, built once and kept in its closure (hidden state); its work is fence_config_key"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_twoslash_load_failed > text",
+			"reason": "an error's wording, built once when an installed twoslash package fails to load; proven in packages/content/test/twoslash-load.test.ts"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_twoslash_load_failed > details",
+			"reason": "an error's long wording, read only by the message page and the CLI's explain; constant text"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > render_code > map:0~466904",
+			"reason": "waits on each variant generator's ready(); the default pipeline has none, and a generator is a closure (not cloneable); the snippet variant tests run it"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > render_fence > map:0~4b59bb",
+			"reason": "one panel per variant of a fence a variant generator split (a closure, not cloneable); the default pipeline has none; the variant tests run it"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > render_fence > map:0~cb3794",
+			"reason": "one switch button per variant of a fence a variant generator split (a closure, not cloneable); the default pipeline has none; the variant tests run it"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > slotted_pre",
+			"reason": "wraps mdsvex's live highlighter (a closure over its grammars, not cloneable), once per compile with element overrides; the overrides tests run it"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > slotted_pre > block",
+			"reason": "one block from mdsvex's live highlighter (not cloneable) with its <pre> put through the override slot: two replaces over the block; the overrides tests and the page fuzz run it"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > start_highlighter",
+			"reason": "once per config key: dynamic-imports mdsvex/highlight and its grammars, which Heisenbench refuses inside its measuring window (fs.realpathSync); the highlighter tests run it"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > MarkingHighlighter > constructor",
+			"reason": "builds mdsvex's highlighter once per config key, only from start_highlighter, after its dynamic import (see start_highlighter); the highlighter tests run it"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > MarkingHighlighter > inline",
+			"reason": "hands one code span to mdsvex's live highlighter, a closure the class holds (hidden state); mdsvex calls it for a highlighted code span"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > list_item_handler",
+			"reason": "the list_item step over the document's queue of end-of-document work (a closure array of node-view tasks, not cloneable), only with an li or input override; the task list override tests run it"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > table_handlers",
+			"reason": "the table and table_row steps over the document's queue of end-of-document work (a closure array of node-view tasks, not cloneable), only with a table part override; the table override tests run it"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > MarkingHighlighter > constructor > map:0~4390f1",
+			"reason": "the languages of the twoslash map, once per highlighter start (see start_highlighter); its work is language_of, which the alias growth case in bench/steps.bench.ts counts"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > start_highlighter > on_first_use:0~ffa904",
+			"reason": "builds the svelte twoslash checker at its first fence: it loads the TypeScript language service, which Heisenbench cannot count; the twoslash tests run it"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > start_highlighter > optional:0~654bf4",
+			"reason": "the dynamic import of @twinkleplop/twoslash, once per highlighter config; Heisenbench refuses an import inside its measuring window"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > start_highlighter > optional:0~65ab7f",
+			"reason": "the dynamic import of @twinkleplop/twoslash-svelte, once per highlighter config; Heisenbench refuses an import inside its measuring window"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > start_highlighter > twoslash_map > on_first_use:0~046dec",
+			"reason": "builds the ts twoslash checker at its first fence: it loads the TypeScript language service, which Heisenbench cannot count; the twoslash tests run it"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > start_highlighter > twoslash_map > on_first_use:0~36388d",
+			"reason": "builds the js twoslash checker at its first fence: it loads the TypeScript language service, which Heisenbench cannot count; the twoslash tests run it"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > start_highlighter > twoslash_map > on_first_use:0~cdfa46",
+			"reason": "builds the tsx twoslash checker at its first fence: it loads the TypeScript language service, which Heisenbench cannot count; the twoslash tests run it"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > svelte_blocks",
+			"reason": "wraps mdsvex's live highlighter (a closure over its grammars, not cloneable), once per compile"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > svelte_blocks > block",
+			"reason": "one block from mdsvex's live highlighter (not cloneable) through tab_stops, which the tab stops growth case in bench/steps.bench.ts counts"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > trustedFlights:0~e2f401 > run",
+			"reason": "starts one highlighter per config key through start_highlighter, which Heisenbench cannot count (see start_highlighter); the flights keeps the last four"
+		},
+		{
+			"id": "packages/compiler/src/build-cache.ts > BuildCache > file",
+			"reason": "the path of one entry under the cache root, module state set from the app root and probed on the file system (hidden state, a mkdir); the build-cache tests run it with a root and with none"
+		},
+		{
+			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > plugin_markup_text_missing > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > plugin_markup_text_missing > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > table_handlers > cells",
+			"reason": "one table row's cells (mdsvex node views, not cloneable) to th or td with their alignment, linear in the row; only with a table part override; the overrides tests run it"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > table_handlers > element",
+			"reason": "one table part (a node view, not cloneable) to its own tag or to the override slot: one as_html call"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > document_plugin > facts > code_id",
+			"reason": "takes a fence's code id off the queue the code_fence step filled, once per fence; called from the fence highlighter mdsvex runs, a closure over this document's map (hidden state)"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > document_plugin > facts > finish",
+			"reason": "writes each heading anchor's label into the compiled code, one replace over it when anchors are on; a closure over this document's labels (hidden state); the heading anchor tests run it"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > document_plugin > fixed_id",
+			"reason": "claims an explicit {#id} through mdsvex's plugin context (ctx.id, not cloneable) and turns a taken id into content_heading_id_taken; the heading id tests run it"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > list_item_handler > list_item > parse",
+			"reason": "the list_item step mdsvex calls with a node view (not cloneable), only with an li or input override; it returns the step below"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > list_item_handler > list_item > parse > <anonymous>~0428a8",
+			"reason": "queues a task item's checkbox (a node view, not cloneable) for the document's end and slots the item; the task list override tests run it"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > list_item_handler > list_item > parse > <anonymous>~0428a8 > push:0~f854b3",
+			"reason": "at the document's end, prepends a slotted disabled checkbox and a space to one task item node view (not cloneable)"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > document_plugin > parse",
+			"reason": "the step mdsvex calls for each node of an overridden element type with no step of its own (a node view, not cloneable); it returns the step below"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > document_plugin > parse > <anonymous>~2508a9",
+			"reason": "hands one node view of an overridden element type (not cloneable) to overridden; the overrides tests and the page fuzz run it"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > table_handlers > table > parse",
+			"reason": "the table step mdsvex calls with a node view (not cloneable), only with a table part override; it returns the step below"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > table_handlers > table > parse > <anonymous>~7c6867",
+			"reason": "queues one table's rewrite (a node view, not cloneable) for the document's end; the table override tests run it"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > table_handlers > table > parse > <anonymous>~7c6867 > push:0~26f948",
+			"reason": "at the document's end, rewrites one table node view (not cloneable) into its thead, tbody, tr, th and td parts, linear in its cells"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > table_handlers > table_row > parse",
+			"reason": "the table_row step mdsvex calls with a node view (not cloneable), only with a table part override; it returns the step below"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > table_handlers > table_row > parse > <anonymous>~8edab3",
+			"reason": "wraps the rows after a table's header in one tbody node (node views, not cloneable)"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > trim_end",
+			"reason": "drops the blank a removed {#id} leaves at a heading's end: the last text node of a heading node view (not cloneable)"
+		},
+		{
+			"id": "packages/content/src/markdown/preprocess.ts > load_math",
+			"reason": "a dynamic import of mdsvex/math, once per preprocessor with math on; Heisenbench refuses an import inside its measuring window; the math tests run it"
+		},
+		{
+			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > group > markup > compile_inputs:0~1615b1 > flatMap:0~638b69",
+			"reason": "the parse plugins of each markdown extension, once per page compile; an extension is a plugin object of closures (not cloneable); the markdown extension tests run it"
+		},
+		{
+			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > group > markup > compile_inputs:0~1615b1 > frontmatter > parse",
+			"reason": "the frontmatter reader mdsvex calls once per page that has frontmatter, inside its session (not replayable); its work is parse_yaml, which the frontmatter tests run"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_heading_id_taken > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_heading_id_taken > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_markdown_compile_failed > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_markdown_metadata_unread > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_markdown_metadata_unread > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_markdown_option_removed > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_markdown_option_removed > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_markdown_option_unknown > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_overrides_tag_unknown > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_overrides_tag_unknown > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_twoslash_invalid > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_twoslash_missing > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_twoslash_missing > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_WARNINGS > content_markdown_warning > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/runtime.ts > CONTENT_ERRORS > content_search_page_refused > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/runtime.ts > CONTENT_ERRORS > content_search_page_refused > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/formats.ts > markdown_format > set:1~d28504",
+			"reason": "closes over the page module's own `__ogygia_sections` loader (a dynamic import of the build cache's sections file), which no recorded input can replay; the search-sections tests run it with a list, with three wrong shapes, and through a real compile"
+		},
+		{
+			"id": "packages/content/src/messages/runtime.ts > CONTENT_ERRORS > content_search_sections_invalid > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/runtime.ts > CONTENT_ERRORS > content_search_sections_invalid > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/markdown/preprocess.ts > sections_line",
+			"reason": "writes a page's sections to the build cache (a file write into a folder set from the app root, hidden state) and returns the line that imports them, or holds them inline, once per page compile; the search-sections tests read both forms back, with a writable folder, a locked one and none"
+		},
+		{
+			"id": "packages/image/src/vite/markdown.ts > static_text > replace:1~289891",
+			"reason": "one image's alt or title text, a single escape replace; the markdown image growth case in bench/image.bench.ts counts the step that calls it"
+		},
+		{
 			"id": "packages/core/src/open-elements.ts > filter:0~7a6a0f",
 			"reason": "module constant: IMPLIED_CLOSERS picks the names that close a <p>, once when the module loads"
 		},
@@ -11567,6 +11763,30 @@
 		{
 			"id": "packages/compiler/src/link/load-keys.ts > load_keys > name_at",
 			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > PLAIN_TEXT > tokenize",
+			"reason": "makes the plain-text language's tokenizer, once per highlighter, constant work; run by packages/content/test/markdown.test.ts"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > PLAIN_TEXT > tokenize > <anonymous>~b6a286",
+			"reason": "a plain-text fence's tokens, always none, constant work; run by packages/content/test/markdown.test.ts"
+		},
+		{
+			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > group > markup > written_at",
+			"reason": "maps one line through the page's line maps, constant work per line; proven in packages/content/test/markdown-extensions.test.ts"
+		},
+		{
+			"id": "packages/content/src/messages/runtime.ts > CONTENT_ERRORS > content_search_sections_load_failed > text",
+			"reason": "an error's wording, built once when the section reader does not load; proven in packages/content/test/search-sections-load.test.ts"
+		},
+		{
+			"id": "packages/content/src/messages/runtime.ts > CONTENT_ERRORS > content_search_sections_load_failed > details",
+			"reason": "an error's long wording, read only by the message page and the CLI's explain; constant text"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > MarkingHighlighter > plain",
+			"reason": "reads the started highlighter's language table, a private field of a live highlighter (not cloneable); one alias walk per fence, constant work; proven in packages/content/test/markdown.test.ts"
 		},
 		{
 			"id": "packages/compiler/src/link/router-css.ts > lazy_router_css_edits > filter:0~31027e",
@@ -11729,10 +11949,6 @@
 			"reason": "browser only, dev and e2e builds: the runtime rules over the live page; proven in packages/core/test/browser/empty-region-style-rule.test.ts and read at the end of every palaestra e2e spec"
 		},
 		{
-			"id": "packages/core/src/server/early-holes-csp.ts > with_sources > map:0~cd887f#2",
-			"reason": "one source's hash read, constant work; proven in packages/core/test/early-holes-csp.test.ts"
-		},
-		{
 			"id": "packages/federation/src/serve.ts > with_empty_region_style",
 			"reason": "one search of a widget's HTML for a region, linear in the HTML, once per widget answer; proven in packages/federation/test/empty-region-style.test.ts"
 		},
@@ -11767,14 +11983,6 @@
 		{
 			"id": "packages/core/src/runtime/rules.ts > blank_regions_boxed",
 			"reason": "browser only, dev and e2e builds: the runtime rules over the live page; proven in packages/core/test/browser/empty-region-style-rule.test.ts and read at the end of every palaestra e2e spec"
-		},
-		{
-			"id": "packages/core/src/runtime/blank.ts > is_blank",
-			"reason": "browser only, and only in builds with the visible feature (folded out of the rest): a region's direct children, read when a visible wake's watch asks for the blank mark and at each settle of an element that watch's tracker marks, never for a watch that did not ask; it stops at the first element child (one property read) or the first text that shows, so it reads at most the region's own comments and whitespace text; blank-region.test.ts runs it in three engines"
-		},
-		{
-			"id": "packages/core/src/runtime/viewport.ts > Tracker > #unmark",
-			"reason": "browser only, and only in builds with the visible feature: once per end of a watch that asked for the blank mark; a set delete, then at most one map read per tracker (one tracker per distinct root margin, so one to three on a page); blank-region.test.ts runs it in three engines"
 		}
 	]
 }

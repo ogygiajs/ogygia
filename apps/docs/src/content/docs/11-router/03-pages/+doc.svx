@@ -36,14 +36,14 @@ export type App = typeof router.$infer;
 
 The second argument of `page()` takes these keys. All of them are optional.
 
-| Key       | What it is                                                                                                   | Covered in                                |
-| --------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------- |
-| `load`    | The page's load: a function of `c` that returns its data.                                                    | [Loading data](/docs/router/loads)        |
-| `actions` | Form actions, keyed by name, `default` for the unnamed one.                                                  | [Form actions](/docs/router/forms)        |
-| `params`  | A [Standard Schema](https://standardschema.dev) that coerces and checks the path params. A miss answers 404. | [Typed params](/docs/router/types#params) |
-| `search`  | A Standard Schema for the query string. A miss answers 400.                                                  | [Typed query](/docs/router/types#search)  |
-| `entries` | The param sets of a dynamic route to prerender, Kit's `entries`.                                             | [Prerender](/docs/router/serve#prerender) |
-| `config`  | Kit's `config` page option, read by plugins.                                                                 | [config](#config)                         |
+| Key | What it is | Covered in |
+| --- | --- | --- |
+| `load` | The page's load: a function of `c` that returns its data. | [Loading data](/docs/router/loads) |
+| `actions` | Form actions, keyed by name, `default` for the unnamed one. | [Form actions](/docs/router/forms) |
+| `params` | A [Standard Schema](https://standardschema.dev) that coerces and checks the path params. A miss answers 404. | [Typed params](/docs/router/types#params) |
+| `search` | A Standard Schema for the query string. A miss answers 400. | [Typed query](/docs/router/types#search) |
+| `entries` | The param sets of a dynamic route to prerender, Kit's `entries`. | [Prerender](/docs/router/serve#prerender) |
+| `config` | Kit's `config` page option, read by plugins. | [config](#config) |
 
 ```ts title=src/lib/router.ts
 import { routes, page } from '@ogygia/router';
@@ -106,10 +106,10 @@ Type them with `App['/path']`, the route's key indexed into the table's [`App` t
 
 The first argument of `page()` is usually a component. It can also be:
 
-- **A component imported with `wake`.** The whole page is then one [island](/docs/regions/client-islands), hydrated with its props. Use it for a page that's all interaction, like a board or an editor.
-- **A component imported with `render: 'deferred'`.** The whole page is then a [server island](/docs/regions/server-islands): the document goes out with an empty hole, and the browser fetches the page's HTML, rendered with its props, right after. `page()` has no way to give it a loading placeholder, so the hole stays empty until then. For a loading state, keep the page a plain component and put the deferred island, with its fallback, inside it.
-- **A flag's `pick()`.** `page(hero.pick({ control: Hero, bold: HeroBold }))` renders the variant the visitor is in. See [Page variants](/docs/flags/routing#page-variants).
-- **An async generator.** The page flushes its first yield at once and swaps in the rest. See [Streaming](/docs/router/streaming).
+- *A component imported with `wake`.* The whole page is then one [island](/docs/regions/client-islands), hydrated with its props. Use it for a page that's all interaction, like a board or an editor.
+- *A component imported with `render: 'deferred'`.* The whole page is then a [server island](/docs/regions/server-islands): the document goes out with an empty hole, and the browser fetches the page's HTML, rendered with its props, right after. `page()` has no way to give it a loading placeholder, so the hole stays empty until then. For a loading state, keep the page a plain component and put the deferred island, with its fallback, inside it.
+- *A flag's `pick()`.* `page(hero.pick({ control: Hero, bold: HeroBold }))` renders the variant the visitor is in. See [Page variants](/docs/flags/routing#page-variants).
+- *An async generator.* The page flushes its first yield at once and swaps in the rest. See [Streaming](/docs/router/streaming).
 
 A route can also be a federation `mount(peer)` in place of `page()`, which renders another team's app inside your layouts: `'/cms/[...rest]': mount(cms)`. See [Mounting apps](/docs/federation/mounts).
 

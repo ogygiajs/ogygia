@@ -44,7 +44,7 @@ The visit is read with the same analysis as the dock's [Page tab](/docs/devtools
 
 A few are the report's own:
 
-- **Hole waits** split a first-screen hole's fallback time into its server render, found in the server's request log, and the wait for one of the server's 4 render slots, so you know whether to fix the hole's render or its timing.
+- *Hole waits* split a first-screen hole's fallback time into its server render, found in the server's request log, and the wait for one of the server's 4 render slots, so you know whether to fix the hole's render or its timing.
 - `other-screen` and `other-browser`: another visit to this page on a different screen size, or in a different engine, saw problems this one didn't.
 - `browser-limits`: the visiting browser can't report something (Safari and Firefox have no layout-shift, long-task or long-animation-frame entries), so the findings and score parts that need it are missing rather than clean. Visit from Chromium to measure them.
 
@@ -62,7 +62,7 @@ The dock's Page tab shows the same table, from the same code.
 
 ## Browser CPU
 
-When the browser supports JS Self-Profiling (Chromium), the page records its first 8 seconds of main-thread CPU, sampling every 10 ms, and sends it in. The report then gets a **browser CPU** section built like the server's: components by self time (each island's component, from the chunk it hydrated from), hot functions and a flame graph. It answers what the server can't: which island's hydration ate the main thread, and whether that was your code, a dependency or Svelte. The JSON lists each island's hydrate window under `browser.cpu.by_island`.
+When the browser supports JS Self-Profiling (Chromium), the page records its first 8 seconds of main-thread CPU, sampling every 10 ms, and sends it in. The report then gets a *browser CPU* section built like the server's: components by self time (each island's component, from the chunk it hydrated from), hot functions and a flame graph. It answers what the server can't: which island's hydration ate the main thread, and whether that was your code, a dependency or Svelte. The JSON lists each island's hydrate window under `browser.cpu.by_island`.
 
 Production client chunks are minified, so a frame reads `Y` in `chunks/DvQX.js` until a map says otherwise. The build keeps the client maps for the profiler ([Source maps](/docs/devtools/profiler/production#sharper-names-with-source-maps)), so each frame gets its real name and file: `create_effect` in Svelte's runtime, `ProductCard` in your component. Scripts from another origin keep their minified names and are filed under the package their CDN path names. Turn this off with `clientCpu: false`.
 
@@ -70,11 +70,11 @@ Production client chunks are minified, so a frame reads `Y` in `chunks/DvQX.js` 
 
 One row per island fingerprint (identical copies share a row, marked `×N`), joining three sources:
 
-- **The server.** **SSR ms** is the component's render time per page render. **props** is what the island's props cost and which lane they took: JSON parses on the fast lane, and **devalue** names the one value that forced the slower lane, such as a `Date` or a `Map`. **seed refs** are props that point into `page.data` instead of shipping the data twice.
-- **The build.** **JS** is the unique weight of the island's module and its preloads, in a built app. **interactivity** is what the build found in its components: event handlers, `$state`, `$effect`, `bind:`, `use:`, remote functions, awaits and shared objects. An island with none of these reads **inert**: it loads JS for markup that never changes.
-- **The browser.** **hydrate ms** is what your browser reported: each island's wake-to-hydrated time and the module-loading part of it.
+- *The server.* *SSR ms* is the component's render time per page render. *props* is what the island's props cost and which lane they took: JSON parses on the fast lane, and *devalue* names the one value that forced the slower lane, such as a `Date` or a `Map`. *seed refs* are props that point into `page.data` instead of shipping the data twice.
+- *The build.* *JS* is the unique weight of the island's module and its preloads, in a built app. *interactivity* is what the build found in its components: event handlers, `$state`, `$effect`, `bind:`, `use:`, remote functions, awaits and shared objects. An island with none of these reads *inert*: it loads JS for markup that never changes.
+- *The browser.* *hydrate ms* is what your browser reported: each island's wake-to-hydrated time and the module-loading part of it.
 
-A row with advice carries a mark. Opening it shows the modules the browser downloads before that island can run (its own code, marked **this island**, and the shared files it imports, each with what the build packed into it), the seed keys it references, the devalue culprit, and one line of advice. Svelte's and ogygia's runtimes, Kit and devalue load once per page and never count as an island's own code. The JSON gives each island's `js_only_bytes`, the bytes no other island on the page needs: what dropping or deferring it would really save.
+A row with advice carries a mark. Opening it shows the modules the browser downloads before that island can run (its own code, marked *this island*, and the shared files it imports, each with what the build packed into it), the seed keys it references, the devalue culprit, and one line of advice. Svelte's and ogygia's runtimes, Kit and devalue load once per page and never count as an island's own code. The JSON gives each island's `js_only_bytes`, the bytes no other island on the page needs: what dropping or deferring it would really save.
 
 This table feeds the island findings (`wake-inert`, `wake-crowd`, `islands-js-heavy`, `island-heavy-module`, `island-barrel`, `never-hydrated`, `hydration-mismatch`, `client-hydrate` and `island-browser-read`), and several of them link back to its rows. [Findings](/docs/devtools/profiler/findings#data) gives each one's trigger and threshold.
 

@@ -9,7 +9,7 @@ related:
 
 Postrender reads one key, `postrender`, from Kit's `config` page option, the same `export const config` an adapter reads its own settings from. Its value says whether a route may be stored. Where no route sets it, the `default` option of `postrender()` decides, and that is `true`: every page may be stored.
 
-"May be stored" is all a route can say. A route that's on is only **eligible**, and postrender still watches each render and refuses one that read something personal. [What gets stored](/docs/postrender/what-gets-stored) has those checks.
+"May be stored" is all a route can say. A route that's on is only *eligible*, and postrender still watches each render and refuses one that read something personal. [What gets stored](/docs/postrender/what-gets-stored) has those checks.
 
 That check alone doesn't protect a page that changes with who is signed in. Opt every such page out, as the next section shows.
 

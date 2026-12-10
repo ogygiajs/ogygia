@@ -1,5 +1,6 @@
 import type { PreprocessorGroup } from 'svelte/compiler';
-import { ogygiaPreprocess, type MarkdownOptions } from './index.ts';
+import type { MarkdownOptions } from './index.ts';
+import { markdown_group } from './preprocess.ts';
 import { component_tag_in, try_region_emit } from './region-emit.ts';
 import { OgygiaError } from '../messages/build.ts';
 
@@ -7,8 +8,7 @@ const groups = new WeakMap<object, PreprocessorGroup>();
 let null_group: PreprocessorGroup | null = null;
 
 function group_for(options: MarkdownOptions | null | undefined): PreprocessorGroup {
-	const build = () =>
-		ogygiaPreprocess({ ...options, region: false, overrides: false }) as PreprocessorGroup;
+	const build = () => markdown_group({ ...options, region: false, overrides: false }, 'data');
 	if (!options) return (null_group ??= build());
 	let g = groups.get(options as object);
 	if (!g) groups.set(options as object, (g = build()));

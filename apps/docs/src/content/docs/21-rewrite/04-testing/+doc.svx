@@ -53,21 +53,21 @@ In dev, ogygia sends each restored element's original children with the page, an
 
 The messages you can meet with a rewrite, and where each is explained. `handle_transform_moved` comes from `ogygia` itself; the rest are `@ogygia/rewrite`'s.
 
-| Code                                                        | Kind       | When                                                                                                                         |
-| ----------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| [`rewrite_plugin_missing`](/e/rewrite_plugin_missing)       | error      | A rewrite handle runs, but `rewrite()` isn't in the Vite config ([Installation](/docs/rewrite/overview#install)).            |
-| [`rewrite_after_ogygia`](/e/rewrite_after_ogygia)           | error      | A rewrite is listed after `ogygia.handle()` ([Server handle](/docs/rewrite/overview#server-handle)).                         |
-| [`handle_transform_moved`](/e/handle_transform_moved)       | error      | `ogygia.handle({ transform })` was passed ([Why not transformPageChunk](/docs/rewrite/overview#transform-page-chunk)).       |
-| [`rewrite_element_failed`](/e/rewrite_element_failed)       | warning    | An element's render still failed alone ([Failures](/docs/rewrite/elements#failures)).                                        |
-| [`rewrite_marks_lost`](/e/rewrite_marks_lost)               | warning    | A render dropped `og-h` ([Failures](/docs/rewrite/elements#failures)).                                                       |
-| [`rewrite_held_unclosed`](/e/rewrite_held_unclosed)         | warning    | A held element has no end tag of its own ([Hold](/docs/rewrite/elements#hold)).                                              |
-| [`rewrite_host_unplanned`](/e/rewrite_host_unplanned)       | warning    | The browser may build an element apart from its markup, so it is not restored ([Failures](/docs/rewrite/elements#failures)). |
-| [`rewrite_element_split`](/e/rewrite_element_split)         | warning    | A matched element spans two chunks of a streamed page ([Streaming](/docs/rewrite/elements#streaming)).                       |
-| [`rewrite_page_failed`](/e/rewrite_page_failed)             | error      | A `page` function threw or dropped marks ([Failures](/docs/rewrite/page#failures)).                                          |
-| [`restorer_unloaded`](/e/restorer_unloaded)                 | error      | The restorer chunk failed to download ([Restoration](/docs/rewrite/restored#restoration)).                                   |
-| [`restore_markup_broken`](/e/restore_markup_broken)         | error      | Dev: a restored element's light DOM differs from Svelte's ([Dev check](#dev-check)).                                         |
-| [`restore_late`](/e/restore_late)                           | warning    | A component runtime upgraded the element first ([Browser warnings](/docs/rewrite/restored#browser-warnings)).                |
-| [`restore_host_invalid`](/e/restore_host_invalid)           | warning    | A marked element can't have a shadow root ([Browser warnings](/docs/rewrite/restored#browser-warnings)).                     |
-| [`restore_sheet_missing`](/e/restore_sheet_missing)         | warning    | `og-shadow` names a key no sheet carries ([Stylesheets](/docs/rewrite/elements#stylesheets)).                                |
-| [`restore_handoff_unknown`](/e/restore_handoff_unknown)     | warning    | `og-handoff` is neither `adopt` nor `replace` ([Handoff](/docs/rewrite/restored#handoff)).                                   |
-| [`rule_rewrite_after_cancel`](/e/rule_rewrite_after_cancel) | rule (dev) | A cancelled request's rewrite kept going. A bug in ogygia: please report it.                                                 |
+| Code | Kind | When |
+| --- | --- | --- |
+| [`rewrite_plugin_missing`](/e/rewrite_plugin_missing) | error | A rewrite handle runs, but `rewrite()` isn't in the Vite config ([Installation](/docs/rewrite/overview#install)). |
+| [`rewrite_after_ogygia`](/e/rewrite_after_ogygia) | error | A rewrite is listed after `ogygia.handle()` ([Server handle](/docs/rewrite/overview#server-handle)). |
+| [`handle_transform_moved`](/e/handle_transform_moved) | error | `ogygia.handle({ transform })` was passed ([Why not transformPageChunk](/docs/rewrite/overview#transform-page-chunk)). |
+| [`rewrite_element_failed`](/e/rewrite_element_failed) | warning | An element's render still failed alone ([Failures](/docs/rewrite/elements#failures)). |
+| [`rewrite_marks_lost`](/e/rewrite_marks_lost) | warning | A render dropped `og-h` ([Failures](/docs/rewrite/elements#failures)). |
+| [`rewrite_held_unclosed`](/e/rewrite_held_unclosed) | warning | A held element has no end tag of its own ([Hold](/docs/rewrite/elements#hold)). |
+| [`rewrite_host_unplanned`](/e/rewrite_host_unplanned) | warning | The browser may build an element apart from its markup, so it is not restored ([Failures](/docs/rewrite/elements#failures)). |
+| [`rewrite_element_split`](/e/rewrite_element_split) | warning | A matched element spans two chunks of a streamed page ([Streaming](/docs/rewrite/elements#streaming)). |
+| [`rewrite_page_failed`](/e/rewrite_page_failed) | error | A `page` function threw or dropped marks ([Failures](/docs/rewrite/page#failures)). |
+| [`restorer_unloaded`](/e/restorer_unloaded) | error | The restorer chunk failed to download ([Restoration](/docs/rewrite/restored#restoration)). |
+| [`restore_markup_broken`](/e/restore_markup_broken) | error | Dev: a restored element's light DOM differs from Svelte's ([Dev check](#dev-check)). |
+| [`restore_late`](/e/restore_late) | warning | A component runtime upgraded the element first ([Browser warnings](/docs/rewrite/restored#browser-warnings)). |
+| [`restore_host_invalid`](/e/restore_host_invalid) | warning | A marked element can't have a shadow root ([Browser warnings](/docs/rewrite/restored#browser-warnings)). |
+| [`restore_sheet_missing`](/e/restore_sheet_missing) | warning | `og-shadow` names a key no sheet carries ([Stylesheets](/docs/rewrite/elements#stylesheets)). |
+| [`restore_handoff_unknown`](/e/restore_handoff_unknown) | warning | `og-handoff` is neither `adopt` nor `replace` ([Handoff](/docs/rewrite/restored#handoff)). |
+| [`rule_rewrite_after_cancel`](/e/rule_rewrite_after_cancel) | rule (dev) | A cancelled request's rewrite kept going. A bug in ogygia: please report it. |

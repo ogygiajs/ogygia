@@ -47,15 +47,15 @@ export {};
 
 ## Available fields {#fields}
 
-| Field                       | What it holds                                                 |
-| --------------------------- | ------------------------------------------------------------- |
-| `page.data`                 | The merged data of every `load` for this page.                |
-| `page.url`                  | The page's URL.                                               |
-| `page.params`, `page.route` | The route's params and its id.                                |
-| `page.status`               | The response status.                                          |
-| `page.form`                 | The result of a form action, after a `<form method="POST">`.  |
-| `page.error`                | The error, on an error page.                                  |
-| `page.state`                | Always `{}`: there's no shallow routing without Kit's client. |
+| Field | What it holds |
+| --- | --- |
+| `page.data` | The merged data of every `load` for this page. |
+| `page.url` | The page's URL. |
+| `page.params`, `page.route` | The route's params and its id. |
+| `page.status` | The response status. |
+| `page.form` | The result of a form action, after a `<form method="POST">`. |
+| `page.error` | The error, on an error page. |
+| `page.state` | Always `{}`: there's no shallow routing without Kit's client. |
 
 `navigating.current` is always `null` and `updated.current` is always `false` on these pages.
 
@@ -77,7 +77,7 @@ Treat load data as visible to the browser, as on a `csr = true` page. Whatever t
 
 ## Streaming
 
-Kit lets `load` return a **promise** anywhere in its data, so the page goes out right away and the value follows. On a `csr = false` page, Kit's own stream has nothing to feed, since there's no page-level client. An island does have one, and ogygia streams the promise into it.
+Kit lets `load` return a *promise* anywhere in its data, so the page goes out right away and the value follows. On a `csr = false` page, Kit's own stream has nothing to feed, since there's no page-level client. An island does have one, and ogygia streams the promise into it.
 
 The page and the island's pending branch paint at once, so the first paint never waits for the slowest promise. Each promise resolves on its own as it settles, fast ones first, and the island's `{#await}` switches to its result with no extra request. A promise that rejects shows the `{:catch}` branch. A promise that resolves to data with more promises inside streams those too, as in Kit.
 
@@ -150,8 +150,8 @@ Only server loads run in that lookup. A key a universal load (`+page.ts`, `+layo
 
 ## Do and don't
 
-- **Do** read literal keys (`page.data.user`) in islands, so `datashake()` can trim the seed.
-- **Do** return a promise from `load` for slow data below the fold, and `{#await}` it in an island.
-- **Do** give a streamed promise's work its own timeout.
-- **Don't** put anything in `load` data that the browser mustn't see.
-- **Don't** read universal-load keys in a server island: return them from a server load.
+- *Do* read literal keys (`page.data.user`) in islands, so `datashake()` can trim the seed.
+- *Do* return a promise from `load` for slow data below the fold, and `{#await}` it in an island.
+- *Do* give a streamed promise's work its own timeout.
+- *Don't* put anything in `load` data that the browser mustn't see.
+- *Don't* read universal-load keys in a server island: return them from a server load.

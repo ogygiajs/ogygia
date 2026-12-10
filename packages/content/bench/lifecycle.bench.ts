@@ -63,6 +63,11 @@ const doc = (i: number, title: unknown = `Page ${i}`): SourceEntry<Meta> =>
 		`
 	}) as unknown as SourceEntry<Meta>;
 
+async function loaded_section_reader(): Promise<void> {
+	const c = content({ schema, loader: live_source([doc(0)]).source });
+	await create_search(site({ outline: c }).outline, in_memory)('islands');
+}
+
 /** A live source over `rows`: `emit(change)` announces a change; `drop()` drops the connection. */
 function live_source(rows: SourceEntry<Meta>[]) {
 	let wake: ((change: unknown) => void) | null = null;
@@ -122,7 +127,13 @@ bench(
 		found += CONTENT_ERRORS.content_live_change_failed.details().length;
 		return found;
 	},
-	{ setup: () => fresh({ n: 12 }), scale: (_ctx, k) => fresh({ n: 12 * k }) }
+	{
+		setup: async () => {
+			await loaded_section_reader();
+			return fresh({ n: 12 });
+		},
+		scale: (_ctx, k) => fresh({ n: 12 * k })
+	}
 );
 
 bench(

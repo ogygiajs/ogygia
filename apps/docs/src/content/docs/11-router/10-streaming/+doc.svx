@@ -9,7 +9,7 @@ related:
 
 Some pages have one slow part: a report that takes two seconds to compute, a panel fed by a slow service. Waiting for it delays the whole page. A router page can send everything else at once and send the slow part when it's ready, down the same response, with no second request from the browser.
 
-There are two ways. A **streamed page** is an async generator in place of the component: its first yield goes out with the document, and each later yield replaces it. A **late region** is a promise of a region in a load's data, placed with `<Region of>`: its placeholder goes out with the document, and the region follows. A page can have any number of late regions.
+There are two ways. A *streamed page* is an async generator in place of the component: its first yield goes out with the document, and each later yield replaces it. A *late region* is a promise of a region in a load's data, placed with `<Region of>`: its placeholder goes out with the document, and the region follows. A page can have any number of late regions.
 
 ```ts title=src/lib/router.ts
 import { routes, page, type Ctx } from '@ogygia/router';
@@ -33,8 +33,8 @@ export const router = routes({
 
 Pass an async generator function to `page()` where the component would go. It gets `c`, the [request context](/docs/router/context), and `data`, the merged data of the branch's loads, so it can take `load` and the other `page()` options like any page. Its output renders inside the page's layouts. The table can't type a generator's arguments for you, so annotate them: `Ctx<Params<'/pattern'>>` for `c`, and the shape your loads return for `data`.
 
-- The **first yield** renders into the document, and the document goes out right away.
-- **Each later yield** is sent down the same response as it comes and replaces what's in the slot, in order. Several yields give you progressive states.
+- The *first yield* renders into the document, and the document goes out right away.
+- *Each later yield* is sent down the same response as it comes and replaces what's in the slot, in order. Several yields give you progressive states.
 - The response ends when the generator returns.
 
 You can yield an HTML string, or a region made with `region(Component, props)` from `ogygia`. A region carries its CSS, and the islands inside it wake when it lands, with no extra code: they're self-waking custom elements.
@@ -95,12 +95,12 @@ Mark the import of a component you yield: `with { region: 'raw' }`, or a `wake` 
 
 ### What a stream can't change {#limits}
 
-- **Status and headers go out with the first yield.** A failure later can't turn a 200 into an error, and `c.setHeaders()` after the first yield is lost.
-- **A throw after the first yield** becomes an error card in the slot, "This section failed to load." The page still ends cleanly. An `error(status, message)` you throw shows its message on the card, as Kit shows an expected error, and ogygia's own failure shows its code (a yield that is neither a region nor HTML is [`stream_yield_invalid`](/e/stream_yield_invalid)). Any other error shows the visitor no detail: the server logs it as [`late_region_failed`](/e/late_region_failed), and your `handleError` isn't called.
-- **A throw before the first yield**, or while the first yield renders, is a normal failure, not a card. An `error()` renders the [error page](/docs/router/errors#error-pages); anything else gets [Kit's 500](/docs/router/errors#uncaught). A generator that ends without yielding anything answers 500 through the error page.
-- **Only `GET` streams.** A `POST` (after an [action](/docs/router/forms)) and a `HEAD` run the generator to the end and render its last yield, since an action's answer has to be complete.
-- **The visitor leaving ends the generator.** The router calls its `return()`, so a `finally` in it runs. A cleanup that throws is logged as [`request_cleanup_failed`](/e/request_cleanup_failed).
-- **Compressing proxies.** A streamed response carries `cache-control: no-transform`, added to any `cache-control` the page set. A proxy or CDN that compresses a response buffers it first, which turns the stream into one late paint; `no-transform` asks it to pass the bytes through. If your CDN compresses anyway, exempt these routes from compression or accept buffered delivery.
+- *Status and headers go out with the first yield.* A failure later can't turn a 200 into an error, and `c.setHeaders()` after the first yield is lost.
+- *A throw after the first yield* becomes an error card in the slot, "This section failed to load." The page still ends cleanly. An `error(status, message)` you throw shows its message on the card, as Kit shows an expected error, and ogygia's own failure shows its code (a yield that is neither a region nor HTML is [`stream_yield_invalid`](/e/stream_yield_invalid)). Any other error shows the visitor no detail: the server logs it as [`late_region_failed`](/e/late_region_failed), and your `handleError` isn't called.
+- *A throw before the first yield*, or while the first yield renders, is a normal failure, not a card. An `error()` renders the [error page](/docs/router/errors#error-pages); anything else gets [Kit's 500](/docs/router/errors#uncaught). A generator that ends without yielding anything answers 500 through the error page.
+- *Only `GET` streams.* A `POST` (after an [action](/docs/router/forms)) and a `HEAD` run the generator to the end and render its last yield, since an action's answer has to be complete.
+- *The visitor leaving ends the generator.* The router calls its `return()`, so a `finally` in it runs. A cleanup that throws is logged as [`request_cleanup_failed`](/e/request_cleanup_failed).
+- *Compressing proxies.* A streamed response carries `cache-control: no-transform`, added to any `cache-control` the page set. A proxy or CDN that compresses a response buffers it first, which turns the stream into one late paint; `no-transform` asks it to pass the bytes through. If your CDN compresses anyway, exempt these routes from compression or accept buffered delivery.
 
 ## Late regions
 

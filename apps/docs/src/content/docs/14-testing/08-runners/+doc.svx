@@ -48,22 +48,22 @@ Make the `Ogygia` before the page's first load. It hands the engine to the drive
 
 Two things the fixture does for you are yours to do here:
 
-- **Turn measuring on.** On a build, set the `og_devtools=on` cookie before the first load (and `og_testing=lean` for [lean testing](/docs/testing/setup#lean-testing)), as the Puppeteer example does. The dev server measures without it.
-- **Keep the reports.** Write `ogygia.reports.map(forAttachment)` wherever your CI looks, as `{ test, reports }`, so [`compare`](/docs/testing/ci) can read them.
+- *Turn measuring on.* On a build, set the `og_devtools=on` cookie before the first load (and `og_testing=lean` for [lean testing](/docs/testing/setup#lean-testing)), as the Puppeteer example does. The dev server measures without it.
+- *Keep the reports.* Write `ogygia.reports.map(forAttachment)` wherever your CI looks, as `{ test, reports }`, so [`compare`](/docs/testing/ci) can read them.
 
 ## Driver
 
 The driver is an `OgygiaDriver`. Only `evaluate` is required. The other members let a driver do what the defaults can't:
 
-| Member                       | What it does                                                                                                                                                                                | Without it                                    |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| `evaluate(fn, arg)`          | Runs `fn(arg)` in the page and returns its JSON result. Typed loosely, so any driver's `page.evaluate` fits without a cast.                                                                 | required                                      |
-| `addInitScript(source)`      | Runs `source` in every page before the page's own scripts (Playwright's `addInitScript`, Puppeteer's `evaluateOnNewDocument`). ogygia passes it the engine once, when the `Ogygia` is made. | the page must load the engine itself          |
-| `post(url, headers)`         | Makes a POST relative to the app and returns `{ status, body }`, for `profile()` and the server window of `record(…, { server: true })`.                                                    | `fetch` inside the page                       |
-| `get(url, headers)`          | Makes a GET relative to the app. No call uses it now: `profile()` POSTs.                                                                                                                    | `fetch` inside the page                       |
-| `wait(ms)`                   | Waits.                                                                                                                                                                                      | a timer                                       |
-| `blockNavigation()`          | Starts holding back the page's document loads, for `record(…, { blockNavigation: true })`. Returns `{ stop() }`, which resolves to the held loads as `{ url, t }`.                          | `record(…, { blockNavigation: true })` throws |
-| `tagRequests(header, value)` | Adds a header to every request the page makes to its own origin until the returned function is called, so a serverless deployment can tie the session's requests to its server window.      | requests go untagged                          |
+| Member | What it does | Without it |
+| --- | --- | --- |
+| `evaluate(fn, arg)` | Runs `fn(arg)` in the page and returns its JSON result. Typed loosely, so any driver's `page.evaluate` fits without a cast. | required |
+| `addInitScript(source)` | Runs `source` in every page before the page's own scripts (Playwright's `addInitScript`, Puppeteer's `evaluateOnNewDocument`). ogygia passes it the engine once, when the `Ogygia` is made. | the page must load the engine itself |
+| `post(url, headers)` | Makes a POST relative to the app and returns `{ status, body }`, for `profile()` and the server window of `record(…, { server: true })`. | `fetch` inside the page |
+| `get(url, headers)` | Makes a GET relative to the app. No call uses it now: `profile()` POSTs. | `fetch` inside the page |
+| `wait(ms)` | Waits. | a timer |
+| `blockNavigation()` | Starts holding back the page's document loads, for `record(…, { blockNavigation: true })`. Returns `{ stop() }`, which resolves to the held loads as `{ url, t }`. | `record(…, { blockNavigation: true })` throws |
+| `tagRequests(header, value)` | Adds a header to every request the page makes to its own origin until the returned function is called, so a serverless deployment can tie the session's requests to its server window. | requests go untagged |
 
 Without `post`, `profile()` runs `fetch` inside the page, so a page on the app's origin must be open. A driver with its own `post` can profile with no page loaded.
 

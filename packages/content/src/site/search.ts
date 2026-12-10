@@ -1,18 +1,13 @@
-import type { Heading, LinkRef } from '../index.ts';
+import type { LinkRef } from '../index.ts';
 import { href_of, OUTLINE_TOKEN, type Collection, type Outline } from './outline.ts';
 import { is_dimensioned } from './dimensions.ts';
+import type { IndexedPage } from './search-sections.ts';
+import type { PageSection } from '../markdown/sections.ts';
 import { OgygiaError } from '../messages/runtime.ts';
+import { first_cause } from '../messages/cause.ts';
 import { flights, STALE } from '@ogygia/machine';
 import { escapeText as esc_html } from '@ogygia/core/plugin/utils';
 import { markup_text } from '@ogygia/core/internal/instruments';
-import { fromMarkdown } from 'mdast-util-from-markdown';
-import { slugify } from '../markdown/remark-headings.ts';
-
-declare const __OGYGIA_RULES__: boolean | undefined;
-const RULES: boolean =
-	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
-
-const NO_INDENTED_CODE = { disable: { null: ['codeIndented'] } };
 const FRONTMATTER_BLOCK_RE = /^﻿?---\r?\n[\s\S]*?\r?\n---\r?\n?/;
 const CODE_FENCE_G = /(`{3,}|~{3,})[\s\S]*?\1/g;
 const INLINE_CODE_G = /`([^`]*)`/g;
@@ -23,9 +18,6 @@ const HEADING_HASHES_G = /^#{1,6}\s+/gm;
 const MD_MARKS_G = /[*_~>]/g;
 const WS_G = /\s+/g;
 const WS_RE = /\s+/;
-const LINE_END_RE = /\r\n|\r|\n/;
-const NOT_LINE_END_G = /[^\r\n]/g;
-const EXPLICIT_ID_RE = /\s*\{#([^}]+)\}$/;
 
 /** One searchable document — a page SECTION (split by heading), or the page lead. Mount-independent:
  *  stores `slug` + `anchor`, so href is computed per query with the caller's `base`. */
@@ -77,9 +69,7 @@ export type SearchOptions = {
 	base?: string;
 };
 
-/** Light markdown/svx strip for index text: fences, tags, inline markers. Not a parser — good
- *  enough for tokenization. */
-export function strip_prose(src: string): string {
+function data_text(src: string): string {
 	const literal = src
 		.replace(FRONTMATTER_BLOCK_RE, '')
 		.replace(CODE_FENCE_G, ' ')
@@ -95,96 +85,28 @@ export function strip_prose(src: string): string {
 		.trim();
 }
 
-type MdNode = {
-	type: string;
-	depth?: number;
-	value?: string;
-	children?: MdNode[];
-	position?: { start: { line: number }; end: { line: number } };
-};
-
-type ParsedHeading = { depth: number; key: string; id: string | null; start: number; end: number };
-
-function text_of(node: MdNode): string {
-	if (typeof node.value === 'string') return node.value;
-	return (node.children ?? []).map(text_of).join('');
-}
-
-function parsed_headings(source: string): ParsedHeading[] {
-	const body = source.replace(FRONTMATTER_BLOCK_RE, (fm) => fm.replace(NOT_LINE_END_G, ''));
-	const found: ParsedHeading[] = [];
-	const walk = (node: MdNode): void => {
-		if (node.type === 'heading' && node.position) {
-			const text = text_of(node).trim();
-			const explicit = EXPLICIT_ID_RE.exec(text);
-			found.push({
-				depth: node.depth ?? 0,
-				key: slugify(explicit ? text.slice(0, explicit.index) : text),
-				id: explicit ? explicit[1] : null,
-				start: node.position.start.line - 1,
-				end: node.position.end.line - 1
-			});
-			return;
-		}
-		node.children?.forEach(walk);
-	};
-	walk(fromMarkdown(body, { extensions: [NO_INDENTED_CODE] }) as MdNode);
-	return found;
-}
-
-function pair_headings(headings: Heading[], parsed: ParsedHeading[]): (ParsedHeading | null)[] {
-	let from = 0;
-	return headings.map((h) => {
-		const key = slugify(h.text);
-		for (let i = from; i < parsed.length; i++) {
-			const p = parsed[i];
-			if (p.depth === h.depth && (p.id === h.id || p.key === key)) {
-				from = i + 1;
-				return p;
-			}
-		}
-		return null;
-	});
-}
-
-/** The rule a page's section starts keep: each on a later line than the one before (null: kept). */
-export function section_starts_rise(starts: readonly number[]): string | null {
-	for (let i = 1; i < starts.length; i++)
-		if (starts[i] <= starts[i - 1])
-			return `heading ${i + 1} starts on line ${starts[i]}, not after heading ${i} (line ${starts[i - 1]})`;
-	return null;
-}
-
 /**
- * Split a page's source into `{ heading, text }` chunks: the lead, then one per collected heading,
- * from where the markdown parser finds it in the source to the next one. A collected heading the
- * source does not show keeps its chunk, with no text.
+ * Split a page into `{ heading, text }` chunks: the lead, then one per collected heading
+ * (`meta.headings`), each with the plain text mdsvex reads under it up to the next one. A page
+ * `markdown()` compiled brings the chunks its compile read, so it is not parsed again; another
+ * source's text is parsed once here. A collected heading the page does not show keeps its chunk,
+ * with no text.
  */
-export function split_sections(
-	source: string,
-	headings: Heading[]
-): { heading: Heading | null; text: string }[] {
-	const lines = source.split(LINE_END_RE);
-	const paired = pair_headings(headings, parsed_headings(source));
-	const starts = paired.flatMap((p) => (p ? [p.start] : []));
-	if (RULES) {
-		const broken = section_starts_rise(starts);
-		if (broken) throw new OgygiaError('content_search_section_starts', { detail: broken });
+export async function split_sections(page: IndexedPage): Promise<PageSection[]> {
+	return (await load_sections()).page_sections(page, null);
+}
+
+/** A page's plain text, its headings with it, as the search index reads it. */
+export async function strip_prose(page: IndexedPage): Promise<string> {
+	return prose_of(await split_sections(page));
+}
+
+function prose_of(sections: readonly PageSection[]): string {
+	let out = '';
+	for (const c of sections) {
+		for (const part of [c.heading?.text ?? '', c.text]) if (part) out += out ? ` ${part}` : part;
 	}
-	const text = (from: number, to: number) => strip_prose(lines.slice(from, to).join('\n'));
-	const chunks: { heading: Heading | null; text: string }[] = [
-		{ heading: null, text: text(0, starts[0] ?? lines.length) }
-	];
-	let next = 0;
-	paired.forEach((p, i) => {
-		if (!p) {
-			chunks.push({ heading: headings[i], text: '' });
-			return;
-		}
-		next++;
-		chunks.push({ heading: headings[i], text: text(p.end + 1, starts[next] ?? lines.length) });
-	});
-	return chunks.filter((c) => c.text || c.heading);
+	return out;
 }
 
 /**
@@ -204,10 +126,9 @@ export async function build_docs(ol: Outline, only?: Collection[]): Promise<Sear
 		if (!entry) continue;
 		const data = entry.data as { title?: string; summary?: string };
 		const title = typeof data.title === 'string' ? data.title : slug;
-		const headings = extract_headings(entry.meta);
 
 		if (entry.source) {
-			const chunks = split_sections(await entry.source(), headings);
+			const chunks = await (await load_sections()).page_sections(entry, slug);
 			const by_key = new Map<string, SearchDoc>();
 			for (const c of chunks) {
 				const anchor = c.heading?.id ?? '';
@@ -241,19 +162,23 @@ export async function build_docs(ol: Outline, only?: Collection[]): Promise<Sear
 				title,
 				section: hit.record.section,
 				heading: '',
-				text: strip_prose(`${summary} ${extra}`)
+				text: data_text(`${summary} ${extra}`)
 			});
 		}
 	}
 	return docs;
 }
 
-function extract_headings(meta: unknown): Heading[] {
-	if (meta && typeof meta === 'object' && 'headings' in meta) {
-		const h = (meta as { headings: unknown }).headings;
-		if (Array.isArray(h)) return h as Heading[];
+type SectionsModule = typeof import('./search-sections.ts');
+
+async function load_sections(): Promise<SectionsModule> {
+	try {
+		return await import('./search-sections.ts');
+	} catch (thrown) {
+		throw new OgygiaError('content_search_sections_load_failed', {
+			reason: String(first_cause(thrown))
+		});
 	}
-	return [];
 }
 
 type OramaModule = typeof import('@orama/orama');

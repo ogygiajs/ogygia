@@ -51,13 +51,13 @@ export const exportsOn = flag(
 
 A number shape is the percentage of identified visitors who get the feature. It's sticky: each visitor's [bucket](/docs/flags/visitor#bucketing) is fixed, and the flag is on when the bucket falls under the percentage. Fractions work down to 0.01%.
 
-| Shape         | Who gets it                                                                          |
-| ------------- | ------------------------------------------------------------------------------------ |
-| `0` or less   | nobody                                                                               |
-| `0.5`         | one identified visitor in 200                                                        |
-| `10`          | one identified visitor in 10                                                         |
-| `100` or more | every identified visitor                                                             |
-| any           | never a visitor with no id: they get `off` ([Visitor identity](/docs/flags/visitor)) |
+| Shape | Who gets it |
+| --- | --- |
+| `0` or less | nobody |
+| `0.5` | one identified visitor in 200 |
+| `10` | one identified visitor in 10 |
+| `100` or more | every identified visitor |
+| any | never a visitor with no id: they get `off` ([Visitor identity](/docs/flags/visitor)) |
 
 Raising the percentage keeps everyone who had the feature: going from 10 to 25 adds visitors and removes none, because a bucket under 10 is also under 25. Lowering it takes the feature away from the most recently added visitors first. Renaming the flag reshuffles everyone, so raise the number and keep the name.
 

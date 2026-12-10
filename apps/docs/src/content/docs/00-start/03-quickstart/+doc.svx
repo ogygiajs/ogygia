@@ -80,7 +80,7 @@ Start the dev server with `npm run dev` and open `/demo`. The button counts. The
 </script>
 
 <div class="doc-demo">
-  <LoadLive />
+  <LoadLive/>
 </div>
 
 Open the page source. The heading and paragraph are plain HTML. The button's HTML is there too, wrapped in an `<ogygia-region>` element, which is how the runtime finds the island. Turn JavaScript off and reload: the page looks the same, and only the button stops counting.

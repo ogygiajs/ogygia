@@ -68,10 +68,10 @@ export const router = routes(
 
 Which page renders mostly follows Kit's rules; the [data it gets](#error-data) doesn't. A layout's error page renders inside that layout and the layouts above it, so the visitor keeps your header and navigation:
 
-- An error from the **page's load or an action** renders the nearest error page: that of the innermost layout that has one, else the root one. It renders inside every layout up to the one that owns it.
-- An error from a **layout's load** skips that layout's own error page, since the layout couldn't load. The nearest error page above it renders, inside the layouts above that error page. If no layout above has one, the root error page renders, with no layout.
-- An error from the **table-wide load** renders the root error page, with no layout.
-- With **no error page** on the way, the request answers JSON: `{ "error": message, "status": status }`.
+- An error from the *page's load or an action* renders the nearest error page: that of the innermost layout that has one, else the root one. It renders inside every layout up to the one that owns it.
+- An error from a *layout's load* skips that layout's own error page, since the layout couldn't load. The nearest error page above it renders, inside the layouts above that error page. If no layout above has one, the root error page renders, with no layout.
+- An error from the *table-wide load* renders the root error page, with no layout.
+- With *no error page* on the way, the request answers JSON: `{ "error": message, "status": status }`.
 
 The response has the error's status.
 
@@ -85,12 +85,12 @@ As in Kit, an error page gets only the data of the loads above it: the table-wid
 
 An error page is a component. It gets these props:
 
-| Prop     | What it holds                                                                |
-| -------- | ---------------------------------------------------------------------------- |
-| `status` | The error's status, like `404`.                                              |
-| `error`  | `{ message }`, the message given to `error()`, `'Error'` if none.            |
-| `data`   | The merged data of the loads above the error page. See [above](#error-data). |
-| `params` | The route's params.                                                          |
+| Prop | What it holds |
+| --- | --- |
+| `status` | The error's status, like `404`. |
+| `error` | `{ message }`, the message given to `error()`, `'Error'` if none. |
+| `data` | The merged data of the loads above the error page. See [above](#error-data). |
+| `params` | The route's params. |
 
 `page.status` and `page.error` from `$app/state` hold the same values, so an island on the error page can read them.
 
@@ -143,8 +143,8 @@ export async function orNull<T>(
 
 What happens to a path no key matches depends on whether the table has a [`base`](/docs/router/serve#base):
 
-- **Without a `base`**, the table doesn't answer. `router.handle` passes the request on to the rest of your app, Kit's routes included, and `router.fetch` returns `null`.
-- **With a `base`**, a path outside it is passed on the same way. A path under it is the table's to answer, and it does so in this order:
+- *Without a `base`*, the table doesn't answer. `router.handle` passes the request on to the rest of your app, Kit's routes included, and `router.fetch` returns `null`.
+- *With a `base`*, a path outside it is passed on the same way. A path under it is the table's to answer, and it does so in this order:
   1. With a `miss` option, `miss(c)` answers, like an endpoint.
   2. Otherwise, a browser asking for a page (`GET` or `HEAD`, accepting `text/html`) gets the root error page with status 404 and the message `Not found`, when the table has one.
   3. Otherwise, a plain-text `404 Not found`.
@@ -176,17 +176,17 @@ export const router = routes(
 
 ## Failure responses {#answers}
 
-| What happened                                                              | The answer                                                                                                                    |
-| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `error()` on a page's branch                                               | The [nearest error page](#which), with the error's status, or JSON when there's none.                                         |
-| `error()` in an endpoint or `miss`                                         | JSON `{ error, status }`, with the error's status.                                                                            |
-| `redirect()` anywhere                                                      | The redirect, with `cache-control: no-store`.                                                                                 |
-| A path that fails the page's [`params` schema](/docs/router/types#params)  | Plain-text `404 Not found`. No error page renders. The page's and layouts' loads don't run (the table-wide load already has). |
-| A query that fails the page's [`search` schema](/docs/router/types#search) | `400` JSON `{ error: 'Invalid query', issues }`. The page's and layouts' loads don't run.                                     |
-| A body that fails an endpoint's [schema](/docs/router/endpoints#body)      | `400` JSON `{ error: 'Invalid body', issues }`, or `{ error: 'Invalid JSON body' }`.                                          |
-| A verb the page or endpoint doesn't take                                   | `405`, with an `Allow` header. An `OPTIONS` request gets `204` with that header.                                              |
-| A post to an [action](/docs/router/forms#named) the page doesn't have      | `404` through the nearest error page.                                                                                         |
-| A path with the wrong [trailing slash](/docs/router/serve#slash)           | `308` to the right one, query kept.                                                                                           |
-| A streamed page that yields nothing                                        | `500` through the nearest error page.                                                                                         |
-| An unmatched path under `base`                                             | [`miss`, the root error page, or a 404](#unmatched).                                                                          |
-| Any other throw                                                            | [Kit's error page](#uncaught): 500, or the status of a Kit `error()`.                                                         |
+| What happened | The answer |
+| --- | --- |
+| `error()` on a page's branch | The [nearest error page](#which), with the error's status, or JSON when there's none. |
+| `error()` in an endpoint or `miss` | JSON `{ error, status }`, with the error's status. |
+| `redirect()` anywhere | The redirect, with `cache-control: no-store`. |
+| A path that fails the page's [`params` schema](/docs/router/types#params) | Plain-text `404 Not found`. No error page renders. The page's and layouts' loads don't run (the table-wide load already has). |
+| A query that fails the page's [`search` schema](/docs/router/types#search) | `400` JSON `{ error: 'Invalid query', issues }`. The page's and layouts' loads don't run. |
+| A body that fails an endpoint's [schema](/docs/router/endpoints#body) | `400` JSON `{ error: 'Invalid body', issues }`, or `{ error: 'Invalid JSON body' }`. |
+| A verb the page or endpoint doesn't take | `405`, with an `Allow` header. An `OPTIONS` request gets `204` with that header. |
+| A post to an [action](/docs/router/forms#named) the page doesn't have | `404` through the nearest error page. |
+| A path with the wrong [trailing slash](/docs/router/serve#slash) | `308` to the right one, query kept. |
+| A streamed page that yields nothing | `500` through the nearest error page. |
+| An unmatched path under `base` | [`miss`, the root error page, or a 404](#unmatched). |
+| Any other throw | [Kit's error page](#uncaught): 500, or the status of a Kit `error()`. |

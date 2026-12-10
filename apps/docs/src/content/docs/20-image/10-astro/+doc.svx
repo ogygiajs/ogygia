@@ -23,32 +23,32 @@ If you're moving a site from Astro, most of `astro:assets` has a direct twin her
 
 ## Mapping {#map}
 
-| Astro                                               | ogygia                                                                                                                            |
-| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `import hero from './hero.jpg'`                     | `const hero = import.meta.og.image('./hero.jpg')`                                                                                 |
-| `<Image src={hero} alt="…" />`                      | `<Img of={hero} alt="…" />`                                                                                                       |
-| `<Picture formats={['avif', 'webp']} />`            | `<Img>`: AVIF and WebP are the default                                                                                            |
-| `widths={[600, 1200]}`, `sizes="…"`                 | a preset, or `layout` and `width`; `sizes` only when a layout can't say it                                                        |
-| `layout="full-width"` / `"constrained"` / `"fixed"` | `layout="fullWidth"` / `"constrained"` / `"fixed"`                                                                                |
-| `loading="eager"` + `fetchpriority="high"`          | `priority`                                                                                                                        |
-| `getImage({ src })`                                 | `getImage(descriptor, { … })`                                                                                                     |
-| `image()` in a markdown collection's schema         | `v.custom<ImageDescriptor>(isImage)`, with a `./` or `../` path ([Check it in the schema](/docs/image/markdown#schema))           |
-| `image()` in a JSON collection's schema             | a `v.string()` field, looked up in an `import.meta.og.image.glob()` ([Images a JSON collection names](/docs/image/markdown#json)) |
-| `import.meta.glob('./*.jpg', { eager: true })`      | `import.meta.og.image.glob('./*.jpg')`                                                                                            |
-| `![alt](./photo.jpg)` in `.md` / `.mdx`             | the same, with `content({ markdown })` and `image()` listed                                                                       |
-| images encoded at build, content-hashed names       | a prerendered site's files made at build, named by their recipe                                                                   |
-| GIFs styled narrower (`figure.gif { width: 33vw }`) | a preset for them, named by `image({ markdown: { animated: 'motion' } })`                                                         |
-| `image.domains`, `image.remotePatterns`             | `image({ remote: { hosts } })` ([below](#remote))                                                                                 |
+| Astro | ogygia |
+| --- | --- |
+| `import hero from './hero.jpg'` | `const hero = import.meta.og.image('./hero.jpg')` |
+| `<Image src={hero} alt="…" />` | `<Img of={hero} alt="…" />` |
+| `<Picture formats={['avif', 'webp']} />` | `<Img>`: AVIF and WebP are the default |
+| `widths={[600, 1200]}`, `sizes="…"` | a preset, or `layout` and `width`; `sizes` only when a layout can't say it |
+| `layout="full-width"` / `"constrained"` / `"fixed"` | `layout="fullWidth"` / `"constrained"` / `"fixed"` |
+| `loading="eager"` + `fetchpriority="high"` | `priority` |
+| `getImage({ src })` | `getImage(descriptor, { … })` |
+| `image()` in a markdown collection's schema | `v.custom<ImageDescriptor>(isImage)`, with a `./` or `../` path ([Check it in the schema](/docs/image/markdown#schema)) |
+| `image()` in a JSON collection's schema | a `v.string()` field, looked up in an `import.meta.og.image.glob()` ([Images a JSON collection names](/docs/image/markdown#json)) |
+| `import.meta.glob('./*.jpg', { eager: true })` | `import.meta.og.image.glob('./*.jpg')` |
+| `![alt](./photo.jpg)` in `.md` / `.mdx` | the same, with `content({ markdown })` and `image()` listed |
+| images encoded at build, content-hashed names | a prerendered site's files made at build, named by their recipe |
+| GIFs styled narrower (`figure.gif { width: 33vw }`) | a preset for them, named by `image({ markdown: { animated: 'motion' } })` |
+| `image.domains`, `image.remotePatterns` | `image({ remote: { hosts } })` ([below](#remote)) |
 
 ## Differences
 
-- **Frontmatter paths need `./` or `../`.** Astro's `image()` reads any path; here a bare `cover.png` stays a string and fails the `isImage` check. Astro posts usually write `./cover.png` already.
-- **Images live under `src/`.** A file outside it fails the build with [`image_outside_src`](/e/image_outside_src), and every raster image under `src/` is published ([Keep images under `src/`](/docs/image/show#src)).
-- **A static site's image URLs stay the same across builds**, like Astro's `_astro/` files, with no secret to set. They sit under `_app/immutable/og/` and are named by the source's content and the recipe, not the file's name.
-- **Animated GIFs** become animated WebP, never AVIF. There's no option to turn that off, and a preset's `formats` don't apply to them, so a GIF cover's `og:image` is an animated WebP too.
-- **`<Img>` takes a fixed set of attributes**: `class`, `id`, `style`, `title`, `crossorigin`, `referrerpolicy` and `draggable`. A `data-*` or `aria-*` attribute isn't passed through; wrap the image instead.
-- **MDX components** aren't part of `@ogygia/content`'s markdown. Rename `.mdx` posts to `.md`, or to `.svx`, which takes Svelte components. Delete each post's image wiring (`import BlogImage from …` and `export const components = { img: BlogImage }`): `![]()` images render through `<Img>` on their own. Any other MDX component (a `<Tweet id="…">`) needs a Svelte component in a `.svx` post, or a plain link.
-- **Collections live in `.server.ts` files**, and pages load them in `+page.server.ts`, not a universal `+page.ts`, which can't import a server module. An awaited body and a descriptor cross to the page.
+- *Frontmatter paths need `./` or `../`.* Astro's `image()` reads any path; here a bare `cover.png` stays a string and fails the `isImage` check. Astro posts usually write `./cover.png` already.
+- *Images live under `src/`.* A file outside it fails the build with [`image_outside_src`](/e/image_outside_src), and every raster image under `src/` is published ([Keep images under `src/`](/docs/image/show#src)).
+- *A static site's image URLs stay the same across builds*, like Astro's `_astro/` files, with no secret to set. They sit under `_app/immutable/og/` and are named by the source's content and the recipe, not the file's name.
+- *Animated GIFs* become animated WebP, never AVIF. There's no option to turn that off, and a preset's `formats` don't apply to them, so a GIF cover's `og:image` is an animated WebP too.
+- *`<Img>` takes a fixed set of attributes*: `class`, `id`, `style`, `title`, `crossorigin`, `referrerpolicy` and `draggable`. A `data-*` or `aria-*` attribute isn't passed through; wrap the image instead.
+- *MDX components* aren't part of `@ogygia/content`'s markdown. Rename `.mdx` posts to `.md`, or to `.svx`, which takes Svelte components. Delete each post's image wiring (`import BlogImage from …` and `export const components = { img: BlogImage }`): `![]()` images render through `<Img>` on their own. Any other MDX component (a `<Tweet id="…">`) needs a Svelte component in a `.svx` post, or a plain link.
+- *Collections live in `.server.ts` files*, and pages load them in `+page.server.ts`, not a universal `+page.ts`, which can't import a server module. An awaited body and a descriptor cross to the page.
 
 ## Remote images {#remote}
 
