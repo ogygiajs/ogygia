@@ -366,6 +366,7 @@ test("an external the waiting plugin's resolveId answers through the build's rec
 				source === 'ext-thing' ? { id: 'ext-thing', external: true } : null
 		})
 	).rejects.toThrow('server_wait_own_external');
+	// oxlint-disable-next-line ogygia/no-wall-clock-budget -- an older cap with a wide margin, to be replaced by counted work (#2765)
 	expect(performance.now() - started).toBeLessThan(3_000);
 }, 20_000);
 
@@ -517,5 +518,6 @@ test("a module ogygia's own resolveId marked external stops the wait at once wit
 	await expect(
 		graph_compiled(graph, () => false, { quiet: 5_000, patience: 5_000 }, build)
 	).rejects.toThrow('server_wait_own_external');
+	// oxlint-disable-next-line ogygia/no-wall-clock-budget -- an older cap with a wide margin, to be replaced by counted work (#2765)
 	expect(performance.now() - started).toBeLessThan(1_000);
 }, 20_000);

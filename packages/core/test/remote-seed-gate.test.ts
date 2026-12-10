@@ -192,6 +192,7 @@ describe('collect_remote_seed — Kit bucketing × reachability', () => {
 		const ms = performance.now() - t0;
 		expect(new Set(Object.keys(d.q))).toEqual(expected);
 		expect(Object.keys(d.q).length).toBe(400 * 3);
+		// oxlint-disable-next-line ogygia/no-wall-clock-budget -- an older cap with a wide margin, to be replaced by counted work (#2765)
 		expect(ms).toBeLessThan(1000);
 	});
 });

@@ -102,6 +102,7 @@ describe('bisect server', () => {
 		stoppers.push(stop);
 		const t0 = Date.now();
 		await stop();
+		// oxlint-disable-next-line ogygia/no-wall-clock-budget -- an older cap with a wide margin, to be replaced by counted work (#2765)
 		expect(Date.now() - t0).toBeLessThan(5000);
 		expect(await refused(port)).toBe(true);
 	}, 30_000);
@@ -131,6 +132,7 @@ describe('bisect server', () => {
 		expect(failed).toBeInstanceOf(Error);
 		expect((failed as Error).message).toContain('EADDRINUSE');
 		expect((failed as Error).message).toContain('cli_server_exited_early');
+		// oxlint-disable-next-line ogygia/no-wall-clock-budget -- an older cap with a wide margin, to be replaced by counted work (#2765)
 		expect(Date.now() - t0).toBeLessThan(5000);
 		const after = asked.mock.calls.length;
 		await new Promise((r) => setTimeout(r, 500));

@@ -88,6 +88,7 @@ describe('spawn_server', () => {
 		spawned.push(server);
 		const t0 = performance.now();
 		await server.kill();
+		// oxlint-disable-next-line ogygia/no-wall-clock-budget -- an older cap with a wide margin, to be replaced by counted work (#2765)
 		expect(performance.now() - t0).toBeLessThan(12_000);
 		expect(await refused(port)).toBe(true);
 	}, 30_000);

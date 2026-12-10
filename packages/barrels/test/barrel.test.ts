@@ -490,6 +490,7 @@ describe('cache + invalidation', () => {
 		const ms = performance.now() - t0;
 		expect(m.entries.size).toBe(2000);
 		expect(m.entries.get('n199_9')).toEqual(leaf(f, 'lib/leaves/l199.ts', 'n199_9'));
+		// oxlint-disable-next-line ogygia/no-wall-clock-budget -- an older cap with a wide margin, to be replaced by counted work (#2765)
 		expect(ms).toBeLessThan(1000);
 	});
 });

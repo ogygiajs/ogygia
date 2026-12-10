@@ -349,6 +349,7 @@ describe('the fetch into the build cache', () => {
 		await expect(fetched_file(ask('/slow'))).rejects.toThrow(
 			/no answer within remote.timeout, 300 ms/
 		);
+		// oxlint-disable-next-line ogygia/no-wall-clock-budget -- an older cap with a wide margin, to be replaced by counted work (#2765)
 		expect(Date.now() - at).toBeLessThan(2000);
 	});
 

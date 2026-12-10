@@ -89,6 +89,7 @@ test('a visible island woken on screen gets its turn without the 48 ms snapshot 
 	const asked = performance.now();
 	await hydrate_turn(el);
 	const waited = performance.now() - asked;
+	// oxlint-disable-next-line ogygia/no-wall-clock-budget -- an older cap with a wide margin, to be replaced by counted work (#2765)
 	expect(waited, `turn came ${Math.round(waited)} ms after the ask`).toBeLessThan(30);
 	unregister_region(el);
 	el.remove();

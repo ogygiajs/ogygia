@@ -117,6 +117,7 @@ describe('router pattern matching takes time in line with the path', () => {
 		const near_miss = `/${'-'.repeat(2000)}/x`;
 		const t = performance.now();
 		expect(match_path(c, near_miss)).toBeNull();
+		// oxlint-disable-next-line ogygia/no-wall-clock-budget -- an older cap with a wide margin, to be replaced by counted work (#2765)
 		expect(performance.now() - t).toBeLessThan(100);
 	});
 
@@ -182,6 +183,7 @@ describe('router pattern matching takes time in line with the path', () => {
 		const c = [compile('/[a][b]')];
 		const t = performance.now();
 		expect(match_path(c, `/${'a'.repeat(8000)}/x`)).toBeNull();
+		// oxlint-disable-next-line ogygia/no-wall-clock-budget -- an older cap with a wide margin, to be replaced by counted work (#2765)
 		expect(performance.now() - t).toBeLessThan(100);
 	});
 

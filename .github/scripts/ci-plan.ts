@@ -15,7 +15,7 @@
 // Writes the outputs to $GITHUB_OUTPUT and a summary to $GITHUB_STEP_SUMMARY. Run by plain node.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, existsSync } from 'node:fs';
 import {
 	browser_packages,
 	cheap_plan,
@@ -31,6 +31,7 @@ import {
 } from './ci-plan-inputs.ts';
 import { is_batched, is_stacked } from './ci-stack.ts';
 import { page_packages, size_tool_files, size_tool_key } from './size-pages.ts';
+import { is_unit_test } from './stable-tests.ts';
 
 const ENGINES = ['chromium', 'firefox', 'webkit'] as const;
 /** The browser jobs beside `check` (which runs the browser projects in Chromium). */
@@ -85,6 +86,7 @@ function nothing(why: string): void {
 	output('check_hash', '');
 	output('size_hash', '');
 	output('force', 'false');
+	output('stable', 'false');
 	summary.push(`Nothing to run: ${why}.`);
 	done();
 }
@@ -246,4 +248,9 @@ const size =
 output('size', size ? 'true' : 'false');
 output('size_hash', size_hash);
 summary.push(`size: ${size ? 'core affected' : 'not needed'}.`);
+
+// (the changed unit test files, repeated shuffled and under load: stable-tests.ts)
+const stable_files = pull_request ? changed.filter((f) => is_unit_test(f) && existsSync(f)) : [];
+output('stable', stable_files.length > 0 ? 'true' : 'false');
+summary.push(`stable: ${stable_files.length} changed unit test file(s) to repeat.`);
 done();

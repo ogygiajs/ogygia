@@ -348,6 +348,7 @@ describe('portable binding rewrite', () => {
 		const t0 = performance.now();
 		const r = run(wrap(`${LOAD}\nimport B from './B.svelte';`, markup))!;
 		expect(r.islands).toHaveLength(1);
+		// oxlint-disable-next-line ogygia/no-wall-clock-budget -- an older cap with a wide margin, to be replaced by counted work (#2765)
 		expect(performance.now() - t0).toBeLessThan(2000);
 	});
 });

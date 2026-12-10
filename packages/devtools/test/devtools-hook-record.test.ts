@@ -91,6 +91,7 @@ describe('settled', () => {
 		record_hook('holeAnswered', { el: answered, start: 1 });
 		const t0 = performance.now();
 		expect(await settled(0, 2000)).toBe(true);
+		// oxlint-disable-next-line ogygia/no-wall-clock-budget -- an older cap with a wide margin, to be replaced by counted work (#2765)
 		expect(performance.now() - t0).toBeLessThan(1000);
 	});
 

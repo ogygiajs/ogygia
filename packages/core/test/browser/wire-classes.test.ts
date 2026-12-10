@@ -525,6 +525,7 @@ test('a class module whose loader cannot tell how its download went is given up 
 		const visit = runtime_session.next_visit();
 		const started = performance.now();
 		await page_classes_for(next_document('[{"x":["app/aa#Stamp"]}]'), visit, 'navigation');
+		// oxlint-disable-next-line ogygia/no-wall-clock-budget -- an older cap with a wide margin, to be replaced by counted work (#2765)
 		expect(performance.now() - started, 'no backoff: no try could heal it').toBeLessThan(400);
 		expect(
 			loaded.filter((p) => p === 'app/aa'),

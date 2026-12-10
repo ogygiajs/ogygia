@@ -255,6 +255,7 @@ test('a critical preload that arrived after the page’s timeline filled is not 
 		const t0 = performance.now();
 		await critical_settled();
 		expect(critical_outcome()?.outcome).toBe('none');
+		// oxlint-disable-next-line ogygia/no-wall-clock-budget -- an older cap with a wide margin, to be replaced by counted work (#2765)
 		expect(performance.now() - t0).toBeLessThan(CRITICAL_CAP_MS / 2);
 	} finally {
 		link.remove();

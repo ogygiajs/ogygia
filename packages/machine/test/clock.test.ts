@@ -34,10 +34,12 @@ function rng(seed: number): () => number {
 describe('clock', () => {
 	it('mono is the monotonic clock, wall the wall clock', () => {
 		step_wall(3_600_000);
+		// oxlint-disable-next-line ogygia/no-wall-clock-budget -- an older cap with a wide margin, to be replaced by counted work (#2765)
 		expect(Math.abs(clock.wall() - (Date.now() as number))).toBeLessThan(5);
 		const a = clock.mono();
 		const b = clock.mono();
 		expect(b).toBeGreaterThanOrEqual(a);
+		// oxlint-disable-next-line ogygia/no-wall-clock-budget -- an older cap with a wide margin, to be replaced by counted work (#2765)
 		expect(Math.abs(clock.mono() - performance.now())).toBeLessThan(5);
 	});
 });

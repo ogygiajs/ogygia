@@ -334,6 +334,7 @@ it_with_network_routes('a disabled next-page sheet is not waited for', async () 
 	try {
 		const t0 = performance.now();
 		await go('/rn-sheet-disabled');
+		// oxlint-disable-next-line ogygia/no-wall-clock-budget -- an older cap with a wide margin, to be replaced by counted work (#2765)
 		expect(performance.now() - t0).toBeLessThan(1_500);
 	} finally {
 		await commands.keep_downloads(held);

@@ -49,5 +49,6 @@ test('without scheduler.yield, a chain of 100 hops pays no timer clamp', async (
 	without_scheduler();
 	const t0 = performance.now();
 	for (let i = 0; i < 100; i++) await yield_task();
+	// oxlint-disable-next-line ogygia/no-wall-clock-budget -- an older cap with a wide margin, to be replaced by counted work (#2765)
 	expect(performance.now() - t0).toBeLessThan(200);
 });

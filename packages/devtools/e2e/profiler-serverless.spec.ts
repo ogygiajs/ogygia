@@ -165,6 +165,7 @@ test.describe('profiler on a serverless host', () => {
 		});
 		const ms = Date.now() - t;
 		expect(res.status()).toBe(200);
+		// oxlint-disable-next-line ogygia/no-wall-clock-budget -- an older cap with a wide margin, to be replaced by counted work (#2765)
 		expect(ms, `took ${ms} ms`).toBeLessThan(28_500);
 		const { dump } = await res.json();
 		const extras = dump.extras ?? dump;
