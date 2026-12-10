@@ -190,7 +190,7 @@ type LivePending = { props: Record<string, unknown> | null };
 type LiveStates = {
 	idle: {};
 	static: { bound: LiveBinding };
-	hydrating: { module: string; pending: LivePending };
+	hydrating: { module: string; props: Record<string, unknown>; pending: LivePending };
 	live: { module: string; app: IslandHandle };
 	failed: { module: string; error: unknown };
 };
@@ -212,10 +212,12 @@ const live_definition = $machine<LiveStates>()({
 /** A live region, driven by `applyLive`. `idle`: no tick yet, or its island could not hydrate (the
  *  next tick starts over). `static`: the frame store's frames morph into it (`bound`: its
  *  subscription at its address, held by the visit). `hydrating`: an interactive tick's HTML is in;
- *  its island loads and hydrates (`pending`: the props a same-module tick brought meanwhile, pushed
- *  once it is live). `live`: its island is live; a tick
- *  of the same module pushes props, and leaving disposes it. `failed`: its island's file could not
- *  load, or, live, a render threw (#2296; said once, coded); a tick of the same module shows its
+ *  its island wakes with the tick's `props`, on the region's wake machine, as an island does (a
+ *  download that failed offline waits for `online`, one with no response tries again; #2646), and
+ *  stays here until that wake ends (`pending`: the props a same-module tick brought meanwhile,
+ *  pushed once it is live). `live`: its island is live; a tick
+ *  of the same module pushes props, and leaving disposes it. `failed`: its wake failed (its code
+ *  could not load, or its tries ran out), or, live, a render threw (#2296; said once, coded); a tick of the same module shows its
  *  HTML and loads nothing, another module or a static tick starts afresh (#942). */
 export type Live = Run<LiveStates, typeof live_steps>;
 
