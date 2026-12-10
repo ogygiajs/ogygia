@@ -23,7 +23,10 @@ jobs:
   upstream:
     name: upstream (SvelteKit ${{ matrix.kit }} on ${{ matrix.ref }})
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    # Every e2e suite runs here one at a time on one runner (e2e.yml spreads them over a dozen jobs):
+    # about 20 minutes of baseline and checks, then over an hour of e2e. At 40 minutes the job was
+    # cancelled mid-e2e on every main line, so the run went red with no verdict and filed nothing.
+    timeout-minutes: 150
     strategy:
       # one red line must not cancel the other: both verdicts in one run
       fail-fast: false
