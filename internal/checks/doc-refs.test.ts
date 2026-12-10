@@ -224,8 +224,97 @@ test('a line a formal promise quotes must still be in the machine README or its 
 		'packages/machine/src/lock.ts': '/** Takes it now, or `null` when it is held. */\n'
 	};
 	assert.deepEqual(check_doc_refs(repo(files)), [
-		'internal/formal/promises/P.tla:2: quotes "One flight per key", which packages/machine/README.md and the machine\'s JSDoc no longer say. A promise quotes the docs; if they do not say it, ask the owner before writing it',
-		'internal/formal/promises/P.tla:2: quotes "shared by every caller", which packages/machine/README.md and the machine\'s JSDoc no longer say. A promise quotes the docs; if they do not say it, ask the owner before writing it'
+		'internal/formal/promises/P.tla:2: quotes "One flight per key", which the docs a promise may quote no longer say. A promise quotes the docs; if they do not say it, ask the owner before writing it',
+		'internal/formal/promises/P.tla:2: quotes "shared by every caller", which the docs a promise may quote no longer say. A promise quotes the docs; if they do not say it, ask the owner before writing it'
+	]);
+});
+
+test('a promise may quote AGENTS.md, a note, the public docs, a changelog and package JSDoc, a quoted block too', () => {
+	const promise = dedent`
+		\\* "A wait never hangs." / "wakes nothing." / "told as its wake starts"
+		\\* "share one retry budget" / "is handed back, not spent" / "on no page"
+		Spec == TRUE
+	`;
+	const files = {
+		'AGENTS.md': 'A wait never hangs.\n',
+		'internal/notes/flows/w.md': dedent`
+			> An island wakes once. A region that left the page
+			> wakes nothing.
+		`,
+		'apps/docs/src/content/docs/a/+doc.svx': '`regionMount` is told as its wake starts.\n',
+		'packages/core/CHANGELOG.md': '- Failing regions share one retry budget.\n',
+		'packages/core/src/r.ts': dedent`
+			/** A try that sent nothing
+			 *  is handed back, not spent. */
+		`,
+		'internal/formal/promises/P.tla': promise
+	};
+	assert.deepEqual(check_doc_refs(repo(files)), [
+		'internal/formal/promises/P.tla:2: quotes "on no page", which the docs a promise may quote no longer say. A promise quotes the docs; if they do not say it, ask the owner before writing it'
+	]);
+});
+
+test('a quote found only in FORMAL.md, which retells the promises, is no doc a promise may quote', () => {
+	const files = {
+		'internal/notes/FORMAL.md': 'Each promise says: a wait never hangs.\n',
+		'internal/formal/promises/P.tla': '\\* "a wait never hangs"\n'
+	};
+	assert.deepEqual(check_doc_refs(repo(files)), [
+		'internal/formal/promises/P.tla:1: quotes "a wait never hangs", which the docs a promise may quote no longer say. A promise quotes the docs; if they do not say it, ask the owner before writing it'
+	]);
+});
+
+test('a quote found only in source code or a line comment, not its JSDoc, is no doc a promise may quote', () => {
+	const files = {
+		'AGENTS.md': '',
+		'packages/core/src/w.ts': dedent`
+			/** Waits for its turn. */
+			// a wait never hangs
+			const note = 'one flight per key';
+		`,
+		'internal/formal/promises/P.tla':
+			'\\* "Waits for its turn" / "a wait never hangs" / "one flight per key"\n'
+	};
+	assert.deepEqual(check_doc_refs(repo(files)), [
+		'internal/formal/promises/P.tla:1: quotes "a wait never hangs", which the docs a promise may quote no longer say. A promise quotes the docs; if they do not say it, ask the owner before writing it',
+		'internal/formal/promises/P.tla:1: quotes "one flight per key", which the docs a promise may quote no longer say. A promise quotes the docs; if they do not say it, ask the owner before writing it'
+	]);
+});
+
+test("a promise may quote a message's words, which its /e page prints, but not the code around them", () => {
+	const files = {
+		'AGENTS.md': '',
+		'packages/core/src/messages/core.ts': dedent`
+			const gone = 'the region is gone';
+			export const ERRORS = {
+				x: { text: () => prose\`
+					region threw while it rendered, so it is taken down; \\\`x\\\` goes on
+				\` }
+			};
+		`,
+		'internal/formal/promises/P.tla':
+			'\\* "so it is taken down; x goes on" / "the region is gone"\n'
+	};
+	assert.deepEqual(check_doc_refs(repo(files)), [
+		'internal/formal/promises/P.tla:1: quotes "the region is gone", which the docs a promise may quote no longer say. A promise quotes the docs; if they do not say it, ask the owner before writing it'
+	]);
+});
+
+test('the parts of a quote cut with an ellipsis are found in order in one doc, not one here and one there', () => {
+	const promise = dedent`
+		\\* "One flight ... per key." / "shared by ... every caller." / "wakes ... nothing."
+		Spec == TRUE
+	`;
+	const files = {
+		'AGENTS.md': '# x\n',
+		'internal/formal/promises/P.tla': promise,
+		'packages/machine/README.md':
+			'nothing first. One flight per key. For every caller, shared by all.\n',
+		'packages/machine/src/a.ts': '/** It wakes. */\n'
+	};
+	assert.deepEqual(check_doc_refs(repo(files)), [
+		'internal/formal/promises/P.tla:1: quotes "shared by ... every caller", whose parts no one doc a promise may quote says in that order. A promise quotes the docs; if they do not say it, ask the owner before writing it',
+		'internal/formal/promises/P.tla:1: quotes "wakes ... nothing", whose parts no one doc a promise may quote says in that order. A promise quotes the docs; if they do not say it, ask the owner before writing it'
 	]);
 });
 

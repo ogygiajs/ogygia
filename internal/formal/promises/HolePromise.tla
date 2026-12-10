@@ -1,0 +1,38 @@
+---- MODULE HolePromise ----
+\* What a hole owes the page, from internal/notes/flows/holes.md and AGENTS.md, with no mechanism.
+EXTENDS Prelude
+
+\* holes.md, the guiding rule: "A hole shows its fallback until an answer for it lands, and only an
+\* answer for it." 5.8: an old address's answer, "landing later, is for a call this hole no longer
+\* is: it never paints"; 4.5 of region-wake.md: what a visit started that lands after it is over
+\* finds the visit gone. An answer painted is one for the address the hole is at, in its lifetime.
+ForIt(painted, for_addr, for_visit, addr, visit) == painted => (for_addr = addr /\ for_visit = visit)
+
+\* holes.md: "Its own fetch retrying, failing or being called off never takes away an answer already
+\* on screen": what is on screen changes only when an answer lands.
+OnlyAnAnswerChangesIt(changed, landed) == changed => landed
+
+\* holes.md: "an answer that lands from anywhere ends the hole's own waiting (a retry it waited for is
+\* called off)" and "a failed fetch only retries while nothing is on screen".
+NoRetryOverAnswer(retrying, answered) == retrying => ~answered
+
+\* holes.md: "a hole that leaves the page drops its schedules, its retry, and its place in a shared
+\* fetch"; 5.5: "its teardown moves it to `idle`".
+LeftAtRest(left, idle) == left => idle
+
+\* holes.md 5.4: "A twin that asks later gets the same refusal from the address without a fetch":
+\* no fetch goes to an address that refused.
+RefusalStays(at_refused) == ~at_refused
+
+\* AGENTS.md: "Every failure is handled with a reason or reported with a message code." A
+\* hole that failed (out of tries, or refused) has said so.
+FailureTold(failed, told) == failed => told
+
+\* holes.md 5.7: a failure that lands after the hole left "finds the visit gone and does nothing:
+\* no retry, no message". A message is only ever for the hole's own failure.
+ToldOnlyItsOwn(tells, failed) == tells => failed
+
+\* AGENTS.md: "A wait never hangs." holes.md, the fetch: a hole's own fetch ends answered, failed
+\* or idle.
+Settles(waiting) == ~waiting
+====

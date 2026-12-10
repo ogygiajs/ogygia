@@ -1,0 +1,165 @@
+RegionWake, with the planted bug rearm_on_move: a region moved out and back in one task arms its wake again, so its island mounts a second time in one lifetime
+It breaks WakesOnce.
+
+1. It starts.
+     app_of = [r1 |-> 0, r2 |-> 0]
+     renders = 0
+     wake = [r1 |-> "cold", r2 |-> "cold"]
+     run_of = [r1 |-> 0, r2 |-> 0]
+     broke = [r1 |-> <<FALSE, FALSE>>, r2 |-> <<FALSE, FALSE>>]
+     late = [r1 |-> {}, r2 |-> {}]
+     app = [r1 |-> FALSE, r2 |-> FALSE]
+     fx = [r1 |-> FALSE, r2 |-> FALSE]
+     call = [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
+     checks = [r1 |-> 0, r2 |-> 0]
+     owed_say = [r1 |-> {}, r2 |-> {}]
+     said = [r1 |-> <<"no", "no">>, r2 |-> <<"no", "no">>]
+     life = [r1 |-> "detached", r2 |-> "detached"]
+     left = 0
+     markup = [r1 |-> "server", r2 |-> "server"]
+     run = [r1 |-> "none", r2 |-> "none"]
+     rr = [r1 |-> "none", r2 |-> "none"]
+     hooked = [r1 |-> 0, r2 |-> 0]
+     mounts = [r1 |-> <<0, 0>>, r2 |-> <<0, 0>>]
+     dom = [r1 |-> "out", r2 |-> "out"]
+     visit = [r1 |-> 0, r2 |-> 0]
+     ends = [r1 |-> <<0, 0>>, r2 |-> <<0, 0>>]
+2. Connects.
+     wake: [r1 |-> "cold", r2 |-> "cold"]
+       -> [r1 |-> "armed", r2 |-> "cold"]
+     life: [r1 |-> "detached", r2 |-> "detached"]
+       -> [r1 |-> "scheduled", r2 |-> "detached"]
+     dom: [r1 |-> "out", r2 |-> "out"]
+       -> [r1 |-> "in", r2 |-> "out"]
+     visit: [r1 |-> 0, r2 |-> 0]
+       -> [r1 |-> 1, r2 |-> 0]
+3. Fires.
+     wake: [r1 |-> "armed", r2 |-> "cold"]
+       -> [r1 |-> "waking", r2 |-> "cold"]
+     run_of: [r1 |-> 0, r2 |-> 0]
+       -> [r1 |-> 1, r2 |-> 0]
+     run: [r1 |-> "none", r2 |-> "none"]
+       -> [r1 |-> "asking", r2 |-> "none"]
+     hooked: [r1 |-> 0, r2 |-> 0]
+       -> [r1 |-> 1, r2 |-> 0]
+4. Asks.
+     run: [r1 |-> "asking", r2 |-> "none"]
+       -> [r1 |-> "loading", r2 |-> "none"]
+5. Lands.
+     call: [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
+       -> [r |-> "r1", kind |-> "module", v |-> 1, n |-> 1]
+6. Evaluated.
+     call: [r |-> "r1", kind |-> "module", v |-> 1, n |-> 1]
+       -> [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
+     run: [r1 |-> "loading", r2 |-> "none"]
+       -> [r1 |-> "landed", r2 |-> "none"]
+7. Takes.
+     run: [r1 |-> "landed", r2 |-> "none"]
+       -> [r1 |-> "queued", r2 |-> "none"]
+8. Gets turn.
+     call: [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
+       -> [r |-> "r1", kind |-> "mount", v |-> 1, n |-> 1]
+     run: [r1 |-> "queued", r2 |-> "none"]
+       -> [r1 |-> "mounting", r2 |-> "none"]
+9. Mounts.
+     app_of: [r1 |-> 0, r2 |-> 0]
+       -> [r1 |-> 1, r2 |-> 0]
+     app: [r1 |-> FALSE, r2 |-> FALSE]
+       -> [r1 |-> TRUE, r2 |-> FALSE]
+     fx: [r1 |-> FALSE, r2 |-> FALSE]
+       -> [r1 |-> TRUE, r2 |-> FALSE]
+     call: [r |-> "r1", kind |-> "mount", v |-> 1, n |-> 1]
+       -> [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
+     markup: [r1 |-> "server", r2 |-> "server"]
+       -> [r1 |-> "island", r2 |-> "server"]
+     run: [r1 |-> "mounting", r2 |-> "none"]
+       -> [r1 |-> "returned", r2 |-> "none"]
+10. Effects run.
+     fx: [r1 |-> TRUE, r2 |-> FALSE]
+       -> [r1 |-> FALSE, r2 |-> FALSE]
+     call: [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
+       -> [r |-> "r1", kind |-> "effects", v |-> 1, n |-> 1]
+     mounts: [r1 |-> <<0, 0>>, r2 |-> <<0, 0>>]
+       -> [r1 |-> <<1, 0>>, r2 |-> <<0, 0>>]
+11. Effects return.
+     call: [r |-> "r1", kind |-> "effects", v |-> 1, n |-> 1]
+       -> [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
+12. Settles.
+     wake: [r1 |-> "waking", r2 |-> "cold"]
+       -> [r1 |-> "awake", r2 |-> "cold"]
+     run_of: [r1 |-> 1, r2 |-> 0]
+       -> [r1 |-> 0, r2 |-> 0]
+     run: [r1 |-> "returned", r2 |-> "none"]
+       -> [r1 |-> "none", r2 |-> "none"]
+13. Updates.
+     renders: 0
+       -> 1
+     rr: [r1 |-> "none", r2 |-> "none"]
+       -> [r1 |-> "queued", r2 |-> "none"]
+14. Renders.
+     call: [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
+       -> [r |-> "r1", kind |-> "render", v |-> 1, n |-> 1]
+     rr: [r1 |-> "queued", r2 |-> "none"]
+       -> [r1 |-> "none", r2 |-> "none"]
+15. Leaves.
+     checks: [r1 |-> 0, r2 |-> 0]
+       -> [r1 |-> 1, r2 |-> 0]
+     left: 0
+       -> 1
+     dom: [r1 |-> "in", r2 |-> "out"]
+       -> [r1 |-> "out", r2 |-> "out"]
+16. Connects.
+     wake: [r1 |-> "awake", r2 |-> "cold"]
+       -> [r1 |-> "armed", r2 |-> "cold"]
+     hooked: [r1 |-> 1, r2 |-> 0]
+       -> [r1 |-> 0, r2 |-> 0]
+     dom: [r1 |-> "out", r2 |-> "out"]
+       -> [r1 |-> "in", r2 |-> "out"]
+17. Fires.
+     wake: [r1 |-> "armed", r2 |-> "cold"]
+       -> [r1 |-> "waking", r2 |-> "cold"]
+     run_of: [r1 |-> 0, r2 |-> 0]
+       -> [r1 |-> 1, r2 |-> 0]
+     run: [r1 |-> "none", r2 |-> "none"]
+       -> [r1 |-> "asking", r2 |-> "none"]
+     hooked: [r1 |-> 0, r2 |-> 0]
+       -> [r1 |-> 1, r2 |-> 0]
+18. Rendered.
+     call: [r |-> "r1", kind |-> "render", v |-> 1, n |-> 1]
+       -> [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
+19. Owed by.
+     checks: [r1 |-> 1, r2 |-> 0]
+       -> [r1 |-> 0, r2 |-> 0]
+20. Asks.
+     run: [r1 |-> "asking", r2 |-> "none"]
+       -> [r1 |-> "loading", r2 |-> "none"]
+21. Lands.
+     call: [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
+       -> [r |-> "r1", kind |-> "module", v |-> 1, n |-> 1]
+22. Evaluated.
+     call: [r |-> "r1", kind |-> "module", v |-> 1, n |-> 1]
+       -> [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
+     run: [r1 |-> "loading", r2 |-> "none"]
+       -> [r1 |-> "landed", r2 |-> "none"]
+23. Takes.
+     run: [r1 |-> "landed", r2 |-> "none"]
+       -> [r1 |-> "queued", r2 |-> "none"]
+24. Gets turn.
+     call: [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
+       -> [r |-> "r1", kind |-> "mount", v |-> 1, n |-> 1]
+     run: [r1 |-> "queued", r2 |-> "none"]
+       -> [r1 |-> "mounting", r2 |-> "none"]
+25. Mounts.
+     fx: [r1 |-> FALSE, r2 |-> FALSE]
+       -> [r1 |-> TRUE, r2 |-> FALSE]
+     call: [r |-> "r1", kind |-> "mount", v |-> 1, n |-> 1]
+       -> [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
+     run: [r1 |-> "mounting", r2 |-> "none"]
+       -> [r1 |-> "returned", r2 |-> "none"]
+26. Effects run.
+     fx: [r1 |-> TRUE, r2 |-> FALSE]
+       -> [r1 |-> FALSE, r2 |-> FALSE]
+     call: [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
+       -> [r |-> "r1", kind |-> "effects", v |-> 1, n |-> 1]
+     mounts: [r1 |-> <<1, 0>>, r2 |-> <<0, 0>>]
+       -> [r1 |-> <<2, 0>>, r2 |-> <<0, 0>>]

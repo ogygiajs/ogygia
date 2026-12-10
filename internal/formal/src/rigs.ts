@@ -1,0 +1,189 @@
+/**
+ * THE RIGS: a design a browser test drives the real code along, step by step, over every step of
+ * its state graph at the rig's sizes (smaller than the model's), comparing what the code shows with
+ * the design's state after each one (internal/notes/FORMAL.md). Each is its model's `rig`, in
+ * src/models.ts.
+ */
+import { state_graph, walks, walks_through, type Graph, type State } from './graph.ts';
+import { MODELS, type Rig } from './models.ts';
+
+export interface Plan extends Graph {
+	readonly walks: number[][];
+	readonly bugs: readonly string[];
+}
+
+/** `name`'s rig and `today`, its planted bugs, and the ones its rig cannot tell, by name. */
+export function rig_of(name: string): {
+	rig: Rig;
+	today: string[];
+	planted: string[];
+	unseen: string[];
+} {
+	const model = MODELS.find((m) => m.name === name);
+	if (model?.rig === undefined) throw new Error(`formal: no rig ${name}`);
+	return {
+		rig: model.rig,
+		today: model.today.map((t) => t.bug),
+		planted: model.bugs.map((b) => b.name),
+		unseen: Object.keys(model.rig.unseen)
+	};
+}
+
+/** What a rig walks: the graph of its design at its sizes with the model's `today` planted, and
+ *  the walks that take every step of it. */
+export function rig_plan(name: string): Plan {
+	const { rig, today } = rig_of(name);
+	const g = DRAWN.graph(name, rig.sizes, today);
+	return { ...g, walks: walks(g, rig.rests), bugs: today };
+}
+
+/** The design without the bug (`today` planted) at some sizes: its graph, each state's key, and
+ *  its steps by their states' keys. */
+interface Clean {
+	readonly g: Graph;
+	readonly keys: readonly string[];
+	readonly known: ReadonlySet<string>;
+	readonly steps: ReadonlySet<string>;
+}
+
+/** What a run's plans have drawn so far, kept for the plans after them: the plans of one run's
+ *  parts share most of their graphs (a planted bug's graph, the design's at some sizes). */
+class Drawn {
+	readonly #graphs = new Map<string, Graph>();
+	readonly #cleans = new Map<string, Clean>();
+
+	graph(name: string, sizes: Readonly<Record<string, string>>, planted: readonly string[]): Graph {
+		const key = JSON.stringify([name, sizes, [...planted].sort()]);
+		let g = this.#graphs.get(key);
+		if (g === undefined) {
+			g = state_graph(name, sizes, [...planted]);
+			this.#graphs.set(key, g);
+		}
+		return g;
+	}
+
+	clean(name: string, sizes: Readonly<Record<string, string>>, today: string[]): Clean {
+		const key = JSON.stringify([name, sizes, [...today].sort()]);
+		let clean = this.#cleans.get(key);
+		if (clean === undefined) {
+			const g = this.graph(name, sizes, today);
+			const keys = g.states.map((s) => JSON.stringify(s));
+			clean = {
+				g,
+				keys,
+				known: new Set(keys),
+				steps: new Set(g.edges.map(([a, b]) => `${keys[a]}>${keys[b]}`))
+			};
+			this.#cleans.set(key, clean);
+		}
+		return clean;
+	}
+}
+
+const DRAWN = new Drawn();
+
+/** With `bug` planted beside `today`: its graph, a walk to each step it adds (from a state the
+ *  design without it shares) on to a rest, and the states it forks at, by key. */
+function forked(
+	name: string,
+	rig: Rig,
+	sizes: Readonly<Record<string, string>>,
+	planted: string[],
+	clean: Clean
+): { g: Graph; walks: number[][]; forks: Set<string> } {
+	const g = DRAWN.graph(name, sizes, planted);
+	const keys = g.states.map((s) => JSON.stringify(s));
+	const olds = g.edges.map(([a, b]) => clean.steps.has(`${keys[a]}>${keys[b]}`));
+	const old = (e: number) => olds[e]!;
+	const forks = new Set<string>();
+	const to_new = walks_through(g, old, rig.rests);
+	const out = g.edges.flatMap((edge, e) => {
+		if (old(e) || !clean.known.has(keys[edge[0]]!)) return [];
+		const walk = to_new(e);
+		if (walk === null) return [];
+		forks.add(keys[edge[0]]!);
+		return [walk];
+	});
+	return { g, walks: out, forks };
+}
+
+/** The design without the bug walked through every step it takes from each of `forks`. */
+function from_forks(rig: Rig, clean: Clean, forks: ReadonlySet<string>) {
+	const to_clean = walks_through(clean.g, () => true, rig.rests);
+	const out = clean.g.edges.flatMap((edge, e) => {
+		if (!forks.has(clean.keys[edge[0]]!)) return [];
+		const walk = to_clean(e);
+		return walk === null ? [] : [walk];
+	});
+	return trim(clean.g, out);
+}
+
+/** The planted bugs a rig must tell apart: neither in `today` nor `unseen`. */
+function told(name: string): string[] {
+	const { today, planted, unseen } = rig_of(name);
+	return planted.filter((b) => !today.includes(b) && !unseen.includes(b));
+}
+
+/**
+ * Where a rig looks for `bug`: the graph of the design with it planted beside `today`, and a walk
+ * to each step of it the design without it never takes (from a state the two share), on to a rest.
+ * The code walked along the design so far, so a rig that tells the bug tells it on one of these.
+ */
+export function rig_bug_plan(name: string, bug: string): Plan {
+	const { rig, today } = rig_of(name);
+	const sizes = { ...rig.sizes, ...rig.bug_sizes?.[bug] };
+	const planted = [...today, bug];
+	const f = forked(name, rig, sizes, planted, DRAWN.clean(name, sizes, today));
+	return { ...trim(f.g, f.walks), bugs: planted };
+}
+
+/**
+ * The design without the bugs, at each planted bug's sizes, walked through every step it takes
+ * from each state where a bug (one the rig must tell; `bugs`, a part of them) adds one: one plan
+ * per sizes, each step out of a fork walked once however many bugs fork there. The code must take
+ * these as the design does, so a bug the code has is seen at the bugs' sizes too, not only told
+ * apart.
+ */
+export function rig_clean_plans(name: string, bugs: readonly string[] = told(name)): Plan[] {
+	const { rig, today } = rig_of(name);
+	const tells = told(name);
+	const not_told = bugs.filter((b) => !tells.includes(b));
+	if (not_told.length > 0)
+		throw new Error(`formal: ${name}'s rig tells no planted bug ${not_told.join(', ')}`);
+	const by_sizes = new Map<string, { sizes: Record<string, string>; bugs: string[] }>();
+	for (const bug of bugs) {
+		const sizes = { ...rig.sizes, ...rig.bug_sizes?.[bug] };
+		const key = JSON.stringify(sizes);
+		const group = by_sizes.get(key) ?? { sizes, bugs: [] };
+		group.bugs.push(bug);
+		by_sizes.set(key, group);
+	}
+	return [...by_sizes.values()].map(({ sizes, bugs }) => {
+		const clean = DRAWN.clean(name, sizes, today);
+		const forks = new Set<string>();
+		for (const bug of bugs)
+			for (const k of forked(name, rig, sizes, [...today, bug], clean).forks) forks.add(k);
+		return { ...from_forks(rig, clean, forks), bugs: today };
+	});
+}
+
+/** `g` cut down to what `walks` go through (a browser command sends it whole): its states, and no
+ *  steps but those of the walks. */
+function trim(g: Graph, walks: number[][]): Graph & { walks: number[][] } {
+	const index = new Map<number, number>();
+	const states: State[] = [];
+	const at = (s: number) => {
+		let i = index.get(s);
+		if (i === undefined) {
+			i = states.length;
+			index.set(s, i);
+			states.push(g.states[s]!);
+		}
+		return i;
+	};
+	const out = walks.map((w) => w.map(at));
+	const edges = [...new Set(out.flatMap((w) => w.slice(1).map((s, i) => `${w[i]}>${s}`)))].map(
+		(e) => e.split('>').map(Number) as [number, number]
+	);
+	return { states, init: [...new Set(out.map((w) => w[0]!))], edges, walks: out };
+}

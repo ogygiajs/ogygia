@@ -51,11 +51,11 @@ App == ScopeCloses
 Owers == {"task"} \cup Parts
 Busy(o) == IF o = "task" THEN result = "pending" ELSE part[o] = "pending"
 OwedBy(o) ==
-    \/ WorkLands(o)
-    \/ \E v \in {"value", "stale"} : PartSettles(o, v)
+    IF o = "task" THEN WorkLands(o)
+    ELSE \E v \in {"value", "stale"} : PartSettles(o, v)
 
 Fresh == result = "value" => P!NoStalePart(part)
 NeverHangs == P!SettledOnceClosed(open, result)
 NoLateAnswer == [][(result # "value" /\ result' = "value") => P!NoLateAnswer(open)]_vars
-SettlesWithItsParts == (\A p \in Parts : part[p] # "pending") ~> P!Settled(result)
+SettlesWithItsParts == P!PartsSettled(part, result) ~> P!Settled(part, result)
 ====

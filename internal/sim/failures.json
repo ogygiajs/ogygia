@@ -821,7 +821,7 @@
 			"site": "packages/tooling/src/vitest/downloads.ts > Downloads > observer:0",
 			"reason": "a download past a full resource timeline is still heard; proved by hand: the observer replaced by a read of the timeline turns the test red on Chromium, Firefox and WebKit (83487bc18)",
 			"test": "packages/core/test/browser/hydrate-visit.test.ts",
-			"name": "a region put back while its island loads mounts it once"
+			"name": "a region taken off the page while its island’s module loads, and put back, starts a new visit that mounts the island once"
 		},
 		{
 			"site": "packages/compiler/src/inspect/regions.ts > parse_marks > catch:0",
@@ -3482,6 +3482,18 @@
 			"name": "a hole and its island: at rest off the page, its answer and its island on it"
 		},
 		{
+			"site": "packages/core/src/runtime/core.ts > say_stale_load > reject:0",
+			"reason": "a module that throws after its wake went STALE is said here, since nothing else hears it; a test reaches it, and the handler emptied turns that test red (run by hand)",
+			"test": "packages/core/test/browser/hole-lifecycle.test.ts",
+			"name": "a module that throws after its region left the page says its failure"
+		},
+		{
+			"site": "packages/core/src/runtime/hydrate-core.ts > throw_mount_failure > throw:0",
+			"reason": "a first effect that threw while its wake went STALE is thrown here so the wake its region left says it; emptying the throw turns that test red (run by hand)",
+			"test": "packages/core/test/browser/region-own-failure.test.ts",
+			"name": "a first effect that takes its own region off the page and then throws is said once, as a failed hydrate"
+		},
+		{
 			"site": "packages/core/src/runtime/core.ts > OgygiaRegion > hydrate > catch:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the catch body emptied turns the test red",
 			"test": "packages/core/test/browser/hole-lifecycle.test.ts",
@@ -3527,7 +3539,7 @@
 			"site": "packages/core/src/runtime/import-again.ts > import_again > next > reject:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the rejection handler made to rethrow turns the test red",
 			"test": "packages/core/test/browser/hydrate-visit.test.ts",
-			"name": "an old run’s failure leaves the new visit alone"
+			"name": "an old run’s failure, landing while the region’s new visit wakes, leaves that visit alone (it hydrates once and is live) and is said once, under the old run’s own entry"
 		},
 		{
 			"site": "packages/core/src/runtime/interaction.ts > wake > reject:0",
