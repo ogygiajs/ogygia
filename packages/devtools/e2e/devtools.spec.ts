@@ -740,7 +740,11 @@ test.describe('devtools (dev server, OGYGIA_DEVTOOLS=1): events, panel tabs, pag
 			);
 		}
 		await rows.first().click();
-		await page.waitForTimeout(900);
+		await page
+			.locator('[data-og-detail-server]', { hasText: /render/ })
+			.waitFor({ timeout: 10_000 })
+			// oxlint-disable-next-line ogygia/no-silent-failures -- what did not show is the check below's failure
+			.catch(() => {});
 		const server = await page
 			.locator('[data-og-detail-server]')
 			.innerText()
@@ -882,7 +886,18 @@ test.describe('devtools (dev server, OGYGIA_DEVTOOLS=1): events, panel tabs, pag
 
 		await page.click('[data-og-panel-toggle]');
 		await page.click('[data-og-tab="page"]');
-		await page.waitForTimeout(900);
+		const codes = view?.findings.map((f) => f.code) ?? [];
+		await page
+			.waitForFunction(
+				(want) =>
+					want.every((code) =>
+						document.querySelector(`[data-og-page-findings] li[data-code="${code}"]`)
+					) && document.querySelector('[data-og-vitals] .vital') !== null,
+				codes,
+				{ timeout: 10_000 }
+			)
+			// oxlint-disable-next-line ogygia/no-silent-failures -- what did not show is the checks below's failure
+			.catch(() => {});
 		const shown = await page
 			.locator('[data-og-page-findings] li[data-code]')
 			.evaluateAll((els) => els.map((e) => e.getAttribute('data-code')));
@@ -900,7 +915,11 @@ test.describe('devtools (dev server, OGYGIA_DEVTOOLS=1): events, panel tabs, pag
 			.locator('[data-og-page-findings] li[data-code="long-hydrate"] .chip')
 			.first()
 			.click();
-		await page.waitForTimeout(900);
+		await page
+			.locator('[data-og-detail-browser]', { hasText: 'hydrate step' })
+			.waitFor({ timeout: 10_000 })
+			// oxlint-disable-next-line ogygia/no-silent-failures -- what did not show is the check below's failure
+			.catch(() => {});
 		const detail = await page
 			.locator('[data-og-detail-browser]')
 			.innerText()
@@ -913,12 +932,21 @@ test.describe('devtools (dev server, OGYGIA_DEVTOOLS=1): events, panel tabs, pag
 		// the island whose markup changed: its card names its own line that draws differently in the
 		// browser (the dev server read its source)
 		await page.locator('[data-og-detail] button.back').click();
-		await page.waitForTimeout(400);
+		await page
+			.locator('[data-og-page-findings] li[data-code="markup-changed"] .chip')
+			.first()
+			.waitFor({ timeout: 10_000 })
+			// oxlint-disable-next-line ogygia/no-silent-failures -- what did not show is the check below's failure
+			.catch(() => {});
 		await page
 			.locator('[data-og-page-findings] li[data-code="markup-changed"] .chip')
 			.first()
 			.click();
-		await page.waitForTimeout(900);
+		await page
+			.locator('[data-og-detail-hazard]', { hasText: 'Clock.svelte:3' })
+			.waitFor({ timeout: 10_000 })
+			// oxlint-disable-next-line ogygia/no-silent-failures -- what did not show is the check below's failure
+			.catch(() => {});
 		const hazard = await page
 			.locator('[data-og-detail-hazard]')
 			.innerText()
