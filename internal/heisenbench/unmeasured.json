@@ -11983,6 +11983,134 @@
 		{
 			"id": "packages/core/src/runtime/rules.ts > blank_regions_boxed",
 			"reason": "browser only, dev and e2e builds: the runtime rules over the live page; proven in packages/core/test/browser/empty-region-style-rule.test.ts and read at the end of every palaestra e2e spec"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > public_hole_read_visitor > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > public_hole_read_visitor > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/server/hole-view.ts > is_stranger",
+			"reason": "one WeakSet lookup of the running request per hole minted or answered, over a live Kit request; packages/core/test/hole-public-cache.test.ts runs it"
+		},
+		{
+			"id": "packages/core/src/server/hole-view.ts > public_cache_off",
+			"reason": "one environment read per public hole request; packages/core/test/hole-public-cache.test.ts runs it"
+		},
+		{
+			"id": "packages/core/src/server/hole-view.ts > say_public_leak",
+			"reason": "said once per region and input, only when a public hole broke its promise; packages/core/test/hole-public-cache.test.ts runs it"
+		},
+		{
+			"id": "packages/core/src/server/hole-view.ts > say_public_leak > once:1~dbce88",
+			"reason": "said once per region and input, only when a public hole broke its promise; packages/core/test/hole-public-cache.test.ts runs it"
+		},
+		{
+			"id": "packages/core/src/server/hole-view.ts > stranger_event",
+			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
+		},
+		{
+			"id": "packages/core/src/server/hole-view.ts > stranger_event > Proxy:1~3e5a5d > get",
+			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
+		},
+		{
+			"id": "packages/core/src/server/hole-view.ts > stranger_event > Proxy:1~3e5a5d > has",
+			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
+		},
+		{
+			"id": "packages/core/src/server/hole-view.ts > stranger_event > Proxy:1~3e5a5d > ownKeys",
+			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
+		},
+		{
+			"id": "packages/core/src/server/hole-view.ts > stranger_event > anonymous_fetch",
+			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
+		},
+		{
+			"id": "packages/core/src/server/hole-view.ts > stranger_event > asked",
+			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
+		},
+		{
+			"id": "packages/core/src/server/hole-view.ts > stranger_event > cookies > delete",
+			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
+		},
+		{
+			"id": "packages/core/src/server/hole-view.ts > stranger_event > cookies > get",
+			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
+		},
+		{
+			"id": "packages/core/src/server/hole-view.ts > stranger_event > cookies > getAll",
+			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
+		},
+		{
+			"id": "packages/core/src/server/hole-view.ts > stranger_event > cookies > serialize",
+			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
+		},
+		{
+			"id": "packages/core/src/server/hole-view.ts > stranger_event > cookies > set",
+			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
+		},
+		{
+			"id": "packages/core/src/server/hole-view.ts > stranger_event > get",
+			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
+		},
+		{
+			"id": "packages/core/src/server/hole-view.ts > stranger_event > getClientAddress",
+			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
+		},
+		{
+			"id": "packages/core/src/server/hole-view.ts > stranger_event > has",
+			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
+		},
+		{
+			"id": "packages/core/src/server/hole-view.ts > stranger_event > setHeaders",
+			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
+		},
+		{
+			"id": "packages/core/src/server/hole-view.ts > stranger_platform",
+			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
+		},
+		{
+			"id": "packages/core/src/server/hole-view.ts > stranger_platform > view",
+			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
+		},
+		{
+			"id": "packages/core/src/server/hole-view.ts > stranger_platform > view > Proxy:1~e72d91 > get",
+			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
+		},
+		{
+			"id": "packages/core/src/server/hole-view.ts > stranger_view",
+			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
+		},
+		{
+			"id": "packages/core/src/server/hole-view.ts > stranger_view > leaked",
+			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
+		},
+		{
+			"id": "packages/core/src/server/hole-view.ts > stranger_view > run",
+			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
+		},
+		{
+			"id": "packages/compiler/src/region/transform.ts > FileCompilation > #resolve_region_mark > parse_shared_cache:2~08a4a0",
+			"reason": "build time, once per marked import whose preset asks for a public hole; packages/compiler/test/preset-options.test.ts runs it"
+		},
+		{
+			"id": "packages/compiler/src/region/transform.ts > parse_shared_cache > parse_cache_ttl_sec:1~7aa011",
+			"reason": "build time, once per marked import whose preset asks for a public hole; packages/compiler/test/preset-options.test.ts runs it"
+		},
+		{
+			"id": "packages/core/src/server/kit-request-store.ts > KitRequestStore > static run_apart",
+			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
+		},
+		{
+			"id": "packages/core/src/server/kit-request-store.ts > KitRequestStore > static run_apart > state > map:0~d276d7",
+			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
+		},
+		{
+			"id": "packages/core/src/server/region-endpoint.ts > in_public_render",
+			"reason": "one WeakSet lookup of the running request per hole minted or answered, over a live Kit request; packages/core/test/hole-public-cache.test.ts runs it"
 		}
 	]
 }
