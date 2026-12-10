@@ -10,6 +10,9 @@ import { dedent } from '@ogygia/core/plugin/utils';
 import { ogygiaPreprocess, type MarkdownOptions } from '../src/markdown/index.ts';
 import { cache_identity, install_identity } from '../src/markdown/cache-identity.ts';
 import { bridge } from '../src/bridge.ts';
+import { warm_shiki } from './_shiki-warm.ts';
+
+warm_shiki();
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'og-md-cache-identity-'));
 __set_build_cache_root(tmp);
