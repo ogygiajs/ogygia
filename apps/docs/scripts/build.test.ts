@@ -1,5 +1,3 @@
-// The docs build's log lines (./build.ts, #2428): a docs build that stops always says why, in the
-// build log, so a failed Cloudflare build is never a log with nothing past its first line.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';

@@ -1,9 +1,3 @@
-/**
- * Runs `vite build` for the docs and says, in the build log, how far it got and why it stopped. It
- * prints a line when it starts, a memory line every 30 seconds while vite runs, and one closing
- * line: done, or the exit code or signal with the likely cause (an out-of-memory kill names the
- * peak and the limit). Cloudflare Workers Builds and Vercel run it through `pnpm build`.
- */
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import os from 'node:os';
@@ -88,6 +82,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 		`[docs build] start: node ${process.version}, ${os.availableParallelism()} CPUs, ${memory_text(before)}`
 	);
 	const child = spawn('vite', ['build', ...process.argv.slice(2)], { stdio: 'inherit' });
+	for (const signal of ['SIGTERM', 'SIGINT'] as const)
+		process.on(signal, () => void child.kill(signal));
 	const beat = setInterval(() => {
 		console.log(`[docs build] ${elapsed(Date.now() - start)}: ${memory_text(memory())}`);
 	}, HEARTBEAT_MS);
@@ -101,6 +97,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 		const line = exit_line(code, signal, before, memory(), Date.now() - start);
 		if (code === 0) console.log(line);
 		else console.error(line);
-		process.exit(code === 0 ? 0 : (code ?? 1));
+		process.exit(code ?? 128 + (signal ? os.constants.signals[signal] : 0));
 	});
 }

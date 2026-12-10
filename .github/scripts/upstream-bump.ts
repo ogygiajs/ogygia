@@ -109,7 +109,7 @@ export function peer_dev_entries(json: PackageJson): PackageJson | undefined {
 	return { ...json, devDependencies: dev };
 }
 
-/** Each workspace package's folder, as pnpm lists it, run at the repo root. */
+/** Each package folder under packages/, as pnpm lists it, run at the repo root. */
 function workspace_folders(): string[] {
 	const listed: { path: string }[] = JSON.parse(
 		execFileSync('pnpm', ['-r', 'list', '--depth', '-1', '--json'], {
@@ -117,7 +117,9 @@ function workspace_folders(): string[] {
 			maxBuffer: 64 * 1024 * 1024
 		})
 	);
-	return listed.map((p) => p.path);
+	return listed
+		.map((p) => p.path)
+		.filter((at) => path.relative(process.cwd(), at).startsWith(`packages${path.sep}`));
 }
 
 /** The newest published version of `name` in `range`. */
