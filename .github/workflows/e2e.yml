@@ -463,7 +463,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.check == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       TURBO_FORCE: ${{ needs.plan.outputs.force == 'true' && 'true' || '' }}
     steps:
@@ -486,6 +486,9 @@ jobs:
           pnpm run formal
           git add --intent-to-add internal/formal/traces
           git diff --exit-code -- internal/formal/traces
+
+      - name: The formal runner's own tests
+        run: pnpm exec turbo run check --filter=ogygia-internal-formal
 
   # The formal rigs' long walks (internal/notes/FORMAL.md): the designs walked from where each
   # planted bug forks, and the code told apart from each planted bug. Too many walks for every PR,
