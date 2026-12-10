@@ -1,6 +1,5 @@
 ---- MODULE HolePromise ----
-\* What a hole owes the page, from internal/notes/flows/holes.md and internal/notes/DESIGN.md, with
-\* no mechanism.
+\* What a hole owes the page, from internal/notes/flows/holes.md and AGENTS.md, with no mechanism.
 EXTENDS Prelude
 
 \* holes.md, the guiding rule: "A hole shows its fallback until an answer for it lands, and only an
@@ -18,14 +17,14 @@ OnlyAnAnswerChangesIt(changed, landed) == changed => landed
 NoRetryOverAnswer(retrying, answered) == retrying => ~answered
 
 \* holes.md: "a hole that leaves the page drops its schedules, its retry, and its place in a shared
-\* fetch"; the fetch table: "any -> idle: teardown, the region left the page".
+\* fetch"; 5.5: "its teardown moves it to `idle`".
 LeftAtRest(left, idle) == left => idle
 
 \* holes.md 5.4: "A twin that asks later gets the same refusal from the address without a fetch":
 \* no fetch goes to an address that refused.
 RefusalStays(at_refused) == ~at_refused
 
-\* AGENTS.md: "Every failure is either handled with a reason or reported with a message code." A
+\* AGENTS.md: "Every failure is handled with a reason or reported with a message code." A
 \* hole that failed (out of tries, or refused) has said so.
 FailureTold(failed, told) == failed => told
 
@@ -33,7 +32,7 @@ FailureTold(failed, told) == failed => told
 \* no retry, no message". A message is only ever for the hole's own failure.
 ToldOnlyItsOwn(tells, failed) == tells => failed
 
-\* holes.md, the fetch: a hole's own fetch ends answered, failed or idle; "every hole ends answered,
-\* fallen back, or stale" (AGENTS.md: "A wait never hangs").
+\* AGENTS.md: "A wait never hangs." holes.md, the fetch: a hole's own fetch ends answered, failed
+\* or idle.
 Settles(waiting) == ~waiting
 ====

@@ -224,8 +224,28 @@ test('a line a formal promise quotes must still be in the machine README or its 
 		'packages/machine/src/lock.ts': '/** Takes it now, or `null` when it is held. */\n'
 	};
 	assert.deepEqual(check_doc_refs(repo(files)), [
-		'internal/formal/promises/P.tla:2: quotes "One flight per key", which packages/machine/README.md and the machine\'s JSDoc no longer say. A promise quotes the docs; if they do not say it, ask the owner before writing it',
-		'internal/formal/promises/P.tla:2: quotes "shared by every caller", which packages/machine/README.md and the machine\'s JSDoc no longer say. A promise quotes the docs; if they do not say it, ask the owner before writing it'
+		'internal/formal/promises/P.tla:2: quotes "One flight per key", which the docs a promise may quote no longer say. A promise quotes the docs; if they do not say it, ask the owner before writing it',
+		'internal/formal/promises/P.tla:2: quotes "shared by every caller", which the docs a promise may quote no longer say. A promise quotes the docs; if they do not say it, ask the owner before writing it'
+	]);
+});
+
+test('a promise may quote AGENTS.md, a note, the public docs, a changelog and package JSDoc, a quoted block too', () => {
+	const promise = dedent`
+		\\* "A wait never hangs." / "wakes nothing." / "told as its wake starts"
+		\\* "share one retry budget" / "is handed back, not spent" / "on no page"
+		Spec == TRUE
+	`;
+	const files = {
+		'AGENTS.md': 'A wait never hangs.\n',
+		'internal/notes/flows/w.md':
+			'> An island wakes once. A region that left the page\n> wakes nothing.\n',
+		'apps/docs/src/content/docs/a/+doc.svx': '`regionMount` is told as its wake starts.\n',
+		'packages/core/CHANGELOG.md': '- Failing regions share one retry budget.\n',
+		'packages/core/src/r.ts': '/** A try that sent nothing\n *  is handed back, not spent. */\n',
+		'internal/formal/promises/P.tla': promise
+	};
+	assert.deepEqual(check_doc_refs(repo(files)), [
+		'internal/formal/promises/P.tla:2: quotes "on no page", which the docs a promise may quote no longer say. A promise quotes the docs; if they do not say it, ask the owner before writing it'
 	]);
 });
 

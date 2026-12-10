@@ -1,6 +1,7 @@
 ---- MODULE RegionPromise ----
-\* What a region owes the page, from internal/notes/flows/region-wake.md, internal/notes/DESIGN.md
-\* and AGENTS.md, with no mechanism.
+\* What a region owes the page, from internal/notes/flows/region-wake.md, the JSDoc of the region
+\* machines (packages/core/src/runtime/region-machines.ts), the plugin docs and AGENTS.md, with no
+\* mechanism.
 EXTENDS Prelude
 
 \* region-wake.md, the guiding rule: "A region that left the page wakes nothing." And "every wait
@@ -12,37 +13,37 @@ LiveInItsVisit(live, woke_in, now, on_page) == live => (woke_in = now /\ on_page
 \* region, one wake": a lifetime mounts its island at most once.
 WakesOnce(mounts) == mounts <= 1
 
-\* region-wake.md, "Teardown: the region leaves the page (removed, or moved and put back)", and
-\* the region-life machine's note: "a move, out and back in one task, is no removal": one lifetime
-\* ends once.
+\* The region-life machine's JSDoc: `detached` is "after it left the page (its lifetime closed)",
+\* and "a move, out and back in one task, is no removal": one lifetime ends once.
 EndsOnce(ends) == ends <= 1
 
-\* region-wake.md: "any -> cold: teardown, the region left the page: its schedules and capture go
-\* with the visit", and 4.5: the visit's scope closes, so what was in flight mounts nothing. A
+\* region-wake.md: "leaving `armed` (the wake fired, or the region left) drops all of them", and
+\* 4.5: "The region is removed: teardown, `waking → cold`. The visit's scope closes", so what was
+\* in flight mounts nothing. A
 \* region off the page, its teardown done, is at rest: detached, cold, nothing mounted, nothing in
 \* flight.
 LeftAtRest(left, detached, cold, live, running) == left => (detached /\ cold /\ ~live /\ ~running)
 
-\* region-wake.md, failed: "hydrating threw, its code could not load ... The error is said with
-\* its code." (4.4) AGENTS.md: "Every failure is either handled with a reason or reported with a
-\* message code." Once the runtime is done with it, every failure of the app's code (a module that
+\* region-wake.md 4.4: "Hydrating throws: `waking → failed {error}`. The error is said with its
+\* code." AGENTS.md: "Every failure is handled with a reason or reported with a message code."
+\* Once the runtime is done with it, every failure of the app's code (a module that
 \* throws, a component, its first effects or a later render that throws) is said, a STALE one too.
 FailureSaid(failed, settled, said) == (failed /\ settled) => said
 
-\* region-wake.md, failed: "hydrating threw, its code could not load, or its code's tries ran out
-\* ... Or, awake, a later render threw". The changeset of #2376: "An island ... whose first `$effect`
-\* or `onMount` throws ... now fails its own wake". A lifetime whose island's code failed (its
+\* The wake machine's JSDoc, `failed`: "hydrating threw, its code could not load ... or its code's
+\* tries ran out ... or, awake, a later render threw". The changeset of #2376: "An island ...
+\* whose first `$effect` or `onMount` throws ... now fails its own wake". A lifetime whose island's code failed (its
 \* module, its component, its first effects, a later render) rests in `failed`, never quietly
 \* `cold` or `awake`.
 FailureShows(failed, settled, in_failed) == (failed /\ settled) => in_failed
 
-\* region-wake.md, failed: a later render that threw "says `region_rerender_failed` once, and the
-\* island is taken down"; the changeset of #2376, of a first effect that throws: "the region is
+\* `region_rerender_failed`: a region that "threw while it rendered after it woke, so it is taken
+\* down"; the changeset of #2376, of a first effect that throws: "the region is
 \* taken down". A region whose wake failed holds no island.
 FailedHoldsNothing(failed, live) == failed => ~live
 
-\* region-wake.md, failed: "hydrating threw, its code could not load, or its code's tries ran out.
-\* The server markup stays as it is." And 4.4: "the held click is replayed onto the server markup,
+\* The wake machine's JSDoc, `failed`: "or its code's tries ran out, and its server markup stays
+\* as it is". And region-wake.md 4.4: "the held click is replayed onto the server markup,
 \* which still works as plain HTML". A lifetime that failed before its island went live shows the
 \* server's markup. (A first effect or a later render that throws takes the island down: its
 \* markup goes, #2376.)

@@ -21,17 +21,17 @@ the traces it wrote differ from the ones committed (run `pnpm formal` and commit
 
 ## What is where
 
-| Path                              | What it holds                                                                                                                                                                              |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `internal/formal/promises/`       | What a user is owed, as TLA+ operators, written from the README and AGENTS.md (each quotes the line it comes from). No mechanism. Never written from the code.                             |
-| `internal/formal/designs/`        | How the code keeps the promise: one module per primitive, with every call into app code as its own step, what it owes and when each one owed is busy. Each checks the promise's operators. |
-| `internal/formal/machines/`       | Generated. One module per `machine()` definition in every package, from the definition's own `graph()`. Do not edit.                                                                       |
-| `internal/formal/traces/`         | Each planted bug's counterexample, step by step, written by `pnpm formal`.                                                                                                                 |
-| `internal/formal/src/models.ts`   | The list of models: the code each stands for, its sizes, its properties, its planted bugs, and `today` (planted bugs the code on main still has).                                          |
-| `internal/formal/src/machines.ts` | The generator and the match check.                                                                                                                                                         |
-| `internal/formal/src/run.ts`      | `pnpm formal`.                                                                                                                                                                             |
-| `internal/formal/src/graph.ts`    | A design's state graph, as the checker prints it, and the walks that take every step of it.                                                                                                |
-| `internal/formal/src/rigs.ts`     | The rigs' plans: the walks a browser test drives the real code along (each model's `rig`, in `models.ts`, says at what sizes, and which planted bugs no step of it can tell).              |
+| Path                              | What it holds                                                                                                                                                                                     |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `internal/formal/promises/`       | What a user is owed, as TLA+ operators, written from the docs (each quotes the line it comes from, and `pnpm lint:test` checks the docs still say it). No mechanism. Never written from the code. |
+| `internal/formal/designs/`        | How the code keeps the promise: one module per primitive, with every call into app code as its own step, what it owes and when each one owed is busy. Each checks the promise's operators.        |
+| `internal/formal/machines/`       | Generated. One module per `machine()` definition in every package, from the definition's own `graph()`. Do not edit.                                                                              |
+| `internal/formal/traces/`         | Each planted bug's counterexample, step by step, written by `pnpm formal`.                                                                                                                        |
+| `internal/formal/src/models.ts`   | The list of models: the code each stands for, its sizes, its properties, its planted bugs, and `today` (planted bugs the code on main still has).                                                 |
+| `internal/formal/src/machines.ts` | The generator and the match check.                                                                                                                                                                |
+| `internal/formal/src/run.ts`      | `pnpm formal`.                                                                                                                                                                                    |
+| `internal/formal/src/graph.ts`    | A design's state graph, as the checker prints it, and the walks that take every step of it.                                                                                                       |
+| `internal/formal/src/rigs.ts`     | The rigs' plans: the walks a browser test drives the real code along (each model's `rig`, in `models.ts`, says at what sizes, and which planted bugs no step of it can tell).                     |
 
 ## Add a model
 

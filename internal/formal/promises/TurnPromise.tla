@@ -1,12 +1,12 @@
 ---- MODULE TurnPromise ----
-\* What the hydration turns owe the regions, from internal/notes/flows/region-wake.md and AGENTS.md,
-\* with no mechanism.
+\* What the hydration turns owe the regions, from the devtools docs' page load (13-devtools),
+\* internal/notes/flows/region-wake.md and AGENTS.md, with no mechanism.
 EXTENDS Prelude
 
-\* region-wake.md, Turn: "the scheduler gives one island at a time a task to hydrate in".
+\* The devtools docs, waiting for its turn: "islands hydrate one per task".
 OnePerTask(given) == Cardinality(given) <= 1
 
-\* region-wake.md, Turn: "... viewport first": a turn goes to a region out of the viewport only
+\* The devtools docs: "islands hydrate one per task, the ones in view first": a turn goes to a region out of the viewport only
 \* when no region in it waits.
 ViewportFirst(to_rest, viewport_waiting) == to_rest => ~viewport_waiting
 

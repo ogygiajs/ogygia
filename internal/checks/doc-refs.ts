@@ -11,8 +11,9 @@
  * - every `internal/notes/<file>` that any tracked file mentions exists;
  * - every section any tracked file cites in a markdown file is a heading there: `<note>.md §4`,
  *   `<note>.md "Heading"` (or `, "Heading"`), `<note>.md#anchor`, `<note>.md, Rung 2`;
- * - every line a formal promise (`internal/formal/promises/*.tla`) quotes is still in
- *   packages/machine/README.md or the machine's JSDoc;
+ * - every line a formal promise (`internal/formal/promises/*.tla`) quotes is still
+ *   in the docs it may quote: the machine README, AGENTS.md, the notes, the public docs, the
+ *   packages' changelogs and the JSDoc of their source;
  * - no paragraph of the skill is written twice.
  *
  * A path git ignores (build output: `dist/`, a results file) is not checked. Finding no agent doc,
@@ -40,7 +41,8 @@ const LINK_RE = /\[[^\]\n]*\]\(([^)\s]+)\)/g;
 const CITE_RE =
 	/([\w./-]*[\w-]\.md)`?(?:\]\([^)\s]*\))?(?:#([\w-]+)|\)?,?\s+(?:§\s?(\d+)|"([^"\n]{3,80})"|“([^”\n]{3,80})”|Rung\s+(\d+)))/g;
 const PROMISE_RE = /^internal\/formal\/promises\/[^/]+\.tla$/;
-const QUOTED_SOURCE_RE = /^(packages\/machine\/README\.md|packages\/machine\/src\/.+\.ts)$/;
+const QUOTED_SOURCE_RE =
+	/^(AGENTS\.md|packages\/machine\/README\.md|packages\/[^/]+\/src\/.+\.ts|packages\/[^/]+\/CHANGELOG\.md|internal\/notes\/.+\.md|apps\/docs\/src\/content\/.+\.svx)$/;
 /** Placeholders and patterns, not paths: `packages/<name>/src`, `bench/*.bench.ts`, `e2e/{a,b}`. */
 const NOT_A_PATH_RE = /[<>*{}…$ ]|\.\.\./;
 
@@ -115,7 +117,7 @@ export function has_section(
 /** A text as one line of plain words: comment marks, emphasis and code ticks gone. */
 const plain_words = (text: string): string =>
 	text
-		.replace(/^\s*(\*|\/\/)\s?/gm, '')
+		.replace(/^\s*(\*|\/\/|>)\s?/gm, '')
 		.replace(/`|\*\*/g, '')
 		.replace(/\s+/g, ' ');
 
@@ -294,7 +296,7 @@ export function check_doc_refs(repo: Repo): string[] {
 					plain_words(l).includes(words.split(' ').slice(0, 3).join(' '))
 				);
 				problems.push(
-					`${file}:${line + 1}: quotes "${words}", which packages/machine/README.md and the machine's JSDoc no longer say. A promise quotes the docs; if they do not say it, ask the owner before writing it`
+					`${file}:${line + 1}: quotes "${words}", which the docs a promise may quote no longer say. A promise quotes the docs; if they do not say it, ask the owner before writing it`
 				);
 			}
 	}
