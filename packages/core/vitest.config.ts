@@ -236,7 +236,9 @@ const formal_rig_say: BrowserCommand<[line: string]> = (_ctx, line) => {
  *  PR's runner): left out of every project unless this run is theirs (e2e.yml `formal-rig`). */
 const FORMAL_RIG_FILES = [
 	'test/browser/formal-*-apart.test.ts',
-	'test/browser/formal-*-forks.test.ts'
+	'test/browser/formal-*-forks.test.ts',
+	'test/formal-*-apart.test.ts',
+	'test/formal-*-forks.test.ts'
 ];
 
 /**

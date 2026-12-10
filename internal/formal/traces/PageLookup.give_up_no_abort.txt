@@ -1,0 +1,21 @@
+PageLookup, with the planted bug give_up_no_abort: a lookup that gives up leaves its data request running unaborted, so the page's loads never hear it
+It breaks GivenUpAborts.
+
+1. It starts.
+     aborted = <<FALSE, FALSE, FALSE>>
+     load = <<"none", "none", "none">>
+     line = <<>>
+     look = <<"idle", "idle", "idle">>
+     held = 0
+2. Asks.
+     load: <<"none", "none", "none">>
+       -> <<"running", "none", "none">>
+     look: <<"idle", "idle", "idle">>
+       -> <<"loading", "idle", "idle">>
+     held: 0
+       -> 1
+3. Gives up.
+     load: <<"running", "none", "none">>
+       -> <<"given_up", "none", "none">>
+     look: <<"loading", "idle", "idle">>
+       -> <<"missed", "idle", "idle">>
