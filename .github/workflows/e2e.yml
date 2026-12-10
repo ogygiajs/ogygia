@@ -280,7 +280,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules/.cache/ogygia-formal-plans
-          key: formal-plans-check-${{ hashFiles('internal/formal/designs/**', 'internal/formal/promises/**', 'internal/formal/machines/**', 'internal/formal/src/**', 'pnpm-workspace.yaml') }}
+          key: formal-plans-check-${{ runner.arch }}-${{ hashFiles('internal/formal/designs/**', 'internal/formal/promises/**', 'internal/formal/machines/**', 'internal/formal/src/**', 'pnpm-workspace.yaml') }}
 
       # Root `check` (build:lib + every package's check, every fixture app's and app's svelte-check
       # with warnings failing, each package's test and e2e tsc) — the e2e suites alone never run it,
