@@ -121,5 +121,5 @@ HeardInOrder == \A o \in Observers : P!HeardInOrder(heard[o], log)
 HeardAll == stack = <<>> => \A o \in Observers : P!HeardAll(heard[o], log)
 CleanupOnce == \A v \in Visits : P!AtMostOnce(ran[v])
 CleanupRan == stack = <<>> => \A v \in 0..(visit - 1) : P!Once(ran[v])
-MovesReturn == (stack # <<>>) ~> P!Returned(stack)
+MovesReturn == ~P!Returned(stack) ~> P!Returned(stack)
 ====

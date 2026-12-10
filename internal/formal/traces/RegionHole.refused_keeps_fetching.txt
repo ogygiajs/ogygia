@@ -1,0 +1,38 @@
+RegionHole, with the planted bug refused_keeps_fetching: a refused answer leaves the hole fetching with no fetch out, so it never fails or retries
+It leaves the design stuck.
+
+1. It starts.
+     landed = FALSE
+     current = 0
+     answer = "none"
+     dom = "out"
+     fetch = <<[state |-> "unborn", visit |-> 0, addr |-> "none"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
+     addr = "a1"
+     shown = [visit |-> 0, addr |-> "none"]
+     told = FALSE
+     arrived = 0
+     visit = 0
+     refused = {}
+     tries = 0
+     hole = "idle"
+2. Connects.
+     dom: "out"
+       -> "in"
+     visit: 0
+       -> 1
+     hole: "idle"
+       -> "armed"
+3. Fires.
+     current: 0
+       -> 1
+     fetch: <<[state |-> "unborn", visit |-> 0, addr |-> "none"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
+       -> <<[state |-> "out", visit |-> 1, addr |-> "a1"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
+     hole: "armed"
+       -> "fetching"
+4. Owed by.
+     current: 1
+       -> 0
+     fetch: <<[state |-> "out", visit |-> 1, addr |-> "a1"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
+       -> <<[state |-> "landed", visit |-> 1, addr |-> "a1"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
+     refused: {}
+       -> {"a1"}

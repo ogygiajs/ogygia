@@ -20,7 +20,7 @@ It breaks ChildFirst.
        -> [top |-> TRUE, mid |-> FALSE, leaf |-> FALSE]
      stack: <<>>
        -> <<[scope |-> "top", phase |-> "children", list |-> <<>>]>>
-4. No child to close.
+4. Closes children.
      stack: <<[scope |-> "top", phase |-> "children", list |-> <<>>]>>
        -> <<[scope |-> "top", phase |-> "take", list |-> <<>>]>>
 5. Cleanups taken.

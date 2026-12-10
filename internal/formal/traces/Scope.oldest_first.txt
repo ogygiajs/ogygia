@@ -25,7 +25,7 @@ It breaks NewestFirst.
        -> [top |-> FALSE, mid |-> FALSE, leaf |-> TRUE]
      stack: <<>>
        -> <<[scope |-> "leaf", phase |-> "children", list |-> <<>>]>>
-5. No child to close.
+5. Closes children.
      stack: <<[scope |-> "leaf", phase |-> "children", list |-> <<>>]>>
        -> <<[scope |-> "leaf", phase |-> "take", list |-> <<>>]>>
 6. Cleanups taken.

@@ -1,0 +1,41 @@
+PageRetry, with the planted bug left_keeps_spend: a try whose holes all hand it back keeps its spend of the page's budget, so tries that sent nothing use it up
+It breaks BudgetOnlyForFailed.
+
+1. It starts.
+     phase = "calm"
+     fails = 0
+     fails_all = 0
+     going = {}
+     failed = {}
+     spent = 0
+     tries = 0
+     batch = <<FALSE, FALSE, FALSE>>
+     hole = <<"idle", "idle", "idle">>
+2. Asks.
+     hole: <<"idle", "idle", "idle">>
+       -> <<"asks", "idle", "idle">>
+3. Owed by.
+     phase: "calm"
+       -> "waiting"
+     hole: <<"asks", "idle", "idle">>
+       -> <<"waiting", "idle", "idle">>
+4. Owed by.
+     phase: "waiting"
+       -> "trying"
+     going: {}
+       -> {1}
+     spent: 0
+       -> 1
+     tries: 0
+       -> 1
+     hole: <<"waiting", "idle", "idle">>
+       -> <<"going", "idle", "idle">>
+5. Hands back.
+     phase: "trying"
+       -> "waiting"
+     going: {1}
+       -> {}
+     tries: 1
+       -> 0
+     hole: <<"going", "idle", "idle">>
+       -> <<"away", "idle", "idle">>

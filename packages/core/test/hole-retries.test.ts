@@ -101,6 +101,23 @@ describe('the retries of a page', () => {
 		expect(again.said).toEqual([false]);
 	});
 
+	it("counts the page's try as failed when its hole fails and waits again, so the next try is due at the backoff, not the deadline", async () => {
+		const { retries } = page();
+		const first = waiting(retries, false);
+		const other = waiting(retries, false);
+		await pass(20);
+		expect(first.said).toEqual([true]);
+		const said: boolean[] = [];
+		void retries
+			.wait(first.hole, false, 0, new AbortController().signal)
+			.then((go) => said.push(go));
+		await pass(59);
+		expect(other.said).toEqual([]);
+		await pass(1);
+		expect(other.said, 'tried at the backoff after the failed try').toEqual([true]);
+		expect(said, 'the failed hole waits its turn behind the one that failed first').toEqual([]);
+	});
+
 	it('counts a try out longer than the server may take for one region as failed', async () => {
 		const { retries } = page();
 		const [a, b] = [waiting(retries, false), waiting(retries, false)];

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { test } from 'node:test';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +9,7 @@ import { dedent } from '../../packages/core/src/contract/dedent.ts';
 import {
 	browser_packages,
 	cheap_plan,
+	formal_rig_job,
 	e2e_packages,
 	E2E_SLICES,
 	slice_takes,
@@ -114,6 +115,67 @@ test('a PR that changes only the CI graph (its workflows or scripts) plans every
 	assert.deepEqual(to_run(tasks, 'affected'), [tasks[1]]);
 	assert.deepEqual(turbo_scope('everything'), []);
 	assert.deepEqual(turbo_scope('affected'), ['--affected']);
+});
+
+test('the formal rig job runs nightly and when the formal area or a rig changes, not for the runtime alone', () => {
+	for (const f of [
+		'internal/formal/designs/RegionWake.tla',
+		'internal/formal/src/rigs.ts',
+		'packages/core/test/browser/formal-rig.ts',
+		'packages/core/test/browser/formal-region-wake-apart.test.ts',
+		'packages/core/test/browser/formal-region-wake-forks.test.ts',
+		'packages/core/test/browser/fixtures/rig-hooks.ts',
+		'packages/core/test/browser/fixtures/RigProbe.svelte',
+		'packages/core/test/browser/setup.ts',
+		'packages/core/vitest.config.ts'
+	])
+		assert.equal(formal_rig_job('pull_request', 'affected', [f]), true, f);
+	for (const f of [
+		'packages/core/src/runtime/core.ts',
+		'packages/core/src/runtime/hydrate-core.ts',
+		'packages/core/src/server/render.ts',
+		'packages/core/test/browser/x.test.ts'
+	])
+		assert.equal(formal_rig_job('pull_request', 'affected', [f]), false, f);
+	assert.equal(
+		formal_rig_job('pull_request', 'affected', [
+			'packages/core/src/runtime/core.ts',
+			'internal/formal/src/run.ts'
+		]),
+		true
+	);
+	assert.equal(formal_rig_job('schedule', 'affected', []), true);
+	assert.equal(formal_rig_job('push', 'everything', []), true);
+	assert.equal(formal_rig_job('push', 'affected', []), false);
+});
+
+/** The jobs `job` in e2e.yml waits for (its `needs:` line). */
+function needs_of(job: string): string[] {
+	const yml = readFileSync(new URL('../workflows/e2e.yml', import.meta.url), 'utf8');
+	const at = yml.indexOf(`\n  ${job}:\n`);
+	assert.ok(at >= 0, `e2e.yml has a ${job} job`);
+	const line = /\n {4}needs: \[([^\]]*)\]/.exec(yml.slice(at));
+	assert.ok(line, `${job} says what it waits for`);
+	return line[1].split(',').map((s) => s.trim());
+}
+
+test('the formal rig waits for check, so check takes the runners first, and ci ok waits for the formal rig', () => {
+	assert.ok(needs_of('formal-rig').includes('check'));
+	assert.ok(needs_of('ci-ok').includes('formal-rig'));
+});
+
+test("the formal models run in CI, ci ok waits for them, and a red formal job is never hidden by check's remembered pass", () => {
+	const yml = readFileSync(new URL('../workflows/e2e.yml', import.meta.url), 'utf8');
+	const plan = readFileSync(new URL('./ci-plan.ts', import.meta.url), 'utf8');
+	const at = yml.indexOf('\n  formal:\n');
+	assert.ok(at >= 0, 'e2e.yml has a formal job');
+	const job = yml.slice(at, yml.indexOf('\n  formal-rig:\n', at));
+	assert.match(job, /\n {4}if: needs\.plan\.outputs\.check == 'true'\n/);
+	assert.match(job, /run: \|\n\s+pnpm run formal\n/);
+	assert.match(job, /run: pnpm exec turbo run check --filter=ogygia-internal-formal\n/);
+	assert.match(job, /key: formal-pass-\$\{\{ needs\.plan\.outputs\.check_hash \}\}\n/);
+	assert.ok(plan.includes('!passed(`formal-pass-${check_hash}`)'));
+	assert.ok(needs_of('ci-ok').includes('formal'));
 });
 
 test('the e2e slices run every package with an e2e suite exactly once per engine', () => {

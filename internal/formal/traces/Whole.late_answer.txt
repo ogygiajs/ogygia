@@ -8,12 +8,12 @@ It breaks NoLateAnswer.
 2. Scope closes.
      open: TRUE
        -> FALSE
-3. Part settles.
+3. Owed by.
      part: [p1 |-> "pending", p2 |-> "pending"]
        -> [p1 |-> "value", p2 |-> "pending"]
-4. Part settles.
+4. Owed by.
      part: [p1 |-> "value", p2 |-> "pending"]
        -> [p1 |-> "value", p2 |-> "value"]
-5. Work lands.
+5. Owed by.
      result: "pending"
        -> "value"

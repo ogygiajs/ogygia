@@ -959,7 +959,7 @@ export function hydrate_island(
 					context: nested_context(provided_ctx, region),
 					...recovery
 				});
-				return handle(app, unmount_app, pushed && guarded_push(pushed, entry));
+				return handle(app, catcher.unmounts(unmount_app), pushed && guarded_push(pushed, entry));
 			} finally {
 				set_current_region(null);
 				set_foreign_hydrate(null);
@@ -1130,7 +1130,7 @@ export function hydrate_live(
 			});
 			catcher.mounted();
 			flushSync();
-			out = handle(app, unmount_app, guarded_push(pushed, entry));
+			out = handle(app, catcher.unmounts(unmount_app), guarded_push(pushed, entry));
 			out.mount_failure = () => catcher.mount_failure();
 			out.woke = () => catcher.woke();
 		}
@@ -1203,11 +1203,17 @@ export type WakeLink = {
 	render_failed: (el: Element, error: unknown) => void;
 };
 
+function throw_mount_failure(app: IslandHandle): void {
+	const failed = app.mount_failure?.();
+	if (failed) throw failed.error;
+}
+
 /**
  * An island's wake, once its module and this core are in (the region element's `#hydrate` loads
  * them, and handles what fails): its stylesheets, the Kit page, the seeds, the visitor's replay and
  * its scheduler turn, then the hydrate step and what follows it. It reaches the element's state
- * through `link`, which the element hands in. A wait gone `STALE` ends it quietly.
+ * through `link`, which the element hands in. A wait gone `STALE` ends it quietly, unless its first
+ * effects threw: that throw is the app's failure, said all the same.
  */
 export async function wake_island(
 	el: HTMLElement,
@@ -1255,7 +1261,7 @@ export async function wake_island(
 	// awaited now runs after it — mounted means they ran)
 	await Promise.resolve();
 	const t_mounted = clock.mono();
-	$await(turn.wait(snippets_settled(el, visit)));
+	$await(turn.wait(snippets_settled(el, visit)), throw_mount_failure(app));
 	const failed = app.mount_failure?.();
 	if (failed) {
 		link.taken_down(el);
