@@ -22,8 +22,12 @@ describe.skipIf(!built)('found: regions empty by design', () => {
 		[1000075674, 3, 'a region last on a long page, in a tab opened behind (/empty-region/last)'],
 		[1000075682, 24, 'two regions only a press wakes (/empty-region/flex)'],
 		[1000075678, 16, "a changed byte in the empty-region style's marker (/shared-page-module)"]
-	])('seed %i, %i actions: %s', async (seed, steps) => {
-		const res = await run(seed, steps);
-		expect(res.broken.map((b) => `${b.oracle}: ${b.detail}`)).toEqual([]);
-	}, 300_000);
+	])(
+		'seed %i, %i actions: %s',
+		async (seed, steps) => {
+			const res = await run(seed, steps);
+			expect(res.broken.map((b) => `${b.oracle}: ${b.detail}`)).toEqual([]);
+		},
+		300_000
+	);
 });
