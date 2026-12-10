@@ -167,18 +167,21 @@ async function main(): Promise<void> {
 				bad.push(`${dir}: ${kind}, ${o.failed} of ${o.runs} runs: ${o.test}`);
 			}
 			const first = results.findIndex((r) => [...r.values()].includes(false));
-			if (first !== -1)
-				console.log(
-					`\n--- ${dir}, run ${first + 1} (seed ${1000 + first}), last output ---\n${logs[first]}`
-				);
+			if (first !== -1) {
+				console.log('');
+				console.log(`--- ${dir}, run ${first + 1} (seed ${1000 + first}), last output ---`);
+				console.log(logs[first]);
+			}
 		}
 	} finally {
 		rmSync(tmp, { recursive: true, force: true });
 	}
 	if (bad.length) {
+		console.error('');
 		console.error(
-			`\nstable: ${bad.length} test(s) did not pass every run. A flaky test waits on time or order it does not force: count the work, use fake timers, or wait on the event itself. Replay one run with \`vitest run <file> --sequence.shuffle --sequence.seed=<seed>\`.\n${bad.map((b) => `  ${b}`).join('\n')}`
+			`stable: ${bad.length} test(s) did not pass every run. A flaky test waits on time or order it does not force: count the work, use fake timers, or wait on the event itself. Replay one run with \`vitest run <file> --sequence.shuffle --sequence.seed=<seed>\`.`
 		);
+		for (const b of bad) console.error(`  ${b}`);
 		process.exit(1);
 	}
 	console.log(`stable: every changed test passed ${runs} run(s)`);
