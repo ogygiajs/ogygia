@@ -23,11 +23,11 @@ export default defineServer({});
 
 A plugin's server code can make the same values an app places with `<Region>`, so a load can return them like any [held region](/docs/regions/held-regions):
 
-| Function                   | What it makes                                                                                                                                                                                                       |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `region(Component, props)` | A region of a component, the same as `region` from `ogygia`, without loading the whole front door.                                                                                                                  |
-| `htmlRegion(html)`         | A region holding finished HTML, placed as it is, with no island. Escape what goes in it: `html` from `plugin/utils` does.                                                                                           |
-| `deferredRegion(id, url)`  | A region whose HTML the browser fetches from `url`, a [capability](/docs/core/context#capabilities) your plugin minted (`''` for one that never fetches). It's HTML only: islands in the answer wake by themselves. |
+| Function | What it makes |
+| --- | --- |
+| `region(Component, props)` | A region of a component, the same as `region` from `ogygia`, without loading the whole front door. |
+| `htmlRegion(html)` | A region holding finished HTML, placed as it is, with no island. Escape what goes in it: `html` from `plugin/utils` does. |
+| `deferredRegion(id, url)` | A region whose HTML the browser fetches from `url`, a [capability](/docs/core/context#capabilities) your plugin minted (`''` for one that never fetches). It's HTML only: islands in the answer wake by themselves. |
 
 [Federation](/docs/federation/remote-regions) makes another app's page into a region this way.
 
@@ -90,18 +90,18 @@ It needs the components' modules named as [page modules](/docs/core/build#page-m
 
 `@ogygia/core/plugin/utils` holds pure helpers with no context and no state, safe in any bundle, a browser's included:
 
-| Helper                                                | What it does                                                                                                                                                                                                                                                                     |
-| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `html`, `attr`, `trustedHtml`, `Html`                 | Build HTML with each value escaped for where it sits: text, a quoted attribute, or a URL attribute, where a `javascript:` URL becomes harmless. `attr(name, value)` is an optional attribute. `html.svelte` also escapes `{` and `}`, for markup written into a Svelte template. |
-| `escapeText`, `escapeAttr`                            | Escape `&`, `<` and `>` for text, or `&` and `"` for an attribute value.                                                                                                                                                                                                         |
-| `decodeText`                                          | Turn HTML text back into plain text, decoding its character references.                                                                                                                                                                                                          |
-| `closeSafe`                                           | Make code safe to write inline in a `<script>`: no `</script` and no `<!--` inside.                                                                                                                                                                                              |
-| `isScriptUrl`                                         | Whether a browser would run a URL as script (`javascript:`, `vbscript:`, `data:`), its scheme read as a URL parser reads it.                                                                                                                                                     |
-| `srcsetCandidates`                                    | Split a `srcset` value as the HTML spec does.                                                                                                                                                                                                                                    |
-| `isSpace`                                             | Whether a character code is whitespace, as `\s` matches it.                                                                                                                                                                                                                      |
-| `fnv1a32`                                             | A fast 32-bit hash, stable across runs. Not for anything secret.                                                                                                                                                                                                                 |
-| `SizedLru`                                            | A cache map bounded by bytes and entries: `new SizedLru(maxBytes, maxEntries)`, then `set(key, value, bytes, expires)` and `get(key, now)`.                                                                                                                                      |
-| `sourceTag`                                           | The receipt tag one call to an `import.meta.og.source` function files, or `null` for any other function.                                                                                                                                                                         |
-| `dedent`                                              | Strip the common indent of a block of text, as a function or a template tag.                                                                                                                                                                                                     |
-| `contentCssKey`                                       | The stable key of a markup module's own scoped CSS.                                                                                                                                                                                                                              |
-| `StandardSchemaV1`, `StandardResult`, `StandardIssue` | The [Standard Schema](https://standardschema.dev) types, to validate a value with any schema library.                                                                                                                                                                            |
+| Helper | What it does |
+| --- | --- |
+| `html`, `attr`, `trustedHtml`, `Html` | Build HTML with each value escaped for where it sits: text, a quoted attribute, or a URL attribute, where a `javascript:` URL becomes harmless. `attr(name, value)` is an optional attribute. `html.svelte` also escapes `{` and `}`, for markup written into a Svelte template. |
+| `escapeText`, `escapeAttr` | Escape `&`, `<` and `>` for text, or `&` and `"` for an attribute value. |
+| `decodeText` | Turn HTML text back into plain text, decoding its character references. |
+| `closeSafe` | Make code safe to write inline in a `<script>`: no `</script` and no `<!--` inside. |
+| `isScriptUrl` | Whether a browser would run a URL as script (`javascript:`, `vbscript:`, `data:`), its scheme read as a URL parser reads it. |
+| `srcsetCandidates` | Split a `srcset` value as the HTML spec does. |
+| `isSpace` | Whether a character code is whitespace, as `\s` matches it. |
+| `fnv1a32` | A fast 32-bit hash, stable across runs. Not for anything secret. |
+| `SizedLru` | A cache map bounded by bytes and entries: `new SizedLru(maxBytes, maxEntries)`, then `set(key, value, bytes, expires)` and `get(key, now)`. |
+| `sourceTag` | The receipt tag one call to an `import.meta.og.source` function files, or `null` for any other function. |
+| `dedent` | Strip the common indent of a block of text, as a function or a template tag. |
+| `contentCssKey` | The stable key of a markup module's own scoped CSS. |
+| `StandardSchemaV1`, `StandardResult`, `StandardIssue` | The [Standard Schema](https://standardschema.dev) types, to validate a value with any schema library. |

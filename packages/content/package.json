@@ -1,15 +1,15 @@
 {
 	"name": "@ogygia/content",
 	"version": "0.19.4",
-	"description": "Content for ogygia: collections, markdown with Shiki, docs and blog shells, search, and the content macros",
+	"description": "Content for ogygia: collections, markdown with twinkleplop, docs and blog shells, search, and the content macros",
 	"keywords": [
 		"content",
 		"docs",
 		"markdown",
 		"mdsvex",
 		"ogygia",
-		"shiki",
-		"sveltekit"
+		"sveltekit",
+		"twinkleplop"
 	],
 	"homepage": "https://ogygiajs.dev",
 	"license": "MIT",
@@ -62,6 +62,7 @@
 			"default": "./src/site/components/DocsShell.svelte"
 		},
 		"./theme.css": "./src/site/theme.css",
+		"./code.css": "./src/site/code.css",
 		"./shell.css": "./src/site/shell.css",
 		"./themes/*": "./src/site/themes/*",
 		"./types": {
@@ -103,6 +104,7 @@
 				"default": "./dist/site/components/DocsShell.svelte"
 			},
 			"./theme.css": "./dist/site/theme.css",
+			"./code.css": "./dist/site/code.css",
 			"./shell.css": "./dist/site/shell.css",
 			"./themes/*": "./dist/site/themes/*",
 			"./types": {
@@ -123,7 +125,6 @@
 		"@orama/orama": "^3.1.18",
 		"bits-ui": "catalog:",
 		"magic-string": "catalog:",
-		"mdast-util-from-markdown": "catalog:",
 		"mdsvex": "catalog:"
 	},
 	"devDependencies": {
@@ -134,12 +135,13 @@
 		"@playwright/test": "catalog:",
 		"@sveltejs/kit": "catalog:",
 		"@sveltejs/vite-plugin-svelte": "catalog:",
+		"@twinkleplop/twoslash": "catalog:",
+		"@twinkleplop/twoslash-svelte": "catalog:",
 		"@types/node": "catalog:",
 		"@typescript/native": "catalog:tsgo",
 		"@vitest/browser": "catalog:",
 		"@vitest/browser-playwright": "catalog:",
 		"ogygia-internal-macros": "workspace:*",
-		"shiki": "catalog:",
 		"svelte": "catalog:",
 		"svelte-check": "catalog:",
 		"tsdown": "catalog:",
@@ -152,8 +154,17 @@
 		"@ogygia/compiler": "workspace:^",
 		"@ogygia/core": "workspace:^",
 		"@sveltejs/kit": "catalog:peers",
-		"shiki": "catalog:peers",
+		"@twinkleplop/twoslash": "catalog:peers",
+		"@twinkleplop/twoslash-svelte": "catalog:peers",
 		"svelte": "catalog:peers",
 		"vite": "catalog:peers"
+	},
+	"peerDependenciesMeta": {
+		"@twinkleplop/twoslash": {
+			"optional": true
+		},
+		"@twinkleplop/twoslash-svelte": {
+			"optional": true
+		}
 	}
 }

@@ -149,7 +149,7 @@ jobs:
         run: npx --yes wrangler --version
 
       # Two tasks at a time, as in e2e.yml: turbo's default ten at once on this 4-core runner starves
-      # every package's vitest pool, and the slow first tests (shiki's highlighter warm-up) time out
+      # every package's vitest pool, and the slow first tests (the code highlighter's warm-up) time out
       # as a false "upstream break" (#127).
       - name: Type-check + unit tests (build:lib, every package's check)
         run: pnpm run check --concurrency=2

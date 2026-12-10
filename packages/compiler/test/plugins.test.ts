@@ -278,6 +278,22 @@ describe('realms, named by the plugin', () => {
 				)
 			).toThrow(/plugin_macro_name_invalid/);
 	});
+	it('a markup format with no text reader fails at registration, naming the plugin', () => {
+		const register = (markup: (b: BuildContext) => void) =>
+			resolve_plugins([def({ name: '@ogygia/content', build: markup })], APP, true);
+		expect(() =>
+			// @ts-expect-error a markup format with no text reader is what this test hands in
+			register((b) => void b.markup({ extensions: ['.svx'] }))
+		).toThrow(
+			expect.objectContaining({
+				code: 'plugin_markup_text_missing',
+				message: expect.stringContaining('@ogygia/content')
+			})
+		);
+		expect(() =>
+			register((b) => void b.markup({ extensions: ['.svx'], text: () => [] }))
+		).not.toThrow();
+	});
 	it('events: one plugin measuring from boot outranks another asking only from the launcher', () => {
 		const events = (...lazy: boolean[]) =>
 			resolve_plugins(

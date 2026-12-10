@@ -7,7 +7,7 @@ related:
   - federation/caching
 ---
 
-A static fragment baked into a shell's page is stored with that page by [postrender](/docs/postrender/overview), like any other page. The question a store always asks is when the stored page stops being true. For a fragment, the answer lives on another team's server: the page is stale once that team publishes the content or deploys a new build. Federation answers it without wiring on either side. The team that made the fragment, the **producer**, sends each peer a signed **thaw notice**, and each peer clears what used it.
+A static fragment baked into a shell's page is stored with that page by [postrender](/docs/postrender/overview), like any other page. The question a store always asks is when the stored page stops being true. For a fragment, the answer lives on another team's server: the page is stale once that team publishes the content or deploys a new build. Federation answers it without wiring on either side. The team that made the fragment, the *producer*, sends each peer a signed *thaw notice*, and each peer clears what used it.
 
 ```ts title=src/routes/admin/posts/[id]/+page.server.ts
 import type { Actions } from './$types';
@@ -31,11 +31,11 @@ That runs on the cms app, which exposes its table under `/cms`. `posts` stands f
 
 When a shell uses a fragment, it files the render, and so the page postrender stores, under tags named after the peer. The name is the one the shell gave the peer in its own `peers`:
 
-| Tag                  | Added for                                                                          | Cleared by, on the producer                            |
-| -------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `a:<peer>`           | every page and widget from the peer                                                | a deploy, or `postrender.invalidateWhere({ prefix })`  |
-| `p:<peer>:<path>`    | a page of the exposed table, at its own path (`base` included)                     | `postrender.invalidate('<path>')` with that exact path |
-| `r:<peer>:<receipt>` | each [data source](/docs/postrender/invalidate#sources) the fragment's render read | `postrender.invalidate(source, args)`                  |
+| Tag | Added for | Cleared by, on the producer |
+| --- | --- | --- |
+| `a:<peer>` | every page and widget from the peer | a deploy, or `postrender.invalidateWhere({ prefix })` |
+| `p:<peer>:<path>` | a page of the exposed table, at its own path (`base` included) | `postrender.invalidate('<path>')` with that exact path |
+| `r:<peer>:<receipt>` | each [data source](/docs/postrender/invalidate#sources) the fragment's render read | `postrender.invalidate(source, args)` |
 
 Only static regions, `peer.page()` and `peer.widget()`, file the render under these tags. A page served by [`mount()`](/docs/federation/mounts#stored-pages) or `mount.kit()`, or built from `peer.doc()`, isn't filed under any of them today, so the peer's notices never clear a stored copy of it ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 11). Keep such pages out of the store, or clear them yourself.
 
@@ -45,9 +45,9 @@ A fragment carries its receipts in the answer's `sources`, and the shell prefixe
 
 Every clear on the producer is also sent to its peers, after its own store and edges are cleared:
 
-- **By path**, `postrender.invalidate('/cms/posts/1')` sends `p:/cms/posts/1`. Write the path the way the fragment's `path` field has it: `base` plus the route, as the page is addressed on the producer, so the cms home is `/cms/`.
-- **By source**, `postrender.invalidate(loadPost, ['1'])` sends that source's receipt, which clears every page that baked a fragment whose render read it.
-- **By prefix**, `postrender.invalidateWhere({ prefix })` has no receipts to name, so it tells each peer to clear everything it baked from this app, whatever the prefix.
+- *By path*, `postrender.invalidate('/cms/posts/1')` sends `p:/cms/posts/1`. Write the path the way the fragment's `path` field has it: `base` plus the route, as the page is addressed on the producer, so the cms home is `/cms/`.
+- *By source*, `postrender.invalidate(loadPost, ['1'])` sends that source's receipt, which clears every page that baked a fragment whose render read it.
+- *By prefix*, `postrender.invalidateWhere({ prefix })` has no receipts to name, so it tells each peer to clear everything it baked from this app, whatever the prefix.
 
 The producer needs postrender for this: its clears are what send notices. A notice carries only tags, never data, so the worst a notice can cause is that some pages render again.
 
@@ -72,9 +72,9 @@ Notices are signed for the host of the peer's first `origin`, even when the peer
 
 A new producer build should clear every shell page that baked its fragments, or those pages keep pointing at asset files of the old build. With `deploy: 'auto'`, the default, the producer checks on the first fragment or widget request it answers after it starts: it asks postrender which build it saw last, Kit's `version.name`, and if that's another build, it sends every peer `'all'`. Each peer clears every page tagged `a:<producer>`.
 
-- **Only producers send it.** An app with no `expose` and no `widgets` never does.
-- **The producer needs postrender with a shared store.** Postrender keeps the last build in its store. Without postrender nothing remembers a build, and the memory store starts empty on every start, so it never sees an earlier one. Use `ValkeyStore`, `UpstashStore` or `CloudflareKvStore` ([Shared stores](/docs/postrender/stores#shared)).
-- **One instance sends it.** The first instance to see the new build moves the record, and only it owes the notice, so ten instances don't send it ten times.
+- *Only producers send it.* An app with no `expose` and no `widgets` never does.
+- *The producer needs postrender with a shared store.* Postrender keeps the last build in its store. Without postrender nothing remembers a build, and the memory store starts empty on every start, so it never sees an earlier one. Use `ValkeyStore`, `UpstashStore` or `CloudflareKvStore` ([Shared stores](/docs/postrender/stores#shared)).
+- *One instance sends it.* The first instance to see the new build moves the record, and only it owes the notice, so ten instances don't send it ten times.
 
 A failed store check, or peers that didn't take the notice, are tried again by the next fragment or widget request the producer answers (a catalog fetch counts, and so does a call that fails its signature check) at least 30 seconds after the last try, with no timer of its own. Requests from the producer's own visitors don't start it, so a producer nobody calls doesn't retry. The notice goes again, under the same id, only to the peers that missed it, for 10 rounds. Then the producer logs [`federation_deploy_thaw_undelivered`](/e/federation_deploy_thaw_undelivered), naming them.
 

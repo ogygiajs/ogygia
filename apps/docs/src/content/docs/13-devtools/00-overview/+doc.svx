@@ -11,8 +11,8 @@ Your browser's devtools show elements, scripts and network requests. They don't 
 
 `@ogygia/devtools` fills both gaps. It's one package with two tools:
 
-- **The [dock](/docs/devtools/dock/overview)** is a panel on the page itself. It outlines every region in place, lists what each one costs in JavaScript, shows the data that crossed from the server, and times when each island woke. It reads the same events the runtime sends as it works, so what it shows is what happened, not an estimate.
-- **The [SSR profiler](/docs/devtools/profiler/overview)** lives at `/__profiler`. It renders a page through your real server and names the components, functions, outbound calls and allocations that made it slow, without any timing code of your own.
+- *The [dock](/docs/devtools/dock/overview)* is a panel on the page itself. It outlines every region in place, lists what each one costs in JavaScript, shows the data that crossed from the server, and times when each island woke. It reads the same events the runtime sends as it works, so what it shows is what happened, not an estimate.
+- *The [SSR profiler](/docs/devtools/profiler/overview)* lives at `/__profiler`. It renders a page through your real server and names the components, functions, outbound calls and allocations that made it slow, without any timing code of your own.
 
 You turn both on with one plugin in `vite.config.ts`. Where you don't list the plugin, none of it is in your app.
 
@@ -47,10 +47,10 @@ Because the plugin list is ordinary code, you decide where the devtools are on. 
 
 `devtools()` takes two options:
 
-| Option     | Default | What it does                                                                                                                                                                                                                                                          |
-| ---------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dock`     | `true`  | The dock, and the runtime events it reads. On the dev server its launcher shows on every page. In a build it stays hidden until a browser turns it on with `?og-devtools=on`.                                                                                         |
-| `profiler` | off     | The SSR profiler. Pass `true`, or an object of its options (`{ secret, path, sampleInterval, … }`, listed under [Configuration](/docs/devtools/profiler/configuration#options)). In a build, its pages stay closed until you set a secret (`OGYGIA_PROFILER_SECRET`). |
+| Option | Default | What it does |
+| --- | --- | --- |
+| `dock` | `true` | The dock, and the runtime events it reads. On the dev server its launcher shows on every page. In a build it stays hidden until a browser turns it on with `?og-devtools=on`. |
+| `profiler` | off | The SSR profiler. Pass `true`, or an object of its options (`{ secret, path, sampleInterval, … }`, listed under [Configuration](/docs/devtools/profiler/configuration#options)). In a build, its pages stay closed until you set a secret (`OGYGIA_PROFILER_SECRET`). |
 
 So `devtools()` is the dock alone, `devtools({ profiler: true })` is both, and `devtools({ dock: false, profiler: true })` is the profiler without the dock. With the dock off, pages still carry the small script that sends the profiler what the browser measured, so the profiler's reports keep their browser side.
 
@@ -82,23 +82,23 @@ The devtools are compiled in only where the plugin is listed. Where it isn't, th
 
 Where it is listed, what a page carries depends on where it runs:
 
-| Where                                   | The dock                                                                                                               | The profiler                                                                                                                               |
-| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `vite dev`                              | Always on. The launcher shows on every page, and the dock's code loads once the page is idle.                          | Open at `/__profiler`, with no login, to anyone who can reach the dev server. Don't expose `vite dev --host` on a network you don't trust. |
-| A build, for a visitor                  | Nothing to see. No launcher, no measuring, no server events in the HTML. The runtime still keeps its events in memory. | No secret: `/__profiler` answers a plain 404. A secret under 16 bytes: the path is passed on to your app. 16 bytes or more: the login.     |
-| A build, in a browser that turned it on | The launcher shows. The dock's code loads when you open it. Pages are measured from the start.                         | The same login. The dock's Profiler and Record tabs reach it once you've logged in.                                                        |
+| Where | The dock | The profiler |
+| --- | --- | --- |
+| `vite dev` | Always on. The launcher shows on every page, and the dock's code loads once the page is idle. | Open at `/__profiler`, with no login, to anyone who can reach the dev server. Don't expose `vite dev --host` on a network you don't trust. |
+| A build, for a visitor | Nothing to see. No launcher, no measuring, no server events in the HTML. The runtime still keeps its events in memory. | No secret: `/__profiler` answers a plain 404. A secret under 16 bytes: the path is passed on to your app. 16 bytes or more: the login. |
+| A build, in a browser that turned it on | The launcher shows. The dock's code loads when you open it. Pages are measured from the start. | The same login. The dock's Profiler and Record tabs reach it once you've logged in. |
 
 A build with the dock listed prints [`devtools_on_in_build`](/e/devtools_on_in_build) once, so a dock left on by mistake gets noticed before it ships. Its advice, listing the plugin only when `mode !== 'production'`, is the recommended default; if you keep the profiler in on purpose, keep only the dock out with `dock: mode !== 'production'` ([#2304](https://github.com/ogygiajs/ogygia/issues/2304), item 22). [Profiler: login](/docs/devtools/profiler/production#in-production) explains the profiler's login.
 
 ## First look
 
-Start the dev server and open any page with `csr = false`. Click **og devtools** at the bottom right to open the dock, or press **Alt+O** (not yet on a Mac, [#2304](https://github.com/ogygiajs/ogygia/issues/2304)). In the **Lens** tab, press **show overlay** to see every region outlined on the page, with a list of each one's kind, wake, JS cost and state beside it.
+Start the dev server and open any page with `csr = false`. Click *og devtools* at the bottom right to open the dock, or press *Alt+O* (not yet on a Mac, [#2304](https://github.com/ogygiajs/ogygia/issues/2304)). In the *Lens* tab, press *show overlay* to see every region outlined on the page, with a list of each one's kind, wake, JS cost and state beside it.
 
-Then open `/__profiler` in another tab, and profile the same page by its path to see where its server render spent its time. With `profiler: true`, the dock's **Profiler** tab runs the same profile without leaving the page.
+Then open `/__profiler` in another tab, and profile the same page by its path to see where its server render spent its time. With `profiler: true`, the dock's *Profiler* tab runs the same profile without leaving the page.
 
 ## Integrations {#with-others}
 
-**[@ogygia/testing](/docs/testing/overview)** turns what the dock and the profiler measure into checks in your Playwright tests. The app under test lists this plugin, and the tests use [the fixture it defines in `tests/fixtures.ts`](/docs/testing/setup#playwright-fixture):
+*[@ogygia/testing](/docs/testing/overview)* turns what the dock and the profiler measure into checks in your Playwright tests. The app under test lists this plugin, and the tests use [the fixture it defines in `tests/fixtures.ts`](/docs/testing/setup#playwright-fixture):
 
 ```ts title=tests/home.spec.ts
 import { test, expect } from './fixtures';

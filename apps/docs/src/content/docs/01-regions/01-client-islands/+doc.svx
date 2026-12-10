@@ -7,7 +7,7 @@ related:
   - reference/constraints
 ---
 
-On a `csr = false` page nothing runs in the browser unless you mark it. That's what you want for most of the page, but not for the parts that react to the visitor: a counter, a menu, a form widget, a chart. A **client island** brings those parts to life. You mark the component's import with `wake`, and ogygia ships JavaScript for that component alone, on the schedule you chose.
+On a `csr = false` page nothing runs in the browser unless you mark it. That's what you want for most of the page, but not for the parts that react to the visitor: a counter, a menu, a form widget, a chart. A *client island* brings those parts to life. You mark the component's import with `wake`, and ogygia ships JavaScript for that component alone, on the schedule you chose.
 
 ```svelte title=src/routes/+page.svelte
 <script>
@@ -39,19 +39,19 @@ Each demo below is a real island with a different schedule. Each one shows when 
 <div class="doc-demo-row">
   <figure class="doc-demo">
     <figcaption><code>wake: 'load'</code></figcaption>
-    <LoadLive />
+    <LoadLive/>
   </figure>
   <figure class="doc-demo">
     <figcaption><code>wake: 'idle'</code></figcaption>
-    <IdleLive />
+    <IdleLive/>
   </figure>
   <figure class="doc-demo">
     <figcaption><code>wake: 'visible'</code></figcaption>
-    <VisibleLive />
+    <VisibleLive/>
   </figure>
   <figure class="doc-demo">
     <figcaption><code>wake: 'interaction'</code></figcaption>
-    <InteractionWidget />
+    <InteractionWidget/>
   </figure>
 </div>
 
@@ -77,10 +77,10 @@ In the example, the menu wakes at once, the comments when they scroll into view,
 
 Props work as they do on any component, with one difference: the server serializes them into the page, and the browser reads them back when the island wakes. So a prop has to be data:
 
-- **Crosses:** anything [devalue](https://github.com/sveltejs/devalue) serializes: strings, numbers, booleans, `null`, `undefined`, plain objects and arrays, `Date`, `Map`, `Set`, `BigInt`, `URL`, `RegExp`, typed arrays, and repeated or circular references.
-- **Crosses live:** an instance of a class that declares a wire codec. Every island that gets it shares one live object. See [Sharing state](/docs/data-state/state-context#sharing-state).
-- **Crosses as a region:** children and snippets. Plain children freeze to HTML, and a named `{#snippet}` hydrates inside the island. See [Snippets](/docs/regions/snippets).
-- **Doesn't cross:** functions (an `onSave` callback), promises, and a class instance whose class has no wire codec. Do the work inside the island, call a [remote function](/docs/data-state/remote-functions), or mark the function with [`import.meta.og.$`](/docs/data-state/boundary) so a handle crosses. A value that can't be copied stops the server with [`prop_not_serializable`](/e/prop_not_serializable). The build refuses a function written into an island's props, and the server refuses any other callback, at any depth of a prop, when it renders.
+- *Crosses:* anything [devalue](https://github.com/sveltejs/devalue) serializes: strings, numbers, booleans, `null`, `undefined`, plain objects and arrays, `Date`, `Map`, `Set`, `BigInt`, `URL`, `RegExp`, typed arrays, and repeated or circular references.
+- *Crosses live:* an instance of a class that declares a wire codec. Every island that gets it shares one live object. See [Sharing state](/docs/data-state/state-context#sharing-state).
+- *Crosses as a region:* children and snippets. Plain children freeze to HTML, and a named `{#snippet}` hydrates inside the island. See [Snippets](/docs/regions/snippets).
+- *Doesn't cross:* functions (an `onSave` callback), promises, and a class instance whose class has no wire codec. Do the work inside the island, call a [remote function](/docs/data-state/remote-functions), or mark the function with [`import.meta.og.$`](/docs/data-state/boundary) so a handle crosses. A value that can't be copied stops the server with [`prop_not_serializable`](/e/prop_not_serializable). The build refuses a function written into an island's props, and the server refuses any other callback, at any depth of a prop, when it renders.
 
 A prop is a copy. Changing it inside the island changes nothing outside, and in dev ogygia warns ([`prop_mutation`](/e/prop_mutation)). Copy it into the island's own `$state` and change that. [Constraints](/docs/reference/constraints) has the full rules.
 
@@ -113,13 +113,13 @@ In the example, the layout passes the cart's size to a badge island, which copie
 
 ## Islands as values {#binding}
 
-When you mark an import, ogygia replaces the **binding itself** with an island wrapper. The template still says `<Counter />`, but `Counter` is now a component that carries its island settings wherever it goes. You can assign it, pass it as a prop, put it in an object, or render it from a list, and it's still an island.
+When you mark an import, ogygia replaces the *binding itself* with an island wrapper. The template still says `<Counter />`, but `Counter` is now a component that carries its island settings wherever it goes. You can assign it, pass it as a prop, put it in an object, or render it from a list, and it's still an island.
 
-A marked import used a thousand times on a page makes **one** wrapper module and **one** client chunk. Each placement still gets its own region and its own props.
+A marked import used a thousand times on a page makes *one* wrapper module and *one* client chunk. Each placement still gets its own region and its own props.
 
 In the example, the page keeps `Chart` and `Table` in a `views` object and picks one from the load's data, and each pick is still an island that wakes when visible.
 
-The demo below is that page. Four panels come from a list, and each picks its component from the `views` map by its `kind`. Each one is its own island with its own state: add a bar to one chart, or sort one table, and the others don't change. Press **show as table** under a panel: the server picks the other component for it, and the new one hydrates as an island too.
+The demo below is that page. Four panels come from a list, and each picks its component from the `views` map by its `kind`. Each one is its own island with its own state: add a bar to one chart, or sort one table, and the others don't change. Press *show as table* under a panel: the server picks the other component for it, and the new one hydrates as an island too.
 
 <div class="doc-demo">
   <ReplayFrame src="/demo/views" title="Islands as values demo" label="/demo/views · views[panel.kind]" note="↻ starts over with the first set of kinds" height={420} wide />
@@ -151,7 +151,7 @@ The demo below is that page. Four panels come from a list, and each picks its co
 
 The mark works on a named import too, so a component that reaches you through a barrel (a design system's `index.ts`, a package) is marked the same way. The island imports the component by its export name, and the bundler tree-shakes the barrel, so one marked component out of a hundred ships one component. Rename with `as` when you need two schedules for one component.
 
-**One `with` covers every name in its braces.** Put components with different schedules, and anything that isn't a component, on separate import lines. The build checks this: a marked name used as anything but a component (called, read with `.`, spread, `typeof`, put in text, `{@render}`, an action) fails with the plain import line to write instead ([`region_binding_not_component`](/e/region_binding_not_component)).
+*One `with` covers every name in its braces.* Put components with different schedules, and anything that isn't a component, on separate import lines. The build checks this: a marked name used as anything but a component (called, read with `.`, spread, `typeof`, put in text, `{@render}`, an action) fails with the plain import line to write instead ([`region_binding_not_component`](/e/region_binding_not_component)).
 
 Import sorters usually leave marked imports alone. TypeScript's organize imports, `eslint-plugin-import-x` and Biome never merge a marked import with a plain one. The autofix of `eslint-plugin-import`'s `import/no-duplicates` does: it can move a plain name under a `with`, or merge two different `with` clauses. Turn that rule off, or use `import-x/no-duplicates`.
 
@@ -182,7 +182,7 @@ In the example, the layout wakes `Header`, `Footer` and `Ticker` at load, a seco
 
 On a `csr = false` page, the `<script>` of `+page.svelte` and `+layout.svelte` never runs in the browser, so `onMount`, `$effect`, event listeners and analytics written there do nothing. An island is the only place browser code runs.
 
-When you need code without UI, write an island that renders nothing. That's a **boot island**: a component with no markup whose job is its `$effect`. Give it what it needs as props, under the same rules as any island.
+When you need code without UI, write an island that renders nothing. That's a *boot island*: a component with no markup whose job is its `$effect`. Give it what it needs as props, under the same rules as any island.
 
 A boot island in a page remounts on each navigation, so its `$effect` runs again. One in a layout usually has to keep running instead, without reopening a socket on every route: add `keep`, and the live instance moves to the next page.
 
@@ -278,14 +278,14 @@ A heal discards whatever the other script added, so scripts should still leave `
 
 An island that can't load stays as its server HTML. It doesn't break the page:
 
-- **Its code can't be fetched** (a network error, or a file missing after a deploy): [`island_load_failed`](/e/island_load_failed). After a deploy, ogygia retries with the current build's file before it reports this.
-- **A file its code imports failed**, and the browser keeps that failure until the page reloads: [`chunk_reload_needed`](/e/chunk_reload_needed), said once per page.
-- **The component threw while hydrating**: [`island_hydrate_failed`](/e/island_hydrate_failed), with the component's error after it.
+- *Its code can't be fetched* (a network error, or a file missing after a deploy): [`island_load_failed`](/e/island_load_failed). After a deploy, ogygia retries with the current build's file before it reports this.
+- *A file its code imports failed*, and the browser keeps that failure until the page reloads: [`chunk_reload_needed`](/e/chunk_reload_needed), said once per page.
+- *The component threw while hydrating*: [`island_hydrate_failed`](/e/island_hydrate_failed), with the component's error after it.
 
 ## Do and don't
 
-- **Do** use `wake: 'visible'` for islands below the fold.
-- **Do** keep islands small and focused, since a smaller island ships less code.
-- **Do** put browser-only code in a boot island.
-- **Don't** pass callbacks or class instances without a codec as props. Move the logic inside, or use shared state.
-- **Don't** wrap the whole page in one island. One island around the whole page ships all of its code, like `csr = true`.
+- *Do* use `wake: 'visible'` for islands below the fold.
+- *Do* keep islands small and focused, since a smaller island ships less code.
+- *Do* put browser-only code in a boot island.
+- *Don't* pass callbacks or class instances without a codec as props. Move the logic inside, or use shared state.
+- *Don't* wrap the whole page in one island. One island around the whole page ships all of its code, like `csr = true`.

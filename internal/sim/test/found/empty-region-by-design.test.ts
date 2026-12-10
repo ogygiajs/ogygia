@@ -5,11 +5,12 @@
 // only a press wakes one, or awake on purpose with nothing to draw. And a changed byte in a
 // document's `data-ogygia-empty-style` made the rules oracle say the page had no empty-region style
 // (seed 1000075678). Each seed here is one of those orderings, kept. (Skipped without
-// `OGYGIA_RULES=1 VITE_SIM_BUILD=v1 vite build` in apps/palaestra.)
+// `OGYGIA_RULES=1 VITE_SIM_BUILD=v1 vite build` in apps/palaestra.) The root /empty-region page was
+// left unmarked (#2779): its region, in a tab opened behind, waits on `visible` with nothing drawn.
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { run } from '../../src/cli.ts';
+import { run, type Plan } from '../../src/cli.ts';
 
 const OUTPUT = fileURLToPath(
 	new URL('../../../../apps/palaestra/.svelte-kit/output', import.meta.url)
@@ -30,4 +31,15 @@ describe.skipIf(!built)('found: regions empty by design', () => {
 		},
 		300_000
 	);
+
+	it('a region that wakes when seen, in a tab opened behind (/empty-region)', async () => {
+		const plan: Plan = {
+			actions: [
+				{ kind: 'goto', tab: 0, path: '/' },
+				{ kind: 'background', path: '/empty-region' }
+			]
+		};
+		const res = await run(1000075656, 2, Infinity, undefined, plan);
+		expect(res.broken.map((b) => `${b.oracle}: ${b.detail}`)).toEqual([]);
+	}, 300_000);
 });

@@ -24,12 +24,6 @@ const guide_opts = {
 	filter: (e: { data: GuideData }) => !e.data.draft
 } as const;
 
-// One collection PER CATEGORY — each renders as a flat group in the sidebar (2-level nav). `folder()`
-// derives clean flat ids + `NN-` sibling order from each category's directory (no id fn, order as
-// data). Every markdown corpus names the `playground` content preset on its loader macro — inside
-// the docs app, the DEFAULT markdown pipeline is the docs site's (custom Shiki themes, no
-// overrides); the preset opts this sub-app's files into `overrides: true` (id-form, redirect-aware
-// links via the site component map) as its own module variants.
 const getting_started = content({
 	loader: import.meta.og.loader.folder('../../content/playground/guides/getting-started', {
 		preset: 'playground'
