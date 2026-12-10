@@ -760,7 +760,12 @@ async function as_fresh(
  * text): a region is a piece of the page, and one left with nothing in it never showed (its answer,
  * its fallback or its server render). Set aside where the document was faulted (a fault may leave
  * a region without its answer; the MPA check judges those) and inside an element the visitor's own
- * press changed. A filed bug's shape is `known`.
+ * press changed, and a hole with no fallback still waiting for the viewport or the visitor. A
+ * region whose component draws nothing, asleep or awake, is the app's own only where the app says
+ * so: in the element it marks `data-sim-empty` (the gen app's empty component, src/gen.ts `empty`;
+ * the palaestra's /empty-region pages). Without the mark an empty sleeping island is flagged: its
+ * server render came out blank. Whether its wake fired cannot tell: the simulator's layout reads
+ * no stylesheet, so a blank region has no box to be seen by (src/layout.ts). A filed bug's shape is `known`.
  */
 export function regions_show(tab: Tab, world: World): Broken | null {
 	const url = tab.page.mainFrame.url;
@@ -772,8 +777,8 @@ export function regions_show(tab: Tab, world: World): Broken | null {
 		(r) =>
 			r.children.length === 0 &&
 			(r.textContent ?? '').trim() === '' &&
-			// (the app's own empty component, in the element the random app marks: src/gen.ts `empty`)
-			!r.parentElement?.hasAttribute('data-gen-empty') &&
+			// (the app's own empty component, in the element the app marks)
+			!r.parentElement?.hasAttribute('data-sim-empty') &&
 			// (a hole with no fallback still waiting for its moment: seen, or the visitor's intent)
 			!(
 				r.getAttribute('render') === 'defer' &&
@@ -1167,6 +1172,14 @@ export function parsed_first(tab: Tab): Broken | null {
 	};
 }
 
+/** The rules that read a marker in the HTML the server sent: a changed byte on the way makes a
+ *  marker nobody declared (`rule_markup_known`), or unmakes one the server wrote
+ *  (`rule_empty_region_style`: `data-o ygia-empty-style`, seed 1000075678). */
+const READS_SENT_MARKERS: ReadonlySet<string> = new Set([
+	'rule_markup_known',
+	'rule_empty_region_style'
+]);
+
 /** ogygia's own rules, in the page (`__ogygia_rules()`, built in with OGYGIA_RULES=1). */
 export function page_rules(tab: Tab, world?: World): Broken | null {
 	const w = tab.page.mainFrame.window as unknown as {
@@ -1181,7 +1194,7 @@ export function page_rules(tab: Tab, world?: World): Broken | null {
 				(e) => e.tampered && (e.from === tab.realm || e.for === tab.realm)
 			));
 	const broken = (w.__ogygia_rules?.() ?? []).filter(
-		(b) => !(changed && b.code === 'rule_markup_known')
+		(b) => !(changed && READS_SENT_MARKERS.has(b.code))
 	);
 	return broken.length === 0
 		? null

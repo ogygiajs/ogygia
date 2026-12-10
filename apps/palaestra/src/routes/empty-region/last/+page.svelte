@@ -4,4 +4,4 @@
 
 <h1>An empty region last on the page</h1>
 <div style="height: 3000px"></div>
-<div data-below><EmptyUntilMounted /></div>
+<div data-below data-sim-empty><EmptyUntilMounted /></div>

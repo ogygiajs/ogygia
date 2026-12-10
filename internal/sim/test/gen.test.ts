@@ -781,7 +781,7 @@ describe('the random app', () => {
 				// (nothing after its script: no element, no text)
 				expect(src.slice(src.indexOf('</script>') + '</script>'.length).trim()).toBe('');
 				// (where it is used, a marked element holds it: the region oracle knows it is the app's)
-				const tag = new RegExp(`<div data-gen-empty>\\s*<N${n.id} `);
+				const tag = new RegExp(`<div data-sim-empty>\\s*<N${n.id} `);
 				expect([...users, ...pages].some((s) => tag.test(s))).toBe(true);
 			}
 		} finally {

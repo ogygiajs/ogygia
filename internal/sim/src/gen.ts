@@ -84,7 +84,7 @@ export interface GenNode {
 	 *  `data-gen-messy`, the app's own: what ogygia does around it must stay whole. */
 	readonly bad?: boolean;
 	/** A region whose component renders nothing at all (stream `gen empty`): a leaf island, hole or
-	 *  lake with no element and no text. Where it is used, `<div data-gen-empty>` holds it, so the
+	 *  lake with no element and no text. Where it is used, `<div data-sim-empty>` holds it, so the
 	 *  region oracle knows an empty `<ogygia-region>` there is the app's. */
 	readonly empty?: boolean;
 	/** An island a third party's script changes while it sleeps (stream `gen third party`): an
@@ -832,7 +832,7 @@ function usage(n: GenNode, indent: string): string {
 		return `${indent}<div data-gen-lead style="height: ${n.lead}px"></div>\n${usage({ ...n, lead: undefined }, indent)}`;
 	if (n.empty)
 		return [
-			`${indent}<div data-gen-empty>`,
+			`${indent}<div data-sim-empty>`,
 			usage({ ...n, empty: false }, `${indent}\t`),
 			`${indent}</div>`
 		].join('\n');
