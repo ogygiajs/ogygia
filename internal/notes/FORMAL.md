@@ -409,9 +409,9 @@ compiler made before is seen. After each step it compares the bridges on `global
 design's. Its walks at the rig's sizes, its walks from where each bug forks (two plugins and two
 builds in all, two builds of one plugin, so a read lands while its config runs again, or three
 servers, so a late load has an older and a newer open server to pick from) and its walks told apart
-are few (about 43,000 steps, 4 s in all), so the one test file
-`formal-dev-servers.test.ts` runs them all in the compiler's `check`, on every pull request, and
-the compiler's `check` reads the formal area (its `turbo.json`).
+are few (about 43,000 steps, 4 s in all), so the one test file `formal-dev-servers.test.ts` runs
+them all in the compiler's `check`, on every pull request, and the compiler's `check` reads the
+formal area (its `turbo.json`).
 
 A planted bug that needs more than the rig's sizes give is walked at sizes of its own (`bug_sizes`
 in the model's `rig`): `no_detached_check` at 2 leaves, so a region taken off twice before one
@@ -669,19 +669,19 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   (`config` to `configured`, `configResolved` to `resolved` with a new compiler), the dev servers
   each opens and closes, the server modules loaded for a server (open or closed), the requests that
   read them through their bridge, and a deleted island entry heard on a server. It says a load for
-  an open server writes its own key (`OwnKey`) and one for a closed server the newest open server
-  of its plugin, or none (`LateKey`, at three servers, so the newest is told from the oldest), a bridge is there exactly while its server is open
-  (`BridgeWhileOpen`), a module whose server closed reads nothing (`ClosedReadsNothing`), a read
-  answers its own plugin's compiler (`NeverAnother`), the one its session holds as it reads
-  (`HoldsNow`), a read while its plugin's session holds no compiler (between a `config` run again
-  and its `configResolved`) is refused with `plugin_session_order`, as the session's JSDoc says,
-  never answered from the compiler held before (`RefusedUnresolved`; #2795 asks whether it should
-  be), and a deleted entry's full reload reaches every open server of its plugin and none other
-  (`ReachesEveryOpen`). It owes nothing: every step is Vite's or a request's. Its builds are counted
-  for the root, not per plugin: one plugin built twice and two built once each are both in reach,
-  at about a quarter of the states. It does not say: a hook with no environment, the route watch's second reads and their
-  replays (timers), or the moved modules and closure marks a transform drops (the same drop as a
-  deleted entry's reload).
+  an open server writes its own key (`OwnKey`) and one for a closed server the newest open server of
+  its plugin, or none (`LateKey`, at three servers, so the newest is told from the oldest), a bridge
+  is there exactly while its server is open (`BridgeWhileOpen`), a module whose server closed reads
+  nothing (`ClosedReadsNothing`), a read answers its own plugin's compiler (`NeverAnother`), the one
+  its session holds as it reads (`HoldsNow`), a read while its plugin's session holds no compiler
+  (between a `config` run again and its `configResolved`) is refused with `plugin_session_order`, as
+  the session's JSDoc says, never answered from the compiler held before (`RefusedUnresolved`; #2795
+  asks whether it should be), and a deleted entry's full reload reaches every open server of its
+  plugin and none other (`ReachesEveryOpen`). It owes nothing: every step is Vite's or a request's.
+  Its builds are counted for the root, not per plugin: one plugin built twice and two built once
+  each are both in reach, at about a quarter of the states. It does not say: a hook with no
+  environment, the route watch's second reads and their replays (timers), or the moved modules and
+  closure marks a transform drops (the same drop as a deleted entry's reload).
 
 ## Decisions
 
