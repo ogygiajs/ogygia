@@ -110,7 +110,10 @@ test('a branch whose package only peers on svelte gets a default-catalog dev ent
 		devDependencies: { '@sveltejs/kit': 'catalog:', typescript: 'catalog:', svelte: 'catalog:' }
 	});
 	assert.equal(
-		peer_dev_entries({ peerDependencies: { svelte: '^5' }, dependencies: { svelte: 'catalog:kit3' } }),
+		peer_dev_entries({
+			peerDependencies: { svelte: '^5' },
+			dependencies: { svelte: 'catalog:kit3' }
+		}),
 		undefined,
 		'a package with its own entry keeps it, named catalog or not'
 	);
