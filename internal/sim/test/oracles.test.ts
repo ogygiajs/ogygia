@@ -443,15 +443,20 @@ ${ns.map(style).join('\n')}
 });
 
 describe('every region shows something', () => {
-	/** `regions_show` on a page whose body is `body`, nothing faulted. */
-	const shows = async (body: string) => {
+	/** `regions_show` on a page whose body is `body`, nothing faulted, in the simulator's viewport;
+	 *  `hidden`: the tab is behind another and its observers never had a frame. */
+	const shows = async (body: string, hidden = false) => {
 		const { Window } = await import('happy-dom');
-		const w = new Window({ url: 'https://app.test/p0' });
+		const w = new Window({ url: 'https://app.test/p0', width: 1280, height: 720 });
 		w.document.write(`<html><body>${body}</body></html>`);
 		const tab = {
 			realm: 'tab-1#1',
 			name: 'tab-1',
 			documents: 1,
+			hidden,
+			seen: new Set(),
+			framed: new Set(),
+			owes_frame: () => false,
 			page: { mainFrame: { url: 'https://app.test/p0', document: w.document } }
 		} as unknown as Parameters<typeof regions_show>[0];
 		const world = {
@@ -461,6 +466,7 @@ describe('every region shows something', () => {
 		} as unknown as Parameters<typeof regions_show>[1];
 		return regions_show(tab, world);
 	};
+	const fold = (px: number) => `<div style="height: ${px}px"></div>`;
 
 	it("passes a region the app's empty component left empty, in an element the gen app or the palaestra marks", async () => {
 		const found = await shows(
@@ -473,22 +479,36 @@ describe('every region shows something', () => {
 
 	// (#2744, #2746, #2747, #2755, #2756: the palaestra's /empty-region pages, in a tab behind or
 	// waiting on a press; seeds 1000075682, 1000077935)
-	it('passes an island still asleep for the viewport or the visitor whose server render drew nothing: it shows what the server sent', async () => {
+	it('passes an island its server drew nothing for while its wake has not fired: below the fold, in a tab behind, or waiting on a press', async () => {
+		const below = `${fold(1000)}<ogygia-region entry="e1" wake="visible" margin="0px"><!----></ogygia-region>`;
+		expect(await shows(below)).toBeNull();
+		const seen = '<ogygia-region entry="e1" wake="visible" data-og-blank=""></ogygia-region>';
+		expect(await shows(seen, true)).toBeNull();
+		expect(
+			await shows('<ogygia-region entry="e1" wake="interaction"><!----></ogygia-region>')
+		).toBeNull();
+	});
+
+	it('finds a sleeping island its server drew nothing for once its wake should have fired, with no mark', async () => {
 		const found = await shows(
 			[
-				'<ogygia-region entry="e1" wake="visible" margin="0px"><!----></ogygia-region>',
-				'<ogygia-region entry="e2" wake="visible" data-og-blank=""></ogygia-region>',
-				'<ogygia-region entry="e3" wake="interaction"><!----></ogygia-region>',
+				// (in view in a shown tab: its `visible` wake was owed)
+				'<ogygia-region entry="e1" wake="visible"><!----></ogygia-region>',
+				// (owed at once: the wake oracle judges it, this one too)
+				'<ogygia-region entry="e2" wake="load"></ogygia-region>',
 				// (awake and empty: no longer the server's render)
-				'<ogygia-region entry="e4" wake="visible" data-hydrated=""></ogygia-region>',
-				// (asleep on a wake owed at once: the wake oracle judges that one, this one too)
-				'<ogygia-region entry="e5" wake="load"></ogygia-region>'
+				`${fold(1000)}<ogygia-region entry="e3" wake="visible" data-hydrated=""></ogygia-region>`
 			].join('')
 		);
 		expect(found?.oracle).toBe('empty-region');
-		expect(found?.detail).not.toMatch(/entry="e[123]"/);
-		expect(found?.detail).toContain('entry="e4"');
-		expect(found?.detail).toContain('entry="e5"');
+		expect(found?.detail.split('\n')).toHaveLength(3);
+	});
+
+	it("judges a hole by its `when`, never its island's `wake`", async () => {
+		const owed = '<ogygia-region render="defer" when="load" wake="interaction"></ogygia-region>';
+		expect((await shows(owed))?.oracle).toBe('empty-region');
+		const waits = '<ogygia-region render="defer" when="interaction" wake="load"></ogygia-region>';
+		expect(await shows(waits)).toBeNull();
 	});
 
 	it('passes a hole with no fallback while it waits for the viewport, and finds it empty once answered', async () => {
