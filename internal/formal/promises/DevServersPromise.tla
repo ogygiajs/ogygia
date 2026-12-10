@@ -35,6 +35,13 @@ NeverAnother(ans, by, own) == ans = "compiler" => by = own
 \* before.
 HoldsNow(ans, got, now) == ans = "compiler" => got = now
 
+\* vite/session.ts `compiler_of`: a hook that needs the compiler is "refused before the build is
+\* resolved"; messages.ts plugin_session_order: "A hook that needs the compiler runs after that"
+\* (`configResolved`). A read through a bridge that is there, while its plugin's session holds no
+\* compiler (between a `config` and its `configResolved`), is refused, never answered from a
+\* compiler the session held before (#2795 asks whether it should be).
+RefusedUnresolved(there, now, ans) == there /\ now = 0 => ans = "refused"
+
 \* DEV-SERVERS: "what the compiler hands out once (moved modules, closure marks, route answers, a
 \* host's islands) is dropped from every open server it serves, and so is a deleted island entry's
 \* full reload". A drop reaches exactly the open servers of its plugin.

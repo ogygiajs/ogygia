@@ -6,15 +6,15 @@
 
 /** What a planted bug breaks when it leaves the design stuck: a state where no step it owes that
  *  changes something can be taken and the design does not rest (`GoesOnOrRests`, in `run.ts`). */
-export const DEADLOCK = 'deadlock';
+export const DEADLOCK = "deadlock";
 
 /** A bug planted in a design: `IF Bug("name") THEN <the bug> ELSE <the design>`. */
 export interface Bug {
-	readonly name: string;
-	/** The one property it must break, or `DEADLOCK`. */
-	readonly breaks: string;
-	/** What the code would get wrong, in plain words. */
-	readonly what: string;
+  readonly name: string;
+  /** The one property it must break, or `DEADLOCK`. */
+  readonly breaks: string;
+  /** What the code would get wrong, in plain words. */
+  readonly what: string;
 }
 
 /**
@@ -26,15 +26,15 @@ export interface Bug {
 export type Model = ModelOf & (Rigged | Unrigged);
 
 interface Rigged {
-	/** The rig that holds this design's `today` to the code. */
-	readonly rig: Rig;
-	readonly unrigged?: undefined;
+  /** The rig that holds this design's `today` to the code. */
+  readonly rig: Rig;
+  readonly unrigged?: undefined;
 }
 
 interface Unrigged {
-	readonly rig?: undefined;
-	/** Why no rig walks the code along this design: its `today` is read by hand, unchecked. */
-	readonly unrigged: string;
+  readonly rig?: undefined;
+  /** Why no rig walks the code along this design: its `today` is read by hand, unchecked. */
+  readonly unrigged: string;
 }
 
 /**
@@ -54,74 +54,77 @@ interface Unrigged {
  *   planted, the code differs from it at some step.
  */
 export interface Rig {
-	readonly sizes: Readonly<Record<string, string>>;
-	readonly rests: (s: Readonly<Record<string, unknown>>) => boolean;
-	readonly test: string;
-	readonly apart: string;
-	readonly bug_sizes?: Readonly<Record<string, Readonly<Record<string, string>>>>;
-	readonly unseen: Readonly<Record<string, string>>;
+  readonly sizes: Readonly<Record<string, string>>;
+  readonly rests: (s: Readonly<Record<string, unknown>>) => boolean;
+  readonly test: string;
+  readonly apart: string;
+  readonly bug_sizes?: Readonly<
+    Record<string, Readonly<Record<string, string>>>
+  >;
+  readonly unseen: Readonly<Record<string, string>>;
 }
 
 /** No rig drives @ogygia/machine's code along its designs yet. */
 const MACHINE_UNRIGGED =
-	'no rig drives @ogygia/machine along this design yet: its `today` is read from the code by hand';
+  "no rig drives @ogygia/machine along this design yet: its `today` is read from the code by hand";
 
 type ByRegion<T> = Readonly<Record<string, T>>;
 
 /** RegionWake: microtasks the runtime queued and has not run (the design's `Pending`). */
 function wake_pending(s: Readonly<Record<string, unknown>>): boolean {
-	const any = <T>(v: unknown, is: (x: T) => boolean) => Object.values(v as ByRegion<T>).some(is);
-	return (
-		any<number>(s.checks, (c) => c > 0) ||
-		any<string>(s.run, (r) =>
-			['asking', 'landed', 'broke', 'returned', 'threw', 'fxthrew'].includes(r)
-		) ||
-		any<boolean>(s.fx, (f) => f) ||
-		any<unknown[]>(s.owed_say, (o) => o.length > 0) ||
-		any<string>(s.rr, (r) => r !== 'none')
-	);
+  const any = <T>(v: unknown, is: (x: T) => boolean) =>
+    Object.values(v as ByRegion<T>).some(is);
+  return (
+    any<number>(s.checks, (c) => c > 0) ||
+    any<string>(s.run, (r) =>
+      ["asking", "landed", "broke", "returned", "threw", "fxthrew"].includes(r),
+    ) ||
+    any<boolean>(s.fx, (f) => f) ||
+    any<unknown[]>(s.owed_say, (o) => o.length > 0) ||
+    any<string>(s.rr, (r) => r !== "none")
+  );
 }
 
 interface ModelOf {
-	/** The design's module, in `designs/`. */
-	readonly name: string;
-	/** The code it stands for, from the repository root. */
-	readonly code: readonly string[];
-	/** Its small sizes, each a constant and its value as TLC's configuration writes it. */
-	readonly constants: Readonly<Record<string, string>>;
-	/** How many distinct states its design reaches at these sizes with no bug planted. The run fails
-	 *  when the checker finds another number, so a design or a size that checks less (or more) shows
-	 *  in review as this number changing, with why. */
-	readonly states: number;
-	/** A generated machine whose states and steps it runs over (`States`, `Initial`, `Steps`). */
-	readonly over?: string;
-	/** State properties, each an operator of the design. */
-	readonly invariants: readonly string[];
-	/** Action properties (`[][…]_vars`), each an operator of the design. */
-	readonly properties: readonly string[];
-	/** Liveness properties (`P ~> Q`), each an operator of the design, checked under weak fairness
-	 *  on each `OwedBy(o)` it declares, and on nothing else. */
-	readonly liveness: readonly string[];
-	/** Liveness properties also checked, each in a run of its own, under weak fairness on only some
-	 *  of what the design owes: by property, an operator of the design naming that part of `Owers`.
-	 *  So a property that must hold by one owed step alone (a job waiting at its deadline goes stale
-	 *  by the timer, even when no holder ever releases) is checked without the rest. */
-	readonly fair_only_on?: Readonly<Record<string, string>>;
-	readonly bugs: readonly Bug[];
-	/** Why its design owes nothing (`Owers == {}`): every step is the app's. Required exactly when
-	 *  the design owes nothing, so a design never drops what it owes without saying why. */
-	readonly owes_nothing?: string;
-	/** The planted bugs the code on main still has, each with the issue that fixes it. */
-	readonly today: readonly Today[];
-	/** App code the design calls (a callback, a module's code, a component's code): what the app
-	 *  may do there (`AppCalls`). The run holds it to `APP_CODE` in `run.ts`, kept apart from the
-	 *  model: the kinds of app code the design calls and the moves the docs let the app take in
-	 *  each. */
-	readonly app_calls?: AppCalls;
-	/** The operators of a promise its design instances (`Promise!Op`) that no property it lists
-	 *  reads, each with why it is left out. Every other one must be read, so a property is never
-	 *  dropped together with the bug planted for it. */
-	readonly unread?: Readonly<Record<string, string>>;
+  /** The design's module, in `designs/`. */
+  readonly name: string;
+  /** The code it stands for, from the repository root. */
+  readonly code: readonly string[];
+  /** Its small sizes, each a constant and its value as TLC's configuration writes it. */
+  readonly constants: Readonly<Record<string, string>>;
+  /** How many distinct states its design reaches at these sizes with no bug planted. The run fails
+   *  when the checker finds another number, so a design or a size that checks less (or more) shows
+   *  in review as this number changing, with why. */
+  readonly states: number;
+  /** A generated machine whose states and steps it runs over (`States`, `Initial`, `Steps`). */
+  readonly over?: string;
+  /** State properties, each an operator of the design. */
+  readonly invariants: readonly string[];
+  /** Action properties (`[][…]_vars`), each an operator of the design. */
+  readonly properties: readonly string[];
+  /** Liveness properties (`P ~> Q`), each an operator of the design, checked under weak fairness
+   *  on each `OwedBy(o)` it declares, and on nothing else. */
+  readonly liveness: readonly string[];
+  /** Liveness properties also checked, each in a run of its own, under weak fairness on only some
+   *  of what the design owes: by property, an operator of the design naming that part of `Owers`.
+   *  So a property that must hold by one owed step alone (a job waiting at its deadline goes stale
+   *  by the timer, even when no holder ever releases) is checked without the rest. */
+  readonly fair_only_on?: Readonly<Record<string, string>>;
+  readonly bugs: readonly Bug[];
+  /** Why its design owes nothing (`Owers == {}`): every step is the app's. Required exactly when
+   *  the design owes nothing, so a design never drops what it owes without saying why. */
+  readonly owes_nothing?: string;
+  /** The planted bugs the code on main still has, each with the issue that fixes it. */
+  readonly today: readonly Today[];
+  /** App code the design calls (a callback, a module's code, a component's code): what the app
+   *  may do there (`AppCalls`). The run holds it to `APP_CODE` in `run.ts`, kept apart from the
+   *  model: the kinds of app code the design calls and the moves the docs let the app take in
+   *  each. */
+  readonly app_calls?: AppCalls;
+  /** The operators of a promise its design instances (`Promise!Op`) that no property it lists
+   *  reads, each with why it is left out. Every other one must be read, so a property is never
+   *  dropped together with the bug planted for it. */
+  readonly unread?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -143,1060 +146,1116 @@ interface ModelOf {
  *   for). A limit reads only these and constants, after following the design's definitions.
  */
 export interface AppCalls {
-	readonly call: string;
-	readonly failed: string;
-	readonly page: string;
-	readonly wake: string;
-	readonly limits?: Readonly<Record<string, string>>;
-	readonly sizes: readonly string[];
+  readonly call: string;
+  readonly failed: string;
+  readonly page: string;
+  readonly wake: string;
+  readonly limits?: Readonly<Record<string, string>>;
+  readonly sizes: readonly string[];
 }
 
 /** A planted bug the code on main still has. */
 export interface Today {
-	readonly bug: string;
-	readonly issue: number;
+  readonly bug: string;
+  readonly issue: number;
 }
 
 export const MODELS: readonly Model[] = [
-	{
-		name: 'Moves',
-		code: ['packages/machine/src/run.ts', 'packages/machine/src/scope.ts'],
-		states: 267,
-		constants: { Observers: '{1, 2}', MaxMoves: '3' },
-		invariants: ['HeardInOrder', 'HeardAll', 'CleanupOnce', 'CleanupRan'],
-		properties: [],
-		liveness: ['MovesReturn'],
-		bugs: [
-			{
-				name: 'nested_notify',
-				breaks: 'HeardInOrder',
-				what: 'a move made inside an observer is told to every observer at once, before the move that observer was told reached the rest'
-			},
-			{
-				name: 'drop_nested',
-				breaks: 'HeardAll',
-				what: 'a move made while observers are being told is never told'
-			},
-			{
-				name: 'detach_late',
-				breaks: 'CleanupOnce',
-				what: 'a move leaves its visit only once its cleanups ran, so a move made inside one of them closes that visit again'
-			},
-			{
-				name: 'no_clean_nested',
-				breaks: 'CleanupRan',
-				what: 'a move made inside a cleanup does not close the visit it leaves'
-			},
-			{
-				name: 'return_top_only',
-				breaks: DEADLOCK,
-				what: 'a move made inside another move never returns, so the move it was made in never ends'
-			},
-			{
-				name: 'returns_spin',
-				breaks: 'MovesReturn',
-				what: 'a move made inside another move goes round without returning, so neither move ever ends'
-			}
-		],
-		unread: {
-			'MachinePromise!NoMoveAfterStop': 'a stopped machine is Waits: Moves has no stop()',
-			'MachinePromise!MovesOnlyWhenIn':
-				'move(from, to) is Waits: Moves models go() and its observers'
-		},
-		today: [],
-		unrigged: MACHINE_UNRIGGED
-	},
-	{
-		name: 'Waits',
-		code: ['packages/machine/src/run.ts'],
-		states: 2671,
-		constants: { Waiters: '{"w1", "w2"}' },
-		over: 'Machine_machine_stage_stage',
-		invariants: ['NeverHangs', 'ValueIsItsState'],
-		properties: ['StaleOnlyWhenOut', 'NoMoveAfterStop', 'MovesOnlyFromItsFrom'],
-		liveness: [],
-		bugs: [
-			{
-				name: 'keep_unreachable',
-				breaks: 'NeverHangs',
-				what: 'a move leaves a wait out although its state can no longer be reached'
-			},
-			{
-				name: 'stop_keeps_waits',
-				breaks: 'NeverHangs',
-				what: 'stop() leaves the waits out'
-			},
-			{
-				name: 'no_check_at_wait',
-				breaks: 'NeverHangs',
-				what: 'a wait for a state already out of reach is left out instead of settling STALE at once'
-			},
-			{
-				name: 'settle_any',
-				breaks: 'ValueIsItsState',
-				what: 'a move settles every wait with the state it entered, whatever state each waited for'
-			},
-			{
-				name: 'reach_one_step',
-				breaks: 'StaleOnlyWhenOut',
-				what: 'the states ahead are read one step deep, so a wait for a state two steps away is STALE at once'
-			},
-			{
-				name: 'move_after_stop',
-				breaks: 'NoMoveAfterStop',
-				what: 'move(from, to) after stop() still moves the machine'
-			},
-			{
-				name: 'move_from_anywhere',
-				breaks: 'MovesOnlyFromItsFrom',
-				what: 'move(from, to) moves even when something else moved the machine out of from first'
-			}
-		],
-		owes_nothing:
-			"every step is the app's: a wait, a move, a stop. A wait settles in the step that answers it or puts its state out of reach, so nothing is left in flight between steps",
-		unread: {
-			'StalePromise!NoStalePart':
-				'the parts of a wait and its scope are Whole: Waits models one wait on one machine',
-			'StalePromise!SettledOnceClosed':
-				'the parts of a wait and its scope are Whole: Waits models one wait on one machine',
-			'StalePromise!PartsSettled':
-				'the parts of a wait and its scope are Whole: Waits models one wait on one machine',
-			'StalePromise!Settled':
-				'the parts of a wait and its scope are Whole: Waits models one wait on one machine',
-			'StalePromise!NoLateAnswer':
-				'the parts of a wait and its scope are Whole: Waits models one wait on one machine',
-			'MachinePromise!HeardInOrder': 'observers are Moves: Waits has none',
-			'MachinePromise!HeardAll': 'observers are Moves: Waits has none',
-			'MachinePromise!AtMostOnce': "a visit's cleanups are Moves: Waits has none",
-			'MachinePromise!Once': "a visit's cleanups are Moves: Waits has none",
-			'MachinePromise!Returned': 'moves made inside moves are Moves: Waits makes one at a time'
-		},
-		today: [],
-		unrigged: MACHINE_UNRIGGED
-	},
-	{
-		name: 'Whole',
-		code: ['packages/machine/src/scope.ts', 'packages/machine/src/stale.ts'],
-		states: 23,
-		constants: { Parts: '{"p1", "p2"}' },
-		invariants: ['Fresh', 'NeverHangs'],
-		properties: ['NoLateAnswer'],
-		liveness: ['SettlesWithItsParts'],
-		bugs: [
-			{
-				name: 'first_only',
-				breaks: 'Fresh',
-				what: 'only the first part of the array is checked for STALE'
-			},
-			{
-				name: 'close_waits_for_work',
-				breaks: 'NeverHangs',
-				what: 'a task waits for its work when its scope closes, instead of giving STALE at once'
-			},
-			{
-				name: 'late_answer',
-				breaks: 'NoLateAnswer',
-				what: "work that lands after its scope closed gives its answer: the scope's close is not checked"
-			},
-			{
-				name: 'stale_never_lands',
-				breaks: 'SettlesWithItsParts',
-				what: 'a wait whose parts all settled, one of them STALE, never settles while its scope stays open'
-			}
-		],
-		unread: {
-			'StalePromise!CanStillCome':
-				'a wait on one machine state is Waits: Whole models a wait on its parts',
-			'StalePromise!ValueIsItsState':
-				'a wait on one machine state is Waits: Whole models a wait on its parts',
-			'StalePromise!StaleOnlyWhenOut':
-				'a wait on one machine state is Waits: Whole models a wait on its parts'
-		},
-		today: [],
-		unrigged: MACHINE_UNRIGGED
-	},
-	{
-		name: 'Scope',
-		code: ['packages/machine/src/scope.ts'],
-		states: 3175,
-		constants: { Cleanups: '{1, 2, 3}' },
-		invariants: ['RunsOnce', 'NothingLeft', 'NewestFirst'],
-		properties: ['ChildFirst', 'AtOnceWhenClosed'],
-		liveness: ['ClosesReturn'],
-		bugs: [
-			{
-				name: 'close_reruns',
-				breaks: 'RunsOnce',
-				what: 'a scope is marked closed only once its cleanups ran, so a cleanup that closes it again runs them all again'
-			},
-			{
-				name: 'keep_after_close',
-				breaks: 'NothingLeft',
-				what: 'a cleanup given to a closed scope is held, and never runs'
-			},
-			{
-				name: 'oldest_first',
-				breaks: 'NewestFirst',
-				what: 'a close runs its cleanups oldest first'
-			},
-			{
-				name: 'parent_first',
-				breaks: 'ChildFirst',
-				what: 'a close runs its own cleanups before it closes its child'
-			},
-			{
-				name: 'parent_runs_inside_child',
-				breaks: 'ChildFirst',
-				what: "a parent closed by its child's cleanup runs its own cleanups at once, while the child still has cleanups to run"
-			},
-			{
-				name: 'resume_skips_middle',
-				breaks: 'ChildFirst',
-				what: "a close whose child's close returned early, waiting on a grandchild's close further up, runs its own cleanups before its child's"
-			},
-			{
-				name: 'closed_waits_for_child',
-				breaks: 'AtOnceWhenClosed',
-				what: 'a cleanup given to a closed parent while its child is still closing is held until the child is done, instead of running at once'
-			},
-			{
-				name: 'return_bottom_only',
-				breaks: DEADLOCK,
-				what: "a close made inside another scope's close never returns, so the close it was made in never ends"
-			},
-			{
-				name: 'close_spins',
-				breaks: 'ClosesReturn',
-				what: 'a close made inside another close, its cleanups all run, takes its cleanups again instead of returning, for ever, so neither close ends'
-			}
-		],
-		today: [],
-		unrigged: MACHINE_UNRIGGED
-	},
-	{
-		name: 'Flights',
-		code: ['packages/machine/src/flights.ts'],
-		states: 12491,
-		constants: { Callers: '{"c1", "c2"}', MaxFlights: '3' },
-		invariants: ['OneFlight', 'KeptIsAnAnswer', 'NoCallerHangs', 'LastOutStops'],
-		properties: [],
-		liveness: ['CallerHears'],
-		bugs: [
-			{
-				name: 'no_join',
-				breaks: 'OneFlight',
-				what: 'a get while a flight is out starts another flight instead of joining it'
-			},
-			{
-				name: 'keep_failure',
-				breaks: 'KeptIsAnAnswer',
-				what: 'a failure is kept, so later gets are given it'
-			},
-			{
-				name: 'late_kept',
-				breaks: 'KeptIsAnAnswer',
-				what: 'the work of a dropped flight lands later and its answer is kept'
-			},
-			{
-				name: 'drop_forgets_callers',
-				breaks: 'NoCallerHangs',
-				what: 'drop() ends the flight but its callers never hear STALE'
-			},
-			{
-				name: 'leave_keeps_flight',
-				breaks: 'LastOutStops',
-				what: 'the last caller leaving does not stop the work'
-			},
-			{
-				name: 'shared_never_lands',
-				breaks: 'CallerHears',
-				what: 'the work of a flight two callers share never lands, so neither caller hears it'
-			}
-		],
-		today: [],
-		unrigged: MACHINE_UNRIGGED
-	},
-	{
-		name: 'Queue',
-		code: ['packages/machine/src/queue.ts'],
-		states: 1976,
-		constants: { Jobs: '{1, 2, 3}', Max: '1' },
-		invariants: [
-			'AtMostMax',
-			'FirstComeFirstServed',
-			'NoFreePlaceWhileWaiting',
-			'NothingWaitsOnceClosed'
-		],
-		properties: ['StaleNeverStarts', 'PassedOverOnceDue'],
-		liveness: ['WaiterServed', 'TimedWaiterServed'],
-		fair_only_on: { TimedWaiterServed: 'Timers' },
-		bugs: [
-			{
-				name: 'timer_never_fires',
-				breaks: 'TimedWaiterServed',
-				what: 'the timer armed for a waiting job with a deadline never fires, so while no holder releases the job waits past its deadline for ever'
-			},
-			{
-				name: 'release_starts_due',
-				breaks: 'PassedOverOnceDue',
-				what: 'a release starts the next job in line although its deadline came, because the timer has not run yet'
-			},
-			{
-				name: 'release_twice',
-				breaks: 'AtMostMax',
-				what: 'a second release() of one place frees another place'
-			},
-			{
-				name: 'lifo',
-				breaks: 'FirstComeFirstServed',
-				what: 'a freed place goes to the job pushed last'
-			},
-			{
-				name: 'release_no_handoff',
-				breaks: 'NoFreePlaceWhileWaiting',
-				what: 'a release frees its place without starting the next job'
-			},
-			{
-				name: 'cancel_keeps_place_in_line',
-				breaks: 'StaleNeverStarts',
-				what: 'a cancelled job is told it is stale but stays in line, and later starts'
-			},
-			{
-				name: 'close_keeps_line',
-				breaks: 'NothingWaitsOnceClosed',
-				what: "the owner's close makes the waiting jobs stale but keeps them in line"
-			},
-			{
-				name: 'release_keeps_place',
-				breaks: DEADLOCK,
-				what: 'a release with no job waiting keeps its place held, so the queue fills with places nobody holds'
-			},
-			{
-				name: 'push_off_line',
-				breaks: 'WaiterServed',
-				what: 'a job that has to wait is told it waits but is never put in line, so no release reaches it'
-			},
-			{
-				name: 'release_refused_while_waited',
-				breaks: 'WaiterServed',
-				what: 'a release() while jobs wait is refused, so the place is never handed on'
-			}
-		],
-		today: [],
-		unrigged: MACHINE_UNRIGGED
-	},
-	{
-		name: 'Outbox',
-		code: ['packages/machine/src/outbox.ts', 'packages/machine/src/policy.ts'],
-		states: 970,
-		constants: { Items: '{"a", "b", "c"}', Attempts: '2' },
-		invariants: [
-			'NothingDropped',
-			'DoneMeansApplied',
-			'AppliedOnce',
-			'InPutOrder',
-			'OneAtATime',
-			'GivenUpOnce'
-		],
-		properties: [],
-		liveness: ['EveryPutAnswered'],
-		bugs: [
-			{
-				name: 'drop_on_fail',
-				breaks: 'NothingDropped',
-				what: 'a failed try with tries left is neither tried again nor given up'
-			},
-			{
-				name: 'true_on_fail',
-				breaks: 'DoneMeansApplied',
-				what: 'a try the receiver did not apply resolves the put true'
-			},
-			{
-				name: 'no_dedupe',
-				breaks: 'AppliedOnce',
-				what: 'the receiver applies a second copy of an id (a try whose reply was lost, sent again)'
-			},
-			{
-				name: 'out_of_order',
-				breaks: 'InPutOrder',
-				what: 'the next send is the one put last'
-			},
-			{
-				name: 'two_at_once',
-				breaks: 'OneAtATime',
-				what: 'a put with nothing in line starts at once even while another send is out'
-			},
-			{
-				name: 'give_up_twice',
-				breaks: 'GivenUpOnce',
-				what: 'giveUp hears one send twice'
-			},
-			{
-				name: 'finish_keeps_line',
-				breaks: DEADLOCK,
-				what: 'a send that ends does not start the next one in line, so the line never moves'
-			},
-			{
-				name: 'tries_start_over',
-				breaks: 'EveryPutAnswered',
-				what: 'a send that ran out of tries starts its tries over instead of giving up, so a put the receiver keeps refusing is never answered'
-			}
-		],
-		today: [],
-		unrigged: MACHINE_UNRIGGED
-	},
-	{
-		name: 'Lock',
-		code: ['packages/machine/src/lock.ts'],
-		states: 7084,
-		constants: { Owners: '{"o1", "o2", "o3"}', MaxTokens: '4', MaxAsks: '3' },
-		invariants: [
-			'Exclusive',
-			'NoWaitWhileFree',
-			'InOrderAsked',
-			'TakeNullWhileHeld',
-			'AbortedNeverGets'
-		],
-		properties: ['StaleFreeRefused'],
-		liveness: ['WaiterServed'],
-		bugs: [
-			{
-				name: 'take_while_held',
-				breaks: 'TakeNullWhileHeld',
-				what: 'take() while the lock is held gets a token instead of null'
-			},
-			{
-				name: 'abort_keeps_ask',
-				breaks: 'AbortedNeverGets',
-				what: 'an acquire whose signal aborted is rejected but keeps its place in line, and later gets the lock'
-			},
-			{
-				name: 'token_reused',
-				breaks: 'Exclusive',
-				what: 'seize() hands out the token already holding the lock, so two owners hold it'
-			},
-			{
-				name: 'free_any',
-				breaks: 'StaleFreeRefused',
-				what: 'a free() with a token that lost the lock frees it from its new holder'
-			},
-			{
-				name: 'free_no_handoff',
-				breaks: 'NoWaitWhileFree',
-				what: 'a free() with waiters leaves the lock free instead of handing it on'
-			},
-			{
-				name: 'lifo',
-				breaks: 'InOrderAsked',
-				what: 'a free() hands the lock to the newest waiter'
-			},
-			{
-				name: 'free_refused_while_waited',
-				breaks: 'WaiterServed',
-				what: "the holder's free() is refused while others wait, so the lock is never handed on"
-			}
-		],
-		today: [],
-		unrigged: MACHINE_UNRIGGED
-	},
-	{
-		name: 'Mailbox',
-		code: ['packages/machine/src/mailbox.ts'],
-		states: 9125,
-		constants: { Handlers: '{1, 2, 3}', MaxWaits: '2' },
-		invariants: ['OneTurn', 'InOrderPosted', 'NothingStuck', 'SettledOnceClosed'],
-		properties: ['DroppedNeverRuns', 'JoinsAtTheBack'],
-		liveness: ['GetsItsTurn'],
-		bugs: [
-			{
-				name: 'post_runs_nested',
-				breaks: 'OneTurn',
-				what: 'a post during a turn runs at once, inside it'
-			},
-			{
-				name: 'lifo',
-				breaks: 'InOrderPosted',
-				what: 'the turn goes to the newest job in the queue'
-			},
-			{
-				name: 'end_no_drain',
-				breaks: 'NothingStuck',
-				what: 'a turn that ends does not hand the turn to the next job'
-			},
-			{
-				name: 'close_keeps_waits',
-				breaks: 'SettledOnceClosed',
-				what: "the owner's close leaves handlers' waits out instead of giving them STALE"
-			},
-			{
-				name: 'close_keeps_queue',
-				breaks: 'DroppedNeverRuns',
-				what: "the owner's close marks the queued handlers dropped but keeps them queued, so they run later"
-			},
-			{
-				name: 'end_keeps_turn',
-				breaks: DEADLOCK,
-				what: 'a handler that ends with jobs queued keeps the turn, so the queue never moves'
-			},
-			{
-				name: 'resume_cuts_line',
-				breaks: 'JoinsAtTheBack',
-				what: 'a handler whose wait settled goes to the front of the queue, ahead of the jobs queued before it'
-			},
-			{
-				name: 'busy_take_back_lost',
-				breaks: 'GetsItsTurn',
-				what: 'a handler whose wait settled while another handler holds the turn is never queued, so it never gets its turn back'
-			}
-		],
-		today: [],
-		unrigged: MACHINE_UNRIGGED
-	},
-	{
-		name: 'RegionWake',
-		code: [
-			'packages/core/src/runtime/core.ts',
-			'packages/core/src/runtime/hydrate-core.ts',
-			'packages/core/src/runtime/render-catcher.ts',
-			'packages/core/src/runtime/region-machines.ts',
-			'packages/core/src/runtime/schedule.ts'
-		],
-		states: 206590,
-		constants: {
-			Regions: '{"r1", "r2"}',
-			MaxVisits: '2',
-			MaxLeaves: '2',
-			MaxRenders: '1'
-		},
-		invariants: [
-			'LiveInItsVisit',
-			'WakesOnce',
-			'EndsOnce',
-			'LeftAtRest',
-			'FailureSaid',
-			'FailedHoldsNothing',
-			'FailedKeepsMarkup',
-			'MountsPaired'
-		],
-		properties: ['MountsOnPage'],
-		liveness: ['WakeSettles'],
-		app_calls: {
-			call: 'call',
-			failed: 'broke',
-			page: 'dom',
-			wake: 'wake',
-			limits: {
-				leave: 'left < MaxLeaves',
-				navigate_away: 'left < MaxLeaves',
-				put_back: 'life[r] # "detached" \\/ visit[r] < MaxVisits'
-			},
-			sizes: ['left', 'visit', 'life', 'renders']
-		},
-		bugs: [
-			{
-				name: 'no_stale_end',
-				breaks: 'LiveInItsVisit',
-				what: "a region's teardown leaves its wake's load going as its own, and the code mounts the island when it lands, off the page or in the region's next lifetime"
-			},
-			{
-				name: 'late_asks_turn',
-				breaks: 'LiveInItsVisit',
-				what: "a load that lands after its region's lifetime ended is not checked STALE, so it asks for a turn and mounts the island in the region's next lifetime"
-			},
-			{
-				name: 'mount_off_page',
-				breaks: 'MountsOnPage',
-				what: 'a component whose own code took its region off the page is kept live: the island is mounted off the page until its teardown lets it go'
-			},
-			{
-				name: 'rearm_on_move',
-				breaks: 'WakesOnce',
-				what: 'a region moved out and back in one task arms its wake again, so its island mounts a second time in one lifetime'
-			},
-			{
-				name: 'no_detached_check',
-				breaks: 'EndsOnce',
-				what: 'a teardown check does not ask whether the lifetime already ended, so a region taken off twice in one task tears down twice'
-			},
-			{
-				name: 'teardown_keeps_wake',
-				breaks: 'LeftAtRest',
-				what: 'a teardown leaves the wake where it was, so a region off the page stays armed or awake'
-			},
-			{
-				name: 'throw_unsaid',
-				breaks: 'FailureSaid',
-				what: 'a component that throws as it mounts fails its wake without saying so'
-			},
-			{
-				name: 'broken_goes_cold',
-				breaks: 'FailureSaid',
-				what: 'a module that throws as it loads sends the wake back to cold without a word, as if nothing were wrong'
-			},
-			{
-				name: 'effect_throw_ignored',
-				breaks: 'FailureSaid',
-				what: "a first effect that throws is not asked for: the wake goes awake as if it mounted, its island's markup gone"
-			},
-			{
-				name: 'effect_throw_unsaid',
-				breaks: 'FailureSaid',
-				what: 'a first effect that throws fails its wake without saying so'
-			},
-			{
-				name: 'effect_throw_keeps_island',
-				breaks: 'FailedHoldsNothing',
-				what: 'a first effect that throws fails its wake and leaves the island mounted'
-			},
-			{
-				name: 'rerender_unsaid',
-				breaks: 'FailureSaid',
-				what: 'a later render that throws takes the island down without saying so'
-			},
-			{
-				name: 'rerender_keeps_island',
-				breaks: 'FailedHoldsNothing',
-				what: 'a later render that throws fails the wake and leaves the island mounted'
-			},
-			{
-				name: 'rerender_stays_awake',
-				breaks: 'FailureSaid',
-				what: 'a later render that throws is said and the island taken down, and the wake stays awake'
-			},
-			{
-				name: 'left_throw_unsaid',
-				breaks: 'FailureSaid',
-				what: "a first effect or a later render that throws after its own code took its region off the page is never said: the teardown lets the island go before the region's boundary hands the throw on"
-			},
-			{
-				name: 'failed_hydrate_wipes',
-				breaks: 'FailedKeepsMarkup',
-				what: "a component that throws on all three attempts leaves the region empty, as Svelte's client render cleared it, instead of the server markup a held click is replayed onto"
-			},
-			{
-				name: 'failed_keeps_mount',
-				breaks: 'MountsPaired',
-				what: 'a wake that fails, or a later render that throws, tells regionFailed and never the regionUnmount its regionMount is owed, so a plugin pairing them keeps the region for ever'
-			},
-			{
-				name: 'lost_turn',
-				breaks: 'WakeSettles',
-				what: 'taking a region off hands back its turn at once, so a region moved out and back while it waits for its turn waits for ever'
-			},
-			{
-				name: 'throw_keeps_stack',
-				breaks: DEADLOCK,
-				what: 'a component that throws as it mounts leaves its turn held, so no other load, turn or teardown ever runs'
-			}
-		],
-		today: [],
-		rig: {
-			sizes: {
-				Regions: '{"r1", "r2"}',
-				MaxVisits: '2',
-				MaxLeaves: '1',
-				MaxRenders: '1'
-			},
-			rests: (s) =>
-				(s.call as { kind: string }).kind === 'none' &&
-				!wake_pending(s) &&
-				Object.values(s.late as ByRegion<unknown[]>).every((l) => l.length === 0),
-			test: 'packages/core/test/browser/formal-region-wake.test.ts',
-			apart: 'packages/core/test/browser/formal-region-wake-apart.test.ts',
-			bug_sizes: { no_detached_check: { MaxLeaves: '2' } },
-			unseen: {
-				throw_keeps_stack:
-					'the rig gives each turn by hand, so a drain that would give no later turn is not one it sees (the model holds it, by DEADLOCK)'
-			}
-		}
-	},
-	{
-		name: 'RegionHole',
-		code: ['packages/core/src/runtime/core.ts', 'packages/core/src/runtime/region-machines.ts'],
-		states: 11183,
-		constants: {
-			Addresses: '{"a1", "a2"}',
-			MaxVisits: '2',
-			MaxFetches: '2',
-			MaxTries: '2',
-			MaxArrivals: '1'
-		},
-		invariants: ['NoRetryOverAnswer', 'LeftAtRest', 'FailureTold'],
-		properties: ['ForIt', 'OnlyAnAnswerChangesIt', 'RefusalStays', 'ToldOnlyItsOwn'],
-		liveness: ['Settles'],
-		bugs: [
-			{
-				name: 'late_paints',
-				breaks: 'ForIt',
-				what: "a fetch that lands after the hole left, or after it was re-minted at another address, paints its answer: an old lifetime's or an old address's answer on screen"
-			},
-			{
-				name: 'fail_shows_fallback',
-				breaks: 'OnlyAnAnswerChangesIt',
-				what: 'a refetch that fails with an answer on screen puts the fallback back'
-			},
-			{
-				name: 'retry_over_answer',
-				breaks: 'NoRetryOverAnswer',
-				what: 'a fetch that fails with an answer on screen waits to retry anyway'
-			},
-			{
-				name: 'twin_keeps_retry',
-				breaks: 'NoRetryOverAnswer',
-				what: 'an answer from a twin lands while the hole waits to retry, and the retry is not called off'
-			},
-			{
-				name: 'leave_keeps_retry',
-				breaks: 'LeftAtRest',
-				what: 'a hole that leaves the page while it waits to retry keeps waiting'
-			},
-			{
-				name: 'retry_timer_lost',
-				breaks: 'Settles',
-				what: "a failed fetch waits for the page's try, but the page's wait never ends (no try, no give-up), so the hole waits for ever"
-			},
-			{
-				name: 'refusal_forgotten',
-				breaks: 'RefusalStays',
-				what: 'an address that refused is asked again: a hole there later fetches it instead of being refused at once'
-			},
-			{
-				name: 'fail_untold',
-				breaks: 'FailureTold',
-				what: 'a hole out of tries fails without a word'
-			},
-			{
-				name: 'stale_told',
-				breaks: 'ToldOnlyItsOwn',
-				what: 'a fetch that fails after the hole left, or was re-minted, still says its failure'
-			},
-			{
-				name: 'refused_keeps_fetching',
-				breaks: DEADLOCK,
-				what: 'a refused answer leaves the hole fetching with no fetch out, so it never fails or retries'
-			}
-		],
-		today: [],
-		unrigged:
-			'no rig drives the hole machine along this design yet: its `today` is read from core.ts by hand (#2462)'
-	},
-	{
-		name: 'PageRetry',
-		code: ['packages/core/src/runtime/hole-retries.ts'],
-		states: 28905,
-		constants: { N: '3', Attempts: '3', Budget: '2' },
-		invariants: ['BudgetOnlyForFailed', 'CountsOnlyWhatWasSent', 'LetGoTogether'],
-		properties: [],
-		liveness: ['Settles'],
-		bugs: [
-			{
-				name: 'left_keeps_spend',
-				breaks: 'BudgetOnlyForFailed',
-				what: "a try whose holes all hand it back keeps its spend of the page's budget, so tries that sent nothing use it up"
-			},
-			{
-				name: 'left_counts_try',
-				breaks: 'CountsOnlyWhatWasSent',
-				what: "a try whose holes all hand it back still counts as one of the policy's tries, so the page gives its holes up after fewer real tries"
-			},
-			{
-				name: 'give_up_one',
-				breaks: 'LetGoTogether',
-				what: 'the page gives up only the first waiting hole, and the rest wait on a calm page'
-			},
-			{
-				name: 'answer_frees_lone_only',
-				breaks: 'Settles',
-				what: "the try's answer lets only the lone holes ask, and the holes that ride a batch wait for ever"
-			},
-			{
-				name: 'try_timer_lost',
-				breaks: DEADLOCK,
-				what: "the page's wait sets no timer, so the try is never made and its holes wait for ever"
-			}
-		],
-		today: [],
-		unrigged:
-			"no rig drives the page's retries along this design yet: its `today` is read from hole-retries.ts by hand (#2462)"
-	},
-	{
-		name: 'HydrateDrain',
-		code: ['packages/core/src/runtime/schedule.ts'],
-		states: 2620,
-		constants: { N: '2' },
-		invariants: ['LeftHoldsNoTurn'],
-		properties: ['OnePerTask', 'ViewportFirst'],
-		liveness: ['Served'],
-		bugs: [
-			{
-				name: 'two_per_task',
-				breaks: 'OnePerTask',
-				what: 'a drain gives every waiting turn in one task'
-			},
-			{
-				name: 'rest_first',
-				breaks: 'ViewportFirst',
-				what: 'a drain gives a turn out of the viewport while one in it waits'
-			},
-			{
-				name: 'leave_keeps_turn',
-				breaks: 'LeftHoldsNoTurn',
-				what: 'a region that leaves keeps its turn waiting, and gets it off the page'
-			},
-			{
-				name: 'hold_forever',
-				breaks: 'Served',
-				what: 'a drain that waits for a snapshot or a viewport load sets no timer, so the turn waits for ever unless the app moves something'
-			},
-			{
-				name: 'ask_no_drain',
-				breaks: DEADLOCK,
-				what: 'a turn asked for queues no drain, so it waits with nothing to give it'
-			}
-		],
-		today: [],
-		unrigged:
-			"no rig drives the drain's order or its timers yet (the RegionWake rig gives each turn by hand): its `today` is read from schedule.ts by hand (#2462)"
-	},
-	{
-		name: 'KeptFacts',
-		code: ['packages/core/src/server/kept-facts.ts', 'packages/core/src/server/render-page.ts'],
-		states: 60015,
-		constants: {
-			Visitors: '{"v1", "v2"}',
-			Writers: '{"v1", "v2"}',
-			MaxWrites: '1',
-			MaxViews: '1',
-			Keep: '2'
-		},
-		invariants: [
-			'OwnVisitor',
-			'ItsVersion',
-			'FromAnswered',
-			'OnlyKeptRoutes',
-			'NoWriteSince',
-			'WithinKeep',
-			'ByTheTable',
-			'HitsWhenKept'
-		],
-		properties: [],
-		liveness: [],
-		owes_nothing:
-			'a store the requests read and write: every step is a request the app sends (a page render, a write, a hole) or time passing, and nothing it starts waits on the store',
-		bugs: [
-			{
-				name: 'by_version_alone',
-				breaks: 'OwnVisitor',
-				what: "facts are kept by their page version alone, so a visitor who asks with another visitor's version gets that visitor's facts"
-			},
-			{
-				name: 'by_visitor_alone',
-				breaks: 'ItsVersion',
-				what: 'facts are kept by visitor alone, so a hole that carries one version gets the facts of another'
-			},
-			{
-				name: 'keeps_error',
-				breaks: 'FromAnswered',
-				what: "a page that answered with an error status keeps its facts, so its holes render the error page's data"
-			},
-			{
-				name: 'keeps_universal',
-				breaks: 'OnlyKeptRoutes',
-				what: "a page on a route a universal load can change keeps its facts, so a hole's page.data depends on which instance answered"
-			},
-			{
-				name: 'keeps_in_dev',
-				breaks: 'OnlyKeptRoutes',
-				what: 'a page on a route the build does not know (dev) keeps its facts'
-			},
-			{
-				name: 'no_move_at_begin',
-				breaks: 'NoWriteSince',
-				what: "a write does not put its browser's kept facts out of date as it begins, so a hole while it runs gets facts from before it"
-			},
-			{
-				name: 'no_move_at_end',
-				breaks: 'NoWriteSince',
-				what: "a write does not put its browser's kept facts out of date as it ends, so facts a page render kept while it ran outlive it"
-			},
-			{
-				name: 'keeps_too_long',
-				breaks: 'WithinKeep',
-				what: 'facts are kept one tick past the keep time'
-			},
-			{
-				name: 'remote_reads',
-				breaks: 'ByTheTable',
-				what: 'a remote call rendering for the page reads kept facts'
-			},
-			{
-				name: 'batch_never_hits',
-				breaks: 'HitsWhenKept',
-				what: 'the holes of a batch never read kept facts, even when every one carries the version a page view kept, so each batch looks its page up'
-			},
-			{
-				name: 'write_moves_all',
-				breaks: 'HitsWhenKept',
-				what: "a write puts every browser's kept facts out of date, so one visitor's form post makes every other visitor's holes look their page up"
-			}
-		],
-		today: [],
-		rig: {
-			sizes: { Visitors: '{"v1"}', Writers: '{"v1"}', MaxWrites: '1', MaxViews: '1', Keep: '1' },
-			rests: (s) =>
-				Object.values(s.render as Record<string, { at: string }>).every((r) => r.at === 'none') &&
-				Object.values(s.write as Record<string, string>).every((w) => w === 'idle'),
-			test: 'packages/core/test/formal-kept-facts.test.ts',
-			apart: 'packages/core/test/formal-kept-facts-apart.test.ts',
-			bug_sizes: {
-				by_version_alone: { Visitors: '{"v1", "v2"}', MaxWrites: '0' },
-				write_moves_all: { Visitors: '{"v1", "v2"}' }
-			},
-			unseen: {}
-		}
-	},
-	{
-		name: 'PageLookup',
-		code: ['packages/core/src/server/render-page.ts', 'packages/core/src/server/page-facts.ts'],
-		states: 482,
-		constants: { N: '3', Max: '2' },
-		invariants: [
-			'AtMostMax',
-			'PlacesAreLoads',
-			'WaitsOnlyWhenFull',
-			'GivenUpAborts',
-			'OnlyGivenUpAborts'
-		],
-		properties: ['MissesAtOnce'],
-		liveness: ['Settles', 'PlaceComesBack'],
-		fair_only_on: { Settles: 'Timers', PlaceComesBack: 'Timers' },
-		bugs: [
-			{
-				name: 'deadline_frees_place',
-				breaks: 'AtMostMax',
-				what: "a lookup that gives up frees its load's place at once, so a new load starts while the given-up one still runs"
-			},
-			{
-				name: 'end_keeps_place',
-				breaks: 'PlacesAreLoads',
-				what: 'a page load that ends keeps its place, so the process has fewer places with every load'
-			},
-			{
-				name: 'no_handoff',
-				breaks: 'WaitsOnlyWhenFull',
-				what: 'a freed place is not handed to the lookup waiting in line, which waits on beside a free place'
-			},
-			{
-				name: 'give_up_no_abort',
-				breaks: 'GivenUpAborts',
-				what: "a lookup that gives up leaves its data request running unaborted, so the page's loads never hear it"
-			},
-			{
-				name: 'abort_on_answer',
-				breaks: 'OnlyGivenUpAborts',
-				what: 'a lookup that was answered aborts its data request too'
-			},
-			{
-				name: 'abort_on_failure',
-				breaks: 'OnlyGivenUpAborts',
-				what: 'a lookup whose page load failed aborts its data request, though it never gave up'
-			},
-			{
-				name: 'stuck_queues',
-				breaks: 'MissesAtOnce',
-				what: 'with every place held by a given-up load, a new lookup still waits in line for its whole deadline'
-			},
-			{
-				name: 'no_deadline',
-				breaks: 'Settles',
-				what: 'a lookup sets no deadline, so while its page load hangs the render waits for ever'
-			},
-			{
-				name: 'no_write_off',
-				breaks: 'PlaceComesBack',
-				what: 'a given-up load that never ends is never written off, so its place is lost for good'
-			}
-		],
-		today: [],
-		unrigged:
-			"no rig drives the page lookups yet: each lookup's deadline and each load's write-off are timers on one clock, so a test cannot fire one without the others in the order the design picks; render-page-bounded.test.ts holds the orders time allows, and `today` is read from render-page.ts by hand"
-	},
-	{
-		name: 'DevServers',
-		code: [
-			'packages/compiler/src/vite/index.ts',
-			'packages/compiler/src/dev-bridge.ts',
-			'packages/compiler/src/vite/session.ts'
-		],
-		states: 11227,
-		constants: { Plugins: '{"p1", "p2"}', S: '2', MaxBuilds: '2' },
-		invariants: [
-			'OwnKey',
-			'LateKey',
-			'BridgeWhileOpen',
-			'ClosedReadsNothing',
-			'NeverAnother',
-			'HoldsNow',
-			'ReachesEveryOpen'
-		],
-		properties: [],
-		liveness: [],
-		owes_nothing:
-			"a registry of open dev servers and the bridges they hold: every step is Vite's (a config, a resolve, a server opened or closed, a load, a watcher event) or a request's read, each answered in its own step, and nothing it starts waits on the plugin",
-		bugs: [
-			{
-				name: 'newest_always',
-				breaks: 'OwnKey',
-				what: "a load runs on the newest open server of its plugin, never the one holding its environment, so an older open server's module reads the newest one's bridge"
-			},
-			{
-				name: 'late_reads_nothing',
-				breaks: 'LateKey',
-				what: 'a late load for a closed server writes no key, though its plugin still serves an open server, so its module reads nothing'
-			},
-			{
-				name: 'one_key_per_root',
-				breaks: 'BridgeWhileOpen',
-				what: "every dev server of a root shares one bridge key, so a restart's old server closing takes the new server's bridge with it"
-			},
-			{
-				name: 'bridge_outlives',
-				breaks: 'ClosedReadsNothing',
-				what: "a closing server leaves its bridge behind, so its modules still read the plugin's compiler after it closed"
-			},
-			{
-				name: 'any_plugin',
-				breaks: 'NeverAnother',
-				what: "the registry of open servers is one for the process, so a late load of one ogygia() runs on another ogygia()'s newest server and reads its compiler"
-			},
-			{
-				name: 'compiler_at_open',
-				breaks: 'HoldsNow',
-				what: 'a bridge reads the compiler its plugin held as the server opened, so a config resolved again later is never read'
-			},
-			{
-				name: 'reload_heard_only',
-				breaks: 'ReachesEveryOpen',
-				what: "a deleted island entry's full reload goes only to the server that heard it, so another open server of the plugin keeps the deleted island"
-			},
-			{
-				name: 'reload_any_plugin',
-				breaks: 'ReachesEveryOpen',
-				what: "a deleted island entry's full reload goes to every open dev server of the process, another ogygia()'s too"
-			}
-		],
-		today: [],
-		rig: {
-			sizes: { Plugins: '{"p1"}', S: '2', MaxBuilds: '1' },
-			rests: () => true,
-			test: 'packages/compiler/test/formal-dev-servers.test.ts',
-			apart: 'packages/compiler/test/formal-dev-servers.test.ts',
-			bug_sizes: {
-				compiler_at_open: { MaxBuilds: '2' },
-				any_plugin: { Plugins: '{"p1", "p2"}' },
-				reload_any_plugin: { Plugins: '{"p1", "p2"}' }
-			},
-			unseen: {}
-		}
-	}
+  {
+    name: "Moves",
+    code: ["packages/machine/src/run.ts", "packages/machine/src/scope.ts"],
+    states: 267,
+    constants: { Observers: "{1, 2}", MaxMoves: "3" },
+    invariants: ["HeardInOrder", "HeardAll", "CleanupOnce", "CleanupRan"],
+    properties: [],
+    liveness: ["MovesReturn"],
+    bugs: [
+      {
+        name: "nested_notify",
+        breaks: "HeardInOrder",
+        what: "a move made inside an observer is told to every observer at once, before the move that observer was told reached the rest",
+      },
+      {
+        name: "drop_nested",
+        breaks: "HeardAll",
+        what: "a move made while observers are being told is never told",
+      },
+      {
+        name: "detach_late",
+        breaks: "CleanupOnce",
+        what: "a move leaves its visit only once its cleanups ran, so a move made inside one of them closes that visit again",
+      },
+      {
+        name: "no_clean_nested",
+        breaks: "CleanupRan",
+        what: "a move made inside a cleanup does not close the visit it leaves",
+      },
+      {
+        name: "return_top_only",
+        breaks: DEADLOCK,
+        what: "a move made inside another move never returns, so the move it was made in never ends",
+      },
+      {
+        name: "returns_spin",
+        breaks: "MovesReturn",
+        what: "a move made inside another move goes round without returning, so neither move ever ends",
+      },
+    ],
+    unread: {
+      "MachinePromise!NoMoveAfterStop":
+        "a stopped machine is Waits: Moves has no stop()",
+      "MachinePromise!MovesOnlyWhenIn":
+        "move(from, to) is Waits: Moves models go() and its observers",
+    },
+    today: [],
+    unrigged: MACHINE_UNRIGGED,
+  },
+  {
+    name: "Waits",
+    code: ["packages/machine/src/run.ts"],
+    states: 2671,
+    constants: { Waiters: '{"w1", "w2"}' },
+    over: "Machine_machine_stage_stage",
+    invariants: ["NeverHangs", "ValueIsItsState"],
+    properties: ["StaleOnlyWhenOut", "NoMoveAfterStop", "MovesOnlyFromItsFrom"],
+    liveness: [],
+    bugs: [
+      {
+        name: "keep_unreachable",
+        breaks: "NeverHangs",
+        what: "a move leaves a wait out although its state can no longer be reached",
+      },
+      {
+        name: "stop_keeps_waits",
+        breaks: "NeverHangs",
+        what: "stop() leaves the waits out",
+      },
+      {
+        name: "no_check_at_wait",
+        breaks: "NeverHangs",
+        what: "a wait for a state already out of reach is left out instead of settling STALE at once",
+      },
+      {
+        name: "settle_any",
+        breaks: "ValueIsItsState",
+        what: "a move settles every wait with the state it entered, whatever state each waited for",
+      },
+      {
+        name: "reach_one_step",
+        breaks: "StaleOnlyWhenOut",
+        what: "the states ahead are read one step deep, so a wait for a state two steps away is STALE at once",
+      },
+      {
+        name: "move_after_stop",
+        breaks: "NoMoveAfterStop",
+        what: "move(from, to) after stop() still moves the machine",
+      },
+      {
+        name: "move_from_anywhere",
+        breaks: "MovesOnlyFromItsFrom",
+        what: "move(from, to) moves even when something else moved the machine out of from first",
+      },
+    ],
+    owes_nothing:
+      "every step is the app's: a wait, a move, a stop. A wait settles in the step that answers it or puts its state out of reach, so nothing is left in flight between steps",
+    unread: {
+      "StalePromise!NoStalePart":
+        "the parts of a wait and its scope are Whole: Waits models one wait on one machine",
+      "StalePromise!SettledOnceClosed":
+        "the parts of a wait and its scope are Whole: Waits models one wait on one machine",
+      "StalePromise!PartsSettled":
+        "the parts of a wait and its scope are Whole: Waits models one wait on one machine",
+      "StalePromise!Settled":
+        "the parts of a wait and its scope are Whole: Waits models one wait on one machine",
+      "StalePromise!NoLateAnswer":
+        "the parts of a wait and its scope are Whole: Waits models one wait on one machine",
+      "MachinePromise!HeardInOrder": "observers are Moves: Waits has none",
+      "MachinePromise!HeardAll": "observers are Moves: Waits has none",
+      "MachinePromise!AtMostOnce":
+        "a visit's cleanups are Moves: Waits has none",
+      "MachinePromise!Once": "a visit's cleanups are Moves: Waits has none",
+      "MachinePromise!Returned":
+        "moves made inside moves are Moves: Waits makes one at a time",
+    },
+    today: [],
+    unrigged: MACHINE_UNRIGGED,
+  },
+  {
+    name: "Whole",
+    code: ["packages/machine/src/scope.ts", "packages/machine/src/stale.ts"],
+    states: 23,
+    constants: { Parts: '{"p1", "p2"}' },
+    invariants: ["Fresh", "NeverHangs"],
+    properties: ["NoLateAnswer"],
+    liveness: ["SettlesWithItsParts"],
+    bugs: [
+      {
+        name: "first_only",
+        breaks: "Fresh",
+        what: "only the first part of the array is checked for STALE",
+      },
+      {
+        name: "close_waits_for_work",
+        breaks: "NeverHangs",
+        what: "a task waits for its work when its scope closes, instead of giving STALE at once",
+      },
+      {
+        name: "late_answer",
+        breaks: "NoLateAnswer",
+        what: "work that lands after its scope closed gives its answer: the scope's close is not checked",
+      },
+      {
+        name: "stale_never_lands",
+        breaks: "SettlesWithItsParts",
+        what: "a wait whose parts all settled, one of them STALE, never settles while its scope stays open",
+      },
+    ],
+    unread: {
+      "StalePromise!CanStillCome":
+        "a wait on one machine state is Waits: Whole models a wait on its parts",
+      "StalePromise!ValueIsItsState":
+        "a wait on one machine state is Waits: Whole models a wait on its parts",
+      "StalePromise!StaleOnlyWhenOut":
+        "a wait on one machine state is Waits: Whole models a wait on its parts",
+    },
+    today: [],
+    unrigged: MACHINE_UNRIGGED,
+  },
+  {
+    name: "Scope",
+    code: ["packages/machine/src/scope.ts"],
+    states: 3175,
+    constants: { Cleanups: "{1, 2, 3}" },
+    invariants: ["RunsOnce", "NothingLeft", "NewestFirst"],
+    properties: ["ChildFirst", "AtOnceWhenClosed"],
+    liveness: ["ClosesReturn"],
+    bugs: [
+      {
+        name: "close_reruns",
+        breaks: "RunsOnce",
+        what: "a scope is marked closed only once its cleanups ran, so a cleanup that closes it again runs them all again",
+      },
+      {
+        name: "keep_after_close",
+        breaks: "NothingLeft",
+        what: "a cleanup given to a closed scope is held, and never runs",
+      },
+      {
+        name: "oldest_first",
+        breaks: "NewestFirst",
+        what: "a close runs its cleanups oldest first",
+      },
+      {
+        name: "parent_first",
+        breaks: "ChildFirst",
+        what: "a close runs its own cleanups before it closes its child",
+      },
+      {
+        name: "parent_runs_inside_child",
+        breaks: "ChildFirst",
+        what: "a parent closed by its child's cleanup runs its own cleanups at once, while the child still has cleanups to run",
+      },
+      {
+        name: "resume_skips_middle",
+        breaks: "ChildFirst",
+        what: "a close whose child's close returned early, waiting on a grandchild's close further up, runs its own cleanups before its child's",
+      },
+      {
+        name: "closed_waits_for_child",
+        breaks: "AtOnceWhenClosed",
+        what: "a cleanup given to a closed parent while its child is still closing is held until the child is done, instead of running at once",
+      },
+      {
+        name: "return_bottom_only",
+        breaks: DEADLOCK,
+        what: "a close made inside another scope's close never returns, so the close it was made in never ends",
+      },
+      {
+        name: "close_spins",
+        breaks: "ClosesReturn",
+        what: "a close made inside another close, its cleanups all run, takes its cleanups again instead of returning, for ever, so neither close ends",
+      },
+    ],
+    today: [],
+    unrigged: MACHINE_UNRIGGED,
+  },
+  {
+    name: "Flights",
+    code: ["packages/machine/src/flights.ts"],
+    states: 12491,
+    constants: { Callers: '{"c1", "c2"}', MaxFlights: "3" },
+    invariants: [
+      "OneFlight",
+      "KeptIsAnAnswer",
+      "NoCallerHangs",
+      "LastOutStops",
+    ],
+    properties: [],
+    liveness: ["CallerHears"],
+    bugs: [
+      {
+        name: "no_join",
+        breaks: "OneFlight",
+        what: "a get while a flight is out starts another flight instead of joining it",
+      },
+      {
+        name: "keep_failure",
+        breaks: "KeptIsAnAnswer",
+        what: "a failure is kept, so later gets are given it",
+      },
+      {
+        name: "late_kept",
+        breaks: "KeptIsAnAnswer",
+        what: "the work of a dropped flight lands later and its answer is kept",
+      },
+      {
+        name: "drop_forgets_callers",
+        breaks: "NoCallerHangs",
+        what: "drop() ends the flight but its callers never hear STALE",
+      },
+      {
+        name: "leave_keeps_flight",
+        breaks: "LastOutStops",
+        what: "the last caller leaving does not stop the work",
+      },
+      {
+        name: "shared_never_lands",
+        breaks: "CallerHears",
+        what: "the work of a flight two callers share never lands, so neither caller hears it",
+      },
+    ],
+    today: [],
+    unrigged: MACHINE_UNRIGGED,
+  },
+  {
+    name: "Queue",
+    code: ["packages/machine/src/queue.ts"],
+    states: 1976,
+    constants: { Jobs: "{1, 2, 3}", Max: "1" },
+    invariants: [
+      "AtMostMax",
+      "FirstComeFirstServed",
+      "NoFreePlaceWhileWaiting",
+      "NothingWaitsOnceClosed",
+    ],
+    properties: ["StaleNeverStarts", "PassedOverOnceDue"],
+    liveness: ["WaiterServed", "TimedWaiterServed"],
+    fair_only_on: { TimedWaiterServed: "Timers" },
+    bugs: [
+      {
+        name: "timer_never_fires",
+        breaks: "TimedWaiterServed",
+        what: "the timer armed for a waiting job with a deadline never fires, so while no holder releases the job waits past its deadline for ever",
+      },
+      {
+        name: "release_starts_due",
+        breaks: "PassedOverOnceDue",
+        what: "a release starts the next job in line although its deadline came, because the timer has not run yet",
+      },
+      {
+        name: "release_twice",
+        breaks: "AtMostMax",
+        what: "a second release() of one place frees another place",
+      },
+      {
+        name: "lifo",
+        breaks: "FirstComeFirstServed",
+        what: "a freed place goes to the job pushed last",
+      },
+      {
+        name: "release_no_handoff",
+        breaks: "NoFreePlaceWhileWaiting",
+        what: "a release frees its place without starting the next job",
+      },
+      {
+        name: "cancel_keeps_place_in_line",
+        breaks: "StaleNeverStarts",
+        what: "a cancelled job is told it is stale but stays in line, and later starts",
+      },
+      {
+        name: "close_keeps_line",
+        breaks: "NothingWaitsOnceClosed",
+        what: "the owner's close makes the waiting jobs stale but keeps them in line",
+      },
+      {
+        name: "release_keeps_place",
+        breaks: DEADLOCK,
+        what: "a release with no job waiting keeps its place held, so the queue fills with places nobody holds",
+      },
+      {
+        name: "push_off_line",
+        breaks: "WaiterServed",
+        what: "a job that has to wait is told it waits but is never put in line, so no release reaches it",
+      },
+      {
+        name: "release_refused_while_waited",
+        breaks: "WaiterServed",
+        what: "a release() while jobs wait is refused, so the place is never handed on",
+      },
+    ],
+    today: [],
+    unrigged: MACHINE_UNRIGGED,
+  },
+  {
+    name: "Outbox",
+    code: ["packages/machine/src/outbox.ts", "packages/machine/src/policy.ts"],
+    states: 970,
+    constants: { Items: '{"a", "b", "c"}', Attempts: "2" },
+    invariants: [
+      "NothingDropped",
+      "DoneMeansApplied",
+      "AppliedOnce",
+      "InPutOrder",
+      "OneAtATime",
+      "GivenUpOnce",
+    ],
+    properties: [],
+    liveness: ["EveryPutAnswered"],
+    bugs: [
+      {
+        name: "drop_on_fail",
+        breaks: "NothingDropped",
+        what: "a failed try with tries left is neither tried again nor given up",
+      },
+      {
+        name: "true_on_fail",
+        breaks: "DoneMeansApplied",
+        what: "a try the receiver did not apply resolves the put true",
+      },
+      {
+        name: "no_dedupe",
+        breaks: "AppliedOnce",
+        what: "the receiver applies a second copy of an id (a try whose reply was lost, sent again)",
+      },
+      {
+        name: "out_of_order",
+        breaks: "InPutOrder",
+        what: "the next send is the one put last",
+      },
+      {
+        name: "two_at_once",
+        breaks: "OneAtATime",
+        what: "a put with nothing in line starts at once even while another send is out",
+      },
+      {
+        name: "give_up_twice",
+        breaks: "GivenUpOnce",
+        what: "giveUp hears one send twice",
+      },
+      {
+        name: "finish_keeps_line",
+        breaks: DEADLOCK,
+        what: "a send that ends does not start the next one in line, so the line never moves",
+      },
+      {
+        name: "tries_start_over",
+        breaks: "EveryPutAnswered",
+        what: "a send that ran out of tries starts its tries over instead of giving up, so a put the receiver keeps refusing is never answered",
+      },
+    ],
+    today: [],
+    unrigged: MACHINE_UNRIGGED,
+  },
+  {
+    name: "Lock",
+    code: ["packages/machine/src/lock.ts"],
+    states: 7084,
+    constants: { Owners: '{"o1", "o2", "o3"}', MaxTokens: "4", MaxAsks: "3" },
+    invariants: [
+      "Exclusive",
+      "NoWaitWhileFree",
+      "InOrderAsked",
+      "TakeNullWhileHeld",
+      "AbortedNeverGets",
+    ],
+    properties: ["StaleFreeRefused"],
+    liveness: ["WaiterServed"],
+    bugs: [
+      {
+        name: "take_while_held",
+        breaks: "TakeNullWhileHeld",
+        what: "take() while the lock is held gets a token instead of null",
+      },
+      {
+        name: "abort_keeps_ask",
+        breaks: "AbortedNeverGets",
+        what: "an acquire whose signal aborted is rejected but keeps its place in line, and later gets the lock",
+      },
+      {
+        name: "token_reused",
+        breaks: "Exclusive",
+        what: "seize() hands out the token already holding the lock, so two owners hold it",
+      },
+      {
+        name: "free_any",
+        breaks: "StaleFreeRefused",
+        what: "a free() with a token that lost the lock frees it from its new holder",
+      },
+      {
+        name: "free_no_handoff",
+        breaks: "NoWaitWhileFree",
+        what: "a free() with waiters leaves the lock free instead of handing it on",
+      },
+      {
+        name: "lifo",
+        breaks: "InOrderAsked",
+        what: "a free() hands the lock to the newest waiter",
+      },
+      {
+        name: "free_refused_while_waited",
+        breaks: "WaiterServed",
+        what: "the holder's free() is refused while others wait, so the lock is never handed on",
+      },
+    ],
+    today: [],
+    unrigged: MACHINE_UNRIGGED,
+  },
+  {
+    name: "Mailbox",
+    code: ["packages/machine/src/mailbox.ts"],
+    states: 9125,
+    constants: { Handlers: "{1, 2, 3}", MaxWaits: "2" },
+    invariants: [
+      "OneTurn",
+      "InOrderPosted",
+      "NothingStuck",
+      "SettledOnceClosed",
+    ],
+    properties: ["DroppedNeverRuns", "JoinsAtTheBack"],
+    liveness: ["GetsItsTurn"],
+    bugs: [
+      {
+        name: "post_runs_nested",
+        breaks: "OneTurn",
+        what: "a post during a turn runs at once, inside it",
+      },
+      {
+        name: "lifo",
+        breaks: "InOrderPosted",
+        what: "the turn goes to the newest job in the queue",
+      },
+      {
+        name: "end_no_drain",
+        breaks: "NothingStuck",
+        what: "a turn that ends does not hand the turn to the next job",
+      },
+      {
+        name: "close_keeps_waits",
+        breaks: "SettledOnceClosed",
+        what: "the owner's close leaves handlers' waits out instead of giving them STALE",
+      },
+      {
+        name: "close_keeps_queue",
+        breaks: "DroppedNeverRuns",
+        what: "the owner's close marks the queued handlers dropped but keeps them queued, so they run later",
+      },
+      {
+        name: "end_keeps_turn",
+        breaks: DEADLOCK,
+        what: "a handler that ends with jobs queued keeps the turn, so the queue never moves",
+      },
+      {
+        name: "resume_cuts_line",
+        breaks: "JoinsAtTheBack",
+        what: "a handler whose wait settled goes to the front of the queue, ahead of the jobs queued before it",
+      },
+      {
+        name: "busy_take_back_lost",
+        breaks: "GetsItsTurn",
+        what: "a handler whose wait settled while another handler holds the turn is never queued, so it never gets its turn back",
+      },
+    ],
+    today: [],
+    unrigged: MACHINE_UNRIGGED,
+  },
+  {
+    name: "RegionWake",
+    code: [
+      "packages/core/src/runtime/core.ts",
+      "packages/core/src/runtime/hydrate-core.ts",
+      "packages/core/src/runtime/render-catcher.ts",
+      "packages/core/src/runtime/region-machines.ts",
+      "packages/core/src/runtime/schedule.ts",
+    ],
+    states: 206590,
+    constants: {
+      Regions: '{"r1", "r2"}',
+      MaxVisits: "2",
+      MaxLeaves: "2",
+      MaxRenders: "1",
+    },
+    invariants: [
+      "LiveInItsVisit",
+      "WakesOnce",
+      "EndsOnce",
+      "LeftAtRest",
+      "FailureSaid",
+      "FailedHoldsNothing",
+      "FailedKeepsMarkup",
+      "MountsPaired",
+    ],
+    properties: ["MountsOnPage"],
+    liveness: ["WakeSettles"],
+    app_calls: {
+      call: "call",
+      failed: "broke",
+      page: "dom",
+      wake: "wake",
+      limits: {
+        leave: "left < MaxLeaves",
+        navigate_away: "left < MaxLeaves",
+        put_back: 'life[r] # "detached" \\/ visit[r] < MaxVisits',
+      },
+      sizes: ["left", "visit", "life", "renders"],
+    },
+    bugs: [
+      {
+        name: "no_stale_end",
+        breaks: "LiveInItsVisit",
+        what: "a region's teardown leaves its wake's load going as its own, and the code mounts the island when it lands, off the page or in the region's next lifetime",
+      },
+      {
+        name: "late_asks_turn",
+        breaks: "LiveInItsVisit",
+        what: "a load that lands after its region's lifetime ended is not checked STALE, so it asks for a turn and mounts the island in the region's next lifetime",
+      },
+      {
+        name: "mount_off_page",
+        breaks: "MountsOnPage",
+        what: "a component whose own code took its region off the page is kept live: the island is mounted off the page until its teardown lets it go",
+      },
+      {
+        name: "rearm_on_move",
+        breaks: "WakesOnce",
+        what: "a region moved out and back in one task arms its wake again, so its island mounts a second time in one lifetime",
+      },
+      {
+        name: "no_detached_check",
+        breaks: "EndsOnce",
+        what: "a teardown check does not ask whether the lifetime already ended, so a region taken off twice in one task tears down twice",
+      },
+      {
+        name: "teardown_keeps_wake",
+        breaks: "LeftAtRest",
+        what: "a teardown leaves the wake where it was, so a region off the page stays armed or awake",
+      },
+      {
+        name: "throw_unsaid",
+        breaks: "FailureSaid",
+        what: "a component that throws as it mounts fails its wake without saying so",
+      },
+      {
+        name: "broken_goes_cold",
+        breaks: "FailureSaid",
+        what: "a module that throws as it loads sends the wake back to cold without a word, as if nothing were wrong",
+      },
+      {
+        name: "effect_throw_ignored",
+        breaks: "FailureSaid",
+        what: "a first effect that throws is not asked for: the wake goes awake as if it mounted, its island's markup gone",
+      },
+      {
+        name: "effect_throw_unsaid",
+        breaks: "FailureSaid",
+        what: "a first effect that throws fails its wake without saying so",
+      },
+      {
+        name: "effect_throw_keeps_island",
+        breaks: "FailedHoldsNothing",
+        what: "a first effect that throws fails its wake and leaves the island mounted",
+      },
+      {
+        name: "rerender_unsaid",
+        breaks: "FailureSaid",
+        what: "a later render that throws takes the island down without saying so",
+      },
+      {
+        name: "rerender_keeps_island",
+        breaks: "FailedHoldsNothing",
+        what: "a later render that throws fails the wake and leaves the island mounted",
+      },
+      {
+        name: "rerender_stays_awake",
+        breaks: "FailureSaid",
+        what: "a later render that throws is said and the island taken down, and the wake stays awake",
+      },
+      {
+        name: "left_throw_unsaid",
+        breaks: "FailureSaid",
+        what: "a first effect or a later render that throws after its own code took its region off the page is never said: the teardown lets the island go before the region's boundary hands the throw on",
+      },
+      {
+        name: "failed_hydrate_wipes",
+        breaks: "FailedKeepsMarkup",
+        what: "a component that throws on all three attempts leaves the region empty, as Svelte's client render cleared it, instead of the server markup a held click is replayed onto",
+      },
+      {
+        name: "failed_keeps_mount",
+        breaks: "MountsPaired",
+        what: "a wake that fails, or a later render that throws, tells regionFailed and never the regionUnmount its regionMount is owed, so a plugin pairing them keeps the region for ever",
+      },
+      {
+        name: "lost_turn",
+        breaks: "WakeSettles",
+        what: "taking a region off hands back its turn at once, so a region moved out and back while it waits for its turn waits for ever",
+      },
+      {
+        name: "throw_keeps_stack",
+        breaks: DEADLOCK,
+        what: "a component that throws as it mounts leaves its turn held, so no other load, turn or teardown ever runs",
+      },
+    ],
+    today: [],
+    rig: {
+      sizes: {
+        Regions: '{"r1", "r2"}',
+        MaxVisits: "2",
+        MaxLeaves: "1",
+        MaxRenders: "1",
+      },
+      rests: (s) =>
+        (s.call as { kind: string }).kind === "none" &&
+        !wake_pending(s) &&
+        Object.values(s.late as ByRegion<unknown[]>).every(
+          (l) => l.length === 0,
+        ),
+      test: "packages/core/test/browser/formal-region-wake.test.ts",
+      apart: "packages/core/test/browser/formal-region-wake-apart.test.ts",
+      bug_sizes: { no_detached_check: { MaxLeaves: "2" } },
+      unseen: {
+        throw_keeps_stack:
+          "the rig gives each turn by hand, so a drain that would give no later turn is not one it sees (the model holds it, by DEADLOCK)",
+      },
+    },
+  },
+  {
+    name: "RegionHole",
+    code: [
+      "packages/core/src/runtime/core.ts",
+      "packages/core/src/runtime/region-machines.ts",
+    ],
+    states: 11183,
+    constants: {
+      Addresses: '{"a1", "a2"}',
+      MaxVisits: "2",
+      MaxFetches: "2",
+      MaxTries: "2",
+      MaxArrivals: "1",
+    },
+    invariants: ["NoRetryOverAnswer", "LeftAtRest", "FailureTold"],
+    properties: [
+      "ForIt",
+      "OnlyAnAnswerChangesIt",
+      "RefusalStays",
+      "ToldOnlyItsOwn",
+    ],
+    liveness: ["Settles"],
+    bugs: [
+      {
+        name: "late_paints",
+        breaks: "ForIt",
+        what: "a fetch that lands after the hole left, or after it was re-minted at another address, paints its answer: an old lifetime's or an old address's answer on screen",
+      },
+      {
+        name: "fail_shows_fallback",
+        breaks: "OnlyAnAnswerChangesIt",
+        what: "a refetch that fails with an answer on screen puts the fallback back",
+      },
+      {
+        name: "retry_over_answer",
+        breaks: "NoRetryOverAnswer",
+        what: "a fetch that fails with an answer on screen waits to retry anyway",
+      },
+      {
+        name: "twin_keeps_retry",
+        breaks: "NoRetryOverAnswer",
+        what: "an answer from a twin lands while the hole waits to retry, and the retry is not called off",
+      },
+      {
+        name: "leave_keeps_retry",
+        breaks: "LeftAtRest",
+        what: "a hole that leaves the page while it waits to retry keeps waiting",
+      },
+      {
+        name: "retry_timer_lost",
+        breaks: "Settles",
+        what: "a failed fetch waits for the page's try, but the page's wait never ends (no try, no give-up), so the hole waits for ever",
+      },
+      {
+        name: "refusal_forgotten",
+        breaks: "RefusalStays",
+        what: "an address that refused is asked again: a hole there later fetches it instead of being refused at once",
+      },
+      {
+        name: "fail_untold",
+        breaks: "FailureTold",
+        what: "a hole out of tries fails without a word",
+      },
+      {
+        name: "stale_told",
+        breaks: "ToldOnlyItsOwn",
+        what: "a fetch that fails after the hole left, or was re-minted, still says its failure",
+      },
+      {
+        name: "refused_keeps_fetching",
+        breaks: DEADLOCK,
+        what: "a refused answer leaves the hole fetching with no fetch out, so it never fails or retries",
+      },
+    ],
+    today: [],
+    unrigged:
+      "no rig drives the hole machine along this design yet: its `today` is read from core.ts by hand (#2462)",
+  },
+  {
+    name: "PageRetry",
+    code: ["packages/core/src/runtime/hole-retries.ts"],
+    states: 28905,
+    constants: { N: "3", Attempts: "3", Budget: "2" },
+    invariants: [
+      "BudgetOnlyForFailed",
+      "CountsOnlyWhatWasSent",
+      "LetGoTogether",
+    ],
+    properties: [],
+    liveness: ["Settles"],
+    bugs: [
+      {
+        name: "left_keeps_spend",
+        breaks: "BudgetOnlyForFailed",
+        what: "a try whose holes all hand it back keeps its spend of the page's budget, so tries that sent nothing use it up",
+      },
+      {
+        name: "left_counts_try",
+        breaks: "CountsOnlyWhatWasSent",
+        what: "a try whose holes all hand it back still counts as one of the policy's tries, so the page gives its holes up after fewer real tries",
+      },
+      {
+        name: "give_up_one",
+        breaks: "LetGoTogether",
+        what: "the page gives up only the first waiting hole, and the rest wait on a calm page",
+      },
+      {
+        name: "answer_frees_lone_only",
+        breaks: "Settles",
+        what: "the try's answer lets only the lone holes ask, and the holes that ride a batch wait for ever",
+      },
+      {
+        name: "try_timer_lost",
+        breaks: DEADLOCK,
+        what: "the page's wait sets no timer, so the try is never made and its holes wait for ever",
+      },
+    ],
+    today: [],
+    unrigged:
+      "no rig drives the page's retries along this design yet: its `today` is read from hole-retries.ts by hand (#2462)",
+  },
+  {
+    name: "HydrateDrain",
+    code: ["packages/core/src/runtime/schedule.ts"],
+    states: 2620,
+    constants: { N: "2" },
+    invariants: ["LeftHoldsNoTurn"],
+    properties: ["OnePerTask", "ViewportFirst"],
+    liveness: ["Served"],
+    bugs: [
+      {
+        name: "two_per_task",
+        breaks: "OnePerTask",
+        what: "a drain gives every waiting turn in one task",
+      },
+      {
+        name: "rest_first",
+        breaks: "ViewportFirst",
+        what: "a drain gives a turn out of the viewport while one in it waits",
+      },
+      {
+        name: "leave_keeps_turn",
+        breaks: "LeftHoldsNoTurn",
+        what: "a region that leaves keeps its turn waiting, and gets it off the page",
+      },
+      {
+        name: "hold_forever",
+        breaks: "Served",
+        what: "a drain that waits for a snapshot or a viewport load sets no timer, so the turn waits for ever unless the app moves something",
+      },
+      {
+        name: "ask_no_drain",
+        breaks: DEADLOCK,
+        what: "a turn asked for queues no drain, so it waits with nothing to give it",
+      },
+    ],
+    today: [],
+    unrigged:
+      "no rig drives the drain's order or its timers yet (the RegionWake rig gives each turn by hand): its `today` is read from schedule.ts by hand (#2462)",
+  },
+  {
+    name: "KeptFacts",
+    code: [
+      "packages/core/src/server/kept-facts.ts",
+      "packages/core/src/server/render-page.ts",
+    ],
+    states: 60015,
+    constants: {
+      Visitors: '{"v1", "v2"}',
+      Writers: '{"v1", "v2"}',
+      MaxWrites: "1",
+      MaxViews: "1",
+      Keep: "2",
+    },
+    invariants: [
+      "OwnVisitor",
+      "ItsVersion",
+      "FromAnswered",
+      "OnlyKeptRoutes",
+      "NoWriteSince",
+      "WithinKeep",
+      "ByTheTable",
+      "HitsWhenKept",
+    ],
+    properties: [],
+    liveness: [],
+    owes_nothing:
+      "a store the requests read and write: every step is a request the app sends (a page render, a write, a hole) or time passing, and nothing it starts waits on the store",
+    bugs: [
+      {
+        name: "by_version_alone",
+        breaks: "OwnVisitor",
+        what: "facts are kept by their page version alone, so a visitor who asks with another visitor's version gets that visitor's facts",
+      },
+      {
+        name: "by_visitor_alone",
+        breaks: "ItsVersion",
+        what: "facts are kept by visitor alone, so a hole that carries one version gets the facts of another",
+      },
+      {
+        name: "keeps_error",
+        breaks: "FromAnswered",
+        what: "a page that answered with an error status keeps its facts, so its holes render the error page's data",
+      },
+      {
+        name: "keeps_universal",
+        breaks: "OnlyKeptRoutes",
+        what: "a page on a route a universal load can change keeps its facts, so a hole's page.data depends on which instance answered",
+      },
+      {
+        name: "keeps_in_dev",
+        breaks: "OnlyKeptRoutes",
+        what: "a page on a route the build does not know (dev) keeps its facts",
+      },
+      {
+        name: "no_move_at_begin",
+        breaks: "NoWriteSince",
+        what: "a write does not put its browser's kept facts out of date as it begins, so a hole while it runs gets facts from before it",
+      },
+      {
+        name: "no_move_at_end",
+        breaks: "NoWriteSince",
+        what: "a write does not put its browser's kept facts out of date as it ends, so facts a page render kept while it ran outlive it",
+      },
+      {
+        name: "keeps_too_long",
+        breaks: "WithinKeep",
+        what: "facts are kept one tick past the keep time",
+      },
+      {
+        name: "remote_reads",
+        breaks: "ByTheTable",
+        what: "a remote call rendering for the page reads kept facts",
+      },
+      {
+        name: "batch_never_hits",
+        breaks: "HitsWhenKept",
+        what: "the holes of a batch never read kept facts, even when every one carries the version a page view kept, so each batch looks its page up",
+      },
+      {
+        name: "write_moves_all",
+        breaks: "HitsWhenKept",
+        what: "a write puts every browser's kept facts out of date, so one visitor's form post makes every other visitor's holes look their page up",
+      },
+    ],
+    today: [],
+    rig: {
+      sizes: {
+        Visitors: '{"v1"}',
+        Writers: '{"v1"}',
+        MaxWrites: "1",
+        MaxViews: "1",
+        Keep: "1",
+      },
+      rests: (s) =>
+        Object.values(s.render as Record<string, { at: string }>).every(
+          (r) => r.at === "none",
+        ) &&
+        Object.values(s.write as Record<string, string>).every(
+          (w) => w === "idle",
+        ),
+      test: "packages/core/test/formal-kept-facts.test.ts",
+      apart: "packages/core/test/formal-kept-facts-apart.test.ts",
+      bug_sizes: {
+        by_version_alone: { Visitors: '{"v1", "v2"}', MaxWrites: "0" },
+        write_moves_all: { Visitors: '{"v1", "v2"}' },
+      },
+      unseen: {},
+    },
+  },
+  {
+    name: "PageLookup",
+    code: [
+      "packages/core/src/server/render-page.ts",
+      "packages/core/src/server/page-facts.ts",
+    ],
+    states: 482,
+    constants: { N: "3", Max: "2" },
+    invariants: [
+      "AtMostMax",
+      "PlacesAreLoads",
+      "WaitsOnlyWhenFull",
+      "GivenUpAborts",
+      "OnlyGivenUpAborts",
+    ],
+    properties: ["MissesAtOnce"],
+    liveness: ["Settles", "PlaceComesBack"],
+    fair_only_on: { Settles: "Timers", PlaceComesBack: "Timers" },
+    bugs: [
+      {
+        name: "deadline_frees_place",
+        breaks: "AtMostMax",
+        what: "a lookup that gives up frees its load's place at once, so a new load starts while the given-up one still runs",
+      },
+      {
+        name: "end_keeps_place",
+        breaks: "PlacesAreLoads",
+        what: "a page load that ends keeps its place, so the process has fewer places with every load",
+      },
+      {
+        name: "no_handoff",
+        breaks: "WaitsOnlyWhenFull",
+        what: "a freed place is not handed to the lookup waiting in line, which waits on beside a free place",
+      },
+      {
+        name: "give_up_no_abort",
+        breaks: "GivenUpAborts",
+        what: "a lookup that gives up leaves its data request running unaborted, so the page's loads never hear it",
+      },
+      {
+        name: "abort_on_answer",
+        breaks: "OnlyGivenUpAborts",
+        what: "a lookup that was answered aborts its data request too",
+      },
+      {
+        name: "abort_on_failure",
+        breaks: "OnlyGivenUpAborts",
+        what: "a lookup whose page load failed aborts its data request, though it never gave up",
+      },
+      {
+        name: "stuck_queues",
+        breaks: "MissesAtOnce",
+        what: "with every place held by a given-up load, a new lookup still waits in line for its whole deadline",
+      },
+      {
+        name: "no_deadline",
+        breaks: "Settles",
+        what: "a lookup sets no deadline, so while its page load hangs the render waits for ever",
+      },
+      {
+        name: "no_write_off",
+        breaks: "PlaceComesBack",
+        what: "a given-up load that never ends is never written off, so its place is lost for good",
+      },
+    ],
+    today: [],
+    unrigged:
+      "no rig drives the page lookups yet: each lookup's deadline and each load's write-off are timers on one clock, so a test cannot fire one without the others in the order the design picks; render-page-bounded.test.ts holds the orders time allows, and `today` is read from render-page.ts by hand",
+  },
+  {
+    name: "DevServers",
+    code: [
+      "packages/compiler/src/vite/index.ts",
+      "packages/compiler/src/dev-bridge.ts",
+      "packages/compiler/src/vite/session.ts",
+    ],
+    states: 62885,
+    constants: { Plugins: '{"p1", "p2"}', S: "3", MaxBuilds: "2" },
+    invariants: [
+      "OwnKey",
+      "LateKey",
+      "BridgeWhileOpen",
+      "ClosedReadsNothing",
+      "NeverAnother",
+      "HoldsNow",
+      "RefusedUnresolved",
+      "ReachesEveryOpen",
+    ],
+    properties: [],
+    liveness: [],
+    owes_nothing:
+      "a registry of open dev servers and the bridges they hold: every step is Vite's (a config, a resolve, a server opened or closed, a load, a watcher event) or a request's read, each answered in its own step, and nothing it starts waits on the plugin",
+    bugs: [
+      {
+        name: "newest_always",
+        breaks: "OwnKey",
+        what: "a load runs on the newest open server of its plugin, never the one holding its environment, so an older open server's module reads the newest one's bridge",
+      },
+      {
+        name: "late_reads_nothing",
+        breaks: "LateKey",
+        what: "a late load for a closed server writes no key, though its plugin still serves an open server, so its module reads nothing",
+      },
+      {
+        name: "late_oldest",
+        breaks: "LateKey",
+        what: "a late load for a closed server writes the key of the oldest open server its plugin serves, not the newest",
+      },
+      {
+        name: "one_key_per_root",
+        breaks: "BridgeWhileOpen",
+        what: "every dev server of a root shares one bridge key, so a restart's old server closing takes the new server's bridge with it",
+      },
+      {
+        name: "bridge_outlives",
+        breaks: "ClosedReadsNothing",
+        what: "a closing server leaves its bridge behind, so its modules still read the plugin's compiler after it closed",
+      },
+      {
+        name: "any_plugin",
+        breaks: "NeverAnother",
+        what: "the registry of open servers is one for the process, so a late load of one ogygia() runs on another ogygia()'s newest server and reads its compiler",
+      },
+      {
+        name: "compiler_at_open",
+        breaks: "HoldsNow",
+        what: "a bridge reads the compiler its plugin held as the server opened, so a config resolved again later is never read",
+      },
+      {
+        name: "unresolved_reads_open",
+        breaks: "RefusedUnresolved",
+        what: "a read while its plugin's config runs again answers the compiler its plugin held as the server opened, where the session order refuses it",
+      },
+      {
+        name: "reload_heard_only",
+        breaks: "ReachesEveryOpen",
+        what: "a deleted island entry's full reload goes only to the server that heard it, so another open server of the plugin keeps the deleted island",
+      },
+      {
+        name: "reload_any_plugin",
+        breaks: "ReachesEveryOpen",
+        what: "a deleted island entry's full reload goes to every open dev server of the process, another ogygia()'s too",
+      },
+    ],
+    today: [],
+    rig: {
+      sizes: { Plugins: '{"p1"}', S: "2", MaxBuilds: "1" },
+      rests: () => true,
+      test: "packages/compiler/test/formal-dev-servers.test.ts",
+      apart: "packages/compiler/test/formal-dev-servers.test.ts",
+      bug_sizes: {
+        compiler_at_open: { MaxBuilds: "2" },
+        unresolved_reads_open: { MaxBuilds: "2" },
+        late_oldest: { S: "3" },
+        any_plugin: { Plugins: '{"p1", "p2"}', MaxBuilds: "2" },
+        reload_any_plugin: { Plugins: '{"p1", "p2"}', MaxBuilds: "2" },
+      },
+      unseen: {},
+    },
+  },
 ];

@@ -406,8 +406,10 @@ hook with a server's environment, `watchChange`), on a small app in a temp dir, 
 servers. A read runs the `fn_manifest()` the loaded server module holds, with the compiler's og.$
 factories spied to name the compiler asked by its Kit base (`/<plugin>-<build>`), so a read of a
 compiler made before is seen. After each step it compares the bridges on `globalThis` with the
-design's. Its walks at the rig's sizes, its walks from where each bug forks (at two plugins or two
-builds) and its walks told apart are few (about 2,400 steps, 2 s in all), so the one test file
+design's. Its walks at the rig's sizes, its walks from where each bug forks (two plugins and two
+builds in all, two builds of one plugin, so a read lands while its config runs again, or three
+servers, so a late load has an older and a newer open server to pick from) and its walks told apart
+are few (about 43,000 steps, 4 s in all), so the one test file
 `formal-dev-servers.test.ts` runs them all in the compiler's `check`, on every pull request, and
 the compiler's `check` reads the formal area (its `turbo.json`).
 
@@ -668,14 +670,16 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   each opens and closes, the server modules loaded for a server (open or closed), the requests that
   read them through their bridge, and a deleted island entry heard on a server. It says a load for
   an open server writes its own key (`OwnKey`) and one for a closed server the newest open server
-  of its plugin, or none (`LateKey`), a bridge is there exactly while its server is open
+  of its plugin, or none (`LateKey`, at three servers, so the newest is told from the oldest), a bridge is there exactly while its server is open
   (`BridgeWhileOpen`), a module whose server closed reads nothing (`ClosedReadsNothing`), a read
   answers its own plugin's compiler (`NeverAnother`), the one its session holds as it reads
-  (`HoldsNow`), and a deleted entry's full reload reaches every open server of its plugin and none
-  other (`ReachesEveryOpen`). It owes nothing: every step is Vite's or a request's. A read while its
-  plugin's session holds no compiler (between a `config` run again and its `configResolved`) is
-  refused with `plugin_session_order`, as the session's JSDoc says, and the design says so too
-  (#2795). It does not say: a hook with no environment, the route watch's second reads and their
+  (`HoldsNow`), a read while its plugin's session holds no compiler (between a `config` run again
+  and its `configResolved`) is refused with `plugin_session_order`, as the session's JSDoc says,
+  never answered from the compiler held before (`RefusedUnresolved`; #2795 asks whether it should
+  be), and a deleted entry's full reload reaches every open server of its plugin and none other
+  (`ReachesEveryOpen`). It owes nothing: every step is Vite's or a request's. Its builds are counted
+  for the root, not per plugin: one plugin built twice and two built once each are both in reach,
+  at about a quarter of the states. It does not say: a hook with no environment, the route watch's second reads and their
   replays (timers), or the moved modules and closure marks a transform drops (the same drop as a
   deleted entry's reload).
 
@@ -691,7 +695,7 @@ bug (another `decide` that gets it wrong the way the code could) that it must ca
 | ------------------------------------------------- | ----------------------------------------------------- | ---- | ----- | ------- |
 | The dialect a macro reads a script in (#2485)     | `packages/compiler/test/formal-decisions.test.ts`     | 180  | 2     | 4       |
 | Which Kit copy bare Kit imports go to (#2439)     | `packages/compiler/test/formal-decisions.test.ts`     | 10   | 1     | 3       |
-| A function prop on an island refused (#2380)      | `packages/compiler/test/formal-decisions.test.ts`     | 192  | 2     | 5       |
+| A function prop on an island refused (#2380)      | `packages/compiler/test/formal-decisions.test.ts`     | 216  | 2     | 5       |
 | Router CSS of a lazy page, in every order (#2443) | `packages/core/test/formal-router-css-orders.test.ts` | 32   | 2     | 3       |
 
 The router CSS table's rows are orders: the registry giving its key lookup, two pages loading and

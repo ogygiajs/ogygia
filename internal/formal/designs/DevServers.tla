@@ -33,17 +33,20 @@ CONSTANTS Plugins, S, MaxBuilds
 
 Servers == 1..S
 
-\* session: each plugin's session, made: how many compilers its resolves made (the one it holds is
-\* the last). server: each server `none` (not opened yet), `open` or `closed`; owner: the plugin
-\* that opened it; with: the compiler its plugin held as it opened; bridge: its bridge is there;
-\* key: the key its last module load wrote (`<<>>`: never loaded; 0: none). last: what the last
-\* load, read or watcher event saw: a load, the key it wrote, whether its server was open and the
-\* newest open server of its plugin then; a read, what it answered, whose compiler and which one,
-\* what that plugin's session held then, and whether the server its key names was open; an event,
-\* the servers its reload reached and the open servers of the plugin that heard it.
-VARIABLES session, made, server, owner, with, bridge, key, last
+\* built: how many builds the root's plugins resolved in all (MaxBuilds bounds them all, not each
+\* plugin's: a plugin resolved twice and two plugins resolved once each are both in reach, at about
+\* a quarter of the states). session: each plugin's session, made: how many compilers its resolves
+\* made (the one it holds is the last). server: each server `none` (not opened yet), `open` or
+\* `closed`; owner: the plugin that opened it; with: the compiler its plugin held as it opened;
+\* bridge: its bridge is there; key: the key its last module load wrote (`<<>>`: never loaded; 0:
+\* none). last: what the last load, read or watcher event saw: a load, the key it wrote, whether
+\* its server was open and the newest open server of its plugin then; a read, what it answered,
+\* whether the bridge its key names was there, whose compiler and which one, what that plugin's
+\* session held then, and whether the server its key names was open; an event, the servers its
+\* reload reached and the open servers of the plugin that heard it.
+VARIABLES built, session, made, server, owner, with, bridge, key, last
 
-vars == <<session, made, server, owner, with, bridge, key, last>>
+vars == <<built, session, made, server, owner, with, bridge, key, last>>
 
 P == INSTANCE DevServersPromise
 
@@ -55,6 +58,7 @@ Newest(p) == IF OpenOf(p) = {} THEN 0 ELSE CHOOSE t \in OpenOf(p) : \A u \in Ope
 Holds(p) == IF session[p] = "resolved" THEN made[p] ELSE 0
 
 Init ==
+    /\ built = 0
     /\ session = [p \in Plugins |-> "created"]
     /\ made = [p \in Plugins |-> 0]
     /\ server = [t \in Servers |-> "none"]
@@ -66,15 +70,16 @@ Init ==
 
 \* Vite runs the plugin's `config` hook.
 Config(p) ==
-    /\ made[p] < MaxBuilds
+    /\ built < MaxBuilds
     /\ session[p] # "configured"
     /\ session' = [session EXCEPT ![p] = "configured"]
     /\ last' = [kind |-> "none"]
-    /\ UNCHANGED <<made, server, owner, with, bridge, key>>
+    /\ UNCHANGED <<built, made, server, owner, with, bridge, key>>
 
 \* Vite runs its `configResolved`: the session holds a new compiler.
 Resolve(p) ==
-    /\ made[p] < MaxBuilds
+    /\ built < MaxBuilds
+    /\ built' = built + 1
     /\ session[p] # "created"
     /\ session' = [session EXCEPT ![p] = "resolved"]
     /\ made' = [made EXCEPT ![p] = made[p] + 1]
@@ -93,7 +98,7 @@ Open(p) ==
        /\ with' = [with EXCEPT ![t] = made[p]]
        /\ bridge' = [bridge EXCEPT ![t] = TRUE]
     /\ last' = [kind |-> "none"]
-    /\ UNCHANGED <<session, made, key>>
+    /\ UNCHANGED <<built, session, made, key>>
 
 \* A server closes: it leaves its plugin's registry, and its bridge goes.
 Close(t) ==
@@ -102,12 +107,13 @@ Close(t) ==
     /\ bridge' = IF Bug("one_key_per_root") THEN [u \in Servers |-> FALSE]
                  ELSE [bridge EXCEPT ![t] = Bug("bridge_outlives")]
     /\ last' = [kind |-> "none"]
-    /\ UNCHANGED <<session, made, owner, with, key>>
+    /\ UNCHANGED <<built, session, made, owner, with, key>>
 
 \* The server a hook run with server t's environment runs on (0: none).
 Serving(t) ==
     LET mine == IF Bug("any_plugin") THEN {u \in Servers : server[u] = "open"} ELSE OpenOf(owner[t])
-        newest == IF mine = {} THEN 0 ELSE CHOOSE u \in mine : \A v \in mine : v <= u IN
+        newest == IF mine = {} THEN 0
+                  ELSE CHOOSE u \in mine : \A v \in mine : IF Bug("late_oldest") THEN u <= v ELSE v <= u IN
     IF server[t] = "open" /\ ~Bug("newest_always") THEN t
     ELSE IF Bug("late_reads_nothing") THEN 0
     ELSE newest
@@ -120,7 +126,7 @@ Load(t) ==
     /\ key' = [key EXCEPT ![t] = <<Serving(t)>>]
     /\ last' = [kind |-> "load", t |-> t, key |-> Serving(t), open |-> server[t] = "open",
                 newest |-> Newest(owner[t])]
-    /\ UNCHANGED <<session, made, server, owner, with, bridge>>
+    /\ UNCHANGED <<built, session, made, server, owner, with, bridge>>
 
 \* A request reads server t's module: it calls the bridge under the key its last load wrote.
 Read(t) ==
@@ -128,13 +134,16 @@ Read(t) ==
     /\ LET k == key[t][1]
            by == IF k = 0 THEN "none" ELSE owner[k]
            there == k # 0 /\ bridge[k]
-           ans == IF ~there THEN "nothing" ELSE IF Holds(by) = 0 THEN "refused" ELSE "compiler" IN
-       last' = [kind |-> "read", t |-> t, ans |-> ans, by |-> by,
+           ans == IF ~there THEN "nothing"
+                  ELSE IF Holds(by) # 0 \/ Bug("unresolved_reads_open") THEN "compiler"
+                  ELSE "refused" IN
+       last' = [kind |-> "read", t |-> t, ans |-> ans, by |-> by, there |-> there,
                 got |-> IF ans # "compiler" THEN 0
-                        ELSE IF Bug("compiler_at_open") THEN with[k] ELSE Holds(by),
+                        ELSE IF Bug("compiler_at_open") \/ Holds(by) = 0 THEN with[k]
+                        ELSE Holds(by),
                 now |-> IF k = 0 THEN 0 ELSE Holds(by),
                 open |-> k # 0 /\ server[k] = "open"]
-    /\ UNCHANGED <<session, made, server, owner, with, bridge, key>>
+    /\ UNCHANGED <<built, session, made, server, owner, with, bridge, key>>
 
 \* The watcher hears a deleted island entry on server t's environment: when its plugin serves an
 \* open server, the full reload goes to every open server it serves.
@@ -149,7 +158,7 @@ Hear(t) ==
                             THEN {u \in Servers : server[u] = "open"}
                             ELSE OpenOf(owner[t]),
                 open |-> OpenOf(owner[t])]
-    /\ UNCHANGED <<session, made, server, owner, with, bridge, key>>
+    /\ UNCHANGED <<built, session, made, server, owner, with, bridge, key>>
 
 App ==
     \/ \E p \in Plugins : Config(p)
@@ -174,5 +183,6 @@ BridgeWhileOpen == \A t \in Servers : P!BridgeWhileOpen(bridge[t], server[t] = "
 ClosedReadsNothing == Was => P!ClosedReadsNothing(last.open, last.ans)
 NeverAnother == Was => P!NeverAnother(last.ans, last.by, owner[last.t])
 HoldsNow == Was => P!HoldsNow(last.ans, last.got, last.now)
+RefusedUnresolved == Was => P!RefusedUnresolved(last.there, last.now, last.ans)
 ReachesEveryOpen == Heard => P!ReachesEveryOpen(last.reached, last.open)
 ====
