@@ -216,7 +216,7 @@ export function document_plugin(
 	};
 	const keep_alt = (node: NodeView): void => {
 		for (let c = node.first_child; c; c = c.next) {
-			const text = source_of(c);
+			const text = source_of(c) ?? (c.first_child ? null : c.text_content);
 			if (text === null) {
 				keep_alt(c);
 				continue;
