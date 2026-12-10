@@ -478,30 +478,30 @@ describe('every region shows something', () => {
 	});
 
 	// (#2744, #2746, #2747, #2755, #2756: the palaestra's /empty-region pages, in a tab behind or
-	// waiting on a press; seeds 1000075682, 1000077935)
-	it('passes an island its server drew nothing for while its wake has not fired: below the fold, in a tab behind, or waiting on a press', async () => {
-		const below = `${fold(1000)}<ogygia-region entry="e1" wake="visible" margin="0px"><!----></ogygia-region>`;
-		expect(await shows(below)).toBeNull();
-		const seen = '<ogygia-region entry="e1" wake="visible" data-og-blank=""></ogygia-region>';
-		expect(await shows(seen, true)).toBeNull();
-		expect(
-			await shows('<ogygia-region entry="e1" wake="interaction"><!----></ogygia-region>')
-		).toBeNull();
+	// waiting on a press, now marked; seeds 1000075682, 1000077935)
+	it('passes a sleeping island its server drew nothing for only in an element marked empty by design', async () => {
+		const marked = (wake: string) =>
+			`<div data-sim-empty><ogygia-region entry="e1" wake="${wake}"><!----></ogygia-region></div>`;
+		expect(await shows(`${fold(1000)}${marked('visible')}`)).toBeNull();
+		expect(await shows(marked('visible'), true)).toBeNull();
+		expect(await shows(marked('interaction'))).toBeNull();
 	});
 
-	it('finds a sleeping island its server drew nothing for once its wake should have fired, with no mark', async () => {
+	it('finds a sleeping island its server drew nothing for, with no mark, whether or not its wake should have fired', async () => {
 		const found = await shows(
 			[
 				// (in view in a shown tab: its `visible` wake was owed)
 				'<ogygia-region entry="e1" wake="visible"><!----></ogygia-region>',
-				// (owed at once: the wake oracle judges it, this one too)
+				// (owed at once)
 				'<ogygia-region entry="e2" wake="load"></ogygia-region>',
-				// (awake and empty: no longer the server's render)
-				`${fold(1000)}<ogygia-region entry="e3" wake="visible" data-hydrated=""></ogygia-region>`
+				// (waiting on a press)
+				'<ogygia-region entry="e3" wake="interaction"><!----></ogygia-region>',
+				// (below the fold)
+				`${fold(1000)}<ogygia-region entry="e4" wake="visible"></ogygia-region>`
 			].join('')
 		);
 		expect(found?.oracle).toBe('empty-region');
-		expect(found?.detail.split('\n')).toHaveLength(3);
+		expect(found?.detail.split('\n')).toHaveLength(4);
 	});
 
 	it("judges a hole by its `when`, never its island's `wake`", async () => {

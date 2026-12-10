@@ -760,11 +760,12 @@ async function as_fresh(
  * text): a region is a piece of the page, and one left with nothing in it never showed (its answer,
  * its fallback or its server render). Set aside where the document was faulted (a fault may leave
  * a region without its answer; the MPA check judges those) and inside an element the visitor's own
- * press changed. A region still waiting for the viewport or the visitor shows what the server sent
- * (an island its server render, a hole with no fallback nothing yet), so one empty then drew
- * nothing on the server; a region awake with nothing to draw is the app's own, in the element an
- * app marks `data-sim-empty` (the gen app's empty component, src/gen.ts `empty`; the palaestra's
- * /empty-region pages). A filed bug's shape is `known`.
+ * press changed, and a hole with no fallback still waiting for the viewport or the visitor. A
+ * region whose component draws nothing, asleep or awake, is the app's own only where the app says
+ * so: in the element it marks `data-sim-empty` (the gen app's empty component, src/gen.ts `empty`;
+ * the palaestra's /empty-region pages). Without the mark an empty sleeping island is flagged: its
+ * server render came out blank. Whether its wake fired cannot tell: the simulator's layout reads
+ * no stylesheet, so a blank region has no box to be seen by (src/layout.ts). A filed bug's shape is `known`.
  */
 export function regions_show(tab: Tab, world: World): Broken | null {
 	const url = tab.page.mainFrame.url;
@@ -778,15 +779,11 @@ export function regions_show(tab: Tab, world: World): Broken | null {
 			(r.textContent ?? '').trim() === '' &&
 			// (the app's own empty component, in the element the app marks)
 			!r.parentElement?.hasAttribute('data-sim-empty') &&
-			// (still waiting for its moment, seen or the visitor's intent: a hole's `when`, an
-			// island's `wake`; one owed by now is the wake oracle's, `islands_wake`)
+			// (a hole with no fallback still waiting for its moment: seen, or the visitor's intent)
 			!(
+				r.getAttribute('render') === 'defer' &&
 				!r.hasAttribute('data-hydrated') &&
-				/^(visible|interaction)$/.test(
-					(r.getAttribute('render') === 'defer'
-						? r.getAttribute('when')
-						: r.getAttribute('wake')) ?? ''
-				)
+				/^(visible|interaction)$/.test(r.getAttribute('when') ?? '')
 			)
 	);
 	if (empty.length === 0) return null;
