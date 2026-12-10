@@ -49,10 +49,10 @@ export default defineConfig({
 
 In the server build, and only there:
 
-- **Every dependency is bundled in** (Vite's `noExternal`), except the packages in `external`. Packages linked from your workspace count as dependencies too.
-- **`server`**: the framework (Svelte, Kit, ogygia) and every dependency, in one chunk.
-- **`regions-<name>`**: one chunk per region registry, with the components its regions render. Only a page that imports the registry loads it ([Region registries](/docs/jumpstart/registries)).
-- **`shared`**: your own code that a registry shares with the rest of the app, so a page outside the registry never loads the registry.
+- *Every dependency is bundled in* (Vite's `noExternal`), except the packages in `external`. Packages linked from your workspace count as dependencies too.
+- *`server`*: the framework (Svelte, Kit, ogygia) and every dependency, in one chunk.
+- *`regions-<name>`*: one chunk per region registry, with the components its regions render. Only a page that imports the registry loads it ([Region registries](/docs/jumpstart/registries)).
+- *`shared`*: your own code that a registry shares with the rest of the app, so a page outside the registry never loads the registry.
 
 The rest of your app's code is split as Kit splits it, per route.
 
@@ -66,10 +66,10 @@ The rest of your app's code is split as Kit splits it, per route.
 
 ## What doesn't change
 
-- **The client build.** Islands, the runtime and every browser file are built as before.
-- **Dev.** The dev server is untouched.
-- **Your pages.** Every page, and every hole it asks for, is served byte for byte as without `jumpstart()`. ogygia's own tests build each page both ways and compare them.
-- **When each module runs.** See [Run order](#run-order).
+- *The client build.* Islands, the runtime and every browser file are built as before.
+- *Dev.* The dev server is untouched.
+- *Your pages.* Every page, and every hole it asks for, is served byte for byte as without `jumpstart()`. ogygia's own tests build each page both ways and compare them.
+- *When each module runs.* See [Run order](#run-order).
 
 ## Run order
 
@@ -104,13 +104,13 @@ What matters is the time from process start to the first response on a cold inst
 
 ## Integrations {#with-others}
 
-- **[Content blocks](/docs/content/blocks).** A block registry is the case `jumpstart()` was made for: a CMS page loads its blocks' chunk, and every other page skips it.
-- **[Image](/docs/image/deploy).** sharp and `@resvg/resvg-js` load native addons, so list `sharp` in `external` when your server makes images, and `@resvg/resvg-js` too if it draws [social cards](/docs/image/cards).
+- *[Content blocks](/docs/content/blocks).* A block registry is the case `jumpstart()` was made for: a CMS page loads its blocks' chunk, and every other page skips it.
+- *[Image](/docs/image/deploy).* sharp and `@resvg/resvg-js` load native addons, so list `sharp` in `external` when your server makes images, and `@resvg/resvg-js` too if it draws [social cards](/docs/image/cards).
 
 ## Package contents {#map}
 
-| Page                                                 | What it covers                                                                   |
-| ---------------------------------------------------- | -------------------------------------------------------------------------------- |
-| [External packages](/docs/jumpstart/external)        | `external`, which packages need it, the build's line about what stayed outside.  |
-| [Region registries](/docs/jumpstart/registries)      | What counts as a registry, its chunk's name, the `shared` chunk, and edge cases. |
-| [`@ogygia/jumpstart`](/docs/jumpstart/api/jumpstart) | The generated API reference for `jumpstart()` and its options.                   |
+| Page | What it covers |
+| --- | --- |
+| [External packages](/docs/jumpstart/external) | `external`, which packages need it, the build's line about what stayed outside. |
+| [Region registries](/docs/jumpstart/registries) | What counts as a registry, its chunk's name, the `shared` chunk, and edge cases. |
+| [`@ogygia/jumpstart`](/docs/jumpstart/api/jumpstart) | The generated API reference for `jumpstart()` and its options. |

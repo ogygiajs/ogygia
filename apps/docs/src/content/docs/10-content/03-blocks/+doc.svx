@@ -11,25 +11,25 @@ related:
   import BlocksDemo from '$lib/demos/BlocksDemo.svelte';
 </script>
 
-Some pages aren't written by developers. A marketing team lays out a landing page in a visual editor, or a CMS decides which components appear and in what order, and your app renders what it's given. That page is data: a tree of **blocks**, where each block names a component `type`, its `props` and its `children`.
+Some pages aren't written by developers. A marketing team lays out a landing page in a visual editor, or a CMS decides which components appear and in what order, and your app renders what it's given. That page is data: a tree of *blocks*, where each block names a component `type`, its `props` and its `children`.
 
-`blocks()` renders that tree. It's a [collection](/docs/content/collections) source, like `markdown()`: each entry's `body` is the whole tree, rendered, and you place it with `<Region of={entry.body} />`. You decide which component each `type` means in a **registry**, and the CMS owns the arrangement. Each block imported with a mark is its own [held region](/docs/regions/held-regions), so a page loads the styles of only the block types it uses, and the JavaScript of only the interactive ones.
+`blocks()` renders that tree. It's a [collection](/docs/content/collections) source, like `markdown()`: each entry's `body` is the whole tree, rendered, and you place it with `<Region of={entry.body} />`. You decide which component each `type` means in a *registry*, and the CMS owns the arrangement. Each block imported with a mark is its own [held region](/docs/regions/held-regions), so a page loads the styles of only the block types it uses, and the JavaScript of only the interactive ones.
 
 The panel below is a block tree (a `Hero`, a `Grid` of two `Feature`s, and an interactive counter) rendered from data with this page's registry.
 
 <div class="doc-demo">
-  <BlocksDemo />
+  <BlocksDemo/>
 </div>
 
 ## Block registry {#registry}
 
 The registry is a plain object from a `type` name to a component. Write it in a `.ts` module, where a mark on an import makes the component a value that can travel as a region. How you import each block decides what it costs a page:
 
-| Import                                        | The block                                                                                                   |
-| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `with { region: 'raw' }`                      | Renders as server HTML and ships no JavaScript. Its stylesheet loads only on pages that use it.             |
+| Import | The block |
+| --- | --- |
+| `with { region: 'raw' }` | Renders as server HTML and ships no JavaScript. Its stylesheet loads only on pages that use it. |
 | `with { wake: 'load' }` (or another schedule) | Renders as server HTML, then hydrates on that schedule. Its code and styles load only on pages that use it. |
-| no mark                                       | Renders as server HTML, but its styles are bundled with the page that imports the registry, used or not.    |
+| no mark | Renders as server HTML, but its styles are bundled with the page that imports the registry, used or not. |
 
 Use `region: 'raw'` for static blocks and `wake` for interactive ones. A registry of a hundred plain imports costs every page the styles of all hundred.
 
@@ -230,7 +230,7 @@ export const load = () => {
 
 A headless CMS serves pages as JSON over HTTP. Write a raw source over its API, reshape each result into a block tree with `mapRaw`, and hand it to `blocks()`. `refs()` lists every page for navigation and prerendering; `get(id)` fetches one page when it's read. Everything else in your app stays as it is, because it's a collection like any other.
 
-The live demo uses local JSON in the same shape: **[/demo/builder/home](/demo/builder/home)** and **[/demo/builder/pricing](/demo/builder/pricing)** are whole pages assembled from data, where only the interactive block ships JavaScript.
+The live demo uses local JSON in the same shape: *[/demo/builder/home](/demo/builder/home)* and *[/demo/builder/pricing](/demo/builder/pricing)* are whole pages assembled from data, where only the interactive block ships JavaScript.
 
 ```ts title=src/lib/cms-pages.server.ts
 import {
@@ -301,8 +301,8 @@ The registry can hold a thousand blocks while a page that names three loads thre
 
 ## Do and don't
 
-- **Do** import static blocks `with { region: 'raw' }` and interactive ones with a `wake` mark.
-- **Do** keep the registry's keys equal to the `type` names your CMS sends.
-- **Do** `await entry.body` when a blocks body is returned from a remote function.
-- **Don't** call `blocks.resolve` in the browser; it needs the server's signing key.
-- **Don't** import every block plainly in a large registry; each page would carry every block's styles.
+- *Do* import static blocks `with { region: 'raw' }` and interactive ones with a `wake` mark.
+- *Do* keep the registry's keys equal to the `type` names your CMS sends.
+- *Do* `await entry.body` when a blocks body is returned from a remote function.
+- *Don't* call `blocks.resolve` in the browser; it needs the server's signing key.
+- *Don't* import every block plainly in a large registry; each page would carry every block's styles.

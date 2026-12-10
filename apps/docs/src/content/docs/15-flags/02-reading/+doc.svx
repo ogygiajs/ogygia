@@ -48,7 +48,7 @@ export const GET: RequestHandler = async (event) => {
 
 `pick` takes a map from each variant to a thing and gives this visitor their entry. TypeScript requires the map to cover every variant, and the return type is the union of its values. It has two forms.
 
-**With the context**, `flag.pick(c, map)` returns the visitor's value. A boolean flag's map has `off` and `on`:
+*With the context*, `flag.pick(c, map)` returns the visitor's value. A boolean flag's map has `off` and `on`:
 
 ```ts title=src/routes/+page.server.ts
 import { hero, promo } from '$lib/flags';
@@ -70,7 +70,7 @@ export const load: PageServerLoad = (event) => ({
 });
 ```
 
-**Without the context**, `flag.pick(map)` returns a page slot for the [server router](/docs/router/pages): the router supplies the request when it renders, so each visitor gets their variant's component. [Routing and federation](/docs/flags/routing#page-variants) shows it.
+*Without the context*, `flag.pick(map)` returns a page slot for the [server router](/docs/router/pages): the router supplies the request when it renders, so each visitor gets their variant's component. [Routing and federation](/docs/flags/routing#page-variants) shows it.
 
 `pick` earns its keep at three or more variants. For a boolean flag you call it, and for two variants a ternary reads as well. If a map lacks the visitor's variant (a JavaScript caller, a cast), `pick` falls back to the control's entry. An entry that is `null` or `undefined` counts as missing too, so `{ control: 'Banner', hidden: null }` gives the `hidden` visitors `'Banner'` ([#2310](https://github.com/ogygiajs/ogygia/issues/2310)). Give a non-control variant a value other than `null`, such as `false` or `''`, or make "nothing" the control.
 
@@ -124,9 +124,9 @@ export const load: PageServerLoad = (event) => ({
 
 Flags decide on the server, while the request is being answered:
 
-- **Server loads, form actions and endpoints** (`+page.server.ts`, `+layout.server.ts`, `+server.ts`), and the server router's loads, handlers and gates.
-- **Hooks**, from a handle that runs after `ogygia.handle()` in `sequence()`. The source runs inside `ogygia.handle()`. A read in a handle listed before it decides the flag for the whole request without the source: every later read in that request returns that answer, so a vendor's kill switch doesn't apply to it ([#2310](https://github.com/ogygiajs/ogygia/issues/2310)). Read flags only after `ogygia.handle()`. The server says [`flags_source_unprimed`](/e/flags_source_unprimed) only once per process, so later requests show nothing. That message asks you to list the plugin; if `flags()` is listed, look for a flag read in a handle before `ogygia.handle()` ([#2310](https://github.com/ogygiajs/ogygia/issues/2310)).
-- **Server-rendered components**, through [`requestEvent()`](/docs/regions/server-islands#request-event) from `ogygia`, which returns the request's `RequestEvent` during a server render and `null` in the browser. In a [server island](/docs/regions/server-islands) that's the island's own request, so the island decides per visitor even on a stored page ([Caching](/docs/flags/caching#postrender)).
+- *Server loads, form actions and endpoints* (`+page.server.ts`, `+layout.server.ts`, `+server.ts`), and the server router's loads, handlers and gates.
+- *Hooks*, from a handle that runs after `ogygia.handle()` in `sequence()`. The source runs inside `ogygia.handle()`. A read in a handle listed before it decides the flag for the whole request without the source: every later read in that request returns that answer, so a vendor's kill switch doesn't apply to it ([#2310](https://github.com/ogygiajs/ogygia/issues/2310)). Read flags only after `ogygia.handle()`. The server says [`flags_source_unprimed`](/e/flags_source_unprimed) only once per process, so later requests show nothing. That message asks you to list the plugin; if `flags()` is listed, look for a flag read in a handle before `ogygia.handle()` ([#2310](https://github.com/ogygiajs/ogygia/issues/2310)).
+- *Server-rendered components*, through [`requestEvent()`](/docs/regions/server-islands#request-event) from `ogygia`, which returns the request's `RequestEvent` during a server render and `null` in the browser. In a [server island](/docs/regions/server-islands) that's the island's own request, so the island decides per visitor even on a stored page ([Caching](/docs/flags/caching#postrender)).
 
 Build a server island's context the same way the page does. The island's request has no router `c.visitor`, so passing the raw event keys a signed-in visitor on their `og-vid` cookie, or on nobody, and they can see one variant in the page and another in the island. Use your own [`flagContext`](/docs/flags/visitor#where-the-id-comes-from), as `Offer.svelte` does below.
 

@@ -22,13 +22,13 @@ Each demo below rendered to HTML on the server, exactly like this paragraph. The
 - Each island is independent. One waking or updating never touches another.
 - State is local to each instance. Two of the same island do not share anything.
 
-> **The boundary is a wall.** When the Counter below counts up, this sentence does not re-render, does not diff, and costs nothing. That hard separation is what keeps a page fast no matter how many islands it holds.
+> *The boundary is a wall.* When the Counter below counts up, this sentence does not re-render, does not diff, and costs nothing. That hard separation is what keeps a page fast no matter how many islands it holds.
 
 ## Counter
 
 A minimal client island: local `$state` and two buttons. It is the smallest possible proof that a live component can live inside prose. Click either button.
 
-<Counter />
+<Counter/>
 
 It is placed with a single import and a single tag:
 
@@ -56,7 +56,7 @@ The component itself is plain Svelte 5 — nothing island-specific inside:
 
 A step up: this island runs an effect. Press start and it ticks on a timer, updating many times a second — and still the surrounding prose stays perfectly still, because the update lives entirely inside the island's boundary.
 
-<Stopwatch />
+<Stopwatch/>
 
 Same placement pattern, same wake hint:
 
@@ -89,7 +89,7 @@ The returned cleanup function is important: it stops the timer if the component 
 
 The most connected of the three. Drag the slider and it writes a new value to `--og-accent` on the document root. Because every accented element reads that token, the entire page recolors live — links, buttons, active states, and focus rings all at once.
 
-<Palette />
+<Palette/>
 
 Placed the same way as the others:
 
@@ -120,14 +120,14 @@ And the mechanism is just setting a CSS custom property from island state:
 
 Here is what is actually running on this page:
 
-| Demo      | Wakes on  | State                  | Reaches outside itself     |
-| --------- | --------- | ---------------------- | -------------------------- |
-| Counter   | `visible` | A single number        | No                         |
-| Stopwatch | `visible` | Elapsed time + a timer | No                         |
-| Palette   | `visible` | A hue value            | Yes — writes `--og-accent` |
+| Demo | Wakes on | State | Reaches outside itself |
+| --- | --- | --- | --- |
+| Counter | `visible` | A single number | No |
+| Stopwatch | `visible` | Elapsed time + a timer | No |
+| Palette | `visible` | A hue value | Yes — writes `--og-accent` |
 
 Notice that even Palette, which changes the whole page's color, does so through a single shared token rather than by re-rendering anything. It sets one CSS variable; the browser repaints. No prose re-runs, no other island is disturbed.
 
-> **The point.** You can scatter as many islands through a document as you like. Each one is a small, independent, live region in an otherwise static page — and the page stays fast because everything between the islands is HTML that never wakes.
+> *The point.* You can scatter as many islands through a document as you like. Each one is a small, independent, live region in an otherwise static page — and the page stays fast because everything between the islands is HTML that never wakes.
 
 For the deeper mechanics behind all this, read [live components](../guides/live-components). To see these demos alongside every other design element, visit the [kitchen sink](kitchen-sink).

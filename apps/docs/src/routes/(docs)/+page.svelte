@@ -326,7 +326,7 @@
 					<figure>
 						<figcaption>Markdown with live components in it</figcaption>
 						<div class="demo-code"><Region of={contentMarkdownCode} /></div>
-						<a href="/docs/content/collections">Markdown &amp; Shiki →</a>
+						<a href="/docs/content/collections">Markdown &amp; code →</a>
 					</figure>
 					<figure>
 						<figcaption>JSON through the same API</figcaption>

@@ -164,8 +164,8 @@ that returns a region repaints in a single flight — one round trip that both m
 RF-native content collections ship inside ogygia — `content()` mints Kit `prerender` / `query` /
 `query.live` remotes, and `get(id)` hands back `{ id, data, headings, body }` where `body` is a
 [region](https://ogygiajs.dev/docs/regions/held-regions) you render with `<Region>`. Import
-from `ogygia/content`; configure markdown via `ogygia({ content: { markdown } })`. `mdsvex` / `shiki`
-are optional peers.
+from `ogygia/content`; configure markdown via `ogygia({ content: { markdown } })`. `mdsvex` is a
+dependency of `@ogygia/content`, so it installs with it.
 
 ## Inspect regions from a script
 

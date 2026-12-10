@@ -7,7 +7,7 @@ related:
   - postrender/choose
 ---
 
-Postrender never asks you to mark a page as safe to share. It watches the render instead. When the first request for a page comes in, it notes everything the render reads that could differ between visitors, and once the response is ready it decides: store the page, or send it as it is and render it again next time. That decision is the **verdict**.
+Postrender never asks you to mark a page as safe to share. It watches the render instead. When the first request for a page comes in, it notes everything the render reads that could differ between visitors, and once the response is ready it decides: store the page, or send it as it is and render it again next time. That decision is the *verdict*.
 
 Three things have to hold for a page to be stored. The request has to be one that may use the store. The render has to read nothing personal. And the response has to be one a stranger could be sent. Each is a section below. The rest of the page covers how a stored page is keyed, what happens to requests with cookies, and what the stored copy keeps.
 
@@ -47,17 +47,17 @@ curl -s -o /dev/null -D - 'http://localhost:4173/blog?utm_source=mail' | grep -i
 
 ## Per-request reads {#reads}
 
-During the render, postrender notes any read of something that belongs to the visitor. The first one it sees is the **refusal**, and the page isn't stored. These count:
+During the render, postrender notes any read of something that belongs to the visitor. The first one it sees is the *refusal*, and the page isn't stored. These count:
 
-- **A cookie** read with `cookies.get()` that returns a value, or `cookies.getAll()` when there are any (refusal `cookie:<name>`, `cookies.getAll`).
-- **A personal header** read with `request.headers.get()` or `has()` when it's present (`header:<name>`). Personal headers are `cookie`, `authorization`, `proxy-authorization`, `accept-language`, `user-agent`, `referer`, `forwarded`, `x-forwarded-for`, `x-forwarded-host`, `x-real-ip`, `x-client-ip`, `x-api-key`, `x-user`, `x-user-id`, `x-session`, `x-session-id`, and any header whose name speaks of the client's address, place or identity (containing `client-ip`, `connecting-ip`, `country`, `city`, `geo`, `timezone`, `session`, `auth`, `token`, `user-id` and the like). Delivery headers such as `host`, `accept-encoding` and `sec-fetch-*` don't count.
-- **All the headers at once** while a personal one is present: a loop over them, `Object.fromEntries(request.headers)`, copying them into a new `Headers` or `Request`, or any of these on a `request.clone()` (`headers`).
-- **A `locals` value** that isn't empty, including a function such as a session getter, an `in` check or a listing of its keys (`locals.<key>`).
-- **`getClientAddress()`** (`client-address`), and any `platform` value except `platform.env`, `platform.caches` and the platform's `waitUntil` (`platform.<key>`).
-- **A `fetch`** to your own origin or a subdomain from a request that carries a cookie or `authorization`, since Kit forwards them (`fetch:credentials`).
-- **A [feature flag](/docs/flags/overview)** (`flag:<name>`), so a page under an A/B test never stores one variant. The `flags()` plugin has to be listed.
-- **Writing a cookie** with `cookies.set()` or `cookies.delete()` (`a cookie write`).
-- **Load promises streamed** after the document. The refusal is `streamed load (promise in page data)` when the promise is in the page's data or form, and `streamed load promises` otherwise.
+- *A cookie* read with `cookies.get()` that returns a value, or `cookies.getAll()` when there are any (refusal `cookie:<name>`, `cookies.getAll`).
+- *A personal header* read with `request.headers.get()` or `has()` when it's present (`header:<name>`). Personal headers are `cookie`, `authorization`, `proxy-authorization`, `accept-language`, `user-agent`, `referer`, `forwarded`, `x-forwarded-for`, `x-forwarded-host`, `x-real-ip`, `x-client-ip`, `x-api-key`, `x-user`, `x-user-id`, `x-session`, `x-session-id`, and any header whose name speaks of the client's address, place or identity (containing `client-ip`, `connecting-ip`, `country`, `city`, `geo`, `timezone`, `session`, `auth`, `token`, `user-id` and the like). Delivery headers such as `host`, `accept-encoding` and `sec-fetch-*` don't count.
+- *All the headers at once* while a personal one is present: a loop over them, `Object.fromEntries(request.headers)`, copying them into a new `Headers` or `Request`, or any of these on a `request.clone()` (`headers`).
+- *A `locals` value* that isn't empty, including a function such as a session getter, an `in` check or a listing of its keys (`locals.<key>`).
+- *`getClientAddress()`* (`client-address`), and any `platform` value except `platform.env`, `platform.caches` and the platform's `waitUntil` (`platform.<key>`).
+- *A `fetch`* to your own origin or a subdomain from a request that carries a cookie or `authorization`, since Kit forwards them (`fetch:credentials`).
+- *A [feature flag](/docs/flags/overview)* (`flag:<name>`), so a page under an A/B test never stores one variant. The `flags()` plugin has to be listed.
+- *Writing a cookie* with `cookies.set()` or `cookies.delete()` (`a cookie write`).
+- *Load promises streamed* after the document. The refusal is `streamed load (promise in page data)` when the promise is in the page's data or form, and `streamed load promises` otherwise.
 
 In dev, the refusal is printed once per path ([`postrender_stays_per_request`](/e/postrender_stays_per_request)), so a page that's almost shareable tells you which read keeps it per-request.
 
@@ -77,7 +77,7 @@ A visitor with a `currency` cookie makes this render per-request (`cookie:curren
 
 A read that comes back empty doesn't count. `cookies.get()` returning `undefined`, a header that isn't there, `locals.user` as `null`, an empty string, `false`, or an empty object or array: each is the same for every visitor without that cookie or session, so the page can still be stored.
 
-That render is the **canonical copy**: the page as a first-time, signed-out visitor sees it. In the pricing example, a visitor with no `currency` cookie renders the USD page, and it's stored. Once it's stored, every visitor is served it, those with a `currency` cookie included, because a hit is served before any load runs. Everything that has to differ per visitor belongs in one of the [personal parts](/docs/postrender/personal-parts) instead.
+That render is the *canonical copy*: the page as a first-time, signed-out visitor sees it. In the pricing example, a visitor with no `currency` cookie renders the USD page, and it's stored. Once it's stored, every visitor is served it, those with a `currency` cookie included, because a hit is served before any load runs. Everything that has to differ per visitor belongs in one of the [personal parts](/docs/postrender/personal-parts) instead.
 
 The same rule makes a signed-in page unsafe to leave eligible; see [Opt out pages that depend on the visitor](/docs/postrender/choose#opt-out).
 
@@ -113,11 +113,11 @@ The wait never hangs. If the first render throws, or another plugin answers that
 
 A stored page is keyed by its URL's pathname as the URL carries it, still encoded, and nothing else. There's one copy of `/blog/hello` for every visitor:
 
-- **The trailing slash counts.** `/docs/intro` and `/docs/intro/` are two pages, as they are to Kit and to a CDN.
-- **The pathname stays encoded.** `/x/a%2Fb` and `/x/a/b` are two pages, as they are two routes to Kit. Each path has one spelling: `%2f` and `%2F` are one key, and an escape of a plain letter, digit or `-._~` is read as that character. You can clear a page by its decoded or its encoded path: `/café` and `/caf%C3%A9` name the same page.
-- **The copy belongs to its host.** It's served only on the host it was rendered for: a request on another host renders its own copy. Two hosts that serve the same path take turns at its one stored copy, so a multi-host app renders a page again each time the host changes. One deploy per host keeps each host's pages stored.
-- **No header varies it.** Language, device and cookies don't pick a copy. A page that would differ by `accept-language` reads that header, which keeps it per-request.
-- **The query string never reaches the store**, as above.
+- *The trailing slash counts.* `/docs/intro` and `/docs/intro/` are two pages, as they are to Kit and to a CDN.
+- *The pathname stays encoded.* `/x/a%2Fb` and `/x/a/b` are two pages, as they are two routes to Kit. Each path has one spelling: `%2f` and `%2F` are one key, and an escape of a plain letter, digit or `-._~` is read as that character. You can clear a page by its decoded or its encoded path: `/café` and `/caf%C3%A9` name the same page.
+- *The copy belongs to its host.* It's served only on the host it was rendered for: a request on another host renders its own copy. Two hosts that serve the same path take turns at its one stored copy, so a multi-host app renders a page again each time the host changes. One deploy per host keeps each host's pages stored.
+- *No header varies it.* Language, device and cookies don't pick a copy. A page that would differ by `accept-language` reads that header, which keeps it per-request.
+- *The query string never reaches the store*, as above.
 
 Each copy also records the build that stored it, Kit's `version.name`. A copy is served only to that build, so after a deploy every page renders once more ([A deploy clears the old build](/docs/postrender/invalidate#deploy)).
 
@@ -126,7 +126,7 @@ Each copy also records the build that stored it, Kit's `version.name`. A copy is
 A request that carries a `cookie` or `authorization` header is treated with care, even when its render reads neither:
 
 - When the page is stored, the request is served the stored copy, like any other.
-- When it isn't, the page renders for that request, the render is **not** stored, and the response is stamped `private, no-store` if the app set no `cache-control`.
+- When it isn't, the page renders for that request, the render is *not* stored, and the response is stamped `private, no-store` if the app set no `cache-control`.
 
 So a stored page only ever comes from a request with no cookie and no `authorization`. The reason is that the render isn't the only code that can read them. A `handle` that runs before `ogygia.handle()` can read the session and change the page without the render reading anything, and postrender only watches from inside ogygia's handle. A server you call can see cookies your code passed along without reading them. Storing only renders made without credentials rules those out.
 
@@ -155,7 +155,7 @@ A page whose `content-security-policy` or `content-security-policy-report-only` 
 
 Postrender knows only what the render reads through Kit's request event. It can't tell that these differ per visitor:
 
-- **The clock and randomness.** `new Date()` or `Math.random()` in a load is true for the first render and then stored. Render those in a [server island](/docs/postrender/personal-parts#server-island).
-- **A per-request value in the HTML**, such as a token your load mints, is frozen into the stored copy. A CSP nonce is caught, because the header carries it ([above](#csp)).
-- **A hook before ogygia's.** A `handle` placed before `ogygia.handle()` that reads a cookie and changes the response, or picks a different route, isn't watched. A `locals` value it sets is seen when the render reads it.
-- **A module-level value** that one request sets and the next one reads, such as a cache keyed by user in a module.
+- *The clock and randomness.* `new Date()` or `Math.random()` in a load is true for the first render and then stored. Render those in a [server island](/docs/postrender/personal-parts#server-island).
+- *A per-request value in the HTML*, such as a token your load mints, is frozen into the stored copy. A CSP nonce is caught, because the header carries it ([above](#csp)).
+- *A hook before ogygia's.* A `handle` placed before `ogygia.handle()` that reads a cookie and changes the response, or picks a different route, isn't watched. A `locals` value it sets is seen when the render reads it.
+- *A module-level value* that one request sets and the next one reads, such as a cache keyed by user in a module.

@@ -32,14 +32,14 @@ islands that did not hydrate cleanly:
 
 Each island gets one status:
 
-| Status      | What happened                                                                                  | Fails `toHydrateCleanly()` |
-| ----------- | ---------------------------------------------------------------------------------------------- | -------------------------- |
-| `failed`    | Its module threw while it loaded or mounted. `reason` has the error's first line.              | yes                        |
-| `recovered` | Svelte threw the server's DOM away and rendered it again, with the runtime's reason.           | yes                        |
-| `healed`    | Another script edited the island before it woke, and the runtime put the server's markup back. | yes                        |
-| `changed`   | The browser's first render differs from the server's. `diff` holds the difference.             | yes                        |
-| `asleep`    | It hasn't woken yet, such as a `visible` island below the fold.                                | no                         |
-| `clean`     | It woke from the server's markup with nothing changed.                                         | no                         |
+| Status | What happened | Fails `toHydrateCleanly()` |
+| --- | --- | --- |
+| `failed` | Its module threw while it loaded or mounted. `reason` has the error's first line. | yes |
+| `recovered` | Svelte threw the server's DOM away and rendered it again, with the runtime's reason. | yes |
+| `healed` | Another script edited the island before it woke, and the runtime put the server's markup back. | yes |
+| `changed` | The browser's first render differs from the server's. `diff` holds the difference. | yes |
+| `asleep` | It hasn't woken yet, such as a `visible` island below the fold. | no |
+| `clean` | It woke from the server's markup with nothing changed. | no |
 
 An `asleep` island passes because there's nothing to check yet. To check one, wake it first (scroll it into view, click it) and call `hydration()` again.
 
@@ -49,18 +49,18 @@ An `asleep` island passes because there's nothing to check yet. To check one, wa
 
 Each entry of `islands` has:
 
-| Field                  | What it holds                                                                                                                                                                                            |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`, `fp`           | The island's component name and its fingerprint.                                                                                                                                                         |
-| `key`                  | The instance, such as `Carousel#2` ([Instance keys](#instance-keys)).                                                                                                                                    |
-| `wake`                 | Its wake schedule.                                                                                                                                                                                       |
-| `status`, `reason`     | One of the [statuses](#statuses), and why.                                                                                                                                                               |
-| `diff`                 | For any status but `clean`, when the server's markup was snapshotted: `{ hunks, removed, added, partial }`, else `null`. `partial` means there were too many changes and only where they start is shown. |
-| `t0`, `done`           | When it began to wake and when it could respond, in ms on the page's clock, or `null` if it hasn't woken.                                                                                                |
-| `attributesOnly`       | For `changed`: `true` when the elements and text are the same and only attributes differ.                                                                                                                |
-| `attributes`           | With `attributesOnly`, each difference as `{ tag, name, from, to }` (`null` for absent).                                                                                                                 |
-| `inputDuringHydration` | `true` when a pointer, a key press or focus landed on the island while it hydrated.                                                                                                                      |
-| `ignored`              | The attribute changes `ignoreAttributes` left out.                                                                                                                                                       |
+| Field | What it holds |
+| --- | --- |
+| `name`, `fp` | The island's component name and its fingerprint. |
+| `key` | The instance, such as `Carousel#2` ([Instance keys](#instance-keys)). |
+| `wake` | Its wake schedule. |
+| `status`, `reason` | One of the [statuses](#statuses), and why. |
+| `diff` | For any status but `clean`, when the server's markup was snapshotted: `{ hunks, removed, added, partial }`, else `null`. `partial` means there were too many changes and only where they start is shown. |
+| `t0`, `done` | When it began to wake and when it could respond, in ms on the page's clock, or `null` if it hasn't woken. |
+| `attributesOnly` | For `changed`: `true` when the elements and text are the same and only attributes differ. |
+| `attributes` | With `attributesOnly`, each difference as `{ tag, name, from, to }` (`null` for absent). |
+| `inputDuringHydration` | `true` when a pointer, a key press or focus landed on the island while it hydrated. |
+| `ignored` | The attribute changes `ignoreAttributes` left out. |
 
 Since `t0` and `done` share the page's clock with a [recorded session](/docs/testing/sessions), one report tells you which step of a test woke an island.
 

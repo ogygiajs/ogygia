@@ -47,8 +47,8 @@ federate({
 
 A widget is a function that takes the props and `{ user, request, url }`, and returns anything with an `html` field, or a promise of one. A [held region](/docs/regions/held-regions) from `region(Component, props)` is that already: your app awaits it, which renders the component. Import the component with `region: 'raw'`, so its scoped CSS becomes a real stylesheet that travels with the HTML. Islands inside it keep their own `wake` settings and wake on the other team's page ([Foreign islands](/docs/federation/islands)).
 
-- **`user`** is the visitor the caller signed into the call, or `undefined` for an anonymous call ([Visitor identity](/docs/federation/identity)).
-- **`request`** and **`url`** are the call's own: a `GET` to `/og/fragment/<name>` on your app. `request` is the raw call, headers included, the unverified `x-og-user` too ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 13). Read identity only from `user`.
+- *`user`* is the visitor the caller signed into the call, or `undefined` for an anonymous call ([Visitor identity](/docs/federation/identity)).
+- *`request`* and *`url`* are the call's own: a `GET` to `/og/fragment/<name>` on your app. `request` is the raw call, headers included, the unverified `x-og-user` too ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 13). Read identity only from `user`.
 
 A widget that returns `{ html: null }`, or nothing, answers 500. The answer's HTML has its asset URLs made absolute to your origin, and [server islands](/docs/federation/remote-regions#nested-server-islands) inside it work on the caller's page.
 

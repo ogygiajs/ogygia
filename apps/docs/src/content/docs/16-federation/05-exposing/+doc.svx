@@ -92,25 +92,25 @@ Your loads, actions, layouts and error boundaries run as for any request. Flags 
 
 Your app lifts the page's HTML into a JSON document and answers it with a 200, whatever the page's own status:
 
-| Field      | What it holds                                                                                                                             |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `status`   | The page's status: 200, the status of your own error page, or 404 when no route matched.                                                  |
-| `location` | For a redirect (301, 302, 303, 307, 308), its target, in your own address space.                                                          |
-| `title`    | The page's `<title>` as plain text.                                                                                                       |
-| `css`      | The `<link rel="stylesheet">` and `<style>` tags of its head, asset URLs made absolute to your origin.                                    |
-| `head`     | Its SEO and social `<meta>` tags and canonical link. Not `charset`, `viewport`, `http-equiv` or ogygia's own `ogygia-*` metas.            |
-| `body`     | The body's HTML. Island code, chunks, images and region URLs point at your origin; links between your pages stay as you wrote them.       |
-| `runtime`  | The absolute URL of your ogygia runtime, which wakes the islands in the body on another app's page.                                       |
-| `path`     | Your own path for the page, `base` plus the route, which shells file their stored copies under ([Cross-app thaw](/docs/federation/thaw)). |
-| `sources`  | The data-source receipts the render read, with any it took from its own peers.                                                            |
-| `build`    | Your build id, Kit's `version.name`.                                                                                                      |
-| `trace`    | The trace and span id of this render. `server_ms` is how long it took, also sent as `Server-Timing: og-fragment;dur=`.                    |
+| Field | What it holds |
+| --- | --- |
+| `status` | The page's status: 200, the status of your own error page, or 404 when no route matched. |
+| `location` | For a redirect (301, 302, 303, 307, 308), its target, in your own address space. |
+| `title` | The page's `<title>` as plain text. |
+| `css` | The `<link rel="stylesheet">` and `<style>` tags of its head, asset URLs made absolute to your origin. |
+| `head` | Its SEO and social `<meta>` tags and canonical link. Not `charset`, `viewport`, `http-equiv` or ogygia's own `ogygia-*` metas. |
+| `body` | The body's HTML. Island code, chunks, images and region URLs point at your origin; links between your pages stay as you wrote them. |
+| `runtime` | The absolute URL of your ogygia runtime, which wakes the islands in the body on another app's page. |
+| `path` | Your own path for the page, `base` plus the route, which shells file their stored copies under ([Cross-app thaw](/docs/federation/thaw)). |
+| `sources` | The data-source receipts the render read, with any it took from its own peers. |
+| `build` | Your build id, Kit's `version.name`. |
+| `trace` | The trace and span id of this render. `server_ms` is how long it took, also sent as `Server-Timing: og-fragment;dur=`. |
 
 ## Limits
 
-- **Only the document crosses.** Your response's headers stay on your side, `set-cookie` and `cache-control` included. A cookie a load sets never reaches the visitor through a shell, so set cookies in the shell's app.
-- **Only the table is exposed.** Kit's file routes, `+server.ts` endpoints and other handles of your app aren't reachable through `/og/fragment/page`.
-- **The page context stays yours.** A page's [context](/docs/data-state/state-context#context) reaches its own body only, never the shell's chrome.
-- **`page` is the shell's in the browser.** Your islands render on the server with your page store, and read the shell's once they hydrate there ([Foreign islands](/docs/federation/islands#page-store)).
+- *Only the document crosses.* Your response's headers stay on your side, `set-cookie` and `cache-control` included. A cookie a load sets never reaches the visitor through a shell, so set cookies in the shell's app.
+- *Only the table is exposed.* Kit's file routes, `+server.ts` endpoints and other handles of your app aren't reachable through `/og/fragment/page`.
+- *The page context stays yours.* A page's [context](/docs/data-state/state-context#context) reaches its own body only, never the shell's chrome.
+- *`page` is the shell's in the browser.* Your islands render on the server with your page store, and read the shell's once they hydrate there ([Foreign islands](/docs/federation/islands#page-store)).
 
 [Non-ogygia hosts](/docs/federation/other-hosts#endpoints) lists every status `/og/fragment/page` answers with.

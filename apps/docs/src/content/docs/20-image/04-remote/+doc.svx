@@ -30,29 +30,29 @@ export default defineConfig({
 
 There are two kinds of remote image, and they differ in when the URL is known:
 
-| You know the URL…             | Write                                 | Fetched by                                        | Kept                                                                                                                                                                                 |
-| ----------------------------- | ------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| at build                      | `import.meta.og.image('https://…')`   | the build, into its cache, asked again each build | forever, named by its bytes                                                                                                                                                          |
+| You know the URL… | Write | Fetched by | Kept |
+| --- | --- | --- | --- |
+| at build | `import.meta.og.image('https://…')` | the build, into its cache, asked again each build | forever, named by its bytes |
 | only at request (a CMS entry) | `remoteImage(url, { width, height })` | the image endpoint on the first ask, or the build | `remote.maxAge` (default one day) at the image endpoint, or the CDN's own rules with `cloudflare()` links or `vercel()`; a prerendered page writes the file once, named by its bytes |
 
 ## Allowed hosts {#hosts}
 
 `image({ remote: { hosts } })` is the list, and every other host is refused. An entry is a host name, with a port when it isn't the default:
 
-- **`'images.example.com'`** takes that host only.
-- **`'*.cdn.example.com'`** takes every name below it, one level or more: `a.cdn.example.com` and `a.b.cdn.example.com`, not `cdn.example.com` itself.
-- **`'http://127.0.0.1:4100'`** takes plain HTTP from that host, for a test server or an intranet, and only HTTP: list the host again without `http://` to take HTTPS from it too. An entry without `http://` takes `https://` only.
+- *`'images.example.com'`* takes that host only.
+- *`'*.cdn.example.com'`* takes every name below it, one level or more: `a.cdn.example.com` and `a.b.cdn.example.com`, not `cdn.example.com` itself.
+- *`'http://127.0.0.1:4100'`* takes plain HTTP from that host, for a test server or an intranet, and only HTTP: list the host again without `http://` to take HTTPS from it too. An entry without `http://` takes `https://` only.
 
 An entry takes no path and no address range. `*.` never goes over a suffix anyone can host under, such as `*.co.uk`, `*.github.io`, `*.vercel.app`, `*.workers.dev`, `*.s3.amazonaws.com`, `*.googleapis.com` or a shared image CDN's name (with or without DNS's trailing dot): list your own name below it (`*.mysite.github.io`). An entry that names a host itself takes every path on it, so a storage host that serves every tenant's files under one name lets every tenant's images through. List your own bucket's or account's name where the service gives you one. A bad entry fails the build with [`image_option_invalid`](/e/image_option_invalid).
 
 The other keys set the limits every remote fetch runs under:
 
-| Option     | Default              | What it does                                                                              |
-| ---------- | -------------------- | ----------------------------------------------------------------------------------------- |
-| `hosts`    | required             | The hosts above. At least one.                                                            |
+| Option | Default | What it does |
+| --- | --- | --- |
+| `hosts` | required | The hosts above. At least one. |
 | `maxBytes` | `20_000_000` (20 MB) | The most bytes one image may have. The body is counted as it arrives and dropped past it. |
-| `timeout`  | `10_000` (10 s)      | How long one fetch may take, in milliseconds, its redirects and body included.            |
-| `maxAge`   | `86_400` (one day)   | How long, in seconds, a file made from a `remoteImage()` is kept. 1 or more.              |
+| `timeout` | `10_000` (10 s) | How long one fetch may take, in milliseconds, its redirects and body included. |
+| `maxAge` | `86_400` (one day) | How long, in seconds, a file made from a `remoteImage()` is kept. 1 or more. |
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -84,9 +84,9 @@ export default defineConfig({
 
 The build and the image endpoint fetch the same way:
 
-- **Redirects** are followed by ogygia itself, at most 3, and each one's host must be listed too, so a listed host can't hand over a file from one that isn't.
-- **The answer** must be a `200` (or a `304` that keeps the build's copy), uncompressed (no `content-encoding` but `identity`), with an image `content-type`, and bytes that really are a PNG, JPEG, WebP, AVIF, GIF or TIFF. Anything else is refused, a `206` or a gzipped image included.
-- **Private addresses.** A host an entry names itself (`'cms.intranet.example'`, `'http://127.0.0.1:4100'`) is trusted wherever it points, so an intranet's server or a test server works. A host taken only by a `*.` entry is a name someone below the listed one chose, so it's fetched from only when every address it resolves to is public: never a loopback, private, link-local (a cloud's metadata address), shared or reserved one. The check runs on the address the connection is made to, so a name can't answer a public address first and a private one after. To fetch from a private host, list it by name.
+- *Redirects* are followed by ogygia itself, at most 3, and each one's host must be listed too, so a listed host can't hand over a file from one that isn't.
+- *The answer* must be a `200` (or a `304` that keeps the build's copy), uncompressed (no `content-encoding` but `identity`), with an image `content-type`, and bytes that really are a PNG, JPEG, WebP, AVIF, GIF or TIFF. Anything else is refused, a `206` or a gzipped image included.
+- *Private addresses.* A host an entry names itself (`'cms.intranet.example'`, `'http://127.0.0.1:4100'`) is trusted wherever it points, so an intranet's server or a test server works. A host taken only by a `*.` entry is a name someone below the listed one chose, so it's fetched from only when every address it resolves to is public: never a loopback, private, link-local (a cloud's metadata address), shared or reserved one. The check runs on the address the connection is made to, so a name can't answer a public address first and a private one after. To fetch from a private host, list it by name.
 
 ## Build-time images {#build}
 
@@ -113,8 +113,8 @@ In markdown, a body image or a frontmatter URL on a listed host becomes a descri
 
 Each image is fetched once into `node_modules/.ogygia/image/remote/`, with its `etag` and `last-modified`. Every build asks again with them, once per image, and a `304` keeps the copy, so an unchanged image isn't downloaded again. Keep that folder between CI runs, like the rest of the build cache. The dev server asks once per start.
 
-- **The host can't be reached, or answers an error**, and the build has a copy: it uses the copy and warns with [`image_remote_stale`](/e/image_remote_stale). An offline build still works, but may show an old image.
-- **No copy**: the build fails with [`image_remote_failed`](/e/image_remote_failed), saying why: the status, the timeout, too large, too many redirects, or not an image.
+- *The host can't be reached, or answers an error*, and the build has a copy: it uses the copy and warns with [`image_remote_stale`](/e/image_remote_stale). An offline build still works, but may show an old image.
+- *No copy*: the build fails with [`image_remote_failed`](/e/image_remote_failed), saying why: the status, the timeout, too large, too many redirects, or not an image.
 
 ```txt
 node_modules/.ogygia/image/remote/
@@ -126,12 +126,12 @@ node_modules/.ogygia/image/remote/
 
 A CMS page learns its images when it's asked for. `remoteImage(url, options)` makes a descriptor of one in a server load, with no build step:
 
-| Option    | What it is                                                                           |
-| --------- | ------------------------------------------------------------------------------------ |
-| `width`   | The image's own width, in pixels. Required, a whole number from 1 to 99999.          |
-| `height`  | The image's own height. Required, the same. `width × height` is at most 268,402,689. |
-| `alt`     | Alt text the image carries, read back as `descriptor.alt`.                           |
-| `version` | A string or number that changes when the bytes behind the URL do (a CMS revision).   |
+| Option | What it is |
+| --- | --- |
+| `width` | The image's own width, in pixels. Required, a whole number from 1 to 99999. |
+| `height` | The image's own height. Required, the same. `width × height` is at most 268,402,689. |
+| `alt` | Alt text the image carries, read back as `descriptor.alt`. |
+| `version` | A string or number that changes when the bytes behind the URL do (a CMS revision). |
 
 `width` and `height` are the image's own: the page reserves its box from them, so ask the CMS for them. A file is never made larger than the image really is (sharp and Cloudflare only shrink a remote source), but the `srcset` is planned from the size you state, so a size larger than the real one lists wide files that are no sharper, only bigger to download.
 
@@ -175,11 +175,11 @@ export async function load({ params }) {
 
 ### How the files are made {#request-files}
 
-- **On a live server and in dev**, the image endpoint fetches the URL the first time a file is asked for, under `hosts`, `maxBytes`, `timeout` and the redirect rule, and makes the file. The URL rides in the file's signed URL (`…/.remote/<the URL, base64url>.avif`), so nobody can make the endpoint fetch another one. All the files of one URL asked at once share one fetch. At most 16 fetches run at once; more wait in a line like the endpoint's encodes ([Limits](/docs/image/files#limits)).
-- **On a prerendered page**, the build fetches it the same way and into the same cache as a build-time remote image, and makes its files as static files named by the bytes it got, not by the URL. A URL whose bytes change gets new file names in the next build. A build with no `remote` set fails with [`image_unsettled`](/e/image_unsettled), naming the host to list.
-- **With `cloudflare()` links**, a file is `/cdn-cgi/image/<options>/https://images.cms.example.com/…`, made by Cloudflare's CDN from the URL. The zone must allow that origin ([Cloudflare](/docs/image/deploy#cloudflare)). With `cloudflare({ links: false })`, the Worker's endpoint fetches the URL itself and makes the file with the Images binding.
-- **With `vercel()`**, a file is `/_vercel/image?url=https%3A%2F%2Fimages.cms.example.com%2F…`, and Vercel fetches only from the hosts its `images.remotePatterns` lists ([Vercel](/docs/image/deploy#vercel-remote)).
-- **Rendered only in the browser**, a `remoteImage()` shows its original URL: the browser can't check the host against the list, and a link would have a CDN fetch it.
+- *On a live server and in dev*, the image endpoint fetches the URL the first time a file is asked for, under `hosts`, `maxBytes`, `timeout` and the redirect rule, and makes the file. The URL rides in the file's signed URL (`…/.remote/<the URL, base64url>.avif`), so nobody can make the endpoint fetch another one. All the files of one URL asked at once share one fetch. At most 16 fetches run at once; more wait in a line like the endpoint's encodes ([Limits](/docs/image/files#limits)).
+- *On a prerendered page*, the build fetches it the same way and into the same cache as a build-time remote image, and makes its files as static files named by the bytes it got, not by the URL. A URL whose bytes change gets new file names in the next build. A build with no `remote` set fails with [`image_unsettled`](/e/image_unsettled), naming the host to list.
+- *With `cloudflare()` links*, a file is `/cdn-cgi/image/<options>/https://images.cms.example.com/…`, made by Cloudflare's CDN from the URL. The zone must allow that origin ([Cloudflare](/docs/image/deploy#cloudflare)). With `cloudflare({ links: false })`, the Worker's endpoint fetches the URL itself and makes the file with the Images binding.
+- *With `vercel()`*, a file is `/_vercel/image?url=https%3A%2F%2Fimages.cms.example.com%2F…`, and Vercel fetches only from the hosts its `images.remotePatterns` lists ([Vercel](/docs/image/deploy#vercel-remote)).
+- *Rendered only in the browser*, a `remoteImage()` shows its original URL: the browser can't check the host against the list, and a link would have a CDN fetch it.
 
 ### Files that expire {#max-age}
 
@@ -191,12 +191,12 @@ Each URL's windows start at a point of their own, so a server's remote files don
 
 A refusal is never kept by a browser or a CDN (`no-store`), and the server says it once per URL while it keeps failing, with [`image_remote_refused`](/e/image_remote_refused). A URL that failed isn't fetched again for 30 seconds; its files get the same answer meanwhile.
 
-| Status | When                                                                                                                                                                          |
-| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `404`  | The host isn't listed (also one listed when the page rendered and taken out since), a redirect leaves the list, or a `*.` host resolves to a private address.                 |
-| `413`  | The image is past `maxBytes`.                                                                                                                                                 |
-| `504`  | The fetch took longer than `timeout`.                                                                                                                                         |
-| `502`  | The host answered an error status or no answer, or sent something that isn't a PNG, JPEG, WebP, AVIF, GIF or TIFF image or doesn't decode as one (a file cut short included). |
+| Status | When |
+| --- | --- |
+| `404` | The host isn't listed (also one listed when the page rendered and taken out since), a redirect leaves the list, or a `*.` host resolves to a private address. |
+| `413` | The image is past `maxBytes`. |
+| `504` | The fetch took longer than `timeout`. |
+| `502` | The host answered an error status or no answer, or sent something that isn't a PNG, JPEG, WebP, AVIF, GIF or TIFF image or doesn't decode as one (a file cut short included). |
 
 When a `502` or `504` comes just after a window ended, a server that still keeps the file of the window before answers that file instead, sent to be kept 30 seconds. A host that's down for a while doesn't take its images away at once; one window later, with no newer file, the refusal is answered.
 

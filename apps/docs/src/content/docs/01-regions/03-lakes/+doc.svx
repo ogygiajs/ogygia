@@ -7,9 +7,9 @@ related:
   - regions/held-regions
 ---
 
-Unmarked markup on a `csr = false` page already costs nothing. The cost appears once that markup sits **inside** an island: everything a hydrating component renders compiles into the island's client bundle. That includes long prose, a prerendered chart, a highlighted code block or a gallery that never changes.
+Unmarked markup on a `csr = false` page already costs nothing. The cost appears once that markup sits *inside* an island: everything a hydrating component renders compiles into the island's client bundle. That includes long prose, a prerendered chart, a highlighted code block or a gallery that never changes.
 
-A **lake** takes a subtree back out. You mark its import with `wake: 'none'` inside the island's own file. The lake renders on the server like anything else, but its code ships in no bundle. When the island hydrates, ogygia lifts the lake's HTML out of the way, lets the island hydrate around it, and puts it back.
+A *lake* takes a subtree back out. You mark its import with `wake: 'none'` inside the island's own file. The lake renders on the server like anything else, but its code ships in no bundle. When the island hydrates, ogygia lifts the lake's HTML out of the way, lets the island hydrate around it, and puts it back.
 
 ```svelte title=src/routes/+page.svelte
 <script>
@@ -46,7 +46,7 @@ The island below is interactive, and its counter counts. The snapshot inside it 
 </script>
 
 <div class="doc-demo">
-  <LakeDemo />
+  <LakeDemo/>
 </div>
 
 ## Use cases {#when-to-use-a-lake}
@@ -86,15 +86,15 @@ In the example, `Article` is an island, so `Reactions` hydrates with it. `Prose`
 
 A plain lake keeps the HTML it was rendered with. When the island around it hides the lake and shows it again (an `{#if}`, a tab switch), the lake comes back with that same HTML.
 
-A **live** lake can refresh. Mark it `render: 'live'`, and `wake` becomes its revalidation schedule (`load`, `idle`, `visible` or a media query). When the island mounts the lake again, the lake shows the HTML it had at once, then fetches fresh HTML from the signed endpoint on that schedule and swaps it in. On a page served from [postrender](/docs/postrender/personal-parts#live-lake)'s store, a live lake also revalidates when the page first loads, so a stored page's header can show the visitor's own data.
+A *live* lake can refresh. Mark it `render: 'live'`, and `wake` becomes its revalidation schedule (`load`, `idle`, `visible` or a media query). When the island mounts the lake again, the lake shows the HTML it had at once, then fetches fresh HTML from the signed endpoint on that schedule and swaps it in. On a page served from [postrender](/docs/postrender/personal-parts#live-lake)'s store, a live lake also revalidates when the page first loads, so a stored page's header can show the visitor's own data.
 
 In the example, `Sidebar` is an island the page places with `wake: 'load'`, and `Prices` is a live lake inside it. Each time the visitor opens the panel again, it shows the last prices at once and fetches new ones when the browser is idle.
 
 Tune a live lake in a [preset](/docs/reference/api#ogygiavite-presets):
 
-- **`maxAge`**: how old the remembered HTML may get before it counts as expired. Use a duration string (`'10m'`). A bare number here means milliseconds, unlike a server island's `maxAge`, which is seconds.
-- **`onExpire`**: what an expired lake does when it mounts again. `'fetch'` (the default for a live lake) fetches fresh HTML; `'empty'` mounts empty. With revalidation off, the default is `'empty'`, and `'fetch'` fails the build ([`region_import_invalid`](/e/region_import_invalid)).
-- **`revalidate`**: the revalidation schedule, used only when the preset sets no `wake` (a `wake` always wins). Use `false`, with no `wake`, to turn revalidation off.
+- *`maxAge`*: how old the remembered HTML may get before it counts as expired. Use a duration string (`'10m'`). A bare number here means milliseconds, unlike a server island's `maxAge`, which is seconds.
+- *`onExpire`*: what an expired lake does when it mounts again. `'fetch'` (the default for a live lake) fetches fresh HTML; `'empty'` mounts empty. With revalidation off, the default is `'empty'`, and `'fetch'` fails the build ([`region_import_invalid`](/e/region_import_invalid)).
+- *`revalidate`*: the revalidation schedule, used only when the preset sets no `wake` (a `wake` always wins). Use `false`, with no `wake`, to turn revalidation off.
 
 With neither `wake` nor `revalidate`, a live lake revalidates on `'load'`. With no `maxAge`, its remembered HTML never expires.
 
@@ -148,7 +148,7 @@ export default defineConfig({
 A lake also works at the top of a layout, as site chrome, and it keeps working on pages Kit hydrates. Mark the header's import with `wake: 'none'`:
 
 - On a `csr = false` page, the header is plain server HTML.
-- On a `csr = true` page, Kit hydrates the document but **adopts** the lake: the server element stays exactly as it was, and the header's code ships in no bundle, not even Kit's.
+- On a `csr = true` page, Kit hydrates the document but *adopts* the lake: the server element stays exactly as it was, and the header's code ships in no bundle, not even Kit's.
 
 Everything inside the lake stays on ogygia's runtime on both kinds of page. A [server island](/docs/regions/server-islands) inside the header (an account menu, a cart count) still fetches, and a `wake: 'interaction'` search box inside it still wakes on the first click. Kit never hydrates inside a lake.
 
@@ -194,8 +194,8 @@ After an SPA navigation with ogygia's router, a lake inside kept layout chrome s
 
 ## Do and don't
 
-- **Do** put the heaviest static content inside an island (prose, charts, code) in a lake.
-- **Do** use `render: 'live'`, inside an island, when a lake's HTML has to refresh.
-- **Do** mark a header `wake: 'none'` in a layout to keep it static on `csr = true` pages too.
-- **Don't** put interactive UI in a lake directly. Nest a [client island](/docs/regions/client-islands) inside it.
-- **Don't** mark static markup that isn't inside an island. It ships no code without a mark.
+- *Do* put the heaviest static content inside an island (prose, charts, code) in a lake.
+- *Do* use `render: 'live'`, inside an island, when a lake's HTML has to refresh.
+- *Do* mark a header `wake: 'none'` in a layout to keep it static on `csr = true` pages too.
+- *Don't* put interactive UI in a lake directly. Nest a [client island](/docs/regions/client-islands) inside it.
+- *Don't* mark static markup that isn't inside an island. It ships no code without a mark.

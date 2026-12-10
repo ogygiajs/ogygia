@@ -80,7 +80,18 @@
 			return found;
 		}
 
-		// FNV-1a → base36 (mirrors the build-time `remark-code-ids` hash, so a fallback id matches).
+		function code_text(code: Element): string {
+			const walk = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
+			let out = '';
+			for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+				const el = n.parentElement;
+				if (!el || el.closest('.ln, [aria-hidden="true"]')) continue;
+				if (typeof el.checkVisibility === 'function' && !el.checkVisibility()) continue;
+				out += n.nodeValue ?? '';
+			}
+			return out;
+		}
+
 		function hash_code(text: string): string {
 			// oxlint-disable-next-line ogygia/one-hash -- a client island's own copy of core's fnv1a32 (no server module in its bundle)
 			let h = 2166136261;
@@ -91,12 +102,12 @@
 			return (h >>> 0).toString(36);
 		}
 
-		// Build-time `remark-code-ids` already gave every block a stable `slug-code-<hash>` id in the SSR
-		// HTML — this only fires for blocks a live region inserts after load, matching the same scheme.
 		function assign_id(pre: Element): string {
 			if (pre.id) return pre.id;
 			const sec = section_id(pre);
-			const text = ((pre.querySelector('code') || pre).textContent ?? '').replace(WS_G, ' ').trim();
+			const text = code_text(pre.querySelector('code') || pre)
+				.replace(WS_G, ' ')
+				.trim();
 			const h = hash_code(text);
 			const base = sec ? `${sec}-code-${h}` : `code-${h}`;
 			let id = base;
@@ -181,8 +192,7 @@
 			);
 			// oxlint-disable-next-line ogygia/owned-effects -- on the button it made, which it lives and goes with
 			btn.addEventListener('click', () => {
-				const code = pre.querySelector('code') || pre;
-				const text = (code as HTMLElement).innerText || code.textContent || '';
+				const text = code_text(pre.querySelector('code') || pre);
 				// oxlint-disable-next-line ogygia/no-silent-failures -- the clipboard refused (no permission); the button stays as it was
 				navigator.clipboard?.writeText(text).then(copy_ticked, () => {});
 			});
@@ -206,9 +216,6 @@
 			attributeFilter: ['hidden', 'open']
 		});
 
-		// Heading permalinks (the rehype-added `.og-heading-anchor`) are plain `<a href="#id">` with no
-		// island of their own — delegate here so following one also focuses its heading, same as a code
-		// block. The hash nav handles the scroll; we just add the ring.
 		const on_click = (e: Event) => {
 			const t = e.target as Element | null;
 			const a = t?.closest?.('.og-heading-anchor');

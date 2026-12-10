@@ -7,7 +7,7 @@ related:
   - app/spa-router
 ---
 
-A table is a value; something has to hand it requests. There are two places in a Kit app. **The server hook** puts the table in front of the whole app: it answers every path it matches, and Kit gets the rest. **A catch-all route** gives the table one subtree, like `/app/…`. It's the way to prerender a table's pages.
+A table is a value; something has to hand it requests. There are two places in a Kit app. *The server hook* puts the table in front of the whole app: it answers every path it matches, and Kit gets the rest. *A catch-all route* gives the table one subtree, like `/app/…`. It's the way to prerender a table's pages.
 
 Either way, keep `ogygia.handle()` first. The table's pages need its request scope, and it reads the table's [`config`](/docs/router/pages#config) for plugins like postrender before the table runs.
 
@@ -26,7 +26,7 @@ export const handle = sequence(
 
 `router.handle` is a Kit `handle`. For each request, the table answers if it matches the path; if it doesn't, the request goes on to `resolve`, so Kit's routes and endpoints answer as usual.
 
-The hook runs before Kit renders its route, so **the table wins** over a Kit route at the same path. Use that to move routes into the table one at a time, or [`when()`](/docs/router/routes#when) to hand a path back to Kit for some requests.
+The hook runs before Kit renders its route, so *the table wins* over a Kit route at the same path. Use that to move routes into the table one at a time, or [`when()`](/docs/router/routes#when) to hand a path back to Kit for some requests.
 
 A key that matches everything, like `/[...rest]` with no [`base`](#base), also matches Kit's own requests that pass through the hook, such as the `/_app/remote/…` calls of [remote functions](/docs/data-state/remote-functions), and answers them in Kit's place. Give a catch-all key a `base`, or use narrower keys.
 
@@ -70,23 +70,23 @@ Under a `base`, the table answers every path inside it, matched or not; see [An 
 
 Both ways run the same table and render the same pages. In the hook the router answers without Kit's `resolve()`, so it finishes the response itself:
 
-- **Cookies.** Served either way, a cookie set with `c.cookies.set()` or `delete()` reaches the browser, the cookie [`anonymousVisitor()`](/docs/router/context#anonymous) sets included. From the hook, `ogygia.handle()` collects them and adds them to the router's answer; see [Set cookies](/docs/router/context#cookies).
-- **Headers set with `c.setHeaders()`.** From the hook, the router adds them only where the response has no such header yet, so the `cache-control: no-store` a page carries stays. From a catch-all route, Kit applies them on top, so `c.setHeaders({ 'cache-control': … })` does replace it. See [Set response headers](/docs/router/context#headers) ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)).
+- *Cookies.* Served either way, a cookie set with `c.cookies.set()` or `delete()` reaches the browser, the cookie [`anonymousVisitor()`](/docs/router/context#anonymous) sets included. From the hook, `ogygia.handle()` collects them and adds them to the router's answer; see [Set cookies](/docs/router/context#cookies).
+- *Headers set with `c.setHeaders()`.* From the hook, the router adds them only where the response has no such header yet, so the `cache-control: no-store` a page carries stays. From a catch-all route, Kit applies them on top, so `c.setHeaders({ 'cache-control': … })` does replace it. See [Set response headers](/docs/router/context#headers) ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)).
 
 ## Table options {#options}
 
 `routes(table, options)` takes these, all optional:
 
-| Option    | Default    | What it does                                                                                   |
-| --------- | ---------- | ---------------------------------------------------------------------------------------------- |
-| `base`    | `''`       | The prefix the table lives under. See [below](#base).                                          |
-| `slash`   | `'ignore'` | The trailing-slash policy: `'ignore'`, `'never'` or `'always'`. See [below](#slash).           |
-| `error`   | none       | The root [error page](/docs/router/errors#error-pages).                                        |
-| `miss`    | none       | What an unmatched path under `base` answers. See [miss](/docs/router/errors#miss).             |
-| `load`    | none       | A [table-wide load](/docs/router/loads#table-load) that runs before every route.               |
-| `visitor` | none       | How to work out who's asking, read as [`c.visitor`](/docs/router/context#visitor).             |
-| `flags`   | none       | Flags to [decide on every request](/docs/router/context#flags), so federation hops carry them. |
-| `config`  | none       | Kit's [`config`](/docs/router/pages#config) for every page in the table.                       |
+| Option | Default | What it does |
+| --- | --- | --- |
+| `base` | `''` | The prefix the table lives under. See [below](#base). |
+| `slash` | `'ignore'` | The trailing-slash policy: `'ignore'`, `'never'` or `'always'`. See [below](#slash). |
+| `error` | none | The root [error page](/docs/router/errors#error-pages). |
+| `miss` | none | What an unmatched path under `base` answers. See [miss](/docs/router/errors#miss). |
+| `load` | none | A [table-wide load](/docs/router/loads#table-load) that runs before every route. |
+| `visitor` | none | How to work out who's asking, read as [`c.visitor`](/docs/router/context#visitor). |
+| `flags` | none | Flags to [decide on every request](/docs/router/context#flags), so federation hops carry them. |
+| `config` | none | Kit's [`config`](/docs/router/pages#config) for every page in the table. |
 
 ### Mount under a prefix with base {#base}
 
@@ -163,9 +163,9 @@ export const entries: EntryGenerator = async () =>
 
 One app can have both. Kit's file routes keep working for every path the table doesn't answer, and you can move routes from one to the other one at a time.
 
-- **Navigation between them.** The [SPA router](/docs/app/spa-router) moves between router pages and `csr = false` Kit pages without a full page load, in both directions. A link to a `csr = true` Kit page is a [full page load](/docs/app/spa-router#full-load), as from any ogygia page.
-- **Page state.** On a router page, `$app/state` and `$app/navigation` work in islands and components as on a `csr = false` Kit page. See [Islands, regions and page state](/docs/router/pages#islands).
-- **The document.** A router page doesn't use `app.html`. See [Set the title, styles and head](/docs/router/pages#head).
-- **Hooks.** Your `handle`, `handleError` and `handleFetch` still run around the table: `locals` set by an earlier hook in the `sequence()` is on `c.locals`.
-- **`reroute`.** The table matches the URL as it was requested. Kit's `reroute` hook changes only which Kit route answers, not which table route does.
-- **Kit's form check.** Kit's cross-site form check runs before any hook, so it guards the table's [actions](/docs/router/forms#csrf).
+- *Navigation between them.* The [SPA router](/docs/app/spa-router) moves between router pages and `csr = false` Kit pages without a full page load, in both directions. A link to a `csr = true` Kit page is a [full page load](/docs/app/spa-router#full-load), as from any ogygia page.
+- *Page state.* On a router page, `$app/state` and `$app/navigation` work in islands and components as on a `csr = false` Kit page. See [Islands, regions and page state](/docs/router/pages#islands).
+- *The document.* A router page doesn't use `app.html`. See [Set the title, styles and head](/docs/router/pages#head).
+- *Hooks.* Your `handle`, `handleError` and `handleFetch` still run around the table: `locals` set by an earlier hook in the `sequence()` is on `c.locals`.
+- *`reroute`.* The table matches the URL as it was requested. Kit's `reroute` hook changes only which Kit route answers, not which table route does.
+- *Kit's form check.* Kit's cross-site form check runs before any hook, so it guards the table's [actions](/docs/router/forms#csrf).

@@ -29,13 +29,34 @@ describe('fence cache', () => {
 	it('set/get round-trip; miss → null', () => {
 		const k = fence_key(['round', 'trip']);
 		expect(fence_cache_get(k)).toBeNull();
-		fence_cache_set(k, { html: '<pre>cached</pre>' });
-		expect(fence_cache_get(k)).toEqual({ html: '<pre>cached</pre>' });
+		const block = {
+			before: '',
+			attributes: ' class="x"',
+			body: '<code>cached</code>',
+			after: '',
+			props: '',
+			code: 'cached',
+			code_template: null,
+			live: null,
+			dropped: null
+		};
+		fence_cache_set(k, block);
+		expect(fence_cache_get(k)).toEqual(block);
 	});
 
 	it('a disabled cache (dir null) is silent', () => {
 		__set_fence_cache_dir(null);
-		fence_cache_set(fence_key(['x']), { html: 'y' }); // no throw
+		fence_cache_set(fence_key(['x']), {
+			before: '',
+			attributes: null,
+			body: 'y',
+			after: '',
+			props: '',
+			code: 'y',
+			code_template: null,
+			live: null,
+			dropped: null
+		});
 		expect(fence_cache_get(fence_key(['x']))).toBeNull();
 		__set_fence_cache_dir(tmp);
 	});

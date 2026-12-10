@@ -1,20 +1,9 @@
-/**
- * API-reference extraction — the data half of the docs' `> MODULE: ogygia/…` directive.
- *
- * Reads the PUBLIC surface of an ogygia entry point straight from the package's built, rolled-up
- * `dist/*.d.ts` (resolved through the export map's `types` condition), via the TypeScript compiler
- * API — so the reference regenerates from source on every build (`build:lib` always precedes the
- * docs build/dev in the root scripts) and documents exactly the types that ship. Node-only: runs
- * inside the remark expansion pass at compile time; TypeScript loads lazily.
- *
- * Freshness is watertight through two hooks the markdown pipeline exposes for generator plugins:
- * `cache_key` (an mtime hash of the whole d.ts set — a JSDoc edit re-keys every doc cache entry
- * that could have expanded it) and `dependencies` (the files each page actually read — Vite
- * recompiles the page in dev when they change).
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { createHash } from 'node:crypto';
+import { BuildCache } from '@ogygia/compiler';
+import { file_stamps, files_unchanged } from './file-stamps.ts';
 
 type TS = typeof import('typescript');
 let ts_mod: TS | null = null;
@@ -27,6 +16,7 @@ async function loadTs(): Promise<TS> {
 }
 
 const require_ = createRequire(import.meta.url);
+const NODE_MODULES = `${path.sep}node_modules${path.sep}`;
 
 /** The packages the reference documents (`> MODULE: <package>[/<subpath>]`). */
 const DOCUMENTED_PACKAGES = [
@@ -132,12 +122,29 @@ export type ApiExport = {
 
 export type ApiModule = { id: string; exports: ApiExport[]; files: string[] };
 
-// One extraction per entry per process, invalidated by the d.ts mtime hash (dev edits d.ts via
-// build:lib; a changed hash re-extracts on the next page compile).
-const memo = new Map<string, { key: string; mod: ApiModule }>();
+type KeptModule = { mod: ApiModule; deps: string[]; stamps: number[] };
 
-/** mtime+size hash over the documented packages' dist d.ts sets — the generator's whole input space. */
-export function distStamp(): string {
+const memo = new Map<string, { key: string; kept: KeptModule }>();
+const kept_modules = new BuildCache<KeptModule>('api-ref');
+const TS_VERSION: string = JSON.parse(
+	fs.readFileSync(require_.resolve('typescript/package.json'), 'utf8')
+).version;
+const EXTRACTOR = createHash('sha256')
+	.update(fs.readFileSync(import.meta.filename))
+	.update(`\0${TS_VERSION}`)
+	.digest('hex');
+
+/** Where `moduleId`'s reference is kept in the build cache, for the d.ts `stamp`, this extractor's
+ *  own code and the TypeScript version: a dev server started again reads it back with no TypeScript
+ *  program, while the files it was read from are unchanged. */
+export function api_key(moduleId: string, stamp: string): string {
+	return createHash('sha256')
+		.update(`${EXTRACTOR}\0${moduleId}\0${stamp}`)
+		.digest('hex')
+		.slice(0, 40);
+}
+
+function distStamp(): string {
 	let h = 2166136261;
 	const mix = (s: string) => {
 		for (let i = 0; i < s.length; i++) {
@@ -165,16 +172,18 @@ export function distStamp(): string {
 	return (h >>> 0).toString(36);
 }
 
-/** TTL-memoized stamp — doc_sig reads it once per document compile; keep the stat sweep off the hot path. */
-let stamp_at = 0;
-let stamp_val = '';
-export function distStampCached(): string {
-	const now = Date.now();
-	if (now - stamp_at > 1500) {
-		stamp_val = distStamp();
-		stamp_at = now;
+/** The d.ts stamp, read once until {@link DistStamp.forget}: its owner forgets it when a build
+ *  starts and when a d.ts changes. */
+export class DistStamp {
+	#value: string | null = null;
+
+	read(): string {
+		return (this.#value ??= distStamp());
 	}
-	return stamp_val;
+
+	forget(): void {
+		this.#value = null;
+	}
 }
 
 function stripDeclare(text: string): string {
@@ -192,15 +201,21 @@ function stripJsdoc(text: string): string {
 		.trim();
 }
 
-export async function extractModule(moduleId: string): Promise<ApiModule> {
+export async function extractModule(moduleId: string, stamp: DistStamp): Promise<ApiModule> {
 	const entry = dtsPathFor(moduleId);
 	if (!entry)
 		throw new Error(
 			`[api-ref] no types entry for '${moduleId}' in ${packageNameOf(moduleId)}'s export map.`
 		);
-	const key = distStamp();
+	const key = stamp.read();
 	const hit = memo.get(moduleId);
-	if (hit && hit.key === key) return hit.mod;
+	if (hit && hit.key === key && files_unchanged(hit.kept.deps, hit.kept.stamps))
+		return hit.kept.mod;
+	const kept = kept_modules.get(api_key(moduleId, key));
+	if (kept && files_unchanged(kept.deps, kept.stamps)) {
+		memo.set(moduleId, { key, kept });
+		return kept.mod;
+	}
 
 	const ts = await loadTs();
 	const program = ts.createProgram([entry], {
@@ -243,8 +258,6 @@ export async function extractModule(moduleId: string): Promise<ApiModule> {
 									: 'const'
 								: 'other';
 
-		// Signature text: functions join their overloads; containers keep the header line only
-		// (members get their own breakdown); everything else prints whole.
 		let text: string;
 		let members: ApiMember[] = [];
 		if (ts.isInterfaceDeclaration(decl) || ts.isClassDeclaration(decl)) {
@@ -311,17 +324,21 @@ export async function extractModule(moduleId: string): Promise<ApiModule> {
 		});
 	}
 
-	// Values first (functions/components/classes/consts), then types — reference reads best that way.
 	const rank = { function: 0, component: 1, class: 2, const: 3, interface: 4, type: 5, other: 6 };
 	out.sort((a, b) => rank[a.kind] - rank[b.kind] || a.name.localeCompare(b.name));
 
-	const dists = TYPE_SOURCES.map((name) => `${path.join(packageRoot(name), 'dist')}${path.sep}`);
-	const files = program
+	const deps = program
 		.getSourceFiles()
-		.map((f) => f.fileName)
-		.filter((f) => dists.some((d) => path.resolve(f).startsWith(d)));
+		.filter((f) => !program.isSourceFileDefaultLibrary(f))
+		.map((f) => path.resolve(f.fileName));
+	const files = deps.filter((f) => !f.includes(NODE_MODULES));
 
-	const mod: ApiModule = { id: moduleId, exports: out, files };
-	memo.set(moduleId, { key, mod });
-	return mod;
+	const fresh: KeptModule = {
+		mod: { id: moduleId, exports: out, files },
+		deps,
+		stamps: file_stamps(deps)
+	};
+	memo.set(moduleId, { key, kept: fresh });
+	kept_modules.set(api_key(moduleId, key), fresh);
+	return fresh.mod;
 }

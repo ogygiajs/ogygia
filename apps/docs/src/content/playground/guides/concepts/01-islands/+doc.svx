@@ -10,7 +10,7 @@ related:
 	import Counter from '$lib/playground/demos/Counter.svelte' with { wake: 'visible' };
 </script>
 
-Most of a documentation page is text. Text does not need JavaScript. An **island** is the exception: a small, interactive component that hydrates on its own while everything around it stays as server-rendered HTML. ogygia ships JavaScript for the islands and nothing else.
+Most of a documentation page is text. Text does not need JavaScript. An *island* is the exception: a small, interactive component that hydrates on its own while everything around it stays as server-rendered HTML. ogygia ships JavaScript for the islands and nothing else.
 
 ## The idea
 
@@ -18,11 +18,11 @@ A traditional single-page app hydrates the whole page: the server sends HTML, th
 
 The islands model inverts that. The server renders everything, but only the components you mark as islands get a client bundle. The rest is inert HTML that never re-runs.
 
-- **Less JavaScript.** You ship code for the counter, not for the prose around it.
-- **Faster first paint.** Static HTML is on screen before any script parses.
-- **Independent hydration.** Each island wakes by itself, on its own schedule.
+- *Less JavaScript.* You ship code for the counter, not for the prose around it.
+- *Faster first paint.* Static HTML is on screen before any script parses.
+- *Independent hydration.* Each island wakes by itself, on its own schedule.
 
-Here is a live one. It is a real Svelte component sitting in the middle of this sentence — <Counter /> — and it woke up when it scrolled into view.
+Here is a live one. It is a real Svelte component sitting in the middle of this sentence — <Counter/> — and it woke up when it scrolled into view.
 
 ## Marking an island
 
@@ -42,12 +42,12 @@ Without the `with { wake: '...' }` attribute the same import is server-only: the
 
 The wake hint decides _when_ an island's chunk loads and hydrates. Pick the cheapest strategy that still feels instant to the user.
 
-| Strategy      | Wakes when                                  | Use for                                              |
-| ------------- | ------------------------------------------- | ---------------------------------------------------- |
-| `load`        | Immediately on page load                    | Above-the-fold widgets the user reaches for at once. |
-| `idle`        | The browser is idle (`requestIdleCallback`) | Interactive but non-urgent components.               |
-| `visible`     | The island scrolls into the viewport        | Anything below the fold. The safe default.           |
-| `interaction` | The user first hovers, focuses, or taps it  | Rarely-used controls, like a settings popover.       |
+| Strategy | Wakes when | Use for |
+| --- | --- | --- |
+| `load` | Immediately on page load | Above-the-fold widgets the user reaches for at once. |
+| `idle` | The browser is idle (`requestIdleCallback`) | Interactive but non-urgent components. |
+| `visible` | The island scrolls into the viewport | Anything below the fold. The safe default. |
+| `interaction` | The user first hovers, focuses, or taps it | Rarely-used controls, like a settings popover. |
 
 ### load
 
@@ -98,7 +98,7 @@ When in doubt, follow this order:
 3. Does the user reach for it the instant the page loads? Use `load`.
 4. Is it a rarely-touched control? Use `interaction`.
 
-> **Note.** Wake strategies are hints about _timing_, not _whether_ a component is interactive. Every island listed here is fully interactive once it wakes — the strategy only changes how soon that happens. Choosing a lazier strategy never removes functionality; it just defers the cost.
+> *Note.* Wake strategies are hints about _timing_, not _whether_ a component is interactive. Every island listed here is fully interactive once it wakes — the strategy only changes how soon that happens. Choosing a lazier strategy never removes functionality; it just defers the cost.
 
 ## Islands are just components
 

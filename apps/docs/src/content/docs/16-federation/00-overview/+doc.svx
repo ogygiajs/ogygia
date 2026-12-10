@@ -8,12 +8,14 @@ related:
 ---
 
 ::: warning Experimental
+
 The API can still change. The mechanics are covered by end-to-end tests, and `examples/mfe` in the repository is a working three-team demo.
+
 :::
 
-When three teams with three repositories and three deploy pipelines all build parts of one page, something has to put their work together. `@ogygia/federation` does it **over HTTP, while the page renders**. The page's app asks another team's server for a fragment, gets back HTML, and puts it in its own server render. The islands inside wake in the browser with their code loaded from the team that built them.
+When three teams with three repositories and three deploy pipelines all build parts of one page, something has to put their work together. `@ogygia/federation` does it *over HTTP, while the page renders*. The page's app asks another team's server for a fragment, gets back HTML, and puts it in its own server render. The islands inside wake in the browser with their code loaded from the team that built them.
 
-Each app calls `federate()` once to say who it is, which apps it talks to and what it serves. It gets back a handle for each of those apps, its **peers**. A peer's page or widget is a [held region](/docs/regions/held-regions), the same value `region()` returns, so you place it with `<Region>`. A whole peer app can also take over a route of your [server router](/docs/router/overview) with `mount()`.
+Each app calls `federate()` once to say who it is, which apps it talks to and what it serves. It gets back a handle for each of those apps, its *peers*. A peer's page or widget is a [held region](/docs/regions/held-regions), the same value `region()` returns, so you place it with `<Region>`. A whole peer app can also take over a route of your [server router](/docs/router/overview) with `mount()`.
 
 ```ts title=src/lib/server/peers.ts
 import { federate } from '@ogygia/federation';
@@ -57,7 +59,7 @@ The plugin serves the federation endpoints from `ogygia.handle()`, so you write 
 
 ## First shell {#a-first-shell}
 
-The app whose page shows the fragments is the **shell**. Its `federate()` lives in a server module, here `src/lib/server/peers.ts` from the top of this page. `hooks.server.ts` imports it, so it runs when the server starts:
+The app whose page shows the fragments is the *shell*. Its `federate()` lives in a server module, here `src/lib/server/peers.ts` from the top of this page. `hooks.server.ts` imports it, so it runs when the server starts:
 
 ```ts title=src/hooks.server.ts
 import * as ogygia from 'ogygia/server';
@@ -96,47 +98,47 @@ Module federation shares JavaScript modules between builds at runtime, which tie
 
 ## Package contents {#where-to-go-next}
 
-| Page                                                    | What it covers                                                                                                       |
-| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| [Setup](/docs/federation/setup)                         | `federate()`, the peers map, shells and producers, the endpoints it serves, and every option with its default.       |
-| [Keys and signing](/docs/federation/keys)               | `mintKeys()`, what a signature covers, audience, replay and clock checks, key rotation and open endpoints.           |
-| [Remote regions](/docs/federation/remote-regions)       | `peer.page()` and `peer.widget()`, static and deferred, stored pages, server islands inside a fragment, failures.    |
-| [Mounting apps](/docs/federation/mounts)                | `mount()` in a route table, status, head, redirects and forms, streamed mounts, canaries, and `mount.kit()`.         |
-| [Exposing routes](/docs/federation/exposing)            | `federate({ expose, base })`, what the exposed table gets, the fragment document and its limits.                     |
-| [Widgets and catalog](/docs/federation/widgets)         | `federate({ widgets })`, props, the catalog, and typed stubs with `widgetStubs()`.                                   |
-| [Visitor identity](/docs/federation/identity)           | Which claims each kind of hop carries, `user(c)`, `c.visitor` on the far side, flag decisions and chains.            |
-| [Cross-app thaw](/docs/federation/thaw)                 | How a publish or a deploy on one team clears other teams' stored pages: tags, notices, retries and chains.           |
-| [Caching and failover](/docs/federation/caching)        | The document cache, shared fetches, replicas, timeouts, what each failure shows, and tracing.                        |
-| [Foreign islands](/docs/federation/islands)             | How a peer's islands wake on your page, code origins, CORS, and what crosses between builds.                         |
-| [Shared state](/docs/federation/shared-state)           | `SharedState`, one value that islands from separate builds share, seeded by any server.                              |
-| [Non-ogygia hosts](/docs/federation/other-hosts)        | The wire: every endpoint, header and answer, signing a call by hand, `sign_headers()` and `verify_signed_request()`. |
-| [Threat model](/docs/federation/security)               | What the signatures protect against, what they don't, and what's left to you.                                        |
+| Page | What it covers |
+| --- | --- |
+| [Setup](/docs/federation/setup) | `federate()`, the peers map, shells and producers, the endpoints it serves, and every option with its default. |
+| [Keys and signing](/docs/federation/keys) | `mintKeys()`, what a signature covers, audience, replay and clock checks, key rotation and open endpoints. |
+| [Remote regions](/docs/federation/remote-regions) | `peer.page()` and `peer.widget()`, static and deferred, stored pages, server islands inside a fragment, failures. |
+| [Mounting apps](/docs/federation/mounts) | `mount()` in a route table, status, head, redirects and forms, streamed mounts, canaries, and `mount.kit()`. |
+| [Exposing routes](/docs/federation/exposing) | `federate({ expose, base })`, what the exposed table gets, the fragment document and its limits. |
+| [Widgets and catalog](/docs/federation/widgets) | `federate({ widgets })`, props, the catalog, and typed stubs with `widgetStubs()`. |
+| [Visitor identity](/docs/federation/identity) | Which claims each kind of hop carries, `user(c)`, `c.visitor` on the far side, flag decisions and chains. |
+| [Cross-app thaw](/docs/federation/thaw) | How a publish or a deploy on one team clears other teams' stored pages: tags, notices, retries and chains. |
+| [Caching and failover](/docs/federation/caching) | The document cache, shared fetches, replicas, timeouts, what each failure shows, and tracing. |
+| [Foreign islands](/docs/federation/islands) | How a peer's islands wake on your page, code origins, CORS, and what crosses between builds. |
+| [Shared state](/docs/federation/shared-state) | `SharedState`, one value that islands from separate builds share, seeded by any server. |
+| [Non-ogygia hosts](/docs/federation/other-hosts) | The wire: every endpoint, header and answer, signing a call by hand, `sign_headers()` and `verify_signed_request()`. |
+| [Threat model](/docs/federation/security) | What the signatures protect against, what they don't, and what's left to you. |
 | [`@ogygia/federation`](/docs/federation/api/federation) | The generated API reference, with [`/shared`](/docs/federation/api/shared) and [`/vite`](/docs/federation/api/vite). |
 
 ## Integrations {#with-other-packages}
 
-- **[@ogygia/router](/docs/router/overview)** is what [`mount(peer)`](/docs/federation/mounts) plugs into: one table entry serves another team's app under your layouts, and the table's `c.visitor` is the identity it signs into each hop.
-- **[@ogygia/postrender](/docs/postrender/overview)** stores pages that baked a static fragment like any other page. A publish or a deploy on the team that made the fragment clears them ([Cross-app thaw](/docs/federation/thaw)); mounted pages aren't cleared this way yet ([Stored pages](/docs/federation/mounts#stored-pages)). A deferred remote region keeps a stored page personal ([Stored pages](/docs/federation/remote-regions#stored-pages)).
-- **[@ogygia/flags](/docs/flags/overview)** decisions ride a mount's signed claims, so the visitor gets the same variant in every team's part of the page ([Routing and federation](/docs/flags/routing#federation)).
-- **`@ogygia/federation/tools`** makes key pairs with [`mintKeys()`](/docs/federation/keys#make-a-key-pair), probes a peer's origin with `probePeer()`, and writes typed widget stubs with [`widgetStubs()`](/docs/federation/widgets#typed-stubs).
+- *[@ogygia/router](/docs/router/overview)* is what [`mount(peer)`](/docs/federation/mounts) plugs into: one table entry serves another team's app under your layouts, and the table's `c.visitor` is the identity it signs into each hop.
+- *[@ogygia/postrender](/docs/postrender/overview)* stores pages that baked a static fragment like any other page. A publish or a deploy on the team that made the fragment clears them ([Cross-app thaw](/docs/federation/thaw)); mounted pages aren't cleared this way yet ([Stored pages](/docs/federation/mounts#stored-pages)). A deferred remote region keeps a stored page personal ([Stored pages](/docs/federation/remote-regions#stored-pages)).
+- *[@ogygia/flags](/docs/flags/overview)* decisions ride a mount's signed claims, so the visitor gets the same variant in every team's part of the page ([Routing and federation](/docs/flags/routing#federation)).
+- *`@ogygia/federation/tools`* makes key pairs with [`mintKeys()`](/docs/federation/keys#make-a-key-pair), probes a peer's origin with `probePeer()`, and writes typed widget stubs with [`widgetStubs()`](/docs/federation/widgets#typed-stubs).
 
 ## Messages
 
 Every message the package prints is a code with its own page. Each is explained where it happens:
 
-| Code                                                                                                                                                                                   | Kind    | Where                                                          |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | -------------------------------------------------------------- |
-| [`federation_unregistered`](/e/federation_unregistered)                                                                                                                                | warning | [Setup](/docs/federation/setup#registration)                   |
-| [`federation_open_without_keys`](/e/federation_open_without_keys)                                                                                                                      | warning | [Setup](/docs/federation/setup#fail-closed)                    |
-| [`federation_audience_missing`](/e/federation_audience_missing)                                                                                                                        | warning | [Keys and signing](/docs/federation/keys#audience)             |
-| [`federation_peer_answer_invalid`](/e/federation_peer_answer_invalid)                                                                                                                  | warning | [Caching and failover](/docs/federation/caching#failures)      |
-| [`federation_peer_unreachable`](/e/federation_peer_unreachable)                                                                                                                        | warning | [Caching and failover](/docs/federation/caching#failures)      |
-| [`federation_peer_read_dropped`](/e/federation_peer_read_dropped)                                                                                                                      | warning | [Caching and failover](/docs/federation/caching#failures)      |
-| [`federation_thaw_notice_failed`](/e/federation_thaw_notice_failed)                                                                                                                    | warning | [Cross-app thaw](/docs/federation/thaw#delivery)               |
-| [`federation_deploy_thaw_undelivered`](/e/federation_deploy_thaw_undelivered)                                                                                                          | warning | [Cross-app thaw](/docs/federation/thaw#deploys)                |
-| [`federation_mount_no_peer`](/e/federation_mount_no_peer)                                                                                                                              | error   | [Mounting apps](/docs/federation/mounts#canaries-and-rollouts) |
-| [`shared_state_not_plain`](/e/shared_state_not_plain)                                                                                                                                  | error   | [Shared state](/docs/federation/shared-state#plain-data)       |
-| [`island_code_refused`](/e/island_code_refused), [`wired_class_foreign`](/e/wired_class_foreign), [`foreign_page_read`](/e/foreign_page_read), [`kit_env_missing`](/e/kit_env_missing) | core    | [Foreign islands](/docs/federation/islands)                    |
+| Code | Kind | Where |
+| --- | --- | --- |
+| [`federation_unregistered`](/e/federation_unregistered) | warning | [Setup](/docs/federation/setup#registration) |
+| [`federation_open_without_keys`](/e/federation_open_without_keys) | warning | [Setup](/docs/federation/setup#fail-closed) |
+| [`federation_audience_missing`](/e/federation_audience_missing) | warning | [Keys and signing](/docs/federation/keys#audience) |
+| [`federation_peer_answer_invalid`](/e/federation_peer_answer_invalid) | warning | [Caching and failover](/docs/federation/caching#failures) |
+| [`federation_peer_unreachable`](/e/federation_peer_unreachable) | warning | [Caching and failover](/docs/federation/caching#failures) |
+| [`federation_peer_read_dropped`](/e/federation_peer_read_dropped) | warning | [Caching and failover](/docs/federation/caching#failures) |
+| [`federation_thaw_notice_failed`](/e/federation_thaw_notice_failed) | warning | [Cross-app thaw](/docs/federation/thaw#delivery) |
+| [`federation_deploy_thaw_undelivered`](/e/federation_deploy_thaw_undelivered) | warning | [Cross-app thaw](/docs/federation/thaw#deploys) |
+| [`federation_mount_no_peer`](/e/federation_mount_no_peer) | error | [Mounting apps](/docs/federation/mounts#canaries-and-rollouts) |
+| [`shared_state_not_plain`](/e/shared_state_not_plain) | error | [Shared state](/docs/federation/shared-state#plain-data) |
+| [`island_code_refused`](/e/island_code_refused), [`wired_class_foreign`](/e/wired_class_foreign), [`foreign_page_read`](/e/foreign_page_read), [`kit_env_missing`](/e/kit_env_missing) | core | [Foreign islands](/docs/federation/islands) |
 
 ## Moved sections
 

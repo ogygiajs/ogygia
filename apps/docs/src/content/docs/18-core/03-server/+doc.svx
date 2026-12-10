@@ -37,16 +37,16 @@ export default defineServer<Options, State>({
 
 ## Request stages
 
-| Hook                 | Kind        | When it runs                                                                   | Its return value                                                               |
-| -------------------- | ----------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| `setup(app)`         | once        | When the handle module loads, before any request.                              | Ignored.                                                                       |
-| `state()`            | per request | When a request's contexts are made.                                            | This plugin's `ctx.state` for the request.                                     |
-| `handle(ctx, next)`  | around      | Around the whole request, like Kit's `handle`.                                 | The response.                                                                  |
-| `request(ctx)`       | first       | Every request, before the split into pages and region requests.                | A `Response` answers the request; later plugins and ogygia don't run.          |
-| `page(ctx)`          | first       | A request Kit is about to resolve, before Kit runs.                            | A `Response` answers it; Kit never runs.                                       |
-| `response(ctx, res)` | sequential  | The response Kit resolved, before it streams out.                              | A `Response` replaces it for the plugins after, and goes out as they leave it. |
-| `done(ctx)`          | parallel    | The request's end, always.                                                     | Work that must finish, as a promise.                                           |
-| `pass(event)`        | lookup      | Whenever ogygia needs to know whether the app runs its own pass over the HTML. | An `HtmlPass`, or nothing.                                                     |
+| Hook | Kind | When it runs | Its return value |
+| --- | --- | --- | --- |
+| `setup(app)` | once | When the handle module loads, before any request. | Ignored. |
+| `state()` | per request | When a request's contexts are made. | This plugin's `ctx.state` for the request. |
+| `handle(ctx, next)` | around | Around the whole request, like Kit's `handle`. | The response. |
+| `request(ctx)` | first | Every request, before the split into pages and region requests. | A `Response` answers the request; later plugins and ogygia don't run. |
+| `page(ctx)` | first | A request Kit is about to resolve, before Kit runs. | A `Response` answers it; Kit never runs. |
+| `response(ctx, res)` | sequential | The response Kit resolved, before it streams out. | A `Response` replaces it for the plugins after, and goes out as they leave it. |
+| `done(ctx)` | parallel | The request's end, always. | Work that must finish, as a promise. |
+| `pass(event)` | lookup | Whenever ogygia needs to know whether the app runs its own pass over the HTML. | An `HtmlPass`, or nothing. |
 
 A throw in `setup`, `handle`, `request`, `page` or `response` isn't caught by ogygia: it fails the server start, or the request, as a throw in Kit's own `handle` would. Only `done` and the shared hooks are guarded.
 
@@ -124,20 +124,20 @@ An `HtmlPass` has two methods. `document(html, page)` gets a page one chunk at a
 
 Shared hooks are how plugins call each other without importing each other. A plugin implements one as a method of its server half, and any server code calls it through `app`:
 
-- **`app.notify.<hook>(…)`** runs the hook on every plugin that has it, in plugin order, and resolves once all have run. One that throws is reported with [`plugin_hook_failed`](/e/plugin_hook_failed) and doesn't stop the others, and after they've all run the call rejects with that error (an `AggregateError` when several failed), so "done" and "done, but one couldn't" are different answers.
-- **`app.ask.<hook>(…)`** returns the first answer that isn't `undefined`, in plugin order. One that throws is reported and skipped. When nobody answered and one threw, the call throws that error rather than answer `undefined`.
+- *`app.notify.<hook>(…)`* runs the hook on every plugin that has it, in plugin order, and resolves once all have run. One that throws is reported with [`plugin_hook_failed`](/e/plugin_hook_failed) and doesn't stop the others, and after they've all run the call rejects with that error (an `AggregateError` when several failed), so "done" and "done, but one couldn't" are different answers.
+- *`app.ask.<hook>(…)`* returns the first answer that isn't `undefined`, in plugin order. One that throws is reported and skipped. When nobody answered and one threw, the call throws that error rather than answer `undefined`.
 
 Nobody implementing a hook is normal: `notify` resolves and `ask` answers `undefined`.
 
 Core owns these names:
 
-| Hook                 | Kind   | Contract                                                                                                                                                                |
-| -------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `invalidate(tags)`   | notify | Drop every stored page that carries any of `tags`. Never announce it again.                                                                                             |
-| `invalidated(tags)`  | notify | Stored pages were dropped: `tags` names which (`p:<path>`, `s:<source>:<fp>`), or `'all'`.                                                                              |
-| `lastBuild(version)` | ask    | Record `version` as the build the shared store last saw, and answer the one before, or `undefined`.                                                                     |
-| `measures(event)`    | ask    | Is this visitor one the plugin measures for, proved by its own credentials? Region answers then carry a `server-timing` header. `undefined` when the plugin can't tell. |
-| `codeOrigins()`      | sync   | Origins that island code on this app's pages may load from besides its own. Every plugin's answer counts; read by core, not through `ask`.                              |
+| Hook | Kind | Contract |
+| --- | --- | --- |
+| `invalidate(tags)` | notify | Drop every stored page that carries any of `tags`. Never announce it again. |
+| `invalidated(tags)` | notify | Stored pages were dropped: `tags` names which (`p:<path>`, `s:<source>:<fp>`), or `'all'`. |
+| `lastBuild(version)` | ask | Record `version` as the build the shared store last saw, and answer the one before, or `undefined`. |
+| `measures(event)` | ask | Is this visitor one the plugin measures for, proved by its own credentials? Region answers then carry a `server-timing` header. `undefined` when the plugin can't tell. |
+| `codeOrigins()` | sync | Origins that island code on this app's pages may load from besides its own. Every plugin's answer counts; read by core, not through `ask`. |
 
 A plugin's own hooks carry its name, so they never clash, and are typed by declaration merging:
 

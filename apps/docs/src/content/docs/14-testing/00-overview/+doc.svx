@@ -97,46 +97,46 @@ test('buying stays quick', async ({ page, ogygia }) => {
 
 The fixture gives you four measurements and a wait. Each measurement returns a plain JSON report, and each report is kept for the test's [attachment](/docs/testing/ci).
 
-| Call                     | What it returns                                                                                                         | Page                                          |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| `ogygia.page()`          | The page load as the browser measured it: vitals, each island's wake, the main thread and the findings of the Page tab. | [Page load](/docs/testing/page-load)          |
-| `ogygia.hydration()`     | Each island's hydration status, with the difference for one whose markup changed.                                       | [Hydration checks](/docs/testing/hydration)   |
-| `ogygia.record(actions)` | What your actions did: slow interactions, dead clicks, requests, long tasks, shifts and errors, and the server's side.  | [Session recording](/docs/testing/sessions)   |
-| `ogygia.profile(path)`   | The SSR profiler's report for a path: score, forecast, findings, render times and page weight.                          | [Server profiles](/docs/testing/profiles)     |
-| `ogygia.settled()`       | `true` once no island is waking or hydrating, `false` if its timeout passed first.                                      | [Page load](/docs/testing/page-load#settling) |
+| Call | What it returns | Page |
+| --- | --- | --- |
+| `ogygia.page()` | The page load as the browser measured it: vitals, each island's wake, the main thread and the findings of the Page tab. | [Page load](/docs/testing/page-load) |
+| `ogygia.hydration()` | Each island's hydration status, with the difference for one whose markup changed. | [Hydration checks](/docs/testing/hydration) |
+| `ogygia.record(actions)` | What your actions did: slow interactions, dead clicks, requests, long tasks, shifts and errors, and the server's side. | [Session recording](/docs/testing/sessions) |
+| `ogygia.profile(path)` | The SSR profiler's report for a path: score, forecast, findings, render times and page weight. | [Server profiles](/docs/testing/profiles) |
+| `ogygia.settled()` | `true` once no island is waking or hydrating, `false` if its timeout passed first. | [Page load](/docs/testing/page-load#settling) |
 
 ## Runners
 
 The package runs in Node: the test side reads the engine from its own files and hands it to the browser. Which parts you get depends on the runner and the page driver.
 
-| Runner                         | How                                                                         | What you get                                                                                         |
-| ------------------------------ | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Playwright Test                | `withOgygia(test, expect)`                                                  | Everything: the fixture, the matchers, `blockNavigation`, request tagging and `ogygia.json` reports. |
-| Playwright without the fixture | `new Ogygia(playwrightDriver(page))`                                        | The same measurements for pages you manage yourself, such as two browser contexts in one test.       |
-| Puppeteer, WebdriverIO, others | `new Ogygia(driver)` with an [`OgygiaDriver`](/docs/testing/runners#driver) | The measurements. `blockNavigation` and request tagging only if your driver implements them.         |
-| Vitest or Jest (Node)          | `expect.extend(ogygiaMatchers)`                                             | The matchers, over reports from any driver or from saved `ogygia.json` files.                        |
-| A plain Node script            | `compare()`, `toMarkdown()`, `checkBudget()`                                | Diffs between two CI runs and budget lines as data.                                                  |
+| Runner | How | What you get |
+| --- | --- | --- |
+| Playwright Test | `withOgygia(test, expect)` | Everything: the fixture, the matchers, `blockNavigation`, request tagging and `ogygia.json` reports. |
+| Playwright without the fixture | `new Ogygia(playwrightDriver(page))` | The same measurements for pages you manage yourself, such as two browser contexts in one test. |
+| Puppeteer, WebdriverIO, others | `new Ogygia(driver)` with an [`OgygiaDriver`](/docs/testing/runners#driver) | The measurements. `blockNavigation` and request tagging only if your driver implements them. |
+| Vitest or Jest (Node) | `expect.extend(ogygiaMatchers)` | The matchers, over reports from any driver or from saved `ogygia.json` files. |
+| A plain Node script | `compare()`, `toMarkdown()`, `checkBudget()` | Diffs between two CI runs and budget lines as data. |
 
 Vitest's browser mode runs the test file inside the page, where there's no file system for the engine and no driver to load other pages, so use a Node-side runner. [Other runners](/docs/testing/runners) shows each setup.
 
 ## Package contents {#where-to-go-next}
 
-| Page                                           | What it covers                                                                                                       |
-| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| [Setup](/docs/testing/setup)                   | `testing()`, the Playwright fixture, every fixture option, builds, lean testing, measuring cost and engine versions. |
-| [Page load](/docs/testing/page-load)           | `page()`, every field of its report, waiting for the page to settle, and the page budget lines.                      |
-| [Hydration checks](/docs/testing/hydration)    | `hydration()`, the six statuses, instance keys, the kinds of change, `ignoreAttributes` and `toHydrateCleanly()`.    |
-| [Session recording](/docs/testing/sessions)    | `record()`, recordings across pages, `blockNavigation`, the server side of a session, and the session budget lines.  |
-| [Server profiles](/docs/testing/profiles)      | `profile()`, its options, what a profile holds, and keeping profiles comparable in CI.                               |
-| [Matchers and budgets](/docs/testing/matchers) | `toHaveNoFindings()`, `toMeetBudget()`, `toHydrateCleanly()`, `checkBudget()` and every budget line.                 |
-| [CI reports](/docs/testing/ci)                 | The `ogygia.json` attachment, `forAttachment()`, `compare()`, `toMarkdown()`, noise and several runs a side.         |
-| [Other runners](/docs/testing/runners)         | `new Ogygia(driver)`, the driver contract, Puppeteer, Vitest and Jest, `playwrightDriver()` and `turnOnDevtools()`.  |
-| [`@ogygia/testing`](/docs/testing/api/testing) | The generated API reference.                                                                                         |
+| Page | What it covers |
+| --- | --- |
+| [Setup](/docs/testing/setup) | `testing()`, the Playwright fixture, every fixture option, builds, lean testing, measuring cost and engine versions. |
+| [Page load](/docs/testing/page-load) | `page()`, every field of its report, waiting for the page to settle, and the page budget lines. |
+| [Hydration checks](/docs/testing/hydration) | `hydration()`, the six statuses, instance keys, the kinds of change, `ignoreAttributes` and `toHydrateCleanly()`. |
+| [Session recording](/docs/testing/sessions) | `record()`, recordings across pages, `blockNavigation`, the server side of a session, and the session budget lines. |
+| [Server profiles](/docs/testing/profiles) | `profile()`, its options, what a profile holds, and keeping profiles comparable in CI. |
+| [Matchers and budgets](/docs/testing/matchers) | `toHaveNoFindings()`, `toMeetBudget()`, `toHydrateCleanly()`, `checkBudget()` and every budget line. |
+| [CI reports](/docs/testing/ci) | The `ogygia.json` attachment, `forAttachment()`, `compare()`, `toMarkdown()`, noise and several runs a side. |
+| [Other runners](/docs/testing/runners) | `new Ogygia(driver)`, the driver contract, Puppeteer, Vitest and Jest, `playwrightDriver()` and `turnOnDevtools()`. |
+| [`@ogygia/testing`](/docs/testing/api/testing) | The generated API reference. |
 
 ## Integrations {#with-other-packages}
 
-- **[@ogygia/devtools](/docs/devtools/overview)** measures the same things in the dock: `page()` is the [Page tab](/docs/devtools/dock/page-load), `hydration()` the [Hydration tab](/docs/devtools/dock/regions#hydration) and `record()` the [Record tab](/docs/devtools/dock/record), with the same finding codes. Its [profiler](/docs/devtools/profiler/overview) is what `profile()` and `record(…, { server: true })` read.
-- **Regions** are what `hydration()` and `record()` report on: each island by name and instance (`Carousel#2`), with `t0` and `done`, the times it began to wake and could respond. One report therefore tells you which step of a session woke an `interaction` island.
+- *[@ogygia/devtools](/docs/devtools/overview)* measures the same things in the dock: `page()` is the [Page tab](/docs/devtools/dock/page-load), `hydration()` the [Hydration tab](/docs/devtools/dock/regions#hydration) and `record()` the [Record tab](/docs/devtools/dock/record), with the same finding codes. Its [profiler](/docs/devtools/profiler/overview) is what `profile()` and `record(…, { server: true })` read.
+- *Regions* are what `hydration()` and `record()` report on: each island by name and instance (`Carousel#2`), with `t0` and `done`, the times it began to wake and could respond. One report therefore tells you which step of a session woke an `interaction` island.
 
 ## Moved sections {#moved}
 
