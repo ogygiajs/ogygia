@@ -140,6 +140,9 @@ test('a rendered export reads its JSDoc as CommonMark: one strong, real emphasis
 	assert.doesNotMatch(html, /<p>const hit/);
 });
 
+const extract_in_new_process = (n: number): Promise<typeof import('./extract.ts')> =>
+	import(`./extract.ts?process=${n}`);
+
 test("a new process reads a module's reference from the build cache, with no TypeScript program", async (t) => {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'docs-api-ref-'));
 	__set_build_cache_root(dir);
@@ -168,7 +171,7 @@ test("a new process reads a reference again when a d.ts it was read from changed
 		__set_build_cache_root(undefined);
 		fs.rmSync(dir, { recursive: true, force: true });
 	});
-	const process_one: typeof import('./extract.ts') = await import('./extract.ts?process=1');
+	const process_one = await extract_in_new_process(1);
 	const doc_of = (mod: ApiModule) => mod.exports.find((e) => e.name === 'definePlugin')?.doc;
 	const first = await process_one.extractModule('ogygia/vite', new process_one.DistStamp());
 	assert.match(doc_of(first) ?? '', /lists beside/);
@@ -181,7 +184,7 @@ test("a new process reads a reference again when a d.ts it was read from changed
 	fs.writeFileSync(dts, edited);
 	fs.utimesSync(dts, atime, new Date(mtime.getTime() + 5000));
 
-	const process_two: typeof import('./extract.ts') = await import('./extract.ts?process=2');
+	const process_two = await extract_in_new_process(2);
 	const second = await process_two.extractModule('ogygia/vite', new process_two.DistStamp());
 	assert.equal(doc_of(second), 'The doc after an edit.');
 });

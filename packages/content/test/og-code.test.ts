@@ -148,7 +148,7 @@ describe('og.code names the call it rendered', () => {
 		code_macro!.handler(src, {
 			id: '/app/src/foo.ts',
 			markupExts: [],
-			regions: (c) => [{ code: c, offset: 0 }]
+			regions: (c) => [{ code: c, offset: 0, lang: 'ts' }]
 		});
 
 	it('an og.code snippet that fails names its file and line, not highlight()', async () => {
