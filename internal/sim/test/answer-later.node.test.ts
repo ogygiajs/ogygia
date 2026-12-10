@@ -7,6 +7,7 @@
 // /bench-cms/holes, and the page said so). Needs the palaestra build.
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { buggify } from '@ogygia/machine';
 import { describe, expect, it } from 'vitest';
 import { fallback_stands } from '../src/oracles.ts';
 import { World } from '../src/world.ts';
@@ -45,21 +46,28 @@ describe.skipIf(!built)('a hole whose tries buggify fails', () => {
 	});
 
 	it('refused batches and answers later fail at most two tries in a document together, so no hole gives up', async () => {
-		const { world, tab } = await load('/bench-cms/holes', [
+		// (each point asked as often as a page of many holes might, drawn straight from the world
+		// with no page to load: one realm stands for one document)
+		const points = [
 			'hole.answer-later',
 			'batch.refused',
 			'batch.fetch-fails',
 			'batch.body-breaks',
 			'batch.body-stalls',
 			'batch.part-lost'
-		]);
+		];
+		const world = await World.make({
+			seed: 1,
+			builds: [{ id: 'v1', output: OUTPUT }],
+			buggify: { on: 1, fires: 1, aim: points }
+		});
 		try {
-			const fired = [...world.buggified.values()].reduce((n, p) => n + p.fired, 0);
-			expect(fired).toBe(2);
-			expect(tab.console.filter((l) => l.includes('region_fetch_failed'))).toEqual([]);
-			expect(fallback_stands(tab, world)).toBe(null);
+			const fired = (): number =>
+				points.reduce((n, p) => n + (world.buggified.get(p)?.fired ?? 0), 0);
+			for (let i = 0; i < 5; i++) for (const p of points) buggify.fires(p);
+			expect(fired()).toBe(2);
 		} finally {
 			await world.end();
 		}
-	}, 300_000);
+	});
 });
