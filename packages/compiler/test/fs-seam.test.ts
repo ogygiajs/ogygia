@@ -139,10 +139,7 @@ describe('the compiler reads an app through its fs seam', () => {
 // one fails here: route it through `ctx.fs`, or add it with its reason.
 const DIRECT_FS: Record<string, { calls: number; why: string }> = {
 	'fs.ts': { calls: 3, why: 'the seam itself: the node file system' },
-	'build-cache.ts': {
-		calls: 6,
-		why: "the build cache's own directory, written and read back, and the modified time of each file an entry was made from"
-	},
+	'build-cache.ts': { calls: 5, why: "the build cache's own directory, written and read back" },
 	'kit.ts': {
 		calls: 8,
 		why: "Kit's package files, the app's hooks, the keepalive route and stale dirs it writes"

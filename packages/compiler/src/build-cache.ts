@@ -30,31 +30,6 @@ function cache_root(): string | null {
 	return root;
 }
 
-/** Each file's modified time, or `-1` for a file that cannot be read: what a kept entry records of
- *  the files it was made from. */
-export function file_stamps(files: readonly string[]): number[] {
-	return files.map((f) => {
-		try {
-			return fs.statSync(f).mtimeMs;
-			// oxlint-disable-next-line ogygia/no-silent-failures -- a file that is gone has no time, and an entry made from it is made again
-		} catch {
-			return -1;
-		}
-	});
-}
-
-/** Whether every one of `files` still has the time `stamps` recorded for it ({@link file_stamps}).
- *  An entry made from no files is always unchanged. */
-export function files_unchanged(
-	files: readonly string[] | undefined,
-	stamps: readonly number[] | undefined
-): boolean {
-	if (!files?.length) return true;
-	if (stamps === undefined || stamps.length !== files.length) return false;
-	const now = file_stamps(files);
-	return now.every((t, i) => t !== -1 && t === stamps[i]);
-}
-
 export class BuildCache<T> {
 	readonly namespace: string;
 

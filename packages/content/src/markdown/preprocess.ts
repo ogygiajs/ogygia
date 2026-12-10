@@ -10,11 +10,12 @@ import {
 	type SmartPunctuationOptions
 } from 'mdsvex/compile';
 import type { MathOptions } from 'mdsvex/math';
-import { BuildCache, content_css_key, file_stamps, files_unchanged } from '@ogygia/compiler';
+import { BuildCache, content_css_key } from '@ogygia/compiler';
 import { scope } from '@ogygia/machine';
 import { bridge } from '../bridge.ts';
 import { RegionStore } from '../region-store.ts';
 import { container_lines } from './containers.ts';
+import { file_stamps, files_unchanged } from './file-stamps.ts';
 import { mapped_line } from './lines.ts';
 import { transform_tabs } from './tabs.ts';
 import { is_mapping, parse_yaml } from './frontmatter.ts';

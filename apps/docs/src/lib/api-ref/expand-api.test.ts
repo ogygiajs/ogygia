@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { dedent } from '@ogygia/core/plugin/utils';
 import { content, preprocess } from '@ogygia/content/vite';
@@ -142,6 +142,27 @@ test('a rendered export reads its JSDoc as CommonMark: one strong, real emphasis
 
 const extract_in_new_process = (n: number): Promise<typeof import('./extract.ts')> =>
 	import(`./extract.ts?process=${n}`);
+
+const extract_with_typescript = (version: string, n: number, t: TestContext) => {
+	const read = fs.readFileSync;
+	t.mock.method(fs, 'readFileSync', (file: fs.PathOrFileDescriptor, ...rest: unknown[]) =>
+		String(file).endsWith(`typescript${path.sep}package.json`)
+			? JSON.stringify({ version })
+			: (read as (...a: unknown[]) => unknown)(file, ...rest)
+	);
+	return extract_in_new_process(n);
+};
+
+test('a reference kept under one TypeScript version is not read back under another', async (t) => {
+	const under_old = await extract_with_typescript('5.0.0', 101, t);
+	const old_key = under_old.api_key('@ogygia/machine', 'stamp');
+	t.mock.restoreAll();
+	const under_same = await extract_with_typescript('5.0.0', 102, t);
+	assert.equal(under_same.api_key('@ogygia/machine', 'stamp'), old_key);
+	t.mock.restoreAll();
+	const under_new = await extract_with_typescript('5.1.0', 103, t);
+	assert.notEqual(under_new.api_key('@ogygia/machine', 'stamp'), old_key);
+});
 
 test("a new process reads a module's reference from the build cache, with no TypeScript program", async (t) => {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'docs-api-ref-'));

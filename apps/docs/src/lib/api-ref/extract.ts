@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
-import { BuildCache, file_stamps, files_unchanged } from '@ogygia/compiler';
+import { BuildCache } from '@ogygia/compiler';
+import { file_stamps, files_unchanged } from './file-stamps.ts';
 
 type TS = typeof import('typescript');
 let ts_mod: TS | null = null;
@@ -121,8 +122,6 @@ export type ApiExport = {
 
 export type ApiModule = { id: string; exports: ApiExport[]; files: string[] };
 
-/** A module's reference as kept: with every file its TypeScript program read (`deps`, the default
- *  libraries aside) and the time each had then, so an edit to any of them reads it again. */
 type KeptModule = { mod: ApiModule; deps: string[]; stamps: number[] };
 
 const memo = new Map<string, { key: string; kept: KeptModule }>();

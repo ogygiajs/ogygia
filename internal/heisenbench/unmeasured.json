@@ -7861,18 +7861,6 @@
 			"reason": "a message's one line for the build error: a template over its detail, printed once when the build fails"
 		},
 		{
-			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > rehype_chain",
-			"reason": "joins the app's and the extensions' rehype entries, once per markdown compile (and once per mdsvex start), linear in the entries; packages/content/test/markdown-extensions.test.ts runs it"
-		},
-		{
-			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > rehype_staged",
-			"reason": "joins the app's and the extensions' rehype entries, once per markdown compile (and once per mdsvex start), linear in the entries; packages/content/test/markdown-extensions.test.ts runs it"
-		},
-		{
-			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > rehype_staged > flatMap:0~fb6852",
-			"reason": "joins the app's and the extensions' rehype entries, once per markdown compile (and once per mdsvex start), linear in the entries; packages/content/test/markdown-extensions.test.ts runs it"
-		},
-		{
 			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_markdown_extension_invalid > details",
 			"reason": "a message's prose for its docs page and build error: constant text, printed once when the build fails"
 		},
@@ -8715,18 +8703,6 @@
 		{
 			"id": "packages/image/src/verify.ts > verify",
 			"reason": "constant work per endpoint request around app.verify (core's HMAC, measured in core's capability benches) and parse_recipe (measured); test/server.test.ts runs every refusal"
-		},
-		{
-			"id": "packages/content/src/markdown/rehype-text-lt.ts > rehypeTextLt",
-			"reason": "a rehype plugin's factory, once per mdsvex start"
-		},
-		{
-			"id": "packages/content/src/markdown/rehype-text-lt.ts > rehypeTextLt > <anonymous>~7d37cb",
-			"reason": "the plugin's transformer, once per markdown document: starts the walk"
-		},
-		{
-			"id": "packages/content/src/markdown/rehype-text-lt.ts > rehypeTextLt > walk",
-			"reason": "compile time, linear in the document's hast nodes, once per markdown document"
 		},
 		{
 			"id": "packages/image/src/vite/index.ts > image > loader > load",
