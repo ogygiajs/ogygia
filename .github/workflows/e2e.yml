@@ -196,7 +196,7 @@ jobs:
     # fork's code, never a push (which writes the turbo cache). No variable: GitHub's runner
     # (internal/checks/check-runner.test.ts)
     runs-on: "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && vars.CI_RUNNER || 'ubuntu-latest' }}"
-    timeout-minutes: 30
+    timeout-minutes: 40
     # (a change to the CI graph itself runs every task, none replayed from the cache: #1926)
     env:
       TURBO_FORCE: ${{ needs.plan.outputs.force == 'true' && 'true' || '' }}

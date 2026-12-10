@@ -36,7 +36,8 @@ test('source, Playwright specs, fixtures and tests no vitest config runs are lef
 
 test('a large change runs each file fewer times, so the gate stays minutes long', () => {
 	assert.equal(runs_for(5, 3), 3);
-	assert.equal(runs_for(30, 3), 2);
+	assert.equal(runs_for(12, 3), 2);
+	assert.equal(runs_for(15, 3), 1);
 	assert.equal(runs_for(100, 3), 1);
 });
 

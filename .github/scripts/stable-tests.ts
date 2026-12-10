@@ -34,11 +34,13 @@ export function plan(
 	return groups;
 }
 
-/** Runs per package: fewer when many files changed, so a large change still finishes in minutes. */
+/** File runs one check spends at most: about six minutes on GitHub's runner at its usual mix. */
+export const RUN_BUDGET = 24;
+
+/** Runs per file: as many as asked while the change's files fit {@link RUN_BUDGET}, never fewer
+ *  than one, so a large change still finishes in minutes. */
 export function runs_for(files: number, asked: number): number {
-	if (files > 60) return Math.min(asked, 1);
-	if (files > 20) return Math.min(asked, 2);
-	return asked;
+	return Math.max(1, Math.min(asked, Math.floor(RUN_BUDGET / files)));
 }
 
 export type Outcome = { test: string; failed: number; runs: number };
