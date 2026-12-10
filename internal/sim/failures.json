@@ -6218,7 +6218,7 @@
 			"name": "unknown preset on a variant errors listing the configured names"
 		},
 		{
-			"site": "packages/content/src/markdown/preprocess.ts > stamps_of > catch:0",
+			"site": "packages/content/src/markdown/file-stamps.ts > file_stamps > catch:0",
 			"reason": "a file a kept compile read that is gone has no time: the kept compile is not reused, and the page compiles again",
 			"test": "packages/content/test/markdown-extensions.test.ts",
 			"name": "a file the extension’s output reads, gone since the document was kept, compiles it again so the extension says so"
