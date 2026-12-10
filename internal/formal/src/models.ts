@@ -1120,5 +1120,83 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		unrigged:
 			"no rig drives the page lookups yet: each lookup's deadline and each load's write-off are timers on one clock, so a test cannot fire one without the others in the order the design picks; render-page-bounded.test.ts holds the orders time allows, and `today` is read from render-page.ts by hand"
+	},
+	{
+		name: 'DevServers',
+		code: [
+			'packages/compiler/src/vite/index.ts',
+			'packages/compiler/src/dev-bridge.ts',
+			'packages/compiler/src/vite/session.ts'
+		],
+		states: 11227,
+		constants: { Plugins: '{"p1", "p2"}', S: '2', MaxBuilds: '2' },
+		invariants: [
+			'OwnKey',
+			'LateKey',
+			'BridgeWhileOpen',
+			'ClosedReadsNothing',
+			'NeverAnother',
+			'HoldsNow',
+			'ReachesEveryOpen'
+		],
+		properties: [],
+		liveness: [],
+		owes_nothing:
+			"a registry of open dev servers and the bridges they hold: every step is Vite's (a config, a resolve, a server opened or closed, a load, a watcher event) or a request's read, each answered in its own step, and nothing it starts waits on the plugin",
+		bugs: [
+			{
+				name: 'newest_always',
+				breaks: 'OwnKey',
+				what: "a load runs on the newest open server of its plugin, never the one holding its environment, so an older open server's module reads the newest one's bridge"
+			},
+			{
+				name: 'late_reads_nothing',
+				breaks: 'LateKey',
+				what: 'a late load for a closed server writes no key, though its plugin still serves an open server, so its module reads nothing'
+			},
+			{
+				name: 'one_key_per_root',
+				breaks: 'BridgeWhileOpen',
+				what: "every dev server of a root shares one bridge key, so a restart's old server closing takes the new server's bridge with it"
+			},
+			{
+				name: 'bridge_outlives',
+				breaks: 'ClosedReadsNothing',
+				what: "a closing server leaves its bridge behind, so its modules still read the plugin's compiler after it closed"
+			},
+			{
+				name: 'any_plugin',
+				breaks: 'NeverAnother',
+				what: "the registry of open servers is one for the process, so a late load of one ogygia() runs on another ogygia()'s newest server and reads its compiler"
+			},
+			{
+				name: 'compiler_at_open',
+				breaks: 'HoldsNow',
+				what: 'a bridge reads the compiler its plugin held as the server opened, so a config resolved again later is never read'
+			},
+			{
+				name: 'reload_heard_only',
+				breaks: 'ReachesEveryOpen',
+				what: "a deleted island entry's full reload goes only to the server that heard it, so another open server of the plugin keeps the deleted island"
+			},
+			{
+				name: 'reload_any_plugin',
+				breaks: 'ReachesEveryOpen',
+				what: "a deleted island entry's full reload goes to every open dev server of the process, another ogygia()'s too"
+			}
+		],
+		today: [],
+		rig: {
+			sizes: { Plugins: '{"p1"}', S: '2', MaxBuilds: '1' },
+			rests: () => true,
+			test: 'packages/compiler/test/formal-dev-servers.test.ts',
+			apart: 'packages/compiler/test/formal-dev-servers.test.ts',
+			bug_sizes: {
+				compiler_at_open: { MaxBuilds: '2' },
+				any_plugin: { Plugins: '{"p1", "p2"}' },
+				reload_any_plugin: { Plugins: '{"p1", "p2"}' }
+			},
+			unseen: {}
+		}
 	}
 ];

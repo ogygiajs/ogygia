@@ -1,0 +1,42 @@
+DevServers, with the planted bug bridge_outlives: a closing server leaves its bridge behind, so its modules still read the plugin's compiler after it closed
+It breaks ClosedReadsNothing.
+
+1. It starts.
+     made = [p1 |-> 0, p2 |-> 0]
+     with = <<0, 0>>
+     last = [kind |-> "none"]
+     bridge = <<FALSE, FALSE>>
+     server = <<"none", "none">>
+     session = [p1 |-> "created", p2 |-> "created"]
+     key = <<<<>>, <<>>>>
+     owner = <<"none", "none">>
+2. Config.
+     session: [p1 |-> "created", p2 |-> "created"]
+       -> [p1 |-> "configured", p2 |-> "created"]
+3. Resolve.
+     made: [p1 |-> 0, p2 |-> 0]
+       -> [p1 |-> 1, p2 |-> 0]
+     session: [p1 |-> "configured", p2 |-> "created"]
+       -> [p1 |-> "resolved", p2 |-> "created"]
+4. Open.
+     with: <<0, 0>>
+       -> <<1, 0>>
+     bridge: <<FALSE, FALSE>>
+       -> <<TRUE, FALSE>>
+     server: <<"none", "none">>
+       -> <<"open", "none">>
+     owner: <<"none", "none">>
+       -> <<"p1", "none">>
+5. Load.
+     last: [kind |-> "none"]
+       -> [key |-> 1, t |-> 1, kind |-> "load", newest |-> 1, open |-> TRUE]
+     key: <<<<>>, <<>>>>
+       -> <<<<1>>, <<>>>>
+6. Close.
+     last: [key |-> 1, t |-> 1, kind |-> "load", newest |-> 1, open |-> TRUE]
+       -> [kind |-> "none"]
+     server: <<"open", "none">>
+       -> <<"closed", "none">>
+7. Read.
+     last: [kind |-> "none"]
+       -> [t |-> 1, kind |-> "read", open |-> FALSE, by |-> "p1", ans |-> "compiler", got |-> 1, now |-> 1]

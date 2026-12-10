@@ -1,0 +1,41 @@
+DevServers, with the planted bug reload_heard_only: a deleted island entry's full reload goes only to the server that heard it, so another open server of the plugin keeps the deleted island
+It breaks ReachesEveryOpen.
+
+1. It starts.
+     made = [p1 |-> 0, p2 |-> 0]
+     with = <<0, 0>>
+     last = [kind |-> "none"]
+     bridge = <<FALSE, FALSE>>
+     server = <<"none", "none">>
+     session = [p1 |-> "created", p2 |-> "created"]
+     key = <<<<>>, <<>>>>
+     owner = <<"none", "none">>
+2. Config.
+     session: [p1 |-> "created", p2 |-> "created"]
+       -> [p1 |-> "configured", p2 |-> "created"]
+3. Resolve.
+     made: [p1 |-> 0, p2 |-> 0]
+       -> [p1 |-> 1, p2 |-> 0]
+     session: [p1 |-> "configured", p2 |-> "created"]
+       -> [p1 |-> "resolved", p2 |-> "created"]
+4. Open.
+     with: <<0, 0>>
+       -> <<1, 0>>
+     bridge: <<FALSE, FALSE>>
+       -> <<TRUE, FALSE>>
+     server: <<"none", "none">>
+       -> <<"open", "none">>
+     owner: <<"none", "none">>
+       -> <<"p1", "none">>
+5. Open.
+     with: <<1, 0>>
+       -> <<1, 1>>
+     bridge: <<TRUE, FALSE>>
+       -> <<TRUE, TRUE>>
+     server: <<"open", "none">>
+       -> <<"open", "open">>
+     owner: <<"p1", "none">>
+       -> <<"p1", "p1">>
+6. Hear.
+     last: [kind |-> "none"]
+       -> [t |-> 1, kind |-> "hear", open |-> {1, 2}, reached |-> {1}]

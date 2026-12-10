@@ -375,6 +375,7 @@ state graph, and after each step compares what the code shows with the design's 
 | ---------- | ------------------------------------------------------- | ------------------------------------------------------ | ------ | ----- | ----- |
 | RegionWake | `packages/core/test/browser/formal-region-wake.test.ts` | 2 regions, 2 visits, 1 leave and 1 render again in all | 23709  | 38233 | 5916  |
 | KeptFacts  | `packages/core/test/formal-kept-facts.test.ts`          | 1 visitor, 1 write, 1 page view, a keep of 1 tick      | 470    | 3175  | 387   |
+| DevServers | `packages/compiler/test/formal-dev-servers.test.ts`     | 1 plugin, 2 servers, 1 build                           | 169    | 845   | 118   |
 
 The server's rig, KeptFacts, runs in Node, in core's `node` project: the code it walks is ogygia's
 handle and the page render's kept facts, which need no browser. Its plans are drawn in the test
@@ -397,6 +398,18 @@ is that job's input (ci-plan-inputs.ts `formal_rig_input`), so a pull request th
 two visitors. Its forks and its walks told apart (`formal-kept-facts-forks.test.ts` and
 `formal-kept-facts-apart.test.ts`, together about 30 s) run in the `formal-rig` job's first part,
 beside the browser's, and are left out of every other run as theirs are.
+
+The compiler's rig, DevServers, runs in Node too, in the compiler's own tests: the code it walks is
+the `ogygia()` plugin's dev hooks, called the way Vite calls them (`config`, `configResolved`,
+`configureServer`, a server's HTTP server closing or Vite ending its environments' bundles, the load
+hook with a server's environment, `watchChange`), on a small app in a temp dir, with fake dev
+servers. A read runs the `fn_manifest()` the loaded server module holds, with the compiler's og.$
+factories spied to name the compiler asked by its Kit base (`/<plugin>-<build>`), so a read of a
+compiler made before is seen. After each step it compares the bridges on `globalThis` with the
+design's. Its walks at the rig's sizes, its walks from where each bug forks (at two plugins or two
+builds) and its walks told apart are few (about 2,400 steps, 2 s in all), so the one test file
+`formal-dev-servers.test.ts` runs them all in the compiler's `check`, on every pull request, and
+the compiler's `check` reads the formal area (its `turbo.json`).
 
 A planted bug that needs more than the rig's sizes give is walked at sizes of its own (`bug_sizes`
 in the model's `rig`): `no_detached_check` at 2 leaves, so a region taken off twice before one
@@ -437,8 +450,8 @@ really has cannot sit outside `today`.
 Only a model with a `rig` has its `today` held to the code. Every other model says why it has none
 (`unrigged`), and its `today` is what was read from the code by hand, which nothing checks. The
 type says it (a model has a `rig` or an `unrigged`, never both, never neither), and `pnpm formal`
-prints which, per model. Today RegionWake and KeptFacts have a rig: the machine models,
-RegionHole, PageRetry, HydrateDrain and PageLookup are unrigged.
+prints which, per model. Today RegionWake, KeptFacts and DevServers have a rig: the machine
+models, RegionHole, PageRetry, HydrateDrain and PageLookup are unrigged.
 
 ## Read a trace
 
@@ -646,6 +659,46 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   Kit's fetch settles: one that ends). No rig walks it: each lookup's deadline and each load's
   write-off are timers on one clock, so a test cannot fire one without the others in an order the
   design picks (`render-page-bounded.test.ts` holds the orders time allows).
+
+## The compiler's designs
+
+- **DevServers** (`designs/DevServers.tla`, from INVARIANTS.md DEV-SERVERS and the JSDoc of
+  `packages/compiler/src/dev-bridge.ts`): one root's `ogygia()` plugins, each with its session
+  (`config` to `configured`, `configResolved` to `resolved` with a new compiler), the dev servers
+  each opens and closes, the server modules loaded for a server (open or closed), the requests that
+  read them through their bridge, and a deleted island entry heard on a server. It says a load for
+  an open server writes its own key (`OwnKey`) and one for a closed server the newest open server
+  of its plugin, or none (`LateKey`), a bridge is there exactly while its server is open
+  (`BridgeWhileOpen`), a module whose server closed reads nothing (`ClosedReadsNothing`), a read
+  answers its own plugin's compiler (`NeverAnother`), the one its session holds as it reads
+  (`HoldsNow`), and a deleted entry's full reload reaches every open server of its plugin and none
+  other (`ReachesEveryOpen`). It owes nothing: every step is Vite's or a request's. A read while its
+  plugin's session holds no compiler (between a `config` run again and its `configResolved`) is
+  refused with `plugin_session_order`, as the session's JSDoc says, and the design says so too
+  (#2795). It does not say: a hook with no environment, the route watch's second reads and their
+  replays (timers), or the moved modules and closure marks a transform drops (the same drop as a
+  deleted entry's reload).
+
+## Decisions
+
+Most of the build is choices, not lifecycles: a function of a few finite inputs, with no state, no
+order and no race. A TLA+ model of one adds nothing a table does not say, so these are proved the
+cheaper way: every combination listed as a `decisions()` table (`@ogygia/machine`) whose `decide`
+runs the real code, `check()`ed against rules written from the docs, and each rule given a planted
+bug (another `decide` that gets it wrong the way the code could) that it must catch.
+
+| Choice                                            | Test                                                  | Rows | Rules | Planted |
+| ------------------------------------------------- | ----------------------------------------------------- | ---- | ----- | ------- |
+| The dialect a macro reads a script in (#2485)     | `packages/compiler/test/formal-decisions.test.ts`     | 180  | 2     | 4       |
+| Which Kit copy bare Kit imports go to (#2439)     | `packages/compiler/test/formal-decisions.test.ts`     | 10   | 1     | 3       |
+| A function prop on an island refused (#2380)      | `packages/compiler/test/formal-decisions.test.ts`     | 192  | 2     | 5       |
+| Router CSS of a lazy page, in every order (#2443) | `packages/core/test/formal-router-css-orders.test.ts` | 32   | 2     | 3       |
+
+The router CSS table's rows are orders: the registry giving its key lookup, two pages loading and
+each rendering once it loaded and the registry ran, every interleaving, with and without a key
+lookup. Not tabled yet: Kit's public env as the browser reads it (`kit_env`, #2370: it reads the
+document, so its rows need a browser; the browser tests KIT-PUBLIC-ENV names hold it), and the
+`barrels()` tombstone (#2620: one row, held by `packages/barrels/test/vite-entry.test.ts`).
 
 ## What the models do not say yet
 
