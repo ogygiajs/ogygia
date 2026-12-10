@@ -7,7 +7,7 @@ EXTENDS Prelude
 \* nothing is out, every put has its answer.
 Answered(result) == result \in {"none", "true", "false"}
 
-\* "Done means applied. ... calls it done only when the other side applied it."
+\* "Done means applied." And: "calls it done only when the other side applied it."
 DoneMeansApplied(result, applied) == result = "true" => applied >= 1
 
 \* "The receiver applies the work first and records its id after ... a second copy of an applied
