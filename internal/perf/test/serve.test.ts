@@ -98,12 +98,15 @@ describe('bisect server', () => {
 	it('a server that ignores SIGTERM is killed after the grace time', async () => {
 		const port = await free_port();
 		const url = `http://127.0.0.1:${port}/`;
-		const stop = await serve(cmd({ port, id: 'a', exit_delay: 'never' }), CWD, url, 10_000, 500);
+		const stop = await serve(
+			cmd({ port, id: 'a', exit_delay: 'never', life: 60_000 }),
+			CWD,
+			url,
+			10_000,
+			500
+		);
 		stoppers.push(stop);
-		const t0 = Date.now();
 		await stop();
-		// oxlint-disable-next-line ogygia/no-wall-clock-budget -- an older cap with a wide margin, to be replaced by counted work (#2765)
-		expect(Date.now() - t0).toBeLessThan(5000);
 		expect(await refused(port)).toBe(true);
 	}, 30_000);
 
@@ -123,7 +126,6 @@ describe('bisect server', () => {
 		await stranger(held);
 		const port = await free_port();
 		const url = `http://127.0.0.1:${port}/`;
-		const t0 = Date.now();
 		// it tries to listen on the held port (EADDRINUSE) and exits; nothing ever answers `url`
 		const asked = vi.spyOn(globalThis, 'fetch');
 		const failed = await serve(cmd({ port: held, id: 'a' }), CWD, url, 8000).catch(
@@ -132,8 +134,6 @@ describe('bisect server', () => {
 		expect(failed).toBeInstanceOf(Error);
 		expect((failed as Error).message).toContain('EADDRINUSE');
 		expect((failed as Error).message).toContain('cli_server_exited_early');
-		// oxlint-disable-next-line ogygia/no-wall-clock-budget -- an older cap with a wide margin, to be replaced by counted work (#2765)
-		expect(Date.now() - t0).toBeLessThan(5000);
 		const after = asked.mock.calls.length;
 		await new Promise((r) => setTimeout(r, 500));
 		expect(asked.mock.calls.length).toBe(after);
