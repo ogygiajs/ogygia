@@ -104,7 +104,11 @@ test('page() and hydration(): the planted problems, as a test sees them', async 
 	expect(message).toContain('Clock: changed');
 	expect(hyd).toHydrateCleanly({ allow: ['failed', 'changed', 'healed'] });
 	expect(load).toMeetBudget({ fcp: 10_000 });
-	expect(checkBudget(load, { longTaskMs: 0 })[0].ok).toBe(false);
+	// @why Firefox has no long-task entries, and its frame-gap stand-in can find none on a fast runner, so the over-budget line is the planted Heavy island's wake (test: ogygia-testing e2e › page() and hydration())
+	expect(checkBudget(load, { islandWakeMs: 0 })[0]).toMatchObject({
+		key: 'islandWakeMs',
+		ok: false
+	});
 });
 
 test('record(): a session of clicks, with the server split of the request one made', async ({
