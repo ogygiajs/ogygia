@@ -205,8 +205,7 @@ export function document_plugin(
 	};
 
 	const source_of = (node: NodeView): string | null => {
-		if (node.type === 'code_span') return node.text_content;
-		const at = node.type === 'mustache' ? node.position : undefined;
+		const at = node.type === 'text' ? undefined : node.position;
 		return at?.end ? source.slice(at.start.offset, at.end.offset) : null;
 	};
 	const alt_text = (node: NodeView, ctx: PluginContext): string => {
