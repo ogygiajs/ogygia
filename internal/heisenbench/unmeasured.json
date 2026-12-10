@@ -1845,10 +1845,6 @@
 			"reason": "browser only: is this still the live region's hydrating visit, constant work; proven in packages/core/test/browser/live-region.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/live-program.ts > live_hydrate > defer:0~f0a8a7",
-			"reason": "browser only: tells the regionUnmount its mount owes and disposes a live region's island when it leaves `live`, constant work besides Svelte's unmount; proven in packages/core/test/browser/live-region.test.ts"
-		},
-		{
 			"id": "packages/core/src/runtime/hole-fetch.ts > fetch_hole",
 			"reason": "browser only: a hole's network fetch and the reading of its answer (204, redirect, document, renewal); proven in packages/core/test/browser/preload-hole.test.ts, hole-renewal.test.ts and deferred-endpoint.test.ts"
 		},
@@ -7685,50 +7681,6 @@
 			"reason": "rules tier only ($rules), folded out of production: hands the head deny list to the rules once per boot, constant work"
 		},
 		{
-			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > connectedCallback > note_region:1~8e41ff",
-			"reason": "rules tier only (its call folds out of production with note_region): reads a region's two machines for the formal rig, constant work; packages/core/test/browser/formal-region-wake.test.ts runs it"
-		},
-		{
-			"id": "packages/core/src/runtime/core.ts > say_stale_load",
-			"reason": "STALE path only: called by #hydrate's $await give_up, so only a wake whose wait went STALE (its region left while its code loaded) pays its one promise and closure; a wake that lands pays nothing; packages/core/test/browser/hole-lifecycle.test.ts › a module that throws after its region left the page says its failure runs it"
-		},
-		{
-			"id": "packages/core/src/runtime/hydrate-core.ts > throw_mount_failure",
-			"reason": "STALE path only: wake_island's $await give_up, so only a wake whose wait went STALE pays one optional call; a wake that lands pays nothing; packages/core/test/browser/region-own-failure.test.ts › a first effect that takes its own region off the page and then throws is said once, as a failed hydrate runs it"
-		},
-		{
-			"id": "packages/core/src/runtime/render-catcher.ts > RenderCatcher > unmounts > <anonymous>~df3233",
-			"reason": "teardown only: runs once when a woken island is let go, a field read and the unmount it wraps (a Svelte flush, once, only after a throw reached the boundary); browser-only, Svelte's unmount does not replay; packages/core/test/browser/region-own-failure.test.ts and packages/core/test/render-catcher.test.ts run it"
-		},
-		{
-			"id": "packages/core/src/runtime/core.ts > say_stale_load > then:1~4b3b40",
-			"reason": "error path only: runs once when a STALE wake's module fails, and says its failure, since nothing else hears it; packages/core/test/browser/hole-lifecycle.test.ts › a module that throws after its region left the page says its failure runs it"
-		},
-		{
-			"id": "packages/core/src/runtime/rules.ts > note_region",
-			"reason": "rules tier only ($rules), folded out of production: keeps a reader of a region's machines, one call per connect, constant work; packages/core/test/browser/formal-region-wake.test.ts runs it"
-		},
-		{
-			"id": "packages/core/src/runtime/rules.ts > region_now",
-			"reason": "test only: the formal rig reads a region's machines with it, never the runtime; constant work; packages/core/test/browser/formal-region-wake.test.ts runs it"
-		},
-		{
-			"id": "packages/core/src/runtime/schedule.ts > give_turn",
-			"reason": "rules tier only ($rules), folded out of production: the formal rig names the one held turn the drain gives next, constant work; packages/core/test/browser/formal-region-wake.test.ts runs it"
-		},
-		{
-			"id": "packages/core/src/runtime/schedule.ts > hold_turns",
-			"reason": "rules tier only ($rules), folded out of production: the formal rig holds or lets go the drain, constant work; packages/core/test/browser/formal-region-wake.test.ts runs it"
-		},
-		{
-			"id": "packages/core/src/runtime/schedule.ts > turn_waiting",
-			"reason": "test only: the formal rig asks whether a region waits for its turn, one map lookup; packages/core/test/browser/formal-region-wake.test.ts runs it"
-		},
-		{
-			"id": "packages/core/src/runtime/schedule.ts > turn_loading",
-			"reason": "test only: the formal rig asks whether a region's code holds the islands below the fold, one set lookup; packages/core/test/browser/formal-region-wake.test.ts runs it"
-		},
-		{
 			"id": "packages/core/src/runtime/morph.ts > carry_shadows",
 			"reason": "browser only: copies one open shadow root onto a morph's fresh copy (the unit tests' DOM shim has no shadow roots); proven in packages/core/test/browser/page-dsd-parse.test.ts and apps/palaestra/e2e/router-dsd.spec.ts"
 		},
@@ -11109,10 +11061,6 @@
 			"reason": "browser only (#2296): a failed region told to the regionFailed hook and devtools (a DOM element: not replayable), constant work; proven in packages/core/test/browser/region-rerender-said.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #tell_unmount",
-			"reason": "browser only: closes what the region's last regionMount owes, telling its regionUnmount once (a DOM element: not replayable), constant work; proven in packages/core/test/browser/region-mount-pairs.test.ts"
-		},
-		{
 			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #take_down",
 			"reason": "browser only (#2296): disposes the region's app (a live component: not cloneable), constant work of its own; proven in packages/core/test/browser/region-rerender-said.test.ts"
 		},
@@ -11729,10 +11677,6 @@
 			"reason": "browser only, dev and e2e builds: the runtime rules over the live page; proven in packages/core/test/browser/empty-region-style-rule.test.ts and read at the end of every palaestra e2e spec"
 		},
 		{
-			"id": "packages/core/src/server/early-holes-csp.ts > with_sources > map:0~cd887f#2",
-			"reason": "one source's hash read, constant work; proven in packages/core/test/early-holes-csp.test.ts"
-		},
-		{
 			"id": "packages/federation/src/serve.ts > with_empty_region_style",
 			"reason": "one search of a widget's HTML for a region, linear in the HTML, once per widget answer; proven in packages/federation/test/empty-region-style.test.ts"
 		},
@@ -11773,8 +11717,56 @@
 			"reason": "browser only, and only in builds with the visible feature (folded out of the rest): a region's direct children, read when a visible wake's watch asks for the blank mark and at each settle of an element that watch's tracker marks, never for a watch that did not ask; it stops at the first element child (one property read) or the first text that shows, so it reads at most the region's own comments and whitespace text; blank-region.test.ts runs it in three engines"
 		},
 		{
-			"id": "packages/core/src/runtime/viewport.ts > Tracker > #unmark",
-			"reason": "browser only, and only in builds with the visible feature: once per end of a watch that asked for the blank mark; a set delete, then at most one map read per tracker (one tracker per distinct root margin, so one to three on a page); blank-region.test.ts runs it in three engines"
+			"id": "packages/core/src/runtime/live-program.ts > live_hydrate > defer:0~f0a8a7",
+			"reason": "browser only: tells the regionUnmount its mount owes and disposes a live region's island when it leaves `live`, constant work besides Svelte's unmount; proven in packages/core/test/browser/live-region.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > connectedCallback > note_region:1~8e41ff",
+			"reason": "rules tier only (its call folds out of production with note_region): reads a region's two machines for the formal rig, constant work; packages/core/test/browser/formal-region-wake.test.ts runs it"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > say_stale_load",
+			"reason": "STALE path only: called by #hydrate's $await give_up, so only a wake whose wait went STALE (its region left while its code loaded) pays its one promise and closure; a wake that lands pays nothing; packages/core/test/browser/hole-lifecycle.test.ts › a module that throws after its region left the page says its failure runs it"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > throw_mount_failure",
+			"reason": "STALE path only: wake_island's $await give_up, so only a wake whose wait went STALE pays one optional call; a wake that lands pays nothing; packages/core/test/browser/region-own-failure.test.ts › a first effect that takes its own region off the page and then throws is said once, as a failed hydrate runs it"
+		},
+		{
+			"id": "packages/core/src/runtime/render-catcher.ts > RenderCatcher > unmounts > <anonymous>~df3233",
+			"reason": "teardown only: runs once when a woken island is let go, a field read and the unmount it wraps (a Svelte flush, once, only after a throw reached the boundary); browser-only, Svelte's unmount does not replay; packages/core/test/browser/region-own-failure.test.ts and packages/core/test/render-catcher.test.ts run it"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > say_stale_load > then:1~4b3b40",
+			"reason": "error path only: runs once when a STALE wake's module fails, and says its failure, since nothing else hears it; packages/core/test/browser/hole-lifecycle.test.ts › a module that throws after its region left the page says its failure runs it"
+		},
+		{
+			"id": "packages/core/src/runtime/rules.ts > note_region",
+			"reason": "rules tier only ($rules), folded out of production: keeps a reader of a region's machines, one call per connect, constant work; packages/core/test/browser/formal-region-wake.test.ts runs it"
+		},
+		{
+			"id": "packages/core/src/runtime/rules.ts > region_now",
+			"reason": "test only: the formal rig reads a region's machines with it, never the runtime; constant work; packages/core/test/browser/formal-region-wake.test.ts runs it"
+		},
+		{
+			"id": "packages/core/src/runtime/schedule.ts > give_turn",
+			"reason": "rules tier only ($rules), folded out of production: the formal rig names the one held turn the drain gives next, constant work; packages/core/test/browser/formal-region-wake.test.ts runs it"
+		},
+		{
+			"id": "packages/core/src/runtime/schedule.ts > hold_turns",
+			"reason": "rules tier only ($rules), folded out of production: the formal rig holds or lets go the drain, constant work; packages/core/test/browser/formal-region-wake.test.ts runs it"
+		},
+		{
+			"id": "packages/core/src/runtime/schedule.ts > turn_waiting",
+			"reason": "test only: the formal rig asks whether a region waits for its turn, one map lookup; packages/core/test/browser/formal-region-wake.test.ts runs it"
+		},
+		{
+			"id": "packages/core/src/runtime/schedule.ts > turn_loading",
+			"reason": "test only: the formal rig asks whether a region's code holds the islands below the fold, one set lookup; packages/core/test/browser/formal-region-wake.test.ts runs it"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #tell_unmount",
+			"reason": "browser only: closes what the region's last regionMount owes, telling its regionUnmount once (a DOM element: not replayable), constant work; proven in packages/core/test/browser/region-mount-pairs.test.ts"
 		}
 	]
 }

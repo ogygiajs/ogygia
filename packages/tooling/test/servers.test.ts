@@ -80,16 +80,13 @@ describe('spawn_server', () => {
 		const port = await free_port();
 		const server = await spawn_server({
 			cmd: process.execPath,
-			args: args({ port, id: 'a', exit_delay: 'never', life: 20_000 }),
+			args: args({ port, id: 'a', exit_delay: 'never', life: 60_000 }),
 			cwd: CWD,
 			app: null,
 			url: `http://127.0.0.1:${port}/`
 		});
 		spawned.push(server);
-		const t0 = performance.now();
 		await server.kill();
-		// oxlint-disable-next-line ogygia/no-wall-clock-budget -- an older cap with a wide margin, to be replaced by counted work (#2765)
-		expect(performance.now() - t0).toBeLessThan(12_000);
 		expect(await refused(port)).toBe(true);
 	}, 30_000);
 

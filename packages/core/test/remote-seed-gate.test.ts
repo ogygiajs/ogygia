@@ -172,7 +172,7 @@ describe('collect_remote_seed — Kit bucketing × reachability', () => {
 		}
 	});
 
-	it('at scale: 2 000 remotes × 3 payloads, 400 reachable modules — exact set, well under a second', async () => {
+	it('at scale: 2 000 remotes × 3 payloads, 400 reachable modules — exact set, and only the reachable ones run or are keyed', async () => {
 		const entries: [ImplicitRemote, Record<string, () => unknown>][] = [];
 		const wanted = new Set<string>();
 		const expected = new Set<string>();
@@ -187,12 +187,18 @@ describe('collect_remote_seed — Kit bucketing × reachability', () => {
 			}
 			entries.push(remote(`${hash}/fn`, 'query', payloads));
 		}
-		const t0 = performance.now();
-		const d = await collect_remote_seed(entries, wanted, { key, skip_value });
-		const ms = performance.now() - t0;
+		let runs = 0;
+		for (const [, record] of entries)
+			for (const p in record) {
+				const run = record[p]!;
+				record[p] = () => (runs++, run());
+			}
+		let keyed = 0;
+		const counted_key = (id: string, payload: string) => (keyed++, key(id, payload));
+		const d = await collect_remote_seed(entries, wanted, { key: counted_key, skip_value });
 		expect(new Set(Object.keys(d.q))).toEqual(expected);
 		expect(Object.keys(d.q).length).toBe(400 * 3);
-		// oxlint-disable-next-line ogygia/no-wall-clock-budget -- an older cap with a wide margin, to be replaced by counted work (#2765)
-		expect(ms).toBeLessThan(1000);
+		expect(runs).toBe(400 * 3);
+		expect(keyed).toBe(400 * 3);
 	});
 });
