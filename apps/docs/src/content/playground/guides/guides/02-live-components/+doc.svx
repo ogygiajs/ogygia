@@ -26,7 +26,7 @@ The page arrives as one HTML document. Inside it, each island is a labeled regio
 
 Below is a live Counter. It rendered to HTML on the server showing `0`, then hydrated when it scrolled into view. Click it — the state lives entirely in your browser.
 
-<Counter />
+<Counter/>
 
 Here is exactly how it is placed on the page. The import carries the wake hint; the tag drops into prose like any other element:
 
@@ -56,7 +56,7 @@ And here is the component itself. It is a plain Svelte 5 component using runes �
 
 The boundary is the edge of the island. Inside it, Svelte owns the DOM: it attaches listeners, tracks `$state`, and re-renders on change. Outside it, the HTML is inert forever.
 
-> **Key property.** Prose does not hydrate. When the Counter above re-renders on a click, the paragraph you are reading does not re-run, does not diff, and does not cost anything. The boundary is a hard wall.
+> *Key property.* Prose does not hydrate. When the Counter above re-renders on a click, the paragraph you are reading does not re-run, does not diff, and does not cost anything. The boundary is a hard wall.
 
 This is what makes the model cheap. A page with twenty paragraphs and one counter ships the counter's code and nothing else. The paragraphs are HTML that the browser painted once and will never touch again.
 
@@ -64,11 +64,11 @@ This is what makes the model cheap. A page with twenty paragraphs and one counte
 
 Only two things travel from server to a client island:
 
-| Crosses                              | Does not cross                     |
-| ------------------------------------ | ---------------------------------- |
-| The rendered HTML (initial markup)   | The surrounding prose's reactivity |
-| Serializable props you pass in       | Server-only imports and secrets    |
-| Seeded query results (for live data) | The rest of the page bundle        |
+| Crosses | Does not cross |
+| --- | --- |
+| The rendered HTML (initial markup) | The surrounding prose's reactivity |
+| Serializable props you pass in | Server-only imports and secrets |
+| Seeded query results (for live data) | The rest of the page bundle |
 
 Props must be serializable because they are embedded in the page and read back during hydration. Pass numbers, strings, and plain objects — not functions or class instances.
 
@@ -101,6 +101,6 @@ Use a live component when the page needs to _respond_ to the user in the browser
 2. Does it only need per-request server data with no interaction? Use a server island.
 3. Is it just content? Leave it as prose.
 
-> **Rule of thumb.** Reach for a live component last, not first. The best-performing page is mostly static with a few small islands, not a static shell wrapped around one giant island.
+> *Rule of thumb.* Reach for a live component last, not first. The best-performing page is mostly static with a few small islands, not a static shell wrapped around one giant island.
 
 See all three demos together, each with its import shown, in [interactive islands](../showcase/interactive).

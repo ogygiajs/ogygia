@@ -1,49 +1,76 @@
-// The markdown pipeline's lazy starts (#248): Shiki's highlighter and the mdsvex instance are made
-// on first use and kept. A start that fails (a grammar or a plugin that failed to load) is not kept:
-// the next render starts again. The real Shiki and mdsvex, each failing its first start.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { highlight } from '../src/markdown/shiki.ts';
+import { highlight } from '../src/markdown/highlight.ts';
 import { ogygiaPreprocess } from '../src/markdown/index.ts';
+import { text_ranges } from '../src/markdown/text-ranges.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
+import { compiled } from './_compile.ts';
 
-const fail = vi.hoisted(() => ({ highlighter: 0, mdsvex: 0, highlighters: 0 }));
+const fail = vi.hoisted(() => ({
+	highlighter: 0,
+	compile: 0,
+	highlighters: 0,
+	sync_compile: 0,
+	metadata_spacing: 0
+}));
 
-vi.mock('shiki', async (importOriginal) => {
-	const real = await importOriginal<typeof import('shiki')>();
+vi.mock('mdsvex/highlight', async (importOriginal) => {
+	const real = await importOriginal<typeof import('mdsvex/highlight')>();
 	return {
 		...real,
-		createHighlighter: async (...args: Parameters<typeof real.createHighlighter>) => {
+		load_default_languages: () => {
 			fail.highlighters++;
 			if (fail.highlighter > 0) {
 				fail.highlighter--;
-				throw new Error('a grammar failed to load');
+				return Promise.reject(new Error('a grammar failed to load'));
 			}
-			return real.createHighlighter(...args);
+			return real.load_default_languages();
 		}
 	};
 });
 
-vi.mock('mdsvex', async (importOriginal) => {
-	const real = await importOriginal<typeof import('mdsvex')>();
+vi.mock('mdsvex/compile', async (importOriginal) => {
+	const real = await importOriginal<typeof import('mdsvex/compile')>();
 	return {
 		...real,
-		mdsvex: (...args: Parameters<typeof real.mdsvex>) => {
-			if (fail.mdsvex > 0) {
-				fail.mdsvex--;
-				throw new Error('a plugin failed to load');
+		compile_inputs: (...args: Parameters<typeof real.compile_inputs>) => {
+			if (fail.sync_compile > 0) {
+				fail.sync_compile--;
+				throw new Error('a plugin failed');
 			}
-			return real.mdsvex(...args);
+			return real.compile_inputs(...args);
+		},
+		CompilerSession: class extends real.CompilerSession {
+			override render(...args: Parameters<InstanceType<typeof real.CompilerSession>['render']>) {
+				if (fail.compile > 0) {
+					fail.compile--;
+					throw new Error('a plugin failed');
+				}
+				const out = super.render(...args);
+				if (fail.metadata_spacing > 0) {
+					fail.metadata_spacing--;
+					return {
+						...out,
+						code: out.code.replace('export const metadata = ', 'export const metadata= ')
+					};
+				}
+				return out;
+			}
 		}
 	};
 });
 
 beforeEach(() => {
-	Object.assign(fail, { highlighter: 0, mdsvex: 0, highlighters: 0 });
+	Object.assign(fail, {
+		highlighter: 0,
+		compile: 0,
+		highlighters: 0,
+		sync_compile: 0,
+		metadata_spacing: 0
+	});
 });
 
 describe('the highlighter never keeps a failed start (#248)', () => {
-	// (its own languages: a highlighter no other test in this file has started)
-	const opts = { langs: ['js', 'css'] };
+	const opts = { highlight: { defaultLanguage: 'css' } };
 
 	it('the first start fails: the next highlight starts it again', async () => {
 		fail.highlighter = 1;
@@ -54,18 +81,17 @@ describe('the highlighter never keeps a failed start (#248)', () => {
 	});
 
 	it('once started it is kept: highlights while it starts share the one start', async () => {
-		const langs = { langs: ['js', 'json'] };
+		const langs = { highlight: { defaultLanguage: 'json' } };
 		await Promise.all([highlight('1', 'js', langs), highlight('2', 'json', langs)]);
 		await highlight('3', 'js', langs);
 		expect(fail.highlighters).toBe(1);
 	});
 });
 
-describe('the markdown preprocessor never keeps a failed start (#248)', () => {
-	it('mdsvex fails to start: the next page renders', async () => {
-		fail.mdsvex = 1;
+describe('the markdown preprocessor never keeps a failed compile (#248)', () => {
+	it('mdsvex fails once: the build error is coded, and the next compile of the page renders', async () => {
+		fail.compile = 1;
 		const pp = ogygiaPreprocess();
-		// (a page no run has rendered before: a rendered page is kept in the build cache on disk)
 		const nonce = `${Date.now()}-${Math.random()}`;
 		const page = {
 			content: dedent`
@@ -75,8 +101,47 @@ describe('the markdown preprocessor never keeps a failed start (#248)', () => {
 		`,
 			filename: '/x/first.md'
 		};
-		await expect(pp.markup!(page)).rejects.toThrow('a plugin failed to load');
-		const out = (await pp.markup!(page)) as { code: string };
-		expect(out.code).toContain(`<p>The first page, ${nonce}.</p>`);
+		await expect(pp.markup!(page)).rejects.toMatchObject({
+			code: 'content_markdown_compile_failed',
+			message: expect.stringContaining('a plugin failed')
+		});
+		expect(await compiled(pp, page)).toContain(`<p>The first page, ${nonce}.</p>`);
+	});
+
+	it('mdsvex writes the frontmatter in a form not read back: the build fails coded, never with two metadata exports', async () => {
+		fail.metadata_spacing = 1;
+		const pp = ogygiaPreprocess();
+		await expect(
+			pp.markup!({
+				content: dedent`
+					---
+					title: A
+					---
+
+					# Hi
+				`,
+				filename: `/x/meta-${Date.now()}.md`
+			})
+		).rejects.toMatchObject({ code: 'content_markdown_metadata_unread' });
+	});
+});
+
+describe('the macro check’s text ranges', () => {
+	it('a page mdsvex refuses fails coded, naming the page, and keeps nothing: the next read has its ranges', () => {
+		const page = dedent`
+			\`\`\`js
+			let a = 1;
+			\`\`\`
+		`;
+		fail.sync_compile = 1;
+		expect(() => text_ranges(page, '/x/a.md')).toThrow(
+			expect.objectContaining({
+				code: 'content_markdown_compile_failed',
+				message: expect.stringContaining(
+					'/x/a.md:1:0: the markdown does not compile: a plugin failed'
+				)
+			})
+		);
+		expect(text_ranges(page, '/x/a.md')).toHaveLength(1);
 	});
 });

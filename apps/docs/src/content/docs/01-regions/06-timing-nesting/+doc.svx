@@ -7,7 +7,7 @@ related:
   - regions/lakes
 ---
 
-Every region depends on two things: **when** it wakes, and **what happens** when it sits inside another region. This page is the reference for both. The timing is one word on the import, `wake` for an island and `fetch` for a server island:
+Every region depends on two things: *when* it wakes, and *what happens* when it sits inside another region. This page is the reference for both. The timing is one word on the import, `wake` for an island and `fetch` for a server island:
 
 ```svelte title=src/routes/+page.svelte
 <script>
@@ -28,13 +28,13 @@ Every region depends on two things: **when** it wakes, and **what happens** when
 
 `wake` and `fetch` share one set of timing words, so you learn them once. `wake` is when an island's JavaScript runs. `fetch` is when a [server island](/docs/regions/server-islands)'s HTML arrives.
 
-| Value         | When it fires                                                                                | Good for                                      |
-| ------------- | -------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| `load`        | Once the page has painted and your `fetchpriority="high"` images have loaded (at most 2.5 s) | UI above the fold that must work at once      |
-| `idle`        | When the browser is idle (`requestIdleCallback`)                                             | Widgets that can wait a moment                |
-| `visible`     | When it scrolls into view                                                                    | Anything below the fold                       |
-| `interaction` | On the first click, key press or focus inside it                                             | UI most visitors never touch                  |
-| a media query | When the query first matches, like `'(max-width: 600px)'`; it stays live after that          | UI for small screens only, or large ones only |
+| Value | When it fires | Good for |
+| --- | --- | --- |
+| `load` | Once the page has painted and your `fetchpriority="high"` images have loaded (at most 2.5 s) | UI above the fold that must work at once |
+| `idle` | When the browser is idle (`requestIdleCallback`) | Widgets that can wait a moment |
+| `visible` | When it scrolls into view | Anything below the fold |
+| `interaction` | On the first click, key press or focus inside it | UI most visitors never touch |
+| a media query | When the query first matches, like `'(max-width: 600px)'`; it stays live after that | UI for small screens only, or large ones only |
 
 Any other word fails the build: [`region_import_invalid`](/e/region_import_invalid) in a `.svelte` file, [`wake_strategy_unknown`](/e/wake_strategy_unknown) in a `.ts` module. `wake: 'none'` makes a [lake](/docs/regions/lakes), which never wakes, so it has no place in this table. A server island's `fetch: 'load'` doesn't wait for the paint: its request starts from the page's head. On a server island, `fetch: 'interaction'` makes an [on-demand hole](/docs/regions/server-islands#on-demand) that fetches on the first hover, focus, touch or key press inside its fallback.
 
@@ -49,10 +49,10 @@ Each of the four demos below is a real island with that schedule. The media-quer
 </script>
 
 <div class="doc-demo-grid">
-  <div class="doc-demo"><LoadLive /></div>
-  <div class="doc-demo"><IdleLive /></div>
-  <div class="doc-demo"><VisibleLive /></div>
-  <div class="doc-demo"><MediaLive /></div>
+  <div class="doc-demo"><LoadLive/></div>
+  <div class="doc-demo"><IdleLive/></div>
+  <div class="doc-demo"><VisibleLive/></div>
+  <div class="doc-demo"><MediaLive/></div>
 </div>
 
 ```svelte title=src/routes/+page.svelte
@@ -82,14 +82,14 @@ Each of the four demos below is a real island with that schedule. The media-quer
 
 `wake: 'interaction'` is the laziest schedule. The island ships no JavaScript until someone uses it. A press, a key or focus inside it wakes it, and the interaction that woke it isn't lost:
 
-- **The first click counts.** ogygia holds the click while the island wakes and replays it once the island is live, so a button, a checkbox or a link fires exactly once.
-- **Typed text stays.** Characters land in the field as usual, because it's real HTML. After hydration, the value, the selection and the focus are put back, and `bind:` picks them up.
-- **Hover warms it.** When the pointer enters the island, its code starts downloading, so by the time the press lands, the wake is usually immediate.
+- *The first click counts.* ogygia holds the click while the island wakes and replays it once the island is live, so a button, a checkbox or a link fires exactly once.
+- *Typed text stays.* Characters land in the field as usual, because it's real HTML. After hydration, the value, the selection and the focus are put back, and `bind:` picks them up.
+- *Hover warms it.* When the pointer enters the island, its code starts downloading, so by the time the press lands, the wake is usually immediate.
 
 Click the button below. It has no JavaScript until you do, and your first click still counts.
 
 <div class="doc-demo-grid">
-  <div class="doc-demo"><InteractionWidget /></div>
+  <div class="doc-demo"><InteractionWidget/></div>
 </div>
 
 ### What a replayed click can't do {#replayed-click}
@@ -162,10 +162,10 @@ export default defineConfig({
 
 The schedule decides when an island's code downloads, not only when it runs. None of this needs configuration:
 
-- **No island code moves before your hero has arrived.** Every wake except `interaction` waits until the page has painted and every image or preload you marked `fetchpriority="high"` has loaded. That's your LCP image, and ogygia doesn't guess it. The visitor's first click or key ends the wait at once, and so does a 2.5 second cap. A page with no marked image waits only for the paint.
-- **Downloads are queued by who's waiting.** An island or hole on screen downloads at normal priority. One that isn't on screen yet (an `idle` island, a `visible` one a screen away, a hole's `prefetch`) and the router's page prefetch download at low priority, a few at a time, so they never crowd out what the visitor sees. Something that scrolls into view moves up the queue. A click never waits, and neither does a hole's HTML on screen.
-- **An island's whole module graph downloads at once.** The page carries each island's list of files as data. At the wake, the runtime adds a `<link rel="modulepreload">` for each file the island needs, so the browser fetches them in parallel instead of finding each import only after the last one has parsed.
-- **An island that never wakes downloads nothing.** A `visible` island fetches when it nears the viewport, an `idle` one in idle time, a media-query one when the query matches, and an `interaction` one on the first hover, focus or touch.
+- *No island code moves before your hero has arrived.* Every wake except `interaction` waits until the page has painted and every image or preload you marked `fetchpriority="high"` has loaded. That's your LCP image, and ogygia doesn't guess it. The visitor's first click or key ends the wait at once, and so does a 2.5 second cap. A page with no marked image waits only for the paint.
+- *Downloads are queued by who's waiting.* An island or hole on screen downloads at normal priority. One that isn't on screen yet (an `idle` island, a `visible` one a screen away, a hole's `prefetch`) and the router's page prefetch download at low priority, a few at a time, so they never crowd out what the visitor sees. Something that scrolls into view moves up the queue. A click never waits, and neither does a hole's HTML on screen.
+- *An island's whole module graph downloads at once.* The page carries each island's list of files as data. At the wake, the runtime adds a `<link rel="modulepreload">` for each file the island needs, so the browser fetches them in parallel instead of finding each import only after the last one has parsed.
+- *An island that never wakes downloads nothing.* A `visible` island fetches when it nears the viewport, an `idle` one in idle time, a media-query one when the query matches, and an `interaction` one on the first hover, focus or touch.
 
 On a `csr = true` page, Kit hydrates the islands instead of the runtime, so a `load` island keeps a `fetchpriority="low"` modulepreload hint at the end of the body.
 
@@ -193,26 +193,26 @@ In the examples, the hero image is marked `fetchpriority="high"`, once on an `<i
 
 ## Props and styles {#props-css}
 
-**Props come after the content.** Each island's serialized props sit at the end of the body, in one `<script type="application/ogygia-props">` per distinct island, never in the middle of the content. The page seed (`page.data` for islands that read it) comes last, and only when an island on the page reads it. A `load` hole's request starts in the head instead, because it fetches content, not code. When the response has a Content Security Policy that would block that small inline script, ogygia adds its hash to the policy.
+*Props come after the content.* Each island's serialized props sit at the end of the body, in one `<script type="application/ogygia-props">` per distinct island, never in the middle of the content. The page seed (`page.data` for islands that read it) comes last, and only when an island on the page reads it. A `load` hole's request starts in the head instead, because it fetches content, not code. When the response has a Content Security Policy that would block that small inline script, ogygia adds its hash to the policy.
 
-**Props don't repeat what the seed carries.** When the seed ships, a prop that is also part of `page.data` (the same object, or a copy) becomes a short path into the seed instead of a second copy. The island still gets its own copy when it wakes, so changing it never reaches the seed or another island. A CMS page that hands twelve blocks their slices of one content tree ships the tree once, plus twelve paths. With [`datashake()`](/docs/datashake/overview), the seed carries only the `page.data` keys your islands read.
+*Props don't repeat what the seed carries.* When the seed ships, a prop that is also part of `page.data` (the same object, or a copy) becomes a short path into the seed instead of a second copy. The island still gets its own copy when it wakes, so changing it never reaches the seed or another island. A CMS page that hands twelve blocks their slices of one content tree ships the tree once, plus twelve paths. With [`datashake()`](/docs/datashake/overview), the seed carries only the `page.data` keys your islands read.
 
-**Each island's CSS is linked only when it renders.** On a `csr = false` page, the server links a stylesheet for each island that actually rendered, and nothing for the rest. A marked import the page never places, or the other blocks of a registry, cost no stylesheet and no download hint. Kit's own links cover the page's and layouts' styles. Kit's `inlineStyleThreshold` applies to island styles too: a sheet under the threshold ships as a `<style>` in the head instead of a blocking `<link>`, so many small island sheets cost no requests before the first paint.
+*Each island's CSS is linked only when it renders.* On a `csr = false` page, the server links a stylesheet for each island that actually rendered, and nothing for the rest. A marked import the page never places, or the other blocks of a registry, cost no stylesheet and no download hint. Kit's own links cover the page's and layouts' styles. Kit's `inlineStyleThreshold` applies to island styles too: a sheet under the threshold ships as a `<style>` in the head instead of a blocking `<link>`, so many small island sheets cost no requests before the first paint.
 
 ## Nesting
 
-To find out what a nested region does, walk up the tree: **the closest marked parent decides**.
+To find out what a nested region does, walk up the tree: *the closest marked parent decides*.
 
-| Nesting                                  | What happens                                                                                                  |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Island on the page                       | Gets its own JavaScript.                                                                                      |
-| Island inside an island                  | Hydrates with its parent, as one tree. Its own schedule is ignored.                                           |
-| Lake inside an island                    | Stays static HTML. Its code never ships.                                                                      |
-| Island inside a lake                     | Gets its own JavaScript again, and wakes on its own schedule.                                                 |
-| Server island inside an island           | Renders inline as static HTML, like a lake. `render: 'deferred'` is ignored. An island inside it wakes alone. |
-| Island inside a server island            | Gets its own JavaScript and wakes after the hole's HTML lands.                                                |
-| Island inside a server island's fallback | A full island of the page, waking on its own, even when the fallback is kept.                                 |
-| Server island inside a live snippet      | Stays deferred: its fallback ships, and its HTML arrives on its schedule.                                     |
+| Nesting | What happens |
+| --- | --- |
+| Island on the page | Gets its own JavaScript. |
+| Island inside an island | Hydrates with its parent, as one tree. Its own schedule is ignored. |
+| Lake inside an island | Stays static HTML. Its code never ships. |
+| Island inside a lake | Gets its own JavaScript again, and wakes on its own schedule. |
+| Server island inside an island | Renders inline as static HTML, like a lake. `render: 'deferred'` is ignored. An island inside it wakes alone. |
+| Island inside a server island | Gets its own JavaScript and wakes after the hole's HTML lands. |
+| Island inside a server island's fallback | A full island of the page, waking on its own, even when the fallback is kept. |
+| Server island inside a live snippet | Stays deferred: its fallback ships, and its HTML arrives on its schedule. |
 
 Dev warns when it ignores a schedule ([`nested_island_with_parent`](/e/nested_island_with_parent)) or renders a server island inline ([`nested_server_island_inline`](/e/nested_server_island_inline)). To give a nested island its own schedule, put a lake between it and its parent.
 
@@ -222,8 +222,8 @@ page → island → lake → island → …
 
 ## Do and don't
 
-- **Do** use `visible` for islands below the fold.
-- **Do** use `idle` for UI people don't touch right away, and `interaction` for UI most never touch.
-- **Do** mark your hero image `fetchpriority="high"`.
-- **Don't** use `interaction` for a button that opens a window or copies to the clipboard.
-- **Don't** try to make a `render: 'deferred'` region interactive with `wake`. Nest a `wake` island inside it.
+- *Do* use `visible` for islands below the fold.
+- *Do* use `idle` for UI people don't touch right away, and `interaction` for UI most never touch.
+- *Do* mark your hero image `fetchpriority="high"`.
+- *Don't* use `interaction` for a button that opens a window or copies to the clipboard.
+- *Don't* try to make a `render: 'deferred'` region interactive with `wake`. Nest a `wake` island inside it.

@@ -95,7 +95,6 @@
 	text-decoration-color: var(--sk-fg-accent);
 }
 
-/* code blocks — ogygia emits a bare <pre class="shiki">; dress it like svelte.dev's .code-block */
 .og-body pre {
 	position: relative;
 	margin: var(--sk-line-height-body) 0;
@@ -104,7 +103,7 @@
 	background: var(--sk-bg-2);
 	border: 1px solid var(--sk-border);
 	border-radius: var(--sk-border-radius);
-	color: var(--shiki-color-text);
+	color: var(--twp-fg);
 	font: var(--sk-font-mono);
 	overflow-x: auto;
 	box-sizing: border-box;
@@ -151,7 +150,6 @@
 	margin: 0 0 0.5em 0;
 }
 
-/* blockquotes / admonitions (rehypeAdmonitions produces .note / .deprecated / details.legacy) */
 .og-body blockquote {
 	position: relative;
 	padding: 0 0 0 4.5rem;
@@ -537,13 +535,19 @@ a.og-search-hit[data-selected] {
 
 /* ── code chrome ─────────────────────────────────────────────────────────── */
 
-/* Shiki's css-variables theme names → svelte.dev's token names (tokens.css owns the palette). */
-:root {
-	--shiki-foreground: var(--shiki-color-text);
-	--shiki-background: transparent;
+.twinkleplop :is(.comment, .doctype) {
+	color: var(--twp-comment);
+}
+.twinkleplop :is(.keyword, .operator, .tag_name, .svelte_block, .directive) {
+	color: var(--twp-keyword);
+}
+.twinkleplop :is(.string, .template, .regex, .attr_value) {
+	color: var(--twp-string);
+}
+.twinkleplop :is(.function, .decorator) {
+	color: var(--twp-function);
 }
 
-/* inline diff markers — add/remove decorations from the inline_markers transformer */
 .og-body .highlight {
 	--color: rgba(220, 220, 0, 0.2);
 	background: var(--color);

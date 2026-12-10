@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { component_tag_in, try_region_emit, unescape_svelte } from '../src/markdown/region-emit.ts';
-import { escape_svelte, fence_embed } from '../src/markdown/shiki.ts';
+import { component_tag_in, try_region_emit } from '../src/markdown/region-emit.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
+
+const fence_embed = (html: string) => html.replaceAll('{', '&#123;').replaceAll('}', '&#125;');
 
 /** A compiled-module skeleton: module script (metadata) + template markup. */
 const mod = (template: string, script = `export const metadata = {"title":"X"};`) =>
@@ -12,17 +13,10 @@ const mod = (template: string, script = `export const metadata = {"title":"X"};`
 		${template}
 	`;
 
-describe('unescape_svelte', () => {
-	it('is the exact inverse of escape_svelte', () => {
-		const nasty = 'a `tick` and \\ backslash and ${interp} and \\` mixed \\\\${end}';
-		expect(unescape_svelte(escape_svelte(nasty))).toBe(nasty);
-	});
-});
-
 describe('try_region_emit', () => {
 	it('emits a serialized region for pure prose + fences', () => {
 		const fence = fence_embed(
-			`<pre class="shiki"><code>function load() { return { user }; }</code></pre>`
+			`<pre class="twinkleplop"><code>function load() { return { user }; }</code></pre>`
 		);
 		const out = try_region_emit(
 			mod(dedent`
@@ -34,10 +28,8 @@ describe('try_region_emit', () => {
 			[]
 		);
 		expect(out).not.toBeNull();
-		// The document HTML is plain — fences unwrapped, braces intact INSIDE code.
-		expect(out!.html).toContain('function load() { return { user }; }');
+		expect(out!.html).toContain('function load() &#123; return &#123; user &#125;; &#125;');
 		expect(out!.html).toContain('<h2 id="a">Title</h2>');
-		expect(out!.html).not.toContain('{@html `');
 		// The module: metadata kept verbatim, region export added, template is one reference.
 		expect(out!.code).toContain('export const metadata =');
 		expect(out!.code).toContain('export const __ogygia_region =');
@@ -51,9 +43,9 @@ describe('try_region_emit', () => {
 	});
 
 	it('a fence with backticks, backslashes and `${` lands in the region exactly as highlighted', () => {
-		const html = `<pre class="shiki"><code>const x = \`hi \${name}\`; // a \\ b</code></pre>`;
+		const html = `<pre class="twinkleplop"><code>const x = \`hi \${name}\`; // a \\ b</code></pre>`;
 		const out = try_region_emit(mod(`<p>x</p>\n${fence_embed(html)}`), []);
-		expect(out!.html).toBe(`<p>x</p>\n${html}`);
+		expect(out!.html).toBe(`<p>x</p>\n${fence_embed(html)}`);
 	});
 
 	it('does not confuse digits in prose with fence tokens', () => {

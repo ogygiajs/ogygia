@@ -28,37 +28,37 @@ export default defineConfig({
 
 Each of these adds something your pages can do. Each has its own section in these docs.
 
-| Package                                           | Plugin, from `<package>/vite`    | What it is for                                                                                      |
-| ------------------------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------- |
-| [`@ogygia/content`](/docs/content/overview)       | `content({ markdown, presets })` | Typed collections from markdown, JSON or a CMS; blocks; docs sites with nav and search.             |
-| [`@ogygia/image`](/docs/image/overview)           | `image({ presets, … })`          | Responsive images made on request: AVIF and WebP, a `srcset`, a blur placeholder, share cards.      |
-| [`@ogygia/router`](/docs/router/overview)         | `router()`                       | The server router: pages, layouts, loads, actions and endpoints as one typed table.                 |
-| [`@ogygia/postrender`](/docs/postrender/overview) | `postrender({ ttl, default })`   | Pages stored whole on their first request and served as bytes. Needs `datashake()` listed too.      |
-| [`@ogygia/flags`](/docs/flags/overview)           | `flags()`                        | Kill switches, rollouts and A/B tests, decided on the server.                                       |
-| [`@ogygia/federation`](/docs/federation/overview) | `federation()`                   | Another team's app rendered into your pages, as signed regions.                                     |
-| [`@ogygia/devtools`](/docs/devtools/overview)     | `devtools({ dock, profiler })`   | The in-page dock and the SSR profiler.                                                              |
-| [`@ogygia/testing`](/docs/testing/overview)       | `testing()`, in the app you test | The devtools' measurements as Playwright checks: hydration, interactions, server time, page weight. |
-| [`@ogygia/rewrite`](/docs/rewrite/overview)       | `rewrite()`                      | Your own pass over the HTML, such as a web-component server render, that islands survive.           |
+| Package | Plugin, from `<package>/vite` | What it is for |
+| --- | --- | --- |
+| [`@ogygia/content`](/docs/content/overview) | `content({ markdown, presets })` | Typed collections from markdown, JSON or a CMS; blocks; docs sites with nav and search. |
+| [`@ogygia/image`](/docs/image/overview) | `image({ presets, … })` | Responsive images made on request: AVIF and WebP, a `srcset`, a blur placeholder, share cards. |
+| [`@ogygia/router`](/docs/router/overview) | `router()` | The server router: pages, layouts, loads, actions and endpoints as one typed table. |
+| [`@ogygia/postrender`](/docs/postrender/overview) | `postrender({ ttl, default })` | Pages stored whole on their first request and served as bytes. Needs `datashake()` listed too. |
+| [`@ogygia/flags`](/docs/flags/overview) | `flags()` | Kill switches, rollouts and A/B tests, decided on the server. |
+| [`@ogygia/federation`](/docs/federation/overview) | `federation()` | Another team's app rendered into your pages, as signed regions. |
+| [`@ogygia/devtools`](/docs/devtools/overview) | `devtools({ dock, profiler })` | The in-page dock and the SSR profiler. |
+| [`@ogygia/testing`](/docs/testing/overview) | `testing()`, in the app you test | The devtools' measurements as Playwright checks: hydration, interactions, server time, page weight. |
+| [`@ogygia/rewrite`](/docs/rewrite/overview) | `rewrite()` | Your own pass over the HTML, such as a web-component server render, that islands survive. |
 
 ## Build helpers {#the-build-helpers}
 
 These change how your app is built rather than what a page can do. Most apps need none of them. Each has its own section in these docs. Note where each factory is imported from: not all of them use `/vite`.
 
-| Package                                         | Plugin                                      | What it is for                                                                                |
-| ----------------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| [`@ogygia/datashake`](/docs/datashake/overview) | `datashake()` from `@ogygia/datashake/vite` | A page ships only the `page.data` keys its islands read. Required by postrender.              |
-| [`@ogygia/bake`](/docs/bake/overview)           | `bake()` from `@ogygia/bake`                | `import.meta.og.bake(fn)`: run a function at build time and inline its result.                |
-| [`@ogygia/barrels`](/docs/barrels/overview)     | `barrels()` from `@ogygia/barrels/vite`     | Barrel imports (`import { Button } from '$lib/components'`) rewritten to the files they name. |
-| [`@ogygia/jumpstart`](/docs/jumpstart/overview) | `jumpstart()` from `@ogygia/jumpstart`      | The server build in a few files, for a fast cold start on serverless hosts.                   |
+| Package | Plugin | What it is for |
+| --- | --- | --- |
+| [`@ogygia/datashake`](/docs/datashake/overview) | `datashake()` from `@ogygia/datashake/vite` | A page ships only the `page.data` keys its islands read. Required by postrender. |
+| [`@ogygia/bake`](/docs/bake/overview) | `bake()` from `@ogygia/bake` | `import.meta.og.bake(fn)`: run a function at build time and inline its result. |
+| [`@ogygia/barrels`](/docs/barrels/overview) | `barrels()` from `@ogygia/barrels/vite` | Barrel imports (`import { Button } from '$lib/components'`) rewritten to the files they name. |
+| [`@ogygia/jumpstart`](/docs/jumpstart/overview) | `jumpstart()` from `@ogygia/jumpstart` | The server build in a few files, for a fast cold start on serverless hosts. |
 
 ## Tools {#the-tools}
 
 These have no plugin.
 
-| Package                                                               | What it is for                                                                                                 |
-| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| [`@ogygia/insights`](/docs/api/insights)                              | The analysis engine behind the dock, the profiler's report and `@ogygia/testing`, for your own tooling.        |
-| [`@ogygia/core`](/docs/core/overview)                                 | The shared core that `ogygia` re-exports and every plugin builds on. You install it only to write a plugin.    |
+| Package | What it is for |
+| --- | --- |
+| [`@ogygia/insights`](/docs/api/insights) | The analysis engine behind the dock, the profiler's report and `@ogygia/testing`, for your own tooling. |
+| [`@ogygia/core`](/docs/core/overview) | The shared core that `ogygia` re-exports and every plugin builds on. You install it only to write a plugin. |
 | [`@ogygia/tsdown-plugin-svelte`](/docs/tsdown-plugin-svelte/overview) | Ships a library's Svelte components from a tsdown build, as `svelte-package` does. Has its own version number. |
 
 `ogygia` depends on `@ogygia/core` and `@ogygia/compiler` (the region transform and the Vite plugin); core brings in `@ogygia/machine` (the state machines its runtime is built on). You don't import the compiler or the machine in an app.
@@ -104,10 +104,10 @@ export default defineConfig({
 
 The build checks each of these and fails with a message that names the fix:
 
-- **Call the factory.** Write `flags()`, not `flags` ([`plugin_factory_not_called`](/e/plugin_factory_not_called)).
-- **List each plugin once** ([`plugin_listed_twice`](/e/plugin_listed_twice)).
-- **List it beside `ogygia()`.** A plugin listed without `ogygia()` fails the build ([`plugin_without_ogygia`](/e/plugin_without_ogygia)), and so does one that needs another plugin you didn't list ([`plugin_needs_plugin`](/e/plugin_needs_plugin)).
-- **List it before `sveltekit()`** ([`plugin_after_sveltekit`](/e/plugin_after_sveltekit)).
+- *Call the factory.* Write `flags()`, not `flags` ([`plugin_factory_not_called`](/e/plugin_factory_not_called)).
+- *List each plugin once* ([`plugin_listed_twice`](/e/plugin_listed_twice)).
+- *List it beside `ogygia()`.* A plugin listed without `ogygia()` fails the build ([`plugin_without_ogygia`](/e/plugin_without_ogygia)), and so does one that needs another plugin you didn't list ([`plugin_needs_plugin`](/e/plugin_needs_plugin)).
+- *List it before `sveltekit()`* ([`plugin_after_sveltekit`](/e/plugin_after_sveltekit)).
 
 Options are plain JSON too, since they reach the plugin's server half at run time. That one is only half checked: a value `JSON.stringify` throws on, such as a cycle or a `BigInt`, fails the build ([`plugin_options_not_json`](/e/plugin_options_not_json)), but a function or class instance is dropped with nothing said ([#2314](https://github.com/ogygiajs/ogygia/issues/2314), item 10). Live objects go in `hooks.server.ts`, through the package's own API.
 

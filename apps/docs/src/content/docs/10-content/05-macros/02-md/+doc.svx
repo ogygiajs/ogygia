@@ -7,7 +7,7 @@ related:
   - macros/overview
 ---
 
-Some prose belongs to a component rather than to a collection: the intro on a landing page, the help text beside a form. `import.meta.og.md(text)` renders a markdown passage at build time, through your app's own [markdown settings](/docs/content/markdown) (the same remark and rehype plugins, the same highlighted code), so it comes out as it would in a `.md` file. The build replaces the call with the HTML as a [region](/docs/regions/overview), and you render it with `<Region of={…} />`. It ships no JavaScript.
+Some prose belongs to a component rather than to a collection: the intro on a landing page, the help text beside a form. `import.meta.og.md(text)` renders a markdown passage at build time, through your app's own [markdown settings](/docs/content/markdown) (the same parse plugins, the same highlighted code), so it comes out as it would in a `.md` file. The build replaces the call with the HTML as a [region](/docs/regions/overview), and you render it with `<Region of={…} />`. It ships no JavaScript.
 
 ```svelte title=src/lib/Intro.svelte
 <script lang="ts">
@@ -43,9 +43,9 @@ The HTML is static, so `markdown.overrides` doesn't apply: links, images and inl
 
 ## Rules
 
-- **`text` is written in the source.** A string, or a template literal with no `${…}`. An interpolation fails with [`content_code_interpolated`](/e/content_code_interpolated), a variable or expression with [`content_code_not_static`](/e/content_code_not_static), and a call without exactly one argument with [`content_md_arity`](/e/content_md_arity).
-- **It's rewritten in scripts.** A `.ts` or `.js` module, a `.svelte` component's `<script>`, or a markdown page's (`.svx`, `.md`) `<script>`, not the template ([`macro_in_markup`](/e/macro_in_markup)).
-- **No local images.** A passage has no file of its own, so a relative image path has nothing to resolve from. Put the image in the component, with [`<Img>`](/docs/image/show); with `@ogygia/image` listed, a local image in a passage fails the build with [`image_markdown_no_file`](/e/image_markdown_no_file).
+- *`text` is written in the source.* A string, or a template literal with no `${…}`. An interpolation fails with [`content_code_interpolated`](/e/content_code_interpolated), a variable or expression with [`content_code_not_static`](/e/content_code_not_static), and a call without exactly one argument with [`content_md_arity`](/e/content_md_arity).
+- *It's rewritten in scripts.* A `.ts` or `.js` module, a `.svelte` component's `<script>`, or a markdown page's (`.svx`, `.md`) `<script>`, not the template ([`macro_in_markup`](/e/macro_in_markup)).
+- *No local images.* A passage has no file of its own, so a relative image path has nothing to resolve from. Put the image in the component, with [`<Img>`](/docs/image/show); with `@ogygia/image` listed, a local image in a passage fails the build with [`image_markdown_no_file`](/e/image_markdown_no_file).
 
 ## md vs code
 

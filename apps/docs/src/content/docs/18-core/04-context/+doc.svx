@@ -23,33 +23,33 @@ export default defineServer<{ header: string }>({
 
 ## `app`
 
-| Member                                        | What it is                                                                                                                                                                                                                                                 |
-| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`, `options`                             | The plugin's package name, and the options from its `definePlugin`, as JSON.                                                                                                                                                                               |
-| `notify`, `ask`                               | Call a [shared hook](/docs/core/server#shared-hooks) on every plugin, or ask for the first answer.                                                                                                                                                         |
-| `facts(request)`                              | A request's [facts](#request-facts), made on first touch. For your plugin's own code outside a hook that holds the `Request`.                                                                                                                              |
-| `current()`                                   | The facts of the request the running code belongs to (a load, a render), found through Kit's request store, or `null` outside a request.                                                                                                                   |
-| `perVisitor(request, reason)`                 | Say the running render read something per visitor, such as a flag decided for its visitor. The [read set](#per-visitor-reads) of the running render and the request get `reason`.                                                                          |
-| `observeReads(event)`                         | From now on, count the personal things `event`'s code reads as per-visitor reads ([Per-visitor reads](#per-visitor-reads)). Once per request.                                                                                                              |
-| `sign(message)`, `verify(message, signature)` | Sign a string with the app's region key as an HMAC, in this plugin's own domain, and check one in constant time ([Signing](#signing)).                                                                                                                     |
-| `deny(why)`                                   | The refusal ogygia's own endpoints answer a bad signature with: a `403` with `cache-control: no-store`, `x-ogygia-deny: <why>` and `x-ogygia-key`, the fingerprint of the key it checked with. `why` is `expired`, `renew-window`, `foreign-key` or `sig`. |
-| `capability`                                  | `mint` and `open` a signed URL for an endpoint the plugin serves ([Capabilities](#capabilities)).                                                                                                                                                          |
-| `devtools(event)`                             | Record a server event into the current request's [devtools](/docs/devtools/dock/events) stream. Nothing happens unless devtools is on for that browser.                                                                                                    |
-| `keepAlive(work)`                             | Keep a promise alive past the response of the running request, through the platform's `waitUntil` when it has one. Outside a request, or without one, it runs on in the process. Never throws.                                                             |
-| `warn(message)`                               | `console.warn` the message once, prefixed with `[<plugin name>]`. It remembers the last 1,024 messages.                                                                                                                                                    |
+| Member | What it is |
+| --- | --- |
+| `name`, `options` | The plugin's package name, and the options from its `definePlugin`, as JSON. |
+| `notify`, `ask` | Call a [shared hook](/docs/core/server#shared-hooks) on every plugin, or ask for the first answer. |
+| `facts(request)` | A request's [facts](#request-facts), made on first touch. For your plugin's own code outside a hook that holds the `Request`. |
+| `current()` | The facts of the request the running code belongs to (a load, a render), found through Kit's request store, or `null` outside a request. |
+| `perVisitor(request, reason)` | Say the running render read something per visitor, such as a flag decided for its visitor. The [read set](#per-visitor-reads) of the running render and the request get `reason`. |
+| `observeReads(event)` | From now on, count the personal things `event`'s code reads as per-visitor reads ([Per-visitor reads](#per-visitor-reads)). Once per request. |
+| `sign(message)`, `verify(message, signature)` | Sign a string with the app's region key as an HMAC, in this plugin's own domain, and check one in constant time ([Signing](#signing)). |
+| `deny(why)` | The refusal ogygia's own endpoints answer a bad signature with: a `403` with `cache-control: no-store`, `x-ogygia-deny: <why>` and `x-ogygia-key`, the fingerprint of the key it checked with. `why` is `expired`, `renew-window`, `foreign-key` or `sig`. |
+| `capability` | `mint` and `open` a signed URL for an endpoint the plugin serves ([Capabilities](#capabilities)). |
+| `devtools(event)` | Record a server event into the current request's [devtools](/docs/devtools/dock/events) stream. Nothing happens unless devtools is on for that browser. |
+| `keepAlive(work)` | Keep a promise alive past the response of the running request, through the platform's `waitUntil` when it has one. Outside a request, or without one, it runs on in the process. Never throws. |
+| `warn(message)` | `console.warn` the message once, prefixed with `[<plugin name>]`. It remembers the last 1,024 messages. |
 
 ## `ctx`
 
-| Member                    | What it is                                                                                                                                                                                                                                                                             |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `event`                   | Kit's own `RequestEvent`, untouched.                                                                                                                                                                                                                                                   |
-| `path`                    | The decoded pathname. A path that doesn't decode is answered `400` before `request` runs.                                                                                                                                                                                              |
-| `forPage`                 | `true` when the request renders on behalf of a page it isn't, such as a remote function call or the region endpoint: its URL may be the page's, but it isn't a request for the page.                                                                                                   |
-| `state`, `options`, `app` | This plugin's per-request state from `state()`, its options, and its `app`.                                                                                                                                                                                                            |
-| `facts`                   | The request's shared [facts](#request-facts).                                                                                                                                                                                                                                          |
-| `routeConfig(key)`        | This request's value for a key this plugin [claimed](/docs/core/build#route-config): a [route table](/docs/core/helpers#route-config-for-routers) that claims the path answers first, then the Kit page route's merged `config`. `undefined` when nothing sets it, or for an endpoint. |
-| `renderHole(endpoint)`    | Render one signed server island in place, with this request's event, so its cookies ride along. Its HTML, or `null` when it can't render now (the fallback stays, and the browser fetches it).                                                                                         |
-| `perVisitor(reason)`      | Say this render belongs to one visitor. The first reason is kept.                                                                                                                                                                                                                      |
+| Member | What it is |
+| --- | --- |
+| `event` | Kit's own `RequestEvent`, untouched. |
+| `path` | The decoded pathname. A path that doesn't decode is answered `400` before `request` runs. |
+| `forPage` | `true` when the request renders on behalf of a page it isn't, such as a remote function call or the region endpoint: its URL may be the page's, but it isn't a request for the page. |
+| `state`, `options`, `app` | This plugin's per-request state from `state()`, its options, and its `app`. |
+| `facts` | The request's shared [facts](#request-facts). |
+| `routeConfig(key)` | This request's value for a key this plugin [claimed](/docs/core/build#route-config): a [route table](/docs/core/helpers#route-config-for-routers) that claims the path answers first, then the Kit page route's merged `config`. `undefined` when nothing sets it, or for an endpoint. |
+| `renderHole(endpoint)` | Render one signed server island in place, with this request's event, so its cookies ride along. Its HTML, or `null` when it can't render now (the fallback stays, and the browser fetches it). |
+| `perVisitor(reason)` | Say this render belongs to one visitor. The first reason is kept. |
 
 `handle(ctx, next)` gets a smaller context with only `event`, `options` and `app`, since nothing about the request is decided when it runs.
 
@@ -57,16 +57,16 @@ export default defineServer<{ header: string }>({
 
 Facts are what a request has learned so far, shared by every plugin and by core. The code that learns a fact writes it, and the code that needs it reads it, without either one importing the other. They're kept per `Request` object, made on first touch and gone with the request, and they live in one place for the whole process, so a plugin and core still share them when the app ends up with two copies of the module.
 
-| Fact          | Type                     | Meaning                                                                                                                                                                              |
-| ------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `storable`    | `boolean`                | This render may be stored and served to others later. A plugin sets it before the render, in `page`. The holes it mints then get long-lived URLs, and data-source receipts are kept. |
-| `reads`       | `Reads`                  | What the render read that differs per visitor. `reads.perVisitor` names the first such read, or is `null`; `reads.pageData` says it read its page.                                   |
-| `streamed`    | `boolean`                | The page streams load promises after the document.                                                                                                                                   |
-| `private`     | `boolean`                | The response belongs to one browser, which turned devtools on. Never store or share it.                                                                                              |
-| `answerForm`  | `boolean`                | An app's own [HTML pass](/docs/core/server#request-stages-pass) renders this router-fetched page as an answer, a form a store keyed by path doesn't hold.                            |
-| `sources`     | `string[] \| null`       | Data-source receipts (`s:<id>:<fp>`) the render filed. Collected only once a plugin sets a list here.                                                                                |
-| `assignments` | `Record<string, string>` | Every flag decided for this request, name to variant. Federation carries them to other apps as claims.                                                                               |
-| `codeOrigins` | `string[]`, optional     | Origins island code on this page may load from, learned during the render, such as a peer fragment's runtime origin.                                                                 |
+| Fact | Type | Meaning |
+| --- | --- | --- |
+| `storable` | `boolean` | This render may be stored and served to others later. A plugin sets it before the render, in `page`. The holes it mints then get long-lived URLs, and data-source receipts are kept. |
+| `reads` | `Reads` | What the render read that differs per visitor. `reads.perVisitor` names the first such read, or is `null`; `reads.pageData` says it read its page. |
+| `streamed` | `boolean` | The page streams load promises after the document. |
+| `private` | `boolean` | The response belongs to one browser, which turned devtools on. Never store or share it. |
+| `answerForm` | `boolean` | An app's own [HTML pass](/docs/core/server#request-stages-pass) renders this router-fetched page as an answer, a form a store keyed by path doesn't hold. |
+| `sources` | `string[] \| null` | Data-source receipts (`s:<id>:<fp>`) the render filed. Collected only once a plugin sets a list here. |
+| `assignments` | `Record<string, string>` | Every flag decided for this request, name to variant. Federation carries them to other apps as claims. |
+| `codeOrigins` | `string[]`, optional | Origins island code on this page may load from, learned during the render, such as a peer fragment's runtime origin. |
 
 A plugin adds facts of its own the same way it adds shared hooks, by declaration merging. Make them optional, since every other request has none:
 

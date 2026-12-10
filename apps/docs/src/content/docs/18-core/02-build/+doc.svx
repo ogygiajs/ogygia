@@ -31,12 +31,12 @@ export function stamp(): OgygiaPlugin {
 
 `b` tells a plugin where it is building:
 
-| Member      | What it is                                                                                                                                                                                                                                |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `root`      | The app's root folder, absolute.                                                                                                                                                                                                          |
-| `dev`       | `true` under `vite dev`, `false` under `vite build`.                                                                                                                                                                                      |
-| `routesDir` | Kit's routes folder (`kit.files.routes`), absolute. Read it later, in a transform or a hook, not inside `build` itself.                                                                                                                   |
-| `regions`   | The app's regions as the build knows them so far: `names()` (island id to component name), `hosts()` (each module that marks region imports, to the modules its regions are built from), `whyStayed(file, importers)`. Read at call time. |
+| Member | What it is |
+| --- | --- |
+| `root` | The app's root folder, absolute. |
+| `dev` | `true` under `vite dev`, `false` under `vite build`. |
+| `routesDir` | Kit's routes folder (`kit.files.routes`), absolute. Read it later, in a transform or a hook, not inside `build` itself. |
+| `regions` | The app's regions as the build knows them so far: `names()` (island id to component name), `hosts()` (each module that marks region imports, to the modules its regions are built from), `whyStayed(file, importers)`. Read at call time. |
 
 ## Route config
 
@@ -159,11 +159,11 @@ It also says the app's pages carry regions this build never compiled (another ap
 
 A call to `b` that breaks a rule stops the build:
 
-| Code                                                        | When                                               |
-| ----------------------------------------------------------- | -------------------------------------------------- |
-| [`route_config_key_invalid`](/e/route_config_key_invalid)   | A route config key isn't a camelCase name.         |
-| [`route_config_key_claimed`](/e/route_config_key_claimed)   | Two plugins claim the same route config key.       |
+| Code | When |
+| --- | --- |
+| [`route_config_key_invalid`](/e/route_config_key_invalid) | A route config key isn't a camelCase name. |
+| [`route_config_key_claimed`](/e/route_config_key_claimed) | Two plugins claim the same route config key. |
 | [`plugin_macro_name_invalid`](/e/plugin_macro_name_invalid) | A macro name isn't camelCase, or is one of core's. |
-| [`plugin_macro_claimed`](/e/plugin_macro_claimed)           | Two plugins register the same macro.               |
-| [`page_modules_not_absolute`](/e/page_modules_not_absolute) | `pageModules({ files })` got a relative path.      |
-| [`page_reads_claimed`](/e/page_reads_claimed)               | Two plugins call `pageReads`.                      |
+| [`plugin_macro_claimed`](/e/plugin_macro_claimed) | Two plugins register the same macro. |
+| [`page_modules_not_absolute`](/e/page_modules_not_absolute) | `pageModules({ files })` got a relative path. |
+| [`page_reads_claimed`](/e/page_reads_claimed) | Two plugins call `pageReads`. |

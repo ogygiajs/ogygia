@@ -54,34 +54,34 @@ test('the home page keeps its score', async ({ ogygia }) => {
 
 The report is the profiler's [JSON report](/docs/devtools/profiler/scripts#for-agents-and-scripts) with `kind: 'profile'`. The profiler's own `kind`, the recording mode, moves to `mode`. The fields a test reads first are typed:
 
-| Field      | What it holds                                                                                                                              |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `id`       | The report's id on the profiler.                                                                                                           |
-| `engine`   | `{ version }`, the ogygia that produced it ([CI profiles](#ci-profiles)). A profiler before engine 3 sends none.                           |
-| `target`   | `{ page, runs }`: the path profiled, and each timed render in ms.                                                                          |
-| `score`    | `{ score, grade, categories, missing }`, the [page score](/docs/devtools/profiler/reading-reports#the-page-score), or `null`.              |
-| `forecast` | `{ now_ms, after_ms }`: the median render now and after the suggested fixes, or `null`.                                                    |
-| `findings` | Each with `severity`, `code`, `message` and `fix`. [Findings](/docs/devtools/profiler/findings) lists every code.                          |
-| `assets`   | On a build: `totals` (`js` at start, `wire`, `lazy_js`) and the heaviest `files`. On the dev server: `{ missing }`, why it wasn't weighed. |
-| `links`    | `{ html, json }`, the report's addresses on the profiler.                                                                                  |
+| Field | What it holds |
+| --- | --- |
+| `id` | The report's id on the profiler. |
+| `engine` | `{ version }`, the ogygia that produced it ([CI profiles](#ci-profiles)). A profiler before engine 3 sends none. |
+| `target` | `{ page, runs }`: the path profiled, and each timed render in ms. |
+| `score` | `{ score, grade, categories, missing }`, the [page score](/docs/devtools/profiler/reading-reports#the-page-score), or `null`. |
+| `forecast` | `{ now_ms, after_ms }`: the median render now and after the suggested fixes, or `null`. |
+| `findings` | Each with `severity`, `code`, `message` and `fix`. [Findings](/docs/devtools/profiler/findings) lists every code. |
+| `assets` | On a build: `totals` (`js` at start, `wire`, `lazy_js`) and the heaviest `files`. On the dev server: `{ missing }`, why it wasn't weighed. |
+| `links` | `{ html, json }`, the report's addresses on the profiler. |
 
 Every other section of the JSON is there too, untyped.
 
 ## Budget lines
 
-| Line       | Passes when                                                                                                                                           |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `score`    | The page score is **at least** this.                                                                                                                  |
-| `renderMs` | The median of `target.runs` is at most this many ms.                                                                                                  |
-| `jsBytes`  | The JavaScript loaded at start (`assets.totals.js`) is at most this many bytes. A build only: on the dev server it's not measured, so the line fails. |
+| Line | Passes when |
+| --- | --- |
+| `score` | The page score is *at least* this. |
+| `renderMs` | The median of `target.runs` is at most this many ms. |
+| `jsBytes` | The JavaScript loaded at start (`assets.totals.js`) is at most this many bytes. A build only: on the dev server it's not measured, so the line fails. |
 
 ## CI profiles
 
 A few things keep profiles comparable from run to run:
 
-- **One version.** A profile names the ogygia that produced it in `engine.version`, the same number the page reports use. Its detectors change with that version, so compare profiles only within one version. A profiler before engine 3 sends no `engine`.
-- **A build.** The dev server's timings include Vite's transforms and it doesn't weigh the page. Profile a build ([Builds](/docs/testing/setup#builds)).
-- **Enough runs.** The score and render use the median of the runs, so 5 runs a side steadies them. [Several runs a side](/docs/testing/ci#several-runs) does the same across test runs.
-- **Stable weights.** The profiler weighs a page's files within a time budget, and each file it couldn't weigh says why in `assets.missed_why` (`budget`, `timeout`, `status 404`, `file cap` or `error`). `profile()` doesn't pass the profiler's `weigh=full`, which weighs every file. When `assets.totals` must not vary, call the profiler's route yourself with [`weigh=full`](/docs/devtools/profiler/recording#page-parameters).
+- *One version.* A profile names the ogygia that produced it in `engine.version`, the same number the page reports use. Its detectors change with that version, so compare profiles only within one version. A profiler before engine 3 sends no `engine`.
+- *A build.* The dev server's timings include Vite's transforms and it doesn't weigh the page. Profile a build ([Builds](/docs/testing/setup#builds)).
+- *Enough runs.* The score and render use the median of the runs, so 5 runs a side steadies them. [Several runs a side](/docs/testing/ci#several-runs) does the same across test runs.
+- *Stable weights.* The profiler weighs a page's files within a time budget, and each file it couldn't weigh says why in `assets.missed_why` (`budget`, `timeout`, `status 404`, `file cap` or `error`). `profile()` doesn't pass the profiler's `weigh=full`, which weighs every file. When `assets.totals` must not vary, call the profiler's route yourself with [`weigh=full`](/docs/devtools/profiler/recording#page-parameters).
 
 The [CI reports](/docs/testing/ci) page turns two runs of the same tests into a PR comment, profiles included.

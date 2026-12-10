@@ -20,6 +20,7 @@ import { mark_definer_calls } from '../src/vite/definers.ts';
 import { MapChain } from '../src/map-chain.ts';
 import { splice_map, splice_text, type Edit } from '../src/splice.ts';
 import { HOST_CTX_DEFAULTS } from '../test/_host-ctx.ts';
+import { markdown_format } from '../test/_markdown-format.ts';
 import { dedent } from '@ogygia/core/contract';
 
 type HostCtx = Parameters<typeof transformHost>[2];
@@ -128,7 +129,7 @@ bench(
 
 bench(
 	'module macros: plugin macros on app source, a foreign marker, a call without its plugin',
-	async ({ app, foreign, missing }) => {
+	async ({ app, page, foreign, missing }) => {
 		const ctx = (own: boolean) => ({
 			root: '/app',
 			alias: [],
@@ -139,6 +140,14 @@ bench(
 		});
 		const profile = { P: false } as unknown as Parameters<typeof run_module_macros>[3];
 		let n = (await run_module_macros(app, '/app/src/lib/a.ts', ctx(true), profile)).code.length;
+		n += (
+			await run_module_macros(
+				page,
+				'/app/src/content/post.svx',
+				{ ...ctx(true), markdown: [markdown_format('.md'), markdown_format('.svx')] },
+				profile
+			)
+		).code.length;
 		n += (await run_module_macros(foreign, '/app/node_modules/x/i.js', ctx(false), profile)).code
 			.length;
 		await run_module_macros(
@@ -155,6 +164,15 @@ bench(
 				{ length: 20 },
 				(_, i) => `export const c${i} = import.meta.og.code('x${i}');`
 			).join('\n'),
+			page: `${dedent`
+				<script>
+					const c = import.meta.og.code('x');
+				</script>
+
+				# A post
+
+				Text with \`import.meta.og.code\` in a code span.
+			`}\n`,
 			foreign: `export const t = 'import.meta.og.code(x)';\n// import.meta.og.code('y')`,
 			missing: `export const v = import.meta.og.md('# x');`
 		})

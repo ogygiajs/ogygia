@@ -55,8 +55,8 @@ export default defineConfig({
 
 It takes one of two shapes:
 
-- **`{ match, render }`** sends the custom elements `match` picks to `render`, a batch at a time, and puts each result in the element's place. The rest of the page goes out byte for byte. See [Custom elements](/docs/rewrite/elements).
-- **`{ page }`** gets the whole document, or a whole region answer, as one string. See [Page rewrites](/docs/rewrite/page).
+- *`{ match, render }`* sends the custom elements `match` picks to `render`, a batch at a time, and puts each result in the element's place. The rest of the page goes out byte for byte. See [Custom elements](/docs/rewrite/elements).
+- *`{ page }`* gets the whole document, or a whole region answer, as one string. See [Page rewrites](/docs/rewrite/page).
 
 Both run on pages and on region answers (the HTML a server island or a lake fetches), so a web component inside a hole renders too. Several rewrites run in the order you list them, on one marking of the HTML ([Multiple rewrites](/docs/rewrite/page#multiple-rewrites)).
 
@@ -89,19 +89,19 @@ The old `ogygia.handle({ transform })` option is gone: passing it fails with [`h
 
 ## Integrations {#with-others}
 
-- **[Postrender](/docs/postrender/overview).** List `postrender.handle()` first, then your rewrites, then `ogygia.handle()`, as in [Server handle](#server-handle).
-- **[Web components](/docs/app/web-components).** A web component that paints before its JavaScript loads, and where one can sit inside an island ([DOM ownership](/docs/regions/dom-ownership)).
+- *[Postrender](/docs/postrender/overview).* List `postrender.handle()` first, then your rewrites, then `ogygia.handle()`, as in [Server handle](#server-handle).
+- *[Web components](/docs/app/web-components).* A web component that paints before its JavaScript loads, and where one can sit inside an island ([DOM ownership](/docs/regions/dom-ownership)).
 
 ## Package contents {#map}
 
-| Page                                             | What it covers                                                                                  |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| [Custom elements](/docs/rewrite/elements)        | `rewrite({ match, render })`, batches, streaming, stylesheets and failures.                     |
-| [Restored elements](/docs/rewrite/restored)      | What a render of a restored element returns, how the restore runs, and what can go wrong there. |
-| [Page rewrites](/docs/rewrite/page)              | `rewrite({ page })`, `.html()`, and several rewrites in one app.                                |
-| [Testing](/docs/rewrite/testing)                 | `.check()` in a test, and the dev check that compares every restored element.                   |
-| [`@ogygia/rewrite`](/docs/rewrite/api/rewrite)   | The generated API reference for the handle and its types.                                       |
-| [`@ogygia/rewrite/vite`](/docs/rewrite/api/vite) | The generated API reference for the plugin.                                                     |
+| Page | What it covers |
+| --- | --- |
+| [Custom elements](/docs/rewrite/elements) | `rewrite({ match, render })`, batches, streaming, stylesheets and failures. |
+| [Restored elements](/docs/rewrite/restored) | What a render of a restored element returns, how the restore runs, and what can go wrong there. |
+| [Page rewrites](/docs/rewrite/page) | `rewrite({ page })`, `.html()`, and several rewrites in one app. |
+| [Testing](/docs/rewrite/testing) | `.check()` in a test, and the dev check that compares every restored element. |
+| [`@ogygia/rewrite`](/docs/rewrite/api/rewrite) | The generated API reference for the handle and its types. |
+| [`@ogygia/rewrite/vite`](/docs/rewrite/api/vite) | The generated API reference for the plugin. |
 
 ## Moved sections {#moved}
 

@@ -74,13 +74,13 @@ Every endpoint answers JSON, except `/og/frag`.
 
 `GET /og/fragment/page?path=<route>&search=<query>` returns a page of the [exposed table](/docs/federation/exposing). `path` is the route without the producer's `base`, `/` when left out; `search` is optional. Send `path` with its leading `/`: one without it is served, but filed under the wrong thaw tag ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 12). A form post is the same URL with `POST`, the form body and its `content-type`. The answer is the [fragment document](/docs/federation/exposing#fragment-document), always with a 200 when the call is accepted, the page's own status inside it:
 
-| Status | When                                                                                                                                                            |
-| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 200    | The document: `status`, `title`, `css`, `head`, `body`, `runtime`, `path`, `location` for a redirect, `sources`, `build`, `trace`, `server_ms`.                 |
-| 400    | `path` would leave the producer's origin (`//host`, `/\host`, `\host`), or the body didn't arrive whole. The message says "path must start with exactly one /". |
-| 401    | No signature, a bad one, a key the producer doesn't list, the wrong audience, too old, or a replay.                                                             |
-| 404    | The app exposes no table.                                                                                                                                       |
-| 413    | The body is over `maxBodyBytes`.                                                                                                                                |
+| Status | When |
+| --- | --- |
+| 200 | The document: `status`, `title`, `css`, `head`, `body`, `runtime`, `path`, `location` for a redirect, `sources`, `build`, `trace`, `server_ms`. |
+| 400 | `path` would leave the producer's origin (`//host`, `/\host`, `\host`), or the body didn't arrive whole. The message says "path must start with exactly one /". |
+| 401 | No signature, a bad one, a key the producer doesn't list, the wrong audience, too old, or a replay. |
+| 404 | The app exposes no table. |
+| 413 | The body is over `maxBodyBytes`. |
 
 Errors are `{ "error": "<message>", "status": <code> }`.
 
@@ -96,15 +96,15 @@ Errors are `{ "error": "<message>", "status": <code> }`.
 
 `GET /og/frag?peer=…&kind=…&target=…&search=…&exp=…&sig=…&k=…` is the URL a shell writes for a [deferred remote region](/docs/federation/remote-regions#deferred-regions). It's signed with the shell's own `OGYGIA_SECRET`, not with a key, and only the shell that wrote it can answer it. It returns HTML with `cache-control: no-store`:
 
-| Status            | When                                                                                                                                                                                                   |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 200               | The fragment's HTML.                                                                                                                                                                                   |
-| 204               | A nested server island of the peer's answered "keep the fallback".                                                                                                                                     |
-| 403               | A URL it didn't sign, or an expired one, which the runtime renews.                                                                                                                                     |
-| 404               | A peer it doesn't list.                                                                                                                                                                                |
-| 429               | The visitor spent their region budget, with `Retry-After`, as for any [server island](/docs/regions/server-islands#limits).                                                                            |
-| 502               | A nested server island the peer didn't answer as a region, or a peer answer it couldn't use.                                                                                                           |
-| 503, 504          | The peer's own 503 or 504, or no answer in time (504).                                                                                                                                                 |
+| Status | When |
+| --- | --- |
+| 200 | The fragment's HTML. |
+| 204 | A nested server island of the peer's answered "keep the fallback". |
+| 403 | A URL it didn't sign, or an expired one, which the runtime renews. |
+| 404 | A peer it doesn't list. |
+| 429 | The visitor spent their region budget, with `Retry-After`, as for any [server island](/docs/regions/server-islands#limits). |
+| 502 | A nested server island the peer didn't answer as a region, or a peer answer it couldn't use. |
+| 503, 504 | The peer's own 503 or 504, or no answer in time (504). |
 | Other 4xx and 5xx | The page's own status when it's 400 or above (the peer's not-found or error page, inside a good answer), with no body, so the placeholder stays. A 404 or a 503 can mean either this or its row above. |
 
 ## Signing
@@ -115,15 +115,15 @@ The producer checks every call against the public keys in its `peers`, so a host
 <ts>.<METHOD>.<path and query>.<body hash>.<claims>.<audience>.<nonce>
 ```
 
-| Part             | Value                                                                                                            |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `ts`             | The current time in milliseconds. The producer accepts `skewMs` either way, 120 s by default.                    |
-| `METHOD`         | The HTTP method, upper case.                                                                                     |
-| `path and query` | The pathname and search of the URL you call, as sent: `/og/fragment/page?path=%2Fsolar`.                         |
-| `body hash`      | The base64 SHA-256 of the body's bytes, or of no bytes for a `GET`.                                              |
-| `claims`         | Base64 of the visitor claims as JSON, or empty for an anonymous call.                                            |
-| `audience`       | The producer's `audience`, or the host of its `ORIGIN` when it sets none, port included.                         |
-| `nonce`          | A random string of up to 128 URL-safe characters (`A-Z a-z 0-9 _ -`), new for every request; any other is a 401. |
+| Part | Value |
+| --- | --- |
+| `ts` | The current time in milliseconds. The producer accepts `skewMs` either way, 120 s by default. |
+| `METHOD` | The HTTP method, upper case. |
+| `path and query` | The pathname and search of the URL you call, as sent: `/og/fragment/page?path=%2Fsolar`. |
+| `body hash` | The base64 SHA-256 of the body's bytes, or of no bytes for a `GET`. |
+| `claims` | Base64 of the visitor claims as JSON, or empty for an anonymous call. |
+| `audience` | The producer's `audience`, or the host of its `ORIGIN` when it sets none, port included. |
+| `nonce` | A random string of up to 128 URL-safe characters (`A-Z a-z 0-9 _ -`), new for every request; any other is a 401. |
 
 The request carries `x-og-ts` (the `ts`), `x-og-n` (the nonce), `x-og-sig` (the base64 signature, standard alphabet with padding) and, when there are claims, `x-og-user` (the same base64 claims). The private key is base64 PKCS#8 DER and the public key base64 SPKI DER, as `mintKeys()` returns them. In Node, with no ogygia dependency:
 
@@ -209,8 +209,8 @@ When the document has a `location`, answer the browser with a redirect. The loca
 
 Inside an ogygia app, the same two halves are exported from `@ogygia/federation`, for endpoints of your own:
 
-- **`sign_headers(privateKey, method, url, body?, claims?, audience?)`** returns the headers a peer sends, `x-og-cap` included. `audience` defaults to `url.host`.
-- **`verify_signed_request({ publicKeys, audience?, skewMs? }, request, url, body?)`** returns `{ user? }` for a fresh, valid signature from one of `publicKeys` that hasn't been seen before, or `null`. Without `audience`, it checks against the host of `ORIGIN`, and with neither it returns `null`.
+- *`sign_headers(privateKey, method, url, body?, claims?, audience?)`* returns the headers a peer sends, `x-og-cap` included. `audience` defaults to `url.host`.
+- *`verify_signed_request({ publicKeys, audience?, skewMs? }, request, url, body?)`* returns `{ user? }` for a fresh, valid signature from one of `publicKeys` that hasn't been seen before, or `null`. Without `audience`, it checks against the host of `ORIGIN`, and with neither it returns `null`.
 
 ```ts title=src/routes/api/import/+server.ts
 import type { RequestHandler } from './$types';

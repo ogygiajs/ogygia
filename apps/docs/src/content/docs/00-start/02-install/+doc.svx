@@ -33,11 +33,11 @@ cp node_modules/ogygia/skill/SKILL.md .claude/skills/ogygia/
 
 Then ask the agent to wire ogygia into the app. It merges into what you already have instead of overwriting it:
 
-- **`vite.config.ts`**: adds `ogygia()` before `sveltekit()`.
-- **`src/hooks.server.ts`**: adds `ogygia.handle()`. If you already export a `handle`, it puts both in a `sequence()`.
-- **`src/hooks.ts`**: adds the `transport` hook. If you already export a `transport`, it spreads ogygia's into it.
-- **`src/ogygia.d.ts`**: adds the type reference, in TypeScript projects only.
-- **`.gitignore`**: adds `**/.ogygia-keep-client/`, a folder the build makes for a moment and removes (see [An app with no Kit client at all](#all-islands)).
+- *`vite.config.ts`*: adds `ogygia()` before `sveltekit()`.
+- *`src/hooks.server.ts`*: adds `ogygia.handle()`. If you already export a `handle`, it puts both in a `sequence()`.
+- *`src/hooks.ts`*: adds the `transport` hook. If you already export a `transport`, it spreads ogygia's into it.
+- *`src/ogygia.d.ts`*: adds the type reference, in TypeScript projects only.
+- *`.gitignore`*: adds `**/.ogygia-keep-client/`, a folder the build makes for a moment and removes (see [An app with no Kit client at all](#all-islands)).
 
 It adds none of the other feature packages, and it does not set `csr = false` on any route; you do those when you're ready.
 
@@ -61,7 +61,7 @@ pnpm add ogygia
 
 ## Vite plugin {#add-the-vite-plugin}
 
-List `ogygia()` **before** `sveltekit()`. The plugin rewrites marked imports before Svelte compiles them, so it has to see the source first. It also sets `enforce: 'pre'`, and listing it after `sveltekit()` fails the build ([`plugin_after_sveltekit`](/e/plugin_after_sveltekit)).
+List `ogygia()` *before* `sveltekit()`. The plugin rewrites marked imports before Svelte compiles them, so it has to see the source first. It also sets `enforce: 'pre'`, and listing it after `sveltekit()` fails the build ([`plugin_after_sveltekit`](/e/plugin_after_sveltekit)).
 
 The plugin adds `@ogygia/core`'s folder, where the runtime lives, to Vite's `server.fs.allow`, so in a monorepo Vite serves the runtime from outside your app. Every option is on [API and config](/docs/reference/api#ogygiavite), and an option `ogygia()` doesn't have fails the build ([`option_unknown`](/e/option_unknown)).
 
@@ -136,10 +136,10 @@ export const csr = false;
 
 A route that is one big interactive app can stay `csr = true`. The two kinds of route live side by side:
 
-- **Navigation.** ogygia's [SPA router](/docs/app/spa-router) is on for the whole app, with no component to place. On a `csr = true` route Kit's client owns navigation, and ogygia leaves its clicks alone. To turn the router off everywhere, use `ogygia({ router: false })`.
-- **Marked imports on a Kit page.** Kit hydrates the whole page, islands included, so a `wake` schedule does nothing there (in dev, ogygia says so once: [`island_on_kit_page`](/e/island_on_kit_page)). The mark still helps with loading, because a marked component's code loads only when the server rendered it. A `csr = true` route that imports a registry of a hundred marked blocks loads the code and CSS of the blocks on the page, not of all hundred.
-- **Lakes and holes on a Kit page.** A [lake](/docs/regions/lakes#on-a-kit-page) is adopted as it is, and ships none of its code. Server islands and islands inside a lake still run on ogygia's runtime.
-- **Shared code.** `isOgygiaPage()` from `ogygia` tells a store or a helper which kind of page it runs on, on the server and in the browser. Call it inside a function, never at module top level: on the server a module runs once and is shared by every request, so a top-level answer belongs to no page.
+- *Navigation.* ogygia's [SPA router](/docs/app/spa-router) is on for the whole app, with no component to place. On a `csr = true` route Kit's client owns navigation, and ogygia leaves its clicks alone. To turn the router off everywhere, use `ogygia({ router: false })`.
+- *Marked imports on a Kit page.* Kit hydrates the whole page, islands included, so a `wake` schedule does nothing there (in dev, ogygia says so once: [`island_on_kit_page`](/e/island_on_kit_page)). The mark still helps with loading, because a marked component's code loads only when the server rendered it. A `csr = true` route that imports a registry of a hundred marked blocks loads the code and CSS of the blocks on the page, not of all hundred.
+- *Lakes and holes on a Kit page.* A [lake](/docs/regions/lakes#on-a-kit-page) is adopted as it is, and ships none of its code. Server islands and islands inside a lake still run on ogygia's runtime.
+- *Shared code.* `isOgygiaPage()` from `ogygia` tells a store or a helper which kind of page it runs on, on the server and in the browser. Call it inside a function, never at module top level: on the server a module runs once and is shared by every request, so a top-level answer belongs to no page.
 
 ```ts title=src/lib/theme.svelte.ts
 import { isOgygiaPage } from 'ogygia';
@@ -227,8 +227,8 @@ export default defineConfig({
 
 Before you deploy, check these:
 
-- **`OGYGIA_SECRET`**: the key that signs server-island URLs, at least 16 bytes. A shorter one fails the production build ([`secret_too_short`](/e/secret_too_short)), or the handle, when you pass it as `secret` ([`handle_secret_too_short`](/e/handle_secret_too_short)). Set it on every deployment. Without it, each build signs with its own random key, so a page cached across a deploy, or served by one server while another answers its endpoint, gets its holes refused ([`secret_missing`](/e/secret_missing)). Prerendered pages with server islands need it.
-- **`ORIGIN`** (adapter-node, or any server behind a proxy that rewrites the host): commands, remote functions and form POSTs go through Kit's origin check, which compares the request's origin with the one your server believes it has. Without the right `ORIGIN`, Kit rejects them with `403`. Other adapters get the origin from the platform.
+- *`OGYGIA_SECRET`*: the key that signs server-island URLs, at least 16 bytes. A shorter one fails the production build ([`secret_too_short`](/e/secret_too_short)), or the handle, when you pass it as `secret` ([`handle_secret_too_short`](/e/handle_secret_too_short)). Set it on every deployment. Without it, each build signs with its own random key, so a page cached across a deploy, or served by one server while another answers its endpoint, gets its holes refused ([`secret_missing`](/e/secret_missing)). Prerendered pages with server islands need it.
+- *`ORIGIN`* (adapter-node, or any server behind a proxy that rewrites the host): commands, remote functions and form POSTs go through Kit's origin check, which compares the request's origin with the one your server believes it has. Without the right `ORIGIN`, Kit rejects them with `403`. Other adapters get the origin from the platform.
 
 If your server can't read its environment at run time, pass the secret to the handle instead. [`OGYGIA_SECRET`](/docs/reference/api#ogygiavite-ogygia-secret) has the details.
 
@@ -241,9 +241,9 @@ export const handle = ogygia.handle({ secret: OGYGIA_SECRET });
 
 ## Do and don't
 
-- **Do** start with your most static, highest-traffic route.
-- **Do** list `ogygia()` before `sveltekit()`.
-- **Do** keep app-like routes on `csr = true`. ogygia works alongside them.
-- **Don't** set the whole of an existing app to `csr = false` on day one. Convert route by route and measure.
-- **Don't** add a placeholder `csr = true` page to keep an all-islands build alive. It isn't needed.
-- **Don't** forget `OGYGIA_SECRET` in production, or `ORIGIN` on adapter-node.
+- *Do* start with your most static, highest-traffic route.
+- *Do* list `ogygia()` before `sveltekit()`.
+- *Do* keep app-like routes on `csr = true`. ogygia works alongside them.
+- *Don't* set the whole of an existing app to `csr = false` on day one. Convert route by route and measure.
+- *Don't* add a placeholder `csr = true` page to keep an all-islands build alive. It isn't needed.
+- *Don't* forget `OGYGIA_SECRET` in production, or `ORIGIN` on adapter-node.

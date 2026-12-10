@@ -37,9 +37,9 @@ Mount under the same prefix as the peer's `base`. Links and form actions in the 
 
 A `GET` loads the peer's page document, and the mount renders it in your layout. Three things come with it besides the body:
 
-- **The status.** The peer's own 404 or 500 page renders under your layouts, and your app answers with that status, since a 200 around an error page misleads caches and search engines.
-- **The head.** The peer page's `<title>`, its stylesheets, and its SEO and social tags (`description`, `og:*`, a canonical link) join your head. `charset`, `viewport`, `http-equiv` and ogygia's own `ogygia-*` metas stay yours.
-- **Redirects.** A redirect from the peer is thrown again as your redirect, with the same status and location.
+- *The status.* The peer's own 404 or 500 page renders under your layouts, and your app answers with that status, since a 200 around an error page misleads caches and search engines.
+- *The head.* The peer page's `<title>`, its stylesheets, and its SEO and social tags (`description`, `og:*`, a canonical link) join your head. `charset`, `viewport`, `http-equiv` and ogygia's own `ogygia-*` metas stay yours.
+- *Redirects.* A redirect from the peer is thrown again as your redirect, with the same status and location.
 
 A peer that's down, or slower than its `timeout`, fails the load with a 502, 503 or 504, and your nearest [error boundary](/docs/router/errors) renders, as with any failed load. Another team's outage can't hang your page.
 
@@ -154,9 +154,9 @@ export const actions = m.actions;
 
 It uses the same peer, signing, cache and timeouts, with these differences:
 
-- **Identity** comes from the `user` option alone, read from the event: there's no `c.visitor` outside the router, and flag decisions aren't added.
-- **Errors** from the peer's page become Kit's `error(status)`: the status is right, but your error page renders, not the peer's. A peer that's down or too slow throws the router's own error, which Kit doesn't know, so it answers 500 ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 6).
-- **`param`** names the catch-all param when it isn't `rest`: `mount.kit(cms, { param: 'path' })` for `[...path]`.
-- **No streaming.** `mount.kit()` takes no `stream` option.
+- *Identity* comes from the `user` option alone, read from the event: there's no `c.visitor` outside the router, and flag decisions aren't added.
+- *Errors* from the peer's page become Kit's `error(status)`: the status is right, but your error page renders, not the peer's. A peer that's down or too slow throws the router's own error, which Kit doesn't know, so it answers 500 ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 6).
+- *`param`* names the catch-all param when it isn't `rest`: `mount.kit(cms, { param: 'path' })` for `[...path]`.
+- *No streaming.* `mount.kit()` takes no `stream` option.
 
 `{@html}` prints the peer's HTML as it came, so mount only peers you trust with your page.
