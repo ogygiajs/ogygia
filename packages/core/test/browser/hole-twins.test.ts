@@ -64,7 +64,6 @@ test('a copy that leaves does not cancel its twin’s retry', async () => {
 		retry = held(init);
 		return retry.promise;
 	};
-	// @why the retry's backoff (500 ms, cut by up to half at random) raced the second copy's fetch on a loaded WebKit, which then took the retry's answer; the backoff is pinned to its full 500 ms and the second copy comes once the page waits to retry (test: hole-twins.test.ts › a copy that leaves does not cancel its twin’s retry)
 	vi.spyOn(Math, 'random').mockReturnValue(0);
 	let retries = 'calm';
 	const off = observe((name, _from, to) => {
@@ -72,14 +71,18 @@ test('a copy that leaves does not cancel its twin’s retry', async () => {
 	});
 	const [first] = insert(hole(ENDPOINT, 'first'));
 	bootDev();
-	await expect.poll(() => retries, { timeout: 5_000 }).toBe('waiting');
-	off();
+	try {
+		await expect.poll(() => retries, { timeout: 5_000 }).toBe('waiting');
+	} finally {
+		off();
+	}
 	expect(calls, 'only the first copy has fetched').toBe(1);
 	// while the first copy waits to retry, the second one fetches the same call, alone, and is refused
 	const [second] = insert(hole(ENDPOINT, 'second'));
 	await expect.poll(() => calls, { timeout: 5_000 }).toBeGreaterThanOrEqual(2);
 	// the first copy's retry goes out, and the second copy leaves the page meanwhile
 	await expect.poll(() => retry !== null, { timeout: 5_000 }).toBe(true);
+	expect(calls, 'one fetch each copy, then the retry: no duplicate').toBe(3);
 	second.remove();
 	await new Promise((r) => setTimeout(r, 50));
 	expect(retry!.aborted, 'the leaving copy did not cancel its twin’s fetch').toBe(false);

@@ -252,8 +252,9 @@ test.describe('lazy chunks that fail once are loaded again (#201)', () => {
 		await page.goto('/lazy-retry');
 		await page.waitForTimeout(300);
 		await page.locator('[data-i-btn]').click();
-		// @why the replay waits out the backoff of each dropped download, past a fixed wait on a loaded Firefox; the island's wake is the event its replay follows (test: lazy-chunk-retry.spec.ts › the interaction replay dropped twice: the click still lands, nothing uncaught)
-		await page.locator('ogygia-region[data-hydrated]:has([data-i-btn])').waitFor();
+		await page
+			.locator('ogygia-region[data-hydrated]:has([data-i-btn])')
+			.waitFor({ timeout: 15_000 });
 		check(
 			'the click replayed',
 			await replayed_once(page),
@@ -488,7 +489,6 @@ test.describe('a class in the page context or seed whose module drops is tried a
 			const thrown = errors(page);
 			const logged: string[] = [];
 			page.on('console', (m) => log_error(m, logged));
-			// @why a window of real time from the first load overlapped the page's backoff (500 ms, cut by up to half), so a retry at 298 ms was dropped and its twin at 303 ms served; the loads are dropped until one is asked for a backoff after the last one failed (test: lazy-chunk-retry.spec.ts › in the seed, every download before the page's backoff dropped: no load alone heals it, the page tries again after its backoff, and the island holds the class)
 			let after_backoff = false;
 			const seen = await class_downloads(page, (since_last) => {
 				if (since_last !== null && since_last >= BACKOFF_FLOOR_MS) after_backoff = true;

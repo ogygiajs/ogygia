@@ -28,7 +28,7 @@ it_with_network_routes(
 			return loading;
 		};
 		const loads: Promise<unknown>[] = [];
-		// @why Playwright drops a request it still holds once 10 000 newer ones have passed, and a route answered after that rejects outside the test; each lane starts its next load only once its last one lands, so loads never pile up on a slow runner (test: network-routes.test.ts › module loads in flight while a network rule goes on and comes off again all land (Chromium once stranded one, and an island waiting on its graph never woke))
+		// @why Playwright drops a request it still holds once 10 000 newer ones have passed, and answering it later throws (test: network-routes.test.ts › module loads in flight while a network rule goes on and comes off again all land (Chromium once stranded one, and an island waiting on its graph never woke))
 		const load_in_turn = async (lane: number) => {
 			while (!stop) {
 				const loading = load(lane);
@@ -36,13 +36,13 @@ it_with_network_routes(
 				await Promise.allSettled([loading]);
 			}
 		};
-		for (let lane = 0; lane < LANES; lane++) void load_in_turn(lane);
+		const lanes = Array.from({ length: LANES }, (_, lane) => load_in_turn(lane));
 		for (let i = 0; i < 150; i++) {
 			await commands.drop_downloads('/network-routes-matches-nothing', 0);
 			await commands.keep_downloads('/network-routes-matches-nothing');
 		}
 		stop = true;
-		await Promise.race([Promise.allSettled(loads), pause(30_000)]);
+		await Promise.race([Promise.allSettled([...lanes, ...loads]), pause(30_000)]);
 		expect(started).toBeGreaterThan(0);
 		expect({ never_landed: open }).toEqual({ never_landed: 0 });
 	},

@@ -22,7 +22,6 @@ const ep = (id: string, props = 'W3t9XQ') =>
 
 const real_fetch = window.fetch;
 const downloads = new Downloads();
-// @why the first island to wake in a file loads its module and the hydrate core cold, past a 5 s poll in a full browser run; they load once before the tests, which then wait only on their own work (test: hole-lifecycle.test.ts › a hole its twin answers while it waits to retry still wakes its island)
 beforeAll(async () => {
 	await import(/* @vite-ignore */ COUNTER);
 	await import('../../src/runtime/hydrate-core.ts');

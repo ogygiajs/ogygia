@@ -24,7 +24,7 @@ test.describe('long-task budget: the large CMS page boots with no task over 50 m
 		// (CPU throttling through CDP, and the Long Tasks API: both Chromium's)
 		needs_cdp(page);
 		// Observe from the very first script: an init script installs the observers before the runtime.
-		// @why a Playwright wait in the page (waitForFunction's injected script and its polls) runs as tasks the Long Tasks API counts as the page's own; the page ends the window itself and says so on the console (test: long-task-budget.spec.ts › /bench-cms: 21 islands, seed parsed once, no long task after DOMContentLoaded)
+		// @why the Long Tasks API counts a Playwright wait's injected page script as the page's own tasks (test: long-task-budget.spec.ts › /bench-cms: 21 islands, seed parsed once, no long task after DOMContentLoaded)
 		await page.addInitScript(
 			({ islands, done }) => {
 				type Task = { start: number; dur: number; scripts: string[] };
@@ -69,7 +69,7 @@ test.describe('long-task budget: the large CMS page boots with no task over 50 m
 				const seen = new MutationObserver(() => {
 					if (hydrated() < islands) return;
 					seen.disconnect();
-					requestIdleCallback(finish);
+					setTimeout(() => requestIdleCallback(finish), 500);
 				});
 				seen.observe(document, { subtree: true, attributeFilter: ['data-hydrated'] });
 			},
