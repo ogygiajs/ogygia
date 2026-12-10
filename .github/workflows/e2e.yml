@@ -13,6 +13,8 @@ on:
 #
 #   plan ─┬─ check ─┬─ e2e (Chromium slices) ── e2e (Firefox and WebKit slices)
 #         │         └─ browsers (Firefox, WebKit, released Firefox)
+#         ├─ formal models (whenever check runs)
+#         ├─ formal rig (Chromium, four parts: nightly, and when the formal area or a rig changes)
 #         └─ size
 #   lint: alone, on every head (no plan, no needs); required with no bypass
 #   ci ok: after all of them; THE required check
@@ -53,6 +55,7 @@ jobs:
       e2e_chromium: ${{ steps.plan.outputs.e2e_chromium }}
       e2e_engines: ${{ steps.plan.outputs.e2e_engines }}
       size: ${{ steps.plan.outputs.size }}
+      formal_rig: ${{ steps.plan.outputs.formal_rig }}
       browsers_hash: ${{ steps.plan.outputs.browsers_hash }}
       check_hash: ${{ steps.plan.outputs.check_hash }}
       size_hash: ${{ steps.plan.outputs.size_hash }}
@@ -220,15 +223,6 @@ jobs:
       - name: Every machine step accounted for
         run: node internal/sim/src/steps.ts
 
-      # the TLA+ models at their small sizes: every design holds (no stuck state, every liveness
-      # property under its stated fairness) and every planted bug is caught (internal/notes/FORMAL.md);
-      # a few seconds, no Java. The counterexamples it writes must be the ones committed.
-      - name: Formal models
-        run: |
-          pnpm run formal
-          git add --intent-to-add internal/formal/traces
-          git diff --exit-code -- internal/formal/traces
-
       # every place in the packages' runtime and server source that can fail is fired by a buggify
       # point or a sim fault, covered by a named test, or impossible by a named rule or type
       # (internal/sim/failures.json): a new site in no bucket fails, and the baseline only shrinks
@@ -278,6 +272,15 @@ jobs:
       - name: Install Playwright Chromium
         if: steps.plan.outputs.skip != 'true'
         run: pnpm exec playwright install chromium
+
+      # the formal rig's plan (core's browser project walks it), kept from a run over the same
+      # formal area (internal/formal/src/rig-worker.ts)
+      - name: The rig's plans, kept from a run over the same formal area
+        if: steps.plan.outputs.skip != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.cache/ogygia-formal-plans
+          key: formal-plans-check-${{ runner.arch }}-${{ hashFiles('internal/formal/designs/**', 'internal/formal/promises/**', 'internal/formal/machines/**', 'internal/formal/src/**', 'pnpm-workspace.yaml') }}
 
       # Root `check` (build:lib + every package's check, every fixture app's and app's svelte-check
       # with warnings failing, each package's test and e2e tsc) — the e2e suites alone never run it,
@@ -449,6 +452,114 @@ jobs:
           path: .browsers-pass
           key: browsers-pass-${{ matrix.browser }}-${{ needs.plan.outputs.browsers_hash }}
 
+  # The TLA+ models at their small sizes: every design holds (no stuck state, every liveness property
+  # under its stated fairness) and every planted bug is caught (internal/notes/FORMAL.md); no Java,
+  # no build. The counterexamples it writes must be the ones committed. Its own job beside `check`
+  # (it takes a minute or two on a cache miss), whenever `check` runs. A turbo task (inputs:
+  # internal/formal, the generated machines with it), so a push that leaves them as they were
+  # replays it, its traces restored.
+  formal:
+    name: formal models
+    needs: plan
+    if: needs.plan.outputs.check == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TURBO_FORCE: ${{ needs.plan.outputs.force == 'true' && 'true' || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install workspace deps
+        run: pnpm install --frozen-lockfile
+
+      - name: Formal models
+        run: |
+          pnpm run formal
+          git add --intent-to-add internal/formal/traces
+          git diff --exit-code -- internal/formal/traces
+
+      - name: The formal runner's own tests
+        run: pnpm exec turbo run check --filter=ogygia-internal-formal
+
+      - name: Remember the pass
+        run: echo "${{ needs.plan.outputs.check_hash }}" > .formal-pass
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .formal-pass
+          key: formal-pass-${{ needs.plan.outputs.check_hash }}
+
+  # The formal rigs' long walks (internal/notes/FORMAL.md): the designs walked from where each
+  # planted bug forks, and the code told apart from each planted bug. Too many walks for every PR,
+  # so they run in Chromium, nightly and when the formal area or a rig changes (ci-plan-inputs.ts
+  # `formal_rig_job`; a change to the runtime alone is walked by the rig at its own sizes in `check`
+  # and `browsers`), in four parts side by side (each walks its share of the walks, and tells its
+  # share of the planted bugs apart), after `check` (it ends even when check fails), so check
+  # takes the runners first; each part builds the libraries itself. The plans the rig draws depend only on the formal area, so they are kept
+  # between runs (the rig worker reads one kept from the same area instead of drawing it).
+  formal-rig:
+    name: formal rig (chromium ${{ matrix.shard }}/4)
+    needs: [plan, check]
+    if: ${{ !cancelled() && needs.plan.outputs.formal_rig == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install workspace deps
+        run: pnpm install --frozen-lockfile
+
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(pnpm exec playwright --version | sed 's/Version //')" >> "$GITHUB_OUTPUT"
+
+      - name: Playwright browser cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install chromium
+
+      - name: Build the libraries
+        run: pnpm run build:lib
+
+      - name: The rig's plans, kept from a run over the same formal area
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.cache/ogygia-formal-plans
+          key: formal-plans-${{ matrix.shard }}-${{ hashFiles('internal/formal/designs/**', 'internal/formal/promises/**', 'internal/formal/machines/**', 'internal/formal/src/**', 'pnpm-workspace.yaml') }}
+
+      - name: The rigs from where each planted bug forks, and told apart from each one
+        working-directory: packages/core
+        run: pnpm exec vitest run --project browser --no-file-parallelism forks.test.ts apart.test.ts
+        env:
+          OGYGIA_BROWSERS: chromium
+          OGYGIA_FORMAL_RIG: '1'
+          OGYGIA_FORMAL_RIG_SHARD: ${{ matrix.shard }}/4
+
   # The runtime's size against the PR's base branch, both measured here with this PR's tool
   # (apps/palaestra/e2e/bundle-size.ts: per page kind, brotli, as a production browser build ships it).
   # Growth past 0.5 % fails, unless the PR body says why on a line of its own: `Size baseline: <why>`.
@@ -539,7 +650,7 @@ jobs:
   # job name can be required: a name the plan leaves out would wait forever.
   ci-ok:
     name: ci ok
-    needs: [plan, lint, check, e2e-chromium, e2e-engines, browsers, size]
+    needs: [plan, lint, check, formal, e2e-chromium, e2e-engines, browsers, size, formal-rig]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

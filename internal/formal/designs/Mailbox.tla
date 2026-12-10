@@ -103,7 +103,7 @@ OwnerCloses ==
 
 App ==
     \/ \E g \in Handlers : AppPosts(g)
-    \/ \E h, g \in Handlers : HandlerPosts(h, g)
+    \/ \E h \in Handlers : \E g \in Handlers \ {h} : HandlerPosts(h, g)
     \/ OwnerCloses
 
 \* What each handler is owed, from its post until it is done, dropped or STALE: its turn comes, its
@@ -119,6 +119,8 @@ SettledOnceClosed == P!SettledOnceClosed(closed, {h \in Handlers : pc[h] \in {"w
 DroppedNeverRuns == [][\A h \in Handlers : P!DroppedNeverRuns(pc[h] = "dropped", pc'[h] = "dropped")]_vars
 JoinsAtTheBack == [][P!AfterWhatIsAhead(queue, queue')]_vars
 GetsItsTurn == \A h \in Handlers :
-    (pc[h] \in {"queued", "waiting", "settled", "ready"})
-        ~> P!GetsATurn(pc[h] = "running", pc[h] \in {"dropped", "stale"})
+    P!AsksATurn(pc[h] \in {"queued", "waiting", "settled", "ready"}, pc[h] = "running",
+                pc[h] \in {"dropped", "stale"})
+        ~> P!GetsATurn(pc[h] \in {"queued", "waiting", "settled", "ready"}, pc[h] = "running",
+                       pc[h] \in {"dropped", "stale"})
 ====

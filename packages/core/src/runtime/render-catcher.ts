@@ -13,6 +13,7 @@
  *
  * Without it, Svelte drops the whole update, and every region after it stops updating.
  */
+import { flushSync } from 'svelte';
 import { OgygiaError } from '../messages/lazy.ts';
 
 type Phase = 'hydrating' | 'mounting' | 'awake' | 'down';
@@ -20,6 +21,7 @@ type Phase = 'hydrating' | 'mounting' | 'awake' | 'down';
 export class RenderCatcher {
 	#phase: Phase = 'hydrating';
 	#mount_error: { error: unknown } | null = null;
+	#taking = false;
 	readonly #entry: string;
 	readonly #then: ((error: unknown) => void) | null;
 
@@ -50,10 +52,27 @@ export class RenderCatcher {
 
 	/** The boundary's `onerror`: `null` while the region hydrates, so a throw fails the hydrate. */
 	get failed(): ((error: unknown) => void) | null {
-		return this.#phase === 'hydrating' ? null : this.#caught;
+		if (this.#phase === 'hydrating') return null;
+		// @why Svelte's boundary reads its onerror as a throw reaches it, hands the throw to it a microtask later, and drops it once the boundary is gone (test: test/browser/region-own-failure.test.ts › a later render that takes its own region off the page and then throws is said once, as a failed re-render)
+		this.#taking = true;
+		return this.#caught;
+	}
+
+	/** `unmount`, after a throw the boundary took and has not handed on yet is handed on: the island
+	 *  is let go (its region left, or it is taken down) and its failure still said. The flush settles
+	 *  the throw either way (handed on, or dropped with its boundary), so it is owed no more. */
+	unmounts(unmount: (app: unknown) => void): (app: unknown) => void {
+		return (app) => {
+			if (this.#taking) {
+				this.#taking = false;
+				flushSync();
+			}
+			unmount(app);
+		};
 	}
 
 	#caught = (error: unknown): void => {
+		this.#taking = false;
 		if (this.#phase === 'mounting') this.#mount_error ??= { error };
 		else if (this.#phase === 'awake') this.#fail(error);
 	};

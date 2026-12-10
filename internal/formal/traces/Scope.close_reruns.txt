@@ -18,7 +18,7 @@ It breaks RunsOnce.
 3. App closes.
      stack: <<>>
        -> <<[scope |-> "leaf", phase |-> "children", list |-> <<>>]>>
-4. No child to close.
+4. Closes children.
      stack: <<[scope |-> "leaf", phase |-> "children", list |-> <<>>]>>
        -> <<[scope |-> "leaf", phase |-> "take", list |-> <<>>]>>
 5. Cleanups taken.
@@ -33,7 +33,7 @@ It breaks RunsOnce.
        -> <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>], [scope |-> "leaf", phase |-> "children", list |-> <<>>]>>
      order: <<>>
        -> <<1>>
-7. No child to close.
+7. Closes children.
      stack: <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>], [scope |-> "leaf", phase |-> "children", list |-> <<>>]>>
        -> <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>], [scope |-> "leaf", phase |-> "take", list |-> <<>>]>>
 8. Cleanups taken.

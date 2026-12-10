@@ -92,5 +92,5 @@ AppliedOnce == \A i \in Items : P!AppliedOnce(applied[i])
 InPutOrder == P!InPutOrder(start_order, put_order)
 OneAtATime == P!OneAtATime(sending)
 GivenUpOnce == \A i \in Items : P!GivenUpOnce(gave_up[i])
-EveryPutAnswered == \A i \in Items : (result[i] = "out") ~> P!Resolved(result[i])
+EveryPutAnswered == \A i \in Items : P!Out(result[i]) ~> P!Resolved(result[i])
 ====

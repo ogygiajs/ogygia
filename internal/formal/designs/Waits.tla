@@ -26,6 +26,9 @@ Reach(s) ==
 \* What the code reads as the states still ahead of s.
 Ahead(s) == IF Bug("reach_one_step") THEN Steps(s) ELSE Reach(s)
 
+\* The states a step of the machine enters.
+Targets == UNION {Steps(s) : s \in States}
+
 None == [kind |-> "none", status |-> "idle", got |-> "none"]
 
 Init ==
@@ -82,8 +85,8 @@ Stops ==
 
 App ==
     \/ \E w \in Waiters, k \in States : Waits(w, k)
-    \/ \E t \in States : Moves(t)
-    \/ \E f, t \in States : MovesFrom(f, t)
+    \/ \E t \in Targets : Moves(t)
+    \/ \E f \in States : \E t \in Steps(f) : MovesFrom(f, t)
     \/ Stops
 
 \* Nothing is ever owed: every step is the app's (a wait, a move, a stop), and a wait settles in

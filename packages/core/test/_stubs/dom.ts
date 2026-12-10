@@ -239,8 +239,9 @@ class DomText extends DomNode {
 		return this.nodeValue ?? '';
 	}
 	set data(v: string) {
+		const old = this.nodeValue;
 		this.nodeValue = v;
-		if (observing > 0) notify(this, 'characterData', [], [], null, null);
+		if (observing > 0) notify(this, 'characterData', [], [], null, null, old);
 	}
 	cloneNode(): DomNode {
 		return new DomText(this.ownerDocument, this.nodeValue ?? '', this.nodeType);
@@ -281,6 +282,7 @@ class DomElement extends DomNode {
 	}
 	setAttribute(name: string, value: string): void {
 		const a = this._attrs.find((x) => x.name === name);
+		if (observing > 0) notify(this, 'attributes', [], [], null, null, a ? a.value : null, name);
 		if (a) a.value = String(value);
 		else this._attrs.push({ name, value: String(value) });
 		// the document's id map (getElementById), as a browser keeps one
@@ -294,7 +296,9 @@ class DomElement extends DomNode {
 	}
 	removeAttribute(name: string): void {
 		const i = this._attrs.findIndex((x) => x.name === name);
-		if (i >= 0) this._attrs.splice(i, 1);
+		if (i < 0) return;
+		if (observing > 0) notify(this, 'attributes', [], [], null, null, this._attrs[i]!.value, name);
+		this._attrs.splice(i, 1);
 	}
 
 	get id(): string {
@@ -333,6 +337,12 @@ class DomElement extends DomNode {
 	set checked(v: boolean) {
 		this._checked = !!v;
 	}
+
+	get options(): DomElement[] {
+		return this.querySelectorOptions();
+	}
+
+	indeterminate = false;
 
 	get selected(): boolean {
 		if (this._selected !== null) return this._selected;
@@ -626,18 +636,14 @@ function parse(doc: DomDocument, html: string): DomNode[] {
 	return root.childNodes;
 }
 
-// ---------------------------------------------------------------------------
-// MutationObserver: `childList`, `characterData` (through `data`; a `nodeValue` write is not seen)
-// and `subtree`, records taken with `takeRecords()` or delivered in a microtask, as the browser
-// does. A mutation reads one counter when nothing observes.
-// ---------------------------------------------------------------------------
-
-type MutationKind = 'childList' | 'characterData';
+type MutationKind = 'childList' | 'characterData' | 'attributes';
 interface ObserveOptions {
 	childList?: boolean;
 	characterData?: boolean;
 	subtree?: boolean;
 	attributes?: boolean;
+	attributeOldValue?: boolean;
+	characterDataOldValue?: boolean;
 }
 interface DomMutationRecord {
 	type: MutationKind;
@@ -646,6 +652,9 @@ interface DomMutationRecord {
 	removedNodes: DomNode[];
 	previousSibling: DomNode | null;
 	nextSibling: DomNode | null;
+	attributeName: string | null;
+	attributeNamespace: null;
+	oldValue: string | null;
 }
 
 /** Registrations across every observer: 0 means a mutation records nothing. */
@@ -661,8 +670,6 @@ class DomMutationObserver {
 		this._callback = callback;
 	}
 	observe(target: DomNode, options: ObserveOptions): void {
-		if (options.attributes)
-			throw new Error('dom stub: MutationObserver attributes are not supported');
 		if (!this._targets.has(target)) {
 			observing++;
 			(target._observers ??= []).push(this);
@@ -700,7 +707,9 @@ function notify(
 	addedNodes: DomNode[],
 	removedNodes: DomNode[],
 	previousSibling: DomNode | null,
-	nextSibling: DomNode | null
+	nextSibling: DomNode | null,
+	old: string | null = null,
+	attributeName: string | null = null
 ): void {
 	let told: Set<DomMutationObserver> | null = null;
 	for (let n: DomNode | null = target; n; n = n._parent) {
@@ -709,7 +718,20 @@ function notify(
 			const opts = o._targets.get(n)!;
 			if (!opts[type] || (n !== target && !opts.subtree) || told?.has(o)) continue;
 			(told ??= new Set()).add(o);
-			o._queue({ type, target, addedNodes, removedNodes, previousSibling, nextSibling });
+			const kept =
+				(type === 'attributes' && opts.attributeOldValue) ||
+				(type === 'characterData' && opts.characterDataOldValue);
+			o._queue({
+				type,
+				target,
+				addedNodes,
+				removedNodes,
+				previousSibling,
+				nextSibling,
+				attributeName,
+				attributeNamespace: null,
+				oldValue: kept ? old : null
+			});
 		}
 	}
 }

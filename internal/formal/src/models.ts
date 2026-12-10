@@ -17,13 +17,82 @@ export interface Bug {
 	readonly what: string;
 }
 
-export interface Model {
+/**
+ * A model is held to the code one of two ways, said in the type: a rig (`rig`, a browser test that
+ * walks the real code along every step of the design, internal/notes/FORMAL.md) holds its `today`
+ * to the code; with none, `unrigged` says why, and its `today` is what was read from the code by
+ * hand, which nothing checks. So a `today` no rig walks can never pass for one a rig does.
+ */
+export type Model = ModelOf & (Rigged | Unrigged);
+
+interface Rigged {
+	/** The rig that holds this design's `today` to the code. */
+	readonly rig: Rig;
+	readonly unrigged?: undefined;
+}
+
+interface Unrigged {
+	readonly rig?: undefined;
+	/** Why no rig walks the code along this design: its `today` is read by hand, unchecked. */
+	readonly unrigged: string;
+}
+
+/**
+ * A browser test that drives the real code along its design, step by step, over every step of its
+ * state graph at the rig's sizes (smaller than the model's), comparing what the code shows with the
+ * design's state after each one (src/rigs.ts).
+ *
+ * - `sizes`: the rig's constants.
+ * - `rests`: a state a walk may end in (nothing of the code's half done, so the next walk starts
+ *   clean).
+ * - `test`: the browser test that drives it, from the repository root; `apart`: the one that walks
+ *   each planted bug to tell the code apart from it.
+ * - `bug_sizes`: for a planted bug that needs more of something than the rig's sizes give, the
+ *   sizes its walks are drawn at instead (only its own walks: the rig's own stay small).
+ * - `unseen`: the planted bugs no step of the rig can tell from the design, each with why. Every
+ *   other planted bug the rig must tell: walked along the graph of the design with that bug
+ *   planted, the code differs from it at some step.
+ */
+export interface Rig {
+	readonly sizes: Readonly<Record<string, string>>;
+	readonly rests: (s: Readonly<Record<string, unknown>>) => boolean;
+	readonly test: string;
+	readonly apart: string;
+	readonly bug_sizes?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+	readonly unseen: Readonly<Record<string, string>>;
+}
+
+/** No rig drives @ogygia/machine's code along its designs yet. */
+const MACHINE_UNRIGGED =
+	'no rig drives @ogygia/machine along this design yet: its `today` is read from the code by hand';
+
+type ByRegion<T> = Readonly<Record<string, T>>;
+
+/** RegionWake: microtasks the runtime queued and has not run (the design's `Pending`). */
+function wake_pending(s: Readonly<Record<string, unknown>>): boolean {
+	const any = <T>(v: unknown, is: (x: T) => boolean) => Object.values(v as ByRegion<T>).some(is);
+	return (
+		any<number>(s.checks, (c) => c > 0) ||
+		any<string>(s.run, (r) =>
+			['asking', 'landed', 'broke', 'returned', 'threw', 'fxthrew'].includes(r)
+		) ||
+		any<boolean>(s.fx, (f) => f) ||
+		any<unknown[]>(s.owed_say, (o) => o.length > 0) ||
+		any<string>(s.rr, (r) => r !== 'none')
+	);
+}
+
+interface ModelOf {
 	/** The design's module, in `designs/`. */
 	readonly name: string;
 	/** The code it stands for, from the repository root. */
 	readonly code: readonly string[];
 	/** Its small sizes, each a constant and its value as TLC's configuration writes it. */
 	readonly constants: Readonly<Record<string, string>>;
+	/** How many distinct states its design reaches at these sizes with no bug planted. The run fails
+	 *  when the checker finds another number, so a design or a size that checks less (or more) shows
+	 *  in review as this number changing, with why. */
+	readonly states: number;
 	/** A generated machine whose states and steps it runs over (`States`, `Initial`, `Steps`). */
 	readonly over?: string;
 	/** State properties, each an operator of the design. */
@@ -44,6 +113,42 @@ export interface Model {
 	readonly owes_nothing?: string;
 	/** The planted bugs the code on main still has, each with the issue that fixes it. */
 	readonly today: readonly Today[];
+	/** App code the design calls (a callback, a module's code, a component's code): what the app
+	 *  may do there (`AppCalls`). The run holds it to `APP_CODE` in `run.ts`, kept apart from the
+	 *  model: the kinds of app code the design calls and the moves the docs let the app take in
+	 *  each. */
+	readonly app_calls?: AppCalls;
+	/** The operators of a promise its design instances (`Promise!Op`) that no property it lists
+	 *  reads, each with why it is left out. Every other one must be read, so a property is never
+	 *  dropped together with the bug planted for it. */
+	readonly unread?: Readonly<Record<string, string>>;
+}
+
+/**
+ * What the app may do inside app code a design calls (`Model.app_calls`): which of the design's
+ * variables hold what a move reads. Each is a variable by name, never an expression: the run writes
+ * every predicate over them itself, the same for every region and every attempt (`app_may` in
+ * `run.ts`, with the values `APP_CODE` lists apart from the model), so a model cannot narrow where
+ * app code runs, or where a move can start, to some regions or some attempts.
+ *
+ * - `call`: the app code running, a record: its kind (the idle kind when none runs), its attempt,
+ *   and the fields that name its site, the same when a throw runs it again.
+ * - `failed`: what the design keeps of the app's failures: it changes when app code fails for good.
+ * - `page`: each region's place, by region (its domain is the design's regions).
+ * - `wake`: each region's wake, by region.
+ * - `limits`: by move, the bound the model's sizes put on it, a state predicate of `r` (a move
+ *   with none applies wherever its effect can start). It refuses the move only where the design's
+ *   own app step cannot take it either: where a size is spent.
+ * - `sizes`: the design's variables its sizes bound (what it counts, or what a count is kept
+ *   for). A limit reads only these and constants, after following the design's definitions.
+ */
+export interface AppCalls {
+	readonly call: string;
+	readonly failed: string;
+	readonly page: string;
+	readonly wake: string;
+	readonly limits?: Readonly<Record<string, string>>;
+	readonly sizes: readonly string[];
 }
 
 /** A planted bug the code on main still has. */
@@ -56,6 +161,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'Moves',
 		code: ['packages/machine/src/run.ts', 'packages/machine/src/scope.ts'],
+		states: 267,
 		constants: { Observers: '{1, 2}', MaxMoves: '3' },
 		invariants: ['HeardInOrder', 'HeardAll', 'CleanupOnce', 'CleanupRan'],
 		properties: [],
@@ -92,11 +198,18 @@ export const MODELS: readonly Model[] = [
 				what: 'a move made inside another move goes round without returning, so neither move ever ends'
 			}
 		],
-		today: []
+		unread: {
+			'MachinePromise!NoMoveAfterStop': 'a stopped machine is Waits: Moves has no stop()',
+			'MachinePromise!MovesOnlyWhenIn':
+				'move(from, to) is Waits: Moves models go() and its observers'
+		},
+		today: [],
+		unrigged: MACHINE_UNRIGGED
 	},
 	{
 		name: 'Waits',
 		code: ['packages/machine/src/run.ts'],
+		states: 2671,
 		constants: { Waiters: '{"w1", "w2"}' },
 		over: 'Machine_machine_stage_stage',
 		invariants: ['NeverHangs', 'ValueIsItsState'],
@@ -141,11 +254,30 @@ export const MODELS: readonly Model[] = [
 		],
 		owes_nothing:
 			"every step is the app's: a wait, a move, a stop. A wait settles in the step that answers it or puts its state out of reach, so nothing is left in flight between steps",
-		today: []
+		unread: {
+			'StalePromise!NoStalePart':
+				'the parts of a wait and its scope are Whole: Waits models one wait on one machine',
+			'StalePromise!SettledOnceClosed':
+				'the parts of a wait and its scope are Whole: Waits models one wait on one machine',
+			'StalePromise!PartsSettled':
+				'the parts of a wait and its scope are Whole: Waits models one wait on one machine',
+			'StalePromise!Settled':
+				'the parts of a wait and its scope are Whole: Waits models one wait on one machine',
+			'StalePromise!NoLateAnswer':
+				'the parts of a wait and its scope are Whole: Waits models one wait on one machine',
+			'MachinePromise!HeardInOrder': 'observers are Moves: Waits has none',
+			'MachinePromise!HeardAll': 'observers are Moves: Waits has none',
+			'MachinePromise!AtMostOnce': "a visit's cleanups are Moves: Waits has none",
+			'MachinePromise!Once': "a visit's cleanups are Moves: Waits has none",
+			'MachinePromise!Returned': 'moves made inside moves are Moves: Waits makes one at a time'
+		},
+		today: [],
+		unrigged: MACHINE_UNRIGGED
 	},
 	{
 		name: 'Whole',
 		code: ['packages/machine/src/scope.ts', 'packages/machine/src/stale.ts'],
+		states: 23,
 		constants: { Parts: '{"p1", "p2"}' },
 		invariants: ['Fresh', 'NeverHangs'],
 		properties: ['NoLateAnswer'],
@@ -172,11 +304,21 @@ export const MODELS: readonly Model[] = [
 				what: 'a wait whose parts all settled, one of them STALE, never settles while its scope stays open'
 			}
 		],
-		today: []
+		unread: {
+			'StalePromise!CanStillCome':
+				'a wait on one machine state is Waits: Whole models a wait on its parts',
+			'StalePromise!ValueIsItsState':
+				'a wait on one machine state is Waits: Whole models a wait on its parts',
+			'StalePromise!StaleOnlyWhenOut':
+				'a wait on one machine state is Waits: Whole models a wait on its parts'
+		},
+		today: [],
+		unrigged: MACHINE_UNRIGGED
 	},
 	{
 		name: 'Scope',
 		code: ['packages/machine/src/scope.ts'],
+		states: 3175,
 		constants: { Cleanups: '{1, 2, 3}' },
 		invariants: ['RunsOnce', 'NothingLeft', 'NewestFirst'],
 		properties: ['ChildFirst', 'AtOnceWhenClosed'],
@@ -228,11 +370,13 @@ export const MODELS: readonly Model[] = [
 				what: 'a close made inside another close, its cleanups all run, takes its cleanups again instead of returning, for ever, so neither close ends'
 			}
 		],
-		today: []
+		today: [],
+		unrigged: MACHINE_UNRIGGED
 	},
 	{
 		name: 'Flights',
 		code: ['packages/machine/src/flights.ts'],
+		states: 12491,
 		constants: { Callers: '{"c1", "c2"}', MaxFlights: '3' },
 		invariants: ['OneFlight', 'KeptIsAnAnswer', 'NoCallerHangs', 'LastOutStops'],
 		properties: [],
@@ -269,11 +413,13 @@ export const MODELS: readonly Model[] = [
 				what: 'the work of a flight two callers share never lands, so neither caller hears it'
 			}
 		],
-		today: []
+		today: [],
+		unrigged: MACHINE_UNRIGGED
 	},
 	{
 		name: 'Queue',
 		code: ['packages/machine/src/queue.ts'],
+		states: 1976,
 		constants: { Jobs: '{1, 2, 3}', Max: '1' },
 		invariants: [
 			'AtMostMax',
@@ -336,11 +482,13 @@ export const MODELS: readonly Model[] = [
 				what: 'a release() while jobs wait is refused, so the place is never handed on'
 			}
 		],
-		today: []
+		today: [],
+		unrigged: MACHINE_UNRIGGED
 	},
 	{
 		name: 'Outbox',
 		code: ['packages/machine/src/outbox.ts', 'packages/machine/src/policy.ts'],
+		states: 970,
 		constants: { Items: '{"a", "b", "c"}', Attempts: '2' },
 		invariants: [
 			'NothingDropped',
@@ -394,11 +542,13 @@ export const MODELS: readonly Model[] = [
 				what: 'a send that ran out of tries starts its tries over instead of giving up, so a put the receiver keeps refusing is never answered'
 			}
 		],
-		today: []
+		today: [],
+		unrigged: MACHINE_UNRIGGED
 	},
 	{
 		name: 'Lock',
 		code: ['packages/machine/src/lock.ts'],
+		states: 7084,
 		constants: { Owners: '{"o1", "o2", "o3"}', MaxTokens: '4', MaxAsks: '3' },
 		invariants: [
 			'Exclusive',
@@ -446,11 +596,13 @@ export const MODELS: readonly Model[] = [
 				what: "the holder's free() is refused while others wait, so the lock is never handed on"
 			}
 		],
-		today: []
+		today: [],
+		unrigged: MACHINE_UNRIGGED
 	},
 	{
 		name: 'Mailbox',
 		code: ['packages/machine/src/mailbox.ts'],
+		states: 9125,
 		constants: { Handlers: '{1, 2, 3}', MaxWaits: '2' },
 		invariants: ['OneTurn', 'InOrderPosted', 'NothingStuck', 'SettledOnceClosed'],
 		properties: ['DroppedNeverRuns', 'JoinsAtTheBack'],
@@ -497,6 +649,313 @@ export const MODELS: readonly Model[] = [
 				what: 'a handler whose wait settled while another handler holds the turn is never queued, so it never gets its turn back'
 			}
 		],
-		today: []
+		today: [],
+		unrigged: MACHINE_UNRIGGED
+	},
+	{
+		name: 'RegionWake',
+		code: [
+			'packages/core/src/runtime/core.ts',
+			'packages/core/src/runtime/hydrate-core.ts',
+			'packages/core/src/runtime/render-catcher.ts',
+			'packages/core/src/runtime/region-machines.ts',
+			'packages/core/src/runtime/schedule.ts'
+		],
+		states: 206590,
+		constants: {
+			Regions: '{"r1", "r2"}',
+			MaxVisits: '2',
+			MaxLeaves: '2',
+			MaxRenders: '1'
+		},
+		invariants: [
+			'LiveInItsVisit',
+			'WakesOnce',
+			'EndsOnce',
+			'LeftAtRest',
+			'FailureSaid',
+			'FailedHoldsNothing',
+			'FailedKeepsMarkup',
+			'MountsPaired'
+		],
+		properties: ['MountsOnPage'],
+		liveness: ['WakeSettles'],
+		app_calls: {
+			call: 'call',
+			failed: 'broke',
+			page: 'dom',
+			wake: 'wake',
+			limits: {
+				leave: 'left < MaxLeaves',
+				navigate_away: 'left < MaxLeaves',
+				put_back: 'life[r] # "detached" \\/ visit[r] < MaxVisits'
+			},
+			sizes: ['left', 'visit', 'life', 'renders']
+		},
+		bugs: [
+			{
+				name: 'no_stale_end',
+				breaks: 'LiveInItsVisit',
+				what: "a region's teardown leaves its wake's load going as its own, and the code mounts the island when it lands, off the page or in the region's next lifetime"
+			},
+			{
+				name: 'late_asks_turn',
+				breaks: 'LiveInItsVisit',
+				what: "a load that lands after its region's lifetime ended is not checked STALE, so it asks for a turn and mounts the island in the region's next lifetime"
+			},
+			{
+				name: 'mount_off_page',
+				breaks: 'MountsOnPage',
+				what: 'a component whose own code took its region off the page is kept live: the island is mounted off the page until its teardown lets it go'
+			},
+			{
+				name: 'rearm_on_move',
+				breaks: 'WakesOnce',
+				what: 'a region moved out and back in one task arms its wake again, so its island mounts a second time in one lifetime'
+			},
+			{
+				name: 'no_detached_check',
+				breaks: 'EndsOnce',
+				what: 'a teardown check does not ask whether the lifetime already ended, so a region taken off twice in one task tears down twice'
+			},
+			{
+				name: 'teardown_keeps_wake',
+				breaks: 'LeftAtRest',
+				what: 'a teardown leaves the wake where it was, so a region off the page stays armed or awake'
+			},
+			{
+				name: 'throw_unsaid',
+				breaks: 'FailureSaid',
+				what: 'a component that throws as it mounts fails its wake without saying so'
+			},
+			{
+				name: 'broken_goes_cold',
+				breaks: 'FailureSaid',
+				what: 'a module that throws as it loads sends the wake back to cold without a word, as if nothing were wrong'
+			},
+			{
+				name: 'effect_throw_ignored',
+				breaks: 'FailureSaid',
+				what: "a first effect that throws is not asked for: the wake goes awake as if it mounted, its island's markup gone"
+			},
+			{
+				name: 'effect_throw_unsaid',
+				breaks: 'FailureSaid',
+				what: 'a first effect that throws fails its wake without saying so'
+			},
+			{
+				name: 'effect_throw_keeps_island',
+				breaks: 'FailedHoldsNothing',
+				what: 'a first effect that throws fails its wake and leaves the island mounted'
+			},
+			{
+				name: 'rerender_unsaid',
+				breaks: 'FailureSaid',
+				what: 'a later render that throws takes the island down without saying so'
+			},
+			{
+				name: 'rerender_keeps_island',
+				breaks: 'FailedHoldsNothing',
+				what: 'a later render that throws fails the wake and leaves the island mounted'
+			},
+			{
+				name: 'rerender_stays_awake',
+				breaks: 'FailureSaid',
+				what: 'a later render that throws is said and the island taken down, and the wake stays awake'
+			},
+			{
+				name: 'left_throw_unsaid',
+				breaks: 'FailureSaid',
+				what: "a first effect or a later render that throws after its own code took its region off the page is never said: the teardown lets the island go before the region's boundary hands the throw on"
+			},
+			{
+				name: 'failed_hydrate_wipes',
+				breaks: 'FailedKeepsMarkup',
+				what: "a component that throws on all three attempts leaves the region empty, as Svelte's client render cleared it, instead of the server markup a held click is replayed onto"
+			},
+			{
+				name: 'failed_keeps_mount',
+				breaks: 'MountsPaired',
+				what: 'a wake that fails, or a later render that throws, tells regionFailed and never the regionUnmount its regionMount is owed, so a plugin pairing them keeps the region for ever'
+			},
+			{
+				name: 'lost_turn',
+				breaks: 'WakeSettles',
+				what: 'taking a region off hands back its turn at once, so a region moved out and back while it waits for its turn waits for ever'
+			},
+			{
+				name: 'throw_keeps_stack',
+				breaks: DEADLOCK,
+				what: 'a component that throws as it mounts leaves its turn held, so no other load, turn or teardown ever runs'
+			}
+		],
+		today: [],
+		rig: {
+			sizes: {
+				Regions: '{"r1", "r2"}',
+				MaxVisits: '2',
+				MaxLeaves: '1',
+				MaxRenders: '1'
+			},
+			rests: (s) =>
+				(s.call as { kind: string }).kind === 'none' &&
+				!wake_pending(s) &&
+				Object.values(s.late as ByRegion<unknown[]>).every((l) => l.length === 0),
+			test: 'packages/core/test/browser/formal-region-wake.test.ts',
+			apart: 'packages/core/test/browser/formal-region-wake-apart.test.ts',
+			bug_sizes: { no_detached_check: { MaxLeaves: '2' } },
+			unseen: {
+				throw_keeps_stack:
+					'the rig gives each turn by hand, so a drain that would give no later turn is not one it sees (the model holds it, by DEADLOCK)'
+			}
+		}
+	},
+	{
+		name: 'RegionHole',
+		code: ['packages/core/src/runtime/core.ts', 'packages/core/src/runtime/region-machines.ts'],
+		states: 11183,
+		constants: {
+			Addresses: '{"a1", "a2"}',
+			MaxVisits: '2',
+			MaxFetches: '2',
+			MaxTries: '2',
+			MaxArrivals: '1'
+		},
+		invariants: ['NoRetryOverAnswer', 'LeftAtRest', 'FailureTold'],
+		properties: ['ForIt', 'OnlyAnAnswerChangesIt', 'RefusalStays', 'ToldOnlyItsOwn'],
+		liveness: ['Settles'],
+		bugs: [
+			{
+				name: 'late_paints',
+				breaks: 'ForIt',
+				what: "a fetch that lands after the hole left, or after it was re-minted at another address, paints its answer: an old lifetime's or an old address's answer on screen"
+			},
+			{
+				name: 'fail_shows_fallback',
+				breaks: 'OnlyAnAnswerChangesIt',
+				what: 'a refetch that fails with an answer on screen puts the fallback back'
+			},
+			{
+				name: 'retry_over_answer',
+				breaks: 'NoRetryOverAnswer',
+				what: 'a fetch that fails with an answer on screen waits to retry anyway'
+			},
+			{
+				name: 'twin_keeps_retry',
+				breaks: 'NoRetryOverAnswer',
+				what: 'an answer from a twin lands while the hole waits to retry, and the retry is not called off'
+			},
+			{
+				name: 'leave_keeps_retry',
+				breaks: 'LeftAtRest',
+				what: 'a hole that leaves the page while it waits to retry keeps waiting'
+			},
+			{
+				name: 'retry_timer_lost',
+				breaks: 'Settles',
+				what: "a failed fetch waits for the page's try, but the page's wait never ends (no try, no give-up), so the hole waits for ever"
+			},
+			{
+				name: 'refusal_forgotten',
+				breaks: 'RefusalStays',
+				what: 'an address that refused is asked again: a hole there later fetches it instead of being refused at once'
+			},
+			{
+				name: 'fail_untold',
+				breaks: 'FailureTold',
+				what: 'a hole out of tries fails without a word'
+			},
+			{
+				name: 'stale_told',
+				breaks: 'ToldOnlyItsOwn',
+				what: 'a fetch that fails after the hole left, or was re-minted, still says its failure'
+			},
+			{
+				name: 'refused_keeps_fetching',
+				breaks: DEADLOCK,
+				what: 'a refused answer leaves the hole fetching with no fetch out, so it never fails or retries'
+			}
+		],
+		today: [],
+		unrigged:
+			'no rig drives the hole machine along this design yet: its `today` is read from core.ts by hand (#2462)'
+	},
+	{
+		name: 'PageRetry',
+		code: ['packages/core/src/runtime/hole-retries.ts'],
+		states: 28905,
+		constants: { N: '3', Attempts: '3', Budget: '2' },
+		invariants: ['BudgetOnlyForFailed', 'CountsOnlyWhatWasSent', 'LetGoTogether'],
+		properties: [],
+		liveness: ['Settles'],
+		bugs: [
+			{
+				name: 'left_keeps_spend',
+				breaks: 'BudgetOnlyForFailed',
+				what: "a try whose holes all hand it back keeps its spend of the page's budget, so tries that sent nothing use it up"
+			},
+			{
+				name: 'left_counts_try',
+				breaks: 'CountsOnlyWhatWasSent',
+				what: "a try whose holes all hand it back still counts as one of the policy's tries, so the page gives its holes up after fewer real tries"
+			},
+			{
+				name: 'give_up_one',
+				breaks: 'LetGoTogether',
+				what: 'the page gives up only the first waiting hole, and the rest wait on a calm page'
+			},
+			{
+				name: 'answer_frees_lone_only',
+				breaks: 'Settles',
+				what: "the try's answer lets only the lone holes ask, and the holes that ride a batch wait for ever"
+			},
+			{
+				name: 'try_timer_lost',
+				breaks: DEADLOCK,
+				what: "the page's wait sets no timer, so the try is never made and its holes wait for ever"
+			}
+		],
+		today: [],
+		unrigged:
+			"no rig drives the page's retries along this design yet: its `today` is read from hole-retries.ts by hand (#2462)"
+	},
+	{
+		name: 'HydrateDrain',
+		code: ['packages/core/src/runtime/schedule.ts'],
+		states: 2620,
+		constants: { N: '2' },
+		invariants: ['LeftHoldsNoTurn'],
+		properties: ['OnePerTask', 'ViewportFirst'],
+		liveness: ['Served'],
+		bugs: [
+			{
+				name: 'two_per_task',
+				breaks: 'OnePerTask',
+				what: 'a drain gives every waiting turn in one task'
+			},
+			{
+				name: 'rest_first',
+				breaks: 'ViewportFirst',
+				what: 'a drain gives a turn out of the viewport while one in it waits'
+			},
+			{
+				name: 'leave_keeps_turn',
+				breaks: 'LeftHoldsNoTurn',
+				what: 'a region that leaves keeps its turn waiting, and gets it off the page'
+			},
+			{
+				name: 'hold_forever',
+				breaks: 'Served',
+				what: 'a drain that waits for a snapshot or a viewport load sets no timer, so the turn waits for ever unless the app moves something'
+			},
+			{
+				name: 'ask_no_drain',
+				breaks: DEADLOCK,
+				what: 'a turn asked for queues no drain, so it waits with nothing to give it'
+			}
+		],
+		today: [],
+		unrigged:
+			"no rig drives the drain's order or its timers yet (the RegionWake rig gives each turn by hand): its `today` is read from schedule.ts by hand (#2462)"
 	}
 ];

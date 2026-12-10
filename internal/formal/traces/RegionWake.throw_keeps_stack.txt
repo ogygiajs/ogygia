@@ -1,0 +1,78 @@
+RegionWake, with the planted bug throw_keeps_stack: a component that throws as it mounts leaves its turn held, so no other load, turn or teardown ever runs
+It leaves the design stuck.
+
+1. It starts.
+     app_of = [r1 |-> 0, r2 |-> 0]
+     renders = 0
+     wake = [r1 |-> "cold", r2 |-> "cold"]
+     run_of = [r1 |-> 0, r2 |-> 0]
+     broke = [r1 |-> <<FALSE, FALSE>>, r2 |-> <<FALSE, FALSE>>]
+     late = [r1 |-> {}, r2 |-> {}]
+     app = [r1 |-> FALSE, r2 |-> FALSE]
+     fx = [r1 |-> FALSE, r2 |-> FALSE]
+     call = [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
+     checks = [r1 |-> 0, r2 |-> 0]
+     owed_say = [r1 |-> {}, r2 |-> {}]
+     said = [r1 |-> <<"no", "no">>, r2 |-> <<"no", "no">>]
+     life = [r1 |-> "detached", r2 |-> "detached"]
+     left = 0
+     markup = [r1 |-> "server", r2 |-> "server"]
+     run = [r1 |-> "none", r2 |-> "none"]
+     rr = [r1 |-> "none", r2 |-> "none"]
+     hooked = [r1 |-> 0, r2 |-> 0]
+     mounts = [r1 |-> <<0, 0>>, r2 |-> <<0, 0>>]
+     dom = [r1 |-> "out", r2 |-> "out"]
+     visit = [r1 |-> 0, r2 |-> 0]
+     ends = [r1 |-> <<0, 0>>, r2 |-> <<0, 0>>]
+2. Connects.
+     wake: [r1 |-> "cold", r2 |-> "cold"]
+       -> [r1 |-> "armed", r2 |-> "cold"]
+     life: [r1 |-> "detached", r2 |-> "detached"]
+       -> [r1 |-> "scheduled", r2 |-> "detached"]
+     dom: [r1 |-> "out", r2 |-> "out"]
+       -> [r1 |-> "in", r2 |-> "out"]
+     visit: [r1 |-> 0, r2 |-> 0]
+       -> [r1 |-> 1, r2 |-> 0]
+3. Fires.
+     wake: [r1 |-> "armed", r2 |-> "cold"]
+       -> [r1 |-> "waking", r2 |-> "cold"]
+     run_of: [r1 |-> 0, r2 |-> 0]
+       -> [r1 |-> 1, r2 |-> 0]
+     run: [r1 |-> "none", r2 |-> "none"]
+       -> [r1 |-> "asking", r2 |-> "none"]
+     hooked: [r1 |-> 0, r2 |-> 0]
+       -> [r1 |-> 1, r2 |-> 0]
+4. Asks.
+     run: [r1 |-> "asking", r2 |-> "none"]
+       -> [r1 |-> "loading", r2 |-> "none"]
+5. Lands.
+     call: [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
+       -> [r |-> "r1", kind |-> "module", v |-> 1, n |-> 1]
+6. Evaluated.
+     call: [r |-> "r1", kind |-> "module", v |-> 1, n |-> 1]
+       -> [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
+     run: [r1 |-> "loading", r2 |-> "none"]
+       -> [r1 |-> "landed", r2 |-> "none"]
+7. Takes.
+     run: [r1 |-> "landed", r2 |-> "none"]
+       -> [r1 |-> "queued", r2 |-> "none"]
+8. Gets turn.
+     call: [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
+       -> [r |-> "r1", kind |-> "mount", v |-> 1, n |-> 1]
+     run: [r1 |-> "queued", r2 |-> "none"]
+       -> [r1 |-> "mounting", r2 |-> "none"]
+9. Mounts.
+     call: [r |-> "r1", kind |-> "mount", v |-> 1, n |-> 1]
+       -> [r |-> "r1", kind |-> "mount", v |-> 1, n |-> 2]
+10. Mounts.
+     call: [r |-> "r1", kind |-> "mount", v |-> 1, n |-> 2]
+       -> [r |-> "r1", kind |-> "mount", v |-> 1, n |-> 3]
+     markup: [r1 |-> "server", r2 |-> "server"]
+       -> [r1 |-> "gone", r2 |-> "server"]
+11. Mounts.
+     broke: [r1 |-> <<FALSE, FALSE>>, r2 |-> <<FALSE, FALSE>>]
+       -> [r1 |-> <<TRUE, FALSE>>, r2 |-> <<FALSE, FALSE>>]
+     markup: [r1 |-> "gone", r2 |-> "server"]
+       -> [r1 |-> "server", r2 |-> "server"]
+     run: [r1 |-> "mounting", r2 |-> "none"]
+       -> [r1 |-> "threw", r2 |-> "none"]
