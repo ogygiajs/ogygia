@@ -56,7 +56,6 @@ jobs:
       browsers_hash: ${{ steps.plan.outputs.browsers_hash }}
       check_hash: ${{ steps.plan.outputs.check_hash }}
       size_hash: ${{ steps.plan.outputs.size_hash }}
-      stable: ${{ steps.plan.outputs.stable }}
       batched: ${{ steps.plan.outputs.batched }}
       force: ${{ steps.plan.outputs.force }}
     # (reads the Actions cache list: a pass the browser and size jobs remembered)
@@ -291,6 +290,15 @@ jobs:
         env:
           OGYGIA_BROWSERS: chromium
 
+      # the unit test files this PR adds or edits, three more times each, shuffled with every core
+      # kept busy: a test that passes only on a quiet runner or in one order fails on its own PR
+      # (.github/scripts/stable-tests.ts; locally `pnpm stable`)
+      - name: Changed tests stay green, repeated under load
+        if: github.event_name == 'pull_request'
+        run: node .github/scripts/stable-tests.ts
+        env:
+          OGYGIA_BROWSERS: chromium
+
       # the bench files (packages/*/bench, run by Heisenbench in ogygiajs/bench): their private-function
       # types written from Heisenbench at the ref internal/heisenbench pins, then type-checked like the tests are,
       # against the libraries the step above built
@@ -450,44 +458,6 @@ jobs:
           path: .browsers-pass
           key: browsers-pass-${{ matrix.browser }}-${{ needs.plan.outputs.browsers_hash }}
 
-  # THE STABLE GATE (.github/scripts/stable-tests.ts): every unit test file the PR adds or edits runs
-  # three more times, each in a new order with every core kept busy, so a test that passes only on a
-  # quiet runner or in one order fails here instead of on later PRs. Beside `check`, so no wait.
-  stable:
-    needs: plan
-    if: ${{ needs.plan.outputs.stable == 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    container:
-      image: mcr.microsoft.com/playwright:v1.62.1-resolute@sha256:aebd85bce8056dcdc2269853fd94ea432b6a201da4f0ef125b509489ecd52ddb
-      options: --user 1001 --ipc=host --init
-      env:
-        NODE_OPTIONS: --dns-result-order=ipv4first
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          # the PR's merge commit and its first parent (the base branch's tip): the changed files
-          fetch-depth: 2
-
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - name: Install workspace deps
-        run: pnpm install --frozen-lockfile
-
-      - name: Build the libraries
-        run: pnpm run build:lib
-
-      - name: Changed tests, repeated shuffled and under load
-        run: node .github/scripts/stable-tests.ts
-        env:
-          OGYGIA_BROWSERS: chromium
-
   # The runtime's size against the PR's base branch, both measured here with this PR's tool
   # (apps/palaestra/e2e/bundle-size.ts: per page kind, brotli, as a production browser build ships it).
   # Growth past 0.5 % fails, unless the PR body says why on a line of its own: `Size baseline: <why>`.
@@ -578,7 +548,7 @@ jobs:
   # job name can be required: a name the plan leaves out would wait forever.
   ci-ok:
     name: ci ok
-    needs: [plan, lint, check, e2e-chromium, e2e-engines, browsers, size, stable]
+    needs: [plan, lint, check, e2e-chromium, e2e-engines, browsers, size]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

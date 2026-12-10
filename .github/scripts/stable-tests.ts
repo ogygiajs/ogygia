@@ -1,7 +1,7 @@
-// THE STABLE GATE (e2e.yml's `stable` job, and `pnpm stable` before a merge): every unit test file a
-// change adds or edits runs several more times, each in a new order and with the CPU kept busy, so a
-// test that passes only on a quiet machine or in one order fails here, before it reaches main and
-// costs every later PR a rerun. Only the changed files run, beside `check`, so it adds no wait.
+// THE STABLE GATE (a step of e2e.yml's `check` job, and `pnpm stable` before a merge): every unit
+// test file a change adds or edits runs several more times, each in a new order and with the CPU kept
+// busy, so a test that passes only on a quiet machine or in one order fails here, before it reaches
+// main and costs every later PR a rerun. Only the changed files run, on the libraries `check` built.
 //
 //   node .github/scripts/stable-tests.ts [--base <ref> | --files <a,b>] [--runs <n>]
 //
@@ -16,11 +16,6 @@ import path from 'node:path';
 const UNIT_TEST = /\.test\.[cm]?[jt]sx?$/;
 const VITEST_CONFIGS = ['vitest.config.ts', 'vitest.config.mts', 'vitest.config.js'] as const;
 
-/** Whether `file` is a unit test file the stable gate repeats (vitest finds the config later). */
-export function is_unit_test(file: string): boolean {
-	return UNIT_TEST.test(file) && !file.includes('/fixtures/');
-}
-
 /** The changed unit test files, grouped by the folder whose vitest config runs them. */
 export function plan(
 	changed: readonly string[],
@@ -28,7 +23,7 @@ export function plan(
 ): Map<string, string[]> {
 	const groups = new Map<string, string[]>();
 	for (const file of changed) {
-		if (!is_unit_test(file)) continue;
+		if (!UNIT_TEST.test(file) || file.includes('/fixtures/')) continue;
 		let dir = path.posix.dirname(file);
 		while (dir !== '.' && !has_config(dir)) dir = path.posix.dirname(dir);
 		if (dir === '.') continue;
