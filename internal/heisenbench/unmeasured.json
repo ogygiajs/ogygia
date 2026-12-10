@@ -4893,10 +4893,6 @@
 			"reason": "browser only, per settle that places a box-less region's text by its holding box: one Range read, then one computed style and box per ancestor it climbs"
 		},
 		{
-			"id": "packages/core/src/runtime/region-reach.ts > pieces",
-			"reason": "browser only: reads element children until one past the walk's budget left that can draw"
-		},
-		{
 			"id": "packages/core/src/runtime/region-reach.ts > hidden",
 			"reason": "browser only: one computed style read of a box-less piece"
 		},
@@ -5935,10 +5931,6 @@
 		{
 			"id": "packages/core/src/runtime/viewport.ts > Hearing > of",
 			"reason": "browser only: one map read"
-		},
-		{
-			"id": "packages/core/src/runtime/viewport.ts > Hearing > hear",
-			"reason": "browser only: a target is observed for its mutations (one map entry, one observe the first time), constant work; viewport-shared.test.ts runs it in three engines"
 		},
 		{
 			"id": "packages/core/src/runtime/viewport.ts > Hearing > stop > micro:0~357796",
@@ -8985,8 +8977,16 @@
 			"reason": "constant work: one object of the compiled code and its file lists, once per compile kept"
 		},
 		{
-			"id": "packages/image/src/store.ts > open_store > catch:0~a1b2d0",
-			"reason": "once per store opened: the mark, the tidy and the load started; test/server.test.ts runs it"
+			"id": "packages/image/src/store.ts > FileStore > mark_used",
+			"reason": "once per store opened, before it answers: one touch of the in-use mark; test/store-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/store.ts > FileStore > mark_used > catch:0~a1b2d0",
+			"reason": "once per store opened, before it answers: one touch of the in-use mark; test/store-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/store.ts > FileStore > mark_used > then:0~bab5a4",
+			"reason": "once per store opened, before it answers: one touch of the in-use mark; test/store-folder.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/store.ts > open_store > then:0~18a4bb",
@@ -11729,10 +11729,6 @@
 			"reason": "browser only, dev and e2e builds: the runtime rules over the live page; proven in packages/core/test/browser/empty-region-style-rule.test.ts and read at the end of every palaestra e2e spec"
 		},
 		{
-			"id": "packages/core/src/server/early-holes-csp.ts > with_sources > map:0~cd887f#2",
-			"reason": "one source's hash read, constant work; proven in packages/core/test/early-holes-csp.test.ts"
-		},
-		{
 			"id": "packages/federation/src/serve.ts > with_empty_region_style",
 			"reason": "one search of a widget's HTML for a region, linear in the HTML, once per widget answer; proven in packages/federation/test/empty-region-style.test.ts"
 		},
@@ -11767,10 +11763,6 @@
 		{
 			"id": "packages/core/src/runtime/rules.ts > blank_regions_boxed",
 			"reason": "browser only, dev and e2e builds: the runtime rules over the live page; proven in packages/core/test/browser/empty-region-style-rule.test.ts and read at the end of every palaestra e2e spec"
-		},
-		{
-			"id": "packages/core/src/runtime/blank.ts > is_blank",
-			"reason": "browser only, and only in builds with the visible feature (folded out of the rest): a region's direct children, read when a visible wake's watch asks for the blank mark and at each settle of an element that watch's tracker marks, never for a watch that did not ask; it stops at the first element child (one property read) or the first text that shows, so it reads at most the region's own comments and whitespace text; blank-region.test.ts runs it in three engines"
 		},
 		{
 			"id": "packages/core/src/runtime/viewport.ts > Tracker > #unmark",
