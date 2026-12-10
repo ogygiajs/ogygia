@@ -541,8 +541,12 @@ class OgygiaRegion extends HTMLElement {
 	#binding: Life | null = null;
 	#visitor: Promise<unknown> | null = null;
 	#app: IslandHandle | null = null;
+	/** The `regionUnmount` the region's current wake owes: one wake's mount at a time. A wake that
+	 *  starts answers the last one's first, and so does the region's wake put to sleep (#sleep: a
+	 *  tick that takes over, its teardown), so a wake replaced mid-way never leaves its mount open. */
 	#mounted: Life | null = null;
 	#tell_mount(): Life | null {
+		this.#tell_unmount();
 		if (!regionMount && !regionUnmount) return null;
 		return (this.#mounted = client_region_mount(this, this.#life));
 	}
@@ -1418,7 +1422,7 @@ class OgygiaRegion extends HTMLElement {
 			times.loaded = now_ms();
 			if (tick !== null) {
 				const link = (OgygiaRegion.#live_given ??= OgygiaRegion.#live_link());
-				await core.wake_live?.(this, entry, mod, turn, link);
+				await core.wake_live?.(this, entry, mod, turn, link, tick);
 				if (DEVTOOLS && holds() && live!.kind === 'live')
 					dt_emit({
 						domain: 'runtime',
@@ -1496,9 +1500,11 @@ class OgygiaRegion extends HTMLElement {
 		note_unmount(this);
 	}
 
-	/** A held region's island leaves its wake: a tick that takes over starts its own (any wake in
-	 *  flight, or waiting to try again, ends with its visit). */
+	/** The region's wake ends, and the mount it owes is answered: a held region's tick that takes
+	 *  over starts its own (any wake in flight, or waiting to try again, ends with its visit), and a
+	 *  region that leaves the page wakes no more. */
 	#sleep(): void {
+		this.#tell_unmount();
 		if (this.#wake.kind !== 'cold') this.#wake.go('cold');
 	}
 
@@ -1619,8 +1625,8 @@ class OgygiaRegion extends HTMLElement {
 			tell_unmount: (el) => (el as OgygiaRegion).#tell_unmount(),
 			wake: (el) => {
 				const r = el as OgygiaRegion;
-				r.#sleep();
-				r.#wake.go('armed', { tries: 0 });
+				// (the tick put the last wake to sleep as it began: `sleep`)
+				if (r.#wake.kind === 'cold') r.#wake.go('armed', { tries: 0 });
 				// oxlint-disable-next-line ogygia/no-silent-failures -- a wake; its hydrate says its own failure
 				void r.#fire_hydrate();
 			},

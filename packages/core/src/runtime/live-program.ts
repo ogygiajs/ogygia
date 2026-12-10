@@ -63,10 +63,12 @@ export type LiveLink = {
 	/** The region's component is let go: the `regionUnmount` its wake's `regionMount` owes is told
 	 *  (once; the region's teardown tells it too). */
 	tell_unmount: (el: Element) => void;
-	/** Its island wakes on the region's wake machine (./core.ts `#hydrate`): its code loads under
-	 *  an island's rule for a failed download, then {@link wake_live} mounts it. */
+	/** Its island wakes on the region's wake machine (./core.ts `#hydrate`), for the tick that is
+	 *  hydrating: its code loads under an island's rule for a failed download, then
+	 *  {@link wake_live} mounts it. */
 	wake: (el: Element) => void;
-	/** Its island leaves its wake (a wake in flight, or one waiting to try again, ends). */
+	/** Its island leaves its wake (a wake in flight, or one waiting to try again, ends, and the
+	 *  mount it told is answered). */
 	sleep: (el: Element) => void;
 	/** Its live island's render threw: an awake wake fails with it. */
 	render_failed: (el: Element, error: unknown) => void;
@@ -160,6 +162,9 @@ export async function apply_live(
 		return morph_live(el, link.vouch_remote_answer(desc.html), turn, link);
 
 	const pending: { props: Record<string, unknown> | null } = { props: null };
+	// (the tick takes the region over: the last tick's wake ends here, before this tick's state
+	// stands, so no wake of it ever reads this tick's)
+	link.sleep(el);
 	live.go('hydrating', { module: desc.module, props: desc.props, pending });
 	const mine = live.epoch;
 	const paint = link.paint(el);
@@ -234,11 +239,13 @@ export async function wake_live(
 	entry: string,
 	mod: IslandModule,
 	turn: WakeTurn,
-	link: LiveLink
+	link: LiveLink,
+	tick: unknown
 ): Promise<void> {
 	const live = link.live(el);
 	const now = live.now;
-	if (now.kind !== 'hydrating') return;
+	// (only the tick the wake started for: a later one's state is never this wake's)
+	if (now.kind !== 'hydrating' || now.pending !== tick) return;
 	const { module, props, pending } = now;
 	const mine = live.epoch;
 	const ours = () => el.isConnected && live.epoch === mine;
