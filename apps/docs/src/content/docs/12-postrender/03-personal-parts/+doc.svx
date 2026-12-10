@@ -11,12 +11,12 @@ A stored page is one copy for every visitor, so a product page can't show the vi
 
 ogygia gives you four ways to do it. They differ in where the personal HTML comes from and when the visitor sees it:
 
-| Way                                | Where it renders                    | First paint                            | The stored page                    |
-| ---------------------------------- | ----------------------------------- | -------------------------------------- | ---------------------------------- |
-| [Server island](#server-island)    | your server, fetched by the browser | the fallback, then the visitor's HTML  | shared, cached at the CDN          |
-| [Live lake](#live-lake)            | your server, fetched by the browser | the canonical HTML, then the visitor's | shared, cached at the CDN          |
-| [`stitch: 'serve'`](#stitch-serve) | your server, on every serve         | the visitor's HTML                     | per visitor, not cached at the CDN |
-| [`stitch: 'edge'`](#stitch-edge)   | your server, fetched by an ESI CDN  | the visitor's HTML                     | shared, cached at the CDN          |
+| Way | Where it renders | First paint | The stored page |
+| --- | --- | --- | --- |
+| [Server island](#server-island) | your server, fetched by the browser | the fallback, then the visitor's HTML | shared, cached at the CDN |
+| [Live lake](#live-lake) | your server, fetched by the browser | the canonical HTML, then the visitor's | shared, cached at the CDN |
+| [`stitch: 'serve'`](#stitch-serve) | your server, on every serve | the visitor's HTML | per visitor, not cached at the CDN |
+| [`stitch: 'edge'`](#stitch-edge) | your server, fetched by an ESI CDN | the visitor's HTML | shared, cached at the CDN |
 
 Use a server island by default, and a live lake when the signed-out version is a fine first paint. When the first paint has to be personal, use `stitch: 'edge'` if your CDN processes ESI, and `stitch: 'serve'` if it doesn't.
 
@@ -42,8 +42,8 @@ The hole's render is its own request, so what it reads never reaches the page's 
 
 Two settings matter on a stored page:
 
-- **Keep `OGYGIA_SECRET` stable.** A hole on a stored page is signed for 10 years, so a stored copy never carries an expired URL, but a new build with a new key refuses the holes in copies a CDN still holds. See [Keep holes valid across deploys](/docs/app/spa-router#ppr-secret).
-- **List `datashake()`.** A hole whose code reads `page.data` looks its page up with a data request, which runs the page's loads, since that lookup never uses the store. With `datashake()`, a hole that reads no `page.data` skips that lookup. It's why `postrender()` requires it.
+- *Keep `OGYGIA_SECRET` stable.* A hole on a stored page is signed for 10 years, so a stored copy never carries an expired URL, but a new build with a new key refuses the holes in copies a CDN still holds. See [Keep holes valid across deploys](/docs/app/spa-router#ppr-secret).
+- *List `datashake()`.* A hole whose code reads `page.data` looks its page up with a data request, which runs the page's loads, since that lookup never uses the store. With `datashake()`, a hole that reads no `page.data` skips that lookup. It's why `postrender()` requires it.
 
 ```svelte title=src/lib/CartCount.svelte
 <script lang="ts">
@@ -160,7 +160,7 @@ One `stitch: 'serve'` hole makes the whole page served per visitor from your ser
 
 ## Limits
 
-- **`stitch` needs `render: 'deferred'`.** On any other import it fails the build ([`region_import_invalid`](/e/region_import_invalid)).
-- **In a preset**, `stitch: true` means `'serve'`.
-- **Stitching happens only on stored pages.** In dev, on a route that's opted out, or on a request postrender doesn't look up (a query string, a cookie on a page not yet stored), a stitched hole is an ordinary server island: the fallback ships and the browser fetches it.
-- **Every stitched serve renders.** A `serve` hole costs a region render per request, and an `edge` hole costs one per CDN request. Keep the stitched part small, and put the rest in server islands.
+- *`stitch` needs `render: 'deferred'`.* On any other import it fails the build ([`region_import_invalid`](/e/region_import_invalid)).
+- *In a preset*, `stitch: true` means `'serve'`.
+- *Stitching happens only on stored pages.* In dev, on a route that's opted out, or on a request postrender doesn't look up (a query string, a cookie on a page not yet stored), a stitched hole is an ordinary server island: the fallback ships and the browser fetches it.
+- *Every stitched serve renders.* A `serve` hole costs a region render per request, and an `edge` hole costs one per CDN request. Keep the stitched part small, and put the rest in server islands.

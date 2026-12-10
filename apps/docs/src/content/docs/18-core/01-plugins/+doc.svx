@@ -10,7 +10,9 @@ related:
 Every feature package beside `ogygia` is a plugin: content, flags, postrender, federation, the server router, devtools, testing and the rest. (The CLI, the tsdown plugin, insights and ogygia's own core, compiler and machine aren't.) A plugin is the value `definePlugin` returns, a Vite plugin the app lists once beside `ogygia()`. When Vite loads its config, `ogygia()` finds every plugin in the list, checks it, runs its build contributions, and imports its server and browser halves into the app's bundles. For the app's side of this (installing a package and listing it), see [Packages](/docs/start/packages).
 
 ::: warning Early adopters
+
 This API is internal and can change in any release. [Core](/docs/core/overview) says what that means for a plugin you write today.
+
 :::
 
 ## `definePlugin` {#the-plugin-defineplugin}
@@ -42,15 +44,15 @@ export function stamp(
 }
 ```
 
-| Field      | What it is                                                                                                                                                      |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`     | The plugin's package name, which is its identity. It must resolve from the app (`<name>/package.json`), and each name can be listed once.                       |
-| `server`   | The server half's location, a `file:` URL or an absolute path: `import.meta.resolve('./server.js')`. Optional.                                                  |
-| `client`   | The browser half's location, the same way. Optional.                                                                                                            |
-| `options`  | Plain JSON, written into the server build. The server half reads it as `app.options` and `ctx.options`. The type parameter of `definePlugin<Options>` types it. |
-| `enforce`  | `'pre'` or `'post'`: run before or after the other plugins, in every realm. Otherwise, list order.                                                              |
-| `needs`    | Plugins this one works only beside: `{ name, call, from }` for each.                                                                                            |
-| `build(b)` | Build contributions, with the [build context](/docs/core/build). Runs once, when Vite loads its config.                                                         |
+| Field | What it is |
+| --- | --- |
+| `name` | The plugin's package name, which is its identity. It must resolve from the app (`<name>/package.json`), and each name can be listed once. |
+| `server` | The server half's location, a `file:` URL or an absolute path: `import.meta.resolve('./server.js')`. Optional. |
+| `client` | The browser half's location, the same way. Optional. |
+| `options` | Plain JSON, written into the server build. The server half reads it as `app.options` and `ctx.options`. The type parameter of `definePlugin<Options>` types it. |
+| `enforce` | `'pre'` or `'post'`: run before or after the other plugins, in every realm. Otherwise, list order. |
+| `needs` | Plugins this one works only beside: `{ name, call, from }` for each. |
+| `build(b)` | Build contributions, with the [build context](/docs/core/build). Runs once, when Vite loads its config. |
 
 `definePlugin` returns a Vite plugin named after the plugin, carrying the definition under `Symbol.for('ogygia.plugin')`. That symbol is how `ogygia()` finds it, and since it's a registered symbol, a second copy of the compiler in one app still recognizes it. The Vite plugin itself only checks that `ogygia()` is listed too, and fails the build with [`plugin_without_ogygia`](/e/plugin_without_ogygia) when it isn't.
 
@@ -154,19 +156,19 @@ The build reads two things from the halves' files without running them. It reads
 
 The build checks every plugin when Vite loads its config, and stops with a message code on the first problem:
 
-| Code                                                          | When                                                           |
-| ------------------------------------------------------------- | -------------------------------------------------------------- |
-| [`plugin_without_ogygia`](/e/plugin_without_ogygia)           | A plugin is listed, and `ogygia()` isn't.                      |
-| [`plugin_after_sveltekit`](/e/plugin_after_sveltekit)         | `ogygia()` or a plugin is listed after `sveltekit()`.          |
-| [`plugin_factory_not_called`](/e/plugin_factory_not_called)   | A function is listed in `plugins` instead of its result.       |
-| [`plugin_name_missing`](/e/plugin_name_missing)               | A definition has no `name`.                                    |
-| [`plugin_listed_twice`](/e/plugin_listed_twice)               | Two plugins have the same `name`.                              |
-| [`plugin_package_unresolved`](/e/plugin_package_unresolved)   | No package by the plugin's `name` resolves from the app.       |
-| [`plugin_realm_not_location`](/e/plugin_realm_not_location)   | `server` or `client` isn't a string.                           |
-| [`plugin_realm_not_file`](/e/plugin_realm_not_file)           | `server` or `client` doesn't point at a file.                  |
-| [`plugin_options_not_json`](/e/plugin_options_not_json)       | `JSON.stringify` throws on `options`.                          |
-| [`plugin_needs_plugin`](/e/plugin_needs_plugin)               | A plugin in `needs` isn't listed.                              |
-| [`plugin_client_hooks_unread`](/e/plugin_client_hooks_unread) | The build can't read the `hooks` keys of a browser half.       |
+| Code | When |
+| --- | --- |
+| [`plugin_without_ogygia`](/e/plugin_without_ogygia) | A plugin is listed, and `ogygia()` isn't. |
+| [`plugin_after_sveltekit`](/e/plugin_after_sveltekit) | `ogygia()` or a plugin is listed after `sveltekit()`. |
+| [`plugin_factory_not_called`](/e/plugin_factory_not_called) | A function is listed in `plugins` instead of its result. |
+| [`plugin_name_missing`](/e/plugin_name_missing) | A definition has no `name`. |
+| [`plugin_listed_twice`](/e/plugin_listed_twice) | Two plugins have the same `name`. |
+| [`plugin_package_unresolved`](/e/plugin_package_unresolved) | No package by the plugin's `name` resolves from the app. |
+| [`plugin_realm_not_location`](/e/plugin_realm_not_location) | `server` or `client` isn't a string. |
+| [`plugin_realm_not_file`](/e/plugin_realm_not_file) | `server` or `client` doesn't point at a file. |
+| [`plugin_options_not_json`](/e/plugin_options_not_json) | `JSON.stringify` throws on `options`. |
+| [`plugin_needs_plugin`](/e/plugin_needs_plugin) | A plugin in `needs` isn't listed. |
+| [`plugin_client_hooks_unread`](/e/plugin_client_hooks_unread) | The build can't read the `hooks` keys of a browser half. |
 | [`plugin_client_hook_unknown`](/e/plugin_client_hook_unknown) | A browser half subscribes to a name that isn't a runtime hook. |
 
 [Build context](/docs/core/build#build-errors) lists the errors a `build(b)` call can raise.

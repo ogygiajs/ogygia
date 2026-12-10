@@ -7,6 +7,7 @@ import type { ClientRealmFile, ServerRealm } from './link/caps.ts';
 import type { AliasEntry, PluginMacro } from './macros/pipeline.ts';
 import type { AppSpecCtx } from './app-spec.ts';
 import type { ComponentCss } from './fouc-css.ts';
+import type { MarkdownFormat } from './parse/scan.ts';
 
 /** The part of a seed-shaping plugin the compiler calls (the whole of it: vite/plugin-api.ts
  *  `PageReads`): each module the transform reads, and each module's answer when chunks are finished. */
@@ -116,9 +117,9 @@ export interface CompileCtxInit {
 	component_css?: ComponentCss;
 	/** The plugins' `import.meta.og.*` macros (`b.macro`), in plugin order. Optional (default none). */
 	macros?: readonly PluginMacro[];
-	/** The markdown formats' extensions (`b.markup()`), whose scripts the macro check reads.
+	/** The markdown formats (`b.markup()`), whose scripts the macro check reads.
 	 *  Optional (default none). */
-	markdown_exts?: readonly string[];
+	markdown?: readonly MarkdownFormat[];
 	/** The plugin that reads which `page.data` keys a module reads (`b.pageReads`), handed each
 	 *  module the build compiles. Optional (default none: every region gets all of `page.data`). */
 	page_reads?: PageReadsSink | null;
@@ -206,7 +207,7 @@ export class CompileCtx {
 	}
 	readonly component_css: ComponentCss | undefined;
 	readonly macros: readonly PluginMacro[];
-	readonly markdown_exts: readonly string[];
+	readonly markdown: readonly MarkdownFormat[];
 	readonly page_reads: PageReadsSink | null;
 	readonly prescans: readonly PrescanHook[];
 	readonly plugins: readonly string[];
@@ -264,7 +265,7 @@ export class CompileCtx {
 		this.resolve_alias = init.resolve_alias;
 		this.component_css = init.component_css;
 		this.macros = init.macros ?? [];
-		this.markdown_exts = init.markdown_exts ?? [];
+		this.markdown = init.markdown ?? [];
 		this.page_reads = init.page_reads ?? null;
 		this.prescans = init.prescans ?? [];
 		this.plugins = init.plugins ?? [];

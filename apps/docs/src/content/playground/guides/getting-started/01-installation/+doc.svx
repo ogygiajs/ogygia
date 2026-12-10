@@ -16,15 +16,15 @@ ogygia is an islands runtime and docs kit for SvelteKit. It renders your pages o
 
 ogygia builds directly on SvelteKit and Vite, so the requirements are the same versions those projects support today. If your app already runs on a recent Kit release, you are ready.
 
-| Requirement     | Minimum | Recommended     | Notes                                 |
-| --------------- | ------- | --------------- | ------------------------------------- |
-| Node.js         | 18.13   | 20 LTS or newer | Needed for the Vite 5 toolchain.      |
-| SvelteKit       | 2.0     | latest 2.x      | ogygia hooks into Kit's SSR pipeline. |
-| Svelte          | 5.0     | latest 5.x      | Runes mode is required.               |
-| Vite            | 5.0     | latest 5.x      | The plugin runs as a Vite transform.  |
-| Package manager | any     | pnpm            | Workspaces are well supported.        |
+| Requirement | Minimum | Recommended | Notes |
+| --- | --- | --- | --- |
+| Node.js | 18.13 | 20 LTS or newer | Needed for the Vite 5 toolchain. |
+| SvelteKit | 2.0 | latest 2.x | ogygia hooks into Kit's SSR pipeline. |
+| Svelte | 5.0 | latest 5.x | Runes mode is required. |
+| Vite | 5.0 | latest 5.x | The plugin runs as a Vite transform. |
+| Package manager | any | pnpm | Workspaces are well supported. |
 
-> **Runes only.** ogygia targets Svelte 5 in runes mode. Legacy reactive statements (`$:`) are not supported inside islands. If you are migrating an older app, convert your interactive components to `$state` and `$derived` first.
+> *Runes only.* ogygia targets Svelte 5 in runes mode. Legacy reactive statements (`$:`) are not supported inside islands. If you are migrating an older app, convert your interactive components to `$state` and `$derived` first.
 
 ## Install the package
 
@@ -65,7 +65,7 @@ There are no peer packages to install by hand. ogygia declares SvelteKit and Sve
 
 ## Add the Vite plugin
 
-The plugin is what turns an ordinary import into an island. It rewrites imports that carry a `wake` hint, splits each island into its own client chunk, and leaves everything else as server-only HTML. Register it **before** the SvelteKit plugin in your config.
+The plugin is what turns an ordinary import into an island. It rewrites imports that carry a `wake` hint, splits each island into its own client chunk, and leaves everything else as server-only HTML. Register it *before* the SvelteKit plugin in your config.
 
 ```ts
 // vite.config.ts
@@ -80,7 +80,7 @@ export default defineConfig({
 			// How far ahead of the viewport a `visible` island starts loading.
 			visible: { margin: '200px' }
 		}),
-		// The docs kit: Markdown with Shiki, heading ids and collected headings.
+		// The docs kit: Markdown with highlighted code, heading ids and collected headings.
 		content({ markdown: {} }),
 		sveltekit()
 	]
@@ -143,4 +143,4 @@ pnpm dev
 - Learn how islands wake in [islands](../concepts/islands).
 - Explore the full render model in [regions](../concepts/regions).
 
-> **Tip.** If an island never wakes, check that its import carries a `with { wake: '...' }` attribute. Without a wake hint the plugin treats the component as server-only and ships no client chunk for it.
+> *Tip.* If an island never wakes, check that its import carries a `with { wake: '...' }` attribute. Without a wake hint the plugin treats the component as server-only and ships no client chunk for it.

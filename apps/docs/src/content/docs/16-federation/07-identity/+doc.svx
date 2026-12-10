@@ -7,7 +7,7 @@ related:
   - federation/keys
 ---
 
-A signature says which app is **calling**. The claims say who is **browsing**: a plain object such as `{ sub: 'u_42', roles: ['admin'] }` that the shell works out from its own session and signs into the call. The other team's app gets the visitor without a cookie of its own, and the claims never pass through the browser, so a visitor can't change them.
+A signature says which app is *calling*. The claims say who is *browsing*: a plain object such as `{ sub: 'u_42', roles: ['admin'] }` that the shell works out from its own session and signs into the call. The other team's app gets the visitor without a cookie of its own, and the claims never pass through the browser, so a visitor can't change them.
 
 ```ts title=src/lib/server/router.ts
 import { routes, page } from '@ogygia/router';
@@ -38,14 +38,14 @@ export const cmsRouter = routes(
 
 Each kind of call takes its claims from one place:
 
-| Call                                        | Claims signed into it                                                                                            |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `mount(peer)` in a route table              | The router's [`c.visitor`](/docs/router/context#visitor), plus the request's flag decisions under `experiments`. |
-| `mount(peer, { user })`                     | What `user(c)` returns, plus the request's flag decisions.                                                       |
-| `mount.kit(peer, { user })`                 | What `user(e)` returns. Nothing without it, and no flag decisions.                                               |
-| a static `peer.page()` or `peer.widget()`   | Only the `claims` you pass in its dials. Without them the call is anonymous.                                     |
-| a deferred `peer.page()` or `peer.widget()` | What `federate({ visitor })` returns, run with the hole's own request when the browser fetches it.               |
-| a thaw notice                               | None.                                                                                                            |
+| Call | Claims signed into it |
+| --- | --- |
+| `mount(peer)` in a route table | The router's [`c.visitor`](/docs/router/context#visitor), plus the request's flag decisions under `experiments`. |
+| `mount(peer, { user })` | What `user(c)` returns, plus the request's flag decisions. |
+| `mount.kit(peer, { user })` | What `user(e)` returns. Nothing without it, and no flag decisions. |
+| a static `peer.page()` or `peer.widget()` | Only the `claims` you pass in its dials. Without them the call is anonymous. |
+| a deferred `peer.page()` or `peer.widget()` | What `federate({ visitor })` returns, run with the hole's own request when the browser fetches it. |
+| a thaw notice | None. |
 
 `federate({ visitor })` is read only for deferred regions. A mount reads your table's `visitor`, so give the table one too; it can call the same function. With `open: true` on the receiving app, no claims count, signed or not ([Open endpoints](/docs/federation/keys#open-endpoints)).
 
@@ -81,10 +81,10 @@ export const load: PageServerLoad = async (event) => ({
 
 ## Chains
 
-An app that is itself called can call a third team. Say the shell mounts the cms, and the cms places a dash widget. The cms signs its call to the dash with its **own** key, and forwards the claims it got. A `mount()` in the cms's table does that by itself, since its `c.visitor` is those claims. A static region passes them by hand: `dash.widget('kpis', props, { claims: user(c) })`. The dash lists the cms's public key, so it trusts the cms for the call and the claims ride inside the cms's signature.
+An app that is itself called can call a third team. Say the shell mounts the cms, and the cms places a dash widget. The cms signs its call to the dash with its *own* key, and forwards the claims it got. A `mount()` in the cms's table does that by itself, since its `c.visitor` is those claims. A static region passes them by hand: `dash.widget('kpis', props, { claims: user(c) })`. The dash lists the cms's public key, so it trusts the cms for the call and the claims ride inside the cms's signature.
 
 ## Limits
 
-- **Signed, not encrypted.** Anyone who can read the traffic between servers can read them. Use TLS between apps.
-- **Plain JSON.** They're sent as base64 JSON, so keep them small: an id, roles, a locale. Every distinct set of claims is its own entry in the peer's [document cache](/docs/federation/caching#document-cache).
-- **The shell's word.** The receiving app trusts whatever a listed key signs. A shell that signs `roles: ['admin']` for everyone gets admin pages for everyone ([Threat model](/docs/federation/security)).
+- *Signed, not encrypted.* Anyone who can read the traffic between servers can read them. Use TLS between apps.
+- *Plain JSON.* They're sent as base64 JSON, so keep them small: an id, roles, a locale. Every distinct set of claims is its own entry in the peer's [document cache](/docs/federation/caching#document-cache).
+- *The shell's word.* The receiving app trusts whatever a listed key signs. A shell that signs `roles: ['admin']` for everyone gets admin pages for everyone ([Threat model](/docs/federation/security)).

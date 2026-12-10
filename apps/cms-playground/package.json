@@ -12,7 +12,6 @@
 	"dependencies": {
 		"bits-ui": "catalog:",
 		"devalue": "catalog:",
-		"mdsvex": "catalog:",
 		"ogygia": "workspace:*",
 		"valibot": "catalog:"
 	},

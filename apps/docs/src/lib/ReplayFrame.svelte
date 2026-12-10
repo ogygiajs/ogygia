@@ -29,7 +29,7 @@
 		resize?: boolean;
 		/** Light, dark and site buttons pick the framed page's theme. */
 		themes?: boolean;
-		/** Laid beside its section's words on a docs page (remark-pairs reads it). */
+		/** Laid beside its section's words on a docs page (pairs.ts reads it). */
 		pair?: boolean;
 	} = $props();
 

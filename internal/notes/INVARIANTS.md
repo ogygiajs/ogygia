@@ -463,6 +463,18 @@ paths is a server-side request forgery (cloud metadata, intranet hosts) or a mem
 
 ---
 
+## REGION-DATA — a region page's content crosses into Svelte as data
+
+**What:** A page the region emit bakes, and every `md()` snippet, is read as data. The emit bakes a `.md` page of an app with `markdown.region` on that has no tab group and no element overrides (those pages are read by Svelte), and no island, dynamic extension or instance `<script>` (those take the component path). Its template is serialized into one JSON string (`try_region_emit` in `packages/content/src/markdown/region-emit.ts`) and the page's template is the one tag `{@html __ogygia_region.html}`. Every brace in that string is a character reference, so an author's `{x}` or `{@html …}` shows as written and runs nothing. The compile knows its reader before it renders (`TemplateReader` in `document.ts`): for a page read as data, the highlighter writes each code block's code as markup, and `as_html_tag` (one `{@html}` tag per block, so Svelte compiles a block as one node) is used only for a template Svelte reads. The emit opens no `{@html}` tag, so it never has to tell the highlighter's from an author's.
+
+**Why:** mdsvex 1.x reads `{…}` in a `.md` page as Svelte. When the emit opened every ``{@html `…`}`` it found in the template, it opened the one an author wrote too: the tag ran and its braces vanished, so ``Hi {@html `<b>x</b>`}`` showed a bold `x` where the page had text.
+
+**Do not:** Open, unwrap or match `{@html}` tags in a template read as data. Write a code block as an `{@html}` tag for a page the region emit will serialize.
+
+**Enforced by:** `packages/content/test/markdown.test.ts > an author's {@html} on a page the region emit bakes shows as text and runs nothing, while its code block still renders`, `packages/content/test/render-md.test.ts > an author's {@html} in md() shows as text and runs nothing, while its code block still renders`, `packages/content/test/region-emit.test.ts > JSON-escapes </script> in content so the module script cannot terminate early`
+
+---
+
 ## DOM-OWNERSHIP — every region node has one owner
 
 **What:** Every node in a region has one owner (`foreign`, `region`, `page`, `static`, `walk`). Every ogygia DOM writer (drift repair, morph, raw swaps, attribute sync) asks `owner_of()` (`packages/core/src/runtime/ownership.ts`) and obeys one table: a writer never touches a node another owner holds.

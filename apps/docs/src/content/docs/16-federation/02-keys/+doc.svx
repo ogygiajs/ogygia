@@ -54,7 +54,7 @@ A signature proves that the holder of one private key sent exactly this request,
 - the method and the path with its query string;
 - a SHA-256 hash of the body (of no bytes for a `GET`);
 - the visitor claims, when the call carries any ([Visitor identity](/docs/federation/identity));
-- the **audience**, the host the call is meant for;
+- the *audience*, the host the call is meant for;
 - the time it was signed, and a random nonce, new for every call.
 
 Change any of them and the signature fails. Other headers aren't covered. Claims are signed but not encrypted, so anyone who can read the traffic can read them: run the calls between apps over TLS.
@@ -65,8 +65,8 @@ Each call carries the signature twice, as an `x-og-cap` token and as the older `
 
 The audience stops a call signed for one app from being replayed at another. Say the cms and the dash both trust the shell's key. A call the shell signed for `cms.internal` is refused at `dash.internal`, because its signature names the wrong host.
 
-- **The caller** signs each call for the peer's `audience` option, or, when you don't set one, the host (port included) of the origin it's sending to. With [replicas](/docs/federation/caching#replicas), that's each replica's own host, so set `audience` on a peer with several origins.
-- **The receiver** checks the call against its own `federate({ audience })`, a host or a list of hosts, or the host of its `ORIGIN` environment variable when you don't set one. It never uses the `Host` the request names, since a caller could pick that.
+- *The caller* signs each call for the peer's `audience` option, or, when you don't set one, the host (port included) of the origin it's sending to. With [replicas](/docs/federation/caching#replicas), that's each replica's own host, so set `audience` on a peer with several origins.
+- *The receiver* checks the call against its own `federate({ audience })`, a host or a list of hosts, or the host of its `ORIGIN` environment variable when you don't set one. It never uses the `Host` the request names, since a caller could pick that.
 
 With peers that have keys and neither `audience` nor `ORIGIN`, `federate()` warns with [`federation_audience_missing`](/e/federation_audience_missing), and every signed call to the app gets a 401.
 
@@ -99,8 +99,8 @@ federate({
 
 A signature is fresh for `skewMs` either side of the receiver's clock, 120 seconds by default. A call signed 121 seconds ago gets a 401, so keep the servers' clocks in sync. Within that window, your app remembers the signatures it accepted and refuses a second delivery of the same call with a 401. That memory has limits, so treat it as a guard against casual replays, not a guarantee:
 
-- **It's per server process.** A replay sent to another instance of the same app inside the window isn't caught. Audience binding is what holds across instances, and the window bounds the rest.
-- **It holds 100,000 live calls**, shared by every peer that calls the process. When it's full, a new signed call gets a 401 and the server warns [`federation_replay_full`](/e/federation_replay_full), rather than forget a call that could still be replayed. At the default window that's about 833 calls a second per process. Any trusted peer that sends that many fills the memory and blocks the other peers until its calls expire, so trust only peers you'd trust with that.
+- *It's per server process.* A replay sent to another instance of the same app inside the window isn't caught. Audience binding is what holds across instances, and the window bounds the rest.
+- *It holds 100,000 live calls*, shared by every peer that calls the process. When it's full, a new signed call gets a 401 and the server warns [`federation_replay_full`](/e/federation_replay_full), rather than forget a call that could still be replayed. At the default window that's about 833 calls a second per process. Any trusted peer that sends that many fills the memory and blocks the other peers until its calls expire, so trust only peers you'd trust with that.
 
 Keep `skewMs` short, and treat a call that carries identity, or changes data, as one that could arrive twice at another instance: make mutations safe to repeat.
 
@@ -109,9 +109,9 @@ Keep `skewMs` short, and treat a call that carries identity, or changes data, as
 `peers.X.key` takes a list so that a new key can overlap the old one, and no valid call gets a 401 along the way:
 
 1. Make the new pair: `node scripts/keys.ts shell-2026q4 >> .env`, which writes `SHELL_2026Q4_SIGNING_KEY` and `SHELL_2026Q4_PUBLIC_KEY`. Store them under those names, or rename them in your secret store.
-2. **Add** the new public key to the `key` list of every app that hears from the shell, keeping the old one. Deploy those apps.
+2. *Add* the new public key to the `key` list of every app that hears from the shell, keeping the old one. Deploy those apps.
 3. Switch the shell's own `key` to the new private key, and deploy the shell.
-4. **Remove** the old public key from those apps, and deploy them.
+4. *Remove* the old public key from those apps, and deploy them.
 
 You can stop after any step. To retire a leaked key fast, skip the overlap: switch the shell's key and remove the old public key everywhere at once, and accept 401s from the old shell instances until they're gone.
 

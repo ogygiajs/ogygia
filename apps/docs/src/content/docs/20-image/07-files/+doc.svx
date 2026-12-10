@@ -9,16 +9,16 @@ related:
 
 A page can name dozens of image files, and none of them exists until someone makes it. Making a file costs time and memory, so you want each one made once, kept, cached by every browser and CDN for as long as possible, and never confused with a file made from an older version of the image. You also don't want strangers asking your server for sizes no page uses.
 
-ogygia gets there by naming each file after a **recipe**: the source's id, the width and height, the format, and any quality, crop position, still frame or pixel operations. The recipe is the file's name. Whoever makes the file reads the original, checks it's still the same source, and encodes it.
+ogygia gets there by naming each file after a *recipe*: the source's id, the width and height, the format, and any quality, crop position, still frame or pixel operations. The recipe is the file's name. Whoever makes the file reads the original, checks it's still the same source, and encodes it.
 
 What changes is who makes the file and what URL names it:
 
-| Where the page renders                          | Who makes each file                                                                                                                                                                                                                     | URL                                                               |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| dev                                             | the dev server, on the first ask                                                                                                                                                                                                        | signed, under `/__ogygia__/i/`                                    |
-| a live server                                   | the image endpoint, on the first ask                                                                                                                                                                                                    | signed, under `/__ogygia__/i/`                                    |
-| a live server, a warmed preset                  | the build                                                                                                                                                                                                                               | static, under `_app/immutable/og/`                                |
-| a prerender                                     | the build                                                                                                                                                                                                                               | static, under `_app/immutable/og/`                                |
+| Where the page renders | Who makes each file | URL |
+| --- | --- | --- |
+| dev | the dev server, on the first ask | signed, under `/__ogygia__/i/` |
+| a live server | the image endpoint, on the first ask | signed, under `/__ogygia__/i/` |
+| a live server, a warmed preset | the build | static, under `_app/immutable/og/` |
+| a prerender | the build | static, under `_app/immutable/og/` |
 | a live server with `cloudflare()` or `vercel()` | the platform's CDN, for what its links can name; the endpoint for the rest (every file with `cloudflare({ links: false })`); `vercel()` alone has no endpoint, so the rest fails with [`image_encoder_cannot`](/e/image_encoder_cannot) | the platform's link, or signed ([Deployment](/docs/image/deploy)) |
 
 ```txt
@@ -34,9 +34,9 @@ The endpoint lives at `/__ogygia__/i/` under Kit's `paths.base`, whatever `endpo
 
 Without `OGYGIA_SECRET`, each server build signs with a random key of its own, so a server-rendered page's file URLs change with each deploy and a CDN keeps the old ones for nothing. Set the secret to keep them stable. A prerendered page's files need no secret.
 
-- **Only `GET` and `HEAD`.** Any other method answers `405`.
-- **A query string is ignored.** A file URL asked with one (`…/hero.jpg.avif?v=2`) answers a permanent redirect (`308`) to the bare URL, so a CDN keeps one copy and nobody can make the server encode again by changing the query.
-- **A path that names no recipe**, or an original the endpoint may not read, answers `404`.
+- *Only `GET` and `HEAD`.* Any other method answers `405`.
+- *A query string is ignored.* A file URL asked with one (`…/hero.jpg.avif?v=2`) answers a permanent redirect (`308`) to the bare URL, so a CDN keeps one copy and nobody can make the server encode again by changing the query.
+- *A path that names no recipe*, or an original the endpoint may not read, answers `404`.
 
 ```txt
 GET /__ogygia__/i/Hq3…/Xk2jQ81mZaPq0Lw7-640x360/_app/immutable/assets/hero.Bx1.jpg.avif
@@ -54,8 +54,8 @@ Whoever makes a file (the dev server, the build, a live server) checks the origi
 
 The endpoint makes a file the first time it's asked for, keeps it on disk, and sends it with `cache-control: public, max-age=31536000, immutable`. All asks for one file share one encode.
 
-- **In dev and during a build**, files are kept in the build cache, `node_modules/.ogygia/image/files/`, at most 2 GB. A CI run that keeps that folder makes nothing twice.
-- **A live server** keeps them under the system's temporary folder, in `ogygia-image-<uid>/`, a folder only its user can open, at most 512 MB while it runs. If another user's folder, or a link, sits there, the server keeps nothing and says [`image_store_unsafe`](/e/image_store_unsafe): such a folder could hand out files it chose under URLs browsers keep forever.
+- *In dev and during a build*, files are kept in the build cache, `node_modules/.ogygia/image/files/`, at most 2 GB. A CI run that keeps that folder makes nothing twice.
+- *A live server* keeps them under the system's temporary folder, in `ogygia-image-<uid>/`, a folder only its user can open, at most 512 MB while it runs. If another user's folder, or a link, sits there, the server keeps nothing and says [`image_store_unsafe`](/e/image_store_unsafe): such a folder could hand out files it chose under URLs browsers keep forever.
 
 Past either size, the least recently asked files go first. Files nobody asked for in a month go when the server starts. Each process counts its own files against the size (a build and its prerender worker each keep their own count). Files are kept per encoder version, libvips version and AVIF effort, so an upgrade or a new setting never serves a file made the old way.
 
@@ -75,10 +75,10 @@ The files of a prerendered page, and of a [warmed preset](#warm), are made by th
 
 Each name is the recipe alone: the source's content hash, the size, and any crop or quality. Nothing in it is signed, so it needs no `OGYGIA_SECRET`. Two builds of the same images name the same files, a deploy re-uploads only the images that changed, and HTML cached elsewhere (a feed reader, a CDN) keeps working across deploys.
 
-- **Each file starts the moment the page renders**, several side by side. When the prerender ends, the build writes every file a prerendered page named, in its markup or through `getImage()` in a CSS background, with Kit's crawler on or off. A site built with `adapter-static` has every image file it uses, and serves them with no server at all.
-- **A file that can't be made fails the build** with [`image_unsettled`](/e/image_unsettled), rather than ship a page with a missing image.
-- **An SPA fallback page** (`adapter-static({ fallback: '404.html' })`) renders after the build wrote its files, so it names them as they are, or the original where no prerendered page asked for that file.
-- **Pages rendered on a live server keep signed URLs**, except a warmed preset's.
+- *Each file starts the moment the page renders*, several side by side. When the prerender ends, the build writes every file a prerendered page named, in its markup or through `getImage()` in a CSS background, with Kit's crawler on or off. A site built with `adapter-static` has every image file it uses, and serves them with no server at all.
+- *A file that can't be made fails the build* with [`image_unsettled`](/e/image_unsettled), rather than ship a page with a missing image.
+- *An SPA fallback page* (`adapter-static({ fallback: '404.html' })`) renders after the build wrote its files, so it names them as they are, or the original where no prerendered page asked for that file.
+- *Pages rendered on a live server keep signed URLs*, except a warmed preset's.
 
 ```html
 <img
@@ -105,10 +105,10 @@ A prerendered page needs nothing more: the build makes every file it shows. A pa
 
 Pass a preset name, or a list of them, to the macro. The build writes those files under `_app/immutable/og/`, like a prerendered page's, and `<Img of={hero} preset="cover">` names them directly, on the server and in an island alike. Every twin's files are made too.
 
-- **A prop that changes the files** (`<Img of={hero} preset="cover" width={300}>`: a layout, size, crop or `art`) asks for other files, which the endpoint makes as usual. `sizes`, `priority`, `placeholder` and `morph` change no file, so they keep the warmed ones.
-- **A name the config doesn't declare** fails the build with [`image_warm_unknown`](/e/image_warm_unknown).
-- **In dev** every file comes from the endpoint, warmed or not.
-- **On an edge runtime**, or with an encoder that can't make a crop or operation on request, warmed files are made by the build with sharp, so they work in production, though dev still refuses them ([Why dev refuses more than production](/docs/image/deploy#dev)).
+- *A prop that changes the files* (`<Img of={hero} preset="cover" width={300}>`: a layout, size, crop or `art`) asks for other files, which the endpoint makes as usual. `sizes`, `priority`, `placeholder` and `morph` change no file, so they keep the warmed ones.
+- *A name the config doesn't declare* fails the build with [`image_warm_unknown`](/e/image_warm_unknown).
+- *In dev* every file comes from the endpoint, warmed or not.
+- *On an edge runtime*, or with an encoder that can't make a crop or operation on request, warmed files are made by the build with sharp, so they work in production, though dev still refuses them ([Why dev refuses more than production](/docs/image/deploy#dev)).
 
 ```ts title=src/lib/images.ts
 export const hero = import.meta.og.image('./images/hero.jpg', {
@@ -123,13 +123,13 @@ export const team = import.meta.og.image('./images/team.jpg', {
 
 ogygia writes no header file. Each adapter already sends Kit's `_app/immutable/` files with a header that keeps them forever, and the build's files sit there. What each one sends (the last column matters when a page asks for a file the server doesn't have, as when a deploy is half rolled out):
 
-| Adapter              | Who sends it                                                         | A file the build made                  | A file under `_app/immutable/` that isn't there             |
-| -------------------- | -------------------------------------------------------------------- | -------------------------------------- | ----------------------------------------------------------- |
-| `adapter-node`       | the adapter's file server                                            | `public,max-age=31536000,immutable`    | `404`, `public, max-age=0, must-revalidate`                 |
-| `adapter-cloudflare` | Kit's rule, appended to `_headers`                                   | `public, immutable, max-age=31536000`  | `404`, with the same rule (under `wrangler dev`): see below |
-| `adapter-vercel`     | a route in `.vercel/output/config.json`                              | `public, immutable, max-age=31536000`  | `404`, `no-store`                                           |
-| `adapter-netlify`    | Kit's rule (`_headers` in version 6, the Frameworks API config in 7) | `public, immutable, max-age=31536000`  | the host's `404`                                            |
-| `adapter-static`     | your host                                                            | the rule below, if your host takes one | the host's `404`                                            |
+| Adapter | Who sends it | A file the build made | A file under `_app/immutable/` that isn't there |
+| --- | --- | --- | --- |
+| `adapter-node` | the adapter's file server | `public,max-age=31536000,immutable` | `404`, `public, max-age=0, must-revalidate` |
+| `adapter-cloudflare` | Kit's rule, appended to `_headers` | `public, immutable, max-age=31536000` | `404`, with the same rule (under `wrangler dev`): see below |
+| `adapter-vercel` | a route in `.vercel/output/config.json` | `public, immutable, max-age=31536000` | `404`, `no-store` |
+| `adapter-netlify` | Kit's rule (`_headers` in version 6, the Frameworks API config in 7) | `public, immutable, max-age=31536000` | the host's `404` |
+| `adapter-static` | your host | the rule below, if your host takes one | the host's `404` |
 
 A file the image endpoint makes is sent with `public, max-age=31536000, immutable` on every adapter.
 

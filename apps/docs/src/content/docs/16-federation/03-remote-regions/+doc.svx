@@ -7,7 +7,7 @@ related:
   - federation/caching
 ---
 
-A peer handle from `federate()` turns any page of the peer's [exposed table](/docs/federation/exposing) or any widget of its [catalog](/docs/federation/widgets) into a region. `peer.page(path)` is a remote **route**, `peer.widget(name, props)` a remote **component**. Both return a `Promise<RegionValue>`, the same [held region](/docs/regions/held-regions) a local `region()` gives you, so `<Region of>`, its `placeholder` snippet, travelling CSS and islands that wake inside all work as they do for a local one.
+A peer handle from `federate()` turns any page of the peer's [exposed table](/docs/federation/exposing) or any widget of its [catalog](/docs/federation/widgets) into a region. `peer.page(path)` is a remote *route*, `peer.widget(name, props)` a remote *component*. Both return a `Promise<RegionValue>`, the same [held region](/docs/regions/held-regions) a local `region()` gives you, so `<Region of>`, its `placeholder` snippet, travelling CSS and islands that wake inside all work as they do for a local one.
 
 The handles hold your private key, so they're server values. Build the region in a server load and render it from `data`:
 
@@ -46,11 +46,11 @@ A region crosses a Kit load through the `transport` hook in `src/hooks.ts` (`exp
 
 `peer.page(path, dials?)` and `peer.widget(name, props?, dials?)` take these, with the dials as their last argument:
 
-- **`path`** is the route in the peer's own table, without its [`base`](/docs/federation/exposing#base): `cms.page('/posts/1')` for a page the cms serves at `/cms/posts/1`. Start it with one `/`: a path without it is still served, but filed under the wrong [thaw tag](/docs/federation/thaw#tags) ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 12).
-- **`search`** (`page()` only) is the query string the page sees, such as `'page=2'`.
-- **`props`** become the widget call's query string, so every value is a string. The widget receives them as they are ([Props](/docs/federation/widgets#props)).
-- **`render`** is `'static'` (the default) or `'deferred'`, below.
-- **`claims`** are the visitor claims signed into a static call. A deferred region ignores them.
+- *`path`* is the route in the peer's own table, without its [`base`](/docs/federation/exposing#base): `cms.page('/posts/1')` for a page the cms serves at `/cms/posts/1`. Start it with one `/`: a path without it is still served, but filed under the wrong [thaw tag](/docs/federation/thaw#tags) ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 12).
+- *`search`* (`page()` only) is the query string the page sees, such as `'page=2'`.
+- *`props`* become the widget call's query string, so every value is a string. The widget receives them as they are ([Props](/docs/federation/widgets#props)).
+- *`render`* is `'static'` (the default) or `'deferred'`, below.
+- *`claims`* are the visitor claims signed into a static call. A deferred region ignores them.
 
 ## Static regions
 
@@ -82,7 +82,7 @@ export const load: PageServerLoad = async ({ cookies }) => ({
 
 ## Deferred regions
 
-`render: 'deferred'` makes a hole, the same as a local [server island](/docs/regions/server-islands). The page renders the `placeholder`, and the browser fetches the HTML when the page loads, from **your** app's `/og/frag` endpoint, never from the peer. Your server then:
+`render: 'deferred'` makes a hole, the same as a local [server island](/docs/regions/server-islands). The page renders the `placeholder`, and the browser fetches the HTML when the page loads, from *your* app's `/og/frag` endpoint, never from the peer. Your server then:
 
 1. checks the hole's URL, which your app signed when it rendered the page;
 2. runs `federate({ visitor })` with the hole's request, its cookies and `locals`;
@@ -127,11 +127,11 @@ A fragment can hold the peer's own server islands and lakes. Their URLs point at
 
 A peer that's down, slow past its `timeout`, or answers with something that isn't its document fails the call. What the visitor sees depends on the kind of region:
 
-| Region          | What happens                                                                                                                                                                                                                                                                                                                                |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| static widget   | The widget's place shows a card, "This section is temporarily unavailable." (`data-og-fragment-failed`), and the rest of the page renders.                                                                                                                                                                                                  |
-| static page     | The load throws the router's HTTP error: 504 for no answer, the peer's own 503 or 504, else 502. A router page shows its error boundary with that status. Kit doesn't know the router's error, so a Kit load answers 500 ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 6). Catch it to render the page without the region. |
-| deferred region | The hole answers with that error status, the placeholder stays, and the runtime asks again later.                                                                                                                                                                                                                                           |
+| Region | What happens |
+| --- | --- |
+| static widget | The widget's place shows a card, "This section is temporarily unavailable." (`data-og-fragment-failed`), and the rest of the page renders. |
+| static page | The load throws the router's HTTP error: 504 for no answer, the peer's own 503 or 504, else 502. A router page shows its error boundary with that status. Kit doesn't know the router's error, so a Kit load answers 500 ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 6). Catch it to render the page without the region. |
+| deferred region | The hole answers with that error status, the placeholder stays, and the runtime asks again later. |
 
 Each failure is logged once with its code ([Failures](/docs/federation/caching#failures)). A static page bakes the body the peer sends whatever its status, so a page the peer doesn't have shows the peer's own not-found page, and a page that redirects bakes nothing. A deferred page whose own status is 400 or above, such as a page the peer doesn't have or its 500 page, keeps its placeholder, and one that redirects shows a "This section moved." link to the new address.
 
@@ -154,10 +154,10 @@ export const load: PageServerLoad = async () => {
 
 `federate()` returns one handle per peer, typed by the names in `peers`. Besides `page()` and `widget()`, a handle has:
 
-- **`name`**, **`origin`** and **`label`**: the peer's name, its first origin, and its `Server-Timing` label.
-- **`doc(path, search, claims?, traceparent?)`**: the peer's page document itself, through the [cache](/docs/federation/caching#document-cache) and shared fetches. `mount()` reads pages with it.
-- **`postDoc(path, search, body, contentType, claims?, traceparent?)`**: a form post to the peer's page, which skips and then clears the cache.
-- **`widgetDoc(name, props?, { claims?, traceparent? })`**: a widget's raw document, `{ html, origin, … }`.
-- **`drop(tags)`**: drops cached documents that carry any of `tags`, or every one with `'all'`. A [thaw notice](/docs/federation/thaw) calls it for you.
+- *`name`*, *`origin`* and *`label`*: the peer's name, its first origin, and its `Server-Timing` label.
+- *`doc(path, search, claims?, traceparent?)`*: the peer's page document itself, through the [cache](/docs/federation/caching#document-cache) and shared fetches. `mount()` reads pages with it.
+- *`postDoc(path, search, body, contentType, claims?, traceparent?)`*: a form post to the peer's page, which skips and then clears the cache.
+- *`widgetDoc(name, props?, { claims?, traceparent? })`*: a widget's raw document, `{ html, origin, … }`.
+- *`drop(tags)`*: drops cached documents that carry any of `tags`, or every one with `'all'`. A [thaw notice](/docs/federation/thaw) calls it for you.
 
 Use `doc()` when you need the [fragment document](/docs/federation/exposing#fragment-document)'s fields, such as its title, rather than a region. Unlike a region, it doesn't file the render under the peer's [thaw tags](/docs/federation/thaw#tags), so a page built from it and stored by postrender isn't cleared by the peer's publish or deploy ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 11).
