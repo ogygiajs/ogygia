@@ -21,6 +21,7 @@ import {
 	disabled_stylesheets,
 	written_pages
 } from './happy.ts';
+import type { ProfileName } from '@ogygia/tooling/cdn';
 import { Cdn } from './cdn.ts';
 import { Loop } from './loop.ts';
 import { use_v8_modules } from './modules.ts';
@@ -120,6 +121,8 @@ export interface WorldOptions {
 	instances?: number;
 	/** Most ms a server's clock is off. Default 0. */
 	skew?: number;
+	/** Which fake CDN stands in front of the servers (`@ogygia/tooling/cdn`). Default `rfc`. */
+	cdn?: ProfileName;
 	/** The fault classes on for this run. */
 	faults?: ReadonlySet<FaultClass>;
 	/** Each fault's chance when it is on (a test may make one sure). */
@@ -232,7 +235,7 @@ export class World {
 			rates: o.rates,
 			downable: (url) => (o.peers ?? []).some((p) => p.replica && p.origin === url.origin)
 		});
-		this.cdn = new Cdn(this.loop);
+		this.cdn = new Cdn(this.loop, o.cdn);
 		// (whether the engine has idle callbacks: some seeds' engine is Safari's, which has none)
 		this.idle = o.idle ?? !this.rng.fork('idle engine').chance(0.3);
 		this.browsers = new Browsers({
