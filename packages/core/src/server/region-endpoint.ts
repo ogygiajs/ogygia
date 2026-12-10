@@ -161,7 +161,8 @@ export function mint_region_capability(
 ): string {
 	// An address that is everyone's is sealed to no session, and says so (`smax`): a public hole's,
 	// and every hole inside one (`smax=0`), whose address a CDN serves to signed-in visitors too.
-	const shared = s_max_age > 0 || in_public_render();
+	const inside = in_public_render();
+	const shared = s_max_age > 0 || inside;
 	const session = shared ? '' : region_session();
 	// The app's one lifetime rule (server/capability-lifetime.ts): prerender-grade on a stored or
 	// prerendered page (props are public in the HTML; session sealed empty there), past the shared
@@ -170,7 +171,10 @@ export function mint_region_capability(
 	const key = signing_key();
 	// A hole is dynamic by default (`ttl` 0 → the handle answers `no-store`); a positive `ttl` opts
 	// into a `private, max-age=ttl` browser cache. Empty string when 0 keeps the MAC field stable.
-	const ttl_field = ttl > 0 ? String(Math.floor(ttl)) : '';
+	// (never on `smax=0`: its address outlives a sign-in, so a browser that kept one visitor's
+	// answer would show it to the next)
+	const browser_keeps = ttl > 0 && !(inside && s_max_age === 0);
+	const ttl_field = browser_keeps ? String(Math.floor(ttl)) : '';
 	// `r`: what the endpoint renders (the component), signed — a build that no longer has this `id`
 	// (another schedule, preset or salt) still answers it (compiler/region/identity.ts `renderId`)
 	const render = region_render[entry] ?? '';

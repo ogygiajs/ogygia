@@ -57,7 +57,7 @@ const regions: Record<string, ReturnType<typeof renders>> = {
 		const { mint_server_region } = await import('../src/server/region-endpoint.ts');
 		return {
 			default: ($$renderer: { push(s: string): void }) => {
-				$$renderer.push(`<a href="${mint_server_region(COOKIE, {})}"></a>`);
+				$$renderer.push(`<a href="${mint_server_region(COOKIE, {}, 60)}"></a>`);
 			}
 		};
 	}
@@ -189,7 +189,7 @@ describe('a public hole', () => {
 		// Kit's `event.fetch` runs the app's `handleFetch` with the visitor's own event
 		expect(seen.fetched).toHaveLength(0);
 		expect(sent).toHaveBeenCalledTimes(1);
-		expect(sent.mock.calls[0]![1]?.credentials).toBe('omit');
+		expect(new Headers(sent.mock.calls[0]![1]?.headers).get('cookie')).toBeNull();
 		expect(a.cache).toBe('public, max-age=60, s-maxage=300');
 	});
 
@@ -208,7 +208,9 @@ describe('a public hole', () => {
 		expect((await ask(mint(FIXED, 0), 'alice')).timing).toBeNull();
 	});
 
-	it('holds a hole of the visitor’s own that answers a signed-in visitor', async () => {
+	it('holds a hole of the visitor’s own that answers a signed-in visitor, and that no browser keeps', async () => {
+		// (its address is the same after another visitor signs in on this browser, so a `maxAge`
+		// answer would be shown to them)
 		const shell = await ask(mint(SHELL), 'alice');
 		expect(shell.cache).toBe('public, max-age=60, s-maxage=300');
 		const child = /href="([^"]+)"/.exec(shell.html)![1]!.replaceAll('&amp;', '&');

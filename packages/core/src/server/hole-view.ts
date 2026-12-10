@@ -17,7 +17,7 @@
  * @packageDocumentation
  */
 import type { RequestEvent } from '@sveltejs/kit';
-import { decisions, say, type Decisions } from '@ogygia/machine';
+import { decisions, net, say, type Decisions } from '@ogygia/machine';
 import { facts_of, note_per_visitor } from '../plugin/facts.ts';
 import { is_personal_header } from '../plugin/reads.ts';
 import { KitRequestStore } from './kit-request-store.ts';
@@ -176,8 +176,8 @@ function stranger_event(event: RequestEvent): RequestEvent {
 			asked('fetch:own-origin');
 			return new Response(null, { status: 403 });
 		}
-		// oxlint-disable-next-line ogygia/ports -- a server render's fetch to another server, as the app's own would be
-		return fetch(input instanceof Request ? input : target, { ...init, credentials: 'omit' });
+		// (no `credentials` option: a server's fetch holds no cookies, and some hosts refuse it)
+		return net.fetch(input instanceof Request ? input : target, init);
 	};
 
 	return {

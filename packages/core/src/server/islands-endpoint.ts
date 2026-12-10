@@ -509,6 +509,7 @@ export class IslandsEndpoint {
 	 * tuple verifies with an empty session: nothing session-bound is ever renewed, and only a URL the
 	 * app itself put in public HTML can be. The caller has already gated shape + the renew window
 	 * and charged the probe budget. Returns the fresh `exp` + `sig`.
+	 * An address that is everyone's (`smax`) is sealed to no session, so any visitor may renew it.
 	 */
 	#renew_capability(cap: Capability, event: RequestEvent): Capability | null {
 		if (this.#sealed_session(cap, event) !== '') return null;
