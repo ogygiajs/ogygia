@@ -157,7 +157,7 @@ async function main(): Promise<void> {
 				results.push(report ?? new Map([[`${dir} (run ${run + 1} wrote no report)`, false]]));
 				logs.push(log);
 			}
-			const ran = new Set([...results.flatMap((r) => [...r.keys()])].map((k) => k.split(' ')[0]));
+			const ran = new Set(results.flatMap((r) => [...r.keys()]).map((k) => k.split(' ')[0]));
 			for (const f of files)
 				if (!ran.has(path.basename(f)))
 					console.log(
