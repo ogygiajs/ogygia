@@ -36,8 +36,7 @@ NeverAnother(ans, by, own) == ans = "compiler" => by = own
 HoldsNow(ans, got, now) == ans = "compiler" => got = now
 
 \* vite/session.ts `compiler_of`: a hook that needs the compiler is "refused before the build is
-\* resolved"; messages.ts plugin_session_order: "A hook that needs the compiler runs after that"
-\* (`configResolved`). A read through a bridge that is there, while its plugin's session holds no
+\* resolved" (`configResolved`), with plugin_session_order. A read through a bridge that is there, while its plugin's session holds no
 \* compiler (between a `config` and its `configResolved`), is refused, never answered from a
 \* compiler the session held before (#2795 asks whether it should be).
 RefusedUnresolved(there, now, ans) == there /\ now = 0 => ans = "refused"
