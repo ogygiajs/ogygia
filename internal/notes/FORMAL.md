@@ -374,6 +374,29 @@ state graph, and after each step compares what the code shows with the design's 
 | Design     | Rig test                                                | Sizes                                                  | States | Steps | Walks |
 | ---------- | ------------------------------------------------------- | ------------------------------------------------------ | ------ | ----- | ----- |
 | RegionWake | `packages/core/test/browser/formal-region-wake.test.ts` | 2 regions, 2 visits, 1 leave and 1 render again in all | 23709  | 38233 | 5916  |
+| KeptFacts  | `packages/core/test/formal-kept-facts.test.ts`          | 1 visitor, 1 write, 1 page view, a keep of 1 tick      | 470    | 3175  | 387   |
+
+The server's rig, KeptFacts, runs in Node, in core's `node` project: the code it walks is ogygia's
+handle and the page render's kept facts, which need no browser. Its plans are drawn in the test
+itself (its graph and its walks take about 1 s). Each step is a request
+through the handle (a page render whose response waits at a gate, a write that waits likewise, a
+hole alone, a batch whose holes all carry one version, batches whose holes carry two, a remote
+call that carries one), the visitor's data changing, or the fake clock moved to the keep time
+since the last page render answered; each ask is made a millisecond short of the keep time since
+the first page render that answered in its tick, so a keep a millisecond short or long of the
+changelog's 5 s differs. A hole asks with the version its page render wrote into its HTML (one no
+render wrote yet is forged), never one the rig works out the way the code does. After each step it
+asks the code's store for every visitor's facts at every version (`KeptFacts.at`, which drops
+facts out of date as the design's next ask would) and, after an ask, compares what the hole
+rendered and how many lookups it made. Its sizes hold one visitor, so every pull request's `check`
+walks it in about a second. Two visitors (one writes: `Writers`, as two writers make a graph too
+large to walk) are the `bug_sizes` of `by_version_alone` and `write_moves_all`, so the walks from
+where those fork see code that drops the visitor from the address or moves every browser. Those
+walks run in `formal-rig`, and the code they drive (`kept-facts.ts`, `render-page.ts`, `hooks.ts`)
+is that job's input (ci-plan-inputs.ts `formal_rig_input`), so a pull request that changes it walks
+two visitors. Its forks and its walks told apart (`formal-kept-facts-forks.test.ts` and
+`formal-kept-facts-apart.test.ts`, together about 30 s) run in the `formal-rig` job's first part,
+beside the browser's, and are left out of every other run as theirs are.
 
 A planted bug that needs more than the rig's sizes give is walked at sizes of its own (`bug_sizes`
 in the model's `rig`): `no_detached_check` at 2 leaves, so a region taken off twice before one
@@ -414,8 +437,8 @@ really has cannot sit outside `today`.
 Only a model with a `rig` has its `today` held to the code. Every other model says why it has none
 (`unrigged`), and its `today` is what was read from the code by hand, which nothing checks. The
 type says it (a model has a `rig` or an `unrigged`, never both, never neither), and `pnpm formal`
-prints which, per model. Today only RegionWake has a rig: the machine models, RegionHole,
-PageRetry and HydrateDrain are unrigged.
+prints which, per model. Today RegionWake and KeptFacts have a rig: the machine models,
+RegionHole, PageRetry, HydrateDrain and PageLookup are unrigged.
 
 ## Read a trace
 
@@ -579,6 +602,50 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   `app_calls`, with `APP_CODE` keeping the kinds apart from it. The router's and the server's
   designs (later rounds) call app code of other shapes (a load, a hook, a handler): they generalise
   `APP_MOVES` to their own moves, and derive from the design whether it calls app code at all.
+  The server core's designs (KeptFacts, PageLookup) call none the run needs to hold: each step of
+  KeptFacts is a request the app sends, and a page load that PageLookup waits on is the upstream's
+  step, owed to end and never inside another.
+
+## The server core's designs
+
+- **KeptFacts** (`designs/KeptFacts.tla`, from INVARIANTS.md KEPT-FACTS and the changelog of
+  #2458): one page, on a route that keeps facts, one a universal load can change, or one the build
+  does not know (dev); each visitor one browser, whose page render begins (noting the write world
+  for its browser, its loads reading the visitor's data) and answers 2xx or not, whose write (a
+  POST through ogygia's handle) begins, changes the data and ends, and whose holes ask for a
+  version of any visitor's data (a forged one too), alone, in a batch whose holes all carry it, in
+  a batch whose holes carry two versions, or from a remote call; time passes a tick at a time. It says a hit gives the asking
+  visitor's own facts (`OwnVisitor`), of the version asked (`ItsVersion`), from a page that
+  answered 2xx (`FromAnswered`) on a route that keeps them (`OnlyKeptRoutes`, never a universal
+  load's, never dev), with no write of its browser begun or ended since its render began
+  (`NoWriteSince`), within the keep time (`WithinKeep`), only for a request the table lets read
+  (`ByTheTable`: a remote call or a batch of two versions never), and that a hole of the visitor,
+  alone or in a batch whose holes all carry its version, asking for facts kept that way is a hit
+  (`HitsWhenKept`, so a write of another browser leaves them, and a batch reads them). It owes nothing: every step is a request or time. The write world (`world.keyed()`) is
+  kept as each browser's count of moves, as one browser at a time reads it. It does not say: the
+  heap cap (the least recently used go first: a miss), the write world's 4,096 browsers (past
+  that every kept page view is out of date: a miss), two visitors of one browser, a refresh that
+  replaces facts at the address it kept them (one page view per visitor: two made 538794 states,
+  41 s), more than one page, or what a hit renders (its parse, the lookup's mask, the keys checked
+  against the build: `render-page-kept.test.ts`).
+- **PageLookup** (`designs/PageLookup.tla`, from the changelogs of #2372 and #2419, the JSDoc of
+  `PAGE_LOOKUPS_AT_ONCE` and `PAGE_LOOKUP_WRITE_OFF_MS`, and the words of
+  `outside_page_lookups_stuck` and `outside_page_lookup_written_off`): renders outside their page
+  that look it up, the places their page loads hold, a request that ends, a lookup's deadline, a
+  load that ends (Kit's data request and ogygia's handle answering it both over), and a given-up
+  load written off. It says the loads that run and are not written off are at most the cap
+  (`AtMostMax`: a given-up load keeps its place) and are exactly the places held
+  (`PlacesAreLoads`), a lookup waits only while no place is free (`WaitsOnlyWhenFull`), with every
+  place held by a given-up load a new lookup misses at once and starts no load (`MissesAtOnce`), a
+  lookup that gives up aborts its data request and only one that gave up does, never one answered
+  or whose load failed (`GivenUpAborts`, `OnlyGivenUpAborts`), every lookup that waits settles and every given-up load's place comes back,
+  each under fairness on the timers alone, so a page load that never ends holds neither
+  (`Settles`, `PlaceComesBack`). It does not count time (the 5 s deadline and the 60 s write-off
+  are one step each, the write-off taken only once its lookup gave up), the answer's data, the
+  miss lines' window, or a data request ogygia's handle never answers (its place goes back once
+  Kit's fetch settles: one that ends). No rig walks it: each lookup's deadline and each load's
+  write-off are timers on one clock, so a test cannot fire one without the others in an order the
+  design picks (`render-page-bounded.test.ts` holds the orders time allows).
 
 ## What the models do not say yet
 
