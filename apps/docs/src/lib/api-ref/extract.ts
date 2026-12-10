@@ -259,8 +259,6 @@ export async function extractModule(moduleId: string, stamp: DistStamp): Promise
 									: 'const'
 								: 'other';
 
-		// Signature text: functions join their overloads; containers keep the header line only
-		// (members get their own breakdown); everything else prints whole.
 		let text: string;
 		let members: ApiMember[] = [];
 		if (ts.isInterfaceDeclaration(decl) || ts.isClassDeclaration(decl)) {
@@ -327,7 +325,6 @@ export async function extractModule(moduleId: string, stamp: DistStamp): Promise
 		});
 	}
 
-	// Values first (functions/components/classes/consts), then types — reference reads best that way.
 	const rank = { function: 0, component: 1, class: 2, const: 3, interface: 4, type: 5, other: 6 };
 	out.sort((a, b) => rank[a.kind] - rank[b.kind] || a.name.localeCompare(b.name));
 
