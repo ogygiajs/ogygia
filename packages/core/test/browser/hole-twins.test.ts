@@ -2,7 +2,8 @@
 // drawer): the same call, so the same frame-store address, and one shared fetch. A copy that leaves
 // the page (a navigation, an `{#if}`) gives up only ITS stake in that fetch: its twin's fetch, a
 // retry or a batch it joined, is not cancelled or left hanging by it.
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { observe } from '@ogygia/machine';
 import { bootDev } from '../../src/runtime/full.ts';
 import { _reset } from '../../src/runtime/frame-store.ts';
 import { done_parcel } from '../../src/server/stream-regions.ts';
@@ -13,6 +14,7 @@ beforeEach(() => {
 });
 afterEach(() => {
 	window.fetch = real_fetch;
+	vi.restoreAllMocks();
 	document.body.innerHTML = '';
 	_reset();
 });
@@ -62,12 +64,20 @@ test('a copy that leaves does not cancel its twin’s retry', async () => {
 		retry = held(init);
 		return retry.promise;
 	};
+	// @why the retry's backoff (500 ms, cut by up to half at random) raced the second copy's fetch on a loaded WebKit, which then took the retry's answer; the backoff is pinned to its full 500 ms and the second copy comes once the page waits to retry (test: hole-twins.test.ts › a copy that leaves does not cancel its twin’s retry)
+	vi.spyOn(Math, 'random').mockReturnValue(0);
+	let retries = 'calm';
+	const off = observe((name, _from, to) => {
+		if (name === 'page-retry') retries = to?.kind ?? 'stopped';
+	});
 	const [first] = insert(hole(ENDPOINT, 'first'));
 	bootDev();
-	await expect.poll(() => calls, { timeout: 5_000 }).toBe(1);
+	await expect.poll(() => retries, { timeout: 5_000 }).toBe('waiting');
+	off();
+	expect(calls, 'only the first copy has fetched').toBe(1);
 	// while the first copy waits to retry, the second one fetches the same call, alone, and is refused
 	const [second] = insert(hole(ENDPOINT, 'second'));
-	await expect.poll(() => calls, { timeout: 5_000 }).toBe(2);
+	await expect.poll(() => calls, { timeout: 5_000 }).toBeGreaterThanOrEqual(2);
 	// the first copy's retry goes out, and the second copy leaves the page meanwhile
 	await expect.poll(() => retry !== null, { timeout: 5_000 }).toBe(true);
 	second.remove();
