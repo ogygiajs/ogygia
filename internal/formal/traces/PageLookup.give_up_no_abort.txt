@@ -18,4 +18,4 @@ It breaks GivenUpAborts.
      load: <<"running", "none", "none">>
        -> <<"given_up", "none", "none">>
      look: <<"loading", "idle", "idle">>
-       -> <<"missed", "idle", "idle">>
+       -> <<"gave_up", "idle", "idle">>

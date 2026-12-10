@@ -14,7 +14,8 @@
 \* of a visitor (a POST that passes ogygia's handle) begins, changes the visitor's data, and ends;
 \* it moves the write world for its browser as it begins and as it ends. A hole asks (the app's
 \* step): from a visitor, for a version of any visitor's data (a forged one too), alone, in a batch
-\* whose holes carry two versions, or from a remote call. When the table lets it read, the facts
+\* whose holes all carry that version, in a batch whose holes carry two versions, or from a remote
+\* call. When the table lets it read, the facts
 \* kept at its address whose browser has not written since their render began are a hit; facts kept
 \* there from before a write are dropped, and the hole looks its page up. Time passes (the app's
 \* step: one tick), and facts kept for the keep time are gone.
@@ -29,11 +30,11 @@
 \* (its parse, the A5 mask, the keys checked against the build: render-page-kept.test.ts).
 EXTENDS Prelude, Planted
 
-CONSTANTS Visitors, MaxWrites, MaxViews, Keep
+CONSTANTS Visitors, Writers, MaxWrites, MaxViews, Keep
 
 Data == 0..MaxWrites
 Versions == Visitors \X Data
-Hows == {"hole", "mixed", "remote"}
+Hows == {"hole", "batch", "mixed", "remote"}
 
 \* route: the page's route. data: each visitor's data on the server now. write: each visitor's
 \* write (`idle`, `begun`, `landed`), writes: how many it began. moves: the write world, each
@@ -102,6 +103,7 @@ RenderAnswers(v, ok) ==
     /\ UNCHANGED <<route, data, write, writes, moves, views>>
 
 WriteBegins(v) ==
+    /\ v \in Writers
     /\ write[v] = "idle"
     /\ writes[v] < MaxWrites
     /\ write' = [write EXCEPT ![v] = "begun"]
@@ -124,10 +126,13 @@ WriteEnds(v) ==
     /\ last' = Quiet
     /\ UNCHANGED <<route, data, writes, render, views, kept, shown>>
 
-\* A hole of visitor v asks for version pv, alone, in a batch whose holes carry two versions, or
-\* from a remote call.
+\* A hole of visitor v asks for version pv, alone, in a batch whose holes all carry it, in a batch
+\* whose holes carry two versions, or from a remote call.
 Asks(v, pv, how) ==
-    /\ LET reads == how = "hole" \/ (Bug("remote_reads") /\ how = "remote")
+    /\ LET one == how \in {"hole", "batch"}
+           reads == \/ how = "hole"
+                    \/ how = "batch" /\ ~Bug("batch_never_hits")
+                    \/ how = "remote" /\ Bug("remote_reads")
            here == {x \in kept :
                       /\ x.at = v \/ Bug("by_version_alone")
                       /\ x.pv = pv \/ Bug("by_visitor_alone")}
@@ -136,7 +141,7 @@ Asks(v, pv, how) ==
        IN IF reads /\ here # {} /\ fresh
           THEN /\ last' = [at |-> v, pv |-> pv, how |-> how, got |-> e]
                /\ UNCHANGED kept
-          ELSE /\ last' = [at |-> v, pv |-> IF reads THEN pv ELSE <<>>, how |-> how,
+          ELSE /\ last' = [at |-> v, pv |-> IF reads \/ one THEN pv ELSE <<>>, how |-> how,
                             got |-> NoEntry]
                /\ kept' = IF reads /\ here # {} THEN kept \ {e} ELSE kept
     /\ UNCHANGED <<route, data, write, writes, moves, render, views, shown>>
@@ -174,7 +179,7 @@ WithinKeep == P!WithinKeep(Hit, last.got.age, Keep)
 ByTheTable == P!ByTheTable(Hit, last.how # "mixed", last.how = "remote")
 HitsWhenKept ==
     P!HitsWhenKept(
-        /\ last.how = "hole"
-        /\ \E s \in shown : s.at = last.at /\ s.pv = last.pv /\ s.seen = Seen(last.at),
+        \E s \in shown : s.at = last.at /\ s.pv = last.pv /\ s.seen = Seen(last.at),
+        last.how \in {"hole", "batch"},
         Hit)
 ====

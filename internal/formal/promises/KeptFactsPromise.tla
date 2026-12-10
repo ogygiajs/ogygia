@@ -37,7 +37,9 @@ WithinKeep(hit, age, keep) == hit => age < keep
 ByTheTable(hit, one_version, remote) == hit => (one_version /\ ~remote)
 
 \* The changelog of #2458: the holes render from those facts "instead of running the page's server
-\* loads again". A hole of the visitor, by the table, asking for the version of a page view of
-\* theirs that keeps its facts, within the keep time and with no write since, is a hit.
-HitsWhenKept(owed, hit) == owed => hit
+\* loads again". KEPT-FACTS: "a GET hole or the holes' batch POST whose page-reading holes all carry
+\* one `pv`". A hole of the visitor, alone or in a batch whose holes all carry the version it asks
+\* for, asking for the version of a page view of theirs that keeps its facts, within the keep time
+\* and with no write since, is a hit.
+HitsWhenKept(kept, one_version_hole, hit) == (kept /\ one_version_hole) => hit
 ====

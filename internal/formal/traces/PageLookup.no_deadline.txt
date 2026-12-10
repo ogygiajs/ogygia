@@ -32,12 +32,12 @@ It breaks Settles.
      load: <<"running", "running", "none">>
        -> <<"running", "given_up", "none">>
      look: <<"loading", "loading", "waiting">>
-       -> <<"loading", "missed", "waiting">>
+       -> <<"loading", "gave_up", "waiting">>
 6. Gives up.
      line: <<3>>
        -> <<>>
-     look: <<"loading", "missed", "waiting">>
-       -> <<"loading", "missed", "missed">>
+     look: <<"loading", "gave_up", "waiting">>
+       -> <<"loading", "gave_up", "gave_up">>
 7. Owed by.
      load: <<"running", "given_up", "none">>
        -> <<"running", "ended", "none">>

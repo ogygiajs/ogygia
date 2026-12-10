@@ -21,24 +21,31 @@ It breaks PlaceComesBack.
        -> <<"loading", "loading", "idle">>
      held: 1
        -> 2
-4. Gives up.
+4. Asks.
+     line: <<>>
+       -> <<3>>
+     look: <<"loading", "loading", "idle">>
+       -> <<"loading", "loading", "waiting">>
+5. Gives up.
      aborted: <<FALSE, FALSE, FALSE>>
        -> <<TRUE, FALSE, FALSE>>
      load: <<"running", "running", "none">>
        -> <<"given_up", "running", "none">>
-     look: <<"loading", "loading", "idle">>
-       -> <<"missed", "loading", "idle">>
-5. Gives up.
+     look: <<"loading", "loading", "waiting">>
+       -> <<"gave_up", "loading", "waiting">>
+6. Gives up.
      aborted: <<TRUE, FALSE, FALSE>>
        -> <<TRUE, TRUE, FALSE>>
      load: <<"given_up", "running", "none">>
        -> <<"given_up", "given_up", "none">>
-     look: <<"missed", "loading", "idle">>
-       -> <<"missed", "missed", "idle">>
-6. Asks.
-     look: <<"missed", "missed", "idle">>
-       -> <<"missed", "missed", "missed">>
-7. Owed by.
+     look: <<"gave_up", "loading", "waiting">>
+       -> <<"gave_up", "gave_up", "waiting">>
+7. Gives up.
+     line: <<3>>
+       -> <<>>
+     look: <<"gave_up", "gave_up", "waiting">>
+       -> <<"gave_up", "gave_up", "gave_up">>
+8. Owed by.
      load: <<"given_up", "given_up", "none">>
        -> <<"given_up", "ended", "none">>
      held: 2

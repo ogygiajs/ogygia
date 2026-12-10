@@ -29,14 +29,15 @@ MissesAtOnce(stuck, was, now, started) ==
 GivenUpAborts(given_up, aborted) == given_up => aborted
 
 \* `outside_page_lookups_stuck`: "A lookup gives up after 5 s and aborts its data request". Only a
-\* lookup that gave up aborts it: one that was answered never has its data request aborted.
-OnlyGivenUpAborts(aborted, missed) == aborted => missed
+\* lookup that gave up aborts it: one that was answered, or whose load failed, never has its data
+\* request aborted.
+OnlyGivenUpAborts(aborted, gave_up) == aborted => gave_up
 
 \* The changelog of #2372: "A region rendered outside its page now waits at most 5 s for its page's
 \* data lookup"; AGENTS.md: "A wait never hangs." A lookup that waits is answered or misses, even
 \* when no page load ever ends.
 Waits(st) == st \in {"waiting", "loading"}
-Settled(st) == st \in {"answered", "missed"}
+Settled(st) == st \in {"answered", "missed", "gave_up"}
 
 \* PAGE_LOOKUP_WRITE_OFF_MS: "its place is freed and it is said, so a process always gets its
 \* lookups back". A load its lookup gave up on gives its place back, even when it never ends.

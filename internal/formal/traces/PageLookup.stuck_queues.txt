@@ -27,16 +27,16 @@ It breaks MissesAtOnce.
      load: <<"running", "running", "none">>
        -> <<"given_up", "running", "none">>
      look: <<"loading", "loading", "idle">>
-       -> <<"missed", "loading", "idle">>
+       -> <<"gave_up", "loading", "idle">>
 5. Gives up.
      aborted: <<TRUE, FALSE, FALSE>>
        -> <<TRUE, TRUE, FALSE>>
      load: <<"given_up", "running", "none">>
        -> <<"given_up", "given_up", "none">>
-     look: <<"missed", "loading", "idle">>
-       -> <<"missed", "missed", "idle">>
+     look: <<"gave_up", "loading", "idle">>
+       -> <<"gave_up", "gave_up", "idle">>
 6. Asks.
      line: <<>>
        -> <<3>>
-     look: <<"missed", "missed", "idle">>
-       -> <<"missed", "missed", "waiting">>
+     look: <<"gave_up", "gave_up", "idle">>
+       -> <<"gave_up", "gave_up", "waiting">>

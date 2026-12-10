@@ -26,7 +26,8 @@ CONSTANTS N, Max
 Lookups == 1..N
 
 \* What a lookup is: `idle` (not asked), `waiting` (in line), `loading` (its load holds a place),
-\* `answered`, `missed`. What its page load is: `none`, `running` (it holds a place),
+\* `answered`, `missed` (at once, or its load failed), `gave_up` (its request ended or its deadline
+\* came first). What its page load is: `none`, `running` (it holds a place),
 \* `given_up` (its lookup missed; it still runs and holds its place), `written_off` (it runs,
 \* uncounted, its place freed), `ended`.
 VARIABLES look, load, aborted, line, held
@@ -62,12 +63,12 @@ HandOn(lk, ld) ==
 \* runs on, given up, holding its place.
 GivesUp(c) ==
     /\ look[c] \in {"waiting", "loading"}
-    /\ look' = [look EXCEPT ![c] = "missed"]
+    /\ look' = [look EXCEPT ![c] = "gave_up"]
     /\ IF look[c] = "waiting"
        THEN /\ line' = SelectSeq(line, LAMBDA x : x # c)
             /\ UNCHANGED <<load, aborted, held>>
        ELSE IF Bug("deadline_frees_place")
-       THEN LET h == HandOn([look EXCEPT ![c] = "missed"], [load EXCEPT ![c] = "given_up"]) IN
+       THEN LET h == HandOn([look EXCEPT ![c] = "gave_up"], [load EXCEPT ![c] = "given_up"]) IN
             /\ look' = h.look
             /\ load' = h.load
             /\ line' = h.line
@@ -122,7 +123,9 @@ LoadEnds(c, ok) ==
             /\ load' = h.load
             /\ line' = h.line
             /\ held' = h.held
-    /\ aborted' = IF Bug("abort_on_answer") /\ look[c] = "loading" /\ ok
+    /\ LET aborts == \/ Bug("abort_on_answer") /\ ok
+                     \/ Bug("abort_on_failure") /\ ~ok IN
+       aborted' = IF look[c] = "loading" /\ aborts
                   THEN [aborted EXCEPT ![c] = TRUE] ELSE aborted
 
 \* A load its lookup gave up on is written off: its place goes to the next lookup in line.
@@ -155,7 +158,7 @@ AtMostMax == P!AtMostMax(Cardinality(Counted), Max)
 PlacesAreLoads == P!PlacesAreLoads(held, Cardinality(Counted))
 WaitsOnlyWhenFull == P!WaitsOnlyWhenFull(line # <<>>, held, Max)
 GivenUpAborts == \A c \in Lookups : P!GivenUpAborts(load[c] = "given_up", aborted[c])
-OnlyGivenUpAborts == \A c \in Lookups : P!OnlyGivenUpAborts(aborted[c], look[c] = "missed")
+OnlyGivenUpAborts == \A c \in Lookups : P!OnlyGivenUpAborts(aborted[c], look[c] = "gave_up")
 MissesAtOnce ==
     [][\A c \in Lookups :
          P!MissesAtOnce(Cardinality(GivenUp) >= Max, look[c], look'[c], load'[c] # "none")]_vars

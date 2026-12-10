@@ -961,8 +961,14 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'KeptFacts',
 		code: ['packages/core/src/server/kept-facts.ts', 'packages/core/src/server/render-page.ts'],
-		states: 37359,
-		constants: { Visitors: '{"v1", "v2"}', MaxWrites: '1', MaxViews: '1', Keep: '2' },
+		states: 60015,
+		constants: {
+			Visitors: '{"v1", "v2"}',
+			Writers: '{"v1", "v2"}',
+			MaxWrites: '1',
+			MaxViews: '1',
+			Keep: '2'
+		},
 		invariants: [
 			'OwnVisitor',
 			'ItsVersion',
@@ -1024,6 +1030,11 @@ export const MODELS: readonly Model[] = [
 				what: 'a remote call rendering for the page reads kept facts'
 			},
 			{
+				name: 'batch_never_hits',
+				breaks: 'HitsWhenKept',
+				what: 'the holes of a batch never read kept facts, even when every one carries the version a page view kept, so each batch looks its page up'
+			},
+			{
 				name: 'write_moves_all',
 				breaks: 'HitsWhenKept',
 				what: "a write puts every browser's kept facts out of date, so one visitor's form post makes every other visitor's holes look their page up"
@@ -1031,23 +1042,25 @@ export const MODELS: readonly Model[] = [
 		],
 		today: [],
 		rig: {
-			sizes: { Visitors: '{"v1"}', MaxWrites: '1', MaxViews: '1', Keep: '1' },
+			sizes: {
+				Visitors: '{"v1", "v2"}',
+				Writers: '{"v1"}',
+				MaxWrites: '1',
+				MaxViews: '1',
+				Keep: '1'
+			},
 			rests: (s) =>
 				Object.values(s.render as Record<string, { at: string }>).every((r) => r.at === 'none') &&
 				Object.values(s.write as Record<string, string>).every((w) => w === 'idle'),
 			test: 'packages/core/test/formal-kept-facts.test.ts',
 			apart: 'packages/core/test/formal-kept-facts-apart.test.ts',
-			bug_sizes: {
-				by_version_alone: { Visitors: '{"v1", "v2"}', MaxWrites: '0' },
-				write_moves_all: { Visitors: '{"v1", "v2"}' }
-			},
 			unseen: {}
 		}
 	},
 	{
 		name: 'PageLookup',
 		code: ['packages/core/src/server/render-page.ts', 'packages/core/src/server/page-facts.ts'],
-		states: 455,
+		states: 482,
 		constants: { N: '3', Max: '2' },
 		invariants: [
 			'AtMostMax',
@@ -1084,6 +1097,11 @@ export const MODELS: readonly Model[] = [
 				name: 'abort_on_answer',
 				breaks: 'OnlyGivenUpAborts',
 				what: 'a lookup that was answered aborts its data request too'
+			},
+			{
+				name: 'abort_on_failure',
+				breaks: 'OnlyGivenUpAborts',
+				what: 'a lookup whose page load failed aborts its data request, though it never gave up'
 			},
 			{
 				name: 'stuck_queues',

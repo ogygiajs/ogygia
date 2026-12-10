@@ -7,14 +7,19 @@
  * Each step of the design is a request through the handle, or time passing: a page render begins
  * (its handle runs, its loads record the visitor's data, its holes are minted, and its response
  * waits), its response is made (2xx or 500), a write (a POST) begins and waits, the visitor's data
- * changes, the write ends, a hole asks (a GET hole, a batch whose holes carry two versions, or a
- * remote call rendering for the page), or 6 s pass (the keep time is 5 s: the rig's one tick).
+ * changes, the write ends, a hole asks (a GET hole, a batch whose holes all carry one version, a
+ * batch whose holes carry two, or a remote call rendering for the page with a version), or time
+ * passes (the rig's one tick: to the keep time since the last page render answered). Each ask is
+ * made one millisecond short of the keep time since the first page render that answered in its tick,
+ * so a keep shorter than the design's is a miss the design does not make.
+ * A hole asks with the version the page render wrote into its HTML, never one the rig works out:
+ * a version no page render wrote yet is forged.
  * After each step the rig asks the code's store for every visitor's fresh facts at every version
  * (`KeptFacts.at` drops facts out of date, as the design's next ask would), and after an ask it
  * compares the answer: the page render's facts (a hit, no lookup) or the lookup's (one lookup, the
  * visitor's data now).
  */
-import { expect, vi } from 'vitest';
+import { vi } from 'vitest';
 import * as devalue from 'devalue';
 import { with_request_store } from '@sveltejs/kit/internal/server';
 
@@ -22,7 +27,12 @@ vi.mock('ogygia:server/sign', () => import('../src/server/hmac.ts'));
 vi.mock('ogygia:server/route-config', () => ({ route_config: {} }));
 vi.mock('ogygia:server/devtools-boot-url', () => ({ devtools_boot_url: '' }));
 
-const { FIRST } = vi.hoisted(() => ({ FIRST: 'abcdef0126c1' }));
+const { FIRST, PATHS } = vi.hoisted(() => ({
+	FIRST: 'abcdef0126c1',
+	PATHS: { server: '/landing', universal: '/universal', dev: '/unknown' } as Readonly<
+		Record<string, string>
+	>
+}));
 
 const reads_who = async () => {
 	const { kit_render_context } = await import('../src/server/kit-context.ts');
@@ -44,11 +54,9 @@ vi.mock('ogygia:server/server-manifest', () => ({
 	region_render: {},
 	render_region: {},
 	region_reads_page_data: { [FIRST]: true },
-	// `server`: a route the build knows, whose page.data no universal load changes; `universal`: one
-	// a universal load can change; `dev`: one the build does not know
 	route_page_nodes: {
-		'/landing': { nodes: [true], universal: false },
-		'/universal': { nodes: [true], universal: true }
+		[PATHS.server!]: { nodes: [true], universal: false },
+		[PATHS.universal!]: { nodes: [true], universal: true }
 	}
 }));
 
@@ -57,8 +65,8 @@ const { mint_server_region } = await import('../src/server/region-endpoint.ts');
 const { record_page } = await import('../src/page-seed-registry.ts');
 const { kit_page_ready, kit_page_version } = await import('../src/server/kit-context.ts');
 const { render_cache_clear } = await import('../src/server/render-cache.ts');
-const { reset_page_lookups } = await import('../src/server/render-page.ts');
-const { cookie_jar, facts_address, facts_version, KeptFacts, visitor_of, FACTS_KEPT_MS } =
+const { need_page_keys, reset_page_lookups } = await import('../src/server/render-page.ts');
+const { cookie_jar, facts_address, KeptFacts, visitor_of } =
 	await import('../src/server/kept-facts.ts');
 export const { rig_bug_plan, rig_clean_plans, rig_of, rig_plan } =
 	await import('../../../internal/formal/src/rigs.ts');
@@ -66,14 +74,8 @@ export const { rig_bug_plan, rig_clean_plans, rig_of, rig_plan } =
 export const NAME = 'KeptFacts';
 const ORIGIN = 'https://app.test';
 const ADDRESS = '198.51.100.4';
-/** One tick of the design: kept facts a tick old are not kept (the rig runs at a keep of one
- *  tick). */
-const TICK_MS = 6_000;
-const PATHS: Readonly<Record<string, string>> = {
-	server: '/landing',
-	universal: '/universal',
-	dev: '/unknown'
-};
+/** The keep time the changelog of #2458 promises ("within 5 seconds"), not the code's constant. */
+const KEEP_MS = 5_000;
 
 type Entry = { at: string; pv: [string, number] | []; moves: number; age: number };
 type State = {
@@ -109,8 +111,14 @@ const looked_up = (v: string, d: number) => `${v}#${d}`;
 class Rig {
 	readonly data: Record<string, number> = {};
 	lookups = 0;
-	readonly #renders = new Map<string, { open: (ok: boolean) => void; done: Promise<unknown> }>();
+	readonly #renders = new Map<
+		string,
+		{ open: (ok: boolean) => void; done: Promise<Response>; who: string }
+	>();
 	readonly #writes = new Map<string, { open: () => void; done: Promise<unknown> }>();
+	readonly #versions = new Map<string, string>();
+	#first_answer: number | null = null;
+	#last_answer: number | null = null;
 	readonly route: string;
 	readonly page: string;
 	readonly endpoint: string;
@@ -150,10 +158,26 @@ class Rig {
 		);
 	}
 
-	/** The page version of `u`'s data `d` on this route. */
+	/** The page version a page render of `u` with data `d` wrote into its HTML, or a forged one when
+	 *  none did yet. */
 	version(u: string, d: number): string {
-		const text = JSON.stringify({ who: recorded(u, d) });
-		return facts_version(text, this.route === 'server' ? 'plain' : 'json');
+		return this.#versions.get(recorded(u, d)) ?? `forged${u}${d}`;
+	}
+
+	/** Moves the clock one millisecond short of the keep time since the first page render that
+	 *  answered in this tick. */
+	late(): void {
+		if (this.#first_answer === null) return;
+		const at = this.#first_answer + KEEP_MS - 1;
+		if (at > Date.now()) vi.advanceTimersByTime(at - Date.now());
+	}
+
+	/** One tick: to the keep time since the last page render answered in this tick. */
+	tick(): void {
+		const at = Math.max(Date.now() + 1, (this.#last_answer ?? 0) + KEEP_MS);
+		vi.advanceTimersByTime(at - Date.now());
+		this.#first_answer = null;
+		this.#last_answer = null;
 	}
 
 	async render_begins(v: string): Promise<void> {
@@ -178,15 +202,19 @@ class Rig {
 				headers: { 'content-type': 'text/html' }
 			});
 		});
-		this.#renders.set(v, { open: gate.resolve, done });
+		this.#renders.set(v, { open: gate.resolve, done, who: recorded(v, d) });
 		await Promise.race([reached.promise, done]);
 	}
 
 	async render_answers(v: string, ok: boolean): Promise<void> {
 		const r = this.#renders.get(v)!;
 		this.#renders.delete(v);
+		this.#first_answer ??= Date.now();
+		this.#last_answer = Date.now();
 		r.open(ok);
-		await r.done;
+		const html = await (await r.done).text();
+		const pv = /[?&]pv=([^&<"]+)/.exec(html)?.[1];
+		if (pv !== undefined) this.#versions.set(r.who, pv);
 	}
 
 	async write_begins(v: string): Promise<void> {
@@ -213,47 +241,66 @@ class Rig {
 		await w.done;
 	}
 
-	/** A hole of `v` asks for `u`'s data `d`: alone, in a batch beside a hole with no version, or a
-	 *  remote call rendering for the page. What it rendered, and how many lookups it made. */
+	/** A hole of `v` asks for `u`'s data `d`: alone, in a batch whose holes all carry its version,
+	 *  in batches whose holes carry two (beside a hole with none, and beside another version, each
+	 *  way round), or a remote call rendering for the page with its version. What each request
+	 *  rendered, and how many lookups each made. */
 	async asks(
 		v: string,
 		u: string,
 		d: number,
 		how: string
-	): Promise<{ out: string; lookups: number }> {
-		const before = this.lookups;
+	): Promise<{ out: string; lookups: number }[]> {
+		this.late();
 		const headers = { referer: this.page, 'sec-fetch-site': 'same-origin', ...headers_of(v) };
-		const at = `${this.endpoint}&pv=${this.version(u, d)}`;
-		let out: string;
-		if (how === 'hole') {
-			out = await (
-				await this.serve(
-					new Request(new URL(at, ORIGIN), { headers }),
-					v,
-					async () => new Response('')
-				)
-			).text();
-		} else if (how === 'mixed') {
-			const request = new Request(new URL('/__ogygia__', ORIGIN), {
-				method: 'POST',
-				body: JSON.stringify([at, this.endpoint]),
-				headers: { ...headers, 'content-type': 'application/json' }
+		const pv = this.version(u, d);
+		const at = `${this.endpoint}&pv=${pv}`;
+		const other = `${this.endpoint}&pv=${this.version(u, d === 0 ? 1 : 0)}`;
+		const counted = async (ask: () => Promise<string>) => {
+			const before = this.lookups;
+			const out = await ask();
+			return { out, lookups: this.lookups - before };
+		};
+		const batch = (holes: string[]) =>
+			counted(async () => {
+				const request = new Request(new URL('/__ogygia__', ORIGIN), {
+					method: 'POST',
+					body: JSON.stringify(holes),
+					headers: { ...headers, 'content-type': 'application/json' }
+				});
+				return (await this.serve(request, v, async () => new Response(''))).text();
 			});
-			out = await (await this.serve(request, v, async () => new Response(''))).text();
-		} else {
-			const request = new Request(`${ORIGIN}/_app/remote/abc/query`, { headers });
-			await this.serve(
-				request,
-				v,
-				async () => {
-					await kit_page_ready(true);
-					return new Response('{}');
-				},
-				true
-			);
-			out = '';
-		}
-		return { out, lookups: this.lookups - before };
+		if (how === 'hole')
+			return [
+				await counted(async () =>
+					(
+						await this.serve(
+							new Request(new URL(at, ORIGIN), { headers }),
+							v,
+							async () => new Response('')
+						)
+					).text()
+				)
+			];
+		if (how === 'batch') return [await batch([at])];
+		if (how === 'mixed')
+			return [await batch([at, this.endpoint]), await batch([at, other]), await batch([other, at])];
+		return [
+			await counted(async () => {
+				const request = new Request(`${ORIGIN}/_app/remote/abc/query`, { headers });
+				await this.serve(
+					request,
+					v,
+					async () => {
+						need_page_keys(request, null, pv);
+						await kit_page_ready(true);
+						return new Response('{}');
+					},
+					true
+				);
+				return '';
+			})
+		];
 	}
 
 	/** The facts the code keeps for `u` at version `d`, fresh, as their text, or null. */
@@ -332,19 +379,20 @@ async function take(rig: Rig, step: Step, t: State): Promise<string | null> {
 			await rig.write_ends(step.v);
 			return null;
 		case 'ticks':
-			vi.advanceTimersByTime(TICK_MS);
+			rig.tick();
 			return null;
 		case 'asks': {
 			const [u, d] = step.pv.length === 2 ? step.pv : [step.v, rig.data[step.v] ?? 0];
-			const { out, lookups } = await rig.asks(step.v, u, d, step.how);
 			const hit = t.last.got.at !== 'none';
 			const want = hit
 				? `<p>${recorded(t.last.got.at, t.last.got.pv[1] as number)}</p>`
 				: `<p>${looked_up(step.v, rig.data[step.v] ?? 0)}</p>`;
-			if (lookups !== (hit ? 0 : 1))
-				return `the code looked the page up ${lookups} times, the design ${hit ? 'hits' : 'looks it up once'}`;
-			if (step.how !== 'remote' && !out.includes(want))
-				return `the code rendered ${out.slice(0, 200)}, the design ${want}`;
+			for (const { out, lookups } of await rig.asks(step.v, u, d, step.how)) {
+				if (lookups !== (hit ? 0 : 1))
+					return `the code looked the page up ${lookups} times, the design ${hit ? 'hits' : 'looks it up once'}`;
+				if (step.how !== 'remote' && !out.includes(want))
+					return `the code rendered ${out.slice(0, 200)}, the design ${want}`;
+			}
 			return null;
 		}
 	}
@@ -372,7 +420,6 @@ async function walk(plan: Plan, path: number[]): Promise<string | null> {
 /** Walks every one of `plan`'s walks; what differed, each with its walk. */
 export async function walks(plan: Plan, stop_at_first: boolean): Promise<string[]> {
 	const out: string[] = [];
-	// (the walks fake `performance` and `Date`: their time is the process's own clock)
 	const t0 = process.hrtime.bigint();
 	try {
 		await walk_all(plan, stop_at_first, out);
@@ -404,13 +451,12 @@ export const told = (): string[] => {
 	return planted.filter((b) => !today.includes(b) && !unseen.includes(b));
 };
 
-/** Holds time and the console for the walks; checks a tick is past the keep time. */
+/** Holds time and the console for the walks. */
 export function rig_setup(): void {
 	vi.useFakeTimers({
 		toFake: ['performance', 'Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval']
 	});
 	vi.spyOn(console, 'warn').mockImplementation(() => {});
-	expect(TICK_MS).toBeGreaterThan(FACTS_KEPT_MS);
 }
 
 export function rig_teardown(): void {

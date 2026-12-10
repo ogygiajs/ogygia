@@ -27,13 +27,13 @@ It breaks AtMostMax.
      load: <<"running", "running", "none">>
        -> <<"given_up", "running", "none">>
      look: <<"loading", "loading", "idle">>
-       -> <<"missed", "loading", "idle">>
+       -> <<"gave_up", "loading", "idle">>
      held: 2
        -> 1
 5. Asks.
      load: <<"given_up", "running", "none">>
        -> <<"given_up", "running", "running">>
-     look: <<"missed", "loading", "idle">>
-       -> <<"missed", "loading", "loading">>
+     look: <<"gave_up", "loading", "idle">>
+       -> <<"gave_up", "loading", "loading">>
      held: 1
        -> 2
