@@ -12,8 +12,9 @@ const CARRY = machine<{ recording: {}; sent: {} }>()({
 	steps: { recording: ['sent'], sent: [] }
 });
 
-type Options = Parameters<Cookies['set']>[2];
-type Written = readonly [name: string, value: string, options: Options];
+type Given = Parameters<Cookies['set']>[2];
+type Options = NonNullable<Given>;
+type Written = readonly [name: string, value: string, options: Given];
 
 const records = new WeakMap<Cookies, Written[]>();
 const carries = new WeakMap<Cookies, CookieCarry>();
@@ -188,7 +189,7 @@ export class CookieCarry {
 		};
 		const kit_fetch = event.fetch;
 		if (kit_fetch)
-			event.fetch = (input, init) => {
+			(event as { fetch: typeof fetch }).fetch = (input, init) => {
 				const answer = kit_fetch(input, init).then((res) => {
 					const served = in_process.get(res);
 					if (!served) return res;
@@ -246,7 +247,7 @@ export class CookieCarry {
 			const [name, value, options] = w;
 			const line = this.#cookies.serialize(name, value, options);
 			const path = PATH_RE.exec(line)?.[1] ?? '/';
-			last.set(`${options.domain ?? ''}${path}?${encodeURIComponent(name)}`, [w, line, path]);
+			last.set(`${options?.domain ?? ''}${path}?${encodeURIComponent(name)}`, [w, line, path]);
 		}
 		const out = new Response(res.body, res);
 		for (const [[name, value, options], line, path] of last.values()) {
