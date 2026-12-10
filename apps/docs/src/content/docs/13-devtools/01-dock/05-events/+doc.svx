@@ -48,8 +48,8 @@ test('the cart island hydrates once', async ({ page }) => {
 
 The stream is compiled in wherever the dock is: `devtools()` with `dock` left on. With `dock: false`, or without the plugin, every event call folds out of the build and none of the functions below receive anything.
 
-- **On the dev server**, every page has it, browser events and server events alike.
-- **In a build**, every page records the browser's events in memory, for any visitor; nothing is sent anywhere. The server's events are added only to pages for a browser that [turned the devtools on](/docs/devtools/dock/overview#build) before the page loaded.
+- *On the dev server*, every page has it, browser events and server events alike.
+- *In a build*, every page records the browser's events in memory, for any visitor; nothing is sent anywhere. The server's events are added only to pages for a browser that [turned the devtools on](/docs/devtools/dock/overview#build) before the page loaded.
 
 The server's events arrive inside the page as a `<script type="application/ogygia-devtools">` that `ogygia.handle()` writes. The runtime reads it as it boots and folds those events into the same stream, so an app without `ogygia.handle()` has browser events only.
 
@@ -57,13 +57,13 @@ The server's events arrive inside the page as a `<script type="application/ogygi
 
 The runtime publishes the stream on `window.__ogygia_devtools`, so a test runner or another tool can read it without importing anything:
 
-| Member     | What it does                                                      |
-| ---------- | ----------------------------------------------------------------- |
-| `version`  | The event schema's version (`1`).                                 |
-| `events()` | A copy of every buffered event, oldest first.                     |
-| `on(fn)`   | Calls `fn` with each new event. Returns a function that stops it. |
-| `clear()`  | Empties the buffer, for example between two steps of a test.      |
-| `trace()`  | The buffer as a [trace](#trace).                                  |
+| Member | What it does |
+| --- | --- |
+| `version` | The event schema's version (`1`). |
+| `events()` | A copy of every buffered event, oldest first. |
+| `on(fn)` | Calls `fn` with each new event. Returns a function that stops it. |
+| `clear()` | Empties the buffer, for example between two steps of a test. |
+| `trace()` | The buffer as a [trace](#trace). |
 
 The example at the top of the page reads it with Playwright. To wait for an event instead of polling, subscribe with `on` inside `page.evaluate` and resolve a promise from it. For most checks, [@ogygia/testing](/docs/testing/overview) is the simpler route: it reads the same measurements and turns them into assertions.
 
@@ -122,14 +122,14 @@ Then mark it as a [client island](/docs/regions/client-islands) that wakes on lo
 {@render children()}
 ```
 
-- **`add_sink(fn)`** registers a sink and returns a function that removes it. A sink sees events from the moment it's added, so read `snapshot()` first for the earlier ones, as above.
-- **`snapshot()`** returns a copy of the buffered events, oldest first.
-- **`DEVTOOLS`** is `true` where the stream is compiled in. Checking it lets the rest of your sink fold out of builds without the plugin.
+- *`add_sink(fn)`* registers a sink and returns a function that removes it. A sink sees events from the moment it's added, so read `snapshot()` first for the earlier ones, as above.
+- *`snapshot()`* returns a copy of the buffered events, oldest first.
+- *`DEVTOOLS`* is `true` where the stream is compiled in. Checking it lets the rest of your sink fold out of builds without the plugin.
 - A sink that throws doesn't stop the others or the page. Its error goes to the page's error handler (`reportError`), so your error monitoring sees it.
 
 ## Traces {#trace}
 
-`to_trace()` wraps the buffer as a portable trace: `{ kind: 'ogygia-devtools-trace', version, events }`. The `kind` and `version` let a reader check what it holds before it trusts the events. The dock's **trace** button copies the same object.
+`to_trace()` wraps the buffer as a portable trace: `{ kind: 'ogygia-devtools-trace', version, events }`. The `kind` and `version` let a reader check what it holds before it trusts the events. The dock's *trace* button copies the same object.
 
 `ingest(events)` adds events that were already stamped, such as a saved trace's, to the buffer and to every sink, without stamping them again. It returns how many it took: only well-formed events of either realm go in, each with its `seq`, `t`, `realm` and `v`.
 
@@ -169,9 +169,9 @@ The buffer keeps the newest 4,096 events. `configure()` changes that and more, a
 
 Three sinks come with the package:
 
-- **`install_window_sink()`** publishes `window.__ogygia_devtools`, the [object above](#window). The runtime installs it itself wherever the stream exists, so you rarely call it. It returns the object, or `undefined` off the browser.
-- **`install_postmessage_sink(target)`** posts each event to a worker, a `MessagePort` or a window, as `{ __ogygia_devtools: event }`. It returns its remover.
-- **`install_console_sink(filter?)`** logs each event with `console.debug`, as `[ogygia:dt] <domain>.<name>`, or only those `filter` accepts. It returns its remover.
+- *`install_window_sink()`* publishes `window.__ogygia_devtools`, the [object above](#window). The runtime installs it itself wherever the stream exists, so you rarely call it. It returns the object, or `undefined` off the browser.
+- *`install_postmessage_sink(target)`* posts each event to a worker, a `MessagePort` or a window, as `{ __ogygia_devtools: event }`. It returns its remover.
+- *`install_console_sink(filter?)`* logs each event with `console.debug`, as `[ogygia:dt] <domain>.<name>`, or only those `filter` accepts. It returns its remover.
 
 ```ts title=src/lib/log-wakes.ts
 import { install_console_sink } from '@ogygia/devtools';
@@ -185,75 +185,75 @@ export const stop_logging = install_console_sink(
 
 Every event carries a `domain` and a dotted `name`, its own fields, and four fields the stream stamps on it:
 
-| Field   | What it is                                                                                                                                          |
-| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `seq`   | A counter that orders events from the same realm. The server's count starts again for each page, so compare `t` within a realm, and `seq` for ties. |
-| `t`     | When it was sent, in ms on the page's clock (`performance.now()`), or the server process's clock.                                                   |
-| `realm` | `client` or `server`.                                                                                                                               |
-| `v`     | The schema version, `1`.                                                                                                                            |
+| Field | What it is |
+| --- | --- |
+| `seq` | A counter that orders events from the same realm. The server's count starts again for each page, so compare `t` within a realm, and `seq` for ties. |
+| `t` | When it was sent, in ms on the page's clock (`performance.now()`), or the server process's clock. |
+| `realm` | `client` or `server`. |
+| `v` | The schema version, `1`. |
 
 Events carry sizes, never the data itself: `propsBytes`, not the props. An island's `fp` is its fingerprint, the `data-og-fp` on its `<ogygia-region>`, and `entry` is its module's URL. Holes and lakes have no fingerprint: the server sends them with `fp: ''`, and the browser's events leave `fp` out ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)). Match them by `entry`. TypeScript knows each event's fields from its `name`, so checking `event.name` narrows the type.
 
 ## Event reference {#events}
 
-**Server**, sent while a page renders:
+*Server*, sent while a page renders:
 
-| Name                       | Sent when                                                | Fields                                                                            |
-| -------------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `server.region.rendered`   | A region rendered on the server.                         | `fp`, `mode` (`island`, `server`, `lake`), `entry`, `propsBytes`                  |
-| `server.capability.minted` | A server island's capability was signed.                 | `id` (the hole's entry), `ttl` (seconds)                                          |
-| `server.delta.skip`        | The server skipped a region the browser has.             | `fp`                                                                              |
-| `server.seed.injected`     | The page data or query cache was written in.             | `kind` (`page`, `remote`), `bytes`                                                |
-| `server.postrender`        | [postrender](/docs/postrender/overview) acted on a page. | `op` (`hit`, `join`, `stored`, `skip`, `invalidate`, …), `url`, `reason`, `bytes` |
+| Name | Sent when | Fields |
+| --- | --- | --- |
+| `server.region.rendered` | A region rendered on the server. | `fp`, `mode` (`island`, `server`, `lake`), `entry`, `propsBytes` |
+| `server.capability.minted` | A server island's capability was signed. | `id` (the hole's entry), `ttl` (seconds) |
+| `server.delta.skip` | The server skipped a region the browser has. | `fp` |
+| `server.seed.injected` | The page data or query cache was written in. | `kind` (`page`, `remote`), `bytes` |
+| `server.postrender` | [postrender](/docs/postrender/overview) acted on a page. | `op` (`hit`, `join`, `stored`, `skip`, `invalidate`, …), `url`, `reason`, `bytes` |
 
-**Runtime**, sent in the browser:
+*Runtime*, sent in the browser:
 
-| Name                       | Sent when                                                                   | Fields                                                                    |
-| -------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `runtime.boot`             | The runtime started.                                                        | `features`                                                                |
-| `region.connected`         | A region joined the page.                                                   | `fp`, `entry`, `wake`, `deferred`, `nested`                               |
-| `wake.scheduled`           | Its wake was armed.                                                         | `fp`, `entry`, `when`                                                     |
-| `wake.fired`               | Its wake fired.                                                             | `fp`, `entry`, `when`                                                     |
-| `region.prefetch`          | A server island's `prefetch` fetched its HTML ahead.                        | `fp`, `entry`                                                             |
-| `region.hydrate.start`     | Hydration began.                                                            | `fp`, `entry`                                                             |
-| `region.hydrate.done`      | The island is mounted, its effects run.                                     | `fp`, `entry`, `ms`                                                       |
-| `region.hydrate.failed`    | Its module threw while loading or mounting.                                 | `fp`, `entry`, `message`                                                  |
-| `region.hydrate.recovered` | Svelte threw away the server DOM and rendered again.                        | `fp`, `entry`, `reason`                                                   |
-| `region.hydrate.healed`    | The runtime put back server markup another script had edited.               | `fp`, `entry`, `reason`                                                   |
-| `region.hydrate.conflict`  | A web component changed children Svelte reads, and the repair removed them. | `fp`, `entry`, `reason`                                                   |
-| `svelte.hydration.warning` | Svelte warned while hydrating (dev).                                        | `code`, `message`, `file`, `fp`                                           |
-| `interaction.replay`       | Clicks and typing from before the wake were replayed.                       | `fp`, `entry`, `clicks`, `fields`                                         |
-| `region.server.applied`    | A server island's HTML was swapped in.                                      | `entry`, `endpoint`, `bytes`, `revalidate`, `wait_ms`                     |
-| `region.server.failed`     | A server island's request failed or was refused.                            | `entry`, `endpoint`, `reason`, `final_url`, `message`, `attempt`, `final` |
-| `region.batch.sent`        | Several holes went out as one request.                                      | `batch`, `kind` (`page`, `nav`), `endpoints`                              |
-| `region.batch.part`        | One hole's answer arrived from the batch.                                   | `batch`, `endpoint`                                                       |
-| `region.batch.done`        | The batch request ended.                                                    | `batch`, `sent`, `delivered`, `status`, `refused`, `final_url`            |
-| `entry.fallback`           | An island's hashed file was gone, and it loaded the current build's file.   | `entry`, `src`, `recovered`                                               |
-| `load.started`             | A download ogygia started left its queue.                                   | `class`, `kind`, `label`, `waited_ms`                                     |
-| `load.critical`            | ogygia stopped waiting for the page's `fetchpriority="high"` resources.     | `outcome` (`arrived`, `input`, `cap`, `none`), `resources`, `waited_ms`   |
+| Name | Sent when | Fields |
+| --- | --- | --- |
+| `runtime.boot` | The runtime started. | `features` |
+| `region.connected` | A region joined the page. | `fp`, `entry`, `wake`, `deferred`, `nested` |
+| `wake.scheduled` | Its wake was armed. | `fp`, `entry`, `when` |
+| `wake.fired` | Its wake fired. | `fp`, `entry`, `when` |
+| `region.prefetch` | A server island's `prefetch` fetched its HTML ahead. | `fp`, `entry` |
+| `region.hydrate.start` | Hydration began. | `fp`, `entry` |
+| `region.hydrate.done` | The island is mounted, its effects run. | `fp`, `entry`, `ms` |
+| `region.hydrate.failed` | Its module threw while loading or mounting. | `fp`, `entry`, `message` |
+| `region.hydrate.recovered` | Svelte threw away the server DOM and rendered again. | `fp`, `entry`, `reason` |
+| `region.hydrate.healed` | The runtime put back server markup another script had edited. | `fp`, `entry`, `reason` |
+| `region.hydrate.conflict` | A web component changed children Svelte reads, and the repair removed them. | `fp`, `entry`, `reason` |
+| `svelte.hydration.warning` | Svelte warned while hydrating (dev). | `code`, `message`, `file`, `fp` |
+| `interaction.replay` | Clicks and typing from before the wake were replayed. | `fp`, `entry`, `clicks`, `fields` |
+| `region.server.applied` | A server island's HTML was swapped in. | `entry`, `endpoint`, `bytes`, `revalidate`, `wait_ms` |
+| `region.server.failed` | A server island's request failed or was refused. | `entry`, `endpoint`, `reason`, `final_url`, `message`, `attempt`, `final` |
+| `region.batch.sent` | Several holes went out as one request. | `batch`, `kind` (`page`, `nav`), `endpoints` |
+| `region.batch.part` | One hole's answer arrived from the batch. | `batch`, `endpoint` |
+| `region.batch.done` | The batch request ended. | `batch`, `sent`, `delivered`, `status`, `refused`, `final_url` |
+| `entry.fallback` | An island's hashed file was gone, and it loaded the current build's file. | `entry`, `src`, `recovered` |
+| `load.started` | A download ogygia started left its queue. | `class`, `kind`, `label`, `waited_ms` |
+| `load.critical` | ogygia stopped waiting for the page's `fetchpriority="high"` resources. | `outcome` (`arrived`, `input`, `cap`, `none`), `resources`, `waited_ms` |
 
-**Hub**, for objects shared across islands:
+*Hub*, for objects shared across islands:
 
-| Name          | Sent when                               | Fields                                       |
-| ------------- | --------------------------------------- | -------------------------------------------- |
-| `hub.mint`    | The server gave a shared object its id. | `kind`, `id`, `tag`                          |
-| `hub.resolve` | An island picked it up in the browser.  | `kind`, `id`, `scope`, `tag`, `hit` (reused) |
-| `hub.dispose` | A navigation tore objects down.         | `scope`, `count`                             |
+| Name | Sent when | Fields |
+| --- | --- | --- |
+| `hub.mint` | The server gave a shared object its id. | `kind`, `id`, `tag` |
+| `hub.resolve` | An island picked it up in the browser. | `kind`, `id`, `scope`, `tag`, `hit` (reused) |
+| `hub.dispose` | A navigation tore objects down. | `scope`, `count` |
 
-**Nav**, for the [SPA router](/docs/app/spa-router):
+*Nav*, for the [SPA router](/docs/app/spa-router):
 
-| Name            | Sent when                                     | Fields                                                                  |
-| --------------- | --------------------------------------------- | ----------------------------------------------------------------------- |
-| `nav.start`     | A navigation began.                           | `from`, `to`, `type` (`link`, `goto`, `popstate`, `enter`)              |
-| `nav.reconcile` | One region got its decision.                  | `key`, `decision` (`keep`, `patch`, `mount`, `remove`), `entry`, `wake` |
-| `nav.batch`     | The new page's holes went out in one request. | `count`                                                                 |
-| `nav.fallback`  | The page was swapped whole instead.           | `reason` (`no-morph`, `shadow-region`, `opt-out`)                       |
-| `nav.finish`    | The new page is in.                           | `to`, `ms`, `reconciled`, `vt`                                          |
+| Name | Sent when | Fields |
+| --- | --- | --- |
+| `nav.start` | A navigation began. | `from`, `to`, `type` (`link`, `goto`, `popstate`, `enter`) |
+| `nav.reconcile` | One region got its decision. | `key`, `decision` (`keep`, `patch`, `mount`, `remove`), `entry`, `wake` |
+| `nav.batch` | The new page's holes went out in one request. | `count` |
+| `nav.fallback` | The page was swapped whole instead. | `reason` (`no-morph`, `shadow-region`, `opt-out`) |
+| `nav.finish` | The new page is in. | `to`, `ms`, `reconciled`, `vt` |
 
-**Wire**, sent in the browser (domain `wire`, so a filter on `runtime` skips it):
+*Wire*, sent in the browser (domain `wire`, so a filter on `runtime` skips it):
 
-| Name                 | Sent when                                                            | Fields                        |
-| -------------------- | -------------------------------------------------------------------- | ----------------------------- |
+| Name | Sent when | Fields |
+| --- | --- | --- |
 | `wire.frame.dropped` | A region's answer was older than the one on screen, and was dropped. | `address`, `version`, `shown` |
 
 The schema's types also name a `compile` domain and three more `wire` events (`wire.context`, `wire.frame.batch`, `wire.known.sent`). Nothing sends those yet, so don't wait for them ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)).

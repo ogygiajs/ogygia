@@ -699,7 +699,7 @@ export class Compiler implements CoreApp {
 				pkgRoot: ctx.pkg_root,
 				dollarHoists: this.dollar_hoists,
 				macros: ctx.macros,
-				markdownExts: ctx.markdown_exts,
+				markdown: ctx.markdown,
 				ownSource: (file) => ctx.is_own_source(file),
 				watch
 			},
@@ -2111,8 +2111,8 @@ export class Compiler implements CoreApp {
 			touched = true;
 		};
 
-		const macroed = await this.macros(out, id_n, watch);
-		if (macroed.touched) {
+		const macroed = is_script_request(id) ? await this.macros(out, id_n, watch) : null;
+		if (macroed?.touched) {
 			out = macroed.code;
 			chain.steps(macroed.maps);
 			touched = true;

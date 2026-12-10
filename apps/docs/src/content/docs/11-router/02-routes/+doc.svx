@@ -40,19 +40,19 @@ The key types everything under it. In the load above, `c.params.slug` is a `stri
 
 Patterns use Kit's route grammar, written as a path instead of folders. Every key starts with `/`.
 
-| Pattern              | Matches                                  | `c.params`                     |
-| -------------------- | ---------------------------------------- | ------------------------------ |
-| `/about`             | `/about`                                 | `{}`                           |
-| `/posts/[slug]`      | `/posts/hello`                           | `{ slug: string }`             |
-| `/[[lang]]/about`    | `/about` and `/fr/about`                 | `{ lang?: string }`            |
-| `/files/[...path]`   | `/files`, `/files/a`, `/files/a/b/c.txt` | `{ path: string }`             |
-| `/report/[id].json`  | `/report/7.json`                         | `{ id: string }`               |
-| `/trips/[from]/[to]` | `/trips/paris/rome`                      | `{ from: string; to: string }` |
+| Pattern | Matches | `c.params` |
+| --- | --- | --- |
+| `/about` | `/about` | `{}` |
+| `/posts/[slug]` | `/posts/hello` | `{ slug: string }` |
+| `/[[lang]]/about` | `/about` and `/fr/about` | `{ lang?: string }` |
+| `/files/[...path]` | `/files`, `/files/a`, `/files/a/b/c.txt` | `{ path: string }` |
+| `/report/[id].json` | `/report/7.json` | `{ id: string }` |
+| `/trips/[from]/[to]` | `/trips/paris/rome` | `{ from: string; to: string }` |
 
-- **`[param]`** matches one segment. A segment can mix text and a param, like `[id].json`.
+- *`[param]`* matches one segment. A segment can mix text and a param, like `[id].json`.
 - A segment can hold several params too: `/[from]-[to]` matches `/paris-rome`, each param taking the shortest run before the text that follows it and the last taking the rest, as in Kit. Both arrive in `c.params` at run time, but only the first is typed today: `c.params.to` is a type error, and `href()` and the typed client refuse `to` ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)). Give each param its own segment, as `/trips/[from]/[to]` does, until that's fixed.
-- **`[[optional]]`** is a whole segment that may be missing. Its param is `undefined` then.
-- **`[...rest]`** is the last segment. It takes everything after it, slashes included, and can be empty (`''`).
+- *`[[optional]]`* is a whole segment that may be missing. Its param is `undefined` then.
+- *`[...rest]`* is the last segment. It takes everything after it, slashes included, and can be empty (`''`).
 - Param names are JavaScript identifiers: a letter, `_` or `$`, then letters, digits, `_` or `$`.
 
 Params arrive decoded: `/posts/caf%C3%A9` gives `slug: 'café'`. A malformed escape like `%E0%A4` is kept as it was written instead of failing the request.

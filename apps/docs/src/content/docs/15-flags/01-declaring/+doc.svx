@@ -25,12 +25,12 @@ export const hero = flag('hero', { control: 80, bold: 20 }); // weighted variant
 
 The second argument is the shape:
 
-| Shape      | Kind              | Calling it returns | Decides                                                                                                                    |
-| ---------- | ----------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| omitted    | kill switch       | `boolean`          | Off for every visitor until a source, an override or carried claims say `on`.                                              |
-| a number   | rollout           | `boolean`          | On for that sticky percentage of identified visitors ([Rollouts](/docs/flags/rollouts#percentages)).                       |
-| a function | targeting         | `boolean`          | Per request: `true` is on, `false` is off, `undefined` falls through to off ([Targeting](/docs/flags/rollouts#targeting)). |
-| a record   | weighted variants | the variant name   | One of the keys, sticky per visitor, by the weights ([Experiments](/docs/flags/experiments)).                              |
+| Shape | Kind | Calling it returns | Decides |
+| --- | --- | --- | --- |
+| omitted | kill switch | `boolean` | Off for every visitor until a source, an override or carried claims say `on`. |
+| a number | rollout | `boolean` | On for that sticky percentage of identified visitors ([Rollouts](/docs/flags/rollouts#percentages)). |
+| a function | targeting | `boolean` | Per request: `true` is on, `false` is off, `undefined` falls through to off ([Targeting](/docs/flags/rollouts#targeting)). |
+| a record | weighted variants | the variant name | One of the keys, sticky per visitor, by the weights ([Experiments](/docs/flags/experiments)). |
 
 The first three make a `BoolFlag`, whose variants are `off` and `on`. A record makes a `VariantFlag` typed with its own keys, so `hero(event)` returns `'control' | 'bold'`. A targeting function gets the same request context a read gets, so it can read a cookie, a header, `c.visitor` or a value you keep in a database row, which gives you runtime toggles without a redeploy. It runs once per request that reads the flag, so keep it cheap. Under strict TypeScript, annotate its parameter as `CtxLike`, since the overloads don't type it yet ([#2310](https://github.com/ogygiajs/ogygia/issues/2310)).
 
@@ -51,7 +51,7 @@ export const layout = flag('layout', {
 
 ## Variants
 
-A record's keys are its variants, in the order you write them (with one exception, below). The first key is the **control**: what an unidentified visitor gets, what a layer's other members answer, and what `pick` falls back to. The values are weights, and weights are ratios, not percentages: `{ control: 3, bold: 1 }` is 75/25, and `{ control: 80, bold: 20 }` is 80/20. A weight of 0 or less is never chosen. When every weight is 0 or less, everyone gets the control.
+A record's keys are its variants, in the order you write them (with one exception, below). The first key is the *control*: what an unidentified visitor gets, what a layer's other members answer, and what `pick` falls back to. The values are weights, and weights are ratios, not percentages: `{ control: 3, bold: 1 }` is 75/25, and `{ control: 80, bold: 20 }` is 80/20. A weight of 0 or less is never chosen. When every weight is 0 or less, everyone gets the control.
 
 Don't name a variant with a plain number, such as `'2'` or `'10'`. JavaScript orders integer-like keys before all others, so `{ control: 1, '10': 1 }` has the variants `['10', 'control']`, and `'10'` becomes the control ([#2310](https://github.com/ogygiajs/ogygia/issues/2310)). Write `v2` or `ten` instead.
 
@@ -77,20 +77,20 @@ export const search = flag('search', {
 
 A flag's name is its identity everywhere: the hash that sticks a visitor to a bucket, the key a source answers on, the `?og-exp` override, the decision a federation mount carries, and the [manifest](/docs/flags/manifest). Some rules follow from that:
 
-- **Keep names unique.** Two `flag()` calls with one name share every decision from a source, an override or a shell, and the source is asked about only the later one's variants.
-- **Renaming reshuffles.** A new name hashes every visitor afresh, so renaming a running experiment moves people between buckets.
-- **Avoid `:` and `,`.** The override parses `name:variant` pairs split by commas, so a name with either can't be overridden.
-- **Write the name as a string literal.** The manifest records only calls whose first argument is a literal.
+- *Keep names unique.* Two `flag()` calls with one name share every decision from a source, an override or a shell, and the source is asked about only the later one's variants.
+- *Renaming reshuffles.* A new name hashes every visitor afresh, so renaming a running experiment moves people between buckets.
+- *Avoid `:` and `,`.* The override parses `name:variant` pairs split by commas, so a name with either can't be overridden.
+- *Write the name as a string literal.* The manifest records only calls whose first argument is a literal.
 
 ## Options
 
 The third argument takes three rare options:
 
-| Option     | What it does                                                                                                                                                                                                      |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `layer`    | A group name. Flags that share it never put one visitor in two of their treatments ([Layers](/docs/flags/experiments#layers)).                                                                                    |
-| `value`    | A [Standard Schema](https://standardschema.dev) for a payload the vendor sends with the decision, read with `.value(c)`. A payload that fails it is ignored ([Vendor values](/docs/flags/reading#vendor-values)). |
-| `fallback` | The payload when the source sends none or an invalid one. Give it with `value`, so `.value(c)` always returns something of the schema's type.                                                                     |
+| Option | What it does |
+| --- | --- |
+| `layer` | A group name. Flags that share it never put one visitor in two of their treatments ([Layers](/docs/flags/experiments#layers)). |
+| `value` | A [Standard Schema](https://standardschema.dev) for a payload the vendor sends with the decision, read with `.value(c)`. A payload that fails it is ignored ([Vendor values](/docs/flags/reading#vendor-values)). |
+| `fallback` | The payload when the source sends none or an invalid one. Give it with `value`, so `.value(c)` always returns something of the schema's type. |
 
 ```ts title=src/lib/flags.ts
 import * as v from 'valibot';

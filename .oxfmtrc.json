@@ -5,10 +5,9 @@
 	"printWidth": 100,
 	"trailingComma": "none",
 	"svelte": true,
-	"associations": [{ "files": ["**/*.svx"], "language": "markdown" }],
 	"overrides": [
 		{
-			"files": ["**/*.md", "**/*.svx", "**/*.mdx"],
+			"files": ["**/*.md", "**/*.mdx"],
 			"options": { "embeddedLanguageFormatting": "off" }
 		},
 		{
@@ -35,6 +34,9 @@
 		"apps/palaestra/e2e/bundle-size.snapshot.json",
 		"apps/docs/static/tests/**",
 		"packages/core/test/__snapshots__/region-plan.md",
-		"packages/postrender/test/__snapshots__/requests.md"
+		"packages/postrender/test/__snapshots__/requests.md",
+		"**/*.svx",
+		"apps/docs/src/content/**/*.md",
+		"packages/*/e2e/app/src/**/*.md"
 	]
 }

@@ -22,9 +22,9 @@ const escaped_runtime = '<p>island pages carry <code>data-ogygia-runtime</code>.
 
 describe('page_declares_router_meta', () => {
 	it('is FALSE when a fenced block splits the tag across highlighter spans', () => {
-		// Shiki-style: the `<` is still escaped, so no literal `<meta` survives.
-		const shiki = '<pre><code><span>&lt;</span><span>meta name="ogygia-router"</span></code></pre>';
-		expect(page_declares_router_meta(shiki)).toBe(false);
+		const highlighted =
+			'<pre><code><span>&lt;</span><span>meta name="ogygia-router"</span></code></pre>';
+		expect(page_declares_router_meta(highlighted)).toBe(false);
 	});
 
 	it('is TRUE regardless of attribute order or quote style', () => {

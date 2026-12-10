@@ -38,10 +38,10 @@ export default defineConfig({
 
 A flag decides from its own rule even without the plugin, but keep it listed in every app that reads flags. It does four things:
 
-- **Marks each read.** Calling a flag (or its `pick` or `stamp`) tells the request that its render belongs to one visitor, so [postrender](/docs/flags/caching) never stores one variant of an A/B test for everyone, and a cached server island is never shared across variants. `.value(c)` doesn't mark the render yet ([Vendor values](/docs/flags/reading#vendor-values)).
-- **Records each decision.** The request's decisions are what a [federation mount](/docs/flags/routing#federation) carries to other teams.
-- **Runs the source and the sink.** It asks a [decision source](/docs/flags/sources) once at the start of each request and sends queued [exposures](/docs/flags/experiments#exposures) at its end.
-- **Writes the manifest.** A build writes every flag in the app to the [flag manifest](/docs/flags/manifest).
+- *Marks each read.* Calling a flag (or its `pick` or `stamp`) tells the request that its render belongs to one visitor, so [postrender](/docs/flags/caching) never stores one variant of an A/B test for everyone, and a cached server island is never shared across variants. `.value(c)` doesn't mark the render yet ([Vendor values](/docs/flags/reading#vendor-values)).
+- *Records each decision.* The request's decisions are what a [federation mount](/docs/flags/routing#federation) carries to other teams.
+- *Runs the source and the sink.* It asks a [decision source](/docs/flags/sources) once at the start of each request and sends queued [exposures](/docs/flags/experiments#exposures) at its end.
+- *Writes the manifest.* A build writes every flag in the app to the [flag manifest](/docs/flags/manifest).
 
 Without the plugin, the server says [`flags_plugin_not_running`](/e/flags_plugin_not_running) the first time it sees a flag read, [`flags_source_unprimed`](/e/flags_source_unprimed) when a source is set but never runs, and the build says [`plugin_not_listed`](/e/plugin_not_listed) once for a module that imports `@ogygia/flags`.
 
@@ -78,12 +78,12 @@ Stickiness needs to know who the visitor is. Until you give flags an identity, e
 
 Each read resolves in this order, and the first answer wins:
 
-1. **Override**: `?og-exp=name:variant` in the URL, on the dev server unless you set your own gate, or where that gate allows it ([QA overrides](/docs/flags/overrides)).
-2. **Carried claims**: a decision an upstream shell already made and [signed into a federation hop](/docs/flags/routing#federation).
-3. **Source**: a vendor or your own function, set with `decide({ source })` ([Decision sources](/docs/flags/sources)).
-4. **Layer**: for a flag in a [layer](/docs/flags/experiments#layers), the control unless this flag owns the visitor's lane.
-5. **Native rule**: the flag's targeting function, its weights or its rollout ([Declaring flags](/docs/flags/declaring)).
-6. **Control**: the first variant, or `off`.
+1. *Override*: `?og-exp=name:variant` in the URL, on the dev server unless you set your own gate, or where that gate allows it ([QA overrides](/docs/flags/overrides)).
+2. *Carried claims*: a decision an upstream shell already made and [signed into a federation hop](/docs/flags/routing#federation).
+3. *Source*: a vendor or your own function, set with `decide({ source })` ([Decision sources](/docs/flags/sources)).
+4. *Layer*: for a flag in a [layer](/docs/flags/experiments#layers), the control unless this flag owns the visitor's lane.
+5. *Native rule*: the flag's targeting function, its weights or its rollout ([Declaring flags](/docs/flags/declaring)).
+6. *Control*: the first variant, or `off`.
 
 A flag decides once per request: the first read computes the answer, and every later read in the same request returns it.
 
@@ -110,26 +110,26 @@ The flag, `flag('pricing-live', { static: 50, live: 50 })`, is read in the page'
 
 ## Package contents {#where-to-go-next}
 
-| Page                                          | What it covers                                                                                                                  |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| [Declaring flags](/docs/flags/declaring)      | `flag()`, the four shapes, names and variants, the options, and registration.                                                   |
-| [Reading flags](/docs/flags/reading)          | Calling a flag, `pick`, `value()`, `stamp()`, where flags can be read, islands, and unit tests.                                 |
-| [Visitor identity](/docs/flags/visitor)       | Sticky bucketing, `c.visitor`, the `og-vid` cookie, anonymous visitors, and identity on plain SvelteKit.                        |
-| [Rollouts](/docs/flags/rollouts)              | Kill switches, percentage rollouts, targeting, raising a rollout safely, and gating whole routes.                               |
-| [Experiments](/docs/flags/experiments)        | Weighted variants, layers for mutual exclusion, exposures, batching and `data-og-exp` stamps.                                   |
-| [Decision sources](/docs/flags/sources)       | `decide()`, the source contract, priming, the deadline, failures, and a custom source.                                          |
-| [OpenFeature](/docs/flags/openfeature)        | `openfeature()` and `ofrep()`, their options, and how each treats a flag the vendor doesn't know.                               |
-| [QA overrides](/docs/flags/overrides)         | `?og-exp`, its syntax, and allowing it outside dev.                                                                             |
-| [Routing and federation](/docs/flags/routing) | `when()` gates, `pick` as a page, the router's `flags` option, and decisions carried across teams.                              |
-| [Caching](/docs/flags/caching)                | Postrender, server island caches, prerendered pages and CDNs.                                                                   |
-| [Flag manifest](/docs/flags/manifest)         | The build's inventory of every `flag()` call, and catching flags that outlive their purpose.                                    |
-| [API](/docs/flags/api/flags)                  | The generated reference for `@ogygia/flags`, [`/openfeature`](/docs/flags/api/openfeature) and [`/vite`](/docs/flags/api/vite). |
+| Page | What it covers |
+| --- | --- |
+| [Declaring flags](/docs/flags/declaring) | `flag()`, the four shapes, names and variants, the options, and registration. |
+| [Reading flags](/docs/flags/reading) | Calling a flag, `pick`, `value()`, `stamp()`, where flags can be read, islands, and unit tests. |
+| [Visitor identity](/docs/flags/visitor) | Sticky bucketing, `c.visitor`, the `og-vid` cookie, anonymous visitors, and identity on plain SvelteKit. |
+| [Rollouts](/docs/flags/rollouts) | Kill switches, percentage rollouts, targeting, raising a rollout safely, and gating whole routes. |
+| [Experiments](/docs/flags/experiments) | Weighted variants, layers for mutual exclusion, exposures, batching and `data-og-exp` stamps. |
+| [Decision sources](/docs/flags/sources) | `decide()`, the source contract, priming, the deadline, failures, and a custom source. |
+| [OpenFeature](/docs/flags/openfeature) | `openfeature()` and `ofrep()`, their options, and how each treats a flag the vendor doesn't know. |
+| [QA overrides](/docs/flags/overrides) | `?og-exp`, its syntax, and allowing it outside dev. |
+| [Routing and federation](/docs/flags/routing) | `when()` gates, `pick` as a page, the router's `flags` option, and decisions carried across teams. |
+| [Caching](/docs/flags/caching) | Postrender, server island caches, prerendered pages and CDNs. |
+| [Flag manifest](/docs/flags/manifest) | The build's inventory of every `flag()` call, and catching flags that outlive their purpose. |
+| [API](/docs/flags/api/flags) | The generated reference for `@ogygia/flags`, [`/openfeature`](/docs/flags/api/openfeature) and [`/vite`](/docs/flags/api/vite). |
 
 ## Integrations {#with-other-packages}
 
-- **[@ogygia/router](/docs/router/overview)** gives every flag the visitor declared once on the table, picks a page per variant with `hero.pick({ control: Hero, bold: HeroBold })`, and gates a whole route with [`when(checkout, page(NewCheckout))`](/docs/router/routes#when).
-- **[@ogygia/postrender](/docs/postrender/overview)** never stores a page whose render read a flag, so one visitor's variant is never served to everyone.
-- **[@ogygia/federation](/docs/federation/overview)** carries every decision across a mount, so a visitor sees the same variant in each team's part of the page.
+- *[@ogygia/router](/docs/router/overview)* gives every flag the visitor declared once on the table, picks a page per variant with `hero.pick({ control: Hero, bold: HeroBold })`, and gates a whole route with [`when(checkout, page(NewCheckout))`](/docs/router/routes#when).
+- *[@ogygia/postrender](/docs/postrender/overview)* never stores a page whose render read a flag, so one visitor's variant is never served to everyone.
+- *[@ogygia/federation](/docs/federation/overview)* carries every decision across a mount, so a visitor sees the same variant in each team's part of the page.
 
 ## Moved sections {#moved}
 
@@ -147,7 +147,7 @@ These sections used to be on the single Flags & experiments page. Each now lives
 - <a id="sources-reference-openfeatureclient-options" href="/docs/flags/openfeature#openfeature">openfeature(client, options?)</a>, in OpenFeature
 - <a id="sources-reference-ofrepoptions" href="/docs/flags/openfeature#ofrep">ofrep(options)</a>, in OpenFeature
 - <a id="sources-reference-a-custom-source" href="/docs/flags/sources#custom-sources">A custom source</a>, in Decision sources
-- <a id="sources-reference-prime-flags-and-flush-exposures" href="/docs/flags/sources#outside-a-request">prime_flags() and flush_exposures()</a>, in Decision sources
+- <a id="sources-reference-prime-flags-and-flush-exposures" href="/docs/flags/sources#outside-a-request">prime\_flags() and flush\_exposures()</a>, in Decision sources
 - <a id="qa-override" href="/docs/flags/overrides">QA override</a>, in QA overrides
 - <a id="mutual-exclusion-the-layer-option" href="/docs/flags/experiments#layers">Mutual exclusion</a>, in Experiments
 - <a id="measurement-decide-exposure" href="/docs/flags/experiments#exposures">Measurement</a>, in Experiments

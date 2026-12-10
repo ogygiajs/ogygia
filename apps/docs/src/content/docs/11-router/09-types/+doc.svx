@@ -33,10 +33,10 @@ The types come from what you wrote in the table: the patterns, the loads' return
 
 `App` has one key per route and one per layout:
 
-| Key                                        | Holds                                                            |
-| ------------------------------------------ | ---------------------------------------------------------------- |
-| A page's pattern, `'/posts/[slug]'`        | `{ data, form, params, search }`                                 |
-| A layout's name in parentheses, `'(app)'`  | `{ data, children }`                                             |
+| Key | Holds |
+| --- | --- |
+| A page's pattern, `'/posts/[slug]'` | `{ data, form, params, search }` |
+| A layout's name in parentheses, `'(app)'` | `{ data, children }` |
 | An endpoint's pattern, `'/api/posts/[id]'` | One key per verb, in lowercase, each `{ out, in }`, and `params` |
 
 - A page's `data` is what every load on its branch returns, merged: each layout's around it, then its own. A load that may return a `Response` adds only its other arm.
@@ -64,13 +64,13 @@ Declaring the props as `App['/posts/[slug]']` is the check. If the load stops re
 
 Every kind of segment gives its param a type:
 
-| Pattern             | `params`            |
-| ------------------- | ------------------- |
-| `/about`            | `{}`                |
-| `/docs/[slug]`      | `{ slug: string }`  |
-| `/[[lang]]/docs`    | `{ lang?: string }` |
-| `/files/[...path]`  | `{ path: string }`  |
-| `/report/[id].json` | `{ id: string }`    |
+| Pattern | `params` |
+| --- | --- |
+| `/about` | `{}` |
+| `/docs/[slug]` | `{ slug: string }` |
+| `/[[lang]]/docs` | `{ lang?: string }` |
+| `/files/[...path]` | `{ path: string }` |
+| `/report/[id].json` | `{ id: string }` |
 
 The params are strict: inside the table, reading `c.params.slug` on a route that has no `slug` is a type error, in a load, an action or a handler. `Params<'/docs/[slug]'>` gives the same type anywhere.
 
@@ -144,11 +144,11 @@ Endpoints have no `search` schema. Their body has one: see [Validate a request b
 
 Inside the table, the key types everything. Code in another file needs a pattern to type its `c`. Check it with `satisfies`, which types `c` and keeps the function's own return type, the part `App` reads:
 
-| Helper                       | Types                                                                     |
-| ---------------------------- | ------------------------------------------------------------------------- |
-| `Load<'/pattern'>`           | A load. See [Write a load outside the table](/docs/router/loads#outside). |
-| `Action<'/pattern'>`         | A form action.                                                            |
-| `Handler<'/pattern', Input>` | An endpoint handler, with `c.input` typed as `Input`.                     |
+| Helper | Types |
+| --- | --- |
+| `Load<'/pattern'>` | A load. See [Write a load outside the table](/docs/router/loads#outside). |
+| `Action<'/pattern'>` | A form action. |
+| `Handler<'/pattern', Input>` | An endpoint handler, with `c.input` typed as `Input`. |
 
 Don't annotate with these (`const l: Load<'/p'> = …`): an annotation sets the return type to `unknown`, so `data`, `form` or the endpoint's `out` loses its type. The API page still shows an annotation for `Load`; see [below](#api-page).
 
@@ -196,12 +196,12 @@ export const router = routes({
 
 The [API page](/docs/router/api/router) is generated from the package's own descriptions, and two of them are behind. Where they differ, this guide is right:
 
-- **`Router.fetch`** says it returns `null` on no match. Under a `base`, an unmatched path gets a `404` response; see [An unmatched path](/docs/router/errors#unmatched).
-- **`when()`** says a gated-off route under a `base` gets the app's error page. `miss` answers first, and a request that doesn't ask for HTML gets plain text; see [An unmatched path](/docs/router/errors#unmatched).
+- *`Router.fetch`* says it returns `null` on no match. Under a `base`, an unmatched path gets a `404` response; see [An unmatched path](/docs/router/errors#unmatched).
+- *`when()`* says a gated-off route under a `base` gets the app's error page. `miss` answers first, and a request that doesn't ask for HTML gets plain text; see [An unmatched path](/docs/router/errors#unmatched).
 
 ## Limits
 
-- **The table-wide load.** What `routes(table, { load })` returns merges into every page's `data` at run time, but it isn't in `App` ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)). Return those keys from a layout's load too if components need them typed, or read them in islands through `page.data`.
-- **Islands reading `page`.** `page.data` from `$app/state` is typed by Kit's global `App.PageData`, not by the table. Declare the keys there, or pass values in as props.
-- **`form` before a post.** `App['/path']['form']` includes `null`; on a `GET` the prop is actually `undefined` ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)). Read it with `form?.x`, which handles both.
-- **`c.href()`** takes any string pattern. Use `router.href()` for a checked one.
+- *The table-wide load.* What `routes(table, { load })` returns merges into every page's `data` at run time, but it isn't in `App` ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)). Return those keys from a layout's load too if components need them typed, or read them in islands through `page.data`.
+- *Islands reading `page`.* `page.data` from `$app/state` is typed by Kit's global `App.PageData`, not by the table. Declare the keys there, or pass values in as props.
+- *`form` before a post.* `App['/path']['form']` includes `null`; on a `GET` the prop is actually `undefined` ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)). Read it with `form?.x`, which handles both.
+- *`c.href()`* takes any string pattern. Use `router.href()` for a checked one.

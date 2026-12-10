@@ -36,8 +36,8 @@ pnpm add satori satori-html @resvg/resvg-js
 
 Name the card once, in a module. `import.meta.og.image.card(component, options)` takes the component's path, relative to the file like an import, and three options, all required:
 
-- **`width`** and **`height`**: the PNG's size in pixels, whole numbers from 1 to 99999.
-- **`fonts`**: the faces it draws text with, at least one.
+- *`width`* and *`height`*: the PNG's size in pixels, whole numbers from 1 to 99999.
+- *`fonts`*: the faces it draws text with, at least one.
 
 Like the image macro, its arguments must be written out in place. The type parameter is the props type, so a call with the wrong props doesn't compile. A path that isn't a `.svelte` file, or a bad `width` or `height`, fails the build with [`image_option_invalid`](/e/image_option_invalid); a missing component with [`image_not_found`](/e/image_not_found).
 
@@ -67,9 +67,9 @@ The component renders with the card's props, on the server, like a page. Its sco
 
 The CSS is satori's, a subset:
 
-- **What works**: flexbox, sizes, margins and padding, borders and radii, colors and gradients, `position: absolute`, transforms, opacity, fonts and text.
-- **What doesn't**: grid, floats and `z-index`, and `calc()` and CSS variables only work in some places.
-- **An element with more than one child** needs `display: flex`.
+- *What works*: flexbox, sizes, margins and padding, borders and radii, colors and gradients, `position: absolute`, transforms, opacity, fonts and text.
+- *What doesn't*: grid, floats and `z-index`, and `calc()` and CSS variables only work in some places.
+- *An element with more than one child* needs `display: flex`.
 
 What satori can't draw fails the build, or the request, with [`image_card_css`](/e/image_card_css), naming the property and the card.
 
@@ -115,9 +115,9 @@ What satori can't draw fails the build, or the request, with [`image_card_css`](
 
 A card can show images, but its engine never fetches them itself: satori would fetch any address the markup names, private ones included. ogygia reads every address the markup names (an `<img src>`, an SVG `<image href>`, a style's `url()`, any element's `src`, an SVG element's `href`) and hands the bytes over. Each one may be:
 
-- **an image of the build**: the `src` of an `import.meta.og.image()` descriptor, or an asset the server imports. Not a `static/` file, which the live endpoint can't read.
-- **an `http(s)` URL on a host `image({ remote: { hosts } })` lists**, fetched under its `maxBytes`, `timeout` and private-address rule, like `remoteImage()`.
-- **a `data:` URL**.
+- *an image of the build*: the `src` of an `import.meta.og.image()` descriptor, or an asset the server imports. Not a `static/` file, which the live endpoint can't read.
+- *an `http(s)` URL on a host `image({ remote: { hosts } })` lists*, fetched under its `maxBytes`, `timeout` and private-address rule, like `remoteImage()`.
+- *a `data:` URL*.
 
 Its bytes must be PNG, JPEG, GIF, WebP, AVIF or TIFF. Anything else fails with [`image_card_source`](/e/image_card_source): a relative path, a `static/` file, an SVG `data:` URL, `<Img>`'s signed file URLs, a URL with no `remote` set, a `url(` with no closing paren. A `#…` reference inside the card's own SVG isn't an address, and a link's `href` names no image, so both are left alone.
 
@@ -219,15 +219,15 @@ This site draws a card for every docs page the same way. Below is the one for th
 
 A card is a function of its props and the images it shows: the same props and the same image bytes draw the same PNG. Its id holds a digest of every module and font the card is made from and the engine's versions, so changing a child component, its CSS or a font names new files.
 
-| Page                                 | Made by                                                                            |
-| ------------------------------------ | ---------------------------------------------------------------------------------- |
-| prerendered                          | the build, under `_app/immutable/og/` (`c…-1200x630.png`)                          |
-| rendered on request, Node or Vercel  | the image endpoint, on the first ask, kept forever (or `remote.maxAge`, see below) |
-| rendered on request, Workers or edge | the build's file, when a prerendered page named the same card and props            |
-| dev                                  | the dev server, again after each edit                                              |
+| Page | Made by |
+| --- | --- |
+| prerendered | the build, under `_app/immutable/og/` (`c…-1200x630.png`) |
+| rendered on request, Node or Vercel | the image endpoint, on the first ask, kept forever (or `remote.maxAge`, see below) |
+| rendered on request, Workers or edge | the build's file, when a prerendered page named the same card and props |
+| dev | the dev server, again after each edit |
 
-**A card that shows a remote image** is a remote file: the host can change the picture behind a URL. A server that draws it keeps it, and sends it to be kept, until the end of the current `remote.maxAge` window, never `immutable`, and draws it again after. The build names its file by the bytes it got, which it asks the host for again on every build. A card that shows only the build's images is kept forever. A remote host that refuses a card's image answers the card's file with the same status as the image itself (`404`, `413`, `502`, `504`, as listed under [When the host fails](/docs/image/remote#refused)), and a full fetch line `503`.
+*A card that shows a remote image* is a remote file: the host can change the picture behind a URL. A server that draws it keeps it, and sends it to be kept, until the end of the current `remote.maxAge` window, never `immutable`, and draws it again after. The build names its file by the bytes it got, which it asks the host for again on every build. A card that shows only the build's images is kept forever. A remote host that refuses a card's image answers the card's file with the same status as the image itself (`404`, `413`, `502`, `504`, as listed under [When the host fails](/docs/image/remote#refused)), and a full fetch line `503`.
 
-**On Workers or another edge runtime**, satori and resvg can't run. A page rendered on request names its card's file as always, and the Worker serves it from the build's static files when a prerendered page made the same card with the same props and it shows no remote image (the build names one that does by the bytes it got, which the Worker can't know). Otherwise it answers `404` and says [`image_no_encoder`](/e/image_no_encoder). A build for such an adapter with a card says so once. Prerender the pages that show cards, or have a prerendered page name the cards your live pages show. The same goes for an `<Img>` of a card: its resized files are served only when a prerendered page laid out the same card the same way, and otherwise answer `404`.
+*On Workers or another edge runtime*, satori and resvg can't run. A page rendered on request names its card's file as always, and the Worker serves it from the build's static files when a prerendered page made the same card with the same props and it shows no remote image (the build names one that does by the bytes it got, which the Worker can't know). Otherwise it answers `404` and says [`image_no_encoder`](/e/image_no_encoder). A build for such an adapter with a card says so once. Prerender the pages that show cards, or have a prerendered page name the cards your live pages show. The same goes for an `<Img>` of a card: its resized files are served only when a prerendered page laid out the same card the same way, and otherwise answer `404`.
 
-**A Vercel function** runs Node, so it draws cards like any Node server. The build names satori's text shaper (a WebAssembly file it reads by a path Vercel's file tracing can't see) in the card's server chunk, so the function bundle keeps it.
+*A Vercel function* runs Node, so it draws cards like any Node server. The build names satori's text shaper (a WebAssembly file it reads by a path Vercel's file tracing can't see) in the card's server chunk, so the function bundle keeps it.

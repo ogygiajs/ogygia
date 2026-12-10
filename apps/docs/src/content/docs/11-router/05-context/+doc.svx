@@ -33,22 +33,22 @@ export const router = routes({
 
 ## Members
 
-| Member                                         | What it is                                                                                                         |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `c.params`                                     | The path params, typed by the route's key, or the [`params` schema's](/docs/router/types#params) output.           |
-| `c.search`                                     | The query: one string per key, first value wins. Or the [`search` schema's](/docs/router/types#search) output.     |
-| `c.input`                                      | An endpoint's validated JSON body, with a [body schema](/docs/router/endpoints#body). Otherwise `undefined`.       |
-| `c.url`, `c.request`                           | The request's URL and the `Request`.                                                                               |
-| `c.route.id`                                   | The matched pattern, like `/posts/[slug]`. `''` in `miss`.                                                         |
-| `c.fetch`                                      | Kit's `fetch`, which forwards cookies and answers same-origin requests in-process. The global `fetch` outside Kit. |
-| `c.cookies`                                    | Kit's cookies. See [below](#cookies).                                                                              |
-| `c.locals`, `c.platform`, `c.getClientAddress` | Kit's, from the request event.                                                                                     |
-| `c.setHeaders(headers)`                        | Sets headers on the response. See [below](#headers).                                                               |
-| `c.event`                                      | Kit's whole `RequestEvent`.                                                                                        |
-| `c.json()`, `c.text()`, `c.redirect()`         | Build a `Response`. See [What a handler can return](/docs/router/endpoints#returns).                               |
-| `c.href(pattern, params)`                      | A URL to a route of this table, with its `base`. See [Build a link](/docs/router/routes#href).                     |
-| `c.state`                                      | A plain object for this request only, for a guard to hand something to a later load or handler.                    |
-| `c.visitor`                                    | Who's asking. See [below](#visitor).                                                                               |
+| Member | What it is |
+| --- | --- |
+| `c.params` | The path params, typed by the route's key, or the [`params` schema's](/docs/router/types#params) output. |
+| `c.search` | The query: one string per key, first value wins. Or the [`search` schema's](/docs/router/types#search) output. |
+| `c.input` | An endpoint's validated JSON body, with a [body schema](/docs/router/endpoints#body). Otherwise `undefined`. |
+| `c.url`, `c.request` | The request's URL and the `Request`. |
+| `c.route.id` | The matched pattern, like `/posts/[slug]`. `''` in `miss`. |
+| `c.fetch` | Kit's `fetch`, which forwards cookies and answers same-origin requests in-process. The global `fetch` outside Kit. |
+| `c.cookies` | Kit's cookies. See [below](#cookies). |
+| `c.locals`, `c.platform`, `c.getClientAddress` | Kit's, from the request event. |
+| `c.setHeaders(headers)` | Sets headers on the response. See [below](#headers). |
+| `c.event` | Kit's whole `RequestEvent`. |
+| `c.json()`, `c.text()`, `c.redirect()` | Build a `Response`. See [What a handler can return](/docs/router/endpoints#returns). |
+| `c.href(pattern, params)` | A URL to a route of this table, with its `base`. See [Build a link](/docs/router/routes#href). |
+| `c.state` | A plain object for this request only, for a guard to hand something to a later load or handler. |
+| `c.visitor` | Who's asking. See [below](#visitor). |
 
 `c.cookies`, `c.locals`, `c.platform`, `c.getClientAddress` and `c.event` come from Kit, so they're typed as possibly `undefined`. Served from Kit through `router.handle` or a catch-all route that passes the event, they're always there. A table called with `router.fetch(request)` and no event, in a test say, doesn't have them. `c.setHeaders` is typed as possibly `undefined` too, but it's always there, event or not ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)); write `c.setHeaders?.(…)` to satisfy the type.
 
@@ -58,10 +58,10 @@ Each request gets its own `c`. The page's loads, its action and its gate all see
 
 `c.setHeaders({ name: value })` sets headers on the response the router builds, from a load, an action or a handler. Use it rather than `c.event.setHeaders`: Kit's own reaches only responses Kit builds through `resolve()`, which a table served from the hook skips.
 
-- **Once per header, per request.** `c.setHeaders` also hands the headers to Kit, and Kit answers `500` when the same header is set twice in one request: a layout's load and the page's load both setting `x-robots-tag`, say. Set each header in one place. `server-timing` is the exception, which Kit joins; from the hook, though, only the last value set reaches the response.
-- **Not `set-cookie`.** Kit refuses it in `setHeaders` (a `500`). Use [`c.cookies`](#cookies).
-- **`cache-control` depends on [how the table is served](/docs/router/serve#modes).** A page, and JSON from a returned value or `c.json()`, already carry `cache-control: no-store`. From the hook, a header the response already has isn't replaced, so `c.setHeaders({ 'cache-control': … })` has no effect there. From a catch-all route, Kit applies it on top and it does replace `no-store`. For an endpoint served either way, pass the header to `c.json(data, { headers })` or return your own `Response`.
-- **A `Response` you got from `fetch()`** has headers that can't be changed. Returning one from a handler in a request where `c.setHeaders` was called answers `500`. Copy it first: `new Response(res.body, res)`.
+- *Once per header, per request.* `c.setHeaders` also hands the headers to Kit, and Kit answers `500` when the same header is set twice in one request: a layout's load and the page's load both setting `x-robots-tag`, say. Set each header in one place. `server-timing` is the exception, which Kit joins; from the hook, though, only the last value set reaches the response.
+- *Not `set-cookie`.* Kit refuses it in `setHeaders` (a `500`). Use [`c.cookies`](#cookies).
+- *`cache-control` depends on [how the table is served](/docs/router/serve#modes).* A page, and JSON from a returned value or `c.json()`, already carry `cache-control: no-store`. From the hook, a header the response already has isn't replaced, so `c.setHeaders({ 'cache-control': … })` has no effect there. From a catch-all route, Kit applies it on top and it does replace `no-store`. For an endpoint served either way, pass the header to `c.json(data, { headers })` or return your own `Response`.
+- *A `Response` you got from `fetch()`* has headers that can't be changed. Returning one from a handler in a request where `c.setHeaders` was called answers `500`. Copy it first: `new Response(res.body, res)`.
 
 These rough edges are tracked in [#2293](https://github.com/ogygiajs/ogygia/issues/2293).
 

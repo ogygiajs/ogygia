@@ -52,25 +52,36 @@ export class BuildCache<T> {
 		}
 	}
 
-	get(key: string): T | null {
+	/** The absolute path `key`'s entry lives at, or `null` when the cache is unavailable. */
+	file(key: string): string | null {
 		const d = this.dir();
-		if (!d) return null;
+		return d === null ? null : path.join(d, `${key}.json`);
+	}
+
+	get(key: string): T | null {
+		const f = this.file(key);
+		if (!f) return null;
 		try {
-			return JSON.parse(fs.readFileSync(path.join(d, `${key}.json`), 'utf8')) as T;
+			return JSON.parse(fs.readFileSync(f, 'utf8')) as T;
 			// oxlint-disable-next-line ogygia/no-silent-failures -- an absent or torn entry is a miss; the caller recomputes and sets it
 		} catch {
 			return null;
 		}
 	}
 
-	set(key: string, value: T): void {
-		const d = this.dir();
-		if (!d) return;
+	/** Write `key`'s entry whole (a temp file, then a rename). Returns the path it wrote, or `null`
+	 *  when nothing was written. */
+	set(key: string, value: T): string | null {
+		const f = this.file(key);
+		if (!f) return null;
 		try {
-			const tmp = path.join(d, `${key}.${process.pid}.tmp`);
+			const tmp = `${f}.${process.pid}.tmp`;
 			fs.writeFileSync(tmp, JSON.stringify(value));
-			fs.renameSync(tmp, path.join(d, `${key}.json`));
-			// oxlint-disable-next-line ogygia/no-silent-failures -- best effort; a failed write means a recompute next time
-		} catch {}
+			fs.renameSync(tmp, f);
+			return f;
+			// oxlint-disable-next-line ogygia/no-silent-failures -- best effort; a failed write is a miss next time, and the caller is told
+		} catch {
+			return null;
+		}
 	}
 }

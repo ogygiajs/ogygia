@@ -9,7 +9,7 @@ related:
 
 Some parts of a page depend on the request but don't need to be interactive: a greeting with the visitor's name, a "3 unread" count, a panel backed by a slow service. Rendering them in the page's own pass makes the whole page personal, and as slow as its slowest part.
 
-A **server island** leaves a hole instead. The page ships with a fallback in that spot, and once the page has loaded, the browser fetches the real HTML from your server and swaps it in. Nothing hydrates, because it's server HTML arriving late, so it ships no JavaScript. You make one by marking the import with `render: 'deferred'`:
+A *server island* leaves a hole instead. The page ships with a fallback in that spot, and once the page has loaded, the browser fetches the real HTML from your server and swaps it in. Nothing hydrates, because it's server HTML arriving late, so it ships no JavaScript. You make one by marking the import with `render: 'deferred'`:
 
 ```svelte title=src/routes/+page.svelte
 <script>
@@ -44,7 +44,7 @@ The demo below is a real server island. Its time stamp is set when the hole's HT
   </ServerGreeting>
 </div>
 
-To watch the round trip, press **↻** below. The frame loads the same server island again: the hole goes back to its fallback, fetches fresh HTML and swaps it in. The time changes every time, because a server island isn't cached by default. The server in this demo waits 600ms before it renders, so the fallback stays long enough to see.
+To watch the round trip, press *↻* below. The frame loads the same server island again: the hole goes back to its fallback, fetches fresh HTML and swaps it in. The time changes every time, because a server island isn't cached by default. The server in this demo waits 600ms before it renders, so the fallback stays long enough to see.
 
 <div class="doc-demo">
   <ReplayFrame src="/demo/deferred" title="Server island demo" label="/demo/deferred · a server island" note="press ↻ to fetch the hole again" />
@@ -190,7 +190,7 @@ In the example, the unread count arrives when the browser is idle, and the revie
 
 With `fetch: 'interaction'`, the hole is fetched only when the visitor reaches for it. That suits content that is large and only sometimes needed: the deeper levels of a nav menu, a filter panel, a details drawer. The fallback is what the page shows meanwhile, such as the menu's first two levels.
 
-The trigger is the first hover, focus, touch or key press anywhere inside the fallback. The HTML usually arrives before the visitor opens anything, and it is **morphed** into the fallback rather than swapped, so a menu that is already open stays open and focus stays put. Nothing is replayed; the fallback handles the gesture itself.
+The trigger is the first hover, focus, touch or key press anywhere inside the fallback. The HTML usually arrives before the visitor opens anything, and it is *morphed* into the fallback rather than swapped, so a menu that is already open stays open and focus stays put. Nothing is replayed; the fallback handles the gesture itself.
 
 ```svelte title=src/lib/Nav.svelte
 <script>
@@ -310,24 +310,24 @@ export const prerender = true;
 
 ## Limits and failures {#limits}
 
-- **Props travel in the URL.** A hole's props are serialized into its signed URL, up to 8192 characters once encoded. Past that the render fails with [`hole_props_too_large`](/e/hole_props_too_large). Pass an id and look the record up on the server.
-- **Props are readable.** They sit base64-encoded in the URL and in the page's HTML, signed but not encrypted, and a renewable URL replays them. Keep hole props to routing keys (an id, a locale), and read anything private on the server at render time.
-- **URLs expire.** A hole's URL is valid for `ttl` seconds: 3600 by default, held between 60 and 86400. Prerendered and postrendered pages sign for 10 years. A page a load marks `public, s-maxage=N` signs for at least 2×N seconds, so the URL outlives the shared cache's copy. A hole not bound to a session, on a page cached by a CDN, renews itself for up to `maxPageAge` seconds after it expires (default 8 days; `0` turns renewal off). See [`ttl`](/docs/reference/api#ogygiavite-ttl).
-- **URLs can be bound to a session.** With `ogygia({ sessionCookie: 'name' })`, each hole's signature includes that cookie, so a copied URL fails without the visitor's cookie. It's off by default. A hole bound to a session never renews.
-- **A failed fetch keeps the fallback.** The browser tries three times, half a second and then a second apart. Offline, it waits until the browser is back online. Then the fallback stays, and dev logs [`region_fetch_failed`](/e/region_fetch_failed).
-- **A refused URL keeps the fallback.** A signature that doesn't check out is answered `403` with an `x-ogygia-deny` reason, logged as [`region_answer_denied`](/e/region_answer_denied). The usual cause is two deployments with different secrets. When the reason points at the server rather than the request (a signature or key from another build), the browser asks once more after half a second, since during a rolling deploy the second ask may reach a server of the page's own build.
-- **A render that throws keeps the fallback.** The endpoint answers `500` and logs the error on the server only ([`region_render_failed`](/e/region_render_failed)).
-- **A render has 10 seconds.** Past that, it's abandoned: the endpoint answers `500`, the page keeps the fallback, and the server logs [`region_render_failed`](/e/region_render_failed) (and [`region_render_abandoned`](/e/region_render_abandoned) the first time). Give a slow upstream fetch a timeout of its own.
-- **A redirected answer keeps the fallback.** When a handle in front of `ogygia.handle()` answers the hole's request itself, say an auth redirect to `/login` or a 404 page, the browser refuses the answer, doesn't retry, and warns [`region_answer_redirected`](/e/region_answer_redirected). Let the endpoint path (`/__ogygia__` by default) through that handle.
-- **The endpoint is rate limited** per client address, 60 requests a minute by default. Each hole counts as one request, including each hole in a batch. A request with no client address gets `429`. Behind a proxy, tell your adapter which header holds the visitor's address. Change the limit with `ogygia({ rateLimit: { max, windowMs } })`, or turn it off with `rateLimit: false`. See [`rateLimit`](/docs/reference/api#ogygiavite-ratelimit).
-- **Context set by the page doesn't reach it.** The hole renders alone, so it doesn't see the page's context. Read context in a nested `wake` island instead. See [Context](/docs/data-state/state-context#context).
+- *Props travel in the URL.* A hole's props are serialized into its signed URL, up to 8192 characters once encoded. Past that the render fails with [`hole_props_too_large`](/e/hole_props_too_large). Pass an id and look the record up on the server.
+- *Props are readable.* They sit base64-encoded in the URL and in the page's HTML, signed but not encrypted, and a renewable URL replays them. Keep hole props to routing keys (an id, a locale), and read anything private on the server at render time.
+- *URLs expire.* A hole's URL is valid for `ttl` seconds: 3600 by default, held between 60 and 86400. Prerendered and postrendered pages sign for 10 years. A page a load marks `public, s-maxage=N` signs for at least 2×N seconds, so the URL outlives the shared cache's copy. A hole not bound to a session, on a page cached by a CDN, renews itself for up to `maxPageAge` seconds after it expires (default 8 days; `0` turns renewal off). See [`ttl`](/docs/reference/api#ogygiavite-ttl).
+- *URLs can be bound to a session.* With `ogygia({ sessionCookie: 'name' })`, each hole's signature includes that cookie, so a copied URL fails without the visitor's cookie. It's off by default. A hole bound to a session never renews.
+- *A failed fetch keeps the fallback.* The browser tries three times, half a second and then a second apart. Offline, it waits until the browser is back online. Then the fallback stays, and dev logs [`region_fetch_failed`](/e/region_fetch_failed).
+- *A refused URL keeps the fallback.* A signature that doesn't check out is answered `403` with an `x-ogygia-deny` reason, logged as [`region_answer_denied`](/e/region_answer_denied). The usual cause is two deployments with different secrets. When the reason points at the server rather than the request (a signature or key from another build), the browser asks once more after half a second, since during a rolling deploy the second ask may reach a server of the page's own build.
+- *A render that throws keeps the fallback.* The endpoint answers `500` and logs the error on the server only ([`region_render_failed`](/e/region_render_failed)).
+- *A render has 10 seconds.* Past that, it's abandoned: the endpoint answers `500`, the page keeps the fallback, and the server logs [`region_render_failed`](/e/region_render_failed) (and [`region_render_abandoned`](/e/region_render_abandoned) the first time). Give a slow upstream fetch a timeout of its own.
+- *A redirected answer keeps the fallback.* When a handle in front of `ogygia.handle()` answers the hole's request itself, say an auth redirect to `/login` or a 404 page, the browser refuses the answer, doesn't retry, and warns [`region_answer_redirected`](/e/region_answer_redirected). Let the endpoint path (`/__ogygia__` by default) through that handle.
+- *The endpoint is rate limited* per client address, 60 requests a minute by default. Each hole counts as one request, including each hole in a batch. A request with no client address gets `429`. Behind a proxy, tell your adapter which header holds the visitor's address. Change the limit with `ogygia({ rateLimit: { max, windowMs } })`, or turn it off with `rateLimit: false`. See [`rateLimit`](/docs/reference/api#ogygiavite-ratelimit).
+- *Context set by the page doesn't reach it.* The hole renders alone, so it doesn't see the page's context. Read context in a nested `wake` island instead. See [Context](/docs/data-state/state-context#context).
 
 When the HTML lands, the region gets `data-hydrated` and fires a bubbling `ogygia:server` event. A kept fallback fires the same event.
 
 ## Do and don't
 
-- **Do** give every server island an `ogygiaFallback` the same size as its content.
-- **Do** use server islands where a part is personal. On an SPA navigation, the next page's `load` holes arrive in one request. On a full page load each hole is its own request, and every hole counts against the [rate limit](#limits).
-- **Do** use `keepFallback()` when the fallback is right for most visitors.
-- **Don't** use a server island for interactive UI. That's a [client island](/docs/regions/client-islands). For content that is personal and interactive, nest a `wake` island inside it.
-- **Don't** pass whole records as props. Pass ids.
+- *Do* give every server island an `ogygiaFallback` the same size as its content.
+- *Do* use server islands where a part is personal. On an SPA navigation, the next page's `load` holes arrive in one request. On a full page load each hole is its own request, and every hole counts against the [rate limit](#limits).
+- *Do* use `keepFallback()` when the fallback is right for most visitors.
+- *Don't* use a server island for interactive UI. That's a [client island](/docs/regions/client-islands). For content that is personal and interactive, nest a `wake` island inside it.
+- *Don't* pass whole records as props. Pass ids.

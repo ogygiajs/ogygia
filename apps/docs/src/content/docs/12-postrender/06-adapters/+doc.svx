@@ -54,12 +54,12 @@ interface PostrenderStore {
 
 Each method has a rule to keep:
 
-- **`get`** returns what `put` was given for that key, or `null`. Don't change the entry.
-- **`put`** should expire the entry after `ttl` seconds, so old pages stop taking room. Postrender also checks each page's age against its `created` time when it reads it, so a store with no expiry still never serves a page past its TTL.
-- **`put` gets a `ttl` of ten years for one key.** Postrender keeps a record of the last build under a key that starts with a NUL character (`\0`), so not every key is a path, and that record has to outlive any page. Don't cap `ttl` at a day.
-- **`evict`** removes one key.
-- **`evictWhere`** gets a prefix that starts with `/` and has no trailing slash, except `/` itself. Remove the key equal to the prefix and every key under `prefix + '/'`, never a sibling: `/fr` removes `/fr`, `/fr/` and `/fr/about`, not `/fresh`. `/` removes every page, and should leave the NUL-prefixed record.
-- **`evictByTag`** removes every key whose `put` carried the tag in `tags`, and returns those keys, which postrender then purges at every edge. Every page carries a tag for the build that stored it and one per data source it read. Without `evictByTag`, a clear by source logs [`postrender_store_no_evict_by_tag`](/e/postrender_store_no_evict_by_tag) and clears nothing. The same warning comes on the first request after each new build, since the deploy can't clear the old build's pages early (they're still never served), and on each federation [thaw notice](/docs/federation/thaw).
+- *`get`* returns what `put` was given for that key, or `null`. Don't change the entry.
+- *`put`* should expire the entry after `ttl` seconds, so old pages stop taking room. Postrender also checks each page's age against its `created` time when it reads it, so a store with no expiry still never serves a page past its TTL.
+- *`put` gets a `ttl` of ten years for one key.* Postrender keeps a record of the last build under a key that starts with a NUL character (`\0`), so not every key is a path, and that record has to outlive any page. Don't cap `ttl` at a day.
+- *`evict`* removes one key.
+- *`evictWhere`* gets a prefix that starts with `/` and has no trailing slash, except `/` itself. Remove the key equal to the prefix and every key under `prefix + '/'`, never a sibling: `/fr` removes `/fr`, `/fr/` and `/fr/about`, not `/fresh`. `/` removes every page, and should leave the NUL-prefixed record.
+- *`evictByTag`* removes every key whose `put` carried the tag in `tags`, and returns those keys, which postrender then purges at every edge. Every page carries a tag for the build that stored it and one per data source it read. Without `evictByTag`, a clear by source logs [`postrender_store_no_evict_by_tag`](/e/postrender_store_no_evict_by_tag) and clears nothing. The same warning comes on the first request after each new build, since the deploy can't clear the old build's pages early (they're still never served), and on each federation [thaw notice](/docs/federation/thaw).
 
 A method may throw. A `get` that throws is a miss, a `put` that throws is skipped, and a failed `evict` is logged; see [When a store or edge fails](/docs/postrender/stores#failures).
 
@@ -149,8 +149,8 @@ export class KvPageStore implements PostrenderStore {
 
 `PostrenderEntry` is one of two shapes. A store doesn't need to read them, only keep them:
 
-- **A page**: `{ kind: 'page', html, headers, created, build?, head_end?, stitch? }`. `headers` are the ones every hit is sent with, `created` is when it was stored (milliseconds since 1970), `build` is the build that stored it, `head_end` is where `</head>` is in `html`, and `stitch` marks a page with a `stitch: 'serve'` hole.
-- **A permanent redirect**: `{ kind: 'redirect', status: 301 | 308, location, created, build? }`.
+- *A page*: `{ kind: 'page', html, headers, created, build?, head_end?, stitch? }`. `headers` are the ones every hit is sent with, `created` is when it was stored (milliseconds since 1970), `build` is the build that stored it, `head_end` is where `</head>` is in `html`, and `stitch` marks a page with a `stitch: 'serve'` hole.
+- *A permanent redirect*: `{ kind: 'redirect', status: 301 | 308, location, created, build? }`.
 
 An entry with no `build`, or one from another build, is a miss. So is one whose `created` isn't a number.
 
@@ -158,10 +158,10 @@ An entry with no `build`, or one from another build, is a miss. So is one whose 
 
 An edge is a name and three functions. The example below purges a CDN with a JSON API:
 
-- **`name`** names the edge in log messages.
-- **`headers({ url, ttl })`** returns headers to add to a page as it's stored: cache tags, a `cache-control` of its own. They're added after postrender's own, so they can replace its `cache-control`. It's called once per stored page, never for a page with a `stitch: 'serve'` hole (it isn't cached at the edge), and one that throws is skipped.
-- **`purgeUrl(path)`** gets the store's key: the pathname as the URL carries it, still encoded (`/caf%C3%A9`, and `%2F` stays `%2F`; see [One copy per path](/docs/postrender/what-gets-stored#key)). Make it absolute against your site as it is, without encoding it again.
-- **`purgeWhere({ prefix })`** gets the same prefix a store's `evictWhere` does, encoded the same way.
+- *`name`* names the edge in log messages.
+- *`headers({ url, ttl })`* returns headers to add to a page as it's stored: cache tags, a `cache-control` of its own. They're added after postrender's own, so they can replace its `cache-control`. It's called once per stored page, never for a page with a `stitch: 'serve'` hole (it isn't cached at the edge), and one that throws is skipped.
+- *`purgeUrl(path)`* gets the store's key: the pathname as the URL carries it, still encoded (`/caf%C3%A9`, and `%2F` stays `%2F`; see [One copy per path](/docs/postrender/what-gets-stored#key)). Make it absolute against your site as it is, without encoding it again.
+- *`purgeWhere({ prefix })`* gets the same prefix a store's `evictWhere` does, encoded the same way.
 
 Postrender calls every edge at once and waits for all of them. A purge that rejects is logged ([`postrender_fanout_failed`](/e/postrender_fanout_failed)) and never fails the clear, so throw on a failed purge rather than ignoring it. Edges aren't called when [a post clears its own page](/docs/postrender/invalidate#posts). After a deploy, `purgeUrl` is called once for each page the old build stored.
 

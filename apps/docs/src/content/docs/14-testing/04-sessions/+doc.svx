@@ -44,22 +44,22 @@ Whatever happens, `record()` undoes what it started, in order: the navigation bl
 
 The session report is plain JSON, `kind: 'session'`:
 
-| Field          | What it holds                                                                                                                                                                                                                                 |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `duration_ms`  | How long the recording ran.                                                                                                                                                                                                                   |
-| `counts`       | `interactions`, `slow` (interactions of 100 ms or more), `longtasks`, `longtask_ms`, `requests`, `request_bytes`, `errors`, `shifts` and `cls` (layout moving with no input), `mutations`, `pages`.                                           |
-| `findings`     | Each with `code`, `severity`, `message`, `fix` and `names`, the islands it points at. The codes are the Record tab's [session findings](/docs/devtools/dock/record#findings), plus `navigation-blocked`.                                      |
-| `interactions` | The twelve slowest, each with `name`, `duration`, `target` and `t`.                                                                                                                                                                           |
-| `by_element`   | The slowest interaction on each element the session touched, with 0 for a click too quick for the browser to time.                                                                                                                            |
-| `by_island`    | Each island's part: its clicks, slow interactions, the requests its clicks caused and its DOM changes.                                                                                                                                        |
-| `requests`     | The twelve slowest of the `fetch` and XHR requests and any other request whose response sent a `Server-Timing` header (a page load, on the dev server), with the server's own split when it sent one (`server_ms`, `cpu_ms`, `net_ms`, `up`). |
-| `failed`       | Every request that answered 400 or more: `{ url, status, type, t }`.                                                                                                                                                                          |
-| `cpu`          | The main-thread sampler's summary for the session, or `null`.                                                                                                                                                                                 |
-| `navigations`  | With `blockNavigation`, every document load held back.                                                                                                                                                                                        |
-| `timeline`     | The Record tab's lanes, as data.                                                                                                                                                                                                              |
-| `unmeasured`   | What this browser can't measure.                                                                                                                                                                                                              |
-| `engine`       | The engine that answered.                                                                                                                                                                                                                     |
-| `server`       | With `server: true`, the server's side, or `{ error }`.                                                                                                                                                                                       |
+| Field | What it holds |
+| --- | --- |
+| `duration_ms` | How long the recording ran. |
+| `counts` | `interactions`, `slow` (interactions of 100 ms or more), `longtasks`, `longtask_ms`, `requests`, `request_bytes`, `errors`, `shifts` and `cls` (layout moving with no input), `mutations`, `pages`. |
+| `findings` | Each with `code`, `severity`, `message`, `fix` and `names`, the islands it points at. The codes are the Record tab's [session findings](/docs/devtools/dock/record#findings), plus `navigation-blocked`. |
+| `interactions` | The twelve slowest, each with `name`, `duration`, `target` and `t`. |
+| `by_element` | The slowest interaction on each element the session touched, with 0 for a click too quick for the browser to time. |
+| `by_island` | Each island's part: its clicks, slow interactions, the requests its clicks caused and its DOM changes. |
+| `requests` | The twelve slowest of the `fetch` and XHR requests and any other request whose response sent a `Server-Timing` header (a page load, on the dev server), with the server's own split when it sent one (`server_ms`, `cpu_ms`, `net_ms`, `up`). |
+| `failed` | Every request that answered 400 or more: `{ url, status, type, t }`. |
+| `cpu` | The main-thread sampler's summary for the session, or `null`. |
+| `navigations` | With `blockNavigation`, every document load held back. |
+| `timeline` | The Record tab's lanes, as data. |
+| `unmeasured` | What this browser can't measure. |
+| `engine` | The engine that answered. |
+| `server` | With `server: true`, the server's side, or `{ error }`. |
 
 The server's split of each request (`server_ms`, `cpu_ms`, `net_ms`, `up`) and the `server-time` finding are read in the browser, from each response's `Server-Timing` header. The profiler adds that header when its [`serverTiming`](/docs/devtools/profiler/configuration#server-timing) option is on, which it is on the dev server and isn't in a build. So on a build they're `null` and missing unless you list `devtools({ profiler: { serverTiming: true } })`, and they don't need `server: true`. Turn it on only where every client is yours, such as a test build or a staging host behind your own access control ([Public deploys](/docs/devtools/profiler/production#public-deploys)).
 
@@ -194,14 +194,14 @@ The header goes only to the page's own origin: on another site's request it woul
 
 `toMeetBudget()` reads these lines from a session report:
 
-| Line               | Passes when                                                                                                               |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| `maxInteractionMs` | The slowest interaction took at most this many ms (0 with no interactions).                                               |
-| `slowInteractions` | At most this many interactions took 100 ms or more (`counts.slow`).                                                       |
-| `errors`           | At most this many uncaught errors, unhandled rejections and `console.error` calls.                                        |
-| `cls`              | The layout shifts with no input add up to at most this value (`counts.cls`; from engine version 2).                       |
-| `longTaskMs`       | The session's long tasks add up to at most this many ms.                                                                  |
-| `failedRequests`   | At most this many of `requests`, the twelve slowest listed above, answered 400 or more. Check `failed` for every failure. |
-| `serverBusyMs`     | With `server: true`, the server's busy CPU over the session was at most this many ms.                                     |
+| Line | Passes when |
+| --- | --- |
+| `maxInteractionMs` | The slowest interaction took at most this many ms (0 with no interactions). |
+| `slowInteractions` | At most this many interactions took 100 ms or more (`counts.slow`). |
+| `errors` | At most this many uncaught errors, unhandled rejections and `console.error` calls. |
+| `cls` | The layout shifts with no input add up to at most this value (`counts.cls`; from engine version 2). |
+| `longTaskMs` | The session's long tasks add up to at most this many ms. |
+| `failedRequests` | At most this many of `requests`, the twelve slowest listed above, answered 400 or more. Check `failed` for every failure. |
+| `serverBusyMs` | With `server: true`, the server's busy CPU over the session was at most this many ms. |
 
 To hold every failed request of any kind to zero, assert on `failed` as in the [Report](#report) example.

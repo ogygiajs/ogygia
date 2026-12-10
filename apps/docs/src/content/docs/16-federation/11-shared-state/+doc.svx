@@ -47,8 +47,8 @@ export const cart = new SharedState('corp.cart', {
 
 You write either way:
 
-- **Replace it:** `cart.current = { items: [] }`.
-- **Change it in place:** `cart.current.items.push('sku-1')`. Any nested set or delete is noticed, and a burst of changes, such as a `push`, sends one update per microtask. A `Map`, `Set`, `Date` or `RegExp` inside the value sends an update on every method call, reads included. See [Plain data](#plain-data) for what you can put in.
+- *Replace it:* `cart.current = { items: [] }`.
+- *Change it in place:* `cart.current.items.push('sku-1')`. Any nested set or delete is noticed, and a burst of changes, such as a `push`, sends one update per microtask. A `Map`, `Set`, `Date` or `RegExp` inside the value sends an update on every method call, reads included. See [Plain data](#plain-data) for what you can put in.
 
 The name is the whole identity: two builds that use the same name share the value, whatever their initial values say. Prefix names with your organization or domain, as `corp.cart` does, and treat a change of shape as a versioned change of the contracts package. The first build on the page to create a name sets its first value.
 
