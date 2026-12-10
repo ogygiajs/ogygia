@@ -12,13 +12,17 @@ vi.mock('ogygia:server/route-config', () => ({ route_config: {} }));
 vi.mock('ogygia:server/devtools-boot-url', () => ({ devtools_boot_url: '' }));
 vi.mock('ogygia:server/session-cookie', () => ({ session_cookie: 'session' }));
 
-const { FIXED, COOKIE, LOCALS, HEADER, ADDRESS, FETCHES, seen } = vi.hoisted(() => ({
+const { FIXED, COOKIE, LOCALS, HEADER, ADDRESS, FETCHES, OWN, SHELL, seen } = vi.hoisted(() => ({
+	// (a devtools build, so a visitor with the devtools cookie is sent `server-timing`)
+	...(((globalThis as { __OGYGIA_DEVTOOLS__?: boolean }).__OGYGIA_DEVTOOLS__ = true), {}),
 	FIXED: 'abcdef0123d1',
 	COOKIE: 'abcdef0123d2',
 	LOCALS: 'abcdef0123d3',
 	HEADER: 'abcdef0123d4',
 	ADDRESS: 'abcdef0123d5',
 	FETCHES: 'abcdef0123d6',
+	OWN: 'abcdef0123d7',
+	SHELL: 'abcdef0123d8',
 	seen: { renders: 0, fetched: [] as { credentials?: string; headers: Headers }[] }
 }));
 
@@ -41,9 +45,22 @@ const regions: Record<string, ReturnType<typeof renders>> = {
 	[HEADER]: renders((e) => e.request.headers.get('authorization')),
 	[ADDRESS]: renders((e) => e.getClientAddress() || null),
 	[FETCHES]: renders((e) => {
+		void e.fetch('https://api.test/prices');
+		return 'prices';
+	}),
+	[OWN]: renders((e) => {
 		void e.fetch('/api/prices');
 		return 'prices';
-	})
+	}),
+	// a public shell around a hole of the visitor's own (a cart badge)
+	[SHELL]: async () => {
+		const { mint_server_region } = await import('../src/server/region-endpoint.ts');
+		return {
+			default: ($$renderer: { push(s: string): void }) => {
+				$$renderer.push(`<a href="${mint_server_region(COOKIE, {})}"></a>`);
+			}
+		};
+	}
 };
 
 vi.mock('ogygia:server/server-plugins', () => ({ plugins: [], plugin_count: 0, measures: 0 }));
@@ -65,7 +82,10 @@ const { batchable } = await import('../src/batches.ts');
 const ORIGIN = 'https://app.test';
 
 /** `who`'s request for a hole, logged in every way an app might know them. */
-async function ask(endpoint: string, who: string): Promise<{ cache: string; html: string }> {
+async function ask(
+	endpoint: string,
+	who: string
+): Promise<{ cache: string; html: string; timing: string | null }> {
 	const request = new Request(new URL(endpoint, ORIGIN), {
 		headers: {
 			'sec-fetch-site': 'same-origin',
@@ -73,7 +93,7 @@ async function ask(endpoint: string, who: string): Promise<{ cache: string; html
 			authorization: `Bearer ${who}`
 		}
 	});
-	const jar: Record<string, string> = { who, session: who };
+	const jar: Record<string, string> = { who, session: who, og_devtools: 'on' };
 	const event = {
 		url: new URL(request.url),
 		request,
@@ -93,7 +113,11 @@ async function ask(endpoint: string, who: string): Promise<{ cache: string; html
 	};
 	return with_request_store({ event, state: {} } as never, async () => {
 		const res = await handle()({ event, resolve: async () => new Response('page') } as never);
-		return { cache: res.headers.get('cache-control') ?? '', html: await res.text() };
+		return {
+			cache: res.headers.get('cache-control') ?? '',
+			timing: res.headers.get('server-timing'),
+			html: await res.text()
+		};
 	});
 }
 
@@ -105,6 +129,7 @@ afterEach(() => {
 	seen.renders = 0;
 	seen.fetched.length = 0;
 	vi.unstubAllEnvs();
+	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 });
 
@@ -157,12 +182,42 @@ describe('a public hole', () => {
 		}
 	);
 
-	it('fetches with none of the visitor’s credentials', async () => {
-		await ask(mint(FETCHES), 'alice');
-		expect(seen.fetched).toHaveLength(1);
-		expect(seen.fetched[0]!.credentials).toBe('omit');
-		expect(seen.fetched[0]!.headers.get('cookie')).toBeNull();
-		expect(seen.fetched[0]!.headers.get('authorization')).toBeNull();
+	it('fetches another server without the app’s fetch, which would add the visitor’s credentials', async () => {
+		const sent = vi.fn(async (_input: unknown, _init?: RequestInit) => new Response('{}'));
+		vi.stubGlobal('fetch', sent);
+		const a = await ask(mint(FETCHES), 'alice');
+		// Kit's `event.fetch` runs the app's `handleFetch` with the visitor's own event
+		expect(seen.fetched).toHaveLength(0);
+		expect(sent).toHaveBeenCalledTimes(1);
+		expect(sent.mock.calls[0]![1]?.credentials).toBe('omit');
+		expect(a.cache).toBe('public, max-age=60, s-maxage=300');
+	});
+
+	it('that fetches its own app is not cached, and the request is never made', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const a = await ask(mint(OWN), 'alice');
+		expect(seen.fetched).toHaveLength(0);
+		expect(a.cache).toBe('no-store');
+	});
+
+	it('tells no visitor how long the server took', async () => {
+		// a visitor who measures is sent `server-timing`, but never on an answer a CDN keeps
+		const own = mint_server_region(FIXED, {});
+		// (nobody signed in: this address was minted for no session)
+		expect((await ask(own, '')).timing).toContain('og-render');
+		expect((await ask(mint(FIXED, 0), 'alice')).timing).toBeNull();
+	});
+
+	it('holds a hole of the visitor’s own that answers a signed-in visitor', async () => {
+		const shell = await ask(mint(SHELL), 'alice');
+		expect(shell.cache).toBe('public, max-age=60, s-maxage=300');
+		const child = /href="([^"]+)"/.exec(shell.html)![1]!.replaceAll('&amp;', '&');
+		expect(batchable(child)).toBe(true);
+		for (const who of ['alice', 'bob']) {
+			const a = await ask(child, who);
+			expect(a.html).toContain(`<p>${who}</p>`);
+			expect(a.cache).toBe('no-store');
+		}
 	});
 
 	it('is rendered once and kept on the server for its maxAge, for every visitor', async () => {

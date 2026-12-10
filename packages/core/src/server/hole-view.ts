@@ -6,7 +6,8 @@
  * the `cache-control` it answers with.
  *
  * A public hole's promise is not trusted. Its render gets a request with no cookies, no personal
- * headers, empty `locals`, no client address and a credential-less `fetch`, and each attempt to
+ * headers, empty `locals`, no client address and a `fetch` that is not Kit's (it reaches other
+ * servers only, with no credentials), and each attempt to
  * read one is noted in the render's read set (plugin/reads.ts). A render that asked for any of it,
  * or for its page, is answered `no-store` and said.
  *
@@ -35,8 +36,7 @@ const DELIVERY_HEADERS: readonly string[] = [
 
 const strangers = new WeakSet<Request>();
 
-/** Is `request` the stranger's a public hole renders with? ogygia's own look for a session there is
- *  not the app's read: it has none. */
+/** Is `request` the stranger's a public hole renders with? */
 export function is_stranger(request: Request): boolean {
 	return strangers.has(request);
 }
@@ -167,16 +167,17 @@ function stranger_event(event: RequestEvent): RequestEvent {
 		}
 	}) as App.Locals;
 
-	// Kit's own fetch, told to send no credentials (it copies the visitor's language otherwise)
-	const anonymous_fetch: RequestEvent['fetch'] = (input, init) => {
-		const sent = new Headers(
-			init?.headers ?? (input instanceof Request ? input.headers : undefined)
-		);
-		if (!sent.has('accept-language')) sent.set('accept-language', '*');
-		sent.delete('cookie');
-		sent.delete('authorization');
-		// oxlint-disable-next-line ogygia/ports -- Kit's own event.fetch, wrapped (the platform's goes through the network port)
-		return event.fetch(input, { ...init, headers: sent, credentials: 'omit' });
+	// The platform's fetch, never `event.fetch`: Kit's runs the app's `handleFetch` with the
+	// VISITOR's event, which adds their credentials back. The app's own origin is only reachable
+	// through it, so a request there is not made.
+	const anonymous_fetch: RequestEvent['fetch'] = async (input, init) => {
+		const target = new URL(input instanceof Request ? input.url : input, event.url);
+		if (target.origin === event.url.origin) {
+			asked('fetch:own-origin');
+			return new Response(null, { status: 403 });
+		}
+		// oxlint-disable-next-line ogygia/ports -- a server render's fetch to another server, as the app's own would be
+		return fetch(input instanceof Request ? input : target, { ...init, credentials: 'omit' });
 	};
 
 	return {

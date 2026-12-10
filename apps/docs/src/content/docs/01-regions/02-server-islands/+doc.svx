@@ -321,7 +321,9 @@ ogygia doesn't take your word for it. A public hole renders as a logged-out visi
 
 - no cookies, and no `authorization`, language, user agent or location headers;
 - empty `event.locals`, no client address, no `page.data`;
-- `event.fetch` sends no credentials.
+- `event.fetch` reaches other servers only, with no credentials, and doesn't run your `handleFetch` hook. A request to your own app isn't made.
+
+A server island inside a public one is still rendered for each visitor, so put the personal part (a cart badge, say) in one.
 
 If the component asks for any of these, it gets nothing, the answer is sent `no-store` so no cache keeps it, and the server logs [`public_hole_read_visitor`](/e/public_hole_read_visitor) with the name of what was read.
 

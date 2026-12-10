@@ -17,6 +17,7 @@ const MAX_BATCH = 32;
 export const CLOCK_SKEW_SEC = 300;
 
 const REGION_CALL_RE = /[?&]id=/;
+const PUBLIC_HOLE_RE = /&smax=[1-9]/;
 
 /** A set of holes as requests: the batches, each a list of endpoints that share one path (it is
  *  POSTed there), and the holes that go alone. */
@@ -28,7 +29,8 @@ export type BatchGroups = { batches: string[][]; alone: string[] };
  * to say: ./runtime/region-endpoint-url.ts `joins_batch`.)
  */
 export function batchable(endpoint: string): boolean {
-	return !endpoint.includes('&ttl=') && !endpoint.includes('&smax=');
+	// (`smax=0` is a hole inside a public one: its answer is its visitor's, and batches)
+	return !endpoint.includes('&ttl=') && !PUBLIC_HOLE_RE.test(endpoint);
 }
 
 /**

@@ -169,6 +169,11 @@ function capability_of(params: URLSearchParams): Capability {
 	};
 }
 
+/** A hole a shared cache may keep: its capability signs a shared lifetime. */
+function is_public(cap: Capability): boolean {
+	return cap.smax !== '' && cap.smax !== '0';
+}
+
 function capability_target(cap: Capability): string | null {
 	if (Object.hasOwn(region_url, cap.id)) return cap.id;
 	if (cap.render !== '' && Object.hasOwn(render_region, cap.render))
@@ -447,12 +452,16 @@ export class IslandsEndpoint {
 		return { key, ttl };
 	}
 
-	/** The session cookie value sealed into a region capability — the same read the MAC verify uses,
-	 *  and the per-user part of the render-cache key. Empty when no `sessionCookie` is configured,
-	 *  and for a public hole, which is everyone's. */
+	/** The session cookie value sealed into a region capability — the same read the MAC verify uses.
+	 *  Empty when no `sessionCookie` is configured, and for an address that is everyone's (`smax`: a
+	 *  public hole's, or one inside it). */
 	#sealed_session(cap: Capability, event: RequestEvent): string {
-		if (cap.smax !== '' || !session_cookie) return '';
-		return event.cookies.get(session_cookie) ?? '';
+		return cap.smax === '' ? this.#visitor_session(event) : '';
+	}
+
+	/** The visitor's session cookie: the per-user part of the render-cache key. */
+	#visitor_session(event: RequestEvent): string {
+		return session_cookie ? (event.cookies.get(session_cookie) ?? '') : '';
 	}
 
 	// ── Shared capability core ──────────────────────────────────────────────────────────────────
@@ -593,7 +602,7 @@ export class IslandsEndpoint {
 		const { id, payload, sig } = cap;
 
 		// (a public hole's answer is its own GET, which a CDN can keep: never a batch parcel)
-		if (cap.smax !== '' || this.#capability_precheck(cap) || !r.go('prechecked')) return null;
+		if (is_public(cap) || this.#capability_precheck(cap) || !r.go('prechecked')) return null;
 		if (!r.go('probed') || (ip !== undefined && this.#host.probe_rate.limited(ip))) return null;
 		if (!this.#verify_region_mac(cap, event) || !r.go('verified')) return null;
 		if (!r.go('charged') || (ip !== undefined && this.#host.render_over(ip))) return null;
@@ -609,7 +618,7 @@ export class IslandsEndpoint {
 		const ttl = Number(cap.ttl) || 0;
 		const reads_page_data = this.#host.reads_page_data(target);
 		const wakes = cap.wakes === '1';
-		const session = this.#sealed_session(cap, event);
+		const session = this.#visitor_session(event);
 		const cache = await this.#hole_cache(
 			target,
 			payload,
@@ -750,7 +759,7 @@ export class IslandsEndpoint {
 		// browser keep the answer, `smax` lets a shared cache keep it too, neither means `no-store`. A
 		// renewed answer is never cached: the browser would keep serving it for the OLD (expired)
 		// address the runtime is moving off.
-		const shared = cap.smax !== '';
+		const shared = is_public(cap);
 		const off = shared && public_cache_off();
 		const policy = (leaked: boolean): string => {
 			const row = {
@@ -804,7 +813,7 @@ export class IslandsEndpoint {
 		if (!shared)
 			need_page_keys(event.request, this.#page_keys(target, payload), url.searchParams.get('pv'));
 		const wakes = cap.wakes === '1';
-		const session = this.#sealed_session(cap, event);
+		const session = shared ? '' : this.#visitor_session(event);
 		const cache = await view.run(() =>
 			this.#hole_cache(target, payload, wakes, view.event, session, off ? 0 : ttl, reads_page_data)
 		);
@@ -848,6 +857,8 @@ export class IslandsEndpoint {
 		// credentials: the profiler's logged-in user): no other visitor's answer tells how loaded the
 		// server is
 		const timed =
+			// (a CDN would hand one visitor's timing to everyone)
+			!shared &&
 			timing.queue_ms !== undefined &&
 			(dev_server() ||
 				(DEVTOOLS && event.cookies.get(DEVTOOLS_COOKIE) === DEVTOOLS_ON) ||

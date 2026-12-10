@@ -49,8 +49,8 @@ export interface OgygiaPreset {
 	 * value is your declaration, written out. Needs `sMaxAge`.
 	 *
 	 * The server holds you to it: such a hole renders as a logged-out visitor (no cookies, no
-	 * personal headers, empty `locals`, no client address, no page data, a credential-less
-	 * `event.fetch`), and one that asks for any of them is answered `no-store` and logged. It cannot
+	 * personal headers, empty `locals`, no client address, no page data, an `event.fetch` that
+	 * reaches other servers only, with no credentials), and one that asks for any of them is answered `no-store` and logged. It cannot
 	 * see state your app keeps outside the request, such as a module variable holding a user.
 	 *
 	 * `OGYGIA_PUBLIC_CACHE=off` in the server's environment turns every public hole back into a

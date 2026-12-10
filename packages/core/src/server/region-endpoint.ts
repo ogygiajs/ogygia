@@ -55,6 +55,12 @@ function current_request(): Request | null {
 	}
 }
 
+/** Is this render a public hole's? */
+function in_public_render(): boolean {
+	const request = current_request();
+	return request !== null && is_stranger(request);
+}
+
 /** The app's capability lifetime, bound to its settings: every hole it signs (these, and the
  *  plugins' `app.capability`, which the handle hands it) expires and renews by this one rule. */
 export const app_lifetime: CapabilityLifetime = capability_lifetime({
@@ -68,9 +74,7 @@ export const app_lifetime: CapabilityLifetime = capability_lifetime({
 function region_session(): string {
 	if (!session_cookie) return '';
 	try {
-		const event = get_request_event();
-		if (is_stranger(event.request)) return '';
-		return event.cookies.get(session_cookie) ?? '';
+		return get_request_event().cookies.get(session_cookie) ?? '';
 		// oxlint-disable-next-line ogygia/no-silent-failures -- off-request (prerender): no session to seal, as said above
 	} catch {
 		return '';
@@ -155,8 +159,10 @@ export function mint_region_capability(
 	/** a public hole's shared-cache lifetime in seconds (`0`: the hole is its visitor's) */
 	s_max_age = 0
 ): string {
-	// (a public hole is one address for everyone: sealed to no session)
-	const session = s_max_age > 0 ? '' : region_session();
+	// An address that is everyone's is sealed to no session, and says so (`smax`): a public hole's,
+	// and every hole inside one (`smax=0`), whose address a CDN serves to signed-in visitors too.
+	const shared = s_max_age > 0 || in_public_render();
+	const session = shared ? '' : region_session();
 	// The app's one lifetime rule (server/capability-lifetime.ts): prerender-grade on a stored or
 	// prerendered page (props are public in the HTML; session sealed empty there), past the shared
 	// cache's life for an anonymous hole on a cacheable document, else the short `ttl` window.
@@ -176,7 +182,7 @@ export function mint_region_capability(
 		ttl: ttl_field,
 		render,
 		wakes: wakes ? '1' : '',
-		smax: s_max_age > 0 ? String(Math.floor(s_max_age)) : ''
+		smax: shared ? String(Math.floor(s_max_age)) : ''
 	};
 	const sig = region_sign(key.secret, islands_endpoint(), exp, claim);
 	if (DEVTOOLS)

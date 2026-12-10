@@ -91,7 +91,8 @@ export interface RegionClaim {
 	render: string;
 	/** `'1'`: the hole's component hydrates over the answer (#906); `''` when it does not */
 	wakes: string;
-	/** a public hole's shared-cache lifetime in seconds; `''` absent or `''` for a hole that is its visitor's */
+	/** a public hole's shared-cache lifetime in seconds; `''` `'0'` for a hole inside one (everyone's address, its visitor's answer); absent or `''`
+	 *  for any other hole */
 	smax?: string;
 }
 
