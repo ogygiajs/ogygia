@@ -27,5 +27,11 @@ NothingWaitsOnceClosed(closed, line) == closed => line = <<>>
 
 \* "A wait never hangs." / README: queue() rules out "a waiter that waits forever": a waiting
 \* job starts, or hears it never will (its deadline came, it was cancelled, or the owner closed).
+Waits(st) == st = "waiting"
 Served(st) == st \in {"started", "released", "stale"}
+
+\* "A job still waiting at its deadline is stale and never starts": a job waiting with a deadline is
+\* served by it, whether or not anything ahead of it ever releases.
+WaitsWithDeadline(st, timed) == Waits(st) /\ timed
+ServedByDeadline(st, timed) == Served(st)
 ====

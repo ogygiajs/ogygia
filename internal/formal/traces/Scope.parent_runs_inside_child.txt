@@ -30,7 +30,7 @@ It breaks ChildFirst.
        -> [top |-> FALSE, mid |-> FALSE, leaf |-> TRUE]
      stack: <<>>
        -> <<[scope |-> "leaf", phase |-> "children", list |-> <<>>]>>
-6. No child to close.
+6. Closes children.
      stack: <<[scope |-> "leaf", phase |-> "children", list |-> <<>>]>>
        -> <<[scope |-> "leaf", phase |-> "take", list |-> <<>>]>>
 7. Cleanups taken.
@@ -49,7 +49,7 @@ It breaks ChildFirst.
        -> <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<2>>], [scope |-> "mid", phase |-> "children", list |-> <<>>]>>
      order: <<>>
        -> <<3>>
-9. No child to close.
+9. Closes children.
      stack: <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<2>>], [scope |-> "mid", phase |-> "children", list |-> <<>>]>>
        -> <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<2>>], [scope |-> "mid", phase |-> "take", list |-> <<>>]>>
 10. Cleanups taken.

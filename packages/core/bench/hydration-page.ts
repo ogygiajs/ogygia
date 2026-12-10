@@ -343,6 +343,27 @@ export function grid_page(cards: number): PageRegion {
 	return { el: region, wake: 'load', entry, ssr_html: inner, touched: false };
 }
 
+/** A sign-up form island of `fields` rows, each a text input, a tick, a select of three and a text
+ *  area: a hydrate reads each one's state before its first attempt. */
+export function form_page(fields: number): PageRegion {
+	const body = document.body as unknown as DomElement;
+	body.replaceChildren();
+	page_head(0);
+	const entry = island_entry(51);
+	const rows: string[] = [];
+	for (let i = 0; i < fields; i++)
+		rows.push(
+			`<label>Field ${i} <input name="f${i}" value="v${i}"></label> <input type="checkbox" name="t${i}"${i % 2 === 0 ? ' checked' : ''}> <select name="s${i}"><option>a</option><option selected>b</option><option>c</option></select> <textarea name="n${i}">note ${i}</textarea>`
+		);
+	const inner = `<!--[--><form>${rows.join('')}</form><!--]-->`;
+	for (const n of frag(
+		`${region_open(0, 'load', entry) + inner}</ogygia-region>${sidecar(0, '{}')}`
+	))
+		body.appendChild(n);
+	const region = (body as unknown as Element).querySelector('ogygia-region')!;
+	return { el: region, wake: 'load', entry, ssr_html: inner, touched: false };
+}
+
 /** The server copy of a region's markup under a detached region element (what the repair compares). */
 export function server_copy(r: PageRegion): Element {
 	return el(`<ogygia-region>${r.ssr_html}</ogygia-region>`) as unknown as Element;

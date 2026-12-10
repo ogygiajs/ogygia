@@ -11,8 +11,10 @@
  * - every `internal/notes/<file>` that any tracked file mentions exists;
  * - every section any tracked file cites in a markdown file is a heading there: `<note>.md §4`,
  *   `<note>.md "Heading"` (or `, "Heading"`), `<note>.md#anchor`, `<note>.md, Rung 2`;
- * - every line a formal promise (`internal/formal/promises/*.tla`) quotes is still in
- *   packages/machine/README.md or the machine's JSDoc;
+ * - every line a formal promise (`internal/formal/promises/*.tla`) quotes is still
+ *   in the docs it may quote: the machine README, AGENTS.md, the notes (not FORMAL.md, which
+ *   retells the promises), the public docs, the packages' changelogs, the JSDoc of their source
+ *   and the words of their messages (each code's `/e` page);
  * - no paragraph of the skill is written twice.
  *
  * A path git ignores (build output: `dist/`, a results file) is not checked. Finding no agent doc,
@@ -40,7 +42,20 @@ const LINK_RE = /\[[^\]\n]*\]\(([^)\s]+)\)/g;
 const CITE_RE =
 	/([\w./-]*[\w-]\.md)`?(?:\]\([^)\s]*\))?(?:#([\w-]+)|\)?,?\s+(?:§\s?(\d+)|"([^"\n]{3,80})"|“([^”\n]{3,80})”|Rung\s+(\d+)))/g;
 const PROMISE_RE = /^internal\/formal\/promises\/[^/]+\.tla$/;
-const QUOTED_SOURCE_RE = /^(packages\/machine\/README\.md|packages\/machine\/src\/.+\.ts)$/;
+const QUOTED_SOURCE_RE =
+	/^(AGENTS\.md|packages\/machine\/README\.md|packages\/[^/]+\/src\/.+\.ts|packages\/[^/]+\/CHANGELOG\.md|internal\/notes\/(?!FORMAL\.md$).+\.md|apps\/docs\/src\/content\/.+\.svx)$/;
+const QUOTED_TS_RE = /\/\*\*[\s\S]*?\*\//g;
+const QUOTED_MESSAGE_TS_RE = /\/\*\*[\s\S]*?\*\/|prose`((?:[^`\\]|\\.)*)`/g;
+const quotable = (file: string, text: string): string =>
+	file.endsWith('.ts')
+		? [
+				...text.matchAll(
+					/\/src\/messages\/[^/]+\.ts$/.test(file) ? QUOTED_MESSAGE_TS_RE : QUOTED_TS_RE
+				)
+			]
+				.map((m) => (m[1] ?? m[0]).replace(/\\`/g, '`'))
+				.join('\n')
+		: text;
 /** Placeholders and patterns, not paths: `packages/<name>/src`, `bench/*.bench.ts`, `e2e/{a,b}`. */
 const NOT_A_PATH_RE = /[<>*{}…$ ]|\.\.\./;
 
@@ -115,7 +130,7 @@ export function has_section(
 /** A text as one line of plain words: comment marks, emphasis and code ticks gone. */
 const plain_words = (text: string): string =>
 	text
-		.replace(/^\s*(\*|\/\/)\s?/gm, '')
+		.replace(/^\s*(\*|\/\/|>)\s?/gm, '')
 		.replace(/`|\*\*/g, '')
 		.replace(/\s+/g, ' ');
 
@@ -272,31 +287,40 @@ export function check_doc_refs(repo: Repo): string[] {
 
 	const promises = repo.files.filter((f) => PROMISE_RE.test(f));
 	if (promises.length === 0) problems.push('no formal promise found in internal/formal/promises/');
-	const quoted = plain_words(
-		repo.files
-			.filter((f) => QUOTED_SOURCE_RE.test(f))
-			.map((f) => repo.read(f))
-			.join('\n')
-	);
+	const quoted = repo.files
+		.filter((f) => QUOTED_SOURCE_RE.test(f))
+		.map((f) => plain_words(quotable(f, repo.read(f))));
+	const said = (words: string) => quoted.some((text) => text.includes(words));
 	for (const file of promises) {
 		const lines = repo.read(file).split('\n');
 		const comment = lines
 			.map((l) => (l.startsWith('\\*') ? l.slice(2) : '\n'))
 			.join(' ')
 			.replace(/[ \t]+/g, ' ');
-		for (const m of comment.matchAll(/"([^"\n]+)"/g))
-			for (const part of m[1].split(/\.\.\.|…/)) {
-				const words = plain_words(part)
-					.trim()
-					.replace(/[.,:;]+$/, '');
-				if (words === '' || quoted.includes(words)) continue;
-				const line = lines.findIndex((l) =>
-					plain_words(l).includes(words.split(' ').slice(0, 3).join(' '))
-				);
+		const line_with = (words: string) =>
+			lines.findIndex((l) => plain_words(l).includes(words.split(' ').slice(0, 3).join(' '))) + 1;
+		const tail =
+			'A promise quotes the docs; if they do not say it, ask the owner before writing it';
+		for (const m of comment.matchAll(/"([^"\n]+)"/g)) {
+			const parts = m[1]
+				.split(/\.\.\.|…/)
+				.map((part) =>
+					plain_words(part)
+						.trim()
+						.replace(/[.,:;]+$/, '')
+				)
+				.filter((words) => words !== '');
+			if (parts.length === 0 || quoted.some((text) => holds_in_order(text, parts))) continue;
+			const unsaid = parts.filter((words) => !said(words));
+			for (const words of unsaid)
 				problems.push(
-					`${file}:${line + 1}: quotes "${words}", which packages/machine/README.md and the machine's JSDoc no longer say. A promise quotes the docs; if they do not say it, ask the owner before writing it`
+					`${file}:${line_with(words)}: quotes "${words}", which the docs a promise may quote no longer say. ${tail}`
 				);
-			}
+			if (unsaid.length === 0)
+				problems.push(
+					`${file}:${line_with(parts[0])}: quotes "${parts.join(' ... ')}", whose parts no one doc a promise may quote says in that order. ${tail}`
+				);
+		}
 	}
 
 	const ignored = repo.ignored?.(missing.map((m) => m.path)) ?? new Set<string>();

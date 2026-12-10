@@ -76,39 +76,33 @@ HasOpenChild == Child(Top.scope) # None /\ ~closed[Child(Top.scope)] /\ ~Bug("pa
 InsideChild ==
     Child(Top.scope) # None /\ Closing(Child(Top.scope)) /\ ~Bug("parent_runs_inside_child")
 
-\* The top frame closes its child first.
-ChildCloses ==
-    /\ stack # <<>> /\ Top.phase = "children" /\ HasOpenChild
-    /\ CloseOf([stack EXCEPT ![Len(stack)].phase = "child_returned"], Child(Top.scope))
-    /\ UNCHANGED <<held, owner, ran, order, snap, owed>>
-
 \* A scope closed inside its child's close: its cleanups are owed until the child's close is done.
 Waits ==
     /\ stack' = Pop(stack)
     /\ owed' = [owed EXCEPT ![Child(Top.scope)] = Top.scope]
     /\ UNCHANGED <<closed, held, owner, ran, order, snap>>
 
-ParentWaitsForChild ==
-    /\ stack # <<>> /\ Top.phase = "children" /\ ~HasOpenChild /\ InsideChild
-    /\ Waits
-
-NoChildToClose ==
-    /\ stack # <<>> /\ Top.phase = "children" /\ ~HasOpenChild /\ ~InsideChild
+TakesNext ==
     /\ stack' = [stack EXCEPT ![Len(stack)].phase = "take"]
     /\ UNCHANGED <<closed, held, owner, ran, order, snap, owed>>
+
+\* The top frame closes its child first; inside its child's close it waits for it; with neither,
+\* it goes on to its cleanups.
+ClosesChildren ==
+    /\ stack # <<>> /\ Top.phase = "children"
+    /\ CASE HasOpenChild ->
+              /\ CloseOf([stack EXCEPT ![Len(stack)].phase = "child_returned"], Child(Top.scope))
+              /\ UNCHANGED <<held, owner, ran, order, snap, owed>>
+         [] InsideChild -> Waits
+         [] OTHER -> TakesNext
 
 \* The child's close returned. It may have returned early: it waits on a close of its own child
 \* further up the stack. Then this scope waits on it in turn.
 ChildStillClosing == Closing(Child(Top.scope)) /\ ~Bug("resume_skips_middle")
 
-ChildReturnedWaits ==
-    /\ stack # <<>> /\ Top.phase = "child_returned" /\ ChildStillClosing
-    /\ Waits
-
-ChildReturnedDone ==
-    /\ stack # <<>> /\ Top.phase = "child_returned" /\ ~ChildStillClosing
-    /\ stack' = [stack EXCEPT ![Len(stack)].phase = "take"]
-    /\ UNCHANGED <<closed, held, owner, ran, order, snap, owed>>
+ChildReturns ==
+    /\ stack # <<>> /\ Top.phase = "child_returned"
+    /\ IF ChildStillClosing THEN Waits ELSE TakesNext
 
 \* The top frame takes the cleanups its scope holds.
 CleanupsTaken ==
@@ -174,11 +168,8 @@ App ==
 Owers == {"close"}
 Busy(o) == stack # <<>>
 OwedBy(o) ==
-    \/ ChildCloses
-    \/ ParentWaitsForChild
-    \/ NoChildToClose
-    \/ ChildReturnedWaits
-    \/ ChildReturnedDone
+    \/ ClosesChildren
+    \/ ChildReturns
     \/ CleanupsTaken
     \/ CleanupRuns
     \/ \E s \in Scopes : CleanupCloses(s)
@@ -206,5 +197,5 @@ NewestFirst == \A s \in Scopes : P!NewestFirst(snap[s], order)
 AtOnceWhenClosed == [][\A d \in Cleanups :
     (owner[d] = "none" /\ owner'[d] # "none" /\ closed[owner'[d]]) => P!RunsAtOnce(ran'[d])]_vars
 
-ClosesReturn == (stack # <<>>) ~> P!AllRan(stack)
+ClosesReturn == ~P!AllRan(stack) ~> P!AllRan(stack)
 ====

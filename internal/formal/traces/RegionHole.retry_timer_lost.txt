@@ -1,0 +1,68 @@
+RegionHole, with the planted bug retry_timer_lost: a failed fetch waits for the page's try, but the page's wait never ends (no try, no give-up), so the hole waits for ever
+It breaks Settles.
+
+1. It starts.
+     landed = FALSE
+     current = 0
+     answer = "none"
+     dom = "out"
+     fetch = <<[state |-> "unborn", visit |-> 0, addr |-> "none"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
+     addr = "a1"
+     shown = [visit |-> 0, addr |-> "none"]
+     told = FALSE
+     arrived = 0
+     visit = 0
+     refused = {}
+     tries = 0
+     hole = "idle"
+2. Connects.
+     dom: "out"
+       -> "in"
+     visit: 0
+       -> 1
+     hole: "idle"
+       -> "armed"
+3. Leaves.
+     dom: "in"
+       -> "out"
+     hole: "armed"
+       -> "idle"
+4. Connects.
+     dom: "out"
+       -> "in"
+     visit: 1
+       -> 2
+     hole: "idle"
+       -> "armed"
+5. Fires.
+     current: 0
+       -> 1
+     fetch: <<[state |-> "unborn", visit |-> 0, addr |-> "none"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
+       -> <<[state |-> "out", visit |-> 2, addr |-> "a1"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
+     hole: "armed"
+       -> "fetching"
+6. Owed by.
+     current: 1
+       -> 0
+     fetch: <<[state |-> "out", visit |-> 2, addr |-> "a1"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
+       -> <<[state |-> "landed", visit |-> 2, addr |-> "a1"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
+     tries: 0
+       -> 1
+     hole: "fetching"
+       -> "retrying"
+7. Remints.
+     addr: "a1"
+       -> "a2"
+8. Remints.
+     addr: "a2"
+       -> "a1"
+9. Remints.
+     addr: "a1"
+       -> "a2"
+10. Remints.
+     addr: "a2"
+       -> "a1"
+11. Remints.
+     addr: "a1"
+       -> "a2"
+Then it goes back to step 6, and round again for ever.

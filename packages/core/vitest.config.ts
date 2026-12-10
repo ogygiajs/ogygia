@@ -12,6 +12,11 @@ import {
 } from '@ogygia/config/vitest';
 import { heisenbench_record } from '../../internal/heisenbench/src/record.ts';
 import { core_macros } from './macros.config.ts';
+import { dedent } from './src/contract/dedent.ts';
+import { fileURLToPath } from 'node:url';
+import { Worker } from 'node:worker_threads';
+import type { Plugin } from 'vite';
+import type { RigAsk } from '../../internal/formal/src/rig-worker.ts';
 import type { BrowserCommand, BrowserCommandContext } from 'vitest/node';
 import type {} from '@vitest/browser-playwright';
 // (the compiler's build plugin, from its source, as core's tests read devtools' own)
@@ -156,18 +161,128 @@ const hold_downloads: BrowserCommand<[path: string]> = (ctx, path) =>
 	network.set(ctx, path, { left: 0, held: [] });
 const keep_downloads: BrowserCommand<[path: string]> = (ctx, path) => network.lift(ctx, path);
 
+/** A formal rig's plan (internal/formal/src/rigs.ts): with no `bug`, its design's graph at the rig's
+ *  sizes with `today` planted and walks over every step; with one, the walks to the steps it adds. */
+const formal_rig: BrowserCommand<[name: string, bug?: string]> = (_ctx, name, bug) =>
+	RIG_PLANS.ask({ name, bug });
+/** A formal rig's design walked from each state where one of `bugs` (planted bugs it must tell)
+ *  forks, at each bug's sizes: one plan per sizes. */
+const formal_rig_clean: BrowserCommand<[name: string, bugs: string[]]> = (_ctx, name, bugs) =>
+	RIG_PLANS.ask({ name, clean: bugs });
+
+/** The worker that draws the formal rigs' plans (internal/formal/src/rig-worker.ts), one for the
+ *  run: a graph takes seconds, this thread serves every test's modules, and a graph the worker drew
+ *  once is kept for every plan after it. */
+class RigPlans {
+	#worker: Worker | null = null;
+	readonly #asked = new Map<number, PromiseWithResolvers<unknown>>();
+	#next = 0;
+
+	ask(ask: RigAsk): Promise<unknown> {
+		const id = this.#next++;
+		const answer = Promise.withResolvers<unknown>();
+		this.#asked.set(id, answer);
+		this.#started().postMessage({ id, ...ask });
+		return answer.promise;
+	}
+
+	#started(): Worker {
+		if (this.#worker !== null) return this.#worker;
+		const worker = new Worker(
+			fileURLToPath(new URL('../../internal/formal/src/rig-worker.ts', import.meta.url))
+		);
+		worker.unref();
+		worker.on('message', ({ id, plan, error }: { id: number; plan?: unknown; error?: string }) => {
+			const answer = this.#asked.get(id);
+			this.#asked.delete(id);
+			if (error === undefined) answer?.resolve(plan);
+			else answer?.reject(new Error(`formal rig: drawing its plan threw: ${error}`));
+		});
+		worker.on('error', (error) => this.#gone(error));
+		worker.on('exit', (code) =>
+			this.#gone(new Error(`formal rig: its plans' worker stopped with ${code}`))
+		);
+		return (this.#worker = worker);
+	}
+
+	/** Lets the worker go, once the run's server closes: an idle worker, unref'd or not, holds the
+	 *  run's close until it times out. */
+	async close(): Promise<void> {
+		await this.#worker?.terminate();
+	}
+
+	#gone(error: Error): void {
+		this.#worker = null;
+		for (const answer of this.#asked.values()) answer.reject(error);
+		this.#asked.clear();
+	}
+}
+
+const RIG_PLANS = new RigPlans();
+/** A formal rig's planted bugs: every one of its model's, the ones `today` names, and the ones it
+ *  cannot tell, by name. */
+const formal_rig_bugs: BrowserCommand<[name: string]> = async (_ctx, name) => {
+	const { rig_of } = await import('../../internal/formal/src/rigs.ts');
+	const { planted, today, unseen } = rig_of(name);
+	return { planted, today, unseen };
+};
+
+/** A line a formal rig says on this run's own output, passing or not: how long its walks took. */
+const formal_rig_say: BrowserCommand<[line: string]> = (_ctx, line) => {
+	process.stdout.write(`${line}\n`);
+};
+
+/** The formal rigs' walks that tell the code apart from each planted bug (they check the rig
+ *  itself), and their designs walked from where each planted bug forks (too many walks for every
+ *  PR's runner): left out of every project unless this run is theirs (e2e.yml `formal-rig`). */
+const FORMAL_RIG_FILES = [
+	'test/browser/formal-*-apart.test.ts',
+	'test/browser/formal-*-forks.test.ts'
+];
+
+/**
+ * A formal rig's island entries (test/browser/formal-rig.ts): `/@formal-rig/<name>.js` is an entry
+ * whose own code runs once its rig opens the gate `<name>` (fixtures/rig-hooks.ts), then hands the
+ * rig's probe on. Each name is a module of its own, so each lifetime's load runs its code; it is
+ * served as written, past Vite's transforms and its module graph, which a rig's thousands of
+ * lifetimes would each grow by one module.
+ */
+const RIG_ENTRY = /^\/@formal-rig\/([\w-]+)\.js$/;
+function formal_rig_entries(): Plugin {
+	return {
+		name: 'formal-rig-entries',
+		buildEnd: () => RIG_PLANS.close(),
+		configureServer(server) {
+			server.middlewares.use((req, res, next) => {
+				const name = RIG_ENTRY.exec(new URL(req.url ?? '/', 'http://rig').pathname)?.[1];
+				if (name === undefined) return next();
+				res.setHeader('content-type', 'text/javascript');
+				res.end(dedent`
+					import { rig_called, rig_gate } from '/test/browser/fixtures/rig-hooks.ts';
+					await rig_gate(${JSON.stringify(name)}).promise;
+					rig_called('module');
+					export { default } from '/test/browser/fixtures/RigProbe.svelte';
+				`);
+			});
+		}
+	};
+}
+
 /** Which part of Region's grid runs, `<i>/<n>`; and the fuzz's runs and seed. */
 const GRID = {
 	region_grid_shard: process.env.OGYGIA_REGION_GRID_SHARD ?? '1/1',
 	// (the browser's fuzz reads these here: it has no process.env)
 	fuzz_runs: process.env.OGYGIA_FUZZ_RUNS ?? '',
-	fuzz_seed: process.env.OGYGIA_FUZZ_SEED ?? ''
+	fuzz_seed: process.env.OGYGIA_FUZZ_SEED ?? '',
+	// (the formal rig's part of its long walks, `<i>/<n>`: e2e.yml `formal-rig` runs them in parts)
+	formal_rig_shard: process.env.OGYGIA_FORMAL_RIG_SHARD ?? '1/1'
 };
 
 /** Region's grid files, left out of every project unless this run is the grid's (core's `e2e`). */
 const NOT_GRID = [
 	...configDefaults.exclude,
-	...(region_grid_run(process.env) ? [] : REGION_GRID_FILES)
+	...(region_grid_run(process.env) ? [] : REGION_GRID_FILES),
+	...(process.env.OGYGIA_FORMAL_RIG === '1' ? [] : FORMAL_RIG_FILES)
 ];
 
 /** The hydration grid's server HTML for one kind at one place (test/_region-grid-ssr.ts), rendered
@@ -268,7 +383,7 @@ export default defineConfig({
 				extends: true,
 				// each lazy loader's own file, as an app's build hands it over (the ogygia plugin
 				// always carries it): a dropped download is asked for again there
-				plugins: [svelte(), lazy_files()],
+				plugins: [svelte(), lazy_files(), formal_rig_entries()],
 				test: {
 					name: 'browser',
 					include: ['test/browser/**/*.test.ts'],
@@ -286,6 +401,10 @@ export default defineConfig({
 						commands: {
 							region_grid_ssr,
 							region_grid_ssr_specs,
+							formal_rig,
+							formal_rig_bugs,
+							formal_rig_clean,
+							formal_rig_say,
 							...(playwright_run() ? { drop_downloads, hold_downloads, keep_downloads } : {})
 						}
 					}

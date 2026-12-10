@@ -1,0 +1,47 @@
+RegionHole, with the planted bug late_paints: a fetch that lands after the hole left, or after it was re-minted at another address, paints its answer: an old lifetime's or an old address's answer on screen
+It breaks ForIt.
+
+1. It starts.
+     landed = FALSE
+     current = 0
+     answer = "none"
+     dom = "out"
+     fetch = <<[state |-> "unborn", visit |-> 0, addr |-> "none"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
+     addr = "a1"
+     shown = [visit |-> 0, addr |-> "none"]
+     told = FALSE
+     arrived = 0
+     visit = 0
+     refused = {}
+     tries = 0
+     hole = "idle"
+2. Connects.
+     dom: "out"
+       -> "in"
+     visit: 0
+       -> 1
+     hole: "idle"
+       -> "armed"
+3. Fires.
+     current: 0
+       -> 1
+     fetch: <<[state |-> "unborn", visit |-> 0, addr |-> "none"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
+       -> <<[state |-> "out", visit |-> 1, addr |-> "a1"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
+     hole: "armed"
+       -> "fetching"
+4. Remints.
+     current: 1
+       -> 0
+     addr: "a1"
+       -> "a2"
+     hole: "fetching"
+       -> "idle"
+5. Owed by.
+     landed: FALSE
+       -> TRUE
+     answer: "none"
+       -> "answered"
+     fetch: <<[state |-> "out", visit |-> 1, addr |-> "a1"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
+       -> <<[state |-> "landed", visit |-> 1, addr |-> "a1"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
+     shown: [visit |-> 0, addr |-> "none"]
+       -> [visit |-> 1, addr |-> "a1"]
