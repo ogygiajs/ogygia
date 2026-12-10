@@ -2,7 +2,8 @@
 // drawer): the same call, so the same frame-store address, and one shared fetch. A copy that leaves
 // the page (a navigation, an `{#if}`) gives up only ITS stake in that fetch: its twin's fetch, a
 // retry or a batch it joined, is not cancelled or left hanging by it.
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { observe } from '@ogygia/machine';
 import { bootDev } from '../../src/runtime/full.ts';
 import { _reset } from '../../src/runtime/frame-store.ts';
 import { done_parcel } from '../../src/server/stream-regions.ts';
@@ -13,6 +14,7 @@ beforeEach(() => {
 });
 afterEach(() => {
 	window.fetch = real_fetch;
+	vi.restoreAllMocks();
 	document.body.innerHTML = '';
 	_reset();
 });
@@ -62,14 +64,25 @@ test('a copy that leaves does not cancel its twin’s retry', async () => {
 		retry = held(init);
 		return retry.promise;
 	};
+	vi.spyOn(Math, 'random').mockReturnValue(0);
+	let retries = 'calm';
+	const off = observe((name, _from, to) => {
+		if (name === 'page-retry') retries = to?.kind ?? 'stopped';
+	});
 	const [first] = insert(hole(ENDPOINT, 'first'));
 	bootDev();
-	await expect.poll(() => calls, { timeout: 5_000 }).toBe(1);
+	try {
+		await expect.poll(() => retries, { timeout: 5_000 }).toBe('waiting');
+	} finally {
+		off();
+	}
+	expect(calls, 'only the first copy has fetched').toBe(1);
 	// while the first copy waits to retry, the second one fetches the same call, alone, and is refused
 	const [second] = insert(hole(ENDPOINT, 'second'));
-	await expect.poll(() => calls, { timeout: 5_000 }).toBe(2);
+	await expect.poll(() => calls, { timeout: 5_000 }).toBeGreaterThanOrEqual(2);
 	// the first copy's retry goes out, and the second copy leaves the page meanwhile
 	await expect.poll(() => retry !== null, { timeout: 5_000 }).toBe(true);
+	expect(calls, 'one fetch each copy, then the retry: no duplicate').toBe(3);
 	second.remove();
 	await new Promise((r) => setTimeout(r, 50));
 	expect(retry!.aborted, 'the leaving copy did not cancel its twin’s fetch').toBe(false);

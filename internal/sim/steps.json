@@ -234,13 +234,13 @@
 			"step": "page class: loading -> retrying",
 			"reason": "a class whose download got no response online is tried again on the backoff (#2289); the sim holds no page-value class, and only a real browser's dropped download gives that verdict",
 			"test": "apps/palaestra/e2e/lazy-chunk-retry.spec.ts",
-			"name": "in the ${from}, every download dropped for 300 ms: no load alone heals it, the page tries again after its backoff, and the island holds the class"
+			"name": "in the ${from}, every download before the page's backoff dropped: no load alone heals it, the page tries again after its backoff, and the island holds the class"
 		},
 		{
 			"step": "page class: retrying -> loading",
 			"reason": "the backoff ran out and the class loads again (#2289); the sim holds no page-value class",
 			"test": "apps/palaestra/e2e/lazy-chunk-retry.spec.ts",
-			"name": "in the ${from}, every download dropped for 300 ms: no load alone heals it, the page tries again after its backoff, and the island holds the class"
+			"name": "in the ${from}, every download before the page's backoff dropped: no load alone heals it, the page tries again after its backoff, and the island holds the class"
 		},
 		{
 			"step": "page class: loading -> offline",
