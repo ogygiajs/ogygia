@@ -288,6 +288,12 @@ class DomElement extends DomNode {
 		// the document's id map (getElementById), as a browser keeps one
 		if (name === 'id') this.ownerDocument._ids.set(String(value), this);
 	}
+	toggleAttribute(name: string, force?: boolean): boolean {
+		const on = force ?? !this.hasAttribute(name);
+		if (on && !this.hasAttribute(name)) this.setAttribute(name, '');
+		else if (!on) this.removeAttribute(name);
+		return on;
+	}
 	removeAttribute(name: string): void {
 		const i = this._attrs.findIndex((x) => x.name === name);
 		if (i < 0) return;

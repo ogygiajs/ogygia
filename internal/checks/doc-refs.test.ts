@@ -300,6 +300,24 @@ test("a promise may quote a message's words, which its /e page prints, but not t
 	]);
 });
 
+test('the parts of a quote cut with an ellipsis are found in order in one doc, not one here and one there', () => {
+	const promise = dedent`
+		\\* "One flight ... per key." / "shared by ... every caller." / "wakes ... nothing."
+		Spec == TRUE
+	`;
+	const files = {
+		'AGENTS.md': '# x\n',
+		'internal/formal/promises/P.tla': promise,
+		'packages/machine/README.md':
+			'nothing first. One flight per key. For every caller, shared by all.\n',
+		'packages/machine/src/a.ts': '/** It wakes. */\n'
+	};
+	assert.deepEqual(check_doc_refs(repo(files)), [
+		'internal/formal/promises/P.tla:1: quotes "shared by ... every caller", whose parts no one doc a promise may quote says in that order. A promise quotes the docs; if they do not say it, ask the owner before writing it',
+		'internal/formal/promises/P.tla:1: quotes "wakes ... nothing", whose parts no one doc a promise may quote says in that order. A promise quotes the docs; if they do not say it, ask the owner before writing it'
+	]);
+});
+
 test('a repository with no agent doc or no promise fails: there is nothing to check', () => {
 	assert.deepEqual(check_doc_refs({ files: ['a.ts'], read: () => '' }), [
 		'no agent doc found (AGENTS.md, CONTRIBUTING.md, …)',
