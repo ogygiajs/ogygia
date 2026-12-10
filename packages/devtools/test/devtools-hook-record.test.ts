@@ -89,10 +89,9 @@ describe('settled', () => {
 		record_hook('regionWoke', { el: answered, when: 'load' });
 		record_hook('holeFailed', { el: failed, id: 'f', reason: 'error', attempts: 3, t: 1 });
 		record_hook('holeAnswered', { el: answered, start: 1 });
-		const t0 = performance.now();
+		const timers = vi.spyOn(globalThis, 'setTimeout');
 		expect(await settled(0, 2000)).toBe(true);
-		// oxlint-disable-next-line ogygia/no-wall-clock-budget -- an older cap with a wide margin, to be replaced by counted work (#2765)
-		expect(performance.now() - t0).toBeLessThan(1000);
+		expect(timers.mock.calls.filter((c) => c[1] === 50)).toEqual([]);
 	});
 
 	it('a region that woke and is still downloading (no regionMount yet) holds it past the quiet time', async () => {
