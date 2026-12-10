@@ -15,7 +15,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { RenderConfig } from '../src/config.ts';
 import { leave_handoff, type OpenRun } from '../src/handoff.ts';
 import { sharp_maker } from '../src/makers/sharp-at.ts';
-import { FileStore } from '../src/store.ts';
+import { FileStore, open_build_store } from '../src/store.ts';
 import { handoff_for, start_run, write_built } from '../src/vite/build-files.ts';
 import { open_run } from './open-run.ts';
 import { remove_dir } from './remove-dir.ts';
@@ -316,4 +316,24 @@ test("with no cache folder and a temporary folder that is not this user's alone,
 	expect(fs.readFileSync(path.join(planted, 'marker.txt'), 'utf8')).toBe('kept');
 	expect(said).toHaveLength(1);
 	expect(said[0]).toMatch(RUN_KEPT_RE);
+});
+
+test('a store answers nothing before its folder is marked in use, so no write of that mark outlives the work that opened it (#2486)', async () => {
+	const cache = temp('og-image-marked-');
+	const write_file = fs.promises.writeFile;
+	let release = (): void => {};
+	const held = new Promise<void>((r) => (release = r));
+	vi.spyOn(fs.promises, 'writeFile').mockImplementation(async (file, ...rest) => {
+		if (String(file).endsWith(`${path.sep}.used`)) await held;
+		return write_file(file, ...rest);
+	});
+	const dir = open_build_store(cache, 'v-test');
+	const answered = FileStore.shared(dir)
+		.find('nothing')
+		.then(() => fs.existsSync(path.join(dir, '.used')));
+	await new Promise((r) => setTimeout(r, 100));
+	release();
+	expect(await answered, 'the store answered while its in-use mark was still being written').toBe(
+		true
+	);
 });

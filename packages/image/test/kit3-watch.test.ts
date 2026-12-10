@@ -11,6 +11,16 @@ import { remove_dir } from './remove-dir.ts';
 const BUILD_MS = 240_000;
 const EDITED = '<h1>images, edited</h1>';
 const REFUSED = 'image_watch_rebuild';
+const RESPONSE_MARK_RE = /data-og-mark="[0-9a-f]+"/g;
+
+/** The page at `rel` in the build output, its random per-render response mark held fixed: a
+ *  rebuild of unchanged source may still be writing (one edit can wake the watch twice), and only
+ *  that mark differs between two renders of the same page. */
+function built_page(rel: string): string {
+	return fs
+		.readFileSync(path.join(app, 'build', rel), 'utf8')
+		.replace(RESPONSE_MARK_RE, 'data-og-mark=""');
+}
 
 let app = '';
 let watch: Kit3Watch | null = null;
@@ -49,14 +59,14 @@ test(
 	'on Kit 3, a watch rebuild whose page names an image file no build made stops before the adapter, out loud',
 	async () => {
 		const w = watch!;
-		const before = fs.readFileSync(path.join(app, 'build/about.html'), 'utf8');
+		const before = built_page('about.html');
 		const page = path.join(app, 'src/routes/about/+page.svelte');
 		fs.writeFileSync(
 			page,
 			fs.readFileSync(page, 'utf8').replace('preset="thumb"', 'preset="thumb" width={123}')
 		);
 		await w.until(() => w.log.includes(REFUSED));
-		expect(fs.readFileSync(path.join(app, 'build/about.html'), 'utf8')).toBe(before);
+		expect(built_page('about.html')).toBe(before);
 		expect(marked_files(app, ['.svelte-kit/output/prerendered', 'build']).marked).toEqual([]);
 	},
 	BUILD_MS

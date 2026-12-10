@@ -1,5 +1,5 @@
 import { defineConfig } from 'vitest/config';
-import { browser_runs, pluginTests } from '@ogygia/config/vitest';
+import { browser_runs, pluginTests, TEST_TIMEOUTS } from '@ogygia/config/vitest';
 
 // Every test runs in node (the server and the compiler use machines) and in real browsers (the
 // runtime does): Chromium, Firefox and WebKit, or the released Firefox (`OGYGIA_BROWSERS`), so no host's
@@ -13,6 +13,7 @@ export default defineConfig({
 	// changes the URLs a test file still imports)
 	optimizeDeps: { include: ['esm-env'] },
 	test: {
+		...TEST_TIMEOUTS,
 		projects: [
 			{
 				extends: true,

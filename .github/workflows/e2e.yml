@@ -499,8 +499,8 @@ jobs:
 
   # The formal rigs' long walks (internal/notes/FORMAL.md): the designs walked from where each
   # planted bug forks, and the code told apart from each planted bug. Too many walks for every PR,
-  # so they run in Chromium, nightly and when the formal area or a rig changes (ci-plan-inputs.ts
-  # `formal_rig_job`; a change to the runtime alone is walked by the rig at its own sizes in `check`
+  # so they run in Chromium, nightly and when the formal area, a rig or the server rig's code
+  # changes (ci-plan-inputs.ts `formal_rig_job`; a change to the browser runtime alone is walked by the rig at its own sizes in `check`
   # and `browsers`), in four parts side by side (each walks its share of the walks, and tells its
   # share of the planted bugs apart), after `check` (it ends even when check fails), so check
   # takes the runners first; each part builds the libraries itself. The plans the rig draws depend only on the formal area, so they are kept
@@ -559,6 +559,13 @@ jobs:
           OGYGIA_BROWSERS: chromium
           OGYGIA_FORMAL_RIG: '1'
           OGYGIA_FORMAL_RIG_SHARD: ${{ matrix.shard }}/4
+
+      - name: The server rigs from where each planted bug forks, and told apart from each one
+        if: ${{ matrix.shard == 1 }}
+        working-directory: packages/core
+        run: pnpm exec vitest run --project node formal-kept-facts-forks.test.ts formal-kept-facts-apart.test.ts
+        env:
+          OGYGIA_FORMAL_RIG: '1'
 
   # The runtime's size against the PR's base branch, both measured here with this PR's tool
   # (apps/palaestra/e2e/bundle-size.ts: per page kind, brotli, as a production browser build ships it).

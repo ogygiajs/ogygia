@@ -957,5 +957,168 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		unrigged:
 			"no rig drives the drain's order or its timers yet (the RegionWake rig gives each turn by hand): its `today` is read from schedule.ts by hand (#2462)"
+	},
+	{
+		name: 'KeptFacts',
+		code: ['packages/core/src/server/kept-facts.ts', 'packages/core/src/server/render-page.ts'],
+		states: 60015,
+		constants: {
+			Visitors: '{"v1", "v2"}',
+			Writers: '{"v1", "v2"}',
+			MaxWrites: '1',
+			MaxViews: '1',
+			Keep: '2'
+		},
+		invariants: [
+			'OwnVisitor',
+			'ItsVersion',
+			'FromAnswered',
+			'OnlyKeptRoutes',
+			'NoWriteSince',
+			'WithinKeep',
+			'ByTheTable',
+			'HitsWhenKept'
+		],
+		properties: [],
+		liveness: [],
+		owes_nothing:
+			'a store the requests read and write: every step is a request the app sends (a page render, a write, a hole) or time passing, and nothing it starts waits on the store',
+		bugs: [
+			{
+				name: 'by_version_alone',
+				breaks: 'OwnVisitor',
+				what: "facts are kept by their page version alone, so a visitor who asks with another visitor's version gets that visitor's facts"
+			},
+			{
+				name: 'by_visitor_alone',
+				breaks: 'ItsVersion',
+				what: 'facts are kept by visitor alone, so a hole that carries one version gets the facts of another'
+			},
+			{
+				name: 'keeps_error',
+				breaks: 'FromAnswered',
+				what: "a page that answered with an error status keeps its facts, so its holes render the error page's data"
+			},
+			{
+				name: 'keeps_universal',
+				breaks: 'OnlyKeptRoutes',
+				what: "a page on a route a universal load can change keeps its facts, so a hole's page.data depends on which instance answered"
+			},
+			{
+				name: 'keeps_in_dev',
+				breaks: 'OnlyKeptRoutes',
+				what: 'a page on a route the build does not know (dev) keeps its facts'
+			},
+			{
+				name: 'no_move_at_begin',
+				breaks: 'NoWriteSince',
+				what: "a write does not put its browser's kept facts out of date as it begins, so a hole while it runs gets facts from before it"
+			},
+			{
+				name: 'no_move_at_end',
+				breaks: 'NoWriteSince',
+				what: "a write does not put its browser's kept facts out of date as it ends, so facts a page render kept while it ran outlive it"
+			},
+			{
+				name: 'keeps_too_long',
+				breaks: 'WithinKeep',
+				what: 'facts are kept one tick past the keep time'
+			},
+			{
+				name: 'remote_reads',
+				breaks: 'ByTheTable',
+				what: 'a remote call rendering for the page reads kept facts'
+			},
+			{
+				name: 'batch_never_hits',
+				breaks: 'HitsWhenKept',
+				what: 'the holes of a batch never read kept facts, even when every one carries the version a page view kept, so each batch looks its page up'
+			},
+			{
+				name: 'write_moves_all',
+				breaks: 'HitsWhenKept',
+				what: "a write puts every browser's kept facts out of date, so one visitor's form post makes every other visitor's holes look their page up"
+			}
+		],
+		today: [],
+		rig: {
+			sizes: { Visitors: '{"v1"}', Writers: '{"v1"}', MaxWrites: '1', MaxViews: '1', Keep: '1' },
+			rests: (s) =>
+				Object.values(s.render as Record<string, { at: string }>).every((r) => r.at === 'none') &&
+				Object.values(s.write as Record<string, string>).every((w) => w === 'idle'),
+			test: 'packages/core/test/formal-kept-facts.test.ts',
+			apart: 'packages/core/test/formal-kept-facts-apart.test.ts',
+			bug_sizes: {
+				by_version_alone: { Visitors: '{"v1", "v2"}', MaxWrites: '0' },
+				write_moves_all: { Visitors: '{"v1", "v2"}' }
+			},
+			unseen: {}
+		}
+	},
+	{
+		name: 'PageLookup',
+		code: ['packages/core/src/server/render-page.ts', 'packages/core/src/server/page-facts.ts'],
+		states: 482,
+		constants: { N: '3', Max: '2' },
+		invariants: [
+			'AtMostMax',
+			'PlacesAreLoads',
+			'WaitsOnlyWhenFull',
+			'GivenUpAborts',
+			'OnlyGivenUpAborts'
+		],
+		properties: ['MissesAtOnce'],
+		liveness: ['Settles', 'PlaceComesBack'],
+		fair_only_on: { Settles: 'Timers', PlaceComesBack: 'Timers' },
+		bugs: [
+			{
+				name: 'deadline_frees_place',
+				breaks: 'AtMostMax',
+				what: "a lookup that gives up frees its load's place at once, so a new load starts while the given-up one still runs"
+			},
+			{
+				name: 'end_keeps_place',
+				breaks: 'PlacesAreLoads',
+				what: 'a page load that ends keeps its place, so the process has fewer places with every load'
+			},
+			{
+				name: 'no_handoff',
+				breaks: 'WaitsOnlyWhenFull',
+				what: 'a freed place is not handed to the lookup waiting in line, which waits on beside a free place'
+			},
+			{
+				name: 'give_up_no_abort',
+				breaks: 'GivenUpAborts',
+				what: "a lookup that gives up leaves its data request running unaborted, so the page's loads never hear it"
+			},
+			{
+				name: 'abort_on_answer',
+				breaks: 'OnlyGivenUpAborts',
+				what: 'a lookup that was answered aborts its data request too'
+			},
+			{
+				name: 'abort_on_failure',
+				breaks: 'OnlyGivenUpAborts',
+				what: 'a lookup whose page load failed aborts its data request, though it never gave up'
+			},
+			{
+				name: 'stuck_queues',
+				breaks: 'MissesAtOnce',
+				what: 'with every place held by a given-up load, a new lookup still waits in line for its whole deadline'
+			},
+			{
+				name: 'no_deadline',
+				breaks: 'Settles',
+				what: 'a lookup sets no deadline, so while its page load hangs the render waits for ever'
+			},
+			{
+				name: 'no_write_off',
+				breaks: 'PlaceComesBack',
+				what: 'a given-up load that never ends is never written off, so its place is lost for good'
+			}
+		],
+		today: [],
+		unrigged:
+			"no rig drives the page lookups yet: each lookup's deadline and each load's write-off are timers on one clock, so a test cannot fire one without the others in the order the design picks; render-page-bounded.test.ts holds the orders time allows, and `today` is read from render-page.ts by hand"
 	}
 ];

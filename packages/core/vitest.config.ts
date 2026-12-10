@@ -7,7 +7,8 @@ import {
 	package_sources_macros,
 	playwright_run,
 	sim_define,
-	stub_aliases
+	stub_aliases,
+	TEST_TIMEOUTS
 } from '@ogygia/config/vitest';
 import { heisenbench_record } from '../../internal/heisenbench/src/record.ts';
 import { core_macros } from './macros.config.ts';
@@ -236,7 +237,9 @@ const formal_rig_say: BrowserCommand<[line: string]> = (_ctx, line) => {
  *  PR's runner): left out of every project unless this run is theirs (e2e.yml `formal-rig`). */
 const FORMAL_RIG_FILES = [
 	'test/browser/formal-*-apart.test.ts',
-	'test/browser/formal-*-forks.test.ts'
+	'test/browser/formal-*-forks.test.ts',
+	'test/formal-*-apart.test.ts',
+	'test/formal-*-forks.test.ts'
 ];
 
 /**
@@ -341,6 +344,7 @@ export default defineConfig({
 		__vitest__: { resolve: { conditions: ['ogygia-source', ...defaultServerConditions] } }
 	},
 	test: {
+		...TEST_TIMEOUTS,
 		// @why expect.poll and expect.element give up after 1 s by default, shorter than a dev-mode module load on a loaded runner running the full suite (test: test/browser/region-left-mid-wake.test.ts › a region taken out while it waits for its hydrate turn never comes alive)
 		expect: { poll: { timeout: 5_000 } },
 		projects: [

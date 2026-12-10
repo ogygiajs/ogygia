@@ -8849,10 +8849,6 @@
 			"reason": "once per live server: two mkdirs, two lstats and the store opened; test/server.test.ts runs it"
 		},
 		{
-			"id": "packages/image/src/store.ts > open_store > catch:0~a1b2d0",
-			"reason": "once per store opened: the mark, the tidy and the load started; test/server.test.ts runs it"
-		},
-		{
 			"id": "packages/image/src/store.ts > open_store > then:0~18a4bb",
 			"reason": "once per store opened: the mark, the tidy and the load started; test/server.test.ts runs it"
 		},
@@ -11983,6 +11979,18 @@
 		{
 			"id": "packages/content/src/markdown/highlight.ts > MarkingHighlighter > plain",
 			"reason": "reads the started highlighter's language table, a private field of a live highlighter (not cloneable); one alias walk per fence, constant work; proven in packages/content/test/markdown.test.ts"
+		},
+		{
+			"id": "packages/image/src/store.ts > FileStore > mark_used",
+			"reason": "once per store opened, before it answers: one touch of the in-use mark; test/store-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/store.ts > FileStore > mark_used > catch:0~a1b2d0",
+			"reason": "once per store opened, before it answers: one touch of the in-use mark; test/store-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/store.ts > FileStore > mark_used > then:0~bab5a4",
+			"reason": "once per store opened, before it answers: one touch of the in-use mark; test/store-folder.test.ts runs it"
 		}
 	]
 }
