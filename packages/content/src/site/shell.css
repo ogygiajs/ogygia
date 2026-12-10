@@ -367,6 +367,60 @@
 			flex-wrap: wrap;
 			gap: 0.25rem 1rem;
 		}
+		/* The two-level menu: the list of links, one leading on to the tree, and the way back. */
+		.og-sheet-menu {
+			display: flex;
+			flex-direction: column;
+		}
+		.og-sheet-item,
+		.og-sheet-back {
+			display: flex;
+			align-items: center;
+			width: 100%;
+			padding: 0.75rem 0.5rem;
+			border: 0;
+			background: none;
+			color: inherit;
+			font: inherit;
+			text-align: left;
+			text-decoration: none;
+			cursor: pointer;
+		}
+		.og-sheet-into {
+			justify-content: space-between;
+		}
+		.og-sheet-back {
+			flex-shrink: 0;
+			gap: 0.35rem;
+		}
+		/* The strip: both levels side by side, the panel in view sliding in as the strip's height
+		 * moves to its own, on one curve, the way a sheet settles. Each panel sits on the strip's
+		 * floor, so the list stays by the bar while the sheet grows above it. */
+		.og-sheet-track {
+			display: grid;
+			grid-template-columns: 100% 100%;
+			grid-template-rows: 100%;
+			align-items: end;
+			flex-shrink: 0;
+			transition:
+				transform 300ms cubic-bezier(0.23, 1, 0.32, 1),
+				height 300ms cubic-bezier(0.23, 1, 0.32, 1);
+			will-change: transform;
+		}
+		.og-sheet-track.og-deep {
+			transform: translate3d(-100%, 0, 0);
+		}
+		.og-sheet-panel {
+			display: flex;
+			flex-direction: column;
+			min-width: 0;
+			min-height: 0;
+			max-height: 100%;
+		}
+		/* the way back and the sidebar's top stay put while the tree between them scrolls */
+		.og-sheet-panel > :not(.og-sheet-scroll) {
+			flex-shrink: 0;
+		}
 
 		/* View switching inside the sheet (search ↔ nav): the wrapper's height glides between the
 		 * views (ShellBar pins + animates it) while the views crossfade. The OUTGOING view (any
@@ -391,6 +445,10 @@
 		@media (prefers-reduced-motion: reduce) {
 			.og-sheet-swap {
 				transition: none;
+			}
+			/* still a transition, so a slide's end still moves the focus */
+			.og-sheet-track {
+				transition-duration: 0.01ms;
 			}
 		}
 	}

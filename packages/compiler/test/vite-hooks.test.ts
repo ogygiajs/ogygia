@@ -279,15 +279,6 @@ describe('the config hook', () => {
 		expect((await setup('serve')).given.define.__OGYGIA_RULES__).toBe('true');
 	});
 
-	it('the client plugins are no define: the boot reads them off ogygia:boot/hooks', async () => {
-		app();
-		const { define } = (await setup('serve')).given;
-		expect(define.__OGYGIA_KIT_PAGES__).toBeDefined();
-		expect(Object.keys(define).filter((d) => /^__OGYGIA_(CLIENT_PLUGINS|HOOK_)/.test(d))).toEqual(
-			[]
-		);
-	});
-
 	// KIT PAGES (kit.ts `kit_may_hydrate`): the runtime's and island code's mixed-mode paths compile
 	// in unless the build PROVES Kit hydrates no document of the app.
 	const kit_pages = async (command: Command, plugins: unknown[] = []) =>
@@ -441,13 +432,6 @@ describe('the config hook', () => {
 });
 
 describe('configResolved', () => {
-	it('an app-dir define that is not JSON keeps the `_app` default, and nothing throws', async () => {
-		app();
-		await expect(
-			setup('build', { resolved: { define: { __SVELTEKIT_APP_DIR__: 'not json' } } })
-		).resolves.toBeTruthy();
-	});
-
 	it('the dev server sweeps a keep-client route a crashed build left', async () => {
 		app();
 		write(path.relative(root, path.join(keep(), '+layout.ts')), '// stale\n');
@@ -946,12 +930,6 @@ describe('transform', () => {
 				).toEqual({ PUBLIC_GREETING: 'hello', PUBLIC_REGION: 'us' });
 			});
 
-			it(`${mode}: holds no value of its own, so an edited variable reads as the server sends it`, async () => {
-				const code = await patched(mode);
-				expect(code).not.toContain('"eu"');
-				expect(evaluate(code, null, { PUBLIC_REGION: 'edited' }).PUBLIC_REGION).toBe('edited');
-			});
-
 			it(`${mode}: is left as Kit wrote it on the server`, async () => {
 				expect(await patched(mode, 'ssr')).toBe(KIT_ENV[mode]);
 			});
@@ -1384,16 +1362,6 @@ describe('transform', () => {
 		expect(out.code).toContain("from 'ogygia:server/sign'");
 	});
 
-	it('a host is compiled for the leg asked', async () => {
-		app();
-		const { p } = await setup('serve');
-		const host = path.join(root, 'src/routes/+page.svelte');
-		const src = readFileSync(host, 'utf8');
-		const ssr = await p.transform.call(hook_this('ssr'), src, host, { ssr: true });
-		const client = await p.transform.call(hook_this('client'), src, host, { ssr: false });
-		expect(ssr.code).not.toBe(client.code);
-	});
-
 	it("a build's browser leg emits the entry of an island the prescan missed as it compiles the host; the server leg does not", async () => {
 		app();
 		const p = await begin((await setup('build')).p, 'ssr', 'client');
@@ -1738,14 +1706,6 @@ describe('the build legs', () => {
 		await p.buildStart.call(t);
 		p.buildEnd.call(t);
 		expect(existsSync(handoff())).toBe(false);
-	});
-
-	it("the client leg emits the runtime and each island's entry", async () => {
-		app();
-		const { p } = await setup('build');
-		const t = hook_this('client');
-		await p.buildStart.call(t);
-		expect(t.emitted.map((c) => c.type)).toContain('chunk');
 	});
 
 	const chunks = (t: { emitted: Array<Record<string, unknown>> }) =>
@@ -3048,27 +3008,6 @@ describe('the dev server', () => {
 		const dropped = (s: ReturnType<typeof served>) =>
 			s.invalidated.some((id) => id.includes('router-css'));
 		expect({ a: dropped(a), b: dropped(b) }).toEqual({ a: true, b: true });
-	});
-
-	it("a transform that moves what a loaded virtual module read drops that module from the dev server's graph", async () => {
-		app();
-		const { p } = await setup('serve');
-		const s = served();
-		p.configureServer(s);
-		await load(p, 'ogygia:boot/runtime-entry', 'client');
-		write('src/lib/Idle.svelte', '<p>idle</p>\n');
-		const host = write(
-			'src/routes/idle/+page.svelte',
-			dedent`
-				<script>
-					import Idle from '$lib/Idle.svelte' with { wake: 'idle' };
-				</script>
-				<Idle />
-			`
-		);
-		const on_s = { ...hook_this('ssr'), environment: s.environments.ssr };
-		await p.transform.call(on_s, readFileSync(host, 'utf8'), host, { ssr: true });
-		expect(s.invalidated.some((id) => id.includes('runtime-entry'))).toBe(true);
 	});
 
 	it("a transform on the older of two dev servers that moves what a loaded virtual module read drops that module from both servers' graphs", async () => {

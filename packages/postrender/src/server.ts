@@ -95,8 +95,7 @@ type DeployChecked = { seen: string | undefined } | { failed: unknown };
 const DEPLOY_RETRY_MS = 30_000;
 
 /**
- * A deploy is a write (internal/notes/freeze.md: prerender is the special case where the only write
- * is a deploy). What makes it one is the entry's build label: a page is served only to the build that
+ * A deploy is a write (prerender is the special case where the only write is a deploy). What makes it one is the entry's build label: a page is served only to the build that
  * stored it ({@link servable}), so no build ever serves another's, a rolling deploy's old instances
  * included. This check is the early cleanup beside it: the build the store saw before this one, whose
  * pages are dropped (origin and edges: an edge never asks the label), then the marker moves to this
@@ -310,6 +309,8 @@ function refusal(response: Response, facts: Ctx['facts'], obs: Observation): str
 	// personalization observed (a cookie, header, locals or flag read, or a cookie write)
 	if (obs.disqualified_by) return obs.disqualified_by;
 	if (obs.wrote_cookie) return 'a cookie write';
+	if (facts.cut)
+		return `a render cut short (${facts.cut}): one visitor's worse page would be every visitor's`;
 	if (permanent_redirect(response) !== null)
 		return response.headers.get('location') ? null : 'a redirect with no location';
 	if (response.status !== 200) return `status ${response.status}`;
@@ -420,6 +421,11 @@ async function capture(
 			statusText: response.statusText,
 			headers: response.headers
 		});
+	if (facts.cut) {
+		const cut = answered();
+		cut.headers.set('cache-control', 'no-store');
+		return { stored: false, response: cut };
+	}
 	try {
 		return await capture_page(html, answered, app_headers, put, flight.key, runtime, ttl);
 	} catch (failed) {

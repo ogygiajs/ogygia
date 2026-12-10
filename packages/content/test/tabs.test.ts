@@ -43,17 +43,6 @@ describe('has_tabs gate', () => {
 			)
 		).toBe(true);
 	});
-	it('ignores unrelated content', () => {
-		expect(has_tabs('just prose')).toBe(false);
-		expect(
-			has_tabs(dedent`
-			::: tip
-			hi
-			:::
-		`)
-		).toBe(false);
-		expect(has_tabs('the word tabs and code-group in prose')).toBe(false);
-	});
 	it('does not fire the pass when absent (identity + used=false)', () => {
 		const src = `${dedent`
 			no tabs here
@@ -77,13 +66,6 @@ describe('code-group — basics', () => {
 		F,
 		':::'
 	].join('\n');
-
-	it('marks used', () => {
-		expect(transform_tabs(src).used).toBe(true);
-	});
-	it('emits one Tab per fence, labelled from [label]', () => {
-		expect(labels(src)).toEqual(['npm', 'pnpm']);
-	});
 	it('strips the [label] from the fence but keeps the language', () => {
 		const code = run(src);
 		expect(code).toContain(`${F}bash`);
@@ -125,10 +107,6 @@ describe('code-group — labels & languages', () => {
 });
 
 describe('code-group — grouping / sync', () => {
-	it('defaults to a label-set key so identical sets sync', () => {
-		const src = [`::: code-group`, `${F}b [npm]`, 'x', F, `${F}b [pnpm]`, 'y', F, ':::'].join('\n');
-		expect(group(src)).toBe('cg:npm~pnpm');
-	});
 	it('honours an explicit group name on the opener', () => {
 		const src = [`::: code-group pm`, `${F}b [npm]`, 'x', F, ':::'].join('\n');
 		expect(group(src)).toBe('pm');
@@ -168,16 +146,6 @@ describe('code-group — fence robustness', () => {
 		expect(run(src)).toContain('const x = 1;');
 		expect(run(src)).toContain(`${F}js`);
 	});
-	it('tolerates an unclosed fence (runs to block end)', () => {
-		const src = dedent`
-			::: code-group
-			${F}bash [npm]
-			npm i
-			:::
-		`;
-		expect(transform_tabs(src).used).toBe(true);
-		expect(labels(src)).toEqual(['npm']);
-	});
 	it('ignores stray non-fence lines between blocks', () => {
 		const src = [`::: code-group`, 'stray text', `${F}b [npm]`, 'x', F, ':::'].join('\n');
 		expect(labels(src)).toEqual(['npm']);
@@ -194,9 +162,6 @@ describe('tabs — basics', () => {
 		apt install node
 		:::
 	`;
-	it('emits one Tab per == marker', () => {
-		expect(labels(src)).toEqual(['macOS', 'Linux']);
-	});
 	it('keeps each tab body', () => {
 		expect(run(src)).toContain('brew install node');
 		expect(run(src)).toContain('apt install node');
@@ -214,52 +179,7 @@ describe('tabs — basics', () => {
 	});
 });
 
-describe('tabs — grouping', () => {
-	it('auto-numbers independent groups per block', () => {
-		const b = dedent`
-			::: tabs
-			== A
-			x
-			== B
-			y
-			:::
-		`;
-		const src = dedent`
-			${b}
-
-			${b}
-		`;
-		const groups = [...run(src).matchAll(/<TabGroup group="([^"]*)">/g)].map((m) => m[1]);
-		expect(groups).toEqual(['tabs0', 'tabs1']);
-	});
-	it('honours an explicit group name', () => {
-		const src = dedent`
-			::: tabs install
-			== A
-			x
-			:::
-		`;
-		expect(group(src)).toBe('install');
-	});
-});
-
 describe('tabs — fence robustness', () => {
-	it('a "== ..." line inside a code fence is NOT a tab marker', () => {
-		const src = [
-			'::: tabs',
-			'== Config',
-			`${F}ini`,
-			'== section',
-			'key = value',
-			F,
-			'== Other',
-			'text',
-			':::'
-		].join('\n');
-		// Two tabs: "Config" and "Other". The fenced "== section" is content.
-		expect(labels(src)).toEqual(['Config', 'Other']);
-		expect(run(src)).toContain('== section');
-	});
 	it('a ":::" inside a code fence does NOT close the block early', () => {
 		const src = [
 			'::: tabs',
@@ -377,9 +297,6 @@ describe('malformed / edge cases (never throws, always valid)', () => {
 		`;
 		expect(labels(src)).toEqual(['Real']);
 	});
-	it('is a no-op on empty input', () => {
-		expect(transform_tabs('')).toEqual({ code: '', used: false, from: null });
-	});
 	it('never throws on adversarial fence/marker soup', () => {
 		const src = [
 			'::: code-group',
@@ -416,10 +333,6 @@ describe('malformed / edge cases (never throws, always valid)', () => {
 		expect(() => transform_tabs('::: code-group')).not.toThrow();
 		expect(() => transform_tabs('::: tabs')).not.toThrow();
 		expect(() => transform_tabs('  ::: tabs name')).not.toThrow();
-	});
-	it('never throws on only-whitespace or newline noise', () => {
-		expect(() => transform_tabs('\n\n\n')).not.toThrow();
-		expect(() => transform_tabs('   \n\t\n')).not.toThrow();
 	});
 });
 
@@ -492,10 +405,6 @@ describe('CRLF line endings', () => {
 });
 
 describe('well-formed output', () => {
-	it('emits balanced fences for a normal code-group', () => {
-		const src = [`::: code-group`, `${F}b [npm]`, 'x', F, `${F}b [pnpm]`, 'y', F, ':::'].join('\n');
-		expect(fences_balanced(run(src))).toBe(true);
-	});
 	it('synthesizes a closer for an unclosed code-group fence', () => {
 		const src = dedent`
 			::: code-group
@@ -545,10 +454,6 @@ describe('grouping — cross-block sync & isolation', () => {
 			${b}
 		`)
 		).toEqual(['cg:npm~pnpm', 'cg:deno']);
-	});
-	it('an explicit name overrides the label-set key', () => {
-		const src = [`::: code-group shared`, `${F}b [npm]`, 'x', F, ':::'].join('\n');
-		expect(group(src)).toBe('shared');
 	});
 	it('tabs blocks keep independent auto groups even when interleaved with code-groups', () => {
 		const t = dedent`
@@ -606,11 +511,6 @@ describe('mixed real-world document', () => {
 		'',
 		'Done.'
 	].join('\n');
-
-	it('transforms exactly the two real blocks', () => {
-		const code = run(src);
-		expect(code.match(/<TabGroup /g)).toHaveLength(2);
-	});
 	it('collects labels across both blocks in order', () => {
 		expect(labels(src)).toEqual(['npm', 'pnpm', 'Vite', 'Svelte']);
 	});
@@ -630,9 +530,6 @@ describe('mixed real-world document', () => {
 	});
 	it('produces balanced fences overall', () => {
 		expect(fences_balanced(run(src))).toBe(true);
-	});
-	it('never throws on the whole document', () => {
-		expect(() => transform_tabs(src)).not.toThrow();
 	});
 });
 

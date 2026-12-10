@@ -1,5 +1,5 @@
 ---- MODULE MachinePromise ----
-\* What a machine owes its users, from packages/machine/README.md and AGENTS.md, with no mechanism.
+\* What a machine owes its users, from packages/machine/README.md, with no mechanism.
 EXTENDS Prelude
 
 \* "A machine is in one state at a time, and each state lists where it can go next. Every move goes

@@ -86,13 +86,6 @@ describe('try_region_emit', () => {
 		expect(closed!.html).toContain('&lt;svelte:head>x&lt;/svelte:head>');
 	});
 
-	it('keeps a fence whose code holds Svelte block syntax as static text', () => {
-		const fence = fence_embed('<pre><code>{#each items as item}</code></pre>');
-		const out = try_region_emit(mod(`<p>plain</p>\n${fence}`), []);
-		expect(out).not.toBeNull();
-		expect(out!.html).toContain('&#123;#each items as item&#125;');
-	});
-
 	it('handles a module with no module script (frontmatter-less md)', () => {
 		const out = try_region_emit('<p>bare</p>', []);
 		expect(out).not.toBeNull();

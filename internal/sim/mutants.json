@@ -66,9 +66,9 @@
 		"id": "head-markers-left",
 		"file": "packages/core/src/runtime/hydrate-core.ts",
 		"in": "hydrate_island",
-		"code": "neutralize_head_hydration_markers();",
+		"code": "head!.neutralize_head_hydration_markers();",
 		"operator": "statement",
-		"from": "neutralize_head_hydration_markers();",
+		"from": "head!.neutralize_head_hydration_markers();",
 		"to": ""
 	},
 	{
@@ -93,9 +93,9 @@
 		"id": "head-page-copy-kept",
 		"file": "packages/core/src/runtime/hydrate-core.ts",
 		"in": "hydrate_island",
-		"code": "head_mark = KIT_PAGES && kit_hydrates_page() ? null : mark_head();",
+		"code": "head_mark = !head_on || (KIT_PAGES && kit_hydrates_page()) ? null : head!.mark_head();",
 		"operator": "statement",
-		"from": "mark_head()",
+		"from": "head!.mark_head()",
 		"to": "null"
 	},
 	{
@@ -454,7 +454,7 @@
 	},
 	{
 		"id": "head-open-confirmed-twice",
-		"file": "packages/core/src/runtime/hydrate-core.ts",
+		"file": "packages/core/src/runtime/head-copies.ts",
 		"in": "neutralize_head_hydration_markers",
 		"code": "pending_open = null;",
 		"operator": "statement",
@@ -900,7 +900,7 @@
 		"id": "scan-region-never-closed",
 		"file": "packages/rewrite/src/scan.ts",
 		"in": "keep",
-		"code": "if ((kind & K_REGION) !== 0) state.islands.pop();",
+		"code": "state.islands.pop();",
 		"operator": "statement",
 		"from": "state.islands.pop();",
 		"to": "void state;"
@@ -984,8 +984,8 @@
 	{
 		"id": "markup-breaks-out-never",
 		"file": "packages/core/src/open-elements.ts",
-		"in": "OpenElements > start",
-		"code": "if ((n & N_BREAKS_OUT) !== 0 || (name === 'font' && html_attrs)) {",
+		"in": "breaks_out",
+		"code": "return (n & N_BREAKS_OUT) !== 0 || (name === 'font' && html);",
 		"operator": "statement",
 		"from": "(n & N_BREAKS_OUT) !== 0",
 		"to": "false"

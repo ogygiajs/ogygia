@@ -1,6 +1,6 @@
 /**
  * Devtools event schema v1 — the UI-agnostic wire vocabulary the devtools ride on
- * (internal/notes/devtools.md, Rung 0). Every event is JSON-serializable and keyed on the
+ * (internal/notes/devtools.md). Every event is JSON-serializable and keyed on the
  * identities the framework already mints — region fingerprints (`data-og-fp`), island entry ids,
  * hub Ref ids — so a region's compile, server render, wire payload, client wake, and nav-reconcile
  * decision CORRELATE by id with zero new identity machinery. That is what turns a log into a story.

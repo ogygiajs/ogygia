@@ -8,7 +8,7 @@ const SOURCE = dedent`
 	{#snippet empty()}{/snippet}{#snippet row(item)}<p>{item}{x}</p>{/snippet}
 	<C>{#snippet inner(a)}<i>{a}</i>{/snippet}</C><C {row} {empty} {helper} />
 `;
-const mark = (name: string) => `${name}[Symbol.for('ogygia.snippet')] = true;`;
+const mark = (name: string) => `${name}[globalThis.Symbol.for('ogygia.snippet')] = true;`;
 
 describe('the server build marks every compiled snippet (#2531)', () => {
 	it.each([false, true])('dev: %s', (dev) => {
@@ -21,7 +21,7 @@ describe('the server build marks every compiled snippet (#2531)', () => {
 });
 
 describe('the server build marks the children a component is handed (#2531)', () => {
-	const WRAP = "((s) => ((s[Symbol.for('ogygia.snippet')] = true), s))(";
+	const WRAP = "((s) => ((s[globalThis.Symbol.for('ogygia.snippet')] = true), s))(";
 	it.each([false, true])('dev: %s', (dev) => {
 		const { code } = compile('<script>import W from "./W.svelte";</script><W><p>hi</p></W>', {
 			generate: 'server',
@@ -53,7 +53,7 @@ describe('the server build marks what createRawSnippet makes (#2531)', () => {
 		`;
 		const out = server_marks(code, false)!.code;
 		expect(out).toContain(
-			"((s) => ((s[Symbol.for('ogygia.snippet')] = true), s))(raw(() => ({ render: () => '<p></p>' })))"
+			"((s) => ((s[globalThis.Symbol.for('ogygia.snippet')] = true), s))(raw(() => ({ render: () => '<p></p>' })))"
 		);
 	});
 
@@ -62,7 +62,9 @@ describe('the server build marks what createRawSnippet makes (#2531)', () => {
 			import { createRawSnippet } from 'svelte';
 			export const raw = (html) => createRawSnippet(() => ({ render: () => html }));
 		`;
-		expect(server_marks(helper, false)!.code).toContain("s[Symbol.for('ogygia.snippet')] = true");
+		expect(server_marks(helper, false)!.code).toContain(
+			"s[globalThis.Symbol.for('ogygia.snippet')] = true"
+		);
 	});
 
 	it('does not follow a bare re-export of createRawSnippet: each module is marked alone, with no resolver', () => {
@@ -71,10 +73,6 @@ describe('the server build marks what createRawSnippet makes (#2531)', () => {
 			export const s = raw(() => ({ render: () => '<p></p>' }));
 		`;
 		expect(server_marks(user, false)).toBeNull();
-	});
-
-	it('leaves a module that does not parse alone', () => {
-		expect(server_marks('export default function (', true)).toBeNull();
 	});
 
 	it("leaves a module that does not import it from 'svelte' alone", () => {

@@ -35,25 +35,25 @@
 	border-bottom: 1px solid var(--hair);
 	background: var(--paper);
 }
-.og-shell .og-sidebar > .og-nav-list {
+:is(.og-shell, .og-sheet) .og-sidebar > .og-nav-list {
 	gap: 0.9rem;
 }
-.og-shell .og-nav-group + .og-nav-group,
-.og-shell .og-sidebar > .og-nav-list > li:not(.og-nav-group) + .og-nav-group {
+:is(.og-shell, .og-sheet) .og-nav-group + .og-nav-group,
+:is(.og-shell, .og-sheet) .og-sidebar > .og-nav-list > li:not(.og-nav-group) + .og-nav-group {
 	padding-top: 0;
 	border-top: 0;
 }
-.og-shell .og-nav-label {
+:is(.og-shell, .og-sheet) .og-nav-label {
 	padding: 0.35rem 1.25rem;
 	font: 0.6875rem/1 var(--font-mono);
 	letter-spacing: 0.02em;
 	text-transform: lowercase;
 	color: var(--ink-3);
 }
-.og-shell .og-nav-group:has(.og-active) .og-nav-label {
+:is(.og-shell, .og-sheet) .og-nav-group:has(.og-active) .og-nav-label {
 	color: var(--g);
 }
-.og-shell .og-nav-link {
+:is(.og-shell, .og-sheet) .og-nav-link {
 	min-height: 1.9rem;
 	padding: 0.3rem 1.25rem;
 	border-radius: 0;
@@ -61,16 +61,16 @@
 	letter-spacing: -0.01em;
 	color: var(--ink-2);
 }
-.og-shell .og-nav-link:hover {
+:is(.og-shell, .og-sheet) .og-nav-link:hover {
 	color: var(--ink);
 	background: color-mix(in srgb, var(--g-soft) 50%, transparent);
 }
-.og-shell .og-nav-link[aria-current='page'],
-.og-shell .og-nav-link.og-active {
+:is(.og-shell, .og-sheet) .og-nav-link[aria-current='page'],
+:is(.og-shell, .og-sheet) .og-nav-link.og-active {
 	color: var(--ink);
 	font-weight: 600;
 }
-.og-shell .og-nav-chip {
+:is(.og-shell, .og-sheet) .og-nav-chip {
 	border-radius: 0;
 	background: var(--g-soft);
 	box-shadow: inset 3px 0 0 var(--g);
@@ -610,24 +610,24 @@
 }
 
 /* ── the phone's bottom bar and nav sheet: paper, a rule, the site's own wordmark ── */
-.og-shell .og-bottombar {
+:is(.og-shell, .home-page) .og-bottombar {
 	border-top: 1px solid var(--rule);
 	background: var(--paper);
 	box-shadow: none;
 	backdrop-filter: none;
 	-webkit-backdrop-filter: none;
 }
-.og-shell .og-cbar-brand {
+:is(.og-shell, .home-page) .og-cbar-brand {
 	font: 650 1.25rem/1 var(--font-body);
 	font-stretch: 78%;
 	letter-spacing: -0.035em;
 	color: var(--ink);
 }
-.og-shell .og-cbar-brand::before {
+:is(.og-shell, .home-page) .og-cbar-brand::before {
 	background-color: var(--g);
 }
-.og-shell .og-bottombar .og-cbar-btn,
-.og-shell .og-bottombar .og-theme-toggle {
+:is(.og-shell, .home-page) .og-bottombar .og-cbar-btn,
+:is(.og-shell, .home-page) .og-bottombar .og-theme-toggle {
 	border-radius: 0;
 }
 .og-sheet {
@@ -636,6 +636,48 @@
 	background: var(--paper);
 	backdrop-filter: none;
 	-webkit-backdrop-filter: none;
+}
+/* the phone menu's two levels: the site's links as ruled rows, then the docs under a way back */
+.og-sheet .og-sheet-item {
+	min-height: 3rem;
+	padding: 0.75rem 1.25rem;
+	border-bottom: 1px solid var(--hair);
+	font: 500 1.05rem/1.2 var(--font-body);
+	letter-spacing: -0.01em;
+	color: var(--ink-2);
+}
+.og-sheet .og-sheet-item:last-child {
+	border-bottom: 0;
+}
+.og-sheet .og-sheet-item:hover {
+	color: var(--ink);
+	background: color-mix(in srgb, var(--g-soft) 50%, transparent);
+}
+.og-sheet .og-sheet-item[aria-current='page'] {
+	color: var(--ink);
+	font-weight: 600;
+	background: var(--g-soft);
+	box-shadow: inset 3px 0 0 var(--g);
+}
+.og-sheet .og-sheet-into svg {
+	color: var(--ink-3);
+}
+.og-sheet .og-sheet-back {
+	padding: 0.6rem 1.25rem 0.75rem;
+	border-bottom: 1px solid var(--hair);
+	font: 0.75rem/1 var(--font-mono);
+	letter-spacing: 0.02em;
+	color: var(--ink-3);
+}
+.og-sheet .og-sheet-back:hover {
+	color: var(--ink);
+}
+.og-sheet .og-sheet-top-end {
+	padding-top: 0.75rem;
+	border-top: 1px solid var(--hair);
+}
+.og-sheet .og-sheet-scroll .og-sidebar {
+	padding-top: 0.75rem;
 }
 
 /* ── a live demo on a docs page: one ruled stage with quiet dots; each widget on it is its own

@@ -738,6 +738,13 @@ export const dev_hmr_url: Constant<VirtualConstants['__OGYGIA_DEV_HMR_URL__']> =
 	from: (o: ConstantInput) => (o.dev_server ? DEV_HMR_URL : '')
 });
 
+/** running under the Vite dev server (`vite serve`): never in a build, whatever `NODE_ENV` or the
+ *  mode said, so every gate a dev server opens stays shut in what ships */
+export const dev_server: Constant = virtual.constant({
+	id: '__OGYGIA_DEV_SERVER__',
+	from: (o: ConstantInput) => o.dev_server
+});
+
 /** Core's constants. */
 export const CORE_CONSTANTS: readonly Constant<boolean | number | string | null>[] = [
 	continuity_forms,
@@ -748,7 +755,8 @@ export const CORE_CONSTANTS: readonly Constant<boolean | number | string | null>
 	kit_major,
 	kit_pages,
 	version,
-	dev_hmr_url
+	dev_hmr_url,
+	dev_server
 ];
 
 /** The `define` map of core's constants, from the resolved options. */

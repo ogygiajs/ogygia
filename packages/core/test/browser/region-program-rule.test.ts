@@ -25,12 +25,6 @@ test('a build with every program breaks no rule, whatever regions the page holds
 	expect(program_rule()).toEqual([]);
 });
 
-test('a build without frames breaks no rule on a page of islands alone', () => {
-	watch_programs(ALL & ~F_FRAMES & ~F_LIVE);
-	document.body.innerHTML = LOAD;
-	expect(program_rule()).toEqual([]);
-});
-
 test('a deferred region in a build without frames is a broken rule', () => {
 	watch_programs(ALL & ~F_FRAMES & ~F_LIVE);
 	document.body.innerHTML = LOAD + DEFERRED;

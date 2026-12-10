@@ -242,7 +242,7 @@ function alias_list(alias: AliasOptions | undefined): AppAlias[] {
 }
 
 /**
- * Vite plugin: transforms `with { hydrate | defer | preset }` imports into islands,
+ * Vite plugin: transforms `with { wake | fetch | render | preset | region }` imports into regions,
  * serves virtual island modules, and wires signed region endpoints for deferred HTML.
  *
  * Place **before** `sveltekit()` in `vite.config`.
@@ -898,7 +898,10 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 				const compiler = compiler_of(session, 'buildEnd');
 				const leg = leg_of(this);
 				const server_leg = leg.server;
-				if (is_build && !server_leg && !error) compiler.check_island_order(this, leg);
+				if (is_build && !server_leg && !error) {
+					compiler.check_island_order(this, leg);
+					compiler.check_island_marks(this);
+				}
 				if (is_build && server_leg && !standalone) {
 					const json = server_handoff_json(
 						compiler.ssr_transformed_hosts(),

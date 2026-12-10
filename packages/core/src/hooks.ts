@@ -18,6 +18,8 @@
  *
  * @packageDocumentation
  */
+import { trace_reads } from './server/read-trace.ts';
+import { dev_server, set_dev_server } from './dev-server.ts';
 import { clock, say, slot as shared, STALE } from '@ogygia/machine';
 import type { RequestEvent } from '@sveltejs/kit';
 import type { Handle } from './kit-handle.ts';
@@ -114,11 +116,15 @@ import { install_page_context, page_ctx_script } from './server/page-context.ts'
 import { error_route_is_csr_true, route_is_csr_true } from './context.ts';
 import { early_holes_head, take_early_holes } from './early-holes-head.ts';
 import {
-	add_early_holes_csp,
+	add_inline_csp,
 	EARLY_CODE_SOURCE,
 	EARLY_HOLES_SOURCE,
-	with_early_holes_meta_csp
+	EMPTY_REGION_SOURCE,
+	type CspSource,
+	with_inline_meta_csp
 } from './server/early-holes-csp.ts';
+import { EMPTY_REGION_STYLE_TAG } from './empty-region-style.ts';
+import { join_inline_styles } from './server/inline-styles.ts';
 import { kit_gate, kit_start_ungated } from './server/kit-gate.ts';
 import { PageAsk } from './server/seed-shape.ts';
 import { module_seed_ask } from './region-parts/module-seed-ask.ts';
@@ -174,7 +180,7 @@ import {
 	TESTING_PARAM,
 	switch_in_url
 } from './contract/switch.ts';
-import { mark_personal } from './server/personal-response.ts';
+import { cut_render, mark_cut, mark_personal } from './server/personal-response.ts';
 import { OgygiaError, warn } from './messages/server.ts';
 import { ERRORS, WARNINGS } from './messages/core.ts';
 import { define_messages, dev_or_prerender } from './contract/messages.ts';
@@ -208,7 +214,7 @@ type LateCapture = { regions: LateRegion[]; next: number };
 type RequestBag = {
 	request: Request;
 	page: PageSnapshot | null;
-	csp_sources?: string[];
+	csp_sources?: CspSource[];
 	ask: PageAsk;
 	seed_asks: Map<string, SeedAsk> | null;
 	remotes_wanted: Set<string> | null;
@@ -300,6 +306,7 @@ const hole_page_keys = (id: string): readonly string[] | null => {
 	if (answer === false) return [];
 	return answer === true ? null : answer;
 };
+set_dev_server(typeof __OGYGIA_DEV_SERVER__ !== 'undefined' && __OGYGIA_DEV_SERVER__);
 set_render_page_port({
 	ready(reads_data, region_id, given_code) {
 		const proven = region_id !== null && !hole_reads_page_data(region_id);
@@ -310,6 +317,7 @@ set_render_page_port({
 			proven ? () => !given_code?.() : null
 		);
 	},
+	answer: (work) => trace_reads(work).value,
 	tail(root) {
 		const event = live_event() ?? undefined;
 		if (event && root !== null && root.wakes)
@@ -502,7 +510,7 @@ class OgygiaHandle {
 		// THE SIGNING SECRET, recorded before any render the way the endpoint is: the first mint or
 		// verify decides the key (server/signing-key.ts) and finds it there. Held to the floor a
 		// production build holds OGYGIA_SECRET to; dev may use short keys.
-		if (options.secret?.trim() && !import.meta.env.DEV && !secret_has_min_entropy(options.secret)) {
+		if (options.secret?.trim() && !dev_server() && !secret_has_min_entropy(options.secret)) {
 			throw new OgygiaError('handle_secret_too_short', { min: MIN_SECRET_BYTES });
 		}
 		configure_signing_secret(options.secret);
@@ -588,7 +596,7 @@ class OgygiaHandle {
 		// the region endpoint (deferred/live holes, the per-visitor leg of a cached page) all see what
 		// it set up (flags prime their source here). Its `done` stage runs at the request's end, always
 		// (flags drain exposures: the serverless-safe tail). No plugins: straight through, no wrapper.
-		if (!import.meta.env.DEV) this.#check_handoff();
+		if (!dev_server()) this.#check_handoff();
 		const facts = facts_of(event.request);
 		if (plugins.length === 0) return this.#route(event, resolve, path, NO_CTXS, facts);
 		const ctxs = request_contexts(plugins, event, path, facts, (endpoint) =>
@@ -742,9 +750,11 @@ class OgygiaHandle {
 			});
 			if (HAS & F_FRAMES && !building) page_responded(event, response.headers, response.status);
 			if (devtools_personal) mark_personal(response);
+			mark_cut(response, facts.cut);
+			if (bag.csp_sources) join_inline_styles(bag.csp_sources, event.request);
 			if (bag.csp_sources?.length)
 				try {
-					add_early_holes_csp(response.headers, bag.csp_sources);
+					add_inline_csp(response.headers, bag.csp_sources);
 					// oxlint-disable-next-line ogygia/no-silent-failures -- immutable headers: the platform's policy is the app's to allow the script in
 				} catch {}
 			// with the app's own pass a router-fetched page is rendered as an answer (`#pass_document`):
@@ -842,6 +852,7 @@ class OgygiaHandle {
 		});
 		if (out.head) bag.transform_head = out.head;
 		if (out.body) bag.transform_body = out.body;
+		cut_render(bag.facts, pass.cut?.() ?? null);
 		return out.html;
 	}
 
@@ -871,10 +882,13 @@ class OgygiaHandle {
 		// policy that would block the script gets its hash: a <meta> one here, a header after `resolve`.
 		const early =
 			!(HAS & F_FRAMES) || head === null || !event ? [] : take_early_holes(event.request);
-		const csp_sources: string[] = early.length ? [EARLY_HOLES_SOURCE] : [];
+		const csp_sources: CspSource[] = early.length
+			? [EARLY_HOLES_SOURCE, EMPTY_REGION_SOURCE]
+			: [EMPTY_REGION_SOURCE];
+		join_inline_styles(csp_sources, event?.request);
 		if (bag && head !== null) bag.csp_sources = csp_sources;
 		const early_head = early_holes_head(early);
-		const with_early_csp = (h: string): string => with_early_holes_meta_csp(h, csp_sources);
+		const with_early_csp = (h: string): string => with_inline_meta_csp(h, csp_sources);
 
 		// csr=true page — Kit serializes its own remotes and hydrates the whole tree; skip seeds. A
 		// build-time ROUTE FACT (context.ts, the PAGE-CSR invariant), never a scan of the document;
@@ -909,7 +923,7 @@ class OgygiaHandle {
 					devtools_boot_url && !head.includes(OGYGIA_DEVTOOLS_BOOT)
 						? `<script type="module" ${OGYGIA_DEVTOOLS_BOOT} src="${devtools_boot_url}"></script>`
 						: '';
-				head_inject = `${CSR_META}${early_head}${devtools_boot}`;
+				head_inject = `${CSR_META}${EMPTY_REGION_STYLE_TAG}${early_head}${devtools_boot}`;
 				if (bag) bag.kit_with_runtime = head_tags!.declares_runtime_script();
 			}
 			// THE TAIL STILL SHIPS. The regions INSIDE A LAKE are ogygia's on this page too (their real
@@ -1035,7 +1049,7 @@ class OgygiaHandle {
 				const scope = (event?.route.id ?? '').split('/').filter(Boolean)[0] ?? '';
 				dev_hmr = `<script type="module" ${OGYGIA_DEV_HMR} src="${kit_asset(dev_hmr_url)}"></script><meta name="ogygia-dev-scope" content="${escape_amp_quot(scope)}">`;
 			}
-			head_inject = `${CSR_FALSE_META}${early_head}${speculation}${router_meta}${dev_hmr}`;
+			head_inject = `${CSR_FALSE_META}${EMPTY_REGION_STYLE_TAG}${early_head}${speculation}${router_meta}${dev_hmr}`;
 		}
 
 		// ── BODY (the chunk carrying `</body>`) ──

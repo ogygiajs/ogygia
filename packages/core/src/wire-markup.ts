@@ -25,6 +25,7 @@ export interface Mark {
  *  `MARK` must match it key for key (test/wire-markup.test-d.ts). */
 export type MarkKey =
 	| 'baked'
+	| 'blank'
 	| 'box'
 	| 'cpu'
 	| 'cpuFns'
@@ -134,6 +135,7 @@ export type MarkKey =
 	| 'ogygiaDevHmr'
 	| 'ogygiaDevtoolsBoot'
 	| 'ogygiaDevtoolsHost'
+	| 'ogygiaEmptyStyle'
 	| 'ogygiaFnm'
 	| 'ogygiaGraph'
 	| 'ogygiaGraphPreload'
@@ -161,6 +163,9 @@ export const OG_PREFIX = 'data-og-';
 /** Every `data-ogygia-*` name starts so: that namespace is ogygia's alone. */
 export const OGYGIA_PREFIX = 'data-ogygia-';
 export const OG_BAKED = 'data-og-baked';
+/** On a region waiting on a visible wake that draws nothing, while the viewport watch has it
+ *  (./runtime/blank.ts): the empty-region style gives it a box (./empty-region-style.ts). */
+export const OG_BLANK = 'data-og-blank';
 export const OG_BOX = 'data-og-box';
 export const OG_CPU = 'data-og-cpu';
 export const OG_CPU_FNS = 'data-og-cpu-fns';
@@ -278,6 +283,7 @@ export const OGYGIA_BEACON = 'data-ogygia-beacon';
 export const OGYGIA_DEV_HMR = 'data-ogygia-dev-hmr';
 export const OGYGIA_DEVTOOLS_BOOT = 'data-ogygia-devtools-boot';
 export const OGYGIA_DEVTOOLS_HOST = 'data-ogygia-devtools-host';
+export const OGYGIA_EMPTY_STYLE = 'data-ogygia-empty-style';
 export const OGYGIA_FNM = 'data-ogygia-fnm';
 export const OGYGIA_GRAPH = 'data-ogygia-graph';
 export const OGYGIA_GRAPH_PRELOAD = 'data-ogygia-graph-preload';
@@ -302,6 +308,7 @@ export const OGYGIA_SPECULATE_HINT = 'data-ogygia-speculate-hint';
 /** Every marker, once. A key not in `MarkKey` (or a `MarkKey` missing here) does not compile. */
 export const MARK: { readonly [K in MarkKey]: Mark } = {
 	baked: { attr: OG_BAKED, by: 'page' },
+	blank: { attr: OG_BLANK, by: 'page' },
 	box: { attr: OG_BOX, by: 'devtools' },
 	cpu: { attr: OG_CPU, by: 'devtools' },
 	cpuFns: { attr: OG_CPU_FNS, by: 'devtools' },
@@ -411,6 +418,7 @@ export const MARK: { readonly [K in MarkKey]: Mark } = {
 	ogygiaDevHmr: { attr: OGYGIA_DEV_HMR, by: 'page' },
 	ogygiaDevtoolsBoot: { attr: OGYGIA_DEVTOOLS_BOOT, by: 'page' },
 	ogygiaDevtoolsHost: { attr: OGYGIA_DEVTOOLS_HOST, by: 'devtools' },
+	ogygiaEmptyStyle: { attr: OGYGIA_EMPTY_STYLE, by: 'page' },
 	ogygiaFnm: { attr: OGYGIA_FNM, by: 'page' },
 	ogygiaGraph: { attr: OGYGIA_GRAPH, by: 'page' },
 	ogygiaGraphPreload: { attr: OGYGIA_GRAPH_PRELOAD, by: 'page' },

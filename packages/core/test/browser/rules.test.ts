@@ -22,6 +22,9 @@ import {
 import { busy_machines, type RegionMachinesNow } from '../../src/runtime/region-machines.ts';
 import { _reset, peek, ticket, write } from '../_frames.ts';
 import { runtime_session } from '../../src/runtime/session.ts';
+import { EMPTY_REGION_STYLE_TAG } from '../../src/empty-region-style.ts';
+
+document.head.insertAdjacentHTML('beforeend', EMPTY_REGION_STYLE_TAG);
 
 type Broken = Array<{ code: string; detail: string }>;
 const rules = (): Broken =>

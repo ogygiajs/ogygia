@@ -11,7 +11,7 @@
  */
 import { define_messages, type MessagesOf } from '../contract/messages.ts';
 import { prose } from '../contract/prose.ts';
-import { OG_PREFIX, OGYGIA_KEEP, OGYGIA_PREFIX } from '../wire-markup.ts';
+import { OG_BLANK, OG_PREFIX, OGYGIA_KEEP, OGYGIA_PREFIX } from '../wire-markup.ts';
 
 const BUG = 'An ogygia bug: please report it with the page that shows it.';
 const KIT_ENV_MISSING_WHY: Readonly<Record<'absent' | 'unreadable' | 'other-build', string>> = {
@@ -195,6 +195,20 @@ export const ERRORS = {
 			code (HTML from a CMS, a page from another build) does this; else ${BUG}
 		`
 	},
+	region_visible_empty: {
+		text: (a: { entry: string; deferred: boolean }): string => prose`
+			region ${a.entry} waits until it is visible but the server rendered nothing for it, so it
+			appears from nothing when it wakes and the page jumps. ${a.deferred ? 'Give it an `ogygiaFallback` snippet the size of its answer.' : 'Render a stand-in the size of its content on the server.'}
+		`,
+		details: (): string => prose`
+			Dev only. A region that wakes when visible has no box until its content arrives, so
+			everything below it moves when it fills in: a layout shift a visitor sees. Reserve its space
+			on the server. A server island (\`render: 'deferred'\`) takes an \`ogygiaFallback\` snippet,
+			shown until its answer lands; a held region takes a \`placeholder\` snippet; an island whose
+			content renders only in the browser renders a sized stand-in on the server (a box with the
+			height its content will have) and swaps it for the real content once it wakes.
+		`
+	},
 	region_schedule_missing: {
 		text: (a: { region: string; value: string }): string => prose`
 			region ${a.region} is scheduled on "${a.value}", which this build left out: it runs on
@@ -255,7 +269,7 @@ export const ERRORS = {
 	},
 	slot_not_linked: {
 		text: (a: { name: string }): string =>
-			`runtime chunk used the boot's \`${a.name}\` before the boot handed it its link`,
+			`runtime chunk used the boot's \`${a.name}\`, but the boot had not handed it its link yet, or its build left those places out`,
 		details: (): string => BUG
 	},
 
@@ -297,6 +311,21 @@ export const ERRORS = {
 			a wire codec.
 
 			Pass plain data, give the class a codec, or move the logic inside the island.
+		`
+	},
+	value_lost_its_prototype: {
+		text: (a: { why: string }): string => prose`
+			${a.why} would cross into the page as a plain object, without what its prototype gave
+			it. Put the built-in's prototype back on its chain, or pass plain data.
+		`,
+		details: (): string => prose`
+			A value that crosses into the page is written by what it is: a Map as a Map, a Date as a
+			Date, a plain object as its own keys. One whose prototype chain was changed so that it no
+			longer says what the value is would be written as a plain object and lose its contents,
+			so it is refused.
+
+			Keep the built-in's prototype on the chain (a subclass is fine), or copy the data into a
+			plain object or a new built-in.
 		`
 	},
 	function_prop_cannot_cross: {
@@ -805,7 +834,11 @@ export const WARNINGS = {
 		details: (): string => prose`
 			When an island's hydrate fails, ogygia puts back the HTML the server sent, from a copy it
 			keeps when the region connects, and moves back every part the hydrate never owned (kept
-			widgets, lakes, nested regions, raw HTML ranges) and what the visitor typed. It keeps no
+			widgets, lakes, nested regions, raw HTML ranges) and what the visitor typed. An element with
+			an open shadow root, one the server declared or a script attached, keeps that same root and
+			what was typed in it; its attributes and light content are the server's again. A web
+			component the page defines builds its own root again, so what was typed in its old one is
+			named here. It keeps no
 			copy of a region over 512 KB, to bound memory, nor of one that was empty when it
 			connected. Each element is matched to the copy by its tag, id, name, type and value
 			attribute. An element a script added or moved, or a look-alike in a group a script added
@@ -1409,6 +1442,29 @@ export const WARNINGS = {
 			region's updates (the live program). A region on the page needs one the build left out, so
 			it keeps the HTML the server wrote. A region written into the page from outside the app's
 			code does this; else ${BUG}
+		`
+	},
+	rule_empty_region_style: {
+		text: (a: { detail: string }): string =>
+			`rule broken, a page that holds regions carries the empty-region style: ${a.detail}`,
+		details: (): string => prose`
+			Dev and e2e builds only (a rule ogygia checks on itself). A region with nothing in it yet
+			gets a box from one style ogygia writes into every page's head, so a region that wakes when
+			visible can be seen. This page holds regions but not that style, so an empty one never
+			wakes. A page whose HTML ogygia did not write (a cached copy made elsewhere, a host page that
+			mounts regions by hand) does this; else ${BUG}
+		`
+	},
+	rule_blank_region_boxed: {
+		text: (a: { detail: string }): string =>
+			`rule broken, a region marked blank draws nothing and the empty-region style reaches it: ${a.detail}`,
+		details: (): string => prose`
+			Dev and e2e builds only (a rule ogygia checks on itself). While a region waits to wake when
+			visible and draws nothing (no element, no text but spaces), ogygia marks it
+			\`${OG_BLANK}\`, and the empty-region style in the page's head gives it a box so it can be
+			seen. Here the mark is on a region that draws content, or on one the style did not reach: a
+			page without the empty-region style, or a style of the page's own that sets an
+			\`ogygia-region\`'s display, does this; else ${BUG}
 		`
 	}
 };

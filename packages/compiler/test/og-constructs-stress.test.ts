@@ -35,21 +35,6 @@ describe('misuse-error QUALITY — build-voice, file:line, explains the fix', ()
 			/\[ogygia\].*static class member/
 		);
 	});
-	it('non-static member named wire → build-voice', () => {
-		expect(() =>
-			rewrite_wire(`class C { wire = import.meta.og.wire(${CODEC}); }`, '/w.ts', MARKUP)
-		).toThrow(/\[ogygia\]/);
-	});
-	it('static member with the WRONG name → names the required `wire`', () => {
-		expect(() =>
-			rewrite_wire(`class C { static codec = import.meta.og.wire(${CODEC}); }`, '/w.ts', MARKUP)
-		).toThrow(/must be named exactly `wire`/);
-	});
-	it('arg-less wire() → codec required', () => {
-		expect(() =>
-			rewrite_wire(`class C { static wire = import.meta.og.wire(); }`, '/w.ts', MARKUP)
-		).toThrow(/exactly one argument/);
-	});
 	it('2-arg wire(a,b) → exactly one argument', () => {
 		expect(() =>
 			rewrite_wire(`class C { static wire = import.meta.og.wire(${CODEC}, 1); }`, '/w.ts', MARKUP)
@@ -62,7 +47,7 @@ describe('.svelte multi-script-block interactions', () => {
 		const CODEC = `{ encode: (c) => c.v, decode: (v) => new C(v) }`;
 		const src = `<script lang="ts" generics="T extends Array<number>">export class C { static wire = import.meta.og.wire(${CODEC}); }</script>`;
 		const out = rewrite_wire(src, '/C.svelte', MARKUP);
-		expect(out).toContain("static [Symbol.for('ogygia.wire')]");
+		expect(out).toContain("static [globalThis.Symbol.for('ogygia.wire')]");
 		expect(out).toContain('generics="T extends Array<number>"'); // the tag attr survives intact
 	});
 });

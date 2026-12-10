@@ -1,6 +1,6 @@
 // POSTRENDER — the scenario deck over a REAL build of the postrender fixture app (e2e/app), behind
 // the chained edge emulators (user → akamai-emu → cloudfront-emu → origin, the app topology).
-// One deck, the lanes vary (internal/notes/freeze.md, §Test harness): origin store (tier 1)
+// One deck, the lanes vary: origin store (tier 1)
 // is exercised directly; the edge lane runs through emulators that speak each CDN's REAL purge
 // API — ogygia's actual adapters sign and call them unchanged.
 // The suite builds the fixture once (playwright.config.ts); this spec boots origin + emulators,

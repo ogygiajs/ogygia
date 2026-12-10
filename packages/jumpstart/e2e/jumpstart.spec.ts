@@ -1,7 +1,7 @@
 // JUMPSTART: the committed fixture apps built through their normal `vite build` with and without
 // jumpstart(), on SvelteKit 2 and 3. Pages are served the same with it (the response mark and hole
 // addresses aside: random or clock-signed by design); the server build has the research's `split`
-// shape (internal/notes/design/server-chunks.md on the research/server-chunks branch); `external`
+// shape (the design note on the research/server-chunks branch); `external`
 // keeps a package out; dev is untouched;
 // an app with no regions builds. No browser: every check reads the wire or the build's files, so it
 // runs in the Chromium job only.

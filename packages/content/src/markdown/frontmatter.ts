@@ -1,4 +1,5 @@
 import { OgygiaError } from '../messages/build.ts';
+import { MESSAGE_PAGES } from '@ogygia/core/internal/messages';
 
 const HEX4_RE = /^[0-9a-fA-F]{4}$/;
 const ESCAPES: ReadonlyMap<string, string> = new Map([
@@ -568,7 +569,7 @@ export type FrontmatterResult = {
 function reason_of(e: unknown): string {
 	const message = e instanceof Error ? e.message : String(e);
 	if (!(e instanceof OgygiaError)) return message;
-	const link = message.lastIndexOf('\nhttps://ogygiajs.dev/e/');
+	const link = message.lastIndexOf(`\n${MESSAGE_PAGES}`);
 	const words = link === -1 ? message : message.slice(0, link);
 	return words.startsWith('[ogygia] ') ? words.slice('[ogygia] '.length) : words;
 }

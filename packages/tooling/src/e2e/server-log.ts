@@ -5,6 +5,7 @@
 // its end is that test's.
 import { appendFileSync, closeSync, mkdirSync, openSync, readSync, statSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { MESSAGE_PAGES } from '@ogygia/machine';
 
 /** The environment variable that names the file. */
 export const SERVER_LOG_ENV = 'OGYGIA_E2E_SERVER_LOG';
@@ -55,7 +56,10 @@ export function server_log_since(from: number): string {
 	}
 }
 
-const SAID_RULE_G = /ogygiajs\.dev\/e\/(rule_[a-z_]+)(?:\?detail=([^\s"'`]*))?/g;
+const SAID_RULE_G = new RegExp(
+	`${MESSAGE_PAGES.replaceAll('.', '\\.')}(rule_[a-z_]+)(?:\\?detail=([^\\s"'\`]*))?`,
+	'g'
+);
 
 /** The rules a server said broken in `text` (`code: detail`), each once, in order. */
 export function said_rules(text: string): string[] {

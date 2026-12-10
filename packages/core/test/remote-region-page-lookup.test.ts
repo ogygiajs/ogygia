@@ -34,8 +34,12 @@ vi.mock('ogygia:server/server-manifest', () => ({
 const { set_page_keys, set_reads_page } = await import('./_stubs/server.region-deps.ts');
 const { handle } = await import('../src/hooks.ts');
 const { render_region_html } = await import('../src/server/render-region-html.ts');
+const { region } = await import('../src/region.ts');
 const { kit_render_context } = await import('../src/server/kit-context.ts');
 const { reset_page_lookups } = await import('../src/server/render-page.ts');
+const { cached_render } = await import('../src/server/render-cache.ts');
+const { kit_page_ready, kit_page_facts_tail } = await import('../src/server/kit-context.ts');
+const { render } = await import('svelte/server');
 
 const ORIGIN = 'https://app.test';
 const PAGE = `${ORIGIN}/landing`;
@@ -325,6 +329,66 @@ describe('a held region a remote call renders, whose own island reads page.data 
 		set_reads_page(false);
 		const out = await remote_call(() => render_region_html(who, '/who.js', {}, true, READS));
 		expect(out.html[0]).not.toContain(FACTS);
+	});
+});
+
+describe('each answer of one remote call carries only the keys its own islands asked for (#2580)', () => {
+	const FACTS = '<script type="application/ogygia-page-facts">';
+
+	it('a held region after one whose island read page.who carries no facts', async () => {
+		set_page_keys(['who']);
+		const out = await remote_call(
+			() => render_region_html(who, '/who.js', {}, true, READS),
+			() => render_region_html(plain, '/menu.js', {}, false, PLAIN)
+		);
+		expect(out.html[0]).toContain(`${FACTS}[{"who":1},"alice"]</script>`);
+		expect(out.html[1]).toContain('<p>menu</p>');
+		expect(out.html[1]).not.toContain(FACTS);
+	});
+
+	it('an inline region after one whose island read page.who carries no facts', async () => {
+		set_page_keys(['who']);
+		const out = await remote_call(
+			() => render_region_html(who, '/who.js', {}, true, READS),
+			async () => (await region(plain, {})).html ?? ''
+		);
+		expect(out.html[0]).toContain(FACTS);
+		expect(out.html[1]).toContain('<p>menu</p>');
+		expect(out.html[1]).not.toContain(FACTS);
+	});
+});
+
+describe("each hole answer of one request has one read set of its own: the render cache's (#2580)", () => {
+	const FACTS = '<script type="application/ogygia-page-facts">';
+	const hole =
+		(component: Component<Record<string, unknown>>, module: string, wakes: boolean) => () =>
+			cached_render(async () => {
+				await kit_page_ready(true);
+				const out = await render(component, { props: {} });
+				return out.body + kit_page_facts_tail({ module, wakes });
+			}, undefined).then((html) => html ?? '');
+
+	it('a hole after one whose island read page.who carries no facts', async () => {
+		set_page_keys(['who']);
+		const out = await remote_call(hole(who, '/who.js', true), hole(plain, '/menu.js', false));
+		expect(out.html[0]).toContain(`${FACTS}[{"who":1},"alice"]</script>`);
+		expect(out.html[1]).toContain('<p>menu</p>');
+		expect(out.html[1]).not.toContain(FACTS);
+	});
+
+	it('two holes rendering at the same time each carry only their own keys', async () => {
+		set_page_keys(['who']);
+		const out = await remote_call(async () => {
+			const [a, b] = await Promise.all([
+				hole(who, '/who.js', true)(),
+				hole(plain, '/menu.js', false)()
+			]);
+			return `${a}|${b}`;
+		});
+		const [a, b] = out.html[0].split('|');
+		expect(a).toContain(`${FACTS}[{"who":1},"alice"]</script>`);
+		expect(b).toContain('<p>menu</p>');
+		expect(b).not.toContain(FACTS);
 	});
 });
 

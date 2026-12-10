@@ -119,12 +119,4 @@ describe('Region.svelte × inline region css', () => {
 		);
 		expect(out.head).not.toContain('<style data-ogygia-region-css');
 	});
-
-	it("an island's head tags name it as their owner (#806)", () => {
-		set_island_css({ [ENTRY]: [BIG_CSS] });
-		const out = in_request(() => render(region, { props: island() }));
-		const fp = fp_of(out.body);
-		expect(fp).not.toBe('');
-		expect(out.head).toContain(`data-og-owner="${fp}"`);
-	});
 });

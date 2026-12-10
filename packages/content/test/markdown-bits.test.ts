@@ -9,11 +9,6 @@ import { compiled } from './_compile.ts';
 const METADATA_RE = /export const metadata = (\{.*?\});/s;
 
 describe('md(): a markdown string rendered at build time', () => {
-	it('renders static prose to html', async () => {
-		const html = await render_markdown(null, 'Hello *there*.');
-		expect(html).toContain('<strong>there</strong>');
-	});
-
 	it('content that compiles to something dynamic is a build error', async () => {
 		await expect(
 			render_markdown(

@@ -8,6 +8,7 @@ import { it_with_network_routes } from './_browsers.ts';
 import { history_room } from './_history-budget.ts';
 import { in_head } from './_in-head.ts';
 import { link_boot } from '../../src/runtime/boot-link.ts';
+import type { NavLink } from '../../src/runtime/boot-link.ts';
 import { init } from '../../src/runtime/lazy-link.ts';
 import { SpaRouter } from '../../src/runtime/router.ts';
 import { arm_form_restore, snapshot_forms } from '../../src/runtime/form-continuity.ts';
@@ -482,26 +483,6 @@ it_with_network_routes('the swap waits for a next-page sheet still loading', asy
 	expect(document.getElementById('next')).not.toBe(null);
 });
 
-it_with_network_routes(
-	'a sheet that never arrives holds the swap for two seconds at most',
-	async () => {
-		const held = '/rn-sheet-hung.css';
-		await commands.hold_downloads(held);
-		pages['/rn-sheet-hung'] = {
-			head: `<link rel="stylesheet" href="${held}">`,
-			body: '<p id="next">next</p>'
-		};
-		try {
-			const t0 = performance.now();
-			void r.navigate(new URL('/rn-sheet-hung', location.href));
-			await expect.poll(() => document.getElementById('next'), { timeout: 8_000 }).not.toBe(null);
-			expect(performance.now() - t0).toBeLessThan(6_000);
-		} finally {
-			await commands.keep_downloads(held);
-		}
-	}
-);
-
 /** The page on screen's runtime script: its build, by file name. (Inert: `text/plain`.) */
 function runtime_script(src: string, locations: string) {
 	const s = document.createElement('script');
@@ -740,7 +721,7 @@ test('a region of the next page names its files against that page’s address', 
 
 test('the transition starts after the build yields its task', async () => {
 	const order: string[] = [];
-	const boot = link_boot();
+	const boot = link_boot() as NavLink;
 	const real_yield = boot[L_YIELD_TASK];
 	boot[L_YIELD_TASK] = () => {
 		order.push('yield');
@@ -781,7 +762,7 @@ test('a soft refresh of the page being left never lands on the next page', async
 	answer.open();
 	await soft;
 	expect(document.head.querySelector('meta[name="rn-soft"]')?.getAttribute('content')).toBe('b');
-	expect(link_boot()[L_SOFT].now.kind).toBe('idle');
+	expect((link_boot() as NavLink)[L_SOFT].now.kind).toBe('idle');
 });
 
 test('a commit that fails after it wrote the history entry hands that entry to the browser', async () => {

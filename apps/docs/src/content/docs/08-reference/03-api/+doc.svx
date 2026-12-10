@@ -42,7 +42,7 @@ Each other package has its own import paths. Install the package, then import fr
 | `@ogygia/insights` | The analysis behind the dock, the profiler and `@ogygia/testing`, for your own tools. | [insights](/docs/api/insights) | [Measure your own app](/docs/reference/performance#measure) |
 | `@ogygia/datashake/vite` | `datashake()`. | [vite](/docs/datashake/api/vite) | [Datashake](/docs/datashake/overview) |
 | `@ogygia/bake`, `/types` | `bake()`, the plugin behind `import.meta.og.bake`. | [bake](/docs/bake/api/bake) | [Bake](/docs/bake/overview) |
-| `@ogygia/barrels` | `barrels()`. | [barrels](/docs/barrels/api/barrels) | [Barrels](/docs/barrels/overview) |
+| `@ogygia/barrels/vite` | `barrels()`. | [barrels](/docs/barrels/api/barrels) | [Barrels](/docs/barrels/overview) |
 | `@ogygia/jumpstart` | `jumpstart()`. | [jumpstart](/docs/jumpstart/api/jumpstart) | [Jumpstart](/docs/jumpstart/overview) |
 | `@ogygia/tsdown-plugin-svelte` | `svelte()`, a tsdown plugin for component libraries. Nothing in an app imports it. | [tsdown-plugin-svelte](/docs/tsdown-plugin-svelte/api/tsdown-plugin-svelte) | [Overview](/docs/tsdown-plugin-svelte/overview) |
 | `@ogygia/machine`, `/testing` | The state machines ogygia's runtime is built on. An app doesn't import it. | none | [Packages](/docs/start/packages#the-tools) |
@@ -407,7 +407,7 @@ These change how your app is built, not what a page can do. Each is a package of
 
 ### barrels() {#ogygiavite-barrels}
 
-`barrels()` from `@ogygia/barrels` rewrites barrel imports to the files they name. Options: `packages`, `force`, `keep`, `importers`, `followPackages`, `report`, `debug`. The old `ogygia({ barrels })` option fails the build as an unknown option ([`option_unknown`](/e/option_unknown)), whose page names `barrels()`. See [Barrels](/docs/barrels/overview).
+`barrels()` from `@ogygia/barrels/vite` rewrites barrel imports to the files they name. Options: `packages`, `force`, `keep`, `importers`, `followPackages`, `report`, `debug`. The old `ogygia({ barrels })` option fails the build as an unknown option ([`option_unknown`](/e/option_unknown)), whose page names `barrels()`. See [Barrels](/docs/barrels/overview).
 
 ### bake() {#ogygiavite-bake}
 

@@ -1,5 +1,5 @@
 // compiler/ownership-stamps.ts — the server-leg stamp on the elements Svelte's hydration never walks
-// into (internal/notes/dom-ownership.md §4). The runtime's repair, drift watch and morph leave those
+// into (internal/notes/INVARIANTS.md "DOM-OWNERSHIP"). The runtime's repair, drift watch and morph leave those
 // subtrees alone (runtime/ownership.ts); the runtime can't tell them apart from the DOM by itself.
 import { describe, expect, test } from 'vitest';
 import { stamp_opaque } from '../src/ownership-stamps.ts';
@@ -34,7 +34,7 @@ describe('stamp_opaque', () => {
 
 	test('an {@html} beside other content: the parent stays walked, stamped data-og-html, and the range is marked', () => {
 		expect(S('<div><p>{title}</p>{@html body}</div>')).toBe(
-			`<div data-og-html><p>{title}</p>{@html ((s) => s && '<!--@html-->' + s)(String((body) ?? ''))}</div>`
+			`<div data-og-html><p>{title}</p>{@html ((s) => s && '<!--@html-->' + s)(globalThis.String((body) ?? ''))}</div>`
 		);
 	});
 
@@ -56,7 +56,7 @@ describe('stamp_opaque', () => {
 		expect(out).toContain('<span data-og-opaque>{@html c}</span>');
 		expect(S('<div data-og-opaque><p>x</p>{@html a}</div>')).toBeNull();
 		expect(S('<div data-og-html><p>x</p>{@html a}</div>')).toBe(
-			`<div data-og-html><p>x</p>{@html ((s) => s && '<!--@html-->' + s)(String((a) ?? ''))}</div>`
+			`<div data-og-html><p>x</p>{@html ((s) => s && '<!--@html-->' + s)(globalThis.String((a) ?? ''))}</div>`
 		);
 	});
 

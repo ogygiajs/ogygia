@@ -9,10 +9,13 @@ import { parse_sidecar_text } from './wire-format.ts';
 import { boot_link } from './lazy-link.ts';
 import type { HeldLake } from './lakes.ts';
 import { report_thrown } from '../report-thrown.ts';
-import { mark_head, record_island_head, type HeadMark } from './head-copies.ts';
+import type { HeadMark } from './head-copies.ts';
 import {
 	context,
 	context_on,
+	foreign_on,
+	head,
+	head_on,
 	live,
 	live_on,
 	page,
@@ -34,7 +37,7 @@ import { OG_FP, OG_HEALED, OG_HTML, OG_RECOVERED, OGYGIA_KEEP } from '../wire-ma
 import type { FailedReads } from '../class-downloads.ts';
 import { clock, say, type Fresh, type Stale } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
-import { ANCHOR, BLOCK_CLOSE, BLOCK_OPEN, FIRST_BRANCH_OPEN } from './svelte-markers.ts';
+import { BLOCK_CLOSE, BLOCK_OPEN, FIRST_BRANCH_OPEN } from './svelte-markers.ts';
 import RegionRoot from './RegionRoot.svelte';
 import { RenderCatcher } from './render-catcher.ts';
 import { unmark_html_ranges } from './html-ranges.ts';
@@ -156,9 +159,8 @@ function root_markers(region: Element): void {
 	let close = region.lastChild;
 	while (close && close !== start && !is_comment(close, BLOCK_CLOSE)) close = close.previousSibling;
 	if (!start || !close || close === start) return;
-	const open = start.nextSibling;
 	for (let i = 0; i < 2; i++) {
-		region.insertBefore(document.createComment(BLOCK_OPEN), open);
+		region.insertBefore(document.createComment(BLOCK_OPEN), start.nextSibling);
 		region.insertBefore(document.createComment(BLOCK_CLOSE), close);
 	}
 }
@@ -180,70 +182,6 @@ function has_envelope(region: Element): boolean {
 }
 
 let head_markers_neutralized = false;
-
-/**
- * MAKE `<svelte:head>` HYDRATION SAFE on a csr=false document, before any island's head effect runs.
- * The caller runs this once per document (see the `head_markers_neutralized` guard at its call site).
- *
- * Svelte renders a component's `<svelte:head>` into `document.head`, not into the component's own
- * DOM, and delimits each block there as `<!--HASH-->` …content… `<!---->` (svelte/internal/server
- * `head()`). Its CLIENT `head(HASH, …)` hydrates by scanning document.head for the comment whose data
- * is HASH, then walking the nodes right after it as that block's content. That contract holds for a
- * whole-page hydrate (csr=true — Kit owns it, and this function never runs), but an ogygia island
- * hydrates in ISOLATION while that scan still reads the ONE shared document.head. By island-wake time
- * a third party has usually mutated the head (a design-system/monitoring inject, a hoisted sheet); a
- * foreign node landing in a block's range desyncs the walk into `set_attribute()` on a non-element,
- * which throws and discards the ENTIRE island (it never wakes). Note ogygia already keeps its OWN
- * head writes off this range by inserting region sheets at the head TOP (core.ts) — this closes the
- * same hole for head writes ogygia does not control.
- *
- * The fix is Svelte's own documented fallback: when `head()` finds no matching HASH marker it flips
- * out of hydration mode and RE-RENDERS the block fresh (svelte-head.js, `head_anchor === null`).
- * Removing the open markers up front takes every island's head down that safe path instead of the
- * fragile walk. The SSR-rendered head ELEMENTS stay (correct, already applied — sheets loaded, title
- * set) until the island's own live copy exists; then the island owns its head content and the
- * page's copy is retired (runtime/session.ts — who owns each node in <head>, and the one-copy rule).
- *
- * A head block is `<!--HASH-->` …content… `<!---->` — the HASH open and the empty close both sit at
- * the head's TOP LEVEL, while the content in between may carry Svelte's own block anchors when the head
- * is looped or branched: `{#if}`/`{#each}`/`{:else}` emit `<!--[-->` / `<!--[!-->` / `<!--[?-->` opens
- * and `<!--]-->` closes (svelte constants HYDRATION_START… and HYDRATION_END). So the open markers are found
- * by walking head's DIRECT children while tracking bracket depth: a comment whose data starts with `[`
- * is a block open (depth+1), `]` is a block close (depth−1), and at depth 0 a non-bracket, non-empty
- * comment is a head-block HASH open — confirmed when a depth-0 empty `<!---->` later closes its block.
- * That confirmation is what tells a real head marker from a lone third-party head comment (which has no
- * depth-0 empty close), so only genuine markers are removed; page/layout head blocks keep every rendered
- * element (their inert markers go), and element children are never descended into.
- */
-export function neutralize_head_hydration_markers(): void {
-	const head = typeof document !== 'undefined' ? document.head : null;
-	if (!head) return;
-	let depth = 0;
-	let pending_open: Comment | null = null;
-	const to_remove: Comment[] = [];
-	for (let n = head.firstChild; n; n = n.nextSibling) {
-		if (n.nodeType !== 8) continue;
-		const data = (n as Comment).data;
-		if (data[0] === BLOCK_OPEN) {
-			depth++;
-			continue;
-		}
-		if (data === BLOCK_CLOSE) {
-			if (depth > 0) depth--;
-			continue;
-		}
-		if (depth !== 0) continue;
-		if (data === ANCHOR) {
-			if (pending_open) {
-				to_remove.push(pending_open);
-				pending_open = null;
-			}
-		} else {
-			pending_open = n as Comment;
-		}
-	}
-	for (const m of to_remove) m.remove();
-}
 
 function repair_markup(region: HTMLElement, want: Element): void {
 	if (align_to(region, want)) return;
@@ -397,11 +335,35 @@ type Before = {
 	saved: string[];
 	ranged: Set<Element>;
 	added: Map<Element, boolean> | null;
+	attrs: AttrWas[];
+	fields: Map<Element, Field>;
 };
+
+type AttrWas = readonly [ns: string | null, local: string, name: string, value: string];
+
+type Field = readonly [value: string, on: boolean, half: boolean];
+
+function field_of(el: Element): Field | null {
+	const tag = el.localName;
+	if (tag === 'input') {
+		const input = el as HTMLInputElement;
+		return [input.value, input.checked, input.indeterminate];
+	}
+	if (tag === 'textarea') return [(el as HTMLTextAreaElement).value, false, false];
+	if (tag === 'option') return ['', (el as HTMLOptionElement).selected, false];
+	if (tag === 'details' || tag === 'dialog') return ['', (el as HTMLDetailsElement).open, false];
+	return null;
+}
 
 function before_of(region: HTMLElement): Before {
 	const els = region.querySelectorAll('*');
-	const saved = Array.from(els, (el) => base_key(el));
+	const saved: string[] = [];
+	const fields = new Map<Element, Field>();
+	for (const el of els) {
+		saved.push(base_key(el));
+		const field = field_of(el);
+		if (field) fields.set(el, field);
+	}
 	const modal = MODAL_KNOWN ? Array.from(region.querySelectorAll('dialog:modal')) : [];
 	const moved: [Element, number, number][] = [];
 	for (const el of boot_link()[L_SCROLLED].list)
@@ -416,7 +378,9 @@ function before_of(region: HTMLElement): Before {
 		modal,
 		saved,
 		ranged,
-		added: added_in(region, els)
+		added: added_in(region, els),
+		attrs: attrs_of(region),
+		fields
 	};
 }
 
@@ -524,16 +488,16 @@ function pair(live: Keyed, copy: Keyed, sure: boolean): Map<Element, Element> {
 	return twin;
 }
 
-function holds_state(el: Element): boolean {
+function holds_state(el: Element, was: Field | null = field_of(el)): boolean {
+	if (was === null) return shadow_holds_state(el);
+	const [value, on, half] = was;
 	if (el instanceof HTMLInputElement) {
 		if (el.type === 'file') return (el.files?.length ?? 0) > 0;
-		if (el.type === 'checkbox' || el.type === 'radio') return el.checked || el.indeterminate;
-		return el.value !== '';
+		if (el.type === 'checkbox' || el.type === 'radio') return on || half;
+		return value !== '';
 	}
-	if (el instanceof HTMLTextAreaElement) return el.value !== '';
-	if (el.localName === 'option') return (el as HTMLOptionElement).selected;
-	if (el instanceof HTMLDetailsElement || el instanceof HTMLDialogElement) return el.open;
-	return shadow_holds_state(el);
+	if (el instanceof HTMLTextAreaElement) return value !== '';
+	return on;
 }
 
 function shadow_holds_state(el: Element): boolean {
@@ -551,29 +515,48 @@ function named(el: Element): string {
 
 function put_back(region: HTMLElement, ssr_html: string, before: Before): string[] {
 	const fresh = region.ownerDocument.adoptNode(parse_own_html(ssr_html));
-	const live_whole = (el: Element) => before.ranged.has(el) || whole(el);
-	const live = walked(before.els, live_whole, (_, at) => before.saved[at], before.added);
-	const copy = walked(fresh.querySelectorAll('*'), whole, (el) => base_key(el));
+	const held = (el: Element) => before.ranged.has(el) || whole(el);
+	const by_hand = new Set<string>();
+	for (let at = 0; at < before.els.length; at++)
+		if (slots_by_hand(before.els[at])) by_hand.add(before.saved[at]);
+	const live = walked(
+		before.els,
+		(el) => held(el) || slots_by_hand(el),
+		(_, at) => before.saved[at],
+		before.added
+	);
+	const copy = walked(
+		fresh.querySelectorAll('*'),
+		(el) => whole(el) || (by_hand.size > 0 && by_hand.has(base_key(el))),
+		(el) => base_key(el)
+	);
+	const kept = (el: Element) => held(el) || own_root(el);
 	const twin = pair(live, copy, before.added !== null);
 	const lost = new Set<string>();
 	for (const el of live.els) {
 		const to = twin.get(el);
 		if (!to) {
-			if (holds_state(el) || live_whole(el)) lost.add(named(el));
-		} else if (live_whole(el)) {
+			if (holds_state(el, before.fields.get(el)) || kept(el)) lost.add(named(el));
+		} else if (held(el)) {
 			for (const name of NAMES) {
 				const was = to.getAttribute(name);
 				if (was === null) el.removeAttribute(name);
 				else if (el.getAttribute(name) !== was) el.setAttribute(name, was);
 			}
 			to.replaceWith(el);
+		} else if (own_root(el)) {
+			attrs_back(el, attrs_of(to));
+			if (!slots_by_hand(el)) el.replaceChildren(...to.childNodes);
+			to.replaceWith(el);
 		} else {
-			carry_value(el, to);
+			carry_value(el, to, before.fields.get(el) ?? field_of(el));
 			if (shadow_holds_state(el)) lost.add(named(el));
 		}
 	}
-	for (const el of live.apart) if (holds_state(el) || live_whole(el)) lost.add(named(el));
+	for (const el of live.apart)
+		if (holds_state(el, before.fields.get(el)) || kept(el)) lost.add(named(el));
 	region.replaceChildren(fresh);
+	attrs_back(region, before.attrs);
 	boot_link()[L_INIT_SHADOW_REGISTRIES](region);
 	for (const el of before.modal) {
 		const dialog = (twin.get(el) ?? el) as HTMLDialogElement;
@@ -587,8 +570,8 @@ function put_back(region: HTMLElement, ssr_html: string, before: Before): string
 		now.scrollLeft = left;
 	}
 	const focus = before.focus;
-	if (!focus || focus.deep !== focus.host) return [...lost];
-	const target = twin.get(focus.host) ?? focus.host;
+	if (!focus) return [...lost];
+	const target = focus.deep !== focus.host ? focus.deep : (twin.get(focus.host) ?? focus.host);
 	if ((target instanceof HTMLElement || target instanceof SVGElement) && target.isConnected) {
 		target.focus({ preventScroll: true });
 		const caret = focus.caret;
@@ -598,19 +581,42 @@ function put_back(region: HTMLElement, ssr_html: string, before: Before): string
 	return [...lost];
 }
 
-function carry_value(live: Element, copy: Element): void {
+function own_root(el: Element): boolean {
+	return el.shadowRoot !== null && customElements.get(el.localName) === undefined;
+}
+
+function slots_by_hand(el: Element): boolean {
+	return own_root(el) && el.shadowRoot!.slotAssignment === 'manual';
+}
+
+function attrs_of(el: Element): AttrWas[] {
+	const attrs: AttrWas[] = [];
+	for (const a of el.attributes) attrs.push([a.namespaceURI, a.localName, a.name, a.value]);
+	return attrs;
+}
+
+function attrs_back(el: Element, attrs: readonly AttrWas[]): void {
+	for (const now of Array.from(el.attributes))
+		if (!attrs.some(([ns, local]) => ns === now.namespaceURI && local === now.localName))
+			el.removeAttributeNode(now);
+	for (const [ns, local, name, value] of attrs)
+		if (el.getAttributeNS(ns, local) !== value) el.setAttributeNS(ns, name, value);
+}
+
+function carry_value(live: Element, copy: Element, was: Field | null): void {
+	if (was === null) return;
+	const [value, on, half] = was;
 	if (live instanceof HTMLInputElement) {
 		const input = copy as HTMLInputElement;
 		if (live.type === 'file') input.files = live.files;
 		else if (live.type === 'checkbox' || live.type === 'radio') {
-			input.checked = live.checked;
-			input.indeterminate = live.indeterminate;
-		} else input.value = live.value;
-	} else if (live instanceof HTMLTextAreaElement) (copy as HTMLTextAreaElement).value = live.value;
-	else if (live.localName === 'option')
-		(copy as HTMLOptionElement).selected = (live as HTMLOptionElement).selected;
-	else if (live instanceof HTMLDetailsElement) (copy as HTMLDetailsElement).open = live.open;
-	else if (live instanceof HTMLDialogElement) (copy as HTMLDialogElement).open = live.open;
+			input.checked = on;
+			input.indeterminate = half;
+		} else input.value = value;
+	} else if (live instanceof HTMLTextAreaElement) (copy as HTMLTextAreaElement).value = value;
+	else if (live.localName === 'option') (copy as HTMLOptionElement).selected = on;
+	else if (live instanceof HTMLDetailsElement) (copy as HTMLDetailsElement).open = on;
+	else if (live instanceof HTMLDialogElement) (copy as HTMLDialogElement).open = on;
 }
 
 function align_to(live: Element, want: Element | DocumentFragment): boolean {
@@ -895,9 +901,9 @@ export function hydrate_island(
 		return null;
 	}
 
-	if (!(KIT_PAGES && kit_hydrates_page()) && !head_markers_neutralized) {
+	if (head_on && !(KIT_PAGES && kit_hydrates_page()) && !head_markers_neutralized) {
 		head_markers_neutralized = true;
-		neutralize_head_hydration_markers();
+		head!.neutralize_head_hydration_markers();
 	}
 
 	if (
@@ -916,14 +922,14 @@ export function hydrate_island(
 			: { repaired: false, reason: null, conflict: null };
 	const repaired = drift.repaired;
 	try {
-		head_mark = KIT_PAGES && kit_hydrates_page() ? null : mark_head();
+		head_mark = !head_on || (KIT_PAGES && kit_hydrates_page()) ? null : head!.mark_head();
 		if (!region.isConnected) return null;
 		const before = ssr_html !== null ? before_of(region) : null;
 		const had_html = region.firstChild !== null;
 		unmark_html_ranges(region);
 		const ssr_children = Array.from(region.children);
 
-		const foreign_delegate = foreign && typeof mod.__og_hydrate === 'function';
+		const foreign_delegate = foreign_on && foreign && typeof mod.__og_hydrate === 'function';
 
 		const wrapped = foreign ? props : prop_guard.wrap(props, entry);
 		const keep = region.hasAttribute(OGYGIA_KEEP) && live_on;
@@ -987,7 +993,7 @@ export function hydrate_island(
 				out = attempt(true);
 			}
 		} catch (error) {
-			if (ssr_html !== null && before !== null && region.isConnected) {
+			if (ssr_html !== null && before !== null) {
 				const lakes = held;
 				held = null;
 				try {
@@ -1073,7 +1079,7 @@ export function hydrate_island(
 			warn('hydration_discarded', { entry, drift: drift.reason, strict });
 		}
 
-		if (head_mark) record_island_head(boot_link()[L_RUNTIME_SESSION], head_mark);
+		if (head_mark) head!.record_island_head(boot_link()[L_RUNTIME_SESSION], head_mark);
 		return out;
 	} finally {
 		head_mark?.stop();
@@ -1108,7 +1114,7 @@ export function hydrate_live(
 	set_current_region(region);
 	let out: IslandHandle;
 	try {
-		if (is_foreign_entry(entry) && typeof mod.__og_hydrate === 'function') {
+		if (foreign_on && is_foreign_entry(entry) && typeof mod.__og_hydrate === 'function') {
 			const options = provided_ctx ? { context: provided_ctx } : undefined;
 			out = foreign_hydrate_call(region, entry, mod, props, true, options);
 		} else {

@@ -84,6 +84,7 @@ import { new_leg, type BuildLeg } from './leg.ts';
 import type { Program, RegisterResult } from './program.ts';
 import type { FileFacts } from './scan-facts.ts';
 import type { CompileCtx } from './ctx.ts';
+import { uses_svelte_head } from './link/svelte-head-use.ts';
 
 type TransformResult = RegisterResult & { code: string; map: unknown };
 
@@ -208,6 +209,8 @@ const PAGE_FREE_UNRESOLVED_RE = new RegExp(
 	`^svelte(?:\\/[\\w/-]+)?$|\\.(?:${ASSET_EXTS})(?:\\?[^/]*)?$`,
 	'i'
 );
+const WRITES_HEAD_RE = /svelte:head|svelte\/internal/;
+const SVELTE_RUNTIME = '/node_modules/svelte/';
 const ISLAND_DEP_EXTS: readonly string[] = [
 	'',
 	'.svelte',
@@ -219,7 +222,7 @@ const ISLAND_DEP_EXTS: readonly string[] = [
 ];
 
 const KIT_RUNTIME = '/@sveltejs/kit/src/runtime/';
-const NO_IMPORTS: ModuleImports = { all: [], eager: [], from_text: false };
+const NO_IMPORTS: ModuleImports = { all: [], eager: [], from_text: false, unseen: false };
 function lazy_of(imports: ModuleImports): string[] {
 	if (imports.all.length === imports.eager.length) return [];
 	const eager = new Set(imports.eager);
@@ -239,7 +242,9 @@ export interface ModuleGraph {
 	getModuleInfo(id: string): {
 		readonly importedIds: readonly string[];
 		readonly dynamicallyImportedIds: readonly string[];
+		readonly code?: string | null;
 	} | null;
+	getModuleIds?(): Iterable<string>;
 }
 const KIT_RUNTIME_APP = '/@sveltejs/kit/src/runtime/app/';
 /**
@@ -996,6 +1001,7 @@ export class Compiler implements CoreApp {
 		const { runtime_marks } = this.program;
 		runtime_marks.foreign = ctx.foreign_hydrate;
 		runtime_marks.page = this.program.island_reads_page || runtime_marks.foreign;
+		runtime_marks.head = this.program.island_writes_head || runtime_marks.foreign;
 		runtime_marks.complete = true;
 		return createHash('sha256')
 			.update(resolveFeatures(runtime_marks).join(','))
@@ -1184,6 +1190,75 @@ export class Compiler implements CoreApp {
 		}
 	}
 
+	/**
+	 * The client build's end: the marks the scan picked against what island code reached in the
+	 * bundler's finished graph. A runtime without `head` while island code calls Svelte's head, or
+	 * without `page` while it imports a page shim, stops the build (`island_marks_missed`): the walk
+	 * missed that code, and the page would run wrong with no word.
+	 */
+	check_island_marks(graph: ModuleGraph): void {
+		const features = resolveFeatures(this.program.runtime_marks);
+		const head = !features.includes('head');
+		const page = !features.includes('page');
+		if (!head && !page) return;
+		const shims = this.#ctx.app_shims;
+		const page_shims = new Set<string>();
+		for (const [spec, file] of Object.entries(shims))
+			if (!PAGE_FREE_APP_MODULES.has(spec)) page_shims.add(file);
+		const missed = new Map<string, Set<string>>();
+		const add = (feature: string, id: string) => {
+			let ids = missed.get(feature);
+			if (!ids) missed.set(feature, (ids = new Set()));
+			ids.add(prescan_rel(this.#ctx, strip_id(id)));
+		};
+		for (const id of this.#island_reach(graph, new Set(Object.values(shims)))) {
+			const info = graph.getModuleInfo(id);
+			if (!info) continue;
+			if (head && info.code && uses_svelte_head(info.code)) add('head', id);
+			if (!page) continue;
+			for (const dep of [...info.importedIds, ...info.dynamicallyImportedIds]) {
+				const shim = page_shims.has(strip_id(dep)) ? strip_id(dep) : app_shim_for(dep, shims);
+				if (shim !== null && page_shims.has(shim)) add('page', id);
+			}
+		}
+		if (!missed.size) return;
+		throw new OgygiaError('island_marks_missed', {
+			features: [...missed.keys()].sort().join(', '),
+			modules: [...new Set([...missed.values()].flatMap((ids) => [...ids]))].sort().join(', ')
+		});
+	}
+
+	/** Every module island code reaches in the bundler's graph, from the modules the walk marked:
+	 *  Svelte's runtime, Kit's, the app shims and ogygia's own files left out. */
+	#island_reach(graph: ModuleGraph, shims: ReadonlySet<string>): string[] {
+		const { island_graph } = this.program;
+		const seeds = graph.getModuleIds
+			? [...graph.getModuleIds()].filter((id) => island_graph.has(strip_id(id)))
+			: [...island_graph];
+		const seen = new Set<string>(seeds);
+		const reached = [...seeds];
+		const stack = [...seeds];
+		for (let id = stack.pop(); id !== undefined; id = stack.pop()) {
+			const info = graph.getModuleInfo(id);
+			if (!info) continue;
+			for (const dep of [...info.importedIds, ...info.dynamicallyImportedIds]) {
+				if (seen.has(dep)) continue;
+				seen.add(dep);
+				const file = strip_id(dep);
+				if (
+					shims.has(file) ||
+					dep.includes(KIT_RUNTIME) ||
+					dep.includes(SVELTE_RUNTIME) ||
+					OWN_FILE_RE.test(file)
+				)
+					continue;
+				stack.push(dep);
+				reached.push(dep);
+			}
+		}
+		return reached;
+	}
+
 	#ships_island_code(leg: BuildLeg | undefined): boolean {
 		for (const [rid, kind] of this.program.region_kinds)
 			if (kind === 'hydrate' && (!leg || leg.island_entry_refs.has(rid))) return true;
@@ -1240,6 +1315,10 @@ export class Compiler implements CoreApp {
 		const { island_graph } = program;
 		const seen = this.#build.island_closure_seen;
 		const added: string[] = [];
+		const unfollowed = (): void => {
+			program.island_reads_page = true;
+			program.island_writes_head = true;
+		};
 		let level = files;
 		let edges = [...pending];
 		for (;;) {
@@ -1252,12 +1331,18 @@ export class Compiler implements CoreApp {
 					added.push(file);
 				}
 				if (!CLOSURE_SOURCE_RE.test(file)) {
-					if (app && !ASSET_EXT_RE.test(file)) program.island_reads_page = true;
+					if (app && !ASSET_EXT_RE.test(file)) unfollowed();
 					continue;
 				}
 				const src = this.#ctx.read_file(file);
-				if (src == null) continue;
-				for (const spec of this.#imports_of(file, src).all) {
+				if (src == null) {
+					if (app) unfollowed();
+					continue;
+				}
+				if (app && WRITES_HEAD_RE.test(src)) program.island_writes_head = true;
+				const imports = this.#imports_of(file, src);
+				if (app && imports.unseen) unfollowed();
+				for (const spec of imports.all) {
 					if (!spec || spec[0] === '\0') continue;
 					if (spec.startsWith('$app/')) {
 						if (app && !PAGE_FREE_APP_MODULES.has(spec)) program.island_reads_page = true;
@@ -1277,7 +1362,7 @@ export class Compiler implements CoreApp {
 				if (id !== null) {
 					if (!id.startsWith('\0')) next.push(id);
 				} else if (app) {
-					program.island_reads_page = true;
+					unfollowed();
 					if (this.#ctx.is_build) this.#build.closure_frontier.push(edges[i]);
 				}
 			}

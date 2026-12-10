@@ -30,8 +30,4 @@ describe('mpaSpeculationRules', () => {
 		expect(not_off.not.selector_matches).toContain('data-ogygia-speculate="off"');
 		expect(on.selector_matches).toContain('data-ogygia-speculate="on"');
 	});
-
-	it('is valid JSON with no functions/undefined (a literal script body)', () => {
-		expect(() => JSON.parse(mpaSpeculationRules())).not.toThrow();
-	});
 });

@@ -12,7 +12,7 @@ related:
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
 import { ogygia } from 'ogygia/vite';
-import { barrels } from '@ogygia/barrels';
+import { barrels } from '@ogygia/barrels/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
@@ -76,7 +76,7 @@ In a monorepo, packages linked from your workspace aren't in `node_modules` by t
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
 import { ogygia } from 'ogygia/vite';
-import { barrels } from '@ogygia/barrels';
+import { barrels } from '@ogygia/barrels/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
@@ -102,7 +102,7 @@ Use one or the other. With `include` set, `exclude` is ignored today, so leave t
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
 import { ogygia } from 'ogygia/vite';
-import { barrels } from '@ogygia/barrels';
+import { barrels } from '@ogygia/barrels/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
@@ -130,7 +130,7 @@ For `importers`, the file path is both, since there's no specifier.
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
 import { ogygia } from 'ogygia/vite';
-import { barrels } from '@ogygia/barrels';
+import { barrels } from '@ogygia/barrels/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({

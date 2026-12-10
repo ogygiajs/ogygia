@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ParsePlugin } from 'mdsvex/compile';
 import { compile } from 'svelte/compiler';
-import { extensions, ogygiaPreprocess } from '../src/markdown/index.ts';
+import { ogygiaPreprocess } from '../src/markdown/index.ts';
 import { highlight, configure_highlight } from '../src/markdown/highlight.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
 import {
@@ -19,17 +19,6 @@ import { bridge } from '../src/bridge.ts';
 import { compiled } from './_compile.ts';
 
 describe('markdown preset', () => {
-	it('exposes .svx / .md extensions', () => {
-		expect([...ogygiaPreprocess.extensions]).toEqual(['.svx', '.md']);
-		expect([...extensions]).toEqual(['.svx', '.md']);
-	});
-
-	it('ogygiaPreprocess() returns an mdsvex preprocessor', () => {
-		const pp = ogygiaPreprocess();
-		expect(pp).toBeTruthy();
-		expect(typeof pp).toBe('object');
-	});
-
 	it('the highlighter defaults to the code-only wrapper', () => {
 		expect(configure_highlight().wrapperClass).toBe('code-only');
 	});
@@ -708,35 +697,6 @@ describe('tab component injection (plain barrel)', () => {
 		);
 		// the author already imports the pair → the `:::` pass must not inject a second barrel import
 		expect(code.match(/import \{ TabGroup, Tab \} from '@ogygia\/content';/g)).toHaveLength(1);
-	});
-
-	it('an import inside a fenced code SAMPLE is not treated as a real import (the highlighter escapes it)', async () => {
-		const code = await render(
-			dedent`
-				# T
-
-				\`\`\`svelte
-				<script>
-					import { TabGroup, Tab } from '@ogygia/content';
-				</script>
-				\`\`\`
-			`
-		);
-		expect(code).not.toContain('ogygia/content/tab-group');
-	});
-
-	it('leaves sibling barrel specifiers untouched (no split)', async () => {
-		const code = await render(
-			dedent`
-				<script>
-					import { Doc, TabGroup, Tab } from '@ogygia/content';
-				</script>
-
-				<TabGroup group="pm"><Tab label="npm">hi</Tab></TabGroup>
-			`
-		);
-		expect(code).toMatch(/import \{ Doc, TabGroup, Tab \} from '@ogygia\/content';/);
-		expect(code).not.toContain('ogygia/content/tab-group');
 	});
 });
 

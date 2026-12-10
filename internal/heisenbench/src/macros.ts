@@ -17,6 +17,7 @@ import {
 } from '../../../packages/core/macros.config.ts';
 import { macro_packages } from '../../../packages/config/src/macro-packages.ts';
 import { compile_file, package_options } from '../../macros/src/plugin.ts';
+import { write_whole } from './whole-file.ts';
 
 const REPO = fileURLToPath(new URL('../../../', import.meta.url));
 const MODE = process.env.NODE_ENV === 'production' ? 'prod' : 'dev';
@@ -65,7 +66,7 @@ export function mirrored(file: string): string | null {
 		if (result !== null && result.code !== code) {
 			out = join(MIRROR, relative(REPO, file));
 			mkdirSync(dirname(out), { recursive: true });
-			writeFileSync(out, result.code);
+			write_whole(out, result.code);
 		}
 	}
 	compiled.set(file, out);

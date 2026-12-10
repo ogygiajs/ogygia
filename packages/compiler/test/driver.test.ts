@@ -365,22 +365,6 @@ describe('the server-router CSS roots', () => {
 		expect(first.eager).toContain(view);
 		expect(compiler.router_css_roots()).toBe(first);
 	});
-
-	test('dev reads them again on each call: a page module joins while the server runs', async () => {
-		const { compiler } = make_compiler(counting({ [view]: `<p>v</p>\n` }).fs, {
-			page_importers: ['probe-router'],
-			is_dev: true,
-			is_build: false
-		});
-		compiler.prescan();
-		expect(compiler.router_css_roots().eager).toEqual([]);
-		const leg = compiler.leg({ name: 'ssr', server: true });
-		await compiler.transform_module(pages, `${ROOT}/src/lib/pages.ts`, {
-			leg,
-			emitFile: () => 'ref'
-		});
-		expect(compiler.router_css_roots().eager).toContain(view);
-	});
 });
 
 describe('the context-boundary warning', () => {

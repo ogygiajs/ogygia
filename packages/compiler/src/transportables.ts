@@ -83,13 +83,24 @@ function isWireSymbolKey(key: unknown): boolean {
 	const callee = k.callee;
 	if (
 		callee?.type !== 'MemberExpression' ||
-		callee.object?.name !== 'Symbol' ||
+		!isSymbolRef(callee.object) ||
 		callee.property?.name !== 'for'
 	) {
 		return false;
 	}
 	const arg = k.arguments?.[0];
 	return arg?.type === 'Literal' && arg.value === 'ogygia.wire';
+}
+
+function isSymbolRef(node: unknown): boolean {
+	const n = node as ExprNode | undefined;
+	if (n?.type === 'Identifier') return n.name === 'Symbol';
+	return (
+		n?.type === 'MemberExpression' &&
+		!n.computed &&
+		n.object?.name === 'globalThis' &&
+		n.property?.name === 'Symbol'
+	);
 }
 
 function isWireMacroCall(value: unknown): boolean {

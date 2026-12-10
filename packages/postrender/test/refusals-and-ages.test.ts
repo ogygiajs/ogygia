@@ -32,18 +32,19 @@ const html_response = (headers: Record<string, string> = {}, status = 200) =>
 async function visit(
 	runtime: ReturnType<typeof install>,
 	path: string,
-	rendered: () => Response = () => html_response(),
-	o: { headers?: Record<string, string>; during?: () => Promise<void> } = {}
+	rendered: (facts: { cut?: string }) => Response = () => html_response(),
+	o: { headers?: Record<string, string>; during?: () => Promise<void>; cut?: string } = {}
 ): Promise<{ res: Response; hit: boolean }> {
 	const c = ctx(new Request(`http://x.test${path}`, { headers: o.headers ?? {} }), {
 		cookies: jar as never
 	});
+	if (o.cut !== undefined) Object.assign(c.facts, { cut: o.cut });
 	mark_handled(c.event, runtime);
 	try {
 		const hit = await server.page?.(c);
 		if (hit) return { res: hit, hit: true };
 		await o.during?.();
-		const res = rendered();
+		const res = rendered(c.facts as { cut?: string });
 		const replaced = await server.response?.(c, res);
 		return { res: replaced ?? res, hit: false };
 	} finally {
@@ -52,6 +53,50 @@ async function visit(
 }
 
 describe('a refused page is stamped no-store when the app set nothing', () => {
+	it('a page whose render was cut short (a cancelled request) is refused and stamped, and the next visitor gets a fresh render (#2581)', async () => {
+		const runtime = install({ store: new MemoryStore() });
+		const first = await visit(runtime, '/cut/', () => html_response(), {
+			cut: 'the request was cancelled'
+		});
+		expect(first.res.headers.get('cache-control')).toBe('private, no-store');
+		expect((await visit(runtime, '/cut/')).hit).toBe(false);
+	});
+
+	it('a page whose render is cut while its body is read is not stored, and the next visitor gets a fresh render (#2581)', async () => {
+		const runtime = install({ store: new MemoryStore() });
+		const cut_on_read = (facts: { cut?: string }) =>
+			new Response(
+				new ReadableStream<Uint8Array>({
+					pull(c) {
+						facts.cut = 'the request was cancelled';
+						c.enqueue(new TextEncoder().encode(HTML));
+						c.close();
+					}
+				}),
+				{ headers: { 'content-type': 'text/html' } }
+			);
+		const first = await visit(runtime, '/late/', cut_on_read);
+		expect(first.res.headers.get('cache-control')).toBe('no-store');
+		expect((await visit(runtime, '/late/')).hit).toBe(false);
+	});
+
+	it('a page whose body broke off while it was read is not stored, and the next visitor gets a fresh render (#2581)', async () => {
+		const runtime = install({ store: new MemoryStore() });
+		const broken = () =>
+			new Response(
+				new ReadableStream<Uint8Array>({
+					start(c) {
+						c.enqueue(new TextEncoder().encode('<html><head></head><body>par'));
+						c.error(new Error('the stream broke'));
+					}
+				}),
+				{ headers: { 'content-type': 'text/html' } }
+			);
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		await visit(runtime, '/broke/', broken);
+		expect((await visit(runtime, '/broke/')).hit).toBe(false);
+	});
+
 	it('a 200 HTML page that sets a cookie is refused and stamped, and never stored', async () => {
 		const runtime = install({ store: new MemoryStore() });
 		const first = await visit(runtime, '/a/', () => html_response({ 'set-cookie': 'a=1' }));

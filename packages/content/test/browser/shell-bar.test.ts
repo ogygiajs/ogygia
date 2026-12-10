@@ -2,8 +2,8 @@
 // the old height, sets the new one, and lets go (back to `auto`) when the glide ends. When no glide
 // runs (both views the same height, or a skin with no height transition) no `transitionend` comes:
 // the switch must still let go, or the sheet keeps a fixed height its next content does not fit.
-import { flushSync, mount, unmount } from 'svelte';
-import { afterEach, describe, expect, it } from 'vitest';
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import ShellBar from '../../src/site/components/ShellBar.svelte';
 import type { NavTree } from '../../src/site/types.ts';
 
@@ -224,5 +224,157 @@ describe('the mobile sheet carries the header chrome', () => {
 		const channel = sheet.querySelector('.og-sw-trigger')?.textContent?.trim();
 		await unmount(app);
 		expect([blog, channel]).toEqual(['Blog', 'beta']);
+	});
+});
+
+// A link marked `nav` gives the menu two levels, the way a site's own pages and its docs sit apart:
+// the list of the site's links, where that one slides on to the contents tree, and back again.
+describe('a menu with a link that leads to the tree', () => {
+	const links = [
+		{ text: 'docs', href: '/docs', nav: true },
+		{ text: 'blog', href: '/blog' }
+	];
+	const top = createRawSnippet(() => ({ render: () => '<div class="the-top">top</div>' }));
+	async function open_menu(base: string) {
+		const target = document.createElement('div');
+		document.body.append(target);
+		const app = mount(ShellBar, { target, props: { nav, base, links, top } });
+		flushSync();
+		(await until(() => target.querySelector<HTMLButtonElement>('.og-cbar-menu'))).click();
+		const sheet = await until(() => document.querySelector<HTMLElement>('.og-sheet'));
+		return { sheet, done: () => unmount(app) };
+	}
+
+	const panels = (sheet: HTMLElement) =>
+		[...sheet.querySelectorAll<HTMLElement>('.og-sheet-track > .og-sheet-panel')].map(
+			(p) => !p.inert
+		);
+
+	it('opens on the list away from the docs, slides on to the tree, and back', async () => {
+		const { sheet, done } = await open_menu('/nowhere');
+		try {
+			const track = await until(() => sheet.querySelector<HTMLElement>('.og-sheet-track'));
+			const into = await until(() => sheet.querySelector<HTMLButtonElement>('.og-sheet-into'));
+			expect(into.textContent?.trim()).toBe('docs');
+			expect(sheet.querySelector('a[href="/blog"]')?.textContent).toBe('blog');
+			expect([track.classList.contains('og-deep'), ...panels(sheet)]).toEqual([false, true, false]);
+			into.click();
+			flushSync();
+			expect([track.classList.contains('og-deep'), ...panels(sheet)]).toEqual([true, false, true]);
+			const back = sheet.querySelector<HTMLButtonElement>('.og-sheet-back')!;
+			expect(back.textContent?.trim()).toBe('docs');
+			back.click();
+			flushSync();
+			expect([track.classList.contains('og-deep'), ...panels(sheet)]).toEqual([false, true, false]);
+			expect(document.querySelectorAll('.og-sheet')).toHaveLength(1);
+		} finally {
+			await done();
+		}
+	});
+
+	it('takes the height of the panel in view, as the strip slides', async () => {
+		const { sheet, done } = await open_menu('/nowhere');
+		try {
+			const track = await until(() => sheet.querySelector<HTMLElement>('.og-sheet-track'));
+			const [list, tree] = track.children as unknown as HTMLElement[];
+			const height = () => parseFloat(track.style.height);
+			await until(() => height() > 0);
+			expect(height()).toBe(list.offsetHeight);
+			sheet.querySelector<HTMLButtonElement>('.og-sheet-into')!.click();
+			flushSync();
+			const deep = height();
+			expect(deep).not.toBe(list.offsetHeight);
+			expect(deep).toBe(
+				[...tree.children].reduce(
+					(h, c) =>
+						h +
+						(c.classList.contains('og-sheet-scroll')
+							? c.scrollHeight
+							: (c as HTMLElement).offsetHeight),
+					0
+				)
+			);
+			sheet.querySelector<HTMLButtonElement>('.og-sheet-back')!.click();
+			flushSync();
+			expect(height()).toBe(list.offsetHeight);
+		} finally {
+			await done();
+		}
+	});
+
+	it('fits the strip again when what is in view changes size', async () => {
+		const { sheet, done } = await open_menu('/nowhere');
+		try {
+			const track = await until(() => sheet.querySelector<HTMLElement>('.og-sheet-track'));
+			const list = sheet.querySelector<HTMLElement>('.og-sheet-menu')!;
+			sheet.querySelector<HTMLElement>('.og-sheet-into')!.style.minHeight = '300px';
+			await until(
+				() => list.scrollHeight >= 300 && parseFloat(track.style.height) === list.scrollHeight
+			);
+		} finally {
+			await done();
+		}
+	});
+
+	it('moves the focus to the way across once a slide lands', async () => {
+		const { sheet, done } = await open_menu('/nowhere');
+		try {
+			const track = await until(() => sheet.querySelector<HTMLElement>('.og-sheet-track'));
+			const into = sheet.querySelector<HTMLButtonElement>('.og-sheet-into')!;
+			into.focus();
+			into.click();
+			flushSync();
+			track.dispatchEvent(new TransitionEvent('transitionend', { propertyName: 'height' }));
+			expect(document.activeElement).toBe(into);
+			track.dispatchEvent(new TransitionEvent('transitionend', { propertyName: 'transform' }));
+			expect(document.activeElement).toBe(sheet.querySelector('.og-sheet-back'));
+			sheet.querySelector<HTMLButtonElement>('.og-sheet-back')!.click();
+			flushSync();
+			track.dispatchEvent(new TransitionEvent('transitionend', { propertyName: 'transform' }));
+			expect(document.activeElement).toBe(into);
+		} finally {
+			await done();
+		}
+	});
+
+	it('opens on the tree on a page under the docs, with the way back on top and the top snippet below the tree', async () => {
+		const { sheet, done } = await open_menu(location.pathname);
+		try {
+			const track = await until(() => sheet.querySelector<HTMLElement>('.og-sheet-track'));
+			expect([track.classList.contains('og-deep'), ...panels(sheet)]).toEqual([true, false, true]);
+			const order = [...track.children[1].children].map((e) => e.className.split(' ')[0]);
+			expect(order).toEqual(['og-sheet-back', 'og-sheet-scroll', 'og-sheet-top']);
+			expect(sheet.querySelector('.og-sheet-links')).toBeNull();
+		} finally {
+			await done();
+		}
+	});
+
+	it('marks the link for the part of the site the page is in', async () => {
+		const was = location.href;
+		history.replaceState(history.state, '', '/guide/start');
+		onTestFinished(() => history.replaceState(history.state, '', was));
+		const here = '/guide/x';
+		const target = document.createElement('div');
+		document.body.append(target);
+		const app = mount(ShellBar, {
+			target,
+			props: {
+				nav,
+				base: '/nowhere',
+				links: [
+					{ text: 'docs', href: '/docs', nav: true },
+					{ text: 'here', href: here },
+					...links.slice(1)
+				]
+			}
+		});
+		flushSync();
+		(await until(() => target.querySelector<HTMLButtonElement>('.og-cbar-menu'))).click();
+		const sheet = await until(() => document.querySelector<HTMLElement>('.og-sheet'));
+		const marked = await until(() => sheet.querySelector('.og-sheet-menu [aria-current="page"]'));
+		const text = marked.textContent;
+		await unmount(app);
+		expect(text).toBe('here');
 	});
 });

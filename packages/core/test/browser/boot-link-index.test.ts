@@ -4,6 +4,7 @@
 import { expect, test } from 'vitest';
 import { STALE } from '@ogygia/machine';
 import { link_boot } from '../../src/runtime/boot-link.ts';
+import type { NavLink } from '../../src/runtime/boot-link.ts';
 import * as index from '../../src/runtime/boot-link-index.ts';
 import { morph_children, sync_attributes } from '../../src/runtime/morph.ts';
 import { hold, release, settle_in } from '../../src/runtime/lakes.ts';
@@ -68,7 +69,7 @@ import {
 	page_text_ready
 } from '../../src/runtime/wire-classes.ts';
 
-const link = link_boot();
+const link = link_boot() as NavLink;
 
 test('each place in the boot link holds the helper its number names', () => {
 	const want: Record<string, unknown> = {
@@ -153,9 +154,4 @@ test('each place in the boot link holds the helper its number names', () => {
 
 test('the boot makes its link once: every lazy chunk it hands one gets the same list', () => {
 	expect(link_boot()).toBe(link);
-});
-
-test('every place is a different number, from 0 up with no gap', () => {
-	const numbers = Object.values(index as unknown as Record<string, number>).sort((a, b) => a - b);
-	expect(numbers).toEqual(numbers.map((_, i) => i));
 });

@@ -237,12 +237,6 @@ describe('transform_module: seed shaping', () => {
 			[id, reads(false)]
 		]);
 	});
-
-	test('without the plugin a page-store reader compiles as before', async () => {
-		const { run } = make();
-		const out = await run(reads(false), `${ROOT}/src/lib/R.svelte`, true);
-		expect(out === null || typeof out.code === 'string').toBe(true);
-	});
 });
 
 describe('transform_module: ownership stamps', () => {

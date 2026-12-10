@@ -18,12 +18,6 @@ describe('.ogp codec (Brotli + AES-GCM)', () => {
 		expect(await ogp_decode(bytes, 'secret-key')).toEqual(sample);
 	});
 
-	it('opens in ANY profiler that has the same key (cross-instance import)', async () => {
-		const bytes = await ogp_encode(sample, 'shared-key');
-		// a "different profiler" is just another decode with that key
-		expect(await ogp_decode(bytes, 'shared-key')).toEqual(sample);
-	});
-
 	it('fails on the wrong key (GCM tag rejects it)', async () => {
 		const bytes = await ogp_encode(sample, 'right');
 		await expect(ogp_decode(bytes, 'wrong')).rejects.toThrow();

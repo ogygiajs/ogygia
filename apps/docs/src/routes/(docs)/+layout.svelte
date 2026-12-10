@@ -25,6 +25,8 @@
 	// The package switcher: a Bits UI dropdown of links. An island, like the shell's own Bits UI
 	// pieces (the version switcher, the sheet), so it hydrates on load and again after each nav.
 	import SectionSwitcher from '$lib/SectionSwitcher.svelte' with { wake: 'load' };
+	import { ShellBar } from '@ogygia/content' with { wake: 'load' };
+	import { MENU_LINKS } from '$lib/site-links';
 
 	let { children } = $props();
 
@@ -38,11 +40,9 @@
 	const isTests = /^\/tests(\/|$)/.test(page.url.pathname);
 	// Breadcrumb after the wordmark: `ogygia │ Docs` / `ogygia │ Tests`; nothing on the homepage.
 
-	// The leak-free shell bundle (nav + switcher) — docs pages only. Skipped on the homepage (no
-	// sidebar) and bare canvases, which also saves the nav-tree fetch there. csr=false → every nav is
-	// a fresh SSR pass, so a top-level await is current per page.
-	const fullMeta =
-		bare || isHome || isTests || isReleases ? null : await meta(page.params.slug ?? '');
+	// The nav tree: the docs sidebar, and the phone menu on every page. csr=false → every nav is a
+	// fresh SSR pass, so a top-level await is current per page.
+	const fullMeta = bare ? null : await meta(page.params.slug ?? '');
 	// One section per package: the sidebar (and the mobile sheet) show the current section's part
 	// of the one nav tree; the switcher at the top of the sidebar moves between sections.
 	const docSection = sectionOf(page.params.slug ?? '');
@@ -100,14 +100,26 @@
 		<SiteHeader />
 		{@render children()}
 		{#if !isHome}<SeaFoot />{/if}
+		<ShellBar nav={shellMeta!.nav} base="/docs" home="/" brand="ogygia" links={MENU_LINKS}>
+			{#snippet top()}
+				<SectionSwitcher current={docSection} />
+			{/snippet}
+		</ShellBar>
 	</div>
 {:else}
 	<!-- Docs: the SAME shared header on top (DocsShell's `header` snippet), so the sidebar carries only
 	     the nav — `tools={null}` drops the panel-chrome search/theme, now in the header. -->
 	<div data-sveltekit-preload-data="hover">
-		<DocsShell meta={shellMeta!} base="/docs" home="/" title="ogygia" tools={null}>
+		<DocsShell
+			meta={shellMeta!}
+			base="/docs"
+			home="/"
+			title="ogygia"
+			links={MENU_LINKS}
+			tools={null}
+		>
 			{#snippet header()}
-				<SiteHeader inShell />
+				<SiteHeader />
 			{/snippet}
 			<!-- The section switcher heads the sidebar (desktop) and the bottom bar's nav sheet (phone). -->
 			{#snippet side()}

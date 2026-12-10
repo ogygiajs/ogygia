@@ -1,6 +1,6 @@
 {
 	"name": "ogygia",
-	"version": "0.18.1",
+	"version": "0.19.4",
 	"description": "Astro-style SSR islands for SvelteKit (no Kit patches)",
 	"homepage": "https://ogygiajs.dev",
 	"bugs": {
@@ -11,9 +11,6 @@
 		"type": "git",
 		"url": "git+https://github.com/ogygiajs/ogygia.git",
 		"directory": "packages/ogygia"
-	},
-	"bin": {
-		"ogygia": "./src/cli.ts"
 	},
 	"files": [
 		"dist",
@@ -81,10 +78,6 @@
 			"types": "./dist/internal/compiler.d.ts",
 			"default": "./dist/internal/compiler.js"
 		},
-		"./internal/messages": {
-			"types": "./dist/internal/messages.d.ts",
-			"default": "./src/internal/messages.ts"
-		},
 		"./inspect": {
 			"types": "./dist/inspect.d.ts",
 			"default": "./dist/inspect.js"
@@ -122,9 +115,6 @@
 		}
 	},
 	"publishConfig": {
-		"bin": {
-			"ogygia": "./dist/cli.mjs"
-		},
 		"exports": {
 			".": {
 				"types": "./dist/index.d.ts",
@@ -208,10 +198,6 @@
 			"./internal/compiler": {
 				"types": "./dist/internal/compiler.d.ts",
 				"default": "./dist/internal/compiler.js"
-			},
-			"./internal/messages": {
-				"types": "./dist/internal/messages.d.ts",
-				"default": "./dist/internal/messages.js"
 			},
 			"./inspect": {
 				"types": "./dist/inspect.d.ts",

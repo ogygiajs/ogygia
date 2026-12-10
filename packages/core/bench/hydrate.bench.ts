@@ -45,10 +45,10 @@ import { import_entry, note_entry_location } from '../src/runtime/entry-location
 import {
 	__heisenbench as hydrate_core,
 	hydrate_island,
-	neutralize_head_hydration_markers,
 	sequence_differs,
 	type IslandModule
 } from '../src/runtime/hydrate-core.ts';
+import { neutralize_head_hydration_markers } from '../src/runtime/head-copies.ts';
 import { __heisenbench as interaction_private } from '../src/runtime/interaction.ts';
 import { HAS, set_feature_word } from '../test/_stubs/boot.runtime-flags.ts';
 import {

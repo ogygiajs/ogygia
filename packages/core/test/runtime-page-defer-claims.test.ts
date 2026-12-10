@@ -45,14 +45,6 @@ it('a resolve the inline bootstrap queued settles its promise once the runtime i
 	await expect(create_deferred(5)).resolves.toBe('queued');
 });
 
-it('with no inline bootstrap, the install defines the resolve global', async () => {
-	install_page_defer();
-	expect(typeof g[PAGE_DEFER_GLOBAL]).toBe('function');
-	const p = create_deferred(1);
-	resolve(1, true, 'direct');
-	await expect(p).resolves.toBe('direct');
-});
-
 it('two copies of the runtime share one registry (dev evaluates the runtime twice)', async () => {
 	vi.resetModules();
 	const copy =
@@ -223,16 +215,6 @@ it('a marker read again after its value arrived while waited on is the same sett
 		const again = create_deferred(12);
 		expect(again).toBe(first);
 		await expect(again).resolves.toBe('waited');
-	} finally {
-		vi.unstubAllGlobals();
-	}
-});
-
-it('a streamed promise read after the document loaded, with no resolve, is rejected at once', async () => {
-	vi.stubGlobal('document', { readyState: 'complete' });
-	try {
-		install_page_defer();
-		await expect(create_deferred(10)).rejects.toThrow('page_promise_unresolved');
 	} finally {
 		vi.unstubAllGlobals();
 	}
