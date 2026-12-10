@@ -110,3 +110,13 @@ describe('every element markdown writes can be overridden', () => {
 		expect(() => compile(code, { generate: 'server', filename: 'a.svelte' })).not.toThrow();
 	});
 });
+
+describe('a slotted element keeps the URL an author wrote as text', () => {
+	it('braces in a link or image URL stay literal through the slot and run nothing', async () => {
+		const code = await render('[x](/u{evil()}) ![a](/i{c}.png)');
+		expect(code).toContain('<Og__Slot tag="a" href="/u&#123;evil()&#125;">x</Og__Slot>');
+		expect(code).toContain('src="/i&#123;c&#125;.png"');
+		expect(code).not.toMatch(/(href|src)="[^"]*\{/);
+		expect(() => compile(code, { generate: 'server', filename: 'a.svelte' })).not.toThrow();
+	});
+});
