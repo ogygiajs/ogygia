@@ -117,13 +117,18 @@ test('a PR that changes only the CI graph (its workflows or scripts) plans every
 	assert.deepEqual(turbo_scope('affected'), ['--affected']);
 });
 
-test('the formal rig job runs nightly and when the formal area or a rig changes, not for the runtime alone', () => {
+test('the formal rig job runs nightly and when the formal area, a rig or the server rig’s code changes, not for the browser runtime alone', () => {
 	for (const f of [
 		'internal/formal/designs/RegionWake.tla',
 		'internal/formal/src/rigs.ts',
 		'packages/core/test/browser/formal-rig.ts',
 		'packages/core/test/browser/formal-region-wake-apart.test.ts',
 		'packages/core/test/browser/formal-region-wake-forks.test.ts',
+		'packages/core/test/formal-kept-facts-rig.ts',
+		'packages/core/test/formal-kept-facts-apart.test.ts',
+		'packages/core/src/server/kept-facts.ts',
+		'packages/core/src/server/render-page.ts',
+		'packages/core/src/hooks.ts',
 		'packages/core/test/browser/fixtures/rig-hooks.ts',
 		'packages/core/test/browser/fixtures/RigProbe.svelte',
 		'packages/core/test/browser/setup.ts',
@@ -134,7 +139,8 @@ test('the formal rig job runs nightly and when the formal area or a rig changes,
 		'packages/core/src/runtime/core.ts',
 		'packages/core/src/runtime/hydrate-core.ts',
 		'packages/core/src/server/render.ts',
-		'packages/core/test/browser/x.test.ts'
+		'packages/core/test/browser/x.test.ts',
+		'packages/core/test/render-page-kept.test.ts'
 	])
 		assert.equal(formal_rig_job('pull_request', 'affected', [f]), false, f);
 	assert.equal(

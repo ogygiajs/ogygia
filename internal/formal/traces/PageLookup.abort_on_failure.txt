@@ -1,0 +1,25 @@
+PageLookup, with the planted bug abort_on_failure: a lookup whose page load failed aborts its data request, though it never gave up
+It breaks OnlyGivenUpAborts.
+
+1. It starts.
+     aborted = <<FALSE, FALSE, FALSE>>
+     load = <<"none", "none", "none">>
+     line = <<>>
+     look = <<"idle", "idle", "idle">>
+     held = 0
+2. Asks.
+     load: <<"none", "none", "none">>
+       -> <<"running", "none", "none">>
+     look: <<"idle", "idle", "idle">>
+       -> <<"loading", "idle", "idle">>
+     held: 0
+       -> 1
+3. Owed by.
+     aborted: <<FALSE, FALSE, FALSE>>
+       -> <<TRUE, FALSE, FALSE>>
+     load: <<"running", "none", "none">>
+       -> <<"ended", "none", "none">>
+     look: <<"loading", "idle", "idle">>
+       -> <<"missed", "idle", "idle">>
+     held: 1
+       -> 0

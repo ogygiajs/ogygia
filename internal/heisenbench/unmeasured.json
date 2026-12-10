@@ -8909,10 +8909,6 @@
 			"reason": "constant work: one object of the compiled code and its file lists, once per compile kept"
 		},
 		{
-			"id": "packages/image/src/store.ts > open_store > catch:0~a1b2d0",
-			"reason": "once per store opened: the mark, the tidy and the load started; test/server.test.ts runs it"
-		},
-		{
 			"id": "packages/image/src/store.ts > open_store > then:0~18a4bb",
 			"reason": "once per store opened: the mark, the tidy and the load started; test/server.test.ts runs it"
 		},
@@ -12111,6 +12107,18 @@
 		{
 			"id": "packages/core/src/server/region-endpoint.ts > in_public_render",
 			"reason": "one WeakSet lookup of the running request per hole minted or answered, over a live Kit request; packages/core/test/hole-public-cache.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/store.ts > FileStore > mark_used",
+			"reason": "once per store opened, before it answers: one touch of the in-use mark; test/store-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/store.ts > FileStore > mark_used > catch:0~a1b2d0",
+			"reason": "once per store opened, before it answers: one touch of the in-use mark; test/store-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/store.ts > FileStore > mark_used > then:0~bab5a4",
+			"reason": "once per store opened, before it answers: one touch of the in-use mark; test/store-folder.test.ts runs it"
 		}
 	]
 }

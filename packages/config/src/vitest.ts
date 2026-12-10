@@ -184,12 +184,20 @@ export function package_sources_macros(): ReturnType<typeof package_macros>[] {
  * every package whose build runs the macros ({@link package_sources_macros}).
  * `heisenbench_record()` adds nothing, unless the measurement-source gate records the tests' inputs.
  */
+/**
+ * Every package's test and hook time limit. Vitest's own (5 s, 10 s) sit close to what a quick test
+ * takes on a runner busy with the rest of the suite, so a correct test timed out there and every
+ * later PR paid a rerun (#1157, #1473, #2020, #2027, #2084, #2678). A limit here only catches a
+ * hang; speed is counted by Heisenbench, never by a timeout.
+ */
+export const TEST_TIMEOUTS = { testTimeout: 30_000, hookTimeout: 30_000 } as const;
+
 export function pluginTests(): ViteUserConfig {
 	return {
 		plugins: [core_macros(), ...package_sources_macros(), svelte(), ...heisenbench_record()],
 		define: sim_define(process.env),
 		resolve: { alias: stub_aliases(), conditions: ['ogygia-source', ...defaultClientConditions] },
 		ssr: { resolve: { conditions: ['ogygia-source', ...defaultServerConditions] } },
-		test: { include: ['test/**/*.test.ts'], environment: 'node' }
+		test: { include: ['test/**/*.test.ts'], environment: 'node', ...TEST_TIMEOUTS }
 	};
 }

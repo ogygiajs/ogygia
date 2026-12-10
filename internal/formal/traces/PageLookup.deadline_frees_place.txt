@@ -1,0 +1,39 @@
+PageLookup, with the planted bug deadline_frees_place: a lookup that gives up frees its load's place at once, so a new load starts while the given-up one still runs
+It breaks AtMostMax.
+
+1. It starts.
+     aborted = <<FALSE, FALSE, FALSE>>
+     load = <<"none", "none", "none">>
+     line = <<>>
+     look = <<"idle", "idle", "idle">>
+     held = 0
+2. Asks.
+     load: <<"none", "none", "none">>
+       -> <<"running", "none", "none">>
+     look: <<"idle", "idle", "idle">>
+       -> <<"loading", "idle", "idle">>
+     held: 0
+       -> 1
+3. Asks.
+     load: <<"running", "none", "none">>
+       -> <<"running", "running", "none">>
+     look: <<"loading", "idle", "idle">>
+       -> <<"loading", "loading", "idle">>
+     held: 1
+       -> 2
+4. Gives up.
+     aborted: <<FALSE, FALSE, FALSE>>
+       -> <<TRUE, FALSE, FALSE>>
+     load: <<"running", "running", "none">>
+       -> <<"given_up", "running", "none">>
+     look: <<"loading", "loading", "idle">>
+       -> <<"gave_up", "loading", "idle">>
+     held: 2
+       -> 1
+5. Asks.
+     load: <<"given_up", "running", "none">>
+       -> <<"given_up", "running", "running">>
+     look: <<"gave_up", "loading", "idle">>
+       -> <<"gave_up", "loading", "loading">>
+     held: 1
+       -> 2
