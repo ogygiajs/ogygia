@@ -443,16 +443,20 @@ ${ns.map(style).join('\n')}
 });
 
 describe('every region shows something', () => {
-	it("passes a region the app's empty component left empty, in its marked element", async () => {
+	/** `regions_show` on a page whose body is `body`, nothing faulted, in the simulator's viewport;
+	 *  `hidden`: the tab is behind another and its observers never had a frame. */
+	const shows = async (body: string, hidden = false) => {
 		const { Window } = await import('happy-dom');
-		const w = new Window({ url: 'https://app.test/p0' });
-		w.document.write(
-			'<html><body><div data-gen-empty><ogygia-region entry="e1"></ogygia-region></div><div><ogygia-region entry="e2"></ogygia-region></div></body></html>'
-		);
+		const w = new Window({ url: 'https://app.test/p0', width: 1280, height: 720 });
+		w.document.write(`<html><body>${body}</body></html>`);
 		const tab = {
 			realm: 'tab-1#1',
 			name: 'tab-1',
 			documents: 1,
+			hidden,
+			seen: new Set(),
+			framed: new Set(),
+			owes_frame: () => false,
 			page: { mainFrame: { url: 'https://app.test/p0', document: w.document } }
 		} as unknown as Parameters<typeof regions_show>[0];
 		const world = {
@@ -460,10 +464,59 @@ describe('every region shows something', () => {
 			network: { exchanges: [] },
 			skewed_for: () => false
 		} as unknown as Parameters<typeof regions_show>[1];
-		const found = regions_show(tab, world);
+		return regions_show(tab, world);
+	};
+	const fold = (px: number) => `<div style="height: ${px}px"></div>`;
+
+	it("passes a region the app's empty component left empty, in an element the gen app or the palaestra marks", async () => {
+		const found = await shows(
+			'<div data-sim-empty><ogygia-region entry="e1" data-hydrated=""></ogygia-region></div><div><ogygia-region entry="e2" data-hydrated=""></ogygia-region></div>'
+		);
 		expect(found?.oracle).toBe('empty-region');
 		expect(found?.detail).toContain('entry="e2"');
 		expect(found?.detail).not.toContain('entry="e1"');
+	});
+
+	// (#2744, #2746, #2747, #2755, #2756: the palaestra's /empty-region pages, in a tab behind or
+	// waiting on a press, now marked; seeds 1000075682, 1000077935)
+	it('passes a sleeping island its server drew nothing for only in an element marked empty by design', async () => {
+		const marked = (wake: string) =>
+			`<div data-sim-empty><ogygia-region entry="e1" wake="${wake}"><!----></ogygia-region></div>`;
+		expect(await shows(`${fold(1000)}${marked('visible')}`)).toBeNull();
+		expect(await shows(marked('visible'), true)).toBeNull();
+		expect(await shows(marked('interaction'))).toBeNull();
+	});
+
+	it('finds a sleeping island its server drew nothing for, with no mark, whether or not its wake should have fired', async () => {
+		const found = await shows(
+			[
+				// (in view in a shown tab: its `visible` wake was owed)
+				'<ogygia-region entry="e1" wake="visible"><!----></ogygia-region>',
+				// (owed at once)
+				'<ogygia-region entry="e2" wake="load"></ogygia-region>',
+				// (waiting on a press)
+				'<ogygia-region entry="e3" wake="interaction"><!----></ogygia-region>',
+				// (below the fold)
+				`${fold(1000)}<ogygia-region entry="e4" wake="visible"></ogygia-region>`
+			].join('')
+		);
+		expect(found?.oracle).toBe('empty-region');
+		expect(found?.detail.split('\n')).toHaveLength(4);
+	});
+
+	it("judges a hole by its `when`, never its island's `wake`", async () => {
+		const owed = '<ogygia-region render="defer" when="load" wake="interaction"></ogygia-region>';
+		expect((await shows(owed))?.oracle).toBe('empty-region');
+		const waits = '<ogygia-region render="defer" when="interaction" wake="load"></ogygia-region>';
+		expect(await shows(waits)).toBeNull();
+	});
+
+	it('passes a hole with no fallback while it waits for the viewport, and finds it empty once answered', async () => {
+		const found = await shows(
+			'<ogygia-region render="defer" when="visible"></ogygia-region><ogygia-region render="defer" when="visible" data-hydrated=""></ogygia-region>'
+		);
+		expect(found?.detail.split('\n')).toHaveLength(1);
+		expect(found?.detail).toContain('data-hydrated=""');
 	});
 
 	it('finds an empty peer region, answered or refused by another deployment: #937 and #1007 are fixed (gen 195, seed 31)', async () => {
@@ -1125,6 +1178,19 @@ describe('page rules', () => {
 	it("a marker a changed byte made is the network's, not the page's", () => {
 		expect(page_rules(tab(broken), world(true))).toBeNull();
 		expect(page_rules(tab(broken), world(false))?.oracle).toBe('rules');
+	});
+
+	// (#2743, seed 1000075678: a changed byte in the page's HTML made `data-ogygia-empty-style` read
+	// `data-o ygia-empty-style`, so the rule found no empty-region style in a head ogygia wrote)
+	it("an empty-region style a changed byte unmarked is the network's, not the page's", () => {
+		const unmarked = [
+			{
+				code: 'rule_empty_region_style',
+				detail: '2 regions on a page with no empty-region style'
+			}
+		];
+		expect(page_rules(tab(unmarked), world(true))).toBeNull();
+		expect(page_rules(tab(unmarked), world(false))?.oracle).toBe('rules');
 	});
 
 	it('a changed byte excuses no other rule', () => {

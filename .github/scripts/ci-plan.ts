@@ -12,6 +12,9 @@
 //    - each e2e slice in each engine: an e2e task in it that is not a cache hit (a slice whose
 //      tasks all replay is left out: its result is already known);
 //    - `size`: core's build affected (pull requests only).
+// 3. `formal-rig` (the formal rigs' walks from where each planted bug forks, and told apart from
+//    each planted bug, Chromium): nightly, and when the formal area or a rig changes
+//    (ci-plan-inputs.ts `formal_rig_job`).
 // Writes the outputs to $GITHUB_OUTPUT and a summary to $GITHUB_STEP_SUMMARY. Run by plain node.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -19,6 +22,7 @@ import { appendFileSync } from 'node:fs';
 import {
 	browser_packages,
 	cheap_plan,
+	formal_rig_job,
 	check_hash_parts,
 	check_args,
 	E2E_SLICES,
@@ -81,6 +85,7 @@ function nothing(why: string): void {
 	output('e2e_chromium', []);
 	output('e2e_engines', []);
 	output('size', 'false');
+	output('formal_rig', 'false');
 	output('browsers_hash', '');
 	output('check_hash', '');
 	output('size_hash', '');
@@ -179,7 +184,10 @@ const checks_left = to_run(checks, scope);
 // top-level entries (ci-plan-inputs.ts check_root_inputs, #1531).
 const root_tree = check_root_inputs(ls_tree(), inputs);
 const check_hash = digest(check_hash_parts(env.CHECK_RUNNER || 'ubuntu-latest', root_tree, checks));
-const check = checks_left.length > 0 || !passed(`check-pass-${check_hash}`);
+const check =
+	checks_left.length > 0 ||
+	!passed(`check-pass-${check_hash}`) ||
+	!passed(`formal-pass-${check_hash}`);
 output('check', check ? 'true' : 'false');
 output('check_hash', check_hash);
 summary.push(
@@ -202,6 +210,10 @@ const browsers =
 output('browsers', elsewhere ? [] : browsers);
 output('browsers_hash', browsers_hash);
 summary.push(`browsers: ${browsers.join(', ') || 'none'} (inputs ${browsers_hash}).`);
+
+const formal_rig = !elsewhere && formal_rig_job(env.EVENT ?? '', scope, changed);
+output('formal_rig', formal_rig ? 'true' : 'false');
+summary.push(`formal-rig: ${formal_rig ? 'runs' : 'not needed'}.`);
 
 const chromium: (Slice & { browser: string })[] = [];
 const engines: (Slice & { browser: string })[] = [];

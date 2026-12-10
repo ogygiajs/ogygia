@@ -126,5 +126,5 @@ KeptIsAnAnswer == entry = "kept" => P!KeptIsAnAnswer(TRUE, landed[kept_from])
 NoCallerHangs == \A c \in Callers :
     caller[c] = "waiting" => P!WaitsOnAFlight(TRUE, landed[joined[c]])
 LastOutStops == \A f \in Flights : P!OutHasACaller(landed[f] = "out", Waiting(f))
-CallerHears == \A c \in Callers : (caller[c] = "waiting") ~> P!Heard(caller[c] = "waiting")
+CallerHears == \A c \in Callers : ~P!Heard(caller[c] = "waiting") ~> P!Heard(caller[c] = "waiting")
 ====
