@@ -123,16 +123,25 @@ export function to_run<T extends { status: string }>(tasks: T[], scope: PlanScop
 	return scope === 'everything' ? tasks : tasks.filter((t) => t.status !== 'HIT');
 }
 
+/** The code the server's rig (KeptFacts) drives: its walks at two visitors run only in `formal-rig`,
+ *  so a change to it runs that job (internal/notes/FORMAL.md). */
+const SERVER_RIG_CODE: ReadonlySet<string> = new Set([
+	'packages/core/src/server/kept-facts.ts',
+	'packages/core/src/server/render-page.ts',
+	'packages/core/src/hooks.ts'
+]);
+
 /** The files the `formal-rig` job's walks check apart from the runtime (internal/notes/FORMAL.md):
- *  the formal area, and the rigs themselves (their walks, the browser's and the server's, their
- *  fixtures, the setup that renders
- *  their server markup, the config that draws their plans). A change to the runtime alone is walked by the rig at its own sizes, in `check`,
- *  on every pull request; the long walks see it nightly. */
+ *  the formal area, the rigs themselves (their walks, the browser's and the server's, their
+ *  fixtures, the setup that renders their server markup, the config that draws their plans), and
+ *  the server rig's code. A change to the browser runtime alone is walked by the rig at its own
+ *  sizes, in `check`, on every pull request; the long walks see it nightly. */
 function formal_rig_input(f: string): boolean {
 	return (
 		f.startsWith('internal/formal/') ||
 		/^packages\/core\/test\/(browser\/)?formal-[^/]+\.ts$/.test(f) ||
 		/^packages\/core\/test\/browser\/fixtures\/(rig-[^/]+\.ts|RigProbe\.svelte)$/.test(f) ||
+		SERVER_RIG_CODE.has(f) ||
 		f === 'packages/core/test/browser/setup.ts' ||
 		f === 'packages/core/vitest.config.ts'
 	);

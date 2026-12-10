@@ -371,14 +371,14 @@ state graph, and after each step compares what the code shows with the design's 
   states. Decide from the docs which one is wrong: the code (a real bug, proved first, below) or
   the design (fix it, and say why in the PR).
 
-| Design     | Rig test                                                | Sizes                                                              | States | Steps  | Walks |
-| ---------- | ------------------------------------------------------- | ------------------------------------------------------------------ | ------ | ------ | ----- |
-| RegionWake | `packages/core/test/browser/formal-region-wake.test.ts` | 2 regions, 2 visits, 1 leave and 1 render again in all             | 23709  | 38233  | 5916  |
-| KeptFacts  | `packages/core/test/formal-kept-facts.test.ts`          | 2 visitors (1 writes), 1 write, 1 page view each, a keep of 1 tick | 4997   | 169880 | 4868  |
+| Design     | Rig test                                                | Sizes                                                  | States | Steps | Walks |
+| ---------- | ------------------------------------------------------- | ------------------------------------------------------ | ------ | ----- | ----- |
+| RegionWake | `packages/core/test/browser/formal-region-wake.test.ts` | 2 regions, 2 visits, 1 leave and 1 render again in all | 23709  | 38233 | 5916  |
+| KeptFacts  | `packages/core/test/formal-kept-facts.test.ts`          | 1 visitor, 1 write, 1 page view, a keep of 1 tick      | 470    | 3175  | 387   |
 
 The server's rig, KeptFacts, runs in Node, in core's `node` project: the code it walks is ogygia's
 handle and the page render's kept facts, which need no browser. Its plans are drawn in the test
-itself (a graph at its sizes takes about 12 s, its walks about 16 s). Each step is a request
+itself (its graph and its walks take about 1 s). Each step is a request
 through the handle (a page render whose response waits at a gate, a write that waits likewise, a
 hole alone, a batch whose holes all carry one version, batches whose holes carry two, a remote
 call that carries one), the visitor's data changing, or the fake clock moved to the keep time
@@ -388,12 +388,15 @@ changelog's 5 s differs. A hole asks with the version its page render wrote into
 render wrote yet is forged), never one the rig works out the way the code does. After each step it
 asks the code's store for every visitor's facts at every version (`KeptFacts.at`, which drops
 facts out of date as the design's next ask would) and, after an ask, compares what the hole
-rendered and how many lookups it made. Its sizes hold two visitors, so a visitor dropped from the
-address (`by_version_alone`) or a write that moves every browser (`write_moves_all`) differs in
-every run; only one of them writes (`Writers`), as two writers make a graph too large to walk. Its
-forks and its walks told apart (`formal-kept-facts-forks.test.ts`, about 4 min, and
-`formal-kept-facts-apart.test.ts`, about 2 min) run in the `formal-rig` job's first part, beside
-the browser's, and are left out of every other run as theirs are.
+rendered and how many lookups it made. Its sizes hold one visitor, so every pull request's `check`
+walks it in about a second. Two visitors (one writes: `Writers`, as two writers make a graph too
+large to walk) are the `bug_sizes` of `by_version_alone` and `write_moves_all`, so the walks from
+where those fork see code that drops the visitor from the address or moves every browser. Those
+walks run in `formal-rig`, and the code they drive (`kept-facts.ts`, `render-page.ts`, `hooks.ts`)
+is that job's input (ci-plan-inputs.ts `formal_rig_input`), so a pull request that changes it walks
+two visitors. Its forks and its walks told apart (`formal-kept-facts-forks.test.ts` and
+`formal-kept-facts-apart.test.ts`, together about 30 s) run in the `formal-rig` job's first part,
+beside the browser's, and are left out of every other run as theirs are.
 
 A planted bug that needs more than the rig's sizes give is walked at sizes of its own (`bug_sizes`
 in the model's `rig`): `no_detached_check` at 2 leaves, so a region taken off twice before one

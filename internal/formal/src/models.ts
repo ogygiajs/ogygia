@@ -1042,18 +1042,16 @@ export const MODELS: readonly Model[] = [
 		],
 		today: [],
 		rig: {
-			sizes: {
-				Visitors: '{"v1", "v2"}',
-				Writers: '{"v1"}',
-				MaxWrites: '1',
-				MaxViews: '1',
-				Keep: '1'
-			},
+			sizes: { Visitors: '{"v1"}', Writers: '{"v1"}', MaxWrites: '1', MaxViews: '1', Keep: '1' },
 			rests: (s) =>
 				Object.values(s.render as Record<string, { at: string }>).every((r) => r.at === 'none') &&
 				Object.values(s.write as Record<string, string>).every((w) => w === 'idle'),
 			test: 'packages/core/test/formal-kept-facts.test.ts',
 			apart: 'packages/core/test/formal-kept-facts-apart.test.ts',
+			bug_sizes: {
+				by_version_alone: { Visitors: '{"v1", "v2"}', MaxWrites: '0' },
+				write_moves_all: { Visitors: '{"v1", "v2"}' }
+			},
 			unseen: {}
 		}
 	},
