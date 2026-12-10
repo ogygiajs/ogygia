@@ -805,6 +805,16 @@ export const BUILD_ERRORS = {
 			\`$\`, \`source\`, \`store\` and \`bake\` are ogygia's own.
 		`
 	},
+	plugin_markup_text_missing: {
+		text: (a: { plugin: string }): string =>
+			`plugin \`${a.plugin}\`: \`markup()\` was given no \`text\` reader.`,
+		details: (): string => prose`
+			A markup format says where its preprocessor reads a page as text (frontmatter, code
+			fences, code spans), so a macro written there is read as a sample, not a call. Without
+			it every sample would be checked as code. Pass \`text\`, a function from a page's source
+			to its text ranges.
+		`
+	},
 	plugin_macro_claimed: {
 		text: (a: { name: string; owner: string; plugin: string }): string =>
 			`macro \`import.meta.og.${a.name}\` is claimed by both \`${a.owner}\` and \`${a.plugin}\`.`,

@@ -97,8 +97,8 @@ Shaping makes the seed smaller, not private. A key an island reads is in the HTM
 
 ## Package contents {#map}
 
-| Page                                                 | What it covers                                                                                 |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| [Reads](/docs/datashake/reads)                       | Every way of reading `page.data` the build can pin, helpers it follows, and what ships it all. |
-| [Seed report](/docs/datashake/report)                | The build's `page seed:` line, the modules it names, and the profiler's view.                  |
-| [`@ogygia/datashake/vite`](/docs/datashake/api/vite) | The generated API reference for `datashake()`.                                                 |
+| Page | What it covers |
+| --- | --- |
+| [Reads](/docs/datashake/reads) | Every way of reading `page.data` the build can pin, helpers it follows, and what ships it all. |
+| [Seed report](/docs/datashake/report) | The build's `page seed:` line, the modules it names, and the profiler's view. |
+| [`@ogygia/datashake/vite`](/docs/datashake/api/vite) | The generated API reference for `datashake()`. |

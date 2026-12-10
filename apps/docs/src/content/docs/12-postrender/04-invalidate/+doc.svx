@@ -84,7 +84,7 @@ export const POST: RequestHandler = async ({ request }) => {
 
 ## By data source {#sources}
 
-Some content shows up on many pages: a promo banner, a pricing table, the site's footer links. Listing every path that shows it is brittle. Instead, declare the function that loads it as a **data source** with `import.meta.og.source()`, and clear by the function and its arguments.
+Some content shows up on many pages: a promo banner, a pricing table, the site's footer links. Listing every path that shows it is brittle. Instead, declare the function that loads it as a *data source* with `import.meta.og.source()`, and clear by the function and its arguments.
 
 The macro wraps the function and gives it back unchanged to its callers. Each time a render that may be stored calls it, the page notes a receipt for that function and those arguments. `postrender.invalidate(getDoc, ['promo'])` then clears exactly the pages whose render called `getDoc('promo')`, at the store and at every edge, however many there are.
 
@@ -159,10 +159,10 @@ export const getProduct = import.meta.og.source(
 
 ### Rules for a data source {#source-rules}
 
-- **Declare it as `export const`** at the top level of a module: `export const name = import.meta.og.source(fn)` or `(fn, { key })`. Anything else fails the build ([`macro_source_misuse`](/e/macro_source_misuse)). It follows the [macro rules](/docs/macros/overview).
-- **Clear with the declared function.** Passing a function that isn't a source throws [`postrender_invalidate_not_source`](/e/postrender_invalidate_not_source).
-- **The store needs `evictByTag`.** Every built-in store has it. A custom store without it logs [`postrender_store_no_evict_by_tag`](/e/postrender_store_no_evict_by_tag) and clears nothing, while paths and prefixes still work ([Write a store adapter](/docs/postrender/adapters#store)).
-- **Only renders that may be stored note receipts.** A call from a server island's render or a remote function isn't counted, and doesn't need to be: those aren't stored.
+- *Declare it as `export const`* at the top level of a module: `export const name = import.meta.og.source(fn)` or `(fn, { key })`. Anything else fails the build ([`macro_source_misuse`](/e/macro_source_misuse)). It follows the [macro rules](/docs/macros/overview).
+- *Clear with the declared function.* Passing a function that isn't a source throws [`postrender_invalidate_not_source`](/e/postrender_invalidate_not_source).
+- *The store needs `evictByTag`.* Every built-in store has it. A custom store without it logs [`postrender_store_no_evict_by_tag`](/e/postrender_store_no_evict_by_tag) and clears nothing, while paths and prefixes still work ([Write a store adapter](/docs/postrender/adapters#store)).
+- *Only renders that may be stored note receipts.* A call from a server island's render or a remote function isn't counted, and doesn't need to be: those aren't stored.
 
 ## Form posts {#posts}
 
@@ -230,7 +230,7 @@ A clear by path or prefix stops the renders of the pages it names. A clear by so
 
 Call the functions from server code in the app's own server: a `+server.ts` endpoint, a form action, a remote `command`, a scheduled job inside the server. They reach the store and edges the app's `postrender.handle()` was given.
 
-- **On several instances**, give them a shared store. With the memory store, a clear reaches only the instance that ran it.
-- **From outside the server** (a script, another service), call an endpoint of the app. A separate process has no `postrender.handle()`, so it would clear an empty memory store of its own.
-- **With [federation](/docs/federation/overview)**, every clear is also sent to the apps that baked this app's fragments, which clear their own pages ([cross-app thaw](/docs/federation/thaw)). A path clears the pages that baked that path, a source the pages that baked fragments which read it, and a prefix everything they baked from this app.
-- **In dev**, nothing is stored, so a clear has nothing to clear.
+- *On several instances*, give them a shared store. With the memory store, a clear reaches only the instance that ran it.
+- *From outside the server* (a script, another service), call an endpoint of the app. A separate process has no `postrender.handle()`, so it would clear an empty memory store of its own.
+- *With [federation](/docs/federation/overview)*, every clear is also sent to the apps that baked this app's fragments, which clear their own pages ([cross-app thaw](/docs/federation/thaw)). A path clears the pages that baked that path, a source the pages that baked fragments which read it, and a prefix everything they baked from this app.
+- *In dev*, nothing is stored, so a clear has nothing to clear.

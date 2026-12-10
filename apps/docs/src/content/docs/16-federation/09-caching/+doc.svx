@@ -39,9 +39,9 @@ Requests that ask a peer for the same page document at the same time share one c
 
 `cache: { ttl, max }` keeps the page documents behind `peer.page()`, deferred page holes and `mount()` reads. Widget calls aren't cached. `ttl` is in milliseconds, and `max`, 500 by default, caps the number of entries, dropping the least recently used.
 
-- **What's kept.** Only answers with a status under 400 and no redirect. Entries are keyed by path, query string and claims, so each visitor with their own claims gets their own entry, and the cache helps most with anonymous calls or claims many visitors share.
-- **Stale while revalidate.** An entry older than `ttl` is still served, and the read that finds it starts one refresh in the background, so a slow peer never delays a cached read. A refresh that fails, or answers an error, keeps the good copy, and the next stale read tries again.
-- **How entries leave.** Not by age. An entry leaves when the cache is full, when a [thaw notice](/docs/federation/thaw) names one of its tags, or when a `POST` through the peer, such as a [mounted form](/docs/federation/mounts#forms), clears the whole cache.
+- *What's kept.* Only answers with a status under 400 and no redirect. Entries are keyed by path, query string and claims, so each visitor with their own claims gets their own entry, and the cache helps most with anonymous calls or claims many visitors share.
+- *Stale while revalidate.* An entry older than `ttl` is still served, and the read that finds it starts one refresh in the background, so a slow peer never delays a cached read. A refresh that fails, or answers an error, keeps the good copy, and the next stale read tries again.
+- *How entries leave.* Not by age. An entry leaves when the cache is full, when a [thaw notice](/docs/federation/thaw) names one of its tags, or when a `POST` through the peer, such as a [mounted form](/docs/federation/mounts#forms), clears the whole cache.
 
 The cache lives in each server process's memory. A thaw or a `POST` reaches only the process that received it, so on several instances an entry can outlive a change by up to its `ttl` plus the time until the next read refreshes it.
 
@@ -61,11 +61,11 @@ Each replica is signed for its own host unless the peer sets `audience`, as abov
 
 A call fails when the peer gives no answer in time, or answers with something your app can't use. Your app logs it once with a code, and the part of the page that needed it fails, never the page:
 
-| Code                                                                  | Means                                                                                                                                                                                                                                    |
-| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`federation_peer_unreachable`](/e/federation_peer_unreachable)       | No answer: the connection failed, the name didn't resolve, or nothing came back within `timeout`. Check the peer is up and reachable at its configured origin.                                                                           |
+| Code | Means |
+| --- | --- |
+| [`federation_peer_unreachable`](/e/federation_peer_unreachable) | No answer: the connection failed, the name didn't resolve, or nothing came back within `timeout`. Check the peer is up and reachable at its configured origin. |
 | [`federation_peer_answer_invalid`](/e/federation_peer_answer_invalid) | An error status, or a body that isn't the peer's JSON document. A 401 or 403 means the two apps' keys or audience don't match; a 404 on a widget, that the peer has no widget of that name; a broken body, that a proxy or CDN answered. |
-| [`federation_peer_read_dropped`](/e/federation_peer_read_dropped)     | A page read whose fetch was dropped by thaws or posts 16 times (above).                                                                                                                                                                  |
+| [`federation_peer_read_dropped`](/e/federation_peer_read_dropped) | A page read whose fetch was dropped by thaws or posts 16 times (above). |
 
 The status each failure turns into is the peer's own 503 or 504 when it sent one, 504 for no answer, and 502 for anything else. A page read throws it, a hole answers it, and a static widget shows a card in its place. [Remote regions](/docs/federation/remote-regions#failures) and [Mounting apps](/docs/federation/mounts#documents) show what the visitor sees for each.
 
@@ -79,7 +79,7 @@ Don't put a CDN or a shared cache in front of the `/og/` paths. A fragment's ans
 
 The W3C `traceparent` header continues through mounts, `mount.kit()` and deferred holes: the call to the peer is a new span of the incoming request's trace, so one trace id runs from the browser through your app to the peer, and on down a chain. Static regions break it today: a static `peer.page()` starts a trace of its own, and a static `peer.widget()` sends no `traceparent` at all ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 15).
 
-- **On a mounted page**, the response carries `Server-Timing: <label>;dur=<ms>` for the call and `<label>-render;dur=<ms>` for the peer's own render, with the peer's `label` (its name by default), and `x-og-trace` with the peer render's trace id. DevTools' network panel then shows which team made the page slow. A [streamed mount](/docs/federation/mounts#streamed-mounts) sends neither, since its headers leave before the peer answers ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 14).
-- **On the peer**, every fragment and widget answer carries `Server-Timing: og-fragment;dur=<ms>`, and its document carries `trace` and `server_ms`.
+- *On a mounted page*, the response carries `Server-Timing: <label>;dur=<ms>` for the call and `<label>-render;dur=<ms>` for the peer's own render, with the peer's `label` (its name by default), and `x-og-trace` with the peer render's trace id. DevTools' network panel then shows which team made the page slow. A [streamed mount](/docs/federation/mounts#streamed-mounts) sends neither, since its headers leave before the peer answers ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 14).
+- *On the peer*, every fragment and widget answer carries `Server-Timing: og-fragment;dur=<ms>`, and its document carries `trace` and `server_ms`.
 
 `child_traceparent(incoming)` from `@ogygia/federation` makes a new span of an incoming `traceparent`, or starts a trace when there's none, for calls you make yourself.

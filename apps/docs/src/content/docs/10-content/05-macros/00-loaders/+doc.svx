@@ -26,12 +26,12 @@ The loaders come with `@ogygia/content`: list its `content()` plugin beside `ogy
 
 Each loader takes a folder, relative to the module, and reads its own kind of file anywhere below it:
 
-| Loader                 | Reads                                           | Entries                                                                                           |
-| ---------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `markdown(dir, opts?)` | every `.svx` and `.md` file                     | compiled markdown: frontmatter as `data`, `meta.headings` and `meta.links`, a `body` and `source` |
-| `folder(dir, opts?)`   | `+doc.svx` pages and `+meta.json` section files | markdown pages ordered by `NN-` prefixes, with section labels. What a docs site uses.             |
-| `json(dir, opts?)`     | every `.json` file                              | data only: the file's object is `data`, and there's no body                                       |
-| `git(spec, opts?)`     | `.md` files in another git repository           | a `folder` source over a checkout of that repository                                              |
+| Loader | Reads | Entries |
+| --- | --- | --- |
+| `markdown(dir, opts?)` | every `.svx` and `.md` file | compiled markdown: frontmatter as `data`, `meta.headings` and `meta.links`, a `body` and `source` |
+| `folder(dir, opts?)` | `+doc.svx` pages and `+meta.json` section files | markdown pages ordered by `NN-` prefixes, with section labels. What a docs site uses. |
+| `json(dir, opts?)` | every `.json` file | data only: the file's object is `data`, and there's no body |
+| `git(spec, opts?)` | `.md` files in another git repository | a `folder` source over a checkout of that repository |
 
 Markdown needs the plugin's `markdown` option; see [Markdown](/docs/content/markdown#setup). `folder` and `git` entries carry `meta.headings` and `meta.links` too, but their `meta` is typed as empty today, so pass the type to read them: `folder<MarkdownMeta>(dir)`, with `MarkdownMeta` from `@ogygia/content`. A JSON file must hold an object (or a module whose only export is one); an array or a number throws [`content_format_not_object`](/e/content_format_not_object). A file the markdown pipeline didn't compile, one whose extension isn't in `markdown.extensions`, throws [`content_markdown_not_module`](/e/content_markdown_not_module) or [`content_markdown_no_metadata`](/e/content_markdown_no_metadata).
 
@@ -88,12 +88,12 @@ Two pages whose ids match once the prefixes are gone (`01-intro` and `02-intro`)
 
 The second argument of `folder()` and `git()` changes the layout it reads:
 
-| Option       | Default               | What it does                                                                                                                                                                  |
-| ------------ | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `page`       | `+doc.*` or `index.*` | A regular expression for the files that are pages. What it matches is taken off the id, so `/\.md$/` keeps the file name as the last part of the id.                          |
-| `meta`       | `+meta.json`          | A regular expression for section files, or `false` for none. It wins over `page`, so `/\/index\.md$/` makes an `index.md` a section file whose frontmatter `title` labels it. |
-| `convention` | `numbered()`          | How a file name orders its siblings. `numbered()` reads `NN-`; `dated()` reads a date; or pass your own (below).                                                              |
-| `format`     | `markdown`            | What a page file becomes: `(raw) => source`, for example `(raw) => blocks(raw, registry)`.                                                                                    |
+| Option | Default | What it does |
+| --- | --- | --- |
+| `page` | `+doc.*` or `index.*` | A regular expression for the files that are pages. What it matches is taken off the id, so `/\.md$/` keeps the file name as the last part of the id. |
+| `meta` | `+meta.json` | A regular expression for section files, or `false` for none. It wins over `page`, so `/\/index\.md$/` makes an `index.md` a section file whose frontmatter `title` labels it. |
+| `convention` | `numbered()` | How a file name orders its siblings. `numbered()` reads `NN-`; `dated()` reads a date; or pass your own (below). |
+| `format` | `markdown` | What a page file becomes: `(raw) => source`, for example `(raw) => blocks(raw, registry)`. |
 
 `markdown()` and `json()` take one option instead, `id: (key) => string`, to choose ids yourself; see [How entry ids are made](/docs/content/collections#ids).
 
@@ -147,7 +147,7 @@ export const svelte = content({
 
 ## Presets {#preset}
 
-One option belongs to the macro and is used at build time: **`preset`**, the name of a markdown variant from [`content({ presets })`](/docs/content/api/config#presets). Every file the collection reads compiles with that preset's settings merged over the app's `markdown` settings: other themes, other transformers, overrides on or off. The app's other markdown is unchanged.
+One option belongs to the macro and is used at build time: *`preset`*, the name of a markdown variant from [`content({ presets })`](/docs/content/api/config#presets). Every file the collection reads compiles with that preset's settings merged over the app's `markdown` settings: other languages, other meta parsers, overrides on or off. The app's other markdown is unchanged.
 
 Each file compiles as its own variant, so another collection that reads the same file with another preset, or none, renders it independently. The name has to be a string in the source; anything else throws [`content_preset_not_literal`](/e/content_preset_not_literal), and an options object the build can't read throws [`content_loader_options_unparsable`](/e/content_loader_options_unparsable). A name that isn't configured throws [`content_preset_unknown`](/e/content_preset_unknown), listing the ones that are.
 
@@ -163,7 +163,7 @@ export const blog = content({
 
 ## Rules
 
-- **The path is a string in the source.** A variable fails with [`call_arg_not_literal`](/e/call_arg_not_literal), a template literal with `${…}` with [`call_arg_interpolated`](/e/call_arg_interpolated), and an expression around the string (`'./a' + b`) with [`call_arg_in_expression`](/e/call_arg_in_expression). A source that changes at runtime, a CMS or a database, is a [source you write](/docs/content/collections#sources).
-- **Only the four names exist.** `import.meta.og.loader.yaml()` fails with [`content_loader_unknown`](/e/content_loader_unknown).
-- **Loaders go in script modules.** In a `.svelte` component's script the call isn't rewritten and fails when it runs; the build warns with [`content_loader_in_component`](/e/content_loader_in_component), and [`regions()`](/docs/content/macros/regions) warns the same way with [`content_regions_in_component`](/e/content_regions_in_component). In a markdown page's `<script>`, either one fails the build with [`macro_in_markup`](/e/macro_in_markup). Put the collection in a server-only `.ts` module, as [Collections](/docs/content/collections#define) explains.
-- **The source builders are there for the rest.** `markdown()`, `folder()` and `json()` from `@ogygia/content` are what the macros become. Call them yourself when you need a glob map the macro can't write.
+- *The path is a string in the source.* A variable fails with [`call_arg_not_literal`](/e/call_arg_not_literal), a template literal with `${…}` with [`call_arg_interpolated`](/e/call_arg_interpolated), and an expression around the string (`'./a' + b`) with [`call_arg_in_expression`](/e/call_arg_in_expression). A source that changes at runtime, a CMS or a database, is a [source you write](/docs/content/collections#sources).
+- *Only the four names exist.* `import.meta.og.loader.yaml()` fails with [`content_loader_unknown`](/e/content_loader_unknown).
+- *Loaders go in script modules.* In a `.svelte` component's script the call isn't rewritten and fails when it runs; the build warns with [`content_loader_in_component`](/e/content_loader_in_component), and [`regions()`](/docs/content/macros/regions) warns the same way with [`content_regions_in_component`](/e/content_regions_in_component). In a markdown page's `<script>`, either one fails the build with [`macro_in_markup`](/e/macro_in_markup). Put the collection in a server-only `.ts` module, as [Collections](/docs/content/collections#define) explains.
+- *The source builders are there for the rest.* `markdown()`, `folder()` and `json()` from `@ogygia/content` are what the macros become. Call them yourself when you need a glob map the macro can't write.

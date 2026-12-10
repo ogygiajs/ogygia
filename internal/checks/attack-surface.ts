@@ -14,6 +14,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { cited_names } from './invariants.ts';
 
 export type Kind = 'request' | 'decode' | 'html' | 'secret' | 'route';
 
@@ -97,6 +98,82 @@ export interface Entry {
 	where: string;
 	what: string;
 	count: number;
+	/** The INVARIANTS.md sections the function's doc cites (`INVARIANTS · NAME`), which say why
+	 *  what it does is safe; empty when it cites none. */
+	covered: string;
+}
+
+const DOC_LINE = /^\s*(?:\/\*\*|\*\/|\*|\/\/)/;
+
+/** The INVARIANTS.md sections a doc comment cites, read as the citation check reads them. */
+function cites_of(doc: string): string {
+	return [...new Set(cited_names(doc).map((c) => c.name))].join(', ');
+}
+
+const SCRIPT_OPEN_RE = /<script\b/;
+const SCRIPT_CLOSE_RE = /<\/script>/;
+const REGEX_AFTER = /[(,=:[!&|?{};+\-*%~^]$|\b(?:return|typeof|case|of|in)$|^$/;
+const TEMPLATE_TEXT = -1;
+const WS_RE = /\s/;
+const TAIL = 8;
+
+class CodeReader {
+	#stack: number[] = [];
+
+	outside(line: string): string {
+		const out: string[] = [];
+		const before: string[] = [];
+		for (let i = 0; i < line.length; i++) {
+			const c = line[i]!;
+			const top = this.#stack.at(-1);
+			if (top === TEMPLATE_TEXT) {
+				if (c === '\\') i++;
+				else if (c === '`') this.#stack.pop();
+				else if (c === '$' && line[i + 1] === '{') {
+					this.#stack.push(0);
+					i++;
+				}
+				continue;
+			}
+			if (c === '/' && line[i + 1] === '/') break;
+			if (c === '/' && line[i + 1] === '*') {
+				const end = line.indexOf('*/', i + 2);
+				if (end === -1) break;
+				i = end + 1;
+				continue;
+			}
+			if (c === '`') {
+				this.#stack.push(TEMPLATE_TEXT);
+				continue;
+			}
+			if (c === '"' || c === "'" || (c === '/' && REGEX_AFTER.test(tail_of(before)))) {
+				let in_class = false;
+				for (i++; i < line.length; i++) {
+					const d = line[i]!;
+					if (d === '\\') i++;
+					else if (c === '/' && d === '[') in_class = true;
+					else if (c === '/' && d === ']') in_class = false;
+					else if (d === c && !in_class) break;
+				}
+				before.push(' ', 'x');
+				continue;
+			}
+			before.push(c);
+			if (top === undefined) out.push(c);
+			else if (c === '{') this.#stack[this.#stack.length - 1] = top + 1;
+			else if (c === '}') {
+				if (top === 0) this.#stack.pop();
+				else this.#stack[this.#stack.length - 1] = top - 1;
+			}
+		}
+		return out.join('');
+	}
+}
+
+function tail_of(chars: readonly string[]): string {
+	let end = chars.length;
+	while (end > 0 && WS_RE.test(chars[end - 1]!)) end--;
+	return chars.slice(Math.max(0, end - TAIL), end).join('');
 }
 
 /** Every entry in one file's text. */
@@ -105,19 +182,24 @@ export function scan_file(file: string, text: string): Entry[] {
 	// (the module-level function or const above, or the method in a class body, until the depth
 	// goes back to 0: a local inside it is not an owner)
 	let owner = '(module)';
+	let covered = '';
+	let doc: string[] = [];
 	let depth = 0;
 	let parens = 0;
 	// (a Svelte component's markup comment, `<!-- @component … -->`, holds usage samples, not code)
 	const svelte = file.endsWith('.svelte');
 	let in_markup_comment = false;
+	let in_script = false;
 	const devalue_calls = devalue_parse_calls(text);
+	const reader = new CodeReader();
 	const add = (kind: Kind, what: string) => {
 		const key = `${kind}\0${owner}\0${what}`;
 		const e = found.get(key);
 		if (e) e.count++;
-		else found.set(key, { kind, file, where: owner, what, count: 1 });
+		else found.set(key, { kind, file, where: owner, what, count: 1, covered });
 	};
 	for (const line of text.split('\n')) {
+		if (DOC_LINE.test(line)) doc.push(line);
 		let code = line.replace(/^\s*(\/\/|\*|\/\*).*$/, '');
 		if (svelte) {
 			if (!in_markup_comment && /^\s*<!--/.test(code)) {
@@ -132,7 +214,11 @@ export function scan_file(file: string, text: string): Entry[] {
 		}
 		const m = OWNER.exec(code);
 		const name = m && (m[1] ?? m[2] ?? m[3]);
-		if (name && !NOT_OWNER.has(name) && (depth === 0 || (depth === 1 && !m![2]))) owner = name;
+		if (name && !NOT_OWNER.has(name) && (depth === 0 || (depth === 1 && !m![2]))) {
+			owner = name;
+			covered = cites_of(doc.join('\n'));
+		}
+		if (!DOC_LINE.test(line)) doc = [];
 		let imported_parse = false;
 		for (const re of devalue_calls) {
 			re.lastIndex = 0;
@@ -150,11 +236,16 @@ export function scan_file(file: string, text: string): Entry[] {
 				}
 			}
 		}
-		for (const ch of code) {
+		if (svelte && SCRIPT_CLOSE_RE.test(code)) in_script = false;
+		for (const ch of !svelte || in_script ? reader.outside(code) : code) {
 			depth += ch === '{' ? 1 : ch === '}' ? -1 : 0;
 			parens += ch === '(' ? 1 : ch === ')' ? -1 : 0;
 		}
-		if (depth <= 0 && parens <= 0) owner = '(module)';
+		if (svelte && SCRIPT_OPEN_RE.test(code) && !SCRIPT_CLOSE_RE.test(code)) in_script = true;
+		if (depth <= 0 && parens <= 0) {
+			owner = '(module)';
+			covered = '';
+		}
 	}
 	return [...found.values()];
 }
@@ -166,7 +257,8 @@ export function render(entries: Entry[]): string {
 		'',
 		'Generated by `node internal/checks/attack-surface.ts` from every package `src/` file. Do not',
 		'edit by hand: run it, and review what changed. A new entry is a new place an attacker can reach;',
-		'its pull request says why it is safe (or which INVARIANTS.md section covers it).',
+		'its pull request says why it is safe (or which INVARIANTS.md section covers it). An entry whose',
+		'function cites an INVARIANTS.md section in its doc names that section beside the function.',
 		''
 	];
 	for (const kind of Object.keys(KINDS) as Kind[]) {
@@ -181,10 +273,12 @@ export function render(entries: Entry[]): string {
 		out.push(`## ${KINDS[kind]}`, '', `${rows.length} entries.`, '');
 		if (!rows.length) continue;
 		out.push('| file | in | what | n |', '| --- | --- | --- | --- |');
-		for (const r of rows)
+		for (const r of rows) {
+			const why = r.covered ? ` (INVARIANTS · ${r.covered})` : '';
 			out.push(
-				`| \`${r.file}\` | \`${r.where}\` | \`${r.what.replaceAll('|', '\\|')}\` | ${r.count} |`
+				`| \`${r.file}\` | \`${r.where}\`${why} | \`${r.what.replaceAll('|', '\\|')}\` | ${r.count} |`
 			);
+		}
 		out.push('');
 	}
 	return out.join('\n');

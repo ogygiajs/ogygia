@@ -21,8 +21,19 @@ describe('fence meta parsers', () => {
 	it('infostring() reads chrome meta (title→file, quoted, bare, booleans); ignores line ranges', () => {
 		const f = run_meta([infostring()], fence({ raw_meta: 'title="app.js" copy=false {1-3,5}' }));
 		expect(f.meta).toEqual({ title: 'app.js', file: 'app.js', copy: false });
-		// the {1-3,5} is NOT parsed here — it's the raw infostring Shiki's transformer reads
 		expect(f.meta.highlight).toBeUndefined();
+	});
+
+	it('infostring() names the file from a title written with or without quotes, or in brackets', () => {
+		for (const raw_meta of ['title="vite.config.ts"', 'title=vite.config.ts', '[vite.config.ts]']) {
+			const f = run_meta([infostring()], fence({ raw_meta }));
+			expect(f.meta.file, raw_meta).toBe('vite.config.ts');
+		}
+	});
+
+	it('infostring() keeps a file the fence names over its title', () => {
+		const f = run_meta([infostring()], fence({ raw_meta: 'file=a.ts title=b.ts' }));
+		expect(f.meta.file).toBe('a.ts');
 	});
 
 	it('slash_meta() reads /// file:/copy:/link: and STRIPS them from source', () => {

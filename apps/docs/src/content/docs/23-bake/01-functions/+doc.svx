@@ -11,14 +11,14 @@ A baked function doesn't run where you wrote it. The build copies its source, to
 
 ## Rules
 
-`fn` must be **self-contained**:
+`fn` must be *self-contained*:
 
-- It's the call's **only argument**, written inline as an arrow function or a `function` expression. Two arguments, or none, fail with [`macro_bake_arity`](/e/macro_bake_arity). A variable that holds a function fails with [`macro_bake_not_function`](/e/macro_bake_not_function), because the build reads the function's source.
-- It can use the module's **imports** and literals, and `await` freely: `async` functions and `Promise.all` work.
-- It must **not** use the module's other local variables. The bundle carries the imports, not the surrounding scope, so such a reference fails when it runs.
-- It must **not** touch what exists only while the app runs: `$app/*`, a request, the browser.
-- Its result must be **serializable**. See [Serialization](/docs/bake/values).
-- Its own body must be **plain JavaScript**: no type annotations, `as`, `!` or `satisfies` inside it. The build runs the function's source as JavaScript, so in a `.ts` module TypeScript syntax there fails with `macro_bake_eval_failed` ([#2313](https://github.com/ogygiajs/ogygia/issues/2313)). Put typed code in the module you import.
+- It's the call's *only argument*, written inline as an arrow function or a `function` expression. Two arguments, or none, fail with [`macro_bake_arity`](/e/macro_bake_arity). A variable that holds a function fails with [`macro_bake_not_function`](/e/macro_bake_not_function), because the build reads the function's source.
+- It can use the module's *imports* and literals, and `await` freely: `async` functions and `Promise.all` work.
+- It must *not* use the module's other local variables. The bundle carries the imports, not the surrounding scope, so such a reference fails when it runs.
+- It must *not* touch what exists only while the app runs: `$app/*`, a request, the browser.
+- Its result must be *serializable*. See [Serialization](/docs/bake/values).
+- Its own body must be *plain JavaScript*: no type annotations, `as`, `!` or `satisfies` inside it. The build runs the function's source as JavaScript, so in a `.ts` module TypeScript syntax there fails with `macro_bake_eval_failed` ([#2313](https://github.com/ogygiajs/ogygia/issues/2313)). Put typed code in the module you import.
 
 When `fn` throws, or reaches something it can't, the build fails with [`macro_bake_eval_failed`](/e/macro_bake_eval_failed), which carries the error.
 
@@ -80,7 +80,7 @@ export const changelog = import.meta.og.bake(async () =>
 
 ## Dropped imports
 
-Once a function is baked, an import that **only** fed it is dead code, so `bake` removes it. In the example above, `node:fs/promises` and `marked` disappear from the output: the module ships one string, and the browser never sees either package. An import the rest of the module still uses stays.
+Once a function is baked, an import that *only* fed it is dead code, so `bake` removes it. In the example above, `node:fs/promises` and `marked` disappear from the output: the module ships one string, and the browser never sees either package. An import the rest of the module still uses stays.
 
 The check is careful in one direction. It looks for each imported name anywhere outside the import lines and the baked calls, as a whole word, so a property key or a string with the same name counts as a use. That can keep an import that's really dead, which the bundler then removes, but it never removes one that's live.
 

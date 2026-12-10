@@ -58,10 +58,10 @@ export const load: PageServerLoad = (event) => ({
 
 Suppose two experiments touch the hero section, a redesign and an autoplay video. If one visitor lands in both treatments and conversions move, you can't tell which change caused it. Experiments on the same surface should never share a visitor.
 
-Flags that share a `layer` string form a group. For each visitor, the layer makes one sticky decision before any member's own rule runs: it hashes the layer name and the visitor's id over the members' names, sorted, to pick the visitor's **owner**. Picture all traffic split into equal lanes, one per member. Reading a member then starts with one question: is this flag the owner for this visitor?
+Flags that share a `layer` string form a group. For each visitor, the layer makes one sticky decision before any member's own rule runs: it hashes the layer name and the visitor's id over the members' names, sorted, to pick the visitor's *owner*. Picture all traffic split into equal lanes, one per member. Reading a member then starts with one question: is this flag the owner for this visitor?
 
-- **If it isn't**, it answers its control at once, and its targeting and weights never run for that visitor. That answer still sends an ordinary control [exposure](#exposures), so its control count includes visitors another member owns.
-- **If it is**, it carries on as if the layer didn't exist, inside its own lane.
+- *If it isn't*, it answers its control at once, and its targeting and weights never run for that visitor. That answer still sends an ordinary control [exposure](#exposures), so its control count includes visitors another member owns.
+- *If it is*, it carries on as if the layer didn't exist, inside its own lane.
 
 ```ts title=src/lib/flags.ts
 import { flag } from '@ogygia/flags';
@@ -98,8 +98,8 @@ A flag sends one event per request, on its first read, whatever decided it: the 
 
 Two kinds of control event aren't a control arm ([#2310](https://github.com/ogygiajs/ogygia/issues/2310)). Below, "control" is the flag's first variant: `control` in these examples, `off` for a boolean flag.
 
-- **Out of a layer's split.** A layer member that doesn't own the visitor answers its control and sends that as its `variant`, the same event a visitor in its control arm sends. Every visitor another member owns, its treatment included, lands in this member's control count.
-- **No id.** A visitor with no id gets the control of every split, and each flag sends its control as the `variant`, with no `sub`.
+- *Out of a layer's split.* A layer member that doesn't own the visitor answers its control and sends that as its `variant`, the same event a visitor in its control arm sends. Every visitor another member owns, its treatment included, lands in this member's control count.
+- *No id.* A visitor with no id gets the control of every split, and each flag sends its control as the `variant`, with no `sub`.
 
 The events can't tell these apart from a real control arm today. What you can do: analyse on signed-in visitors only (events with a `sub`), which drops the no-id ones, though it also drops visitors keyed on a `vid`; and for a layer, drop from one member's control each visitor another member of the same layer put in a treatment. A visitor another member owns and kept in its own control still can't be told apart, so a layered experiment's control arm stays mixed until the library marks these events.
 

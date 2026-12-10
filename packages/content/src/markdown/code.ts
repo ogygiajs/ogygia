@@ -1,10 +1,11 @@
 import type { PreferenceSpec } from '@ogygia/core';
+import { fence_meta, type FenceMeta } from 'mdsvex/compile';
 
 /**
  * One code fence, as the pipeline sees it. `raw_meta` is the untouched infostring after the lang.
  * A fence goes through meta parsers (they layer: {@link run_meta}), then variant generators (they
- * race: {@link run_variants}), then highlighting and chrome (`code-render.ts`). The parsers and
- * generators are plain values the app passes in; the default meta is `[infostring()]`.
+ * race: {@link run_variants}), then mdsvex's highlighter. The parsers and generators are plain
+ * values the app passes in; the default meta is `[infostring()]`.
  */
 export type Fence = {
 	lang: string;
@@ -33,6 +34,17 @@ export type VariantGenerator = {
 	ready?: () => Promise<void>;
 };
 
+/** The configured fence pipeline (from `markdown({ code })`). */
+export type CodePipeline = {
+	meta: MetaParser[];
+	variants: VariantGenerator[];
+};
+
+/** Default pipeline: the infostring meta parser, no variant generators. */
+export function default_pipeline(): CodePipeline {
+	return { meta: [infostring()], variants: [] };
+}
+
 /** Layer every meta parser over a fence, in order. */
 export function run_meta(parsers: MetaParser[], fence: Fence): Fence {
 	return parsers.reduce((f, p) => p(f), fence);
@@ -51,33 +63,32 @@ export function run_variants(
 	return null;
 }
 
-const QUOTED = /(\w[\w-]*)\s*=\s*"([^"]*)"/g;
-const BARE = /(\w[\w-]*)\s*=\s*([^\s"'{}]+)/g;
+export function fence_meta_of(raw_meta: string): FenceMeta {
+	return fence_meta(`x ${raw_meta}`);
+}
+
 const BOOL_WORD: ReadonlyMap<string, boolean> = new Map([
 	['true', true],
 	['false', false]
 ]);
 
 /**
- * The default fence-meta parser: reads CHROME meta from the infostring after the language —
- * `key="value"` and `key=value` pairs (`title="app.js"` / `file="app.js"`, `copy=false`,
- * `link=false`). Booleans coerce; `title` mirrors to `file` (the filename-label key).
- *
- * It DELIBERATELY does not touch line-highlight syntax (`{1-3,5}`, `/word/`, `// [!code …]`) — that
- * is a Shiki transformer's job (`@shikijs/transformers`, `transformerMetaHighlight`), fed by the raw
- * infostring which the pipeline passes straight to `codeToHtml`. Zero config: ` ```js title="x" ` just works.
+ * The default fence-meta parser: reads CHROME meta from the infostring after the language, split
+ * the way mdsvex reads it (`fence_meta`): `key="value"` and `key=value` pairs (`file="app.js"`,
+ * `copy=false`, `link=false`), booleans coerced, and the title (`title="app.js"`, `title=app.js`
+ * or `[app.js]`) mirrored to `file`, the code chrome's label. The highlight conventions (`{1-3,5}`, `/word/`) are
+ * mdsvex's to read.
  */
 export function infostring(): MetaParser {
 	return (fence) => {
-		const raw = fence.raw_meta;
-		if (!raw) return fence;
+		if (!fence.raw_meta) return fence;
+		const read = fence_meta_of(fence.raw_meta);
 		const meta = { ...fence.meta };
-		let m: RegExpExecArray | null;
-		QUOTED.lastIndex = 0;
-		while ((m = QUOTED.exec(raw))) meta[m[1]!] = m[2]!;
-		BARE.lastIndex = 0;
-		while ((m = BARE.exec(raw))) if (!(m[1]! in meta)) meta[m[1]!] = BOOL_WORD.get(m[2]!) ?? m[2]!;
-		if (meta.title && !meta.file) meta.file = meta.title;
+		for (const [key, value] of read.props) {
+			meta[key] = value === true ? true : (BOOL_WORD.get(value) ?? value);
+		}
+		if (read.title !== undefined) meta.title = read.title;
+		if (typeof meta.title === 'string' && meta.title) meta.file ??= meta.title;
 		return { ...fence, meta };
 	};
 }

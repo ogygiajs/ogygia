@@ -7,9 +7,9 @@ related:
   - content/macros/loaders
 ---
 
-Docs for `v1` and `v2`, or a site in English and German, usually share one structure: the same page exists once per edition. Building a separate site for each edition repeats the sidebar, the search and every link between them. `dimensions()` treats a version or a language as an **axis** of one site instead. Each combination of values is a **coordinate** (`{ version: 'v1', locale: 'de' }`), each coordinate has its own outline, and the coordinate is written at the front of the URL.
+Docs for `v1` and `v2`, or a site in English and German, usually share one structure: the same page exists once per edition. Building a separate site for each edition repeats the sidebar, the search and every link between them. `dimensions()` treats a version or a language as an *axis* of one site instead. Each combination of values is a *coordinate* (`{ version: 'v1', locale: 'de' }`), each coordinate has its own outline, and the coordinate is written at the front of the URL.
 
-The **[Playground ↗](/playground)** has a version switcher (v1, v2) and a language switcher (English, Hindi) in its header; its v1 and Hindi corpora are small on purpose, so you can watch the fallback and the switcher at work.
+The *[Playground ↗](/playground)* has a version switcher (v1, v2) and a language switcher (English, Hindi) in its header; its v1 and Hindi corpora are small on purpose, so you can watch the fallback and the switcher at work.
 
 If your versions are different content with different structures, give them separate sites; dimensions are for one structure read in several editions.
 
@@ -43,12 +43,12 @@ export const docs = site({
 
 `dimensions({ axes, resolve })` takes the axes as an object keyed by name, and a `resolve` function that returns the outline for one coordinate. Each axis takes:
 
-| Option     | Default                    | What it does                                                                                               |
-| ---------- | -------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `values`   | required                   | Every value, in the order the switcher lists them.                                                         |
-| `default`  | the first of `values`      | The value served at the bare address, with nothing in the URL.                                             |
-| `fallback` | `false`                    | `true` shows the default value's page when a page is missing in another value. See [Fall back](#fallback). |
-| `label`    | the axis name, capitalized | The switcher's label.                                                                                      |
+| Option | Default | What it does |
+| --- | --- | --- |
+| `values` | required | Every value, in the order the switcher lists them. |
+| `default` | the first of `values` | The value served at the bare address, with nothing in the URL. |
+| `fallback` | `false` | `true` shows the default value's page when a page is missing in another value. See [Fall back](#fallback). |
+| `label` | the axis name, capitalized | The switcher's label. |
 
 `dimensions()` checks the axes when you call it. No axes at all throws [`content_dimensions_no_axis`](/e/content_dimensions_no_axis), and a `default` that isn't in `values` throws [`content_axis_default_missing`](/e/content_axis_default_missing).
 
@@ -101,12 +101,12 @@ export const docs = site({
 
 The default value of each axis is left out of the URL. Every other value is a leading segment, in the order the axes are declared. With the two axes above:
 
-| Address               | Coordinate  |
-| --------------------- | ----------- |
-| `/docs/routing`       | v2, English |
-| `/docs/de/routing`    | v2, German  |
-| `/docs/v1/routing`    | v1, English |
-| `/docs/v1/de/routing` | v1, German  |
+| Address | Coordinate |
+| --- | --- |
+| `/docs/routing` | v2, English |
+| `/docs/de/routing` | v2, German |
+| `/docs/v1/routing` | v1, English |
+| `/docs/v1/de/routing` | v1, German |
 
 The segments must come in declaration order: `/docs/de/v1/routing` reads as German v2 with a page called `v1/routing`. A default value written out is not a coordinate either, so `/docs/en/routing` looks for a page called `en/routing` and is a 404. Because a leading segment that matches a value is always read as a coordinate, don't give a page an address that starts with one of the values.
 
@@ -189,13 +189,13 @@ In the [shell layout](/docs/content/sites/shell#docs-shell), pass the current sl
 
 Each read decides which coordinate it serves:
 
-- **`nav` and `meta`** build the tree for the coordinate in the slug you pass; a bare prefix like `'v1/'` works too. With no slug they serve the default coordinate. As prerendered [remotes](/docs/content/sites/remotes), each distinct slug is one stored answer.
-- **`page`** resolves the coordinate from the slug and falls back where the axis allows.
-- **`entries()`** lists every address at every coordinate, fallback pages included, so a page that exists in one coordinate only still prerenders there. Old addresses from `redirect_from` get their coordinate's prefix and follow fallback: when the German page falls back to the English one, `/de/old` redirects to `/de/new`, and `links()` reports a link to it as redirected.
-- **Search** indexes the default coordinate only, so a fallback page is never a second hit for the same text, and every hit links to a default-coordinate page.
-- **The sitemap and `llms.txt`** list the default coordinate's pages. **Raw markdown** serves every coordinate.
-- **The sidebar** of a coordinate holds its fallback pages, each beside the page it follows in the default coordinate.
-- **Prev and next, `related` links, the "keep reading" cards and bare prose links** stay inside the page's coordinate ([above](#links)). A related entry that only another version or language holds is left out, and dev warns [`content_related_in_other_coordinate`](/e/content_related_in_other_coordinate).
+- *`nav` and `meta`* build the tree for the coordinate in the slug you pass; a bare prefix like `'v1/'` works too. With no slug they serve the default coordinate. As prerendered [remotes](/docs/content/sites/remotes), each distinct slug is one stored answer.
+- *`page`* resolves the coordinate from the slug and falls back where the axis allows.
+- *`entries()`* lists every address at every coordinate, fallback pages included, so a page that exists in one coordinate only still prerenders there. Old addresses from `redirect_from` get their coordinate's prefix and follow fallback: when the German page falls back to the English one, `/de/old` redirects to `/de/new`, and `links()` reports a link to it as redirected.
+- *Search* indexes the default coordinate only, so a fallback page is never a second hit for the same text, and every hit links to a default-coordinate page.
+- *The sitemap and `llms.txt`* list the default coordinate's pages. *Raw markdown* serves every coordinate.
+- *The sidebar* of a coordinate holds its fallback pages, each beside the page it follows in the default coordinate.
+- *Prev and next, `related` links, the "keep reading" cards and bare prose links* stay inside the page's coordinate ([above](#links)). A related entry that only another version or language holds is left out, and dev warns [`content_related_in_other_coordinate`](/e/content_related_in_other_coordinate).
 
 ## Sources
 
@@ -231,8 +231,8 @@ export const docs = site({
 
 ## Do and don't
 
-- **Do** model versions and languages as axes of one site, so there's one structure to maintain.
-- **Do** turn on `fallback` for languages, so a missing translation shows the original instead of breaking the URL.
-- **Do** pass the current slug to `meta`, or every page gets the default coordinate's sidebar.
-- **Don't** start a page's address with one of an axis's values; it's read as a coordinate.
-- **Don't** expect search to find text that only exists in a non-default version. It indexes the default coordinate.
+- *Do* model versions and languages as axes of one site, so there's one structure to maintain.
+- *Do* turn on `fallback` for languages, so a missing translation shows the original instead of breaking the URL.
+- *Do* pass the current slug to `meta`, or every page gets the default coordinate's sidebar.
+- *Don't* start a page's address with one of an axis's values; it's read as a coordinate.
+- *Don't* expect search to find text that only exists in a non-default version. It indexes the default coordinate.

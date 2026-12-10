@@ -40,9 +40,9 @@ You don't have to choose for the whole app. ogygia works route by route, so a co
 
 What you keep:
 
-- **Ordinary Svelte.** An island is a normal component. The import attribute is the only new syntax.
-- **SvelteKit.** Server loads, form actions and remote functions work as usual, and islands read `page.data`.
-- **Server HTML first.** Every region starts as HTML from the server. [What every region promises](/docs/regions/overview#what-every-region-promises) says how each kind does it.
+- *Ordinary Svelte.* An island is a normal component. The import attribute is the only new syntax.
+- *SvelteKit.* Server loads, form actions and remote functions work as usual, and islands read `page.data`.
+- *Server HTML first.* Every region starts as HTML from the server. [What every region promises](/docs/regions/overview#what-every-region-promises) says how each kind does it.
 
 ## How it works {#how-a-page-works}
 
@@ -74,7 +74,7 @@ export const csr = false;
 
 ## Region kinds {#the-kinds-of-region}
 
-Every marked import becomes a **region**: a part of the page with its own rule for where its HTML comes from and when its JavaScript runs. You pick the rule with import attributes, or with `region()` for a held region. There are four kinds:
+Every marked import becomes a *region*: a part of the page with its own rule for where its HTML comes from and when its JavaScript runs. You pick the rule with import attributes, or with `region()` for a held region. There are four kinds:
 
 - a [client island](/docs/regions/client-islands) (`wake`) hydrates on a schedule;
 - a [server island](/docs/regions/server-islands) (`render: 'deferred'`) is a hole the server fills after the page loads;
@@ -105,7 +105,7 @@ Children and [snippets](/docs/regions/snippets) passed into an island cross as r
 
 The docs have one section per package. The switcher at the top of the sidebar moves between them. This section covers `ogygia`, the package every app installs.
 
-**Regions** (`ogygia`):
+*Regions* (`ogygia`):
 
 - [Client islands](/docs/regions/client-islands): mark an import, ship its JavaScript on a schedule. Includes boot islands, which run code with no UI.
 - [Server islands](/docs/regions/server-islands): holes filled from a signed endpoint, with fallbacks, caching, `requestEvent()` and `keepFallback()`.
@@ -116,24 +116,24 @@ The docs have one section per package. The switcher at the top of the sidebar mo
 - [Timing and nesting](/docs/regions/timing-nesting): every schedule, the click replay, how downloads are queued, and the rule for regions inside regions.
 - [DOM ownership](/docs/regions/dom-ownership): where a web component or a third-party widget can sit inside an island.
 
-**The app** (`ogygia`):
+*The app* (`ogygia`):
 
 - [SPA router](/docs/app/spa-router): client navigation with no Kit client, prefetch, view transitions, kept layout chrome, lifecycle events and partial prerendering.
 - [Dashboards](/docs/app/dashboards): a recipe for tiles as islands sharing one filter object.
 - [Web components](/docs/app/web-components): web components that paint before their JavaScript loads.
 
-**Data and state** (`ogygia`):
+*Data and state* (`ogygia`):
 
 - [Remote functions](/docs/data-state/remote-functions): Kit's `query`, `command` and `form` inside islands.
 - [State and context](/docs/data-state/state-context): one live object shared by many islands, context that reaches into islands, and state that survives navigation.
 - [Page data](/docs/data-state/page-data): `page.data` inside islands, and streamed promises.
 - [Serialization](/docs/data-state/boundary): what crosses into an island, and `import.meta.og.$` for functions.
 
-**Build-time macros** (`ogygia`):
+*Build-time macros* (`ogygia`):
 
 - [`import.meta.og`](/docs/macros/overview): values the build settles once. [`wire`](/docs/macros/wire) makes a class cross islands.
 
-**Other packages**, each installed on its own (see [Packages](/docs/start/packages)):
+*Other packages*, each installed on its own (see [Packages](/docs/start/packages)):
 
 - [Content](/docs/content/overview): typed collections from markdown, JSON or a CMS, [blocks](/docs/content/blocks) for page-builder trees, and [docs sites](/docs/content/sites/site) with nav and search. These docs are built with it.
 - [Image](/docs/image/overview): responsive images, blur placeholders and [share cards](/docs/image/cards).
@@ -146,7 +146,7 @@ The docs have one section per package. The switcher at the top of the sidebar mo
 - Build helpers: [Datashake](/docs/datashake/overview) ships only the `page.data` keys islands read, and Postrender needs it; [Bake](/docs/bake/overview) runs a function at build time and ships its result, [Barrels](/docs/barrels/overview) rewrites barrel imports to the files they name, and [Jumpstart](/docs/jumpstart/overview) builds the server into a few files for a fast cold start.
 - [Core](/docs/core/overview): the shared base for plugin authors. [tsdown plugin](/docs/tsdown-plugin-svelte/overview) ships Svelte libraries from a tsdown build.
 
-**Reference**:
+*Reference*:
 
 - [Constraints](/docs/reference/constraints): the rules for what crosses an island boundary, each with its fix.
 - [API and config](/docs/reference/api): every export, import attribute and `ogygia()` option.

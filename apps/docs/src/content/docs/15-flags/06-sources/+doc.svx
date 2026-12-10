@@ -7,7 +7,7 @@ related:
   - flags/overrides
 ---
 
-Native flags decide from their own shape and need no setup. When the decisions should come from somewhere else, such as a flag vendor's dashboard, your own database or a config service, you set a **source** with `decide({ source })`. It runs once at the start of each request and answers for every flag the app declares. From then on, a source-decided flag reads exactly like a native one: the same call, the same `pick`, the same exposures and the same federation carry.
+Native flags decide from their own shape and need no setup. When the decisions should come from somewhere else, such as a flag vendor's dashboard, your own database or a config service, you set a *source* with `decide({ source })`. It runs once at the start of each request and answers for every flag the app declares. From then on, a source-decided flag reads exactly like a native one: the same call, the same `pick`, the same exposures and the same federation carry.
 
 ```ts title=src/hooks.server.ts
 import { decide } from '@ogygia/flags';
@@ -33,12 +33,12 @@ export const handle = ogygia.handle();
 
 `decide(options)` configures flags for the whole server. Call it from `hooks.server.ts` or any module the server loads at startup. With no `decide()` at all, flags are native, sticky and free.
 
-| Option      | Default                 | What it does                                                                                                                                 |
-| ----------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `source`    | none                    | Where decisions come from: a function, [`openfeature()`](/docs/flags/openfeature#openfeature) or [`ofrep()`](/docs/flags/openfeature#ofrep). |
-| `overrides` | dev only                | Whether `?og-exp` is honored for a request. Yours replaces the default, in dev too ([QA overrides](/docs/flags/overrides)).                  |
-| `exposure`  | none                    | The sink that gets batches of exposure events ([Exposures](/docs/flags/experiments#exposures)).                                              |
-| `batch`     | `{ max: 25, ms: 2000 }` | When a batch is sent ([Batching](/docs/flags/experiments#exposures-batching)).                                                               |
+| Option | Default | What it does |
+| --- | --- | --- |
+| `source` | none | Where decisions come from: a function, [`openfeature()`](/docs/flags/openfeature#openfeature) or [`ofrep()`](/docs/flags/openfeature#ofrep). |
+| `overrides` | dev only | Whether `?og-exp` is honored for a request. Yours replaces the default, in dev too ([QA overrides](/docs/flags/overrides)). |
+| `exposure` | none | The sink that gets batches of exposure events ([Exposures](/docs/flags/experiments#exposures)). |
+| `batch` | `{ max: 25, ms: 2000 }` | When a batch is sent ([Batching](/docs/flags/experiments#exposures-batching)). |
 
 You can call `decide()` more than once, from different modules, and each call changes only the options it names. So `decide({ source })` in one file and `decide({ exposure })` in another add up. Passing `source: undefined` or `exposure: undefined` removes that one. `overrides` changes only when you pass a function, so close it again with `overrides: () => false`. A `batch` you pass resets any field you leave out to its default.
 
@@ -62,10 +62,10 @@ A source is a function `(queries, c) => record`, and it may be async. `queries` 
 
 Return a record keyed by flag name. Each value can take one of three forms:
 
-| You return            | It means                                                                      |
-| --------------------- | ----------------------------------------------------------------------------- |
-| `'bold'`              | the variant named `bold`                                                      |
-| `true` or `false`     | `'on'` or `'off'`, for a boolean flag                                         |
+| You return | It means |
+| --- | --- |
+| `'bold'` | the variant named `bold` |
+| `true` or `false` | `'on'` or `'off'`, for a boolean flag |
 | `{ variant, value? }` | a variant, and a payload for [`.value(c)`](/docs/flags/reading#vendor-values) |
 
 A flag you leave out uses its native rule. A variant the flag doesn't declare is ignored, and so is a name no flag has, so a typo at the vendor can't invent a bucket. A source's answer sits above the native rule and the [layer](/docs/flags/experiments#layers) check, and below an override and carried claims ([Decision order](/docs/flags/overview#the-precedence-chain)).

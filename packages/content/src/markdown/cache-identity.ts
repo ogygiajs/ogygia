@@ -67,10 +67,10 @@ export function cache_identity(value: unknown): string {
 
 /**
  * What the app installed and how it configured it: the nearest lockfile up from `from`, and the
- * Vite and Svelte config files in `from`. A plugin or Shiki upgrade changes the lockfile; an option
- * a plugin keeps in a closure changes the config file. Reads the disk on each call: its caller (a
- * preprocessor, a snippet renderer) reads it once and keeps the answer for its own life, so a dev
- * server that restarts after a config edit reads it again.
+ * Vite and Svelte config files in `from`. A plugin or highlighter upgrade changes the lockfile; an
+ * option a plugin keeps in a closure changes the config file. Reads the disk on each call: its
+ * caller (a preprocessor, a snippet renderer) reads it once and keeps the answer for its own life,
+ * so a dev server that restarts after a config edit reads it again.
  */
 export function install_identity(from: string): string {
 	const parts: string[] = [];

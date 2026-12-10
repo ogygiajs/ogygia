@@ -10,7 +10,7 @@ related:
 
 Sometimes the server, not the page, knows which component should appear. A search returns a result card or an empty state. A feed mixes several item types. A CMS decides which blocks make up a page. A [server island](/docs/regions/server-islands) can't help here, because it fills a fixed hole with a fixed component.
 
-A **held region** lets the server choose. `region(Component, props)` packs a component and its props into a value. You can return that value from a load or a remote function, put it in an array, pass it around, and render it with `<Region of={value} />`. The props are type-checked against the component. When the region comes from a load or a remote function, the page that renders it never imports the component, so its code isn't in the page's bundle.
+A *held region* lets the server choose. `region(Component, props)` packs a component and its props into a value. You can return that value from a load or a remote function, put it in an array, pass it around, and render it with `<Region of={value} />`. The props are type-checked against the component. When the region comes from a load or a remote function, the page that renders it never imports the component, so its code isn't in the page's bundle.
 
 ```svelte title=src/routes/+page.svelte
 <script>
@@ -30,11 +30,11 @@ A region made and rendered in the same server pass, like this one, renders inlin
 
 How you import the component decides what the region can do once it leaves the server:
 
-| Import                                                         | What the region is                                                                                                                                                                   |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `import Card from './Card.svelte'`                             | HTML only. It can travel when it's awaited, as its rendered HTML.                                                                                                                    |
-| `import Card from './Card.svelte' with { region: 'raw' }`      | HTML only, with a signed address, so the browser can also fetch it later. No schedule unless the `region()` call gives one.                                                          |
-| `import Card from './Card.svelte' with { wake: 'load' }`       | Interactive. It travels with a signed address and hydrates on that schedule.                                                                                                         |
+| Import | What the region is |
+| --- | --- |
+| `import Card from './Card.svelte'` | HTML only. It can travel when it's awaited, as its rendered HTML. |
+| `import Card from './Card.svelte' with { region: 'raw' }` | HTML only, with a signed address, so the browser can also fetch it later. No schedule unless the `region()` call gives one. |
+| `import Card from './Card.svelte' with { wake: 'load' }` | Interactive. It travels with a signed address and hydrates on that schedule. |
 | `import Card from './Card.svelte' with { render: 'deferred' }` | In a `.ts` module, a server island you can place or hand to `region()`. Where it's placed, it shows its fallback and fetches its HTML on its `fetch` schedule (`'load'` by default). |
 
 A plain import is enough when the region is returned straight from a remote function, because the return awaits it. When a plain-import region ends up somewhere that isn't awaited (inside an array, say), nothing can fetch it, and it fails with [`held_region_plain_import`](/e/held_region_plain_import). Mark the import `region: 'raw'` or `wake` to fix that.
@@ -123,7 +123,7 @@ The demo below is that search box, as an island on this page. Try `svelte`, `kit
 </script>
 
 <div class="doc-demo">
-  <PartialSearch />
+  <PartialSearch/>
 </div>
 
 The card's star button works, which shows it hydrated. The empty state ships as HTML only: the page source has no JavaScript for it.
@@ -132,15 +132,15 @@ The card's star button works, which shows it hydrated. The empty state ships as 
 
 Fetching a held region has two waits that end at different times. First the request runs and the remote call resolves. Then the paint happens: the HTML lands and its stylesheet loads. A `loading` flag, an `{#await}` or a boundary next to the call only sees the first wait, so it reports "done" before the card is on screen.
 
-So don't track the wait yourself. Pass the **promise** from the remote call straight to `of`, and give `<Region>` a `placeholder` snippet. Children work too: they're passed to the rendered component as its `children`, and also shown as the waiting UI when there's no `placeholder`. The region shows the waiting UI from the moment you call until the styled card paints. With neither, it sits empty meanwhile, and dev says so ([`region_promise_no_placeholder`](/e/region_promise_no_placeholder)).
+So don't track the wait yourself. Pass the *promise* from the remote call straight to `of`, and give `<Region>` a `placeholder` snippet. Children work too: they're passed to the rendered component as its `children`, and also shown as the waiting UI when there's no `placeholder`. The region shows the waiting UI from the moment you call until the styled card paints. With neither, it sits empty meanwhile, and dev says so ([`region_promise_no_placeholder`](/e/region_promise_no_placeholder)).
 
 On a slow connection, from submit:
 
-| Time             | What's happening                            | On screen                    |
-| ---------------- | ------------------------------------------- | ---------------------------- |
-| `0 ms`           | request in flight                           | the placeholder              |
-| request resolves | HTML is here, its stylesheet is downloading | still the placeholder        |
-| stylesheet loads | the region paints                           | the styled card, in one step |
+| Time | What's happening | On screen |
+| --- | --- | --- |
+| `0 ms` | request in flight | the placeholder |
+| request resolves | HTML is here, its stylesheet is downloading | still the placeholder |
+| stylesheet loads | the region paints | the styled card, in one step |
 
 A new query gives `of` a new promise. The region keeps the previous card on screen until the next one has its styles, then morphs it in place, so there's no placeholder flash between results.
 
@@ -326,12 +326,12 @@ In this example, `Tabs` is an island that gets one region per tab from a remote 
 
 Its options:
 
-- **`title`**: the `<title>`, used only when no component set one with `<svelte:head>`.
-- **`head`**: extra HTML for the head, such as meta tags and fonts.
-- **`status`**: the HTTP status, `200` by default.
-- **`headers`**: extra or replacement response headers. By default the response has `content-type` set and `cache-control: no-store`; pass your own `cache-control` to cache it.
-- **`lang`**: `<html lang>`, `'en'` by default.
-- **`pageState`**: what islands on the page read from `$app/state` (`url`, `params`, `route`, `status`, `data`, `form`, `error`). Without it, `page.url` and `page.status` come from the request and `page.data` is empty.
+- *`title`*: the `<title>`, used only when no component set one with `<svelte:head>`.
+- *`head`*: extra HTML for the head, such as meta tags and fonts.
+- *`status`*: the HTTP status, `200` by default.
+- *`headers`*: extra or replacement response headers. By default the response has `content-type` set and `cache-control: no-store`; pass your own `cache-control` to cache it.
+- *`lang`*: `<html lang>`, `'en'` by default.
+- *`pageState`*: what islands on the page read from `$app/state` (`url`, `params`, `route`, `status`, `data`, `form`, `error`). Without it, `page.url` and `page.status` come from the request and `page.data` is empty.
 
 ```ts title=src/routes/preview/+server.ts
 import { document } from 'ogygia/server';
@@ -351,7 +351,7 @@ export const GET: RequestHandler = async ({ url }) => {
 
 ## Do and don't
 
-- **Do** use a held region when the server decides _which_ component to show, and a [server island](/docs/regions/server-islands) when the component is fixed.
-- **Do** import result components `region: 'raw'` when they never need interaction. They ship no JavaScript.
-- **Do** pass the promise to `of` and use `placeholder`.
-- **Don't** import the result components in a page that gets its regions from a load or a remote. The server sends them.
+- *Do* use a held region when the server decides _which_ component to show, and a [server island](/docs/regions/server-islands) when the component is fixed.
+- *Do* import result components `region: 'raw'` when they never need interaction. They ship no JavaScript.
+- *Do* pass the promise to `of` and use `placeholder`.
+- *Don't* import the result components in a page that gets its regions from a load or a remote. The server sends them.
