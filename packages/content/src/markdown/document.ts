@@ -127,6 +127,8 @@ function tag_of(node: NodeView, depth: number | undefined): string | null {
 
 type Attributes = Record<string, string | boolean>;
 
+const URL_ATTRIBUTES: ReadonlySet<string> = new Set(['href', 'src']);
+
 function as_html(node: NodeView, tag: string, attributes: Attributes): void {
 	for (const k of Object.keys(node.attrs)) delete node.attrs[k];
 	node.type = 'html';
@@ -138,7 +140,7 @@ function slot(node: NodeView, tag: string, alt: string | null): void {
 	const attributes: Attributes = { tag };
 	for (const [k, v] of Object.entries(node.attrs)) {
 		if (typeof v === 'string' && k !== 'tag' && k !== 'attributes')
-			attributes[k] = escape_markup(v);
+			attributes[k] = URL_ATTRIBUTES.has(k) ? escape_braces(escape_markup(v)) : escape_markup(v);
 	}
 	const code = node.type === 'code_span' ? node.text_content : null;
 	if (alt !== null) {
