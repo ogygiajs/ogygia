@@ -88,6 +88,21 @@ describe('the virtual modules’ declarations', () => {
 		expect(defines.__OGYGIA_DEV_HMR_URL__).toBe('""');
 	});
 
+	it('say the dev server only under `vite serve`, so a build is never one whatever NODE_ENV says (#2697)', () => {
+		const input = {
+			continuity_forms: false,
+			server_delta: false,
+			devtools: false,
+			devtools_lazy: false,
+			rules: false,
+			kit_major: 2,
+			kit_pages: false,
+			version: '1.2.3'
+		};
+		expect(core.core_defines({ ...input, dev_server: true }).__OGYGIA_DEV_SERVER__).toBe('true');
+		expect(core.core_defines({ ...input, dev_server: false }).__OGYGIA_DEV_SERVER__).toBe('false');
+	});
+
 	it('type each realm export from core’s contract, never from the compiler', () => {
 		const realm = want.server.split(`declare module 'ogygia:server' {`)[1].split('\n}')[0];
 		expect(realm).toContain(

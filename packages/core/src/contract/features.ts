@@ -27,7 +27,8 @@ export type FeatureName =
 	| 'idle'
 	| 'visible'
 	| 'media'
-	| 'graph';
+	| 'graph'
+	| 'head';
 
 export const F_REMOTE_SEEDS = 0x1;
 export const F_PAGE = 0x2;
@@ -43,6 +44,9 @@ export const F_INTERACTION = 0x100;
 export const F_FORMS = 0x200;
 export const F_MPA_NAV = 0x400;
 export const F_ROUTER = 0x800;
+/** The features that load the page navigation (runtime/router-nav.ts): the MPA handle and the
+ *  router. A literal, `F_MPA_NAV | F_ROUTER`, so a build folds each test of it. */
+export const F_NAV = 0xc00;
 export const F_CONTEXT = 0x1000;
 /** Some region is scheduled on `idle` (a wake, a hole's fetch or prefetch, a lake's revalidation):
  *  the region element's idle arm. Without it, a region that asks for one says
@@ -56,6 +60,9 @@ export const F_MEDIA = 0x8000;
 /** Some island's code can load on the page: the island graph's reader (the preloads that start an
  *  island's chunks beside its import). Without it an island's import finds its chunks itself. */
 export const F_GRAPH = 0x10000;
+/** Some island's code may render `<svelte:head>`: the hydrate core's head record (the island's own
+ *  head nodes, and the page's server copies of them retired once those are live). */
+export const F_HEAD = 0x20000;
 
 /** Each feature's bit, by its name. */
 export const FEATURE_BITS: Readonly<Record<FeatureName, number>> = {
@@ -75,7 +82,8 @@ export const FEATURE_BITS: Readonly<Record<FeatureName, number>> = {
 	idle: F_IDLE,
 	visible: F_VISIBLE,
 	media: F_MEDIA,
-	graph: F_GRAPH
+	graph: F_GRAPH,
+	head: F_HEAD
 };
 
 /** The word of the given features. */

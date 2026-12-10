@@ -16,11 +16,12 @@ on:
 #         ├─ formal models (whenever check runs)
 #         ├─ formal rig (Chromium, four parts: nightly, and when the formal area or a rig changes)
 #         └─ size
+#   lint: alone, on every head (no plan, no needs); required with no bypass
 #   ci ok: after all of them; THE required check
 #
 # `plan` asks turbo (`--dry=json`, `--affected` on a pull request) which tasks this push leaves to
 # run (.github/scripts/ci-plan.ts): a job, or an e2e slice, with nothing to run is left out, and a
-# push that changes only changesets, Markdown or other workflows runs nothing but `plan` and `ci ok`.
+# push that changes only changesets, Markdown or other workflows runs `lint` alone (and `plan`, `ci ok`).
 # Firefox and WebKit block `ci ok` like Chromium does; their e2e slices start once Chromium's pass.
 
 # turbo's remote cache (Vercel, the purus-projects team): every runner, slice and machine shares one
@@ -88,9 +89,7 @@ jobs:
       # a tests-report PR (the release workflow's own) carries the report and nothing else
       - name: A tests-report PR changes only the tests report
         if: startsWith(github.head_ref, 'chore/tests-report-')
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: node .github/scripts/tests-report-only.ts "$BASE_SHA"
+        run: node .github/scripts/tests-report-only.ts
 
       - name: Every published package builds on publish
         run: node .github/scripts/publish-builds.ts
@@ -112,13 +111,91 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_BASE: ${{ github.event.pull_request.base.ref }}
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
-          HEAD_REF: ${{ github.head_ref }}
           GH_TOKEN: ${{ github.token }}
+          # the check job's runner, the same expression: its remembered pass is kept per runner
+          CHECK_RUNNER: "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && vars.CI_RUNNER || 'ubuntu-latest' }}"
+
+  # THE LINT GATE: format, lint and every cheap repo-wide check on every head of every PR and every
+  # push to main. Main's ruleset requires it with no bypass, so it needs no other job and nothing
+  # skips it: a red test elsewhere never leaves lint unreported (internal/checks/lint-job.test.ts).
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # the PR's merge commit and its first parent (the base branch's tip), or a push and its parent
+          fetch-depth: 2
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install workspace deps
+        run: pnpm install --frozen-lockfile
+
+      # this job's own guard first: a change that weakens the job must still pass it here
+      - name: The lint job's guard
+        run: node --test internal/checks/lint-job.test.ts
+
+      - name: Format check (oxfmt)
+        run: pnpm run format:check
+
+      # what the change is judged against: a PR's base tip, or the tip before a push
+      - name: The base the change is judged against
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: node .github/scripts/lint-base.ts
+
+      # a comment the change adds in packages/*/src is one of structured-comments' shapes; old ones are
+      # the #512 sweep's (internal/checks/new-comments.ts)
+      - name: No new unstructured comments
+        run: node internal/checks/new-comments.ts --base "$LINT_BASE"
+
+      # a waiver comment the change adds says why (internal/checks/new-waivers.ts)
+      - name: No new waiver without a reason
+        run: node internal/checks/new-waivers.ts --base "$LINT_BASE"
+
+      # a line the change adds in core's source never does by hand what a built macro does
+      # (internal/checks/new-drift.ts)
+      - name: No new hand-written macro work
+        run: node internal/checks/new-drift.ts --base "$LINT_BASE"
+
+      # a raw NUL byte hides a source file from grep and rg (internal/checks/nul-bytes.ts, #1239)
+      - name: No NUL byte in source
+        run: node internal/checks/nul-bytes.ts
+
+      # one changeset per change: one plain sentence of at most 40 words (internal/checks/changeset-length.ts)
+      - name: Changesets are short
+        run: node internal/checks/changeset-length.ts
+
+      - name: Lint rules' and checks' own tests
+        run: pnpm run lint:test
+
+      - name: CI scripts' own tests
+        run: pnpm run ci:test
+
+      # type-aware lint reads each Kit app's .svelte-kit/tsconfig.json, which `svelte-kit sync`
+      # (internal/lint/kit-sync.ts) writes by loading the app's vite config, and that imports the
+      # built libraries (ogygia/vite): turbo builds them, mostly replayed from the remote cache
+      - name: Build the libraries
+        run: pnpm run build:lib
+
+      - name: Lint (oxlint and the lint engine)
+        run: pnpm run lint
 
   check:
     needs: plan
     if: needs.plan.outputs.check == 'true'
-    runs-on: ubuntu-latest
+    # the self-hosted runner (repo variable CI_RUNNER) for a PR from this repository only: never a
+    # fork's code, never a push (which writes the turbo cache). No variable: GitHub's runner
+    # (internal/checks/check-runner.test.ts)
+    runs-on: "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && vars.CI_RUNNER || 'ubuntu-latest' }}"
     timeout-minutes: 30
     # (a change to the CI graph itself runs every task, none replayed from the cache: #1926)
     env:
@@ -127,7 +204,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # the PR's merge commit and its first parent (the base branch's tip), for the comments gate
+          # the PR's merge commit and its first parent (the base branch's tip), for the failure-site ledger's base
           fetch-depth: 2
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -141,36 +218,6 @@ jobs:
       - name: Install workspace deps
         run: pnpm install --frozen-lockfile
 
-      # first, and fast: an unformatted file fails here, not after the checks
-      - name: Format check (oxfmt)
-        run: pnpm run format:check
-
-      - name: Lint rules' own tests
-        run: pnpm run lint:test
-
-      # a comment the PR adds in packages/*/src is one of structured-comments' shapes; old ones are
-      # the #512 sweep's (internal/checks/new-comments.ts). A batch PR is judged against its base too.
-      - name: No new unstructured comments
-        if: github.event_name == 'pull_request'
-        run: node internal/checks/new-comments.ts --base HEAD^1
-
-      # a line the PR adds in core's source never does by hand what a built macro does
-      # (internal/checks/new-drift.ts)
-      - name: No new hand-written macro work
-        if: github.event_name == 'pull_request'
-        run: node internal/checks/new-drift.ts --base HEAD^1
-
-      # a raw NUL byte hides a source file from grep and rg (internal/checks/nul-bytes.ts, #1239)
-      - name: No NUL byte in source
-        run: node internal/checks/nul-bytes.ts
-
-      # one changeset per change: one plain sentence of at most 40 words (internal/checks/changeset-length.ts)
-      - name: Changesets are short
-        run: node internal/checks/changeset-length.ts
-
-      - name: CI scripts' own tests
-        run: pnpm run ci:test
-
       # every step of every machine the packages define is reached by the simulator's sweep, taken
       # by a named real test, or dead and filed (internal/sim/steps.json): a new step in no bucket fails
       - name: Every machine step accounted for
@@ -182,12 +229,13 @@ jobs:
       - name: Every failure site accounted for
         run: node internal/sim/src/failures.ts ${{ github.event_name == 'pull_request' && '--base HEAD^1' || '' }}
 
-      # What `check` would run, asked of turbo first: when every check task is a cache hit, nothing
+      # What `check` would run, asked of turbo first through the same root script (its filters, no copy
+      # of them: internal/checks/check-plan.test.ts): when every check task is a cache hit, nothing
       # runs a browser (a replay only prints the stored logs), so the browser's setup is skipped.
       - name: Plan
         id: plan
         run: |
-          pnpm exec turbo run check --filter=./packages/* --filter=./packages/*/e2e/* --filter=./apps/* --filter=./internal/compiler-dst --filter=./internal/perf --dry=json > turbo-plan.json
+          pnpm --silent run check --dry=json > turbo-plan.json
           node -e '
             const plan = JSON.parse(require("fs").readFileSync("turbo-plan.json", "utf8"));
             const checks = (plan.tasks ?? []).filter((t) => t.task === "check" && t.command !== "<NONEXISTENT>");
@@ -208,12 +256,18 @@ jobs:
         id: playwright
         run: echo "version=$(pnpm exec playwright --version | sed 's/Version //')" >> "$GITHUB_OUTPUT"
 
+      # a self-hosted runner keeps its own browsers, at the version it was set up with: no cache,
+      # and the install below finds them in place
+      - name: Playwright browsers on a self-hosted runner
+        if: runner.environment == 'self-hosted'
+        run: echo "PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright" >> "$GITHUB_ENV"
+
       - name: Playwright browser cache
-        if: steps.plan.outputs.skip != 'true'
+        if: steps.plan.outputs.skip != 'true' && runner.environment != 'self-hosted'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
 
       - name: Install Playwright Chromium
         if: steps.plan.outputs.skip != 'true'
@@ -238,12 +292,6 @@ jobs:
         # (the browser projects in Chromium here; the other engines in the `browsers` jobs)
         env:
           OGYGIA_BROWSERS: chromium
-
-      # after the build: type-aware lint reads each Kit app's .svelte-kit/tsconfig.json, which
-      # `svelte-kit sync` (internal/lint/kit-sync.ts) writes by loading the app's vite config, and that
-      # imports the built libraries (ogygia/vite)
-      - name: Lint (oxlint)
-        run: pnpm run lint
 
       # the bench files (packages/*/bench, run by Heisenbench in ogygiajs/bench): their private-function
       # types written from Heisenbench at the ref internal/heisenbench pins, then type-checked like the tests are,
@@ -275,13 +323,13 @@ jobs:
         working-directory: internal/sim
         run: pnpm run check
 
-      # remembered: these inputs passed format, lint and every check (the plan leaves the job out next time)
+      # remembered: these inputs passed every check (the plan leaves the job out next time)
       - name: Remember the pass
         run: echo "${{ needs.plan.outputs.check_hash }}" > .check-pass
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .check-pass
-          key: check-pass-${{ needs.plan.outputs.check_hash }}
+          key: check-pass-${{ needs.plan.outputs.check_hash }}-${{ runner.arch }}
 
   # The e2e slices the plan left to run, in Chromium first. (Chromium's jobs keep their slice names:
   # `e2e (core 1/3)`…)
@@ -534,7 +582,8 @@ jobs:
       - name: Install and build core and the compiler (this PR)
         run: |
           pnpm install --frozen-lockfile
-          pnpm turbo run build --filter=@ogygia/core... --filter=@ogygia/compiler... --filter=@ogygia/rewrite...
+          pages=$(node .github/scripts/size-pages.ts)
+          pnpm turbo run build --filter=@ogygia/core... --filter=@ogygia/compiler... --filter=@ogygia/rewrite... $pages
 
       - name: Install and build core and the compiler (the base)
         working-directory: .size-base
@@ -543,7 +592,24 @@ jobs:
           filters=(--filter=@ogygia/core... --filter=@ogygia/rewrite...)
           # (a base from before @ogygia/compiler has the runtime entry inside core)
           if [ -d packages/compiler ]; then filters+=(--filter=@ogygia/compiler...); fi
+          # (the size gate's page apps the base has: their packages, built)
+          pages=$(node ../.github/scripts/size-pages.ts --base)
+          filters+=($pages)
           pnpm turbo run build "${filters[@]}"
+
+      # (the size gate's pages load in Chromium; the browser cached as the e2e jobs cache it)
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(pnpm exec playwright --version | sed 's/Version //')" >> "$GITHUB_OUTPUT"
+
+      - name: Playwright browser cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
+      - name: Install Chromium
+        run: pnpm exec playwright install chromium
 
       - name: Measure the base
         run: node apps/palaestra/e2e/bundle-size.ts --core .size-base/packages/core --json > size-base.json
@@ -574,7 +640,7 @@ jobs:
   # job name can be required: a name the plan leaves out would wait forever.
   ci-ok:
     name: ci ok
-    needs: [plan, check, formal, e2e-chromium, e2e-engines, browsers, size, formal-rig]
+    needs: [plan, lint, check, formal, e2e-chromium, e2e-engines, browsers, size, formal-rig]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

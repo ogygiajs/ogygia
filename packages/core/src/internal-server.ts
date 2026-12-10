@@ -49,3 +49,7 @@ export { MIN_SECRET_BYTES } from './server/hmac.ts';
 export { read_capped, type BodyRefused } from './server/capped-body.ts';
 // the page markup's vocabulary and its tag reader
 export * from './wire-markup.ts';
+/** The empty-region style a head (or a fragment holding regions) carries. */
+export { EMPTY_REGION_STYLE_TAG } from './empty-region-style.ts';
+/** Notes an inline style the page writes, so its hash joins the page's CSP. */
+export { note_inline_style } from './server/inline-styles.ts';

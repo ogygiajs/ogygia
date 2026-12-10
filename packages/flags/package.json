@@ -1,6 +1,6 @@
 {
 	"name": "@ogygia/flags",
-	"version": "0.18.0",
+	"version": "0.19.4",
 	"description": "Feature flags and A/B tests for ogygia: one flag() primitive, decided server-side, zero JS",
 	"keywords": [
 		"ab-testing",
@@ -87,7 +87,7 @@
 	"dependencies": {
 		"@ogygia/machine": "workspace:^",
 		"esm-env": "catalog:",
-		"estree-walker": "^3.0.3"
+		"estree-walker": "catalog:"
 	},
 	"devDependencies": {
 		"@ogygia/compiler": "workspace:*",

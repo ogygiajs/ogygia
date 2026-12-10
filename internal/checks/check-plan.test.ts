@@ -1,0 +1,59 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { parse } from 'yaml';
+import { check_args } from '../../.github/scripts/ci-plan-inputs.ts';
+
+const ROOT = path.resolve(import.meta.dirname, '../..');
+const E2E = parse(readFileSync(path.join(ROOT, '.github/workflows/e2e.yml'), 'utf8')) as {
+	jobs: Record<string, { steps: { name?: string; run?: string }[] }>;
+};
+
+/** The `check` task ids of a turbo dry run. */
+function check_tasks(cmd: string, args: string[]): string[] {
+	const json = execFileSync(cmd, args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28 });
+	const plan = JSON.parse(json) as { tasks?: { task: string; taskId: string; command?: string }[] };
+	return (plan.tasks ?? [])
+		.filter((t) => t.task === 'check' && t.command !== '<NONEXISTENT>')
+		.map((t) => t.taskId)
+		.sort();
+}
+
+/** A step's command with the flags that only change how it runs (not what) taken out. */
+function what_runs(run: string): string[] {
+	const line = run.split('\n')[0]!.split('>')[0]!.trim();
+	return line
+		.split(/\s+/)
+		.filter((w) => w !== '--silent' && w !== '--dry=json' && !w.startsWith('--concurrency='));
+}
+
+test("the check job's Plan and Type-check steps run the very same command, so a filter added to one fails here", () => {
+	const steps = E2E.jobs.check!.steps;
+	const plan = steps.find((s) => s.name === 'Plan')?.run ?? '';
+	const runs = steps.find((s) => s.name?.startsWith('Type-check (build:lib'))?.run ?? '';
+	assert.deepEqual(what_runs(plan), what_runs(runs));
+	assert.deepEqual(what_runs(runs), ['pnpm', 'run', 'check']);
+});
+
+test('the root check script takes --dry=json and its plan parses, with every internal package it checks', () => {
+	const tasks = check_tasks('pnpm', ['--silent', 'run', 'check', '--dry=json']);
+	assert.ok(tasks.length > 0);
+	assert.ok(tasks.includes('ogygia-internal-macros#check'), tasks.join(', '));
+});
+
+test("ci-plan's check tasks are exactly the root check script's, so a PR touching only internal/macros still plans check", () => {
+	assert.deepEqual(
+		check_tasks('pnpm', ['exec', 'turbo', 'run', 'check', ...check_args(), '--dry=json']),
+		check_tasks('pnpm', ['--silent', 'run', 'check', '--dry=json'])
+	);
+});
+
+test('the bench type check is no turbo task: a plain turbo run check would cache it on the bench package alone and replay a stale pass', () => {
+	const all = check_tasks('pnpm', ['exec', 'turbo', 'run', 'check', '--dry=json']);
+	assert.deepEqual(
+		all.filter((t) => t.startsWith('ogygia-internal-heisenbench#')),
+		[]
+	);
+});

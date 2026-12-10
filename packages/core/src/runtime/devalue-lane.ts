@@ -12,6 +12,7 @@ import { plainFlights } from '@ogygia/machine';
 import { import_again } from './import-again.ts';
 import { devalue_download, download } from '../policies.ts';
 import { OG_FORMAT, OGYGIA_PROPS } from '../wire-markup.ts';
+import { OgygiaError } from '../messages/core.ts';
 
 type Devalue = typeof import('devalue');
 
@@ -30,7 +31,7 @@ export const load_devalue = (): Promise<Devalue | Stale> => devalue_load.get();
 
 /** devalue, already loaded: a devalue-lane read only runs after its load ({@link load_devalue}). */
 export function devalue(): Devalue {
-	if (!lib) throw new Error('[ogygia] https://ogygiajs.dev/e/devalue_not_loaded');
+	if (!lib) throw new OgygiaError('devalue_not_loaded');
 	return lib;
 }
 

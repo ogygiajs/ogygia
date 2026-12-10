@@ -1,7 +1,8 @@
 // What the CI plan (ci-plan.ts) reads from a push before it asks turbo: kept apart so a test can ask.
 
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, normalize } from 'node:path';
 
 /** The packages with a browser project (their vitest config calls `browser_runs`), by folder under
  *  packages/: the browser jobs run each of them in every engine, so a new one cannot be left to
@@ -16,16 +17,72 @@ export function browser_packages(root = process.cwd()): string[] {
 		.sort();
 }
 
-/** The top-level entries format and lint read that turbo's check tasks do not hash: every entry of
- *  `git ls-tree HEAD` but the packages and apps (their check tasks' hashes cover them) and the
- *  changesets (neither format nor lint reads them). `internal/` stays: lint reads it (#1531). */
-export function format_lint_inputs(ls_tree: string[]): string[] {
-	return ls_tree.filter((l) => l && !/\t(packages|apps|\.changeset)$/.test(l));
+/** The flags of the root `check` script's `turbo run check`, read from the root package.json: the
+ *  plan asks turbo about the very tasks the check job runs, never a copy of their filters. */
+export function check_args(root = process.cwd()): string[] {
+	const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
+		scripts?: Record<string, string>;
+	};
+	const [turbo, run, task, ...args] = (pkg.scripts?.check ?? '').trim().split(/\s+/);
+	if (turbo !== 'turbo' || run !== 'run' || task !== 'check')
+		throw new Error(`the root check script is not \`turbo run check ...\`: ${pkg.scripts?.check}`);
+	return args;
 }
 
-/** How much a push runs: `'check'` (format and lint only), `'affected'` (what turbo says the change
- *  reaches, cache hits left out) or `'everything'` (every job, cache hits included). */
-export type PlanScope = 'check' | 'affected' | 'everything';
+/** Every file some turbo task hashes, by its path from the repository root: turbo's global inputs
+ *  and each task's inputs (every task turbo.json names, in every package that runs it), from turbo's
+ *  own dry run, so a `$TURBO_ROOT$` input or a package's README counts without a list kept by hand. */
+export function turbo_inputs(root = process.cwd()): Set<string> {
+	const tasks = Object.keys(
+		(JSON.parse(readFileSync(join(root, 'turbo.json'), 'utf8')) as { tasks: object }).tasks
+	);
+	const plan = JSON.parse(
+		execFileSync('pnpm', ['exec', 'turbo', 'run', ...tasks, '--dry=json'], {
+			cwd: root,
+			encoding: 'utf8',
+			maxBuffer: 1 << 28,
+			stdio: ['ignore', 'pipe', 'inherit']
+		})
+	) as {
+		globalCacheInputs?: { files?: Record<string, string> };
+		tasks?: { directory: string; command?: string; inputs?: Record<string, string> }[];
+	};
+	const files = new Set(Object.keys(plan.globalCacheInputs?.files ?? {}));
+	for (const task of plan.tasks ?? [])
+		if (task.command !== '<NONEXISTENT>')
+			for (const f of Object.keys(task.inputs ?? {})) files.add(normalize(join(task.directory, f)));
+	return files;
+}
+
+/** The top-level entries the check job's own steps read that turbo's check tasks do not hash: every
+ *  entry of `git ls-tree HEAD` but the packages and apps (their check tasks' hashes cover them) and
+ *  what only the lint job reads (the changesets, the lint and format config, inert files such as the
+ *  root Markdown). `internal/` stays: the simulator's and the formal models' steps read it (#1531). */
+export function check_root_inputs(ls_tree: string[], inputs: ReadonlySet<string>): string[] {
+	return ls_tree.filter((l) => {
+		const name = l.slice(l.indexOf('\t') + 1);
+		return (
+			l !== '' &&
+			!/^(packages|apps|\.changeset|\.oxlintrc\.json|\.oxfmtrc\.json)$/.test(name) &&
+			!inert(name, inputs)
+		);
+	});
+}
+
+/** What check's remembered pass is keyed by: the runner the check job runs on (a pass on one runner
+ *  never skips the job on another), the root entries its own steps read, and its turbo tasks. */
+export function check_hash_parts(
+	runner: string,
+	root_tree: readonly string[],
+	checks: readonly { taskId: string; hash: string }[]
+): string[] {
+	return [`runner ${runner}`, ...root_tree, ...checks.map((t) => `${t.taskId}:${t.hash}`)];
+}
+
+/** How much a push runs: `'lint'` (the lint job alone, which runs on every push anyway),
+ *  `'affected'` (what turbo says the change reaches, cache hits left out) or `'everything'` (every
+ *  job, cache hits included). */
+export type PlanScope = 'lint' | 'affected' | 'everything';
 
 /** A file the test graph itself reads that turbo does not hash as a task input: the workflows that
  *  run the tests, the CI scripts, turbo's own config. A change to one changes how every job runs,
@@ -39,9 +96,11 @@ function graph_input(f: string): boolean {
 	);
 }
 
-/** A file whose change needs no test run: a changeset, Markdown outside the docs site, the
- *  licence, or a workflow other than the ones that run the tests. */
-function inert(f: string): boolean {
+/** A file whose change needs no test run: no turbo task reads it (`inputs`, turbo_inputs), and it is
+ *  a changeset, Markdown outside the docs site, the licence, or a workflow other than the ones that
+ *  run the tests. */
+function inert(f: string, inputs: ReadonlySet<string>): boolean {
+	if (inputs.has(f)) return false;
 	return (
 		f.startsWith('.changeset/') ||
 		(f.endsWith('.md') && !f.startsWith('apps/docs/')) ||
@@ -51,11 +110,11 @@ function inert(f: string): boolean {
 }
 
 /** What a pull request changing `changed` needs before turbo is asked: `'everything'` when it
- *  touches the test graph itself, `'check'` (format and lint, which read every file, and nothing
- *  heavier) when every file is inert, else `'affected'`. */
-export function cheap_plan(changed: string[]): PlanScope {
+ *  touches the test graph itself, `'lint'` (the lint job alone, which reads every file) when every
+ *  file is inert, else `'affected'`. */
+export function cheap_plan(changed: string[], inputs: ReadonlySet<string>): PlanScope {
 	if (changed.some(graph_input)) return 'everything';
-	return changed.every(inert) ? 'check' : 'affected';
+	return changed.every((f) => inert(f, inputs)) ? 'lint' : 'affected';
 }
 
 /** The tasks of turbo's plan a job runs: on `'everything'` all of them, a cache hit too (its
@@ -88,4 +147,110 @@ export function formal_rig_job(event: string, scope: PlanScope, changed: string[
 /** turbo's flags for a pull request's plan: `--affected`, unless every task is wanted. */
 export function turbo_scope(scope: PlanScope): string[] {
 	return scope === 'everything' ? [] : ['--affected'];
+}
+
+/** One e2e slice: one runner per engine, running the `e2e` task of the packages its turbo `filter`
+ *  takes, in Playwright shard `shard` (empty: the whole suite). */
+export type Slice = {
+	name: string;
+	id: string;
+	filter: string;
+	shard: string;
+	adapters: boolean;
+};
+
+/** Region's full grid (packages/core `e2e`, scripts/region-grid.ts) in this many parts. */
+const REGION_GRID_PARTS: readonly string[] = ['1/4', '2/4', '3/4', '4/4'];
+
+/** The packages a slice of their own runs: each takes 5 to 11 minutes per engine, so together with
+ *  the rest they neared the 30-minute job limit. Every other e2e package runs in "the rest". */
+const ALONE: readonly string[] = ['@ogygia/image', 'docs'];
+
+/** The e2e slices (one runner each): core's suite in three Playwright shards (it holds the adapter
+ *  suite, so bun and wrangler are its alone), devtools' in two, Region's grid in its parts, the
+ *  image and docs suites alone, every other suite in one. */
+export const E2E_SLICES: readonly Slice[] = [
+	{ name: 'core 1/3', id: 'core-1', filter: '--filter=palaestra', shard: '1/3', adapters: true },
+	{ name: 'core 2/3', id: 'core-2', filter: '--filter=palaestra', shard: '2/3', adapters: true },
+	{ name: 'core 3/3', id: 'core-3', filter: '--filter=palaestra', shard: '3/3', adapters: true },
+	{
+		name: 'devtools 1/2',
+		id: 'devtools-1',
+		filter: '--filter=@ogygia/devtools',
+		shard: '1/2',
+		adapters: false
+	},
+	{
+		name: 'devtools 2/2',
+		id: 'devtools-2',
+		filter: '--filter=@ogygia/devtools',
+		shard: '2/2',
+		adapters: false
+	},
+	...REGION_GRID_PARTS.map((shard, i) => ({
+		name: `region grid ${shard}`,
+		id: `region-grid-${i + 1}`,
+		filter: '--filter=@ogygia/core',
+		shard,
+		adapters: false
+	})),
+	{ name: 'image', id: 'image', filter: '--filter=@ogygia/image', shard: '', adapters: false },
+	{ name: 'docs', id: 'docs', filter: '--filter=docs', shard: '', adapters: false },
+	{
+		name: 'the rest',
+		id: 'rest',
+		filter: ['palaestra', '@ogygia/devtools', '@ogygia/core', ...ALONE]
+			.map((p) => `--filter=!${p}`)
+			.join(' '),
+		shard: '',
+		adapters: false
+	}
+];
+
+/** Whether a turbo `filter` of plain package names (`--filter=a`, `--filter=!b`) takes package
+ *  `name`: one of its names when it names any, else every package it does not exclude. */
+export function slice_takes(filter: string, name: string): boolean {
+	const names = filter.split(' ').map((f) => f.replace(/^--filter=/, ''));
+	const take = names.filter((n) => !n.startsWith('!'));
+	if (names.some((n) => n === `!${name}`)) return false;
+	return take.length === 0 || take.includes(name);
+}
+
+/** The workspace packages with an `e2e` script, by name: every folder pnpm-workspace.yaml lists
+ *  (the packages, their e2e fixture apps, the apps and internal projects, less its `!` exclusions). The e2e
+ *  slices together run each of them exactly once per engine. */
+export function e2e_packages(root = process.cwd()): string[] {
+	const globs = readFileSync(join(root, 'pnpm-workspace.yaml'), 'utf8')
+		.split('\n')
+		.map((l) => /^ {2}- '([^']+)'/.exec(l)?.[1])
+		.filter((g): g is string => g !== undefined);
+	const excluded = new Set(globs.filter((g) => g.startsWith('!')).map((g) => g.slice(1)));
+	const dirs = (parts: readonly string[]): string[] =>
+		parts.reduce<string[]>(
+			(at, part) =>
+				at.flatMap((d) =>
+					part === '*'
+						? existsSync(join(root, d))
+							? readdirSync(join(root, d), { withFileTypes: true })
+									.filter((e) => e.isDirectory() && e.name !== 'node_modules')
+									.map((e) => join(d, e.name))
+							: []
+						: [join(d, part)]
+				),
+			['']
+		);
+	const names = globs
+		.filter((g) => !g.startsWith('!'))
+		.flatMap((g) => dirs(g.split('/')))
+		.filter((d) => !excluded.has(d) && existsSync(join(root, d, 'package.json')))
+		.map(
+			(d) =>
+				JSON.parse(readFileSync(join(root, d, 'package.json'), 'utf8')) as {
+					name?: string;
+					scripts?: Record<string, string>;
+				}
+		)
+		.filter((p) => p.name !== undefined && p.scripts?.e2e !== undefined)
+		.map((p) => p.name as string);
+	return [...new Set(names)].sort((a, b) => a.localeCompare(b));
 }

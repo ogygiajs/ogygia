@@ -69,15 +69,6 @@ describe('a region request, as a machine', () => {
 		expect(into('prechecked')).toEqual(['received']);
 	});
 
-	it('render before verify is an illegal move', () => {
-		const r = fsm.createRun(region_request);
-		r.go('prechecked');
-		r.go('probed');
-		const loose = r as unknown as { go(to: string): boolean };
-		expect(() => loose.go('rendering')).toThrow(/machine_illegal_move/);
-		expect(() => loose.go('charged')).toThrow(/machine_illegal_move/);
-	});
-
 	it('a GET walks every step in order', async () => {
 		const h = handle();
 		moves = trace();

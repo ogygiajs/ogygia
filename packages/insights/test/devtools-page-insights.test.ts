@@ -1459,7 +1459,7 @@ describe('analyze_page', () => {
 		);
 		expect(f[1].message).toContain("Icons.svelte is 81% of Toolbar's code (41 KB of 51 KB in dev)");
 		// no reason known (the barrel pass is not in the app): the fix names the plugin to add
-		expect(f[0].fix).toContain('barrels() from @ogygia/barrels');
+		expect(f[0].fix).toContain('barrels() from @ogygia/barrels/vite');
 		expect(f[0].fix).not.toContain('ogygia({ barrels })');
 	});
 

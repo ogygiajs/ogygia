@@ -8,7 +8,7 @@ import {
 	ascii_lower,
 	custom_name,
 	near,
-	region_at,
+	region_of,
 	TEMPLATE_ROOT,
 	template_kind
 } from './reversible.ts';
@@ -75,6 +75,8 @@ export interface ScanState {
 	linked: number;
 	/** per open region, outermost first, whether it is an island */
 	islands: boolean[];
+	/** per open region, outermost first, its fingerprint ('' when it has none) */
+	fps: string[];
 	/** how many open elements are templates, declarative shadow roots, plain templates */
 	templates: number;
 	shadows: number;
@@ -118,6 +120,7 @@ export function scan_state(
 		contexts: context.chain(),
 		linked: context.depth,
 		islands: [],
+		fps: [],
 		templates: 0,
 		shadows: 0,
 		inert: 0,
@@ -133,16 +136,22 @@ function keep(state: ScanState, k: number): void {
 	while (kinds.length > k) {
 		const kind = kinds.pop()!;
 		if (kind === 0) continue;
-		if ((kind & K_REGION) !== 0) state.islands.pop();
+		if ((kind & K_REGION) !== 0) {
+			state.islands.pop();
+			state.fps.pop();
+		}
 		if ((kind & K_TEMPLATE) !== 0) state.templates--;
 		if ((kind & K_SHADOW) !== 0) state.shadows--;
 		if ((kind & K_PLAIN) !== 0) state.inert--;
 	}
 }
 
-function opened(state: ScanState, kind: number): void {
+function opened(state: ScanState, kind: number, fp: string): void {
 	state.kinds.push(kind);
-	if ((kind & K_REGION) !== 0) state.islands.push((kind & K_ISLAND) !== 0);
+	if ((kind & K_REGION) !== 0) {
+		state.islands.push((kind & K_ISLAND) !== 0);
+		state.fps.push(fp);
+	}
 	if ((kind & K_TEMPLATE) !== 0) state.templates++;
 	if ((kind & K_SHADOW) !== 0) state.shadows++;
 	if ((kind & K_PLAIN) !== 0) state.inert++;
@@ -238,6 +247,9 @@ export interface Span {
 	template: boolean;
 	/** it sits in a plain template's content, which the browser keeps inert: no restore reaches it */
 	inert: boolean;
+	/** the fingerprint of the outermost region around it that has one ('' outside every region):
+	 *  the owner of the head sheets it asks for */
+	owner: string;
 	/** it opened after the page's body ended: a restore for what it restores cannot wait in front of
 	 *  `</body>` */
 	late: boolean;
@@ -335,6 +347,7 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 	let shadow = false;
 	let template = false;
 	let inert = false;
+	let owner = '';
 	let late = false;
 	const frees: number[] = [];
 	const refused: Refused[] = [];
@@ -355,7 +368,7 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 		const templates = state.templates;
 		keep(state, elements.cut);
 		if (templates > 0 && state.templates === 0) frees.push(at.end - offset);
-		if (at.kind === 2 && elements.taken_out !== -1 && state.linked > elements.taken_out)
+		if (elements.taken_out !== -1 && state.linked > elements.taken_out)
 			state.linked = elements.taken_out;
 		if (open !== null && elements.cut < open.height) {
 			const own = at.kind === 2 && at.name === open.name && elements.cut === open.height - 1;
@@ -380,6 +393,7 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 					shadow,
 					template,
 					inert,
+					owner,
 					late,
 					failed: own
 						? open.failed
@@ -391,6 +405,7 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 		if (at.kind === 2) continue;
 		const name = at.name;
 		let kind = 0;
+		let fp = '';
 		if (
 			at.space !== false &&
 			open === null &&
@@ -437,8 +452,11 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 						kind = K_TEMPLATE | K_SHADOW;
 					} else kind = K_TEMPLATE | K_PLAIN;
 				} else if (name === 'body') state.in_body = true;
-				else if (name === 'ogygia-region')
-					kind = K_REGION | (region_at(html, at.ne) === 'island' ? K_ISLAND : 0);
+				else if (name === 'ogygia-region') {
+					const region = region_of(html, at.ne);
+					kind = K_REGION | (region.island ? K_ISLAND : 0);
+					fp = region.fp;
+				}
 				const taken = state.in_body && custom_name(name) ? test_name(m, name) : false;
 				if (taken !== false && elements.pushed) {
 					open = {
@@ -454,11 +472,12 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 					shadow = state.shadows > 0;
 					template = state.templates > 0;
 					inert = state.inert > 0;
+					owner = state.fps.find((f) => f !== '') ?? '';
 					late = elements.body_ended;
 				}
 			}
 		}
-		if (elements.pushed) opened(state, kind);
+		if (elements.pushed) opened(state, kind, fp);
 	}
 	state.open = open;
 	if (carry_from === -1) state.carry = '';

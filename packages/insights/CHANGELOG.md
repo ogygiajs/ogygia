@@ -1,5 +1,53 @@
 # @ogygia/insights
 
+## 0.19.4
+
+### Patch Changes
+
+- Updated dependencies [[`a425f30`](https://github.com/ogygiajs/ogygia/commit/a425f30c4e414e7a078a42c97c4ef7061dd510a2)]:
+  - @ogygia/core@0.19.4
+  - @ogygia/machine@0.19.4
+
+## 0.19.3
+
+### Patch Changes
+
+- Updated dependencies [[`e7e418c`](https://github.com/ogygiajs/ogygia/commit/e7e418c472291825e984d58807bf4c950c44e2e6), [`9d9d1b6`](https://github.com/ogygiajs/ogygia/commit/9d9d1b6edb4d0a0468ca387ab9c9cc77b1bf4ae7), [`b3d0146`](https://github.com/ogygiajs/ogygia/commit/b3d0146f7ff6a00177a9e469ae78d844071fe7b5), [`f586150`](https://github.com/ogygiajs/ogygia/commit/f5861506c41534d77c961fb699fcf7295076cf2d), [`8192711`](https://github.com/ogygiajs/ogygia/commit/8192711f29c4a56af1e8cebebeb2cd226c68b171), [`f586150`](https://github.com/ogygiajs/ogygia/commit/f5861506c41534d77c961fb699fcf7295076cf2d), [`23cd897`](https://github.com/ogygiajs/ogygia/commit/23cd89752355bc21b2463a9bca13ff1e8e3afebd), [`f586150`](https://github.com/ogygiajs/ogygia/commit/f5861506c41534d77c961fb699fcf7295076cf2d), [`f586150`](https://github.com/ogygiajs/ogygia/commit/f5861506c41534d77c961fb699fcf7295076cf2d)]:
+  - @ogygia/core@0.19.3
+  - @ogygia/machine@0.19.3
+
+## 0.19.2
+
+### Patch Changes
+
+- Updated dependencies [[`cf3e411`](https://github.com/ogygiajs/ogygia/commit/cf3e411e80639ac88f6f0ab2ce5fd593740aba32), [`f1eb3be`](https://github.com/ogygiajs/ogygia/commit/f1eb3bef10d4beea932f0f4d394f6ae3d38657fe), [`127b8ff`](https://github.com/ogygiajs/ogygia/commit/127b8ff11f69da5a6b5085041574ac4b1293bffe), [`127b8ff`](https://github.com/ogygiajs/ogygia/commit/127b8ff11f69da5a6b5085041574ac4b1293bffe), [`127b8ff`](https://github.com/ogygiajs/ogygia/commit/127b8ff11f69da5a6b5085041574ac4b1293bffe), [`9ad3185`](https://github.com/ogygiajs/ogygia/commit/9ad3185256b174ad75f85b19a9a7908ac07db843), [`9ad3185`](https://github.com/ogygiajs/ogygia/commit/9ad3185256b174ad75f85b19a9a7908ac07db843), [`f1eb3be`](https://github.com/ogygiajs/ogygia/commit/f1eb3bef10d4beea932f0f4d394f6ae3d38657fe), [`9175f7a`](https://github.com/ogygiajs/ogygia/commit/9175f7aaa46aacb48ae8e4d086fa82c41e6a0947), [`9ad3185`](https://github.com/ogygiajs/ogygia/commit/9ad3185256b174ad75f85b19a9a7908ac07db843), [`98c8f62`](https://github.com/ogygiajs/ogygia/commit/98c8f62028f1256487041374f734f9e64418d690), [`127b8ff`](https://github.com/ogygiajs/ogygia/commit/127b8ff11f69da5a6b5085041574ac4b1293bffe)]:
+  - @ogygia/core@0.19.2
+  - @ogygia/machine@0.19.2
+
+## 0.19.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @ogygia/core@0.19.1
+  - @ogygia/machine@0.19.1
+
+## 0.19.0
+
+### Patch Changes
+
+- Updated dependencies [[`03aa0bc`](https://github.com/ogygiajs/ogygia/commit/03aa0bc0239203f04ab05dc09dc4450ee03880e1), [`be2686e`](https://github.com/ogygiajs/ogygia/commit/be2686e92bb59ed946947dd75984198cbc6adb2d), [`0c2c593`](https://github.com/ogygiajs/ogygia/commit/0c2c593a37cc65e02e2a878277619af541f4f85f), [`c3ba50a`](https://github.com/ogygiajs/ogygia/commit/c3ba50a7f1d8c7a4fdb75bb259b8a1359dbee62f), [`dc36422`](https://github.com/ogygiajs/ogygia/commit/dc364223c7ad8032ce3f026c43a49cab6673e6fb), [`3abfc4f`](https://github.com/ogygiajs/ogygia/commit/3abfc4f5070a3cfd22a527d797d6aceecf9b2b8d)]:
+  - @ogygia/core@0.19.0
+  - @ogygia/machine@0.19.0
+
+## 0.18.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @ogygia/core@0.18.1
+  - @ogygia/machine@0.18.1
+
 ## 0.18.0
 
 ### Patch Changes

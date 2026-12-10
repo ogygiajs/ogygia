@@ -146,6 +146,10 @@ export class Program {
 	 *  the end of the prescan, with the other ways islands the walk never saw reach the runtime. */
 	island_reads_page = false;
 
+	/** Island code may render `<svelte:head>` (driver.ts `mark_island_closure`). Folded into
+	 *  `runtime_marks.head` at the end of the prescan. */
+	island_writes_head = false;
+
 	/** Build-time capability marks for the sticky runtime entry. Incomplete → kitchen-sink. */
 	readonly runtime_marks: RuntimeMarks;
 

@@ -22,6 +22,7 @@
  * carries its code (`err.code`). Codes are one namespace across every package (the docs' `/e` pages
  * list them all and check it).
  */
+import { code_line, code_link } from './message-link.ts';
 
 /** One message: its wording from its arguments, and its page (plain sentences, `code` in backticks,
  *  one paragraph a line). `details` is a function so a table makes no call as it loads — the bundler
@@ -77,18 +78,8 @@ export function dev_or_prerender(): boolean {
 }
 
 function line(table: MessageTableShape | null, code: string, a: unknown): string {
-	let query = '';
-	if (a && typeof a === 'object') {
-		const params = new URLSearchParams();
-		for (const name in a) {
-			const value = (a as Record<string, unknown>)[name];
-			if (value != null && value !== '') params.set(name, String(value).slice(0, 300));
-		}
-		query = params.toString();
-	}
-	const link = `https://ogygiajs.dev/e/${code}${query ? `?${query}` : ''}`;
 	const entry = table && (table[code] as MessageEntry<unknown> | undefined);
-	return entry ? `[ogygia] ${entry.text(a)}\n${link}` : `[ogygia] ${link}`;
+	return entry ? `[ogygia] ${entry.text(a)}\n${code_link(code, a)}` : code_line(code, a);
 }
 
 /**

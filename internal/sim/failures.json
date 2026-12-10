@@ -254,6 +254,12 @@
 	],
 	"covered": [
 		{
+			"site": "packages/barrels/src/index.ts > barrels > throw:0",
+			"reason": "a test calls the moved barrels() from its old import and asserts the coded refusal",
+			"test": "packages/barrels/test/vite-entry.test.ts",
+			"name": "an old vite.config that imports it from @ogygia/barrels stops with barrels_import_moved, naming the new import"
+		},
+		{
 			"site": "packages/core/src/runtime/hydrate-core.ts > hydrate_island > throw:0",
 			"reason": "a strict hydrate whose render read a failed value fails with that value's error instead of taking Svelte's recovery, which would read it again; proved by hand: the throw made to fall through to the recovery turns the test red (three renders)",
 			"test": "packages/core/test/browser/hydrate-said.test.ts",
@@ -660,6 +666,12 @@
 			"reason": "a fetched page's module link whose href no URL parser takes is its own key, so the router's warmed-module ask answers no instead of throwing out of the swap; proved by hand: the catch made to rethrow turns the test red",
 			"test": "packages/core/test/browser/island-warm-key.test.ts",
 			"name": "a module link whose href no URL parser takes was never warmed, and asking does not throw"
+		},
+		{
+			"site": "packages/devtools/src/build/profiler-maps.ts > module_map_on_disk > catch:0",
+			"reason": "a chunk the build made but that is not on disk keeps its generated code, so writeBundle's map is reused and the profiler maps are still written; proved by hand: the catch made to rethrow turns the test red",
+			"test": "packages/devtools/test/build-profiler-maps.test.ts",
+			"name": "a chunk that is not on disk counts as the code the build made: writeBundle's map is kept"
 		},
 		{
 			"site": "packages/devtools/src/profiler/host-caps.ts > cpu_works > catch:0",
@@ -1493,13 +1505,13 @@
 			"site": "packages/core/src/runtime/frame-store.ts > fetch_frame > throw:0",
 			"reason": "a refusal its caller heard through the flight: the sim's apps do not refuse a hole; proved: the rethrow swallowed turns the test red",
 			"test": "packages/core/test/frame-store-claims.test.ts",
-			"name": "a refusal its caller heard through the flight is not held: that caller asks again past it"
+			"name": "twins that joined one refused flight both heard it: the next ask fetches"
 		},
 		{
 			"site": "packages/core/src/runtime/frame-store.ts > ensure > throw:1",
 			"reason": "as above; proved: the rethrow swallowed turns the test red",
 			"test": "packages/core/test/frame-store-claims.test.ts",
-			"name": "a refusal its caller heard through the flight is not held: that caller asks again past it"
+			"name": "twins that joined one refused flight both heard it: the next ask fetches"
 		},
 		{
 			"site": "packages/core/src/runtime/frame-store.ts > ensure > catch:0",
@@ -1636,8 +1648,8 @@
 		{
 			"site": "packages/core/src/server/page-stream.ts > stream_page_deferred > start > push > stream:0",
 			"reason": "every settled promise writes its resolve script: proved: not writing it turns the test red",
-			"test": "packages/core/test/page-stream-out.test.ts",
-			"name": "a nested promise streams with its parent, and the stream closes only once it settled"
+			"test": "packages/core/test/page-stream-claims.test.ts",
+			"name": "a value holding promises streams them too, with ids past the initial set, and closes after the last"
 		},
 		{
 			"site": "packages/core/src/server/page-stream.ts > stream_page_deferred > start > stream_one > reject:0",
@@ -2836,8 +2848,8 @@
 		{
 			"site": "packages/core/src/server/page-seed.ts > keep_serializable > carries > catch:0",
 			"reason": "`catch { return false; // ok: that is the answer: this value does not …`: proved: the catch made to rethrow turns the test red, twice",
-			"test": "packages/core/test/page-seed-lane.test.ts",
-			"name": "one non-serializable leaf is left out, never its field or the whole seed (devalue lane)"
+			"test": "packages/core/test/page-seed-leaves.test.ts",
+			"name": "form and error follow the same rule, and data is not touched by them"
 		},
 		{
 			"site": "packages/core/src/server/page-seed.ts > keep_serializable > keep > catch:0",
@@ -2854,8 +2866,8 @@
 		{
 			"site": "packages/core/src/server/page-seed.ts > PageSeed > serialize > catch:1",
 			"reason": "`catch { // A value devalue cannot carry must not take its neighbours …`: proved: the catch made to rethrow turns the test red, twice",
-			"test": "packages/core/test/page-seed-lane.test.ts",
-			"name": "one non-serializable leaf is left out, never its field or the whole seed (devalue lane)"
+			"test": "packages/core/test/page-seed-leaves.test.ts",
+			"name": "form and error follow the same rule, and data is not touched by them"
 		},
 		{
 			"site": "packages/core/src/server/page-seed.ts > PageSeed > serialize > catch:2",
@@ -2882,10 +2894,10 @@
 			"name": "a reducer that throws on the plain base itself: no seed, never a throw (the page still ships)"
 		},
 		{
-			"site": "packages/core/src/server/personal-response.ts > mark_personal > catch:0",
+			"site": "packages/core/src/server/personal-response.ts > uncached > catch:0",
 			"reason": "`catch (error) { warn('personal_response_unmarked', { status: response…`: proved: the catch made to rethrow turns the test red, twice",
 			"test": "packages/core/test/personal-response.test.ts",
-			"name": "an immutable response is left as it is"
+			"name": "an immutable response that cannot be marked private is said"
 		},
 		{
 			"site": "packages/core/src/server/props-wire.ts > stringify_props > catch:0",
@@ -3016,8 +3028,8 @@
 		{
 			"site": "packages/core/src/context-bridge.ts > serialize_provided_context > catch:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the catch body emptied turns the test red",
-			"test": "packages/core/test/boundary-corpus.test.ts",
-			"name": "end-to-end: the page marker bridges a realistic mixed bag, dropping only the impossible"
+			"test": "packages/core/test/boundary-seam.test.ts",
+			"name": "bridges plain data and stores; drops functions; keeps the rest (mixed bag)"
 		},
 		{
 			"site": "packages/core/src/context-bridge.ts > serialize_provided_context > catch:1",
@@ -3380,6 +3392,12 @@
 			"name": "a lazy chunk that runs before the boot handed it its link says so loudly, by its code and the link"
 		},
 		{
+			"site": "packages/core/src/runtime/router-nav.ts > nav_link > throw:0",
+			"reason": "a test reaches its recovery path; the throw removed turns the test red",
+			"test": "packages/core/test/lazy-link.test.ts",
+			"name": "the navigation, loaded by a build that left its places out of the link, says so loudly"
+		},
+		{
 			"site": "packages/core/src/runtime/reconcile.ts > morph_sync_attributes > throw:0",
 			"reason": "a test reaches its recovery path; the throw removed turns the test red",
 			"test": "packages/core/test/lazy-link.test.ts",
@@ -3616,8 +3634,8 @@
 		{
 			"site": "packages/core/src/shims/app-navigation.ts > browser_goto > throw:1",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
-			"test": "packages/core/test/browser/app-navigation-shim.test.ts",
-			"name": "with no runtime at all, the browser fallback keeps goto’s contract: same-origin only"
+			"test": "packages/core/test/browser/goto-rejects.test.ts",
+			"name": "the $app/navigation shim with no runtime: a refused URL rejects the promise"
 		},
 		{
 			"site": "packages/federation/src/federate.ts > post_thaw > not-ok:0",
@@ -4586,6 +4604,18 @@
 			"name": "a source the parser refuses outright has no import record, never a throw"
 		},
 		{
+			"site": "packages/compiler/src/link/svelte-head-use.ts > uses_svelte_head > not-ok:0",
+			"reason": "code that does not parse but imports Svelte's client runtime counts as a use: the check fails closed; proved: return false turns the test red",
+			"test": "packages/compiler/test/svelte-head-use.test.ts",
+			"name": "code that does not parse but imports Svelte's client runtime is a use (fails closed)"
+		},
+		{
+			"site": "packages/compiler/src/driver.ts > Compiler > check_island_marks > throw:0",
+			"reason": "the rule's own refusal: island code in the bundler's graph uses Svelte's head or reads the page while the marks left that runtime out; proved: the throw removed turns the test red",
+			"test": "packages/compiler/test/island-marks-missed.test.ts",
+			"name": "a renamed import of head stops the build; a code sample that spells it does not"
+		},
+		{
 			"site": "packages/compiler/src/driver.ts > Compiler > check_island_order > throw:0",
 			"reason": "the rule's refusal to check nothing: the bundler's graph holds none of the island modules; proved: the throw removed turns the test red",
 			"test": "packages/compiler/test/island-closure-packages.test.ts",
@@ -5039,7 +5069,7 @@
 			"site": "packages/compiler/src/vite/index.ts > ogygia > configResolved > parse:0",
 			"reason": "`catch { // ok: a define that is not JSON keeps the `_app` default }`: proved: the catch around the parse made to rethrow turns the test red, twice",
 			"test": "packages/compiler/test/vite-hooks.test.ts",
-			"name": "an app-dir define that is not JSON keeps the `_app` default, and nothing throws"
+			"name": "the runtime is named under Kit's appDir; a define that is not a name keeps _app"
 		},
 		{
 			"site": "packages/compiler/src/link/build-output.ts > emit_island_deps_handoff > patch_server > catch:0",
@@ -5236,8 +5266,8 @@
 		{
 			"site": "packages/compiler/src/macros/pipeline.ts > run_module_macros > refuse > throw:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
-			"test": "packages/compiler/test/macros-pipeline.test.ts",
-			"name": "one that would rewrite an installed file fails the build, by its name"
+			"test": "packages/compiler/test/macros-own-source.test.ts",
+			"name": "a plugin macro in an installed file fails the build, and its handler never runs"
 		},
 		{
 			"site": "packages/compiler/src/macros/pipeline.ts > run_module_macros > throw:0",
@@ -5368,8 +5398,8 @@
 		{
 			"site": "packages/compiler/src/region/transform.ts > assert_swr_lake_crossable > throw:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
-			"test": "packages/compiler/test/transform.test.ts",
-			"name": "render: live with children is an error (revalidate endpoint re-renders from props)"
+			"test": "packages/compiler/test/transform-edges.test.ts",
+			"name": "%s is refused"
 		},
 		{
 			"site": "packages/compiler/src/region/transform.ts > resolve_component_path > throw:0",
@@ -5422,8 +5452,8 @@
 		{
 			"site": "packages/compiler/src/region/transform.ts > FileCompilation > resolve_region_mark > throw:14",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
-			"test": "packages/compiler/test/audit-fixes.test.ts",
-			"name": "errors on strategy-less preset"
+			"test": "packages/compiler/test/preset-options.test.ts",
+			"name": "%j is refused"
 		},
 		{
 			"site": "packages/compiler/src/region/transform.ts > FileCompilation > resolve_region_mark > throw:15",
@@ -5452,8 +5482,8 @@
 		{
 			"site": "packages/compiler/src/region/transform.ts > FileCompilation > resolve_region_mark > throw:19",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
-			"test": "packages/compiler/test/audit-fixes.test.ts",
-			"name": "rejects hydrate values with lone \"(\" as unknown (not media)"
+			"test": "packages/compiler/test/transform.test.ts",
+			"name": "a wake that looks like a call ('visible(200px)') is no media query: refused"
 		},
 		{
 			"site": "packages/compiler/src/region/transform.ts > FileCompilation > resolve_region_mark > throw:20",
@@ -5464,20 +5494,20 @@
 		{
 			"site": "packages/compiler/src/region/transform.ts > FileCompilation > assert_portable_children > throw:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
-			"test": "packages/compiler/test/audit-fixes.test.ts",
-			"name": "rejects host children on defer (lakes belong inside the island component)"
+			"test": "packages/compiler/test/transform-edges.test.ts",
+			"name": "%s with %s → %s"
 		},
 		{
 			"site": "packages/compiler/src/region/transform.ts > FileCompilation > visit_usages > throw:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
-			"test": "packages/compiler/test/audit-fixes.test.ts",
-			"name": "errors when marked import is used as dotted Menu.Item"
+			"test": "packages/compiler/test/transform-edges.test.ts",
+			"name": "%s with %s → %s"
 		},
 		{
 			"site": "packages/compiler/src/region/transform.ts > FileCompilation > lower > throw:2",
 			"reason": "a test reaches it: a callback in an island-child snippet that the portable step keeps in place; the throw removed lets the build pass and the test red",
 			"test": "packages/compiler/test/transform-edges.test.ts",
-			"name": "a callback in an island-child snippet that stays in place (it changes page state) is refused"
+			"name": "%s %s → %s"
 		},
 		{
 			"site": "packages/compiler/src/region/transform.ts > FileCompilation > visit_usages > throw:1",
@@ -5513,7 +5543,7 @@
 			"site": "packages/compiler/src/region/transform.ts > TsRegionCompilation > emit_ts_region > throw:1",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
 			"test": "packages/compiler/test/partial-transform.test.ts",
-			"name": "render: live is rejected on a .ts import (svelte-only)"
+			"name": "render: 'live' is refused in a .ts module with its own code"
 		},
 		{
 			"site": "packages/compiler/src/region/transform.ts > TsRegionCompilation > emit_ts_region > throw:2",
@@ -5597,7 +5627,7 @@
 			"site": "packages/compiler/src/vite/index.ts > ogygia > configResolved > catch:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the catch made to rethrow turns the test red",
 			"test": "packages/compiler/test/vite-hooks.test.ts",
-			"name": "an app-dir define that is not JSON keeps the `_app` default, and nothing throws"
+			"name": "the runtime is named under Kit's appDir; a define that is not a name keeps _app"
 		},
 		{
 			"site": "packages/compiler/src/vite/index.ts > ogygia > configResolved > throw:0",
@@ -5902,8 +5932,8 @@
 		{
 			"site": "packages/content/src/macros/code.ts > static_string > throw:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
-			"test": "packages/content/test/constructs-stress.test.ts",
-			"name": "interpolated code source"
+			"test": "packages/content/test/og-code.test.ts",
+			"name": "rejects an interpolated template source (build error)"
 		},
 		{
 			"site": "packages/content/src/macros/code.ts > static_string > throw:1",
@@ -5944,8 +5974,8 @@
 		{
 			"site": "packages/content/src/macros/loaders.ts > emit > throw:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
-			"test": "packages/content/test/constructs-stress.test.ts",
-			"name": "unknown loader method → lists the valid loaders"
+			"test": "packages/content/test/loaders-stress.test.ts",
+			"name": "an unknown loader method is rejected with a helpful message"
 		},
 		{
 			"site": "packages/content/src/macros/regions.ts > rewrite_regions > throw:0",
@@ -5956,8 +5986,8 @@
 		{
 			"site": "packages/content/src/markdown/frontmatter.ts > indent_of > throw:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
-			"test": "packages/content/test/frontmatter.test.ts",
-			"name": "tabs used for indentation are rejected"
+			"test": "packages/content/test/frontmatter-errors.test.ts",
+			"name": "a tab indent"
 		},
 		{
 			"site": "packages/content/src/markdown/frontmatter.ts > read_flow_plain > throw:0",
@@ -5968,20 +5998,20 @@
 		{
 			"site": "packages/content/src/markdown/frontmatter.ts > parse_mapping > throw:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
-			"test": "packages/content/test/content.test.ts",
-			"name": "rejects broken yaml as invalid frontmatter, naming what the parser stopped at"
+			"test": "packages/content/test/frontmatter-errors.test.ts",
+			"name": "an empty key"
 		},
 		{
 			"site": "packages/content/src/markdown/frontmatter.ts > parseFrontmatter > catch:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the catch body emptied turns the test red",
-			"test": "packages/content/test/content.test.ts",
-			"name": "rejects broken yaml as invalid frontmatter, naming what the parser stopped at"
+			"test": "packages/content/test/frontmatter-errors.test.ts",
+			"name": "an empty key"
 		},
 		{
 			"site": "packages/content/src/markdown/frontmatter.ts > parseFrontmatter > throw:1",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
-			"test": "packages/content/test/content.test.ts",
-			"name": "rejects broken yaml as invalid frontmatter, naming what the parser stopped at"
+			"test": "packages/content/test/frontmatter-errors.test.ts",
+			"name": "an empty key"
 		},
 		{
 			"site": "packages/content/src/markdown/frontmatter.ts > parseFrontmatter > throw:0",
@@ -6956,10 +6986,28 @@
 			"name": "a writable with a method added"
 		},
 		{
+			"site": "packages/rewrite/src/pass.ts > rewrite_pass > cut > abort:0",
+			"reason": "a request cancelled midway leaves the pass's work undone: the pass says so, and no store keeps the page",
+			"test": "packages/rewrite/test/render-cut.test.ts",
+			"name": "a page whose request was cancelled before its elements rendered is cut, naming the cancel"
+		},
+		{
 			"site": "packages/compiler/src/vite/server-marks.ts > server_marks > not-ok:0",
 			"reason": "a module the parser refuses gets no marks; proved by hand: reading the program anyway throws and turns the test red",
-			"test": "packages/compiler/test/server-marks.test.ts",
+			"test": "packages/compiler/test/server-marks-component.test.ts",
 			"name": "leaves a module that does not parse alone"
+		},
+		{
+			"site": "packages/core/src/portable-form.ts > swap > throw:0",
+			"reason": "a test hands a Map cut off from Map.prototype and asserts the coded refusal naming the prop",
+			"test": "packages/core/test/props-proto-chain.test.ts",
+			"name": "a Map whose prototype is a null-prototype object is refused, never crossing as an empty object"
+		},
+		{
+			"site": "packages/core/src/server/devalue-text.ts > devalue_text > FALSE_PLAIN > throw:0",
+			"reason": "a test hands the wire an object whose prototype is a null-prototype object of the app and asserts the coded refusal",
+			"test": "packages/core/test/props-proto-chain.test.ts",
+			"name": "an object whose prototype is a null-prototype object of the app is refused, never crossing without it"
 		}
 	],
 	"impossible": [
@@ -7411,7 +7459,6 @@
 		"packages/devtools/src/build/profiler-maps.ts > fill_profiler_maps > catch:1",
 		"packages/devtools/src/build/profiler-maps.ts > fill_profiler_maps > catch:2",
 		"packages/devtools/src/build/profiler-maps.ts > fill_profiler_maps > catch:3",
-		"packages/devtools/src/build/profiler-maps.ts > fill_profiler_maps > catch:4",
 		"packages/devtools/src/build/profiler-maps.ts > maps_app_code > parse:0",
 		"packages/devtools/src/build/profiler-maps.ts > maps_app_code > catch:0",
 		"packages/devtools/src/build/profiler-maps.ts > slim_map > parse:0",

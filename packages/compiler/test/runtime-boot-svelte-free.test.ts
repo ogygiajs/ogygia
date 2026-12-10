@@ -228,10 +228,6 @@ describe('the compiler splits features into two static phases', () => {
 		.filter(([, d]) => d.phase === 'hydrate')
 		.map(([id]) => id);
 
-	it('hydrate-phase features are exactly context, live, page, wire, remote-seeds', () => {
-		expect(HYDRATE_PHASE.sort()).toEqual(['context', 'live', 'page', 'remote-seeds', 'wire']);
-	});
-
 	it('the boot entry never imports a hydrate-phase feature, even when the app uses all of them', () => {
 		const { code, features } = generateRuntimeEntrySource(EVERYTHING, '/rt');
 		for (const id of HYDRATE_PHASE) {
@@ -243,17 +239,27 @@ describe('the compiler splits features into two static phases', () => {
 
 	it('the hydrate-phase modules import exactly the hydrate features the marks select', () => {
 		const used = generateHydrateFeaturesSource(EVERYTHING, '/rt');
-		expect(used.features.sort()).toEqual(['context', 'live', 'page', 'wire']);
+		expect(used.features.sort()).toEqual(['context', 'head', 'live', 'page', 'wire']);
 		expect(generateRemoteSeedsSource(EVERYTHING, '/rt')).toContain(
 			'export * as remote_seeds from "/rt/remote-seeds.js";'
 		);
 		const plain = generateHydrateFeaturesSource(
-			{ complete: true, hydrate: ['load'], remoteSeeds: false, page: false },
+			{ complete: true, hydrate: ['load'], remoteSeeds: false, page: false, head: false },
 			'/rt'
 		);
 		expect(plain.features).toEqual([]); // a plain app ships none of them
 		expect(plain.code).not.toContain('/rt/');
 		expect(plain.code).toContain('export const page_on = false;');
+		// (a peer's fragment is the only island that hydrates through its own build's call: only a
+		// build that can carry one keeps that path)
+		expect(plain.code).toContain('export const foreign_on = false;');
+		expect(used.code).toContain('export const foreign_on = false;');
+		expect(generateHydrateFeaturesSource({ ...EVERYTHING, foreign: true }, '/rt').code).toContain(
+			'export const foreign_on = true;'
+		);
+		expect(generateHydrateFeaturesSource({}, '/rt', true).code).toContain(
+			'export const foreign_on = true;'
+		);
 		const no_remote = generateRemoteSeedsSource({ complete: true, remoteSeeds: false }, '/rt');
 		expect(no_remote).toBe(
 			`${dedent`

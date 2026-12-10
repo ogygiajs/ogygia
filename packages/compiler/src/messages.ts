@@ -144,6 +144,25 @@ export const BUILD_ERRORS = {
 			with \`OGYGIA_RULES=1\`.
 		`
 	},
+	island_marks_missed: {
+		text: (a: { features: string; modules: string }): string => prose`
+			Island code in ${a.modules} needs the runtime's ${a.features}, but the build left it out:
+			ogygia could not see that code when it picked the runtime's features.
+		`,
+		details: (): string => prose`
+			Before a client build, ogygia follows each island's imports to pick what the runtime
+			carries: \`head\` when island code may render \`<svelte:head>\`, \`page\` when it reads
+			Kit's page (\`$app/state\`, \`$app/stores\`, \`$app/navigation\`). At the build's end it
+			checks that pick against every module island code reached in the bundler's finished graph.
+			Here island code reached one the walk never saw, and the runtime would have run without the
+			code for it: a head written twice, or an island reading an empty page.
+
+			The walk reads the imports a module spells out. An import a preprocessor, a plugin or a
+			macro writes is seen only by the bundler. Import the module with a static import (or a
+			literal \`import()\`) from an island-side file, so the build sees it up front. If the
+			module is imported that way already, ${BUG}
+		`
+	},
 	island_graph_unmatched: {
 		text: (a: { count: number }): string => prose`
 			The bundler's module graph holds none of the ${a.count} modules ogygia marked as island
@@ -369,9 +388,16 @@ export const BUILD_ERRORS = {
 		`
 	},
 	region_dotted_tag: {
-		text: (a: { host: string; tag: string; import: string }): string => prose`
+		text: (a: {
+			host: string;
+			tag: string;
+			import: string;
+			wake_key: string;
+			render_key: string;
+		}): string => prose`
 			${a.host}: dotted tag \`<${a.tag}>\` is not supported for region import '${a.import}'.
-			Import the leaf component with \`with { hydrate|defer }\` instead.
+			Import the leaf component on its own with \`with { ${a.wake_key}: '…' }\` (or
+			\`with { ${a.render_key}: '…' }\`) instead.
 		`,
 		details: (): string => prose`
 			A marked import becomes one region, so the build cannot reach a component hanging off it
@@ -517,7 +543,7 @@ export const BUILD_ERRORS = {
 
 			Features beyond regions are Vite plugins listed beside \`ogygia()\` in vite.config:
 			\`content()\` from \`@ogygia/content/vite\`, \`devtools()\` from \`@ogygia/devtools/vite\`,
-			\`postrender()\` from \`@ogygia/postrender/vite\`, \`barrels()\` from \`@ogygia/barrels\`
+			\`postrender()\` from \`@ogygia/postrender/vite\`, \`barrels()\` from \`@ogygia/barrels/vite\`
 			(once the \`barrels\` option). Form continuity is
 			\`router: { forms: false }\`. Check the key against the options the message lists.
 		`

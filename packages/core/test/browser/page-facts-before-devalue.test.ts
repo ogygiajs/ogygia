@@ -8,6 +8,7 @@ import { expect, test, vi } from 'vitest';
 import { stringify } from 'devalue';
 import { link_boot } from '../../src/runtime/boot-link.ts';
 import { init } from '../../src/runtime/lazy-link.ts';
+import type { NavLink } from '../../src/runtime/boot-link.ts';
 import { devalue } from '../../src/runtime/devalue-lane.ts';
 import { region_fragment } from './_html.ts';
 import { prepare_spa_document, seed_page_once } from '../../src/runtime/seeds.ts';
@@ -26,13 +27,13 @@ test('facts a hole brought before devalue loaded join page.data once it has, nev
 	// an island that woke before the answer hydrates now, devalue still not loaded
 	seed_page_once();
 	// the held island's wake loads devalue, and its hydrate asks again
-	await boot_link()[L_LOAD_DEVALUE]();
+	await (boot_link() as NavLink)[L_LOAD_DEVALUE]();
 	seed_page_once();
 	expect((page_state.data as { who?: string }).who).toBe('hole');
 });
 
 test('facts that do not parse are skipped, the readable ones still join, and dev says why', async () => {
-	await boot_link()[L_LOAD_DEVALUE]();
+	await (boot_link() as NavLink)[L_LOAD_DEVALUE]();
 	seed_page_once();
 	const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
 	try {

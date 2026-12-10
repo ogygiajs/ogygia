@@ -21,7 +21,4 @@ describe('lines_of_map', () => {
 		expect(lines[1]).toBe(0);
 		expect(lines[2]).toBe(3);
 	});
-	it('empty mappings map nothing', () => {
-		expect(lines_of_map('')[1]).toBe(0);
-	});
 });

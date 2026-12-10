@@ -27,6 +27,7 @@ import { wire } from './live-transport.ts';
 import { register_kind, mint, resolve, type Ref } from './ref.ts';
 import { OgygiaError, warn } from './messages/island.ts';
 import { store_refused } from './callback-refused.ts';
+import { builtin_proto } from './portable-form.ts';
 
 /** Brand on an `og_derived` store: the RECIPE (sources + formula) it was made from. */
 const DERIVED_BRAND = Symbol.for('ogygia.derived');
@@ -180,8 +181,8 @@ export interface StoreMember {
 
 /**
  * The members a store has beyond subscribe, set and update, under string or symbol keys: its own,
- * then its prototypes', up to a built-in's prototype (one with no prototype of its own, any
- * realm's; a global constructor's; one whose constructor is native code). A getter or setter is an
+ * then its prototypes', up to a built-in's prototype (`builtin_proto`: this realm's, another
+ * realm's native one, or Buffer's). A getter or setter is an
  * accessor, read from its descriptor and never run. A Proxy store's traps (`ownKeys`,
  * `getOwnPropertyDescriptor`, `getPrototypeOf`) are the store's own code, and they run.
  */
@@ -189,7 +190,7 @@ export function store_methods(store: object): StoreMember[] {
 	const out: StoreMember[] = [];
 	for (
 		let o: object | null = store;
-		o && (o === store || !is_builtin_prototype(o));
+		o && (o === store || !builtin_proto(o));
 		o = Object.getPrototypeOf(o) as object | null
 	)
 		for (const key of Reflect.ownKeys(o)) {
@@ -199,34 +200,6 @@ export function store_methods(store: object): StoreMember[] {
 			if (d.get || d.set) out.push({ name, accessor: true });
 			else if (typeof d.value === 'function') out.push({ name, accessor: false });
 		}
-	return out;
-}
-
-let builtin_prototypes: ReadonlySet<object> | undefined;
-
-const NATIVE_CODE = /\{\s*\[native code\]\s*\}\s*$/;
-
-function is_builtin_prototype(o: object): boolean {
-	if (Object.getPrototypeOf(o) === null) return true;
-	if ((builtin_prototypes ??= global_prototypes()).has(o)) return true;
-	const ctor: unknown = Object.getOwnPropertyDescriptor(o, 'constructor')?.value;
-	return (
-		typeof ctor === 'function' &&
-		Object.getOwnPropertyDescriptor(ctor, 'prototype')?.value === o &&
-		NATIVE_CODE.test(Function.prototype.toString.call(ctor))
-	);
-}
-
-function global_prototypes(): ReadonlySet<object> {
-	const out = new Set<object>();
-	for (const name of Object.getOwnPropertyNames(globalThis)) {
-		const value = Object.getOwnPropertyDescriptor(globalThis, name)?.value as unknown;
-		const proto: unknown =
-			typeof value === 'function'
-				? Object.getOwnPropertyDescriptor(value, 'prototype')?.value
-				: null;
-		if (proto !== null && typeof proto === 'object') out.add(proto);
-	}
 	return out;
 }
 

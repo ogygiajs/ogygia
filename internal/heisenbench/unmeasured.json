@@ -33,6 +33,10 @@
 			"reason": "only for a URL holding [, ( or //, which no build or dev URL does; one probe of Kit's asset(); proven in packages/core/test/kit-paths.test.ts"
 		},
 		{
+			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > island_marks_missed > details",
+			"reason": "a message table entry: wording only, built once when a client build stops"
+		},
+		{
 			"id": "packages/compiler/src/messages.ts > WARNED > macro_script_unparsed > details",
 			"reason": "a message table entry: wording only"
 		},
@@ -207,6 +211,22 @@
 		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > carry_value",
 			"reason": "only after a hydrate failed: a field's value, checked or selected state copied to its server copy, constant work; proven in packages/core/test/browser/hydrate-said.test.ts (#2437)"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > own_root",
+			"reason": "only after a hydrate failed, per element of the region: a shadowRoot read and, when it has one, one registry lookup, constant work; proven in packages/core/test/browser/hydrate-said.test.ts (#2591)"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > slots_by_hand",
+			"reason": "only after a hydrate failed, per element of the region: own_root and, when it has a root, one slotAssignment read, constant work; proven in packages/core/test/browser/hydrate-said.test.ts (#2591)"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > attrs_back",
+			"reason": "only after a hydrate failed: the region's attributes set back to those it had as its hydrate began, one pass over each list, a handful of attributes; proven in packages/core/test/browser/hydrate-said.test.ts (#2592)"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > attrs_back > some:0~a30c43",
+			"reason": "only after a hydrate failed, per attribute of the region: two compares, constant work"
 		},
 		{
 			"id": "packages/core/src/runtime/resolved-url.ts > ResolvedUrls > forget",
@@ -549,6 +569,18 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
+			"id": "packages/core/src/server/personal-response.ts > uncached",
+			"reason": "two header writes on a Response, once per personal or cut answer; a Response is not cloneable"
+		},
+		{
+			"id": "packages/machine/src/ports/noted.ts > say",
+			"reason": "one optional call on the platform, rules builds only; a production build folds every call site out"
+		},
+		{
+			"id": "packages/rewrite/src/pass.ts > rewrite_pass > cut",
+			"reason": "one read of the signal and a field, once per page or hole answer a store or cache is about to keep"
+		},
+		{
 			"id": "packages/rewrite/src/pass.ts > Outside > #put",
 			"reason": "at most four calls per chunk with a rewritten element (the waiting items, the stand-in style, the meta, the sheets), each a short insertion; it writes to the live response (not replayable); test/used-by.test.ts and test/rewrite.test.ts prove each placement"
 		},
@@ -655,10 +687,6 @@
 		{
 			"id": "packages/content/src/macros/loaders.ts > stamp_folder_roots > walk:1~e190cb",
 			"reason": "build time, per module that imports folder from @ogygia/content and globs: the import scan of stamp_folder_roots; proven in packages/content/test/folder-root.test.ts"
-		},
-		{
-			"id": "packages/content/src/macros/loaders.ts > stamp_folder_roots > walk:1~e53a83",
-			"reason": "build time, the call scan of stamp_folder_roots, one visit per AST node of such a module; proven in packages/content/test/folder-root.test.ts"
 		},
 		{
 			"id": "packages/content/src/macros/loaders.ts > stamp_folder_roots > sort:0~3f1f91",
@@ -1333,26 +1361,6 @@
 			"reason": "runs when the garbage collector frees a flights: one Set delete, never on a timeline a bench can drive; proven in packages/machine/test/process.node.test.ts"
 		},
 		{
-			"id": "packages/ogygia/src/cli.ts > findIndex:0~c23c6f",
-			"reason": "command line, once per `ogygia` run: finds the first flag among a few argv words before the removed-command message; proven in packages/ogygia/test/bin.test.ts"
-		},
-		{
-			"id": "packages/ogygia/src/internal/messages.ts > OGYGIA_ERRORS > cli_transform_failed > details",
-			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/ogygia/src/internal/messages.ts > OGYGIA_ERRORS > cli_transform_failed > text",
-			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/ogygia/src/internal/messages.ts > OGYGIA_ERRORS > command_removed > details",
-			"reason": "a message table entry: wording only, printed once per `ogygia` run; proven in packages/ogygia/test/bin.test.ts"
-		},
-		{
-			"id": "packages/ogygia/src/internal/messages.ts > OGYGIA_ERRORS > command_removed > text",
-			"reason": "a message table entry: wording only, printed once per `ogygia` run; proven in packages/ogygia/test/bin.test.ts"
-		},
-		{
 			"id": "packages/postrender/src/registry.ts > retracting",
 			"reason": "reads the module's store writes in flight (hidden state), a walk of the few out; proven in packages/postrender/test/plugin.test.ts and packages/postrender/test/sim.test.ts"
 		},
@@ -2023,10 +2031,6 @@
 		{
 			"id": "packages/core/src/server/shared-cache.ts > note_shared_lifetime",
 			"reason": "one WeakMap set keyed by the page Request (not cloneable), constant work; proven in packages/core/test/shared-cache.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/early-holes-csp.ts > add_early_holes_csp",
-			"reason": "a response's two CSP headers read and set (Headers, not cloneable), linear in the policy; proven in packages/core/test/early-holes-csp.test.ts through with_early_holes_csp"
 		},
 		{
 			"id": "packages/core/src/server/early-holes-csp.ts > with_hash > some:0~a1ce32",
@@ -3049,20 +3053,16 @@
 			"reason": "asked only by a cache that would keep a render (a cached hole's key, a kept render's check), never by a render no cache keeps: one native SHA-256 of the data answer's text the lookup already read, once per looked-up facts, a field read after; proven in packages/core/test/hole-cache-page-visitor.test.ts"
 		},
 		{
-			"id": "packages/core/src/server/render-page.ts > LookedUpFacts > constructor",
-			"reason": "once per looked-up page facts a render reads: one field write; proven in packages/core/test/hole-cache-page-visitor.test.ts"
+			"id": "packages/core/src/region.ts > make_inline_awaitable > defineProperty:2~b18ea7 > value > run > kit_page_answer:0~bbe862",
+			"reason": "once per inline region awaited on the server: one Svelte render of a live component (not replayable) and its facts tail, in its own read set; packages/core/test/remote-region-page-lookup.test.ts runs it (#2580)"
 		},
 		{
-			"id": "packages/core/src/server/render-page.ts > facts_read",
-			"reason": "per read of looked-up page.data in a render for a page: one WeakMap read (and one LookedUpFacts the first time), no hashing; proven in packages/core/test/render-cache-page-identity.test.ts"
+			"id": "packages/core/src/dev-server.ts > shared:0~03d412 > make",
+			"reason": "builds the process slot's first value once per process (false until core's handle module writes it), constant work; packages/devtools/e2e/profiler-dev-open.spec.ts and profiler-node-env.spec.ts check both answers (#2697)"
 		},
 		{
 			"id": "packages/core/src/server/render-page.ts > render_page_facts_tag",
 			"reason": "once per cached hole that reads page.data (the islands endpoint's key, a request not cloneable): two WeakMap reads and the facts' tag, hashed once per looked-up facts; proven in packages/core/test/hole-cache-page-visitor.test.ts"
-		},
-		{
-			"id": "packages/core/src/plugin/reads.ts > ReadSet > ask",
-			"reason": "once per island that asks for page.data keys in a render for a page (Region.svelte's record): one merge_seed_ask per set up the chain (two or three sets); proven in packages/core/test/hole-cache-page-visitor.test.ts"
 		},
 		{
 			"id": "packages/core/src/server/page-facts.ts > answering_lookup",
@@ -3373,6 +3373,14 @@
 			"reason": "answers true once the store's write settled, constant work; proven in packages/postrender/test/requests.test.ts"
 		},
 		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > cut_response_unmarked > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > cut_response_unmarked > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
 			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > personal_response_unmarked > details",
 			"reason": "a message table entry: wording only"
 		},
@@ -3427,6 +3435,14 @@
 		{
 			"id": "packages/core/src/runtime/region-sheets.ts > use_sheets",
 			"reason": "browser only: records the head sheets a region's painted answer uses (a WeakMap write keyed by a live element, not cloneable), constant work; proven in apps/palaestra/e2e/hole-kept-sheet.spec.ts (#275)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-sheets.ts > find_same",
+			"reason": "browser only (a live head, and a link's resolved href the node DOM shim does not resolve): one head query, or one pass over the head's links, per sheet place_sheet places; packages/core/test/browser/region-sheets-place.test.ts runs it in three engines (#2583)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-sheets.ts > use_code_sheets > map:0~40ade7",
+			"reason": "browser only: one place_sheet per stylesheet an island file's preloader added, keyed by a live link (not cloneable), constant work each; packages/core/test/browser/nav-reused-sheet-kept.test.ts runs it in three engines (#2583)"
 		},
 		{
 			"id": "packages/core/src/runtime/region-sheets.ts > place_sheet",
@@ -3623,10 +3639,6 @@
 		{
 			"id": "packages/rewrite/src/check.ts > check_event",
 			"reason": "builds a RequestEvent stand-in for .check() and .html(): not cloneable, constant work"
-		},
-		{
-			"id": "packages/rewrite/src/check.ts > splice",
-			"reason": ".check()'s assembly of one test document: a test's entry, not a request path"
 		},
 		{
 			"id": "packages/rewrite/src/index.ts > rewrite",
@@ -4090,7 +4102,7 @@
 		},
 		{
 			"id": "packages/devtools/src/profiler/maps-browser.ts > read_profiler_maps",
-			"reason": "the browser stand-in answers null, constant; the devtools suite is not recorded (proven in packages/devtools/test/profiler-maps-browser.test.ts)"
+			"reason": "the browser stand-in answers null, constant; the devtools suite is not recorded"
 		},
 		{
 			"id": "packages/devtools/src/profiler/maps-server.ts > read_profiler_maps",
@@ -4101,7 +4113,7 @@
 			"reason": "reads the one export of the server build's profiler-maps module, which exists only inside a built app; constant work"
 		},
 		{
-			"id": "packages/barrels/src/index.ts > barrels > log",
+			"id": "packages/barrels/src/vite.ts > barrels > log",
 			"reason": "the console fallback before configResolved hands the plugin Vite's logger (never reached in a build: configResolved runs first); the logger path is benched in packages/barrels/bench/barrels.bench.ts"
 		},
 		{
@@ -4215,6 +4227,14 @@
 		{
 			"id": "packages/devtools/src/build/dev-meta.ts > dev_meta_plugin > configureServer > use:0~2175f9",
 			"reason": "dev only: sets one response header and passes on, constant work"
+		},
+		{
+			"id": "packages/devtools/src/ships.ts > decisions:0~f7ab3d > decide",
+			"reason": "once per build, when devtools() reads its options: four boolean reads; every row is listed and checked in packages/devtools/test/devtools-client-realms.test.ts (#2619)"
+		},
+		{
+			"id": "packages/devtools/src/vite.ts > realms",
+			"reason": "once per build, when devtools() makes its plugin: up to two import.meta.resolve calls; packages/devtools/test/devtools-client-realms.test.ts checks each row's paths (#2619)"
 		},
 		{
 			"id": "packages/devtools/src/vite.ts > devtools > dev_meta_plugin:0~479109",
@@ -4947,6 +4967,18 @@
 		{
 			"id": "packages/core/src/runtime/island-warm.ts > make_warms > trustedPlainFlights:0~54cae6 > run > onRaise:0~1a69dd",
 			"reason": "browser only: a more urgent warm joins one whose import is already on the wire, and its graph links are raised (one preload_island_graph call, measured by its own bench)"
+		},
+		{
+			"id": "packages/core/src/runtime/router-nav.ts > nav_link",
+			"reason": "the navigation's one read of the boot link, a check of one place and a cast; constant work; its refusal proven in packages/core/test/lazy-link.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/boot-link.ts > kit_boot",
+			"reason": "a build word's pick between two constants, made once as the boot makes its link; constant work; proven in packages/core/test/browser/boot-link-index.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/boot-link.ts > graph_reader",
+			"reason": "a build word's pick between two functions, made once as the boot makes its link; constant work; proven in packages/core/test/browser/island-graph-preload.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/boot-link.ts > no_graph",
@@ -6217,10 +6249,6 @@
 			"reason": "a message's one line for the build error: a template over its detail, printed once when the build fails"
 		},
 		{
-			"id": "packages/compiler/src/driver.ts > prescan_rel",
-			"reason": "build only: one path relativize per prescanned module a plugin hook claims, constant work"
-		},
-		{
 			"id": "packages/compiler/src/messages.ts > WARNED > plugin_not_listed > details",
 			"reason": "a message's prose for its docs page and build warning: constant text, printed once per unlisted plugin"
 		},
@@ -7417,8 +7445,16 @@
 			"reason": "the dev boundary check's wording: one name per store member a store would lose, a handful per store"
 		},
 		{
-			"id": "packages/core/src/region-snippet.ts > read_failed",
-			"reason": "only after reading an island's props threw: one probe per prop to name the one that threw, then one coded error; proven in packages/core/test/plain-function-prop.test.ts"
+			"id": "packages/core/src/messages/core.ts > ERRORS > value_lost_its_prototype > text",
+			"reason": "an error's one-line text: one template string, only when a value cut off from its prototype is refused"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > ERRORS > value_lost_its_prototype > details",
+			"reason": "an error's details: one template string, only when a value cut off from its prototype is refused"
+		},
+		{
+			"id": "packages/core/src/portable-form.ts > Builtins > static typed_proto",
+			"reason": "one cached read of the typed array prototype, only for a typed array or DataView: a field read after the first call"
 		},
 		{
 			"id": "packages/core/src/messages/core.ts > ERRORS > snippet_freeze_not_installed > text",
@@ -9489,10 +9525,6 @@
 			"reason": "build time, once per build: the warmed and the noted files, encoded side by side with sharp (or read from the store); the e2e static and base builds run it"
 		},
 		{
-			"id": "packages/image/src/vite/build-files.ts > unmark",
-			"reason": "build time, once per build: the warmed and the noted files, encoded side by side with sharp (or read from the store); the e2e static and base builds run it"
-		},
-		{
 			"id": "packages/image/src/vite/build-files.ts > unmarked",
 			"reason": "build time, once per prerendered file that holds the build's mark: one Buffer indexOf per mark and a scheme check of 6 bytes; test/build-write.test.ts and the e2e static and base builds run it"
 		},
@@ -10231,10 +10263,6 @@
 		{
 			"id": "packages/image/src/vite/build-files.ts > late_run",
 			"reason": "build time, once per watch rebuild: one path, no folder made; test/build-write.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > live_run",
-			"reason": "build time, a few times per build: one file system check; test/build-write.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/vite/build-files.ts > new_run",
@@ -11653,14 +11681,6 @@
 			"reason": "walks one store's own and prototype keys, only for a store with no factory tag; proven in packages/core/test/plain-function-prop.test.ts"
 		},
 		{
-			"id": "packages/core/src/store-transport.ts > is_builtin_prototype",
-			"reason": "one set lookup per prototype store_methods walks, only for a store with no factory tag; proven in packages/core/test/plain-function-prop.test.ts"
-		},
-		{
-			"id": "packages/core/src/store-transport.ts > global_prototypes",
-			"reason": "runs once per process, the first time an untagged store's methods are read: one pass over globalThis's own names; proven in packages/core/test/plain-function-prop.test.ts"
-		},
-		{
 			"id": "packages/core/src/callback-refused.ts > refused_within",
 			"reason": "only after a refusal in Kit's transport: one coded error built, constant work; proven in packages/core/test/plain-function-prop.test.ts"
 		},
@@ -11687,6 +11707,74 @@
 		{
 			"id": "packages/core/src/region-server.browser.ts > say_left_behind",
 			"reason": "the browser's stand-in: does nothing, and the browser never leaves a context key behind"
+		},
+		{
+			"id": "packages/devtools/src/messages/build.ts > DEVTOOLS_BUILD_WARNINGS > devtools_module_map_left_out > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/devtools/src/messages/build.ts > DEVTOOLS_BUILD_WARNINGS > devtools_module_map_left_out > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > rule_empty_region_style > details",
+			"reason": "a rule's message wording (dev and e2e only), constant text; said in packages/core/test/browser/empty-region-style-rule.test.ts"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > rule_empty_region_style > text",
+			"reason": "a rule's message wording (dev and e2e only), constant text; said in packages/core/test/browser/empty-region-style-rule.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/rules.ts > empty_region_styled",
+			"reason": "browser only, dev and e2e builds: the runtime rules over the live page; proven in packages/core/test/browser/empty-region-style-rule.test.ts and read at the end of every palaestra e2e spec"
+		},
+		{
+			"id": "packages/core/src/server/early-holes-csp.ts > with_sources > map:0~cd887f#2",
+			"reason": "one source's hash read, constant work; proven in packages/core/test/early-holes-csp.test.ts"
+		},
+		{
+			"id": "packages/federation/src/serve.ts > with_empty_region_style",
+			"reason": "one search of a widget's HTML for a region, linear in the HTML, once per widget answer; proven in packages/federation/test/empty-region-style.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/inline-styles.ts > shared:0~122947 > make",
+			"reason": "makes one empty map, once per process: the hash of each inlined sheet by href"
+		},
+		{
+			"id": "packages/core/src/server/inline-styles.ts > shared:0~8c1cc5 > make",
+			"reason": "makes one empty WeakMap, once per process: the inlined sheets noted per request"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > ERRORS > region_visible_empty > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > ERRORS > region_visible_empty > text",
+			"reason": "a message table entry: wording only; said in packages/core/test/browser/visible-empty-hint.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #connect > once:1~6c8861",
+			"reason": "dev only, folds out of production: logs one message once per entry (not replayable), constant work; proven in packages/core/test/browser/visible-empty-hint.test.ts"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > rule_blank_region_boxed > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > rule_blank_region_boxed > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/runtime/rules.ts > blank_regions_boxed",
+			"reason": "browser only, dev and e2e builds: the runtime rules over the live page; proven in packages/core/test/browser/empty-region-style-rule.test.ts and read at the end of every palaestra e2e spec"
+		},
+		{
+			"id": "packages/core/src/runtime/blank.ts > is_blank",
+			"reason": "browser only, and only in builds with the visible feature (folded out of the rest): a region's direct children, read when a visible wake's watch asks for the blank mark and at each settle of an element that watch's tracker marks, never for a watch that did not ask; it stops at the first element child (one property read) or the first text that shows, so it reads at most the region's own comments and whitespace text; blank-region.test.ts runs it in three engines"
+		},
+		{
+			"id": "packages/core/src/runtime/viewport.ts > Tracker > #unmark",
+			"reason": "browser only, and only in builds with the visible feature: once per end of a watch that asked for the blank mark; a set delete, then at most one map read per tracker (one tracker per distinct root margin, so one to three on a page); blank-region.test.ts runs it in three engines"
 		}
 	]
 }

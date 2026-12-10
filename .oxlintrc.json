@@ -52,6 +52,7 @@
 		"ogygia/html-sink": "error",
 		"ogygia/one-markup-walk": "error",
 		"ogygia/one-hash": "error",
+		"ogygia/one-message-link": "error",
 		"ogygia/compiler-boundary": "error",
 		"ogygia/dispose-by-close": "error",
 		"ogygia/runes-as-fields": "error",

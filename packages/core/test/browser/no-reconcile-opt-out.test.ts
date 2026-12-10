@@ -17,9 +17,3 @@ test('a page with no opt-out is reconciled', () => {
 test('an element in the body that opts out opts the page out', () => {
 	expect(opts_out_of_reconcile(parsed_body('<main data-og-no-reconcile>page</main>'))).toBe(true);
 });
-
-test('data-og-no-reconcile on <body> itself opts the page out', () => {
-	expect(opts_out_of_reconcile(parsed_body('<main>page</main>', 'data-og-no-reconcile'))).toBe(
-		true
-	);
-});

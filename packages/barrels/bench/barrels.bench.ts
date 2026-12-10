@@ -13,7 +13,7 @@ import type {
 	StayedAnswer
 } from '@ogygia/compiler/vite';
 import { BARREL_LEFT_REASONS } from '@ogygia/core/contract';
-import { barrels } from '../src/index.ts';
+import { barrels } from '../src/vite.ts';
 import { BarrelLeftTable } from '../src/left.ts';
 import { BARRELS_WARNINGS } from '../src/messages.ts';
 import { format_report, fresh_report } from '../src/report.ts';

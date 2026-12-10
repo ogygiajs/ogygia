@@ -1,8 +1,8 @@
 ---
-title: '@ogygia/barrels'
+title: '@ogygia/barrels/vite'
 summary: The barrels() plugin and its options.
 ---
 
 This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source.
 
-> MODULE: @ogygia/barrels
+> MODULE: @ogygia/barrels/vite

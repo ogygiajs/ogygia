@@ -425,20 +425,12 @@ every step from the start. A step is named by its action (`ObserverHearsAndMoves
 lists them all. A broken liveness property ends with the loop the run goes round for ever ("Then
 it goes back to step 8"), or "Then nothing more happens, for ever" when it stops short.
 
-## When a model finds a real bug
-
-The code does what a planted bug does. Prove it in the code first, as AGENTS.md says: a test that
-fails on main, run and noted, in its own commit, then the fix. If the fix is large, file an issue
-(label `bug`) and add the planted bug's name to the model's `today` list until it is fixed.
-
 ## Decided by a model
 
 - **A move inside a move.** `go()` is synchronous and answers at once, and a cleanup's throw is the
   move's, so a move made inside app code that a move called runs at once. What hears moves does
   not nest: a move made while observers are being told is told after the move being told, to every
   observer (`designs/Moves.tla`; the code used to tell it at once, inside the first observer).
-- **A parent closed inside its child's close** runs its own cleanups once the child's close is
-  done (`designs/Scope.tla`). The code does not yet (#2368): `Scope` lists it in `today`.
 - **A cleanup given to that parent after it was marked closed** runs at once, as one given to any
   closed scope does, even while the child still has cleanups to run (`AtOnceWhenClosed`). It was
   given after the close began, so it is not one of the parent's own cleanups that the child closes

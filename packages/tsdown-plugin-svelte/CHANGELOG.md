@@ -1,5 +1,11 @@
 # @ogygia/tsdown-plugin-svelte
 
+## 1.1.3
+
+### Patch Changes
+
+- [#2625](https://github.com/ogygiajs/ogygia/pull/2625) [`6e4912b`](https://github.com/ogygiajs/ogygia/commit/6e4912ba55ec1dbd1af42b01d1ee3f7f071e57f1) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Its `magic-string` dependency now takes the workspace catalog's range, `^1.4.5`, like every other package.
+
 ## 1.1.2
 
 ### Patch Changes

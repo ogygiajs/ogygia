@@ -1,5 +1,5 @@
 import { MarkupCursor, markup_tokens, read_tag, tag_name } from '../markup-walk.ts';
-import { OG_KEPT } from '../wire-markup.ts';
+import { OG_BLANK, OG_KEPT } from '../wire-markup.ts';
 
 /** One attribute that differs between the server's markup and the island's after hydrate. */
 export interface AttrChange {
@@ -57,6 +57,7 @@ const RUNTIME_MARKS = [
 	' data-nested=""',
 	' data-hydrated=""',
 	` ${OG_KEPT}=""`,
+	` ${OG_BLANK}=""`,
 	' data-revalidated=""'
 ];
 

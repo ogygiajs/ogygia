@@ -56,6 +56,8 @@ export interface RealmOptions {
 	node?: boolean;
 	/** Whether this realm takes the rare branch `point` now (the world's buggify swarm); none: never. */
 	buggify?: (realm: string, point: string) => boolean;
+	/** A fact the code recorded in this realm (`noted.say`); none: dropped. */
+	noted?: (realm: string, fact: string, detail: string) => void;
 	/** Whether the realm's tab is hidden now: its animation frames wait until `shown()`, as a
 	 *  browser runs none in a background tab. None: always shown. */
 	hidden?: () => boolean;
@@ -136,6 +138,7 @@ export function platform(
 	| 'Math'
 	| 'crypto'
 	| 'buggify'
+	| 'noted'
 	| 'end'
 > {
 	const name = options.name;
@@ -268,6 +271,7 @@ export function platform(
 		cancelIdleCallback: (id) => clear(id),
 		performance: { now: () => tie.now - born },
 		buggify: (point) => tie.options?.buggify?.(name, point) ?? false,
+		noted: (fact, detail) => tie.options?.noted?.(name, fact, detail),
 		end: () => {
 			tie.end();
 			live.clear();
@@ -409,7 +413,8 @@ export function install(target: object, p: ReturnType<typeof platform>): () => v
 		'cancelIdleCallback',
 		'Date',
 		'Math',
-		'buggify'
+		'buggify',
+		'noted'
 	] as const) {
 		save(t, key);
 		Object.defineProperty(t, key, { value: p[key], writable: true, configurable: true });

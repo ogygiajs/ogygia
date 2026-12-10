@@ -1174,64 +1174,6 @@ test('an island whose hydrate failed with no server copy kept (a region over 512
 	expect(said.filter((s) => s.includes('island_not_put_back'))).toHaveLength(1);
 });
 
-test('an island whose component takes its region off the page and then throws gets the server HTML back in that region', () => {
-	const html = '<p>server</p>';
-	const region = document.createElement('ogygia-region');
-	region.innerHTML = html;
-	document.body.append(region);
-	const thrown = new Error('the component throws');
-	const leaves = (() => {
-		region.remove();
-		throw thrown;
-	}) as unknown as Component<Record<string, unknown>>;
-	expect(() =>
-		hydrate_island(region, '/leaves-then-throws', { default: leaves }, html, true)
-	).toThrow(thrown);
-	expect(region.isConnected, 'the component took it off').toBe(false);
-	expect(region.innerHTML, 'the server HTML, put back').toBe(html);
-});
-
-test('an island whose component set its fields as properties and then threw gets the server’s fields back, with what the visitor typed', () => {
-	const html = [
-		'<input id="said" value="server"><input id="kept" value="server"><input id="ticked" type="checkbox">',
-		'<select id="chosen"><option value="server">s</option><option value="client">c</option></select>',
-		'<select id="grouped"><optgroup label="g"><option value="server">s</option><option value="client">c</option></optgroup></select>'
-	].join('');
-	const region = document.createElement('ogygia-region');
-	region.innerHTML = html;
-	document.body.append(region);
-	region.querySelector<HTMLInputElement>('#kept')!.value = 'typed while it slept';
-	const sets = (() => {
-		const at = <T extends Element>(id: string) => region.querySelector<T>(`#${id}`);
-		const said = at<HTMLInputElement>('said');
-		if (said) said.value = 'client';
-		const ticked = at<HTMLInputElement>('ticked');
-		if (ticked) ticked.checked = true;
-		const chosen = at<HTMLSelectElement>('chosen');
-		if (chosen) chosen.value = 'client';
-		const grouped = at<HTMLSelectElement>('grouped');
-		if (grouped) grouped.value = 'client';
-		throw new Error('the component throws');
-	}) as unknown as Component<Record<string, unknown>>;
-	expect(() =>
-		hydrate_island(region, '/fields-then-throws', { default: sets }, html, true)
-	).toThrow('the component throws');
-	const at = <T extends Element>(id: string) => region.querySelector<T>(`#${id}`)!;
-	expect({
-		said: at<HTMLInputElement>('said').value,
-		kept: at<HTMLInputElement>('kept').value,
-		ticked: at<HTMLInputElement>('ticked').checked,
-		chosen: at<HTMLSelectElement>('chosen').value,
-		grouped: at<HTMLSelectElement>('grouped').value
-	}).toEqual({
-		said: 'server',
-		kept: 'typed while it slept',
-		ticked: false,
-		chosen: 'server',
-		grouped: 'server'
-	});
-});
-
 test('an island whose hydrate failed keeps an open shadow root in its markup, its sheets, and the focus in a field inside it', () => {
 	const html = '<p>before</p><x-shadow-host></x-shadow-host>';
 	const region = document.createElement('ogygia-region');
@@ -1278,4 +1220,211 @@ test('an island whose component changed its region’s own attributes and then t
 		hydrate_island(region, '/attrs-then-throws', { default: changes }, html, true)
 	).toThrow('the component throws');
 	expect([...region.attributes].map((a) => [a.name, a.value])).toEqual(before);
+});
+
+test('an island whose component set its fields as properties and then threw gets the server’s fields back, with what the visitor typed', () => {
+	const html = [
+		'<input id="said" value="server"><input id="kept" value="server"><input id="ticked" type="checkbox">',
+		'<select id="chosen"><option value="server">s</option><option value="client">c</option></select>',
+		'<select id="grouped"><optgroup label="g"><option value="server">s</option><option value="client">c</option></optgroup></select>'
+	].join('');
+	const region = document.createElement('ogygia-region');
+	region.innerHTML = html;
+	document.body.append(region);
+	region.querySelector<HTMLInputElement>('#kept')!.value = 'typed while it slept';
+	const sets = (() => {
+		const at = <T extends Element>(id: string) => region.querySelector<T>(`#${id}`);
+		const said = at<HTMLInputElement>('said');
+		if (said) said.value = 'client';
+		const ticked = at<HTMLInputElement>('ticked');
+		if (ticked) ticked.checked = true;
+		const chosen = at<HTMLSelectElement>('chosen');
+		if (chosen) chosen.value = 'client';
+		const grouped = at<HTMLSelectElement>('grouped');
+		if (grouped) grouped.value = 'client';
+		throw new Error('the component throws');
+	}) as unknown as Component<Record<string, unknown>>;
+	expect(() =>
+		hydrate_island(region, '/fields-then-throws', { default: sets }, html, true)
+	).toThrow('the component throws');
+	const at = <T extends Element>(id: string) => region.querySelector<T>(`#${id}`)!;
+	expect({
+		said: at<HTMLInputElement>('said').value,
+		kept: at<HTMLInputElement>('kept').value,
+		ticked: at<HTMLInputElement>('ticked').checked,
+		chosen: at<HTMLSelectElement>('chosen').value,
+		grouped: at<HTMLSelectElement>('grouped').value
+	}).toEqual({
+		said: 'server',
+		kept: 'typed while it slept',
+		ticked: false,
+		chosen: 'server',
+		grouped: 'server'
+	});
+});
+
+test('an island whose component takes its region off the page and then throws gets the server HTML back in that region', () => {
+	const html = '<p>server</p>';
+	const region = document.createElement('ogygia-region');
+	region.innerHTML = html;
+	document.body.append(region);
+	const thrown = new Error('the component throws');
+	const leaves = (() => {
+		region.remove();
+		throw thrown;
+	}) as unknown as Component<Record<string, unknown>>;
+	expect(() =>
+		hydrate_island(region, '/leaves-then-throws', { default: leaves }, html, true)
+	).toThrow(thrown);
+	expect(region.isConnected, 'the component took it off').toBe(false);
+	expect(region.innerHTML, 'the server HTML, put back').toBe(html);
+});
+
+function shadow_region(html: string): HTMLElement {
+	const region = document.createElement('ogygia-region');
+	region.innerHTML = html;
+	document.body.append(region);
+	return region;
+}
+
+function fail_hydrate(region: HTMLElement, html: string): void {
+	const throws = (() => {
+		throw new Error('the component throws');
+	}) as unknown as Component<Record<string, unknown>>;
+	expect(() =>
+		hydrate_island(region, '/shadow-then-throws', { default: throws }, html, true)
+	).toThrow('the component throws');
+}
+
+test('an island whose hydrate failed keeps the light content a script slotted by hand into a shadow root', () => {
+	const html = '<x-manual-slots><span>light</span></x-manual-slots>';
+	const region = shadow_region(html);
+	const host = region.querySelector('x-manual-slots')!;
+	const root = host.attachShadow({ mode: 'open', slotAssignment: 'manual' });
+	const slot = document.createElement('slot');
+	root.append(slot);
+	slot.assign(host.querySelector('span')!);
+	fail_hydrate(region, html);
+	const now = region.querySelector('x-manual-slots')!.shadowRoot!.querySelector('slot')!;
+	expect(now.assignedNodes().map((n) => n.textContent)).toEqual(['light']);
+	expect(said.filter((s) => s.includes('island_not_put_back'))).toEqual([]);
+	region.remove();
+});
+
+test('an island whose hydrate failed keeps the very shadow root a script attached, so its listeners and the script’s reference still work', () => {
+	const html = '<x-root-listens><b>light</b></x-root-listens>';
+	const region = shadow_region(html);
+	const root = region.querySelector('x-root-listens')!.attachShadow({ mode: 'open' });
+	root.innerHTML = '<button>in the shadow</button>';
+	let heard = 0;
+	root.addEventListener('click', () => heard++);
+	fail_hydrate(region, html);
+	expect(region.querySelector('x-root-listens')!.shadowRoot, 'the same root').toBe(root);
+	root.querySelector('button')!.click();
+	expect(heard, 'the root’s own listener').toBe(1);
+	region.remove();
+});
+
+const SCOPED =
+	typeof (globalThis as { CustomElementRegistry?: unknown }).CustomElementRegistry === 'function' &&
+	'customElementRegistry' in ShadowRoot.prototype;
+
+test.runIf(SCOPED)(
+	'an island whose hydrate failed keeps the scoped registry of a shadow root a script attached',
+	() => {
+		const html = '<x-scoped-root></x-scoped-root>';
+		const region = shadow_region(html);
+		const registry = new CustomElementRegistry();
+		const root = region.querySelector('x-scoped-root')!.attachShadow({
+			mode: 'open',
+			customElementRegistry: registry
+		} as ShadowRootInit);
+		fail_hydrate(region, html);
+		const now = region.querySelector('x-scoped-root')!.shadowRoot as ShadowRoot & {
+			customElementRegistry?: unknown;
+		};
+		expect(now?.customElementRegistry).toBe(registry);
+		expect(now).toBe(root);
+		region.remove();
+	}
+);
+
+test('an island whose hydrate failed with the focus inside a web component’s own shadow root moves no focus to the fresh component and names it lost (#2437 review 9)', () => {
+	const html = '<x-probe2></x-probe2>';
+	const region = shadow_region(html);
+	const field = region.querySelector('x-probe2')!.shadowRoot!.querySelector('input')!;
+	field.value = 'typed';
+	field.focus();
+	fail_hydrate(region, html);
+	const now = region.querySelector('x-probe2')!;
+	expect(now.shadowRoot?.activeElement ?? null, 'nothing focused in the fresh root').toBe(null);
+	expect(document.activeElement).not.toBe(now);
+	expect(said.filter((s) => s.includes('island_not_put_back')).join('')).toContain('x-probe2');
+	region.remove();
+});
+
+test('an island whose hydrate failed keeps what the visitor typed in a field beside a kept shadow host that looks like the host’s own light field', () => {
+	const html = '<x-beside-host><input></x-beside-host><input>';
+	const region = shadow_region(html);
+	const sleep = rootLife();
+	watch_region(sleep, region);
+	region.querySelector('x-beside-host')!.attachShadow({ mode: 'open' }).innerHTML = '<slot></slot>';
+	(region.lastElementChild as HTMLInputElement).value = 'outer';
+	fail_hydrate(region, html);
+	sleep.close();
+	expect((region.lastElementChild as HTMLInputElement).value).toBe('outer');
+	expect(said.filter((s) => s.includes('island_not_put_back'))).toEqual([]);
+	region.remove();
+});
+
+test('an island whose component changed a kept shadow host’s attributes and light content and then threw gets the server’s back on that host', () => {
+	const html = '<x-host-changed class="server"><b>server</b></x-host-changed>';
+	const region = shadow_region(html);
+	const host = region.querySelector('x-host-changed')!;
+	const root = host.attachShadow({ mode: 'open' });
+	root.innerHTML = '<slot></slot>';
+	const changes = (() => {
+		host.className = 'client';
+		host.querySelector('b')!.textContent = 'client';
+		throw new Error('the component throws');
+	}) as unknown as Component<Record<string, unknown>>;
+	expect(() =>
+		hydrate_island(region, '/host-changed-then-throws', { default: changes }, html, true)
+	).toThrow('the component throws');
+	expect(region.innerHTML).toBe(html);
+	expect(region.querySelector('x-host-changed')!.shadowRoot, 'the same root').toBe(root);
+	region.remove();
+});
+
+test('an island whose hydrate failed keeps a shadow root the server declared, with what the visitor typed in it', () => {
+	const html = '<x-declared><template shadowrootmode="open"><input></template></x-declared>';
+	const region = document.createElement('ogygia-region');
+	region.setHTMLUnsafe(html);
+	document.body.append(region);
+	const root = region.querySelector('x-declared')!.shadowRoot!;
+	root.querySelector('input')!.value = 'typed';
+	fail_hydrate(region, html);
+	const now = region.querySelector('x-declared')!.shadowRoot;
+	expect(now, 'the same root').toBe(root);
+	expect(now?.querySelector('input')?.value).toBe('typed');
+	expect(said.filter((s) => s.includes('island_not_put_back'))).toEqual([]);
+	region.remove();
+});
+
+test('an island whose hydrate failed keeps nested shadow hosts and one inside a contenteditable, each with its own root', () => {
+	const html =
+		'<x-outer-host><x-inner-host><input></x-inner-host></x-outer-host><div contenteditable="true"><x-edited-host></x-edited-host></div>';
+	const region = shadow_region(html);
+	const roots = ['x-outer-host', 'x-inner-host', 'x-edited-host'].map((tag) => {
+		const root = region.querySelector(tag)!.attachShadow({ mode: 'open' });
+		root.innerHTML = '<slot></slot>';
+		return root;
+	});
+	fail_hydrate(region, html);
+	expect(
+		['x-outer-host', 'x-inner-host', 'x-edited-host'].map(
+			(tag) => region.querySelector(tag)!.shadowRoot
+		)
+	).toEqual(roots);
+	region.remove();
 });

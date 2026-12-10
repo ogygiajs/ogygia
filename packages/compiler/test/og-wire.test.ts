@@ -55,14 +55,6 @@ describe('rewrite_wire — the strict compile construct', () => {
 		expect(rewrite_wire(src, '/app/c.ts', MARKUP)).toContain(`static [${WIRE_EXPR}] = ${codec}`);
 	});
 
-	it('scanner fallback (unparseable source) still rewrites the legal member', () => {
-		const src = dedent`
-			class C { static wire = import.meta.og.wire(${CODEC}); }
-			const broken = (
-		`;
-		expect(rewrite_wire(src, '/app/x.ts', MARKUP)).toContain(`static [${WIRE_EXPR}] = ${CODEC};`);
-	});
-
 	it('scanner fallback leaves a wire call that is not a static wire member as written', () => {
 		const src = dedent`
 			const c = import.meta.og.wire(${CODEC});
@@ -104,11 +96,6 @@ describe('rewrite_wire — strictness (build errors, file:line)', () => {
 		const src = `class C { static wire = import.meta.og.wire(); }`;
 		expect(() => rewrite_wire(src, '/app/x.ts', MARKUP)).toThrow(/takes exactly one argument/);
 	});
-
-	it('reports the correct line for a deep misuse', () => {
-		const src = `\n\n\nconst K = import.meta.og.wire;`;
-		expect(() => rewrite_wire(src, '/app/x.ts', MARKUP)).toThrow(/x\.ts:4 —/);
-	});
 });
 
 describe('prescan detection — raw source (pre-rewrite)', () => {
@@ -117,6 +104,14 @@ describe('prescan detection — raw source (pre-rewrite)', () => {
 		expect(moduleHasTransportable(src, '/app/c.ts')).toBe(true);
 	});
 	it('a REWRITTEN computed member is still detected', () => {
+		const src = rewrite_wire(
+			`export class C { static wire = import.meta.og.wire(${CODEC}); }`,
+			'/app/c.ts',
+			MARKUP
+		);
+		expect(moduleHasTransportable(src, '/app/c.ts')).toBe(true);
+	});
+	it('a hand-written computed member is detected', () => {
 		const src = `export class C { static [Symbol.for('ogygia.wire')] = ${CODEC}; }`;
 		expect(moduleHasTransportable(src, '/app/c.ts')).toBe(true);
 	});

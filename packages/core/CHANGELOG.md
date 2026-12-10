@@ -1,5 +1,93 @@
 # @ogygia/core
 
+## 0.19.4
+
+### Patch Changes
+
+- [#2749](https://github.com/ogygiajs/ogygia/pull/2749) [`a425f30`](https://github.com/ogygiajs/ogygia/commit/a425f30c4e414e7a078a42c97c4ef7061dd510a2) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A region waiting on a visible wake that holds only comments and whitespace now gets a box once watched, so it wakes when scrolled to; a text-only region keeps none.
+- Updated dependencies []:
+  - @ogygia/machine@0.19.4
+
+## 0.19.3
+
+### Patch Changes
+
+- [#2732](https://github.com/ogygiajs/ogygia/pull/2732) [`e7e418c`](https://github.com/ogygiajs/ogygia/commit/e7e418c472291825e984d58807bf4c950c44e2e6) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A region with nothing in it yet (a client-only one) that wakes when visible now wakes once scrolled to: every page's head gives such a region an inline box until it wakes, with its hash added to a strict `style-src`.
+
+- [#2715](https://github.com/ogygiajs/ogygia/pull/2715) [`9d9d1b6`](https://github.com/ogygiajs/ogygia/commit/9d9d1b6edb4d0a0468ca387ab9c9cc77b1bf4ae7) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The hydrate chunk no longer ships the head marker pass when no island renders `<svelte:head>`, nor a peer fragment's hydrate call without federation.
+
+- [#2734](https://github.com/ogygiajs/ogygia/pull/2734) [`b3d0146`](https://github.com/ogygiajs/ogygia/commit/b3d0146f7ff6a00177a9e469ae78d844071fe7b5) Thanks [@PuruVJ](https://github.com/PuruVJ)! - An island's sheet inlined under Kit's `inlineStyleThreshold` now applies under a strict `style-src`: its hash joins the page's policy, as does a mounted fragment's inline styles.
+
+- [#2723](https://github.com/ogygiajs/ogygia/pull/2723) [`f586150`](https://github.com/ogygiajs/ogygia/commit/f5861506c41534d77c961fb699fcf7295076cf2d) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A lazy chunk's error or warning, printed where no runtime booted, now ends its link with the message's arguments (`?name=…`), as every other ogygia message does.
+
+- [#2729](https://github.com/ogygiajs/ogygia/pull/2729) [`8192711`](https://github.com/ogygiajs/ogygia/commit/8192711f29c4a56af1e8cebebeb2cd226c68b171) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The runtime boot no longer ships the page navigation's helpers when the build has neither the router nor the MPA navigation handle.
+
+- [#2723](https://github.com/ogygiajs/ogygia/pull/2723) [`f586150`](https://github.com/ogygiajs/ogygia/commit/f5861506c41534d77c961fb699fcf7295076cf2d) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Four runtime errors (`slot_not_linked`, `devalue_not_loaded`, `request_event_server_only`, `runtime_load_failed`) now go through the message system, so dev prints their wording and every link has one format.
+
+- [#2739](https://github.com/ogygiajs/ogygia/pull/2739) [`23cd897`](https://github.com/ogygiajs/ogygia/commit/23cd89752355bc21b2463a9bca13ff1e8e3afebd) Thanks [@PuruVJ](https://github.com/PuruVJ)! - In dev, a region that wakes when visible but rendered nothing on the server now says so (`region_visible_empty`), once per region, and how to reserve its space.
+- Updated dependencies [[`f586150`](https://github.com/ogygiajs/ogygia/commit/f5861506c41534d77c961fb699fcf7295076cf2d), [`f586150`](https://github.com/ogygiajs/ogygia/commit/f5861506c41534d77c961fb699fcf7295076cf2d)]:
+  - @ogygia/machine@0.19.3
+
+## 0.19.2
+
+### Patch Changes
+
+- [#2699](https://github.com/ogygiajs/ogygia/pull/2699) [`cf3e411`](https://github.com/ogygiajs/ogygia/commit/cf3e411e80639ac88f6f0ab2ce5fd593740aba32) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Each region a remote call or a page render answers now carries only the `page.data` keys its own islands read, not keys an earlier answer of the same request asked for.
+
+- [#2691](https://github.com/ogygiajs/ogygia/pull/2691) [`f1eb3be`](https://github.com/ogygiajs/ogygia/commit/f1eb3bef10d4beea932f0f4d394f6ae3d38657fe) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A stylesheet an island's file brought no longer comes back as a second copy when the next page already lists it.
+
+- [#2709](https://github.com/ogygiajs/ogygia/pull/2709) [`127b8ff`](https://github.com/ogygiajs/ogygia/commit/127b8ff11f69da5a6b5085041574ac4b1293bffe) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A hole answer the app's pass cut short (a cancelled request, an element it could not render) now goes out `private, no-store` instead of staying in the browser cache.
+
+- [#2709](https://github.com/ogygiajs/ogygia/pull/2709) [`127b8ff`](https://github.com/ogygiajs/ogygia/commit/127b8ff11f69da5a6b5085041574ac4b1293bffe) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A page the app's pass cut short before its headers went out now gets `no-store` (kept `private` if it was), even over a shared cache header; a later streamed cut keeps its headers, but postrender still never stores it.
+
+- [#2709](https://github.com/ogygiajs/ogygia/pull/2709) [`127b8ff`](https://github.com/ogygiajs/ogygia/commit/127b8ff11f69da5a6b5085041574ac4b1293bffe) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A cut render whose headers cannot be changed now warns `cut_response_unmarked` instead of the personal-page warning.
+
+- [#2702](https://github.com/ogygiajs/ogygia/pull/2702) [`9ad3185`](https://github.com/ogygiajs/ogygia/commit/9ad3185256b174ad75f85b19a9a7908ac07db843) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Page data, seeds and the env seed now refuse a value cut off from its built-in prototype, or built on an app object with no prototype, with the coded error `value_lost_its_prototype`.
+
+- [#2702](https://github.com/ogygiajs/ogygia/pull/2702) [`9ad3185`](https://github.com/ogygiajs/ogygia/commit/9ad3185256b174ad75f85b19a9a7908ac07db843) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A region prop whose prototype chain hides a function is refused, and a Map, Set, Date, RegExp, Error, boxed primitive, buffer or typed array cut off from its prototype fails with a coded error, not crossing as plain.
+
+- [#2691](https://github.com/ogygiajs/ogygia/pull/2691) [`f1eb3be`](https://github.com/ogygiajs/ogygia/commit/f1eb3bef10d4beea932f0f4d394f6ae3d38657fe) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Several region CSS styles from one answer now go into the head in the answer's order, not reversed.
+
+- [#2697](https://github.com/ogygiajs/ogygia/pull/2697) [`9175f7a`](https://github.com/ogygiajs/ogygia/commit/9175f7aaa46aacb48ae8e4d086fa82c41e6a0947) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A short `secret` is refused in every build, including one made with `NODE_ENV=development`; only the Vite dev server accepts it.
+
+- [#2702](https://github.com/ogygiajs/ogygia/pull/2702) [`9ad3185`](https://github.com/ogygiajs/ogygia/commit/9ad3185256b174ad75f85b19a9a7908ac07db843) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A store built on a prototype of the app that has no prototype of its own is now refused, naming that prototype's method, instead of crossing without it.
+
+- [#2687](https://github.com/ogygiajs/ogygia/pull/2687) [`98c8f62`](https://github.com/ogygiajs/ogygia/commit/98c8f62028f1256487041374f734f9e64418d690) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Without the router, an app whose islands never render `<svelte:head>` no longer ships island head tracking (about 0.6 kB brotli); a `<title>` such an island adds from code no longer replaces the page's.
+- Updated dependencies [[`127b8ff`](https://github.com/ogygiajs/ogygia/commit/127b8ff11f69da5a6b5085041574ac4b1293bffe)]:
+  - @ogygia/machine@0.19.2
+
+## 0.19.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @ogygia/machine@0.19.1
+
+## 0.19.0
+
+### Patch Changes
+
+- [#2643](https://github.com/ogygiajs/ogygia/pull/2643) [`03aa0bc`](https://github.com/ogygiajs/ogygia/commit/03aa0bc0239203f04ab05dc09dc4450ee03880e1) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The markup model now reads a link or other formatting tag that the browser adopts past a block as the browser does: it takes that element out, and the block stays open, so later matches are no longer refused.
+
+- [#2593](https://github.com/ogygiajs/ogygia/pull/2593) [`be2686e`](https://github.com/ogygiajs/ogygia/commit/be2686e92bb59ed946947dd75984198cbc6adb2d) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A failed hydrate's put-back now gives each field the value, tick or chosen option it had before the hydrate, not what the failed component set.
+
+- [#2589](https://github.com/ogygiajs/ogygia/pull/2589) [`0c2c593`](https://github.com/ogygiajs/ogygia/commit/0c2c593a37cc65e02e2a878277619af541f4f85f) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A failed hydrate now puts the server HTML back in a region whose component took it off the page, instead of leaving it empty.
+
+- [#2595](https://github.com/ogygiajs/ogygia/pull/2595) [`c3ba50a`](https://github.com/ogygiajs/ogygia/commit/c3ba50a7f1d8c7a4fdb75bb259b8a1359dbee62f) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A failed hydrate's put-back now gives the region element the attributes it had as its hydrate began, undoing what the failed component set on it.
+
+- [#2594](https://github.com/ogygiajs/ogygia/pull/2594) [`dc36422`](https://github.com/ogygiajs/ogygia/commit/dc364223c7ad8032ce3f026c43a49cab6673e6fb) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A failed hydrate's put-back now keeps an element's open shadow root, declared or script-attached, with its listeners, slots, sheets, typed values and focus, and gives the element the server's attributes and light content.
+
+- [#2639](https://github.com/ogygiajs/ogygia/pull/2639) [`3abfc4f`](https://github.com/ogygiajs/ogygia/commit/3abfc4f5070a3cfd22a527d797d6aceecf9b2b8d) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A region whose component renders no element (only `onMount` or `$effect`) hydrates again with no `hydration_mismatch` warnings, on a csr=false page and inside a lake on a Kit page.
+- Updated dependencies []:
+  - @ogygia/machine@0.19.0
+
+## 0.18.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @ogygia/machine@0.18.1
+
 ## 0.18.0
 
 ### Minor Changes

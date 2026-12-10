@@ -33,7 +33,7 @@
 		"ci:release": "changeset publish",
 		"format": "oxfmt .",
 		"format:check": "git ls-files -z | xargs -0 oxfmt --check --no-error-on-unmatched-pattern",
-		"lint": "node internal/lint/engine.ts && node internal/lint/kit-sync.ts && node internal/formal/src/machines.ts && oxlint",
+		"lint": "node internal/lint/engine.ts && node internal/checks/svelte-markup-links.ts && node internal/lint/kit-sync.ts && node internal/formal/src/machines.ts && oxlint",
 		"lint:test": "node --test internal/lint/*.test.ts internal/checks/*.test.ts",
 		"formal": "turbo run formal --filter=ogygia-internal-formal",
 		"formal:write": "node internal/formal/src/machines.ts --write",
@@ -56,7 +56,8 @@
 		"rolldown": "catalog:",
 		"turbo": "^2.11.10",
 		"typescript": "catalog:tsgo",
-		"vite": "catalog:"
+		"vite": "catalog:",
+		"yaml": "catalog:"
 	},
 	"packageManager": "pnpm@12.16.1"
 }

@@ -10,7 +10,7 @@ import {
 	type Stale,
 	type Turn
 } from '@ogygia/machine';
-import { plainFlights } from '@ogygia/machine';
+import { plainFlights, say } from '@ogygia/machine';
 import type { Life, Run } from '@ogygia/machine';
 import { frameAddress, older_by, stands_at } from '../frame.ts';
 import { is_media_query, on_trigger, WAKE } from '../contract/trigger.ts';
@@ -159,6 +159,7 @@ import {
 import { answer_slots, give_answer_slots, keep_slots } from './slot-keep.ts';
 import { on_idle } from './arm-idle.ts';
 import { on_visible } from './arm-visible.ts';
+import { is_blank } from './blank.ts';
 import { on_media } from './arm-media.ts';
 import { say_trigger } from './schedule-said.ts';
 import {
@@ -169,6 +170,7 @@ import {
 	use_sheets,
 	type RegionSheet
 } from './region-sheets.ts';
+import { resolved_urls } from './resolved-url.ts';
 import { preload_island_graph } from './island-graph-preload.ts';
 import { fetch_priority_of, LoadSlot, viewport_class, type LoadClass } from './load-scheduler.ts';
 import { PRIORITY } from './load-class.ts';
@@ -188,6 +190,8 @@ import { client_region_mount } from './region-hooks.ts';
 import { OgygiaError, warn, line } from '../messages/core.ts';
 import { disclose_version } from './disclose-version.ts';
 import { scrolled } from './scrolled.ts';
+
+const visible_empty_said: ReturnType<typeof say> = /* @__PURE__ */ say();
 
 const DEVTOOLS = typeof __OGYGIA_DEVTOOLS__ !== 'undefined' ? __OGYGIA_DEVTOOLS__ : false;
 const RULES =
@@ -403,7 +407,7 @@ export function region_fragment(html: VerifiedHtml): {
 	} else if (links.length) {
 		const existing = new Map(
 			Array.from(document.head.querySelectorAll('link[rel="stylesheet"]'), (l) => [
-				l.getAttribute('href'),
+				(l as HTMLLinkElement).href,
 				l as HTMLLinkElement
 			])
 		);
@@ -412,8 +416,9 @@ export function region_fragment(html: VerifiedHtml): {
 			const href = link.getAttribute('href');
 			link.remove();
 			if (!href) continue;
-			const same = `link[rel=stylesheet][href="${CSS.escape(href)}"]`;
-			const present = existing.get(href);
+			const same = resolved_urls.resolve(href, document.baseURI);
+			if (!same) continue;
+			const present = existing.get(same.href);
 			if (present) {
 				const sheet = sheet_of(present);
 				if (sheet.kind === 'loading') pending.push(until_settled(sheet));
@@ -431,7 +436,7 @@ export function region_fragment(html: VerifiedHtml): {
 			const placed = place_sheet(clone, same);
 			if (placed === clone) {
 				pending.push(until_settled(loading));
-				existing.set(href, clone);
+				existing.set(same.href, clone);
 			}
 			sheets.push(placed);
 		}
@@ -699,6 +704,12 @@ class OgygiaRegion extends HTMLElement {
 			return;
 		}
 		const when = region_schedule(this);
+		if (import.meta.env.DEV && when === 'visible' && is_blank(this)) {
+			const entry = this.getAttribute('entry') || '';
+			visible_empty_said.once(entry, () =>
+				console.error(new OgygiaError('region_visible_empty', { entry, deferred }))
+			);
+		}
 		if (DEVTOOLS) {
 			dt_emit({
 				domain: 'runtime',

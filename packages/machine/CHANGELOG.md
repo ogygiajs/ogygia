@@ -1,5 +1,35 @@
 # @ogygia/machine
 
+## 0.19.4
+
+No changes in this release.
+
+## 0.19.3
+
+### Patch Changes
+
+- [#2723](https://github.com/ogygiajs/ogygia/pull/2723) [`f586150`](https://github.com/ogygiajs/ogygia/commit/f5861506c41534d77c961fb699fcf7295076cf2d) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A machine error's link leaves out an argument with no value instead of printing `name=null`, matching every other ogygia message.
+
+- [#2723](https://github.com/ogygiajs/ogygia/pull/2723) [`f586150`](https://github.com/ogygiajs/ogygia/commit/f5861506c41534d77c961fb699fcf7295076cf2d) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Exports `MESSAGE_PAGES`, the address every ogygia message links to, for tools that recognize ogygia messages in console output.
+
+## 0.19.2
+
+### Patch Changes
+
+- [#2709](https://github.com/ogygiajs/ogygia/pull/2709) [`127b8ff`](https://github.com/ogygiajs/ogygia/commit/127b8ff11f69da5a6b5085041574ac4b1293bffe) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A new `noted` platform port lets code record a fact for a simulated platform to read; no real platform has it, and calls behind a rules constant fold out of production.
+
+## 0.19.1
+
+No changes in this release.
+
+## 0.19.0
+
+No changes in this release.
+
+## 0.18.1
+
+No changes in this release.
+
 ## 0.18.0
 
 ### Patch Changes

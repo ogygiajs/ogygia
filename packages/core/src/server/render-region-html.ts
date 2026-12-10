@@ -13,7 +13,12 @@ import { render } from 'svelte/server';
 import type { Component } from 'svelte';
 import { region_css } from 'ogygia:server';
 import { region_css_tags } from './html-scan.ts';
-import { held_root_context, kit_page_facts_tail, kit_page_ready } from './kit-context.ts';
+import {
+	held_root_context,
+	kit_page_answer,
+	kit_page_facts_tail,
+	kit_page_ready
+} from './kit-context.ts';
 import { OGYGIA_REGION_CSS } from '../wire-markup.ts';
 import { nested_context } from '../nested.ts';
 
@@ -53,9 +58,11 @@ export async function render_region_html(
 	// the regions inside it take the same branch on both: inline, the nested rule
 	// (test/browser/held-region-hole.test.ts)
 	const context = wakes ? nested_context(base) : base;
-	const r = await render(component, { props, context });
-	const own: string[] = [];
-	for (const href of region_css(module_url))
-		own.push(`<link rel="stylesheet" href="${href}" ${OGYGIA_REGION_CSS}>`);
-	return `${own.join('')}${region_css_tags(r.head)}${r.body}${kit_page_facts_tail({ module: module_url, wakes })}`;
+	return kit_page_answer(async () => {
+		const r = await render(component, { props, context });
+		const own: string[] = [];
+		for (const href of region_css(module_url))
+			own.push(`<link rel="stylesheet" href="${href}" ${OGYGIA_REGION_CSS}>`);
+		return `${own.join('')}${region_css_tags(r.head)}${r.body}${kit_page_facts_tail({ module: module_url, wakes })}`;
+	});
 }

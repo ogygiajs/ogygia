@@ -492,6 +492,20 @@ export const SERVER_WARNINGS = {
 			the message.
 		`
 	},
+	cut_response_unmarked: {
+		text: (a: { status: number }): string => prose`
+			a render cut short (status ${a.status}) could not be marked no-store: its headers cannot be
+			changed —
+		`,
+		details: (): string => prose`
+			A page or region answer the app's pass cut short (a cancelled request, an element it could
+			not render) is marked \`cache-control: no-store\` so no cache keeps it for other visitors.
+			This response's headers cannot be changed (a Response from \`fetch()\`, or
+			\`Response.redirect()\`, handed back as it is), so it goes out with the headers it has. The
+			error follows the message. Return a new Response (\`new Response(res.body, res)\`) from the
+			hook or route that made it.
+		`
+	},
 	personal_response_unmarked: {
 		text: (a: { status: number }): string => prose`
 			a page made for one browser (status ${a.status}) could not be marked private: its headers

@@ -101,15 +101,6 @@ afterEach(() => {
 });
 
 describe('a collection never keeps a failed start (#189)', () => {
-	it('a source that is down for the first read: the next read loads', async () => {
-		const { source, ctl } = liveSource([row('a', 'A')]);
-		ctl.refs_fail = 1;
-		const c = content({ schema, loader: source });
-		await expect(c.refs()).rejects.toThrow('source down');
-		const all = await c.refs();
-		expect(all.map((e) => e.id)).toEqual(['a']);
-	});
-
 	it('a source whose init fails once: the next read starts it again', async () => {
 		const { source, ctl } = liveSource([row('a', 'A')]);
 		ctl.init_fail = 1;

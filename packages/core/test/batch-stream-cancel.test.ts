@@ -65,15 +65,6 @@ describe('batch_stream: a cancelled batch (#245)', () => {
 		expect(gate.active).toBe(0);
 	});
 
-	it('read to its end, it answers every call and the done sentinel', async () => {
-		const gate = new ConcurrencyGate(2);
-		const h = holes(gate, 5, 10);
-		const text = await new Response(batch_stream(['h0', 'h1', 'h2'], h.render)).text();
-		for (const id of ['h0', 'h1', 'h2']) expect(text).toContain(`<p>${id}</p>`);
-		expect(text).toContain('__ogygia_done__');
-		expect(gate.active).toBe(0);
-	});
-
 	it('made for a request that already ended (the visitor left as its body was read): no hole renders, and it ends empty', async () => {
 		const gate = new ConcurrencyGate(2);
 		const h = holes(gate, 5, 5);

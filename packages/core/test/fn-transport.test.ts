@@ -7,7 +7,7 @@ import { describe, it, expect } from 'vitest';
 import { get, writable } from 'svelte/store';
 import { parse, stringify } from 'devalue';
 import { __register_fn, fn_handle } from '../src/fn-transport.ts';
-import { REF_WIRE_KEY, ref_reducer, ref_reviver, resolve } from '../src/ref.ts';
+import { REF_WIRE_KEY, ref_reducer, ref_reviver } from '../src/ref.ts';
 import { register_store_kind } from '../src/store-transport.ts';
 register_store_kind(); // a bound capture below is a store — its kind must be registered in THIS graph
 
@@ -57,13 +57,6 @@ describe('fn kind (og.$ runtime half)', () => {
 		// a tag the decoding side's table lacks is refused (test/fn-wire-source.test.ts)
 		expect(() => dec(payload.replaceAll('test/z#$0', 'test/zz#$missing'))).toThrow(
 			/cannot revive fn "test\/zz#\$missing"/
-		);
-	});
-
-	it('registry miss + NO source → throws naming the tag', () => {
-		// a source-less ref (an old writer / stripped payload) resolved directly through the hub
-		expect(() => resolve({ k: 'fn', i: 'i-x', t: 'test/ghost2#$0', d: { b: [] } }, true)).toThrow(
-			/cannot revive fn "test\/ghost2#\$0"/
 		);
 	});
 

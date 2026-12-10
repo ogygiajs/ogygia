@@ -6,13 +6,15 @@ name: heisenbench
 # for the app benchmark once the preview is published). Heisenbench's section comes first in the PR's
 # one benchmark comment.
 #
-# A push to main needs nothing here: the `ogygia-main` request pkg-pr-new.yml sends after the
+# A push to main asks for no Heisenbench run here: the `ogygia-main` request pkg-pr-new.yml sends after the
 # publish runs Heisenbench over every bench file too. Forks, drafts and version PRs are skipped, like the
 # app benchmark. The request never fails: without BENCH_TOKEN it skips with a notice, and a refused
 # request only warns.
 #
 # The `unmeasured` job runs here, in this repository: it fails a PR that adds a function nothing
-# measures (see the job).
+# measures (see the job). On a PR it runs only what the change can reach. Every push to main, a manual
+# run and the weekly run run everything and list every function that was unmeasured before: a scoped
+# PR run is exact only while main passes the full gate, so a main that stops passing fails at once.
 #
 # A PR asks for a Heisenbench run only when it carries `ci:bench` (or `ci:full`), added by hand
 # (.github/scripts/ci-labels.ts): no PR earns it. Adding the label starts the run. The unmeasured gate
@@ -22,14 +24,28 @@ on:
   pull_request:
     # ready_for_review: a draft gets no run, so one starts when it leaves draft
     types: [opened, synchronize, reopened, ready_for_review, labeled]
-    # only when runtime or bench code changed: what Heisenbench counts and the gate reads
+    # only when runtime or bench code changed, or a file the gate's own run loads (gate_closure in
+    # internal/heisenbench/src/scope.ts; test/workflow-paths.test.ts fails on one these miss)
     paths:
       - 'packages/*/src/**'
       - 'packages/*/bench/**'
       - 'packages/*/test/**'
+      - 'packages/*/package.json'
+      - 'packages/*/tsdown.config.ts'
+      - 'packages/core/macros.config.ts'
+      - 'packages/core/tsconfig.json'
       - 'internal/heisenbench/**'
+      - 'internal/macros/**'
+      - 'internal/compilerkit/**'
+      - 'internal/sim/src/**'
       - 'pnpm-lock.yaml'
       - '.github/workflows/heisenbench.yml'
+  # every push to main, whatever it changes: a scoped PR run is exact only while main passes
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '23 5 * * 1'
 
 permissions: {}
 
@@ -48,8 +64,9 @@ jobs:
   # for any other label starts nothing). The version PR runs none.
   gate:
     if: >-
-      ${{ !startsWith(github.head_ref, 'changeset-release/') && (github.event.action != 'labeled' ||
-      github.event.label.name == 'ci:bench' || github.event.label.name == 'ci:full') }}
+      ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'changeset-release/') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'ci:bench' ||
+      github.event.label.name == 'ci:full') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -104,14 +121,14 @@ jobs:
 
   # The measurement-source gate (internal/heisenbench/src/unmeasured.ts): every function in
   # packages/<pkg>/src needs a bench file that runs it or a unit test whose inputs replay. Fails only
-  # on functions this PR adds with neither (and no exemption in internal/heisenbench/unmeasured.json);
-  # what was unmeasured before is listed in the job summary, not failed. An exemption that names no
-  # function any more fails it too.
+  # on functions this PR adds with neither (and no exemption in internal/heisenbench/unmeasured.json).
+  # On a PR it runs only the benches and tests that can change its verdict; a push to main, the
+  # manual and the weekly runs run everything and list what was unmeasured before in the job summary, not failed. An exemption
+  # that names no function any more fails it too.
   unmeasured:
     if: >-
-      github.event.action != 'labeled' &&
-      !github.event.pull_request.draft &&
-      !startsWith(github.head_ref, 'changeset-release/')
+      github.event_name != 'pull_request' || (github.event.action != 'labeled' &&
+      !github.event.pull_request.draft && !startsWith(github.head_ref, 'changeset-release/'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -120,7 +137,7 @@ jobs:
       TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
       TURBO_TEAM: ${{ vars.TURBO_TEAM }}
       TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY }}
-      # (runs on pull requests only: it reads the cache and never writes it)
+      # (it reads the cache and never writes it)
       TURBO_REMOTE_CACHE_READ_ONLY: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -152,6 +169,10 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            node internal/heisenbench/src/unmeasured.ts --full
+            exit
+          fi
           base="$(git merge-base "$BASE_SHA" "$HEAD_SHA")"
           node internal/heisenbench/src/unmeasured.ts --base "$base"
 
