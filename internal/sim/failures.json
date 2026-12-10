@@ -7200,6 +7200,54 @@
 			"reason": "a test hands the wire an object whose prototype is a null-prototype object of the app and asserts the coded refusal",
 			"test": "packages/core/test/props-proto-chain.test.ts",
 			"name": "an object whose prototype is a null-prototype object of the app is refused, never crossing without it"
+		},
+		{
+			"site": "packages/compiler/src/region/transform.ts > parse_shared_cache > throw:0",
+			"reason": "`sMaxAge` without the `public` declaration fails the build",
+			"test": "packages/compiler/test/preset-options.test.ts",
+			"name": "%j is a build error"
+		},
+		{
+			"site": "packages/compiler/src/region/transform.ts > parse_shared_cache > throw:1",
+			"reason": "`public` with any value but the declaration fails the build",
+			"test": "packages/compiler/test/preset-options.test.ts",
+			"name": "%j is a build error"
+		},
+		{
+			"site": "packages/compiler/src/region/transform.ts > parse_shared_cache > throw:2",
+			"reason": "`public` without `sMaxAge` fails the build",
+			"test": "packages/compiler/test/preset-options.test.ts",
+			"name": "%j is a build error"
+		},
+		{
+			"site": "packages/compiler/src/region/transform.ts > parse_shared_cache > throw:3",
+			"reason": "a public preset that is no deferred hole fails the build",
+			"test": "packages/compiler/test/preset-options.test.ts",
+			"name": "%j is a build error"
+		},
+		{
+			"site": "packages/compiler/src/region/transform.ts > parse_shared_cache > throw:4",
+			"reason": "a public preset stitched at serve time fails the build",
+			"test": "packages/compiler/test/preset-options.test.ts",
+			"name": "%j is a build error"
+		},
+		{
+			"site": "packages/compiler/src/region/transform.ts > parse_shared_cache > throw:5",
+			"reason": "an `sMaxAge` outside what a capability can sign fails the build",
+			"test": "packages/compiler/test/preset-options.test.ts",
+			"name": "%j is a build error"
+		},
+		{
+			"site": "packages/core/src/server/hole-view.ts > stranger_event > anonymous_fetch > fetch:0",
+			"reason": "a public render's fetch to another server is the platform's, so the app's handleFetch never adds the visitor's credentials",
+			"test": "packages/core/test/hole-public-cache.test.ts",
+			"name": "fetches another server without the app’s fetch, which would add the visitor’s credentials"
+		},
+		{
+			"site": "packages/core/src/server/islands-endpoint.ts > IslandsEndpoint > region_answer > cache_policy > policy:0",
+			"reason": "a public hole's cache-control is decided after its render: public when clean, no-store when it read a visitor's data",
+			"test": "packages/core/test/hole-public-cache.test.ts",
+			"name": "answers that a shared cache may keep it"
 		}
 	],
 	"impossible": [
