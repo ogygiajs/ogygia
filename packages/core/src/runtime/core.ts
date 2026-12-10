@@ -1357,12 +1357,11 @@ class OgygiaRegion extends HTMLElement {
 		// (a held region's interactive tick: its island wakes here too, with the tick's props, and
 		// its code's failures follow the same rule as an island's)
 		const live = HAS & F_FRAMES && HAS & F_LIVE ? this.#live_run : null;
-		const tick = live !== null && live.now.kind === 'hydrating' ? live.now.pending : null;
+		const tick_of = (): unknown => (live!.now as { pending?: unknown }).pending;
+		const tick = live !== null && live.kind === 'hydrating' ? tick_of() : null;
 		/** Whether the live machine still holds the tick this wake is for (hydrating, or live). */
-		const holds = (): boolean => {
-			const s = live!.now;
-			return (s.kind === 'hydrating' || s.kind === 'live') && s.pending === tick;
-		};
+		const holds = (): boolean =>
+			(live!.kind === 'hydrating' || live!.kind === 'live') && tick_of() === tick;
 		this.#wake.go('waking', { tries });
 		const mine = this.#wake.epoch;
 		const visit = this.#wake.visit();
@@ -1470,9 +1469,9 @@ class OgygiaRegion extends HTMLElement {
 				// (the held region's tick ends with its wake: failed, hydrating or already live, or, not
 				// woken and not trying again, back to no tick; one that waits to try again stays hydrating)
 				if (tick !== null && holds()) {
-					const s = live!.now as { kind: string; module: string };
-					if (failure) live!.go('failed', { module: s.module, error: failure.error });
-					else if (!again && s.kind === 'hydrating') live!.go('idle');
+					const module = (live!.now as { module: string }).module;
+					if (failure) live!.go('failed', { module, error: failure.error });
+					else if (!again && live!.kind === 'hydrating') live!.go('idle');
 				}
 			}
 		}
