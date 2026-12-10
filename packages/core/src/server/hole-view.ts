@@ -24,7 +24,6 @@ import { KitRequestStore } from './kit-request-store.ts';
 import { cut_render } from './personal-response.ts';
 import { warn } from '../messages/server.ts';
 
-/** The headers of a visitor's request a stranger's request keeps: how to deliver, not who asks. */
 const DELIVERY_HEADERS: readonly string[] = [
 	'host',
 	'accept',
@@ -91,12 +90,10 @@ export interface HoleView {
 	leaked(): string | null;
 }
 
-/** The view of a hole for its visitor: the request as it came. */
 function visitor_view(event: RequestEvent): HoleView {
 	return { event, run: (work) => work(), leaked: () => null };
 }
 
-/** The view of a public hole: a logged-out stranger's request, made from the visitor's. */
 function stranger_view(event: RequestEvent): HoleView {
 	const stranger = stranger_event(event);
 	return {
@@ -104,7 +101,6 @@ function stranger_view(event: RequestEvent): HoleView {
 		run: (work) => KitRequestStore.run_apart(stranger, work),
 		leaked() {
 			const facts = facts_of(stranger.request);
-			// (a render cut short in there is the visitor's answer cut short)
 			cut_render(facts_of(event.request), facts.cut);
 			return facts.reads.perVisitor ?? (facts.reads.pageData ? 'page.data' : null);
 		}
@@ -151,7 +147,6 @@ function stranger_event(event: RequestEvent): RequestEvent {
 		serialize: (name) => (asked(`cookies.serialize:${name}`), '')
 	};
 
-	// (what the render itself puts there it may read back)
 	const locals = new Proxy({} as Record<string, unknown>, {
 		get(target, prop) {
 			if (typeof prop === 'string' && prop !== 'then' && !(prop in target)) asked(`locals.${prop}`);
@@ -167,16 +162,12 @@ function stranger_event(event: RequestEvent): RequestEvent {
 		}
 	}) as App.Locals;
 
-	// The platform's fetch, never `event.fetch`: Kit's runs the app's `handleFetch` with the
-	// VISITOR's event, which adds their credentials back. The app's own origin is only reachable
-	// through it, so a request there is not made.
 	const anonymous_fetch: RequestEvent['fetch'] = async (input, init) => {
 		const target = new URL(input instanceof Request ? input.url : input, event.url);
 		if (target.origin === event.url.origin) {
 			asked('fetch:own-origin');
 			return new Response(null, { status: 403 });
 		}
-		// (no `credentials` option: a server's fetch holds no cookies, and some hosts refuse it)
 		return net.fetch(input instanceof Request ? input : target, init);
 	};
 
@@ -192,7 +183,6 @@ function stranger_event(event: RequestEvent): RequestEvent {
 	};
 }
 
-/** Of `platform`, only the app's bindings and the hand-off for work past the response. */
 function stranger_platform(
 	platform: RequestEvent['platform'],
 	asked: (what: string) => void

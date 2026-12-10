@@ -12,19 +12,22 @@ vi.mock('ogygia:server/route-config', () => ({ route_config: {} }));
 vi.mock('ogygia:server/devtools-boot-url', () => ({ devtools_boot_url: '' }));
 vi.mock('ogygia:server/session-cookie', () => ({ session_cookie: 'session' }));
 
-const { FIXED, COOKIE, LOCALS, HEADER, ADDRESS, FETCHES, OWN, SHELL, seen } = vi.hoisted(() => ({
-	// (a devtools build, so a visitor with the devtools cookie is sent `server-timing`)
-	...(((globalThis as { __OGYGIA_DEVTOOLS__?: boolean }).__OGYGIA_DEVTOOLS__ = true), {}),
-	FIXED: 'abcdef0123d1',
-	COOKIE: 'abcdef0123d2',
-	LOCALS: 'abcdef0123d3',
-	HEADER: 'abcdef0123d4',
-	ADDRESS: 'abcdef0123d5',
-	FETCHES: 'abcdef0123d6',
-	OWN: 'abcdef0123d7',
-	SHELL: 'abcdef0123d8',
-	seen: { renders: 0, fetched: [] as { credentials?: string; headers: Headers }[] }
-}));
+const { FIXED, COOKIE, LOCALS, HEADER, ADDRESS, FETCHES, OWN, SHELL, NOTES, seen } = vi.hoisted(
+	() => ({
+		// (a devtools build, so a visitor with the devtools cookie is sent `server-timing`)
+		...(((globalThis as { __OGYGIA_DEVTOOLS__?: boolean }).__OGYGIA_DEVTOOLS__ = true), {}),
+		FIXED: 'abcdef0123d1',
+		COOKIE: 'abcdef0123d2',
+		LOCALS: 'abcdef0123d3',
+		HEADER: 'abcdef0123d4',
+		ADDRESS: 'abcdef0123d5',
+		FETCHES: 'abcdef0123d6',
+		OWN: 'abcdef0123d7',
+		SHELL: 'abcdef0123d8',
+		NOTES: 'abcdef0123d9',
+		seen: { renders: 0, fetched: [] as { credentials?: string; headers: Headers }[] }
+	})
+);
 
 /** A hole that renders what `read` finds on the request it is rendered with. */
 const renders = (read: (event: RequestEvent) => unknown) => async () => {
@@ -47,6 +50,10 @@ const regions: Record<string, ReturnType<typeof renders>> = {
 	[FETCHES]: renders((e) => {
 		void e.fetch('https://api.test/prices');
 		return 'prices';
+	}),
+	[NOTES]: renders((e) => {
+		(e.locals as { note?: string }).note = 'prices';
+		return (e.locals as { note?: string }).note;
 	}),
 	[OWN]: renders((e) => {
 		void e.fetch('/api/prices');
@@ -198,6 +205,12 @@ describe('a public hole', () => {
 		const a = await ask(mint(OWN), 'alice');
 		expect(seen.fetched).toHaveLength(0);
 		expect(a.cache).toBe('no-store');
+	});
+
+	it('may read back what its own render put in locals', async () => {
+		const a = await ask(mint(NOTES), 'alice');
+		expect(a.html).toContain('<p>prices</p>');
+		expect(a.cache).toBe('public, max-age=60, s-maxage=300');
 	});
 
 	it('tells no visitor how long the server took', async () => {

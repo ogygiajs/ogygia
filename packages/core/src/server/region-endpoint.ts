@@ -55,7 +55,6 @@ function current_request(): Request | null {
 	}
 }
 
-/** Is this render a public hole's? */
 function in_public_render(): boolean {
 	const request = current_request();
 	return request !== null && is_stranger(request);
@@ -156,11 +155,8 @@ export function mint_region_capability(
 	payload: string,
 	ttl = 0,
 	wakes = false,
-	/** a public hole's shared-cache lifetime in seconds (`0`: the hole is its visitor's) */
 	s_max_age = 0
 ): string {
-	// An address that is everyone's is sealed to no session, and says so (`smax`): a public hole's,
-	// and every hole inside one (`smax=0`), whose address a CDN serves to signed-in visitors too.
 	const inside = in_public_render();
 	const shared = s_max_age > 0 || inside;
 	const session = shared ? '' : region_session();
@@ -171,8 +167,6 @@ export function mint_region_capability(
 	const key = signing_key();
 	// A hole is dynamic by default (`ttl` 0 → the handle answers `no-store`); a positive `ttl` opts
 	// into a `private, max-age=ttl` browser cache. Empty string when 0 keeps the MAC field stable.
-	// (never on `smax=0`: its address outlives a sign-in, so a browser that kept one visitor's
-	// answer would show it to the next)
 	const browser_keeps = ttl > 0 && !(inside && s_max_age === 0);
 	const ttl_field = browser_keeps ? String(Math.floor(ttl)) : '';
 	// `r`: what the endpoint renders (the component), signed — a build that no longer has this `id`
@@ -210,7 +204,6 @@ export function mint_server_region(
 	ttl = 0,
 	/** the hole wakes (`wake` on a `render: 'deferred'` mark) */
 	wakes = false,
-	/** a public hole's `sMaxAge`, seconds */
 	s_max_age = 0
 ): string {
 	ensure_prop_kinds();
