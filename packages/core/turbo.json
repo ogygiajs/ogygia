@@ -10,11 +10,18 @@
 				"$TURBO_ROOT$/internal/formal/designs/**",
 				"$TURBO_ROOT$/internal/formal/promises/**",
 				"$TURBO_ROOT$/internal/formal/machines/**",
-				"$TURBO_ROOT$/internal/formal/src/**"
+				"$TURBO_ROOT$/internal/formal/src/**",
+				"$TURBO_ROOT$/packages/postrender/src/**"
 			]
 		},
 		"test": {
-			"dependsOn": ["^build", "build"]
+			"dependsOn": ["^build", "build"],
+			"inputs": [
+				"$TURBO_DEFAULT$",
+				"!e2e/**",
+				"!playwright.config.ts",
+				"$TURBO_ROOT$/packages/postrender/src/**"
+			]
 		},
 		"e2e": {
 			"dependsOn": ["^build", "build"]

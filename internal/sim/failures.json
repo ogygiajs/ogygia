@@ -974,6 +974,36 @@
 			"name": "record(): a page that left for another document says so, with the actions’ own error as the cause"
 		},
 		{
+			"site": "packages/tooling/src/cdn/cache.ts > FakeCdn > fill > catch:0",
+			"reason": "the fake CDN answers a dropped origin with its stale copy while stale-if-error allows",
+			"test": "packages/tooling/test/cdn.test.ts",
+			"name": "stale-if-error: %s is answered with the old copy, for as long as it allows"
+		},
+		{
+			"site": "packages/tooling/src/cdn/cache.ts > FakeCdn > fill > throw:0",
+			"reason": "past stale-if-error the dropped connection reaches whoever asked; the test expects the rejection",
+			"test": "packages/tooling/test/cdn.test.ts",
+			"name": "stale-if-error: %s is answered with the old copy, for as long as it allows"
+		},
+		{
+			"site": "packages/tooling/src/cdn/cache.ts > FakeCdn > refresh > reject:0",
+			"reason": "a revalidation behind a stale answer that fails keeps the stale copy and leaves no unhandled rejection",
+			"test": "packages/tooling/test/cdn.test.ts",
+			"name": "a revalidation that fails behind a stale answer keeps the stale copy"
+		},
+		{
+			"site": "packages/tooling/src/cdn/cache.ts > FakeCdn > assembled > catch:0",
+			"reason": "an ESI include the origin cannot answer is left out, as `onerror=\"continue\"` says",
+			"test": "packages/tooling/test/cdn.test.ts",
+			"name": "leaves out an include its origin could not answer"
+		},
+		{
+			"site": "packages/tooling/src/cdn/cache.ts > chain > fetch:0",
+			"reason": "a miss in one cache of a chain asks the one behind it",
+			"test": "packages/tooling/test/cdn.test.ts",
+			"name": "asks the one behind it on a miss, and both keep the answer"
+		},
+		{
 			"site": "packages/tooling/src/e2e/servers.ts > spawn_server > kill > timer:0",
 			"reason": "a server that ignores SIGTERM is SIGKILLed after the grace time, not left until it exits on its own; proved by hand: the timer dropped turns the test red, twice",
 			"test": "packages/tooling/test/servers.test.ts",

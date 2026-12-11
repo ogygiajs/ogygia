@@ -19,6 +19,7 @@ Internal. Never published. Used by the e2e suites of `core` (through the palaest
 | `@ogygia/tooling/e2e/re.ts`          | the regexes the specs share                                                       |
 | `@ogygia/tooling/e2e/packed.ts`      | pack `ogygia` into a tarball and install it, for specs that test the real package |
 | `@ogygia/tooling/e2e/sim-replay.ts`  | plays a simulator plan in a real browser (see `internal/notes/dst.md`)            |
+| `@ogygia/tooling/cdn`                | the one fake CDN: `FakeCdn`, its `PROFILES` and `chain()`                         |
 | `@ogygia/tooling/vitest/trace-setup` | a Vitest setup file: a failing test prints its machine moves                      |
 
 ## Use
@@ -62,3 +63,20 @@ pnpm --filter @ogygia/tooling check      # tsc, then vitest
 `test/package-boundaries.test.ts` lives here too. It keeps `ogygia` depending on
 `@ogygia/core` and `@ogygia/compiler` only. See CONTRIBUTING.md, "Verifying a change", for the rest
 of the e2e commands.
+
+## The fake CDN
+
+Every test that needs a CDN uses `src/cdn/`, never a cache of its own: the simulator
+(`internal/sim/src/cdn.ts`), the postrender edge emulators (`packages/postrender/e2e/emulator.ts`)
+and the matrix that runs ogygia's server behind each profile
+(`packages/core/test/cdn-matrix.test.ts`).
+
+```ts
+const cdn = new FakeCdn('akamai', { now: Date.now });
+const response = await cdn.fetch(request, origin); // origin: (Request) => Promise<Response>
+cdn.purge({ tag: 'news' }); // or { path: '/a' }, { path: '/fr/*' }, nothing for all
+```
+
+Profiles: `none`, `rfc`, `akamai` (ESI), `cloudfront`, `cloudflare` (ignores `Vary`) and `hostile`
+(caches everything, ignores `Vary` and the query string). They model what ogygia depends on; they
+do not certify a vendor, whose behavior also depends on its configuration.
