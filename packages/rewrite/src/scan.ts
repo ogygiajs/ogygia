@@ -265,8 +265,9 @@ export interface Split {
 
 export interface Scanned {
 	spans: Span[];
-	/** a matched element the chunk ends inside, if it started in this chunk */
-	split: Split | null;
+	/** the matched elements a chunk boundary cuts that this chunk says: one whose start tag the last
+	 *  chunk cut, and one the chunk ends inside that started in it */
+	splits: Split[];
 	/** the chunk ends where a script may go: outside every region, matched element, template,
 	 *  svg or math, and outside any tag, comment or raw text (`false` when it was not read) */
 	safe: boolean;
@@ -284,7 +285,7 @@ export interface Refused {
 	failed: string;
 }
 
-const NOTHING: Scanned = { spans: [], split: null, safe: false, frees: [], refused: [] };
+const NOTHING: Scanned = { spans: [], splits: [], safe: false, frees: [], refused: [] };
 
 /** May this chunk hold a match? A few native searches: a chunk that answers no is not read until a
  *  later chunk has one (what it opened or closed then decides that chunk's reading). */
@@ -490,13 +491,13 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 		state.islands.length === 0 &&
 		!elements.foreign_open &&
 		state.templates === 0;
-	let split: Split | null =
-		open !== null && start !== -1 ? { name: open.name, failed: open.failed } : null;
+	const splits: Split[] = [];
 	const own: Span[] = [];
 	for (const s of spans)
 		if (s.start >= offset) own.push({ ...s, start: s.start - offset, end: s.end - offset });
-		else split ??= { name: s.name, failed: s.failed };
-	return { spans: own, split, safe, frees, refused };
+		else splits.push({ name: s.name, failed: s.failed });
+	if (open !== null && start !== -1) splits.push({ name: open.name, failed: open.failed });
+	return { spans: own, splits, safe, frees, refused };
 }
 
 function contested_why(state: ScanState): string {

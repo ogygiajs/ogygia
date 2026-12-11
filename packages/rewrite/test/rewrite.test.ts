@@ -867,7 +867,7 @@ describe('element rewrites: failures cost only the element', () => {
 	it('rule_rewrite_outside_unplaced: something to write outside templates with no element it is for is said with the rule’s code, not dropped quietly', () => {
 		new Outside({ outside: '' } as never, {
 			spans: [],
-			split: null,
+			splits: [],
 			safe: true,
 			frees: [],
 			refused: []
@@ -895,7 +895,7 @@ describe('element rewrites: failures cost only the element', () => {
 		};
 		const outside = new Outside({ outside: '<meta name="w">' } as never, {
 			spans: [span],
-			split: null,
+			splits: [],
 			safe: true,
 			frees: [html.indexOf('</template>') + 11],
 			refused: []
