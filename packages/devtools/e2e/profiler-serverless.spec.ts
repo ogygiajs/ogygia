@@ -159,16 +159,18 @@ test.describe('profiler on a serverless host', () => {
 			AWS_LAMBDA_FUNCTION_NAME: 'e2e',
 			AWS_LAMBDA_FUNCTION_MEMORY_SIZE: '1024'
 		});
-		const t = Date.now();
 		const res = await request.post(`${ORIGIN}/__profiler/page?p=/hell&runs=50&format=keep`, {
 			timeout: 60_000
 		});
-		const ms = Date.now() - t;
 		expect(res.status()).toBe(200);
-		expect(ms, `took ${ms} ms`).toBeLessThan(28_500);
 		const { dump } = await res.json();
 		const extras = dump.extras ?? dump;
-		expect(dump.meta.budget_note).toContain('serverless budget');
+		expect(dump.meta.budget_note, 'the 30 s cut less its 5 s reserve').toContain(
+			'25 s serverless budget'
+		);
+		const ran = Number(/^Ran (\d+) of 50 renders/.exec(dump.meta.budget_note)?.[1]);
+		expect(ran, dump.meta.budget_note).toBeGreaterThan(0);
+		expect(ran, dump.meta.budget_note).toBeLessThan(50);
 		expect(Object.keys(extras.call_counts ?? {}).length).toBeGreaterThan(0);
 		expect(dump.meta.lambda).toBe(true);
 		// the memory it bills with every ms (the capacity line's GB-seconds)

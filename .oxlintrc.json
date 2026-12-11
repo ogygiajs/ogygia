@@ -59,6 +59,7 @@
 		"ogygia/ports": "error",
 		"ogygia/tests-read-source": "error",
 		"ogygia/fake-timers-whole": "error",
+		"ogygia/no-wall-clock-budget": "error",
 		"ogygia/downloads-heard": "error",
 		"ogygia/one-signed-hop": "error",
 		"ogygia/prefer-class-for-state": "warn"

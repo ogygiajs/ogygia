@@ -3,7 +3,7 @@
 // is in; a kept fallback that later gets a real answer is no longer kept; a refetch that failed does
 // not mark the next answer a refresh; every schedule a region arms is disarmed when it leaves; and a
 // visitor's wake that failed is told so.
-import { afterEach, beforeEach, expect, inject, test, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, inject, test, vi } from 'vitest';
 import { Downloads } from '@ogygia/tooling/vitest/downloads';
 import { from_b64 } from './b64.ts';
 import { said_codes, said_lines } from './said-lines.ts';
@@ -22,6 +22,10 @@ const ep = (id: string, props = 'W3t9XQ') =>
 
 const real_fetch = window.fetch;
 const downloads = new Downloads();
+beforeAll(async () => {
+	await import(/* @vite-ignore */ COUNTER);
+	await import('../../src/runtime/hydrate-core.ts');
+}, 120_000);
 beforeEach(() => {
 	document.body.innerHTML = '';
 });

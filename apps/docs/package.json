@@ -5,10 +5,10 @@
 	"type": "module",
 	"scripts": {
 		"dev": "vite dev --port 5174",
-		"build": "vite build",
+		"build": "node scripts/build.ts",
 		"preview": "wrangler dev",
 		"deploy": "wrangler deploy",
-		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && tsc -p e2e && node --test src/lib/releases/changelog.test.ts src/lib/releases/dates.test.ts src/lib/releases/view.test.ts src/lib/tests/robustness.test.ts src/lib/api-ref/expand-api.test.ts src/lib/code/pairs.test.ts src/lib/code/written.test.ts src/lib/code/tables.test.ts src/lib/code/playground.test.ts src/lib/og/fit.test.ts",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && tsc -p e2e && node --test src/lib/releases/changelog.test.ts src/lib/releases/dates.test.ts src/lib/releases/view.test.ts src/lib/tests/robustness.test.ts src/lib/api-ref/expand-api.test.ts src/lib/code/pairs.test.ts src/lib/code/written.test.ts src/lib/code/tables.test.ts src/lib/code/playground.test.ts src/lib/og/fit.test.ts scripts/build.test.ts",
 		"check:links": "node scripts/check-links.ts",
 		"e2e": "playwright test",
 		"fonts": "node scripts/subset-fonts.ts",

@@ -473,19 +473,31 @@ describe('on', () => {
 });
 
 describe('timers', () => {
-	it('timeout runs once after its time, real timers', async () => {
+	it('timeout runs once, and not before its time (#2230)', () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+		try {
+			const s = scope();
+			const fn = vi.fn();
+			s.timeout(fn, 10);
+			vi.advanceTimersByTime(9);
+			expect(fn).not.toHaveBeenCalled();
+			vi.advanceTimersByTime(1);
+			expect(fn).toHaveBeenCalledOnce();
+			vi.advanceTimersByTime(100);
+			expect(fn).toHaveBeenCalledOnce();
+			s.close();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('timeout runs once on real timers, however late the runner gets to it', async () => {
 		const s = scope();
-		const started = performance.now();
-		let after = -1;
-		const fn = vi.fn(() => {
-			after = performance.now() - started;
-		});
+		const fn = vi.fn();
 		s.timeout(fn, 10);
-		expect(fn).not.toHaveBeenCalled();
 		await vi.waitFor(() => expect(fn).toHaveBeenCalled(), { timeout: 5000, interval: 5 });
 		await wait(30);
 		expect(fn).toHaveBeenCalledOnce();
-		expect(after).toBeGreaterThanOrEqual(9);
 		s.close();
 	});
 

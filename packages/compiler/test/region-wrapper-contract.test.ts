@@ -28,6 +28,7 @@ const SETTINGS = {
 	margin: 'string',
 	module: 'string',
 	cacheTtl: 'number',
+	sMaxAge: 'number',
 	stitch: 'string',
 	prefetch: 'string',
 	remount: 'string',
@@ -138,6 +139,7 @@ const VARIANTS: Array<[name: string, src: string]> = [
 				prefetch: 'hover',
 				margin: '10px',
 				cacheTtlSec: 60,
+				sharedTtlSec: 300,
 				hydrate: 'visible',
 				hydrateMargin: '50px'
 			},
@@ -230,6 +232,7 @@ describe("each wrapper's settings, field by field", () => {
 			prefetch: 'hover',
 			margin: '10px',
 			cacheTtlSec: 60,
+			sharedTtlSec: 300,
 			hydrate: 'visible',
 			hydrateMargin: '50px'
 		};
@@ -243,6 +246,7 @@ describe("each wrapper's settings, field by field", () => {
 			prefetch: 'hover',
 			margin: '10px',
 			cacheTtl: 60,
+			sMaxAge: 300,
 			wake: 'visible',
 			module: URL_,
 			wakeMargin: '50px'

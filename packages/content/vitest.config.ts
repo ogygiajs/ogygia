@@ -1,5 +1,5 @@
 import { defineConfig } from 'vitest/config';
-import { browser_runs, pluginTests } from '@ogygia/config/vitest';
+import { browser_runs, pluginTests, TEST_TIMEOUTS } from '@ogygia/config/vitest';
 
 const browsers = await browser_runs();
 
@@ -18,6 +18,7 @@ export default defineConfig({
 	// importing the old ones ("Failed to import test file", seen in Firefox and Chromium on CI).
 	optimizeDeps: { include: ['@orama/orama', 'bits-ui', 'esm-env', 'svelte > clsx'] },
 	test: {
+		...TEST_TIMEOUTS,
 		projects: [
 			{
 				extends: true,

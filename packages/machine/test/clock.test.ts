@@ -33,12 +33,14 @@ function rng(seed: number): () => number {
 
 describe('clock', () => {
 	it('mono is the monotonic clock, wall the wall clock', () => {
-		step_wall(3_600_000);
-		expect(Math.abs(clock.wall() - (Date.now() as number))).toBeLessThan(5);
+		vi.spyOn(Date, 'now').mockReturnValue(1_000_000 + 3_600_000);
+		vi.spyOn(performance, 'now').mockReturnValue(1234.5);
+		expect(clock.wall()).toBe(1_000_000 + 3_600_000);
+		expect(clock.mono()).toBe(1234.5);
+		vi.restoreAllMocks();
 		const a = clock.mono();
 		const b = clock.mono();
 		expect(b).toBeGreaterThanOrEqual(a);
-		expect(Math.abs(clock.mono() - performance.now())).toBeLessThan(5);
 	});
 });
 

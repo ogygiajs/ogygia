@@ -196,7 +196,7 @@ jobs:
     # fork's code, never a push (which writes the turbo cache). No variable: GitHub's runner
     # (internal/checks/check-runner.test.ts)
     runs-on: "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && vars.CI_RUNNER || 'ubuntu-latest' }}"
-    timeout-minutes: 30
+    timeout-minutes: 40
     # (a change to the CI graph itself runs every task, none replayed from the cache: #1926)
     env:
       TURBO_FORCE: ${{ needs.plan.outputs.force == 'true' && 'true' || '' }}
@@ -290,6 +290,15 @@ jobs:
       - name: Type-check (build:lib, every package's check)
         run: pnpm run check --concurrency=2
         # (the browser projects in Chromium here; the other engines in the `browsers` jobs)
+        env:
+          OGYGIA_BROWSERS: chromium
+
+      # the unit test files this PR adds or edits, three more times each, shuffled with every core
+      # kept busy: a test that passes only on a quiet runner or in one order fails on its own PR
+      # (.github/scripts/stable-tests.ts; locally `pnpm stable`)
+      - name: Changed tests stay green, repeated under load
+        if: github.event_name == 'pull_request'
+        run: node .github/scripts/stable-tests.ts
         env:
           OGYGIA_BROWSERS: chromium
 
@@ -499,8 +508,8 @@ jobs:
 
   # The formal rigs' long walks (internal/notes/FORMAL.md): the designs walked from where each
   # planted bug forks, and the code told apart from each planted bug. Too many walks for every PR,
-  # so they run in Chromium, nightly and when the formal area or a rig changes (ci-plan-inputs.ts
-  # `formal_rig_job`; a change to the runtime alone is walked by the rig at its own sizes in `check`
+  # so they run in Chromium, nightly and when the formal area, a rig or the server rig's code
+  # changes (ci-plan-inputs.ts `formal_rig_job`; a change to the browser runtime alone is walked by the rig at its own sizes in `check`
   # and `browsers`), in four parts side by side (each walks its share of the walks, and tells its
   # share of the planted bugs apart), after `check` (it ends even when check fails), so check
   # takes the runners first; each part builds the libraries itself. The plans the rig draws depend only on the formal area, so they are kept
@@ -559,6 +568,13 @@ jobs:
           OGYGIA_BROWSERS: chromium
           OGYGIA_FORMAL_RIG: '1'
           OGYGIA_FORMAL_RIG_SHARD: ${{ matrix.shard }}/4
+
+      - name: The server rigs from where each planted bug forks, and told apart from each one
+        if: ${{ matrix.shard == 1 }}
+        working-directory: packages/core
+        run: pnpm exec vitest run --project node formal-kept-facts-forks.test.ts formal-kept-facts-apart.test.ts
+        env:
+          OGYGIA_FORMAL_RIG: '1'
 
   # The runtime's size against the PR's base branch, both measured here with this PR's tool
   # (apps/palaestra/e2e/bundle-size.ts: per page kind, brotli, as a production browser build ships it).
