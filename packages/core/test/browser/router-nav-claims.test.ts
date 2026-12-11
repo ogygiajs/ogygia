@@ -328,6 +328,7 @@ test('a back step gives focus back to the element that had it when its entry was
 		type: 'popstate',
 		pop: {
 			id: 'rn-focus-back',
+			index: 0,
 			url: new URL('/rn-focus-back', location.href),
 			scroll: null,
 			focus: 'b2'
@@ -584,7 +585,7 @@ test('a back step reads the live head as written for the page on screen, not the
 	await go('/rn-back/a/c', {
 		push: false,
 		type: 'popstate',
-		pop: { id: 'rn-back', url, scroll: null, focus: null }
+		pop: { id: 'rn-back', index: 0, url, scroll: null, focus: null }
 	});
 	expect(document.head.querySelector('link[rel="preload"]')).toBe(node);
 });
@@ -654,7 +655,13 @@ test('a back or forward step asks for the page as a history restore', async () =
 	await go('/rn-history', {
 		push: false,
 		type: 'popstate',
-		pop: { id: 'rn-history', url: new URL('/rn-history', location.href), scroll: null, focus: null }
+		pop: {
+			id: 'rn-history',
+			index: 0,
+			url: new URL('/rn-history', location.href),
+			scroll: null,
+			focus: null
+		}
 	});
 	expect(asked[0].get('x-ogygia-purpose')).toBe('history');
 });

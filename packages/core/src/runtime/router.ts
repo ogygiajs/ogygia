@@ -160,10 +160,12 @@ export function jump_to_hash(hash: string): void {
 	}
 }
 
-/** One entry of the visitor's history the router made (or took over): its address, and where the
- *  page was when the visitor left it: its scroll, and the id of the element that had focus. */
+/** One entry of the visitor's history the router made (or took over): its place in the history
+ *  (`index`, counted from the entry the router started on), its address, and where the page was
+ *  when the visitor left it: its scroll, and the id of the element that had focus. */
 export interface HistoryEntry {
 	readonly id: string;
+	readonly index: number;
 	url: URL;
 	scroll: { x: number; y: number } | null;
 	focus: string | null;
@@ -186,13 +188,18 @@ export class RouterHistory {
 	#n = 0;
 	readonly #entries = new Map<string, HistoryEntry>();
 	#current: HistoryEntry | null = null;
+	/** The entry the browser is on, as far as the router has let it move: a back or forward step
+	 *  moves it once the guards let the step through (`arrive`), so a step they refuse is undone
+	 *  from here (`refuse`). */
+	#at: HistoryEntry | null = null;
 
 	/** The entry of the page on screen, at the address bar's address while the browser is on it
 	 *  (test/browser/router-history-address.test.ts). */
 	get current(): HistoryEntry {
 		const id = (history.state as { ogygia?: unknown } | null)?.ogygia;
-		if (typeof id !== 'string') return (this.#current = this.adopt(new URL(location.href)));
-		const entry = (this.#current ??= this.#add(new URL(location.href)));
+		if (typeof id !== 'string')
+			return (this.#current = this.#at = this.adopt(new URL(location.href)));
+		const entry = (this.#current ??= this.#at = this.#add(new URL(location.href)));
 		if (id === entry.id && entry.url.href !== location.href) entry.url = new URL(location.href);
 		return entry;
 	}
@@ -208,6 +215,24 @@ export class RouterHistory {
 		const id = (state as { ogygia?: unknown } | null)?.ogygia;
 		if (typeof id !== 'string') return null;
 		return this.#entries.get(id) ?? (id.startsWith(`${this.#doc}.`) ? null : 'foreign');
+	}
+
+	/** The browser is on the entry the router has it on: a `popstate` there is no step (the one
+	 *  after `refuse`'s own step back). */
+	is_at(entry: HistoryEntry): boolean {
+		return entry === this.#at;
+	}
+
+	/** A back or forward step onto `to` the guards let through: the browser is on it from now on. */
+	arrive(to: HistoryEntry): void {
+		this.#at = to;
+	}
+
+	/** A back or forward step onto `to` the guards refused. The browser already moved, so it steps
+	 *  back to the entry it was on, and the page on screen stays at its address (#2807). */
+	refuse(to: HistoryEntry): void {
+		const delta = this.#at === null ? 0 : this.#at.index - to.index;
+		if (delta !== 0) history.go(delta);
 	}
 
 	/** The page on screen is being left: keep where it is. */
@@ -226,17 +251,18 @@ export class RouterHistory {
 			this.leave();
 			const entry = this.#add(url);
 			push_state({ ogygia: entry.id }, url.href);
-			return (this.#current = entry);
+			return (this.#current = this.#at = entry);
 		}
 		const entry = move === 'pop' && to ? to : this.current;
 		entry.url = url;
-		this.#current = entry;
+		this.#current = this.#at = entry;
 		if (location.href !== url.href || history.state?.ogygia !== entry.id)
 			replace_state(named(entry.id), url.href);
 		return entry;
 	}
 
-	/** The entry the browser stepped to, which no id names: this model's from now on. */
+	/** The entry the browser stepped to, which no id names: this model's from now on. It is counted
+	 *  as the one after the entry the browser was on (a fragment jump, the app's own `pushState`). */
 	adopt(url: URL): HistoryEntry {
 		const entry = this.#add(url);
 		replace_state(named(entry.id));
@@ -246,6 +272,7 @@ export class RouterHistory {
 	#add(url: URL): HistoryEntry {
 		const entry: HistoryEntry = {
 			id: `${this.#doc}.${++this.#n}`,
+			index: this.#at === null ? 0 : this.#at.index + 1,
 			url,
 			scroll: null,
 			focus: null
@@ -419,16 +446,19 @@ export class SpaRouter {
 		if (opts.pop) move = 'pop';
 		else if (push && !replace) move = 'push';
 
+		if (!this.run_before(from, url, type)) {
+			if (opts.pop) this.history.refuse(opts.pop);
+			return;
+		}
+		if (opts.pop) this.history.arrive(opts.pop);
+
 		if (same_document(url, from) && !replace) {
-			if (!this.run_before(from, url, type)) return;
 			this.supersede();
 			if (url.href !== location.href) this.history.commit(url, move);
 			jump_to_hash(url.hash);
 			this.run_after(from, url, type);
 			return;
 		}
-
-		if (!this.run_before(from, url, type)) return;
 
 		this.nav.go('claimed', { href: url.href });
 		const mine = this.nav.epoch;
@@ -536,6 +566,7 @@ export class SpaRouter {
 			return;
 		}
 		const entry = found ?? this.history.adopt(url);
+		if (this.history.is_at(entry)) return;
 		// @why the browser restores the next entry's scroll after `popstate`, onto the page still on screen (test: apps/palaestra/e2e/router-history.spec.ts › #270 Forward after Back lands where the page was left)
 		this.history.leave();
 		if (document_key(url) === this.doc_key) {
