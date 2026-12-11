@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { fc } from '@ogygia/config/sim';
 import { it_with_history_unthrottled } from './_browsers.ts';
-import { SpaRouter } from '../../src/runtime/router.ts';
+import { SpaRouter, type HistoryEntry } from '../../src/runtime/router.ts';
 
 const home = location.href;
 afterEach(() => {
@@ -9,7 +9,7 @@ afterEach(() => {
 	history.replaceState(null, '', home);
 });
 
-type Entry = { state: unknown; url: string };
+type Entry = { state: unknown; url: string; key: string };
 type Step = { by: number; who: 'router' | 'visitor' };
 const to = (path: string) => new URL(path, home).href;
 const id = () => (history.state as { ogygia?: unknown } | null)?.ogygia;
@@ -18,15 +18,30 @@ const id = () => (history.state as { ogygia?: unknown } | null)?.ogygia;
  * One document's session history, as a browser keeps it: the router's `history.go` and the
  * visitor's Back and Forward wait in one line, in the order they were asked for, and each runs from
  * wherever the browser is when its turn comes. A step past either end goes nowhere and fires
- * nothing; a step that lands fires the router's `popstate`. A guard on the router cancels every Back
- * and Forward it is asked about.
+ * nothing; a step that lands fires the router's `popstate`. A guard on the router cancels every Back and
+ * Forward it is asked about. Each entry has its own Navigation API key, as a browser gives it.
  */
 function session(r: SpaRouter) {
-	const entries: Entry[] = [{ state: history.state, url: location.href }];
+	const entries: Entry[] = [
+		{ state: history.state, url: location.href, key: navigation.currentEntry?.key ?? 'k0' }
+	];
 	let pos = 0;
+	let keys = 0;
 	const line: Step[] = [];
 	const seen = { asked: 0, popstates: 0, router_steps: 0, visitor_moves: 0 };
-	const save = () => (entries[pos] = { state: history.state, url: location.href });
+	const save = () => (entries[pos] = { ...entries[pos], state: history.state, url: location.href });
+	/** A new entry after the one the browser is on, with its own key as it is made. */
+	const add = (write: () => void) => {
+		save();
+		entries.splice(pos + 1);
+		entries.push({ state: null, url: '', key: `k${++keys}` });
+		pos++;
+		write();
+		save();
+	};
+	vi.spyOn(navigation, 'currentEntry', 'get').mockImplementation(
+		() => ({ key: entries[pos].key }) as NavigationHistoryEntry
+	);
 	vi.spyOn(history, 'go').mockImplementation((by = 0) => {
 		seen.router_steps++;
 		line.push({ by, who: 'router' });
@@ -40,23 +55,29 @@ function session(r: SpaRouter) {
 		seen,
 		/** The app's own new entry after the one the browser is on. */
 		app_push(path: string) {
-			save();
-			history.pushState(null, '', to(path));
-			entries.splice(pos + 1);
-			entries.push({ state: history.state, url: location.href });
-			pos++;
+			add(() => history.pushState(null, '', to(path)));
 		},
 		/** The router's new entry after the one the browser is on, which it names first. */
 		router_push(path: string) {
 			void r.history.current;
-			save();
-			r.history.commit(new URL(to(path)), 'push');
-			entries.splice(pos + 1);
-			entries.push({ state: history.state, url: location.href });
-			pos++;
+			add(() => r.history.commit(new URL(to(path)), 'push'));
 		},
 		/** The entry the browser is on, written in place (the app's own `replaceState`). */
 		save,
+		/** The app's own `replaceState` on the entry the browser is on: its state, at `path`. */
+		rewrite(path: string) {
+			history.replaceState({ app: 'own' }, '', to(path));
+			save();
+		},
+		/** A Back or Forward of `by` the guard let through, onto `entry`. */
+		allow(by: number, entry: HistoryEntry) {
+			save();
+			pos += by;
+			history.replaceState(entries[pos].state, '', entries[pos].url);
+			r.history.arrive(entry);
+			r.history.commit(new URL(entries[pos].url), 'pop', entry);
+			save();
+		},
 		press(by: number) {
 			line.push({ by, who: 'visitor' });
 		},
@@ -130,6 +151,27 @@ describe('a guard that cancels Back or Forward (#2807)', () => {
 		expect(location.href).toBe(to('/hg/before'));
 	});
 
+	for (const read of [false, true])
+		test(`the app writes over the page’s own entry${read ? ', and the router reads it each time' : ''}: every cancelled Back and Forward steps back to it`, () => {
+			const r = router_on('/hg/a');
+			const b = session(r);
+			b.router_push('/hg/b');
+			const page = r.history.current;
+			b.router_push('/hg/c');
+			b.allow(-1, page);
+			b.rewrite('/hg/b?from=mail');
+			for (const by of [-1, -1, 1, 1, -1]) {
+				if (read) void r.history.current;
+				b.press(by);
+				expect(b.drain()).toBe(true);
+				expect(location.href).toBe(to('/hg/b?from=mail'));
+			}
+			expect(b.seen.asked).toBe(5);
+			expect(b.seen.router_steps).toBe(5);
+			expect(r.history.current).toBe(page);
+			expect(id()).toBe(page.id);
+		});
+
 	for (const order of ['both Backs before the router’s step', 'the router’s step between them']) {
 		test(`two quick Backs, ${order}: the guard is asked once a Back, and the address ends on the page`, () => {
 			const r = router_on('/hg/a');
@@ -152,16 +194,18 @@ describe('a guard that cancels Back or Forward (#2807)', () => {
 
 describe('the history model under a guard that cancels, simulated', () => {
 	it_with_history_unthrottled(
-		'any Backs and Forwards a guard cancels end on the page, ask the guard at most once a step, and leave no step running',
+		'any Backs and Forwards a guard cancels, with the app writing over entries and the router reading its place between, end on the page, ask the guard at most once a step, and leave no step running',
 		() => {
-			type Act = { press: number } | { tick: true };
+			type Act = { press: number } | { tick: true } | { rewrite: true } | { read: true };
 			fc.assert(
 				fc.property(
 					fc.integer({ min: 1, max: 4 }),
 					fc.array(
 						fc.oneof(
 							fc.record({ press: fc.constantFrom(-2, -1, 1, 2) }),
-							fc.record({ tick: fc.constant(true as const) })
+							fc.record({ tick: fc.constant(true as const) }),
+							fc.record({ rewrite: fc.constant(true as const) }),
+							fc.record({ read: fc.constant(true as const) })
 						) as fc.Arbitrary<Act>,
 						{ maxLength: 10 }
 					),
@@ -171,11 +215,15 @@ describe('the history model under a guard that cancels, simulated', () => {
 						const b = session(r);
 						for (let n = 1; n <= pushes; n++) b.router_push(`/hg/${n}`);
 						const page = r.history.current;
+						let n = 0;
 						for (const act of acts) {
 							if ('press' in act) b.press(act.press);
+							else if ('rewrite' in act) b.rewrite(`${new URL(location.href).pathname}?w=${++n}`);
+							else if ('read' in act) void r.history.current;
 							else b.tick();
 						}
 						if (!b.drain(100)) throw new Error('the steps never ran out (a loop)');
+						void r.history.current;
 						if (id() !== page.id)
 							throw new Error(`the address bar is on ${String(id())}, the page on ${page.id}`);
 						if (r.history.current !== page) throw new Error('the model left the page');
