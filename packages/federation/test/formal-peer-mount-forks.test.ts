@@ -1,6 +1,8 @@
-// The design PeerMount walked from where each planted bug forks, at that bug's sizes: about 170,000
-// steps, too many for every pull request, so it runs in the `formal-rig` job (e2e.yml), and
-// `packages/federation/vitest.config.ts` leaves it out of every other run.
+/**
+ * The design PeerMount walked from where each planted bug forks, at that bug's sizes: about 440,000
+ * steps, too many for every pull request, so it runs in the `formal-rig` job (e2e.yml), and
+ * `packages/federation/vitest.config.ts` leaves it out of every other run.
+ */
 import { afterAll, expect, it } from 'vitest';
 import { close, NAME, rig_clean_plans, walks, type Plan } from './formal-peer-mount-rig.ts';
 
