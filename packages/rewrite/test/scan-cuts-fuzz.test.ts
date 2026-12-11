@@ -49,7 +49,7 @@ function read(html: string, at: readonly number[]): Read {
 		for (const s of r.spans)
 			out.spans.push(`${from + s.start}-${from + s.end} ${s.name} ${s.failed}`);
 		for (const s of r.refused) out.refused.push(s.name);
-		if (r.split !== null) out.split.push(r.split.name);
+		for (const s of r.splits) out.split.push(s.name);
 		from = to;
 	}
 	return out;
