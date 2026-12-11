@@ -15,6 +15,6 @@ It breaks RefusedAfter.
        -> [kind |-> "answer"]
 3. Write.
      made: <<>>
-       -> <<[n |-> "a", path |-> "/", own |-> TRUE, after |-> TRUE]>>
+       -> <<[n |-> "a", d |-> "host", path |-> "/", own |-> TRUE, after |-> TRUE]>>
      last: [kind |-> "answer"]
-       -> [f |-> "root", kind |-> "write", n |-> "a", s |-> "set", own |-> TRUE, after |-> TRUE, refused |-> FALSE]
+       -> [f |-> "root", kind |-> "write", n |-> "a", d |-> "host", s |-> "set", own |-> TRUE, after |-> TRUE, refused |-> FALSE]

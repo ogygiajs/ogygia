@@ -10,11 +10,11 @@ It breaks EachOnce.
      later = {}
 2. Write.
      made: <<>>
-       -> <<[n |-> "a", path |-> "/", own |-> TRUE, after |-> FALSE]>>
+       -> <<[n |-> "a", d |-> "host", path |-> "/", own |-> TRUE, after |-> FALSE]>>
      last: [kind |-> "none"]
-       -> [f |-> "root", kind |-> "write", n |-> "a", s |-> "served", own |-> TRUE, after |-> FALSE, refused |-> FALSE]
+       -> [f |-> "root", kind |-> "write", n |-> "a", d |-> "host", s |-> "served", own |-> TRUE, after |-> FALSE, refused |-> FALSE]
 3. Answer.
      answers: 0
        -> 1
-     last: [f |-> "root", kind |-> "write", n |-> "a", s |-> "served", own |-> TRUE, after |-> FALSE, refused |-> FALSE]
+     last: [f |-> "root", kind |-> "write", n |-> "a", d |-> "host", s |-> "served", own |-> TRUE, after |-> FALSE, refused |-> FALSE]
        -> [kind |-> "answer"]

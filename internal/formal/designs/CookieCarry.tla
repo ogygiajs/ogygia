@@ -8,17 +8,18 @@
 \* through `event.fetch` to a sub-request whose answer sets one, an answer the app gave in process
 \* (`served` marks it) or one anyone else gave (a proxy, a third party). A cookie has a name and a
 \* path, written as `/`, as `/p.html`, or left to resolve against the request (`''` for a set, no
-\* `Path` for a sub-request at `/p.html/sub`), which resolves to `/p.html`. An answer leaves (the
-\* table answers: `send`): the first carries a line for each cookie recorded, keyed by its name and
-\* resolved path, the last write winning, and one for its data file when its path ends in `.html`;
-\* a later one carries none. A write of the request's own after the first answer is refused with
-\* `cookie_after_answer` (a set throws, a fetch rejects); a sub-request anyone else answered is
-\* never the request's.
+\* `Path` for a sub-request at `/p.html/sub`), which resolves to `/p.html`, and a domain: none (the
+\* request's host alone) or, for a cookie at `/`, `example.com`. An answer leaves (the table
+\* answers: `send`): the first carries a line for each cookie recorded, keyed by its domain, name
+\* and resolved path, the last write winning, and one for its data file when its path ends in
+\* `.html`; a later one carries none. A write of the request's own after the first answer is
+\* refused with `cookie_after_answer` (a set throws, a fetch rejects); a sub-request anyone else
+\* answered is never the request's.
 \*
-\* Not modelled: a domain (one host: the key's domain part is the same for every write), what a
-\* line serializes past its name, path and value (Kit's own `serialize` does it), a fall-through to
-\* Kit's `resolve` (Kit sends the cookies then, and the carry sends nothing), and the dev check of
-\* cookies set before the handle (`cookie_set_before_handle`).
+\* Not modelled: a domain on a cookie at any other path (a domain is keyed apart from the path, so
+\* one form shows it), what a line serializes past its name, path and value (Kit's own `serialize`
+\* does it), a fall-through to Kit's `resolve` (Kit sends the cookies then, and the carry sends
+\* nothing), and the dev check of cookies set before the handle (`cookie_set_before_handle`).
 EXTENDS Prelude, Planted
 
 CONSTANTS Names, MaxWrites
@@ -26,6 +27,11 @@ CONSTANTS Names, MaxWrites
 \* How a write gives its path, and where each comes from.
 Forms == {"root", "page", "here"}
 Sources == {"set", "served", "foreign"}
+Domains == {"host", "example.com"}
+
+\* The domains a write in form f is given: one at `/` names either, every other is the host's (a
+\* domain is keyed apart from the path, so one form shows it, and the others stay small).
+DomainsOf(f) == IF f = "root" THEN Domains ELSE {"host"}
 
 \* The path a form resolves to on `/p.html`, and the data file of a path ending in `.html`.
 Path(f) == IF f = "root" THEN "/" ELSE "/p.html"
@@ -33,11 +39,11 @@ Html == "/p.html"
 DataFile == "/p.html__data.json"
 Paths == {"/", Html}
 
-\* made: every write the app made, in order, its value its place: its name, resolved path, whether
-\* it is the request's own and whether the first answer had left. rec: the writes the carry
+\* made: every write the app made, in order, its value its place: its name, domain, resolved path,
+\* whether it is the request's own and whether the first answer had left. rec: the writes the carry
 \* recorded, with the form each was written in. answers: how many answers left. lines: the cookie
 \* lines the first answer carried; later: those a later one carried. last: the last step: a write's
-\* name, form and source, and whether it was refused.
+\* name, form, domain and source, and whether it was refused.
 VARIABLES made, rec, answers, lines, later, last
 
 vars == <<made, rec, answers, lines, later, last>>
@@ -55,8 +61,9 @@ Init ==
 \* What the carry keys a recorded write by.
 Key(w) ==
     IF Bug("by_name_alone") THEN <<w.n>>
-    ELSE IF Bug("raw_path") THEN <<w.n, w.f>>
-    ELSE <<w.n, w.path>>
+    ELSE IF Bug("raw_path") THEN <<w.n, w.d, w.f>>
+    ELSE IF Bug("no_domain") THEN <<w.n, w.path>>
+    ELSE <<w.n, w.d, w.path>>
 
 \* The recorded writes an answer carries: each the last of its key.
 Winners ==
@@ -69,12 +76,12 @@ Winners ==
 
 \* The lines for the recorded writes `ws`: each one's, and its data file's when its path is `Html`.
 LinesOf(ws) ==
-    {[n |-> rec[i].n, p |-> rec[i].path, v |-> rec[i].v] : i \in ws}
-    \cup {[n |-> rec[i].n, p |-> DataFile, v |-> rec[i].v] :
+    {[n |-> rec[i].n, d |-> rec[i].d, p |-> rec[i].path, v |-> rec[i].v] : i \in ws}
+    \cup {[n |-> rec[i].n, d |-> rec[i].d, p |-> DataFile, v |-> rec[i].v] :
             i \in {j \in ws : rec[j].path = Html /\ ~Bug("no_twin")}}
 
-\* The app writes cookie n, in form f, from source s.
-Write(n, f, s) ==
+\* The app writes cookie n, in form f, for domain d, from source s.
+Write(n, f, d, s) ==
     /\ Len(made) < MaxWrites
     /\ LET own == s # "foreign"
            after == answers > 0
@@ -84,10 +91,12 @@ Write(n, f, s) ==
            kept == \/ own /\ ~after /\ ~(Bug("subrequest_ignored") /\ s = "served")
                    \/ Bug("any_subrequest") /\ s = "foreign" /\ ~after
            v == Len(made) + 1 IN
-       /\ made' = Append(made, [n |-> n, path |-> Path(f), own |-> own, after |-> after])
-       /\ rec' = IF kept THEN Append(rec, [n |-> n, f |-> f, path |-> Path(f), v |-> v]) ELSE rec
-       /\ last' = [kind |-> "write", n |-> n, f |-> f, s |-> s, refused |-> refused, own |-> own,
-                   after |-> after]
+       /\ made' = Append(made, [n |-> n, d |-> d, path |-> Path(f), own |-> own, after |-> after])
+       /\ rec' = IF kept
+                  THEN Append(rec, [n |-> n, d |-> d, f |-> f, path |-> Path(f), v |-> v])
+                  ELSE rec
+       /\ last' = [kind |-> "write", n |-> n, f |-> f, d |-> d, s |-> s, refused |-> refused,
+                   own |-> own, after |-> after]
     /\ UNCHANGED <<answers, lines, later>>
 
 \* An answer leaves through the carry.
@@ -103,29 +112,32 @@ Answer ==
     /\ UNCHANGED <<made, rec>>
 
 App ==
-    \/ \E n \in Names, f \in Forms, s \in Sources : Write(n, f, s)
+    \/ \E n \in Names, f \in Forms, s \in Sources : \E d \in DomainsOf(f) : Write(n, f, d, s)
     \/ Answer
 
 Owers == {}
 Busy(o) == FALSE
 OwedBy(o) == FALSE
 
-\* The writes of the request's own before the first answer, of cookie n at path p.
-OwnBefore(n, p) ==
-    {i \in DOMAIN made : made[i].own /\ ~made[i].after /\ made[i].n = n /\ made[i].path = p}
+\* The writes of the request's own before the first answer, of cookie n for domain d at path p.
+OwnBefore(n, d, p) ==
+    {i \in DOMAIN made :
+        made[i].own /\ ~made[i].after /\ made[i].n = n /\ made[i].d = d /\ made[i].path = p}
 Max(s) == CHOOSE x \in s : \A y \in s : y <= x
 
 EachOnce ==
     answers > 0 =>
-        \A n \in Names, p \in Paths :
-            P!EachOnce(Cardinality({l \in lines : l.n = n /\ l.p = p}), OwnBefore(n, p) # {})
+        \A n \in Names, d \in Domains, p \in Paths :
+            P!EachOnce(Cardinality({l \in lines : l.n = n /\ l.d = d /\ l.p = p}),
+                       OwnBefore(n, d, p) # {})
 LastWins ==
-    \A l \in lines : l.p # DataFile => P!LastWins(l.v, Max(OwnBefore(l.n, l.p) \cup {0}))
+    \A l \in lines : l.p # DataFile => P!LastWins(l.v, Max(OwnBefore(l.n, l.d, l.p) \cup {0}))
 OwnOnly == \A l \in lines : P!OwnOnly(made[l.v].own, ~made[l.v].after)
 HtmlTwin ==
     \A l \in lines :
         l.p # DataFile =>
-            P!HtmlTwin(Cardinality({t \in lines : t.p = DataFile /\ t.n = l.n /\ t.v = l.v}),
+            P!HtmlTwin(Cardinality({t \in lines :
+                                        t.p = DataFile /\ t.n = l.n /\ t.d = l.d /\ t.v = l.v}),
                        l.p = Html)
 FirstCarries == P!FirstCarries(Cardinality(later))
 RefusedAfter == last.kind = "write" => P!RefusedAfter(last.refused, last.own, last.after)

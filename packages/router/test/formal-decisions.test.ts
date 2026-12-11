@@ -281,14 +281,28 @@ const stage_rules: Record<string, (c: Checked) => boolean> = {
 };
 
 /** The late part of a streamed page throws: what it threw, by kind. */
-const THROWN = ['error', 'kit_error', 'coded', 'plain', 'string'] as const;
+const THROWN = [
+	'error',
+	'error_html',
+	'kit_error',
+	'coded',
+	'plain_coded',
+	'plain',
+	'string'
+] as const;
 type Thrown = (typeof THROWN)[number];
 const SECRET = 'db password is hunter2';
+/** The message of each error() thrown on purpose, and the card text it must show, written out by
+ *  hand: HTML in the message shows as text. */
+const ON_PURPOSE: Partial<Record<Thrown, { message: string; shown: string }>> = {
+	error: { message: 'kept on purpose', shown: ' kept on purpose' },
+	error_html: { message: '<b>& co', shown: ' &lt;b&gt;&amp; co' }
+};
 const thrown_of = (k: Thrown): unknown =>
-	k === 'error'
+	ON_PURPOSE[k]
 		? (() => {
 				try {
-					error(418, 'kept on purpose');
+					error(418, ON_PURPOSE[k].message);
 				} catch (e) {
 					return e;
 				}
@@ -306,9 +320,11 @@ const thrown_of = (k: Thrown): unknown =>
 						name: 'OgygiaError',
 						code: 'some_failure'
 					})
-				: k === 'plain'
-					? new Error(SECRET)
-					: SECRET;
+				: k === 'plain_coded'
+					? Object.assign(new Error(SECRET), { code: 'some_failure' })
+					: k === 'plain'
+						? new Error(SECRET)
+						: SECRET;
 
 type Card = { card: string; logged: boolean };
 
@@ -325,7 +341,7 @@ async function card_of(k: Thrown): Promise<Card> {
 	const html = await (await app.fetch(new Request('http://example.com/s')))!.text();
 	const logged = said.mock.calls.some((c) => String(c[0]).includes('late_region_failed'));
 	said.mockRestore();
-	const card = /<div data-og-late-error[^>]*>([^<]*)<\/div>/.exec(html)?.[1] ?? '';
+	const card = /<div data-og-late-error[^>]*>([\s\S]*?)<\/div>/.exec(html)?.[1] ?? '';
 	return { card, logged };
 }
 
@@ -349,14 +365,14 @@ const card_rules: Record<string, (r: CardRow) => boolean> = {
 	 *  of ogygia's own failure (never its arguments); anything else shows the visitor no detail." */
 	'the card shows the message of an error() thrown on purpose, and nothing else thrown': (r) =>
 		!('plan' in r) ||
-		(r.input.thrown === 'error'
-			? r.plan.card.includes('kept on purpose')
+		(ON_PURPOSE[r.input.thrown]
+			? r.plan.card === `This section failed to load.${ON_PURPOSE[r.input.thrown]!.shown}`
 			: !r.plan.card.includes(SECRET) &&
 				(r.input.thrown === 'coded') === r.plan.card.includes('some_failure')),
 	/** The changelog: an unexpected error is one "which the server logs as `late_region_failed`".
 	 *  stream.ts: "All but `error()` are said on the server." */
 	'everything but error() is said on the server': (r) =>
-		!('plan' in r) || r.plan.logged === (r.input.thrown !== 'error')
+		!('plan' in r) || r.plan.logged === !ON_PURPOSE[r.input.thrown]
 };
 
 describe('a failed page request, at every stage, under every set of error pages (#2362, #2419)', () => {
@@ -440,6 +456,19 @@ describe('the card of a late part that throws, by what it threw (#2362)', () => 
 				breaks:
 					'the card shows the message of an error() thrown on purpose, and nothing else thrown',
 				bug: (k, c) => (k === 'plain' ? { ...c, card: `${c.card} ${SECRET}` } : c)
+			},
+			/** an error()'s message goes into the card as HTML */
+			message_unescaped: {
+				breaks:
+					'the card shows the message of an error() thrown on purpose, and nothing else thrown',
+				bug: (k, c) =>
+					k === 'error_html' ? { ...c, card: 'This section failed to load. <b>& co' } : c
+			},
+			/** any error with a string `code` shows it, ogygia's own or not */
+			any_code_shown: {
+				breaks:
+					'the card shows the message of an error() thrown on purpose, and nothing else thrown',
+				bug: (k, c) => (k === 'plain_coded' ? { ...c, card: `${c.card} some_failure` } : c)
 			},
 			/** an unexpected error is never said */
 			unsaid: {

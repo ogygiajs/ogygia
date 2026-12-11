@@ -1215,7 +1215,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'CookieCarry',
 		code: ['packages/core/src/server/cookie-carry.ts'],
-		states: 15793,
+		states: 43075,
 		constants: { Names: '{"a", "b"}', MaxWrites: '3' },
 		invariants: ['EachOnce', 'LastWins', 'OwnOnly', 'HtmlTwin', 'FirstCarries', 'RefusedAfter'],
 		properties: [],
@@ -1232,6 +1232,11 @@ export const MODELS: readonly Model[] = [
 				name: 'by_name_alone',
 				breaks: 'EachOnce',
 				what: 'writes are keyed by their name alone, so a cookie of one name at two paths is sent at one'
+			},
+			{
+				name: 'no_domain',
+				breaks: 'EachOnce',
+				what: 'writes are keyed by their name and path alone, so a cookie of one name and path set for two domains is sent for one'
 			},
 			{
 				name: 'raw_path',

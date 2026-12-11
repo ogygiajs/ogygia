@@ -15,6 +15,6 @@ It breaks RefusedAfter. Main still has this bug: #2802.
        -> [kind |-> "answer"]
 3. Write.
      made: <<>>
-       -> <<[n |-> "a", path |-> "/", own |-> TRUE, after |-> TRUE]>>
+       -> <<[n |-> "a", d |-> "host", path |-> "/", own |-> TRUE, after |-> TRUE]>>
      last: [kind |-> "answer"]
-       -> [f |-> "root", kind |-> "write", n |-> "a", s |-> "served", own |-> TRUE, after |-> TRUE, refused |-> FALSE]
+       -> [f |-> "root", kind |-> "write", n |-> "a", d |-> "host", s |-> "served", own |-> TRUE, after |-> TRUE, refused |-> FALSE]

@@ -5,13 +5,14 @@
  * table served from the hook drive it: the carry starts as the request comes in, the app writes
  * cookies, and the table's answer leaves through `CookieCarry.send`.
  *
- * Each step of the design is one call: a write is `cookies.set` (its path `/`, `/p.html`, or `''`)
- * or an `event.fetch` to a sub-request whose answer sets the cookie (with `Path=/`,
- * `Path=/p.html`, or none at `/p.html/sub`), marked with `CookieCarry.served` when the app gave it
- * and left unmarked when anyone else did; an answer is `CookieCarry.send`. Each write's value is its
- * place among the walk's writes, so a line names the write it came from. After a write the rig
- * compares whether the code refused it with `cookie_after_answer` with the design's `last`; after
- * an answer, the lines its `set-cookie` headers carry (name, path, value) with the design's.
+ * Each step of the design is one call: a write is `cookies.set` (its path `/`, `/p.html`, or `''`,
+ * and its domain none or `example.com`) or an `event.fetch` to a sub-request whose answer sets the
+ * cookie (with `Path=/`, `Path=/p.html`, or none at `/p.html/sub`, and a `Domain` or none),
+ * marked with `CookieCarry.served` when the app gave it and left unmarked when anyone else did; an
+ * answer is `CookieCarry.send`. Each write's value is its place among the walk's writes, so a line
+ * names the write it came from. After a write the rig compares whether the code refused it with
+ * `cookie_after_answer` with the design's `last`; after an answer, the lines its `set-cookie`
+ * headers carry (name, domain, path, value) with the design's.
  */
 import type { RequestEvent } from '@sveltejs/kit';
 import { CookieCarry } from '../src/server/cookie-carry.ts';
@@ -35,10 +36,17 @@ const { get_cookies } = (await import(KIT_COOKIES)) as {
 
 export const NAME = 'CookieCarry';
 
-type Line = { n: string; p: string; v: number };
+type Line = { n: string; d: string; p: string; v: number };
 type Last =
 	| { kind: 'none' | 'answer' }
-	| { kind: 'write'; n: string; f: string; s: string; refused: boolean };
+	| {
+			kind: 'write';
+			n: string;
+			f: string;
+			d: string;
+			s: string;
+			refused: boolean;
+	  };
 type State = {
 	made: unknown[];
 	answers: number;
@@ -87,12 +95,21 @@ async function refused(run: () => unknown): Promise<boolean> {
 	}
 }
 
-/** The app writes cookie `n` in form `f` from source `s`, with value `v<k>`. */
-function write(event: RequestEvent, n: string, f: string, s: string, k: number): Promise<boolean> {
+/** The app writes cookie `n` in form `f` for domain `d` (`host`: none) from source `s`, with value
+ *  `v<k>`. */
+function write(
+	event: RequestEvent,
+	step: { n: string; f: string; d: string; s: string },
+	k: number
+): Promise<boolean> {
+	const { n, f, d, s } = step;
 	const value = `v${k}`;
-	if (s === 'set') return refused(() => event.cookies.set(n, value, { path: PATH_OF[f]! }));
+	const domain = d === 'host' ? undefined : d;
+	if (s === 'set') return refused(() => event.cookies.set(n, value, { path: PATH_OF[f]!, domain }));
 	const at = f === 'here' ? `${PAGE}/sub` : `${ORIGIN}/sub`;
-	const line = f === 'here' ? `${n}=${value}` : `${n}=${value}; Path=${PATH_OF[f]}`;
+	const line =
+		(f === 'here' ? `${n}=${value}` : `${n}=${value}; Path=${PATH_OF[f]}`) +
+		(domain === undefined ? '' : `; Domain=${domain}`);
 	sub_answers.set(at, async () => {
 		const res = new Response('sub', { headers: { 'set-cookie': line } });
 		if (s === 'served')
@@ -102,36 +119,46 @@ function write(event: RequestEvent, n: string, f: string, s: string, k: number):
 	return refused(() => event.fetch(at));
 }
 
-/** The lines an answer's `set-cookie` headers carry: each one's name, path and value. */
+/** The lines an answer's `set-cookie` headers carry: each one's name, domain, path and value. */
 function lines_of(res: Response): Line[] {
 	return res.headers.getSetCookie().map((h) => {
 		const [pair, ...attrs] = h.split(';');
 		const [n, value] = pair!.split('=') as [string, string];
-		const p = attrs.map((a) => /^\s*Path=(.*)$/i.exec(a)?.[1]).find((x) => x !== undefined);
-		return { n, p: p ?? '?', v: Number(value.slice(1)) };
+		const attr = (re: RegExp) => attrs.map((a) => re.exec(a)?.[1]).find((x) => x !== undefined);
+		const p = attr(/^\s*Path=(.*)$/i);
+		const d = attr(/^\s*Domain=(.*)$/i);
+		return { n, d: d ?? 'host', p: p ?? '?', v: Number(value.slice(1)) };
 	});
 }
 
 const sorted = (ls: readonly Line[]) =>
-	JSON.stringify([...ls].map((l) => `${l.n} ${l.p} ${l.v}`).sort());
+	JSON.stringify([...ls].map((l) => `${l.n} ${l.d} ${l.p} ${l.v}`).sort());
 
 /** The step from `s` to `t`, by what it changed. */
-type Step = { kind: 'write'; n: string; f: string; s: string } | { kind: 'answer' };
+type Step = { kind: 'write'; n: string; f: string; d: string; s: string } | { kind: 'answer' };
 
 function step_of(s: State, t: State): Step {
 	if (t.made.length > s.made.length && t.last.kind === 'write')
-		return { kind: 'write', n: t.last.n, f: t.last.f, s: t.last.s };
+		return {
+			kind: 'write',
+			n: t.last.n,
+			f: t.last.f,
+			d: t.last.d,
+			s: t.last.s
+		};
 	if (t.answers > s.answers) return { kind: 'answer' };
 	throw new Error(`formal rig: no step from ${JSON.stringify(s)} to ${JSON.stringify(t)}`);
 }
 
 const describe_step = (step: Step) =>
-	step.kind === 'answer' ? 'an answer leaves' : `${step.s} writes ${step.n} at ${step.f}`;
+	step.kind === 'answer'
+		? 'an answer leaves'
+		: `${step.s} writes ${step.n} at ${step.f} for ${step.d}`;
 
 /** Takes `step` on the code; what differs from the design's `t` after it, or null. */
 async function take(event: RequestEvent, step: Step, t: State): Promise<string | null> {
 	if (step.kind === 'write') {
-		const was = await write(event, step.n, step.f, step.s, t.made.length);
+		const was = await write(event, step, t.made.length);
 		const want = (t.last as { refused: boolean }).refused;
 		return was === want
 			? null
