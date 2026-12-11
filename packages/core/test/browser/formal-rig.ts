@@ -1,4 +1,5 @@
 import { inject, vi } from 'vitest';
+import { commands } from 'vitest/browser';
 import { observe } from '@ogygia/machine';
 import { from_b64 } from './b64.ts';
 import { said_codes, said_lines } from './said-lines.ts';
@@ -12,18 +13,30 @@ import type {
 import { bootDev } from '../../src/runtime/full.ts';
 import { region_now } from '../../src/runtime/rules.ts';
 import { give_turn, hold_turns, turn_loading, turn_waiting } from '../../src/runtime/schedule.ts';
-import { rig_gate, rig_on_call, type AppCode } from './fixtures/rig-hooks.ts';
+import { rig_arrival, rig_gate, rig_on_call, type AppCode } from './fixtures/rig-hooks.ts';
 import { say_took, tick, told_here as told_of, type Plan, type State } from './formal-rig-plans.ts';
+
+declare module 'vitest/browser' {
+	interface BrowserCommands {
+		formal_rig_requested: (name: string) => Promise<boolean>;
+	}
+}
 
 export const NAME = 'RegionWake';
 /** Each lifetime's island entry, by its gate's name: a module of its own, served as written
  *  (vitest.config.ts `formal_rig_entries`). */
 const entry_of = (gate: string): string => `/@formal-rig/${gate}.js`;
 /** How long a step may take to settle as the design does (a step that settles waits only until it
- *  does). */
-const SETTLE_MS = 5000;
+ *  does). It times the runtime's own work: a step where island code lands first waits for that
+ *  code's download ({@link ARRIVE_MS}), which the design does not model. */
+export const SETTLE_MS = 5000;
+/** How long an entry the runtime asked for may take to arrive (it and every module it imports
+ *  downloaded): a busy runner's dev server can take seconds over a module it transforms the first
+ *  time. Past it, the download, or the runtime's import, is lost. */
+const ARRIVE_MS = 120_000;
 /** The planted bugs this run's part tells. */
 export const told_here = (): Promise<string[]> => told_of(NAME);
+export type { Plan };
 /** This page's own prefix to its walks' entries, so two rig files in one run never share one. */
 const PAGE = crypto.randomUUID().slice(0, 8);
 const QUIET_TICKS = 8;
@@ -634,8 +647,12 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 				act.run();
 				note(differs(i, label(i), false));
 			} else if (act.kind === 'lands') {
-				const region = regions.get(act.r)!;
-				rig_gate(region.gate(act.v)).resolve();
+				const gate = regions.get(act.r)!.gate(act.v);
+				if (!(await asked(gate)))
+					return `${label(i)}: the runtime never asked for the island's code ${entry_of(gate)} in ${SETTLE_MS / 1000} s`;
+				if (!(await arrived(gate)))
+					return `${label(i)}: the island's code ${entry_of(gate)} was asked for but never arrived in ${ARRIVE_MS / 1000} s (lost in its download)`;
+				rig_gate(gate).resolve();
 			} else if (act.kind === 'turn') give_turn(regions.get(act.r)!.el);
 			else throw new Error(`formal rig: ${label(i)} is no step the rig takes`);
 			await tick();
@@ -667,6 +684,27 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 		stop();
 		rig_on_call(null);
 		walking.clear();
+	}
+}
+
+/** Whether the page asked for the entry `gate` within {@link SETTLE_MS}. */
+async function asked(gate: string): Promise<boolean> {
+	const until = performance.now() + SETTLE_MS;
+	while (!(await commands.formal_rig_requested(gate))) {
+		if (performance.now() > until) return false;
+		await new Promise((r) => setTimeout(r, 20));
+	}
+	return true;
+}
+
+/** Whether the entry `gate` arrived within {@link ARRIVE_MS}. */
+async function arrived(gate: string): Promise<boolean> {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const late = new Promise<false>((r) => (timer = setTimeout(() => r(false), ARRIVE_MS)));
+	try {
+		return await Promise.race([rig_arrival(gate).promise.then(() => true as const), late]);
+	} finally {
+		clearTimeout(timer);
 	}
 }
 
