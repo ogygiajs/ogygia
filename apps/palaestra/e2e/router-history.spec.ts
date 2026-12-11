@@ -243,12 +243,7 @@ test.describe('the router’s history behaves as a plain site’s', () => {
 	});
 });
 
-// #2807 A beforeNavigate guard that cancels a Back or Forward: the browser has already moved when
-// `popstate` fires, so the router steps it back to the entry it left (as Kit does). The page on
-// screen, the address bar and the history then agree, and the step back is no navigation: the
-// guard is not asked about it again.
-// Against /router-history/guard and /router-history/guard/b (a guard on each, $lib/PopGuard.svelte).
-test.describe('#2807 a guard on a Back or Forward', () => {
+test.describe('#2807 a guard that cancels a Back or Forward steps the browser back to the page, and is not asked about that step', () => {
 	const A = '/router-history/guard';
 	const B = '/router-history/guard/b';
 	const path = (page: Page) => new URL(page.url()).pathname;
@@ -333,6 +328,29 @@ test.describe('#2807 a guard on a Back or Forward', () => {
 		await expect.poll(() => path(page)).toBe(B);
 		await expect(page.locator('[data-guard-b]')).toBeVisible();
 		await expect(page.locator('[data-guard-a]')).toHaveCount(0);
+		check('every step was the router’s (one document)', (await document_stamp(page)) === doc);
+	});
+
+	test('a cancelled Back steps back once onto B after the app wrote its own state on B’s entry, and never loops', async ({
+		page
+	}) => {
+		await on_b(page);
+		const doc = await stamp_document(page);
+		await page.evaluate(() =>
+			history.replaceState({ app: 'own' }, '', `${location.pathname}?from=mail`)
+		);
+		await guard(page, true);
+		await page.goBack({ waitUntil: 'commit' });
+		await expect.poll(() => asked(page)).toBe(1);
+		await expect.poll(() => path(page)).toBe(B);
+		await settle(page);
+		check('the guard was asked once', (await asked(page)) === 1, `${await asked(page)}`);
+		check(
+			'the address is B’s, as the app wrote it',
+			new URL(page.url()).search === '?from=mail',
+			page.url()
+		);
+		await expect(page.locator('[data-guard-b]')).toBeVisible();
 		check('every step was the router’s (one document)', (await document_stamp(page)) === doc);
 	});
 

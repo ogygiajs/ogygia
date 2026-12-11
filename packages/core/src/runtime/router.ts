@@ -553,11 +553,12 @@ export class SpaRouter {
 		this.#install_prefetch();
 
 		// oxlint-disable-next-line ogygia/owned-effects -- the router's back/forward, installed once (`#started`): it lives as long as the document
-		window.addEventListener('popstate', () => this.#on_pop());
-		if (stepped) this.#on_pop();
+		window.addEventListener('popstate', () => this.on_pop());
+		if (stepped) this.on_pop();
 	}
 
-	#on_pop(): void {
+	/** The browser stepped back or forward (`popstate`): the step the visitor made, if it is one. */
+	on_pop(): void {
 		const url = new URL(location.href);
 		const found = this.history.find(history.state);
 		if (found === 'foreign') {
