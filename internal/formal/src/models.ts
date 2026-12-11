@@ -1279,7 +1279,7 @@ export const MODELS: readonly Model[] = [
 				what: 'a cookie from a sub-request the app answered after the answer left is dropped without a word: the fetch answers as if it reached the browser'
 			}
 		],
-		today: [{ bug: 'late_subrequest_dropped', issue: 2802 }],
+		today: [],
 		rig: {
 			sizes: { Names: '{"a", "b"}', MaxWrites: '2' },
 			rests: (s) => (s.answers as number) > 0,

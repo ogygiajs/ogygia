@@ -747,7 +747,7 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   the first answer is refused with `cookie_after_answer`, and none before it (`RefusedAfter`). It
   owes nothing: every step is the app's. The rig found the code dropping a cookie copied from a
   sub-request the app answered after the answer left, without a word (`late_subrequest_dropped`,
-  in `today`: #2802). It does not say: a domain on a cookie at any other path (a domain is keyed
+  #2802, fixed by #2803). It does not say: a domain on a cookie at any other path (a domain is keyed
   apart from the path, so one form shows it), what a line serializes past its name, path and value (Kit's own `serialize`), a fall-through to Kit's `resolve` (Kit sends the cookies
   then), or the dev check of cookies set before the handle (`cookie_set_before_handle`).
 
