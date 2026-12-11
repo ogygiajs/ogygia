@@ -361,12 +361,8 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 		if (elements.contested !== '' && state.contested_at === '')
 			state.contested_at = near(html, at.end);
 		carry_from = -1;
-		if (at.kind === 0)
-			carry_from = at.raw
-				? raw_from
-				: at.end === html.length
-					? tag_cut(html, at.start, at.end)
-					: -1;
+		if (at.kind === 0 && at.raw) carry_from = raw_from;
+		else if (at.kind === 0 && at.end === html.length) carry_from = tag_cut(html, at.start, at.end);
 		else if (at.kind === 2) raw_from = -1;
 		else if (at.unclosed) carry_from = at.start;
 		comment = at.kind === 3;
