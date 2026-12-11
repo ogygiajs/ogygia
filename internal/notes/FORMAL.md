@@ -16,7 +16,7 @@ pnpm formal:write    # make the generated machine modules again, after a machine
 pnpm lint            # includes the check that the generated modules match the code
 ```
 
-CI runs `pnpm formal` and the runner's own tests (`pnpm --filter ogygia-internal-formal check`, about ten minutes, so not in the root `pnpm check`) in their own job (`formal models`, beside `check`), then fails when
+CI runs `pnpm formal` and the runner's own tests (`pnpm --filter ogygia-internal-formal check`, a few minutes, so not in the root `pnpm check`; they never run every model again, which `pnpm formal` does just before them) in their own job (`formal models`, beside `check`), then fails when
 the traces it wrote differ from the ones committed (run `pnpm formal` and commit `internal/formal/traces/`). `pnpm lint` runs the match check.
 
 ## What is where
@@ -265,7 +265,8 @@ state or an endless loop the bug makes is one where something stays busy. So a `
 than the work, which would let that state rest, fails the run by name, wherever a planted bug
 reaches. `test/run.test.ts` holds the runner to this: for every design that owes anything, a
 `Busy` that is never true and one that is always true fail the run; a step that changes nothing
-added to `App` changes no verdict; a mailbox that never takes one handler back fails both by its
+added to `App` changes no verdict (checked over the fewest-state model for each way the run differs
+by model, `EVERY_WAY`, so its cost does not grow with each model added); a mailbox that never takes one handler back fails both by its
 liveness and, with that taken away, by `GoesOnOrRests` alone; a close that goes round for ever
 fails by `WhatStartedEnds` with Scope's own liveness taken away; a queue whose deadline timer
 never fires fails although every holder releases; two owed passing work back and forth for ever
