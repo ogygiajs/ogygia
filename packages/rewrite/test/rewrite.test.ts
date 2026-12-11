@@ -60,6 +60,23 @@ function chunked(defs: (ElementRewrite | PageRewrite)[], event = event_of()) {
 }
 
 describe('element rewrites: what goes to render', () => {
+	it('a matched element written in upper case goes to render, alone in its chunk or beside one in lower case, and by a list of names in any case (#2814)', async () => {
+		for (const [match, body] of [
+			['demo-', '<DEMO-CARD>a</DEMO-CARD>'],
+			['demo-', '<Demo-Card>a</Demo-Card><demo-card>b</demo-card>'],
+			[['DEMO-CARD'], '<demo-CARD>a</demo-CARD>']
+		] as const) {
+			const seen: RewriteElement[][] = [];
+			const { chunk, failed } = chunked([{ ...scoped(seen), match }]);
+			await chunk(doc(body));
+			expect(
+				seen.flat().map((el) => el.name),
+				body
+			).toEqual(body.includes('<demo-card>') ? ['demo-card', 'demo-card'] : ['demo-card']);
+			expect(failed, body).toEqual([]);
+		}
+	});
+
 	it('only the outermost match goes, with marks numbered from 0, and equal elements render once', async () => {
 		const seen: RewriteElement[][] = [];
 		const { chunk } = chunked([scoped(seen)]);
