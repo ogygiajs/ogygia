@@ -2,7 +2,8 @@ import {
 	MarkupCursor,
 	OpenElements,
 	SCRIPT_RUN,
-	ScriptCut
+	ScriptCut,
+	tag_cut
 } from '@ogygia/core/internal/instruments';
 import {
 	ascii_lower,
@@ -353,7 +354,7 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 	const frees: number[] = [];
 	const refused: Refused[] = [];
 	const elements = state.elements;
-	for (const at = new MarkupCursor(html, elements); at.next();) {
+	for (const at = new MarkupCursor(html, elements, null, true); at.next();) {
 		if (elements.doubts !== state.doubts && at.kind !== 0) {
 			state.doubts = elements.doubts;
 			state.doubt_at = near(html, at.end);
@@ -361,7 +362,8 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 		if (elements.contested !== '' && state.contested_at === '')
 			state.contested_at = near(html, at.end);
 		carry_from = -1;
-		if (at.kind === 0) carry_from = at.raw ? raw_from : opens_at(html, at.start, at.end);
+		if (at.kind === 0 && at.raw) carry_from = raw_from;
+		else if (at.kind === 0 && at.end === html.length) carry_from = tag_cut(html, at.start, at.end);
 		else if (at.kind === 2) raw_from = -1;
 		else if (at.unclosed) carry_from = at.start;
 		comment = at.kind === 3;
@@ -523,14 +525,4 @@ function raw_carry(html: string, from: number, body: number, name: string): stri
 	if (name !== 'script') return `${html.slice(from, body)}${html.slice(want)}`;
 	const cut = new ScriptCut(html, body, want);
 	return `${html.slice(from, body)}${SCRIPT_STATES[cut.state]}${html.slice(cut.at)}`;
-}
-
-function opens_at(html: string, from: number, to: number): number {
-	if (to !== html.length) return -1;
-	for (let lt = html.indexOf('<', from); lt !== -1 && lt < to; lt = html.indexOf('<', lt + 1)) {
-		if (lt + 1 === to) return lt;
-		const c = html.charCodeAt(lt + 1) | 32;
-		if ((c >= 97 && c <= 122) || c === 33 || c === 47) return lt;
-	}
-	return -1;
 }
