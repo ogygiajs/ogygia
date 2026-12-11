@@ -2033,7 +2033,7 @@
 			"reason": "browser only: one comparison with the boot's STALE, inside the navigation chunk; proven in apps/palaestra/e2e/router-ownership.spec.ts and router-race.spec.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/router.ts > SpaRouter > #on_pop",
+			"id": "packages/core/src/runtime/router.ts > SpaRouter > on_pop",
 			"reason": "browser only: once per Back or Forward, a history lookup and one comparison before it starts a navigation (measured there); proven in apps/palaestra/e2e/router-history.spec.ts"
 		},
 		{
@@ -2083,6 +2083,50 @@
 		{
 			"id": "packages/core/src/runtime/router.ts > RouterHistory > adopt",
 			"reason": "browser only: takes over a history entry with no id (one replaceState), constant work; proven in apps/palaestra/e2e/router-history.spec.ts (#282, Back to the fragments page's first entry)"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > RouterHistory > landed",
+			"reason": "browser only, once per Back or Forward: one machine read and one compare of two entries' places, constant work; proven in packages/core/test/browser/router-history-guard.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > RouterHistory > arrive",
+			"reason": "browser only, once per Back or Forward a guard lets through: one machine move, constant work; proven in packages/core/test/browser/router-history-guard.test.ts and apps/palaestra/e2e/router-history.spec.ts (#2807)"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > RouterHistory > refuse",
+			"reason": "browser only, once per Back or Forward a guard cancels: one machine move and at most one history.go, constant work; proven in packages/core/test/browser/router-history-guard.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > RouterHistory > #settle",
+			"reason": "browser only: one machine move as the page's entry changes, constant work; proven in packages/core/test/browser/router-history-guard.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > RouterHistory > #browser",
+			"reason": "browser only: one machine read, constant work; proven in packages/core/test/browser/router-history-guard.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > RouterHistory > #lands",
+			"reason": "browser only, once per Back or Forward while the router's own step is out: one map read, constant work; proven in packages/core/test/browser/router-history-guard.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > RouterHistory > #toward",
+			"reason": "browser only: one machine move and at most one history.go, constant work; proven in packages/core/test/browser/router-history-guard.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > browser_key",
+			"reason": "browser only: one read of the Navigation API's current entry, constant work; proven in packages/core/test/browser/router-history-guard.test.ts and apps/palaestra/e2e/router-history.spec.ts (#2807)"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > RouterHistory > #keyed",
+			"reason": "browser only, when the browser is on an entry no id names: one key read and one map read, constant work; proven in packages/core/test/browser/router-history-guard.test.ts and apps/palaestra/e2e/router-history.spec.ts (#2807)"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > RouterHistory > #here",
+			"reason": "browser only, once per entry the browser is seen on: one key read and one map write, constant work; proven in packages/core/test/browser/router-history-guard.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > distance",
+			"reason": "browser only: one compare of two history entries' places, constant work; proven in packages/core/test/browser/router-history-guard.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/router.ts > RouterHistory > #add",
