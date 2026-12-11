@@ -400,7 +400,7 @@ export default defineConfig({
 					globalSetup: ['./test/browser/setup.ts'],
 					provide: { svelte_async: true, ...GRID },
 					// a failing test prints its machine moves
-					setupFiles: ['@ogygia/tooling/vitest/trace-setup'],
+					setupFiles: ['./test/browser/_history-budget.ts', '@ogygia/tooling/vitest/trace-setup'],
 					browser: {
 						enabled: true,
 						headless: true,
@@ -434,6 +434,7 @@ export default defineConfig({
 					include: ['test/browser-no-async/**/*.test.ts', 'test/browser/region-grid*.test.ts'],
 					exclude: NOT_GRID,
 					provide: { svelte_async: false, ...GRID },
+					setupFiles: ['./test/browser/_history-budget.ts'],
 					resolveSnapshotPath: (path, extension) =>
 						path.replace(
 							/\/test\/browser\/([^/]+)$/,
