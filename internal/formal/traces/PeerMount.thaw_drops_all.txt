@@ -1,0 +1,31 @@
+PeerMount, with the planted bug thaw_drops_all: a notice for another page drops this page's copy and its call too
+It breaks OtherTagsStay.
+
+1. It starts.
+     entry = [has |-> FALSE, ver |-> 0, stale |-> FALSE, got |-> "ok"]
+     pv = 0
+     rd = <<[kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
+     notes = <<[ver |-> 0, st |-> "none", what |-> "deploy"]>>
+     flight = [out |-> FALSE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+     last = [kind |-> "none"]
+     known = 0
+     post = [out |-> FALSE, at |-> 1, n |-> 0]
+2. Starts.
+     rd: <<[kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
+       -> <<[kind |-> "load", st |-> "waiting", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
+     flight: [out |-> FALSE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+       -> [out |-> TRUE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+     last: [kind |-> "none"]
+       -> [ver |-> 0, kind |-> "read", r |-> 1, k |-> "load", found_kept |-> FALSE, found_out |-> FALSE, started |-> TRUE, seen |-> {}]
+3. Change.
+     pv: 0
+       -> 1
+     notes: <<[ver |-> 0, st |-> "none", what |-> "deploy"]>>
+       -> <<[ver |-> 1, st |-> "pending", what |-> "deploy"]>>
+     last: [ver |-> 0, kind |-> "read", r |-> 1, k |-> "load", found_kept |-> FALSE, found_out |-> FALSE, started |-> TRUE, seen |-> {}]
+       -> [kind |-> "change", n |-> 1, c |-> "deploy"]
+4. Elsewhere.
+     flight: [out |-> TRUE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+       -> [out |-> TRUE, kind |-> "read", from |-> 1, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+     last: [kind |-> "change", n |-> 1, c |-> "deploy"]
+       -> [kind |-> "notice", what |-> "other", n |-> 0, said |-> 0, dropped |-> TRUE]

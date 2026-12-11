@@ -1,0 +1,31 @@
+PeerMount, with the planted bug failure_quiet: a call that failed is not said, so the peer’s outage leaves no line in the logs
+It breaks SaidOnce.
+
+1. It starts.
+     entry = [has |-> FALSE, ver |-> 0, stale |-> FALSE, got |-> "ok"]
+     pv = 0
+     rd = <<[kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
+     notes = <<[ver |-> 0, st |-> "none", what |-> "deploy"]>>
+     flight = [out |-> FALSE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+     last = [kind |-> "none"]
+     known = 0
+     post = [out |-> FALSE, at |-> 1, n |-> 0]
+2. Starts.
+     rd: <<[kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
+       -> <<[kind |-> "load", st |-> "waiting", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
+     flight: [out |-> FALSE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+       -> [out |-> TRUE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+     last: [kind |-> "none"]
+       -> [ver |-> 0, kind |-> "read", r |-> 1, k |-> "load", found_kept |-> FALSE, found_out |-> FALSE, started |-> TRUE, seen |-> {}]
+3. Owed by.
+     flight: [out |-> TRUE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+       -> [out |-> TRUE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 2, sent |-> "busy"]
+     last: [ver |-> 0, kind |-> "read", r |-> 1, k |-> "load", found_kept |-> FALSE, found_out |-> FALSE, started |-> TRUE, seen |-> {}]
+       -> [o |-> "busy", kind |-> "lands", at |-> 1, sent |-> "busy", v |-> 0, status |-> 503, seen |-> {}, said |-> 0, ended |-> FALSE, answered |-> FALSE, failed |-> FALSE]
+4. Owed by.
+     rd: <<[kind |-> "load", st |-> "waiting", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
+       -> <<[kind |-> "load", st |-> "over", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
+     flight: [out |-> TRUE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 2, sent |-> "busy"]
+       -> [out |-> FALSE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+     last: [o |-> "busy", kind |-> "lands", at |-> 1, sent |-> "busy", v |-> 0, status |-> 503, seen |-> {}, said |-> 0, ended |-> FALSE, answered |-> FALSE, failed |-> FALSE]
+       -> [o |-> "busy", kind |-> "lands", at |-> 2, sent |-> "busy", v |-> 0, status |-> 503, seen |-> {[got |-> "failed", kind |-> "load", shown |-> "error", r |-> 1, status |-> 503, code |-> 503]}, said |-> 0, ended |-> TRUE, answered |-> FALSE, failed |-> TRUE]

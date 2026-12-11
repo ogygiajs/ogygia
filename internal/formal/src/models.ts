@@ -1534,5 +1534,186 @@ export const MODELS: readonly Model[] = [
 			},
 			unseen: {}
 		}
+	},
+	{
+		name: 'PeerMount',
+		code: [
+			'packages/federation/src/peer.ts',
+			'packages/federation/src/mount.ts',
+			'packages/federation/src/serve.ts',
+			'packages/machine/src/flights.ts',
+			'packages/machine/src/flights-full.ts',
+			'packages/machine/src/world.ts'
+		],
+		states: 53419,
+		constants: {
+			MaxReads: '3',
+			MaxChanges: '1',
+			MaxPosts: '1',
+			Origins: '2'
+		},
+		invariants: [
+			'SharesOneCall',
+			'CancelledWhenAllLeft',
+			'KeptIsGood',
+			'CachedNeverWaits',
+			'NotByAge',
+			'NeverFromBefore',
+			'OtherTagsStay',
+			'CopyAppliedOnce',
+			'FailsOver',
+			'PostToFirst',
+			'FailureStatus',
+			'SaidOnce',
+			'PlaceholderFirst',
+			'Shows'
+		],
+		properties: ['RefreshKeepsGood'],
+		liveness: ['Settles'],
+		bugs: [
+			{
+				name: 'no_join',
+				breaks: 'SharesOneCall',
+				what: 'a read that finds a call out for its page starts its own, so every request asks the peer again'
+			},
+			{
+				name: 'refresh_each',
+				breaks: 'SharesOneCall',
+				what: 'every read that finds a stale copy starts a refresh, even with one out, so a busy page asks the peer once per request'
+			},
+			{
+				name: 'leave_keeps_call',
+				breaks: 'CancelledWhenAllLeft',
+				what: 'a call goes on after every request waiting on it has ended'
+			},
+			{
+				name: 'keep_errpage',
+				breaks: 'KeptIsGood',
+				what: "the peer's error page (a document whose status is 500) is kept, and served to the next reads"
+			},
+			{
+				name: 'keep_failure',
+				breaks: 'KeptIsGood',
+				what: 'a failed call is kept, so the next reads get the failure without asking the peer'
+			},
+			{
+				name: 'failed_refresh_drops',
+				breaks: 'RefreshKeepsGood',
+				what: 'a refresh that fails or answers an error drops the good copy beside it, so the next read waits on the peer'
+			},
+			{
+				name: 'stale_waits',
+				breaks: 'CachedNeverWaits',
+				what: 'a read that finds a stale copy waits for its refresh, so a slow peer delays a cached read'
+			},
+			{
+				name: 'ttl_evicts',
+				breaks: 'NotByAge',
+				what: 'a copy whose ttl ran out is dropped, so the next read waits on the peer instead of being served stale'
+			},
+			{
+				name: 'kept_after_notice',
+				breaks: 'NeverFromBefore',
+				what: 'a thaw notice for a deploy or a publish leaves the copy kept, so reads after it are served the page from before'
+			},
+			{
+				name: 'land_ignores_move',
+				breaks: 'NeverFromBefore',
+				what: 'a call out when a notice names its page is kept and answered when it lands, though the peer may have answered from before the change (#294)'
+			},
+			{
+				name: 'post_end_no_move',
+				breaks: 'NeverFromBefore',
+				what: 'a POST clears the cache only as it starts, so a read the peer answered from before the POST, landing after it ended, is kept and served (#331)'
+			},
+			{
+				name: 'thaw_drops_all',
+				breaks: 'OtherTagsStay',
+				what: "a notice for another page drops this page's copy and its call too"
+			},
+			{
+				name: 'copy_reapplied',
+				breaks: 'CopyAppliedOnce',
+				what: 'a copy of a notice taken already is applied again, and drops what was fetched since'
+			},
+			{
+				name: 'no_failover',
+				breaks: 'FailsOver',
+				what: 'a call fails when its first origin gives no answer or a 5xx, without asking the next'
+			},
+			{
+				name: 'post_fails_over',
+				breaks: 'PostToFirst',
+				what: 'a POST the first origin refused with a 503 is sent again to the next, so a form the first may have run is written twice'
+			},
+			{
+				name: 'all_502',
+				breaks: 'FailureStatus',
+				what: "every failed call is a 502, the peer's own 503 and no answer at all too"
+			},
+			{
+				name: 'failure_quiet',
+				breaks: 'SaidOnce',
+				what: 'a call that failed is not said, so the peer’s outage leaves no line in the logs'
+			},
+			{
+				name: 'ended_said',
+				breaks: 'SaidOnce',
+				what: 'a call whose requests all ended (or that a notice or a POST dropped) while it asked its next origin, after the first answered 500 or above, is said as the peer’s failure (`federation_peer_answer_invalid`)'
+			},
+			{
+				name: 'fallback_late',
+				breaks: 'PlaceholderFirst',
+				what: 'a streamed mount waits for the peer before it sends its placeholder, so a slow peer holds back the first byte'
+			},
+			{
+				name: 'errpage_streamed',
+				breaks: 'Shows',
+				what: "a streamed mount shows the peer's error page in its slot, under the 200 it already sent, in place of the unavailable card"
+			},
+			{
+				name: 'errpage_200',
+				breaks: 'Shows',
+				what: "a plain mount renders the peer's error page with a 200"
+			},
+			{
+				name: 'dropped_reader_waits',
+				breaks: DEADLOCK,
+				what: 'a read whose call a notice or a POST dropped is never told, and waits for ever'
+			},
+			{
+				name: 'retry_forever',
+				breaks: 'Settles',
+				what: 'a call whose every origin fails starts again at the first, for ever, so the read never ends'
+			}
+		],
+		today: [],
+		rig: {
+			sizes: {
+				MaxReads: '2',
+				MaxChanges: '1',
+				MaxPosts: '0',
+				Origins: '1'
+			},
+			rests: (s) => {
+				const flight = s.flight as { out: boolean };
+				const post = s.post as { out: boolean };
+				const rd = s.rd as { st: string }[];
+				return !flight.out && !post.out && rd.every((r) => r.st !== 'waiting');
+			},
+			test: 'packages/federation/test/formal-peer-mount.test.ts',
+			apart: 'packages/federation/test/formal-peer-mount.test.ts',
+			bug_sizes: {
+				refresh_each: { MaxReads: '3' },
+				post_end_no_move: { MaxPosts: '1' },
+				no_failover: { Origins: '2' },
+				post_fails_over: { MaxPosts: '1', Origins: '2' },
+				ended_said: { Origins: '2' },
+				failure_quiet: { Origins: '2' },
+				all_502: { Origins: '2' },
+				retry_forever: { Origins: '2' }
+			},
+			unseen: {}
+		}
 	}
 ];
