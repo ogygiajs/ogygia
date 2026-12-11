@@ -190,6 +190,21 @@ describe('how long', () => {
 });
 
 describe('stale copies and revalidation', () => {
+	it('a copy the origin confirmed with a 304 still names the visitor it was made for', async () => {
+		const r = rig();
+		r.origin.headers = { 'cache-control': 'public, no-cache', etag: '"a"' };
+		await r.cdn.serve(
+			new Request('https://app.test/a', { headers: { cookie: 'who=alice' } }),
+			r.origin.answer
+		);
+		const served = await r.cdn.serve(
+			new Request('https://app.test/a', { headers: { cookie: 'who=bob' } }),
+			r.origin.answer
+		);
+		expect(served.outcome).toBe('revalidated');
+		expect(served.made_for?.get('cookie')).toBe('who=alice');
+	});
+
 	it('stale-while-revalidate: serves the old copy at once and fetches the new one behind it', async () => {
 		const r = rig();
 		r.origin.headers = { 'cache-control': 'max-age=10, stale-while-revalidate=10' };
