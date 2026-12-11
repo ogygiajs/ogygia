@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { history_room } from './_history-budget.ts';
 import { link_boot } from '../../src/runtime/boot-link.ts';
 import { init } from '../../src/runtime/lazy-link.ts';
 import { SpaRouter } from '../../src/runtime/router.ts';
@@ -12,8 +11,7 @@ const fetched: string[] = [];
 const handed: string[] = [];
 let r: SpaRouter;
 
-beforeEach(async () => {
-	await history_room();
+beforeEach(() => {
 	init(link_boot());
 	fetched.length = 0;
 	handed.length = 0;
