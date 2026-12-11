@@ -1,0 +1,22 @@
+PeerMount, with the planted bug post_fails_over: a POST the first origin refused with a 503 is sent again to the next, so a form the first may have run is written twice
+It breaks PostToFirst.
+
+1. It starts.
+     entry = [has |-> FALSE, ver |-> 0, stale |-> FALSE, got |-> "ok"]
+     pv = 0
+     rd = <<[kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
+     notes = <<[ver |-> 0, st |-> "none", what |-> "deploy"]>>
+     flight = [out |-> FALSE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+     last = [kind |-> "none"]
+     known = 0
+     post = [out |-> FALSE, at |-> 1, n |-> 0]
+2. Post starts.
+     last: [kind |-> "none"]
+       -> [kind |-> "post", said |-> 0]
+     post: [out |-> FALSE, at |-> 1, n |-> 0]
+       -> [out |-> TRUE, at |-> 1, n |-> 1]
+3. Owed by.
+     last: [kind |-> "post", said |-> 0]
+       -> [o |-> "refused", kind |-> "posted", said |-> 0, failed |-> FALSE]
+     post: [out |-> TRUE, at |-> 1, n |-> 1]
+       -> [out |-> TRUE, at |-> 2, n |-> 1]

@@ -9,7 +9,7 @@ It breaks NotByAge.
      flight = [out |-> FALSE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
      last = [kind |-> "none"]
      known = 0
-     post = [out |-> FALSE, n |-> 0]
+     post = [out |-> FALSE, at |-> 1, n |-> 0]
 2. Starts.
      rd: <<[kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
        -> <<[kind |-> "load", st |-> "waiting", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>

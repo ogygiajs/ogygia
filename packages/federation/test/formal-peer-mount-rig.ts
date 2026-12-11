@@ -7,8 +7,11 @@
  *
  * The peer is one or two local servers, its origins. Each page call, and each POST, is held at the
  * origin it reached until the design's step answers it: a document of the version the step names
- * (its page, its error page with status 500, or a redirect), a 503, a 500, or no answer (the socket
- * is destroyed). A thaw notice it is sent back (the app passes each notice on to its peers) is
+ * (its page, its error page with status 500, or a redirect), a 503, a 500, or no answer: the socket
+ * is destroyed, or the origin stays silent until the hop's timeout fires. The hop's timer is the
+ * rig's own: each timer of the peer's `timeout` is held, not started, and paired with the call it
+ * bounds (the rig's `fetch` names the call in a header), and the design's step fires it, so no
+ * walk waits on the clock. A thaw notice it is sent back (the app passes each notice on to its peers) is
  * answered at once. Every answer closes its connection, so no call is sent on a socket kept from an
  * earlier one. A read is a request through the table, made inside the rig's own request context
  * (`set_current_request`), so the request's end cancels its read as the handle's does; a request
@@ -23,8 +26,8 @@
  * origin, the same call or a new one as the design's step says), the copy the cache keeps (heard
  * through `observe()`: whether there is one, its version, whether it is a good page, and whether its
  * ttl ran out), each read (waiting, its streamed placeholder shown or nothing yet; or answered with
- * the status and the view the design's step shows, and the version its page carries), the POST out,
- * and the warnings said (one `federation_peer_unreachable` or `federation_peer_answer_invalid` per
+ * the status and the view the design's step shows, and the version its page carries), the POST out
+ * and the origin it went to, and the warnings said (one `federation_peer_unreachable` or `federation_peer_answer_invalid` per
  * call that failed, and nothing else).
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -56,6 +59,35 @@ export const NAME = 'PeerMount';
 /** A copy's ttl, in ms of the fake clock. */
 const TTL = 1000;
 
+/** The peer's hop timeout: a timer of this many ms is a hop's, held for the design to fire. */
+const HOP_MS = 4321;
+
+/** The header the rig's `fetch` names a hop's timer in. */
+const TIMER_HEADER = 'x-rig-timer';
+
+/** The hop timers made and not fired, by id; `unpaired`: the last one no call has taken yet. */
+const hop_timers = new Map<number, () => void>();
+let unpaired: number | null = null;
+let next_timer = 0;
+
+const real_set_timeout = globalThis.setTimeout;
+globalThis.setTimeout = ((fn: () => void, ms?: number, ...args: unknown[]) => {
+	if (ms !== HOP_MS) return real_set_timeout(fn, ms, ...args);
+	const id = ++next_timer;
+	hop_timers.set(id, fn);
+	unpaired = id;
+	return { unref() {}, ref() {}, hasRef: () => false, [Symbol.toPrimitive]: () => -id };
+}) as typeof setTimeout;
+
+const real_fetch = globalThis.fetch;
+globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+	if (unpaired === null) return real_fetch(input, init);
+	const headers = new Headers(init?.headers);
+	headers.set(TIMER_HEADER, String(unpaired));
+	unpaired = null;
+	return real_fetch(input, { ...init, headers });
+};
+
 type Flight = {
 	out: boolean;
 	kind: string;
@@ -76,18 +108,18 @@ type State = {
 	flight: Flight;
 	rd: Rd[];
 	notes: Note[];
-	post: { out: boolean; n: number };
+	post: { out: boolean; n: number; at: number };
 	last: Last;
 };
 export type Plan = { states: State[]; walks: number[][]; sizes: Record<string, string> };
-
-// ── the peer: its origins, each a local server that holds the page calls ─────────────────────────
 
 /** A call an origin heard: held until the rig answers it, or until its client lets it go. */
 type Held = {
 	id: number;
 	origin: number;
 	method: string;
+	/** The id of the hop timer that bounds it, if the peer's hop made one. */
+	timer: number | null;
 	res: ServerResponse;
 	req: IncomingMessage;
 	answered: boolean;
@@ -108,6 +140,7 @@ function listen(origin: number): Promise<Server> {
 			id: ++next_call,
 			origin,
 			method: req.method ?? 'GET',
+			timer: Number(req.headers[TIMER_HEADER]) || null,
 			req,
 			res,
 			answered: false,
@@ -157,16 +190,25 @@ function doc_of(o: string, v: number): string {
 	return JSON.stringify({ status: 302, location: '/cms/elsewhere', title: '', css: [], body: '' });
 }
 
-/** Answers call `h` with `o` (a document of version `v`, or a failure). */
-function answer(h: Held, o: string, v: number): void {
+/** Answers call `h` with `o` (a document of version `v`, or a failure); why it could not, or null. */
+function answer(h: Held, o: string, v: number): string | null {
 	if (o === 'silent') {
 		h.answered = true;
 		h.req.socket.destroy();
-		return;
+		return null;
 	}
-	if (o === 'busy') return send(h, 503, '');
-	if (o === 'broken') return send(h, 500, '');
-	send(h, 200, doc_of(o, v));
+	if (o === 'hangs') {
+		const fire = h.timer === null ? undefined : hop_timers.get(h.timer);
+		if (fire === undefined) return `the call at origin ${h.origin} has no hop timer to fire`;
+		h.answered = true;
+		hop_timers.delete(h.timer!);
+		fire();
+		return null;
+	}
+	if (o === 'busy') send(h, 503, '');
+	else if (o === 'broken') send(h, 500, '');
+	else send(h, 200, doc_of(o, v));
+	return null;
 }
 
 /** Lets the servers and the clock go. */
@@ -177,10 +219,10 @@ export function close(): void {
 	}
 	set_current_request(null);
 	set_federation(null);
+	globalThis.setTimeout = real_set_timeout;
+	globalThis.fetch = real_fetch;
 	vi.useRealTimers();
 }
-
-// ── the app: its peer handle, its mounts, its notices ─────────────────────────────────────────
 
 const { publicKey, privateKey } = generateKeyPairSync('ed25519');
 const PEER_PUB = publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
@@ -190,10 +232,18 @@ const PEER_PRIV = privateKey.export({ type: 'pkcs8', format: 'der' }).toString('
 const requests = new AsyncLocalStorage<Request>();
 set_current_request(() => requests.getStore());
 
-/** The copy the cache keeps, as `observe()` heard the peer's documents' entry move. */
-const cache = { entry: null as { now: { kind: string }; held: unknown } | null };
+/** The copy the cache keeps, as `observe()` heard the peer's documents' entry move. `walk`: the
+ *  entries this walk's handle moved; `past`: earlier walks' entries, whose late moves (a refresh a
+ *  walk's end let go, failing after the next walk began) are not this walk's. */
+const cache = {
+	entry: null as { now: { kind: string }; held: unknown } | null,
+	walk: [] as object[],
+	past: new WeakSet<object>()
+};
 observe((name, _from, _to, m) => {
-	if (name === 'federation peer documents') cache.entry = m as never;
+	if (name !== 'federation peer documents' || cache.past.has(m as object)) return;
+	cache.walk.push(m as object);
+	cache.entry = m as never;
 });
 
 /** What the console said, since the step began. */
@@ -241,10 +291,13 @@ function world(origins: number): World {
 			cms: {
 				origin: servers.slice(0, origins).map(origin_of),
 				key: PEER_PUB,
+				timeout: HOP_MS,
 				cache: { ttl: TTL }
 			}
 		}
 	}) as { cms: Peer };
+	for (const e of cache.walk) cache.past.add(e);
+	cache.walk = [];
 	cache.entry = null;
 	const app = routes({
 		'/cms/[...rest]': mount(cms),
@@ -346,8 +399,6 @@ async function notice(w: World, id: string, tags: string[] | 'all'): Promise<str
 	return null;
 }
 
-// ── waiting on the code ─────────────────────────────────────────────────────────────────────
-
 const turn = () => new Promise<void>((done) => setImmediate(done));
 
 /** Waits until `differs` says nothing (each turn a task), up to a cap of turns; then a few turns
@@ -357,8 +408,6 @@ async function settle(differs: () => string | null): Promise<string | null> {
 	for (let i = 0; i < 40; i++) await turn();
 	return differs();
 }
-
-// ── reading the code ─────────────────────────────────────────────────────────────────────────
 
 const version_in = (html: string): number | null => {
 	const m = /data-v="(\d+)"/.exec(html);
@@ -406,8 +455,6 @@ function kept(): Entry {
 		got: doc.location ? 'moved' : doc.status >= 400 ? 'errpage' : 'ok'
 	};
 }
-
-// ── the steps ───────────────────────────────────────────────────────────────────────────────
 
 type Step =
 	| { kind: 'read'; r: number; k: string }
@@ -466,6 +513,7 @@ const describe_step = (step: Step): string => {
 		case 'posted':
 			return `the POST lands (${step.o})`;
 		case 'lands':
+			if (step.o === 'hangs') return "the call's origin stays silent past the timeout";
 			return `the call's attempt lands: ${step.o}${step.o === 'ok' || step.o === 'errpage' ? ` of version ${step.v}` : ''}`;
 	}
 };
@@ -527,9 +575,8 @@ async function act(w: World, step: Step, s: State, t: State): Promise<string | n
 			const h = calls.find((c) => c.id === w.call);
 			if (!h)
 				return `no call out at the peer to land (${calls.length} out: ${calls.map((c) => `origin ${c.origin}`).join(', ')})`;
-			answer(h, step.o, step.v);
 			void s;
-			return null;
+			return answer(h, step.o, step.v);
 		}
 	}
 	void t;
@@ -558,6 +605,8 @@ function differs(w: World, step: Step, s: State, t: State, fresh: boolean): stri
 	const posts = open('POST');
 	if (posts.length !== (t.post.out ? 1 : 0))
 		out.push(`the code has ${posts.length} POST(s) out, the design ${t.post.out ? 1 : 0}`);
+	else if (t.post.out && posts[0]!.origin !== t.post.at)
+		out.push(`the code's POST is at origin ${posts[0]!.origin}, the design's at ${t.post.at}`);
 	if (s.post.out && !t.post.out && !(w.post?.done ?? false))
 		out.push("the POST's request has not ended");
 	const k = kept();
@@ -646,6 +695,8 @@ async function walk(plan: Plan, path: number[]): Promise<string | null> {
 		for (const h of open('GET').concat(open('POST'))) h.req.socket.destroy();
 		await settle(() => (open().length + open('POST').length > 0 ? 'calls out' : null));
 		held.length = 0;
+		hop_timers.clear();
+		unpaired = null;
 	}
 }
 

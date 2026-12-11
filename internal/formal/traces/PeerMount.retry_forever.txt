@@ -9,7 +9,7 @@ It breaks Settles.
      flight = [out |-> FALSE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
      last = [kind |-> "none"]
      known = 0
-     post = [out |-> FALSE, n |-> 0]
+     post = [out |-> FALSE, at |-> 1, n |-> 0]
 2. Starts.
      rd: <<[kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
        -> <<[kind |-> "load", st |-> "waiting", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
@@ -56,8 +56,8 @@ It breaks Settles.
 9. Post starts.
      last: [kind |-> "notice", what |-> "deploy", n |-> 1, said |-> 0, dropped |-> TRUE]
        -> [kind |-> "post", said |-> 0]
-     post: [out |-> FALSE, n |-> 0]
-       -> [out |-> TRUE, n |-> 1]
+     post: [out |-> FALSE, at |-> 1, n |-> 0]
+       -> [out |-> TRUE, at |-> 1, n |-> 1]
 10. Owed by.
      pv: 1
        -> 2
@@ -67,8 +67,8 @@ It breaks Settles.
        -> [o |-> "applied", kind |-> "posted", said |-> 0, failed |-> FALSE]
      known: 1
        -> 2
-     post: [out |-> TRUE, n |-> 1]
-       -> [out |-> FALSE, n |-> 1]
+     post: [out |-> TRUE, at |-> 1, n |-> 1]
+       -> [out |-> FALSE, at |-> 1, n |-> 1]
 11. Copy.
      last: [o |-> "applied", kind |-> "posted", said |-> 0, failed |-> FALSE]
        -> [kind |-> "copy", what |-> "deploy", n |-> 1, said |-> 0, dropped |-> FALSE]
@@ -81,9 +81,9 @@ It breaks Settles.
      flight: [out |-> TRUE, kind |-> "read", from |-> 2, moved |-> FALSE, at |-> 2, sent |-> "busy"]
        -> [out |-> TRUE, kind |-> "read", from |-> 2, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
      last: [o |-> "busy", kind |-> "lands", at |-> 1, sent |-> "busy", v |-> 0, status |-> 503, seen |-> {}, said |-> 0, ended |-> FALSE, answered |-> FALSE, failed |-> FALSE]
-       -> [o |-> "silent", kind |-> "lands", at |-> 2, sent |-> "busy", v |-> 0, status |-> 503, seen |-> {}, said |-> 0, ended |-> FALSE, answered |-> FALSE, failed |-> FALSE]
+       -> [o |-> "hangs", kind |-> "lands", at |-> 2, sent |-> "busy", v |-> 0, status |-> 503, seen |-> {}, said |-> 0, ended |-> FALSE, answered |-> FALSE, failed |-> FALSE]
 14. Copy.
-     last: [o |-> "silent", kind |-> "lands", at |-> 2, sent |-> "busy", v |-> 0, status |-> 503, seen |-> {}, said |-> 0, ended |-> FALSE, answered |-> FALSE, failed |-> FALSE]
+     last: [o |-> "hangs", kind |-> "lands", at |-> 2, sent |-> "busy", v |-> 0, status |-> 503, seen |-> {}, said |-> 0, ended |-> FALSE, answered |-> FALSE, failed |-> FALSE]
        -> [kind |-> "copy", what |-> "deploy", n |-> 1, said |-> 0, dropped |-> FALSE]
 15. Owed by.
      flight: [out |-> TRUE, kind |-> "read", from |-> 2, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
@@ -94,11 +94,11 @@ It breaks Settles.
      flight: [out |-> TRUE, kind |-> "read", from |-> 2, moved |-> FALSE, at |-> 2, sent |-> "busy"]
        -> [out |-> TRUE, kind |-> "read", from |-> 2, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
      last: [o |-> "busy", kind |-> "lands", at |-> 1, sent |-> "busy", v |-> 0, status |-> 503, seen |-> {}, said |-> 0, ended |-> FALSE, answered |-> FALSE, failed |-> FALSE]
-       -> [o |-> "silent", kind |-> "lands", at |-> 2, sent |-> "busy", v |-> 0, status |-> 503, seen |-> {}, said |-> 0, ended |-> FALSE, answered |-> FALSE, failed |-> FALSE]
+       -> [o |-> "hangs", kind |-> "lands", at |-> 2, sent |-> "busy", v |-> 0, status |-> 503, seen |-> {}, said |-> 0, ended |-> FALSE, answered |-> FALSE, failed |-> FALSE]
 17. Owed by.
      flight: [out |-> TRUE, kind |-> "read", from |-> 2, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
        -> [out |-> TRUE, kind |-> "read", from |-> 2, moved |-> FALSE, at |-> 2, sent |-> "busy"]
-     last: [o |-> "silent", kind |-> "lands", at |-> 2, sent |-> "busy", v |-> 0, status |-> 503, seen |-> {}, said |-> 0, ended |-> FALSE, answered |-> FALSE, failed |-> FALSE]
+     last: [o |-> "hangs", kind |-> "lands", at |-> 2, sent |-> "busy", v |-> 0, status |-> 503, seen |-> {}, said |-> 0, ended |-> FALSE, answered |-> FALSE, failed |-> FALSE]
        -> [o |-> "busy", kind |-> "lands", at |-> 1, sent |-> "busy", v |-> 0, status |-> 503, seen |-> {}, said |-> 0, ended |-> FALSE, answered |-> FALSE, failed |-> FALSE]
 18. Owed by.
      flight: [out |-> TRUE, kind |-> "read", from |-> 2, moved |-> FALSE, at |-> 2, sent |-> "busy"]

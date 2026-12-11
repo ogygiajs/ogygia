@@ -54,6 +54,10 @@ CopyAppliedOnce(dropped) == ~dropped
 \* only once it has asked every origin.
 FailsOver(failed, asked, origins) == failed => asked = origins
 
+\* Caching and failover: "A `POST` goes only to the first origin: sending a form to a second server
+\* after the first may have run it risks writing twice." A POST is sent to the first origin alone.
+PostToFirst(asked) == asked = 1
+
 \* Caching and failover: "The status each failure turns into is the peer's own 503 or 504 when it
 \* sent one, 504 for no answer, and 502 for anything else." `sent` is the last answer the call had
 \* from an origin: a 503, another status of 500 or above, or none at all.

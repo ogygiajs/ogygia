@@ -8,13 +8,15 @@
 \* placeholder first. A read is answered from the copy kept (fresh, or stale and refreshed in the
 \* background by one call), joins the call out for the page, or starts one. A call asks the peer's
 \* first origin, then the next when it gives no answer or answers 500 or above; the peer answers its
-\* document, its error page (a document whose status is 500), a redirect, a 503, a 500 or nothing,
+\* document, its error page (a document whose status is 500), a redirect, a 503, a 500, or nothing
+\* (its connection drops, or it stays silent past the timeout),
 \* and a document is of any version the peer had while the call was out. A request may end while
 \* its read waits; the last one out cancels the call. A copy's ttl runs out (time is a step), and
 \* the copy stays, stale. The peer changes: a deploy or a publish of this page makes a new version
 \* of it, and sends a thaw notice, taken later, in any order, or never, and a copy of one taken
 \* already may come again; a notice for another page of the peer may come at any time. A POST
-\* through the peer clears the cache as it starts and again as it ends, and may change the page.
+\* through the peer clears the cache as it starts and again as it ends, and may change the page; it
+\* goes to the first origin alone, whatever that answers.
 \*
 \* Not modelled: the cache's `max` (one page: it never fills), several pages and their keys, the
 \* read that gives up after 16 drops (`federation_peer_read_dropped`: the sizes here drop a read at
@@ -31,9 +33,9 @@ Notes == 1..MaxChanges
 Kinds == {"load", "stream"}
 Changes == {"deploy", "publish"}
 \* What an origin answers an attempt with: a document (its page, its error page, a redirect) or
-\* a failure (a 503, a 500, no answer).
+\* a failure (a 503, a 500, a connection that drops, an origin silent past the timeout).
 Docs == {"ok", "errpage", "moved"}
-Fails == {"busy", "broken", "silent"}
+Fails == {"busy", "broken", "silent", "hangs"}
 Versions == 0..(MaxChanges + MaxPosts)
 PostEnds == {"applied", "refused"}
 
@@ -41,7 +43,8 @@ PostEnds == {"applied", "refused"}
 \* notice taken, a POST ended). entry: the copy kept. flight: the call out for the page (`sent`: the
 \* last answer it had from an origin so far, `moved`: a notice named the page while it was out and
 \* nothing was kept). rd: the reads, each `idle` until it starts. notes: the thaw notices, by the
-\* change that sent them. post: a POST out, and how many there were. last: the last step.
+\* change that sent them. post: a POST out, how many there were, and the origin it went to. last:
+\* the last step.
 VARIABLES pv, known, entry, flight, rd, notes, post, last
 
 vars == <<pv, known, entry, flight, rd, notes, post, last>>
@@ -63,7 +66,7 @@ Init ==
     /\ flight = NoFlight
     /\ rd = [r \in Reads |-> Idle]
     /\ notes = [n \in Notes |-> NoNote]
-    /\ post = [out |-> FALSE, n |-> 0]
+    /\ post = [out |-> FALSE, n |-> 0, at |-> 1]
     /\ last = [kind |-> "none"]
 
 Max2(a, b) == IF a >= b THEN a ELSE b
@@ -219,7 +222,7 @@ Elsewhere ==
 \* A mounted form posts through the peer: the cache is cleared as it starts.
 PostStarts ==
     /\ ~post.out /\ post.n < MaxPosts
-    /\ post' = [out |-> TRUE, n |-> post.n + 1]
+    /\ post' = [out |-> TRUE, n |-> post.n + 1, at |-> 1]
     /\ WholeMoves(pv)
     /\ last' = [kind |-> "post", said |-> EndSaid(TRUE)]
     /\ UNCHANGED <<pv, known, rd, notes>>
@@ -260,7 +263,7 @@ LandsDoc(o, v) ==
 \* the status of the last answer it had, and so does every read waiting on it.
 LandsFail(o) ==
     /\ flight.out
-    /\ LET sent == IF o = "silent" THEN flight.sent ELSE o
+    /\ LET sent == IF o \in {"silent", "hangs"} THEN flight.sent ELSE o
            next == flight.at < Origins /\ ~Bug("no_failover")
            status == IF Bug("all_502") THEN 502
                      ELSE CASE sent = "busy" -> 503 [] sent = "nothing" -> 504 [] OTHER -> 502 IN
@@ -283,16 +286,21 @@ LandsFail(o) ==
                    said |-> IF ~next /\ ~Bug("retry_forever") /\ ~Bug("failure_quiet") THEN 1 ELSE 0]
     /\ UNCHANGED <<pv, known, notes, post>>
 
-\* The POST's answer lands: the peer applied it (a new version of the page) or refused it. The
-\* cache is cleared again.
+\* The POST's answer lands: the peer applied it (a new version of the page) or refused it (a 503).
+\* The cache is cleared again. (`post_fails_over`: a refused POST is sent again to the next origin,
+\* which may write it twice.)
 PostLands(o) ==
     /\ post.out
-    /\ post' = [post EXCEPT !.out = FALSE]
-    /\ pv' = IF o = "applied" THEN pv + 1 ELSE pv
-    /\ known' = IF o = "applied" THEN Max2(known, pv') ELSE known
-    /\ IF Bug("post_end_no_move") THEN UNCHANGED <<entry, flight>> ELSE WholeMoves(pv')
-    /\ last' = [kind |-> "posted", o |-> o, failed |-> o = "refused",
-                said |-> (IF o = "refused" THEN 1 ELSE 0) + EndSaid(~Bug("post_end_no_move"))]
+    /\ IF o = "refused" /\ post.at < Origins /\ Bug("post_fails_over")
+       THEN /\ post' = [post EXCEPT !.at = @ + 1]
+            /\ last' = [kind |-> "posted", o |-> o, failed |-> FALSE, said |-> 0]
+            /\ UNCHANGED <<pv, known, entry, flight>>
+       ELSE /\ post' = [post EXCEPT !.out = FALSE]
+            /\ pv' = IF o = "applied" THEN pv + 1 ELSE pv
+            /\ known' = IF o = "applied" THEN Max2(known, pv') ELSE known
+            /\ IF Bug("post_end_no_move") THEN UNCHANGED <<entry, flight>> ELSE WholeMoves(pv')
+            /\ last' = [kind |-> "posted", o |-> o, failed |-> o = "refused",
+                        said |-> (IF o = "refused" THEN 1 ELSE 0) + EndSaid(~Bug("post_end_no_move"))]
     /\ UNCHANGED <<rd, notes>>
 
 \* What the design owes: a call out ends (each attempt lands: the timeout bounds one that gets no
@@ -331,6 +339,8 @@ OtherTagsStay ==
 CopyAppliedOnce == last.kind = "copy" => P!CopyAppliedOnce(last.dropped)
 
 FailsOver == last.kind = "lands" => P!FailsOver(last.failed, last.at, Origins)
+
+PostToFirst == P!PostToFirst(post.at)
 
 \* A call that failed is said once; a call a request's end, a notice or a POST ended says nothing.
 SaidOnce ==

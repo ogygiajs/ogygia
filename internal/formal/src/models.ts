@@ -1545,7 +1545,7 @@ export const MODELS: readonly Model[] = [
 			'packages/machine/src/flights-full.ts',
 			'packages/machine/src/world.ts'
 		],
-		states: 49079,
+		states: 53419,
 		constants: {
 			MaxReads: '3',
 			MaxChanges: '1',
@@ -1562,6 +1562,7 @@ export const MODELS: readonly Model[] = [
 			'OtherTagsStay',
 			'CopyAppliedOnce',
 			'FailsOver',
+			'PostToFirst',
 			'FailureStatus',
 			'SaidOnce',
 			'PlaceholderFirst',
@@ -1641,6 +1642,11 @@ export const MODELS: readonly Model[] = [
 				what: 'a call fails when its first origin gives no answer or a 5xx, without asking the next'
 			},
 			{
+				name: 'post_fails_over',
+				breaks: 'PostToFirst',
+				what: 'a POST the first origin refused with a 503 is sent again to the next, so a form the first may have run is written twice'
+			},
+			{
 				name: 'all_502',
 				breaks: 'FailureStatus',
 				what: "every failed call is a 502, the peer's own 503 and no answer at all too"
@@ -1701,6 +1707,7 @@ export const MODELS: readonly Model[] = [
 				refresh_each: { MaxReads: '3' },
 				post_end_no_move: { MaxPosts: '1' },
 				no_failover: { Origins: '2' },
+				post_fails_over: { MaxPosts: '1', Origins: '2' },
 				ended_said: { Origins: '2' },
 				failure_quiet: { Origins: '2' },
 				all_502: { Origins: '2' },
