@@ -354,6 +354,51 @@ test.describe('#2807 a guard that cancels a Back or Forward steps the browser ba
 		check('every step was the router’s (one document)', (await document_stamp(page)) === doc);
 	});
 
+	for (const read of [false, true])
+		test(`after the app writes over B’s entry${read ? ', with the router reading its place between' : ''}, every cancelled Back and Forward steps back to B`, async ({
+			page
+		}) => {
+			await on_b(page);
+			const doc = await stamp_document(page);
+			await page.locator('[data-to-guard-a]').click();
+			await expect(page.locator('[data-guard-a]')).toBeVisible();
+			await expect.poll(() => path(page)).toBe(A);
+			await guarded(page);
+			await page.goBack({ waitUntil: 'commit' });
+			await expect(page.locator('[data-guard-b]')).toBeVisible();
+			await expect.poll(() => path(page)).toBe(B);
+			await guarded(page);
+			await page.evaluate(() =>
+				history.replaceState({ app: 'own' }, '', `${location.pathname}?from=mail`)
+			);
+			await guard(page, true);
+			let asks = await asked(page);
+			for (const step of ['back', 'back', 'forward', 'forward', 'back'] as const) {
+				if (read)
+					await page.evaluate(() =>
+						(globalThis as { __ogygia_rules?: () => unknown }).__ogygia_rules?.()
+					);
+				await (step === 'back'
+					? page.goBack({ waitUntil: 'commit' })
+					: page.goForward({ waitUntil: 'commit' }));
+				asks++;
+				await expect.poll(() => asked(page)).toBe(asks);
+				await settle(page);
+				check(
+					`after a cancelled ${step}, the address is B’s, as the app wrote it`,
+					path(page) === B && new URL(page.url()).search === '?from=mail',
+					page.url()
+				);
+				await expect(page.locator('[data-guard-b]')).toBeVisible();
+			}
+			check(
+				'the guard was asked once a step',
+				(await asked(page)) === asks,
+				`${await asked(page)}`
+			);
+			check('every step was the router’s (one document)', (await document_stamp(page)) === doc);
+		});
+
 	test('a guard that lets Back and Forward through changes nothing', async ({ page }) => {
 		await on_b(page);
 		const doc = await stamp_document(page);
