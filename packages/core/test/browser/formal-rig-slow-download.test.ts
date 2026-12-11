@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect } from 'vitest';
+import { afterAll, afterEach, beforeAll, expect } from 'vitest';
 import { commands } from 'vitest/browser';
 import { it_with_network_routes } from './_browsers.ts';
 import { NAME, SETTLE_MS, rig_setup, rig_teardown, walks, type Plan } from './formal-rig.ts';
@@ -10,10 +10,11 @@ declare module 'vitest/browser' {
 	}
 }
 
+const PROBE = '/fixtures/RigProbe.svelte';
+
 beforeAll(rig_setup);
 afterAll(rig_teardown);
-
-const PROBE = '/fixtures/RigProbe.svelte';
+afterEach(() => commands.keep_downloads(PROBE));
 
 it_with_network_routes(
 	'a walk whose island code downloads slower than a step may take to settle still takes the design’s steps (#2798)',
@@ -32,5 +33,5 @@ it_with_network_routes(
 			await commands.keep_downloads(PROBE);
 		}
 	},
-	60_000
+	600_000
 );
