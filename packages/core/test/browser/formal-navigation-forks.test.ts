@@ -12,7 +12,10 @@ it_with_history_unthrottled(
 	async () => {
 		const plans = await commands.formal_rig_clean(NAME, await told_here(NAME));
 		const differed: string[] = [];
-		for (const plan of plans) differed.push(...(await walks(plan, true)));
+		for (const plan of plans) {
+			differed.push(...(await walks(plan, true)));
+			if (differed.length > 0) break;
+		}
 		expect(differed).toEqual([]);
 	},
 	2_400_000
