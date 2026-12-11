@@ -7034,6 +7034,12 @@
 			"name": "a second answer for the same request carries no cookie again"
 		},
 		{
+			"site": "packages/core/src/server/cookie-carry.ts > CookieCarry > start > fetch > throw:0",
+			"reason": "a cookie from a sub-request the app answered that lands after a hook-served answer left is refused with cookie_after_answer, never dropped without a word (#2802); the test fails on the code before the throw",
+			"test": "packages/core/test/cookie-carry-late-subrequest.test.ts",
+			"name": "rejects the fetch with cookie_after_answer instead of being dropped without a word"
+		},
+		{
 			"site": "packages/core/src/server/cookie-carry.ts > CookieCarry > send > set > throw:0",
 			"reason": "a cookie set after the answer left is refused with cookie_after_answer, as Kit refuses one after its response, and stays refused after the stream ended; proved by hand: the throw removed turns both tests red, twice (the router's tests load core's build, which the autopilot's probes do not reach)",
 			"test": "packages/router/test/router-hook-order.test.ts",
