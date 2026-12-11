@@ -242,3 +242,112 @@ test.describe('the router’s history behaves as a plain site’s', () => {
 		check('every step was the router’s (one document)', (await document_stamp(page)) === doc);
 	});
 });
+
+// #2807 A beforeNavigate guard that cancels a Back or Forward: the browser has already moved when
+// `popstate` fires, so the router steps it back to the entry it left (as Kit does). The page on
+// screen, the address bar and the history then agree, and the step back is no navigation: the
+// guard is not asked about it again.
+// Against /router-history/guard and /router-history/guard/b (a guard on each, $lib/PopGuard.svelte).
+test.describe('#2807 a guard on a Back or Forward', () => {
+	const A = '/router-history/guard';
+	const B = '/router-history/guard/b';
+	const path = (page: Page) => new URL(page.url()).pathname;
+	const asked = (page: Page) =>
+		page.evaluate(() => (window as unknown as { __pop_asked?: number }).__pop_asked ?? 0);
+	const guard = (page: Page, cancel: boolean) =>
+		page.evaluate((cancel) => {
+			(window as unknown as { __pop_guard?: string }).__pop_guard = cancel ? 'cancel' : undefined;
+		}, cancel);
+	/** Past the frames a step back would take to land. */
+	const settle = (page: Page) =>
+		page.evaluate(
+			() =>
+				new Promise((r) =>
+					requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 300)))
+				)
+		);
+
+	/** The page's guard is live (its region woke). */
+	const guarded = (page: Page) =>
+		page
+			.locator('ogygia-region[data-hydrated]:has([data-pop-guard])')
+			.waitFor({ state: 'attached' });
+
+	async function on_b(page: Page) {
+		await open(page, A);
+		await guarded(page);
+		await page.locator('[data-to-guard-b]').click();
+		await expect(page.locator('[data-guard-b]')).toBeVisible();
+		await expect.poll(() => path(page)).toBe(B);
+		await guarded(page);
+	}
+
+	test('a cancelled Back keeps page B at B’s address, and the next Back goes to A', async ({
+		page
+	}) => {
+		await on_b(page);
+		const doc = await stamp_document(page);
+		await guard(page, true);
+		await page.goBack({ waitUntil: 'commit' });
+		await expect.poll(() => asked(page)).toBe(1);
+		await expect.poll(() => path(page)).toBe(B);
+		await settle(page);
+		check('the address is still B’s', path(page) === B, path(page));
+		await expect(page.locator('[data-guard-b]')).toBeVisible();
+		check(
+			'the step back asked the guard nothing',
+			(await asked(page)) === 1,
+			`${await asked(page)}`
+		);
+		await guard(page, false);
+		await page.goBack({ waitUntil: 'commit' });
+		await expect.poll(() => path(page)).toBe(A);
+		await expect(page.locator('[data-guard-a]')).toBeVisible();
+		await expect(page.locator('[data-guard-b]')).toHaveCount(0);
+		check('every step was the router’s (one document)', (await document_stamp(page)) === doc);
+	});
+
+	test('a cancelled Forward keeps page A at A’s address, and the next Forward goes to B', async ({
+		page
+	}) => {
+		await on_b(page);
+		const doc = await stamp_document(page);
+		await page.goBack({ waitUntil: 'commit' });
+		await expect(page.locator('[data-guard-a]')).toBeVisible();
+		await expect.poll(() => path(page)).toBe(A);
+		await guarded(page);
+		await guard(page, true);
+		await page.goForward({ waitUntil: 'commit' });
+		await expect.poll(() => asked(page)).toBe(2);
+		await expect.poll(() => path(page)).toBe(A);
+		await settle(page);
+		check('the address is still A’s', path(page) === A, path(page));
+		await expect(page.locator('[data-guard-a]')).toBeVisible();
+		check(
+			'the step back asked the guard nothing',
+			(await asked(page)) === 2,
+			`${await asked(page)}`
+		);
+		await guard(page, false);
+		await page.goForward({ waitUntil: 'commit' });
+		await expect.poll(() => path(page)).toBe(B);
+		await expect(page.locator('[data-guard-b]')).toBeVisible();
+		await expect(page.locator('[data-guard-a]')).toHaveCount(0);
+		check('every step was the router’s (one document)', (await document_stamp(page)) === doc);
+	});
+
+	test('a guard that lets Back and Forward through changes nothing', async ({ page }) => {
+		await on_b(page);
+		const doc = await stamp_document(page);
+		await page.goBack({ waitUntil: 'commit' });
+		await expect.poll(() => path(page)).toBe(A);
+		await expect(page.locator('[data-guard-a]')).toBeVisible();
+		await guarded(page);
+		await page.goForward({ waitUntil: 'commit' });
+		await expect.poll(() => path(page)).toBe(B);
+		await expect(page.locator('[data-guard-b]')).toBeVisible();
+		await settle(page);
+		check('the guard was asked once a step', (await asked(page)) === 2, `${await asked(page)}`);
+		check('every step was the router’s (one document)', (await document_stamp(page)) === doc);
+	});
+});
