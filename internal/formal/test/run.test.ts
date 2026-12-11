@@ -129,6 +129,12 @@ const EVERY_WAY: readonly Model[] = [
 ];
 
 describe('pnpm formal', () => {
+	it('checks the runner over a model for every way any model is run', () => {
+		const covered = new Set(EVERY_WAY.flatMap(ways_run));
+		assert.deepEqual([...covered].sort(), [...new Set(MODELS.flatMap(ways_run))].sort());
+		assert.ok(EVERY_WAY.length > 1, 'one model cannot run every way');
+	});
+
 	for (const m of EVERY_WAY) {
 		it(`gives the same verdicts and traces for ${m.name} with a step that changes nothing`, () => {
 			const clean = check_models([small(m)], MODULES);
