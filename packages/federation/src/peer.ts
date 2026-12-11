@@ -81,8 +81,6 @@ export function hop_failure_status(e: unknown): number {
 /** What a static widget shows when its peer's answer could not be read: the page still renders. */
 const FRAGMENT_FAILED = `<div ${OG_FRAGMENT_FAILED} style="border:1px dashed #dc2626;border-radius:8px;padding:1rem;color:#dc2626">This section is temporarily unavailable.</div>`;
 
-/** A hop its request ended lets go of the answer an earlier origin gave (a 5xx it moved on from):
- *  the hop did not fail, so it throws its own abort, unsaid (#2826). */
 function drop_answer(res: Response | Redirected | undefined): undefined {
 	// oxlint-disable-next-line ogygia/no-silent-failures -- the answer is not read, only let go
 	if (res instanceof Response) res.body?.cancel().then(undefined, noop);
