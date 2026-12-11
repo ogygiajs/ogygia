@@ -184,17 +184,15 @@ function named(id: string): Record<string, unknown> {
 		: { ogygia: id };
 }
 
-/** How many entries on from `from` `to` is, or null when no line holds both. */
+// @why the Navigation API keys each history entry, and the key stays the entry's whatever writes over its state or address (test: packages/core/test/browser/router-history-guard.test.ts › any Backs and Forwards a guard cancels, with the app writing over entries and the router reading its place between, end on the page, ask the guard at most once a step, and leave no step running)
+function browser_key(): string | null {
+	return typeof navigation === 'undefined' ? null : (navigation.currentEntry?.key ?? null);
+}
+
 function distance(from: HistoryEntry, to: HistoryEntry): number | null {
 	return from.line === to.line ? to.index - from.index : null;
 }
 
-/**
- * Where the browser is in the visitor's history, against the page's entry `at`:
- * - on: on `at`;
- * - off: on `pos`, which the router cannot step back from (no line holds both);
- * - returning: on `pos`, with the router's own step `by` on its way to `at`.
- */
 type PlaceStates = {
 	none: {};
 	on: { at: HistoryEntry };
@@ -221,14 +219,26 @@ export class RouterHistory {
 	/** The last index each line still has: a push drops the entries after it. */
 	readonly #tops = new Map<number, number>();
 	readonly #entries = new Map<string, HistoryEntry>();
+	/** The entries the router saw the browser on, by the browser's key for each (`browser_key`). */
+	readonly #keys = new Map<string, HistoryEntry>();
 	#current: HistoryEntry | null = null;
+	/**
+	 * Where the browser is in the visitor's history, against the page's entry `at`:
+	 * - on: on `at`;
+	 * - off: on `pos`, which the router cannot step back from (no line holds both);
+	 * - returning: on `pos`, with the router's own step `by` on its way to `at`.
+	 */
 	readonly #place: RunOf<typeof PLACE> = createRun(PLACE);
 
 	/** The entry of the page on screen, at the address bar's address while the browser is on it
 	 *  (test/browser/router-history-address.test.ts). */
 	get current(): HistoryEntry {
+		if (typeof (history.state as { ogygia?: unknown } | null)?.ogygia !== 'string') {
+			const known = this.#keyed();
+			const entry = this.adopt(new URL(location.href));
+			if (known === null) return this.#settle(entry);
+		}
 		const id = (history.state as { ogygia?: unknown } | null)?.ogygia;
-		if (typeof id !== 'string') return this.#settle(this.adopt(new URL(location.href)));
 		const entry = this.#current ?? this.#settle(this.#add(new URL(location.href), null));
 		if (id === entry.id && entry.url.href !== location.href) entry.url = new URL(location.href);
 		return entry;
@@ -250,10 +260,12 @@ export class RouterHistory {
 	/**
 	 * The browser landed on `entry` (a `popstate`): true when it is a step the visitor made, for the
 	 * guards to judge. False when it moved the page nowhere: onto the page's own entry, or the
-	 * router's own step back. An entry no line holds with the step's start ends that step there,
-	 * as the page's entry from now on.
+	 * router's own step back. While that step is out, an entry no line holds with the step's start is
+	 * the visitor's where the browser keys its entries (the step's own entry has a key the router
+	 * knows); where it does not, it ends that step there, as the page's entry from now on.
 	 */
 	landed(entry: HistoryEntry): boolean {
+		this.#here(entry);
 		const s = this.#place.now;
 		if (s.kind === 'none') return true;
 		if (s.kind !== 'returning') {
@@ -263,7 +275,10 @@ export class RouterHistory {
 		}
 		const step = distance(s.pos, entry);
 		if (step !== null && step !== s.by) return true;
-		if (step === null) this.#current = entry;
+		if (step === null) {
+			if (browser_key() !== null) return true;
+			this.#current = entry;
+		}
 		this.#toward(step === null ? entry : s.at, entry);
 		return false;
 	}
@@ -312,16 +327,32 @@ export class RouterHistory {
 		return entry;
 	}
 
-	/** The entry the browser stepped to, which no id names: this model's from now on, on a line of
+	/** The entry the browser is on, which no id names: the router's own the app wrote over, which
+	 *  keeps its place (the browser's key names it), or else this model's from now on, on a line of
 	 *  its own. */
 	adopt(url: URL): HistoryEntry {
-		const entry = this.#add(url, null);
+		const entry = this.#keyed() ?? this.#here(this.#add(url, null));
+		entry.url = url;
 		replace_state(named(entry.id));
+		return entry;
+	}
+
+	/** The router's entry the browser is on, by the browser's key for it; null when it has none. */
+	#keyed(): HistoryEntry | null {
+		const key = browser_key();
+		return key === null ? null : (this.#keys.get(key) ?? null);
+	}
+
+	/** The browser is on `entry`. */
+	#here(entry: HistoryEntry): HistoryEntry {
+		const key = browser_key();
+		if (key !== null) this.#keys.set(key, entry);
 		return entry;
 	}
 
 	/** The page and the browser are on `entry`. */
 	#settle(entry: HistoryEntry): HistoryEntry {
+		this.#here(entry);
 		this.#current = entry;
 		this.#place.go('on', { at: entry });
 		return entry;
