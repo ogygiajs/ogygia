@@ -464,7 +464,8 @@ jobs:
   # The TLA+ models at their small sizes: every design holds (no stuck state, every liveness property
   # under its stated fairness) and every planted bug is caught (internal/notes/FORMAL.md); no Java,
   # no build. The counterexamples it writes must be the ones committed. Its own job beside `check`
-  # (it takes a minute or two on a cache miss), whenever `check` runs. A turbo task (inputs:
+  # (about 15 minutes on a cache miss: 7 for the models, 7 for the runner's own tests), whenever
+# `check` runs. A turbo task (inputs:
   # internal/formal, the generated machines with it), so a push that leaves them as they were
   # replays it, its traces restored.
   formal:
@@ -472,7 +473,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.check == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     env:
       TURBO_FORCE: ${{ needs.plan.outputs.force == 'true' && 'true' || '' }}
     steps:
