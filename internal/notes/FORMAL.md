@@ -381,6 +381,7 @@ state graph, and after each step compares what the code shows with the design's 
 | Navigation  | `packages/core/test/browser/formal-navigation.test.ts`  | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 1757  |
 | RewriteScan | `packages/rewrite/test/formal-rewrite-scan.test.ts`     | 7 pieces of markup, 3 elements deep                    | 3476   | 6851  | 2905  |
 | SignedHop   | `packages/federation/test/formal-signed-hop.test.ts`    | 1 call, 2 deliveries, a memory of 1, 2 ticks           | 313    | 1285  | 981   |
+| PeerMount   | `packages/federation/test/formal-peer-mount.test.ts`    | 2 reads, 1 change of the peer, 1 origin, no POST       | 890    | 5017  | 2346  |
 
 The server's rig, KeptFacts, runs in Node, in core's `node` project: the code it walks is ogygia's
 handle and the page render's kept facts, which need no browser. Its plans are drawn in the test
@@ -489,6 +490,27 @@ and its walks told apart are about 31,000 steps, 5 s in all, so the one test fil
 federation's `check` on every pull request, and that `check` reads the formal area
 (`packages/federation/turbo.json`).
 
+The federation's second rig, PeerMount, runs in Node, in the federation's own tests: the code it
+walks is a real peer handle (`federate()`'s, a new one each walk, so each starts with an empty
+cache), the real `mount()` routes over it (a plain mount and a streamed one, in a real `routes()`
+table) and the real thaw handle (`serve_federation` on a notice signed by the peer's key). The peer
+is one or two local servers, its origins, and each page call or POST is held at the origin it
+reached until the design answers it: a document of the version the step names (the page, its error
+page, a redirect), a 503, a 500, or no answer (its socket destroyed). Every answer closes its
+connection. A read is a request through the table inside the rig's own request context
+(`set_current_request` over an `AsyncLocalStorage`), so its end cancels the read as the handle's
+does. Time is the fake `Date`, a copy's ttl a step of it. After each step the rig waits for the code
+to settle, each wait on a signal (a call arriving, a connection closing, a response or a chunk of
+it, up to a cap of turns, then a few turns more), and compares the calls the servers hold (none, or
+one at the design's origin, the same call or a new one as the step says), the copy kept (heard
+through `observe()` on the cache's entry: there or not, its version, a good page or not, stale or
+not), each read (waiting, a streamed one showing its placeholder; or answered with the status, the
+view and the version the step shows), the POST out, and each `federation_peer_*` warning. Its walks
+and its walks told apart take about 15 s, in the federation's `check` on every pull request; its
+walks from where each bug forks (about 165,000 steps, 140 s) are
+`formal-peer-mount-forks.test.ts`, run in `formal-rig` and left out of every other run, and the
+code they drive (`peer.ts`, `mount.ts`, `serve.ts`) is that job's input.
+
 A planted bug that needs more than the rig's sizes give is walked at sizes of its own (`bug_sizes`
 in the model's `rig`): `no_detached_check` at 2 leaves, so a region taken off twice before one
 checkpoint is walked. The rig also walks the design without the bugs, at each bug's sizes, through
@@ -529,7 +551,7 @@ Only a model with a `rig` has its `today` held to the code. Every other model sa
 (`unrigged`), and its `today` is what was read from the code by hand, which nothing checks. The
 type says it (a model has a `rig` or an `unrigged`, never both, never neither), and `pnpm formal`
 prints which, per model. Today RegionWake, KeptFacts, DevServers, CookieCarry, Navigation,
-RewriteScan and SignedHop have a rig: the machine models, RegionHole, PageRetry, HydrateDrain and PageLookup are
+RewriteScan, SignedHop and PeerMount have a rig: the machine models, RegionHole, PageRetry, HydrateDrain and PageLookup are
 unrigged.
 
 ## Read a trace
@@ -877,12 +899,41 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   which a taken call ends the warning's streak, the nonce's shape, claims that do not parse,
   several keys of one peer, an answer a replaced `fetch` brought back from elsewhere, and the thaw
   notice's own replay record.
-- **Not modelled yet** in the federation: a mount or a widget whose peer fails (its fallback or
-  boundary card, never a hang: `peer-unreachable.test.ts`, `peer-timeout.test.ts`), a peer's
-  document cache (one flight per key, stale served while one refreshes, dropped by a thaw:
-  `peer-flights.test.ts`), the thaw notices' outbox and their dedup by id, the deploy thaw's
-  machine (`federation_serve_deploy_thaw`, generated but read by no design), deferred holes over
-  federation (the shell's capability, renewed once), the peer probe, and shared state.
+- **PeerMount** (`designs/PeerMount.tla`, from the federation docs' Caching and failover, Mounting
+  apps and Cross-app thaw pages and the JSDoc of `packages/federation/src/peer.ts`): one page of one
+  peer, read by mounts (a plain mount's load, or a streamed mount that shows its placeholder first).
+  A read is answered from the copy kept (fresh, or stale with one refresh started), joins the call
+  out, or starts one; a call asks the first origin, then the next on no answer or a 5xx; the peer
+  answers its page, its error page, a redirect, a 503, a 500 or nothing, and a document is of any
+  version the peer had while the call was out; a request may end while it waits; a copy's ttl runs
+  out; the peer deploys or publishes the page (a new version and a thaw notice, taken later, in any
+  order or never; a copy of one may come again), and a notice for another page may come; a mounted
+  POST clears the cache as it starts and ends, and may change the page. It says a read that finds a
+  call out starts none (`SharesOneCall`), a read's call out has a request waiting on it
+  (`CancelledWhenAllLeft`), only a good page is kept (`KeptIsGood`), a refresh that fails or answers
+  an error keeps the copy (`RefreshKeepsGood`), a cached read never waits (`CachedNeverWaits`), a
+  copy does not leave by age (`NotByAge`), a page a read is answered with is no older than the newest
+  change the app had heard of (`NeverFromBefore`), a notice for another page and a copy of a notice
+  taken drop nothing (`OtherTagsStay`, `CopyAppliedOnce`), a call fails only after every origin
+  (`FailsOver`) with the status of the last answer it had (`FailureStatus`), a call that failed is
+  said once and one its request ended is not said (`SaidOnce`), a streamed read shows its placeholder
+  while it waits (`PlaceholderFirst`), a mount shows what its read got as the docs say (`Shows`),
+  and every read ends (`Settles`). It is checked at 3 reads, 1 change of the peer, 1 POST and 2
+  origins (49,079 states, about 40 s with its 22 planted bugs): at 2 changes it reaches 368,551
+  states and its liveness runs take minutes, so two notices taken out of order are not checked
+  (the page still changes twice, by a change and a POST). Its rig found a read aborted at its second
+  origin, after the first answered a 5xx, said as the peer's failure (`ended_said`, #2826, fixed by
+  #2827). A redirect carries the peer's tag alone, not the page's, so a publish of the page while it
+  is out does not make its read fetch again (the docs: the reads fetch again when "the answer
+  carries a moved tag"). It does not say: the cache's `max` (one page never fills it), several pages,
+  the read that gives up after 16 drops (`federation_peer_read_dropped`), widgets (never cached), a
+  body that is not the peer's JSON document, a POST the peer applied whose answer was lost, a notice
+  that arrives while its copy applies, `mount.kit()`, the per-request claims (one key), and more than
+  one process.
+- **Not modelled yet** in the federation: the thaw notices' outbox (their sends, retries and
+  give-up), the deploy thaw's machine (`federation_serve_deploy_thaw`, generated but read by no
+  design), deferred holes over federation (the shell's capability, renewed once), a static widget's
+  boundary card (`peer-unreachable.test.ts`), the peer probe, and shared state.
 
 ## Decisions
 
@@ -945,8 +996,8 @@ bug yet, tracked in #2375:
   recently used go first.
 - **Scope:** a close runs its children first, then aborts its signal, then the rest; it throws what
   cleanups threw, after all ran.
-- **Federation:** everything but signed calls, the replay memory and a signed request's redirect
-  (the list ends "The federation's designs", above).
+- **Federation:** everything but signed calls, the replay memory, a signed request's redirect and
+  a peer's page reads as mounts make them (the list ends "The federation's designs", above).
 - **Not modelled at all:** `stage` (a close before the commit runs every `discard`, newest first;
   a build that lands later has its steps run at once; the commit is one step, refused until ready,
   once closed and after a first one; one that throws runs its `undo` steps, then the `discard`

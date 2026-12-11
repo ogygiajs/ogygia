@@ -137,7 +137,13 @@ test('the formal rig job runs nightly and when the formal area, a rig, or the se
 		'packages/core/test/browser/fixtures/rig-hooks.ts',
 		'packages/core/test/browser/fixtures/RigProbe.svelte',
 		'packages/core/test/browser/setup.ts',
-		'packages/core/vitest.config.ts'
+		'packages/core/vitest.config.ts',
+		'packages/federation/src/peer.ts',
+		'packages/federation/src/mount.ts',
+		'packages/federation/src/serve.ts',
+		'packages/federation/test/formal-peer-mount-rig.ts',
+		'packages/federation/test/formal-peer-mount-forks.test.ts',
+		'packages/federation/vitest.config.ts'
 	])
 		assert.equal(formal_rig_job('pull_request', 'affected', [f]), true, f);
 	for (const f of [

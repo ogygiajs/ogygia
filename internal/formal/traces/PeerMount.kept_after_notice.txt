@@ -1,0 +1,47 @@
+PeerMount, with the planted bug kept_after_notice: a thaw notice for a deploy or a publish leaves the copy kept, so reads after it are served the page from before
+It breaks NeverFromBefore.
+
+1. It starts.
+     entry = [has |-> FALSE, ver |-> 0, stale |-> FALSE, got |-> "ok"]
+     pv = 0
+     rd = <<[kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
+     notes = <<[ver |-> 0, st |-> "none", what |-> "deploy"]>>
+     flight = [out |-> FALSE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+     last = [kind |-> "none"]
+     known = 0
+     post = [out |-> FALSE, n |-> 0]
+2. Starts.
+     rd: <<[kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
+       -> <<[kind |-> "load", st |-> "waiting", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
+     flight: [out |-> FALSE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+       -> [out |-> TRUE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+     last: [kind |-> "none"]
+       -> [ver |-> 0, kind |-> "read", r |-> 1, k |-> "load", found_kept |-> FALSE, found_out |-> FALSE, started |-> TRUE, seen |-> {}]
+3. Change.
+     pv: 0
+       -> 1
+     notes: <<[ver |-> 0, st |-> "none", what |-> "deploy"]>>
+       -> <<[ver |-> 1, st |-> "pending", what |-> "deploy"]>>
+     last: [ver |-> 0, kind |-> "read", r |-> 1, k |-> "load", found_kept |-> FALSE, found_out |-> FALSE, started |-> TRUE, seen |-> {}]
+       -> [kind |-> "change", n |-> 1, c |-> "deploy"]
+4. Owed by.
+     entry: [has |-> FALSE, ver |-> 0, stale |-> FALSE, got |-> "ok"]
+       -> [has |-> TRUE, ver |-> 0, stale |-> FALSE, got |-> "ok"]
+     rd: <<[kind |-> "load", st |-> "waiting", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
+       -> <<[kind |-> "load", st |-> "over", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
+     flight: [out |-> TRUE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+       -> [out |-> FALSE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+     last: [kind |-> "change", n |-> 1, c |-> "deploy"]
+       -> [o |-> "ok", kind |-> "lands", at |-> 1, sent |-> "nothing", v |-> 0, status |-> 0, seen |-> {[got |-> "ok", kind |-> "load", shown |-> "page", r |-> 1, status |-> 0, code |-> 200]}, said |-> 0, ended |-> TRUE, answered |-> TRUE, failed |-> FALSE]
+5. Notice.
+     notes: <<[ver |-> 1, st |-> "pending", what |-> "deploy"]>>
+       -> <<[ver |-> 1, st |-> "applied", what |-> "deploy"]>>
+     last: [o |-> "ok", kind |-> "lands", at |-> 1, sent |-> "nothing", v |-> 0, status |-> 0, seen |-> {[got |-> "ok", kind |-> "load", shown |-> "page", r |-> 1, status |-> 0, code |-> 200]}, said |-> 0, ended |-> TRUE, answered |-> TRUE, failed |-> FALSE]
+       -> [kind |-> "notice", what |-> "deploy", n |-> 1, said |-> 0, dropped |-> FALSE]
+     known: 0
+       -> 1
+6. Starts.
+     rd: <<[kind |-> "load", st |-> "over", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
+       -> <<[kind |-> "load", st |-> "over", shown |-> "nothing"], [kind |-> "load", st |-> "over", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
+     last: [kind |-> "notice", what |-> "deploy", n |-> 1, said |-> 0, dropped |-> FALSE]
+       -> [ver |-> 0, kind |-> "read", r |-> 2, k |-> "load", found_kept |-> TRUE, found_out |-> FALSE, started |-> FALSE, seen |-> {[got |-> "ok", kind |-> "load", shown |-> "page", r |-> 2, status |-> 0, code |-> 200]}]

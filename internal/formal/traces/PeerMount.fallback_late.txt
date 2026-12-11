@@ -1,0 +1,19 @@
+PeerMount, with the planted bug fallback_late: a streamed mount waits for the peer before it sends its placeholder, so a slow peer holds back the first byte
+It breaks PlaceholderFirst.
+
+1. It starts.
+     entry = [has |-> FALSE, ver |-> 0, stale |-> FALSE, got |-> "ok"]
+     pv = 0
+     rd = <<[kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
+     notes = <<[ver |-> 0, st |-> "none", what |-> "deploy"]>>
+     flight = [out |-> FALSE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+     last = [kind |-> "none"]
+     known = 0
+     post = [out |-> FALSE, n |-> 0]
+2. Starts.
+     rd: <<[kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
+       -> <<[kind |-> "stream", st |-> "waiting", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
+     flight: [out |-> FALSE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+       -> [out |-> TRUE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+     last: [kind |-> "none"]
+       -> [ver |-> 0, kind |-> "read", r |-> 1, k |-> "stream", found_kept |-> FALSE, found_out |-> FALSE, started |-> TRUE, seen |-> {}]

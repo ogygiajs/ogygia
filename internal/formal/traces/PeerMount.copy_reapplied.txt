@@ -1,0 +1,38 @@
+PeerMount, with the planted bug copy_reapplied: a copy of a notice taken already is applied again, and drops what was fetched since
+It breaks CopyAppliedOnce.
+
+1. It starts.
+     entry = [has |-> FALSE, ver |-> 0, stale |-> FALSE, got |-> "ok"]
+     pv = 0
+     rd = <<[kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
+     notes = <<[ver |-> 0, st |-> "none", what |-> "deploy"]>>
+     flight = [out |-> FALSE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+     last = [kind |-> "none"]
+     known = 0
+     post = [out |-> FALSE, n |-> 0]
+2. Change.
+     pv: 0
+       -> 1
+     notes: <<[ver |-> 0, st |-> "none", what |-> "deploy"]>>
+       -> <<[ver |-> 1, st |-> "pending", what |-> "publish"]>>
+     last: [kind |-> "none"]
+       -> [kind |-> "change", n |-> 1, c |-> "publish"]
+3. Notice.
+     notes: <<[ver |-> 1, st |-> "pending", what |-> "publish"]>>
+       -> <<[ver |-> 1, st |-> "applied", what |-> "publish"]>>
+     last: [kind |-> "change", n |-> 1, c |-> "publish"]
+       -> [kind |-> "notice", what |-> "publish", n |-> 1, said |-> 0, dropped |-> FALSE]
+     known: 0
+       -> 1
+4. Starts.
+     rd: <<[kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
+       -> <<[kind |-> "load", st |-> "waiting", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
+     flight: [out |-> FALSE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+       -> [out |-> TRUE, kind |-> "read", from |-> 1, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+     last: [kind |-> "notice", what |-> "publish", n |-> 1, said |-> 0, dropped |-> FALSE]
+       -> [ver |-> 0, kind |-> "read", r |-> 1, k |-> "load", found_kept |-> FALSE, found_out |-> FALSE, started |-> TRUE, seen |-> {}]
+5. Copy.
+     flight: [out |-> TRUE, kind |-> "read", from |-> 1, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+       -> [out |-> TRUE, kind |-> "read", from |-> 1, moved |-> TRUE, at |-> 1, sent |-> "nothing"]
+     last: [ver |-> 0, kind |-> "read", r |-> 1, k |-> "load", found_kept |-> FALSE, found_out |-> FALSE, started |-> TRUE, seen |-> {}]
+       -> [kind |-> "copy", what |-> "publish", n |-> 1, said |-> 0, dropped |-> TRUE]

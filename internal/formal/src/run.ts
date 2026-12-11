@@ -238,7 +238,8 @@ export const LEAST: Readonly<Record<string, Readonly<Record<string, Least>>>> = 
 			why: "a tick is the window's step: one tick each side is the window, the edge and one past it"
 		},
 		MaxTime: 4
-	}
+	},
+	PeerMount: { MaxReads: 3, MaxChanges: 1, MaxPosts: 1, Origins: 2 }
 };
 
 /** The names of a constant written as a set of strings (`{"r1", "r2"}`), or null. */

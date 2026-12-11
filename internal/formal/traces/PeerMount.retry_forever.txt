@@ -1,0 +1,108 @@
+PeerMount, with the planted bug retry_forever: a call whose every origin fails starts again at the first, for ever, so the read never ends
+It breaks Settles.
+
+1. It starts.
+     entry = [has |-> FALSE, ver |-> 0, stale |-> FALSE, got |-> "ok"]
+     pv = 0
+     rd = <<[kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
+     notes = <<[ver |-> 0, st |-> "none", what |-> "deploy"]>>
+     flight = [out |-> FALSE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+     last = [kind |-> "none"]
+     known = 0
+     post = [out |-> FALSE, n |-> 0]
+2. Starts.
+     rd: <<[kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
+       -> <<[kind |-> "load", st |-> "waiting", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
+     flight: [out |-> FALSE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+       -> [out |-> TRUE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+     last: [kind |-> "none"]
+       -> [ver |-> 0, kind |-> "read", r |-> 1, k |-> "load", found_kept |-> FALSE, found_out |-> FALSE, started |-> TRUE, seen |-> {}]
+3. Starts.
+     rd: <<[kind |-> "load", st |-> "waiting", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
+       -> <<[kind |-> "load", st |-> "waiting", shown |-> "nothing"], [kind |-> "load", st |-> "waiting", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
+     last: [ver |-> 0, kind |-> "read", r |-> 1, k |-> "load", found_kept |-> FALSE, found_out |-> FALSE, started |-> TRUE, seen |-> {}]
+       -> [ver |-> 0, kind |-> "read", r |-> 2, k |-> "load", found_kept |-> FALSE, found_out |-> TRUE, started |-> FALSE, seen |-> {}]
+4. Starts.
+     rd: <<[kind |-> "load", st |-> "waiting", shown |-> "nothing"], [kind |-> "load", st |-> "waiting", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
+       -> <<[kind |-> "load", st |-> "waiting", shown |-> "nothing"], [kind |-> "load", st |-> "waiting", shown |-> "nothing"], [kind |-> "load", st |-> "waiting", shown |-> "nothing"]>>
+     last: [ver |-> 0, kind |-> "read", r |-> 2, k |-> "load", found_kept |-> FALSE, found_out |-> TRUE, started |-> FALSE, seen |-> {}]
+       -> [ver |-> 0, kind |-> "read", r |-> 3, k |-> "load", found_kept |-> FALSE, found_out |-> TRUE, started |-> FALSE, seen |-> {}]
+5. Leaves.
+     rd: <<[kind |-> "load", st |-> "waiting", shown |-> "nothing"], [kind |-> "load", st |-> "waiting", shown |-> "nothing"], [kind |-> "load", st |-> "waiting", shown |-> "nothing"]>>
+       -> <<[kind |-> "load", st |-> "waiting", shown |-> "nothing"], [kind |-> "load", st |-> "over", shown |-> "nothing"], [kind |-> "load", st |-> "waiting", shown |-> "nothing"]>>
+     last: [ver |-> 0, kind |-> "read", r |-> 3, k |-> "load", found_kept |-> FALSE, found_out |-> TRUE, started |-> FALSE, seen |-> {}]
+       -> [kind |-> "leave", r |-> 2, cancelled |-> FALSE, said |-> 0]
+6. Leaves.
+     rd: <<[kind |-> "load", st |-> "waiting", shown |-> "nothing"], [kind |-> "load", st |-> "over", shown |-> "nothing"], [kind |-> "load", st |-> "waiting", shown |-> "nothing"]>>
+       -> <<[kind |-> "load", st |-> "waiting", shown |-> "nothing"], [kind |-> "load", st |-> "over", shown |-> "nothing"], [kind |-> "load", st |-> "over", shown |-> "nothing"]>>
+     last: [kind |-> "leave", r |-> 2, cancelled |-> FALSE, said |-> 0]
+       -> [kind |-> "leave", r |-> 3, cancelled |-> FALSE, said |-> 0]
+7. Change.
+     pv: 0
+       -> 1
+     notes: <<[ver |-> 0, st |-> "none", what |-> "deploy"]>>
+       -> <<[ver |-> 1, st |-> "pending", what |-> "deploy"]>>
+     last: [kind |-> "leave", r |-> 3, cancelled |-> FALSE, said |-> 0]
+       -> [kind |-> "change", n |-> 1, c |-> "deploy"]
+8. Notice.
+     notes: <<[ver |-> 1, st |-> "pending", what |-> "deploy"]>>
+       -> <<[ver |-> 1, st |-> "applied", what |-> "deploy"]>>
+     flight: [out |-> TRUE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+       -> [out |-> TRUE, kind |-> "read", from |-> 1, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+     last: [kind |-> "change", n |-> 1, c |-> "deploy"]
+       -> [kind |-> "notice", what |-> "deploy", n |-> 1, said |-> 0, dropped |-> TRUE]
+     known: 0
+       -> 1
+9. Post starts.
+     last: [kind |-> "notice", what |-> "deploy", n |-> 1, said |-> 0, dropped |-> TRUE]
+       -> [kind |-> "post", said |-> 0]
+     post: [out |-> FALSE, n |-> 0]
+       -> [out |-> TRUE, n |-> 1]
+10. Owed by.
+     pv: 1
+       -> 2
+     flight: [out |-> TRUE, kind |-> "read", from |-> 1, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+       -> [out |-> TRUE, kind |-> "read", from |-> 2, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+     last: [kind |-> "post", said |-> 0]
+       -> [o |-> "applied", kind |-> "posted", said |-> 0, failed |-> FALSE]
+     known: 1
+       -> 2
+     post: [out |-> TRUE, n |-> 1]
+       -> [out |-> FALSE, n |-> 1]
+11. Copy.
+     last: [o |-> "applied", kind |-> "posted", said |-> 0, failed |-> FALSE]
+       -> [kind |-> "copy", what |-> "deploy", n |-> 1, said |-> 0, dropped |-> FALSE]
+12. Owed by.
+     flight: [out |-> TRUE, kind |-> "read", from |-> 2, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+       -> [out |-> TRUE, kind |-> "read", from |-> 2, moved |-> FALSE, at |-> 2, sent |-> "busy"]
+     last: [kind |-> "copy", what |-> "deploy", n |-> 1, said |-> 0, dropped |-> FALSE]
+       -> [o |-> "busy", kind |-> "lands", at |-> 1, sent |-> "busy", v |-> 0, status |-> 503, seen |-> {}, said |-> 0, ended |-> FALSE, answered |-> FALSE, failed |-> FALSE]
+13. Owed by.
+     flight: [out |-> TRUE, kind |-> "read", from |-> 2, moved |-> FALSE, at |-> 2, sent |-> "busy"]
+       -> [out |-> TRUE, kind |-> "read", from |-> 2, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+     last: [o |-> "busy", kind |-> "lands", at |-> 1, sent |-> "busy", v |-> 0, status |-> 503, seen |-> {}, said |-> 0, ended |-> FALSE, answered |-> FALSE, failed |-> FALSE]
+       -> [o |-> "silent", kind |-> "lands", at |-> 2, sent |-> "busy", v |-> 0, status |-> 503, seen |-> {}, said |-> 0, ended |-> FALSE, answered |-> FALSE, failed |-> FALSE]
+14. Copy.
+     last: [o |-> "silent", kind |-> "lands", at |-> 2, sent |-> "busy", v |-> 0, status |-> 503, seen |-> {}, said |-> 0, ended |-> FALSE, answered |-> FALSE, failed |-> FALSE]
+       -> [kind |-> "copy", what |-> "deploy", n |-> 1, said |-> 0, dropped |-> FALSE]
+15. Owed by.
+     flight: [out |-> TRUE, kind |-> "read", from |-> 2, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+       -> [out |-> TRUE, kind |-> "read", from |-> 2, moved |-> FALSE, at |-> 2, sent |-> "busy"]
+     last: [kind |-> "copy", what |-> "deploy", n |-> 1, said |-> 0, dropped |-> FALSE]
+       -> [o |-> "busy", kind |-> "lands", at |-> 1, sent |-> "busy", v |-> 0, status |-> 503, seen |-> {}, said |-> 0, ended |-> FALSE, answered |-> FALSE, failed |-> FALSE]
+16. Owed by.
+     flight: [out |-> TRUE, kind |-> "read", from |-> 2, moved |-> FALSE, at |-> 2, sent |-> "busy"]
+       -> [out |-> TRUE, kind |-> "read", from |-> 2, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+     last: [o |-> "busy", kind |-> "lands", at |-> 1, sent |-> "busy", v |-> 0, status |-> 503, seen |-> {}, said |-> 0, ended |-> FALSE, answered |-> FALSE, failed |-> FALSE]
+       -> [o |-> "silent", kind |-> "lands", at |-> 2, sent |-> "busy", v |-> 0, status |-> 503, seen |-> {}, said |-> 0, ended |-> FALSE, answered |-> FALSE, failed |-> FALSE]
+17. Owed by.
+     flight: [out |-> TRUE, kind |-> "read", from |-> 2, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+       -> [out |-> TRUE, kind |-> "read", from |-> 2, moved |-> FALSE, at |-> 2, sent |-> "busy"]
+     last: [o |-> "silent", kind |-> "lands", at |-> 2, sent |-> "busy", v |-> 0, status |-> 503, seen |-> {}, said |-> 0, ended |-> FALSE, answered |-> FALSE, failed |-> FALSE]
+       -> [o |-> "busy", kind |-> "lands", at |-> 1, sent |-> "busy", v |-> 0, status |-> 503, seen |-> {}, said |-> 0, ended |-> FALSE, answered |-> FALSE, failed |-> FALSE]
+18. Owed by.
+     flight: [out |-> TRUE, kind |-> "read", from |-> 2, moved |-> FALSE, at |-> 2, sent |-> "busy"]
+       -> [out |-> TRUE, kind |-> "read", from |-> 2, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+     last: [o |-> "busy", kind |-> "lands", at |-> 1, sent |-> "busy", v |-> 0, status |-> 503, seen |-> {}, said |-> 0, ended |-> FALSE, answered |-> FALSE, failed |-> FALSE]
+       -> [o |-> "busy", kind |-> "lands", at |-> 2, sent |-> "busy", v |-> 0, status |-> 503, seen |-> {}, said |-> 0, ended |-> FALSE, answered |-> FALSE, failed |-> FALSE]
+Then it goes back to step 11, and round again for ever.
