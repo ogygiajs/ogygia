@@ -237,10 +237,13 @@ function deliveries(c: number, headers: Record<string, string>, f: string, t: st
 		return [{ request: new Request(url, { headers: h }), url }];
 	}
 	const moved = url_of(c, '/elsewhere');
+	const other = new URL(url);
+	other.pathname = '/og/fragment/other';
 	const claims = Buffer.from(JSON.stringify({ sub: 'u2' })).toString('base64');
 	return [
 		{ request: new Request(url, { headers: { ...headers, 'x-og-user': claims } }), url },
 		{ request: new Request(moved, { headers }), url: moved },
+		{ request: new Request(other, { headers }), url: other },
 		{ request: new Request(url, { method: 'POST', headers }), url }
 	];
 }
@@ -343,11 +346,15 @@ async function take(w: World, step: Step, s: State, t: State): Promise<string | 
 		const url = url_of(0, '/foreign');
 		const headers = sign_headers(signer.priv, 'GET', url, undefined, { sub: 'u1' }, signer.aud);
 		const l = t.last as Extract<Last, { kind: 'foreign' }>;
-		return verdict_differs(
+		memory.taken = [];
+		const d = verdict_differs(
 			check([{ request: new Request(url, { headers: in_form(headers, step.f) }), url }]),
 			l.verdict,
 			false
 		);
+		if (d === null && l.verdict !== 'ok' && memory.taken.length > 0)
+			return `the code kept a call it refused, until ${memory.taken.join(', ')}; the design keeps none`;
+		return d;
 	}
 	const l = t.last as Extract<Last, { kind: 'hop' }>;
 	const out: string[] = [];
