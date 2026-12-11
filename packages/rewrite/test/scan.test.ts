@@ -202,3 +202,41 @@ it('a script built from escape runs and cut into many small chunks finds the sam
 		expect(spans_in(chunks), JSON.stringify(chunks)).toEqual(spans_in([html, '<x-a>end</x-a>']));
 	}
 });
+
+describe('a chunk that ends inside a tag (#2813)', () => {
+	const read = (chunks: readonly string[]) => {
+		const state = scan_state(true);
+		let from = 0;
+		const out: { spans: string[]; refused: string[] } = { spans: [], refused: [] };
+		for (const c of chunks) {
+			const r = scan(c, X, state, false);
+			for (const s of r.spans)
+				out.spans.push(
+					`${from + s.start}-${from + s.end} ${s.context.names().join(' > ')}`.trimEnd()
+				);
+			for (const s of r.refused) out.refused.push(s.name);
+			from += c.length;
+		}
+		return out;
+	};
+
+	it('in a table: the element in its cell is found, as in one chunk, not refused for text the table never held', () => {
+		const html = '<x-b></x-b><table><td><x-a></x-a></td></table>';
+		for (const at of [19, 20])
+			expect(read([html.slice(0, at), html.slice(at)]), String(at)).toEqual(read([html]));
+		expect(read([html]).refused).toEqual([]);
+	});
+
+	it('after the body ended: the element after it is read as in one chunk, the walk not contested', () => {
+		const html = '<b><body></body><math><x-a></x-a></math>';
+		expect(read([html.slice(0, 17), html.slice(17)])).toEqual(read([html]));
+	});
+
+	it('after a formatting element a closing tag cut: the element after it has the context the browser builds, as in one chunk', () => {
+		const html = '<x-b></x-b><p><b>x</p><div><x-a></x-a></div>';
+		const whole = read([html]);
+		expect(whole.spans[1]).toBe('27-38 div > b');
+		for (let at = 22; at < 27; at++)
+			expect(read([html.slice(0, at), html.slice(at)]), String(at)).toEqual(whole);
+	});
+});
