@@ -108,6 +108,41 @@ describe('a hop the asking request ended itself', () => {
 		expect(warned.filter((w) => w.includes('federation_peer'))).toEqual([]);
 	});
 
+	it('a page read whose request ends while it asks the second origin, after the first answered 503, ends unsaid (#2826)', async () => {
+		const asked: string[] = [];
+		vi.stubGlobal(
+			'fetch',
+			(url: URL, init?: RequestInit) =>
+				new Promise((resolve, reject) => {
+					asked.push(url.origin);
+					if (url.origin === 'https://a.example') return resolve(new Response('', { status: 503 }));
+					const signal = init?.signal;
+					if (signal?.aborted) return reject(signal.reason);
+					signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
+				})
+		);
+		const warned: string[] = [];
+		vi.spyOn(console, 'warn').mockImplementation(
+			(...a: unknown[]) => void warned.push(a.join(' '))
+		);
+		const dash = new PeerHandle(
+			'dash',
+			{ origin: ['https://a.example', 'https://b.example'] },
+			'shell'
+		);
+		const visitor = new AbortController();
+		const request = new Request('http://shell/x', { signal: visitor.signal });
+		set_current_request(() => request);
+		const read = dash.doc('/p', '').catch((e: unknown) => e);
+		set_current_request(null);
+		for (let i = 0; i < 20 && asked.length < 2; i++) await new Promise((r) => setTimeout(r, 0));
+		expect(asked).toEqual(['https://a.example', 'https://b.example']);
+		visitor.abort();
+		const e = await read;
+		expect(isHttpError(e)).toBe(false);
+		expect(warned.filter((w) => w.includes('federation_peer'))).toEqual([]);
+	});
+
 	it('a mutation whose answer breaks off mid-body fails with that break, as it came', async () => {
 		const cut = new Error('the answer broke off');
 		vi.stubGlobal(
