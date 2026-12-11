@@ -1,0 +1,60 @@
+Navigation, with the planted bug refetch_on_swap: a built page fetches again before its swap, for ever, so the navigation never ends
+It breaks Settles.
+
+1. It starts.
+     steps = 0
+     at = 1
+     nav = [kind |-> "idle", to |-> "", move |-> "", why |-> "", pop |-> 0, handed |-> FALSE]
+     cur = 1
+     screen = "p1"
+     hist = <<"p1">>
+     last = [kind |-> "none", t |-> ""]
+     stale = <<>>
+     given = FALSE
+2. Click.
+     steps: 0
+       -> 1
+     nav: [kind |-> "idle", to |-> "", move |-> "", why |-> "", pop |-> 0, handed |-> FALSE]
+       -> [kind |-> "claimed", to |-> "p1", move |-> "replace", why |-> "refresh", pop |-> 0, handed |-> FALSE]
+     last: [kind |-> "none", t |-> ""]
+       -> [kind |-> "refresh", t |-> "p1"]
+3. Owed by.
+     nav: [kind |-> "claimed", to |-> "p1", move |-> "replace", why |-> "refresh", pop |-> 0, handed |-> FALSE]
+       -> [kind |-> "loading", to |-> "p1", move |-> "replace", why |-> "refresh", pop |-> 0, handed |-> FALSE]
+     last: [kind |-> "refresh", t |-> "p1"]
+       -> [kind |-> "chunk", t |-> "p1"]
+4. Click.
+     steps: 1
+       -> 2
+     last: [kind |-> "chunk", t |-> "p1"]
+       -> [kind |-> "join", t |-> "p1"]
+5. Click.
+     steps: 2
+       -> 3
+6. Click.
+     steps: 3
+       -> 4
+7. Click.
+     steps: 4
+       -> 5
+8. Owed by.
+     nav: [kind |-> "loading", to |-> "p1", move |-> "replace", why |-> "refresh", pop |-> 0, handed |-> FALSE]
+       -> [kind |-> "built", to |-> "p1", move |-> "replace", why |-> "refresh", pop |-> 0, handed |-> FALSE]
+     last: [kind |-> "join", t |-> "p1"]
+       -> [kind |-> "page", t |-> "p1"]
+9. Owed by.
+     nav: [kind |-> "built", to |-> "p1", move |-> "replace", why |-> "refresh", pop |-> 0, handed |-> FALSE]
+       -> [kind |-> "loading", to |-> "p1", move |-> "replace", why |-> "refresh", pop |-> 0, handed |-> FALSE]
+     last: [kind |-> "page", t |-> "p1"]
+       -> [kind |-> "swap", t |-> "p1"]
+10. Owed by.
+     nav: [kind |-> "loading", to |-> "p1", move |-> "replace", why |-> "refresh", pop |-> 0, handed |-> FALSE]
+       -> [kind |-> "built", to |-> "p1", move |-> "replace", why |-> "refresh", pop |-> 0, handed |-> FALSE]
+     last: [kind |-> "swap", t |-> "p1"]
+       -> [kind |-> "page", t |-> "p1"]
+11. Owed by.
+     nav: [kind |-> "built", to |-> "p1", move |-> "replace", why |-> "refresh", pop |-> 0, handed |-> FALSE]
+       -> [kind |-> "loading", to |-> "p1", move |-> "replace", why |-> "refresh", pop |-> 0, handed |-> FALSE]
+     last: [kind |-> "page", t |-> "p1"]
+       -> [kind |-> "swap", t |-> "p1"]
+Then it goes back to step 8, and round again for ever.

@@ -14,30 +14,10 @@ import { bootDev } from '../../src/runtime/full.ts';
 import { region_now } from '../../src/runtime/rules.ts';
 import { give_turn, hold_turns, turn_loading, turn_waiting } from '../../src/runtime/schedule.ts';
 import { rig_arrival, rig_gate, rig_on_call, type AppCode } from './fixtures/rig-hooks.ts';
-
-declare module 'vitest' {
-	interface ProvidedContext {
-		formal_rig_shard: string;
-	}
-}
-
-type State = Record<string, unknown>;
-export interface Plan {
-	states: State[];
-	init: number[];
-	edges: Array<[number, number]>;
-	walks: number[][];
-	bugs: string[];
-}
+import { say_took, tick, told_here as told_of, type Plan, type State } from './formal-rig-plans.ts';
 
 declare module 'vitest/browser' {
 	interface BrowserCommands {
-		formal_rig: (name: string, bug?: string) => Promise<Plan>;
-		formal_rig_clean: (name: string, bugs: string[]) => Promise<Plan[]>;
-		formal_rig_bugs: (
-			name: string
-		) => Promise<{ planted: string[]; today: string[]; unseen: string[] }>;
-		formal_rig_say: (line: string) => Promise<void>;
 		formal_rig_requested: (name: string) => Promise<boolean>;
 	}
 }
@@ -54,30 +34,16 @@ export const SETTLE_MS = 5000;
  *  downloaded): a busy runner's dev server can take seconds over a module it transforms the first
  *  time. Past it, the download, or the runtime's import, is lost. */
 const ARRIVE_MS = 120_000;
-/** This run's part of the long walks, `<i>/<n>` (e2e.yml `formal-rig` runs them in parts). */
-const [SHARD, SHARDS] = inject('formal_rig_shard').split('/').map(Number) as [number, number];
-/** The planted bugs this run's part tells (neither in `today` nor ones the rig cannot tell): every
- *  `SHARDS`th, so a part's two long files draw the same bugs' graphs, once. */
-export async function told_here(): Promise<string[]> {
-	const { planted, today, unseen } = await commands.formal_rig_bugs(NAME);
-	return planted
-		.filter((bug) => !today.includes(bug) && !unseen.includes(bug))
-		.filter((_, i) => i % SHARDS === SHARD - 1);
-}
+/** The planted bugs this run's part tells. */
+export const told_here = (): Promise<string[]> => told_of(NAME);
+export type { Plan };
 /** This page's own prefix to its walks' entries, so two rig files in one run never share one. */
 const PAGE = crypto.randomUUID().slice(0, 8);
 const QUIET_TICKS = 8;
 /** A failed wake's codes, and a failed re-render's: each said once, with its entry. */
 const SAID = ['island_hydrate_failed', 'island_load_failed'];
 const RERENDER = ['region_rerender_failed'];
-const channel = new MessageChannel();
-const ticks: Array<() => void> = [];
-channel.port1.onmessage = () => ticks.shift()?.();
-export const tick = (): Promise<void> =>
-	new Promise<void>((r) => {
-		ticks.push(r);
-		channel.port2.postMessage(null);
-	});
+export { tick };
 
 type Broken = Array<{ code: string; detail: string }>;
 export const rules = (): Broken =>
@@ -769,16 +735,6 @@ export async function walks(plan: Plan, stop_at_first: boolean): Promise<string[
 		await say_took(took);
 	}
 	return out;
-}
-
-/** One line on the run's output: how long `took`'s walks took. */
-async function say_took(took: number[]): Promise<void> {
-	if (took.length === 0) return;
-	const mean = (xs: number[]) => (xs.reduce((a, b) => a + b, 0) / xs.length).toFixed(1);
-	const total = took.reduce((a, b) => a + b, 0);
-	await commands.formal_rig_say(
-		`formal rig: ${took.length} walks in ${(total / 1000).toFixed(1)} s: ${mean(took)} ms a walk, the slowest ${Math.max(...took).toFixed(0)} ms; the first hundred ${mean(took.slice(0, 100))} ms, the last ${mean(took.slice(-100))} ms`
-	);
 }
 
 /** Hears the console and the window, holds the drain's turns, and boots the runtime. */

@@ -1287,5 +1287,70 @@ export const MODELS: readonly Model[] = [
 			apart: 'packages/core/test/formal-cookie-carry.test.ts',
 			unseen: {}
 		}
+	},
+	{
+		name: 'Navigation',
+		code: ['packages/core/src/runtime/router.ts', 'packages/core/src/runtime/router-nav.ts'],
+		states: 44865,
+		constants: { Pages: '{"p1", "p2", "p3"}', MaxSteps: '5' },
+		invariants: ['UnderItsAddress'],
+		properties: ['OnlyNewest', 'Joins', 'AsIfNever', 'InPlace'],
+		liveness: ['Settles'],
+		bugs: [
+			{
+				name: 'late_lands',
+				breaks: 'OnlyNewest',
+				what: 'a swap a left visit waited for still commits when the browser runs it, so a page the visitor no longer asked for goes in over the newest one'
+			},
+			{
+				name: 'pop_keeps_load',
+				breaks: 'UnderItsAddress',
+				what: 'a Back or Forward onto the page on screen leaves the load in flight, so its page swaps in under the address of the page it left'
+			},
+			{
+				name: 'pop_forgets_entry',
+				breaks: 'UnderItsAddress',
+				what: "a Back or Forward's page goes in, but the router keeps the entry it left as the page's, so its next step reads the wrong page"
+			},
+			{
+				name: 'no_join',
+				breaks: 'Joins',
+				what: 'a click on the address in flight starts a new navigation, so a double click or a link component clicking again fetches the page twice'
+			},
+			{
+				name: 'cancel_supersedes',
+				breaks: 'AsIfNever',
+				what: 'a click a beforeNavigate guard cancels still calls off the navigation in flight'
+			},
+			{
+				name: 'cancel_writes_address',
+				breaks: 'AsIfNever',
+				what: "a click a beforeNavigate guard cancels still writes its link's address as a new entry, so the address bar names a page that never came"
+			},
+			{
+				name: 'refresh_pushes',
+				breaks: 'InPlace',
+				what: 'a click on a link to the page one is on pushes a second entry of it, so Back shows the same page again'
+			},
+			{
+				name: 'refetch_on_swap',
+				breaks: 'Settles',
+				what: 'a built page fetches again before its swap, for ever, so the navigation never ends'
+			},
+			{
+				name: 'handoff_keeps_loading',
+				breaks: DEADLOCK,
+				what: 'a navigation given to the browser stays loading (the page kept on screen: a download, a 204), so it never ends and every later click on its link joins it and is swallowed (#266)'
+			}
+		],
+		today: [],
+		rig: {
+			sizes: { Pages: '{"p1", "p2"}', MaxSteps: '4' },
+			rests: (s) =>
+				(s.nav as { kind: string }).kind === 'idle' && (s.stale as unknown[]).length === 0,
+			test: 'packages/core/test/browser/formal-navigation.test.ts',
+			apart: 'packages/core/test/browser/formal-navigation.test.ts',
+			unseen: {}
+		}
 	}
 ];

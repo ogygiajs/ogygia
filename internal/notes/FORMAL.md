@@ -378,6 +378,7 @@ state graph, and after each step compares what the code shows with the design's 
 | KeptFacts   | `packages/core/test/formal-kept-facts.test.ts`          | 1 visitor, 1 write, 1 page view, a keep of 1 tick      | 470    | 3175  | 387   |
 | DevServers  | `packages/compiler/test/formal-dev-servers.test.ts`     | 1 plugin, 2 servers, 1 build                           | 169    | 845   | 118   |
 | CookieCarry | `packages/core/test/formal-cookie-carry.test.ts`        | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 2688  |
+| Navigation  | `packages/core/test/browser/formal-navigation.test.ts`  | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 1757  |
 
 The server's rig, KeptFacts, runs in Node, in core's `node` project: the code it walks is ogygia's
 handle and the page render's kept facts, which need no browser. Its plans are drawn in the test
@@ -428,6 +429,36 @@ only after an answer (`rests`), so what a write recorded is always read. Its wal
 where each bug forks and its walks told apart are about 25,000 steps, under a second in all, so
 the one test file runs them all in core's `check`, on every pull request.
 
+The router's rig, Navigation, runs in the browser, in core's browser project: its walks in
+Chromium alone (WebKit and Firefox refuse a page that writes history thousands of times in seconds),
+and its walks told apart from each planted bug (one walk each) in all three engines. The code it
+walks is a real `SpaRouter` (`router.ts`, and the navigation chunk `router-nav.ts`), one of each
+walk's own, started as the runtime starts it on the walk's first page (its listeners are taken off
+as the walk ends). The visitor's steps are real: a click on a link, a click a `beforeNavigate` guard
+cancels, `history.back()` and `history.forward()`, heard through the browser's `popstate`. A click
+is the anchor's own `click()`, on an anchor made for it: untrusted, so the router's join of a
+re-dispatched click (`#joins`: untrusted, on an anchor it took a click from before) never applies,
+and the visitor's path is the one walked (the re-dispatch has its own tests:
+`router-same-document.test.ts`, `router-document-fetch.spec.ts`). The
+network's and the browser's steps wait on gates the rig opens: each page fetch is held until the
+design answers it (a page, or a file the browser keeps the page for), and each view transition's
+update callback (the swap) until the design runs it, so a swap a newer click left behind runs when
+the design says. A navigation handed off runs the real `hand_off` (the visit ended, the choice of
+a new entry or the one it is on); the one stand-in is its last call, the browser's document load
+(`load_document`): `location` cannot be replaced, so the rig counts the load with how it writes
+history (`assign` or `replace`), and the browser keeps the page on screen, as it does for a
+download. `hand_off`'s own refusal of a visit already left is run but never reached with one: every
+step of the design that hands off checks its visit first (a claim's code still loading, where only
+`hand_off` would, is not modelled). After each step it compares the page on screen, the address bar's page and
+entry, the router's entry of the page on screen, the navigation machine's state and address, the
+fetches out, the swaps the browser has yet to run, and the hand-offs; each entry's id is the code's,
+read once as the entry is written and held to it from then on. A claim is compared as it is made:
+the router's own `popstate` handler is wrapped, so the rig looks before the microtasks after it load
+the claim on. Every wait is on a signal (a fetch asked for, a transition started, a hand-off, a
+`popstate`); none times a download. Its walks and its walks told apart take about 3 s on every
+pull request (`formal-navigation.test.ts`); its forks (about 3,000 walks) run in `formal-rig`, and
+the code they drive (`router.ts`, `router-nav.ts`, `navigation.ts`) is that job's input.
+
 A planted bug that needs more than the rig's sizes give is walked at sizes of its own (`bug_sizes`
 in the model's `rig`): `no_detached_check` at 2 leaves, so a region taken off twice before one
 checkpoint is walked. The rig also walks the design without the bugs, at each bug's sizes, through
@@ -467,8 +498,8 @@ really has cannot sit outside `today`.
 Only a model with a `rig` has its `today` held to the code. Every other model says why it has none
 (`unrigged`), and its `today` is what was read from the code by hand, which nothing checks. The
 type says it (a model has a `rig` or an `unrigged`, never both, never neither), and `pnpm formal`
-prints which, per model. Today RegionWake, KeptFacts, DevServers and CookieCarry have a rig: the
-machine models, RegionHole, PageRetry, HydrateDrain and PageLookup are unrigged.
+prints which, per model. Today RegionWake, KeptFacts, DevServers, CookieCarry and Navigation have a
+rig: the machine models, RegionHole, PageRetry, HydrateDrain and PageLookup are unrigged.
 
 ## Read a trace
 
@@ -719,6 +750,34 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   #2802, fixed by #2803). It does not say: a domain on a cookie at any other path (a domain is keyed
   apart from the path, so one form shows it), what a line serializes past its name, path and value (Kit's own `serialize`), a fall-through to Kit's `resolve` (Kit sends the cookies
   then), or the dev check of cookies set before the handle (`cookie_set_before_handle`).
+
+## The SPA router's designs
+
+- **Navigation** (`designs/Navigation.tla`, from `flows/navigation.md` and the JSDoc of
+  `packages/core/src/runtime/router.ts`): the router's navigations, over the `navigation` machine
+  read from its generated module. The visitor clicks a link (one on the address in flight joins it;
+  one on the address bar's page refreshes it in place; one on the page on screen while a Back's load
+  is out calls the load off and writes the page's address), clicks one a guard cancels, or steps
+  Back or Forward (onto the page on screen: what is in flight is called off). A claim fetches its
+  page; the answer is a page, built and waiting for its swap (the view transition's update
+  callback), or anything else, given to the browser, which keeps this page on screen (a download, a
+  204). A newer claim leaves the visit: its fetch is aborted, and a swap it already waited for still
+  runs, later, its commit refused. It says only the navigation in flight changes the screen
+  (`OnlyNewest`), once none is in flight the address bar names the page on screen and the router's
+  entry of it is the browser's (`UnderItsAddress`), a click on the address in flight joins it
+  (`Joins`), a cancelled click changes nothing, neither the navigation in flight nor the page, the
+  address or the history (`AsIfNever`), a refresh adds no entry (`InPlace`),
+  and every navigation ends (`Settles`). It does not say: the navigation code's first download (two
+  clicks while it loads: `router-claim-superseded.test.ts`), a swap with no view transition (the
+  same commit with no wait before it), entries the app writes and hash links (#2436, #2444), a Back
+  or Forward whose answer is not the router's page (the browser loads it whole), a guard that
+  cancels a Back or Forward, a navigation started in an after hook, the scroll a Back or Forward
+  holds (#2470, `SCROLL_HOLD_MS`: a timer), form continuity (#2389), the soft refresh (#2399), or a
+  page's stylesheets and seeds (#2416). Nor the address after a hand-off that left it off the page
+  on screen: a click given to the browser while a Back's load is out leaves the address bar on the
+  Back's entry when the browser keeps the page (a download), and the docs promise nothing there
+  (`given`), until a step puts the page on screen back on the browser's entry (a swap, a click on
+  that page, a Back or Forward onto it).
 
 ## Decisions
 
