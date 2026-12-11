@@ -1,0 +1,14 @@
+SignedHop, with the planted bug reads_redirect: a redirect is read as the peer's answer, so the request does not fail
+It breaks RedirectFails.
+
+1. It starts.
+     now = 0
+     told = FALSE
+     oks = <<0, 0, 0>>
+     last = [kind |-> "none"]
+     calls = <<>>
+     sends = 0
+     mem = {}
+2. Hop.
+     last: [kind |-> "none"]
+       -> [kind |-> "hop", answer |-> "redirect", elsewhere |-> FALSE, failed |-> FALSE]

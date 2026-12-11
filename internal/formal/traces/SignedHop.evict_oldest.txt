@@ -1,0 +1,49 @@
+SignedHop, with the planted bug evict_oldest: a full memory forgets its oldest live call to take a new one, so the forgotten call can be replayed (#2312)
+It breaks RefusedWhenFull.
+
+1. It starts.
+     now = 0
+     told = FALSE
+     oks = <<0, 0, 0>>
+     last = [kind |-> "none"]
+     calls = <<>>
+     sends = 0
+     mem = {}
+2. Sign.
+     last: [kind |-> "none"]
+       -> [kind |-> "sign"]
+     calls: <<>>
+       -> <<[ts |-> 0]>>
+3. Sign.
+     calls: <<[ts |-> 0]>>
+       -> <<[ts |-> 0], [ts |-> 0]>>
+4. Sign.
+     calls: <<[ts |-> 0], [ts |-> 0]>>
+       -> <<[ts |-> 0], [ts |-> 0], [ts |-> 0]>>
+5. Send.
+     oks: <<0, 0, 0>>
+       -> <<1, 0, 0>>
+     last: [kind |-> "sign"]
+       -> [c |-> 1, kind |-> "send", f |-> "both", t |-> "none", verdict |-> "ok", said |-> FALSE, held |-> 0, took |-> 0]
+     sends: 0
+       -> 1
+     mem: {}
+       -> {[c |-> 1, until |-> 2, rec |-> "one"]}
+6. Send.
+     oks: <<1, 0, 0>>
+       -> <<1, 1, 0>>
+     last: [c |-> 1, kind |-> "send", f |-> "both", t |-> "none", verdict |-> "ok", said |-> FALSE, held |-> 0, took |-> 0]
+       -> [c |-> 2, kind |-> "send", f |-> "both", t |-> "none", verdict |-> "ok", said |-> FALSE, held |-> 1, took |-> 0]
+     sends: 1
+       -> 2
+     mem: {[c |-> 1, until |-> 2, rec |-> "one"]}
+       -> {[c |-> 1, until |-> 2, rec |-> "one"], [c |-> 2, until |-> 2, rec |-> "one"]}
+7. Send.
+     oks: <<1, 1, 0>>
+       -> <<1, 1, 1>>
+     last: [c |-> 2, kind |-> "send", f |-> "both", t |-> "none", verdict |-> "ok", said |-> FALSE, held |-> 1, took |-> 0]
+       -> [c |-> 3, kind |-> "send", f |-> "both", t |-> "none", verdict |-> "ok", said |-> FALSE, held |-> 2, took |-> 0]
+     sends: 2
+       -> 3
+     mem: {[c |-> 1, until |-> 2, rec |-> "one"], [c |-> 2, until |-> 2, rec |-> "one"]}
+       -> {[c |-> 2, until |-> 2, rec |-> "one"], [c |-> 3, until |-> 2, rec |-> "one"]}

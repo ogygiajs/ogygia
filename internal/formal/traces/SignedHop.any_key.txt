@@ -1,0 +1,14 @@
+SignedHop, with the planted bug any_key: a call signed with a key the receiver does not list is accepted
+It breaks Authentic.
+
+1. It starts.
+     now = 0
+     told = FALSE
+     oks = <<0, 0, 0>>
+     last = [kind |-> "none"]
+     calls = <<>>
+     sends = 0
+     mem = {}
+2. Foreign.
+     last: [kind |-> "none"]
+       -> [kind |-> "foreign", f |-> "both", verdict |-> "ok", by |-> "unlisted"]

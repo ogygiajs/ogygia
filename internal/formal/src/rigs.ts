@@ -10,6 +10,8 @@ import { MODELS, type Rig } from './models.ts';
 export interface Plan extends Graph {
 	readonly walks: number[][];
 	readonly bugs: readonly string[];
+	/** The constants its graph was drawn at: the rig's sizes, or a planted bug's own. */
+	readonly sizes: Readonly<Record<string, string>>;
 }
 
 /** `name`'s rig and `today`, its planted bugs, and the ones its rig cannot tell, by name. */
@@ -34,7 +36,7 @@ export function rig_of(name: string): {
 export function rig_plan(name: string): Plan {
 	const { rig, today } = rig_of(name);
 	const g = DRAWN.graph(name, rig.sizes, today);
-	return { ...g, walks: walks(g, rig.rests), bugs: today };
+	return { ...g, walks: walks(g, rig.rests), bugs: today, sizes: rig.sizes };
 }
 
 /** The design without the bug (`today` planted) at some sizes: its graph, each state's key, and
@@ -134,7 +136,7 @@ export function rig_bug_plan(name: string, bug: string): Plan {
 	const sizes = { ...rig.sizes, ...rig.bug_sizes?.[bug] };
 	const planted = [...today, bug];
 	const f = forked(name, rig, sizes, planted, DRAWN.clean(name, sizes, today));
-	return { ...trim(f.g, f.walks), bugs: planted };
+	return { ...trim(f.g, f.walks), bugs: planted, sizes };
 }
 
 /**
@@ -163,7 +165,7 @@ export function rig_clean_plans(name: string, bugs: readonly string[] = told(nam
 		const forks = new Set<string>();
 		for (const bug of bugs)
 			for (const k of forked(name, rig, sizes, [...today, bug], clean).forks) forks.add(k);
-		return { ...from_forks(rig, clean, forks), bugs: today };
+		return { ...from_forks(rig, clean, forks), bugs: today, sizes };
 	});
 }
 

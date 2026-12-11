@@ -228,7 +228,17 @@ export const LEAST: Readonly<Record<string, Readonly<Record<string, Least>>>> = 
 	DevServers: { Plugins: { whole: 2 }, S: 3, MaxBuilds: 2 },
 	CookieCarry: { Names: { whole: 2 }, MaxWrites: 2 },
 	Navigation: { Pages: { whole: 2 }, MaxSteps: 4 },
-	RewriteScan: { MaxPieces: 9, MaxDepth: 4 }
+	RewriteScan: { MaxPieces: 9, MaxDepth: 4 },
+	SignedHop: {
+		MaxCalls: 3,
+		MaxSends: 3,
+		Max: 2,
+		Skew: {
+			is: '1',
+			why: "a tick is the window's step: one tick each side is the window, the edge and one past it"
+		},
+		MaxTime: 4
+	}
 };
 
 /** The names of a constant written as a set of strings (`{"r1", "r2"}`), or null. */

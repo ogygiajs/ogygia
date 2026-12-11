@@ -1413,5 +1413,126 @@ export const MODELS: readonly Model[] = [
 			bug_sizes: { newest_table_wins: { MaxPieces: '8', MaxDepth: '3' } },
 			unseen: {}
 		}
+	},
+	{
+		name: 'SignedHop',
+		code: [
+			'packages/federation/src/wire.ts',
+			'packages/federation/src/hop.ts',
+			'packages/machine/src/nonces.ts'
+		],
+		states: 135169,
+		constants: {
+			MaxCalls: '3',
+			MaxSends: '3',
+			Max: '2',
+			Skew: '1',
+			MaxTime: '4'
+		},
+		invariants: [
+			'Authentic',
+			'OnceEach',
+			'RefusedWhenFull',
+			'FullSaid',
+			'OnlyThePeer',
+			'RedirectFails'
+		],
+		properties: [],
+		liveness: [],
+		owes_nothing:
+			"a receiver's check of each signed call and a sender's request to a peer: every step is a caller's, a delivery's, the clock's or the app's, the check and the request each end in the step that makes them, and nothing waits on them",
+		bugs: [
+			{
+				name: 'any_key',
+				breaks: 'Authentic',
+				what: 'a call signed with a key the receiver does not list is accepted'
+			},
+			{
+				name: 'any_audience',
+				breaks: 'Authentic',
+				what: 'a call signed for another app is accepted, so one captured there is replayed here'
+			},
+			{
+				name: 'window_wider',
+				breaks: 'Authentic',
+				what: 'a call signed one tick past the window, either side of the clock, is accepted'
+			},
+			{
+				name: 'older_saves',
+				breaks: 'Authentic',
+				what: 'a call whose token is bad is accepted when its older headers check, so the token is not checked alone'
+			},
+			{
+				name: 'field_unsigned',
+				breaks: 'Authentic',
+				what: 'a field the signature covers (the claims, the path or the method) is left out of the older headers’ signed data, so a call with it changed is accepted with the signature kept'
+			},
+			{
+				name: 'no_memory',
+				breaks: 'OnceEach',
+				what: 'an accepted call is not remembered, so a captured call sent again inside its window is accepted again'
+			},
+			{
+				name: 'per_form',
+				breaks: 'OnceEach',
+				what: 'the token and the older headers keep apart replay records, so a call accepted in one form is accepted again in the other (#822)'
+			},
+			{
+				name: 'pops_latest',
+				breaks: 'OnceEach',
+				what: 'the memory’s expiry lets go of the call that ends last in place of the one past its window (its heap out of order), so a live call is forgotten early and accepted again'
+			},
+			{
+				name: 'until_from_clock',
+				breaks: 'OnceEach',
+				what: 'a call is remembered until the window of the receiver’s clock ends, not that of its signed time, so a call signed ahead is forgotten while still fresh and accepted again'
+			},
+			{
+				name: 'evict_oldest',
+				breaks: 'RefusedWhenFull',
+				what: 'a full memory forgets its oldest live call to take a new one, so the forgotten call can be replayed (#2312)'
+			},
+			{
+				name: 'never_expires',
+				breaks: 'RefusedWhenFull',
+				what: 'a call past its window never makes room, so the memory stays full and refuses every new call for good'
+			},
+			{
+				name: 'full_quiet',
+				breaks: 'FullSaid',
+				what: 'a call refused for a full memory gets its 401 without `federation_replay_full`'
+			},
+			{
+				name: 'follows',
+				breaks: 'OnlyThePeer',
+				what: "a signed request follows the peer's redirect, so its signature and the visitor's claims reach the redirect's target, which can replay them (#2367)"
+			},
+			{
+				name: 'reads_redirect',
+				breaks: 'RedirectFails',
+				what: "a redirect is read as the peer's answer, so the request does not fail"
+			}
+		],
+		today: [],
+		rig: {
+			sizes: {
+				MaxCalls: '1',
+				MaxSends: '2',
+				Max: '1',
+				Skew: '1',
+				MaxTime: '2'
+			},
+			rests: (s) => (s.sends as number) >= 2,
+			test: 'packages/federation/test/formal-signed-hop.test.ts',
+			apart: 'packages/federation/test/formal-signed-hop.test.ts',
+			bug_sizes: {
+				evict_oldest: { MaxCalls: '2' },
+				full_quiet: { MaxCalls: '2' },
+				never_expires: { MaxCalls: '2' },
+				pops_latest: { MaxCalls: '2', MaxSends: '3', Max: '2' },
+				until_from_clock: { MaxTime: '3' }
+			},
+			unseen: {}
+		}
 	}
 ];

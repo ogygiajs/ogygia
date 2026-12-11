@@ -1,0 +1,14 @@
+SignedHop, with the planted bug any_audience: a call signed for another app is accepted, so one captured there is replayed here
+It breaks Authentic.
+
+1. It starts.
+     now = 0
+     told = FALSE
+     oks = <<0, 0, 0>>
+     last = [kind |-> "none"]
+     calls = <<>>
+     sends = 0
+     mem = {}
+2. Foreign.
+     last: [kind |-> "none"]
+       -> [kind |-> "foreign", f |-> "both", verdict |-> "ok", by |-> "other"]
