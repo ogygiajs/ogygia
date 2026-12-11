@@ -1,8 +1,3 @@
-/**
- * A cookie Kit's fetch copies from a sub-request the app answered is one of the request's own
- * writes (`CookieCarry.served`). Once a hook-served answer has left, such a write is refused with
- * `cookie_after_answer`, as a late `cookies.set` is, never dropped without a word (#2802).
- */
 import { describe, expect, it } from 'vitest';
 import type { RequestEvent } from '@sveltejs/kit';
 import { CookieCarry } from '../src/server/cookie-carry.ts';
