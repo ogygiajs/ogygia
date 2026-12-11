@@ -1,0 +1,33 @@
+import { expect, it } from 'vitest';
+import {
+	NAME,
+	rig_bug_plan,
+	rig_clean_plans,
+	rig_plan,
+	told,
+	walks,
+	type Plan
+} from './formal-rewrite-scan-rig.ts';
+
+it('the real scan takes every step of the design RewriteScan at the rig’s sizes, compared with the design after each chunk', () => {
+	const plan = rig_plan(NAME) as unknown as Plan;
+	expect(plan.walks.length).toBeGreaterThan(0);
+	expect(walks(plan, true)).toEqual([]);
+}, 120_000);
+
+it("the code takes every step of the design at each planted bug's sizes, from where the bugs fork", () => {
+	const plans = rig_clean_plans(NAME) as unknown as Plan[];
+	expect(plans.length).toBeGreaterThan(0);
+	const differed: string[] = [];
+	for (const plan of plans) differed.push(...walks(plan, true));
+	expect(differed).toEqual([]);
+}, 120_000);
+
+it('each planted bug not in today, walked along, the code is told apart from', () => {
+	const missed: string[] = [];
+	for (const bug of told()) {
+		const plan = rig_bug_plan(NAME, bug) as unknown as Plan;
+		if (walks(plan, true).length === 0) missed.push(bug);
+	}
+	expect(missed, 'planted bugs the code walked along without differing').toEqual([]);
+}, 120_000);

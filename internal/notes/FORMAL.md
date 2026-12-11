@@ -379,6 +379,7 @@ state graph, and after each step compares what the code shows with the design's 
 | DevServers  | `packages/compiler/test/formal-dev-servers.test.ts`     | 1 plugin, 2 servers, 1 build                           | 169    | 845   | 118   |
 | CookieCarry | `packages/core/test/formal-cookie-carry.test.ts`        | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 2688  |
 | Navigation  | `packages/core/test/browser/formal-navigation.test.ts`  | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 1757  |
+| RewriteScan | `packages/rewrite/test/formal-rewrite-scan.test.ts`     | 7 pieces of markup, 3 elements deep                    | 3476   | 6851  | 2905  |
 
 The server's rig, KeptFacts, runs in Node, in core's `node` project: the code it walks is ogygia's
 handle and the page render's kept facts, which need no browser. Its plans are drawn in the test
@@ -498,8 +499,9 @@ really has cannot sit outside `today`.
 Only a model with a `rig` has its `today` held to the code. Every other model says why it has none
 (`unrigged`), and its `today` is what was read from the code by hand, which nothing checks. The
 type says it (a model has a `rig` or an `unrigged`, never both, never neither), and `pnpm formal`
-prints which, per model. Today RegionWake, KeptFacts, DevServers, CookieCarry and Navigation have a
-rig: the machine models, RegionHole, PageRetry, HydrateDrain and PageLookup are unrigged.
+prints which, per model. Today RegionWake, KeptFacts, DevServers, CookieCarry, Navigation and
+RewriteScan have a rig: the machine models, RegionHole, PageRetry, HydrateDrain and PageLookup are
+unrigged.
 
 ## Read a trace
 
@@ -779,6 +781,39 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   (`given`), until a step puts the page on screen back on the browser's entry (a swap, a click on
   that page, a Back or Forward onto it).
 
+## The rewrite's designs
+
+- **RewriteScan** (`designs/RewriteScan.tla`, from the rewrite docs, its changelog, and the JSDoc
+  of `packages/rewrite/src/scan.ts` and `packages/core/src/open-elements.ts`): the scan of a
+  streamed page, chunk by chunk. The page writes a piece at a time (a table, a cell in it, text
+  straight in a table, which the browser moves out before it, a table's end, a matched element and
+  its end, a comment and its end, a matched element written inside a comment) and sends what it
+  wrote as a chunk; the scan reads each chunk as it is sent, keeps one with no match unread until a
+  later chunk is read, carries an open comment into the next chunk it reads, and keeps the page's
+  open elements, with a doubt on from a table whose text was moved out until that table closes. It
+  says a matched element closed in its own chunk, outside every comment, that no doubt reaches is
+  found (`Found`), one a doubt reaches (on as it opens, begun while it is open, on as it closes) is
+  never found (`NeverSureAndWrong`), one a chunk boundary cuts is said split and only such a one
+  (`SaidSplit`), one written inside a comment is never seen (`Hidden`), and a chunk said safe for a
+  script ends outside every comment and matched element (`Safe`). It owes nothing: every step is
+  the page's. Its rig drives the real `scan` in Node, as the pass drives it, one scan state per walk
+  and one call per chunk, and compares after each chunk what the code found, refused and said split
+  over the response, whether it read the chunk and holds an element open, and whether it called the
+  chunk safe. What the scan keeps between chunks shows in what it says only once a later element
+  closes, so beside it the rig reads every chunk at once in a second scan state and compares which
+  open table its doubt is on and whether it carries a comment; a walk ends only with every chunk
+  sent and no matched element open. Its walks, its forks and its walks told apart are about 60,000
+  steps, 3 s in all, so the one test file runs them in the rewrite's `check` on every pull request,
+  and that `check` reads the formal area (`packages/rewrite/turbo.json`). The model says nothing of
+  a chunk cut inside a tag or a comment's text: the chunk-cut property test of #2816 cuts any
+  html-fuzz page anywhere and holds the scan to what one chunk finds. It found a chunk that ends inside a tag handing the tag's start to the open elements as
+  text (#2813, fixed by #2816), an element written in upper case never rendered (#2814, #2817), and
+  a chunk that cuts two elements saying only one split (#2815, #2818). It does not say: a table
+  straight in a table and the other steps the walk is unsure of for ever (#2396's differential
+  tests and the browser oracle hold them), raw text, svg, math and templates, a match test that
+  throws, hold and restore, or the page's own mark-like comments (#2481: the round-trip fuzz holds
+  their bytes).
+
 ## Decisions
 
 Most of the build is choices, not lifecycles: a function of a few finite inputs, with no state, no
@@ -795,6 +830,7 @@ bug (another `decide` that gets it wrong the way the code could) that it must ca
 | Router CSS of a lazy page, in every order (#2443) | `packages/core/test/formal-router-css-orders.test.ts` | 32   | 2     | 3       |
 | A failed page request's stages (#2362, #2419)     | `packages/router/test/formal-decisions.test.ts`       | 160  | 7     | 7       |
 | A late part's error card (#2362)                  | `packages/router/test/formal-decisions.test.ts`       | 7    | 2     | 4       |
+| A render's end closes all (#2413, #2438)          | `packages/rewrite/test/formal-decisions.test.ts`      | 174  | 3     | 6       |
 
 The stages table's rows are a page inside two layouts, on a GET or a POST, with the stage that
 throws (none, the table-wide load, either layout's load, the page's load, or the action) and how
