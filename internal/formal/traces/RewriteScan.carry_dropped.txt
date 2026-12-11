@@ -1,0 +1,49 @@
+RewriteScan, with the planted bug carry_dropped: a comment a chunk leaves open is not carried into the next chunk, so the next chunk's tags inside the comment are read as elements
+It breaks Hidden.
+
+1. It starts.
+     reads = FALSE
+     hdoubt = FALSE
+     moved = {}
+     hon = FALSE
+     said = [safe |-> FALSE, outside |-> TRUE]
+     written = 0
+     here = FALSE
+     comment = FALSE
+     open = <<>>
+     hosts = <<>>
+     unsent = FALSE
+     last = "none"
+     scom = FALSE
+     doubt = 0
+2. Comment.
+     written: 0
+       -> 1
+     comment: FALSE
+       -> TRUE
+     unsent: FALSE
+       -> TRUE
+     last: "none"
+       -> "comment"
+     scom: FALSE
+       -> TRUE
+3. Send.
+     said: [safe |-> FALSE, outside |-> TRUE]
+       -> [safe |-> FALSE, outside |-> FALSE]
+     unsent: TRUE
+       -> FALSE
+     last: "comment"
+       -> "send"
+     scom: TRUE
+       -> FALSE
+4. Hidden host.
+     reads: FALSE
+       -> TRUE
+     written: 1
+       -> 2
+     hosts: <<>>
+       -> <<[doubted |-> FALSE, hid |-> TRUE, cut |-> FALSE, closed |-> TRUE, out |-> "found"]>>
+     unsent: FALSE
+       -> TRUE
+     last: "send"
+       -> "hidden"

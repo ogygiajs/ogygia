@@ -1,0 +1,77 @@
+RewriteScan, with the planted bug doubt_never_ends: a doubt stays on once a table had its text moved out, so every matched element after it is refused for the rest of the page (#2487)
+It breaks Found.
+
+1. It starts.
+     reads = FALSE
+     hdoubt = FALSE
+     moved = {}
+     hon = FALSE
+     said = [safe |-> FALSE, outside |-> TRUE]
+     written = 0
+     here = FALSE
+     comment = FALSE
+     open = <<>>
+     hosts = <<>>
+     unsent = FALSE
+     last = "none"
+     scom = FALSE
+     doubt = 0
+2. Table.
+     written: 0
+       -> 1
+     open: <<>>
+       -> <<"table">>
+     unsent: FALSE
+       -> TRUE
+     last: "none"
+       -> "table"
+3. Text.
+     moved: {}
+       -> {1}
+     written: 1
+       -> 2
+     last: "table"
+       -> "text"
+     doubt: 0
+       -> 1
+4. Table end.
+     moved: {1}
+       -> {}
+     written: 2
+       -> 3
+     open: <<"table">>
+       -> <<>>
+     last: "text"
+       -> "table_end"
+5. Host.
+     reads: FALSE
+       -> TRUE
+     hdoubt: FALSE
+       -> TRUE
+     hon: FALSE
+       -> TRUE
+     written: 3
+       -> 4
+     here: FALSE
+       -> TRUE
+     open: <<>>
+       -> <<"host">>
+     hosts: <<>>
+       -> <<[doubted |-> FALSE, hid |-> FALSE, cut |-> FALSE, closed |-> FALSE, out |-> ""]>>
+     last: "table_end"
+       -> "host"
+6. Host end.
+     hdoubt: TRUE
+       -> FALSE
+     hon: TRUE
+       -> FALSE
+     written: 4
+       -> 5
+     here: TRUE
+       -> FALSE
+     open: <<"host">>
+       -> <<>>
+     hosts: <<[doubted |-> FALSE, hid |-> FALSE, cut |-> FALSE, closed |-> FALSE, out |-> ""]>>
+       -> <<[doubted |-> FALSE, hid |-> FALSE, cut |-> FALSE, closed |-> TRUE, out |-> "refused"]>>
+     last: "host"
+       -> "host_end"

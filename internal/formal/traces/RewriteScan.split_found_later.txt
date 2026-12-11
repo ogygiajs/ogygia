@@ -1,0 +1,59 @@
+RewriteScan, with the planted bug split_found_later: a matched element a chunk boundary cut is read again when it closes in a later chunk, so it is found or refused after it was said split
+It breaks SaidSplit.
+
+1. It starts.
+     reads = FALSE
+     hdoubt = FALSE
+     moved = {}
+     hon = FALSE
+     said = [safe |-> FALSE, outside |-> TRUE]
+     written = 0
+     here = FALSE
+     comment = FALSE
+     open = <<>>
+     hosts = <<>>
+     unsent = FALSE
+     last = "none"
+     scom = FALSE
+     doubt = 0
+2. Host.
+     reads: FALSE
+       -> TRUE
+     hon: FALSE
+       -> TRUE
+     written: 0
+       -> 1
+     here: FALSE
+       -> TRUE
+     open: <<>>
+       -> <<"host">>
+     hosts: <<>>
+       -> <<[doubted |-> FALSE, hid |-> FALSE, cut |-> FALSE, closed |-> FALSE, out |-> ""]>>
+     unsent: FALSE
+       -> TRUE
+     last: "none"
+       -> "host"
+3. Send.
+     said: [safe |-> FALSE, outside |-> TRUE]
+       -> [safe |-> FALSE, outside |-> FALSE]
+     here: TRUE
+       -> FALSE
+     hosts: <<[doubted |-> FALSE, hid |-> FALSE, cut |-> FALSE, closed |-> FALSE, out |-> ""]>>
+       -> <<[doubted |-> FALSE, hid |-> FALSE, cut |-> TRUE, closed |-> FALSE, out |-> "split"]>>
+     unsent: TRUE
+       -> FALSE
+     last: "host"
+       -> "send"
+4. Host end.
+     hon: TRUE
+       -> FALSE
+     written: 1
+       -> 2
+     open: <<"host">>
+       -> <<>>
+     hosts: <<[doubted |-> FALSE, hid |-> FALSE, cut |-> TRUE, closed |-> FALSE, out |-> "split"]>>
+       -> <<[doubted |-> FALSE, hid |-> FALSE, cut |-> TRUE, closed |-> TRUE, out |-> "found"]>>
+     unsent: FALSE
+       -> TRUE
+     last: "send"
+       -> "host_end"

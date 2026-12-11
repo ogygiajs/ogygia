@@ -1352,5 +1352,66 @@ export const MODELS: readonly Model[] = [
 			apart: 'packages/core/test/browser/formal-navigation.test.ts',
 			unseen: {}
 		}
+	},
+	{
+		name: 'RewriteScan',
+		code: [
+			'packages/rewrite/src/scan.ts',
+			'packages/core/src/open-elements.ts',
+			'packages/core/src/markup-walk.ts'
+		],
+		states: 17339,
+		constants: { MaxPieces: '9', MaxDepth: '4' },
+		invariants: ['Found', 'NeverSureAndWrong', 'SaidSplit', 'Hidden', 'Safe'],
+		properties: [],
+		liveness: [],
+		owes_nothing:
+			"a reader of a streamed page: every step is the page's (a piece of markup written, a chunk sent), and the scan reads each chunk in the step that sends it, so nothing it starts waits on it",
+		bugs: [
+			{
+				name: 'doubt_never_ends',
+				breaks: 'Found',
+				what: 'a doubt stays on once a table had its text moved out, so every matched element after it is refused for the rest of the page (#2487)'
+			},
+			{
+				name: 'inner_close_ends',
+				breaks: 'NeverSureAndWrong',
+				what: "any table's end ends the doubt, so a table closed inside a cell of the moved table ends it while the moved table is still open"
+			},
+			{
+				name: 'newest_table_wins',
+				breaks: 'NeverSureAndWrong',
+				what: 'text moved out of a table inside a cell of a table whose text was moved out already moves the doubt to the inner table, so it ends when the inner table closes'
+			},
+			{
+				name: 'began_while_open_ignored',
+				breaks: 'NeverSureAndWrong',
+				what: 'a doubt that begins and ends inside a matched element is not seen as it closes, so an element whose table had its text moved out is found'
+			},
+			{
+				name: 'split_found_later',
+				breaks: 'SaidSplit',
+				what: 'a matched element a chunk boundary cut is read again when it closes in a later chunk, so it is found or refused after it was said split'
+			},
+			{
+				name: 'carry_dropped',
+				breaks: 'Hidden',
+				what: "a comment a chunk leaves open is not carried into the next chunk, so the next chunk's tags inside the comment are read as elements"
+			},
+			{
+				name: 'safe_in_comment',
+				breaks: 'Safe',
+				what: 'a chunk that ends inside a comment is said safe, so a script sent after it lands inside the comment'
+			}
+		],
+		today: [],
+		rig: {
+			sizes: { MaxPieces: '7', MaxDepth: '3' },
+			rests: (s) => s.unsent === false && s.hon === false,
+			test: 'packages/rewrite/test/formal-rewrite-scan.test.ts',
+			apart: 'packages/rewrite/test/formal-rewrite-scan.test.ts',
+			bug_sizes: { newest_table_wins: { MaxPieces: '8', MaxDepth: '3' } },
+			unseen: {}
+		}
 	}
 ];
