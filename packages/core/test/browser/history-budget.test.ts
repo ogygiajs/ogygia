@@ -1,7 +1,5 @@
 import { describe, it } from 'vitest';
-
-/** The history writes one test may make. */
-const SHARE = 40;
+import { HISTORY_SHARE as SHARE } from './_history-budget.ts';
 
 /** Each test's writer: this file's frame, or the page's top frame, as another test file on the page
  *  spends the same budget. */

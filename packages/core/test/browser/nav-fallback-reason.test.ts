@@ -2,7 +2,6 @@
 // words of the reason that held: an author's opt-out is an opt-out, not a shadow region.
 // (devtools on for this file: the gate is read off the global at first import)
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { history_room } from './_history-budget.ts';
 
 (globalThis as unknown as { __OGYGIA_DEVTOOLS__: boolean }).__OGYGIA_DEVTOOLS__ = true;
 const { link_boot } = await import('../../src/runtime/boot-link.ts');
@@ -15,8 +14,7 @@ const { snapshot, clear, configure } = await import('../../src/events/bus.ts');
 const real_fetch = window.fetch;
 const home = location.href;
 
-beforeEach(async () => {
-	await history_room();
+beforeEach(() => {
 	init(link_boot());
 	document.body.innerHTML = '<p>first</p>';
 	runtime_session.adopt_document_head();

@@ -5,7 +5,6 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Life } from '@ogygia/machine';
 import { commands } from 'vitest/browser';
 import { it_with_network_routes } from './_browsers.ts';
-import { history_room } from './_history-budget.ts';
 import { in_head } from './_in-head.ts';
 import { link_boot } from '../../src/runtime/boot-link.ts';
 import type { NavLink } from '../../src/runtime/boot-link.ts';
@@ -90,8 +89,7 @@ let handed: string[];
 /** the history move each hand-off asked for */
 let handed_moves: string[];
 
-beforeEach(async () => {
-	await history_room();
+beforeEach(() => {
 	init(link_boot());
 	pages = {};
 	fetched.length = 0;
