@@ -89,10 +89,11 @@ const SIGNER: Record<string, { priv: string; aud: string }> = {
 };
 
 /** The two local servers a hop reaches: the peer, which answers as the design says, and elsewhere,
- *  where its redirect points, which notes every signed request it hears. A request sent on a socket
- *  kept from an earlier one is counted, and fails the walk: a walk can hold the event loop for longer
- *  than a server keeps an idle socket, and a socket the server drops just as the next request is
- *  written on it fails that request with `ECONNRESET`. */
+ *  where its redirect points, which notes every signed request it hears. Every answer closes its
+ *  connection, so no request is sent on a socket kept from an earlier one (one that is fails the
+ *  walk): a walk can hold the event loop for longer than a server keeps an idle socket, and a socket
+ *  the server drops just as the next request is written on it fails that request with
+ *  `ECONNRESET`. */
 const net = { answer: 'doc', heard_elsewhere: false, reused: 0 };
 const sockets = new WeakSet<Socket>();
 function listen(
@@ -102,7 +103,7 @@ function listen(
 		if (sockets.has(req.socket)) net.reused++;
 		sockets.add(req.socket);
 		const [status, body, headers] = handle(req);
-		res.writeHead(status, { 'content-type': 'application/json', ...headers });
+		res.writeHead(status, { 'content-type': 'application/json', connection: 'close', ...headers });
 		res.end(body);
 	});
 	return new Promise((done) => server.listen(0, '127.0.0.1', () => done(server)));
@@ -118,8 +119,10 @@ const peer = await listen(() =>
 
 /** Lets the servers and the clock go. */
 export function close(): void {
-	peer.close();
-	elsewhere.close();
+	for (const s of [peer, elsewhere]) {
+		s.close();
+		s.closeAllConnections();
+	}
 	vi.useRealTimers();
 }
 
