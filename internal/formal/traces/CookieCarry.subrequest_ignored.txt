@@ -1,0 +1,20 @@
+CookieCarry, with the planted bug subrequest_ignored: a cookie from a sub-request the app answered in process is never recorded, so the answer drops it
+It breaks EachOnce.
+
+1. It starts.
+     made = <<>>
+     lines = {}
+     answers = 0
+     rec = <<>>
+     last = [kind |-> "none"]
+     later = {}
+2. Write.
+     made: <<>>
+       -> <<[n |-> "a", d |-> "host", path |-> "/", own |-> TRUE, after |-> FALSE]>>
+     last: [kind |-> "none"]
+       -> [f |-> "root", kind |-> "write", n |-> "a", d |-> "host", s |-> "served", own |-> TRUE, after |-> FALSE, refused |-> FALSE]
+3. Answer.
+     answers: 0
+       -> 1
+     last: [f |-> "root", kind |-> "write", n |-> "a", d |-> "host", s |-> "served", own |-> TRUE, after |-> FALSE, refused |-> FALSE]
+       -> [kind |-> "answer"]

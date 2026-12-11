@@ -372,11 +372,12 @@ state graph, and after each step compares what the code shows with the design's 
   states. Decide from the docs which one is wrong: the code (a real bug, proved first, below) or
   the design (fix it, and say why in the PR).
 
-| Design     | Rig test                                                | Sizes                                                  | States | Steps | Walks |
-| ---------- | ------------------------------------------------------- | ------------------------------------------------------ | ------ | ----- | ----- |
-| RegionWake | `packages/core/test/browser/formal-region-wake.test.ts` | 2 regions, 2 visits, 1 leave and 1 render again in all | 23709  | 38233 | 5916  |
-| KeptFacts  | `packages/core/test/formal-kept-facts.test.ts`          | 1 visitor, 1 write, 1 page view, a keep of 1 tick      | 470    | 3175  | 387   |
-| DevServers | `packages/compiler/test/formal-dev-servers.test.ts`     | 1 plugin, 2 servers, 1 build                           | 169    | 845   | 118   |
+| Design      | Rig test                                                | Sizes                                                  | States | Steps | Walks |
+| ----------- | ------------------------------------------------------- | ------------------------------------------------------ | ------ | ----- | ----- |
+| RegionWake  | `packages/core/test/browser/formal-region-wake.test.ts` | 2 regions, 2 visits, 1 leave and 1 render again in all | 23709  | 38233 | 5916  |
+| KeptFacts   | `packages/core/test/formal-kept-facts.test.ts`          | 1 visitor, 1 write, 1 page view, a keep of 1 tick      | 470    | 3175  | 387   |
+| DevServers  | `packages/compiler/test/formal-dev-servers.test.ts`     | 1 plugin, 2 servers, 1 build                           | 169    | 845   | 118   |
+| CookieCarry | `packages/core/test/formal-cookie-carry.test.ts`        | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 2688  |
 
 The server's rig, KeptFacts, runs in Node, in core's `node` project: the code it walks is ogygia's
 handle and the page render's kept facts, which need no browser. Its plans are drawn in the test
@@ -413,6 +414,19 @@ servers, so a late load has an older and a newer open server to pick from) and i
 are few (about 43,000 steps, 4 s in all), so the one test file `formal-dev-servers.test.ts` runs
 them all in the compiler's `check`, on every pull request, and the compiler's `check` reads the
 formal area (its `turbo.json`).
+
+The cookie carry's rig, CookieCarry, runs in Node too, in core's `node` project: the code it walks
+is `CookieCarry` (`packages/core/src/server/cookie-carry.ts`) on a request whose cookies are Kit's
+own (`get_cookies`, from Kit's server runtime, so a path is resolved and serialized as Kit does it),
+started as `ogygia.handle()` starts it. Each step is a call: a write is `cookies.set` (its path
+`/`, `/p.html`, or `''`, with a domain or none) or an `event.fetch` to a sub-request whose answer sets the cookie, marked
+with `CookieCarry.served` when the app gave it, and an answer is `CookieCarry.send`. Each write's
+value is its place among the walk's writes, so each line an answer's `set-cookie` headers carry
+names the write it came from; the rig compares those lines (name, domain, path, value) with the design's,
+and whether a write was refused with `cookie_after_answer` with the design's `last`. A walk ends
+only after an answer (`rests`), so what a write recorded is always read. Its walks, its walks from
+where each bug forks and its walks told apart are about 25,000 steps, under a second in all, so
+the one test file runs them all in core's `check`, on every pull request.
 
 A planted bug that needs more than the rig's sizes give is walked at sizes of its own (`bug_sizes`
 in the model's `rig`): `no_detached_check` at 2 leaves, so a region taken off twice before one
@@ -453,8 +467,8 @@ really has cannot sit outside `today`.
 Only a model with a `rig` has its `today` held to the code. Every other model says why it has none
 (`unrigged`), and its `today` is what was read from the code by hand, which nothing checks. The
 type says it (a model has a `rig` or an `unrigged`, never both, never neither), and `pnpm formal`
-prints which, per model. Today RegionWake, KeptFacts and DevServers have a rig: the machine
-models, RegionHole, PageRetry, HydrateDrain and PageLookup are unrigged.
+prints which, per model. Today RegionWake, KeptFacts, DevServers and CookieCarry have a rig: the
+machine models, RegionHole, PageRetry, HydrateDrain and PageLookup are unrigged.
 
 ## Read a trace
 
@@ -684,6 +698,28 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   environment, the route watch's second reads and their replays (timers), or the moved modules and
   closure marks a transform drops (the same drop as a deleted entry's reload).
 
+## The server router's designs
+
+- **CookieCarry** (`designs/CookieCarry.tla`, from the JSDoc of
+  `packages/core/src/server/cookie-carry.ts` and the router's changelog of #2362): one request to
+  `/p.html`, whose cookies are recorded from the time `ogygia.handle()` sees it, and the answers a
+  route table served from the hook sends through the carry. The app writes cookies, each its own
+  step: with `cookies.set`, or through `event.fetch` to a sub-request whose answer sets one, an
+  answer the app gave in process (`served`) or one anyone else gave; a cookie's path is `/`,
+  `/p.html`, or left to resolve against the request (`''`, or no `Path` on a sub-request at
+  `/p.html/sub`), which is `/p.html` again, and a cookie at `/` is for the request's host alone or
+  for `example.com`. An answer leaves. It says the first answer carries each cookie the request
+  wrote before it exactly once, by domain, name and resolved path, and none it did not
+  (`EachOnce`), with its last write's value (`LastWins`), only writes of the request's own made
+  before it (`OwnOnly`), and one line for the data file of each whose path ends in `.html`
+  (`HtmlTwin`); a later answer carries none (`FirstCarries`); and a write of the request's own after
+  the first answer is refused with `cookie_after_answer`, and none before it (`RefusedAfter`). It
+  owes nothing: every step is the app's. The rig found the code dropping a cookie copied from a
+  sub-request the app answered after the answer left, without a word (`late_subrequest_dropped`,
+  #2802, fixed by #2803). It does not say: a domain on a cookie at any other path (a domain is keyed
+  apart from the path, so one form shows it), what a line serializes past its name, path and value (Kit's own `serialize`), a fall-through to Kit's `resolve` (Kit sends the cookies
+  then), or the dev check of cookies set before the handle (`cookie_set_before_handle`).
+
 ## Decisions
 
 Most of the build is choices, not lifecycles: a function of a few finite inputs, with no state, no
@@ -698,6 +734,18 @@ bug (another `decide` that gets it wrong the way the code could) that it must ca
 | Which Kit copy bare Kit imports go to (#2439)     | `packages/compiler/test/formal-decisions.test.ts`     | 10   | 1     | 3       |
 | A function prop on an island refused (#2380)      | `packages/compiler/test/formal-decisions.test.ts`     | 216  | 2     | 5       |
 | Router CSS of a lazy page, in every order (#2443) | `packages/core/test/formal-router-css-orders.test.ts` | 32   | 2     | 3       |
+| A failed page request's stages (#2362, #2419)     | `packages/router/test/formal-decisions.test.ts`       | 160  | 7     | 7       |
+| A late part's error card (#2362)                  | `packages/router/test/formal-decisions.test.ts`       | 7    | 2     | 4       |
+
+The stages table's rows are a page inside two layouts, on a GET or a POST, with the stage that
+throws (none, the table-wide load, either layout's load, the page's load, or the action) and how
+(`error()` or `redirect()`), under every set of error pages (the root's, each layout's); each row
+is a real request to a real `routes()` table, whose loads count their runs and whose error pages
+print their owner, the layouts around them, status, message and data. The rules are the router's
+errors and loads docs, each computed from the row alone. The card table's rows are what a streamed
+page's late part throws: the router's `error()` (with a plain message, or one holding HTML, which
+the card shows as text), Kit's own `error()`, an ogygia failure with a code, a plain `Error` with
+a `code` (shown no more than any other), a plain `Error`, or a string.
 
 The router CSS table's rows are orders: the registry giving its key lookup, two pages loading and
 each rendering once it loaded and the registry ran, every interleaving, with and without a key

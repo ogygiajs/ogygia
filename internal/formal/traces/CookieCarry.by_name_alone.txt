@@ -1,0 +1,31 @@
+CookieCarry, with the planted bug by_name_alone: writes are keyed by their name alone, so a cookie of one name at two paths is sent at one
+It breaks EachOnce.
+
+1. It starts.
+     made = <<>>
+     lines = {}
+     answers = 0
+     rec = <<>>
+     last = [kind |-> "none"]
+     later = {}
+2. Write.
+     made: <<>>
+       -> <<[n |-> "a", d |-> "host", path |-> "/", own |-> TRUE, after |-> FALSE]>>
+     rec: <<>>
+       -> <<[f |-> "root", n |-> "a", d |-> "host", path |-> "/", v |-> 1]>>
+     last: [kind |-> "none"]
+       -> [f |-> "root", kind |-> "write", n |-> "a", d |-> "host", s |-> "set", own |-> TRUE, after |-> FALSE, refused |-> FALSE]
+3. Write.
+     made: <<[n |-> "a", d |-> "host", path |-> "/", own |-> TRUE, after |-> FALSE]>>
+       -> <<[n |-> "a", d |-> "host", path |-> "/", own |-> TRUE, after |-> FALSE], [n |-> "a", d |-> "example.com", path |-> "/", own |-> TRUE, after |-> FALSE]>>
+     rec: <<[f |-> "root", n |-> "a", d |-> "host", path |-> "/", v |-> 1]>>
+       -> <<[f |-> "root", n |-> "a", d |-> "host", path |-> "/", v |-> 1], [f |-> "root", n |-> "a", d |-> "example.com", path |-> "/", v |-> 2]>>
+     last: [f |-> "root", kind |-> "write", n |-> "a", d |-> "host", s |-> "set", own |-> TRUE, after |-> FALSE, refused |-> FALSE]
+       -> [f |-> "root", kind |-> "write", n |-> "a", d |-> "example.com", s |-> "set", own |-> TRUE, after |-> FALSE, refused |-> FALSE]
+4. Answer.
+     lines: {}
+       -> {[n |-> "a", d |-> "example.com", p |-> "/", v |-> 2]}
+     answers: 0
+       -> 1
+     last: [f |-> "root", kind |-> "write", n |-> "a", d |-> "example.com", s |-> "set", own |-> TRUE, after |-> FALSE, refused |-> FALSE]
+       -> [kind |-> "answer"]
