@@ -36,6 +36,10 @@ type Counted = Window & { [LEDGER]?: number[] };
 const top_window = (window.top ?? window) as Counted;
 const ledger: number[] = (top_window[LEDGER] ??= []);
 
+/** The real clock and timer, kept before any test fakes them: the ledger is in wall time. */
+const real_now = Date.now.bind(Date);
+const real_timeout = globalThis.setTimeout.bind(globalThis);
+
 /** Counts every history write made in `win`'s realm in the page's ledger. */
 function count_writes(win: Window & typeof globalThis): void {
 	const proto = win.History.prototype as History & { [COUNTED]?: true };
@@ -44,7 +48,7 @@ function count_writes(win: Window & typeof globalThis): void {
 	for (const name of ['pushState', 'replaceState'] as const) {
 		const real = proto[name];
 		proto[name] = function (this: History, ...args: Parameters<History['pushState']>) {
-			ledger.push(Date.now());
+			ledger.push(real_now());
 			return real.apply(this, args);
 		};
 	}
@@ -52,7 +56,7 @@ function count_writes(win: Window & typeof globalThis): void {
 
 /** The writes made in the last {@link WINDOW_MS}. */
 function recent(): number {
-	const now = Date.now();
+	const now = real_now();
 	while (ledger.length > 0 && now - ledger[0] > WINDOW_MS) ledger.shift();
 	return ledger.length;
 }
@@ -64,7 +68,7 @@ if (ENGINE !== 'chromium') {
 	let before = 0;
 	beforeEach(async () => {
 		while (recent() + HISTORY_SHARE > PAGE_BUDGET)
-			await new Promise((resolve) => setTimeout(resolve, WINDOW_MS - (Date.now() - ledger[0])));
+			await new Promise((resolve) => real_timeout(resolve, WINDOW_MS - (real_now() - ledger[0])));
 		before = ledger.length;
 	}, ROOM_WAIT_MS);
 	afterEach(() => {

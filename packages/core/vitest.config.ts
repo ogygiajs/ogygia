@@ -399,7 +399,7 @@ export default defineConfig({
 					exclude: NOT_GRID,
 					globalSetup: ['./test/browser/setup.ts'],
 					provide: { svelte_async: true, ...GRID },
-					// every test starts with room in the page's history budget, and a failing test prints its machine moves
+					// a failing test prints its machine moves
 					setupFiles: ['./test/browser/_history-budget.ts', '@ogygia/tooling/vitest/trace-setup'],
 					browser: {
 						enabled: true,
