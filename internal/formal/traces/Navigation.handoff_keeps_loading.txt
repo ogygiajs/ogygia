@@ -1,0 +1,32 @@
+Navigation, with the planted bug handoff_keeps_loading: a navigation given to the browser stays loading (the page kept on screen: a download, a 204), so it never ends and every later click on its link joins it and is swallowed (#266)
+It leaves the design stuck.
+
+1. It starts.
+     steps = 0
+     at = 1
+     nav = [kind |-> "idle", to |-> "", move |-> "", why |-> "", pop |-> 0, handed |-> FALSE]
+     cur = 1
+     screen = "p1"
+     hist = <<"p1">>
+     last = [kind |-> "none", t |-> ""]
+     stale = <<>>
+     given = FALSE
+2. Click.
+     steps: 0
+       -> 1
+     nav: [kind |-> "idle", to |-> "", move |-> "", why |-> "", pop |-> 0, handed |-> FALSE]
+       -> [kind |-> "claimed", to |-> "p1", move |-> "replace", why |-> "refresh", pop |-> 0, handed |-> FALSE]
+     last: [kind |-> "none", t |-> ""]
+       -> [kind |-> "refresh", t |-> "p1"]
+3. Owed by.
+     nav: [kind |-> "claimed", to |-> "p1", move |-> "replace", why |-> "refresh", pop |-> 0, handed |-> FALSE]
+       -> [kind |-> "loading", to |-> "p1", move |-> "replace", why |-> "refresh", pop |-> 0, handed |-> FALSE]
+     last: [kind |-> "refresh", t |-> "p1"]
+       -> [kind |-> "chunk", t |-> "p1"]
+4. Owed by.
+     nav: [kind |-> "loading", to |-> "p1", move |-> "replace", why |-> "refresh", pop |-> 0, handed |-> FALSE]
+       -> [kind |-> "loading", to |-> "p1", move |-> "replace", why |-> "refresh", pop |-> 0, handed |-> TRUE]
+     last: [kind |-> "chunk", t |-> "p1"]
+       -> [kind |-> "handed", t |-> "p1"]
+     given: FALSE
+       -> TRUE

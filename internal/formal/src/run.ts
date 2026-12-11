@@ -226,7 +226,8 @@ export const LEAST: Readonly<Record<string, Readonly<Record<string, Least>>>> = 
 	PageLookup: { N: 3, Max: 2 },
 	KeptFacts: { Visitors: { whole: 2 }, Writers: { whole: 2 }, MaxWrites: 1, MaxViews: 1, Keep: 2 },
 	DevServers: { Plugins: { whole: 2 }, S: 3, MaxBuilds: 2 },
-	CookieCarry: { Names: { whole: 2 }, MaxWrites: 2 }
+	CookieCarry: { Names: { whole: 2 }, MaxWrites: 2 },
+	Navigation: { Pages: { whole: 2 }, MaxSteps: 4 }
 };
 
 /** The names of a constant written as a set of strings (`{"r1", "r2"}`), or null. */

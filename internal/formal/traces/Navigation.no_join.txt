@@ -1,0 +1,32 @@
+Navigation, with the planted bug no_join: a click on the address in flight starts a new navigation, so a double click or a link component clicking again fetches the page twice
+It breaks Joins.
+
+1. It starts.
+     steps = 0
+     at = 1
+     nav = [kind |-> "idle", to |-> "", move |-> "", why |-> "", pop |-> 0, handed |-> FALSE]
+     cur = 1
+     screen = "p1"
+     hist = <<"p1">>
+     last = [kind |-> "none", t |-> ""]
+     stale = <<>>
+     given = FALSE
+2. Click.
+     steps: 0
+       -> 1
+     nav: [kind |-> "idle", to |-> "", move |-> "", why |-> "", pop |-> 0, handed |-> FALSE]
+       -> [kind |-> "claimed", to |-> "p1", move |-> "replace", why |-> "refresh", pop |-> 0, handed |-> FALSE]
+     last: [kind |-> "none", t |-> ""]
+       -> [kind |-> "refresh", t |-> "p1"]
+3. Owed by.
+     nav: [kind |-> "claimed", to |-> "p1", move |-> "replace", why |-> "refresh", pop |-> 0, handed |-> FALSE]
+       -> [kind |-> "loading", to |-> "p1", move |-> "replace", why |-> "refresh", pop |-> 0, handed |-> FALSE]
+     last: [kind |-> "refresh", t |-> "p1"]
+       -> [kind |-> "chunk", t |-> "p1"]
+4. Click.
+     steps: 1
+       -> 2
+     nav: [kind |-> "loading", to |-> "p1", move |-> "replace", why |-> "refresh", pop |-> 0, handed |-> FALSE]
+       -> [kind |-> "claimed", to |-> "p1", move |-> "replace", why |-> "refresh", pop |-> 0, handed |-> FALSE]
+     last: [kind |-> "chunk", t |-> "p1"]
+       -> [kind |-> "refresh", t |-> "p1"]
