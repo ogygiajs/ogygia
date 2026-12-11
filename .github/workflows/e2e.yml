@@ -472,7 +472,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.check == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 20
     env:
       TURBO_FORCE: ${{ needs.plan.outputs.force == 'true' && 'true' || '' }}
     steps:

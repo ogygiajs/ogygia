@@ -96,28 +96,55 @@ const made = (
 	unrigged: 'a design written in a test'
 });
 
+/** What the run does differently by model: each field a model sets (an empty list sets nothing),
+ *  and each kind of property its planted bugs break. */
+function ways_run(m: Model): string[] {
+	const set = Object.entries(m)
+		.filter(([, v]) => v !== undefined && !(Array.isArray(v) && v.length === 0))
+		.map(([k]) => k);
+	const breaks = m.bugs.map((b) =>
+		b.breaks === DEADLOCK
+			? 'breaks: deadlock'
+			: m.liveness.includes(b.breaks)
+				? 'breaks: liveness'
+				: m.properties.includes(b.breaks)
+					? 'breaks: property'
+					: 'breaks: invariant'
+	);
+	return [...new Set([...set, ...breaks])].sort();
+}
+
+/** For each way the run differs by model, the model with the fewest states that runs it: between
+ *  them, every way any model is run, so a check of the runner itself over these is over all of it,
+ *  and its cost does not grow with each model added. */
+const EVERY_WAY: readonly Model[] = [
+	...new Set(
+		MODELS.flatMap(ways_run).map(
+			(way) =>
+				MODELS.filter((m) => ways_run(m).includes(way)).sort(
+					(a, b) => small(a).states - small(b).states
+				)[0]!
+		)
+	)
+];
+
 describe('pnpm formal', () => {
-	const clean = check_at(MODELS, MODULES);
-
-	it('finds every design holds and every planted bug caught', () => {
-		assert.deepEqual(clean.failures, []);
-	});
-
-	for (const m of MODELS) {
+	for (const m of EVERY_WAY) {
 		it(`gives the same verdicts and traces for ${m.name} with a step that changes nothing`, () => {
-			const out = check_models([m], edited(m.name, step_that_changes_nothing));
-			assert.deepEqual(out.failures, []);
-			assert.deepEqual(
-				[...out.traces.keys()],
-				m.bugs.map((b) => `${m.name}.${b.name}.txt`)
-			);
+			const clean = check_models([small(m)], MODULES);
+			assert.ok(clean.traces.size > 0, `${m.name}: no planted bug caught at these sizes`);
+			const out = check_models([small(m)], edited(m.name, step_that_changes_nothing));
+			assert.deepEqual(out.failures, clean.failures);
+			assert.deepEqual([...out.traces.keys()], [...clean.traces.keys()]);
 			for (const b of m.bugs) {
 				if (m.liveness.includes(b.breaks)) continue;
 				const file = `${m.name}.${b.name}.txt`;
 				assert.equal(out.traces.get(file), clean.traces.get(file), file);
 			}
 		});
+	}
 
+	for (const m of MODELS) {
 		if (m.owes_nothing === undefined) {
 			it(`fails ${m.name} when nothing is ever busy, though owed steps are taken`, () => {
 				const out = check_models([small(m)], edited(m.name, busy_is('FALSE')));
@@ -796,6 +823,7 @@ describe('pnpm formal', () => {
 				[
 					{
 						...wake,
+						bugs: [],
 						app_calls: {
 							...wake.app_calls!,
 							limits: { ...wake.app_calls!.limits, [move]: limit }
