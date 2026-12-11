@@ -60,9 +60,10 @@ function chunked(defs: (ElementRewrite | PageRewrite)[], event = event_of()) {
 }
 
 describe('element rewrites: what goes to render', () => {
-	it('a matched element written in upper case goes to render, alone in its chunk or beside one in lower case, and by a list of names in any case (#2814)', async () => {
+	it('a matched element written in upper case, with an upper-case attribute and end tag, goes to render, alone in its chunk or beside one in lower case, and by a list of names in any case (#2814)', async () => {
 		for (const [match, body] of [
 			['demo-', '<DEMO-CARD>a</DEMO-CARD>'],
+			['demo-', '<DEMO-CARD TITLE="t">a</DEMO-CARD>'],
 			['demo-', '<Demo-Card>a</Demo-Card><demo-card>b</demo-card>'],
 			[['DEMO-CARD'], '<demo-CARD>a</demo-CARD>']
 		] as const) {
