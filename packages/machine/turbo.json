@@ -1,0 +1,16 @@
+{
+	"$schema": "https://turborepo.com/schema.json",
+	"extends": ["//"],
+	"tasks": {
+		"check": {
+			"dependsOn": ["^build"],
+			"inputs": [
+				"$TURBO_DEFAULT$",
+				"$TURBO_ROOT$/internal/formal/designs/**",
+				"$TURBO_ROOT$/internal/formal/promises/**",
+				"$TURBO_ROOT$/internal/formal/machines/**",
+				"$TURBO_ROOT$/internal/formal/src/**"
+			]
+		}
+	}
+}

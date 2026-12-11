@@ -5,11 +5,14 @@ It breaks EveryPutAnswered.
      line = <<>>
      put_order = <<>>
      applied = [a |-> 0, b |-> 0, c |-> 0]
+     joins = [a |-> 0, b |-> 0, c |-> 0]
      sending = {}
+     past = [a |-> FALSE, b |-> FALSE, c |-> FALSE]
      result = [a |-> "none", b |-> "none", c |-> "none"]
      gave_up = [a |-> 0, b |-> 0, c |-> 0]
      start_order = <<>>
      tries = [a |-> 0, b |-> 0, c |-> 0]
+     inorder = FALSE
 2. Puts.
      put_order: <<>>
        -> <<"a">>
@@ -22,37 +25,72 @@ It breaks EveryPutAnswered.
      tries: [a |-> 0, b |-> 0, c |-> 0]
        -> [a |-> 1, b |-> 0, c |-> 0]
 3. Puts.
-     line: <<>>
-       -> <<"b">>
      put_order: <<"a">>
        -> <<"a", "b">>
+     sending: {"a"}
+       -> {"a", "b"}
      result: [a |-> "out", b |-> "none", c |-> "none"]
        -> [a |-> "out", b |-> "out", c |-> "none"]
+     start_order: <<"a">>
+       -> <<"a", "b">>
+     tries: [a |-> 1, b |-> 0, c |-> 0]
+       -> [a |-> 1, b |-> 1, c |-> 0]
 4. Puts.
-     line: <<"b">>
-       -> <<"b", "c">>
      put_order: <<"a", "b">>
        -> <<"a", "b", "c">>
+     sending: {"a", "b"}
+       -> {"a", "b", "c"}
      result: [a |-> "out", b |-> "out", c |-> "none"]
        -> [a |-> "out", b |-> "out", c |-> "out"]
-5. Try applied reply lost.
+     start_order: <<"a", "b">>
+       -> <<"a", "b", "c">>
+     tries: [a |-> 1, b |-> 1, c |-> 0]
+       -> [a |-> 1, b |-> 1, c |-> 1]
+5. Joins.
+     joins: [a |-> 0, b |-> 0, c |-> 0]
+       -> [a |-> 1, b |-> 0, c |-> 0]
+6. Joins.
+     joins: [a |-> 1, b |-> 0, c |-> 0]
+       -> [a |-> 1, b |-> 1, c |-> 0]
+7. Joins.
+     joins: [a |-> 1, b |-> 1, c |-> 0]
+       -> [a |-> 1, b |-> 1, c |-> 1]
+8. Deadline comes.
+     sending: {"a", "b", "c"}
+       -> {"a", "c"}
+     past: [a |-> FALSE, b |-> FALSE, c |-> FALSE]
+       -> [a |-> FALSE, b |-> TRUE, c |-> FALSE]
+     result: [a |-> "out", b |-> "out", c |-> "out"]
+       -> [a |-> "out", b |-> "false", c |-> "out"]
+     gave_up: [a |-> 0, b |-> 0, c |-> 0]
+       -> [a |-> 0, b |-> 1, c |-> 0]
+9. Deadline comes.
+     sending: {"a", "c"}
+       -> {"a"}
+     past: [a |-> FALSE, b |-> TRUE, c |-> FALSE]
+       -> [a |-> FALSE, b |-> TRUE, c |-> TRUE]
+     result: [a |-> "out", b |-> "false", c |-> "out"]
+       -> [a |-> "out", b |-> "false", c |-> "false"]
+     gave_up: [a |-> 0, b |-> 1, c |-> 0]
+       -> [a |-> 0, b |-> 1, c |-> 1]
+10. Try applied reply lost.
      applied: [a |-> 0, b |-> 0, c |-> 0]
        -> [a |-> 1, b |-> 0, c |-> 0]
-     tries: [a |-> 1, b |-> 0, c |-> 0]
-       -> [a |-> 2, b |-> 0, c |-> 0]
-6. Try applied reply lost.
-     tries: [a |-> 2, b |-> 0, c |-> 0]
-       -> [a |-> 1, b |-> 0, c |-> 0]
-7. Try applied reply lost.
-     tries: [a |-> 1, b |-> 0, c |-> 0]
-       -> [a |-> 2, b |-> 0, c |-> 0]
-8. Try applied reply lost.
-     tries: [a |-> 2, b |-> 0, c |-> 0]
-       -> [a |-> 1, b |-> 0, c |-> 0]
-9. Try applied reply lost.
-     tries: [a |-> 1, b |-> 0, c |-> 0]
-       -> [a |-> 2, b |-> 0, c |-> 0]
-10. Try applied reply lost.
-     tries: [a |-> 2, b |-> 0, c |-> 0]
-       -> [a |-> 1, b |-> 0, c |-> 0]
-Then it goes back to step 5, and round again for ever.
+     tries: [a |-> 1, b |-> 1, c |-> 1]
+       -> [a |-> 2, b |-> 1, c |-> 1]
+11. Try applied reply lost.
+     tries: [a |-> 2, b |-> 1, c |-> 1]
+       -> [a |-> 1, b |-> 1, c |-> 1]
+12. Try applied reply lost.
+     tries: [a |-> 1, b |-> 1, c |-> 1]
+       -> [a |-> 2, b |-> 1, c |-> 1]
+13. Try applied reply lost.
+     tries: [a |-> 2, b |-> 1, c |-> 1]
+       -> [a |-> 1, b |-> 1, c |-> 1]
+14. Try applied reply lost.
+     tries: [a |-> 1, b |-> 1, c |-> 1]
+       -> [a |-> 2, b |-> 1, c |-> 1]
+15. Try applied reply lost.
+     tries: [a |-> 2, b |-> 1, c |-> 1]
+       -> [a |-> 1, b |-> 1, c |-> 1]
+Then it goes back to step 10, and round again for ever.

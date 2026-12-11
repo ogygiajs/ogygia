@@ -382,6 +382,9 @@ state graph, and after each step compares what the code shows with the design's 
 | RewriteScan | `packages/rewrite/test/formal-rewrite-scan.test.ts`     | 7 pieces of markup, 3 elements deep                    | 3476   | 6851  | 2905  |
 | SignedHop   | `packages/federation/test/formal-signed-hop.test.ts`    | 1 call, 2 deliveries, a memory of 1, 2 ticks           | 313    | 1285  | 981   |
 | PeerMount   | `packages/federation/test/formal-peer-mount.test.ts`    | 2 reads, 1 change of the peer, 1 origin, no POST       | 947    | 5511  | 2671  |
+| Queue       | `packages/machine/test/formal-queue.node.test.ts`       | 2 jobs, 1 place                                        | 554    | 1133  | 408   |
+| Outbox      | `packages/machine/test/formal-outbox.node.test.ts`      | 2 items, 2 tries                                       | 1466   | 2996  | 1528  |
+| Mailbox     | `packages/machine/test/formal-mailbox.node.test.ts`     | 2 handlers, 1 wait each                                | 1492   | 2651  | 1014  |
 
 The server's rig, KeptFacts, runs in Node, in core's `node` project: the code it walks is ogygia's
 handle and the page render's kept facts, which need no browser. Its plans are drawn in the test
@@ -514,6 +517,32 @@ status, the view and the version the step shows), the POST out and the origin it
 are `formal-peer-mount-forks.test.ts`, run in `formal-rig` and left out of every other run, and the
 code they drive (`peer.ts`, `mount.ts`, `serve.ts`) is that job's input.
 
+The machine's rigs, Queue, Outbox and Mailbox, run in Node, in `@ogygia/machine`'s own tests
+(`*.node.test.ts`, so the browser runs leave them out), and that `check` reads the formal area
+(`packages/machine/turbo.json`). Each walk drives a new primitive: a `queue()` with a `max` (the
+plain line), an `outbox()` with an `id` and a policy of the design's tries (no wait between
+them, a deadline), in order or not as the walk's first state says, and a `mailbox()`. What the
+app does is the rig's own code: a job's `start` throws, or records its place, as the design's job
+does; a send's tries are held until the design answers each (applied, applied with its reply lost,
+or not applied), and the receiver is the rig's, which drops a second copy of an id; a handler
+throws as it starts, or takes its turn and waits on a plain `await` (which keeps the turn) for the
+design's next step of it: post, `turn.wait(work)` or end. Timers are the rig's (`Timers`, in
+`formal-rig.ts`): each one the code sets is kept and fires only on the design's step (the queue's
+deadline timer on `TimerRuns`; a send's deadline, the timer its policy set as its first try went
+out, on `DeadlineComes`), so no walk waits on the clock. The queue's deadlines are read ahead from
+the walk: the jobs whose deadline comes in it get deadlines in that order, so the rig's clock set
+to one makes it and those before it due, and no other. A handler's work is settled on the design's
+step that takes it back: the code settles work and takes the handler back in one run of
+microtasks, so the design's `settled` is the code's wait still out. After each step the code's
+microtasks run out (two turns of the event loop), and the rig compares each job, item or handler
+as the app's code heard it, the places held and the jobs waiting, each put's answer, each ask's
+answer and the late wait's, the order jobs, sends and handlers started, and each message the code
+said (`machine_queue_start_failed` and `machine_mailbox_handler_failed` by the job or handler
+that threw; any other is a difference). Their walks, forks and walks told apart are about
+100,000 steps and take about 35 s in all (most of it drawing the graphs at three jobs, items or
+handlers, where `lifo`, `throw_stops_line`, `release_twice`, `out_of_order`, `throw_ends_drain`,
+`resume_cuts_line` and `late_wait_ends_turn` are walked).
+
 A planted bug that needs more than the rig's sizes give is walked at sizes of its own (`bug_sizes`
 in the model's `rig`): `no_detached_check` at 2 leaves, so a region taken off twice before one
 checkpoint is walked. The rig also walks the design without the bugs, at each bug's sizes, through
@@ -554,8 +583,8 @@ Only a model with a `rig` has its `today` held to the code. Every other model sa
 (`unrigged`), and its `today` is what was read from the code by hand, which nothing checks. The
 type says it (a model has a `rig` or an `unrigged`, never both, never neither), and `pnpm formal`
 prints which, per model. Today RegionWake, KeptFacts, DevServers, CookieCarry, Navigation,
-RewriteScan, SignedHop and PeerMount have a rig: the machine models, RegionHole, PageRetry, HydrateDrain and PageLookup are
-unrigged.
+RewriteScan, SignedHop, PeerMount, Queue, Outbox and Mailbox have a rig: the other machine models,
+RegionHole, PageRetry, HydrateDrain and PageLookup are unrigged.
 
 ## Read a trace
 
@@ -987,17 +1016,17 @@ be stated yet, so no design here says it.
 Promises in `packages/machine/README.md` (or a primitive's JSDoc) with no property and no planted
 bug yet, tracked in #2375:
 
-- **Queue:** a `start` that throws gives its place back, and the jobs after it still start;
-  `cancel(job)` leaves a started job untouched; a `stale` that throws is reported, and the other
-  waiting jobs still go stale; the lines with more rules (`priority`, `ready`, `windows`,
-  `budget`), and a drain never stalls (a `yield` that throws is reported and the drain goes on; a
-  rule that throws ends the drain, and the next push, release or `recheck()` drains again).
-- **Outbox:** a put of an id still out joins it; the mode that is not `inOrder`; the deadline.
-- **Mailbox:** a queued handler that throws is reported and the box goes on; `ask` gives `STALE`
-  when its handler is dropped; `turn.wait(work)` outside a turn; a handler that loops on
-  `turn.wait` for ever while the others still get their turns (`turn.wait` "ends the turn ...
-  then queues for a turn again", so the box serves the rest meanwhile). The model bounds each
-  handler to `MaxWaits` waits, so every handler's work ends, and cannot say this.
+- **Queue:** a `stale` that throws is reported, and the other waiting jobs still go stale; the
+  lines with more rules (`priority`, `ready`, `windows`, `budget`), and a drain never stalls (a
+  `yield` that throws is reported and the drain goes on; a rule that throws ends the drain, and the
+  next push, release or `recheck()` drains again); a start that pushes, cancels or releases.
+- **Outbox:** a later put of an id whose send is done is a new send (the design puts each id once);
+  a try the deadline aborts that the receiver still applies.
+- **Mailbox:** a handler that loops on `turn.wait` for ever while the others still get their
+  turns (`turn.wait` "ends the turn ... then queues for a turn again", so the box serves the rest
+  meanwhile). The model bounds each handler to `MaxWaits` waits, so every handler's work ends, and
+  cannot say this. A handler that throws or rejects after its first wait (an unhandled rejection
+  for a post, the ask's rejection for an ask) is not modelled: only a throw as it starts.
 - **Flights:** `fresh`; retries; priority is never lowered; every caller of a failed flight gets
   the failure; an answer whose world moved while it was out is `STALE` for every caller and never
   kept; a caller with no signal holds the flight until it lands; `max` and `weigh` let the least

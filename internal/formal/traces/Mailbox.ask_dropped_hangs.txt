@@ -1,0 +1,40 @@
+Mailbox, with the planted bug ask_dropped_hangs: an ask still queued when the owner closes is dropped and never answered, instead of answered STALE
+It breaks AskAnswered.
+
+1. It starts.
+     posted = <<>>
+     answer = <<"none", "none", "none">>
+     said = <<"none", "none", "none">>
+     pc = <<"new", "new", "new">>
+     waited = <<0, 0, 0>>
+     holder = 0
+     late = <<>>
+     queue = <<>>
+     started = <<>>
+     closed = FALSE
+     form = <<"post", "post", "post">>
+2. Post.
+     posted: <<>>
+       -> <<1>>
+     pc: <<"new", "new", "new">>
+       -> <<"running", "new", "new">>
+     holder: 0
+       -> 1
+     started: <<>>
+       -> <<1>>
+3. Post.
+     posted: <<1>>
+       -> <<1, 2>>
+     pc: <<"running", "new", "new">>
+       -> <<"running", "queued", "new">>
+     queue: <<>>
+       -> <<[h |-> 2, kind |-> "start"]>>
+     form: <<"post", "post", "post">>
+       -> <<"post", "ask", "post">>
+4. Owner closes.
+     pc: <<"running", "queued", "new">>
+       -> <<"running", "dropped", "new">>
+     queue: <<[h |-> 2, kind |-> "start"]>>
+       -> <<>>
+     closed: FALSE
+       -> TRUE

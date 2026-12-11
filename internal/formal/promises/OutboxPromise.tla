@@ -18,6 +18,18 @@ AppliedOnce(applied) == applied <= 1
 InPutOrder(started, put) == IsPrefix(started, put)
 OneAtATime(sending) == Cardinality(sending) <= 1
 
+\* inOrder: "Default false: sends go out together.": with none, no send waits for another.
+StartsAtOnce(waiting) == waiting = <<>>
+
+\* id: "a put of an id still out joins it." / "With `id`, a put of an id whose send is still out
+\* (queued or trying) joins it: one send."
+\* (A put is never made again once its send is done, so each id is sent at most once.)
+OneSendPerId(started) == \A a, b \in DOMAIN started : a < b => started[a] # started[b]
+
+\* "A send that fails is tried again by `retry` ... Its signal aborts at the policy's deadline, as
+\* does the try out; no try starts after it. Out of tries (or time), `giveUp` hears it once."
+GivenUpAtDeadline(deadline_came, result) == deadline_came => result = "false"
+
 \* giveUp: "Hears a send that ran out of tries or time, once."
 GivenUpOnce(gave_up) == gave_up <= 1
 
