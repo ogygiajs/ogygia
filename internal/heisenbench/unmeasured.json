@@ -3649,6 +3649,10 @@
 			"reason": "one lowercase per attribute the render wrote on a held mark (a few at most); the bench's hold case runs with_attrs, and test/hold.test.ts proves every attribute shape (the callback is a closure: not replayable)"
 		},
 		{
+			"id": "packages/rewrite/src/scan.ts > find_of",
+			"reason": "builds a matcher's case-blind search once, as rewrite() is called or matchers are joined, never per chunk; the scan bench runs the search it builds, and test/scan.test.ts and test/rewrite.test.ts call it"
+		},
+		{
 			"id": "packages/core/src/markup-walk.ts > tag_cut",
 			"reason": "one indexOf walk over the text a chunk ends in, from its first < that may open a tag: run once per chunk at most, and only when the chunk ends in text; test/scan-cuts-fuzz.test.ts in rewrite calls it on every cut"
 		},

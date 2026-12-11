@@ -17,24 +17,35 @@ import {
 /** Which element names a rewrite takes: a tag prefix, a list of tags, or a test on the name. */
 export type MatchSpec = string | readonly string[] | ((name: string) => boolean);
 
-/** A compiled {@link MatchSpec}: the test on a lower-case name, and the strings a chunk must hold
- *  for any element to match (`null`: no such strings, every chunk is read). */
+/** A compiled {@link MatchSpec}: the test on a lower-case name, the strings a chunk must hold for
+ *  any element to match (`null`: no such strings, every chunk is read), and the search for them in
+ *  any letter case, as the browser reads a tag's name. */
 export interface Matcher {
 	test: (name: string) => boolean;
 	needles: readonly string[] | null;
+	find: RegExp | null;
 }
 
 const MAX_NEEDLES = 8;
 
+function find_of(needles: readonly string[] | null): RegExp | null {
+	if (needles === null) return null;
+	if (needles.length === 0) return /(?!)/;
+	const alts: string[] = [];
+	for (const n of needles) alts.push(n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+	return new RegExp(alts.join('|'), 'i');
+}
+
 export function matcher(spec: MatchSpec): Matcher {
-	if (typeof spec === 'function') return { test: spec, needles: null };
+	if (typeof spec === 'function') return { test: spec, needles: null, find: null };
 	if (typeof spec === 'string') {
 		const prefix = ascii_lower(spec);
-		return { test: (name) => name.startsWith(prefix), needles: [`<${prefix}`] };
+		const needles = [`<${prefix}`];
+		return { test: (name) => name.startsWith(prefix), needles, find: find_of(needles) };
 	}
 	const names = new Set(spec.map(ascii_lower));
 	const needles = names.size <= MAX_NEEDLES ? [...names].map((n) => `<${n}`) : null;
-	return { test: (name) => names.has(name), needles };
+	return { test: (name) => names.has(name), needles, find: find_of(needles) };
 }
 
 export function union(matchers: readonly Matcher[]): Matcher {
@@ -45,7 +56,7 @@ export function union(matchers: readonly Matcher[]): Matcher {
 		else needles.push(...m.needles);
 	}
 	if (needles !== null && needles.length > MAX_NEEDLES) needles = null;
-	return { test: (name) => matchers.some((m) => m.test(name)), needles };
+	return { test: (name) => matchers.some((m) => m.test(name)), needles, find: find_of(needles) };
 }
 
 function test_name(m: Matcher, name: string): boolean | string {
@@ -215,7 +226,7 @@ function island_around(state: ScanState, csr: boolean): boolean {
 	return islands.length === 0 ? csr && !state.elements.body_ended : islands[islands.length - 1];
 }
 
-const NONE: Matcher = { test: () => false, needles: [] };
+const NONE: Matcher = { test: () => false, needles: [], find: find_of([]) };
 
 /** Elements whose children are text to the parser: a mark inside one is never a tag. */
 export const RAW_TEXT: ReadonlySet<string> = new Set([
@@ -292,18 +303,17 @@ const NOTHING: Scanned = { spans: [], splits: [], safe: false, frees: [], refuse
  *  later chunk has one (what it opened or closed then decides that chunk's reading). */
 export function may_match(html: string, m: Matcher, state: ScanState): boolean {
 	if (state.open !== null) return true;
-	if (m.needles === null) return html.indexOf('-') !== -1;
-	for (const n of m.needles) if (html.indexOf(n) !== -1) return true;
+	if (m.find === null) return html.indexOf('-') !== -1;
+	if (m.find.test(html)) return true;
 	const pending = state.pending;
 	if (pending.length === 0) return false;
 	let reach = 0;
-	for (const n of m.needles) if (n.length - 1 > reach) reach = n.length - 1;
+	for (const n of m.needles ?? []) if (n.length - 1 > reach) reach = n.length - 1;
 	let before = '';
 	for (let i = pending.length - 1; i >= 0 && before.length < reach; i--)
 		before = pending[i] + before;
 	const edge = `${before.slice(-reach)}${html.slice(0, reach)}`;
-	for (const n of m.needles) if (edge.indexOf(n) !== -1) return true;
-	return false;
+	return m.find.test(edge);
 }
 
 /**

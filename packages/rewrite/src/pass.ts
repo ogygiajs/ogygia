@@ -1093,13 +1093,10 @@ export function rewrite_pass(
 			}
 			if (RULES && html.length > 1 && res.any && buggify.fires('rewrite.chunk-split')) {
 				let mid = html.length >> 1;
-				for (const n of res.any.needles ?? []) {
-					const at = html.indexOf(n);
-					const gt = at === -1 ? -1 : html.indexOf('>', at);
-					if (gt !== -1 && gt + 1 < html.length) {
-						mid = gt + 1;
-						break;
-					}
+				const found = res.any.find?.exec(html);
+				if (found) {
+					const gt = html.indexOf('>', found.index);
+					if (gt !== -1 && gt + 1 < html.length) mid = gt + 1;
 				}
 				const a = html.slice(0, mid);
 				const first = (await rewrite_chunk(a, res, { ...page, body: false })) ?? {

@@ -203,6 +203,24 @@ it('a script built from escape runs and cut into many small chunks finds the sam
 	}
 });
 
+it('a matched element written in upper case is found alone in its chunk, and said split across chunks with no match, as one in lower case (#2814)', () => {
+	const read = (chunks: readonly string[]) => {
+		const state = scan_state(true);
+		return chunks.map((c) => {
+			const r = scan(c, X, state, false);
+			return {
+				spans: r.spans.map((s) => c.slice(s.start, s.end)),
+				split: r.splits.map((s) => s.name)
+			};
+		});
+	};
+	for (const html of ['<X-A>a</X-A>', '<p>a</p><X-B>b</X-B>']) {
+		const el = html.slice(html.indexOf('<X'));
+		expect(read([html]), html).toEqual([{ spans: [el], split: [] }]);
+	}
+	expect(read(['<p>a', '<', 'X-A>a</X-A>']).at(-1)).toEqual({ spans: [], split: ['x-a'] });
+});
+
 describe('a chunk that ends inside a tag (#2813)', () => {
 	const read = (chunks: readonly string[]) => {
 		const state = scan_state(true);
