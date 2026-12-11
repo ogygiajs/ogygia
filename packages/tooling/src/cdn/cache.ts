@@ -367,9 +367,9 @@ export class FakeCdn {
 		depth: number
 	): Promise<Served> {
 		this.hits++;
+		const { made_for } = entry;
 		const headers = new Headers(entry.headers.map(([n, v]): [string, string] => [n, v]));
 		headers.set('age', String(entry.age + Math.floor((this.#o.now() - entry.stored_at) / 1000)));
-		const made_for = outcome === 'revalidated' ? null : entry.made_for;
 		const etag = headers.get('etag');
 		const asked = request.headers.get('if-none-match');
 		if (

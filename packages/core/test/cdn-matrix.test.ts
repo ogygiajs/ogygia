@@ -17,7 +17,9 @@ vi.mock('ogygia:server/route-config', () => ({ route_config: {} }));
 vi.mock('ogygia:server/devtools-boot-url', () => ({ devtools_boot_url: '' }));
 vi.mock('ogygia:server/session-cookie', () => ({ session_cookie: 'session' }));
 
-const { IDS, world, listed } = vi.hoisted(() => ({
+const { IDS, world, listed, oracle } = vi.hoisted(() => ({
+	/** true while the oracle renders: it reads no kept render and keeps none */
+	oracle: { asking: false },
 	IDS: { prices: 'abcdef0123c1', cart: 'abcdef0123c2', shelf: 'abcdef0123c3' },
 	/** what the content is now, and since when each version was */
 	world: { version: 1, history: [{ version: 1, since: 0 }] },
@@ -51,6 +53,13 @@ const regions: Record<string, () => Promise<unknown>> = {
 		};
 	}
 };
+
+vi.mock('../src/server/render-cache.ts', async (original) => {
+	const real = await original<typeof import('../src/server/render-cache.ts')>();
+	const cached_render: typeof real.cached_render = (body, cache, report, signal) =>
+		real.cached_render(body, oracle.asking ? undefined : cache, report, signal);
+	return { ...real, cached_render };
+});
 
 vi.mock('ogygia:server/server-plugins', () => ({
 	get plugins() {
@@ -210,7 +219,7 @@ function deploy(layers: readonly Profile[]) {
 	async function truth(url: string, who: Visitor, version: number): Promise<Answer> {
 		const now = world.version;
 		world.version = version;
-		render_cache_clear();
+		oracle.asking = true;
 		const fresh = origin_with(postrender.handle({ store: new MemoryStore() }));
 		// (an ESI edge with nothing in it: assembles, keeps nothing from before)
 		const esi = layers.some((l) => l.esi);
@@ -222,7 +231,7 @@ function deploy(layers: readonly Profile[]) {
 			return await read(await cold.fetch(request_for(url, who), fresh));
 		} finally {
 			world.version = now;
-			render_cache_clear();
+			oracle.asking = false;
 			postrender.handle({ store });
 		}
 	}
@@ -233,11 +242,12 @@ function deploy(layers: readonly Profile[]) {
 		get hits() {
 			return caches.reduce((n, c) => n + c.hits, 0);
 		},
-		/** `who` asks for `url` through the CDN, and the oracle judges what they got. */
-		async ask(url: string, who: Visitor): Promise<Answer> {
+		/** `who` asks for `url` through the CDN, and the oracle judges what they got. After a purge
+		 *  of `url`, no staleness is allowed: only what the origin says now. */
+		async ask(url: string, who: Visitor, purged = false): Promise<Answer> {
 			const got = await read(await through(request_for(url, who)));
 			await Promise.all(caches.map((c) => c.settled()));
-			const since = Date.now() - declared(got.cache) * 1000;
+			const since = Date.now() - (purged ? 0 : declared(got.cache) * 1000);
 			const lived = world.history.filter(
 				(h, i) => (world.history[i + 1]?.since ?? Infinity) > since
 			);
@@ -349,7 +359,7 @@ const SCENARIOS = {
 		for (const who of crowd) await app.ask('/news', who);
 		wait(5);
 		await app.publish('/news');
-		for (const who of crowd) await app.ask('/news', who);
+		for (const who of crowd) await app.ask('/news', who, true);
 	},
 	async 'a page that is its visitor’s own'(app: App) {
 		for (const who of [carol, dan, alice, carol]) await app.ask('/account', who);
