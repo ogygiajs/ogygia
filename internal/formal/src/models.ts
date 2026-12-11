@@ -1687,7 +1687,7 @@ export const MODELS: readonly Model[] = [
 				what: 'a call whose every origin fails starts again at the first, for ever, so the read never ends'
 			}
 		],
-		today: [{ bug: 'ended_said', issue: 2826 }],
+		today: [],
 		rig: {
 			sizes: {
 				MaxReads: '2',

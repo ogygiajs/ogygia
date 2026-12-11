@@ -1,5 +1,5 @@
 PeerMount, with the planted bug ended_said: a call whose requests all ended (or that a notice or a POST dropped) while it asked its next origin, after the first answered 500 or above, is said as the peer’s failure (`federation_peer_answer_invalid`)
-It breaks SaidOnce. Main still has this bug: #2826.
+It breaks SaidOnce.
 
 1. It starts.
      entry = [has |-> FALSE, ver |-> 0, stale |-> FALSE, got |-> "ok"]
