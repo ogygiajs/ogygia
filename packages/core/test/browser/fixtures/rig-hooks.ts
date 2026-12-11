@@ -5,6 +5,7 @@ export type AppCode = 'module' | 'mount' | 'effects' | 'render';
 export type OnCall = (code: AppCode, rerender?: () => void) => (() => void) | undefined;
 type Rig = {
 	gates: Record<string, PromiseWithResolvers<void>>;
+	arrivals: Record<string, PromiseWithResolvers<void>>;
 	called: OnCall | null;
 };
 
@@ -12,13 +13,20 @@ type Rig = {
  *  the rig's server serves, is its own module instance. */
 function rig(): Rig {
 	const g = globalThis as { __og_rig?: Rig };
-	return (g.__og_rig ??= { gates: {}, called: null });
+	return (g.__og_rig ??= { gates: {}, arrivals: {}, called: null });
 }
 
 /** The gate the entry `rig-entry.ts?<name>` waits on before its own code runs. */
 export function rig_gate(name: string): PromiseWithResolvers<void> {
 	const gates = rig().gates;
 	return (gates[name] ??= Promise.withResolvers<void>());
+}
+
+/** Settles once the entry `<name>` the rig's server serves has arrived: its own code started, so
+ *  it and every module it imports were downloaded, before it waits on its gate. */
+export function rig_arrival(name: string): PromiseWithResolvers<void> {
+	const arrivals = rig().arrivals;
+	return (arrivals[name] ??= Promise.withResolvers<void>());
 }
 
 /** What runs as the app's code runs (it may throw). */

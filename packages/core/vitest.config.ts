@@ -244,12 +244,17 @@ const FORMAL_RIG_FILES = [
 
 /**
  * A formal rig's island entries (test/browser/formal-rig.ts): `/@formal-rig/<name>.js` is an entry
- * whose own code runs once its rig opens the gate `<name>` (fixtures/rig-hooks.ts), then hands the
- * rig's probe on. Each name is a module of its own, so each lifetime's load runs its code; it is
+ * that marks its arrival (`rig_arrival`: it and every module it imports downloaded), and whose own
+ * code runs once its rig opens the gate `<name>` (fixtures/rig-hooks.ts), then hands the rig's probe
+ * on. Each name is a module of its own, so each lifetime's load runs its code; it is
  * served as written, past Vite's transforms and its module graph, which a rig's thousands of
  * lifetimes would each grow by one module.
  */
 const RIG_ENTRY = /^\/@formal-rig\/([\w-]+)\.js$/;
+const RIG_REQUESTED = new Set<string>();
+/** Whether the page has asked for the formal rig's entry `name` yet. */
+const formal_rig_requested: BrowserCommand<[name: string]> = (_ctx, name) =>
+	RIG_REQUESTED.has(name);
 function formal_rig_entries(): Plugin {
 	return {
 		name: 'formal-rig-entries',
@@ -258,9 +263,11 @@ function formal_rig_entries(): Plugin {
 			server.middlewares.use((req, res, next) => {
 				const name = RIG_ENTRY.exec(new URL(req.url ?? '/', 'http://rig').pathname)?.[1];
 				if (name === undefined) return next();
+				RIG_REQUESTED.add(name);
 				res.setHeader('content-type', 'text/javascript');
 				res.end(dedent`
-					import { rig_called, rig_gate } from '/test/browser/fixtures/rig-hooks.ts';
+					import { rig_arrival, rig_called, rig_gate } from '/test/browser/fixtures/rig-hooks.ts';
+					rig_arrival(${JSON.stringify(name)}).resolve();
 					await rig_gate(${JSON.stringify(name)}).promise;
 					rig_called('module');
 					export { default } from '/test/browser/fixtures/RigProbe.svelte';
@@ -407,6 +414,7 @@ export default defineConfig({
 							formal_rig_bugs,
 							formal_rig_clean,
 							formal_rig_say,
+							formal_rig_requested,
 							...(playwright_run() ? { drop_downloads, hold_downloads, keep_downloads } : {})
 						}
 					}

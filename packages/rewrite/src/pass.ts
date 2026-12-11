@@ -790,20 +790,20 @@ async function rewrite_chunk(
 		page.csr,
 		res.waiting !== null || res.outside !== ''
 	);
-	if (scanned.split)
+	for (const split of scanned.splits)
 		res.failed(
-			scanned.split.failed === null
+			split.failed === null
 				? {
 						ok: false,
 						code: 'rewrite_element_split',
-						name: scanned.split.name,
+						name: split.name,
 						error: 'it did not close before its chunk ended'
 					}
 				: {
 						ok: false,
 						code: 'rewrite_element_failed',
-						name: scanned.split.name,
-						error: scanned.split.failed
+						name: split.name,
+						error: split.failed
 					}
 		);
 	for (const r of scanned.refused)
