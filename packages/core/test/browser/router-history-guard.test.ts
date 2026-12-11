@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { fc } from '@ogygia/config/sim';
+import { observe } from '@ogygia/machine';
 import { it_with_history_unthrottled } from './_browsers.ts';
 import { SpaRouter, type HistoryEntry } from '../../src/runtime/router.ts';
 
@@ -171,6 +172,53 @@ describe('a guard that cancels Back or Forward (#2807)', () => {
 			expect(r.history.current).toBe(page);
 			expect(id()).toBe(page.id);
 		});
+
+	it_with_history_unthrottled(
+		'Backs and Forwards over entries from before the router take every step of the history place, and the page’s entry is never one of those',
+		() => {
+			const steps = new Set<string>();
+			const stop = observe((name, from, next) => {
+				if (name === 'history place' && next) steps.add(`${from.kind} -> ${next.kind}`);
+			});
+			history.replaceState(null, '', to('/hg/before'));
+			const r = new SpaRouter();
+			const b = session(r);
+			b.app_push('/hg/x');
+			b.app_push('/hg/a');
+			r.history.start();
+			b.router_push('/hg/b');
+			b.router_push('/hg/c');
+			const page = r.history.current;
+			const walk = (by: number[], at: string) => {
+				for (const n of by) b.press(n);
+				expect(b.drain()).toBe(true);
+				expect(location.href).toBe(to(at));
+			};
+			walk([-1, -1], '/hg/c');
+			walk([-3], '/hg/x');
+			walk([-1], '/hg/before');
+			walk([2], '/hg/c');
+			walk([-3, 3], '/hg/c');
+			walk([-2, -2], '/hg/c');
+			stop();
+			expect(r.history.current).toBe(page);
+			expect(id()).toBe(page.id);
+			expect([...steps].sort()).toEqual(
+				[
+					'none -> on',
+					'on -> on',
+					'on -> off',
+					'on -> returning',
+					'off -> on',
+					'off -> off',
+					'off -> returning',
+					'returning -> on',
+					'returning -> off',
+					'returning -> returning'
+				].sort()
+			);
+		}
+	);
 
 	for (const order of ['both Backs before the router’s step', 'the router’s step between them']) {
 		test(`two quick Backs, ${order}: the guard is asked once a Back, and the address ends on the page`, () => {
