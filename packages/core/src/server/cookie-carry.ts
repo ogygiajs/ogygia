@@ -196,7 +196,9 @@ export class CookieCarry {
 					const to = new URL(served.url);
 					for (const line of set_cookies_of(res.headers)) {
 						const w = parsed_set_cookie(line, to);
-						if (w) written.push(w);
+						if (!w) continue;
+						if (carries.has(cookies)) throw new OgygiaError('cookie_after_answer', { name: w[0] });
+						written.push(w);
 					}
 					return res;
 				});
