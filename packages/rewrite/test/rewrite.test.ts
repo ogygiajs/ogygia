@@ -498,6 +498,17 @@ describe('element rewrites: the restore', () => {
 		}
 	);
 
+	it('a chunk that starts in the rest of an element whose start tag the last chunk cut and ends inside another says both split (#2815)', async () => {
+		const { chunk, failed } = chunked([scoped()]);
+		await chunk('<!doctype html><html><head></head><body><p><', { done: false });
+		await chunk('demo-a>a</demo-a><demo-b>b', { done: false });
+		await chunk('</demo-b></body></html>');
+		expect(failed.map((f) => `${f.code} ${f.name}`).sort()).toEqual([
+			'rewrite_element_split demo-a',
+			'rewrite_element_split demo-b'
+		]);
+	});
+
 	it('a host whose own root comes in the next chunk is said as split and left as written; the host in that root renders with its plan (#2544)', async () => {
 		const { chunk, failed } = chunked([scoped()]);
 		const head = `<!doctype html><html><head></head><body><ogygia-region entry="./a.js" data-og-fp="f1"><demo-card>`;
