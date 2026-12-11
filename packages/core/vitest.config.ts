@@ -244,8 +244,9 @@ const FORMAL_RIG_FILES = [
 
 /**
  * A formal rig's island entries (test/browser/formal-rig.ts): `/@formal-rig/<name>.js` is an entry
- * whose own code runs once its rig opens the gate `<name>` (fixtures/rig-hooks.ts), then hands the
- * rig's probe on. Each name is a module of its own, so each lifetime's load runs its code; it is
+ * that marks its arrival (`rig_arrival`: it and every module it imports downloaded), and whose own
+ * code runs once its rig opens the gate `<name>` (fixtures/rig-hooks.ts), then hands the rig's probe
+ * on. Each name is a module of its own, so each lifetime's load runs its code; it is
  * served as written, past Vite's transforms and its module graph, which a rig's thousands of
  * lifetimes would each grow by one module.
  */
@@ -260,7 +261,8 @@ function formal_rig_entries(): Plugin {
 				if (name === undefined) return next();
 				res.setHeader('content-type', 'text/javascript');
 				res.end(dedent`
-					import { rig_called, rig_gate } from '/test/browser/fixtures/rig-hooks.ts';
+					import { rig_arrival, rig_called, rig_gate } from '/test/browser/fixtures/rig-hooks.ts';
+					rig_arrival(${JSON.stringify(name)}).resolve();
 					await rig_gate(${JSON.stringify(name)}).promise;
 					rig_called('module');
 					export { default } from '/test/browser/fixtures/RigProbe.svelte';
