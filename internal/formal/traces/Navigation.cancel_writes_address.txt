@@ -1,0 +1,22 @@
+Navigation, with the planted bug cancel_writes_address: a click a beforeNavigate guard cancels still writes its link's address as a new entry, so the address bar names a page that never came
+It breaks AsIfNever.
+
+1. It starts.
+     steps = 0
+     at = 1
+     nav = [kind |-> "idle", to |-> "", move |-> "", why |-> "", pop |-> 0, handed |-> FALSE]
+     cur = 1
+     screen = "p1"
+     hist = <<"p1">>
+     last = [kind |-> "none", t |-> ""]
+     stale = <<>>
+     given = FALSE
+2. Cancel.
+     steps: 0
+       -> 1
+     at: 1
+       -> 2
+     hist: <<"p1">>
+       -> <<"p1", "p1">>
+     last: [kind |-> "none", t |-> ""]
+       -> [kind |-> "cancel", t |-> "p1"]

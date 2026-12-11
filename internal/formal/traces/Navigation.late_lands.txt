@@ -1,0 +1,51 @@
+Navigation, with the planted bug late_lands: a swap a left visit waited for still commits when the browser runs it, so a page the visitor no longer asked for goes in over the newest one
+It breaks OnlyNewest.
+
+1. It starts.
+     steps = 0
+     at = 1
+     nav = [kind |-> "idle", to |-> "", move |-> "", why |-> "", pop |-> 0, handed |-> FALSE]
+     cur = 1
+     screen = "p1"
+     hist = <<"p1">>
+     last = [kind |-> "none", t |-> ""]
+     stale = <<>>
+     given = FALSE
+2. Click.
+     steps: 0
+       -> 1
+     nav: [kind |-> "idle", to |-> "", move |-> "", why |-> "", pop |-> 0, handed |-> FALSE]
+       -> [kind |-> "claimed", to |-> "p2", move |-> "push", why |-> "link", pop |-> 0, handed |-> FALSE]
+     last: [kind |-> "none", t |-> ""]
+       -> [kind |-> "link", t |-> "p2"]
+3. Owed by.
+     nav: [kind |-> "claimed", to |-> "p2", move |-> "push", why |-> "link", pop |-> 0, handed |-> FALSE]
+       -> [kind |-> "loading", to |-> "p2", move |-> "push", why |-> "link", pop |-> 0, handed |-> FALSE]
+     last: [kind |-> "link", t |-> "p2"]
+       -> [kind |-> "chunk", t |-> "p2"]
+4. Owed by.
+     nav: [kind |-> "loading", to |-> "p2", move |-> "push", why |-> "link", pop |-> 0, handed |-> FALSE]
+       -> [kind |-> "built", to |-> "p2", move |-> "push", why |-> "link", pop |-> 0, handed |-> FALSE]
+     last: [kind |-> "chunk", t |-> "p2"]
+       -> [kind |-> "page", t |-> "p2"]
+5. Click.
+     steps: 1
+       -> 2
+     nav: [kind |-> "built", to |-> "p2", move |-> "push", why |-> "link", pop |-> 0, handed |-> FALSE]
+       -> [kind |-> "claimed", to |-> "p1", move |-> "replace", why |-> "refresh", pop |-> 0, handed |-> FALSE]
+     last: [kind |-> "page", t |-> "p2"]
+       -> [kind |-> "refresh", t |-> "p1"]
+     stale: <<>>
+       -> <<"p2">>
+6. Owed by.
+     nav: [kind |-> "claimed", to |-> "p1", move |-> "replace", why |-> "refresh", pop |-> 0, handed |-> FALSE]
+       -> [kind |-> "loading", to |-> "p1", move |-> "replace", why |-> "refresh", pop |-> 0, handed |-> FALSE]
+     last: [kind |-> "refresh", t |-> "p1"]
+       -> [kind |-> "chunk", t |-> "p1"]
+7. Owed by.
+     screen: "p1"
+       -> "p2"
+     last: [kind |-> "chunk", t |-> "p1"]
+       -> [kind |-> "late", t |-> "p2"]
+     stale: <<"p2">>
+       -> <<>>

@@ -1,0 +1,41 @@
+Navigation, with the planted bug refresh_pushes: a click on a link to the page one is on pushes a second entry of it, so Back shows the same page again
+It breaks InPlace.
+
+1. It starts.
+     steps = 0
+     at = 1
+     nav = [kind |-> "idle", to |-> "", move |-> "", why |-> "", pop |-> 0, handed |-> FALSE]
+     cur = 1
+     screen = "p1"
+     hist = <<"p1">>
+     last = [kind |-> "none", t |-> ""]
+     stale = <<>>
+     given = FALSE
+2. Click.
+     steps: 0
+       -> 1
+     nav: [kind |-> "idle", to |-> "", move |-> "", why |-> "", pop |-> 0, handed |-> FALSE]
+       -> [kind |-> "claimed", to |-> "p1", move |-> "push", why |-> "refresh", pop |-> 0, handed |-> FALSE]
+     last: [kind |-> "none", t |-> ""]
+       -> [kind |-> "refresh", t |-> "p1"]
+3. Owed by.
+     nav: [kind |-> "claimed", to |-> "p1", move |-> "push", why |-> "refresh", pop |-> 0, handed |-> FALSE]
+       -> [kind |-> "loading", to |-> "p1", move |-> "push", why |-> "refresh", pop |-> 0, handed |-> FALSE]
+     last: [kind |-> "refresh", t |-> "p1"]
+       -> [kind |-> "chunk", t |-> "p1"]
+4. Owed by.
+     nav: [kind |-> "loading", to |-> "p1", move |-> "push", why |-> "refresh", pop |-> 0, handed |-> FALSE]
+       -> [kind |-> "built", to |-> "p1", move |-> "push", why |-> "refresh", pop |-> 0, handed |-> FALSE]
+     last: [kind |-> "chunk", t |-> "p1"]
+       -> [kind |-> "page", t |-> "p1"]
+5. Owed by.
+     at: 1
+       -> 2
+     nav: [kind |-> "built", to |-> "p1", move |-> "push", why |-> "refresh", pop |-> 0, handed |-> FALSE]
+       -> [kind |-> "idle", to |-> "", move |-> "", why |-> "", pop |-> 0, handed |-> FALSE]
+     cur: 1
+       -> 2
+     hist: <<"p1">>
+       -> <<"p1", "p1">>
+     last: [kind |-> "page", t |-> "p1"]
+       -> [kind |-> "swap", t |-> "p1"]
