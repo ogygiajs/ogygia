@@ -1,5 +1,5 @@
 CookieCarry, with the planted bug late_subrequest_dropped: a cookie from a sub-request the app answered after the answer left is dropped without a word: the fetch answers as if it reached the browser
-It breaks RefusedAfter. Main still has this bug: #2802.
+It breaks RefusedAfter.
 
 1. It starts.
      made = <<>>
