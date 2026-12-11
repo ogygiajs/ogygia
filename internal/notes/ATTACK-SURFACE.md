@@ -7,7 +7,7 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 
 ## Request inputs: headers, query, cookies and bodies read from a request
 
-139 entries.
+149 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
@@ -150,6 +150,16 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 | `packages/router/src/router.ts` | `dispatch` | `headers.get('accept')` | 1 |
 | `packages/router/src/router.ts` | `run_endpoint` | `headers.get('content-type')` | 1 |
 | `packages/router/src/stream.ts` | `stream_document` | `headers.get('cache-control')` | 1 |
+| `packages/tooling/src/cdn/cache.ts` | `#assembles` | `headers.get('surrogate-control')` | 1 |
+| `packages/tooling/src/cdn/cache.ts` | `#find` | `headers.get(h)` | 1 |
+| `packages/tooling/src/cdn/cache.ts` | `#refresh` | `headers.get('etag')` | 1 |
+| `packages/tooling/src/cdn/cache.ts` | `#refresh` | `headers.get('if-none-match')` | 1 |
+| `packages/tooling/src/cdn/cache.ts` | `#serve` | `headers.get('age')` | 1 |
+| `packages/tooling/src/cdn/cache.ts` | `#serve` | `headers.get('vary')` | 1 |
+| `packages/tooling/src/cdn/cache.ts` | `#serve` | `headers.get(h)` | 1 |
+| `packages/tooling/src/cdn/cache.ts` | `#serve` | `headers.get(this.profile.tags)` | 1 |
+| `packages/tooling/src/cdn/cache.ts` | `lifetime_of` | `headers.get('vary')` | 1 |
+| `packages/tooling/src/cdn/directives.ts` | `read_directives` | `headers.get(name)` | 1 |
 
 ## Decoders: text turned into values (JSON, devalue, base64, URI escapes)
 
