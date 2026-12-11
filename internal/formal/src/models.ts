@@ -1211,5 +1211,81 @@ export const MODELS: readonly Model[] = [
 			},
 			unseen: {}
 		}
+	},
+	{
+		name: 'CookieCarry',
+		code: ['packages/core/src/server/cookie-carry.ts'],
+		states: 43075,
+		constants: { Names: '{"a", "b"}', MaxWrites: '3' },
+		invariants: ['EachOnce', 'LastWins', 'OwnOnly', 'HtmlTwin', 'FirstCarries', 'RefusedAfter'],
+		properties: [],
+		liveness: [],
+		owes_nothing:
+			"a recorder of one request's cookie writes and the answers that carry them: every step is the app's (a write, a sub-request, an answer leaving), each taken in its own step, and nothing it starts waits on the carry",
+		bugs: [
+			{
+				name: 'every_write',
+				breaks: 'EachOnce',
+				what: 'an answer carries a line for every write, so a cookie written twice is sent twice'
+			},
+			{
+				name: 'by_name_alone',
+				breaks: 'EachOnce',
+				what: 'writes are keyed by their name alone, so a cookie of one name at two paths is sent at one'
+			},
+			{
+				name: 'no_domain',
+				breaks: 'EachOnce',
+				what: 'writes are keyed by their name and path alone, so a cookie of one name and path set for two domains is sent for one'
+			},
+			{
+				name: 'raw_path',
+				breaks: 'EachOnce',
+				what: "writes are keyed by the path as written, so `''` and `/p.html` on `/p.html` send the one cookie twice"
+			},
+			{
+				name: 'subrequest_ignored',
+				breaks: 'EachOnce',
+				what: 'a cookie from a sub-request the app answered in process is never recorded, so the answer drops it'
+			},
+			{
+				name: 'first_wins',
+				breaks: 'LastWins',
+				what: "a cookie written twice carries its first write's value"
+			},
+			{
+				name: 'any_subrequest',
+				breaks: 'OwnOnly',
+				what: 'a cookie from a sub-request a proxy or a third party answered is recorded, so the answer sends a cookie Kit would not'
+			},
+			{
+				name: 'no_twin',
+				breaks: 'HtmlTwin',
+				what: "a cookie whose path ends in `.html` is not sent for its data file, so the page's data requests never carry it"
+			},
+			{
+				name: 'every_answer',
+				breaks: 'FirstCarries',
+				what: 'every answer that leaves through the carry carries the cookies again'
+			},
+			{
+				name: 'set_after_dropped',
+				breaks: 'RefusedAfter',
+				what: 'a `cookies.set` after the answer left is dropped without a word'
+			},
+			{
+				name: 'late_subrequest_dropped',
+				breaks: 'RefusedAfter',
+				what: 'a cookie from a sub-request the app answered after the answer left is dropped without a word: the fetch answers as if it reached the browser'
+			}
+		],
+		today: [{ bug: 'late_subrequest_dropped', issue: 2802 }],
+		rig: {
+			sizes: { Names: '{"a", "b"}', MaxWrites: '2' },
+			rests: (s) => (s.answers as number) > 0,
+			test: 'packages/core/test/formal-cookie-carry.test.ts',
+			apart: 'packages/core/test/formal-cookie-carry.test.ts',
+			unseen: {}
+		}
 	}
 ];

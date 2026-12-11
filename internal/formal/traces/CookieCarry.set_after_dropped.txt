@@ -1,0 +1,20 @@
+CookieCarry, with the planted bug set_after_dropped: a `cookies.set` after the answer left is dropped without a word
+It breaks RefusedAfter.
+
+1. It starts.
+     made = <<>>
+     lines = {}
+     answers = 0
+     rec = <<>>
+     last = [kind |-> "none"]
+     later = {}
+2. Answer.
+     answers: 0
+       -> 1
+     last: [kind |-> "none"]
+       -> [kind |-> "answer"]
+3. Write.
+     made: <<>>
+       -> <<[n |-> "a", d |-> "host", path |-> "/", own |-> TRUE, after |-> TRUE]>>
+     last: [kind |-> "answer"]
+       -> [f |-> "root", kind |-> "write", n |-> "a", d |-> "host", s |-> "set", own |-> TRUE, after |-> TRUE, refused |-> FALSE]

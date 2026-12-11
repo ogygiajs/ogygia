@@ -1,0 +1,29 @@
+CookieCarry, with the planted bug every_answer: every answer that leaves through the carry carries the cookies again
+It breaks FirstCarries.
+
+1. It starts.
+     made = <<>>
+     lines = {}
+     answers = 0
+     rec = <<>>
+     last = [kind |-> "none"]
+     later = {}
+2. Write.
+     made: <<>>
+       -> <<[n |-> "a", d |-> "host", path |-> "/", own |-> TRUE, after |-> FALSE]>>
+     rec: <<>>
+       -> <<[f |-> "root", n |-> "a", d |-> "host", path |-> "/", v |-> 1]>>
+     last: [kind |-> "none"]
+       -> [f |-> "root", kind |-> "write", n |-> "a", d |-> "host", s |-> "set", own |-> TRUE, after |-> FALSE, refused |-> FALSE]
+3. Answer.
+     lines: {}
+       -> {[n |-> "a", d |-> "host", p |-> "/", v |-> 1]}
+     answers: 0
+       -> 1
+     last: [f |-> "root", kind |-> "write", n |-> "a", d |-> "host", s |-> "set", own |-> TRUE, after |-> FALSE, refused |-> FALSE]
+       -> [kind |-> "answer"]
+4. Answer.
+     answers: 1
+       -> 2
+     later: {}
+       -> {[n |-> "a", d |-> "host", p |-> "/", v |-> 1]}
