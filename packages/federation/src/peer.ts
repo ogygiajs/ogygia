@@ -81,6 +81,12 @@ export function hop_failure_status(e: unknown): number {
 /** What a static widget shows when its peer's answer could not be read: the page still renders. */
 const FRAGMENT_FAILED = `<div ${OG_FRAGMENT_FAILED} style="border:1px dashed #dc2626;border-radius:8px;padding:1rem;color:#dc2626">This section is temporarily unavailable.</div>`;
 
+function drop_answer(res: Response | Redirected | undefined): undefined {
+	// oxlint-disable-next-line ogygia/no-silent-failures -- the answer is not read, only let go
+	if (res instanceof Response) res.body?.cancel().then(undefined, noop);
+	return undefined;
+}
+
 /** The one rule for what the document cache keeps, on the first fill and on every refresh: a
  *  successful answer that is not a redirect. */
 const cacheable = (doc: FragmentDocument): boolean => !doc.location && doc.status < 400;
@@ -216,7 +222,11 @@ export class PeerHandle implements Peer {
 				await this.#raw_doc(
 					path,
 					search,
-					{ method: 'POST', headers: { 'content-type': content_type, origin: this.origin }, body },
+					{
+						method: 'POST',
+						headers: { 'content-type': content_type, origin: this.origin },
+						body
+					},
 					claims,
 					traceparent
 				)
@@ -248,7 +258,10 @@ export class PeerHandle implements Peer {
 					break;
 				}
 				last_err = e;
-				if (signal?.aborted) break;
+				if (signal?.aborted) {
+					res = drop_answer(res);
+					break;
+				}
 				continue;
 			}
 			if (res.status < 500 || i === origins.length - 1) break;
@@ -272,11 +285,18 @@ export class PeerHandle implements Peer {
 		if (!res) {
 			if (none.signal?.aborted)
 				throw none.error instanceof Error ? none.error : new Error(String(none.error));
-			warn('federation_peer_unreachable', { peer: this.name, url: this.origin });
+			warn('federation_peer_unreachable', {
+				peer: this.name,
+				url: this.origin
+			});
 			throw new HopFailed('gave no answer', 504);
 		}
 		if (res instanceof Redirected) {
-			warn('federation_peer_answer_invalid', { peer: this.name, url: res.asked, what: res.what });
+			warn('federation_peer_answer_invalid', {
+				peer: this.name,
+				url: res.asked,
+				what: res.what
+			});
 			throw new HopFailed('answered a redirect', 502);
 		}
 		const url = res.url || this.origin;
@@ -400,7 +420,10 @@ export class PeerHandle implements Peer {
 					break;
 				}
 				last_err = e;
-				if (signal?.aborted) break;
+				if (signal?.aborted) {
+					res = drop_answer(res);
+					break;
+				}
 				continue;
 			}
 			if (res.status < 500 || i === pool.length - 1) break;
@@ -461,7 +484,12 @@ export class PeerHandle implements Peer {
 			const at = value_at(html, t, REGION, 'endpoint');
 			const target = at === -1 ? null : this.#own_target(decodeText(value));
 			if (target === null) continue;
-			const url = hole_url({ peer: this.name, kind: 'endpoint', target, search: '' });
+			const url = hole_url({
+				peer: this.name,
+				kind: 'endpoint',
+				target,
+				search: ''
+			});
 			if (!url) continue;
 			// (the new value is written in double quotes whatever quoted the old one: `escapeAttr`
 			// escapes for those, and a path may hold a `'`)
@@ -531,7 +559,10 @@ export class PeerHandle implements Peer {
 			if (res.status >= 500) continue;
 			if (res.status === 204) return { status: 204 };
 			if (res.status !== 200) return null;
-			return { status: 200, html: this.#own_endpoints(absolutize(await res.text(), u.origin)) };
+			return {
+				status: 200,
+				html: this.#own_endpoints(absolutize(await res.text(), u.origin))
+			};
 		}
 		return null;
 	}
