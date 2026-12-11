@@ -1,0 +1,20 @@
+SignedHop, with the planted bug follows: a signed request follows the peer's redirect, so its signature and the visitor's claims reach the redirect's target, which can replay them (#2367)
+It breaks OnlyThePeer.
+
+1. It starts.
+     now = 0
+     hops = 0
+     told = FALSE
+     oks = <<0, 0>>
+     last = [kind |-> "none"]
+     reached = {}
+     calls = <<>>
+     sends = 0
+     mem = {}
+2. Hop.
+     hops: 0
+       -> 1
+     last: [kind |-> "none"]
+       -> [kind |-> "hop", answer |-> "redirect", failed |-> TRUE]
+     reached: {}
+       -> {"peer", "elsewhere"}

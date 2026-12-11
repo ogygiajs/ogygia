@@ -1,0 +1,49 @@
+SignedHop, with the planted bug never_expires: a call past its window never makes room, so the memory stays full and refuses every new call for good
+It breaks RefusedWhenFull.
+
+1. It starts.
+     now = 0
+     hops = 0
+     told = FALSE
+     oks = <<0, 0>>
+     last = [kind |-> "none"]
+     reached = {}
+     calls = <<>>
+     sends = 0
+     mem = {}
+2. Sign.
+     last: [kind |-> "none"]
+       -> [kind |-> "sign"]
+     calls: <<>>
+       -> <<[ts |-> 0, by |-> "good"]>>
+3. Tick.
+     now: 0
+       -> 1
+     last: [kind |-> "sign"]
+       -> [kind |-> "tick"]
+4. Sign.
+     last: [kind |-> "tick"]
+       -> [kind |-> "sign"]
+     calls: <<[ts |-> 0, by |-> "good"]>>
+       -> <<[ts |-> 0, by |-> "good"], [ts |-> 1, by |-> "good"]>>
+5. Send.
+     oks: <<0, 0>>
+       -> <<1, 0>>
+     last: [kind |-> "sign"]
+       -> [c |-> 1, kind |-> "send", f |-> "both", t |-> "none", verdict |-> "ok", said |-> FALSE, held |-> 0, took |-> 0]
+     sends: 0
+       -> 1
+     mem: {}
+       -> {[c |-> 1, until |-> 2, rec |-> "one"]}
+6. Tick.
+     now: 1
+       -> 2
+     last: [c |-> 1, kind |-> "send", f |-> "both", t |-> "none", verdict |-> "ok", said |-> FALSE, held |-> 0, took |-> 0]
+       -> [kind |-> "tick"]
+7. Send.
+     told: FALSE
+       -> TRUE
+     last: [kind |-> "tick"]
+       -> [c |-> 2, kind |-> "send", f |-> "both", t |-> "none", verdict |-> "full", said |-> TRUE, held |-> 0, took |-> 0]
+     sends: 1
+       -> 2

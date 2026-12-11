@@ -380,6 +380,7 @@ state graph, and after each step compares what the code shows with the design's 
 | CookieCarry | `packages/core/test/formal-cookie-carry.test.ts`        | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 2688  |
 | Navigation  | `packages/core/test/browser/formal-navigation.test.ts`  | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 1757  |
 | RewriteScan | `packages/rewrite/test/formal-rewrite-scan.test.ts`     | 7 pieces of markup, 3 elements deep                    | 3476   | 6851  | 2905  |
+| SignedHop   | `packages/federation/test/formal-signed-hop.test.ts`    | 1 call, 2 deliveries, a memory of 1, 1 tick, 1 request | 675    | 2877  | 1662  |
 
 The server's rig, KeptFacts, runs in Node, in core's `node` project: the code it walks is ogygia's
 handle and the page render's kept facts, which need no browser. Its plans are drawn in the test
@@ -460,6 +461,23 @@ the claim on. Every wait is on a signal (a fetch asked for, a transition started
 pull request (`formal-navigation.test.ts`); its forks (about 3,000 walks) run in `formal-rig`, and
 the code they drive (`router.ts`, `router-nav.ts`, `navigation.ts`) is that job's input.
 
+The federation's rig, SignedHop, runs in Node, in the federation's own tests: the code it walks is
+`sign_headers`, `verify_signed_request` and its replay memory (`wire.ts`), and `peer_fetch`
+(`hop.ts`). The receiver's clock is the fake `Date`, a millisecond a tick, and its `skewMs` is the
+design's `Skew`. A sign is `sign_headers` with the clock set to the call's signing time, by a listed
+key for the receiver's audience, a key it does not list, or the listed key for another app; a
+delivery is `verify_signed_request` on the call's headers, all of them, only the token or only the
+older headers, its first signature changed or not, and the rig compares whether the code accepted it
+and whether it said `federation_replay_full` with the design's `last`. A request is `peer_fetch` to a
+real local server that answers a document or a redirect to a second one; the rig compares whether it
+threw `Redirected`, and whether the second server ever heard a signed request. The replay memory is
+the real `nonces()`, one per walk at the rig's `Max` (`@ogygia/machine`'s `nonces` hands each take to
+the walk's own; the code's holds 100,000), and a good call taken before each walk ends the warning's
+streak, as the design's `told` starts. A walk ends only after two deliveries (`rests`), so a memory
+that forgot a call is seen when the call comes again. Its walks, its forks and its walks told apart
+are about 27,000 steps, 10 s in all, so the one test file runs them in the federation's `check` on
+every pull request, and that `check` reads the formal area (`packages/federation/turbo.json`).
+
 A planted bug that needs more than the rig's sizes give is walked at sizes of its own (`bug_sizes`
 in the model's `rig`): `no_detached_check` at 2 leaves, so a region taken off twice before one
 checkpoint is walked. The rig also walks the design without the bugs, at each bug's sizes, through
@@ -499,8 +517,8 @@ really has cannot sit outside `today`.
 Only a model with a `rig` has its `today` held to the code. Every other model says why it has none
 (`unrigged`), and its `today` is what was read from the code by hand, which nothing checks. The
 type says it (a model has a `rig` or an `unrigged`, never both, never neither), and `pnpm formal`
-prints which, per model. Today RegionWake, KeptFacts, DevServers, CookieCarry, Navigation and
-RewriteScan have a rig: the machine models, RegionHole, PageRetry, HydrateDrain and PageLookup are
+prints which, per model. Today RegionWake, KeptFacts, DevServers, CookieCarry, Navigation,
+RewriteScan and SignedHop have a rig: the machine models, RegionHole, PageRetry, HydrateDrain and PageLookup are
 unrigged.
 
 ## Read a trace
@@ -579,6 +597,10 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   (a region's `wake`, the router's `navigation`), so "every state can reach a final one" is not a
   rule. The generated modules are kept matching the code (`pnpm lint`) for the designs that read
   them.
+
+- **More than one process.** SignedHop's replay memory is one process's, as the code's is: the docs
+  promise no replay record across instances (audience binding and the window hold there), so no
+  design says one.
 
 ## The core runtime's designs
 
@@ -814,6 +836,36 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   throws, hold and restore, or the page's own mark-like comments (#2481: the round-trip fuzz holds
   their bytes).
 
+## The federation's designs
+
+- **SignedHop** (`designs/SignedHop.tla`, from the federation docs' Keys and signing page, the
+  machine README's one-use keys, and the federation changelog of #2358 and #2374): signed calls
+  between apps and the replay memory that checks them, and a signed request to a peer. A caller
+  signs calls, by a key the receiver lists for its own audience, a key it does not list, or for
+  another app, in step with the receiver's clock or ahead of it past the window; a call is
+  delivered (or captured and sent again) with its token and its older headers, with only one of
+  them, its first signature changed or not; time passes a tick at a time; the app's request to a
+  peer is answered with a document or a redirect. It says a delivery is accepted only when a listed
+  key signed it for this app, unchanged, inside its window, a bad token never saved by the older
+  headers (`Authentic`), a call is accepted at most once, in either form (`OnceEach`), a good new
+  call is refused for the memory exactly when as many calls as it holds are still inside their
+  window, so a full memory forgets no live call and an expired one makes room (`RefusedWhenFull`),
+  a call refused for a full memory has been said with `federation_replay_full` (`FullSaid`), a
+  signed request reaches only its peer (`OnlyThePeer`) and a redirect fails it, while the peer's
+  own answer is read (`RedirectFails`). It owes nothing: every step is a caller's, a delivery's,
+  the clock's or the app's. Its rig walks the real code (above) and found no difference from main.
+  It does not say yet: a delivery to another instance of the app (the memory is per process:
+  audience binding holds there), the calm mark (90%) below which a taken call ends the warning's
+  streak, a signed field other than the signature changed (it fails the signature as a changed
+  signature does), the nonce's shape, claims that do not parse, several keys of one peer, an
+  answer a replaced `fetch` brought back from elsewhere, and the thaw notice's own replay record.
+- **Not modelled yet** in the federation: a mount or a widget whose peer fails (its fallback or
+  boundary card, never a hang: `peer-unreachable.test.ts`, `peer-timeout.test.ts`), a peer's
+  document cache (one flight per key, stale served while one refreshes, dropped by a thaw:
+  `peer-flights.test.ts`), the thaw notices' outbox and their dedup by id, the deploy thaw's
+  machine (`federation_serve_deploy_thaw`, generated but read by no design), deferred holes over
+  federation (the shell's capability, renewed once), the peer probe, and shared state.
+
 ## Decisions
 
 Most of the build is choices, not lifecycles: a function of a few finite inputs, with no state, no
@@ -875,6 +927,8 @@ bug yet, tracked in #2375:
   recently used go first.
 - **Scope:** a close runs its children first, then aborts its signal, then the rest; it throws what
   cleanups threw, after all ran.
+- **Federation:** everything but signed calls, the replay memory and a signed request's redirect
+  (the list ends "The federation's designs", above).
 - **Not modelled at all:** `stage` (a close before the commit runs every `discard`, newest first;
   a build that lands later has its steps run at once; the commit is one step, refused until ready,
   once closed and after a first one; one that throws runs its `undo` steps, then the `discard`
