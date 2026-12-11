@@ -3605,6 +3605,10 @@
 			"reason": "one lowercase per attribute the render wrote on a held mark (a few at most); the bench's hold case runs with_attrs, and test/hold.test.ts proves every attribute shape (the callback is a closure: not replayable)"
 		},
 		{
+			"id": "packages/core/src/markup-walk.ts > tag_cut",
+			"reason": "one indexOf walk over the text a chunk ends in, from its first < that may open a tag: run once per chunk at most, and only when the chunk ends in text; test/scan-cuts-fuzz.test.ts in rewrite calls it on every cut"
+		},
+		{
 			"id": "packages/core/src/markup-walk.ts > MarkupCursor > get unclosed",
 			"reason": "a field read: whether the comment just handed out runs to the end of the input; the walk's benches run the cursor, and test/wire-markup-differential.test.ts reads it"
 		},

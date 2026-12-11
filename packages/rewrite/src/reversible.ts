@@ -37,6 +37,7 @@ import {
 	OG_HEAD,
 	OpenElements,
 	visit_attrs,
+	tag_cut,
 	ATTRS_HTML,
 	type Space,
 	type StandIns
@@ -991,7 +992,12 @@ function check_walk(html: string, form: boolean, emits: Emits | null): Failure {
 		}
 		if (at.unclosed) return { why: 'it ends inside a tag or comment', contested: false };
 		if (at.kind === 1 || at.kind === 2) height = open.height;
-		else if (at.kind === 0 && !at.raw && at.end === html.length && opens_at_end(html, at.start))
+		else if (
+			at.kind === 0 &&
+			!at.raw &&
+			at.end === html.length &&
+			tag_cut(html, at.start, at.end) !== -1
+		)
 			return { why: 'it ends inside a tag or comment', contested: false };
 	}
 	return left_open(at.open, height);
@@ -1109,15 +1115,6 @@ function blocked(open: OpenElements, name: string): string {
 		if (open.name_at(i) === name)
 			return `an open <${open.innermost_special}> keeps ${end} from closing it`;
 	return `${end} closes an element around it`;
-}
-
-function opens_at_end(html: string, from: number): boolean {
-	for (let lt = html.indexOf('<', from); lt !== -1; lt = html.indexOf('<', lt + 1)) {
-		if (lt + 1 === html.length) return true;
-		const c = html.charCodeAt(lt + 1);
-		if (is_alpha(c) || c === 33 || c === 47) return true;
-	}
-	return false;
 }
 
 // ─── settle ────────────────────────────────────────────────────────────────────────────────────────
