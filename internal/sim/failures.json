@@ -7414,6 +7414,10 @@
 			"why": "it cancels the body of an answer a replaced fetch brought back from another origin, of which nothing is read: the request reads as no answer either way. A cancel that fails leaves that body to the request's own end (the probe's scope aborts it when the probe ends): the probe answers the same either way."
 		},
 		{
+			"site": "packages/federation/src/peer.ts > drop_answer > reject:0",
+			"why": "it cancels the body of an origin's answer that a read let go because its asking request ended, of which nothing is read: the read ends unsaid either way. A cancel that fails leaves that body to the request's own end (the asking request aborts it): the read answers the same either way."
+		},
+		{
 			"site": "packages/federation/src/peer.ts > PeerHandle > endpoint > reject:0",
 			"why": "it cancels the body of a region answer a redirect led to, of which nothing is read: the hole fails either way. A cancel that fails leaves that body to the request's own end (its timeout or the asking request aborts it): the hole answers the same either way."
 		},
