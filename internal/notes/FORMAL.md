@@ -830,7 +830,7 @@ bug (another `decide` that gets it wrong the way the code could) that it must ca
 | Router CSS of a lazy page, in every order (#2443) | `packages/core/test/formal-router-css-orders.test.ts` | 32   | 2     | 3       |
 | A failed page request's stages (#2362, #2419)     | `packages/router/test/formal-decisions.test.ts`       | 160  | 7     | 7       |
 | A late part's error card (#2362)                  | `packages/router/test/formal-decisions.test.ts`       | 7    | 2     | 4       |
-| A render's end closes all (#2413, #2438)          | `packages/rewrite/test/formal-decisions.test.ts`      | 138  | 3     | 4       |
+| A render's end closes all (#2413, #2438)          | `packages/rewrite/test/formal-decisions.test.ts`      | 174  | 3     | 6       |
 
 The stages table's rows are a page inside two layouts, on a GET or a POST, with the stage that
 throws (none, the table-wide load, either layout's load, the page's load, or the action) and how
