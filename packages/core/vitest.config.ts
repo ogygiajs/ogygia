@@ -251,6 +251,10 @@ const FORMAL_RIG_FILES = [
  * lifetimes would each grow by one module.
  */
 const RIG_ENTRY = /^\/@formal-rig\/([\w-]+)\.js$/;
+const RIG_REQUESTED = new Set<string>();
+/** Whether the page has asked for the formal rig's entry `name` yet. */
+const formal_rig_requested: BrowserCommand<[name: string]> = (_ctx, name) =>
+	RIG_REQUESTED.has(name);
 function formal_rig_entries(): Plugin {
 	return {
 		name: 'formal-rig-entries',
@@ -259,6 +263,7 @@ function formal_rig_entries(): Plugin {
 			server.middlewares.use((req, res, next) => {
 				const name = RIG_ENTRY.exec(new URL(req.url ?? '/', 'http://rig').pathname)?.[1];
 				if (name === undefined) return next();
+				RIG_REQUESTED.add(name);
 				res.setHeader('content-type', 'text/javascript');
 				res.end(dedent`
 					import { rig_arrival, rig_called, rig_gate } from '/test/browser/fixtures/rig-hooks.ts';
@@ -409,6 +414,7 @@ export default defineConfig({
 							formal_rig_bugs,
 							formal_rig_clean,
 							formal_rig_say,
+							formal_rig_requested,
 							...(playwright_run() ? { drop_downloads, hold_downloads, keep_downloads } : {})
 						}
 					}

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { commands } from 'vitest/browser';
-import { NAME, rig_setup, rig_teardown, walks, type Plan } from './formal-rig.ts';
+import { NAME, SETTLE_MS, rig_setup, rig_teardown, walks, type Plan } from './formal-rig.ts';
 
 declare module 'vitest/browser' {
 	interface BrowserCommands {
@@ -21,7 +21,7 @@ test('a walk whose island code downloads slower than a step may take to settle s
 	);
 	expect(lands, 'a walk whose island code lands').toBeDefined();
 	await commands.hold_downloads(PROBE);
-	const sent = setTimeout(() => void commands.keep_downloads(PROBE), 6000);
+	const sent = setTimeout(() => void commands.keep_downloads(PROBE), SETTLE_MS + 1000);
 	try {
 		expect(await walks({ ...plan, walks: [lands!] }, true)).toEqual([]);
 	} finally {

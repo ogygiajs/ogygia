@@ -38,6 +38,7 @@ declare module 'vitest/browser' {
 			name: string
 		) => Promise<{ planted: string[]; today: string[]; unseen: string[] }>;
 		formal_rig_say: (line: string) => Promise<void>;
+		formal_rig_requested: (name: string) => Promise<boolean>;
 	}
 }
 
@@ -48,7 +49,7 @@ const entry_of = (gate: string): string => `/@formal-rig/${gate}.js`;
 /** How long a step may take to settle as the design does (a step that settles waits only until it
  *  does). It times the runtime's own work: a step where island code lands first waits for that
  *  code's download ({@link ARRIVE_MS}), which the design does not model. */
-const SETTLE_MS = 5000;
+export const SETTLE_MS = 5000;
 /** How long an entry the runtime asked for may take to arrive (it and every module it imports
  *  downloaded): a busy runner's dev server can take seconds over a module it transforms the first
  *  time. Past it, the download, or the runtime's import, is lost. */
@@ -681,8 +682,10 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 				note(differs(i, label(i), false));
 			} else if (act.kind === 'lands') {
 				const gate = regions.get(act.r)!.gate(act.v);
+				if (!(await asked(gate)))
+					return `${label(i)}: the runtime never asked for the island's code ${entry_of(gate)} in ${SETTLE_MS / 1000} s`;
 				if (!(await arrived(gate)))
-					return `${label(i)}: the island's code ${entry_of(gate)} never arrived in ${ARRIVE_MS / 1000} s (lost in its download, or never asked for)`;
+					return `${label(i)}: the island's code ${entry_of(gate)} was asked for but never arrived in ${ARRIVE_MS / 1000} s (lost in its download)`;
 				rig_gate(gate).resolve();
 			} else if (act.kind === 'turn') give_turn(regions.get(act.r)!.el);
 			else throw new Error(`formal rig: ${label(i)} is no step the rig takes`);
@@ -716,6 +719,16 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 		rig_on_call(null);
 		walking.clear();
 	}
+}
+
+/** Whether the page asked for the entry `gate` within {@link SETTLE_MS}. */
+async function asked(gate: string): Promise<boolean> {
+	const until = performance.now() + SETTLE_MS;
+	while (!(await commands.formal_rig_requested(gate))) {
+		if (performance.now() > until) return false;
+		await new Promise((r) => setTimeout(r, 20));
+	}
+	return true;
 }
 
 /** Whether the entry `gate` arrived within {@link ARRIVE_MS}. */
