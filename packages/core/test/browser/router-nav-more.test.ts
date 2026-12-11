@@ -5,7 +5,6 @@ import { lifeOf } from '@ogygia/machine';
 import { commands } from 'vitest/browser';
 import { scope } from '@ogygia/machine';
 import { it_with_network_routes } from './_browsers.ts';
-import { history_room } from './_history-budget.ts';
 import { in_head } from './_in-head.ts';
 import { link_boot } from '../../src/runtime/boot-link.ts';
 import { init } from '../../src/runtime/lazy-link.ts';
@@ -76,8 +75,7 @@ let handed: string[];
 /** the soft refreshes that handed the page to the browser */
 let reloads = 0;
 
-beforeEach(async () => {
-	await history_room();
+beforeEach(() => {
 	init(link_boot());
 	pages = {};
 	fetched.length = 0;
@@ -225,6 +223,8 @@ test('a back step puts its page where the visitor left it', async () => {
 		type: 'popstate',
 		pop: {
 			id: 'rn-pop-scroll',
+			line: 0,
+			index: 0,
 			url: new URL('/rn-pop-scroll', location.href),
 			scroll: { x: 0, y: 700 },
 			focus: null

@@ -5,7 +5,6 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Life } from '@ogygia/machine';
 import { commands } from 'vitest/browser';
 import { it_with_network_routes } from './_browsers.ts';
-import { history_room } from './_history-budget.ts';
 import { in_head } from './_in-head.ts';
 import { link_boot } from '../../src/runtime/boot-link.ts';
 import type { NavLink } from '../../src/runtime/boot-link.ts';
@@ -90,8 +89,7 @@ let handed: string[];
 /** the history move each hand-off asked for */
 let handed_moves: string[];
 
-beforeEach(async () => {
-	await history_room();
+beforeEach(() => {
 	init(link_boot());
 	pages = {};
 	fetched.length = 0;
@@ -328,6 +326,8 @@ test('a back step gives focus back to the element that had it when its entry was
 		type: 'popstate',
 		pop: {
 			id: 'rn-focus-back',
+			line: 0,
+			index: 0,
 			url: new URL('/rn-focus-back', location.href),
 			scroll: null,
 			focus: 'b2'
@@ -584,7 +584,7 @@ test('a back step reads the live head as written for the page on screen, not the
 	await go('/rn-back/a/c', {
 		push: false,
 		type: 'popstate',
-		pop: { id: 'rn-back', url, scroll: null, focus: null }
+		pop: { id: 'rn-back', line: 0, index: 0, url, scroll: null, focus: null }
 	});
 	expect(document.head.querySelector('link[rel="preload"]')).toBe(node);
 });
@@ -654,7 +654,14 @@ test('a back or forward step asks for the page as a history restore', async () =
 	await go('/rn-history', {
 		push: false,
 		type: 'popstate',
-		pop: { id: 'rn-history', url: new URL('/rn-history', location.href), scroll: null, focus: null }
+		pop: {
+			id: 'rn-history',
+			line: 0,
+			index: 0,
+			url: new URL('/rn-history', location.href),
+			scroll: null,
+			focus: null
+		}
 	});
 	expect(asked[0].get('x-ogygia-purpose')).toBe('history');
 });

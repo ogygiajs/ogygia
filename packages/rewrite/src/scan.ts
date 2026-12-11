@@ -2,7 +2,8 @@ import {
 	MarkupCursor,
 	OpenElements,
 	SCRIPT_RUN,
-	ScriptCut
+	ScriptCut,
+	tag_cut
 } from '@ogygia/core/internal/instruments';
 import {
 	ascii_lower,
@@ -16,24 +17,35 @@ import {
 /** Which element names a rewrite takes: a tag prefix, a list of tags, or a test on the name. */
 export type MatchSpec = string | readonly string[] | ((name: string) => boolean);
 
-/** A compiled {@link MatchSpec}: the test on a lower-case name, and the strings a chunk must hold
- *  for any element to match (`null`: no such strings, every chunk is read). */
+/** A compiled {@link MatchSpec}: the test on a lower-case name, the strings a chunk must hold for
+ *  any element to match (`null`: no such strings, every chunk is read), and the search for them in
+ *  any letter case, as the browser reads a tag's name. */
 export interface Matcher {
 	test: (name: string) => boolean;
 	needles: readonly string[] | null;
+	find: RegExp | null;
 }
 
 const MAX_NEEDLES = 8;
 
+function find_of(needles: readonly string[] | null): RegExp | null {
+	if (needles === null) return null;
+	if (needles.length === 0) return /(?!)/;
+	const alts: string[] = [];
+	for (const n of needles) alts.push(n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+	return new RegExp(alts.join('|'), 'i');
+}
+
 export function matcher(spec: MatchSpec): Matcher {
-	if (typeof spec === 'function') return { test: spec, needles: null };
+	if (typeof spec === 'function') return { test: spec, needles: null, find: null };
 	if (typeof spec === 'string') {
 		const prefix = ascii_lower(spec);
-		return { test: (name) => name.startsWith(prefix), needles: [`<${prefix}`] };
+		const needles = [`<${prefix}`];
+		return { test: (name) => name.startsWith(prefix), needles, find: find_of(needles) };
 	}
 	const names = new Set(spec.map(ascii_lower));
 	const needles = names.size <= MAX_NEEDLES ? [...names].map((n) => `<${n}`) : null;
-	return { test: (name) => names.has(name), needles };
+	return { test: (name) => names.has(name), needles, find: find_of(needles) };
 }
 
 export function union(matchers: readonly Matcher[]): Matcher {
@@ -44,7 +56,7 @@ export function union(matchers: readonly Matcher[]): Matcher {
 		else needles.push(...m.needles);
 	}
 	if (needles !== null && needles.length > MAX_NEEDLES) needles = null;
-	return { test: (name) => matchers.some((m) => m.test(name)), needles };
+	return { test: (name) => matchers.some((m) => m.test(name)), needles, find: find_of(needles) };
 }
 
 function test_name(m: Matcher, name: string): boolean | string {
@@ -214,7 +226,7 @@ function island_around(state: ScanState, csr: boolean): boolean {
 	return islands.length === 0 ? csr && !state.elements.body_ended : islands[islands.length - 1];
 }
 
-const NONE: Matcher = { test: () => false, needles: [] };
+const NONE: Matcher = { test: () => false, needles: [], find: find_of([]) };
 
 /** Elements whose children are text to the parser: a mark inside one is never a tag. */
 export const RAW_TEXT: ReadonlySet<string> = new Set([
@@ -265,8 +277,9 @@ export interface Split {
 
 export interface Scanned {
 	spans: Span[];
-	/** a matched element the chunk ends inside, if it started in this chunk */
-	split: Split | null;
+	/** the matched elements a chunk boundary cuts that this chunk says: one whose start tag the last
+	 *  chunk cut, and one the chunk ends inside that started in it */
+	splits: Split[];
 	/** the chunk ends where a script may go: outside every region, matched element, template,
 	 *  svg or math, and outside any tag, comment or raw text (`false` when it was not read) */
 	safe: boolean;
@@ -284,24 +297,23 @@ export interface Refused {
 	failed: string;
 }
 
-const NOTHING: Scanned = { spans: [], split: null, safe: false, frees: [], refused: [] };
+const NOTHING: Scanned = { spans: [], splits: [], safe: false, frees: [], refused: [] };
 
 /** May this chunk hold a match? A few native searches: a chunk that answers no is not read until a
  *  later chunk has one (what it opened or closed then decides that chunk's reading). */
 export function may_match(html: string, m: Matcher, state: ScanState): boolean {
 	if (state.open !== null) return true;
-	if (m.needles === null) return html.indexOf('-') !== -1;
-	for (const n of m.needles) if (html.indexOf(n) !== -1) return true;
+	if (m.find === null) return html.indexOf('-') !== -1;
+	if (m.find.test(html)) return true;
 	const pending = state.pending;
 	if (pending.length === 0) return false;
 	let reach = 0;
-	for (const n of m.needles) if (n.length - 1 > reach) reach = n.length - 1;
+	for (const n of m.needles ?? []) if (n.length - 1 > reach) reach = n.length - 1;
 	let before = '';
 	for (let i = pending.length - 1; i >= 0 && before.length < reach; i--)
 		before = pending[i] + before;
 	const edge = `${before.slice(-reach)}${html.slice(0, reach)}`;
-	for (const n of m.needles) if (edge.indexOf(n) !== -1) return true;
-	return false;
+	return m.find.test(edge);
 }
 
 /**
@@ -352,7 +364,7 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 	const frees: number[] = [];
 	const refused: Refused[] = [];
 	const elements = state.elements;
-	for (const at = new MarkupCursor(html, elements); at.next();) {
+	for (const at = new MarkupCursor(html, elements, null, true); at.next();) {
 		if (elements.doubts !== state.doubts && at.kind !== 0) {
 			state.doubts = elements.doubts;
 			state.doubt_at = near(html, at.end);
@@ -360,7 +372,8 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 		if (elements.contested !== '' && state.contested_at === '')
 			state.contested_at = near(html, at.end);
 		carry_from = -1;
-		if (at.kind === 0) carry_from = at.raw ? raw_from : opens_at(html, at.start, at.end);
+		if (at.kind === 0 && at.raw) carry_from = raw_from;
+		else if (at.kind === 0 && at.end === html.length) carry_from = tag_cut(html, at.start, at.end);
 		else if (at.kind === 2) raw_from = -1;
 		else if (at.unclosed) carry_from = at.start;
 		comment = at.kind === 3;
@@ -490,13 +503,13 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 		state.islands.length === 0 &&
 		!elements.foreign_open &&
 		state.templates === 0;
-	let split: Split | null =
-		open !== null && start !== -1 ? { name: open.name, failed: open.failed } : null;
+	const splits: Split[] = [];
 	const own: Span[] = [];
 	for (const s of spans)
 		if (s.start >= offset) own.push({ ...s, start: s.start - offset, end: s.end - offset });
-		else split ??= { name: s.name, failed: s.failed };
-	return { spans: own, split, safe, frees, refused };
+		else splits.push({ name: s.name, failed: s.failed });
+	if (open !== null && start !== -1) splits.push({ name: open.name, failed: open.failed });
+	return { spans: own, splits, safe, frees, refused };
 }
 
 function contested_why(state: ScanState): string {
@@ -522,14 +535,4 @@ function raw_carry(html: string, from: number, body: number, name: string): stri
 	if (name !== 'script') return `${html.slice(from, body)}${html.slice(want)}`;
 	const cut = new ScriptCut(html, body, want);
 	return `${html.slice(from, body)}${SCRIPT_STATES[cut.state]}${html.slice(cut.at)}`;
-}
-
-function opens_at(html: string, from: number, to: number): number {
-	if (to !== html.length) return -1;
-	for (let lt = html.indexOf('<', from); lt !== -1 && lt < to; lt = html.indexOf('<', lt + 1)) {
-		if (lt + 1 === to) return lt;
-		const c = html.charCodeAt(lt + 1) | 32;
-		if ((c >= 97 && c <= 122) || c === 33 || c === 47) return lt;
-	}
-	return -1;
 }

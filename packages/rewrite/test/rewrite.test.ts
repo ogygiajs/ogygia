@@ -60,6 +60,24 @@ function chunked(defs: (ElementRewrite | PageRewrite)[], event = event_of()) {
 }
 
 describe('element rewrites: what goes to render', () => {
+	it('a matched element written in upper case, with an upper-case attribute and end tag, goes to render, alone in its chunk or beside one in lower case, and by a list of names in any case (#2814)', async () => {
+		for (const [match, body] of [
+			['demo-', '<DEMO-CARD>a</DEMO-CARD>'],
+			['demo-', '<DEMO-CARD TITLE="t">a</DEMO-CARD>'],
+			['demo-', '<Demo-Card>a</Demo-Card><demo-card>b</demo-card>'],
+			[['DEMO-CARD'], '<demo-CARD>a</demo-CARD>']
+		] as const) {
+			const seen: RewriteElement[][] = [];
+			const { chunk, failed } = chunked([{ ...scoped(seen), match }]);
+			await chunk(doc(body));
+			expect(
+				seen.flat().map((el) => el.name),
+				body
+			).toEqual(body.includes('<demo-card>') ? ['demo-card', 'demo-card'] : ['demo-card']);
+			expect(failed, body).toEqual([]);
+		}
+	});
+
 	it('only the outermost match goes, with marks numbered from 0, and equal elements render once', async () => {
 		const seen: RewriteElement[][] = [];
 		const { chunk } = chunked([scoped(seen)]);
@@ -498,6 +516,17 @@ describe('element rewrites: the restore', () => {
 		}
 	);
 
+	it('a chunk that starts in the rest of an element whose start tag the last chunk cut and ends inside another says both split (#2815)', async () => {
+		const { chunk, failed } = chunked([scoped()]);
+		await chunk('<!doctype html><html><head></head><body><p><', { done: false });
+		await chunk('demo-a>a</demo-a><demo-b>b', { done: false });
+		await chunk('</demo-b></body></html>');
+		expect(failed.map((f) => `${f.code} ${f.name}`).sort()).toEqual([
+			'rewrite_element_split demo-a',
+			'rewrite_element_split demo-b'
+		]);
+	});
+
 	it('a host whose own root comes in the next chunk is said as split and left as written; the host in that root renders with its plan (#2544)', async () => {
 		const { chunk, failed } = chunked([scoped()]);
 		const head = `<!doctype html><html><head></head><body><ogygia-region entry="./a.js" data-og-fp="f1"><demo-card>`;
@@ -856,7 +885,7 @@ describe('element rewrites: failures cost only the element', () => {
 	it('rule_rewrite_outside_unplaced: something to write outside templates with no element it is for is said with the rule’s code, not dropped quietly', () => {
 		new Outside({ outside: '' } as never, {
 			spans: [],
-			split: null,
+			splits: [],
 			safe: true,
 			frees: [],
 			refused: []
@@ -884,7 +913,7 @@ describe('element rewrites: failures cost only the element', () => {
 		};
 		const outside = new Outside({ outside: '<meta name="w">' } as never, {
 			spans: [span],
-			split: null,
+			splits: [],
 			safe: true,
 			frees: [html.indexOf('</template>') + 11],
 			refused: []

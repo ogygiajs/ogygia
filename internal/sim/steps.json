@@ -529,6 +529,66 @@
 			"reason": "a live region taken off the page while its island loads: the sweep meets it only by luck (missing from 2 of the 5 nightly sweeps before 2026-11-18)",
 			"test": "packages/core/test/browser/live-region-leaves.test.ts",
 			"name": "a live region taken off the page while its island loads goes back to rest, and nothing hydrates"
+		},
+		{
+			"step": "history place: none -> on",
+			"reason": "new with #2807: the sim's fake browser has no guard that cancels a Back or Forward, and no entries from before the router, so it takes only the plain steps; a browser test walks every one",
+			"test": "packages/core/test/browser/router-history-guard.test.ts",
+			"name": "Backs and Forwards over entries from before the router take every step of the history place, and the page’s entry is never one of those"
+		},
+		{
+			"step": "history place: on -> on",
+			"reason": "new with #2807: the sim's fake browser has no guard that cancels a Back or Forward, and no entries from before the router, so it takes only the plain steps; a browser test walks every one",
+			"test": "packages/core/test/browser/router-history-guard.test.ts",
+			"name": "Backs and Forwards over entries from before the router take every step of the history place, and the page’s entry is never one of those"
+		},
+		{
+			"step": "history place: on -> off",
+			"reason": "new with #2807: the sim's fake browser has no guard that cancels a Back or Forward, and no entries from before the router, so it takes only the plain steps; a browser test walks every one",
+			"test": "packages/core/test/browser/router-history-guard.test.ts",
+			"name": "Backs and Forwards over entries from before the router take every step of the history place, and the page’s entry is never one of those"
+		},
+		{
+			"step": "history place: on -> returning",
+			"reason": "new with #2807: the sim's fake browser has no guard that cancels a Back or Forward, and no entries from before the router, so it takes only the plain steps; a browser test walks every one",
+			"test": "packages/core/test/browser/router-history-guard.test.ts",
+			"name": "Backs and Forwards over entries from before the router take every step of the history place, and the page’s entry is never one of those"
+		},
+		{
+			"step": "history place: off -> on",
+			"reason": "new with #2807: the sim's fake browser has no guard that cancels a Back or Forward, and no entries from before the router, so it takes only the plain steps; a browser test walks every one",
+			"test": "packages/core/test/browser/router-history-guard.test.ts",
+			"name": "Backs and Forwards over entries from before the router take every step of the history place, and the page’s entry is never one of those"
+		},
+		{
+			"step": "history place: off -> off",
+			"reason": "new with #2807: the sim's fake browser has no guard that cancels a Back or Forward, and no entries from before the router, so it takes only the plain steps; a browser test walks every one",
+			"test": "packages/core/test/browser/router-history-guard.test.ts",
+			"name": "Backs and Forwards over entries from before the router take every step of the history place, and the page’s entry is never one of those"
+		},
+		{
+			"step": "history place: off -> returning",
+			"reason": "new with #2807: the sim's fake browser has no guard that cancels a Back or Forward, and no entries from before the router, so it takes only the plain steps; a browser test walks every one",
+			"test": "packages/core/test/browser/router-history-guard.test.ts",
+			"name": "Backs and Forwards over entries from before the router take every step of the history place, and the page’s entry is never one of those"
+		},
+		{
+			"step": "history place: returning -> on",
+			"reason": "new with #2807: the sim's fake browser has no guard that cancels a Back or Forward, and no entries from before the router, so it takes only the plain steps; a browser test walks every one",
+			"test": "packages/core/test/browser/router-history-guard.test.ts",
+			"name": "Backs and Forwards over entries from before the router take every step of the history place, and the page’s entry is never one of those"
+		},
+		{
+			"step": "history place: returning -> off",
+			"reason": "new with #2807: the sim's fake browser has no guard that cancels a Back or Forward, and no entries from before the router, so it takes only the plain steps; a browser test walks every one",
+			"test": "packages/core/test/browser/router-history-guard.test.ts",
+			"name": "Backs and Forwards over entries from before the router take every step of the history place, and the page’s entry is never one of those"
+		},
+		{
+			"step": "history place: returning -> returning",
+			"reason": "new with #2807: the sim's fake browser has no guard that cancels a Back or Forward, and no entries from before the router, so it takes only the plain steps; a browser test walks every one",
+			"test": "packages/core/test/browser/router-history-guard.test.ts",
+			"name": "Backs and Forwards over entries from before the router take every step of the history place, and the page’s entry is never one of those"
 		}
 	],
 	"dead": []
