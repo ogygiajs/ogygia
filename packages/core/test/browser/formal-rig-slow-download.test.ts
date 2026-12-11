@@ -1,5 +1,6 @@
-import { afterAll, beforeAll, expect, test } from 'vitest';
+import { afterAll, beforeAll, expect } from 'vitest';
 import { commands } from 'vitest/browser';
+import { it_with_network_routes } from './_browsers.ts';
 import { NAME, SETTLE_MS, rig_setup, rig_teardown, walks, type Plan } from './formal-rig.ts';
 
 declare module 'vitest/browser' {
@@ -14,7 +15,7 @@ afterAll(rig_teardown);
 
 const PROBE = '/fixtures/RigProbe.svelte';
 
-test('a walk whose island code downloads slower than a step may take to settle still takes the design’s steps (#2798)', async () => {
+it_with_network_routes('a walk whose island code downloads slower than a step may take to settle still takes the design’s steps (#2798)', async () => {
 	const plan: Plan = await commands.formal_rig(NAME);
 	const lands = plan.walks.find((path) =>
 		path.some((s) => (plan.states[s]!.call as { kind: string }).kind === 'module')
