@@ -3,6 +3,7 @@
  * Used by Region's lake branch for `render: 'live'`. Client build gets a stub that returns ''.
  */
 import { signing_key } from './signing-key.ts';
+import { is_stranger } from './hole-view.ts';
 import {
 	session_cookie,
 	region_ttl,
@@ -52,6 +53,11 @@ function current_request(): Request | null {
 	} catch {
 		return null;
 	}
+}
+
+function in_public_render(): boolean {
+	const request = current_request();
+	return request !== null && is_stranger(request);
 }
 
 /** The app's capability lifetime, bound to its settings: every hole it signs (these, and the
@@ -142,14 +148,18 @@ export function reuse_known_region(fp: string): boolean {
  *   can't be re-pointed at a longer browser cache.
  * @param wakes the hole's component hydrates over its answer: signed as `w=1`, so the endpoint
  *   renders the answer inside an island, as the hydrate does (#906)
+ * @param s_max_age a public hole's shared-cache lifetime, signed as `smax` (server/hole-view.ts)
  */
 export function mint_region_capability(
 	entry: string,
 	payload: string,
 	ttl = 0,
-	wakes = false
+	wakes = false,
+	s_max_age = 0
 ): string {
-	const session = region_session();
+	const inside = in_public_render();
+	const shared = s_max_age > 0 || inside;
+	const session = shared ? '' : region_session();
 	// The app's one lifetime rule (server/capability-lifetime.ts): prerender-grade on a stored or
 	// prerendered page (props are public in the HTML; session sealed empty there), past the shared
 	// cache's life for an anonymous hole on a cacheable document, else the short `ttl` window.
@@ -157,12 +167,21 @@ export function mint_region_capability(
 	const key = signing_key();
 	// A hole is dynamic by default (`ttl` 0 → the handle answers `no-store`); a positive `ttl` opts
 	// into a `private, max-age=ttl` browser cache. Empty string when 0 keeps the MAC field stable.
-	const ttl_field = ttl > 0 ? String(Math.floor(ttl)) : '';
+	const browser_keeps = ttl > 0 && !(inside && s_max_age === 0);
+	const ttl_field = browser_keeps ? String(Math.floor(ttl)) : '';
 	// `r`: what the endpoint renders (the component), signed — a build that no longer has this `id`
 	// (another schedule, preset or salt) still answers it (compiler/region/identity.ts `renderId`)
 	const render = region_render[entry] ?? '';
 	// for the app's islands endpoint (its audience), without the base: the handle matches by suffix
-	const claim = { id: entry, payload, session, ttl: ttl_field, render, wakes: wakes ? '1' : '' };
+	const claim = {
+		id: entry,
+		payload,
+		session,
+		ttl: ttl_field,
+		render,
+		wakes: wakes ? '1' : '',
+		smax: shared ? String(Math.floor(s_max_age)) : ''
+	};
 	const sig = region_sign(key.secret, islands_endpoint(), exp, claim);
 	if (DEVTOOLS)
 		record_server_event({ domain: 'server', name: 'server.capability.minted', id: entry, ttl });
@@ -184,7 +203,8 @@ export function mint_server_region(
 	props: Record<string, unknown>,
 	ttl = 0,
 	/** the hole wakes (`wake` on a `render: 'deferred'` mark) */
-	wakes = false
+	wakes = false,
+	s_max_age = 0
 ): string {
 	ensure_prop_kinds();
 	// (decoded fresh at the endpoint, never by id: place form keeps the address the same per render)
@@ -202,7 +222,7 @@ export function mint_server_region(
 			max: MAX_REGION_PROPS_LEN
 		});
 	}
-	return mint_region_capability(entry, payload, ttl, wakes);
+	return mint_region_capability(entry, payload, ttl, wakes, s_max_age);
 }
 
 /** HMAC-signed `<endpoint>?id&props&exp&sig` (`handle({ endpoint })`, default `/__ogygia__`) for re-rendering `entry` with `props`. */

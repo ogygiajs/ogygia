@@ -17,18 +17,19 @@ const MAX_BATCH = 32;
 export const CLOCK_SKEW_SEC = 300;
 
 const REGION_CALL_RE = /[?&]id=/;
+const PUBLIC_HOLE_RE = /&smax=[1-9]/;
 
 /** A set of holes as requests: the batches, each a list of endpoints that share one path (it is
  *  POSTed there), and the holes that go alone. */
 export type BatchGroups = { batches: string[][]; alone: string[] };
 
 /**
- * Can this hole ride a batch, whatever the clock says? Not one the browser may keep: a `ttl` hole's
- * GET is cacheable, a batch POST never is. (Whether its capability expired is the browser clock's
+ * Can this hole ride a batch, whatever the clock says? Not one a cache may keep: a `ttl` hole's GET
+ * is cacheable by the browser and a public (`smax`) one by a CDN, a batch POST never is. (Whether its capability expired is the browser clock's
  * to say: ./runtime/region-endpoint-url.ts `joins_batch`.)
  */
 export function batchable(endpoint: string): boolean {
-	return !endpoint.includes('&ttl=');
+	return !endpoint.includes('&ttl=') && !PUBLIC_HOLE_RE.test(endpoint);
 }
 
 /**

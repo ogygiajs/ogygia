@@ -34,6 +34,13 @@ import { is_region_ttl, is_signed_number, region_verify } from './capability-che
 import { expiry_refusal } from './shared-cache.ts';
 import { app_lifetime } from './region-endpoint.ts';
 import { cut_render, mark_cut } from './personal-response.ts';
+import {
+	HOLE_CACHE,
+	hole_view,
+	is_stranger,
+	public_cache_off,
+	say_public_leak
+} from './hole-view.ts';
 import { create_region_request, type RegionRequest } from './region-request.ts';
 import { render_cache_key, cached_render, type RenderKey } from './render-cache.ts';
 import { render as render_policy } from '../policies.ts';
@@ -136,6 +143,7 @@ interface Capability {
 	v: string;
 	ttl: string;
 	wakes: string;
+	smax: string;
 	sig: string;
 	k: string | null;
 }
@@ -147,7 +155,8 @@ function claim_of(cap: Capability, session: string): RegionClaim {
 		session,
 		ttl: cap.ttl,
 		render: cap.render,
-		wakes: cap.wakes
+		wakes: cap.wakes,
+		smax: cap.smax
 	};
 }
 
@@ -160,9 +169,14 @@ function capability_of(params: URLSearchParams): Capability {
 		v: params.get('v') ?? '',
 		ttl: params.get('ttl') ?? '',
 		wakes: params.get('w') ?? '',
+		smax: params.get('smax') ?? '',
 		sig: params.get('sig') ?? '',
 		k: params.get('k')
 	};
+}
+
+function is_public(cap: Capability): boolean {
+	return cap.smax !== '' && cap.smax !== '0';
 }
 
 function capability_target(cap: Capability): string | null {
@@ -420,11 +434,12 @@ export class IslandsEndpoint {
 		payload: string,
 		wakes: boolean,
 		event: RequestEvent,
+		session: string,
 		ttl: number,
 		reads_page_data: boolean
 	): Promise<{ key: RenderKey; ttl: number } | undefined> {
 		if (ttl <= 0) return undefined;
-		observe_reads(event, facts_of(event.request).reads);
+		if (!is_stranger(event.request)) observe_reads(event, facts_of(event.request).reads);
 		let facts: string | null = null;
 		if (reads_page_data) {
 			await kit_page_ready(true);
@@ -434,7 +449,7 @@ export class IslandsEndpoint {
 		const key = render_cache_key(
 			id,
 			payload,
-			this.#region_session(event),
+			session,
 			reads_page_data ? page_url_of(event).href : null,
 			wakes,
 			facts
@@ -442,9 +457,15 @@ export class IslandsEndpoint {
 		return { key, ttl };
 	}
 
-	/** The session cookie value sealed into a region capability (empty when no `sessionCookie` is
-	 *  configured) — the same read the MAC verify uses, and the per-user part of the render-cache key. */
-	#region_session(event: RequestEvent): string {
+	/** The session cookie value sealed into a region capability — the same read the MAC verify uses.
+	 *  Empty when no `sessionCookie` is configured, and for an address that is everyone's (`smax`: a
+	 *  public hole's, or one inside it). */
+	#sealed_session(cap: Capability, event: RequestEvent): string {
+		return cap.smax === '' ? this.#visitor_session(event) : '';
+	}
+
+	/** The visitor's session cookie: the per-user part of the render-cache key. */
+	#visitor_session(event: RequestEvent): string {
 		return session_cookie ? (event.cookies.get(session_cookie) ?? '') : '';
 	}
 
@@ -469,6 +490,7 @@ export class IslandsEndpoint {
 			(cap.render !== '' && !is_region_id(cap.render)) ||
 			cap.payload.length > MAX_REGION_PROPS_LEN ||
 			!is_region_ttl(cap.ttl) ||
+			!is_region_ttl(cap.smax) ||
 			!is_signed_number(cap.exp, REGION_EXP_DIGITS) ||
 			cap.v !== REGION_CAPABILITY_VERSION ||
 			(cap.wakes !== '' && cap.wakes !== '1')
@@ -492,9 +514,10 @@ export class IslandsEndpoint {
 	 * tuple verifies with an empty session: nothing session-bound is ever renewed, and only a URL the
 	 * app itself put in public HTML can be. The caller has already gated shape + the renew window
 	 * and charged the probe budget. Returns the fresh `exp` + `sig`.
+	 * An address that is everyone's (`smax`) is sealed to no session, so any visitor may renew it.
 	 */
 	#renew_capability(cap: Capability, event: RequestEvent): Capability | null {
-		if (this.#region_session(event) !== '') return null;
+		if (this.#sealed_session(cap, event) !== '') return null;
 		const key = signing_key();
 		const claim = claim_of(cap, '');
 		const late = app_lifetime.renew_window;
@@ -512,7 +535,7 @@ export class IslandsEndpoint {
 	/** THE auth check: the region capability's signature, for this endpoint, sealed to the session
 	 *  cookie (if any), with its render identity inside when it has one (server/hmac.ts). */
 	#verify_region_mac(cap: Capability, event: RequestEvent): boolean {
-		const claim = claim_of(cap, this.#region_session(event));
+		const claim = claim_of(cap, this.#sealed_session(cap, event));
 		return region_verify(signing_key().secret, islands_endpoint(), cap.v, cap.exp, claim, cap.sig);
 	}
 
@@ -584,7 +607,7 @@ export class IslandsEndpoint {
 		const cap = capability_of(new URLSearchParams(endpoint.slice(q + 1)));
 		const { id, payload, sig } = cap;
 
-		if (this.#capability_precheck(cap) || !r.go('prechecked')) return null;
+		if (is_public(cap) || this.#capability_precheck(cap) || !r.go('prechecked')) return null;
 		if (!r.go('probed') || (ip !== undefined && this.#host.probe_rate.limited(ip))) return null;
 		if (!this.#verify_region_mac(cap, event) || !r.go('verified')) return null;
 		if (!r.go('charged') || (ip !== undefined && this.#host.render_over(ip))) return null;
@@ -600,7 +623,16 @@ export class IslandsEndpoint {
 		const ttl = Number(cap.ttl) || 0;
 		const reads_page_data = this.#host.reads_page_data(target);
 		const wakes = cap.wakes === '1';
-		const cache = await this.#hole_cache(target, payload, wakes, event, ttl, reads_page_data);
+		const session = this.#visitor_session(event);
+		const cache = await this.#hole_cache(
+			target,
+			payload,
+			wakes,
+			event,
+			session,
+			ttl,
+			reads_page_data
+		);
 		// (the profiler logs each batched hole as its own hole request — only when one listens)
 		const stats = batch && has_batch_hole_listener();
 		const t0 = stats ? clock.mono() : 0;
@@ -715,7 +747,7 @@ export class IslandsEndpoint {
 		if (renewal) {
 			const fresh = this.#renew_capability(cap, event);
 			if (!fresh)
-				return region_denied(this.#region_session(event) !== '' ? 'renew-session' : 'sig');
+				return region_denied(this.#sealed_session(cap, event) !== '' ? 'renew-session' : 'sig');
 			cap = fresh;
 			renewed = url.pathname + capability_query(cap, cap.exp, cap.sig, cap.k ?? '');
 		} else {
@@ -728,11 +760,26 @@ export class IslandsEndpoint {
 		}
 		if (!r.go('verified')) return region_denied('sig');
 
-		// Cache policy travels signed in the URL: a positive `ttl` opts this hole into a private browser
-		// cache; absent/0 keeps it dynamic (`no-store`). A hole is fresh-per-request by default. A
-		// renewed answer is never cached under its ttl: the browser would keep serving it for the OLD
-		// (expired) address the runtime is moving off.
-		const cache_control = ttl_raw && !renewed ? `private, max-age=${Number(ttl_raw)}` : 'no-store';
+		const shared = is_public(cap);
+		const off = shared && public_cache_off();
+		const policy = (leaked: boolean): string => {
+			const row = {
+				renewed: renewed !== null,
+				shared,
+				browser: ttl_raw !== '' && ttl_raw !== '0',
+				leaked,
+				off
+			};
+			const max_age = Number(ttl_raw) || 0;
+			switch (HOLE_CACHE.decide(row)) {
+				case 'public':
+					return `public, max-age=${max_age}, s-maxage=${Number(cap.smax)}`;
+				case 'private':
+					return `private, max-age=${max_age}`;
+				case 'no-store':
+					return 'no-store';
+			}
+		};
 		/** The fresh capability rides every successful answer to a renewal (the 204 too). */
 		const renew_headers: Record<string, string> = renewed ? { 'x-ogygia-capability': renewed } : {};
 
@@ -760,25 +807,37 @@ export class IslandsEndpoint {
 		if (!props) return region_denied('props');
 
 		const ttl = Number(ttl_raw) || 0;
-		const reads_page_data = this.#host.reads_page_data(target);
-		need_page_keys(event.request, this.#page_keys(target, payload), url.searchParams.get('pv'));
+		const view = hole_view(shared, event);
+		const reads_page_data = !shared && this.#host.reads_page_data(target);
+		if (!shared)
+			need_page_keys(event.request, this.#page_keys(target, payload), url.searchParams.get('pv'));
 		const wakes = cap.wakes === '1';
-		const cache = await this.#hole_cache(target, payload, wakes, event, ttl, reads_page_data);
+		const session = shared ? '' : this.#visitor_session(event);
+		const cache = await view.run(() =>
+			this.#hole_cache(target, payload, wakes, view.event, session, off ? 0 : ttl, reads_page_data)
+		);
 		const timing: { queue_ms?: number; render_ms?: number } = {};
 		let outcome: 'hit' | 'miss' | 'none' = 'none';
 		if (!r.go('rendering')) return region_response('Region render failed', { status: 500 });
-		const body = await this.#render_component(
-			id,
-			target,
-			load,
-			props,
-			wakes,
-			cache,
-			(o) => (outcome = o),
-			timing,
-			event.url,
-			reads_page_data
+		const body = await view.run(() =>
+			this.#render_component(
+				id,
+				target,
+				load,
+				props,
+				wakes,
+				cache,
+				(o) => (outcome = o),
+				timing,
+				event.url,
+				reads_page_data
+			)
 		);
+		const cache_policy = (): string => {
+			const read = view.leaked();
+			if (read !== null) say_public_leak(region_name?.[target] ?? target, read);
+			return policy(read !== null);
+		};
 		// (the profiler's hole economics, with the wait for a render slot: a hole's time on the
 		// server is its queue AND its render)
 		record_hole_stats(event.request, {
@@ -796,6 +855,7 @@ export class IslandsEndpoint {
 		// credentials: the profiler's logged-in user): no other visitor's answer tells how loaded the
 		// server is
 		const timed =
+			!shared &&
 			timing.queue_ms !== undefined &&
 			(dev_server() ||
 				(DEVTOOLS && event.cookies.get(DEVTOOLS_COOKIE) === DEVTOOLS_ON) ||
@@ -814,7 +874,7 @@ export class IslandsEndpoint {
 			// (its hole's own policy, like its answer would carry: a 204 is cacheable by default)
 			return region_response(null, {
 				status: 204,
-				headers: { 'cache-control': cache_control, ...renew_headers }
+				headers: { 'cache-control': cache_policy(), ...renew_headers }
 			});
 
 		if (body.length > MAX_REGION_BODY) return region_denied('oversize');
@@ -827,8 +887,9 @@ export class IslandsEndpoint {
 		// The app's own pass, on the fully assembled answer (the runtime restores what it moved before
 		// the answer goes in). Runs on the final body, so HEAD's `content-length` below and the GET
 		// body agree.
-		const pass = this.#host.pass(event);
-		if (pass) html = await pass.region(html);
+		const pass = view.run(() => this.#host.pass(view.event));
+		if (pass) html = await view.run(() => pass.region(html));
+		const cache_control = cache_policy();
 		const cut = cut_render(facts_of(event.request), pass?.cut?.() ?? null);
 
 		if (method === 'HEAD') {
@@ -851,10 +912,6 @@ export class IslandsEndpoint {
 				status: 200,
 				headers: {
 					'content-type': 'text/html; charset=utf-8',
-					// Per-hole policy signed into the URL (see `cache_control` above). A hole is `no-store`
-					// (dynamic) unless it opts into caching via its preset's `maxAge`, which mints a positive
-					// `ttl` → `private, max-age=ttl`. `private` keeps shared/CDN caches out (responses are
-					// cookie-personalized) while still letting THIS browser reuse the response.
 					'cache-control': cache_control,
 					...renew_headers,
 					...server_timing

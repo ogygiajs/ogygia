@@ -567,7 +567,8 @@ A dependency ships islands, marked components, or whole route tables by declarin
 `ogygia({ … })` keys — the root IS the region system. Retired keys (`regions`, `regionTtl`, `preload`, `continuity`, `content`, `freeze`, `devtools`, `profiler`) are hard errors naming the new spelling, never aliases:
 
 - `visible: { margin }` — default rootMargin for `visible` islands/holes
-- `presets: { name: { render, wake, fetch, margin, maxAge, onExpire, revalidate, keep, prefetch, stitch } }` — named dial bundles (`with { preset: 'name' }`)
+- `presets: { name: { render, wake, fetch, margin, maxAge, sMaxAge, public, onExpire, revalidate, keep, prefetch, stitch } }` — named dial bundles (`with { preset: 'name' }`)
+- CDN-cached hole: `{ render: 'deferred', sMaxAge: '5m', public: 'same-for-every-visitor' }` → `public, s-maxage=300`. The hole renders as a logged-out visitor (no cookies, personal headers, `locals`, address or `page.data`); reading one → `no-store` + `public_hole_read_visitor`. Never put per-user data in a module variable it reads. Kill switch: env `OGYGIA_PUBLIC_CACHE=off`
 - `ttl: 3600` — capability-URL lifetime in seconds (clamped 60–86400); anonymous holes on a page a load marks shared-cacheable (`setHeaders({ 'cache-control': 'public, s-maxage=…' })`) are signed for the page's cache life, and a hole on an older cached copy renews itself (`&renew=1`) when it wakes
 - `maxPageAge` — how long after expiry a cached page's anonymous hole may still renew (default 8 days, `0` = off)
 - `router: false | { viewTransitions?, forms?, serverDelta? }` (defaults true/true/false)

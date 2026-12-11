@@ -8,7 +8,8 @@
  * - `rule_kept_unkeyed_read`: a kept render read nothing its key does not cover (a per-visitor read
  *   in an anonymous render, #434).
  * - `rule_region_answer_shared`: every region endpoint answer says `Referrer-Policy: no-referrer`
- *   and a `Cache-Control` no shared cache keeps (`no-store` or `private`).
+ *   and a `Cache-Control` no shared cache keeps (`no-store` or `private`), unless its capability
+ *   is a public one; a shared answer sets no cookie.
  * - `rule_capability_not_path`: every minted capability URL is a same-origin path.
  * - `rule_hole_page_read_unpredicted`: a render whose page look-up the build skipped (seed shaping
  *   said its tree reads no `page.data`) reads no key of it.
@@ -51,8 +52,9 @@ class Breaks {
 const B = new Breaks();
 
 /** Why a region endpoint answer is unsafe to send, or null: it must keep its capability out of
- *  every Referer (`no-referrer`) and out of every shared cache (`no-store`, or `private`). */
-export function region_answer_unsafe(res: Response): string | null {
+ *  every Referer (`no-referrer`) and out of every shared cache (`no-store`, or `private`) unless
+ *  its capability is a public one (`shared`), and then it sets no cookie. */
+export function region_answer_unsafe(res: Response, shared = false): string | null {
 	const referrer = res.headers.get('referrer-policy');
 	if (referrer !== 'no-referrer') return `referrer-policy: ${referrer ?? '(none)'}`;
 	const cache = res.headers.get('cache-control');
@@ -61,23 +63,26 @@ export function region_answer_unsafe(res: Response): string | null {
 		.toLowerCase()
 		.split(',')
 		.map((d) => d.trim().split('=')[0]);
-	if (
-		!(directives.includes('no-store') || directives.includes('private')) ||
-		directives.includes('public') ||
-		directives.includes('s-maxage')
-	)
-		return `cache-control: ${cache}`;
+	const closed =
+		(directives.includes('no-store') || directives.includes('private')) &&
+		!directives.includes('public') &&
+		!directives.includes('s-maxage');
+	if (closed) return null;
+	if (!shared || !directives.includes('public')) return `cache-control: ${cache}`;
+	if (res.headers.has('set-cookie')) return 'set-cookie on a shared answer';
 	return null;
 }
 
 /** A region endpoint answer is about to leave: one without its headers breaks the rule. */
-export function note_region_answer(path: string, res: Response): void {
-	if (!installed) return;
-	const why = region_answer_unsafe(res);
-	if (why === null) return;
-	if (B.answers.length < 10) B.answers.push(`${path} (${res.status}): ${why}`);
-	check_soon();
-}
+export const note_region_answer: (path: string, res: Response, shared?: boolean) => void = $rules(
+	function note_region_answer(path: string, res: Response, shared = false): void {
+		if (!installed) return;
+		const why = region_answer_unsafe(res, shared);
+		if (why === null) return;
+		if (B.answers.length < 10) B.answers.push(`${path} (${res.status}): ${why}`);
+		check_soon();
+	}
+);
 
 /** A capability was minted: one that is not a same-origin path (`/…`, never `//…`) breaks the rule. */
 export function note_minted_capability(url: string): void {

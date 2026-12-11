@@ -829,7 +829,7 @@ class OgygiaHandle {
 			event.request.method.toUpperCase() === 'POST'
 				? await islands.render_batch(event)
 				: await islands.render_region(event);
-		if (RULES) note_region_answer(event.url.pathname, answer);
+		note_region_answer(event.url.pathname, answer, event.url.searchParams.has('smax'));
 		return answer;
 	}
 

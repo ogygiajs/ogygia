@@ -81,8 +81,8 @@ export class Hmac {
 export const sign: typeof Hmac.sign = Hmac.sign.bind(Hmac);
 export const verify: typeof Hmac.verify = Hmac.verify.bind(Hmac);
 
-/** What a region capability signs beside its expiry (the URL's `id`, `props`, `ttl`, `r`, `w`, and
- *  the session cookie it is sealed to; `''` where it has none). */
+/** What a region capability signs beside its expiry (the URL's `id`, `props`, `ttl`, `r`, `w`,
+ *  `smax`, and the session cookie it is sealed to; `''` where it has none). */
 export interface RegionClaim {
 	id: string;
 	payload: string;
@@ -91,6 +91,9 @@ export interface RegionClaim {
 	render: string;
 	/** `'1'`: the hole's component hydrates over the answer (#906); `''` when it does not */
 	wakes: string;
+	/** a public hole's shared-cache lifetime in seconds; `''` `'0'` for a hole inside one (everyone's address, its visitor's answer); absent or `''`
+	 *  for any other hole */
+	smax?: string;
 }
 
 // A capability per secret and lateness (a renewal checks an expired one): both process constants.
@@ -131,7 +134,8 @@ export const claim_fields = (c: RegionClaim): string[] => [
 	c.session,
 	c.ttl,
 	c.render,
-	c.wakes
+	c.wakes,
+	...(c.smax ? [c.smax] : [])
 ];
 
 /** Two lowercase-hex strings of one length, compared in constant time. */
