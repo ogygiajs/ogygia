@@ -105,7 +105,7 @@ function take(res: Response, s: State, t: State): string | null {
 	}
 	res.found += r.spans.length;
 	res.refused += r.refused.length;
-	res.split += r.split === null ? 0 : 1;
+	res.split += r.splits.length;
 	res.safe = r.safe;
 	const got = [
 		`found ${res.found}, refused ${res.refused}, split ${res.split}, safe ${res.safe}`,
