@@ -21,7 +21,7 @@
  */
 import { generateKeyPairSync } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import type { AddressInfo, Socket } from 'node:net';
 import { vi } from 'vitest';
 import type { Nonces } from '@ogygia/machine';
 
@@ -89,12 +89,18 @@ const SIGNER: Record<string, { priv: string; aud: string }> = {
 };
 
 /** The two local servers a hop reaches: the peer, which answers as the design says, and elsewhere,
- *  where its redirect points, which notes every signed request it hears. */
-const net = { answer: 'doc', heard_elsewhere: false };
+ *  where its redirect points, which notes every signed request it hears. A request sent on a socket
+ *  kept from an earlier one is counted, and fails the walk: a walk can hold the event loop for longer
+ *  than a server keeps an idle socket, and a socket the server drops just as the next request is
+ *  written on it fails that request with `ECONNRESET`. */
+const net = { answer: 'doc', heard_elsewhere: false, reused: 0 };
+const sockets = new WeakSet<Socket>();
 function listen(
 	handle: (req: { headers: Record<string, unknown> }) => [number, string, Record<string, string>]
 ): Promise<Server> {
 	const server = createServer((req, res) => {
+		if (sockets.has(req.socket)) net.reused++;
+		sockets.add(req.socket);
 		const [status, body, headers] = handle(req);
 		res.writeHead(status, { 'content-type': 'application/json', ...headers });
 		res.end(body);
@@ -238,6 +244,10 @@ async function take(w: World, step: Step, s: State, t: State): Promise<string | 
 		if (!(e instanceof Redirected)) throw e;
 		failed = true;
 	}
+	if (net.reused > 0)
+		throw new Error(
+			'formal rig SignedHop: a request was sent on a socket kept from an earlier one'
+		);
 	const l = t.last as Extract<Last, { kind: 'hop' }>;
 	const out: string[] = [];
 	if (failed !== l.failed)
