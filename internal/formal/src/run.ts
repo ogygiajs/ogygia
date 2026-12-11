@@ -230,15 +230,14 @@ export const LEAST: Readonly<Record<string, Readonly<Record<string, Least>>>> = 
 	Navigation: { Pages: { whole: 2 }, MaxSteps: 4 },
 	RewriteScan: { MaxPieces: 9, MaxDepth: 4 },
 	SignedHop: {
-		MaxCalls: 2,
+		MaxCalls: 3,
 		MaxSends: 3,
-		Max: 1,
+		Max: 2,
 		Skew: {
 			is: '1',
 			why: "a tick is the window's step: one tick each side is the window, the edge and one past it"
 		},
-		MaxTime: 2,
-		MaxHops: 1
+		MaxTime: 4
 	}
 };
 

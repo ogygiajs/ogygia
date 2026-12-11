@@ -3,11 +3,9 @@ It breaks OnceEach.
 
 1. It starts.
      now = 0
-     hops = 0
      told = FALSE
-     oks = <<0, 0>>
+     oks = <<0, 0, 0>>
      last = [kind |-> "none"]
-     reached = {}
      calls = <<>>
      sends = 0
      mem = {}
@@ -15,17 +13,17 @@ It breaks OnceEach.
      last: [kind |-> "none"]
        -> [kind |-> "sign"]
      calls: <<>>
-       -> <<[ts |-> 0, by |-> "good"]>>
+       -> <<[ts |-> 0]>>
 3. Send.
-     oks: <<0, 0>>
-       -> <<1, 0>>
+     oks: <<0, 0, 0>>
+       -> <<1, 0, 0>>
      last: [kind |-> "sign"]
        -> [c |-> 1, kind |-> "send", f |-> "both", t |-> "none", verdict |-> "ok", said |-> FALSE, held |-> 0, took |-> 0]
      sends: 0
        -> 1
 4. Send.
-     oks: <<1, 0>>
-       -> <<2, 0>>
+     oks: <<1, 0, 0>>
+       -> <<2, 0, 0>>
      last: [c |-> 1, kind |-> "send", f |-> "both", t |-> "none", verdict |-> "ok", said |-> FALSE, held |-> 0, took |-> 0]
        -> [c |-> 1, kind |-> "send", f |-> "both", t |-> "none", verdict |-> "ok", said |-> FALSE, held |-> 0, took |-> 1]
      sends: 1

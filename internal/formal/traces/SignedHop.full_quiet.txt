@@ -3,11 +3,9 @@ It breaks FullSaid.
 
 1. It starts.
      now = 0
-     hops = 0
      told = FALSE
-     oks = <<0, 0>>
+     oks = <<0, 0, 0>>
      last = [kind |-> "none"]
-     reached = {}
      calls = <<>>
      sends = 0
      mem = {}
@@ -15,21 +13,33 @@ It breaks FullSaid.
      last: [kind |-> "none"]
        -> [kind |-> "sign"]
      calls: <<>>
-       -> <<[ts |-> 0, by |-> "good"]>>
+       -> <<[ts |-> 0]>>
 3. Sign.
-     calls: <<[ts |-> 0, by |-> "good"]>>
-       -> <<[ts |-> 0, by |-> "good"], [ts |-> 0, by |-> "good"]>>
-4. Send.
-     oks: <<0, 0>>
-       -> <<1, 0>>
+     calls: <<[ts |-> 0]>>
+       -> <<[ts |-> 0], [ts |-> 0]>>
+4. Sign.
+     calls: <<[ts |-> 0], [ts |-> 0]>>
+       -> <<[ts |-> 0], [ts |-> 0], [ts |-> 0]>>
+5. Send.
+     oks: <<0, 0, 0>>
+       -> <<1, 0, 0>>
      last: [kind |-> "sign"]
        -> [c |-> 1, kind |-> "send", f |-> "both", t |-> "none", verdict |-> "ok", said |-> FALSE, held |-> 0, took |-> 0]
      sends: 0
        -> 1
      mem: {}
        -> {[c |-> 1, until |-> 2, rec |-> "one"]}
-5. Send.
+6. Send.
+     oks: <<1, 0, 0>>
+       -> <<1, 1, 0>>
      last: [c |-> 1, kind |-> "send", f |-> "both", t |-> "none", verdict |-> "ok", said |-> FALSE, held |-> 0, took |-> 0]
-       -> [c |-> 2, kind |-> "send", f |-> "both", t |-> "none", verdict |-> "full", said |-> FALSE, held |-> 1, took |-> 0]
+       -> [c |-> 2, kind |-> "send", f |-> "both", t |-> "none", verdict |-> "ok", said |-> FALSE, held |-> 1, took |-> 0]
      sends: 1
        -> 2
+     mem: {[c |-> 1, until |-> 2, rec |-> "one"]}
+       -> {[c |-> 1, until |-> 2, rec |-> "one"], [c |-> 2, until |-> 2, rec |-> "one"]}
+7. Send.
+     last: [c |-> 2, kind |-> "send", f |-> "both", t |-> "none", verdict |-> "ok", said |-> FALSE, held |-> 1, took |-> 0]
+       -> [c |-> 3, kind |-> "send", f |-> "both", t |-> "none", verdict |-> "full", said |-> FALSE, held |-> 2, took |-> 0]
+     sends: 2
+       -> 3

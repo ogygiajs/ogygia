@@ -1,0 +1,47 @@
+SignedHop, with the planted bug until_from_clock: a call is remembered until the window of the receiver’s clock ends, not that of its signed time, so a call signed ahead is forgotten while still fresh and accepted again
+It breaks OnceEach.
+
+1. It starts.
+     now = 0
+     told = FALSE
+     oks = <<0, 0, 0>>
+     last = [kind |-> "none"]
+     calls = <<>>
+     sends = 0
+     mem = {}
+2. Sign.
+     last: [kind |-> "none"]
+       -> [kind |-> "sign"]
+     calls: <<>>
+       -> <<[ts |-> 2]>>
+3. Tick.
+     now: 0
+       -> 1
+     last: [kind |-> "sign"]
+       -> [kind |-> "tick"]
+4. Send.
+     oks: <<0, 0, 0>>
+       -> <<1, 0, 0>>
+     last: [kind |-> "tick"]
+       -> [c |-> 1, kind |-> "send", f |-> "both", t |-> "none", verdict |-> "ok", said |-> FALSE, held |-> 0, took |-> 0]
+     sends: 0
+       -> 1
+     mem: {}
+       -> {[c |-> 1, until |-> 3, rec |-> "one"]}
+5. Tick.
+     now: 1
+       -> 2
+     last: [c |-> 1, kind |-> "send", f |-> "both", t |-> "none", verdict |-> "ok", said |-> FALSE, held |-> 0, took |-> 0]
+       -> [kind |-> "tick"]
+6. Tick.
+     now: 2
+       -> 3
+7. Send.
+     oks: <<1, 0, 0>>
+       -> <<2, 0, 0>>
+     last: [kind |-> "tick"]
+       -> [c |-> 1, kind |-> "send", f |-> "both", t |-> "none", verdict |-> "ok", said |-> FALSE, held |-> 0, took |-> 1]
+     sends: 1
+       -> 2
+     mem: {[c |-> 1, until |-> 3, rec |-> "one"]}
+       -> {[c |-> 1, until |-> 5, rec |-> "one"]}

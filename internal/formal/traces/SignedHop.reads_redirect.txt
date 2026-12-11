@@ -3,18 +3,12 @@ It breaks RedirectFails.
 
 1. It starts.
      now = 0
-     hops = 0
      told = FALSE
-     oks = <<0, 0>>
+     oks = <<0, 0, 0>>
      last = [kind |-> "none"]
-     reached = {}
      calls = <<>>
      sends = 0
      mem = {}
 2. Hop.
-     hops: 0
-       -> 1
      last: [kind |-> "none"]
-       -> [kind |-> "hop", answer |-> "redirect", failed |-> FALSE]
-     reached: {}
-       -> {"peer"}
+       -> [kind |-> "hop", answer |-> "redirect", elsewhere |-> FALSE, failed |-> FALSE]

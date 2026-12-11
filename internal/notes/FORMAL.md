@@ -380,7 +380,7 @@ state graph, and after each step compares what the code shows with the design's 
 | CookieCarry | `packages/core/test/formal-cookie-carry.test.ts`        | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 2688  |
 | Navigation  | `packages/core/test/browser/formal-navigation.test.ts`  | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 1757  |
 | RewriteScan | `packages/rewrite/test/formal-rewrite-scan.test.ts`     | 7 pieces of markup, 3 elements deep                    | 3476   | 6851  | 2905  |
-| SignedHop   | `packages/federation/test/formal-signed-hop.test.ts`    | 1 call, 2 deliveries, a memory of 1, 1 tick, 1 request | 675    | 2877  | 1662  |
+| SignedHop   | `packages/federation/test/formal-signed-hop.test.ts`    | 1 call, 2 deliveries, a memory of 1, 2 ticks           | 313    | 1285  | 981   |
 
 The server's rig, KeptFacts, runs in Node, in core's `node` project: the code it walks is ogygia's
 handle and the page render's kept facts, which need no browser. Its plans are drawn in the test
@@ -464,19 +464,30 @@ the code they drive (`router.ts`, `router-nav.ts`, `navigation.ts`) is that job'
 The federation's rig, SignedHop, runs in Node, in the federation's own tests: the code it walks is
 `sign_headers`, `verify_signed_request` and its replay memory (`wire.ts`), and `peer_fetch`
 (`hop.ts`). The receiver's clock is the fake `Date`, a millisecond a tick, and its `skewMs` is the
-design's `Skew`. A sign is `sign_headers` with the clock set to the call's signing time, by a listed
-key for the receiver's audience, a key it does not list, or the listed key for another app; a
-delivery is `verify_signed_request` on the call's headers, all of them, only the token or only the
-older headers, its first signature changed or not, and the rig compares whether the code accepted it
-and whether it said `federation_replay_full` with the design's `last`. A request is `peer_fetch` to a
-real local server that answers a document or a redirect to a second one; the rig compares whether it
-threw `Redirected`, and whether the second server ever heard a signed request. The replay memory is
-the real `nonces()`, one per walk at the rig's `Max` (`@ogygia/machine`'s `nonces` hands each take to
-the walk's own; the code's holds 100,000), and a good call taken before each walk ends the warning's
-streak, as the design's `told` starts. A walk ends only after two deliveries (`rests`), so a memory
-that forgot a call is seen when the call comes again. Its walks, its forks and its walks told apart
-are about 27,000 steps, 10 s in all, so the one test file runs them in the federation's `check` on
-every pull request, and that `check` reads the formal area (`packages/federation/turbo.json`).
+design's `Skew`. A sign is `sign_headers` with the clock set to the call's signing time, by the
+listed key for the receiver's audience; a delivery is `verify_signed_request` on the call's headers,
+all of them, only the token or only the older headers: as signed, its first signature changed, or
+a signed field changed with every signature kept, once for each field (the claims in `x-og-user`,
+the path, the method), so a field left out of either form's signed data is accepted where the
+design refuses. A foreign delivery is a call signed on the spot by a key the receiver does not
+list, or by the listed key for another app. The rig compares whether the code accepted each, and
+whether it said `federation_replay_full`, with the design's `last`, and that a call the code takes
+into its memory is kept until the tick the design's new entry ends. A request is `peer_fetch` to a
+real local server that answers a document, or each redirect in turn (301, 302, 303, 307 and 308 to
+a second server, and a 302 with no `location`); the rig compares whether each threw `Redirected`,
+and whether the second server heard a signed request. Every answer closes its connection, and a
+request on a socket kept from an earlier one fails the walk: a walk that held the event loop past
+the server's keep-alive time once met a socket the server was dropping (`ECONNRESET`). The replay
+memory is the real `nonces()`, one per walk at the `Max` its plan was drawn at (each plan carries
+its sizes; `@ogygia/machine`'s `nonces` hands each take to the walk's own; the code's holds
+100,000), and a good call taken before each walk ends the warning's streak, as the design's `told`
+starts. The rig's own walks reach tick 2, where a call signed at 0 is one tick past the window. The
+heap's order is walked at a memory of 2 (`pops_latest`, two calls that end at different ticks) and
+a call signed ahead at 3 ticks (`until_from_clock`). A walk ends only after two deliveries
+(`rests`), so a memory that forgot a call is seen when the call comes again. Its walks, its forks
+and its walks told apart are about 31,000 steps, 5 s in all, so the one test file runs them in the
+federation's `check` on every pull request, and that `check` reads the formal area
+(`packages/federation/turbo.json`).
 
 A planted bug that needs more than the rig's sizes give is walked at sizes of its own (`bug_sizes`
 in the model's `rig`): `no_detached_check` at 2 leaves, so a region taken off twice before one
@@ -599,8 +610,9 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   them.
 
 - **More than one process.** SignedHop's replay memory is one process's, as the code's is: the docs
-  promise no replay record across instances (audience binding and the window hold there), so no
-  design says one.
+  promise no replay record across instances, so no design says one. A call captured and sent to
+  another instance of the same app (the same audience) is bounded by the window alone: audience
+  binding stops only a replay at another app.
 
 ## The core runtime's designs
 
@@ -841,24 +853,30 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
 - **SignedHop** (`designs/SignedHop.tla`, from the federation docs' Keys and signing page, the
   machine README's one-use keys, and the federation changelog of #2358 and #2374): signed calls
   between apps and the replay memory that checks them, and a signed request to a peer. A caller
-  signs calls, by a key the receiver lists for its own audience, a key it does not list, or for
-  another app, in step with the receiver's clock or ahead of it past the window; a call is
-  delivered (or captured and sent again) with its token and its older headers, with only one of
-  them, its first signature changed or not; time passes a tick at a time; the app's request to a
-  peer is answered with a document or a redirect. It says a delivery is accepted only when a listed
-  key signed it for this app, unchanged, inside its window, a bad token never saved by the older
-  headers (`Authentic`), a call is accepted at most once, in either form (`OnceEach`), a good new
-  call is refused for the memory exactly when as many calls as it holds are still inside their
-  window, so a full memory forgets no live call and an expired one makes room (`RefusedWhenFull`),
-  a call refused for a full memory has been said with `federation_replay_full` (`FullSaid`), a
-  signed request reaches only its peer (`OnlyThePeer`) and a redirect fails it, while the peer's
-  own answer is read (`RedirectFails`). It owes nothing: every step is a caller's, a delivery's,
-  the clock's or the app's. Its rig walks the real code (above) and found no difference from main.
-  It does not say yet: a delivery to another instance of the app (the memory is per process:
-  audience binding holds there), the calm mark (90%) below which a taken call ends the warning's
-  streak, a signed field other than the signature changed (it fails the signature as a changed
-  signature does), the nonce's shape, claims that do not parse, several keys of one peer, an
-  answer a replaced `fetch` brought back from elsewhere, and the thaw notice's own replay record.
+  signs calls by a key the receiver lists for its own audience, in step with the receiver's clock
+  or ahead of it past the window; a call is delivered (or captured and sent again) with its token
+  and its older headers, or with only one of them, as signed, its first signature changed, or a
+  field the signature covers changed (the claims, the path or the method) with the signature
+  kept; a call by a key the receiver does not list, or for another app, is delivered fresh; time
+  passes a tick at a time; the app's request to a peer is answered with a document or a redirect.
+  It says a delivery is accepted only when a listed key signed it for this app, unchanged, inside
+  its window, a bad token never saved by the older headers (`Authentic`), a call is accepted at
+  most once, in either form, its memory kept until the window of its signed time ends and no live
+  call let go early (`OnceEach`), a good new call is refused for the memory exactly when as many
+  calls as it holds are still inside their window, so a full memory forgets no live call and an
+  expired one makes room (`RefusedWhenFull`), a call refused for a full memory has been said with
+  `federation_replay_full` (`FullSaid`), a signed request reaches only its peer (`OnlyThePeer`)
+  and a redirect fails it, while the peer's own answer is read (`RedirectFails`). It is checked at
+  3 calls, 3 deliveries, a memory of 2 and 4 ticks (2·`Skew`+2, so a call signed ahead reaches the
+  end of its memory): 135,169 states, about 2 minutes with its planted bugs. A foreign call and the
+  request to a peer share nothing with the memory or the clock, so each is taken only first. It
+  owes nothing: every step is a caller's, a delivery's, the clock's or the app's. Its rig walks the
+  real code (above) and found no difference from main. It does not say yet: a delivery to another
+  instance of the app with the same audience (the memory is per process, so there the window alone
+  bounds a replay: audience binding stops only a replay at another app), the calm mark (90%) below
+  which a taken call ends the warning's streak, the nonce's shape, claims that do not parse,
+  several keys of one peer, an answer a replaced `fetch` brought back from elsewhere, and the thaw
+  notice's own replay record.
 - **Not modelled yet** in the federation: a mount or a widget whose peer fails (its fallback or
   boundary card, never a hang: `peer-unreachable.test.ts`, `peer-timeout.test.ts`), a peer's
   document cache (one flight per key, stale served while one refreshes, dropped by a thaw:

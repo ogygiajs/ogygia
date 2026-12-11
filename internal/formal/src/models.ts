@@ -1421,14 +1421,13 @@ export const MODELS: readonly Model[] = [
 			'packages/federation/src/hop.ts',
 			'packages/machine/src/nonces.ts'
 		],
-		states: 41491,
+		states: 135169,
 		constants: {
-			MaxCalls: '2',
+			MaxCalls: '3',
 			MaxSends: '3',
-			Max: '1',
+			Max: '2',
 			Skew: '1',
-			MaxTime: '2',
-			MaxHops: '1'
+			MaxTime: '4'
 		},
 		invariants: [
 			'Authentic',
@@ -1464,6 +1463,11 @@ export const MODELS: readonly Model[] = [
 				what: 'a call whose token is bad is accepted when its older headers check, so the token is not checked alone'
 			},
 			{
+				name: 'field_unsigned',
+				breaks: 'Authentic',
+				what: 'a field the signature covers (the claims, the path or the method) is left out of the older headers’ signed data, so a call with it changed is accepted with the signature kept'
+			},
+			{
 				name: 'no_memory',
 				breaks: 'OnceEach',
 				what: 'an accepted call is not remembered, so a captured call sent again inside its window is accepted again'
@@ -1472,6 +1476,16 @@ export const MODELS: readonly Model[] = [
 				name: 'per_form',
 				breaks: 'OnceEach',
 				what: 'the token and the older headers keep apart replay records, so a call accepted in one form is accepted again in the other (#822)'
+			},
+			{
+				name: 'pops_latest',
+				breaks: 'OnceEach',
+				what: 'the memory’s expiry lets go of the call that ends last in place of the one past its window (its heap out of order), so a live call is forgotten early and accepted again'
+			},
+			{
+				name: 'until_from_clock',
+				breaks: 'OnceEach',
+				what: 'a call is remembered until the window of the receiver’s clock ends, not that of its signed time, so a call signed ahead is forgotten while still fresh and accepted again'
 			},
 			{
 				name: 'evict_oldest',
@@ -1506,16 +1520,17 @@ export const MODELS: readonly Model[] = [
 				MaxSends: '2',
 				Max: '1',
 				Skew: '1',
-				MaxTime: '1',
-				MaxHops: '1'
+				MaxTime: '2'
 			},
 			rests: (s) => (s.sends as number) >= 2,
 			test: 'packages/federation/test/formal-signed-hop.test.ts',
 			apart: 'packages/federation/test/formal-signed-hop.test.ts',
 			bug_sizes: {
-				evict_oldest: { MaxCalls: '2', MaxHops: '0' },
-				full_quiet: { MaxCalls: '2', MaxHops: '0' },
-				never_expires: { MaxCalls: '2', MaxTime: '2', MaxHops: '0' }
+				evict_oldest: { MaxCalls: '2' },
+				full_quiet: { MaxCalls: '2' },
+				never_expires: { MaxCalls: '2' },
+				pops_latest: { MaxCalls: '2', MaxSends: '3', Max: '2' },
+				until_from_clock: { MaxTime: '3' }
 			},
 			unseen: {}
 		}
