@@ -1,0 +1,31 @@
+CookieCarry, with the planted bug raw_path: writes are keyed by the path as written, so `''` and `/p.html` on `/p.html` send the one cookie twice
+It breaks EachOnce.
+
+1. It starts.
+     made = <<>>
+     lines = {}
+     answers = 0
+     rec = <<>>
+     last = [kind |-> "none"]
+     later = {}
+2. Write.
+     made: <<>>
+       -> <<[n |-> "a", path |-> "/p.html", own |-> TRUE, after |-> FALSE]>>
+     rec: <<>>
+       -> <<[f |-> "page", n |-> "a", path |-> "/p.html", v |-> 1]>>
+     last: [kind |-> "none"]
+       -> [f |-> "page", kind |-> "write", n |-> "a", s |-> "set", own |-> TRUE, after |-> FALSE, refused |-> FALSE]
+3. Write.
+     made: <<[n |-> "a", path |-> "/p.html", own |-> TRUE, after |-> FALSE]>>
+       -> <<[n |-> "a", path |-> "/p.html", own |-> TRUE, after |-> FALSE], [n |-> "a", path |-> "/p.html", own |-> TRUE, after |-> FALSE]>>
+     rec: <<[f |-> "page", n |-> "a", path |-> "/p.html", v |-> 1]>>
+       -> <<[f |-> "page", n |-> "a", path |-> "/p.html", v |-> 1], [f |-> "here", n |-> "a", path |-> "/p.html", v |-> 2]>>
+     last: [f |-> "page", kind |-> "write", n |-> "a", s |-> "set", own |-> TRUE, after |-> FALSE, refused |-> FALSE]
+       -> [f |-> "here", kind |-> "write", n |-> "a", s |-> "set", own |-> TRUE, after |-> FALSE, refused |-> FALSE]
+4. Answer.
+     lines: {}
+       -> {[n |-> "a", p |-> "/p.html", v |-> 1], [n |-> "a", p |-> "/p.html", v |-> 2], [n |-> "a", p |-> "/p.html__data.json", v |-> 1], [n |-> "a", p |-> "/p.html__data.json", v |-> 2]}
+     answers: 0
+       -> 1
+     last: [f |-> "here", kind |-> "write", n |-> "a", s |-> "set", own |-> TRUE, after |-> FALSE, refused |-> FALSE]
+       -> [kind |-> "answer"]

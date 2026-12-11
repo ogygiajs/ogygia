@@ -1,0 +1,24 @@
+CookieCarry, with the planted bug any_subrequest: a cookie from a sub-request a proxy or a third party answered is recorded, so the answer sends a cookie Kit would not
+It breaks OwnOnly.
+
+1. It starts.
+     made = <<>>
+     lines = {}
+     answers = 0
+     rec = <<>>
+     last = [kind |-> "none"]
+     later = {}
+2. Write.
+     made: <<>>
+       -> <<[n |-> "a", path |-> "/", own |-> FALSE, after |-> FALSE]>>
+     rec: <<>>
+       -> <<[f |-> "root", n |-> "a", path |-> "/", v |-> 1]>>
+     last: [kind |-> "none"]
+       -> [f |-> "root", kind |-> "write", n |-> "a", s |-> "foreign", own |-> FALSE, after |-> FALSE, refused |-> FALSE]
+3. Answer.
+     lines: {}
+       -> {[n |-> "a", p |-> "/", v |-> 1]}
+     answers: 0
+       -> 1
+     last: [f |-> "root", kind |-> "write", n |-> "a", s |-> "foreign", own |-> FALSE, after |-> FALSE, refused |-> FALSE]
+       -> [kind |-> "answer"]

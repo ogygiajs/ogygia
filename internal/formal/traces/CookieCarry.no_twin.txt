@@ -1,0 +1,24 @@
+CookieCarry, with the planted bug no_twin: a cookie whose path ends in `.html` is not sent for its data file, so the page's data requests never carry it
+It breaks HtmlTwin.
+
+1. It starts.
+     made = <<>>
+     lines = {}
+     answers = 0
+     rec = <<>>
+     last = [kind |-> "none"]
+     later = {}
+2. Write.
+     made: <<>>
+       -> <<[n |-> "a", path |-> "/p.html", own |-> TRUE, after |-> FALSE]>>
+     rec: <<>>
+       -> <<[f |-> "page", n |-> "a", path |-> "/p.html", v |-> 1]>>
+     last: [kind |-> "none"]
+       -> [f |-> "page", kind |-> "write", n |-> "a", s |-> "set", own |-> TRUE, after |-> FALSE, refused |-> FALSE]
+3. Answer.
+     lines: {}
+       -> {[n |-> "a", p |-> "/p.html", v |-> 1]}
+     answers: 0
+       -> 1
+     last: [f |-> "page", kind |-> "write", n |-> "a", s |-> "set", own |-> TRUE, after |-> FALSE, refused |-> FALSE]
+       -> [kind |-> "answer"]

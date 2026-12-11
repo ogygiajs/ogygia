@@ -1,0 +1,20 @@
+CookieCarry, with the planted bug late_subrequest_dropped: a cookie from a sub-request the app answered after the answer left is dropped without a word: the fetch answers as if it reached the browser
+It breaks RefusedAfter. Main still has this bug: #2802.
+
+1. It starts.
+     made = <<>>
+     lines = {}
+     answers = 0
+     rec = <<>>
+     last = [kind |-> "none"]
+     later = {}
+2. Answer.
+     answers: 0
+       -> 1
+     last: [kind |-> "none"]
+       -> [kind |-> "answer"]
+3. Write.
+     made: <<>>
+       -> <<[n |-> "a", path |-> "/", own |-> TRUE, after |-> TRUE]>>
+     last: [kind |-> "answer"]
+       -> [f |-> "root", kind |-> "write", n |-> "a", s |-> "served", own |-> TRUE, after |-> TRUE, refused |-> FALSE]
