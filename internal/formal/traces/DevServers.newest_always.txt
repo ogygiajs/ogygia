@@ -1,0 +1,46 @@
+DevServers, with the planted bug newest_always: a load runs on the newest open server of its plugin, never the one holding its environment, so an older open server's module reads the newest one's bridge
+It breaks OwnKey.
+
+1. It starts.
+     made = [p1 |-> 0, p2 |-> 0]
+     with = <<0, 0, 0>>
+     last = [kind |-> "none"]
+     bridge = <<FALSE, FALSE, FALSE>>
+     server = <<"none", "none", "none">>
+     session = [p1 |-> "created", p2 |-> "created"]
+     built = 0
+     key = <<<<>>, <<>>, <<>>>>
+     owner = <<"none", "none", "none">>
+2. Config.
+     session: [p1 |-> "created", p2 |-> "created"]
+       -> [p1 |-> "configured", p2 |-> "created"]
+3. Resolve.
+     made: [p1 |-> 0, p2 |-> 0]
+       -> [p1 |-> 1, p2 |-> 0]
+     session: [p1 |-> "configured", p2 |-> "created"]
+       -> [p1 |-> "resolved", p2 |-> "created"]
+     built: 0
+       -> 1
+4. Open.
+     with: <<0, 0, 0>>
+       -> <<1, 0, 0>>
+     bridge: <<FALSE, FALSE, FALSE>>
+       -> <<TRUE, FALSE, FALSE>>
+     server: <<"none", "none", "none">>
+       -> <<"open", "none", "none">>
+     owner: <<"none", "none", "none">>
+       -> <<"p1", "none", "none">>
+5. Open.
+     with: <<1, 0, 0>>
+       -> <<1, 1, 0>>
+     bridge: <<TRUE, FALSE, FALSE>>
+       -> <<TRUE, TRUE, FALSE>>
+     server: <<"open", "none", "none">>
+       -> <<"open", "open", "none">>
+     owner: <<"p1", "none", "none">>
+       -> <<"p1", "p1", "none">>
+6. Load.
+     last: [kind |-> "none"]
+       -> [key |-> 2, t |-> 1, kind |-> "load", newest |-> 2, open |-> TRUE]
+     key: <<<<>>, <<>>, <<>>>>
+       -> <<<<2>>, <<>>, <<>>>>
