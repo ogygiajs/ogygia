@@ -225,6 +225,7 @@ test('a back step puts its page where the visitor left it', async () => {
 		type: 'popstate',
 		pop: {
 			id: 'rn-pop-scroll',
+			line: 0,
 			index: 0,
 			url: new URL('/rn-pop-scroll', location.href),
 			scroll: { x: 0, y: 700 },

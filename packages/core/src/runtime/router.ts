@@ -1,4 +1,4 @@
-import { random, STALE, type Stale } from '@ogygia/machine';
+import { createRun, random, STALE, type RunOf, type Stale } from '@ogygia/machine';
 import { plainFlights } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
 import { fragment_is_top, fragment_target } from './fragment.ts';
@@ -160,11 +160,13 @@ export function jump_to_hash(hash: string): void {
 	}
 }
 
-/** One entry of the visitor's history the router made (or took over): its place in the history
- *  (`index`, counted from the entry the router started on), its address, and where the page was
- *  when the visitor left it: its scroll, and the id of the element that had focus. */
+/** One entry of the visitor's history the router made (or took over): its place in the history,
+ *  its address, and where the page was when the visitor left it: its scroll, and the id of the
+ *  element that had focus. Entries of one `line` are counted apart by `index`; an entry the router
+ *  did not make starts a line of its own, since nothing says where it stands among the others. */
 export interface HistoryEntry {
 	readonly id: string;
+	readonly line: number;
 	readonly index: number;
 	url: URL;
 	scroll: { x: number; y: number } | null;
@@ -182,24 +184,52 @@ function named(id: string): Record<string, unknown> {
 		: { ogygia: id };
 }
 
+/** How many entries on from `from` `to` is, or null when no line holds both. */
+function distance(from: HistoryEntry, to: HistoryEntry): number | null {
+	return from.line === to.line ? to.index - from.index : null;
+}
+
+/**
+ * Where the browser is in the visitor's history, against the page's entry `at`:
+ * - on: on `at`;
+ * - off: on `pos`, which the router cannot step back from (no line holds both);
+ * - returning: on `pos`, with the router's own step `by` on its way to `at`.
+ */
+type PlaceStates = {
+	none: {};
+	on: { at: HistoryEntry };
+	off: { at: HistoryEntry; pos: HistoryEntry };
+	returning: { at: HistoryEntry; pos: HistoryEntry; by: number };
+};
+
+const PLACE = $machine<PlaceStates>()({
+	name: 'history place',
+	initial: 'none',
+	steps: {
+		none: ['on'],
+		on: ['on', 'off', 'returning'],
+		off: ['on', 'off', 'returning'],
+		returning: ['on', 'off', 'returning']
+	}
+});
+
 export class RouterHistory {
 	/** Names this document's entries apart from another document's (a reload's, say). */
 	readonly #doc = random.float().toString(36).slice(2, 10);
 	#n = 0;
+	#lines = 0;
+	/** The last index each line still has: a push drops the entries after it. */
+	readonly #tops = new Map<number, number>();
 	readonly #entries = new Map<string, HistoryEntry>();
 	#current: HistoryEntry | null = null;
-	/** The entry the browser is on, as far as the router has let it move: a back or forward step
-	 *  moves it once the guards let the step through (`arrive`), so a step they refuse is undone
-	 *  from here (`refuse`). */
-	#at: HistoryEntry | null = null;
+	readonly #place: RunOf<typeof PLACE> = createRun(PLACE);
 
 	/** The entry of the page on screen, at the address bar's address while the browser is on it
 	 *  (test/browser/router-history-address.test.ts). */
 	get current(): HistoryEntry {
 		const id = (history.state as { ogygia?: unknown } | null)?.ogygia;
-		if (typeof id !== 'string')
-			return (this.#current = this.#at = this.adopt(new URL(location.href)));
-		const entry = (this.#current ??= this.#at = this.#add(new URL(location.href)));
+		if (typeof id !== 'string') return this.#settle(this.adopt(new URL(location.href)));
+		const entry = this.#current ?? this.#settle(this.#add(new URL(location.href), null));
 		if (id === entry.id && entry.url.href !== location.href) entry.url = new URL(location.href);
 		return entry;
 	}
@@ -217,22 +247,42 @@ export class RouterHistory {
 		return this.#entries.get(id) ?? (id.startsWith(`${this.#doc}.`) ? null : 'foreign');
 	}
 
-	/** The browser is on the entry the router has it on: a `popstate` there is no step (the one
-	 *  after `refuse`'s own step back). */
-	is_at(entry: HistoryEntry): boolean {
-		return entry === this.#at;
+	/**
+	 * The browser landed on `entry` (a `popstate`): true when it is a step the visitor made, for the
+	 * guards to judge. False when it moved the page nowhere: onto the page's own entry, or the
+	 * router's own step back. An entry no line holds with the step's start ends that step there,
+	 * as the page's entry from now on.
+	 */
+	landed(entry: HistoryEntry): boolean {
+		const s = this.#place.now;
+		if (s.kind === 'none') return true;
+		if (s.kind !== 'returning') {
+			if (entry !== s.at) return true;
+			this.#place.go('on', { at: entry });
+			return false;
+		}
+		const step = distance(s.pos, entry);
+		if (step !== null && step !== s.by) return true;
+		if (step === null) this.#current = entry;
+		this.#toward(step === null ? entry : s.at, entry);
+		return false;
 	}
 
-	/** A back or forward step onto `to` the guards let through: the browser is on it from now on. */
+	/** A back or forward step onto `to` the guards let through: the page goes to it. */
 	arrive(to: HistoryEntry): void {
-		this.#at = to;
+		const s = this.#place.now;
+		if (s.kind === 'returning' && this.#lands(to, s.by))
+			this.#place.go('returning', { at: to, pos: to, by: s.by });
+		else this.#place.go('on', { at: to });
 	}
 
 	/** A back or forward step onto `to` the guards refused. The browser already moved, so it steps
-	 *  back to the entry it was on, and the page on screen stays at its address (#2807). */
+	 *  back to the page's entry, and the page on screen stays at its address (#2807). */
 	refuse(to: HistoryEntry): void {
-		const delta = this.#at === null ? 0 : this.#at.index - to.index;
-		if (delta !== 0) history.go(delta);
+		const s = this.#place.now;
+		if (s.kind === 'returning' && this.#lands(to, s.by))
+			this.#place.go('returning', { at: s.at, pos: to, by: s.by });
+		else this.#toward(s.kind === 'none' ? to : s.at, to);
 	}
 
 	/** The page on screen is being left: keep where it is. */
@@ -249,30 +299,66 @@ export class RouterHistory {
 	commit(url: URL, move: HistoryMove, to?: HistoryEntry): HistoryEntry {
 		if (move === 'push') {
 			this.leave();
-			const entry = this.#add(url);
+			const entry = this.#add(url, this.#browser());
 			push_state({ ogygia: entry.id }, url.href);
-			return (this.#current = this.#at = entry);
+			return this.#settle(entry);
 		}
 		const entry = move === 'pop' && to ? to : this.current;
 		entry.url = url;
-		this.#current = this.#at = entry;
+		this.#current = entry;
+		if (move === 'replace' && this.#place.kind !== 'returning') this.#settle(entry);
 		if (location.href !== url.href || history.state?.ogygia !== entry.id)
 			replace_state(named(entry.id), url.href);
 		return entry;
 	}
 
-	/** The entry the browser stepped to, which no id names: this model's from now on. It is counted
-	 *  as the one after the entry the browser was on (a fragment jump, the app's own `pushState`). */
+	/** The entry the browser stepped to, which no id names: this model's from now on, on a line of
+	 *  its own. */
 	adopt(url: URL): HistoryEntry {
-		const entry = this.#add(url);
+		const entry = this.#add(url, null);
 		replace_state(named(entry.id));
 		return entry;
 	}
 
-	#add(url: URL): HistoryEntry {
+	/** The page and the browser are on `entry`. */
+	#settle(entry: HistoryEntry): HistoryEntry {
+		this.#current = entry;
+		this.#place.go('on', { at: entry });
+		return entry;
+	}
+
+	/** The entry the browser is on, as far as the router knows. */
+	#browser(): HistoryEntry | null {
+		const s = this.#place.now;
+		if (s.kind === 'none') return null;
+		return s.kind === 'on' ? s.at : s.pos;
+	}
+
+	/** Whether the step `by` from `from` lands on an entry its line still has. */
+	#lands(from: HistoryEntry, by: number): boolean {
+		const to = from.index + by;
+		return to >= 0 && to <= (this.#tops.get(from.line) ?? from.index);
+	}
+
+	/** The browser is on `pos`: it steps to `at` when a line holds both. */
+	#toward(at: HistoryEntry, pos: HistoryEntry): void {
+		const by = distance(pos, at);
+		if (by === 0) this.#place.go('on', { at });
+		else if (by === null) this.#place.go('off', { at, pos });
+		else {
+			this.#place.go('returning', { at, pos, by });
+			history.go(by);
+		}
+	}
+
+	#add(url: URL, after: HistoryEntry | null): HistoryEntry {
+		const line = after === null ? ++this.#lines : after.line;
+		const index = after === null ? 0 : after.index + 1;
+		this.#tops.set(line, index);
 		const entry: HistoryEntry = {
 			id: `${this.#doc}.${++this.#n}`,
-			index: this.#at === null ? 0 : this.#at.index + 1,
+			line,
+			index,
 			url,
 			scroll: null,
 			focus: null
@@ -567,11 +653,12 @@ export class SpaRouter {
 			return;
 		}
 		const entry = found ?? this.history.adopt(url);
-		if (this.history.is_at(entry)) return;
+		if (!this.history.landed(entry)) return;
 		// @why the browser restores the next entry's scroll after `popstate`, onto the page still on screen (test: apps/palaestra/e2e/router-history.spec.ts › #270 Forward after Back lands where the page was left)
 		this.history.leave();
 		if (document_key(url) === this.doc_key) {
 			this.supersede();
+			this.history.arrive(entry);
 			this.history.commit(url, 'pop', entry);
 			return;
 		}
