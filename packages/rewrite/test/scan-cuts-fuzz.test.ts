@@ -1,8 +1,3 @@
-// A streamed page is cut into chunks wherever its server's stream cuts it: inside a tag, a comment,
-// a CDATA section, a script, a table. The scan carries what each chunk leaves open into the next,
-// and keeps the page's open elements between chunks. Read in chunks, it must find, refuse and say
-// split what it finds and refuses reading the page whole, cut by cut: an element a cut falls
-// inside is said split, and every other one is found or refused as in one chunk.
 import { expect, it } from 'vitest';
 import { fc, fuzz, html_arb, markup_tokens_of } from '@ogygia/config/html-fuzz';
 import { matcher, scan, scan_state } from '../src/scan.ts';
@@ -66,8 +61,6 @@ it('the scan finds, refuses and says split, read in chunks cut anywhere, what it
 		({ html, at }) => {
 			const whole = read(html, []);
 			const cut = read(html, at);
-			// an element with no end tag of its own ends where the tag that closes it starts, and stays
-			// open until that tag is read whole (its end, as the browser's tokenizer cuts it)
 			const tokens = markup_tokens_of(html);
 			const inside = (span: string) => {
 				const [start, end] = span.split(' ')[0]!.split('-').map(Number) as [number, number];
