@@ -28,5 +28,3 @@ It leaves the design stuck.
        -> [kind |-> "loading", to |-> "p1", move |-> "replace", why |-> "refresh", pop |-> 0, handed |-> TRUE]
      last: [kind |-> "chunk", t |-> "p1"]
        -> [kind |-> "handed", t |-> "p1"]
-     given: FALSE
-       -> TRUE

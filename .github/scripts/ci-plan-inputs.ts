@@ -131,8 +131,8 @@ const SERVER_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/core/src/hooks.ts'
 ]);
 
-/** The code the router's rig (Navigation) drives: its walks from where each planted bug forks, and
- *  told apart from each, run only in `formal-rig`, so a change to it runs that job too. */
+/** The code the router's rig (Navigation) drives: its walks from where each planted bug forks run
+ *  only in `formal-rig`, so a change to it runs that job too. */
 const ROUTER_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/core/src/runtime/router.ts',
 	'packages/core/src/runtime/router-nav.ts',

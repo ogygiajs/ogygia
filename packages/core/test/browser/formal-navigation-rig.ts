@@ -10,9 +10,11 @@
  * `history.forward()` (the router hears the browser's popstate). The network's and the browser's
  * steps wait on a gate the rig opens: each page fetch is held until the design answers it (a page,
  * or a file the browser keeps the page for), and each view transition's update callback (the swap)
- * until the design runs it. The one stand-in is the browser's load a navigation hands off
- * (`hand_off`): `location` cannot be replaced, so the rig takes the hand-off, ends the visit as it
- * does, and counts it.
+ * until the design runs it. A navigation the router hands off runs the real `hand_off` (its check
+ * that the visit is still the newest, the visit ended, the choice of a new entry or the one it is
+ * on); the one stand-in is its last call, the browser's document load (`load_document`):
+ * `location` cannot be replaced, so the rig counts the load, with `assign` or `replace`, and the
+ * browser keeps the page on screen, as it does for a download.
  *
  * What it compares, after each step: the page on screen, the address bar's page and its entry, the
  * router's entry of the page on screen, the navigation machine's state and address, the fetches
@@ -211,12 +213,8 @@ function start_router(page: string, walk: Scope, cancel: { next: boolean }) {
 	const r = new SpaRouter();
 	r.bust_page_cache();
 	const handed: string[] = [];
-	const stray: string[] = [];
-	vi.spyOn(r, 'hand_off').mockImplementation((url, visit, move) => {
-		if (r.nav.epoch !== visit)
-			return void stray.push(`a hand-off of a visit left (${url.pathname})`);
-		handed.push(`${page_of(url.pathname)} ${move}`);
-		r.nav.go('idle');
+	vi.spyOn(r, 'load_document').mockImplementation((url, how) => {
+		handed.push(`${page_of(url.pathname)} ${how}`);
 		handed_off.heard();
 	});
 	r.beforeNavigate((nav) => {
@@ -264,7 +262,7 @@ function start_router(page: string, walk: Scope, cancel: { next: boolean }) {
 		for (const [target, type, fn, options] of added)
 			target.removeEventListener(type, fn, options as EventListenerOptions);
 	});
-	return { r, handed, stray };
+	return { r, handed };
 }
 
 /** Clicks a link to `page`, as a visitor's click reaches the document. */
@@ -339,15 +337,14 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 	stray_clicks = [];
 	uncaught = [];
 	const cancel = { next: false };
-	const { r, handed, stray } = start_router(S(0).screen as string, walk_scope, cancel);
+	const { r, handed } = start_router(S(0).screen as string, walk_scope, cancel);
 	const first = (history.state as { ogygia?: string } | null)?.ogygia;
 	const ids: string[] = typeof first === 'string' ? [first] : [];
 	/** The navigations the design gave the browser, with how each writes history (push: a new
-	 *  entry, `location.assign`; else the one it is on, `location.replace`). */
+	 *  entry, `assign`; else the one it is on, `replace`). */
 	const want_handed: string[] = [];
 	const label = (i: number) => `walk ${w}, step ${i} (${describe(S(i - 1), S(i))})`;
 	const compare = (i: number, got = seen(r, handed)): string | null => {
-		if (stray.length > 0) return `${label(i)}: ${stray.join('; ')}`;
 		if (stray_clicks.length > 0)
 			return `${label(i)}: the router left a click on ${stray_clicks.join(', ')} to the browser`;
 		if (said.length > 0) return `${label(i)}: the code said ${JSON.stringify(said)}`;
@@ -416,7 +413,8 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 									headers: { 'content-type': 'application/octet-stream' }
 								})
 					);
-					if (last.kind === 'handed') want_handed.push(`${nav.to} ${nav.move}`);
+					if (last.kind === 'handed')
+						want_handed.push(`${nav.to} ${nav.move === 'push' ? 'assign' : 'replace'}`);
 					found =
 						last.kind === 'page'
 							? await started.after(before, `started the swap of ${nav.to}`)

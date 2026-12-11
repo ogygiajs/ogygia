@@ -133,7 +133,7 @@ test('the formal rig job runs nightly and when the formal area, a rig, or the se
 		'packages/core/src/runtime/router-nav.ts',
 		'packages/core/src/runtime/navigation.ts',
 		'packages/core/test/browser/formal-navigation-rig.ts',
-		'packages/core/test/browser/formal-navigation-apart.test.ts',
+		'packages/core/test/browser/formal-navigation-forks.test.ts',
 		'packages/core/test/browser/fixtures/rig-hooks.ts',
 		'packages/core/test/browser/fixtures/RigProbe.svelte',
 		'packages/core/test/browser/setup.ts',

@@ -41,9 +41,11 @@ M(k) == IF k = "built" THEN "loading" ELSE k
 \* (idle, claimed, loading, built), its page, how it writes history (push, replace, pop), why it
 \* started (link, refresh, pop), the entry a pop goes to, and whether it went to the browser.
 \* stale: the pages of visits left while their swap waited, in order. steps: the app's steps
-\* taken. last: the last step, by kind, and the page it was about. given: a navigation went to the
-\* browser, which kept this page on screen where its address bar was (after a Back whose load was
-\* out, the Back's entry): the address is the browser's from then on.
+\* taken. last: the last step, by kind, and the page it was about. given: the last navigation that
+\* went to the browser left its address bar off the page on screen (it kept the page where the
+\* address bar was: after a Back whose load was out, the Back's entry), and no step since put the
+\* page on screen back on the browser's entry (a swap, a click on the page on screen, a Back or
+\* Forward onto it): the docs promise no address there.
 VARIABLES screen, hist, at, cur, nav, stale, steps, last, given
 
 vars == <<screen, hist, at, cur, nav, stale, steps, last, given>>
@@ -100,7 +102,8 @@ Click(t) ==
             /\ at' = at + 1
             /\ cur' = at + 1
             /\ last' = [kind |-> "same", t |-> t]
-            /\ UNCHANGED <<screen, given>>
+            /\ given' = FALSE
+            /\ UNCHANGED screen
        ELSE /\ Claim(t, "push", "link", 0)
             /\ last' = [kind |-> "link", t |-> t]
             /\ UNCHANGED <<screen, hist, at, cur, given>>
@@ -118,7 +121,11 @@ Cancel(t) ==
        THEN /\ nav' = Idle
             /\ stale' = Left
        ELSE UNCHANGED <<nav, stale>>
-    /\ UNCHANGED <<screen, hist, at, cur, given>>
+    /\ IF Bug("cancel_writes_address")
+       THEN /\ hist' = Append(SubSeq(hist, 1, at), t)
+            /\ at' = at + 1
+       ELSE UNCHANGED <<hist, at>>
+    /\ UNCHANGED <<screen, cur, given>>
     /\ Arrows
 
 \* The browser steps to entry i (Back or Forward), then the router hears it (`#on_pop`).
@@ -131,7 +138,8 @@ Pop(i) ==
                     /\ stale' = Left
             /\ cur' = i
             /\ last' = [kind |-> "back_here", t |-> hist[i]]
-            /\ UNCHANGED <<screen, hist, given>>
+            /\ given' = FALSE
+            /\ UNCHANGED <<screen, hist>>
        ELSE /\ Claim(hist[i], "pop", "pop", i)
             /\ last' = [kind |-> "pop", t |-> hist[i]]
             /\ UNCHANGED <<screen, hist, cur, given>>
@@ -176,7 +184,7 @@ Answer(page) ==
               ELSE IF Bug("handoff_keeps_loading") THEN [nav EXCEPT !.handed = TRUE]
               ELSE Idle
     /\ last' = [kind |-> IF page THEN "page" ELSE "handed", t |-> nav.to]
-    /\ given' = (given \/ ~page)
+    /\ given' = IF page THEN given ELSE at # cur
     /\ UNCHANGED <<screen, hist, at, cur, stale, steps>>
     /\ Arrows
 
@@ -185,9 +193,10 @@ Swap ==
     /\ nav.kind = "built"
     /\ IF Bug("refetch_on_swap")
        THEN /\ nav' = [nav EXCEPT !.kind = "loading"]
-            /\ UNCHANGED <<screen, hist, at, cur>>
+            /\ UNCHANGED <<screen, hist, at, cur, given>>
        ELSE /\ screen' = nav.to
             /\ nav' = Idle
+            /\ given' = FALSE
             /\ CASE nav.move = "push" ->
                       /\ hist' = Append(SubSeq(hist, 1, at), nav.to)
                       /\ at' = at + 1
@@ -201,7 +210,7 @@ Swap ==
                       /\ cur' = IF Bug("pop_forgets_entry") THEN cur ELSE nav.pop
                       /\ UNCHANGED at
     /\ last' = [kind |-> "swap", t |-> nav.to]
-    /\ UNCHANGED <<stale, steps, given>>
+    /\ UNCHANGED <<stale, steps>>
     /\ Arrows
 
 \* A swap a left visit waited for runs (a task of the browser's: never while a claim's microtasks
@@ -226,7 +235,9 @@ UnderItsAddress == nav.kind = "idle" /\ ~given => P!UnderItsAddress(hist[at], sc
 Joins ==
     [][(Active /\ last'.kind \in {"join", "refresh", "same", "link"} /\ last'.t = nav.to /\
         steps' = steps + 1) => P!Joins(nav' = nav)]_vars
-AsIfNever == [][last'.kind = "cancel" /\ steps' = steps + 1 => P!AsIfNever(nav' = nav)]_vars
+AsIfNever ==
+    [][last'.kind = "cancel" /\ steps' = steps + 1 =>
+        P!AsIfNever(nav' = nav, <<screen', hist', at', cur'>> = <<screen, hist, at, cur>>)]_vars
 InPlace ==
     [][(nav.kind = "built" /\ nav.why = "refresh" /\ screen' = nav.to /\ nav'.kind = "idle") =>
         P!InPlace(Len(hist), Len(hist'))]_vars

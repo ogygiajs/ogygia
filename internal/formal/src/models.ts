@@ -1291,7 +1291,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'Navigation',
 		code: ['packages/core/src/runtime/router.ts', 'packages/core/src/runtime/router-nav.ts'],
-		states: 56181,
+		states: 44865,
 		constants: { Pages: '{"p1", "p2", "p3"}', MaxSteps: '5' },
 		invariants: ['UnderItsAddress'],
 		properties: ['OnlyNewest', 'Joins', 'AsIfNever', 'InPlace'],
@@ -1323,6 +1323,11 @@ export const MODELS: readonly Model[] = [
 				what: 'a click a beforeNavigate guard cancels still calls off the navigation in flight'
 			},
 			{
+				name: 'cancel_writes_address',
+				breaks: 'AsIfNever',
+				what: "a click a beforeNavigate guard cancels still writes its link's address as a new entry, so the address bar names a page that never came"
+			},
+			{
 				name: 'refresh_pushes',
 				breaks: 'InPlace',
 				what: 'a click on a link to the page one is on pushes a second entry of it, so Back shows the same page again'
@@ -1344,7 +1349,7 @@ export const MODELS: readonly Model[] = [
 			rests: (s) =>
 				(s.nav as { kind: string }).kind === 'idle' && (s.stale as unknown[]).length === 0,
 			test: 'packages/core/test/browser/formal-navigation.test.ts',
-			apart: 'packages/core/test/browser/formal-navigation-apart.test.ts',
+			apart: 'packages/core/test/browser/formal-navigation.test.ts',
 			unseen: {}
 		}
 	}

@@ -380,8 +380,13 @@ export class SpaRouter {
 		if (this.nav.epoch !== visit) return;
 		this.nav.go('idle');
 		if (error !== undefined) report_thrown(error);
-		if (move === 'push' && location.href !== url.href) location.assign(url.href);
-		else location.replace(url.href);
+		this.load_document(url, move === 'push' && location.href !== url.href ? 'assign' : 'replace');
+	}
+
+	/** The browser's document load of `url`: a new entry (`assign`), or the one it is on
+	 *  (`replace`). */
+	load_document(url: URL, how: 'assign' | 'replace'): void {
+		location[how](url.href);
 	}
 
 	bust_page_cache(): void {

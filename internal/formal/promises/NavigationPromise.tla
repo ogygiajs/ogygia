@@ -21,8 +21,9 @@ UnderItsAddress(address, shown, same_entry) == address = shown /\ same_entry
 Joins(kept) == kept
 
 \* navigation.md 4.7: "A click whose beforeNavigate cancels never claims, so it does not take over:
-\* the navigation in flight finishes as if the click never happened."
-AsIfNever(kept) == kept
+\* the navigation in flight finishes as if the click never happened." The navigation in flight is
+\* kept, and so are the page on screen, the address and the visitor's history.
+AsIfNever(kept, stays) == kept /\ stays
 
 \* router.ts, of a click on a link to the page one is on: "re-render in place". It adds no entry
 \* to the visitor's history.
