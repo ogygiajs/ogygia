@@ -14,6 +14,8 @@ GivenBack(runs) == runs = 1
 
 \* "A stage belongs to its owner's scope. When the owner closes before the commit, every
 \* `discard` step runs": once the close returned, the stage is discarded and gave back each one.
+\* The JSDoc's example says the same of any `STALE` from `ready`: "if ((await next.ready) ===
+\* STALE) return; // the visit was left: everything built is discarded".
 AllGivenBack(discarded, runs) == discarded /\ \A r \in runs : r = 1
 
 \* "every `discard` step runs, newest first". `taken` is what the stage held as it was discarded,
@@ -49,8 +51,11 @@ NotUndone(runs) == runs = 0
 SaidOnce(said, threw) == said = threw
 
 \* ready: "What the build made, once it is made; `STALE` when the owner closed first. Rejects
-\* with the build's error."
-ReadyAnswer(closed, ready) == IF closed THEN ready = "stale" ELSE ready \in {"value", "rejected"}
+\* with the build's error." README: "A wait (`task`, a mailbox's `turn.wait` /
+\* `wait` / `ask`, a flights `run`, `stage().ready`) gives `STALE` when what it waited on is
+\* `STALE`": a build that gives `STALE` makes `ready` `STALE`, the owner open or not.
+ReadyAnswer(closed, built_stale, ready) ==
+    IF closed \/ built_stale THEN ready = "stale" ELSE ready \in {"value", "rejected"}
 
 \* The same line: once the build is made (or failed, or the owner closed), `ready` settles.
 Settled(ready) == ready # "pending"

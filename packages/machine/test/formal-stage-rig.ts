@@ -1,13 +1,13 @@
 /**
  * THE STAGE RIG (internal/notes/FORMAL.md, "Rigs"): a real `stage(owner, { build, commit })` on a
  * real `scope()`, driven along every step of the design Stage
- * (internal/formal/designs/Stage.tla). The lines it walks: the build (async, its value or its
- * throw), `Staging.discard` (while building, in the window where the signal aborts, once
- * discarded), `Staging.signal`, `ready`, `commit()` (at the top, inside the app's commit, and where
- * the signal aborts), the app's `commit` and its `undo`, and the owner's `close()` (at the top and
- * inside the app's commit). It walks no `name` option, no build that throws or returns before it
- * awaits, no build that gives `STALE`, no owner closed before the stage is made, and no discard or
- * undo step that does more than return or throw.
+ * (internal/formal/designs/Stage.tla). The lines it walks: the build (async, its value, `STALE`
+ * or its throw), `Staging.discard` (while building, inside the app's commit, in the window where
+ * the signal aborts, once committed or discarded), `Staging.signal`, `ready`, `commit()` (at the
+ * top, inside the app's commit, and where the signal aborts), the app's `commit` and its `undo`,
+ * and the owner's `close()` (at the top and inside the app's commit). It walks no `name` option,
+ * no build that throws or returns before it awaits, no owner closed before the stage is made, and
+ * no discard or undo step that does more than return or throw.
  *
  * Each walk has an owner and a stage of its own. The build is the rig's: it keeps its `Staging`,
  * listens to its signal, and lands or throws on the design's step. A discard or undo step is the
@@ -52,6 +52,7 @@ type Kind =
 	| 'close'
 	| 'enter'
 	| 'land'
+	| 'stale'
 	| 'throw'
 	| 'cleanup'
 	| 'returns'
@@ -66,7 +67,7 @@ function kind_of(s: S, t: S): Kind {
 	if (!s.closed && t.closed) return 'close';
 	if (t.commits > s.commits) return 'enter';
 	if (s.build === 'running' && t.build !== 'running')
-		return t.build === 'landed' ? 'land' : 'throw';
+		return t.build === 'landed' ? 'land' : t.build === 'stale' ? 'stale' : 'throw';
 	if (s.win && !t.win) return 'cleanup';
 	if (s.fn === 'commit' && t.fn === 'none') return t.after === 'true' ? 'returns' : 'commit_throws';
 	if (s.after !== 'none' && s.run.length === 0) return 'run_ends';
@@ -93,6 +94,8 @@ export const describe_step = (a: State, b: State): string => {
 			return 'commit() runs the app’s commit';
 		case 'land':
 			return 'the build lands';
+		case 'stale':
+			return 'the build gives STALE';
 		case 'throw':
 			return 'the build throws';
 		case 'cleanup':
@@ -290,6 +293,7 @@ function walk_one(plan: Plan, path: number[], said: Said): Promise<string | null
 					return `step ${from} (${what}): commit() is refused in the code, the design runs the app’s commit`;
 			} else if (at === 'give') rig.staging!.discard(step(t.kind.length));
 			else if (at === 'land') rig.land!(BUILT);
+			else if (at === 'stale') rig.land!(STALE);
 			else if (at === 'throw') rig.fail!(new BuildThrew());
 			else return `step ${from} (${what}): the app acts where the design is not quiet`;
 			await settle();

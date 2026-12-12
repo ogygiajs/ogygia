@@ -36,7 +36,7 @@ It breaks NewestFirst.
        -> <<1, 2>>
 4. Owed by.
      ready: "pending"
-       -> "rejected"
+       -> "stale"
      snap: <<>>
        -> <<1, 2>>
      by: "none"
@@ -44,7 +44,7 @@ It breaks NewestFirst.
      st: "building"
        -> "discarded"
      build: "running"
-       -> "threw"
+       -> "stale"
      after: "none"
        -> "end"
      run: <<>>

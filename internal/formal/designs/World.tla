@@ -99,6 +99,7 @@ BumpKeys(K) ==
             /\ at' = t
             /\ moved' = stay
             /\ floor' = IF gone = <<>> \/ Bug("fold_forgets_floor") THEN floor
+                        ELSE IF Bug("fold_first_floor") THEN gone[1][2]
                         ELSE gone[Len(gone)][2]
             /\ hist' = Append(hist, [all |-> FALSE, keys |-> K, at |-> t])
             /\ Asked

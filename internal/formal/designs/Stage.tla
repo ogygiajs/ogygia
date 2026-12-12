@@ -1,17 +1,18 @@
 ---- MODULE Stage ----
-\* One stage on an owner (packages/machine/src/stage.ts: stage, Staging.discard, Stage.commit),
-\* its build, its commit and the steps the app gives it. The build runs off to the side and gives
-\* discard steps while it runs; it lands with its value or throws (the app's work, which the stage
-\* waits on). A commit() goes into the app's commit only while the stage is built and its owner
-\* open, else it is refused; the app's commit gives undo steps, may close the owner or call
-\* commit() again, and returns or throws. The owner's close marks the stage's life closed and
-\* aborts its signal (what listens there is the app's code, which may call commit() or give a
-\* discard step), then runs the life's cleanup, which discards a stage not yet committing. A
-\* discard takes the discard steps the stage holds and runs them newest first; a step given once
-\* the stage is discarded runs at once. A commit that throws runs its undo steps newest first, then
-\* discards. Each step is a call into app code, which returns or throws; a throw is said and the
-\* rest still run. `run` is the steps of a run still to call (the last first), `after` what the
-\* stage does once they all ran, and `by` whose work the run is: the build's (it threw) or a call's.
+\* One stage on an owner (packages/machine/src/stage.ts: stage, Staging.discard, Stage.commit), its
+\* build, its commit and the steps the app gives it. The build runs off to the side; it lands with
+\* its value, gives `STALE` or throws (the app's work, which the stage waits on). The app may give a
+\* discard step at any time it holds the stage's `Staging`: while the build runs, inside its commit,
+\* or later. A commit() goes into the app's commit only while the stage is built and its owner open,
+\* else it is refused; the app's commit gives undo steps, may close the owner or call commit()
+\* again, and returns or throws. The owner's close marks the stage's life closed and aborts its
+\* signal (what listens there is the app's code, which may call commit() or give a discard step),
+\* then runs the life's cleanup, which discards a stage not yet committing. A discard takes the
+\* discard steps the stage holds and runs them newest first; a step given once the stage is
+\* discarded runs at once. A commit that throws runs its undo steps newest first, then discards.
+\* Each step is a call into app code, which returns or throws; a throw is said and the rest still
+\* run. `run` is the steps of a run still to call (the last first), `after` what the stage does once
+\* they all ran, and `by` whose work the run is: the build's (it threw or gave `STALE`) or a call's.
 EXTENDS Prelude, Planted
 
 CONSTANTS MaxSteps
@@ -93,10 +94,10 @@ AppCommits ==
     /\ UNCHANGED <<by, closed, build, ready, kind, held, undo, run, after, win, ran, order, snap,
                    said, threw, aborted>>
 
-\* The build gives a discard step: held; run at once once the stage is discarded; dropped once it
+\* The app gives a discard step: held; run at once once the stage is discarded; dropped once it
 \* is committed.
 AppGivesDiscard ==
-    /\ Idle /\ build = "running" /\ Len(kind) < MaxSteps
+    /\ Idle /\ Len(kind) < MaxSteps
     /\ kind' = Append(kind, "discard")
     /\ IF st = "discarded" /\ ~Bug("late_give_kept")
        THEN /\ run' = <<Len(kind) + 1>>
@@ -135,6 +136,20 @@ BuildLands ==
        ELSE UNCHANGED <<ready, st>>
     /\ UNCHANGED <<by, closed, kind, held, undo, run, after, fn, inwin, win, ran, order, snap, mark,
                    said, threw, answer, commits, aborted>>
+
+\* The build gives `STALE`: `ready` is `STALE` and the stage is discarded, as when it throws,
+\* unless the owner closed first.
+BuildStale ==
+    /\ Quiet /\ build = "running"
+    /\ build' = "stale"
+    /\ IF ready = "pending"
+       THEN /\ ready' = "stale"
+            /\ IF Bug("stale_keeps_building")
+               THEN UNCHANGED <<st, held, run, after, by, snap>>
+               ELSE Discards("end") /\ by' = "build"
+       ELSE UNCHANGED <<ready, st, held, run, after, by, snap>>
+    /\ UNCHANGED <<closed, kind, undo, fn, inwin, win, ran, order, mark, said, threw, answer,
+                   commits, aborted>>
 
 \* The build throws: `ready` rejects and the stage is discarded, unless the owner closed first.
 BuildThrows ==
@@ -240,7 +255,7 @@ Busy(o) ==
     ELSE fn # "none" \/ win \/ by = "call"
 Runs == (\E throws \in BOOLEAN : StepRuns(throws)) \/ RunEnds
 OwedBy(o) ==
-    IF o = "build" THEN BuildLands \/ BuildThrows \/ (by = "build" /\ Runs)
+    IF o = "build" THEN BuildLands \/ BuildStale \/ BuildThrows \/ (by = "build" /\ Runs)
     ELSE CloseCleanup \/ CommitReturns \/ CommitThrows \/ (by = "call" /\ Runs)
 
 Given(k) == {d \in DOMAIN kind : kind[d] = k}
@@ -262,9 +277,13 @@ Committed == st = "committed" => \A d \in Given("discard") : P!Dropped(ran[d])
 CommitRefused ==
     [][commits' > commits => P!MayCommit(st = "built", closed, commits > 0)]_vars
 
+\* What ran from the commit on, up to as many steps as its undo and discard: a discard step given
+\* after it runs at once, later.
 UndoThenDiscard ==
     (Quiet /\ answer = "threw" /\ commits > 0)
-        => P!UndoThenDiscard(SubSeq(order, mark + 1, Len(order)), undo, snap)
+        => LET n == Len(undo) + Len(snap)
+               upto == IF mark + n < Len(order) THEN mark + n ELSE Len(order)
+           IN P!UndoThenDiscard(SubSeq(order, mark + 1, upto), undo, snap)
 
 ThrowsOn == [][(after = "threw" /\ after' = "none") => P!Throws(answer')]_vars
 
@@ -272,7 +291,14 @@ NotUndone == st = "committed" => \A d \in Given("undo") : P!NotUndone(ran[d])
 
 SaidOnce == P!SaidOnce(said, threw)
 
-ReadyAnswers == [][(ready = "pending" /\ ready' # "pending") => P!ReadyAnswer(closed', ready')]_vars
+ReadyAnswers ==
+    [][(ready = "pending" /\ ready' # "pending")
+        => P!ReadyAnswer(closed', build' = "stale", ready')]_vars
+
+\* Once `ready` is `STALE` and nothing of the stage runs, it gave back every discard step.
+StaleGivesBack ==
+    (Quiet /\ ready = "stale")
+        => P!AllGivenBack(st = "discarded", {ran[d] : d \in Given("discard")})
 
 SignalAborts == Quiet => P!Aborted(aborted, closed \/ Ended)
 

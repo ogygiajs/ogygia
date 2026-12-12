@@ -529,7 +529,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'Stage',
 		code: ['packages/machine/src/stage.ts'],
-		states: 1060,
+		states: 2618,
 		constants: { MaxSteps: '3' },
 		invariants: [
 			'RunsOnce',
@@ -540,7 +540,8 @@ export const MODELS: readonly Model[] = [
 			'UndoThenDiscard',
 			'NotUndone',
 			'SaidOnce',
-			'SignalAborts'
+			'SignalAborts',
+			'StaleGivesBack'
 		],
 		properties: ['CommitRefused', 'ThrowsOn', 'ReadyAnswers'],
 		liveness: ['ReadySettles'],
@@ -631,12 +632,17 @@ export const MODELS: readonly Model[] = [
 				what: 'the build lands and ready never settles, so the stage is never built'
 			},
 			{
+				name: 'stale_keeps_building',
+				breaks: 'StaleGivesBack',
+				what: "a build that gives STALE while the owner is open leaves the stage building: ready is STALE, but commit() is refused and the discard steps wait for the owner's close"
+			},
+			{
 				name: 'close_hangs',
 				breaks: DEADLOCK,
 				what: "the owner's close of a built stage never runs the stage's cleanup, so the close never returns"
 			}
 		],
-		today: [],
+		today: [{ bug: 'stale_keeps_building', issue: 2844 }],
 		rig: {
 			sizes: { MaxSteps: '3' },
 			rests: (s) =>
@@ -655,8 +661,8 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'World',
 		code: ['packages/machine/src/world.ts'],
-		states: 585,
-		constants: { Keys: '{1, 2, 3}', KeysKept: '2', MaxMoves: '3' },
+		states: 4369,
+		constants: { Keys: '{1, 2, 3, 4}', KeysKept: '2', MaxMoves: '3' },
 		invariants: [
 			'NeverKeptWhenNot',
 			'OnlyWhatReadKeys',
@@ -693,6 +699,11 @@ export const MODELS: readonly Model[] = [
 				what: 'a key folded out of the line is forgotten without raising the floor, so a stamp from before its move is fresh about it'
 			},
 			{
+				name: 'fold_first_floor',
+				breaks: 'NeverKeptWhenNot',
+				what: 'a bump that folds two keys out of the line sets the floor from the older of them, so a stamp from between their moves is fresh about the newer one though it moved'
+			},
+			{
 				name: 'fold_newest',
 				breaks: 'OnlyWhatReadKeys',
 				what: 'past the keys it remembers, the newest move folds into the floor instead of the oldest, so data that read none of the moved keys goes out of date'
@@ -718,6 +729,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { Keys: '{1, 2, 3}', KeysKept: '2', MaxMoves: '3' },
+			bug_sizes: { fold_first_floor: { Keys: '{1, 2, 3, 4}' } },
 			rests: () => true,
 			test: 'packages/machine/test/formal-world.node.test.ts',
 			apart: 'packages/machine/test/formal-world-apart.node.test.ts',

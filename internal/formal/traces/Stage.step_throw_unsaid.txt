@@ -31,7 +31,7 @@ It breaks SaidOnce.
        -> <<1>>
 3. Owed by.
      ready: "pending"
-       -> "rejected"
+       -> "stale"
      snap: <<>>
        -> <<1>>
      by: "none"
@@ -39,7 +39,7 @@ It breaks SaidOnce.
      st: "building"
        -> "discarded"
      build: "running"
-       -> "threw"
+       -> "stale"
      after: "none"
        -> "end"
      run: <<>>

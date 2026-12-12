@@ -24,30 +24,25 @@ It breaks AllGivenBack.
      held = <<>>
      commits = 0
      order = <<>>
-2. App closes.
-     aborted: FALSE
-       -> TRUE
+2. Owed by.
      ready: "pending"
        -> "stale"
-     win: FALSE
-       -> TRUE
-     closed: FALSE
-       -> TRUE
-3. Owed by.
      by: "none"
-       -> "call"
-     win: TRUE
-       -> FALSE
+       -> "build"
      st: "building"
        -> "discarded"
+     build: "running"
+       -> "stale"
      after: "none"
        -> "end"
-4. Owed by.
-     by: "call"
+3. Owed by.
+     aborted: FALSE
+       -> TRUE
+     by: "build"
        -> "none"
      after: "end"
        -> "none"
-5. App gives discard.
+4. App gives discard.
      kind: <<>>
        -> <<"discard">>
      held: <<>>

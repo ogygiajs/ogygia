@@ -387,7 +387,7 @@ state graph, and after each step compares what the code shows with the design's 
 | Mailbox     | `packages/machine/test/formal-mailbox.node.test.ts`     | 2 handlers, 1 wait each                                | 1492   | 2651  | 1014  |
 | Scope       | `packages/machine/test/formal-scope.node.test.ts`       | 4 scopes, 2 cleanups                                   | 6110   | 11205 | 2268  |
 | Flights     | `packages/machine/test/formal-flights.node.test.ts`     | 2 callers, 2 flights, 2 tries                          | 3739   | 12675 | 4851  |
-| Stage       | `packages/machine/test/formal-stage.node.test.ts`       | 3 steps given                                          | 1060   | 1498  | 392   |
+| Stage       | `packages/machine/test/formal-stage.node.test.ts`       | 3 steps given                                          | 2506   | 3801  | 871   |
 | World       | `packages/machine/test/formal-world.node.test.ts`       | 3 keys, 2 kept, 3 moves                                | 585    | 584   | 512   |
 
 The server's rig, KeptFacts, runs in Node, in core's `node` project: the code it walks is ogygia's
@@ -587,22 +587,26 @@ told apart take about 20 s in all.
 
 The machine's rigs of Stage and World run the same way, beside them. The Stage rig drives a real
 `stage()` on a real `scope()`: its build is the rig's (it keeps its `Staging`, listens to its
-signal, and lands with a value or throws on the design's step), and so are the app's commit, each
-discard and undo step (called, it must be the step the design calls next, and it returns or throws
-as the design's does) and the signal's listener. Inside the app's commit and the listener the rig
-takes the app's steps the design takes there (a `commit()`, a step given, the owner closed). A
-call into the code runs to its end, so the rig reads ahead from the walk: the design's own steps in
-that call (the close's cleanup, a run going on) are passed over as the code reaches the next call
-into the rig's code. After each act, once the microtasks ran out, it compares the owner's `closed`,
-the signal's `aborted`, what `ready` settled with, what each `commit()` answered, and how many times
-`machine_stage_step_failed` was said. `close_hangs` is in its `unseen` (from where it forks no walk
-reaches a rest). The World rig drives a real `world.keyed()`: the code remembers `KEYS_KEPT` (4096)
-keys and the design 2, so each key of the design is 2048 real keys, always bumped and asked about
-together, and the code folds whole groups where the design folds a key. After each bump it
-compares `stamp()`, and `fresh(s, keys)` and `fresh(s)` for every stamp up to one past the newest
-and every set of keys, with the design's answers; a bump of no keys changes nothing, so the graph
-leaves it out, and the rig takes one after every step and compares again. Their walks, forks and
-walks told apart take about 5 s in all.
+signal, and lands with a value, gives `STALE` or throws on the design's step), and so are the app's
+commit, each discard and undo step (called, it must be the step the design calls next, and it
+returns or throws as the design's does) and the signal's listener. Inside the app's commit and the
+listener the rig takes the app's steps the design takes there (a `commit()`, a step given, the owner
+closed). A call into the code runs to its end, so the rig reads ahead from the walk: the design's
+own steps in that call (the close's cleanup, a run going on) are passed over as the code reaches the
+next call into the rig's code. After each act, once the microtasks ran out, it compares the owner's
+`closed`, the signal's `aborted`, what `ready` settled with, what each `commit()` answered, and how
+many times `machine_stage_step_failed` was said. `close_hangs` is in its `unseen` (from where it
+forks no walk reaches a rest). Its walks have `stale_keeps_building` planted (`today`, #2844): a
+build that gives `STALE` leaves the real stage building, and the design without that bug discards
+it. The World rig drives a real `world.keyed()`: the code remembers `KEYS_KEPT` (4096) keys and the
+design 2, so each key of the design is 2048 real keys, always bumped and asked about together, and
+the code folds whole groups where the design folds a key. After each bump it compares `stamp()`, and
+`fresh(s, keys)` and `fresh(s)` for every stamp up to one past the newest and every set of keys,
+with the design's answers; a bump of no keys changes nothing, so the graph leaves it out, and the
+rig takes one after every step and compares again. Its main walks are at 3 keys, where one bump
+folds at most one key; `fold_first_floor` is walked at 4 (`bug_sizes`), where one bump folds two.
+Their walks, forks and walks told apart take about 30 s in all, most of it the World walks at 4
+keys.
 
 A planted bug that needs more than the rig's sizes give is walked at sizes of its own (`bug_sizes`
 in the model's `rig`): `no_detached_check` at 2 leaves, so a region taken off twice before one
@@ -1111,19 +1115,22 @@ bug yet, tracked in #2375:
   tells them apart.
 - **Federation:** everything but signed calls, the replay memory, a signed request's redirect and
   a peer's page reads as mounts make them (the list ends "The federation's designs", above).
-- **Stage:** a build that gives `STALE` (`ready` is `STALE` with the owner open, and the stage
-  stays building, its discard steps held until the owner closes); a build that throws or returns
-  before it first awaits; an owner closed before the stage is made; a discard or undo step that
-  does more than return or throw (closes the owner, commits, gives another step); a `commit()`
-  refused where the last one was refused too (a step that changes nothing, so the graph leaves it
-  out); the owner closed between the build landing and `ready`'s handler (one step in the design);
-  "the commit is one synchronous step" (the design takes no step of the build's inside the app's
-  commit, so nothing checks it); that the stage's life leaves its owner once it ended. Code that
-  refuses a commit it should take is seen only by the rig, not by a property.
+- **Stage:** a build that gives `STALE` is modelled as the docs say (the stage is discarded); the
+  code does not do that yet (#2844, in `today`). A build that throws or returns before it first
+  awaits; an owner closed before the stage is made; a discard or undo step that does more than
+  return or throw (closes the owner, commits, gives another step); a `commit()` refused where the
+  last one was refused too (a step that changes nothing, so the graph leaves it out); the owner
+  closed between the build landing and `ready`'s handler (one step in the design); "the commit is
+  one synchronous step" (the design takes no step of the build's inside the app's commit, so nothing
+  checks it); that the stage's life leaves its owner once it ended; the app's code where the stage's
+  own signal aborts as the stage ends (its discard, or the close of its life once committed): the
+  window is walked only for the owner's close, so a discard step given there (run at once) or a
+  `commit()` made there (refused) is not. Code that refuses a commit it should take is seen only by
+  the rig, not by a property.
 - **World:** watchers (`watch_world`, which flights uses: each move heard, the world holding its
   owner weakly); a `world()` made without keys (the same class, asked with no keys, is walked);
-  keys handed as anything but an array; the real `KEYS_KEPT` of 4096 (the design remembers 2, and
-  the rig walks each key as 2048 real ones).
+  keys handed as anything but an array; the real `KEYS_KEPT` of 4096 (the design remembers 2 of 4
+  keys, so one bump can fold two, and the rig walks each key as 2048 real ones).
 - **Not modelled at all:** caches (always bounded; the expired, then the least recently
   used, go first; a pinned value never goes for size; an older stamp never replaces a newer; each
   eviction heard once, in order; a notice that throws is reported and the rest still run), registries
