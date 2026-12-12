@@ -385,12 +385,47 @@ test('starts go out across tasks: holders with heavy start-ups never make one lo
 	expect(long).toEqual([]);
 });
 
-test('a single start still goes out at once (no yield before the first)', async () => {
+test('a holder whose start-up runs promise steps after its grant still has a task of its own: a hydrate reaches its island’s graph links several steps in (#2857)', async () => {
+	await critical_settled();
+	const long: number[] = [];
+	const observer = new PerformanceObserver((list) => {
+		for (const e of list.getEntries()) long.push(Math.round(e.duration));
+	});
+	observer.observe({ type: 'longtask' });
+	const busy = (ms: number) => {
+		const until = performance.now() + ms;
+		while (performance.now() < until) {
+			/* a holder's synchronous start-up */
+		}
+	};
+	let started = 0;
+	const step = <T>(v: T) => v;
+	const all = Array.from({ length: 8 }, () =>
+		new LoadSlot({ kind: 'code', cls: 'visible' }).ready
+			.then(step)
+			.then(step)
+			.then(step)
+			.then(step)
+			.then((release) => {
+				started++;
+				busy(12);
+				release();
+			})
+	);
+	await Promise.all(all);
+	await tick(50);
+	observer.disconnect();
+	expect(started).toBe(8);
+	expect(long).toEqual([]);
+});
+
+test('a grant never runs in the task that asked for it: the start-up of a wake stays out of the task that started the wakes (#2857)', async () => {
 	await critical_settled();
 	let started = false;
 	void new LoadSlot({ kind: 'code', cls: 'user' }).ready.then(() => (started = true));
-	await Promise.resolve();
-	await Promise.resolve();
+	for (let step = 0; step < 10; step++) await Promise.resolve();
+	expect(started).toBe(false);
+	await new Promise((r) => setTimeout(r, 0));
 	expect(started).toBe(true);
 });
 
