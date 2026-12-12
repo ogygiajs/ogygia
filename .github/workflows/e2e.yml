@@ -584,10 +584,10 @@ jobs:
         env:
           OGYGIA_FORMAL_RIG: '1'
 
-      - name: The machine rigs from where each planted bug forks
+      - name: The machine rigs from where each planted bug forks, and told apart from each one
         if: ${{ matrix.shard == 3 }}
         working-directory: packages/machine
-        run: pnpm exec vitest run --project node forks.node.test.ts
+        run: pnpm exec vitest run --project node forks.node.test.ts apart.node.test.ts
         env:
           OGYGIA_FORMAL_RIG: '1'
 

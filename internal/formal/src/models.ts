@@ -509,7 +509,7 @@ export const MODELS: readonly Model[] = [
 			sizes: { Jobs: '{1, 2}', Max: '1' },
 			rests: () => true,
 			test: 'packages/machine/test/formal-queue.node.test.ts',
-			apart: 'packages/machine/test/formal-queue.node.test.ts',
+			apart: 'packages/machine/test/formal-queue-apart.node.test.ts',
 			bug_sizes: {
 				lifo: { Jobs: '{1, 2, 3}' },
 				release_twice: { Jobs: '{1, 2, 3}' },
@@ -603,7 +603,7 @@ export const MODELS: readonly Model[] = [
 			sizes: { Items: '{"a", "b"}', Attempts: '2' },
 			rests: () => true,
 			test: 'packages/machine/test/formal-outbox.node.test.ts',
-			apart: 'packages/machine/test/formal-outbox.node.test.ts',
+			apart: 'packages/machine/test/formal-outbox-apart.node.test.ts',
 			bug_sizes: { out_of_order: { Items: '{"a", "b", "c"}' } },
 			unseen: {
 				no_dedupe:
@@ -750,7 +750,7 @@ export const MODELS: readonly Model[] = [
 				(s.queue as unknown[]).length === 0 &&
 				!(s.pc as string[]).includes('stale'),
 			test: 'packages/machine/test/formal-mailbox.node.test.ts',
-			apart: 'packages/machine/test/formal-mailbox.node.test.ts',
+			apart: 'packages/machine/test/formal-mailbox-apart.node.test.ts',
 			bug_sizes: {
 				lifo: { Handlers: '{1, 2, 3}', MaxWaits: '0' },
 				throw_ends_drain: { Handlers: '{1, 2, 3}', MaxWaits: '0' },

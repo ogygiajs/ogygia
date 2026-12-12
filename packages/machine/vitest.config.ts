@@ -5,10 +5,12 @@ import { browser_runs, pluginTests, TEST_TIMEOUTS } from '@ogygia/config/vitest'
 // runtime does): Chromium, Firefox and WebKit, or the released Firefox (`OGYGIA_BROWSERS`), so no host's
 // timers, AbortSignal or promise order is taken on faith.
 const base = pluginTests();
-/** The machine rigs' walks from where each planted bug forks: run only in the
- *  `formal-rig` job (e2e.yml), with `OGYGIA_FORMAL_RIG=1`. */
+/** The machine rigs' walks from where each planted bug forks, and the code told apart from each
+ *  planted bug: run only in the `formal-rig` job (e2e.yml), with `OGYGIA_FORMAL_RIG=1`. */
 const FORMAL_RIG_FILES: readonly string[] =
-	process.env.OGYGIA_FORMAL_RIG === '1' ? [] : ['test/formal-*-forks.node.test.ts'];
+	process.env.OGYGIA_FORMAL_RIG === '1'
+		? []
+		: ['test/formal-*-forks.node.test.ts', 'test/formal-*-apart.node.test.ts'];
 const browsers = await browser_runs();
 
 export default defineConfig({
