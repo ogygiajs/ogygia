@@ -8,7 +8,9 @@ It breaks AskedOnce.
      answers = 0
      marker = "before"
      due = TRUE
+     first = "before"
      warns = 0
+     read = "unread"
      ids = 0
      named = {}
      sends = [p1 |-> "none", p2 |-> "none"]

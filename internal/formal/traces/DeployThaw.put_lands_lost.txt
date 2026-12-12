@@ -1,0 +1,50 @@
+DeployThaw, with the planted bug put_lands_lost: a store whose write of this build landed and whose answer was then lost is asked again on the retry, hears this build, and ends the check done: the thaw is never sent
+It breaks NeverLost. Main still has this bug: #2853.
+
+1. It starts.
+     phase = "unchecked"
+     stage = "none"
+     heard = "none"
+     answers = 0
+     marker = "before"
+     due = TRUE
+     first = "before"
+     warns = 0
+     read = "unread"
+     ids = 0
+     named = {}
+     sends = [p1 |-> "none", p2 |-> "none"]
+     rounds = 0
+     owed = {}
+     producer = TRUE
+2. Request.
+     phase: "unchecked"
+       -> "checking"
+     stage: "none"
+       -> "asking"
+3. Store fails.
+     phase: "checking"
+       -> "unchecked"
+     stage: "asking"
+       -> "none"
+     marker: "before"
+       -> "this"
+     due: TRUE
+       -> FALSE
+4. Wait passes.
+     due: FALSE
+       -> TRUE
+5. Request.
+     phase: "unchecked"
+       -> "checking"
+     stage: "none"
+       -> "asking"
+6. Store answers.
+     phase: "checking"
+       -> "done"
+     stage: "asking"
+       -> "none"
+     heard: "none"
+       -> "same"
+     answers: 0
+       -> 1

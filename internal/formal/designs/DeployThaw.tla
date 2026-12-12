@@ -5,24 +5,30 @@
 \* answers) starts the check, joins the one running, or does nothing (done, or one to try again that
 \* is not due). A check of an app that exposes nothing ends done. Else, with no thaw owed yet, it
 \* asks the store which build it saw last (the store moves the record to this build as it answers,
-\* or fails): another build mints a notice owed to every peer; the same build, or none remembered,
-\* ends it done. With a thaw owed, it sends the notice to the peers it is owed to, each through the
-\* outbox, which ends taken or given up after its own tries (ThawNotices'). Once every send ended,
-\* the round ends: done when no peer missed it; else the thaw is owed to those that did, tried again
-\* by a request at least 30 s later, until the rounds are spent, when a warning names them. A store
-\* that failed is tried again the same way.
+\* or fails, before or after its record moved): another build mints a notice owed to every peer;
+\* the same build, or none remembered, ends it done. With a thaw owed, it sends the notice to the
+\* peers it is owed to, each through the outbox, which ends taken or given up after its own tries
+\* (ThawNotices'). Once every send ended, the round ends: done when no peer missed it; else the
+\* thaw is owed to those that did, tried again by a request at least 30 s later, until the rounds
+\* are spent, when a warning names them. A store that failed is tried again the same way, and the
+\* check answers from the build the instance read before the record moved, so a store whose record
+\* moved before it failed still owes the thaw (main does not: put_lands_lost, #2853).
 \*
 \* Not modelled: `deploy: 'manual'` (no check at all), other instances of the app sharing the store
 \* (the store's record is moved by whichever answers first; here one instance asks it), the outbox's
-\* own tries inside a send (ThawNotices), a request that is no federation request (it never
-\* starts a check), and the time between requests past the 30 s wait (one step: the wait passes).
+\* own tries inside a send (ThawNotices), an app with no store (the check ends done, as with none
+\* remembered), a failed answer the store keeps for its own 30 s and shares with the page path (a
+\* retry here always asks anew), a request that is no federation request (it never starts a
+\* check), and the time between requests past the 30 s wait (one step: the wait passes).
 EXTENDS Prelude, Planted
 
 CONSTANTS Peers, Rounds
 
-VARIABLES phase, stage, producer, marker, heard, answers, due, owed, ids, rounds, sends, named, warns
+VARIABLES phase, stage, producer, first, marker, read, heard, answers, due, owed, ids, rounds, sends,
+    named, warns
 
-vars == <<phase, stage, producer, marker, heard, answers, due, owed, ids, rounds, sends, named, warns>>
+vars == <<phase, stage, producer, first, marker, read, heard, answers, due, owed, ids, rounds, sends,
+          named, warns>>
 
 P == INSTANCE DeployThawPromise
 
@@ -32,7 +38,8 @@ Machine == INSTANCE Machine_federation_serve_deploy_thaw WITH state <- phase, st
 Arrows == phase' # phase => phase' \in Machine!Steps[phase]
 
 \* producer: whether the app exposes a page or a widget. marker: the build the store saw last (the
-\* one before, this one, or none it remembers). heard: what the store answered. due: the wait after
+\* one before, this one, or none it remembers), and first: where it was at the deploy. read: what this
+\* instance read of the record before a store call failed after moving it ("unread" until then). heard: what the store answered. due: the wait after
 \* the last try has passed. owed: the peers the thaw is owed to (none before it is found due).
 \* sends: each peer's send of this round.
 Init ==
@@ -40,6 +47,8 @@ Init ==
     /\ stage = "none"
     /\ producer \in BOOLEAN
     /\ marker \in {"before", "this", "none"}
+    /\ first = marker
+    /\ read = "unread"
     /\ heard = "none"
     /\ answers = 0
     /\ due = TRUE
@@ -67,14 +76,14 @@ Request ==
             ELSE IF owed = {}
             THEN stage' = "asking" /\ UNCHANGED <<sends, rounds>>
             ELSE SendsTo(IF Bug("resend_all") THEN Peers ELSE owed)
-         /\ UNCHANGED <<producer, marker, heard, answers, due, owed, ids, named, warns>>
+         /\ UNCHANGED <<producer, first, marker, read, heard, answers, due, owed, ids, named, warns>>
     ELSE UNCHANGED vars
 
 \* The wait after the last try passes.
 WaitPasses ==
     /\ phase = "unchecked" /\ ~due
     /\ due' = TRUE
-    /\ UNCHANGED <<phase, stage, producer, marker, heard, answers, owed, ids, rounds, sends, named, warns>>
+    /\ UNCHANGED <<phase, stage, producer, first, marker, read, heard, answers, owed, ids, rounds, sends, named, warns>>
 
 App ==
     \/ Request
@@ -95,13 +104,15 @@ Again ==
 NotProducer ==
     /\ stage = "start"
     /\ Done
-    /\ UNCHANGED <<producer, marker, heard, answers, due, owed, ids, rounds, sends, named, warns>>
+    /\ UNCHANGED <<producer, first, marker, read, heard, answers, due, owed, ids, rounds, sends, named, warns>>
 
-\* The store answers which build it saw last, and moves its record to this one.
+\* The store answers which build it saw last, and moves its record to this one. The check hears what
+\* the instance read before a failed call moved the record, if one did.
 StoreAnswers ==
     /\ stage = "asking"
-    /\ LET said == CASE marker = "before" -> "other"
-                     [] marker = "this" -> "same"
+    /\ LET was == IF read = "unread" THEN marker ELSE read
+           said == CASE was = "before" -> "other"
+                     [] was = "this" -> "same"
                      [] OTHER -> "nothing"
        IN /\ heard' = said
           /\ IF said = "other" \/ (Bug("same_sends") /\ said = "same")
@@ -112,19 +123,23 @@ StoreAnswers ==
              ELSE Done /\ UNCHANGED <<ids, owed, sends, rounds>>
     /\ marker' = "this"
     /\ answers' = answers + 1
-    /\ UNCHANGED <<producer, due, named, warns>>
+    /\ UNCHANGED <<producer, first, read, due, named, warns>>
 
-\* The store fails to answer: the check is tried again later.
+\* The store fails to answer, before its record moved or after (its write landed, and its answer was
+\* lost): the check is tried again later, and keeps what the instance read before the record moved.
 StoreFails ==
     /\ stage = "asking"
+    /\ \E moved \in BOOLEAN :
+        /\ marker' = IF moved THEN "this" ELSE marker
+        /\ read' = IF moved /\ read = "unread" /\ ~Bug("put_lands_lost") THEN marker ELSE read
     /\ IF Bug("store_fail_done") THEN Done /\ UNCHANGED due ELSE Again
-    /\ UNCHANGED <<producer, marker, heard, answers, owed, ids, rounds, sends, named, warns>>
+    /\ UNCHANGED <<producer, first, heard, answers, owed, ids, rounds, sends, named, warns>>
 
 \* Peer p's send of this round ends: taken, or given up after the outbox's tries.
 Ends(p, how) ==
     /\ sends[p] = "out"
     /\ sends' = [sends EXCEPT ![p] = how]
-    /\ UNCHANGED <<phase, stage, producer, marker, heard, answers, due, owed, ids, rounds, named, warns>>
+    /\ UNCHANGED <<phase, stage, producer, first, marker, read, heard, answers, due, owed, ids, rounds, named, warns>>
 
 \* Every send of the round ended: done, the thaw owed to who missed it, or the rounds spent.
 RoundEnds ==
@@ -153,7 +168,7 @@ RoundEnds ==
             /\ warns' = IF Bug("never_warns") THEN warns ELSE warns + 1
             /\ UNCHANGED <<due, ids, rounds>>
     /\ ~(Bug("round_never_ends") /\ \E p \in Peers : sends[p] = "missed")
-    /\ UNCHANGED <<producer, marker, heard, answers>>
+    /\ UNCHANGED <<producer, first, marker, read, heard, answers>>
 
 \* What is owed: a check started ends (the store's call returns or throws, each send ends, the round
 \* ends).
@@ -179,7 +194,7 @@ SentTo ==
 RoundsCapped == P!RoundsCapped(rounds, Rounds)
 Named == P!Named(warns > 0, named, owed, rounds, Rounds)
 NeverLost ==
-    P!NeverLost(phase = "done" /\ producer, heard \in {"same", "nothing"},
+    P!NeverLost(phase = "done" /\ producer, first # "before",
                 Sent /\ owed = {}, warns > 0)
 AfterWait == [][phase = "unchecked" /\ phase' = "checking" => P!AfterWait(TRUE, due)]_vars
 CheckEnds == ~P!Ended(phase = "checking") ~> P!Ended(phase = "checking")

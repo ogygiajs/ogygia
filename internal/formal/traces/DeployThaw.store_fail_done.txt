@@ -6,9 +6,11 @@ It breaks NeverLost.
      stage = "none"
      heard = "none"
      answers = 0
-     marker = "none"
+     marker = "before"
      due = TRUE
+     first = "before"
      warns = 0
+     read = "unread"
      ids = 0
      named = {}
      sends = [p1 |-> "none", p2 |-> "none"]

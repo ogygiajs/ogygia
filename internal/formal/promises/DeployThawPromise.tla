@@ -32,8 +32,9 @@ RoundsCapped(rounds, max) == rounds <= max
 Named(warned, named, missed, rounds, max) == warned => named = missed /\ rounds = max
 
 \* Deploys: "A failed store check, or peers that didn't take the notice, are tried again" ... "Then
-\* the producer logs" ... "naming them". A check is done for good only when the store said no new
-\* build, every peer took the notice, or the warning named who never did.
+\* the producer logs" ... "naming them". Deploys: "A new producer build should clear every shell
+\* page". A check is done for good only when the store held no other build at the deploy, every peer took
+\* the notice, or the warning named who never did.
 NeverLost(done, no_new_build, all_took, warned) == done => no_new_build \/ all_took \/ warned
 
 \* Deploys: "at least 30 seconds after the last try, with no timer of its own". A check tried

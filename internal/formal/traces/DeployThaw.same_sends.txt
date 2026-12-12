@@ -8,7 +8,9 @@ It breaks NewBuild.
      answers = 0
      marker = "this"
      due = TRUE
+     first = "this"
      warns = 0
+     read = "unread"
      ids = 0
      named = {}
      sends = [p1 |-> "none", p2 |-> "none"]

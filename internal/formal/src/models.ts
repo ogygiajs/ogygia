@@ -2487,7 +2487,7 @@ export const MODELS: readonly Model[] = [
 			{
 				name: 'one_queue',
 				breaks: 'EveryPeer',
-				what: 'the notices share one queue: a publish sends to one peer, and the others wait behind it'
+				what: 'the notices share one queue: a publish sends to one peer, and each other peer waits until the send ahead of it ended'
 			},
 			{
 				name: 'one_more_try',
@@ -2502,7 +2502,7 @@ export const MODELS: readonly Model[] = [
 			{
 				name: 'said_each_try',
 				breaks: 'SaidOnlyMissed',
-				what: 'every failed try is said, not only the give-up, so a peer that takes the notice on a later try was said to have missed it'
+				what: 'every failed try is said, not only the give-up, so a peer that takes the notice on a later try was said to have missed it, and a peer given up is said more than once (GiveUpSaid breaks too)'
 			},
 			{
 				name: 'refusal_taken',
@@ -2557,7 +2557,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'DeployThaw',
 		code: ['packages/federation/src/serve.ts', 'packages/federation/src/federate.ts'],
-		states: 231,
+		states: 453,
 		constants: { Peers: '{"p1", "p2"}', Rounds: '10' },
 		invariants: [
 			'OnlyProducers',
@@ -2612,6 +2612,11 @@ export const MODELS: readonly Model[] = [
 				what: 'a store that fails to answer ends the check done, so the thaw is never sent (#198)'
 			},
 			{
+				name: 'put_lands_lost',
+				breaks: 'NeverLost',
+				what: 'a store whose write of this build landed and whose answer was then lost is asked again on the retry, hears this build, and ends the check done: the thaw is never sent'
+			},
+			{
 				name: 'never_warns',
 				breaks: 'NeverLost',
 				what: 'the rounds spent end the check without the warning, so no one hears who never took the thaw'
@@ -2632,7 +2637,7 @@ export const MODELS: readonly Model[] = [
 				what: 'a round in which a peer missed the notice never ends, so the check never ends and every request waits on it'
 			}
 		],
-		today: [],
+		today: [{ bug: 'put_lands_lost', issue: 2853 }],
 		rig: {
 			sizes: { Peers: '{"p1", "p2"}', Rounds: '10' },
 			rests: (s) => s.phase !== 'checking',

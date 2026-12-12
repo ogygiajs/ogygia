@@ -5,9 +5,11 @@
  *
  * The app is a real federation with two peers, `p1` and `p2`: one that exposes a table (a
  * producer), or one that exposes nothing, as the walk's first state says. A request is a call of
- * `deploy_thaw_check`. The store is the rig's `lastBuild` hook, held until the design's step
- * answers it (the build before, this build, or none remembered, as the walk's first state says) or
- * throws. Each peer's send is the outbox's `put`, held until the design's step ends it taken
+ * `deploy_thaw_check`. The store is the rig's `lastBuild` hook, which keeps its record of the last
+ * build as postrender's does (the build before, this build, or none remembered, as the walk's first
+ * state says): each call is held until the design's step answers it from the record and moves the
+ * record to this build, or throws, before the record moved or after (its write landed and its
+ * answer was lost, as the design's marker says). Each peer's send is the outbox's `put`, held until the design's step ends it taken
  * (`true`) or given up after its tries (`false`): the outbox's own tries are the ThawNotices rig's.
  * The clock is the rig's: the wait after a try passes by moving it to 30 s after the check that
  * left the thaw to be tried again ended.
@@ -54,7 +56,9 @@ type S = {
 	phase: string;
 	stage: string;
 	producer: boolean;
+	first: string;
 	marker: string;
+	read: string;
 	heard: string;
 	answers: number;
 	due: boolean;
@@ -120,7 +124,9 @@ export const describe_step = (a: State, b: State): string => {
 		case 'store_answers':
 			return `the store answers ${t.heard}`;
 		case 'store_fails':
-			return 'the store fails to answer';
+			return t.marker !== s.marker
+				? 'the store moves its record to this build, and its answer is lost'
+				: 'the store fails to answer';
 		case 'took':
 			return `${p} takes round ${s.rounds}'s notice`;
 		case 'missed':
@@ -159,6 +165,7 @@ async function walk(states: S[], path: number[]): Promise<string | null> {
 	});
 	const asks: Ask[] = [];
 	let ask_out: Ask | null = null;
+	let record = first.marker;
 	const leave = register_hooks({
 		lastBuild: (version: string) =>
 			new Promise<string | undefined>((resolve, reject) => {
@@ -285,12 +292,10 @@ async function walk(states: S[], path: number[]): Promise<string | null> {
 				case 'store_answers': {
 					const a = ask_out as Ask | null;
 					if (a === null) return `${at}: no store call is out in the code`;
+					const seen = record;
+					record = 'this';
 					a.answer(
-						first.marker === 'before'
-							? 'the build before'
-							: first.marker === 'this'
-								? a.version
-								: undefined
+						seen === 'before' ? 'the build before' : seen === 'this' ? a.version : undefined
 					);
 					break;
 				}
@@ -298,6 +303,7 @@ async function walk(states: S[], path: number[]): Promise<string | null> {
 					const a = ask_out as Ask | null;
 					if (a === null) return `${at}: no store call is out in the code`;
 					store_failed++;
+					record = t.marker;
 					a.fail();
 					break;
 				}
