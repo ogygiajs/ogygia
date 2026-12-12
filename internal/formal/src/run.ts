@@ -208,7 +208,7 @@ export const LEAST: Readonly<Record<string, Readonly<Record<string, Least>>>> = 
 	Waits: { Waiters: { whole: 2 } },
 	Whole: { Parts: { whole: 2 } },
 	Scope: { Cleanups: 3 },
-	Flights: { Callers: { whole: 2 }, MaxFlights: 3 },
+	Flights: { Callers: { whole: 2 }, MaxFlights: 3, Attempts: 2 },
 	Queue: { Jobs: 3, Max: 1 },
 	Outbox: { Items: { whole: 3 }, Attempts: 2 },
 	Lock: { Owners: { whole: 3 }, MaxTokens: 4, MaxAsks: 3 },

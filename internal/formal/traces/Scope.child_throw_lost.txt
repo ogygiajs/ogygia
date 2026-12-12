@@ -1,0 +1,65 @@
+Scope, with the planted bug child_throw_lost: what a child's close threw is not thrown by its parent's close
+It breaks ThrowsWhatThrew.
+
+1. It starts.
+     aborted = [top |-> FALSE, mid |-> FALSE, leaf |-> FALSE]
+     thrown = {}
+     ran = <<0, 0, 0>>
+     snap = [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+     threw = {}
+     closed = [top |-> FALSE, mid |-> FALSE, leaf |-> FALSE]
+     held = [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+     owed = [top |-> "none", mid |-> "none", leaf |-> "none"]
+     stack = <<>>
+     order = <<>>
+     owner = <<"none", "none", "none">>
+2. App gives.
+     held: [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+       -> [top |-> <<>>, mid |-> <<>>, leaf |-> <<1>>]
+     owner: <<"none", "none", "none">>
+       -> <<"leaf", "none", "none">>
+3. App closes.
+     closed: [top |-> FALSE, mid |-> FALSE, leaf |-> FALSE]
+       -> [top |-> FALSE, mid |-> TRUE, leaf |-> FALSE]
+     stack: <<>>
+       -> <<[scope |-> "mid", phase |-> "children", list |-> <<>>, errs |-> {}]>>
+4. Closes children.
+     closed: [top |-> FALSE, mid |-> TRUE, leaf |-> FALSE]
+       -> [top |-> FALSE, mid |-> TRUE, leaf |-> TRUE]
+     stack: <<[scope |-> "mid", phase |-> "children", list |-> <<>>, errs |-> {}]>>
+       -> <<[scope |-> "mid", phase |-> "child_returned", list |-> <<>>, errs |-> {}], [scope |-> "leaf", phase |-> "children", list |-> <<>>, errs |-> {}]>>
+5. Closes children.
+     stack: <<[scope |-> "mid", phase |-> "child_returned", list |-> <<>>, errs |-> {}], [scope |-> "leaf", phase |-> "children", list |-> <<>>, errs |-> {}]>>
+       -> <<[scope |-> "mid", phase |-> "child_returned", list |-> <<>>, errs |-> {}], [scope |-> "leaf", phase |-> "take", list |-> <<>>, errs |-> {}]>>
+6. Cleanups taken.
+     aborted: [top |-> FALSE, mid |-> FALSE, leaf |-> FALSE]
+       -> [top |-> FALSE, mid |-> FALSE, leaf |-> TRUE]
+     snap: [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+       -> [top |-> <<>>, mid |-> <<>>, leaf |-> <<1>>]
+     held: [top |-> <<>>, mid |-> <<>>, leaf |-> <<1>>]
+       -> [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+     stack: <<[scope |-> "mid", phase |-> "child_returned", list |-> <<>>, errs |-> {}], [scope |-> "leaf", phase |-> "take", list |-> <<>>, errs |-> {}]>>
+       -> <<[scope |-> "mid", phase |-> "child_returned", list |-> <<>>, errs |-> {}], [scope |-> "leaf", phase |-> "cleanups", list |-> <<1>>, errs |-> {}]>>
+7. Cleanup throws.
+     ran: <<0, 0, 0>>
+       -> <<1, 0, 0>>
+     threw: {}
+       -> {1}
+     stack: <<[scope |-> "mid", phase |-> "child_returned", list |-> <<>>, errs |-> {}], [scope |-> "leaf", phase |-> "cleanups", list |-> <<1>>, errs |-> {}]>>
+       -> <<[scope |-> "mid", phase |-> "child_returned", list |-> <<>>, errs |-> {}], [scope |-> "leaf", phase |-> "cleanups", list |-> <<>>, errs |-> {1}]>>
+     order: <<>>
+       -> <<1>>
+8. Close returns.
+     stack: <<[scope |-> "mid", phase |-> "child_returned", list |-> <<>>, errs |-> {}], [scope |-> "leaf", phase |-> "cleanups", list |-> <<>>, errs |-> {1}]>>
+       -> <<[scope |-> "mid", phase |-> "child_returned", list |-> <<>>, errs |-> {}]>>
+9. Child returns.
+     stack: <<[scope |-> "mid", phase |-> "child_returned", list |-> <<>>, errs |-> {}]>>
+       -> <<[scope |-> "mid", phase |-> "take", list |-> <<>>, errs |-> {}]>>
+10. Cleanups taken.
+     aborted: [top |-> FALSE, mid |-> FALSE, leaf |-> TRUE]
+       -> [top |-> FALSE, mid |-> TRUE, leaf |-> TRUE]
+     stack: <<[scope |-> "mid", phase |-> "take", list |-> <<>>, errs |-> {}]>>
+       -> <<[scope |-> "mid", phase |-> "cleanups", list |-> <<>>, errs |-> {}]>>
+11. Close returns.
+     stack: <<[scope |-> "mid", phase |-> "cleanups", list |-> <<>>, errs |-> {}]>>
+       -> <<>>

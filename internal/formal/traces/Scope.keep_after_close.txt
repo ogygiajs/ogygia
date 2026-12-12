@@ -2,8 +2,11 @@ Scope, with the planted bug keep_after_close: a cleanup given to a closed scope 
 It breaks NothingLeft.
 
 1. It starts.
+     aborted = [top |-> FALSE, mid |-> FALSE, leaf |-> FALSE]
+     thrown = {}
      ran = <<0, 0, 0>>
      snap = [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+     threw = {}
      closed = [top |-> FALSE, mid |-> FALSE, leaf |-> FALSE]
      held = [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
      owed = [top |-> "none", mid |-> "none", leaf |-> "none"]
@@ -14,15 +17,17 @@ It breaks NothingLeft.
      closed: [top |-> FALSE, mid |-> FALSE, leaf |-> FALSE]
        -> [top |-> FALSE, mid |-> FALSE, leaf |-> TRUE]
      stack: <<>>
-       -> <<[scope |-> "leaf", phase |-> "children", list |-> <<>>]>>
+       -> <<[scope |-> "leaf", phase |-> "children", list |-> <<>>, errs |-> {}]>>
 3. Closes children.
-     stack: <<[scope |-> "leaf", phase |-> "children", list |-> <<>>]>>
-       -> <<[scope |-> "leaf", phase |-> "take", list |-> <<>>]>>
+     stack: <<[scope |-> "leaf", phase |-> "children", list |-> <<>>, errs |-> {}]>>
+       -> <<[scope |-> "leaf", phase |-> "take", list |-> <<>>, errs |-> {}]>>
 4. Cleanups taken.
-     stack: <<[scope |-> "leaf", phase |-> "take", list |-> <<>>]>>
-       -> <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>]>>
+     aborted: [top |-> FALSE, mid |-> FALSE, leaf |-> FALSE]
+       -> [top |-> FALSE, mid |-> FALSE, leaf |-> TRUE]
+     stack: <<[scope |-> "leaf", phase |-> "take", list |-> <<>>, errs |-> {}]>>
+       -> <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>, errs |-> {}]>>
 5. Close returns.
-     stack: <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>]>>
+     stack: <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>, errs |-> {}]>>
        -> <<>>
 6. App gives.
      held: [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]

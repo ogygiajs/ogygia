@@ -20,6 +20,18 @@ RunsAtOnce(runs) == runs = 1
 \* signal, then the rest."
 ChildClosedFirst(child_closed, child_holds) == child_closed /\ child_holds = 0
 
+\* close(): "Children first, then the signal, then the rest." / The module's JSDoc: "Closing it
+\* closes its children first (newest first), then aborts its `signal`, then lets go of what it holds
+\* (listeners, timers) and runs its cleanups": a cleanup the close runs, it runs once the signal
+\* aborted.
+SignalBeforeRest(aborted) == aborted
+
+\* close(): "Throws what the cleanups (or the releases of what it holds) threw (an AggregateError for
+\* more than one), once all have run." / defer(): "One that throws does not stop the others:
+\* `close()` throws once all have run." What the app's close throws, as it returns, is what every
+\* cleanup run inside it threw, its children's and those of the closes its cleanups made among them.
+ThrowsWhatThrew(thrown, threw) == thrown = threw
+
 \* close(): "Throws what cleanups threw, after all ran." A close returns once all its cleanups ran,
 \* and so does every close made inside it. `closing` is the closes still in progress.
 AllRan(closing) == closing = <<>>

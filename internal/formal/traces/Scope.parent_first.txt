@@ -2,8 +2,11 @@ Scope, with the planted bug parent_first: a close runs its own cleanups before i
 It breaks ChildFirst.
 
 1. It starts.
+     aborted = [top |-> FALSE, mid |-> FALSE, leaf |-> FALSE]
+     thrown = {}
      ran = <<0, 0, 0>>
      snap = [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+     threw = {}
      closed = [top |-> FALSE, mid |-> FALSE, leaf |-> FALSE]
      held = [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
      owed = [top |-> "none", mid |-> "none", leaf |-> "none"]
@@ -19,21 +22,23 @@ It breaks ChildFirst.
      closed: [top |-> FALSE, mid |-> FALSE, leaf |-> FALSE]
        -> [top |-> TRUE, mid |-> FALSE, leaf |-> FALSE]
      stack: <<>>
-       -> <<[scope |-> "top", phase |-> "children", list |-> <<>>]>>
+       -> <<[scope |-> "top", phase |-> "children", list |-> <<>>, errs |-> {}]>>
 4. Closes children.
-     stack: <<[scope |-> "top", phase |-> "children", list |-> <<>>]>>
-       -> <<[scope |-> "top", phase |-> "take", list |-> <<>>]>>
+     stack: <<[scope |-> "top", phase |-> "children", list |-> <<>>, errs |-> {}]>>
+       -> <<[scope |-> "top", phase |-> "take", list |-> <<>>, errs |-> {}]>>
 5. Cleanups taken.
+     aborted: [top |-> FALSE, mid |-> FALSE, leaf |-> FALSE]
+       -> [top |-> TRUE, mid |-> FALSE, leaf |-> FALSE]
      snap: [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
        -> [top |-> <<1>>, mid |-> <<>>, leaf |-> <<>>]
      held: [top |-> <<1>>, mid |-> <<>>, leaf |-> <<>>]
        -> [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
-     stack: <<[scope |-> "top", phase |-> "take", list |-> <<>>]>>
-       -> <<[scope |-> "top", phase |-> "cleanups", list |-> <<1>>]>>
+     stack: <<[scope |-> "top", phase |-> "take", list |-> <<>>, errs |-> {}]>>
+       -> <<[scope |-> "top", phase |-> "cleanups", list |-> <<1>>, errs |-> {}]>>
 6. Cleanup runs.
      ran: <<0, 0, 0>>
        -> <<1, 0, 0>>
-     stack: <<[scope |-> "top", phase |-> "cleanups", list |-> <<1>>]>>
-       -> <<[scope |-> "top", phase |-> "cleanups", list |-> <<>>]>>
+     stack: <<[scope |-> "top", phase |-> "cleanups", list |-> <<1>>, errs |-> {}]>>
+       -> <<[scope |-> "top", phase |-> "cleanups", list |-> <<>>, errs |-> {}]>>
      order: <<>>
        -> <<1>>

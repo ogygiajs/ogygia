@@ -3,27 +3,31 @@ It breaks NoCallerHangs.
 
 1. It starts.
      landed = <<"unborn", "unborn", "unborn">>
-     entry = "none"
+     how = [c1 |-> "plain", c2 |-> "plain"]
      kept_from = 0
+     prio = 0
      flight = 0
      late = {}
      joined = [c1 |-> 0, c2 |-> 0]
+     held = FALSE
      caller = [c1 |-> "idle", c2 |-> "idle"]
+     tries = 0
+     ask = [c1 |-> 0, c2 |-> 0]
 2. Gets.
      landed: <<"unborn", "unborn", "unborn">>
        -> <<"out", "unborn", "unborn">>
-     entry: "none"
-       -> "flying"
      flight: 0
        -> 1
      joined: [c1 |-> 0, c2 |-> 0]
        -> [c1 |-> 1, c2 |-> 0]
      caller: [c1 |-> "idle", c2 |-> "idle"]
        -> [c1 |-> "waiting", c2 |-> "idle"]
+     tries: 0
+       -> 1
 3. Drops.
      landed: <<"out", "unborn", "unborn">>
        -> <<"dropped", "unborn", "unborn">>
-     entry: "flying"
-       -> "none"
      flight: 1
+       -> 0
+     tries: 1
        -> 0

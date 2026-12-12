@@ -18,6 +18,30 @@ WaitsOnAFlight(waiting, landed) == waiting => landed = "out"
 \* it once the flight's work ends, whoever started it.
 Heard(waiting) == ~waiting
 
+\* "`fresh` revalidates. It starts a new flight beside the kept answer ... A flight already out is
+\* ended" / GetOptions.fresh: "Start a new flight even when an answer is kept": a fresh get waits on
+\* a flight its own get started.
+FreshRuns(waits, started_by_it) == waits /\ started_by_it
+
+\* "`fresh` revalidates. It starts a new flight beside the kept answer, which stays (and `peek`
+\* shows it) until the new one lands, and stays when the new one fails or is not kept."
+KeptStays(kept) == kept
+
+\* `retries`: "Tries again at once, inside one flight, before it fails." / flights(): "A failure
+\* (after the tries its `retry` policy gives, inside the one flight) fails every caller that joined
+\* it": a flight fails with its last try, never sooner.
+FailsAfterLastTry(tried, attempts) == tried = attempts
+
+\* "A failure is never kept. Every caller of a failed flight gets the failure."
+GetsTheFailure(heard) == heard = "failed"
+
+\* "A flight is at the highest priority of the callers that joined it: a join with a higher one
+\* raises it, a lower one never lowers it, and a caller that leaves does not take its raise back."
+NeverLowered(before, after) == after >= before
+
+\* The same line: a flight is at least at the priority of each caller that joined it.
+AtTheHighest(priority, asked) == priority >= asked
+
 \* "The last caller out stops the work ... the flight's own signal aborts only when every caller
 \* has left": a flight out has a caller.
 OutHasACaller(out, callers) == out => callers # {}
