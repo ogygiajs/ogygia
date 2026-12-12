@@ -1,0 +1,27 @@
+KeyedRegistry, with the planted bug reset_keeps_place: a key set again keeps its place in the order instead of moving to the back
+It breaks LastSetOrder.
+
+1. It starts.
+     sets = <<>>
+     korder = <<>>
+     open = <<TRUE, TRUE>>
+     kv = <<0, 0>>
+2. Set.
+     sets: <<>>
+       -> <<[o |-> 1, k |-> 1, removed |-> FALSE, refused |-> FALSE]>>
+     korder: <<>>
+       -> <<1>>
+     kv: <<0, 0>>
+       -> <<1, 0>>
+3. Set.
+     sets: <<[o |-> 1, k |-> 1, removed |-> FALSE, refused |-> FALSE]>>
+       -> <<[o |-> 1, k |-> 1, removed |-> FALSE, refused |-> FALSE], [o |-> 1, k |-> 2, removed |-> FALSE, refused |-> FALSE]>>
+     korder: <<1>>
+       -> <<1, 2>>
+     kv: <<1, 0>>
+       -> <<1, 2>>
+4. Set.
+     sets: <<[o |-> 1, k |-> 1, removed |-> FALSE, refused |-> FALSE], [o |-> 1, k |-> 2, removed |-> FALSE, refused |-> FALSE]>>
+       -> <<[o |-> 1, k |-> 1, removed |-> FALSE, refused |-> FALSE], [o |-> 1, k |-> 2, removed |-> FALSE, refused |-> FALSE], [o |-> 1, k |-> 1, removed |-> FALSE, refused |-> FALSE]>>
+     kv: <<1, 2>>
+       -> <<3, 2>>

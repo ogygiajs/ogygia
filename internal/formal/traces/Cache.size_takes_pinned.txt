@@ -1,0 +1,35 @@
+Cache, with the planted bug size_takes_pinned: a pinned value goes for size like any other
+It breaks PinnedStays.
+
+1. It starts.
+     made = <<>>
+     ans = "none"
+     last = <<>>
+     uses = <<>>
+     held = <<>>
+     ended = FALSE
+2. Set.
+     made: <<>>
+       -> <<[k |-> 1, st |-> 0, pin |-> TRUE]>>
+     ans: "none"
+       -> "true"
+     uses: <<>>
+       -> <<1>>
+     held: <<>>
+       -> <<[v |-> 1, aged |-> FALSE]>>
+3. Set.
+     made: <<[k |-> 1, st |-> 0, pin |-> TRUE]>>
+       -> <<[k |-> 1, st |-> 0, pin |-> TRUE], [k |-> 2, st |-> 0, pin |-> FALSE]>>
+     uses: <<1>>
+       -> <<1, 2>>
+     held: <<[v |-> 1, aged |-> FALSE]>>
+       -> <<[v |-> 1, aged |-> FALSE], [v |-> 2, aged |-> FALSE]>>
+4. Set.
+     made: <<[k |-> 1, st |-> 0, pin |-> TRUE], [k |-> 2, st |-> 0, pin |-> FALSE]>>
+       -> <<[k |-> 1, st |-> 0, pin |-> TRUE], [k |-> 2, st |-> 0, pin |-> FALSE], [k |-> 3, st |-> 0, pin |-> FALSE]>>
+     last: <<>>
+       -> <<[v |-> 1, why |-> "size"]>>
+     uses: <<1, 2>>
+       -> <<2, 3>>
+     held: <<[v |-> 1, aged |-> FALSE], [v |-> 2, aged |-> FALSE]>>
+       -> <<[v |-> 2, aged |-> FALSE], [v |-> 3, aged |-> FALSE]>>

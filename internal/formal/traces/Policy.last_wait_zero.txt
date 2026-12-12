@@ -1,0 +1,36 @@
+Policy, with the planted bug last_wait_zero: past the end of the list the wait is 0 instead of its last one repeated
+It breaks WaitBefore.
+
+1. It starts.
+     phase = "trying"
+     aborted = FALSE
+     landed = FALSE
+     answer = "none"
+     now = 0
+     failed_at = 0
+     fired = FALSE
+     left = FALSE
+     due = 0
+     tries = 1
+2. Try fails.
+     tries: 1
+       -> 2
+3. Try fails.
+     phase: "trying"
+       -> "waiting"
+     due: 0
+       -> 2
+4. Wait ends.
+     phase: "waiting"
+       -> "trying"
+     now: 0
+       -> 2
+     due: 2
+       -> 0
+     tries: 2
+       -> 3
+5. Try fails.
+     failed_at: 0
+       -> 2
+     tries: 3
+       -> 4

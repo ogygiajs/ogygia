@@ -1,0 +1,23 @@
+Policy, with the planted bug leave_times_out: the caller's signal ends the tries with a TimeoutError instead of STALE
+It breaks Answers.
+
+1. It starts.
+     phase = "trying"
+     aborted = FALSE
+     landed = FALSE
+     answer = "none"
+     now = 0
+     failed_at = 0
+     fired = FALSE
+     left = FALSE
+     due = 0
+     tries = 1
+2. Leaves.
+     phase: "trying"
+       -> "done"
+     aborted: FALSE
+       -> TRUE
+     answer: "none"
+       -> "timeout"
+     left: FALSE
+       -> TRUE

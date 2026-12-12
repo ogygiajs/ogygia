@@ -372,23 +372,28 @@ state graph, and after each step compares what the code shows with the design's 
   states. Decide from the docs which one is wrong: the code (a real bug, proved first, below) or
   the design (fix it, and say why in the PR).
 
-| Design      | Rig test                                                | Sizes                                                  | States | Steps | Walks |
-| ----------- | ------------------------------------------------------- | ------------------------------------------------------ | ------ | ----- | ----- |
-| RegionWake  | `packages/core/test/browser/formal-region-wake.test.ts` | 2 regions, 2 visits, 1 leave and 1 render again in all | 23709  | 38233 | 5916  |
-| KeptFacts   | `packages/core/test/formal-kept-facts.test.ts`          | 1 visitor, 1 write, 1 page view, a keep of 1 tick      | 470    | 3175  | 387   |
-| DevServers  | `packages/compiler/test/formal-dev-servers.test.ts`     | 1 plugin, 2 servers, 1 build                           | 169    | 845   | 118   |
-| CookieCarry | `packages/core/test/formal-cookie-carry.test.ts`        | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 2688  |
-| Navigation  | `packages/core/test/browser/formal-navigation.test.ts`  | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 1757  |
-| RewriteScan | `packages/rewrite/test/formal-rewrite-scan.test.ts`     | 7 pieces of markup, 3 elements deep                    | 3476   | 6851  | 2905  |
-| SignedHop   | `packages/federation/test/formal-signed-hop.test.ts`    | 1 call, 2 deliveries, a memory of 1, 2 ticks           | 313    | 1285  | 981   |
-| PeerMount   | `packages/federation/test/formal-peer-mount.test.ts`    | 2 reads, 1 change of the peer, 1 origin, no POST       | 947    | 5511  | 2671  |
-| Queue       | `packages/machine/test/formal-queue.node.test.ts`       | 2 jobs, 1 place                                        | 554    | 1133  | 408   |
-| Outbox      | `packages/machine/test/formal-outbox.node.test.ts`      | 2 items, 2 tries                                       | 1466   | 2996  | 1528  |
-| Mailbox     | `packages/machine/test/formal-mailbox.node.test.ts`     | 2 handlers, 1 wait each                                | 1492   | 2651  | 1014  |
-| Scope       | `packages/machine/test/formal-scope.node.test.ts`       | 4 scopes, 2 cleanups                                   | 6110   | 11205 | 2268  |
-| Flights     | `packages/machine/test/formal-flights.node.test.ts`     | 2 callers, 2 flights, 2 tries                          | 3739   | 12675 | 4851  |
-| Stage       | `packages/machine/test/formal-stage.node.test.ts`       | 3 steps given                                          | 2506   | 3801  | 871   |
-| World       | `packages/machine/test/formal-world.node.test.ts`       | 3 keys, 2 kept, 3 moves                                | 585    | 584   | 512   |
+| Design        | Rig test                                                | Sizes                                                  | States | Steps | Walks |
+| ------------- | ------------------------------------------------------- | ------------------------------------------------------ | ------ | ----- | ----- |
+| RegionWake    | `packages/core/test/browser/formal-region-wake.test.ts` | 2 regions, 2 visits, 1 leave and 1 render again in all | 23709  | 38233 | 5916  |
+| KeptFacts     | `packages/core/test/formal-kept-facts.test.ts`          | 1 visitor, 1 write, 1 page view, a keep of 1 tick      | 470    | 3175  | 387   |
+| DevServers    | `packages/compiler/test/formal-dev-servers.test.ts`     | 1 plugin, 2 servers, 1 build                           | 169    | 845   | 118   |
+| CookieCarry   | `packages/core/test/formal-cookie-carry.test.ts`        | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 2688  |
+| Navigation    | `packages/core/test/browser/formal-navigation.test.ts`  | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 1757  |
+| RewriteScan   | `packages/rewrite/test/formal-rewrite-scan.test.ts`     | 7 pieces of markup, 3 elements deep                    | 3476   | 6851  | 2905  |
+| SignedHop     | `packages/federation/test/formal-signed-hop.test.ts`    | 1 call, 2 deliveries, a memory of 1, 2 ticks           | 313    | 1285  | 981   |
+| PeerMount     | `packages/federation/test/formal-peer-mount.test.ts`    | 2 reads, 1 change of the peer, 1 origin, no POST       | 947    | 5511  | 2671  |
+| Queue         | `packages/machine/test/formal-queue.node.test.ts`       | 2 jobs, 1 place                                        | 554    | 1133  | 408   |
+| Outbox        | `packages/machine/test/formal-outbox.node.test.ts`      | 2 items, 2 tries                                       | 1466   | 2996  | 1528  |
+| Mailbox       | `packages/machine/test/formal-mailbox.node.test.ts`     | 2 handlers, 1 wait each                                | 1492   | 2651  | 1014  |
+| Scope         | `packages/machine/test/formal-scope.node.test.ts`       | 4 scopes, 2 cleanups                                   | 6110   | 11205 | 2268  |
+| Flights       | `packages/machine/test/formal-flights.node.test.ts`     | 2 callers, 2 flights, 2 tries                          | 3739   | 12675 | 4851  |
+| Stage         | `packages/machine/test/formal-stage.node.test.ts`       | 3 steps given                                          | 2506   | 3801  | 871   |
+| World         | `packages/machine/test/formal-world.node.test.ts`       | 3 keys, 2 kept, 3 moves                                | 585    | 584   | 512   |
+| Cache         | `packages/machine/test/formal-cache.node.test.ts`       | 3 keys, 1 pinned, a max of 2, 3 values, 1 stamp        | 2095   | 7403  | 3508  |
+| CacheNotices  | `packages/machine/test/formal-cache.node.test.ts`       | 3 keys, a max of 2, 3 values                           | 9581   | 14392 | 2769  |
+| Registry      | `packages/machine/test/formal-registry.node.test.ts`    | 2 owners, 2 adds                                       | 2302   | 7448  | 2207  |
+| KeyedRegistry | `packages/machine/test/formal-registry.node.test.ts`    | 2 owners, 2 keys, 3 sets                               | 6484   | 15796 | 5536  |
+| Policy        | `packages/machine/test/formal-policy.node.test.ts`      | 4 tries, waits of 0 then 2, a deadline of 7 ticks      | 223    | 280   | 204   |
 
 The server's rig, KeptFacts, runs in Node, in core's `node` project: the code it walks is ogygia's
 handle and the page render's kept facts, which need no browser. Its plans are drawn in the test
@@ -607,6 +612,37 @@ folds at most one key; `fold_first_floor` is walked at 4 (`bug_sizes`), where on
 Their walks, forks and walks told apart take about 30 s in all, most of it the World walks at 4
 keys.
 
+The machine's rigs of Cache, CacheNotices, Registry, KeyedRegistry and Policy run the same way,
+beside them. The cache is two designs, so each stays small enough to walk: Cache is what a cache
+holds and lets go, and why (each value weighs 1; the values of a key in `Pinned` are pinned; a
+value's age runs out on the rig's clock and the age timer is the rig's `Timers`, fired on the
+design's step), and CacheNotices is the notices as app code (`onEvict` is the rig's: inside it the
+rig takes the app's steps the design takes there, a set, the same value set again, a delete, a
+clear or the owner's close, then returns or throws, read ahead from the walk as the Stage rig
+does). A value's `keep` is read ahead from the walk: the step that puts it past its age is at the
+time of the rig's clock its set gives it. Beside Cache's cache an `lru()` takes the same calls for
+as long as nothing past its age, no stamp and no pin changes what goes, and what it holds is
+compared too, and so is a second cache with no `onEvict` that takes the same calls. After each
+step the Cache rig compares the notices the step gave, what `set` answered and `get` gave,
+`entries()`, `size`, and `peek` and `has` of every key; the CacheNotices rig compares every notice
+heard, `entries()`, `size`, `has` of every key and how many times `machine_evict_failed` was said,
+and as each notice starts, `entries()`, `size` and `has` of its key against what the design holds
+then (the value left before it is heard). A step that changes no state is never a step of a walk:
+Cache's `peek` is still taken after every step (the rig peeks every key), and CacheNotices' set of
+the newest value again is driven by the rig after each of its own calls. `timer_never_set` is in Cache's `unseen` (from where it forks no walk reaches a rest). The
+registry is two designs too: Registry walks `add`, its removal, an owner's close, a walk of the
+registry's own iterator (one `next()` a step) and `snapshot()` (whose array is compared by identity
+with the one before it, and by content after every step), and KeyedRegistry walks `set`, its
+removal and an owner's close, comparing `get`, `has`, `entries()`, `values()` and `size`. The
+Policy rig drives a real `under_policy` under a real `policy()` (the design's tries, its two waits
+as the backoff list, no jitter, its deadline), a tick a second on the rig's clock: each try is held
+until the design answers or fails it, the deadline's timer and each wait's are the rig's, and after
+each step it compares the tries sent, what the run gave (the answer, which try's error, a
+`TimeoutError`, STALE), whether the tries' signal aborted, and the timers pending. `wait_never_ends`
+is in its `unseen`. Their main walks take a few seconds; their forks and walks told apart take about
+2 minutes on a cold plan cache, most of it drawing the graphs of `walk_by_owner` at 3 adds and
+`stamp_ignored` at 2 stamps.
+
 A planted bug that needs more than the rig's sizes give is walked at sizes of its own (`bug_sizes`
 in the model's `rig`): `no_detached_check` at 2 leaves, so a region taken off twice before one
 checkpoint is walked. The rig also walks the design without the bugs, at each bug's sizes, through
@@ -647,8 +683,8 @@ Only a model with a `rig` has its `today` held to the code. Every other model sa
 (`unrigged`), and its `today` is what was read from the code by hand, which nothing checks. The
 type says it (a model has a `rig` or an `unrigged`, never both, never neither), and `pnpm formal`
 prints which, per model. Today RegionWake, KeptFacts, DevServers, CookieCarry, Navigation,
-RewriteScan, SignedHop, PeerMount, Queue, Outbox, Mailbox, Scope, Flights, Stage and World have a
-rig: the other machine models,
+RewriteScan, SignedHop, PeerMount, Queue, Outbox, Mailbox, Scope, Flights, Stage, World, Cache,
+CacheNotices, Registry, KeyedRegistry and Policy have a rig: the other machine models,
 RegionHole, PageRetry, HydrateDrain and PageLookup are unrigged.
 
 ## Read a trace
@@ -1129,8 +1165,20 @@ bug yet, tracked in #2375:
   owner weakly); a `world()` made without keys (the same class, asked with no keys, is walked);
   keys handed as anything but an array; the real `KEYS_KEPT` of 4096 (the design remembers 2 of 4
   keys, so one bump can fold two, and the rig walks each key as 2048 real ones).
-- **Not modelled at all:** caches (always bounded; the expired, then the least recently
-  used, go first; a pinned value never goes for size; an older stamp never replaces a newer; each
-  eviction heard once, in order; a notice that throws is reported and the rest still run), registries
-  (refused once the owner ended; an owner's end takes only its own; walk-safe) and `policy` (the
-  wait before each try, and tries stop at `attempts` or the deadline).
+- **Cache:** weights other than 1 (`weigh`, so a value heavier than `max`, and a set refused
+  because only pinned values could make room for it: at a weight of 1 a refusal for room has
+  nothing it could let go); a `keep` of 0 or made by a function; a `get` of a value past its age
+  (which lets every value past its age go: a `peek` of one is walked); the one-a-second rule of
+  the age timer; `[Symbol.dispose]`; and a refused `max`. The same value set again with an age
+  ("it stays, its age starting over") is not walked: Cache sets only new values, and CacheNotices
+  has no ages. Cache's values are pinned by key, not
+  by value. What goes and the notices are two designs, so no design has a notice that throws
+  while a value is past its age.
+- **Registry:** whether a walk of the registry's own iterator gives an entry added while it walks
+  (the code does: it walks a `Map`; the docs do not say); `size` is compared, not promised.
+  Definer calls (`defineRun`, `defining`) are not modelled. That each entry is its own child scope
+  of its owner, so a removal that runs early leaves nothing behind in the owner, is not modelled:
+  the rigs compare what the registry holds, never what the owner holds.
+- **Policy:** a backoff that doubles, jitter and a retry budget (the design's waits are a list
+  with no jitter); a deadline of `Infinity`; work that throws as it is called; a `signal` already
+  aborted when it is called (it answers STALE and makes no try).
