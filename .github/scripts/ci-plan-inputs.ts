@@ -150,7 +150,7 @@ const FEDERATION_RIG_CODE: ReadonlySet<string> = new Set([
 /** The files the `formal-rig` job's walks check apart from the runtime (internal/notes/FORMAL.md):
  *  the formal area, the rigs themselves (their walks, the browser's and the server's, their
  *  fixtures, the setup that renders their server markup, the config that draws their plans), and
- *  the server rig's, the router rig's and the federation rig's code. A change to the rest of the browser runtime is
+ *  the server rig's, the router rig's and the federation rig's code, and the machine primitives the machine rigs walk. A change to the rest of the browser runtime is
  *  walked by the rigs at their own sizes, in `check`, on every pull request; the long walks see it
  *  nightly. */
 function formal_rig_input(f: string): boolean {
@@ -163,6 +163,9 @@ function formal_rig_input(f: string): boolean {
 		FEDERATION_RIG_CODE.has(f) ||
 		/^packages\/federation\/test\/formal-peer-mount[^/]*\.ts$/.test(f) ||
 		f === 'packages/federation/vitest.config.ts' ||
+		f.startsWith('packages/machine/src/') ||
+		/^packages\/machine\/test\/formal-[^/]+\.ts$/.test(f) ||
+		f === 'packages/machine/vitest.config.ts' ||
 		f === 'packages/core/test/browser/setup.ts' ||
 		f === 'packages/core/vitest.config.ts'
 	);
