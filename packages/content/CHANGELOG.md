@@ -1,5 +1,113 @@
 # @ogygia/content
 
+## 0.20.0
+
+### Minor Changes
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Code token colors come from nine `--twp-*` CSS properties with light and dark values, so a site restyles code by setting them.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - New `@ogygia/content/code.css` styles code blocks without the rest of the ogygia theme; `theme.css` imports it.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Code block markup is now `pre.twinkleplop` with `span.l` lines, `span.tok` tokens and `span.ln` line numbers, so CSS written for Shiki's markup no longer applies.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A code block's copy button copies its code without its line numbers.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A `diff_markers()` line is now classed `diff-add` or `diff-del`, and its block `has-diff-add` or `has-diff-del`, in place of the old `og-diff` classes.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Fences take mdsvex 1.x's conventions with no setup: `{1,3-4}` line highlights, `/word/` highlights, `showLineNumbers`, and comment annotations such as `// [!hl]`.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A fence meta naming a line past the end, `{0}`, or a range that runs backwards now fails the build with `content_markdown_compile_failed`.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A markdown page's frontmatter keys are no longer variables of the page, as mdsvex 1.x compiles it: write `{metadata.title}`, not `{title}`.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A heading with an explicit id (`## Hello {#custom}`) renders as `Hello`, with no trailing space left where the `{#custom}` was.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A heading whose `{#id}` asks for an id an earlier heading already has fails the build with `content_heading_id_taken`, naming the page and both headings.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - `markdown.highlight` takes mdsvex 1.x's highlight options under camelCase names (`languages`, `defaultLanguage`, `onUnknownLanguage`, `lineNumbers`, `annotations`, `render`, `parseMeta`, `twoslash`) and hands them to mdsvex under its own; `highlight: { lineNumbers: true }` no longer does nothing, and `highlight: { themes }` fails with `content_markdown_option_removed`.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - `markdown.langs` is gone and fails the build with `content_markdown_option_removed`: every language mdsvex's highlighter has is loaded, and `highlight.languages` adds one or a name for one.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The `layout` markdown option is gone and fails the build with `content_markdown_option_removed`; write `templates` instead.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A `markdown`, `markdown.code`, `markdown.highlight` or `highlight()` option that is not offered now fails the build with `content_markdown_option_unknown`, naming the camelCase key a snake_case spelling meant.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - `diff_markers()` and `inline_markers()` are fence meta parsers now: list them in `code.meta` after `infostring()`, not in `code.transformers`.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Markdown compiles with mdsvex 1.x and its dialect PFM, so a page written for CommonMark can read differently; `npx @mdsvex/migrate src` rewrites pages, and the markdown docs list the differences.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - `markdown.overrides.tags` takes only the elements markdown writes, and any other tag, such as `span` or `div`, fails the build with `content_overrides_tag_unknown`.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The markdown option for mdsvex 1.x parse plugins is `parsePlugins`, camelCase like the other options.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A bare URL in markdown is text now; write `<https://example.com>` or a markdown link to link it.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Markdown footnotes (`[^1]`) render now, as a list at the end of the page.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Two trailing spaces no longer break a markdown line; end the line with a backslash instead.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Markdown inside a raw `<a>` in a list item is read now, so `*hi*` there is strong.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A markdown task list item is a plain `<li>` with its checkbox; the `contains-task-list` and `task-list-item` classes are gone.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - In markdown text, a `<tag>` that names no HTML element or imported component, a custom element included, shows as text.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The exports `remarkHeadingId`, `remarkHeadings`, `remarkLinks`, `escape_svelte`, `normalize_shiki`, `StagedPlugin` and `MarkdownThemePair` are gone.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The `remark` and `rehype` markdown options are gone and fail the build with `content_markdown_option_removed`; write `parsePlugins` and `highlight` instead.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The search index reads a page with a `:::name` directive, and a page mdsvex refuses fails coded (`content_search_page_refused` in search, `content_markdown_compile_failed` in the macro check), naming the page.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - `splitSections(entry)` and `stripProse(entry)` now take an entry and are async, so the search index reuses each page's one parse (before: `splitSections(source, headings)` and `stripProse(source)`).
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The search index text is the plain text a reader sees, so a `:::` container or tab group reads as its content, not its `:::` lines.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A page module no longer carries its search sections: they sit in the build cache and are imported only when search reads the page.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Shiki's `// [!code ++]` notation is off by default; add `shiki_notation()` from `mdsvex/highlight` to `markdown.highlight.annotations` to keep it.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The Shiki options `themes`, `defaultColor` and `code.transformers` are gone and fail the build with `content_markdown_option_removed`.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Markdown prose still gets curly quotes and ellipses and external links still get `rel="nofollow"`, but two hyphens (`--`) now stay as written instead of becoming an em dash.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Markdown takes mdsvex 1.x's `templates`, picked per page with `defaultTemplate`, `selectTemplate` or a `template:` frontmatter key, in place of `layout`, and `math` (temml's options, or a renderer of your own; off by default).
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Code fences are highlighted with twinkleplop, not Shiki: you no longer need to install `shiki`, and `@ogygia/content` no longer lists it as a peer.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A twoslash code block's copy button copies the code without its hover text.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A `markdown.highlight.twoslash` object that is neither `{ svelte }` nor a map of highlighters fails with `content_twoslash_invalid` when the config is read, before any page compiles.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A twoslash package that is installed but fails to load fails the build with `content_twoslash_load_failed`, naming the load error, instead of saying it is missing.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - `markdown.highlight.twoslash` also takes mdsvex's map of language to highlighter, passed to mdsvex as it is, for a checker with options of its own.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A `twoslash` fence that also asks for line highlights, line numbers, markers or annotations renders without twoslash, with a `content_markdown_warning` naming what it asked for.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Twoslash turned on without its package installed fails the build with `content_twoslash_missing`, naming the package to install.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A `twoslash` fence no checker reads (`bash`, `css`, `svelte` without `{ svelte: true }`, or any fence with twoslash off) renders as a plain highlighted block with a `content_markdown_warning`.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Twoslash type hovers: set `markdown.highlight.twoslash` to `true` (or `{ svelte: true }`), install the optional peer `@twinkleplop/twoslash`, and mark a fence `twoslash`.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The type `RemarkHeadingsOptions` is renamed `HeadingsOptions`, and `MarkdownShikiOptions` is renamed `MarkdownHighlightOptions`.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A fence in a language the highlighter does not have renders as plain, escaped text, with a `content_markdown_warning` once per language per file.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - `wrap_html` is no longer exported from `@ogygia/content/markdown`: `highlight()` already wraps its block in the `wrapperClass` div (pass `wrapperClass: false` for the bare `<pre>`).
+
+### Patch Changes
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A titled `:::` container on a page with CRLF line ends, and any container on a page with lone CR line ends, now opens, and a link below it names its own line.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - An image's alt text keeps its markdown source word for word on every page and in `md()`, including HTML, `{…}` tags, code spans and emphasis marks, always as plain text that runs nothing.
+
+- [#2842](https://github.com/ogygiajs/ogygia/pull/2842) [`b31e3f3`](https://github.com/ogygiajs/ogygia/commit/b31e3f31709509f9a47c7ec65f74a26f71297f53) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Closing the search while its worker still loads no longer ends the worker mid-load, which could break the page's network on Linux WebKit; the worker now ends as soon as it has loaded.
+- Updated dependencies [[`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3), [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3), [`8da911c`](https://github.com/ogygiajs/ogygia/commit/8da911cf05e1819aaa665ad807c55e8722933e9d), [`af767f4`](https://github.com/ogygiajs/ogygia/commit/af767f4c8a67454d4a59a2a93a3f3ac8749719c3), [`f395962`](https://github.com/ogygiajs/ogygia/commit/f3959628027ddd53f2a4a71db5750882897017de), [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322), [`0a7f54e`](https://github.com/ogygiajs/ogygia/commit/0a7f54e241e874656f02197c527bb80a316e1c6a), [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322), [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322), [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322), [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322), [`45e3c5a`](https://github.com/ogygiajs/ogygia/commit/45e3c5a46cf1d1025bed1edcbf5ed734f097c6d3)]:
+  - @ogygia/compiler@0.20.0
+  - @ogygia/core@0.20.0
+  - @ogygia/machine@0.20.0
+
 ## 0.19.4
 
 ### Patch Changes

@@ -1,5 +1,19 @@
 # @ogygia/rewrite
 
+## 0.20.0
+
+### Patch Changes
+
+- [#2816](https://github.com/ogygiajs/ogygia/pull/2816) [`4dc5e1f`](https://github.com/ogygiajs/ogygia/commit/4dc5e1f85b6b1b3c023ed7362f386a2ef6db3696) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A stream chunk that ends inside a tag no longer makes the rewrite refuse, or read with the wrong surrounding elements, the matched elements after it.
+
+- [#2817](https://github.com/ogygiajs/ogygia/pull/2817) [`01727e3`](https://github.com/ogygiajs/ogygia/commit/01727e317807cb3c444c4e08c51f73d770d41b75) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A matched element written in upper case, such as `<X-CARD>`, now goes to `render` like one in lower case, instead of going out unrendered with nothing said.
+
+- [#2818](https://github.com/ogygiajs/ogygia/pull/2818) [`362fcb0`](https://github.com/ogygiajs/ogygia/commit/362fcb08d397553e6c03124214e477bc51b694b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - In dev, a chunk that cuts two matched elements now says `rewrite_element_split` for each, instead of only the one it ends inside.
+- Updated dependencies [[`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3), [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3), [`8da911c`](https://github.com/ogygiajs/ogygia/commit/8da911cf05e1819aaa665ad807c55e8722933e9d), [`af767f4`](https://github.com/ogygiajs/ogygia/commit/af767f4c8a67454d4a59a2a93a3f3ac8749719c3), [`f395962`](https://github.com/ogygiajs/ogygia/commit/f3959628027ddd53f2a4a71db5750882897017de), [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322), [`0a7f54e`](https://github.com/ogygiajs/ogygia/commit/0a7f54e241e874656f02197c527bb80a316e1c6a), [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322), [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322), [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322), [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322), [`45e3c5a`](https://github.com/ogygiajs/ogygia/commit/45e3c5a46cf1d1025bed1edcbf5ed734f097c6d3)]:
+  - @ogygia/compiler@0.20.0
+  - @ogygia/core@0.20.0
+  - @ogygia/machine@0.20.0
+
 ## 0.19.4
 
 ### Patch Changes

@@ -1,5 +1,31 @@
 # @ogygia/core
 
+## 0.20.0
+
+### Minor Changes
+
+- [#2792](https://github.com/ogygiajs/ogygia/pull/2792) [`0a7f54e`](https://github.com/ogygiajs/ogygia/commit/0a7f54e241e874656f02197c527bb80a316e1c6a) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A CDN can cache a server island whose preset sets `public: 'same-for-every-visitor'` and `sMaxAge`; it renders as a logged-out visitor.
+
+- [#2381](https://github.com/ogygiajs/ogygia/pull/2381) [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Every `regionMount` now gets exactly one `regionUnmount` with the same entry, also when a region's wake fails, its later render throws, or it leaves while waking, so devtools reports what a failed region left behind.
+
+### Patch Changes
+
+- [#2780](https://github.com/ogygiajs/ogygia/pull/2780) [`8da911c`](https://github.com/ogygiajs/ogygia/commit/8da911cf05e1819aaa665ad807c55e8722933e9d) Thanks [@PuruVJ](https://github.com/PuruVJ)! - On SvelteKit 3, a cookie set with no options (`cookies.set(name, value)`) is now carried on an answer built outside `resolve`, instead of throwing a `TypeError`.
+
+- [#2811](https://github.com/ogygiajs/ogygia/pull/2811) [`af767f4`](https://github.com/ogygiajs/ogygia/commit/af767f4c8a67454d4a59a2a93a3f3ac8749719c3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A `beforeNavigate` guard that cancels a Back or Forward now steps the browser back, so the address bar and history match the page on screen instead of being one entry off.
+
+- [#2803](https://github.com/ogygiajs/ogygia/pull/2803) [`f395962`](https://github.com/ogygiajs/ogygia/commit/f3959628027ddd53f2a4a71db5750882897017de) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A cookie that a sub-request the app answered sets after a hook-served answer has gone out now rejects that `event.fetch` with `cookie_after_answer`, as a late `cookies.set` throws, instead of being dropped without a word.
+
+- [#2381](https://github.com/ogygiajs/ogygia/pull/2381) [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A region whose first `$effect`, `onMount` or later render takes its own region off the page and then throws now says `island_hydrate_failed` or `region_rerender_failed` once, instead of nothing.
+
+- [#2381](https://github.com/ogygiajs/ogygia/pull/2381) [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A region that leaves the page while its island fails now names the island's own entry in `island_hydrate_failed`; before, it named whatever entry the region held by then.
+
+- [#2381](https://github.com/ogygiajs/ogygia/pull/2381) [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A region's module that throws as it loads after the region left the page now says its failure (`island_hydrate_failed`); before, it was dropped without a word.
+
+- [#2381](https://github.com/ogygiajs/ogygia/pull/2381) [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A region whose component takes the region off the page and then throws as it mounts now says its failure (`island_hydrate_failed`); before, the throw was dropped without a word.
+- Updated dependencies [[`45e3c5a`](https://github.com/ogygiajs/ogygia/commit/45e3c5a46cf1d1025bed1edcbf5ed734f097c6d3)]:
+  - @ogygia/machine@0.20.0
+
 ## 0.19.4
 
 ### Patch Changes
