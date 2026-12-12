@@ -8,20 +8,24 @@
  * out. Each try `send` makes is held by the rig until the design answers it: applied (the rig's
  * receiver applies the id, dropping a second copy, and the try resolves), applied with its reply lost
  * (applied, and the try throws), or not applied (it throws). A send's deadline is the rig's own timer
- * (`Timers`): the one `send`'s policy set as its first try went out, fired on the design's step, so no
- * walk waits on the clock. After each step the code's microtasks run out.
+ * (`Timers`): the pending timer of the policy's deadline length set as its first try went out, fired
+ * on the design's step, so no walk waits on the clock. After each step the code's microtasks run out.
  *
  * Then it compares, for each item, what each of its puts resolved to (out, true or false), how many
  * tries `send` was handed, whether a try of it is out, how many times the receiver applied it and how
- * many times `giveUp` heard it, and the order sends started, with the design's. Any message the code
- * says is a difference.
+ * many times `giveUp` heard it, the order sends started, and how many timers are pending (one
+ * deadline per send started and not yet answered), with the design's. Any message the code says is a
+ * difference.
  */
 import { outbox, policy } from '../src/index.ts';
-import { Said, settle, Timers, walk_all, type Plan, type State } from './formal-rig.ts';
+import { Said, settle, Timers, walk_all, type Plan, type State, type Timer } from './formal-rig.ts';
 
 export { rig_bug_plan, rig_clean_plans, rig_plan, told, type Plan } from './formal-rig.ts';
 
 export const NAME = 'Outbox';
+
+/** The policy's deadline (ms): the delay its deadline timer is set for. */
+const DEADLINE = 1_000_000;
 
 type O = {
 	result: Record<string, string>;
@@ -98,7 +102,7 @@ async function walk(plan: Plan, path: number[], attempts: number): Promise<strin
 	const tries: Try[] = [];
 	const sends: string[] = [];
 	const handed: Record<string, number> = {};
-	const deadline = new Map<string, () => void>();
+	const deadline = new Map<string, Timer>();
 	const applied: Record<string, number> = {};
 	const gave_up: Record<string, number> = {};
 	const puts: Record<string, Answer[]> = {};
@@ -109,14 +113,15 @@ async function walk(plan: Plan, path: number[], attempts: number): Promise<strin
 			name: 'rig',
 			id: (x) => x.id,
 			inOrder: states[0]!.inorder,
-			retry: policy({ attempts, backoff: 0, jitter: 0, deadline: 1_000_000 }),
+			retry: policy({ attempts, backoff: 0, jitter: 0, deadline: DEADLINE }),
 			giveUp: (x) => (gave_up[x.id] = (gave_up[x.id] ?? 0) + 1),
 			send: ({ id }, signal) =>
 				new Promise<void>((resolve, reject) => {
 					if (!sends.includes(id)) {
 						sends.push(id);
-						const timer = timers.made[timers.made.length - 1]!;
-						deadline.set(id, () => timers.fire(timer));
+						const claimed = new Set(deadline.values());
+						const mine = timers.pending().filter((x) => x.ms === DEADLINE && !claimed.has(x));
+						if (mine.length === 1) deadline.set(id, mine[0]!);
 					}
 					handed[id] = (handed[id] ?? 0) + 1;
 					const t: Try = { id, resolve, reject, aborted: false };
@@ -131,9 +136,10 @@ async function walk(plan: Plan, path: number[], attempts: number): Promise<strin
 			if (step.kind === 'put' || step.kind === 'join') {
 				(puts[i] ??= []).push(answer_of(box.put({ id: i })));
 			} else if (step.kind === 'deadline') {
-				const fire = deadline.get(i);
-				if (fire === undefined) return `step ${k}: ${i} has no deadline running`;
-				fire();
+				const timer = deadline.get(i);
+				if (timer === undefined || timer.cleared)
+					return `step ${k}: ${i} has no deadline timer of ${DEADLINE} ms running`;
+				timers.fire(timer);
 			} else {
 				const out = tries.filter((x) => x.id === i && !x.aborted);
 				if (out.length !== 1) return `step ${k}: ${out.length} tries of ${i} are out`;
@@ -144,7 +150,7 @@ async function walk(plan: Plan, path: number[], attempts: number): Promise<strin
 				else one.reject(new Error(`formal rig: ${i}'s try fails`));
 			}
 			await settle();
-			const d = differs(t, { puts, tries, handed, sends, applied, gave_up, said });
+			const d = differs(t, { puts, tries, handed, sends, applied, gave_up, said, timers });
 			if (d !== null) return `step ${k} (${describe_step(states[k - 1]!, t)}): ${d}`;
 		}
 		return null;
@@ -167,6 +173,7 @@ function differs(
 		applied: Record<string, number>;
 		gave_up: Record<string, number>;
 		said: Said;
+		timers: Timers;
 	}
 ): string | null {
 	for (const i of Object.keys(t.result)) {
@@ -188,6 +195,9 @@ function differs(
 	}
 	if (JSON.stringify(code.sends) !== JSON.stringify(t.start_order))
 		return `sends started ${code.sends.join(' ')} in the code, ${t.start_order.join(' ')} in the design`;
+	const running = t.start_order.filter((i) => t.result[i] === 'out').length;
+	if (code.timers.pending().length !== running)
+		return `${code.timers.pending().length} timers are pending in the code, ${running} in the design (one deadline per send out)`;
 	const first = code.said.lines[0];
 	if (first !== undefined) return `the code said ${first.text}`;
 	return null;

@@ -1,6 +1,7 @@
 /**
- * THE QUEUE RIG (internal/notes/FORMAL.md, "Rigs"): a real `queue()` with a `max` (the plain line),
- * driven along every step of the design Queue (internal/formal/designs/Queue.tla).
+ * THE QUEUE RIG (internal/notes/FORMAL.md, "Rigs"): a real `queue()` with a `max`, the plain line,
+ * driven along every step of the design Queue (internal/formal/designs/Queue.tla). The lines with
+ * more rules (`priority`, `ready`, `windows`, `budget`) are not walked.
  *
  * Each walk has a queue of its own, its owner a scope of its own, and its `now` the rig's clock. A
  * push is `push(job)`, with a deadline when the design's job is timed; the job's `start` throws when
@@ -8,12 +9,14 @@
  * `place.release()`, a second release the same call again, a cancel `cancel(job)`, the owner's close
  * the scope's `close()`. Deadlines are read ahead from the walk: the jobs whose deadline comes in it
  * are given deadlines in the order they come, so the rig's clock set to one job's deadline makes it
- * and those before it due, and no other. The queue's timer is the rig's own (`Timers`): it runs on
- * the design's `TimerRuns`, and never otherwise.
+ * and those before it due, and no other. The queue's timer is the rig's own (`Timers`, due on the
+ * rig's clock): as a deadline comes a timer must be due by then, and on the design's `TimerRuns`
+ * only the timers due run, never otherwise.
  *
  * After each step it compares each job (not pushed, waiting, started, threw, stale or released, from
  * what its `start` and `stale` heard), how many places the queue holds and how many jobs wait, and
- * each `machine_queue_start_failed` the code reported, by the job that threw, with the design's.
+ * each `machine_queue_start_failed` the code reported, by the job that threw, with the design's; and
+ * how many timers are pending: one while a timed job waits, none otherwise.
  * Any other message the code says is a difference.
  */
 import { queue, scope, type Place } from '../src/index.ts';
@@ -99,7 +102,7 @@ function walk(plan: Plan, path: number[], max: number): string | null {
 		if (step.kind === 'deadline') deadline.set(step.j, (deadline.size + 1) * 10);
 	}
 	let now = 0;
-	const timers = new Timers();
+	const timers = new Timers(() => now);
 	const said = new Said();
 	const owner = scope();
 	const seen: string[] = Array.from({ length: n }, () => 'new');
@@ -141,9 +144,12 @@ function walk(plan: Plan, path: number[], max: number): string | null {
 					break;
 				case 'deadline':
 					now = deadline.get(step.j)!;
+					if (timers.due_by(now).length === 0)
+						return `step ${i} (${describe_step(states[i - 1]!, t)}): no timer is due by job ${step.j}'s deadline (${now}), pending: ${due_list(timers)}`;
 					break;
 				case 'timer':
-					for (const timer of timers.pending()) timers.fire(timer);
+					if (timers.fire_due(now) === 0)
+						return `step ${i} (${describe_step(states[i - 1]!, t)}): no timer is due to run at ${now}, pending: ${due_list(timers)}`;
 					break;
 				case 'cancel':
 					q.cancel(step.j);
@@ -155,7 +161,7 @@ function walk(plan: Plan, path: number[], max: number): string | null {
 					if (step.kind === 'release') seen[step.j - 1] = 'released';
 				}
 			}
-			const d = differs(t, q, seen, heard, said);
+			const d = differs(t, q, seen, heard, said, timers);
 			if (d !== null) return `step ${i} (${describe_step(states[i - 1]!, t)}): ${d}`;
 		}
 		return null;
@@ -174,7 +180,8 @@ function differs(
 	q: { holding: number; waiting: number },
 	seen: string[],
 	heard: { starts: number; stale: number }[],
-	said: Said
+	said: Said,
+	timers: Timers
 ): string | null {
 	for (let j = 1; j <= seen.length; j++) {
 		if (seen[j - 1] !== t.st[j - 1])
@@ -193,8 +200,19 @@ function differs(
 	if (q.holding !== t.holding) return `the code holds ${q.holding} places, the design ${t.holding}`;
 	if (q.waiting !== t.line.length)
 		return `${q.waiting} jobs wait in the code, ${t.line.length} in the design`;
+	const timed_waits = t.st.some((st, k) => st === 'waiting' && t.timed[k]);
+	const want = timed_waits ? 1 : 0;
+	if (timers.pending().length !== want)
+		return `${timers.pending().length} timers are pending in the code (${due_list(timers)}), ${want} in the design`;
 	return null;
 }
+
+/** The pending timers, by when each is due. */
+const due_list = (timers: Timers): string =>
+	timers
+		.pending()
+		.map((p) => `due ${p.due}`)
+		.join(', ') || 'none';
 
 /** Walks every one of `plan`'s walks, at the plan's `Max`; what differed, each with its walk. */
 export function walks(

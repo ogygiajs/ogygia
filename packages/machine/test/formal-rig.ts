@@ -11,18 +11,24 @@ export const { rig_bug_plan, rig_clean_plans, rig_of, rig_plan } =
 export type State = Readonly<Record<string, unknown>>;
 export type Plan = { states: State[]; walks: number[][] };
 
-/** A timer the code set: what it runs, and whether it was cleared. */
-type Timer = { fn: () => void; cleared: boolean };
+/** A timer the code set: what it runs, its delay, when it is due on the rig's clock, and whether it
+ *  ran or was cleared. */
+export type Timer = { fn: () => void; ms: number; due: number; cleared: boolean };
 
 /**
- * The realm's timers while a walk runs: each one the code sets is kept, never started, and runs only
- * when the rig fires it.
+ * The realm's timers while a walk runs: each one the code sets is kept with its delay and the time
+ * it is due (the rig's clock when it was set, plus the delay), never started, and runs only when
+ * the rig fires it.
  */
 export class Timers {
 	readonly #set: Timer[] = [];
+	readonly #now: () => number;
 	#saved: Record<string, unknown> | null = null;
-	/** Each timer set, in order, as the code set it. */
-	readonly made: Timer[] = this.#set;
+
+	/** `now` is the rig's clock, which the timers' due times are read on. */
+	constructor(now: () => number = () => 0) {
+		this.#now = now;
+	}
 
 	install(): void {
 		const g = globalThis as unknown as Record<string, unknown>;
@@ -34,8 +40,9 @@ export class Timers {
 		const clear = (t: unknown) => {
 			if (t !== undefined && t !== null) (t as Timer).cleared = true;
 		};
-		g.setTimeout = (fn: () => void) => {
-			const t: Timer = { fn, cleared: false };
+		g.setTimeout = (fn: () => void, ms?: number) => {
+			const delay = Math.max(0, Number(ms ?? 0) || 0);
+			const t: Timer = { fn, ms: delay, due: this.#now() + delay, cleared: false };
 			this.#set.push(t);
 			return t;
 		};
@@ -52,6 +59,27 @@ export class Timers {
 	/** The timers set and not yet run or cleared. */
 	pending(): Timer[] {
 		return this.#set.filter((t) => !t.cleared);
+	}
+
+	/** The pending timers due by `at`, the earliest first. */
+	due_by(at: number): Timer[] {
+		return this.pending()
+			.filter((t) => t.due <= at)
+			.sort((a, b) => a.due - b.due);
+	}
+
+	/**
+	 * Runs the timers due by `at`, the earliest first, and those they set that are due by then too;
+	 * how many ran. A timer due later is left pending.
+	 */
+	fire_due(at: number): number {
+		let ran = 0;
+		for (let t = this.due_by(at)[0]; t !== undefined; t = this.due_by(at)[0]) {
+			if (++ran > 100)
+				throw new Error('formal rig: timers due by now keep setting timers due by now');
+			this.fire(t);
+		}
+		return ran;
 	}
 
 	/** Runs `t` once, as its time came. */

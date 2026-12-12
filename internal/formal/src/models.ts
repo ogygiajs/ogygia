@@ -605,7 +605,10 @@ export const MODELS: readonly Model[] = [
 			test: 'packages/machine/test/formal-outbox.node.test.ts',
 			apart: 'packages/machine/test/formal-outbox.node.test.ts',
 			bug_sizes: { out_of_order: { Items: '{"a", "b", "c"}' } },
-			unseen: {}
+			unseen: {
+				no_dedupe:
+					"the receiver is the rig's own (the app's side of the wire): it applies an id once and drops a second copy by construction, so only the rig's code, never the outbox's, could apply a copy twice"
+			}
 		}
 	},
 	{

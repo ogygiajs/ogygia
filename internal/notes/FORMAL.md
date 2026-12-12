@@ -520,20 +520,27 @@ code they drive (`peer.ts`, `mount.ts`, `serve.ts`) is that job's input.
 The machine's rigs, Queue, Outbox and Mailbox, run in Node, in `@ogygia/machine`'s own tests
 (`*.node.test.ts`, so the browser runs leave them out), and that `check` reads the formal area
 (`packages/machine/turbo.json`). Each walk drives a new primitive: a `queue()` with a `max` (the
-plain line), an `outbox()` with an `id` and a policy of the design's tries (no wait between
+plain line; the lines with more rules are not walked), an `outbox()` with an `id` and a policy of the design's tries (no wait between
 them, a deadline), in order or not as the walk's first state says, and a `mailbox()`. What the
 app does is the rig's own code: a job's `start` throws, or records its place, as the design's job
 does; a send's tries are held until the design answers each (applied, applied with its reply lost,
-or not applied), and the receiver is the rig's, which drops a second copy of an id; a handler
+or not applied), and the receiver is the rig's, which drops a second copy of an id (so
+`no_dedupe` is in the rig's `unseen`: only the rig's own receiver could break it); a handler
 throws as it starts, or takes its turn and waits on a plain `await` (which keeps the turn) for the
 design's next step of it: post, `turn.wait(work)` or end. Timers are the rig's (`Timers`, in
-`formal-rig.ts`): each one the code sets is kept and fires only on the design's step (the queue's
-deadline timer on `TimerRuns`; a send's deadline, the timer its policy set as its first try went
-out, on `DeadlineComes`), so no walk waits on the clock. The queue's deadlines are read ahead from
+`formal-rig.ts`): each one the code sets is kept with its delay and the time it is due on the
+rig's clock, and fires only on the design's step (the queue's deadline timer on `TimerRuns`, and
+only the timers due by then; a send's deadline, the pending timer of the policy's deadline length
+set as its first try went out, on `DeadlineComes`), so no walk waits on the clock. As a queue job's
+deadline comes a timer must be due by then, and after each step the pending timers are counted
+against the design: one while a timed job waits and none otherwise for the queue, one per send
+out for the outbox. So a queue that arms its timer for the latest deadline, or leaves an old timer
+behind, and a policy deadline of the wrong length are seen. The queue's deadlines are read ahead from
 the walk: the jobs whose deadline comes in it get deadlines in that order, so the rig's clock set
 to one makes it and those before it due, and no other. A handler's work is settled on the design's
 step that takes it back: the code settles work and takes the handler back in one run of
-microtasks, so the design's `settled` is the code's wait still out. After each step the code's
+microtasks, so the design's `settled` is the code's wait still out: the design's step from
+`waiting` to `settled` does nothing in the code (see "What the models do not say yet"). After each step the code's
 microtasks run out (two turns of the event loop), and the rig compares each job, item or handler
 as the app's code heard it, the places held and the jobs waiting, each put's answer, each ask's
 answer and the late wait's, the order jobs, sends and handlers started, and each message the code
@@ -1026,7 +1033,11 @@ bug yet, tracked in #2375:
   turns (`turn.wait` "ends the turn ... then queues for a turn again", so the box serves the rest
   meanwhile). The model bounds each handler to `MaxWaits` waits, so every handler's work ends, and
   cannot say this. A handler that throws or rejects after its first wait (an unhandled rejection
-  for a post, the ask's rejection for an ask) is not modelled: only a throw as it starts.
+  for a post, the ask's rejection for an ask) is not modelled: only a throw as it starts. The
+  rig does not tell the design's `settled` apart from `waiting`: the code settles a handler's work
+  and takes it back in one run of microtasks, so the rig's `settles` step does nothing and its
+  `pc_of` reads `settled` as `waiting`. Code that settled the work but never took the handler back
+  is seen only on the next step, `taken_back`.
 - **Flights:** `fresh`; retries; priority is never lowered; every caller of a failed flight gets
   the failure; an answer whose world moved while it was out is `STALE` for every caller and never
   kept; a caller with no signal holds the flight until it lands; `max` and `weigh` let the least
