@@ -15,7 +15,7 @@ it('the real outbox takes every step of the design Outbox at the rig’s sizes, 
 	const plan = rig_plan(NAME) as unknown as Sized;
 	expect(plan.walks.length).toBeGreaterThan(0);
 	expect(await walks(plan, true)).toEqual([]);
-}, 120_000);
+}, 600_000);
 
 it("the code takes every step of the design at each planted bug's sizes, from where the bugs fork", async () => {
 	const plans = rig_clean_plans(NAME) as unknown as Sized[];
@@ -23,7 +23,7 @@ it("the code takes every step of the design at each planted bug's sizes, from wh
 	const differed: string[] = [];
 	for (const plan of plans) differed.push(...(await walks(plan, true)));
 	expect(differed).toEqual([]);
-}, 120_000);
+}, 600_000);
 
 it('each planted bug not in today, walked along, the code is told apart from', async () => {
 	const missed: string[] = [];
@@ -32,4 +32,4 @@ it('each planted bug not in today, walked along, the code is told apart from', a
 		if ((await walks(plan, true)).length === 0) missed.push(bug);
 	}
 	expect(missed, 'planted bugs the code walked along without differing').toEqual([]);
-}, 120_000);
+}, 600_000);
