@@ -8,9 +8,10 @@ export type SearchWorkerIn =
 	| { type: 'load'; url: string }
 	| { type: 'query'; id: number; q?: string; base?: string; limit?: number };
 
-/** What the worker answers: an `error` with an `id` answers that query; one without answers the
- *  `load`. */
+/** What the worker answers: `up` once its code has loaded, before anything else; an `error` with an
+ *  `id` answers that query; one without answers the `load`. */
 export type SearchWorkerOut =
+	| { type: 'up' }
 	| { type: 'ready' }
 	| { type: 'result'; id: number; hits: SearchHit[] }
 	| { type: 'error'; id?: number; message: string };
@@ -73,3 +74,5 @@ self.onmessage = async (e: MessageEvent) => {
 		}
 	}
 };
+
+(self as unknown as Port).postMessage({ type: 'up' });
