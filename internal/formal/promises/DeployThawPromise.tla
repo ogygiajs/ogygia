@@ -5,7 +5,7 @@
 \* before, and tries again until each took it or its rounds are spent.
 EXTENDS Prelude
 
-\* Deploys: "Only producers send it. An app with no expose and no widgets never does."
+\* Deploys, only producers send it: "An app with no expose and no widgets never does."
 OnlyProducers(producer, sent) == ~producer => ~sent
 
 \* Deploys: "it asks postrender which build it saw last" ... "and if that's another build, it
