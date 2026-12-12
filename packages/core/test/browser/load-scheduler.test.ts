@@ -362,11 +362,11 @@ test('starts go out across tasks: holders with heavy start-ups never make one lo
 		for (const e of list.getEntries()) long.push(Math.round(e.duration));
 	});
 	observer.observe({ type: 'longtask' });
-	const busy = (ms: number) => {
+	const busy = (ms: number): number => {
 		const until = performance.now() + ms;
-		while (performance.now() < until) {
-			/* a holder's synchronous start-up */
-		}
+		let spins = 0;
+		while (performance.now() < until) spins++;
+		return spins;
 	};
 	let started = 0;
 	// 8 × 12 ms = 96 ms of start-up: in one task, a long one; against a 16 ms budget, none
@@ -391,11 +391,11 @@ test('a holder whose start-up runs promise steps after its grant still has a tas
 		for (const e of list.getEntries()) long.push(Math.round(e.duration));
 	});
 	observer.observe({ type: 'longtask' });
-	const busy = (ms: number) => {
+	const busy = (ms: number): number => {
 		const until = performance.now() + ms;
-		while (performance.now() < until) {
-			/* a holder's synchronous start-up */
-		}
+		let spins = 0;
+		while (performance.now() < until) spins++;
+		return spins;
 	};
 	let started = 0;
 	const step = <T>(v: T) => v;
