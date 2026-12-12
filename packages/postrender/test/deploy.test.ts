@@ -5,6 +5,7 @@
  * answer serves both: whichever asks first, the page path or federation's deploy thaw.
  */
 import { describe, it, expect, afterEach, vi } from 'vitest';
+import { clock } from '@ogygia/machine';
 import { startPlugin } from '@ogygia/core/plugin/testing';
 import { ask } from '../../core/src/plugin/hooks.ts';
 import server, { type PostrenderServerOptions } from '../src/server.ts';
@@ -164,6 +165,24 @@ describe('the build marker on a store that bills each write (Workers KV)', () =>
 		await expect(ask.lastBuild('v2')).rejects.toThrow('evict down');
 		const marker = await store.get('\0og:build');
 		expect(marker?.kind === 'page' && marker.html).toBe('v1');
+	});
+
+	it('the marker write landing and then failing still answers the build before on the next try, so federation still owes the thaw (#2853)', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const store = new MemoryStore();
+		const v1 = boot('v1', store);
+		await v1('/a/');
+		const real = store.put.bind(store);
+		vi.spyOn(store, 'put').mockImplementationOnce(async (...args) => {
+			await real(...args);
+			throw new Error('KV timed out after the write');
+		});
+		let now = 0;
+		vi.spyOn(clock, 'mono').mockImplementation(() => now);
+		boot('v2', store);
+		await expect(ask.lastBuild('v2')).rejects.toThrow('KV timed out after the write');
+		now = 30_000;
+		expect(await ask.lastBuild('v2')).toBe('v1');
 	});
 
 	it('a check that failed is not tried again on every request', async () => {
