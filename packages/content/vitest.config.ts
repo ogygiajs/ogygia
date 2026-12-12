@@ -35,6 +35,7 @@ export default defineConfig({
 				test: {
 					name: 'browser',
 					include: ['test/browser/**/*.test.ts'],
+					setupFiles: ['./test/browser/_no-real-workers.ts'],
 					browser: {
 						enabled: true,
 						headless: true,
