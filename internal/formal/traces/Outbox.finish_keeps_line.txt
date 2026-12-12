@@ -5,11 +5,14 @@ It leaves the design stuck.
      line = <<>>
      put_order = <<>>
      applied = [a |-> 0, b |-> 0, c |-> 0]
+     joins = [a |-> 0, b |-> 0, c |-> 0]
      sending = {}
+     past = [a |-> FALSE, b |-> FALSE, c |-> FALSE]
      result = [a |-> "none", b |-> "none", c |-> "none"]
      gave_up = [a |-> 0, b |-> 0, c |-> 0]
      start_order = <<>>
      tries = [a |-> 0, b |-> 0, c |-> 0]
+     inorder = TRUE
 2. Puts.
      put_order: <<>>
        -> <<"a">>
@@ -28,10 +31,12 @@ It leaves the design stuck.
        -> <<"a", "b">>
      result: [a |-> "out", b |-> "none", c |-> "none"]
        -> [a |-> "out", b |-> "out", c |-> "none"]
-4. Try applied.
-     applied: [a |-> 0, b |-> 0, c |-> 0]
-       -> [a |-> 1, b |-> 0, c |-> 0]
+4. Deadline comes.
      sending: {"a"}
        -> {}
+     past: [a |-> FALSE, b |-> FALSE, c |-> FALSE]
+       -> [a |-> TRUE, b |-> FALSE, c |-> FALSE]
      result: [a |-> "out", b |-> "out", c |-> "none"]
-       -> [a |-> "true", b |-> "out", c |-> "none"]
+       -> [a |-> "false", b |-> "out", c |-> "none"]
+     gave_up: [a |-> 0, b |-> 0, c |-> 0]
+       -> [a |-> 1, b |-> 0, c |-> 0]

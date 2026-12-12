@@ -27,4 +27,20 @@ AfterWhatIsAhead(queue, next) == IsPrefix(SelectSeq(queue, LAMBDA x : x \in Rang
 \* handler, and one that waits, gets its turn, unless closing dropped it or made it STALE.
 AsksATurn(asks, runs, dropped) == asks
 GetsATurn(asks, runs, dropped) == runs \/ dropped
+\* post(handler): "A handler that throws when it runs at once throws to the poster; one that ran
+\* later is reported (`machine_mailbox_handler_failed`)." / "A queued handler that throws is reported
+\* ..., as an event listener's throw is, and the box goes on." (the box going on is NothingStuck)
+ThrowHeard(threw, said) == threw => said \in {"poster", "reported"}
+
+\* ask(handler): "what the handler gave back: its value, or `STALE` when it was dropped (or it gave
+\* `STALE` ...)."
+AskAnswered(dropped, done, answer) ==
+    /\ dropped => answer = "stale"
+    /\ done => answer = "value"
+
+\* "A wait from anyone else (a second wait of a handler already waiting, a timer it left behind after
+\* it ended, `box.wait` from outside any turn) ends nobody's turn (#341)." / wait(work): "It ends
+\* nobody's turn and takes none."
+TakesNoTurn(its_step, turns_alone) == its_step => turns_alone
 ====
+

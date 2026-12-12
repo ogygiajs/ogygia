@@ -62,7 +62,8 @@ export interface Rig {
 	readonly unseen: Readonly<Record<string, string>>;
 }
 
-/** No rig drives @ogygia/machine's code along its designs yet. */
+/** No rig drives @ogygia/machine's code along this design yet (Queue, Outbox and Mailbox have
+ *  one). */
 const MACHINE_UNRIGGED =
 	'no rig drives @ogygia/machine along this design yet: its `today` is read from the code by hand';
 
@@ -419,15 +420,16 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'Queue',
 		code: ['packages/machine/src/queue.ts'],
-		states: 1976,
+		states: 19394,
 		constants: { Jobs: '{1, 2, 3}', Max: '1' },
 		invariants: [
 			'AtMostMax',
 			'FirstComeFirstServed',
 			'NoFreePlaceWhileWaiting',
-			'NothingWaitsOnceClosed'
+			'NothingWaitsOnceClosed',
+			'ThrowReported'
 		],
-		properties: ['StaleNeverStarts', 'PassedOverOnceDue'],
+		properties: ['StaleNeverStarts', 'PassedOverOnceDue', 'StartedUntouched'],
 		liveness: ['WaiterServed', 'TimedWaiterServed'],
 		fair_only_on: { TimedWaiterServed: 'Timers' },
 		bugs: [
@@ -440,6 +442,26 @@ export const MODELS: readonly Model[] = [
 				name: 'release_starts_due',
 				breaks: 'PassedOverOnceDue',
 				what: 'a release starts the next job in line although its deadline came, because the timer has not run yet'
+			},
+			{
+				name: 'throw_keeps_place',
+				breaks: 'NoFreePlaceWhileWaiting',
+				what: 'a start that throws keeps its place, so the job pushed next waits with no place held'
+			},
+			{
+				name: 'throw_stops_line',
+				breaks: 'NoFreePlaceWhileWaiting',
+				what: 'a start that throws gives its place back but ends the drain, so the jobs after it wait with a place free'
+			},
+			{
+				name: 'throw_quiet',
+				breaks: 'ThrowReported',
+				what: 'a start that throws is not reported'
+			},
+			{
+				name: 'cancel_started',
+				breaks: 'StartedUntouched',
+				what: 'cancel(job) of a started job makes it stale and hands its place on'
 			},
 			{
 				name: 'release_twice',
@@ -483,12 +505,28 @@ export const MODELS: readonly Model[] = [
 			}
 		],
 		today: [],
-		unrigged: MACHINE_UNRIGGED
+		rig: {
+			sizes: { Jobs: '{1, 2}', Max: '1' },
+			rests: () => true,
+			test: 'packages/machine/test/formal-queue.node.test.ts',
+			apart: 'packages/machine/test/formal-queue.node.test.ts',
+			bug_sizes: {
+				lifo: { Jobs: '{1, 2, 3}' },
+				release_twice: { Jobs: '{1, 2, 3}' },
+				throw_stops_line: { Jobs: '{1, 2, 3}' }
+			},
+			unseen: {
+				timer_never_fires:
+					'it only takes steps away (a deadline coming): the rig walks every step of the design, so code whose timer never fires differs on its own walks, where the timer runs',
+				release_refused_while_waited:
+					'it only takes steps away (a release while jobs wait): the rig walks every step of the design, so code that refuses the release differs on its own walks'
+			}
+		}
 	},
 	{
 		name: 'Outbox',
 		code: ['packages/machine/src/outbox.ts', 'packages/machine/src/policy.ts'],
-		states: 970,
+		states: 76946,
 		constants: { Items: '{"a", "b", "c"}', Attempts: '2' },
 		invariants: [
 			'NothingDropped',
@@ -496,7 +534,10 @@ export const MODELS: readonly Model[] = [
 			'AppliedOnce',
 			'InPutOrder',
 			'OneAtATime',
-			'GivenUpOnce'
+			'GivenUpOnce',
+			'StartsAtOnce',
+			'OneSendPerId',
+			'GivenUpAtDeadline'
 		],
 		properties: [],
 		liveness: ['EveryPutAnswered'],
@@ -532,6 +573,21 @@ export const MODELS: readonly Model[] = [
 				what: 'giveUp hears one send twice'
 			},
 			{
+				name: 'unordered_waits',
+				breaks: 'StartsAtOnce',
+				what: 'without inOrder, a put while another send is out waits for it instead of starting at once'
+			},
+			{
+				name: 'join_sends_again',
+				breaks: 'OneSendPerId',
+				what: 'a put of an id still out starts a second send of it'
+			},
+			{
+				name: 'deadline_ignored',
+				breaks: 'GivenUpAtDeadline',
+				what: 'a send whose deadline came is not given up, and goes on trying'
+			},
+			{
 				name: 'finish_keeps_line',
 				breaks: DEADLOCK,
 				what: 'a send that ends does not start the next one in line, so the line never moves'
@@ -543,7 +599,17 @@ export const MODELS: readonly Model[] = [
 			}
 		],
 		today: [],
-		unrigged: MACHINE_UNRIGGED
+		rig: {
+			sizes: { Items: '{"a", "b"}', Attempts: '2' },
+			rests: () => true,
+			test: 'packages/machine/test/formal-outbox.node.test.ts',
+			apart: 'packages/machine/test/formal-outbox.node.test.ts',
+			bug_sizes: { out_of_order: { Items: '{"a", "b", "c"}' } },
+			unseen: {
+				no_dedupe:
+					"the receiver is the rig's own (the app's side of the wire): it applies an id once and drops a second copy by construction, so only the rig's code, never the outbox's, could apply a copy twice"
+			}
+		}
 	},
 	{
 		name: 'Lock',
@@ -602,10 +668,17 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'Mailbox',
 		code: ['packages/machine/src/mailbox.ts'],
-		states: 9125,
+		states: 252815,
 		constants: { Handlers: '{1, 2, 3}', MaxWaits: '2' },
-		invariants: ['OneTurn', 'InOrderPosted', 'NothingStuck', 'SettledOnceClosed'],
-		properties: ['DroppedNeverRuns', 'JoinsAtTheBack'],
+		invariants: [
+			'OneTurn',
+			'InOrderPosted',
+			'NothingStuck',
+			'SettledOnceClosed',
+			'ThrowHeard',
+			'AskAnswered'
+		],
+		properties: ['DroppedNeverRuns', 'JoinsAtTheBack', 'LateTakesNoTurn'],
 		liveness: ['GetsItsTurn'],
 		bugs: [
 			{
@@ -634,6 +707,26 @@ export const MODELS: readonly Model[] = [
 				what: "the owner's close marks the queued handlers dropped but keeps them queued, so they run later"
 			},
 			{
+				name: 'throw_ends_drain',
+				breaks: 'NothingStuck',
+				what: 'a queued handler that throws ends the drain, so the jobs queued after it never get the turn'
+			},
+			{
+				name: 'throw_quiet',
+				breaks: 'ThrowHeard',
+				what: 'a queued handler that throws is not reported'
+			},
+			{
+				name: 'ask_dropped_hangs',
+				breaks: 'AskAnswered',
+				what: 'an ask still queued when the owner closes is dropped and never answered, instead of answered STALE'
+			},
+			{
+				name: 'late_wait_ends_turn',
+				breaks: 'LateTakesNoTurn',
+				what: 'a wait from a handler that already ended ends the turn of the handler holding it (#341)'
+			},
+			{
 				name: 'end_keeps_turn',
 				breaks: DEADLOCK,
 				what: 'a handler that ends with jobs queued keeps the turn, so the queue never moves'
@@ -650,7 +743,22 @@ export const MODELS: readonly Model[] = [
 			}
 		],
 		today: [],
-		unrigged: MACHINE_UNRIGGED
+		rig: {
+			sizes: { Handlers: '{1, 2}', MaxWaits: '1' },
+			rests: (s) =>
+				s.holder === 0 &&
+				(s.queue as unknown[]).length === 0 &&
+				!(s.pc as string[]).includes('stale'),
+			test: 'packages/machine/test/formal-mailbox.node.test.ts',
+			apart: 'packages/machine/test/formal-mailbox.node.test.ts',
+			bug_sizes: {
+				lifo: { Handlers: '{1, 2, 3}', MaxWaits: '0' },
+				throw_ends_drain: { Handlers: '{1, 2, 3}', MaxWaits: '0' },
+				resume_cuts_line: { Handlers: '{1, 2, 3}' },
+				late_wait_ends_turn: { Handlers: '{1, 2, 3}', MaxWaits: '0' }
+			},
+			unseen: {}
+		}
 	},
 	{
 		name: 'RegionWake',
