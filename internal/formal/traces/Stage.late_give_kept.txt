@@ -1,0 +1,54 @@
+Stage, with the planted bug late_give_kept: a discard step the build gives once the stage was discarded is held, and never runs
+It breaks AllGivenBack.
+
+1. It starts.
+     aborted = FALSE
+     undo = <<>>
+     ready = "pending"
+     inwin = FALSE
+     answer = "none"
+     ran = <<0, 0, 0>>
+     said = 0
+     snap = <<>>
+     by = "none"
+     mark = 0
+     win = FALSE
+     kind = <<>>
+     fn = "none"
+     st = "building"
+     threw = 0
+     build = "running"
+     after = "none"
+     run = <<>>
+     closed = FALSE
+     held = <<>>
+     commits = 0
+     order = <<>>
+2. App closes.
+     aborted: FALSE
+       -> TRUE
+     ready: "pending"
+       -> "stale"
+     win: FALSE
+       -> TRUE
+     closed: FALSE
+       -> TRUE
+3. Owed by.
+     by: "none"
+       -> "call"
+     win: TRUE
+       -> FALSE
+     st: "building"
+       -> "discarded"
+     after: "none"
+       -> "end"
+4. Owed by.
+     by: "call"
+       -> "none"
+     after: "end"
+       -> "none"
+5. App gives discard.
+     kind: <<>>
+       -> <<"discard">>
+     held: <<>>
+       -> <<1>>

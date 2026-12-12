@@ -1,0 +1,63 @@
+Stage, with the planted bug commit_runs_undo: a commit that returns runs its undo steps, putting back what it switched in
+It breaks NotUndone.
+
+1. It starts.
+     aborted = FALSE
+     undo = <<>>
+     ready = "pending"
+     inwin = FALSE
+     answer = "none"
+     ran = <<0, 0, 0>>
+     said = 0
+     snap = <<>>
+     by = "none"
+     mark = 0
+     win = FALSE
+     kind = <<>>
+     fn = "none"
+     st = "building"
+     threw = 0
+     build = "running"
+     after = "none"
+     run = <<>>
+     closed = FALSE
+     held = <<>>
+     commits = 0
+     order = <<>>
+2. Owed by.
+     ready: "pending"
+       -> "value"
+     st: "building"
+       -> "built"
+     build: "running"
+       -> "landed"
+3. App commits.
+     fn: "none"
+       -> "commit"
+     st: "built"
+       -> "committing"
+     commits: 0
+       -> 1
+4. App gives undo.
+     undo: <<>>
+       -> <<1>>
+     kind: <<>>
+       -> <<"undo">>
+5. Owed by.
+     by: "none"
+       -> "call"
+     fn: "commit"
+       -> "none"
+     st: "committing"
+       -> "committed"
+     after: "none"
+       -> "true"
+     run: <<>>
+       -> <<1>>
+6. Owed by.
+     ran: <<0, 0, 0>>
+       -> <<1, 0, 0>>
+     run: <<1>>
+       -> <<>>
+     order: <<>>
+       -> <<1>>

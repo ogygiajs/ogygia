@@ -1,0 +1,67 @@
+Stage, with the planted bug discard_oldest_first: a discard runs the steps it holds oldest first
+It breaks NewestFirst.
+
+1. It starts.
+     aborted = FALSE
+     undo = <<>>
+     ready = "pending"
+     inwin = FALSE
+     answer = "none"
+     ran = <<0, 0, 0>>
+     said = 0
+     snap = <<>>
+     by = "none"
+     mark = 0
+     win = FALSE
+     kind = <<>>
+     fn = "none"
+     st = "building"
+     threw = 0
+     build = "running"
+     after = "none"
+     run = <<>>
+     closed = FALSE
+     held = <<>>
+     commits = 0
+     order = <<>>
+2. App gives discard.
+     kind: <<>>
+       -> <<"discard">>
+     held: <<>>
+       -> <<1>>
+3. App gives discard.
+     kind: <<"discard">>
+       -> <<"discard", "discard">>
+     held: <<1>>
+       -> <<1, 2>>
+4. Owed by.
+     ready: "pending"
+       -> "rejected"
+     snap: <<>>
+       -> <<1, 2>>
+     by: "none"
+       -> "build"
+     st: "building"
+       -> "discarded"
+     build: "running"
+       -> "threw"
+     after: "none"
+       -> "end"
+     run: <<>>
+       -> <<2, 1>>
+     held: <<1, 2>>
+       -> <<>>
+5. Owed by.
+     ran: <<0, 0, 0>>
+       -> <<1, 0, 0>>
+     run: <<2, 1>>
+       -> <<2>>
+     order: <<>>
+       -> <<1>>
+6. Owed by.
+     ran: <<1, 0, 0>>
+       -> <<1, 1, 0>>
+     run: <<2>>
+       -> <<>>
+     order: <<1>>
+       -> <<1, 2>>

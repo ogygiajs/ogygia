@@ -1,0 +1,83 @@
+Stage, with the planted bug rerun_on_late_throw: a build that throws after the owner closed discards again, so its discard steps run twice
+It breaks RunsOnce.
+
+1. It starts.
+     aborted = FALSE
+     undo = <<>>
+     ready = "pending"
+     inwin = FALSE
+     answer = "none"
+     ran = <<0, 0, 0>>
+     said = 0
+     snap = <<>>
+     by = "none"
+     mark = 0
+     win = FALSE
+     kind = <<>>
+     fn = "none"
+     st = "building"
+     threw = 0
+     build = "running"
+     after = "none"
+     run = <<>>
+     closed = FALSE
+     held = <<>>
+     commits = 0
+     order = <<>>
+2. App closes.
+     aborted: FALSE
+       -> TRUE
+     ready: "pending"
+       -> "stale"
+     win: FALSE
+       -> TRUE
+     closed: FALSE
+       -> TRUE
+3. App gives discard.
+     kind: <<>>
+       -> <<"discard">>
+     held: <<>>
+       -> <<1>>
+4. Owed by.
+     snap: <<>>
+       -> <<1>>
+     by: "none"
+       -> "call"
+     win: TRUE
+       -> FALSE
+     st: "building"
+       -> "discarded"
+     after: "none"
+       -> "end"
+     run: <<>>
+       -> <<1>>
+     held: <<1>>
+       -> <<>>
+5. Owed by.
+     ran: <<0, 0, 0>>
+       -> <<1, 0, 0>>
+     run: <<1>>
+       -> <<>>
+     order: <<>>
+       -> <<1>>
+6. Owed by.
+     by: "call"
+       -> "none"
+     after: "end"
+       -> "none"
+7. Owed by.
+     by: "none"
+       -> "build"
+     build: "running"
+       -> "threw"
+     after: "none"
+       -> "end"
+     run: <<>>
+       -> <<1>>
+8. Owed by.
+     ran: <<1, 0, 0>>
+       -> <<2, 0, 0>>
+     run: <<1>>
+       -> <<>>
+     order: <<1>>
+       -> <<1, 1>>
