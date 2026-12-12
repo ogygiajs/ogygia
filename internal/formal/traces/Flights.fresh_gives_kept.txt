@@ -1,0 +1,48 @@
+Flights, with the planted bug fresh_gives_kept: a fresh get with an answer kept gives the kept answer instead of running again
+It breaks FreshStarts.
+
+1. It starts.
+     landed = <<"unborn", "unborn", "unborn">>
+     how = [c1 |-> "plain", c2 |-> "plain"]
+     kept_from = 0
+     prio = 0
+     flight = 0
+     late = {}
+     joined = [c1 |-> 0, c2 |-> 0]
+     waits = {}
+     held = FALSE
+     caller = [c1 |-> "idle", c2 |-> "idle"]
+     tries = 0
+     between = {}
+     ask = [c1 |-> 0, c2 |-> 0]
+2. Gets.
+     landed: <<"unborn", "unborn", "unborn">>
+       -> <<"out", "unborn", "unborn">>
+     flight: 0
+       -> 1
+     joined: [c1 |-> 0, c2 |-> 0]
+       -> [c1 |-> 1, c2 |-> 0]
+     caller: [c1 |-> "idle", c2 |-> "idle"]
+       -> [c1 |-> "waiting", c2 |-> "idle"]
+     tries: 0
+       -> 1
+3. Lands.
+     landed: <<"out", "unborn", "unborn">>
+       -> <<"ok", "unborn", "unborn">>
+     kept_from: 0
+       -> 1
+     flight: 1
+       -> 0
+     held: FALSE
+       -> TRUE
+     caller: [c1 |-> "waiting", c2 |-> "idle"]
+       -> [c1 |-> "answered", c2 |-> "idle"]
+     tries: 1
+       -> 0
+4. Gets.
+     how: [c1 |-> "plain", c2 |-> "plain"]
+       -> [c1 |-> "plain", c2 |-> "fresh"]
+     joined: [c1 |-> 1, c2 |-> 0]
+       -> [c1 |-> 1, c2 |-> 1]
+     caller: [c1 |-> "answered", c2 |-> "idle"]
+       -> [c1 |-> "answered", c2 |-> "answered"]

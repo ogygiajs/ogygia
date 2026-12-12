@@ -2,30 +2,41 @@ Scope, with the planted bug keep_after_close: a cleanup given to a closed scope 
 It breaks NothingLeft.
 
 1. It starts.
+     aborted = [top |-> FALSE, mid |-> FALSE, side |-> FALSE, leaf |-> FALSE]
+     thrown = {}
      ran = <<0, 0, 0>>
-     snap = [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
-     closed = [top |-> FALSE, mid |-> FALSE, leaf |-> FALSE]
-     held = [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
-     owed = [top |-> "none", mid |-> "none", leaf |-> "none"]
+     snap = [top |-> <<>>, mid |-> <<>>, side |-> <<>>, leaf |-> <<>>]
+     threw = {}
+     shut = "none"
+     closed = [top |-> FALSE, mid |-> FALSE, side |-> FALSE, leaf |-> FALSE]
+     held = [top |-> <<>>, mid |-> <<>>, side |-> <<>>, leaf |-> <<>>]
+     saved = [top |-> {}, mid |-> {}, side |-> {}, leaf |-> {}]
+     owed = [top |-> "none", mid |-> "none", side |-> "none", leaf |-> "none"]
      stack = <<>>
      order = <<>>
      owner = <<"none", "none", "none">>
 2. App closes.
-     closed: [top |-> FALSE, mid |-> FALSE, leaf |-> FALSE]
-       -> [top |-> FALSE, mid |-> FALSE, leaf |-> TRUE]
+     shut: "none"
+       -> "side"
+     closed: [top |-> FALSE, mid |-> FALSE, side |-> FALSE, leaf |-> FALSE]
+       -> [top |-> FALSE, mid |-> FALSE, side |-> TRUE, leaf |-> FALSE]
      stack: <<>>
-       -> <<[scope |-> "leaf", phase |-> "children", list |-> <<>>]>>
+       -> <<[scope |-> "side", phase |-> "children", list |-> <<>>, errs |-> {}]>>
 3. Closes children.
-     stack: <<[scope |-> "leaf", phase |-> "children", list |-> <<>>]>>
-       -> <<[scope |-> "leaf", phase |-> "take", list |-> <<>>]>>
+     shut: "side"
+       -> "none"
+     stack: <<[scope |-> "side", phase |-> "children", list |-> <<>>, errs |-> {}]>>
+       -> <<[scope |-> "side", phase |-> "take", list |-> <<>>, errs |-> {}]>>
 4. Cleanups taken.
-     stack: <<[scope |-> "leaf", phase |-> "take", list |-> <<>>]>>
-       -> <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>]>>
+     aborted: [top |-> FALSE, mid |-> FALSE, side |-> FALSE, leaf |-> FALSE]
+       -> [top |-> FALSE, mid |-> FALSE, side |-> TRUE, leaf |-> FALSE]
+     stack: <<[scope |-> "side", phase |-> "take", list |-> <<>>, errs |-> {}]>>
+       -> <<[scope |-> "side", phase |-> "cleanups", list |-> <<>>, errs |-> {}]>>
 5. Close returns.
-     stack: <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>]>>
+     stack: <<[scope |-> "side", phase |-> "cleanups", list |-> <<>>, errs |-> {}]>>
        -> <<>>
 6. App gives.
-     held: [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
-       -> [top |-> <<>>, mid |-> <<>>, leaf |-> <<1>>]
+     held: [top |-> <<>>, mid |-> <<>>, side |-> <<>>, leaf |-> <<>>]
+       -> [top |-> <<>>, mid |-> <<>>, side |-> <<1>>, leaf |-> <<>>]
      owner: <<"none", "none", "none">>
-       -> <<"leaf", "none", "none">>
+       -> <<"side", "none", "none">>

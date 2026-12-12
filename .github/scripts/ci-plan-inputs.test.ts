@@ -143,7 +143,11 @@ test('the formal rig job runs nightly and when the formal area, a rig, or the se
 		'packages/federation/src/serve.ts',
 		'packages/federation/test/formal-peer-mount-rig.ts',
 		'packages/federation/test/formal-peer-mount-forks.test.ts',
-		'packages/federation/vitest.config.ts'
+		'packages/federation/vitest.config.ts',
+		'packages/machine/src/outbox.ts',
+		'packages/machine/test/formal-queue-rig.ts',
+		'packages/machine/test/formal-queue-forks.node.test.ts',
+		'packages/machine/vitest.config.ts'
 	])
 		assert.equal(formal_rig_job('pull_request', 'affected', [f]), true, f);
 	for (const f of [
@@ -151,7 +155,8 @@ test('the formal rig job runs nightly and when the formal area, a rig, or the se
 		'packages/core/src/runtime/hydrate-core.ts',
 		'packages/core/src/server/render.ts',
 		'packages/core/test/browser/x.test.ts',
-		'packages/core/test/render-page-kept.test.ts'
+		'packages/core/test/render-page-kept.test.ts',
+		'packages/machine/test/random.test.ts'
 	])
 		assert.equal(formal_rig_job('pull_request', 'affected', [f]), false, f);
 	assert.equal(
