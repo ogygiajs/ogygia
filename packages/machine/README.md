@@ -402,7 +402,7 @@ const done = await thaws.put(evict); // true once applied, false once given up (
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `send(item, signal)`  | One try. Resolves once the receiver applied it; throws when it did not. `signal` aborts at the deadline.                 |
 | `id(item)`            | Names an item: a put of an id still out joins it. The receiver uses it to drop a copy it already applied.                |
-| `retry`               | A `policy`: tries in all, the waits between them, their spread, and a deadline. Default `policy.standard`.      |
+| `retry`               | A `policy`: tries in all, the waits between them, their spread, and a deadline. Default `policy.standard`.               |
 | `inOrder`             | One send at a time, in put order. A failing one is tried again before the next goes.                                     |
 | `giveUp(item, error)` | Hears a send that ran out of tries or time, once. Default: prints `machine_outbox_gave_up`.                              |
 | `waitUntil(work)`     | The platform's way to keep a request alive past its response, handed each send. Without it, the send runs on in-process. |
