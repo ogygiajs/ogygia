@@ -54,7 +54,9 @@
  *   that never holds in it, cannot pass by holding of nothing. A limit reads only the model's sizes.
  */
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
+import { Worker, isMainThread } from 'node:worker_threads';
 import { dedent } from '../../../packages/core/src/contract/dedent.ts';
 import { read_modules, run_check, type Checked } from './checker.ts';
 import { MACHINES_DIR, ROOT } from './machines.ts';
@@ -1611,9 +1613,92 @@ export function check_models(
 	return { failures, traces, lines, states, properties, live, planted };
 }
 
-function main(): void {
+/** The outcomes of models checked apart, as one check of them all would give them, in the order
+ *  given. */
+export function merged(outcomes: readonly Outcome[]): Outcome {
+	return {
+		failures: outcomes.flatMap((o) => o.failures),
+		traces: new Map(outcomes.flatMap((o) => [...o.traces])),
+		lines: outcomes.flatMap((o) => o.lines),
+		states: outcomes.reduce((n, o) => n + o.states, 0),
+		properties: outcomes.reduce((n, o) => n + o.properties, 0),
+		live: outcomes.reduce((n, o) => n + o.live, 0),
+		planted: outcomes.reduce((n, o) => n + o.planted, 0)
+	};
+}
+
+/** What `error` says, with its stack when it has one. */
+export const error_text = (error: unknown): string =>
+	error instanceof Error ? (error.stack ?? error.message) : String(error);
+
+/** What a model whose worker gave no outcome adds: one failure, by its name. */
+const lost = (name: string, why: string): Outcome => ({
+	failures: [`${name}: its worker ${why}`],
+	traces: new Map(),
+	lines: [],
+	states: 0,
+	properties: 0,
+	live: 0,
+	planted: 0
+});
+
+/** The model `name` checked alone, as `check_models` checks it, in a worker thread of its own
+ *  (src/model-worker.ts). A worker that throws, or ends before it answers, gives a failure by the
+ *  model's name. */
+function check_in_worker(name: string): Promise<Outcome> {
+	return new Promise((resolve) => {
+		let worker: Worker;
+		try {
+			worker = new Worker(new URL('./model-worker.ts', import.meta.url), { workerData: name });
+		} catch (error) {
+			resolve(lost(name, `could not start: ${error_text(error)}`));
+			return;
+		}
+		worker.once(
+			'message',
+			(
+				answer:
+					| { readonly error: string }
+					| { readonly out: Omit<Outcome, 'traces'> & { traces: [string, string][] } }
+			) =>
+				resolve(
+					'error' in answer
+						? lost(name, `threw: ${answer.error}`)
+						: { ...answer.out, traces: new Map(answer.out.traces) }
+				)
+		);
+		worker.once('error', (error) => resolve(lost(name, `died: ${error_text(error)}`)));
+		worker.once('exit', (code) =>
+			resolve(lost(name, `ended (exit code ${code}) before it answered`))
+		);
+	});
+}
+
+/** `check_models` over the models named in `names`, at the run's own app code and sizes, each in
+ *  a worker thread of its own, those with the most states first, in at most `threads` lanes that
+ *  each take the next model as the last one ends: the same outcome as one check of them all, in
+ *  the order of `names`. */
+export async function check_in_workers(
+	names: readonly string[],
+	threads = availableParallelism()
+): Promise<Outcome> {
+	const states = (name: string) => MODELS.find((m) => m.name === name)?.states ?? 0;
+	const order = [...names.keys()].sort((a, b) => states(names[b]!) - states(names[a]!));
+	const outcomes: Outcome[] = [];
+	let next = 0;
+	const lane = async () => {
+		while (next < order.length) {
+			const at = order[next++]!;
+			outcomes[at] = await check_in_worker(names[at]!);
+		}
+	};
+	await Promise.all(Array.from({ length: Math.min(threads, order.length) }, lane));
+	return merged(outcomes);
+}
+
+async function main(): Promise<void> {
 	const started = performance.now();
-	const out = check_models(MODELS, formal_modules());
+	const out = await check_in_workers(MODELS.map((m) => m.name));
 	for (const line of out.lines) console.log(line);
 	mkdirSync(TRACES, { recursive: true });
 	for (const [file, text] of out.traces) writeFileSync(join(TRACES, file), text);
@@ -1627,4 +1712,4 @@ function main(): void {
 	process.exit(1);
 }
 
-if (process.argv[1] === import.meta.filename) main();
+if (isMainThread && process.argv[1] === import.meta.filename) await main();
