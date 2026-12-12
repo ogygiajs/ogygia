@@ -9,7 +9,8 @@
  * build as postrender's does (the build before, this build, or none remembered, as the walk's first
  * state says): each call is held until the design's step answers it from the record and moves the
  * record to this build, or throws, before the record moved or after (its write landed and its
- * answer was lost, as the design's marker says). Each peer's send is the outbox's `put`, held until the design's step ends it taken
+ * answer was lost, as the design's marker says); once its record moved in a call that threw, it
+ * answers from what it read before, as postrender's check does (#2853). Each peer's send is the outbox's `put`, held until the design's step ends it taken
  * (`true`) or given up after its tries (`false`): the outbox's own tries are the ThawNotices rig's.
  * The clock is the rig's: the wait after a try passes by moving it to 30 s after the check that
  * left the thaw to be tried again ended.
@@ -166,6 +167,7 @@ async function walk(states: S[], path: number[]): Promise<string | null> {
 	const asks: Ask[] = [];
 	let ask_out: Ask | null = null;
 	let record = first.marker;
+	let read: string | null = null;
 	const leave = register_hooks({
 		lastBuild: (version: string) =>
 			new Promise<string | undefined>((resolve, reject) => {
@@ -292,7 +294,7 @@ async function walk(states: S[], path: number[]): Promise<string | null> {
 				case 'store_answers': {
 					const a = ask_out as Ask | null;
 					if (a === null) return `${at}: no store call is out in the code`;
-					const seen = record;
+					const seen = read ?? record;
 					record = 'this';
 					a.answer(
 						seen === 'before' ? 'the build before' : seen === 'this' ? a.version : undefined
@@ -303,6 +305,7 @@ async function walk(states: S[], path: number[]): Promise<string | null> {
 					const a = ask_out as Ask | null;
 					if (a === null) return `${at}: no store call is out in the code`;
 					store_failed++;
+					if (t.marker !== record) read ??= record;
 					record = t.marker;
 					a.fail();
 					break;

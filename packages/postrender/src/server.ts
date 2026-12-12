@@ -87,10 +87,17 @@ const build_tag = (build: string): string => `b:${build}`;
 
 /** The deploy checks, per store runtime and build: one per boot, shared by the page path and
  *  federation's `lastBuild` ask (whichever asks first moves the marker; both hear one answer). A
- *  failed check is not kept: the next request tries again. */
-const deploys = new WeakMap<Runtime, Flights<string, DeployChecked>>();
+ *  failed check is not kept: the next request tries again. Beside them, what a check read of the
+ *  marker, per build, kept once heard: a check tried again answers the build this instance read
+ *  before the marker moved, so a write that landed and then failed still answers the build before
+ *  (test/deploy.test.ts). */
+const deploys = new WeakMap<
+	Runtime,
+	{ checks: Flights<string, DeployChecked>; read: Map<string, MarkerRead> }
+>();
 
 type DeployChecked = { seen: string | undefined } | { failed: unknown };
+type MarkerRead = { seen: string | undefined };
 
 const DEPLOY_RETRY_MS = 30_000;
 
@@ -106,30 +113,41 @@ async function deploy_check(
 	runtime: Runtime,
 	build: string
 ): Promise<string | undefined | typeof STALE> {
-	let checks = deploys.get(runtime);
-	if (!checks) {
-		checks = flights({
+	let deploy = deploys.get(runtime);
+	if (!deploy) {
+		const read = new Map<string, MarkerRead>();
+		const checks = flights({
 			keep: (checked) => ('failed' in checked ? DEPLOY_RETRY_MS : Infinity),
 			run: async (build: string): Promise<DeployChecked> => {
 				try {
-					return { seen: await check_deploy(runtime, build) };
+					return { seen: await check_deploy(runtime, read, build) };
 				} catch (failed) {
 					return { failed };
 				}
 			}
 		});
-		deploys.set(runtime, checks);
+		deploy = { checks, read };
+		deploys.set(runtime, deploy);
 	}
-	const checked = await checks.get(build);
+	const checked = await deploy.checks.get(build);
 	if (checked === STALE) return STALE;
 	if ('failed' in checked) throw checked.failed;
 	return checked.seen;
 }
 
-async function check_deploy(runtime: Runtime, build: string): Promise<string | undefined> {
+async function check_deploy(
+	runtime: Runtime,
+	read: Map<string, MarkerRead>,
+	build: string
+): Promise<string | undefined> {
 	const { store } = runtime;
-	const marker = await store_call('get', BUILD_MARKER_KEY, () => store.get(BUILD_MARKER_KEY));
-	const seen = marker?.kind === 'page' ? marker.html : undefined;
+	let heard = read.get(build);
+	if (!heard) {
+		const marker = await store_call('get', BUILD_MARKER_KEY, () => store.get(BUILD_MARKER_KEY));
+		heard = { seen: marker?.kind === 'page' ? marker.html : undefined };
+		read.set(build, heard);
+	}
+	const { seen } = heard;
 	if (seen === build) return seen;
 	if (seen !== undefined) {
 		const { failed } = await evict_tags([build_tag(seen)], runtime);

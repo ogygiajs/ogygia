@@ -1,5 +1,5 @@
 DeployThaw, with the planted bug put_lands_lost: a store whose write of this build landed and whose answer was then lost is asked again on the retry, hears this build, and ends the check done: the thaw is never sent
-It breaks NeverLost. Main still has this bug: #2853.
+It breaks NeverLost.
 
 1. It starts.
      phase = "unchecked"

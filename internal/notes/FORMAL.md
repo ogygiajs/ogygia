@@ -563,9 +563,11 @@ federation's `check`; their forks and walks told apart (`formal-thaw-notices-for
 `formal-thaw-notices-apart.test.ts`, `formal-deploy-thaw-forks.test.ts`,
 `formal-deploy-thaw-apart.test.ts`, a few seconds in all) run in `formal-rig` and are left out of
 every other run, and the code they drive (`federate.ts`, `hop.ts`, `serve.ts`) is that job's input.
-The DeployThaw rig walks `put_lands_lost` in `today` (#2853): a store whose write of this build
-landed and whose answer was then lost is asked again on the retry, hears this build, and the thaw is
-never sent. Taken out of `today`, the rig fails at the store's next answer.
+`put_lands_lost` (#2853, fixed by #2854: a store whose write of this build landed and whose answer
+was then lost is asked again on the retry, hears this build, and the thaw is never sent) is in the
+DeployThaw rig's `unseen`: the rig's store answers from what it read before its record moved, as the
+`lastBuild` contract says, so the federation code takes the same steps either way. Postrender's own
+check is held to it by `packages/postrender/test/deploy.test.ts`.
 
 The machine's rigs, Queue, Outbox and Mailbox, run in Node, in `@ogygia/machine`'s own tests
 (`*.node.test.ts`, so the browser runs leave them out), and that `check` reads the formal area
@@ -1139,7 +1141,7 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   round before (`SentTo`), at most 10 rounds (`RoundsCapped`), the warning names the peers that
   missed the last of them (`Named`), a check is done for good only when the store held no other
   build at the deploy, every peer took the notice, or the warning was said (`NeverLost`, #198;
-  #2853 for a store that failed after its record moved), a check tried again
+  #2853, fixed by #2854, for a store that failed after its record moved), a check tried again
   starts only once the wait passed (`AfterWait`), and every check ends (`CheckEnds`). Its sizes are
   the code's own (`Rounds` 10, fixed by `DEPLOY_THAW_ROUNDS`), at 453 states. It does not say:
   `deploy: 'manual'`, other instances of the app sharing the store (one instance asks it here; the
