@@ -2509,7 +2509,7 @@
 			"reason": "a test seam: drops the critical wait, constant work"
 		},
 		{
-			"id": "packages/core/src/runtime/load-scheduler.ts > LoadScheduler > #open_line > trustedPassQueue:0~e6e564 > stale",
+			"id": "packages/core/src/runtime/load-scheduler.ts > LoadScheduler > #open_line > trustedPassQueue:0~14e533 > stale",
 			"reason": "a test seam: a slot still queued when a test resets the document leaves unwatched, constant work per slot"
 		},
 		{
