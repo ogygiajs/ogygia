@@ -12,7 +12,7 @@
 \* thaw is owed to those that did, tried again by a request at least 30 s later, until the rounds
 \* are spent, when a warning names them. A store that failed is tried again the same way, and the
 \* check answers from the build the instance read before the record moved, so a store whose record
-\* moved before it failed still owes the thaw (main does not: put_lands_lost, #2853).
+\* moved before it failed still owes the thaw (put_lands_lost, #2853).
 \*
 \* Not modelled: `deploy: 'manual'` (no check at all), other instances of the app sharing the store
 \* (the store's record is moved by whichever answers first; here one instance asks it), the outbox's

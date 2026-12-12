@@ -2637,7 +2637,7 @@ export const MODELS: readonly Model[] = [
 				what: 'a round in which a peer missed the notice never ends, so the check never ends and every request waits on it'
 			}
 		],
-		today: [{ bug: 'put_lands_lost', issue: 2853 }],
+		today: [],
 		rig: {
 			sizes: { Peers: '{"p1", "p2"}', Rounds: '10' },
 			rests: (s) => s.phase !== 'checking',
@@ -2645,7 +2645,9 @@ export const MODELS: readonly Model[] = [
 			apart: 'packages/federation/test/formal-deploy-thaw-apart.test.ts',
 			unseen: {
 				round_never_ends:
-					'it leaves the design stuck: from where it forks no walk reaches a rest, so none can be drawn. Every round that ends with a peer that missed is walked on the main walks'
+					'it leaves the design stuck: from where it forks no walk reaches a rest, so none can be drawn. Every round that ends with a peer that missed is walked on the main walks',
+				put_lands_lost:
+					"it is the store's: the rig's store answers from what it read before its record moved, as the `lastBuild` contract says, and the federation code takes the same steps either way. Postrender's check is held to it by packages/postrender/test/deploy.test.ts › the marker write landing and then failing still answers the build before on the next try (#2853)"
 			}
 		}
 	}
