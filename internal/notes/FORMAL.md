@@ -565,7 +565,8 @@ compares each scope's `closed` and `signal.aborted`, and what the app's close th
 throw, out of the AggregateErrors around it, once). `close_reruns` (its graph has no end) and
 `return_bottom_only` (no walk from where it forks reaches a rest) are in its `unseen`. The Flights
 rig drives a real `flights()` of one key, with `keep` made from the answer and a `retry` policy of
-the design's tries (the standard waits, 200, 1000 and 5000 ms, no jitter, no deadline), through
+the design's tries (the standard waits, no jitter, no deadline; at the design's 2 tries only the
+first wait, 200 ms, is walked), through
 `get` (each with a signal of its own, `fresh` and a `priority` as the design's step says), `peek`,
 `drop` and a caller's signal aborting; a kept answer's time runs out by the rig's `clock.mono`
 moving past it. The realm's timers are the rig's (`Timers`): a failed try with tries left must set
@@ -1079,9 +1080,13 @@ bug yet, tracked in #2375:
   async disposal that fails); a listener on a scope's signal that closes a scope or gives one a
   cleanup (the design's abort calls no app code); a cleanup given to a closed scope that throws (to
   the caller of `defer`); more than two children of one scope. The rig runs at 2 cleanups (at 3 its
-  plan takes about 2 minutes to draw), where code whose `close()` of a scope still closing runs the
-  close again is told from the design only with a third cleanup left after it: closing a scope
-  whose close is running is walked, but such code is seen only at the model's 3 cleanups.
+  plan takes about 2 minutes to draw). Code whose `close()` of a scope still closing runs the
+  close again differs from the design only with a third cleanup left after it, so nothing catches
+  it today: closing a scope whose close is running is walked, but the real code is never run at 3
+  cleanups. A parent that resumes from a child and must wait again: the code keeps only what the
+  parent caught before and the child hands its own errors to its caller, while the design saves the
+  child's errors into the parent; both reach the app's close with the same errors, so no check
+  tells them apart.
 - **Federation:** everything but signed calls, the replay memory, a signed request's redirect and
   a peer's page reads as mounts make them (the list ends "The federation's designs", above).
 - **Not modelled at all:** `stage` (a close before the commit runs every `discard`, newest first;

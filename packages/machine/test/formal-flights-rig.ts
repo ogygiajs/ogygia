@@ -1,8 +1,9 @@
 /**
  * THE FLIGHTS RIG (internal/notes/FORMAL.md, "Rigs"): a real `flights()` of one key, with `run`,
  * `keep` (made from the answer) and `retry` (a policy of the design's tries, the standard waits
- * between them, 200, 1000 and 5000 ms, no jitter and no deadline), driven along every step of the
- * design Flights (internal/formal/designs/Flights.tla). The lines it walks:
+ * between them, of which the design's 2 tries walk only the first, 200 ms, no jitter and no
+ * deadline), driven along every step of the design Flights (internal/formal/designs/Flights.tla).
+ * The lines it walks:
  * `get(undefined, { signal, fresh, priority })`, `peek()`, `drop()`, a caller's signal aborting, a
  * kept answer's time running out, the policy's wait between tries, and `run`'s `flight.priority`.
  * It walks no caller without a signal, no keys, `max`, `weigh`, `world`, `onRaise`, jitter or a
