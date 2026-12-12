@@ -8,8 +8,8 @@ import { STALE, type Stale } from './stale.ts';
 export interface Staging {
 	/** Aborts when the owner closes (or once the stage ended). */
 	readonly signal: AbortSignal;
-	/** Runs `step` unless the stage commits: when the owner closes first, the build fails, or the
-	 *  commit throws. At once when that has already happened. */
+	/** Runs `step` unless the stage commits: when the owner closes first, the build fails or gives
+	 *  `STALE`, or the commit throws. At once when that has already happened. */
 	readonly discard: (step: () => void) => void;
 }
 
@@ -24,8 +24,8 @@ export interface StageOptions<B> {
 }
 
 export interface Stage<B> {
-	/** What the build made, once it is made; `STALE` when the owner closed first. Rejects with the
-	 *  build's error. */
+	/** What the build made, once it is made; `STALE` when the owner closed first or the build gave
+	 *  `STALE` (the stage is then discarded). Rejects with the build's error. */
 	readonly ready: Promise<B | Stale>;
 	/** Switches the change in: true once done, false when refused (not built yet, the owner closed,
 	 *  or already committed or discarded). Throws what `commit` threw, after putting it back. */
@@ -100,8 +100,8 @@ class Staged<B> implements Stage<B> {
 			.task(() => o.build(staging))
 			.then(
 				(built) => {
-					if (built !== STALE)
-						this._m.move((RULES ? 'building' : 0) as 'building', BUILT, { value: built });
+					if (built === STALE) this._discard();
+					else this._m.move((RULES ? 'building' : 0) as 'building', BUILT, { value: built });
 					return built;
 				},
 				(error: unknown) => {
@@ -182,7 +182,8 @@ function run(steps: (() => void)[], name: string): void {
  *   live.
  * - A `commit` that throws puts back what it already changed (its `undo` steps, newest first), then
  *   discards what the build made, and `commit()` throws its error. A build that throws discards
- *   too, and `ready` rejects with its error.
+ *   too, and `ready` rejects with its error. A build that gives `STALE` discards the same way, and
+ *   `ready` is `STALE`.
  * - A `discard` or `undo` step that throws does not stop the others; it is said once
  *   (`machine_stage_step_failed`).
  * - A stage that committed or was discarded leaves nothing on its owner: its life there is a child

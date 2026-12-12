@@ -642,7 +642,7 @@ export const MODELS: readonly Model[] = [
 				what: "the owner's close of a built stage never runs the stage's cleanup, so the close never returns"
 			}
 		],
-		today: [{ bug: 'stale_keeps_building', issue: 2844 }],
+		today: [],
 		rig: {
 			sizes: { MaxSteps: '3' },
 			rests: (s) =>
