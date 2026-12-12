@@ -30,7 +30,7 @@ import { current_federation, set_federation } from '../src/registry.ts';
 import { deploy_thaw_check, reset_deploy_thaw_for_tests } from '../src/serve.ts';
 import fed_server from '../src/server.ts';
 import type { Federation } from '../src/types.ts';
-import { settle, walk_all, type State } from '../../machine/test/formal-rig.ts';
+import { settle, walk_all, type Plan, type State } from '../../machine/test/formal-rig.ts';
 
 export {
 	rig_bug_plan,
@@ -338,9 +338,10 @@ async function walk(states: S[], path: number[]): Promise<string | null> {
 
 /** Walks every one of `plan`'s walks; what differed, each with its walk. */
 export function walks(
-	plan: { states: State[]; walks: number[][] },
+	drawn: { readonly states: readonly object[]; readonly walks: readonly (readonly number[])[] },
 	stop_at_first: boolean
 ): Promise<string[]> {
+	const plan = drawn as unknown as Plan;
 	const states = plan.states as unknown as S[];
 	return walk_all(NAME, plan, (path) => walk(states, path), describe_step, stop_at_first);
 }
