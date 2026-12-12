@@ -1,4 +1,4 @@
-ThawNotices, with the planted bug one_queue: the notices share one queue: a publish sends to one peer, and the others wait behind it
+ThawNotices, with the planted bug one_queue: the notices share one queue: a publish sends to one peer, and each other peer waits until the send ahead of it ended
 It breaks EveryPeer.
 
 1. It starts.

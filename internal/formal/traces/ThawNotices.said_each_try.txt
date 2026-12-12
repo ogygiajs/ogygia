@@ -1,4 +1,4 @@
-ThawNotices, with the planted bug said_each_try: every failed try is said, not only the give-up, so a peer that takes the notice on a later try was said to have missed it
+ThawNotices, with the planted bug said_each_try: every failed try is said, not only the give-up, so a peer that takes the notice on a later try was said to have missed it, and a peer given up is said more than once (GiveUpSaid breaks too)
 It breaks SaidOnlyMissed.
 
 1. It starts.

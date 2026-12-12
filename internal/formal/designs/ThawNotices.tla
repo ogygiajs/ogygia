@@ -12,8 +12,9 @@
 \* Not modelled: the waits' lengths and their jitter, and the policy's 30 s deadline (Policy's: the
 \* tries and the waits between them end well inside it), a put of a notice to a peer whose send of
 \* it is still out (it joins it: Outbox's), the receiver's 10 minutes and 10 000 ids, a notice
-\* passed on to the receiver's own peers, and a redirect or a refusal for the signature (each is a
-\* refusal here).
+\* passed on to the receiver's own peers, and a redirect or a refusal for the signature. A refusal
+\* here is only the store's 503 for a notice the peer has not applied, so a try refused after the
+\* peer applied the notice (a lost answer, then a 401 or a redirect) is not modelled either.
 EXTENDS Prelude, Planted
 
 CONSTANTS Peers, MaxTries
@@ -35,7 +36,9 @@ Init ==
     /\ answered = FALSE
     /\ named = {}
 
-\* The app publishes: a notice for each peer is put into the outbox, each send starting at once.
+\* The app publishes: a notice for each peer is put into the outbox, each send starting at once
+\* (with one_queue, only the first: the others start one by one, each once the send before it
+\* ended).
 Publish ==
     /\ ~published
     /\ published' = TRUE
@@ -109,18 +112,26 @@ WaitEnds(p) ==
     /\ how' = [how EXCEPT ![p] = "none"]
     /\ UNCHANGED <<published, applied, kept, said, answered, named>>
 
-\* Every send ended: the broadcast answers with the peers given up.
+\* Every send ended: the broadcast answers with the peers given up. (With one_queue, the send ahead
+\* ended, so the next peer's starts first.)
 Answers ==
     /\ published /\ ~answered
-    /\ \A p \in Peers : P!Ended(send[p])
-    /\ ~(Bug("missed_hangs") /\ \E p \in Peers : send[p] = "missed")
-    /\ answered' = TRUE
-    /\ named' = IF Bug("missed_wrong") THEN {p \in Peers : tries[p] > 1}
-                ELSE {p \in Peers : send[p] = "missed"}
-    /\ UNCHANGED <<published, send, tries, how, applied, kept, said>>
+    /\ IF Bug("one_queue") /\ \E p \in Peers : send[p] = "none"
+       THEN /\ \A q \in Peers : ~P!Out(send[q])
+            /\ \E p \in Peers :
+                /\ send[p] = "none"
+                /\ send' = [send EXCEPT ![p] = "out"]
+                /\ tries' = [tries EXCEPT ![p] = 1]
+            /\ UNCHANGED <<published, how, applied, kept, said, answered, named>>
+       ELSE /\ \A p \in Peers : P!Ended(send[p])
+            /\ ~(Bug("missed_hangs") /\ \E p \in Peers : send[p] = "missed")
+            /\ answered' = TRUE
+            /\ named' = IF Bug("missed_wrong") THEN {p \in Peers : tries[p] > 1}
+                        ELSE {p \in Peers : send[p] = "missed"}
+            /\ UNCHANGED <<published, send, tries, how, applied, kept, said>>
 
 \* What is owed: each peer's send ends (its tries come back, its waits end), and the broadcast
-\* answers once they all did.
+\* answers once they all did (with one_queue, the next send starts first).
 Owers == Peers \cup {"broadcast"}
 Busy(o) ==
     IF o \in Peers THEN P!Out(send[o])

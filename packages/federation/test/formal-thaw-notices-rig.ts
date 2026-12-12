@@ -11,9 +11,12 @@
  * A try the peer takes is the receiver's answer; one it refuses, its 503; one it never answers,
  * the try's 5 s timer fired; one whose answer is lost, the receiver's answer dropped and the
  * `fetch` rejected. What `p1` passes on to its own peers is answered at once and is not the
- * design's. The realm's timers are the rig's (`Timers`), and so is its clock: a wait between tries
- * must be one timer of the policy's wait after that try (no jitter: the rig's random is 0), fired
- * as the design's wait ends.
+ * design's. The realm's timers are the rig's (`Timers`), and so is its clock, which keeps each
+ * peer's own time (a step of one peer's send runs on that peer's time, as its send runs on its own:
+ * the policy's deadline counts from the send's start). A try never answered moves the peer's time
+ * on by the try's 5 s before its timer fires, and a wait ends at the time it is due, so the
+ * policy's 30 s deadline is met as the code would meet it. A wait between tries must be one timer
+ * of the policy's wait after that try (no jitter: the rig's random is 0).
  *
  * After each step the code's microtasks run out, and the rig compares each peer's tries sent and
  * whether one is out, each notice's id, what each receiver applied, how many times
@@ -145,6 +148,7 @@ type Try = {
 async function walk(states: S[], path: number[]): Promise<string | null> {
 	const walk_states = path.map((i) => states[i]!);
 	let now = 0;
+	const peer_now: Record<string, number> = { p1: 0, p2: 0 };
 	const clocks = clock as { mono: () => number };
 	const mono = clocks.mono;
 	clocks.mono = () => now;
@@ -274,6 +278,7 @@ async function walk(states: S[], path: number[]): Promise<string | null> {
 			const t = walk_states[i]!;
 			const at = `step ${i} (${describe_step(s as unknown as State, t as unknown as State)})`;
 			const { kind, p } = step_of(s, t);
+			now = p === '' ? 0 : peer_now[p]!;
 			const before = new Set(timers.pending());
 			const last = tries.filter((x) => x.peer === p && !x.settled).at(-1);
 			if (['took', 'refused', 'silent', 'lost'].includes(kind) && last === undefined)
@@ -292,6 +297,7 @@ async function walk(states: S[], path: number[]): Promise<string | null> {
 					last!.resolve(await receive(last!, p, true));
 					break;
 				case 'silent':
+					now += TRY_MS;
 					timers.fire(last!.timer);
 					break;
 				case 'lost':
@@ -309,6 +315,7 @@ async function walk(states: S[], path: number[]): Promise<string | null> {
 				default:
 			}
 			await settle();
+			if (p !== '') peer_now[p] = now;
 			if (t.send[p] === 'waiting' && s.send[p] === 'out') {
 				const set = timers.pending().filter((x) => !before.has(x) && !try_timers.has(x));
 				const ms = [200, 1000, 5000][Math.min(s.tries[p]!, 3) - 1]!;
