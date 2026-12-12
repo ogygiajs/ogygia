@@ -5,8 +5,8 @@ EXTENDS Prelude
 
 Rev(s) == [i \in 1..Len(s) |-> s[Len(s) - i + 1]]
 
-\* discard(): "Runs `step` unless the stage commits: when the owner closes first, the build fails,
-\* or the commit throws. At once when that has already happened." Each one runs once.
+\* discard(): "Runs `step` unless the stage commits: when the owner closes first, the build fails or
+\* gives `STALE`, or the commit throws. At once when that has already happened." Each one runs once.
 RunsOnce(runs) == runs <= 1
 
 \* The same line: a discard step of a stage that was discarded ran.
@@ -50,8 +50,8 @@ NotUndone(runs) == runs = 0
 \* (`machine_stage_step_failed`)."
 SaidOnce(said, threw) == said = threw
 
-\* ready: "What the build made, once it is made; `STALE` when the owner closed first. Rejects
-\* with the build's error." README: "A wait (`task`, a mailbox's `turn.wait` /
+\* ready: "What the build made, once it is made; `STALE` when the owner closed first or the build
+\* gave `STALE` (the stage is then discarded). Rejects with the build's error." README: "A wait (`task`, a mailbox's `turn.wait` /
 \* `wait` / `ask`, a flights `run`, `stage().ready`) gives `STALE` when what it waited on is
 \* `STALE`": a build that gives `STALE` makes `ready` `STALE`, the owner open or not.
 ReadyAnswer(closed, built_stale, ready) ==
