@@ -622,10 +622,14 @@ clear or the owner's close, then returns or throws, read ahead from the walk as 
 does). A value's `keep` is read ahead from the walk: the step that puts it past its age is at the
 time of the rig's clock its set gives it. Beside Cache's cache an `lru()` takes the same calls for
 as long as nothing past its age, no stamp and no pin changes what goes, and what it holds is
-compared too. After each step the Cache rig compares the notices the step gave, what `set`
-answered and `get` gave, `entries()`, `size`, and `peek` and `has` of every key; the CacheNotices
-rig compares every notice heard, `entries()`, `size` and how many times `machine_evict_failed` was
-said. `timer_never_set` is in Cache's `unseen` (from where it forks no walk reaches a rest). The
+compared too, and so is a second cache with no `onEvict` that takes the same calls. After each
+step the Cache rig compares the notices the step gave, what `set` answered and `get` gave,
+`entries()`, `size`, and `peek` and `has` of every key; the CacheNotices rig compares every notice
+heard, `entries()`, `size`, `has` of every key and how many times `machine_evict_failed` was said,
+and as each notice starts, `entries()`, `size` and `has` of its key against what the design holds
+then (the value left before it is heard). A step that changes no state is never a step of a walk:
+Cache's `peek` is still taken after every step (the rig peeks every key), and CacheNotices' set of
+the newest value again is driven by the rig after each of its own calls. `timer_never_set` is in Cache's `unseen` (from where it forks no walk reaches a rest). The
 registry is two designs too: Registry walks `add`, its removal, an owner's close, a walk of the
 registry's own iterator (one `next()` a step) and `snapshot()` (whose array is compared by identity
 with the one before it, and by content after every step), and KeyedRegistry walks `set`, its
@@ -1165,11 +1169,16 @@ bug yet, tracked in #2375:
   because only pinned values could make room for it: at a weight of 1 a refusal for room has
   nothing it could let go); a `keep` of 0 or made by a function; a `get` of a value past its age
   (which lets every value past its age go: a `peek` of one is walked); the one-a-second rule of
-  the age timer; `[Symbol.dispose]`; and a refused `max`. Cache's values are pinned by key, not
+  the age timer; `[Symbol.dispose]`; and a refused `max`. The same value set again with an age
+  ("it stays, its age starting over") is not walked: Cache sets only new values, and CacheNotices
+  has no ages. Cache's values are pinned by key, not
   by value. What goes and the notices are two designs, so no design has a notice that throws
   while a value is past its age.
 - **Registry:** whether a walk of the registry's own iterator gives an entry added while it walks
   (the code does: it walks a `Map`; the docs do not say); `size` is compared, not promised.
-  Definer calls (`defineRun`, `defining`) are not modelled.
+  Definer calls (`defineRun`, `defining`) are not modelled. That each entry is its own child scope
+  of its owner, so a removal that runs early leaves nothing behind in the owner, is not modelled:
+  the rigs compare what the registry holds, never what the owner holds.
 - **Policy:** a backoff that doubles, jitter and a retry budget (the design's waits are a list
-  with no jitter); a deadline of `Infinity`; work that throws as it is called.
+  with no jitter); a deadline of `Infinity`; work that throws as it is called; a `signal` already
+  aborted when it is called (it answers STALE and makes no try).

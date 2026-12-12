@@ -14,17 +14,26 @@
  * nothing): what `lru()` is, `cache()` with only `max`. What it holds is compared too. After each step it compares the notices the step gave (key, value, why, in
  * order), what `set` answered, what `get` gave, `entries()` (the values not past their age, least
  * recently used first), `size` (every value held, past its age or not), and `peek` and `has` of
- * every key, with the design's.
+ * every key, with the design's. A second cache with no `onEvict` takes the same calls, and what it
+ * answers, gives and holds is compared the same way.
  *
  * CacheNotices walks the notices as app code: `onEvict` is the rig's, and inside each call it takes
  * the app's steps the design takes there (a set of a new value, the same value set again, a delete,
  * a clear, the owner's close), then returns or throws. A call into the code runs to its end, so the
  * rig reads ahead from the walk, as the Stage rig does. Once each of its own calls returned it
- * compares every notice heard (key, value, why, in order), `entries()`, `size`, and how many times
- * `machine_evict_failed` was said, with the design's.
+ * compares every notice heard (key, value, why, in order), `entries()`, `size`, `has` of every
+ * key, and how many times `machine_evict_failed` was said, with the design's. As each notice starts
+ * it compares `entries()`, `size` and `has` of the notice's key with what the design holds then:
+ * the value has left before it is heard.
+ *
+ * A step of a design that changes no state is never a step of a walk, so neither is driven by the
+ * walk. Cache's `peek` is still taken: `check()` peeks every key after each step. CacheNotices'
+ * set of the newest value again (it stays, and is already the most recently used) is driven by the
+ * rig after each of its own calls, and compared as one.
  *
  * Neither walks `weigh`, a `keep` function or one of 0, a `get` of a value past its age (a `peek`
- * of one is walked), `[Symbol.dispose]`, or a refused `max`.
+ * of one is walked), the same value set again with an age (its age starting over),
+ * `[Symbol.dispose]`, or a refused `max`.
  */
 import { cache, lru, scope, world, type Cache, type EvictWhy, type Lru } from '../src/index.ts';
 import { clock } from '../src/ports.ts';
@@ -148,26 +157,38 @@ function walk_cache(plan: Sized, path: number[]): string | null {
 			pinned: (v) => v.pin,
 			onEvict: (k, v, why: EvictWhy) => heard.push(`${k}:${v.id}:${why}`)
 		});
+		const q: Cache<number, Val> = cache<number, Val>({
+			max: Number(plan.sizes.Max),
+			owner,
+			world: w,
+			pinned: (v) => v.pin
+		});
 		const l: Lru<number, Val> = lru<number, Val>({ max: Number(plan.sizes.Max) });
 		let lru_on = true;
 		const vals = new Map<number, Val>();
 		const note_of = (t: C, n: Note) => `${t.made[n.v - 1]!.k}:${n.v}:${n.why}`;
-		const check = (t: C): string | null => {
+		const check_one = (t: C, x: Cache<number, Val>, which: string): string | null => {
 			const live = t.held.filter((e) => !e.aged).map((e) => `${t.made[e.v - 1]!.k}:${e.v}`);
-			const got = c.entries().map(([k, v]) => `${k}:${v.id}`);
+			const got = x.entries().map(([k, v]) => `${k}:${v.id}`);
 			if (got.join(', ') !== live.join(', '))
-				return `entries() is [${got.join(', ')}] in the code, [${live.join(', ')}] in the design`;
-			if (c.size !== t.held.length)
-				return `size is ${c.size} in the code, ${t.held.length} in the design`;
+				return `${which}entries() is [${got.join(', ')}] in the code, [${live.join(', ')}] in the design`;
+			if (x.size !== t.held.length)
+				return `${which}size is ${x.size} in the code, ${t.held.length} in the design`;
 			for (const k of keys) {
-				const e = t.held.find((x) => !x.aged && t.made[x.v - 1]!.k === k);
+				const e = t.held.find((y) => !y.aged && t.made[y.v - 1]!.k === k);
 				const want = e?.v;
-				if (c.peek(k)?.id !== want)
-					return `peek(${k}) is ${c.peek(k)?.id} in the code, ${want} in the design`;
-				if (c.has(k) !== (want !== undefined))
-					return `has(${k}) is ${c.has(k)} in the code, ${want !== undefined} in the design`;
+				if (x.peek(k)?.id !== want)
+					return `${which}peek(${k}) is ${x.peek(k)?.id} in the code, ${want} in the design`;
+				if (x.has(k) !== (want !== undefined))
+					return `${which}has(${k}) is ${x.has(k)} in the code, ${want !== undefined} in the design`;
 			}
+			return null;
+		};
+		const check = (t: C): string | null => {
+			const d = check_one(t, c, '') ?? check_one(t, q, 'with no onEvict, ');
+			if (d !== null) return d;
 			if (lru_on) {
+				const live = t.held.filter((e) => !e.aged).map((e) => `${t.made[e.v - 1]!.k}:${e.v}`);
 				const in_lru = l.entries().map(([k, v]) => `${k}:${v.id}`);
 				if (in_lru.join(', ') !== live.join(', '))
 					return `lru() holds [${in_lru.join(', ')}] in the code, [${live.join(', ')}] in the design`;
@@ -202,6 +223,12 @@ function walk_cache(plan: Sized, path: number[]): string | null {
 					if (lru_on) l.set(step.k, v);
 					if (String(kept) !== t.ans)
 						return `${at}: set answered ${kept} in the code, ${t.ans} in the design`;
+					const kept_q = q.set(step.k, v, {
+						stamp: step.st,
+						...(u === Infinity ? {} : { keep: u - now })
+					});
+					if (String(kept_q) !== t.ans)
+						return `${at}: with no onEvict, set answered ${kept_q} in the code, ${t.ans} in the design`;
 					break;
 				}
 				case 'end':
@@ -213,10 +240,12 @@ function walk_cache(plan: Sized, path: number[]): string | null {
 					break;
 				case 'delete':
 					c.delete(step.k);
+					q.delete(step.k);
 					if (lru_on) l.delete(step.k);
 					break;
 				case 'clear':
 					c.clear();
+					q.clear();
 					if (lru_on) l.clear();
 					break;
 				case 'ages':
@@ -226,12 +255,16 @@ function walk_cache(plan: Sized, path: number[]): string | null {
 				case 'get': {
 					const want = s.held.find((x) => !x.aged && s.made[x.v - 1]!.k === step.k)?.v;
 					const got = c.get(step.k)?.id;
+					const got_q = q.get(step.k)?.id;
 					if (lru_on) l.get(step.k);
 					if (got !== want) return `${at}: get gave ${got} in the code, ${want} in the design`;
+					if (got_q !== want)
+						return `${at}: with no onEvict, get gave ${got_q} in the code, ${want} in the design`;
 					break;
 				}
 				default:
 					c.peek(step.k);
+					q.peek(step.k);
 			}
 			const want = t.last.map((n) => note_of(t, n));
 			if (step.kind !== 'peek' && step.kind !== 'ages' && heard.join(', ') !== want.join(', '))
@@ -311,6 +344,7 @@ class NoticeThrew extends Error {
 /** Walks `path` of a CacheNotices plan on a cache of its own; what differed, or null. */
 function walk_notices(plan: Sized, path: number[], said: Said): string | null {
 	const states = path.map((i) => plan.states[i]! as unknown as N);
+	const keys = keys_of(plan.sizes);
 	let k = 1;
 	let differed: string | null = null;
 	const kind = (): NKind | null =>
@@ -368,6 +402,8 @@ function walk_notices(plan: Sized, path: number[], said: Said): string | null {
 			const want = `${states[k]!.made[n.v - 1]}:${n.v}:${n.why}`;
 			if (want !== `${key}:${v.id}:${why}`)
 				return differ(`the code tells ${key}:${v.id} (${why}), the design ${want}`);
+			const left = held_differs(states[k]!, key);
+			if (left !== null) return differ(`as the notice of ${key}:${v.id} starts, ${left}`);
 			k++;
 			for (let at = kind(); at !== null && APP.has(at.kind); at = kind()) {
 				const t = states[k]!;
@@ -388,18 +424,28 @@ function walk_notices(plan: Sized, path: number[], said: Said): string | null {
 			differ('the notice ends where the design goes on inside it');
 		}
 	});
+	/** What the code holds differing from the design's `t.held` (`key`'s `has` too), or null. */
+	const held_differs = (t: N, key: number): string | null => {
+		const live = t.held.map((v) => `${t.made[v - 1]}:${v}`);
+		const got = c.entries().map(([kk, v]) => `${kk}:${v.id}`);
+		if (got.join(', ') !== live.join(', '))
+			return `entries() is [${got.join(', ')}] in the code, [${live.join(', ')}] in the design`;
+		if (c.size !== t.held.length)
+			return `size is ${c.size} in the code, ${t.held.length} in the design`;
+		const has = t.held.some((v) => t.made[v - 1] === key);
+		if (c.has(key) !== has) return `has(${key}) is ${c.has(key)} in the code, ${has} in the design`;
+		return null;
+	};
 	const compare = (where_: string): string | null => {
 		const t = states[k - 1]!;
 		if (t.fn !== 'none') return `${where_}: the code returned where the design still tells`;
 		const want = t.heard.map((n) => `${t.made[n.v - 1]}:${n.v}:${n.why}`);
 		if (heard.join(', ') !== want.join(', '))
 			return `${where_}: the code noticed [${heard.join(', ')}], the design [${want.join(', ')}]`;
-		const live = t.held.map((v) => `${t.made[v - 1]}:${v}`);
-		const got = c.entries().map(([key, v]) => `${key}:${v.id}`);
-		if (got.join(', ') !== live.join(', '))
-			return `${where_}: entries() is [${got.join(', ')}] in the code, [${live.join(', ')}] in the design`;
-		if (c.size !== t.held.length)
-			return `${where_}: size is ${c.size} in the code, ${t.held.length} in the design`;
+		for (const key of keys) {
+			const d = held_differs(t, key);
+			if (d !== null) return `${where_}: ${d}`;
+		}
 		const told = said.with('machine_evict_failed').length - said_before;
 		if (told !== t.said)
 			return `${where_}: machine_evict_failed said ${told} times in the code, ${t.said} in the design`;
@@ -420,6 +466,14 @@ function walk_notices(plan: Sized, path: number[], said: Said): string | null {
 		pass_silent();
 		const d = compare(`steps ${from} to ${k - 1} (${what})`);
 		if (d !== null) return d;
+		const t_at = states[k - 1]!;
+		const newest = t_at.held.at(-1);
+		if (newest !== undefined) {
+			const key = t_at.made[newest - 1]!;
+			c.set(key, c.peek(key)!);
+			const again = compare(`set(${key}) of the newest value it holds, after step ${k - 1}`);
+			if (again !== null) return again;
+		}
 	}
 	return null;
 }

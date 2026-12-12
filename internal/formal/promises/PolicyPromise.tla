@@ -17,6 +17,8 @@ AtMost(tries, attempts) == tries <= attempts
 
 \* deadline: "The most time all the tries may take, in ms from the first: a try still out then is
 \* aborted, and none starts after it."
+\* `at < deadline` is stricter than the quote: a try may not start at the deadline either. It
+\* matches the code, which ends early when the next try could only start at or past it (`>=`).
 BeforeDeadline(at, deadline) == at < deadline
 
 \* The same line, and under_policy: "`signal` (the caller's) ends it early: the try out is aborted

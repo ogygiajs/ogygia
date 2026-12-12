@@ -22,7 +22,10 @@ PinnedStays(went_for_size, pinned) == went_for_size => ~pinned
 NeverOlder(replaced, older) == replaced => ~older
 
 \* `onEvict`: "Hears each value that leaves, after it left, in order". `went` is every value that
-\* left, in the order it left; `heard` what was told: each once, in that order.
+\* left, in the order it left; `heard` what was told: each once, in that order. Only each once, in
+\* order, is checked here. That each is told only once it left is checked by the CacheNotices rig:
+\* as each notice starts, the code's `entries()`, `size` and `has` of its key are compared with
+\* what the design holds then.
 HeardInOrder(heard, went) == IsPrefix(heard, went)
 
 \* The same line: each value that leaves is heard. The n-th value went, and it was heard.
