@@ -1,0 +1,39 @@
+Flights, with the planted bug join_lowers: a join at a lower priority lowers the flight to it
+It breaks NeverLowered.
+
+1. It starts.
+     landed = <<"unborn", "unborn", "unborn">>
+     how = [c1 |-> "plain", c2 |-> "plain"]
+     kept_from = 0
+     prio = 0
+     flight = 0
+     late = {}
+     joined = [c1 |-> 0, c2 |-> 0]
+     waits = {}
+     held = FALSE
+     caller = [c1 |-> "idle", c2 |-> "idle"]
+     tries = 0
+     between = {}
+     ask = [c1 |-> 0, c2 |-> 0]
+2. Gets.
+     landed: <<"unborn", "unborn", "unborn">>
+       -> <<"out", "unborn", "unborn">>
+     prio: 0
+       -> 1
+     flight: 0
+       -> 1
+     joined: [c1 |-> 0, c2 |-> 0]
+       -> [c1 |-> 1, c2 |-> 0]
+     caller: [c1 |-> "idle", c2 |-> "idle"]
+       -> [c1 |-> "waiting", c2 |-> "idle"]
+     tries: 0
+       -> 1
+     ask: [c1 |-> 0, c2 |-> 0]
+       -> [c1 |-> 1, c2 |-> 0]
+3. Gets.
+     prio: 1
+       -> 0
+     joined: [c1 |-> 1, c2 |-> 0]
+       -> [c1 |-> 1, c2 |-> 1]
+     caller: [c1 |-> "waiting", c2 |-> "idle"]
+       -> [c1 |-> "waiting", c2 |-> "waiting"]

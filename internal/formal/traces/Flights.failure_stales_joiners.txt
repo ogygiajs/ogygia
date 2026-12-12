@@ -1,0 +1,54 @@
+Flights, with the planted bug failure_stales_joiners: a flight two callers share fails, and its callers get STALE instead of the failure
+It breaks FailureToAll.
+
+1. It starts.
+     landed = <<"unborn", "unborn", "unborn">>
+     how = [c1 |-> "plain", c2 |-> "plain"]
+     kept_from = 0
+     prio = 0
+     flight = 0
+     late = {}
+     joined = [c1 |-> 0, c2 |-> 0]
+     waits = {}
+     held = FALSE
+     caller = [c1 |-> "idle", c2 |-> "idle"]
+     tries = 0
+     between = {}
+     ask = [c1 |-> 0, c2 |-> 0]
+2. Gets.
+     landed: <<"unborn", "unborn", "unborn">>
+       -> <<"out", "unborn", "unborn">>
+     flight: 0
+       -> 1
+     joined: [c1 |-> 0, c2 |-> 0]
+       -> [c1 |-> 1, c2 |-> 0]
+     caller: [c1 |-> "idle", c2 |-> "idle"]
+       -> [c1 |-> "waiting", c2 |-> "idle"]
+     tries: 0
+       -> 1
+3. Gets.
+     joined: [c1 |-> 1, c2 |-> 0]
+       -> [c1 |-> 1, c2 |-> 1]
+     caller: [c1 |-> "waiting", c2 |-> "idle"]
+       -> [c1 |-> "waiting", c2 |-> "waiting"]
+4. Try fails.
+     waits: {}
+       -> {1}
+     between: {}
+       -> {1}
+5. Wait ends.
+     waits: {1}
+       -> {}
+     tries: 1
+       -> 2
+     between: {1}
+       -> {}
+6. Lands.
+     landed: <<"out", "unborn", "unborn">>
+       -> <<"failed", "unborn", "unborn">>
+     flight: 1
+       -> 0
+     caller: [c1 |-> "waiting", c2 |-> "waiting"]
+       -> [c1 |-> "stale", c2 |-> "stale"]
+     tries: 2
+       -> 0

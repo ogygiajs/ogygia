@@ -62,8 +62,8 @@ export interface Rig {
 	readonly unseen: Readonly<Record<string, string>>;
 }
 
-/** No rig drives @ogygia/machine's code along this design yet (Queue, Outbox and Mailbox have
- *  one). */
+/** No rig drives @ogygia/machine's code along this design yet (Queue, Outbox, Mailbox, Scope and
+ *  Flights have one). */
 const MACHINE_UNRIGGED =
 	'no rig drives @ogygia/machine along this design yet: its `today` is read from the code by hand';
 
@@ -319,10 +319,17 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'Scope',
 		code: ['packages/machine/src/scope.ts'],
-		states: 3175,
+		states: 53125,
 		constants: { Cleanups: '{1, 2, 3}' },
 		invariants: ['RunsOnce', 'NothingLeft', 'NewestFirst'],
-		properties: ['ChildFirst', 'AtOnceWhenClosed'],
+		properties: [
+			'ChildFirst',
+			'AtOnceWhenClosed',
+			'ChildrenBeforeSignal',
+			'SiblingsNewestFirst',
+			'SignalBeforeRest',
+			'ThrowsWhatThrew'
+		],
 		liveness: ['ClosesReturn'],
 		bugs: [
 			{
@@ -361,6 +368,31 @@ export const MODELS: readonly Model[] = [
 				what: 'a cleanup given to a closed parent while its child is still closing is held until the child is done, instead of running at once'
 			},
 			{
+				name: 'siblings_oldest_first',
+				breaks: 'SiblingsNewestFirst',
+				what: 'a close closes its children oldest first'
+			},
+			{
+				name: 'abort_first',
+				breaks: 'ChildrenBeforeSignal',
+				what: "a close aborts its scope's signal as it starts, before its children are closed"
+			},
+			{
+				name: 'abort_last',
+				breaks: 'SignalBeforeRest',
+				what: "a close aborts its scope's signal only once its cleanups ran"
+			},
+			{
+				name: 'child_throw_lost',
+				breaks: 'ThrowsWhatThrew',
+				what: "what a child's close threw is not thrown by its parent's close"
+			},
+			{
+				name: 'owed_throw_lost',
+				breaks: 'ThrowsWhatThrew',
+				what: "a child's close that goes on into the parent close it owes throws only the parent's errors, and loses its own"
+			},
+			{
 				name: 'return_bottom_only',
 				breaks: DEADLOCK,
 				what: "a close made inside another scope's close never returns, so the close it was made in never ends"
@@ -372,15 +404,33 @@ export const MODELS: readonly Model[] = [
 			}
 		],
 		today: [],
-		unrigged: MACHINE_UNRIGGED
+		rig: {
+			sizes: { Cleanups: '{1, 2}' },
+			rests: (s) => (s.stack as unknown[]).length === 0,
+			test: 'packages/machine/test/formal-scope.node.test.ts',
+			apart: 'packages/machine/test/formal-scope.node.test.ts',
+			unseen: {
+				close_reruns:
+					"its graph has no end: a scope never marked closed is closed again by each cleanup that closes it, and each close adds a frame, so no plan can be drawn. The rig compares each scope's `closed` after every call of the code, so code that marks a scope closed late differs on its own walks",
+				return_bottom_only:
+					'it leaves the design stuck: from where it forks no walk reaches a rest, so none can be drawn. A close made inside a close is walked on the main walks, and code whose nested close never returns leaves the cleanups after it unrun there'
+			}
+		}
 	},
 	{
 		name: 'Flights',
 		code: ['packages/machine/src/flights.ts'],
-		states: 12491,
-		constants: { Callers: '{"c1", "c2"}', MaxFlights: '3' },
-		invariants: ['OneFlight', 'KeptIsAnAnswer', 'NoCallerHangs', 'LastOutStops'],
-		properties: [],
+		states: 62481,
+		constants: { Callers: '{"c1", "c2"}', MaxFlights: '3', Attempts: '2' },
+		invariants: ['OneFlight', 'KeptIsAnAnswer', 'NoCallerHangs', 'LastOutStops', 'RaisedToCallers'],
+		properties: [
+			'FreshStarts',
+			'KeptBeside',
+			'FailsAfterLastTry',
+			'NoTryAfterEnd',
+			'FailureToAll',
+			'NeverLowered'
+		],
 		liveness: ['CallerHears'],
 		bugs: [
 			{
@@ -409,13 +459,72 @@ export const MODELS: readonly Model[] = [
 				what: 'the last caller leaving does not stop the work'
 			},
 			{
+				name: 'fresh_joins',
+				breaks: 'FreshStarts',
+				what: 'a fresh get while a flight is out joins it instead of starting a new one'
+			},
+			{
+				name: 'fresh_gives_kept',
+				breaks: 'FreshStarts',
+				what: 'a fresh get with an answer kept gives the kept answer instead of running again'
+			},
+			{
+				name: 'fresh_strands_callers',
+				breaks: 'NoCallerHangs',
+				what: 'a fresh get ends the flight out, but its callers never hear STALE'
+			},
+			{
+				name: 'fresh_drops_kept',
+				breaks: 'KeptBeside',
+				what: 'a fresh flight lets the kept answer go as it starts, before it lands'
+			},
+			{
+				name: 'fail_first_try',
+				breaks: 'FailsAfterLastTry',
+				what: 'a flight fails with its first failed try, though its retry policy gives more tries'
+			},
+			{
+				name: 'drop_keeps_wait',
+				breaks: 'NoTryAfterEnd',
+				what: "a drop does not cancel the wait between a flight's tries, so the dropped flight runs another try when it ends"
+			},
+			{
+				name: 'failure_stales_joiners',
+				breaks: 'FailureToAll',
+				what: 'a flight two callers share fails, and its callers get STALE instead of the failure'
+			},
+			{
+				name: 'join_lowers',
+				breaks: 'NeverLowered',
+				what: 'a join at a lower priority lowers the flight to it'
+			},
+			{
+				name: 'join_no_raise',
+				breaks: 'RaisedToCallers',
+				what: 'a join at a higher priority does not raise the flight'
+			},
+			{
+				name: 'leave_lowers',
+				breaks: 'NeverLowered',
+				what: 'a caller that leaves takes its raise back: the flight drops to the highest priority of the callers still waiting'
+			},
+			{
 				name: 'shared_never_lands',
 				breaks: 'CallerHears',
 				what: 'the work of a flight two callers share never lands, so neither caller hears it'
 			}
 		],
 		today: [],
-		unrigged: MACHINE_UNRIGGED
+		rig: {
+			sizes: { Callers: '{"c1", "c2"}', MaxFlights: '2', Attempts: '2' },
+			rests: () => true,
+			test: 'packages/machine/test/formal-flights.node.test.ts',
+			apart: 'packages/machine/test/formal-flights.node.test.ts',
+			unseen: {
+				shared_never_lands:
+					'it only takes steps away (a shared flight landing): the rig walks every step of the design, so code whose shared flight never lands differs on its own walks, where it lands'
+			}
+		}
 	},
 	{
 		name: 'Queue',

@@ -1,0 +1,48 @@
+Scope, with the planted bug abort_last: a close aborts its scope's signal only once its cleanups ran
+It breaks SignalBeforeRest.
+
+1. It starts.
+     aborted = [top |-> FALSE, mid |-> FALSE, side |-> FALSE, leaf |-> FALSE]
+     thrown = {}
+     ran = <<0, 0, 0>>
+     snap = [top |-> <<>>, mid |-> <<>>, side |-> <<>>, leaf |-> <<>>]
+     threw = {}
+     shut = "none"
+     closed = [top |-> FALSE, mid |-> FALSE, side |-> FALSE, leaf |-> FALSE]
+     held = [top |-> <<>>, mid |-> <<>>, side |-> <<>>, leaf |-> <<>>]
+     saved = [top |-> {}, mid |-> {}, side |-> {}, leaf |-> {}]
+     owed = [top |-> "none", mid |-> "none", side |-> "none", leaf |-> "none"]
+     stack = <<>>
+     order = <<>>
+     owner = <<"none", "none", "none">>
+2. App gives.
+     held: [top |-> <<>>, mid |-> <<>>, side |-> <<>>, leaf |-> <<>>]
+       -> [top |-> <<>>, mid |-> <<>>, side |-> <<1>>, leaf |-> <<>>]
+     owner: <<"none", "none", "none">>
+       -> <<"side", "none", "none">>
+3. App closes.
+     shut: "none"
+       -> "side"
+     closed: [top |-> FALSE, mid |-> FALSE, side |-> FALSE, leaf |-> FALSE]
+       -> [top |-> FALSE, mid |-> FALSE, side |-> TRUE, leaf |-> FALSE]
+     stack: <<>>
+       -> <<[scope |-> "side", phase |-> "children", list |-> <<>>, errs |-> {}]>>
+4. Closes children.
+     shut: "side"
+       -> "none"
+     stack: <<[scope |-> "side", phase |-> "children", list |-> <<>>, errs |-> {}]>>
+       -> <<[scope |-> "side", phase |-> "take", list |-> <<>>, errs |-> {}]>>
+5. Cleanups taken.
+     snap: [top |-> <<>>, mid |-> <<>>, side |-> <<>>, leaf |-> <<>>]
+       -> [top |-> <<>>, mid |-> <<>>, side |-> <<1>>, leaf |-> <<>>]
+     held: [top |-> <<>>, mid |-> <<>>, side |-> <<1>>, leaf |-> <<>>]
+       -> [top |-> <<>>, mid |-> <<>>, side |-> <<>>, leaf |-> <<>>]
+     stack: <<[scope |-> "side", phase |-> "take", list |-> <<>>, errs |-> {}]>>
+       -> <<[scope |-> "side", phase |-> "cleanups", list |-> <<1>>, errs |-> {}]>>
+6. Cleanup runs.
+     ran: <<0, 0, 0>>
+       -> <<1, 0, 0>>
+     stack: <<[scope |-> "side", phase |-> "cleanups", list |-> <<1>>, errs |-> {}]>>
+       -> <<[scope |-> "side", phase |-> "cleanups", list |-> <<>>, errs |-> {}]>>
+     order: <<>>
+       -> <<1>>

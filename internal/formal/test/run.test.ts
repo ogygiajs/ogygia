@@ -1134,9 +1134,9 @@ describe('pnpm formal', () => {
 		const { MaxFlights: _max, ...rest } = flights.constants;
 		const modules = edited('Flights', (text) =>
 			text.replace(
-				/^CONSTANTS Callers, MaxFlights$/m,
+				/^CONSTANTS Callers, MaxFlights, Attempts$/m,
 				dedent`
-					CONSTANTS Callers
+					CONSTANTS Callers, Attempts
 
 					MaxFlights == 2
 				`
@@ -1164,7 +1164,7 @@ describe('pnpm formal', () => {
 			'a size read less one',
 			/^Flights == 1\.\.MaxFlights$/m,
 			'Flights == 1..(MaxFlights - 1)',
-			12491
+			62481
 		],
 		['PageRetry', 'a size read less one', /^Holes == 1\.\.N$/m, 'Holes == 1..(N - 1)', 28905],
 		['PageRetry', 'a budget spent one early', /spent >= Budget$/m, 'spent >= Budget - 1', 28905]
