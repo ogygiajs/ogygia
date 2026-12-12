@@ -1134,9 +1134,9 @@ describe('pnpm formal', () => {
 		const { MaxFlights: _max, ...rest } = flights.constants;
 		const modules = edited('Flights', (text) =>
 			text.replace(
-				/^CONSTANTS Callers, MaxFlights$/m,
+				/^CONSTANTS Callers, MaxFlights, Attempts$/m,
 				dedent`
-					CONSTANTS Callers
+					CONSTANTS Callers, Attempts
 
 					MaxFlights == 2
 				`

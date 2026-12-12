@@ -46,7 +46,7 @@ Init ==
 \* out ends (its callers get STALE) and the kept answer stays beside the new one.
 Gets(c, fresh, p) ==
     /\ caller[c] = "idle"
-    /\ fresh => Cardinality(Started) < MaxFlights
+    /\ fresh => Started # Flights
     /\ how' = [d \in Callers |-> IF d = c /\ fresh THEN "fresh" ELSE "plain"]
     /\ CASE flight # 0 /\ (~fresh \/ Bug("fresh_joins")) /\ ~Bug("no_join") ->
               /\ caller' = [caller EXCEPT ![c] = "waiting"]
