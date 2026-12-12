@@ -175,6 +175,29 @@ describe('failures', () => {
 		expect(next.commit()).toBe(false);
 	});
 
+	it('a build that gives STALE while the owner is open gives back what it made, and the stage ends (#2844)', async () => {
+		const owner = scope();
+		const page = live();
+		let late: Staging['signal'] | undefined;
+		const next = stage(owner, {
+			build: async ({ discard, signal }) => {
+				late = signal;
+				discard(() => page.log.push('first'));
+				discard(() => page.log.push('second'));
+				await wait(0);
+				return STALE;
+			},
+			commit: () => {}
+		});
+		expect(await next.ready).toBe(STALE);
+		expect(page.log).toEqual(['second', 'first']);
+		expect(late?.aborted).toBe(true);
+		expect(next.commit()).toBe(false);
+		expect(heldBy(lifeOf(owner))).toBe(0);
+		owner.close();
+		expect(page.log).toEqual(['second', 'first']);
+	});
+
 	it('a step that throws is said once, and the others still run', async () => {
 		const said = vi.spyOn(console, 'error').mockImplementation(() => {});
 		const owner = scope();
@@ -281,7 +304,10 @@ describe('after the commit', () => {
 	it('a discard step given after a discard runs at once', async () => {
 		const owner = scope();
 		let staging!: Staging;
-		const next = stage(owner, { build: (s) => ((staging = s), 'new'), commit: () => {} });
+		const next = stage(owner, {
+			build: (s) => ((staging = s), 'new'),
+			commit: () => {}
+		});
 		await next.ready;
 		owner.close();
 		const late = vi.fn();

@@ -596,9 +596,8 @@ own steps in that call (the close's cleanup, a run going on) are passed over as 
 next call into the rig's code. After each act, once the microtasks ran out, it compares the owner's
 `closed`, the signal's `aborted`, what `ready` settled with, what each `commit()` answered, and how
 many times `machine_stage_step_failed` was said. `close_hangs` is in its `unseen` (from where it
-forks no walk reaches a rest). Its walks have `stale_keeps_building` planted (`today`, #2844): a
-build that gives `STALE` leaves the real stage building, and the design without that bug discards
-it. The World rig drives a real `world.keyed()`: the code remembers `KEYS_KEPT` (4096) keys and the
+forks no walk reaches a rest). `stale_keeps_building` (#2844, fixed by #2847) is told apart
+like the others: a build that gives `STALE` discards the real stage, as the design does. The World rig drives a real `world.keyed()`: the code remembers `KEYS_KEPT` (4096) keys and the
 design 2, so each key of the design is 2048 real keys, always bumped and asked about together, and
 the code folds whole groups where the design folds a key. After each bump it compares `stamp()`, and
 `fresh(s, keys)` and `fresh(s)` for every stamp up to one past the newest and every set of keys,
@@ -1115,8 +1114,7 @@ bug yet, tracked in #2375:
   tells them apart.
 - **Federation:** everything but signed calls, the replay memory, a signed request's redirect and
   a peer's page reads as mounts make them (the list ends "The federation's designs", above).
-- **Stage:** a build that gives `STALE` is modelled as the docs say (the stage is discarded); the
-  code does not do that yet (#2844, in `today`). A build that throws or returns before it first
+- **Stage:** A build that throws or returns before it first
   awaits; an owner closed before the stage is made; a discard or undo step that does more than
   return or throw (closes the owner, commits, gives another step); a `commit()` refused where the
   last one was refused too (a step that changes nothing, so the graph leaves it out); the owner
