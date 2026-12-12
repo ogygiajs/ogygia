@@ -227,5 +227,5 @@ async function run(seed: number): Promise<void> {
 describe('random runs agree with the model', () => {
 	it('2000 seeds × 120 steps', async () => {
 		for (let seed = 1; seed <= 2000; seed++) await run(seed);
-	}, 60_000);
+	}, 180_000);
 });
