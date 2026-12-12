@@ -596,7 +596,7 @@ own steps in that call (the close's cleanup, a run going on) are passed over as 
 next call into the rig's code. After each act, once the microtasks ran out, it compares the owner's
 `closed`, the signal's `aborted`, what `ready` settled with, what each `commit()` answered, and how
 many times `machine_stage_step_failed` was said. `close_hangs` is in its `unseen` (from where it
-forks no walk reaches a rest). `stale_keeps_building` (#2844, fixed by #PRNUM) is told apart
+forks no walk reaches a rest). `stale_keeps_building` (#2844, fixed by #2847) is told apart
 like the others: a build that gives `STALE` discards the real stage, as the design does. The World rig drives a real `world.keyed()`: the code remembers `KEYS_KEPT` (4096) keys and the
 design 2, so each key of the design is 2048 real keys, always bumped and asked about together, and
 the code folds whole groups where the design folds a key. After each bump it compares `stamp()`, and
