@@ -2937,6 +2937,14 @@
 			"reason": "browser only: a worker's crash event, one Error made and the client failed, constant work; run by packages/content/test/search-client.test.ts"
 		},
 		{
+			"id": "packages/content/src/site/search-client.ts > SearchClient > #connect > defer:0~c32088 > onerror",
+			"reason": "browser only: a worker's crash event while the client's scope holds it, one Error made and the client failed, constant work; run by packages/content/test/search-client.test.ts"
+		},
+		{
+			"id": "packages/content/src/site/search-client.ts > end > defer:0~4be1c1",
+			"reason": "a worker's end once it is up, or at the cap: one terminate call, constant work; run by packages/content/test/search-client.test.ts"
+		},
+		{
 			"id": "packages/content/src/site/search-client.ts > call:0~f6b5cf > after > failed > data",
 			"reason": "a machine's timed step: copies one number into the idle state, constant work; run by packages/content/test/search-client.test.ts"
 		},

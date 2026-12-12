@@ -6302,6 +6302,24 @@
 			"name": "a client destroyed, or failed, before its index loads leaves no unhandled rejection when nothing awaits ready"
 		},
 		{
+			"site": "packages/content/src/site/search-client.ts > heard > refused:0",
+			"reason": "the worker's first word reaching a worker that was asked to end (it is `ending`, so `starting → up` is refused): proved by hand: the `ending → ended` line after it removed, the worker is never terminated on its error, red four times",
+			"test": "packages/content/test/search-client.test.ts",
+			"name": "a worker that never loads still ends: on its error"
+		},
+		{
+			"site": "packages/content/src/site/search-client.ts > end > refused:0",
+			"reason": "ending a worker that has not yet spoken (it is `starting`, so `up → ended` is refused): proved by hand: the `up → ended` line removed, an `up` worker is never terminated, red four times",
+			"test": "packages/content/test/search-client.test.ts",
+			"name": "destroy(): waiting queries and later ones are rejected, the worker ends"
+		},
+		{
+			"site": "packages/content/src/site/search-worker.ts > (module) > message:0",
+			"reason": "the `up` the worker posts as its code loads: the test reads it off the posted messages, and the client's tests answer it",
+			"test": "packages/content/test/search-client.test.ts",
+			"name": "the worker says it is up once its code has loaded, before it loads any index"
+		},
+		{
 			"site": "packages/content/src/vite/index.ts > content > throw:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
 			"test": "packages/content/test/content-config-order.test.ts",
@@ -7385,6 +7403,14 @@
 		}
 	],
 	"equivalent": [
+		{
+			"site": "packages/content/src/site/search-client.ts > heard > refused:1",
+			"why": "a refusal of `ending → ended` means the worker is not being ended (it is `up`, or already `ended`), so there is nothing to do: every message after the first one lands here, and the worker is left as it is either way."
+		},
+		{
+			"site": "packages/content/src/site/search-client.ts > end > refused:1",
+			"why": "`end` runs once per worker, when the client's link closes, and by then the worker is `starting` or `up` (only its first word moves it), so `starting → ending` is refused only for a worker that is already `ending` or `ended`, which needs no second end."
+		},
 		{
 			"site": "packages/core/src/runtime/router-nav.ts > navigate > build > abort:3",
 			"why": "an abort that lands while the restorer wait settles true (a later visit ends this one's attempt first, which settles the wait false) is caught again by the check after seeds_ready: between the two, only the incoming document, never attached, is restored, and its deferred regions are batched on the next visit's scope, which the ended attempt closes. The navigation returns null either way and nothing reaches the live page."

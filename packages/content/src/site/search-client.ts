@@ -23,6 +23,28 @@ export type SearchClientOptions = {
 
 const SEARCH_RECONNECT: Policy = policy({ backoff: [0, 1000, 5000, 30_000], jitter: 0.2 });
 
+const WORKER_END_CAP_MS = 10_000;
+
+const worker_life = machine<{ starting: {}; up: {}; ending: {}; ended: {} }>()({
+	name: 'search worker',
+	initial: 'starting',
+	steps: { starting: ['up', 'ending'], up: ['ended'], ending: ['ended'], ended: [] },
+	after: { ending: { ms: WORKER_END_CAP_MS, to: 'ended' } }
+});
+
+type WorkerLife = ReturnType<typeof worker_life.create>;
+
+function heard(life: WorkerLife, worker: Worker): void {
+	if (life.move('starting', 'up')) life.scope.defer(() => worker.terminate());
+	else life.move('ending', 'ended');
+}
+
+function end(life: WorkerLife, worker: Worker): void {
+	if (life.move('up', 'ended')) return;
+	// @why WebKit on Linux breaks its network process when a module worker is terminated while it still loads its modules (#2841) (test: test/search-client.test.ts › a client destroyed while its worker still loads leaves the worker alone until it has loaded, then ends it)
+	if (life.move('starting', 'ending')) life.scope.defer(() => worker.terminate());
+}
+
 type Link = { worker: Worker; life: Scope };
 
 const lifecycle = machine<{
@@ -123,13 +145,15 @@ export class SearchClient {
 			this.#state.go('failed', { error, attempt });
 			return null;
 		}
+		const boot = worker_life.create();
 		const life = scope();
 		life.defer(() => {
-			worker.onmessage = null;
-			worker.onerror = null;
-			worker.terminate();
+			worker.onmessage = () => heard(boot, worker);
+			worker.onerror = () => heard(boot, worker);
+			end(boot, worker);
 		});
 		worker.onmessage = (e: MessageEvent) => {
+			heard(boot, worker);
 			const m = e.data as { type: string; id?: number; hits?: SearchHit[]; message?: string };
 			if (m.type === 'result' && m.id !== undefined) {
 				this.#settle(m.id)?.resolve(m.hits ?? []);
@@ -142,6 +166,7 @@ export class SearchClient {
 		};
 		// @why a worker that fails to start sends no message: only onerror can reject what waits (test: test/search-client.test.ts › the worker crashes: waiting queries, and a term before the retry, are rejected)
 		worker.onerror = (e: ErrorEvent) => {
+			heard(boot, worker);
 			this.#fail(new Error(e.message || `search worker failed to start (${this.#url})`));
 		};
 		const link = { worker, life };
