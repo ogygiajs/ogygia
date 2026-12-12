@@ -1,5 +1,14 @@
 # @ogygia/flags
 
+## 0.20.0
+
+### Patch Changes
+
+- Updated dependencies [[`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3), [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3), [`8da911c`](https://github.com/ogygiajs/ogygia/commit/8da911cf05e1819aaa665ad807c55e8722933e9d), [`af767f4`](https://github.com/ogygiajs/ogygia/commit/af767f4c8a67454d4a59a2a93a3f3ac8749719c3), [`f395962`](https://github.com/ogygiajs/ogygia/commit/f3959628027ddd53f2a4a71db5750882897017de), [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322), [`0a7f54e`](https://github.com/ogygiajs/ogygia/commit/0a7f54e241e874656f02197c527bb80a316e1c6a), [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322), [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322), [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322), [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322), [`45e3c5a`](https://github.com/ogygiajs/ogygia/commit/45e3c5a46cf1d1025bed1edcbf5ed734f097c6d3)]:
+  - @ogygia/compiler@0.20.0
+  - @ogygia/core@0.20.0
+  - @ogygia/machine@0.20.0
+
 ## 0.19.4
 
 ### Patch Changes

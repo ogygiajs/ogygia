@@ -1,5 +1,20 @@
 # @ogygia/compiler
 
+## 0.20.0
+
+### Minor Changes
+
+- [#2792](https://github.com/ogygiajs/ogygia/pull/2792) [`0a7f54e`](https://github.com/ogygiajs/ogygia/commit/0a7f54e241e874656f02197c527bb80a316e1c6a) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A CDN can cache a server island whose preset sets `public: 'same-for-every-visitor'` and `sMaxAge`; it renders as a logged-out visitor.
+
+### Patch Changes
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A markdown page's scripts and expressions are found with its markdown format's own parser (mdsvex 1.x for `@ogygia/content`), so a fence or code span is never read as Svelte, as mdsvex reads it; `micromark` is no longer a dependency.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A module imported as text (`?raw`, `?url`, `?inline`, `?worker`, `?sharedworker`) runs no macro and no markdown step, so importing a markdown page `?raw` no longer fails the build with `macro_in_markup`.
+- Updated dependencies [[`8da911c`](https://github.com/ogygiajs/ogygia/commit/8da911cf05e1819aaa665ad807c55e8722933e9d), [`af767f4`](https://github.com/ogygiajs/ogygia/commit/af767f4c8a67454d4a59a2a93a3f3ac8749719c3), [`f395962`](https://github.com/ogygiajs/ogygia/commit/f3959628027ddd53f2a4a71db5750882897017de), [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322), [`0a7f54e`](https://github.com/ogygiajs/ogygia/commit/0a7f54e241e874656f02197c527bb80a316e1c6a), [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322), [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322), [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322), [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322), [`45e3c5a`](https://github.com/ogygiajs/ogygia/commit/45e3c5a46cf1d1025bed1edcbf5ed734f097c6d3)]:
+  - @ogygia/core@0.20.0
+  - @ogygia/machine@0.20.0
+
 ## 0.19.4
 
 ### Patch Changes

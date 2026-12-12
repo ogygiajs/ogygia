@@ -1,5 +1,11 @@
 # @ogygia/machine
 
+## 0.20.0
+
+### Patch Changes
+
+- [#2847](https://github.com/ogygiajs/ogygia/pull/2847) [`45e3c5a`](https://github.com/ogygiajs/ogygia/commit/45e3c5a46cf1d1025bed1edcbf5ed734f097c6d3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A `stage()` whose build gives `STALE` now ends at once: its discard steps run, newest first, and `ready` is `STALE`, instead of waiting for the owner's close.
+
 ## 0.19.4
 
 No changes in this release.

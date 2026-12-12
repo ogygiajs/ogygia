@@ -1,5 +1,23 @@
 # @ogygia/image
 
+## 0.20.0
+
+### Minor Changes
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Markdown images are found by mdsvex 1.x's parser, through `@ogygia/content`'s `parsePlugins` step, so they follow its dialect: write an image's title in double quotes (`![alt](./a.jpg "Title")`).
+
+### Patch Changes
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A markdown link to a local image now stays a link instead of becoming an image import, so only a page's frontmatter becomes image descriptors.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A frontmatter value holding `</script>` now stays escaped on a markdown page that has a frontmatter image.
+
+- [#2768](https://github.com/ogygiajs/ogygia/pull/2768) [`9ba479b`](https://github.com/ogygiajs/ogygia/commit/9ba479b18e4a8acbd2d7b2d5d497b65279f46cd4) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The image store writes its "in use" mark before it answers or returns from a keep, so nothing removing the folder right after can race that write.
+- Updated dependencies [[`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3), [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3), [`8da911c`](https://github.com/ogygiajs/ogygia/commit/8da911cf05e1819aaa665ad807c55e8722933e9d), [`af767f4`](https://github.com/ogygiajs/ogygia/commit/af767f4c8a67454d4a59a2a93a3f3ac8749719c3), [`f395962`](https://github.com/ogygiajs/ogygia/commit/f3959628027ddd53f2a4a71db5750882897017de), [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322), [`0a7f54e`](https://github.com/ogygiajs/ogygia/commit/0a7f54e241e874656f02197c527bb80a316e1c6a), [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322), [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322), [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322), [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322), [`45e3c5a`](https://github.com/ogygiajs/ogygia/commit/45e3c5a46cf1d1025bed1edcbf5ed734f097c6d3)]:
+  - @ogygia/compiler@0.20.0
+  - @ogygia/core@0.20.0
+  - @ogygia/machine@0.20.0
+
 ## 0.19.4
 
 ### Patch Changes
