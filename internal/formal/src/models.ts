@@ -408,7 +408,7 @@ export const MODELS: readonly Model[] = [
 			sizes: { Cleanups: '{1, 2}' },
 			rests: (s) => (s.stack as unknown[]).length === 0,
 			test: 'packages/machine/test/formal-scope.node.test.ts',
-			apart: 'packages/machine/test/formal-scope.node.test.ts',
+			apart: 'packages/machine/test/formal-scope-apart.node.test.ts',
 			unseen: {
 				close_reruns:
 					"its graph has no end: a scope never marked closed is closed again by each cleanup that closes it, and each close adds a frame, so no plan can be drawn. The rig compares each scope's `closed` after every call of the code, so code that marks a scope closed late differs on its own walks",
@@ -519,7 +519,7 @@ export const MODELS: readonly Model[] = [
 			sizes: { Callers: '{"c1", "c2"}', MaxFlights: '2', Attempts: '2' },
 			rests: () => true,
 			test: 'packages/machine/test/formal-flights.node.test.ts',
-			apart: 'packages/machine/test/formal-flights.node.test.ts',
+			apart: 'packages/machine/test/formal-flights-apart.node.test.ts',
 			unseen: {
 				shared_never_lands:
 					'it only takes steps away (a shared flight landing): the rig walks every step of the design, so code whose shared flight never lands differs on its own walks, where it lands'
