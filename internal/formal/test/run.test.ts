@@ -1164,7 +1164,7 @@ describe('pnpm formal', () => {
 			'a size read less one',
 			/^Flights == 1\.\.MaxFlights$/m,
 			'Flights == 1..(MaxFlights - 1)',
-			29755
+			62481
 		],
 		['PageRetry', 'a size read less one', /^Holes == 1\.\.N$/m, 'Holes == 1..(N - 1)', 28905],
 		['PageRetry', 'a budget spent one early', /spent >= Budget$/m, 'spent >= Budget - 1', 28905]

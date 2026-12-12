@@ -385,8 +385,8 @@ state graph, and after each step compares what the code shows with the design's 
 | Queue       | `packages/machine/test/formal-queue.node.test.ts`       | 2 jobs, 1 place                                        | 554    | 1133  | 408   |
 | Outbox      | `packages/machine/test/formal-outbox.node.test.ts`      | 2 items, 2 tries                                       | 1466   | 2996  | 1528  |
 | Mailbox     | `packages/machine/test/formal-mailbox.node.test.ts`     | 2 handlers, 1 wait each                                | 1492   | 2651  | 1014  |
-| Scope       | `packages/machine/test/formal-scope.node.test.ts`       | 3 scopes, 3 cleanups                                   | 5831   | 7648  | 1576  |
-| Flights     | `packages/machine/test/formal-flights.node.test.ts`     | 2 callers, 2 flights, 2 tries                          | 2303   | 8314  | 3192  |
+| Scope       | `packages/machine/test/formal-scope.node.test.ts`       | 4 scopes, 2 cleanups                                   | 6110   | 11205 | 2268  |
+| Flights     | `packages/machine/test/formal-flights.node.test.ts`     | 2 callers, 2 flights, 2 tries                          | 3739   | 12675 | 4851  |
 
 The server's rig, KeptFacts, runs in Node, in core's `node` project: the code it walks is ogygia's
 handle and the page render's kept facts, which need no browser. Its plans are drawn in the test
@@ -552,11 +552,12 @@ that threw; any other is a difference). Their walks, forks and walks told apart 
 handlers, where `lifo`, `throw_stops_line`, `release_twice`, `out_of_order`, `throw_ends_drain`,
 `resume_cuts_line` and `late_wait_ends_turn` are walked).
 
-The machine's rigs of Scope and Flights run the same way, beside them. The Scope rig drives three
-real scopes (`top`, its `child()` `mid`, and `mid`'s child `leaf`) through `defer`, `close` and
-`signal` (no listener, timer, observer, `adopt` or `task`). A cleanup is the rig's own code: it
-does, when the code calls it, what the design's step that runs it does (nothing, close a scope and
-throw on what that close threw, give a scope a cleanup, or throw), and each scope's signal has a
+The machine's rigs of Scope and Flights run the same way, beside them. The Scope rig drives four
+real scopes (`top`, its `child()`ren `mid` and `side`, side the newer, and `mid`'s child `leaf`)
+through `defer`, `close` and `signal` (no listener, timer, observer, `adopt` or `task`). A cleanup
+is the rig's own code: it does, when the code calls it, what the design's step that runs it does
+(nothing, close the scope the step names, open, closed or still closing, and throw on what that
+close threw, give a scope a cleanup, or throw), and each scope's signal has a
 listener that only says it aborted. A close runs to its end inside the app's one call, so the rig
 reads ahead from the walk: the cleanups the code runs and the signals it aborts in that call must
 be, in order, the ones the design's steps up to the next rest run and abort. After the call it
@@ -564,18 +565,22 @@ compares each scope's `closed` and `signal.aborted`, and what the app's close th
 throw, out of the AggregateErrors around it, once). `close_reruns` (its graph has no end) and
 `return_bottom_only` (no walk from where it forks reaches a rest) are in its `unseen`. The Flights
 rig drives a real `flights()` of one key, with `keep` made from the answer and a `retry` policy of
-the design's tries (no wait between them, no deadline), through `get` (each with a signal of its
-own, `fresh` and a `priority` as the design's step says), `peek`, `drop` and a caller's signal
-aborting; a kept answer's time runs out by the rig's `clock.mono` moving past it. A drop with no
+the design's tries (the standard waits, 200, 1000 and 5000 ms, no jitter, no deadline), through
+`get` (each with a signal of its own, `fresh` and a `priority` as the design's step says), `peek`,
+`drop` and a caller's signal aborting; a kept answer's time runs out by the rig's `clock.mono`
+moving past it. The realm's timers are the rig's (`Timers`): a failed try with tries left must set
+one timer, of the policy's wait after that try and due that long from the rig's clock, and the
+design's wait ending fires it. A drop with no
 flight out and a kept answer's time running out are one step of the design (each lets the kept
 answer go and changes nothing else); the rig takes it as the time running out. Each call of `run`
 is a try, held until the design's step settles it; a flight is told apart by the `InFlight` its
 tries are handed. After each step it compares each caller (idle, waiting, or the answer or failure
 of which flight, or STALE), what `peek()` shows, the flights started, each flight's tries, whether
-the signal of each flight's last try aborted, and the flight out's priority. It walks no caller
-without a signal, keys, `max`, `weigh`, `world` or `onRaise`. `shared_never_lands` is in its
-`unseen` (it only takes a step away). Their walks, forks and walks told apart take about 12 s in
-all.
+the signal of each flight's last try aborted, the flight out's priority, and how many timers are
+pending (one per wait between tries not yet ended or cancelled). It walks no caller
+without a signal, keys, `max`, `weigh`, `world`, `onRaise`, jitter or a deadline.
+`shared_never_lands` is in its `unseen` (it only takes a step away). Their walks, forks and walks
+told apart take about 20 s in all.
 
 A planted bug that needs more than the rig's sizes give is walked at sizes of its own (`bug_sizes`
 in the model's `rig`): `no_detached_check` at 2 leaves, so a region taken off twice before one
@@ -1067,13 +1072,16 @@ bug yet, tracked in #2375:
   is seen only on the next step, `taken_back`.
 - **Flights:** an answer whose world moved while it was out is `STALE` for every caller and never
   kept; a caller with no signal holds the flight until it lands; `max` and `weigh` let the least
-  recently used go first; a retry policy's deadline and its waits between tries (the design's tries
-  run at once, with no deadline); `onRaise`. A flight's priority is two values (0 and 1), enough to
+  recently used go first; a retry policy's deadline and jitter (the design's waits between tries
+  end with no deadline); `onRaise`. A flight's priority is two values (0 and 1), enough to
   raise and to lower once.
 - **Scope:** what a scope holds besides cleanups (listeners, timers, observers, disposables, an
   async disposal that fails); a listener on a scope's signal that closes a scope or gives one a
   cleanup (the design's abort calls no app code); a cleanup given to a closed scope that throws (to
-  the caller of `defer`); a scope with more than one child.
+  the caller of `defer`); more than two children of one scope. The rig runs at 2 cleanups (at 3 its
+  plan takes about 2 minutes to draw), where code whose `close()` of a scope still closing runs the
+  close again is told from the design only with a third cleanup left after it: closing a scope
+  whose close is running is walked, but such code is seen only at the model's 3 cleanups.
 - **Federation:** everything but signed calls, the replay memory, a signed request's redirect and
   a peer's page reads as mounts make them (the list ends "The federation's designs", above).
 - **Not modelled at all:** `stage` (a close before the commit runs every `discard`, newest first;

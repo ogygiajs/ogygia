@@ -2,56 +2,59 @@ Scope, with the planted bug close_spins: a close made inside another close, its 
 It breaks ClosesReturn.
 
 1. It starts.
-     aborted = [top |-> FALSE, mid |-> FALSE, leaf |-> FALSE]
+     aborted = [top |-> FALSE, mid |-> FALSE, side |-> FALSE, leaf |-> FALSE]
      thrown = {}
      ran = <<0, 0, 0>>
-     snap = [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+     snap = [top |-> <<>>, mid |-> <<>>, side |-> <<>>, leaf |-> <<>>]
      threw = {}
-     closed = [top |-> FALSE, mid |-> FALSE, leaf |-> FALSE]
-     held = [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
-     owed = [top |-> "none", mid |-> "none", leaf |-> "none"]
+     shut = "none"
+     closed = [top |-> FALSE, mid |-> FALSE, side |-> FALSE, leaf |-> FALSE]
+     held = [top |-> <<>>, mid |-> <<>>, side |-> <<>>, leaf |-> <<>>]
+     saved = [top |-> {}, mid |-> {}, side |-> {}, leaf |-> {}]
+     owed = [top |-> "none", mid |-> "none", side |-> "none", leaf |-> "none"]
      stack = <<>>
      order = <<>>
      owner = <<"none", "none", "none">>
 2. App gives.
-     held: [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
-       -> [top |-> <<1>>, mid |-> <<>>, leaf |-> <<>>]
+     held: [top |-> <<>>, mid |-> <<>>, side |-> <<>>, leaf |-> <<>>]
+       -> [top |-> <<1>>, mid |-> <<>>, side |-> <<>>, leaf |-> <<>>]
      owner: <<"none", "none", "none">>
        -> <<"top", "none", "none">>
 3. App gives.
-     held: [top |-> <<1>>, mid |-> <<>>, leaf |-> <<>>]
-       -> [top |-> <<1, 2>>, mid |-> <<>>, leaf |-> <<>>]
+     held: [top |-> <<1>>, mid |-> <<>>, side |-> <<>>, leaf |-> <<>>]
+       -> [top |-> <<1, 2>>, mid |-> <<>>, side |-> <<>>, leaf |-> <<>>]
      owner: <<"top", "none", "none">>
        -> <<"top", "top", "none">>
 4. App gives.
-     held: [top |-> <<1, 2>>, mid |-> <<>>, leaf |-> <<>>]
-       -> [top |-> <<1, 2, 3>>, mid |-> <<>>, leaf |-> <<>>]
+     held: [top |-> <<1, 2>>, mid |-> <<>>, side |-> <<>>, leaf |-> <<>>]
+       -> [top |-> <<1, 2, 3>>, mid |-> <<>>, side |-> <<>>, leaf |-> <<>>]
      owner: <<"top", "top", "none">>
        -> <<"top", "top", "top">>
 5. App closes.
-     closed: [top |-> FALSE, mid |-> FALSE, leaf |-> FALSE]
-       -> [top |-> TRUE, mid |-> FALSE, leaf |-> FALSE]
+     shut: "none"
+       -> "top"
+     closed: [top |-> FALSE, mid |-> FALSE, side |-> FALSE, leaf |-> FALSE]
+       -> [top |-> TRUE, mid |-> FALSE, side |-> FALSE, leaf |-> FALSE]
      stack: <<>>
        -> <<[scope |-> "top", phase |-> "children", list |-> <<>>, errs |-> {}]>>
 6. Closes children.
-     closed: [top |-> TRUE, mid |-> FALSE, leaf |-> FALSE]
-       -> [top |-> TRUE, mid |-> TRUE, leaf |-> FALSE]
+     shut: "top"
+       -> "side"
+     closed: [top |-> TRUE, mid |-> FALSE, side |-> FALSE, leaf |-> FALSE]
+       -> [top |-> TRUE, mid |-> FALSE, side |-> TRUE, leaf |-> FALSE]
      stack: <<[scope |-> "top", phase |-> "children", list |-> <<>>, errs |-> {}]>>
-       -> <<[scope |-> "top", phase |-> "child_returned", list |-> <<>>, errs |-> {}], [scope |-> "mid", phase |-> "children", list |-> <<>>, errs |-> {}]>>
+       -> <<[scope |-> "top", phase |-> "child_returned", list |-> <<>>, errs |-> {}], [scope |-> "side", phase |-> "children", list |-> <<>>, errs |-> {}]>>
 7. Closes children.
-     closed: [top |-> TRUE, mid |-> TRUE, leaf |-> FALSE]
-       -> [top |-> TRUE, mid |-> TRUE, leaf |-> TRUE]
-     stack: <<[scope |-> "top", phase |-> "child_returned", list |-> <<>>, errs |-> {}], [scope |-> "mid", phase |-> "children", list |-> <<>>, errs |-> {}]>>
-       -> <<[scope |-> "top", phase |-> "child_returned", list |-> <<>>, errs |-> {}], [scope |-> "mid", phase |-> "child_returned", list |-> <<>>, errs |-> {}], [scope |-> "leaf", phase |-> "children", list |-> <<>>, errs |-> {}]>>
-8. Closes children.
-     stack: <<[scope |-> "top", phase |-> "child_returned", list |-> <<>>, errs |-> {}], [scope |-> "mid", phase |-> "child_returned", list |-> <<>>, errs |-> {}], [scope |-> "leaf", phase |-> "children", list |-> <<>>, errs |-> {}]>>
-       -> <<[scope |-> "top", phase |-> "child_returned", list |-> <<>>, errs |-> {}], [scope |-> "mid", phase |-> "child_returned", list |-> <<>>, errs |-> {}], [scope |-> "leaf", phase |-> "take", list |-> <<>>, errs |-> {}]>>
-9. Cleanups taken.
-     aborted: [top |-> FALSE, mid |-> FALSE, leaf |-> FALSE]
-       -> [top |-> FALSE, mid |-> FALSE, leaf |-> TRUE]
-     stack: <<[scope |-> "top", phase |-> "child_returned", list |-> <<>>, errs |-> {}], [scope |-> "mid", phase |-> "child_returned", list |-> <<>>, errs |-> {}], [scope |-> "leaf", phase |-> "take", list |-> <<>>, errs |-> {}]>>
-       -> <<[scope |-> "top", phase |-> "child_returned", list |-> <<>>, errs |-> {}], [scope |-> "mid", phase |-> "child_returned", list |-> <<>>, errs |-> {}], [scope |-> "leaf", phase |-> "cleanups", list |-> <<>>, errs |-> {}]>>
-10. Close returns.
-     stack: <<[scope |-> "top", phase |-> "child_returned", list |-> <<>>, errs |-> {}], [scope |-> "mid", phase |-> "child_returned", list |-> <<>>, errs |-> {}], [scope |-> "leaf", phase |-> "cleanups", list |-> <<>>, errs |-> {}]>>
-       -> <<[scope |-> "top", phase |-> "child_returned", list |-> <<>>, errs |-> {}], [scope |-> "mid", phase |-> "child_returned", list |-> <<>>, errs |-> {}], [scope |-> "leaf", phase |-> "take", list |-> <<>>, errs |-> {}]>>
-Then it goes back to step 9, and round again for ever.
+     shut: "side"
+       -> "none"
+     stack: <<[scope |-> "top", phase |-> "child_returned", list |-> <<>>, errs |-> {}], [scope |-> "side", phase |-> "children", list |-> <<>>, errs |-> {}]>>
+       -> <<[scope |-> "top", phase |-> "child_returned", list |-> <<>>, errs |-> {}], [scope |-> "side", phase |-> "take", list |-> <<>>, errs |-> {}]>>
+8. Cleanups taken.
+     aborted: [top |-> FALSE, mid |-> FALSE, side |-> FALSE, leaf |-> FALSE]
+       -> [top |-> FALSE, mid |-> FALSE, side |-> TRUE, leaf |-> FALSE]
+     stack: <<[scope |-> "top", phase |-> "child_returned", list |-> <<>>, errs |-> {}], [scope |-> "side", phase |-> "take", list |-> <<>>, errs |-> {}]>>
+       -> <<[scope |-> "top", phase |-> "child_returned", list |-> <<>>, errs |-> {}], [scope |-> "side", phase |-> "cleanups", list |-> <<>>, errs |-> {}]>>
+9. Close returns.
+     stack: <<[scope |-> "top", phase |-> "child_returned", list |-> <<>>, errs |-> {}], [scope |-> "side", phase |-> "cleanups", list |-> <<>>, errs |-> {}]>>
+       -> <<[scope |-> "top", phase |-> "child_returned", list |-> <<>>, errs |-> {}], [scope |-> "side", phase |-> "take", list |-> <<>>, errs |-> {}]>>
+Then it goes back to step 8, and round again for ever.

@@ -2,42 +2,48 @@ Scope, with the planted bug owed_throw_lost: a child's close that goes on into t
 It breaks ThrowsWhatThrew.
 
 1. It starts.
-     aborted = [top |-> FALSE, mid |-> FALSE, leaf |-> FALSE]
+     aborted = [top |-> FALSE, mid |-> FALSE, side |-> FALSE, leaf |-> FALSE]
      thrown = {}
      ran = <<0, 0, 0>>
-     snap = [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+     snap = [top |-> <<>>, mid |-> <<>>, side |-> <<>>, leaf |-> <<>>]
      threw = {}
-     closed = [top |-> FALSE, mid |-> FALSE, leaf |-> FALSE]
-     held = [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
-     owed = [top |-> "none", mid |-> "none", leaf |-> "none"]
+     shut = "none"
+     closed = [top |-> FALSE, mid |-> FALSE, side |-> FALSE, leaf |-> FALSE]
+     held = [top |-> <<>>, mid |-> <<>>, side |-> <<>>, leaf |-> <<>>]
+     saved = [top |-> {}, mid |-> {}, side |-> {}, leaf |-> {}]
+     owed = [top |-> "none", mid |-> "none", side |-> "none", leaf |-> "none"]
      stack = <<>>
      order = <<>>
      owner = <<"none", "none", "none">>
 2. App gives.
-     held: [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
-       -> [top |-> <<>>, mid |-> <<>>, leaf |-> <<1>>]
+     held: [top |-> <<>>, mid |-> <<>>, side |-> <<>>, leaf |-> <<>>]
+       -> [top |-> <<>>, mid |-> <<>>, side |-> <<>>, leaf |-> <<1>>]
      owner: <<"none", "none", "none">>
        -> <<"leaf", "none", "none">>
 3. App gives.
-     held: [top |-> <<>>, mid |-> <<>>, leaf |-> <<1>>]
-       -> [top |-> <<>>, mid |-> <<>>, leaf |-> <<1, 2>>]
+     held: [top |-> <<>>, mid |-> <<>>, side |-> <<>>, leaf |-> <<1>>]
+       -> [top |-> <<>>, mid |-> <<>>, side |-> <<>>, leaf |-> <<1, 2>>]
      owner: <<"leaf", "none", "none">>
        -> <<"leaf", "leaf", "none">>
 4. App closes.
-     closed: [top |-> FALSE, mid |-> FALSE, leaf |-> FALSE]
-       -> [top |-> FALSE, mid |-> FALSE, leaf |-> TRUE]
+     shut: "none"
+       -> "leaf"
+     closed: [top |-> FALSE, mid |-> FALSE, side |-> FALSE, leaf |-> FALSE]
+       -> [top |-> FALSE, mid |-> FALSE, side |-> FALSE, leaf |-> TRUE]
      stack: <<>>
        -> <<[scope |-> "leaf", phase |-> "children", list |-> <<>>, errs |-> {}]>>
 5. Closes children.
+     shut: "leaf"
+       -> "none"
      stack: <<[scope |-> "leaf", phase |-> "children", list |-> <<>>, errs |-> {}]>>
        -> <<[scope |-> "leaf", phase |-> "take", list |-> <<>>, errs |-> {}]>>
 6. Cleanups taken.
-     aborted: [top |-> FALSE, mid |-> FALSE, leaf |-> FALSE]
-       -> [top |-> FALSE, mid |-> FALSE, leaf |-> TRUE]
-     snap: [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
-       -> [top |-> <<>>, mid |-> <<>>, leaf |-> <<1, 2>>]
-     held: [top |-> <<>>, mid |-> <<>>, leaf |-> <<1, 2>>]
-       -> [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+     aborted: [top |-> FALSE, mid |-> FALSE, side |-> FALSE, leaf |-> FALSE]
+       -> [top |-> FALSE, mid |-> FALSE, side |-> FALSE, leaf |-> TRUE]
+     snap: [top |-> <<>>, mid |-> <<>>, side |-> <<>>, leaf |-> <<>>]
+       -> [top |-> <<>>, mid |-> <<>>, side |-> <<>>, leaf |-> <<1, 2>>]
+     held: [top |-> <<>>, mid |-> <<>>, side |-> <<>>, leaf |-> <<1, 2>>]
+       -> [top |-> <<>>, mid |-> <<>>, side |-> <<>>, leaf |-> <<>>]
      stack: <<[scope |-> "leaf", phase |-> "take", list |-> <<>>, errs |-> {}]>>
        -> <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<1, 2>>, errs |-> {}]>>
 7. Cleanup throws.
@@ -52,28 +58,32 @@ It breaks ThrowsWhatThrew.
 8. Cleanup closes.
      ran: <<0, 1, 0>>
        -> <<1, 1, 0>>
-     closed: [top |-> FALSE, mid |-> FALSE, leaf |-> TRUE]
-       -> [top |-> FALSE, mid |-> TRUE, leaf |-> TRUE]
+     shut: "none"
+       -> "mid"
+     closed: [top |-> FALSE, mid |-> FALSE, side |-> FALSE, leaf |-> TRUE]
+       -> [top |-> FALSE, mid |-> TRUE, side |-> FALSE, leaf |-> TRUE]
      stack: <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<1>>, errs |-> {2}]>>
        -> <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>, errs |-> {2}], [scope |-> "mid", phase |-> "children", list |-> <<>>, errs |-> {}]>>
      order: <<2>>
        -> <<2, 1>>
 9. Closes children.
-     owed: [top |-> "none", mid |-> "none", leaf |-> "none"]
-       -> [top |-> "none", mid |-> "none", leaf |-> "mid"]
+     shut: "mid"
+       -> "none"
+     owed: [top |-> "none", mid |-> "none", side |-> "none", leaf |-> "none"]
+       -> [top |-> "none", mid |-> "none", side |-> "none", leaf |-> "mid"]
      stack: <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>, errs |-> {2}], [scope |-> "mid", phase |-> "children", list |-> <<>>, errs |-> {}]>>
        -> <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>, errs |-> {2}]>>
 10. Close returns.
-     owed: [top |-> "none", mid |-> "none", leaf |-> "mid"]
-       -> [top |-> "none", mid |-> "none", leaf |-> "none"]
+     owed: [top |-> "none", mid |-> "none", side |-> "none", leaf |-> "mid"]
+       -> [top |-> "none", mid |-> "none", side |-> "none", leaf |-> "none"]
      stack: <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>, errs |-> {2}]>>
        -> <<[scope |-> "mid", phase |-> "children", list |-> <<>>, errs |-> {}]>>
 11. Closes children.
      stack: <<[scope |-> "mid", phase |-> "children", list |-> <<>>, errs |-> {}]>>
        -> <<[scope |-> "mid", phase |-> "take", list |-> <<>>, errs |-> {}]>>
 12. Cleanups taken.
-     aborted: [top |-> FALSE, mid |-> FALSE, leaf |-> TRUE]
-       -> [top |-> FALSE, mid |-> TRUE, leaf |-> TRUE]
+     aborted: [top |-> FALSE, mid |-> FALSE, side |-> FALSE, leaf |-> TRUE]
+       -> [top |-> FALSE, mid |-> TRUE, side |-> FALSE, leaf |-> TRUE]
      stack: <<[scope |-> "mid", phase |-> "take", list |-> <<>>, errs |-> {}]>>
        -> <<[scope |-> "mid", phase |-> "cleanups", list |-> <<>>, errs |-> {}]>>
 13. Close returns.

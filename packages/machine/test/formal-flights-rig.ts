@@ -1,18 +1,23 @@
 /**
  * THE FLIGHTS RIG (internal/notes/FORMAL.md, "Rigs"): a real `flights()` of one key, with `run`,
- * `keep` (made from the answer) and `retry` (a policy of the design's tries, no wait between them,
- * no deadline), driven along every step of the design Flights (internal/formal/designs/Flights.tla).
- * The lines it walks: `get(undefined, { signal, fresh, priority })`, `peek()`, `drop()`, a caller's
- * signal aborting, a kept answer's time running out, and `run`'s `flight.priority`. It walks no
- * caller without a signal, no keys, `max`, `weigh`, `world` or `onRaise`.
+ * `keep` (made from the answer) and `retry` (a policy of the design's tries, the standard waits
+ * between them, 200, 1000 and 5000 ms, no jitter and no deadline), driven along every step of the
+ * design Flights (internal/formal/designs/Flights.tla). The lines it walks:
+ * `get(undefined, { signal, fresh, priority })`, `peek()`, `drop()`, a caller's signal aborting, a
+ * kept answer's time running out, the policy's wait between tries, and `run`'s `flight.priority`.
+ * It walks no caller without a signal, no keys, `max`, `weigh`, `world`, `onRaise`, jitter or a
+ * deadline.
  *
  * Each walk has a flights of its own. Every get brings a signal of its own; a caller leaves by
  * aborting it. The work is the rig's own code: each call of `run` is a try, held until the
  * design's step settles it, and a flight is told apart by the `InFlight` its tries are handed
  * (numbered in the order they first run, as the design numbers its flights). A try fails with an
  * error that names its flight, or lands with an answer that names its flight and says whether it is
- * kept (`keep` gives a time of 1000 ms on the rig's clock, or 0); a kept answer's time runs out by
- * the rig's clock (`clock.mono`) moving past it. A drop with nothing out and a kept answer whose
+ * kept (`keep` gives a time of `KEEP` ms on the rig's clock, or 0); a kept answer's time runs out
+ * by the rig's clock (`clock.mono`) moving past it. The realm's timers are the rig's (`Timers`): a
+ * failed try with tries left sets the wait's timer, which must be the policy's wait after that try,
+ * due that long from the rig's clock; the design's wait ending fires it, with the rig's clock moved
+ * to when it is due. A drop with nothing out and a kept answer whose
  * time runs out are one step of the design (both let the kept answer go and change nothing else):
  * the rig takes it as the time running out, and walks drops with a flight out.
  *
@@ -21,17 +26,23 @@
  * what `peek()` shows (nothing, a flight, or the answer of which flight kept, with a flight out
  * beside it or not), how many flights the code started, each flight's tries, whether the signal of
  * each flight's last try aborted (a flight still out: not aborted; one dropped, replaced or left:
- * aborted), and the flight out's priority, with the design's. Any message the code says is a
+ * aborted), the flight out's priority, and how many timers are pending (one per wait between tries
+ * the design has not ended or cancelled), with the design's. Any message the code says is a
  * difference.
  */
 import { flights, policy, STALE } from '../src/index.ts';
 import type { InFlight } from '../src/flight.ts';
 import { clock } from '../src/ports.ts';
-import { Said, settle, walk_all, type Plan, type State } from './formal-rig.ts';
+import { Said, settle, Timers, walk_all, type Plan, type State, type Timer } from './formal-rig.ts';
 
 export { rig_bug_plan, rig_clean_plans, rig_plan, told, type Plan } from './formal-rig.ts';
 
 export const NAME = 'Flights';
+
+/** The waits between tries: the standard policy's. */
+const WAITS = [200, 1000, 5000];
+/** How long a kept answer stays: longer than all the waits a walk can take. */
+const KEEP = 1_000_000;
 
 type S = {
 	held: boolean;
@@ -45,6 +56,8 @@ type S = {
 	prio: number;
 	ask: Record<string, number>;
 	how: Record<string, string>;
+	between: number[];
+	waits: number[];
 };
 
 type Step =
@@ -54,7 +67,8 @@ type Step =
 	| { kind: 'drop' }
 	| { kind: 'expire' }
 	| { kind: 'lands'; f: number; ok: boolean; keep: boolean }
-	| { kind: 'retry'; f: number }
+	| { kind: 'fails'; f: number; tried: number }
+	| { kind: 'resume'; f: number }
 	| { kind: 'leave'; c: string };
 
 const HEARD = new Set(['answered', 'failed', 'stale']);
@@ -85,8 +99,10 @@ function step_of(s: S, t: S): Step {
 			ok: t.landed[f] === 'ok',
 			keep: t.held && t.kept_from === f + 1 && !(s.held && s.kept_from === f + 1)
 		};
-	if (s.flight !== 0 && t.flight === s.flight && t.tries === s.tries + 1)
-		return { kind: 'retry', f: s.flight };
+	const paused = t.between.find((f) => !s.between.includes(f));
+	if (paused !== undefined) return { kind: 'fails', f: paused, tried: s.tries };
+	const resumed = s.between.find((f) => !t.between.includes(f));
+	if (resumed !== undefined) return { kind: 'resume', f: resumed };
 	const left = callers.find((c) => s.caller[c] === 'waiting' && t.caller[c] === 'stale');
 	if (left !== undefined) return { kind: 'leave', c: left };
 	throw new Error(`formal rig: no step from ${JSON.stringify(s)} to ${JSON.stringify(t)}`);
@@ -107,8 +123,10 @@ export const describe_step = (a: State, b: State): string => {
 			return "the kept answer's time runs out";
 		case 'lands':
 			return `flight ${step.f} ${step.ok ? `lands${step.keep ? ', kept' : ', not kept'}` : 'fails with its last try'}`;
-		case 'retry':
-			return `flight ${step.f}'s try fails, and it is tried again`;
+		case 'fails':
+			return `flight ${step.f}'s try ${step.tried} fails, and its wait starts`;
+		case 'resume':
+			return `flight ${step.f}'s wait ends, and it is tried again`;
 		default:
 			return `${step.c} leaves`;
 	}
@@ -142,11 +160,14 @@ async function walk(plan: Plan, path: number[], attempts: number): Promise<strin
 	const mono = clocks.mono;
 	clocks.mono = () => now;
 	const said = new Said();
+	const timers = new Timers(() => now);
+	const waiting = new Map<number, Timer>();
 	const flown: Flown[] = [];
 	const heard = new Map<string, Heard>(callers.map((c) => [c, { kind: 'idle' }]));
 	const leave = new Map<string, AbortController>();
 	const ended_tries = new Map<number, number>();
 	said.install();
+	timers.install();
 	try {
 		const f = flights({
 			run: (_input: void, signal, inflight) => {
@@ -155,8 +176,8 @@ async function walk(plan: Plan, path: number[], attempts: number): Promise<strin
 				const tries = at.tries;
 				return new Promise((resolve, reject) => tries.push({ resolve, reject, signal }));
 			},
-			keep: (answer) => ((answer as { keep: boolean }).keep ? 1000 : 0),
-			retry: policy({ attempts, backoff: 0, jitter: 0, deadline: Infinity })
+			keep: (answer) => ((answer as { keep: boolean }).keep ? KEEP : 0),
+			retry: policy({ attempts, backoff: WAITS, jitter: 0, deadline: Infinity })
 		});
 		for (let i = 1; i < states.length; i++) {
 			const s = states[i - 1]!;
@@ -202,7 +223,7 @@ async function walk(plan: Plan, path: number[], attempts: number): Promise<strin
 					f.drop(undefined);
 					break;
 				case 'expire':
-					now += 1000;
+					now += KEEP;
 					break;
 				case 'lands': {
 					const tr = last(step.f);
@@ -211,10 +232,28 @@ async function walk(plan: Plan, path: number[], attempts: number): Promise<strin
 					else tr.reject(new TryFailed(step.f));
 					break;
 				}
-				case 'retry': {
+				case 'fails': {
 					const tr = last(step.f);
 					if (tr === undefined) return `step ${i}: flight ${step.f} has no try out to fail`;
+					const before = new Set(timers.pending());
 					tr.reject(new TryFailed(step.f));
+					await settle();
+					const set = timers.pending().filter((x) => !before.has(x));
+					const ms = WAITS[Math.min(step.tried, WAITS.length) - 1]!;
+					if (set.length !== 1)
+						return `step ${i} (${describe_step(s, t)}): the code set ${set.length} timers, the design's wait one`;
+					const timer = set[0]!;
+					if (timer.ms !== ms || timer.due !== now + ms)
+						return `step ${i} (${describe_step(s, t)}): the wait is ${timer.ms} ms, due at ${timer.due}, in the code, ${ms} ms, due at ${now + ms}, in the design`;
+					waiting.set(step.f, timer);
+					break;
+				}
+				case 'resume': {
+					const timer = waiting.get(step.f);
+					if (timer === undefined || timer.cleared)
+						return `step ${i} (${describe_step(s, t)}): flight ${step.f} has no wait pending in the code`;
+					now = Math.max(now, timer.due);
+					timers.fire(timer);
 					break;
 				}
 				default:
@@ -224,13 +263,14 @@ async function walk(plan: Plan, path: number[], attempts: number): Promise<strin
 				if (s.landed[k] === 'out' && l !== 'out') ended_tries.set(k + 1, s.tries);
 			});
 			await settle();
-			const d = differs(t, f.peek(undefined), flown, heard, ended_tries, said);
+			const d = differs(t, f.peek(undefined), flown, heard, ended_tries, timers, said);
 			if (d !== null) return `step ${i} (${describe_step(s, t)}): ${d}`;
 		}
 		return null;
 	} catch (error) {
 		return `a step threw: ${error instanceof Error ? error.stack : String(error)}`;
 	} finally {
+		timers.uninstall();
 		said.uninstall();
 		clocks.mono = mono;
 	}
@@ -250,6 +290,7 @@ function differs(
 	flown: Flown[],
 	heard: Map<string, Heard>,
 	ended_tries: Map<number, number>,
+	timers: Timers,
 	said: Said
 ): string | null {
 	for (const [c, h] of heard) {
@@ -291,6 +332,8 @@ function differs(
 		if (n === t.flight && x.inflight.priority !== t.prio)
 			return `flight ${n} is at priority ${x.inflight.priority} in the code, ${t.prio} in the design`;
 	}
+	if (timers.pending().length !== t.waits.length)
+		return `${timers.pending().length} timers are pending in the code, ${t.waits.length} in the design (one per wait between tries)`;
 	if (said.lines.length > 0) return `the code said ${said.lines[0]!.text}`;
 	return null;
 }

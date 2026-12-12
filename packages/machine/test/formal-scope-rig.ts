@@ -1,13 +1,15 @@
 /**
- * THE SCOPE RIG (internal/notes/FORMAL.md, "Rigs"): three real scopes, `top = scope()`,
- * `mid = top.child()` and `leaf = mid.child()`, driven along every step of the design Scope
+ * THE SCOPE RIG (internal/notes/FORMAL.md, "Rigs"): four real scopes, `top = scope()`,
+ * `mid = top.child()`, `side = top.child()` (made after mid, so the newer) and
+ * `leaf = mid.child()`, driven along every step of the design Scope
  * (internal/formal/designs/Scope.tla). The lines it walks: `child()`, `defer(cleanup)` (on an open
  * scope and on a closed one), `close()` (from the app and from inside a cleanup) and `signal`. It
  * walks no listener, timer, observer, `adopt`, `task` or `await using`.
  *
  * Each walk has scopes of its own. A cleanup is the rig's own code: given as the design gives it
  * (`defer`), it does, when the code calls it, what the design's step that runs it does: nothing,
- * close a scope (and throw on what that close threw), give a scope a cleanup, or throw. Each scope's
+ * close the scope the step names (`shut`: open, closed or still closing; and throw on what that close
+ * threw), give a scope a cleanup, or throw. The app's close closes the scope its step names too. Each scope's
  * signal has a listener of the rig's that does nothing but say it aborted. A close runs to its end
  * inside the app's one call, so the rig reads ahead from the walk: the app's step and the design's
  * steps after it up to the next rest are one call of the code, and the cleanups the code runs and
@@ -22,7 +24,7 @@ export { rig_bug_plan, rig_clean_plans, rig_plan, told, type Plan } from './form
 
 export const NAME = 'Scope';
 
-const SCOPES = ['top', 'mid', 'leaf'] as const;
+const SCOPES = ['top', 'mid', 'side', 'leaf'] as const;
 type Name = (typeof SCOPES)[number];
 
 type Frame = { scope: Name; phase: string; list: number[]; errs: number[] };
@@ -34,6 +36,7 @@ type S = {
 	aborted: Record<Name, boolean>;
 	threw: number[];
 	thrown: number[];
+	shut: Name | 'none';
 };
 
 /** What the code does that the rig hears: a cleanup runs, or a scope's signal aborts. */
@@ -81,12 +84,13 @@ export const describe_step = (a: State, b: State): string => {
 	if (s.stack.length === 0) {
 		if (g !== null)
 			return `the app gives ${g.to} cleanup ${g.d}${what.length ? `: ${what.join(', ')}` : ''}`;
-		return `the app closes ${o ?? 'a closed scope'}${what.length ? `: ${what.join(', ')}` : ''}`;
+		return `the app closes ${t.shut}${o === null ? ' (closed already)' : ''}${what.length ? `: ${what.join(', ')}` : ''}`;
 	}
 	const top = s.stack[s.stack.length - 1]!;
 	if (top.phase === 'cleanups' && top.list.length > 0 && t.order.length > s.order.length) {
 		const d = t.order[s.order.length]!;
-		if (o !== null) return `cleanup ${d} closes ${o}`;
+		if (t.shut !== 'none')
+			return `cleanup ${d} closes ${t.shut}${o === null ? ' (closed already)' : ''}`;
 		if (g !== null) return `cleanup ${d} gives ${g.to} cleanup ${g.d}`;
 		if (t.threw.length > s.threw.length) return `cleanup ${d} throws`;
 		return `cleanup ${d} runs`;
@@ -108,7 +112,7 @@ function walk(plan: Plan, path: number[]): string | null {
 	const states = path.map((i) => plan.states[i]! as unknown as S);
 	const top = scope();
 	const mid = top.child();
-	const scopes: Record<Name, Scope> = { top, mid, leaf: mid.child() };
+	const scopes: Record<Name, Scope> = { top, mid, side: top.child(), leaf: mid.child() };
 	let expected: { e: Event; step: number; first: boolean }[] = [];
 	let next = 0;
 	let differed: string | null = null;
@@ -133,9 +137,8 @@ function walk(plan: Plan, path: number[]): string | null {
 		const s = states[step - 1]!;
 		const t = states[step]!;
 		if (s.stack.length === 0) return;
-		const o = opened(s, t);
 		const g = given(s, t);
-		if (o !== null) scopes[o].close();
+		if (t.shut !== 'none') scopes[t.shut].close();
 		else if (g !== null) scopes[g.to].defer(cleanup(g.d));
 		else if (t.threw.length > s.threw.length) throw new CleanupThrew(d);
 	};
@@ -158,10 +161,9 @@ function walk(plan: Plan, path: number[]): string | null {
 			let thrown: (number | string)[] | null = null;
 			if (g !== null) scopes[g.to].defer(cleanup(g.d));
 			else {
-				const which = opened(s, t) ?? SCOPES.find((x) => s.closed[x]);
-				if (which === undefined) return `step ${i}: the app closes no scope`;
+				if (t.shut === 'none') return `step ${i}: the app closes no scope`;
 				try {
-					scopes[which].close();
+					scopes[t.shut].close();
 					thrown = [];
 				} catch (error) {
 					thrown = throws_in(error);

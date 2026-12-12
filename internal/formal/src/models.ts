@@ -319,13 +319,14 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'Scope',
 		code: ['packages/machine/src/scope.ts'],
-		states: 5831,
+		states: 53125,
 		constants: { Cleanups: '{1, 2, 3}' },
 		invariants: ['RunsOnce', 'NothingLeft', 'NewestFirst'],
 		properties: [
 			'ChildFirst',
 			'AtOnceWhenClosed',
 			'ChildrenBeforeSignal',
+			'SiblingsNewestFirst',
 			'SignalBeforeRest',
 			'ThrowsWhatThrew'
 		],
@@ -367,6 +368,11 @@ export const MODELS: readonly Model[] = [
 				what: 'a cleanup given to a closed parent while its child is still closing is held until the child is done, instead of running at once'
 			},
 			{
+				name: 'siblings_oldest_first',
+				breaks: 'SiblingsNewestFirst',
+				what: 'a close closes its children oldest first'
+			},
+			{
 				name: 'abort_first',
 				breaks: 'ChildrenBeforeSignal',
 				what: "a close aborts its scope's signal as it starts, before its children are closed"
@@ -399,7 +405,7 @@ export const MODELS: readonly Model[] = [
 		],
 		today: [],
 		rig: {
-			sizes: { Cleanups: '{1, 2, 3}' },
+			sizes: { Cleanups: '{1, 2}' },
 			rests: (s) => (s.stack as unknown[]).length === 0,
 			test: 'packages/machine/test/formal-scope.node.test.ts',
 			apart: 'packages/machine/test/formal-scope.node.test.ts',
@@ -414,10 +420,17 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'Flights',
 		code: ['packages/machine/src/flights.ts'],
-		states: 29755,
+		states: 62481,
 		constants: { Callers: '{"c1", "c2"}', MaxFlights: '3', Attempts: '2' },
 		invariants: ['OneFlight', 'KeptIsAnAnswer', 'NoCallerHangs', 'LastOutStops', 'RaisedToCallers'],
-		properties: ['FreshStarts', 'KeptBeside', 'FailsAfterLastTry', 'FailureToAll', 'NeverLowered'],
+		properties: [
+			'FreshStarts',
+			'KeptBeside',
+			'FailsAfterLastTry',
+			'NoTryAfterEnd',
+			'FailureToAll',
+			'NeverLowered'
+		],
 		liveness: ['CallerHears'],
 		bugs: [
 			{
@@ -469,6 +482,11 @@ export const MODELS: readonly Model[] = [
 				name: 'fail_first_try',
 				breaks: 'FailsAfterLastTry',
 				what: 'a flight fails with its first failed try, though its retry policy gives more tries'
+			},
+			{
+				name: 'drop_keeps_wait',
+				breaks: 'NoTryAfterEnd',
+				what: "a drop does not cancel the wait between a flight's tries, so the dropped flight runs another try when it ends"
 			},
 			{
 				name: 'failure_stales_joiners',

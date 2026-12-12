@@ -9,9 +9,11 @@ It breaks FailureToAll.
      flight = 0
      late = {}
      joined = [c1 |-> 0, c2 |-> 0]
+     waits = {}
      held = FALSE
      caller = [c1 |-> "idle", c2 |-> "idle"]
      tries = 0
+     between = {}
      ask = [c1 |-> 0, c2 |-> 0]
 2. Gets.
      landed: <<"unborn", "unborn", "unborn">>
@@ -30,9 +32,18 @@ It breaks FailureToAll.
      caller: [c1 |-> "waiting", c2 |-> "idle"]
        -> [c1 |-> "waiting", c2 |-> "waiting"]
 4. Try fails.
+     waits: {}
+       -> {1}
+     between: {}
+       -> {1}
+5. Wait ends.
+     waits: {1}
+       -> {}
      tries: 1
        -> 2
-5. Lands.
+     between: {1}
+       -> {}
+6. Lands.
      landed: <<"out", "unborn", "unborn">>
        -> <<"failed", "unborn", "unborn">>
      flight: 1

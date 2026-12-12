@@ -20,6 +20,10 @@ RunsAtOnce(runs) == runs = 1
 \* signal, then the rest."
 ChildClosedFirst(child_closed, child_holds) == child_closed /\ child_holds = 0
 
+\* The module's JSDoc: "Closing it closes its children first (newest first)": as a close closes one
+\* of its children, every newer one is closed.
+NewerClosedFirst(newer_closed) == newer_closed
+
 \* close(): "Children first, then the signal, then the rest." / The module's JSDoc: "Closing it
 \* closes its children first (newest first), then aborts its `signal`, then lets go of what it holds
 \* (listeners, timers) and runs its cleanups": a cleanup the close runs, it runs once the signal

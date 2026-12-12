@@ -9,9 +9,11 @@ It breaks KeptIsAnAnswer.
      flight = 0
      late = {}
      joined = [c1 |-> 0, c2 |-> 0]
+     waits = {}
      held = FALSE
      caller = [c1 |-> "idle", c2 |-> "idle"]
      tries = 0
+     between = {}
      ask = [c1 |-> 0, c2 |-> 0]
 2. Gets.
      landed: <<"unborn", "unborn", "unborn">>

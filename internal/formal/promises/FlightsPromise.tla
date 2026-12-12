@@ -1,5 +1,6 @@
 ---- MODULE FlightsPromise ----
-\* What a flights owes its callers, from packages/machine/README.md, with no mechanism.
+\* What a flights owes its callers, from packages/machine/README.md and the JSDoc of
+\* packages/machine/src/flights.ts, with no mechanism.
 EXTENDS Prelude
 
 \* "Keyed async work that callers share: one flight per key at a time." / README: "One in-flight
@@ -27,10 +28,15 @@ FreshRuns(waits, started_by_it) == waits /\ started_by_it
 \* shows it) until the new one lands, and stays when the new one fails or is not kept."
 KeptStays(kept) == kept
 
-\* `retries`: "Tries again at once, inside one flight, before it fails." / flights(): "A failure
-\* (after the tries its `retry` policy gives, inside the one flight) fails every caller that joined
-\* it": a flight fails with its last try, never sooner.
+\* flights(): "A failure (after the tries its `retry` policy gives, inside the one flight) fails
+\* every caller that joined it" / `retry`: "How a failed run is tried again, inside one flight,
+\* before it fails": a flight fails with its last try, never sooner.
 FailsAfterLastTry(tried, attempts) == tried = attempts
+
+\* `retry`: "its tries, the waits between them" / flights(): "ending the flight (a drop, the last
+\* caller gone, a fresh flight in its place) closes that scope, which aborts the work": a flight
+\* ended in a wait between its tries runs no try after it.
+EndedTriesNoMore(no_try) == no_try
 
 \* "A failure is never kept. Every caller of a failed flight gets the failure."
 GetsTheFailure(heard) == heard = "failed"
