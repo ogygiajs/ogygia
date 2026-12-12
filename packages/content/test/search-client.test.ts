@@ -254,6 +254,67 @@ describe('SearchClient: a query is answered or rejected, never left waiting', ()
 	});
 });
 
+describe('SearchClient: a worker is never ended while it still loads its code (#2841)', () => {
+	beforeEach(() => vi.stubGlobal('Worker', FakeWorker));
+	afterEach(() => {
+		vi.useRealTimers();
+		vi.unstubAllGlobals();
+	});
+
+	it('a client destroyed while its worker still loads leaves the worker alone until it has loaded, then ends it', () => {
+		const s = new SearchClient();
+		const w = FakeWorker.last!;
+		s.destroy();
+		expect(w.terminated).toBe(false);
+		w.answer({ type: 'up' });
+		expect(w.terminated).toBe(true);
+	});
+
+	it('a destroyed client’s rejections do not wait for its worker to load', async () => {
+		const s = new SearchClient();
+		const waiting = s.query('install');
+		s.destroy();
+		expect((await within(waiting)).settled).toBe('rejected');
+		expect((await within(s.ready)).settled).toBe('rejected');
+	});
+
+	it('a worker that never loads still ends: on its error', () => {
+		const s = new SearchClient();
+		const w = FakeWorker.last!;
+		s.destroy();
+		w.crash('could not load');
+		expect(w.terminated).toBe(true);
+	});
+
+	it('a worker that never loads still ends: when the wait for it runs out', () => {
+		vi.useFakeTimers();
+		const s = new SearchClient();
+		const w = FakeWorker.last!;
+		s.destroy();
+		vi.advanceTimersByTime(9_999);
+		expect(w.terminated).toBe(false);
+		vi.advanceTimersByTime(1);
+		expect(w.terminated).toBe(true);
+	});
+
+	it('a new client after a destroy starts its own worker: the one being ended gets no query', async () => {
+		const s = new SearchClient();
+		const old = FakeWorker.last!;
+		s.destroy();
+		const next = new SearchClient();
+		const w = FakeWorker.last!;
+		expect(w).not.toBe(old);
+		const q = next.query('install');
+		w.answer({ type: 'ready' });
+		w.answer({ type: 'result', id: (w.queries()[0] as { id: number }).id, hits: [] });
+		expect(await within(q)).toEqual({ settled: 'resolved', v: [] });
+		expect(old.queries()).toEqual([]);
+		old.answer({ type: 'ready' });
+		expect(old.terminated).toBe(true);
+		expect(w.terminated).toBe(false);
+	});
+});
+
 describe('the search worker: a failed query is answered with its id', () => {
 	let posted: Message[] = [];
 	const self_fake = {
@@ -267,6 +328,11 @@ describe('the search worker: a failed query is answered with its id', () => {
 		vi.stubGlobal('self', self_fake);
 	});
 	afterEach(() => vi.unstubAllGlobals());
+
+	it('the worker says it is up once its code has loaded, before it loads any index', async () => {
+		await import('../src/site/search-worker.ts');
+		expect(posted).toEqual([{ type: 'up' }]);
+	});
 
 	it('the index failed to build: a query is answered `error` with ITS id', async () => {
 		vi.stubGlobal('fetch', async () => new Response('nope', { status: 404 }));
