@@ -1,0 +1,22 @@
+Policy, with the planted bug wait_never_ends: the timer of a wait between tries is never set, so the tries never go on and never answer
+It leaves the design stuck.
+
+1. It starts.
+     phase = "trying"
+     aborted = FALSE
+     landed = FALSE
+     answer = "none"
+     now = 0
+     failed_at = 0
+     fired = FALSE
+     left = FALSE
+     due = 0
+     tries = 1
+2. Try fails.
+     tries: 1
+       -> 2
+3. Try fails.
+     phase: "trying"
+       -> "waiting"
+     due: 0
+       -> 2

@@ -213,6 +213,25 @@ export const LEAST: Readonly<Record<string, Readonly<Record<string, Least>>>> = 
 	Flights: { Callers: { whole: 2 }, MaxFlights: 3, Attempts: 2 },
 	Stage: { MaxSteps: 3 },
 	World: { Keys: 3, KeysKept: 2, MaxMoves: 3 },
+	Cache: {
+		Keys: 3,
+		Pinned: { is: '{1}', why: 'one key whose values are pinned, beside two a set may let go' },
+		Max: 2,
+		MaxSets: 3,
+		MaxStamp: 1
+	},
+	CacheNotices: { Keys: 3, Max: 2, MaxSets: 3 },
+	Registry: { Owners: 2, MaxAdds: 3 },
+	KeyedRegistry: { Owners: 2, Keys: 2, MaxSets: 3 },
+	Policy: {
+		Attempts: 4,
+		FirstWait: { is: '0', why: 'a wait of 0: the next try goes out at once, with no timer' },
+		LastWait: {
+			is: '2',
+			why: 'a wait of 2 ticks, repeated past the list: with a deadline of 7 a fifth try still fits, and a try out longer leaves too little time to wait'
+		},
+		Deadline: 7
+	},
 	Queue: { Jobs: 3, Max: 1 },
 	Outbox: { Items: { whole: 3 }, Attempts: 2 },
 	Lock: { Owners: { whole: 3 }, MaxTokens: 4, MaxAsks: 3 },

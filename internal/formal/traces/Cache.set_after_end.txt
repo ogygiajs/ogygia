@@ -1,0 +1,22 @@
+Cache, with the planted bug set_after_end: an ended cache still keeps a value set after its end
+It breaks KeepsNothing.
+
+1. It starts.
+     made = <<>>
+     ans = "none"
+     last = <<>>
+     uses = <<>>
+     held = <<>>
+     ended = FALSE
+2. End.
+     ended: FALSE
+       -> TRUE
+3. Set.
+     made: <<>>
+       -> <<[k |-> 1, st |-> 0, pin |-> TRUE]>>
+     ans: "none"
+       -> "true"
+     uses: <<>>
+       -> <<1>>
+     held: <<>>
+       -> <<[v |-> 1, aged |-> FALSE]>>

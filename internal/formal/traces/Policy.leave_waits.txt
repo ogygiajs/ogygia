@@ -1,0 +1,25 @@
+Policy, with the planted bug leave_waits: the caller's signal does not end a wait between tries, so the next try still goes out
+It breaks LeftStale.
+
+1. It starts.
+     phase = "trying"
+     aborted = FALSE
+     landed = FALSE
+     answer = "none"
+     now = 0
+     failed_at = 0
+     fired = FALSE
+     left = FALSE
+     due = 0
+     tries = 1
+2. Try fails.
+     tries: 1
+       -> 2
+3. Try fails.
+     phase: "trying"
+       -> "waiting"
+     due: 0
+       -> 2
+4. Leaves.
+     left: FALSE
+       -> TRUE

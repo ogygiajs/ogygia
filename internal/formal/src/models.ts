@@ -63,7 +63,7 @@ export interface Rig {
 }
 
 /** No rig drives @ogygia/machine's code along this design yet (Queue, Outbox, Mailbox, Scope,
- *  Flights, Stage and World have one). */
+ *  Flights, Stage, World, Cache, CacheNotices, Registry, KeyedRegistry and Policy have one). */
 const MACHINE_UNRIGGED =
 	'no rig drives @ogygia/machine along this design yet: its `today` is read from the code by hand';
 
@@ -734,6 +734,329 @@ export const MODELS: readonly Model[] = [
 			test: 'packages/machine/test/formal-world.node.test.ts',
 			apart: 'packages/machine/test/formal-world-apart.node.test.ts',
 			unseen: {}
+		}
+	},
+	{
+		name: 'Cache',
+		code: ['packages/machine/src/cache.ts', 'packages/machine/src/lru.ts'],
+		states: 16950,
+		constants: { Keys: '{1, 2, 3}', Pinned: '{1}', Max: '2', MaxSets: '3', MaxStamp: '1' },
+		invariants: ['Bounded', 'KeepsNothing'],
+		properties: ['ExpiredFirst', 'LeastRecentFirst', 'PinnedStays', 'NeverOlder'],
+		liveness: [],
+		bugs: [
+			{
+				name: 'no_room',
+				breaks: 'Bounded',
+				what: 'a set past `max` keeps its value without letting any go'
+			},
+			{
+				name: 'size_before_age',
+				breaks: 'ExpiredFirst',
+				what: 'a set past `max` lets the least recently used go for size before the values past their age'
+			},
+			{
+				name: 'mru_first',
+				breaks: 'LeastRecentFirst',
+				what: 'past `max` the most recently used goes first'
+			},
+			{
+				name: 'get_no_use',
+				breaks: 'LeastRecentFirst',
+				what: 'a get is no use, so a value just read goes for size before one read longer ago'
+			},
+			{
+				name: 'peek_uses',
+				breaks: 'LeastRecentFirst',
+				what: 'a peek is a use, so a value only peeked at stays while one read since goes for size'
+			},
+			{
+				name: 'size_takes_pinned',
+				breaks: 'PinnedStays',
+				what: 'a pinned value goes for size like any other'
+			},
+			{
+				name: 'stamp_ignored',
+				breaks: 'NeverOlder',
+				what: 'a value made at an older stamp replaces the newer one its key holds'
+			},
+			{
+				name: 'set_after_end',
+				breaks: 'KeepsNothing',
+				what: 'an ended cache still keeps a value set after its end'
+			},
+			{
+				name: 'timer_never_set',
+				breaks: DEADLOCK,
+				what: 'no timer is set for the values past their age, so they are held for ever'
+			}
+		],
+		unread: {
+			'CachePromise!HeardInOrder': 'the notices are CacheNotices: Cache models what goes and why',
+			'CachePromise!Went': 'the notices are CacheNotices: Cache models what goes and why',
+			'CachePromise!Heard': 'the notices are CacheNotices: Cache models what goes and why',
+			'CachePromise!SaidOnce': 'the notices are CacheNotices: Cache models what goes and why'
+		},
+		today: [],
+		rig: {
+			sizes: { Keys: '{1, 2, 3}', Pinned: '{1}', Max: '2', MaxSets: '3', MaxStamp: '0' },
+			bug_sizes: { stamp_ignored: { MaxStamp: '1' } },
+			rests: (s) => !(s.held as { aged: boolean }[]).some((e) => e.aged),
+			test: 'packages/machine/test/formal-cache.node.test.ts',
+			apart: 'packages/machine/test/formal-cache-apart.node.test.ts',
+			unseen: {
+				timer_never_set:
+					'it leaves the design stuck: from where it forks no walk reaches a rest, so none can be drawn. Every value past its age is let go by the timer on the main walks, and code that sets no timer for one is seen there'
+			}
+		}
+	},
+	{
+		name: 'CacheNotices',
+		code: ['packages/machine/src/cache.ts'],
+		states: 9581,
+		constants: { Keys: '{1, 2, 3}', Max: '2', MaxSets: '3' },
+		invariants: ['HeardInOrder', 'SaidOnce'],
+		properties: [],
+		liveness: ['AllHeard'],
+		bugs: [
+			{
+				name: 'tell_newest_first',
+				breaks: 'HeardInOrder',
+				what: 'the notices due are told newest first'
+			},
+			{
+				name: 'nested_tell',
+				breaks: 'HeardInOrder',
+				what: 'what a set or delete inside a notice lets go is told before the notices already due'
+			},
+			{
+				name: 'again_noticed',
+				breaks: 'HeardInOrder',
+				what: "the same value set again is noticed 'delete', though it stays"
+			},
+			{
+				name: 'throw_unsaid',
+				breaks: 'SaidOnce',
+				what: 'a notice that throws is caught and never reported'
+			},
+			{
+				name: 'throw_stops_rest',
+				breaks: 'AllHeard',
+				what: 'a notice that throws drops the notices due after it, so those values are never heard'
+			},
+			{
+				name: 'throw_ends_call',
+				breaks: DEADLOCK,
+				what: 'a notice that throws ends the call that tells them, so the notices due after it wait for the next call'
+			}
+		],
+		unread: {
+			'CachePromise!Bounded': 'what goes and why is Cache: CacheNotices models the notices',
+			'CachePromise!ExpiredFirst': 'what goes and why is Cache: CacheNotices models the notices',
+			'CachePromise!LeastRecentFirst':
+				'what goes and why is Cache: CacheNotices models the notices',
+			'CachePromise!PinnedStays': 'what goes and why is Cache: CacheNotices models the notices',
+			'CachePromise!NeverOlder': 'what goes and why is Cache: CacheNotices models the notices',
+			'CachePromise!KeepsNothing': 'what goes and why is Cache: CacheNotices models the notices'
+		},
+		today: [],
+		rig: {
+			sizes: { Keys: '{1, 2, 3}', Max: '2', MaxSets: '3' },
+			rests: (s) => s.fn === 'none',
+			test: 'packages/machine/test/formal-cache.node.test.ts',
+			apart: 'packages/machine/test/formal-cache-apart.node.test.ts',
+			unseen: {}
+		}
+	},
+	{
+		name: 'Registry',
+		code: ['packages/machine/src/registry.ts'],
+		states: 18394,
+		constants: { Owners: '{1, 2}', MaxAdds: '3' },
+		invariants: ['HeldWhileOpen'],
+		properties: ['InAddOrder', 'WalkSafe', 'SnapshotNow', 'NotCutShort', 'CopiesNothing'],
+		liveness: [],
+		bugs: [
+			{
+				name: 'add_to_ended',
+				breaks: 'HeldWhileOpen',
+				what: 'an add with an owner that already ended is held, and nothing ever lets it go'
+			},
+			{
+				name: 'removal_noop',
+				breaks: 'HeldWhileOpen',
+				what: 'the removal add gave back does nothing, so the entry stays until its owner ends'
+			},
+			{
+				name: 'end_takes_all',
+				breaks: 'HeldWhileOpen',
+				what: "an owner's end lets go every entry, its own and those of owners still open"
+			},
+			{
+				name: 'walk_by_owner',
+				breaks: 'InAddOrder',
+				what: "a walk gives each owner's entries together, the owners in turn, so an older entry of the next owner comes after a newer one"
+			},
+			{
+				name: 'walk_gives_removed',
+				breaks: 'WalkSafe',
+				what: 'a walk still gives an entry removed before the walk reached it'
+			},
+			{
+				name: 'snap_stale',
+				breaks: 'SnapshotNow',
+				what: 'a removal leaves the kept snapshot as it was, so the next snapshot still holds the entry removed'
+			},
+			{
+				name: 'snap_live',
+				breaks: 'NotCutShort',
+				what: 'a walk of a snapshot passes over an entry removed during the walk'
+			},
+			{
+				name: 'snap_always_copies',
+				breaks: 'CopiesNothing',
+				what: 'snapshot() copies the entries again though nothing changed since the last'
+			}
+		],
+		owes_nothing:
+			"every step is the app's: an add, a removal, an owner's end and each step of a walk are each one synchronous call, so nothing is left in flight between steps",
+		unread: {
+			'RegistryPromise!KeyHolds': 'a keyed registry is KeyedRegistry: Registry models add()',
+			'RegistryPromise!LastSetOrder': 'a keyed registry is KeyedRegistry: Registry models add()'
+		},
+		today: [],
+		rig: {
+			sizes: { Owners: '{1, 2}', MaxAdds: '2' },
+			bug_sizes: { walk_by_owner: { MaxAdds: '3' } },
+			rests: () => true,
+			test: 'packages/machine/test/formal-registry.node.test.ts',
+			apart: 'packages/machine/test/formal-registry-apart.node.test.ts',
+			unseen: {}
+		}
+	},
+	{
+		name: 'KeyedRegistry',
+		code: ['packages/machine/src/registry.ts'],
+		states: 6484,
+		constants: { Owners: '{1, 2}', Keys: '{1, 2}', MaxSets: '3' },
+		invariants: ['KeyHolds', 'LastSetOrder'],
+		properties: [],
+		liveness: [],
+		bugs: [
+			{
+				name: 'set_after_end',
+				breaks: 'KeyHolds',
+				what: 'a set with an owner that already ended replaces what the key held, and nothing ever lets it go'
+			},
+			{
+				name: 'end_takes_key',
+				breaks: 'KeyHolds',
+				what: "an owner's end lets go every key it ever set, so a key set again by another owner since is lost"
+			},
+			{
+				name: 'old_removal_takes_new',
+				breaks: 'KeyHolds',
+				what: 'the removal of a set the key has since replaced lets the newer definition go'
+			},
+			{
+				name: 'reset_keeps_place',
+				breaks: 'LastSetOrder',
+				what: 'a key set again keeps its place in the order instead of moving to the back'
+			}
+		],
+		owes_nothing:
+			"every step is the app's: a set, a removal and an owner's end are each one synchronous call, so nothing is left in flight between steps",
+		unread: {
+			'RegistryPromise!HeldWhileOpen':
+				'the entries of add() are Registry: KeyedRegistry models set()',
+			'RegistryPromise!InAddOrder': 'the entries of add() are Registry: KeyedRegistry models set()',
+			'RegistryPromise!WalkSafe': 'the entries of add() are Registry: KeyedRegistry models set()',
+			'RegistryPromise!SnapshotNow':
+				'the entries of add() are Registry: KeyedRegistry models set()',
+			'RegistryPromise!NotCutShort':
+				'the entries of add() are Registry: KeyedRegistry models set()',
+			'RegistryPromise!CopiesNothing':
+				'the entries of add() are Registry: KeyedRegistry models set()'
+		},
+		today: [],
+		rig: {
+			sizes: { Owners: '{1, 2}', Keys: '{1, 2}', MaxSets: '3' },
+			rests: () => true,
+			test: 'packages/machine/test/formal-registry.node.test.ts',
+			apart: 'packages/machine/test/formal-registry-apart.node.test.ts',
+			unseen: {}
+		}
+	},
+	{
+		name: 'Policy',
+		code: ['packages/machine/src/policy.ts'],
+		states: 223,
+		constants: { Attempts: '4', FirstWait: '0', LastWait: '2', Deadline: '7' },
+		invariants: ['TriesCapped', 'TryAborted', 'LeftStale'],
+		properties: ['WaitBefore', 'NoneAfterDeadline', 'Answers'],
+		liveness: ['Answered'],
+		bugs: [
+			{
+				name: 'wait_next_slot',
+				breaks: 'WaitBefore',
+				what: 'the wait after try n is the one the list holds for try n + 1, so the first wait is skipped'
+			},
+			{
+				name: 'last_wait_zero',
+				breaks: 'WaitBefore',
+				what: 'past the end of the list the wait is 0 instead of its last one repeated'
+			},
+			{
+				name: 'one_more_try',
+				breaks: 'TriesCapped',
+				what: 'the tries stop one past `attempts`'
+			},
+			{
+				name: 'no_early_out',
+				breaks: 'NoneAfterDeadline',
+				what: 'a wait that ends at or past the deadline is still waited, so a try can start after the deadline'
+			},
+			{
+				name: 'deadline_keeps_try',
+				breaks: 'TryAborted',
+				what: 'the deadline does not abort the try out, which goes on and may still answer'
+			},
+			{
+				name: 'leave_waits',
+				breaks: 'LeftStale',
+				what: "the caller's signal does not end a wait between tries, so the next try still goes out"
+			},
+			{
+				name: 'leave_times_out',
+				breaks: 'Answers',
+				what: "the caller's signal ends the tries with a TimeoutError instead of STALE"
+			},
+			{
+				name: 'error_at_deadline',
+				breaks: 'Answers',
+				what: "a wait that would pass the deadline throws the last try's error instead of a TimeoutError, though tries were left"
+			},
+			{
+				name: 'last_fail_unanswered',
+				breaks: 'Answered',
+				what: 'the last try failing ends the tries without throwing, so the caller waits for ever'
+			},
+			{
+				name: 'wait_never_ends',
+				breaks: DEADLOCK,
+				what: 'the timer of a wait between tries is never set, so the tries never go on and never answer'
+			}
+		],
+		today: [],
+		rig: {
+			sizes: { Attempts: '4', FirstWait: '0', LastWait: '2', Deadline: '7' },
+			rests: (s) => s.answer !== 'none',
+			test: 'packages/machine/test/formal-policy.node.test.ts',
+			apart: 'packages/machine/test/formal-policy-apart.node.test.ts',
+			unseen: {
+				wait_never_ends:
+					'it leaves the design stuck: from where it forks no walk reaches a rest, so none can be drawn. Every wait between tries is walked on the main walks, and code that sets no timer for one is seen there'
+			}
 		}
 	},
 	{

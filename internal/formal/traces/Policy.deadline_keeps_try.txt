@@ -1,0 +1,19 @@
+Policy, with the planted bug deadline_keeps_try: the deadline does not abort the try out, which goes on and may still answer
+It breaks TryAborted.
+
+1. It starts.
+     phase = "trying"
+     aborted = FALSE
+     landed = FALSE
+     answer = "none"
+     now = 0
+     failed_at = 0
+     fired = FALSE
+     left = FALSE
+     due = 0
+     tries = 1
+2. Deadline comes.
+     now: 0
+       -> 7
+     fired: FALSE
+       -> TRUE
