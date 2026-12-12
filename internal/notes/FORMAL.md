@@ -382,6 +382,8 @@ state graph, and after each step compares what the code shows with the design's 
 | RewriteScan   | `packages/rewrite/test/formal-rewrite-scan.test.ts`     | 7 pieces of markup, 3 elements deep                    | 3476   | 6851  | 2905  |
 | SignedHop     | `packages/federation/test/formal-signed-hop.test.ts`    | 1 call, 2 deliveries, a memory of 1, 2 ticks           | 313    | 1285  | 981   |
 | PeerMount     | `packages/federation/test/formal-peer-mount.test.ts`    | 2 reads, 1 change of the peer, 1 origin, no POST       | 947    | 5511  | 2671  |
+| ThawNotices   | `packages/federation/test/formal-thaw-notices.test.ts`  | 2 peers, 4 tries                                       | 741    | 1937  | 473   |
+| DeployThaw    | `packages/federation/test/formal-deploy-thaw.test.ts`   | 2 peers, 10 rounds                                     | 239    | 314   | 72    |
 | Queue         | `packages/machine/test/formal-queue.node.test.ts`       | 2 jobs, 1 place                                        | 554    | 1133  | 408   |
 | Outbox        | `packages/machine/test/formal-outbox.node.test.ts`      | 2 items, 2 tries                                       | 1466   | 2996  | 1528  |
 | Mailbox       | `packages/machine/test/formal-mailbox.node.test.ts`     | 2 handlers, 1 wait each                                | 1492   | 2651  | 1014  |
@@ -525,6 +527,45 @@ status, the view and the version the step shows), the POST out and the origin it
 `check` on every pull request; its walks from where each bug forks (about 440,000 steps, 6 minutes)
 are `formal-peer-mount-forks.test.ts`, run in `formal-rig` and left out of every other run, and the
 code they drive (`peer.ts`, `mount.ts`, `serve.ts`) is that job's input.
+
+The federation's thaw rigs, ThawNotices and DeployThaw, run in Node, in the federation's own tests.
+The ThawNotices rig walks the real `broadcast_thaw` over the real outbox of publish notices
+(`post_thaw`, `peer_fetch`, the peer policy of 4 tries), from a real federation with two peers.
+Each try is a `fetch` the rig holds until the design's step answers it. Peer `p1` is a real
+receiver: a second real federation, whose thaw handle (`serve_federation` on the signed POST the
+producer sent) answers each try, its store the rig's `invalidate` hook, which applies the notice or
+throws as the step says. Peer `p2` is the rig's own receiver, which keeps the ids it applied. A try
+refused is the receiver's 503, a try never answered is its 5 s timer fired, and a lost answer is the
+receiver's answer dropped and the `fetch` rejected. What `p1` passes on to its own peers is answered
+at once and is not the design's. The realm's timers and clock are the rig's (`Timers`, in
+`formal-rig.ts`), and its random is 0, so each wait between tries must be one timer of the policy's
+wait after that try. The clock keeps each peer's own time, as each send runs on its own and the
+policy's deadline counts from its start: a try never answered moves its peer's time on by the try's
+5 s before its timer fires, and a wait ends when it is due. After each step it compares each peer's tries and whether one is out, the
+notice's id on each, what each receiver applied, each `federation_thaw_notice_failed` by the peer it
+names, the timers pending (each send's deadline, and its wait), and the peers the broadcast's answer
+names. The DeployThaw rig walks the real `deploy_thaw_check` and its `deploy thaw` machine: an app
+that exposes a table or one that exposes nothing, a request a call of `deploy_thaw_check`, the store
+the rig's `lastBuild` hook, which keeps its record of the last build as postrender's does (the build
+before, this build, none): each call is held until the step answers it from the record and moves the
+record, or throws, before the record moved or after (its write landed and its answer was lost), and
+each peer's send the outbox's `put`, held until the step ends it taken or given up (the
+outbox's own tries are ThawNotices'). The wait after a try passes by moving the rig's clock to 30 s
+after the check that left the thaw to be tried again ended. After each step it compares the
+machine's state and the thaw it owes (heard through `observe()`), the store's calls, each peer's
+sends, the notice ids sent, the first request's promise, and each
+`federation_deploy_thaw_undelivered` with the peers it names; then it makes a request the design
+does not count, which must join the check running, or start nothing once done or a millisecond
+before the wait passed. Where the design takes a step of the code's own that no input starts (an app
+that exposes nothing ends its check, a round whose sends all ended ends), the code takes it in the
+same run of microtasks, so the rig compares after it. Both rigs' walks take under a second, in the
+federation's `check`; their forks and walks told apart (`formal-thaw-notices-forks.test.ts`,
+`formal-thaw-notices-apart.test.ts`, `formal-deploy-thaw-forks.test.ts`,
+`formal-deploy-thaw-apart.test.ts`, a few seconds in all) run in `formal-rig` and are left out of
+every other run, and the code they drive (`federate.ts`, `hop.ts`, `serve.ts`) is that job's input.
+The DeployThaw rig walks `put_lands_lost` in `today` (#2853): a store whose write of this build
+landed and whose answer was then lost is asked again on the retry, hears this build, and the thaw is
+never sent. Taken out of `today`, the rig fails at the store's next answer.
 
 The machine's rigs, Queue, Outbox and Mailbox, run in Node, in `@ogygia/machine`'s own tests
 (`*.node.test.ts`, so the browser runs leave them out), and that `check` reads the formal area
@@ -683,8 +724,8 @@ Only a model with a `rig` has its `today` held to the code. Every other model sa
 (`unrigged`), and its `today` is what was read from the code by hand, which nothing checks. The
 type says it (a model has a `rig` or an `unrigged`, never both, never neither), and `pnpm formal`
 prints which, per model. Today RegionWake, KeptFacts, DevServers, CookieCarry, Navigation,
-RewriteScan, SignedHop, PeerMount, Queue, Outbox, Mailbox, Scope, Flights, Stage, World, Cache,
-CacheNotices, Registry, KeyedRegistry and Policy have a rig: the other machine models,
+RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, Queue, Outbox, Mailbox, Scope, Flights,
+Stage, World, Cache, CacheNotices, Registry, KeyedRegistry and Policy have a rig: the other machine models,
 RegionHole, PageRetry, HydrateDrain and PageLookup are unrigged.
 
 ## Read a trace
@@ -1068,10 +1109,49 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   is not the peer's JSON document, a POST the peer applied whose answer was lost, a notice that
   arrives while its copy applies, `mount.kit()`, the per-request claims (one key), and more than one
   process.
-- **Not modelled yet** in the federation: the thaw notices' outbox (their sends, retries and
-  give-up), the deploy thaw's machine (`federation_serve_deploy_thaw`, generated but read by no
-  design), deferred holes over federation (the shell's capability, renewed once), a static widget's
-  boundary card (`peer-unreachable.test.ts`), the peer probe, and shared state.
+- **ThawNotices** (`designs/ThawNotices.tla`, from the federation docs' Cross-app thaw page
+  (Delivery, Receiving), the JSDoc of `broadcast_thaw` and the outbox's README): a publish's notice
+  to each of two peers, through the outbox of publish notices. Each peer's send goes on its own; a
+  try is taken (the peer applies it, or answers a copy of one it applied as taken), refused (its
+  store failed: a 503, nothing kept), never answered, or applied with its answer lost; a failed try
+  waits and goes again while tries are left, and past the last the peer is given up. It says a
+  publish sends to every peer at once (`EveryPeer`), a peer is tried up to 4 times (`TriedUpTo`), a
+  peer given up is said with `federation_thaw_notice_failed` once (`GiveUpSaid`) and only such a
+  peer (`SaidOnlyMissed`), a peer counted as taken applied it (`TookMeansApplied`), a peer applies
+  a notice once (`AppliedOnce`) and keeps its id only once applied (`KeepsOnlyApplied`), the
+  broadcast names exactly the peers given up (`MissedNamed`), every send ends (`Settles`) and the
+  broadcast answers (`Answered`). It does not say: the waits' lengths and their jitter, and the
+  policy's 30 s deadline (Policy's; the rig holds the waits and the 5 s a try waits), a put of a
+  notice to a peer whose send of it is still out (Outbox's), the receiver's 10 minutes and 10 000
+  ids, a notice passed on to the receiver's own peers (the hop chain and its cap of 4), a copy that
+  arrives while its notice applies, the dedupe of a notice that two peers forward (the docs'
+  triangle), a redirect or a signature refusal (a refusal here is only the store's 503 for a notice
+  the peer has not applied, so a 401 or a redirect after a lost answer is not walked), and the outbox of deploy
+  notices, which is the same outbox with its give-up said by the deploy thaw instead (DeployThaw).
+- **DeployThaw** (`designs/DeployThaw.tla`, over the `federation_serve_deploy_thaw` machine read
+  from its generated module, from the Cross-app thaw page's Deploys and the deploy check's JSDoc):
+  an app that exposes something or nothing; a federation request starts the check, joins the one
+  running, or does nothing; the store answers the build it saw last (the build before, this one, or
+  none) and moves its record, or fails before or after its record moved; each peer's send ends taken or given up; a round ends; the
+  30 s wait passes. It says only producers send (`OnlyProducers`), a notice goes out only once the
+  store said another build (`NewBuild`), the store answers once (`AskedOnce`), every round carries
+  one id (`SameId`), each round goes to every peer first and then only to those that missed the
+  round before (`SentTo`), at most 10 rounds (`RoundsCapped`), the warning names the peers that
+  missed the last of them (`Named`), a check is done for good only when the store held no other
+  build at the deploy, every peer took the notice, or the warning was said (`NeverLost`, #198;
+  #2853 for a store that failed after its record moved), a check tried again
+  starts only once the wait passed (`AfterWait`), and every check ends (`CheckEnds`). Its sizes are
+  the code's own (`Rounds` 10, fixed by `DEPLOY_THAW_ROUNDS`), at 453 states. It does not say:
+  `deploy: 'manual'`, other instances of the app sharing the store (one instance asks it here; the
+  docs' "one instance sends it" rests on the store moving its record, which is the store's), the
+  outbox's own tries inside a send (ThawNotices), a request that is no federation request, how
+  long past the 30 s the next request comes (one step: the wait passes), an app with no postrender
+  (`fed_app()` null: the check ends done, as with no build remembered), and postrender keeping a
+  failed deploy check for its own 30 s and sharing it with the page path, so a retry can hear that
+  kept failure (here a retry after the wait always asks the store anew).
+- **Not modelled yet** in the federation: deferred holes over federation (the shell's capability,
+  renewed once), a static widget's boundary card (`peer-unreachable.test.ts`), the peer probe, and
+  shared state.
 
 ## Decisions
 
@@ -1148,8 +1228,9 @@ bug yet, tracked in #2375:
   parent caught before and the child hands its own errors to its caller, while the design saves the
   child's errors into the parent; both reach the app's close with the same errors, so no check
   tells them apart.
-- **Federation:** everything but signed calls, the replay memory, a signed request's redirect and
-  a peer's page reads as mounts make them (the list ends "The federation's designs", above).
+- **Federation:** everything but signed calls, the replay memory, a signed request's redirect, a
+  peer's page reads as mounts make them, a publish's thaw notices and the deploy thaw (the list
+  ends "The federation's designs", above).
 - **Stage:** A build that throws or returns before it first
   awaits; an owner closed before the stage is made; a discard or undo step that does more than
   return or throw (closes the owner, commits, gives another step); a `commit()` refused where the

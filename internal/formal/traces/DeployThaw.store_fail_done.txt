@@ -1,0 +1,29 @@
+DeployThaw, with the planted bug store_fail_done: a store that fails to answer ends the check done, so the thaw is never sent (#198)
+It breaks NeverLost.
+
+1. It starts.
+     phase = "unchecked"
+     stage = "none"
+     heard = "none"
+     answers = 0
+     marker = "before"
+     due = TRUE
+     first = "before"
+     warns = 0
+     read = "unread"
+     ids = 0
+     named = {}
+     sends = [p1 |-> "none", p2 |-> "none"]
+     rounds = 0
+     owed = {}
+     producer = TRUE
+2. Request.
+     phase: "unchecked"
+       -> "checking"
+     stage: "none"
+       -> "asking"
+3. Store fails.
+     phase: "checking"
+       -> "done"
+     stage: "asking"
+       -> "none"

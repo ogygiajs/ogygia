@@ -1,9 +1,16 @@
 import { configDefaults, defineConfig, mergeConfig } from 'vitest/config';
 import { pluginTests } from '@ogygia/config/vitest';
 
-/** The PeerMount rig's walks from where each planted bug forks: run only in the `formal-rig` job
- *  (e2e.yml), with `OGYGIA_FORMAL_RIG=1`. */
-const FORMAL_RIG_FILES = ['test/formal-peer-mount-forks.test.ts'];
+/** The PeerMount rig's walks from where each planted bug forks, and the thaw rigs' (ThawNotices,
+ *  DeployThaw) walks from where each planted bug forks and walks told apart: run only in the
+ *  `formal-rig` job (e2e.yml), with `OGYGIA_FORMAL_RIG=1`. */
+const FORMAL_RIG_FILES = [
+	'test/formal-peer-mount-forks.test.ts',
+	'test/formal-thaw-notices-forks.test.ts',
+	'test/formal-thaw-notices-apart.test.ts',
+	'test/formal-deploy-thaw-forks.test.ts',
+	'test/formal-deploy-thaw-apart.test.ts'
+];
 
 export default mergeConfig(
 	defineConfig(pluginTests()),

@@ -1,0 +1,39 @@
+DeployThaw, with the planted bug same_sends: a store that saw this build already still sends a thaw, so every restart of an instance clears the peers
+It breaks NewBuild.
+
+1. It starts.
+     phase = "unchecked"
+     stage = "none"
+     heard = "none"
+     answers = 0
+     marker = "this"
+     due = TRUE
+     first = "this"
+     warns = 0
+     read = "unread"
+     ids = 0
+     named = {}
+     sends = [p1 |-> "none", p2 |-> "none"]
+     rounds = 0
+     owed = {}
+     producer = TRUE
+2. Request.
+     phase: "unchecked"
+       -> "checking"
+     stage: "none"
+       -> "asking"
+3. Store answers.
+     stage: "asking"
+       -> "sending"
+     heard: "none"
+       -> "same"
+     answers: 0
+       -> 1
+     ids: 0
+       -> 1
+     sends: [p1 |-> "none", p2 |-> "none"]
+       -> [p1 |-> "out", p2 |-> "out"]
+     rounds: 0
+       -> 1
+     owed: {}
+       -> {"p1", "p2"}

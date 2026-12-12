@@ -1,0 +1,60 @@
+DeployThaw, with the planted bug new_id_each_round: each round sends the notice under a new id, so a peer that took it and lost its answer applies it again
+It breaks SameId.
+
+1. It starts.
+     phase = "unchecked"
+     stage = "none"
+     heard = "none"
+     answers = 0
+     marker = "before"
+     due = TRUE
+     first = "before"
+     warns = 0
+     read = "unread"
+     ids = 0
+     named = {}
+     sends = [p1 |-> "none", p2 |-> "none"]
+     rounds = 0
+     owed = {}
+     producer = TRUE
+2. Request.
+     phase: "unchecked"
+       -> "checking"
+     stage: "none"
+       -> "asking"
+3. Store answers.
+     stage: "asking"
+       -> "sending"
+     heard: "none"
+       -> "other"
+     answers: 0
+       -> 1
+     marker: "before"
+       -> "this"
+     ids: 0
+       -> 1
+     sends: [p1 |-> "none", p2 |-> "none"]
+       -> [p1 |-> "out", p2 |-> "out"]
+     rounds: 0
+       -> 1
+     owed: {}
+       -> {"p1", "p2"}
+4. Ends.
+     sends: [p1 |-> "out", p2 |-> "out"]
+       -> [p1 |-> "took", p2 |-> "out"]
+5. Ends.
+     sends: [p1 |-> "took", p2 |-> "out"]
+       -> [p1 |-> "took", p2 |-> "missed"]
+6. Round ends.
+     phase: "checking"
+       -> "unchecked"
+     stage: "sending"
+       -> "none"
+     due: TRUE
+       -> FALSE
+     ids: 1
+       -> 2
+     sends: [p1 |-> "took", p2 |-> "missed"]
+       -> [p1 |-> "none", p2 |-> "none"]
+     owed: {"p1", "p2"}
+       -> {"p2"}

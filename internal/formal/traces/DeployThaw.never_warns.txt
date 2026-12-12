@@ -1,0 +1,274 @@
+DeployThaw, with the planted bug never_warns: the rounds spent end the check without the warning, so no one hears who never took the thaw
+It breaks NeverLost.
+
+1. It starts.
+     phase = "unchecked"
+     stage = "none"
+     heard = "none"
+     answers = 0
+     marker = "before"
+     due = TRUE
+     first = "before"
+     warns = 0
+     read = "unread"
+     ids = 0
+     named = {}
+     sends = [p1 |-> "none", p2 |-> "none"]
+     rounds = 0
+     owed = {}
+     producer = TRUE
+2. Request.
+     phase: "unchecked"
+       -> "checking"
+     stage: "none"
+       -> "asking"
+3. Store answers.
+     stage: "asking"
+       -> "sending"
+     heard: "none"
+       -> "other"
+     answers: 0
+       -> 1
+     marker: "before"
+       -> "this"
+     ids: 0
+       -> 1
+     sends: [p1 |-> "none", p2 |-> "none"]
+       -> [p1 |-> "out", p2 |-> "out"]
+     rounds: 0
+       -> 1
+     owed: {}
+       -> {"p1", "p2"}
+4. Ends.
+     sends: [p1 |-> "out", p2 |-> "out"]
+       -> [p1 |-> "took", p2 |-> "out"]
+5. Ends.
+     sends: [p1 |-> "took", p2 |-> "out"]
+       -> [p1 |-> "took", p2 |-> "missed"]
+6. Round ends.
+     phase: "checking"
+       -> "unchecked"
+     stage: "sending"
+       -> "none"
+     due: TRUE
+       -> FALSE
+     sends: [p1 |-> "took", p2 |-> "missed"]
+       -> [p1 |-> "none", p2 |-> "none"]
+     owed: {"p1", "p2"}
+       -> {"p2"}
+7. Wait passes.
+     due: FALSE
+       -> TRUE
+8. Request.
+     phase: "unchecked"
+       -> "checking"
+     stage: "none"
+       -> "sending"
+     sends: [p1 |-> "none", p2 |-> "none"]
+       -> [p1 |-> "none", p2 |-> "out"]
+     rounds: 1
+       -> 2
+9. Ends.
+     sends: [p1 |-> "none", p2 |-> "out"]
+       -> [p1 |-> "none", p2 |-> "missed"]
+10. Round ends.
+     phase: "checking"
+       -> "unchecked"
+     stage: "sending"
+       -> "none"
+     due: TRUE
+       -> FALSE
+     sends: [p1 |-> "none", p2 |-> "missed"]
+       -> [p1 |-> "none", p2 |-> "none"]
+11. Wait passes.
+     due: FALSE
+       -> TRUE
+12. Request.
+     phase: "unchecked"
+       -> "checking"
+     stage: "none"
+       -> "sending"
+     sends: [p1 |-> "none", p2 |-> "none"]
+       -> [p1 |-> "none", p2 |-> "out"]
+     rounds: 2
+       -> 3
+13. Ends.
+     sends: [p1 |-> "none", p2 |-> "out"]
+       -> [p1 |-> "none", p2 |-> "missed"]
+14. Round ends.
+     phase: "checking"
+       -> "unchecked"
+     stage: "sending"
+       -> "none"
+     due: TRUE
+       -> FALSE
+     sends: [p1 |-> "none", p2 |-> "missed"]
+       -> [p1 |-> "none", p2 |-> "none"]
+15. Wait passes.
+     due: FALSE
+       -> TRUE
+16. Request.
+     phase: "unchecked"
+       -> "checking"
+     stage: "none"
+       -> "sending"
+     sends: [p1 |-> "none", p2 |-> "none"]
+       -> [p1 |-> "none", p2 |-> "out"]
+     rounds: 3
+       -> 4
+17. Ends.
+     sends: [p1 |-> "none", p2 |-> "out"]
+       -> [p1 |-> "none", p2 |-> "missed"]
+18. Round ends.
+     phase: "checking"
+       -> "unchecked"
+     stage: "sending"
+       -> "none"
+     due: TRUE
+       -> FALSE
+     sends: [p1 |-> "none", p2 |-> "missed"]
+       -> [p1 |-> "none", p2 |-> "none"]
+19. Wait passes.
+     due: FALSE
+       -> TRUE
+20. Request.
+     phase: "unchecked"
+       -> "checking"
+     stage: "none"
+       -> "sending"
+     sends: [p1 |-> "none", p2 |-> "none"]
+       -> [p1 |-> "none", p2 |-> "out"]
+     rounds: 4
+       -> 5
+21. Ends.
+     sends: [p1 |-> "none", p2 |-> "out"]
+       -> [p1 |-> "none", p2 |-> "missed"]
+22. Round ends.
+     phase: "checking"
+       -> "unchecked"
+     stage: "sending"
+       -> "none"
+     due: TRUE
+       -> FALSE
+     sends: [p1 |-> "none", p2 |-> "missed"]
+       -> [p1 |-> "none", p2 |-> "none"]
+23. Wait passes.
+     due: FALSE
+       -> TRUE
+24. Request.
+     phase: "unchecked"
+       -> "checking"
+     stage: "none"
+       -> "sending"
+     sends: [p1 |-> "none", p2 |-> "none"]
+       -> [p1 |-> "none", p2 |-> "out"]
+     rounds: 5
+       -> 6
+25. Ends.
+     sends: [p1 |-> "none", p2 |-> "out"]
+       -> [p1 |-> "none", p2 |-> "missed"]
+26. Round ends.
+     phase: "checking"
+       -> "unchecked"
+     stage: "sending"
+       -> "none"
+     due: TRUE
+       -> FALSE
+     sends: [p1 |-> "none", p2 |-> "missed"]
+       -> [p1 |-> "none", p2 |-> "none"]
+27. Wait passes.
+     due: FALSE
+       -> TRUE
+28. Request.
+     phase: "unchecked"
+       -> "checking"
+     stage: "none"
+       -> "sending"
+     sends: [p1 |-> "none", p2 |-> "none"]
+       -> [p1 |-> "none", p2 |-> "out"]
+     rounds: 6
+       -> 7
+29. Ends.
+     sends: [p1 |-> "none", p2 |-> "out"]
+       -> [p1 |-> "none", p2 |-> "missed"]
+30. Round ends.
+     phase: "checking"
+       -> "unchecked"
+     stage: "sending"
+       -> "none"
+     due: TRUE
+       -> FALSE
+     sends: [p1 |-> "none", p2 |-> "missed"]
+       -> [p1 |-> "none", p2 |-> "none"]
+31. Wait passes.
+     due: FALSE
+       -> TRUE
+32. Request.
+     phase: "unchecked"
+       -> "checking"
+     stage: "none"
+       -> "sending"
+     sends: [p1 |-> "none", p2 |-> "none"]
+       -> [p1 |-> "none", p2 |-> "out"]
+     rounds: 7
+       -> 8
+33. Ends.
+     sends: [p1 |-> "none", p2 |-> "out"]
+       -> [p1 |-> "none", p2 |-> "missed"]
+34. Round ends.
+     phase: "checking"
+       -> "unchecked"
+     stage: "sending"
+       -> "none"
+     due: TRUE
+       -> FALSE
+     sends: [p1 |-> "none", p2 |-> "missed"]
+       -> [p1 |-> "none", p2 |-> "none"]
+35. Wait passes.
+     due: FALSE
+       -> TRUE
+36. Request.
+     phase: "unchecked"
+       -> "checking"
+     stage: "none"
+       -> "sending"
+     sends: [p1 |-> "none", p2 |-> "none"]
+       -> [p1 |-> "none", p2 |-> "out"]
+     rounds: 8
+       -> 9
+37. Ends.
+     sends: [p1 |-> "none", p2 |-> "out"]
+       -> [p1 |-> "none", p2 |-> "missed"]
+38. Round ends.
+     phase: "checking"
+       -> "unchecked"
+     stage: "sending"
+       -> "none"
+     due: TRUE
+       -> FALSE
+     sends: [p1 |-> "none", p2 |-> "missed"]
+       -> [p1 |-> "none", p2 |-> "none"]
+39. Wait passes.
+     due: FALSE
+       -> TRUE
+40. Request.
+     phase: "unchecked"
+       -> "checking"
+     stage: "none"
+       -> "sending"
+     sends: [p1 |-> "none", p2 |-> "none"]
+       -> [p1 |-> "none", p2 |-> "out"]
+     rounds: 9
+       -> 10
+41. Ends.
+     sends: [p1 |-> "none", p2 |-> "out"]
+       -> [p1 |-> "none", p2 |-> "missed"]
+42. Round ends.
+     phase: "checking"
+       -> "done"
+     stage: "sending"
+       -> "none"
+     named: {}
+       -> {"p2"}
+     sends: [p1 |-> "none", p2 |-> "missed"]
+       -> [p1 |-> "none", p2 |-> "none"]

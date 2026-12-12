@@ -143,6 +143,11 @@ test('the formal rig job runs nightly and when the formal area, a rig, or the se
 		'packages/federation/src/serve.ts',
 		'packages/federation/test/formal-peer-mount-rig.ts',
 		'packages/federation/test/formal-peer-mount-forks.test.ts',
+		'packages/federation/src/federate.ts',
+		'packages/federation/src/hop.ts',
+		'packages/federation/test/formal-thaw-notices-rig.ts',
+		'packages/federation/test/formal-thaw-notices-apart.test.ts',
+		'packages/federation/test/formal-deploy-thaw-forks.test.ts',
 		'packages/federation/vitest.config.ts',
 		'packages/machine/src/outbox.ts',
 		'packages/machine/test/formal-queue-rig.ts',
@@ -156,6 +161,7 @@ test('the formal rig job runs nightly and when the formal area, a rig, or the se
 		'packages/core/src/server/render.ts',
 		'packages/core/test/browser/x.test.ts',
 		'packages/core/test/render-page-kept.test.ts',
+		'packages/federation/test/thaw-send.test.ts',
 		'packages/machine/test/random.test.ts'
 	])
 		assert.equal(formal_rig_job('pull_request', 'affected', [f]), false, f);

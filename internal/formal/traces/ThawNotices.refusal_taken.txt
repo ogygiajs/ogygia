@@ -1,0 +1,25 @@
+ThawNotices, with the planted bug refusal_taken: a 503 is counted as taken (the answer is not checked), so a peer whose store failed is never sent the notice again
+It breaks TookMeansApplied.
+
+1. It starts.
+     said = [p1 |-> 0, p2 |-> 0]
+     how = [p1 |-> "none", p2 |-> "none"]
+     applied = [p1 |-> 0, p2 |-> 0]
+     kept = [p1 |-> FALSE, p2 |-> FALSE]
+     send = [p1 |-> "none", p2 |-> "none"]
+     published = FALSE
+     answered = FALSE
+     named = {}
+     tries = [p1 |-> 0, p2 |-> 0]
+2. Publish.
+     send: [p1 |-> "none", p2 |-> "none"]
+       -> [p1 |-> "out", p2 |-> "out"]
+     published: FALSE
+       -> TRUE
+     tries: [p1 |-> 0, p2 |-> 0]
+       -> [p1 |-> 1, p2 |-> 1]
+3. Owed by.
+     how: [p1 |-> "none", p2 |-> "none"]
+       -> [p1 |-> "refused", p2 |-> "none"]
+     send: [p1 |-> "out", p2 |-> "out"]
+       -> [p1 |-> "took", p2 |-> "out"]
