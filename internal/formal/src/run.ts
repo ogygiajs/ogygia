@@ -1642,73 +1642,142 @@ const lost = (name: string, why: string): Outcome => ({
 	planted: 0
 });
 
-/** The model `name` checked alone, as `check_models` checks it, in a worker thread of its own
- *  (src/model-worker.ts). A worker that throws, or ends before it answers, gives a failure by the
- *  model's name. */
-function check_in_worker(name: string): Promise<Outcome> {
+/** How long one model's worker may take before its model fails: 15 min. SignedHop, the longest,
+ *  takes 238 s on the 4-core CI runner, so this is near four times that, and still under the CI
+ *  job's 25 min limit, so a stuck worker fails by its model's name before the job is killed. */
+export const WORKER_LIMIT_MS = 15 * 60_000;
+
+/** How `check_in_workers` runs its workers: how many at once, how long each may take, and the
+ *  worker script (src/model-worker.ts unless a test swaps it). */
+export interface WorkerOptions {
+	readonly threads?: number;
+	readonly limit_ms?: number;
+	readonly worker?: URL;
+}
+
+/** The model `name` checked alone, as `check_models` checks it, in a worker thread of its own. A
+ *  worker that throws, ends before it answers, cannot start or outlives `limit_ms` gives a failure
+ *  by the model's name, and `answered` false. */
+function check_in_worker(
+	name: string,
+	worker_url: URL,
+	limit_ms: number
+): Promise<{ readonly out: Outcome; readonly answered: boolean }> {
 	return new Promise((resolve) => {
 		let worker: Worker;
 		try {
-			worker = new Worker(new URL('./model-worker.ts', import.meta.url), { workerData: name });
+			worker = new Worker(worker_url, { workerData: name });
 		} catch (error) {
-			resolve(lost(name, `could not start: ${error_text(error)}`));
+			resolve({
+				out: lost(name, `could not start: ${error_text(error)}`),
+				answered: false
+			});
 			return;
 		}
+		const settle = (out: Outcome, answered: boolean) => {
+			clearTimeout(timer);
+			resolve({ out, answered });
+		};
+		const timer = setTimeout(() => {
+			settle(lost(name, `gave no answer within ${limit_ms / 1000} s`), false);
+			void worker.terminate();
+		}, limit_ms);
 		worker.once(
 			'message',
 			(
 				answer:
 					| { readonly error: string }
-					| { readonly out: Omit<Outcome, 'traces'> & { traces: [string, string][] } }
+					| {
+							readonly out: Omit<Outcome, 'traces'> & {
+								traces: [string, string][];
+							};
+					  }
 			) =>
-				resolve(
-					'error' in answer
-						? lost(name, `threw: ${answer.error}`)
-						: { ...answer.out, traces: new Map(answer.out.traces) }
-				)
+				'error' in answer
+					? settle(lost(name, `threw: ${answer.error}`), false)
+					: settle({ ...answer.out, traces: new Map(answer.out.traces) }, true)
 		);
-		worker.once('error', (error) => resolve(lost(name, `died: ${error_text(error)}`)));
+		worker.once('error', (error) => settle(lost(name, `died: ${error_text(error)}`), false));
 		worker.once('exit', (code) =>
-			resolve(lost(name, `ended (exit code ${code}) before it answered`))
+			settle(lost(name, `ended (exit code ${code}) before it answered`), false)
 		);
 	});
+}
+
+/** The places in `names` in the order their models are checked: the most states first. */
+export const longest_first = (names: readonly string[]): number[] => {
+	const states = (name: string) => MODELS.find((m) => m.name === name)?.states ?? 0;
+	return [...names.keys()].sort((a, b) => states(names[b]!) - states(names[a]!));
+};
+
+/** A run in workers: its outcome, and the models whose worker gave none (`lost`). */
+export interface WorkersRun {
+	readonly out: Outcome;
+	readonly lost: readonly string[];
 }
 
 /** `check_models` over the models named in `names`, at the run's own app code and sizes, each in
  *  a worker thread of its own, those with the most states first, in at most `threads` lanes that
  *  each take the next model as the last one ends: the same outcome as one check of them all, in
- *  the order of `names`. */
+ *  the order of `names`. Rejects a list that names a model twice. */
 export async function check_in_workers(
 	names: readonly string[],
-	threads = availableParallelism()
-): Promise<Outcome> {
-	const states = (name: string) => MODELS.find((m) => m.name === name)?.states ?? 0;
-	const order = [...names.keys()].sort((a, b) => states(names[b]!) - states(names[a]!));
+	{
+		threads = availableParallelism(),
+		limit_ms = WORKER_LIMIT_MS,
+		worker = new URL('./model-worker.ts', import.meta.url)
+	}: WorkerOptions = {}
+): Promise<WorkersRun> {
+	const twice = names.find((name, at) => names.indexOf(name) !== at);
+	if (twice !== undefined) throw new Error(`formal: ${twice} is named twice`);
+	const order = longest_first(names);
 	const outcomes: Outcome[] = [];
+	const lost_names = new Set<string>();
 	let next = 0;
 	const lane = async () => {
 		while (next < order.length) {
 			const at = order[next++]!;
-			outcomes[at] = await check_in_worker(names[at]!);
+			const { out, answered } = await check_in_worker(names[at]!, worker, limit_ms);
+			outcomes[at] = out;
+			if (!answered) lost_names.add(names[at]!);
 		}
 	};
 	await Promise.all(Array.from({ length: Math.min(threads, order.length) }, lane));
-	return merged(outcomes);
+	return {
+		out: merged(outcomes),
+		lost: names.filter((name) => lost_names.has(name))
+	};
+}
+
+/** Writes a run's traces into `dir` and deletes the files there that no model wrote. A run that
+ *  lost a model leaves `dir` as it was: that model's traces are not in the run, so a sweep would
+ *  delete its committed ones. */
+export function settle_traces(
+	dir: string,
+	run: {
+		readonly traces: ReadonlyMap<string, string>;
+		readonly lost: readonly string[];
+	}
+): void {
+	if (run.lost.length > 0) return;
+	mkdirSync(dir, { recursive: true });
+	for (const [file, text] of run.traces) writeFileSync(join(dir, file), text);
+	for (const file of readdirSync(dir)) if (!run.traces.has(file)) rmSync(join(dir, file));
 }
 
 async function main(): Promise<void> {
 	const started = performance.now();
-	const out = await check_in_workers(MODELS.map((m) => m.name));
+	const { out, lost } = await check_in_workers(MODELS.map((m) => m.name));
 	for (const line of out.lines) console.log(line);
-	mkdirSync(TRACES, { recursive: true });
-	for (const [file, text] of out.traces) writeFileSync(join(TRACES, file), text);
-	for (const file of readdirSync(TRACES)) if (!out.traces.has(file)) rmSync(join(TRACES, file));
+	settle_traces(TRACES, { traces: out.traces, lost });
 	const seconds = ((performance.now() - started) / 1000).toFixed(1);
 	console.log(
 		`formal: ${MODELS.length} models, ${out.properties} properties (${out.live} liveness), ${out.planted} planted bugs, ${out.states} states, ${seconds} s`
 	);
 	if (out.failures.length === 0) return;
 	for (const f of out.failures) console.error(`formal: ${f}`);
+	if (lost.length > 0)
+		console.error(`formal: ${TRACES} left as it was, since ${lost.join(', ')} gave no outcome`);
 	process.exit(1);
 }
 
