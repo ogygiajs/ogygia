@@ -263,7 +263,7 @@ checks it against every safety property (the model's invariants and action prope
 break `WhatStartedEnds` (under the property's own fairness, for one in `fair_only_on`): a stuck
 state or an endless loop the bug makes is one where something stays busy. So a `Busy` narrower
 than the work, which would let that state rest, fails the run by name, wherever a planted bug
-reaches. `test/run.test.ts` holds the runner to this: for every design that owes anything, a
+reaches. The `test/run-*.test.ts` files hold the runner to this: for every design that owes anything, a
 `Busy` that is never true and one that is always true fail the run; a step that changes nothing
 added to `App` changes no verdict (checked over the fewest-state model for each way the run differs
 by model, `EVERY_WAY`, so its cost does not grow with each model added); a mailbox that never takes one handler back fails both by its
