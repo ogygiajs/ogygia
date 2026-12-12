@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { critical_outcome, LoadSlot } from '../../src/runtime/load-scheduler.ts';
 import { after_document_painted } from '../../src/runtime/schedule.ts';
+import { tick } from './_line-tick.ts';
 
 test('a click before the critical wait began means it waits on nothing', async () => {
 	document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
@@ -11,7 +12,7 @@ test('a click before the critical wait began means it waits on nothing', async (
 	let started = false;
 	void new LoadSlot({ kind: 'code', cls: 'visible' }).ready.then(() => (started = true));
 	await after_document_painted();
-	await new Promise((r) => setTimeout(r));
+	await tick();
 	expect(started).toBe(true);
 	expect(critical_outcome()?.outcome).toBe('none');
 	hero.remove();

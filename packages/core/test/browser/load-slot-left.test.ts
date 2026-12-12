@@ -12,9 +12,9 @@ import {
 	LoadSlot,
 	reset_load_scheduler
 } from '../../src/runtime/load-scheduler.ts';
+import { tick } from './_line-tick.ts';
 
 const LABEL = '/test/browser/fixtures/Label.svelte';
-const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 
 type LiveRegion = HTMLElement & {
 	applyLive(desc: {

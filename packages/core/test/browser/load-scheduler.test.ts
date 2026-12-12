@@ -20,13 +20,12 @@ import {
 	viewport_class
 } from '../../src/runtime/load-scheduler.ts';
 import { after_document_painted, reset_document_painted } from '../../src/runtime/schedule.ts';
+import { tick } from './_line-tick.ts';
 import { PRIORITY } from '../../src/runtime/load-class.ts';
 import { flights, scope } from '@ogygia/machine';
 import { patch } from '../_patch.ts';
 import { runtime_session } from '../../src/runtime/session.ts';
 import { timeline_full } from '@ogygia/tooling/vitest/downloads';
-
-const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 
 /** Past the painted frame the critical wait starts from, and a task more (the wait has armed its
  *  listeners by then): never a fixed time, which a loaded machine outran (#1430). */
@@ -313,17 +312,17 @@ test('hole answers share a window of their own, whatever their class: a 4th star
 	ask('h4', 'user');
 	ask('h5', 'visible');
 	await tick();
-	expect(started).toEqual(['h1', 'h2', 'h3'].slice(0, HOLE_WINDOW));
+	expect(started).toEqual(['h4', 'h1', 'h2'].slice(0, HOLE_WINDOW));
 	releases.get('h2')!();
 	await tick();
-	expect(started).toEqual(['h1', 'h2', 'h3', 'h4']);
+	expect(started).toEqual(['h4', 'h1', 'h2', 'h3']);
 	// a release given twice frees one place, not two
 	releases.get('h2')!();
 	await tick();
-	expect(started).toEqual(['h1', 'h2', 'h3', 'h4']);
+	expect(started).toEqual(['h4', 'h1', 'h2', 'h3']);
 	releases.get('h1')!();
 	await tick();
-	expect(started).toEqual(['h1', 'h2', 'h3', 'h4', 'h5']);
+	expect(started).toEqual(['h4', 'h1', 'h2', 'h3', 'h5']);
 });
 
 test('a queued download follows the viewport, and a more urgent join of its flight lifts it', async () => {
@@ -425,7 +424,7 @@ test('a grant never runs in the task that asked for it: the start-up of a wake s
 	void new LoadSlot({ kind: 'code', cls: 'user' }).ready.then(() => (started = true));
 	for (let step = 0; step < 10; step++) await Promise.resolve();
 	expect(started).toBe(false);
-	await new Promise((r) => setTimeout(r, 0));
+	await tick();
 	expect(started).toBe(true);
 });
 
@@ -518,7 +517,7 @@ test('a class a holder’s start-up changes is read again in the same drain', as
 	for (const r of hold) r();
 });
 
-test('a slot asked for while a drain starts others goes in that drain, after the rest, in the order asked', async () => {
+test('a slot asked for in a start-up goes in a later task, by class: one grant per task (#2857)', async () => {
 	const hero = pending_hero();
 	const started: string[] = [];
 	const releases: Array<() => void> = [];
@@ -537,8 +536,7 @@ test('a slot asked for while a drain starts others goes in that drain, after the
 	expect(started).toEqual([]);
 	hero.dispatchEvent(new Event('load'));
 	await tick();
-	// (the next drain would put `v2` first; the one running reaches them in the order asked)
-	expect(started).toEqual(['v1', 'a', 'v2']);
+	expect(started).toEqual(['v1', 'v2', 'a']);
 	for (const r of releases) r();
 });
 
