@@ -97,7 +97,6 @@ const deploys = new WeakMap<
 >();
 
 type DeployChecked = { seen: string | undefined } | { failed: unknown };
-/** The build the marker named when this instance first read it (none when it named none). */
 type MarkerRead = { seen: string | undefined };
 
 const DEPLOY_RETRY_MS = 30_000;
