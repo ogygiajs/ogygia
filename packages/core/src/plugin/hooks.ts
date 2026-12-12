@@ -27,7 +27,7 @@ export interface ServerHooks {
 	invalidated(tags: string[] | 'all'): void | Promise<void>;
 	/** Record `version` as the build the shared store last saw; answer the one before (or undefined).
 	 *  Asked again after it threw, it answers the build it read before its record moved, so a write
-	 *  that landed before the throw still answers the build before (#2853). */
+	 *  that landed before the throw still answers the build before. */
 	lastBuild(version: string): string | undefined | Promise<string | undefined>;
 	/** Is this request's visitor one the plugin measures for, proved by its own credentials (the
 	 *  profiler: its logged-in user)? Such a visitor's region answers say how loaded the server is

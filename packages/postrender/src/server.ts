@@ -90,7 +90,7 @@ const build_tag = (build: string): string => `b:${build}`;
  *  failed check is not kept: the next request tries again. Beside them, what a check read of the
  *  marker, per build, kept once heard: a check tried again answers the build this instance read
  *  before the marker moved, so a write that landed and then failed still answers the build before
- *  (test/deploy.test.ts, #2853). */
+ *  (test/deploy.test.ts). */
 const deploys = new WeakMap<
 	Runtime,
 	{ checks: Flights<string, DeployChecked>; read: Map<string, MarkerRead> }
