@@ -3,50 +3,83 @@ It breaks CallerHears.
 
 1. It starts.
      landed = <<"unborn", "unborn", "unborn">>
-     entry = "none"
+     how = [c1 |-> "plain", c2 |-> "plain"]
      kept_from = 0
+     prio = 0
      flight = 0
      late = {}
      joined = [c1 |-> 0, c2 |-> 0]
+     waits = {}
+     held = FALSE
      caller = [c1 |-> "idle", c2 |-> "idle"]
+     tries = 0
+     between = {}
+     ask = [c1 |-> 0, c2 |-> 0]
 2. Gets.
      landed: <<"unborn", "unborn", "unborn">>
        -> <<"out", "unborn", "unborn">>
-     entry: "none"
-       -> "flying"
      flight: 0
        -> 1
      joined: [c1 |-> 0, c2 |-> 0]
        -> [c1 |-> 1, c2 |-> 0]
      caller: [c1 |-> "idle", c2 |-> "idle"]
        -> [c1 |-> "waiting", c2 |-> "idle"]
+     tries: 0
+       -> 1
 3. Gets.
+     prio: 0
+       -> 1
      joined: [c1 |-> 1, c2 |-> 0]
        -> [c1 |-> 1, c2 |-> 1]
      caller: [c1 |-> "waiting", c2 |-> "idle"]
        -> [c1 |-> "waiting", c2 |-> "waiting"]
-4. Leaves.
+     ask: [c1 |-> 0, c2 |-> 0]
+       -> [c1 |-> 0, c2 |-> 1]
+4. Try fails.
+     waits: {}
+       -> {1}
+     between: {}
+       -> {1}
+5. Wait ends.
+     waits: {1}
+       -> {}
+     tries: 1
+       -> 2
+     between: {1}
+       -> {}
+6. Leaves.
      caller: [c1 |-> "waiting", c2 |-> "waiting"]
        -> [c1 |-> "waiting", c2 |-> "stale"]
-5. Asks again.
+     ask: [c1 |-> 0, c2 |-> 1]
+       -> [c1 |-> 0, c2 |-> 0]
+7. Asks again.
      caller: [c1 |-> "waiting", c2 |-> "stale"]
        -> [c1 |-> "waiting", c2 |-> "idle"]
-6. Gets.
+8. Gets.
      caller: [c1 |-> "waiting", c2 |-> "idle"]
        -> [c1 |-> "waiting", c2 |-> "waiting"]
-7. Leaves.
+9. Leaves.
      caller: [c1 |-> "waiting", c2 |-> "waiting"]
        -> [c1 |-> "waiting", c2 |-> "stale"]
-8. Asks again.
+10. Asks again.
      caller: [c1 |-> "waiting", c2 |-> "stale"]
        -> [c1 |-> "waiting", c2 |-> "idle"]
-9. Gets.
+11. Gets.
      caller: [c1 |-> "waiting", c2 |-> "idle"]
        -> [c1 |-> "waiting", c2 |-> "waiting"]
-10. Leaves.
+12. Leaves.
      caller: [c1 |-> "waiting", c2 |-> "waiting"]
        -> [c1 |-> "waiting", c2 |-> "stale"]
-11. Asks again.
+13. Asks again.
      caller: [c1 |-> "waiting", c2 |-> "stale"]
        -> [c1 |-> "waiting", c2 |-> "idle"]
-Then it goes back to step 3, and round again for ever.
+14. Gets.
+     caller: [c1 |-> "waiting", c2 |-> "idle"]
+       -> [c1 |-> "waiting", c2 |-> "waiting"]
+15. Leaves.
+     caller: [c1 |-> "waiting", c2 |-> "waiting"]
+       -> [c1 |-> "waiting", c2 |-> "stale"]
+16. Asks again.
+     caller: [c1 |-> "waiting", c2 |-> "stale"]
+       -> [c1 |-> "waiting", c2 |-> "idle"]
+Then it goes back to step 5, and round again for ever.
