@@ -1,0 +1,33 @@
+/**
+ * A browser test setup file: no test starts a real `Worker`.
+ *
+ * WebKit on Linux (CI's engine) breaks its network process when a module worker is terminated while
+ * it still loads its modules, and a dev server's worker loads hundreds. The page loses its
+ * connection to the runner ("Browser connection was closed") or every later request hangs, and the
+ * run dies in whichever test file comes next (#2821). The search palette starts a worker and lets
+ * it go on unmount, so a test that mounts it with the real client did this at random. A test that
+ * needs a worker stubs `Worker` with a stand-in (`vi.stubGlobal`, as
+ * search-palette-recovery.test.ts does), or mocks the search client (search-palette.test.ts); a
+ * test that starts a real one fails here, in every engine.
+ *
+ * @packageDocumentation
+ */
+import { afterEach } from 'vitest';
+
+const started: string[] = [];
+
+globalThis.Worker = class RealWorkerRefused {
+	constructor(url: string | URL) {
+		started.push(String(url));
+		throw new Error(`a browser test started a real Worker (${url}): stub it (#2821)`);
+	}
+} as unknown as typeof Worker;
+
+afterEach(() => {
+	const urls = started.splice(0);
+	if (urls.length > 0) {
+		throw new Error(
+			`this test started ${urls.length} real Worker(s) (${urls.join(', ')}): stub Worker or mock the search client (#2821)`
+		);
+	}
+});
