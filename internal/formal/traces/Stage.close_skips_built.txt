@@ -1,0 +1,43 @@
+Stage, with the planted bug close_skips_built: the owner's close discards a stage still building, but not one built and not yet committed, so its discard steps never run
+It breaks ClosedFirst.
+
+1. It starts.
+     aborted = FALSE
+     undo = <<>>
+     ready = "pending"
+     inwin = FALSE
+     answer = "none"
+     ran = <<0, 0, 0>>
+     said = 0
+     snap = <<>>
+     by = "none"
+     mark = 0
+     win = FALSE
+     kind = <<>>
+     fn = "none"
+     st = "building"
+     threw = 0
+     build = "running"
+     after = "none"
+     run = <<>>
+     closed = FALSE
+     held = <<>>
+     commits = 0
+     order = <<>>
+2. Owed by.
+     ready: "pending"
+       -> "value"
+     st: "building"
+       -> "built"
+     build: "running"
+       -> "landed"
+3. App closes.
+     aborted: FALSE
+       -> TRUE
+     win: FALSE
+       -> TRUE
+     closed: FALSE
+       -> TRUE
+4. Owed by.
+     win: TRUE
+       -> FALSE

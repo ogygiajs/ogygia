@@ -1,0 +1,31 @@
+Stage, with the planted bug stale_keeps_building: a build that gives STALE while the owner is open leaves the stage building: ready is STALE, but commit() is refused and the discard steps wait for the owner's close
+It breaks StaleGivesBack. Main still has this bug: #2844.
+
+1. It starts.
+     aborted = FALSE
+     undo = <<>>
+     ready = "pending"
+     inwin = FALSE
+     answer = "none"
+     ran = <<0, 0, 0>>
+     said = 0
+     snap = <<>>
+     by = "none"
+     mark = 0
+     win = FALSE
+     kind = <<>>
+     fn = "none"
+     st = "building"
+     threw = 0
+     build = "running"
+     after = "none"
+     run = <<>>
+     closed = FALSE
+     held = <<>>
+     commits = 0
+     order = <<>>
+2. Owed by.
+     ready: "pending"
+       -> "stale"
+     build: "running"
+       -> "stale"

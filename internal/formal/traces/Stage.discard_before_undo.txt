@@ -1,0 +1,93 @@
+Stage, with the planted bug discard_before_undo: a commit that throws runs the discard steps before its undo steps
+It breaks UndoThenDiscard.
+
+1. It starts.
+     aborted = FALSE
+     undo = <<>>
+     ready = "pending"
+     inwin = FALSE
+     answer = "none"
+     ran = <<0, 0, 0>>
+     said = 0
+     snap = <<>>
+     by = "none"
+     mark = 0
+     win = FALSE
+     kind = <<>>
+     fn = "none"
+     st = "building"
+     threw = 0
+     build = "running"
+     after = "none"
+     run = <<>>
+     closed = FALSE
+     held = <<>>
+     commits = 0
+     order = <<>>
+2. App gives discard.
+     kind: <<>>
+       -> <<"discard">>
+     held: <<>>
+       -> <<1>>
+3. Owed by.
+     ready: "pending"
+       -> "value"
+     st: "building"
+       -> "built"
+     build: "running"
+       -> "landed"
+4. App commits.
+     fn: "none"
+       -> "commit"
+     st: "built"
+       -> "committing"
+     commits: 0
+       -> 1
+5. App gives undo.
+     undo: <<>>
+       -> <<2>>
+     kind: <<"discard">>
+       -> <<"discard", "undo">>
+6. Owed by.
+     snap: <<>>
+       -> <<1>>
+     by: "none"
+       -> "call"
+     fn: "commit"
+       -> "none"
+     st: "committing"
+       -> "discarded"
+     after: "none"
+       -> "undo"
+     run: <<>>
+       -> <<1>>
+     held: <<1>>
+       -> <<>>
+7. Owed by.
+     ran: <<0, 0, 0>>
+       -> <<1, 0, 0>>
+     run: <<1>>
+       -> <<>>
+     order: <<>>
+       -> <<1>>
+8. Owed by.
+     after: "undo"
+       -> "threw"
+     run: <<>>
+       -> <<2>>
+9. Owed by.
+     ran: <<1, 0, 0>>
+       -> <<1, 1, 0>>
+     run: <<2>>
+       -> <<>>
+     order: <<1>>
+       -> <<1, 2>>
+10. Owed by.
+     aborted: FALSE
+       -> TRUE
+     answer: "none"
+       -> "threw"
+     by: "call"
+       -> "none"
+     after: "threw"
+       -> "none"

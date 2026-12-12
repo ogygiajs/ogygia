@@ -62,8 +62,8 @@ export interface Rig {
 	readonly unseen: Readonly<Record<string, string>>;
 }
 
-/** No rig drives @ogygia/machine's code along this design yet (Queue, Outbox, Mailbox, Scope and
- *  Flights have one). */
+/** No rig drives @ogygia/machine's code along this design yet (Queue, Outbox, Mailbox, Scope,
+ *  Flights, Stage and World have one). */
 const MACHINE_UNRIGGED =
 	'no rig drives @ogygia/machine along this design yet: its `today` is read from the code by hand';
 
@@ -524,6 +524,216 @@ export const MODELS: readonly Model[] = [
 				shared_never_lands:
 					'it only takes steps away (a shared flight landing): the rig walks every step of the design, so code whose shared flight never lands differs on its own walks, where it lands'
 			}
+		}
+	},
+	{
+		name: 'Stage',
+		code: ['packages/machine/src/stage.ts'],
+		states: 2618,
+		constants: { MaxSteps: '3' },
+		invariants: [
+			'RunsOnce',
+			'AllGivenBack',
+			'ClosedFirst',
+			'NewestFirst',
+			'Committed',
+			'UndoThenDiscard',
+			'NotUndone',
+			'SaidOnce',
+			'SignalAborts',
+			'StaleGivesBack'
+		],
+		properties: ['CommitRefused', 'ThrowsOn', 'ReadyAnswers'],
+		liveness: ['ReadySettles'],
+		bugs: [
+			{
+				name: 'close_skips_built',
+				breaks: 'ClosedFirst',
+				what: "the owner's close discards a stage still building, but not one built and not yet committed, so its discard steps never run"
+			},
+			{
+				name: 'throw_stops_rest',
+				breaks: 'AllGivenBack',
+				what: 'a discard step that throws stops the run, so the steps older than it never run'
+			},
+			{
+				name: 'discard_oldest_first',
+				breaks: 'NewestFirst',
+				what: 'a discard runs the steps it holds oldest first'
+			},
+			{
+				name: 'late_give_kept',
+				breaks: 'AllGivenBack',
+				what: 'a discard step the build gives once the stage was discarded is held, and never runs'
+			},
+			{
+				name: 'rerun_on_late_throw',
+				breaks: 'RunsOnce',
+				what: 'a build that throws after the owner closed discards again, so its discard steps run twice'
+			},
+			{
+				name: 'commit_runs_discards',
+				breaks: 'Committed',
+				what: 'a commit that returns runs the discard steps it holds instead of dropping them'
+			},
+			{
+				name: 'close_discards_committing',
+				breaks: 'Committed',
+				what: "a commit that closes the owner is discarded by the owner's close, so what it switched in is given back though it commits"
+			},
+			{
+				name: 'commit_after_close',
+				breaks: 'CommitRefused',
+				what: "commit() does not look at the owner's close, so a commit made where the stage's signal aborts runs the app's commit"
+			},
+			{
+				name: 'commit_unbuilt',
+				breaks: 'CommitRefused',
+				what: "commit() does not wait for the build, so a commit made while it runs runs the app's commit with nothing built"
+			},
+			{
+				name: 'throw_returns_false',
+				breaks: 'ThrowsOn',
+				what: 'a commit whose app code throws puts it back and answers false instead of throwing'
+			},
+			{
+				name: 'discard_before_undo',
+				breaks: 'UndoThenDiscard',
+				what: 'a commit that throws runs the discard steps before its undo steps'
+			},
+			{
+				name: 'undo_oldest_first',
+				breaks: 'UndoThenDiscard',
+				what: 'a commit that throws runs its undo steps oldest first'
+			},
+			{
+				name: 'commit_runs_undo',
+				breaks: 'NotUndone',
+				what: 'a commit that returns runs its undo steps, putting back what it switched in'
+			},
+			{
+				name: 'step_throw_unsaid',
+				breaks: 'SaidOnce',
+				what: 'a discard or undo step that throws is caught and never said'
+			},
+			{
+				name: 'close_keeps_ready',
+				breaks: 'ReadyAnswers',
+				what: "the owner's close does not settle ready, so a build that lands after it gives its value though the owner closed first"
+			},
+			{
+				name: 'commit_keeps_life',
+				breaks: 'SignalAborts',
+				what: "a commit that returns leaves the stage's life open, so its signal never aborts though the stage ended"
+			},
+			{
+				name: 'land_keeps_ready',
+				breaks: 'ReadySettles',
+				what: 'the build lands and ready never settles, so the stage is never built'
+			},
+			{
+				name: 'stale_keeps_building',
+				breaks: 'StaleGivesBack',
+				what: "a build that gives STALE while the owner is open leaves the stage building: ready is STALE, but commit() is refused and the discard steps wait for the owner's close"
+			},
+			{
+				name: 'close_hangs',
+				breaks: DEADLOCK,
+				what: "the owner's close of a built stage never runs the stage's cleanup, so the close never returns"
+			}
+		],
+		today: [{ bug: 'stale_keeps_building', issue: 2844 }],
+		rig: {
+			sizes: { MaxSteps: '3' },
+			rests: (s) =>
+				s.fn === 'none' &&
+				s.win === false &&
+				(s.run as unknown[]).length === 0 &&
+				s.after === 'none',
+			test: 'packages/machine/test/formal-stage.node.test.ts',
+			apart: 'packages/machine/test/formal-stage-apart.node.test.ts',
+			unseen: {
+				close_hangs:
+					'it leaves the design stuck: from where it forks no walk reaches a rest, so none can be drawn. The close of a built stage is walked on the main walks, and code whose close never runs the cleanup leaves the discard steps unrun there'
+			}
+		}
+	},
+	{
+		name: 'World',
+		code: ['packages/machine/src/world.ts'],
+		states: 4369,
+		constants: { Keys: '{1, 2, 3, 4}', KeysKept: '2', MaxMoves: '3' },
+		invariants: [
+			'NeverKeptWhenNot',
+			'OnlyWhatReadKeys',
+			'FloorPutsOut',
+			'FutureNeverFresh',
+			'AnythingMoved'
+		],
+		properties: ['OnlyForward', 'EmptyMovesNothing'],
+		liveness: [],
+		bugs: [
+			{
+				name: 'keyed_same_stamp',
+				breaks: 'OnlyForward',
+				what: 'a bump of some keys records them at the stamp the world already shows, without moving it on'
+			},
+			{
+				name: 'empty_moves',
+				breaks: 'EmptyMovesNothing',
+				what: 'a bump of no keys moves the stamp on, so every stamp before it goes out of date though nothing moved'
+			},
+			{
+				name: 'keyed_bump_clears',
+				breaks: 'NeverKeptWhenNot',
+				what: 'a bump of some keys forgets the moves of every other key, so data that read one of those is kept though it moved'
+			},
+			{
+				name: 'whole_keeps_floor',
+				breaks: 'NeverKeptWhenNot',
+				what: 'a bump of the whole world forgets every key but leaves the floor where it was, so a stamp from before it is fresh about keys it never read again'
+			},
+			{
+				name: 'fold_forgets_floor',
+				breaks: 'FloorPutsOut',
+				what: 'a key folded out of the line is forgotten without raising the floor, so a stamp from before its move is fresh about it'
+			},
+			{
+				name: 'fold_first_floor',
+				breaks: 'NeverKeptWhenNot',
+				what: 'a bump that folds two keys out of the line sets the floor from the older of them, so a stamp from between their moves is fresh about the newer one though it moved'
+			},
+			{
+				name: 'fold_newest',
+				breaks: 'OnlyWhatReadKeys',
+				what: 'past the keys it remembers, the newest move folds into the floor instead of the oldest, so data that read none of the moved keys goes out of date'
+			},
+			{
+				name: 'moved_keeps_place',
+				breaks: 'OnlyWhatReadKeys',
+				what: 'a key moved again keeps its place in the line, so its newest move folds first and the floor jumps past moves still remembered'
+			},
+			{
+				name: 'future_fresh',
+				breaks: 'FutureNeverFresh',
+				what: 'fresh(stamp, keys) does not refuse a stamp past the world now, so a stamp from the future is fresh'
+			},
+			{
+				name: 'unkeyed_reads_keys',
+				breaks: 'AnythingMoved',
+				what: 'fresh(stamp) with no keys asks about no keys, so a stamp is fresh though a key moved since'
+			}
+		],
+		owes_nothing:
+			"every step is the app's: a stamp, a bump and a read are each one synchronous call, so nothing is left in flight between steps",
+		today: [],
+		rig: {
+			sizes: { Keys: '{1, 2, 3}', KeysKept: '2', MaxMoves: '3' },
+			bug_sizes: { fold_first_floor: { Keys: '{1, 2, 3, 4}' } },
+			rests: () => true,
+			test: 'packages/machine/test/formal-world.node.test.ts',
+			apart: 'packages/machine/test/formal-world-apart.node.test.ts',
+			unseen: {}
 		}
 	},
 	{
