@@ -577,10 +577,10 @@ jobs:
         env:
           OGYGIA_FORMAL_RIG: '1'
 
-      - name: The federation's rig from where each planted bug forks
+      - name: The federation's rigs from where each planted bug forks, and the thaw rigs told apart from each one
         if: ${{ matrix.shard == 2 }}
         working-directory: packages/federation
-        run: pnpm exec vitest run formal-peer-mount-forks.test.ts
+        run: pnpm exec vitest run formal-peer-mount-forks.test.ts formal-thaw-notices-forks.test.ts formal-thaw-notices-apart.test.ts formal-deploy-thaw-forks.test.ts formal-deploy-thaw-apart.test.ts
         env:
           OGYGIA_FORMAL_RIG: '1'
 

@@ -1,0 +1,39 @@
+DeployThaw, with the planted bug consumer_sends: an app that exposes nothing checks the store all the same, and sends its peers a thaw after its own deploy
+It breaks OnlyProducers.
+
+1. It starts.
+     phase = "unchecked"
+     stage = "none"
+     heard = "none"
+     answers = 0
+     marker = "before"
+     due = TRUE
+     warns = 0
+     ids = 0
+     named = {}
+     sends = [p1 |-> "none", p2 |-> "none"]
+     rounds = 0
+     owed = {}
+     producer = FALSE
+2. Request.
+     phase: "unchecked"
+       -> "checking"
+     stage: "none"
+       -> "asking"
+3. Store answers.
+     stage: "asking"
+       -> "sending"
+     heard: "none"
+       -> "other"
+     answers: 0
+       -> 1
+     marker: "before"
+       -> "this"
+     ids: 0
+       -> 1
+     sends: [p1 |-> "none", p2 |-> "none"]
+       -> [p1 |-> "out", p2 |-> "out"]
+     rounds: 0
+       -> 1
+     owed: {}
+       -> {"p1", "p2"}

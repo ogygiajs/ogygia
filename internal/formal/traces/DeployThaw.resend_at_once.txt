@@ -1,0 +1,54 @@
+DeployThaw, with the planted bug resend_at_once: peers that missed the round are sent it again at once, without a request or a wait, for ever
+It breaks CheckEnds.
+
+1. It starts.
+     phase = "unchecked"
+     stage = "none"
+     heard = "none"
+     answers = 0
+     marker = "before"
+     due = TRUE
+     warns = 0
+     ids = 0
+     named = {}
+     sends = [p1 |-> "none", p2 |-> "none"]
+     rounds = 0
+     owed = {}
+     producer = TRUE
+2. Request.
+     phase: "unchecked"
+       -> "checking"
+     stage: "none"
+       -> "asking"
+3. Store answers.
+     stage: "asking"
+       -> "sending"
+     heard: "none"
+       -> "other"
+     answers: 0
+       -> 1
+     marker: "before"
+       -> "this"
+     ids: 0
+       -> 1
+     sends: [p1 |-> "none", p2 |-> "none"]
+       -> [p1 |-> "out", p2 |-> "out"]
+     rounds: 0
+       -> 1
+     owed: {}
+       -> {"p1", "p2"}
+4. Ends.
+     sends: [p1 |-> "out", p2 |-> "out"]
+       -> [p1 |-> "took", p2 |-> "out"]
+5. Ends.
+     sends: [p1 |-> "took", p2 |-> "out"]
+       -> [p1 |-> "took", p2 |-> "missed"]
+6. Round ends.
+     sends: [p1 |-> "took", p2 |-> "missed"]
+       -> [p1 |-> "none", p2 |-> "out"]
+     owed: {"p1", "p2"}
+       -> {"p2"}
+7. Ends.
+     sends: [p1 |-> "none", p2 |-> "out"]
+       -> [p1 |-> "none", p2 |-> "missed"]
+Then it goes back to step 6, and round again for ever.

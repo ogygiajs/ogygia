@@ -2465,5 +2465,183 @@ export const MODELS: readonly Model[] = [
 			},
 			unseen: {}
 		}
+	},
+	{
+		name: 'ThawNotices',
+		code: ['packages/federation/src/federate.ts', 'packages/machine/src/outbox.ts'],
+		states: 741,
+		constants: { Peers: '{"p1", "p2"}', MaxTries: '4' },
+		invariants: [
+			'EveryPeer',
+			'TriedUpTo',
+			'GiveUpSaid',
+			'SaidOnlyMissed',
+			'TookMeansApplied',
+			'AppliedOnce',
+			'KeepsOnlyApplied',
+			'MissedNamed'
+		],
+		properties: [],
+		liveness: ['Settles', 'Answered'],
+		bugs: [
+			{
+				name: 'one_queue',
+				breaks: 'EveryPeer',
+				what: 'the notices share one queue: a publish sends to one peer, and the others wait behind it'
+			},
+			{
+				name: 'one_more_try',
+				breaks: 'TriedUpTo',
+				what: 'a peer that does not take the notice is tried once more than the policy says'
+			},
+			{
+				name: 'give_up_quiet',
+				breaks: 'GiveUpSaid',
+				what: 'a peer given up is not said: no `federation_thaw_notice_failed`'
+			},
+			{
+				name: 'said_each_try',
+				breaks: 'SaidOnlyMissed',
+				what: 'every failed try is said, not only the give-up, so a peer that takes the notice on a later try was said to have missed it'
+			},
+			{
+				name: 'refusal_taken',
+				breaks: 'TookMeansApplied',
+				what: 'a 503 is counted as taken (the answer is not checked), so a peer whose store failed is never sent the notice again'
+			},
+			{
+				name: 'no_dedupe',
+				breaks: 'AppliedOnce',
+				what: 'the peer applies a copy of a notice it applied, so a try sent again after a lost answer clears its pages twice'
+			},
+			{
+				name: 'keep_on_fail',
+				breaks: 'KeepsOnlyApplied',
+				what: 'the peer keeps the id of a notice its store failed to apply, so the retry is answered as a copy and never applied'
+			},
+			{
+				name: 'missed_wrong',
+				breaks: 'MissedNamed',
+				what: 'the broadcast names every peer that failed a try, also those that took the notice on a later one'
+			},
+			{
+				name: 'retry_forever',
+				breaks: 'Settles',
+				what: 'a peer past its last try is tried again, for ever: its send never ends'
+			},
+			{
+				name: 'missed_hangs',
+				breaks: 'Answered',
+				what: 'the broadcast never answers once a peer was given up, so whoever waits on it waits for ever'
+			},
+			{
+				name: 'wait_never_ends',
+				breaks: DEADLOCK,
+				what: 'the timer of the wait between tries is never set, so a peer that failed a try is never tried again or given up'
+			}
+		],
+		today: [],
+		rig: {
+			sizes: { Peers: '{"p1", "p2"}', MaxTries: '4' },
+			rests: (s) => s.published === false || s.answered === true,
+			test: 'packages/federation/test/formal-thaw-notices.test.ts',
+			apart: 'packages/federation/test/formal-thaw-notices-apart.test.ts',
+			unseen: {
+				wait_never_ends:
+					'it leaves the design stuck: from where it forks no walk reaches a rest, so none can be drawn. Every wait between tries is walked on the main walks, and code that sets no timer for one is seen there',
+				missed_hangs:
+					'from where it forks no walk reaches a rest (the broadcast never answers), so none can be drawn. The main walks compare the broadcast’s answer once every send ended'
+			}
+		}
+	},
+	{
+		name: 'DeployThaw',
+		code: ['packages/federation/src/serve.ts', 'packages/federation/src/federate.ts'],
+		states: 231,
+		constants: { Peers: '{"p1", "p2"}', Rounds: '10' },
+		invariants: [
+			'OnlyProducers',
+			'NewBuild',
+			'AskedOnce',
+			'SameId',
+			'RoundsCapped',
+			'Named',
+			'NeverLost'
+		],
+		properties: ['SentTo', 'AfterWait'],
+		liveness: ['CheckEnds'],
+		bugs: [
+			{
+				name: 'consumer_sends',
+				breaks: 'OnlyProducers',
+				what: 'an app that exposes nothing checks the store all the same, and sends its peers a thaw after its own deploy'
+			},
+			{
+				name: 'same_sends',
+				breaks: 'NewBuild',
+				what: 'a store that saw this build already still sends a thaw, so every restart of an instance clears the peers'
+			},
+			{
+				name: 'asks_each_round',
+				breaks: 'AskedOnce',
+				what: 'a round tried again asks the store again, which has moved its record to this build, so the thaw owed is dropped'
+			},
+			{
+				name: 'new_id_each_round',
+				breaks: 'SameId',
+				what: 'each round sends the notice under a new id, so a peer that took it and lost its answer applies it again'
+			},
+			{
+				name: 'resend_all',
+				breaks: 'SentTo',
+				what: 'a round tried again goes to every peer, also those that took the notice'
+			},
+			{
+				name: 'one_more_round',
+				breaks: 'RoundsCapped',
+				what: 'the thaw is sent one round past its 10'
+			},
+			{
+				name: 'warn_names_all',
+				breaks: 'Named',
+				what: 'the warning names every peer, also those that took the notice'
+			},
+			{
+				name: 'store_fail_done',
+				breaks: 'NeverLost',
+				what: 'a store that fails to answer ends the check done, so the thaw is never sent (#198)'
+			},
+			{
+				name: 'never_warns',
+				breaks: 'NeverLost',
+				what: 'the rounds spent end the check without the warning, so no one hears who never took the thaw'
+			},
+			{
+				name: 'retry_early',
+				breaks: 'AfterWait',
+				what: 'a request tries a failed check again before 30 s passed since the last try'
+			},
+			{
+				name: 'resend_at_once',
+				breaks: 'CheckEnds',
+				what: 'peers that missed the round are sent it again at once, without a request or a wait, for ever'
+			},
+			{
+				name: 'round_never_ends',
+				breaks: DEADLOCK,
+				what: 'a round in which a peer missed the notice never ends, so the check never ends and every request waits on it'
+			}
+		],
+		today: [],
+		rig: {
+			sizes: { Peers: '{"p1", "p2"}', Rounds: '10' },
+			rests: (s) => s.phase !== 'checking',
+			test: 'packages/federation/test/formal-deploy-thaw.test.ts',
+			apart: 'packages/federation/test/formal-deploy-thaw-apart.test.ts',
+			unseen: {
+				round_never_ends:
+					'it leaves the design stuck: from where it forks no walk reaches a rest, so none can be drawn. Every round that ends with a peer that missed is walked on the main walks'
+			}
+		}
 	}
 ];

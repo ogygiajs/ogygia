@@ -262,7 +262,21 @@ export const LEAST: Readonly<Record<string, Readonly<Record<string, Least>>>> = 
 		},
 		MaxTime: 4
 	},
-	PeerMount: { MaxReads: 3, MaxChanges: 1, MaxPosts: 1, Origins: 2 }
+	PeerMount: { MaxReads: 3, MaxChanges: 1, MaxPosts: 1, Origins: 2 },
+	DeployThaw: {
+		Peers: { whole: 2 },
+		Rounds: {
+			is: '10',
+			why: "the deploy thaw's rounds, fixed in the code: the notice is sent to the peers that missed it for 10 rounds"
+		}
+	},
+	ThawNotices: {
+		Peers: { whole: 2 },
+		MaxTries: {
+			is: '4',
+			why: "the tries of the federation's peer policy, fixed in the code: a peer is tried up to 4 times"
+		}
+	}
 };
 
 /** The names of a constant written as a set of strings (`{"r1", "r2"}`), or null. */

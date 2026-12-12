@@ -1,0 +1,73 @@
+DeployThaw, with the planted bug asks_each_round: a round tried again asks the store again, which has moved its record to this build, so the thaw owed is dropped
+It breaks AskedOnce.
+
+1. It starts.
+     phase = "unchecked"
+     stage = "none"
+     heard = "none"
+     answers = 0
+     marker = "before"
+     due = TRUE
+     warns = 0
+     ids = 0
+     named = {}
+     sends = [p1 |-> "none", p2 |-> "none"]
+     rounds = 0
+     owed = {}
+     producer = TRUE
+2. Request.
+     phase: "unchecked"
+       -> "checking"
+     stage: "none"
+       -> "asking"
+3. Store answers.
+     stage: "asking"
+       -> "sending"
+     heard: "none"
+       -> "other"
+     answers: 0
+       -> 1
+     marker: "before"
+       -> "this"
+     ids: 0
+       -> 1
+     sends: [p1 |-> "none", p2 |-> "none"]
+       -> [p1 |-> "out", p2 |-> "out"]
+     rounds: 0
+       -> 1
+     owed: {}
+       -> {"p1", "p2"}
+4. Ends.
+     sends: [p1 |-> "out", p2 |-> "out"]
+       -> [p1 |-> "took", p2 |-> "out"]
+5. Ends.
+     sends: [p1 |-> "took", p2 |-> "out"]
+       -> [p1 |-> "took", p2 |-> "missed"]
+6. Round ends.
+     phase: "checking"
+       -> "unchecked"
+     stage: "sending"
+       -> "none"
+     due: TRUE
+       -> FALSE
+     sends: [p1 |-> "took", p2 |-> "missed"]
+       -> [p1 |-> "none", p2 |-> "none"]
+     owed: {"p1", "p2"}
+       -> {}
+7. Wait passes.
+     due: FALSE
+       -> TRUE
+8. Request.
+     phase: "unchecked"
+       -> "checking"
+     stage: "none"
+       -> "asking"
+9. Store answers.
+     phase: "checking"
+       -> "done"
+     stage: "asking"
+       -> "none"
+     heard: "other"
+       -> "same"
+     answers: 1
+       -> 2

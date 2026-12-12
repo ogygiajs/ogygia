@@ -1,0 +1,186 @@
+---- MODULE DeployThaw ----
+\* A producer's deploy thaw (packages/federation/src/serve.ts: deploy_thaw_check, check_deploy and
+\* the `deploy thaw` machine, read from its generated module; federate.ts: broadcast_thaw over the
+\* outbox of deploy notices). A federation request (a fragment or widget request the producer
+\* answers) starts the check, joins the one running, or does nothing (done, or one to try again that
+\* is not due). A check of an app that exposes nothing ends done. Else, with no thaw owed yet, it
+\* asks the store which build it saw last (the store moves the record to this build as it answers,
+\* or fails): another build mints a notice owed to every peer; the same build, or none remembered,
+\* ends it done. With a thaw owed, it sends the notice to the peers it is owed to, each through the
+\* outbox, which ends taken or given up after its own tries (ThawNotices'). Once every send ended,
+\* the round ends: done when no peer missed it; else the thaw is owed to those that did, tried again
+\* by a request at least 30 s later, until the rounds are spent, when a warning names them. A store
+\* that failed is tried again the same way.
+\*
+\* Not modelled: `deploy: 'manual'` (no check at all), other instances of the app sharing the store
+\* (the store's record is moved by whichever answers first; here one instance asks it), the outbox's
+\* own tries inside a send (ThawNotices), a request that is no federation request (it never
+\* starts a check), and the time between requests past the 30 s wait (one step: the wait passes).
+EXTENDS Prelude, Planted
+
+CONSTANTS Peers, Rounds
+
+VARIABLES phase, stage, producer, marker, heard, answers, due, owed, ids, rounds, sends, named, warns
+
+vars == <<phase, stage, producer, marker, heard, answers, due, owed, ids, rounds, sends, named, warns>>
+
+P == INSTANCE DeployThawPromise
+
+Machine == INSTANCE Machine_federation_serve_deploy_thaw WITH state <- phase, stopped <- FALSE
+
+\* Every move of the check is along an arrow of its machine.
+Arrows == phase' # phase => phase' \in Machine!Steps[phase]
+
+\* producer: whether the app exposes a page or a widget. marker: the build the store saw last (the
+\* one before, this one, or none it remembers). heard: what the store answered. due: the wait after
+\* the last try has passed. owed: the peers the thaw is owed to (none before it is found due).
+\* sends: each peer's send of this round.
+Init ==
+    /\ phase = Machine!Initial
+    /\ stage = "none"
+    /\ producer \in BOOLEAN
+    /\ marker \in {"before", "this", "none"}
+    /\ heard = "none"
+    /\ answers = 0
+    /\ due = TRUE
+    /\ owed = {}
+    /\ ids = 0
+    /\ rounds = 0
+    /\ sends = [p \in Peers |-> "none"]
+    /\ named = {}
+    /\ warns = 0
+
+\* A round goes out to `to`.
+SendsTo(to) ==
+    /\ stage' = "sending"
+    /\ sends' = [p \in Peers |-> IF p \in to THEN "out" ELSE "none"]
+    /\ rounds' = rounds + 1
+
+\* A federation request: it starts the check when one is not running and is due, else it joins the
+\* one running or does nothing.
+Request ==
+    IF phase = "unchecked" /\ (due \/ Bug("retry_early"))
+    THEN /\ phase' = "checking"
+         /\ Arrows
+         /\ IF ~producer /\ ~Bug("consumer_sends")
+            THEN stage' = "start" /\ UNCHANGED <<sends, rounds>>
+            ELSE IF owed = {}
+            THEN stage' = "asking" /\ UNCHANGED <<sends, rounds>>
+            ELSE SendsTo(IF Bug("resend_all") THEN Peers ELSE owed)
+         /\ UNCHANGED <<producer, marker, heard, answers, due, owed, ids, named, warns>>
+    ELSE UNCHANGED vars
+
+\* The wait after the last try passes.
+WaitPasses ==
+    /\ phase = "unchecked" /\ ~due
+    /\ due' = TRUE
+    /\ UNCHANGED <<phase, stage, producer, marker, heard, answers, owed, ids, rounds, sends, named, warns>>
+
+App ==
+    \/ Request
+    \/ WaitPasses
+
+\* The check ends: done, or to be tried again once the wait passed.
+Done ==
+    /\ phase' = "done"
+    /\ stage' = "none"
+    /\ Arrows
+Again ==
+    /\ phase' = "unchecked"
+    /\ stage' = "none"
+    /\ due' = FALSE
+    /\ Arrows
+
+\* An app that exposes nothing: its check ends done.
+NotProducer ==
+    /\ stage = "start"
+    /\ Done
+    /\ UNCHANGED <<producer, marker, heard, answers, due, owed, ids, rounds, sends, named, warns>>
+
+\* The store answers which build it saw last, and moves its record to this one.
+StoreAnswers ==
+    /\ stage = "asking"
+    /\ LET said == CASE marker = "before" -> "other"
+                     [] marker = "this" -> "same"
+                     [] OTHER -> "nothing"
+       IN /\ heard' = said
+          /\ IF said = "other" \/ (Bug("same_sends") /\ said = "same")
+             THEN /\ ids' = ids + 1
+                  /\ owed' = Peers
+                  /\ SendsTo(Peers)
+                  /\ UNCHANGED phase
+             ELSE Done /\ UNCHANGED <<ids, owed, sends, rounds>>
+    /\ marker' = "this"
+    /\ answers' = answers + 1
+    /\ UNCHANGED <<producer, due, named, warns>>
+
+\* The store fails to answer: the check is tried again later.
+StoreFails ==
+    /\ stage = "asking"
+    /\ IF Bug("store_fail_done") THEN Done /\ UNCHANGED due ELSE Again
+    /\ UNCHANGED <<producer, marker, heard, answers, owed, ids, rounds, sends, named, warns>>
+
+\* Peer p's send of this round ends: taken, or given up after the outbox's tries.
+Ends(p, how) ==
+    /\ sends[p] = "out"
+    /\ sends' = [sends EXCEPT ![p] = how]
+    /\ UNCHANGED <<phase, stage, producer, marker, heard, answers, due, owed, ids, rounds, named, warns>>
+
+\* Every send of the round ended: done, the thaw owed to who missed it, or the rounds spent.
+RoundEnds ==
+    /\ stage = "sending"
+    /\ \A p \in Peers : sends[p] # "out"
+    /\ LET missed == {p \in Peers : sends[p] = "missed"} IN
+       IF missed = {}
+       THEN /\ Done
+            /\ owed' = {}
+            /\ sends' = [p \in Peers |-> "none"]
+            /\ UNCHANGED <<due, ids, rounds, named, warns>>
+       ELSE IF Bug("resend_at_once")
+       THEN /\ owed' = missed
+            /\ sends' = [p \in Peers |-> IF p \in missed THEN "out" ELSE "none"]
+            /\ UNCHANGED <<phase, stage, due, ids, rounds, named, warns>>
+       ELSE IF rounds < Rounds \/ (Bug("one_more_round") /\ rounds = Rounds)
+       THEN /\ Again
+            /\ owed' = IF Bug("asks_each_round") THEN {} ELSE missed
+            /\ sends' = [p \in Peers |-> "none"]
+            /\ ids' = IF Bug("new_id_each_round") THEN ids + 1 ELSE ids
+            /\ UNCHANGED <<rounds, named, warns>>
+       ELSE /\ Done
+            /\ owed' = missed
+            /\ sends' = [p \in Peers |-> "none"]
+            /\ named' = IF Bug("warn_names_all") THEN Peers ELSE missed
+            /\ warns' = IF Bug("never_warns") THEN warns ELSE warns + 1
+            /\ UNCHANGED <<due, ids, rounds>>
+    /\ ~(Bug("round_never_ends") /\ \E p \in Peers : sends[p] = "missed")
+    /\ UNCHANGED <<producer, marker, heard, answers>>
+
+\* What is owed: a check started ends (the store's call returns or throws, each send ends, the round
+\* ends).
+Owers == {"check"}
+Busy(o) == phase = "checking"
+OwedBy(o) ==
+    \/ NotProducer
+    \/ StoreAnswers
+    \/ StoreFails
+    \/ \E p \in Peers : Ends(p, "took")
+    \/ \E p \in Peers : Ends(p, "missed")
+    \/ RoundEnds
+
+Sent == ids > 0
+
+OnlyProducers == P!OnlyProducers(producer, Sent)
+NewBuild == P!NewBuild(Sent, heard = "other")
+AskedOnce == P!AskedOnce(answers)
+SameId == P!SameId(ids)
+SentTo ==
+    [][(\E p \in Peers : sends[p] # "out" /\ sends'[p] = "out")
+        => P!SentTo({p \in Peers : sends'[p] = "out"}, owed')]_vars
+RoundsCapped == P!RoundsCapped(rounds, Rounds)
+Named == P!Named(warns > 0, named, owed, rounds, Rounds)
+NeverLost ==
+    P!NeverLost(phase = "done" /\ producer, heard \in {"same", "nothing"},
+                Sent /\ owed = {}, warns > 0)
+AfterWait == [][phase = "unchecked" /\ phase' = "checking" => P!AfterWait(TRUE, due)]_vars
+CheckEnds == ~P!Ended(phase = "checking") ~> P!Ended(phase = "checking")
+====

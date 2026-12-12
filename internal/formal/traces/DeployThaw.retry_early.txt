@@ -1,0 +1,34 @@
+DeployThaw, with the planted bug retry_early: a request tries a failed check again before 30 s passed since the last try
+It breaks AfterWait.
+
+1. It starts.
+     phase = "unchecked"
+     stage = "none"
+     heard = "none"
+     answers = 0
+     marker = "none"
+     due = TRUE
+     warns = 0
+     ids = 0
+     named = {}
+     sends = [p1 |-> "none", p2 |-> "none"]
+     rounds = 0
+     owed = {}
+     producer = TRUE
+2. Request.
+     phase: "unchecked"
+       -> "checking"
+     stage: "none"
+       -> "asking"
+3. Store fails.
+     phase: "checking"
+       -> "unchecked"
+     stage: "asking"
+       -> "none"
+     due: TRUE
+       -> FALSE
+4. Request.
+     phase: "unchecked"
+       -> "checking"
+     stage: "none"
+       -> "asking"

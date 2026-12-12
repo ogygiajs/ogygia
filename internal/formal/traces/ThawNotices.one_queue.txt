@@ -1,0 +1,20 @@
+ThawNotices, with the planted bug one_queue: the notices share one queue: a publish sends to one peer, and the others wait behind it
+It breaks EveryPeer.
+
+1. It starts.
+     said = [p1 |-> 0, p2 |-> 0]
+     how = [p1 |-> "none", p2 |-> "none"]
+     applied = [p1 |-> 0, p2 |-> 0]
+     kept = [p1 |-> FALSE, p2 |-> FALSE]
+     send = [p1 |-> "none", p2 |-> "none"]
+     published = FALSE
+     answered = FALSE
+     named = {}
+     tries = [p1 |-> 0, p2 |-> 0]
+2. Publish.
+     send: [p1 |-> "none", p2 |-> "none"]
+       -> [p1 |-> "out", p2 |-> "none"]
+     published: FALSE
+       -> TRUE
+     tries: [p1 |-> 0, p2 |-> 0]
+       -> [p1 |-> 1, p2 |-> 0]
