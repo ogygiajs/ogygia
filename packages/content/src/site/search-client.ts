@@ -23,24 +23,22 @@ export type SearchClientOptions = {
 
 const SEARCH_RECONNECT: Policy = policy({ backoff: [0, 1000, 5000, 30_000], jitter: 0.2 });
 
-/** One worker, from start to end. It is ended only once it has loaded its code: a worker asked to
- *  end before then ends when it first speaks (its `up`, or an error), or when `ending` runs out. */
+const WORKER_END_CAP_MS = 10_000;
+
 const worker_life = machine<{ starting: {}; up: {}; ending: {}; ended: {} }>()({
 	name: 'search worker',
 	initial: 'starting',
 	steps: { starting: ['up', 'ending'], up: ['ended'], ending: ['ended'], ended: [] },
-	after: { ending: { ms: 10_000, to: 'ended' } }
+	after: { ending: { ms: WORKER_END_CAP_MS, to: 'ended' } }
 });
 
 type WorkerLife = ReturnType<typeof worker_life.create>;
 
-/** The worker spoke, so its code has loaded: end it now if that was asked for. */
 function heard(life: WorkerLife, worker: Worker): void {
 	if (life.move('starting', 'up')) life.scope.defer(() => worker.terminate());
 	else life.move('ending', 'ended');
 }
 
-/** End the worker: now when it has loaded, else once it does. */
 function end(life: WorkerLife, worker: Worker): void {
 	if (life.move('up', 'ended')) return;
 	// @why WebKit on Linux breaks its network process when a module worker is terminated while it still loads its modules (#2841) (test: test/search-client.test.ts › a client destroyed while its worker still loads leaves the worker alone until it has loaded, then ends it)

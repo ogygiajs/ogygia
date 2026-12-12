@@ -272,10 +272,14 @@ describe('SearchClient: a worker is never ended while it still loads its code (#
 
 	it('a destroyed client’s rejections do not wait for its worker to load', async () => {
 		const s = new SearchClient();
+		const w = FakeWorker.last!;
 		const waiting = s.query('install');
 		s.destroy();
 		expect((await within(waiting)).settled).toBe('rejected');
 		expect((await within(s.ready)).settled).toBe('rejected');
+		expect(w.terminated).toBe(false);
+		w.answer({ type: 'up' });
+		expect(w.terminated).toBe(true);
 	});
 
 	it('a worker that never loads still ends: on its error', () => {
@@ -286,7 +290,7 @@ describe('SearchClient: a worker is never ended while it still loads its code (#
 		expect(w.terminated).toBe(true);
 	});
 
-	it('a worker that never loads still ends: when the wait for it runs out', () => {
+	it('a worker that never answers is ended anyway once the 10 s cap runs out, though still loading (a known limit: WebKit can break then)', () => {
 		vi.useFakeTimers();
 		const s = new SearchClient();
 		const w = FakeWorker.last!;
@@ -309,7 +313,25 @@ describe('SearchClient: a worker is never ended while it still loads its code (#
 		w.answer({ type: 'result', id: (w.queries()[0] as { id: number }).id, hits: [] });
 		expect(await within(q)).toEqual({ settled: 'resolved', v: [] });
 		expect(old.queries()).toEqual([]);
+		expect(old.terminated).toBe(false);
 		old.answer({ type: 'ready' });
+		expect(old.terminated).toBe(true);
+		expect(w.terminated).toBe(false);
+	});
+
+	it('a worker that crashes before it loads is ended at once, and the retry starts its own worker: the old one gets no query', async () => {
+		const s = new SearchClient();
+		const old = FakeWorker.last!;
+		old.crash('could not load');
+		await new Promise((r) => setTimeout(r, 10));
+		const q = s.query('install');
+		const w = FakeWorker.last!;
+		expect(w).not.toBe(old);
+		w.answer({ type: 'up' });
+		w.answer({ type: 'ready' });
+		w.answer({ type: 'result', id: (w.queries()[0] as { id: number }).id, hits: [] });
+		expect(await within(q)).toEqual({ settled: 'resolved', v: [] });
+		expect(old.queries()).toEqual([]);
 		expect(old.terminated).toBe(true);
 		expect(w.terminated).toBe(false);
 	});
