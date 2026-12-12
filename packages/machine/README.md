@@ -160,10 +160,11 @@ A parent closed from inside one of its children's cleanups waits for that child'
 Keyed async work that callers share: one flight per key at a time, its answer kept as long as you say, and never a failure.
 
 ```ts
-import { flights, STALE } from '@ogygia/machine';
+import { flights, policy, STALE } from '@ogygia/machine';
 
 // one key: a lazy chunk, loaded once and kept; a failed load is tried again by the next get
-const core = flights({ run: () => import('./hydrate-core.ts'), retries: 1 });
+const download = policy({ attempts: 2, backoff: 0, jitter: 0, deadline: Infinity });
+const core = flights({ run: () => import('./hydrate-core.ts'), retry: download });
 const mod = await core.get();
 
 // keyed: pages, shared while they load, kept 8 s when cacheable, 4 MB at most
@@ -190,7 +191,7 @@ const checkouts = flights.keyed<Spec>()({
 | `flights.keyed<I>()({ key })`             | The keyed form: inputs with the same `key` fields are the same flight. Default (`flights()`): the input itself. |
 | `keep`                                    | How long an answer stays, ms (or made from the answer). `0` keeps nothing. Default: until `max` lets it go.     |
 | `max` / `weigh(answer)`                   | The most total weight kept (default 1000, weight 1: a count); the least recently used go first.                 |
-| `retries`                                 | Tries again at once, inside one flight, before it fails.                                                        |
+| `retry`                                   | A `policy()`: tries again inside one flight, with its waits, before it fails.                                   |
 | `get(input, { signal, fresh, priority })` | Joins, gives the kept answer, or starts a flight. `STALE` when it was dropped or this caller left.              |
 | `peek(key)`                               | What the key holds now (`flying`, or `kept` with its answer and when it landed), without starting anything.     |
 | `drop(key \| (key, entry) => …)`          | Takes kept answers out and ends flights in progress: their callers get `STALE`, nothing they answer is kept.    |
