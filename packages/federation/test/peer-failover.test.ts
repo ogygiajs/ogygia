@@ -6,11 +6,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PeerHandle } from '../src/peer.ts';
 import { set_federation } from '../src/registry.ts';
+import { set_current_request } from '../../core/src/plugin/facts.ts';
 
 afterEach(() => {
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 	set_federation(null);
+	set_current_request(null);
 });
 
 /** a page document and a widget document in one answer, so either read can take it */
@@ -94,6 +96,50 @@ describe('region endpoint replicas', () => {
 		const hit = endpoint_replicas(() => new Response('oops', { status: 500 }));
 		expect(await cms().endpoint('/__ogygia__?x=1')).toMatchObject({ status: 200 });
 		expect(hit).toEqual(['a.test', 'b.test']);
+	});
+
+	/** a 200 whose body sends a part, then fails with `reason` when `fail` is called */
+	function cut_answer(reason: () => unknown): { res: Response; fail: () => void } {
+		let control!: ReadableStreamDefaultController<Uint8Array>;
+		const stream = new ReadableStream<Uint8Array>({
+			start: (c) => {
+				control = c;
+				c.enqueue(new TextEncoder().encode('<p>half'));
+			}
+		});
+		return { res: new Response(stream), fail: () => control.error(reason()) };
+	}
+
+	for (const [name, reason] of [
+		['cut off partway', () => new TypeError('terminated')],
+		['past its time', () => new DOMException('timed out', 'TimeoutError')]
+	] as const) {
+		it(`an origin whose 200 body is ${name} counts as no answer: the next is asked (#2872)`, async () => {
+			const hit = endpoint_replicas(() => {
+				const { res, fail } = cut_answer(reason);
+				queueMicrotask(fail);
+				return res;
+			});
+			const res = await cms().endpoint('/__ogygia__?x=1');
+			expect(res).toEqual({ status: 200, html: '<p>from-b</p>' });
+			expect(hit).toEqual(['a.test', 'b.test']);
+		});
+	}
+
+	it('the visitor leaving while a 200 body is read ends the hole with no answer, and asks no more (#2872)', async () => {
+		const visitor = new AbortController();
+		const request = new Request('http://shell.test/og/frag', { signal: visitor.signal });
+		set_current_request(() => request);
+		const hit = endpoint_replicas(() => {
+			const { res, fail } = cut_answer(() => visitor.signal.reason);
+			queueMicrotask(() => {
+				visitor.abort(new DOMException('left', 'AbortError'));
+				fail();
+			});
+			return res;
+		});
+		expect(await cms().endpoint('/__ogygia__?x=1')).toBeNull();
+		expect(hit).toEqual(['a.test']);
 	});
 
 	it('a target without its leading slash is refused before any origin is asked', async () => {
