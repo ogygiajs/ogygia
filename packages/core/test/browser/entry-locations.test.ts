@@ -252,11 +252,19 @@ describe('the warmer goes to the location', () => {
 		register_island_graph(
 			encode_island_graph(new Map([[entry, ['/test/browser/fixtures/graph-raise-dep.js']]]))
 		);
-		warm_island_module(entry);
 		const link = () =>
 			document.head.querySelector<HTMLLinkElement>('link[href$="graph-raise-dep.js"]');
-		await expect.poll(() => link()?.getAttribute('fetchpriority'), { timeout: 3000 }).toBe('low');
-		warm_island_module(entry, undefined, 'user');
+		const first = new Promise<string | null | undefined>((resolve) => {
+			const links = new MutationObserver(() => {
+				if (!link()) return;
+				links.disconnect();
+				resolve(link()?.getAttribute('fetchpriority'));
+				warm_island_module(entry, undefined, 'user');
+			});
+			links.observe(document.head, { childList: true });
+		});
+		warm_island_module(entry);
+		expect(await first).toBe('low');
 		await expect.poll(() => link()?.getAttribute('fetchpriority'), { timeout: 3000 }).toBe('high');
 	});
 });

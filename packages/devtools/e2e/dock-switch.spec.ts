@@ -143,6 +143,12 @@ async function open_dock(page: Page): Promise<void> {
 	await page.locator('[data-og-win]').waitFor({ timeout: 10_000 });
 }
 
+/** The page's own downloads (its islands' code) are done: what is asked for after this is asked by
+ *  what the test does next, never by islands still starting. */
+async function quiet(page: Page): Promise<void> {
+	await page.waitForLoadState('networkidle');
+}
+
 /** Every script the page asks for from now on. */
 function scripts(page: Page): string[] {
 	const asked: string[] = [];
@@ -169,6 +175,7 @@ test.describe('the dock in a build: turned off, nothing of it is left (#239)', (
 
 	test('only the launcher up, then off: Alt+O loads no dock', async ({ page }) => {
 		await launcher(page);
+		await quiet(page);
 		await off(page);
 		const asked = scripts(page);
 		await alt_o(page);

@@ -29,7 +29,6 @@ export const CRITICAL_CAP_MS = 2500;
 export const BACKGROUND_WINDOW = 3;
 /** Hole answers in flight at once, whatever their class: what one page asks of the origin. */
 export const HOLE_WINDOW = 3;
-const START_BUDGET_MS = 16;
 
 /**
  * `visible` when `el` is on screen now, else `ahead`: the one viewport tracker's answer
@@ -87,10 +86,10 @@ class LoadScheduler {
 				{ max: HOLE_WINDOW, holds: (s) => s.window === 'holes' }
 			],
 			budget: {
-				ms: START_BUDGET_MS,
+				ms: 0,
 				// oxlint-disable-next-line ogygia/no-silent-failures -- a task yield never rejects
 				yield: (resume) => void yield_task().then(resume),
-				settle: true
+				defer: true
 			},
 			start: (s, place) => s.start(place),
 			stale: (s) => s.leave()
@@ -229,6 +228,10 @@ export function critical_settled(): Promise<void | Stale> {
  * element is watched (./viewport.ts, the one tracker), and its moving on or off screen drains the
  * queue. A slot that serves a shared download is given its `flight`: it is at least at the class of
  * the flight's priority, and a raise of the flight drains it at the new class.
+ *
+ * `ready` resolves in a task of its own, one slot per task, never the task that asked: a holder's
+ * start-up runs promise steps after it, where the line cannot time it, so two in one task, or one
+ * in the task that started a page's wakes, can make a long task.
  */
 export class LoadSlot {
 	readonly kind: LoadKind;

@@ -814,6 +814,7 @@ class OgygiaRegion extends HTMLElement {
 			});
 			const release = await slot.ready;
 			try {
+				signal.throwIfAborted();
 				return await this.#fetch_region(
 					endpoint,
 					revalidate,
