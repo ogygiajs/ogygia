@@ -9,7 +9,7 @@ It breaks MovesNowhere.
      line = <<>>
      screen = 1
      credit = 0
-     hist = <<[n |-> 1, e |-> 1, mark |-> TRUE]>>
+     hist = <<[n |-> 1, e |-> 1, id |-> 1, was |-> 1]>>
      guard = "cancels"
      last = [kind |-> "start", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
      tops = <<0>>
@@ -22,8 +22,8 @@ It breaks MovesNowhere.
        -> 2
      at: 1
        -> 2
-     hist: <<[n |-> 1, e |-> 1, mark |-> TRUE]>>
-       -> <<[n |-> 1, e |-> 1, mark |-> TRUE], [n |-> 2, e |-> 0, mark |-> FALSE]>>
+     hist: <<[n |-> 1, e |-> 1, id |-> 1, was |-> 1]>>
+       -> <<[n |-> 1, e |-> 1, id |-> 1, was |-> 1], [n |-> 2, e |-> 0, id |-> 0, was |-> 0]>>
      last: [kind |-> "start", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
        -> [kind |-> "push", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
 3. Press.

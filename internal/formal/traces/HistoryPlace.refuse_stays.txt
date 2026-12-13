@@ -9,7 +9,7 @@ It breaks Returns.
      line = <<>>
      screen = 1
      credit = 0
-     hist = <<[n |-> 1, e |-> 1, mark |-> TRUE]>>
+     hist = <<[n |-> 1, e |-> 1, id |-> 1, was |-> 1]>>
      guard = "cancels"
      last = [kind |-> "start", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
      tops = <<0>>
@@ -26,8 +26,8 @@ It breaks Returns.
        -> 2
      screen: 1
        -> 2
-     hist: <<[n |-> 1, e |-> 1, mark |-> TRUE]>>
-       -> <<[n |-> 1, e |-> 1, mark |-> TRUE], [n |-> 2, e |-> 2, mark |-> TRUE]>>
+     hist: <<[n |-> 1, e |-> 1, id |-> 1, was |-> 1]>>
+       -> <<[n |-> 1, e |-> 1, id |-> 1, was |-> 1], [n |-> 2, e |-> 2, id |-> 2, was |-> 2]>>
      last: [kind |-> "start", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
        -> [kind |-> "link", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> TRUE, fetched |-> 2]
      tops: <<0>>
@@ -47,8 +47,8 @@ It breaks Returns.
        -> 3
      screen: 2
        -> 3
-     hist: <<[n |-> 1, e |-> 1, mark |-> TRUE], [n |-> 2, e |-> 2, mark |-> TRUE]>>
-       -> <<[n |-> 1, e |-> 1, mark |-> TRUE], [n |-> 2, e |-> 2, mark |-> TRUE], [n |-> 3, e |-> 3, mark |-> TRUE]>>
+     hist: <<[n |-> 1, e |-> 1, id |-> 1, was |-> 1], [n |-> 2, e |-> 2, id |-> 2, was |-> 2]>>
+       -> <<[n |-> 1, e |-> 1, id |-> 1, was |-> 1], [n |-> 2, e |-> 2, id |-> 2, was |-> 2], [n |-> 3, e |-> 3, id |-> 3, was |-> 3]>>
      last: [kind |-> "link", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> TRUE, fetched |-> 2]
        -> [kind |-> "link", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> TRUE, fetched |-> 3]
      tops: <<1>>
@@ -68,8 +68,8 @@ It breaks Returns.
        -> 4
      screen: 3
        -> 4
-     hist: <<[n |-> 1, e |-> 1, mark |-> TRUE], [n |-> 2, e |-> 2, mark |-> TRUE], [n |-> 3, e |-> 3, mark |-> TRUE]>>
-       -> <<[n |-> 1, e |-> 1, mark |-> TRUE], [n |-> 2, e |-> 2, mark |-> TRUE], [n |-> 3, e |-> 3, mark |-> TRUE], [n |-> 4, e |-> 4, mark |-> TRUE]>>
+     hist: <<[n |-> 1, e |-> 1, id |-> 1, was |-> 1], [n |-> 2, e |-> 2, id |-> 2, was |-> 2], [n |-> 3, e |-> 3, id |-> 3, was |-> 3]>>
+       -> <<[n |-> 1, e |-> 1, id |-> 1, was |-> 1], [n |-> 2, e |-> 2, id |-> 2, was |-> 2], [n |-> 3, e |-> 3, id |-> 3, was |-> 3], [n |-> 4, e |-> 4, id |-> 4, was |-> 4]>>
      last: [kind |-> "link", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> TRUE, fetched |-> 3]
        -> [kind |-> "link", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> TRUE, fetched |-> 4]
      tops: <<2>>
@@ -89,8 +89,8 @@ It breaks Returns.
        -> 5
      screen: 4
        -> 5
-     hist: <<[n |-> 1, e |-> 1, mark |-> TRUE], [n |-> 2, e |-> 2, mark |-> TRUE], [n |-> 3, e |-> 3, mark |-> TRUE], [n |-> 4, e |-> 4, mark |-> TRUE]>>
-       -> <<[n |-> 1, e |-> 1, mark |-> TRUE], [n |-> 2, e |-> 2, mark |-> TRUE], [n |-> 3, e |-> 3, mark |-> TRUE], [n |-> 4, e |-> 4, mark |-> TRUE], [n |-> 5, e |-> 5, mark |-> TRUE]>>
+     hist: <<[n |-> 1, e |-> 1, id |-> 1, was |-> 1], [n |-> 2, e |-> 2, id |-> 2, was |-> 2], [n |-> 3, e |-> 3, id |-> 3, was |-> 3], [n |-> 4, e |-> 4, id |-> 4, was |-> 4]>>
+       -> <<[n |-> 1, e |-> 1, id |-> 1, was |-> 1], [n |-> 2, e |-> 2, id |-> 2, was |-> 2], [n |-> 3, e |-> 3, id |-> 3, was |-> 3], [n |-> 4, e |-> 4, id |-> 4, was |-> 4], [n |-> 5, e |-> 5, id |-> 5, was |-> 5]>>
      last: [kind |-> "link", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> TRUE, fetched |-> 4]
        -> [kind |-> "link", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> TRUE, fetched |-> 5]
      tops: <<3>>

@@ -9,7 +9,9 @@
  * click and popstate listeners, taken off again once the walk ends), with a `beforeNavigate` guard
  * of the rig's that cancels every Back and Forward or lets each through, as the design's guard
  * does. The visitor's click is a click on a link to a new page; the app's steps are its own calls,
- * `history.pushState({ app: 1 }, '', page)` and `history.replaceState({ app: 1 }, '')`. The
+ * `history.pushState({ app: 1 }, '', page)`, `history.pushState({ ...history.state, app: 1 }, '',
+ * page)` (the entry's state copied, the router's id with it) and
+ * `history.replaceState({ app: 1 }, '')`. The
  * browser's line of steps is the rig's: a Back or Forward the visitor presses, and each
  * `history.go` the router calls (held, never run at once), wait in it in the order they were
  * asked for, and each is run by the real `history.go` when the design's browser takes it, so the
@@ -20,7 +22,8 @@
  *
  * What it compares, after each step: the page on screen, the address bar's page, the router's mark
  * on the entry the browser is on, the router's entry of the page on screen (read only while that
- * mark is there, as reading it elsewhere would take the entry over), the router's place (heard
+ * mark is there, as reading it elsewhere would take the entry over, and with the address the read
+ * writes into it put back), the router's place (heard
  * through `observe()`: its kind, its entries and its step), the line of steps, how many times the
  * guard was asked and the page was left (`leave`) in the step, the pages fetched in it, and the
  * navigation machine's state. The design's entries are each held to one id of the code's, read
@@ -49,7 +52,7 @@ const body_of = (page: string) => `<main data-page="${page}">${page}</main>`;
 const html_of = (page: string) =>
 	`<!doctype html><html><head><meta name="ogygia-router" content="plain"><meta name="ogygia-csr" content="false"><title>${page}</title></head><body>${body_of(page)}</body></html>`;
 
-type Entry = { n: number; e: number; mark: boolean };
+type Entry = { n: number; e: number; id: number; was: number };
 type Place = { kind: string; at: number; pos: number; by: number };
 type Step = { by: number; who: string };
 type Last = {
@@ -241,6 +244,19 @@ class Ids {
 	}
 }
 
+/** The id of the router's entry of the page on screen, read as `current` reads it, with the address
+ *  that read writes into the entry put back: an entry whose state the app copied names the page's
+ *  entry, and the read would move that entry to the copy's address, which this design does not
+ *  hold (History does). */
+function current_id(r: SpaRouter): string {
+	const found = r.history.find(history.state);
+	const entry = found === 'foreign' ? null : found;
+	const url = entry?.url;
+	const id = r.history.current.id;
+	if (entry && url) entry.url = url;
+	return id;
+}
+
 const place_of = (p: CodePlace) => ({
 	kind: p.kind,
 	at: p.at?.id ?? null,
@@ -255,7 +271,7 @@ function seen(r: SpaRouter) {
 		screen: document.querySelector('main[data-page]')?.getAttribute('data-page') ?? null,
 		address: page_of(location.pathname),
 		mark,
-		current: mark === null ? null : r.history.current.id,
+		current: mark === null ? null : current_id(r),
 		place: place_of(place),
 		line: line.map((s) => `${s.who} ${s.by}`),
 		asked,
@@ -273,8 +289,8 @@ function wanted(s: State, ids: Ids) {
 	return {
 		screen: `p${s.screen as number}`,
 		address: `p${x.n}`,
-		mark: x.mark ? ids.of(x.e) : null,
-		current: x.mark ? ids.of(s.cur as number) : null,
+		mark: x.id === 0 ? null : ids.of(x.id),
+		current: x.id === 0 ? null : ids.of(s.cur as number),
 		place: {
 			kind: p.kind,
 			at: ids.of(p.at),
@@ -297,6 +313,8 @@ function describe(s: State, t: State): string {
 			return `a link to p${last.fetched}`;
 		case 'push':
 			return `the app's pushState to p${hist_of(t)[(t.at as number) - 1]!.n}`;
+		case 'push kept':
+			return `the app's pushState to p${hist_of(t)[(t.at as number) - 1]!.n}, its state copied`;
 		case 'replace':
 			return "the app's replaceState";
 		case 'guard':
@@ -358,7 +376,7 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 		const x = hist_of(s)[(s.at as number) - 1]!;
 		const mark = mark_now();
 		const binds: Array<[number, string | null | undefined]> = [
-			[x.e, x.mark ? mark : null],
+			[x.id, mark],
 			[(s.place as Place).at, place.at?.id],
 			[(s.place as Place).pos, place.kind === 'on' ? null : place.pos?.id]
 		];
@@ -390,6 +408,13 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 					break;
 				case 'push':
 					history.pushState({ app: 1 }, '', path_of(hist_of(t)[(t.at as number) - 1]!.n));
+					break;
+				case 'push kept':
+					history.pushState(
+						{ ...(history.state as object | null), app: 1 },
+						'',
+						path_of(hist_of(t)[(t.at as number) - 1]!.n)
+					);
 					break;
 				case 'replace':
 					history.replaceState({ app: 1 }, '');

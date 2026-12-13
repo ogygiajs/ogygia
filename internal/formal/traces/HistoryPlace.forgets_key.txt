@@ -9,7 +9,7 @@ It breaks KnowsWhere.
      line = <<>>
      screen = 1
      credit = 0
-     hist = <<[n |-> 1, e |-> 1, mark |-> TRUE]>>
+     hist = <<[n |-> 1, e |-> 1, id |-> 1, was |-> 1]>>
      guard = "cancels"
      last = [kind |-> "start", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
      tops = <<0>>
@@ -18,8 +18,8 @@ It breaks KnowsWhere.
 2. App replace.
      steps: 0
        -> 1
-     hist: <<[n |-> 1, e |-> 1, mark |-> TRUE]>>
-       -> <<[n |-> 1, e |-> 1, mark |-> FALSE]>>
+     hist: <<[n |-> 1, e |-> 1, id |-> 1, was |-> 1]>>
+       -> <<[n |-> 1, e |-> 1, id |-> 0, was |-> 1]>>
      last: [kind |-> "start", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
        -> [kind |-> "replace", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
 3. App push.
@@ -29,8 +29,8 @@ It breaks KnowsWhere.
        -> 2
      at: 1
        -> 2
-     hist: <<[n |-> 1, e |-> 1, mark |-> FALSE]>>
-       -> <<[n |-> 1, e |-> 1, mark |-> FALSE], [n |-> 2, e |-> 0, mark |-> FALSE]>>
+     hist: <<[n |-> 1, e |-> 1, id |-> 0, was |-> 1]>>
+       -> <<[n |-> 1, e |-> 1, id |-> 0, was |-> 1], [n |-> 2, e |-> 0, id |-> 0, was |-> 0]>>
      last: [kind |-> "replace", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
        -> [kind |-> "push", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
 4. Press.
@@ -45,8 +45,8 @@ It breaks KnowsWhere.
        -> 1
      line: <<[by |-> -1, who |-> "visitor"]>>
        -> <<>>
-     hist: <<[n |-> 1, e |-> 1, mark |-> FALSE], [n |-> 2, e |-> 0, mark |-> FALSE]>>
-       -> <<[n |-> 1, e |-> 2, mark |-> TRUE], [n |-> 2, e |-> 0, mark |-> FALSE]>>
+     hist: <<[n |-> 1, e |-> 1, id |-> 0, was |-> 1], [n |-> 2, e |-> 0, id |-> 0, was |-> 0]>>
+       -> <<[n |-> 1, e |-> 2, id |-> 2, was |-> 1], [n |-> 2, e |-> 0, id |-> 0, was |-> 0]>>
      last: [kind |-> "press", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
        -> [kind |-> "browse", who |-> "visitor", own |-> FALSE, asked |-> TRUE, left |-> TRUE, fetched |-> 0]
      tops: <<0>>

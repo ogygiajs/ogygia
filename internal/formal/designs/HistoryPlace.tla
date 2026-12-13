@@ -5,59 +5,63 @@
 \*
 \* The visitor clicks a link (a new page goes in on a new entry) or presses Back or Forward. The app
 \* pushes an entry of its own (`history.pushState`, at an address of its own: the router hears
-\* nothing) or writes its own state over the entry the browser is on (`history.replaceState`), and
-\* sets its guard (a `beforeNavigate` that cancels every Back and Forward, or lets each through).
-\* The browser keeps its steps in one line, in the order they were asked for, and takes them one at
-\* a time from wherever it is: a step past either end goes nowhere and fires nothing; one that lands
-\* fires the router's popstate. The router knows an entry by the id it writes into its state, and
-\* again by the browser's key for it (the Navigation API's, in every engine the rig runs) once the
-\* app wrote over that state; an entry it never met starts a line of its own, and it counts the
-\* entries of a line apart by their index. On a popstate it says whether the step is the visitor's
-\* (`landed`): its own step back, and a step onto the page's own entry, move the page nowhere. A
-\* visitor's step leaves the page (`leave`: where it is is kept) and is judged: a step the guard lets
-\* through loads the page at its address on that entry (every address differs, so no page stays:
-\* History holds the page an entry shows), and one it refuses steps the browser back to the page's
-\* entry (`history.go`, the router's own step), when a line holds both. While its step is out, a
-\* step of the visitor's that lands where its step can no longer land from (past its line's ends)
-\* ends the router's wait for it. The design tells the router's own step from the visitor's by whose
-\* it is; the code guesses it by where it lands (`guesses_own_step`, #2885).
+\* nothing), with a state of its own or with the state of the entry it is on copied into it (as
+\* `{ ...history.state }` does, the router's id with it: the router then takes both for one), or
+\* writes its own state over the entry the browser is on (`history.replaceState`), and sets its
+\* guard (a `beforeNavigate` that cancels every Back and Forward, or lets each through). The browser
+\* keeps its steps in one line, in the order they were asked for, and takes them one at a time from
+\* wherever it is: a step past either end goes nowhere and fires nothing; one that lands fires the
+\* router's popstate. The router knows an entry by the id it writes into its state, and again by the
+\* browser's key for it (the Navigation API's, in every engine the rig runs) once the app wrote over
+\* that state; an entry it never met starts a line of its own, and it counts the entries of a line
+\* apart by their index. On a popstate it says whether the step is the visitor's (`landed`): its own
+\* step back, and a step onto the page's own entry, move the page nowhere. A visitor's step leaves
+\* the page (`leave`: where it is is kept) and is judged: a step the guard lets through loads the
+\* page at its address on that entry (every address differs, so no page stays: History holds the
+\* page an entry shows), and one it refuses steps the browser back to the page's entry
+\* (`history.go`, the router's own step), when a line holds both. While its step is out, a step of
+\* the visitor's that lands where its step can no longer land from (past its line's ends) ends the
+\* router's wait for it. The design tells the router's own step from the visitor's by whose it is;
+\* the code guesses it by where it lands (`guesses_own_step`, #2885).
 \*
 \* Each step of the router is walked whole, from its popstate to its page in. Not modelled: a step
 \* the browser takes while a page loads (Navigation holds its races), a link clicked or an entry
 \* pushed while a step is in the line, an engine with no Navigation API (the router then ends its
 \* step on an entry it does not know: router-history-guard.test.ts), a refresh, a fragment link, an
 \* entry of another document, a hand-off, a Back or Forward of more than one entry, and the app's
-\* own state on an entry (History holds it).
+\* own state on an entry and the address of the router's entry once the app copied its state into
+\* another (History holds them, #2887).
 EXTENDS Prelude, Planted, Integers
 
 CONSTANTS MaxSteps
 
 \* hist: the browser's entries; each has an address (n), the router's entry the browser's key names
-\* (e, 0: never met) and whether its state carries the router's id (mark). at: the entry the browser
-\* is on. ents: the router's entries, each on a line at an index. tops: the last index each line
-\* still has. cur: the router's entry of the page on screen. place: where the router says the
-\* browser is (kind "on", "off" or "returning"; at, the page's entry; pos, the browser's; by, the
-\* router's step on its way). line: the browser's steps asked for and not yet taken, each a `by` and
-\* whose ("visitor" or "router"). guard: what the app's guard does ("cancels", "lets"). screen: the
-\* address of the page on screen. made: the addresses made. credit: the visitor's steps that landed
-\* less the times the guard was asked. last: the last step, its kind, whose step landed ("" when
-\* none did), whether it landed on the page's own entry, whether the guard was asked, whether the
-\* page was left, and the page fetched (0: none).
-\* steps: the visitor's and the app's steps taken.
+\* (e, 0: never met), the router's entry the id in its state names (id, 0: none), and the router's
+\* entry it is, the one the router first knew it by (was, 0: never met; no step reads it: it is what
+\* the place is held to). at: the entry the browser is on. ents: the router's entries, each on a
+\* line at an index. tops: the last index each line still has. cur: the router's entry of the page
+\* on screen. place: where the router says the browser is (kind "on", "off" or "returning"; at, the
+\* page's entry; pos, the browser's; by, the router's step on its way). line: the browser's steps
+\* asked for and not yet taken, each a `by` and whose ("visitor" or "router"). guard: what the app's
+\* guard does ("cancels", "lets"). screen: the address of the page on screen. made: the addresses
+\* made. credit: the visitor's steps that landed less the times the guard was asked. last: the last
+\* step, its kind, whose step landed ("" when none did), whether it landed on the page's own entry,
+\* whether the guard was asked, whether the page was left, and the page fetched (0: none). steps:
+\* the visitor's and the app's steps taken.
 VARIABLES hist, at, ents, tops, cur, place, line, guard, screen, made, credit, last, steps
 
 vars == <<hist, at, ents, tops, cur, place, line, guard, screen, made, credit, last, steps>>
 
 P == INSTANCE HistoryPlacePromise
 
-Entry(n, e, mark) == [n |-> n, e |-> e, mark |-> mark]
+Entry(n, e, id) == [n |-> n, e |-> e, id |-> id, was |-> id]
 Place(kind, a, p, by) == [kind |-> kind, at |-> a, pos |-> p, by |-> by]
 On(a) == Place("on", a, a, 0)
 Last(kind, who, own, asked, left, fetched) ==
     [kind |-> kind, who |-> who, own |-> own, asked |-> asked, left |-> left, fetched |-> fetched]
 
 Init ==
-    /\ hist = <<Entry(1, 1, TRUE)>>
+    /\ hist = <<Entry(1, 1, 1)>>
     /\ at = 1
     /\ ents = <<[line |-> 1, index |-> 0]>>
     /\ tops = <<0>>
@@ -90,11 +94,12 @@ Keyed(v, i) == IF Bug("forgets_key") THEN 0 ELSE v.h[i].e
 \* entry of its own on a line of its own; its id goes into the state.
 Adopt(v, i) ==
     IF Keyed(v, i) # 0
-    THEN [v EXCEPT !.h[i].mark = TRUE]
+    THEN [v EXCEPT !.h[i].id = Keyed(v, i)]
     ELSE [v EXCEPT !.ents = Append(@, [line |-> Len(v.tops) + 1, index |-> 0]),
                    !.tops = Append(@, 0),
                    !.h[i].e = Len(v.ents) + 1,
-                   !.h[i].mark = TRUE]
+                   !.h[i].id = Len(v.ents) + 1,
+                   !.h[i].was = IF @ = 0 THEN Len(v.ents) + 1 ELSE @]
 
 \* The page and the browser are on entry e.
 Settle(v, e) == [v EXCEPT !.cur = e, !.place = On(e)]
@@ -102,9 +107,9 @@ Settle(v, e) == [v EXCEPT !.cur = e, !.place = On(e)]
 \* The router reads its entry of the page on screen (`current`), the browser on entry i: one no id
 \* names is adopted, and one it never met is the page's from now on.
 Read(v, i) ==
-    IF v.h[i].mark THEN v
+    IF v.h[i].id # 0 THEN v
     ELSE LET a == Adopt(v, i)
-         IN IF Keyed(v, i) = 0 THEN Settle(a, a.h[i].e) ELSE a
+         IN IF Keyed(v, i) = 0 THEN Settle(a, a.h[i].id) ELSE a
 
 \* The browser is on entry p (the router's e): it steps to the page's entry a when a line holds both.
 Toward(v, a, p) ==
@@ -178,7 +183,7 @@ Link ==
            e == Len(v.ents) + 1
            l == v.ents[b].line
            k == v.ents[b].index + 1
-       IN Put([v EXCEPT !.h = Append(SubSeq(@, 1, at), Entry(made + 1, e, TRUE)),
+       IN Put([v EXCEPT !.h = Append(SubSeq(@, 1, at), Entry(made + 1, e, e)),
                         !.ents = Append(@, [line |-> l, index |-> k]),
                         !.tops[l] = k,
                         !.cur = e,
@@ -189,20 +194,22 @@ Link ==
     /\ last' = Last("link", "", FALSE, FALSE, TRUE, made + 1)
     /\ UNCHANGED <<guard, credit>>
 
-\* The app pushes an entry of its own, at an address of its own.
-AppPush ==
+\* The app pushes an entry of its own, at an address of its own: with a state of its own, or with
+\* the state of the entry the browser is on copied into it (`keep`), the router's id with it.
+AppPush(keep) ==
     /\ Step
     /\ line = <<>>
-    /\ hist' = Append(SubSeq(hist, 1, at), Entry(made + 1, 0, FALSE))
+    /\ hist' = Append(SubSeq(hist, 1, at),
+                       [Entry(made + 1, 0, IF keep THEN hist[at].id ELSE 0) EXCEPT !.was = 0])
     /\ at' = at + 1
     /\ made' = made + 1
-    /\ last' = Last("push", "", FALSE, FALSE, FALSE, 0)
+    /\ last' = Last(IF keep THEN "push kept" ELSE "push", "", FALSE, FALSE, FALSE, 0)
     /\ UNCHANGED <<ents, tops, cur, place, line, guard, screen, credit>>
 
 \* The app writes its own state over the entry the browser is on: the router's id is gone from it.
 AppReplace ==
     /\ Step
-    /\ hist' = [hist EXCEPT ![at].mark = FALSE]
+    /\ hist' = [hist EXCEPT ![at].id = 0]
     /\ last' = Last("replace", "", FALSE, FALSE, FALSE, 0)
     /\ UNCHANGED <<at, ents, tops, cur, place, line, guard, screen, made, credit>>
 
@@ -222,9 +229,10 @@ Press(by) ==
     /\ UNCHANGED <<hist, at, ents, tops, cur, place, guard, screen, made, credit>>
 
 \* The browser takes the first step of its line. One past either end goes nowhere. One that lands on
-\* entry i fires the router's popstate: the router finds the entry (or adopts it), says whether the
-\* step is the visitor's, and if it is, leaves the page and asks the guard: a step let through loads
-\* the page at its address there, and one refused steps back.
+\* entry i fires the router's popstate: the router finds the entry its id names (its key names it
+\* from then on) or adopts it, says whether the step is the visitor's, and if it is, leaves the page
+\* and asks the guard: a step let through loads the page at its address there, and one refused steps
+\* back.
 Browse ==
     /\ line # <<>>
     /\ LET s == Head(line)
@@ -234,8 +242,11 @@ Browse ==
                /\ last' = Last("nowhere", "", FALSE, FALSE, FALSE, 0)
                /\ UNCHANGED <<hist, at, ents, tops, cur, place, screen, credit>>
           ELSE LET v0 == View(Tail(line))
-                   v1 == IF hist[i].mark THEN v0 ELSE Adopt(v0, i)
-                   e == v1.h[i].e
+                   v1 == IF hist[i].id # 0
+                         THEN [v0 EXCEPT !.h[i].e = hist[i].id,
+                                         !.h[i].was = IF @ = 0 THEN hist[i].id ELSE @]
+                         ELSE Adopt(v0, i)
+                   e == v1.h[i].id
                    L == Landed(v1, e, s.who)
                    own == e = cur
                    moved == IF s.who = "visitor" THEN 1 ELSE 0
@@ -263,7 +274,8 @@ Browse ==
 
 App ==
     \/ Link
-    \/ AppPush
+    \/ AppPush(FALSE)
+    \/ AppPush(TRUE)
     \/ AppReplace
     \/ \E g \in {"cancels", "lets"} : SetGuard(g)
     \/ Press(-1)
@@ -275,15 +287,18 @@ Busy(o) == line # <<>> \/ place.kind = "returning"
 OwedBy(o) == Browse
 
 Pending == line # <<>> \/ place.kind = "returning"
-OnPage == hist[at].e = cur
-CanStep == hist[at].e # 0 /\ SameLine(View(line), hist[at].e, cur)
+\* The router's entry the browser is on, as it knows it: by the id in its state, else by its key.
+Here == IF hist[at].id # 0 THEN hist[at].id ELSE hist[at].e
 
-AtMostOnce == P!AtMostOnce(credit)
+OnPage == Here = cur
+CanStep == Here # 0 /\ SameLine(View(line), Here, cur)
+
+AtMostOnce == P!AtMostOnce(credit, last.who = "router" /\ last.asked)
 MovesNowhere == P!MovesNowhere(last.own, last.left)
 KnowsWhere ==
     P!KnowsWhere(
         /\ place.at = cur
-        /\ ~Pending /\ place.kind = "on" => hist[at].e \in {place.at, 0}
-        /\ ~Pending /\ place.kind = "off" => hist[at].e \in {place.pos, 0} /\ hist[at].n # screen)
+        /\ ~Pending /\ place.kind = "on" => hist[at].was \in {place.at, 0}
+        /\ ~Pending /\ place.kind = "off" => hist[at].was \in {place.pos, 0})
 Returns == ~P!Back(Pending, OnPage, CanStep) ~> P!Back(Pending, OnPage, CanStep)
 ====

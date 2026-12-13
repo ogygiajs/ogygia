@@ -9,7 +9,7 @@ It leaves the design stuck.
      line = <<>>
      screen = 1
      credit = 0
-     hist = <<[n |-> 1, e |-> 1, mark |-> TRUE]>>
+     hist = <<[n |-> 1, e |-> 1, id |-> 1, was |-> 1]>>
      guard = "cancels"
      last = [kind |-> "start", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
      tops = <<0>>
@@ -26,8 +26,8 @@ It leaves the design stuck.
        -> 2
      screen: 1
        -> 2
-     hist: <<[n |-> 1, e |-> 1, mark |-> TRUE]>>
-       -> <<[n |-> 1, e |-> 1, mark |-> TRUE], [n |-> 2, e |-> 2, mark |-> TRUE]>>
+     hist: <<[n |-> 1, e |-> 1, id |-> 1, was |-> 1]>>
+       -> <<[n |-> 1, e |-> 1, id |-> 1, was |-> 1], [n |-> 2, e |-> 2, id |-> 2, was |-> 2]>>
      last: [kind |-> "start", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
        -> [kind |-> "link", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> TRUE, fetched |-> 2]
      tops: <<0>>

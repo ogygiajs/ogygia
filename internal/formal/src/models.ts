@@ -2891,7 +2891,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'HistoryPlace',
 		code: ['packages/core/src/runtime/router.ts'],
-		states: 5641,
+		states: 9840,
 		constants: { MaxSteps: '5' },
 		invariants: ['AtMostOnce', 'MovesNowhere', 'KnowsWhere'],
 		properties: [],
@@ -2925,7 +2925,7 @@ export const MODELS: readonly Model[] = [
 			{
 				name: 'guesses_own_step',
 				breaks: 'AtMostOnce',
-				what: "while its own step back is out, the router takes a step that lands where its own would, by its lines, for its own, and any other for the visitor's: two quick Backs, the second onto an entry the app pushed before the page, leave its step out unknown, and the guard is asked for it as for the visitor's (#2885)"
+				what: "while its own step back is out, the router takes a step that lands where its own would, by its lines, for its own, and any other for the visitor's: two quick Backs, the second onto an entry the app pushed before the page, leave its step out unknown, and the guard is asked for it as for the visitor's (#2885); a Back and a Forward together, the Forward taken for its step, let the router's own step onto an entry the app pushed be judged even when the counts come out even"
 			},
 			{
 				name: 'never_returns',

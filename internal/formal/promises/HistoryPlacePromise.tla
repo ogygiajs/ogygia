@@ -6,9 +6,9 @@ EXTENDS Prelude
 
 \* `landed`: a popstate is "true when it is a step the visitor made, for the guards to judge. False
 \* when it moved the page nowhere: onto the page's own entry, or the router's own step back." The
-\* router's own step is never judged: the guard is asked no more often than the visitor stepped (the
-\* visitor's steps less the guard's asks is never below 0).
-AtMostOnce(steps_less_asks) == steps_less_asks >= 0
+\* router's own step is never judged (the guard is not asked on it), and the guard is asked no more
+\* often than the visitor stepped (the visitor's steps less the guard's asks is never below 0).
+AtMostOnce(steps_less_asks, own_step_judged) == steps_less_asks >= 0 /\ ~own_step_judged
 
 \* `landed`: "False when it moved the page nowhere: onto the page's own entry". `leave`: "The page
 \* on screen is being left: keep where it is." A step onto the page's own entry leaves nothing.

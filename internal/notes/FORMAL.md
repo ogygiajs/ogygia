@@ -380,7 +380,7 @@ state graph, and after each step compares what the code shows with the design's 
 | CookieCarry   | `packages/core/test/formal-cookie-carry.test.ts`                | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 2688  |
 | Navigation    | `packages/core/test/browser/formal-navigation.test.ts`          | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 1757  |
 | History       | `packages/core/test/browser/formal-history-forks.test.ts`       | 2 pages, 5 steps of the visitor's or the app's         | 7794   | 45335 | 9085  |
-| HistoryPlace  | `packages/core/test/browser/formal-history-place-forks.test.ts` | 5 steps of the visitor's or the app's                  | 5664   | 41816 | 5884  |
+| HistoryPlace  | `packages/core/test/browser/formal-history-place-forks.test.ts` | 5 steps of the visitor's or the app's                  | 9870   | 71271 | 10531 |
 | ScrollHold    | `packages/core/test/browser/formal-scroll-hold.test.ts`         | 2 islands above the saved place, 2 page heights        | 307    | 2013  | 417   |
 | RewriteScan   | `packages/rewrite/test/formal-rewrite-scan.test.ts`             | 7 pieces of markup, 3 elements deep                    | 3476   | 6851  | 2905  |
 | SignedHop     | `packages/federation/test/formal-signed-hop.test.ts`            | 1 call, 2 deliveries, a memory of 1, 2 ticks           | 313    | 1285  | 981   |
@@ -505,7 +505,8 @@ The router's place rig, HistoryPlace, runs in the browser too, in Chromium alone
 is a real `SpaRouter`, one of each walk's own, started as the History rig starts it, with a
 `beforeNavigate` guard of the rig's that cancels every Back and Forward or lets each through, as the
 design's guard does. The visitor's click is a click on a link to a new page; the app's steps are its
-own `history.pushState` and `history.replaceState` (its state over the router's id). The browser's
+own `history.pushState` (with a state of its own, or with the entry's state copied into it, the
+router's id with it) and `history.replaceState` (its state over the router's id). The browser's
 line of steps is the rig's: a Back or Forward the visitor presses and each `history.go` the router
 calls (held, never run at once) wait in it in the order they were asked for, and each runs by the
 real `history.go` when the design's browser takes it, so the popstate is the browser's own, with the
@@ -513,10 +514,12 @@ Navigation API's key of the entry it lands on; a step the design says goes nowhe
 Each page fetch is answered at once, and each step waits until the router is idle (and, for a step
 the browser takes, until its `popstate` was heard), up to 5 s. After each step it compares the page
 on screen, the address bar's page, the router's mark on the entry the browser is on and its
-`current` (read only while that mark is there: elsewhere the read would take the entry over), the
+`current` (read only while that mark is there: elsewhere the read would take the entry over; the
+address that read writes into the entry is put back, as on an entry whose state the app copied it
+would move the page's entry to the copy's address, [#2887](https://github.com/ogygiajs/ogygia/issues/2887)), the
 router's place (heard through `observe()`: its kind, its entries and its step), the line of steps,
 how many times the guard was asked and the page was left (`leave`), and the pages fetched. Its walks
-at the rig's sizes (about 5,900 walks, 4 s), its forks and its walks told apart run in `formal-rig`,
+at the rig's sizes (about 10,500 walks, 8 s), its forks and its walks told apart run in `formal-rig`,
 none in `check` (`formal-history-place-forks.test.ts` holds the walks at the rig's sizes, in the
 job's first part). It was proved by breaking the real code by hand: `landed` with the own-entry
 shortcut taken away (a Back onto the page's own entry, from one the app pushed, leaves the page) and
@@ -1134,11 +1137,15 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   `refuse` and `leave` in `packages/core/src/runtime/router.ts`): where the browser is in the
   visitor's history against the page on screen, under a `beforeNavigate` guard that cancels every
   Back and Forward or lets each through (#2807). The visitor clicks a link or presses Back or
-  Forward; the app pushes an entry of its own, writes its own state over the one the browser is on,
-  or sets its guard. The browser keeps its steps in one line and takes them in turn; the router
+  Forward; the app pushes an entry of its own (with a state of its own, or with the state of the
+  entry it is on copied into it, as `{ ...history.state }` does: the router's id goes with it, and
+  the router takes both entries for one), writes its own state over the one the browser is on, or
+  sets its guard. The browser keeps its steps in one line and takes them in turn; the router
   knows an entry by its id or, once the app wrote over it, by the browser's key, keeps its entries
   in lines, and steps the browser back to the page's entry (`history.go`) after a refused step when a
-  line holds both. It says the guard is asked no more often than the visitor stepped (`AtMostOnce`),
+  line holds both. It says the router's own step is never judged and the guard is asked no more often than the
+  visitor stepped (`AtMostOnce`: either breaks it, so a run that judges the router's step fails
+  even when the counts come out even),
   a step onto the page's own entry leaves nothing (`MovesNowhere`), the router's place says where
   the browser is once no step is out (`KnowsWhere`), and once no step is out the browser is back on
   the page's entry, unless no line holds both (`Returns`). The design tells the router's own step
@@ -1148,7 +1155,11 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   [#2885](https://github.com/ogygiajs/ogygia/issues/2885)). It does not say: a step taken while a
   page loads (Navigation's races), a link or an app's entry while a step is out, an engine with no
   Navigation API (`router-history-guard.test.ts`), a refresh, a fragment link, an entry of another
-  document, a hand-off, or the page an entry shows (History's).
+  document, a hand-off, the page an entry shows (History's), or the address of the router's entry
+  once the app copied its state into another: reading `current` on the copy moves the page's
+  entry to the copy's address, and a later step onto the copy, once the app wrote over it, then
+  keeps the page without asking the guard
+  ([#2887](https://github.com/ogygiajs/ogygia/issues/2887)).
 - **ScrollHold** (`designs/ScrollHold.tla`, from the JSDoc of `hold_scroll` and `SCROLL_HOLD_MS` in
   `packages/core/src/runtime/router-nav.ts` and the router docs' page swaps): a Back or Forward's
   hold on where its page is. The page goes back to the saved place at once, as near as its height
