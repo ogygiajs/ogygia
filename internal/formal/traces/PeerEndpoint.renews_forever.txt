@@ -1,0 +1,42 @@
+PeerEndpoint, with the planted bug renews_forever: a renewal answered expired goes back to asking the URL as it came, and so round for ever: the hole never answers
+It breaks Settles.
+
+1. It starts.
+     at = 0
+     asked = FALSE
+     loose = 0
+     asks = <<0, 0>>
+     left = FALSE
+     try = "none"
+     expired = <<FALSE, FALSE>>
+     result = "none"
+     ended = <<"-", "-">>
+2. Ask.
+     at: 0
+       -> 1
+     asked: FALSE
+       -> TRUE
+     asks: <<0, 0>>
+       -> <<1, 0>>
+     try: "none"
+       -> "out"
+3. Answer.
+     at: 1
+       -> 2
+     asks: <<1, 0>>
+       -> <<1, 1>>
+     ended: <<"-", "-">>
+       -> <<"none", "-">>
+4. Answer.
+     asks: <<1, 1>>
+       -> <<1, 2>>
+     try: "out"
+       -> "renew"
+     expired: <<FALSE, FALSE>>
+       -> <<FALSE, TRUE>>
+5. Answer.
+     asks: <<1, 2>>
+       -> <<1, 1>>
+     try: "renew"
+       -> "out"
+Then it goes back to step 4, and round again for ever.

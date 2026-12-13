@@ -139,15 +139,16 @@ const ROUTER_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/core/src/runtime/navigation.ts'
 ]);
 
-/** The code the federation's rigs (PeerMount, ThawNotices, DeployThaw) drive: their walks from
- *  where each planted bug forks, and the thaw rigs' walks told apart, run only in `formal-rig`, so a
- *  change to it runs that job too. */
+/** The code the federation's rigs (PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint)
+ *  drive: their walks from where each planted bug forks, and the thaw, probe and endpoint rigs'
+ *  walks told apart, run only in `formal-rig`, so a change to it runs that job too. */
 const FEDERATION_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/federation/src/peer.ts',
 	'packages/federation/src/mount.ts',
 	'packages/federation/src/serve.ts',
 	'packages/federation/src/federate.ts',
-	'packages/federation/src/hop.ts'
+	'packages/federation/src/hop.ts',
+	'packages/federation/src/peer-probe.ts'
 ]);
 
 /** The files the `formal-rig` job's walks check apart from the runtime (internal/notes/FORMAL.md):
@@ -164,7 +165,9 @@ function formal_rig_input(f: string): boolean {
 		SERVER_RIG_CODE.has(f) ||
 		ROUTER_RIG_CODE.has(f) ||
 		FEDERATION_RIG_CODE.has(f) ||
-		/^packages\/federation\/test\/formal-(peer-mount|thaw-notices|deploy-thaw)[^/]*\.ts$/.test(f) ||
+		/^packages\/federation\/test\/formal-(peer-mount|thaw-notices|deploy-thaw|peer-probe|peer-endpoint)[^/]*\.ts$/.test(
+			f
+		) ||
 		f === 'packages/federation/vitest.config.ts' ||
 		f.startsWith('packages/machine/src/') ||
 		/^packages\/machine\/test\/formal-[^/]+\.ts$/.test(f) ||

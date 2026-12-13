@@ -263,6 +263,8 @@ export const LEAST: Readonly<Record<string, Readonly<Record<string, Least>>>> = 
 		MaxTime: 4
 	},
 	PeerMount: { MaxReads: 3, MaxChanges: 1, MaxPosts: 1, Origins: 2 },
+	PeerProbe: {},
+	PeerEndpoint: { Origins: 2 },
 	DeployThaw: {
 		Peers: { whole: 2 },
 		Rounds: {

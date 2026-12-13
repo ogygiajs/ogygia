@@ -2650,5 +2650,147 @@ export const MODELS: readonly Model[] = [
 					"it is the store's: the rig's store answers from what it read before its record moved, as the `lastBuild` contract says, and the federation code takes the same steps either way. Postrender's check is held to it by packages/postrender/test/deploy.test.ts › the marker write landing and then failing still answers the build before on the next try (#2853)"
 			}
 		}
+	},
+	{
+		name: 'PeerProbe',
+		code: ['packages/federation/src/peer-probe.ts', 'packages/federation/src/tools.ts'],
+		states: 253,
+		constants: {},
+		invariants: [
+			'AskedOnce',
+			'PagesRead',
+			'CatalogRead',
+			'InTime',
+			'AbortRejects',
+			'AnswersUnlessAborted',
+			'Released'
+		],
+		properties: [],
+		liveness: ['Settles'],
+		bugs: [
+			{
+				name: 'follows_redirect',
+				breaks: 'AskedOnce',
+				what: 'a redirect is followed: its target is asked too, so the probe sends a third GET'
+			},
+			{
+				name: 'redirect_none',
+				breaks: 'PagesRead',
+				what: 'a page endpoint that answers with a redirect reads as unreachable, not as its status'
+			},
+			{
+				name: 'reads_any_status',
+				breaks: 'CatalogRead',
+				what: 'the catalog body is read whatever its status, so a 404 or a 500 page that happens to hold a catalog is listed'
+			},
+			{
+				name: 'timeout_spares_gets',
+				breaks: 'InTime',
+				what: 'the time running out does not abort the GETs still out: the probe waits on a slow peer past its time'
+			},
+			{
+				name: 'body_untimed',
+				breaks: 'Settles',
+				what: "the timeout does not reach the catalog's body: a body that never ends keeps the probe waiting for ever"
+			},
+			{
+				name: 'abort_unreachable',
+				breaks: 'AbortRejects',
+				what: "the caller's abort reads as no answer: the probe answers unreachable instead of rejecting with the signal's reason"
+			},
+			{
+				name: 'timeout_rejects',
+				breaks: 'AnswersUnlessAborted',
+				what: 'the time running out rejects the probe as an abort would, instead of answering unreachable'
+			},
+			{
+				name: 'cut_rejects',
+				breaks: 'AnswersUnlessAborted',
+				what: "a catalog body cut off partway (the connection drops after the headers) rejects the probe with the connection's error, losing the page endpoint's answer, where a cut body is no catalog"
+			},
+			{
+				name: 'keeps_listener',
+				breaks: 'Released',
+				what: "the listener on the caller's signal is left on it after the probe settled"
+			},
+			{
+				name: 'keeps_timer',
+				breaks: 'Released',
+				what: "the timeout's timer is left pending after the probe settled"
+			},
+			{
+				name: 'no_timer',
+				breaks: DEADLOCK,
+				what: 'no timer is set: a peer that never answers keeps the probe waiting for ever'
+			}
+		],
+		today: [{ bug: 'cut_rejects', issue: 2872 }],
+		rig: {
+			sizes: {},
+			rests: (s) => s.settled !== 'no' || s.called === false,
+			test: 'packages/federation/test/formal-peer-probe.test.ts',
+			apart: 'packages/federation/test/formal-peer-probe-apart.test.ts',
+			unseen: {
+				no_timer:
+					'it leaves the design stuck: from where it forks no walk reaches a rest, so none can be drawn. The main walks fire the timer the code set, and code that sets none fails there'
+			}
+		}
+	},
+	{
+		name: 'PeerEndpoint',
+		code: ['packages/federation/src/peer.ts', 'packages/federation/src/serve.ts'],
+		states: 241,
+		constants: { Origins: '2' },
+		invariants: ['RenewedOnce', 'FailsOver', 'AnswersAsSaid', 'GoneWithRequest', 'Released'],
+		properties: [],
+		liveness: ['Settles'],
+		bugs: [
+			{
+				name: 'renews_twice',
+				breaks: 'RenewedOnce',
+				what: 'a renewal answered expired again is renewed again: the peer is asked a third time'
+			},
+			{
+				name: 'stops_on_500',
+				breaks: 'FailsOver',
+				what: 'an origin that answers 500 fails the hole, and the next origin is never asked'
+			},
+			{
+				name: 'cut_throws',
+				breaks: 'FailsOver',
+				what: 'a 200 whose body is cut off partway (or whose time runs out while it is read, or whose visitor leaves then) throws out of the hole: the next origin is never asked, and the platform answers its own 500 with the error unsaid by any federation code'
+			},
+			{
+				name: 'keep_fails',
+				breaks: 'AnswersAsSaid',
+				what: 'a 204 fails the hole instead of keeping the fallback'
+			},
+			{
+				name: 'outlives_request',
+				breaks: 'GoneWithRequest',
+				what: 'the ask out is not aborted when the visitor leaves: it runs on, and the next origin may still be asked'
+			},
+			{
+				name: 'bodies_left',
+				breaks: 'Released',
+				what: 'an answer the hole does not read (a 500 before the next origin, a 403 before the renewal, another status that fails the hole) is neither read nor let go: its body and its connection stay held until they are collected'
+			},
+			{
+				name: 'renews_forever',
+				breaks: 'Settles',
+				what: 'a renewal answered expired goes back to asking the URL as it came, and so round for ever: the hole never answers'
+			}
+		],
+		today: [
+			{ bug: 'bodies_left', issue: 2873 },
+			{ bug: 'cut_throws', issue: 2872 }
+		],
+		rig: {
+			sizes: { Origins: '2' },
+			rests: (s) => s.asked === false || s.result !== 'none',
+			test: 'packages/federation/test/formal-peer-endpoint.test.ts',
+			apart: 'packages/federation/test/formal-peer-endpoint-apart.test.ts',
+			unseen: {}
+		}
 	}
 ];

@@ -1,0 +1,37 @@
+PeerProbe, with the planted bug no_timer: no timer is set: a peer that never answers keeps the probe waiting for ever
+It leaves the design stuck.
+
+1. It starts.
+     aborted = FALSE
+     wire = [catalog |-> "none", page |-> "none"]
+     catalog = "none"
+     listening = FALSE
+     pages = "none"
+     asks = [catalog |-> 0, page |-> 0]
+     settled = "no"
+     first = FALSE
+     body = "none"
+     called = FALSE
+     get = [catalog |-> "none", page |-> "none"]
+     timer = "none"
+2. Probe.
+     wire: [catalog |-> "none", page |-> "none"]
+       -> [catalog |-> "out", page |-> "out"]
+     listening: FALSE
+       -> TRUE
+     asks: [catalog |-> 0, page |-> 0]
+       -> [catalog |-> 1, page |-> 1]
+     called: FALSE
+       -> TRUE
+     get: [catalog |-> "none", page |-> "none"]
+       -> [catalog |-> "out", page |-> "out"]
+3. Owed by.
+     wire: [catalog |-> "out", page |-> "out"]
+       -> [catalog |-> "s401", page |-> "out"]
+     get: [catalog |-> "out", page |-> "out"]
+       -> [catalog |-> "s401", page |-> "out"]
+4. Owed by.
+     wire: [catalog |-> "s401", page |-> "out"]
+       -> [catalog |-> "s401", page |-> "hung"]
+     get: [catalog |-> "s401", page |-> "out"]
+       -> [catalog |-> "s401", page |-> "hung"]

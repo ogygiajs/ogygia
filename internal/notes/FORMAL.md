@@ -384,6 +384,8 @@ state graph, and after each step compares what the code shows with the design's 
 | PeerMount     | `packages/federation/test/formal-peer-mount.test.ts`    | 2 reads, 1 change of the peer, 1 origin, no POST       | 947    | 5511  | 2671  |
 | ThawNotices   | `packages/federation/test/formal-thaw-notices.test.ts`  | 2 peers, 4 tries                                       | 741    | 1937  | 473   |
 | DeployThaw    | `packages/federation/test/formal-deploy-thaw.test.ts`   | 2 peers, 10 rounds                                     | 239    | 314   | 72    |
+| PeerProbe     | `packages/federation/test/formal-peer-probe.test.ts`    | 2 GETs, 1 timer, 1 caller's signal                     | 253    | 666   | 165   |
+| PeerEndpoint  | `packages/federation/test/formal-peer-endpoint.test.ts` | 2 origins, 1 renewal each                              | 241    | 445   | 91    |
 | Queue         | `packages/machine/test/formal-queue.node.test.ts`       | 2 jobs, 1 place                                        | 554    | 1133  | 408   |
 | Outbox        | `packages/machine/test/formal-outbox.node.test.ts`      | 2 items, 2 tries                                       | 1466   | 2996  | 1528  |
 | Mailbox       | `packages/machine/test/formal-mailbox.node.test.ts`     | 2 handlers, 1 wait each                                | 1492   | 2651  | 1014  |
@@ -563,6 +565,38 @@ federation's `check`; their forks and walks told apart (`formal-thaw-notices-for
 `formal-thaw-notices-apart.test.ts`, `formal-deploy-thaw-forks.test.ts`,
 `formal-deploy-thaw-apart.test.ts`, a few seconds in all) run in `formal-rig` and are left out of
 every other run, and the code they drive (`federate.ts`, `hop.ts`, `serve.ts`) is that job's input.
+
+The federation's probe and endpoint rigs, PeerProbe and PeerEndpoint, run in Node, in the
+federation's own tests. The PeerProbe rig calls the real `probe_peer` (behind `probePeer`) with a
+timeout and a signal of the rig's. Each GET is a `fetch` the rig holds until the design's step
+answers it (401, 200, 404, a 302 with a location, 500), drops it (`TypeError`), or leaves it out;
+a catalog answered 200 has a body the rig holds until the step gives it (a catalog, JSON that is not
+one, not JSON) or errors it partway, and every other answer's body is a catalog, so code that reads
+a catalog behind a non-200 is seen. An abort of a GET's signal rejects it and errors a body not read
+whole, as a platform `fetch` does. Timers are the rig's (`Timers`): the time running out is the
+probe's own timer fired, which must wait the timeout given. After each step it compares each GET's
+sends and whether one is out, whether the catalog's body is being read, the timers pending, the
+listeners on the caller's signal, and what the probe settled with (its `pages` and whether a catalog
+is listed, the signal's own reason, or another error). The PeerEndpoint rig drives the real hole of
+a shell federation whose peer has two origins: the hole is minted by the shell's own signer, and
+the browser's ask is a call of `serve_federation` with a request whose signal the rig holds (the
+visitor leaving is that signal aborting). Each ask of the peer is a `fetch` held until the step
+answers it (200 with a body held as the probe's is, 204, a 403 with `x-ogygia-deny: expired`, 404,
+a redirect, 500), or its own timer, which must be the peer's 5 s, fires. Every answer but a 204
+carries a body, so one neither read nor let go is seen (`bodyUsed`). After each step it compares
+each origin's asks (a second one carrying `renew=1`), whether an ask is out or a body is read, how
+many answers were neither read nor let go, the hole's answer (200 with the region's HTML, 204, 502,
+or a throw), and that nothing was said. Both rigs' walks take well under a second, in the
+federation's `check`; their forks and walks told apart (`formal-peer-probe-forks.test.ts`,
+`formal-peer-probe-apart.test.ts`, `formal-peer-endpoint-forks.test.ts`,
+`formal-peer-endpoint-apart.test.ts`, a few seconds in all) run in `formal-rig`, and `peer-probe.ts`
+joins that job's input. Each rig was proved by breaking the real code by hand: the probe's scope
+left open, a redirect read as none, no timer, a timer of another length, a timer that aborts
+nothing, the catalog read on any status, the caller's abort read as none, 401 read as open, and the
+listener left on the signal; the endpoint's renewal dropped, made twice or without `renew=1`, a 500
+that stops, a 204 that fails, a 404 or a redirect that moves on, an ask that outlives the request or
+waits another length, a visitor who left whose hole asks on, and a 500 for the hole's 502. Each was
+caught.
 `put_lands_lost` (#2853, fixed by #2854: a store whose write of this build landed and whose answer
 was then lost is asked again on the retry, hears this build, and the thaw is never sent) is in the
 DeployThaw rig's `unseen`: the rig's store answers from what it read before its record moved, as the
@@ -726,7 +760,7 @@ Only a model with a `rig` has its `today` held to the code. Every other model sa
 (`unrigged`), and its `today` is what was read from the code by hand, which nothing checks. The
 type says it (a model has a `rig` or an `unrigged`, never both, never neither), and `pnpm formal`
 prints which, per model. Today RegionWake, KeptFacts, DevServers, CookieCarry, Navigation,
-RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, Queue, Outbox, Mailbox, Scope, Flights,
+RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint, Queue, Outbox, Mailbox, Scope, Flights,
 Stage, World, Cache, CacheNotices, Registry, KeyedRegistry and Policy have a rig: the other machine models,
 RegionHole, PageRetry, HydrateDrain and PageLookup are unrigged.
 
@@ -1151,9 +1185,44 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   (`fed_app()` null: the check ends done, as with no build remembered), and postrender keeping a
   failed deploy check for its own 30 s and sharing it with the page path, so a retry can hear that
   kept failure (here a retry after the wait always asks the store anew).
-- **Not modelled yet** in the federation: deferred holes over federation (the shell's capability,
-  renewed once), a static widget's boundary card (`peer-unreachable.test.ts`), the peer probe, and
-  shared state.
+- **PeerProbe** (`designs/PeerProbe.tla`, from the JSDoc of `probePeer` and `PeerProbe` in
+  `packages/federation/src/tools.ts`, and AGENTS.md): the probe's two GETs under one scope that
+  holds its timer and a listener on the caller's signal. Each GET answers a status, drops, or hangs;
+  a catalog answered 200 has its body read (a catalog, other JSON, not JSON, cut off partway, or it
+  hangs); the time running out aborts what is out; the caller's signal may abort before the call,
+  while it runs, or after. It says each GET is sent once, a redirect never followed (`AskedOnce`),
+  `pages` reads the page endpoint's answer as the docs map it (`PagesRead`), a catalog is listed
+  only from a 200 whose body is one (`CatalogRead`), nothing is out once the time is up
+  (`InTime`), an abort before the answer rejects with its reason (`AbortRejects`) and nothing else
+  rejects (`AnswersUnlessAborted`), a probe settled holds no timer, listener or GET
+  (`Released`), and every probe ends (`Settles`). 253 states, 11 planted bugs. It found that a
+  catalog body cut off partway rejects the whole probe with the connection's error (`cut_rejects`,
+  #2872, in `today`). It does not say: a `fetch` that throws anything but a dropped connection or
+  an abort, an answer from another origin than the one asked, a timeout that is not a number, and
+  the catalog's shape past "a catalog or not".
+- **PeerEndpoint** (`designs/PeerEndpoint.tla`, from the federation docs' Remote regions (Nested
+  server islands, Failures) and Caching and failover pages, the JSDoc of `PeerHandle.endpoint`, the
+  request's owner and AGENTS.md): a hole of the shell's that forwards to one of a peer's own region
+  endpoints (a server island or lake inside its fragment), over two origins. Each ask answers 200
+  (its body read whole or cut off), 204, 403 expired (renewed once), 404, a redirect, 500 or nothing;
+  the visitor may leave at any time. It says an origin is asked at most twice, twice only after it
+  said the URL expired (`RenewedOnce`), the next origin is asked exactly when one gives no answer,
+  answers 500 or above or is cut off (`FailsOver`), the hole answers the region's HTML for a 200
+  read whole, 204 for a 204, and fails otherwise (`AnswersAsSaid`), nothing is out once the visitor
+  left (`GoneWithRequest`), every answer not read is let go (`Released`), and every hole answers
+  (`Settles`). 241 states, 7 planted bugs. It found two bugs on main, both in `today`: a body that
+  fails after its headers (cut off, timed out, or the visitor left) throws out of the hole, so the
+  next origin is never asked (`cut_throws`, #2872, the same class as the probe's), and the answers
+  it does not read (a 500, the expired 403, another failing status) are never let go
+  (`bodies_left`, #2873). It does not say: the hole's own capability (core's: RegionHole,
+  PageRetry), a target off the peer's origins, the rewrite of the HTML read, and deferred page and
+  widget holes, whose reads are PeerMount's.
+- **Not modelled**, with why: a static widget's boundary card (`peer-unreachable.test.ts`) is a
+  choice with no state or order (a failed widget read shows the card), so it belongs in a
+  `decisions()` table, not a design. Shared state (`SharedState`) has no failure, timer or wait: its
+  one lifecycle is a write's notice batched to the next microtask, and its one ordering race (a
+  plain script that asks a name before any build created it) is ruled out by the docs ("call it
+  after an island that uses the contract has loaded").
 
 ## Decisions
 
@@ -1231,8 +1300,9 @@ bug yet, tracked in #2375:
   child's errors into the parent; both reach the app's close with the same errors, so no check
   tells them apart.
 - **Federation:** everything but signed calls, the replay memory, a signed request's redirect, a
-  peer's page reads as mounts make them, a publish's thaw notices and the deploy thaw (the list
-  ends "The federation's designs", above).
+  peer's page reads as mounts make them, a publish's thaw notices, the deploy thaw, the peer probe
+  and the holes that forward to a peer's region endpoints (the list ends "The federation's
+  designs", above).
 - **Stage:** A build that throws or returns before it first
   awaits; an owner closed before the stage is made; a discard or undo step that does more than
   return or throw (closes the owner, commits, gives another step); a `commit()` refused where the

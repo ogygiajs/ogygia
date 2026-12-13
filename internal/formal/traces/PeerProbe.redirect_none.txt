@@ -1,0 +1,49 @@
+PeerProbe, with the planted bug redirect_none: a page endpoint that answers with a redirect reads as unreachable, not as its status
+It breaks PagesRead.
+
+1. It starts.
+     aborted = FALSE
+     wire = [catalog |-> "none", page |-> "none"]
+     catalog = "none"
+     listening = FALSE
+     pages = "none"
+     asks = [catalog |-> 0, page |-> 0]
+     settled = "no"
+     first = FALSE
+     body = "none"
+     called = FALSE
+     get = [catalog |-> "none", page |-> "none"]
+     timer = "none"
+2. Probe.
+     wire: [catalog |-> "none", page |-> "none"]
+       -> [catalog |-> "out", page |-> "out"]
+     listening: FALSE
+       -> TRUE
+     asks: [catalog |-> 0, page |-> 0]
+       -> [catalog |-> 1, page |-> 1]
+     called: FALSE
+       -> TRUE
+     get: [catalog |-> "none", page |-> "none"]
+       -> [catalog |-> "out", page |-> "out"]
+     timer: "none"
+       -> "set"
+3. Owed by.
+     wire: [catalog |-> "out", page |-> "out"]
+       -> [catalog |-> "s401", page |-> "out"]
+     get: [catalog |-> "out", page |-> "out"]
+       -> [catalog |-> "s401", page |-> "out"]
+4. Owed by.
+     wire: [catalog |-> "s401", page |-> "out"]
+       -> [catalog |-> "s401", page |-> "s302"]
+     catalog: "none"
+       -> "null"
+     listening: TRUE
+       -> FALSE
+     pages: "none"
+       -> "unreachable"
+     settled: "no"
+       -> "answer"
+     get: [catalog |-> "s401", page |-> "out"]
+       -> [catalog |-> "s401", page |-> "null"]
+     timer: "set"
+       -> "cleared"
