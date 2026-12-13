@@ -1238,14 +1238,14 @@
 			"name": "an origin nothing listens on is unreachable"
 		},
 		{
-			"site": "packages/federation/src/peer-probe.ts > probe_peer > get > abort:0",
-			"reason": "a request the caller aborted rejects with the caller's reason, not unreachable",
+			"site": "packages/federation/src/peer-probe.ts > probe_peer > no_answer > abort:0",
+			"reason": "a request or a catalog read the caller aborted rejects with the caller's reason, not no answer",
 			"test": "packages/federation/test/tools.test.ts",
 			"name": "the caller's abort rejects with the caller's reason"
 		},
 		{
-			"site": "packages/federation/src/peer-probe.ts > probe_peer > get > throw:0",
-			"reason": "a request that fails for a reason other than the network or an abort rejects with it",
+			"site": "packages/federation/src/peer-probe.ts > probe_peer > no_answer > throw:0",
+			"reason": "a request or a catalog read that fails for a reason other than the network or an abort rejects with it",
 			"test": "packages/federation/test/tools.test.ts",
 			"name": "a request that fails for a reason other than the network rejects with it"
 		},
@@ -1257,15 +1257,9 @@
 		},
 		{
 			"site": "packages/federation/src/peer-probe.ts > probe_peer > catch:0",
-			"reason": "only a parse error (or the deadline's abort) is no catalog; any other read failure rejects",
+			"reason": "a parse error, a network failure or the deadline's abort while the catalog is read is no catalog; any other read failure rejects",
 			"test": "packages/federation/test/tools.test.ts",
 			"name": "a catalog body that fails to read for a reason other than its JSON rejects with it"
-		},
-		{
-			"site": "packages/federation/src/peer-probe.ts > probe_peer > abort:1",
-			"reason": "the caller's abort while the catalog is read rejects with the caller's reason, not no catalog",
-			"test": "packages/federation/test/tools.test.ts",
-			"name": "the caller's abort while the catalog is read rejects with the caller's reason"
 		},
 		{
 			"site": "packages/federation/src/peer-probe.ts > probe_peer > throw:0",
@@ -1278,12 +1272,6 @@
 			"reason": "a widget whose props is not a list of names is refused with a code, never a TypeError",
 			"test": "packages/federation/test/tools.test.ts",
 			"name": "a catalog whose props are not a list of names is refused with a code, not a TypeError"
-		},
-		{
-			"site": "packages/federation/src/peer-probe.ts > probe_peer > throw:1",
-			"reason": "a catalog read that fails for a reason other than its JSON rejects with that error",
-			"test": "packages/federation/test/tools.test.ts",
-			"name": "a catalog body that fails to read for a reason other than its JSON rejects with it"
 		},
 		{
 			"site": "packages/testing/src/index.ts > Ogygia > trace > throw:0",
