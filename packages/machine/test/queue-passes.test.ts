@@ -537,6 +537,72 @@ describe('budget', () => {
 		expect(thrown).toHaveLength(3);
 		expect(said[0]).toContain('machine_queue_yield_failed');
 	});
+
+	it.each([
+		{ budget: 'ms 0', ms: 0, defer: false },
+		{ budget: 'ms 0, defer', ms: 0, defer: true },
+		{ budget: 'ms 5', ms: 5, defer: false },
+		{ budget: 'ms 5, defer', ms: 5, defer: true }
+	])(
+		'a yield that resumes at once and then throws is reported, and the jobs left waiting still start when the drain resumes ($budget)',
+		({ ms, defer }) => {
+			const y = yields();
+			let calls = 0;
+			let t = 0;
+			const run = line({
+				name: 'yields',
+				now: () => t,
+				budget: {
+					ms,
+					defer,
+					yield: (resume) => {
+						if (++calls !== (defer ? 2 : 1)) return y.yield(resume);
+						resume();
+						throw new Error('after resume');
+					}
+				},
+				start: (j) => {
+					t += ms + 1;
+					if (j.id === 'a') for (const id of ['b', 'c']) run.q.push(job(id));
+				}
+			});
+			const { said, thrown } = reporting(() => {
+				run.q.push(job('a'));
+				if (defer) y.resume();
+			});
+			expect(run.started).toEqual(['a', 'b']);
+			expect(thrown).toHaveLength(1);
+			expect(said[0]).toContain('machine_queue_yield_failed');
+			expect(y.pending).toBe(1);
+			y.resume();
+			expect(run.started).toEqual(['a', 'b', 'c']);
+			expect(run.q.waiting).toBe(0);
+		}
+	);
+
+	it('a yield that closes the owner, resumes at once and then throws is reported, and every job is stale', () => {
+		const owner = scope();
+		const stale: string[] = [];
+		const run = line({
+			name: 'yields',
+			owner,
+			stale: (j) => void stale.push(j.id),
+			budget: {
+				ms: 0,
+				defer: true,
+				yield: (resume) => {
+					owner.close();
+					resume();
+					throw new Error('after resume');
+				}
+			}
+		});
+		const { said, thrown } = reporting(() => run.q.push(job('a')));
+		expect(run.started).toEqual([]);
+		expect(stale).toEqual(['a']);
+		expect(thrown).toHaveLength(1);
+		expect(said[0]).toContain('machine_queue_yield_failed');
+	});
 });
 
 describe('passes', () => {

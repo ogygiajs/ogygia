@@ -457,13 +457,14 @@ class PassLine<J> extends Line<J> {
 			resumed = 1;
 			this.#left--;
 			if (this.#state !== 'yielding') return;
-			resumed = 2;
 			if (this._owner?._closed) return this.#end();
 			this.#state = 'running';
 			let n = budget.ms ? 0 : Math.min(this._waiting, this._max - this._holding) - this.#left;
 			while (--n > 0) this.#hand_back(budget);
 			this.#until = this._now() + budget.ms;
+			resumed = 2;
 			this.#run();
+			resumed = 1;
 		};
 		try {
 			budget.yield(resume);

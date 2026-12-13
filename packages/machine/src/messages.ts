@@ -211,7 +211,7 @@ Catch inside \`stale\` to handle it there.`
 		text: (a: { name: string }): string =>
 			`queue ${a.name}: its budget's \`yield\` threw as the drain handed the thread back.`,
 		details: (): string =>
-			`A \`queue()\` with a \`budget\` had started jobs for its \`ms\` and called the budget's \`yield\` to hand the thread back, and it threw. A drain that waits for a \`resume\` that never comes would leave every waiting job waiting forever, so the queue goes on at once instead: the error goes to the page's error handler (\`reportError\`: the console and \`window.onerror\`), and the drain resumes in this step, without the yield.
+			`A \`queue()\` with a \`budget\` had started jobs for its \`ms\` and called the budget's \`yield\` to hand the thread back, and it threw. A drain that waits for a \`resume\` that never comes would leave every waiting job waiting forever, so the queue goes on at once instead: the error goes to the page's error handler (\`reportError\`: the console and \`window.onerror\`), and the drain resumes in this step, without the yield, or, if the yield called \`resume\` before it threw, goes on as that resume left it.
 
 Make \`yield\` call \`resume\` from a later task, and catch inside it what can fail.`
 	},
