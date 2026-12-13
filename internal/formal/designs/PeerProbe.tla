@@ -11,7 +11,7 @@
 \*
 \* Not modelled: a fetch that throws anything but a dropped connection or an abort (a replaced
 \* `fetch`), an answer that reaches another origin than the one asked (read as none, as a drop is),
-\* the page body's cancel (it settles in the same run of microtasks), a timeout that is not a
+\* the page body's cancel (let go, not waited on), a timeout that is not a
 \* number (refused before anything is sent), and the catalog's shape past "a catalog or not" (the
 \* catalog_of tests).
 EXTENDS Prelude, Planted

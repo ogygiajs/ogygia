@@ -1199,8 +1199,9 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   (`Released`), and every probe ends (`Settles`). 253 states, 11 planted bugs. It found that a
   catalog body cut off partway rejects the whole probe with the connection's error (`cut_rejects`,
   #2872, fixed by #2876). It does not say: a `fetch` that throws anything but a dropped connection
-  or an abort (the probe's end aborts every GET it started, a test's: `tools.test.ts`), an answer from another origin than the one asked, a timeout that is not a number, and
-  the catalog's shape past "a catalog or not".
+  or an abort (a test's, `tools.test.ts`: the probe's end aborts every GET it started), an answer
+  from another origin than the one asked, a timeout that is not a number, and the catalog's shape
+  past "a catalog or not".
 - **PeerEndpoint** (`designs/PeerEndpoint.tla`, from the federation docs' Remote regions (Nested
   server islands, Failures) and Caching and failover pages, the JSDoc of `PeerHandle.endpoint`, the
   request's owner and AGENTS.md): a hole of the shell's that forwards to one of a peer's own region
