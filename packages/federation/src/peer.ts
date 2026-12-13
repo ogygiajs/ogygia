@@ -27,7 +27,7 @@ import {
 import { decodeText, escapeAttr } from '@ogygia/core/plugin/utils';
 import { fed_app } from './app.ts';
 import { warn } from './messages.ts';
-import { moved, peer_fetch, Redirected, type Hop } from './hop.ts';
+import { drop_answer, moved, peer_fetch, Redirected, type Hop } from './hop.ts';
 import {
 	absolutize,
 	child_traceparent,
@@ -80,12 +80,6 @@ export function hop_failure_status(e: unknown): number {
 
 /** What a static widget shows when its peer's answer could not be read: the page still renders. */
 const FRAGMENT_FAILED = `<div ${OG_FRAGMENT_FAILED} style="border:1px dashed #dc2626;border-radius:8px;padding:1rem;color:#dc2626">This section is temporarily unavailable.</div>`;
-
-function drop_answer(res: Response | Redirected | undefined): undefined {
-	// oxlint-disable-next-line ogygia/no-silent-failures -- the answer is not read, only let go
-	if (res instanceof Response) res.body?.cancel().then(undefined, noop);
-	return undefined;
-}
 
 const readable = (res: Response, kind: 'page' | 'widget'): boolean =>
 	res.ok || (kind === 'page' && res.status === 404);
@@ -284,6 +278,7 @@ export class PeerHandle implements Peer {
 			try {
 				const got = await this.#signed_fetch(url(pool[i]), init, claims, traceparent, signal);
 				if (got.status >= 500 && i < pool.length - 1) {
+					drop_answer(got);
 					res = got;
 					continue;
 				}
@@ -339,8 +334,7 @@ export class PeerHandle implements Peer {
 		}
 		const url = res.url || this.origin;
 		if (!readable(res, kind)) {
-			// oxlint-disable-next-line ogygia/no-silent-failures -- the answer is not read, only let go
-			res.body?.cancel().then(undefined, noop);
+			drop_answer(res);
 			const what = `a ${res.status}`;
 			warn('federation_peer_answer_invalid', { peer: this.name, url, what });
 			throw new HopFailed(`answered ${what}`, res.status);
@@ -570,15 +564,14 @@ export class PeerHandle implements Peer {
 			try {
 				let res = await ask(u);
 				if (res.status === 403 && res.headers.get('x-ogygia-deny') === 'expired') {
+					drop_answer(res);
 					const renewal = new URL(u);
 					renewal.searchParams.set('renew', '1');
 					res = await ask(renewal);
 				}
-				if (moved(res, u)) {
-					// oxlint-disable-next-line ogygia/no-silent-failures -- the answer is not read, only let go
-					res.body?.cancel().then(undefined, noop);
-					return null;
-				}
+				const own = !moved(res, u);
+				if (!own || res.status !== 200) drop_answer(res);
+				if (!own) return null;
 				if (res.status >= 500) continue;
 				if (res.status === 204) return { status: 204 };
 				if (res.status !== 200) return null;

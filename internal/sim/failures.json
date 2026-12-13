@@ -7398,32 +7398,8 @@
 			"why": "it cancels the reset's body, of which nothing is read: only that the reset was answered matters, and the record that follows asks again. A cancel that fails leaves that body to the request's own end: the call answers the same either way."
 		},
 		{
-			"site": "packages/federation/src/peer-probe.ts > probe_peer > .catch:0",
-			"why": "it cancels the page endpoint's body, of which only the status is read. A cancel that fails leaves that body to the request's own end (the probe's scope aborts it when the probe ends): the probe answers the same either way."
-		},
-		{
-			"site": "packages/federation/src/peer-probe.ts > probe_peer > .catch:1",
-			"why": "it cancels the body of a catalog that answered not ok, of which only the status is read (the catalog is null). A cancel that fails leaves that body to the request's own end: the probe answers the same either way."
-		},
-		{
-			"site": "packages/federation/src/peer-probe.ts > probe_peer > get > .catch:0",
-			"why": "it cancels the body of an answer a replaced fetch brought back from another origin, of which nothing is read: the request reads as no answer either way. A cancel that fails leaves that body to the request's own end (the probe's scope aborts it when the probe ends): the probe answers the same either way."
-		},
-		{
-			"site": "packages/federation/src/peer.ts > drop_answer > reject:0",
-			"why": "it cancels the body of an origin's answer that a read let go because its asking request ended, of which nothing is read: the read ends unsaid either way. A cancel that fails leaves that body to the request's own end (the asking request aborts it): the read answers the same either way."
-		},
-		{
-			"site": "packages/federation/src/peer.ts > PeerHandle > endpoint > reject:0",
-			"why": "it cancels the body of a region answer a redirect led to, of which nothing is read: the hole fails either way. A cancel that fails leaves that body to the request's own end (its timeout or the asking request aborts it): the hole answers the same either way."
-		},
-		{
-			"site": "packages/federation/src/hop.ts > peer_fetch > reject:0",
-			"why": "it cancels the body of a redirect, of which nothing is read: the hop fails with Redirected either way. A cancel that fails leaves that body to the request's own end (its timeout or the asking request aborts it): the hop answers the same either way."
-		},
-		{
-			"site": "packages/federation/src/federate.ts > post_thaw > reject:0",
-			"why": "it cancels the body of a thaw notice a peer refused, of which only the status is read: the send fails and is retried either way. A cancel that fails leaves that body to the request's own end (the try's timeout aborts it): the notice is handled the same either way."
+			"site": "packages/federation/src/hop.ts > drop_answer > reject:0",
+			"why": "it cancels the body of a peer's answer nothing reads: a redirect, a 5xx before the next origin, an expired 403 before its renewal, a status that fails the read, the hole, the probe or a thaw notice. A cancel that fails leaves that body to the request's own end (its timeout, the asking request, or the probe's scope aborts it): every caller answers the same either way."
 		},
 		{
 			"site": "packages/core/src/runtime/wire-classes.ts > attempt > stale:0",
@@ -8123,7 +8099,6 @@
 		"packages/federation/src/federate.ts > (module) > policy:0",
 		"packages/federation/src/mount.ts > mount_fn > stream_slot > import:0",
 		"packages/federation/src/mount.ts > kit_mount > kit > import:0",
-		"packages/federation/src/peer.ts > PeerHandle > answer > reject:0",
 		"packages/federation/src/peer.ts > PeerHandle > answer > parse:0",
 		"packages/federation/src/peer.ts > PeerHandle > widget > throw:0",
 		"packages/federation/src/peer.ts > PeerHandle > own_url > catch:0",

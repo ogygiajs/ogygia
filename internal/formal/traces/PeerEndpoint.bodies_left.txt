@@ -1,5 +1,5 @@
 PeerEndpoint, with the planted bug bodies_left: an answer the hole does not read (a 500 before the next origin, a 403 before the renewal, another status that fails the hole) is neither read nor let go: its body and its connection stay held until they are collected
-It breaks Released. Main still has this bug: #2873.
+It breaks Released.
 
 1. It starts.
      at = 0
