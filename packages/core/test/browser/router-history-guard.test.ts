@@ -12,7 +12,7 @@ afterEach(() => {
 });
 
 type Entry = { state: unknown; url: string; key: string };
-type Step = { by: number | string; who: 'router' | 'visitor' };
+type Step = { by: number | string; who: 'router' | 'visitor'; info?: unknown };
 const to = (path: string) => new URL(path, home).href;
 const id = () => (history.state as { ogygia?: unknown } | null)?.ogygia;
 
@@ -20,8 +20,8 @@ const id = () => (history.state as { ogygia?: unknown } | null)?.ogygia;
  * One document's session history, as a browser keeps it: the router's own step and the visitor's
  * Back and Forward wait in one line, in the order they were asked for, and each runs from wherever
  * the browser is when its turn comes. A step past either end, or to an entry the browser no longer
- * has or is already on, goes nowhere and fires nothing; a step that lands fires the router's
- * `popstate`. A guard on the router cancels every Back and Forward it is asked about. Each entry has
+ * has or is already on, goes nowhere and fires nothing; a step that lands fires a `navigate`
+ * event that carries the step's `info`, then the router's `popstate`. A guard on the router cancels every Back and Forward it is asked about. Each entry has
  * its own Navigation API key, as a browser gives it, and the router's step goes to an entry by its
  * key (`navigation.traverseTo`); `keyless`: a browser with no Navigation API, where the router's
  * step is a move (`history.go`).
@@ -52,10 +52,14 @@ function session(r: SpaRouter, keyless = false) {
 		vi.spyOn(navigation, 'currentEntry', 'get').mockImplementation(
 			() => ({ key: entries[pos].key }) as NavigationHistoryEntry
 		);
-		vi.spyOn(navigation, 'traverseTo').mockImplementation((key) => {
+		vi.spyOn(navigation, 'entries').mockImplementation(() =>
+			entries.map((e) => ({ key: e.key }) as NavigationHistoryEntry)
+		);
+		vi.spyOn(navigation, 'traverseTo').mockImplementation((key, options) => {
 			seen.router_steps++;
-			line.push({ by: key, who: 'router' });
-			return {} as NavigationResult;
+			line.push({ by: key, who: 'router', info: options?.info });
+			const never = new Promise<NavigationHistoryEntry>(() => {});
+			return { committed: never, finished: never };
 		});
 	}
 	vi.spyOn(history, 'go').mockImplementation((by = 0) => {
@@ -108,6 +112,7 @@ function session(r: SpaRouter, keyless = false) {
 			history.replaceState(entries[pos].state, '', entries[pos].url);
 			seen.popstates++;
 			if (step.who === 'visitor') seen.visitor_moves++;
+			r.history.saw({ navigationType: 'traverse', info: step.info } as NavigateEvent);
 			r.on_pop();
 			save();
 		},

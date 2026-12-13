@@ -204,7 +204,14 @@ type PlaceStates = {
 	none: {};
 	on: { at: HistoryEntry };
 	off: { at: HistoryEntry; pos: HistoryEntry };
-	returning: { at: HistoryEntry; pos: HistoryEntry; by: HistoryEntry | number };
+	returning: {
+		at: HistoryEntry;
+		pos: HistoryEntry;
+		by: HistoryEntry | number;
+		/** The browser's step to `by`, by its key: settled once it landed, went nowhere or was
+		 *  dropped (its `committed` and `finished`, both settled). */
+		done?: Promise<unknown>;
+	};
 };
 
 /** How long the router waits for its own step back to land before it stops waiting for it. */
@@ -248,11 +255,21 @@ export class RouterHistory {
 	 * - off: on `pos`, which the router cannot step back from (no line holds both, where the
 	 *   browser keys no entry), or from where its step back did not land in time;
 	 * - returning: on `pos`, with the router's own step `by` on its way: to that entry, by the
-	 *   browser's key (then on to `at`, if the page went on meanwhile), or, where the browser keys
-	 *   no entry, a move of that many entries, counted on its lines, to `at`. It stops waiting
-	 *   after `STEP_MS` (an engine may drop the step), and is then off.
+	 *   browser's key and marked as the router's (then on to `at`, if the page went on meanwhile),
+	 *   or, where the browser keys no entry, a move of that many entries, counted on its lines, to
+	 *   `at`. It stops waiting after `STEP_MS` (an engine may drop the step), and is then off.
 	 */
 	readonly #place: RunOf<typeof PLACE> = createRun(PLACE);
+	/** The mark the router's own steps carry (`navigate` event `info`). */
+	readonly #mark = {};
+	/** The `info` of the browser's last step, until its `popstate`. */
+	#seen: unknown;
+
+	/** The browser is about to step (a `navigate` event): its `info` says whether the step is the
+	 *  router's own. */
+	saw(event: NavigateEvent): void {
+		this.#seen = event.navigationType === 'traverse' ? event.info : undefined;
+	}
 
 	/** The entry of the page on screen, at the address bar's address while the browser is on it
 	 *  (test/browser/router-history-address.test.ts). */
@@ -284,21 +301,23 @@ export class RouterHistory {
 	/**
 	 * The browser landed on `entry` (a `popstate`): true when it is a step the visitor made, for the
 	 * guards to judge. False when it moved the page nowhere: onto the page's own entry, or the
-	 * router's own step back, which goes to an entry by the browser's key, so a landing there is its
-	 * own whoever's step it is. Where the browser keys no entry, the router's step is a move counted
-	 * on its lines: a landing that move would not make is the visitor's, and one on an entry no line
-	 * holds with the step's start ends that step there, as the page's entry from now on.
+	 * router's own step back, which carries the router's mark, however late it lands. Where the
+	 * browser keys no entry, the router's step is a move counted on its lines: a landing that move
+	 * would not make is the visitor's, and one on an entry no line holds with the step's start ends
+	 * that step there, as the page's entry from now on.
 	 */
 	landed(entry: HistoryEntry): boolean {
 		this.#here(entry);
+		const own = this.#seen === this.#mark;
+		this.#seen = undefined;
 		const s = this.#place.now;
 		if (s.kind === 'none') return true;
+		if (own) {
+			this.#toward(s.at, entry);
+			return false;
+		}
 		if (s.kind === 'returning') {
 			const by = s.by;
-			if (by === entry) {
-				this.#toward(s.at, entry);
-				return false;
-			}
 			if (typeof by === 'number') {
 				const step = distance(s.pos, entry);
 				if (step !== null && step !== by) return true;
@@ -316,7 +335,7 @@ export class RouterHistory {
 	arrive(to: HistoryEntry): void {
 		const s = this.#place.now;
 		if (s.kind === 'returning' && this.#lands(to, s.by))
-			this.#place.go('returning', { at: to, pos: to, by: s.by });
+			this.#returning({ at: to, pos: to, by: s.by, done: s.done });
 		else this.#place.go('on', { at: to });
 	}
 
@@ -325,7 +344,7 @@ export class RouterHistory {
 	refuse(to: HistoryEntry): void {
 		const s = this.#place.now;
 		if (s.kind === 'returning' && this.#lands(to, s.by))
-			this.#place.go('returning', { at: s.at, pos: to, by: s.by });
+			this.#returning({ at: s.at, pos: to, by: s.by, done: s.done });
 		else this.#toward(s.kind === 'none' ? to : s.at, to);
 	}
 
@@ -416,13 +435,34 @@ export class RouterHistory {
 	#toward(at: HistoryEntry, pos: HistoryEntry): void {
 		const key = at.key;
 		const by = key ? at : distance(pos, at);
-		if (at === pos || by === 0) this.#place.go('on', { at });
-		else if (by === null) this.#place.go('off', { at, pos });
+		if (at === pos || by === 0 || (key && key === browser_key())) this.#place.go('on', { at });
+		else if (by === null || (key && !navigation.entries().some((e) => e.key === key)))
+			this.#place.go('off', { at, pos });
+		else if (key) {
+			const step = navigation.traverseTo(key, { info: this.#mark });
+			this.#returning({ at, pos, by, done: Promise.allSettled([step.committed, step.finished]) });
+		}
 		else {
 			this.#place.go('returning', { at, pos, by });
-			if (key) navigation.traverseTo(key);
-			else history.go(by as number);
+			history.go(by as number);
 		}
+	}
+
+	/** The router's step is out. Once the browser says it is done with no landing of it to come
+	 *  (it went nowhere, or the browser dropped it), the router steps again from where it is. */
+	#returning(s: PlaceStates['returning']): void {
+		this.#place.go('returning', s);
+		const done = s.done;
+		if (done)
+			// @why WebKit drops the router's step when the visitor steps after it, and rejects its `finished` (test: packages/core/test/browser/router-history-own-step.test.ts › a step of the router's the browser drops at once (WebKit does when the visitor steps right after it) is taken again, long before its bound: the guard is asked once, and the browser ends on the page's entry)
+			void this.#place
+				.visit()
+				.task(() => done)
+				.then((r) => {
+					const now = this.#place.now;
+					if (r !== STALE && now.kind === 'returning' && this.#seen !== this.#mark)
+						this.#toward(now.at, now.pos);
+				});
 	}
 
 	#add(url: URL, after: HistoryEntry | null): HistoryEntry {
@@ -721,6 +761,8 @@ export class SpaRouter {
 
 		// oxlint-disable-next-line ogygia/owned-effects -- the router's back/forward, installed once (`#started`): it lives as long as the document
 		window.addEventListener('popstate', () => this.on_pop());
+		// oxlint-disable-next-line ogygia/owned-effects -- the router's mark on its own steps, read with its back/forward: it lives as long as the document
+		globalThis.navigation?.addEventListener('navigate', (event) => this.history.saw(event));
 		if (stepped) this.on_pop();
 	}
 
