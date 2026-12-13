@@ -33,8 +33,8 @@ InTime(up, out) == up => ~out
 \* answered rejects with that reason.
 AbortRejects(aborted_first, settled) == aborted_first /\ settled # "no" => settled = "abort"
 
-\* probePeer: "A peer that cannot be reached, or whose answer breaks off, gives no answer rather
-\* than a rejection", and its catalog ("null when it serves none, or serves something that is not
+\* probePeer: "A peer that cannot be reached, or whose connection breaks off mid-answer, gives no
+\* answer rather than a rejection", and its catalog ("null when it serves none, or serves something that is not
 \* one"): a probe whose signal did not abort first answers what the peer said, and rejects with
 \* nothing else.
 AnswersUnlessAborted(aborted_first, settled) == ~aborted_first => settled \in {"no", "answer"}
