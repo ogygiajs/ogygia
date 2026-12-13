@@ -1,0 +1,62 @@
+History, with the planted bug address_compare: a Back or Forward keeps the page on screen whenever the entry's address is the one the router read for it, though the entry showed another page: after the app wrote that page's address over the entry on screen and the router read it there, Back onto the other page's own entry leaves the old page on screen (#2444)
+It breaks ShowsItsAddress. Main still has this bug: #2444.
+
+1. It starts.
+     url = <<"p1">>
+     steps = 0
+     at = 1
+     cur = 1
+     screen = "p1"
+     hist = <<[addr |-> "p1", frag |-> "", e |-> 1, mark |-> TRUE, app |-> "none", shows |-> "p1"]>>
+     last = [kind |-> "start", fetched |-> "", landed |-> ""]
+2. Link.
+     url: <<"p1">>
+       -> <<"p1", "p2">>
+     steps: 0
+       -> 1
+     at: 1
+       -> 2
+     cur: 1
+       -> 2
+     screen: "p1"
+       -> "p2"
+     hist: <<[addr |-> "p1", frag |-> "", e |-> 1, mark |-> TRUE, app |-> "none", shows |-> "p1"]>>
+       -> <<[addr |-> "p1", frag |-> "", e |-> 1, mark |-> TRUE, app |-> "none", shows |-> "p1"], [addr |-> "p2", frag |-> "", e |-> 2, mark |-> TRUE, app |-> "none", shows |-> "p2"]>>
+     last: [kind |-> "start", fetched |-> "", landed |-> ""]
+       -> [kind |-> "link", fetched |-> "p2", landed |-> ""]
+3. App replace.
+     steps: 1
+       -> 2
+     hist: <<[addr |-> "p1", frag |-> "", e |-> 1, mark |-> TRUE, app |-> "none", shows |-> "p1"], [addr |-> "p2", frag |-> "", e |-> 2, mark |-> TRUE, app |-> "none", shows |-> "p2"]>>
+       -> <<[addr |-> "p1", frag |-> "", e |-> 1, mark |-> TRUE, app |-> "none", shows |-> "p1"], [addr |-> "p1", frag |-> "", e |-> 2, mark |-> FALSE, app |-> "kept", shows |-> "p2"]>>
+     last: [kind |-> "link", fetched |-> "p2", landed |-> ""]
+       -> [kind |-> "replace", fetched |-> "", landed |-> ""]
+4. Fragment.
+     url: <<"p1", "p2">>
+       -> <<"p1", "p1", "p1">>
+     steps: 2
+       -> 3
+     at: 2
+       -> 3
+     cur: 2
+       -> 3
+     hist: <<[addr |-> "p1", frag |-> "", e |-> 1, mark |-> TRUE, app |-> "none", shows |-> "p1"], [addr |-> "p1", frag |-> "", e |-> 2, mark |-> FALSE, app |-> "kept", shows |-> "p2"]>>
+       -> <<[addr |-> "p1", frag |-> "", e |-> 1, mark |-> TRUE, app |-> "none", shows |-> "p1"], [addr |-> "p1", frag |-> "", e |-> 2, mark |-> TRUE, app |-> "kept", shows |-> "p2"], [addr |-> "p1", frag |-> "missing", e |-> 3, mark |-> TRUE, app |-> "none", shows |-> "p2"]>>
+     last: [kind |-> "replace", fetched |-> "", landed |-> ""]
+       -> [kind |-> "missing", fetched |-> "", landed |-> ""]
+5. Back.
+     steps: 3
+       -> 4
+     at: 3
+       -> 2
+     cur: 3
+       -> 2
+     last: [kind |-> "missing", fetched |-> "", landed |-> ""]
+       -> [kind |-> "back", fetched |-> "", landed |-> "kept"]
+6. Back.
+     steps: 4
+       -> 5
+     at: 2
+       -> 1
+     cur: 2
+       -> 1

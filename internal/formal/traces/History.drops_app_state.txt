@@ -1,0 +1,25 @@
+History, with the planted bug drops_app_state: an entry the app wrote, taken over by the router, gets the router's mark in place of the app's own state
+It breaks KeepsAppState.
+
+1. It starts.
+     url = <<"p1">>
+     steps = 0
+     at = 1
+     cur = 1
+     screen = "p1"
+     hist = <<[addr |-> "p1", frag |-> "", e |-> 1, mark |-> TRUE, app |-> "none", shows |-> "p1"]>>
+     last = [kind |-> "start", fetched |-> "", landed |-> ""]
+2. App replace.
+     steps: 0
+       -> 1
+     hist: <<[addr |-> "p1", frag |-> "", e |-> 1, mark |-> TRUE, app |-> "none", shows |-> "p1"]>>
+       -> <<[addr |-> "p1", frag |-> "", e |-> 1, mark |-> FALSE, app |-> "kept", shows |-> "p1"]>>
+     last: [kind |-> "start", fetched |-> "", landed |-> ""]
+       -> [kind |-> "replace", fetched |-> "", landed |-> ""]
+3. Link.
+     steps: 1
+       -> 2
+     hist: <<[addr |-> "p1", frag |-> "", e |-> 1, mark |-> FALSE, app |-> "kept", shows |-> "p1"]>>
+       -> <<[addr |-> "p1", frag |-> "", e |-> 1, mark |-> TRUE, app |-> "lost", shows |-> "p1"]>>
+     last: [kind |-> "replace", fetched |-> "", landed |-> ""]
+       -> [kind |-> "link", fetched |-> "p1", landed |-> ""]

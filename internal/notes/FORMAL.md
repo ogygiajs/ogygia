@@ -379,6 +379,8 @@ state graph, and after each step compares what the code shows with the design's 
 | DevServers    | `packages/compiler/test/formal-dev-servers.test.ts`     | 1 plugin, 2 servers, 1 build                           | 169    | 845   | 118   |
 | CookieCarry   | `packages/core/test/formal-cookie-carry.test.ts`        | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 2688  |
 | Navigation    | `packages/core/test/browser/formal-navigation.test.ts`  | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 1757  |
+| History       | `packages/core/test/browser/formal-history.test.ts`     | 2 pages, 5 steps of the visitor's or the app's         | 7794   | 45335 | 9085  |
+| ScrollHold    | `packages/core/test/browser/formal-scroll-hold.test.ts` | 2 islands above the saved place, 2 page heights        | 307    | 2013  | 417   |
 | RewriteScan   | `packages/rewrite/test/formal-rewrite-scan.test.ts`     | 7 pieces of markup, 3 elements deep                    | 3476   | 6851  | 2905  |
 | SignedHop     | `packages/federation/test/formal-signed-hop.test.ts`    | 1 call, 2 deliveries, a memory of 1, 2 ticks           | 313    | 1285  | 981   |
 | PeerMount     | `packages/federation/test/formal-peer-mount.test.ts`    | 2 reads, 1 change of the peer, 1 origin, no POST       | 947    | 5511  | 2671  |
@@ -477,6 +479,32 @@ the claim on. Every wait is on a signal (a fetch asked for, a transition started
 `popstate`); none times a download. Its walks and its walks told apart take about 3 s on every
 pull request (`formal-navigation.test.ts`); its forks (about 3,000 walks) run in `formal-rig`, and
 the code they drive (`router.ts`, `router-nav.ts`, `navigation.ts`) is that job's input.
+
+The router's history rig, History, runs in the browser too, in Chromium alone for the same reason:
+the code it walks is a real `SpaRouter`, one of each walk's own, started as the Navigation rig
+starts it. Each page fetch is answered at once with a page that asks for no view transition, so a
+navigation is walked whole and each step waits until the router is idle (and, for a Back or
+Forward, until its `popstate` was heard), up to 5 s. The visitor's steps are real: a click on a
+link, on a link to a fragment no element has and on one to a fragment an element has (left to the
+browser, which writes the entry and fires `popstate`), `history.back()` and `history.forward()`; the
+app's step is `history.replaceState` with a state of its own. After each step it compares the page
+on screen, the address bar, the router's mark on the entry the browser is on (each design entry held
+to the code's id from when it is met), the app's state there, whether the router's `current` is that
+entry, and the pages fetched. Its walks take about 12 s on every pull request; its forks (about
+6,800 walks) and its walks told apart run in `formal-rig`. The walk that tells #2444 is in `today`.
+
+The scroll hold's rig, ScrollHold, runs in all three engines, in core's browser project: the code it
+walks is the real `hold_scroll` (`router-nav.ts`) on a page the rig builds, islands above the saved
+place that wake on load, then a block whose height the rig sets so the page scrolls short of the
+saved place or past it. The browser's clock and frames are the rig's: `setTimeout`, `clearTimeout`,
+`clearInterval`, `requestAnimationFrame` and `ResizeObserver` are faked for the walk, and each design
+step runs the callback the code left (a frame, a timer, a size change). The visitor's input is a
+`pointerdown` on `window` (the listeners of the other kinds are counted, not each fired), an
+island's wake is its `ogygia:hydrated`, the app's scroll is a `scrollTo`, and each scroll event is
+sent by hand when the design hears it (the browser's own are stopped, so the order is the
+design's). After each step it compares where the page is, the anchoring, the timers set, the
+frames asked for, whether the observer watches, and the listeners the hold keeps. Its walks take
+under a second; its forks and walks told apart run in `formal-rig`.
 
 The federation's rig, SignedHop, runs in Node, in the federation's own tests: the code it walks is
 `sign_headers`, `verify_signed_request` and its replay memory (`wire.ts`), and `peer_fetch`
@@ -759,8 +787,8 @@ really has cannot sit outside `today`.
 Only a model with a `rig` has its `today` held to the code. Every other model says why it has none
 (`unrigged`), and its `today` is what was read from the code by hand, which nothing checks. The
 type says it (a model has a `rig` or an `unrigged`, never both, never neither), and `pnpm formal`
-prints which, per model. Today RegionWake, KeptFacts, DevServers, CookieCarry, Navigation,
-RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint, Queue,
+prints which, per model. Today RegionWake, KeptFacts, DevServers, CookieCarry, Navigation, History,
+ScrollHold, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint, Queue,
 Outbox, Mailbox, Scope, Flights, Stage, World, Cache, CacheNotices, Registry, KeyedRegistry and
 Policy have a rig: the other machine models, RegionHole, PageRetry, HydrateDrain and PageLookup are
 unrigged.
@@ -1047,6 +1075,33 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   Back's entry when the browser keeps the page (a download), and the docs promise nothing there
   (`given`), until a step puts the page on screen back on the browser's entry (a swap, a click on
   that page, a Back or Forward onto it).
+- **History** (`designs/History.tla`, from the core changelog's notes on the router's history and
+  the JSDoc of `RouterHistory`'s `current` in `packages/core/src/runtime/router.ts`): the router's
+  entries of the visitor's history, with entries the app writes itself and fragment links. The
+  visitor clicks a link (to another page, or to the address bar's page, a refresh in place), a link
+  to a fragment no element has (the router writes the entry) or one an element has (the browser
+  writes it and fires `popstate`), or steps Back or Forward; the app writes over its entry with
+  `history.replaceState`. The router knows an entry again by the browser's key, marks it when it
+  meets it, and on a Back or Forward keeps the page on screen only when the address and the page are
+  the ones the entry may show. It says the page on screen after a Back or Forward is the one its
+  entry showed or the one its address names (`ShowsItsAddress`), a marked entry is the router's
+  `current` (`OnItsEntry`), and the app's state on an entry survives the router (`KeepsAppState`).
+  Main still has #2444 (`address_compare`: after the app writes another page's address over the
+  entry on screen and a fragment link, a Back onto that page's own entry leaves the old page on
+  screen). It does not say: a guard that cancels a Back or Forward
+  (`router-history-guard.test.ts`), an entry the app pushes, an entry of another document, a
+  hand-off, a Back or Forward of more than one entry, a fragment link the address bar already has,
+  or addresses that differ only by their query.
+- **ScrollHold** (`designs/ScrollHold.tla`, from the JSDoc of `hold_scroll` and `SCROLL_HOLD_MS` in
+  `packages/core/src/runtime/router-nav.ts` and the router docs' page swaps): a Back or Forward's
+  hold on where its page is. The page goes back to the saved place at once, as near as its height
+  lets it, with anchoring off; each size change puts it back; once every island above the place
+  woke, a frame and a timer of 0 end the hold, and so do the visitor's input, the visit ending, a
+  scroll the hold did not make, and the `SCROLL_HOLD_MS` timer. It says each size change puts the
+  page back (`PutBack`), the hold ends only on one of those (`EndsOnlyWhen`), anchoring is off
+  exactly while it holds (`AnchoringOff`), it is gone once its visit is (`GoneWithVisit`), and it
+  ends (`Ends`). It does not say: which islands count as above (`scroll-hold.test.ts`), the page's
+  width or left scroll, a scrollbar dragged, or more than two page heights.
 
 ## The rewrite's designs
 
