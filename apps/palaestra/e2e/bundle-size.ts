@@ -304,19 +304,19 @@ function boot_realm(marks: RuntimeMarks, realms: readonly ClientRealmFile[]): Pl
 	};
 }
 
-/** A `.svelte` file the runtime imports (`RegionRoot.svelte`), external, as Kit compiles it, and
- *  named by its path in core's package: an import by its file path holds the checkout's location,
- *  and the chunk's hash, which the entry holds, moves with it. */
 function svelte_by_package(): Plugin {
 	return {
 		name: 'ogygia-size:svelte-by-package',
-		resolveId: (id, importer) =>
-			id.endsWith('.svelte') && importer
-				? {
-						id: `@ogygia/core/${relative(CORE, resolve(dirname(importer), id)).replaceAll('\\', '/')}`,
-						external: true
-					}
-				: null
+		resolveId(id, importer) {
+			if (!id.endsWith('.svelte')) return null;
+			if (!id.startsWith('.') || !importer) return { id, external: true };
+			const at = relative(CORE, resolve(dirname(importer), id)).replaceAll('\\', '/');
+			if (at.startsWith('..'))
+				throw new Error(
+					`bundle-size: ${id} (from ${importer}) is outside core, so it cannot be named by core's package`
+				);
+			return { id: `@ogygia/core/${at}`, external: true };
+		}
 	};
 }
 
@@ -415,7 +415,9 @@ async function measure(
 		);
 	const path_imports = new Set(
 		chunks.flatMap((c) =>
-			[...c.imports, ...c.dynamicImports].filter((id) => isAbsolute(id) || id.startsWith('.'))
+			[...c.imports, ...c.dynamicImports].filter(
+				(id) => isAbsolute(id) || id.startsWith('.') || id.startsWith('file:')
+			)
 		)
 	);
 	if (path_imports.size)
