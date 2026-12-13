@@ -372,34 +372,35 @@ state graph, and after each step compares what the code shows with the design's 
   states. Decide from the docs which one is wrong: the code (a real bug, proved first, below) or
   the design (fix it, and say why in the PR).
 
-| Design        | Rig test                                                  | Sizes                                                  | States | Steps | Walks |
-| ------------- | --------------------------------------------------------- | ------------------------------------------------------ | ------ | ----- | ----- |
-| RegionWake    | `packages/core/test/browser/formal-region-wake.test.ts`   | 2 regions, 2 visits, 1 leave and 1 render again in all | 23709  | 38233 | 5916  |
-| KeptFacts     | `packages/core/test/formal-kept-facts.test.ts`            | 1 visitor, 1 write, 1 page view, a keep of 1 tick      | 470    | 3175  | 387   |
-| DevServers    | `packages/compiler/test/formal-dev-servers.test.ts`       | 1 plugin, 2 servers, 1 build                           | 169    | 845   | 118   |
-| CookieCarry   | `packages/core/test/formal-cookie-carry.test.ts`          | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 2688  |
-| Navigation    | `packages/core/test/browser/formal-navigation.test.ts`    | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 1757  |
-| History       | `packages/core/test/browser/formal-history-forks.test.ts` | 2 pages, 5 steps of the visitor's or the app's         | 7794   | 45335 | 9085  |
-| ScrollHold    | `packages/core/test/browser/formal-scroll-hold.test.ts`   | 2 islands above the saved place, 2 page heights        | 307    | 2013  | 417   |
-| RewriteScan   | `packages/rewrite/test/formal-rewrite-scan.test.ts`       | 7 pieces of markup, 3 elements deep                    | 3476   | 6851  | 2905  |
-| SignedHop     | `packages/federation/test/formal-signed-hop.test.ts`      | 1 call, 2 deliveries, a memory of 1, 2 ticks           | 313    | 1285  | 981   |
-| PeerMount     | `packages/federation/test/formal-peer-mount.test.ts`      | 2 reads, 1 change of the peer, 1 origin, no POST       | 947    | 5511  | 2671  |
-| ThawNotices   | `packages/federation/test/formal-thaw-notices.test.ts`    | 2 peers, 4 tries                                       | 741    | 1937  | 473   |
-| DeployThaw    | `packages/federation/test/formal-deploy-thaw.test.ts`     | 2 peers, 10 rounds                                     | 239    | 314   | 72    |
-| PeerProbe     | `packages/federation/test/formal-peer-probe.test.ts`      | 2 GETs, 1 timer, 1 caller's signal (fixed by design)   | 253    | 666   | 165   |
-| PeerEndpoint  | `packages/federation/test/formal-peer-endpoint.test.ts`   | 2 origins, 1 renewal each                              | 241    | 445   | 91    |
-| Queue         | `packages/machine/test/formal-queue.node.test.ts`         | 2 jobs, 1 place                                        | 554    | 1133  | 408   |
-| Outbox        | `packages/machine/test/formal-outbox.node.test.ts`        | 2 items, 2 tries                                       | 1466   | 2996  | 1528  |
-| Mailbox       | `packages/machine/test/formal-mailbox.node.test.ts`       | 2 handlers, 1 wait each                                | 1492   | 2651  | 1014  |
-| Scope         | `packages/machine/test/formal-scope.node.test.ts`         | 4 scopes, 2 cleanups                                   | 6110   | 11205 | 2268  |
-| Flights       | `packages/machine/test/formal-flights.node.test.ts`       | 2 callers, 2 flights, 2 tries                          | 3739   | 12675 | 4851  |
-| Stage         | `packages/machine/test/formal-stage.node.test.ts`         | 3 steps given                                          | 2506   | 3801  | 871   |
-| World         | `packages/machine/test/formal-world.node.test.ts`         | 3 keys, 2 kept, 3 moves                                | 585    | 584   | 512   |
-| Cache         | `packages/machine/test/formal-cache.node.test.ts`         | 3 keys, 1 pinned, a max of 2, 3 values, 1 stamp        | 2095   | 7403  | 3508  |
-| CacheNotices  | `packages/machine/test/formal-cache.node.test.ts`         | 3 keys, a max of 2, 3 values                           | 9581   | 14392 | 2769  |
-| Registry      | `packages/machine/test/formal-registry.node.test.ts`      | 2 owners, 2 adds                                       | 2302   | 7448  | 2207  |
-| KeyedRegistry | `packages/machine/test/formal-registry.node.test.ts`      | 2 owners, 2 keys, 3 sets                               | 6484   | 15796 | 5536  |
-| Policy        | `packages/machine/test/formal-policy.node.test.ts`        | 4 tries, waits of 0 then 2, a deadline of 7 ticks      | 223    | 280   | 204   |
+| Design        | Rig test                                                        | Sizes                                                  | States | Steps | Walks |
+| ------------- | --------------------------------------------------------------- | ------------------------------------------------------ | ------ | ----- | ----- |
+| RegionWake    | `packages/core/test/browser/formal-region-wake.test.ts`         | 2 regions, 2 visits, 1 leave and 1 render again in all | 23709  | 38233 | 5916  |
+| KeptFacts     | `packages/core/test/formal-kept-facts.test.ts`                  | 1 visitor, 1 write, 1 page view, a keep of 1 tick      | 470    | 3175  | 387   |
+| DevServers    | `packages/compiler/test/formal-dev-servers.test.ts`             | 1 plugin, 2 servers, 1 build                           | 169    | 845   | 118   |
+| CookieCarry   | `packages/core/test/formal-cookie-carry.test.ts`                | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 2688  |
+| Navigation    | `packages/core/test/browser/formal-navigation.test.ts`          | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 1757  |
+| History       | `packages/core/test/browser/formal-history-forks.test.ts`       | 2 pages, 5 steps of the visitor's or the app's         | 7794   | 45335 | 9085  |
+| HistoryPlace  | `packages/core/test/browser/formal-history-place-forks.test.ts` | 5 steps of the visitor's or the app's                  | 5664   | 41816 | 5884  |
+| ScrollHold    | `packages/core/test/browser/formal-scroll-hold.test.ts`         | 2 islands above the saved place, 2 page heights        | 307    | 2013  | 417   |
+| RewriteScan   | `packages/rewrite/test/formal-rewrite-scan.test.ts`             | 7 pieces of markup, 3 elements deep                    | 3476   | 6851  | 2905  |
+| SignedHop     | `packages/federation/test/formal-signed-hop.test.ts`            | 1 call, 2 deliveries, a memory of 1, 2 ticks           | 313    | 1285  | 981   |
+| PeerMount     | `packages/federation/test/formal-peer-mount.test.ts`            | 2 reads, 1 change of the peer, 1 origin, no POST       | 947    | 5511  | 2671  |
+| ThawNotices   | `packages/federation/test/formal-thaw-notices.test.ts`          | 2 peers, 4 tries                                       | 741    | 1937  | 473   |
+| DeployThaw    | `packages/federation/test/formal-deploy-thaw.test.ts`           | 2 peers, 10 rounds                                     | 239    | 314   | 72    |
+| PeerProbe     | `packages/federation/test/formal-peer-probe.test.ts`            | 2 GETs, 1 timer, 1 caller's signal (fixed by design)   | 253    | 666   | 165   |
+| PeerEndpoint  | `packages/federation/test/formal-peer-endpoint.test.ts`         | 2 origins, 1 renewal each                              | 241    | 445   | 91    |
+| Queue         | `packages/machine/test/formal-queue.node.test.ts`               | 2 jobs, 1 place                                        | 554    | 1133  | 408   |
+| Outbox        | `packages/machine/test/formal-outbox.node.test.ts`              | 2 items, 2 tries                                       | 1466   | 2996  | 1528  |
+| Mailbox       | `packages/machine/test/formal-mailbox.node.test.ts`             | 2 handlers, 1 wait each                                | 1492   | 2651  | 1014  |
+| Scope         | `packages/machine/test/formal-scope.node.test.ts`               | 4 scopes, 2 cleanups                                   | 6110   | 11205 | 2268  |
+| Flights       | `packages/machine/test/formal-flights.node.test.ts`             | 2 callers, 2 flights, 2 tries                          | 3739   | 12675 | 4851  |
+| Stage         | `packages/machine/test/formal-stage.node.test.ts`               | 3 steps given                                          | 2506   | 3801  | 871   |
+| World         | `packages/machine/test/formal-world.node.test.ts`               | 3 keys, 2 kept, 3 moves                                | 585    | 584   | 512   |
+| Cache         | `packages/machine/test/formal-cache.node.test.ts`               | 3 keys, 1 pinned, a max of 2, 3 values, 1 stamp        | 2095   | 7403  | 3508  |
+| CacheNotices  | `packages/machine/test/formal-cache.node.test.ts`               | 3 keys, a max of 2, 3 values                           | 9581   | 14392 | 2769  |
+| Registry      | `packages/machine/test/formal-registry.node.test.ts`            | 2 owners, 2 adds                                       | 2302   | 7448  | 2207  |
+| KeyedRegistry | `packages/machine/test/formal-registry.node.test.ts`            | 2 owners, 2 keys, 3 sets                               | 6484   | 15796 | 5536  |
+| Policy        | `packages/machine/test/formal-policy.node.test.ts`              | 4 tries, waits of 0 then 2, a deadline of 7 ticks      | 223    | 280   | 204   |
 
 The server's rig, KeptFacts, runs in Node, in core's `node` project: the code it walks is ogygia's
 handle and the page render's kept facts, which need no browser. Its plans are drawn in the test
@@ -496,9 +497,31 @@ forks (about 6,800 walks) and its walks told apart all run in `formal-rig`, none
 (`formal-history-forks.test.ts` holds the walks at the rig's sizes, in the job's first part). The
 files its walks drive (`router.ts`, `router-nav.ts`, `navigation.ts`, `seeds.ts`, `session.ts`,
 `boot-link.ts`, `lazy-link.ts`) are that job's input. It does not walk the router's place machine
-([#2879](https://github.com/ogygiajs/ogygia/issues/2879)), and the write `adopt` makes of the
+(HistoryPlace's rig does, below), and the write `adopt` makes of the
 entry's address is never seen
 ([#2880](https://github.com/ogygiajs/ogygia/issues/2880)).
+
+The router's place rig, HistoryPlace, runs in the browser too, in Chromium alone: the code it walks
+is a real `SpaRouter`, one of each walk's own, started as the History rig starts it, with a
+`beforeNavigate` guard of the rig's that cancels every Back and Forward or lets each through, as the
+design's guard does. The visitor's click is a click on a link to a new page; the app's steps are its
+own `history.pushState` and `history.replaceState` (its state over the router's id). The browser's
+line of steps is the rig's: a Back or Forward the visitor presses and each `history.go` the router
+calls (held, never run at once) wait in it in the order they were asked for, and each runs by the
+real `history.go` when the design's browser takes it, so the popstate is the browser's own, with the
+Navigation API's key of the entry it lands on; a step the design says goes nowhere is dropped unrun.
+Each page fetch is answered at once, and each step waits until the router is idle (and, for a step
+the browser takes, until its `popstate` was heard), up to 5 s. After each step it compares the page
+on screen, the address bar's page, the router's mark on the entry the browser is on and its
+`current` (read only while that mark is there: elsewhere the read would take the entry over), the
+router's place (heard through `observe()`: its kind, its entries and its step), the line of steps,
+how many times the guard was asked and the page was left (`leave`), and the pages fetched. Its walks
+at the rig's sizes (about 5,900 walks, 4 s), its forks and its walks told apart run in `formal-rig`,
+none in `check` (`formal-history-place-forks.test.ts` holds the walks at the rig's sizes, in the
+job's first part). It was proved by breaking the real code by hand: `landed` with the own-entry
+shortcut taken away (a Back onto the page's own entry, from one the app pushed, leaves the page) and
+with the place left as it was on that entry (the router stays off the page it is on); each was
+caught.
 
 The scroll hold's rig, ScrollHold, runs in all three engines, in core's browser project: the code it
 walks is the real `hold_scroll` (`router-nav.ts`) on a page the rig builds, islands above the saved
@@ -795,7 +818,7 @@ Only a model with a `rig` has its `today` held to the code. Every other model sa
 (`unrigged`), and its `today` is what was read from the code by hand, which nothing checks. The
 type says it (a model has a `rig` or an `unrigged`, never both, never neither), and `pnpm formal`
 prints which, per model. Today RegionWake, KeptFacts, DevServers, CookieCarry, Navigation, History,
-ScrollHold, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint, Queue,
+HistoryPlace, ScrollHold, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint, Queue,
 Outbox, Mailbox, Scope, Flights, Stage, World, Cache, CacheNotices, Registry, KeyedRegistry and
 Policy have a rig: the other machine models, RegionHole, PageRetry, HydrateDrain and PageLookup are
 unrigged.
@@ -1096,7 +1119,7 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   `address_compare` (#2444, fixed: the router now keeps each entry's page apart from its address)
   is the bug it was written for. It does not say: a guard that cancels a Back or Forward
   (`router-history-guard.test.ts`) and the router's step back that follows, the router's place
-  machine ([#2879](https://github.com/ogygiajs/ogygia/issues/2879)), an entry the app pushes, an
+  machine (HistoryPlace says those), an entry the app pushes, an
   entry of another document, a hand-off, a Back or Forward of more than one entry, a fragment link
   the address bar already has, addresses that differ only by their query, or the app's
   `replaceState` over an entry the browser is on that is not the page's (between a Back and the
@@ -1105,7 +1128,27 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   the write `adopt` makes of the entry's address
   ([#2880](https://github.com/ogygiajs/ogygia/issues/2880)). The design's `landed = "own"` (a Back
   or Forward onto the page's own entry) is reached only by the `pop_keeps_entry` plant: the code
-  never takes it, so no walk of the code takes that branch.
+  never takes it, so no walk of the code takes that branch (HistoryPlace walks the code's own
+  shortcut there).
+- **HistoryPlace** (`designs/HistoryPlace.tla`, from the JSDoc of `RouterHistory`'s place, `landed`,
+  `refuse` and `leave` in `packages/core/src/runtime/router.ts`): where the browser is in the
+  visitor's history against the page on screen, under a `beforeNavigate` guard that cancels every
+  Back and Forward or lets each through (#2807). The visitor clicks a link or presses Back or
+  Forward; the app pushes an entry of its own, writes its own state over the one the browser is on,
+  or sets its guard. The browser keeps its steps in one line and takes them in turn; the router
+  knows an entry by its id or, once the app wrote over it, by the browser's key, keeps its entries
+  in lines, and steps the browser back to the page's entry (`history.go`) after a refused step when a
+  line holds both. It says the guard is asked no more often than the visitor stepped (`AtMostOnce`),
+  a step onto the page's own entry leaves nothing (`MovesNowhere`), the router's place says where
+  the browser is once no step is out (`KnowsWhere`), and once no step is out the browser is back on
+  the page's entry, unless no line holds both (`Returns`). The design tells the router's own step
+  from the visitor's by whose it is; main guesses it by where the step lands, and after two quick
+  Backs the second across its lines the guard is asked about the router's own step
+  (`guesses_own_step`, in `today`: Main still has this bug,
+  [#2885](https://github.com/ogygiajs/ogygia/issues/2885)). It does not say: a step taken while a
+  page loads (Navigation's races), a link or an app's entry while a step is out, an engine with no
+  Navigation API (`router-history-guard.test.ts`), a refresh, a fragment link, an entry of another
+  document, a hand-off, or the page an entry shows (History's).
 - **ScrollHold** (`designs/ScrollHold.tla`, from the JSDoc of `hold_scroll` and `SCROLL_HOLD_MS` in
   `packages/core/src/runtime/router-nav.ts` and the router docs' page swaps): a Back or Forward's
   hold on where its page is. The page goes back to the saved place at once, as near as its height

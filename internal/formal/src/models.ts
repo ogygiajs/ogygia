@@ -2887,5 +2887,59 @@ export const MODELS: readonly Model[] = [
 			apart: 'packages/core/test/browser/formal-history-apart.test.ts',
 			unseen: {}
 		}
+	},
+	{
+		name: 'HistoryPlace',
+		code: ['packages/core/src/runtime/router.ts'],
+		states: 5641,
+		constants: { MaxSteps: '5' },
+		invariants: ['AtMostOnce', 'MovesNowhere', 'KnowsWhere'],
+		properties: [],
+		liveness: ['Returns'],
+		bugs: [
+			{
+				name: 'no_own_shortcut',
+				breaks: 'MovesNowhere',
+				what: "a Back or Forward onto the page's own entry (the visitor steps back from an entry the app pushed) is taken as a step of the visitor's: the page is left, its place kept again, as if it were going"
+			},
+			{
+				name: 'own_left_off',
+				breaks: 'KnowsWhere',
+				what: "a Back or Forward onto the page's own entry leaves the router's place off the page, so its next link goes in after the entry the browser left, and its next step back misses the page"
+			},
+			{
+				name: 'own_step_judged',
+				breaks: 'AtMostOnce',
+				what: "the router's own step back, after a guard refused a Back, is judged as the visitor's: the guard is asked again for a step the visitor never made"
+			},
+			{
+				name: 'forgets_key',
+				breaks: 'KnowsWhere',
+				what: "the router does not know again, by the browser's key, an entry the app wrote its own state over: its own step back onto the page's entry takes it for an entry it never met, and it says the browser is off the page while it is on it"
+			},
+			{
+				name: 'refuse_stays',
+				breaks: 'Returns',
+				what: 'a Back or Forward the guard refused leaves the browser on the other entry: the address bar and the history stay one entry off the page on screen (#2807)'
+			},
+			{
+				name: 'guesses_own_step',
+				breaks: 'AtMostOnce',
+				what: "while its own step back is out, the router takes a step that lands where its own would, by its lines, for its own, and any other for the visitor's: two quick Backs, the second onto an entry the app pushed before the page, leave its step out unknown, and the guard is asked for it as for the visitor's (#2885)"
+			},
+			{
+				name: 'never_returns',
+				breaks: DEADLOCK,
+				what: 'the router says it steps back after a refused Back, and never asks the browser to: it waits for its own step for ever'
+			}
+		],
+		today: [{ bug: 'guesses_own_step', issue: 2885 }],
+		rig: {
+			sizes: { MaxSteps: '5' },
+			rests: (s) => (s.line as unknown[]).length === 0,
+			test: 'packages/core/test/browser/formal-history-place-forks.test.ts',
+			apart: 'packages/core/test/browser/formal-history-place-apart.test.ts',
+			unseen: {}
+		}
 	}
 ];

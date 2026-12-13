@@ -267,6 +267,7 @@ export const LEAST: Readonly<Record<string, Readonly<Record<string, Least>>>> = 
 	PeerEndpoint: { Origins: 2 },
 	ScrollHold: { Regions: { whole: 2 } },
 	History: { Pages: { whole: 2 }, MaxSteps: 5 },
+	HistoryPlace: { MaxSteps: 5 },
 	DeployThaw: {
 		Peers: { whole: 2 },
 		Rounds: {
