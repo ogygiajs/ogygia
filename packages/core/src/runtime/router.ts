@@ -1,4 +1,4 @@
-import { createRun, random, STALE, type RunOf, type Stale } from '@ogygia/machine';
+import { clock, createRun, random, STALE, type RunOf, type Stale } from '@ogygia/machine';
 import { plainFlights } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
 import { fragment_is_top, fragment_target } from './fragment.ts';
@@ -211,6 +211,9 @@ type PlaceStates = {
 		/** The browser's step to `by`, by its key: settled once it landed, went nowhere or was
 		 *  dropped (its `committed` and `finished`, both settled). */
 		done?: Promise<unknown>;
+		/** When the router stops waiting for its step (`clock.mono()` time): set as the step
+		 *  goes out, and kept while the visitor's steps land meanwhile. */
+		until: number;
 	};
 };
 
@@ -228,7 +231,7 @@ const PLACE = $machine<PlaceStates>()({
 	},
 	after: {
 		returning: {
-			ms: STEP_MS,
+			ms: (s) => Math.max(0, s.until - clock.mono()),
 			to: 'off',
 			data: (s) => ({ at: s.at, pos: s.pos })
 		}
@@ -257,7 +260,8 @@ export class RouterHistory {
 	 * - returning: on `pos`, with the router's own step `by` on its way: to that entry, by the
 	 *   browser's key and marked as the router's (then on to `at`, if the page went on meanwhile),
 	 *   or, where the browser keys no entry, a move of that many entries, counted on its lines, to
-	 *   `at`. It stops waiting after `STEP_MS` (an engine may drop the step), and is then off.
+	 *   `at`. It stops waiting `STEP_MS` after the step went out, however many of the visitor's
+	 *   steps land meanwhile (an engine may drop the step), and is then off.
 	 */
 	readonly #place: RunOf<typeof PLACE> = createRun(PLACE);
 	/** The mark the router's own steps carry (`navigate` event `info`). */
@@ -269,6 +273,12 @@ export class RouterHistory {
 	 *  router's own step. */
 	saw(event: NavigateEvent): void {
 		this.#seen = event.info;
+	}
+
+	/** The browser's last step ended with no landing (a `navigateerror`: another listener prevented
+	 *  it, or the browser dropped it): no `popstate` of it is to come, so its mark is not waited on. */
+	ended(): void {
+		this.#seen = undefined;
 	}
 
 	/** The entry of the page on screen, at the address bar's address while the browser is on it
@@ -335,7 +345,7 @@ export class RouterHistory {
 	arrive(to: HistoryEntry): void {
 		const s = this.#place.now;
 		if (s.kind === 'returning' && this.#lands(to, s.by))
-			this.#returning({ at: to, pos: to, by: s.by, done: s.done });
+			this.#returning({ at: to, pos: to, by: s.by, done: s.done, until: s.until });
 		else this.#place.go('on', { at: to });
 	}
 
@@ -344,7 +354,7 @@ export class RouterHistory {
 	refuse(to: HistoryEntry): void {
 		const s = this.#place.now;
 		if (s.kind === 'returning' && this.#lands(to, s.by))
-			this.#returning({ at: s.at, pos: to, by: s.by, done: s.done });
+			this.#returning({ at: s.at, pos: to, by: s.by, done: s.done, until: s.until });
 		else this.#toward(s.kind === 'none' ? to : s.at, to);
 	}
 
@@ -435,14 +445,20 @@ export class RouterHistory {
 	#toward(at: HistoryEntry, pos: HistoryEntry): void {
 		const key = at.key;
 		const by = key ? at : distance(pos, at);
-		if (at === pos || by === 0 || (key && key === browser_key())) this.#place.go('on', { at });
+		if (by === 0 || (key && key === browser_key())) this.#place.go('on', { at });
 		else if (by === null || (key && !navigation.entries().some((e) => e.key === key)))
 			this.#place.go('off', { at, pos });
 		else if (key) {
 			const step = navigation.traverseTo(key, { info: this.#mark });
-			this.#returning({ at, pos, by, done: Promise.allSettled([step.committed, step.finished]) });
+			this.#returning({
+				at,
+				pos,
+				by,
+				done: Promise.allSettled([step.committed, step.finished]),
+				until: clock.mono() + STEP_MS
+			});
 		} else {
-			this.#place.go('returning', { at, pos, by });
+			this.#place.go('returning', { at, pos, by, until: clock.mono() + STEP_MS });
 			history.go(by as number);
 		}
 	}
@@ -453,7 +469,7 @@ export class RouterHistory {
 		this.#place.go('returning', s);
 		const done = s.done;
 		if (done)
-			// @why WebKit drops the router's step when the visitor steps after it, and rejects its `finished` (test: packages/core/test/browser/router-history-own-step.test.ts › a step of the router's the browser drops at once (WebKit does when the visitor steps right after it) is taken again, long before its bound: the guard is asked once, and the browser ends on the page's entry)
+			// @why an engine may drop the router's step after its `navigate` (WebKit does when the visitor steps after it), and rejects its `finished` (test: packages/core/test/browser/router-history-own-step.test.ts › a step of the router's the browser starts and then drops at once (its marked navigate, then a navigateerror and its promises rejected) is taken again, long before its bound: the guard is asked once, and the browser ends on the page's entry)
 			// oxlint-disable-next-line ogygia/no-silent-failures -- the wait is on both of the step's promises settled (allSettled), so it never fails
 			void this.#place
 				.visit()
@@ -692,11 +708,7 @@ export class SpaRouter {
 			}
 			throw new OgygiaError('goto_cross_origin');
 		}
-		return this.navigate(target, {
-			push: !opts.replaceState,
-			replace: false,
-			type: 'goto'
-		});
+		return this.navigate(target, { push: !opts.replaceState, replace: false, type: 'goto' });
 	}
 
 	invalidateAll(): Promise<void> {
@@ -763,6 +775,8 @@ export class SpaRouter {
 		window.addEventListener('popstate', () => this.on_pop());
 		// oxlint-disable-next-line ogygia/owned-effects -- the router's mark on its own steps, read with its back/forward: it lives as long as the document
 		globalThis.navigation?.addEventListener('navigate', (event) => this.history.saw(event));
+		// oxlint-disable-next-line ogygia/owned-effects -- the end of a step that never lands, beside the listener above: it lives as long as the document
+		globalThis.navigation?.addEventListener('navigateerror', () => this.history.ended());
 		if (stepped) this.on_pop();
 	}
 
@@ -808,10 +822,7 @@ export class SpaRouter {
 						const old = location.href;
 						this.history.commit(url, 'push');
 						window.dispatchEvent(
-							new HashChangeEvent('hashchange', {
-								oldURL: old,
-								newURL: url.href
-							})
+							new HashChangeEvent('hashchange', { oldURL: old, newURL: url.href })
 						);
 					}
 				}

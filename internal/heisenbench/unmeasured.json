@@ -2121,6 +2121,30 @@
 			"reason": "browser only, once per navigate event: hands the event to RouterHistory.saw, constant work; proven in packages/core/test/browser/router-history-own-step.test.ts"
 		},
 		{
+			"id": "packages/core/src/runtime/router.ts > RouterHistory > ended",
+			"reason": "browser only, once per navigateerror: one field write, constant work; proven in packages/core/test/browser/router-history-own-step.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > SpaRouter > start > addEventListener:1~66de76",
+			"reason": "browser only, once per navigateerror: hands it to RouterHistory.ended, constant work; proven in packages/core/test/browser/router-history-own-step.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > runDef:0~cb261e > after > returning > ms",
+			"reason": "browser only, once per entry into the history place's returning state: one subtraction, constant work; proven in packages/core/test/browser/router-history-own-step.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > runDef:0~cb261e > after > returning > data",
+			"reason": "browser only, once per step of the router's that does not land in time: one object, constant work; proven in packages/core/test/browser/router-history-own-step.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > <anonymous>~e0eb9d",
+			"reason": "browser only: the history place's timed step (its ms), as the machine macro emits it, constant work; proven in packages/core/test/browser/router-history-own-step.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > <anonymous>~e77dfc",
+			"reason": "browser only: the history place's timed step (its data), as the machine macro emits it, constant work; proven in packages/core/test/browser/router-history-own-step.test.ts"
+		},
+		{
 			"id": "packages/core/src/runtime/router.ts > RouterHistory > saw",
 			"reason": "browser only, once per navigate event: one field write, constant work; proven in packages/core/test/browser/router-history-own-step.test.ts"
 		},
