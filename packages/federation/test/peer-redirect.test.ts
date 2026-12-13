@@ -10,8 +10,9 @@ import { generateKeyPairSync } from 'node:crypto';
 import { isHttpError } from '@ogygia/router';
 import { startPlugin } from '@ogygia/core/plugin/testing';
 import { PeerHandle, hop_failure_status } from '../src/peer.ts';
-import { federate } from '../src/federate.ts';
-import { set_federation } from '../src/registry.ts';
+import { broadcast_thaw, federate } from '../src/federate.ts';
+import { current_federation, set_federation } from '../src/registry.ts';
+import { THAW_PATH } from '../src/wire.ts';
 import fed_server from '../src/server.ts';
 
 startPlugin(fed_server, { name: '@ogygia/federation' });
@@ -19,11 +20,16 @@ startPlugin(fed_server, { name: '@ogygia/federation' });
 const { privateKey } = generateKeyPairSync('ed25519');
 const key = privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64');
 
-/** A server that records what it was asked, answering with `answer`. */
+type Asked = { method: string; url: string; signed: boolean };
+
+/** A server that records what it was asked, answering with `answer` (given all it was asked). */
 function stub(
-	answer: (req: IncomingMessage) => { status: number; headers?: Record<string, string> }
+	answer: (
+		req: IncomingMessage,
+		asked: readonly Asked[]
+	) => { status: number; headers?: Record<string, string> }
 ) {
-	const asked: { method: string; url: string; signed: boolean }[] = [];
+	const asked: Asked[] = [];
 	const server: Server = createServer((req, res) => {
 		asked.push({
 			method: req.method ?? '',
@@ -32,7 +38,7 @@ function stub(
 		});
 		req.resume();
 		req.on('end', () => {
-			const a = answer(req);
+			const a = answer(req, asked);
 			res.writeHead(a.status, a.headers);
 			res.end(JSON.stringify({ status: 200, title: 't', css: [], body: 'elsewhere', html: 'w' }));
 		});
@@ -51,11 +57,16 @@ function stub(
 const elsewhere = stub(() => ({ status: 200, headers: { 'content-type': 'application/json' } }));
 /** The redirect status the peer answers with. */
 let redirect_status = 302;
-/** The peer: every request is answered with a redirect to `elsewhere`. */
-const peer = stub((req) => ({
-	status: redirect_status,
-	headers: { location: `http://localhost:${new URL(elsewhere.origin).port}${req.url ?? '/'}` }
-}));
+/** The peer: every request is answered with a redirect to `elsewhere`, but a thaw notice's second
+ *  try, which it takes. */
+const peer = stub((req, asked): { status: number; headers: Record<string, string> } =>
+	req.url === THAW_PATH && asked.filter((a) => a.url === THAW_PATH).length > 1
+		? { status: 200, headers: { 'content-type': 'application/json' } }
+		: {
+				status: redirect_status,
+				headers: { location: `http://localhost:${new URL(elsewhere.origin).port}${req.url ?? '/'}` }
+			}
+);
 
 beforeAll(async () => {
 	for (const s of [elsewhere, peer])
@@ -118,13 +129,19 @@ describe('a signed request a peer answers with a redirect to another origin', ()
 		expect(said_redirect()).toBe(true);
 	});
 
-	it('a thaw notice: the redirect is not followed', async () => {
+	it('a thaw notice: the redirect is not followed, and the notice is sent to the peer again until it takes it', async () => {
 		listen();
 		federate({ name: 'shell', key, peers: { cms: { origin: peer.origin } } });
-		void fed_server.invalidated!(['p:/x']);
-		await vi.waitFor(() => expect(peer.asked.length).toBeGreaterThan(0));
-		await new Promise((r) => setTimeout(r, 100));
-		expect(peer.asked[0]).toMatchObject({ method: 'POST', url: '/og/thaw', signed: true });
+		const missed = await broadcast_thaw(current_federation()!, {
+			id: 'n1',
+			hop: 0,
+			tags: ['p:/x']
+		});
+		expect(missed).toEqual(new Set());
+		expect(peer.asked).toMatchObject([
+			{ method: 'POST', url: THAW_PATH, signed: true },
+			{ method: 'POST', url: THAW_PATH, signed: true }
+		]);
 		expect(elsewhere.asked).toEqual([]);
 	});
 
