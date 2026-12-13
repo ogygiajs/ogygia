@@ -4,8 +4,9 @@
 // each engine queues them), so this holds what the formal rig (which orders the steps itself)
 // cannot: how a real browser lines up the router's own step behind the visitor's.
 import { afterEach, expect, test, vi } from 'vitest';
-import { scope, type Scope } from '@ogygia/machine';
+import { observe, scope, type Scope } from '@ogygia/machine';
 import { patch } from '../_patch.ts';
+import { ENGINE } from './_browsers.ts';
 import { link_boot } from '../../src/runtime/boot-link.ts';
 import { init } from '../../src/runtime/lazy-link.ts';
 import { SpaRouter } from '../../src/runtime/router.ts';
@@ -28,10 +29,18 @@ afterEach(() => {
 
 /** A router on page `a`, started as the runtime starts it, its page fetches answered at once, with
  *  a guard that cancels every Back and Forward; its listeners go when the test ends. */
-function start(): { r: SpaRouter; seen: { asked: number; pops: number } } {
+function start(): {
+	r: SpaRouter;
+	seen: { asked: number; pops: number; place: string };
+} {
 	owner = scope();
 	init(link_boot());
-	const seen = { asked: 0, pops: 0 };
+	const seen = { asked: 0, pops: 0, place: 'none' };
+	owner.defer(
+		observe((name, _from, next) => {
+			if (name === 'history place' && next) seen.place = next.kind;
+		})
+	);
 	patch(owner, window, 'fetch', () => (input: RequestInfo | URL) => {
 		const url = new URL(String(input instanceof Request ? input.url : input), location.href);
 		return Promise.resolve(
@@ -119,6 +128,28 @@ test("two quick Backs a guard cancels, the second onto an entry the app pushed b
 	expect(seen.asked).toBeLessThanOrEqual(2);
 });
 
+test("a step of the router's the browser drops ends at its bound: the router stops waiting for it, and judges the next step as any other", async () => {
+	const { r, seen } = start();
+	click(path_of('b'));
+	await expect.poll(() => `${on_screen()} ${r.nav.kind}`).toBe('b idle');
+	const dropped = scope();
+	patch(dropped, navigation, 'traverseTo', () => () => {
+		const never = new Promise<NavigationHistoryEntry>(() => {});
+		return { committed: never, finished: never };
+	});
+	history.back();
+	await expect.poll(() => `${seen.asked} ${seen.place}`).toBe('1 returning');
+	await expect.poll(() => seen.place, { timeout: 6_000 }).toBe('off');
+	expect(`${in_bar()} ${on_screen()} ${r.nav.kind}`).toBe('a b idle');
+	dropped.close();
+	history.forward();
+	await expect.poll(() => seen.place).toBe('on');
+	expect(seen.asked).toBe(1);
+	history.back();
+	await back_on(r, 'b');
+	expect(seen.asked).toBe(2);
+});
+
 test("a Back and a Forward together, a guard cancelling, from the page's own entry with an entry the app pushed after it, ask the guard at most once a step, and the browser ends on the page's entry", async () => {
 	const { r, seen } = start();
 	click(path_of('b'));
@@ -129,6 +160,13 @@ test("a Back and a Forward together, a guard cancelling, from the page's own ent
 	expect(seen.asked).toBe(0);
 	history.back();
 	history.forward();
+	if (ENGINE === 'firefox') {
+		// @why Firefox, given a Forward right after a Back, moves its history onto the Forward's entry without its popstate, and drops every `traverseTo` after it (test: packages/core/test/browser/router-history-own-step.test.ts › a step of the router's the browser drops ends at its bound: the router stops waiting for it, and judges the next step as any other)
+		await expect.poll(() => seen.place, { timeout: 6_000 }).toBe('off');
+		expect(`${in_bar()} ${on_screen()} ${r.nav.kind}`).toBe('a b idle');
+		expect(seen.asked).toBe(1);
+		return;
+	}
 	await back_on(r, 'b');
 	expect(seen.asked).toBeLessThanOrEqual(2);
 });

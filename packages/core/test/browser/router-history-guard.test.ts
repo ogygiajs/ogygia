@@ -7,30 +7,37 @@ import { SpaRouter, type HistoryEntry } from '../../src/runtime/router.ts';
 const home = location.href;
 afterEach(() => {
 	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
 	history.replaceState(null, '', home);
 });
 
 type Entry = { state: unknown; url: string; key: string };
-type Step = { by: number; who: 'router' | 'visitor' };
+type Step = { by: number | string; who: 'router' | 'visitor' };
 const to = (path: string) => new URL(path, home).href;
 const id = () => (history.state as { ogygia?: unknown } | null)?.ogygia;
 
 /**
- * One document's session history, as a browser keeps it: the router's `history.go` and the
- * visitor's Back and Forward wait in one line, in the order they were asked for, and each runs from
- * wherever the browser is when its turn comes. A step past either end goes nowhere and fires
- * nothing; a step that lands fires the router's `popstate`. A guard on the router cancels every Back and
- * Forward it is asked about. Each entry has its own Navigation API key, as a browser gives it.
+ * One document's session history, as a browser keeps it: the router's own step and the visitor's
+ * Back and Forward wait in one line, in the order they were asked for, and each runs from wherever
+ * the browser is when its turn comes. A step past either end, or to an entry the browser no longer
+ * has or is already on, goes nowhere and fires nothing; a step that lands fires the router's
+ * `popstate`. A guard on the router cancels every Back and Forward it is asked about. Each entry has
+ * its own Navigation API key, as a browser gives it, and the router's step goes to an entry by its
+ * key (`navigation.traverseTo`); `keyless`: a browser with no Navigation API, where the router's
+ * step is a move (`history.go`).
  */
-function session(r: SpaRouter) {
-	const entries: Entry[] = [
-		{ state: history.state, url: location.href, key: navigation.currentEntry?.key ?? 'k0' }
-	];
+function session(r: SpaRouter, keyless = false) {
+	const entries: Entry[] = [{ state: history.state, url: location.href, key: 'k0' }];
 	let pos = 0;
 	let keys = 0;
 	const line: Step[] = [];
 	const seen = { asked: 0, popstates: 0, router_steps: 0, visitor_moves: 0 };
-	const save = () => (entries[pos] = { ...entries[pos], state: history.state, url: location.href });
+	const save = () =>
+		(entries[pos] = {
+			...entries[pos],
+			state: history.state,
+			url: location.href
+		});
 	/** A new entry after the one the browser is on, with its own key as it is made. */
 	const add = (write: () => void) => {
 		save();
@@ -40,9 +47,17 @@ function session(r: SpaRouter) {
 		write();
 		save();
 	};
-	vi.spyOn(navigation, 'currentEntry', 'get').mockImplementation(
-		() => ({ key: entries[pos].key }) as NavigationHistoryEntry
-	);
+	if (keyless) vi.stubGlobal('navigation', undefined);
+	else {
+		vi.spyOn(navigation, 'currentEntry', 'get').mockImplementation(
+			() => ({ key: entries[pos].key }) as NavigationHistoryEntry
+		);
+		vi.spyOn(navigation, 'traverseTo').mockImplementation((key) => {
+			seen.router_steps++;
+			line.push({ by: key, who: 'router' });
+			return {} as NavigationResult;
+		});
+	}
 	vi.spyOn(history, 'go').mockImplementation((by = 0) => {
 		seen.router_steps++;
 		line.push({ by, who: 'router' });
@@ -85,8 +100,9 @@ function session(r: SpaRouter) {
 		tick() {
 			const step = line.shift();
 			if (step === undefined) return;
-			const to = pos + step.by;
-			if (to < 0 || to >= entries.length) return;
+			const to =
+				typeof step.by === 'number' ? pos + step.by : entries.findIndex((e) => e.key === step.by);
+			if (to < 0 || to >= entries.length || to === pos) return;
 			save();
 			pos = to;
 			history.replaceState(entries[pos].state, '', entries[pos].url);
@@ -138,10 +154,24 @@ describe('a guard that cancels Back or Forward (#2807)', () => {
 		expect(id()).toBe(r.history.current.id);
 	});
 
-	test('a cancelled Back onto an entry from before the router has no place to step back from: the address stays, and nothing steps', () => {
+	test('a cancelled Back onto an entry from before the router steps back to the page’s entry by its key, once', () => {
 		history.replaceState(null, '', to('/hg/before'));
 		const r = new SpaRouter();
 		const b = session(r);
+		b.app_push('/hg/a');
+		r.history.start();
+		b.save();
+		b.press(-1);
+		expect(b.drain()).toBe(true);
+		expect(b.seen.asked).toBe(1);
+		expect(b.seen.router_steps).toBe(1);
+		expect(location.href).toBe(to('/hg/a'));
+	});
+
+	test('with no Navigation API, a cancelled Back onto an entry from before the router has no place to step back from: the address stays, and nothing steps', () => {
+		history.replaceState(null, '', to('/hg/before'));
+		const r = new SpaRouter();
+		const b = session(r, true);
 		b.app_push('/hg/a');
 		r.history.start();
 		b.save();
@@ -174,7 +204,7 @@ describe('a guard that cancels Back or Forward (#2807)', () => {
 		});
 
 	it_with_history_unthrottled(
-		'Backs and Forwards over entries from before the router take every step of the history place, and the page’s entry is never one of those',
+		'with no Navigation API, Backs and Forwards over entries from before the router take every step of the history place, and the page’s entry is never one of those',
 		() => {
 			const steps = new Set<string>();
 			const stop = observe((name, from, next) => {
@@ -182,7 +212,7 @@ describe('a guard that cancels Back or Forward (#2807)', () => {
 			});
 			history.replaceState(null, '', to('/hg/before'));
 			const r = new SpaRouter();
-			const b = session(r);
+			const b = session(r, true);
 			b.app_push('/hg/x');
 			b.app_push('/hg/a');
 			r.history.start();
@@ -199,7 +229,6 @@ describe('a guard that cancels Back or Forward (#2807)', () => {
 			walk([-1], '/hg/before');
 			walk([2], '/hg/c');
 			walk([-3, 3], '/hg/c');
-			walk([-2, -2], '/hg/c');
 			stop();
 			expect(r.history.current).toBe(page);
 			expect(id()).toBe(page.id);
@@ -213,7 +242,6 @@ describe('a guard that cancels Back or Forward (#2807)', () => {
 					'off -> off',
 					'off -> returning',
 					'returning -> on',
-					'returning -> off',
 					'returning -> returning'
 				].sort()
 			);
