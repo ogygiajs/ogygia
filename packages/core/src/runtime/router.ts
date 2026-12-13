@@ -265,10 +265,10 @@ export class RouterHistory {
 	/** The `info` of the browser's last step, until its `popstate`. */
 	#seen: unknown;
 
-	/** The browser is about to step (a `navigate` event): its `info` says whether the step is the
-	 *  router's own. */
+	/** The browser is about to go somewhere (a `navigate` event): its `info` says whether it is the
+	 *  router's own step. */
 	saw(event: NavigateEvent): void {
-		this.#seen = event.navigationType === 'traverse' ? event.info : undefined;
+		this.#seen = event.info;
 	}
 
 	/** The entry of the page on screen, at the address bar's address while the browser is on it
@@ -441,8 +441,7 @@ export class RouterHistory {
 		else if (key) {
 			const step = navigation.traverseTo(key, { info: this.#mark });
 			this.#returning({ at, pos, by, done: Promise.allSettled([step.committed, step.finished]) });
-		}
-		else {
+		} else {
 			this.#place.go('returning', { at, pos, by });
 			history.go(by as number);
 		}
@@ -455,6 +454,7 @@ export class RouterHistory {
 		const done = s.done;
 		if (done)
 			// @why WebKit drops the router's step when the visitor steps after it, and rejects its `finished` (test: packages/core/test/browser/router-history-own-step.test.ts › a step of the router's the browser drops at once (WebKit does when the visitor steps right after it) is taken again, long before its bound: the guard is asked once, and the browser ends on the page's entry)
+			// oxlint-disable-next-line ogygia/no-silent-failures -- the wait is on both of the step's promises settled (allSettled), so it never fails
 			void this.#place
 				.visit()
 				.task(() => done)

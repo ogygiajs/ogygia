@@ -2110,7 +2110,19 @@
 		},
 		{
 			"id": "packages/core/src/runtime/router.ts > RouterHistory > #toward",
-			"reason": "browser only: one machine move and at most one history.go, constant work; proven in packages/core/test/browser/router-history-guard.test.ts"
+			"reason": "browser only: one machine move and at most one history.go or navigation.traverseTo (one scan of the browser's entries for the key), work in the history's length; proven in packages/core/test/browser/router-history-guard.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > RouterHistory > #returning",
+			"reason": "browser only, once per step of the router's: one machine move and one wait on the step's promises, constant work; proven in packages/core/test/browser/router-history-own-step.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > SpaRouter > start > addEventListener:1~6d345f",
+			"reason": "browser only, once per navigate event: hands the event to RouterHistory.saw, constant work; proven in packages/core/test/browser/router-history-own-step.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > RouterHistory > saw",
+			"reason": "browser only, once per navigate event: one field write, constant work; proven in packages/core/test/browser/router-history-own-step.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/router.ts > browser_key",
