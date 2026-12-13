@@ -1215,7 +1215,7 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   headers (cut off, timed out, or the visitor left) throws out of the hole, so the next origin is
   never asked (`cut_throws`, #2872, the same class as the probe's, fixed by #2876), and the answers
   it does not read (a 500, the expired 403, another failing status) are never let go
-  (`bodies_left`, #2873, fixed). It does not say: the hole's own capability (core's: RegionHole,
+  (`bodies_left`, #2873, fixed by #2877). It does not say: the hole's own capability (core's: RegionHole,
   PageRetry), a target off the peer's origins, the rewrite of the HTML read, and deferred page and
   widget holes, whose reads are PeerMount's.
 - **Not modelled**, with why: a static widget's boundary card (`peer-unreachable.test.ts`) is a
