@@ -454,10 +454,9 @@ class PassLine<J> extends Line<J> {
 		let resumed = 0;
 		const resume = () => {
 			if (resumed) return;
-			resumed = 1;
 			this.#left--;
-			if (this.#state !== 'yielding') return;
-			resumed = 2;
+			resumed = this.#state === 'yielding' ? 2 : 1;
+			if (resumed < 2) return;
 			if (this._owner?._closed) return this.#end();
 			this.#state = 'running';
 			let n = budget.ms ? 0 : Math.min(this._max - this._holding, this._waiting) - this.#left;
