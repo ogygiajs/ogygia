@@ -378,6 +378,22 @@ describe('budget', () => {
 		expect(q.holding).toBe(2);
 	});
 
+	it('ms 0: a place still held leaves out its step: the steps posted are the free places, not max', () => {
+		const y = yields();
+		const { q, started } = line({ max: 3, budget: { ms: 0, yield: y.yield, defer: true } });
+		q.push(job('a'));
+		y.resume();
+		expect(started).toEqual(['a']);
+		for (const id of ['b', 'c', 'd', 'e']) q.push(job(id));
+		expect(y.pending).toBe(1);
+		y.resume();
+		expect(started).toEqual(['a', 'b']);
+		expect(y.pending).toBe(1);
+		while (y.pending > 0) y.resume();
+		expect(started).toEqual(['a', 'b', 'c']);
+		expect(q.holding).toBe(3);
+	});
+
 	it('ms 0: the owner closing while steps are posted starts nothing more, and every posted step does nothing', () => {
 		const y = yields();
 		const owner = scope();
