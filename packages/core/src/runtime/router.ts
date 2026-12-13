@@ -349,8 +349,7 @@ export class RouterHistory {
 	 *  keeps its place (the browser's key names it), or else this model's from now on, on a line of
 	 *  its own. */
 	adopt(url: URL): HistoryEntry {
-		const entry = this.#keyed() ?? this.#here(this.#add(url, null));
-		entry.url = url;
+		const entry = this.#keyed() || this.#here(this.#add(url, null));
 		replace_state(named(entry.id));
 		return entry;
 	}
