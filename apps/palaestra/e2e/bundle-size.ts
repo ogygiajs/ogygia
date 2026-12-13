@@ -30,7 +30,7 @@ import { createServer } from 'node:net';
 import { brotliCompressSync } from 'node:zlib';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from '@playwright/test';
 import { rolldown, type OutputChunk, type Plugin } from 'rolldown';
@@ -304,6 +304,22 @@ function boot_realm(marks: RuntimeMarks, realms: readonly ClientRealmFile[]): Pl
 	};
 }
 
+/** A `.svelte` file the runtime imports (`RegionRoot.svelte`), external, as Kit compiles it, and
+ *  named by its path in core's package: an import by its file path holds the checkout's location,
+ *  and the chunk's hash, which the entry holds, moves with it. */
+function svelte_by_package(): Plugin {
+	return {
+		name: 'ogygia-size:svelte-by-package',
+		resolveId: (id, importer) =>
+			id.endsWith('.svelte') && importer
+				? {
+						id: `@ogygia/core/${relative(CORE, resolve(dirname(importer), id)).replaceAll('\\', '/')}`,
+						external: true
+					}
+				: null
+	};
+}
+
 async function measure(
 	marks: RuntimeMarks,
 	extras: boolean,
@@ -333,9 +349,9 @@ async function measure(
 	// bundle (they print the code's link alone) are not shipped, and not counted.
 	const bundle = await rolldown({
 		input: entry,
-		external: [/^svelte(\/|$)/, /^\$app\//, /\.svelte$/, /^ogygia:region(\/|$)/],
+		external: [/^svelte(\/|$)/, /^\$app\//, /^ogygia:region(\/|$)/],
 		resolve: { conditionNames: ['browser', 'production', 'import', 'default'] },
-		plugins: [boot_realm(marks, realms)],
+		plugins: [boot_realm(marks, realms), svelte_by_package()],
 		// Strip DEV like a real Vite prod build (import.meta.env.DEV → false), so the numbers reflect
 		// what actually ships — not the dev-only warnings and the PropMutationGuard, which prod DCEs.
 		// Mirror the plugin's `define` (vite/index.ts) at their prod defaults: the runtime's build-time
@@ -396,6 +412,15 @@ async function measure(
 	if (unresolved_virtuals.size && typeof generateRuntimeFlagsSource === 'function')
 		throw new Error(
 			`bundle-size: virtual modules left unresolved (serve them as the plugin does): ${[...unresolved_virtuals].join(', ')}`
+		);
+	const path_imports = new Set(
+		chunks.flatMap((c) =>
+			[...c.imports, ...c.dynamicImports].filter((id) => isAbsolute(id) || id.startsWith('.'))
+		)
+	);
+	if (path_imports.size)
+		throw new Error(
+			`bundle-size: chunks import by file path, so their bytes move with the checkout (name them by package): ${[...path_imports].join(', ')}`
 		);
 	// BOOT is the entry chunk plus everything it imports STATICALLY (a module the entry shares with
 	// a lazy chunk lands in a shared chunk the entry still loads at boot); the rest is lazy.
