@@ -1,0 +1,54 @@
+HistoryPlace, with the planted bug never_returns: the router says it steps back after a refused Back, and never asks the browser to: it waits for its own step for ever
+It leaves the design stuck.
+
+1. It starts.
+     steps = 0
+     made = 1
+     at = 1
+     cur = 1
+     line = <<>>
+     screen = 1
+     credit = 0
+     hist = <<[n |-> 1, e |-> 1, id |-> 1, was |-> 1]>>
+     guard = "cancels"
+     last = [kind |-> "start", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
+     tops = <<0>>
+     ents = <<[line |-> 1, index |-> 0]>>
+     place = [at |-> 1, kind |-> "on", by |-> 0, pos |-> 1]
+2. Link.
+     steps: 0
+       -> 1
+     made: 1
+       -> 2
+     at: 1
+       -> 2
+     cur: 1
+       -> 2
+     screen: 1
+       -> 2
+     hist: <<[n |-> 1, e |-> 1, id |-> 1, was |-> 1]>>
+       -> <<[n |-> 1, e |-> 1, id |-> 1, was |-> 1], [n |-> 2, e |-> 2, id |-> 2, was |-> 2]>>
+     last: [kind |-> "start", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
+       -> [kind |-> "link", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> TRUE, fetched |-> 2]
+     tops: <<0>>
+       -> <<1>>
+     ents: <<[line |-> 1, index |-> 0]>>
+       -> <<[line |-> 1, index |-> 0], [line |-> 1, index |-> 1]>>
+     place: [at |-> 1, kind |-> "on", by |-> 0, pos |-> 1]
+       -> [at |-> 2, kind |-> "on", by |-> 0, pos |-> 2]
+3. Press.
+     steps: 1
+       -> 2
+     line: <<>>
+       -> <<[by |-> -1, who |-> "visitor"]>>
+     last: [kind |-> "link", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> TRUE, fetched |-> 2]
+       -> [kind |-> "press", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
+4. Browse.
+     at: 2
+       -> 1
+     line: <<[by |-> -1, who |-> "visitor"]>>
+       -> <<>>
+     last: [kind |-> "press", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
+       -> [kind |-> "browse", who |-> "visitor", own |-> FALSE, asked |-> TRUE, left |-> TRUE, fetched |-> 0]
+     place: [at |-> 2, kind |-> "on", by |-> 0, pos |-> 2]
+       -> [at |-> 2, kind |-> "returning", by |-> 1, pos |-> 1]

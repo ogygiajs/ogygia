@@ -1,0 +1,98 @@
+HistoryPlace, with the planted bug own_step_judged: the router's own step back, after a guard refused a Back, is judged as the visitor's: the guard is asked again for a step the visitor never made
+It breaks AtMostOnce.
+
+1. It starts.
+     steps = 0
+     made = 1
+     at = 1
+     cur = 1
+     line = <<>>
+     screen = 1
+     credit = 0
+     hist = <<[n |-> 1, e |-> 1, id |-> 1, was |-> 1]>>
+     guard = "cancels"
+     last = [kind |-> "start", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
+     tops = <<0>>
+     ents = <<[line |-> 1, index |-> 0]>>
+     place = [at |-> 1, kind |-> "on", by |-> 0, pos |-> 1]
+2. Link.
+     steps: 0
+       -> 1
+     made: 1
+       -> 2
+     at: 1
+       -> 2
+     cur: 1
+       -> 2
+     screen: 1
+       -> 2
+     hist: <<[n |-> 1, e |-> 1, id |-> 1, was |-> 1]>>
+       -> <<[n |-> 1, e |-> 1, id |-> 1, was |-> 1], [n |-> 2, e |-> 2, id |-> 2, was |-> 2]>>
+     last: [kind |-> "start", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
+       -> [kind |-> "link", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> TRUE, fetched |-> 2]
+     tops: <<0>>
+       -> <<1>>
+     ents: <<[line |-> 1, index |-> 0]>>
+       -> <<[line |-> 1, index |-> 0], [line |-> 1, index |-> 1]>>
+     place: [at |-> 1, kind |-> "on", by |-> 0, pos |-> 1]
+       -> [at |-> 2, kind |-> "on", by |-> 0, pos |-> 2]
+3. Link.
+     steps: 1
+       -> 2
+     made: 2
+       -> 3
+     at: 2
+       -> 3
+     cur: 2
+       -> 3
+     screen: 2
+       -> 3
+     hist: <<[n |-> 1, e |-> 1, id |-> 1, was |-> 1], [n |-> 2, e |-> 2, id |-> 2, was |-> 2]>>
+       -> <<[n |-> 1, e |-> 1, id |-> 1, was |-> 1], [n |-> 2, e |-> 2, id |-> 2, was |-> 2], [n |-> 3, e |-> 3, id |-> 3, was |-> 3]>>
+     last: [kind |-> "link", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> TRUE, fetched |-> 2]
+       -> [kind |-> "link", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> TRUE, fetched |-> 3]
+     tops: <<1>>
+       -> <<2>>
+     ents: <<[line |-> 1, index |-> 0], [line |-> 1, index |-> 1]>>
+       -> <<[line |-> 1, index |-> 0], [line |-> 1, index |-> 1], [line |-> 1, index |-> 2]>>
+     place: [at |-> 2, kind |-> "on", by |-> 0, pos |-> 2]
+       -> [at |-> 3, kind |-> "on", by |-> 0, pos |-> 3]
+4. Press.
+     steps: 2
+       -> 3
+     line: <<>>
+       -> <<[by |-> -1, who |-> "visitor"]>>
+     last: [kind |-> "link", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> TRUE, fetched |-> 3]
+       -> [kind |-> "press", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
+5. Press.
+     steps: 3
+       -> 4
+     line: <<[by |-> -1, who |-> "visitor"]>>
+       -> <<[by |-> -1, who |-> "visitor"], [by |-> -1, who |-> "visitor"]>>
+6. Browse.
+     at: 3
+       -> 2
+     line: <<[by |-> -1, who |-> "visitor"], [by |-> -1, who |-> "visitor"]>>
+       -> <<[by |-> -1, who |-> "visitor"], [by |-> 1, who |-> "router"]>>
+     last: [kind |-> "press", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
+       -> [kind |-> "browse", who |-> "visitor", own |-> FALSE, asked |-> TRUE, left |-> TRUE, fetched |-> 0]
+     place: [at |-> 3, kind |-> "on", by |-> 0, pos |-> 3]
+       -> [at |-> 3, kind |-> "returning", by |-> 1, pos |-> 2]
+7. Browse.
+     at: 2
+       -> 1
+     line: <<[by |-> -1, who |-> "visitor"], [by |-> 1, who |-> "router"]>>
+       -> <<[by |-> 1, who |-> "router"]>>
+     place: [at |-> 3, kind |-> "returning", by |-> 1, pos |-> 2]
+       -> [at |-> 3, kind |-> "returning", by |-> 1, pos |-> 1]
+8. Browse.
+     at: 1
+       -> 2
+     line: <<[by |-> 1, who |-> "router"]>>
+       -> <<>>
+     credit: 0
+       -> -1
+     last: [kind |-> "browse", who |-> "visitor", own |-> FALSE, asked |-> TRUE, left |-> TRUE, fetched |-> 0]
+       -> [kind |-> "browse", who |-> "router", own |-> FALSE, asked |-> TRUE, left |-> TRUE, fetched |-> 0]
+     place: [at |-> 3, kind |-> "returning", by |-> 1, pos |-> 1]
+       -> [at |-> 3, kind |-> "returning", by |-> 1, pos |-> 2]
