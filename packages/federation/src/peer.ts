@@ -87,6 +87,11 @@ function drop_answer(res: Response | Redirected | undefined): undefined {
 	return undefined;
 }
 
+/** Whether a hop's answer is read as its document: a success, or a page's 404 (the peer's own
+ *  not-found page). Any other answer is let go unread. */
+const readable = (res: Response, kind: 'page' | 'widget'): boolean =>
+	res.ok || (kind === 'page' && res.status === 404);
+
 /** The one rule for what the document cache keeps, on the first fill and on every refresh: a
  *  successful answer that is not a redirect. */
 const cacheable = (doc: FragmentDocument): boolean => !doc.location && doc.status < 400;
@@ -242,16 +247,51 @@ export class PeerHandle implements Peer {
 		props: Record<string, string> = {},
 		w: { claims?: Claims; traceparent?: string } = {}
 	): Promise<WidgetDocument> {
-		const origins = this.#origins;
 		// (the request asking: its end aborts the fetch)
 		const signal = current_request_scope()?.signal;
+		const doc = await this.#hop(
+			'widget',
+			this.#origins,
+			(origin) => {
+				const u = new URL(FRAGMENT_BASE + widget_name, origin);
+				for (const [k, v] of Object.entries(props)) u.searchParams.set(k, v);
+				return u;
+			},
+			undefined,
+			w.claims,
+			w.traceparent,
+			signal
+		);
+		return { ...doc, html: this.#own_endpoints(doc.html) };
+	}
+
+	/** One hop: asked of each origin of `pool` in turn while it answers 500 or above, or gives no
+	 *  answer, before its headers or partway through its body. The answer's body is read inside
+	 *  that failover, so a body that fails is no answer, as a connection that fails is. The asking
+	 *  request's end ends the hop there, and no other origin is asked. Tests:
+	 *  test/peer-failover.test.ts (#2872). */
+	async #hop<K extends 'page' | 'widget'>(
+		kind: K,
+		pool: readonly string[],
+		url: (origin: string) => URL,
+		init: SignedInit | undefined,
+		claims: Claims | undefined,
+		traceparent: string | undefined,
+		signal: AbortSignal | undefined
+	): Promise<K extends 'page' ? FragmentDocument : WidgetDocument> {
 		let res: Response | Redirected | undefined;
+		let text = '';
 		let last_err: unknown;
-		for (let i = 0; i < origins.length; i++) {
-			const u = new URL(FRAGMENT_BASE + widget_name, origins[i]);
-			for (const [k, v] of Object.entries(props)) u.searchParams.set(k, v);
+		for (let i = 0; i < pool.length; i++) {
 			try {
-				res = await this.#signed_fetch(u, undefined, w.claims, w.traceparent, signal);
+				const got = await this.#signed_fetch(url(pool[i]), init, claims, traceparent, signal);
+				if (got.status >= 500 && i < pool.length - 1) {
+					res = got;
+					continue;
+				}
+				if (readable(got, kind)) text = await got.text();
+				res = got;
+				break;
 			} catch (e) {
 				if (e instanceof Redirected) {
 					res = e;
@@ -264,24 +304,24 @@ export class PeerHandle implements Peer {
 				}
 				continue;
 			}
-			if (res.status < 500 || i === origins.length - 1) break;
 		}
-		const doc = await this.#answer(res, 'widget', { error: last_err, signal });
-		return { ...doc, html: this.#own_endpoints(doc.html) };
+		return this.#answer(res, text, kind, { error: last_err, signal });
 	}
 
-	/** Every hop's answer, read as the JSON document it should be. No answer at all (down,
-	 *  unreachable, past the timeout) or one that can't be used (an error status, or a body that does
+	/** Every hop's answer, read as the JSON document it should be (`text` is its body, read when it
+	 *  is {@link readable}). No answer at all (down, unreachable, past the timeout, or a body that
+	 *  breaks off) or one that can't be used (an error status, or a body that does
 	 *  not parse, or parses as another shape: a byte changed on the way, a proxy's error page or
 	 *  JSON) is said with its code and thrown as a {@link HopFailed}; a hop the asking request ended
 	 *  itself throws its own error, unsaid. A page's 404 is a document: the peer's own not-found page.
 	 *  test/peer-answer-invalid.test.ts (#929, #931), test/peer-unreachable.test.ts (#933),
 	 *  test/property-peer-answer.test.ts (#1103). */
-	async #answer<K extends 'page' | 'widget'>(
+	#answer<K extends 'page' | 'widget'>(
 		res: Response | Redirected | undefined,
+		text: string,
 		kind: K,
 		none: { error: unknown; signal?: AbortSignal }
-	): Promise<K extends 'page' ? FragmentDocument : WidgetDocument> {
+	): K extends 'page' ? FragmentDocument : WidgetDocument {
 		if (!res) {
 			if (none.signal?.aborted)
 				throw none.error instanceof Error ? none.error : new Error(String(none.error));
@@ -300,14 +340,13 @@ export class PeerHandle implements Peer {
 			throw new HopFailed('answered a redirect', 502);
 		}
 		const url = res.url || this.origin;
-		if (!res.ok && !(kind === 'page' && res.status === 404)) {
+		if (!readable(res, kind)) {
 			// oxlint-disable-next-line ogygia/no-silent-failures -- the answer is not read, only let go
 			res.body?.cancel().then(undefined, noop);
 			const what = `a ${res.status}`;
 			warn('federation_peer_answer_invalid', { peer: this.name, url, what });
 			throw new HopFailed(`answered ${what}`, res.status);
 		}
-		const text = await res.text();
 		let doc: FragmentDocument | WidgetDocument | null;
 		try {
 			const parsed: unknown = JSON.parse(text);
@@ -406,31 +445,22 @@ export class PeerHandle implements Peer {
 	): Promise<FragmentDocument> {
 		const is_read = !init?.method || init.method === 'GET';
 		const pool = is_read ? this.#origins : [this.origin]; // mutations never fail over (double-write risk)
-		let res: Response | Redirected | undefined;
-		let last_err: unknown;
-		for (let i = 0; i < pool.length; i++) {
-			const u = new URL(FRAGMENT_ROUTES_PATH, pool[i]);
-			u.searchParams.set('path', path);
-			if (search) u.searchParams.set('search', search);
-			try {
-				res = await this.#signed_fetch(u, init, claims, traceparent, signal);
-			} catch (e) {
-				if (e instanceof Redirected) {
-					res = e;
-					break;
-				}
-				last_err = e;
-				if (signal?.aborted) {
-					res = drop_answer(res);
-					break;
-				}
-				continue;
-			}
-			if (res.status < 500 || i === pool.length - 1) break;
-		}
 		let doc: FragmentDocument;
 		try {
-			doc = await this.#answer(res, 'page', { error: last_err, signal });
+			doc = await this.#hop(
+				'page',
+				pool,
+				(origin) => {
+					const u = new URL(FRAGMENT_ROUTES_PATH, origin);
+					u.searchParams.set('path', path);
+					if (search) u.searchParams.set('search', search);
+					return u;
+				},
+				init,
+				claims,
+				traceparent,
+				signal
+			);
 		} catch (e) {
 			if (e instanceof HopFailed) error(e.status, e.message);
 			throw e;
