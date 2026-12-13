@@ -433,7 +433,7 @@ class PassLine<J> extends Line<J> {
 	#yield(budget: QueueBudget): void {
 		this.#pass = null;
 		this.#state = 'yielding';
-		if (this.#left === 0) this.#hand_back(budget);
+		if (!this.#left) this.#hand_back(budget);
 	}
 
 	#ending(): void {
@@ -454,12 +454,13 @@ class PassLine<J> extends Line<J> {
 		let resumed = 0;
 		const resume = () => {
 			if (resumed) return;
+			resumed = 1;
 			this.#left--;
-			resumed = this.#state === 'yielding' ? 2 : 1;
-			if (resumed < 2) return;
+			if (this.#state !== 'yielding') return;
+			resumed = 2;
 			if (this._owner?._closed) return this.#end();
 			this.#state = 'running';
-			let n = budget.ms ? 0 : Math.min(this._max - this._holding, this._waiting) - this.#left;
+			let n = budget.ms ? 0 : Math.min(this._waiting, this._max - this._holding) - this.#left;
 			while (--n > 0) this.#hand_back(budget);
 			this.#until = this._now() + budget.ms;
 			this.#run();
