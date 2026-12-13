@@ -2879,7 +2879,7 @@ export const MODELS: readonly Model[] = [
 		],
 		owes_nothing:
 			"every step is the visitor's or the app's, and each navigation is walked whole: Navigation holds the steps of one and their races",
-		today: [{ bug: 'address_compare', issue: 2444 }],
+		today: [],
 		rig: {
 			sizes: { Pages: '{"p1", "p2"}', MaxSteps: '5' },
 			rests: () => true,

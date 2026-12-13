@@ -495,7 +495,7 @@ entry, and the pages fetched. Its walks at the rig's sizes (about 9,000 walks, 1
 forks (about 6,800 walks) and its walks told apart all run in `formal-rig`, none in `check`
 (`formal-history-forks.test.ts` holds the walks at the rig's sizes, in the job's first part). The
 files its walks drive (`router.ts`, `router-nav.ts`, `navigation.ts`, `seeds.ts`, `session.ts`,
-`boot-link.ts`, `lazy-link.ts`) are that job's input. The walk that tells #2444 is in `today`. It does not walk the router's place machine
+`boot-link.ts`, `lazy-link.ts`) are that job's input. It does not walk the router's place machine
 ([#2879](https://github.com/ogygiajs/ogygia/issues/2879)), and the write `adopt` makes of the
 entry's address is never seen
 ([#2880](https://github.com/ogygiajs/ogygia/issues/2880)).
@@ -1093,9 +1093,8 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   the ones the entry may show. It says the page on screen after a Back or Forward is the one its
   entry showed or the one its address names (`ShowsItsAddress`), a marked entry is the router's
   `current` (`OnItsEntry`), and the app's state on an entry survives the router (`KeepsAppState`).
-  Main still has #2444 (`address_compare`: after the app writes another page's address over the
-  entry on screen and a fragment link, a Back onto that page's own entry leaves the old page on
-  screen). It does not say: a guard that cancels a Back or Forward
+  `address_compare` (#2444, fixed: the router now keeps each entry's page apart from its address)
+  is the bug it was written for. It does not say: a guard that cancels a Back or Forward
   (`router-history-guard.test.ts`) and the router's step back that follows, the router's place
   machine ([#2879](https://github.com/ogygiajs/ogygia/issues/2879)), an entry the app pushes, an
   entry of another document, a hand-off, a Back or Forward of more than one entry, a fragment link

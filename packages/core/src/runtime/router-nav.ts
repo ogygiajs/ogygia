@@ -732,7 +732,7 @@ export async function navigate(
 		if (soft.kind === 'refreshing') soft.go('idle');
 		const left = r.current_url;
 		own_live_head(left);
-		r.history.commit(dest, move, pop);
+		r.history.commit(dest, move, pop).shows = r.history.screen = document_key(dest);
 		built.written = true;
 		const link = nav_link();
 		const morph = link[L_MORPH];

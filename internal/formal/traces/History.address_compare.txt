@@ -1,5 +1,5 @@
 History, with the planted bug address_compare: a Back or Forward keeps the page on screen whenever the entry's address is the one the router read for it, though the entry showed another page: after the app wrote that page's address over the entry on screen and the router read it there, Back onto the other page's own entry leaves the old page on screen (#2444)
-It breaks ShowsItsAddress. Main still has this bug: #2444.
+It breaks ShowsItsAddress.
 
 1. It starts.
      url = <<"p1">>
