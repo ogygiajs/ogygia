@@ -208,16 +208,11 @@ type PlaceStates = {
 		at: HistoryEntry;
 		pos: HistoryEntry;
 		by: HistoryEntry | number;
-		/** The browser's step to `by`, by its key: settled once it landed, went nowhere or was
-		 *  dropped (its `committed` and `finished`, both settled). */
 		done?: Promise<unknown>;
-		/** When the router stops waiting for its step (`clock.mono()` time): set as the step
-		 *  goes out, and kept while the visitor's steps land meanwhile. */
 		until: number;
 	};
 };
 
-/** How long the router waits for its own step back to land before it stops waiting for it. */
 const STEP_MS = 3000;
 
 const PLACE = $machine<PlaceStates>()({
@@ -270,15 +265,11 @@ export class RouterHistory {
 	#seen: unknown;
 
 	/** The browser is about to go somewhere (a `navigate` event): its `info` says whether it is the
-	 *  router's own step. */
-	saw(event: NavigateEvent): void {
-		this.#seen = event.info;
-	}
-
-	/** The browser's last step ended with no landing (a `navigateerror`: another listener prevented
-	 *  it, or the browser dropped it): no `popstate` of it is to come, so its mark is not waited on. */
-	ended(): void {
-		this.#seen = undefined;
+	 *  router's own step. None when the browser's last step ended with no landing (a
+	 *  `navigateerror`: another listener prevented it, or the browser dropped it): no `popstate` of
+	 *  it is to come, so its mark is not waited on. */
+	saw(info?: unknown): void {
+		this.#seen = info;
 	}
 
 	/** The entry of the page on screen, at the address bar's address while the browser is on it
@@ -445,6 +436,7 @@ export class RouterHistory {
 	#toward(at: HistoryEntry, pos: HistoryEntry): void {
 		const key = at.key;
 		const by = key ? at : distance(pos, at);
+		const until = clock.mono() + STEP_MS;
 		if (by === 0 || (key && key === browser_key())) this.#place.go('on', { at });
 		else if (by === null || (key && !navigation.entries().some((e) => e.key === key)))
 			this.#place.go('off', { at, pos });
@@ -455,10 +447,10 @@ export class RouterHistory {
 				pos,
 				by,
 				done: Promise.allSettled([step.committed, step.finished]),
-				until: clock.mono() + STEP_MS
+				until
 			});
 		} else {
-			this.#place.go('returning', { at, pos, by, until: clock.mono() + STEP_MS });
+			this.#place.go('returning', { at, pos, by, until });
 			history.go(by as number);
 		}
 	}
@@ -774,9 +766,9 @@ export class SpaRouter {
 		// oxlint-disable-next-line ogygia/owned-effects -- the router's back/forward, installed once (`#started`): it lives as long as the document
 		window.addEventListener('popstate', () => this.on_pop());
 		// oxlint-disable-next-line ogygia/owned-effects -- the router's mark on its own steps, read with its back/forward: it lives as long as the document
-		globalThis.navigation?.addEventListener('navigate', (event) => this.history.saw(event));
+		globalThis.navigation?.addEventListener('navigate', (event) => this.history.saw(event.info));
 		// oxlint-disable-next-line ogygia/owned-effects -- the end of a step that never lands, beside the listener above: it lives as long as the document
-		globalThis.navigation?.addEventListener('navigateerror', () => this.history.ended());
+		globalThis.navigation?.addEventListener('navigateerror', () => this.history.saw());
 		if (stepped) this.on_pop();
 	}
 

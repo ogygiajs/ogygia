@@ -117,7 +117,7 @@ export function rig_setup(): void {
 			key,
 			page: url ? page_of(new URL(url).pathname) : '?',
 			run: () => {
-				const step = go.call(navigation, key, options);
+				const step = go.call(navigation, key, options) as Required<NavigationResult>;
 				step.committed.then(committed.resolve, committed.reject);
 				step.finished.then(finished.resolve, finished.reject);
 				return Promise.allSettled([step.committed, step.finished]);

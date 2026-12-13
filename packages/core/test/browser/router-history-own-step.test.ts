@@ -215,7 +215,7 @@ test("the router's step back, landing after a Forward onto the page's entry and 
 		const committed = Promise.withResolvers<NavigationHistoryEntry>();
 		const finished = Promise.withResolvers<NavigationHistoryEntry>();
 		held.push(() => {
-			const step = go.call(navigation, key, options);
+			const step = go.call(navigation, key, options) as Required<NavigationResult>;
 			step.committed.then(committed.resolve, committed.reject);
 			step.finished.then(finished.resolve, finished.reject);
 		});

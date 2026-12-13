@@ -112,7 +112,7 @@ function session(r: SpaRouter, keyless = false) {
 			history.replaceState(entries[pos].state, '', entries[pos].url);
 			seen.popstates++;
 			if (step.who === 'visitor') seen.visitor_moves++;
-			r.history.saw({ navigationType: 'traverse', info: step.info } as NavigateEvent);
+			r.history.saw(step.info);
 			r.on_pop();
 			save();
 		},
