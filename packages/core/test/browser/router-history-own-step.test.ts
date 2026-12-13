@@ -150,7 +150,38 @@ test("a step of the router's the browser drops ends at its bound: the router sto
 	expect(seen.asked).toBe(2);
 });
 
-test("a step of the router's the browser drops at once (WebKit does when the visitor steps right after it) is taken again, long before its bound: the guard is asked once, and the browser ends on the page's entry", async () => {
+test("the visitor's Backs and Forwards while the router's step is out keep its first bound: the router stops waiting STEP_MS after the step went out, while the visitor still steps, not after the visitor's last step", async () => {
+	const { r, seen } = start();
+	click(path_of('b'));
+	await expect.poll(() => `${on_screen()} ${r.nav.kind}`).toBe('b idle');
+	const dropped = scope();
+	patch(dropped, navigation, 'traverseTo', () => () => {
+		const never = new Promise<NavigationHistoryEntry>(() => {});
+		return { committed: never, finished: never };
+	});
+	let off = -1;
+	let steps = 0;
+	dropped.defer(
+		observe((name, _from, next) => {
+			if (name === 'history place' && next?.kind === 'off' && off < 0) off = steps;
+		})
+	);
+	const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+	history.back();
+	await expect.poll(() => `${seen.asked} ${seen.place}`).toBe('1 returning');
+	for (const page of ['b', 'a', 'b', 'a', 'b', 'a']) {
+		await wait(900);
+		if (page === 'b') history.forward();
+		else history.back();
+		await expect.poll(() => in_bar()).toBe(page);
+		steps++;
+	}
+	dropped.close();
+	expect(off).toBeGreaterThanOrEqual(0);
+	expect(off).toBeLessThan(steps);
+});
+
+test("a step of the router's the browser starts and then drops at once (its marked navigate, then a navigateerror and its promises rejected) is taken again, long before its bound: the guard is asked once, and the browser ends on the page's entry", async () => {
 	const { r, seen } = start();
 	click(path_of('b'));
 	await expect.poll(() => `${on_screen()} ${r.nav.kind}`).toBe('b idle');
@@ -158,6 +189,8 @@ test("a step of the router's the browser drops at once (WebKit does when the vis
 	let dropped = 0;
 	patch(dropping, navigation, 'traverseTo', (go) => (key, options) => {
 		if (dropped++ > 0) return go.call(navigation, key, options);
+		navigation.dispatchEvent(Object.assign(new Event('navigate'), { info: options?.info }));
+		navigation.dispatchEvent(new Event('navigateerror'));
 		const aborted = Promise.reject(new DOMException('Navigation aborted', 'AbortError'));
 		return { committed: aborted, finished: aborted };
 	});
