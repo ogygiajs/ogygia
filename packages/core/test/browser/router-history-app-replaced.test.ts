@@ -118,3 +118,17 @@ test('#2444: Back onto a page’s own entry, after the app wrote that address ov
 	expect(location.pathname + location.hash).toBe(`${ROOT}u`);
 	expect(on_screen()).toBe('u');
 });
+
+test('goto a fragment on the address the app wrote over the page’s own entry jumps there and keeps the page on screen', async () => {
+	const r = start_router('a');
+	const page = document.querySelector('main');
+	const fetched = vi.spyOn(window, 'fetch');
+	history.replaceState(history.state, '', `${ROOT}a?t=2`);
+
+	await r.goto(`${ROOT}a?t=2#x`);
+	await idle(r);
+
+	expect(location.pathname + location.search + location.hash).toBe(`${ROOT}a?t=2#x`);
+	expect(fetched).not.toHaveBeenCalled();
+	expect(document.querySelector('main')).toBe(page);
+});
