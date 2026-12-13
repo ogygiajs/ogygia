@@ -350,7 +350,6 @@ export class RouterHistory {
 	 *  its own. */
 	adopt(url: URL): HistoryEntry {
 		const entry = this.#keyed() ?? this.#here(this.#add(url, null));
-		entry.url = url;
 		replace_state(named(entry.id));
 		return entry;
 	}
