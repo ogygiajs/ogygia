@@ -87,8 +87,6 @@ function drop_answer(res: Response | Redirected | undefined): undefined {
 	return undefined;
 }
 
-/** Whether a hop's answer is read as its document: a success, or a page's 404 (the peer's own
- *  not-found page). Any other answer is let go unread. */
 const readable = (res: Response, kind: 'page' | 'widget'): boolean =>
 	res.ok || (kind === 'page' && res.status === 404);
 
