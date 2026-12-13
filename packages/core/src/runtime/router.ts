@@ -307,14 +307,15 @@ export class RouterHistory {
 		else this.#toward(s.kind === 'none' ? to : s.at, to);
 	}
 
-	/** Whether the page on screen stays for a navigation to `url`: the address is the one the router
-	 *  read for it, and it is a page the entry there may show (the one `to`, a back or forward
-	 *  step's entry, showed, or the one the address names). */
-	stays(url: URL, to?: HistoryEntry): boolean {
+	/** Whether the page on screen stays for a navigation to `url` from `to`: the entry a back or
+	 *  forward step is on, else the entry on screen. The address is the one the router read for the
+	 *  page on screen, and that page is one the entry may show (the one `to` showed, or the one the
+	 *  address names). */
+	stays(url: URL, to: HistoryEntry): boolean {
 		const key = document_key(url);
 		const read = document_key(this.current.url);
 		const screen = this.screen ?? read;
-		return key === read && (screen === key || screen === to?.shows);
+		return key === read && (screen === key || screen === to.shows);
 	}
 
 	/** The page on screen is being left: keep where it is. */
@@ -589,7 +590,7 @@ export class SpaRouter {
 		}
 		if (opts.pop) this.history.arrive(opts.pop);
 
-		if (!replace && this.history.stays(url, opts.pop)) {
+		if (!replace && this.history.stays(url, opts.pop ?? this.history.current)) {
 			this.supersede();
 			if (url.href !== location.href) this.history.commit(url, move);
 			jump_to_hash(url.hash);
