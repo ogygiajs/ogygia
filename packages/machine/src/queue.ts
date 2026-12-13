@@ -91,7 +91,8 @@ export interface QueueBudget {
 	/** A drain begins with a yield, so no job starts in the step that pushed it. */
 	defer?: boolean;
 	/** After each start the drain waits a microtask: the work a start hands on by a promise takes its
-	 *  first step before the next job is chosen, and counts against the budget. */
+	 *  first step before the next job is chosen, and counts against the budget. Jobs pushed in the
+	 *  drain's last microtask start under the same time limit, not a fresh one. */
 	settle?: boolean;
 }
 
@@ -445,7 +446,7 @@ class PassLine<J> extends Line<J> {
 	#ended(): void {
 		if (this.#state !== 'again' || this._waiting === 0 || this._owner?._closed) return this.#end();
 		this.#state = 'running';
-		this.#until = this._now() + this.#budget!.ms;
+		if (this._now() >= this.#until) return this.#yield(this.#budget!);
 		this.#run();
 	}
 
