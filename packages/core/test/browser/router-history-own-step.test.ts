@@ -28,8 +28,9 @@ afterEach(() => {
 });
 
 /** A router on page `a`, started as the runtime starts it, its page fetches answered at once, with
- *  a guard that cancels every Back and Forward; its listeners go when the test ends. */
-function start(): {
+ *  a guard that cancels a Back or Forward when `cancels` says so (the count of the ones asked about
+ *  before it), every one by default; its listeners go when the test ends. */
+function start(cancels: (asked: number) => boolean = () => true): {
 	r: SpaRouter;
 	seen: { asked: number; pops: number; place: string };
 } {
@@ -63,13 +64,12 @@ function start(): {
 	r.bust_page_cache();
 	r.beforeNavigate((nav) => {
 		if (nav.type !== 'popstate') return;
-		seen.asked++;
-		nav.cancel();
+		if (cancels(seen.asked++)) nav.cancel();
 	});
 	const added: Array<[EventTarget, string, EventListenerOrEventListenerObject | null, unknown]> =
 		[];
 	const hearing = scope();
-	for (const target of [window, document] as EventTarget[])
+	for (const target of [window, document, navigation] as EventTarget[])
 		patch(
 			hearing,
 			target,
@@ -148,6 +148,57 @@ test("a step of the router's the browser drops ends at its bound: the router sto
 	history.back();
 	await back_on(r, 'b');
 	expect(seen.asked).toBe(2);
+});
+
+test("a step of the router's the browser drops at once (WebKit does when the visitor steps right after it) is taken again, long before its bound: the guard is asked once, and the browser ends on the page's entry", async () => {
+	const { r, seen } = start();
+	click(path_of('b'));
+	await expect.poll(() => `${on_screen()} ${r.nav.kind}`).toBe('b idle');
+	const dropping = scope();
+	let dropped = 0;
+	patch(dropping, navigation, 'traverseTo', (go) => (key, options) => {
+		if (dropped++ > 0) return go.call(navigation, key, options);
+		const aborted = Promise.reject(new DOMException('Navigation aborted', 'AbortError'));
+		return { committed: aborted, finished: aborted };
+	});
+	history.back();
+	await expect.poll(() => `${dropped} ${seen.place}`, { timeout: 1_000 }).toBe('2 on');
+	dropping.close();
+	await back_on(r, 'b');
+	expect(seen.asked).toBe(1);
+});
+
+test("the router's step back, landing after a Forward onto the page's entry and a Back the guard lets through, is the router's own: the guard is asked once a visitor's step, and the browser ends on the page the visitor went to", async () => {
+	const { r, seen } = start((asked) => asked === 1);
+	click(path_of('b'));
+	await expect.poll(() => `${on_screen()} ${r.nav.kind}`).toBe('b idle');
+	click(path_of('c'));
+	await expect.poll(() => `${on_screen()} ${r.nav.kind}`).toBe('c idle');
+	history.back();
+	await back_on(r, 'b');
+	const held: Array<() => void> = [];
+	const holding = scope();
+	patch(holding, navigation, 'traverseTo', (go) => (key, options) => {
+		const committed = Promise.withResolvers<NavigationHistoryEntry>();
+		const finished = Promise.withResolvers<NavigationHistoryEntry>();
+		held.push(() => {
+			const step = go.call(navigation, key, options);
+			step.committed.then(committed.resolve, committed.reject);
+			step.finished.then(finished.resolve, finished.reject);
+		});
+		return { committed: committed.promise, finished: finished.promise };
+	});
+	const pops = seen.pops;
+	history.back();
+	await expect.poll(() => `${seen.pops - pops} ${seen.asked} ${held.length}`).toBe('1 2 1');
+	history.forward();
+	await expect.poll(() => seen.pops - pops).toBe(2);
+	history.back();
+	await expect.poll(() => `${seen.pops - pops} ${on_screen()} ${r.nav.kind}`).toBe('3 a idle');
+	holding.close();
+	for (const step of held.splice(0)) step();
+	await back_on(r, 'a');
+	expect(seen.asked).toBe(3);
 });
 
 test("a Back and a Forward together, a guard cancelling, from the page's own entry with an entry the app pushed after it, ask the guard at most once a step, and the browser ends on the page's entry", async () => {
