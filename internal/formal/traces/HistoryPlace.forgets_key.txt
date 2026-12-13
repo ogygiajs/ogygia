@@ -10,11 +10,11 @@ It breaks KnowsWhere.
      screen = 1
      credit = 0
      hist = <<[n |-> 1, e |-> 1, id |-> 1, was |-> 1]>>
-     guard = "cancels"
+     guard = "lets"
      last = [kind |-> "start", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
-     tops = <<0>>
-     ents = <<[line |-> 1, index |-> 0]>>
-     place = [at |-> 1, kind |-> "on", by |-> 0, pos |-> 1]
+     sent = 0
+     ents = <<[line |-> 1, index |-> 0, key |-> 1]>>
+     place = [at |-> 1, kind |-> "on", to |-> 0, by |-> 0, sid |-> 0, pos |-> 1]
 2. App replace.
      steps: 0
        -> 1
@@ -22,36 +22,42 @@ It breaks KnowsWhere.
        -> <<[n |-> 1, e |-> 1, id |-> 0, was |-> 1]>>
      last: [kind |-> "start", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
        -> [kind |-> "replace", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
-3. App push.
+3. Link.
      steps: 1
        -> 2
      made: 1
        -> 2
      at: 1
        -> 2
+     cur: 1
+       -> 3
+     screen: 1
+       -> 2
      hist: <<[n |-> 1, e |-> 1, id |-> 0, was |-> 1]>>
-       -> <<[n |-> 1, e |-> 1, id |-> 0, was |-> 1], [n |-> 2, e |-> 0, id |-> 0, was |-> 0]>>
+       -> <<[n |-> 1, e |-> 2, id |-> 2, was |-> 1], [n |-> 2, e |-> 3, id |-> 3, was |-> 3]>>
      last: [kind |-> "replace", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
-       -> [kind |-> "push", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
+       -> [kind |-> "link", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> TRUE, fetched |-> 2]
+     ents: <<[line |-> 1, index |-> 0, key |-> 1]>>
+       -> <<[line |-> 1, index |-> 0, key |-> 1], [line |-> 2, index |-> 0, key |-> 1], [line |-> 2, index |-> 1, key |-> 2]>>
+     place: [at |-> 1, kind |-> "on", to |-> 0, by |-> 0, sid |-> 0, pos |-> 1]
+       -> [at |-> 3, kind |-> "on", to |-> 0, by |-> 0, sid |-> 0, pos |-> 3]
 4. Press.
      steps: 2
        -> 3
      line: <<>>
-       -> <<[by |-> -1, who |-> "visitor"]>>
-     last: [kind |-> "push", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
+       -> <<[to |-> 0, by |-> -1, sid |-> 0, who |-> "visitor"]>>
+     last: [kind |-> "link", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> TRUE, fetched |-> 2]
        -> [kind |-> "press", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
 5. Browse.
      at: 2
        -> 1
-     line: <<[by |-> -1, who |-> "visitor"]>>
+     cur: 3
+       -> 2
+     line: <<[to |-> 0, by |-> -1, sid |-> 0, who |-> "visitor"]>>
        -> <<>>
-     hist: <<[n |-> 1, e |-> 1, id |-> 0, was |-> 1], [n |-> 2, e |-> 0, id |-> 0, was |-> 0]>>
-       -> <<[n |-> 1, e |-> 2, id |-> 2, was |-> 1], [n |-> 2, e |-> 0, id |-> 0, was |-> 0]>>
+     screen: 2
+       -> 1
      last: [kind |-> "press", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
-       -> [kind |-> "browse", who |-> "visitor", own |-> FALSE, asked |-> TRUE, left |-> TRUE, fetched |-> 0]
-     tops: <<0>>
-       -> <<0, 0>>
-     ents: <<[line |-> 1, index |-> 0]>>
-       -> <<[line |-> 1, index |-> 0], [line |-> 2, index |-> 0]>>
-     place: [at |-> 1, kind |-> "on", by |-> 0, pos |-> 1]
-       -> [at |-> 1, kind |-> "off", by |-> 0, pos |-> 2]
+       -> [kind |-> "browse", who |-> "visitor", own |-> FALSE, asked |-> TRUE, left |-> TRUE, fetched |-> 1]
+     place: [at |-> 3, kind |-> "on", to |-> 0, by |-> 0, sid |-> 0, pos |-> 3]
+       -> [at |-> 2, kind |-> "on", to |-> 0, by |-> 0, sid |-> 0, pos |-> 2]

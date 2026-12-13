@@ -12,9 +12,9 @@ It breaks MovesNowhere.
      hist = <<[n |-> 1, e |-> 1, id |-> 1, was |-> 1]>>
      guard = "cancels"
      last = [kind |-> "start", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
-     tops = <<0>>
-     ents = <<[line |-> 1, index |-> 0]>>
-     place = [at |-> 1, kind |-> "on", by |-> 0, pos |-> 1]
+     sent = 0
+     ents = <<[line |-> 1, index |-> 0, key |-> 1]>>
+     place = [at |-> 1, kind |-> "on", to |-> 0, by |-> 0, sid |-> 0, pos |-> 1]
 2. App push.
      steps: 0
        -> 1
@@ -30,13 +30,13 @@ It breaks MovesNowhere.
      steps: 1
        -> 2
      line: <<>>
-       -> <<[by |-> -1, who |-> "visitor"]>>
+       -> <<[to |-> 0, by |-> -1, sid |-> 0, who |-> "visitor"]>>
      last: [kind |-> "push", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
        -> [kind |-> "press", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
 4. Browse.
      at: 2
        -> 1
-     line: <<[by |-> -1, who |-> "visitor"]>>
+     line: <<[to |-> 0, by |-> -1, sid |-> 0, who |-> "visitor"]>>
        -> <<>>
      credit: 0
        -> 1

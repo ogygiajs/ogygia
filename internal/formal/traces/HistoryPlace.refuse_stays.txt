@@ -12,9 +12,9 @@ It breaks Returns.
      hist = <<[n |-> 1, e |-> 1, id |-> 1, was |-> 1]>>
      guard = "cancels"
      last = [kind |-> "start", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
-     tops = <<0>>
-     ents = <<[line |-> 1, index |-> 0]>>
-     place = [at |-> 1, kind |-> "on", by |-> 0, pos |-> 1]
+     sent = 0
+     ents = <<[line |-> 1, index |-> 0, key |-> 1]>>
+     place = [at |-> 1, kind |-> "on", to |-> 0, by |-> 0, sid |-> 0, pos |-> 1]
 2. Link.
      steps: 0
        -> 1
@@ -30,12 +30,10 @@ It breaks Returns.
        -> <<[n |-> 1, e |-> 1, id |-> 1, was |-> 1], [n |-> 2, e |-> 2, id |-> 2, was |-> 2]>>
      last: [kind |-> "start", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
        -> [kind |-> "link", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> TRUE, fetched |-> 2]
-     tops: <<0>>
-       -> <<1>>
-     ents: <<[line |-> 1, index |-> 0]>>
-       -> <<[line |-> 1, index |-> 0], [line |-> 1, index |-> 1]>>
-     place: [at |-> 1, kind |-> "on", by |-> 0, pos |-> 1]
-       -> [at |-> 2, kind |-> "on", by |-> 0, pos |-> 2]
+     ents: <<[line |-> 1, index |-> 0, key |-> 1]>>
+       -> <<[line |-> 1, index |-> 0, key |-> 1], [line |-> 1, index |-> 1, key |-> 2]>>
+     place: [at |-> 1, kind |-> "on", to |-> 0, by |-> 0, sid |-> 0, pos |-> 1]
+       -> [at |-> 2, kind |-> "on", to |-> 0, by |-> 0, sid |-> 0, pos |-> 2]
 3. Link.
      steps: 1
        -> 2
@@ -51,12 +49,10 @@ It breaks Returns.
        -> <<[n |-> 1, e |-> 1, id |-> 1, was |-> 1], [n |-> 2, e |-> 2, id |-> 2, was |-> 2], [n |-> 3, e |-> 3, id |-> 3, was |-> 3]>>
      last: [kind |-> "link", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> TRUE, fetched |-> 2]
        -> [kind |-> "link", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> TRUE, fetched |-> 3]
-     tops: <<1>>
-       -> <<2>>
-     ents: <<[line |-> 1, index |-> 0], [line |-> 1, index |-> 1]>>
-       -> <<[line |-> 1, index |-> 0], [line |-> 1, index |-> 1], [line |-> 1, index |-> 2]>>
-     place: [at |-> 2, kind |-> "on", by |-> 0, pos |-> 2]
-       -> [at |-> 3, kind |-> "on", by |-> 0, pos |-> 3]
+     ents: <<[line |-> 1, index |-> 0, key |-> 1], [line |-> 1, index |-> 1, key |-> 2]>>
+       -> <<[line |-> 1, index |-> 0, key |-> 1], [line |-> 1, index |-> 1, key |-> 2], [line |-> 1, index |-> 2, key |-> 3]>>
+     place: [at |-> 2, kind |-> "on", to |-> 0, by |-> 0, sid |-> 0, pos |-> 2]
+       -> [at |-> 3, kind |-> "on", to |-> 0, by |-> 0, sid |-> 0, pos |-> 3]
 4. Link.
      steps: 2
        -> 3
@@ -72,12 +68,10 @@ It breaks Returns.
        -> <<[n |-> 1, e |-> 1, id |-> 1, was |-> 1], [n |-> 2, e |-> 2, id |-> 2, was |-> 2], [n |-> 3, e |-> 3, id |-> 3, was |-> 3], [n |-> 4, e |-> 4, id |-> 4, was |-> 4]>>
      last: [kind |-> "link", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> TRUE, fetched |-> 3]
        -> [kind |-> "link", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> TRUE, fetched |-> 4]
-     tops: <<2>>
-       -> <<3>>
-     ents: <<[line |-> 1, index |-> 0], [line |-> 1, index |-> 1], [line |-> 1, index |-> 2]>>
-       -> <<[line |-> 1, index |-> 0], [line |-> 1, index |-> 1], [line |-> 1, index |-> 2], [line |-> 1, index |-> 3]>>
-     place: [at |-> 3, kind |-> "on", by |-> 0, pos |-> 3]
-       -> [at |-> 4, kind |-> "on", by |-> 0, pos |-> 4]
+     ents: <<[line |-> 1, index |-> 0, key |-> 1], [line |-> 1, index |-> 1, key |-> 2], [line |-> 1, index |-> 2, key |-> 3]>>
+       -> <<[line |-> 1, index |-> 0, key |-> 1], [line |-> 1, index |-> 1, key |-> 2], [line |-> 1, index |-> 2, key |-> 3], [line |-> 1, index |-> 3, key |-> 4]>>
+     place: [at |-> 3, kind |-> "on", to |-> 0, by |-> 0, sid |-> 0, pos |-> 3]
+       -> [at |-> 4, kind |-> "on", to |-> 0, by |-> 0, sid |-> 0, pos |-> 4]
 5. Link.
      steps: 3
        -> 4
@@ -93,23 +87,21 @@ It breaks Returns.
        -> <<[n |-> 1, e |-> 1, id |-> 1, was |-> 1], [n |-> 2, e |-> 2, id |-> 2, was |-> 2], [n |-> 3, e |-> 3, id |-> 3, was |-> 3], [n |-> 4, e |-> 4, id |-> 4, was |-> 4], [n |-> 5, e |-> 5, id |-> 5, was |-> 5]>>
      last: [kind |-> "link", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> TRUE, fetched |-> 4]
        -> [kind |-> "link", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> TRUE, fetched |-> 5]
-     tops: <<3>>
-       -> <<4>>
-     ents: <<[line |-> 1, index |-> 0], [line |-> 1, index |-> 1], [line |-> 1, index |-> 2], [line |-> 1, index |-> 3]>>
-       -> <<[line |-> 1, index |-> 0], [line |-> 1, index |-> 1], [line |-> 1, index |-> 2], [line |-> 1, index |-> 3], [line |-> 1, index |-> 4]>>
-     place: [at |-> 4, kind |-> "on", by |-> 0, pos |-> 4]
-       -> [at |-> 5, kind |-> "on", by |-> 0, pos |-> 5]
+     ents: <<[line |-> 1, index |-> 0, key |-> 1], [line |-> 1, index |-> 1, key |-> 2], [line |-> 1, index |-> 2, key |-> 3], [line |-> 1, index |-> 3, key |-> 4]>>
+       -> <<[line |-> 1, index |-> 0, key |-> 1], [line |-> 1, index |-> 1, key |-> 2], [line |-> 1, index |-> 2, key |-> 3], [line |-> 1, index |-> 3, key |-> 4], [line |-> 1, index |-> 4, key |-> 5]>>
+     place: [at |-> 4, kind |-> "on", to |-> 0, by |-> 0, sid |-> 0, pos |-> 4]
+       -> [at |-> 5, kind |-> "on", to |-> 0, by |-> 0, sid |-> 0, pos |-> 5]
 6. Press.
      steps: 4
        -> 5
      line: <<>>
-       -> <<[by |-> -1, who |-> "visitor"]>>
+       -> <<[to |-> 0, by |-> -1, sid |-> 0, who |-> "visitor"]>>
      last: [kind |-> "link", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> TRUE, fetched |-> 5]
        -> [kind |-> "press", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
 7. Browse.
      at: 5
        -> 4
-     line: <<[by |-> -1, who |-> "visitor"]>>
+     line: <<[to |-> 0, by |-> -1, sid |-> 0, who |-> "visitor"]>>
        -> <<>>
      last: [kind |-> "press", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
        -> [kind |-> "browse", who |-> "visitor", own |-> FALSE, asked |-> TRUE, left |-> TRUE, fetched |-> 0]
