@@ -1198,9 +1198,10 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   rejects (`AnswersUnlessAborted`), a probe settled holds no timer, listener or GET
   (`Released`), and every probe ends (`Settles`). 253 states, 11 planted bugs. It found that a
   catalog body cut off partway rejects the whole probe with the connection's error (`cut_rejects`,
-  #2872, in `today`). It does not say: a `fetch` that throws anything but a dropped connection or
-  an abort, an answer from another origin than the one asked, a timeout that is not a number, and
-  the catalog's shape past "a catalog or not".
+  #2872, fixed by #2876). It does not say: a `fetch` that throws anything but a dropped connection
+  or an abort (a test's, `tools.test.ts`: the probe's end aborts every GET it started), an answer
+  from another origin than the one asked, a timeout that is not a number, and the catalog's shape
+  past "a catalog or not".
 - **PeerEndpoint** (`designs/PeerEndpoint.tla`, from the federation docs' Remote regions (Nested
   server islands, Failures) and Caching and failover pages, the JSDoc of `PeerHandle.endpoint`, the
   request's owner and AGENTS.md): a hole of the shell's that forwards to one of a peer's own region
@@ -1211,11 +1212,11 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   answers 500 or above or is cut off (`FailsOver`), the hole answers the region's HTML for a 200
   read whole, 204 for a 204, and fails otherwise (`AnswersAsSaid`), nothing is out once the visitor
   left (`GoneWithRequest`), every answer not read is let go (`Released`), and every hole answers
-  (`Settles`). 241 states, 7 planted bugs. It found two bugs on main, both in `today`: a body that
-  fails after its headers (cut off, timed out, or the visitor left) throws out of the hole, so the
-  next origin is never asked (`cut_throws`, #2872, the same class as the probe's), and the answers
+  (`Settles`). 241 states, 7 planted bugs. It found two bugs on main: a body that fails after its
+  headers (cut off, timed out, or the visitor left) throws out of the hole, so the next origin is
+  never asked (`cut_throws`, #2872, the same class as the probe's, fixed by #2876), and the answers
   it does not read (a 500, the expired 403, another failing status) are never let go
-  (`bodies_left`, #2873). It does not say: the hole's own capability (core's: RegionHole,
+  (`bodies_left`, #2873, fixed by #2877). It does not say: the hole's own capability (core's: RegionHole,
   PageRetry), a target off the peer's origins, the rewrite of the HTML read, and deferred page and
   widget holes, whose reads are PeerMount's.
 - **Not modelled**, with why: a static widget's boundary card (`peer-unreachable.test.ts`) is a

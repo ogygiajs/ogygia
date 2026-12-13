@@ -44,6 +44,15 @@ export function moved(res: Response, u: URL): boolean {
 	return !URL.canParse(res.url) || new URL(res.url).origin !== u.origin;
 }
 
+/** Lets a peer's answer go without reading it: its body is cancelled, so its connection is
+ *  freed now, not when it is collected. Every answer a request to a peer does not read goes here.
+ *  Test: test/peer-failover.test.ts (#2873). */
+export function drop_answer(res: Response | Redirected | null | undefined): undefined {
+	// oxlint-disable-next-line ogygia/no-silent-failures -- the answer is not read, only let go
+	if (res instanceof Response) res.body?.cancel().then(undefined, noop);
+	return undefined;
+}
+
 /**
  * The one way a request leaves for a peer's fragment, widget or thaw handle: signed when there is a
  * key, and never past a redirect. A peer's document carries its page's redirect (`location`), so a
@@ -69,8 +78,7 @@ export async function peer_fetch(u: URL, hop: Hop): Promise<Response> {
 		}
 	});
 	if (moved(res, u)) {
-		// oxlint-disable-next-line ogygia/no-silent-failures -- the answer is not read, only let go
-		res.body?.cancel().then(undefined, noop);
+		drop_answer(res);
 		throw new Redirected(u.href, res.status);
 	}
 	return res;

@@ -253,3 +253,90 @@ describe('the document cache ttl', () => {
 		expect(calls).toBe(2);
 	});
 });
+
+describe('answers a read skips are let go, not held', () => {
+	/** a fetch that answers each ask with `answer`; at each ask, how many answers before it were
+	 *  neither read nor let go, and how many are now */
+	function asks(answer: (u: URL) => Response): { at_ask: number[]; held: () => number } {
+		const answers: Response[] = [];
+		const held = () => answers.filter((r) => r.body !== null && !r.bodyUsed).length;
+		const at_ask: number[] = [];
+		vi.stubGlobal('fetch', async (u: URL | string) => {
+			at_ask.push(held());
+			const res = answer(new URL(String(u)));
+			answers.push(res);
+			return res;
+		});
+		return { at_ask, held };
+	}
+
+	const from_b = (u: URL, body: string) => (u.host === 'b.test' ? new Response(body) : null);
+
+	it("a region endpoint's 500 is let go before the next origin is asked (#2873)", async () => {
+		const seen = asks((u) => from_b(u, '<p>b</p>') ?? new Response('oops', { status: 500 }));
+		expect(await cms().endpoint('/__ogygia__?x=1')).toEqual({ status: 200, html: '<p>b</p>' });
+		expect(seen.at_ask).toEqual([0, 0]);
+		expect(seen.held()).toBe(0);
+	});
+
+	it("a region endpoint's expired 403 is let go before the renewal is asked (#2873)", async () => {
+		const seen = asks((u) =>
+			u.searchParams.has('renew')
+				? new Response('<p>renewed</p>')
+				: new Response('expired', { status: 403, headers: { 'x-ogygia-deny': 'expired' } })
+		);
+		expect(await cms().endpoint('/__ogygia__?x=1')).toEqual({
+			status: 200,
+			html: '<p>renewed</p>'
+		});
+		expect(seen.at_ask).toEqual([0, 0]);
+		expect(seen.held()).toBe(0);
+	});
+
+	for (const status of [401, 403, 404]) {
+		it(`a region endpoint's ${status} that fails the hole is let go (#2873)`, async () => {
+			const seen = asks(() => new Response('no', { status }));
+			expect(await cms().endpoint('/__ogygia__?x=1')).toBeNull();
+			expect(seen.held()).toBe(0);
+		});
+	}
+
+	it('a region endpoint every origin answers 500 lets every answer go (#2873)', async () => {
+		const seen = asks(() => new Response('oops', { status: 500 }));
+		expect(await cms().endpoint('/__ogygia__?x=1')).toBeNull();
+		expect(seen.at_ask).toEqual([0, 0]);
+		expect(seen.held()).toBe(0);
+	});
+
+	it("a page read's 500 is let go before the next origin is asked (#2873)", async () => {
+		const seen = asks(
+			(u) => from_b(u, doc_json('from-b')) ?? new Response('oops', { status: 500 })
+		);
+		expect((await cms().doc('/p', '')).body).toBe('from-b');
+		expect(seen.at_ask).toEqual([0, 0]);
+		expect(seen.held()).toBe(0);
+	});
+
+	it("a widget read's 503 is let go before the next origin is asked (#2873)", async () => {
+		const seen = asks(
+			(u) => from_b(u, doc_json('from-b')) ?? new Response('busy', { status: 503 })
+		);
+		expect((await cms().widgetDoc('card')).html).toContain('from-b');
+		expect(seen.at_ask).toEqual([0, 0]);
+		expect(seen.held()).toBe(0);
+	});
+
+	it("a page read's 500 is let go when the next origin answers a redirect (#2873)", async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const seen = asks((u) =>
+			u.host === 'b.test'
+				? new Response('moved', {
+						status: 302,
+						headers: { location: 'http://c.test/' }
+					})
+				: new Response('oops', { status: 500 })
+		);
+		await expect(cms().doc('/p', '')).rejects.toMatchObject({ status: 502 });
+		expect(seen.held()).toBe(0);
+	});
+});

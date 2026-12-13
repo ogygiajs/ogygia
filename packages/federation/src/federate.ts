@@ -1,7 +1,7 @@
-import { noop, outbox, policy, type Outbox } from '@ogygia/machine';
+import { outbox, policy, type Outbox } from '@ogygia/machine';
 import type { ServerApp } from '@ogygia/core/plugin';
 import { fed_app } from './app.ts';
-import { peer_fetch } from './hop.ts';
+import { drop_answer, peer_fetch } from './hop.ts';
 import { warn } from './messages.ts';
 import { PeerHandle } from './peer.ts';
 import { set_federation, current_federation } from './registry.ts';
@@ -125,8 +125,7 @@ async function post_thaw(t: Thaw, signal: AbortSignal): Promise<void> {
 		signal
 	});
 	if (!res.ok) {
-		// oxlint-disable-next-line ogygia/no-silent-failures -- the refusal is not read, only let go
-		res.body?.cancel().then(undefined, noop);
+		drop_answer(res);
 		throw new Error(`${t.peer_name} answered ${res.status}`);
 	}
 }

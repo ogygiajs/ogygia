@@ -2781,7 +2781,7 @@ export const MODELS: readonly Model[] = [
 				what: 'a renewal answered expired goes back to asking the URL as it came, and so round for ever: the hole never answers'
 			}
 		],
-		today: [{ bug: 'bodies_left', issue: 2873 }],
+		today: [],
 		rig: {
 			sizes: { Origins: '2' },
 			rests: (s) => s.asked === false || s.result !== 'none',

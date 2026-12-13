@@ -122,6 +122,18 @@ describe('probePeer', () => {
 		await expect.poll(() => closed).toBe(2);
 	});
 
+	it('a probe whose GET fails with an error of its own ends the other GET it started (#2873)', async () => {
+		const signals: AbortSignal[] = [];
+		vi.stubGlobal('fetch', async (u: string, init: RequestInit) => {
+			signals.push(init.signal!);
+			if (u.endsWith('/__catalog')) return new Response(new ReadableStream());
+			await Promise.resolve();
+			throw new RangeError('a replaced fetch broke');
+		});
+		await expect(probePeer('http://peer.test')).rejects.toThrow('a replaced fetch broke');
+		expect(signals.map((s) => s.aborted)).toEqual([true, true]);
+	});
+
 	it('an origin nothing listens on is unreachable', async () => {
 		const origin = await peer_at(() => {});
 		await new Promise((r) => server!.close(r));

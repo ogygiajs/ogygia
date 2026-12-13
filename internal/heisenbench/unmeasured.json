@@ -11217,14 +11217,6 @@
 			"reason": "a script's call, once per probe: two HTTP requests to a peer (network, not replayable); proven in packages/federation/test/tools.test.ts"
 		},
 		{
-			"id": "packages/federation/src/peer-probe.ts > probe_peer > catch:0~a1b2d0",
-			"reason": "a script's call, only when a peer request fails: records the failure on the probe (network); proven in packages/federation/test/tools.test.ts"
-		},
-		{
-			"id": "packages/federation/src/peer-probe.ts > probe_peer > catch:0~a1b2d0#2",
-			"reason": "a script's call, only when a peer request fails: records the failure on the probe (network); proven in packages/federation/test/tools.test.ts"
-		},
-		{
 			"id": "packages/federation/src/peer-probe.ts > probe_peer > get",
 			"reason": "a script's call, twice per probe: one fetch to the peer (network); proven in packages/federation/test/tools.test.ts"
 		},
