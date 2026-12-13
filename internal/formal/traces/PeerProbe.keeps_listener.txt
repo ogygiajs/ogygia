@@ -1,0 +1,40 @@
+PeerProbe, with the planted bug keeps_listener: the listener on the caller's signal is left on it after the probe settled
+It breaks Released.
+
+1. It starts.
+     aborted = FALSE
+     wire = [catalog |-> "none", page |-> "none"]
+     catalog = "none"
+     listening = FALSE
+     pages = "none"
+     asks = [catalog |-> 0, page |-> 0]
+     settled = "no"
+     first = FALSE
+     body = "none"
+     called = FALSE
+     get = [catalog |-> "none", page |-> "none"]
+     timer = "none"
+2. Probe.
+     wire: [catalog |-> "none", page |-> "none"]
+       -> [catalog |-> "out", page |-> "out"]
+     listening: FALSE
+       -> TRUE
+     asks: [catalog |-> 0, page |-> 0]
+       -> [catalog |-> 1, page |-> 1]
+     called: FALSE
+       -> TRUE
+     get: [catalog |-> "none", page |-> "none"]
+       -> [catalog |-> "out", page |-> "out"]
+     timer: "none"
+       -> "set"
+3. Abort.
+     aborted: FALSE
+       -> TRUE
+     settled: "no"
+       -> "abort"
+     first: FALSE
+       -> TRUE
+     get: [catalog |-> "out", page |-> "out"]
+       -> [catalog |-> "null", page |-> "null"]
+     timer: "set"
+       -> "cleared"

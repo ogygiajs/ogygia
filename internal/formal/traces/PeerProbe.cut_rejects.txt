@@ -1,0 +1,50 @@
+PeerProbe, with the planted bug cut_rejects: a catalog body cut off partway (the connection drops after the headers) rejects the probe with the connection's error, losing the page endpoint's answer, where a cut body is no catalog
+It breaks AnswersUnlessAborted. Main still has this bug: #2872.
+
+1. It starts.
+     aborted = FALSE
+     wire = [catalog |-> "none", page |-> "none"]
+     catalog = "none"
+     listening = FALSE
+     pages = "none"
+     asks = [catalog |-> 0, page |-> 0]
+     settled = "no"
+     first = FALSE
+     body = "none"
+     called = FALSE
+     get = [catalog |-> "none", page |-> "none"]
+     timer = "none"
+2. Probe.
+     wire: [catalog |-> "none", page |-> "none"]
+       -> [catalog |-> "out", page |-> "out"]
+     listening: FALSE
+       -> TRUE
+     asks: [catalog |-> 0, page |-> 0]
+       -> [catalog |-> 1, page |-> 1]
+     called: FALSE
+       -> TRUE
+     get: [catalog |-> "none", page |-> "none"]
+       -> [catalog |-> "out", page |-> "out"]
+     timer: "none"
+       -> "set"
+3. Owed by.
+     wire: [catalog |-> "out", page |-> "out"]
+       -> [catalog |-> "s200", page |-> "out"]
+     get: [catalog |-> "out", page |-> "out"]
+       -> [catalog |-> "s200", page |-> "out"]
+4. Owed by.
+     wire: [catalog |-> "s200", page |-> "out"]
+       -> [catalog |-> "s200", page |-> "s401"]
+     body: "none"
+       -> "out"
+     get: [catalog |-> "s200", page |-> "out"]
+       -> [catalog |-> "s200", page |-> "s401"]
+5. Owed by.
+     listening: TRUE
+       -> FALSE
+     settled: "no"
+       -> "error"
+     body: "out"
+       -> "cut"
+     timer: "set"
+       -> "cleared"
