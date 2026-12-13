@@ -75,8 +75,9 @@ export function mintKeys(name?: string): MintedKeys {
  * code against it, or to check an exposed app: does its page endpoint verify signatures, and which
  * widgets does its catalog declare. It sends two unsigned GETs to the origin you name, nothing
  * else. Each waits at most `timeout` ms (default 10 s); a peer that does not answer in time is
- * `'unreachable'`, and a catalog whose body fails partway is none. Aborting `signal` rejects with
- * its reason. It rejects only when `signal` aborts or an option is bad.
+ * `'unreachable'`, and a catalog whose body fails partway is none. A peer that cannot be reached,
+ * or whose answer breaks off, gives no answer rather than a rejection; aborting `signal` rejects
+ * with its reason.
  *
  * ```ts
  * import { probePeer, widgetStubs } from '@ogygia/federation/tools';

@@ -29,13 +29,14 @@ CatalogRead(answered, catalog, answer, body) ==
 \* unreachable. Once the time is up, nothing the probe asked is still out.
 InTime(up, out) == up => ~out
 
-\* probePeer: "Aborting `signal` rejects with its reason." A probe whose signal aborted before it
+\* probePeer: "aborting `signal` rejects with its reason." A probe whose signal aborted before it
 \* answered rejects with that reason.
 AbortRejects(aborted_first, settled) == aborted_first /\ settled # "no" => settled = "abort"
 
-\* probePeer: "It rejects only when `signal` aborts or an option is bad.", and its catalog ("null
-\* when it serves none, or serves something that is not one"): a probe with good options whose
-\* signal did not abort first answers what the peer said, and rejects with nothing else.
+\* probePeer: "A peer that cannot be reached, or whose answer breaks off, gives no answer rather
+\* than a rejection", and its catalog ("null when it serves none, or serves something that is not
+\* one"): a probe whose signal did not abort first answers what the peer said, and rejects with
+\* nothing else.
 AnswersUnlessAborted(aborted_first, settled) == ~aborted_first => settled \in {"no", "answer"}
 
 \* AGENTS.md: "Every listener, timer, observer and fetch has an owner." Once the probe
