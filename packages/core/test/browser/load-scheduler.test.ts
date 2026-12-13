@@ -432,22 +432,26 @@ test('without scheduler.yield, a task one start-up queues never slips in before 
 		while (performance.now() < until) spins++;
 		return spins;
 	};
-	const at: number[] = [];
+	const order: string[] = [];
+	let long: Promise<void> = Promise.resolve();
 	try {
 		const all = Array.from({ length: 4 }, (_, i) =>
 			new LoadSlot({ kind: 'code', cls: 'visible' }).ready.then((release) => {
-				at.push(performance.now());
-				// oxlint-disable-next-line ogygia/no-silent-failures -- a task yield never rejects
-				if (i === 0) void yield_task().then(() => busy(120));
+				order.push(`start ${i}`);
+				if (i === 0)
+					long = yield_task().then(() => {
+						order.push('long task');
+						busy(120);
+					});
 				release();
 			})
 		);
 		await Promise.all(all);
+		await long;
 	} finally {
 		life.close();
 	}
-	expect(at).toHaveLength(4);
-	expect(at[3] - at[0]).toBeLessThan(60);
+	expect(order).toEqual(['start 0', 'start 1', 'start 2', 'start 3', 'long task']);
 });
 
 test('a grant never runs in the task that asked for it: the start-up of a wake stays out of the task that started the wakes (#2857)', async () => {

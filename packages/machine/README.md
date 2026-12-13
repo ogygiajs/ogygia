@@ -43,33 +43,35 @@ pnpm add @ogygia/machine
 ## Use
 
 ```ts
-import { machine, STALE } from '@ogygia/machine';
+import { machine, STALE } from "@ogygia/machine";
 
 const hole = machine<{
-	idle: {};
-	fetching: { attempt: number };
-	answered: { html: string };
-	failed: { error: unknown };
+  idle: {};
+  fetching: { attempt: number };
+  answered: { html: string };
+  failed: { error: unknown };
 }>()({
-	name: 'hole',
-	initial: 'idle',
-	steps: {
-		idle: ['fetching'],
-		fetching: ['answered', 'failed', 'idle'],
-		answered: ['fetching'],
-		failed: ['fetching']
-	}
+  name: "hole",
+  initial: "idle",
+  steps: {
+    idle: ["fetching"],
+    fetching: ["answered", "failed", "idle"],
+    answered: ["fetching"],
+    failed: ["fetching"],
+  },
 });
 
 const h = hole.create();
 
-h.go('fetching', { attempt: 1 });
-const html = await h.scope.task((signal) => fetch(url, { signal }).then((r) => r.text()));
+h.go("fetching", { attempt: 1 });
+const html = await h.scope.task((signal) =>
+  fetch(url, { signal }).then((r) => r.text()),
+);
 if (html === STALE) return; // it moved on meanwhile
-h.move('fetching', 'answered', { html }); // only if it is still fetching
+h.move("fetching", "answered", { html }); // only if it is still fetching
 
 const s = h.now; // narrows on `kind`
-if (s.kind === 'answered') s.html;
+if (s.kind === "answered") s.html;
 ```
 
 The first call (`machine<{ ... }>()`) takes each state's data. The second reads the exact steps, so a move they do not allow is a type error: `h.move('idle', 'answered')` does not compile.
@@ -90,14 +92,30 @@ A move the steps do not allow throws in dev and in tests. In production it is re
 A state in `after` lasts at most `ms`. Still in it when the time is up, the machine takes the step `to` (one of that state's own steps, checked as you write it), with that state's data made from the one it leaves.
 
 ```ts
-const hole = machine<{ idle: {}; fetching: { attempt: number }; failed: { attempt: number } }>()({
-	name: 'hole',
-	initial: 'idle',
-	steps: { idle: ['fetching'], fetching: ['idle', 'failed'], failed: ['fetching'] },
-	after: {
-		fetching: { ms: 10_000, to: 'failed', data: (s) => ({ attempt: s.attempt }) },
-		failed: { ms: (s) => 500 * s.attempt, to: 'fetching', data: (s) => ({ attempt: s.attempt + 1 }) }
-	}
+const hole = machine<{
+  idle: {};
+  fetching: { attempt: number };
+  failed: { attempt: number };
+}>()({
+  name: "hole",
+  initial: "idle",
+  steps: {
+    idle: ["fetching"],
+    fetching: ["idle", "failed"],
+    failed: ["fetching"],
+  },
+  after: {
+    fetching: {
+      ms: 10_000,
+      to: "failed",
+      data: (s) => ({ attempt: s.attempt }),
+    },
+    failed: {
+      ms: (s) => 500 * s.attempt,
+      to: "fetching",
+      data: (s) => ({ attempt: s.attempt + 1 }),
+    },
+  },
 });
 ```
 
@@ -112,16 +130,18 @@ Leaving the state first, or `stop()`, cancels the time; coming back starts it ag
 A scope is one owner for everything a piece of work holds: its listeners, timers, observers, child work and cleanups. They are let go together, exactly once, when the owner ends: a page visit, a region, a request, a state's visit.
 
 ```ts
-import { scope, STALE } from '@ogygia/machine';
+import { scope, STALE } from "@ogygia/machine";
 
 const page = scope();
-page.on(window, 'popstate', on_pop); // the event is typed from the target (`PopStateEvent`)
+page.on(window, "popstate", on_pop); // the event is typed from the target (`PopStateEvent`)
 page.timeout(retry, 500); // ms, 'frame' or 'idle'
 page.every(poll, 1_000);
 page.watch(new IntersectionObserver(on_seen)).observe(el);
 page.adopt(cache); // anything with Symbol.dispose / Symbol.asyncDispose
-page.defer(() => console.log('left'));
-const html = await page.task((signal) => fetch(url, { signal }).then((r) => r.text()));
+page.defer(() => console.log("left"));
+const html = await page.task((signal) =>
+  fetch(url, { signal }).then((r) => r.text()),
+);
 if (html === STALE) return; // the page was left meanwhile
 
 page.close(); // listeners off, timers cleared, observers disconnected, the fetch aborted
@@ -144,7 +164,9 @@ page.close(); // listeners off, timers cleared, observers disconnected, the fetc
 **A stale part makes the whole wait stale.** A wait (`task`, a mailbox's `turn.wait` / `wait` / `ask`, a flights `run`, `stage().ready`) gives `STALE` when what it waited on is `STALE`, or an array with `STALE` among its items. So hand it the whole `Promise.all`, and one check covers every slot:
 
 ```ts
-const both = await page.task(() => Promise.all([load_module(), pages.get(href)]));
+const both = await page.task(() =>
+  Promise.all([load_module(), pages.get(href)]),
+);
 if (both === STALE) return; // the page was left, or the page fetch was dropped
 const [mod, html] = both; // neither is STALE (the type says so too: `Fresh<T>`)
 ```
@@ -160,28 +182,36 @@ A parent closed from inside one of its children's cleanups waits for that child'
 Keyed async work that callers share: one flight per key at a time, its answer kept as long as you say, and never a failure.
 
 ```ts
-import { flights, policy, STALE } from '@ogygia/machine';
+import { flights, policy, STALE } from "@ogygia/machine";
 
 // one key: a lazy chunk, loaded once and kept; a failed load is tried again by the next get
-const download = policy({ attempts: 2, backoff: 0, jitter: 0, deadline: Infinity });
-const core = flights({ run: () => import('./hydrate-core.ts'), retry: download });
+const download = policy({
+  attempts: 2,
+  backoff: 0,
+  jitter: 0,
+  deadline: Infinity,
+});
+const core = flights({
+  run: () => import("./hydrate-core.ts"),
+  retry: download,
+});
 const mod = await core.get();
 
 // keyed: pages, shared while they load, kept 8 s when cacheable, 4 MB at most
 const pages = flights({
-	run: (href: string, signal) => fetch(href, { signal }).then(read_page),
-	keep: (page) => (page.cacheable ? 8_000 : 0),
-	max: 4_000_000,
-	weigh: (page) => page.html.length * 2
+  run: (href: string, signal) => fetch(href, { signal }).then(read_page),
+  keep: (page) => (page.cacheable ? 8_000 : 0),
+  max: 4_000_000,
+  weigh: (page) => page.html.length * 2,
 });
-const page = await pages.get('/docs', { signal }); // joins the fetch already out for /docs
+const page = await pages.get("/docs", { signal }); // joins the fetch already out for /docs
 if (page === STALE) return; // dropped, or this caller left
 
 // keyed by some fields of an object input: run reads only those, and those `ignore` names
 const checkouts = flights.keyed<Spec>()({
-	key: ['repo', 'ref'],
-	ignore: { depth: 'how much history to fetch, not which files' },
-	run: ({ repo, ref, depth }, signal) => checkout(repo, ref, depth, signal)
+  key: ["repo", "ref"],
+  ignore: { depth: "how much history to fetch, not which files" },
+  run: ({ repo, ref, depth }, signal) => checkout(repo, ref, depth, signal),
 });
 ```
 
@@ -204,11 +234,11 @@ const checkouts = flights.keyed<Spec>()({
 
 ```ts
 const chunks = flights({
-	run: (url: string, signal, flight) => {
-		const link = preload(url, flight.priority);
-		flight.onRaise((p) => (link.fetchPriority = p > 1 ? 'high' : 'auto'));
-		return loaded(link, signal);
-	}
+  run: (url: string, signal, flight) => {
+    const link = preload(url, flight.priority);
+    flight.onRaise((p) => (link.fetchPriority = p > 1 ? "high" : "auto"));
+    return loaded(link, signal);
+  },
 });
 void chunks.get(url, { priority: 0 }); // a guess
 await chunks.get(url, { priority: 2 }); // the visitor needs it: the guess is raised
@@ -221,17 +251,17 @@ Each key's entry is a machine (`flying`, `kept`, `gone`), so `observe()` hears e
 A keyed store that is always bounded, always owned, and says when it lets a value go.
 
 ```ts
-import { cache } from '@ogygia/machine';
+import { cache } from "@ogygia/machine";
 
 const pages = cache<string, Page>({
-	max: 4_000_000, // required, finite: a cache is always bounded
-	weigh: (page) => page.html.length * 2, // default 1: `max` then counts values
-	keep: 60_000, // ms a value stays (or made from the value and key)
-	owner: request, // a scope: its end ends the cache
-	onEvict: (href, page, why) => page.stream?.cancel() // 'age' | 'size' | 'delete' | 'end'
+  max: 4_000_000, // required, finite: a cache is always bounded
+  weigh: (page) => page.html.length * 2, // default 1: `max` then counts values
+  keep: 60_000, // ms a value stays (or made from the value and key)
+  owner: request, // a scope: its end ends the cache
+  onEvict: (href, page, why) => page.stream?.cancel(), // 'age' | 'size' | 'delete' | 'end'
 });
-pages.set('/docs', page);
-pages.get('/docs'); // a use: the least recently used go first past `max`
+pages.set("/docs", page);
+pages.get("/docs"); // a use: the least recently used go first past `max`
 ```
 
 |                                         |                                                                                                               |
@@ -256,7 +286,7 @@ pages.get('/docs'); // a use: the least recently used go first past `max`
 A cache holds values made again on demand; a registry holds things that are alive: a watcher, a module, a definition. Nothing in it is ever evicted. An entry leaves when its owner ends, or when the removal `add` gave back runs.
 
 ```ts
-import { registry } from '@ogygia/machine';
+import { registry } from "@ogygia/machine";
 
 const watchers = registry<Watcher>();
 const stop = watchers.add(watcher, visit); // gone with the visit, or at `stop()`
@@ -266,11 +296,11 @@ for (const w of watchers) w(event); // in add order
 A keyed registry holds definitions by name, each owned by a scope: the run of the module that defined it, so a dev reload ends what that run defined. A definition deleted from the code is gone; one kept is set again by the new run.
 
 ```ts
-import { registry } from '@ogygia/machine';
+import { registry } from "@ogygia/machine";
 
 const shapes = registry.keyed<string, Shape>();
-shapes.set('circle', circle, run); // gone when `run` ends, unless set again by another owner
-shapes.get('circle');
+shapes.set("circle", circle, run); // gone when `run` ends, unless set again by another owner
+shapes.get("circle");
 ```
 
 |                                           |                                                                                            |
@@ -289,12 +319,12 @@ shapes.get('circle');
 A plugin's definer (`content()`, `flag()`) owns what it defines by the run of the module that called it. In dev, ogygia's transform marks each such call: `defineRun(id)` runs at the top of the module, once per evaluation, and its calls go through the wrapper it returns. The definer reads that run with `defining()`.
 
 ```ts
-import { defining, registry, scope } from '@ogygia/machine';
+import { defining, registry, scope } from "@ogygia/machine";
 
 const shapes = registry.keyed<string, Shape>();
 const here = scope(); // an unmarked call (a build): as long as `shapes`
 export function shape(name: string, s: Shape) {
-	shapes.set(name, s, defining() ?? here); // a marked call: the calling module's run
+  shapes.set(name, s, defining() ?? here); // a marked call: the calling module's run
 }
 ```
 
@@ -311,15 +341,15 @@ export function shape(name: string, s: Shape) {
 Work that waits for room: at most `max` jobs hold a place at once, first come, first served.
 
 ```ts
-import { queue } from '@ogygia/machine';
+import { queue } from "@ogygia/machine";
 
 const renders = queue<Call>({
-	max: 4,
-	start: (call, place) => call.enter(place), // its turn, in the step its place came free
-	stale: (call) => call.gone() // its deadline came, it was cancelled, or the owner closed
+  max: 4,
+  start: (call, place) => call.enter(place), // its turn, in the step its place came free
+  stale: (call) => call.gone(), // its deadline came, it was cancelled, or the owner closed
 });
 renders.push(call, Date.now() + 5_000);
-signal.addEventListener('abort', () => renders.cancel(call));
+signal.addEventListener("abort", () => renders.cancel(call));
 // once the call's work is done:
 place.release();
 ```
@@ -346,29 +376,33 @@ One queue also serves a line where "first come" is not the whole rule: downloads
 
 ```ts
 const downloads = queue<Download>({
-	priority: (d) => d.urgency(), // read again at every pass: a raise counts at the next one
-	ready: (d) => gate_open || !d.waits_for_gate, // not ready: passed over, the rest still start
-	windows: [
-		{ max: 3, holds: (d) => d.is_guess }, // at most 3 guesses at once
-		{ max: 3, holds: (d) => d.is_fragment }
-	],
-	budget: { ms: 16, yield: (resume) => void yield_task().then(resume), settle: true },
-	start: (d, place) => d.begin(place)
+  priority: (d) => d.urgency(), // read again at every pass: a raise counts at the next one
+  ready: (d) => gate_open || !d.waits_for_gate, // not ready: passed over, the rest still start
+  windows: [
+    { max: 3, holds: (d) => d.is_guess }, // at most 3 guesses at once
+    { max: 3, holds: (d) => d.is_fragment },
+  ],
+  budget: {
+    ms: 16,
+    yield: (resume) => void yield_task().then(resume),
+    settle: true,
+  },
+  start: (d, place) => d.begin(place),
 });
-gate.on('open', () => downloads.recheck());
+gate.on("open", () => downloads.recheck());
 ```
 
-|                             |                                                                                                                                                                                                                                                                                                     |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `max`                       | Optional: no cap when left out. A queue with no `max` and no window counts no places: `holding` stays 0 and a release does nothing.                                                                                                                                                                 |
-| `priority(job)`             | The higher starts first; ties keep the order pushed. Read for every waiting job at the start of each pass.                                                                                                                                                                                          |
-| `ready(job)`                | A job that is not ready is passed over, and the jobs behind it still start.                                                                                                                                                                                                                         |
-| `windows: [{ max, holds }]` | Caps beside `max`, each over the jobs it `holds`. A job is counted in its windows from its start until its place is released (once). A job may be in several.                                                                                                                                       |
-| `budget: { ms, yield }`     | A drain that has started jobs for `ms` (by `now`) while jobs still wait calls `yield(resume)` and goes on with a new pass when resumed. The first start of a drain goes out at once.                                                                                                                |
-| `budget: { ms: 0 }`         | A step per start: a pass takes its jobs at once and asks for their steps together, one `yield` each, so no other work lands between them; a pass after them reads the jobs still waiting. A taken job is no longer waiting (`cancel` leaves it be); an owner closed before its step makes it stale. |
-| `budget.defer`              | A drain begins with a yield: no job starts in the step that pushed it, and one yield starts every job queued before it.                                                                                                                                                                             |
-| `budget.settle`             | After each start the drain waits a microtask: work the start hands on by a promise takes its first step (and counts against the budget) before the next job is chosen. The drain ends a microtask after its last pass, so what those first steps ask for is one more pass, not a drain each.        |
-| `recheck()`                 | What a pass reads (a priority, a job's readiness, its windows) changed: the queue drains again.                                                                                                                                                                                                     |
+|                             |                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `max`                       | Optional: no cap when left out. A queue with no `max` and no window counts no places: `holding` stays 0 and a release does nothing.                                                                                                                                                                                                                                                                                                               |
+| `priority(job)`             | The higher starts first; ties keep the order pushed. Read for every waiting job at the start of each pass.                                                                                                                                                                                                                                                                                                                                        |
+| `ready(job)`                | A job that is not ready is passed over, and the jobs behind it still start.                                                                                                                                                                                                                                                                                                                                                                       |
+| `windows: [{ max, holds }]` | Caps beside `max`, each over the jobs it `holds`. A job is counted in its windows from its start until its place is released (once). A job may be in several.                                                                                                                                                                                                                                                                                     |
+| `budget: { ms, yield }`     | A drain that has started jobs for `ms` (by `now`) while jobs still wait calls `yield(resume)` and goes on with a new pass when resumed. The first start of a drain goes out at once.                                                                                                                                                                                                                                                              |
+| `budget: { ms: 0 }`         | A step per start. A step posts the steps for the other free places (up to the jobs waiting) together, then starts its job, so work that start asks for queues behind them. Each step takes the head of the line when it runs, as one step does: priorities, `cancel` and deadlines are read then, and a step that finds no job or no free place does nothing. A first start that goes out at once (no `defer`) runs before the others are posted. |
+| `budget.defer`              | A drain begins with a yield: no job starts in the step that pushed it, and one yield starts every job queued before it.                                                                                                                                                                                                                                                                                                                           |
+| `budget.settle`             | After each start the drain waits a microtask: work the start hands on by a promise takes its first step (and counts against the budget) before the next job is chosen. The drain ends a microtask after its last pass, so what those first steps ask for is one more pass, not a drain each. At `ms: 0` each step settles its own start.                                                                                                          |
+| `recheck()`                 | What a pass reads (a priority, a job's readiness, its windows) changed: the queue drains again.                                                                                                                                                                                                                                                                                                                                                   |
 
 - **A pass reads the line once.** It orders the waiting jobs by priority (whole priorities close together are counted into order, not sorted), then reaches the jobs pushed while it runs, in the order pushed. A push, a release or a `recheck()` while it runs asks for one more pass after it.
 - **Plain queues pay nothing.** With a `max` and without `priority`, `ready`, `windows` and `budget`, the queue starts strictly from the front, a step per job, as above: the same steps as before these options.
@@ -379,20 +413,25 @@ gate.on('open', () => downloads.recheck());
 Work that must happen after the response (a notice to a peer, a batch of events to a sink) goes through one place that keeps it alive, tries it again, sends it once, and calls it done only when the other side applied it.
 
 ```ts
-import { outbox, policy } from '@ogygia/machine';
+import { outbox, policy } from "@ogygia/machine";
 
-const peer = policy({ attempts: 4, backoff: [200, 1000, 5000], jitter: 0.2, deadline: 30_000 });
+const peer = policy({
+  attempts: 4,
+  backoff: [200, 1000, 5000],
+  jitter: 0.2,
+  deadline: 30_000,
+});
 
 const thaws = outbox({
-	name: 'thaw notices',
-	send: async (n: Notice, signal) => {
-		const res = await fetch(n.url, { method: 'POST', body: n.body, signal });
-		if (!res.ok) throw new Error(`answered ${res.status}`); // not applied: tried again
-	},
-	id: (n) => n.id, // the receiver drops a second copy
-	retry: peer,
-	giveUp: (n, error) => console.warn('never delivered', n.id, error),
-	waitUntil: (work) => platform.waitUntil(work)
+  name: "thaw notices",
+  send: async (n: Notice, signal) => {
+    const res = await fetch(n.url, { method: "POST", body: n.body, signal });
+    if (!res.ok) throw new Error(`answered ${res.status}`); // not applied: tried again
+  },
+  id: (n) => n.id, // the receiver drops a second copy
+  retry: peer,
+  giveUp: (n, error) => console.warn("never delivered", n.id, error),
+  waitUntil: (work) => platform.waitUntil(work),
 });
 
 thaws.put(notice); // returns at once, never throws
@@ -415,10 +454,10 @@ const done = await thaws.put(evict); // true once applied, false once given up (
 
 ```ts
 const region = policy({
-	attempts: 3,
-	backoff: [500, 1000],
-	jitter: 0.5,
-	budget: { share: 0.2, floor: 2, window: 60_000 }
+  attempts: 3,
+  backoff: [500, 1000],
+  jitter: 0.5,
+  budget: { share: 0.2, floor: 2, window: 60_000 },
 });
 const retries = retryBudget(region); // one per page
 retries.tried(); // each first request
@@ -436,21 +475,21 @@ Every error and warning the package prints has a code and a page at `https://ogy
 A change that takes several steps is built off to the side, then switched in with one synchronous step, or thrown away whole. Live state is never half-changed.
 
 ```ts
-import { stage, STALE } from '@ogygia/machine';
+import { stage, STALE } from "@ogygia/machine";
 
 const next = stage(visit, {
-	name: 'navigation',
-	build: async ({ signal, discard }) => {
-		const page = await fetch_page(url, signal);
-		const sheet = inert_sheet(page); // off to the side: styles nothing yet
-		discard(() => sheet.remove()); // given back unless the stage commits
-		return { page, sheet };
-	},
-	commit: ({ page, sheet }, undo) => {
-		sheet.media = 'all';
-		undo(() => (sheet.media = 'not all')); // put back if a later step throws
-		swap_in(page);
-	}
+  name: "navigation",
+  build: async ({ signal, discard }) => {
+    const page = await fetch_page(url, signal);
+    const sheet = inert_sheet(page); // off to the side: styles nothing yet
+    discard(() => sheet.remove()); // given back unless the stage commits
+    return { page, sheet };
+  },
+  commit: ({ page, sheet }, undo) => {
+    sheet.media = "all";
+    undo(() => (sheet.media = "not all")); // put back if a later step throws
+    swap_in(page);
+  },
 });
 if ((await next.ready) === STALE) return; // the visit was left: everything built is given back
 next.commit(); // false: refused (not built yet, or the visit was left)
@@ -464,7 +503,7 @@ next.commit(); // false: refused (not built yet, or the visit was left)
 Data carries a stamp of the world it was made in, and a read refuses data whose stamp is out of date. A scope stops work that outlives its owner; a world stops data that outlives its facts.
 
 ```ts
-import { flights, world } from '@ogygia/machine';
+import { flights, world } from "@ogygia/machine";
 
 const pages = world();
 const made = pages.stamp();
@@ -474,8 +513,12 @@ pages.bump(); // a mutation: every stamp taken so far is out of date
 
 // split by key: a move puts out of date only what read the keys it moved
 const sources = world.keyed<string>();
-const docs = flights({ run: fetch_doc, world: sources, touches: (doc) => doc.tags });
-sources.bump(['post:12']); // kept docs that read post 12 go; the rest stay
+const docs = flights({
+  run: fetch_doc,
+  world: sources,
+  touches: (doc) => doc.tags,
+});
+sources.bump(["post:12"]); // kept docs that read post 12 go; the rest stay
 ```
 
 - **A stamp only moves forward.** `bump()` puts every stamp before it out of date; on a keyed world, `bump(keys)` only those that read `keys`, and `fresh(stamp, keys)` asks about those keys alone.
@@ -487,16 +530,16 @@ sources.bump(['post:12']); // kept docs that read post 12 go; the rest stay
 A mailbox runs one owner's events one at a time, in the order they came. Each event is a turn. A handler keeps its turn until it waits with `turn.wait()` or ends, so no two handlers see each other's half-done step. In ogygia each region element has one: its connect, a frame landing, a live tick and its wake's steps are turns of it.
 
 ```ts
-import { mailbox, scope, STALE } from '@ogygia/machine';
+import { mailbox, scope, STALE } from "@ogygia/machine";
 
 const life = scope();
 const box = mailbox(life); // open while `life` is
 
 box.post(async (turn) => {
-	// its turn: nothing else of the box runs here
-	const html = await turn.wait(fetch_html()); // the next event runs meanwhile
-	if (html === STALE) return; // the owner closed meanwhile
-	apply(html); // its turn again, behind what came meanwhile
+  // its turn: nothing else of the box runs here
+  const html = await turn.wait(fetch_html()); // the next event runs meanwhile
+  if (html === STALE) return; // the owner closed meanwhile
+  apply(html); // its turn again, behind what came meanwhile
 });
 const n = await box.ask(() => count()); // post, and get the handler's value (STALE when dropped)
 ```
@@ -520,12 +563,17 @@ A mailbox orders events; a [lock](#locks) is held across many events by an owner
 ## Locks
 
 ```ts
-import { lock } from '@ogygia/machine';
+import { lock } from "@ogygia/machine";
 
 // a lock only its owner can free
 const recorder = lock();
 const token = recorder.take(); // null while held
-if (token !== null) try { /* … */ } finally { recorder.free(token); }
+if (token !== null)
+  try {
+    /* … */
+  } finally {
+    recorder.free(token);
+  }
 await recorder.acquire(signal); // waits its turn
 ```
 
@@ -534,7 +582,11 @@ await recorder.acquire(signal); // waits its turn
 `slot({ name, version, make })` is one value per process (or page), shared by every copy of a package it loads: dev serves the runtime twice, and an app can bundle a package twice.
 
 ```ts
-const facts = slot({ name: 'ogygia.facts', version: 2, make: () => ({ by_request: new WeakMap() }) });
+const facts = slot({
+  name: "ogygia.facts",
+  version: 2,
+  make: () => ({ by_request: new WeakMap() }),
+});
 ```
 
 The value lives at `globalThis[Symbol.for(name)]`. A name starts with `ogygia.` and carries no version: `version` is the value's shape, raised when the shape changes. A copy that asks for another version of a held name is refused in dev ([machine_slot_version](https://ogygiajs.dev/e/machine_slot_version)); in production it keeps a private value for its version (made once, shared by every copy at that version), said once.
@@ -546,12 +598,12 @@ The value lives at `globalThis[Symbol.for(name)]`. A name starts with `ogygia.` 
 ## Saying it once
 
 ```ts
-import { say } from '@ogygia/machine';
+import { say } from "@ogygia/machine";
 
 const warnings = say(); // remembers at most 1024 keys ({ max } to change it)
 warnings.once(url, () => console.warn(`no page at ${url}`)); // once per key
-warnings.once('sink', () => console.warn('the sink is down')); // a failure…
-warnings.ok('sink'); // …it works again: the next failure is said again
+warnings.once("sink", () => console.warn("the sink is down")); // a failure…
+warnings.ok("sink"); // …it works again: the next failure is said again
 ```
 
 - **Edge, not level.** A thing is said when it starts, not every time it is still true. One constant key says it once ever; a key from the thing (a URL, an id) says it once per thing; `ok(key)` ends a failing streak.
@@ -560,7 +612,7 @@ warnings.ok('sink'); // …it works again: the next failure is said again
 ## One-use keys
 
 ```ts
-import { nonces } from '@ogygia/machine';
+import { nonces } from "@ogygia/machine";
 
 const seen = nonces({ max: 100_000 }); // the most live keys it holds at once
 seen.take(nonce, expires_at, now); // 'taken' the first time; 'seen' again until expires_at
@@ -593,23 +645,27 @@ Each machine is numbered per name in the order it first moves, so two visits in 
 A machine answers "where can it go next". A decision table answers "what do we do for this input": a pure function whose inputs each take a few named values, so the whole input space can be listed, and a test can look at every row of it.
 
 ```ts
-import { decisions } from '@ogygia/machine';
+import { decisions } from "@ogygia/machine";
 
 const wake = decisions({
-	name: 'wake',
-	inputs: {
-		trigger: ['load', 'visible', 'idle'],
-		held: [false, true],
-		js: ['none', 'some']
-	} as const,
-	refuse: (i) => (i.held && i.trigger === 'load' ? 'a held region never wakes on load' : null),
-	decide: (i) => ({
-		now: i.js === 'some' && i.trigger === 'load',
-		head: { runtime: i.js === 'some', observe: i.js === 'some' && i.trigger === 'visible' }
-	})
+  name: "wake",
+  inputs: {
+    trigger: ["load", "visible", "idle"],
+    held: [false, true],
+    js: ["none", "some"],
+  } as const,
+  refuse: (i) =>
+    i.held && i.trigger === "load" ? "a held region never wakes on load" : null,
+  decide: (i) => ({
+    now: i.js === "some" && i.trigger === "load",
+    head: {
+      runtime: i.js === "some",
+      observe: i.js === "some" && i.trigger === "visible",
+    },
+  }),
 });
 
-wake.decide({ trigger: 'visible', held: false, js: 'some' });
+wake.decide({ trigger: "visible", held: false, js: "some" });
 // { now: false, head: { runtime: true, observe: true } }
 ```
 
@@ -622,14 +678,21 @@ wake.decide({ trigger: 'visible', held: false, js: 'some' });
 `@ogygia/machine/testing` walks the whole table. It is a test-only entry: the runtime never imports it.
 
 ```ts
-import { check, count, dead_fields, rows, table } from '@ogygia/machine/testing';
+import {
+  check,
+  count,
+  dead_fields,
+  rows,
+  table,
+} from "@ogygia/machine/testing";
 
 count(wake); // 12: 3 × 2 × 2
 for (const row of rows(wake)) row; // { input, plan } or { input, refused }
 
 check(wake, {
-	'a refused row is held': (r) => !('refused' in r) || r.input.held,
-	'nothing wakes now without js': (r) => !('plan' in r) || !r.plan.now || r.input.js === 'some'
+  "a refused row is held": (r) => !("refused" in r) || r.input.held,
+  "nothing wakes now without js": (r) =>
+    !("plan" in r) || !r.plan.now || r.input.js === "some",
 }); // 12 rows checked, or throws naming each broken rule with its first row
 
 dead_fields(wake); // [] (a field listed here never changes the plan)
@@ -659,15 +722,21 @@ expect(table(wake)).toMatchSnapshot();
 `machine()`, `scope()`, `flights()`, `queue()`, `cache()` and `say()` are thin over a leaner runtime. ogygia's own packages call it directly, because its records carry their moves as methods and make no handle or closure per call. An app rarely needs it: the makers above behave the same.
 
 ```ts
-import { createRun, lifeOf, rootLife, runDefinition, scope } from '@ogygia/machine';
+import {
+  createRun,
+  lifeOf,
+  rootLife,
+  runDefinition,
+  scope,
+} from "@ogygia/machine";
 
 const door = runDefinition<{ shut: {}; open: {} }>()({
-	name: 'door',
-	initial: 'shut',
-	steps: { shut: ['open'], open: ['shut'] }
+  name: "door",
+  initial: "shut",
+  steps: { shut: ["open"], open: ["shut"] },
 });
 const m = createRun(door); // a `Run`: m.kind, m.now, m.go('open'), m.visit() (the visit's life)
-const page = rootLife('page'); // a `Life`: the record a `Scope` is a view of
+const page = rootLife("page"); // a `Life`: the record a `Scope` is a view of
 lifeOf(scope()); // a public scope is its own life
 ```
 
