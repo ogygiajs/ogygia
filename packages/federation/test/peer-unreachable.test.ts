@@ -72,6 +72,36 @@ describe('a peer that gives no answer at all', () => {
 		expect(res.status).toBe(504);
 		expect(said(warned)).toBe(true);
 	});
+
+	it('a mutation whose answer breaks off mid-body is no answer: a 504, said, and sent once', async () => {
+		let sent = 0;
+		vi.stubGlobal('fetch', async () => {
+			sent++;
+			return new Response(
+				new ReadableStream({
+					start(c) {
+						c.error(new Error('the answer broke off'));
+					}
+				}),
+				{ status: 200, headers: { 'content-type': 'application/json' } }
+			);
+		});
+		const warned: string[] = [];
+		vi.spyOn(console, 'warn').mockImplementation(
+			(...a: unknown[]) => void warned.push(a.join(' '))
+		);
+		const dash = new PeerHandle(
+			'dash',
+			{ origin: ['https://a.example', 'https://b.example'] },
+			'shell'
+		);
+		const e = await dash
+			.postDoc('/p', '', new ArrayBuffer(0), 'text/plain')
+			.catch((err: unknown) => err);
+		expect(isHttpError(e) && e.status).toBe(504);
+		expect(said(warned)).toBe(true);
+		expect(sent).toBe(1);
+	});
 });
 
 describe('a hop the asking request ended itself', () => {
@@ -148,26 +178,5 @@ describe('a hop the asking request ended itself', () => {
 		const e = await read;
 		expect(isHttpError(e)).toBe(false);
 		expect(warned.filter((w) => w.includes('federation_peer'))).toEqual([]);
-	});
-
-	it('a mutation whose answer breaks off mid-body fails with that break, as it came', async () => {
-		const cut = new Error('the answer broke off');
-		vi.stubGlobal(
-			'fetch',
-			async () =>
-				new Response(
-					new ReadableStream({
-						start(c) {
-							c.error(cut);
-						}
-					}),
-					{ status: 200, headers: { 'content-type': 'application/json' } }
-				)
-		);
-		const dash = new PeerHandle('dash', { origin: 'https://dash.example' }, 'shell');
-		const e = await dash
-			.postDoc('/p', '', new ArrayBuffer(0), 'text/plain')
-			.catch((err: unknown) => err);
-		expect(e).toBe(cut);
 	});
 });

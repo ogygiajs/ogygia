@@ -193,6 +193,21 @@ describe('probePeer', () => {
 		await expect(probePeer('https://peer.example.com')).rejects.toThrow('bad header');
 	});
 
+	it('a catalog body cut off partway is no catalog, and the page endpoint still reads (#2872)', async () => {
+		const origin = await peer_at((_req, res, url) => {
+			if (url.pathname.endsWith('/__catalog')) {
+				res.writeHead(200, { 'content-type': 'application/json', 'content-length': '1000' });
+				res.write('{"names":["ca');
+				setTimeout(() => res.destroy(), 20);
+			} else {
+				res.writeHead(401);
+				res.end();
+			}
+		});
+		const probe = await probePeer(origin);
+		expect(probe).toEqual({ origin, pages: 'signed', catalog: null });
+	});
+
 	it('a catalog body that fails to read for a reason other than its JSON rejects with it', async () => {
 		vi.stubGlobal('fetch', async (url: string) =>
 			url.endsWith('__catalog')

@@ -63,6 +63,10 @@ export async function probe_peer(
 	const ac = new AbortController();
 	call.timeout(() => ac.abort(), timeout);
 	if (signal) call.on(signal, 'abort', () => ac.abort());
+	const no_answer = (e: unknown): void => {
+		signal?.throwIfAborted();
+		if (!ac.signal.aborted && !(e instanceof TypeError)) throw e;
+	};
 	const get = async (url: string): Promise<Response | null> => {
 		try {
 			const res = await net.fetch(url, {
@@ -75,10 +79,8 @@ export async function probe_peer(
 			await res.body?.cancel().catch(() => {});
 			return null;
 		} catch (e) {
-			signal?.throwIfAborted();
-			if (ac.signal.aborted) return null;
-			if (e instanceof TypeError) return null;
-			throw e;
+			no_answer(e);
+			return null;
 		}
 	};
 	try {
@@ -96,9 +98,8 @@ export async function probe_peer(
 				catalog_read = 'json';
 				catalog = catalog_of(body);
 			} catch (e) {
-				signal?.throwIfAborted();
-				if (!(e instanceof SyntaxError) && !ac.signal.aborted) throw e;
 				if (e instanceof SyntaxError) catalog_read = 'not-json';
+				else no_answer(e);
 			}
 		} else {
 			// oxlint-disable-next-line ogygia/no-silent-failures -- only the catalog's status is read

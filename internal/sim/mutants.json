@@ -267,78 +267,41 @@
 		"to": "return null;"
 	},
 	{
-		"id": "peer-widget-failover-500-kept",
+		"id": "peer-hop-failover-500-kept",
 		"file": "packages/federation/src/peer.ts",
-		"in": "PeerHandle > widgetDoc",
-		"code": "if (res.status < 500 || i === origins.length - 1) break;",
+		"in": "PeerHandle > hop",
+		"code": "if (got.status >= 500 && i < pool.length - 1) {",
 		"operator": "relational",
-		"from": "< 500",
-		"to": "<= 500"
+		"from": ">= 500",
+		"to": "> 500"
 	},
 	{
-		"id": "peer-widget-failover-every-origin",
+		"id": "peer-hop-failover-every-answer",
 		"file": "packages/federation/src/peer.ts",
-		"in": "PeerHandle > widgetDoc",
-		"code": "if (res.status < 500 || i === origins.length - 1) break;",
+		"in": "PeerHandle > hop",
+		"code": "if (got.status >= 500 && i < pool.length - 1) {",
 		"operator": "logical",
-		"from": "||",
-		"to": "&&"
+		"from": "&&",
+		"to": "||"
 	},
 	{
-		"id": "peer-widget-failover-first-only",
+		"id": "peer-hop-failover-last-only",
 		"file": "packages/federation/src/peer.ts",
-		"in": "PeerHandle > widgetDoc",
-		"code": "if (res.status < 500 || i === origins.length - 1) break;",
-		"operator": "equality",
-		"from": "===",
-		"to": "!=="
+		"in": "PeerHandle > hop",
+		"code": "if (got.status >= 500 && i < pool.length - 1) {",
+		"operator": "relational",
+		"from": "i < pool",
+		"to": "i >= pool"
 	},
 	{
-		"id": "peer-widget-failover-past-last",
+		"id": "peer-hop-failover-past-last",
 		"file": "packages/federation/src/peer.ts",
-		"in": "PeerHandle > widgetDoc",
-		"code": "if (res.status < 500 || i === origins.length - 1) break;",
+		"in": "PeerHandle > hop",
+		"code": "if (got.status >= 500 && i < pool.length - 1) {",
 		"operator": "arithmetic",
 		"from": " - 1",
 		"to": " + 1",
-		"equivalent": "the loop ends after its last origin anyway: breaking at the last one or running out leaves the same answer in res"
-	},
-	{
-		"id": "peer-page-failover-500-kept",
-		"file": "packages/federation/src/peer.ts",
-		"in": "PeerHandle > raw_doc",
-		"code": "if (res.status < 500 || i === pool.length - 1) break;",
-		"operator": "relational",
-		"from": "< 500",
-		"to": "<= 500"
-	},
-	{
-		"id": "peer-page-failover-every-origin",
-		"file": "packages/federation/src/peer.ts",
-		"in": "PeerHandle > raw_doc",
-		"code": "if (res.status < 500 || i === pool.length - 1) break;",
-		"operator": "logical",
-		"from": "||",
-		"to": "&&"
-	},
-	{
-		"id": "peer-page-failover-first-only",
-		"file": "packages/federation/src/peer.ts",
-		"in": "PeerHandle > raw_doc",
-		"code": "if (res.status < 500 || i === pool.length - 1) break;",
-		"operator": "equality",
-		"from": "===",
-		"to": "!=="
-	},
-	{
-		"id": "peer-page-failover-past-last",
-		"file": "packages/federation/src/peer.ts",
-		"in": "PeerHandle > raw_doc",
-		"code": "if (res.status < 500 || i === pool.length - 1) break;",
-		"operator": "arithmetic",
-		"from": " - 1",
-		"to": " + 1",
-		"equivalent": "the loop ends after its last origin anyway: breaking at the last one or running out leaves the same answer in res"
+		"equivalent": "the loop ends after its last origin anyway: going on past the last one or reading its 5xx unread leaves the same answer in res and no text"
 	},
 	{
 		"id": "peer-endpoint-500-not-skipped",

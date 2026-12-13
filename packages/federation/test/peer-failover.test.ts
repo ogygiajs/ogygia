@@ -4,13 +4,16 @@
  * stale the moment its ttl has passed, not a tick later.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { isHttpError } from '@ogygia/router';
 import { PeerHandle } from '../src/peer.ts';
 import { set_federation } from '../src/registry.ts';
+import { set_current_request } from '../../core/src/plugin/facts.ts';
 
 afterEach(() => {
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 	set_federation(null);
+	set_current_request(null);
 });
 
 /** a page document and a widget document in one answer, so either read can take it */
@@ -27,6 +30,21 @@ function replicas(a_status: number): string[] {
 		return new Response(doc_json('from-b'));
 	});
 	return hit;
+}
+
+/** a 200 whose body sends a part, then fails with `reason` when `fail` is called */
+function cut_answer(reason: () => unknown): {
+	res: Response;
+	fail: () => void;
+} {
+	let control!: ReadableStreamDefaultController<Uint8Array>;
+	const stream = new ReadableStream<Uint8Array>({
+		start: (c) => {
+			control = c;
+			c.enqueue(new TextEncoder().encode('<p>half'));
+		}
+	});
+	return { res: new Response(stream), fail: () => control.error(reason()) };
 }
 
 const cms = () => new PeerHandle('cms', { origin: ['http://a.test', 'http://b.test'] }, 'shell');
@@ -68,6 +86,78 @@ describe('replica failover on a server error', () => {
 			.catch(() => null); // ok: the 503 is the answer; what counts is that b.test never saw it
 		expect(hit).toEqual(['a.test']);
 	});
+	/** origins a.test and b.test: a.test answers a 200 whose body is cut by `cut`, b.test answers
+	 *  200; the hosts asked */
+	function cut_replicas(cut: (fail: () => void) => void, reason: () => unknown): string[] {
+		const hit: string[] = [];
+		vi.stubGlobal('fetch', async (u: URL | string) => {
+			const host = new URL(String(u)).host;
+			hit.push(host);
+			if (host === 'b.test') return new Response(doc_json('from-b'));
+			const { res, fail } = cut_answer(reason);
+			cut(fail);
+			return res;
+		});
+		return hit;
+	}
+
+	const CUTS = [
+		['cut off partway', () => new TypeError('terminated')],
+		['past its time', () => new DOMException('timed out', 'TimeoutError')]
+	] as const;
+
+	for (const [name, reason] of CUTS) {
+		it(`a page read whose first origin's 200 body is ${name} is asked of the next`, async () => {
+			const hit = cut_replicas(queueMicrotask, reason);
+			expect((await cms().doc('/p', '')).body).toBe('from-b');
+			expect(hit).toEqual(['a.test', 'b.test']);
+		});
+
+		it(`a widget read whose first origin's 200 body is ${name} is asked of the next`, async () => {
+			const hit = cut_replicas(queueMicrotask, reason);
+			expect((await cms().widgetDoc('card')).html).toContain('from-b');
+			expect(hit).toEqual(['a.test', 'b.test']);
+		});
+	}
+
+	it("a page read whose only origin's 200 body is cut off is a 504, said as unreachable", async () => {
+		vi.stubGlobal('fetch', async () => {
+			const { res, fail } = cut_answer(() => new TypeError('terminated'));
+			queueMicrotask(fail);
+			return res;
+		});
+		const warned: string[] = [];
+		vi.spyOn(console, 'warn').mockImplementation(
+			(...a: unknown[]) => void warned.push(a.join(' '))
+		);
+		const one = new PeerHandle('cms', { origin: 'http://a.test' }, 'shell');
+		const e = await one.doc('/p', '').catch((err: unknown) => err);
+		expect(isHttpError(e) && e.status).toBe(504);
+		expect(warned.some((w) => w.includes('federation_peer_unreachable'))).toBe(true);
+	});
+
+	it('the visitor leaving while a widget body is read ends the read unsaid, and asks no more', async () => {
+		const visitor = new AbortController();
+		const request = new Request('http://shell.test/p', {
+			signal: visitor.signal
+		});
+		set_current_request(() => request);
+		const hit = cut_replicas(
+			(fail) =>
+				queueMicrotask(() => {
+					visitor.abort(new DOMException('left', 'AbortError'));
+					fail();
+				}),
+			() => visitor.signal.reason
+		);
+		const warned: string[] = [];
+		vi.spyOn(console, 'warn').mockImplementation(
+			(...a: unknown[]) => void warned.push(a.join(' '))
+		);
+		await expect(cms().widgetDoc('card')).rejects.toThrow('left');
+		expect(hit).toEqual(['a.test']);
+		expect(warned).toEqual([]);
+	});
 });
 
 describe('region endpoint replicas', () => {
@@ -92,8 +182,44 @@ describe('region endpoint replicas', () => {
 
 	it('an origin that answers 500: the next is asked', async () => {
 		const hit = endpoint_replicas(() => new Response('oops', { status: 500 }));
-		expect(await cms().endpoint('/__ogygia__?x=1')).toMatchObject({ status: 200 });
+		expect(await cms().endpoint('/__ogygia__?x=1')).toMatchObject({
+			status: 200
+		});
 		expect(hit).toEqual(['a.test', 'b.test']);
+	});
+
+	for (const [name, reason] of [
+		['cut off partway', () => new TypeError('terminated')],
+		['past its time', () => new DOMException('timed out', 'TimeoutError')]
+	] as const) {
+		it(`an origin whose 200 body is ${name} counts as no answer: the next is asked (#2872)`, async () => {
+			const hit = endpoint_replicas(() => {
+				const { res, fail } = cut_answer(reason);
+				queueMicrotask(fail);
+				return res;
+			});
+			const res = await cms().endpoint('/__ogygia__?x=1');
+			expect(res).toEqual({ status: 200, html: '<p>from-b</p>' });
+			expect(hit).toEqual(['a.test', 'b.test']);
+		});
+	}
+
+	it('the visitor leaving while a 200 body is read ends the hole with no answer, and asks no more (#2872)', async () => {
+		const visitor = new AbortController();
+		const request = new Request('http://shell.test/og/frag', {
+			signal: visitor.signal
+		});
+		set_current_request(() => request);
+		const hit = endpoint_replicas(() => {
+			const { res, fail } = cut_answer(() => visitor.signal.reason);
+			queueMicrotask(() => {
+				visitor.abort(new DOMException('left', 'AbortError'));
+				fail();
+			});
+			return res;
+		});
+		expect(await cms().endpoint('/__ogygia__?x=1')).toBeNull();
+		expect(hit).toEqual(['a.test']);
 	});
 
 	it('a target without its leading slash is refused before any origin is asked', async () => {
