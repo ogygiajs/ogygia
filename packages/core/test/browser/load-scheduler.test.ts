@@ -19,7 +19,11 @@ import {
 	reset_load_scheduler,
 	viewport_class
 } from '../../src/runtime/load-scheduler.ts';
-import { after_document_painted, reset_document_painted } from '../../src/runtime/schedule.ts';
+import {
+	after_document_painted,
+	reset_document_painted,
+	yield_task
+} from '../../src/runtime/schedule.ts';
 import { tick } from './_line-tick.ts';
 import { PRIORITY } from '../../src/runtime/load-class.ts';
 import { flights, scope } from '@ogygia/machine';
@@ -416,6 +420,38 @@ test('a holder whose start-up runs promise steps after its grant still has a tas
 	observer.disconnect();
 	expect(started).toBe(8);
 	expect(long).toEqual([]);
+});
+
+test('without scheduler.yield, a task one start-up queues never slips in before the next starts: a slow mount held a later island 170 ms on WebKit (#2861)', async () => {
+	await critical_settled();
+	const life = scope();
+	patch(life, globalThis as { scheduler?: unknown }, 'scheduler', () => undefined);
+	const busy = (ms: number): number => {
+		const until = performance.now() + ms;
+		let spins = 0;
+		while (performance.now() < until) spins++;
+		return spins;
+	};
+	const order: string[] = [];
+	let long: Promise<void> = Promise.resolve();
+	try {
+		const all = Array.from({ length: 4 }, (_, i) =>
+			new LoadSlot({ kind: 'code', cls: 'visible' }).ready.then((release) => {
+				order.push(`start ${i}`);
+				if (i === 0)
+					long = yield_task().then(() => {
+						order.push('long task');
+						busy(120);
+					});
+				release();
+			})
+		);
+		await Promise.all(all);
+		await long;
+	} finally {
+		life.close();
+	}
+	expect(order).toEqual(['start 0', 'start 1', 'start 2', 'start 3', 'long task']);
 });
 
 test('a grant never runs in the task that asked for it: the start-up of a wake stays out of the task that started the wakes (#2857)', async () => {

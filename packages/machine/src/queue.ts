@@ -31,7 +31,10 @@
  * - `windows`: each `{ max, holds(job) }` caps the jobs it holds, beside `max`. A job is counted in
  *   the windows that hold it when it starts, until its place is released.
  * - `budget: { ms, yield }`: a drain that has started jobs for `ms` hands the thread back through
- *   `yield(resume)`, and goes on with a new pass when resumed.
+ *   `yield(resume)`, and goes on with a new pass when resumed. At `ms: 0` each start has a step of
+ *   its own, and a step posts the steps for the other free places (up to the jobs waiting) before
+ *   it starts its job, so they queue ahead of the work its start asks for. Each step takes the
+ *   head of the line when it runs; one that finds nothing does nothing.
  *
  * A pass reads the waiting jobs once, in priority order, then the jobs pushed while it runs, in the
  * order pushed. A push, a release or a `recheck()` while it runs asks for another pass after it.
@@ -80,7 +83,8 @@ export interface QueueWindow<J> {
 
 /** How long a drain may start jobs before it hands the thread back. */
 export interface QueueBudget {
-	/** The time a drain starts jobs for, by the queue's `now`, before it yields. */
+	/** The time a drain starts jobs for, by the queue's `now`, before it yields. `0`: a step per
+	 *  start, and a step posts the steps for the other free places together before its start. */
 	ms: number;
 	/** Hands the thread back: calls `resume` once the drain may go on (a later task). */
 	yield: (resume: () => void) => void;
@@ -115,7 +119,7 @@ export interface Place {
 /** A place in the list a job left (cancelled, or past its deadline). */
 const GONE: unique symbol = Symbol('gone');
 
-type DrainState = 'idle' | 'deferred' | 'running' | 'again' | 'yielding' | 'ending';
+type DrainState = 'idle' | 'running' | 'again' | 'yielding' | 'ending';
 
 const COUNTED_SPAN = 64;
 
@@ -320,6 +324,7 @@ class PassLine<J> extends Line<J> {
 	#at = 0;
 	#extra = 0;
 	#until = Infinity;
+	#left = 0;
 
 	constructor(o: QueueOptions<J>) {
 		super(o);
@@ -336,10 +341,7 @@ class PassLine<J> extends Line<J> {
 		if (state === 'running' || state === 'ending') this.#state = 'again';
 		if (state !== 'idle' || this._waiting === 0 || this._owner?._closed) return;
 		const budget = this.#budget;
-		if (budget?.defer) {
-			this.#state = 'deferred';
-			return this.#hand_back(budget);
-		}
+		if (budget?.defer) return this.#yield(budget);
 		this.#state = 'running';
 		this.#until = budget ? this._now() + budget.ms : Infinity;
 		this.#run();
@@ -431,7 +433,7 @@ class PassLine<J> extends Line<J> {
 	#yield(budget: QueueBudget): void {
 		this.#pass = null;
 		this.#state = 'yielding';
-		this.#hand_back(budget);
+		if (!this.#left) this.#hand_back(budget);
 	}
 
 	#ending(): void {
@@ -448,20 +450,25 @@ class PassLine<J> extends Line<J> {
 	}
 
 	#hand_back(budget: QueueBudget): void {
-		const waited = this.#state;
-		let resumed = false;
+		this.#left++;
+		let resumed = 0;
 		const resume = () => {
-			if (resumed || this.#state !== waited) return;
-			resumed = true;
+			if (resumed) return;
+			resumed = 1;
+			this.#left--;
+			if (this.#state !== 'yielding') return;
+			resumed = 2;
 			if (this._owner?._closed) return this.#end();
 			this.#state = 'running';
+			let n = budget.ms ? 0 : Math.min(this._waiting, this._max - this._holding) - this.#left;
+			while (--n > 0) this.#hand_back(budget);
 			this.#until = this._now() + budget.ms;
 			this.#run();
 		};
 		try {
 			budget.yield(resume);
 		} catch (error) {
-			if (resumed) throw error;
+			if (resumed > 1) throw error;
 			report_thrown('machine_queue_yield_failed', { name: this._name }, error);
 			resume();
 		}

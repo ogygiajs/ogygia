@@ -273,6 +273,202 @@ describe('budget', () => {
 		expect(started).toEqual(['a', 'b', 'c']);
 	});
 
+	it('ms 0: the first step posts a step per waiting job before its start, so work a start-up asks for lands after them all (#2861)', async () => {
+		const y = yields();
+		const order: string[] = [];
+		const { q, started } = line({
+			...by_rank,
+			budget: { ms: 0, yield: y.yield, defer: true },
+			start: (j) => {
+				order.push(j.id);
+				if (j.id === 'a') queueMicrotask(() => y.yield(() => order.push('other work')));
+			}
+		});
+		q.push(job('a', { rank: 3 }));
+		q.push(job('b', { rank: 2 }));
+		q.push(job('c', { rank: 1 }));
+		expect(y.pending).toBe(1);
+		y.resume();
+		await Promise.resolve();
+		expect(started).toEqual(['a']);
+		expect(y.pending).toBe(3);
+		while (y.pending > 0) y.resume();
+		expect(order).toEqual(['a', 'b', 'c', 'other work']);
+	});
+
+	it('ms 0: a job a start-up makes ready is taken by a step posted before it was ready, with no step after it', () => {
+		const y = yields();
+		const late = job('late', { ready: false });
+		const { q, started } = line({
+			ready: (j) => j.ready,
+			budget: { ms: 0, yield: y.yield, defer: true },
+			start: (j) => {
+				if (j.id === 'b') late.ready = true;
+			}
+		});
+		q.push(late);
+		q.push(job('a'));
+		q.push(job('b'));
+		y.resume();
+		expect(started).toEqual(['a']);
+		expect(y.pending).toBe(2);
+		y.resume();
+		expect(started).toEqual(['a', 'b']);
+		y.resume();
+		expect(started).toEqual(['a', 'b', 'late']);
+		expect(y.pending).toBe(0);
+	});
+
+	it('ms 0: a job cancelled while the steps are posted never starts, and the step meant for it starts nothing', () => {
+		const y = yields();
+		const stale: string[] = [];
+		const b = job('b');
+		const { q, started } = line({
+			budget: { ms: 0, yield: y.yield, defer: true },
+			stale: (j) => stale.push(j.id)
+		});
+		q.push(job('a'));
+		q.push(b);
+		q.push(job('c'));
+		y.resume();
+		expect(y.pending).toBe(2);
+		q.cancel(b);
+		while (y.pending > 0) y.resume();
+		expect(started).toEqual(['a', 'c']);
+		expect(stale).toEqual(['b']);
+		expect(q.waiting).toBe(0);
+	});
+
+	it('ms 0: a priority raised after the steps are posted is read by the next step, with no recheck', () => {
+		const y = yields();
+		const c = job('c', { rank: 1 });
+		const { q, started } = line({ ...by_rank, budget: { ms: 0, yield: y.yield, defer: true } });
+		q.push(job('a', { rank: 3 }));
+		q.push(job('b', { rank: 2 }));
+		q.push(c);
+		y.resume();
+		expect(started).toEqual(['a']);
+		c.rank = 9;
+		while (y.pending > 0) y.resume();
+		expect(started).toEqual(['a', 'c', 'b']);
+	});
+
+	it('ms 0: steps post only for free places, a step that finds the cap full starts nothing, and holding never passes max', () => {
+		const y = yields();
+		let most = 0;
+		const { q, started, release } = line({
+			max: 2,
+			budget: { ms: 0, yield: y.yield, defer: true },
+			start: () => {
+				most = Math.max(most, q.holding);
+			}
+		});
+		for (const id of ['a', 'b', 'c', 'd', 'e']) q.push(job(id));
+		y.resume();
+		expect(y.pending).toBe(1);
+		y.resume();
+		expect(started).toEqual(['a', 'b']);
+		while (y.pending > 0) y.resume();
+		expect(started).toEqual(['a', 'b']);
+		release('a');
+		release('b');
+		while (y.pending > 0) y.resume();
+		expect(started).toEqual(['a', 'b', 'c', 'd']);
+		expect(most).toBe(2);
+		expect(q.holding).toBe(2);
+	});
+
+	it('ms 0: a place still held leaves out its step: the steps posted are the free places, not max', () => {
+		const y = yields();
+		const { q, started } = line({ max: 3, budget: { ms: 0, yield: y.yield, defer: true } });
+		q.push(job('a'));
+		y.resume();
+		expect(started).toEqual(['a']);
+		for (const id of ['b', 'c', 'd', 'e']) q.push(job(id));
+		expect(y.pending).toBe(1);
+		y.resume();
+		expect(started).toEqual(['a', 'b']);
+		expect(y.pending).toBe(1);
+		while (y.pending > 0) y.resume();
+		expect(started).toEqual(['a', 'b', 'c']);
+		expect(q.holding).toBe(3);
+	});
+
+	it('ms 0: the owner closing while steps are posted starts nothing more, and every posted step does nothing', () => {
+		const y = yields();
+		const owner = scope();
+		const stale: string[] = [];
+		const { q, started } = line({
+			owner,
+			budget: { ms: 0, yield: y.yield, defer: true },
+			stale: (j) => stale.push(j.id)
+		});
+		for (const id of ['a', 'b', 'c']) q.push(job(id));
+		y.resume();
+		expect(y.pending).toBe(2);
+		owner.close();
+		while (y.pending > 0) y.resume();
+		expect(started).toEqual(['a']);
+		expect(stale).toEqual(['b', 'c']);
+		expect(q.waiting).toBe(0);
+		q.push(job('d'));
+		expect(y.pending).toBe(0);
+		expect(stale).toEqual(['b', 'c', 'd']);
+	});
+
+	it('ms 0: a push after a step that found nothing is taken by a step still posted, with no new step', () => {
+		const y = yields();
+		const late = job('late', { ready: false });
+		const { q, started } = line({
+			ready: (j) => j.ready,
+			budget: { ms: 0, yield: y.yield, defer: true }
+		});
+		q.push(job('a'));
+		q.push(late);
+		q.push(job('b'));
+		y.resume();
+		expect(y.pending).toBe(2);
+		y.resume();
+		y.resume();
+		expect(started).toEqual(['a', 'b']);
+		expect(y.pending).toBe(0);
+		late.ready = true;
+		q.recheck();
+		expect(y.pending).toBe(1);
+		y.resume();
+		expect(started).toEqual(['a', 'b', 'late']);
+	});
+
+	it('ms 0: a step that resumes at once and then throws while the steps are posted is reported, and the line still starts its jobs', () => {
+		const waiting: Array<() => void> = [];
+		let calls = 0;
+		let started: string[] = [];
+		const { said } = reporting(() => {
+			const run = line({
+				name: 'posts',
+				max: 4,
+				budget: {
+					ms: 0,
+					defer: true,
+					yield: (resume) => {
+						if (++calls !== 2) return void waiting.push(resume);
+						resume();
+						throw new Error('no task');
+					}
+				}
+			});
+			started = run.started;
+			for (const id of ['a', 'b', 'c']) run.q.push(job(id));
+			while (waiting.length > 0) waiting.shift()!();
+			expect(started).toEqual(['a', 'b', 'c']);
+			run.q.push(job('d'));
+			while (waiting.length > 0) waiting.shift()!();
+		});
+		expect(started).toEqual(['a', 'b', 'c', 'd']);
+		expect(said).toHaveLength(1);
+		expect(said[0]).toContain('machine_queue_yield_failed');
+	});
+
 	it('settle: a start’s promise holder takes its first step before the next job is chosen', async () => {
 		const steps: string[] = [];
 		const resolvers = new Map<string, (p: Place) => void>();
@@ -338,7 +534,7 @@ describe('budget', () => {
 			run.q.push(job('a'));
 		});
 		expect(started).toEqual(['a', 'b', 'c']);
-		expect(thrown).toHaveLength(2);
+		expect(thrown).toHaveLength(3);
 		expect(said[0]).toContain('machine_queue_yield_failed');
 	});
 });
