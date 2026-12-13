@@ -243,7 +243,6 @@ export class RouterHistory {
 			const known = this.#keyed();
 			const entry = this.adopt(new URL(location.href));
 			if (known === null) return this.#settle(entry);
-			if (this.screen !== null) entry.shows = this.screen;
 		}
 		const id = (history.state as { ogygia?: unknown } | null)?.ogygia;
 		const entry = this.#current ?? this.#settle(this.#add(new URL(location.href), null));

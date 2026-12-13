@@ -1098,7 +1098,10 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   (`router-history-guard.test.ts`) and the router's step back that follows, the router's place
   machine ([#2879](https://github.com/ogygiajs/ogygia/issues/2879)), an entry the app pushes, an
   entry of another document, a hand-off, a Back or Forward of more than one entry, a fragment link
-  the address bar already has, or addresses that differ only by their query. The walks never see
+  the address bar already has, addresses that differ only by their query, or the app's
+  `replaceState` over an entry the browser is on that is not the page's (between a Back and the
+  router's step back): the design sets the page that entry shows to the one on screen, while the
+  code cannot see the write and the entry keeps the page it had. The walks never see
   the write `adopt` makes of the entry's address
   ([#2880](https://github.com/ogygiajs/ogygia/issues/2880)). The design's `landed = "own"` (a Back
   or Forward onto the page's own entry) is reached only by the `pop_keeps_entry` plant: the code
