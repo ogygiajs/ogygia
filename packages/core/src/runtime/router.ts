@@ -161,8 +161,9 @@ export function jump_to_hash(hash: string): void {
 }
 
 /** One entry of the visitor's history the router made (or took over): its place in the history,
- *  its address, the page it shows (`document_key` of the page that went in on it, or of the page on
- *  screen when a fragment link, the browser or the app wrote it), and where the page was when the
+ *  its address, the page it shows (`document_key` of the page that went in on it; for an entry a
+ *  fragment link, the browser or the app made, the page on screen when the router first saw it; a
+ *  router entry the app writes over keeps the page it had), and where the page was when the
  *  visitor left it: its scroll, and the id of the element that had focus. Entries of one `line` are
  *  counted apart by `index`; an entry the router did not make starts a line of its own, since
  *  nothing says where it stands among the others. */
