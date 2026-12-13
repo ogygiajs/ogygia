@@ -33,9 +33,9 @@ InTime(up, out) == up => ~out
 \* answered rejects with that reason.
 AbortRejects(aborted_first, settled) == aborted_first /\ settled # "no" => settled = "abort"
 
-\* The same line, and PeerProbe's catalog ("null when it serves none, or serves something that is
-\* not one"): a probe whose signal did not abort first answers what the peer said, and rejects with
-\* nothing else.
+\* probePeer: "It rejects only when `signal` aborts or an option is bad.", and its catalog ("null
+\* when it serves none, or serves something that is not one"): a probe with good options whose
+\* signal did not abort first answers what the peer said, and rejects with nothing else.
 AnswersUnlessAborted(aborted_first, settled) == ~aborted_first => settled \in {"no", "answer"}
 
 \* AGENTS.md: "Every listener, timer, observer and fetch has an owner." Once the probe

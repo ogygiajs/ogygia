@@ -2724,7 +2724,7 @@ export const MODELS: readonly Model[] = [
 				what: 'no timer is set: a peer that never answers keeps the probe waiting for ever'
 			}
 		],
-		today: [{ bug: 'cut_rejects', issue: 2872 }],
+		today: [],
 		rig: {
 			sizes: {},
 			rests: (s) => s.settled !== 'no' || s.called === false,
@@ -2781,10 +2781,7 @@ export const MODELS: readonly Model[] = [
 				what: 'a renewal answered expired goes back to asking the URL as it came, and so round for ever: the hole never answers'
 			}
 		],
-		today: [
-			{ bug: 'bodies_left', issue: 2873 },
-			{ bug: 'cut_throws', issue: 2872 }
-		],
+		today: [{ bug: 'bodies_left', issue: 2873 }],
 		rig: {
 			sizes: { Origins: '2' },
 			rests: (s) => s.asked === false || s.result !== 'none',

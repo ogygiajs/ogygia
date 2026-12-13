@@ -1,5 +1,5 @@
 PeerEndpoint, with the planted bug cut_throws: a 200 whose body is cut off partway (or whose time runs out while it is read, or whose visitor leaves then) throws out of the hole: the next origin is never asked, and the platform answers its own 500 with the error unsaid by any federation code; when the visitor has left, the throw also breaks GoneWithRequest
-It breaks FailsOver. Main still has this bug: #2872.
+It breaks FailsOver.
 
 1. It starts.
      at = 0

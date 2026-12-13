@@ -538,31 +538,29 @@ export class PeerHandle implements Peer {
 					signal: timers.timeout(this.#timeout, signal),
 					headers: traceparent ? { traceparent } : {}
 				});
-			let res: Response;
+			let text: string;
 			try {
-				res = await ask(u);
+				let res = await ask(u);
 				if (res.status === 403 && res.headers.get('x-ogygia-deny') === 'expired') {
 					const renewal = new URL(u);
 					renewal.searchParams.set('renew', '1');
 					res = await ask(renewal);
 				}
+				if (moved(res, u)) {
+					// oxlint-disable-next-line ogygia/no-silent-failures -- the answer is not read, only let go
+					res.body?.cancel().then(undefined, noop);
+					return null;
+				}
+				if (res.status >= 500) continue;
+				if (res.status === 204) return { status: 204 };
+				if (res.status !== 200) return null;
+				text = await res.text();
 			} catch {
 				if (signal?.aborted) return null;
-				// oxlint-disable-next-line ogygia/no-silent-failures -- a replica that does not answer: the next is asked
+				// oxlint-disable-next-line ogygia/no-silent-failures -- a replica that does not answer, before its headers or partway through its body: the next is asked
 				continue;
 			}
-			if (moved(res, u)) {
-				// oxlint-disable-next-line ogygia/no-silent-failures -- the answer is not read, only let go
-				res.body?.cancel().then(undefined, noop);
-				return null;
-			}
-			if (res.status >= 500) continue;
-			if (res.status === 204) return { status: 204 };
-			if (res.status !== 200) return null;
-			return {
-				status: 200,
-				html: this.#own_endpoints(absolutize(await res.text(), u.origin))
-			};
+			return { status: 200, html: this.#own_endpoints(absolutize(text, u.origin)) };
 		}
 		return null;
 	}
