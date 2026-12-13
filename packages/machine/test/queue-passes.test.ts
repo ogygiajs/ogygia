@@ -423,6 +423,36 @@ describe('budget', () => {
 		expect(started).toEqual(['a', 'b', 'late']);
 	});
 
+	it('ms 0: a step that resumes at once and then throws while the steps are posted is reported, and the line still starts its jobs', () => {
+		const waiting: Array<() => void> = [];
+		let calls = 0;
+		let started: string[] = [];
+		const { said } = reporting(() => {
+			const run = line({
+				name: 'posts',
+				max: 4,
+				budget: {
+					ms: 0,
+					defer: true,
+					yield: (resume) => {
+						if (++calls !== 2) return void waiting.push(resume);
+						resume();
+						throw new Error('no task');
+					}
+				}
+			});
+			started = run.started;
+			for (const id of ['a', 'b', 'c']) run.q.push(job(id));
+			while (waiting.length > 0) waiting.shift()!();
+			expect(started).toEqual(['a', 'b', 'c']);
+			run.q.push(job('d'));
+			while (waiting.length > 0) waiting.shift()!();
+		});
+		expect(started).toEqual(['a', 'b', 'c', 'd']);
+		expect(said).toHaveLength(1);
+		expect(said[0]).toContain('machine_queue_yield_failed');
+	});
+
 	it('settle: a start’s promise holder takes its first step before the next job is chosen', async () => {
 		const steps: string[] = [];
 		const resolvers = new Map<string, (p: Place) => void>();
