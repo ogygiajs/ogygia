@@ -269,7 +269,7 @@
 	{
 		"id": "peer-hop-failover-500-kept",
 		"file": "packages/federation/src/peer.ts",
-		"in": "PeerHandle > #hop",
+		"in": "PeerHandle > hop",
 		"code": "if (got.status >= 500 && i < pool.length - 1) {",
 		"operator": "relational",
 		"from": ">= 500",
@@ -278,7 +278,7 @@
 	{
 		"id": "peer-hop-failover-every-answer",
 		"file": "packages/federation/src/peer.ts",
-		"in": "PeerHandle > #hop",
+		"in": "PeerHandle > hop",
 		"code": "if (got.status >= 500 && i < pool.length - 1) {",
 		"operator": "logical",
 		"from": "&&",
@@ -287,7 +287,7 @@
 	{
 		"id": "peer-hop-failover-last-only",
 		"file": "packages/federation/src/peer.ts",
-		"in": "PeerHandle > #hop",
+		"in": "PeerHandle > hop",
 		"code": "if (got.status >= 500 && i < pool.length - 1) {",
 		"operator": "relational",
 		"from": "i < pool",
@@ -296,7 +296,7 @@
 	{
 		"id": "peer-hop-failover-past-last",
 		"file": "packages/federation/src/peer.ts",
-		"in": "PeerHandle > #hop",
+		"in": "PeerHandle > hop",
 		"code": "if (got.status >= 500 && i < pool.length - 1) {",
 		"operator": "arithmetic",
 		"from": " - 1",
