@@ -18,7 +18,11 @@
  * whose visitor leaves is aborted. Time is the fake `Date`: a copy's ttl runs out when the rig moves
  * it on by the ttl. A change of the peer is a new version of the page the servers answer with, and a
  * notice signed by the peer's key, delivered when the design takes it (a deploy's names every page,
- * a publish's the page's own path tag, another page's `p:/other`).
+ * a publish's the page's own path tag, another page's `p:/other`). The router's CSS registry
+ * (`ogygia:server/router-css`, which a page render loads before its first byte) is the rig's own,
+ * an app's with no page CSS, loaded before the first walk: no render waits on loading a module (a
+ * module load is the test runner's I/O, so it takes the clock's time, and a step's settle counts
+ * turns, not time).
  *
  * After each step the rig waits for the code to settle (each wait on a signal: a call arriving, a
  * connection closing, a response or a chunk of one, with a cap on the turns it waits), then
@@ -38,6 +42,7 @@ import type { RequestEvent } from '@sveltejs/kit';
 import { vi } from 'vitest';
 import { observe } from '@ogygia/machine';
 import { routes } from '@ogygia/router';
+import { componentCssHead } from '@ogygia/core/plugin/css';
 import { startPlugin } from '@ogygia/core/plugin/testing';
 import { set_current_request } from '../../core/src/plugin/facts.ts';
 import { federate } from '../src/federate.ts';
@@ -50,6 +55,13 @@ import type { Peer } from '../src/types.ts';
 
 startPlugin(fed_server, { name: '@ogygia/federation' });
 vi.useFakeTimers({ toFake: ['Date'] });
+
+vi.mock('ogygia:server/router-css', async () => {
+	const { register_router_css_paths } = await import('@ogygia/core/internal/register');
+	register_router_css_paths({});
+	return {};
+});
+await componentCssHead([]);
 
 export const { rig_bug_plan, rig_clean_plans, rig_of, rig_plan } =
 	await import('../../../internal/formal/src/rigs.ts');
