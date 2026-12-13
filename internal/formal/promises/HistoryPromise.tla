@@ -17,7 +17,8 @@ ShowsItsAddress(shown, entry_shows, at_address) == shown \in {entry_shows, at_ad
 OnItsEntry(marked, same_entry) == marked => same_entry
 
 \* CHANGELOG (#325): "The router keeps the app's own" `history.state` "on the entries it takes over
-\* (the one it starts on, an app's own" `pushState` "met on Back or Forward, one replaced in place):
-\* its id goes beside that state instead of over it". The app's state on an entry stays.
+\* (... one replaced in place): its id goes beside that state instead of over it". The app's state
+\* on an entry it wrote over stays. (The same line names the entry the router starts on and an app's
+\* own `pushState` met on Back or Forward: the design has neither carry app state.)
 KeepsAppState(lost) == ~lost
 ====

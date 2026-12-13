@@ -2883,7 +2883,7 @@ export const MODELS: readonly Model[] = [
 		rig: {
 			sizes: { Pages: '{"p1", "p2"}', MaxSteps: '5' },
 			rests: () => true,
-			test: 'packages/core/test/browser/formal-history.test.ts',
+			test: 'packages/core/test/browser/formal-history-forks.test.ts',
 			apart: 'packages/core/test/browser/formal-history-apart.test.ts',
 			unseen: {}
 		}
