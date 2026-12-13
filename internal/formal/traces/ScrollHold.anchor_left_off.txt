@@ -1,0 +1,29 @@
+ScrollHold, with the planted bug anchor_left_off: the browser's scroll anchoring stays off once the hold ends, so the page jumps as content above it changes for the rest of the visit
+It breaks AnchoringOff.
+
+1. It starts.
+     room = 1
+     at = "clamp"
+     y = "clamp"
+     why = ""
+     open = TRUE
+     zero = FALSE
+     frame = TRUE
+     scrolled = TRUE
+     left = FALSE
+     visitor = FALSE
+     resized = FALSE
+     anchor = "off"
+     asleep = {}
+     rounds = 0
+2. Input.
+     why: ""
+       -> "input"
+     open: TRUE
+       -> FALSE
+     frame: TRUE
+       -> FALSE
+     scrolled: TRUE
+       -> FALSE
+     visitor: FALSE
+       -> TRUE

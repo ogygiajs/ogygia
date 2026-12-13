@@ -1,0 +1,21 @@
+ScrollHold, with the planted bug outlives_visit: the hold is not the visit's: a newer navigation leaves it on, and it pulls the next page to the old place
+It breaks GoneWithVisit.
+
+1. It starts.
+     room = 1
+     at = "clamp"
+     y = "clamp"
+     why = ""
+     open = TRUE
+     zero = FALSE
+     frame = TRUE
+     scrolled = TRUE
+     left = FALSE
+     visitor = FALSE
+     resized = FALSE
+     anchor = "off"
+     asleep = {}
+     rounds = 0
+2. Leave.
+     left: FALSE
+       -> TRUE

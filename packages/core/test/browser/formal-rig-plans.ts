@@ -40,6 +40,10 @@ declare module 'vitest/browser' {
 /** This run's part of the long walks, `<i>/<n>` (e2e.yml `formal-rig` runs them in parts). */
 const [SHARD, SHARDS] = inject('formal_rig_shard').split('/').map(Number) as [number, number];
 
+/** Whether this run is the first part of the long walks: the walks that are the same in every part
+ *  (a design's own, at its sizes) run in it alone. */
+export const FIRST_SHARD = SHARD === 1;
+
 /** The planted bugs of `name` this run's part tells (neither in `today` nor ones the rig cannot
  *  tell): every `SHARDS`th, so a part's two long files draw the same bugs' graphs, once. */
 export async function told_here(name: string): Promise<string[]> {

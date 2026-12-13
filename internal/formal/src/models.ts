@@ -2789,5 +2789,103 @@ export const MODELS: readonly Model[] = [
 			apart: 'packages/federation/test/formal-peer-endpoint-apart.test.ts',
 			unseen: {}
 		}
+	},
+	{
+		name: 'ScrollHold',
+		code: ['packages/core/src/runtime/router-nav.ts'],
+		states: 307,
+		constants: { Regions: '{"r1", "r2"}' },
+		invariants: ['PutBack', 'UntilVisitor', 'AnchoringOff', 'GoneWithVisit'],
+		properties: ['EndsOnlyWhen'],
+		liveness: ['Ends'],
+		bugs: [
+			{
+				name: 'no_resize_put',
+				breaks: 'PutBack',
+				what: "a change of the page's size is not put back: a page too short to reach where the visitor left it stays short of it once the rest of it lays out"
+			},
+			{
+				name: 'deaf_to_input',
+				breaks: 'UntilVisitor',
+				what: "the visitor's wheel, touch, pointer or key does not end the hold, so the page is pulled back from under them"
+			},
+			{
+				name: 'ends_on_first_wake',
+				breaks: 'EndsOnlyWhen',
+				what: 'the hold ends a frame after the first island above wakes, so one that wakes later grows the page under the visitor'
+			},
+			{
+				name: 'own_scroll_ends',
+				breaks: 'EndsOnlyWhen',
+				what: "the scroll the hold made itself on a page too short to reach the saved place is heard as the app's, and ends the hold before the page lays out"
+			},
+			{
+				name: 'anchor_left_off',
+				breaks: 'AnchoringOff',
+				what: "the browser's scroll anchoring stays off once the hold ends, so the page jumps as content above it changes for the rest of the visit"
+			},
+			{
+				name: 'outlives_visit',
+				breaks: 'GoneWithVisit',
+				what: "the hold is not the visit's: a newer navigation leaves it on, and it pulls the next page to the old place"
+			},
+			{
+				name: 'deadline_waits',
+				breaks: 'Ends',
+				what: 'SCROLL_HOLD_MS, come while an island above still sleeps, waits another while, and again, so an island whose code failed holds the page for ever'
+			},
+			{
+				name: 'no_deadline',
+				breaks: DEADLOCK,
+				what: 'no timer bounds the hold: an island above whose code failed to load holds the page for ever'
+			}
+		],
+		today: [],
+		rig: {
+			sizes: { Regions: '{"r1", "r2"}' },
+			rests: (s) => s.open === false,
+			test: 'packages/core/test/browser/formal-scroll-hold.test.ts',
+			apart: 'packages/core/test/browser/formal-scroll-hold-apart.test.ts',
+			unseen: {
+				no_deadline:
+					'it leaves the design stuck: from where it forks no walk reaches a rest, so none can be drawn. The main walks fire the timer the code set, and code that sets none fails there'
+			}
+		}
+	},
+	{
+		name: 'History',
+		code: ['packages/core/src/runtime/router.ts', 'packages/core/src/runtime/router-nav.ts'],
+		states: 7794,
+		constants: { Pages: '{"p1", "p2"}', MaxSteps: '5' },
+		invariants: ['ShowsItsAddress', 'OnItsEntry', 'KeepsAppState'],
+		properties: [],
+		liveness: [],
+		bugs: [
+			{
+				name: 'address_compare',
+				breaks: 'ShowsItsAddress',
+				what: "a Back or Forward keeps the page on screen whenever the entry's address is the one the router read for it, though the entry showed another page: after the app wrote that page's address over the entry on screen and the router read it there, Back onto the other page's own entry leaves the old page on screen (#2444)"
+			},
+			{
+				name: 'pop_keeps_entry',
+				breaks: 'OnItsEntry',
+				what: "a Back or Forward that keeps the page on screen leaves the router on the entry it left, so the address bar's entry and the router's differ, and its next step reads the wrong one"
+			},
+			{
+				name: 'drops_app_state',
+				breaks: 'KeepsAppState',
+				what: "an entry the app wrote, taken over by the router, gets the router's mark in place of the app's own state"
+			}
+		],
+		owes_nothing:
+			"every step is the visitor's or the app's, and each navigation is walked whole: Navigation holds the steps of one and their races",
+		today: [{ bug: 'address_compare', issue: 2444 }],
+		rig: {
+			sizes: { Pages: '{"p1", "p2"}', MaxSteps: '5' },
+			rests: () => true,
+			test: 'packages/core/test/browser/formal-history-forks.test.ts',
+			apart: 'packages/core/test/browser/formal-history-apart.test.ts',
+			unseen: {}
+		}
 	}
 ];

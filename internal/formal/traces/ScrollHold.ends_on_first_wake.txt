@@ -1,0 +1,40 @@
+ScrollHold, with the planted bug ends_on_first_wake: the hold ends a frame after the first island above wakes, so one that wakes later grows the page under the visitor
+It breaks EndsOnlyWhen.
+
+1. It starts.
+     room = 1
+     at = "clamp"
+     y = "clamp"
+     why = ""
+     open = TRUE
+     zero = FALSE
+     frame = FALSE
+     scrolled = TRUE
+     left = FALSE
+     visitor = FALSE
+     resized = FALSE
+     anchor = "off"
+     asleep = {"r1", "r2"}
+     rounds = 0
+2. Wake.
+     frame: FALSE
+       -> TRUE
+     asleep: {"r1", "r2"}
+       -> {"r2"}
+3. Scroll.
+     scrolled: TRUE
+       -> FALSE
+4. Frame.
+     zero: FALSE
+       -> TRUE
+     frame: TRUE
+       -> FALSE
+5. Zero.
+     why: ""
+       -> "settled"
+     open: TRUE
+       -> FALSE
+     zero: TRUE
+       -> FALSE
+     anchor: "off"
+       -> "on"

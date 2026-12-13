@@ -1,0 +1,21 @@
+ScrollHold, with the planted bug deaf_to_input: the visitor's wheel, touch, pointer or key does not end the hold, so the page is pulled back from under them
+It breaks UntilVisitor.
+
+1. It starts.
+     room = 1
+     at = "clamp"
+     y = "clamp"
+     why = ""
+     open = TRUE
+     zero = FALSE
+     frame = TRUE
+     scrolled = TRUE
+     left = FALSE
+     visitor = FALSE
+     resized = FALSE
+     anchor = "off"
+     asleep = {}
+     rounds = 0
+2. Input.
+     visitor: FALSE
+       -> TRUE
