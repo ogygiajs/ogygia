@@ -148,7 +148,8 @@ const FEDERATION_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/federation/src/serve.ts',
 	'packages/federation/src/federate.ts',
 	'packages/federation/src/hop.ts',
-	'packages/federation/src/peer-probe.ts'
+	'packages/federation/src/peer-probe.ts',
+	'packages/federation/src/tools.ts'
 ]);
 
 /** The files the `formal-rig` job's walks check apart from the runtime (internal/notes/FORMAL.md):

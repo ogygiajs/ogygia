@@ -384,7 +384,7 @@ state graph, and after each step compares what the code shows with the design's 
 | PeerMount     | `packages/federation/test/formal-peer-mount.test.ts`    | 2 reads, 1 change of the peer, 1 origin, no POST       | 947    | 5511  | 2671  |
 | ThawNotices   | `packages/federation/test/formal-thaw-notices.test.ts`  | 2 peers, 4 tries                                       | 741    | 1937  | 473   |
 | DeployThaw    | `packages/federation/test/formal-deploy-thaw.test.ts`   | 2 peers, 10 rounds                                     | 239    | 314   | 72    |
-| PeerProbe     | `packages/federation/test/formal-peer-probe.test.ts`    | 2 GETs, 1 timer, 1 caller's signal                     | 253    | 666   | 165   |
+| PeerProbe     | `packages/federation/test/formal-peer-probe.test.ts`    | 2 GETs, 1 timer, 1 caller's signal (fixed by design)   | 253    | 666   | 165   |
 | PeerEndpoint  | `packages/federation/test/formal-peer-endpoint.test.ts` | 2 origins, 1 renewal each                              | 241    | 445   | 91    |
 | Queue         | `packages/machine/test/formal-queue.node.test.ts`       | 2 jobs, 1 place                                        | 554    | 1133  | 408   |
 | Outbox        | `packages/machine/test/formal-outbox.node.test.ts`      | 2 items, 2 tries                                       | 1466   | 2996  | 1528  |
@@ -760,9 +760,10 @@ Only a model with a `rig` has its `today` held to the code. Every other model sa
 (`unrigged`), and its `today` is what was read from the code by hand, which nothing checks. The
 type says it (a model has a `rig` or an `unrigged`, never both, never neither), and `pnpm formal`
 prints which, per model. Today RegionWake, KeptFacts, DevServers, CookieCarry, Navigation,
-RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint, Queue, Outbox, Mailbox, Scope, Flights,
-Stage, World, Cache, CacheNotices, Registry, KeyedRegistry and Policy have a rig: the other machine models,
-RegionHole, PageRetry, HydrateDrain and PageLookup are unrigged.
+RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint, Queue,
+Outbox, Mailbox, Scope, Flights, Stage, World, Cache, CacheNotices, Registry, KeyedRegistry and
+Policy have a rig: the other machine models, RegionHole, PageRetry, HydrateDrain and PageLookup are
+unrigged.
 
 ## Read a trace
 

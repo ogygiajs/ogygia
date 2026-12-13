@@ -2758,7 +2758,7 @@ export const MODELS: readonly Model[] = [
 			{
 				name: 'cut_throws',
 				breaks: 'FailsOver',
-				what: 'a 200 whose body is cut off partway (or whose time runs out while it is read, or whose visitor leaves then) throws out of the hole: the next origin is never asked, and the platform answers its own 500 with the error unsaid by any federation code'
+				what: 'a 200 whose body is cut off partway (or whose time runs out while it is read, or whose visitor leaves then) throws out of the hole: the next origin is never asked, and the platform answers its own 500 with the error unsaid by any federation code; when the visitor has left, the throw also breaks GoneWithRequest'
 			},
 			{
 				name: 'keep_fails',
