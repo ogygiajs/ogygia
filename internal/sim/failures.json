@@ -3902,12 +3902,6 @@
 			"name": "a thaw of the tags its answer carries: the waiting caller gets the page fetched again"
 		},
 		{
-			"site": "packages/federation/src/peer.ts > PeerHandle > widgetDoc > catch:0",
-			"reason": "`catch (e) { last_err = e; if (signal?.aborted) break; continue; }`: proved: the catch made to rethrow turns the test red, twice",
-			"test": "packages/federation/test/peer-unreachable.test.ts",
-			"name": "a static widget: the boundary card in its place, and the code said"
-		},
-		{
 			"site": "packages/federation/src/peer.ts > PeerHandle > answer > throw:1",
 			"reason": "`throw new HopFailed('gave no answer', 504);`: proved: the throw removed turns the test red, twice",
 			"test": "packages/federation/test/peer-unreachable.test.ts",
@@ -3938,13 +3932,13 @@
 			"name": "a static widget: the boundary card in its place, and the code said"
 		},
 		{
-			"site": "packages/federation/src/peer.ts > PeerHandle > raw_doc > catch:0",
-			"reason": "`catch (e) { last_err = e; if (signal?.aborted) break; continue; }`: proved: the catch made to rethrow turns the test red, twice",
-			"test": "packages/federation/test/peer-unreachable.test.ts",
-			"name": "a page read: a 504, and the code said"
+			"site": "packages/federation/src/peer.ts > PeerHandle > hop > catch:0",
+			"reason": "`catch (e) { last_err = e; if (signal?.aborted) break; continue; }`, around the ask and its body's read: proved: the catch made to rethrow turns the test red, twice",
+			"test": "packages/federation/test/peer-failover.test.ts",
+			"name": "a page read whose only origin's 200 body is cut off is a 504, said as unreachable"
 		},
 		{
-			"site": "packages/federation/src/peer.ts > PeerHandle > raw_doc > catch:1",
+			"site": "packages/federation/src/peer.ts > PeerHandle > raw_doc > catch:0",
 			"reason": "`catch (e) { if (e instanceof HopFailed) error(e.status, e.message); t…`: proved: the catch made to rethrow turns the test red, twice",
 			"test": "packages/federation/test/peer-answer-invalid.test.ts",
 			"name": "a page read: a 502 the page handles, and the code said"
@@ -6758,12 +6752,6 @@
 			"name": "fetches each page once per thaw, and never serves a page from before what it saw"
 		},
 		{
-			"site": "packages/federation/src/peer.ts > PeerHandle > answer > not-ok:0",
-			"reason": "a test reaches its recovery path; proved by the autopilot: the not-ok branch never taken turns the test red",
-			"test": "packages/federation/test/federation.test.ts",
-			"name": "widgetDoc throws a plain Error; doc() throws http errors; a network failure is a 504"
-		},
-		{
 			"site": "packages/federation/src/serve.ts > check_deploy > catch:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the catch body emptied turns the test red",
 			"test": "packages/federation/test/owners.test.ts",
@@ -6848,16 +6836,10 @@
 			"name": "a page read: the fetch ends unsaid, and no other origin is asked"
 		},
 		{
-			"site": "packages/federation/src/peer.ts > PeerHandle > raw_doc > abort:0",
-			"reason": "a read its request ended asks no other origin; proved by hand: the check made never true turns the test red, twice",
+			"site": "packages/federation/src/peer.ts > PeerHandle > hop > abort:0",
+			"reason": "a hop its request ended asks no other origin, before its headers or while its body is read; proved by hand: the check made never true turns the test red, twice",
 			"test": "packages/federation/test/peer-unreachable.test.ts",
 			"name": "a page read: the fetch ends unsaid, and no other origin is asked"
-		},
-		{
-			"site": "packages/federation/src/peer.ts > PeerHandle > raw_doc > throw:0",
-			"reason": "an answer that is not a failed hop (a body that breaks off) fails the mutation with its own error; proved by hand: the rethrow removed turns the test red, twice",
-			"test": "packages/federation/test/peer-unreachable.test.ts",
-			"name": "a mutation whose answer breaks off mid-body fails with that break, as it came"
 		},
 		{
 			"site": "packages/config/src/macros-typed.ts > plugin_macros > throw:0",
@@ -7522,6 +7504,10 @@
 		{
 			"site": "packages/core/src/server/stream-regions.ts > batch_stream > start > stale:0",
 			"why": "the renders' task is STALE only when the batch's streaming visit ended, and the batch leaves streaming only for cancelled (the request's owner ended, or the stream was cancelled). Without the check, `batch.move('streaming', 'ended')` right after it is refused (the batch is cancelled) and returns at the same point: no done parcel, no close of a cancelled stream (test: batch-stream-cancel.test.ts › cancelled after its first hole: the holes not started never start, and no late write throws)."
+		},
+		{
+			"site": "packages/federation/src/peer.ts > PeerHandle > raw_doc > throw:0",
+			"why": "the rethrow carries only a read's own abort: a mutation passes no signal, and #hop turns every other failure into a HopFailed. A read whose request ended takes its request's reason in doc() (its wait on the flight is STALE), so the flight's own error is read by no one, whatever it is."
 		}
 	],
 	"baseline": [
@@ -8137,7 +8123,6 @@
 		"packages/federation/src/federate.ts > (module) > policy:0",
 		"packages/federation/src/mount.ts > mount_fn > stream_slot > import:0",
 		"packages/federation/src/mount.ts > kit_mount > kit > import:0",
-		"packages/federation/src/peer.ts > PeerHandle > widgetDoc > abort:0",
 		"packages/federation/src/peer.ts > PeerHandle > answer > reject:0",
 		"packages/federation/src/peer.ts > PeerHandle > answer > parse:0",
 		"packages/federation/src/peer.ts > PeerHandle > widget > throw:0",
