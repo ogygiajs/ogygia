@@ -31,7 +31,9 @@
  * - `windows`: each `{ max, holds(job) }` caps the jobs it holds, beside `max`. A job is counted in
  *   the windows that hold it when it starts, until its place is released.
  * - `budget: { ms, yield }`: a drain that has started jobs for `ms` hands the thread back through
- *   `yield(resume)`, and goes on with a new pass when resumed.
+ *   `yield(resume)`, and goes on with a new pass when resumed. At `ms: 0` each start has a step of
+ *   its own: a pass takes its jobs at once and asks for their steps together, one `yield` each, so
+ *   no other work lands between them; a pass after them reads the jobs still waiting.
  *
  * A pass reads the waiting jobs once, in priority order, then the jobs pushed while it runs, in the
  * order pushed. A push, a release or a `recheck()` while it runs asks for another pass after it.
@@ -80,7 +82,9 @@ export interface QueueWindow<J> {
 
 /** How long a drain may start jobs before it hands the thread back. */
 export interface QueueBudget {
-	/** The time a drain starts jobs for, by the queue's `now`, before it yields. */
+	/** The time a drain starts jobs for, by the queue's `now`, before it yields. `0`: a step per
+	 *  start, the steps of one pass asked for together (a taken job is no longer waiting: `cancel`
+	 *  leaves it be, and an owner closed before its step makes it stale). */
 	ms: number;
 	/** Hands the thread back: calls `resume` once the drain may go on (a later task). */
 	yield: (resume: () => void) => void;
@@ -363,13 +367,35 @@ class PassLine<J> extends Line<J> {
 		for (let w = 0; mask !== 0; w++, mask >>>= 1) if (mask & 1) this.#counts[w]--;
 	}
 
-	#hold(job: J, mask: number): void {
+	#hold(job: J, mask: number, post: QueueBudget | null): void {
 		let place: Place & { held: boolean } = UNCOUNTED;
 		if (this.#counted) {
 			this._holding++;
 			for (let w = 0, m = mask; m !== 0; w++, m >>>= 1) if (m & 1) this.#counts[w]++;
 			place = this.#place(mask);
 		}
+		if (post === null) return this.#begin(job, mask, place);
+		let posted = false;
+		const step = () => {
+			if (posted) return;
+			posted = true;
+			if (!this._owner?._closed) return this.#begin(job, mask, place);
+			if (place.held) {
+				place.held = false;
+				this.#give_back(mask);
+			}
+			this._stale_job(job);
+		};
+		try {
+			post.yield(step);
+		} catch (error) {
+			if (posted) throw error;
+			report_thrown('machine_queue_yield_failed', { name: this._name }, error);
+			step();
+		}
+	}
+
+	#begin(job: J, mask: number, place: Place & { held: boolean }): void {
 		try {
 			this._start(job, place);
 		} catch (error) {
@@ -394,6 +420,8 @@ class PassLine<J> extends Line<J> {
 		const budget = this.#budget;
 		const jobs = this._jobs;
 		const max = this._max;
+		const apart = budget !== null && budget.ms === 0;
+		let took = false;
 		let pass = (this.#pass ??= this.#order());
 		let next = this.#at;
 		let extra = this.#extra;
@@ -405,14 +433,19 @@ class PassLine<J> extends Line<J> {
 			}
 			if (at === -1) {
 				this.#pass = null;
-				if (this.#state !== 'again') return budget?.settle ? this.#ending() : this.#end();
+				if (this.#state !== 'again') {
+					if (apart && took && this._waiting > 0) return this.#yield(budget);
+					return budget?.settle ? this.#ending() : this.#end();
+				}
 				this.#state = 'running';
 				pass = this.#pass = this.#order();
 				next = 0;
 				extra = this.#extra;
 				continue;
 			}
-			if (!this.#take(at) || budget === null) continue;
+			if (!this.#take(at, apart && took ? budget : null) || budget === null) continue;
+			took = true;
+			if (apart) continue;
 			if (budget.settle) {
 				this.#at = next;
 				this.#extra = extra;
@@ -517,7 +550,7 @@ class PassLine<J> extends Line<J> {
 		return keys.map((k) => places[k]);
 	}
 
-	#take(at: number): boolean {
+	#take(at: number, post: QueueBudget | null): boolean {
 		const jobs = this._jobs;
 		const job = jobs[at];
 		if (job === GONE) return false;
@@ -538,7 +571,7 @@ class PassLine<J> extends Line<J> {
 		jobs[at] = GONE;
 		this._waiting--;
 		if (deadline !== Infinity) this._untime();
-		this.#hold(job, mask);
+		this.#hold(job, mask, post);
 		return true;
 	}
 

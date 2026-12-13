@@ -273,6 +273,73 @@ describe('budget', () => {
 		expect(started).toEqual(['a', 'b', 'c']);
 	});
 
+	it('ms 0: a pass asks for every start’s step at once, so work a start-up asks for lands after them all (#2861)', async () => {
+		const y = yields();
+		const order: string[] = [];
+		const { q, started } = line({
+			...by_rank,
+			budget: { ms: 0, yield: y.yield, defer: true },
+			start: (j) => {
+				order.push(j.id);
+				if (j.id === 'a') queueMicrotask(() => y.yield(() => order.push('other work')));
+			}
+		});
+		q.push(job('a', { rank: 3 }));
+		q.push(job('b', { rank: 2 }));
+		q.push(job('c', { rank: 1 }));
+		y.resume();
+		await Promise.resolve();
+		expect(started).toEqual(['a']);
+		expect(y.pending).toBe(3);
+		while (y.pending > 0) y.resume();
+		expect(order).toEqual(['a', 'b', 'c', 'other work']);
+	});
+
+	it('ms 0: a job a start-up makes ready starts in the pass after the pass’s steps', () => {
+		const y = yields();
+		const late = job('late', { ready: false });
+		const { q, started } = line({
+			ready: (j) => j.ready,
+			budget: { ms: 0, yield: y.yield, defer: true },
+			start: (j) => {
+				if (j.id === 'b') late.ready = true;
+			}
+		});
+		q.push(late);
+		q.push(job('a'));
+		q.push(job('b'));
+		y.resume();
+		expect(started).toEqual(['a']);
+		expect(y.pending).toBe(2); // b's step, then a pass for the job still waiting
+		y.resume();
+		expect(started).toEqual(['a', 'b']);
+		y.resume();
+		expect(started).toEqual(['a', 'b', 'late']);
+		expect(y.pending).toBe(0);
+	});
+
+	it('ms 0: a job taken for a later step is stale if the owner closes first, and its place goes back', () => {
+		const y = yields();
+		const owner = scope();
+		const stale: string[] = [];
+		const { q, started } = line({
+			owner,
+			windows: [{ max: 2, holds: () => true }],
+			budget: { ms: 0, yield: y.yield, defer: true },
+			stale: (j) => stale.push(j.id)
+		});
+		q.push(job('a'));
+		q.push(job('b'));
+		y.resume();
+		expect(started).toEqual(['a']);
+		expect(q.holding).toBe(2);
+		owner.close();
+		y.resume();
+		expect(started).toEqual(['a']);
+		expect(stale).toEqual(['b']);
+		expect(q.holding).toBe(1);
+	});
+
 	it('settle: a start’s promise holder takes its first step before the next job is chosen', async () => {
 		const steps: string[] = [];
 		const resolvers = new Map<string, (p: Place) => void>();
