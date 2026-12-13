@@ -5373,6 +5373,22 @@
 			"reason": "the status a failed hop answers with: one class check (hidden state: the error's class), constant work; run by packages/federation/test/hole-peer-failure.test.ts"
 		},
 		{
+			"id": "packages/federation/src/peer.ts > PeerHandle > #hop",
+			"reason": "network bound: one fetch per origin and the read of its body, at most one pass over the peer's origins; proven in packages/federation/test/peer-failover.test.ts and peer-unreachable.test.ts"
+		},
+		{
+			"id": "packages/federation/src/peer.ts > PeerHandle > #raw_doc > hop:2~a30205",
+			"reason": "the page read's hop (an inline callback, not replayable on its own): one fetch and its body read, network bound; run by packages/federation/test/peer-failover.test.ts"
+		},
+		{
+			"id": "packages/federation/src/peer.ts > PeerHandle > widgetDoc > hop:2~845e79",
+			"reason": "the widget read's hop (an inline callback, not replayable on its own): one fetch and its body read, network bound; run by packages/federation/test/peer-failover.test.ts"
+		},
+		{
+			"id": "packages/federation/src/peer.ts > readable",
+			"reason": "whether an answer is read as a document: a status check and a kind check, constant work; run by packages/federation/test/peer-failover.test.ts"
+		},
+		{
 			"id": "packages/federation/src/serve.ts > thaw_notice > every:0~b2197b",
 			"reason": "one typeof check per tag (an inline callback, not replayable on its own), constant work; run by packages/federation/test/thaw-notice-shape.test.ts"
 		},
