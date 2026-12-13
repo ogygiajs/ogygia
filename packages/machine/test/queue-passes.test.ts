@@ -512,6 +512,49 @@ describe('budget', () => {
 		expect(started).toHaveLength(10);
 	});
 
+	it.each([
+		{ budget: 'ms 5, settle', ms: 5, settle: true, defer: false },
+		{ budget: 'ms 5, settle, defer', ms: 5, settle: true, defer: true },
+		{ budget: 'ms 0, settle', ms: 0, settle: true, defer: false },
+		{ budget: 'ms 0, settle, defer', ms: 0, settle: true, defer: true },
+		{ budget: 'ms 5, defer', ms: 5, settle: false, defer: true },
+		{ budget: 'ms 0, defer', ms: 0, settle: false, defer: true }
+	])(
+		'jobs pushed in a drain’s last microtask start only while the task that ran it is within ms, not in a drain whose limit starts over in the same task ($budget) (#2859)',
+		async ({ ms, settle, defer }) => {
+			let t = 0;
+			let task = 0;
+			const y = yields();
+			const starts: Array<{ id: string; task: number; at: number }> = [];
+			const { q, started } = line({
+				now: () => t,
+				budget: { ms, settle, defer, yield: y.yield },
+				start: (j) => {
+					starts.push({ id: j.id, task, at: t });
+					t += 3;
+					if (j.id === 'a')
+						queueMicrotask(() =>
+							queueMicrotask(() => {
+								for (const id of ['b', 'c', 'd']) q.push(job(id));
+							})
+						);
+				}
+			});
+			q.push(job('a'));
+			for (let hops = 0; started.length < 4 && hops < 10; hops++) {
+				await new Promise((r) => setTimeout(r, 0));
+				task++;
+				y.resume();
+			}
+			expect(started).toEqual(['a', 'b', 'c', 'd']);
+			for (const s of starts) {
+				const first = starts.find((f) => f.task === s.task)!;
+				if (s !== first)
+					expect({ ...s, late: s.at - first.at >= ms }).toEqual({ ...s, late: false });
+			}
+		}
+	);
+
 	it('a yield that throws is reported, and the drain goes on without it', () => {
 		let started: string[] = [];
 		const { said, thrown } = reporting(() => {
