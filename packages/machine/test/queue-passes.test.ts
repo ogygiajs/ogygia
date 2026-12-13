@@ -466,7 +466,7 @@ describe('budget', () => {
 		expect(started).toHaveLength(10);
 	});
 
-	it('a yield that throws is reported, each one (a step posted for a free place too), and the drain goes on without it', () => {
+	it('a yield that throws is reported, and the drain goes on without it', () => {
 		let started: string[] = [];
 		const { said, thrown } = reporting(() => {
 			let t = 0;
