@@ -384,6 +384,7 @@ state graph, and after each step compares what the code shows with the design's 
 | SoftRefresh    | `packages/core/test/browser/formal-soft-refresh-forks.test.ts`    | 2 pages, 2 refreshes, 2 navigations                    | 3488   | 5404  | 1881  |
 | FormContinuity | `packages/core/test/browser/formal-form-continuity-forks.test.ts` | 2 pages, 2 values typed, 2 navigations                 | 1566   | 4964  | 2208  |
 | PageSheets     | `packages/core/test/browser/formal-page-sheets-forks.test.ts`     | 2 pages, 2 navigations, 1 deferred region              | 334    | 658   | 306   |
+| DevtoolsDock   | `packages/core/test/browser/formal-devtools-dock-forks.test.ts`   | 2 pages, 2 tabs, 3 clicks, 1 finding, 1 navigation     | 358    | 864   | 244   |
 | ScrollHold     | `packages/core/test/browser/formal-scroll-hold.test.ts`           | 2 islands above the saved place, 2 page heights        | 307    | 2013  | 417   |
 | RewriteScan    | `packages/rewrite/test/formal-rewrite-scan.test.ts`               | 7 pieces of markup, 3 elements deep                    | 3476   | 6851  | 2905  |
 | SignedHop      | `packages/federation/test/formal-signed-hop.test.ts`              | 1 call, 2 deliveries, a memory of 1, 2 ticks           | 313    | 1285  | 981   |
@@ -609,6 +610,32 @@ rig code as that job's input. It was proved by breaking the real code by hand: t
 step moving an incoming page's sheets into the head on screen, the commit's merge ignoring a copy a
 deferred region lifted, `sheet_for` reading only the head on screen, the restorer wait with no
 timer, and a failed restorer load counted as in; each was caught.
+
+The devtools dock's rig, DevtoolsDock, runs in the browser too, in core's browser project (core's
+tests read devtools' source): the code it walks is the real launcher (devtools `ui.ts`), the real
+dock (`Devtools.svelte`, mounted by the real `mount_app`) and its real Page tab (`PageTab.svelte`,
+reading the page through the real `read_page`, a real page beacon and the real hook record). Each
+walk loads a launcher of its own (`ui.ts` under a query of the walk's, so its one dock is the walk's),
+installed as the dev server's boot installs it, with no layout saved and the beacon started again.
+The visitor's steps are real: a click on the launcher (the plain button before the dock's code is
+in, the dock's own after) and a press on a tab. The world's steps are the rig's: the dev server's own
+load waits on its timer and the browser's idle callback (a second timer where WebKit has none), each
+held until the design's idle step; the dock's code download is held (a stand-in for `import_again`,
+the one module the rig mocks) until the design lands it or fails it; the dock's 0.7 s refresh is held
+and fired at the design's refresh; a finding comes as a warning the rig hands to the real beacon
+(`beacon_warning`, a code of its own: no real Svelte warning is raised), and the router's swap as the `navigated` hook the dock's record keeps (a tick of the clock
+after the last finding, so the swap cuts it off as a real one does). After each step it compares the
+launcher (its button and label, the download out, the dock mounted), the dev server's load still to
+come, whether the window is open, the refreshes running, the tab pressed, and, while the Page tab is
+on screen, the page its note names and how many of the page's findings since its swap it lists; a
+failed download must say `devtools_dock_load_failed` once and the button must come back (the fresh
+URL of the next ask is `import_again`'s, which the rig mocks). Its walks at the rig's sizes (244 walks,
+3 to 4 s), its forks (560 walks, about 7 s) and its walks told apart run in `formal-rig`, none in
+`check` (`formal-devtools-dock-forks.test.ts` holds the walks at the rig's sizes, in the job's first
+part); they pass in all three engines. The dock's code (`ui.ts`, `ui-app.ts`, `Devtools.svelte`,
+`PageTab.svelte`, `page.ts`, the hook record and the beacon) is that job's input. It was proved by
+breaking the real code by hand: the Page tab's read not keyed on the refresh, a close that leaves the
+refresh running, and a dock that opens only for a press its code lands under; each was caught.
 
 The scroll hold's rig, ScrollHold, runs in all three engines, in core's browser project: the code it
 walks is the real `hold_scroll` (`router-nav.ts`) on a page the rig builds, islands above the saved
@@ -904,7 +931,7 @@ Only a model with a `rig` has its `today` held to the code. Every other model sa
 (`unrigged`), and its `today` is what was read from the code by hand, which nothing checks. The
 type says it (a model has a `rig` or an `unrigged`, never both, never neither), and `pnpm formal`
 prints which, per model. Today RegionWake, KeptFacts, DevServers, CookieCarry, Navigation, History,
-HistoryPlace, SoftRefresh, FormContinuity, PageSheets, ScrollHold, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint, Queue,
+HistoryPlace, SoftRefresh, FormContinuity, PageSheets, DevtoolsDock, ScrollHold, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint, Queue,
 Outbox, Mailbox, Scope, Flights, Stage, World, Cache, CacheNotices, Registry, KeyedRegistry and
 Policy have a rig: the other machine models, RegionHole, PageRetry, HydrateDrain and PageLookup are
 unrigged.
@@ -1517,6 +1544,33 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   one lifecycle is a write's notice batched to the next microtask, and its one ordering race (a
   plain script that asks a name before any build created it) is ruled out by the docs ("call it
   after an island that uses the contract has loaded").
+
+## The devtools' designs
+
+- **DevtoolsDock** (`designs/DevtoolsDock.tla`, from the dock's docs, `13-devtools/01-dock`): the
+  dock on the dev server and its Page tab. The page loads with the launcher's button up; once the
+  page is idle the dev server loads the dock's code itself, unless a click asked first. A click
+  before the code is in asks for it and for the dock to open as it comes; once the dock is in, a
+  click opens or closes its window. The download lands (the dock mounts, open when it was asked for)
+  or fails (the button comes back, and the next click asks again). The open window shows the Lens
+  tab first; the visitor presses another. While it is open a refresh runs (owed), and the Page tab
+  reads the page as it comes on screen and at each refresh. Meanwhile a finding comes, and the
+  router swaps in another page. It says the dock opens as its code comes exactly when it was asked
+  for (`OpensAsAsked`), a failed download leaves the launcher ready to ask again (`AsksAgain`), one
+  refresh runs while the dock is open and none while it is closed (`OneLoop`), the Page tab is on
+  screen once pressed (`Shown`), and the Page tab comes to show the page's findings since its last
+  swap, of the page on screen (`Current`). 988 states, eight planted bugs. Main keeps every promise:
+  no bug found. So no state of the dock's lifecycle leaves the Page tab blank for good, and #2892 (a
+  WebKit run whose Page tab showed no findings or vitals for 55 s) is not one of these orders: the
+  rig walks them all in WebKit too. It does not say: Alt+O and the close button (the same as a
+  click), a press the dock's code lands under (`e2e/devtools.spec.ts`), a dock left open as the page
+  loads, a build's lazy dock and its switch, an island's card (it replaces the tab until _back_), the
+  other tabs, the styles and cache checks the Page tab runs as it opens, a dock with `csr = true` (its
+  Page tab alone), a page with no beacon, an unmeasured page and a read of the page that throws (the
+  tab says so: `devtools-page-tab-read.test.ts`; the beacon is always present in the rig), a real
+  Svelte warning reaching the beacon (the rig hands it one), a failed download asking again under a
+  fresh URL (`import_again`'s, mocked in the rig), and any timer of the dock's other than the 0.7 s
+  refresh (`OneLoop` counts that one only).
 
 ## Decisions
 

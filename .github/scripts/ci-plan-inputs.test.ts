@@ -117,7 +117,7 @@ test('a PR that changes only the CI graph (its workflows or scripts) plans every
 	assert.deepEqual(turbo_scope('affected'), ['--affected']);
 });
 
-test('the formal rig job runs nightly and when the formal area, a rig, or the server rig’s or the router rig’s code changes, not for the rest of the browser runtime', () => {
+test('the formal rig job runs nightly and when the formal area, a rig, or the server rig’s, the router rig’s or the devtools dock rig’s code changes, not for the rest of the browser runtime', () => {
 	for (const f of [
 		'internal/formal/designs/RegionWake.tla',
 		'internal/formal/src/rigs.ts',
@@ -156,6 +156,19 @@ test('the formal rig job runs nightly and when the formal area, a rig, or the se
 		'packages/core/test/browser/formal-page-sheets-rig.ts',
 		'packages/core/test/browser/formal-page-sheets-forks.test.ts',
 		'packages/core/test/browser/formal-page-sheets-apart.test.ts',
+		'packages/core/test/browser/formal-devtools-dock-rig.ts',
+		'packages/core/test/browser/formal-devtools-dock-forks.test.ts',
+		'packages/core/test/browser/formal-devtools-dock-apart.test.ts',
+		'packages/devtools/src/devtools/ui.ts',
+		'packages/devtools/src/devtools/ui-app.ts',
+		'packages/devtools/src/devtools/Devtools.svelte',
+		'packages/devtools/src/devtools/PageTab.svelte',
+		'packages/devtools/src/devtools/page.ts',
+		'packages/devtools/src/devtools/hook-record.ts',
+		'packages/devtools/src/devtools/hook-entries.ts',
+		'packages/devtools/src/profiler/amondin.ts',
+		'packages/devtools/src/profiler/amondin-standalone.ts',
+		'packages/insights/src/page-insights.ts',
 		'packages/core/test/browser/formal-scroll-hold-rig.ts',
 		'packages/core/test/browser/formal-scroll-hold-forks.test.ts',
 		'packages/core/test/browser/formal-scroll-hold-apart.test.ts',
@@ -192,6 +205,7 @@ test('the formal rig job runs nightly and when the formal area, a rig, or the se
 		'packages/core/test/browser/x.test.ts',
 		'packages/core/test/render-page-kept.test.ts',
 		'packages/federation/test/thaw-send.test.ts',
+		'packages/devtools/src/devtools/LensTab.svelte',
 		'packages/machine/test/random.test.ts'
 	])
 		assert.equal(formal_rig_job('pull_request', 'affected', [f]), false, f);
