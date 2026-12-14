@@ -125,7 +125,12 @@ export function rig_setup(): void {
 		document,
 		'addEventListener',
 		(add) =>
-			function (this: Document, type, fn, options) {
+			function (
+				this: Document,
+				type: string,
+				fn: EventListenerOrEventListenerObject,
+				options?: boolean | AddEventListenerOptions
+			) {
 				if (arming && type === 'ogygia:hydrated') restoring.push([fn, capture_of(options)]);
 				return add.call(this, type, fn, options);
 			}
@@ -135,7 +140,12 @@ export function rig_setup(): void {
 		document,
 		'removeEventListener',
 		(remove) =>
-			function (this: Document, type, fn, options) {
+			function (
+				this: Document,
+				type: string,
+				fn: EventListenerOrEventListenerObject,
+				options?: boolean | EventListenerOptions
+			) {
 				if (type === 'ogygia:hydrated') {
 					const capture = capture_of(options);
 					restoring = restoring.filter(([f, c]) => f !== fn || c !== capture);
