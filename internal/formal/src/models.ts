@@ -3036,5 +3036,80 @@ export const MODELS: readonly Model[] = [
 					'it leaves the design stuck: from where it forks no walk reaches a rest, so none can be drawn. The main walks wait for each ended refresh to settle, and code whose promise never settles fails there'
 			}
 		}
+	},
+	{
+		name: 'FormContinuity',
+		code: [
+			'packages/core/src/runtime/form-continuity.ts',
+			'packages/core/src/runtime/router-nav.ts'
+		],
+		states: 1058,
+		constants: { Pages: '{"p1", "p2"}', MaxTypes: '2', MaxNavs: '2' },
+		invariants: ['EndsWhenLeft'],
+		properties: ['AsLeft', 'WhileOpen'],
+		liveness: ['Closes'],
+		bugs: [
+			{
+				name: 'path_only',
+				breaks: 'AsLeft',
+				what: "a field is saved under the page's path alone: two pages that differ only by their query share their fields, and what was typed on one comes back on the other"
+			},
+			{
+				name: 'restores_asked',
+				breaks: 'AsLeft',
+				what: 'a navigation that redirects gives back the fields of the page it asked for, not of the page it lands on'
+			},
+			{
+				name: 'keeps_stale',
+				breaks: 'AsLeft',
+				what: 'a field put back to what the server sent leaves what was saved before in place: an old value comes back after the visitor cleared it'
+			},
+			{
+				name: 'snapshots_at_click',
+				breaks: 'AsLeft',
+				what: 'the fields are saved at the click, not as the page goes: what the visitor typed while the next page loaded is lost'
+			},
+			{
+				name: 'skips_hydrated',
+				breaks: 'WhileOpen',
+				what: 'the restore only hears islands that wake later: an island hydrated as the page goes in never gets its field back'
+			},
+			{
+				name: 'misses_waking',
+				breaks: 'WhileOpen',
+				what: 'the restore only fills islands hydrated as the page goes in: an island that wakes a moment later never gets its field back'
+			},
+			{
+				name: 'late_restore',
+				breaks: 'WhileOpen',
+				what: 'the restore keeps listening once its window closed: an island that wakes long after gets an old value over what its page now shows'
+			},
+			{
+				name: 'window_outlives_page',
+				breaks: 'EndsWhenLeft',
+				what: "leaving a page for one with no fields saved leaves the restore window open: the fields of the page left are given to the next page's islands as they wake (#235)"
+			},
+			{
+				name: 'rearms',
+				breaks: 'Closes',
+				what: 'the window waits another while each time it ends with an island still waking: an island that never wakes keeps it open for ever'
+			},
+			{
+				name: 'never_closes',
+				breaks: DEADLOCK,
+				what: "the window's timer never fires: the restore listens for ever on a page the visitor stays on"
+			}
+		],
+		today: [],
+		rig: {
+			sizes: { Pages: '{"p1", "p2"}', MaxTypes: '2', MaxNavs: '2' },
+			rests: (s) => !(s.nav as { out: boolean }).out && !(s.window as { open: boolean }).open,
+			test: 'packages/core/test/browser/formal-form-continuity-forks.test.ts',
+			apart: 'packages/core/test/browser/formal-form-continuity-apart.test.ts',
+			unseen: {
+				never_closes:
+					"it leaves the window open for ever: from where it forks no walk reaches a rest, so none can be drawn. The main walks close each window at the design's step, and code whose timer never fires fails there"
+			}
+		}
 	}
 ];

@@ -372,36 +372,37 @@ state graph, and after each step compares what the code shows with the design's 
   states. Decide from the docs which one is wrong: the code (a real bug, proved first, below) or
   the design (fix it, and say why in the PR).
 
-| Design        | Rig test                                                        | Sizes                                                  | States | Steps | Walks |
-| ------------- | --------------------------------------------------------------- | ------------------------------------------------------ | ------ | ----- | ----- |
-| RegionWake    | `packages/core/test/browser/formal-region-wake.test.ts`         | 2 regions, 2 visits, 1 leave and 1 render again in all | 23709  | 38233 | 5916  |
-| KeptFacts     | `packages/core/test/formal-kept-facts.test.ts`                  | 1 visitor, 1 write, 1 page view, a keep of 1 tick      | 470    | 3175  | 387   |
-| DevServers    | `packages/compiler/test/formal-dev-servers.test.ts`             | 1 plugin, 2 servers, 1 build                           | 169    | 845   | 118   |
-| CookieCarry   | `packages/core/test/formal-cookie-carry.test.ts`                | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 2688  |
-| Navigation    | `packages/core/test/browser/formal-navigation.test.ts`          | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 1757  |
-| History       | `packages/core/test/browser/formal-history-forks.test.ts`       | 2 pages, 5 steps of the visitor's or the app's         | 7794   | 45335 | 9085  |
-| HistoryPlace  | `packages/core/test/browser/formal-history-place-forks.test.ts` | 5 steps of the visitor's or the app's                  | 9870   | 71271 | 10531 |
-| SoftRefresh   | `packages/core/test/browser/formal-soft-refresh-forks.test.ts`  | 2 pages, 2 refreshes, 2 navigations                    | 3488   | 5404  | 1881  |
-| ScrollHold    | `packages/core/test/browser/formal-scroll-hold.test.ts`         | 2 islands above the saved place, 2 page heights        | 307    | 2013  | 417   |
-| RewriteScan   | `packages/rewrite/test/formal-rewrite-scan.test.ts`             | 7 pieces of markup, 3 elements deep                    | 3476   | 6851  | 2905  |
-| SignedHop     | `packages/federation/test/formal-signed-hop.test.ts`            | 1 call, 2 deliveries, a memory of 1, 2 ticks           | 313    | 1285  | 981   |
-| PeerMount     | `packages/federation/test/formal-peer-mount.test.ts`            | 2 reads, 1 change of the peer, 1 origin, no POST       | 947    | 5511  | 2671  |
-| ThawNotices   | `packages/federation/test/formal-thaw-notices.test.ts`          | 2 peers, 4 tries                                       | 741    | 1937  | 473   |
-| DeployThaw    | `packages/federation/test/formal-deploy-thaw.test.ts`           | 2 peers, 10 rounds                                     | 676    | 1147  | 319   |
-| PeerProbe     | `packages/federation/test/formal-peer-probe.test.ts`            | 2 GETs, 1 timer, 1 caller's signal (fixed by design)   | 253    | 666   | 165   |
-| PeerEndpoint  | `packages/federation/test/formal-peer-endpoint.test.ts`         | 2 origins, 1 renewal each                              | 241    | 445   | 91    |
-| Queue         | `packages/machine/test/formal-queue.node.test.ts`               | 2 jobs, 1 place                                        | 554    | 1133  | 408   |
-| Outbox        | `packages/machine/test/formal-outbox.node.test.ts`              | 2 items, 2 tries                                       | 1466   | 2996  | 1528  |
-| Mailbox       | `packages/machine/test/formal-mailbox.node.test.ts`             | 2 handlers, 1 wait each                                | 1492   | 2651  | 1014  |
-| Scope         | `packages/machine/test/formal-scope.node.test.ts`               | 4 scopes, 2 cleanups                                   | 6110   | 11205 | 2268  |
-| Flights       | `packages/machine/test/formal-flights.node.test.ts`             | 2 callers, 2 flights, 2 tries                          | 3739   | 12675 | 4851  |
-| Stage         | `packages/machine/test/formal-stage.node.test.ts`               | 3 steps given                                          | 2506   | 3801  | 871   |
-| World         | `packages/machine/test/formal-world.node.test.ts`               | 3 keys, 2 kept, 3 moves                                | 585    | 584   | 512   |
-| Cache         | `packages/machine/test/formal-cache.node.test.ts`               | 3 keys, 1 pinned, a max of 2, 3 values, 1 stamp        | 2095   | 7403  | 3508  |
-| CacheNotices  | `packages/machine/test/formal-cache.node.test.ts`               | 3 keys, a max of 2, 3 values                           | 9581   | 14392 | 2769  |
-| Registry      | `packages/machine/test/formal-registry.node.test.ts`            | 2 owners, 2 adds                                       | 2302   | 7448  | 2207  |
-| KeyedRegistry | `packages/machine/test/formal-registry.node.test.ts`            | 2 owners, 2 keys, 3 sets                               | 6484   | 15796 | 5536  |
-| Policy        | `packages/machine/test/formal-policy.node.test.ts`              | 4 tries, waits of 0 then 2, a deadline of 7 ticks      | 223    | 280   | 204   |
+| Design         | Rig test                                                          | Sizes                                                  | States | Steps | Walks |
+| -------------- | ----------------------------------------------------------------- | ------------------------------------------------------ | ------ | ----- | ----- |
+| RegionWake     | `packages/core/test/browser/formal-region-wake.test.ts`           | 2 regions, 2 visits, 1 leave and 1 render again in all | 23709  | 38233 | 5916  |
+| KeptFacts      | `packages/core/test/formal-kept-facts.test.ts`                    | 1 visitor, 1 write, 1 page view, a keep of 1 tick      | 470    | 3175  | 387   |
+| DevServers     | `packages/compiler/test/formal-dev-servers.test.ts`               | 1 plugin, 2 servers, 1 build                           | 169    | 845   | 118   |
+| CookieCarry    | `packages/core/test/formal-cookie-carry.test.ts`                  | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 2688  |
+| Navigation     | `packages/core/test/browser/formal-navigation.test.ts`            | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 1757  |
+| History        | `packages/core/test/browser/formal-history-forks.test.ts`         | 2 pages, 5 steps of the visitor's or the app's         | 7794   | 45335 | 9085  |
+| HistoryPlace   | `packages/core/test/browser/formal-history-place-forks.test.ts`   | 5 steps of the visitor's or the app's                  | 9870   | 71271 | 10531 |
+| SoftRefresh    | `packages/core/test/browser/formal-soft-refresh-forks.test.ts`    | 2 pages, 2 refreshes, 2 navigations                    | 3488   | 5404  | 1881  |
+| FormContinuity | `packages/core/test/browser/formal-form-continuity-forks.test.ts` | 2 pages, 2 values typed, 2 navigations                 | 1058   | 3010  | 1284  |
+| ScrollHold     | `packages/core/test/browser/formal-scroll-hold.test.ts`           | 2 islands above the saved place, 2 page heights        | 307    | 2013  | 417   |
+| RewriteScan    | `packages/rewrite/test/formal-rewrite-scan.test.ts`               | 7 pieces of markup, 3 elements deep                    | 3476   | 6851  | 2905  |
+| SignedHop      | `packages/federation/test/formal-signed-hop.test.ts`              | 1 call, 2 deliveries, a memory of 1, 2 ticks           | 313    | 1285  | 981   |
+| PeerMount      | `packages/federation/test/formal-peer-mount.test.ts`              | 2 reads, 1 change of the peer, 1 origin, no POST       | 947    | 5511  | 2671  |
+| ThawNotices    | `packages/federation/test/formal-thaw-notices.test.ts`            | 2 peers, 4 tries                                       | 741    | 1937  | 473   |
+| DeployThaw     | `packages/federation/test/formal-deploy-thaw.test.ts`             | 2 peers, 10 rounds                                     | 676    | 1147  | 319   |
+| PeerProbe      | `packages/federation/test/formal-peer-probe.test.ts`              | 2 GETs, 1 timer, 1 caller's signal (fixed by design)   | 253    | 666   | 165   |
+| PeerEndpoint   | `packages/federation/test/formal-peer-endpoint.test.ts`           | 2 origins, 1 renewal each                              | 241    | 445   | 91    |
+| Queue          | `packages/machine/test/formal-queue.node.test.ts`                 | 2 jobs, 1 place                                        | 554    | 1133  | 408   |
+| Outbox         | `packages/machine/test/formal-outbox.node.test.ts`                | 2 items, 2 tries                                       | 1466   | 2996  | 1528  |
+| Mailbox        | `packages/machine/test/formal-mailbox.node.test.ts`               | 2 handlers, 1 wait each                                | 1492   | 2651  | 1014  |
+| Scope          | `packages/machine/test/formal-scope.node.test.ts`                 | 4 scopes, 2 cleanups                                   | 6110   | 11205 | 2268  |
+| Flights        | `packages/machine/test/formal-flights.node.test.ts`               | 2 callers, 2 flights, 2 tries                          | 3739   | 12675 | 4851  |
+| Stage          | `packages/machine/test/formal-stage.node.test.ts`                 | 3 steps given                                          | 2506   | 3801  | 871   |
+| World          | `packages/machine/test/formal-world.node.test.ts`                 | 3 keys, 2 kept, 3 moves                                | 585    | 584   | 512   |
+| Cache          | `packages/machine/test/formal-cache.node.test.ts`                 | 3 keys, 1 pinned, a max of 2, 3 values, 1 stamp        | 2095   | 7403  | 3508  |
+| CacheNotices   | `packages/machine/test/formal-cache.node.test.ts`                 | 3 keys, a max of 2, 3 values                           | 9581   | 14392 | 2769  |
+| Registry       | `packages/machine/test/formal-registry.node.test.ts`              | 2 owners, 2 adds                                       | 2302   | 7448  | 2207  |
+| KeyedRegistry  | `packages/machine/test/formal-registry.node.test.ts`              | 2 owners, 2 keys, 3 sets                               | 6484   | 15796 | 5536  |
+| Policy         | `packages/machine/test/formal-policy.node.test.ts`                | 4 tries, waits of 0 then 2, a deadline of 7 ticks      | 223    | 280   | 204   |
 
 The server's rig, KeptFacts, runs in Node, in core's `node` project: the code it walks is ogygia's
 handle and the page render's kept facts, which need no browser. Its plans are drawn in the test
@@ -553,6 +554,27 @@ code as that job's input. It was proved by breaking the real code by hand: a nav
 that leaves the refresh's machine as it was (a refresh still out once the next page went in) was
 caught at the navigation's step; a refresh that merges a page redirected to another page, and one
 that reloads for a non-2xx Kit answer, were each caught at the refresh's answer.
+
+The form continuity rig, FormContinuity, runs in the browser too, in Chromium alone: the code it
+walks is the real `snapshot_forms` and `arm_form_restore`, called by a real `SpaRouter`'s commit,
+one of each walk's own, started as the soft refresh's rig starts it, under a path of the walk's own
+(the store of saved fields is the module's, so an earlier walk's are never this walk's). Each page is
+one island with one text field. The visitor's steps are real: a value typed into the field, the
+field cleared, a click on a link. Each page fetch is held until the design lands it, then answered
+with the page it lands on (redirected when that is not the page asked), its island hydrated already
+or still waking. The boot link's morph is off, so the swap brings each page's own markup. An island
+wakes as the runtime wakes one: marked hydrated, it says `ogygia:hydrated`. The restore window's
+timer (`RESTORE_WINDOW_MS`, now exported for the rig) is held and fired at the design's step that
+closes the window; every other timer is the browser's. After each step it compares the page on
+screen and the address, the field's value, whether the island is hydrated, the navigation machine's
+state, the page fetches out and the restore window's timers pending. Its walks at the rig's sizes
+(1284 walks, 5 s), its forks (1526 walks, 6 s) and its walks told apart run in `formal-rig`, none in
+`check` (`formal-form-continuity-forks.test.ts` holds the walks at the rig's sizes, in the job's
+first part); `form-continuity.ts` joins the router's rig code as that job's input. It was proved by
+breaking the real code by hand: no restore of an island hydrated as the page goes in, no
+`ogygia:hydrated` listener, a page left with its field as the server sent it that keeps what was
+saved, a window the next page leaves open when it has no fields saved, and the router arming the
+restore under the address asked rather than the page it landed on; each was caught.
 
 The scroll hold's rig, ScrollHold, runs in all three engines, in core's browser project: the code it
 walks is the real `hold_scroll` (`router-nav.ts`) on a page the rig builds, islands above the saved
@@ -848,7 +870,7 @@ Only a model with a `rig` has its `today` held to the code. Every other model sa
 (`unrigged`), and its `today` is what was read from the code by hand, which nothing checks. The
 type says it (a model has a `rig` or an `unrigged`, never both, never neither), and `pnpm formal`
 prints which, per model. Today RegionWake, KeptFacts, DevServers, CookieCarry, Navigation, History,
-HistoryPlace, SoftRefresh, ScrollHold, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint, Queue,
+HistoryPlace, SoftRefresh, FormContinuity, ScrollHold, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint, Queue,
 Outbox, Mailbox, Scope, Flights, Stage, World, Cache, CacheNotices, Registry, KeyedRegistry and
 Policy have a rig: the other machine models, RegionHole, PageRetry, HydrateDrain and PageLookup are
 unrigged.
@@ -1218,6 +1240,29 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   Forward, a click its guard cancels (the guard runs before the navigation is out), an error answer
   that is not ogygia's, devalue that fails to load, or the router-less page (`router: false`, the
   same `invalidate_all` with the address bar for the page on screen).
+- **FormContinuity** (`designs/FormContinuity.tla`, from the JSDoc of `snapshot_forms` and
+  `arm_form_restore` in `packages/core/src/runtime/form-continuity.ts` and the core changelog): form
+  continuity across the SPA router's navigations. Each page has one island with one field, the same
+  island on every page (the worst case: a field kept under one page could land in another's). The
+  visitor types into a hydrated island's field or clears it, and clicks a link; the server's answer
+  may redirect it. The page goes in in one step (the network's answer and the router's commit are
+  the world's, so nothing owes them): the field left is saved under the page's path and query, or
+  the page's saved field is dropped when the field holds what the server sent; the body is swapped;
+  the restore is armed for the page it lands on, giving an island hydrated already its field at
+  once and, when the page has one saved, opening the restore window for islands that wake later,
+  until its timer closes it. It says a value given back on a page is the one the visitor left there
+  last (`AsLeft`: two pages that differ by their query, a redirect, a field cleared, and typing
+  while the next page loads each break it when planted), an island hydrated as its page goes in, or
+  waking while the window is open, gets its field back, and one waking after gets nothing
+  (`WhileOpen`), the window open is the page on screen's (`EndsWhenLeft`,
+  [#235](https://github.com/ogygiajs/ogygia/issues/235)), and the window closes (`Closes`). Main
+  keeps every one. It does not say: which fields are kept (kinds, secrets and `autocomplete`, held
+  by the form-continuity unit tests), which island and copy a field goes back to
+  (`form-restore-region-identity.test.ts`), the input and change events a restore fires (app code),
+  the twenty pages the store keeps, the morph that keeps an island live across the swap with its
+  field, typing into an island before it wakes (its wake then gives the saved field back over what
+  was typed), a navigation handed to the browser, a click while a navigation is out, a soft
+  refresh, or a Back or Forward (the same commit as a click).
 - **ScrollHold** (`designs/ScrollHold.tla`, from the JSDoc of `hold_scroll` and `SCROLL_HOLD_MS` in
   `packages/core/src/runtime/router-nav.ts` and the router docs' page swaps): a Back or Forward's
   hold on where its page is. The page goes back to the saved place at once, as near as its height
