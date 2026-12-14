@@ -164,10 +164,25 @@ const FEDERATION_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/postrender/src/memory-store.ts'
 ]);
 
+/** The code the devtools dock's rig (DevtoolsDock) drives: the launcher, the dock, its Page tab and
+ *  what the tab reads (the page beacon and the hook record). Its walks run only in `formal-rig`, so
+ *  a change to it runs that job too. */
+const DEVTOOLS_RIG_CODE: ReadonlySet<string> = new Set([
+	'packages/devtools/src/devtools/ui.ts',
+	'packages/devtools/src/devtools/ui-app.ts',
+	'packages/devtools/src/devtools/Devtools.svelte',
+	'packages/devtools/src/devtools/PageTab.svelte',
+	'packages/devtools/src/devtools/page.ts',
+	'packages/devtools/src/devtools/hook-record.ts',
+	'packages/devtools/src/devtools/hook-entries.ts',
+	'packages/devtools/src/profiler/amondin.ts',
+	'packages/devtools/src/profiler/amondin-standalone.ts'
+]);
+
 /** The files the `formal-rig` job's walks check apart from the runtime (internal/notes/FORMAL.md):
  *  the formal area, the rigs themselves (their walks, the browser's and the server's, their
  *  fixtures, the setup that renders their server markup, the config that draws their plans), and
- *  the server rig's, the router rig's and the federation rig's code, and the machine primitives the machine rigs walk. A change to the rest of the browser runtime is
+ *  the server rig's, the router rig's, the devtools dock rig's and the federation rig's code, and the machine primitives the machine rigs walk. A change to the rest of the browser runtime is
  *  walked by the rigs at their own sizes, in `check`, on every pull request; the long walks see it
  *  nightly. */
 function formal_rig_input(f: string): boolean {
@@ -177,6 +192,7 @@ function formal_rig_input(f: string): boolean {
 		/^packages\/core\/test\/browser\/fixtures\/(rig-[^/]+\.ts|RigProbe\.svelte)$/.test(f) ||
 		SERVER_RIG_CODE.has(f) ||
 		ROUTER_RIG_CODE.has(f) ||
+		DEVTOOLS_RIG_CODE.has(f) ||
 		FEDERATION_RIG_CODE.has(f) ||
 		/^packages\/federation\/test\/formal-(peer-mount|thaw-notices|deploy-thaw|peer-probe|peer-endpoint)[^/]*\.ts$/.test(
 			f

@@ -271,6 +271,13 @@ export const LEAST: Readonly<Record<string, Readonly<Record<string, Least>>>> = 
 	SoftRefresh: { Pages: { whole: 2 }, MaxCalls: 2, MaxNavs: 2 },
 	FormContinuity: { Pages: { whole: 2 }, MaxTypes: 2, MaxNavs: 2 },
 	PageSheets: { Pages: { whole: 2 }, MaxNavs: 2, MaxHoles: 1 },
+	DevtoolsDock: {
+		Pages: { whole: 2 },
+		Tabs: { by_name: 2, why: 'the Page tab reads the page; the Lens tab stands for every other' },
+		MaxClicks: 3,
+		MaxMeasures: 2,
+		MaxNavs: 2
+	},
 	DeployThaw: {
 		Peers: { whole: 2 },
 		Rounds: {

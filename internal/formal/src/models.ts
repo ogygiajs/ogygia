@@ -3173,5 +3173,83 @@ export const MODELS: readonly Model[] = [
 					"it only takes a step away (the wait's timer firing) and leaves the wait stuck: its graph has no end, so no plan can be drawn. The main walks fire each wait's timer at the design's step, and code with no timer fails there (no restorer wait timer is pending)"
 			}
 		}
+	},
+	{
+		name: 'DevtoolsDock',
+		code: [
+			'packages/devtools/src/devtools/ui.ts',
+			'packages/devtools/src/devtools/Devtools.svelte',
+			'packages/devtools/src/devtools/PageTab.svelte'
+		],
+		states: 988,
+		constants: {
+			Pages: '{"p1", "p2"}',
+			Tabs: '{"lens", "page"}',
+			MaxClicks: '3',
+			MaxMeasures: '2',
+			MaxNavs: '2'
+		},
+		invariants: ['OneLoop', 'Shown'],
+		properties: ['OpensAsAsked', 'AsksAgain'],
+		liveness: ['Current'],
+		bugs: [
+			{
+				name: 'click_lost',
+				breaks: 'OpensAsAsked',
+				what: "a click on the launcher while the dev server's own load of the dock's code is out is not kept: the dock comes in closed, and the click did nothing"
+			},
+			{
+				name: 'idle_opens',
+				breaks: 'OpensAsAsked',
+				what: "the dock opens as its code comes in, though nobody asked: the dev server's own load covers the page with it"
+			},
+			{
+				name: 'fail_sticks',
+				breaks: 'AsksAgain',
+				what: 'a failed download of the dock leaves the launcher loading: a click asks for nothing more (#201)'
+			},
+			{
+				name: 'close_keeps_loop',
+				breaks: 'OneLoop',
+				what: 'closing the dock leaves its refresh running: the closed dock re-reads the page every 0.7 s'
+			},
+			{
+				name: 'double_loop',
+				breaks: 'OneLoop',
+				what: 'a dock that opens as its code comes in starts its refresh twice'
+			},
+			{
+				name: 'tab_lost',
+				breaks: 'Shown',
+				what: 'pressing the Page tab marks it pressed and leaves the tab before on screen'
+			},
+			{
+				name: 'reads_once',
+				breaks: 'Current',
+				what: 'the Page tab reads the page once, as it comes on screen: a finding that comes later, or a page the router swaps in, never shows'
+			},
+			{
+				name: 'no_loop_on_start',
+				breaks: DEADLOCK,
+				what: 'a dock that opens as its code comes in starts no refresh: its Page tab never reads the page again'
+			}
+		],
+		today: [],
+		rig: {
+			sizes: {
+				Pages: '{"p1", "p2"}',
+				Tabs: '{"lens", "page"}',
+				MaxClicks: '3',
+				MaxMeasures: '1',
+				MaxNavs: '1'
+			},
+			rests: (s) => s.dock !== 'loading',
+			test: 'packages/core/test/browser/formal-devtools-dock-forks.test.ts',
+			apart: 'packages/core/test/browser/formal-devtools-dock-apart.test.ts',
+			unseen: {
+				reads_once:
+					"it only takes a step away (the refresh's read of the page) and leaves the Page tab as it was: no walk of its graph can tell it from code that reads. The main walks fire each refresh at the design's step, and code that reads once fails there (the tab shows the view before)"
+			}
+		}
 	}
 ];
