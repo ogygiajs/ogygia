@@ -19,7 +19,8 @@
 \* dock's code lands under (e2e/devtools.spec.ts), a dock left open as the page loads (a load like
 \* the dev server's, asked for), a build's lazy dock and the devtools switch, an island's card
 \* (it replaces the tab until *back*), the other tabs' content, and the styles and cache checks the
-\* Page tab runs as it opens.
+\* Page tab runs as it opens, a dock with `csr = true` (its Page tab alone), and a page with no
+\* beacon, an unmeasured page or a failed read (the beacon is always present in the rig).
 EXTENDS Prelude, Planted
 
 CONSTANTS Pages, Tabs, MaxClicks, MaxMeasures, MaxNavs

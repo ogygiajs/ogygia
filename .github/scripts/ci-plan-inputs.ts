@@ -176,7 +176,8 @@ const DEVTOOLS_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/devtools/src/devtools/hook-record.ts',
 	'packages/devtools/src/devtools/hook-entries.ts',
 	'packages/devtools/src/profiler/amondin.ts',
-	'packages/devtools/src/profiler/amondin-standalone.ts'
+	'packages/devtools/src/profiler/amondin-standalone.ts',
+	'packages/insights/src/page-insights.ts'
 ]);
 
 /** The files the `formal-rig` job's walks check apart from the runtime (internal/notes/FORMAL.md):

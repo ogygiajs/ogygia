@@ -12,8 +12,9 @@
  * the dev server's own load waits on its timer and the browser's idle callback, both held until
  * the design's idle step; the dock's code download (`import_again`'s load) is held until the design
  * lands it or fails it; the dock's refresh timer is held and fired at the design's refresh; a
- * finding comes as a Svelte hydration warning the real beacon records, and the router's swap as the
- * `navigated` hook the dock's real record keeps.
+ * finding comes as a warning the rig hands to the real beacon (`beacon_warning`, with a code of its
+ * own: no real Svelte warning is raised), and the router's swap as the `navigated` hook the dock's
+ * real record keeps.
  *
  * What it compares, after each step: the launcher (its button and its label, the download out, the
  * dock mounted), the dev server's load still to come, whether the window is open, the refreshes
@@ -297,7 +298,7 @@ function seen(root: ShadowRoot) {
 	const mounted = root.querySelector('[data-og-panel-toggle].launch') !== null;
 	const button = root.querySelector('button[data-og-panel-toggle]:not(.launch)');
 	const win = root.querySelector('[data-og-win]');
-	const page_tab = root.querySelector('[data-og-vitals]') !== null;
+	const page_tab = root.querySelector('[data-og-vitals] .vital') !== null;
 	const warned = root.querySelector(
 		'[data-og-page-findings] li[data-code="svelte-hydration-warning"]'
 	);

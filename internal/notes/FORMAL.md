@@ -622,13 +622,14 @@ in, the dock's own after) and a press on a tab. The world's steps are the rig's:
 load waits on its timer and the browser's idle callback (a second timer where WebKit has none), each
 held until the design's idle step; the dock's code download is held (a stand-in for `import_again`,
 the one module the rig mocks) until the design lands it or fails it; the dock's 0.7 s refresh is held
-and fired at the design's refresh; a finding comes as a Svelte hydration warning the real beacon
-records, and the router's swap as the `navigated` hook the dock's record keeps (a tick of the clock
+and fired at the design's refresh; a finding comes as a warning the rig hands to the real beacon
+(`beacon_warning`, a code of its own: no real Svelte warning is raised), and the router's swap as the `navigated` hook the dock's record keeps (a tick of the clock
 after the last finding, so the swap cuts it off as a real one does). After each step it compares the
 launcher (its button and label, the download out, the dock mounted), the dev server's load still to
 come, whether the window is open, the refreshes running, the tab pressed, and, while the Page tab is
 on screen, the page its note names and how many of the page's findings since its swap it lists; a
-failed download must say `devtools_dock_load_failed` once. Its walks at the rig's sizes (244 walks,
+failed download must say `devtools_dock_load_failed` once and the button must come back (the fresh
+URL of the next ask is `import_again`'s, which the rig mocks). Its walks at the rig's sizes (244 walks,
 3 to 4 s), its forks (560 walks, about 7 s) and its walks told apart run in `formal-rig`, none in
 `check` (`formal-devtools-dock-forks.test.ts` holds the walks at the rig's sizes, in the job's first
 part); they pass in all three engines. The dock's code (`ui.ts`, `ui-app.ts`, `Devtools.svelte`,
@@ -1564,8 +1565,12 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   rig walks them all in WebKit too. It does not say: Alt+O and the close button (the same as a
   click), a press the dock's code lands under (`e2e/devtools.spec.ts`), a dock left open as the page
   loads, a build's lazy dock and its switch, an island's card (it replaces the tab until _back_), the
-  other tabs, the styles and cache checks the Page tab runs as it opens, and a read of the page that
-  throws or finds no beacon (the tab says so: `devtools-page-tab-read.test.ts`).
+  other tabs, the styles and cache checks the Page tab runs as it opens, a dock with `csr = true` (its
+  Page tab alone), a page with no beacon, an unmeasured page and a read of the page that throws (the
+  tab says so: `devtools-page-tab-read.test.ts`; the beacon is always present in the rig), a real
+  Svelte warning reaching the beacon (the rig hands it one), a failed download asking again under a
+  fresh URL (`import_again`'s, mocked in the rig), and any timer of the dock's other than the 0.7 s
+  refresh (`OneLoop` counts that one only).
 
 ## Decisions
 
