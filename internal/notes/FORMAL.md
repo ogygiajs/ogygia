@@ -602,12 +602,13 @@ page fetches out, the restorer waits' timers pending, the builds held, the pages
 browser, each page sheet's copies in the head and how many of them the page owns, and whether the
 element on screen has its sheet. Its walks at the rig's sizes (306 walks, under a second), its forks
 (252 walks, under a second) and its walks told apart run in `formal-rig`, none in `check`
-(`formal-page-sheets-forks.test.ts` holds the walks at the rig's sizes, in the job's first part);
-rewrite's `restore.ts` joins the router's rig code as that job's input. It was proved by breaking
-the real code by hand: the restorer's head step moving an incoming page's sheets into the head on
-screen, the commit's merge ignoring a copy a deferred region lifted, `sheet_for` reading only the
-head on screen, the restorer wait with no timer, and a failed restorer load counted as in; each was
-caught.
+(`formal-page-sheets-forks.test.ts` holds the walks at the rig's sizes, in the job's first part).
+The rig takes the wait's length from the code (`RESTORER_WAIT_MS`), so the 3 s the promise names is
+held by its own test, `router-restorer-wait.node.test.ts`; rewrite's `restore.ts` joins the router's
+rig code as that job's input. It was proved by breaking the real code by hand: the restorer's head
+step moving an incoming page's sheets into the head on screen, the commit's merge ignoring a copy a
+deferred region lifted, `sheet_for` reading only the head on screen, the restorer wait with no
+timer, and a failed restorer load counted as in; each was caught.
 
 The scroll hold's rig, ScrollHold, runs in all three engines, in core's browser project: the code it
 walks is the real `hold_scroll` (`router-nav.ts`) on a page the rig builds, islands above the saved
@@ -1311,9 +1312,9 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   (`OneCopy`), the element on screen has its sheet (`Finds`), a navigation whose restorer did not
   come is a full page load (`FullLoad`), and the wait ends (`Ends`). Main keeps every promise: no
   bug found. It does not say: stylesheet links (preloaded inert before the swap), a sheet a region
-  places through the runtime (`place_sheet`, owned by the page), a region answer while a
-  navigation is out, the `:is()`-free selector itself (only an older engine tells it apart), a
-  template and a style under one key, the view transition, or a Back or Forward.
+  places through the runtime (`place_sheet`, owned by the page), the `:is()`-free selector itself
+  (only an older engine tells it apart), a template and a style under one key, the view
+  transition, or a Back or Forward.
 - **ScrollHold** (`designs/ScrollHold.tla`, from the JSDoc of `hold_scroll` and `SCROLL_HOLD_MS` in
   `packages/core/src/runtime/router-nav.ts` and the router docs' page swaps): a Back or Forward's
   hold on where its page is. The page goes back to the saved place at once, as near as its height

@@ -3170,7 +3170,7 @@ export const MODELS: readonly Model[] = [
 			apart: 'packages/core/test/browser/formal-page-sheets-apart.test.ts',
 			unseen: {
 				no_timer:
-					"it leaves the navigation waiting for ever: from where it forks no walk reaches a rest, so none can be drawn. The main walks fire each wait's timer at the design's step, and code with no timer fails there"
+					"it only takes a step away (the wait's timer firing) and leaves the wait stuck: its graph has no end, so no plan can be drawn. The main walks fire each wait's timer at the design's step, and code with no timer fails there (no restorer wait timer is pending)"
 			}
 		}
 	}

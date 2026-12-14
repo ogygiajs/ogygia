@@ -19,11 +19,11 @@
 \* navigation, its full load of the next page is out of this design: nothing more happens.
 \*
 \* Not modelled: stylesheet links (preloaded inert before the swap: their own rules), a sheet a
-\* deferred region places itself through the runtime (`place_sheet`, owned by the page), a region
-\* answer that comes while a navigation is out, the restorer's `:is()`-free selector itself (only an
-\* older engine tells it apart: rewrite's restore tests read the script), a template and a style
-\* under one key (the commit tells them apart by element: router-nav-claims.test.ts), the view
-\* transition, and Back or Forward (the same build and commit as a click).
+\* deferred region places itself through the runtime (`place_sheet`, owned by the page), the
+\* restorer's `:is()`-free selector itself (only an older engine tells it apart: rewrite's restore
+\* tests read the script), a template and a style under one key (the commit tells them apart by
+\* element: router-nav-claims.test.ts), the view transition, and Back or Forward (the same build and
+\* commit as a click).
 EXTENDS Prelude, Planted
 
 CONSTANTS Pages, MaxNavs, MaxHoles
