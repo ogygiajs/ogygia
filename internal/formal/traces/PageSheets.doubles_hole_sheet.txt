@@ -1,0 +1,45 @@
+PageSheets, with the planted bug doubles_hole_sheet: the commit adds its own copy of a page sheet a deferred region already lifted into the head: two copies
+It breaks OneCopy.
+
+1. It starts.
+     nav = [phase |-> "idle", to |-> "p1", restored |-> FALSE, found |-> FALSE]
+     styled = TRUE
+     laps = FALSE
+     navs = 0
+     screen = "p1"
+     restorer = "in"
+     last = [kind |-> "start", sheet |-> "none"]
+     holes = 0
+     cached = {"p1"}
+     given = "none"
+     live = [p1 |-> [page |-> 1, hole |-> 0, early |-> 0], p2 |-> [page |-> 0, hole |-> 0, early |-> 0]]
+2. Click.
+     nav: [phase |-> "idle", to |-> "p1", restored |-> FALSE, found |-> FALSE]
+       -> [phase |-> "fetch", to |-> "p2", restored |-> FALSE, found |-> FALSE]
+     navs: 0
+       -> 1
+     last: [kind |-> "start", sheet |-> "none"]
+       -> [kind |-> "click", sheet |-> "none"]
+3. Answer.
+     nav: [phase |-> "fetch", to |-> "p2", restored |-> FALSE, found |-> FALSE]
+       -> [phase |-> "built", to |-> "p2", restored |-> TRUE, found |-> TRUE]
+     last: [kind |-> "click", sheet |-> "none"]
+       -> [kind |-> "answer", sheet |-> "none"]
+     cached: {"p1"}
+       -> {"p1", "p2"}
+4. Hole.
+     last: [kind |-> "answer", sheet |-> "none"]
+       -> [kind |-> "hole", sheet |-> "p2"]
+     holes: 0
+       -> 1
+     live: [p1 |-> [page |-> 1, hole |-> 0, early |-> 0], p2 |-> [page |-> 0, hole |-> 0, early |-> 0]]
+       -> [p1 |-> [page |-> 1, hole |-> 0, early |-> 0], p2 |-> [page |-> 0, hole |-> 1, early |-> 0]]
+5. Commit.
+     nav: [phase |-> "built", to |-> "p2", restored |-> TRUE, found |-> TRUE]
+       -> [phase |-> "idle", to |-> "p2", restored |-> FALSE, found |-> FALSE]
+     screen: "p1"
+       -> "p2"
+     last: [kind |-> "hole", sheet |-> "p2"]
+       -> [kind |-> "commit", sheet |-> "none"]
+     live: [p1 |-> [page |-> 1, hole |-> 0, early |-> 0], p2 |-> [page |-> 0, hole |-> 1, early |-> 0]]
+       -> [p1 |-> [page |-> 0, hole |-> 0, early |-> 0], p2 |-> [page |-> 1, hole |-> 1, early |-> 0]]
