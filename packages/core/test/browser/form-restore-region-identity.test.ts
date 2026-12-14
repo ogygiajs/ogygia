@@ -191,6 +191,21 @@ describe('form continuity', () => {
 		expect([a!.checked, b!.checked]).toEqual([false, true]);
 	});
 
+	it('a radio group split over two islands keeps the saved pick when the island of the unchecked one wakes first', () => {
+		radios(['a']);
+		radios(['b'])[0]!.checked = true;
+		snapshot_forms(document.body, '/split');
+		for (const el of document.querySelectorAll('ogygia-region')) el.remove();
+
+		const [a] = radios(['a']);
+		const [b] = radios(['b']);
+		arm_form_restore('/split');
+		for (const radio of [a!, b!])
+			radio.parentElement!.dispatchEvent(new Event('ogygia:hydrated', { bubbles: true }));
+
+		expect([a!.checked, b!.checked]).toEqual([false, true]);
+	});
+
 	it("another page's restore opening ends this one's: one window at a time", () => {
 		const typed = region('/y.js');
 		typed.value = 'first page';
