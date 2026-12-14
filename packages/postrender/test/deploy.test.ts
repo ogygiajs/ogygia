@@ -212,6 +212,27 @@ describe('the build marker on a store that bills each write (Workers KV)', () =>
 		expect(marker?.kind === 'page' && marker.html).toBe('v3');
 	});
 
+	it('an old build’s check tried again after its evict failed, with nothing written, does not write over the marker a newer build wrote since', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const store = new MemoryStore();
+		const v1 = boot('v1', store);
+		await v1('/a/');
+		vi.spyOn(store, 'evictByTag').mockRejectedValueOnce(new Error('evict down'));
+		let now = 0;
+		vi.spyOn(clock, 'mono').mockImplementation(() => now);
+		boot('v2', store);
+		await expect(ask.lastBuild('v2')).rejects.toThrow('evict down');
+		await store.put(
+			'\0og:build',
+			{ kind: 'page', html: 'v3', headers: {}, created: 0 },
+			{ ttl: 60, tags: [] }
+		);
+		now = 30_000;
+		expect(await ask.lastBuild('v2')).toBe('v1');
+		const marker = await store.get('\0og:build');
+		expect(marker?.kind === 'page' && marker.html).toBe('v3');
+	});
+
 	it('a check tried again after the old build’s evict failed and the store lost its marker still drops the old build’s pages and writes this build', async () => {
 		vi.spyOn(console, 'warn').mockImplementation(() => {});
 		const store = new MemoryStore();

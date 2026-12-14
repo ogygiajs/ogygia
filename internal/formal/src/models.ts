@@ -2561,7 +2561,7 @@ export const MODELS: readonly Model[] = [
 			'packages/federation/src/federate.ts',
 			'packages/postrender/src/server.ts'
 		],
-		states: 667,
+		states: 676,
 		constants: { Peers: '{"p1", "p2"}', Rounds: '10' },
 		invariants: [
 			'OnlyProducers',
@@ -2570,7 +2570,8 @@ export const MODELS: readonly Model[] = [
 			'SameId',
 			'RoundsCapped',
 			'Named',
-			'NeverLost'
+			'NeverLost',
+			'Moved'
 		],
 		properties: ['SentTo', 'KeepsNewer', 'AfterWait'],
 		liveness: ['CheckEnds'],
@@ -2623,7 +2624,12 @@ export const MODELS: readonly Model[] = [
 			{
 				name: 'writes_over_newer',
 				breaks: 'KeepsNewer',
-				what: "a store call tried again, after one whose write landed and whose answer was lost, writes this build over the record a newer build's instance moved to its own since (#2855)"
+				what: "a store call tried again, after one that failed once it read the record, writes this build over the record a newer build's instance moved to its own since (#2855)"
+			},
+			{
+				name: 'empty_kept',
+				breaks: 'Moved',
+				what: "a store call tried again, after one that failed once it read the record, finds the record lost and leaves it empty: the next build never drops this one's pages"
 			},
 			{
 				name: 'never_warns',

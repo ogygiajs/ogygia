@@ -163,6 +163,7 @@ test('the formal rig job runs nightly and when the formal area, a rig, or the se
 		'packages/federation/test/formal-deploy-thaw-forks.test.ts',
 		'packages/federation/src/peer-probe.ts',
 		'packages/postrender/src/server.ts',
+		'packages/postrender/src/memory-store.ts',
 		'packages/federation/test/formal-peer-probe-rig.ts',
 		'packages/federation/test/formal-peer-endpoint-apart.test.ts',
 		'packages/federation/vitest.config.ts',

@@ -2,4 +2,4 @@
 '@ogygia/postrender': patch
 ---
 
-An old build's deploy check, tried again after a failure, no longer writes its build over the marker a newer build stored since, so the newer build's instances do not evict and thaw again.
+A deploy check tried again after a failure no longer writes its build over a newer build's marker, and writes its marker again if the store lost it, so the next deploy still drops its pages.

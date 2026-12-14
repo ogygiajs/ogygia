@@ -41,6 +41,10 @@ NeverLost(done, no_new_build, all_took, warned) == done => no_new_build \/ all_t
 \* last, so an instance of an older build never moves it back.
 KeepsNewer(newer, still) == newer => still
 
+\* Deploys: "The first instance to see the new build moves the record". A check done for good left
+\* the record at its build, or at a newer one.
+Moved(done, moved) == done => moved
+
 \* Deploys: "at least 30 seconds after the last try, with no timer of its own". A check tried
 \* again starts on a request, and only once that long has passed.
 AfterWait(starts, waited) == starts => waited

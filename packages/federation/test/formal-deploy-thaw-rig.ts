@@ -8,9 +8,10 @@
  * `deploy_thaw_check`. The store is postrender's own `lastBuild`, its deploy check, over a memory
  * store whose build marker holds the build before, this build, or none, as the walk's first state
  * says: each call is held until the design's step runs postrender's check, with the store
- * answering, every store call failing, or the marker's write landing and then throwing (as the
- * design's marker says, #2853). A newer build deploying is the rig writing that build's name in the
- * marker, as its instance would. Each peer's send is the outbox's `put`, held until the design's step ends it taken
+ * answering, every store call failing, every call after the marker's read failing (its evict, or
+ * its write), or the marker's write landing and then throwing (as the design's marker and read say,
+ * #2853). A newer build deploying is the rig writing that build's name in the marker, as its
+ * instance would, and the store losing its record is the rig evicting the marker. Each peer's send is the outbox's `put`, held until the design's step ends it taken
  * (`true`) or given up after its tries (`false`): the outbox's own tries are the ThawNotices rig's.
  * The clock is the rig's: the wait after a try passes by moving it to 30 s after the check that
  * left the thaw to be tried again ended.
@@ -110,6 +111,7 @@ observe((name, _from, to) => {
 type Kind =
 	| 'request'
 	| 'newer'
+	| 'lost'
 	| 'wait'
 	| 'not_producer'
 	| 'store_answers'
@@ -121,6 +123,7 @@ type Kind =
 /** The step from `s` to `t`, and the peer it is of. */
 function step_of(s: S, t: S): { kind: Kind; p: string } {
 	if (s.marker !== 'newer' && t.marker === 'newer') return { kind: 'newer', p: '' };
+	if (s.marker !== 'none' && t.marker === 'none') return { kind: 'lost', p: '' };
 	if (s.phase === 'unchecked' && t.phase === 'checking') return { kind: 'request', p: '' };
 	if (!s.due && t.due) return { kind: 'wait', p: '' };
 	if (s.stage === 'start') return { kind: 'not_producer', p: '' };
@@ -141,6 +144,8 @@ export const describe_step = (a: State, b: State): string => {
 			return 'a federation request starts the check';
 		case 'newer':
 			return "a newer build's instance moves the store's record to its build";
+		case 'lost':
+			return 'the store loses its record';
 		case 'wait':
 			return '30 s pass';
 		case 'not_producer':
@@ -148,9 +153,11 @@ export const describe_step = (a: State, b: State): string => {
 		case 'store_answers':
 			return `the store answers ${t.heard}`;
 		case 'store_fails':
-			return t.marker !== s.marker
+			return fails_how(s, t) === 'lands_lost'
 				? 'the store moves its record to this build, and its answer is lost'
-				: 'the store fails to answer';
+				: fails_how(s, t) === 'after_read'
+					? 'the store reads its record, then fails before it writes'
+					: 'the store fails to answer';
 		case 'took':
 			return `${p} takes round ${s.rounds}'s notice`;
 		case 'missed':
@@ -169,9 +176,16 @@ const pending = (t: S): boolean =>
 
 type Put = { peer: string; id: string; done: (took: boolean) => void; ended: boolean };
 type Ask = { run: () => void };
-/** How the store takes postrender's calls in a step: it answers, every call fails, or the
- *  marker's write lands and then throws. */
-type Mode = 'answers' | 'down' | 'lands_lost';
+/** How the store takes postrender's calls in a step: it answers, every call fails, every call
+ *  after the marker's read fails, or the marker's write lands and then throws. */
+type Mode = 'answers' | 'down' | 'after_read' | 'lands_lost';
+
+/** How the store fails in the design's step from `s` to `t`: where the read is already kept, a
+ *  failure before the read and one after it reach the same state, and the rig fails before it. */
+function fails_how(s: S, t: S): Mode {
+	if (t.marker !== s.marker) return 'lands_lost';
+	return s.read === 'unread' && t.read !== 'unread' ? 'after_read' : 'down';
+}
 
 /** Walks `path` of `plan`; what differed, or null. */
 async function walk(states: S[], path: number[]): Promise<string | null> {
@@ -207,9 +221,9 @@ async function walk(states: S[], path: number[]): Promise<string | null> {
 	const put_marker = store.put.bind(store);
 	const evict = store.evictByTag.bind(store);
 	store.get = (key) => (mode === 'down' ? down() : get(key));
-	store.evictByTag = (tag) => (mode === 'down' ? down() : evict(tag));
+	store.evictByTag = (tag) => (mode === 'down' || mode === 'after_read' ? down() : evict(tag));
 	store.put = async (key, entry, options) => {
-		if (mode === 'down') return down();
+		if (mode === 'down' || mode === 'after_read') return down();
 		await put_marker(key, entry, options);
 		if (mode === 'lands_lost' && key === MARKER_KEY)
 			throw new Error('formal rig: the write landed and its answer was lost');
@@ -352,13 +366,15 @@ async function walk(states: S[], path: number[]): Promise<string | null> {
 				case 'newer':
 					await put_marker(MARKER_KEY, marker_entry(BUILDS.newer!), marker_options);
 					break;
+				case 'lost':
+					await store.evict(MARKER_KEY);
+					break;
 				case 'store_answers':
 				case 'store_fails': {
 					const a = ask_out as Ask | null;
 					if (a === null) return `${at}: no store call is out in the code`;
 					if (kind === 'store_fails') store_failed++;
-					mode =
-						kind === 'store_answers' ? 'answers' : t.marker !== s.marker ? 'lands_lost' : 'down';
+					mode = kind === 'store_answers' ? 'answers' : fails_how(s, t);
 					a.run();
 					break;
 				}
