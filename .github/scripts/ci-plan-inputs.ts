@@ -123,10 +123,13 @@ export function to_run<T extends { status: string }>(tasks: T[], scope: PlanScop
 	return scope === 'everything' ? tasks : tasks.filter((t) => t.status !== 'HIT');
 }
 
-/** The code the server's rig (KeptFacts) drives: its walks at two visitors run only in `formal-rig`,
+/** The code the server's rigs (KeptFacts, RenderCache) drive: their walks from where each planted
+ *  bug forks, and KeptFacts' at two visitors, run only in `formal-rig`,
  *  so a change to it runs that job (internal/notes/FORMAL.md). */
 const SERVER_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/core/src/server/kept-facts.ts',
+	'packages/core/src/server/render-cache.ts',
+	'packages/core/src/server/read-trace.ts',
 	'packages/core/src/server/render-page.ts',
 	'packages/core/src/hooks.ts'
 ]);

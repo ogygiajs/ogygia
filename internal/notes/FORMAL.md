@@ -376,6 +376,7 @@ state graph, and after each step compares what the code shows with the design's 
 | -------------- | ----------------------------------------------------------------- | ------------------------------------------------------ | ------ | ----- | ----- |
 | RegionWake     | `packages/core/test/browser/formal-region-wake.test.ts`           | 2 regions, 2 visits, 1 leave and 1 render again in all | 23709  | 38233 | 5916  |
 | KeptFacts      | `packages/core/test/formal-kept-facts.test.ts`                    | 1 visitor, 1 write, 1 page view, a keep of 1 tick      | 470    | 3175  | 387   |
+| RenderCache    | `packages/core/test/formal-render-cache.test.ts`                  | 1 session and none, 2 calls, a cache of 2 renders      | 751    | 1225  | 837   |
 | DevServers     | `packages/compiler/test/formal-dev-servers.test.ts`               | 1 plugin, 2 servers, 1 build                           | 169    | 845   | 118   |
 | CookieCarry    | `packages/core/test/formal-cookie-carry.test.ts`                  | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 2688  |
 | Navigation     | `packages/core/test/browser/formal-navigation.test.ts`            | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 1757  |
@@ -427,6 +428,22 @@ is that job's input (ci-plan-inputs.ts `formal_rig_input`), so a pull request th
 two visitors. Its forks and its walks told apart (`formal-kept-facts-forks.test.ts` and
 `formal-kept-facts-apart.test.ts`, together about 30 s) run in the `formal-rig` job's first part,
 beside the browser's, and are left out of every other run as theirs are.
+
+The render cache's rig, RenderCache, runs in Node beside it and walks the real `cached_render`. Each
+call is the rig's own, with a signal and a report of its own, and its render waits at a gate the
+rig opens with the design's outcome (it rejects as its signal aborts, as the endpoint's render gate
+does). A render that reads the visitor reads a cookie through the open read set. Each render's
+HTML is a string of its own length (half the cache's 64 MB, less its call's number, so two fit;
+one too heavy is longer than the whole cache), shared slices of one run of text, so what a call got
+is told by identity at no cost. Time moves as KeptFacts' rig moves it: each ask a millisecond short
+of the ttl since the first render kept in this tick, a tick to the ttl since the last. After each
+step it compares what each call holds (pending, its HTML, null, a render's throw, or its own
+signal's reason), what it was told, how many times each call's render ran and, for a flight's
+render, whether its signal aborted, and what `render_cache_get` gives for every session. Its sizes
+(one session and none, two calls) walk in about 2 s on every pull request; three calls and two
+sessions are the `bug_sizes` of `unbounded` and `evicts_newest`. Its forks and its walks told apart
+(`formal-render-cache-forks.test.ts`, `formal-render-cache-apart.test.ts`, about 30 s, most of it
+drawing plans) run in the `formal-rig` job's first part with KeptFacts'.
 
 The compiler's rig, DevServers, runs in Node too, in the compiler's own tests: the code it walks is
 the `ogygia()` plugin's dev hooks, called the way Vite calls them (`config`, `configResolved`,
@@ -930,7 +947,7 @@ really has cannot sit outside `today`.
 Only a model with a `rig` has its `today` held to the code. Every other model says why it has none
 (`unrigged`), and its `today` is what was read from the code by hand, which nothing checks. The
 type says it (a model has a `rig` or an `unrigged`, never both, never neither), and `pnpm formal`
-prints which, per model. Today RegionWake, KeptFacts, DevServers, CookieCarry, Navigation, History,
+prints which, per model. Today RegionWake, KeptFacts, RenderCache, DevServers, CookieCarry, Navigation, History,
 HistoryPlace, SoftRefresh, FormContinuity, PageSheets, DevtoolsDock, ScrollHold, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint, Queue,
 Outbox, Mailbox, Scope, Flights, Stage, World, Cache, CacheNotices, Registry, KeyedRegistry and
 Policy have a rig: the other machine models, RegionHole, PageRetry, HydrateDrain and PageLookup are
@@ -1103,8 +1120,9 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   `app_calls`, with `APP_CODE` keeping the kinds apart from it. The router's and the server's
   designs (later rounds) call app code of other shapes (a load, a hook, a handler): they generalise
   `APP_MOVES` to their own moves, and derive from the design whether it calls app code at all.
-  The server core's designs (KeptFacts, PageLookup) call none the run needs to hold: each step of
-  KeptFacts is a request the app sends, and a page load that PageLookup waits on is the upstream's
+  The server core's designs (KeptFacts, RenderCache, PageLookup) call none the run needs to hold: each step of
+  KeptFacts is a request the app sends, a render RenderCache runs only returns or throws (what it
+  reads is its outcome), and a page load that PageLookup waits on is the upstream's
   step, owed to end and never inside another.
 
 ## The server core's designs
@@ -1129,6 +1147,31 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   replaces facts at the address it kept them (one page view per visitor: two made 538794 states,
   41 s), more than one page, or what a hit renders (its parse, the lookup's mask, the keys checked
   against the build: `render-page-kept.test.ts`).
+- **RenderCache** (`designs/RenderCache.tla`, from the JSDoc of `cached_render` and
+  `render_cache_key` in `packages/core/src/server/render-cache.ts` and the flags docs'
+  caching page): calls for one region, one after another, each under its visitor's session key (or
+  none) and cached or dynamic, that hit what is kept, join the render in flight for their key, or
+  open the key's flight; a call waiting on a flight that leaves; a render (owed) that ends with
+  HTML, HTML that read the visitor, null, a throw, or HTML heavier than the cache; and a whole ttl
+  passing. It says a call's answer was rendered for its own key (`OwnKey`), a dynamic call renders
+  its own and its render is never kept or shared (`RendersOwn`, `NeverShared`), calls wait on one
+  render of a key at most and a cached call for a key rendering joins it (`OneInFlight`, `Joins`),
+  null and a throw are never kept and every call that joined a render gets what it gave
+  (`NeverKept`, `SharedAlike`), a flight's signal aborts exactly when no call waits on it
+  (`StopsWhenAllLeft`), a render that read the visitor is kept only under a session and a visitor
+  with none gets only their own (`KeptOnlyNamed`, `OwnVariant`), the weight kept stays in bound and
+  the least recently used goes first (`Bounded`, `LeastRecentFirst`), a call for a key kept is
+  answered at once with it and only within the ttl (`HitsWhenKept`, `WithinTtl`), each call that
+  answers or fails is told `hit`, `miss` or `none` once, as the JSDoc says (`Told`), and every call
+  waiting ends (`Settles`). 59978 states, twenty planted bugs. Main breaks `Told` twice, both in
+  `today`: a call whose own render runs alone (a dynamic hole, or one that joined a render that read
+  another visitor) and throws is told nothing (`alone_fail_untold`, #2904), and the call whose render
+  was too heavy to keep is told `miss` though nothing was stored (`over_told_miss`, #2905). It does
+  not say: `render_cache_clear`, the 500 entries (the bytes bind first), a region or props apart
+  from the session (each its own key field), a call with no signal (Flights), a dynamic call that
+  leaves, page.data and page facts as reads a key does not cover (the visitor's read stands for
+  them), the `cache-control` the endpoint sends (not the cache's), or a deploy (the cache is the
+  process's memory, so a new build starts empty).
 - **PageLookup** (`designs/PageLookup.tla`, from the changelogs of #2372 and #2419, the JSDoc of
   `PAGE_LOOKUPS_AT_ONCE` and `PAGE_LOOKUP_WRITE_OFF_MS`, and the words of
   `outside_page_lookups_stuck` and `outside_page_lookup_written_off`): renders outside their page

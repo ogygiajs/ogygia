@@ -1806,6 +1806,148 @@ export const MODELS: readonly Model[] = [
 		}
 	},
 	{
+		name: 'RenderCache',
+		code: ['packages/core/src/server/render-cache.ts'],
+		states: 59978,
+		constants: { Sessions: '{"v1", "v2"}', MaxCalls: '3', Max: '2', Ttl: '1' },
+		invariants: [
+			'OwnKey',
+			'RendersOwn',
+			'NeverShared',
+			'OneInFlight',
+			'NeverKept',
+			'SharedAlike',
+			'StopsWhenAllLeft',
+			'KeptOnlyNamed',
+			'OwnVariant',
+			'Bounded',
+			'WithinTtl',
+			'Told'
+		],
+		properties: ['Joins', 'LeastRecentFirst', 'HitsWhenKept'],
+		liveness: ['Settles'],
+		bugs: [
+			{
+				name: 'no_session_in_key',
+				breaks: 'OwnKey',
+				what: "the key leaves the visitor's session out, so a visitor with no session is served a render made for one with a session"
+			},
+			{
+				name: 'dynamic_joins',
+				breaks: 'RendersOwn',
+				what: 'a dynamic call joins the render in flight for its key, so it gets the render of another call'
+			},
+			{
+				name: 'dynamic_kept',
+				breaks: 'NeverShared',
+				what: "a dynamic call's render is kept, so a later cached call is served it"
+			},
+			{
+				name: 'second_render',
+				breaks: 'OneInFlight',
+				what: 'a cached call for a key that is rendering opens a second flight, so two renders of one key run while calls wait on each'
+			},
+			{
+				name: 'rendering_alone',
+				breaks: 'Joins',
+				what: 'a cached call for a key that is rendering runs its own render instead of joining'
+			},
+			{
+				name: 'keeps_null',
+				breaks: 'NeverKept',
+				what: 'a render that gave no HTML is kept, so later calls get nothing without rendering'
+			},
+			{
+				name: 'keeps_failure',
+				breaks: 'NeverKept',
+				what: 'a render that threw is kept, so later calls fail without rendering'
+			},
+			{
+				name: 'joiner_spared',
+				breaks: 'SharedAlike',
+				what: 'a render that throws fails the call it ran for, and the calls that joined it get no HTML instead of its failure'
+			},
+			{
+				name: 'first_leave_stops',
+				breaks: 'StopsWhenAllLeft',
+				what: "the first call that leaves aborts the render's signal, while other calls still wait on it"
+			},
+			{
+				name: 'never_stops',
+				breaks: 'StopsWhenAllLeft',
+				what: "the render's signal never aborts once every call left, so a render nobody waits on runs on"
+			},
+			{
+				name: 'keeps_personal_anon',
+				breaks: 'KeptOnlyNamed',
+				what: 'a render that read the visitor (a cookie, a flag) under a key with no session is kept, so the next visitor with no session gets that variant'
+			},
+			{
+				name: 'joiner_takes_variant',
+				breaks: 'OwnVariant',
+				what: "a visitor with no session who joined a render that read another visitor gets that visitor's variant"
+			},
+			{
+				name: 'keeps_over',
+				breaks: 'Bounded',
+				what: 'a render heavier than the whole cache is kept'
+			},
+			{
+				name: 'unbounded',
+				breaks: 'Bounded',
+				what: 'nothing is let go for room, so the cache grows past its bound'
+			},
+			{
+				name: 'evicts_newest',
+				breaks: 'LeastRecentFirst',
+				what: 'past the bound, the most recently used entry goes, not the least'
+			},
+			{
+				name: 'memo_ignored',
+				breaks: 'HitsWhenKept',
+				what: 'a cached call for a key kept renders again instead of returning the memo'
+			},
+			{
+				name: 'keeps_forever',
+				breaks: 'WithinTtl',
+				what: 'an entry stays past its ttl, so a call is served a render older than the ttl'
+			},
+			{
+				name: 'over_told_miss',
+				breaks: 'Told',
+				what: 'the call whose render was too heavy to keep is told `miss` (rendered and stored), though nothing was stored'
+			},
+			{
+				name: 'alone_fail_untold',
+				breaks: 'Told',
+				what: 'a call whose own render, alone (a dynamic hole, or one that joined a render that read another visitor), throws is told nothing'
+			},
+			{
+				name: 'joiners_forgotten',
+				breaks: 'Settles',
+				what: 'a render that ends answers the call it ran for and none of the calls that joined it, and its flight stays, so they and every later call for its key wait for ever'
+			}
+		],
+		today: [
+			{ bug: 'over_told_miss', issue: 2905 },
+			{ bug: 'alone_fail_untold', issue: 2904 }
+		],
+		rig: {
+			sizes: { Sessions: '{"v1"}', MaxCalls: '2', Max: '2', Ttl: '1' },
+			rests: (s) =>
+				Object.values(s.st as Record<string, string>).every(
+					(x) => x !== 'waiting' && x !== 'alone'
+				),
+			test: 'packages/core/test/formal-render-cache.test.ts',
+			apart: 'packages/core/test/formal-render-cache-apart.test.ts',
+			bug_sizes: {
+				unbounded: { Sessions: '{"v1", "v2"}', MaxCalls: '3' },
+				evicts_newest: { Sessions: '{"v1", "v2"}', MaxCalls: '3' }
+			},
+			unseen: {}
+		}
+	},
+	{
 		name: 'PageLookup',
 		code: ['packages/core/src/server/render-page.ts', 'packages/core/src/server/page-facts.ts'],
 		states: 482,

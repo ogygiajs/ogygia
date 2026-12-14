@@ -1,0 +1,41 @@
+RenderCache, with the planted bug rendering_alone: a cached call for a key that is rendering runs its own render instead of joining
+It breaks Joins.
+
+1. It starts.
+     how = <<"none", "none", "none">>
+     what = (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none")
+     asked = 0
+     told = <<<<>>, <<>>, <<>>>>
+     flight = ("v1" :> 0 @@ "v2" :> 0 @@ "" :> 0)
+     kept = ("v1" :> [by |-> 0, age |-> 0] @@ "v2" :> [by |-> 0, age |-> 0] @@ "" :> [by |-> 0, age |-> 0])
+     st = <<"idle", "idle", "idle">>
+     waits = <<0, 0, 0>>
+     got = <<[by |-> 0, age |-> 0, kind |-> "none"], [by |-> 0, age |-> 0, kind |-> "none"], [by |-> 0, age |-> 0, kind |-> "none"]>>
+     run = <<"none", "none", "none">>
+     key = (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none")
+     order = <<>>
+     dyn = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE)
+2. Asks.
+     asked: 0
+       -> 1
+     flight: ("v1" :> 0 @@ "v2" :> 0 @@ "" :> 0)
+       -> ("v1" :> 1 @@ "v2" :> 0 @@ "" :> 0)
+     st: <<"idle", "idle", "idle">>
+       -> <<"waiting", "idle", "idle">>
+     waits: <<0, 0, 0>>
+       -> <<1, 0, 0>>
+     run: <<"none", "none", "none">>
+       -> <<"shared", "none", "none">>
+     key: (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none")
+       -> (0 :> "none" @@ 1 :> "v1" @@ 2 :> "none" @@ 3 :> "none")
+3. Asks.
+     asked: 1
+       -> 2
+     st: <<"waiting", "idle", "idle">>
+       -> <<"waiting", "alone", "idle">>
+     waits: <<1, 0, 0>>
+       -> <<1, 2, 0>>
+     run: <<"shared", "none", "none">>
+       -> <<"shared", "alone", "none">>
+     key: (0 :> "none" @@ 1 :> "v1" @@ 2 :> "none" @@ 3 :> "none")
+       -> (0 :> "none" @@ 1 :> "v1" @@ 2 :> "v1" @@ 3 :> "none")

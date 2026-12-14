@@ -1,0 +1,43 @@
+RenderCache, with the planted bug alone_fail_untold: a call whose own render, alone (a dynamic hole, or one that joined a render that read another visitor), throws is told nothing
+It breaks Told. Main still has this bug: #2904.
+
+1. It starts.
+     how = <<"none", "none", "none">>
+     what = (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none")
+     asked = 0
+     told = <<<<>>, <<>>, <<>>>>
+     flight = ("v1" :> 0 @@ "v2" :> 0 @@ "" :> 0)
+     kept = ("v1" :> [by |-> 0, age |-> 0] @@ "v2" :> [by |-> 0, age |-> 0] @@ "" :> [by |-> 0, age |-> 0])
+     st = <<"idle", "idle", "idle">>
+     waits = <<0, 0, 0>>
+     got = <<[by |-> 0, age |-> 0, kind |-> "none"], [by |-> 0, age |-> 0, kind |-> "none"], [by |-> 0, age |-> 0, kind |-> "none"]>>
+     run = <<"none", "none", "none">>
+     key = (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none")
+     order = <<>>
+     dyn = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE)
+2. Asks.
+     asked: 0
+       -> 1
+     st: <<"idle", "idle", "idle">>
+       -> <<"alone", "idle", "idle">>
+     waits: <<0, 0, 0>>
+       -> <<1, 0, 0>>
+     run: <<"none", "none", "none">>
+       -> <<"alone", "none", "none">>
+     key: (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none")
+       -> (0 :> "none" @@ 1 :> "v1" @@ 2 :> "none" @@ 3 :> "none")
+     dyn: (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE)
+       -> (0 :> FALSE @@ 1 :> TRUE @@ 2 :> FALSE @@ 3 :> FALSE)
+3. Owed by.
+     how: <<"none", "none", "none">>
+       -> <<"failed", "none", "none">>
+     what: (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none")
+       -> (0 :> "none" @@ 1 :> "throws" @@ 2 :> "none" @@ 3 :> "none")
+     st: <<"alone", "idle", "idle">>
+       -> <<"failed", "idle", "idle">>
+     waits: <<1, 0, 0>>
+       -> <<0, 0, 0>>
+     got: <<[by |-> 0, age |-> 0, kind |-> "none"], [by |-> 0, age |-> 0, kind |-> "none"], [by |-> 0, age |-> 0, kind |-> "none"]>>
+       -> <<[by |-> 1, age |-> 0, kind |-> "throws"], [by |-> 0, age |-> 0, kind |-> "none"], [by |-> 0, age |-> 0, kind |-> "none"]>>
+     run: <<"alone", "none", "none">>
+       -> <<"ended", "none", "none">>
