@@ -2097,8 +2097,7 @@ export const MODELS: readonly Model[] = [
 		rig: {
 			sizes: { Pages: '{"p1", "p2"}', MaxSteps: '4' },
 			rests: (s) =>
-				['idle', 'handed'].includes((s.nav as { kind: string }).kind) &&
-				(s.stale as unknown[]).length === 0,
+				(s.nav as { kind: string }).kind === 'idle' && (s.stale as unknown[]).length === 0,
 			test: 'packages/core/test/browser/formal-navigation.test.ts',
 			apart: 'packages/core/test/browser/formal-navigation.test.ts',
 			unseen: {}
