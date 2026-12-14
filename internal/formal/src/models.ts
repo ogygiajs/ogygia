@@ -3116,5 +3116,62 @@ export const MODELS: readonly Model[] = [
 					"it leaves the window open for ever: from where it forks no walk reaches a rest, so none can be drawn. The main walks close each window at the design's step, and code whose timer never fires fails there"
 			}
 		}
+	},
+	{
+		name: 'PageSheets',
+		code: ['packages/core/src/runtime/router-nav.ts', 'packages/rewrite/src/restore.ts'],
+		states: 334,
+		constants: { Pages: '{"p1", "p2"}', MaxNavs: '2', MaxHoles: '1' },
+		invariants: ['InOwnHead', 'OneCopy', 'Finds'],
+		properties: ['FullLoad'],
+		liveness: ['Ends'],
+		bugs: [
+			{
+				name: 'into_live',
+				breaks: 'InOwnHead',
+				what: "the restorer moves an incoming page's sheets into the head of the page on screen: they style it before the swap, and stay when the navigation is called off"
+			},
+			{
+				name: 'doubles_hole_sheet',
+				breaks: 'OneCopy',
+				what: 'the commit adds its own copy of a page sheet a deferred region already lifted into the head: two copies'
+			},
+			{
+				name: 'looks_live_only',
+				breaks: 'Finds',
+				what: "the restorer looks for an incoming page's sheet only in the head of the page on screen: an element of the next page comes in without its sheet"
+			},
+			{
+				name: 'drops_on_timeout',
+				breaks: 'FullLoad',
+				what: "a navigation whose restorer takes over 3 s just ends: the visitor's click does nothing"
+			},
+			{
+				name: 'fail_goes_on',
+				breaks: 'FullLoad',
+				what: 'a navigation whose restorer failed to load swaps its page in unrestored, rather than a full page load'
+			},
+			{
+				name: 'rearms',
+				breaks: 'Ends',
+				what: 'the wait for the restorer waits another 3 s each time it ends with the restorer still loading: a restorer that never loads holds the navigation for ever'
+			},
+			{
+				name: 'no_timer',
+				breaks: DEADLOCK,
+				what: 'the wait for the restorer has no timer: a restorer that never loads hangs the navigation'
+			}
+		],
+		today: [],
+		rig: {
+			sizes: { Pages: '{"p1", "p2"}', MaxNavs: '2', MaxHoles: '1' },
+			rests: (s) => (s.nav as { phase: string }).phase === 'idle',
+			test: 'packages/core/test/browser/formal-page-sheets-forks.test.ts',
+			apart: 'packages/core/test/browser/formal-page-sheets-apart.test.ts',
+			unseen: {
+				no_timer:
+					"it only takes a step away (the wait's timer firing) and leaves the wait stuck: its graph has no end, so no plan can be drawn. The main walks fire each wait's timer at the design's step, and code with no timer fails there (no restorer wait timer is pending)"
+			}
+		}
 	}
 ];

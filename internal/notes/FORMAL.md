@@ -383,6 +383,7 @@ state graph, and after each step compares what the code shows with the design's 
 | HistoryPlace   | `packages/core/test/browser/formal-history-place-forks.test.ts`   | 5 steps of the visitor's or the app's                  | 9870   | 71271 | 10531 |
 | SoftRefresh    | `packages/core/test/browser/formal-soft-refresh-forks.test.ts`    | 2 pages, 2 refreshes, 2 navigations                    | 3488   | 5404  | 1881  |
 | FormContinuity | `packages/core/test/browser/formal-form-continuity-forks.test.ts` | 2 pages, 2 values typed, 2 navigations                 | 1566   | 4964  | 2208  |
+| PageSheets     | `packages/core/test/browser/formal-page-sheets-forks.test.ts`     | 2 pages, 2 navigations, 1 deferred region              | 334    | 658   | 306   |
 | ScrollHold     | `packages/core/test/browser/formal-scroll-hold.test.ts`           | 2 islands above the saved place, 2 page heights        | 307    | 2013  | 417   |
 | RewriteScan    | `packages/rewrite/test/formal-rewrite-scan.test.ts`               | 7 pieces of markup, 3 elements deep                    | 3476   | 6851  | 2905  |
 | SignedHop      | `packages/federation/test/formal-signed-hop.test.ts`              | 1 call, 2 deliveries, a memory of 1, 2 ticks           | 313    | 1285  | 981   |
@@ -581,6 +582,33 @@ restore under the address asked rather than the page it landed on, `document_key
 `url.pathname` alone, the router keying the store by path alone, a hydrated listener added by hand
 that the window's close leaves in place, and #2898 put back (its walk then gives the saved field
 over what was typed, where the design gives nothing); each was caught.
+
+The page sheets rig, PageSheets, runs in the browser too, in Chromium alone: the code it walks is
+the real navigation's build and commit (`restorer_in` and `merge_head`, `router-nav.ts`), run by a
+real `SpaRouter` of each walk's own, and the real restorer (`restore` and `restore_adopt`,
+`packages/rewrite/src/restore.ts`), as the page's `__og_restore` and `__og_restore_adopt`. Each walk
+keys its page sheets by the walk, so nothing an earlier walk left in the head, or the restorer kept,
+is this walk's. Each page lists one page sheet, in its head or (on odd walks) inline in its body,
+and one element whose shadow root names it; the first page is restored by the real restorer. The
+visitor's click on a link is real, and the app's `goto` to the page on screen calls the navigation
+off. A deferred region's sheet is lifted by the real restorer from answer markup put in the page.
+Each page fetch is held until the design answers it; the page's restorer is in, or loading
+(`__og_restore_ready`) until the design lands it or fails it (a load that settles with no
+restorer, or, on odd walks, rejects); the restorer wait's timer (a timer of `RESTORER_WAIT_MS`, now
+exported for the rig) is held and fired at the design's step; the build is held at its task yield
+until the design's commit. The browser's load of a page given to it is counted, and the page stays.
+After each step it compares the page on screen and the address, the navigation machine's state, the
+page fetches out, the restorer waits' timers pending, the builds held, the pages given to the
+browser, each page sheet's copies in the head and how many of them the page owns, and whether the
+element on screen has its sheet. Its walks at the rig's sizes (306 walks, under a second), its forks
+(252 walks, under a second) and its walks told apart run in `formal-rig`, none in `check`
+(`formal-page-sheets-forks.test.ts` holds the walks at the rig's sizes, in the job's first part).
+The rig takes the wait's length from the code (`RESTORER_WAIT_MS`), so the 3 s the promise names is
+held by its own test, `router-restorer-wait.node.test.ts`; rewrite's `restore.ts` joins the router's
+rig code as that job's input. It was proved by breaking the real code by hand: the restorer's head
+step moving an incoming page's sheets into the head on screen, the commit's merge ignoring a copy a
+deferred region lifted, `sheet_for` reading only the head on screen, the restorer wait with no
+timer, and a failed restorer load counted as in; each was caught.
 
 The scroll hold's rig, ScrollHold, runs in all three engines, in core's browser project: the code it
 walks is the real `hold_scroll` (`router-nav.ts`) on a page the rig builds, islands above the saved
@@ -876,7 +904,7 @@ Only a model with a `rig` has its `today` held to the code. Every other model sa
 (`unrigged`), and its `today` is what was read from the code by hand, which nothing checks. The
 type says it (a model has a `rig` or an `unrigged`, never both, never neither), and `pnpm formal`
 prints which, per model. Today RegionWake, KeptFacts, DevServers, CookieCarry, Navigation, History,
-HistoryPlace, SoftRefresh, FormContinuity, ScrollHold, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint, Queue,
+HistoryPlace, SoftRefresh, FormContinuity, PageSheets, ScrollHold, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint, Queue,
 Outbox, Mailbox, Scope, Flights, Stage, World, Cache, CacheNotices, Registry, KeyedRegistry and
 Policy have a rig: the other machine models, RegionHole, PageRetry, HydrateDrain and PageLookup are
 unrigged.
@@ -1271,6 +1299,22 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   the twenty pages the store keeps, the morph that keeps an island live across the swap with its
   field, an island that says `ogygia:hydrated` again (a remount: the same check as a wake), a navigation handed to the browser, a click while a navigation is out, a soft
   refresh, or a Back or Forward (the same commit as a click).
+- **PageSheets** (`designs/PageSheets.tla`, from the core and rewrite changelogs of #2416): a page's
+  own sheets (`data-og-head`) across the SPA router's navigations. Each page lists one page sheet
+  and one element whose shadow root names it. A deferred region may lift any page's sheet into the
+  head, unowned, unless a copy is there. The visitor clicks a link to the other page, and the app
+  may call the navigation off. The answer comes: the build waits for the page's restorer while it
+  loads, and the browser takes the navigation when the restorer failed; while it waits, the
+  restorer may land or fail, or the 3 s timer fires. The restorer keeps the incoming page's sheets
+  in that page's own head and finds each element's sheet there; the commit adds the sheet unless a
+  copy is in the head, and lets the sheet the page left owned go. It says a sheet the incoming page
+  brought is in the head only once that page is on screen (`InOwnHead`), no sheet has two copies
+  (`OneCopy`), the element on screen has its sheet (`Finds`), a navigation whose restorer did not
+  come is a full page load (`FullLoad`), and the wait ends (`Ends`). Main keeps every promise: no
+  bug found. It does not say: stylesheet links (preloaded inert before the swap), a sheet a region
+  places through the runtime (`place_sheet`, owned by the page), the `:is()`-free selector itself
+  (only an older engine tells it apart), a template and a style under one key, the view
+  transition, or a Back or Forward.
 - **ScrollHold** (`designs/ScrollHold.tla`, from the JSDoc of `hold_scroll` and `SCROLL_HOLD_MS` in
   `packages/core/src/runtime/router-nav.ts` and the router docs' page swaps): a Back or Forward's
   hold on where its page is. The page goes back to the saved place at once, as near as its height

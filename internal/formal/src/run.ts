@@ -270,6 +270,7 @@ export const LEAST: Readonly<Record<string, Readonly<Record<string, Least>>>> = 
 	HistoryPlace: { MaxSteps: 5 },
 	SoftRefresh: { Pages: { whole: 2 }, MaxCalls: 2, MaxNavs: 2 },
 	FormContinuity: { Pages: { whole: 2 }, MaxTypes: 2, MaxNavs: 2 },
+	PageSheets: { Pages: { whole: 2 }, MaxNavs: 2, MaxHoles: 1 },
 	DeployThaw: {
 		Peers: { whole: 2 },
 		Rounds: {

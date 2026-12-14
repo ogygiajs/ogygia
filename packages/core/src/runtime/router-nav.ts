@@ -219,7 +219,8 @@ const PREFETCH_TTL_MS = 8_000;
 const PAGE_CACHE_MAX_ENTRIES = 32;
 const PAGE_CACHE_MAX_BYTES = 4_000_000;
 const STYLESHEET_WAIT_MS = 2_000;
-const RESTORER_WAIT_MS = 3_000;
+/** How long a navigation waits for the page's restorer before the browser takes it. */
+export const RESTORER_WAIT_MS = 3_000;
 const ATTACHMENT = /^\s*attachment\b/i;
 const REMOTE_MUTATION_PATH = /\/remote(?:\/|$|\?)/;
 

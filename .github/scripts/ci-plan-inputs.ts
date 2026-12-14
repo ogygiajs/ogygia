@@ -131,9 +131,10 @@ const SERVER_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/core/src/hooks.ts'
 ]);
 
-/** The code the router's rigs (Navigation, History, HistoryPlace, SoftRefresh, FormContinuity)
- *  drive: Navigation's walks from where each planted bug forks, and all of the other four's walks,
- *  run only in `formal-rig`, so a change to it runs that job too. */
+/** The code the router's rigs (Navigation, History, HistoryPlace, SoftRefresh, FormContinuity,
+ *  PageSheets) drive: Navigation's walks from where each planted bug forks, and all of the other
+ *  five's walks, run only in `formal-rig`, so a change to it runs that job too. PageSheets walks
+ *  rewrite's restorer too. */
 const ROUTER_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/core/src/runtime/router.ts',
 	'packages/core/src/runtime/router-nav.ts',
@@ -143,7 +144,8 @@ const ROUTER_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/core/src/runtime/seeds.ts',
 	'packages/core/src/runtime/session.ts',
 	'packages/core/src/runtime/boot-link.ts',
-	'packages/core/src/runtime/lazy-link.ts'
+	'packages/core/src/runtime/lazy-link.ts',
+	'packages/rewrite/src/restore.ts'
 ]);
 
 /** The code the federation's rigs (PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint)

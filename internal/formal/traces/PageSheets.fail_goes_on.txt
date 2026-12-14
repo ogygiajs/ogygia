@@ -1,0 +1,34 @@
+PageSheets, with the planted bug fail_goes_on: a navigation whose restorer failed to load swaps its page in unrestored, rather than a full page load
+It breaks FullLoad.
+
+1. It starts.
+     nav = [phase |-> "idle", to |-> "p1", restored |-> FALSE, found |-> FALSE]
+     styled = TRUE
+     laps = FALSE
+     navs = 0
+     screen = "p1"
+     restorer = "loading"
+     last = [kind |-> "start", sheet |-> "none"]
+     holes = 0
+     cached = {"p1"}
+     given = "none"
+     live = [p1 |-> [page |-> 1, hole |-> 0, early |-> 0], p2 |-> [page |-> 0, hole |-> 0, early |-> 0]]
+2. Click.
+     nav: [phase |-> "idle", to |-> "p1", restored |-> FALSE, found |-> FALSE]
+       -> [phase |-> "fetch", to |-> "p2", restored |-> FALSE, found |-> FALSE]
+     navs: 0
+       -> 1
+     last: [kind |-> "start", sheet |-> "none"]
+       -> [kind |-> "click", sheet |-> "none"]
+3. Answer.
+     nav: [phase |-> "fetch", to |-> "p2", restored |-> FALSE, found |-> FALSE]
+       -> [phase |-> "wait", to |-> "p2", restored |-> FALSE, found |-> FALSE]
+     last: [kind |-> "click", sheet |-> "none"]
+       -> [kind |-> "answer", sheet |-> "none"]
+4. Fails.
+     nav: [phase |-> "wait", to |-> "p2", restored |-> FALSE, found |-> FALSE]
+       -> [phase |-> "built", to |-> "p2", restored |-> FALSE, found |-> FALSE]
+     restorer: "loading"
+       -> "failed"
+     last: [kind |-> "answer", sheet |-> "none"]
+       -> [kind |-> "fails", sheet |-> "none"]
