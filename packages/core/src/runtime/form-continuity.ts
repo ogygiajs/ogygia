@@ -160,11 +160,9 @@ function apply_region(region: Element, name: string, recs: FieldRec[]): void {
 		if (r.region !== name) continue;
 		const el = resolve_address(region, r.addr);
 		const f = el as Field | null;
-		if (!f || kind_of(f) !== r.kind || !keepable(f, r.kind)) continue;
-		if (give_back(f, r.kept)) {
-			f.dispatchEvent(new Event('input', { bubbles: true }));
-			f.dispatchEvent(new Event('change', { bubbles: true }));
-		}
+		if (!f || kind_of(f) !== r.kind || !keepable(f, r.kind) || changed_kept(f) !== null) continue;
+		if (give_back(f, r.kept))
+			for (const type of ['input', 'change']) f.dispatchEvent(new Event(type, { bubbles: true }));
 	}
 }
 
@@ -172,6 +170,7 @@ function apply_region(region: Element, name: string, recs: FieldRec[]): void {
  * Arm restoration for `page` (the document key of the page now on screen, where the navigation
  * landed) on the freshly-connected page. Restores already-hydrated islands immediately and hooks
  * `ogygia:hydrated` for those still waking, until the page is left or its restore window closes.
+ * A field the visitor already changed from what the server sent keeps what they typed.
  */
 export function arm_form_restore(page: string): void {
 	close_restore();

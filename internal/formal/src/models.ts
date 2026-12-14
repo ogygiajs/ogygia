@@ -3105,7 +3105,7 @@ export const MODELS: readonly Model[] = [
 				what: "the window's timer never fires: the restore listens for ever on a page the visitor stays on"
 			}
 		],
-		today: [{ bug: 'overwrites_typed', issue: 2898 }],
+		today: [],
 		rig: {
 			sizes: { Pages: '{"p1", "p2"}', MaxTypes: '2', MaxNavs: '2' },
 			rests: (s) => !(s.nav as { out: boolean }).out && !(s.window as { open: boolean }).open,
