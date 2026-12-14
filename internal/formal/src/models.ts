@@ -3043,10 +3043,10 @@ export const MODELS: readonly Model[] = [
 			'packages/core/src/runtime/form-continuity.ts',
 			'packages/core/src/runtime/router-nav.ts'
 		],
-		states: 1058,
+		states: 1566,
 		constants: { Pages: '{"p1", "p2"}', MaxTypes: '2', MaxNavs: '2' },
 		invariants: ['EndsWhenLeft'],
-		properties: ['AsLeft', 'WhileOpen'],
+		properties: ['AsLeft', 'WhileOpen', 'KeepsNewer'],
 		liveness: ['Closes'],
 		bugs: [
 			{
@@ -3085,6 +3085,11 @@ export const MODELS: readonly Model[] = [
 				what: 'the restore keeps listening once its window closed: an island that wakes long after gets an old value over what its page now shows'
 			},
 			{
+				name: 'overwrites_typed',
+				breaks: 'KeepsNewer',
+				what: 'an island that wakes while the window is open gets the saved value over what the visitor typed into its field before it woke (#2898)'
+			},
+			{
 				name: 'window_outlives_page',
 				breaks: 'EndsWhenLeft',
 				what: "leaving a page for one with no fields saved leaves the restore window open: the fields of the page left are given to the next page's islands as they wake (#235)"
@@ -3100,7 +3105,7 @@ export const MODELS: readonly Model[] = [
 				what: "the window's timer never fires: the restore listens for ever on a page the visitor stays on"
 			}
 		],
-		today: [],
+		today: [{ bug: 'overwrites_typed', issue: 2898 }],
 		rig: {
 			sizes: { Pages: '{"p1", "p2"}', MaxTypes: '2', MaxNavs: '2' },
 			rests: (s) => !(s.nav as { out: boolean }).out && !(s.window as { open: boolean }).open,

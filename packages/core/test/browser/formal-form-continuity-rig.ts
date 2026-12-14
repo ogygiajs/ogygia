@@ -6,19 +6,21 @@
  * after each (internal/notes/FORMAL.md, "Rigs: the code walked along a design").
  *
  * Each walk starts a router of its own on its first page, as the runtime starts it, under a path of
- * the walk's own (so what an earlier walk saved is never this walk's). Each page is one island with
- * one text field. The visitor's steps are real: a value typed into the field, the field cleared, a
+ * the walk's own (so what an earlier walk saved is never this walk's). Every page of a walk has that
+ * one path and is told apart by its query (`?p=p1`), so a field kept under the path alone would land
+ * on the other page. Each page is one island with one text field. The visitor's steps are real: a value typed into the field, the field cleared, a
  * click on a link. The network's are the rig's: each page fetch is held until the design lands it,
  * then answered with the page it lands on (a redirect when that is not the page asked), its island
  * hydrated already or still waking. The swap is the router's plain swap (the boot link's morph is
  * off: the design brings each page's own markup). An island wakes as the runtime wakes one: it is
- * marked hydrated and says `ogygia:hydrated`. The restore window's timer (`RESTORE_WINDOW_MS`) is
- * held by the rig and fired at the design's step that closes the window; every other timer is the
- * browser's.
+ * marked hydrated and says `ogygia:hydrated`. The restore window's timer is held by the rig and fired
+ * at the design's step that closes the window: only a timer of `RESTORE_WINDOW_MS` set while
+ * `arm_form_restore` runs; every other timer is the browser's.
  *
  * What it compares, after each step: the page on screen and the address, the field's value, whether
- * the island is hydrated, the navigation machine's state, the page fetches out, and the restore
- * window's timers pending. Expected values are the design's. Every wait is on a signal (a fetch
+ * the island is hydrated, the navigation machine's state, the page fetches out, the restore window's
+ * timers pending, and the `ogygia:hydrated` listeners `arm_form_restore` added that are still on the
+ * document (so a timer that fires and leaves the window listening differs). Expected values are the design's. Every wait is on a signal (a fetch
  * asked for, the navigation idle); none times a download.
  */
 import { vi } from 'vitest';
@@ -42,10 +44,11 @@ export const NAME = 'FormContinuity';
 /** How long a signal the design waits for may take to come before the walk fails. */
 const FAIL_AFTER_MS = 5000;
 
-/** The pages of walk `w`, under a path of its own. */
-let root = '/formal-forms/';
-const path_of = (page: string) => `${root}${page}`;
-const page_of = (path: string) => (path.startsWith(root) ? path.slice(root.length) : `?${path}`);
+/** The path of walk `w`'s pages, its own; each page is its query `p`. */
+let root = '/formal-forms/page';
+const path_of = (page: string) => `${root}?p=${page}`;
+const page_of = (url: URL) =>
+	url.pathname === root ? (url.searchParams.get('p') ?? `?${url.href}`) : `?${url.href}`;
 const body_of = (page: string, live: boolean) =>
 	`<main data-page="${page}"><ogygia-region entry="/formal-form.js" endpoint="/islands"${live ? ' data-hydrated=""' : ''}><input name="kept"></ogygia-region></main>`;
 const page_html = (page: string, live: boolean) =>
@@ -79,6 +82,12 @@ type Timer = { fn: () => void; done: boolean };
 
 let fetches: Fetch[] = [];
 let timers: Timer[] = [];
+/** Whether `arm_form_restore` is running: the window's timer and listeners are set then. */
+let arming = false;
+/** The `ogygia:hydrated` listeners `arm_form_restore` added to the document, until removed. */
+let restoring: Array<[EventListenerOrEventListenerObject | null, boolean]> = [];
+const capture_of = (options: unknown) =>
+	typeof options === 'boolean' ? options : Boolean((options as { capture?: boolean })?.capture);
 let asked: Array<() => void> = [];
 let said: unknown[][] = [];
 let uncaught: unknown[] = [];
@@ -105,7 +114,37 @@ export function rig_setup(): void {
 	const link = link_boot();
 	init(link);
 	patch(setup, link, L_FORMS_SNAPSHOT, () => snapshot_forms);
-	patch(setup, link, L_FORMS_RESTORE, () => arm_form_restore);
+	patch(setup, link, L_FORMS_RESTORE, () => (page: string) => {
+		arming = true;
+		try {
+			arm_form_restore(page);
+		} finally {
+			arming = false;
+		}
+	});
+	patch(
+		setup,
+		document,
+		'addEventListener',
+		(add) =>
+			function (this: Document, type, fn, options) {
+				if (arming && type === 'ogygia:hydrated') restoring.push([fn, capture_of(options)]);
+				return add.call(this, type, fn, options);
+			}
+	);
+	patch(
+		setup,
+		document,
+		'removeEventListener',
+		(remove) =>
+			function (this: Document, type, fn, options) {
+				if (type === 'ogygia:hydrated') {
+					const capture = capture_of(options);
+					restoring = restoring.filter(([f, c]) => f !== fn || c !== capture);
+				}
+				return remove.call(this, type, fn, options);
+			}
+	);
 	patch(setup, link, L_MORPH, () => null);
 	patch(
 		setup,
@@ -113,7 +152,7 @@ export function rig_setup(): void {
 		'setTimeout',
 		(set) =>
 			((fn: () => void, ms?: number, ...rest: unknown[]) => {
-				if (ms !== RESTORE_WINDOW_MS) return set(fn, ms, ...rest);
+				if (!arming || ms !== RESTORE_WINDOW_MS) return set(fn, ms, ...rest);
 				const t: Timer = { fn, done: false };
 				timers.push(t);
 				return t;
@@ -135,7 +174,7 @@ export function rig_setup(): void {
 		const url = new URL(String(input instanceof Request ? input.url : input), location.href);
 		return new Promise<Response>((resolve) => {
 			const f: Fetch = {
-				page: page_of(url.pathname),
+				page: page_of(url),
 				answer: (res) => {
 					f.done = true;
 					resolve(res);
@@ -176,7 +215,7 @@ export function rig_setup(): void {
 	const left_to_browser = (event: Event) => {
 		if (event.defaultPrevented) return;
 		event.preventDefault();
-		stray_clicks.push((event.target as HTMLAnchorElement).pathname ?? '?');
+		stray_clicks.push((event.target as HTMLAnchorElement).href ?? '?');
 	};
 	addEventListener('click', left_to_browser);
 	setup.defer(() => removeEventListener('click', left_to_browser));
@@ -262,7 +301,8 @@ function wanted(s: State) {
 		hydrated: s.island === 'live',
 		nav: nav.out ? 'loading' : 'idle',
 		fetching: nav.out ? [nav.to] : [],
-		window: window_of(s).open ? 1 : 0
+		window: window_of(s).open ? 1 : 0,
+		listening: window_of(s).open ? 1 : 0
 	};
 }
 
@@ -270,12 +310,13 @@ function wanted(s: State) {
 function seen(r: SpaRouter) {
 	return {
 		screen: document.querySelector('main[data-page]')?.getAttribute('data-page') ?? null,
-		address: page_of(location.pathname),
+		address: page_of(new URL(location.href)),
 		field: field()?.value ?? null,
 		hydrated: region()?.hasAttribute('data-hydrated') ?? null,
 		nav: (r.nav.now as { kind: string }).kind,
 		fetching: fetches.filter((f) => !f.done).map((f) => f.page),
-		window: timers.filter((t) => !t.done).length
+		window: timers.filter((t) => !t.done).length,
+		listening: restoring.length
 	};
 }
 
@@ -283,9 +324,10 @@ function seen(r: SpaRouter) {
 async function walk(plan: Plan, path: number[], w: number): Promise<string | null> {
 	const S = (i: number) => plan.states[path[i]!]!;
 	const walk_scope = scope();
-	root = `/formal-forms/w${w}/`;
+	root = `/formal-forms/w${w}/page`;
 	fetches = [];
 	timers = [];
+	restoring = [];
 	said = [];
 	uncaught = [];
 	stray_clicks = [];

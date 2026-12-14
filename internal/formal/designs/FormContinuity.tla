@@ -4,24 +4,26 @@
 \* and given back when a navigation lands on that page again.
 \*
 \* Each page has one island with one field, the same island on every page (so a field kept under
-\* one page could land in another's: the worst case). The visitor types into the field of an island
-\* that is hydrated, or clears it back to what the server sent. The visitor clicks a link to a page;
+\* one page could land in another's: the worst case). The visitor types into the field, or clears it
+\* back to what the server sent, whether its island is hydrated or still waking (the server's markup
+\* takes input before the island wakes, and `snapshot_forms` saves it all the same). The visitor clicks a link to a page;
 \* the server's answer may redirect it to another page (the page it lands on). Then the page goes in
 \* (the router's commit, one step: the network's answer and the commit that follows it are the
 \* world's, so nothing here owes them): the field of the page left is saved under that page's path
 \* and query, or the page's saved field is dropped when the field holds what the server sent; the
 \* body is swapped; and the restore is armed for the page it lands on: an island hydrated as the
 \* page goes in gets its field back at once, and, when the page has a field saved, the restore
-\* window opens, so an island that wakes later gets it back too, until the window's timer closes it
-\* (`RESTORE_WINDOW_MS`) or the visitor leaves the page. An island wakes on its own trigger, which may
+\* window opens, so an island that wakes later gets it back too, unless the visitor changed its field
+\* since the server sent it, until the window's timer closes it (`RESTORE_WINDOW_MS`) or the visitor
+\* leaves the page. An island wakes on its own trigger, which may
 \* never come: a step of the app's.
 \*
 \* Not modelled: which fields are kept (the kinds, secrets and `autocomplete`: unit tests in
 \* form-continuity-*.test.ts), which island and which copy of it a field goes back to (by its
 \* component and copy: form-restore-region-identity.test.ts), the input and change events a restore
 \* fires (app code), the twenty pages the store keeps, the morph that keeps an island live across
-\* the swap with its field (the swap here always brings the page's own markup), typing into an
-\* island before it wakes, a navigation handed to the browser (its next page loads whole, with no
+\* the swap with its field (the swap here always brings the page's own markup), an island that says
+\* `ogygia:hydrated` again (a remount: a second wake, the same check), a navigation handed to the browser (its next page loads whole, with no
 \* fields kept), a click while a navigation is out, a soft refresh (it merges the head and the
 \* data, not the body), and a Back or Forward (the same commit as a click).
 EXTENDS Prelude, Planted
@@ -65,9 +67,8 @@ Save(p, v) ==
         THEN IF v = 0 /\ Bug("keeps_stale") THEN store[q] ELSE v
         ELSE store[q]]
 
-\* The visitor types a new value into the field of a hydrated island.
+\* The visitor types a new value into the field, its island hydrated or still waking.
 Type ==
-    /\ island = "live"
     /\ types < MaxTypes
     /\ types' = types + 1
     /\ field' = types + 1
@@ -76,7 +77,6 @@ Type ==
 
 \* The visitor puts the field back to what the server sent.
 Clear ==
-    /\ island = "live"
     /\ field # 0
     /\ field' = 0
     /\ last' = [kind |-> "clear", gave |-> {}]
@@ -117,13 +117,16 @@ Land(live) ==
     /\ UNCHANGED <<navs, types, laps>>
 
 \* The island on screen wakes (its `ogygia:hydrated`): while the window is open, it gets the
-\* window's field (with misses_waking, never; with late_restore, also once the window closed).
+\* window's field, unless the visitor changed the field since the server sent it (with
+\* misses_waking, never; with late_restore, also once the window closed; with overwrites_typed,
+\* over what the visitor typed).
 Wake ==
     /\ island = "waking"
     /\ LET give ==
-            IF Bug("misses_waking") THEN FALSE
-            ELSE IF Bug("late_restore") THEN window.rec # 0
-            ELSE window.open
+            /\ IF Bug("misses_waking") THEN FALSE
+               ELSE IF Bug("late_restore") THEN window.rec # 0
+               ELSE window.open
+            /\ field = 0 \/ Bug("overwrites_typed")
        IN /\ field' = IF give THEN window.rec ELSE field
           /\ last' = [kind |-> "wake", gave |-> IF give THEN {window.rec} ELSE {}]
     /\ island' = "live"
@@ -155,13 +158,18 @@ Busy(o) == window.open
 OwedBy(o) == Close
 
 \* Whether the island hydrating in this step is owed its page's field: at a wake, while the window
-\* is open; as the page lands, when it has a field saved.
-Due == IF last'.kind = "wake" THEN window.open ELSE store'[screen'] # 0
+\* is open and the visitor left the field as the server sent it; as the page lands, when it has a
+\* field saved.
+Due == IF last'.kind = "wake" THEN window.open /\ field = 0 ELSE store'[screen'] # 0
+
+\* The field on screen before this step, as the page it lands on sent it when the step lands one.
+Before == IF last'.kind = "land" THEN 0 ELSE field
 
 AsLeft == [][\A v \in last'.gave : P!AsLeft(v, left'[screen'])]_vars
 WhileOpen ==
     [][P!WhileOpen(last'.kind = "wake" \/ (last'.kind = "land" /\ island' = "live"), Due,
         last'.gave # {})]_vars
+KeepsNewer == [][P!KeepsNewer(last'.gave # {}, Before)]_vars
 EndsWhenLeft == P!EndsWhenLeft(window.open, window.page, screen)
 Closes == P!Open(window.open) ~> P!Shut(window.open)
 ====

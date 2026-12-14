@@ -14,8 +14,14 @@ AsLeft(given, left_there) == given = left_there
 \* `arm_form_restore`: "Restores already-hydrated islands immediately" and hooks the others "for
 \* those still waking, until the page is left or its restore window closes". An island hydrated as
 \* its page goes in, or waking while its page's window is open, is given back its page's field
-\* when the page has one; an island that wakes once the window closed is given nothing.
+\* when the page has one and the visitor has not changed the field since; an island that wakes once
+\* the window closed is given nothing.
 WhileOpen(hydrated, due, given) == hydrated => (given <=> due)
+
+\* `snapshot_forms` keeps only a field "changed" from what the server sent: a value the visitor typed
+\* is theirs. A value is given back only to a field that holds what the server sent, never over
+\* newer input (#2898).
+KeepsNewer(given, before) == given => before = 0
 
 \* CHANGELOG (#253): "A page's form restore window ends when the visitor goes on". A window open is
 \* the window of the page on screen.
