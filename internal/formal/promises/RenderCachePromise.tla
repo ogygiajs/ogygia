@@ -54,9 +54,10 @@ HitsWhenKept(kept_when_asked, answered_with_it) == kept_when_asked => answered_w
 WithinTtl(hit, age, ttl) == hit => age < ttl
 
 \* cached_render's report: "told what happened: `hit` (served without rendering: the memo, or the
-\* render in flight it joined), `miss` (rendered and stored), `none` (not cached, or the render
-\* failed)." A call that ends with an answer or a failure is told once, and told that; one still
-\* waiting is told nothing yet.
+\* render in flight it joined), `miss` (rendered and stored), `none` (not cached: a dynamic hole, a
+\* render too heavy to keep, a null render, a render that failed, or a copy rendered because the
+\* joined render read what the key does not cover)." A call that ends with an answer or a failure
+\* is told once, and told that; one still waiting is told nothing yet.
 Told(ended, told, how) ==
     /\ Len(told) <= 1
     /\ ended => told = <<CASE how \in {"memo", "joined"} -> "hit"

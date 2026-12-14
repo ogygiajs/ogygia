@@ -1,5 +1,5 @@
 RenderCache, with the planted bug over_told_miss: the call whose render was too heavy to keep is told `miss` (rendered and stored), though nothing was stored
-It breaks Told. Main still has this bug: #2905.
+It breaks Told.
 
 1. It starts.
      how = <<"none", "none", "none">>
