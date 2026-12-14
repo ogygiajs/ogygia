@@ -148,6 +148,36 @@ describe('form continuity', () => {
 		expect(again.value).toBe('newer');
 	});
 
+	it('a radio the visitor picked before an island woke stays when it wakes, even when the saved one is another (#2898)', () => {
+		const radios = (): HTMLInputElement[] => {
+			const el = document.createElement('ogygia-region');
+			el.setAttribute('entry', '/g.js');
+			el.setAttribute('endpoint', '/islands');
+			const group = ['a', 'b', 'c'].map((value) => {
+				const radio = document.createElement('input');
+				radio.type = 'radio';
+				radio.name = 'pick';
+				radio.value = value;
+				radio.defaultChecked = value === 'a';
+				return radio;
+			});
+			el.append(...group);
+			document.body.append(el);
+			return group;
+		};
+		const [, b] = radios();
+		b!.checked = true;
+		snapshot_forms(document.body, '/group');
+		for (const el of document.querySelectorAll('ogygia-region')) el.remove();
+
+		const [a, again, c] = radios();
+		arm_form_restore('/group');
+		c!.checked = true;
+		c!.parentElement!.dispatchEvent(new Event('ogygia:hydrated', { bubbles: true }));
+
+		expect([a!.checked, again!.checked, c!.checked]).toEqual([false, false, true]);
+	});
+
 	it("another page's restore opening ends this one's: one window at a time", () => {
 		const typed = region('/y.js');
 		typed.value = 'first page';
