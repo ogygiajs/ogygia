@@ -248,6 +248,15 @@ export const LEAST: Readonly<Record<string, Readonly<Record<string, Least>>>> = 
 	HydrateDrain: { N: 2 },
 	PageLookup: { N: 3, Max: 2 },
 	KeptFacts: { Visitors: { whole: 2 }, Writers: { whole: 2 }, MaxWrites: 1, MaxViews: 1, Keep: 2 },
+	RenderCache: {
+		Sessions: { whole: 2 },
+		MaxCalls: 3,
+		Max: 2,
+		Ttl: {
+			is: '1',
+			why: 'time passes a whole ttl at a time: a tick lets every entry kept before it go'
+		}
+	},
 	DevServers: { Plugins: { whole: 2 }, S: 3, MaxBuilds: 2 },
 	CookieCarry: { Names: { whole: 2 }, MaxWrites: 2 },
 	Navigation: { Pages: { whole: 2 }, MaxSteps: 4 },

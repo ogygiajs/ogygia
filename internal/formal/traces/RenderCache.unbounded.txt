@@ -1,0 +1,119 @@
+RenderCache, with the planted bug unbounded: nothing is let go for room, so the cache grows past its bound
+It breaks Bounded.
+
+1. It starts.
+     how = <<"none", "none", "none">>
+     what = (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none")
+     asked = 0
+     told = <<<<>>, <<>>, <<>>>>
+     flight = ("v1" :> 0 @@ "v2" :> 0 @@ "" :> 0)
+     kept = ("v1" :> [by |-> 0, age |-> 0] @@ "v2" :> [by |-> 0, age |-> 0] @@ "" :> [by |-> 0, age |-> 0])
+     st = <<"idle", "idle", "idle">>
+     waits = <<0, 0, 0>>
+     got = <<[by |-> 0, age |-> 0, kind |-> "none"], [by |-> 0, age |-> 0, kind |-> "none"], [by |-> 0, age |-> 0, kind |-> "none"]>>
+     run = <<"none", "none", "none">>
+     key = (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none")
+     order = <<>>
+     dyn = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE)
+2. Asks.
+     asked: 0
+       -> 1
+     flight: ("v1" :> 0 @@ "v2" :> 0 @@ "" :> 0)
+       -> ("v1" :> 1 @@ "v2" :> 0 @@ "" :> 0)
+     st: <<"idle", "idle", "idle">>
+       -> <<"waiting", "idle", "idle">>
+     waits: <<0, 0, 0>>
+       -> <<1, 0, 0>>
+     run: <<"none", "none", "none">>
+       -> <<"shared", "none", "none">>
+     key: (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none")
+       -> (0 :> "none" @@ 1 :> "v1" @@ 2 :> "none" @@ 3 :> "none")
+3. Asks.
+     asked: 1
+       -> 2
+     flight: ("v1" :> 1 @@ "v2" :> 0 @@ "" :> 0)
+       -> ("v1" :> 1 @@ "v2" :> 2 @@ "" :> 0)
+     st: <<"waiting", "idle", "idle">>
+       -> <<"waiting", "waiting", "idle">>
+     waits: <<1, 0, 0>>
+       -> <<1, 2, 0>>
+     run: <<"shared", "none", "none">>
+       -> <<"shared", "shared", "none">>
+     key: (0 :> "none" @@ 1 :> "v1" @@ 2 :> "none" @@ 3 :> "none")
+       -> (0 :> "none" @@ 1 :> "v1" @@ 2 :> "v2" @@ 3 :> "none")
+4. Asks.
+     asked: 2
+       -> 3
+     flight: ("v1" :> 1 @@ "v2" :> 2 @@ "" :> 0)
+       -> ("v1" :> 1 @@ "v2" :> 2 @@ "" :> 3)
+     st: <<"waiting", "waiting", "idle">>
+       -> <<"waiting", "waiting", "waiting">>
+     waits: <<1, 2, 0>>
+       -> <<1, 2, 3>>
+     run: <<"shared", "shared", "none">>
+       -> <<"shared", "shared", "shared">>
+     key: (0 :> "none" @@ 1 :> "v1" @@ 2 :> "v2" @@ 3 :> "none")
+       -> (0 :> "none" @@ 1 :> "v1" @@ 2 :> "v2" @@ 3 :> "")
+5. Owed by.
+     how: <<"none", "none", "none">>
+       -> <<"stored", "none", "none">>
+     what: (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none")
+       -> (0 :> "none" @@ 1 :> "html" @@ 2 :> "none" @@ 3 :> "none")
+     told: <<<<>>, <<>>, <<>>>>
+       -> <<<<"miss">>, <<>>, <<>>>>
+     flight: ("v1" :> 1 @@ "v2" :> 2 @@ "" :> 3)
+       -> ("v1" :> 0 @@ "v2" :> 2 @@ "" :> 3)
+     kept: ("v1" :> [by |-> 0, age |-> 0] @@ "v2" :> [by |-> 0, age |-> 0] @@ "" :> [by |-> 0, age |-> 0])
+       -> ("v1" :> [by |-> 1, age |-> 0] @@ "v2" :> [by |-> 0, age |-> 0] @@ "" :> [by |-> 0, age |-> 0])
+     st: <<"waiting", "waiting", "waiting">>
+       -> <<"done", "waiting", "waiting">>
+     waits: <<1, 2, 3>>
+       -> <<0, 2, 3>>
+     got: <<[by |-> 0, age |-> 0, kind |-> "none"], [by |-> 0, age |-> 0, kind |-> "none"], [by |-> 0, age |-> 0, kind |-> "none"]>>
+       -> <<[by |-> 1, age |-> 0, kind |-> "html"], [by |-> 0, age |-> 0, kind |-> "none"], [by |-> 0, age |-> 0, kind |-> "none"]>>
+     run: <<"shared", "shared", "shared">>
+       -> <<"ended", "shared", "shared">>
+     order: <<>>
+       -> <<"v1">>
+6. Owed by.
+     how: <<"stored", "none", "none">>
+       -> <<"stored", "stored", "none">>
+     what: (0 :> "none" @@ 1 :> "html" @@ 2 :> "none" @@ 3 :> "none")
+       -> (0 :> "none" @@ 1 :> "html" @@ 2 :> "html" @@ 3 :> "none")
+     told: <<<<"miss">>, <<>>, <<>>>>
+       -> <<<<"miss">>, <<"miss">>, <<>>>>
+     flight: ("v1" :> 0 @@ "v2" :> 2 @@ "" :> 3)
+       -> ("v1" :> 0 @@ "v2" :> 0 @@ "" :> 3)
+     kept: ("v1" :> [by |-> 1, age |-> 0] @@ "v2" :> [by |-> 0, age |-> 0] @@ "" :> [by |-> 0, age |-> 0])
+       -> ("v1" :> [by |-> 1, age |-> 0] @@ "v2" :> [by |-> 2, age |-> 0] @@ "" :> [by |-> 0, age |-> 0])
+     st: <<"done", "waiting", "waiting">>
+       -> <<"done", "done", "waiting">>
+     waits: <<0, 2, 3>>
+       -> <<0, 0, 3>>
+     got: <<[by |-> 1, age |-> 0, kind |-> "html"], [by |-> 0, age |-> 0, kind |-> "none"], [by |-> 0, age |-> 0, kind |-> "none"]>>
+       -> <<[by |-> 1, age |-> 0, kind |-> "html"], [by |-> 2, age |-> 0, kind |-> "html"], [by |-> 0, age |-> 0, kind |-> "none"]>>
+     run: <<"ended", "shared", "shared">>
+       -> <<"ended", "ended", "shared">>
+     order: <<"v1">>
+       -> <<"v1", "v2">>
+7. Owed by.
+     how: <<"stored", "stored", "none">>
+       -> <<"stored", "stored", "stored">>
+     what: (0 :> "none" @@ 1 :> "html" @@ 2 :> "html" @@ 3 :> "none")
+       -> (0 :> "none" @@ 1 :> "html" @@ 2 :> "html" @@ 3 :> "html")
+     told: <<<<"miss">>, <<"miss">>, <<>>>>
+       -> <<<<"miss">>, <<"miss">>, <<"miss">>>>
+     flight: ("v1" :> 0 @@ "v2" :> 0 @@ "" :> 3)
+       -> ("v1" :> 0 @@ "v2" :> 0 @@ "" :> 0)
+     kept: ("v1" :> [by |-> 1, age |-> 0] @@ "v2" :> [by |-> 2, age |-> 0] @@ "" :> [by |-> 0, age |-> 0])
+       -> ("v1" :> [by |-> 1, age |-> 0] @@ "v2" :> [by |-> 2, age |-> 0] @@ "" :> [by |-> 3, age |-> 0])
+     st: <<"done", "done", "waiting">>
+       -> <<"done", "done", "done">>
+     waits: <<0, 0, 3>>
+       -> <<0, 0, 0>>
+     got: <<[by |-> 1, age |-> 0, kind |-> "html"], [by |-> 2, age |-> 0, kind |-> "html"], [by |-> 0, age |-> 0, kind |-> "none"]>>
+       -> <<[by |-> 1, age |-> 0, kind |-> "html"], [by |-> 2, age |-> 0, kind |-> "html"], [by |-> 3, age |-> 0, kind |-> "html"]>>
+     run: <<"ended", "ended", "shared">>
+       -> <<"ended", "ended", "ended">>
+     order: <<"v1", "v2">>
+       -> <<"v1", "v2", "">>
