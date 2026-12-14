@@ -1001,9 +1001,11 @@ function may_reload(href: string): string | null {
  * reload would cancel the visitor's click, #2894): the navigation's page going in ends it, and so
  * does its hand-off to the browser, whose load a reload would cancel too (`handed`, since the
  * refresh began: an older hand-off may be a download the browser kept the page for); a navigation
- * left with no page sends it on to the reload. A page it could not fetch, an error answer that is
- * not ogygia's page, and a reload the guard refused keep the page on screen and say
- * `soft_refresh_failed` with the reason: the page's data is never left stale without a word.
+ * left with no page sends it on to the reload. A refresh begun after a hand-off whose load is still
+ * coming reloads over that load (a known limit: the code cannot tell it from a download). A page it
+ * could not fetch, an error answer that is not ogygia's page, a reload the guard refused, and a
+ * reload a hand-off stopped keep the page on screen and say `soft_refresh_failed` with the reason:
+ * the page's data is never left stale without a word.
  */
 export async function invalidate_all(r?: SpaRouter): Promise<void> {
 	bust_page_cache();
@@ -1057,7 +1059,10 @@ export async function invalidate_all(r?: SpaRouter): Promise<void> {
 			}
 		}
 		const now = r?.nav.now;
-		if (now !== was && now?.kind === 'idle' && now.handed !== undefined) return;
+		if (now !== was && now?.kind === 'idle' && now.handed !== undefined) {
+			const reason = 'the browser took over a navigation, and a reload would cancel its load';
+			return warn('soft_refresh_failed', { href: url.href, reason });
+		}
 		const refused = may_reload(url.href);
 		if (refused === null) return r ? r.reload() : location.reload();
 		warn('soft_refresh_failed', { href: url.href, reason: refused });

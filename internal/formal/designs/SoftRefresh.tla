@@ -15,11 +15,12 @@
 \* task) and then goes in (its commit, a step of its own), ending every refresh still out or held;
 \* anything else (a page that is not ogygia's, a Kit csr=true page, a failed fetch) is handed to the
 \* browser (`hand_off`), whose load of the next page is out from then on. router.ts `hand_off`:
-\* "from here on the navigation is the browser's", so a hand-off ends every refresh held (the next
-\* page comes with the browser's load, and a reload would cancel it: a held refresh never waits for
-\* a page that is not coming), and a page a refresh cannot merge while the browser's load is out
-\* ends that refresh too, even once the browser kept the page (a refresh cannot tell a load that is
-\* coming from a page kept: it ends rather than cancel the load). A refresh out at the hand-off goes
+\* "from here on the navigation is the browser's", so a hand-off ends every refresh held with a
+\* word (the next page comes with the browser's load, and a reload would cancel it: a held refresh
+\* never waits for a page that is not coming), and a page a refresh cannot merge while the browser's
+\* load is out ends that refresh with a word too, even once the browser kept the page (a refresh
+\* cannot tell a load that is coming from a page kept, a download whose page keeps its old data: it
+\* says `soft_refresh_failed` rather than cancel the load). A refresh out at the hand-off goes
 \* on: router-nav.ts says "a real navigation's commit ends a soft refresh in flight", and a hand-off
 \* commits nothing. The browser may keep the page on screen for what it was handed (a download, a
 \* 204): then no navigation is out, and a refresh begun after that reloads a page it cannot merge,
@@ -49,9 +50,9 @@ TheNav == 0
 \* to come; "handed", given to the browser, whose load is out until the browser keeps the page
 \* instead). navs: navigations started. call: each refresh, its state ("none": not called; "out":
 \* its fetch out; "held": a page it cannot merge, waiting for the navigation; "merged", "reloaded",
-\* "said": how it ended; "ended": a newer refresh or a navigation ended it, or its page cannot be
-\* merged after a hand-off while it was out), the page it fetches, and whether a hand-off came while
-\* it was out (`past`: the browser's load may be coming). settled: its caller's promise settled.
+\* "said": how it ended (a hand-off that ended it says a word too); "ended": a newer refresh or a
+\* navigation's page going in ended it), the page it fetches, and whether a hand-off came while it
+\* was out (`past`: the browser's load may be coming). settled: its caller's promise settled.
 \* reloads: by page, the reloads asked. mark: the page the guard last let reload ("" when none).
 \* said: the `soft_refresh_failed` words. last: the last step and its refresh (0 when none). again:
 \* by refresh, the page fetch asked again after its abort (only with asks_after_abort, a flag it
@@ -124,8 +125,8 @@ App ==
     \/ Kept
 
 \* Refresh c's answer comes and is taken: an ogygia page is merged; a page it cannot merge waits
-\* for a navigation out, or is handed to the browser unless the guard refuses (a word); no page is
-\* a word.
+\* for a navigation out, ends with a word after a hand-off while it was out, or is handed to the
+\* browser unless the guard refuses (a word); no page is a word.
 Ends(c, st) ==
     /\ call' = [call EXCEPT ![c].st = st]
     /\ settled' = [settled EXCEPT ![c] = TRUE]
@@ -149,8 +150,9 @@ Answer(c, k) ==
                 THEN /\ call' = [call EXCEPT ![c].st = "held"]
                      /\ UNCHANGED <<settled, shown, reloads, mark, said>>
                 ELSE IF call[c].past /\ ~Bug("reload_under_nav")
-                THEN /\ Ends(c, "ended")
-                     /\ UNCHANGED <<shown, reloads, mark, said>>
+                THEN /\ Ends(c, "said")
+                     /\ said' = said + 1
+                     /\ UNCHANGED <<shown, reloads, mark>>
                 ELSE IF mark = page /\ ~Bug("no_guard")
                 THEN /\ Ends(c, "said")
                      /\ said' = said + 1
@@ -163,20 +165,22 @@ Answer(c, k) ==
     /\ UNCHANGED <<screen, nav, navs, again>>
 
 \* The navigation's fetch is answered: a page the router renders is built, its commit to come;
-\* anything else is handed to the browser, and every refresh held ends (with held_past_hand_off, a
-\* refresh held stays held).
+\* anything else is handed to the browser, and every refresh held ends with a word (with
+\* held_past_hand_off, a refresh held stays held).
 NavAnswer(k) ==
     /\ nav.kind = "loading"
     /\ IF k = "built"
        THEN /\ nav' = [nav EXCEPT !.kind = "built"]
-            /\ UNCHANGED call
+            /\ UNCHANGED <<call, settled, said>>
        ELSE /\ nav' = [nav EXCEPT !.kind = "handed"]
-            /\ call' = [c \in Calls |->
-                    IF call[c].st = "held" /\ ~Bug("held_past_hand_off")
-                    THEN [call[c] EXCEPT !.st = "ended"]
-                    ELSE IF call[c].st = "out" THEN [call[c] EXCEPT !.past = TRUE] ELSE call[c]]
+            /\ LET cut == {c \in Calls : call[c].st = "held" /\ ~Bug("held_past_hand_off")}
+               IN /\ call' = [c \in Calls |->
+                          IF c \in cut THEN [call[c] EXCEPT !.st = "said"]
+                          ELSE IF call[c].st = "out" THEN [call[c] EXCEPT !.past = TRUE] ELSE call[c]]
+                  /\ settled' = [c \in Calls |-> settled[c] \/ c \in cut]
+                  /\ said' = said + Cardinality(cut)
     /\ last' = [kind |-> k, c |-> 0]
-    /\ UNCHANGED <<screen, shown, navs, settled, reloads, mark, said, again>>
+    /\ UNCHANGED <<screen, shown, navs, reloads, mark, again>>
 
 \* The navigation's page goes in: it is on screen, with its own head and data, and every refresh
 \* still out or held ends.

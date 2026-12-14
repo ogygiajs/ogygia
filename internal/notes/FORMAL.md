@@ -1196,10 +1196,10 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   says `soft_refresh_failed`). The navigation's answer is a page the router builds, then commits
   (two steps: refreshes start, merge and reload between them), or a page it hands to the browser.
   The navigation's page going in ends every refresh still out or held. A hand-off ends every
-  refresh held (`hand_off`: "the navigation is the browser's", so the page a held refresh waits
-  for never comes), and a page a refresh out at the hand-off cannot merge ends that refresh (a
-  reload would cancel the load), even once the browser kept the page (a download, a 204: the
-  refresh cannot tell); a refresh out at the hand-off goes on (only a navigation's commit ends
+  refresh held with `soft_refresh_failed` (`hand_off`: "the navigation is the browser's", so the
+  page a held refresh waits for never comes), and a page a refresh out at the hand-off cannot merge
+  ends that refresh with the same word (a reload would cancel the load), even once the browser kept
+  the page (a download, a 204: the refresh cannot tell, and the page keeps its old data); a refresh out at the hand-off goes on (only a navigation's commit ends
   one), and one begun after the browser kept the page reloads as before any click. It
   says a refresh never cancels a navigation out, the router's or the browser's load of a page
   handed to it, by ending it or by a reload under it (`NeverCancels`), the head and data are of the page on screen (`OfPageOnScreen`), a refresh out

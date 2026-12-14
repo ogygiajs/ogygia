@@ -141,7 +141,7 @@ test('a refresh whose answer cannot merge after the click navigation went to the
 	expect(said.mock.calls.flat().join(' ')).toContain('soft_refresh_failed');
 });
 
-test('a refresh started after a hand-off the browser kept the page for (a download, a 204) still reloads when its answer cannot merge (#2894)', async () => {
+test('a refresh started after a hand-off still reloads when its answer cannot merge: right for a download or a 204, and over a load still coming (a known limit) (#2894)', async () => {
 	const { r, reloads, handed } = start();
 	const went = r.navigate(new URL(B, home));
 	(await asked(B)).answer(html(KIT_PAGE));
