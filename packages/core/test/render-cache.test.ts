@@ -145,6 +145,21 @@ describe('cached_render — the shared seam (G2)', () => {
 		await expect(cached_render(fail, undefined, (o) => reports.push(o))).rejects.toThrow('x');
 		expect(reports).toEqual(['none']);
 	});
+
+	it('a render too big to keep reports none, not miss (#2905)', async () => {
+		const reports: string[] = [];
+		const key = render_cache_key('huge', 'p', '');
+		const html = 'x'.repeat(64 * 1024 * 1024 + 1);
+		expect(
+			await cached_render(
+				() => html,
+				{ key, ttl: 60 },
+				(o) => reports.push(o)
+			)
+		).toBe(html);
+		expect(render_cache_get(key)).toBe(null);
+		expect(reports).toEqual(['none']);
+	});
 });
 
 describe('cached_render — one render per key in flight (#244)', () => {
