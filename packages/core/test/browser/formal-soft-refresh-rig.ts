@@ -17,7 +17,10 @@
  * A navigation's page it renders is built and held at the task yield before its commit (the boot
  * link's `yield_task`, its last wait) until the design's commit step lets it go. The stand-ins are
  * the router's `reload` and its `load_document` (a hand-off to the browser): `location` cannot load
- * a page under the test, so the rig counts each, and the page stays.
+ * a page under the test, so the rig counts each, and the page stays. The browser keeping the page
+ * for a hand-off (a download, a 204) is a step the code never sees: the rig only forgets the page
+ * handed, whose load is over. A hand-off ends each refresh held with a word, and the rig waits for
+ * the promises the design settles there.
  *
  * What it compares, after each step: the page on screen, what the head says it is of (a meta each
  * page and each refresh's answer carries), the navigation machine's state, the soft refresh
@@ -283,7 +286,11 @@ function wanted(s: State) {
 		screen: s.screen as string,
 		shown: [shown.by === 0 ? shown.p : `${shown.p} r${shown.by}`],
 		nav: nav.kind === 'built' ? 'loading' : nav.kind === 'handed' ? 'idle' : nav.kind,
-		soft: calls.some((c) => c.st === 'out' || c.st === 'held') ? 'refreshing' : 'idle',
+		soft: calls.some((c) => c.st === 'out')
+			? 'refreshing'
+			: calls.some((c) => c.st === 'held')
+				? 'held'
+				: 'idle',
 		fetching: [
 			...(nav.kind === 'loading' ? [`nav ${nav.to}`] : []),
 			...calls.flatMap((c, i) => (c.st === 'out' ? [`refresh ${i + 1} ${c.page}`] : []))
@@ -442,6 +449,9 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 					} else {
 						answer('handed', f, f.page, w, 0);
 						found = await until(() => handed.length > 0, `handed ${f.page} to the browser`);
+						for (const [k, done] of settled_of(t).entries())
+							if (found === null && done && !settled_of(s)[k])
+								found = await until(() => promises[k]!.settled, `settled refresh ${k + 1}`);
 					}
 					break;
 				}
@@ -474,6 +484,9 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 				}
 				case 'settle':
 					found = await until(() => promises[c - 1]!.settled, `settled refresh ${c}`);
+					break;
+				case 'kept':
+					handed = [];
 					break;
 				default:
 					throw new Error(`formal rig: no step ${last.kind} (from ${JSON.stringify(s)})`);

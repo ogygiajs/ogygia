@@ -524,6 +524,12 @@
 			"name": "a refresh whose answer cannot merge, where session storage refuses the reload mark, keeps the page and says so"
 		},
 		{
+			"site": "packages/core/src/runtime/router-nav.ts > invalidate_all > stale:0",
+			"reason": "a refresh held for the click navigation out ends when the navigation's page goes in (its commit ends the held visit): it never reloads over the new page; proved by hand: going on past the STALE reloads, and the test sees the reload",
+			"test": "packages/core/test/browser/soft-refresh-held-under-nav.test.ts",
+			"name": "a refresh whose answer cannot merge while a click navigation loads waits for it: the click lands, nothing reloads (#2894)"
+		},
+		{
 			"site": "packages/core/src/runtime/frame-store.ts > reserve > throw:0",
 			"reason": "a batch part the server failed as a whole (a 5xx or 429 for the batch, #2371): its landed wait throws the part's error, so each joined binder hears its own fetch failing and retries by its policy",
 			"test": "packages/core/test/frame-store.test.ts",

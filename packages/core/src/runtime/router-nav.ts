@@ -729,7 +729,7 @@ export async function navigate(
 		if (built === null) return;
 		const { doc, dest } = built;
 		const soft = nav_link()[L_SOFT];
-		if (soft.kind === 'refreshing') soft.go('idle');
+		if (soft.kind !== 'idle') soft.go('idle');
 		const left = r.current_url;
 		own_live_head(left);
 		r.history.commit(dest, move, pop).shows = r.history.screen = document_key(dest);
@@ -985,7 +985,7 @@ function may_reload(href: string): string | null {
  *
  * Its own machine (`soft`, ./soft-refresh.ts, which the boot holds: a page without the router
  * refreshes too) so soft fetches never cancel an in-flight click navigation; a real navigation's
- * commit ends a soft refresh in flight.
+ * commit ends a soft refresh in flight, or held.
  *
  * It refreshes the PAGE ON SCREEN (`on_screen`: the router's, which knows it; the address bar
  * without the router), never the page a navigation is still bringing (#268). The refreshed page is
@@ -997,20 +997,24 @@ function may_reload(href: string): string | null {
  * content="false">`, on every such page with the router on or off), fetched at the address on
  * screen. An answer it cannot merge (a Kit csr=true page, a page that is not ogygia's, a redirect to
  * another page or origin) is handed to the browser with `reload`, at most once per page in ten
- * seconds (a session storage mark). A page it could not fetch, an error answer that is
- * not ogygia's page, and a reload the guard refused keep the page on screen and say
- * `soft_refresh_failed` with the reason: the page's data is never left stale without a word.
+ * seconds (a session storage mark). While the router's navigation is out it is `held` instead (a
+ * reload would cancel the visitor's click, #2894): the navigation's page going in ends it, and so
+ * does its hand-off to the browser, whose load a reload would cancel too (`handed`, since the
+ * refresh began: an older hand-off may be a download the browser kept the page for); a navigation
+ * left with no page sends it on to the reload. A refresh begun after a hand-off whose load is still
+ * coming reloads over that load (a known limit: the code cannot tell it from a download). A page it
+ * could not fetch, an error answer that is not ogygia's page, a reload the guard refused, and a
+ * reload a hand-off stopped keep the page on screen and say `soft_refresh_failed` with the reason:
+ * the page's data is never left stale without a word.
  */
-export async function invalidate_all(
-	on_screen?: URL | null,
-	reload: () => void = () => location.reload()
-): Promise<void> {
+export async function invalidate_all(r?: SpaRouter): Promise<void> {
 	bust_page_cache();
-	const url = on_screen ?? new URL(location.href);
+	const url = r?.current_url ?? new URL(location.href);
 
 	const soft = nav_link()[L_SOFT];
 	soft.go('refreshing', { href: url.href });
-	const mine = soft.epoch;
+	let mine = soft.epoch;
+	const was = r?.nav.now;
 
 	const staged = stage<Document | { kept: string } | 'whole' | null>(soft.visit(), {
 		name: 'soft refresh',
@@ -1032,12 +1036,7 @@ export async function invalidate_all(
 			return doc;
 		},
 		commit: (doc) => {
-			if (doc === null) return;
-			if (doc === 'whole') {
-				const refused = may_reload(url.href);
-				if (refused === null) return reload();
-				return warn('soft_refresh_failed', { href: url.href, reason: refused });
-			}
+			if (doc === null || doc === 'whole') return;
 			if ('kept' in doc) return warn('soft_refresh_failed', { href: url.href, reason: doc.kept });
 			release_head_nodes(merge_head(doc.head), sheets_in_use);
 			apply_soft_invalidate_doc(doc);
@@ -1045,8 +1044,28 @@ export async function invalidate_all(
 		}
 	});
 	try {
-		if (is_stale(await staged.ready)) return;
-		staged.commit();
+		const built = await staged.ready;
+		if (is_stale(built)) return;
+		if (built !== 'whole') {
+			staged.commit();
+			return;
+		}
+		if (r?.nav_target) {
+			soft.go('held', { href: url.href });
+			mine = soft.epoch;
+			const held = soft.visit();
+			while (r.nav_target) {
+				$await(held.task(() => r.nav.wait('idle')));
+			}
+		}
+		const now = r?.nav.now;
+		if (now !== was && now?.kind === 'idle' && now.handed !== undefined) {
+			const reason = 'the browser took over a navigation, and a reload would cancel its load';
+			return warn('soft_refresh_failed', { href: url.href, reason });
+		}
+		const refused = may_reload(url.href);
+		if (refused === null) return r ? r.reload() : location.reload();
+		warn('soft_refresh_failed', { href: url.href, reason: refused });
 	} finally {
 		if (soft.epoch === mine) soft.go('idle');
 	}

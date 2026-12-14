@@ -12,12 +12,12 @@ It breaks Settles.
      settled = <<FALSE, FALSE>>
      last = [kind |-> "start", c |-> 0]
      reloads = [p1 |-> 0, p2 |-> 0]
-     call = <<[st |-> "none", page |-> ""], [st |-> "none", page |-> ""]>>
+     call = <<[st |-> "none", page |-> "", past |-> FALSE], [st |-> "none", page |-> "", past |-> FALSE]>>
 2. Refresh.
      last: [kind |-> "start", c |-> 0]
        -> [kind |-> "refresh", c |-> 1]
-     call: <<[st |-> "none", page |-> ""], [st |-> "none", page |-> ""]>>
-       -> <<[st |-> "out", page |-> "p1"], [st |-> "none", page |-> ""]>>
+     call: <<[st |-> "none", page |-> "", past |-> FALSE], [st |-> "none", page |-> "", past |-> FALSE]>>
+       -> <<[st |-> "out", page |-> "p1", past |-> FALSE], [st |-> "none", page |-> "", past |-> FALSE]>>
 3. Click.
      nav: [kind |-> "idle", to |-> "p1"]
        -> [kind |-> "loading", to |-> "p2"]
@@ -26,13 +26,37 @@ It breaks Settles.
      last: [kind |-> "refresh", c |-> 1]
        -> [kind |-> "click", c |-> 0]
 4. Owed by.
+     nav: [kind |-> "loading", to |-> "p2"]
+       -> [kind |-> "handed", to |-> "p2"]
+     last: [kind |-> "click", c |-> 0]
+       -> [kind |-> "handed", c |-> 0]
+     call: <<[st |-> "out", page |-> "p1", past |-> FALSE], [st |-> "none", page |-> "", past |-> FALSE]>>
+       -> <<[st |-> "out", page |-> "p1", past |-> TRUE], [st |-> "none", page |-> "", past |-> FALSE]>>
+5. Kept.
+     nav: [kind |-> "handed", to |-> "p2"]
+       -> [kind |-> "idle", to |-> "p2"]
+     last: [kind |-> "handed", c |-> 0]
+       -> [kind |-> "kept", c |-> 0]
+6. Click.
+     nav: [kind |-> "idle", to |-> "p2"]
+       -> [kind |-> "loading", to |-> "p2"]
+     navs: 1
+       -> 2
+     last: [kind |-> "kept", c |-> 0]
+       -> [kind |-> "click", c |-> 0]
+7. Owed by.
      last: [kind |-> "click", c |-> 0]
        -> [kind |-> "whole", c |-> 1]
-     call: <<[st |-> "out", page |-> "p1"], [st |-> "none", page |-> ""]>>
-       -> <<[st |-> "held", page |-> "p1"], [st |-> "none", page |-> ""]>>
-5. Owed by.
+     call: <<[st |-> "out", page |-> "p1", past |-> TRUE], [st |-> "none", page |-> "", past |-> FALSE]>>
+       -> <<[st |-> "held", page |-> "p1", past |-> TRUE], [st |-> "none", page |-> "", past |-> FALSE]>>
+8. Owed by.
      nav: [kind |-> "loading", to |-> "p2"]
        -> [kind |-> "handed", to |-> "p2"]
      last: [kind |-> "whole", c |-> 1]
        -> [kind |-> "handed", c |-> 0]
+9. Kept.
+     nav: [kind |-> "handed", to |-> "p2"]
+       -> [kind |-> "idle", to |-> "p2"]
+     last: [kind |-> "handed", c |-> 0]
+       -> [kind |-> "kept", c |-> 0]
 Then nothing more happens, for ever.

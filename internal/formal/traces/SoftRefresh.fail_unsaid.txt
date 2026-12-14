@@ -12,16 +12,16 @@ It breaks NeverQuiet.
      settled = <<FALSE, FALSE>>
      last = [kind |-> "start", c |-> 0]
      reloads = [p1 |-> 0, p2 |-> 0]
-     call = <<[st |-> "none", page |-> ""], [st |-> "none", page |-> ""]>>
+     call = <<[st |-> "none", page |-> "", past |-> FALSE], [st |-> "none", page |-> "", past |-> FALSE]>>
 2. Refresh.
      last: [kind |-> "start", c |-> 0]
        -> [kind |-> "refresh", c |-> 1]
-     call: <<[st |-> "none", page |-> ""], [st |-> "none", page |-> ""]>>
-       -> <<[st |-> "out", page |-> "p1"], [st |-> "none", page |-> ""]>>
+     call: <<[st |-> "none", page |-> "", past |-> FALSE], [st |-> "none", page |-> "", past |-> FALSE]>>
+       -> <<[st |-> "out", page |-> "p1", past |-> FALSE], [st |-> "none", page |-> "", past |-> FALSE]>>
 3. Owed by.
      settled: <<FALSE, FALSE>>
        -> <<TRUE, FALSE>>
      last: [kind |-> "refresh", c |-> 1]
        -> [kind |-> "fail", c |-> 1]
-     call: <<[st |-> "out", page |-> "p1"], [st |-> "none", page |-> ""]>>
-       -> <<[st |-> "quiet", page |-> "p1"], [st |-> "none", page |-> ""]>>
+     call: <<[st |-> "out", page |-> "p1", past |-> FALSE], [st |-> "none", page |-> "", past |-> FALSE]>>
+       -> <<[st |-> "quiet", page |-> "p1", past |-> FALSE], [st |-> "none", page |-> "", past |-> FALSE]>>
