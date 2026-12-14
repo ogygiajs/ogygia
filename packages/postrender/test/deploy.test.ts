@@ -185,6 +185,33 @@ describe('the build marker on a store that bills each write (Workers KV)', () =>
 		expect(await ask.lastBuild('v2')).toBe('v1');
 	});
 
+	it('an old build’s check tried again after its marker write landed and failed does not write over the marker a newer build wrote since (#2855)', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const store = new MemoryStore();
+		const v1 = boot('v1', store);
+		await v1('/a/');
+		const real = store.put.bind(store);
+		vi.spyOn(store, 'put').mockImplementationOnce(async (...args) => {
+			await real(...args);
+			throw new Error('KV timed out after the write');
+		});
+		let now = 0;
+		vi.spyOn(clock, 'mono').mockImplementation(() => now);
+		boot('v2', store);
+		await expect(ask.lastBuild('v2')).rejects.toThrow('KV timed out after the write');
+		const newer_build_moves_marker = () =>
+			real(
+				'\0og:build',
+				{ kind: 'page', html: 'v3', headers: {}, created: 0 },
+				{ ttl: 60, tags: [] }
+			);
+		await newer_build_moves_marker();
+		now = 30_000;
+		expect(await ask.lastBuild('v2')).toBe('v1');
+		const marker = await store.get('\0og:build');
+		expect(marker?.kind === 'page' && marker.html).toBe('v3');
+	});
+
 	it('a check that failed is not tried again on every request', async () => {
 		vi.spyOn(console, 'warn').mockImplementation(() => {});
 		const store = new MemoryStore();
