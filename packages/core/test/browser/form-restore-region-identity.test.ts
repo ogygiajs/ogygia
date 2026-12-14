@@ -119,6 +119,35 @@ describe('form continuity', () => {
 		expect(again.value).toBe('late');
 	});
 
+	it('what the visitor typed before an island woke stays when it wakes (#2898)', () => {
+		const typed = region('/t.js');
+		typed.value = 'saved';
+		snapshot_forms(document.body, '/typed-first');
+		for (const el of document.querySelectorAll('ogygia-region')) el.remove();
+
+		const again = region('/t.js');
+		again.parentElement!.removeAttribute('data-hydrated');
+		arm_form_restore('/typed-first');
+		again.value = 'newer';
+		again.parentElement!.dispatchEvent(new Event('ogygia:hydrated', { bubbles: true }));
+
+		expect(again.value).toBe('newer');
+	});
+
+	it('what the visitor typed after a restore stays when the island says hydrated again (#2898)', () => {
+		const typed = region('/r.js');
+		typed.value = 'saved';
+		snapshot_forms(document.body, '/remount');
+		for (const el of document.querySelectorAll('ogygia-region')) el.remove();
+
+		const again = region('/r.js');
+		arm_form_restore('/remount');
+		again.value = 'newer';
+		again.parentElement!.dispatchEvent(new Event('ogygia:hydrated', { bubbles: true }));
+
+		expect(again.value).toBe('newer');
+	});
+
 	it("another page's restore opening ends this one's: one window at a time", () => {
 		const typed = region('/y.js');
 		typed.value = 'first page';
