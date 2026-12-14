@@ -1928,7 +1928,7 @@ export const MODELS: readonly Model[] = [
 				what: 'a render that ends answers the call it ran for and none of the calls that joined it, and its flight stays, so they and every later call for its key wait for ever'
 			}
 		],
-		today: [{ bug: 'over_told_miss', issue: 2905 }],
+		today: [],
 		rig: {
 			sizes: { Sessions: '{"v1"}', MaxCalls: '2', Max: '2', Ttl: '1' },
 			rests: (s) =>

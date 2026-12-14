@@ -126,7 +126,8 @@ async function render_alone(
  * ask of its page are its own, not those of another render in the same request (a batch).
  *
  * @param report told what happened: `hit` (served without rendering: the memo, or the render in
- *   flight it joined), `miss` (rendered and stored), `none` (not cached, or the render failed).
+ *   flight it joined), `miss` (rendered and stored), `none` (not cached: a dynamic hole, a render
+ *   too heavy to keep, or a render that failed).
  * @param signal aborts when this call's request has gone: it leaves the render, and gives up with
  *   the signal's reason.
  */
@@ -161,7 +162,9 @@ export async function cached_render(
 			// renders its own, kept by nobody
 			if (r.unkeyed_read !== null && outcome === 'hit')
 				return render_alone(render_body, signal, report);
-			report?.(r.html === null || r.unkeyed_read !== null ? 'none' : outcome);
+			const seen = renders.peek(ask);
+			const stored = outcome === 'hit' || (seen?.kind === 'kept' && seen.answer === r);
+			report?.(r.html === null || r.unkeyed_read !== null || !stored ? 'none' : outcome);
 			return r.html;
 		}
 		if (signal?.aborted) throw signal.reason;
