@@ -138,3 +138,15 @@ test('a refresh whose answer cannot merge after the click navigation went to the
 	await refreshed;
 	expect(reloads).not.toHaveBeenCalled();
 });
+
+test('a refresh started after a hand-off the browser kept the page for (a download, a 204) still reloads when its answer cannot merge (#2894)', async () => {
+	const { r, reloads, handed } = start();
+	const went = r.navigate(new URL(B, home));
+	(await asked(B)).answer(html(KIT_PAGE));
+	await went;
+	expect(handed).toEqual([B]);
+	const refreshed = r.invalidateAll();
+	(await asked(A)).answer(html(KIT_PAGE));
+	await refreshed;
+	expect(reloads).toHaveBeenCalledTimes(1);
+});
