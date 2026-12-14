@@ -155,15 +155,25 @@ export function snapshot_forms(root: ParentNode, page: string): void {
 	}
 }
 
+const touched = (f: Field): boolean =>
+	(f.type === 'radio' && f.name
+		? [
+				...(f.getRootNode() as ParentNode).querySelectorAll<Field>(
+					`[type=radio][name="${CSS.escape(f.name)}"]`
+				)
+			]
+		: [f]
+	).some((g) => g.form === f.form && changed_kept(g) !== null);
+
 function apply_region(region: Element, name: string, recs: FieldRec[]): void {
+	const back: [Field, Kept][] = [];
 	for (const r of recs) {
-		if (r.region !== name) continue;
-		const el = resolve_address(region, r.addr);
-		const f = el as Field | null;
-		if (!f || kind_of(f) !== r.kind || !keepable(f, r.kind) || changed_kept(f) !== null) continue;
-		if (give_back(f, r.kept))
-			for (const type of ['input', 'change']) f.dispatchEvent(new Event(type, { bubbles: true }));
+		const f = r.region === name ? (resolve_address(region, r.addr) as Field | null) : null;
+		if (f && kind_of(f) === r.kind && keepable(f, r.kind) && !touched(f)) back.push([f, r.kept]);
 	}
+	for (const [f, kept] of back)
+		if (give_back(f, kept))
+			for (const type of ['input', 'change']) f.dispatchEvent(new Event(type, { bubbles: true }));
 }
 
 /**
@@ -171,6 +181,7 @@ function apply_region(region: Element, name: string, recs: FieldRec[]): void {
  * landed) on the freshly-connected page. Restores already-hydrated islands immediately and hooks
  * `ogygia:hydrated` for those still waking, until the page is left or its restore window closes.
  * A field the visitor already changed from what the server sent keeps what they typed.
+ * A radio keeps the visitor's pick when any radio of its group was changed.
  */
 export function arm_form_restore(page: string): void {
 	close_restore();
