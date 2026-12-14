@@ -82,9 +82,7 @@ type Timer = { fn: () => void; done: boolean };
 
 let fetches: Fetch[] = [];
 let timers: Timer[] = [];
-/** Whether `arm_form_restore` is running: the window's timer and listeners are set then. */
 let arming = false;
-/** The `ogygia:hydrated` listeners `arm_form_restore` added to the document, until removed. */
 let restoring: Array<[EventListenerOrEventListenerObject | null, boolean]> = [];
 const capture_of = (options: unknown) =>
 	typeof options === 'boolean' ? options : Boolean((options as { capture?: boolean })?.capture);

@@ -382,7 +382,7 @@ state graph, and after each step compares what the code shows with the design's 
 | History        | `packages/core/test/browser/formal-history-forks.test.ts`         | 2 pages, 5 steps of the visitor's or the app's         | 7794   | 45335 | 9085  |
 | HistoryPlace   | `packages/core/test/browser/formal-history-place-forks.test.ts`   | 5 steps of the visitor's or the app's                  | 9870   | 71271 | 10531 |
 | SoftRefresh    | `packages/core/test/browser/formal-soft-refresh-forks.test.ts`    | 2 pages, 2 refreshes, 2 navigations                    | 3488   | 5404  | 1881  |
-| FormContinuity | `packages/core/test/browser/formal-form-continuity-forks.test.ts` | 2 pages, 2 values typed, 2 navigations                 | 1550   | 4964  | 2172  |
+| FormContinuity | `packages/core/test/browser/formal-form-continuity-forks.test.ts` | 2 pages, 2 values typed, 2 navigations                 | 1566   | 4964  | 2172  |
 | ScrollHold     | `packages/core/test/browser/formal-scroll-hold.test.ts`           | 2 islands above the saved place, 2 page heights        | 307    | 2013  | 417   |
 | RewriteScan    | `packages/rewrite/test/formal-rewrite-scan.test.ts`               | 7 pieces of markup, 3 elements deep                    | 3476   | 6851  | 2905  |
 | SignedHop      | `packages/federation/test/formal-signed-hop.test.ts`              | 1 call, 2 deliveries, a memory of 1, 2 ticks           | 313    | 1285  | 981   |
@@ -1264,7 +1264,8 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   waking while the window is open, gets its field back, and one waking after gets nothing
   (`WhileOpen`), the window open is the page on screen's (`EndsWhenLeft`,
   [#235](https://github.com/ogygiajs/ogygia/issues/235)), the window closes (`Closes`), and a
-  restore never writes over what the visitor typed (`KeepsNewer`). Main writes over it: an island
+  restore never writes over what the visitor typed (`KeepsNewer`: a design rule from
+  [#2898](https://github.com/ogygiajs/ogygia/issues/2898), not a promise of the docs until its fix adds the doc line). Main writes over it: an island
   woken in the window gets the saved field over what was typed into it before it woke
   (`overwrites_typed`, in `today`: Main still has this bug,
   [#2898](https://github.com/ogygiajs/ogygia/issues/2898)). It does not say: which fields are kept (kinds, secrets and `autocomplete`, held
