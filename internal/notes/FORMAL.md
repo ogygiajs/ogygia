@@ -947,11 +947,12 @@ really has cannot sit outside `today`.
 Only a model with a `rig` has its `today` held to the code. Every other model says why it has none
 (`unrigged`), and its `today` is what was read from the code by hand, which nothing checks. The
 type says it (a model has a `rig` or an `unrigged`, never both, never neither), and `pnpm formal`
-prints which, per model. Today RegionWake, KeptFacts, RenderCache, DevServers, CookieCarry, Navigation, History,
-HistoryPlace, SoftRefresh, FormContinuity, PageSheets, DevtoolsDock, ScrollHold, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint, Queue,
-Outbox, Mailbox, Scope, Flights, Stage, World, Cache, CacheNotices, Registry, KeyedRegistry and
-Policy have a rig: the other machine models, RegionHole, PageRetry, HydrateDrain and PageLookup are
-unrigged.
+prints which, per model. Today RegionWake, KeptFacts, RenderCache, DevServers, CookieCarry,
+Navigation, History, HistoryPlace, SoftRefresh, FormContinuity, PageSheets, DevtoolsDock,
+ScrollHold, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint,
+Queue, Outbox, Mailbox, Scope, Flights, Stage, World, Cache, CacheNotices, Registry, KeyedRegistry
+and Policy have a rig: the other machine models, RegionHole, PageRetry, HydrateDrain and PageLookup
+are unrigged.
 
 ## Read a trace
 
@@ -1120,9 +1121,9 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   `app_calls`, with `APP_CODE` keeping the kinds apart from it. The router's and the server's
   designs (later rounds) call app code of other shapes (a load, a hook, a handler): they generalise
   `APP_MOVES` to their own moves, and derive from the design whether it calls app code at all.
-  The server core's designs (KeptFacts, RenderCache, PageLookup) call none the run needs to hold: each step of
-  KeptFacts is a request the app sends, a render RenderCache runs only returns or throws (what it
-  reads is its outcome), and a page load that PageLookup waits on is the upstream's
+  The server core's designs (KeptFacts, RenderCache, PageLookup) call none the run needs to hold:
+  each step of KeptFacts is a request the app sends, a render RenderCache runs only returns or
+  throws (what it reads is its outcome), and a page load that PageLookup waits on is the upstream's
   step, owed to end and never inside another.
 
 ## The server core's designs
@@ -1163,10 +1164,13 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   the least recently used goes first (`Bounded`, `LeastRecentFirst`), a call for a key kept is
   answered at once with it and only within the ttl (`HitsWhenKept`, `WithinTtl`), each call that
   answers or fails is told `hit`, `miss` or `none` once, as the JSDoc says (`Told`), and every call
-  waiting ends (`Settles`). 59978 states, twenty planted bugs. Main breaks `Told` twice, both in
+  waiting ends (`Settles`). 33674 states, twenty planted bugs. Main breaks `Told` twice, both in
   `today`: a call whose own render runs alone (a dynamic hole, or one that joined a render that read
-  another visitor) and throws is told nothing (`alone_fail_untold`, #2904), and the call whose render
-  was too heavy to keep is told `miss` though nothing was stored (`over_told_miss`, #2905). It does
+  another visitor) and throws never has its `report` called, though the JSDoc says `none` covers a
+  failed render (`alone_fail_untold`, #2904; the endpoint starts at `none`, so only a direct caller
+  of `cached_render` is left untold), and the call whose render was too heavy to keep is told `miss`
+  though nothing was stored (`over_told_miss`, #2905). The dynamic call asks under the key `""`
+  only: only `dynamic_joins` and `dynamic_kept` read its key. It does
   not say: `render_cache_clear`, the 500 entries (the bytes bind first), a region or props apart
   from the session (each its own key field), a call with no signal (Flights), a dynamic call that
   leaves, page.data and page facts as reads a key does not cover (the visitor's read stands for

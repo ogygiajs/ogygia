@@ -1808,7 +1808,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'RenderCache',
 		code: ['packages/core/src/server/render-cache.ts'],
-		states: 59978,
+		states: 33674,
 		constants: { Sessions: '{"v1", "v2"}', MaxCalls: '3', Max: '2', Ttl: '1' },
 		invariants: [
 			'OwnKey',
@@ -1920,7 +1920,7 @@ export const MODELS: readonly Model[] = [
 			{
 				name: 'alone_fail_untold',
 				breaks: 'Told',
-				what: 'a call whose own render, alone (a dynamic hole, or one that joined a render that read another visitor), throws is told nothing'
+				what: 'a call whose own render, alone (a dynamic hole, or one that joined a render that read another visitor), throws and its `report` is never called, though the JSDoc says `none` covers a failed render'
 			},
 			{
 				name: 'joiners_forgotten',

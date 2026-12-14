@@ -25,7 +25,7 @@ It breaks NeverShared.
      run: <<"none", "none", "none">>
        -> <<"alone", "none", "none">>
      key: (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none")
-       -> (0 :> "none" @@ 1 :> "v1" @@ 2 :> "none" @@ 3 :> "none")
+       -> (0 :> "none" @@ 1 :> "" @@ 2 :> "none" @@ 3 :> "none")
      dyn: (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE)
        -> (0 :> FALSE @@ 1 :> TRUE @@ 2 :> FALSE @@ 3 :> FALSE)
 3. Owed by.
@@ -36,7 +36,7 @@ It breaks NeverShared.
      told: <<<<>>, <<>>, <<>>>>
        -> <<<<"none">>, <<>>, <<>>>>
      kept: ("v1" :> [by |-> 0, age |-> 0] @@ "v2" :> [by |-> 0, age |-> 0] @@ "" :> [by |-> 0, age |-> 0])
-       -> ("v1" :> [by |-> 1, age |-> 0] @@ "v2" :> [by |-> 0, age |-> 0] @@ "" :> [by |-> 0, age |-> 0])
+       -> ("v1" :> [by |-> 0, age |-> 0] @@ "v2" :> [by |-> 0, age |-> 0] @@ "" :> [by |-> 1, age |-> 0])
      st: <<"alone", "idle", "idle">>
        -> <<"done", "idle", "idle">>
      waits: <<1, 0, 0>>
@@ -46,4 +46,4 @@ It breaks NeverShared.
      run: <<"alone", "none", "none">>
        -> <<"ended", "none", "none">>
      order: <<>>
-       -> <<"v1">>
+       -> <<"">>

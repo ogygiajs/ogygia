@@ -2,7 +2,8 @@
 \* The server's render cache (packages/core/src/server/render-cache.ts: cached_render, over a keyed
 \* flights of @ogygia/machine). The calls ask one after another, all for one region and its props.
 \* A call asks under a key, the visitor's session ("" for a visitor with none), cached or dynamic
-\* (`cache` undefined or `ttl <= 0`; one dynamic call at most, as every dynamic call is alike). A
+\* (`cache` undefined or `ttl <= 0`; one dynamic call at most, as every dynamic call is alike, and
+\* under the key "" only: but for `dynamic_joins` and `dynamic_kept`, none reads its key). A
 \* dynamic call runs its own render, alone. A cached call whose key is kept is answered at once with
 \* what is kept (a hit); one whose key is rendering joins that render; any other opens the key's
 \* flight and runs its own render, the flight's. A call waiting on a flight may leave (its request's
@@ -234,7 +235,8 @@ Ticks ==
     /\ UNCHANGED <<asked, st, key, dyn, waits, run, what, flight, got, how, told>>
 
 App ==
-    \/ \E k \in Keys, dynamic \in BOOLEAN : Asks(k, dynamic)
+    \/ \E k \in Keys : Asks(k, FALSE)
+    \/ Asks("", TRUE)
     \/ \E c \in Calls : Leaves(c)
     \/ Ticks
 

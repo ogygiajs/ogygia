@@ -1,4 +1,4 @@
-RenderCache, with the planted bug alone_fail_untold: a call whose own render, alone (a dynamic hole, or one that joined a render that read another visitor), throws is told nothing
+RenderCache, with the planted bug alone_fail_untold: a call whose own render, alone (a dynamic hole, or one that joined a render that read another visitor), throws and its `report` is never called, though the JSDoc says `none` covers a failed render
 It breaks Told. Main still has this bug: #2904.
 
 1. It starts.
@@ -25,7 +25,7 @@ It breaks Told. Main still has this bug: #2904.
      run: <<"none", "none", "none">>
        -> <<"alone", "none", "none">>
      key: (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none")
-       -> (0 :> "none" @@ 1 :> "v1" @@ 2 :> "none" @@ 3 :> "none")
+       -> (0 :> "none" @@ 1 :> "" @@ 2 :> "none" @@ 3 :> "none")
      dyn: (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE)
        -> (0 :> FALSE @@ 1 :> TRUE @@ 2 :> FALSE @@ 3 :> FALSE)
 3. Owed by.

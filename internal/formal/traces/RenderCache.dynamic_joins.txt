@@ -19,7 +19,7 @@ It breaks RendersOwn.
      asked: 0
        -> 1
      flight: ("v1" :> 0 @@ "v2" :> 0 @@ "" :> 0)
-       -> ("v1" :> 1 @@ "v2" :> 0 @@ "" :> 0)
+       -> ("v1" :> 0 @@ "v2" :> 0 @@ "" :> 1)
      st: <<"idle", "idle", "idle">>
        -> <<"waiting", "idle", "idle">>
      waits: <<0, 0, 0>>
@@ -27,7 +27,7 @@ It breaks RendersOwn.
      run: <<"none", "none", "none">>
        -> <<"shared", "none", "none">>
      key: (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none")
-       -> (0 :> "none" @@ 1 :> "v1" @@ 2 :> "none" @@ 3 :> "none")
+       -> (0 :> "none" @@ 1 :> "" @@ 2 :> "none" @@ 3 :> "none")
 3. Asks.
      asked: 1
        -> 2
@@ -35,8 +35,8 @@ It breaks RendersOwn.
        -> <<"waiting", "waiting", "idle">>
      waits: <<1, 0, 0>>
        -> <<1, 1, 0>>
-     key: (0 :> "none" @@ 1 :> "v1" @@ 2 :> "none" @@ 3 :> "none")
-       -> (0 :> "none" @@ 1 :> "v1" @@ 2 :> "v1" @@ 3 :> "none")
+     key: (0 :> "none" @@ 1 :> "" @@ 2 :> "none" @@ 3 :> "none")
+       -> (0 :> "none" @@ 1 :> "" @@ 2 :> "" @@ 3 :> "none")
      dyn: (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE)
        -> (0 :> FALSE @@ 1 :> FALSE @@ 2 :> TRUE @@ 3 :> FALSE)
 4. Owed by.
@@ -46,7 +46,7 @@ It breaks RendersOwn.
        -> (0 :> "none" @@ 1 :> "over" @@ 2 :> "none" @@ 3 :> "none")
      told: <<<<>>, <<>>, <<>>>>
        -> <<<<"none">>, <<"hit">>, <<>>>>
-     flight: ("v1" :> 1 @@ "v2" :> 0 @@ "" :> 0)
+     flight: ("v1" :> 0 @@ "v2" :> 0 @@ "" :> 1)
        -> ("v1" :> 0 @@ "v2" :> 0 @@ "" :> 0)
      st: <<"waiting", "waiting", "idle">>
        -> <<"done", "done", "idle">>
