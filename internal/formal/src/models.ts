@@ -2954,5 +2954,89 @@ export const MODELS: readonly Model[] = [
 			apart: 'packages/core/test/browser/formal-history-place-apart.test.ts',
 			unseen: {}
 		}
+	},
+	{
+		name: 'SoftRefresh',
+		code: [
+			'packages/core/src/runtime/router-nav.ts',
+			'packages/core/src/runtime/soft-refresh.ts',
+			'packages/core/src/runtime/router.ts'
+		],
+		states: 1790,
+		constants: { Pages: '{"p1", "p2"}', MaxCalls: '2', MaxNavs: '2' },
+		invariants: ['OfPageOnScreen', 'FetchesOnScreen', 'NewestWins', 'NeverQuiet', 'ReloadsOnce'],
+		properties: ['NeverCancels'],
+		liveness: ['Settles'],
+		bugs: [
+			{
+				name: 'reload_under_nav',
+				breaks: 'NeverCancels',
+				what: "a refresh whose answer it cannot merge reloads the page while a click navigation is out, the router's or the browser's load of a page the router handed it: the visitor's click is lost, and the page they left loads again (#2894)"
+			},
+			{
+				name: 'refresh_ends_nav',
+				breaks: 'NeverCancels',
+				what: 'a refresh ends the click navigation that is out: the visitor stays on the page they clicked away from'
+			},
+			{
+				name: 'nav_spares_refresh',
+				breaks: 'OfPageOnScreen',
+				what: "a navigation that goes in leaves a refresh out: its answer, the page left's head and data, is merged into the new page (#202)"
+			},
+			{
+				name: 'fetches_coming_page',
+				breaks: 'FetchesOnScreen',
+				what: 'a refresh during a navigation fetches the page the navigation is still bringing, not the page on screen (#268)'
+			},
+			{
+				name: 'old_answer_lands',
+				breaks: 'NewestWins',
+				what: "a newer refresh leaves the one before it out: the older answer is merged over the newer refresh's"
+			},
+			{
+				name: 'fail_unsaid',
+				breaks: 'NeverQuiet',
+				what: 'a refresh that could not fetch the page ends without a word: the page keeps its old data and nobody is told'
+			},
+			{
+				name: 'no_guard',
+				breaks: 'ReloadsOnce',
+				what: 'a page that keeps answering what a refresh cannot merge reloads on every refresh: the guard that stops a reload loop is gone'
+			},
+			{
+				name: 'held_past_hand_off',
+				breaks: 'Settles',
+				what: "a navigation handed to the browser leaves a refresh that waits for it waiting: the page it waits for never comes, and its caller's promise never settles"
+			},
+			{
+				name: 'asks_after_abort',
+				breaks: 'Settles',
+				what: "the page fetch of a refresh a newer one or a navigation ended, its answer aborted, is asked again and again: its caller's promise never settles"
+			},
+			{
+				name: 'stale_hangs',
+				breaks: DEADLOCK,
+				what: "a refresh a newer one or a navigation ended never settles its caller's promise: an app that awaits `invalidateAll()` waits for ever"
+			}
+		],
+		today: [{ bug: 'reload_under_nav', issue: 2894 }],
+		rig: {
+			sizes: { Pages: '{"p1", "p2"}', MaxCalls: '2', MaxNavs: '2' },
+			rests: (s) =>
+				['idle', 'handed'].includes((s.nav as { kind: string }).kind) &&
+				(s.call as Array<{ st: string }>).every(
+					(c, i) => c.st === 'none' || (s.settled as boolean[])[i] === true
+				),
+			test: 'packages/core/test/browser/formal-soft-refresh-forks.test.ts',
+			apart: 'packages/core/test/browser/formal-soft-refresh-apart.test.ts',
+			unseen: {
+				asks_after_abort:
+					'it never settles a refresh that ended: from where it forks no walk reaches a rest, so none can be drawn. The main walks wait for each ended refresh to settle, and code whose promise never settles fails there',
+				held_past_hand_off:
+					"it changes only a refresh held, and today's reload_under_nav holds none: the code reloads where the design waits (#2894). Once that is fixed, the fix's held refresh is walked through a hand-off",
+				stale_hangs:
+					'it leaves the design stuck: from where it forks no walk reaches a rest, so none can be drawn. The main walks wait for each ended refresh to settle, and code whose promise never settles fails there'
+			}
+		}
 	}
 ];

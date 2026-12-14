@@ -1,0 +1,38 @@
+SoftRefresh, with the planted bug reload_under_nav: a refresh whose answer it cannot merge reloads the page while a click navigation is out, the router's or the browser's load of a page the router handed it: the visitor's click is lost, and the page they left loads again (#2894)
+It breaks NeverCancels. Main still has this bug: #2894.
+
+1. It starts.
+     nav = [kind |-> "idle", to |-> "p1"]
+     again = <<FALSE, FALSE>>
+     said = 0
+     mark = ""
+     shown = [p |-> "p1", by |-> 0]
+     navs = 0
+     screen = "p1"
+     settled = <<FALSE, FALSE>>
+     last = [kind |-> "start", c |-> 0]
+     reloads = [p1 |-> 0, p2 |-> 0]
+     call = <<[st |-> "none", page |-> ""], [st |-> "none", page |-> ""]>>
+2. Refresh.
+     last: [kind |-> "start", c |-> 0]
+       -> [kind |-> "refresh", c |-> 1]
+     call: <<[st |-> "none", page |-> ""], [st |-> "none", page |-> ""]>>
+       -> <<[st |-> "out", page |-> "p1"], [st |-> "none", page |-> ""]>>
+3. Click.
+     nav: [kind |-> "idle", to |-> "p1"]
+       -> [kind |-> "loading", to |-> "p2"]
+     navs: 0
+       -> 1
+     last: [kind |-> "refresh", c |-> 1]
+       -> [kind |-> "click", c |-> 0]
+4. Owed by.
+     mark: ""
+       -> "p1"
+     settled: <<FALSE, FALSE>>
+       -> <<TRUE, FALSE>>
+     last: [kind |-> "click", c |-> 0]
+       -> [kind |-> "whole", c |-> 1]
+     reloads: [p1 |-> 0, p2 |-> 0]
+       -> [p1 |-> 1, p2 |-> 0]
+     call: <<[st |-> "out", page |-> "p1"], [st |-> "none", page |-> ""]>>
+       -> <<[st |-> "reloaded", page |-> "p1"], [st |-> "none", page |-> ""]>>
