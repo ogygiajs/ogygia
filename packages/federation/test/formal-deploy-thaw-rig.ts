@@ -5,26 +5,28 @@
  *
  * The app is a real federation with two peers, `p1` and `p2`: one that exposes a table (a
  * producer), or one that exposes nothing, as the walk's first state says. A request is a call of
- * `deploy_thaw_check`. The store is the rig's `lastBuild` hook, which keeps its record of the last
- * build as postrender's does (the build before, this build, or none remembered, as the walk's first
- * state says): each call is held until the design's step answers it from the record and moves the
- * record to this build, or throws, before the record moved or after (its write landed and its
- * answer was lost, as the design's marker says); once its record moved in a call that threw, it
- * answers from what it read before, as postrender's check does (#2853). Each peer's send is the outbox's `put`, held until the design's step ends it taken
+ * `deploy_thaw_check`. The store is postrender's own `lastBuild`, its deploy check, over a memory
+ * store whose build marker holds the build before, this build, or none, as the walk's first state
+ * says: each call is held until the design's step runs postrender's check, with the store
+ * answering, every store call failing, or the marker's write landing and then throwing (as the
+ * design's marker says, #2853). A newer build deploying is the rig writing that build's name in the
+ * marker, as its instance would. Each peer's send is the outbox's `put`, held until the design's step ends it taken
  * (`true`) or given up after its tries (`false`): the outbox's own tries are the ThawNotices rig's.
  * The clock is the rig's: the wait after a try passes by moving it to 30 s after the check that
  * left the thaw to be tried again ended.
  *
  * After each step the code's microtasks run out, and the rig compares (after the code's own next
  * step instead, where the design takes one that no input starts: it is the same run of microtasks) the machine's state and the
- * thaw it owes (its peers and rounds, heard through `observe()`), the store's calls and whether one is out, each peer's sends and whether one is out, the notice ids
+ * thaw it owes (its peers and rounds, heard through `observe()`), the store's calls and whether one is out, the build the store's marker holds, each peer's sends and whether one is out, the notice ids
  * sent, whether the first request's promise settled, and each `federation_deploy_thaw_undelivered`
- * and the peers it names (and `plugin_hook_failed` once for each store that threw), with the
+ * and the peers it names (and `plugin_hook_failed` once for each store that threw, and
+ * `postrender_store_failed` and `postrender_tag_evict_failed` at most once each for each), with the
  * design. A request that changes nothing in the design is made after each step too: while the
  * check runs, it must get that check's own promise; done, or a millisecond before the wait passed,
  * it must start nothing. Any other message is a difference.
  */
 import { vi } from 'vitest';
+import { version } from '$app/env';
 import { clock, observe } from '@ogygia/machine';
 import { startPlugin } from '@ogygia/core/plugin/testing';
 import { register_hooks } from '../../core/src/plugin/hooks.ts';
@@ -33,6 +35,9 @@ import { current_federation, set_federation } from '../src/registry.ts';
 import { deploy_thaw_check, reset_deploy_thaw_for_tests } from '../src/serve.ts';
 import fed_server from '../src/server.ts';
 import type { Federation } from '../src/types.ts';
+import postrender from '../../postrender/src/server.ts';
+import { install, reset_for_tests } from '../../postrender/src/registry.ts';
+import { MemoryStore } from '../../postrender/src/memory-store.ts';
 import { settle, walk_all, type Plan, type State } from '../../machine/test/formal-rig.ts';
 
 export {
@@ -52,6 +57,20 @@ export const NAME = 'DeployThaw';
 const WAIT_MS = 30_000;
 const UNDELIVERED = 'federation_deploy_thaw_undelivered';
 const STORE_FAILED = 'plugin_hook_failed';
+/** What postrender says of a store call that failed: at most once each per store that threw. */
+const POSTRENDER_SAYS: readonly string[] = [
+	'postrender_store_failed',
+	'postrender_tag_evict_failed'
+];
+/** The build marker's key in postrender's store. */
+const MARKER_KEY = '\0og:build';
+/** The build each of the design's markers stands for. */
+const BUILDS: Readonly<Record<string, string | undefined>> = {
+	before: 'the build before',
+	this: version,
+	newer: 'a newer build',
+	none: undefined
+};
 
 type S = {
 	phase: string;
@@ -90,6 +109,7 @@ observe((name, _from, to) => {
 
 type Kind =
 	| 'request'
+	| 'newer'
 	| 'wait'
 	| 'not_producer'
 	| 'store_answers'
@@ -100,6 +120,7 @@ type Kind =
 
 /** The step from `s` to `t`, and the peer it is of. */
 function step_of(s: S, t: S): { kind: Kind; p: string } {
+	if (s.marker !== 'newer' && t.marker === 'newer') return { kind: 'newer', p: '' };
 	if (s.phase === 'unchecked' && t.phase === 'checking') return { kind: 'request', p: '' };
 	if (!s.due && t.due) return { kind: 'wait', p: '' };
 	if (s.stage === 'start') return { kind: 'not_producer', p: '' };
@@ -118,6 +139,8 @@ export const describe_step = (a: State, b: State): string => {
 	switch (kind) {
 		case 'request':
 			return 'a federation request starts the check';
+		case 'newer':
+			return "a newer build's instance moves the store's record to its build";
 		case 'wait':
 			return '30 s pass';
 		case 'not_producer':
@@ -145,7 +168,10 @@ const pending = (t: S): boolean =>
 	(t.stage === 'sending' && Object.values(t.sends).every((v) => v !== 'out'));
 
 type Put = { peer: string; id: string; done: (took: boolean) => void; ended: boolean };
-type Ask = { version: string; answer: (v: string | undefined) => void; fail: () => void };
+type Ask = { run: () => void };
+/** How the store takes postrender's calls in a step: it answers, every call fails, or the
+ *  marker's write lands and then throws. */
+type Mode = 'answers' | 'down' | 'lands_lost';
 
 /** Walks `path` of `plan`; what differed, or null. */
 async function walk(states: S[], path: number[]): Promise<string | null> {
@@ -166,20 +192,39 @@ async function walk(states: S[], path: number[]): Promise<string | null> {
 	});
 	const asks: Ask[] = [];
 	let ask_out: Ask | null = null;
-	let record = first.marker;
-	let read: string | null = null;
+	reset_for_tests();
+	const store = new MemoryStore();
+	install({ store });
+	const marker_entry = (build: string) =>
+		({ kind: 'page', html: build, headers: {}, created: 0 }) as const;
+	const marker_options = { ttl: 10 * 365 * 24 * 3600, tags: [] };
+	const first_build = BUILDS[first.marker];
+	if (first_build !== undefined)
+		await store.put(MARKER_KEY, marker_entry(first_build), marker_options);
+	let mode: Mode = 'answers';
+	const down = () => Promise.reject(new Error('formal rig: the store is down'));
+	const get = store.get.bind(store);
+	const put_marker = store.put.bind(store);
+	const evict = store.evictByTag.bind(store);
+	store.get = (key) => (mode === 'down' ? down() : get(key));
+	store.evictByTag = (tag) => (mode === 'down' ? down() : evict(tag));
+	store.put = async (key, entry, options) => {
+		if (mode === 'down') return down();
+		await put_marker(key, entry, options);
+		if (mode === 'lands_lost' && key === MARKER_KEY)
+			throw new Error('formal rig: the write landed and its answer was lost');
+	};
+	const marker_now = async (): Promise<string | undefined> => {
+		const entry = await get(MARKER_KEY);
+		return entry?.kind === 'page' ? entry.html : undefined;
+	};
 	const leave = register_hooks({
-		lastBuild: (version: string) =>
+		lastBuild: (build: string) =>
 			new Promise<string | undefined>((resolve, reject) => {
 				const a: Ask = {
-					version,
-					answer: (v) => {
+					run: () => {
 						ask_out = null;
-						resolve(v);
-					},
-					fail: () => {
-						ask_out = null;
-						reject(new Error('formal rig: the store is down'));
+						Promise.resolve(postrender.lastBuild!(build)).then(resolve, reject);
 					}
 				};
 				asks.push(a);
@@ -211,8 +256,11 @@ async function walk(states: S[], path: number[]): Promise<string | null> {
 	let store_asked = 0;
 	let store_failed = 0;
 	try {
-		const check = (t: S): string | null => {
+		const check = async (t: S): Promise<string | null> => {
 			if (phase !== t.phase) return `the machine is ${phase} in the code, ${t.phase} in the design`;
+			const marker = await marker_now();
+			if (marker !== BUILDS[t.marker])
+				return `the store's marker holds ${marker ?? 'nothing'} in the code, ${BUILDS[t.marker] ?? 'nothing'} in the design`;
 			if (asks.length !== store_asked)
 				return `the store was asked ${asks.length} times in the code, ${store_asked} in the design`;
 			if ((ask_out !== null) !== (t.stage === 'asking'))
@@ -247,7 +295,17 @@ async function walk(states: S[], path: number[]): Promise<string | null> {
 			const failed = said.filter((l) => l.includes(STORE_FAILED)).length;
 			if (failed !== store_failed)
 				return `${STORE_FAILED} was said ${failed} times in the code, ${store_failed} as the store threw`;
-			const other = said.find((l) => !l.includes(UNDELIVERED) && !l.includes(STORE_FAILED));
+			for (const code of POSTRENDER_SAYS) {
+				const times = said.filter((l) => l.includes(code)).length;
+				if (times > store_failed)
+					return `${code} was said ${times} times in the code, as the store threw ${store_failed} times`;
+			}
+			const other = said.find(
+				(l) =>
+					!l.includes(UNDELIVERED) &&
+					!l.includes(STORE_FAILED) &&
+					!POSTRENDER_SAYS.some((code) => l.includes(code))
+			);
 			if (other !== undefined) return `the code said ${other}`;
 			return null;
 		};
@@ -266,7 +324,7 @@ async function walk(states: S[], path: number[]): Promise<string | null> {
 			return null;
 		};
 		await settle();
-		const start = check(first);
+		const start = await check(first);
 		if (start !== null) return `as it starts: ${start}`;
 		for (let i = 1; i < walk_states.length; i++) {
 			const s = walk_states[i - 1]!;
@@ -291,23 +349,17 @@ async function walk(states: S[], path: number[]): Promise<string | null> {
 				case 'wait':
 					now = retry_at;
 					break;
-				case 'store_answers': {
-					const a = ask_out as Ask | null;
-					if (a === null) return `${at}: no store call is out in the code`;
-					const seen = read ?? record;
-					record = 'this';
-					a.answer(
-						seen === 'before' ? 'the build before' : seen === 'this' ? a.version : undefined
-					);
+				case 'newer':
+					await put_marker(MARKER_KEY, marker_entry(BUILDS.newer!), marker_options);
 					break;
-				}
+				case 'store_answers':
 				case 'store_fails': {
 					const a = ask_out as Ask | null;
 					if (a === null) return `${at}: no store call is out in the code`;
-					store_failed++;
-					if (t.marker !== record) read ??= record;
-					record = t.marker;
-					a.fail();
+					if (kind === 'store_fails') store_failed++;
+					mode =
+						kind === 'store_answers' ? 'answers' : t.marker !== s.marker ? 'lands_lost' : 'down';
+					a.run();
 					break;
 				}
 				case 'took':
@@ -323,14 +375,15 @@ async function walk(states: S[], path: number[]): Promise<string | null> {
 			for (const q of Object.keys(t.sends))
 				if (t.sends[q] === 'out' && s.sends[q] !== 'out') sent[q]!++;
 			await settle();
+			mode = 'answers';
 			if (t.phase === 'unchecked' && s.phase === 'checking') retry_at = now + WAIT_MS;
 			if (pending(t)) continue;
-			const d = check(t);
+			const d = await check(t);
 			if (d !== null) return `${at}: ${d}`;
 			if (t.phase === 'unchecked' && t.due) continue;
 			const idle = await idle_request(t);
 			if (idle !== null) return `${at}: ${idle}`;
-			const again = check(t);
+			const again = await check(t);
 			if (again !== null) return `${at}, then a request that changes nothing: ${again}`;
 		}
 		return null;
@@ -338,6 +391,7 @@ async function walk(states: S[], path: number[]): Promise<string | null> {
 		return `a step threw: ${e instanceof Error ? e.stack : String(e)}`;
 	} finally {
 		leave();
+		reset_for_tests();
 		put.mockRestore();
 		warn.mockRestore();
 		error.mockRestore();

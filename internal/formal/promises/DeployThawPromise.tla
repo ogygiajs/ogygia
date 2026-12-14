@@ -37,6 +37,10 @@ Named(warned, named, missed, rounds, max) == warned => named = missed /\ rounds 
 \* the notice, or the warning named who never did.
 NeverLost(done, no_new_build, all_took, warned) == done => no_new_build \/ all_took \/ warned
 
+\* Deploys: "The first instance to see the new build moves the record". A newer build moved it
+\* last, so an instance of an older build never moves it back.
+KeepsNewer(newer, still) == newer => still
+
 \* Deploys: "at least 30 seconds after the last try, with no timer of its own". A check tried
 \* again starts on a request, and only once that long has passed.
 AfterWait(starts, waited) == starts => waited

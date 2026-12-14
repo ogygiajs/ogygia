@@ -12,10 +12,17 @@
 \* thaw is owed to those that did, tried again by a request at least 30 s later, until the rounds
 \* are spent, when a warning names them. A store that failed is tried again the same way, and the
 \* check answers from the build the instance read before the record moved, so a store whose record
-\* moved before it failed still owes the thaw (put_lands_lost, #2853).
+\* moved before it failed still owes the thaw (put_lands_lost, #2853). Once this instance read the
+\* record, a newer build's instance may move it to its own build; a store call tried again then
+\* writes this build only over the record it read, so it never writes over the newer build's
+\* (writes_over_newer, #2855).
 \*
-\* Not modelled: `deploy: 'manual'` (no check at all), other instances of the app sharing the store
-\* (the store's record is moved by whichever answers first; here one instance asks it), the outbox's
+\* Not modelled: `deploy: 'manual'` (no check at all), other instances of the same build sharing
+\* the store (the store's record is moved by whichever answers first; here one instance asks it), a
+\* newer build moving the record before this instance first read it (it reads as the build before:
+\* no instance can tell which of two builds is newer), the instant between a call's read and its
+\* write (one step: the store has no write that holds only if the record is still what was read),
+\* an older build moving the record, the outbox's
 \* own tries inside a send (ThawNotices), an app with no store (the check ends done, as with none
 \* remembered), a failed answer the store keeps for its own 30 s and shares with the page path (a
 \* retry here always asks anew), a request that is no federation request (it never starts a
@@ -38,7 +45,7 @@ Machine == INSTANCE Machine_federation_serve_deploy_thaw WITH state <- phase, st
 Arrows == phase' # phase => phase' \in Machine!Steps[phase]
 
 \* producer: whether the app exposes a page or a widget. marker: the build the store saw last (the
-\* one before, this one, or none it remembers), and first: where it was at the deploy. read: what this
+\* one before, this one, a newer one, or none it remembers), and first: where it was at the deploy. read: what this
 \* instance read of the record before a store call failed after moving it ("unread" until then). heard: what the store answered. due: the wait after
 \* the last try has passed. owed: the peers the thaw is owed to (none before it is found due).
 \* sends: each peer's send of this round.
@@ -79,6 +86,13 @@ Request ==
          /\ UNCHANGED <<producer, first, marker, read, heard, answers, due, owed, ids, named, warns>>
     ELSE UNCHANGED vars
 
+\* A newer build's instance moves the store's record to its own build, once this instance read the
+\* record and a call of its failed after.
+NewerDeploys ==
+    /\ read # "unread" /\ marker # "newer"
+    /\ marker' = "newer"
+    /\ UNCHANGED <<phase, stage, producer, first, read, heard, answers, due, owed, ids, rounds, sends, named, warns>>
+
 \* The wait after the last try passes.
 WaitPasses ==
     /\ phase = "unchecked" /\ ~due
@@ -88,6 +102,7 @@ WaitPasses ==
 App ==
     \/ Request
     \/ WaitPasses
+    \/ NewerDeploys
 
 \* The check ends: done, or to be tried again once the wait passed.
 Done ==
@@ -106,8 +121,11 @@ NotProducer ==
     /\ Done
     /\ UNCHANGED <<producer, first, marker, read, heard, answers, due, owed, ids, rounds, sends, named, warns>>
 
-\* The store answers which build it saw last, and moves its record to this one. The check hears what
-\* the instance read before a failed call moved the record, if one did.
+\* Whether a call of this instance may write this build: only over the record it read, or its own.
+Writes(was) == marker \in {was, "this"} \/ Bug("writes_over_newer")
+
+\* The store answers which build it saw last, and moves its record to this one, unless another
+\* build moved it since. The check hears what the instance read before a failed call, if one did.
 StoreAnswers ==
     /\ stage = "asking"
     /\ LET was == IF read = "unread" THEN marker ELSE read
@@ -121,15 +139,18 @@ StoreAnswers ==
                   /\ SendsTo(Peers)
                   /\ UNCHANGED phase
              ELSE Done /\ UNCHANGED <<ids, owed, sends, rounds>>
-    /\ marker' = "this"
+          /\ marker' = IF Writes(was) THEN "this" ELSE marker
     /\ answers' = answers + 1
     /\ UNCHANGED <<producer, first, read, due, named, warns>>
 
 \* The store fails to answer, before its record moved or after (its write landed, and its answer was
 \* lost): the check is tried again later, and keeps what the instance read before the record moved.
+\* A record that holds this build already is not written again, and a write over another build's
+\* record is never made.
 StoreFails ==
     /\ stage = "asking"
     /\ \E moved \in BOOLEAN :
+        /\ moved => marker # "this" /\ Writes(IF read = "unread" THEN marker ELSE read)
         /\ marker' = IF moved THEN "this" ELSE marker
         /\ read' = IF moved /\ read = "unread" /\ ~Bug("put_lands_lost") THEN marker ELSE read
     /\ IF Bug("store_fail_done") THEN Done /\ UNCHANGED due ELSE Again
@@ -196,6 +217,7 @@ Named == P!Named(warns > 0, named, owed, rounds, Rounds)
 NeverLost ==
     P!NeverLost(phase = "done" /\ producer, first # "before",
                 Sent /\ owed = {}, warns > 0)
+KeepsNewer == [][P!KeepsNewer(marker = "newer", marker' = "newer")]_vars
 AfterWait == [][phase = "unchecked" /\ phase' = "checking" => P!AfterWait(TRUE, due)]_vars
 CheckEnds == ~P!Ended(phase = "checking") ~> P!Ended(phase = "checking")
 ====

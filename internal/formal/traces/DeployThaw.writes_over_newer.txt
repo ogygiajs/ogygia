@@ -1,0 +1,57 @@
+DeployThaw, with the planted bug writes_over_newer: a store call tried again, after one whose write landed and whose answer was lost, writes this build over the record a newer build's instance moved to its own since (#2855)
+It breaks KeepsNewer. Main still has this bug: #2855.
+
+1. It starts.
+     phase = "unchecked"
+     stage = "none"
+     heard = "none"
+     answers = 0
+     marker = "none"
+     due = TRUE
+     first = "none"
+     warns = 0
+     read = "unread"
+     ids = 0
+     named = {}
+     sends = [p1 |-> "none", p2 |-> "none"]
+     rounds = 0
+     owed = {}
+     producer = TRUE
+2. Request.
+     phase: "unchecked"
+       -> "checking"
+     stage: "none"
+       -> "asking"
+3. Store fails.
+     phase: "checking"
+       -> "unchecked"
+     stage: "asking"
+       -> "none"
+     marker: "none"
+       -> "this"
+     due: TRUE
+       -> FALSE
+     read: "unread"
+       -> "none"
+4. Wait passes.
+     due: FALSE
+       -> TRUE
+5. Request.
+     phase: "unchecked"
+       -> "checking"
+     stage: "none"
+       -> "asking"
+6. Newer deploys.
+     marker: "this"
+       -> "newer"
+7. Store answers.
+     phase: "checking"
+       -> "done"
+     stage: "asking"
+       -> "none"
+     heard: "none"
+       -> "nothing"
+     answers: 0
+       -> 1
+     marker: "newer"
+       -> "this"

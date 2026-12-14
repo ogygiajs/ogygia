@@ -2556,8 +2556,12 @@ export const MODELS: readonly Model[] = [
 	},
 	{
 		name: 'DeployThaw',
-		code: ['packages/federation/src/serve.ts', 'packages/federation/src/federate.ts'],
-		states: 453,
+		code: [
+			'packages/federation/src/serve.ts',
+			'packages/federation/src/federate.ts',
+			'packages/postrender/src/server.ts'
+		],
+		states: 667,
 		constants: { Peers: '{"p1", "p2"}', Rounds: '10' },
 		invariants: [
 			'OnlyProducers',
@@ -2568,7 +2572,7 @@ export const MODELS: readonly Model[] = [
 			'Named',
 			'NeverLost'
 		],
-		properties: ['SentTo', 'AfterWait'],
+		properties: ['SentTo', 'KeepsNewer', 'AfterWait'],
 		liveness: ['CheckEnds'],
 		bugs: [
 			{
@@ -2617,6 +2621,11 @@ export const MODELS: readonly Model[] = [
 				what: 'a store whose write of this build landed and whose answer was then lost is asked again on the retry, hears this build, and ends the check done: the thaw is never sent'
 			},
 			{
+				name: 'writes_over_newer',
+				breaks: 'KeepsNewer',
+				what: "a store call tried again, after one whose write landed and whose answer was lost, writes this build over the record a newer build's instance moved to its own since (#2855)"
+			},
+			{
 				name: 'never_warns',
 				breaks: 'NeverLost',
 				what: 'the rounds spent end the check without the warning, so no one hears who never took the thaw'
@@ -2637,17 +2646,15 @@ export const MODELS: readonly Model[] = [
 				what: 'a round in which a peer missed the notice never ends, so the check never ends and every request waits on it'
 			}
 		],
-		today: [],
+		today: [{ bug: 'writes_over_newer', issue: 2855 }],
 		rig: {
 			sizes: { Peers: '{"p1", "p2"}', Rounds: '10' },
-			rests: (s) => s.phase !== 'checking',
+			rests: (s) => s.phase === 'done',
 			test: 'packages/federation/test/formal-deploy-thaw.test.ts',
 			apart: 'packages/federation/test/formal-deploy-thaw-apart.test.ts',
 			unseen: {
 				round_never_ends:
-					'it leaves the design stuck: from where it forks no walk reaches a rest, so none can be drawn. Every round that ends with a peer that missed is walked on the main walks',
-				put_lands_lost:
-					"it is the store's: the rig's store answers from what it read before its record moved, as the `lastBuild` contract says, and the federation code takes the same steps either way. Postrender's check is held to it by packages/postrender/test/deploy.test.ts › the marker write landing and then failing still answers the build before on the next try (#2853)"
+					'it leaves the design stuck: from where it forks no walk reaches a rest, so none can be drawn. Every round that ends with a peer that missed is walked on the main walks'
 			}
 		}
 	},

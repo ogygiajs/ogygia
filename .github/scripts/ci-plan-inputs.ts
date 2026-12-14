@@ -145,7 +145,7 @@ const ROUTER_RIG_CODE: ReadonlySet<string> = new Set([
 ]);
 
 /** The code the federation's rigs (PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint)
- *  drive: their walks from where each planted bug forks, and the thaw, probe and endpoint rigs'
+ *  drive (DeployThaw's store is postrender's own deploy check): their walks from where each planted bug forks, and the thaw, probe and endpoint rigs'
  *  walks told apart, run only in `formal-rig`, so a change to it runs that job too. */
 const FEDERATION_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/federation/src/peer.ts',
@@ -154,7 +154,9 @@ const FEDERATION_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/federation/src/federate.ts',
 	'packages/federation/src/hop.ts',
 	'packages/federation/src/peer-probe.ts',
-	'packages/federation/src/tools.ts'
+	'packages/federation/src/tools.ts',
+	'packages/postrender/src/server.ts',
+	'packages/postrender/src/registry.ts'
 ]);
 
 /** The files the `formal-rig` job's walks check apart from the runtime (internal/notes/FORMAL.md):
