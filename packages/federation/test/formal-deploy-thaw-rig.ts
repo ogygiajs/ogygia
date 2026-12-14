@@ -11,7 +11,8 @@
  * answering, every store call failing, every call after the marker's read failing (its evict, or
  * its write), or the marker's write landing and then throwing (as the design's marker and read say,
  * #2853). A newer build deploying is the rig writing that build's name in the marker, as its
- * instance would, and the store losing its record is the rig evicting the marker. Each peer's send is the outbox's `put`, held until the design's step ends it taken
+ * instance would, and the store losing its record is the rig evicting the marker. Each peer's
+ * send is the outbox's `put`, held until the design's step ends it taken
  * (`true`) or given up after its tries (`false`): the outbox's own tries are the ThawNotices rig's.
  * The clock is the rig's: the wait after a try passes by moving it to 30 s after the check that
  * left the thaw to be tried again ended.

@@ -23,9 +23,11 @@
 \* newer build moving the record before this instance first read it (it reads as the build before:
 \* no instance can tell which of two builds is newer), a newer build moving the record between a
 \* call's read and its write (one step: the store has no write that holds only if the record is
-\* still what was read; that gap is no instant: on every try that writes, first or again, it spans
-\* the whole evict of the build before, at origin and every edge, which can take seconds), the
-\* store losing its record after it answered, an older build moving the record, the outbox's
+\* still what was read; that gap is no instant: on every try that writes after a build before, first
+\* or again, it spans the whole evict of that build, at origin and every edge, which can take
+\* seconds), the store losing its record after it answered, the store losing a newer build's record
+\* (an older build's retry then writes over it; serving stays safe, but the next deploy skips
+\* dropping the newer build's pages), an older build moving the record, the outbox's
 \* own tries inside a send (ThawNotices), an app with no store (the check ends done, as with none
 \* remembered), a failed answer the store keeps for its own 30 s and shares with the page path (a
 \* retry here always asks anew), a request that is no federation request (it never starts a

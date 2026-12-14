@@ -604,8 +604,8 @@ at once and is not the design's. The realm's timers and clock are the rig's (`Ti
 `formal-rig.ts`), and its random is 0, so each wait between tries must be one timer of the policy's
 wait after that try. The clock keeps each peer's own time, as each send runs on its own and the
 policy's deadline counts from its start: a try never answered moves its peer's time on by the try's
-5 s before its timer fires, and a wait ends when it is due. After each step it compares each peer's tries and whether one is out, the
-notice's id on each, what each receiver applied, each `federation_thaw_notice_failed` by the peer it
+5 s before its timer fires, and a wait ends when it is due. After each step it compares each peer's
+tries and whether one is out, the notice's id on each, what each receiver applied, each `federation_thaw_notice_failed` by the peer it
 names, the timers pending (each send's deadline, and its wait), and the peers the broadcast's answer
 names. The DeployThaw rig walks the real `deploy_thaw_check` and its `deploy thaw` machine: an app
 that exposes a table or one that exposes nothing, a request a call of `deploy_thaw_check`, the store
@@ -1308,14 +1308,16 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   one (`Moved`: a record the store lost is written again; `empty_kept`), and every check ends
   (`CheckEnds`). Its
   sizes are the code's own (`Rounds` 10, fixed by `DEPLOY_THAW_ROUNDS`), at 676 states. It does not
-  say: `deploy: 'manual'`, other instances of the same build sharing the store (one instance asks it here; the
-  docs' "one instance sends it" rests on the store moving its record, which is the store's), the
+  say: `deploy: 'manual'`, other instances of the same build sharing the store (one instance asks
+  it here; the docs' "one instance sends it" rests on the store moving its record, which is the store's), the
   outbox's own tries inside a send (ThawNotices), a newer build moving the record before this
   instance first read it (no instance can tell which of two builds is newer), a newer build moving
   the record between a call's read of it and its write (the store has no write that holds only if
-  the record is still what was read; this gap is no instant: on every try that writes, first or again, it spans the whole
-  evict of the build before, at origin and every edge, which can take seconds), the store losing
-  its record after it answered, a request that is no federation request, how
+  the record is still what was read; this gap is no instant: on every try that writes after a
+  build before, first or again, it spans the whole evict of that build, at origin and every edge,
+  which can take seconds), the store losing its record after it answered, the store losing a
+  newer build's record (an older build's retry then writes over it; serving stays safe, but the
+  next deploy skips dropping the newer build's pages), a request that is no federation request, how
   long past the 30 s the next request comes (one step: the wait passes), an app with no postrender
   (`fed_app()` null: the check ends done, as with no build remembered), and postrender keeping a
   failed deploy check for its own 30 s and sharing it with the page path, so a retry can hear that
