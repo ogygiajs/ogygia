@@ -1413,6 +1413,14 @@
 			"reason": "module constant: HYDRATE_CODE, the hydrate-phase features, filtered once when the compiler loads; proven in packages/compiler/test/runtime-flags.test.ts"
 		},
 		{
+			"id": "packages/core/src/runtime/form-continuity.ts > touched",
+			"reason": "browser only: reads one field (an Element, not cloneable) and, for a named radio, the radios of its group, linear in the group; proven in packages/core/test/browser/form-restore-region-identity.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/form-continuity.ts > touched > some:0~370fc4",
+			"reason": "browser only: one group member's (an Element, not cloneable) form owner and changed state, constant work; proven in packages/core/test/browser/form-restore-region-identity.test.ts"
+		},
+		{
 			"id": "packages/core/src/runtime/form-continuity.ts > close_restore",
 			"reason": "browser only: ends the open form restore window (one machine move), constant work; proven in apps/palaestra/e2e/continuity.spec.ts"
 		},

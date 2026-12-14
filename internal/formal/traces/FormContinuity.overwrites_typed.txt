@@ -1,5 +1,5 @@
 FormContinuity, with the planted bug overwrites_typed: an island that wakes while the window is open gets the saved value over what the visitor typed into its field before it woke (#2898)
-It breaks KeepsNewer. Main still has this bug: #2898.
+It breaks KeepsNewer.
 
 1. It starts.
      nav = [out |-> FALSE, to |-> "p1", lands |-> "p1"]

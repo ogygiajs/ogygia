@@ -169,11 +169,7 @@ AsLeft == [][\A v \in last'.gave : P!AsLeft(v, left'[screen'])]_vars
 WhileOpen ==
     [][P!WhileOpen(last'.kind = "wake" \/ (last'.kind = "land" /\ island' = "live"), Due,
         last'.gave # {})]_vars
-\* A design rule from #2898, not a promise of the docs yet; it becomes one when the fix for #2898 adds
-\* its doc line. `snapshot_forms` keeps only a field "changed" from what the server sent: a value
-\* the visitor typed is theirs, so a value is given back only to a field that holds what the server
-\* sent, never over newer input.
-KeepsNewer == [][last'.gave # {} => Before = 0]_vars
+KeepsNewer == [][P!KeepsNewer(last'.gave # {}, Before = 0)]_vars
 EndsWhenLeft == P!EndsWhenLeft(window.open, window.page, screen)
 Closes == P!Open(window.open) ~> P!Shut(window.open)
 ====

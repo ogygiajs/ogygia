@@ -17,6 +17,10 @@ AsLeft(given, left_there) == given = left_there
 \* when the page has one; an island that wakes once the window closed is given nothing.
 WhileOpen(hydrated, due, given) == hydrated => (given <=> due)
 
+\* `arm_form_restore` (#2898): "A field the visitor already changed from what the server sent
+\* keeps what they typed." A value is given back only to a field that holds what the server sent.
+KeepsNewer(given, as_sent) == given => as_sent
+
 \* CHANGELOG (#253): "A page's form restore window ends when the visitor goes on". A window open is
 \* the window of the page on screen.
 EndsWhenLeft(open, of, on_screen) == open => of = on_screen

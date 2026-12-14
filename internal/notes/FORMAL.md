@@ -382,7 +382,7 @@ state graph, and after each step compares what the code shows with the design's 
 | History        | `packages/core/test/browser/formal-history-forks.test.ts`         | 2 pages, 5 steps of the visitor's or the app's         | 7794   | 45335 | 9085  |
 | HistoryPlace   | `packages/core/test/browser/formal-history-place-forks.test.ts`   | 5 steps of the visitor's or the app's                  | 9870   | 71271 | 10531 |
 | SoftRefresh    | `packages/core/test/browser/formal-soft-refresh-forks.test.ts`    | 2 pages, 2 refreshes, 2 navigations                    | 3488   | 5404  | 1881  |
-| FormContinuity | `packages/core/test/browser/formal-form-continuity-forks.test.ts` | 2 pages, 2 values typed, 2 navigations                 | 1566   | 4964  | 2172  |
+| FormContinuity | `packages/core/test/browser/formal-form-continuity-forks.test.ts` | 2 pages, 2 values typed, 2 navigations                 | 1566   | 4964  | 2208  |
 | ScrollHold     | `packages/core/test/browser/formal-scroll-hold.test.ts`           | 2 islands above the saved place, 2 page heights        | 307    | 2013  | 417   |
 | RewriteScan    | `packages/rewrite/test/formal-rewrite-scan.test.ts`               | 7 pieces of markup, 3 elements deep                    | 3476   | 6851  | 2905  |
 | SignedHop      | `packages/federation/test/formal-signed-hop.test.ts`              | 1 call, 2 deliveries, a memory of 1, 2 ticks           | 313    | 1285  | 981   |
@@ -570,9 +570,8 @@ runs) is held and fired at the design's step that closes the window; every other
 browser's. After each step it compares the page on screen and the address, the field's value,
 whether the island is hydrated, the navigation machine's state, the page fetches out, the restore
 window's timers pending and the `ogygia:hydrated` listeners `arm_form_restore` added that are still
-on the document (a timer that fires and leaves the window listening differs). It walks main's
-`overwrites_typed` ([#2898](https://github.com/ogygiajs/ogygia/issues/2898)), in `today`. Its walks
-at the rig's sizes (2172 walks, 8 s), its forks (2896 walks, 11 s) and its walks told apart run in `formal-rig`, none in
+on the document (a timer that fires and leaves the window listening differs). Its walks
+at the rig's sizes (2208 walks, 8 s), its forks (2864 walks, 11 s) and its walks told apart run in `formal-rig`, none in
 `check` (`formal-form-continuity-forks.test.ts` holds the walks at the rig's sizes, in the job's
 first part); `form-continuity.ts` joins the router's rig code as that job's input. It was proved by
 breaking the real code by hand: no restore of an island hydrated as the page goes in, no
@@ -580,8 +579,8 @@ breaking the real code by hand: no restore of an island hydrated as the page goe
 saved, a window the next page leaves open when it has no fields saved, and the router arming the
 restore under the address asked rather than the page it landed on, `document_key` reading
 `url.pathname` alone, the router keying the store by path alone, a hydrated listener added by hand
-that the window's close leaves in place, and #2898 fixed (its walk then gives nothing where main
-gives the saved field); each was caught.
+that the window's close leaves in place, and #2898 put back (its walk then gives the saved field
+over what was typed, where the design gives nothing); each was caught.
 
 The scroll hold's rig, ScrollHold, runs in all three engines, in core's browser project: the code it
 walks is the real `hold_scroll` (`router-nav.ts`) on a page the rig builds, islands above the saved
@@ -1264,11 +1263,9 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   waking while the window is open, gets its field back, and one waking after gets nothing
   (`WhileOpen`), the window open is the page on screen's (`EndsWhenLeft`,
   [#235](https://github.com/ogygiajs/ogygia/issues/235)), the window closes (`Closes`), and a
-  restore never writes over what the visitor typed (`KeepsNewer`: a design rule from
-  [#2898](https://github.com/ogygiajs/ogygia/issues/2898), not a promise of the docs until its fix adds the doc line). Main writes over it: an island
-  woken in the window gets the saved field over what was typed into it before it woke
-  (`overwrites_typed`, in `today`: Main still has this bug,
-  [#2898](https://github.com/ogygiajs/ogygia/issues/2898)). It does not say: which fields are kept (kinds, secrets and `autocomplete`, held
+  restore never writes over what the visitor typed (`KeepsNewer`,
+  [#2898](https://github.com/ogygiajs/ogygia/issues/2898): an island woken in the window that gets
+  the saved field over what was typed into it before it woke breaks it when planted). It does not say: which fields are kept (kinds, secrets and `autocomplete`, held
   by the form-continuity unit tests), which island and copy a field goes back to
   (`form-restore-region-identity.test.ts`), the input and change events a restore fires (app code),
   the twenty pages the store keeps, the morph that keeps an island live across the swap with its
