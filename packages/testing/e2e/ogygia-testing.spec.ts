@@ -144,9 +144,11 @@ test('record(): a session of clicks, with the server split of the request one ma
 	expect(server?.message).toContain('/hell/api/session');
 	expect(session).toMeetBudget({ errors: 0 });
 	expect(() => expect(session).toHaveNoFindings({ severity: 'warn' })).toThrow(/slow-interaction/);
+	// server-time is asserted above (it exists, names the upstream); its severity is wall time the
+	// fixture's 450 ms call can push over the 500 ms warn line on a busy runner, so it is not graded here
 	expect(session).toHaveNoFindings({
 		severity: 'warn',
-		ignore: ['slow-interaction', 'long-tasks']
+		ignore: ['slow-interaction', 'long-tasks', 'server-time']
 	});
 	expect(session.timeline.length).toBeGreaterThan(0);
 });
