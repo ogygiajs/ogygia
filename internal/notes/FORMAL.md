@@ -1206,9 +1206,9 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   (`NewestWins`), a refresh not ended ends merged, reloaded or with a word (`NeverQuiet`), a page
   reloads at most once (`ReloadsOnce`), and each caller's promise settles (`Settles`: a hand-off
   that left a held refresh waiting, `held_past_hand_off`, breaks it). The design leaves a page it
-  cannot merge, while a navigation is out, to the navigation (`held`); main reloads under it, the
-  router's navigation or the browser's, and the visitor's click is lost (`reload_under_nav`, in `today`: Main still has
-  this bug, [#2894](https://github.com/ogygiajs/ogygia/issues/2894)). It does not say: the ten
+  cannot merge, while a navigation is out, to the navigation (`held`), as the code does: a reload
+  under it, the router's navigation or the browser's, lost the visitor's click (`reload_under_nav`,
+  [#2894](https://github.com/ogygiajs/ogygia/issues/2894)). It does not say: the ten
   seconds of the reload guard (every step is within them; the guard's one mark is the last page
   reloaded, so a third refresh could reload a page again after another page's reload, which two
   refreshes cannot reach), the reload's own load of the page, a hand-off the browser keeps the

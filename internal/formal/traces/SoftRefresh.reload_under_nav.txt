@@ -1,5 +1,5 @@
 SoftRefresh, with the planted bug reload_under_nav: a refresh whose answer it cannot merge reloads the page while a click navigation is out, the router's or the browser's load of a page the router handed it: the visitor's click is lost, and the page they left loads again (#2894)
-It breaks NeverCancels. Main still has this bug: #2894.
+It breaks NeverCancels.
 
 1. It starts.
      nav = [kind |-> "idle", to |-> "p1"]

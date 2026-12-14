@@ -283,7 +283,11 @@ function wanted(s: State) {
 		screen: s.screen as string,
 		shown: [shown.by === 0 ? shown.p : `${shown.p} r${shown.by}`],
 		nav: nav.kind === 'built' ? 'loading' : nav.kind === 'handed' ? 'idle' : nav.kind,
-		soft: calls.some((c) => c.st === 'out' || c.st === 'held') ? 'refreshing' : 'idle',
+		soft: calls.some((c) => c.st === 'out')
+			? 'refreshing'
+			: calls.some((c) => c.st === 'held')
+				? 'held'
+				: 'idle',
 		fetching: [
 			...(nav.kind === 'loading' ? [`nav ${nav.to}`] : []),
 			...calls.flatMap((c, i) => (c.st === 'out' ? [`refresh ${i + 1} ${c.page}`] : []))

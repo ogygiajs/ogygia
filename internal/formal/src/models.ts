@@ -3019,7 +3019,7 @@ export const MODELS: readonly Model[] = [
 				what: "a refresh a newer one or a navigation ended never settles its caller's promise: an app that awaits `invalidateAll()` waits for ever"
 			}
 		],
-		today: [{ bug: 'reload_under_nav', issue: 2894 }],
+		today: [],
 		rig: {
 			sizes: { Pages: '{"p1", "p2"}', MaxCalls: '2', MaxNavs: '2' },
 			rests: (s) =>
@@ -3032,8 +3032,6 @@ export const MODELS: readonly Model[] = [
 			unseen: {
 				asks_after_abort:
 					'it never settles a refresh that ended: from where it forks no walk reaches a rest, so none can be drawn. The main walks wait for each ended refresh to settle, and code whose promise never settles fails there',
-				held_past_hand_off:
-					"it changes only a refresh held, and today's reload_under_nav holds none: the code reloads where the design waits (#2894). Once that is fixed, the fix's held refresh is walked through a hand-off",
 				stale_hangs:
 					'it leaves the design stuck: from where it forks no walk reaches a rest, so none can be drawn. The main walks wait for each ended refresh to settle, and code whose promise never settles fails there'
 			}
