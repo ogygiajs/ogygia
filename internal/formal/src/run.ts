@@ -268,6 +268,7 @@ export const LEAST: Readonly<Record<string, Readonly<Record<string, Least>>>> = 
 	ScrollHold: { Regions: { whole: 2 } },
 	History: { Pages: { whole: 2 }, MaxSteps: 5 },
 	HistoryPlace: { MaxSteps: 5 },
+	SoftRefresh: { Pages: { whole: 2 }, MaxCalls: 2, MaxNavs: 2 },
 	DeployThaw: {
 		Peers: { whole: 2 },
 		Rounds: {

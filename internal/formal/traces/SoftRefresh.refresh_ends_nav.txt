@@ -1,0 +1,29 @@
+SoftRefresh, with the planted bug refresh_ends_nav: a refresh ends the click navigation that is out: the visitor stays on the page they clicked away from
+It breaks NeverCancels.
+
+1. It starts.
+     nav = [kind |-> "idle", to |-> "p1"]
+     again = <<FALSE, FALSE>>
+     said = 0
+     mark = ""
+     shown = [p |-> "p1", by |-> 0]
+     navs = 0
+     screen = "p1"
+     settled = <<FALSE, FALSE>>
+     last = [kind |-> "start", c |-> 0]
+     reloads = [p1 |-> 0, p2 |-> 0]
+     call = <<[st |-> "none", page |-> ""], [st |-> "none", page |-> ""]>>
+2. Click.
+     nav: [kind |-> "idle", to |-> "p1"]
+       -> [kind |-> "loading", to |-> "p2"]
+     navs: 0
+       -> 1
+     last: [kind |-> "start", c |-> 0]
+       -> [kind |-> "click", c |-> 0]
+3. Refresh.
+     nav: [kind |-> "loading", to |-> "p2"]
+       -> [kind |-> "idle", to |-> "p2"]
+     last: [kind |-> "click", c |-> 0]
+       -> [kind |-> "refresh", c |-> 1]
+     call: <<[st |-> "none", page |-> ""], [st |-> "none", page |-> ""]>>
+       -> <<[st |-> "out", page |-> "p1"], [st |-> "none", page |-> ""]>>

@@ -131,12 +131,13 @@ const SERVER_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/core/src/hooks.ts'
 ]);
 
-/** The code the router's rigs (Navigation, History, HistoryPlace) drive: Navigation's walks from
- *  where each planted bug forks, and all of History's and HistoryPlace's walks, run only in
+/** The code the router's rigs (Navigation, History, HistoryPlace, SoftRefresh) drive: Navigation's
+ *  walks from where each planted bug forks, and all of the other three's walks, run only in
  *  `formal-rig`, so a change to it runs that job too. */
 const ROUTER_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/core/src/runtime/router.ts',
 	'packages/core/src/runtime/router-nav.ts',
+	'packages/core/src/runtime/soft-refresh.ts',
 	'packages/core/src/runtime/navigation.ts',
 	'packages/core/src/runtime/seeds.ts',
 	'packages/core/src/runtime/session.ts',
