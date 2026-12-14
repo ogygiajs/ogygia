@@ -381,7 +381,7 @@ state graph, and after each step compares what the code shows with the design's 
 | Navigation    | `packages/core/test/browser/formal-navigation.test.ts`          | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 1757  |
 | History       | `packages/core/test/browser/formal-history-forks.test.ts`       | 2 pages, 5 steps of the visitor's or the app's         | 7794   | 45335 | 9085  |
 | HistoryPlace  | `packages/core/test/browser/formal-history-place-forks.test.ts` | 5 steps of the visitor's or the app's                  | 9870   | 71271 | 10531 |
-| SoftRefresh   | `packages/core/test/browser/formal-soft-refresh-forks.test.ts`  | 2 pages, 2 refreshes, 2 navigations                    | 1660   | 2730  | 1016  |
+| SoftRefresh   | `packages/core/test/browser/formal-soft-refresh-forks.test.ts`  | 2 pages, 2 refreshes, 2 navigations                    | 3488   | 5404  | 1881  |
 | ScrollHold    | `packages/core/test/browser/formal-scroll-hold.test.ts`         | 2 islands above the saved place, 2 page heights        | 307    | 2013  | 417   |
 | RewriteScan   | `packages/rewrite/test/formal-rewrite-scan.test.ts`             | 7 pieces of markup, 3 elements deep                    | 3476   | 6851  | 2905  |
 | SignedHop     | `packages/federation/test/formal-signed-hop.test.ts`            | 1 call, 2 deliveries, a memory of 1, 2 ticks           | 313    | 1285  | 981   |
@@ -1197,9 +1197,10 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   (two steps: refreshes start, merge and reload between them), or a page it hands to the browser.
   The navigation's page going in ends every refresh still out or held. A hand-off ends every
   refresh held (`hand_off`: "the navigation is the browser's", so the page a held refresh waits
-  for never comes), and a page a refresh cannot merge while the browser's load is out ends that
-  refresh (a reload would cancel the load); a refresh out at the hand-off goes on (only a
-  navigation's commit ends one). It
+  for never comes), and a page a refresh out at the hand-off cannot merge ends that refresh (a
+  reload would cancel the load), even once the browser kept the page (a download, a 204: the
+  refresh cannot tell); a refresh out at the hand-off goes on (only a navigation's commit ends
+  one), and one begun after the browser kept the page reloads as before any click. It
   says a refresh never cancels a navigation out, the router's or the browser's load of a page
   handed to it, by ending it or by a reload under it (`NeverCancels`), the head and data are of the page on screen (`OfPageOnScreen`), a refresh out
   fetches the page on screen (`FetchesOnScreen`), an answer merged is the newest refresh's
@@ -1211,8 +1212,9 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   [#2894](https://github.com/ogygiajs/ogygia/issues/2894)). It does not say: the ten
   seconds of the reload guard (every step is within them; the guard's one mark is the last page
   reloaded, so a third refresh could reload a page again after another page's reload, which two
-  refreshes cannot reach), the reload's own load of the page, a hand-off the browser keeps the
-  page for (a download, a 204) and a click after it, a click while a navigation is out, a Back or
+  refreshes cannot reach), the reload's own load of the page, a refresh begun after a hand-off and
+  before the browser loads its page or keeps the one on screen (the code reloads a page it cannot
+  merge then, over that load), a click while a navigation is out, a Back or
   Forward, a click its guard cancels (the guard runs before the navigation is out), an error answer
   that is not ogygia's, devalue that fails to load, or the router-less page (`router: false`, the
   same `invalidate_all` with the address bar for the page on screen).

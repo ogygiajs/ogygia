@@ -2962,7 +2962,7 @@ export const MODELS: readonly Model[] = [
 			'packages/core/src/runtime/soft-refresh.ts',
 			'packages/core/src/runtime/router.ts'
 		],
-		states: 1790,
+		states: 3488,
 		constants: { Pages: '{"p1", "p2"}', MaxCalls: '2', MaxNavs: '2' },
 		invariants: ['OfPageOnScreen', 'FetchesOnScreen', 'NewestWins', 'NeverQuiet', 'ReloadsOnce'],
 		properties: ['NeverCancels'],

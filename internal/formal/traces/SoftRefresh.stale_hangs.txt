@@ -12,17 +12,17 @@ It leaves the design stuck.
      settled = <<FALSE, FALSE>>
      last = [kind |-> "start", c |-> 0]
      reloads = [p1 |-> 0, p2 |-> 0]
-     call = <<[st |-> "none", page |-> ""], [st |-> "none", page |-> ""]>>
+     call = <<[st |-> "none", page |-> "", past |-> FALSE], [st |-> "none", page |-> "", past |-> FALSE]>>
 2. Refresh.
      last: [kind |-> "start", c |-> 0]
        -> [kind |-> "refresh", c |-> 1]
-     call: <<[st |-> "none", page |-> ""], [st |-> "none", page |-> ""]>>
-       -> <<[st |-> "out", page |-> "p1"], [st |-> "none", page |-> ""]>>
+     call: <<[st |-> "none", page |-> "", past |-> FALSE], [st |-> "none", page |-> "", past |-> FALSE]>>
+       -> <<[st |-> "out", page |-> "p1", past |-> FALSE], [st |-> "none", page |-> "", past |-> FALSE]>>
 3. Refresh.
      last: [kind |-> "refresh", c |-> 1]
        -> [kind |-> "refresh", c |-> 2]
-     call: <<[st |-> "out", page |-> "p1"], [st |-> "none", page |-> ""]>>
-       -> <<[st |-> "ended", page |-> "p1"], [st |-> "out", page |-> "p1"]>>
+     call: <<[st |-> "out", page |-> "p1", past |-> FALSE], [st |-> "none", page |-> "", past |-> FALSE]>>
+       -> <<[st |-> "ended", page |-> "p1", past |-> FALSE], [st |-> "out", page |-> "p1", past |-> FALSE]>>
 4. Owed by.
      shown: [p |-> "p1", by |-> 0]
        -> [p |-> "p1", by |-> 2]
@@ -30,5 +30,5 @@ It leaves the design stuck.
        -> <<FALSE, TRUE>>
      last: [kind |-> "refresh", c |-> 2]
        -> [kind |-> "page", c |-> 2]
-     call: <<[st |-> "ended", page |-> "p1"], [st |-> "out", page |-> "p1"]>>
-       -> <<[st |-> "ended", page |-> "p1"], [st |-> "merged", page |-> "p1"]>>
+     call: <<[st |-> "ended", page |-> "p1", past |-> FALSE], [st |-> "out", page |-> "p1", past |-> FALSE]>>
+       -> <<[st |-> "ended", page |-> "p1", past |-> FALSE], [st |-> "merged", page |-> "p1", past |-> FALSE]>>

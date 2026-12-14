@@ -17,7 +17,9 @@
  * A navigation's page it renders is built and held at the task yield before its commit (the boot
  * link's `yield_task`, its last wait) until the design's commit step lets it go. The stand-ins are
  * the router's `reload` and its `load_document` (a hand-off to the browser): `location` cannot load
- * a page under the test, so the rig counts each, and the page stays.
+ * a page under the test, so the rig counts each, and the page stays. The browser keeping the page
+ * for a hand-off (a download, a 204) is a step the code never sees: the rig only forgets the page
+ * handed, whose load is over.
  *
  * What it compares, after each step: the page on screen, what the head says it is of (a meta each
  * page and each refresh's answer carries), the navigation machine's state, the soft refresh
@@ -478,6 +480,9 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 				}
 				case 'settle':
 					found = await until(() => promises[c - 1]!.settled, `settled refresh ${c}`);
+					break;
+				case 'kept':
+					handed = [];
 					break;
 				default:
 					throw new Error(`formal rig: no step ${last.kind} (from ${JSON.stringify(s)})`);

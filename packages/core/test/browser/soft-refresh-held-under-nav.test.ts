@@ -150,3 +150,34 @@ test('a refresh started after a hand-off the browser kept the page for (a downlo
 	await refreshed;
 	expect(reloads).toHaveBeenCalledTimes(1);
 });
+
+test('a refresh held for a click navigation dropped with no page (no hand-off) goes on to reload (#2894)', async () => {
+	const { r, reloads, handed } = start();
+	void r.navigate(new URL(B, home));
+	const refreshed = r.invalidateAll();
+	(await asked(A)).answer(html(KIT_PAGE));
+	await asked(B);
+	expect(await settled(refreshed)).toBe(false);
+	r.supersede();
+	await refreshed;
+	expect(handed).toEqual([]);
+	expect(reloads).toHaveBeenCalledTimes(1);
+});
+
+test('a refresh held for a click navigation stays held through a second click, and ends when that page goes in (#2894)', async () => {
+	const C = '/soft-held-c';
+	const { r, reloads } = start();
+	void r.navigate(new URL(B, home));
+	const refreshed = r.invalidateAll();
+	(await asked(A)).answer(html(KIT_PAGE));
+	await asked(B);
+	const went = r.navigate(new URL(C, home));
+	const nav = await asked(C);
+	expect(await settled(refreshed), 'the refresh waits for the second click').toBe(false);
+	expect(reloads).not.toHaveBeenCalled();
+	nav.answer(html(ours('c')));
+	await went;
+	await refreshed;
+	expect(location.pathname).toBe(C);
+	expect(reloads).not.toHaveBeenCalled();
+});

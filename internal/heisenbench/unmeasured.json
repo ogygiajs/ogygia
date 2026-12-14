@@ -2597,6 +2597,10 @@
 			"reason": "browser only: one location.reload() (a document load), constant work; proven in packages/core/test/browser/soft-refresh-foreign-landing.test.ts (#2277)"
 		},
 		{
+			"id": "packages/core/src/runtime/router-nav.ts > invalidate_all > task:0~22c9bf",
+			"reason": "browser only: a held soft refresh's wait for the click navigation to go idle, one machine wait, constant work; proven in packages/core/test/browser/soft-refresh-held-under-nav.test.ts (#2894)"
+		},
+		{
 			"id": "packages/core/src/runtime/router-nav.ts > may_reload",
 			"reason": "browser only: one session storage read and write (the soft refresh's reload mark), constant work; proven in packages/core/test/browser/soft-refresh-foreign-landing.test.ts › two refreshes in a row whose answers cannot merge reload once, and the second says why it kept the page"
 		},

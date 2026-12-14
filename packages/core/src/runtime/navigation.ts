@@ -14,7 +14,7 @@
  * A navigation the router gives the browser (./router.ts `hand_off`) is idle at once: it is the
  * browser's now, and one the browser keeps the page on screen for (a download, a 204) has no swap
  * to end it. Its idle says `handed`, the address the browser's load brings, until the next move:
- * a soft refresh never reloads over that load (./router-nav.ts `invalidate_all`).
+ * a soft refresh out at the hand-off never reloads over that load (./router-nav.ts `invalidate_all`).
  *
  * Each claim is a new visit, and a visit's state value is its own object: code that awaited checks
  * `nav.now === mine` to know it is still the navigation, in place of a hand-kept generation.

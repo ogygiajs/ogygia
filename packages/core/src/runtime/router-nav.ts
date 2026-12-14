@@ -999,7 +999,8 @@ function may_reload(href: string): string | null {
  * another page or origin) is handed to the browser with `reload`, at most once per page in ten
  * seconds (a session storage mark). While the router's navigation is out it is `held` instead (a
  * reload would cancel the visitor's click, #2894): the navigation's page going in ends it, and so
- * does its hand-off to the browser, whose load a reload would cancel too (`handed`); a navigation
+ * does its hand-off to the browser, whose load a reload would cancel too (`handed`, since the
+ * refresh began: an older hand-off may be a download the browser kept the page for); a navigation
  * left with no page sends it on to the reload. A page it could not fetch, an error answer that is
  * not ogygia's page, and a reload the guard refused keep the page on screen and say
  * `soft_refresh_failed` with the reason: the page's data is never left stale without a word.
@@ -1011,6 +1012,7 @@ export async function invalidate_all(r?: SpaRouter): Promise<void> {
 	const soft = nav_link()[L_SOFT];
 	soft.go('refreshing', { href: url.href });
 	let mine = soft.epoch;
+	const was = r?.nav.now;
 
 	const staged = stage<Document | { kept: string } | 'whole' | null>(soft.visit(), {
 		name: 'soft refresh',
@@ -1046,17 +1048,16 @@ export async function invalidate_all(r?: SpaRouter): Promise<void> {
 			staged.commit();
 			return;
 		}
-		const nav = r?.nav;
-		if (nav !== undefined && r!.nav_target !== null) {
+		if (r?.nav_target) {
 			soft.go('held', { href: url.href });
 			mine = soft.epoch;
 			const held = soft.visit();
-			while (r!.nav_target !== null) {
-				$await(held.task(() => nav.wait('idle')));
+			while (r.nav_target) {
+				$await(held.task(() => r.nav.wait('idle')));
 			}
 		}
-		const now = nav?.now;
-		if (now?.kind === 'idle' && now.handed !== undefined) return;
+		const now = r?.nav.now;
+		if (now !== was && now?.kind === 'idle' && now.handed !== undefined) return;
 		const refused = may_reload(url.href);
 		if (refused === null) return r ? r.reload() : location.reload();
 		warn('soft_refresh_failed', { href: url.href, reason: refused });
