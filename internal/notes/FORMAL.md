@@ -1300,9 +1300,8 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   build at the deploy, every peer took the notice, or the warning was said (`NeverLost`, #198;
   #2853, fixed by #2854, for a store that failed after its record moved), a check tried again
   starts only once the wait passed (`AfterWait`), an instance never writes its build over a newer
-  build's record (`KeepsNewer`: a call tried again writes only over the record it read; main writes
-  over it, `writes_over_newer`, in `today`: Main still has this bug,
-  [#2855](https://github.com/ogygiajs/ogygia/issues/2855)), and every check ends (`CheckEnds`). Its
+  build's record (`KeepsNewer`: a call tried again writes only over the record it read; #2855,
+  `writes_over_newer`), and every check ends (`CheckEnds`). Its
   sizes are the code's own (`Rounds` 10, fixed by `DEPLOY_THAW_ROUNDS`), at 667 states. It does not
   say: `deploy: 'manual'`, other instances of the same build sharing the store (one instance asks it here; the
   docs' "one instance sends it" rests on the store moving its record, which is the store's), the

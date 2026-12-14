@@ -1,5 +1,5 @@
 DeployThaw, with the planted bug writes_over_newer: a store call tried again, after one whose write landed and whose answer was lost, writes this build over the record a newer build's instance moved to its own since (#2855)
-It breaks KeepsNewer. Main still has this bug: #2855.
+It breaks KeepsNewer.
 
 1. It starts.
      phase = "unchecked"

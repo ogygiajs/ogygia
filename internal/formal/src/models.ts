@@ -2646,7 +2646,7 @@ export const MODELS: readonly Model[] = [
 				what: 'a round in which a peer missed the notice never ends, so the check never ends and every request waits on it'
 			}
 		],
-		today: [{ bug: 'writes_over_newer', issue: 2855 }],
+		today: [],
 		rig: {
 			sizes: { Peers: '{"p1", "p2"}', Rounds: '10' },
 			rests: (s) => s.phase === 'done',
