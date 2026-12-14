@@ -20,7 +20,8 @@ type FieldRec = {
 
 const store = lru<string, FieldRec[]>({ name: 'form continuity', max: MAX_PAGES });
 
-const RESTORE_WINDOW_MS = 5000;
+/** How long a page's restore window stays open for islands still waking. */
+export const RESTORE_WINDOW_MS = 5000;
 
 const restore_window = createRun(
 	$machine<{ idle: {}; open: {} }>()({
