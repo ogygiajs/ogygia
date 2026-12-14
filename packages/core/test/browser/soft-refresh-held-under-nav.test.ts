@@ -125,8 +125,9 @@ test('a refresh held for a click navigation whose fetch fails ends, and never re
 	expect(reloads).not.toHaveBeenCalled();
 });
 
-test('a refresh whose answer cannot merge after the click navigation went to the browser never reloads over its load (#2894)', async () => {
+test('a refresh whose answer cannot merge after the click navigation went to the browser never reloads over its load, and says soft_refresh_failed, as the browser may keep the page for a download (#2894)', async () => {
 	const { r, reloads, handed } = start();
+	const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
 	const went = r.navigate(new URL(B, home));
 	const refreshed = r.invalidateAll();
 	const refresh = await asked(A);
@@ -137,6 +138,7 @@ test('a refresh whose answer cannot merge after the click navigation went to the
 	refresh.answer(html(KIT_PAGE));
 	await refreshed;
 	expect(reloads).not.toHaveBeenCalled();
+	expect(said.mock.calls.flat().join(' ')).toContain('soft_refresh_failed');
 });
 
 test('a refresh started after a hand-off the browser kept the page for (a download, a 204) still reloads when its answer cannot merge (#2894)', async () => {
