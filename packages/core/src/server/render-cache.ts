@@ -91,11 +91,16 @@ export function render_cache_clear(): void {
 	renders.drop(() => true);
 }
 
-function render_alone(
+async function render_alone(
 	render_body: (signal?: AbortSignal) => string | null | Promise<string | null>,
-	signal: AbortSignal | undefined
-): string | null | Promise<string | null> {
-	return trace_reads(() => render_body(signal)).value;
+	signal: AbortSignal | undefined,
+	report: ((outcome: 'none') => void) | undefined
+): Promise<string | null> {
+	try {
+		return await trace_reads(() => render_body(signal)).value;
+	} finally {
+		report?.('none');
+	}
 }
 
 /**
@@ -131,11 +136,7 @@ export async function cached_render(
 	report?: (outcome: 'hit' | 'miss' | 'none') => void,
 	signal?: AbortSignal
 ): Promise<string | null> {
-	if (cache === undefined || cache.ttl <= 0) {
-		const body = await render_alone(render_body, signal);
-		report?.('none');
-		return body;
-	}
+	if (cache === undefined || cache.ttl <= 0) return render_alone(render_body, signal, report);
 	// (the flight runs the render of the call that opened it: this one, when its own render ran)
 	let outcome: 'miss' | 'hit' = 'hit';
 	const ask: Ask = {
@@ -158,11 +159,8 @@ export async function cached_render(
 		if (r !== STALE) {
 			// Another visitor's render (it read what the key does not cover, a flag say): this call
 			// renders its own, kept by nobody
-			if (r.unkeyed_read !== null && outcome === 'hit') {
-				const body = await render_alone(render_body, signal);
-				report?.('none');
-				return body;
-			}
+			if (r.unkeyed_read !== null && outcome === 'hit')
+				return render_alone(render_body, signal, report);
 			report?.(r.html === null || r.unkeyed_read !== null ? 'none' : outcome);
 			return r.html;
 		}
