@@ -1,5 +1,5 @@
 RenderCache, with the planted bug alone_fail_untold: a call whose own render, alone (a dynamic hole, or one that joined a render that read another visitor), throws and its `report` is never called, though the JSDoc says `none` covers a failed render
-It breaks Told. Main still has this bug: #2904.
+It breaks Told.
 
 1. It starts.
      how = <<"none", "none", "none">>
