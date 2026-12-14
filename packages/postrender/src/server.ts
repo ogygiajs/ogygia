@@ -89,8 +89,9 @@ const build_tag = (build: string): string => `b:${build}`;
  *  federation's `lastBuild` ask (whichever asks first moves the marker; both hear one answer). A
  *  failed check is not kept: the next request tries again. Beside them, what a check read of the
  *  marker, per build, kept once heard: a check tried again answers the build this instance read
- *  before the marker moved, so a write that landed and then failed still answers the build before
- *  (test/deploy.test.ts). */
+ *  before the marker moved, so a write that landed and then failed still answers the build before,
+ *  and it writes only while the marker still holds what it read or nothing, so it never writes over
+ *  a newer build's (test/deploy.test.ts). */
 const deploys = new WeakMap<
 	Runtime,
 	{ checks: Flights<string, DeployChecked>; read: Map<string, MarkerRead> }
@@ -107,7 +108,11 @@ const DEPLOY_RETRY_MS = 30_000;
  * included. This check is the early cleanup beside it: the build the store saw before this one, whose
  * pages are dropped (origin and edges: an edge never asks the label), then the marker moves to this
  * build. The evict goes first, so one that fails leaves the marker where it was, and a request once
- * {@link DEPLOY_RETRY_MS} has passed tries again. test/deploy.test.ts (#947).
+ * {@link DEPLOY_RETRY_MS} has passed tries again. Each try reads the marker, and moves it only while
+ * it holds what this boot first read, or nothing (a store that lost it: no build is newer than
+ * none): once it holds this build (a write that landed and then failed) or another (a newer build
+ * deployed since), the try answers what was first read and writes nothing. test/deploy.test.ts
+ * (#947, #2853, #2855).
  */
 async function deploy_check(
 	runtime: Runtime,
@@ -141,14 +146,15 @@ async function check_deploy(
 	build: string
 ): Promise<string | undefined> {
 	const { store } = runtime;
+	const marker = await store_call('get', BUILD_MARKER_KEY, () => store.get(BUILD_MARKER_KEY));
+	const holds = marker?.kind === 'page' ? marker.html : undefined;
 	let heard = read.get(build);
 	if (!heard) {
-		const marker = await store_call('get', BUILD_MARKER_KEY, () => store.get(BUILD_MARKER_KEY));
-		heard = { seen: marker?.kind === 'page' ? marker.html : undefined };
+		heard = { seen: holds };
 		read.set(build, heard);
 	}
 	const { seen } = heard;
-	if (seen === build) return seen;
+	if (seen === build || (holds !== undefined && holds !== seen)) return seen;
 	if (seen !== undefined) {
 		const { failed } = await evict_tags([build_tag(seen)], runtime);
 		if (failed.length) throw failed[0];

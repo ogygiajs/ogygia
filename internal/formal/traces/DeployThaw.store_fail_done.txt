@@ -27,3 +27,5 @@ It breaks NeverLost.
        -> "done"
      stage: "asking"
        -> "none"
+     read: "unread"
+       -> "before"

@@ -29,6 +29,8 @@ It breaks AfterWait.
        -> "none"
      due: TRUE
        -> FALSE
+     read: "unread"
+       -> "none"
 4. Request.
      phase: "unchecked"
        -> "checking"

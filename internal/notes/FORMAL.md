@@ -386,7 +386,7 @@ state graph, and after each step compares what the code shows with the design's 
 | SignedHop     | `packages/federation/test/formal-signed-hop.test.ts`            | 1 call, 2 deliveries, a memory of 1, 2 ticks           | 313    | 1285  | 981   |
 | PeerMount     | `packages/federation/test/formal-peer-mount.test.ts`            | 2 reads, 1 change of the peer, 1 origin, no POST       | 947    | 5511  | 2671  |
 | ThawNotices   | `packages/federation/test/formal-thaw-notices.test.ts`          | 2 peers, 4 tries                                       | 741    | 1937  | 473   |
-| DeployThaw    | `packages/federation/test/formal-deploy-thaw.test.ts`           | 2 peers, 10 rounds                                     | 239    | 314   | 72    |
+| DeployThaw    | `packages/federation/test/formal-deploy-thaw.test.ts`           | 2 peers, 10 rounds                                     | 676    | 1147  | 319   |
 | PeerProbe     | `packages/federation/test/formal-peer-probe.test.ts`            | 2 GETs, 1 timer, 1 caller's signal (fixed by design)   | 253    | 666   | 165   |
 | PeerEndpoint  | `packages/federation/test/formal-peer-endpoint.test.ts`         | 2 origins, 1 renewal each                              | 241    | 445   | 91    |
 | Queue         | `packages/machine/test/formal-queue.node.test.ts`               | 2 jobs, 1 place                                        | 554    | 1133  | 408   |
@@ -604,19 +604,21 @@ at once and is not the design's. The realm's timers and clock are the rig's (`Ti
 `formal-rig.ts`), and its random is 0, so each wait between tries must be one timer of the policy's
 wait after that try. The clock keeps each peer's own time, as each send runs on its own and the
 policy's deadline counts from its start: a try never answered moves its peer's time on by the try's
-5 s before its timer fires, and a wait ends when it is due. After each step it compares each peer's tries and whether one is out, the
-notice's id on each, what each receiver applied, each `federation_thaw_notice_failed` by the peer it
+5 s before its timer fires, and a wait ends when it is due. After each step it compares each peer's
+tries and whether one is out, the notice's id on each, what each receiver applied, each `federation_thaw_notice_failed` by the peer it
 names, the timers pending (each send's deadline, and its wait), and the peers the broadcast's answer
 names. The DeployThaw rig walks the real `deploy_thaw_check` and its `deploy thaw` machine: an app
 that exposes a table or one that exposes nothing, a request a call of `deploy_thaw_check`, the store
-the rig's `lastBuild` hook, which keeps its record of the last build as postrender's does (the build
-before, this build, none): each call is held until the step answers it from the record and moves the
-record, or throws, before the record moved or after (its write landed and its answer was lost), and
-each peer's send the outbox's `put`, held until the step ends it taken or given up (the
+postrender's own `lastBuild` (its deploy check) over a memory store whose build marker holds the
+build before, this build, or none: each call is held until the step runs postrender's check, with
+the store answering, every store call failing, every call after the marker's read failing (its
+evict or its write), or the marker's write landing and then throwing (its answer lost); a newer
+build deploying is the rig writing that build in the marker, as its instance would, and the store
+losing its record is the rig evicting the marker; and each peer's send the outbox's `put`, held until the step ends it taken or given up (the
 outbox's own tries are ThawNotices'). The wait after a try passes by moving the rig's clock to 30 s
 after the check that left the thaw to be tried again ended. After each step it compares the
-machine's state and the thaw it owes (heard through `observe()`), the store's calls, each peer's
-sends, the notice ids sent, the first request's promise, and each
+machine's state and the thaw it owes (heard through `observe()`), the store's calls, the build its
+marker holds, each peer's sends, the notice ids sent, the first request's promise, and each
 `federation_deploy_thaw_undelivered` with the peers it names; then it makes a request the design
 does not count, which must join the check running, or start nothing once done or a millisecond
 before the wait passed. Where the design takes a step of the code's own that no input starts (an app
@@ -625,7 +627,9 @@ same run of microtasks, so the rig compares after it. Both rigs' walks take unde
 federation's `check`; their forks and walks told apart (`formal-thaw-notices-forks.test.ts`,
 `formal-thaw-notices-apart.test.ts`, `formal-deploy-thaw-forks.test.ts`,
 `formal-deploy-thaw-apart.test.ts`, a few seconds in all) run in `formal-rig` and are left out of
-every other run, and the code they drive (`federate.ts`, `hop.ts`, `serve.ts`) is that job's input.
+every other run, and the code they drive (`federate.ts`, `hop.ts`, `serve.ts`, and postrender's
+`server.ts` and `registry.ts`) is that job's input. DeployThaw's walks end only once the check is
+done, so a check tried again after a store that failed is walked to its answer.
 
 The federation's probe and endpoint rigs, PeerProbe and PeerEndpoint, run in Node, in the
 federation's own tests. The PeerProbe rig calls the real `probe_peer` (behind `probePeer`) with a
@@ -658,11 +662,6 @@ listener left on the signal; the endpoint's renewal dropped, made twice or witho
 that stops, a 204 that fails, a 404 or a redirect that moves on, an ask that outlives the request or
 waits another length, a visitor who left whose hole asks on, and a 500 for the hole's 502. Each was
 caught.
-`put_lands_lost` (#2853, fixed by #2854: a store whose write of this build landed and whose answer
-was then lost is asked again on the retry, hears this build, and the thaw is never sent) is in the
-DeployThaw rig's `unseen`: the rig's store answers from what it read before its record moved, as the
-`lastBuild` contract says, so the federation code takes the same steps either way. Postrender's own
-check is held to it by `packages/postrender/test/deploy.test.ts`.
 
 The machine's rigs, Queue, Outbox and Mailbox, run in Node, in `@ogygia/machine`'s own tests
 (`*.node.test.ts`, so the browser runs leave them out), and that `check` reads the formal area
@@ -1292,19 +1291,33 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   from its generated module, from the Cross-app thaw page's Deploys and the deploy check's JSDoc):
   an app that exposes something or nothing; a federation request starts the check, joins the one
   running, or does nothing; the store answers the build it saw last (the build before, this one, or
-  none) and moves its record, or fails before or after its record moved; each peer's send ends taken or given up; a round ends; the
-  30 s wait passes. It says only producers send (`OnlyProducers`), a notice goes out only once the
+  none) and moves its record, or fails before it read its record, after it read it and before it
+  wrote, or after its record moved; once a call of this instance's read the record and failed (the
+  instance keeps what it first read), a newer build's instance moves the record to its own build,
+  or the store loses it before it answered;
+  each peer's send ends taken or given up; a round ends; the 30 s wait passes. It says only producers send (`OnlyProducers`), a notice goes out only once the
   store said another build (`NewBuild`), the store answers once (`AskedOnce`), every round carries
   one id (`SameId`), each round goes to every peer first and then only to those that missed the
   round before (`SentTo`), at most 10 rounds (`RoundsCapped`), the warning names the peers that
   missed the last of them (`Named`), a check is done for good only when the store held no other
   build at the deploy, every peer took the notice, or the warning was said (`NeverLost`, #198;
   #2853, fixed by #2854, for a store that failed after its record moved), a check tried again
-  starts only once the wait passed (`AfterWait`), and every check ends (`CheckEnds`). Its sizes are
-  the code's own (`Rounds` 10, fixed by `DEPLOY_THAW_ROUNDS`), at 453 states. It does not say:
-  `deploy: 'manual'`, other instances of the app sharing the store (one instance asks it here; the
-  docs' "one instance sends it" rests on the store moving its record, which is the store's), the
-  outbox's own tries inside a send (ThawNotices), a request that is no federation request, how
+  starts only once the wait passed (`AfterWait`), an instance never writes its build over a newer
+  build's record (`KeepsNewer`: a call tried again writes only over the record it read, or over
+  none; #2855, `writes_over_newer`), a check done for good left the record at its build or a newer
+  one (`Moved`: a record the store lost is written again; `empty_kept`), and every check ends
+  (`CheckEnds`). Its
+  sizes are the code's own (`Rounds` 10, fixed by `DEPLOY_THAW_ROUNDS`), at 676 states. It does not
+  say: `deploy: 'manual'`, other instances of the same build sharing the store (one instance asks
+  it here; the docs' "one instance sends it" rests on the store moving its record, which is the store's), the
+  outbox's own tries inside a send (ThawNotices), a newer build moving the record before this
+  instance first read it (no instance can tell which of two builds is newer), a newer build moving
+  the record between a call's read of it and its write (the store has no write that holds only if
+  the record is still what was read; this gap is no instant: on every try that writes after a
+  build before, first or again, it spans the whole evict of that build, at origin and every edge,
+  which can take seconds), the store losing its record after it answered, the store losing a
+  newer build's record (an older build's retry then writes over it; serving stays safe, but the
+  next deploy skips dropping the newer build's pages), a request that is no federation request, how
   long past the 30 s the next request comes (one step: the wait passes), an app with no postrender
   (`fed_app()` null: the check ends done, as with no build remembered), and postrender keeping a
   failed deploy check for its own 30 s and sharing it with the page path, so a retry can hear that
