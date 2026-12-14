@@ -32,79 +32,89 @@ It breaks Settles.
        -> [kind |-> "click", c |-> 0]
 5. Owed by.
      nav: [kind |-> "loading", to |-> "p2"]
+       -> [kind |-> "built", to |-> "p2"]
+     last: [kind |-> "click", c |-> 0]
+       -> [kind |-> "built", c |-> 0]
+6. Owed by.
+     nav: [kind |-> "built", to |-> "p2"]
        -> [kind |-> "idle", to |-> "p2"]
      shown: [p |-> "p1", by |-> 0]
        -> [p |-> "p2", by |-> 0]
      screen: "p1"
        -> "p2"
-     last: [kind |-> "click", c |-> 0]
+     last: [kind |-> "built", c |-> 0]
        -> [kind |-> "in", c |-> 0]
      call: <<[st |-> "ended", page |-> "p1"], [st |-> "out", page |-> "p1"]>>
        -> <<[st |-> "ended", page |-> "p1"], [st |-> "ended", page |-> "p1"]>>
-6. Click.
+7. Click.
      nav: [kind |-> "idle", to |-> "p2"]
        -> [kind |-> "loading", to |-> "p1"]
      navs: 1
        -> 2
      last: [kind |-> "in", c |-> 0]
        -> [kind |-> "click", c |-> 0]
-7. Owed by.
+8. Owed by.
      nav: [kind |-> "loading", to |-> "p1"]
+       -> [kind |-> "built", to |-> "p1"]
+     last: [kind |-> "click", c |-> 0]
+       -> [kind |-> "built", c |-> 0]
+9. Owed by.
+     nav: [kind |-> "built", to |-> "p1"]
        -> [kind |-> "idle", to |-> "p1"]
      shown: [p |-> "p2", by |-> 0]
        -> [p |-> "p1", by |-> 0]
      screen: "p2"
        -> "p1"
-     last: [kind |-> "click", c |-> 0]
+     last: [kind |-> "built", c |-> 0]
        -> [kind |-> "in", c |-> 0]
-8. Owed by.
+10. Owed by.
      again: <<FALSE, FALSE>>
        -> <<TRUE, FALSE>>
      last: [kind |-> "in", c |-> 0]
        -> [kind |-> "settle", c |-> 1]
-9. Owed by.
+11. Owed by.
      again: <<TRUE, FALSE>>
        -> <<TRUE, TRUE>>
      last: [kind |-> "settle", c |-> 1]
        -> [kind |-> "settle", c |-> 2]
-10. Owed by.
+12. Owed by.
      again: <<TRUE, TRUE>>
        -> <<FALSE, TRUE>>
      last: [kind |-> "settle", c |-> 2]
        -> [kind |-> "settle", c |-> 1]
-11. Owed by.
-     again: <<FALSE, TRUE>>
-       -> <<TRUE, TRUE>>
-12. Owed by.
-     again: <<TRUE, TRUE>>
-       -> <<TRUE, FALSE>>
-     last: [kind |-> "settle", c |-> 1]
-       -> [kind |-> "settle", c |-> 2]
 13. Owed by.
-     again: <<TRUE, FALSE>>
+     again: <<FALSE, TRUE>>
        -> <<TRUE, TRUE>>
 14. Owed by.
      again: <<TRUE, TRUE>>
-       -> <<FALSE, TRUE>>
-     last: [kind |-> "settle", c |-> 2]
-       -> [kind |-> "settle", c |-> 1]
-15. Owed by.
-     again: <<FALSE, TRUE>>
-       -> <<TRUE, TRUE>>
-16. Owed by.
-     again: <<TRUE, TRUE>>
        -> <<TRUE, FALSE>>
      last: [kind |-> "settle", c |-> 1]
        -> [kind |-> "settle", c |-> 2]
-17. Owed by.
+15. Owed by.
      again: <<TRUE, FALSE>>
+       -> <<TRUE, TRUE>>
+16. Owed by.
+     again: <<TRUE, TRUE>>
+       -> <<FALSE, TRUE>>
+     last: [kind |-> "settle", c |-> 2]
+       -> [kind |-> "settle", c |-> 1]
+17. Owed by.
+     again: <<FALSE, TRUE>>
        -> <<TRUE, TRUE>>
 18. Owed by.
      again: <<TRUE, TRUE>>
        -> <<TRUE, FALSE>>
+     last: [kind |-> "settle", c |-> 1]
+       -> [kind |-> "settle", c |-> 2]
 19. Owed by.
+     again: <<TRUE, FALSE>>
+       -> <<TRUE, TRUE>>
+20. Owed by.
+     again: <<TRUE, TRUE>>
+       -> <<TRUE, FALSE>>
+21. Owed by.
      again: <<TRUE, FALSE>>
        -> <<FALSE, FALSE>>
      last: [kind |-> "settle", c |-> 2]
        -> [kind |-> "settle", c |-> 1]
-Then it goes back to step 8, and round again for ever.
+Then it goes back to step 10, and round again for ever.

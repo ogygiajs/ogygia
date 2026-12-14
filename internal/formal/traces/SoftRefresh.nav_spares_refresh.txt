@@ -27,14 +27,19 @@ It breaks OfPageOnScreen.
        -> [kind |-> "click", c |-> 0]
 4. Owed by.
      nav: [kind |-> "loading", to |-> "p2"]
+       -> [kind |-> "built", to |-> "p2"]
+     last: [kind |-> "click", c |-> 0]
+       -> [kind |-> "built", c |-> 0]
+5. Owed by.
+     nav: [kind |-> "built", to |-> "p2"]
        -> [kind |-> "idle", to |-> "p2"]
      shown: [p |-> "p1", by |-> 0]
        -> [p |-> "p2", by |-> 0]
      screen: "p1"
        -> "p2"
-     last: [kind |-> "click", c |-> 0]
+     last: [kind |-> "built", c |-> 0]
        -> [kind |-> "in", c |-> 0]
-5. Owed by.
+6. Owed by.
      shown: [p |-> "p2", by |-> 0]
        -> [p |-> "p1", by |-> 1]
      settled: <<FALSE, FALSE>>

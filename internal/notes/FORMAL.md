@@ -381,7 +381,7 @@ state graph, and after each step compares what the code shows with the design's 
 | Navigation    | `packages/core/test/browser/formal-navigation.test.ts`          | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 1757  |
 | History       | `packages/core/test/browser/formal-history-forks.test.ts`       | 2 pages, 5 steps of the visitor's or the app's         | 7794   | 45335 | 9085  |
 | HistoryPlace  | `packages/core/test/browser/formal-history-place-forks.test.ts` | 5 steps of the visitor's or the app's                  | 9870   | 71271 | 10531 |
-| SoftRefresh   | `packages/core/test/browser/formal-soft-refresh-forks.test.ts`  | 2 pages, 2 refreshes, 2 navigations                    | 916    | 1322  | 488   |
+| SoftRefresh   | `packages/core/test/browser/formal-soft-refresh-forks.test.ts`  | 2 pages, 2 refreshes, 2 navigations                    | 1660   | 2730  | 1016  |
 | ScrollHold    | `packages/core/test/browser/formal-scroll-hold.test.ts`         | 2 islands above the saved place, 2 page heights        | 307    | 2013  | 417   |
 | RewriteScan   | `packages/rewrite/test/formal-rewrite-scan.test.ts`             | 7 pieces of markup, 3 elements deep                    | 3476   | 6851  | 2905  |
 | SignedHop     | `packages/federation/test/formal-signed-hop.test.ts`            | 1 call, 2 deliveries, a memory of 1, 2 ticks           | 313    | 1285  | 981   |
@@ -530,20 +530,29 @@ caught.
 The soft refresh's rig, SoftRefresh, runs in the browser too, in Chromium alone: the code it walks is
 a real `SpaRouter`, one of each walk's own, started as the Navigation rig starts it. The app's steps
 are real: `invalidateAll()` on the router, and a click on a link to the other page. Each page fetch
-is held until the design answers it: an ogygia page (its head carries a meta naming the refresh
-that fetched it), a page that is not ogygia's, or a failed fetch; an aborted fetch fails as the
-browser's does, and the navigation's fetch that a refresh's cache bump aborts and asks again is
-held as the navigation's. The router's `reload` is the one stand-in: the rig counts it, and the
-page stays. After each step it compares the page on screen, what the head says it is of, the
-navigation machine's state, the soft refresh machine's, the fetches out, the reloads asked, the
+is held until the design answers it, and each kind of answer is one of several, picked by the
+walk's number: an ogygia page (its head carries a meta naming the refresh that fetched it); a page
+a refresh cannot merge (a page that is not ogygia's, a Kit csr=true page, an ogygia page redirected
+to another page); no page (a failed fetch, a non-2xx Kit page or page that is not ogygia's); and,
+for the navigation, a page the router will not render (a page that is not ogygia's, a Kit csr=true
+page, a failed fetch). An aborted fetch fails as the browser's does, and the navigation's fetch
+that a refresh's cache bump aborts and asks again is held as the navigation's. A navigation's page
+the router renders is built and held at its task yield (the boot link's `yield_task`, its last
+wait before the commit) until the design's commit step, so refreshes start, merge and reload
+between its answer and its commit. The router's `reload` and `load_document` (its hand-off to the
+browser) are the stand-ins: the rig counts each, and the page stays. After each step it compares
+the page on screen, what the head says it is of, the navigation machine's state, the soft refresh
+machine's, the fetches out, the reloads asked, the pages handed to the browser, the
 `soft_refresh_failed` words, and which callers' promises settled (a refresh that ended settles a
 few microtasks later in the code, so its promise is held to the design at the design's step that
-settles it). Its walks at the rig's sizes (488 walks, 3 s), its forks (about 600 walks) and its
+settles it). A walk's end fails out loud when a refresh's promise or the navigation never settles.
+Its walks at the rig's sizes (1016 walks, 6 s), its forks (1258 walks, 6 s) and its
 walks told apart run in `formal-rig`, none in `check` (`formal-soft-refresh-forks.test.ts` holds
 the walks at the rig's sizes, in the job's first part); `soft-refresh.ts` joins the router's rig
 code as that job's input. It was proved by breaking the real code by hand: a navigation's commit
 that leaves the refresh's machine as it was (a refresh still out once the next page went in) was
-caught at the navigation's step.
+caught at the navigation's step; a refresh that merges a page redirected to another page, and one
+that reloads for a non-2xx Kit answer, were each caught at the refresh's answer.
 
 The scroll hold's rig, ScrollHold, runs in all three engines, in core's browser project: the code it
 walks is the real `hold_scroll` (`router-nav.ts`) on a page the rig builds, islands above the saved
@@ -1184,21 +1193,29 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   clicks a link to another page. A refresh fetches the page on screen and ends the one before it;
   its answer is an ogygia page it merges, a page it cannot merge (it reloads, unless the guard's
   mark says it reloaded that page moments ago, then it says `soft_refresh_failed`), or no page (it
-  says `soft_refresh_failed`). The navigation's page going in ends every refresh still out. It
-  says a refresh never cancels a navigation out, by ending it or by a reload under it
-  (`NeverCancels`), the head and data are of the page on screen (`OfPageOnScreen`), a refresh out
+  says `soft_refresh_failed`). The navigation's answer is a page the router builds, then commits
+  (two steps: refreshes start, merge and reload between them), or a page it hands to the browser.
+  The navigation's page going in ends every refresh still out or held. A hand-off ends every
+  refresh held (`hand_off`: "the navigation is the browser's", so the page a held refresh waits
+  for never comes), and a page a refresh cannot merge while the browser's load is out ends that
+  refresh (a reload would cancel the load); a refresh out at the hand-off goes on (only a
+  navigation's commit ends one). It
+  says a refresh never cancels a navigation out, the router's or the browser's load of a page
+  handed to it, by ending it or by a reload under it (`NeverCancels`), the head and data are of the page on screen (`OfPageOnScreen`), a refresh out
   fetches the page on screen (`FetchesOnScreen`), an answer merged is the newest refresh's
   (`NewestWins`), a refresh not ended ends merged, reloaded or with a word (`NeverQuiet`), a page
-  reloads at most once (`ReloadsOnce`), and each caller's promise settles (`Settles`). The design
-  leaves a page it cannot merge, while a navigation is out, to the navigation (`held`); main
-  reloads under it and the visitor's click is lost (`reload_under_nav`, in `today`: Main still has
+  reloads at most once (`ReloadsOnce`), and each caller's promise settles (`Settles`: a hand-off
+  that left a held refresh waiting, `held_past_hand_off`, breaks it). The design leaves a page it
+  cannot merge, while a navigation is out, to the navigation (`held`); main reloads under it, the
+  router's navigation or the browser's, and the visitor's click is lost (`reload_under_nav`, in `today`: Main still has
   this bug, [#2894](https://github.com/ogygiajs/ogygia/issues/2894)). It does not say: the ten
   seconds of the reload guard (every step is within them; the guard's one mark is the last page
   reloaded, so a third refresh could reload a page again after another page's reload, which two
-  refreshes cannot reach), the reload's own load of the page, a click while a navigation is out, a
-  Back or Forward, a navigation handed to the browser or cancelled by a guard, an error answer that
-  is not ogygia's, a redirect to another page, devalue that fails to load, or the router-less page
-  (`router: false`, the same `invalidate_all` with the address bar for the page on screen).
+  refreshes cannot reach), the reload's own load of the page, a hand-off the browser keeps the
+  page for (a download, a 204) and a click after it, a click while a navigation is out, a Back or
+  Forward, a click its guard cancels (the guard runs before the navigation is out), an error answer
+  that is not ogygia's, devalue that fails to load, or the router-less page (`router: false`, the
+  same `invalidate_all` with the address bar for the page on screen).
 - **ScrollHold** (`designs/ScrollHold.tla`, from the JSDoc of `hold_scroll` and `SCROLL_HOLD_MS` in
   `packages/core/src/runtime/router-nav.ts` and the router docs' page swaps): a Back or Forward's
   hold on where its page is. The page goes back to the saved place at once, as near as its height

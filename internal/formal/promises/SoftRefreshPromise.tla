@@ -4,8 +4,9 @@
 \* packages' changelogs and AGENTS.md, with no mechanism.
 EXTENDS Prelude
 
-\* soft-refresh.ts: "Refreshing never cancels a real click navigation". A navigation out stays out
-\* through every step but its own going in, and no reload is asked under it.
+\* soft-refresh.ts: "Refreshing never cancels a real click navigation". A navigation out (the
+\* router's, or the browser's load of a page the router handed it) stays out through every step but
+\* its own going in, and no reload is asked under it.
 NeverCancels(out, goes_on, reloaded) == out => goes_on /\ ~reloaded
 
 \* soft-refresh.ts: "a real navigation ends it (its answer belongs to the page being left, #202)".

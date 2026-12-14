@@ -7,16 +7,22 @@
  *
  * Each walk starts a router of its own on its first page, as the runtime starts it. The app's steps
  * are real: `invalidateAll()` on the router, and a click on a link. The network's are the rig's: each
- * page fetch is held until the design answers it (an ogygia page, a page that is not one, or a
- * failed fetch), and an aborted one fails as the browser's does. A fetch asked again after its
- * abort (a refresh's cache bump asks a navigation's page again) is held as the one it stands for.
- * The one stand-in is the router's
- * `reload`: `location` cannot be reloaded under the test, so the rig counts it, and the page stays.
+ * page fetch is held until the design answers it, and an aborted one fails as the browser's does. A
+ * fetch asked again after its abort (a refresh's cache bump asks a navigation's page again) is held
+ * as the one it stands for. Each kind of answer is one of several, picked by the walk's number and
+ * the refresh's, so the walks drive each: a page the refresh cannot merge is a page that is not
+ * ogygia's, a Kit csr=true page, or an ogygia page redirected to another page; no page is a failed
+ * fetch, or a non-2xx answer of a Kit page or of a page that is not ogygia's; a navigation's page
+ * the router will not render is a page that is not ogygia's, a Kit csr=true page, or a failed fetch.
+ * A navigation's page it renders is built and held at the task yield before its commit (the boot
+ * link's `yield_task`, its last wait) until the design's commit step lets it go. The stand-ins are
+ * the router's `reload` and its `load_document` (a hand-off to the browser): `location` cannot load
+ * a page under the test, so the rig counts each, and the page stays.
  *
  * What it compares, after each step: the page on screen, what the head says it is of (a meta each
  * page and each refresh's answer carries), the navigation machine's state, the soft refresh
- * machine's, the fetches out, the reloads asked by page, the `soft_refresh_failed` words, and which
- * callers' promises settled. A refresh that ended and whose promise the design has yet to settle
+ * machine's, the fetches out, the reloads asked by page, the pages handed to the browser, the
+ * `soft_refresh_failed` words, and which callers' promises settled. A refresh that ended and whose promise the design has yet to settle
  * may have settled in the code already (it does a few microtasks after its abort): its promise is
  * held to the design at the design's step that settles it. Expected values are the design's. Every
  * wait is on a signal (a fetch asked for, a promise settled, the navigation idle); none times a
@@ -27,7 +33,7 @@ import { scope, type Scope } from '@ogygia/machine';
 import { patch } from '../_patch.ts';
 import { say_took, tick, type Plan, type State } from './formal-rig-plans.ts';
 import { link_boot } from '../../src/runtime/boot-link.ts';
-import { L_SOFT } from '../../src/runtime/boot-link-index.ts';
+import { L_SOFT, L_YIELD_TASK } from '../../src/runtime/boot-link-index.ts';
 import { init } from '../../src/runtime/lazy-link.ts';
 import { SpaRouter } from '../../src/runtime/router.ts';
 import { nav_link } from '../../src/runtime/router-nav.ts';
@@ -46,8 +52,20 @@ const body_of = (page: string) => `<main data-page="${page}">${page}</main>`;
 const page_html = (page: string, of: string, router: boolean) =>
 	`<!doctype html><html><head>${router ? '<meta name="ogygia-router" content="plain">' : ''}<meta name="ogygia-csr" content="false"><meta name="rig-v" content="${of}"><title>${page}</title></head><body>${body_of(page)}</body></html>`;
 const NOT_OURS = '<!doctype html><html><head><title>not ours</title></head><body>x</body></html>';
-const html = (body: string) =>
-	new Response(body, { headers: { 'content-type': 'text/html', 'cache-control': 'no-store' } });
+const KIT_PAGE =
+	'<!doctype html><html><head><meta name="ogygia-csr" content="true"><title>kit</title></head><body>k</body></html>';
+const html = (body: string, status = 200) =>
+	new Response(body, {
+		status,
+		headers: { 'content-type': 'text/html', 'cache-control': 'no-store' }
+	});
+/** `body`, as the answer of a fetch the server redirected to `page`. */
+const redirected = (body: string, page: string) => {
+	const res = html(body);
+	Object.defineProperty(res, 'redirected', { value: true });
+	Object.defineProperty(res, 'url', { value: new URL(path_of(page), location.href).href });
+	return res;
+};
 
 type Call = { st: string; page: string };
 type Last = { kind: string; c: number };
@@ -70,6 +88,9 @@ let fetches: Fetch[] = [];
 /** Whose the fetches the step asks are. */
 let asking: string | null = null;
 let asked: Array<() => void> = [];
+/** The navigation builds held at their task yield, each let go at the design's commit step. */
+let yields: Array<() => void> = [];
+let handed: string[] = [];
 let said: unknown[][] = [];
 let failed_words = 0;
 let uncaught: unknown[] = [];
@@ -89,18 +110,36 @@ async function until(ok: () => boolean, what: string): Promise<string | null> {
 	return null;
 }
 
-/** Serves the code's page fetches through the rig's gate and hears its words. */
+/** The navigation's fetch of `page` a refresh's cache bump aborted, now asked again: from here on
+ *  it is the navigation's one fetch, out again. */
+function asked_again(page: string): Fetch | undefined {
+	const again = fetches.find((x) => x.aborted && x.tag === 'nav' && x.page === page);
+	if (again !== undefined) again.aborted = false;
+	return again;
+}
+
+/** Serves the code's page fetches through the rig's gate, holds each navigation at its task yield,
+ *  and hears its words. */
 export function rig_setup(): void {
 	setup = scope();
-	init(link_boot());
+	const link = link_boot();
+	init(link);
+	patch(
+		setup,
+		link,
+		L_YIELD_TASK,
+		() => () =>
+			new Promise<void>((r) => {
+				yields.push(r);
+				for (const w of asked.splice(0)) w();
+			})
+	);
 	patch(setup, window, 'fetch', () => (input: RequestInfo | URL, init?: RequestInit) => {
 		const url = new URL(String(input instanceof Request ? input.url : input), location.href);
 		const signal = init?.signal ?? undefined;
 		return new Promise<Response>((resolve, reject) => {
 			const page = page_of(url.pathname);
-			// (the navigation's fetch, aborted by a refresh's cache bump, asked again: each is once)
-			const again = fetches.find((x) => x.aborted && x.tag === 'nav' && x.page === page);
-			if (again !== undefined) again.aborted = false;
+			const again = asked_again(page);
 			const f: Fetch = {
 				page,
 				tag: again !== undefined ? 'nav' : (asking ?? '?'),
@@ -147,7 +186,7 @@ export function rig_setup(): void {
 		removeEventListener('error', heard);
 		removeEventListener('unhandledrejection', heard);
 	});
-	// (a click the router leaves to the browser would load a document over the test's own)
+	// @why a click on a link nobody prevents loads its page over the test's own document (test: test/browser/formal-soft-refresh-forks.test.ts › the real soft refresh takes every step of the design SoftRefresh at the rig’s sizes, compared with the design after each, with the bugs today names planted)
 	const left_to_browser = (event: Event) => {
 		if (event.defaultPrevented) return;
 		event.preventDefault();
@@ -192,9 +231,7 @@ function start_router(page: string, walk: Scope) {
 	r.bust_page_cache();
 	const reloads: string[] = [];
 	vi.spyOn(r, 'reload').mockImplementation(() => void reloads.push(page_of(location.pathname)));
-	vi.spyOn(r, 'load_document').mockImplementation(
-		(url) => void said.push(['handed to the browser', page_of(url.pathname)])
-	);
+	vi.spyOn(r, 'load_document').mockImplementation((url) => void handed.push(page_of(url.pathname)));
 	const added: Array<[EventTarget, string, EventListenerOrEventListenerObject | null, unknown]> =
 		[];
 	const hearing = scope();
@@ -245,7 +282,7 @@ function wanted(s: State) {
 	return {
 		screen: s.screen as string,
 		shown: [shown.by === 0 ? shown.p : `${shown.p} r${shown.by}`],
-		nav: nav.kind,
+		nav: nav.kind === 'built' ? 'loading' : nav.kind === 'handed' ? 'idle' : nav.kind,
 		soft: calls.some((c) => c.st === 'out' || c.st === 'held') ? 'refreshing' : 'idle',
 		fetching: [
 			...(nav.kind === 'loading' ? [`nav ${nav.to}`] : []),
@@ -254,6 +291,7 @@ function wanted(s: State) {
 		reloads: Object.keys(reloads)
 			.sort()
 			.flatMap((p) => Array.from({ length: reloads[p]! }, () => p)),
+		handed: nav.kind === 'handed' ? [nav.to] : [],
 		words: s.said as number,
 		settled: settled_of(s).map((done, i) => (calls[i]!.st === 'ended' && !done ? 'either' : done))
 	};
@@ -273,9 +311,31 @@ function seen(r: SpaRouter, reloads: readonly string[], promises: Array<{ settle
 			.map((f) => `${f.tag} ${f.page}`)
 			.sort(),
 		reloads: [...reloads].sort(),
+		handed: [...handed],
 		words: failed_words,
-		settled: promises.map((p) => p.settled)
+		settled: promises.map((p): boolean | 'either' => p.settled)
 	};
+}
+
+/** The answers the rig gives for each kind the design names: a walk takes the one its number picks. */
+const ANSWERS: Readonly<Record<string, ReadonlyArray<(f: Fetch, of: string) => void>>> = {
+	whole: [
+		(f) => f.answer(html(NOT_OURS)),
+		(f) => f.answer(html(KIT_PAGE)),
+		(f, of) => f.answer(redirected(page_html('elsewhere', of, false), 'elsewhere'))
+	],
+	fail: [
+		(f) => f.fail(),
+		(f) => f.answer(html(KIT_PAGE, 500)),
+		(f) => f.answer(html(NOT_OURS, 503))
+	],
+	handed: [(f) => f.answer(html(NOT_OURS)), (f) => f.answer(html(KIT_PAGE)), (f) => f.fail()]
+};
+
+/** Gives `f` the answer of `kind` that walk `w`'s `n`th pick takes. */
+function answer(kind: string, f: Fetch, of: string, w: number, n: number): void {
+	const all = ANSWERS[kind]!;
+	all[(w + n) % all.length]!(f, of);
 }
 
 /** The step into `t`, in words. */
@@ -289,6 +349,8 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 	const S = (i: number) => plan.states[path[i]!]!;
 	const walk_scope = scope();
 	fetches = [];
+	yields = [];
+	handed = [];
 	said = [];
 	failed_words = 0;
 	uncaught = [];
@@ -310,7 +372,22 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 			? null
 			: `${label(i)}: the code shows ${JSON.stringify(got)}, the design ${JSON.stringify(want)}`;
 	};
-	try {
+	const result = await steps().then(
+		(differed) => ({ differed }),
+		(error: unknown) => ({ error })
+	);
+	walk_scope.close();
+	for (const f of fetches) if (!f.done) f.answer(new Response(null, { status: 204 }));
+	for (const go of yields.splice(0)) go();
+	await tick();
+	const left =
+		(await until(() => promises.every((p) => !p.called || p.settled), 'settled every refresh')) ??
+		(await until(() => (r.nav.now as { kind: string }).kind === 'idle', 'ended its navigation'));
+	if (left !== null) throw new Error(`formal rig: walk ${w}, once it ended: ${left}`);
+	if ('error' in result) throw result.error;
+	return result.differed;
+
+	async function steps(): Promise<string | null> {
 		const d0 = compare(0);
 		if (d0 !== null) return d0;
 		for (let i = 1; i < path.length; i++) {
@@ -352,16 +429,32 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 					asking = null;
 					break;
 				}
-				case 'in': {
+				case 'built':
+				case 'handed': {
 					const f = out('nav');
 					if (f === undefined) {
 						found = 'no fetch of the navigation is out';
 						break;
 					}
-					f.answer(html(page_html(f.page, f.page, true)));
+					if (last.kind === 'built') {
+						f.answer(html(page_html(f.page, f.page, true)));
+						found = await until(() => yields.length > 0, `built ${f.page}`);
+					} else {
+						answer('handed', f, f.page, w, 0);
+						found = await until(() => handed.length > 0, `handed ${f.page} to the browser`);
+					}
+					break;
+				}
+				case 'in': {
+					const go = yields.shift();
+					if (go === undefined) {
+						found = 'no navigation is built';
+						break;
+					}
+					go();
 					found = await until(
 						() => (r.nav.now as { kind: string }).kind === 'idle',
-						`took ${f.page} in`
+						`took ${nav_of(s).to} in`
 					);
 					break;
 				}
@@ -374,8 +467,7 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 						break;
 					}
 					if (last.kind === 'page') f.answer(html(page_html(f.page, `${f.page} r${c}`, false)));
-					else if (last.kind === 'whole') f.answer(html(NOT_OURS));
-					else f.fail();
+					else answer(last.kind, f, `${f.page} r${c}`, w, c);
 					if (settled_of(t)[c - 1])
 						found = await until(() => promises[c - 1]!.settled, `settled refresh ${c}`);
 					break;
@@ -394,12 +486,6 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 		await tick();
 		await tick();
 		return compare(path.length - 1);
-	} finally {
-		walk_scope.close();
-		for (const f of fetches) if (!f.done) f.answer(new Response(null, { status: 204 }));
-		await tick();
-		await until(() => promises.every((p) => !p.called || p.settled), 'settled every refresh');
-		await until(() => (r.nav.now as { kind: string }).kind === 'idle', 'ended its navigation');
 	}
 }
 

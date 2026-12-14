@@ -2097,7 +2097,8 @@ export const MODELS: readonly Model[] = [
 		rig: {
 			sizes: { Pages: '{"p1", "p2"}', MaxSteps: '4' },
 			rests: (s) =>
-				(s.nav as { kind: string }).kind === 'idle' && (s.stale as unknown[]).length === 0,
+				['idle', 'handed'].includes((s.nav as { kind: string }).kind) &&
+				(s.stale as unknown[]).length === 0,
 			test: 'packages/core/test/browser/formal-navigation.test.ts',
 			apart: 'packages/core/test/browser/formal-navigation.test.ts',
 			unseen: {}
@@ -2962,7 +2963,7 @@ export const MODELS: readonly Model[] = [
 			'packages/core/src/runtime/soft-refresh.ts',
 			'packages/core/src/runtime/router.ts'
 		],
-		states: 922,
+		states: 1790,
 		constants: { Pages: '{"p1", "p2"}', MaxCalls: '2', MaxNavs: '2' },
 		invariants: ['OfPageOnScreen', 'FetchesOnScreen', 'NewestWins', 'NeverQuiet', 'ReloadsOnce'],
 		properties: ['NeverCancels'],
@@ -2971,7 +2972,7 @@ export const MODELS: readonly Model[] = [
 			{
 				name: 'reload_under_nav',
 				breaks: 'NeverCancels',
-				what: "a refresh whose answer it cannot merge reloads the page while a click navigation is out: the visitor's click is lost, and the page they left loads again (#2894)"
+				what: "a refresh whose answer it cannot merge reloads the page while a click navigation is out, the router's or the browser's load of a page the router handed it: the visitor's click is lost, and the page they left loads again (#2894)"
 			},
 			{
 				name: 'refresh_ends_nav',
@@ -3004,6 +3005,11 @@ export const MODELS: readonly Model[] = [
 				what: 'a page that keeps answering what a refresh cannot merge reloads on every refresh: the guard that stops a reload loop is gone'
 			},
 			{
+				name: 'held_past_hand_off',
+				breaks: 'Settles',
+				what: "a navigation handed to the browser leaves a refresh that waits for it waiting: the page it waits for never comes, and its caller's promise never settles"
+			},
+			{
 				name: 'asks_after_abort',
 				breaks: 'Settles',
 				what: "the page fetch of a refresh a newer one or a navigation ended, its answer aborted, is asked again and again: its caller's promise never settles"
@@ -3018,7 +3024,7 @@ export const MODELS: readonly Model[] = [
 		rig: {
 			sizes: { Pages: '{"p1", "p2"}', MaxCalls: '2', MaxNavs: '2' },
 			rests: (s) =>
-				(s.nav as { kind: string }).kind === 'idle' &&
+				['idle', 'handed'].includes((s.nav as { kind: string }).kind) &&
 				(s.call as Array<{ st: string }>).every(
 					(c, i) => c.st === 'none' || (s.settled as boolean[])[i] === true
 				),
@@ -3027,6 +3033,8 @@ export const MODELS: readonly Model[] = [
 			unseen: {
 				asks_after_abort:
 					'it never settles a refresh that ended: from where it forks no walk reaches a rest, so none can be drawn. The main walks wait for each ended refresh to settle, and code whose promise never settles fails there',
+				held_past_hand_off:
+					"it changes only a refresh held, and today's reload_under_nav holds none: the code reloads where the design waits (#2894). Once that is fixed, the fix's held refresh is walked through a hand-off",
 				stale_hangs:
 					'it leaves the design stuck: from where it forks no walk reaches a rest, so none can be drawn. The main walks wait for each ended refresh to settle, and code whose promise never settles fails there'
 			}
