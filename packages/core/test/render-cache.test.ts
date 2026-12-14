@@ -136,6 +136,15 @@ describe('cached_render — the shared seam (G2)', () => {
 		expect(await cached_render(body, cache)).toBe(null);
 		expect(calls).toBe(2); // both attempted — a failed render didn't poison the cache
 	});
+
+	it('a dynamic render that throws still reports none, and still throws (#2904)', async () => {
+		const reports: string[] = [];
+		const fail = () => {
+			throw new Error('x');
+		};
+		await expect(cached_render(fail, undefined, (o) => reports.push(o))).rejects.toThrow('x');
+		expect(reports).toEqual(['none']);
+	});
 });
 
 describe('cached_render — one render per key in flight (#244)', () => {
