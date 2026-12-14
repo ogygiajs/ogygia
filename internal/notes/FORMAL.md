@@ -1164,13 +1164,12 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   the least recently used goes first (`Bounded`, `LeastRecentFirst`), a call for a key kept is
   answered at once with it and only within the ttl (`HitsWhenKept`, `WithinTtl`), each call that
   answers or fails is told `hit`, `miss` or `none` once, as the JSDoc says (`Told`), and every call
-  waiting ends (`Settles`). 33674 states, twenty planted bugs. Main breaks `Told` twice, both in
-  `today`: a call whose own render runs alone (a dynamic hole, or one that joined a render that read
-  another visitor) and throws never has its `report` called, though the JSDoc says `none` covers a
-  failed render (`alone_fail_untold`, #2904; the endpoint starts at `none`, so only a direct caller
-  of `cached_render` is left untold), and the call whose render was too heavy to keep is told `miss`
-  though nothing was stored (`over_told_miss`, #2905). The dynamic call asks under the key `""`
-  only: only `dynamic_joins` and `dynamic_kept` read its key. It does
+  waiting ends (`Settles`). 33674 states, twenty planted bugs. `today` is empty: a call whose
+  render was too heavy to keep is told `none`, not `miss` (`over_told_miss` plants the old bug,
+  #2905), and a call whose own render runs alone (a dynamic hole, or one that joined a render that
+  read another visitor) and throws is told `none` as the JSDoc says (`alone_fail_untold` plants the
+  old bug, #2904). The dynamic call asks under the key `""` only: only `dynamic_joins` and
+  `dynamic_kept` read its key. It does
   not say: `render_cache_clear`, the 500 entries (the bytes bind first), a region or props apart
   from the session (each its own key field), a call with no signal (Flights), a dynamic call that
   leaves, page.data and page facts as reads a key does not cover (the visitor's read stands for

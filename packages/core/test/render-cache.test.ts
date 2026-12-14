@@ -11,6 +11,7 @@ import {
 	type RenderKey
 } from '../src/server/render-cache.ts';
 import { ConcurrencyGate } from '../src/runtime/concurrency.ts';
+import { open_reads } from '../src/plugin/reads.ts';
 
 beforeEach(() => render_cache_clear());
 afterEach(() => {
@@ -159,6 +160,24 @@ describe('cached_render — the shared seam (G2)', () => {
 		).toBe(html);
 		expect(render_cache_get(key)).toBe(null);
 		expect(reports).toEqual(['none']);
+	});
+
+	it('a call that joined a render that read the visitor, then renders its own and throws, reports none and still throws (#2904)', async () => {
+		const cache = { key: k('r'), ttl: 60 };
+		const reports: string[] = [];
+		const opener = async () => {
+			open_reads()?.visitor('a flag');
+			await Promise.resolve();
+			return '<p>a</p>';
+		};
+		const own = () => {
+			throw new Error('own');
+		};
+		const first = cached_render(opener, cache, (o) => reports.push(`first ${o}`));
+		const joined = cached_render(own, cache, (o) => reports.push(`joined ${o}`));
+		expect(await first).toBe('<p>a</p>');
+		await expect(joined).rejects.toThrow('own');
+		expect(reports.sort()).toEqual(['first none', 'joined none']);
 	});
 });
 
