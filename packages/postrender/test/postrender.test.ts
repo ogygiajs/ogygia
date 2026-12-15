@@ -493,7 +493,7 @@ describe('postrender/registry', () => {
 		expect(await joined).toEqual({ stored: entry });
 	});
 
-	it('a render’s write waits for an evict by a tag its page carries, and not for one by another tag', async () => {
+	it('a render stores nothing while an evict by a tag its page carries is out, and stores beside one by another tag', async () => {
 		const puts: string[] = [];
 		const evicting = Promise.withResolvers<string[]>();
 		const store = new MemoryStore();
@@ -505,15 +505,19 @@ describe('postrender/registry', () => {
 		};
 		const runtime = install({ store });
 		const cleared = invalidate_tags(['s:promo'], runtime);
-		const write = (key: string, tag: string) =>
-			store_render(runtime, key, page_entry(), { ttl: 10, tags: [tag] }, open(key));
-		const promo = write('/promo/', 's:promo');
-		const other = write('/other/', 's:other');
-		await new Promise((r) => setTimeout(r, 0));
-		expect(puts).toEqual(['/other/']);
+		const write = async (key: string, tag: string) => {
+			const flight = open(key);
+			const kept = await store_render(runtime, key, page_entry(), { ttl: 10, tags: [tag] }, flight);
+			flight.settle({ stored: null });
+			return kept;
+		};
+		expect([await write('/promo/', 's:promo'), await write('/other/', 's:other')]).toEqual([
+			false,
+			true
+		]);
 		evicting.resolve([]);
 		await cleared;
-		expect([await promo, await other]).toEqual([true, true]);
+		expect(await write('/promo/', 's:promo')).toBe(true);
 		expect(puts).toEqual(['/other/', '/promo/']);
 	});
 

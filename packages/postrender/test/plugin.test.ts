@@ -308,7 +308,7 @@ describe('the server realm, started', () => {
 		expect(answered).toBeUndefined(); // a miss: the page renders as it is now
 	});
 
-	it('the render after a publish stays stored, though the take-back of a write from before it lands after its own (#2921)', async () => {
+	it('the render after a publish is never answered as stored while the take-back of a write from before it can still take it out, and the next render stays stored (#2921)', async () => {
 		const { store, out, stored } = reordering_store();
 		const runtime = install({ store });
 		const jar = { get: () => undefined, getAll: () => [], set: () => {}, delete: () => {} };
@@ -360,9 +360,19 @@ describe('the server realm, started', () => {
 		const late = out('put', 'after');
 		late?.land();
 		late?.answer();
-		await second_done;
+		const second_res = await second_done;
 		await server.done?.(second);
-		expect(stored()).toEqual(expect.stringContaining('news: after')); // the render after the publish is kept
+		if (second_res?.headers.get('x-ogygia-postrender') === 'stored')
+			expect(stored()).toEqual(expect.stringContaining('news: after'));
+		const third = get();
+		expect(await miss(third)).toBeUndefined();
+		const third_done = server.response?.(third, page('later'));
+		await flush();
+		out('put', 'later')!.land();
+		out('put', 'later')!.answer();
+		await third_done;
+		await server.done?.(third);
+		expect(stored()).toEqual(expect.stringContaining('news: later'));
 	});
 
 	it('a render whose page has an evict out answers the visitor without waiting for the evict, and stores nothing', async () => {

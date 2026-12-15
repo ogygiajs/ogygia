@@ -2504,7 +2504,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'StoredPage',
 		code: ['packages/postrender/src/server.ts', 'packages/postrender/src/registry.ts'],
-		states: 1266,
+		states: 1293,
 		constants: { MaxReqs: '2', MaxClears: '1' },
 		invariants: ['NotBefore', 'NotKept', 'LetGo', 'Once', 'Stored'],
 		properties: [],

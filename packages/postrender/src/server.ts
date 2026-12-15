@@ -627,7 +627,8 @@ const server: ServerPlugin<PostrenderServerOptions, State> = defineServer<
 		deploy_check(runtime, version).then(undefined, () => {});
 		const hit = await store_hit(runtime, key);
 		// (another build's entry, or one past its TTL, is a miss: the render below stores a fresh one
-		// over it)
+		// over it; so is one a stale render is taking back out, which may be the page from before a
+		// publish, #332)
 		if (hit && servable(hit, ctx.options.ttl, host)) {
 			ctx.app.devtools({ domain: 'server', name: 'server.postrender', op: 'hit', url: path });
 			return serve(hit, 'hit', ctx);

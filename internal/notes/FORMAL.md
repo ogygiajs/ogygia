@@ -381,7 +381,7 @@ state graph, and after each step compares what the code shows with the design's 
 | DevServers        | `packages/compiler/test/formal-dev-servers.test.ts`               | 1 plugin, 2 servers, 1 build                           | 169    | 845   | 118   |
 | ImageBuildEnd     | `packages/image/test/formal-image-build-end.test.ts`              | 2 app builds, 1 edit                                   | 2186   | 3206  | 893   |
 | ContentCollection | `packages/content/test/formal-content-collection.test.ts`         | 2 visits, 1 edit, 1 drop or end, 1 failure             | 853    | 1781  | 655   |
-| StoredPage        | `packages/postrender/test/formal-stored-page.test.ts`             | 2 GETs, 1 clear                                        | 1266   | 2384  | 564   |
+| StoredPage        | `packages/postrender/test/formal-stored-page.test.ts`             | 2 GETs, 1 clear                                        | 1293   | 2382  | 569   |
 | CookieCarry       | `packages/core/test/formal-cookie-carry.test.ts`                  | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 2688  |
 | Navigation        | `packages/core/test/browser/formal-navigation.test.ts`            | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 1757  |
 | History           | `packages/core/test/browser/formal-history-forks.test.ts`         | 2 pages, 5 steps of the visitor's or the app's         | 7794   | 45335 | 9085  |
@@ -486,9 +486,7 @@ the page's flight, `store_render`, the self-evict outbox and `invalidate` in
 `packages/postrender/src/registry.ts`. Each walk installs a fresh store of the rig's own. Every call
 it gets for the page is held: the rig lands it (a get reads, a put writes, an evict deletes) and
 answers it later, each at the design's own step, so a get can read before a take-back lands and
-answer after it; calls for any other key (the deploy check's build marker) answer at once. A put the
-code holds while an evict of the page is out goes the moment that evict ends; the rig keeps it for
-the design's own later step that sends it. A
+answer after it; calls for any other key (the deploy check's build marker) answer at once. A
 request's render waits on a gate the rig opens at the design's step and renders the version the
 clears started so far make. After each step it compares the store calls the code sent (by request
 or clear, and by kind), where each request stands (asking the store, waiting, rendering, writing),
@@ -1812,16 +1810,18 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   so is the clear's evict. It says a GET that came after a clear answered never gets the page from
   before it (`NotBefore`), once nothing is out no page from before the last clear is kept
   (`NotKept`), nothing waits on a render a clear ended (`LetGo`), one render of each version is out
-  at a time (`Once`), the render after a clear is what the store keeps once nothing is out
-  (`Stored`), and every request is answered (`Answered`). 1266 states, eight planted bugs. `today`
+  at a time (`Once`), the render after a clear, once it stored, is what the store keeps once
+  nothing is out (`Stored`), and every request is answered (`Answered`). 1293 states, eight planted
+  bugs. `today`
   is empty. Two were main's until fixed: a hit was held against a take-back only when the store
   answered the get, so on a store that answers out of order a GET after a clear could be served the
   stale write it read before the take-back landed (`retract_checked_late`, #2920); and a new
   render's put went while an evict of its page was out (a clear's, or a stale render's take-back),
   so that evict could delete the new page, or the stale write land over it (`put_during_evict`,
-  #2921). Now a get misses when a take-back was out when it was sent or when it answered, and a put
-  waits until no evict of its page is out (registry.ts `taking`, which also holds evicts by prefix,
-  by tag and of posts). It does not say:
+  #2921). Now a get misses when a take-back was out when it was sent or when it answered, and a
+  render that ends while an evict of its page is out stores nothing: it goes to its visitor, its
+  joiners render for themselves, and the next render stores (registry.ts `taking`, which also holds
+  evicts by prefix, by tag and of posts). It does not say:
   refusals (a personal read, a non-200, streamed promises), the build label and the TTL, hosts,
   clears by prefix or source (each drops this page's flight as a path does), posts' self-evict (the
   same outbox), the edges' purges, the deploy check (DeployThaw), the store failing, a take-back the

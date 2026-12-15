@@ -170,7 +170,7 @@ export async function evict_tags(
 			}
 		}
 	};
-	await taking_out(evicts, null, evict_each());
+	await taking_out({ evicts, flight: null }, evict_each());
 	const jobs: Job[] = [];
 	for (const key of keys)
 		for (const edge of edges) jobs.push(edge_job(edge, (e) => e.purgeUrl(key)));
@@ -257,44 +257,29 @@ export function store_put(
 	return guarded('put', key, () => runtime.store.put(key, entry, options).then(() => true), false);
 }
 
-/** A store call that may take pages out, while it is out: a clear's or a post's evict (`flight`
- *  null), or a render's write, which takes its page out once its flight goes stale (the stale
- *  write, then its take-back). `done` settles when the call does. */
-type Taking = { evicts: Evicts; flight: Flight | null; done: Promise<unknown> };
-/** The calls that may take pages out, each held from its start until it settles (and all of them
- *  until a test harness reset ends `taking_life`). */
+type Taking = { evicts: Evicts; flight: null } | { evicts: { url: string }; flight: Flight };
 const taking = registry<Taking>();
 let taking_life: Scope = scope();
 
-/** Holds `work` in `taking` until it settles: `work`. */
-function taking_out<T>(evicts: Evicts, flight: Flight | null, work: Promise<T>): Promise<T> {
-	const settled = taking.add({ evicts, flight, done: work }, taking_life);
+function taking_out<T>(taken: Taking, work: Promise<T>): Promise<T> {
+	const settled = taking.add(taken, taking_life);
 	return work.finally(settled);
 }
 
-/** The calls out now that take out the page `key` (stored with `tags`): each one's settle. */
-function evicts_of(key: string, tags: readonly string[]): Promise<unknown>[] {
-	const out: Promise<unknown>[] = [];
+function evicting(key: string, tags: readonly string[]): boolean {
 	for (const t of taking)
-		if ((t.flight === null || t.flight.stale) && covers(t.evicts, key, tags)) out.push(t.done);
-	return out;
-}
-
-/** Settles once no call that takes out the page `key` (stored with `tags`) is out: a write sent
- *  then lands after every evict of its page that started before it. */
-async function evicted(key: string, tags: readonly string[]): Promise<void> {
-	for (let out = evicts_of(key, tags); out.length > 0; out = evicts_of(key, tags))
-		await Promise.allSettled(out);
+		if ((t.flight === null || t.flight.stale) && covers(t.evicts, key, tags)) return true;
+	return false;
 }
 
 /**
- * Store a render's page. Its write waits until no evict of the page is out (a clear's, a post's, or
- * a stale render's write and its take-back), so no evict that started before it lands after it,
- * whatever order the store answers in (#2921); a render a clear ended meanwhile stores nothing. An
- * invalidation that starts while the write is out ends the render's flight (it may have read what
- * the invalidation changes), and its evict may run before the write lands: the page is then taken
- * back out, through the same tried-again evict a post waits for. True when it stays stored; false
- * too when the store refused the write.
+ * Store a render's page, unless an evict of the page is out (a clear's, a post's, or a stale
+ * render's write and its take-back): that evict may land after the write, whatever order the store
+ * answers in (#2921), so the render is sent to its visitor and stores nothing, as a stale one does;
+ * the next render stores. An invalidation that starts while the write is out ends the render's
+ * flight (it may have read what the invalidation changes), and its evict may run before the write
+ * lands: the page is then taken back out, through the same tried-again evict a post waits for. True
+ * when it stays stored; false when it was not stored or the store refused the write.
  *
  * From the moment its flight goes stale until that evict ends, the page is RETRACTING: what the
  * store holds for it may be the page from before the invalidation, so no hit is served from it
@@ -307,12 +292,13 @@ export async function store_render(
 	options: PostrenderPutOptions,
 	flight: Flight
 ): Promise<boolean> {
-	await evicted(key, options.tags ?? []);
-	if (flight.stale) return false;
-	return taking_out({ url: key }, flight, write_render(runtime, key, entry, options, flight));
+	if (flight.stale || evicting(key, options.tags ?? [])) return false;
+	return taking_out(
+		{ evicts: { url: key }, flight },
+		write_render(runtime, key, entry, options, flight)
+	);
 }
 
-/** `store_render`'s write, and its take-back when its flight went stale meanwhile. */
 async function write_render(
 	runtime: Runtime,
 	key: string,
@@ -329,7 +315,8 @@ async function write_render(
 
 /** A stale render's page is being taken back out of the store: a hit for it is a miss. */
 function retracting(key: string): boolean {
-	for (const t of taking) if (t.flight?.stale && covers(t.evicts, key, [])) return true;
+	for (const t of taking)
+		if (t.flight !== null && t.flight.stale && t.evicts.url === key) return true;
 	return false;
 }
 
@@ -416,12 +403,8 @@ export function enter_flight(
 	return opens ? { opened: flight } : { joined: outcome };
 }
 
-/** The pages an evict takes out: one URL, a prefix's subtree (normalized), or the pages stored
- *  with any of some tags. */
 type Evicts = { url: string } | { prefix: string } | { tags: readonly string[] };
 
-/** Whether `evicts` takes out the page `key`, stored with `tags` (undefined: not known yet, as a
- *  render's receipts are not all in until it ends, so any tag may be among them). */
 function covers(evicts: Evicts, key: string, tags?: readonly string[]): boolean {
 	if ('url' in evicts) return key === evicts.url;
 	if ('prefix' in evicts) return in_subtree(key, evicts.prefix);
@@ -451,7 +434,7 @@ const attempt = (call: () => Promise<unknown>): Promise<unknown> => Promise.reso
 
 const store_job = (op: string, evicts: Evicts, call: () => Promise<unknown>): Job => ({
 	what: `the store failed to ${op}`,
-	run: taking_out(evicts, null, attempt(call))
+	run: taking_out({ evicts, flight: null }, attempt(call))
 });
 
 const edge_job = (edge: EdgeAdapter, call: (edge: EdgeAdapter) => Promise<unknown>): Job => ({
@@ -544,6 +527,6 @@ export async function self_evict(runtime: Runtime, pathname: string): Promise<vo
 	stale_flights(evicts);
 	record({ domain: 'server', name: 'server.postrender', op: 'self-evict', url: pathname });
 	const mark = store_health.now;
-	if (await taking_out(evicts, null, self_evicts.put({ runtime, key: pathname })))
+	if (await taking_out({ evicts, flight: null }, self_evicts.put({ runtime, key: pathname })))
 		store_answered(mark, 'writes');
 }

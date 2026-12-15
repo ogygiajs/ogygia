@@ -10,9 +10,7 @@
  * rig lands it (a get reads, a put writes, an evict deletes) and later answers it, each at the
  * design's own step. Calls for any other key (the deploy check's build marker) are answered at
  * once. A request's render waits on a gate the rig opens when the design's render ends; it renders
- * the version of the page the clears started so far make. A render's put the code holds while an
- * evict of the page is out goes the moment that evict ends; the rig keeps it for the design's own
- * later step that sends it.
+ * the version of the page the clears started so far make.
  */
 import { startPlugin } from '@ogygia/core/plugin/testing';
 import server, { type PostrenderServerOptions } from '../src/server.ts';
@@ -60,8 +58,8 @@ function step_of(s: State, t: State): Step {
 		if (s.call[i] === 'sent' && t.call[i] === 'landed') return { kind: 'lands', a: r };
 		if (s.call[i] === 'landed' && (t.call[i] !== 'landed' || t.ph[i] !== s.ph[i]))
 			return { kind: 'answers', a: r };
-		if (s.call[i] === 'held' && t.call[i] === 'sent') return { kind: 'put-sends', a: r };
-		if (s.ph[i] === 'render' && t.ph[i] !== 'render') return { kind: 'respond', a: r };
+		if ((s.ph[i] === 'render' || s.ph[i] === 'alone') && t.ph[i] !== s.ph[i])
+			return { kind: 'respond', a: r };
 	}
 	throw new Error(`formal rig: no step from ${JSON.stringify(s)} to ${JSON.stringify(t)}`);
 }
@@ -100,8 +98,6 @@ class World {
 	readonly kept = new Map<string, PostrenderEntry>();
 	readonly calls: Call[] = [];
 	readonly of = new Map<Actor, Call>();
-	/** The held puts the code has sent and the design not yet, by request. */
-	readonly released = new Map<Actor, Call>();
 	readonly reqs: Req[];
 	readonly warned: string[] = [];
 	readonly runtime;
@@ -193,7 +189,6 @@ function sent(s: State, t: State): Map<Actor, Call['op']> {
 /** Takes `step` on the code; what differs from the design's `t` after it, or null. */
 async function take(w: World, step: Step, s: State, t: State): Promise<string | null> {
 	const before = w.calls.length;
-	const carried: Call[] = [];
 	switch (step.kind) {
 		case 'get':
 			void w.request(step.a);
@@ -223,32 +218,18 @@ async function take(w: World, step: Step, s: State, t: State): Promise<string | 
 			gate.resolve();
 			break;
 		}
-		case 'put-sends': {
-			const call = w.released.get(step.a);
-			if (!call) return `the code has not sent the put of request ${step.a}`;
-			w.released.delete(step.a);
-			carried.push(call);
-			break;
-		}
 		default:
 			throw new Error(`formal rig: no step ${step.kind}`);
 	}
 	await quiet();
-	const fresh = [...carried, ...w.calls.slice(before)];
+	const fresh = w.calls.slice(before);
 	const want = sent(s, t);
-	const differs = () =>
-		`the code sent ${fresh.length} store calls (${fresh.map((c) => c.op).join(', ')}), the design ${want.size} (${[...want.values()].join(', ')})`;
-	const extra = [...fresh];
-	for (const [actor, op] of want) {
-		const i = extra.findIndex((c) => c.op === op);
-		if (i < 0) return differs();
-		w.of.set(actor, extra.splice(i, 1)[0]!);
-	}
-	const held = t.call.flatMap((c, i) => (c === 'held' && !w.released.has(i + 1) ? [i + 1] : []));
-	for (const call of extra) {
-		const actor = held.shift();
-		if (call.op !== 'put' || actor === undefined) return differs();
-		w.released.set(actor, call);
+	if (fresh.length !== want.size)
+		return `the code sent ${fresh.length} store calls (${fresh.map((c) => c.op).join(', ')}), the design ${want.size} (${[...want.values()].join(', ')})`;
+	const [actor, op] = [...want][0] ?? [];
+	if (actor !== undefined) {
+		if (fresh[0]!.op !== op) return `the code sent a ${fresh[0]!.op}, the design a ${op}`;
+		w.of.set(actor, fresh[0]!);
 	}
 	return null;
 }
@@ -257,6 +238,7 @@ async function take(w: World, step: Step, s: State, t: State): Promise<string | 
 function want_status(t: State, i: number): Req['status'] {
 	const ph = t.ph[i]!;
 	if (ph === 'idle' || ph === 'done' || ph === 'render') return ph as Req['status'];
+	if (ph === 'alone') return 'render';
 	if (ph === 'get' || ph === 'wait') return 'page';
 	return 'response';
 }
