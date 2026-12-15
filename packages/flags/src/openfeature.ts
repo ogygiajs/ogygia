@@ -79,7 +79,7 @@ export function openfeature(
 						}
 					}
 				} catch (error) {
-					source_failed(error);
+					source_failed(c.request, error);
 				}
 			})
 		);

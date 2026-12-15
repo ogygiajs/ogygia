@@ -18,7 +18,7 @@ import { BROWSER, DEV } from 'esm-env';
 import { fnv1a32, isDevServer, type StandardSchemaV1 } from '@ogygia/core/plugin/utils';
 import { flags_app } from './app.ts';
 import { warn } from './messages.ts';
-import { source_answered, source_failed, source_mark, source_reset } from './source-health.ts';
+import { source_answered, source_failed, source_reset } from './source-health.ts';
 import {
 	clock,
 	defining,
@@ -309,11 +309,10 @@ const SOURCE_DEADLINE_MS = 1_000;
 
 function source_down(c: CtxLike, error: unknown): void {
 	set_prime(c, { kind: 'resolved', map: {} });
-	source_failed(error);
+	source_failed(c.request, error);
 }
 
 async function ask_source(c: CtxLike, source: NonNullable<typeof _source>): Promise<void> {
-	const mark = source_mark();
 	const asking = scope();
 	asking.timeout(() => asking.close(), SOURCE_DEADLINE_MS);
 	try {
@@ -340,7 +339,7 @@ async function ask_source(c: CtxLike, source: NonNullable<typeof _source>): Prom
 			if (norm && q.variants.includes(norm.variant)) map[q.name] = norm;
 		}
 		set_prime(c, { kind: 'resolved', map });
-		source_answered(mark);
+		source_answered(c.request);
 	} catch (error) {
 		source_down(c, error);
 	} finally {
