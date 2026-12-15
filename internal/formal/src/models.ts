@@ -2483,7 +2483,7 @@ export const MODELS: readonly Model[] = [
 				what: "a dropped connection's retry wait never ends, so the collection stops following for good"
 			}
 		],
-		today: [{ bug: 'stale_lands', issue: 2917 }],
+		today: [],
 		rig: {
 			sizes: { MaxVisits: '2', MaxEdits: '1', MaxFaults: '1', MaxFails: '1' },
 			rests: content_collection_rests,

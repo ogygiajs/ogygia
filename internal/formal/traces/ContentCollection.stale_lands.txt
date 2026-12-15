@@ -1,5 +1,5 @@
 ContentCollection, with the planted bug stale_lands: a read of a visit that a newer run of its module ended writes the catalog after the newer visit's read, so the collection keeps an older version than its source with nothing left to fix it (#2917)
-It breaks NeverBack. Main still has this bug: #2917.
+It breaks NeverBack.
 
 1. It starts.
      src = 1

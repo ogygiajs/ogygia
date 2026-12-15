@@ -1767,11 +1767,10 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   (`DropSaid`), an ended iterable stops the following (`EndStops`), a replaced collection holds no
   connection and no retry (`ClosesOnReplace`), the catalog never goes back to an older version
   (`NeverBack`), a collection that follows its source catches up with it (`CatchesUp`), and every
-  read waiting on a load is answered (`ReadSettles`). 898 states, fourteen planted bugs. Main breaks
-  one, in `today`, filed: a read of a visit the dev server ended still writes the catalog, so when
-  the kept collection was read again and its new visit's read landed first, the old read puts back
-  an older version than the source's, with nothing left to fix it (`stale_lands`, #2917). It does not
-  say: a change read that fails (reported, and the change waits for the next one), changes by id,
+  read waiting on a load is answered (`ReadSettles`). 898 states, fourteen planted bugs. Main keeps
+  every promise: a read of a visit the dev server ended writes the catalog only while no newer visit
+  started, so the old read no longer puts back an older version than the source's (`stale_lands`,
+  fixed in #2917). It does not say: a change read that fails (reported, and the change waits for the next one), changes by id,
   entries a schema refuses (the first read strict, a live one lenient), a `live()` that throws as it
   is called, readers joining a start in flight (Flights covers the primitive), relations, backlinks
   and the graph, `get(id)` on a collection with no graph, a source with no `live()`, the backoff's
