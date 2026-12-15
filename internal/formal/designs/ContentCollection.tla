@@ -17,7 +17,9 @@
 \*
 \* The source is app code: init and each read return or throw. Changes come one at a time, folded
 \* while none is pulled (the pull answers once for every change since the last one). A read writes
-\* the catalog only while no newer visit started; on main every read writes it (stale_lands, #2917).
+\* the catalog only while no newer visit started (with stale_lands, every read writes it, #2917),
+\* and a read waiting on a visit's start waits on the newer visit's once one started (the rig's
+\* readers follow it).
 \*
 \* Not modelled: a change read (`#apply`) that fails (its JSDoc: reported, and the change waits for
 \* the next one; here a change read always lands), changes by id (`#reloadIds`: the same loop, one

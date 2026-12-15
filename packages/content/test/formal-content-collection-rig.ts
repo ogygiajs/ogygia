@@ -83,7 +83,7 @@ type Live = {
 	dirty: boolean;
 	pull: PromiseWithResolvers<IteratorResult<unknown>> | null;
 };
-/** A read of the collection: its visit, and how it settled. */
+/** A read of the collection: the visit whose start it waits on, and how it settled. */
 type Reader = { v: number; settled: 'no' | 'ok' | 'failed'; checked: boolean };
 
 /** One walk's world: the source, the calls it is out on, and the collection. */
@@ -143,6 +143,11 @@ class World {
 		return this.lives.findLast((l) => l.status !== 'closed');
 	}
 
+	/** A newer visit started: the reads still waiting on an earlier one's start wait on its. */
+	follow(v: number): void {
+		for (const reader of this.readers) if (reader.settled === 'no') reader.v = v;
+	}
+
 	read(v: number): void {
 		const reader: Reader = { v, settled: 'no', checked: false };
 		this.readers.push(reader);
@@ -164,6 +169,7 @@ async function take(w: World, step: Step, s: State, t: State): Promise<string | 
 	const lives = w.lives.length;
 	switch (step.kind) {
 		case 'read':
+			if (t.visit > s.visit) w.follow(t.visit);
 			w.read(step.v);
 			break;
 		case 'dispose':
