@@ -12,7 +12,7 @@ import server, { type PostrenderServerOptions } from '../src/server.ts';
 import { postrender } from '../src/index.ts';
 import { install, mark_handled, reset_for_tests } from '../src/registry.ts';
 import { MemoryStore } from '../src/memory-store.ts';
-import type { PostrenderEntry } from '../src/types.ts';
+import type { PostrenderEntry, PostrenderStore } from '../src/types.ts';
 import { find_plugins, resolve_plugins } from '../../compiler/src/vite/plugin-api.ts';
 import { datashake } from '@ogygia/datashake/vite';
 import { fileURLToPath } from 'node:url';
@@ -208,6 +208,161 @@ describe('the server realm, started', () => {
 		held.shift()!();
 		await responded;
 		await server.done?.(first);
+	});
+
+	/** A store that answers its calls for `/news/` out of order: each one waits until the test
+	 *  lands it (a get reads, a put writes, an evict deletes), then until the test answers it. Its
+	 *  other calls (the deploy check's) land and answer at once. */
+	function reordering_store() {
+		const kept = new Map<string, PostrenderEntry>();
+		type Call = { op: 'get' | 'put' | 'evict'; html: string; land(): void; answer(): void };
+		const calls: Call[] = [];
+		const held = <T>(op: Call['op'], key: string, entry?: PostrenderEntry): Promise<T> => {
+			const now = () => {
+				if (op === 'put') kept.set(key, entry!);
+				if (op === 'evict') kept.delete(key);
+				return (op === 'get' ? (kept.get(key) ?? null) : undefined) as T;
+			};
+			if (key !== '/news/') return Promise.resolve(now());
+			return new Promise<T>((resolve) => {
+				let read: T;
+				calls.push({
+					op,
+					html: entry?.kind === 'page' ? entry.html : '',
+					land: () => void (read = now()),
+					answer: () => {
+						calls.splice(calls.indexOf(call), 1);
+						resolve(read);
+					}
+				});
+				const call = calls[calls.length - 1]!;
+			});
+		};
+		const store: PostrenderStore = {
+			get: (key) => held('get', key),
+			put: (key, entry) => held('put', key, entry),
+			evict: (key) => held('evict', key),
+			evictWhere: async () => {},
+			evictByTag: async () => []
+		};
+		/** The call out with `op` (and, for a put, whose page says `says`), or undefined. */
+		const out = (op: Call['op'], says = '') =>
+			calls.find((c) => c.op === op && c.html.includes(says));
+		const stored = () => {
+			const entry = kept.get('/news/');
+			return entry?.kind === 'page' ? entry.html : null;
+		};
+		return { store, out, stored };
+	}
+	const flush = () => new Promise((r) => setTimeout(r, 0));
+	const page = (say: string) =>
+		new Response(`<html><head></head><body><p>news: ${say}</p></body></html>`, {
+			headers: { 'content-type': 'text/html' }
+		});
+
+	it('a GET that comes after a publish answered never gets the page from before it, though its read answers after the take-back did (#2920)', async () => {
+		const { store, out } = reordering_store();
+		const runtime = install({ store });
+		const jar = { get: () => undefined, getAll: () => [], set: () => {}, delete: () => {} };
+		const get = () => {
+			const c = ctx(new Request('http://x.test/news/'), { cookies: jar as never });
+			mark_handled(c.event, runtime);
+			return c;
+		};
+		await ask.lastBuild('test');
+		// a visitor's render of /news/ misses and renders; its write is out
+		const first = get();
+		const missed = server.page?.(first);
+		await flush();
+		out('get')!.land();
+		out('get')!.answer();
+		expect(await missed).toBeUndefined();
+		const responded = server.response?.(first, page('before'));
+		await flush();
+		const write = out('put', 'before')!;
+		// the editor publishes /news/: the render goes stale, the evict lands and answers
+		const cleared = postrender.invalidate('/news/');
+		await flush();
+		out('evict')!.land();
+		out('evict')!.answer();
+		await cleared;
+		// the old write lands after the evict; the render sends its take-back
+		write.land();
+		write.answer();
+		await flush();
+		const take_back = out('evict')!;
+		// a second visitor asks after the publish answered: their get reads the old page first
+		const second = get();
+		const asked = server.page?.(second);
+		await flush();
+		const read = out('get')!;
+		read.land();
+		// the take-back lands and answers before the get's answer comes back
+		take_back.land();
+		take_back.answer();
+		await responded;
+		await server.done?.(first);
+		read.answer();
+		const answered = await asked;
+		await server.done?.(second);
+		expect(answered).toBeUndefined(); // a miss: the page renders as it is now
+	});
+
+	it('the render after a publish stays stored, though the take-back of a write from before it lands after its own (#2921)', async () => {
+		const { store, out, stored } = reordering_store();
+		const runtime = install({ store });
+		const jar = { get: () => undefined, getAll: () => [], set: () => {}, delete: () => {} };
+		const get = () => {
+			const c = ctx(new Request('http://x.test/news/'), { cookies: jar as never });
+			mark_handled(c.event, runtime);
+			return c;
+		};
+		const miss = async (c: ReturnType<typeof get>) => {
+			const missed = server.page?.(c);
+			await flush();
+			out('get')!.land();
+			out('get')!.answer();
+			return missed;
+		};
+		await ask.lastBuild('test');
+		// a visitor's render of /news/ is stored: its write is out
+		const first = get();
+		expect(await miss(first)).toBeUndefined();
+		const first_done = server.response?.(first, page('before'));
+		await flush();
+		const old_write = out('put', 'before')!;
+		// a second visitor joins that render
+		const second = get();
+		const joined = miss(second);
+		await flush();
+		// the editor publishes /news/: the second visitor is let go, and renders the page again
+		const cleared = postrender.invalidate('/news/');
+		expect(await joined).toBeUndefined();
+		out('evict')!.land();
+		out('evict')!.answer();
+		await cleared;
+		const second_done = server.response?.(second, page('after'));
+		await flush();
+		// whenever the store has the new render's write, it lands and answers before the old one does
+		const early = out('put', 'after');
+		early?.land();
+		early?.answer();
+		await flush();
+		old_write.land();
+		old_write.answer();
+		await flush();
+		const take_back = out('evict')!;
+		take_back.land();
+		take_back.answer();
+		await first_done;
+		await server.done?.(first);
+		await flush();
+		const late = out('put', 'after');
+		late?.land();
+		late?.answer();
+		await second_done;
+		await server.done?.(second);
+		expect(stored()).toEqual(expect.stringContaining('news: after')); // the render after the publish is kept
 	});
 
 	it('a capture that fails after reading the page sends the page as rendered, and says why it was not stored', async () => {
