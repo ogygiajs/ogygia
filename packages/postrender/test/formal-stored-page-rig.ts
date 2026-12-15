@@ -15,7 +15,7 @@
 import { startPlugin } from '@ogygia/core/plugin/testing';
 import server, { type PostrenderServerOptions } from '../src/server.ts';
 import { install, invalidate, mark_handled, reset_for_tests } from '../src/registry.ts';
-import type { PostrenderEntry, PostrenderPutOptions, PostrenderStore } from '../src/types.ts';
+import type { PostrenderEntry, PostrenderStore } from '../src/types.ts';
 
 export const { rig_bug_plan, rig_clean_plans, rig_of, rig_plan } =
 	await import('../../../internal/formal/src/rigs.ts');
@@ -126,7 +126,7 @@ class World {
 		};
 		const store: PostrenderStore = {
 			get: (key) => held('get', key, () => kept.get(key) ?? null),
-			put: (key: string, entry: PostrenderEntry, _: PostrenderPutOptions) =>
+			put: (key: string, entry: PostrenderEntry) =>
 				held('put', key, () => void kept.set(key, entry), entry),
 			evict: (key) => held('evict', key, () => void kept.delete(key)),
 			evictWhere: async () => {},
