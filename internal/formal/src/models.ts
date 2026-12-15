@@ -2074,7 +2074,7 @@ export const MODELS: readonly Model[] = [
 				what: "the source's deadline never fires, so a source that never answers holds its request for ever"
 			}
 		],
-		today: [{ bug: 'unprimed_only_at_source', issue: 2910 }],
+		today: [],
 		rig: {
 			sizes: { Visitors: '{"vc", "vt"}', MaxReqs: '1', MaxReads: '2' },
 			rests: (s) =>
