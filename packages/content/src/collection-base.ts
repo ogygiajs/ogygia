@@ -17,6 +17,7 @@ import {
 	machine,
 	policy,
 	scope,
+	STALE,
 	world,
 	type Flights,
 	type Policy,
@@ -58,8 +59,9 @@ function close(changes: AsyncIterator<unknown>): unknown {
  * follows. `disposed` once a newer run of its module (an edit, in dev) built the collection that
  * replaces it: leaving `running` closed its connection and cleared its retry, and it is out of the
  * graph (#247). A module that kept it across runs may read it again: back to `idle`, in the graph.
- * Each visit to `running` holds its `stamp` of the collection's visits world: its reads write the
- * catalog only while no newer visit started (#2917).
+ * Each visit to `running` holds its `stamp` of the collection's visits world, which each start
+ * moves: its reads write the catalog only while no newer visit started, and its start answers
+ * `STALE` to the reads waiting on it once one did (#2917).
  */
 const collection_life = machine<{
 	idle: {};
@@ -497,8 +499,9 @@ export class Collection<
 		else await this.#reload(visit, true);
 	}
 
-	/** The catalog, loaded: the start of this visit to `running` (entered on the first read). */
-	#loaded(): Promise<unknown> {
+	/** The catalog, loaded: the start of this visit to `running` (entered on the first read). A newer
+	 *  visit that started before this one's start answered drops it: the read follows the newer one. */
+	async #loaded(): Promise<unknown> {
 		this.#awake();
 		if (this.#life.now.kind !== 'running') {
 			this.#visits.bump();
@@ -506,13 +509,14 @@ export class Collection<
 				stamp: this.#visits.stamp(),
 				start: flights({
 					name: 'content-collection start',
+					world: this.#visits,
 					run: () => this.#begin(this.#life.now as Running)
 				})
 			});
 			this.#life.scope.defer(() => this.#stop_following());
 		}
-		// (its callers only wait: nothing drops a visit's start, so it never answers STALE)
-		return (this.#life.now as Running).start.get();
+		const start = await (this.#life.now as Running).start.get();
+		return start === STALE ? this.#loaded() : start;
 	}
 
 	async ready(): Promise<ContentRef<Data, Meta>[]> {

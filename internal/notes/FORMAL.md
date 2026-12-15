@@ -1770,11 +1770,12 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   read waiting on a load is answered (`ReadSettles`). 898 states, fourteen planted bugs. Main keeps
   every promise: a read of a visit the dev server ended writes the catalog only while no newer visit
   started, so the old read no longer puts back an older version than the source's (`stale_lands`,
-  fixed in #2917). It does not say: a change read that fails (reported, and the change waits for the next one), changes by id,
-  entries a schema refuses (the first read strict, a live one lenient), a `live()` that throws as it
-  is called, readers joining a start in flight (Flights covers the primitive), relations, backlinks
-  and the graph, `get(id)` on a collection with no graph, a source with no `live()`, the backoff's
-  waits, a collection replaced again after it was read again (a module's run ends only the
+  fixed in #2917), and a read that waited on the old visit's start waits on the newer one's. It does
+  not say: a change read that fails (reported, and the change waits for the next one), changes by
+  id, entries a schema refuses (the first read strict, a live one lenient), a `live()` that throws
+  as it is called, readers joining a start in flight (Flights covers the primitive), relations,
+  backlinks and the graph, `get(id)` on a collection with no graph, a source with no `live()`, the
+  backoff's waits, a collection replaced again after it was read again (a module's run ends only the
   collections it built), and the content plugin's file watcher (`packages/content/src/vite/hmr.ts`),
   which here is the module running again.
 
