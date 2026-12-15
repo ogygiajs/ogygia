@@ -95,6 +95,23 @@ function image_build_rests(s: Readonly<Record<string, unknown>>): boolean {
 	);
 }
 
+/** ContentCollection: no start waiting on init, no read out, no pull answered and not taken, no
+ *  retry waiting: nothing of the collection's is half done. A failure kept (a planted bug only)
+ *  rests once a read was refused by it, so a walk shows the read it refuses. */
+function content_collection_rests(s: Readonly<Record<string, unknown>>): boolean {
+	const st = s.st as string[];
+	const fw = s.fw as string[];
+	const timer = s.timer as boolean[];
+	const pulled = (s.pend as boolean) || s.conn === 'dropped' || s.conn === 'ended';
+	const kept = s.init === 'failed' || st.includes('failed');
+	return (
+		(!kept || s.refusals === 1) &&
+		st.every((x) => x !== 'init') &&
+		fw.every((x) => x === 'none' || (x === 'listen' && !pulled)) &&
+		timer.every((t) => !t)
+	);
+}
+
 interface ModelOf {
 	/** The design's module, in `designs/`. */
 	readonly name: string;
@@ -2376,6 +2393,105 @@ export const MODELS: readonly Model[] = [
 			unseen: {
 				close_never_settles:
 					'it leaves the design stuck at Lands: from where it forks no walk reaches a rest, so none can be drawn. The main walks catch it: after `lands`, the rig\'s `hook_differs` fails with "has not settled" for code whose last hook never settles'
+			}
+		}
+	},
+	{
+		name: 'ContentCollection',
+		code: ['packages/content/src/collection-base.ts'],
+		states: 898,
+		constants: { MaxVisits: '2', MaxEdits: '1', MaxFaults: '1', MaxFails: '1' },
+		invariants: [
+			'RunsOnce',
+			'NeverKept',
+			'SubscribedFirst',
+			'DropSaid',
+			'EndStops',
+			'ClosesOnReplace'
+		],
+		properties: ['NeverBack'],
+		liveness: ['CatchesUp', 'ReadSettles'],
+		bugs: [
+			{
+				name: 'init_each_start',
+				breaks: 'RunsOnce',
+				what: "each start runs the source's init again, though an earlier one returned"
+			},
+			{
+				name: 'init_failure_kept',
+				breaks: 'NeverKept',
+				what: "a source's init that throws is kept, so every later read fails without trying again"
+			},
+			{
+				name: 'start_failure_kept',
+				breaks: 'NeverKept',
+				what: 'a first read that throws is kept as the start, so the next read fails without reading again'
+			},
+			{
+				name: 'late_subscribe',
+				breaks: 'SubscribedFirst',
+				what: 'the collection subscribes only once its first read landed, so a change made during that read is never heard'
+			},
+			{
+				name: 'drop_unsaid',
+				breaks: 'DropSaid',
+				what: 'a dropped connection, or a read again that fails, is never said (content_live_source_failed)'
+			},
+			{
+				name: 'end_reconnects',
+				breaks: 'EndStops',
+				what: 'an iterable that ends is taken as a drop, so the collection subscribes again'
+			},
+			{
+				name: 'dispose_keeps_connection',
+				breaks: 'ClosesOnReplace',
+				what: 'a collection a newer run of its module replaced keeps its live connection open'
+			},
+			{
+				name: 'dispose_keeps_retry',
+				breaks: 'ClosesOnReplace',
+				what: 'a collection a newer run of its module replaced keeps its retry wait, so it subscribes again later'
+			},
+			{
+				name: 'change_ignored',
+				breaks: 'CatchesUp',
+				what: 'a change the live connection answers is taken without reading the source again'
+			},
+			{
+				name: 'no_reread_on_reconnect',
+				breaks: 'CatchesUp',
+				what: 'a dropped connection opens again without reading the whole source, so what changed while it was down is lost'
+			},
+			{
+				name: 'gives_up',
+				breaks: 'CatchesUp',
+				what: 'a read again after a drop that fails stops the retries, so the collection never follows its source again'
+			},
+			{
+				name: 'stale_lands',
+				breaks: 'NeverBack',
+				what: "a read of a visit that a newer run of its module ended writes the catalog after the newer visit's read, so the collection keeps an older version than its source with nothing left to fix it (#2917)"
+			},
+			{
+				name: 'init_failure_hangs',
+				breaks: 'ReadSettles',
+				what: 'a read waiting on an init that throws is never answered'
+			},
+			{
+				name: 'retry_never_fires',
+				breaks: DEADLOCK,
+				what: "a dropped connection's retry wait never ends, so the collection stops following for good"
+			}
+		],
+		today: [{ bug: 'stale_lands', issue: 2917 }],
+		rig: {
+			sizes: { MaxVisits: '2', MaxEdits: '1', MaxFaults: '1', MaxFails: '1' },
+			rests: content_collection_rests,
+			test: 'packages/content/test/formal-content-collection.test.ts',
+			apart: 'packages/content/test/formal-content-collection-apart.test.ts',
+			unseen: {
+				retry_never_fires:
+					'it only takes the retry’s step away: the design with it planted takes no step the design without it does not, so no walk forks from it. The main walks catch it: after each step the rig compares the timers the code holds with the design’s'
 			}
 		}
 	},
