@@ -18,7 +18,8 @@
 \* it fires while the source is out, and the request falls to the native rule. A source that answers
 \* after the deadline is not cancelled; what it says is dropped. Each failure is said
 \* (`flags_source_failed`) once per failing streak, and a request served ends the streak. A first read
-\* before priming says `flags_source_unprimed`, once for the process.
+\* before priming says `flags_source_unprimed`, once for the process (`unprimed` counts what is
+\* said: at most one per request, since only a request's first read says it).
 \*
 \* Each visitor's native bucket is the hash of the flag and its id: one visitor lands in each bucket,
 \* and nobody gets the control. Each first read marks, records and sends one exposure; every read
@@ -28,10 +29,14 @@
 \* reads the source's payload, not the decision), more than one flag (a source answers each alike),
 \* a read while the source is being asked (the plugin awaits it above every read), `decide()` called
 \* again (a new source starts with no streak), primes of two requests at once (each request keeps its
-\* own; the failing streak across them is not modelled), the exposure queue's batches and retries
-\* (Outbox), the render cache that a read's mark keeps per visitor (RenderCache), a browser bundle (no
-\* request, no source, no exposure: the BROWSER branches fold), and the visitor's id from carried
-\* claims or the `og-vid` cookie (the read's visitor stands for each).
+\* own; the failing streak across them is not checked, and the code's bug there is tracked in
+\* #2912), the exposure queue's batches and retries (Outbox), the render cache that a read's mark
+\* keeps per visitor (RenderCache), a browser bundle (no request, no source, no exposure: the
+\* BROWSER branches fold), the visitor's id from carried claims or the `og-vid` cookie (the read's
+\* visitor stands for each), the source answering for a name no flag has (the docs say it is
+\* ignored: the code asks only for registered flags and keeps only those), and the source running
+\* "whenever at least one flag is registered" (the design has one flag always, so the
+\* `_registry.size === 0` branch of `prime_flags`, which primes with nothing asked, is not walked).
 EXTENDS Prelude, Planted
 
 CONSTANTS Visitors, MaxReqs, MaxReads
@@ -224,7 +229,9 @@ Reads(v, o, c) ==
             /\ recorded' = IF Bug("records_native") THEN Native(v) ELSE d
             /\ gates' = 1
             /\ unprimed' = IF phase = "new" /\ ~(tier /\ Bug("unprimed_only_at_source"))
-                           THEN 1 ELSE unprimed
+                           THEN (IF unprimed = 0 \/ Bug("said_each_early")
+                                 THEN unprimed + 1 ELSE unprimed)
+                           ELSE unprimed
        ELSE /\ got' = IF Bug("decides_again") THEN d ELSE memo
             /\ sent' = IF Bug("sends_each_read") THEN sent + 1 ELSE sent
             /\ gates' = IF Bug("gate_each_read") THEN gates + 1 ELSE gates

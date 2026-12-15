@@ -2034,6 +2034,11 @@ export const MODELS: readonly Model[] = [
 				what: 'a read before priming says `flags_source_unprimed` only when an override or a carried claim did not answer first, so a read that one of them decided says nothing'
 			},
 			{
+				name: 'said_each_early',
+				breaks: 'UnprimedSaid',
+				what: 'a read before priming says `flags_source_unprimed` on every request, not once for the process, so a handle that runs ahead of the plugin fills the log'
+			},
+			{
 				name: 'marks_first_only',
 				breaks: 'Marked',
 				what: "only the first read of a request marks its render as one visitor's, not the later reads"
@@ -2078,7 +2083,8 @@ export const MODELS: readonly Model[] = [
 			apart: 'packages/flags/test/formal-flag-decide-apart.test.ts',
 			bug_sizes: {
 				not_sticky: { MaxReqs: '2' },
-				said_each_failure: { MaxReqs: '2' }
+				said_each_failure: { MaxReqs: '2' },
+				said_each_early: { MaxReqs: '2' }
 			},
 			unseen: {
 				deadline_never_fires:

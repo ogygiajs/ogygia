@@ -459,9 +459,9 @@ compares what the source was asked, whether each prime returned, what the reques
 source, what the last read answered, the marks per visitor, the decision recorded, the exposures
 sent and their variant, the gate's calls, and every `flags_source_failed` (by request and kind) and
 `flags_source_unprimed` said. Its sizes (one request) walk in about 4 s on every pull request; two
-requests are the `bug_sizes` of `not_sticky` and `said_each_failure`. Its forks and its walks told
-apart (`formal-flag-decide-forks.test.ts`, `formal-flag-decide-apart.test.ts`, about 20 s) run in
-the `formal-rig` job's fourth part.
+requests are the `bug_sizes` of `not_sticky`, `said_each_failure` and `said_each_early`. Its forks
+and its walks told apart (`formal-flag-decide-forks.test.ts`, `formal-flag-decide-apart.test.ts`,
+about 20 s) run in the `formal-rig` job's fourth part.
 
 The compiler's rig, DevServers, runs in Node too, in the compiler's own tests: the code it walks is
 the `ogygia()` plugin's dev hooks, called the way Vite calls them (`config`, `configResolved`,
@@ -1652,20 +1652,23 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   even across priming (`DecidesOnce`), asks its source once (`AskedOnce`), falls to the native rule
   past the deadline (`FallsBack`), and is primed even when the source never answers (`PrimeReturns`,
   by the timer alone), each failure is said once per failing streak (`OncePerStreak`),
-  `flags_source_unprimed` is said once, from the first read before priming (`UnprimedSaid`), and
-  every read marks the render per visitor while only the first records, sends one exposure and runs
-  the gate (`Marked`, `Recorded`, `SentOnce`, `GatedOnce`). 7803 states, twenty planted bugs. Main
-  breaks `UnprimedSaid`, in `today`: a read before priming that an override or a carried claim
+  `flags_source_unprimed` is said once for the process, counted, from the first read before priming
+  (`UnprimedSaid`), and every read marks the render per visitor while only the first records, sends
+  one exposure and runs the gate (`Marked`, `Recorded`, `SentOnce`, `GatedOnce`). 7803 states,
+  twenty-one planted bugs. Main breaks `UnprimedSaid`, in `today`: a read before priming that an override or a carried claim
   decides never says `flags_source_unprimed`, since the check sits in the source's tier
   (`unprimed_only_at_source`, #2910). Only the first request reads with an override or a claim (a
   later one adds nothing it does not) and only it is primed twice; a request starts once the one
   before it is done, and only what the docs carry across requests is kept of it. It does not say:
   layers and targeting functions (the native rule stands for both), `.value(c)`, more than one flag,
   a read while the source is asked (the plugin awaits it above every read), `decide()` called again,
-  primes of two requests at once (so the failing streak across overlapping requests is not checked),
-  the exposure queue's batches and retries (Outbox), the render cache a read's mark keeps per
-  visitor (RenderCache's `KeptOnlyNamed` and `OwnVariant`), a browser bundle, and an id from carried
-  claims or the `og-vid` cookie.
+  primes of two requests at once (so the failing streak across overlapping requests is not checked;
+  the code's bug there is #2912), the source answering for a name no flag has (the code asks only
+  for registered flags and keeps only those), the source running "whenever at least one flag is
+  registered" (the design has one flag always, so `prime_flags`'s empty-registry branch is not
+  walked), the exposure queue's batches and retries (Outbox), the render cache a read's mark keeps
+  per visitor (RenderCache's `KeptOnlyNamed` and `OwnVariant`), a browser bundle, and an id from
+  carried claims or the `og-vid` cookie.
 
 ## Decisions
 
