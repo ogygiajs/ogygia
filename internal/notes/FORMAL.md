@@ -1801,7 +1801,7 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
 - **StoredPage** (`designs/StoredPage.tla`, from the postrender docs, `12-postrender/04-invalidate`
   and `12-postrender/07-debug`): one stored page, asked for by two GETs while an editor clears it
   once, over a store that answers each call in two steps (it lands, then its answer comes back), so
-  calls land and answer in any order. A GET asks the store; a copy is served unless a stale render's
+  calls land and answer in any order, because the store contract promises no order. A GET asks the store; a copy is served unless a stale render's
   take-back of it is out; a miss joins the page's render in flight or opens it. A render puts its
   page and, once the put answers, serves its joiners. A clear ends the render in flight at once (the
   joiners are let go, and the first opens a new flight the other joins), then evicts and answers. A
@@ -1816,7 +1816,9 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   get, so on a store that answers out of order a GET after a clear can be served the stale write it
   read before the take-back landed (`retract_checked_late`, #2920); and a new render's put goes while
   an evict of its page is out (a clear's, or a stale render's take-back), so that evict can delete
-  the new page, or the stale write land over it (`put_during_evict`, #2921). It does not say:
+  the new page, or the stale write land over it (`put_during_evict`, #2921). The model has no ordered store: the claim that the take-back case also
+  happens on an ordered one is argued (for a joiner that was let go; a fresh GET after the clear is
+  safe on one ordered connection), not checked. It does not say:
   refusals (a personal read, a non-200, streamed promises), the build label and the TTL, hosts,
   clears by prefix or source (each drops this page's flight as a path does), posts' self-evict (the
   same outbox), the edges' purges, the deploy check (DeployThaw), the store failing, a take-back the

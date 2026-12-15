@@ -11,8 +11,9 @@ EXTENDS Prelude
 \* clear answered is never answered with the page from before that clear.
 NotBefore(answered, page, came) == answered => page >= came
 
-\* Clears during a render: "Postrender doesn't store that render." Once nothing is out, the store
-\* keeps no page rendered before the last clear.
+\* "Clearing takes the page out of the store". Clears during a render: "Postrender doesn't store that
+\* render." Once nothing is out, the store keeps no page rendered before the last clear: not one
+\* stored before it (the first quote), not one a render a clear ended would store (the second).
 NotKept(old, quiet) == quiet => ~old
 
 \* "the requests that were waiting for it are let go to render the page again, together, once."
@@ -24,7 +25,8 @@ LetGo(waits_on_ended) == ~waits_on_ended
 Once(renders) == renders <= 1
 
 \* "That render is stored." Once nothing is out, a version rendered and stored since the last
-\* clear is what the store keeps.
+\* clear is what the store keeps. The wider part is a model assumption and a code fact, not a quote:
+\* every render ends once all is quiet, the store keeps what it is given, and the TTL is not modelled.
 Stored(rendered, holds, quiet) == (quiet /\ rendered) => holds
 
 \* "served from what it stored." and "let go to render the page again": a request that came is

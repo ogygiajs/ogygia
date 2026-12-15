@@ -14,8 +14,9 @@
 \* takes its page back out (the self-evict outbox) once the put answers, and is sent to its visitor.
 \*
 \* The store answers each call in two steps: the call lands (a get reads, a put writes, an evict
-\* deletes), then its answer comes back. So a get can read the stale write before its take-back
-\* lands and come back after it answered, and a put can land before or after another. A GET that
+\* deletes), then its answer comes back. Calls may land and answer in any order, because the store
+\* contract (`PostrenderStore`) promises no order. So a get can read the stale write before its
+\* take-back lands and come back after it answered, and a put can land before or after another. A GET that
 \* sent its get while a take-back was out misses: with retract_checked_late (main, #2920), only a
 \* take-back still out when the get answers makes it miss. A render's put waits until no evict of
 \* its page is out (a clear's, or a take-back and the stale write before it): with
