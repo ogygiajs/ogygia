@@ -4280,6 +4280,12 @@
 			"name": "a line with nothing measured fails, and says so"
 		},
 		{
+			"site": "packages/content/src/collection-base.ts > Collection > loaded > stale:0",
+			"reason": "`start === STALE ? this.#loaded() : start`: a read whose visit a newer one dropped follows the newer visit's start: proved: without it (the dropped start's answer kept) the test is red, the read gets `[]`",
+			"test": "packages/content/test/lifecycle.test.ts",
+			"name": "a read that waited on its replaced visit gets the catalog of the visit that loads it, never one that did not load (#2917)"
+		},
+		{
 			"site": "packages/content/src/collection-base.ts > Collection > reload > catch:0",
 			"reason": "`catch (err) { if (!lenient) throw err; refused.push(err); const kept …`: proved: the catch made to rethrow turns the test red, twice",
 			"test": "packages/content/test/lifecycle.test.ts",
