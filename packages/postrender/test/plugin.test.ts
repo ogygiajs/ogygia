@@ -362,8 +362,7 @@ describe('the server realm, started', () => {
 		late?.answer();
 		const second_res = await second_done;
 		await server.done?.(second);
-		if (second_res?.headers.get('x-ogygia-postrender') === 'stored')
-			expect(stored()).toEqual(expect.stringContaining('news: after'));
+		expect(second_res?.headers.get('x-ogygia-postrender')).not.toBe('stored');
 		const third = get();
 		expect(await miss(third)).toBeUndefined();
 		const third_done = server.response?.(third, page('later'));
