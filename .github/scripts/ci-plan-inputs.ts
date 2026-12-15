@@ -190,10 +190,14 @@ const FLAGS_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/flags/src/source-health.ts'
 ]);
 
+/** The code the image build end's rig (ImageBuildEnd) drives: its walks from where each planted bug
+ *  forks and its walks told apart run only in `formal-rig`, so a change to it runs that job too. */
+const IMAGE_RIG_CODE: ReadonlySet<string> = new Set(['packages/image/src/vite/build-end.ts']);
+
 /** The files the `formal-rig` job's walks check apart from the runtime (internal/notes/FORMAL.md):
  *  the formal area, the rigs themselves (their walks, the browser's and the server's, their
  *  fixtures, the setup that renders their server markup, the config that draws their plans), and
- *  the server rig's, the router rig's, the devtools dock rig's, the federation rig's and the flags rig's code, and the machine primitives the machine rigs walk. A change to the rest of the browser runtime is
+ *  the server rig's, the router rig's, the devtools dock rig's, the federation rig's, the flags rig's and the image build end rig's code, and the machine primitives the machine rigs walk. A change to the rest of the browser runtime is
  *  walked by the rigs at their own sizes, in `check`, on every pull request; the long walks see it
  *  nightly. */
 function formal_rig_input(f: string): boolean {
@@ -212,6 +216,9 @@ function formal_rig_input(f: string): boolean {
 		FLAGS_RIG_CODE.has(f) ||
 		/^packages\/flags\/test\/formal-[^/]+\.ts$/.test(f) ||
 		f === 'packages/flags/vitest.config.ts' ||
+		IMAGE_RIG_CODE.has(f) ||
+		/^packages\/image\/test\/formal-[^/]+\.ts$/.test(f) ||
+		f === 'packages/image/vitest.config.ts' ||
 		f.startsWith('packages/machine/src/') ||
 		/^packages\/machine\/test\/formal-[^/]+\.ts$/.test(f) ||
 		f === 'packages/machine/vitest.config.ts' ||

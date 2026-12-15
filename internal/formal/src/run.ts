@@ -266,6 +266,7 @@ export const LEAST: Readonly<Record<string, Readonly<Record<string, Least>>>> = 
 		MaxReads: 2
 	},
 	DevServers: { Plugins: { whole: 2 }, S: 3, MaxBuilds: 2 },
+	ImageBuildEnd: { MaxBuilds: 2, MaxEdits: 1 },
 	CookieCarry: { Names: { whole: 2 }, MaxWrites: 2 },
 	Navigation: { Pages: { whole: 2 }, MaxSteps: 4 },
 	RewriteScan: { MaxPieces: 9, MaxDepth: 4 },
