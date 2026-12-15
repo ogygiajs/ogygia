@@ -981,7 +981,11 @@ listed in the rig's `unseen`, with why; every other one the rig must tell, so a 
 really has cannot sit outside `today`.
 
 Only a model with a `rig` has its `today` held to the code. Every other model says why it has none
-(`unrigged`), and its `today` is what was read from the code by hand, which nothing checks. The
+(`unrigged`), and its `today` is what was read from the code by hand, which nothing checks. Even a
+rig holds a `today` bug only as far as its own stand-ins let the code differ: ImageBuildEnd's two
+(`shared_output`, `other_write_unheard`) hold through the rig's own Kit, which has one output folder
+by construction and hears nothing from another plugin's failed `writeBundle`, so they are assumed
+from Kit's behavior, not held to the code. A `today` entry's `note` says so. The
 type says it (a model has a `rig` or an `unrigged`, never both, never neither), and `pnpm formal`
 prints which, per model. Today RegionWake, KeptFacts, RenderCache, FlagDecide, DevServers, ImageBuildEnd, CookieCarry,
 Navigation, History, HistoryPlace, SoftRefresh, FormContinuity, PageSheets, DevtoolsDock,
@@ -1693,7 +1697,8 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
 - **ImageBuildEnd** (`designs/ImageBuildEnd.tla`, from the JSDoc of
   `packages/image/src/vite/build-end.ts`, the image files docs, `20-image/07-files`, and the image
   changelog): the build end on one builder, two app builds that may overlap, and one edit under
-  watch, on Kit 2 or Kit 3, watched or not (chosen as the run starts). An app build opens and closes
+  watch, on Kit 2 or Kit 3, watched or not (chosen as the run starts); Kit 2 allows one app build, so
+  a second one opens on Kit 3 only. An app build opens and closes
   (this plugin's first and last `buildApp`); its server leg starts, is written and prerendered (on
   Kit 3 written first, the end owed until `close`; on Kit 2 prerendered first, the end run as it is
   written, and another plugin's `writeBundle` may fail between the two); the adapter publishes the
@@ -1712,11 +1717,21 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   filed: Kit's output is one folder for the builder, so the first of two overlapping builds
   publishes the second's marked pages (`shared_output`, #2241), and on Kit 2 another plugin's failed
   `writeBundle` keeps the end from running with nothing to remove the marked pages, which a later
-  rebuild that fails to compile publishes again (`other_write_unheard`, #2249). It does not say: a
-  bundle other than the leg (`leg()` null once the end is owned, a leg written to another folder), a
-  leg written twice in one round, a hook of an app build while its own end runs (the lock), a leg
-  that starts after a newer app build opened, the remote and card renames, `close` after a rebuild,
-  the files themselves (`build-files.ts`) and the handoff in the environment.
+  rebuild that fails to compile publishes again (`other_write_unheard`, #2249). Of #2249 only the
+  later-rebuild (watch) half is shown: the planted bug removes marked pages under watch only, so
+  without watch it changes nothing, and no property holds the issue's headline (two marked files
+  from a build that exits 1, and a failed image that is not said). Both `today` bugs hold only
+  through the rig's own Kit stand-in (its folder is one folder by construction, its `other` does
+  nothing), so they are assumed from Kit's behavior, not held to the code: the real `BuildEnd`
+  cannot change either outcome. It does not say: a bundle other than the leg (`leg()` null once the
+  end is owned, a leg written to another folder), a leg written twice in one round, a hook of an app
+  build while its own end runs (the lock), a leg that starts after a newer app build opened, the
+  remote and card renames, `close` after a rebuild, the files themselves (`build-files.ts`), the
+  transform caches that keep one encode per file (`flights.keyed` in `build-files.ts`'s `#makes` and
+  in `settle.ts`, "All asks for one file share one encode" in `20-image/07-files`; the Flights model
+  covers the primitive), Kit emptying the output folder when a build starts (#2241's other symptom,
+  "Prerendering failed", so the design's `Prerender(1)` after `Open(2)` is a move Kit would have
+  emptied) and the handoff in the environment.
 
 ## Decisions
 

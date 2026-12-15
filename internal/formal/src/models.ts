@@ -168,6 +168,10 @@ export interface AppCalls {
 export interface Today {
 	readonly bug: string;
 	readonly issue: number;
+	/** What of the issue the model shows, and what its rig takes from Kit's behavior instead of
+	 *  the code. Said when the model shows only part of the issue, or the rig's own Kit stand-in
+	 *  is what makes the bug happen. */
+	readonly note?: string;
 }
 
 export const MODELS: readonly Model[] = [
@@ -2353,8 +2357,16 @@ export const MODELS: readonly Model[] = [
 			}
 		],
 		today: [
-			{ bug: 'shared_output', issue: 2241 },
-			{ bug: 'other_write_unheard', issue: 2249 }
+			{
+				bug: 'shared_output',
+				issue: 2241,
+				note: 'assumed from Kit\'s behavior, not held to the code: the rig\'s Kit has one output folder by construction, and the real BuildEnd cannot change the outcome. Only the first symptom of #2241 is shown; the other (Kit empties the output folder when a build starts, so a build fails with "Prerendering failed") is not modelled'
+			},
+			{
+				bug: 'other_write_unheard',
+				issue: 2249,
+				note: "only the later-rebuild (watch) half of #2249 is shown: the plant removes marked pages under watch only, so without watch it changes nothing, and no property holds the issue's headline (two marked files from a build that exits 1, and a failed image that is not said). Assumed from Kit's behavior, not held to the code: the rig's Kit hears nothing from another plugin's failed writeBundle (its `other` does nothing), and the real BuildEnd cannot change the outcome"
+			}
 		],
 		rig: {
 			sizes: { MaxBuilds: '2', MaxEdits: '1' },
@@ -2363,7 +2375,7 @@ export const MODELS: readonly Model[] = [
 			apart: 'packages/image/test/formal-image-build-end-apart.test.ts',
 			unseen: {
 				close_never_settles:
-					"it adds no step (it takes the end's return away from a last hook), and a rig looks for a bug on the steps it adds"
+					'it leaves the design stuck at Lands: from where it forks no walk reaches a rest, so none can be drawn. The main walks catch it: after `lands`, the rig\'s `hook_differs` fails with "has not settled" for code whose last hook never settles'
 			}
 		}
 	},

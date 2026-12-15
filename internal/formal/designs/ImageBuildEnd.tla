@@ -24,7 +24,14 @@
 \* Not modelled: a bundle other than the leg (`leg()` null once the end is owned, a leg written to
 \* another folder), a leg written twice in one round, a hook of an app build while its own end runs
 \* (the lock), a leg that starts after a newer app build opened, the remote and card renames, and
-\* the files themselves (build-files.ts).
+\* the files themselves (build-files.ts), with the transform caches that keep one encode per file
+\* (`flights.keyed` in build-files.ts `#makes` and settle.ts; Flights models the primitive). Kit 2
+\* allows one app build, so a second opens on Kit 3 only. Kit empties the output folder when a
+\* build starts (#2241's other symptom, "Prerendering failed"), so here Prerender(1) may run after
+\* Open(2), where Kit would already have emptied the folder. Of #2249 only the later-rebuild (watch) half is shown: the
+\* planted bug removes marked pages under watch only, so without watch it changes nothing, and no
+\* property holds the issue's headline (two marked files from a build that exits 1, and a failed
+\* image that is not said).
 EXTENDS Prelude, Planted
 
 CONSTANTS MaxBuilds, MaxEdits
