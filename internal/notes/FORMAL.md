@@ -372,42 +372,43 @@ state graph, and after each step compares what the code shows with the design's 
   states. Decide from the docs which one is wrong: the code (a real bug, proved first, below) or
   the design (fix it, and say why in the PR).
 
-| Design         | Rig test                                                          | Sizes                                                  | States | Steps | Walks |
-| -------------- | ----------------------------------------------------------------- | ------------------------------------------------------ | ------ | ----- | ----- |
-| RegionWake     | `packages/core/test/browser/formal-region-wake.test.ts`           | 2 regions, 2 visits, 1 leave and 1 render again in all | 23709  | 38233 | 5916  |
-| KeptFacts      | `packages/core/test/formal-kept-facts.test.ts`                    | 1 visitor, 1 write, 1 page view, a keep of 1 tick      | 470    | 3175  | 387   |
-| RenderCache    | `packages/core/test/formal-render-cache.test.ts`                  | 1 session and none, 2 calls, a cache of 2 renders      | 751    | 1225  | 837   |
-| FlagDecide     | `packages/flags/test/formal-flag-decide.test.ts`                  | 2 visitors and nobody, 1 request, 2 reads              | 2283   | 4334  | 2016  |
-| DevServers     | `packages/compiler/test/formal-dev-servers.test.ts`               | 1 plugin, 2 servers, 1 build                           | 169    | 845   | 118   |
-| ImageBuildEnd  | `packages/image/test/formal-image-build-end.test.ts`              | 2 app builds, 1 edit                                   | 2186   | 3206  | 893   |
-| CookieCarry    | `packages/core/test/formal-cookie-carry.test.ts`                  | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 2688  |
-| Navigation     | `packages/core/test/browser/formal-navigation.test.ts`            | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 1757  |
-| History        | `packages/core/test/browser/formal-history-forks.test.ts`         | 2 pages, 5 steps of the visitor's or the app's         | 7794   | 45335 | 9085  |
-| HistoryPlace   | `packages/core/test/browser/formal-history-place-forks.test.ts`   | 5 steps of the visitor's or the app's                  | 9870   | 71271 | 10531 |
-| SoftRefresh    | `packages/core/test/browser/formal-soft-refresh-forks.test.ts`    | 2 pages, 2 refreshes, 2 navigations                    | 3488   | 5404  | 1881  |
-| FormContinuity | `packages/core/test/browser/formal-form-continuity-forks.test.ts` | 2 pages, 2 values typed, 2 navigations                 | 1566   | 4964  | 2208  |
-| PageSheets     | `packages/core/test/browser/formal-page-sheets-forks.test.ts`     | 2 pages, 2 navigations, 1 deferred region              | 334    | 658   | 306   |
-| DevtoolsDock   | `packages/core/test/browser/formal-devtools-dock-forks.test.ts`   | 2 pages, 2 tabs, 3 clicks, 1 finding, 1 navigation     | 358    | 864   | 244   |
-| ScrollHold     | `packages/core/test/browser/formal-scroll-hold.test.ts`           | 2 islands above the saved place, 2 page heights        | 307    | 2013  | 417   |
-| RewriteScan    | `packages/rewrite/test/formal-rewrite-scan.test.ts`               | 7 pieces of markup, 3 elements deep                    | 3476   | 6851  | 2905  |
-| SignedHop      | `packages/federation/test/formal-signed-hop.test.ts`              | 1 call, 2 deliveries, a memory of 1, 2 ticks           | 313    | 1285  | 981   |
-| PeerMount      | `packages/federation/test/formal-peer-mount.test.ts`              | 2 reads, 1 change of the peer, 1 origin, no POST       | 947    | 5511  | 2671  |
-| ThawNotices    | `packages/federation/test/formal-thaw-notices.test.ts`            | 2 peers, 4 tries                                       | 741    | 1937  | 473   |
-| DeployThaw     | `packages/federation/test/formal-deploy-thaw.test.ts`             | 2 peers, 10 rounds                                     | 676    | 1147  | 319   |
-| PeerProbe      | `packages/federation/test/formal-peer-probe.test.ts`              | 2 GETs, 1 timer, 1 caller's signal (fixed by design)   | 253    | 666   | 165   |
-| PeerEndpoint   | `packages/federation/test/formal-peer-endpoint.test.ts`           | 2 origins, 1 renewal each                              | 241    | 445   | 91    |
-| Queue          | `packages/machine/test/formal-queue.node.test.ts`                 | 2 jobs, 1 place                                        | 554    | 1133  | 408   |
-| Outbox         | `packages/machine/test/formal-outbox.node.test.ts`                | 2 items, 2 tries                                       | 1466   | 2996  | 1528  |
-| Mailbox        | `packages/machine/test/formal-mailbox.node.test.ts`               | 2 handlers, 1 wait each                                | 1492   | 2651  | 1014  |
-| Scope          | `packages/machine/test/formal-scope.node.test.ts`                 | 4 scopes, 2 cleanups                                   | 6110   | 11205 | 2268  |
-| Flights        | `packages/machine/test/formal-flights.node.test.ts`               | 2 callers, 2 flights, 2 tries                          | 3739   | 12675 | 4851  |
-| Stage          | `packages/machine/test/formal-stage.node.test.ts`                 | 3 steps given                                          | 2506   | 3801  | 871   |
-| World          | `packages/machine/test/formal-world.node.test.ts`                 | 3 keys, 2 kept, 3 moves                                | 585    | 584   | 512   |
-| Cache          | `packages/machine/test/formal-cache.node.test.ts`                 | 3 keys, 1 pinned, a max of 2, 3 values, 1 stamp        | 2095   | 7403  | 3508  |
-| CacheNotices   | `packages/machine/test/formal-cache.node.test.ts`                 | 3 keys, a max of 2, 3 values                           | 9581   | 14392 | 2769  |
-| Registry       | `packages/machine/test/formal-registry.node.test.ts`              | 2 owners, 2 adds                                       | 2302   | 7448  | 2207  |
-| KeyedRegistry  | `packages/machine/test/formal-registry.node.test.ts`              | 2 owners, 2 keys, 3 sets                               | 6484   | 15796 | 5536  |
-| Policy         | `packages/machine/test/formal-policy.node.test.ts`                | 4 tries, waits of 0 then 2, a deadline of 7 ticks      | 223    | 280   | 204   |
+| Design            | Rig test                                                          | Sizes                                                  | States | Steps | Walks |
+| ----------------- | ----------------------------------------------------------------- | ------------------------------------------------------ | ------ | ----- | ----- |
+| RegionWake        | `packages/core/test/browser/formal-region-wake.test.ts`           | 2 regions, 2 visits, 1 leave and 1 render again in all | 23709  | 38233 | 5916  |
+| KeptFacts         | `packages/core/test/formal-kept-facts.test.ts`                    | 1 visitor, 1 write, 1 page view, a keep of 1 tick      | 470    | 3175  | 387   |
+| RenderCache       | `packages/core/test/formal-render-cache.test.ts`                  | 1 session and none, 2 calls, a cache of 2 renders      | 751    | 1225  | 837   |
+| FlagDecide        | `packages/flags/test/formal-flag-decide.test.ts`                  | 2 visitors and nobody, 1 request, 2 reads              | 2283   | 4334  | 2016  |
+| DevServers        | `packages/compiler/test/formal-dev-servers.test.ts`               | 1 plugin, 2 servers, 1 build                           | 169    | 845   | 118   |
+| ImageBuildEnd     | `packages/image/test/formal-image-build-end.test.ts`              | 2 app builds, 1 edit                                   | 2186   | 3206  | 893   |
+| ContentCollection | `packages/content/test/formal-content-collection.test.ts`         | 2 visits, 1 edit, 1 drop or end, 1 failure             | 853    | 1781  | 655   |
+| CookieCarry       | `packages/core/test/formal-cookie-carry.test.ts`                  | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 2688  |
+| Navigation        | `packages/core/test/browser/formal-navigation.test.ts`            | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 1757  |
+| History           | `packages/core/test/browser/formal-history-forks.test.ts`         | 2 pages, 5 steps of the visitor's or the app's         | 7794   | 45335 | 9085  |
+| HistoryPlace      | `packages/core/test/browser/formal-history-place-forks.test.ts`   | 5 steps of the visitor's or the app's                  | 9870   | 71271 | 10531 |
+| SoftRefresh       | `packages/core/test/browser/formal-soft-refresh-forks.test.ts`    | 2 pages, 2 refreshes, 2 navigations                    | 3488   | 5404  | 1881  |
+| FormContinuity    | `packages/core/test/browser/formal-form-continuity-forks.test.ts` | 2 pages, 2 values typed, 2 navigations                 | 1566   | 4964  | 2208  |
+| PageSheets        | `packages/core/test/browser/formal-page-sheets-forks.test.ts`     | 2 pages, 2 navigations, 1 deferred region              | 334    | 658   | 306   |
+| DevtoolsDock      | `packages/core/test/browser/formal-devtools-dock-forks.test.ts`   | 2 pages, 2 tabs, 3 clicks, 1 finding, 1 navigation     | 358    | 864   | 244   |
+| ScrollHold        | `packages/core/test/browser/formal-scroll-hold.test.ts`           | 2 islands above the saved place, 2 page heights        | 307    | 2013  | 417   |
+| RewriteScan       | `packages/rewrite/test/formal-rewrite-scan.test.ts`               | 7 pieces of markup, 3 elements deep                    | 3476   | 6851  | 2905  |
+| SignedHop         | `packages/federation/test/formal-signed-hop.test.ts`              | 1 call, 2 deliveries, a memory of 1, 2 ticks           | 313    | 1285  | 981   |
+| PeerMount         | `packages/federation/test/formal-peer-mount.test.ts`              | 2 reads, 1 change of the peer, 1 origin, no POST       | 947    | 5511  | 2671  |
+| ThawNotices       | `packages/federation/test/formal-thaw-notices.test.ts`            | 2 peers, 4 tries                                       | 741    | 1937  | 473   |
+| DeployThaw        | `packages/federation/test/formal-deploy-thaw.test.ts`             | 2 peers, 10 rounds                                     | 676    | 1147  | 319   |
+| PeerProbe         | `packages/federation/test/formal-peer-probe.test.ts`              | 2 GETs, 1 timer, 1 caller's signal (fixed by design)   | 253    | 666   | 165   |
+| PeerEndpoint      | `packages/federation/test/formal-peer-endpoint.test.ts`           | 2 origins, 1 renewal each                              | 241    | 445   | 91    |
+| Queue             | `packages/machine/test/formal-queue.node.test.ts`                 | 2 jobs, 1 place                                        | 554    | 1133  | 408   |
+| Outbox            | `packages/machine/test/formal-outbox.node.test.ts`                | 2 items, 2 tries                                       | 1466   | 2996  | 1528  |
+| Mailbox           | `packages/machine/test/formal-mailbox.node.test.ts`               | 2 handlers, 1 wait each                                | 1492   | 2651  | 1014  |
+| Scope             | `packages/machine/test/formal-scope.node.test.ts`                 | 4 scopes, 2 cleanups                                   | 6110   | 11205 | 2268  |
+| Flights           | `packages/machine/test/formal-flights.node.test.ts`               | 2 callers, 2 flights, 2 tries                          | 3739   | 12675 | 4851  |
+| Stage             | `packages/machine/test/formal-stage.node.test.ts`                 | 3 steps given                                          | 2506   | 3801  | 871   |
+| World             | `packages/machine/test/formal-world.node.test.ts`                 | 3 keys, 2 kept, 3 moves                                | 585    | 584   | 512   |
+| Cache             | `packages/machine/test/formal-cache.node.test.ts`                 | 3 keys, 1 pinned, a max of 2, 3 values, 1 stamp        | 2095   | 7403  | 3508  |
+| CacheNotices      | `packages/machine/test/formal-cache.node.test.ts`                 | 3 keys, a max of 2, 3 values                           | 9581   | 14392 | 2769  |
+| Registry          | `packages/machine/test/formal-registry.node.test.ts`              | 2 owners, 2 adds                                       | 2302   | 7448  | 2207  |
+| KeyedRegistry     | `packages/machine/test/formal-registry.node.test.ts`              | 2 owners, 2 keys, 3 sets                               | 6484   | 15796 | 5536  |
+| Policy            | `packages/machine/test/formal-policy.node.test.ts`                | 4 tries, waits of 0 then 2, a deadline of 7 ticks      | 223    | 280   | 204   |
 
 The server's rig, KeptFacts, runs in Node, in core's `node` project: the code it walks is ogygia's
 handle and the page render's kept facts, which need no browser. Its plans are drawn in the test
@@ -477,6 +478,21 @@ servers, so a late load has an older and a newer open server to pick from) and i
 are few (about 43,000 steps, 4 s in all), so the one test file `formal-dev-servers.test.ts` runs
 them all in the compiler's `check`, on every pull request, and the compiler's `check` reads the
 formal area (its `turbo.json`).
+
+The content collection's rig, ContentCollection, runs in Node in the content package's own tests:
+the code it walks is `Collection` (`packages/content/src/collection-base.ts`), built in a module run
+of the rig's own (`defineRun`), so starting that run again replaces it. Each walk builds a fresh
+collection. Its source is the rig's: `init` and `refs` wait on a gate the rig opens with the
+design's outcome (`refs` answers the version the source had when it was called), and `live` gives an
+iterator whose pulls the rig answers only when the design's loop takes them (a change, a drop, or
+the end); changes made while none is pulled fold into one. The retry's wait is a fake timer the
+rig moves only at the design's own step. After each step it compares the source calls the code made
+(init, each visit's read and the version it reads, each subscription), the open connections, the
+retries waiting, the catalog, every `content_live_source_failed` said (and nothing else), and how
+each read of the collection settled. Its walks (about 0.5 s) run in the content package's `check`
+on every pull request, which reads the formal area (its `turbo.json`); its forks and its walks told
+apart (`formal-content-collection-forks.test.ts`, `formal-content-collection-apart.test.ts`, about
+a second) run in the `formal-rig` job's first part.
 
 The image build end's rig, ImageBuildEnd, runs in Node in the image package's own tests: the code it
 walks is `BuildEnd` (`packages/image/src/vite/build-end.ts`), called the way the plugin's hooks call
@@ -987,7 +1003,7 @@ rig holds a `today` bug only as far as its own stand-ins let the code differ: Im
 by construction and hears nothing from another plugin's failed `writeBundle`, so they are assumed
 from Kit's behavior, not held to the code. A `today` entry's `note` says so. The
 type says it (a model has a `rig` or an `unrigged`, never both, never neither), and `pnpm formal`
-prints which, per model. Today RegionWake, KeptFacts, RenderCache, FlagDecide, DevServers, ImageBuildEnd, CookieCarry,
+prints which, per model. Today RegionWake, KeptFacts, RenderCache, FlagDecide, DevServers, ImageBuildEnd, ContentCollection, CookieCarry,
 Navigation, History, HistoryPlace, SoftRefresh, FormContinuity, PageSheets, DevtoolsDock,
 ScrollHold, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint,
 Queue, Outbox, Mailbox, Scope, Flights, Stage, World, Cache, CacheNotices, Registry, KeyedRegistry
@@ -1732,6 +1748,36 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   covers the primitive), Kit emptying the output folder when a build starts (#2241's other symptom,
   "Prerendering failed", so the design's `Prerender(1)` after `Open(2)` is a move Kit would have
   emptied) and the handoff in the environment.
+
+## The content's designs
+
+- **ContentCollection** (`designs/ContentCollection.tla`, from the collections docs,
+  `10-content/01-collections`, and the content changelog): a collection over a live source, read
+  over two visits to running, the dev server replacing it once between them (its module ran again,
+  and the module kept it and read it again), with one change of the source, one drop or end of the
+  live connection, and one failure of the source's init or of a read. A full read starts a visit: its
+  start awaits the source's init (one for the collection, a failure never kept), subscribes while the
+  visit is the collection's, and reads the source in full; a start that fails is started again by the
+  next read. The visit then follows the connection: a change is read again in full, a drop is said
+  and opened again after a wait (the visit's timer), reading in full again, and an end stops the
+  following. Replacing the collection ends the visit, closes its connection and clears its timer.
+  Init and each read are app code; their returns are owed, and so are the loop taking a pull's answer
+  and the retry's wait. It says init runs once (`RunsOnce`), nothing failed is kept (`NeverKept`), a
+  first read is subscribed first (`SubscribedFirst`), each drop and failed read again is said
+  (`DropSaid`), an ended iterable stops the following (`EndStops`), a replaced collection holds no
+  connection and no retry (`ClosesOnReplace`), the catalog never goes back to an older version
+  (`NeverBack`), a collection that follows its source catches up with it (`CatchesUp`), and every
+  read waiting on a load is answered (`ReadSettles`). 898 states, fourteen planted bugs. Main breaks
+  one, in `today`, filed: a read of a visit the dev server ended still writes the catalog, so when
+  the kept collection was read again and its new visit's read landed first, the old read puts back
+  an older version than the source's, with nothing left to fix it (`stale_lands`, #2917). It does not
+  say: a change read that fails (reported, and the change waits for the next one), changes by id,
+  entries a schema refuses (the first read strict, a live one lenient), a `live()` that throws as it
+  is called, readers joining a start in flight (Flights covers the primitive), relations, backlinks
+  and the graph, `get(id)` on a collection with no graph, a source with no `live()`, the backoff's
+  waits, a collection replaced again after it was read again (a module's run ends only the
+  collections it built), and the content plugin's file watcher (`packages/content/src/vite/hmr.ts`),
+  which here is the module running again.
 
 ## Decisions
 

@@ -4,7 +4,14 @@
 	"tasks": {
 		"check": {
 			"dependsOn": ["^build", "ogygia#build"],
-			"inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.claude/skills/ogygia/SKILL.md"]
+			"inputs": [
+				"$TURBO_DEFAULT$",
+				"$TURBO_ROOT$/.claude/skills/ogygia/SKILL.md",
+				"$TURBO_ROOT$/internal/formal/designs/**",
+				"$TURBO_ROOT$/internal/formal/promises/**",
+				"$TURBO_ROOT$/internal/formal/machines/**",
+				"$TURBO_ROOT$/internal/formal/src/**"
+			]
 		},
 		"test": {
 			"dependsOn": ["^build", "ogygia#build"],
@@ -17,7 +24,11 @@
 				"e2e/app/src/**",
 				"e2e/app/svelte.config.js",
 				"e2e/app/tsconfig.json",
-				"e2e/app/vite.config.ts"
+				"e2e/app/vite.config.ts",
+				"$TURBO_ROOT$/internal/formal/designs/**",
+				"$TURBO_ROOT$/internal/formal/promises/**",
+				"$TURBO_ROOT$/internal/formal/machines/**",
+				"$TURBO_ROOT$/internal/formal/src/**"
 			]
 		},
 		"e2e": {
