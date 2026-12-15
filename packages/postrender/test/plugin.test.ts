@@ -365,6 +365,34 @@ describe('the server realm, started', () => {
 		expect(stored()).toEqual(expect.stringContaining('news: after')); // the render after the publish is kept
 	});
 
+	it('a render whose page has an evict out answers the visitor without waiting for the evict, and stores nothing', async () => {
+		const { store, out, stored } = reordering_store();
+		const runtime = install({ store });
+		const jar = { get: () => undefined, getAll: () => [], set: () => {}, delete: () => {} };
+		const c = ctx(new Request('http://x.test/news/'), { cookies: jar as never });
+		mark_handled(c.event, runtime);
+		await ask.lastBuild('test');
+		const cleared = postrender.invalidate('/news/');
+		await flush();
+		const evict = out('evict')!;
+		const missed = server.page?.(c);
+		await flush();
+		out('get')!.land();
+		out('get')!.answer();
+		expect(await missed).toBeUndefined();
+		const responded = Promise.resolve(server.response?.(c, page('after')));
+		const first = await Promise.race([responded, flush().then(() => 'still waiting' as const)]);
+		expect(first).not.toBe('still waiting');
+		expect(out('put')).toBeUndefined();
+		await server.done?.(c);
+		evict.land();
+		evict.answer();
+		await cleared;
+		await flush();
+		expect(out('put')).toBeUndefined();
+		expect(stored()).toBeNull();
+	});
+
 	it('a capture that fails after reading the page sends the page as rendered, and says why it was not stored', async () => {
 		const runtime = install({ store: new MemoryStore() });
 		await ask.lastBuild('test');
