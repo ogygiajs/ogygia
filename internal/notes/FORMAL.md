@@ -379,6 +379,7 @@ state graph, and after each step compares what the code shows with the design's 
 | RenderCache    | `packages/core/test/formal-render-cache.test.ts`                  | 1 session and none, 2 calls, a cache of 2 renders      | 751    | 1225  | 837   |
 | FlagDecide     | `packages/flags/test/formal-flag-decide.test.ts`                  | 2 visitors and nobody, 1 request, 2 reads              | 2283   | 4334  | 2016  |
 | DevServers     | `packages/compiler/test/formal-dev-servers.test.ts`               | 1 plugin, 2 servers, 1 build                           | 169    | 845   | 118   |
+| ImageBuildEnd  | `packages/image/test/formal-image-build-end.test.ts`              | 2 app builds, 1 edit                                   | 2186   | 3206  | 893   |
 | CookieCarry    | `packages/core/test/formal-cookie-carry.test.ts`                  | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 2688  |
 | Navigation     | `packages/core/test/browser/formal-navigation.test.ts`            | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 1757  |
 | History        | `packages/core/test/browser/formal-history-forks.test.ts`         | 2 pages, 5 steps of the visitor's or the app's         | 7794   | 45335 | 9085  |
@@ -476,6 +477,23 @@ servers, so a late load has an older and a newer open server to pick from) and i
 are few (about 43,000 steps, 4 s in all), so the one test file `formal-dev-servers.test.ts` runs
 them all in the compiler's `check`, on every pull request, and the compiler's `check` reads the
 formal area (its `turbo.json`).
+
+The image build end's rig, ImageBuildEnd, runs in Node in the image package's own tests: the code it
+walks is `BuildEnd` (`packages/image/src/vite/build-end.ts`), called the way the plugin's hooks call
+it (`open` and `close` with each app build's own context, `leg()` and `start()` as the server leg
+starts and again on each edit, `written()` as it is written). Each walk starts from a fresh
+`BuildEnd`. The end it is handed is the rig's own, the stand-in for `write_built`: it waits on a gate
+the rig opens with the design's outcome, then points its leg's pages at their files (or, failing
+under watch, removes those that still hold the mark, as the plugin's `writeBundle` does), names a
+file, and returns or throws. Kit is the rig's too, as main's Kit is: one output folder for the
+builder, its prerender marking the pages unless the leg's last `start()` answered late, its adapter
+publishing the folder, and nothing heard when another plugin's `writeBundle` fails. After each step
+it compares what `open` and each settled hook answered, which leg's end runs and what it was handed
+(late, and whether it got earlier names), the folder, what the adapter published, and every
+`image_owed_end` said (and nothing else). Its walks (about 0.5 s) run in the image package's
+`check` on every pull request, which reads the formal area (its `turbo.json`); its forks and its
+walks told apart (`formal-image-build-end-forks.test.ts`, `formal-image-build-end-apart.test.ts`,
+about a second) run in the `formal-rig` job's first part.
 
 The cookie carry's rig, CookieCarry, runs in Node too, in core's `node` project: the code it walks
 is `CookieCarry` (`packages/core/src/server/cookie-carry.ts`) on a request whose cookies are Kit's
@@ -963,9 +981,13 @@ listed in the rig's `unseen`, with why; every other one the rig must tell, so a 
 really has cannot sit outside `today`.
 
 Only a model with a `rig` has its `today` held to the code. Every other model says why it has none
-(`unrigged`), and its `today` is what was read from the code by hand, which nothing checks. The
+(`unrigged`), and its `today` is what was read from the code by hand, which nothing checks. Even a
+rig holds a `today` bug only as far as its own stand-ins let the code differ: ImageBuildEnd's two
+(`shared_output`, `other_write_unheard`) hold through the rig's own Kit, which has one output folder
+by construction and hears nothing from another plugin's failed `writeBundle`, so they are assumed
+from Kit's behavior, not held to the code. A `today` entry's `note` says so. The
 type says it (a model has a `rig` or an `unrigged`, never both, never neither), and `pnpm formal`
-prints which, per model. Today RegionWake, KeptFacts, RenderCache, FlagDecide, DevServers, CookieCarry,
+prints which, per model. Today RegionWake, KeptFacts, RenderCache, FlagDecide, DevServers, ImageBuildEnd, CookieCarry,
 Navigation, History, HistoryPlace, SoftRefresh, FormContinuity, PageSheets, DevtoolsDock,
 ScrollHold, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint,
 Queue, Outbox, Mailbox, Scope, Flights, Stage, World, Cache, CacheNotices, Registry, KeyedRegistry
@@ -1669,6 +1691,47 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   walked), the exposure queue's batches and retries (Outbox), the render cache a read's mark keeps
   per visitor (RenderCache's `KeptOnlyNamed` and `OwnVariant`), a browser bundle, and an id from
   carried claims or the `og-vid` cookie.
+
+## The image's designs
+
+- **ImageBuildEnd** (`designs/ImageBuildEnd.tla`, from the JSDoc of
+  `packages/image/src/vite/build-end.ts`, the image files docs, `20-image/07-files`, and the image
+  changelog): the build end on one builder, two app builds that may overlap, and one edit under
+  watch, on Kit 2 or Kit 3, watched or not (chosen as the run starts); Kit 2 allows one app build, so
+  a second one opens on Kit 3 only. An app build opens and closes
+  (this plugin's first and last `buildApp`); its server leg starts, is written and prerendered (on
+  Kit 3 written first, the end owed until `close`; on Kit 2 prerendered first, the end run as it is
+  written, and another plugin's `writeBundle` may fail between the two); the adapter publishes the
+  leg's folder (on Kit 3 once `close` resolved, on Kit 2 however the write ended). An edit rebuilds
+  the leg (`start()` runs an end still owed; a Kit 3 rebuild's end runs late, before its prerender,
+  whose pages hold no mark), and a round may fail to compile. The end is app code; its return is
+  owed. It says a build that publishes and did not fail ran its end first (`EndsBeforePublish`),
+  only a failed build publishes a marked page (`ShipsNoMissing`), no publish holds a marked page
+  another build or round prerendered (`NoLaterPublish`), no hook of one app build moves another's
+  end (`NoHookEndsAnother`), the last hook settles as the end it ran (`FailsLastHook`), a rebuild
+  never starts with an end owed, says each owed end that fails then, and goes on (`NoneOwedOnRebuild`,
+  `OwedFailureSaid`, `RebuildGoesOn`), an end runs late exactly in a Kit 3 rebuild's write
+  (`LateOnlyRebuild`) and then sees the names the app build's earlier ends gave (`NamesFound`), the
+  first hook answers whether the build before still owed its end (`ToldShort`), and the end out
+  returns (`EndReturns`). 1597 states, fourteen planted bugs. Main breaks two, in `today`, both
+  filed: Kit's output is one folder for the builder, so the first of two overlapping builds
+  publishes the second's marked pages (`shared_output`, #2241), and on Kit 2 another plugin's failed
+  `writeBundle` keeps the end from running with nothing to remove the marked pages, which a later
+  rebuild that fails to compile publishes again (`other_write_unheard`, #2249). Of #2249 only the
+  later-rebuild (watch) half is shown: the planted bug removes marked pages under watch only, so
+  without watch it changes nothing, and no property holds the issue's headline (two marked files
+  from a build that exits 1, and a failed image that is not said). Both `today` bugs hold only
+  through the rig's own Kit stand-in (its folder is one folder by construction, its `other` does
+  nothing), so they are assumed from Kit's behavior, not held to the code: the real `BuildEnd`
+  cannot change either outcome. It does not say: a bundle other than the leg (`leg()` null once the
+  end is owned, a leg written to another folder), a leg written twice in one round, a hook of an app
+  build while its own end runs (the lock), a leg that starts after a newer app build opened, the
+  remote and card renames, `close` after a rebuild, the files themselves (`build-files.ts`), the
+  transform caches that keep one encode per file (`flights.keyed` in `build-files.ts`'s `#makes` and
+  in `settle.ts`, "All asks for one file share one encode" in `20-image/07-files`; the Flights model
+  covers the primitive), Kit emptying the output folder when a build starts (#2241's other symptom,
+  "Prerendering failed", so the design's `Prerender(1)` after `Open(2)` is a move Kit would have
+  emptied) and the handoff in the environment.
 
 ## Decisions
 

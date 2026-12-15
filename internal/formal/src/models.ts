@@ -83,6 +83,18 @@ function wake_pending(s: Readonly<Record<string, unknown>>): boolean {
 	);
 }
 
+/** ImageBuildEnd: no end out, and every app build's hooks over (or its first round failed, or it
+ *  rebuilt since): an app build whose last hook is still to come is half done. */
+function image_build_rests(s: Readonly<Record<string, unknown>>): boolean {
+	const hooks = s.hooks as string[];
+	const round = s.round as number[];
+	const kitp = s.kitp as string[];
+	return (
+		(s.call as { by: string }).by === 'none' &&
+		hooks.every((h, i) => h !== 'open' || round[i]! > 1 || kitp[i] === 'failed')
+	);
+}
+
 interface ModelOf {
 	/** The design's module, in `designs/`. */
 	readonly name: string;
@@ -156,6 +168,10 @@ export interface AppCalls {
 export interface Today {
 	readonly bug: string;
 	readonly issue: number;
+	/** What of the issue the model shows, and what its rig takes from Kit's behavior instead of
+	 *  the code. Said when the model shows only part of the issue, or the rig's own Kit stand-in
+	 *  is what makes the bug happen. */
+	readonly note?: string;
 }
 
 export const MODELS: readonly Model[] = [
@@ -2247,6 +2263,120 @@ export const MODELS: readonly Model[] = [
 				reload_any_plugin: { Plugins: '{"p1", "p2"}', MaxBuilds: '2' }
 			},
 			unseen: {}
+		}
+	},
+	{
+		name: 'ImageBuildEnd',
+		code: ['packages/image/src/vite/build-end.ts', 'packages/image/src/vite/index.ts'],
+		states: 1597,
+		constants: { MaxBuilds: '2', MaxEdits: '1' },
+		invariants: [
+			'EndsBeforePublish',
+			'ShipsNoMissing',
+			'NoLaterPublish',
+			'FailsLastHook',
+			'NoneOwedOnRebuild',
+			'OwedFailureSaid',
+			'RebuildGoesOn',
+			'LateOnlyRebuild',
+			'NamesFound',
+			'ToldShort'
+		],
+		properties: ['NoHookEndsAnother'],
+		liveness: ['EndReturns'],
+		bugs: [
+			{
+				name: 'shared_output',
+				breaks: 'ShipsNoMissing',
+				what: "two app builds on one builder share one output folder, so the first one's adapter publishes the second one's pages while they still hold its mark (#2241)"
+			},
+			{
+				name: 'open_ends_last',
+				breaks: 'ShipsNoMissing',
+				what: "a new app build's first hook drops the end the one before still owes, so that build's last hook runs none and its adapter publishes its marked pages"
+			},
+			{
+				name: 'close_skips_owed',
+				breaks: 'EndsBeforePublish',
+				what: 'the last hook resolves without running the end its app build owes, so the adapter runs before any file is made'
+			},
+			{
+				name: 'failure_swallowed',
+				breaks: 'FailsLastHook',
+				what: 'the last hook resolves though the end it ran failed, so the build goes on to the adapter'
+			},
+			{
+				name: 'close_current',
+				breaks: 'NoHookEndsAnother',
+				what: "an app build's last hook ends the app build that started last, not its own, so an older build's last hook takes a newer one's end"
+			},
+			{
+				name: 'other_write_unheard',
+				breaks: 'NoLaterPublish',
+				what: "on Kit 2, another plugin's failed writeBundle keeps the end from running and nothing removes the marked pages, so under watch a later rebuild that fails to compile publishes them again (#2249)"
+			},
+			{
+				name: 'restart_skips_owed',
+				breaks: 'NoneOwedOnRebuild',
+				what: "a watch rebuild starts without running the end its app build still owes, so the rebuild's own end is kept as owed in its place"
+			},
+			{
+				name: 'owed_failure_unsaid',
+				breaks: 'OwedFailureSaid',
+				what: 'an owed end that a watch rebuild runs and that fails is never said (image_owed_end)'
+			},
+			{
+				name: 'restart_failure_throws',
+				breaks: 'RebuildGoesOn',
+				what: "an owed end that a watch rebuild runs and that fails fails the rebuild's start, so the rebuild stops"
+			},
+			{
+				name: 'late_never',
+				breaks: 'LateOnlyRebuild',
+				what: "a Kit 3 watch rebuild's end is not told it is late, so it clears the names its pages find the build's files by"
+			},
+			{
+				name: 'kit2_late',
+				breaks: 'LateOnlyRebuild',
+				what: 'a Kit 2 watch rebuild, whose prerender comes before its end, is told its end is late'
+			},
+			{
+				name: 'names_cleared_late',
+				breaks: 'NamesFound',
+				what: "a late end gets no names of the app build's earlier ends, so its pages cannot find the files they made"
+			},
+			{
+				name: 'short_never',
+				breaks: 'ToldShort',
+				what: 'a new app build is never told that the one before stopped short of its end, so that one keeps its run'
+			},
+			{
+				name: 'close_never_settles',
+				breaks: 'EndReturns',
+				what: 'the last hook never settles once the end it ran returns, so the build never reaches the adapter'
+			}
+		],
+		today: [
+			{
+				bug: 'shared_output',
+				issue: 2241,
+				note: 'assumed from Kit\'s behavior, not held to the code: the rig\'s Kit has one output folder by construction, and the real BuildEnd cannot change the outcome. Only the first symptom of #2241 is shown; the other (Kit empties the output folder when a build starts, so a build fails with "Prerendering failed") is not modelled'
+			},
+			{
+				bug: 'other_write_unheard',
+				issue: 2249,
+				note: "only the later-rebuild (watch) half of #2249 is shown: the plant removes marked pages under watch only, so without watch it changes nothing, and no property holds the issue's headline (two marked files from a build that exits 1, and a failed image that is not said). Assumed from Kit's behavior, not held to the code: the rig's Kit hears nothing from another plugin's failed writeBundle (its `other` does nothing), and the real BuildEnd cannot change the outcome"
+			}
+		],
+		rig: {
+			sizes: { MaxBuilds: '2', MaxEdits: '1' },
+			rests: image_build_rests,
+			test: 'packages/image/test/formal-image-build-end.test.ts',
+			apart: 'packages/image/test/formal-image-build-end-apart.test.ts',
+			unseen: {
+				close_never_settles:
+					'it leaves the design stuck at Lands: from where it forks no walk reaches a rest, so none can be drawn. The main walks catch it: after `lands`, the rig\'s `hook_differs` fails with "has not settled" for code whose last hook never settles'
+			}
 		}
 	},
 	{
