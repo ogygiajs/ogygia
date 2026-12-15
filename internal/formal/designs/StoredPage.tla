@@ -17,11 +17,12 @@
 \* deletes), then its answer comes back. Calls may land and answer in any order, because the store
 \* contract (`PostrenderStore`) promises no order. So a get can read the stale write before its
 \* take-back lands and come back after it answered, and a put can land before or after another. A GET that
-\* sent its get while a take-back was out misses: with retract_checked_late (main, #2920), only a
-\* take-back still out when the get answers makes it miss. A render's put waits until no evict of
-\* its page is out (a clear's, or a take-back and the stale write before it): with
-\* put_during_evict (main, #2921), it goes at once, and that evict can land after it and take the
-\* new render's page out, or the stale write land over it.
+\* sent its get while a take-back was out misses: with retract_checked_late (#2920), only a
+\* take-back still out when the get answers makes it miss. A render that ends while an evict of
+\* its page is out (a clear's, or a take-back and the stale write before it) stores nothing: it is
+\* sent to its visitor, and the requests that joined it render the page each for their own (a
+\* flight that stored nothing). With put_during_evict (#2921), it puts at once, and that evict can
+\* land after it and take the new render's page out, or the stale write land over it.
 \*
 \* Not modelled: refusals (a render that read something personal, a non-200, streamed promises:
 \* no flight is stored, and Flights holds the joins), the build label and the TTL (another
@@ -40,8 +41,9 @@ Versions == 0..MaxClears
 None == -1
 
 \* ph: each request ("idle", "get": its get out, "wait": joined a flight, "render": rendering,
-\* "put": its write out, "evict": its take-back out, "done"). call: the store call of its phase
-\* ("none", "held": waiting for a take-back to end, "sent", "landed"). snap: what its get read.
+\* "alone": rendering for itself after the flight it joined stored nothing, "put": its write out,
+\* "evict": its take-back out, "done"). call: the store call of its phase ("none", "sent",
+\* "landed"). snap: what its get read.
 \* tainted: a take-back was out when it sent its get. ep: the version its render renders (the
 \* clears started when it opened its flight). stale: a clear ended its render's flight. on: the
 \* request whose flight it joined. since: the clears answered when it came. got: the version it
@@ -162,30 +164,37 @@ GetAnswers(r) ==
             /\ UNCHANGED <<got, via>>
     /\ UNCHANGED <<snap, tainted, stale, since, held, epoch, cleared, cph, kept>>
 
-\* r's render ends: a stale one is sent to its visitor and settles its flight with nothing; any
-\* other puts its page, held while an evict of the page is out (with put_during_evict, sent at
-\* once).
+\* r's render ends: a stale one is sent to its visitor and settles its flight with nothing, and
+\* its joiners ask again. One that ends while an evict of its page is out is sent to its visitor
+\* and settles its flight with nothing stored, and its joiners render for themselves (with
+\* put_during_evict, it puts). Any other puts its page. A request rendering for itself is sent to
+\* its visitor.
 Respond(r) ==
-    /\ ph[r] = "render"
-    /\ IF stale[r]
-       THEN /\ got' = [got EXCEPT ![r] = ep[r]]
+    LET J == Joined(r)
+        skip == Evicting /\ ~Bug("put_during_evict")
+    IN
+    /\ IF ph[r] = "alone"
+       THEN /\ ph' = [ph EXCEPT ![r] = "done"]
+            /\ got' = [got EXCEPT ![r] = ep[r]]
             /\ via' = [via EXCEPT ![r] = "fresh"]
-            /\ EnterAs(Joined(r), fl, epoch, r)
-            /\ UNCHANGED call
-       ELSE /\ ph' = [ph EXCEPT ![r] = "put"]
-            /\ call' = [call EXCEPT ![r] =
-                          IF Evicting /\ ~Bug("put_during_evict") THEN "held" ELSE "sent"]
-            /\ UNCHANGED <<ep, on, fl, got, via>>
+            /\ UNCHANGED <<ep, on, fl>>
+       ELSE /\ ph[r] = "render"
+            /\ IF stale[r]
+               THEN /\ got' = [got EXCEPT ![r] = ep[r]]
+                    /\ via' = [via EXCEPT ![r] = "fresh"]
+                    /\ EnterAs(J, fl, epoch, r)
+               ELSE IF skip
+               THEN /\ ph' = [q \in Reqs |-> IF q = r THEN "done"
+                                             ELSE IF q \in J THEN "alone" ELSE ph[q]]
+                    /\ ep' = [q \in Reqs |-> IF q \in J THEN epoch ELSE ep[q]]
+                    /\ got' = [got EXCEPT ![r] = ep[r]]
+                    /\ via' = [via EXCEPT ![r] = "fresh"]
+                    /\ fl' = IF fl = r THEN 0 ELSE fl
+                    /\ UNCHANGED on
+               ELSE /\ ph' = [ph EXCEPT ![r] = "put"]
+                    /\ UNCHANGED <<ep, on, fl, got, via>>
+    /\ call' = IF ph[r] = "render" /\ ~stale[r] /\ ~skip THEN [call EXCEPT ![r] = "sent"] ELSE call
     /\ UNCHANGED <<snap, tainted, stale, since, held, epoch, cleared, cph, kept>>
-
-\* r's held put goes once no evict of its page is out.
-PutSends(r) ==
-    /\ ph[r] = "put"
-    /\ call[r] = "held"
-    /\ ~Evicting
-    /\ call' = [call EXCEPT ![r] = "sent"]
-    /\ UNCHANGED <<ph, snap, tainted, ep, stale, on, since, got, via, fl, held, epoch, cleared, cph,
-                   kept>>
 
 \* r's put, or its take-back, lands.
 Lands(r) ==
@@ -243,13 +252,13 @@ ClearAnswers ==
     /\ cleared' = cleared + 1
     /\ UNCHANGED <<ph, call, snap, tainted, ep, stale, on, since, got, via, fl, held, epoch, kept>>
 
-\* Each request is owed what it started: its store calls land and answer, its render ends, its held
-\* put goes. The clear is owed its evict.
+\* Each request is owed what it started: its store calls land and answer, its render ends. The
+\* clear is owed its evict.
 Owers == {<<"clear", 0>>} \cup {<<"req", r>> : r \in Reqs}
 Busy(o) == IF o[1] = "clear" THEN cph # "idle" ELSE P!Asked(ph[o[2]])
 OwedBy(o) ==
     \/ o[1] = "clear" /\ (ClearLands \/ ClearAnswers)
-    \/ o[1] = "req" /\ (GetLands(o[2]) \/ GetAnswers(o[2]) \/ Respond(o[2]) \/ PutSends(o[2]))
+    \/ o[1] = "req" /\ (GetLands(o[2]) \/ GetAnswers(o[2]) \/ Respond(o[2]))
     \/ o[1] = "req" /\ (Lands(o[2]) \/ PutAnswers(o[2]) \/ EvictAnswers(o[2]))
 
 \* Nothing is out: no store call and no clear.

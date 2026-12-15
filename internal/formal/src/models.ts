@@ -2504,7 +2504,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'StoredPage',
 		code: ['packages/postrender/src/server.ts', 'packages/postrender/src/registry.ts'],
-		states: 1266,
+		states: 1293,
 		constants: { MaxReqs: '2', MaxClears: '1' },
 		invariants: ['NotBefore', 'NotKept', 'LetGo', 'Once', 'Stored'],
 		properties: [],
@@ -2551,10 +2551,7 @@ export const MODELS: readonly Model[] = [
 				what: 'a render that stored its page never answers the requests that joined it'
 			}
 		],
-		today: [
-			{ bug: 'retract_checked_late', issue: 2920 },
-			{ bug: 'put_during_evict', issue: 2921 }
-		],
+		today: [],
 		rig: {
 			sizes: { MaxReqs: '2', MaxClears: '1' },
 			rests: stored_page_rests,

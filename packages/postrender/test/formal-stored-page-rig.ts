@@ -58,8 +58,8 @@ function step_of(s: State, t: State): Step {
 		if (s.call[i] === 'sent' && t.call[i] === 'landed') return { kind: 'lands', a: r };
 		if (s.call[i] === 'landed' && (t.call[i] !== 'landed' || t.ph[i] !== s.ph[i]))
 			return { kind: 'answers', a: r };
-		if (s.call[i] === 'held' && t.call[i] === 'sent') return { kind: 'put-sends', a: r };
-		if (s.ph[i] === 'render' && t.ph[i] !== 'render') return { kind: 'respond', a: r };
+		if ((s.ph[i] === 'render' || s.ph[i] === 'alone') && t.ph[i] !== s.ph[i])
+			return { kind: 'respond', a: r };
 	}
 	throw new Error(`formal rig: no step from ${JSON.stringify(s)} to ${JSON.stringify(t)}`);
 }
@@ -218,8 +218,6 @@ async function take(w: World, step: Step, s: State, t: State): Promise<string | 
 			gate.resolve();
 			break;
 		}
-		case 'put-sends':
-			break;
 		default:
 			throw new Error(`formal rig: no step ${step.kind}`);
 	}
@@ -240,6 +238,7 @@ async function take(w: World, step: Step, s: State, t: State): Promise<string | 
 function want_status(t: State, i: number): Req['status'] {
 	const ph = t.ph[i]!;
 	if (ph === 'idle' || ph === 'done' || ph === 'render') return ph as Req['status'];
+	if (ph === 'alone') return 'render';
 	if (ph === 'get' || ph === 'wait') return 'page';
 	return 'response';
 }

@@ -15,6 +15,7 @@ import {
 	reset_for_tests,
 	store_get,
 	store_put,
+	store_render,
 	enter_flight,
 	type Flight,
 	invalidate,
@@ -490,6 +491,34 @@ describe('postrender/registry', () => {
 		again.settle({ stored: entry });
 		first.settle({ stored: null }); // (the old render ends after: it touches nothing)
 		expect(await joined).toEqual({ stored: entry });
+	});
+
+	it('a render stores nothing while an evict by a tag its page carries is out, and stores beside one by another tag', async () => {
+		const puts: string[] = [];
+		const evicting = Promise.withResolvers<string[]>();
+		const store = new MemoryStore();
+		store.evictByTag = () => evicting.promise;
+		const put = store.put.bind(store);
+		store.put = (key, entry, options) => {
+			puts.push(key);
+			return put(key, entry, options);
+		};
+		const runtime = install({ store });
+		const cleared = invalidate_tags(['s:promo'], runtime);
+		const write = async (key: string, tag: string) => {
+			const flight = open(key);
+			const kept = await store_render(runtime, key, page_entry(), { ttl: 10, tags: [tag] }, flight);
+			flight.settle({ stored: null });
+			return kept;
+		};
+		expect([await write('/promo/', 's:promo'), await write('/other/', 's:other')]).toEqual([
+			false,
+			true
+		]);
+		evicting.resolve([]);
+		await cleared;
+		expect(await write('/promo/', 's:promo')).toBe(true);
+		expect(puts).toEqual(['/other/', '/promo/']);
 	});
 
 	it('store failures never throw through store_get/put', async () => {
