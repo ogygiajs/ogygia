@@ -1,0 +1,60 @@
+FlagDecide, with the planted bug nobody_split: a visitor with no id is hashed into a bucket like one with an id, so nobody gets a treatment
+It breaks NoIdNoSplit.
+
+1. It starts.
+     phase = "idle"
+     reads = 0
+     second = "none"
+     said = <<>>
+     sentv = "none"
+     who = "none"
+     streaks = 0
+     ovr = "none"
+     recorded = "none"
+     open = FALSE
+     asks = 0
+     car = "none"
+     gates = 0
+     early = FALSE
+     prior = <<"none", "none">>
+     map = "unset"
+     anyearly = FALSE
+     sent = 0
+     unprimed = 0
+     marks = 0
+     got = "none"
+     started = 0
+     held = FALSE
+     memo = "none"
+     timer = "none"
+     call = "none"
+2. Starts.
+     phase: "idle"
+       -> "new"
+     started: 0
+       -> 1
+3. Reads.
+     reads: 0
+       -> 1
+     sentv: "none"
+       -> "treat"
+     who: "none"
+       -> "nobody"
+     recorded: "none"
+       -> "treat"
+     gates: 0
+       -> 1
+     early: FALSE
+       -> TRUE
+     anyearly: FALSE
+       -> TRUE
+     sent: 0
+       -> 1
+     unprimed: 0
+       -> 1
+     marks: 0
+       -> 1
+     got: "none"
+       -> "treat"
+     memo: "none"
+       -> "treat"

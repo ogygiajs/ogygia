@@ -377,6 +377,7 @@ state graph, and after each step compares what the code shows with the design's 
 | RegionWake     | `packages/core/test/browser/formal-region-wake.test.ts`           | 2 regions, 2 visits, 1 leave and 1 render again in all | 23709  | 38233 | 5916  |
 | KeptFacts      | `packages/core/test/formal-kept-facts.test.ts`                    | 1 visitor, 1 write, 1 page view, a keep of 1 tick      | 470    | 3175  | 387   |
 | RenderCache    | `packages/core/test/formal-render-cache.test.ts`                  | 1 session and none, 2 calls, a cache of 2 renders      | 751    | 1225  | 837   |
+| FlagDecide     | `packages/flags/test/formal-flag-decide.test.ts`                  | 2 visitors and nobody, 1 request, 2 reads              | 2283   | 4334  | 2016  |
 | DevServers     | `packages/compiler/test/formal-dev-servers.test.ts`               | 1 plugin, 2 servers, 1 build                           | 169    | 845   | 118   |
 | CookieCarry    | `packages/core/test/formal-cookie-carry.test.ts`                  | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 2688  |
 | Navigation     | `packages/core/test/browser/formal-navigation.test.ts`            | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 1757  |
@@ -444,6 +445,23 @@ render, whether its signal aborted, and what `render_cache_get` gives for every 
 sessions are the `bug_sizes` of `unbounded` and `evicts_newest`. Its forks and its walks told apart
 (`formal-render-cache-forks.test.ts`, `formal-render-cache-apart.test.ts`, about 30 s, most of it
 drawing plans) run in the `formal-rig` job's first part with KeptFacts'.
+
+The flags' rig, FlagDecide, runs in Node in the flags' own tests and walks the real `flag()` and
+`prime_flags`. Each walk starts from a fresh copy of the flags module (the source's failing streak
+and the said-once messages belong to the process), with one flag weighted one to one, and a
+source, an override gate and an exposure sink of the rig's own (`batch: { max: 1 }`, so each
+exposure goes out at once). A request is primed as the plugin primes it; its source call waits on a
+gate the rig opens with the design's answer, rejects with an error of the request's own, or never
+settles, and the deadline passes when the rig moves the fake clock by it. A read builds its context
+from the design's choice: a visitor whose id the docs' hash puts in the design's bucket (or none),
+`?og-exp` in its URL, a gate that refuses it, a claim carried on the request. After each step it
+compares what the source was asked, whether each prime returned, what the request keeps of the
+source, what the last read answered, the marks per visitor, the decision recorded, the exposures
+sent and their variant, the gate's calls, and every `flags_source_failed` (by request and kind) and
+`flags_source_unprimed` said. Its sizes (one request) walk in about 4 s on every pull request; two
+requests are the `bug_sizes` of `not_sticky`, `said_each_failure` and `said_each_early`. Its forks
+and its walks told apart (`formal-flag-decide-forks.test.ts`, `formal-flag-decide-apart.test.ts`,
+about 20 s) run in the `formal-rig` job's fourth part.
 
 The compiler's rig, DevServers, runs in Node too, in the compiler's own tests: the code it walks is
 the `ogygia()` plugin's dev hooks, called the way Vite calls them (`config`, `configResolved`,
@@ -947,7 +965,7 @@ really has cannot sit outside `today`.
 Only a model with a `rig` has its `today` held to the code. Every other model says why it has none
 (`unrigged`), and its `today` is what was read from the code by hand, which nothing checks. The
 type says it (a model has a `rig` or an `unrigged`, never both, never neither), and `pnpm formal`
-prints which, per model. Today RegionWake, KeptFacts, RenderCache, DevServers, CookieCarry,
+prints which, per model. Today RegionWake, KeptFacts, RenderCache, FlagDecide, DevServers, CookieCarry,
 Navigation, History, HistoryPlace, SoftRefresh, FormContinuity, PageSheets, DevtoolsDock,
 ScrollHold, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint,
 Queue, Outbox, Mailbox, Scope, Flights, Stage, World, Cache, CacheNotices, Registry, KeyedRegistry
@@ -1617,6 +1635,40 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   Svelte warning reaching the beacon (the rig hands it one), a failed download asking again under a
   fresh URL (`import_again`'s, mocked in the rig), and any timer of the dock's other than the 0.7 s
   refresh (`OneLoop` counts that one only).
+
+## The flags' designs
+
+- **FlagDecide** (`designs/FlagDecide.tla`, from the flags docs, `15-flags`: the decision order,
+  reading, visitor identity, sources, overrides and experiments pages): one flag weighted over two
+  variants, with a source and an override gate set, read by requests that come one after another. A
+  request is primed by the plugin (its source asked, with the 1 s deadline), may be primed a second
+  time, and is read before priming (a handle ahead of `ogygia.handle()`) or once a prime returned,
+  with a visitor (one in each bucket, or nobody), an override (a variant, an undeclared one, one the
+  gate refuses) and a carried claim. The source (app code) answers a variant, an undeclared one,
+  throws or hangs; the deadline's timer (owed) fires while it is out, and an answer after it is
+  dropped. It says a read gets the first answer of override, claim, source, native rule
+  (`FirstAnswerWins`), never an undeclared variant (`DeclaredOnly`), the same visitor lands alike on
+  a later request and nobody gets the control (`Sticky`, `NoIdNoSplit`), a request decides once,
+  even across priming (`DecidesOnce`), asks its source once (`AskedOnce`), falls to the native rule
+  past the deadline (`FallsBack`), and is primed even when the source never answers (`PrimeReturns`,
+  by the timer alone), each failure is said once per failing streak (`OncePerStreak`),
+  `flags_source_unprimed` is said once for the process, counted, from the first read before priming
+  (`UnprimedSaid`), and every read marks the render per visitor while only the first records, sends
+  one exposure and runs the gate (`Marked`, `Recorded`, `SentOnce`, `GatedOnce`). 7803 states,
+  twenty-one planted bugs. Main breaks `UnprimedSaid`, in `today`: a read before priming that an override or a carried claim
+  decides never says `flags_source_unprimed`, since the check sits in the source's tier
+  (`unprimed_only_at_source`, #2910). Only the first request reads with an override or a claim (a
+  later one adds nothing it does not) and only it is primed twice; a request starts once the one
+  before it is done, and only what the docs carry across requests is kept of it. It does not say:
+  layers and targeting functions (the native rule stands for both), `.value(c)`, more than one flag,
+  a read while the source is asked (the plugin awaits it above every read), `decide()` called again,
+  primes of two requests at once (so the failing streak across overlapping requests is not checked;
+  the code's bug there is #2912), the source answering for a name no flag has (the code asks only
+  for registered flags and keeps only those), the source running "whenever at least one flag is
+  registered" (the design has one flag always, so `prime_flags`'s empty-registry branch is not
+  walked), the exposure queue's batches and retries (Outbox), the render cache a read's mark keeps
+  per visitor (RenderCache's `KeptOnlyNamed` and `OwnVariant`), a browser bundle, and an id from
+  carried claims or the `og-vid` cookie.
 
 ## Decisions
 

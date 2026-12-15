@@ -1945,6 +1945,154 @@ export const MODELS: readonly Model[] = [
 		}
 	},
 	{
+		name: 'FlagDecide',
+		code: ['packages/flags/src/index.ts', 'packages/flags/src/source-health.ts'],
+		states: 7803,
+		constants: { Visitors: '{"vc", "vt"}', MaxReqs: '2', MaxReads: '2' },
+		invariants: [
+			'FirstAnswerWins',
+			'DeclaredOnly',
+			'Sticky',
+			'NoIdNoSplit',
+			'DecidesOnce',
+			'AskedOnce',
+			'FallsBack',
+			'OncePerStreak',
+			'UnprimedSaid',
+			'Marked',
+			'Recorded',
+			'SentOnce',
+			'GatedOnce'
+		],
+		properties: [],
+		liveness: ['PrimeReturns'],
+		fair_only_on: { PrimeReturns: 'Timers' },
+		bugs: [
+			{
+				name: 'override_ignored',
+				breaks: 'FirstAnswerWins',
+				what: 'an override the gate allows is not honored, so the request gets what the claims, the source or the native rule say'
+			},
+			{
+				name: 'ungated',
+				breaks: 'FirstAnswerWins',
+				what: 'an override is honored for a request the gate refuses, so any visitor can switch a variant on from the URL'
+			},
+			{
+				name: 'source_over_carried',
+				breaks: 'FirstAnswerWins',
+				what: "the source's answer outranks a decision carried from an upstream shell, so one visitor sees two variants across a federation mount"
+			},
+			{
+				name: 'second_returns_early',
+				breaks: 'FirstAnswerWins',
+				what: 'a second prime of a request returns while the first still asks the source, so a read after it falls to the native rule and misses the source (#296)'
+			},
+			{
+				name: 'typo_invents',
+				breaks: 'DeclaredOnly',
+				what: 'a variant the flag does not declare, from an override or the source, becomes the answer'
+			},
+			{
+				name: 'not_sticky',
+				breaks: 'Sticky',
+				what: "a visitor's bucket depends on the request, so the same visitor lands in another variant on a later request"
+			},
+			{
+				name: 'nobody_split',
+				breaks: 'NoIdNoSplit',
+				what: 'a visitor with no id is hashed into a bucket like one with an id, so nobody gets a treatment'
+			},
+			{
+				name: 'decides_again',
+				breaks: 'DecidesOnce',
+				what: 'a later read of a request decides again instead of returning the first answer, so a read before priming and one after it disagree'
+			},
+			{
+				name: 'second_asks_again',
+				breaks: 'AskedOnce',
+				what: 'a second prime of a request asks the source again'
+			},
+			{
+				name: 'late_applies',
+				breaks: 'FallsBack',
+				what: "a source that answers after the deadline has its answer kept, so the request's flags leave the native rule they fell to"
+			},
+			{
+				name: 'said_each_failure',
+				breaks: 'OncePerStreak',
+				what: '`flags_source_failed` is said for every failure, so a source that stays down fills the log'
+			},
+			{
+				name: 'timeout_unsaid',
+				breaks: 'OncePerStreak',
+				what: 'a source past its deadline is not said, so a hanging source looks like one that decided nothing'
+			},
+			{
+				name: 'unprimed_only_at_source',
+				breaks: 'UnprimedSaid',
+				what: 'a read before priming says `flags_source_unprimed` only when an override or a carried claim did not answer first, so a read that one of them decided says nothing'
+			},
+			{
+				name: 'said_each_early',
+				breaks: 'UnprimedSaid',
+				what: 'a read before priming says `flags_source_unprimed` on every request, not once for the process, so a handle that runs ahead of the plugin fills the log'
+			},
+			{
+				name: 'marks_first_only',
+				breaks: 'Marked',
+				what: "only the first read of a request marks its render as one visitor's, not the later reads"
+			},
+			{
+				name: 'records_native',
+				breaks: 'Recorded',
+				what: "the decision recorded for federation is the native rule's, not what the request decided"
+			},
+			{
+				name: 'override_unsent',
+				breaks: 'SentOnce',
+				what: 'a read an override decided sends no exposure'
+			},
+			{
+				name: 'sends_each_read',
+				breaks: 'SentOnce',
+				what: 'every read of a request sends an exposure, not only the first'
+			},
+			{
+				name: 'gate_each_read',
+				breaks: 'GatedOnce',
+				what: 'the override gate runs on every read of a request, not only the first'
+			},
+			{
+				name: 'failure_hangs',
+				breaks: DEADLOCK,
+				what: 'a source that throws leaves its request priming for ever, so the request is never answered (#374)'
+			},
+			{
+				name: 'deadline_never_fires',
+				breaks: 'PrimeReturns',
+				what: "the source's deadline never fires, so a source that never answers holds its request for ever"
+			}
+		],
+		today: [{ bug: 'unprimed_only_at_source', issue: 2910 }],
+		rig: {
+			sizes: { Visitors: '{"vc", "vt"}', MaxReqs: '1', MaxReads: '2' },
+			rests: (s) =>
+				s.call !== 'out' && s.call !== 'late' && s.timer !== 'set' && s.second !== 'waiting',
+			test: 'packages/flags/test/formal-flag-decide.test.ts',
+			apart: 'packages/flags/test/formal-flag-decide-apart.test.ts',
+			bug_sizes: {
+				not_sticky: { MaxReqs: '2' },
+				said_each_failure: { MaxReqs: '2' },
+				said_each_early: { MaxReqs: '2' }
+			},
+			unseen: {
+				deadline_never_fires:
+					'the rig moves the clock only at the design’s own deadline step, which this bug takes away, so no step of its walks reaches the code’s timer'
+			}
+		}
+	},
+	{
 		name: 'PageLookup',
 		code: ['packages/core/src/server/render-page.ts', 'packages/core/src/server/page-facts.ts'],
 		states: 482,
