@@ -257,6 +257,14 @@ export const LEAST: Readonly<Record<string, Readonly<Record<string, Least>>>> = 
 			why: 'time passes a whole ttl at a time: a tick lets every entry kept before it go'
 		}
 	},
+	FlagDecide: {
+		Visitors: {
+			by_name: 2,
+			why: 'one visitor lands in each bucket of the flag: the hash is fixed'
+		},
+		MaxReqs: 2,
+		MaxReads: 2
+	},
 	DevServers: { Plugins: { whole: 2 }, S: 3, MaxBuilds: 2 },
 	CookieCarry: { Names: { whole: 2 }, MaxWrites: 2 },
 	Navigation: { Pages: { whole: 2 }, MaxSteps: 4 },
