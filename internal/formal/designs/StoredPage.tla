@@ -17,10 +17,10 @@
 \* deletes), then its answer comes back. Calls may land and answer in any order, because the store
 \* contract (`PostrenderStore`) promises no order. So a get can read the stale write before its
 \* take-back lands and come back after it answered, and a put can land before or after another. A GET that
-\* sent its get while a take-back was out misses: with retract_checked_late (main, #2920), only a
+\* sent its get while a take-back was out misses: with retract_checked_late (#2920), only a
 \* take-back still out when the get answers makes it miss. A render's put waits until no evict of
 \* its page is out (a clear's, or a take-back and the stale write before it): with
-\* put_during_evict (main, #2921), it goes at once, and that evict can land after it and take the
+\* put_during_evict (#2921), it goes at once, and that evict can land after it and take the
 \* new render's page out, or the stale write land over it.
 \*
 \* Not modelled: refusals (a render that read something personal, a non-200, streamed promises:

@@ -32,10 +32,9 @@ import {
 	evict_tags,
 	handled_runtime,
 	installed_runtime,
-	retracting,
 	self_evict,
 	store_call,
-	store_get,
+	store_hit,
 	store_render,
 	type Flight,
 	type Runtime
@@ -626,11 +625,10 @@ const server: ServerPlugin<PostrenderServerOptions, State> = defineServer<
 		// starts the old build's pages' early cleanup, which no read waits for
 		// oxlint-disable-next-line ogygia/no-silent-failures -- the store's failure was said; the next request checks again
 		deploy_check(runtime, version).then(undefined, () => {});
-		const hit = await store_get(runtime, key);
+		const hit = await store_hit(runtime, key);
 		// (another build's entry, or one past its TTL, is a miss: the render below stores a fresh one
-		// over it; so is one a stale render is taking back out, which may be the page from before a
-		// publish, #332)
-		if (hit && servable(hit, ctx.options.ttl, host) && !retracting(key)) {
+		// over it)
+		if (hit && servable(hit, ctx.options.ttl, host)) {
 			ctx.app.devtools({ domain: 'server', name: 'server.postrender', op: 'hit', url: path });
 			return serve(hit, 'hit', ctx);
 		}

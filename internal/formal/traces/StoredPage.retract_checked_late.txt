@@ -1,5 +1,5 @@
 StoredPage, with the planted bug retract_checked_late: a hit is held against a stale render's take-back only when the store answers the get, so a GET that came after a clear answered, and read the stale write before the take-back landed, is served the page from before the clear (#2920)
-It breaks NotBefore. Main still has this bug: #2920.
+It breaks NotBefore.
 
 1. It starts.
      epoch = 0

@@ -1,5 +1,5 @@
 StoredPage, with the planted bug put_during_evict: a new render's put goes while an evict of its page is out (a clear's, or a stale render's take-back), so that evict lands after it and takes the new page out, or the stale write lands over it (#2921)
-It breaks Stored. Main still has this bug: #2921.
+It breaks Stored.
 
 1. It starts.
      epoch = 0

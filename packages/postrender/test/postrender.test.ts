@@ -15,6 +15,7 @@ import {
 	reset_for_tests,
 	store_get,
 	store_put,
+	store_render,
 	enter_flight,
 	type Flight,
 	invalidate,
@@ -490,6 +491,30 @@ describe('postrender/registry', () => {
 		again.settle({ stored: entry });
 		first.settle({ stored: null }); // (the old render ends after: it touches nothing)
 		expect(await joined).toEqual({ stored: entry });
+	});
+
+	it('a render’s write waits for an evict by a tag its page carries, and not for one by another tag', async () => {
+		const puts: string[] = [];
+		const evicting = Promise.withResolvers<string[]>();
+		const store = new MemoryStore();
+		store.evictByTag = () => evicting.promise;
+		const put = store.put.bind(store);
+		store.put = (key, entry, options) => {
+			puts.push(key);
+			return put(key, entry, options);
+		};
+		const runtime = install({ store });
+		const cleared = invalidate_tags(['s:promo'], runtime);
+		const write = (key: string, tag: string) =>
+			store_render(runtime, key, page_entry(), { ttl: 10, tags: [tag] }, open(key));
+		const promo = write('/promo/', 's:promo');
+		const other = write('/other/', 's:other');
+		await new Promise((r) => setTimeout(r, 0));
+		expect(puts).toEqual(['/other/']);
+		evicting.resolve([]);
+		await cleared;
+		expect([await promo, await other]).toEqual([true, true]);
+		expect(puts).toEqual(['/other/', '/promo/']);
 	});
 
 	it('store failures never throw through store_get/put', async () => {

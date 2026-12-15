@@ -1318,7 +1318,23 @@
 		},
 		{
 			"id": "packages/postrender/src/registry.ts > retracting",
-			"reason": "reads the module's store writes in flight (hidden state), a walk of the few out; proven in packages/postrender/test/plugin.test.ts and packages/postrender/test/sim.test.ts"
+			"reason": "reads the module's store calls in flight that take pages out (hidden state), a walk of the few out; proven in packages/postrender/test/plugin.test.ts and packages/postrender/test/sim.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/registry.ts > store_hit",
+			"reason": "one store read through the store adapter (not replayable) between two reads of the calls in flight (hidden state), constant work besides the store's; proven in packages/postrender/test/plugin.test.ts (#2920) and the StoredPage rig"
+		},
+		{
+			"id": "packages/postrender/src/registry.ts > evicted",
+			"reason": "waits on the module's store calls in flight that take the page out (hidden state, I/O against the app's store, nothing to replay); proven in packages/postrender/test/plugin.test.ts (#2921), packages/postrender/test/postrender.test.ts and the StoredPage rig"
+		},
+		{
+			"id": "packages/postrender/src/registry.ts > write_render",
+			"reason": "a store write and the outbox evict after it: I/O against the app's store, nothing to replay; proven in packages/postrender/test/plugin.test.ts and packages/postrender/test/sim.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/registry.ts > covers > some:0~430331",
+			"reason": "one membership test of a short tag list, constant work per tag; proven in packages/postrender/test/postrender.test.ts (a render's write waits for an evict by a tag its page carries)"
 		},
 		{
 			"id": "packages/postrender/src/registry.ts > store_render",
