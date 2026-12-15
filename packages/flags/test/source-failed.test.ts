@@ -141,4 +141,27 @@ describe('a failing flag source is said', () => {
 		await prime_flags(ctx());
 		expect(said()).toHaveLength(1);
 	});
+
+	it('a request the source served cleanly ends the streak, though another request failed while it was out (#2912)', async () => {
+		let answer_b!: () => void;
+		const answers: (() => Promise<Record<string, never>>)[] = [
+			async () => {
+				throw new Error('vendor down');
+			},
+			() => new Promise((r) => (answer_b = () => r({}))),
+			async () => {
+				throw new Error('vendor down');
+			}
+		];
+		decide({ source: () => answers.shift()!() });
+		flag('sf-overlap', 100);
+		const a = prime_flags(ctx());
+		const b = prime_flags(ctx());
+		await a;
+		expect(said()).toHaveLength(1);
+		answer_b();
+		await b;
+		await prime_flags(ctx());
+		expect(said()).toHaveLength(2);
+	});
 });
