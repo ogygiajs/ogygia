@@ -493,11 +493,11 @@ export function flag(
 	const memo = new WeakMap<Request, string>();
 
 	const compute = (c: CtxLike): string => {
+		const src = resolved_for(c, name);
 		const o = override(c, name);
 		if (o && variants.includes(o)) return o;
 		const carried_v = carried(c, name);
 		if (carried_v && variants.includes(carried_v)) return carried_v;
-		const src = resolved_for(c, name);
 		if (src) return src.variant;
 		const v = visitor_id(c);
 		if (opts.layer && layer_member_for(opts.layer, v) !== name) return control;

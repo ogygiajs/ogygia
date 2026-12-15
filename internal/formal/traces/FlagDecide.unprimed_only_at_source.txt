@@ -1,5 +1,5 @@
 FlagDecide, with the planted bug unprimed_only_at_source: a read before priming says `flags_source_unprimed` only when an override or a carried claim did not answer first, so a read that one of them decided says nothing
-It breaks UnprimedSaid. Main still has this bug: #2910.
+It breaks UnprimedSaid.
 
 1. It starts.
      phase = "idle"
