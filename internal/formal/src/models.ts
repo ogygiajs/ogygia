@@ -112,6 +112,12 @@ function content_collection_rests(s: Readonly<Record<string, unknown>>): boolean
 	);
 }
 
+/** StoredPage: no request half done (each idle or answered) and no clear out. */
+function stored_page_rests(s: Readonly<Record<string, unknown>>): boolean {
+	const ph = s.ph as string[];
+	return s.cph === 'idle' && ph.every((p) => p === 'idle' || p === 'done');
+}
+
 interface ModelOf {
 	/** The design's module, in `designs/`. */
 	readonly name: string;
@@ -2493,6 +2499,68 @@ export const MODELS: readonly Model[] = [
 				retry_never_fires:
 					'it only takes the retry’s step away: the design with it planted takes no step the design without it does not, so no walk forks from it. The main walks catch it: after each step the rig compares the timers the code holds with the design’s'
 			}
+		}
+	},
+	{
+		name: 'StoredPage',
+		code: ['packages/postrender/src/server.ts', 'packages/postrender/src/registry.ts'],
+		states: 1266,
+		constants: { MaxReqs: '2', MaxClears: '1' },
+		invariants: ['NotBefore', 'NotKept', 'LetGo', 'Once', 'Stored'],
+		properties: [],
+		liveness: ['Answered'],
+		bugs: [
+			{
+				name: 'retract_checked_late',
+				breaks: 'NotBefore',
+				what: "a hit is held against a stale render's take-back only when the store answers the get, so a GET that came after a clear answered, and read the stale write before the take-back landed, is served the page from before the clear (#2920)"
+			},
+			{
+				name: 'no_retract_check',
+				breaks: 'NotBefore',
+				what: "a hit is never held against a stale render's take-back, so a GET is served the stale write while it is being taken back out (#332)"
+			},
+			{
+				name: 'clear_keeps_flight',
+				breaks: 'NotBefore',
+				what: 'a clear leaves the render in flight open, so it stores the page from before the clear and a GET that joined it after the clear is served that'
+			},
+			{
+				name: 'no_retract',
+				breaks: 'NotKept',
+				what: 'a render a clear ended while its put was out keeps its page stored, instead of taking it back out'
+			},
+			{
+				name: 'put_during_evict',
+				breaks: 'Stored',
+				what: "a new render's put goes while an evict of its page is out (a clear's, or a stale render's take-back), so that evict lands after it and takes the new page out, or the stale write lands over it (#2921)"
+			},
+			{
+				name: 'joiners_hang',
+				breaks: 'LetGo',
+				what: 'the requests that joined a render a clear ended keep waiting on it, instead of being let go to render the page again'
+			},
+			{
+				name: 'no_join',
+				breaks: 'Once',
+				what: 'a miss renders the page itself instead of joining the render in flight, so two renders of one version run at once'
+			},
+			{
+				name: 'join_unwoken',
+				breaks: 'Answered',
+				what: 'a render that stored its page never answers the requests that joined it'
+			}
+		],
+		today: [
+			{ bug: 'retract_checked_late', issue: 2920 },
+			{ bug: 'put_during_evict', issue: 2921 }
+		],
+		rig: {
+			sizes: { MaxReqs: '2', MaxClears: '1' },
+			rests: stored_page_rests,
+			test: 'packages/postrender/test/formal-stored-page.test.ts',
+			apart: 'packages/postrender/test/formal-stored-page-apart.test.ts',
+			unseen: {}
 		}
 	},
 	{

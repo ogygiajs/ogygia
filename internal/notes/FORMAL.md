@@ -381,6 +381,7 @@ state graph, and after each step compares what the code shows with the design's 
 | DevServers        | `packages/compiler/test/formal-dev-servers.test.ts`               | 1 plugin, 2 servers, 1 build                           | 169    | 845   | 118   |
 | ImageBuildEnd     | `packages/image/test/formal-image-build-end.test.ts`              | 2 app builds, 1 edit                                   | 2186   | 3206  | 893   |
 | ContentCollection | `packages/content/test/formal-content-collection.test.ts`         | 2 visits, 1 edit, 1 drop or end, 1 failure             | 853    | 1781  | 655   |
+| StoredPage        | `packages/postrender/test/formal-stored-page.test.ts`             | 2 GETs, 1 clear                                        | 2032   | 4055  | 1021  |
 | CookieCarry       | `packages/core/test/formal-cookie-carry.test.ts`                  | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 2688  |
 | Navigation        | `packages/core/test/browser/formal-navigation.test.ts`            | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 1757  |
 | History           | `packages/core/test/browser/formal-history-forks.test.ts`         | 2 pages, 5 steps of the visitor's or the app's         | 7794   | 45335 | 9085  |
@@ -478,6 +479,22 @@ servers, so a late load has an older and a newer open server to pick from) and i
 are few (about 43,000 steps, 4 s in all), so the one test file `formal-dev-servers.test.ts` runs
 them all in the compiler's `check`, on every pull request, and the compiler's `check` reads the
 formal area (its `turbo.json`).
+
+The stored page's rig, StoredPage, runs in Node in postrender's own tests: the code it walks is
+postrender's server half (`page`, `response` and `done` in `packages/postrender/src/server.ts`), with
+the page's flight, `store_render`, the self-evict outbox and `invalidate` in
+`packages/postrender/src/registry.ts`. Each walk installs a fresh store of the rig's own. Every call
+it gets for the page is held: the rig lands it (a get reads, a put writes, an evict deletes) and
+answers it later, each at the design's own step, so a get can read before a take-back lands and
+answer after it; calls for any other key (the deploy check's build marker) answer at once. A
+request's render waits on a gate the rig opens at the design's step and renders the version the
+clears started so far make. After each step it compares the store calls the code sent (by request
+or clear, and by kind), where each request stands (asking the store, waiting, rendering, writing),
+how each was answered (the `x-ogygia-postrender` header and the version it got), what the store
+keeps, the clears answered, and any warning. Its walks (about 1.5 s) run in postrender's `check` on
+every pull request, which reads the formal area (its `turbo.json`); its forks and its walks told
+apart (`formal-stored-page-forks.test.ts`, `formal-stored-page-apart.test.ts`, about 2 s) run in the
+`formal-rig` job's first part.
 
 The content collection's rig, ContentCollection, runs in Node in the content package's own tests:
 the code it walks is `Collection` (`packages/content/src/collection-base.ts`), built in a module run
@@ -1003,8 +1020,8 @@ rig holds a `today` bug only as far as its own stand-ins let the code differ: Im
 by construction and hears nothing from another plugin's failed `writeBundle`, so they are assumed
 from Kit's behavior, not held to the code. A `today` entry's `note` says so. The
 type says it (a model has a `rig` or an `unrigged`, never both, never neither), and `pnpm formal`
-prints which, per model. Today RegionWake, KeptFacts, RenderCache, FlagDecide, DevServers, ImageBuildEnd, ContentCollection, CookieCarry,
-Navigation, History, HistoryPlace, SoftRefresh, FormContinuity, PageSheets, DevtoolsDock,
+prints which, per model. Today RegionWake, KeptFacts, RenderCache, FlagDecide, DevServers, ImageBuildEnd, ContentCollection, StoredPage,
+CookieCarry, Navigation, History, HistoryPlace, SoftRefresh, FormContinuity, PageSheets, DevtoolsDock,
 ScrollHold, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint,
 Queue, Outbox, Mailbox, Scope, Flights, Stage, World, Cache, CacheNotices, Registry, KeyedRegistry
 and Policy have a rig: the other machine models, RegionHole, PageRetry, HydrateDrain and PageLookup
@@ -1778,6 +1795,34 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   backoff's waits, a collection replaced again after it was read again (a module's run ends only the
   collections it built), and the content plugin's file watcher (`packages/content/src/vite/hmr.ts`),
   which here is the module running again.
+
+## Postrender's designs
+
+- **StoredPage** (`designs/StoredPage.tla`, from the postrender docs, `12-postrender/04-invalidate`
+  and `12-postrender/07-debug`): one stored page, asked for by two GETs while an editor clears it
+  once, over a store that answers each call in two steps (it lands, then its answer comes back), so
+  calls land and answer in any order, because the store contract promises no order. A GET asks the store; a copy is served unless a stale render's
+  take-back of it is out; a miss joins the page's render in flight or opens it. A render puts its
+  page and, once the put answers, serves its joiners. A clear ends the render in flight at once (the
+  joiners are let go, and the first opens a new flight the other joins), then evicts and answers. A
+  stale render that has not put goes to its visitor and is stored nowhere; one whose put was out
+  takes its page back out once the put answers. Each request's store calls and render are owed, and
+  so is the clear's evict. It says a GET that came after a clear answered never gets the page from
+  before it (`NotBefore`), once nothing is out no page from before the last clear is kept
+  (`NotKept`), nothing waits on a render a clear ended (`LetGo`), one render of each version is out
+  at a time (`Once`), the render after a clear is what the store keeps once nothing is out
+  (`Stored`), and every request is answered (`Answered`). 1266 states, eight planted bugs. Main
+  breaks two, in `today`, filed: a hit is held against a take-back only when the store answers the
+  get, so on a store that answers out of order a GET after a clear can be served the stale write it
+  read before the take-back landed (`retract_checked_late`, #2920); and a new render's put goes while
+  an evict of its page is out (a clear's, or a stale render's take-back), so that evict can delete
+  the new page, or the stale write land over it (`put_during_evict`, #2921). The model has no ordered store: the claim that the take-back case also
+  happens on an ordered one is argued (for a joiner that was let go; a fresh GET after the clear is
+  safe on one ordered connection), not checked. It does not say:
+  refusals (a personal read, a non-200, streamed promises), the build label and the TTL, hosts,
+  clears by prefix or source (each drops this page's flight as a path does), posts' self-evict (the
+  same outbox), the edges' purges, the deploy check (DeployThaw), the store failing, a take-back the
+  outbox gives up (Outbox), HEAD requests, 304s and stitched pages.
 
 ## Decisions
 
