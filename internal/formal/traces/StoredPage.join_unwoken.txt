@@ -1,0 +1,89 @@
+StoredPage, with the planted bug join_unwoken: a render that stored its page never answers the requests that joined it
+It breaks Answered.
+
+1. It starts.
+     epoch = 0
+     snap = <<-1, -1>>
+     on = <<0, 0>>
+     ph = <<"idle", "idle">>
+     cleared = 0
+     ep = <<0, 0>>
+     fl = 0
+     kept = -1
+     stale = <<FALSE, FALSE>>
+     got = <<-1, -1>>
+     cph = "idle"
+     via = <<"none", "none">>
+     held = -1
+     tainted = <<FALSE, FALSE>>
+     since = <<0, 0>>
+     call = <<"none", "none">>
+2. Get.
+     ph: <<"idle", "idle">>
+       -> <<"get", "idle">>
+     call: <<"none", "none">>
+       -> <<"sent", "none">>
+3. Get.
+     ph: <<"get", "idle">>
+       -> <<"get", "get">>
+     call: <<"sent", "none">>
+       -> <<"sent", "sent">>
+4. Clear.
+     epoch: 0
+       -> 1
+     cph: "idle"
+       -> "sent"
+5. Owed by.
+     cph: "sent"
+       -> "landed"
+6. Owed by.
+     cleared: 0
+       -> 1
+     cph: "landed"
+       -> "idle"
+7. Owed by.
+     call: <<"sent", "sent">>
+       -> <<"landed", "sent">>
+8. Owed by.
+     call: <<"landed", "sent">>
+       -> <<"landed", "landed">>
+9. Owed by.
+     ph: <<"get", "get">>
+       -> <<"get", "render">>
+     ep: <<0, 0>>
+       -> <<0, 1>>
+     fl: 0
+       -> 2
+     call: <<"landed", "landed">>
+       -> <<"landed", "none">>
+10. Owed by.
+     on: <<0, 0>>
+       -> <<2, 0>>
+     ph: <<"get", "render">>
+       -> <<"wait", "render">>
+     call: <<"landed", "none">>
+       -> <<"none", "none">>
+11. Owed by.
+     ph: <<"wait", "render">>
+       -> <<"wait", "put">>
+     call: <<"none", "none">>
+       -> <<"none", "sent">>
+12. Owed by.
+     held: -1
+       -> 1
+     call: <<"none", "sent">>
+       -> <<"none", "landed">>
+13. Owed by.
+     ph: <<"wait", "put">>
+       -> <<"wait", "done">>
+     fl: 2
+       -> 0
+     kept: -1
+       -> 1
+     got: <<-1, -1>>
+       -> <<-1, 1>>
+     via: <<"none", "none">>
+       -> <<"none", "stored">>
+     call: <<"none", "landed">>
+       -> <<"none", "none">>
+Then nothing more happens, for ever.

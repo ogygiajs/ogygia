@@ -1,0 +1,75 @@
+StoredPage, with the planted bug put_during_evict: a new render's put goes while an evict of its page is out (a clear's, or a stale render's take-back), so that evict lands after it and takes the new page out, or the stale write lands over it (#2921)
+It breaks Stored. Main still has this bug: #2921.
+
+1. It starts.
+     epoch = 0
+     snap = <<-1, -1>>
+     on = <<0, 0>>
+     ph = <<"idle", "idle">>
+     cleared = 0
+     ep = <<0, 0>>
+     fl = 0
+     kept = -1
+     stale = <<FALSE, FALSE>>
+     got = <<-1, -1>>
+     cph = "idle"
+     via = <<"none", "none">>
+     held = -1
+     tainted = <<FALSE, FALSE>>
+     since = <<0, 0>>
+     call = <<"none", "none">>
+2. Get.
+     ph: <<"idle", "idle">>
+       -> <<"get", "idle">>
+     call: <<"none", "none">>
+       -> <<"sent", "none">>
+3. Clear.
+     epoch: 0
+       -> 1
+     cph: "idle"
+       -> "sent"
+4. Owed by.
+     call: <<"sent", "none">>
+       -> <<"landed", "none">>
+5. Owed by.
+     ph: <<"get", "idle">>
+       -> <<"render", "idle">>
+     ep: <<0, 0>>
+       -> <<1, 0>>
+     fl: 0
+       -> 1
+     call: <<"landed", "none">>
+       -> <<"none", "none">>
+6. Owed by.
+     ph: <<"render", "idle">>
+       -> <<"put", "idle">>
+     call: <<"none", "none">>
+       -> <<"sent", "none">>
+7. Owed by.
+     held: -1
+       -> 1
+     call: <<"sent", "none">>
+       -> <<"landed", "none">>
+8. Owed by.
+     cph: "sent"
+       -> "landed"
+     held: 1
+       -> -1
+9. Owed by.
+     cleared: 0
+       -> 1
+     cph: "landed"
+       -> "idle"
+10. Owed by.
+     ph: <<"put", "idle">>
+       -> <<"done", "idle">>
+     fl: 1
+       -> 0
+     kept: -1
+       -> 1
+     got: <<-1, -1>>
+       -> <<1, -1>>
+     via: <<"none", "none">>
+       -> <<"stored", "none">>
+     call: <<"landed", "none">>
+       -> <<"none", "none">>

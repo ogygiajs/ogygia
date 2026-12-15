@@ -202,10 +202,26 @@ const CONTENT_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/content/src/factory.ts'
 ]);
 
+/** The code the stored page's rig (StoredPage) drives: postrender's server half and every module of
+ *  the package it loads. Its walks from where each planted bug forks and its walks told apart run
+ *  only in `formal-rig`, so a change to it runs that job too. */
+const POSTRENDER_RIG_CODE: ReadonlySet<string> = new Set([
+	'packages/postrender/src/server.ts',
+	'packages/postrender/src/registry.ts',
+	'packages/postrender/src/types.ts',
+	'packages/postrender/src/requests.ts',
+	'packages/postrender/src/key.ts',
+	'packages/postrender/src/observe.ts',
+	'packages/postrender/src/stitch.ts',
+	'packages/postrender/src/app.ts',
+	'packages/postrender/src/messages.ts',
+	'packages/postrender/src/memory-store.ts'
+]);
+
 /** The files the `formal-rig` job's walks check apart from the runtime (internal/notes/FORMAL.md):
  *  the formal area, the rigs themselves (their walks, the browser's and the server's, their
  *  fixtures, the setup that renders their server markup, the config that draws their plans), and
- *  the server rig's, the router rig's, the devtools dock rig's, the federation rig's, the flags rig's, the image build end rig's and the content collection rig's code, and the machine primitives the machine rigs walk. A change to the rest of the browser runtime is
+ *  the server rig's, the router rig's, the devtools dock rig's, the federation rig's, the flags rig's, the image build end rig's, the content collection rig's and the stored page rig's code, and the machine primitives the machine rigs walk. A change to the rest of the browser runtime is
  *  walked by the rigs at their own sizes, in `check`, on every pull request; the long walks see it
  *  nightly. */
 function formal_rig_input(f: string): boolean {
@@ -230,6 +246,9 @@ function formal_rig_input(f: string): boolean {
 		CONTENT_RIG_CODE.has(f) ||
 		/^packages\/content\/test\/formal-[^/]+\.ts$/.test(f) ||
 		f === 'packages/content/vitest.config.ts' ||
+		POSTRENDER_RIG_CODE.has(f) ||
+		/^packages\/postrender\/test\/formal-[^/]+\.ts$/.test(f) ||
+		f === 'packages/postrender/vitest.config.ts' ||
 		f.startsWith('packages/machine/src/') ||
 		/^packages\/machine\/test\/formal-[^/]+\.ts$/.test(f) ||
 		f === 'packages/machine/vitest.config.ts' ||
