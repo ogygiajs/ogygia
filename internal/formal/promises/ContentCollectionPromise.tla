@@ -17,7 +17,7 @@ NeverKept(kept) == kept # "failed"
 SubscribedFirst(reading, subscribed) == reading => subscribed
 
 \* "When live() throws, the connection has dropped" ... "is logged, and the collection subscribes
-\* again". Each drop and each failed read again is said.
+\* again". Each drop is said; that each failed read again is said too is a code fact, not quoted.
 DropSaid(said, seen) == said = seen
 
 \* "It reads the whole source again each time, so nothing changed meanwhile is lost. It never gives
@@ -26,8 +26,9 @@ DropSaid(said, seen) == said = seen
 Behind(followed, cat, src) == followed /\ cat # src
 Caught(followed, cat, src) == ~followed \/ cat = src
 
-\* "It reads the whole source again each time, so nothing changed meanwhile is lost." A catalog
-\* never goes back to an older version of the source than it holds.
+\* "It reads the whole source again each time, so nothing changed meanwhile is lost." The quote is
+\* about a reconnect; past a replaced collection it backs this only loosely. A catalog never goes
+\* back to an older version of the source than it holds.
 NeverBack(cat, next) == next >= cat
 
 \* "When the iterable ends, the collection stops following and keeps what it has." Once it ended, no
@@ -35,7 +36,8 @@ NeverBack(cat, next) == next >= cat
 EndStops(ended, retrying, open) == ended => ~retrying /\ ~open
 
 \* Dev reloading: "A collection whose module runs again is replaced: the old one closes its live
-\* subscription." A replaced collection holds no connection and no retry.
+\* subscription." A replaced collection holds no connection; that it holds no retry is a code fact,
+\* not quoted.
 ClosesOnReplace(replaced, open, retrying) == replaced => ~open /\ ~retrying
 
 \* "Runs once before the first read." and "the next read loads it again": a read waiting on the

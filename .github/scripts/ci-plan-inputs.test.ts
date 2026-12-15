@@ -141,6 +141,7 @@ test('the formal rig job runs nightly and when the formal area, a rig, or the se
 		'packages/image/test/formal-image-build-end-apart.test.ts',
 		'packages/image/vitest.config.ts',
 		'packages/content/src/collection-base.ts',
+		'packages/content/src/factory.ts',
 		'packages/content/test/formal-content-collection-rig.ts',
 		'packages/content/test/formal-content-collection-apart.test.ts',
 		'packages/content/vitest.config.ts',

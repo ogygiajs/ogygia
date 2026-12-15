@@ -197,7 +197,10 @@ const IMAGE_RIG_CODE: ReadonlySet<string> = new Set(['packages/image/src/vite/bu
 /** The code the content collection's rig (ContentCollection) drives: its walks from where each
  *  planted bug forks and its walks told apart run only in `formal-rig`, so a change to it runs that
  *  job too. */
-const CONTENT_RIG_CODE: ReadonlySet<string> = new Set(['packages/content/src/collection-base.ts']);
+const CONTENT_RIG_CODE: ReadonlySet<string> = new Set([
+	'packages/content/src/collection-base.ts',
+	'packages/content/src/factory.ts'
+]);
 
 /** The files the `formal-rig` job's walks check apart from the runtime (internal/notes/FORMAL.md):
  *  the formal area, the rigs themselves (their walks, the browser's and the server's, their
