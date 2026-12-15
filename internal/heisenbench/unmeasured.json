@@ -3341,10 +3341,6 @@
 			"reason": "says a store that never took an evict (the store's failing streak), constant work; proven in packages/postrender/test/store-failed.test.ts"
 		},
 		{
-			"id": "packages/flags/src/source-health.ts > source_mark",
-			"reason": "reads the module's failure count (hidden state by design): one number, constant work; proven in packages/flags/test/source-failed.test.ts"
-		},
-		{
 			"id": "packages/postrender/src/registry.ts > evict_tags > edge_job:1~e13e32",
 			"reason": "one edge purge per evicted key through an edge adapter (not cloneable), constant work; proven in packages/postrender/test/postrender.test.ts"
 		},

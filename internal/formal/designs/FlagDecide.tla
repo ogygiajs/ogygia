@@ -29,9 +29,9 @@
 \* reads the source's payload, not the decision), more than one flag (a source answers each alike),
 \* a read while the source is being asked (the plugin awaits it above every read), `decide()` called
 \* again (a new source starts with no streak), primes of two requests at once (each request keeps its
-\* own; the failing streak across them is not checked, and the code's bug there is tracked in
-\* #2912), the exposure queue's batches and retries (Outbox), the render cache that a read's mark
-\* keeps per visitor (RenderCache), a browser bundle (no request, no source, no exposure: the
+\* own; the failing streak across them is not checked: the code keeps each request's own failures,
+\* tested in packages/flags/test/source-failed.test.ts), the exposure queue's batches and retries
+\* (Outbox), the render cache that a read's mark keeps per visitor (RenderCache), a browser bundle (no request, no source, no exposure: the
 \* BROWSER branches fold), the visitor's id from carried claims or the `og-vid` cookie (the read's
 \* visitor stands for each), the source answering for a name no flag has (the docs say it is
 \* ignored: the code asks only for registered flags and keeps only those), and the source running
