@@ -868,6 +868,31 @@ describe('priority', () => {
 		expect(heard).toEqual(['try 2: 2']);
 	});
 
+	it('a raise in the wait between tries is heard by no try: the failed one is over', async () => {
+		const heard: string[] = [];
+		let tries = 0;
+		const failed = deferred<void>();
+		const pages = flights({
+			name: NAME,
+			retry: policy({ attempts: 2, backoff: [40], jitter: 0, deadline: Infinity }),
+			run: async (_href: string, _signal, f) => {
+				const mine = ++tries;
+				f.onRaise((p) => heard.push(`try ${mine}: ${p}`));
+				if (mine === 1) {
+					failed.resolve();
+					throw new Error('blip');
+				}
+				return `/a at ${f.priority}`;
+			}
+		});
+		const out = pages.get('/a', { priority: 0 });
+		await failed.promise;
+		await macrotask();
+		void pages.get('/a', { priority: 2 });
+		expect(await out).toBe('/a at 2');
+		expect(heard).toEqual([]);
+	});
+
 	it('keyed: two inputs of one key are one flight, raised by the later', () => {
 		let flight!: { readonly priority: number };
 		const pages = flights.keyed<{ href: string; purpose: string }>()({
