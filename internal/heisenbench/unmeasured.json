@@ -2385,11 +2385,11 @@
 			"reason": "the test and bench harness: reads each package's tsdown config once per run, constant work per package; run by every package's tests and every bench run"
 		},
 		{
-			"id": "packages/config/src/macros.ts > package_sources_macros",
-			"reason": "the test and app harness: one build plugin per package that runs the macros, made once per Vitest run or app build, constant work; run by every package's tests"
+			"id": "packages/config/src/vitest.ts > package_sources_macros",
+			"reason": "the test harness: one build plugin per package that runs the macros, made once per Vitest run, constant work; run by every package's tests"
 		},
 		{
-			"id": "packages/config/src/macros.ts > package_sources_macros > map:0~197e3f",
+			"id": "packages/config/src/vitest.ts > package_sources_macros > map:0~197e3f",
 			"reason": "the same plugin list's map, one plugin per package, constant work"
 		},
 		{
@@ -2979,6 +2979,14 @@
 		{
 			"id": "packages/content/src/site/search-client.ts > runDef:0~f6b5cf > after > failed > data",
 			"reason": "a machine's timed step: copies one number into the idle state, constant work; run by packages/content/test/search-client.test.ts"
+		},
+		{
+			"id": "packages/content/src/site/search-client.ts > runDef:0~f6b5cf > after > failed > ms",
+			"reason": "a machine's timed step: reads the policy's wait for one attempt, constant work; run by packages/content/test/search-client.test.ts"
+		},
+		{
+			"id": "packages/content/src/site/search-client.ts > <anonymous>~b7b98d",
+			"reason": "the same timed step as a production build carries it (compiledRunDef's copy; the tests run the dev form), constant work; run by packages/content/test/search-client.test.ts"
 		},
 		{
 			"id": "packages/content/src/site/search-worker.ts > onmessage > drop:0~8b94d4",
