@@ -87,7 +87,7 @@ describe('postrender() — the vite value', () => {
 
 describe('the server realm, started', () => {
 	const options: PostrenderServerOptions = { ttl: 60, default: true };
-	const { ctx } = startPlugin(server, { name: '@ogygia/postrender', options });
+	const { app, ctx } = startPlugin(server, { name: '@ogygia/postrender', options });
 	afterEach(() => reset_for_tests());
 
 	// A successful form post on a page with a stored copy: the redirect's GET comes right after the
@@ -208,6 +208,36 @@ describe('the server realm, started', () => {
 		held.shift()!();
 		await responded;
 		await server.done?.(first);
+	});
+
+	it('a render skipped because an evict of its page is out reports the reason evict-out', async () => {
+		const store = new MemoryStore();
+		const evicting = Promise.withResolvers<void>();
+		const evict = store.evict.bind(store);
+		store.evict = (key) => evicting.promise.then(() => evict(key));
+		const runtime = install({ store });
+		const skips: unknown[] = [];
+		vi.spyOn(app, 'devtools').mockImplementation((event) => {
+			if ('op' in event && event.op === 'skip') skips.push(event);
+		});
+		const jar = { get: () => undefined, getAll: () => [], set: () => {}, delete: () => {} };
+		await ask.lastBuild('test');
+		const cleared = postrender.invalidate('/news/');
+		const visit = ctx(new Request('http://x.test/news/'), { cookies: jar as never });
+		mark_handled(visit.event, runtime);
+		expect(await server.page?.(visit)).toBeUndefined();
+		await server.response?.(
+			visit,
+			new Response('<html><head></head><body><p>news</p></body></html>', {
+				headers: { 'content-type': 'text/html' }
+			})
+		);
+		await server.done?.(visit);
+		expect(skips).toEqual([
+			{ domain: 'server', name: 'server.postrender', op: 'skip', url: '/news/', reason: 'evict-out' }
+		]);
+		evicting.resolve();
+		await cleared;
 	});
 
 	/** A store that answers its calls for `/news/` out of order: each one waits until the test
