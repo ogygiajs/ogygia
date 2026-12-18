@@ -874,7 +874,7 @@ describe('priority', () => {
 		const failed = deferred<void>();
 		const pages = flights({
 			name: NAME,
-			retry: policy({ attempts: 2, backoff: [40], jitter: 0, deadline: Infinity }),
+			retry: policy({ attempts: 2, backoff: [500], jitter: 0, deadline: Infinity }),
 			run: async (_href: string, _signal, f) => {
 				const mine = ++tries;
 				f.onRaise((p) => heard.push(`try ${mine}: ${p}`));
