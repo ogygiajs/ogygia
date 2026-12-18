@@ -177,8 +177,8 @@ export class DevApp {
 			// Kit's `$app/server` as core's tests stand it in
 			resolve: {
 				alias: [
-					{ find: /^@ogygia\/content$/, replacement: own('../src/factory.ts') },
-					{ find: /^@ogygia\/content\/server$/, replacement: own('../src/server.ts') },
+					{ find: /^@ogygia\/content$/, replacement: own('../dist/factory.js') },
+					{ find: /^@ogygia\/content\/server$/, replacement: own('../dist/server.js') },
 					{ find: /^\$app\/server$/, replacement: own('../../core/test/_stubs/app-server.ts') }
 				]
 			},
