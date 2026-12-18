@@ -12,15 +12,16 @@ import type { ContentRef, ContentRelations, Entry, RefEntry, SchemaLike } from '
 import type { GroupMeta, Source, SourceEntry, SourceRef } from './source.ts';
 import {
 	backoffAfter,
+	createRun,
 	defining,
 	flights,
-	machine,
 	policy,
 	scope,
 	STALE,
 	world,
 	type Flights,
 	type Policy,
+	type RunOf,
 	type Scope,
 	type World
 } from '@ogygia/machine';
@@ -63,7 +64,7 @@ function close(changes: AsyncIterator<unknown>): unknown {
  * moves: its reads write the catalog only while no newer visit started, and its start answers
  * `STALE` to the reads waiting on it once one did (#2917).
  */
-const collection_life = machine<{
+const collection_life = $machine<{
 	idle: {};
 	running: { start: Flights<void, void>; stamp: number };
 	disposed: {};
@@ -72,7 +73,7 @@ const collection_life = machine<{
 	initial: 'idle',
 	steps: { idle: ['running', 'disposed'], running: ['disposed'], disposed: ['idle'] }
 });
-type CollectionLife = ReturnType<typeof collection_life.create>;
+type CollectionLife = RunOf<typeof collection_life>;
 type Running = Extract<CollectionLife['now'], { kind: 'running' }>;
 
 /** Back-pointer from a public handle to its underlying `Collection` (relations resolve through it). */
@@ -170,7 +171,7 @@ export class Collection<
 			await this.#source.init?.();
 		}
 	});
-	readonly #life: CollectionLife = collection_life.create();
+	readonly #life: CollectionLife = createRun(collection_life);
 	/** Its time in the graph: from when it joins (made, or read again after a dispose) until it is
 	 *  disposed. The graph holds it under this scope. */
 	#in_graph: Scope = scope();
@@ -486,7 +487,7 @@ export class Collection<
 	#reconnect(visit: Running, attempt: number): void {
 		const wait = backoffAfter(LIVE_RECONNECT, attempt + 1);
 		// (only ever called in that visit; a server shutting down does not wait for a reconnect)
-		this.#life.scope.timeout(() => {
+		this.#life.visit().later(() => {
 			// (a failed read is reported, and retried, by #follow; the connection listens first)
 			void this.#follow(visit, () => this.#reload(visit, true), attempt + 1, true).catch(ignore);
 		}, wait);
@@ -513,7 +514,7 @@ export class Collection<
 					run: () => this.#begin(this.#life.now as Running)
 				})
 			});
-			this.#life.scope.defer(() => this.#stop_following());
+			this.#life.visit().defer(() => this.#stop_following());
 		}
 		const start = await (this.#life.now as Running).start.get();
 		return start === STALE ? this.#loaded() : start;

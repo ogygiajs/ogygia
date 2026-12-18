@@ -10,27 +10,8 @@
 	 * `installation-code-2`), and the link button copies the full `#`-anchored URL and jumps to it — the
 	 * same "grab a link to exactly this" affordance the heading anchors give.
 	 */
-	import { machine, scope, type Scope } from '@ogygia/machine';
-
-	/** A button's tick after a copy: `ticked` for 1.5 s, then `idle` again. A copy while ticked starts
-	 *  the time again (a new visit). The tick's look is set as a visit starts and undone as it ends. */
-	const tick_def = machine<{ idle: {}; ticked: {} }>()({
-		name: 'code copy tick',
-		initial: 'idle',
-		steps: { idle: ['ticked'], ticked: ['ticked', 'idle'] },
-		after: { ticked: { ms: 1500, to: 'idle' } }
-	});
-
-	/** One button's tick: call it after each copy. It ends itself (the machine's own time), so it
-	 *  stays working when the chrome unmounts and the block it enhanced stays. */
-	function ticker(show: () => void, hide: () => void): () => void {
-		const tick = tick_def.create();
-		return () => {
-			tick.go('ticked');
-			show();
-			tick.scope.defer(hide);
-		};
-	}
+	import { scope, type Scope } from '@ogygia/machine';
+	import { ticker } from '../code-tick.ts';
 
 	// ── regexes
 	const WS_G = /\s+/g;

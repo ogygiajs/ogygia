@@ -2,7 +2,7 @@
 	"name": "ogygia-internal-macros",
 	"version": "0.0.0",
 	"private": true,
-	"description": "ogygia's own build-time macros ($dev, $await, …), on the vendored compilerkit: compiled by ogygia's own builds (core's tsdown, Vitest, Heisenbench) into plain JS, never shipped, never seen by an app.",
+	"description": "ogygia's own build-time macros ($dev, $await, …), on the vendored compilerkit: compiled by ogygia's own builds (the packages' tsdown, Vitest, Heisenbench, and this repository's apps over the packages' source) into plain JS, never shipped, never seen by an outside app.",
 	"type": "module",
 	"sideEffects": false,
 	"exports": {

@@ -1,6 +1,7 @@
 import { sveltekit } from '@sveltejs/kit/vite';
 import { ogygia } from 'ogygia/vite';
 import { content } from '@ogygia/content/vite';
+import { package_sources_macros } from '@ogygia/config/macros';
 import { defineConfig } from 'vite';
 
 // The CMS playground has NO local markdown — every entry comes over HTTP from the fake CMS API
@@ -8,5 +9,5 @@ import { defineConfig } from 'vite';
 // content() brings the `import.meta.og.regions` block-registry macro.
 export default defineConfig({
 	resolve: { dedupe: ['@sveltejs/kit'] },
-	plugins: [ogygia(), content(), sveltekit()]
+	plugins: [...package_sources_macros(), ogygia(), content(), sveltekit()]
 });

@@ -22,6 +22,7 @@
 	},
 	"devDependencies": {
 		"@fontsource/jetbrains-mono": "catalog:",
+		"@ogygia/config": "workspace:*",
 		"@sveltejs/adapter-cloudflare": "catalog:",
 		"@sveltejs/adapter-node": "catalog:",
 		"@sveltejs/adapter-static": "catalog:",

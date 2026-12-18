@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { ogygia } from 'ogygia/vite';
 import { content } from '@ogygia/content/vite';
+import { package_sources_macros } from '@ogygia/config/macros';
 import { devtools } from '@ogygia/devtools/vite';
 import { cloudflare, image } from '@ogygia/image/vite';
 import { defineConfig, type Plugin } from 'vite';
@@ -67,6 +68,7 @@ export default defineConfig(({ command }) => ({
 	// The site targets modern browsers only (`esnext`).
 	build: { target: 'esnext' },
 	plugins: [
+		...package_sources_macros(),
 		releaseDates(),
 		ogygia({
 			visible: { margin: '120px' },

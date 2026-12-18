@@ -3,14 +3,14 @@
  * `src` alone, so a maker its browser half calls with options the build reads ships without its
  * runtime check (the boot carries no option prose for it), and nothing outside `src` is touched.
  */
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import { rolldown } from 'rolldown';
 import { dedent } from '../../../packages/core/src/contract/dedent.ts';
-import { package_macros } from '../src/plugin.ts';
+import { package_macros, package_options } from '../src/plugin.ts';
 
 const SAY = `${dedent`
 	import { say } from '@ogygia/machine';
@@ -42,6 +42,22 @@ describe('package_macros', () => {
 			const outside = await built(join(root, 'scripts/b.ts'), root);
 			expect(outside).not.toContain('trustedSay');
 			expect(outside).toMatch(/\bsay\(\)/);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test('a package whose src defines a $machine machine is read with its types; any other is read without', () => {
+		const root = realpathSync(mkdtempSync(join(tmpdir(), 'og-pkg-types-')));
+		try {
+			mkdirSync(join(root, 'src/site'), { recursive: true });
+			writeFileSync(join(root, 'src/a.ts'), SAY);
+			expect(package_options(root).types).toBeUndefined();
+			writeFileSync(
+				join(root, 'src/site/b.ts'),
+				"const def = $machine<{ idle: {} }>()({ name: 'b', initial: 'idle', steps: { idle: [] } });\n"
+			);
+			expect(package_options(root).types).toBe(join(root, 'tsconfig.json'));
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}

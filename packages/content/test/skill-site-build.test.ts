@@ -51,6 +51,19 @@ const WIRE_FILES: readonly string[] = [
 const WIRE_HEADING = '\n## Wire ogygia into an app\n';
 const SITE_HEADING = '\n## Scaffold a docs site\n';
 
+/** A file the skill writes, as this repository builds it: on the node adapter, and with the macros
+ *  over the packages' source, which an app of this repository reads where an outside app reads
+ *  their dist. */
+function in_repo(rel: string, text: string): string {
+	if (rel === 'svelte.config.js')
+		return text.replace("'@sveltejs/adapter-auto'", "'@sveltejs/adapter-node'");
+	if (rel !== 'vite.config.ts') return text;
+	return `import { package_sources_macros } from '@ogygia/config/macros';\n${text.replace(
+		'plugins: [',
+		'plugins: [...package_sources_macros(), '
+	)}`;
+}
+
 /** The skill's "Wire ogygia into an app" section alone. */
 function wire_section(skill: string): string {
 	const from = skill.indexOf(WIRE_HEADING);
@@ -144,13 +157,7 @@ class SkillApp {
 		);
 		link_modules(MODULES, path.join(this.dir, 'node_modules'));
 		for (const [rel, text] of Object.entries(this.own)) this.write(rel, text);
-		for (const [rel, text] of this.files)
-			this.write(
-				rel,
-				rel === 'svelte.config.js'
-					? text.replace("'@sveltejs/adapter-auto'", "'@sveltejs/adapter-node'")
-					: text
-			);
+		for (const [rel, text] of this.files) this.write(rel, in_repo(rel, text));
 		const built = this.run(['node_modules/vite/bin/vite.js', 'build']);
 		this.said = built.out;
 		this.status = built.status;

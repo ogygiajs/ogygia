@@ -1,6 +1,7 @@
 import { sveltekit } from '@sveltejs/kit/vite';
 import { ogygia } from 'ogygia/vite';
 import { content } from '@ogygia/content/vite';
+import { package_sources_macros } from '@ogygia/config/macros';
 import { imagetools } from 'vite-imagetools';
 import { defineConfig } from 'vite';
 import { admonitions } from './src/lib/markdown/admonitions.ts';
@@ -16,6 +17,7 @@ const plain = create_highlight({ languages: await load_default_languages() });
 export default defineConfig({
 	resolve: { dedupe: ['@sveltejs/kit'] },
 	plugins: [
+		...package_sources_macros(),
 		// The hero machine: multi-format responsive sources, exactly svelte.dev's setup.
 		imagetools(),
 		ogygia(),

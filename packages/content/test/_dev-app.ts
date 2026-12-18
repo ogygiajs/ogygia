@@ -9,6 +9,7 @@ import { createServer, type RunnableDevEnvironment, type ViteDevServer } from 'v
 import { edit } from '../../compiler/test/_dev-edit.ts';
 import { definers_plugin } from '../../compiler/src/vite/definers.ts';
 import { content_hmr } from '../src/vite/hmr.ts';
+import { package_sources_macros } from '../../config/src/macros.ts';
 
 const own = (rel: string) => fileURLToPath(new URL(rel, import.meta.url));
 
@@ -170,6 +171,7 @@ export class DevApp {
 			logLevel: 'silent',
 			// (core's definer marking, as the content plugin asks for it: `b.definers()`)
 			plugins: [
+				...package_sources_macros(),
 				content_hmr({ hmrDebounceMs: debounce_ms }),
 				definers_plugin(() => [{ module: '@ogygia/content', names: ['content'] }])
 			],

@@ -2385,11 +2385,11 @@
 			"reason": "the test and bench harness: reads each package's tsdown config once per run, constant work per package; run by every package's tests and every bench run"
 		},
 		{
-			"id": "packages/config/src/vitest.ts > package_sources_macros",
-			"reason": "the test harness: one build plugin per package that runs the macros, made once per Vitest run, constant work; run by every package's tests"
+			"id": "packages/config/src/macros.ts > package_sources_macros",
+			"reason": "the test and app harness: one build plugin per package that runs the macros, made once per Vitest run or app build, constant work; run by every package's tests"
 		},
 		{
-			"id": "packages/config/src/vitest.ts > package_sources_macros > map:0~197e3f",
+			"id": "packages/config/src/macros.ts > package_sources_macros > map:0~197e3f",
 			"reason": "the same plugin list's map, one plugin per package, constant work"
 		},
 		{
@@ -2957,6 +2957,14 @@
 			"reason": "worker only: hands out the index flight (its answer is the built engine, not cloneable), constant work; run by packages/content/test/search-client.test.ts"
 		},
 		{
+			"id": "packages/content/src/site/code-tick.ts > ticker",
+			"reason": "browser only: one copy button's tick machine, made once per button, constant work; run by packages/content/test/browser/code-chrome.test.ts"
+		},
+		{
+			"id": "packages/content/src/site/code-tick.ts > ticker > <anonymous>~6c869e",
+			"reason": "browser only: one copy's tick (a move, the look shown, its undo deferred), constant work; run by packages/content/test/browser/code-chrome.test.ts"
+		},
+		{
 			"id": "packages/content/src/site/search-client.ts > SearchClient > #connect > onerror",
 			"reason": "browser only: a worker's crash event, one Error made and the client failed, constant work; run by packages/content/test/search-client.test.ts"
 		},
@@ -2969,7 +2977,7 @@
 			"reason": "a worker's end once it is up, or at the cap: one terminate call, constant work; run by packages/content/test/search-client.test.ts"
 		},
 		{
-			"id": "packages/content/src/site/search-client.ts > call:0~f6b5cf > after > failed > data",
+			"id": "packages/content/src/site/search-client.ts > runDef:0~f6b5cf > after > failed > data",
 			"reason": "a machine's timed step: copies one number into the idle state, constant work; run by packages/content/test/search-client.test.ts"
 		},
 		{
