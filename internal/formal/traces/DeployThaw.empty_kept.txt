@@ -1,0 +1,74 @@
+DeployThaw, with the planted bug empty_kept: a store call tried again, after one that failed once it read the record, finds the record lost and leaves it empty: the next build never drops this one's pages
+It breaks Moved.
+
+1. It starts.
+     phase = "unchecked"
+     stage = "none"
+     heard = "none"
+     answers = 0
+     marker = "before"
+     due = TRUE
+     first = "before"
+     warns = 0
+     read = "unread"
+     ids = 0
+     named = {}
+     sends = [p1 |-> "none", p2 |-> "none"]
+     rounds = 0
+     owed = {}
+     producer = TRUE
+2. Request.
+     phase: "unchecked"
+       -> "checking"
+     stage: "none"
+       -> "asking"
+3. Store fails.
+     phase: "checking"
+       -> "unchecked"
+     stage: "asking"
+       -> "none"
+     due: TRUE
+       -> FALSE
+     read: "unread"
+       -> "before"
+4. Wait passes.
+     due: FALSE
+       -> TRUE
+5. Request.
+     phase: "unchecked"
+       -> "checking"
+     stage: "none"
+       -> "asking"
+6. Store loses.
+     marker: "before"
+       -> "none"
+7. Store answers.
+     stage: "asking"
+       -> "sending"
+     heard: "none"
+       -> "other"
+     answers: 0
+       -> 1
+     ids: 0
+       -> 1
+     sends: [p1 |-> "none", p2 |-> "none"]
+       -> [p1 |-> "out", p2 |-> "out"]
+     rounds: 0
+       -> 1
+     owed: {}
+       -> {"p1", "p2"}
+8. Ends.
+     sends: [p1 |-> "out", p2 |-> "out"]
+       -> [p1 |-> "took", p2 |-> "out"]
+9. Ends.
+     sends: [p1 |-> "took", p2 |-> "out"]
+       -> [p1 |-> "took", p2 |-> "took"]
+10. Round ends.
+     phase: "checking"
+       -> "done"
+     stage: "sending"
+       -> "none"
+     sends: [p1 |-> "took", p2 |-> "took"]
+       -> [p1 |-> "none", p2 |-> "none"]
+     owed: {"p1", "p2"}
+       -> {}

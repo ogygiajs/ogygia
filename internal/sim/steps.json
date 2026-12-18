@@ -465,6 +465,24 @@
 			"name": "without the router, a refresh whose loaded code the keep let go loads it again and refreshes"
 		},
 		{
+			"step": "soft refresh: refreshing -> held",
+			"reason": "a refresh whose answer cannot merge while a click navigation is out: the simulator never times a refresh against a navigation in flight",
+			"test": "packages/core/test/browser/soft-refresh-held-under-nav.test.ts",
+			"name": "a refresh whose answer cannot merge while a click navigation loads waits for it: the click lands, nothing reloads (#2894)"
+		},
+		{
+			"step": "soft refresh: held -> idle",
+			"reason": "a held refresh ended by its navigation's page going in: the simulator never holds a refresh",
+			"test": "packages/core/test/browser/soft-refresh-held-under-nav.test.ts",
+			"name": "a refresh whose answer cannot merge while a click navigation loads waits for it: the click lands, nothing reloads (#2894)"
+		},
+		{
+			"step": "soft refresh: held -> refreshing",
+			"reason": "a newer refresh taking over a held one: the simulator never holds a refresh; the SoftRefresh rig's main walks take it",
+			"test": "packages/core/test/browser/formal-soft-refresh-forks.test.ts",
+			"name": "the real soft refresh takes every step of the design SoftRefresh at the rig’s sizes, compared with the design after each, with the bugs today names planted"
+		},
+		{
 			"step": "soft refresh: refreshing -> refreshing",
 			"reason": "a second invalidateAll while the first one's page is still on its way: the sweep met it only by luck (missing from the nightly sweep since #2119 changed what back and forward with nowhere to go do)",
 			"test": "packages/core/test/browser/soft-refresh-twice.test.ts",

@@ -1,0 +1,49 @@
+FormContinuity, with the planted bug snapshots_at_click: the fields are saved at the click, not as the page goes: what the visitor typed while the next page loaded is lost
+It breaks AsLeft.
+
+1. It starts.
+     nav = [out |-> FALSE, to |-> "p1", lands |-> "p1"]
+     store = [p1 |-> 0, p2 |-> 0]
+     window = [open |-> FALSE, page |-> "", rec |-> 0]
+     laps = FALSE
+     navs = 0
+     field = 0
+     screen = "p1"
+     island = "live"
+     left = [p1 |-> 0, p2 |-> 0]
+     last = [kind |-> "start", gave |-> {}]
+     types = 0
+2. Type.
+     field: 0
+       -> 1
+     last: [kind |-> "start", gave |-> {}]
+       -> [kind |-> "type", gave |-> {}]
+     types: 0
+       -> 1
+3. Click.
+     nav: [out |-> FALSE, to |-> "p1", lands |-> "p1"]
+       -> [out |-> TRUE, to |-> "p1", lands |-> "p1"]
+     store: [p1 |-> 0, p2 |-> 0]
+       -> [p1 |-> 1, p2 |-> 0]
+     navs: 0
+       -> 1
+     last: [kind |-> "type", gave |-> {}]
+       -> [kind |-> "click", gave |-> {}]
+4. Type.
+     field: 1
+       -> 2
+     last: [kind |-> "click", gave |-> {}]
+       -> [kind |-> "type", gave |-> {}]
+     types: 1
+       -> 2
+5. Land.
+     nav: [out |-> TRUE, to |-> "p1", lands |-> "p1"]
+       -> [out |-> FALSE, to |-> "p1", lands |-> "p1"]
+     window: [open |-> FALSE, page |-> "", rec |-> 0]
+       -> [open |-> TRUE, page |-> "p1", rec |-> 1]
+     field: 2
+       -> 1
+     left: [p1 |-> 0, p2 |-> 0]
+       -> [p1 |-> 2, p2 |-> 0]
+     last: [kind |-> "type", gave |-> {}]
+       -> [kind |-> "land", gave |-> {1}]

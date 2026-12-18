@@ -1,0 +1,84 @@
+DevtoolsDock, with the planted bug reads_once: the Page tab reads the page once, as it comes on screen: a finding that comes later, or a page the router swaps in, never shows
+It breaks Current.
+
+1. It starts.
+     measures = 0
+     dock = "button"
+     idle = TRUE
+     tab = "lens"
+     moved = FALSE
+     loops = 0
+     shown = [on |-> FALSE, view |-> [page |-> "none", moved |-> FALSE, measures |-> 0]]
+     asked = FALSE
+     navs = 0
+     open = FALSE
+     clicks = 0
+     last = [kind |-> "start", to |-> "none"]
+     page = "p1"
+     want = FALSE
+2. Click.
+     dock: "button"
+       -> "loading"
+     idle: TRUE
+       -> FALSE
+     asked: FALSE
+       -> TRUE
+     clicks: 0
+       -> 1
+     last: [kind |-> "start", to |-> "none"]
+       -> [kind |-> "click", to |-> "none"]
+     want: FALSE
+       -> TRUE
+3. Click.
+     clicks: 1
+       -> 2
+4. Click.
+     clicks: 2
+       -> 3
+5. Lands.
+     dock: "loading"
+       -> "mounted"
+     loops: 0
+       -> 1
+     asked: TRUE
+       -> FALSE
+     open: FALSE
+       -> TRUE
+     last: [kind |-> "click", to |-> "none"]
+       -> [kind |-> "lands", to |-> "none"]
+     want: TRUE
+       -> FALSE
+6. Navigate.
+     moved: FALSE
+       -> TRUE
+     navs: 0
+       -> 1
+     last: [kind |-> "lands", to |-> "none"]
+       -> [kind |-> "navigate", to |-> "p2"]
+     page: "p1"
+       -> "p2"
+7. Navigate.
+     navs: 1
+       -> 2
+     last: [kind |-> "navigate", to |-> "p2"]
+       -> [kind |-> "navigate", to |-> "p1"]
+     page: "p2"
+       -> "p1"
+8. Measure.
+     measures: 0
+       -> 1
+     last: [kind |-> "navigate", to |-> "p1"]
+       -> [kind |-> "measure", to |-> "none"]
+9. Press.
+     tab: "lens"
+       -> "page"
+     shown: [on |-> FALSE, view |-> [page |-> "none", moved |-> FALSE, measures |-> 0]]
+       -> [on |-> TRUE, view |-> [page |-> "p1", moved |-> TRUE, measures |-> 1]]
+     last: [kind |-> "measure", to |-> "none"]
+       -> [kind |-> "press", to |-> "page"]
+10. Measure.
+     measures: 1
+       -> 2
+     last: [kind |-> "press", to |-> "page"]
+       -> [kind |-> "measure", to |-> "none"]
+Then nothing more happens, for ever.

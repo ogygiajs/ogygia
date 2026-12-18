@@ -611,7 +611,7 @@ export class SpaRouter {
 	 */
 	hand_off(url: URL, visit: number, move: HistoryMove, error?: unknown): void {
 		if (this.nav.epoch !== visit) return;
-		this.nav.go('idle');
+		this.nav.go('idle', { handed: url.href });
 		if (error !== undefined) report_thrown(error);
 		this.load_document(url, move === 'push' && location.href !== url.href ? 'assign' : 'replace');
 	}
@@ -704,9 +704,7 @@ export class SpaRouter {
 	}
 
 	invalidateAll(): Promise<void> {
-		return nav().then((n) =>
-			n === STALE ? undefined : n.invalidate_all(this.current_url, () => this.reload())
-		);
+		return nav().then((n) => (n === STALE ? undefined : n.invalidate_all(this)));
 	}
 
 	/** A soft refresh's answer it cannot merge in place: the browser loads the page whole. */

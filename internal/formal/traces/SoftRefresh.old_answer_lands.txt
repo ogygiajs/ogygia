@@ -1,0 +1,34 @@
+SoftRefresh, with the planted bug old_answer_lands: a newer refresh leaves the one before it out: the older answer is merged over the newer refresh's
+It breaks NewestWins.
+
+1. It starts.
+     nav = [kind |-> "idle", to |-> "p1"]
+     again = <<FALSE, FALSE>>
+     said = 0
+     mark = ""
+     shown = [p |-> "p1", by |-> 0]
+     navs = 0
+     screen = "p1"
+     settled = <<FALSE, FALSE>>
+     last = [kind |-> "start", c |-> 0]
+     reloads = [p1 |-> 0, p2 |-> 0]
+     call = <<[st |-> "none", page |-> "", past |-> FALSE], [st |-> "none", page |-> "", past |-> FALSE]>>
+2. Refresh.
+     last: [kind |-> "start", c |-> 0]
+       -> [kind |-> "refresh", c |-> 1]
+     call: <<[st |-> "none", page |-> "", past |-> FALSE], [st |-> "none", page |-> "", past |-> FALSE]>>
+       -> <<[st |-> "out", page |-> "p1", past |-> FALSE], [st |-> "none", page |-> "", past |-> FALSE]>>
+3. Refresh.
+     last: [kind |-> "refresh", c |-> 1]
+       -> [kind |-> "refresh", c |-> 2]
+     call: <<[st |-> "out", page |-> "p1", past |-> FALSE], [st |-> "none", page |-> "", past |-> FALSE]>>
+       -> <<[st |-> "out", page |-> "p1", past |-> FALSE], [st |-> "out", page |-> "p1", past |-> FALSE]>>
+4. Owed by.
+     shown: [p |-> "p1", by |-> 0]
+       -> [p |-> "p1", by |-> 1]
+     settled: <<FALSE, FALSE>>
+       -> <<TRUE, FALSE>>
+     last: [kind |-> "refresh", c |-> 2]
+       -> [kind |-> "page", c |-> 1]
+     call: <<[st |-> "out", page |-> "p1", past |-> FALSE], [st |-> "out", page |-> "p1", past |-> FALSE]>>
+       -> <<[st |-> "merged", page |-> "p1", past |-> FALSE], [st |-> "out", page |-> "p1", past |-> FALSE]>>

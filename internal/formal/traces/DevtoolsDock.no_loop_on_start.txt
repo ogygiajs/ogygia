@@ -1,0 +1,54 @@
+DevtoolsDock, with the planted bug no_loop_on_start: a dock that opens as its code comes in starts no refresh: its Page tab never reads the page again
+It leaves the design stuck.
+
+1. It starts.
+     measures = 0
+     dock = "button"
+     idle = TRUE
+     tab = "lens"
+     moved = FALSE
+     loops = 0
+     shown = [on |-> FALSE, view |-> [page |-> "none", moved |-> FALSE, measures |-> 0]]
+     asked = FALSE
+     navs = 0
+     open = FALSE
+     clicks = 0
+     last = [kind |-> "start", to |-> "none"]
+     page = "p1"
+     want = FALSE
+2. Click.
+     dock: "button"
+       -> "loading"
+     idle: TRUE
+       -> FALSE
+     asked: FALSE
+       -> TRUE
+     clicks: 0
+       -> 1
+     last: [kind |-> "start", to |-> "none"]
+       -> [kind |-> "click", to |-> "none"]
+     want: FALSE
+       -> TRUE
+3. Lands.
+     dock: "loading"
+       -> "mounted"
+     asked: TRUE
+       -> FALSE
+     open: FALSE
+       -> TRUE
+     last: [kind |-> "click", to |-> "none"]
+       -> [kind |-> "lands", to |-> "none"]
+     want: TRUE
+       -> FALSE
+4. Press.
+     tab: "lens"
+       -> "page"
+     shown: [on |-> FALSE, view |-> [page |-> "none", moved |-> FALSE, measures |-> 0]]
+       -> [on |-> TRUE, view |-> [page |-> "p1", moved |-> FALSE, measures |-> 0]]
+     last: [kind |-> "lands", to |-> "none"]
+       -> [kind |-> "press", to |-> "page"]
+5. Measure.
+     measures: 0
+       -> 1
+     last: [kind |-> "press", to |-> "page"]
+       -> [kind |-> "measure", to |-> "none"]

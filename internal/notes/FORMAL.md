@@ -372,35 +372,44 @@ state graph, and after each step compares what the code shows with the design's 
   states. Decide from the docs which one is wrong: the code (a real bug, proved first, below) or
   the design (fix it, and say why in the PR).
 
-| Design        | Rig test                                                        | Sizes                                                  | States | Steps | Walks |
-| ------------- | --------------------------------------------------------------- | ------------------------------------------------------ | ------ | ----- | ----- |
-| RegionWake    | `packages/core/test/browser/formal-region-wake.test.ts`         | 2 regions, 2 visits, 1 leave and 1 render again in all | 23709  | 38233 | 5916  |
-| KeptFacts     | `packages/core/test/formal-kept-facts.test.ts`                  | 1 visitor, 1 write, 1 page view, a keep of 1 tick      | 470    | 3175  | 387   |
-| DevServers    | `packages/compiler/test/formal-dev-servers.test.ts`             | 1 plugin, 2 servers, 1 build                           | 169    | 845   | 118   |
-| CookieCarry   | `packages/core/test/formal-cookie-carry.test.ts`                | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 2688  |
-| Navigation    | `packages/core/test/browser/formal-navigation.test.ts`          | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 1757  |
-| History       | `packages/core/test/browser/formal-history-forks.test.ts`       | 2 pages, 5 steps of the visitor's or the app's         | 7794   | 45335 | 9085  |
-| HistoryPlace  | `packages/core/test/browser/formal-history-place-forks.test.ts` | 5 steps of the visitor's or the app's                  | 10936  | 77447 | 11193 |
-| ScrollHold    | `packages/core/test/browser/formal-scroll-hold.test.ts`         | 2 islands above the saved place, 2 page heights        | 307    | 2013  | 417   |
-| RewriteScan   | `packages/rewrite/test/formal-rewrite-scan.test.ts`             | 7 pieces of markup, 3 elements deep                    | 3476   | 6851  | 2905  |
-| SignedHop     | `packages/federation/test/formal-signed-hop.test.ts`            | 1 call, 2 deliveries, a memory of 1, 2 ticks           | 313    | 1285  | 981   |
-| PeerMount     | `packages/federation/test/formal-peer-mount.test.ts`            | 2 reads, 1 change of the peer, 1 origin, no POST       | 947    | 5511  | 2671  |
-| ThawNotices   | `packages/federation/test/formal-thaw-notices.test.ts`          | 2 peers, 4 tries                                       | 741    | 1937  | 473   |
-| DeployThaw    | `packages/federation/test/formal-deploy-thaw.test.ts`           | 2 peers, 10 rounds                                     | 239    | 314   | 72    |
-| PeerProbe     | `packages/federation/test/formal-peer-probe.test.ts`            | 2 GETs, 1 timer, 1 caller's signal (fixed by design)   | 253    | 666   | 165   |
-| PeerEndpoint  | `packages/federation/test/formal-peer-endpoint.test.ts`         | 2 origins, 1 renewal each                              | 241    | 445   | 91    |
-| Queue         | `packages/machine/test/formal-queue.node.test.ts`               | 2 jobs, 1 place                                        | 554    | 1133  | 408   |
-| Outbox        | `packages/machine/test/formal-outbox.node.test.ts`              | 2 items, 2 tries                                       | 1466   | 2996  | 1528  |
-| Mailbox       | `packages/machine/test/formal-mailbox.node.test.ts`             | 2 handlers, 1 wait each                                | 1492   | 2651  | 1014  |
-| Scope         | `packages/machine/test/formal-scope.node.test.ts`               | 4 scopes, 2 cleanups                                   | 6110   | 11205 | 2268  |
-| Flights       | `packages/machine/test/formal-flights.node.test.ts`             | 2 callers, 2 flights, 2 tries                          | 3739   | 12675 | 4851  |
-| Stage         | `packages/machine/test/formal-stage.node.test.ts`               | 3 steps given                                          | 2506   | 3801  | 871   |
-| World         | `packages/machine/test/formal-world.node.test.ts`               | 3 keys, 2 kept, 3 moves                                | 585    | 584   | 512   |
-| Cache         | `packages/machine/test/formal-cache.node.test.ts`               | 3 keys, 1 pinned, a max of 2, 3 values, 1 stamp        | 2095   | 7403  | 3508  |
-| CacheNotices  | `packages/machine/test/formal-cache.node.test.ts`               | 3 keys, a max of 2, 3 values                           | 9581   | 14392 | 2769  |
-| Registry      | `packages/machine/test/formal-registry.node.test.ts`            | 2 owners, 2 adds                                       | 2302   | 7448  | 2207  |
-| KeyedRegistry | `packages/machine/test/formal-registry.node.test.ts`            | 2 owners, 2 keys, 3 sets                               | 6484   | 15796 | 5536  |
-| Policy        | `packages/machine/test/formal-policy.node.test.ts`              | 4 tries, waits of 0 then 2, a deadline of 7 ticks      | 223    | 280   | 204   |
+| Design            | Rig test                                                          | Sizes                                                  | States | Steps | Walks |
+| ----------------- | ----------------------------------------------------------------- | ------------------------------------------------------ | ------ | ----- | ----- |
+| RegionWake        | `packages/core/test/browser/formal-region-wake.test.ts`           | 2 regions, 2 visits, 1 leave and 1 render again in all | 23709  | 38233 | 5916  |
+| KeptFacts         | `packages/core/test/formal-kept-facts.test.ts`                    | 1 visitor, 1 write, 1 page view, a keep of 1 tick      | 470    | 3175  | 387   |
+| RenderCache       | `packages/core/test/formal-render-cache.test.ts`                  | 1 session and none, 2 calls, a cache of 2 renders      | 751    | 1225  | 837   |
+| FlagDecide        | `packages/flags/test/formal-flag-decide.test.ts`                  | 2 visitors and nobody, 1 request, 2 reads              | 2283   | 4334  | 2016  |
+| DevServers        | `packages/compiler/test/formal-dev-servers.test.ts`               | 1 plugin, 2 servers, 1 build                           | 169    | 845   | 118   |
+| ImageBuildEnd     | `packages/image/test/formal-image-build-end.test.ts`              | 2 app builds, 1 edit                                   | 2186   | 3206  | 893   |
+| ContentCollection | `packages/content/test/formal-content-collection.test.ts`         | 2 visits, 1 edit, 1 drop or end, 1 failure             | 853    | 1781  | 655   |
+| StoredPage        | `packages/postrender/test/formal-stored-page.test.ts`             | 2 GETs, 1 clear                                        | 1293   | 2382  | 569   |
+| CookieCarry       | `packages/core/test/formal-cookie-carry.test.ts`                  | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 2688  |
+| Navigation        | `packages/core/test/browser/formal-navigation.test.ts`            | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 1757  |
+| History           | `packages/core/test/browser/formal-history-forks.test.ts`         | 2 pages, 5 steps of the visitor's or the app's         | 7794   | 45335 | 9085  |
+| HistoryPlace      | `packages/core/test/browser/formal-history-place-forks.test.ts`   | 5 steps of the visitor's or the app's                  | 10936  | 77447 | 11193 |
+| SoftRefresh       | `packages/core/test/browser/formal-soft-refresh-forks.test.ts`    | 2 pages, 2 refreshes, 2 navigations                    | 3488   | 5404  | 1881  |
+| FormContinuity    | `packages/core/test/browser/formal-form-continuity-forks.test.ts` | 2 pages, 2 values typed, 2 navigations                 | 1566   | 4964  | 2208  |
+| PageSheets        | `packages/core/test/browser/formal-page-sheets-forks.test.ts`     | 2 pages, 2 navigations, 1 deferred region              | 334    | 658   | 306   |
+| DevtoolsDock      | `packages/core/test/browser/formal-devtools-dock-forks.test.ts`   | 2 pages, 2 tabs, 3 clicks, 1 finding, 1 navigation     | 358    | 864   | 244   |
+| ScrollHold        | `packages/core/test/browser/formal-scroll-hold.test.ts`           | 2 islands above the saved place, 2 page heights        | 307    | 2013  | 417   |
+| RewriteScan       | `packages/rewrite/test/formal-rewrite-scan.test.ts`               | 7 pieces of markup, 3 elements deep                    | 3476   | 6851  | 2905  |
+| SignedHop         | `packages/federation/test/formal-signed-hop.test.ts`              | 1 call, 2 deliveries, a memory of 1, 2 ticks           | 313    | 1285  | 981   |
+| PeerMount         | `packages/federation/test/formal-peer-mount.test.ts`              | 2 reads, 1 change of the peer, 1 origin, no POST       | 947    | 5511  | 2671  |
+| ThawNotices       | `packages/federation/test/formal-thaw-notices.test.ts`            | 2 peers, 4 tries                                       | 741    | 1937  | 473   |
+| DeployThaw        | `packages/federation/test/formal-deploy-thaw.test.ts`             | 2 peers, 10 rounds                                     | 676    | 1147  | 319   |
+| PeerProbe         | `packages/federation/test/formal-peer-probe.test.ts`              | 2 GETs, 1 timer, 1 caller's signal (fixed by design)   | 253    | 666   | 165   |
+| PeerEndpoint      | `packages/federation/test/formal-peer-endpoint.test.ts`           | 2 origins, 1 renewal each                              | 241    | 445   | 91    |
+| Queue             | `packages/machine/test/formal-queue.node.test.ts`                 | 2 jobs, 1 place                                        | 554    | 1133  | 408   |
+| Outbox            | `packages/machine/test/formal-outbox.node.test.ts`                | 2 items, 2 tries                                       | 1466   | 2996  | 1528  |
+| Mailbox           | `packages/machine/test/formal-mailbox.node.test.ts`               | 2 handlers, 1 wait each                                | 1492   | 2651  | 1014  |
+| Scope             | `packages/machine/test/formal-scope.node.test.ts`                 | 4 scopes, 2 cleanups                                   | 6110   | 11205 | 2268  |
+| Flights           | `packages/machine/test/formal-flights.node.test.ts`               | 2 callers, 2 flights, 2 tries                          | 3739   | 12675 | 4851  |
+| Stage             | `packages/machine/test/formal-stage.node.test.ts`                 | 3 steps given                                          | 2506   | 3801  | 871   |
+| World             | `packages/machine/test/formal-world.node.test.ts`                 | 3 keys, 2 kept, 3 moves                                | 585    | 584   | 512   |
+| Cache             | `packages/machine/test/formal-cache.node.test.ts`                 | 3 keys, 1 pinned, a max of 2, 3 values, 1 stamp        | 2095   | 7403  | 3508  |
+| CacheNotices      | `packages/machine/test/formal-cache.node.test.ts`                 | 3 keys, a max of 2, 3 values                           | 9581   | 14392 | 2769  |
+| Registry          | `packages/machine/test/formal-registry.node.test.ts`              | 2 owners, 2 adds                                       | 2302   | 7448  | 2207  |
+| KeyedRegistry     | `packages/machine/test/formal-registry.node.test.ts`              | 2 owners, 2 keys, 3 sets                               | 6484   | 15796 | 5536  |
+| Policy            | `packages/machine/test/formal-policy.node.test.ts`                | 4 tries, waits of 0 then 2, a deadline of 7 ticks      | 223    | 280   | 204   |
 
 The server's rig, KeptFacts, runs in Node, in core's `node` project: the code it walks is ogygia's
 handle and the page render's kept facts, which need no browser. Its plans are drawn in the test
@@ -424,6 +433,39 @@ two visitors. Its forks and its walks told apart (`formal-kept-facts-forks.test.
 `formal-kept-facts-apart.test.ts`, together about 30 s) run in the `formal-rig` job's first part,
 beside the browser's, and are left out of every other run as theirs are.
 
+The render cache's rig, RenderCache, runs in Node beside it and walks the real `cached_render`. Each
+call is the rig's own, with a signal and a report of its own, and its render waits at a gate the
+rig opens with the design's outcome (it rejects as its signal aborts, as the endpoint's render gate
+does). A render that reads the visitor reads a cookie through the open read set. Each render's
+HTML is a string of its own length (half the cache's 64 MB, less its call's number, so two fit;
+one too heavy is longer than the whole cache), shared slices of one run of text, so what a call got
+is told by identity at no cost. Time moves as KeptFacts' rig moves it: each ask a millisecond short
+of the ttl since the first render kept in this tick, a tick to the ttl since the last. After each
+step it compares what each call holds (pending, its HTML, null, a render's throw, or its own
+signal's reason), what it was told, how many times each call's render ran and, for a flight's
+render, whether its signal aborted, and what `render_cache_get` gives for every session. Its sizes
+(one session and none, two calls) walk in about 2 s on every pull request; three calls and two
+sessions are the `bug_sizes` of `unbounded` and `evicts_newest`. Its forks and its walks told apart
+(`formal-render-cache-forks.test.ts`, `formal-render-cache-apart.test.ts`, about 30 s, most of it
+drawing plans) run in the `formal-rig` job's first part with KeptFacts'.
+
+The flags' rig, FlagDecide, runs in Node in the flags' own tests and walks the real `flag()` and
+`prime_flags`. Each walk starts from a fresh copy of the flags module (the source's failing streak
+and the said-once messages belong to the process), with one flag weighted one to one, and a
+source, an override gate and an exposure sink of the rig's own (`batch: { max: 1 }`, so each
+exposure goes out at once). A request is primed as the plugin primes it; its source call waits on a
+gate the rig opens with the design's answer, rejects with an error of the request's own, or never
+settles, and the deadline passes when the rig moves the fake clock by it. A read builds its context
+from the design's choice: a visitor whose id the docs' hash puts in the design's bucket (or none),
+`?og-exp` in its URL, a gate that refuses it, a claim carried on the request. After each step it
+compares what the source was asked, whether each prime returned, what the request keeps of the
+source, what the last read answered, the marks per visitor, the decision recorded, the exposures
+sent and their variant, the gate's calls, and every `flags_source_failed` (by request and kind) and
+`flags_source_unprimed` said. Its sizes (one request) walk in about 4 s on every pull request; two
+requests are the `bug_sizes` of `not_sticky`, `said_each_failure` and `said_each_early`. Its forks
+and its walks told apart (`formal-flag-decide-forks.test.ts`, `formal-flag-decide-apart.test.ts`,
+about 20 s) run in the `formal-rig` job's fourth part.
+
 The compiler's rig, DevServers, runs in Node too, in the compiler's own tests: the code it walks is
 the `ogygia()` plugin's dev hooks, called the way Vite calls them (`config`, `configResolved`,
 `configureServer`, a server's HTTP server closing or Vite ending its environments' bundles, the load
@@ -437,6 +479,54 @@ servers, so a late load has an older and a newer open server to pick from) and i
 are few (about 43,000 steps, 4 s in all), so the one test file `formal-dev-servers.test.ts` runs
 them all in the compiler's `check`, on every pull request, and the compiler's `check` reads the
 formal area (its `turbo.json`).
+
+The stored page's rig, StoredPage, runs in Node in postrender's own tests: the code it walks is
+postrender's server half (`page`, `response` and `done` in `packages/postrender/src/server.ts`), with
+the page's flight, `store_render`, the self-evict outbox and `invalidate` in
+`packages/postrender/src/registry.ts`. Each walk installs a fresh store of the rig's own. Every call
+it gets for the page is held: the rig lands it (a get reads, a put writes, an evict deletes) and
+answers it later, each at the design's own step, so a get can read before a take-back lands and
+answer after it; calls for any other key (the deploy check's build marker) answer at once. A
+request's render waits on a gate the rig opens at the design's step and renders the version the
+clears started so far make. After each step it compares the store calls the code sent (by request
+or clear, and by kind), where each request stands (asking the store, waiting, rendering, writing),
+how each was answered (the `x-ogygia-postrender` header and the version it got), what the store
+keeps, the clears answered, and any warning. Its walks (about 1 s) run in postrender's `check` on
+every pull request, which reads the formal area (its `turbo.json`); its forks and its walks told
+apart (`formal-stored-page-forks.test.ts`, `formal-stored-page-apart.test.ts`, about 2 s) run in the
+`formal-rig` job's first part.
+
+The content collection's rig, ContentCollection, runs in Node in the content package's own tests:
+the code it walks is `Collection` (`packages/content/src/collection-base.ts`), built in a module run
+of the rig's own (`defineRun`), so starting that run again replaces it. Each walk builds a fresh
+collection. Its source is the rig's: `init` and `refs` wait on a gate the rig opens with the
+design's outcome (`refs` answers the version the source had when it was called), and `live` gives an
+iterator whose pulls the rig answers only when the design's loop takes them (a change, a drop, or
+the end); changes made while none is pulled fold into one. The retry's wait is a fake timer the
+rig moves only at the design's own step. After each step it compares the source calls the code made
+(init, each visit's read and the version it reads, each subscription), the open connections, the
+retries waiting, the catalog, every `content_live_source_failed` said (and nothing else), and how
+each read of the collection settled. Its walks (about 0.5 s) run in the content package's `check`
+on every pull request, which reads the formal area (its `turbo.json`); its forks and its walks told
+apart (`formal-content-collection-forks.test.ts`, `formal-content-collection-apart.test.ts`, about
+a second) run in the `formal-rig` job's first part.
+
+The image build end's rig, ImageBuildEnd, runs in Node in the image package's own tests: the code it
+walks is `BuildEnd` (`packages/image/src/vite/build-end.ts`), called the way the plugin's hooks call
+it (`open` and `close` with each app build's own context, `leg()` and `start()` as the server leg
+starts and again on each edit, `written()` as it is written). Each walk starts from a fresh
+`BuildEnd`. The end it is handed is the rig's own, the stand-in for `write_built`: it waits on a gate
+the rig opens with the design's outcome, then points its leg's pages at their files (or, failing
+under watch, removes those that still hold the mark, as the plugin's `writeBundle` does), names a
+file, and returns or throws. Kit is the rig's too, as main's Kit is: one output folder for the
+builder, its prerender marking the pages unless the leg's last `start()` answered late, its adapter
+publishing the folder, and nothing heard when another plugin's `writeBundle` fails. After each step
+it compares what `open` and each settled hook answered, which leg's end runs and what it was handed
+(late, and whether it got earlier names), the folder, what the adapter published, and every
+`image_owed_end` said (and nothing else). Its walks (about 0.5 s) run in the image package's
+`check` on every pull request, which reads the formal area (its `turbo.json`); its forks and its
+walks told apart (`formal-image-build-end-forks.test.ts`, `formal-image-build-end-apart.test.ts`,
+about a second) run in the `formal-rig` job's first part.
 
 The cookie carry's rig, CookieCarry, runs in Node too, in core's `node` project: the code it walks
 is `CookieCarry` (`packages/core/src/server/cookie-carry.ts`) on a request whose cookies are Kit's
@@ -528,6 +618,113 @@ shortcut taken away (a Back onto the page's own entry, from one the app pushed, 
 with the place left as it was on that entry (the router stays off the page it is on); each was
 caught.
 
+The soft refresh's rig, SoftRefresh, runs in the browser too, in Chromium alone: the code it walks is
+a real `SpaRouter`, one of each walk's own, started as the Navigation rig starts it. The app's steps
+are real: `invalidateAll()` on the router, and a click on a link to the other page. Each page fetch
+is held until the design answers it, and each kind of answer is one of several, picked by the
+walk's number: an ogygia page (its head carries a meta naming the refresh that fetched it); a page
+a refresh cannot merge (a page that is not ogygia's, a Kit csr=true page, an ogygia page redirected
+to another page); no page (a failed fetch, a non-2xx Kit page or page that is not ogygia's); and,
+for the navigation, a page the router will not render (a page that is not ogygia's, a Kit csr=true
+page, a failed fetch). An aborted fetch fails as the browser's does, and the navigation's fetch
+that a refresh's cache bump aborts and asks again is held as the navigation's. A navigation's page
+the router renders is built and held at its task yield (the boot link's `yield_task`, its last
+wait before the commit) until the design's commit step, so refreshes start, merge and reload
+between its answer and its commit. The router's `reload` and `load_document` (its hand-off to the
+browser) are the stand-ins: the rig counts each, and the page stays. After each step it compares
+the page on screen, what the head says it is of, the navigation machine's state, the soft refresh
+machine's, the fetches out, the reloads asked, the pages handed to the browser, the
+`soft_refresh_failed` words, and which callers' promises settled (a refresh that ended settles a
+few microtasks later in the code, so its promise is held to the design at the design's step that
+settles it). A walk's end fails out loud when a refresh's promise or the navigation never settles.
+Its walks at the rig's sizes (1016 walks, 6 s), its forks (1258 walks, 6 s) and its
+walks told apart run in `formal-rig`, none in `check` (`formal-soft-refresh-forks.test.ts` holds
+the walks at the rig's sizes, in the job's first part); `soft-refresh.ts` joins the router's rig
+code as that job's input. It was proved by breaking the real code by hand: a navigation's commit
+that leaves the refresh's machine as it was (a refresh still out once the next page went in) was
+caught at the navigation's step; a refresh that merges a page redirected to another page, and one
+that reloads for a non-2xx Kit answer, were each caught at the refresh's answer.
+
+The form continuity rig, FormContinuity, runs in the browser too, in Chromium alone: the code it
+walks is the real `snapshot_forms` and `arm_form_restore`, called by a real `SpaRouter`'s commit,
+one of each walk's own, started as the soft refresh's rig starts it, under a path of the walk's own
+(the store of saved fields is the module's, so an earlier walk's are never this walk's). Both pages
+of a walk have that one path and differ by their query (`?p=p1`), so a field kept under the path
+alone lands on the other page. Each page is one island with one text field. The visitor's steps are real: a value typed into the field, the
+field cleared, a click on a link. Each page fetch is held until the design lands it, then answered
+with the page it lands on (redirected when that is not the page asked), its island hydrated already
+or still waking. The boot link's morph is off, so the swap brings each page's own markup. An island
+wakes as the runtime wakes one: marked hydrated, it says `ogygia:hydrated`. The restore window's
+timer (a timer of `RESTORE_WINDOW_MS`, now exported for the rig, set while `arm_form_restore`
+runs) is held and fired at the design's step that closes the window; every other timer is the
+browser's. After each step it compares the page on screen and the address, the field's value,
+whether the island is hydrated, the navigation machine's state, the page fetches out, the restore
+window's timers pending and the `ogygia:hydrated` listeners `arm_form_restore` added that are still
+on the document (a timer that fires and leaves the window listening differs). Its walks
+at the rig's sizes (2208 walks, 8 s), its forks (2864 walks, 11 s) and its walks told apart run in `formal-rig`, none in
+`check` (`formal-form-continuity-forks.test.ts` holds the walks at the rig's sizes, in the job's
+first part); `form-continuity.ts` joins the router's rig code as that job's input. It was proved by
+breaking the real code by hand: no restore of an island hydrated as the page goes in, no
+`ogygia:hydrated` listener, a page left with its field as the server sent it that keeps what was
+saved, a window the next page leaves open when it has no fields saved, and the router arming the
+restore under the address asked rather than the page it landed on, `document_key` reading
+`url.pathname` alone, the router keying the store by path alone, a hydrated listener added by hand
+that the window's close leaves in place, and #2898 put back (its walk then gives the saved field
+over what was typed, where the design gives nothing); each was caught.
+
+The page sheets rig, PageSheets, runs in the browser too, in Chromium alone: the code it walks is
+the real navigation's build and commit (`restorer_in` and `merge_head`, `router-nav.ts`), run by a
+real `SpaRouter` of each walk's own, and the real restorer (`restore` and `restore_adopt`,
+`packages/rewrite/src/restore.ts`), as the page's `__og_restore` and `__og_restore_adopt`. Each walk
+keys its page sheets by the walk, so nothing an earlier walk left in the head, or the restorer kept,
+is this walk's. Each page lists one page sheet, in its head or (on odd walks) inline in its body,
+and one element whose shadow root names it; the first page is restored by the real restorer. The
+visitor's click on a link is real, and the app's `goto` to the page on screen calls the navigation
+off. A deferred region's sheet is lifted by the real restorer from answer markup put in the page.
+Each page fetch is held until the design answers it; the page's restorer is in, or loading
+(`__og_restore_ready`) until the design lands it or fails it (a load that settles with no
+restorer, or, on odd walks, rejects); the restorer wait's timer (a timer of `RESTORER_WAIT_MS`, now
+exported for the rig) is held and fired at the design's step; the build is held at its task yield
+until the design's commit. The browser's load of a page given to it is counted, and the page stays.
+After each step it compares the page on screen and the address, the navigation machine's state, the
+page fetches out, the restorer waits' timers pending, the builds held, the pages given to the
+browser, each page sheet's copies in the head and how many of them the page owns, and whether the
+element on screen has its sheet. Its walks at the rig's sizes (306 walks, under a second), its forks
+(252 walks, under a second) and its walks told apart run in `formal-rig`, none in `check`
+(`formal-page-sheets-forks.test.ts` holds the walks at the rig's sizes, in the job's first part).
+The rig takes the wait's length from the code (`RESTORER_WAIT_MS`), so the 3 s the promise names is
+held by its own test, `router-restorer-wait.node.test.ts`; rewrite's `restore.ts` joins the router's
+rig code as that job's input. It was proved by breaking the real code by hand: the restorer's head
+step moving an incoming page's sheets into the head on screen, the commit's merge ignoring a copy a
+deferred region lifted, `sheet_for` reading only the head on screen, the restorer wait with no
+timer, and a failed restorer load counted as in; each was caught.
+
+The devtools dock's rig, DevtoolsDock, runs in the browser too, in core's browser project (core's
+tests read devtools' source): the code it walks is the real launcher (devtools `ui.ts`), the real
+dock (`Devtools.svelte`, mounted by the real `mount_app`) and its real Page tab (`PageTab.svelte`,
+reading the page through the real `read_page`, a real page beacon and the real hook record). Each
+walk loads a launcher of its own (`ui.ts` under a query of the walk's, so its one dock is the walk's),
+installed as the dev server's boot installs it, with no layout saved and the beacon started again.
+The visitor's steps are real: a click on the launcher (the plain button before the dock's code is
+in, the dock's own after) and a press on a tab. The world's steps are the rig's: the dev server's own
+load waits on its timer and the browser's idle callback (a second timer where WebKit has none), each
+held until the design's idle step; the dock's code download is held (a stand-in for `import_again`,
+the one module the rig mocks) until the design lands it or fails it; the dock's 0.7 s refresh is held
+and fired at the design's refresh; a finding comes as a warning the rig hands to the real beacon
+(`beacon_warning`, a code of its own: no real Svelte warning is raised), and the router's swap as the `navigated` hook the dock's record keeps (a tick of the clock
+after the last finding, so the swap cuts it off as a real one does). After each step it compares the
+launcher (its button and label, the download out, the dock mounted), the dev server's load still to
+come, whether the window is open, the refreshes running, the tab pressed, and, while the Page tab is
+on screen, the page its note names and how many of the page's findings since its swap it lists; a
+failed download must say `devtools_dock_load_failed` once and the button must come back (the fresh
+URL of the next ask is `import_again`'s, which the rig mocks). Its walks at the rig's sizes (244 walks,
+3 to 4 s), its forks (560 walks, about 7 s) and its walks told apart run in `formal-rig`, none in
+`check` (`formal-devtools-dock-forks.test.ts` holds the walks at the rig's sizes, in the job's first
+part); they pass in all three engines. The dock's code (`ui.ts`, `ui-app.ts`, `Devtools.svelte`,
+`PageTab.svelte`, `page.ts`, the hook record and the beacon) is that job's input. It was proved by
+breaking the real code by hand: the Page tab's read not keyed on the refresh, a close that leaves the
+refresh running, and a dock that opens only for a press its code lands under; each was caught.
+
 The scroll hold's rig, ScrollHold, runs in all three engines, in core's browser project: the code it
 walks is the real `hold_scroll` (`router-nav.ts`) on a page the rig builds, islands above the saved
 place that wake on load, then a block whose height the rig sets so the page scrolls short of the
@@ -606,19 +803,21 @@ at once and is not the design's. The realm's timers and clock are the rig's (`Ti
 `formal-rig.ts`), and its random is 0, so each wait between tries must be one timer of the policy's
 wait after that try. The clock keeps each peer's own time, as each send runs on its own and the
 policy's deadline counts from its start: a try never answered moves its peer's time on by the try's
-5 s before its timer fires, and a wait ends when it is due. After each step it compares each peer's tries and whether one is out, the
-notice's id on each, what each receiver applied, each `federation_thaw_notice_failed` by the peer it
+5 s before its timer fires, and a wait ends when it is due. After each step it compares each peer's
+tries and whether one is out, the notice's id on each, what each receiver applied, each `federation_thaw_notice_failed` by the peer it
 names, the timers pending (each send's deadline, and its wait), and the peers the broadcast's answer
 names. The DeployThaw rig walks the real `deploy_thaw_check` and its `deploy thaw` machine: an app
 that exposes a table or one that exposes nothing, a request a call of `deploy_thaw_check`, the store
-the rig's `lastBuild` hook, which keeps its record of the last build as postrender's does (the build
-before, this build, none): each call is held until the step answers it from the record and moves the
-record, or throws, before the record moved or after (its write landed and its answer was lost), and
-each peer's send the outbox's `put`, held until the step ends it taken or given up (the
+postrender's own `lastBuild` (its deploy check) over a memory store whose build marker holds the
+build before, this build, or none: each call is held until the step runs postrender's check, with
+the store answering, every store call failing, every call after the marker's read failing (its
+evict or its write), or the marker's write landing and then throwing (its answer lost); a newer
+build deploying is the rig writing that build in the marker, as its instance would, and the store
+losing its record is the rig evicting the marker; and each peer's send the outbox's `put`, held until the step ends it taken or given up (the
 outbox's own tries are ThawNotices'). The wait after a try passes by moving the rig's clock to 30 s
 after the check that left the thaw to be tried again ended. After each step it compares the
-machine's state and the thaw it owes (heard through `observe()`), the store's calls, each peer's
-sends, the notice ids sent, the first request's promise, and each
+machine's state and the thaw it owes (heard through `observe()`), the store's calls, the build its
+marker holds, each peer's sends, the notice ids sent, the first request's promise, and each
 `federation_deploy_thaw_undelivered` with the peers it names; then it makes a request the design
 does not count, which must join the check running, or start nothing once done or a millisecond
 before the wait passed. Where the design takes a step of the code's own that no input starts (an app
@@ -627,7 +826,9 @@ same run of microtasks, so the rig compares after it. Both rigs' walks take unde
 federation's `check`; their forks and walks told apart (`formal-thaw-notices-forks.test.ts`,
 `formal-thaw-notices-apart.test.ts`, `formal-deploy-thaw-forks.test.ts`,
 `formal-deploy-thaw-apart.test.ts`, a few seconds in all) run in `formal-rig` and are left out of
-every other run, and the code they drive (`federate.ts`, `hop.ts`, `serve.ts`) is that job's input.
+every other run, and the code they drive (`federate.ts`, `hop.ts`, `serve.ts`, and postrender's
+`server.ts` and `registry.ts`) is that job's input. DeployThaw's walks end only once the check is
+done, so a check tried again after a store that failed is walked to its answer.
 
 The federation's probe and endpoint rigs, PeerProbe and PeerEndpoint, run in Node, in the
 federation's own tests. The PeerProbe rig calls the real `probe_peer` (behind `probePeer`) with a
@@ -660,11 +861,6 @@ listener left on the signal; the endpoint's renewal dropped, made twice or witho
 that stops, a 204 that fails, a 404 or a redirect that moves on, an ask that outlives the request or
 waits another length, a visitor who left whose hole asks on, and a 500 for the hole's 502. Each was
 caught.
-`put_lands_lost` (#2853, fixed by #2854: a store whose write of this build landed and whose answer
-was then lost is asked again on the retry, hears this build, and the thaw is never sent) is in the
-DeployThaw rig's `unseen`: the rig's store answers from what it read before its record moved, as the
-`lastBuild` contract says, so the federation code takes the same steps either way. Postrender's own
-check is held to it by `packages/postrender/test/deploy.test.ts`.
 
 The machine's rigs, Queue, Outbox and Mailbox, run in Node, in `@ogygia/machine`'s own tests
 (`*.node.test.ts`, so the browser runs leave them out), and that `check` reads the formal area
@@ -820,13 +1016,18 @@ listed in the rig's `unseen`, with why; every other one the rig must tell, so a 
 really has cannot sit outside `today`.
 
 Only a model with a `rig` has its `today` held to the code. Every other model says why it has none
-(`unrigged`), and its `today` is what was read from the code by hand, which nothing checks. The
+(`unrigged`), and its `today` is what was read from the code by hand, which nothing checks. Even a
+rig holds a `today` bug only as far as its own stand-ins let the code differ: ImageBuildEnd's two
+(`shared_output`, `other_write_unheard`) hold through the rig's own Kit, which has one output folder
+by construction and hears nothing from another plugin's failed `writeBundle`, so they are assumed
+from Kit's behavior, not held to the code. A `today` entry's `note` says so. The
 type says it (a model has a `rig` or an `unrigged`, never both, never neither), and `pnpm formal`
-prints which, per model. Today RegionWake, KeptFacts, DevServers, CookieCarry, Navigation, History,
-HistoryPlace, ScrollHold, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint, Queue,
-Outbox, Mailbox, Scope, Flights, Stage, World, Cache, CacheNotices, Registry, KeyedRegistry and
-Policy have a rig: the other machine models, RegionHole, PageRetry, HydrateDrain and PageLookup are
-unrigged.
+prints which, per model. Today RegionWake, KeptFacts, RenderCache, FlagDecide, DevServers, ImageBuildEnd, ContentCollection, StoredPage,
+CookieCarry, Navigation, History, HistoryPlace, SoftRefresh, FormContinuity, PageSheets, DevtoolsDock,
+ScrollHold, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint,
+Queue, Outbox, Mailbox, Scope, Flights, Stage, World, Cache, CacheNotices, Registry, KeyedRegistry
+and Policy have a rig: the other machine models, RegionHole, PageRetry, HydrateDrain and PageLookup
+are unrigged.
 
 ## Read a trace
 
@@ -995,8 +1196,9 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   `app_calls`, with `APP_CODE` keeping the kinds apart from it. The router's and the server's
   designs (later rounds) call app code of other shapes (a load, a hook, a handler): they generalise
   `APP_MOVES` to their own moves, and derive from the design whether it calls app code at all.
-  The server core's designs (KeptFacts, PageLookup) call none the run needs to hold: each step of
-  KeptFacts is a request the app sends, and a page load that PageLookup waits on is the upstream's
+  The server core's designs (KeptFacts, RenderCache, PageLookup) call none the run needs to hold:
+  each step of KeptFacts is a request the app sends, a render RenderCache runs only returns or
+  throws (what it reads is its outcome), and a page load that PageLookup waits on is the upstream's
   step, owed to end and never inside another.
 
 ## The server core's designs
@@ -1021,6 +1223,33 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   replaces facts at the address it kept them (one page view per visitor: two made 538794 states,
   41 s), more than one page, or what a hit renders (its parse, the lookup's mask, the keys checked
   against the build: `render-page-kept.test.ts`).
+- **RenderCache** (`designs/RenderCache.tla`, from the JSDoc of `cached_render` and
+  `render_cache_key` in `packages/core/src/server/render-cache.ts` and the flags docs'
+  caching page): calls for one region, one after another, each under its visitor's session key (or
+  none) and cached or dynamic, that hit what is kept, join the render in flight for their key, or
+  open the key's flight; a call waiting on a flight that leaves; a render (owed) that ends with
+  HTML, HTML that read the visitor, null, a throw, or HTML heavier than the cache; and a whole ttl
+  passing. It says a call's answer was rendered for its own key (`OwnKey`), a dynamic call renders
+  its own and its render is never kept or shared (`RendersOwn`, `NeverShared`), calls wait on one
+  render of a key at most and a cached call for a key rendering joins it (`OneInFlight`, `Joins`),
+  null and a throw are never kept and every call that joined a render gets what it gave
+  (`NeverKept`, `SharedAlike`), a flight's signal aborts exactly when no call waits on it
+  (`StopsWhenAllLeft`), a render that read the visitor is kept only under a session and a visitor
+  with none gets only their own (`KeptOnlyNamed`, `OwnVariant`), the weight kept stays in bound and
+  the least recently used goes first (`Bounded`, `LeastRecentFirst`), a call for a key kept is
+  answered at once with it and only within the ttl (`HitsWhenKept`, `WithinTtl`), each call that
+  answers or fails is told `hit`, `miss` or `none` once, as the JSDoc says (`Told`), and every call
+  waiting ends (`Settles`). 33674 states, twenty planted bugs. `today` is empty: a call whose
+  render was too heavy to keep is told `none`, not `miss` (`over_told_miss` plants the old bug,
+  #2905), and a call whose own render runs alone (a dynamic hole, or one that joined a render that
+  read another visitor) and throws is told `none` as the JSDoc says (`alone_fail_untold` plants the
+  old bug, #2904). The dynamic call asks under the key `""` only: only `dynamic_joins` and
+  `dynamic_kept` read its key. It does
+  not say: `render_cache_clear`, the 500 entries (the bytes bind first), a region or props apart
+  from the session (each its own key field), a call with no signal (Flights), a dynamic call that
+  leaves, page.data and page facts as reads a key does not cover (the visitor's read stands for
+  them), the `cache-control` the endpoint sends (not the cache's), or a deploy (the cache is the
+  process's memory, so a new build starts empty).
 - **PageLookup** (`designs/PageLookup.tla`, from the changelogs of #2372 and #2419, the JSDoc of
   `PAGE_LOOKUPS_AT_ONCE` and `PAGE_LOOKUP_WRITE_OFF_MS`, and the words of
   `outside_page_lookups_stuck` and `outside_page_lookup_written_off`): renders outside their page
@@ -1168,6 +1397,78 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   entry to the copy's address, and a later step onto the copy, once the app wrote over it, then
   keeps the page without asking the guard
   ([#2887](https://github.com/ogygiajs/ogygia/issues/2887)).
+- **SoftRefresh** (`designs/SoftRefresh.tla`, from the JSDoc of `packages/core/src/runtime/soft-refresh.ts`
+  and of `invalidate_all` in `router-nav.ts`, and the core changelog): the soft refresh
+  (`invalidateAll`) beside a click navigation. The app calls `invalidateAll()`, and the visitor
+  clicks a link to another page. A refresh fetches the page on screen and ends the one before it;
+  its answer is an ogygia page it merges, a page it cannot merge (it reloads, unless the guard's
+  mark says it reloaded that page moments ago, then it says `soft_refresh_failed`), or no page (it
+  says `soft_refresh_failed`). The navigation's answer is a page the router builds, then commits
+  (two steps: refreshes start, merge and reload between them), or a page it hands to the browser.
+  The navigation's page going in ends every refresh still out or held. A hand-off ends every
+  refresh held with `soft_refresh_failed` (`hand_off`: "the navigation is the browser's", so the
+  page a held refresh waits for never comes), and a page a refresh out at the hand-off cannot merge
+  ends that refresh with the same word (a reload would cancel the load), even once the browser kept
+  the page (a download, a 204: the refresh cannot tell, and the page keeps its old data); a refresh out at the hand-off goes on (only a navigation's commit ends
+  one), and one begun after the browser kept the page reloads as before any click. It
+  says a refresh never cancels a navigation out, the router's or the browser's load of a page
+  handed to it, by ending it or by a reload under it (`NeverCancels`), the head and data are of the page on screen (`OfPageOnScreen`), a refresh out
+  fetches the page on screen (`FetchesOnScreen`), an answer merged is the newest refresh's
+  (`NewestWins`), a refresh not ended ends merged, reloaded or with a word (`NeverQuiet`), a page
+  reloads at most once (`ReloadsOnce`), and each caller's promise settles (`Settles`: a hand-off
+  that left a held refresh waiting, `held_past_hand_off`, breaks it). The design leaves a page it
+  cannot merge, while a navigation is out, to the navigation (`held`), as the code does: a reload
+  under it, the router's navigation or the browser's, lost the visitor's click (`reload_under_nav`,
+  [#2894](https://github.com/ogygiajs/ogygia/issues/2894)). It does not say: the ten
+  seconds of the reload guard (every step is within them; the guard's one mark is the last page
+  reloaded, so a third refresh could reload a page again after another page's reload, which two
+  refreshes cannot reach), the reload's own load of the page, a refresh begun after a hand-off and
+  before the browser loads its page or keeps the one on screen (the code reloads a page it cannot
+  merge then, over that load), a click while a navigation is out, a Back or
+  Forward, a click its guard cancels (the guard runs before the navigation is out), an error answer
+  that is not ogygia's, devalue that fails to load, or the router-less page (`router: false`, the
+  same `invalidate_all` with the address bar for the page on screen).
+- **FormContinuity** (`designs/FormContinuity.tla`, from the JSDoc of `snapshot_forms` and
+  `arm_form_restore` in `packages/core/src/runtime/form-continuity.ts` and the core changelog): form
+  continuity across the SPA router's navigations. Each page has one island with one field, the same
+  island on every page (the worst case: a field kept under one page could land in another's). The
+  visitor types into a hydrated island's field or clears it, and clicks a link; the server's answer
+  may redirect it. The page goes in in one step (the network's answer and the router's commit are
+  the world's, so nothing owes them): the field left is saved under the page's path and query, or
+  the page's saved field is dropped when the field holds what the server sent; the body is swapped;
+  the restore is armed for the page it lands on, giving an island hydrated already its field at
+  once and, when the page has one saved, opening the restore window for islands that wake later,
+  until its timer closes it. The visitor may type before the island wakes, and a wake gives nothing
+  to a field changed since the server sent it. It says a value given back on a page is the one the visitor left there
+  last (`AsLeft`: two pages that differ by their query, a redirect, a field cleared, and typing
+  while the next page loads each break it when planted), an island hydrated as its page goes in, or
+  waking while the window is open, gets its field back, and one waking after gets nothing
+  (`WhileOpen`), the window open is the page on screen's (`EndsWhenLeft`,
+  [#235](https://github.com/ogygiajs/ogygia/issues/235)), the window closes (`Closes`), and a
+  restore never writes over what the visitor typed (`KeepsNewer`,
+  [#2898](https://github.com/ogygiajs/ogygia/issues/2898): an island woken in the window that gets
+  the saved field over what was typed into it before it woke breaks it when planted). It does not say: which fields are kept (kinds, secrets and `autocomplete`, held
+  by the form-continuity unit tests), which island and copy a field goes back to
+  (`form-restore-region-identity.test.ts`), the input and change events a restore fires (app code),
+  the twenty pages the store keeps, the morph that keeps an island live across the swap with its
+  field, an island that says `ogygia:hydrated` again (a remount: the same check as a wake), a navigation handed to the browser, a click while a navigation is out, a soft
+  refresh, or a Back or Forward (the same commit as a click).
+- **PageSheets** (`designs/PageSheets.tla`, from the core and rewrite changelogs of #2416): a page's
+  own sheets (`data-og-head`) across the SPA router's navigations. Each page lists one page sheet
+  and one element whose shadow root names it. A deferred region may lift any page's sheet into the
+  head, unowned, unless a copy is there. The visitor clicks a link to the other page, and the app
+  may call the navigation off. The answer comes: the build waits for the page's restorer while it
+  loads, and the browser takes the navigation when the restorer failed; while it waits, the
+  restorer may land or fail, or the 3 s timer fires. The restorer keeps the incoming page's sheets
+  in that page's own head and finds each element's sheet there; the commit adds the sheet unless a
+  copy is in the head, and lets the sheet the page left owned go. It says a sheet the incoming page
+  brought is in the head only once that page is on screen (`InOwnHead`), no sheet has two copies
+  (`OneCopy`), the element on screen has its sheet (`Finds`), a navigation whose restorer did not
+  come is a full page load (`FullLoad`), and the wait ends (`Ends`). Main keeps every promise: no
+  bug found. It does not say: stylesheet links (preloaded inert before the swap), a sheet a region
+  places through the runtime (`place_sheet`, owned by the page), the `:is()`-free selector itself
+  (only an older engine tells it apart), a template and a style under one key, the view
+  transition, or a Back or Forward.
 - **ScrollHold** (`designs/ScrollHold.tla`, from the JSDoc of `hold_scroll` and `SCROLL_HOLD_MS` in
   `packages/core/src/runtime/router-nav.ts` and the router docs' page swaps): a Back or Forward's
   hold on where its page is. The page goes back to the saved place at once, as near as its height
@@ -1300,19 +1601,33 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   from its generated module, from the Cross-app thaw page's Deploys and the deploy check's JSDoc):
   an app that exposes something or nothing; a federation request starts the check, joins the one
   running, or does nothing; the store answers the build it saw last (the build before, this one, or
-  none) and moves its record, or fails before or after its record moved; each peer's send ends taken or given up; a round ends; the
-  30 s wait passes. It says only producers send (`OnlyProducers`), a notice goes out only once the
+  none) and moves its record, or fails before it read its record, after it read it and before it
+  wrote, or after its record moved; once a call of this instance's read the record and failed (the
+  instance keeps what it first read), a newer build's instance moves the record to its own build,
+  or the store loses it before it answered;
+  each peer's send ends taken or given up; a round ends; the 30 s wait passes. It says only producers send (`OnlyProducers`), a notice goes out only once the
   store said another build (`NewBuild`), the store answers once (`AskedOnce`), every round carries
   one id (`SameId`), each round goes to every peer first and then only to those that missed the
   round before (`SentTo`), at most 10 rounds (`RoundsCapped`), the warning names the peers that
   missed the last of them (`Named`), a check is done for good only when the store held no other
   build at the deploy, every peer took the notice, or the warning was said (`NeverLost`, #198;
   #2853, fixed by #2854, for a store that failed after its record moved), a check tried again
-  starts only once the wait passed (`AfterWait`), and every check ends (`CheckEnds`). Its sizes are
-  the code's own (`Rounds` 10, fixed by `DEPLOY_THAW_ROUNDS`), at 453 states. It does not say:
-  `deploy: 'manual'`, other instances of the app sharing the store (one instance asks it here; the
-  docs' "one instance sends it" rests on the store moving its record, which is the store's), the
-  outbox's own tries inside a send (ThawNotices), a request that is no federation request, how
+  starts only once the wait passed (`AfterWait`), an instance never writes its build over a newer
+  build's record (`KeepsNewer`: a call tried again writes only over the record it read, or over
+  none; #2855, `writes_over_newer`), a check done for good left the record at its build or a newer
+  one (`Moved`: a record the store lost is written again; `empty_kept`), and every check ends
+  (`CheckEnds`). Its
+  sizes are the code's own (`Rounds` 10, fixed by `DEPLOY_THAW_ROUNDS`), at 676 states. It does not
+  say: `deploy: 'manual'`, other instances of the same build sharing the store (one instance asks
+  it here; the docs' "one instance sends it" rests on the store moving its record, which is the store's), the
+  outbox's own tries inside a send (ThawNotices), a newer build moving the record before this
+  instance first read it (no instance can tell which of two builds is newer), a newer build moving
+  the record between a call's read of it and its write (the store has no write that holds only if
+  the record is still what was read; this gap is no instant: on every try that writes after a
+  build before, first or again, it spans the whole evict of that build, at origin and every edge,
+  which can take seconds), the store losing its record after it answered, the store losing a
+  newer build's record (an older build's retry then writes over it; serving stays safe, but the
+  next deploy skips dropping the newer build's pages), a request that is no federation request, how
   long past the 30 s the next request comes (one step: the wait passes), an app with no postrender
   (`fed_app()` null: the check ends done, as with no build remembered), and postrender keeping a
   failed deploy check for its own 30 s and sharing it with the page path, so a retry can hear that
@@ -1356,6 +1671,169 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   one lifecycle is a write's notice batched to the next microtask, and its one ordering race (a
   plain script that asks a name before any build created it) is ruled out by the docs ("call it
   after an island that uses the contract has loaded").
+
+## The devtools' designs
+
+- **DevtoolsDock** (`designs/DevtoolsDock.tla`, from the dock's docs, `13-devtools/01-dock`): the
+  dock on the dev server and its Page tab. The page loads with the launcher's button up; once the
+  page is idle the dev server loads the dock's code itself, unless a click asked first. A click
+  before the code is in asks for it and for the dock to open as it comes; once the dock is in, a
+  click opens or closes its window. The download lands (the dock mounts, open when it was asked for)
+  or fails (the button comes back, and the next click asks again). The open window shows the Lens
+  tab first; the visitor presses another. While it is open a refresh runs (owed), and the Page tab
+  reads the page as it comes on screen and at each refresh. Meanwhile a finding comes, and the
+  router swaps in another page. It says the dock opens as its code comes exactly when it was asked
+  for (`OpensAsAsked`), a failed download leaves the launcher ready to ask again (`AsksAgain`), one
+  refresh runs while the dock is open and none while it is closed (`OneLoop`), the Page tab is on
+  screen once pressed (`Shown`), and the Page tab comes to show the page's findings since its last
+  swap, of the page on screen (`Current`). 988 states, eight planted bugs. Main keeps every promise:
+  no bug found. So no state of the dock's lifecycle leaves the Page tab blank for good, and #2892 (a
+  WebKit run whose Page tab showed no findings or vitals for 55 s) is not one of these orders: the
+  rig walks them all in WebKit too. It does not say: Alt+O and the close button (the same as a
+  click), a press the dock's code lands under (`e2e/devtools.spec.ts`), a dock left open as the page
+  loads, a build's lazy dock and its switch, an island's card (it replaces the tab until _back_), the
+  other tabs, the styles and cache checks the Page tab runs as it opens, a dock with `csr = true` (its
+  Page tab alone), a page with no beacon, an unmeasured page and a read of the page that throws (the
+  tab says so: `devtools-page-tab-read.test.ts`; the beacon is always present in the rig), a real
+  Svelte warning reaching the beacon (the rig hands it one), a failed download asking again under a
+  fresh URL (`import_again`'s, mocked in the rig), and any timer of the dock's other than the 0.7 s
+  refresh (`OneLoop` counts that one only).
+
+## The flags' designs
+
+- **FlagDecide** (`designs/FlagDecide.tla`, from the flags docs, `15-flags`: the decision order,
+  reading, visitor identity, sources, overrides and experiments pages): one flag weighted over two
+  variants, with a source and an override gate set, read by requests that come one after another. A
+  request is primed by the plugin (its source asked, with the 1 s deadline), may be primed a second
+  time, and is read before priming (a handle ahead of `ogygia.handle()`) or once a prime returned,
+  with a visitor (one in each bucket, or nobody), an override (a variant, an undeclared one, one the
+  gate refuses) and a carried claim. The source (app code) answers a variant, an undeclared one,
+  throws or hangs; the deadline's timer (owed) fires while it is out, and an answer after it is
+  dropped. It says a read gets the first answer of override, claim, source, native rule
+  (`FirstAnswerWins`), never an undeclared variant (`DeclaredOnly`), the same visitor lands alike on
+  a later request and nobody gets the control (`Sticky`, `NoIdNoSplit`), a request decides once,
+  even across priming (`DecidesOnce`), asks its source once (`AskedOnce`), falls to the native rule
+  past the deadline (`FallsBack`), and is primed even when the source never answers (`PrimeReturns`,
+  by the timer alone), each failure is said once per failing streak (`OncePerStreak`),
+  `flags_source_unprimed` is said once for the process, counted, from the first read before priming
+  (`UnprimedSaid`), and every read marks the render per visitor while only the first records, sends
+  one exposure and runs the gate (`Marked`, `Recorded`, `SentOnce`, `GatedOnce`). 7803 states,
+  twenty-one planted bugs. Main breaks `UnprimedSaid`, in `today`: a read before priming that an override or a carried claim
+  decides never says `flags_source_unprimed`, since the check sits in the source's tier
+  (`unprimed_only_at_source`, #2910). Only the first request reads with an override or a claim (a
+  later one adds nothing it does not) and only it is primed twice; a request starts once the one
+  before it is done, and only what the docs carry across requests is kept of it. It does not say:
+  layers and targeting functions (the native rule stands for both), `.value(c)`, more than one flag,
+  a read while the source is asked (the plugin awaits it above every read), `decide()` called again,
+  primes of two requests at once (so the failing streak across overlapping requests is not checked;
+  the code's bug there is #2912), the source answering for a name no flag has (the code asks only
+  for registered flags and keeps only those), the source running "whenever at least one flag is
+  registered" (the design has one flag always, so `prime_flags`'s empty-registry branch is not
+  walked), the exposure queue's batches and retries (Outbox), the render cache a read's mark keeps
+  per visitor (RenderCache's `KeptOnlyNamed` and `OwnVariant`), a browser bundle, and an id from
+  carried claims or the `og-vid` cookie.
+
+## The image's designs
+
+- **ImageBuildEnd** (`designs/ImageBuildEnd.tla`, from the JSDoc of
+  `packages/image/src/vite/build-end.ts`, the image files docs, `20-image/07-files`, and the image
+  changelog): the build end on one builder, two app builds that may overlap, and one edit under
+  watch, on Kit 2 or Kit 3, watched or not (chosen as the run starts); Kit 2 allows one app build, so
+  a second one opens on Kit 3 only. An app build opens and closes
+  (this plugin's first and last `buildApp`); its server leg starts, is written and prerendered (on
+  Kit 3 written first, the end owed until `close`; on Kit 2 prerendered first, the end run as it is
+  written, and another plugin's `writeBundle` may fail between the two); the adapter publishes the
+  leg's folder (on Kit 3 once `close` resolved, on Kit 2 however the write ended). An edit rebuilds
+  the leg (`start()` runs an end still owed; a Kit 3 rebuild's end runs late, before its prerender,
+  whose pages hold no mark), and a round may fail to compile. The end is app code; its return is
+  owed. It says a build that publishes and did not fail ran its end first (`EndsBeforePublish`),
+  only a failed build publishes a marked page (`ShipsNoMissing`), no publish holds a marked page
+  another build or round prerendered (`NoLaterPublish`), no hook of one app build moves another's
+  end (`NoHookEndsAnother`), the last hook settles as the end it ran (`FailsLastHook`), a rebuild
+  never starts with an end owed, says each owed end that fails then, and goes on (`NoneOwedOnRebuild`,
+  `OwedFailureSaid`, `RebuildGoesOn`), an end runs late exactly in a Kit 3 rebuild's write
+  (`LateOnlyRebuild`) and then sees the names the app build's earlier ends gave (`NamesFound`), the
+  first hook answers whether the build before still owed its end (`ToldShort`), and the end out
+  returns (`EndReturns`). 1597 states, fourteen planted bugs. Main breaks two, in `today`, both
+  filed: Kit's output is one folder for the builder, so the first of two overlapping builds
+  publishes the second's marked pages (`shared_output`, #2241), and on Kit 2 another plugin's failed
+  `writeBundle` keeps the end from running with nothing to remove the marked pages, which a later
+  rebuild that fails to compile publishes again (`other_write_unheard`, #2249). Of #2249 only the
+  later-rebuild (watch) half is shown: the planted bug removes marked pages under watch only, so
+  without watch it changes nothing, and no property holds the issue's headline (two marked files
+  from a build that exits 1, and a failed image that is not said). Both `today` bugs hold only
+  through the rig's own Kit stand-in (its folder is one folder by construction, its `other` does
+  nothing), so they are assumed from Kit's behavior, not held to the code: the real `BuildEnd`
+  cannot change either outcome. It does not say: a bundle other than the leg (`leg()` null once the
+  end is owned, a leg written to another folder), a leg written twice in one round, a hook of an app
+  build while its own end runs (the lock), a leg that starts after a newer app build opened, the
+  remote and card renames, `close` after a rebuild, the files themselves (`build-files.ts`), the
+  transform caches that keep one encode per file (`flights.keyed` in `build-files.ts`'s `#makes` and
+  in `settle.ts`, "All asks for one file share one encode" in `20-image/07-files`; the Flights model
+  covers the primitive), Kit emptying the output folder when a build starts (#2241's other symptom,
+  "Prerendering failed", so the design's `Prerender(1)` after `Open(2)` is a move Kit would have
+  emptied) and the handoff in the environment.
+
+## The content's designs
+
+- **ContentCollection** (`designs/ContentCollection.tla`, from the collections docs,
+  `10-content/01-collections`, and the content changelog): a collection over a live source, read
+  over two visits to running, the dev server replacing it once between them (its module ran again,
+  and the module kept it and read it again), with one change of the source, one drop or end of the
+  live connection, and one failure of the source's init or of a read. A full read starts a visit: its
+  start awaits the source's init (one for the collection, a failure never kept), subscribes while the
+  visit is the collection's, and reads the source in full; a start that fails is started again by the
+  next read. The visit then follows the connection: a change is read again in full, a drop is said
+  and opened again after a wait (the visit's timer), reading in full again, and an end stops the
+  following. Replacing the collection ends the visit, closes its connection and clears its timer.
+  Init and each read are app code; their returns are owed, and so are the loop taking a pull's answer
+  and the retry's wait. It says init runs once (`RunsOnce`), nothing failed is kept (`NeverKept`), a
+  first read is subscribed first (`SubscribedFirst`), each drop and failed read again is said
+  (`DropSaid`), an ended iterable stops the following (`EndStops`), a replaced collection holds no
+  connection and no retry (`ClosesOnReplace`), the catalog never goes back to an older version
+  (`NeverBack`), a collection that follows its source catches up with it (`CatchesUp`), and every
+  read waiting on a load is answered (`ReadSettles`). 898 states, fourteen planted bugs. Main keeps
+  every promise: a read of a visit the dev server ended writes the catalog only while no newer visit
+  started, so the old read no longer puts back an older version than the source's (`stale_lands`,
+  fixed in #2917), and a read that waited on the old visit's start waits on the newer one's. It does
+  not say: a change read that fails (reported, and the change waits for the next one), changes by
+  id, entries a schema refuses (the first read strict, a live one lenient), a `live()` that throws
+  as it is called, readers joining a start in flight (Flights covers the primitive), relations,
+  backlinks and the graph, `get(id)` on a collection with no graph, a source with no `live()`, the
+  backoff's waits, a collection replaced again after it was read again (a module's run ends only the
+  collections it built), and the content plugin's file watcher (`packages/content/src/vite/hmr.ts`),
+  which here is the module running again.
+
+## Postrender's designs
+
+- **StoredPage** (`designs/StoredPage.tla`, from the postrender docs, `12-postrender/04-invalidate`
+  and `12-postrender/07-debug`): one stored page, asked for by two GETs while an editor clears it
+  once, over a store that answers each call in two steps (it lands, then its answer comes back), so
+  calls land and answer in any order, because the store contract promises no order. A GET asks the store; a copy is served unless a stale render's
+  take-back of it is out; a miss joins the page's render in flight or opens it. A render puts its
+  page and, once the put answers, serves its joiners. A clear ends the render in flight at once (the
+  joiners are let go, and the first opens a new flight the other joins), then evicts and answers. A
+  stale render that has not put goes to its visitor and is stored nowhere; one whose put was out
+  takes its page back out once the put answers. Each request's store calls and render are owed, and
+  so is the clear's evict. It says a GET that came after a clear answered never gets the page from
+  before it (`NotBefore`), once nothing is out no page from before the last clear is kept
+  (`NotKept`), nothing waits on a render a clear ended (`LetGo`), one render of each version is out
+  at a time (`Once`), the render after a clear, once it stored, is what the store keeps once
+  nothing is out (`Stored`), and every request is answered (`Answered`). 1293 states, eight planted
+  bugs. `today`
+  is empty. Two were main's until fixed: a hit was held against a take-back only when the store
+  answered the get, so on a store that answers out of order a GET after a clear could be served the
+  stale write it read before the take-back landed (`retract_checked_late`, #2920); and a new
+  render's put went while an evict of its page was out (a clear's, or a stale render's take-back),
+  so that evict could delete the new page, or the stale write land over it (`put_during_evict`,
+  #2921). Now a get misses when a take-back was out when it was sent or when it answered, and a
+  render that ends while an evict of its page is out stores nothing: it goes to its visitor, its
+  joiners render for themselves, and the next render stores (registry.ts `taking`, which also holds
+  evicts by prefix, by tag and of posts). It does not say:
+  refusals (a personal read, a non-200, streamed promises), the build label and the TTL, hosts,
+  clears by prefix or source (each drops this page's flight as a path does), posts' self-evict (the
+  same outbox), the edges' purges, the deploy check (DeployThaw), the store failing, a take-back the
+  outbox gives up (Outbox), HEAD requests, 304s and stitched pages.
 
 ## Decisions
 

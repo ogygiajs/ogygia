@@ -123,29 +123,36 @@ export function to_run<T extends { status: string }>(tasks: T[], scope: PlanScop
 	return scope === 'everything' ? tasks : tasks.filter((t) => t.status !== 'HIT');
 }
 
-/** The code the server's rig (KeptFacts) drives: its walks at two visitors run only in `formal-rig`,
+/** The code the server's rigs (KeptFacts, RenderCache) drive: their walks from where each planted
+ *  bug forks, and KeptFacts' at two visitors, run only in `formal-rig`,
  *  so a change to it runs that job (internal/notes/FORMAL.md). */
 const SERVER_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/core/src/server/kept-facts.ts',
+	'packages/core/src/server/render-cache.ts',
+	'packages/core/src/server/read-trace.ts',
 	'packages/core/src/server/render-page.ts',
 	'packages/core/src/hooks.ts'
 ]);
 
-/** The code the router's rigs (Navigation, History, HistoryPlace) drive: Navigation's walks from
- *  where each planted bug forks, and all of History's and HistoryPlace's walks, run only in
- *  `formal-rig`, so a change to it runs that job too. */
+/** The code the router's rigs (Navigation, History, HistoryPlace, SoftRefresh, FormContinuity,
+ *  PageSheets) drive: Navigation's walks from where each planted bug forks, and all of the other
+ *  five's walks, run only in `formal-rig`, so a change to it runs that job too. PageSheets walks
+ *  rewrite's restorer too. */
 const ROUTER_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/core/src/runtime/router.ts',
 	'packages/core/src/runtime/router-nav.ts',
+	'packages/core/src/runtime/soft-refresh.ts',
+	'packages/core/src/runtime/form-continuity.ts',
 	'packages/core/src/runtime/navigation.ts',
 	'packages/core/src/runtime/seeds.ts',
 	'packages/core/src/runtime/session.ts',
 	'packages/core/src/runtime/boot-link.ts',
-	'packages/core/src/runtime/lazy-link.ts'
+	'packages/core/src/runtime/lazy-link.ts',
+	'packages/rewrite/src/restore.ts'
 ]);
 
 /** The code the federation's rigs (PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint)
- *  drive: their walks from where each planted bug forks, and the thaw, probe and endpoint rigs'
+ *  drive (DeployThaw's store is postrender's own deploy check): their walks from where each planted bug forks, and the thaw, probe and endpoint rigs'
  *  walks told apart, run only in `formal-rig`, so a change to it runs that job too. */
 const FEDERATION_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/federation/src/peer.ts',
@@ -154,13 +161,67 @@ const FEDERATION_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/federation/src/federate.ts',
 	'packages/federation/src/hop.ts',
 	'packages/federation/src/peer-probe.ts',
-	'packages/federation/src/tools.ts'
+	'packages/federation/src/tools.ts',
+	'packages/postrender/src/server.ts',
+	'packages/postrender/src/registry.ts',
+	'packages/postrender/src/memory-store.ts'
+]);
+
+/** The code the devtools dock's rig (DevtoolsDock) drives: the launcher, the dock, its Page tab and
+ *  what the tab reads (the page beacon and the hook record). Its walks run only in `formal-rig`, so
+ *  a change to it runs that job too. */
+const DEVTOOLS_RIG_CODE: ReadonlySet<string> = new Set([
+	'packages/devtools/src/devtools/ui.ts',
+	'packages/devtools/src/devtools/ui-app.ts',
+	'packages/devtools/src/devtools/Devtools.svelte',
+	'packages/devtools/src/devtools/PageTab.svelte',
+	'packages/devtools/src/devtools/page.ts',
+	'packages/devtools/src/devtools/hook-record.ts',
+	'packages/devtools/src/devtools/hook-entries.ts',
+	'packages/devtools/src/profiler/amondin.ts',
+	'packages/devtools/src/profiler/amondin-standalone.ts',
+	'packages/insights/src/page-insights.ts'
+]);
+
+/** The code the flags' rig (FlagDecide) drives: its walks from where each planted bug forks and its
+ *  walks told apart run only in `formal-rig`, so a change to it runs that job too. */
+const FLAGS_RIG_CODE: ReadonlySet<string> = new Set([
+	'packages/flags/src/index.ts',
+	'packages/flags/src/source-health.ts'
+]);
+
+/** The code the image build end's rig (ImageBuildEnd) drives: its walks from where each planted bug
+ *  forks and its walks told apart run only in `formal-rig`, so a change to it runs that job too. */
+const IMAGE_RIG_CODE: ReadonlySet<string> = new Set(['packages/image/src/vite/build-end.ts']);
+
+/** The code the content collection's rig (ContentCollection) drives: its walks from where each
+ *  planted bug forks and its walks told apart run only in `formal-rig`, so a change to it runs that
+ *  job too. */
+const CONTENT_RIG_CODE: ReadonlySet<string> = new Set([
+	'packages/content/src/collection-base.ts',
+	'packages/content/src/factory.ts'
+]);
+
+/** The code the stored page's rig (StoredPage) drives: postrender's server half and every module of
+ *  the package it loads. Its walks from where each planted bug forks and its walks told apart run
+ *  only in `formal-rig`, so a change to it runs that job too. */
+const POSTRENDER_RIG_CODE: ReadonlySet<string> = new Set([
+	'packages/postrender/src/server.ts',
+	'packages/postrender/src/registry.ts',
+	'packages/postrender/src/types.ts',
+	'packages/postrender/src/requests.ts',
+	'packages/postrender/src/key.ts',
+	'packages/postrender/src/observe.ts',
+	'packages/postrender/src/stitch.ts',
+	'packages/postrender/src/app.ts',
+	'packages/postrender/src/messages.ts',
+	'packages/postrender/src/memory-store.ts'
 ]);
 
 /** The files the `formal-rig` job's walks check apart from the runtime (internal/notes/FORMAL.md):
  *  the formal area, the rigs themselves (their walks, the browser's and the server's, their
  *  fixtures, the setup that renders their server markup, the config that draws their plans), and
- *  the server rig's, the router rig's and the federation rig's code, and the machine primitives the machine rigs walk. A change to the rest of the browser runtime is
+ *  the server rig's, the router rig's, the devtools dock rig's, the federation rig's, the flags rig's, the image build end rig's, the content collection rig's and the stored page rig's code, and the machine primitives the machine rigs walk. A change to the rest of the browser runtime is
  *  walked by the rigs at their own sizes, in `check`, on every pull request; the long walks see it
  *  nightly. */
 function formal_rig_input(f: string): boolean {
@@ -170,11 +231,24 @@ function formal_rig_input(f: string): boolean {
 		/^packages\/core\/test\/browser\/fixtures\/(rig-[^/]+\.ts|RigProbe\.svelte)$/.test(f) ||
 		SERVER_RIG_CODE.has(f) ||
 		ROUTER_RIG_CODE.has(f) ||
+		DEVTOOLS_RIG_CODE.has(f) ||
 		FEDERATION_RIG_CODE.has(f) ||
 		/^packages\/federation\/test\/formal-(peer-mount|thaw-notices|deploy-thaw|peer-probe|peer-endpoint)[^/]*\.ts$/.test(
 			f
 		) ||
 		f === 'packages/federation/vitest.config.ts' ||
+		FLAGS_RIG_CODE.has(f) ||
+		/^packages\/flags\/test\/formal-[^/]+\.ts$/.test(f) ||
+		f === 'packages/flags/vitest.config.ts' ||
+		IMAGE_RIG_CODE.has(f) ||
+		/^packages\/image\/test\/formal-[^/]+\.ts$/.test(f) ||
+		f === 'packages/image/vitest.config.ts' ||
+		CONTENT_RIG_CODE.has(f) ||
+		/^packages\/content\/test\/formal-[^/]+\.ts$/.test(f) ||
+		f === 'packages/content/vitest.config.ts' ||
+		POSTRENDER_RIG_CODE.has(f) ||
+		/^packages\/postrender\/test\/formal-[^/]+\.ts$/.test(f) ||
+		f === 'packages/postrender/vitest.config.ts' ||
 		f.startsWith('packages/machine/src/') ||
 		/^packages\/machine\/test\/formal-[^/]+\.ts$/.test(f) ||
 		f === 'packages/machine/vitest.config.ts' ||

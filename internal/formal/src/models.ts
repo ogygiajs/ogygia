@@ -83,6 +83,41 @@ function wake_pending(s: Readonly<Record<string, unknown>>): boolean {
 	);
 }
 
+/** ImageBuildEnd: no end out, and every app build's hooks over (or its first round failed, or it
+ *  rebuilt since): an app build whose last hook is still to come is half done. */
+function image_build_rests(s: Readonly<Record<string, unknown>>): boolean {
+	const hooks = s.hooks as string[];
+	const round = s.round as number[];
+	const kitp = s.kitp as string[];
+	return (
+		(s.call as { by: string }).by === 'none' &&
+		hooks.every((h, i) => h !== 'open' || round[i]! > 1 || kitp[i] === 'failed')
+	);
+}
+
+/** ContentCollection: no start waiting on init, no read out, no pull answered and not taken, no
+ *  retry waiting: nothing of the collection's is half done. A failure kept (a planted bug only)
+ *  rests once a read was refused by it, so a walk shows the read it refuses. */
+function content_collection_rests(s: Readonly<Record<string, unknown>>): boolean {
+	const st = s.st as string[];
+	const fw = s.fw as string[];
+	const timer = s.timer as boolean[];
+	const pulled = (s.pend as boolean) || s.conn === 'dropped' || s.conn === 'ended';
+	const kept = s.init === 'failed' || st.includes('failed');
+	return (
+		(!kept || s.refusals === 1) &&
+		st.every((x) => x !== 'init') &&
+		fw.every((x) => x === 'none' || (x === 'listen' && !pulled)) &&
+		timer.every((t) => !t)
+	);
+}
+
+/** StoredPage: no request half done (each idle or answered) and no clear out. */
+function stored_page_rests(s: Readonly<Record<string, unknown>>): boolean {
+	const ph = s.ph as string[];
+	return s.cph === 'idle' && ph.every((p) => p === 'idle' || p === 'done');
+}
+
 interface ModelOf {
 	/** The design's module, in `designs/`. */
 	readonly name: string;
@@ -156,6 +191,10 @@ export interface AppCalls {
 export interface Today {
 	readonly bug: string;
 	readonly issue: number;
+	/** What of the issue the model shows, and what its rig takes from Kit's behavior instead of
+	 *  the code. Said when the model shows only part of the issue, or the rig's own Kit stand-in
+	 *  is what makes the bug happen. */
+	readonly note?: string;
 }
 
 export const MODELS: readonly Model[] = [
@@ -1806,6 +1845,293 @@ export const MODELS: readonly Model[] = [
 		}
 	},
 	{
+		name: 'RenderCache',
+		code: ['packages/core/src/server/render-cache.ts'],
+		states: 33674,
+		constants: { Sessions: '{"v1", "v2"}', MaxCalls: '3', Max: '2', Ttl: '1' },
+		invariants: [
+			'OwnKey',
+			'RendersOwn',
+			'NeverShared',
+			'OneInFlight',
+			'NeverKept',
+			'SharedAlike',
+			'StopsWhenAllLeft',
+			'KeptOnlyNamed',
+			'OwnVariant',
+			'Bounded',
+			'WithinTtl',
+			'Told'
+		],
+		properties: ['Joins', 'LeastRecentFirst', 'HitsWhenKept'],
+		liveness: ['Settles'],
+		bugs: [
+			{
+				name: 'no_session_in_key',
+				breaks: 'OwnKey',
+				what: "the key leaves the visitor's session out, so a visitor with no session is served a render made for one with a session"
+			},
+			{
+				name: 'dynamic_joins',
+				breaks: 'RendersOwn',
+				what: 'a dynamic call joins the render in flight for its key, so it gets the render of another call'
+			},
+			{
+				name: 'dynamic_kept',
+				breaks: 'NeverShared',
+				what: "a dynamic call's render is kept, so a later cached call is served it"
+			},
+			{
+				name: 'second_render',
+				breaks: 'OneInFlight',
+				what: 'a cached call for a key that is rendering opens a second flight, so two renders of one key run while calls wait on each'
+			},
+			{
+				name: 'rendering_alone',
+				breaks: 'Joins',
+				what: 'a cached call for a key that is rendering runs its own render instead of joining'
+			},
+			{
+				name: 'keeps_null',
+				breaks: 'NeverKept',
+				what: 'a render that gave no HTML is kept, so later calls get nothing without rendering'
+			},
+			{
+				name: 'keeps_failure',
+				breaks: 'NeverKept',
+				what: 'a render that threw is kept, so later calls fail without rendering'
+			},
+			{
+				name: 'joiner_spared',
+				breaks: 'SharedAlike',
+				what: 'a render that throws fails the call it ran for, and the calls that joined it get no HTML instead of its failure'
+			},
+			{
+				name: 'first_leave_stops',
+				breaks: 'StopsWhenAllLeft',
+				what: "the first call that leaves aborts the render's signal, while other calls still wait on it"
+			},
+			{
+				name: 'never_stops',
+				breaks: 'StopsWhenAllLeft',
+				what: "the render's signal never aborts once every call left, so a render nobody waits on runs on"
+			},
+			{
+				name: 'keeps_personal_anon',
+				breaks: 'KeptOnlyNamed',
+				what: 'a render that read the visitor (a cookie, a flag) under a key with no session is kept, so the next visitor with no session gets that variant'
+			},
+			{
+				name: 'joiner_takes_variant',
+				breaks: 'OwnVariant',
+				what: "a visitor with no session who joined a render that read another visitor gets that visitor's variant"
+			},
+			{
+				name: 'keeps_over',
+				breaks: 'Bounded',
+				what: 'a render heavier than the whole cache is kept'
+			},
+			{
+				name: 'unbounded',
+				breaks: 'Bounded',
+				what: 'nothing is let go for room, so the cache grows past its bound'
+			},
+			{
+				name: 'evicts_newest',
+				breaks: 'LeastRecentFirst',
+				what: 'past the bound, the most recently used entry goes, not the least'
+			},
+			{
+				name: 'memo_ignored',
+				breaks: 'HitsWhenKept',
+				what: 'a cached call for a key kept renders again instead of returning the memo'
+			},
+			{
+				name: 'keeps_forever',
+				breaks: 'WithinTtl',
+				what: 'an entry stays past its ttl, so a call is served a render older than the ttl'
+			},
+			{
+				name: 'over_told_miss',
+				breaks: 'Told',
+				what: 'the call whose render was too heavy to keep is told `miss` (rendered and stored), though nothing was stored'
+			},
+			{
+				name: 'alone_fail_untold',
+				breaks: 'Told',
+				what: 'a call whose own render, alone (a dynamic hole, or one that joined a render that read another visitor), throws and its `report` is never called, though the JSDoc says `none` covers a failed render'
+			},
+			{
+				name: 'joiners_forgotten',
+				breaks: 'Settles',
+				what: 'a render that ends answers the call it ran for and none of the calls that joined it, and its flight stays, so they and every later call for its key wait for ever'
+			}
+		],
+		today: [],
+		rig: {
+			sizes: { Sessions: '{"v1"}', MaxCalls: '2', Max: '2', Ttl: '1' },
+			rests: (s) =>
+				Object.values(s.st as Record<string, string>).every(
+					(x) => x !== 'waiting' && x !== 'alone'
+				),
+			test: 'packages/core/test/formal-render-cache.test.ts',
+			apart: 'packages/core/test/formal-render-cache-apart.test.ts',
+			bug_sizes: {
+				unbounded: { Sessions: '{"v1", "v2"}', MaxCalls: '3' },
+				evicts_newest: { Sessions: '{"v1", "v2"}', MaxCalls: '3' }
+			},
+			unseen: {}
+		}
+	},
+	{
+		name: 'FlagDecide',
+		code: ['packages/flags/src/index.ts', 'packages/flags/src/source-health.ts'],
+		states: 7803,
+		constants: { Visitors: '{"vc", "vt"}', MaxReqs: '2', MaxReads: '2' },
+		invariants: [
+			'FirstAnswerWins',
+			'DeclaredOnly',
+			'Sticky',
+			'NoIdNoSplit',
+			'DecidesOnce',
+			'AskedOnce',
+			'FallsBack',
+			'OncePerStreak',
+			'UnprimedSaid',
+			'Marked',
+			'Recorded',
+			'SentOnce',
+			'GatedOnce'
+		],
+		properties: [],
+		liveness: ['PrimeReturns'],
+		fair_only_on: { PrimeReturns: 'Timers' },
+		bugs: [
+			{
+				name: 'override_ignored',
+				breaks: 'FirstAnswerWins',
+				what: 'an override the gate allows is not honored, so the request gets what the claims, the source or the native rule say'
+			},
+			{
+				name: 'ungated',
+				breaks: 'FirstAnswerWins',
+				what: 'an override is honored for a request the gate refuses, so any visitor can switch a variant on from the URL'
+			},
+			{
+				name: 'source_over_carried',
+				breaks: 'FirstAnswerWins',
+				what: "the source's answer outranks a decision carried from an upstream shell, so one visitor sees two variants across a federation mount"
+			},
+			{
+				name: 'second_returns_early',
+				breaks: 'FirstAnswerWins',
+				what: 'a second prime of a request returns while the first still asks the source, so a read after it falls to the native rule and misses the source (#296)'
+			},
+			{
+				name: 'typo_invents',
+				breaks: 'DeclaredOnly',
+				what: 'a variant the flag does not declare, from an override or the source, becomes the answer'
+			},
+			{
+				name: 'not_sticky',
+				breaks: 'Sticky',
+				what: "a visitor's bucket depends on the request, so the same visitor lands in another variant on a later request"
+			},
+			{
+				name: 'nobody_split',
+				breaks: 'NoIdNoSplit',
+				what: 'a visitor with no id is hashed into a bucket like one with an id, so nobody gets a treatment'
+			},
+			{
+				name: 'decides_again',
+				breaks: 'DecidesOnce',
+				what: 'a later read of a request decides again instead of returning the first answer, so a read before priming and one after it disagree'
+			},
+			{
+				name: 'second_asks_again',
+				breaks: 'AskedOnce',
+				what: 'a second prime of a request asks the source again'
+			},
+			{
+				name: 'late_applies',
+				breaks: 'FallsBack',
+				what: "a source that answers after the deadline has its answer kept, so the request's flags leave the native rule they fell to"
+			},
+			{
+				name: 'said_each_failure',
+				breaks: 'OncePerStreak',
+				what: '`flags_source_failed` is said for every failure, so a source that stays down fills the log'
+			},
+			{
+				name: 'timeout_unsaid',
+				breaks: 'OncePerStreak',
+				what: 'a source past its deadline is not said, so a hanging source looks like one that decided nothing'
+			},
+			{
+				name: 'unprimed_only_at_source',
+				breaks: 'UnprimedSaid',
+				what: 'a read before priming says `flags_source_unprimed` only when an override or a carried claim did not answer first, so a read that one of them decided says nothing'
+			},
+			{
+				name: 'said_each_early',
+				breaks: 'UnprimedSaid',
+				what: 'a read before priming says `flags_source_unprimed` on every request, not once for the process, so a handle that runs ahead of the plugin fills the log'
+			},
+			{
+				name: 'marks_first_only',
+				breaks: 'Marked',
+				what: "only the first read of a request marks its render as one visitor's, not the later reads"
+			},
+			{
+				name: 'records_native',
+				breaks: 'Recorded',
+				what: "the decision recorded for federation is the native rule's, not what the request decided"
+			},
+			{
+				name: 'override_unsent',
+				breaks: 'SentOnce',
+				what: 'a read an override decided sends no exposure'
+			},
+			{
+				name: 'sends_each_read',
+				breaks: 'SentOnce',
+				what: 'every read of a request sends an exposure, not only the first'
+			},
+			{
+				name: 'gate_each_read',
+				breaks: 'GatedOnce',
+				what: 'the override gate runs on every read of a request, not only the first'
+			},
+			{
+				name: 'failure_hangs',
+				breaks: DEADLOCK,
+				what: 'a source that throws leaves its request priming for ever, so the request is never answered (#374)'
+			},
+			{
+				name: 'deadline_never_fires',
+				breaks: 'PrimeReturns',
+				what: "the source's deadline never fires, so a source that never answers holds its request for ever"
+			}
+		],
+		today: [],
+		rig: {
+			sizes: { Visitors: '{"vc", "vt"}', MaxReqs: '1', MaxReads: '2' },
+			rests: (s) =>
+				s.call !== 'out' && s.call !== 'late' && s.timer !== 'set' && s.second !== 'waiting',
+			test: 'packages/flags/test/formal-flag-decide.test.ts',
+			apart: 'packages/flags/test/formal-flag-decide-apart.test.ts',
+			bug_sizes: {
+				not_sticky: { MaxReqs: '2' },
+				said_each_failure: { MaxReqs: '2' },
+				said_each_early: { MaxReqs: '2' }
+			},
+			unseen: {
+				deadline_never_fires:
+					'the rig moves the clock only at the design’s own deadline step, which this bug takes away, so no step of its walks reaches the code’s timer'
+			}
+		}
+	},
+	{
 		name: 'PageLookup',
 		code: ['packages/core/src/server/render-page.ts', 'packages/core/src/server/page-facts.ts'],
 		states: 482,
@@ -1959,6 +2285,278 @@ export const MODELS: readonly Model[] = [
 				any_plugin: { Plugins: '{"p1", "p2"}', MaxBuilds: '2' },
 				reload_any_plugin: { Plugins: '{"p1", "p2"}', MaxBuilds: '2' }
 			},
+			unseen: {}
+		}
+	},
+	{
+		name: 'ImageBuildEnd',
+		code: ['packages/image/src/vite/build-end.ts', 'packages/image/src/vite/index.ts'],
+		states: 1597,
+		constants: { MaxBuilds: '2', MaxEdits: '1' },
+		invariants: [
+			'EndsBeforePublish',
+			'ShipsNoMissing',
+			'NoLaterPublish',
+			'FailsLastHook',
+			'NoneOwedOnRebuild',
+			'OwedFailureSaid',
+			'RebuildGoesOn',
+			'LateOnlyRebuild',
+			'NamesFound',
+			'ToldShort'
+		],
+		properties: ['NoHookEndsAnother'],
+		liveness: ['EndReturns'],
+		bugs: [
+			{
+				name: 'shared_output',
+				breaks: 'ShipsNoMissing',
+				what: "two app builds on one builder share one output folder, so the first one's adapter publishes the second one's pages while they still hold its mark (#2241)"
+			},
+			{
+				name: 'open_ends_last',
+				breaks: 'ShipsNoMissing',
+				what: "a new app build's first hook drops the end the one before still owes, so that build's last hook runs none and its adapter publishes its marked pages"
+			},
+			{
+				name: 'close_skips_owed',
+				breaks: 'EndsBeforePublish',
+				what: 'the last hook resolves without running the end its app build owes, so the adapter runs before any file is made'
+			},
+			{
+				name: 'failure_swallowed',
+				breaks: 'FailsLastHook',
+				what: 'the last hook resolves though the end it ran failed, so the build goes on to the adapter'
+			},
+			{
+				name: 'close_current',
+				breaks: 'NoHookEndsAnother',
+				what: "an app build's last hook ends the app build that started last, not its own, so an older build's last hook takes a newer one's end"
+			},
+			{
+				name: 'other_write_unheard',
+				breaks: 'NoLaterPublish',
+				what: "on Kit 2, another plugin's failed writeBundle keeps the end from running and nothing removes the marked pages, so under watch a later rebuild that fails to compile publishes them again (#2249)"
+			},
+			{
+				name: 'restart_skips_owed',
+				breaks: 'NoneOwedOnRebuild',
+				what: "a watch rebuild starts without running the end its app build still owes, so the rebuild's own end is kept as owed in its place"
+			},
+			{
+				name: 'owed_failure_unsaid',
+				breaks: 'OwedFailureSaid',
+				what: 'an owed end that a watch rebuild runs and that fails is never said (image_owed_end)'
+			},
+			{
+				name: 'restart_failure_throws',
+				breaks: 'RebuildGoesOn',
+				what: "an owed end that a watch rebuild runs and that fails fails the rebuild's start, so the rebuild stops"
+			},
+			{
+				name: 'late_never',
+				breaks: 'LateOnlyRebuild',
+				what: "a Kit 3 watch rebuild's end is not told it is late, so it clears the names its pages find the build's files by"
+			},
+			{
+				name: 'kit2_late',
+				breaks: 'LateOnlyRebuild',
+				what: 'a Kit 2 watch rebuild, whose prerender comes before its end, is told its end is late'
+			},
+			{
+				name: 'names_cleared_late',
+				breaks: 'NamesFound',
+				what: "a late end gets no names of the app build's earlier ends, so its pages cannot find the files they made"
+			},
+			{
+				name: 'short_never',
+				breaks: 'ToldShort',
+				what: 'a new app build is never told that the one before stopped short of its end, so that one keeps its run'
+			},
+			{
+				name: 'close_never_settles',
+				breaks: 'EndReturns',
+				what: 'the last hook never settles once the end it ran returns, so the build never reaches the adapter'
+			}
+		],
+		today: [
+			{
+				bug: 'shared_output',
+				issue: 2241,
+				note: 'assumed from Kit\'s behavior, not held to the code: the rig\'s Kit has one output folder by construction, and the real BuildEnd cannot change the outcome. Only the first symptom of #2241 is shown; the other (Kit empties the output folder when a build starts, so a build fails with "Prerendering failed") is not modelled'
+			},
+			{
+				bug: 'other_write_unheard',
+				issue: 2249,
+				note: "only the later-rebuild (watch) half of #2249 is shown: the plant removes marked pages under watch only, so without watch it changes nothing, and no property holds the issue's headline (two marked files from a build that exits 1, and a failed image that is not said). Assumed from Kit's behavior, not held to the code: the rig's Kit hears nothing from another plugin's failed writeBundle (its `other` does nothing), and the real BuildEnd cannot change the outcome"
+			}
+		],
+		rig: {
+			sizes: { MaxBuilds: '2', MaxEdits: '1' },
+			rests: image_build_rests,
+			test: 'packages/image/test/formal-image-build-end.test.ts',
+			apart: 'packages/image/test/formal-image-build-end-apart.test.ts',
+			unseen: {
+				close_never_settles:
+					'it leaves the design stuck at Lands: from where it forks no walk reaches a rest, so none can be drawn. The main walks catch it: after `lands`, the rig\'s `hook_differs` fails with "has not settled" for code whose last hook never settles'
+			}
+		}
+	},
+	{
+		name: 'ContentCollection',
+		code: ['packages/content/src/collection-base.ts'],
+		states: 898,
+		constants: { MaxVisits: '2', MaxEdits: '1', MaxFaults: '1', MaxFails: '1' },
+		invariants: [
+			'RunsOnce',
+			'NeverKept',
+			'SubscribedFirst',
+			'DropSaid',
+			'EndStops',
+			'ClosesOnReplace'
+		],
+		properties: ['NeverBack'],
+		liveness: ['CatchesUp', 'ReadSettles'],
+		bugs: [
+			{
+				name: 'init_each_start',
+				breaks: 'RunsOnce',
+				what: "each start runs the source's init again, though an earlier one returned"
+			},
+			{
+				name: 'init_failure_kept',
+				breaks: 'NeverKept',
+				what: "a source's init that throws is kept, so every later read fails without trying again"
+			},
+			{
+				name: 'start_failure_kept',
+				breaks: 'NeverKept',
+				what: 'a first read that throws is kept as the start, so the next read fails without reading again'
+			},
+			{
+				name: 'late_subscribe',
+				breaks: 'SubscribedFirst',
+				what: 'the collection subscribes only once its first read landed, so a change made during that read is never heard'
+			},
+			{
+				name: 'drop_unsaid',
+				breaks: 'DropSaid',
+				what: 'a dropped connection, or a read again that fails, is never said (content_live_source_failed)'
+			},
+			{
+				name: 'end_reconnects',
+				breaks: 'EndStops',
+				what: 'an iterable that ends is taken as a drop, so the collection subscribes again'
+			},
+			{
+				name: 'dispose_keeps_connection',
+				breaks: 'ClosesOnReplace',
+				what: 'a collection a newer run of its module replaced keeps its live connection open'
+			},
+			{
+				name: 'dispose_keeps_retry',
+				breaks: 'ClosesOnReplace',
+				what: 'a collection a newer run of its module replaced keeps its retry wait, so it subscribes again later'
+			},
+			{
+				name: 'change_ignored',
+				breaks: 'CatchesUp',
+				what: 'a change the live connection answers is taken without reading the source again'
+			},
+			{
+				name: 'no_reread_on_reconnect',
+				breaks: 'CatchesUp',
+				what: 'a dropped connection opens again without reading the whole source, so what changed while it was down is lost'
+			},
+			{
+				name: 'gives_up',
+				breaks: 'CatchesUp',
+				what: 'a read again after a drop that fails stops the retries, so the collection never follows its source again'
+			},
+			{
+				name: 'stale_lands',
+				breaks: 'NeverBack',
+				what: "a read of a visit that a newer run of its module ended writes the catalog after the newer visit's read, so the collection keeps an older version than its source with nothing left to fix it (#2917)"
+			},
+			{
+				name: 'init_failure_hangs',
+				breaks: 'ReadSettles',
+				what: 'a read waiting on an init that throws is never answered'
+			},
+			{
+				name: 'retry_never_fires',
+				breaks: DEADLOCK,
+				what: "a dropped connection's retry wait never ends, so the collection stops following for good"
+			}
+		],
+		today: [],
+		rig: {
+			sizes: { MaxVisits: '2', MaxEdits: '1', MaxFaults: '1', MaxFails: '1' },
+			rests: content_collection_rests,
+			test: 'packages/content/test/formal-content-collection.test.ts',
+			apart: 'packages/content/test/formal-content-collection-apart.test.ts',
+			unseen: {
+				retry_never_fires:
+					'it only takes the retry’s step away: the design with it planted takes no step the design without it does not, so no walk forks from it. The main walks catch it: after each step the rig compares the timers the code holds with the design’s'
+			}
+		}
+	},
+	{
+		name: 'StoredPage',
+		code: ['packages/postrender/src/server.ts', 'packages/postrender/src/registry.ts'],
+		states: 1293,
+		constants: { MaxReqs: '2', MaxClears: '1' },
+		invariants: ['NotBefore', 'NotKept', 'LetGo', 'Once', 'Stored'],
+		properties: [],
+		liveness: ['Answered'],
+		bugs: [
+			{
+				name: 'retract_checked_late',
+				breaks: 'NotBefore',
+				what: "a hit is held against a stale render's take-back only when the store answers the get, so a GET that came after a clear answered, and read the stale write before the take-back landed, is served the page from before the clear (#2920)"
+			},
+			{
+				name: 'no_retract_check',
+				breaks: 'NotBefore',
+				what: "a hit is never held against a stale render's take-back, so a GET is served the stale write while it is being taken back out (#332)"
+			},
+			{
+				name: 'clear_keeps_flight',
+				breaks: 'NotBefore',
+				what: 'a clear leaves the render in flight open, so it stores the page from before the clear and a GET that joined it after the clear is served that'
+			},
+			{
+				name: 'no_retract',
+				breaks: 'NotKept',
+				what: 'a render a clear ended while its put was out keeps its page stored, instead of taking it back out'
+			},
+			{
+				name: 'put_during_evict',
+				breaks: 'Stored',
+				what: "a new render's put goes while an evict of its page is out (a clear's, or a stale render's take-back), so that evict lands after it and takes the new page out, or the stale write lands over it (#2921)"
+			},
+			{
+				name: 'joiners_hang',
+				breaks: 'LetGo',
+				what: 'the requests that joined a render a clear ended keep waiting on it, instead of being let go to render the page again'
+			},
+			{
+				name: 'no_join',
+				breaks: 'Once',
+				what: 'a miss renders the page itself instead of joining the render in flight, so two renders of one version run at once'
+			},
+			{
+				name: 'join_unwoken',
+				breaks: 'Answered',
+				what: 'a render that stored its page never answers the requests that joined it'
+			}
+		],
+		today: [],
+		rig: {
+			sizes: { MaxReqs: '2', MaxClears: '1' },
+			rests: stored_page_rests,
+			test: 'packages/postrender/test/formal-stored-page.test.ts',
+			apart: 'packages/postrender/test/formal-stored-page-apart.test.ts',
 			unseen: {}
 		}
 	},
@@ -2556,8 +3154,12 @@ export const MODELS: readonly Model[] = [
 	},
 	{
 		name: 'DeployThaw',
-		code: ['packages/federation/src/serve.ts', 'packages/federation/src/federate.ts'],
-		states: 453,
+		code: [
+			'packages/federation/src/serve.ts',
+			'packages/federation/src/federate.ts',
+			'packages/postrender/src/server.ts'
+		],
+		states: 676,
 		constants: { Peers: '{"p1", "p2"}', Rounds: '10' },
 		invariants: [
 			'OnlyProducers',
@@ -2566,9 +3168,10 @@ export const MODELS: readonly Model[] = [
 			'SameId',
 			'RoundsCapped',
 			'Named',
-			'NeverLost'
+			'NeverLost',
+			'Moved'
 		],
-		properties: ['SentTo', 'AfterWait'],
+		properties: ['SentTo', 'KeepsNewer', 'AfterWait'],
 		liveness: ['CheckEnds'],
 		bugs: [
 			{
@@ -2617,6 +3220,16 @@ export const MODELS: readonly Model[] = [
 				what: 'a store whose write of this build landed and whose answer was then lost is asked again on the retry, hears this build, and ends the check done: the thaw is never sent'
 			},
 			{
+				name: 'writes_over_newer',
+				breaks: 'KeepsNewer',
+				what: "a store call tried again, after one that failed once it read the record, writes this build over the record a newer build's instance moved to its own since (#2855)"
+			},
+			{
+				name: 'empty_kept',
+				breaks: 'Moved',
+				what: "a store call tried again, after one that failed once it read the record, finds the record lost and leaves it empty: the next build never drops this one's pages"
+			},
+			{
 				name: 'never_warns',
 				breaks: 'NeverLost',
 				what: 'the rounds spent end the check without the warning, so no one hears who never took the thaw'
@@ -2640,14 +3253,12 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { Peers: '{"p1", "p2"}', Rounds: '10' },
-			rests: (s) => s.phase !== 'checking',
+			rests: (s) => s.phase === 'done',
 			test: 'packages/federation/test/formal-deploy-thaw.test.ts',
 			apart: 'packages/federation/test/formal-deploy-thaw-apart.test.ts',
 			unseen: {
 				round_never_ends:
-					'it leaves the design stuck: from where it forks no walk reaches a rest, so none can be drawn. Every round that ends with a peer that missed is walked on the main walks',
-				put_lands_lost:
-					"it is the store's: the rig's store answers from what it read before its record moved, as the `lastBuild` contract says, and the federation code takes the same steps either way. Postrender's check is held to it by packages/postrender/test/deploy.test.ts › the marker write landing and then failing still answers the build before on the next try (#2853)"
+					'it leaves the design stuck: from where it forks no walk reaches a rest, so none can be drawn. Every round that ends with a peer that missed is walked on the main walks'
 			}
 		}
 	},
@@ -2945,6 +3556,303 @@ export const MODELS: readonly Model[] = [
 			test: 'packages/core/test/browser/formal-history-place-forks.test.ts',
 			apart: 'packages/core/test/browser/formal-history-place-apart.test.ts',
 			unseen: {}
+		}
+	},
+	{
+		name: 'SoftRefresh',
+		code: [
+			'packages/core/src/runtime/router-nav.ts',
+			'packages/core/src/runtime/soft-refresh.ts',
+			'packages/core/src/runtime/router.ts'
+		],
+		states: 2964,
+		constants: { Pages: '{"p1", "p2"}', MaxCalls: '2', MaxNavs: '2' },
+		invariants: ['OfPageOnScreen', 'FetchesOnScreen', 'NewestWins', 'NeverQuiet', 'ReloadsOnce'],
+		properties: ['NeverCancels'],
+		liveness: ['Settles'],
+		bugs: [
+			{
+				name: 'reload_under_nav',
+				breaks: 'NeverCancels',
+				what: "a refresh whose answer it cannot merge reloads the page while a click navigation is out, the router's or the browser's load of a page the router handed it: the visitor's click is lost, and the page they left loads again (#2894)"
+			},
+			{
+				name: 'refresh_ends_nav',
+				breaks: 'NeverCancels',
+				what: 'a refresh ends the click navigation that is out: the visitor stays on the page they clicked away from'
+			},
+			{
+				name: 'nav_spares_refresh',
+				breaks: 'OfPageOnScreen',
+				what: "a navigation that goes in leaves a refresh out: its answer, the page left's head and data, is merged into the new page (#202)"
+			},
+			{
+				name: 'fetches_coming_page',
+				breaks: 'FetchesOnScreen',
+				what: 'a refresh during a navigation fetches the page the navigation is still bringing, not the page on screen (#268)'
+			},
+			{
+				name: 'old_answer_lands',
+				breaks: 'NewestWins',
+				what: "a newer refresh leaves the one before it out: the older answer is merged over the newer refresh's"
+			},
+			{
+				name: 'fail_unsaid',
+				breaks: 'NeverQuiet',
+				what: 'a refresh that could not fetch the page ends without a word: the page keeps its old data and nobody is told'
+			},
+			{
+				name: 'no_guard',
+				breaks: 'ReloadsOnce',
+				what: 'a page that keeps answering what a refresh cannot merge reloads on every refresh: the guard that stops a reload loop is gone'
+			},
+			{
+				name: 'held_past_hand_off',
+				breaks: 'Settles',
+				what: "a navigation handed to the browser leaves a refresh that waits for it waiting: the page it waits for never comes, and its caller's promise never settles"
+			},
+			{
+				name: 'asks_after_abort',
+				breaks: 'Settles',
+				what: "the page fetch of a refresh a newer one or a navigation ended, its answer aborted, is asked again and again: its caller's promise never settles"
+			},
+			{
+				name: 'stale_hangs',
+				breaks: DEADLOCK,
+				what: "a refresh a newer one or a navigation ended never settles its caller's promise: an app that awaits `invalidateAll()` waits for ever"
+			}
+		],
+		today: [],
+		rig: {
+			sizes: { Pages: '{"p1", "p2"}', MaxCalls: '2', MaxNavs: '2' },
+			rests: (s) =>
+				['idle', 'handed'].includes((s.nav as { kind: string }).kind) &&
+				(s.call as Array<{ st: string }>).every(
+					(c, i) => c.st === 'none' || (s.settled as boolean[])[i] === true
+				),
+			test: 'packages/core/test/browser/formal-soft-refresh-forks.test.ts',
+			apart: 'packages/core/test/browser/formal-soft-refresh-apart.test.ts',
+			unseen: {
+				asks_after_abort:
+					'it never settles a refresh that ended: from where it forks no walk reaches a rest, so none can be drawn. The main walks wait for each ended refresh to settle, and code whose promise never settles fails there',
+				stale_hangs:
+					'it leaves the design stuck: from where it forks no walk reaches a rest, so none can be drawn. The main walks wait for each ended refresh to settle, and code whose promise never settles fails there'
+			}
+		}
+	},
+	{
+		name: 'FormContinuity',
+		code: [
+			'packages/core/src/runtime/form-continuity.ts',
+			'packages/core/src/runtime/router-nav.ts'
+		],
+		states: 1566,
+		constants: { Pages: '{"p1", "p2"}', MaxTypes: '2', MaxNavs: '2' },
+		invariants: ['EndsWhenLeft'],
+		properties: ['AsLeft', 'WhileOpen', 'KeepsNewer'],
+		liveness: ['Closes'],
+		bugs: [
+			{
+				name: 'path_only',
+				breaks: 'AsLeft',
+				what: "a field is saved under the page's path alone: two pages that differ only by their query share their fields, and what was typed on one comes back on the other"
+			},
+			{
+				name: 'restores_asked',
+				breaks: 'AsLeft',
+				what: 'a navigation that redirects gives back the fields of the page it asked for, not of the page it lands on'
+			},
+			{
+				name: 'keeps_stale',
+				breaks: 'AsLeft',
+				what: 'a field put back to what the server sent leaves what was saved before in place: an old value comes back after the visitor cleared it'
+			},
+			{
+				name: 'snapshots_at_click',
+				breaks: 'AsLeft',
+				what: 'the fields are saved at the click, not as the page goes: what the visitor typed while the next page loaded is lost'
+			},
+			{
+				name: 'skips_hydrated',
+				breaks: 'WhileOpen',
+				what: 'the restore only hears islands that wake later: an island hydrated as the page goes in never gets its field back'
+			},
+			{
+				name: 'misses_waking',
+				breaks: 'WhileOpen',
+				what: 'the restore only fills islands hydrated as the page goes in: an island that wakes a moment later never gets its field back'
+			},
+			{
+				name: 'late_restore',
+				breaks: 'WhileOpen',
+				what: 'the restore keeps listening once its window closed: an island that wakes long after gets an old value over what its page now shows'
+			},
+			{
+				name: 'overwrites_typed',
+				breaks: 'KeepsNewer',
+				what: 'an island that wakes while the window is open gets the saved value over what the visitor typed into its field before it woke (#2898)'
+			},
+			{
+				name: 'window_outlives_page',
+				breaks: 'EndsWhenLeft',
+				what: "leaving a page for one with no fields saved leaves the restore window open: the fields of the page left are given to the next page's islands as they wake (#235)"
+			},
+			{
+				name: 'rearms',
+				breaks: 'Closes',
+				what: 'the window waits another while each time it ends with an island still waking: an island that never wakes keeps it open for ever'
+			},
+			{
+				name: 'never_closes',
+				breaks: DEADLOCK,
+				what: "the window's timer never fires: the restore listens for ever on a page the visitor stays on"
+			}
+		],
+		today: [],
+		rig: {
+			sizes: { Pages: '{"p1", "p2"}', MaxTypes: '2', MaxNavs: '2' },
+			rests: (s) => !(s.nav as { out: boolean }).out && !(s.window as { open: boolean }).open,
+			test: 'packages/core/test/browser/formal-form-continuity-forks.test.ts',
+			apart: 'packages/core/test/browser/formal-form-continuity-apart.test.ts',
+			unseen: {
+				never_closes:
+					"it leaves the window open for ever: from where it forks no walk reaches a rest, so none can be drawn. The main walks close each window at the design's step, and code whose timer never fires fails there"
+			}
+		}
+	},
+	{
+		name: 'PageSheets',
+		code: ['packages/core/src/runtime/router-nav.ts', 'packages/rewrite/src/restore.ts'],
+		states: 334,
+		constants: { Pages: '{"p1", "p2"}', MaxNavs: '2', MaxHoles: '1' },
+		invariants: ['InOwnHead', 'OneCopy', 'Finds'],
+		properties: ['FullLoad'],
+		liveness: ['Ends'],
+		bugs: [
+			{
+				name: 'into_live',
+				breaks: 'InOwnHead',
+				what: "the restorer moves an incoming page's sheets into the head of the page on screen: they style it before the swap, and stay when the navigation is called off"
+			},
+			{
+				name: 'doubles_hole_sheet',
+				breaks: 'OneCopy',
+				what: 'the commit adds its own copy of a page sheet a deferred region already lifted into the head: two copies'
+			},
+			{
+				name: 'looks_live_only',
+				breaks: 'Finds',
+				what: "the restorer looks for an incoming page's sheet only in the head of the page on screen: an element of the next page comes in without its sheet"
+			},
+			{
+				name: 'drops_on_timeout',
+				breaks: 'FullLoad',
+				what: "a navigation whose restorer takes over 3 s just ends: the visitor's click does nothing"
+			},
+			{
+				name: 'fail_goes_on',
+				breaks: 'FullLoad',
+				what: 'a navigation whose restorer failed to load swaps its page in unrestored, rather than a full page load'
+			},
+			{
+				name: 'rearms',
+				breaks: 'Ends',
+				what: 'the wait for the restorer waits another 3 s each time it ends with the restorer still loading: a restorer that never loads holds the navigation for ever'
+			},
+			{
+				name: 'no_timer',
+				breaks: DEADLOCK,
+				what: 'the wait for the restorer has no timer: a restorer that never loads hangs the navigation'
+			}
+		],
+		today: [],
+		rig: {
+			sizes: { Pages: '{"p1", "p2"}', MaxNavs: '2', MaxHoles: '1' },
+			rests: (s) => (s.nav as { phase: string }).phase === 'idle',
+			test: 'packages/core/test/browser/formal-page-sheets-forks.test.ts',
+			apart: 'packages/core/test/browser/formal-page-sheets-apart.test.ts',
+			unseen: {
+				no_timer:
+					"it only takes a step away (the wait's timer firing) and leaves the wait stuck: its graph has no end, so no plan can be drawn. The main walks fire each wait's timer at the design's step, and code with no timer fails there (no restorer wait timer is pending)"
+			}
+		}
+	},
+	{
+		name: 'DevtoolsDock',
+		code: [
+			'packages/devtools/src/devtools/ui.ts',
+			'packages/devtools/src/devtools/Devtools.svelte',
+			'packages/devtools/src/devtools/PageTab.svelte'
+		],
+		states: 988,
+		constants: {
+			Pages: '{"p1", "p2"}',
+			Tabs: '{"lens", "page"}',
+			MaxClicks: '3',
+			MaxMeasures: '2',
+			MaxNavs: '2'
+		},
+		invariants: ['OneLoop', 'Shown'],
+		properties: ['OpensAsAsked', 'AsksAgain'],
+		liveness: ['Current'],
+		bugs: [
+			{
+				name: 'click_lost',
+				breaks: 'OpensAsAsked',
+				what: "a click on the launcher while the dev server's own load of the dock's code is out is not kept: the dock comes in closed, and the click did nothing"
+			},
+			{
+				name: 'idle_opens',
+				breaks: 'OpensAsAsked',
+				what: "the dock opens as its code comes in, though nobody asked: the dev server's own load covers the page with it"
+			},
+			{
+				name: 'fail_sticks',
+				breaks: 'AsksAgain',
+				what: 'a failed download of the dock leaves the launcher loading: a click asks for nothing more (#201)'
+			},
+			{
+				name: 'close_keeps_loop',
+				breaks: 'OneLoop',
+				what: 'closing the dock leaves its refresh running: the closed dock re-reads the page every 0.7 s'
+			},
+			{
+				name: 'double_loop',
+				breaks: 'OneLoop',
+				what: 'a dock that opens as its code comes in starts its refresh twice'
+			},
+			{
+				name: 'tab_lost',
+				breaks: 'Shown',
+				what: 'pressing the Page tab marks it pressed and leaves the tab before on screen'
+			},
+			{
+				name: 'reads_once',
+				breaks: 'Current',
+				what: 'the Page tab reads the page once, as it comes on screen: a finding that comes later, or a page the router swaps in, never shows'
+			},
+			{
+				name: 'no_loop_on_start',
+				breaks: DEADLOCK,
+				what: 'a dock that opens as its code comes in starts no refresh: its Page tab never reads the page again'
+			}
+		],
+		today: [],
+		rig: {
+			sizes: {
+				Pages: '{"p1", "p2"}',
+				Tabs: '{"lens", "page"}',
+				MaxClicks: '3',
+				MaxMeasures: '1',
+				MaxNavs: '1'
+			},
+			rests: (s) => s.dock !== 'loading',
+			test: 'packages/core/test/browser/formal-devtools-dock-forks.test.ts',
+			apart: 'packages/core/test/browser/formal-devtools-dock-apart.test.ts',
+			unseen: {
+				reads_once:
+					"it only takes a step away (the refresh's read of the page) and leaves the Page tab as it was: no walk of its graph can tell it from code that reads. The main walks fire each refresh at the design's step, and code that reads once fails there (the tab shows the view before)"
+			}
 		}
 	}
 ];

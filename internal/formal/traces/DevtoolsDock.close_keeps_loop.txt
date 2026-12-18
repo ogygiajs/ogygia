@@ -1,0 +1,51 @@
+DevtoolsDock, with the planted bug close_keeps_loop: closing the dock leaves its refresh running: the closed dock re-reads the page every 0.7 s
+It breaks OneLoop.
+
+1. It starts.
+     measures = 0
+     dock = "button"
+     idle = TRUE
+     tab = "lens"
+     moved = FALSE
+     loops = 0
+     shown = [on |-> FALSE, view |-> [page |-> "none", moved |-> FALSE, measures |-> 0]]
+     asked = FALSE
+     navs = 0
+     open = FALSE
+     clicks = 0
+     last = [kind |-> "start", to |-> "none"]
+     page = "p1"
+     want = FALSE
+2. Click.
+     dock: "button"
+       -> "loading"
+     idle: TRUE
+       -> FALSE
+     asked: FALSE
+       -> TRUE
+     clicks: 0
+       -> 1
+     last: [kind |-> "start", to |-> "none"]
+       -> [kind |-> "click", to |-> "none"]
+     want: FALSE
+       -> TRUE
+3. Lands.
+     dock: "loading"
+       -> "mounted"
+     loops: 0
+       -> 1
+     asked: TRUE
+       -> FALSE
+     open: FALSE
+       -> TRUE
+     last: [kind |-> "click", to |-> "none"]
+       -> [kind |-> "lands", to |-> "none"]
+     want: TRUE
+       -> FALSE
+4. Click.
+     open: TRUE
+       -> FALSE
+     clicks: 1
+       -> 2
+     last: [kind |-> "lands", to |-> "none"]
+       -> [kind |-> "click", to |-> "none"]

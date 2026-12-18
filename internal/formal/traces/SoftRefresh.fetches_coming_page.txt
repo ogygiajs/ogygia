@@ -1,0 +1,27 @@
+SoftRefresh, with the planted bug fetches_coming_page: a refresh during a navigation fetches the page the navigation is still bringing, not the page on screen (#268)
+It breaks FetchesOnScreen.
+
+1. It starts.
+     nav = [kind |-> "idle", to |-> "p1"]
+     again = <<FALSE, FALSE>>
+     said = 0
+     mark = ""
+     shown = [p |-> "p1", by |-> 0]
+     navs = 0
+     screen = "p1"
+     settled = <<FALSE, FALSE>>
+     last = [kind |-> "start", c |-> 0]
+     reloads = [p1 |-> 0, p2 |-> 0]
+     call = <<[st |-> "none", page |-> "", past |-> FALSE], [st |-> "none", page |-> "", past |-> FALSE]>>
+2. Click.
+     nav: [kind |-> "idle", to |-> "p1"]
+       -> [kind |-> "loading", to |-> "p2"]
+     navs: 0
+       -> 1
+     last: [kind |-> "start", c |-> 0]
+       -> [kind |-> "click", c |-> 0]
+3. Refresh.
+     last: [kind |-> "click", c |-> 0]
+       -> [kind |-> "refresh", c |-> 1]
+     call: <<[st |-> "none", page |-> "", past |-> FALSE], [st |-> "none", page |-> "", past |-> FALSE]>>
+       -> <<[st |-> "out", page |-> "p2", past |-> FALSE], [st |-> "none", page |-> "", past |-> FALSE]>>

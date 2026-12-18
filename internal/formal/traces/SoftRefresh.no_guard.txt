@@ -1,0 +1,45 @@
+SoftRefresh, with the planted bug no_guard: a page that keeps answering what a refresh cannot merge reloads on every refresh: the guard that stops a reload loop is gone
+It breaks ReloadsOnce.
+
+1. It starts.
+     nav = [kind |-> "idle", to |-> "p1"]
+     again = <<FALSE, FALSE>>
+     said = 0
+     mark = ""
+     shown = [p |-> "p1", by |-> 0]
+     navs = 0
+     screen = "p1"
+     settled = <<FALSE, FALSE>>
+     last = [kind |-> "start", c |-> 0]
+     reloads = [p1 |-> 0, p2 |-> 0]
+     call = <<[st |-> "none", page |-> "", past |-> FALSE], [st |-> "none", page |-> "", past |-> FALSE]>>
+2. Refresh.
+     last: [kind |-> "start", c |-> 0]
+       -> [kind |-> "refresh", c |-> 1]
+     call: <<[st |-> "none", page |-> "", past |-> FALSE], [st |-> "none", page |-> "", past |-> FALSE]>>
+       -> <<[st |-> "out", page |-> "p1", past |-> FALSE], [st |-> "none", page |-> "", past |-> FALSE]>>
+3. Owed by.
+     mark: ""
+       -> "p1"
+     settled: <<FALSE, FALSE>>
+       -> <<TRUE, FALSE>>
+     last: [kind |-> "refresh", c |-> 1]
+       -> [kind |-> "whole", c |-> 1]
+     reloads: [p1 |-> 0, p2 |-> 0]
+       -> [p1 |-> 1, p2 |-> 0]
+     call: <<[st |-> "out", page |-> "p1", past |-> FALSE], [st |-> "none", page |-> "", past |-> FALSE]>>
+       -> <<[st |-> "reloaded", page |-> "p1", past |-> FALSE], [st |-> "none", page |-> "", past |-> FALSE]>>
+4. Refresh.
+     last: [kind |-> "whole", c |-> 1]
+       -> [kind |-> "refresh", c |-> 2]
+     call: <<[st |-> "reloaded", page |-> "p1", past |-> FALSE], [st |-> "none", page |-> "", past |-> FALSE]>>
+       -> <<[st |-> "reloaded", page |-> "p1", past |-> FALSE], [st |-> "out", page |-> "p1", past |-> FALSE]>>
+5. Owed by.
+     settled: <<TRUE, FALSE>>
+       -> <<TRUE, TRUE>>
+     last: [kind |-> "refresh", c |-> 2]
+       -> [kind |-> "whole", c |-> 2]
+     reloads: [p1 |-> 1, p2 |-> 0]
+       -> [p1 |-> 2, p2 |-> 0]
+     call: <<[st |-> "reloaded", page |-> "p1", past |-> FALSE], [st |-> "out", page |-> "p1", past |-> FALSE]>>
+       -> <<[st |-> "reloaded", page |-> "p1", past |-> FALSE], [st |-> "reloaded", page |-> "p1", past |-> FALSE]>>

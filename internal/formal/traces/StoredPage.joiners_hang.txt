@@ -1,0 +1,59 @@
+StoredPage, with the planted bug joiners_hang: the requests that joined a render a clear ended keep waiting on it, instead of being let go to render the page again
+It breaks LetGo.
+
+1. It starts.
+     epoch = 0
+     snap = <<-1, -1>>
+     on = <<0, 0>>
+     ph = <<"idle", "idle">>
+     cleared = 0
+     ep = <<0, 0>>
+     fl = 0
+     kept = -1
+     stale = <<FALSE, FALSE>>
+     got = <<-1, -1>>
+     cph = "idle"
+     via = <<"none", "none">>
+     held = -1
+     tainted = <<FALSE, FALSE>>
+     since = <<0, 0>>
+     call = <<"none", "none">>
+2. Get.
+     ph: <<"idle", "idle">>
+       -> <<"get", "idle">>
+     call: <<"none", "none">>
+       -> <<"sent", "none">>
+3. Get.
+     ph: <<"get", "idle">>
+       -> <<"get", "get">>
+     call: <<"sent", "none">>
+       -> <<"sent", "sent">>
+4. Owed by.
+     call: <<"sent", "sent">>
+       -> <<"landed", "sent">>
+5. Owed by.
+     ph: <<"get", "get">>
+       -> <<"render", "get">>
+     fl: 0
+       -> 1
+     call: <<"landed", "sent">>
+       -> <<"none", "sent">>
+6. Owed by.
+     call: <<"none", "sent">>
+       -> <<"none", "landed">>
+7. Owed by.
+     on: <<0, 0>>
+       -> <<0, 1>>
+     ph: <<"render", "get">>
+       -> <<"render", "wait">>
+     call: <<"none", "landed">>
+       -> <<"none", "none">>
+8. Clear.
+     epoch: 0
+       -> 1
+     fl: 1
+       -> 0
+     stale: <<FALSE, FALSE>>
+       -> <<TRUE, FALSE>>
+     cph: "idle"
+       -> "sent"

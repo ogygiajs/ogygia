@@ -248,7 +248,27 @@ export const LEAST: Readonly<Record<string, Readonly<Record<string, Least>>>> = 
 	HydrateDrain: { N: 2 },
 	PageLookup: { N: 3, Max: 2 },
 	KeptFacts: { Visitors: { whole: 2 }, Writers: { whole: 2 }, MaxWrites: 1, MaxViews: 1, Keep: 2 },
+	RenderCache: {
+		Sessions: { whole: 2 },
+		MaxCalls: 3,
+		Max: 2,
+		Ttl: {
+			is: '1',
+			why: 'time passes a whole ttl at a time: a tick lets every entry kept before it go'
+		}
+	},
+	FlagDecide: {
+		Visitors: {
+			by_name: 2,
+			why: 'one visitor lands in each bucket of the flag: the hash is fixed'
+		},
+		MaxReqs: 2,
+		MaxReads: 2
+	},
 	DevServers: { Plugins: { whole: 2 }, S: 3, MaxBuilds: 2 },
+	ImageBuildEnd: { MaxBuilds: 2, MaxEdits: 1 },
+	ContentCollection: { MaxVisits: 2, MaxEdits: 1, MaxFaults: 1, MaxFails: 1 },
+	StoredPage: { MaxReqs: 2, MaxClears: 1 },
 	CookieCarry: { Names: { whole: 2 }, MaxWrites: 2 },
 	Navigation: { Pages: { whole: 2 }, MaxSteps: 4 },
 	RewriteScan: { MaxPieces: 9, MaxDepth: 4 },
@@ -268,6 +288,16 @@ export const LEAST: Readonly<Record<string, Readonly<Record<string, Least>>>> = 
 	ScrollHold: { Regions: { whole: 2 } },
 	History: { Pages: { whole: 2 }, MaxSteps: 5 },
 	HistoryPlace: { MaxSteps: 5 },
+	SoftRefresh: { Pages: { whole: 2 }, MaxCalls: 2, MaxNavs: 2 },
+	FormContinuity: { Pages: { whole: 2 }, MaxTypes: 2, MaxNavs: 2 },
+	PageSheets: { Pages: { whole: 2 }, MaxNavs: 2, MaxHoles: 1 },
+	DevtoolsDock: {
+		Pages: { whole: 2 },
+		Tabs: { by_name: 2, why: 'the Page tab reads the page; the Lens tab stands for every other' },
+		MaxClicks: 3,
+		MaxMeasures: 2,
+		MaxNavs: 2
+	},
 	DeployThaw: {
 		Peers: { whole: 2 },
 		Rounds: {

@@ -1,0 +1,67 @@
+RenderCache, with the planted bug keeps_forever: an entry stays past its ttl, so a call is served a render older than the ttl
+It breaks WithinTtl.
+
+1. It starts.
+     how = <<"none", "none", "none">>
+     what = (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none")
+     asked = 0
+     told = <<<<>>, <<>>, <<>>>>
+     flight = ("v1" :> 0 @@ "v2" :> 0 @@ "" :> 0)
+     kept = ("v1" :> [by |-> 0, age |-> 0] @@ "v2" :> [by |-> 0, age |-> 0] @@ "" :> [by |-> 0, age |-> 0])
+     st = <<"idle", "idle", "idle">>
+     waits = <<0, 0, 0>>
+     got = <<[by |-> 0, age |-> 0, kind |-> "none"], [by |-> 0, age |-> 0, kind |-> "none"], [by |-> 0, age |-> 0, kind |-> "none"]>>
+     run = <<"none", "none", "none">>
+     key = (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none")
+     order = <<>>
+     dyn = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE)
+2. Asks.
+     asked: 0
+       -> 1
+     flight: ("v1" :> 0 @@ "v2" :> 0 @@ "" :> 0)
+       -> ("v1" :> 1 @@ "v2" :> 0 @@ "" :> 0)
+     st: <<"idle", "idle", "idle">>
+       -> <<"waiting", "idle", "idle">>
+     waits: <<0, 0, 0>>
+       -> <<1, 0, 0>>
+     run: <<"none", "none", "none">>
+       -> <<"shared", "none", "none">>
+     key: (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none")
+       -> (0 :> "none" @@ 1 :> "v1" @@ 2 :> "none" @@ 3 :> "none")
+3. Owed by.
+     how: <<"none", "none", "none">>
+       -> <<"stored", "none", "none">>
+     what: (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none")
+       -> (0 :> "none" @@ 1 :> "html" @@ 2 :> "none" @@ 3 :> "none")
+     told: <<<<>>, <<>>, <<>>>>
+       -> <<<<"miss">>, <<>>, <<>>>>
+     flight: ("v1" :> 1 @@ "v2" :> 0 @@ "" :> 0)
+       -> ("v1" :> 0 @@ "v2" :> 0 @@ "" :> 0)
+     kept: ("v1" :> [by |-> 0, age |-> 0] @@ "v2" :> [by |-> 0, age |-> 0] @@ "" :> [by |-> 0, age |-> 0])
+       -> ("v1" :> [by |-> 1, age |-> 0] @@ "v2" :> [by |-> 0, age |-> 0] @@ "" :> [by |-> 0, age |-> 0])
+     st: <<"waiting", "idle", "idle">>
+       -> <<"done", "idle", "idle">>
+     waits: <<1, 0, 0>>
+       -> <<0, 0, 0>>
+     got: <<[by |-> 0, age |-> 0, kind |-> "none"], [by |-> 0, age |-> 0, kind |-> "none"], [by |-> 0, age |-> 0, kind |-> "none"]>>
+       -> <<[by |-> 1, age |-> 0, kind |-> "html"], [by |-> 0, age |-> 0, kind |-> "none"], [by |-> 0, age |-> 0, kind |-> "none"]>>
+     run: <<"shared", "none", "none">>
+       -> <<"ended", "none", "none">>
+     order: <<>>
+       -> <<"v1">>
+4. Ticks.
+     kept: ("v1" :> [by |-> 1, age |-> 0] @@ "v2" :> [by |-> 0, age |-> 0] @@ "" :> [by |-> 0, age |-> 0])
+       -> ("v1" :> [by |-> 1, age |-> 1] @@ "v2" :> [by |-> 0, age |-> 0] @@ "" :> [by |-> 0, age |-> 0])
+5. Asks.
+     how: <<"stored", "none", "none">>
+       -> <<"stored", "memo", "none">>
+     asked: 1
+       -> 2
+     told: <<<<"miss">>, <<>>, <<>>>>
+       -> <<<<"miss">>, <<"hit">>, <<>>>>
+     st: <<"done", "idle", "idle">>
+       -> <<"done", "done", "idle">>
+     got: <<[by |-> 1, age |-> 0, kind |-> "html"], [by |-> 0, age |-> 0, kind |-> "none"], [by |-> 0, age |-> 0, kind |-> "none"]>>
+       -> <<[by |-> 1, age |-> 0, kind |-> "html"], [by |-> 1, age |-> 1, kind |-> "html"], [by |-> 0, age |-> 0, kind |-> "none"]>>
+     key: (0 :> "none" @@ 1 :> "v1" @@ 2 :> "none" @@ 3 :> "none")
+       -> (0 :> "none" @@ 1 :> "v1" @@ 2 :> "v1" @@ 3 :> "none")

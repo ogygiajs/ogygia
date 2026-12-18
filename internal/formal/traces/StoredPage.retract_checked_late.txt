@@ -1,0 +1,104 @@
+StoredPage, with the planted bug retract_checked_late: a hit is held against a stale render's take-back only when the store answers the get, so a GET that came after a clear answered, and read the stale write before the take-back landed, is served the page from before the clear (#2920)
+It breaks NotBefore.
+
+1. It starts.
+     epoch = 0
+     snap = <<-1, -1>>
+     on = <<0, 0>>
+     ph = <<"idle", "idle">>
+     cleared = 0
+     ep = <<0, 0>>
+     fl = 0
+     kept = -1
+     stale = <<FALSE, FALSE>>
+     got = <<-1, -1>>
+     cph = "idle"
+     via = <<"none", "none">>
+     held = -1
+     tainted = <<FALSE, FALSE>>
+     since = <<0, 0>>
+     call = <<"none", "none">>
+2. Get.
+     ph: <<"idle", "idle">>
+       -> <<"get", "idle">>
+     call: <<"none", "none">>
+       -> <<"sent", "none">>
+3. Owed by.
+     call: <<"sent", "none">>
+       -> <<"landed", "none">>
+4. Owed by.
+     ph: <<"get", "idle">>
+       -> <<"render", "idle">>
+     fl: 0
+       -> 1
+     call: <<"landed", "none">>
+       -> <<"none", "none">>
+5. Owed by.
+     ph: <<"render", "idle">>
+       -> <<"put", "idle">>
+     call: <<"none", "none">>
+       -> <<"sent", "none">>
+6. Clear.
+     epoch: 0
+       -> 1
+     fl: 1
+       -> 0
+     stale: <<FALSE, FALSE>>
+       -> <<TRUE, FALSE>>
+     cph: "idle"
+       -> "sent"
+7. Owed by.
+     cph: "sent"
+       -> "landed"
+8. Owed by.
+     cleared: 0
+       -> 1
+     cph: "landed"
+       -> "idle"
+9. Get.
+     ph: <<"put", "idle">>
+       -> <<"put", "get">>
+     tainted: <<FALSE, FALSE>>
+       -> <<FALSE, TRUE>>
+     since: <<0, 0>>
+       -> <<0, 1>>
+     call: <<"sent", "none">>
+       -> <<"sent", "sent">>
+10. Owed by.
+     held: -1
+       -> 0
+     call: <<"sent", "sent">>
+       -> <<"landed", "sent">>
+11. Owed by.
+     ph: <<"put", "get">>
+       -> <<"evict", "get">>
+     call: <<"landed", "sent">>
+       -> <<"sent", "sent">>
+12. Owed by.
+     snap: <<-1, -1>>
+       -> <<-1, 0>>
+     call: <<"sent", "sent">>
+       -> <<"sent", "landed">>
+13. Owed by.
+     held: 0
+       -> -1
+     call: <<"sent", "landed">>
+       -> <<"landed", "landed">>
+14. Owed by.
+     ph: <<"evict", "get">>
+       -> <<"done", "get">>
+     got: <<-1, -1>>
+       -> <<0, -1>>
+     via: <<"none", "none">>
+       -> <<"fresh", "none">>
+     call: <<"landed", "landed">>
+       -> <<"none", "landed">>
+15. Owed by.
+     ph: <<"done", "get">>
+       -> <<"done", "done">>
+     got: <<0, -1>>
+       -> <<0, 0>>
+     via: <<"fresh", "none">>
+       -> <<"fresh", "hit">>
+     call: <<"none", "landed">>
+       -> <<"none", "none">>

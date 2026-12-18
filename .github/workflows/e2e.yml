@@ -573,7 +573,7 @@ jobs:
       - name: The server rigs from where each planted bug forks, and told apart from each one
         if: ${{ matrix.shard == 1 }}
         working-directory: packages/core
-        run: pnpm exec vitest run --project node formal-kept-facts-forks.test.ts formal-kept-facts-apart.test.ts
+        run: pnpm exec vitest run --project node formal-kept-facts-forks.test.ts formal-kept-facts-apart.test.ts formal-render-cache-forks.test.ts formal-render-cache-apart.test.ts
         env:
           OGYGIA_FORMAL_RIG: '1'
 
@@ -588,6 +588,34 @@ jobs:
         if: ${{ matrix.shard == 3 }}
         working-directory: packages/machine
         run: pnpm exec vitest run --project node forks.node.test.ts apart.node.test.ts
+        env:
+          OGYGIA_FORMAL_RIG: '1'
+
+      - name: The flags rig from where each planted bug forks, and told apart from each one
+        if: ${{ matrix.shard == 4 }}
+        working-directory: packages/flags
+        run: pnpm exec vitest run formal-flag-decide-forks.test.ts formal-flag-decide-apart.test.ts
+        env:
+          OGYGIA_FORMAL_RIG: '1'
+
+      - name: The image build end rig from where each planted bug forks, and told apart from each one
+        if: ${{ matrix.shard == 1 }}
+        working-directory: packages/image
+        run: pnpm exec vitest run formal-image-build-end-forks.test.ts formal-image-build-end-apart.test.ts
+        env:
+          OGYGIA_FORMAL_RIG: '1'
+
+      - name: The content collection rig from where each planted bug forks, and told apart from each one
+        if: ${{ matrix.shard == 1 }}
+        working-directory: packages/content
+        run: pnpm exec vitest run --project node formal-content-collection-forks.test.ts formal-content-collection-apart.test.ts
+        env:
+          OGYGIA_FORMAL_RIG: '1'
+
+      - name: The stored page rig from where each planted bug forks, and told apart from each one
+        if: ${{ matrix.shard == 1 }}
+        working-directory: packages/postrender
+        run: pnpm exec vitest run formal-stored-page-forks.test.ts formal-stored-page-apart.test.ts
         env:
           OGYGIA_FORMAL_RIG: '1'
 

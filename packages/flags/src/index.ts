@@ -18,7 +18,7 @@ import { BROWSER, DEV } from 'esm-env';
 import { fnv1a32, isDevServer, type StandardSchemaV1 } from '@ogygia/core/plugin/utils';
 import { flags_app } from './app.ts';
 import { warn } from './messages.ts';
-import { source_answered, source_failed, source_mark, source_reset } from './source-health.ts';
+import { source_answered, source_failed, source_reset } from './source-health.ts';
 import {
 	clock,
 	defining,
@@ -309,11 +309,10 @@ const SOURCE_DEADLINE_MS = 1_000;
 
 function source_down(c: CtxLike, error: unknown): void {
 	set_prime(c, { kind: 'resolved', map: {} });
-	source_failed(error);
+	source_failed(c.request, error);
 }
 
 async function ask_source(c: CtxLike, source: NonNullable<typeof _source>): Promise<void> {
-	const mark = source_mark();
 	const asking = scope();
 	asking.timeout(() => asking.close(), SOURCE_DEADLINE_MS);
 	try {
@@ -340,7 +339,7 @@ async function ask_source(c: CtxLike, source: NonNullable<typeof _source>): Prom
 			if (norm && q.variants.includes(norm.variant)) map[q.name] = norm;
 		}
 		set_prime(c, { kind: 'resolved', map });
-		source_answered(mark);
+		source_answered(c.request);
 	} catch (error) {
 		source_down(c, error);
 	} finally {
@@ -493,11 +492,11 @@ export function flag(
 	const memo = new WeakMap<Request, string>();
 
 	const compute = (c: CtxLike): string => {
+		const src = resolved_for(c, name);
 		const o = override(c, name);
 		if (o && variants.includes(o)) return o;
 		const carried_v = carried(c, name);
 		if (carried_v && variants.includes(carried_v)) return carried_v;
-		const src = resolved_for(c, name);
 		if (src) return src.variant;
 		const v = visitor_id(c);
 		if (opts.layer && layer_member_for(opts.layer, v) !== name) return control;
