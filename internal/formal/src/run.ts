@@ -233,6 +233,7 @@ export const LEAST: Readonly<Record<string, Readonly<Record<string, Least>>>> = 
 		Deadline: 7
 	},
 	Queue: { Jobs: 3, Max: 1 },
+	QueueRules: { Jobs: 3, Max: 2, WMax: 1, MaxYieldThrows: 1 },
 	Outbox: { Items: { whole: 3 }, Attempts: 2 },
 	Lock: { Owners: { whole: 3 }, MaxTokens: 4, MaxAsks: 3 },
 	Mailbox: { Handlers: 3, MaxWaits: 2 },
