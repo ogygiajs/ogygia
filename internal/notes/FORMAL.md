@@ -864,7 +864,7 @@ caught.
 The machine's rigs, Queue, Outbox and Mailbox, run in Node, in `@ogygia/machine`'s own tests
 (`*.node.test.ts`, so the browser runs leave them out), and that `check` reads the formal area
 (`packages/machine/turbo.json`). Each walk drives a new primitive: a `queue()` with a `max` (the
-plain line; the lines with more rules are not walked), an `outbox()` with an `id` and a policy of the design's tries (no wait between
+plain line; QueueRules walks the lines with more rules), an `outbox()` with an `id` and a policy of the design's tries (no wait between
 them, a deadline), in order or not as the walk's first state says, and a `mailbox()`. What the
 app does is the rig's own code: a job's `start` throws, or records its place, as the design's job
 does; a send's tries are held until the design answers each (applied, applied with its reply lost,
@@ -889,9 +889,15 @@ microtasks run out (two turns of the event loop), and the rig compares each job,
 as the app's code heard it, the places held and the jobs waiting, each put's answer, each ask's
 answer and the late wait's, the order jobs, sends and handlers started, and each message the code
 said (`machine_queue_start_failed` and `machine_mailbox_handler_failed` by the job or handler
-that threw; any other is a difference). The QueueRules rig drives a `passQueue()` with the design's rules (a `max`, a
-`priority`, a `ready` whose rule job throws once, one window, and a budget of `ms: 0` with `defer`,
-as the page's downloads use it). Its yield is the rig's: it keeps each resume, the design's resume
+that threw; any other is a difference). Their walks, forks and walks told apart are about
+100,000 steps and take about 35 s in all (most of it drawing the graphs at three jobs, items or
+handlers, where `lifo`, `throw_stops_line`, `release_twice`, `out_of_order`, `throw_ends_drain`,
+`resume_cuts_line` and `late_wait_ends_turn` are walked).
+
+The QueueRules rig drives a `passQueue()` with the rules the page's downloads use (`priority`,
+`ready`, windows, and a budget of `ms: 0` with `defer`), in a smaller shape: a `max` of 2 (the
+downloads set none), one window (the downloads use two, and a job may be in both), and a `ready`
+whose rule job throws once. Its yield is the rig's: it keeps each resume, the design's resume
 step calls the oldest, and on the design's step where a yield throws the first yield of that step
 throws. A job's `start` is one call of the code's: as the code calls it, the rig takes the design's
 steps inside that start (a push, a cancel, its own place released) and its end (a return or a
@@ -899,12 +905,8 @@ throw) inside the call, comparing after each. A resume the code runs at once, af
 threw, is the design's next step. Beside what the Queue rig compares, it compares the resumes still
 to come, each `machine_queue_yield_failed`, and that a rule's throw reaches the rig exactly on the
 design's step where the rule throws. Its walks end only once every job is pushed, so a drain left
-running by a rule that threw (`rule_throw_stalls`) is seen at the next push. Its walks, forks
-and walks told apart take about 40 s of test time in all, most of it drawing its planted bugs'
-graphs. Their walks, forks and walks told apart are about
-100,000 steps and take about 35 s in all (most of it drawing the graphs at three jobs, items or
-handlers, where `lifo`, `throw_stops_line`, `release_twice`, `out_of_order`, `throw_ends_drain`,
-`resume_cuts_line` and `late_wait_ends_turn` are walked).
+running by a rule that threw (`rule_throw_stalls`) is seen at the next push. Its walks, forks and
+walks told apart take about 40 s of test time in all, most of it drawing its planted bugs' graphs.
 
 The machine's rigs of Scope and Flights run the same way, beside them. The Scope rig drives four
 real scopes (`top`, its `child()`ren `mid` and `side`, side the newer, and `mid`'s child `leaf`)
@@ -1886,7 +1888,7 @@ bug yet, tracked in #2375:
 
 - **Queue:** a `stale` that throws is reported, and the other waiting jobs still go stale; a
   start that pushes, cancels or releases in the plain line (QueueRules walks it in the line with
-  more rules). Of the line with more rules (QueueRules), at the page's downloads' options: a
+  more rules). Of the line with more rules (QueueRules), against the page's downloads' options: a
   `priority` or a `holds` that throws (the design's rule that throws is a `ready`; all three end
   the drain the same way in the code); a budget of more than 0 ms, `settle`, and a drain without
   `defer`; a `yield` that calls `resume` before it throws, or calls it at once; two windows, or a

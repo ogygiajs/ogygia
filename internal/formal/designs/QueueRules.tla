@@ -1,12 +1,14 @@
 ---- MODULE QueueRules ----
-\* A queue whose line has more rules than "first come", as the page's downloads use it
-\* (packages/machine/src/queue.ts, the pass line: packages/core/src/runtime/load-scheduler.ts): a
-\* `priority`, a `ready`, one window of WMax over the jobs it holds, beside Max places, and a budget
-\* of `ms: 0` with `defer`. Jobs are pushed in their order (1, then 2, ...), each of one kind, said
-\* at its push: plain, of the higher priority (`hi`), not ready until the app says so (`late`), held
-\* by the window (`win`), or one whose `ready` throws the first time a pass reads it (`rule`). The
-\* app may raise a plain job's priority (`raised`), make a late one ready, or `recheck()`; each of
-\* these drains.
+\* A queue whose line has more rules than "first come", with the kinds of rules the page's downloads
+\* use (packages/machine/src/queue.ts, the pass line; packages/core/src/runtime/load-scheduler.ts),
+\* in a smaller shape: a `priority` of two values, a `ready`, one window of WMax over the jobs it
+\* holds, beside Max places, and a budget of `ms: 0` with `defer`. The downloads set no `max` and
+\* use two windows, a job in both; this design has a `max` and one window, so it is not their whole
+\* line (internal/notes/FORMAL.md, "What the models do not say yet"). Jobs are pushed in their
+\* order (1, then 2, ...), each of one kind, said at its push: plain, of the higher priority (`hi`),
+\* not ready until the app says so (`late`), held by the window (`win`), or one whose `ready` throws
+\* the first time a pass reads it (`rule`). The app may raise a plain job's priority (`raised`),
+\* make a late one ready, or `recheck()`; each of these drains.
 \*
 \* A drain begins with a yield: a push, a release or a recheck of an idle drain calls the yield, and
 \* the resume it hands back comes later (`left` resumes to come). A resume posts the steps for the
@@ -186,9 +188,13 @@ StartThrows(j) ==
                    (st[j] = "startfree" /\ Bug("throw_gives_back_twice"))
            wback == (st[j] = "starting" /\ ~Bug("throw_keeps_window")) \/
                     (st[j] = "startfree" /\ Bug("throw_gives_back_twice"))
-       IN GoesOn([st EXCEPT ![j] = "threw"],
-                 IF back THEN holding - 1 ELSE holding,
-                 IF wback /\ kind[j] = "win" THEN wc - 1 ELSE wc)
+           stv == [st EXCEPT ![j] = "threw"]
+           h == IF back THEN holding - 1 ELSE holding
+           w == IF wback /\ kind[j] = "win" THEN wc - 1 ELSE wc
+       IN IF Bug("start_throw_stalls")
+          THEN /\ st' = stv /\ holding' = h /\ wc' = w
+               /\ UNCHANGED <<kind, drain, left, sync, ythrown, ysaid, ended>>
+          ELSE GoesOn(stv, h, w)
     /\ UNCHANGED <<pushed, closed>>
 
 \* Started job j's work ends: it releases its place, and the queue drains.
@@ -259,14 +265,20 @@ CanStart(k) == kind[k] # "late" /\ (kind[k] # "win" \/ WindowHeld < WMax)
 AtMostMax == P!AtMostMax(Holders, Max)
 HoldingCounted == R!HoldingCounted(holding, Cardinality(Holders))
 WithinWindow == R!WithinWindow(WindowHeld, WMax)
+WindowCounted == R!WindowCounted(wc, WindowHeld)
 ThrowReported == \A j \in Jobs : P!ThrowReportedOnce(st[j] = "threw", said[j])
 YieldThrowReported == R!YieldThrowReported(ythrown, ysaid)
-DrainGoesOn == R!DrainGoesOn(drain = "yielding", left > 0, drain = "running", InStart)
+DrainGoesOn == R!DrainGoesOn(drain = "yielding", left > 0)
+
+\* Bookkeeping of this model, no promise: a drain is `running` only inside a job's start.
+RunningInStart == drain = "running" => InStart
 
 HigherFirst ==
     [][\A j \in NewlyStarting, k \in Jobs :
          (st[k] = "waiting" /\ st'[k] = "waiting" /\ CanStart(k)) =>
              ~R!Ahead(Rank(k), Rank(j), Pos(pushed, k) < Pos(pushed, j))]_vars
+DrainsAgain ==
+    [][R!DrainsAgain(ended, ~ended', Waiting' # {} /\ ~closed, drain' = "yielding")]_vars
 NotReadyPassedOver == [][\A j \in NewlyStarting : R!PassedOver(TRUE, kind[j] # "late")]_vars
 StepPerStart == [][R!StepPerStart(InStart, Cardinality(NewlyStarting))]_vars
 DeferredStart ==
@@ -276,5 +288,12 @@ PostsOtherPlaces ==
          R!PostsOtherPlaces(left' + ythrown' - ythrown, Cardinality(Waiting), Max - holding)]_vars
 StaleNeverStarts == [][\A j \in Jobs : P!StaysStale(st[j], st'[j])]_vars
 
-WaiterServed == \A j \in Jobs : R!WaitsReady(st[j], kind[j] # "late", ended) ~> R!StartsOrDrainEnded(st[j], kind[j] # "late", ended)
+BehindPassedOver(j) ==
+    \E k \in Jobs : st[k] = "waiting" /\ kind[k] = "late" /\
+        R!Ahead(Rank(k), Rank(j), Pos(pushed, k) < Pos(pushed, j))
+
+WaiterServed ==
+    \A j \in Jobs :
+        R!WaitsBehind(st[j], kind[j] # "late", BehindPassedOver(j), ended) ~>
+            R!WaitsNoMore(st[j], kind[j] # "late", BehindPassedOver(j), ended)
 ====

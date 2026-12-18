@@ -1222,9 +1222,11 @@ export const MODELS: readonly Model[] = [
 			'AtMostMax',
 			'HoldingCounted',
 			'WithinWindow',
+			'WindowCounted',
 			'ThrowReported',
 			'YieldThrowReported',
-			'DrainGoesOn'
+			'DrainGoesOn',
+			'RunningInStart'
 		],
 		properties: [
 			'HigherFirst',
@@ -1232,7 +1234,8 @@ export const MODELS: readonly Model[] = [
 			'StepPerStart',
 			'DeferredStart',
 			'PostsOtherPlaces',
-			'StaleNeverStarts'
+			'StaleNeverStarts',
+			'DrainsAgain'
 		],
 		liveness: ['WaiterServed'],
 		bugs: [
@@ -1268,7 +1271,7 @@ export const MODELS: readonly Model[] = [
 			},
 			{
 				name: 'throw_keeps_window',
-				breaks: 'WaiterServed',
+				breaks: 'WindowCounted',
 				what: "a start that throws gives its place back but stays counted in its window, so the window's next job never starts"
 			},
 			{
@@ -1317,6 +1320,11 @@ export const MODELS: readonly Model[] = [
 				what: 'a pass reads a cancelled job as still in line, and starts it'
 			},
 			{
+				name: 'start_throw_stalls',
+				breaks: 'RunningInStart',
+				what: 'a start that throws leaves the drain marked as running, so no later push, release or recheck drains again'
+			},
+			{
 				name: 'yield_throw_quiet',
 				breaks: 'YieldThrowReported',
 				what: 'a yield that throws is not reported'
@@ -1328,7 +1336,7 @@ export const MODELS: readonly Model[] = [
 			},
 			{
 				name: 'rule_throw_stalls',
-				breaks: 'DrainGoesOn',
+				breaks: 'DrainsAgain',
 				what: 'a rule that throws leaves the drain marked as running, so no later push, release or recheck drains again'
 			}
 		],
@@ -1342,8 +1350,9 @@ export const MODELS: readonly Model[] = [
 			'QueuePromise!LeavesOnlyByRelease': 'no started job is cancelled here (Queue checks it)',
 			'QueuePromise!NothingWaitsOnceClosed':
 				'Queue checks the owner closing; here it only ends the drain',
-			'QueuePromise!Waits': 'the waiting jobs here are served only once ready: WaitsReady',
-			'QueuePromise!Served': 'StartsOrDrainEnded says served for this line',
+			'QueuePromise!Waits':
+				'a waiting job here is held to end its wait by WhatStartedEnds, and by WaitsBehind behind a job passed over',
+			'QueuePromise!Served': 'WaitsNoMore says it for the jobs behind one passed over',
 			'QueuePromise!WaitsWithDeadline': 'no job here has a deadline (Queue checks deadlines)',
 			'QueuePromise!ServedByDeadline': 'no job here has a deadline (Queue checks deadlines)'
 		},
