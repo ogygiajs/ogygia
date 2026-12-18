@@ -211,6 +211,8 @@ export const LEAST: Readonly<Record<string, Readonly<Record<string, Least>>>> = 
 	Whole: { Parts: { whole: 2 } },
 	Scope: { Cleanups: 3 },
 	Flights: { Callers: { whole: 2 }, MaxFlights: 3, Attempts: 2 },
+	FlightsRoom: { Keys: 3, Callers: { whole: 1 }, Max: 2 },
+	FlightsWorld: { Keys: 2, Callers: { whole: 2 }, WKeys: 1 },
 	Stage: { MaxSteps: 3 },
 	World: { Keys: 3, KeysKept: 2, MaxMoves: 3 },
 	Cache: {
@@ -233,6 +235,7 @@ export const LEAST: Readonly<Record<string, Readonly<Record<string, Least>>>> = 
 		Deadline: 7
 	},
 	Queue: { Jobs: 3, Max: 1 },
+	QueueRules: { Jobs: 3, Max: 2, WMax: 1, MaxYieldThrows: 1 },
 	Outbox: { Items: { whole: 3 }, Attempts: 2 },
 	Lock: { Owners: { whole: 3 }, MaxTokens: 4, MaxAsks: 3 },
 	Mailbox: { Handlers: 3, MaxWaits: 2 },

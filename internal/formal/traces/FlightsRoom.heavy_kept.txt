@@ -1,0 +1,48 @@
+FlightsRoom, with the planted bug heavy_kept: an answer heavier than `max` is kept, so the answers kept before it go to make room for it
+It breaks TooHeavy.
+
+1. It starts.
+     on = [c1 |-> 0]
+     exp = <<FALSE, FALSE, FALSE>>
+     fl = <<FALSE, FALSE, FALSE>>
+     last = [k |-> 0, w |-> 0, aged |-> {}, room |-> {}]
+     uses = <<>>
+     caller = [c1 |-> "idle"]
+     wt = <<0, 0, 0>>
+     order = <<>>
+2. Gets.
+     on: [c1 |-> 0]
+       -> [c1 |-> 1]
+     fl: <<FALSE, FALSE, FALSE>>
+       -> <<TRUE, FALSE, FALSE>>
+     caller: [c1 |-> "idle"]
+       -> [c1 |-> "waiting"]
+3. Lands.
+     fl: <<TRUE, FALSE, FALSE>>
+       -> <<FALSE, FALSE, FALSE>>
+     last: [k |-> 0, w |-> 0, aged |-> {}, room |-> {}]
+       -> [k |-> 1, w |-> 1, aged |-> {}, room |-> {}]
+     uses: <<>>
+       -> <<1>>
+     caller: [c1 |-> "waiting"]
+       -> [c1 |-> "answered"]
+     wt: <<0, 0, 0>>
+       -> <<1, 0, 0>>
+     order: <<>>
+       -> <<1>>
+4. Revalidates.
+     fl: <<FALSE, FALSE, FALSE>>
+       -> <<TRUE, FALSE, FALSE>>
+     last: [k |-> 1, w |-> 1, aged |-> {}, room |-> {}]
+       -> [k |-> 0, w |-> 0, aged |-> {}, room |-> {}]
+5. Lands.
+     fl: <<TRUE, FALSE, FALSE>>
+       -> <<FALSE, FALSE, FALSE>>
+     last: [k |-> 0, w |-> 0, aged |-> {}, room |-> {}]
+       -> [k |-> 1, w |-> 3, aged |-> {}, room |-> {1}]
+     uses: <<1>>
+       -> <<>>
+     wt: <<1, 0, 0>>
+       -> <<0, 0, 0>>
+     order: <<1>>
+       -> <<>>

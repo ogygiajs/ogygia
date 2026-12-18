@@ -62,8 +62,9 @@ export interface Rig {
 	readonly unseen: Readonly<Record<string, string>>;
 }
 
-/** No rig drives @ogygia/machine's code along this design yet (Queue, Outbox, Mailbox, Scope,
- *  Flights, Stage, World, Cache, CacheNotices, Registry, KeyedRegistry and Policy have one). */
+/** No rig drives @ogygia/machine's code along this design yet (Queue, QueueRules, Outbox, Mailbox,
+ *  Scope, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache, CacheNotices, Registry,
+ *  KeyedRegistry and Policy have one). */
 const MACHINE_UNRIGGED =
 	'no rig drives @ogygia/machine along this design yet: its `today` is read from the code by hand';
 
@@ -116,6 +117,15 @@ function content_collection_rests(s: Readonly<Record<string, unknown>>): boolean
 function stored_page_rests(s: Readonly<Record<string, unknown>>): boolean {
 	const ph = s.ph as string[];
 	return s.cph === 'idle' && ph.every((p) => p === 'idle' || p === 'done');
+}
+
+/** QueueRules: every job pushed, no start running and no resume due at once: nothing of the
+ *  queue's is half done, and a drain a planted bug left running is seen at a push. */
+function queue_rules_rests(s: Readonly<Record<string, unknown>>): boolean {
+	const st = s.st as string[];
+	return (
+		!(s.sync as boolean) && st.every((x) => x !== 'new' && x !== 'starting' && x !== 'startfree')
+	);
 }
 
 interface ModelOf {
@@ -196,6 +206,14 @@ export interface Today {
 	 *  is what makes the bug happen. */
 	readonly note?: string;
 }
+
+/** Flights' rig at two callers: the planted bugs a second caller shows (a join, a fresh get while a
+ *  flight is out, a caller left behind), walked from where each forks in `formal-rig`. */
+const TWO_CALLERS: Readonly<Record<string, string>> = {
+	Callers: '{"c1", "c2"}',
+	MaxFlights: '2',
+	Attempts: '2'
+};
 
 export const MODELS: readonly Model[] = [
 	{
@@ -458,8 +476,12 @@ export const MODELS: readonly Model[] = [
 	},
 	{
 		name: 'Flights',
-		code: ['packages/machine/src/flights.ts'],
-		states: 62481,
+		code: [
+			'packages/machine/src/flights.ts',
+			'packages/machine/src/flight.ts',
+			'packages/machine/src/policy.ts'
+		],
+		states: 168533,
 		constants: { Callers: '{"c1", "c2"}', MaxFlights: '3', Attempts: '2' },
 		invariants: ['OneFlight', 'KeptIsAnAnswer', 'NoCallerHangs', 'LastOutStops', 'RaisedToCallers'],
 		properties: [
@@ -468,7 +490,12 @@ export const MODELS: readonly Model[] = [
 			'FailsAfterLastTry',
 			'NoTryAfterEnd',
 			'FailureToAll',
-			'NeverLowered'
+			'NeverLowered',
+			'HeldUntilLands',
+			'TimeoutToAll',
+			'NoTryAfterDeadline',
+			'RaiseHeard',
+			'OnlyTheTryOut'
 		],
 		liveness: ['CallerHears'],
 		bugs: [
@@ -551,17 +578,183 @@ export const MODELS: readonly Model[] = [
 				name: 'shared_never_lands',
 				breaks: 'CallerHears',
 				what: 'the work of a flight two callers share never lands, so neither caller hears it'
+			},
+			{
+				name: 'pin_ignored',
+				breaks: 'HeldUntilLands',
+				what: 'the last caller with a signal leaving aborts the flight, though a caller with no signal still waits on it'
+			},
+			{
+				name: 'timeout_stales',
+				breaks: 'TimeoutToAll',
+				what: "a flight's deadline passes, and its callers get STALE instead of the timeout"
+			},
+			{
+				name: 'deadline_keeps_wait',
+				breaks: 'NoTryAfterDeadline',
+				what: 'the deadline passing in the wait between tries does not cancel the wait, so a try runs after it'
+			},
+			{
+				name: 'raise_unheard',
+				breaks: 'RaiseHeard',
+				what: 'a join that raises the flight does not tell the try out'
+			},
+			{
+				name: 'listeners_kept',
+				breaks: 'OnlyTheTryOut',
+				what: 'a new try keeps the listeners of the tries before it, so a raise is heard by a try that already failed'
+			},
+			{
+				name: 'wait_raise_heard',
+				breaks: 'OnlyTheTryOut',
+				what: 'a raise made in the wait between tries calls the listener of the try that failed before it (the next try still starts at the raised priority)'
 			}
 		],
-		today: [],
+		today: [{ bug: 'wait_raise_heard', issue: 2933 }],
 		rig: {
-			sizes: { Callers: '{"c1", "c2"}', MaxFlights: '2', Attempts: '2' },
+			sizes: { Callers: '{"c1"}', MaxFlights: '2', Attempts: '2' },
+			bug_sizes: {
+				no_join: TWO_CALLERS,
+				fresh_joins: TWO_CALLERS,
+				fresh_strands_callers: TWO_CALLERS,
+				failure_stales_joiners: TWO_CALLERS,
+				join_lowers: TWO_CALLERS,
+				join_no_raise: TWO_CALLERS,
+				leave_lowers: TWO_CALLERS,
+				pin_ignored: TWO_CALLERS,
+				raise_unheard: TWO_CALLERS,
+				listeners_kept: TWO_CALLERS,
+				wait_raise_heard: TWO_CALLERS
+			},
 			rests: () => true,
 			test: 'packages/machine/test/formal-flights.node.test.ts',
 			apart: 'packages/machine/test/formal-flights-apart.node.test.ts',
 			unseen: {
 				shared_never_lands:
 					'it only takes steps away (a shared flight landing): the rig walks every step of the design, so code whose shared flight never lands differs on its own walks, where it lands'
+			}
+		}
+	},
+	{
+		name: 'FlightsRoom',
+		code: ['packages/machine/src/flights.ts', 'packages/machine/src/flights-full.ts'],
+		states: 2596,
+		constants: { Keys: '3', Callers: '{"c1"}', Max: '2' },
+		invariants: ['WithinMax'],
+		properties: ['TooHeavy', 'ExpiredFirst', 'LeastRecentFirst', 'KeptBeside', 'NotPastItsTime'],
+		liveness: ['CallerHears'],
+		bugs: [
+			{
+				name: 'no_trim',
+				breaks: 'WithinMax',
+				what: 'an answer kept past `max` lets nothing go'
+			},
+			{
+				name: 'heavy_kept',
+				breaks: 'TooHeavy',
+				what: 'an answer heavier than `max` is kept, so the answers kept before it go to make room for it'
+			},
+			{
+				name: 'size_before_age',
+				breaks: 'ExpiredFirst',
+				what: 'room is made from the least recently used, while answers past their time stay'
+			},
+			{
+				name: 'mru_goes',
+				breaks: 'LeastRecentFirst',
+				what: 'room is made from the most recently used first'
+			},
+			{
+				name: 'use_not_counted',
+				breaks: 'LeastRecentFirst',
+				what: 'a get of a kept answer is not counted as a use, so an answer just read goes first'
+			},
+			{
+				name: 'beside_goes',
+				breaks: 'KeptBeside',
+				what: 'room is made from an answer kept beside a fresh flight out, before that flight lands'
+			},
+			{
+				name: 'expired_given',
+				breaks: 'NotPastItsTime',
+				what: 'a get answers with a kept answer past its time'
+			},
+			{
+				name: 'beside_never_lands',
+				breaks: 'CallerHears',
+				what: 'the work of a fresh flight beside a kept answer never lands, so its callers never hear it'
+			}
+		],
+		today: [],
+		rig: {
+			sizes: { Keys: '2', Callers: '{"c1"}', Max: '2' },
+			bug_sizes: {
+				size_before_age: { Keys: '3', Callers: '{"c1"}', Max: '2' },
+				use_not_counted: { Keys: '3', Callers: '{"c1"}', Max: '2' }
+			},
+			rests: () => true,
+			test: 'packages/machine/test/formal-flights-keys.node.test.ts',
+			apart: 'packages/machine/test/formal-flights-keys-apart.node.test.ts',
+			unseen: {
+				beside_never_lands:
+					'it only takes steps away (a flight landing): the rig walks every step of the design, so code whose flight never lands differs on its own walks, where it lands'
+			}
+		}
+	},
+	{
+		name: 'FlightsWorld',
+		code: ['packages/machine/src/flights.ts', 'packages/machine/src/flights-full.ts'],
+		states: 24356,
+		constants: { Keys: '2', Callers: '{"c1", "c2"}', WKeys: '1' },
+		invariants: ['NoCallerHangs'],
+		properties: ['MovedIsStale', 'MoveDrops', 'MoveLeaves'],
+		liveness: ['CallerHears'],
+		bugs: [
+			{
+				name: 'moved_answer_given',
+				breaks: 'MovedIsStale',
+				what: 'an answer that touches a world key moved while it was out is given to its callers'
+			},
+			{
+				name: 'moved_answer_kept',
+				breaks: 'MovedIsStale',
+				what: 'an answer that touches a world key moved while it was out is kept, though its callers get STALE'
+			},
+			{
+				name: 'move_keeps_kept',
+				breaks: 'MoveDrops',
+				what: 'a move of a world key leaves a kept answer that touches it'
+			},
+			{
+				name: 'move_drops_all',
+				breaks: 'MoveLeaves',
+				what: 'a move of one world key drops every kept answer, those that touch other keys or none too'
+			},
+			{
+				name: 'move_ends_flights',
+				breaks: 'MoveLeaves',
+				what: 'a move of a world key ends a flight out with nothing kept, instead of judging its answer when it lands'
+			},
+			{
+				name: 'move_strands_callers',
+				breaks: 'NoCallerHangs',
+				what: 'a move ends a flight, but its callers never hear STALE'
+			},
+			{
+				name: 'moved_never_lands',
+				breaks: 'CallerHears',
+				what: 'the work of a flight whose world moved while it was out never lands, so its callers never hear it'
+			}
+		],
+		today: [],
+		rig: {
+			sizes: { Keys: '1', Callers: '{"c1"}', WKeys: '1' },
+			rests: () => true,
+			test: 'packages/machine/test/formal-flights-keys.node.test.ts',
+			apart: 'packages/machine/test/formal-flights-keys-apart.node.test.ts',
+			unseen: {
+				moved_never_lands:
+					'it only takes steps away (a flight landing): the rig walks every step of the design, so code whose flight never lands differs on its own walks, where it lands'
 			}
 		}
 	},
@@ -1202,6 +1395,158 @@ export const MODELS: readonly Model[] = [
 				release_refused_while_waited:
 					'it only takes steps away (a release while jobs wait): the rig walks every step of the design, so code that refuses the release differs on its own walks'
 			}
+		}
+	},
+	{
+		name: 'QueueRules',
+		code: ['packages/machine/src/queue.ts', 'packages/core/src/runtime/load-scheduler.ts'],
+		states: 71249,
+		constants: { Jobs: '{1, 2, 3}', Max: '2', WMax: '1', MaxYieldThrows: '1' },
+		invariants: [
+			'AtMostMax',
+			'HoldingCounted',
+			'WithinWindow',
+			'WindowCounted',
+			'ThrowReported',
+			'YieldThrowReported',
+			'DrainGoesOn',
+			'RunningInStart'
+		],
+		properties: [
+			'HigherFirst',
+			'NotReadyPassedOver',
+			'StepPerStart',
+			'DeferredStart',
+			'PostsOtherPlaces',
+			'StaleNeverStarts',
+			'DrainsAgain'
+		],
+		liveness: ['WaiterServed'],
+		bugs: [
+			{
+				name: 'prio_ignored',
+				breaks: 'HigherFirst',
+				what: 'a pass starts the waiting jobs in the order pushed, whatever their priority'
+			},
+			{
+				name: 'ties_reversed',
+				breaks: 'HigherFirst',
+				what: 'of two waiting jobs of the same priority, the one pushed last starts first'
+			},
+			{
+				name: 'prio_read_at_push',
+				breaks: 'HigherFirst',
+				what: "a job's priority is read once, as it is pushed, so a raise never counts"
+			},
+			{
+				name: 'not_ready_starts',
+				breaks: 'NotReadyPassedOver',
+				what: 'a pass starts a job that is not ready'
+			},
+			{
+				name: 'not_ready_blocks',
+				breaks: 'WaiterServed',
+				what: 'a pass stops at a job that is not ready, so the ready jobs behind it wait until it is'
+			},
+			{
+				name: 'window_ignored',
+				breaks: 'WithinWindow',
+				what: 'a pass starts a job its window holds although the window is full'
+			},
+			{
+				name: 'throw_keeps_window',
+				breaks: 'WindowCounted',
+				what: "a start that throws gives its place back but stays counted in its window, so the window's next job never starts"
+			},
+			{
+				name: 'max_ignored',
+				breaks: 'AtMostMax',
+				what: 'a pass starts a job although every place is held'
+			},
+			{
+				name: 'throw_keeps_place',
+				breaks: 'HoldingCounted',
+				what: 'a start that throws keeps its place counted'
+			},
+			{
+				name: 'throw_gives_back_twice',
+				breaks: 'HoldingCounted',
+				what: 'a start that releases its place and then throws gives the place back a second time'
+			},
+			{
+				name: 'start_throw_quiet',
+				breaks: 'ThrowReported',
+				what: 'a start that throws is not reported'
+			},
+			{
+				name: 'defer_ignored',
+				breaks: 'DeferredStart',
+				what: 'a push to an idle drain starts a job at once, in the step that pushed it'
+			},
+			{
+				name: 'no_yield',
+				breaks: 'StepPerStart',
+				what: 'after a start the drain goes on to the next job in the same step, with no yield'
+			},
+			{
+				name: 'pushed_in_start_starts',
+				breaks: 'StepPerStart',
+				what: "a start that pushes runs a drain of its own, so the job it pushed starts inside the first one's start"
+			},
+			{
+				name: 'posts_none',
+				breaks: 'PostsOtherPlaces',
+				what: 'a step posts no steps for the other free places, so the jobs waiting for them start one task after another'
+			},
+			{
+				name: 'cancelled_starts',
+				breaks: 'StaleNeverStarts',
+				what: 'a pass reads a cancelled job as still in line, and starts it'
+			},
+			{
+				name: 'start_throw_stalls',
+				breaks: 'RunningInStart',
+				what: 'a start that throws leaves the drain marked as running, so no later push, release or recheck drains again'
+			},
+			{
+				name: 'yield_throw_quiet',
+				breaks: 'YieldThrowReported',
+				what: 'a yield that throws is not reported'
+			},
+			{
+				name: 'yield_throw_stalls',
+				breaks: 'DrainGoesOn',
+				what: 'a yield that throws leaves the drain waiting for a resume that never comes'
+			},
+			{
+				name: 'rule_throw_stalls',
+				breaks: 'DrainsAgain',
+				what: 'a rule that throws leaves the drain marked as running, so no later push, release or recheck drains again'
+			}
+		],
+		today: [],
+		unread: {
+			'QueuePromise!FirstComeFirstServed':
+				'the line with more rules starts by priority and readiness, not first come (Queue checks it for the plain line)',
+			'QueuePromise!NoFreePlaceWhileWaiting':
+				'a job not ready, or whose window is full, waits while a place is free (Queue checks it for the plain line)',
+			'QueuePromise!NeverStartsPastDeadline': 'no job here has a deadline (Queue checks deadlines)',
+			'QueuePromise!LeavesOnlyByRelease': 'no started job is cancelled here (Queue checks it)',
+			'QueuePromise!NothingWaitsOnceClosed':
+				'Queue checks the owner closing; here it only ends the drain',
+			'QueuePromise!Waits':
+				'a waiting job here is held to end its wait by WhatStartedEnds, and by WaitsBehind behind a job passed over',
+			'QueuePromise!Served': 'WaitsNoMore says it for the jobs behind one passed over',
+			'QueuePromise!WaitsWithDeadline': 'no job here has a deadline (Queue checks deadlines)',
+			'QueuePromise!ServedByDeadline': 'no job here has a deadline (Queue checks deadlines)'
+		},
+		rig: {
+			sizes: { Jobs: '{1, 2}', Max: '2', WMax: '1', MaxYieldThrows: '1' },
+			rests: queue_rules_rests,
+			test: 'packages/machine/test/formal-queue-rules.node.test.ts',
+			apart: 'packages/machine/test/formal-queue-rules-apart.node.test.ts',
+			bug_sizes: { max_ignored: { Jobs: '{1, 2, 3}' }, cancelled_starts: { Jobs: '{1, 2, 3}' } },
+			unseen: {}
 		}
 	},
 	{
