@@ -244,15 +244,13 @@ describe('budget', () => {
 	it('a drain whose last start runs past its budget ends there, with no yield for nothing', () => {
 		let t = 0;
 		const y = yields();
-		for (const settle of [false, true]) {
-			const { q, started } = line({
-				now: () => t,
-				budget: { ms: 1, yield: y.yield, settle },
-				start: () => void (t += 5)
-			});
-			q.push(job('a'));
-			expect(started).toEqual(['a']);
-		}
+		const { q, started } = line({
+			now: () => t,
+			budget: { ms: 1, yield: y.yield },
+			start: () => void (t += 5)
+		});
+		q.push(job('a'));
+		expect(started).toEqual(['a']);
 		return Promise.resolve().then(() => expect(y.pending).toBe(0));
 	});
 
@@ -469,66 +467,19 @@ describe('budget', () => {
 		expect(said[0]).toContain('machine_queue_yield_failed');
 	});
 
-	it('settle: a start’s promise holder takes its first step before the next job is chosen', async () => {
-		const steps: string[] = [];
-		const resolvers = new Map<string, (p: Place) => void>();
-		const y = yields();
-		const q = queue<Job>({
-			windows: [{ max: 1, holds: (j: Job) => j.bg }],
-			budget: { ms: 1_000, yield: y.yield, settle: true },
-			start: (j, place) => {
-				steps.push(`start ${j.id}`);
-				resolvers.get(j.id)!(place);
-			}
-		});
-		const ask = (j: Job) => {
-			void new Promise<Place>((r) => resolvers.set(j.id, r)).then((place) => {
-				steps.push(`holder ${j.id}`);
-				place.release(); // its work was done at once: the window lets the next one in
-			});
-			q.push(j);
-		};
-		ask(job('a', { bg: true }));
-		ask(job('b', { bg: true }));
-		ask(job('c', { bg: true }));
-		await new Promise((r) => setTimeout(r, 0));
-		expect(steps).toEqual(['start a', 'holder a', 'start b', 'holder b', 'start c', 'holder c']);
-	});
-
-	it('settle: jobs pushed in a drain’s last microtask take one more pass, not a pass each', async () => {
-		let reads = 0;
-		const gated = { open: false };
-		const { q, started } = line({
-			priority: (j) => (reads++, j.rank),
-			ready: () => gated.open,
-			budget: { ms: 1_000, yield: () => {}, settle: true }
-		});
-		for (let i = 0; i < 10; i++) q.push(job(`j${i}`));
-		await new Promise((r) => setTimeout(r, 0));
-		expect(reads).toBe(1 + 10); // the first push's pass, then one for the nine behind it
-		gated.open = true;
-		q.recheck();
-		await new Promise((r) => setTimeout(r, 0));
-		expect(started).toHaveLength(10);
-	});
-
 	it.each([
-		{ budget: 'ms 5, settle', ms: 5, settle: true, defer: false },
-		{ budget: 'ms 5, settle, defer', ms: 5, settle: true, defer: true },
-		{ budget: 'ms 0, settle', ms: 0, settle: true, defer: false },
-		{ budget: 'ms 0, settle, defer', ms: 0, settle: true, defer: true },
-		{ budget: 'ms 5, defer', ms: 5, settle: false, defer: true },
-		{ budget: 'ms 0, defer', ms: 0, settle: false, defer: true }
+		{ budget: 'ms 5, defer', ms: 5 },
+		{ budget: 'ms 0, defer', ms: 0 }
 	])(
 		'jobs pushed in a drain’s last microtask start only while the task that ran it is within ms, not in a drain whose limit starts over in the same task ($budget) (#2859)',
-		async ({ ms, settle, defer }) => {
+		async ({ ms }) => {
 			let t = 0;
 			let task = 0;
 			const y = yields();
 			const starts: Array<{ id: string; task: number; at: number }> = [];
 			const { q, started } = line({
 				now: () => t,
-				budget: { ms, settle, defer, yield: y.yield },
+				budget: { ms, defer: true, yield: y.yield },
 				start: (j) => {
 					starts.push({ id: j.id, task, at: t });
 					t += 3;
@@ -886,7 +837,7 @@ describe('seeded runs (DST)', () => {
 		}
 	});
 
-	it('raises and releases inside settled starts: caps hold and every job starts', async () => {
+	it('raises and releases in a start’s microtask: caps hold and every job starts', async () => {
 		for (let seed = 1; seed <= 100; seed++) {
 			const rand = random(seed);
 			let t = 0;
@@ -901,7 +852,7 @@ describe('seeded runs (DST)', () => {
 				priority: (j) => j.rank,
 				windows: [{ max: 2, holds: (j) => j.bg }],
 				now: () => t,
-				budget: { ms: 3, yield: (resume) => void setTimeout(resume, 0), settle: true },
+				budget: { ms: 3, yield: (resume) => void setTimeout(resume, 0) },
 				start: (j, place) => {
 					t++;
 					expect(started.has(j.id), `seed ${seed}`).toBe(false);
