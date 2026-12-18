@@ -387,7 +387,7 @@ function dev_postrender_note(
  *  body is spent), whatever happened next: stored, refused, or `failed` (the error). */
 type Captured =
 	| { stored: true; entry: PostrenderEntry; response: Response }
-	| { stored: false; response: Response | null; failed?: unknown };
+	| { stored: false; response: Response | null; failed?: unknown; evict_out?: true };
 
 /** A failed capture, said once per page (the store's own failures are said by the registry). */
 const capture_said = say({ max: 256 });
@@ -413,7 +413,7 @@ async function capture(
 ): Promise<Captured> {
 	const { facts } = ctx;
 	const tags = [...(facts.sources ?? []), build_tag(version)];
-	const put = (entry: PostrenderEntry): Promise<boolean> =>
+	const put = (entry: PostrenderEntry) =>
 		store_render(
 			runtime,
 			flight.key,
@@ -432,7 +432,9 @@ async function capture(
 			location,
 			created: clock.wall() // wall: stored, read by every instance
 		};
-		if (!(await put(entry))) return REFUSED;
+		const kept = await put(entry);
+		if (kept === 'evict-out') return { stored: false, response: null, evict_out: true };
+		if (kept === 'not-kept') return REFUSED;
 		return { stored: true, entry, response };
 	}
 	const app_headers = replayed_headers(response.headers);
@@ -501,7 +503,7 @@ async function capture_page(
 	html: string,
 	answered: () => Response,
 	app_headers: Record<string, string>,
-	put: (entry: PostrenderEntry) => Promise<boolean>,
+	put: (entry: PostrenderEntry) => ReturnType<typeof store_render>,
 	path: string,
 	runtime: Runtime,
 	ttl: number
@@ -542,7 +544,9 @@ async function capture_page(
 		created,
 		...(has_serve ? { stitch: true } : {})
 	};
-	if (!(await put(entry))) return { stored: false, response: answered() };
+	const kept = await put(entry);
+	if (kept === 'evict-out') return { stored: false, response: answered(), evict_out: true };
+	if (kept === 'not-kept') return { stored: false, response: answered() };
 	return { stored: true, entry, response: postrender_response(entry, 'stored') };
 }
 
@@ -723,7 +727,9 @@ const server: ServerPlugin<PostrenderServerOptions, State> = defineServer<
 								name: 'server.postrender',
 								op: 'skip',
 								url: path,
-								reason: obs.disqualified_by ?? 'response-ineligible'
+								reason: captured.evict_out
+									? 'evict-out'
+									: (obs.disqualified_by ?? 'response-ineligible')
 							}
 				);
 				if (captured.stored) {
