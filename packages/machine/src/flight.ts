@@ -13,7 +13,7 @@ export interface InFlight {
 	/** The highest priority of the callers that joined it so far. It never goes down. */
 	readonly priority: number;
 	/** `raised` is called with the new priority each time a caller raises it, while this try is out
-	 *  (under a `retry` policy, the next try starts with no listeners). */
+	 *  (under a `retry` policy, a try's listeners are let go once it ends). */
 	onRaise(raised: (priority: number) => void): void;
 }
 
@@ -127,10 +127,12 @@ export function attempt<I, V>(
 	if (retry === null) return run(input, signal, flight);
 	return under_policy(
 		retry,
-		(s) => {
-			// (a new try: the listeners of the one before were its, and it is over)
-			flight._raised = null;
-			return run(input, s, flight);
+		async (s) => {
+			try {
+				return await run(input, s, flight);
+			} finally {
+				flight._raised = null;
+			}
 		},
 		signal
 	);
