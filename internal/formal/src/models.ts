@@ -63,7 +63,8 @@ export interface Rig {
 }
 
 /** No rig drives @ogygia/machine's code along this design yet (Queue, QueueRules, Outbox, Mailbox,
- *  Scope, Flights, Stage, World, Cache, CacheNotices, Registry, KeyedRegistry and Policy have one). */
+ *  Scope, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache, CacheNotices, Registry,
+ *  KeyedRegistry and Policy have one). */
 const MACHINE_UNRIGGED =
 	'no rig drives @ogygia/machine along this design yet: its `today` is read from the code by hand';
 
@@ -205,6 +206,14 @@ export interface Today {
 	 *  is what makes the bug happen. */
 	readonly note?: string;
 }
+
+/** Flights' rig at two callers: the planted bugs a second caller shows (a join, a fresh get while a
+ *  flight is out, a caller left behind), walked from where each forks in `formal-rig`. */
+const TWO_CALLERS: Readonly<Record<string, string>> = {
+	Callers: '{"c1", "c2"}',
+	MaxFlights: '2',
+	Attempts: '2'
+};
 
 export const MODELS: readonly Model[] = [
 	{
@@ -467,8 +476,12 @@ export const MODELS: readonly Model[] = [
 	},
 	{
 		name: 'Flights',
-		code: ['packages/machine/src/flights.ts'],
-		states: 62481,
+		code: [
+			'packages/machine/src/flights.ts',
+			'packages/machine/src/flight.ts',
+			'packages/machine/src/policy.ts'
+		],
+		states: 168533,
 		constants: { Callers: '{"c1", "c2"}', MaxFlights: '3', Attempts: '2' },
 		invariants: ['OneFlight', 'KeptIsAnAnswer', 'NoCallerHangs', 'LastOutStops', 'RaisedToCallers'],
 		properties: [
@@ -477,7 +490,12 @@ export const MODELS: readonly Model[] = [
 			'FailsAfterLastTry',
 			'NoTryAfterEnd',
 			'FailureToAll',
-			'NeverLowered'
+			'NeverLowered',
+			'HeldUntilLands',
+			'TimeoutToAll',
+			'NoTryAfterDeadline',
+			'RaiseHeard',
+			'OnlyTheTryOut'
 		],
 		liveness: ['CallerHears'],
 		bugs: [
@@ -560,17 +578,183 @@ export const MODELS: readonly Model[] = [
 				name: 'shared_never_lands',
 				breaks: 'CallerHears',
 				what: 'the work of a flight two callers share never lands, so neither caller hears it'
+			},
+			{
+				name: 'pin_ignored',
+				breaks: 'HeldUntilLands',
+				what: 'the last caller with a signal leaving aborts the flight, though a caller with no signal still waits on it'
+			},
+			{
+				name: 'timeout_stales',
+				breaks: 'TimeoutToAll',
+				what: "a flight's deadline passes, and its callers get STALE instead of the timeout"
+			},
+			{
+				name: 'deadline_keeps_wait',
+				breaks: 'NoTryAfterDeadline',
+				what: 'the deadline passing in the wait between tries does not cancel the wait, so a try runs after it'
+			},
+			{
+				name: 'raise_unheard',
+				breaks: 'RaiseHeard',
+				what: 'a join that raises the flight does not tell the try out'
+			},
+			{
+				name: 'listeners_kept',
+				breaks: 'OnlyTheTryOut',
+				what: 'a new try keeps the listeners of the tries before it, so a raise is heard by a try that already failed'
+			},
+			{
+				name: 'wait_raise_heard',
+				breaks: 'OnlyTheTryOut',
+				what: 'a raise made in the wait between tries calls the listener of the try that failed before it (the next try still starts at the raised priority)'
 			}
 		],
-		today: [],
+		today: [{ bug: 'wait_raise_heard', issue: 2933 }],
 		rig: {
-			sizes: { Callers: '{"c1", "c2"}', MaxFlights: '2', Attempts: '2' },
+			sizes: { Callers: '{"c1"}', MaxFlights: '2', Attempts: '2' },
+			bug_sizes: {
+				no_join: TWO_CALLERS,
+				fresh_joins: TWO_CALLERS,
+				fresh_strands_callers: TWO_CALLERS,
+				failure_stales_joiners: TWO_CALLERS,
+				join_lowers: TWO_CALLERS,
+				join_no_raise: TWO_CALLERS,
+				leave_lowers: TWO_CALLERS,
+				pin_ignored: TWO_CALLERS,
+				raise_unheard: TWO_CALLERS,
+				listeners_kept: TWO_CALLERS,
+				wait_raise_heard: TWO_CALLERS
+			},
 			rests: () => true,
 			test: 'packages/machine/test/formal-flights.node.test.ts',
 			apart: 'packages/machine/test/formal-flights-apart.node.test.ts',
 			unseen: {
 				shared_never_lands:
 					'it only takes steps away (a shared flight landing): the rig walks every step of the design, so code whose shared flight never lands differs on its own walks, where it lands'
+			}
+		}
+	},
+	{
+		name: 'FlightsRoom',
+		code: ['packages/machine/src/flights.ts', 'packages/machine/src/flights-full.ts'],
+		states: 2596,
+		constants: { Keys: '3', Callers: '{"c1"}', Max: '2' },
+		invariants: ['WithinMax'],
+		properties: ['TooHeavy', 'ExpiredFirst', 'LeastRecentFirst', 'KeptBeside', 'NotPastItsTime'],
+		liveness: ['CallerHears'],
+		bugs: [
+			{
+				name: 'no_trim',
+				breaks: 'WithinMax',
+				what: 'an answer kept past `max` lets nothing go'
+			},
+			{
+				name: 'heavy_kept',
+				breaks: 'TooHeavy',
+				what: 'an answer heavier than `max` is kept, so the answers kept before it go to make room for it'
+			},
+			{
+				name: 'size_before_age',
+				breaks: 'ExpiredFirst',
+				what: 'room is made from the least recently used, while answers past their time stay'
+			},
+			{
+				name: 'mru_goes',
+				breaks: 'LeastRecentFirst',
+				what: 'room is made from the most recently used first'
+			},
+			{
+				name: 'use_not_counted',
+				breaks: 'LeastRecentFirst',
+				what: 'a get of a kept answer is not counted as a use, so an answer just read goes first'
+			},
+			{
+				name: 'beside_goes',
+				breaks: 'KeptBeside',
+				what: 'room is made from an answer kept beside a fresh flight out, before that flight lands'
+			},
+			{
+				name: 'expired_given',
+				breaks: 'NotPastItsTime',
+				what: 'a get answers with a kept answer past its time'
+			},
+			{
+				name: 'beside_never_lands',
+				breaks: 'CallerHears',
+				what: 'the work of a fresh flight beside a kept answer never lands, so its callers never hear it'
+			}
+		],
+		today: [],
+		rig: {
+			sizes: { Keys: '2', Callers: '{"c1"}', Max: '2' },
+			bug_sizes: {
+				size_before_age: { Keys: '3', Callers: '{"c1"}', Max: '2' },
+				use_not_counted: { Keys: '3', Callers: '{"c1"}', Max: '2' }
+			},
+			rests: () => true,
+			test: 'packages/machine/test/formal-flights-keys.node.test.ts',
+			apart: 'packages/machine/test/formal-flights-keys-apart.node.test.ts',
+			unseen: {
+				beside_never_lands:
+					'it only takes steps away (a flight landing): the rig walks every step of the design, so code whose flight never lands differs on its own walks, where it lands'
+			}
+		}
+	},
+	{
+		name: 'FlightsWorld',
+		code: ['packages/machine/src/flights.ts', 'packages/machine/src/flights-full.ts'],
+		states: 24356,
+		constants: { Keys: '2', Callers: '{"c1", "c2"}', WKeys: '1' },
+		invariants: ['NoCallerHangs'],
+		properties: ['MovedIsStale', 'MoveDrops', 'MoveLeaves'],
+		liveness: ['CallerHears'],
+		bugs: [
+			{
+				name: 'moved_answer_given',
+				breaks: 'MovedIsStale',
+				what: 'an answer that touches a world key moved while it was out is given to its callers'
+			},
+			{
+				name: 'moved_answer_kept',
+				breaks: 'MovedIsStale',
+				what: 'an answer that touches a world key moved while it was out is kept, though its callers get STALE'
+			},
+			{
+				name: 'move_keeps_kept',
+				breaks: 'MoveDrops',
+				what: 'a move of a world key leaves a kept answer that touches it'
+			},
+			{
+				name: 'move_drops_all',
+				breaks: 'MoveLeaves',
+				what: 'a move of one world key drops every kept answer, those that touch other keys or none too'
+			},
+			{
+				name: 'move_ends_flights',
+				breaks: 'MoveLeaves',
+				what: 'a move of a world key ends a flight out with nothing kept, instead of judging its answer when it lands'
+			},
+			{
+				name: 'move_strands_callers',
+				breaks: 'NoCallerHangs',
+				what: 'a move ends a flight, but its callers never hear STALE'
+			},
+			{
+				name: 'moved_never_lands',
+				breaks: 'CallerHears',
+				what: 'the work of a flight whose world moved while it was out never lands, so its callers never hear it'
+			}
+		],
+		today: [],
+		rig: {
+			sizes: { Keys: '1', Callers: '{"c1"}', WKeys: '1' },
+			rests: () => true,
+			test: 'packages/machine/test/formal-flights-keys.node.test.ts',
+			apart: 'packages/machine/test/formal-flights-keys-apart.node.test.ts',
+			unseen: {
+				moved_never_lands:
+					'it only takes steps away (a flight landing): the rig walks every step of the design, so code whose flight never lands differs on its own walks, where it lands'
 			}
 		}
 	},

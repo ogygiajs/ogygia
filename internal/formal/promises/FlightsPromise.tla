@@ -51,4 +51,28 @@ AtTheHighest(priority, asked) == priority >= asked
 \* "The last caller out stops the work ... the flight's own signal aborts only when every caller
 \* has left": a flight out has a caller.
 OutHasACaller(out, callers) == out => callers # {}
+
+\* "A caller with no signal holds it until it lands." / "A caller with no signal holds the flight
+\* until it lands": no caller leaving aborts a flight such a caller waits on.
+Holds(aborted) == ~aborted
+
+\* `deadline`: "The most time all the tries may take, in ms from the first: a try still out then is
+\* aborted, and none starts after it." / under_policy: "or a `TimeoutError` (`out_of_time`) once
+\* the deadline passes" / flights(): "A failure (after the tries its `retry` policy gives, inside
+\* the one flight) fails every caller that joined it": every caller gets the timeout.
+GetsTheTimeout(heard) == heard = "timedout"
+
+\* `deadline`: "a try still out then is aborted, and none starts after it."
+NoneStartsAfter(no_try) == no_try
+
+\* onRaise: "`raised` is called with the new priority each time a caller raises it, while this try
+\* is out": the try out hears a raise.
+HearsRaise(heard) == heard
+
+\* The same line: "while this try is out (under a `retry` policy, the next try starts with no
+\* listeners)": a raise is heard by the try out alone, never by a try before it. That
+\* none hears it in the wait between tries, when no try is out, is a reading of this quote, not the
+\* quote: the code's next try does start at the raised priority (it reads `flight.priority` as it starts), and the quote
+\* promises raises only while a try is out.
+OnlyTheTryOut(the_try_out) == the_try_out
 ====

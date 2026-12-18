@@ -211,6 +211,8 @@ export const LEAST: Readonly<Record<string, Readonly<Record<string, Least>>>> = 
 	Whole: { Parts: { whole: 2 } },
 	Scope: { Cleanups: 3 },
 	Flights: { Callers: { whole: 2 }, MaxFlights: 3, Attempts: 2 },
+	FlightsRoom: { Keys: 3, Callers: { whole: 1 }, Max: 2 },
+	FlightsWorld: { Keys: 2, Callers: { whole: 2 }, WKeys: 1 },
 	Stage: { MaxSteps: 3 },
 	World: { Keys: 3, KeysKept: 2, MaxMoves: 3 },
 	Cache: {

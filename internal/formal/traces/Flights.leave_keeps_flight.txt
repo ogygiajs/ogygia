@@ -4,6 +4,8 @@ It breaks LastOutStops.
 1. It starts.
      landed = <<"unborn", "unborn", "unborn">>
      how = [c1 |-> "plain", c2 |-> "plain"]
+     heard = {}
+     sig = [c1 |-> TRUE, c2 |-> TRUE]
      kept_from = 0
      prio = 0
      flight = 0

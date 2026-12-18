@@ -132,7 +132,7 @@ the traces it wrote differ from the ones committed (run `pnpm formal` and commit
    words (`caller[c] = "waiting"`); a mapping narrowed by state is not refused by any rule
    (below).
 7. Add it to `MODELS` in `src/models.ts` with small sizes. Small is the point: two or three of each
-   thing. Keep the whole run well under a minute. Give each size its least value in `LEAST`
+   thing. Keep the whole run short (all models run side by side, in about 2 minutes now, set by the largest). Give each size its least value in `LEAST`
    (`src/run.ts`, apart from the model): the size at which every move the app may take is taken
    more than once and every planted bug shows. A constant that is no size (a policy, a mode) is
    held to its value there instead (`{ is: '"fast"', why }`): run at another, it is refused. A
@@ -403,7 +403,9 @@ state graph, and after each step compares what the code shows with the design's 
 | Outbox            | `packages/machine/test/formal-outbox.node.test.ts`                | 2 items, 2 tries                                       | 1466   | 2996  | 1528  |
 | Mailbox           | `packages/machine/test/formal-mailbox.node.test.ts`               | 2 handlers, 1 wait each                                | 1492   | 2651  | 1014  |
 | Scope             | `packages/machine/test/formal-scope.node.test.ts`                 | 4 scopes, 2 cleanups                                   | 6110   | 11205 | 2268  |
-| Flights           | `packages/machine/test/formal-flights.node.test.ts`               | 2 callers, 2 flights, 2 tries                          | 3739   | 12675 | 4851  |
+| Flights           | `packages/machine/test/formal-flights.node.test.ts`               | 1 caller, 2 flights, 2 tries (2 callers: `bug_sizes`)  | 531    | 1490  | 808   |
+| FlightsRoom       | `packages/machine/test/formal-flights-keys.node.test.ts`          | 2 keys, a max of 2, 1 caller (3 keys: `bug_sizes`)     | 603    | 3152  | 1     |
+| FlightsWorld      | `packages/machine/test/formal-flights-keys.node.test.ts`          | 1 key, 1 world key, 1 caller                           | 111    | 482   | 1     |
 | Stage             | `packages/machine/test/formal-stage.node.test.ts`                 | 3 steps given                                          | 2506   | 3801  | 871   |
 | World             | `packages/machine/test/formal-world.node.test.ts`                 | 3 keys, 2 kept, 3 moves                                | 585    | 584   | 512   |
 | Cache             | `packages/machine/test/formal-cache.node.test.ts`                 | 3 keys, 1 pinned, a max of 2, 3 values, 1 stamp        | 2095   | 7403  | 3508  |
@@ -923,23 +925,49 @@ compares each scope's `closed` and `signal.aborted`, and what the app's close th
 throw, out of the AggregateErrors around it, once). `close_reruns` (its graph has no end) and
 `return_bottom_only` (no walk from where it forks reaches a rest) are in its `unseen`. The Flights
 rig drives a real `flights()` of one key, with `keep` made from the answer and a `retry` policy of
-the design's tries (the standard waits, no jitter, no deadline; at the design's 2 tries only the
-first wait, 200 ms, is walked), through
-`get` (each with a signal of its own, `fresh` and a `priority` as the design's step says), `peek`,
-`drop` and a caller's signal aborting; a kept answer's time runs out by the rig's `clock.mono`
+the design's tries (the standard waits, no jitter, a deadline of 10 s; at the design's 2 tries only
+the first wait, 200 ms, is walked), through
+`get` (each with a signal of its own or none, `fresh` and a `priority` as the design's step says),
+`peek`, `drop` and a caller's signal aborting; a kept answer's time runs out by the rig's `clock.mono`
 moving past it. The realm's timers are the rig's (`Timers`): a failed try with tries left must set
 one timer, of the policy's wait after that try and due that long from the rig's clock, and the
-design's wait ending fires it. A drop with no
+design's wait ending fires it. The deadline's timer is the one set as a flight starts; the
+design's deadline passing fires it (in the wait, or with the last try out), or, with a try out that
+has tries left, fails that try with the rig's clock where its wait would end at the deadline.
+Each try listens with `onRaise` and counts the raises it hears. A drop with no
 flight out and a kept answer's time running out are one step of the design (each lets the kept
 answer go and changes nothing else); the rig takes it as the time running out. Each call of `run`
 is a try, held until the design's step settles it; a flight is told apart by the `InFlight` its
 tries are handed. After each step it compares each caller (idle, waiting, or the answer or failure
 of which flight, or STALE), what `peek()` shows, the flights started, each flight's tries, whether
-the signal of each flight's last try aborted, the flight out's priority, and how many timers are
-pending (one per wait between tries not yet ended or cancelled). It walks no caller
-without a signal, keys, `max`, `weigh`, `world`, `onRaise`, jitter or a deadline.
-`shared_never_lands` is in its `unseen` (it only takes a step away). Their walks, forks and walks
-told apart take about 20 s in all.
+the signal of each flight's last try aborted (a flight out of time too), the flight out's priority,
+how many raises each of its tries heard, and how many timers are pending (one per wait between tries
+not yet ended or cancelled, and the flight out's deadline). It walks no keys, `max`, `weigh`,
+`world` or jitter. `wait_raise_heard` is in its `today` (#2933: a raise in the wait between tries
+calls the listener of the try that already failed; the next try still starts at the raised priority), so its walks are
+drawn with it planted. `shared_never_lands` is in its `unseen` (it only takes a step away). Their
+walks, forks and walks told apart take about 40 s in all. Its main walks are at one caller, so every
+pull request's `check` walks it in about a second; the planted bugs a second caller shows (a
+join, a fresh get while a flight is out, a caller left behind) are walked at two (`bug_sizes`).
+
+The machine's rig of FlightsRoom and FlightsWorld (`formal-flights-keys-rig.ts`) runs the same way,
+beside them. Flights is one key; what keys share is two designs beside it, as the state space
+forces: FlightsRoom (three keys, `max` and `weigh`, a keep, the app's revalidations) is 2596
+states, FlightsWorld (two keys, a keyed world and `touches`, two callers) 24356, and the world's
+moves at three keys made the room hundreds of thousands. The rig drives a real `flights()` over
+number keys, with `weigh` (FlightsRoom) or a real keyed `world()` and `touches` (FlightsWorld):
+`get(key, { fresh })` with no signal, a revalidation (`void get(key, { fresh: true })`), a kept
+answer's time running out by the rig's clock, and the world's `bump([key])` and `bump()`. Its work
+is the rig's: each run is held until the design lands it, with an answer that carries its key, its
+weight, the world key it touches or none, and whether `keep` keeps it. After each step it compares
+each caller (idle, waiting, the answer of which key, or STALE) and what `peek` shows of each key
+(nothing, a flight, or a kept answer with its weight or the key it touches, and whether a flight is
+out beside it). Its main walks are at 2 keys of the room and 1 of the world, one caller, so every
+pull request's `check` walks both in about a second; `use_not_counted` is walked at 3 keys
+(`bug_sizes`). Its `unseen` holds `beside_never_lands` and `moved_never_lands` (each only takes a
+step away: the rig walks every step of the design, so code that never lands them differs on its own
+walks, where they land). Its walks, forks and walks told apart take about 7 s
+in all.
 
 The machine's rigs of Stage and World run the same way, beside them. The Stage rig drives a real
 `stage()` on a real `scope()`: its build is the rig's (it keeps its `Staging`, listens to its
@@ -1040,8 +1068,8 @@ type says it (a model has a `rig` or an `unrigged`, never both, never neither), 
 prints which, per model. Today RegionWake, KeptFacts, RenderCache, FlagDecide, DevServers, ImageBuildEnd, ContentCollection, StoredPage,
 CookieCarry, Navigation, History, HistoryPlace, SoftRefresh, FormContinuity, PageSheets, DevtoolsDock,
 ScrollHold, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint,
-Queue, QueueRules, Outbox, Mailbox, Scope, Flights, Stage, World, Cache, CacheNotices, Registry,
-KeyedRegistry and Policy have a rig: the other machine models, RegionHole, PageRetry, HydrateDrain and PageLookup
+Queue, QueueRules, Outbox, Mailbox, Scope, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache,
+CacheNotices, Registry, KeyedRegistry and Policy have a rig: the other machine models, RegionHole, PageRetry, HydrateDrain and PageLookup
 are unrigged.
 
 ## Read a trace
@@ -1916,11 +1944,18 @@ bug yet, tracked in #2375:
   and takes it back in one run of microtasks, so the rig's `settles` step does nothing and its
   `pc_of` reads `settled` as `waiting`. Code that settled the work but never took the handler back
   is seen only on the next step, `taken_back`.
-- **Flights:** an answer whose world moved while it was out is `STALE` for every caller and never
-  kept; a caller with no signal holds the flight until it lands; `max` and `weigh` let the least
-  recently used go first; a retry policy's deadline and jitter (the design's waits between tries
-  end with no deadline); `onRaise`. A flight's priority is two values (0 and 1), enough to
-  raise and to lower once.
+- **Flights:** a retry policy's jitter (the waits between tries are the standard ones, with
+  none); a try the deadline aborted whose work lands later; a listener of `onRaise` that throws
+  (reported, and the join goes on). A flight's priority is two values (0 and 1), enough to raise
+  and to lower once. FlightsRoom and FlightsWorld walk one caller and the app's revalidations (a
+  fresh get nobody waits on) in the room, two callers in the world; neither walks a caller that
+  leaves, a flight that fails, a weight below 0 or not a number, a `touches` that throws, a world
+  with no `touches` (where any move drops everything: the whole world's move is walked), the
+  world's `KEYS_KEPT` folding (World's), the app's own `drop`, or `[Symbol.dispose]`. A keep is
+  one length for every answer, so time passing puts every kept answer past its time at once. The
+  deadline's timer firing with a try out and tries left (`under_policy`, policy.ts) is not walked
+  (the rig fails that try by the clock instead); a weight of 0 (an answer `flights.ts` keeps) is not
+  in FlightsRoom; `backoff: 0` is not modelled.
 - **Scope:** what a scope holds besides cleanups (listeners, timers, observers, disposables, an
   async disposal that fails); a listener on a scope's signal that closes a scope or gives one a
   cleanup (the design's abort calls no app code); a cleanup given to a closed scope that throws (to
