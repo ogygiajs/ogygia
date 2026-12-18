@@ -943,9 +943,8 @@ of which flight, or STALE), what `peek()` shows, the flights started, each fligh
 the signal of each flight's last try aborted (a flight out of time too), the flight out's priority,
 how many raises each of its tries heard, and how many timers are pending (one per wait between tries
 not yet ended or cancelled, and the flight out's deadline). It walks no keys, `max`, `weigh`,
-`world` or jitter. `wait_raise_heard` is in its `today` (#2933: a raise in the wait between tries
-calls the listener of the try that already failed; the next try still starts at the raised priority), so its walks are
-drawn with it planted. `shared_never_lands` is in its `unseen` (it only takes a step away). Their
+`world` or jitter. `wait_raise_heard` (#2933: a raise in the wait between tries called the listener
+of the try that already failed) is fixed: main is clean. `shared_never_lands` is in its `unseen` (it only takes a step away). Their
 walks, forks and walks told apart take about 40 s in all. Its main walks are at one caller, so every
 pull request's `check` walks it in about a second; the planted bugs a second caller shows (a
 join, a fresh get while a flight is out, a caller left behind) are walked at two (`bug_sizes`).

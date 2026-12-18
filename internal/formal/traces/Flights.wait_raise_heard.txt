@@ -1,5 +1,5 @@
 Flights, with the planted bug wait_raise_heard: a raise made in the wait between tries calls the listener of the try that failed before it (the next try still starts at the raised priority)
-It breaks OnlyTheTryOut. Main still has this bug: #2933.
+It breaks OnlyTheTryOut.
 
 1. It starts.
      landed = <<"unborn", "unborn", "unborn">>

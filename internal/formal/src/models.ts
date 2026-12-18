@@ -610,7 +610,7 @@ export const MODELS: readonly Model[] = [
 				what: 'a raise made in the wait between tries calls the listener of the try that failed before it (the next try still starts at the raised priority)'
 			}
 		],
-		today: [{ bug: 'wait_raise_heard', issue: 2933 }],
+		today: [],
 		rig: {
 			sizes: { Callers: '{"c1"}', MaxFlights: '2', Attempts: '2' },
 			bug_sizes: {
