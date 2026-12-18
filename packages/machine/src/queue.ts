@@ -167,8 +167,11 @@ abstract class Line<J> implements Queue<J> {
 		this._deadlines.push(deadline);
 		this._waiting++;
 		if (deadline !== Infinity) this.#timed++;
-		this._drain();
-		if (deadline < this.#armed_at && this._jobs.length > this._head) this.#arm(deadline);
+		try {
+			this._drain();
+		} finally {
+			if (deadline < this.#armed_at && this._jobs.length > this._head) this.#arm(deadline);
+		}
 	}
 
 	cancel(job: J): void {

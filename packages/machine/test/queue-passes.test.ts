@@ -148,6 +148,30 @@ describe('ready', () => {
 		release('hold');
 		expect(started).toEqual(['hold', 'next']);
 	});
+	it('a job pushed with a deadline goes stale at it even when its push drain throws on a rule', async () => {
+		vi.useFakeTimers();
+		try {
+			let thrown = false;
+			const stale: string[] = [];
+			const { q, started } = line({
+				max: 1,
+				now: () => Date.now(),
+				ready: () => {
+					if (thrown) return false;
+					thrown = true;
+					throw new Error('rule');
+				},
+				stale: (j) => void stale.push(j.id)
+			});
+			expect(() => q.push(job('b'), Date.now() + 10)).toThrow('rule');
+			await vi.advanceTimersByTimeAsync(20);
+			expect(stale).toEqual(['b']);
+			expect(q.waiting).toBe(0);
+			expect(started).toEqual([]);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
 });
 
 describe('windows', () => {
